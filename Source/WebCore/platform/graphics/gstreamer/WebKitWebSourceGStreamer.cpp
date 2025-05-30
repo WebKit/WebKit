@@ -795,6 +795,10 @@ static gboolean webKitWebSrcQuery(GstBaseSrc* baseSrc, GstQuery* query)
     if (!result)
         result = GST_BASE_SRC_CLASS(webkit_web_src_parent_class)->query(baseSrc, query);
 
+    URL url { priv->originalURI };
+    if (url.protocolIsBlob() || url.protocolIsFile())
+        return result;
+
     if (GST_QUERY_TYPE(query) == GST_QUERY_SCHEDULING) {
         GstSchedulingFlags flags;
         int minSize, maxSize, align;
@@ -872,7 +876,7 @@ static gboolean webKitWebSrcUnLockStop(GstBaseSrc* baseSrc)
 
 static bool urlHasSupportedProtocol(const URL& url)
 {
-    return url.isValid() && (url.protocolIsInHTTPFamilyOrBlob() || LegacySchemeRegistry::schemeIsHandledBySchemeHandler(url.protocol()));
+    return url.isValid() && (url.protocolIsInHTTPFamilyOrBlob() || url.protocolIsFile() || LegacySchemeRegistry::schemeIsHandledBySchemeHandler(url.protocol()));
 }
 
 // uri handler interface
@@ -893,10 +897,11 @@ const gchar* const* webKitWebSrcGetProtocols(GType)
     Locker locker { protocolsLock };
     if (!cachedProtocols || generation != cachedSchemesGeneration) {
         auto schemes = LegacySchemeRegistry::allURLSchemesRegisteredAsHandledBySchemeHandler();
-        cachedProtocols = g_ptr_array_sized_new(schemes.size() + 4);
+        cachedProtocols = g_ptr_array_sized_new(schemes.size() + 5);
         g_ptr_array_add(cachedProtocols, const_cast<char*>("http"));
         g_ptr_array_add(cachedProtocols, const_cast<char*>("https"));
         g_ptr_array_add(cachedProtocols, const_cast<char*>("blob"));
+        g_ptr_array_add(cachedProtocols, const_cast<char*>("file"));
         for (auto& scheme : schemes)
             g_ptr_array_add(cachedProtocols, gStrdup(makeUTF8CString(scheme)));
         g_ptr_array_add(cachedProtocols, nullptr);
