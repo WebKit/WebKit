@@ -306,11 +306,11 @@ WI.ResourceHeadersContentView = class ResourceHeadersContentView extends WI.Cont
             let navLink = WI.createGoToArrowButton();
             navLink.classList.add("redirect-nav-link");
             navLink.title = WI.UIString("View Redirect");
-            navLink.addEventListener("click", (event) => {
+            navLink.addEventListener("click", bindWeak(function(event) {
                 event.preventDefault();
                 event.stopPropagation();
                 this._delegate?.showRedirect?.(redirect, this._resource, this._entry);
-            });
+            }, this));
             redirectResponseSection._titleElement.appendChild(navLink);
 
             redirectResponseSection.appendKeyValuePair(`${redirect.responseStatusCode} ${redirect.responseStatusText}`, null, "h1-status");
@@ -453,7 +453,9 @@ WI.ResourceHeadersContentView = class ResourceHeadersContentView extends WI.Cont
             this._requestDataSection.appendKeyValuePair(WI.UIString("Encoding"), encoding);
 
         let goToButton = detailsElement.appendChild(WI.createGoToArrowButton());
-        goToButton.addEventListener("click", () => { this._delegate.headersContentViewGoToRequestData(this); });
+        goToButton.addEventListener("click", bindWeak(function(event) {
+            this._delegate.headersContentViewGoToRequestData(this);
+        }, this));
         this._requestDataSection.appendKeyValuePair(WI.UIString("Request Data"), goToButton);
     }
 
@@ -492,9 +494,9 @@ WI.ResourceHeadersContentView = class ResourceHeadersContentView extends WI.Cont
         if (!this._bouncyHighlightElement) {
             this._bouncyHighlightElement = document.createElement("div");
             this._bouncyHighlightElement.className = "bouncy-highlight";
-            this._bouncyHighlightElement.addEventListener("animationend", (event) => {
+            this._bouncyHighlightElement.addEventListener("animationend", bindWeak(function(event) {
                 this._bouncyHighlightElement.remove();
-            });
+            }, this));
         }
 
         this._bouncyHighlightElement.remove();

@@ -28,7 +28,7 @@ WI.FormatterWorkerProxy = class FormatterWorkerProxy
     constructor()
     {
         this._formatterWorker = new Worker("Workers/Formatter/FormatterWorker.js");
-        this._formatterWorker.addEventListener("message", this._handleMessage.bind(this));
+        this._formatterWorker.addEventListener("message", bindWeak(this._handleMessage, this));
 
         this._nextCallId = 1;
         this._callbacks = new Map;

@@ -89,21 +89,21 @@ WI.NetworkRedirectHeadersContentView = class NetworkRedirectHeadersContentView e
 
                 if (nextRedirectEntry) {
                     navLink.title = WI.UIString("View Redirect");
-                    navLink.addEventListener("click", (event) => {
+                    navLink.addEventListener("click", bindWeak(function(event) {
                         event.preventDefault();
                         event.stopPropagation();
                         this._delegate.networkRedirectHeadersContentViewShowRedirect(this, nextRedirectEntry.redirect, this._parentResource, this._parentEntry);
-                    });
+                    }, this));
                 } else {
                     navLink.title = WI.UIString("View Response");
-                    navLink.addEventListener("click", (event) => {
+                    navLink.addEventListener("click", bindWeak(function(event) {
                         event.preventDefault();
                         event.stopPropagation();
                         if (this._delegate.showEntry)
                             this._delegate.showEntry(this._parentEntry);
                         else
                             this._delegate.networkRedirectHeadersContentViewShowParentResource(this, this._parentResource);
-                    });
+                    }, this));
                 }
 
                 responseSection._titleElement.appendChild(navLink);

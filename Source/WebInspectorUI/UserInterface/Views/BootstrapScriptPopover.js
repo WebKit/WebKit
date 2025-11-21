@@ -66,10 +66,10 @@ WI.BootstrapScriptPopover = class BootstrapScriptPopover extends WI.Popover
 
         let contentElement = document.createElement("div");
         contentElement.className = "bootstrap-script-popover-content";
-        contentElement.addEventListener("keydown", (event) => {
+        contentElement.addEventListener("keydown", bindWeak(function(event) {
             if (isEnterKey(event))
                 this.dismiss();
-        });
+        }, this));
 
         let table = contentElement.appendChild(document.createElement("table"));
 
@@ -109,10 +109,10 @@ WI.BootstrapScriptPopover = class BootstrapScriptPopover extends WI.Popover
             this._pagesCheckbox = appendCheckbox(WI.UIString("Documents", "Documents @ Bootstrap Script Popover", "Checkbox label for running a bootstrap script in documents."), !targetTypes || targetTypes.has(WI.TargetType.Page));
             this._workersCheckbox = appendCheckbox(WI.UIString("Workers", "Workers @ Bootstrap Script Popover", "Checkbox label for running a bootstrap script in dedicated workers."), !targetTypes || targetTypes.has(WI.TargetType.Worker));
 
-            let updateCheckboxes = () => {
+            let updateCheckboxes = bindWeak(function() {
                 this._pagesCheckbox.disabled = !this._workersCheckbox.checked;
                 this._workersCheckbox.disabled = !this._pagesCheckbox.checked;
-            };
+            }, this);
             this._pagesCheckbox.addEventListener("change", updateCheckboxes);
             this._workersCheckbox.addEventListener("change", updateCheckboxes);
             updateCheckboxes();

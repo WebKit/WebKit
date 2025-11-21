@@ -71,7 +71,7 @@ WI.ConsolePrompt = class ConsolePrompt extends WI.View
 
         this._evaluationPreviewTimeoutIdentifier = undefined;
 
-        this._codeMirror.on("change", this._handleCodeMirrorChange.bind(this));
+        this._codeMirror.on("change", this._handleCodeMirrorChange.bindWeak(this));
         WI.settings.consoleEvaluationPreviewEnabled.addEventListener(WI.Setting.Event.Changed, this._handleEvaluationPreviewSettingChanged, this);
         WI.settings.consoleSavedResultAlias.addEventListener(WI.Setting.Event.Changed, this._handleEvaluationEnvironmentChanged, this);
         WI.settings.emulateInUserGesture.addEventListener(WI.Setting.Event.Changed, this._handleEvaluationEnvironmentChanged, this);

@@ -116,6 +116,7 @@ export default [
                 "appendWebInspectorConsoleEvaluationSourceURL": "writable",
                 "appendWebInspectorSourceURL": "writable",
                 "AsyncTestSuite": "writable",
+                "bindWeak": "writable",
                 "clamp": "writable",
                 "createCodeMirrorColorTextMarkers": "writable",
                 "createCodeMirrorCubicBezierTimingFunctionTextMarkers": "writable",
@@ -290,6 +291,75 @@ export default [
             "strict": 0,
             "use-isnan": "error",
             "valid-typeof": 2,
+        },
+    },
+
+    {
+        files: ["UserInterface/**/*.js"],
+        ignores: [
+            "UserInterface/Base/BrowserInspectorFrontendHost.js",
+            "UserInterface/Workers/**",
+        ],
+        plugins: {
+            webkit: {
+                rules: {
+                    "no-strong-event-listener-this": {
+                        meta: {
+                            type: "problem",
+                            schema: [],
+                            messages: {
+                                bindWeak: "Use bindWeak() for a DOM event listener that would otherwise retain this.",
+                            },
+                        },
+                        create(context) {
+                            function hasPropertyName(node, name) {
+                                return node.type === "MemberExpression" && (node.computed ? node.property.value : node.property.name) === name;
+                            }
+
+                            function capturesThis(node) {
+                                switch (node.type) {
+                                case "ThisExpression":
+                                case "Super":
+                                    return true;
+                                case "FunctionDeclaration":
+                                case "FunctionExpression":
+                                case "StaticBlock":
+                                    return false;
+                                case "PropertyDefinition":
+                                    return node.computed && capturesThis(node.key);
+                                }
+
+                                return context.sourceCode.visitorKeys[node.type].some((key) => {
+                                    let child = node[key];
+                                    return Array.isArray(child) ? child.some((item) => item && capturesThis(item)) : child && capturesThis(child);
+                                });
+                            }
+
+                            return {
+                                CallExpression(node) {
+                                    if (!hasPropertyName(node.callee, "addEventListener") && !(node.callee.type === "Identifier" && node.callee.name === "addEventListener"))
+                                        return;
+
+                                    // WI.Object accepts a separate receiver instead of DOM listener options.
+                                    let listener = node.arguments[1];
+                                    if (!listener || node.arguments[2]?.type === "ThisExpression")
+                                        return;
+
+                                    if (listener.type === "ChainExpression")
+                                        listener = listener.expression;
+
+                                    let bindsThis = listener.type === "CallExpression" && hasPropertyName(listener.callee, "bind") && listener.arguments[0]?.type === "ThisExpression";
+                                    if (listener.type === "ThisExpression" || bindsThis || (listener.type === "ArrowFunctionExpression" && capturesThis(listener)))
+                                        context.report({node: listener, messageId: "bindWeak"});
+                                },
+                            };
+                        },
+                    },
+                },
+            },
+        },
+        rules: {
+            "webkit/no-strong-event-listener-this": "error",
         },
     },
 

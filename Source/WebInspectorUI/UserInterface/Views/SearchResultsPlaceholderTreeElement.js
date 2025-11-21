@@ -46,13 +46,13 @@ WI.SearchResultsPlaceholderTreeElement = class SearchResultsPlaceholderTreeEleme
         if (this._incrementCount) {
             this._showMoreButtonElement = this._listItemNode.appendChild(document.createElement("button"));
             this._showMoreButtonElement.textContent = WI.UIString("Show %d More").format(this._incrementCount);
-            this._showMoreButtonElement.addEventListener("click", this._handleShowMoreButtonClicked.bind(this));
+            this._showMoreButtonElement.addEventListener("click", this._handleShowMoreButtonClicked.bindWeak(this));
         }
 
         if (this._remainingCount) {
             this._showAllButtonElement = this._listItemNode.appendChild(document.createElement("button"));
             this._showAllButtonElement.textContent = WI.UIString("Show All (%d More)").format(this._remainingCount);
-            this._showAllButtonElement.addEventListener("click", this._handleShowAllButtonClicked.bind(this));
+            this._showAllButtonElement.addEventListener("click", this._handleShowAllButtonClicked.bindWeak(this));
         }
 
         this._listItemNode.classList.add("item", "search-results-placeholder");
