@@ -1,0 +1,44 @@
+<script src="../../../resources/js-test.js"></script>
+<script src="../resources/media-controls-loader.js" type="text/javascript"></script>
+<style type="text/css" media="screen">
+    #spacer { width: 4000px; height: 4000px; }
+    #target { position: absolute; left: 1000px; top: 1000px; width: 200px; height: 100px; }
+</style>
+<body>
+<div id="spacer"></div>
+<div id="target"></div>
+<script type="text/javascript">
+
+description("Testing <code>GestureRecognizer</code> and <code>TapGestureRecognizer</code> <code>locationInElement()</code> on a scrolled page.");
+
+const target = document.getElementById("target");
+const recognizer = new GestureRecognizer(target);
+const tapRecognizer = new TapGestureRecognizer(target);
+
+window.scrollTo(900, 950);
+shouldBe("window.scrollX", "900");
+shouldBe("window.scrollY", "950");
+
+const bounds = target.getBoundingClientRect();
+shouldBe("bounds.left", "100");
+shouldBe("bounds.top", "50");
+
+eventSender.mouseMoveTo(130, 75);
+eventSender.mouseDown();
+
+debug("");
+shouldBe("recognizer.locationInElement(target).x", "30");
+shouldBe("recognizer.locationInElement(target).y", "25");
+shouldBe("recognizer.locationInElement().x", "1030");
+shouldBe("recognizer.locationInElement().y", "1025");
+
+debug("");
+shouldBe("tapRecognizer.locationInElement(target).x", "30");
+shouldBe("tapRecognizer.locationInElement(target).y", "25");
+shouldBe("tapRecognizer.locationInElement().x", "1030");
+shouldBe("tapRecognizer.locationInElement().y", "1025");
+
+eventSender.mouseUp();
+
+</script>
+</body>

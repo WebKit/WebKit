@@ -99,9 +99,9 @@ class GestureRecognizer
         if (!element)
             return p;
 
-        // FIXME: are WebKitPoint and DOMPoint interchangeable?
-        const wkPoint = window.webkitConvertPointFromPageToNode(element, new WebKitPoint(p.x, p.y));
-        return new DOMPoint(wkPoint.x, wkPoint.y);
+        const clientPoint = this.locationInClient();
+        const rect = element.getBoundingClientRect();
+        return new DOMPoint(clientPoint.x - rect.left, clientPoint.y - rect.top);
     }
 
     locationInClient()

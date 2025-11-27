@@ -70,14 +70,12 @@ class TapGestureRecognizer extends GestureRecognizer
 
     locationInElement(element)
     {
-        const p = this._startPoint || new DOMPoint;
-
         if (!element)
-            return p;
+            return this._startPoint || new DOMPoint;
 
-        // FIXME: are WebKitPoint and DOMPoint interchangeable?
-        const wkPoint = window.webkitConvertPointFromPageToNode(element, new WebKitPoint(p.x, p.y));
-        return new DOMPoint(wkPoint.x, wkPoint.y);
+        const clientPoint = this.locationInClient();
+        const rect = element.getBoundingClientRect();
+        return new DOMPoint(clientPoint.x - rect.left, clientPoint.y - rect.top);
     }
 
     locationInClient()

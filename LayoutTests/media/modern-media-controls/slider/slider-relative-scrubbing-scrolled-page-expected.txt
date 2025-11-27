@@ -1,0 +1,19 @@
+Testing Slider relative scrubbing on a scrolled page.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS window.scrollX is 900
+PASS window.scrollY is 950
+PASS bounds.left is 100
+PASS slider._playbackProgress(bounds.left) is 0
+PASS slider._playbackProgress(bounds.left + 100) is 0.25
+PASS slider._playbackProgress(bounds.left + 400) is 1
+
+Drag from 200px to 300px within the slider's bounds, starting at value 0.25.
+PASS parseFloat(input.value) is 0.5
+PASS parseFloat(input.value) is 0.5
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

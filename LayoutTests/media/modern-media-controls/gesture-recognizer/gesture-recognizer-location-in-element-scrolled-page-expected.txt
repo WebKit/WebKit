@@ -1,0 +1,23 @@
+Testing GestureRecognizer and TapGestureRecognizer locationInElement() on a scrolled page.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS window.scrollX is 900
+PASS window.scrollY is 950
+PASS bounds.left is 100
+PASS bounds.top is 50
+
+PASS recognizer.locationInElement(target).x is 30
+PASS recognizer.locationInElement(target).y is 25
+PASS recognizer.locationInElement().x is 1030
+PASS recognizer.locationInElement().y is 1025
+
+PASS tapRecognizer.locationInElement(target).x is 30
+PASS tapRecognizer.locationInElement(target).y is 25
+PASS tapRecognizer.locationInElement().x is 1030
+PASS tapRecognizer.locationInElement().y is 1025
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
