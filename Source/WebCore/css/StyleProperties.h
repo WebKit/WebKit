@@ -168,6 +168,8 @@ private:
 String serializeLonghandValue(const CSS::SerializationContext&, CSSPropertyID, const CSSValue&);
 inline String serializeLonghandValue(const CSS::SerializationContext&, CSSPropertyID, const CSSValue*);
 
+NODELETE bool canUseShorthandForLonghand(CSSPropertyID shorthandID, CSSPropertyID longhandID);
+
 inline CSSValueID longhandValueID(CSSPropertyID, const CSSValue&);
 inline std::optional<CSSValueID> longhandValueID(CSSPropertyID, const CSSValue*);
 
