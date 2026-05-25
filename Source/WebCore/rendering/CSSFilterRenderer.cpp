@@ -134,7 +134,17 @@ static RefPtr<SVGFilterRenderer> createReferenceFilter(const CSSFilterRenderer& 
     RefPtr contextElement = dynamicDowncast<SVGElement>(renderer.element());
 
     auto geometry = filter.geometry();
-    geometry.filterRegion = SVGLengthContext::resolveRectangle(contextElement.get(), *filterElement, filterElement->filterUnits(), filter.referenceBox());
+    auto referenceBox = geometry.referenceBox;
+
+    // Resolve filter x/y/w/h per filterUnits, producing a filterRegion in painting coords.
+    // The reference box is the border box for both filterUnits values.
+    // https://github.com/w3c/csswg-drafts/issues/13964
+    if (filterElement->filterUnits() == SVGUnitTypes::SVG_UNIT_TYPE_OBJECTBOUNDINGBOX)
+        geometry.filterRegion = SVGLengthContext::resolveRectangle(contextElement.get(), *filterElement, filterElement->filterUnits(), referenceBox);
+    else {
+        geometry.filterRegion = SVGLengthContext::resolveRectangle(contextElement.get(), *filterElement, filterElement->filterUnits(), FloatRect({ }, referenceBox.size()));
+        geometry.filterRegion.moveBy(geometry.userSpaceOffset);
+    }
     if (geometry.filterRegion.isEmpty())
         return nullptr;
 

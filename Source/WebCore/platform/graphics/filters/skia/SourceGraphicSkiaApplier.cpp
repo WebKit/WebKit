@@ -51,7 +51,10 @@ bool SourceGraphicSkiaApplier::apply(const Filter&, std::span<const Ref<FilterIm
     if (!resultImage || !sourceImage)
         return false;
 
-    resultImage->context().drawImageBuffer(*sourceImage, IntPoint());
+    // The source image can extend beyond the result (e.g. for CSS-referenced SVG filters, where the source
+    // is the layer bounds but the result is clipped to the filter region), so draw it at its offset from the result.
+    auto offset = input.absoluteImageRectRelativeTo(result).location();
+    resultImage->context().drawImageBuffer(*sourceImage, offset);
     return true;
 }
 
