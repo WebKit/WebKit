@@ -1,0 +1,30 @@
+Tests for source map `names` field.
+
+
+== Running test suite: SourceMap.names
+-- Running test case: SourceMap.names.findOriginalName
+(0,17) -> "first"
+(0,19) -> "second"
+(0,29) -> "first"
+(0,31) -> "second"
+(0,0) -> null
+(0,9) -> null
+(0,22) -> null
+
+-- Running test case: SourceMap.names.emptyName
+-- Running test case: SourceMap.names.resolveScopeVariables
+[["a","first"],["b","second"]]
+[["third","t"],["first","a"],["second","b"]]
+
+-- Running test case: SourceMap.names.originalNameForGeneratedNameInProgramScope
+[["t","third"]]
+
+-- Running test case: SourceMap.names.rewriteExpression
+"first + second" -> "a + b"
+"console.log({first, second})" -> "console.log({first: a, second: b})"
+"console.log({x: first})" -> "console.log({x: a})"
+"obj.first" -> "obj.first"
+"obj[first]" -> "obj[a]"
+"({first: 1})" -> "({first: 1})"
+"missing" -> "missing"
+

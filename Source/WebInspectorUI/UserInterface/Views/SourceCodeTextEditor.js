@@ -1890,8 +1890,8 @@ WI.SourceCodeTextEditor = class SourceCodeTextEditor extends WI.TextEditor
     {
         console.assert(candidate.expression);
 
-        let target = WI.debuggerManager.activeCallFrame ? WI.debuggerManager.activeCallFrame.target : this.target;
-        let expression = appendWebInspectorSourceURL(candidate.expression);
+        let activeCallFrame = WI.debuggerManager.activeCallFrame;
+        let target = activeCallFrame?.target || this.target;
 
         function populate(error, result, wasThrown)
         {
@@ -1924,13 +1924,27 @@ WI.SourceCodeTextEditor = class SourceCodeTextEditor extends WI.TextEditor
         }
 
 
-        if (WI.debuggerManager.activeCallFrame) {
-            target.DebuggerAgent.evaluateOnCallFrame.invoke({callFrameId: WI.debuggerManager.activeCallFrame.id, expression, objectGroup: "popover", doNotPauseOnExceptionsAndMuteConsole: true}, populate.bind(this));
+        if (activeCallFrame) {
+            WI.runtimeManager.rewriteExpressionUsingGeneratedNames(candidate.expression, activeCallFrame.sourceCodeLocation).then((expression) => {
+                if (candidate !== this.tokenTrackingController.candidate || WI.debuggerManager.activeCallFrame !== activeCallFrame)
+                    return;
+
+                target.DebuggerAgent.evaluateOnCallFrame.invoke({
+                    callFrameId: activeCallFrame.id,
+                    expression: appendWebInspectorSourceURL(expression),
+                    objectGroup: "popover",
+                    doNotPauseOnExceptionsAndMuteConsole: true,
+                }, populate.bind(this));
+            });
             return;
         }
 
         // No call frame available. Use the SourceCode's page's context.
-        target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "popover", doNotPauseOnExceptionsAndMuteConsole: true}, populate.bind(this));
+        target.RuntimeAgent.evaluate.invoke({
+            expression: appendWebInspectorSourceURL(candidate.expression),
+            objectGroup: "popover",
+            doNotPauseOnExceptionsAndMuteConsole: true,
+        }, populate.bind(this));
     }
 
     _tokenTrackingControllerHighlightedJavaScriptTypeInformation(candidate)

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script src="resources/source-map-names.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("SourceMap.names");
+
+    const sourceMappingURL = "source-map-names.js.map";
+
+    async function getSourceMap() {
+        for (let sourceMap of WI.SourceMap.instances) {
+            if (sourceMap.sourceMappingURL.endsWith(sourceMappingURL))
+                return sourceMap;
+        }
+
+        while (true) {
+            let sourceMapAddedEvent = await WI.SourceCode.awaitEvent(WI.SourceCode.Event.SourceMapAdded);
+            let {sourceMap} = sourceMapAddedEvent.data;
+            if (sourceMap.sourceMappingURL.endsWith(sourceMappingURL))
+                return sourceMap;
+        }
+    }
+
+    suite.addTestCase({
+        name: "SourceMap.names.findOriginalName",
+        async test() {
+            let sourceMap = await getSourceMap();
+            InspectorTest.assert(sourceMap.hasNames, "SourceMap should report that it has names.");
+
+            const positions = [
+                {lineNumber: 0, columnNumber: 17},
+                {lineNumber: 0, columnNumber: 19},
+                {lineNumber: 0, columnNumber: 29},
+                {lineNumber: 0, columnNumber: 31},
+                {lineNumber: 0, columnNumber: 0},
+                {lineNumber: 0, columnNumber: 9},
+                {lineNumber: 0, columnNumber: 22},
+            ];
+            for (let {lineNumber, columnNumber} of positions)
+                InspectorTest.log(`(${lineNumber},${columnNumber}) -> ${JSON.stringify(sourceMap.findOriginalName(lineNumber, columnNumber))}`);
+        },
+    });
+
+    suite.addTestCase({
+        name: "SourceMap.names.emptyName",
+        async test() {
+            let sourceMap = await WI.SourceMap.fromJSON(null, "https://example.test/empty-name.map", {
+                version: 3,
+                sources: ["original.js"],
+                names: [""],
+                mappings: "AAAAA",
+            });
+            InspectorTest.assert(sourceMap.hasNames, "SourceMap should report an empty name.");
+            InspectorTest.assert(sourceMap.findOriginalName(0, 0) === "", "SourceMap should preserve an empty name.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SourceMap.names.resolveScopeVariables",
+        async test() {
+            let sourceMap = await getSourceMap();
+            let resolver = await sourceMap.nameResolver();
+            InspectorTest.assert(resolver, "A name resolver should be created for a source map with names.");
+
+            const position = new WI.SourceCodePosition(0, 22); // in the body of `compute`
+
+            InspectorTest.log(Array.from(resolver.originalNameForGeneratedNameAt(position)));
+            InspectorTest.log(Array.from(resolver.generatedNameForOriginalNameAt(position)));
+        },
+    });
+
+    suite.addTestCase({
+        name: "SourceMap.names.originalNameForGeneratedNameInProgramScope",
+        async test() {
+            let sourceMap = await getSourceMap();
+            let resolver = await sourceMap.nameResolver();
+            InspectorTest.assert(resolver, "A name resolver should be created for a source map with names.");
+
+            let programScope = resolver.originalNameForGeneratedNameInProgramScope();
+            InspectorTest.log(Array.from(programScope));
+        },
+    });
+
+    suite.addTestCase({
+        name: "SourceMap.names.rewriteExpression",
+        async test() {
+            let sourceMap = await getSourceMap();
+            let resolver = await sourceMap.nameResolver();
+
+            const position = new WI.SourceCodePosition(0, 22); // in the body of `compute`
+
+            const tests = [
+                "first + second",
+                "console.log({first, second})",
+                "console.log({x: first})",
+                "obj.first",
+                "obj[first]",
+                "({first: 1})",
+                "missing",
+            ];
+            for (let expression of tests) {
+                let result = resolver.rewriteExpression(expression, position);
+                InspectorTest.log(`${JSON.stringify(expression)} -> ${JSON.stringify(result)}`);
+            }
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests for source map `names` field.</p>
+</body>
+</html>
+

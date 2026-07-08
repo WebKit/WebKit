@@ -349,6 +349,7 @@ WI.JavaScriptLogViewController = class JavaScriptLogViewController extends WI.Ob
             disableAwaitConvenience: true,
             emulateUserGesture: WI.settings.emulateInUserGesture.value,
             sourceURLAppender: appendWebInspectorSourceURL,
+            resolveNames: true,
         };
         WI.runtimeManager.evaluateInInspectedWindow(text, options, function(result, wasThrown) {
             target.RuntimeAgent.releaseObjectGroup(options.objectGroup);
@@ -385,6 +386,7 @@ WI.JavaScriptLogViewController = class JavaScriptLogViewController extends WI.Ob
             saveResult: true,
             emulateUserGesture: WI.settings.emulateInUserGesture.value,
             sourceURLAppender: appendWebInspectorConsoleEvaluationSourceURL,
+            resolveNames: true,
         };
 
         WI.javaScriptRuntimeCompletionProvider.clearCachedPropertyNames();

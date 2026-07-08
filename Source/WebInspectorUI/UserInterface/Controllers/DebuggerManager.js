@@ -1431,25 +1431,60 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         if (!specificTarget)
             breakpoint.clearResolvedLocations();
 
-        if (breakpoint.contentIdentifier) {
-            let targets = specificTarget ? [specificTarget] : this.#allSupportedTargets();
-            for (let target of targets) {
-                target.DebuggerAgent.setBreakpointByUrl.invoke({
-                    lineNumber: breakpoint.sourceCodeLocation.lineNumber,
-                    url: breakpoint.contentIdentifier,
-                    urlRegex: undefined,
-                    columnNumber: breakpoint.sourceCodeLocation.columnNumber,
-                    options: breakpoint.optionsToProtocol(),
+        let sendToTargets = (options) => {
+            if (breakpoint.disabled)
+                return;
+
+            if (breakpoint.contentIdentifier) {
+                let targets = specificTarget ? [specificTarget] : this.#allSupportedTargets();
+                for (let target of targets) {
+                    target.DebuggerAgent.setBreakpointByUrl.invoke({
+                        lineNumber: breakpoint.sourceCodeLocation.lineNumber,
+                        url: breakpoint.contentIdentifier,
+                        urlRegex: undefined,
+                        columnNumber: breakpoint.sourceCodeLocation.columnNumber,
+                        options,
+                    }, didSetBreakpoint.bind(this, target));
+                }
+            } else if (breakpoint.scriptIdentifier) {
+                let target = breakpoint.target;
+                target.DebuggerAgent.setBreakpoint.invoke({
+                    location: {scriptId: breakpoint.scriptIdentifier, lineNumber: breakpoint.sourceCodeLocation.lineNumber, columnNumber: breakpoint.sourceCodeLocation.columnNumber},
+                    options,
                 }, didSetBreakpoint.bind(this, target));
-            }
-        } else if (breakpoint.scriptIdentifier) {
-            let target = breakpoint.target;
-            target.DebuggerAgent.setBreakpoint.invoke({
-                location: {scriptId: breakpoint.scriptIdentifier, lineNumber: breakpoint.sourceCodeLocation.lineNumber, columnNumber: breakpoint.sourceCodeLocation.columnNumber},
-                options: breakpoint.optionsToProtocol(),
-            }, didSetBreakpoint.bind(this, target));
-        } else
-            WI.reportInternalError("Unknown source for breakpoint.");
+            } else
+                WI.reportInternalError("Unknown source for breakpoint.");
+        };
+
+        let options = breakpoint.optionsToProtocol();
+        if (this._breakpointOptionsNeedSourceMapNameResolution(breakpoint, options))
+            this._resolveSourceMapNamesInBreakpointOptions(breakpoint, options).then(sendToTargets);
+        else
+            sendToTargets(options);
+    }
+
+    _breakpointOptionsNeedSourceMapNameResolution(breakpoint, options)
+    {
+        if (!options)
+            return false;
+
+        if (!breakpoint.sourceCodeLocation?.sourceCode?.sourceMaps.some((sourceMap) => sourceMap.hasNames))
+            return false;
+
+        if (options.condition)
+            return true;
+
+        return options.actions?.some((action) => action.type === WI.BreakpointAction.Type.Evaluate || action.type === WI.BreakpointAction.Type.Probe);
+    }
+
+    async _resolveSourceMapNamesInBreakpointOptions(breakpoint, options)
+    {
+        options.condition &&= await WI.runtimeManager.rewriteExpressionUsingGeneratedNames(options.condition, breakpoint.sourceCodeLocation);
+
+        for (let action of (options.actions || []))
+            action.data &&= await WI.runtimeManager.rewriteExpressionUsingGeneratedNames(action.data, breakpoint.sourceCodeLocation);
+
+        return options;
     }
 
     _removeBreakpoint(breakpoint, callback)

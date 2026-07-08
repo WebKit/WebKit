@@ -1,0 +1,16 @@
+Tests for source map `names` field.
+
+
+== Running test suite: SourceMap.names
+-- Running test case: SourceMap.names.EvaluateUsingOriginalName
+[["a","first"],["b","second"]]
+
+Evaluating with original names...
+"first" -> 2
+"second" -> 3
+"first + second" -> 5
+"second * first" -> 6
+
+Evaluating without original names...
+"first + second" -> !EXCEPTION!
+

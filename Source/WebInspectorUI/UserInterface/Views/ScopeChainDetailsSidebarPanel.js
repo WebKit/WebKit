@@ -176,11 +176,11 @@ WI.ScopeChainDetailsSidebarPanel = class ScopeChainDetailsSidebarPanel extends W
         }.bind(this)).catch(function(e) { WI.reportInternalError(e); });
     }
 
-    _generateCallFramesSection()
+    async _generateCallFramesSection()
     {
         let callFrame = this._callFrame;
         if (!callFrame)
-            return Promise.resolve(null);
+            return null;
 
         let detailsSections = [];
         let foundLocalScope = false;
@@ -253,6 +253,8 @@ WI.ScopeChainDetailsSidebarPanel = class ScopeChainDetailsSidebarPanel extends W
             let detailsSectionIdentifier = scope.type + "-" + sectionCountByType.get(scope.type);
             let detailsSection = new WI.DetailsSection(detailsSectionIdentifier, title, null, null, collapsedByDefault);
 
+            let propertyNameResolver = await this._propertyNameResolverForScope(callFrame, scope);
+
             // FIXME: This just puts two ObjectTreeViews next to each other, but that means
             // that properties are not nicely sorted between the two separate lists.
 
@@ -261,6 +263,7 @@ WI.ScopeChainDetailsSidebarPanel = class ScopeChainDetailsSidebarPanel extends W
                 let scopePropertyPath = WI.PropertyPath.emptyPropertyPathForScope(object);
                 let objectTree = new WI.ObjectTreeView(object, WI.ObjectTreeView.Mode.Properties, scopePropertyPath);
                 objectTree.hideThis();
+                objectTree.setPropertyNameResolver(propertyNameResolver);
 
                 if (extraPropertyDescriptor) {
                     objectTree.appendExtraPropertyDescriptor(extraPropertyDescriptor);
@@ -283,7 +286,44 @@ WI.ScopeChainDetailsSidebarPanel = class ScopeChainDetailsSidebarPanel extends W
             detailsSections.push(detailsSection);
         }
 
-        return Promise.resolve(detailsSections);
+        return detailsSections;
+    }
+
+    async _propertyNameResolverForScope(callFrame, scope)
+    {
+        if (scope.type === WI.ScopeChainNode.Type.Global || scope.type === WI.ScopeChainNode.Type.GlobalLexicalEnvironment) {
+            let sourceMap = callFrame.sourceCodeLocation?.sourceCode?.sourceMaps.find((sourceMap) => sourceMap.hasNames) || null;
+            if (!sourceMap)
+                return null;
+
+            let resolver = await sourceMap.nameResolver();
+            if (!resolver)
+                return null;
+
+            let originalNameForGeneratedName = resolver.originalNameForGeneratedNameInProgramScope();
+            if (!originalNameForGeneratedName.size)
+                return null;
+
+            return (generatedName) => originalNameForGeneratedName.get(generatedName) || null;
+        }
+
+        let location = scope.location;
+        if (!location?.scriptId)
+            return null;
+
+        let sourceMap = WI.debuggerManager.scriptForIdentifier(location.scriptId, callFrame.target)?.sourceMaps.find((sourceMap) => sourceMap.hasNames) || null;
+        if (!sourceMap)
+            return null;
+
+        let resolver = await sourceMap.nameResolver();
+        if (!resolver)
+            return null;
+
+        let originalNameForGeneratedName = resolver.originalNameForGeneratedNameAt(location);
+        if (!originalNameForGeneratedName.size)
+            return null;
+
+        return (generatedName) => originalNameForGeneratedName.get(generatedName) || null;
     }
 
     _generateWatchExpressionsSection()
@@ -318,7 +358,15 @@ WI.ScopeChainDetailsSidebarPanel = class ScopeChainDetailsSidebarPanel extends W
         let promises = [];
         for (let expression of watchExpressions) {
             promises.push(new Promise(function(resolve, reject) {
-                let options = {objectGroup: WI.ScopeChainDetailsSidebarPanel.WatchExpressionsObjectGroupName, includeCommandLineAPI: false, doNotPauseOnExceptionsAndMuteConsole: true, returnByValue: false, generatePreview: true, saveResult: false};
+                const options = {
+                    objectGroup: WI.ScopeChainDetailsSidebarPanel.WatchExpressionsObjectGroupName,
+                    includeCommandLineAPI: false,
+                    doNotPauseOnExceptionsAndMuteConsole: true,
+                    returnByValue: false,
+                    generatePreview: true,
+                    saveResult: false,
+                    resolveNames: true,
+                };
                 WI.runtimeManager.evaluateInInspectedWindow(expression, options, function(object, wasThrown) {
                     object = object || WI.RemoteObject.fromPrimitiveValue(undefined);
                     let propertyDescriptor = new WI.PropertyDescriptor({name: expression, value: object}, undefined, undefined, wasThrown);

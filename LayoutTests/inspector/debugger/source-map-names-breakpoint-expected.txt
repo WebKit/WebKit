@@ -1,0 +1,8 @@
+Tests for source map `names` field.
+
+
+== Running test suite: SourceMap.names.Breakpoint
+-- Running test case: SourceMap.names.Breakpoint.ConditionUsesOriginalNames
+Calling `check(2)` then `check(5)` with condition `value > 3`...
+PASS: Should pause at `check(5)` without pausing at `check(2)`.
+

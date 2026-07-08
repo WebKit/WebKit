@@ -331,6 +331,11 @@ WI.ObjectTreeView = class ObjectTreeView extends WI.Object
         this._prototypeNameOverride = override;
     }
 
+    setPropertyNameResolver(resolver)
+    {
+        this._propertyNameResolver = resolver;
+    }
+
     resetPropertyPath()
     {
         this._propertyPath.pathComponent = "this";
@@ -437,7 +442,7 @@ WI.ObjectTreeView = class ObjectTreeView extends WI.Object
                 if (!this._includeProtoProperty)
                     continue;
                 hadProto = true;
-                this._outline.appendChild(new WI.ObjectTreePropertyTreeElement(propertyDescriptor, propertyPath, this._mode, this._prototypeNameOverride));
+                this._outline.appendChild(new WI.ObjectTreePropertyTreeElement(propertyDescriptor, propertyPath, this._mode, this._prototypeNameOverride, this._propertyNameResolver));
                 continue;
             }
 
@@ -445,7 +450,7 @@ WI.ObjectTreeView = class ObjectTreeView extends WI.Object
                 if (propertyDescriptor.isIndexProperty())
                     this._outline.insertChild(new WI.ObjectTreeArrayIndexTreeElement(propertyDescriptor, propertyPath), this._fetchEndIndex++);
             } else
-                this._outline.insertChild(new WI.ObjectTreePropertyTreeElement(propertyDescriptor, propertyPath, this._mode, this._prototypeNameOverride), this._fetchEndIndex++);
+                this._outline.insertChild(new WI.ObjectTreePropertyTreeElement(propertyDescriptor, propertyPath, this._mode, this._prototypeNameOverride, this._propertyNameResolver), this._fetchEndIndex++);
         }
 
         if (!this._outline.children.length || (hadProto && this._outline.children.length === 1)) {

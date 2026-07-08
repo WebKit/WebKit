@@ -1,0 +1,21 @@
+Tests for source map `names` field.
+
+
+== Running test suite: SourceMap.names
+-- Running test case: SourceMap.names.RewriteExpression.OriginalName
+"value" -> "a"
+"value > 3" -> "a > 3"
+"value + value" -> "a + a"
+"console.log({value})" -> "console.log({value: a})"
+"({key: value})" -> "({key: a})"
+"value.toFixed(2)" -> "a.toFixed(2)"
+"obj[value]" -> "obj[a]"
+"obj.value" -> "obj.value"
+"({value: 1})" -> "({value: 1})"
+"(value => value)" -> "(value => value)"
+"missing" -> "missing"
+
+-- Running test case: SourceMap.names.RewriteExpression.Fallback
+PASS: A missing source code returns the expression unchanged.
+PASS: An unparseable expression is returned unchanged.
+

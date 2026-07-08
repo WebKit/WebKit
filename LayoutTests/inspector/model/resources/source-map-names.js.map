@@ -1,0 +1,16 @@
+{
+  "version": 3,
+  "file": "source-map-names.js",
+  "sources": [
+    "source-map-names.orig.js"
+  ],
+  "sourcesContent": [
+    "function compute(first, second) {\n  return first + second;\n}\nconst third = 42;\n"
+  ],
+  "names": [
+    "first",
+    "second",
+    "third"
+  ],
+  "mappings": "AAAA,SAAS,QAAQA,EAAOC,GACtB,OAAOD,EAAQC;MAEXC"
+}

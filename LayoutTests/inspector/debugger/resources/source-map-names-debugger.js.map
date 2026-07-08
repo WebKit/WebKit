@@ -1,0 +1,15 @@
+{
+  "version": 3,
+  "file": "source-map-names-debugger.js",
+  "sources": [
+    "source-map-names-debugger.orig.js"
+  ],
+  "sourcesContent": [
+    "function compute(first, second) {\n  debugger;\n  return first + second;\n}\n"
+  ],
+  "names": [
+    "first",
+    "second"
+  ],
+  "mappings": "AAAA,SAAS,QAAQA,EAAOC,GACtB,SACA,OAAOD,EAAQC"
+}
