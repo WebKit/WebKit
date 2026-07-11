@@ -28,6 +28,8 @@
 #include "NetworkResourceLoader.h"
 
 #include "ArgumentCoders.h"
+#include "EarlyHintsPreloadCache.h"
+#include "EarlyHintsPreloadTask.h"
 #include "FormDataReference.h"
 #include "LoadedWebArchive.h"
 #include "Logging.h"
@@ -86,10 +88,12 @@
 #include <WebCore/OriginAccessPatterns.h>
 #include <WebCore/PendingStreamState.h>
 #include <WebCore/RFC8941.h>
+#include <WebCore/ReferrerPolicy.h>
 #include <WebCore/RegistrableDomain.h>
 #include <WebCore/ReportingScope.h>
 #include <WebCore/ResourceLoaderOptions.h>
 #include <WebCore/SWServer.h>
+#include <WebCore/SWServerRegistration.h>
 #include <WebCore/SameSiteInfo.h>
 #include <WebCore/SecurityOrigin.h>
 #include <WebCore/SecurityOriginData.h>
@@ -279,6 +283,11 @@ bool NetworkResourceLoader::isSynchronous() const
 
 void NetworkResourceLoader::start()
 {
+    // A new main-frame navigation supersedes any early hints preloads still parked for this frame.
+    if (isMainFrameLoad()) {
+        if (CheckedPtr session = protect(NetworkProcess::singleton())->networkSession(sessionID()))
+            session->earlyHintsPreloadCache()->clear(globalFrameID());
+    }
     startRequest(originalRequest());
 }
 
@@ -310,12 +319,18 @@ void NetworkResourceLoader::startRequest(const ResourceRequest& newRequest)
             },
             [protectedThis](ResourceRequest& request) {
                 LOADER_RELEASE_LOG_WITH_THIS(protectedThis, "start: NetworkLoadChecker::check is done");
-                if (protectedThis->canUseCache(request)) {
-                    protectedThis->retrieveCacheEntry(request);
-                    return;
-                }
+                Function<void()> proceedWithLoad = [protectedThis, request = ResourceRequest { request }] mutable {
+                    if (protectedThis->canUseCache(request)) {
+                        protectedThis->retrieveCacheEntry(request);
+                        return;
+                    }
 
-                protectedThis->startNetworkLoad(WTF::move(request), FirstLoad::Yes);
+                    protectedThis->startNetworkLoad(WTF::move(request), FirstLoad::Yes);
+                };
+                if (protectedThis->retrieveEarlyHintsPreload(request, proceedWithLoad))
+                    return;
+
+                proceedWithLoad();
             }
         );
     });
@@ -349,6 +364,105 @@ void NetworkResourceLoader::startContentFiltering(ResourceRequest&& request, Com
 }
 
 #endif
+
+static bool hasUnsupportedRequestHeadersForEarlyHintsPreload(const HTTPHeaderMap& headers)
+{
+    // Early Hints preloads only send default headers; avoid serving them to requests carrying extra headers.
+    if (!headers.uncommonHeaders().isEmpty())
+        return true;
+
+    for (const auto& header : headers.commonHeaders()) {
+        switch (header.key) {
+        case HTTPHeaderName::Accept:
+        case HTTPHeaderName::AcceptEncoding:
+        case HTTPHeaderName::AcceptLanguage:
+        case HTTPHeaderName::AvailableDictionary:
+        case HTTPHeaderName::Cookie:
+        case HTTPHeaderName::DNT:
+        case HTTPHeaderName::DictionaryID:
+        case HTTPHeaderName::Origin:
+        case HTTPHeaderName::Referer:
+        case HTTPHeaderName::SecFetchDest:
+        case HTTPHeaderName::SecFetchMode:
+        case HTTPHeaderName::SecFetchSite:
+        case HTTPHeaderName::SecGPC:
+        case HTTPHeaderName::SecPurpose:
+        case HTTPHeaderName::UpgradeInsecureRequests:
+        case HTTPHeaderName::UserAgent:
+            continue;
+        default:
+            return true;
+        }
+    }
+    return false;
+}
+
+bool NetworkResourceLoader::canUseEarlyHintsPreload(const ResourceRequest& request) const
+{
+    if (request.httpMethod() != "GET"_s)
+        return false;
+
+    if (request.isConditional())
+        return false;
+
+    switch (originalRequest().cachePolicy()) {
+    case WebCore::ResourceRequestCachePolicy::DoNotUseAnyCache:
+    case WebCore::ResourceRequestCachePolicy::ReloadIgnoringCacheData:
+    case WebCore::ResourceRequestCachePolicy::RefreshAnyCacheData:
+        return false;
+    case WebCore::ResourceRequestCachePolicy::UseProtocolCachePolicy:
+    case WebCore::ResourceRequestCachePolicy::ReturnCacheDataElseLoad:
+    case WebCore::ResourceRequestCachePolicy::ReturnCacheDataDontLoad:
+        break;
+    }
+
+    if (hasUnsupportedRequestHeadersForEarlyHintsPreload(request.httpHeaderFields()))
+        return false;
+
+    return true;
+}
+
+bool NetworkResourceLoader::retrieveEarlyHintsPreload(const ResourceRequest& request, Function<void()>& proceedWithLoad)
+{
+    if (!canUseEarlyHintsPreload(request))
+        return false;
+
+    CheckedPtr session = protect(NetworkProcess::singleton())->networkSession(sessionID());
+    if (!session)
+        return false;
+
+    auto effectiveStoredCredentialsPolicy = storedCredentialsPolicy();
+    CheckedPtr storageSession = protect(NetworkProcess::singleton())->storageSession(sessionID());
+    auto entry = session->earlyHintsPreloadCache()->take(globalFrameID(), request, m_parameters.options.mode, effectiveStoredCredentialsPolicy, storageSession.get());
+    if (!entry) {
+        // The preload may still be in flight. Attach to it rather than starting a second identical
+        // load; when it settles we retry, and fall through to a normal load if it is unusable. Only
+        // take the continuation once we know a preload is worth waiting for, since the caller still
+        // needs it otherwise.
+        if (!session->earlyHintsPreloadCache()->hasMatchingInFlightPreload(globalFrameID(), request, m_parameters.options.mode, effectiveStoredCredentialsPolicy))
+            return false;
+
+        session->earlyHintsPreloadCache()->addInFlightPreloadWaiter(globalFrameID(), request.cachePartition(), request.url(), m_parameters.options.mode, effectiveStoredCredentialsPolicy, [weakThis = WeakPtr { *this }, request = ResourceRequest { request }, proceedWithLoad = WTF::move(proceedWithLoad)] mutable {
+            RefPtr protectedThis = weakThis;
+            if (!protectedThis)
+                return;
+            Function<void()> noFurtherWait;
+            if (!protectedThis->retrieveEarlyHintsPreload(request, noFurtherWait))
+                proceedWithLoad();
+        });
+        return true;
+    }
+
+    LOADER_RELEASE_LOG("retrieveEarlyHintsPreload: retrieved an entry from the early hints preload cache");
+    m_servedFromEarlyHintsPreload = true;
+    // The preload already seeded the network cache, so this entry only carries the response to the
+    // consumer and is never stored. Building it here rather than via NetworkCache::Cache lets an
+    // ephemeral session, which has no cache at all, still consume its preloads. The key is never used.
+    NetworkCache::Key key { request.cachePartition(), "Resource"_s, request.httpHeaderField(HTTPHeaderName::Range), request.url().stringWithoutFragmentIdentifier(), { } };
+    auto cacheEntry = makeUnique<NetworkCache::Entry>(key, entry->response, entry->privateRelayed, entry->releaseBuffer(), entry->varyingRequestHeaders);
+    retrieveCacheEntryInternal(WTF::move(cacheEntry), ResourceRequest { request });
+    return true;
+}
 
 void NetworkResourceLoader::retrieveCacheEntry(const ResourceRequest& request)
 {
@@ -1261,13 +1375,17 @@ void NetworkResourceLoader::didReceiveInformationalResponse(ResourceResponse&& r
 
 void NetworkResourceLoader::handleEarlyHintsResponse(ResourceResponse&& response)
 {
-    // For consistency with other browsers, only process early hints for top-level navigation from
-    // secure origins using HTTP/2 or later.
+    // Acting on early hints at all is a UA policy (other browsers apply the same limits); the specs
+    // permit them more broadly. HTTP/1.x is declined because of the interim-response framing /
+    // cross-origin disclosure hazard in RFC 8297 section 3
+    // (https://www.rfc-editor.org/rfc/rfc8297#section-3); the https and main-frame limits are ours,
+    // to keep the initial surface small.
     if (!isMainFrameLoad() || response.url().protocol() != "https"_s || response.httpVersion().startsWith("HTTP/1"_s))
         return;
 
-    // Only the first early hint response served during the navigation is handled.
-    // FIXME: discard hints on cross-origin redirect once we support early hint preloads.
+    // Honor only the first 103. Per HTML's "create navigation params by fetching", its
+    // processEarlyHintsResponse sets commitEarlyHints only while it is null, so a later 103 is ignored.
+    // https://html.spec.whatwg.org/multipage/browsing-the-web.html#create-navigation-params-by-fetching
     if (m_hasReceivedEarlyHints)
         return;
     m_hasReceivedEarlyHints = true;
@@ -1280,13 +1398,23 @@ void NetworkResourceLoader::handleEarlyHintsResponse(ResourceResponse&& response
     auto contentSecurityPolicy = makeUnique<ContentSecurityPolicy>(URL { url }, this, nullptr);
     contentSecurityPolicy->didReceiveHeaders(ContentSecurityPolicyResponseHeaders { response }, originalRequest().httpReferrer());
 
+    auto documentReferrerPolicy = parseReferrerPolicy(response.httpHeaderField(HTTPHeaderName::ReferrerPolicy), ReferrerPolicySource::HTTPHeader).value_or(ReferrerPolicy::Default);
+
     LinkHeaderSet headerSet(headerValue);
+    unsigned preloadCount = 0;
     for (const auto& header : headerSet) {
         if (!header.valid() || header.url().isEmpty() || header.rel().isEmpty() || header.isViewportDependent())
             continue;
 
         if (equalLettersIgnoringASCIICase(header.rel(), "preconnect"_s))
             startPreconnectTask(url, header, *contentSecurityPolicy);
+        else if (equalLettersIgnoringASCIICase(header.rel(), "preload"_s)) {
+            // Cap the fetches we issue, not just the entries the cache keeps.
+            if (preloadCount >= EarlyHintsPreloadCache::maxPreloadsPerNavigation)
+                continue;
+            ++preloadCount;
+            startPreloadTask(url, header, *contentSecurityPolicy, documentReferrerPolicy);
+        }
     }
 }
 
@@ -1387,6 +1515,165 @@ void NetworkResourceLoader::startPreconnectTaskIgnoringContentRuleLists(NetworkL
 #else
     UNUSED_PARAM(parameters);
 #endif // ENABLE(SERVER_PRECONNECT)
+}
+
+void NetworkResourceLoader::startPreloadTask(const URL& baseURL, const LinkHeader& header, const ContentSecurityPolicy& contentSecurityPolicy, ReferrerPolicy documentReferrerPolicy)
+{
+    auto sharedPreferences = connectionToWebProcess().sharedPreferencesForWebProcess();
+    if (!sharedPreferences || !sharedPreferences->linkPreloadEarlyHintsEnabled)
+        return;
+
+    auto destination = header.as();
+    URL url(baseURL, header.url());
+    if (!url.isValid() || url.protocol() != "https"_s)
+        return;
+
+    auto contentSecurityPolicyDecision = contentSecurityPolicy.decisionForSupportedPreload(destination, url);
+    if (!contentSecurityPolicyDecision) {
+        addConsoleMessage(MessageSource::Network, MessageLevel::Warning, makeString("Ignoring early hint preload with unsupported `as` value: "_s, destination));
+        return;
+    }
+    if (!*contentSecurityPolicyDecision)
+        return;
+
+    CheckedPtr networkSession = protect(connectionToWebProcess())->networkSession();
+    if (!networkSession)
+        return;
+
+    // Tag with the 103's origin so a later cross-origin navigation can't consume these preloads.
+    auto hintingOrigin = SecurityOriginData::fromURL(baseURL);
+
+    // A matching service worker will intercept subresource fetches, making speculative network preloads wasteful.
+    if (RefPtr swServer = networkSession->swServer(); swServer && swServer->isImportCompletedForOrigin(hintingOrigin) && swServer->doRegistrationMatchingSync(hintingOrigin, baseURL))
+        return;
+
+    // Match the consumer's crossorigin semantics so the preload is reusable.
+    const auto& crossOrigin = header.crossOrigin();
+    auto mode = crossOrigin.isNull() ? FetchOptions::Mode::NoCors : FetchOptions::Mode::Cors;
+    auto effectiveStoredCredentialsPolicy = StoredCredentialsPolicy::Use;
+    // Anonymous (and any invalid keyword) means same-origin credentials; only use-credentials includes them.
+    if (mode == FetchOptions::Mode::Cors && !equalLettersIgnoringASCIICase(crossOrigin, "use-credentials"_s))
+        effectiveStoredCredentialsPolicy = hintingOrigin == SecurityOriginData::fromURL(url) ? StoredCredentialsPolicy::Use : StoredCredentialsPolicy::DoNotUse;
+
+    // Inherit the navigation's privacy and routing policy instead of hand-picking fields, so the
+    // preload is issued under the same conditions as the load that will consume it.
+    auto parameters = m_parameters.networkLoadParameters();
+    parameters.contentSniffingPolicy = ContentSniffingPolicy::DoNotSniffContent;
+    parameters.contentEncodingSniffingPolicy = ContentEncodingSniffingPolicy::Default;
+    parameters.shouldPreconnectOnly = PreconnectOnly::No;
+    // A preload is a subresource fetch, not the navigation that carried the 103.
+    parameters.isMainFrameNavigation = false;
+    parameters.mainResourceNavigationDataForAnyFrame = std::nullopt;
+    // Match NetworkResourceLoader::storedCredentialsPolicy() so cache keys align.
+    parameters.storedCredentialsPolicy = effectiveStoredCredentialsPolicy;
+    if (parameters.storedCredentialsPolicy == StoredCredentialsPolicy::Use)
+        parameters.storedCredentialsPolicy = m_networkLoadChecker->storedCredentialsPolicy();
+
+    ResourceRequest request { URL { url } };
+    // The consuming document is at baseURL; originalRequest() is stale across redirects.
+    request.setFirstPartyForCookies(baseURL);
+    request.setShouldBlockThirdPartyStorage(originalRequest().shouldBlockThirdPartyStorage());
+    auto userAgent = originalRequest().httpUserAgent();
+    if (!userAgent.isEmpty())
+        request.setHTTPUserAgent(userAgent);
+    request.setHTTPMethod("GET"_s);
+    // A cors preload needs Origin so its response passes the consumer's CORS validation.
+    if (mode == FetchOptions::Mode::Cors)
+        request.setHTTPHeaderField(HTTPHeaderName::Origin, hintingOrigin.toString());
+
+    // Match the Referer the consumer would send, so the preloaded response matches.
+    auto referrerPolicy = documentReferrerPolicy;
+    // An explicitly empty referrerpolicy parses to EmptyString, which generateReferrerHeader treats as
+    // unreachable and would fall through to sending the full URL. Keep the document's policy instead.
+    auto linkReferrerPolicy = parseReferrerPolicy(header.referrerPolicy(), ReferrerPolicySource::ReferrerPolicyAttribute);
+    if (linkReferrerPolicy && *linkReferrerPolicy != ReferrerPolicy::EmptyString)
+        referrerPolicy = *linkReferrerPolicy;
+    auto referrer = SecurityPolicy::generateReferrerHeader(referrerPolicy, url, URL { baseURL.strippedForUseAsReferrer().string }, connectionToWebProcess().originAccessPatterns());
+    if (!referrer.isEmpty())
+        request.setHTTPHeaderField(HTTPHeaderName::Referer, referrer);
+
+    parameters.request = WTF::move(request);
+
+    startPreloadTaskAfterContentRuleListCheck(WTF::move(parameters), baseURL, WTF::move(hintingOrigin), destination.convertToASCIILowercase(), mode);
+}
+
+void NetworkResourceLoader::startPreloadTaskAfterContentRuleListCheck(NetworkLoadParameters&& parameters, const URL& mainDocumentURL, SecurityOriginData&& hintingOrigin, String&& destination, FetchOptions::Mode mode)
+{
+#if ENABLE(CONTENT_EXTENSIONS)
+    auto userContentControllerIdentifier = this->parameters().userContentControllerIdentifier;
+    if (!userContentControllerIdentifier)
+        return;
+
+    protect(protect(NetworkProcess::singleton())->networkContentRuleListManager())->contentExtensionsBackend(*userContentControllerIdentifier, [protectedThis = Ref { *this }, parameters = WTF::move(parameters), mainDocumentURL = URL { mainDocumentURL }, hintingOrigin = WTF::move(hintingOrigin), destination = WTF::move(destination), mode](auto& backend) mutable {
+        auto url = parameters.request.url();
+        auto results = backend.processContentRuleListsForPingLoad(url, mainDocumentURL, mainDocumentURL, parameters.request.httpMethod(), ContentExtensions::ContentExtensionsBackend::MainFrameContext::Yes);
+        if (results.shouldBlock()) {
+            protectedThis->addConsoleMessage(MessageSource::ContentBlocker, MessageLevel::Info, makeString("Content blocker prevented frame displaying "_s, mainDocumentURL.string(), " from preloading "_s, url.string(), " due to early hint"_s));
+            return;
+        }
+        ContentExtensions::applyResultsToRequest(WTF::move(results), nullptr, parameters.request);
+
+        protectedThis->startPreloadTaskIgnoringContentRuleLists(WTF::move(parameters), WTF::move(hintingOrigin), WTF::move(destination), mode);
+    });
+#else
+    UNUSED_PARAM(mainDocumentURL);
+    startPreloadTaskIgnoringContentRuleLists(WTF::move(parameters), WTF::move(hintingOrigin), WTF::move(destination), mode);
+#endif // ENABLE(CONTENT_EXTENSIONS)
+}
+
+void NetworkResourceLoader::startPreloadTaskIgnoringContentRuleLists(NetworkLoadParameters&& parameters, SecurityOriginData&& hintingOrigin, String&& destination, FetchOptions::Mode mode)
+{
+    if (!m_hasReceivedEarlyHints)
+        return;
+
+    CheckedPtr networkSession = protect(connectionToWebProcess())->networkSession();
+    if (!networkSession)
+        return;
+
+    auto requestForLookup = parameters.request;
+    auto credentialsPolicyForLookup = parameters.storedCredentialsPolicy;
+    auto isNavigatingToAppBoundDomain = parameters.isNavigatingToAppBoundDomain;
+    auto allowPrivacyProxy = parameters.allowPrivacyProxy;
+    auto advancedPrivacyProtections = parameters.advancedPrivacyProtections;
+    auto frameID = globalFrameID();
+
+    auto startPreload = [weakThis = WeakPtr { *this }, frameID, parameters = WTF::move(parameters), hintingOrigin = WTF::move(hintingOrigin), destination = WTF::move(destination), mode] mutable {
+        RefPtr protectedThis = weakThis;
+        if (!protectedThis || !protectedThis->m_hasReceivedEarlyHints)
+            return;
+
+        CheckedPtr networkSession = protect(protectedThis->connectionToWebProcess())->networkSession();
+        if (!networkSession)
+            return;
+
+        // The final response may have arrived with a stricter CSP while async checks ran.
+        if (!protectedThis->m_response.isNull()) {
+            const auto& finalResponse = protectedThis->m_cacheEntryForValidation ? protectedThis->m_cacheEntryForValidation->response() : protectedThis->m_response;
+            auto contentSecurityPolicy = makeUnique<ContentSecurityPolicy>(URL { finalResponse.url() }, protectedThis.get(), nullptr);
+            contentSecurityPolicy->didReceiveHeaders(ContentSecurityPolicyResponseHeaders { finalResponse }, protectedThis->originalRequest().httpReferrer(), ContentSecurityPolicy::ReportParsingErrors::No);
+            if (!contentSecurityPolicy->decisionForSupportedPreload(destination, parameters.request.url()).value_or(false))
+                return;
+        }
+
+        networkSession->earlyHintsPreloadCache()->registerNavigation(frameID, hintingOrigin, parameters.request.cachePartition());
+
+        auto url = parameters.request.url();
+        auto storedCredentialsPolicy = parameters.storedCredentialsPolicy;
+        Ref preloadTask = EarlyHintsPreloadTask::create(*networkSession, WTF::move(parameters), frameID, WTF::move(hintingOrigin), WTF::move(url), WTF::move(destination), mode, storedCredentialsPolicy);
+        preloadTask->start();
+    };
+
+    // Avoid a redundant network fetch if a fresh copy is already in the HTTP disk cache.
+    if (RefPtr cache = networkSession->cache()) {
+        cache->retrieve(requestForLookup, credentialsPolicyForLookup, frameID, isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections, [startPreload = WTF::move(startPreload)](auto entry, auto&&) mutable {
+            if (entry && !entry->needsValidation() && !entry->hasReachedPrevalentResourceAgeCap() && !entry->redirectRequest())
+                return;
+            startPreload();
+        });
+        return;
+    }
+
+    startPreload();
 }
 
 void NetworkResourceLoader::didReceiveResponse(ResourceResponse&& receivedResponse, PrivateRelayed privateRelayed, ResponseCompletionHandler&& completionHandler)
@@ -1494,6 +1781,20 @@ void NetworkResourceLoader::didReceiveResponse(ResourceResponse&& receivedRespon
             m_requestForCacheEntryValidation = { };
         }
     }
+    // The final response's CSP may differ from the 103's, so drop preloads it disallows. Runs before
+    // the revalidation bail-out below; on a 304 it's the merged entry that has the headers.
+    if (m_hasReceivedEarlyHints) {
+        if (CheckedPtr session = protect(NetworkProcess::singleton())->networkSession(sessionID())) {
+            const auto& finalResponse = m_cacheEntryForValidation ? m_cacheEntryForValidation->response() : m_response;
+            auto contentSecurityPolicy = makeUnique<ContentSecurityPolicy>(URL { finalResponse.url() }, this, nullptr);
+            contentSecurityPolicy->didReceiveHeaders(ContentSecurityPolicyResponseHeaders { finalResponse }, originalRequest().httpReferrer(), ContentSecurityPolicy::ReportParsingErrors::No);
+            ResourceRequest partitionRequest { URL { finalResponse.url() } };
+            partitionRequest.setFirstPartyForCookies(finalResponse.url());
+            partitionRequest.setShouldBlockThirdPartyStorage(originalRequest().shouldBlockThirdPartyStorage());
+            session->earlyHintsPreloadCache()->pruneForFinalResponse(globalFrameID(), partitionRequest.cachePartition(), *contentSecurityPolicy);
+        }
+    }
+
     if (m_cacheEntryForValidation)
         return completionHandler(PolicyAction::Use);
 
@@ -1989,6 +2290,15 @@ void NetworkResourceLoader::willSendRedirectedRequestInternal(ResourceRequest&& 
     m_redirectResponse = redirectResponse;
     if (!m_firstResponseURL.isValid())
         m_firstResponseURL = redirectResponse.url();
+
+    // A cross-origin redirect discards early hints preloads and restarts processing, per
+    // https://html.spec.whatwg.org/multipage/browsing-the-web.html#create-navigation-params-by-fetching
+    // (step 21.1.3 nulls commitEarlyHints; step 21.5.1 reprocesses the new origin's hints).
+    if (isMainFrameLoad() && !protocolHostAndPortAreEqual(request.url(), redirectRequest.url())) {
+        m_hasReceivedEarlyHints = false;
+        if (CheckedPtr session = protect(NetworkProcess::singleton())->networkSession(sessionID()))
+            session->earlyHintsPreloadCache()->clear(globalFrameID());
+    }
 
 #if ENABLE(CONTENT_FILTERING)
     if (m_contentFilter) {
@@ -2640,6 +2950,7 @@ void NetworkResourceLoader::sendResultForCacheEntry(std::unique_ptr<NetworkCache
     auto dispatchDidFinishResourceLoad = [&] {
         NetworkLoadMetrics metrics;
         metrics.markComplete();
+        metrics.fromEarlyHints = m_servedFromEarlyHintsPreload;
         if (shouldCaptureExtraNetworkLoadMetrics()) {
             auto additionalMetrics = WebCore::AdditionalNetworkLoadMetricsForWebInspector::create();
             additionalMetrics->requestHeaderBytesSent = 0;

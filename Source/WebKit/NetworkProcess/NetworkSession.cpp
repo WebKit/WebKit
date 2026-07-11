@@ -29,6 +29,7 @@
 #include "BackgroundFetchLoad.h"
 #include "BackgroundFetchState.h"
 #include "BackgroundFetchStoreImpl.h"
+#include "EarlyHintsPreloadCache.h"
 #include "LoadedWebArchive.h"
 #include "Logging.h"
 #include "NetworkBroadcastChannelRegistry.h"
@@ -250,6 +251,7 @@ NetworkSession::NetworkSession(const NetworkSessionCreationParameters& parameter
     , m_privateClickMeasurementDebugModeEnabled(parameters.enablePrivateClickMeasurementDebugMode)
     , m_privateClickMeasurementPrivateRelayEnforcementEnabled(parameters.enablePrivateClickMeasurementPrivateRelayEnforcement)
     , m_prefetchCache(makeUniqueRef<PrefetchCache>())
+    , m_earlyHintsPreloadCache(makeUniqueRef<EarlyHintsPreloadCache>())
     , m_broadcastChannelRegistry(NetworkBroadcastChannelRegistry::create())
     , m_testSpeedMultiplier(parameters.testSpeedMultiplier)
     , m_allowsServerPreconnect(parameters.allowsServerPreconnect)
@@ -983,6 +985,7 @@ void NetworkSession::reportNetworkIssue(WebPageProxyIdentifier pageIdentifier, c
 void NetworkSession::lowMemoryHandler(Critical)
 {
     clearPrefetchCache();
+    m_earlyHintsPreloadCache->clear();
 
     if (RefPtr swServer = m_swServer)
         swServer->handleLowMemoryWarning();
@@ -1212,6 +1215,11 @@ void NetworkSession::setPersistedDomains(HashSet<WebCore::RegistrableDomain>&& d
 PrefetchCache& NetworkSession::prefetchCache() LIFETIME_BOUND
 {
     return m_prefetchCache.get();
+}
+
+CheckedRef<EarlyHintsPreloadCache> NetworkSession::earlyHintsPreloadCache()
+{
+    return m_earlyHintsPreloadCache.get();
 }
 
 #if ENABLE(CONTENT_EXTENSIONS)

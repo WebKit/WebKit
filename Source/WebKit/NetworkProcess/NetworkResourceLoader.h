@@ -67,6 +67,7 @@ class LinkHeader;
 class PendingStreamState;
 class Report;
 class ResourceRequest;
+enum class ReferrerPolicy : uint8_t;
 }
 
 namespace WebKit {
@@ -259,6 +260,8 @@ private:
 
     void tryStoreAsCacheEntry();
     void retrieveCacheEntry(const WebCore::ResourceRequest&);
+    bool canUseEarlyHintsPreload(const WebCore::ResourceRequest&) const;
+    bool retrieveEarlyHintsPreload(const WebCore::ResourceRequest&, Function<void()>& proceedWithLoad);
     void retrieveCacheEntryInternal(std::unique_ptr<NetworkCache::Entry>&&, WebCore::ResourceRequest&&);
     void didRetrieveCacheEntry(std::unique_ptr<NetworkCache::Entry>);
     void sendResultForCacheEntry(std::unique_ptr<NetworkCache::Entry>);
@@ -315,6 +318,9 @@ private:
     void startPreconnectTask(const URL& baseURL, const WebCore::LinkHeader&, const WebCore::ContentSecurityPolicy&);
     void startPreconnectTaskAfterContentRuleListCheck(NetworkLoadParameters&&, const URL& mainDocumentURL);
     void startPreconnectTaskIgnoringContentRuleLists(NetworkLoadParameters&&);
+    void startPreloadTask(const URL& baseURL, const WebCore::LinkHeader&, const WebCore::ContentSecurityPolicy&, WebCore::ReferrerPolicy documentReferrerPolicy);
+    void startPreloadTaskAfterContentRuleListCheck(NetworkLoadParameters&&, const URL& mainDocumentURL, WebCore::SecurityOriginData&& hintingOrigin, String&& destination, WebCore::FetchOptions::Mode);
+    void startPreloadTaskIgnoringContentRuleLists(NetworkLoadParameters&&, WebCore::SecurityOriginData&& hintingOrigin, String&& destination, WebCore::FetchOptions::Mode);
 
     void logSlowCacheRetrieveIfNeeded(const NetworkCache::Cache::RetrieveInfo&);
 
@@ -432,6 +438,7 @@ private:
     bool m_isDone { false };
     bool m_hasReceivedEarlyHints { false };
     bool m_canUseCompressionDictionary { false };
+    bool m_servedFromEarlyHintsPreload { false };
 
     std::optional<NetworkActivityTracker> m_networkActivityTracker;
     RefPtr<ServiceWorkerFetchTask> m_serviceWorkerFetchTask;
