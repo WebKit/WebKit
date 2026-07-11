@@ -1,0 +1,7 @@
+
+PASS A fetch omitting credentials does not reuse a credentialed Early Hints preload
+PASS A fetch with custom request headers does not reuse an Early Hints preload
+PASS A POST fetch does not reuse a GET Early Hints preload
+PASS A fetch with cache: no-store does not reuse an Early Hints preload
+PASS An Early Hints preload does not redundantly fetch a resource already fresh in the disk cache
+
