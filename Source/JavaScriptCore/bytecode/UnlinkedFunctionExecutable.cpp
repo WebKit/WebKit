@@ -115,9 +115,10 @@ UnlinkedFunctionExecutable::UnlinkedFunctionExecutable(VM& vm, Structure* struct
     , m_inlineAttribute(static_cast<unsigned>(inlineAttribute))
     , m_evalContextType(static_cast<unsigned>(evalContextType))
     , m_hasName(!!node->ident())
+    , m_isInferredName(false)
     , m_unlinkedCodeBlockForCall()
     , m_unlinkedCodeBlockForConstruct()
-    , m_ecmaName(Identifier::fromUid(vm, node->ecmaName()))
+    , m_ecmaOrInferredName(Identifier::fromUid(vm, node->ecmaName()))
     , m_parentScopeTDZVariables(WTF::move(parentScopeTDZVariables))
 {
     ASSERT(!node->ident() || node->ident() == node->ecmaName());
@@ -140,13 +141,32 @@ UnlinkedFunctionExecutable::UnlinkedFunctionExecutable(VM& vm, Structure* struct
         ensureRareData().m_generatorOrAsyncWrapperFunctionParameterNames = FixedVector<Identifier>(WTF::move(generatorOrAsyncWrapperFunctionParameterNames));
     if (parentPrivateNameEnvironment)
         ensureRareData().m_parentPrivateNameEnvironment = WTF::move(*parentPrivateNameEnvironment);
+
+    if (m_ecmaOrInferredName.isNull()) {
+        m_ecmaOrInferredName = Identifier::fromUid(vm, node->inferredName());
+        m_isInferredName = !m_ecmaOrInferredName.isNull();
+    }
 }
 
 const Identifier& UnlinkedFunctionExecutable::name() const
 {
-    if (m_hasName)
-        return m_ecmaName;
+    if (m_hasName && !m_isInferredName)
+        return m_ecmaOrInferredName;
     return vm().propertyNames->nullIdentifier;
+}
+
+const Identifier& UnlinkedFunctionExecutable::ecmaName() const
+{
+    if (m_isInferredName)
+        return vm().propertyNames->nullIdentifier;
+    return m_ecmaOrInferredName;
+}
+
+void UnlinkedFunctionExecutable::setEcmaName(const Identifier& name)
+{
+    ASSERT(!m_hasName || name == m_ecmaOrInferredName);
+    m_ecmaOrInferredName = name;
+    m_isInferredName = false;
 }
 
 UnlinkedFunctionExecutable::~UnlinkedFunctionExecutable()

@@ -26,6 +26,7 @@
 #pragma once
 
 #include <JavaScriptCore/CodeSpecializationKind.h>
+#include <JavaScriptCore/CommonIdentifiers.h>
 #include <JavaScriptCore/ConstructAbility.h>
 #include <JavaScriptCore/ConstructorKind.h>
 #include <JavaScriptCore/ExecutableInfo.h>
@@ -84,12 +85,9 @@ public:
     ~UnlinkedFunctionExecutable();
 
     const Identifier& name() const;
-    const Identifier& ecmaName() const { return m_ecmaName; }
-    void setEcmaName(const Identifier& name)
-    {
-        ASSERT(!m_hasName || name == m_ecmaName);
-        m_ecmaName = name;
-    }
+    JS_EXPORT_PRIVATE const Identifier& ecmaName() const;
+    void setEcmaName(const Identifier&);
+    const Identifier& ecmaOrInferredName() const { return m_ecmaOrInferredName; }
     unsigned parameterCount() const { return m_parameterCount; }; // Excluding 'this'!
     SourceParseMode parseMode() const { return static_cast<SourceParseMode>(m_sourceParseMode); };
 
@@ -311,6 +309,7 @@ private:
     uint8_t m_inlineAttribute : 1;
     uint8_t m_evalContextType : 2;
     uint8_t m_hasName : 1;
+    uint8_t m_isInferredName : 1;
 
     union {
         WriteBarrier<UnlinkedFunctionCodeBlock> m_unlinkedCodeBlockForCall;
@@ -325,7 +324,7 @@ private:
         };
     };
 
-    Identifier m_ecmaName;
+    Identifier m_ecmaOrInferredName;
     const RefPtr<TDZEnvironmentLink> m_parentScopeTDZVariables;
 
     RareData& ensureRareData()
