@@ -268,6 +268,9 @@ webkit.org/b/197386 imported/w3c/web-platform-tests/payment-request/payment-requ
 # test_driver.minimize_window() times out in WebKit test infrastructure
 imported/w3c/web-platform-tests/payment-request/payment-request-disallowed-when-hidden.https.html [ Skip ]
 
+# The test assumes window.devicePixelRatio is 1, which it is not on iOS.
+imported/w3c/web-platform-tests/infrastructure/reftest/devicePixelRatio.html [ ImageOnlyFailure ]
+
 imported/w3c/web-platform-tests/html/rendering/non-replaced-elements/form-controls/text-transform.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/html/rendering/non-replaced-elements/phrasing-content-0/br-wbr-content/content-property.tentative.html [ ImageOnlyFailure ]
 
@@ -9031,11 +9034,6 @@ imported/w3c/web-platform-tests/css/CSS2/css1/c5526-fltclr-000.xht [ ImageOnlyFa
 imported/w3c/web-platform-tests/css/CSS2/css1/c562-white-sp-000.xht [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/CSS2/css1/c62-percent-000.xht [ ImageOnlyFailure ]
 
-
-# testdriver-vendor.js dispatches key actions through a UI script that references eventSender,
-# which does not exist in the UI-script context, and uiController has no leapForward equivalent,
-# so an action sequence with a key source resolves without dispatching anything on iOS.
-imported/w3c/web-platform-tests/infrastructure/testdriver/key-source-pause.html [ Skip ]
 
 # originOffset() shifts a subframe action origin by boundingBoxInRootViewCoordinates(), i.e. in
 # root-view space, which matches eventSender on macOS. On iOS these actions are re-dispatched as a

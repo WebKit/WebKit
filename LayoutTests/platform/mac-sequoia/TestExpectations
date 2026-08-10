@@ -149,6 +149,10 @@ accessibility/mac/intersection-with-selection-range.html [ Skip ]
 # webkit.org/b/319008 WebTransport-over-HTTP/3 needs Network.framework QUIC SPI only present on Tahoe; skip the suite on Sequoia.
 imported/w3c/web-platform-tests/webtransport [ Skip ]
 imported/w3c/web-platform-tests/fetch/local-network-access/webtransport.tentative.https.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/server/webtransport-h3.https.sub.any.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/server/webtransport-h3.https.sub.any.serviceworker.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/server/webtransport-h3.https.sub.any.sharedworker.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/server/webtransport-h3.https.sub.any.worker.html [ Skip ]
 imported/w3c/web-platform-tests/content-security-policy/connect-src/connect-src-webtransport-blocked.sub.https.html [ Skip ]
 
 # The IPC payload hardcodes the HAVE(WK_SECURE_CODING_SECTRUST) shape of WebKit::CoreIPCSecTrust,
