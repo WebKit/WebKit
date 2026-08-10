@@ -1,0 +1,4 @@
+
+FAIL navigate accepts a WebDriver window handle as the context promise_test: Unhandled rejection with value: object "Error: create_window() is not implemented by testdriver-vendor.js"
+FAIL navigate accepts a WindowProxy as the context promise_test: Unhandled rejection with value: object "Error: navigate() is not implemented by testdriver-vendor.js"
+

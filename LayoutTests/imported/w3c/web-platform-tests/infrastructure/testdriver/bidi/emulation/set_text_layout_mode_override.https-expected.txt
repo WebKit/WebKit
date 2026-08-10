@@ -1,0 +1,5 @@
+
+FAIL emulate text layout mode and clear override promise_test: Unhandled rejection with value: object "TypeError: test_driver.bidi.emulation.set_text_layout_mode_override is not a function. (In 'test_driver.bidi.emulation.set_text_layout_mode_override({
+            textLayoutMode: "mobile"
+        })', 'test_driver.bidi.emulation.set_text_layout_mode_override' is undefined)"
+
