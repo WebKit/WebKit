@@ -50,7 +50,7 @@ inline void JSObject::didBecomePrototype(VM& vm)
     Structure* oldStructure = structure();
     if (!oldStructure->mayBePrototype()) [[unlikely]] {
         DeferredStructureTransitionWatchpointFire deferred(vm, oldStructure);
-        setStructure(vm, Structure::becomePrototypeTransition(vm, oldStructure, &deferred));
+        setStructure(vm, Structure::becomePrototypeTransition(vm, *this, &deferred));
     }
 
     if (type() == GlobalProxyType) [[unlikely]]
