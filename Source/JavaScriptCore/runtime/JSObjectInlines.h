@@ -26,6 +26,7 @@
 #include <JavaScriptCore/AuxiliaryBarrierInlines.h>
 #include <JavaScriptCore/BrandedStructure.h>
 #include <JavaScriptCore/ButterflyInlines.h>
+#include <JavaScriptCore/Debugger.h>
 #include <JavaScriptCore/Error.h>
 #include <JavaScriptCore/JSArrayInlines.h>
 #include <JavaScriptCore/JSFunctionInlines.h>
@@ -219,6 +220,8 @@ ALWAYS_INLINE bool JSObject::canPerformFastPutInlineExcludingProto()
 
 ALWAYS_INLINE bool JSObject::canPerformFastPutInline(VM& vm, PropertyName propertyName)
 {
+    if (structure()->isUncacheableDictionary() && Debugger::isWatchedObject(vm, *this)) [[unlikely]]
+        return false;
     if (propertyName == vm.propertyNames->underscoreProto) [[unlikely]]
         return false;
     return canPerformFastPutInlineExcludingProto();

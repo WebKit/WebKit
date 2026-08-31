@@ -27,12 +27,14 @@
 
 #include <JavaScriptCore/ConsoleTypes.h>
 #include <JavaScriptCore/JSExportMacros.h>
+#include <memory>
 #include <wtf/CheckedRef.h>
 #include <wtf/Forward.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
 
 namespace Inspector {
+class ConsoleMessage;
 class ScriptArguments;
 }
 
@@ -61,6 +63,7 @@ public:
     void groupCollapsed(JSGlobalObject*, Ref<Inspector::ScriptArguments>&&);
     void groupEnd(JSGlobalObject*, Ref<Inspector::ScriptArguments>&&);
 
+    virtual void addMessage(std::unique_ptr<Inspector::ConsoleMessage>&&) = 0;
     virtual void messageWithTypeAndLevel(MessageType, MessageLevel, JSC::JSGlobalObject*, Ref<Inspector::ScriptArguments>&&) = 0;
     virtual void count(JSGlobalObject*, const String& label) = 0;
     virtual void countReset(JSGlobalObject*, const String& label) = 0;

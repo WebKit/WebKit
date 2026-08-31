@@ -28,6 +28,7 @@
 #include <JavaScriptCore/JSRunLoopTimer.h>
 #include <JavaScriptCore/Microtask.h>
 #include <JavaScriptCore/Weak.h>
+#include <JavaScriptCore/WeakGCSet.h>
 #include <wtf/DoublyLinkedList.h>
 #include <wtf/Forward.h>
 #include <wtf/ListHashSet.h>
@@ -44,8 +45,10 @@ class Exception;
 class InternalFunction;
 class JSAsyncFunctionGenerator;
 class JSGlobalObject;
+class JSObject;
 class Microtask;
 class NativeExecutable;
+class PropertyName;
 class SourceProvider;
 class VM;
 
@@ -80,6 +83,11 @@ public:
     bool setBreakpoint(Breakpoint&);
     bool removeBreakpoint(Breakpoint&);
     void clearBreakpoints();
+
+    void watchObject(JSObject&);
+    void unwatchObject(JSObject&);
+    bool isWatchingObject(JSObject&) const;
+    JS_EXPORT_PRIVATE static bool isWatchedObject(VM&, JSObject&);
 
     void activateBreakpoints() { setBreakpointsActivated(true); }
     void deactivateBreakpoints() { setBreakpointsActivated(false); }
@@ -160,6 +168,7 @@ public:
     void exception(JSGlobalObject*, CallFrame*, JSValue exceptionValue, bool hasCatchHandler);
     void atStatement(CallFrame*);
     void atExpression(CallFrame*);
+    bool willModifyUncacheableDictionary(JSObject&, PropertyName);
     void willAwait(CallFrame*, JSValue generator);
     void didAwait(CallFrame*, JSValue generator);
     void callEvent(CallFrame*);
@@ -227,6 +236,8 @@ public:
         virtual void willCallInternalFunction(InternalFunction&) { }
 
         virtual void willEnter(CallFrame*) { }
+
+        virtual void willModifyWatchedObject() { }
 
         virtual void didQueueMicrotask(JSGlobalObject*, MicrotaskIdentifier) { }
         virtual void willRunMicrotask(JSGlobalObject*, MicrotaskIdentifier) { }
@@ -302,6 +313,9 @@ protected:
 
 private:
     JSValue exceptionOrCaughtValue(JSGlobalObject*);
+
+    void clearWatchedObjects();
+    void unwatchObjectAfterRemoval(JSObject&);
 
     class ClearCodeBlockDebuggerRequestsFunctor;
     class ClearDebuggerRequestsFunctor;
@@ -382,6 +396,8 @@ private:
         Debugger& m_debugger;
     };
     RefPtr<AbandonPauseInAwaitTimer> m_abandonPauseInAwaitTimer;
+
+    WeakGCSet<JSObject> m_watchedObjects;
 
     using LineToBreakpointsMap = HashMap<unsigned, BreakpointsVector>;
     HashMap<SourceID, LineToBreakpointsMap> m_breakpointsForSourceID;
