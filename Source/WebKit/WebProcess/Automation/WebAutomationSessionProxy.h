@@ -41,6 +41,7 @@
 #include <wtf/text/WTFString.h>
 
 #if ENABLE(WEBDRIVER_BIDI)
+#include "BidiPreloadScript.h"
 #include "BidiScriptResultOwnership.h"
 #include "IdentifierTypes.h"
 #include <JavaScriptCore/ConsoleMessage.h>
@@ -86,6 +87,9 @@ public:
 
     void didClearWindowObjectForFrame(WebFrame&);
     void willDestroyGlobalObjectForFrame(WebCore::FrameIdentifier);
+#if ENABLE(WEBDRIVER_BIDI)
+    void runPreloadScriptsForFrame(WebFrame&);
+#endif
 
     struct JSCallbackIdentifierType { };
     using JSCallbackIdentifier = ObjectIdentifier<JSCallbackIdentifierType>;
@@ -142,6 +146,10 @@ private:
     void deleteCookie(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, const String& cookieName, CompletionHandler<void(std::optional<String>)>&&);
 
 #if ENABLE(WEBDRIVER_BIDI)
+    void setPreloadScripts(Vector<BidiPreloadScript>&&);
+    void addPreloadScript(BidiPreloadScript&&, CompletionHandler<void()>&&);
+    void removePreloadScript(PreloadScriptIdentifier, CompletionHandler<void()>&&);
+    void runPreloadScript(WebFrame&, const BidiPreloadScript&);
     std::optional<RealmIdentifier> realmIdentifierForFrame(WebCore::LocalFrame&) const;
     std::optional<RealmIdentifier> ensureRealmForFrame(WebCore::LocalFrame&);
     void removeRealm(WebCore::FrameIdentifier);
@@ -174,6 +182,8 @@ private:
     // the UI-process copy.
     HashMap<WebCore::FrameIdentifier, ListHashSet<String>> m_knownReferences;
 #if ENABLE(WEBDRIVER_BIDI)
+    Vector<BidiPreloadScript> m_preloadScriptRegistrations;
+
     struct DedicatedWorkerRealmInfo {
         RealmIdentifier realmIdentifier { WTF::HashTraits<RealmIdentifier>::emptyValue() };
         RealmIdentifier ownerRealmIdentifier { WTF::HashTraits<RealmIdentifier>::emptyValue() };

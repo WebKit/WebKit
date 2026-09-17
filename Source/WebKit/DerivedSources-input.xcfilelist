@@ -252,6 +252,7 @@ $(PROJECT_DIR)/Shared/Authentication/AuthenticationChallengeDisposition.serializ
 $(PROJECT_DIR)/Shared/Automation/BidiScriptResultOwnership.serialization.in
 $(PROJECT_DIR)/Shared/AuxiliaryProcess.messages.in
 $(PROJECT_DIR)/Shared/AuxiliaryProcessCreationParameters.serialization.in
+$(PROJECT_DIR)/Shared/Automation/BidiPreloadScript.serialization.in
 $(PROJECT_DIR)/Shared/BackgroundFetchChange.serialization.in
 $(PROJECT_DIR)/Shared/BackgroundFetchState.serialization.in
 $(PROJECT_DIR)/Shared/CacheModel.serialization.in
