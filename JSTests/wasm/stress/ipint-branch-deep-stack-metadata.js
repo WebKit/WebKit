@@ -1,3 +1,4 @@
+//@ requireOptions("--useWasmIPIntLazyParsing=false")
 import * as assert from '../assert.js'
 
 // IPInt's BranchTargetMetadata holds the branch-target pop count in a uint16_t, but the

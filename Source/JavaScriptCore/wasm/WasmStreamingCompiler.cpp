@@ -45,6 +45,7 @@ namespace JSC::Wasm {
 StreamingCompiler::StreamingCompiler(VM& vm, CompilerMode compilerMode, JSGlobalObject* globalObject, JSPromise* promise, JSObject* importObject, std::optional<WebAssemblyCompileOptions>&& compileOptions, const SourceCode& source, String wasmSourceURL, uint64_t requestIdentifier)
     : m_vm(vm)
     , m_compilerMode(compilerMode)
+    , m_validationMode(WebAssemblyCompileOptions::validationMode(compileOptions))
     , m_compileOptions(WTF::move(compileOptions))
     , m_info(Wasm::ModuleInformation::create())
     , m_parser(m_info.get(), *this)
@@ -80,32 +81,39 @@ Ref<StreamingCompiler> StreamingCompiler::create(VM& vm, CompilerMode compilerMo
 bool StreamingCompiler::didReceiveFunctionData(FunctionCodeIndex functionIndex, const Wasm::FunctionData&)
 {
     if (!m_plan) {
-        m_plan = adoptRef(*new IPIntPlan(m_vm, m_info.copyRef(), m_compilerMode, Plan::dontFinalize()));
+        m_plan = adoptRef(*new IPIntPlan(m_vm, m_info.copyRef(), m_compilerMode, m_validationMode, Plan::dontFinalize()));
 
-        // Plan already failed in preparation. We do not start threaded compilation.
+        // Plan already failed in preparation. We do not start compilation.
         // Keep Plan failed, and "finalize" will reject promise with that failure.
         if (!m_plan->failed()) {
             m_remainingCompilationRequests = m_info->functions.size();
-            m_threadedCompilationStarted = true;
+            m_compilationStarted = true;
         }
     }
 
-    if (m_threadedCompilationStarted) {
-        Ref<Plan> plan = adoptRef(*new StreamingPlan(m_vm, m_info.copyRef(), *m_plan, functionIndex, createSharedTask<Plan::CallbackType>([compiler = Ref { *this }](Plan& plan) {
-            compiler->didCompileFunction(static_cast<StreamingPlan&>(plan));
-        })));
-        ensureWorklist().enqueue(WTF::move(plan));
+    if (!m_compilationStarted)
+        return true;
+
+    if (m_plan->prefersSynchronousExecution()) {
+        m_plan->compileFunction(functionIndex);
+        Locker locker { m_lock };
+        didCompileFunction();
+        return true;
     }
 
+    Ref<Plan> plan = adoptRef(*new StreamingPlan(m_vm, m_info.copyRef(), *m_plan, functionIndex, createSharedTask<Plan::CallbackType>([compiler = Ref { *this }](Plan& plan) {
+        Locker locker { compiler->m_lock };
+        if (plan.failed())
+            compiler->m_plan->didFailInStreaming(plan.errorMessage());
+        compiler->didCompileFunction();
+    })));
+    ensureWorklist().enqueue(WTF::move(plan));
     return true;
 }
 
-void StreamingCompiler::didCompileFunction(StreamingPlan& plan)
+void StreamingCompiler::didCompileFunction()
 {
-    Locker locker { m_lock };
-    ASSERT(m_threadedCompilationStarted);
-    if (plan.failed())
-        m_plan->didFailInStreaming(plan.errorMessage());
+    ASSERT(m_compilationStarted);
     m_remainingCompilationRequests--;
     if (!m_remainingCompilationRequests)
         m_plan->didCompileFunctionInStreaming();
@@ -118,7 +126,7 @@ void StreamingCompiler::didFinishParsing()
         // Reaching here means that this WebAssembly module has no functions.
         ASSERT(!m_info->functions.size());
         ASSERT(!m_remainingCompilationRequests);
-        m_plan = adoptRef(*new IPIntPlan(m_vm, m_info.copyRef(), m_compilerMode, Plan::dontFinalize()));
+        m_plan = adoptRef(*new IPIntPlan(m_vm, m_info.copyRef(), m_compilerMode, m_validationMode, Plan::dontFinalize()));
         // If plan is already failed in preparation, we will reject promise with plan's failure soon in finalize.
     }
 }
