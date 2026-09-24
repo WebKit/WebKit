@@ -178,6 +178,19 @@ static bool shouldEnableDigitalCredentialsOpenID4VP(const std::string& pathOrURL
     return pathContains(pathOrURL, "/digital-credentials/");
 }
 
+static bool shouldValidateWasmFunctionBodiesEagerly(const std::string& pathOrURL)
+{
+    // The spec tests expect compilation to reject a module whose function bodies are invalid, which
+    // lazy parsing defers to the first call. Enabled by path because the next WPT import overwrites
+    // any test header added to imported tests.
+    if (!isWebPlatformTestURL(URL { { }, String::fromUTF8(pathOrURL.c_str()) }))
+        return false;
+    return pathContains(pathOrURL, "/wasm/core/")
+        || (pathContains(pathOrURL, "/wasm/proposals/") && pathContains(pathOrURL, "/core/"))
+        || pathContains(pathOrURL, "/wasm/webapi/esm-integration/invalid-bytecode.tentative.html")
+        || pathContains(pathOrURL, "/wasm/webapi/esm-integration/module-parse-error.tentative.html");
+}
+
 static bool shouldDumpCSSPageBoxes(const std::string& pathOrURL)
 {
     if (!isWebPlatformTestURL(URL { { }, String::fromUTF8(pathOrURL.c_str()) }))
@@ -226,6 +239,8 @@ TestFeatures hardcodedFeaturesBasedOnPathForTest(const TestCommand& command)
         features.boolWebPreferenceFeatures.insert({ "DigitalCredentialsOpenID4VPEnabled", true });
     if (shouldDumpCSSPageBoxes(command.pathOrURL))
         features.boolTestRunnerFeatures.insert({ "dumpCSSPageBoxes", true });
+    if (shouldValidateWasmFunctionBodiesEagerly(command.pathOrURL))
+        features.stringTestRunnerFeatures.insert({ "jscOptions", "--useWasmIPIntLazyParsing=false" });
 
     return features;
 }

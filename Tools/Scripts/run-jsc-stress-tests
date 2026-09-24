@@ -2238,8 +2238,9 @@ def runWebAssemblyWPTCore(*extraOptions)
     expectedFile = ($benchmarkDirectory + "#{$benchmark}-expected.txt").to_s
 
     # harness/async_index.js is inside the collection, so prepareCollection already copied it into
-    # the bundle; reference it directly.
-    runWebAssemblyWPT(expectedFile, ["harness/async_index.js"], *extraOptions)
+    # the bundle; reference it directly. The spec tests expect compilation to reject an invalid function
+    # body, which lazy parsing defers to the first call; WebKitTestRunner disables it for them too.
+    runWebAssemblyWPT(expectedFile, ["harness/async_index.js"], "--useWasmIPIntLazyParsing=false", *extraOptions)
 end
 
 def runChakra(mode, exception, baselineFile, extraFiles)

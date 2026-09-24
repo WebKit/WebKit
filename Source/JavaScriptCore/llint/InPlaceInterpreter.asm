@@ -226,7 +226,7 @@ end
 # See LEBDecoder.h for a summary of how LEBDecoding works. We should try to keep these in sync.
 # cursor has already stepped past the first byte, so the window's last byte is at 6[cursor].
 macro loadLEBWindow(cursor, window, terminators, slowPath)
-    loadp Wasm::IPIntCallee::m_bytecodeEnd[ws0], window
+    loadp Wasm::IPIntCallee::m_rawBodyEnd[ws0], window
     leap 6[cursor], terminators
     bpa terminators, window, slowPath
     loadq -1[cursor], window
@@ -412,8 +412,8 @@ macro skipLEB128(cursor, scratch)
     bbaeq scratch, 0x80, .loop
 end
 
-macro checkStackOverflow(callee, scratch)
-    loadi Wasm::IPIntCallee::m_maxFrameSizeInV128[callee], scratch
+macro checkStackOverflow(callee, data, scratch)
+    loadi Wasm::IPIntCallee::IPIntData::m_maxFrameSizeInV128[data], scratch
     mulp V128ISize, scratch
     subp cfr, scratch, scratch
 
@@ -436,6 +436,7 @@ end
         move cfr, a3
         cCall4(_ipint_extern_check_stack_and_vm_traps)
     end)
+    loadp Wasm::IPIntCallee::m_data[callee], data
 
 .stackHeightOK:
 end
@@ -511,7 +512,7 @@ macro saveCallSiteIndex()
 if X86_64
     loadp UnboxedWasmCalleeStackSlot[cfr], ws0
 end
-    loadp Wasm::IPIntCallee::m_bytecode[ws0], t0
+    loadp Wasm::IPIntCallee::m_rawBody[ws0], t0
     subp PC, t0, t0
     storei t0, CallSiteIndex[cfr]
 end
@@ -598,8 +599,9 @@ end
 macro ipintPrologueOSR()
 if WEBASSEMBLY_BBQJIT
     loadp UnboxedWasmCalleeStackSlot[cfr], ws0
-    loadi Wasm::IPIntCallee::m_tierUpPrologueIncrement[ws0], ws1
-    baddis ws1, Wasm::IPIntCallee::m_tierUpCounter + Wasm::IPIntTierUpCounter::m_counter[ws0], .continue
+    loadp Wasm::IPIntCallee::m_data[ws0], ws0
+    loadi Wasm::IPIntCallee::IPIntData::m_tierUpPrologueIncrement[ws0], ws1
+    baddis ws1, Wasm::IPIntCallee::IPIntData::m_tierUpCounter + Wasm::IPIntTierUpCounter::m_counter[ws0], .continue
 
     preserveWasmArgumentRegisters()
 
@@ -658,11 +660,10 @@ if WEBASSEMBLY_BBQJIT
 end
 end
 
-macro ipintEpilogueOSR()
+macro ipintEpilogueOSR(data)
 if WEBASSEMBLY_BBQJIT
-    loadp UnboxedWasmCalleeStackSlot[cfr], ws0
-    loadi Wasm::IPIntCallee::m_tierUpEpilogueIncrement[ws0], ws1
-    baddis ws1, Wasm::IPIntCallee::m_tierUpCounter + Wasm::IPIntTierUpCounter::m_counter[ws0], .continue
+    loadi Wasm::IPIntCallee::IPIntData::m_tierUpEpilogueIncrement[data], ws1
+    baddis ws1, Wasm::IPIntCallee::IPIntData::m_tierUpCounter + Wasm::IPIntTierUpCounter::m_counter[data], .continue
 
     move cfr, a1
     operationCall(macro() cCall2(_ipint_extern_epilogue_osr) end)
@@ -1323,7 +1324,32 @@ if WEBASSEMBLY and (ARM64 or ARM64E or X86_64)
     unboxWasmCallee(ws0, ws1)
     storep ws0, UnboxedWasmCalleeStackSlot[cfr]
 
-ipintEntry()
+    # Lazy-init check: if m_data is null the function hasn't been parsed yet.
+    # ipint_extern_lazy_initialize parses the body and release-stores m_data.
+    # A plain load suffices here because everything the entry sequence goes on to read is
+    # reached through this pointer, and both supported CPUs order a load against a later
+    # load whose address depends on it. Anything the interpreter needs that is not inside
+    # IPIntData has to be copied into it for that reason.
+    loadp Wasm::IPIntCallee::m_data[ws0], ws1
+    btpz ws1, .ipint_data_lazy_initialize
+
+.ipint_data_loaded:
+    ipintEntry(ws1)
+
+.ipint_data_lazy_initialize:
+    validateOpcodeConfig(ws1)
+    preserveWasmArgumentRegisters()
+    move wasmInstance, a0
+    move cfr, a1
+    cCall2(_ipint_extern_lazy_initialize)
+    btpz r1, .ipint_lazy_init_failed
+    restoreWasmArgumentRegisters()
+    loadp UnboxedWasmCalleeStackSlot[cfr], ws0
+    loadp Wasm::IPIntCallee::m_data[ws0], ws1
+    jmp .ipint_data_loaded
+
+.ipint_lazy_init_failed:
+    jmp _wasm_unwind_from_slow_path_trampoline
 else
     break
 end
@@ -1331,11 +1357,7 @@ end)
 
 if WEBASSEMBLY and (ARM64 or ARM64E or X86_64)
 .ipint_entry_end_local:
-    loadp UnboxedWasmCalleeStackSlot[cfr], MC
-    loadp Wasm::IPIntCallee::m_localInitBytecode + VectorBufferOffset[MC], MC
-.ipint_entry_end_local_loop:
     argumINTInitializeDefaultLocals()
-    jmp .ipint_entry_end_local_loop
 
 .ipint_entry_finish_zero:
     argumINTFinish()
@@ -1345,9 +1367,10 @@ if WEBASSEMBLY and (ARM64 or ARM64E or X86_64)
     move cfr, a1
     operationCall(macro() cCall2(_ipint_extern_prepare_function_body) end)
     move r0, ws0
+    move r1, MC
 
-    loadp Wasm::IPIntCallee::m_bytecode[ws0], PC
-    loadp Wasm::IPIntCallee::m_metadata + VectorBufferOffset[ws0], MC
+    loadp Wasm::IPIntCallee::IPIntData::m_firstOpcode[MC], PC
+    addp constexpr (JSC::Wasm::IPIntCallee::IPIntData::offsetOfMetadata()), MC
 
     # Load memory
     ipintReloadMemory(t2)
@@ -1383,14 +1406,15 @@ macro ipintCatchCommon()
     storep ws0, UnboxedWasmCalleeStackSlot[cfr]
 
     loadp CodeBlock[cfr], wasmInstance
-    loadp Wasm::IPIntCallee::m_bytecode[ws0], t1
+    loadp Wasm::IPIntCallee::m_rawBody[ws0], t1
     addp t1, PC
-    loadp Wasm::IPIntCallee::m_metadata + VectorBufferOffset[ws0], t1
-    addp t1, MC
+    loadp Wasm::IPIntCallee::m_data[ws0], t1
+    leap constexpr (JSC::Wasm::IPIntCallee::IPIntData::offsetOfMetadata())[t1], t2
+    addp t2, MC
 
     # Recompute SP from catch metadata. [MC] contains localSizeToAlloc + stackValues.
     # Add rethrowSlots to get the total frame size below callee-save space.
-    loadi Wasm::IPIntCallee::m_numRethrowSlotsToAlloc[ws0], t1
+    loadi Wasm::IPIntCallee::IPIntData::m_numRethrowSlotsToAlloc[t1], t1
     loadi [MC], t0
     addp t1, t0
     mulp StackValueSize, t0
