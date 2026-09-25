@@ -302,6 +302,7 @@ public:
 
     NODELETE WEBCORE_EXPORT OverscrollBehavior mainFrameHorizontalOverscrollBehavior() const;
     NODELETE WEBCORE_EXPORT OverscrollBehavior mainFrameVerticalOverscrollBehavior() const;
+    NODELETE WEBCORE_EXPORT ScrollAxisLock mainFrameScrollAxisLock() const;
     
     NODELETE WEBCORE_EXPORT IntPoint mainFrameScrollOrigin() const;
     NODELETE WEBCORE_EXPORT int mainFrameHeaderHeight() const;
