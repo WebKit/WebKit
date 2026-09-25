@@ -157,9 +157,9 @@ OptionSet<WheelEventProcessingSteps> ScrollingTree::determineWheelEventProcessin
     return processingSteps;
 }
 
-WheelEventHandlingResult ScrollingTree::handleWheelEvent(const PlatformWheelEvent& wheelEvent, OptionSet<WheelEventProcessingSteps> processingSteps)
+WheelEventHandlingResult ScrollingTree::handleWheelEvent(const PlatformWheelEvent& wheelEvent, const PlatformWheelEvent& filteredWheelEvent, OptionSet<WheelEventProcessingSteps> processingSteps)
 {
-    LOG_WITH_STREAM(Scrolling, stream << "ScrollingTree " << this << " handleWheelEvent " << wheelEvent);
+    LOG_WITH_STREAM(Scrolling, stream << "ScrollingTree " << this << " handleWheelEvent " << wheelEvent << filteredWheelEvent);
 
     Locker locker { m_treeLock };
 
@@ -181,9 +181,10 @@ WheelEventHandlingResult ScrollingTree::handleWheelEvent(const PlatformWheelEven
             return WheelEventHandlingResult::unhandled();
 
         if (!asyncFrameOrOverflowScrollingEnabled()) {
-            auto result = rootNode->handleWheelEvent(wheelEvent);
+            const PlatformWheelEvent& actualWheelEvent = rootNode->scrollAxisLock() == ScrollAxisLock::Auto ? filteredWheelEvent : wheelEvent;
+            auto result = rootNode->handleWheelEvent(actualWheelEvent);
             if (result.wasHandled)
-                m_gestureState.nodeDidHandleEvent(rootNode->scrollingNodeID(), wheelEvent);
+                m_gestureState.nodeDidHandleEvent(rootNode->scrollingNodeID(), actualWheelEvent);
             return result;
         }
 
@@ -197,10 +198,11 @@ WheelEventHandlingResult ScrollingTree::handleWheelEvent(const PlatformWheelEven
         if (auto latchedNodeAndSteps = m_latchingController.latchingDataForEvent(wheelEvent, m_allowLatching)) {
             LOG_WITH_STREAM(ScrollLatching, stream << "ScrollingTree::handleWheelEvent: has latched node " << latchedNodeAndSteps->scrollingNodeID);
             if (RefPtr node = dynamicDowncast<ScrollingTreeScrollingNode>(nodeForID(latchedNodeAndSteps->scrollingNodeID))) {
-                auto result = node->handleWheelEvent(wheelEvent);
+                const PlatformWheelEvent& actualWheelEvent = node->scrollAxisLock() == ScrollAxisLock::Auto ? filteredWheelEvent : wheelEvent;
+                auto result = node->handleWheelEvent(actualWheelEvent);
                 if (result.wasHandled) {
-                    m_latchingController.nodeDidHandleEvent(latchedNodeAndSteps->scrollingNodeID, processingSteps, wheelEvent, m_allowLatching);
-                    m_gestureState.nodeDidHandleEvent(latchedNodeAndSteps->scrollingNodeID, wheelEvent);
+                    m_latchingController.nodeDidHandleEvent(latchedNodeAndSteps->scrollingNodeID, processingSteps, actualWheelEvent, m_allowLatching);
+                    m_gestureState.nodeDidHandleEvent(latchedNodeAndSteps->scrollingNodeID, actualWheelEvent);
                 } else if (latchedNodeAndSteps->latchedToUnscrollableRoot == LatchedToUnscrollableRoot::Yes) {
                     // Nothing scrolls, but the wheel event test monitor still needs to see that the gesture is being processed.
                     auto deferrer = ScrollingTreeWheelEventTestMonitorCompletionDeferrer { *this, node->scrollingNodeID(), WheelEventTestMonitor::DeferReason::None };
@@ -221,7 +223,8 @@ WheelEventHandlingResult ScrollingTree::handleWheelEvent(const PlatformWheelEven
         auto result = handleWheelEventWithNode(wheelEvent, processingSteps, node.get());
 #if PLATFORM(MAC)
         auto canLatchToUnscrollableRoot = [&] {
-            return wheelEvent.isGestureStart() && !wheelEvent.delta().isZero() && !result.needsMainThreadProcessing() && node == rootNode;
+            const PlatformWheelEvent& actualWheelEvent = rootNode->scrollAxisLock() == ScrollAxisLock::Auto ? filteredWheelEvent : wheelEvent;
+            return actualWheelEvent.isGestureStart() && !actualWheelEvent.delta().isZero() && !result.needsMainThreadProcessing() && node == rootNode;
         };
         if (!result.wasHandled && isUnscrollableRoot(*rootNode) && canLatchToUnscrollableRoot())
             m_latchingController.latchToUnscrollableRoot(rootNode->scrollingNodeID(), processingSteps, m_allowLatching);
@@ -240,6 +243,17 @@ WheelEventHandlingResult ScrollingTree::handleWheelEventWithNode(const PlatformW
     RefPtr node = startingNode;
     while (node) {
         if (RefPtr scrollingNode = dynamicDowncast<ScrollingTreeScrollingNode>(*node)) {
+#if PLATFORM(MAC)
+            if (scrollingNode->scrollAxisLock() == ScrollAxisLock::Auto) {
+                auto filteredDelta = adjustedWheelEvent.delta();
+                auto biasedDelta = ScrollingEffectsController::wheelDeltaBiasingTowardsVertical(adjustedWheelEvent.delta());
+                if (!biasedDelta.width())
+                    filteredDelta.setWidth(0);
+                if (!biasedDelta.height())
+                    filteredDelta.setHeight(0);
+                adjustedWheelEvent = adjustedWheelEvent.copyWithDeltaAndVelocity(filteredDelta, adjustedWheelEvent.scrollingVelocity());
+            }
+#endif
             auto result = scrollingNode->handleWheelEvent(adjustedWheelEvent, eventTargeting);
 
             if (result.wasHandled) {

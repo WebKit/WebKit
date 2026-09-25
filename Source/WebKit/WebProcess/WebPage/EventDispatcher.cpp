@@ -134,12 +134,13 @@ void EventDispatcher::internalWheelEvent(PageIdentifier pageID, const WebWheelEv
 #if ENABLE(ASYNC_SCROLLING) && ENABLE(SCROLLING_THREAD)
     do {
         auto platformWheelEvent = platform(wheelEvent);
+        auto filteredWheelEvent = platformWheelEvent;
 #if PLATFORM(COCOA)
         m_recentWheelEventDeltaFilter->updateFromEvent(platformWheelEvent);
         if (WheelEventDeltaFilter::shouldApplyFilteringForEvent(platformWheelEvent))
-            platformWheelEvent = m_recentWheelEventDeltaFilter->eventCopyWithFilteredDeltas(platformWheelEvent);
+            filteredWheelEvent = m_recentWheelEventDeltaFilter->eventCopyWithFilteredDeltas(platformWheelEvent);
         else if (WheelEventDeltaFilter::shouldIncludeVelocityForEvent(platformWheelEvent))
-            platformWheelEvent = m_recentWheelEventDeltaFilter->eventCopyWithVelocity(platformWheelEvent);
+            filteredWheelEvent = m_recentWheelEventDeltaFilter->eventCopyWithVelocity(platformWheelEvent);
 #endif
 
         Locker locker { m_scrollingTreesLock };
@@ -166,7 +167,7 @@ void EventDispatcher::internalWheelEvent(PageIdentifier pageID, const WebWheelEv
 
         scrollingTree->willProcessWheelEvent();
 
-        ScrollingThread::dispatch([scrollingTree, wheelEvent = Ref<const WebWheelEvent> { wheelEvent }, platformWheelEvent, processingSteps, useMainThreadForScrolling, pageID, this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)] mutable {
+        ScrollingThread::dispatch([scrollingTree, wheelEvent = Ref<const WebWheelEvent> { wheelEvent }, platformWheelEvent, filteredWheelEvent, processingSteps, useMainThreadForScrolling, pageID, this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)] mutable {
             if (useMainThreadForScrolling) {
                 scrollingTree->willSendEventToMainThread(platformWheelEvent);
                 dispatchWheelEventViaMainThread(pageID, wheelEvent, processingSteps, WTF::move(completionHandler));
@@ -174,7 +175,7 @@ void EventDispatcher::internalWheelEvent(PageIdentifier pageID, const WebWheelEv
                 return;
             }
 
-            auto result = scrollingTree->handleWheelEvent(platformWheelEvent, processingSteps);
+            auto result = scrollingTree->handleWheelEvent(platformWheelEvent, filteredWheelEvent, processingSteps);
 
             if (result.needsMainThreadProcessing()) {
                 if (result.steps.contains(WheelEventProcessingSteps::SynchronousScrolling)) {

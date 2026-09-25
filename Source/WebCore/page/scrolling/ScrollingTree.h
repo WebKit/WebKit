@@ -103,7 +103,7 @@ public:
 
     WEBCORE_EXPORT bool isUserScrollInProgressAtEventLocation(const PlatformWheelEvent&);
     WEBCORE_EXPORT OptionSet<WheelEventProcessingSteps> determineWheelEventProcessing(const PlatformWheelEvent&);
-    WEBCORE_EXPORT virtual WheelEventHandlingResult handleWheelEvent(const PlatformWheelEvent&, OptionSet<WheelEventProcessingSteps> = { });
+    WEBCORE_EXPORT virtual WheelEventHandlingResult handleWheelEvent(const PlatformWheelEvent&, const PlatformWheelEvent& filteredWheelEvent, OptionSet<WheelEventProcessingSteps> = { });
 #if PLATFORM(MAC)
     // Stops spring animations in the scroller under the wheel event and in the scrollers that enclose it. This hit tests the
     // same way as handleWheelEvent(), so call it with the same locks held.

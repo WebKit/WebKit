@@ -3948,18 +3948,22 @@ bool EventHandler::handleWheelEventInAppropriateEnclosingBox(Node* startNode, co
     };
 
     CheckedPtr<RenderBoxModelObject> currentRenderer = initialEnclosingBox.ptr();
-#if PLATFORM(MAC)
-    auto biasedDelta = ScrollingEffectsController::wheelDeltaBiasingTowardsVertical(FloatSize(wheelEvent.deltaX(), wheelEvent.deltaY()));
-#else
-    auto biasedDelta = FloatSize(wheelEvent.deltaX(), wheelEvent.deltaY());
-#endif
+    auto adjustedDelta = FloatSize(wheelEvent.deltaX(), wheelEvent.deltaY());
     
     while (currentRenderer) {
         if (CheckedPtr boxScrollableArea = scrollableAreaFor(*currentRenderer)) {
+            bool applyAxisLock = false;
+#if PLATFORM(MAC)
+            if (boxScrollableArea->scrollAxisLock() == ScrollAxisLock::Auto) {
+                applyAxisLock = true;
+                adjustedDelta = ScrollingEffectsController::wheelDeltaBiasingTowardsVertical(FloatSize(adjustedDelta.width(), adjustedDelta.height()));
+            }
+#endif
+
             auto platformEvent = wheelEvent.underlyingPlatformEvent();
             bool scrollingWasHandled;
             if (platformEvent) {
-                auto copiedEvent = platformEvent->copyWithDeltaAndVelocity(filteredPlatformDelta, filteredVelocity);
+                auto copiedEvent = applyAxisLock ? platformEvent->copyWithDeltaAndVelocity(filteredPlatformDelta, filteredVelocity) : *platformEvent;
                 scrollingWasHandled = scrollableAreaCanHandleEvent(copiedEvent, *boxScrollableArea) && handleWheelEventInScrollableArea(copiedEvent, *boxScrollableArea, eventHandling);
             } else
                 scrollingWasHandled = scrollViaNonPlatformEvent(*boxScrollableArea, wheelEvent);
@@ -3967,8 +3971,8 @@ bool EventHandler::handleWheelEventInAppropriateEnclosingBox(Node* startNode, co
             if (scrollingWasHandled)
                 return true;
             
-            biasedDelta = boxScrollableArea->deltaForPropagation(biasedDelta);
-            if (boxScrollableArea->shouldBlockScrollPropagation(biasedDelta))
+            adjustedDelta = boxScrollableArea->deltaForPropagation(adjustedDelta);
+            if (boxScrollableArea->shouldBlockScrollPropagation(adjustedDelta))
                 return true;
         }
 
@@ -4082,7 +4086,7 @@ void EventHandler::defaultWheelEventHandler(Node* startNode, WheelEvent& wheelEv
         }
 
         if (platformEvent) {
-            auto copiedEvent = platformEvent->copyWithDeltaAndVelocity(filteredPlatformDelta, filteredVelocity);
+            auto copiedEvent = latchedScroller->scrollAxisLock() == ScrollAxisLock::Auto ? platformEvent->copyWithDeltaAndVelocity(filteredPlatformDelta, filteredVelocity) : *platformEvent;
             if (handleWheelEventInScrollableArea(copiedEvent, *protect(latchedScroller), eventHandling))
                 wheelEvent.setDefaultHandled();
             return;
