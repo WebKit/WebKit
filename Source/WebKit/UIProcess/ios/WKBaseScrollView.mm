@@ -145,6 +145,8 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         [self _setUseVisionAlternateScrollIndicatorRendering:YES];
 #endif
 
+    self.directionalLockEnabled = YES;
+
     _axesToPreventMomentumScrolling = UIAxisNeither;
     [self.panGestureRecognizer addTarget:self action:@selector(_updatePanGestureToPreventScrolling)];
     return self;
