@@ -119,6 +119,8 @@ public:
     NODELETE OverscrollBehavior horizontalOverscrollBehavior() const final;
     NODELETE OverscrollBehavior verticalOverscrollBehavior() const final;
 
+    NODELETE ScrollAxisLock scrollAxisLock() const final;
+
     Color scrollbarThumbColorStyle() const final;
     Color scrollbarTrackColorStyle() const final;
     NODELETE Style::ScrollbarGutter scrollbarGutterStyle() const final;

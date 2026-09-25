@@ -406,12 +406,12 @@ WheelEventHandlingResult RemoteScrollingTreeMac::handleWheelEventAfterDefaultHan
     SetForScope disallowLatchingScope(m_allowLatching, allowLatching);
     if (!targetNodeID) {
         LOG_WITH_STREAM(Scrolling, stream << "RemoteScrollingTreeMac::handleWheelEventAfterDefaultHandling - the process of hosted root node " << hostedRootNode->scrollingNodeID() << " did not handle the event, propagating it to the parent frame");
-        return handleWheelEventWithNode(wheelEvent, processingSteps, hostedRootNode->parent().get(), EventTargeting::Propagate);
+        return handleWheelEventWithNode(wheelEvent, wheelEvent, processingSteps, hostedRootNode->parent().get(), EventTargeting::Propagate);
     }
 
     RefPtr<ScrollingTreeNode> targetNode = nodeForID(*targetNodeID);
     bool hostedRootNodeCannotScroll { hostedRootNode && targetNodeID == hostedRootNode->scrollingNodeID() && !hostedRootNode->allowsHorizontalScrolling() && !hostedRootNode->allowsVerticalScrolling() };
-    return handleWheelEventWithNode(wheelEvent, processingSteps, targetNode.get(), hostedRootNodeCannotScroll ? EventTargeting::Propagate : EventTargeting::NodeOnly);
+    return handleWheelEventWithNode(wheelEvent, wheelEvent, processingSteps, targetNode.get(), hostedRootNodeCannotScroll ? EventTargeting::Propagate : EventTargeting::NodeOnly);
 }
 
 void RemoteScrollingTreeMac::deferWheelEventTestCompletionForReason(ScrollingNodeID nodeID, WheelEventTestMonitor::DeferReason reason)
