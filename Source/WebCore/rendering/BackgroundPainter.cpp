@@ -198,7 +198,7 @@ static void applyBoxShadowForBackground(GraphicsContext& context, const Style::C
             },
             shadow.blur.resolveZoom(zoomFactor),
 #if ENABLE(AX_CUSTOM_COLOR_MODE)
-            AXCustomColorModeController::shadowColor(colorResolver, style, shadow),
+            axCustomColorModeShadowColor(colorResolver, style, shadow.color),
 #else
             colorResolver.colorResolvingCurrentColorApplyingColorFilter(shadow.color),
 #endif
@@ -946,7 +946,7 @@ void BackgroundPainter::paintBoxShadow(const LayoutRect& paintRect, const Style:
 
         Style::ColorResolver colorResolver { style };
 #if ENABLE(AX_CUSTOM_COLOR_MODE)
-        auto shadowColor = AXCustomColorModeController::shadowColor(colorResolver, style, shadow);
+        auto shadowColor = axCustomColorModeShadowColor(colorResolver, style, shadow.color);
 #else
         auto shadowColor = colorResolver.colorResolvingCurrentColorApplyingColorFilter(shadow.color);
 #endif
