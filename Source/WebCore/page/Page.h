@@ -75,7 +75,10 @@
 #endif
 
 #if __has_include(<WebKitAdditions/PageAdditionsIncludes.h>)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wnon-modular-include-in-module"
 #include <WebKitAdditions/PageAdditionsIncludes.h>
+#pragma clang diagnostic pop
 #endif
 
 namespace JSC {
@@ -1813,7 +1816,10 @@ private:
     std::optional<Color> m_sampledPageTopColor;
 
 #if __has_include(<WebKitAdditions/PageAdditions.h>)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wnon-modular-include-in-module"
 #include <WebKitAdditions/PageAdditions.h>
+#pragma clang diagnostic pop
 #endif
 
     std::pair<UniqueRef<FixedContainerEdges>, WeakElementEdges> m_fixedContainerEdgesAndElements;
