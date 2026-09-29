@@ -208,6 +208,7 @@ list(APPEND TestWebCore_SOURCES
     Tests/WebCore/cocoa/MediaPlayerPrivateAVFoundationObjCTests.mm
     Tests/WebCore/cocoa/MediaRecorderPrivateWriterTests.cpp
     Tests/WebCore/cocoa/PrivateClickMeasurementCocoa.mm
+    Tests/WebCore/cocoa/ProcessIdentityTests.cpp
     Tests/WebCore/cocoa/ResourceMonitor.mm
     Tests/WebCore/cocoa/ScrollbarWidthCrash.mm
     Tests/WebCore/cocoa/SerializedCryptoKeyWrap.mm
