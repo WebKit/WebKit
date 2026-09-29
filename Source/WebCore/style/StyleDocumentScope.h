@@ -65,9 +65,15 @@ public:
     struct LayoutDependencyUpdateContext {
         HashSet<CheckedRef<const Element>> invalidatedContainers;
         HashSet<CheckedRef<const Element>> invalidatedAnchorPositioned;
+#if ENABLE(SMART_IMAGE_RESIZER)
+        bool didUpdateForSmartImageResizer { false };
+#endif
     };
     bool invalidateForLayoutDependencies(LayoutDependencyUpdateContext&);
     bool invalidateForAnchorDependencies(LayoutDependencyUpdateContext&);
+#if ENABLE(SMART_IMAGE_RESIZER)
+    void invalidateForSmartImageResizer(LayoutDependencyUpdateContext&, bool& didInvalidate);
+#endif
 
     AnchorPositionedToAnchorMap& anchorPositionedToAnchorMap() LIFETIME_BOUND { return m_anchorPositionedToAnchorMap; }
     const AnchorPositionedToAnchorMap& anchorPositionedToAnchorMap() const LIFETIME_BOUND { return m_anchorPositionedToAnchorMap; }
