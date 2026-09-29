@@ -1307,6 +1307,63 @@ API::ContentWorld& WebExtensionContext::toContentWorld(WebExtensionContentWorldT
     return API::ContentWorld::pageContentWorldSingleton();
 }
 
+HashSet<String> WebExtensionContext::deniedHostMatchPatternStrings(const WebExtensionMatchPattern* limitToPattern)
+{
+    OptionSet<WebExtensionMatchPattern::Options> expandOptions;
+    if (m_hasAccessToFileURLs)
+        expandOptions.add(WebExtensionMatchPattern::Options::AllowFileScheme);
+
+    HashSet<String> result;
+
+    for (auto& deniedEntry : deniedPermissionMatchPatterns()) {
+        // Granted host patterns always win over revoked host patterns. Skip any revoked "all hosts" patterns.
+        // This supports the case where "all hosts" is revoked and a handful of specific hosts are granted.
+        Ref deniedMatchPattern = deniedEntry.key;
+        if (deniedMatchPattern->matchesAllHosts())
+            continue;
+
+        // Only revoked patterns that match the limiting pattern need to be included. This limits
+        // the size of the exclude match patterns list to speed up processing.
+        if (limitToPattern && !limitToPattern->matchesPattern(deniedMatchPattern, { WebExtensionMatchPattern::Options::IgnorePaths, WebExtensionMatchPattern::Options::MatchBidirectionally }))
+            continue;
+
+        for (const auto& deniedMatchPatternString : deniedMatchPattern->expandedStrings(expandOptions))
+            result.add(deniedMatchPatternString);
+    }
+
+    return result;
+}
+
+HashSet<String> WebExtensionContext::grantedHostMatchPatternStrings(WebExtensionTab* tab)
+{
+    OptionSet<WebExtensionMatchPattern::Options> expandOptions;
+    if (m_hasAccessToFileURLs)
+        expandOptions.add(WebExtensionMatchPattern::Options::AllowFileScheme);
+
+    HashSet<String> result;
+
+    auto addPattern = [&](const WebExtensionMatchPattern& pattern) {
+        for (const auto& patternString : pattern.expandedStrings(expandOptions))
+            result.add(patternString);
+    };
+
+    for (auto& grantedEntry : grantedPermissionMatchPatterns()) {
+        Ref grantedPattern = grantedEntry.key;
+        addPattern(grantedPattern);
+    }
+
+    if (tab) {
+        if (RefPtr temporaryPattern = tab->temporaryPermissionMatchPattern())
+            addPattern(*temporaryPattern);
+    }
+
+    // The extension always has access to its own pages (permissionState() grants this implicitly).
+    if (RefPtr extensionBaseURLPattern = WebExtensionMatchPattern::getOrCreate(baseURL()))
+        addPattern(*extensionBaseURLPattern);
+
+    return result;
+}
+
 void WebExtensionContext::addInjectedContent(const InjectedContentVector& injectedContents, WebExtensionMatchPattern& pattern)
 {
     if (!safeToInjectContent())
@@ -1327,24 +1384,7 @@ void WebExtensionContext::addInjectedContent(const InjectedContentVector& inject
     auto& originInjectedScripts = scriptAddResult.iterator->value;
     auto& originInjectedStyleSheets = styleSheetAddResult.iterator->value;
 
-    HashSet<String> baseExcludeMatchPatternsSet;
-
-    auto& deniedMatchPatterns = deniedPermissionMatchPatterns();
-    for (auto& deniedEntry : deniedMatchPatterns) {
-        // Granted host patterns always win over revoked host patterns. Skip any revoked "all hosts" patterns.
-        // This supports the case where "all hosts" is revoked and a handful of specific hosts are granted.
-        Ref deniedMatchPattern = deniedEntry.key;
-        if (deniedMatchPattern->matchesAllHosts())
-            continue;
-
-        // Only revoked patterns that match the granted pattern need to be included. This limits
-        // the size of the exclude match patterns list to speed up processing.
-        if (!pattern.matchesPattern(deniedMatchPattern, { WebExtensionMatchPattern::Options::IgnorePaths, WebExtensionMatchPattern::Options::MatchBidirectionally }))
-            continue;
-
-        for (const auto& deniedMatchPatternString : deniedMatchPattern->expandedStrings(expandOptions))
-            baseExcludeMatchPatternsSet.add(deniedMatchPatternString);
-    }
+    auto baseExcludeMatchPatternsSet = deniedHostMatchPatternStrings(&pattern);
 
     auto& userContentControllers = this->userContentControllers();
 

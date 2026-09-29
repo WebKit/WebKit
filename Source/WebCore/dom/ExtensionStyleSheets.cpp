@@ -145,19 +145,7 @@ void ExtensionStyleSheets::updateInjectedStyleSheetCache() const
             m_injectedAuthorStyleSheets.append(WTF::move(sheet));
     };
 
-    for (const auto& userStyleSheet : m_pageSpecificStyleSheets)
-        addStyleSheet(userStyleSheet);
-
-    RefPtr frame = document->frame();
-    RefPtr userContentProvider = frame ? frame->userContentProvider() : nullptr;
-
-    userContentProvider->forEachUserStyleSheet([&](const UserStyleSheet& userStyleSheet) {
-        if (userStyleSheet.pageID())
-            return;
-
-        if (userStyleSheet.injectedFrames() == UserContentInjectedFrames::InjectInTopFrameOnly && document->ownerElement())
-            return;
-
+    auto matchingURLForUserStyleSheet = [&](const UserStyleSheet& userStyleSheet) {
         auto url = document->url();
 
         if (RefPtr parentDocument = document->parentDocument()) {
@@ -177,7 +165,27 @@ void ExtensionStyleSheets::updateInjectedStyleSheetCache() const
             }
         }
 
-        if (!UserContentURLPattern::matchesPatterns(url, userStyleSheet.allowlist(), userStyleSheet.blocklist()))
+        return url;
+    };
+
+    for (const auto& userStyleSheet : m_pageSpecificStyleSheets) {
+        if (!UserContentURLPattern::matchesPatterns(matchingURLForUserStyleSheet(userStyleSheet), userStyleSheet.allowlist(), userStyleSheet.blocklist()))
+            continue;
+
+        addStyleSheet(userStyleSheet);
+    }
+
+    RefPtr frame = document->frame();
+    RefPtr userContentProvider = frame ? frame->userContentProvider() : nullptr;
+
+    userContentProvider->forEachUserStyleSheet([&](const UserStyleSheet& userStyleSheet) {
+        if (userStyleSheet.pageID())
+            return;
+
+        if (userStyleSheet.injectedFrames() == UserContentInjectedFrames::InjectInTopFrameOnly && document->ownerElement())
+            return;
+
+        if (!UserContentURLPattern::matchesPatterns(matchingURLForUserStyleSheet(userStyleSheet), userStyleSheet.allowlist(), userStyleSheet.blocklist()))
             return;
 
         addStyleSheet(userStyleSheet);

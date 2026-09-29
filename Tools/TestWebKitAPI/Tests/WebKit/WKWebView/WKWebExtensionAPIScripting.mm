@@ -32,6 +32,8 @@
 #import "Helpers/cocoa/WebExtensionUtilities.h"
 #import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKUserContentControllerPrivate.h>
+#import <WebKit/WKWebViewPrivate.h>
+#import <WebKit/_WKFrameTreeNode.h>
 #import <wtf/SetForScope.h>
 
 namespace TestWebKitAPI {
@@ -696,6 +698,113 @@ TEST(WKWebExtensionAPIScripting, InsertCSSInAllFramesWithCrossSiteFrame)
     [manager.get().defaultTab.webView loadRequest:urlRequest];
 
     [manager run];
+}
+
+TEST(WKWebExtensionAPIScripting, InsertCSSDoesNotReachDeniedCrossSiteFrame)
+{
+    // The main frame is on a granted origin and embeds a cross-site subframe on an origin the extension
+    // is explicitly denied. insertCSS({ allFrames: true }) must style the granted main frame but must not
+    // leak into the denied subframe, matching the per-frame host-permission check executeScript() performs.
+    TestWebKitAPI::HTTPServer deniedFrameServer({
+        { "/frame.html"_s, { { { "Content-Type"_s, "text/html"_s } }, "<body style='background-color: blue'></body>"_s } },
+    }, TestWebKitAPI::HTTPServer::Protocol::Http);
+
+    auto *deniedFrameURL = [NSString stringWithFormat:@"http://127.0.0.1:%d/frame.html", deniedFrameServer.port()];
+    auto *mainFrameHTML = [NSString stringWithFormat:@"<body><iframe src=\"%@\"></iframe></body>", deniedFrameURL];
+
+    TestWebKitAPI::HTTPServer server({
+        { "/"_s, { { { "Content-Type"_s, "text/html"_s } }, String(mainFrameHTML) } },
+    }, TestWebKitAPI::HTTPServer::Protocol::Http);
+
+    auto *manifest = @{
+        @"manifest_version": @3,
+
+        @"name": @"Scripting Test",
+        @"description": @"Scripting Test",
+        @"version": @"1",
+
+        @"permissions": @[ @"scripting" ],
+        @"host_permissions": @[ @"*://localhost/*" ],
+
+        @"background": @{
+            @"scripts": @[ @"background.js" ],
+            @"type": @"module",
+            @"persistent": @NO,
+        },
+    };
+
+    auto *backgroundScript = Util::constructScript(@[
+        @"const pinkValue = 'rgb(255, 192, 203)'",
+
+        @"function getBackgroundColor() { return window.getComputedStyle(document.body).getPropertyValue('background-color') }",
+
+        @"browser.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {",
+        @"  if (tab.status !== 'complete')",
+        @"    return",
+
+        @"  let results = await browser.scripting.executeScript({ target: { tabId, allFrames: true }, func: getBackgroundColor })",
+        @"  browser.test.assertEq(results.length, 2, 'Both frames should be present')",
+
+        // The extension has no host permission for the subframe, so executeScript is blocked there.
+        @"  const deniedFrame = results.find((result) => result.error)",
+        @"  browser.test.assertTrue(!!deniedFrame, 'executeScript should be blocked in the denied cross-site frame')",
+        @"  browser.test.assertTrue((deniedFrame.error || '').includes('does not have access to this frame'), 'executeScript reports a per-frame access error for the denied frame')",
+
+        @"  await browser.scripting.insertCSS({ target: { tabId, allFrames: true }, css: 'body { background-color: pink !important }' })",
+
+        // insertCSS must still style the granted main frame.
+        @"  results = await browser.scripting.executeScript({ target: { tabId }, func: getBackgroundColor })",
+        @"  browser.test.assertEq(results[0].result, pinkValue, 'insertCSS should style the granted main frame')",
+
+        @"  browser.test.sendMessage('Did Insert CSS')",
+        @"})",
+
+        @"browser.test.sendMessage('Load Tab')",
+    ]);
+
+    auto manager = Util::loadExtension(manifest, @{ @"background.js": backgroundScript });
+
+    auto *localhostURL = server.requestWithLocalhost().URL;
+    auto *grantedPattern = [WKWebExtensionMatchPattern matchPatternWithScheme:localhostURL.scheme host:localhostURL.host path:@"/*"];
+    [manager.get().context setPermissionStatus:WKWebExtensionContextPermissionStatusGrantedExplicitly forMatchPattern:grantedPattern];
+
+    auto *deniedPattern = [WKWebExtensionMatchPattern matchPatternWithScheme:@"http" host:@"127.0.0.1" path:@"/*"];
+    [manager.get().context setPermissionStatus:WKWebExtensionContextPermissionStatusDeniedExplicitly forMatchPattern:deniedPattern];
+
+    [manager runUntilTestMessage:@"Load Tab"];
+
+    [manager.get().defaultTab.webView loadRequest:server.requestWithLocalhost()];
+
+    [manager runUntilTestMessage:@"Did Insert CSS"];
+
+    // Read the denied subframe's computed style directly from the host, which is not subject to the
+    // extension's host permissions. It must remain its original blue rather than the injected pink.
+    auto *webView = manager.get().defaultTab.webView;
+
+    __block RetainPtr<NSString> deniedFrameBackgroundColor;
+    __block bool didReadDeniedFrame = false;
+
+    [webView _frames:^(_WKFrameTreeNode *mainFrame) {
+        for (_WKFrameTreeNode *childFrame in mainFrame.childFrames) {
+            if (![childFrame.info.request.URL.host isEqualToString:@"127.0.0.1"])
+                continue;
+
+            [webView _evaluateJavaScript:@"window.getComputedStyle(document.body).getPropertyValue('background-color')" inFrame:childFrame.info inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result, NSError *error) {
+                if ([result isKindOfClass:NSString.class])
+                    deniedFrameBackgroundColor = (NSString *)result;
+                didReadDeniedFrame = true;
+            }];
+
+            return;
+        }
+
+        didReadDeniedFrame = true;
+    }];
+
+    Util::run(&didReadDeniedFrame);
+
+    EXPECT_NOT_NULL(deniedFrameBackgroundColor.get());
+    EXPECT_WK_STREQ(@"rgb(0, 0, 255)", deniedFrameBackgroundColor.get());
 }
 
 TEST(WKWebExtensionAPIScripting, InsertAndRemoveCSSWithFrameIds)
