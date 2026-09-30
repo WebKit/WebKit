@@ -1,0 +1,10 @@
+Tests that an automatic pull node that is unregistered after the last render quantum is not left dangling in the context's rendering automatic pull node list when the context is torn down.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS Tore down the audio context without crashing.
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
