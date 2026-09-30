@@ -43,6 +43,7 @@ enum class QuirkSite : uint8_t {
     GoogleProperty,
     GoogleMaps,
     GoogleSearch,
+    ICloud,
     LinkedIn,
     MyBinder,
     NBA,

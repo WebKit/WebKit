@@ -445,6 +445,10 @@ static constexpr Quirk fullTable[] = {
             implicitMuteWhenVolumeSetToZero,
         } },
 
+    // icloud.com rdar://187710972
+    { .match = URLMatch::domain("icloud.com"_s),
+        .behaviors = { mayNeedToIgnoreContentObservation },
+        .site = QuirkSite::ICloud },
     // icloud.com rdar://131836301
     { .match = URLMatch::domain("icloud.com"_s).when(pathOrFragmentContains("mail"_s)),
         .behaviors = { shouldSilenceWindowResizeEventsDuringApplicationSnapshotting } },

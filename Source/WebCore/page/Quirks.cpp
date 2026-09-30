@@ -1955,6 +1955,7 @@ static AccessibilityRole accessibilityRole(const Element& element)
 
 // walmart.com: rdar://123734840
 // live.outlook.com: rdar://152277211
+// icloud.com: rdar://187710972
 bool Quirks::shouldIgnoreContentObservationForClick(const Node& targetNode) const
 {
     QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(false);
@@ -1974,6 +1975,14 @@ bool Quirks::shouldIgnoreContentObservationForClick(const Node& targetNode) cons
     if (m_quirksData.isSite(QuirkSite::Outlook)) {
         if (target && target->getIdAttribute().startsWith("swatchColorPicker"_s))
             return true;
+    }
+
+    if (m_quirksData.isSite(QuirkSite::ICloud)) {
+        for (Ref ancestor : lineageOfType<Element>(targetNode)) {
+            if (equalLettersIgnoringASCIICase(ancestor->attributeWithoutSynchronization(HTMLNames::roleAttr), "treeitem"_s))
+                return true;
+        }
+        return false;
     }
 
     if (m_quirksData.isSite(QuirkSite::Walmart)) {
