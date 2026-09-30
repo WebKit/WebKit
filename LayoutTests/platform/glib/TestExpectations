@@ -1359,6 +1359,8 @@ webkit.org/b/314309 imported/w3c/web-platform-tests/css/filter-effects/backdrop-
 webkit.org/b/314310 imported/w3c/web-platform-tests/css/filter-effects/drop-shadow-currentcolor-dynamic-003.html [ ImageOnlyFailure ]
 webkit.org/b/314312 media/media-sources-selection.html [ ImageOnlyFailure ]
 
+webkit.org/b/325281 compositing/backing/backing-store-attachment-animating-pseudo-element-outside-viewport.html [ Failure ]
+
 #////////////////////////////////////////////////////////////////////////////////////////
 # End of Compositing tests
 #////////////////////////////////////////////////////////////////////////////////////////
