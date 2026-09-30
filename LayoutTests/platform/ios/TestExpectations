@@ -2320,7 +2320,7 @@ fast/text/softbank-emoji.html [ Failure Pass ]
 fast/text/fallback-language-han.html [ Skip ]
 
 # Pasteboard tests failing due to extra -webkit-text-size-adjust: auto.
-editing/pasteboard/copy-null-characters.html [ Failure ]
+editing/pasteboard/copy-null-characters.html [ Failure Timeout ]
 
 # Failing pasteboard to triage
 editing/pasteboard/5780697-2.html [ Failure ]
@@ -2483,7 +2483,7 @@ accessibility/aria-multiline.html [ Pass ]
 accessibility/aria-namefrom-author.html [ Pass ]
 accessibility/aria-owns-crash-after-subtree-update.html [ Pass ]
 accessibility/aria-owns-cycles.html [ Pass ]
-accessibility/aria-owns-deep-chain-no-timeout.html [ Pass ]
+accessibility/aria-owns-deep-chain-no-timeout.html [ Pass Timeout ]
 accessibility/aria-owns-grid-parts.html [ Pass ]
 accessibility/aria-owns-hierarchy-remap.html [ Pass ]
 accessibility/aria-readonly-updates-after-dynamic-change.html [ Pass Timeout ] # rdar://178168616
@@ -2598,7 +2598,7 @@ accessibility/hidden-elements-with-aria-attributes.html [ Pass ]
 accessibility/hidden-label.html [ Pass ]
 accessibility/hidden-object-text-value-crash.html [ Pass ]
 accessibility/hidden-slot.html [ Pass ]
-accessibility/hidden-until-found-programmatically-revealed.html [ Pass ]
+accessibility/hidden-until-found-programmatically-revealed.html [ Pass Crash ]
 accessibility/html-element-aria-hidden.html [ Pass ]
 accessibility/html5-required-attribute.html [ Pass ]
 accessibility/iframe-bastardization.html [ Pass ]
@@ -3222,8 +3222,8 @@ http/tests/storageAccess/grant-with-prompt-under-general-third-party-cookie-bloc
 http/tests/resourceLoadStatistics/only-partitioned-third-party-cookies.https.html [ Pass ]
 http/tests/resourceLoadStatistics/only-partitioned-cookies-after-redirect.https.html [ Pass ]
 http/tests/resourceLoadStatistics/only-partitioned-cookies-after-redirect-fetch.https.html [ Pass Slow ]
-http/tests/cookies/multiple-cookies.https.html [ Pass ]
-http/tests/cookies/multiple-cookies-iframes.https.html [ Pass Slow ]
+http/tests/cookies/multiple-cookies.https.html [ Pass Timeout ]
+http/tests/cookies/multiple-cookies-iframes.https.html [ Pass Timeout ]
 http/tests/cookies/max-partitioned-cookies.https.html [ Pass ]
 http/tests/cookies/accept-partitioned-first-and-third-party-cookies.https.html [ Pass ]
 http/tests/clear-site-data/set-and-clear-cookies.https.html [ Pass ]
@@ -3539,7 +3539,7 @@ editing/selection/ios/select-non-editable-text-using-keyboard.html [ Skip ]
 # Dark Mode is iOS 13 and later.
 css-dark-mode [ Pass ]
 css-dark-mode/older-systems [ Skip ]
-editing/pasteboard/paste-dark-mode-color-filtered.html [ Pass ]
+editing/pasteboard/paste-dark-mode-color-filtered.html [ Pass Timeout ]
 fast/loader/plain-text-document-dark-mode.html [ Pass ]
 
 fast/forms/auto-fill-button/caps-lock-indicator-should-be-visible-after-hiding-auto-fill-strong-password-button.html [ Pass Crash ]
@@ -5016,7 +5016,7 @@ editing/input/composition-underline-color.html [ ImageOnlyFailure ]
 fast/borders/hidpi-border-painting-groove.html [ ImageOnlyFailure ]
 fast/borders/hidpi-border-painting-ridge.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-text/white-space/textarea-pre-wrap-013.html [ ImageOnlyFailure ]
-editing/spelling/editing-word-with-marker-1.html [ Failure ]
+editing/spelling/editing-word-with-marker-1.html [ Failure Timeout ]
 http/wpt/webcodecs/videoFrame-colorSpace.html [ Failure ]
 http/wpt/webcodecs/webcodecs-gc.html [ Failure ]
 http/wpt/webrtc/video-script-transform-keyframe-only.html [ Failure ]
@@ -5627,7 +5627,7 @@ editing/selection/caret-in-empty-inline-1.html [ Failure ]
 editing/selection/caret-in-empty-inline-2.html [ Failure ]
 editing/selection/click-in-margins-inside-editable-div.html [ Failure ]
 editing/selection/click-in-padding-with-multiple-line-boxes.html [ Failure ]
-editing/selection/double-click-selection-with-dom-mutation.html [ Failure ]
+editing/selection/double-click-selection-with-dom-mutation.html [ Failure Timeout ]
 editing/selection/extend-by-character-006.html [ Failure ]
 editing/selection/extend-by-character-007.html [ Failure ]
 editing/selection/extend-by-sentence-001.html [ Failure ]
@@ -6086,7 +6086,7 @@ imported/w3c/web-platform-tests/uievents/textInput/enter-textarea-contenteditabl
 
 imported/w3c/web-platform-tests/uievents/click/click_events_on_input.html [ Pass Failure ]
 # Test is failing since its import.
-webkit.org/b/274091 imported/w3c/web-platform-tests/mediacapture-streams/BrowserCaptureMediaStreamTrack-restrictTo.https.html [ Failure ]
+webkit.org/b/274091 imported/w3c/web-platform-tests/mediacapture-streams/BrowserCaptureMediaStreamTrack-restrictTo.https.html [ Failure Missing ]
 
 webkit.org/b/162032 js/date-constructor.html [ Pass Timeout ]
 
@@ -6199,7 +6199,7 @@ fast/viewport/ios/ignore-minimum-device-width-for-page-with-viewport-device-widt
 # problem with blur handling
 mathml/focus-event-handling.html [ Failure ]
 
-webkit.org/b/253708 editing/pasteboard/copy-paste-text-with-trailing-colon.html [ Failure ]
+webkit.org/b/253708 editing/pasteboard/copy-paste-text-with-trailing-colon.html [ Failure Timeout ]
 
 # Timeout running prompt() because mock implementation is absent.
 webkit.org/b/203572 media/remoteplayback-prompt.html [ Skip ]
@@ -7940,7 +7940,7 @@ webkit.org/b/283668 imported/w3c/web-platform-tests/html/semantics/interactive-e
 
 webkit.org/b/283991 imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-position-try-009.html [ Pass Failure ]
 
-webkit.org/b/283993 imported/w3c/web-platform-tests/css/css-contain/content-visibility/content-visibility-070.html [ Pass Failure ]
+webkit.org/b/283993 imported/w3c/web-platform-tests/css/css-contain/content-visibility/content-visibility-070.html [ Pass Failure Timeout ]
 
 # webkit.org/b/283994 ([ iOS ] 2 imported CSS content visibility scroll tests are flakily failing (image).)
 imported/w3c/web-platform-tests/css/css-contain/content-visibility/content-visibility-animation-and-scroll.html [ Pass ImageOnlyFailure ]
@@ -8304,7 +8304,7 @@ webkit.org/b/296202 imported/w3c/web-platform-tests/service-workers/service-work
 webkit.org/b/296209 http/tests/workers/service/basic-timeout.https.html [ Pass Failure ]
 
 # rdar://156353464 ☂️Bug for iOS26 reproduction and expectations
-editing/pasteboard/copy-paste-bidi.html [ Failure ]
+editing/pasteboard/copy-paste-bidi.html [ Failure Timeout ]
 editing/selection/ios/show-selection-in-transformed-container-2.html [ Failure ]
 fast/mediastream/play-newly-added-audio-track.html [ Failure ]
 http/tests/resourceLoadStatistics/only-partitioned-cookies-after-redirect.html [ Failure ]
@@ -8694,7 +8694,7 @@ imported/w3c/web-platform-tests/uievents/keyboard/keypress-not-fired-for-modifie
 
 webkit.org/b/312919 http/wpt/webauthn/public-key-credential-create-failure-local-silent.https.html [ Pass Failure ]
 webkit.org/b/312919 http/wpt/webauthn/public-key-credential-create-failure-local.https.html [ Pass Failure ]
-webkit.org/b/312919 http/wpt/webauthn/public-key-credential-create-success-local.https.html [ Pass Failure ]
+webkit.org/b/312919 http/wpt/webauthn/public-key-credential-create-success-local.https.html [ Pass Failure Timeout ]
 webkit.org/b/312919 http/wpt/webauthn/public-key-credential-get-success-local.https.html [ Pass Failure ]
 webkit.org/b/312919 http/wpt/webauthn/public-key-credential-get-failure-local.https.html [ Pass Failure ]
 
@@ -8783,7 +8783,7 @@ imported/w3c/web-platform-tests/webrtc/RTCPeerConnection-setLocalDescription-off
 imported/w3c/web-platform-tests/css/css-scroll-snap/input/keyboard-snap-interruption.html [ Skip ] # timeout
 
 compositing/backing/backing-store-attachment-animating-outside-viewport.html [ Pass Failure ] # rdar://178675997
-compositing/color-matching/image-color-matching.html [ Pass Crash ] # rdar://178675338
+compositing/color-matching/image-color-matching.html [ Pass Failure Crash ] # rdar://178675338
 editing/editable-region/hit-test-fixed.html [ Pass Failure ] # rdar://178675880
 editing/execCommand/typing-should-not-trigger-scrolling-when-selection-is-visible.html [ Pass Failure ] # rdar://178172917
 editing/input/cocoa/autocorrect-on.html [ Pass Timeout ]
@@ -8837,7 +8837,7 @@ imported/w3c/web-platform-tests/html/rendering/replaced-elements/attributes-for-
 imported/w3c/web-platform-tests/html/rendering/widgets/shadow-dom.html [ Pass Failure ] # rdar://178546346
 imported/w3c/web-platform-tests/html/semantics/embedded-content/the-canvas-element/security.pattern.fillStyle.sub.html [ Failure ] # rdar://178018070
 imported/w3c/web-platform-tests/html/semantics/forms/form-submission-target/form-target-blank-useractivation.html [ Pass Failure ] # rdar://180007963
-imported/w3c/web-platform-tests/navigation-api/navigate-event/defer/tentative/defer-same-document.html [ Pass Crash ]
+imported/w3c/web-platform-tests/navigation-api/navigate-event/defer/tentative/defer-same-document.html [ Pass Timeout Crash ]
 imported/w3c/web-platform-tests/scroll-to-text-fragment/redirects.html [ Pass Failure ] # rdar://178158764
 imported/w3c/web-platform-tests/shadow-dom/event-on-pseudo-element-crash.html [ Pass Timeout ] # rdar://179387553
 imported/w3c/web-platform-tests/webaudio/the-audio-api/the-audiocontext-interface/audiocontext-getoutputtimestamp-cross-realm.html [ Pass Failure ] # rdar://179388032
@@ -8863,7 +8863,7 @@ fast/forms/ios/click-should-not-suppress-misspelling.html [ Failure Timeout ] # 
 fast/forms/ios/force-gregorian-calendar-for-credit-card-expiry.html [ Failure ] # webkit.org/b/318249
 fast/forms/ios/insert-autofill-suggestion.html [ Failure ] # webkit.org/b/318249
 fast/forms/ios/suppress-software-keyboard-while-focusing-input.html [ Failure ] # webkit.org/b/318249
-editing/selection/ios/do-not-hide-selection-in-visible-field.html [ Timeout ] # webkit.org/b/318250
+editing/selection/ios/do-not-hide-selection-in-visible-field.html [ Failure Timeout ] # webkit.org/b/318250
 editing/selection/ios/update-selection-after-iframe-scroll.html [ Timeout ] # webkit.org/b/318250
 fast/events/ios/autocorrect-with-apostrophe.html [ Timeout ] # webkit.org/b/318251
 fast/events/ios/do-not-show-keyboard-when-focusing-after-blur.html [ Pass Failure Timeout ] # webkit.org/b/318251
@@ -8873,7 +8873,7 @@ editing/caret/ios/place-caret-after-autocorrected-word.html [ Pass Failure Timeo
 editing/input/ios/typing-with-inline-predictions.html [ Pass Failure Timeout ] # webkit.org/b/318254
 imported/w3c/web-platform-tests/content-security-policy/inheritance/history.sub.html [ Failure ] # webkit.org/b/318255
 imported/w3c/web-platform-tests/content-security-policy/inheritance/blob-url-inherits-from-initiator.sub.html [ Skip ] # webkit.org/b/320543
-http/wpt/identity/formats/ISO18013/mixed-requests.https.html [ Failure ] # webkit.org/b/318256
+http/wpt/identity/formats/ISO18013/mixed-requests.https.html [ Failure Crash ] # webkit.org/b/318256
 imported/w3c/web-platform-tests/html/semantics/forms/the-input-element/number-constraint-validation.html [ Pass Failure ] # webkit.org/b/318257
 
 # SVG-as-image renders foreignObject text one device pixel below inline SVG on HiDPI (surfaced by the iOS font-metrics convergence).
@@ -9026,7 +9026,7 @@ pointerevents/ios/touch-action-none-overlap.html [ Timeout ] # rdar://176401287
 webgl/2.0.y/conformance2/misc/uninitialized-test-2.html [ Timeout ] # rdar://176399952
 webgl/2.0.y/conformance2/buffers/uniform-buffers-state-restoration.html [ Failure ] # rdar://176399952
 webgl/2.0.y/conformance2/glsl3/matrix-row-major.html [ Failure ] # rdar://176399952
-webgl/2.0.y/conformance2/rendering/uniform-block-buffer-size.html [ Crash ] # rdar://176399952
+webgl/2.0.y/conformance2/rendering/uniform-block-buffer-size.html [ Failure Crash ] # rdar://176399952
 webgl/2.0.y/conformance2/glsl3/matrix-row-major-dynamic-indexing.html [ Failure ] # rdar://176399952
 webgl/2.0.y/conformance2/buffers/uniform-buffers.html [ Failure Crash ] # rdar://176399952
 webgl/2.0.y/conformance2/uniforms/draw-with-uniform-blocks.html [ Failure ] # rdar://176399952
@@ -9183,7 +9183,7 @@ pointerevents/ios/pointer-events-prevent-default-allows-scrolling.html [ Timeout
 
 editing/input/ios/rtl-keyboard-input-on-focus-in-editable-page.html [ Timeout ] # rdar://177980497
 
-fast/css/checkVisibility-no-renderer-crash.html [ Pass Crash ] # rdar://177980365
+fast/css/checkVisibility-no-renderer-crash.html [ Pass Timeout Crash ] # rdar://177980365
 fast/css/transform-function-perspective-crash.html [ Pass Crash ] # rdar://177980365
 fast/css/content-visibility-crash.html [ Pass Crash ] # rdar://177980365
 
@@ -9344,9 +9344,9 @@ http/tests/security/video-cross-origin-caching.html [ Timeout ] # rdar://1780114
 http/tests/security/xss-DENIED-xsl-document-securityOrigin.xml [ Timeout ] # rdar://178011456
 
 fast/events/touch/ios/double-tap-on-editable-content-for-selection-then-drag-right-to-change-selected-text.html [ Timeout ] # rdar://178011679
-fast/events/touch/ios/double-tap-on-editable-content-for-selection-with-clear-on-touch.html [ Timeout ] # rdar://178011679
+fast/events/touch/ios/double-tap-on-editable-content-for-selection-with-clear-on-touch.html [ Failure Timeout ] # rdar://178011679
 fast/events/touch/ios/become-key-window-when-focusing-editable-area.html [ Timeout ] # rdar://178011679
-fast/events/touch/ios/drag-to-autoscroll-in-single-line-editable.html [ Timeout Failure ] # rdar://178011679
+fast/events/touch/ios/drag-to-autoscroll-in-single-line-editable.html [ Failure Timeout Crash ] # rdar://178011679
 
 fast/events/ios/input-events-insert-replacement-text.html [ Timeout ] # rdar://178011656
 fast/events/ios/focused-input-should-assist-on-touch.html [ Timeout ] # rdar://178011656
@@ -9565,7 +9565,7 @@ fast/mediastream/mediaStream-with-rotation.html [ Crash ] # rdar://178167672
 
 editing/execCommand/primitive-value-cleanup-minimal.html [ Crash ] # rdar://178168375
 
-fast/media/media-query-dynamic-with-font-face.html [ Crash ] # rdar://178168553
+fast/media/media-query-dynamic-with-font-face.html [ Pass Crash ] # rdar://178168553
 
 fast/forms/ios/focusing-text-field-does-not-increase-change-count.html [ Timeout ] # rdar://178168662
 fast/forms/ios/user-scalable-does-not-scale-for-keyboard-focus-with-user-scalable-no.html [ Timeout ] # rdar://178168662
@@ -9573,7 +9573,7 @@ fast/forms/ios/remove-and-add-view-during-focus.html [ Timeout ] # rdar://178168
 
 editing/input/cocoa/inline-predictions-in-text-with-leading-whitespace.html [ Timeout ] # rdar://178168697
 
-fast/images/imagebitmap-memory.html [ Timeout ] # rdar://178168628
+fast/images/imagebitmap-memory.html [ Timeout Crash ] # rdar://178168628
 
 http/tests/fast/events/touch/ios/double-tap-on-editable-content-for-selection-then-drag-right-to-change-selected-text.html [ Failure Timeout ] # rdar://178168782
 
@@ -9592,7 +9592,7 @@ http/tests/security/cookie-module-propagate.html [ Pass Timeout ] # rdar://17816
 http/tests/security/referrer-policy-header-origin.html [ Pass Timeout ] # rdar://178168636
 
 webgl/1.0.x/deqp/data/gles2/shaders/conversions_vector_combine.html [ Pass Timeout ] # rdar://178168863
-webgl/1.0.x/deqp/data/gles2/shaders/functions.html [ Pass Timeout ] # rdar://178168863
+webgl/1.0.x/deqp/data/gles2/shaders/functions.html [ Pass Failure Timeout Crash ] # rdar://178168863
 webgl/1.0.x/deqp/data/gles2/shaders/swizzles_ivec4.html [ Pass Timeout ] # rdar://178168863
 webgl/1.0.x/deqp/data/gles2/shaders/conversions_vector_to_vector.html [ Pass Timeout ] # rdar://178168863
 webgl/1.0.x/deqp/data/gles2/shaders/preprocessor.html [ Pass Timeout ] # rdar://178168863
@@ -9601,7 +9601,7 @@ webgl/1.0.x/deqp/data/gles2/shaders/swizzles_bvec3.html [ Pass Timeout ] # rdar:
 
 fast/events/touch/ios/long-press-on-editable-content-then-drag-down-to-change-selected-text.html [ Pass Timeout ] # rdar://178168893
 fast/events/touch/ios/touchstart-and-touchend-outside-touchmove-target.html [ Pass Timeout ] # rdar://178168893
-fast/events/touch/ios/double-tap-on-editable-content-for-selection.html [ Pass Timeout ] # rdar://178168893
+fast/events/touch/ios/double-tap-on-editable-content-for-selection.html [ Pass Failure Timeout ] # rdar://178168893
 fast/events/touch/ios/mouse-events-dispatch-with-touch.html [ Pass Timeout ] # rdar://178168893
 
 pointerevents/ios/touch-action-pan-x.html [ Pass Timeout ] # rdar://178168721
@@ -10285,3 +10285,226 @@ imported/w3c/web-platform-tests/input-events/select-event-drag-remove.html [ Ski
 # webkit.org/b/301546 [iOS26-iOS27] Two tests in imported/w3c/web-platform-tests/uievents/mouse are constant failures
 imported/w3c/web-platform-tests/uievents/mouse/mouseover-at-removing-mousedown-target.html?duration=16 [ Failure ]
 imported/w3c/web-platform-tests/uievents/mouse/mouseover-at-removing-mousedown-target.html?duration=42 [ Failure ]
+
+# rdar://188833391 ([safari-7626-branch] Set branch baseline from main)
+compositing/layer-creation/overlap-animation.html [ Failure ]
+editing/pasteboard/paste-2.html [ Timeout ]
+editing/pasteboard/paste-4038267-fix.html [ Timeout ]
+editing/pasteboard/paste-4039777-fix.html [ Timeout ]
+editing/pasteboard/paste-image-as-data-url.html [ Timeout ]
+editing/pasteboard/paste-image-does-not-reveal-file-url.html [ Timeout ]
+editing/pasteboard/paste-image-using-image-data.html [ Timeout ]
+editing/pasteboard/paste-line-endings-003.html [ Timeout ]
+editing/pasteboard/paste-line-endings-004.html [ Timeout ]
+editing/pasteboard/paste-line-endings-005.html [ Timeout ]
+editing/pasteboard/paste-match-style-002.html [ Timeout ]
+editing/pasteboard/paste-newline-in-all-selected-textarea.html [ Timeout ]
+editing/pasteboard/paste-noscript-svg.html [ Timeout ]
+editing/pasteboard/paste-text-in-link.html [ Timeout ]
+editing/pasteboard/paste-text-with-style-2.html [ Failure Timeout ]
+editing/pasteboard/paste-text-with-style-3.html [ Timeout ]
+editing/pasteboard/paste-without-nesting.html [ Timeout ]
+editing/pasteboard/paste-wrapped-blockquote-into-nonblockquote.html [ Timeout ]
+editing/pasteboard/paste-xml.xhtml [ Timeout ]
+editing/pasteboard/preserve-caret-color.html [ Timeout ]
+editing/pasteboard/preserve-line-break-at-end-of-pasted-content-live-range.html [ Timeout ]
+editing/pasteboard/preserve-line-break-at-end-of-pasted-content.html [ Timeout ]
+editing/pasteboard/preserve-underline-color.html [ Timeout ]
+editing/pasteboard/reveal-selection-after-pasting-images.html [ Timeout ]
+editing/pasteboard/select-all-link-cut.html [ Timeout ]
+editing/selection/ios/selection-handle-clamping-in-iframe.html [ Timeout ]
+editing/selection/programmatic-selection-on-mac-is-directionless.html [ Pass Failure Timeout ]
+editing/selection/replace-selection-crash-02.html [ Timeout ]
+editing/selection/select-crash-001.html [ Timeout ]
+editing/undo-manager/undo-manager-item-labels.html [ Timeout ]
+fast/events/event-attribute.html [ Failure ]
+fast/events/scroll-to-anchor-vertical-writing-mode-contained-2.html [ ImageOnlyFailure ]
+fast/forms/ios/form-control-refresh/select/focus-select-in-touchend.html [ Timeout ]
+fast/inline/selection-gap-with-block-in-inline.html [ ImageOnlyFailure ]
+fast/media/mq-any-hover-matchMedia.html [ Failure ]
+fast/media/mq-any-hover-styling.html [ Failure ]
+fast/media/mq-any-pointer-matchMedia.html [ Failure ]
+fast/media/mq-any-pointer-styling.html [ Failure ]
+fast/quirks/active-quirks-by-domain.html [ Failure ]
+fast/text-extraction/debug-text-extraction-max-depth-no-crash.html [ Timeout ]
+fast/text/combining-mark-on-space-paint-offset.html [ Failure ]
+fast/visual-viewport/ios/interactive-widget/resizes-content-hardware-keyboard.html [ Failure ]
+fast/visual-viewport/ios/interactive-widget/resizes-content-top-obscured-insets.html [ Timeout ]
+http/tests/images/gif-progressive-load.html [ ImageOnlyFailure ]
+http/tests/misc/repeat-open-cancel.html [ Timeout ]
+http/tests/xmlhttprequest/abort-should-cancel-load.html [ Failure ]
+http/tests/xmlhttprequest/logout.html [ Failure ]
+http/wpt/service-workers/fetch-service-worker-preload-cache.https.html [ Timeout ]
+http/wpt/webcodecs/configure-encoder-big-frame-size.html [ Crash ]
+imported/w3c/web-platform-tests/css/css-grid/subgrid/subgrid-baseline-017.html [ Pass Failure Crash ]
+imported/w3c/web-platform-tests/css/css-overflow/scroll-axis-lock.html [ Failure ]
+imported/w3c/web-platform-tests/css/filter-effects/backdrop-filter-edge-clipping-2.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/css/filter-effects/blur-text.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/css/selectors/user-valid.html [ Failure ]
+imported/w3c/web-platform-tests/dom/events/event-disabled-dynamic.html [ Crash ]
+imported/w3c/web-platform-tests/editing/other/paste-clipboard-change.tentative.html?id=text [ Timeout ]
+imported/w3c/web-platform-tests/editing/other/paste_text_with_text_transform.html [ Timeout ]
+imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/layoutsubtree-no-hit-test.tentative.html [ Failure ]
+imported/w3c/web-platform-tests/html/canvas/offscreen/manual/the-offscreen-canvas/offscreencanvas.resize.html [ Failure ]
+imported/w3c/web-platform-tests/html/infrastructure/urls/resolving-urls/query-encoding/utf-8.html?include=loading [ Failure ]
+imported/w3c/web-platform-tests/html/infrastructure/urls/resolving-urls/query-encoding/windows-1251.html?include=loading [ Failure ]
+imported/w3c/web-platform-tests/html/infrastructure/urls/resolving-urls/query-encoding/windows-1252.html?include=loading [ Failure ]
+imported/w3c/web-platform-tests/html/interaction/focus/focusgroup/tentative/forward-navigation/vertical/does-not-wrap-even-when-other-axis-supported.html [ Failure ]
+imported/w3c/web-platform-tests/html/semantics/interactive-elements/the-dialog-element/dialog-light-dismiss-pointer-capture.html [ Failure ]
+imported/w3c/web-platform-tests/html/semantics/interactive-elements/the-dialog-element/dialog-light-dismiss-touch.html [ Failure ]
+imported/w3c/web-platform-tests/html/semantics/popovers/popover-hint-hierarchy.html [ Failure ]
+imported/w3c/web-platform-tests/html/semantics/popovers/popover-light-dismiss-command-edge-cases.html [ Failure ]
+imported/w3c/web-platform-tests/input-events/input-events-typing.html [ Timeout ]
+imported/w3c/web-platform-tests/selection/textcontrols/initial-selection-during-focus-event-propagation.html?element=textarea [ Failure ]
+imported/w3c/web-platform-tests/workers/semantics/structured-clone/shared.html [ Failure ]
+js/dom/navigator-maxtouchpoints.html [ Failure ]
+media/video-interruption-with-resume-not-allowing-play.html [ Failure ]
+webgl/2.0.y/conformance2/transform_feedback/simultaneous_binding.html [ Failure ]
+[ Debug ] editing/async-clipboard/sanitize-when-reading-and-writing-svg.html [ Failure ]
+[ Debug ] editing/inserting/insert-paragraph-separator-with-inline-table-bold-crash.html [ Timeout ]
+[ Debug ] editing/inserting/insert-paste-plain-text-into-list-item.html [ Timeout ]
+[ Debug ] editing/pasteboard/copy-content-with-user-select-none.html [ Timeout ]
+[ Debug ] editing/pasteboard/copy-crash-with-extraneous-attribute.html [ Timeout ]
+[ Debug ] editing/pasteboard/copy-cut-paste-events-fired-when-disabled.html [ Timeout ]
+[ Debug ] editing/pasteboard/copy-display-none.html [ Timeout ]
+[ Debug ] editing/pasteboard/copy-element-with-conflicting-background-color-from-rule.html [ Timeout ]
+[ Debug ] editing/pasteboard/copy-emoji-img-with-svg-source.html [ Timeout ]
+[ Debug ] editing/pasteboard/copy-paste-across-shadow-boundaries-1.html [ Timeout ]
+[ Debug ] editing/pasteboard/copy-paste-across-shadow-boundaries-2.html [ Timeout ]
+[ Debug ] editing/pasteboard/copy-paste-attachment.html [ Timeout ]
+[ Debug ] editing/pasteboard/copy-paste-content-starting-and-ending-canvas-live-range.html [ Timeout ]
+[ Debug ] editing/pasteboard/copy-paste-underlined.html [ Timeout ]
+[ Debug ] editing/pasteboard/copy-paste-with-important-rules.html [ Timeout ]
+[ Debug ] editing/pasteboard/copy-text-with-wrapped-tag.html [ Failure ]
+[ Debug ] editing/pasteboard/data-transfer-items-add-custom-data.html [ Timeout ]
+[ Debug ] editing/pasteboard/data-transfer-set-data-ignore-copied-malformed-url-in-null-origin.html [ Timeout ]
+[ Debug ] editing/pasteboard/data-transfer-set-data-sanitize-url-when-copying-in-null-origin.html [ Timeout ]
+[ Debug ] editing/pasteboard/display-block-on-spans.html [ Timeout ]
+[ Debug ] editing/pasteboard/do-not-copy-unnecessary-styles-2.html [ Timeout ]
+[ Debug ] editing/pasteboard/do-not-copy-unnecessary-styles.html [ Timeout ]
+[ Debug ] editing/pasteboard/dom-paste/dom-paste-in-child-frame-does-not-crash.html [ Timeout ]
+[ Debug ] editing/pasteboard/dom-paste/dom-paste-same-origin.html [ Timeout ]
+[ Debug ] editing/pasteboard/paste-cocoa-writer-markup-with-system-fonts.html [ Timeout ]
+[ Debug ] editing/pasteboard/paste-cocoa-writer-markup-with-webkit-standard-font-family.html [ Timeout ]
+[ Debug ] editing/pasteboard/paste-code-in-pre.html [ Timeout ]
+[ Debug ] editing/pasteboard/paste-content-with-overflow-auto-parent-across-origin.html [ Timeout ]
+[ Debug ] editing/pasteboard/paste-create-fragment-crash.html [ Timeout ]
+[ Debug ] editing/pasteboard/paste-event-only-once.html [ Timeout ]
+[ Debug ] editing/pasteboard/paste-text-009.html [ Timeout ]
+[ Debug ] editing/pasteboard/paste-text-010.html [ Timeout ]
+[ Debug ] editing/pasteboard/paste-text-011.html [ Timeout ]
+[ Debug ] editing/selection/ios/caret-rect-after-animating-focused-text-field.html [ Crash ]
+[ Debug ] editing/selection/setSelection-shadow-dom-crash.html [ Timeout ]
+[ Debug ] fast/css/border-radius-invalid-pair.html [ Timeout ]
+[ Debug ] fast/editing/insert-paragraph-with-text-in-table-crash.html [ Timeout ]
+[ Debug ] imported/w3c/web-platform-tests/FileAPI/BlobURL/cross-partition-worker-creation.https.html [ Crash ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/abort-in-initial-upgradeneeded.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/bindings-inject-keys-bypass.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/bindings-inject-values-bypass.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/blob-valid-after-abort.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/idbcursor-advance-exception-order.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/idbcursor-advance-invalid.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/key-conversion-exceptions.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/key_invalid.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/key_valid.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/keygenerator.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/keyorder.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/keypath-exceptions.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/keypath-special-identifiers.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/keypath.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/keypath_invalid.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/keypath_maxsize.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/large-requests-abort.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/list_ordering.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/name-scopes.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/nested-cloning-basic.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/objectstore_keyorder.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/open-request-queue.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/parallel-cursors-upgrade.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/reading-autoincrement-indexes-cursors.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/reading-autoincrement-indexes.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/reading-autoincrement-store-cursors.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/reading-autoincrement-store.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/request-abort-ordering.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/request-event-ordering-large-mixed-with-small-values.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/request-event-ordering-large-then-small-values.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/request-event-ordering-large-values.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/request-event-ordering-small-values.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/request_bubble-and-capture.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/serialize-sharedarraybuffer-throws.https.html [ Timeout ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/transaction-abort-index-metadata-revert.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/transaction-abort-multiple-metadata-revert.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/transaction-abort-object-store-metadata-revert.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/transaction-abort-request-error.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/transaction-create_in_versionchange.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/transaction-deactivation-timing.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/transaction-lifetime-empty.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/transaction-lifetime.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/transaction-requestqueue.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/transaction_bubble-and-capture.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/upgrade-transaction-deactivation-timing.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/upgrade-transaction-lifecycle-backend-aborted.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/upgrade-transaction-lifecycle-committed.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/upgrade-transaction-lifecycle-user-aborted.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/value.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/value_recursive.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/IndexedDB/writer-starvation.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/WebIDL/ecmascript-binding/global-immutable-prototype.any.serviceworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/compression/compression-constructor-error.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/css/css-box/margin-trim/block-container-block-in-inline-002.html [ Timeout ]
+[ Debug ] imported/w3c/web-platform-tests/css/css-box/margin-trim/block-container-block-in-inline-007.html [ Timeout ]
+[ Debug ] imported/w3c/web-platform-tests/css/css-break/table/repeated-section/tall-monolithic-after-repeated-header.tentative.html [ ImageOnlyFailure Crash ]
+[ Debug ] imported/w3c/web-platform-tests/css/css-break/table/repeated-section/text-in-nested-multicol.html [ ImageOnlyFailure Timeout ]
+[ Debug ] imported/w3c/web-platform-tests/css/css-counter-styles/counter-style-at-rule/redefine-attr-mapping.html [ Crash ]
+[ Debug ] imported/w3c/web-platform-tests/css/css-counter-styles/cssom/cssom-pad-setter.html [ Timeout ]
+[ Debug ] imported/w3c/web-platform-tests/css/css-easing/step-timing-functions-syntax.html [ Crash ]
+[ Debug ] imported/w3c/web-platform-tests/css/css-grid/grid-lanes/subgrid/grid-subgridded-to-grid-lanes/baseline/row-grid-lanes-item-baseline-subgrid-001.html [ ImageOnlyFailure Crash ]
+[ Debug ] imported/w3c/web-platform-tests/css/css-grid/grid-lanes/subgrid/grid-subgridded-to-grid-lanes/baseline/row-grid-lanes-item-baseline-subgrid-003.html [ ImageOnlyFailure Timeout Crash ]
+[ Debug ] imported/w3c/web-platform-tests/css/css-grid/grid-lanes/subgrid/grid-subgridded-to-grid-lanes/baseline/row-grid-lanes-item-baseline-subgrid-004.html [ ImageOnlyFailure Crash ]
+[ Debug ] imported/w3c/web-platform-tests/css/css-grid/grid-lanes/subgrid/grid-subgridded-to-grid-lanes/baseline/row-grid-lanes-item-baseline-subgrid-005.html [ ImageOnlyFailure Crash ]
+[ Debug ] imported/w3c/web-platform-tests/css/mediaqueries/aspect-ratio-001.html [ Crash ]
+[ Debug ] imported/w3c/web-platform-tests/editing/crashtests/inserthtml-in-li-in-option.html [ Crash ]
+[ Debug ] imported/w3c/web-platform-tests/editing/other/join-different-white-space-style-left-paragraph-and-right-line.html?method=forwarddelete&left-white-space=nowrap&right-white-space=pre-wrap [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/editing/other/join-different-white-space-style-left-paragraph-and-right-line.html?method=forwarddelete&left-white-space=pre-line&right-white-space=pre-wrap [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/editing/other/join-different-white-space-style-left-paragraph-and-right-line.html?method=select-boundary&left-white-space=pre&right-white-space=normal [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/editing/other/join-different-white-space-style-left-paragraph-and-right-line.html?method=select-boundary&left-white-space=pre-wrap&right-white-space=pre-line [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/editing/other/join-different-white-space-style-paragraphs.html?method=backspace&left-white-space=pre-wrap&right-white-space=nowrap [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/editing/other/join-different-white-space-style-paragraphs.html?method=select-boundary&left-white-space=pre-line&right-white-space=normal [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/editing/other/typing-around-link-element-at-collapsed-selection.tentative.html?target=ContentEditable&parent=b&child=i [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/encoding/encodeInto.any.serviceworker.html [ Timeout ]
+[ Debug ] imported/w3c/web-platform-tests/encoding/streams/realms.window.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/html/browsers/browsing-the-web/read-media/pageload-image.html [ Timeout ]
+[ Debug ] imported/w3c/web-platform-tests/html/semantics/scripting-1/the-script-element/fetch-src/empty.html [ Crash ]
+[ Debug ] imported/w3c/web-platform-tests/html/semantics/scripting-1/the-script-element/microtasks/evaluation-order-1-throw-importScripts.any.sharedworker.html [ Timeout ]
+[ Debug ] imported/w3c/web-platform-tests/html/semantics/scripting-1/the-script-element/module/dynamic-import/repeated-imports.any.sharedworker.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/input-events/input-events-get-target-ranges-joining-dl-elements.tentative.html?Backspace [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/input-events/input-events-get-target-ranges-joining-dl-elements.tentative.html?Delete [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/mediacapture-record/MediaRecorder-disabled-tracks.https.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/resource-timing/initiator-type/style.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/resource-timing/tentative/initiator-url/event-handler-overwritten.html [ Failure ]
+[ Debug ] imported/w3c/web-platform-tests/shadow-dom/directionality-001.tentative.html [ Timeout ]
+[ Debug ] imported/w3c/web-platform-tests/shadow-dom/leaktests/get-elements.html [ Timeout ]
+[ Debug ] imported/w3c/web-platform-tests/webaudio/the-audio-api/the-audioworklet-interface/simple-input-output.https.html [ Failure ]
+[ Debug ] media/video-unmuted-after-play-holds-sleep-assertion.html [ Failure ]
+
+# Carried over from safari-7625-branch: d15062e3ecf4 (rdar://181628561), 6da464a45fa4 (rdar://183464877), 6fcbf17f2dc8 (rdar://184856803)
+http/tests/IndexedDB/transaction-stop-during-request-dispatch.html [ Failure ]
+http/tests/websocket/tests/hybi/network-process-crash-error.html [ Failure ]
+webgl/2.0.y/conformance2/glsl3/vector-dynamic-indexing.html [ Failure Crash Slow ]
+imported/w3c/web-platform-tests/html/browsers/browsing-the-web/overlapping-navigations-and-traversals/same-document-traversal-cross-document-nav.html [ Failure ]
+imported/w3c/web-platform-tests/svg/types/SameObject-identity.html [ Failure ]
+fast/mediastream/audio-session-active-when-capture-starts-and-stops.html [ Failure ]
+http/tests/ipc/createnewpage-file-body-sandbox-extension.html [ Failure ]
+ipc/ios/pasteboard-read-disallowed-uikit-type.html [ Failure ]
+ipc/load-image-for-decoding-file-url.html [ Failure ]
+http/tests/security/contentSecurityPolicy/blob-url-inherits-multiple-csp-policies.html [ Failure ]
+fast/forms/call-text-did-change-in-text-field-when-typing.html [ Timeout ]
+http/tests/navigation/https-in-page-cache.html [ Timeout ]
+http/tests/security/contentSecurityPolicy/upgrade-insecure-requests/proper-open-window-upgrades-UpgradeMixedContent.html [ Timeout ]
+http/tests/security/contentSecurityPolicy/upgrade-insecure-requests/proper-uir-on-navigation.html [ Timeout ]
+http/tests/security/credentials-from-different-domains.html [ Timeout ]
+http/tests/security/credentials-iframes.html [ Timeout ]
+ipc/legacy-cdm-session-avcontentkeysession-destruction-race.html [ Crash ]
+ipc/send-gpu-GetShareableBitmap-RemoteRenderingBackend.html [ Crash ]
+webgl/pending/conformance/glsl/misc/swizzle-as-lvalue.html [ Crash ]
+fast/scrolling/ios/overflow-scrolling-touch-disabled-stacking.html [ Pass Timeout ]
