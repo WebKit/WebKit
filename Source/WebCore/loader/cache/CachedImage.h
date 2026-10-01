@@ -92,6 +92,7 @@ public:
     void load(CachedResourceLoader&) override;
 
     bool NODELETE isOriginClean(SecurityOrigin*);
+    bool renderingTaintsOrigin() const;
 
     bool NODELETE isClientWaitingForAsyncDecoding(const CachedImageClient&) const;
     void addClientWaitingForAsyncDecoding(CachedImageClient&);

@@ -58,7 +58,8 @@ CanvasFilterContextSwitcher::CanvasFilterContextSwitcher(CanvasRenderingContext2
 
 CanvasFilterContextSwitcher::~CanvasFilterContextSwitcher()
 {
-    m_context->modifiableState().targetSwitcher = WTF::move(m_contextOldTargetSwitcher);
+    if (RefPtr targetSwitcher = std::exchange(m_context->modifiableState().targetSwitcher, WTF::move(m_contextOldTargetSwitcher)))
+        context()->checkOrigin(targetSwitcher->filter());
 }
 
 FloatRect CanvasFilterContextSwitcher::expandedBounds() const

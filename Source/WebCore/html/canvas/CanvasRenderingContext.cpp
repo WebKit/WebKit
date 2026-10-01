@@ -146,6 +146,11 @@ bool CanvasRenderingContext::taintsOrigin(const CanvasPattern* pattern)
     return pattern && !pattern->originClean();
 }
 
+bool CanvasRenderingContext::taintsOrigin(const Filter* filter)
+{
+    return filter && filter->renderingTaintsOrigin();
+}
+
 bool CanvasRenderingContext::taintsOrigin(const CanvasBase* sourceCanvas)
 {
     return sourceCanvas && !sourceCanvas->originClean();
@@ -156,10 +161,12 @@ bool CanvasRenderingContext::taintsOrigin(const CachedImage* cachedImage)
     if (!cachedImage)
         return false;
 
+    // FIXME: Call CachedImage::renderingTaintsOrigin() and remove this code.
     RefPtr image = cachedImage->image();
     if (!image)
         return false;
 
+    // FIXME: Is it correct to call protocolIsData() before calling renderingTaintsOrigin()?
     if (image->sourceURL().protocolIsData())
         return false;
 

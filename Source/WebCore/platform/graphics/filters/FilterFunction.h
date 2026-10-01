@@ -93,6 +93,8 @@ public:
     AtomString filterName() const { return filterName(m_filterType); }
 
     virtual OptionSet<FilterRenderingMode> supportedFilterRenderingModes(OptionSet<FilterRenderingMode>) const { return FilterRenderingMode::Software; }
+    virtual bool renderingTaintsOrigin() const { return false; }
+
     virtual RefPtr<FilterImage> apply(const Filter&, FilterImage&, FilterResults&) { return nullptr; }
     virtual FilterStyleVector createFilterStyles(GraphicsContext&, const Filter&, const FilterStyle&) const { return { }; }
 

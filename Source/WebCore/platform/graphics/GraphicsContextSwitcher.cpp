@@ -49,4 +49,9 @@ GraphicsContextSwitcher::GraphicsContextSwitcher(RefPtr<Filter>&& filter)
 {
 }
 
+const Filter* GraphicsContextSwitcher::filter() const
+{
+    return m_filter.get();
+}
+
 } // namespace WebCore

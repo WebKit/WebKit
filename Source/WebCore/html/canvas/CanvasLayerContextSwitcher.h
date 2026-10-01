@@ -42,6 +42,7 @@ public:
 
     ~CanvasLayerContextSwitcher();
 
+    const Filter* filter() const;
     GraphicsContext* drawingContext() const;
     FloatRect expandedBounds() const { return m_bounds + outsets(); }
 

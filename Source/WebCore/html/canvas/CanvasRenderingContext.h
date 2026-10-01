@@ -44,6 +44,7 @@ class CSSStyleImageValue;
 class CachedImage;
 class CanvasPattern;
 class ColorSpace;
+class Filter;
 class GraphicsLayer;
 class HTMLCanvasElement;
 class HTMLImageElement;
@@ -169,6 +170,7 @@ protected:
     bool taintsOrigin(const SVGImageElement*);
     bool taintsOrigin(const HTMLVideoElement*);
     bool NODELETE taintsOrigin(const ImageBitmap*);
+    bool taintsOrigin(const Filter*);
     bool taintsOrigin(const URL&);
 
     template<class T> void checkOrigin(const T* arg)
