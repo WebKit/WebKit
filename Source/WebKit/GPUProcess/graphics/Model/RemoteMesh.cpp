@@ -119,6 +119,7 @@ static int64_t vertexFormatByteSize(WebCore::WebGPU::VertexFormat format)
     case WebCore::WebGPU::VertexFormat::Float32:
     case WebCore::WebGPU::VertexFormat::Uint32:
     case WebCore::WebGPU::VertexFormat::Sint32:
+    case WebCore::WebGPU::VertexFormat::Snorm1010102:
     case WebCore::WebGPU::VertexFormat::Unorm1010102:
     case WebCore::WebGPU::VertexFormat::Unorm8x4Bgra:
         return 4;
