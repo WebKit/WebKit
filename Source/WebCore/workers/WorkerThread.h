@@ -26,6 +26,7 @@
 #pragma once
 
 #include <JavaScriptCore/RuntimeFlags.h>
+#include <WebCore/CanBeCrossOriginIsolated.h>
 #include <WebCore/ContentSecurityPolicyResponseHeaders.h>
 #include <WebCore/CrossOriginEmbedderPolicy.h>
 #include <WebCore/FetchRequestCredentials.h>
@@ -93,6 +94,7 @@ public:
     std::optional<uint64_t> noiseInjectionHashSalt;
     String agentClusterID;
     NetworkLoadPolicy networkLoadPolicy;
+    CanBeCrossOriginIsolated canBeCrossOriginIsolated { CanBeCrossOriginIsolated::No };
 
     WorkerParameters isolatedCopy() const;
 };

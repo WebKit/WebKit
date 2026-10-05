@@ -91,7 +91,8 @@ static WorkerParameters generateWorkerParameters(const WorkerFetchResult& worker
         document.advancedPrivacyProtections(),
         document.noiseInjectionHashSalt(),
         makeString(Process::identifier().toUInt64(), "-sharedworker-"_s, initializationData.clientIdentifier->toString()),
-        document.networkLoadPolicy()
+        document.networkLoadPolicy(),
+        CanBeCrossOriginIsolated::Yes
     };
 }
 
