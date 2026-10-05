@@ -388,9 +388,13 @@ std::expected<PageCount, GrowFailReason> Memory::grow(VM& vm, PageCount delta)
         }
 
         memcpySpan(unsafeMakeSpan(static_cast<uint8_t*>(newMemory), desiredSize), m_handle->mutableSpan());
+#ifdef RC_REMOVE_SEC_ACCEL_3
         Ref newHandle = adoptRef(*new BufferMemoryHandle(newMemory, desiredSize, desiredSize, initial(), maximum(), sharingMode(), MemoryMode::BoundsChecking));
         m_handle->transferAnchors(newHandle.get());
         m_handle = WTF::move(newHandle);
+#else
+        m_handle->replaceAllocatedMemory(newMemory, desiredSize);
+#endif // RC_REMOVE_SEC_ACCEL_3
 
         ASSERT(basePointer() == newMemory);
         return success();
