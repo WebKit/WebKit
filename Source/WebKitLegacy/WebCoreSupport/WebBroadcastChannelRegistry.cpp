@@ -78,6 +78,13 @@ void WebBroadcastChannelRegistry::postMessage(const WebCore::PartitionedSecurity
 
     auto channelsForNameIterator = channelsForOriginIterator->value.find(name);
     ASSERT(channelsForNameIterator != channelsForOriginIterator->value.end());
+#ifdef RC_REMOVE_SEC_ACCEL_3
+    for (auto& channelIdentifier : channelsForNameIterator->value) {
+        if (channelIdentifier == source)
+            continue;
+        WebCore::BroadcastChannel::dispatchMessageTo(channelIdentifier, message.copyRef(), [callbackAggregator] { });
+    }
+#else
     if (channelsForNameIterator == channelsForOriginIterator->value.end())
         return;
 
@@ -94,4 +101,5 @@ void WebBroadcastChannelRegistry::postMessage(const WebCore::PartitionedSecurity
         auto messageToDispatch = numberOfMessagesNeeded-- > 1 ? message->clone() : WTF::move(message);
         WebCore::BroadcastChannel::dispatchMessageTo(channelIdentifier, WTF::move(messageToDispatch), [callbackAggregator] { });
     }
+#endif
 }
