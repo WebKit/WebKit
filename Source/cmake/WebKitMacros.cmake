@@ -2,6 +2,25 @@
 # exclusively needed in only one subdirectory of Source (e.g. only needed by
 # WebCore), then put it there instead.
 
+# Like file(WRITE), but preserves the timestamp when unchanged to avoid
+# rebuilding dependents on reconfigure.
+function(WEBKIT_WRITE_FILE_IF_CHANGED _path)
+    set(_content "")
+    math(EXPR _last "${ARGC} - 1")
+    if (_last GREATER_EQUAL 1)
+        foreach (_i RANGE 1 ${_last})
+            string(APPEND _content "${ARGV${_i}}")
+        endforeach ()
+    endif ()
+    if (EXISTS "${_path}")
+        file(READ "${_path}" _existing)
+        if (_existing STREQUAL _content)
+            return ()
+        endif ()
+    endif ()
+    file(WRITE "${_path}" "${_content}")
+endfunction()
+
 # Translates a definition list into one Swift can be given.
 #
 #   FOO       -> -DFOO       for every language (already valid Swift)
