@@ -239,7 +239,11 @@ void CanvasRenderingContext2D::setFontWithoutUpdatingStyle(const String& newFont
         fontDescription.setUsedSize(DefaultFontSize);
     }
 
+#ifdef RC_REMOVE_SEC_ACCEL_3
+    if (newFont == state().unparsedFont && state().font.realized() && fontDescription == state().fontResolutionBase)
+#else
     if (newFont == state().unparsedFont && protect(state().font)->realized() && fontDescription == state().fontResolutionBase)
+#endif
         return;
 
     // According to http://lists.w3.org/Archives/Public/public-html/2009Jul/0947.html,
