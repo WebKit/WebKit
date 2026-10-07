@@ -3851,6 +3851,7 @@ struct WebCore::ServiceWorkerClientData {
     uint64_t focusOrder;
     Vector<String> ancestorOrigins;
     std::optional<bool> globalPrivacyControlEnabled;
+    WebCore::IPAddressSpace ipAddressSpace;
 };
 
 struct WebCore::ServiceWorkerClientQueryOptions {

@@ -6786,6 +6786,7 @@ void Internals::setDocumentIPAddressSpace(const String& addressSpace)
         document->setIPAddressSpace(IPAddressSpace::Local);
     else if (addressSpace == "loopback"_s)
         document->setIPAddressSpace(IPAddressSpace::Loopback);
+    document->updateServiceWorkerClientData();
 }
 
 void Internals::setLoadSourceOriginOverride(const String& origin)

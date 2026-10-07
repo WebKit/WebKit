@@ -2038,7 +2038,7 @@ public:
 #endif
 
     void setServiceWorkerConnection(RefPtr<SWClientConnection>&&);
-    void updateServiceWorkerClientData() final;
+    WEBCORE_EXPORT void updateServiceWorkerClientData() final;
     WEBCORE_EXPORT void navigateFromServiceWorker(const URL&, CompletionHandler<void(ScheduleLocationChangeResult)>&&);
 
     bool allowsAddingRenderBlockedElements() const;
