@@ -395,6 +395,11 @@ private:
     HashMap<ContextConnectionKey, HashMap<ServiceWorkerIdentifier, Vector<RunServiceWorkerCallback>>> m_serviceWorkerRunRequests;
     PAL::SessionID m_sessionID;
     bool m_isProcessTerminationDelayEnabled { true };
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    // Closing still lets connections destroyed by close() unregister their clients against a whole server; Closed rejects re-entry once member teardown can begin.
+    enum class State : uint8_t { Open, Closing, Closed };
+    State m_state { State::Open };
+#endif // RC_REMOVE_SEC_ACCEL_4
     Vector<CompletionHandler<void(const HashSet<SecurityOriginData>&)>> m_getOriginsWithRegistrationsCallbacks;
     Vector<CompletionHandler<void(HashSet<ClientOrigin>&&)>> m_getAllOriginsCallbacks;
     HashMap<ContextConnectionKey, WeakRef<SWServerToContextConnection>> m_contextConnections;
