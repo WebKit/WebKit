@@ -251,10 +251,11 @@ private:
 
     String m_patternString;
     String m_atom;
+    OptionSet<Yarr::Flags> m_flags;
     RegExpState m_state { NotCompiled };
     Yarr::SpecificPattern m_specificPattern { Yarr::SpecificPattern::None };
-    OptionSet<Yarr::Flags> m_flags;
     Yarr::ErrorCode m_constructionErrorCode { Yarr::ErrorCode::NoError };
+    bool m_hasMetadata { false };
     unsigned m_numSubpatterns { 0 };
     unsigned m_minimumSize { 0 };
     std::unique_ptr<Yarr::BytecodePattern> m_regExpBytecode;
