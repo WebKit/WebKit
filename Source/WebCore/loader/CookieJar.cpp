@@ -181,7 +181,7 @@ bool CookieJar::getRawCookies(Document& document, const URL& url, Vector<Cookie>
     return false;
 }
 
-void CookieJar::setRawCookie(const Document&, const Cookie& cookie, ShouldPartitionCookie)
+void CookieJar::setRawCookie(const Document&, const URL&, const Cookie& cookie, ShouldPartitionCookie)
 {
     if (CheckedPtr session = m_storageSessionProvider->storageSession())
         session->setCookie(cookie);
@@ -230,7 +230,7 @@ bool CookieJar::getRawCookies(Document&, const URL&, Vector<Cookie>&) const
     return false;
 }
 
-void CookieJar::setRawCookie(const Document&, const Cookie&, ShouldPartitionCookie)
+void CookieJar::setRawCookie(const Document&, const URL&, const Cookie&, ShouldPartitionCookie)
 {
     ASSERT_NOT_REACHED();
 }
