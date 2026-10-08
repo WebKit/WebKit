@@ -2874,29 +2874,6 @@ if (APPLE)
         Source/third_party/opus/src/silk/debug.c
         Source/third_party/opus/src/silk/bwexpander.c
         Source/third_party/opus/src/silk/decode_frame.c
-        Source/third_party/opus/src/silk/fixed/pitch_analysis_core_FIX.c
-        Source/third_party/opus/src/silk/fixed/noise_shape_analysis_FIX.c
-        Source/third_party/opus/src/silk/fixed/corrMatrix_FIX.c
-        Source/third_party/opus/src/silk/fixed/schur64_FIX.c
-        Source/third_party/opus/src/silk/fixed/LTP_scale_ctrl_FIX.c
-        Source/third_party/opus/src/silk/fixed/burg_modified_FIX.c
-        Source/third_party/opus/src/silk/fixed/vector_ops_FIX.c
-        Source/third_party/opus/src/silk/fixed/residual_energy16_FIX.c
-        Source/third_party/opus/src/silk/fixed/k2a_FIX.c
-        Source/third_party/opus/src/silk/fixed/find_LPC_FIX.c
-        Source/third_party/opus/src/silk/fixed/residual_energy_FIX.c
-        Source/third_party/opus/src/silk/fixed/find_pred_coefs_FIX.c
-        Source/third_party/opus/src/silk/fixed/process_gains_FIX.c
-        Source/third_party/opus/src/silk/fixed/encode_frame_FIX.c
-        Source/third_party/opus/src/silk/fixed/LTP_analysis_filter_FIX.c
-        Source/third_party/opus/src/silk/fixed/regularize_correlations_FIX.c
-        Source/third_party/opus/src/silk/fixed/autocorr_FIX.c
-        Source/third_party/opus/src/silk/fixed/find_LTP_FIX.c
-        Source/third_party/opus/src/silk/fixed/apply_sine_window_FIX.c
-        Source/third_party/opus/src/silk/fixed/k2a_Q16_FIX.c
-        Source/third_party/opus/src/silk/fixed/schur_FIX.c
-        Source/third_party/opus/src/silk/fixed/find_pitch_lags_FIX.c
-        Source/third_party/opus/src/silk/fixed/warped_autocorrelation_FIX.c
         Source/third_party/opus/src/silk/control_SNR.c
         Source/third_party/opus/src/silk/enc_API.c
         Source/third_party/opus/src/silk/stereo_decode_pred.c
