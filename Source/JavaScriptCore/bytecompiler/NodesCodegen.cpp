@@ -574,12 +574,12 @@ ArgumentListNode* ArrayNode::toArgumentList(ParserArena& parserArena, int lineNu
     JSTokenLocation location;
     location.line = lineNumber;
     location.startOffset = startPosition;
-    ArgumentListNode* head = new (parserArena) ArgumentListNode(location, ptr->value());
+    ArgumentListNode* head = parserArena.makeNode<ArgumentListNode>(location, ptr->value());
     ArgumentListNode* tail = head;
     ptr = ptr->next();
     for (; ptr; ptr = ptr->next()) {
         ASSERT(!ptr->elision());
-        tail = new (parserArena) ArgumentListNode(location, tail, ptr->value());
+        tail = parserArena.makeNode<ArgumentListNode>(location, tail, ptr->value());
     }
     return head;
 }
