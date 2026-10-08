@@ -106,17 +106,21 @@ class Port(object):
     DRIVER_NAMES = ('WebKitTestRunner',)
     DEFAULT_SUPPORTED_DRIVERS = DRIVER_NAMES
 
-    # LayoutTests-relative directories served over HTTP by the layout-test HTTP
-    # server. This is the single source of truth for HTTP-test classification,
-    # shared by LayoutTestFinder (Test.is_http_test) and Driver.is_http_test().
-    HTTP_TEST_ROOTS = ("http/tests", "sar3/http/tests")
+    # LayoutTests-relative directory served over HTTP by the layout-test HTTP server.
+    HTTP_TEST_ROOT = "http/tests"
 
-    # LayoutTests-relative directories holding WebKit-specific Web Platform Tests,
-    # served by the WPT server under a per-root URL prefix plus the shared "WebKit/"
-    # route. Single source of truth for WPT classification and URL mapping, shared
-    # by LayoutTestFinder (Test.is_wpt_test) and Driver. Mirrors HTTP_TEST_ROOTS and
-    # the sar3 staging area served by Apache.
-    WEB_PLATFORM_TEST_ROOTS = ("http/wpt", "sar3/http/wpt")
+    # LayoutTests-relative directory holding WebKit-specific Web Platform Tests,
+    # served by the WPT server under the "/WebKit/" route.
+    WEB_PLATFORM_TEST_ROOT = "http/wpt"
+
+    # LayoutTests/sarN/ staging areas mirror LayoutTests/; a test under
+    # sarN/http/tests or sarN/http/wpt is served like one under http/tests or
+    # http/wpt, with a /sarN/ URL prefix.
+    STAGING_DIR_RE = re.compile(r'^sar(\d+)$')
+    STAGED_HTTP_TEST_PATH_RE = re.compile(r'^(sar\d+)/http/tests/')
+    STAGED_HTTP_URL_PATH_RE = re.compile(r'^(sar\d+)/')
+    STAGED_WEB_PLATFORM_TEST_PATH_RE = re.compile(r'^(sar\d+)/http/wpt/')
+    STAGED_WEB_PLATFORM_TEST_URL_PATH_RE = re.compile(r'^(sar\d+)/WebKit/')
 
     # Do test runners support alias hostnames such as web-platform.test
     supports_localhost_aliases = False
@@ -896,47 +900,49 @@ class Port(object):
             ports.extend(Port._web_platform_test_server.ports_to_forward())
         return ports
 
+    def _staged_test_roots(self, root):
+        """Every existing sarN/<root> staging directory, in numeric order."""
+        layout_tests_dir = self.layout_tests_dir()
+        staged_roots = []
+        for root_dir in self._filesystem.glob(self._filesystem.join(layout_tests_dir, 'sar*', *root.split('/'))):
+            if not self._filesystem.isdir(root_dir):
+                continue
+            staging_dir = self._filesystem.relpath(root_dir, layout_tests_dir).replace(self._filesystem.sep, '/').split('/')[0]
+            match = self.STAGING_DIR_RE.match(staging_dir)
+            if match:
+                staged_roots.append((int(match.group(1)), staging_dir + '/' + root))
+        return tuple(staged_root for _, staged_root in sorted(staged_roots))
+
     def http_test_roots(self):
-        """Ordered tuple of LayoutTests-relative directories classified as HTTP tests."""
-        return self.HTTP_TEST_ROOTS
+        """HTTP_TEST_ROOT followed by every existing sarN/http/tests staging root, in numeric order."""
+        return (self.HTTP_TEST_ROOT,) + self._staged_test_roots(self.HTTP_TEST_ROOT)
 
     def url_prefix_for_http_test_root(self, root):
         """The URL path prefix a given HTTP-test root is served under.
 
-        The default root (`http_test_roots()[0]`, "http/tests") is served with
-        no prefix; an extra root like "sar3/http/tests" is served under
-        "sar3/". Every root ends with that shared subdirectory; the prefix is
-        whatever precedes it."""
-        suffix = self.HTTP_TEST_ROOTS[0]
-        return root[:-len(suffix)] if root.endswith(suffix) else root
+        HTTP_TEST_ROOT is served with no prefix; a staging root like
+        "sar4/http/tests" is served under "sar4/"."""
+        return root[:-len(self.HTTP_TEST_ROOT)] if root.endswith(self.HTTP_TEST_ROOT) else root
 
     def absolute_path_for_http_test_root(self, root):
         """Absolute on-disk directory for an HTTP-test root (an entry of
-        http_test_roots(), e.g. "sar3/http/tests")."""
+        http_test_roots(), e.g. "sar4/http/tests")."""
         return self._filesystem.join(self.layout_tests_dir(), *root.split('/'))
 
     def web_platform_test_roots(self):
-        """Ordered tuple of LayoutTests-relative directories holding WebKit-specific WPT tests."""
-        return self.WEB_PLATFORM_TEST_ROOTS
+        """WEB_PLATFORM_TEST_ROOT followed by every existing sarN/http/wpt staging root, in numeric order."""
+        return (self.WEB_PLATFORM_TEST_ROOT,) + self._staged_test_roots(self.WEB_PLATFORM_TEST_ROOT)
 
     @classmethod
     def url_prefix_for_web_platform_test_root(cls, root):
         """The URL path prefix a given WPT root's "WebKit/" route is served under.
 
-        The default root (`web_platform_test_roots()[0]`, "http/wpt") is served at
-        /WebKit/ (no prefix); an extra root like "sar3/http/wpt" is served at
-        /sar3/WebKit/. Every root ends with that shared subdirectory; the prefix is
-        whatever precedes it. Mirrors url_prefix_for_http_test_root().
+        WEB_PLATFORM_TEST_ROOT is served at /WebKit/ (no prefix); a staging root
+        like "sar4/http/wpt" is served at /sar4/WebKit/.
 
         A classmethod so callers without a Port instance (e.g. LayoutTestFinder)
-        can share this single source of truth."""
-        suffix = cls.WEB_PLATFORM_TEST_ROOTS[0]
-        return root[:-len(suffix)] if root.endswith(suffix) else root
-
-    def absolute_path_for_web_platform_test_root(self, root):
-        """Absolute on-disk directory for a WPT root (an entry of
-        web_platform_test_roots(), e.g. "sar3/http/wpt")."""
-        return self._filesystem.join(self.layout_tests_dir(), *root.split('/'))
+        can use it."""
+        return root[:-len(cls.WEB_PLATFORM_TEST_ROOT)] if root.endswith(cls.WEB_PLATFORM_TEST_ROOT) else root
 
     def start_http_server(self, additional_dirs=None):
         """Start a web server. Raise an error if it can't start or is already running.

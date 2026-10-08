@@ -1018,7 +1018,7 @@ class LayoutTestFinderTests(unittest.TestCase, TestCaseMixin):
             ],
         )
 
-    def test_is_http_test_sar3_root(self):
+    def test_is_http_test_sar_roots(self):
         finder = self.finder
         fs = finder._filesystem
 
@@ -1026,6 +1026,8 @@ class LayoutTestFinderTests(unittest.TestCase, TestCaseMixin):
             "http/tests/test.html",
             "sar3/http/tests/test.html",
             "sar3/http/tests/local/test.html",
+            "sar4/http/tests/test.html",
+            "sar5/http/tests/test.html",
             "fast/test.html",
         ]
 
@@ -1052,13 +1054,21 @@ class LayoutTestFinderTests(unittest.TestCase, TestCaseMixin):
                     is_http_test=True,
                 ),
                 Test(
+                    test_path="sar4/http/tests/test.html",
+                    is_http_test=True,
+                ),
+                Test(
+                    test_path="sar5/http/tests/test.html",
+                    is_http_test=True,
+                ),
+                Test(
                     test_path="fast/test.html",
                     is_http_test=False,
                 ),
             ],
         )
 
-    def test_is_wpt_test_sar3_root(self):
+    def test_is_wpt_test_sar_roots(self):
         finder = self.finder
         fs = finder._filesystem
 
@@ -1066,6 +1076,8 @@ class LayoutTestFinderTests(unittest.TestCase, TestCaseMixin):
             "http/wpt/test.html",
             "sar3/http/wpt/test.html",
             "sar3/http/wpt/loading/test.html",
+            "sar4/http/wpt/test.html",
+            "sar5/http/wpt/test.html",
             "fast/test.html",
         ]
 
@@ -1089,6 +1101,14 @@ class LayoutTestFinderTests(unittest.TestCase, TestCaseMixin):
                 ),
                 Test(
                     test_path="sar3/http/wpt/loading/test.html",
+                    is_wpt_test=True,
+                ),
+                Test(
+                    test_path="sar4/http/wpt/test.html",
+                    is_wpt_test=True,
+                ),
+                Test(
+                    test_path="sar5/http/wpt/test.html",
                     is_wpt_test=True,
                 ),
                 Test(

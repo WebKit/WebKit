@@ -108,7 +108,7 @@ class LayoutTestApacheHttpd(http_server_base.HttpServerBase):
         for (alias, path) in self.aliases():
             start_cmd.extend(['-c', 'Alias %s "%s"' % (alias, path)])
 
-        # Serve each additional HTTP-test root (e.g. sar3/http/tests) under the
+        # Serve each additional HTTP-test root (e.g. sar4/http/tests) under the
         # same URL prefix Driver.test_to_uri() maps it to, with the CGI handler
         # disabled to match additional_dirs below.
         for root in self._port_obj.http_test_roots()[1:]:

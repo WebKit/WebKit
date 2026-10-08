@@ -144,3 +144,12 @@ class TestWebPlatformTestServer(unittest.TestCase):
 
         aliases = wpt_config_json(port)["aliases"]
         self.assertNotIn({"url-path": "/sar3/WebKit/", "local-dir": "../../../sar3/http/wpt/"}, aliases)
+
+    def test_wpt_config_mounts_every_sar_root(self):
+        port = self._make_port_with_wpt_config()
+        for name in ("sar3", "sar4", "sar5"):
+            port.host.filesystem.write_text_file("/mock-checkout/LayoutTests/%s/http/wpt/test.html" % name, "XXX")
+
+        aliases = wpt_config_json(port)["aliases"]
+        for name in ("sar3", "sar4", "sar5"):
+            self.assertIn({"url-path": "/%s/WebKit/" % name, "local-dir": "../../../%s/http/wpt/" % name}, aliases)

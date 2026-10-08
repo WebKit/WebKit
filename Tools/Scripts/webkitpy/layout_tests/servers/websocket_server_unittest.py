@@ -74,6 +74,24 @@ class TestWebsocketServer(unittest.TestCase):
         self.assertEqual(server._start_cmd[server._start_cmd.index('--document-root') + 1], main_document_root)
         self.assertEqual(server.ports_to_forward(), [8880])
 
+    def test_start_cmd_unions_every_sar_root_handlers(self):
+        host = MockHost()
+        test_port = test.TestPort(host)
+
+        layout_tests = test_port.layout_tests_dir()
+        expected_args = []
+        for name in ("sar3", "sar4", "sar5"):
+            document_root = host.filesystem.join(layout_tests, name, "http", "tests")
+            scan_dir = host.filesystem.join(document_root, "websocket", "tests")
+            host.filesystem.maybe_make_directory(scan_dir)
+            expected_args += ['--extra-websock-handlers', document_root, '--extra-scan-dir', scan_dir]
+
+        server = PyWebSocket(test_port, "/mock/output_dir")
+        server._prepare_config()
+
+        start = server._start_cmd.index('--extra-websock-handlers')
+        self.assertEqual(server._start_cmd[start:start + len(expected_args)], expected_args)
+
     def test_start_cmd_omits_sar3_handlers_when_absent(self):
         host = MockHost()
         test_port = test.TestPort(host)

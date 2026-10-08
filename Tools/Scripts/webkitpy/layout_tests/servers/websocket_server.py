@@ -144,7 +144,7 @@ class PyWebSocket(http_server_base.HttpServerBase):
             _log.warning('No handler_map_file found')
 
         # Union WebSocket handlers from the additional HTTP-test roots (e.g.
-        # LayoutTests/sar3/http/tests) into this instance so a staged test
+        # LayoutTests/sar4/http/tests) into this instance so a staged test
         # served at the normal /websocket/tests/... paths works unedited both
         # before and after a pure-copy merge into LayoutTests/http/tests.  Each
         # extra root is a sibling of http/tests (not nested under it), so it is
