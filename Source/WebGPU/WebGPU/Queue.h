@@ -134,6 +134,9 @@ private:
 
     bool NODELETE isIdle() const;
     bool isSchedulingIdle() const { return m_submittedCommandBufferCount == m_scheduledCommandBufferCount; }
+#ifndef RC_REMOVE_SEC_ACCEL_3
+    std::pair<id<MTLBuffer>, uint64_t> reserveTemporaryBuffer(size_t);
+#endif // RC_REMOVE_SEC_ACCEL_3
     id<MTLComputeCommandEncoder> _Nullable ensureStagedCopyEncoder();
     id<MTLComputePipelineState> _Nullable stagedCopyPipelineState();
     void removeMTLCommandBufferInternal(id<MTLCommandBuffer>);
