@@ -609,15 +609,11 @@ def determineOS
     end
 end
 
-# BEGIN support for '#ifndef RC_REMOVE_SEC_ACCEL_3'
-
-# jsc defines exactly one of these, according to whether RC_REMOVE_SEC_ACCEL_3 was defined when it
-# was built. Matched as substrings of raw nm output, without the leading underscore Mach-O nm
-# prints, so one match covers Mach-O and ELF alike.
-SEC_ACCEL_3_ENABLED_SYMBOL = "_ZN3JSC16SecAccel3EnabledE"
-SEC_ACCEL_3_DISABLED_SYMBOL = "_ZN3JSC17SecAccel3DisabledE"
-
-def determineSecAccel3Removed
+# jsc defines exactly one of a pair of marker symbols, according to whether the corresponding
+# security-content removal macro was defined when it was built. Returns true if the disabled one is
+# present. The mangled names are matched as substrings of raw nm output, without the leading
+# underscore Mach-O nm prints, so one match covers Mach-O and ELF alike.
+def determineSecAccelContentRemoved(enabledSymbol, enabledMangledSymbol, disabledSymbol, disabledMangledSymbol)
     # A bundle replays a runlist whose skip decisions were made when it was built, and the
     # replaying machine need not have nm at all.
     return true if $bundle
@@ -631,25 +627,23 @@ def determineSecAccel3Removed
         # here instead of failing the status check above.
     end
     if not symbols
-        $stderr.puts "Error: unable to probe #{$jscPath} for security acceleration release 3."
+        $stderr.puts "Error: unable to probe #{$jscPath} for #{enabledSymbol} and #{disabledSymbol}."
         exit 1
     end
 
-    enabled = symbols.include?(SEC_ACCEL_3_ENABLED_SYMBOL)
-    disabled = symbols.include?(SEC_ACCEL_3_DISABLED_SYMBOL)
+    enabled = symbols.include?(enabledMangledSymbol)
+    disabled = symbols.include?(disabledMangledSymbol)
     # Either answer would be a guess, and a wrong guess silently runs or silently skips tests.
     if enabled and disabled
-        $stderr.puts "Error: #{$jscPath} defines both JSC::SecAccel3Enabled and JSC::SecAccel3Disabled."
+        $stderr.puts "Error: #{$jscPath} defines both #{enabledSymbol} and #{disabledSymbol}."
         exit 1
     end
     if not enabled and not disabled
-        $stderr.puts "Error: #{$jscPath} defines neither JSC::SecAccel3Enabled nor JSC::SecAccel3Disabled; it was built without security acceleration release 3 tracking, or its symbol table was stripped."
+        $stderr.puts "Error: #{$jscPath} defines neither #{enabledSymbol} nor #{disabledSymbol}; it was built without tracking for that security content, or its symbol table was stripped."
         exit 1
     end
     disabled
 end
-
-# END support for '#ifndef RC_REMOVE_SEC_ACCEL_3'
 
 if $cloop
     $jitTests = false
@@ -669,8 +663,15 @@ $isSIMDPlatform = $isWasmPlatform && ($architecture == "arm64" || $architecture 
 # Tests gate on this flag with `//@ skip if $secAccel3Removed`. Probed here because
 # prepareBundle rewrites $jscPath to the staged copy before it walks any collection, so a
 # later probe would inspect a different file.
-$secAccel3Removed = determineSecAccel3Removed
+$secAccel3Removed = determineSecAccelContentRemoved("JSC::SecAccel3Enabled", "_ZN3JSC16SecAccel3EnabledE", "JSC::SecAccel3Disabled", "_ZN3JSC17SecAccel3DisabledE")
 # END support for '#ifndef RC_REMOVE_SEC_ACCEL_3'
+
+# BEGIN support for '#ifndef RC_REMOVE_SEC_ACCEL_4'
+# Tests gate on this flag with `//@ skip if $secAccel4Removed`. Probed here because
+# prepareBundle rewrites $jscPath to the staged copy before it walks any collection, so a
+# later probe would inspect a different file.
+$secAccel4Removed = determineSecAccelContentRemoved("JSC::SecAccel4Enabled", "_ZN3JSC16SecAccel4EnabledE", "JSC::SecAccel4Disabled", "_ZN3JSC17SecAccel4DisabledE")
+# END support for '#ifndef RC_REMOVE_SEC_ACCEL_4'
 
 $skipLockdown = false
 $skipMiniMode = false
