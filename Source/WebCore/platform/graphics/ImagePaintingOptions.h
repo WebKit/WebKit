@@ -44,6 +44,9 @@ struct ImagePaintingOptions {
         || std::is_same_v<Type, ImageOrientation::Orientation>
         || std::is_same_v<Type, InterpolationQuality>
         || std::is_same_v<Type, AllowImageSubsampling>
+#if ENABLE(AX_CUSTOM_COLOR_MODE)
+        || std::is_same_v<Type, InvertContent>
+#endif
 #if USE(SKIA)
         || std::is_same_v<Type, StrictImageClamping>
 #endif
@@ -99,6 +102,9 @@ struct ImagePaintingOptions {
     ImageOrientation orientation() const { return m_orientation; }
     InterpolationQuality interpolationQuality() const { return m_interpolationQuality; }
     AllowImageSubsampling allowImageSubsampling() const { return m_allowImageSubsampling; }
+#if ENABLE(AX_CUSTOM_COLOR_MODE)
+    InvertContent invertContent() const { return m_invertContent; }
+#endif
 #if USE(SKIA)
     StrictImageClamping strictImageClamping() const { return m_strictImageClamping; }
 #endif
@@ -116,6 +122,9 @@ private:
     void setOption(ImageOrientation::Orientation orientation) { m_orientation = orientation; }
     void setOption(InterpolationQuality interpolationQuality) { m_interpolationQuality = interpolationQuality; }
     void setOption(AllowImageSubsampling allowImageSubsampling) { m_allowImageSubsampling = allowImageSubsampling; }
+#if ENABLE(AX_CUSTOM_COLOR_MODE)
+    void setOption(InvertContent invertContent) { m_invertContent = invertContent; }
+#endif
 #if USE(SKIA)
     void setOption(StrictImageClamping strictImageClamping) { m_strictImageClamping = strictImageClamping; }
 #endif
@@ -131,6 +140,9 @@ private:
     ImageOrientation::Orientation m_orientation : 4 { ImageOrientation::Orientation::None };
     InterpolationQuality m_interpolationQuality : 4 { InterpolationQuality::Default };
     AllowImageSubsampling m_allowImageSubsampling : 1 { AllowImageSubsampling::No };
+#if ENABLE(AX_CUSTOM_COLOR_MODE)
+    InvertContent m_invertContent : 2 { InvertContent::FromResource };
+#endif
 #if USE(SKIA)
     StrictImageClamping m_strictImageClamping: 1 { StrictImageClamping::Yes };
 #endif

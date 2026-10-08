@@ -92,6 +92,10 @@
 #include <WebKitAdditions/RenderImageAdditions.cpp>
 #endif
 
+#if __has_include(<WebKitAdditions/AXCustomColorModeController.h>)
+#include <WebKitAdditions/AXCustomColorModeController.h>
+#endif
+
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderImage);
@@ -816,6 +820,9 @@ ImageDrawResult RenderImage::paintIntoRect(PaintInfo& paintInfo, const FloatRect
         image ? chooseInterpolationQuality(paintInfo.context(), *image, image.get(), LayoutSize(rect.size())) : InterpolationQuality::Default,
         settings().imageSubsamplingEnabled() ? AllowImageSubsampling::Yes : AllowImageSubsampling::No,
         settings().showDebugBorders() ? ShowDebugBackground::Yes : ShowDebugBackground::No,
+#if ENABLE(AX_CUSTOM_COLOR_MODE)
+        AXCustomColorModeController::shouldInvertContentImage(*this, *img, rect.size()) ? InvertContent::Yes : InvertContent::No,
+#endif
 #if USE(SKIA)
         StrictImageClamping::No,
 #endif
