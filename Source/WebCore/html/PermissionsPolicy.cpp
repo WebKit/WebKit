@@ -98,112 +98,94 @@ static ASCIILiteral toFeatureNameForLogging(PermissionsPolicy::Feature feature)
     return ""_s;
 }
 
+static const HashMap<String, PermissionsPolicy::Feature>& featureTokenMap()
+{
+    static NeverDestroyed<HashMap<String, PermissionsPolicy::Feature>> featureTokenMap = HashMap<String, PermissionsPolicy::Feature> {
+        { "camera"_s, PermissionsPolicy::Feature::Camera },
+        { "microphone"_s, PermissionsPolicy::Feature::Microphone },
+        { "speaker-selection"_s, PermissionsPolicy::Feature::SpeakerSelection },
+        { "display-capture"_s, PermissionsPolicy::Feature::DisplayCapture },
+        { "gamepad"_s, PermissionsPolicy::Feature::Gamepad },
+        { "geolocation"_s, PermissionsPolicy::Feature::Geolocation },
+        { "payment"_s, PermissionsPolicy::Feature::Payment },
+        { "screen-wake-lock"_s, PermissionsPolicy::Feature::ScreenWakeLock },
+        { "sync-xhr"_s, PermissionsPolicy::Feature::SyncXHR },
+        { "fullscreen"_s, PermissionsPolicy::Feature::Fullscreen },
+        { "web-share"_s, PermissionsPolicy::Feature::WebShare },
+#if ENABLE(DEVICE_ORIENTATION)
+        { "gyroscope"_s, PermissionsPolicy::Feature::Gyroscope },
+        { "accelerometer"_s, PermissionsPolicy::Feature::Accelerometer },
+        { "magnetometer"_s, PermissionsPolicy::Feature::Magnetometer },
+#endif
+#if ENABLE(WEB_AUTHN)
+        { "publickey-credentials-get"_s, PermissionsPolicy::Feature::PublickeyCredentialsGetRule },
+        { "digital-credentials-get"_s, PermissionsPolicy::Feature::DigitalCredentialsGetRule },
+#endif
+#if ENABLE(WEBXR)
+        { "xr-spatial-tracking"_s, PermissionsPolicy::Feature::XRSpatialTracking },
+#endif
+        { "private-token"_s, PermissionsPolicy::Feature::PrivateToken },
+        { "storage-access"_s, PermissionsPolicy::Feature::StorageAccess },
+    };
+    return featureTokenMap;
+}
+
+template<WTF::Character CharacterType> constexpr bool isFeatureIdentifierCharacter(CharacterType c)
+{
+    return isASCIIAlphanumeric(c) || c == '-';
+}
+
 // https://w3c.github.io/webappsec-permissions-policy/#serialized-policy-directive
 static std::pair<PermissionsPolicy::Feature, StringView> readFeatureIdentifier(StringView value)
 {
     value = value.trim(isASCIIWhitespace<char16_t>);
 
-    PermissionsPolicy::Feature feature = PermissionsPolicy::Feature::Invalid;
-    StringView remainingValue;
+    // Consume the feature-identifier: 1*(ALPHA / DIGIT / "-")
+    size_t featureEnd = 0;
+    while (featureEnd < value.length() && isFeatureIdentifierCharacter(value[featureEnd]))
+        ++featureEnd;
 
-    constexpr auto cameraToken { "camera"_s };
-    constexpr auto microphoneToken { "microphone"_s };
-    constexpr auto speakerSelectionToken { "speaker-selection"_s };
-    constexpr auto displayCaptureToken { "display-capture"_s };
-    constexpr auto gamepadToken { "gamepad"_s };
-    constexpr auto geolocationToken { "geolocation"_s };
-    constexpr auto paymentToken { "payment"_s };
-    constexpr auto screenWakeLockToken { "screen-wake-lock"_s };
-    constexpr auto syncXHRToken { "sync-xhr"_s };
-    constexpr auto fullscreenToken { "fullscreen"_s };
-    constexpr auto webShareToken { "web-share"_s };
-#if ENABLE(DEVICE_ORIENTATION)
-    constexpr auto gyroscopeToken { "gyroscope"_s };
-    constexpr auto accelerometerToken { "accelerometer"_s };
-    constexpr auto magnetometerToken { "magnetometer"_s };
-#endif
-#if ENABLE(WEB_AUTHN)
-    constexpr auto publickeyCredentialsGetRuleToken { "publickey-credentials-get"_s };
-    constexpr auto digitalCredentialsGetRuleToken { "digital-credentials-get"_s };
-#endif
-#if ENABLE(WEBXR)
-    constexpr auto xrSpatialTrackingToken { "xr-spatial-tracking"_s };
-#endif
-    constexpr auto privateTokenToken { "private-token"_s };
-    constexpr auto storageAccessToken { "storage-access"_s };
+    if (!featureEnd)
+        return { PermissionsPolicy::Feature::Invalid, { } };
 
-    if (value.startsWith(cameraToken)) {
-        feature = PermissionsPolicy::Feature::Camera;
-        remainingValue = value.substring(cameraToken.length());
-    } else if (value.startsWith(microphoneToken)) {
-        feature = PermissionsPolicy::Feature::Microphone;
-        remainingValue = value.substring(microphoneToken.length());
-    } else if (value.startsWith(speakerSelectionToken)) {
-        feature = PermissionsPolicy::Feature::SpeakerSelection;
-        remainingValue = value.substring(speakerSelectionToken.length());
-    } else if (value.startsWith(displayCaptureToken)) {
-        feature = PermissionsPolicy::Feature::DisplayCapture;
-        remainingValue = value.substring(displayCaptureToken.length());
-    } else if (value.startsWith(gamepadToken)) {
-        feature = PermissionsPolicy::Feature::Gamepad;
-        remainingValue = value.substring(gamepadToken.length());
-    } else if (value.startsWith(geolocationToken)) {
-        feature = PermissionsPolicy::Feature::Geolocation;
-        remainingValue = value.substring(geolocationToken.length());
-    } else if (value.startsWith(paymentToken)) {
-        feature = PermissionsPolicy::Feature::Payment;
-        remainingValue = value.substring(paymentToken.length());
-    } else if (value.startsWith(screenWakeLockToken)) {
-        feature = PermissionsPolicy::Feature::ScreenWakeLock;
-        remainingValue = value.substring(screenWakeLockToken.length());
-    } else if (value.startsWith(syncXHRToken)) {
-        feature = PermissionsPolicy::Feature::SyncXHR;
-        remainingValue = value.substring(syncXHRToken.length());
-    } else if (value.startsWith(fullscreenToken)) {
-        feature = PermissionsPolicy::Feature::Fullscreen;
-        remainingValue = value.substring(fullscreenToken.length());
-    } else if (value.startsWith(webShareToken)) {
-        feature = PermissionsPolicy::Feature::WebShare;
-        remainingValue = value.substring(webShareToken.length());
-#if ENABLE(DEVICE_ORIENTATION)
-    } else if (value.startsWith(gyroscopeToken)) {
-        feature = PermissionsPolicy::Feature::Gyroscope;
-        remainingValue = value.substring(gyroscopeToken.length());
-    } else if (value.startsWith(accelerometerToken)) {
-        feature = PermissionsPolicy::Feature::Accelerometer;
-        remainingValue = value.substring(accelerometerToken.length());
-    } else if (value.startsWith(magnetometerToken)) {
-        feature = PermissionsPolicy::Feature::Magnetometer;
-        remainingValue = value.substring(magnetometerToken.length());
-#endif
-#if ENABLE(WEB_AUTHN)
-    } else if (value.startsWith(publickeyCredentialsGetRuleToken)) {
-        feature = PermissionsPolicy::Feature::PublickeyCredentialsGetRule;
-        remainingValue = value.substring(publickeyCredentialsGetRuleToken.length());
-    } else if (value.startsWith(digitalCredentialsGetRuleToken)) {
-        feature = PermissionsPolicy::Feature::DigitalCredentialsGetRule;
-        remainingValue = value.substring(digitalCredentialsGetRuleToken.length());
-#endif
-#if ENABLE(WEBXR)
-    } else if (value.startsWith(xrSpatialTrackingToken)) {
-        feature = PermissionsPolicy::Feature::XRSpatialTracking;
-        remainingValue = value.substring(xrSpatialTrackingToken.length());
-#endif
-    } else if (value.startsWith(privateTokenToken)) {
-        feature = PermissionsPolicy::Feature::PrivateToken;
-        remainingValue = value.substring(privateTokenToken.length());
-    } else if (value.startsWith(storageAccessToken)) {
-        feature = PermissionsPolicy::Feature::StorageAccess;
-        remainingValue = value.substring(storageAccessToken.length());
-    }
+    auto featureToken = value.left(featureEnd);
+    auto feature = featureTokenMap().getOptional(featureToken.toStringWithoutCopying());
+    if (!feature)
+        return { PermissionsPolicy::Feature::Invalid, { } };
 
+    // NOTE: The spec ABNF requires a whitespace (`RWS`) between `feature-identifier` and
+    // a required `allow-list`. Issue #146 of the  webappsec-permissions-policy spec points
+    // out that the ABNF does not match the definition of the "allow" attribute; the latter
+    // specifies that the allowlist may be empty, while the former does not.
+    if (featureEnd == value.length())
+        return { *feature,  { } };
+
+    // NOTE, ctd: However, if there is any non-whitespace character after `feature-identifier`,
+    // it must be separated from `feature-identifier` by a whitespace. E.g., "feature-name*"
+    // is not a valid `serialized-policy-directive`.
     // FIXME: webkit.org/b/274159.
     // Using colon as delimiter is no longer standard behavior. We should drop this,
     // update tests and use splitOnAsciiWhiteSpace to read feature identifier.
-    if (remainingValue.startsWith(":"_s))
-        remainingValue = remainingValue.substring(1);
+    size_t whitespaceEnd;
+    bool sawColon = false;
+    for (whitespaceEnd = featureEnd; whitespaceEnd < value.length(); ++whitespaceEnd) {
+        if (isASCIIWhitespace(value[whitespaceEnd]))
+            continue;
 
-    return { feature, remainingValue };
+        if (value[whitespaceEnd] == ':' && !sawColon) {
+            sawColon = true;
+            continue;
+        }
+
+        break;
+    }
+
+    if (whitespaceEnd == featureEnd)
+        return { PermissionsPolicy::Feature::Invalid, { } };
+
+    auto allowListToken = value.substring(whitespaceEnd);
+
+    return { *feature, allowListToken };
 }
 
 static ASCIILiteral defaultAllowlistValue(PermissionsPolicy::Feature feature)
