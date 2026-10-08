@@ -81,6 +81,7 @@ class WebSWServerConnection;
 enum class NegotiatedLegacyTLS : bool;
 enum class ViolationReportType : uint8_t;
 
+struct NetworkLoadParameters;
 struct ResourceLoadInfo;
 
 namespace NetworkCache {
@@ -302,6 +303,11 @@ private:
     void handleEarlyHintsResponse(WebCore::ResourceResponse&&);
     WebCore::ResourceRequest constructPreconnectRequest(const WebCore::ResourceRequest&, const URL&);
     void startPreconnectTask(const URL& baseURL, const WebCore::LinkHeader&, const WebCore::ContentSecurityPolicy&);
+
+#ifndef RC_REMOVE_SEC_ACCEL_3
+    void startPreconnectTaskAfterContentRuleListCheck(NetworkLoadParameters&&, const URL& mainDocumentURL);
+    void startPreconnectTaskIgnoringContentRuleLists(NetworkLoadParameters&&);
+#endif
 
     void logSlowCacheRetrieveIfNeeded(const NetworkCache::Cache::RetrieveInfo&);
 
