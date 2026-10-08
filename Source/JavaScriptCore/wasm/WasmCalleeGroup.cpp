@@ -378,11 +378,19 @@ bool CalleeGroup::installOptimizedCallee(Locker<Lock>& locker, const ModuleInfor
     if (callee->compilationMode() == CompilationMode::BBQMode) {
         auto& bbqCallee = slot->m_bbqCallee;
         Locker bbqLocker { bbqCallee.lock() };
+#ifndef RC_REMOVE_SEC_ACCEL_3
+        // IPInt OSR should never trigger a BBQ compile while there's a retired but still alive
+        // BBQCallee. In those cases, the retired BBQCallee is reused. Overwriting even a weak
+        // reference here would be wrong: updateCallsitesToCallUs() only finds callers through this
+        // slot, so a retired BBQCallee that still has direct calls baked in would never be repatched.
+        RELEASE_ASSERT(!bbqCallee.get());
+#else
         // A retired BBQCallee may still be here: releaseBBQCallee re-arms IPInt's tier-up counter, so
         // a function can be compiled to BBQ again before the previous callee is destroyed. Overwriting
         // that weak reference is fine, it does not own the callee. Overwriting a strong one would drop
         // the last reference to code that may still be executing.
         RELEASE_ASSERT(!bbqCallee.isStrong() || !bbqCallee.get());
+#endif
         bbqCallee.set(Ref { uncheckedDowncast<BBQCallee>(callee.get()) });
     }
 #endif
