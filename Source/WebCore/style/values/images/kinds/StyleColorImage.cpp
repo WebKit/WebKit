@@ -81,7 +81,7 @@ RefPtr<WebCore::Image> ColorImage::image(const RenderElement* renderer, const Fl
     if (size.isEmpty())
         return nullptr;
 
-    auto color = ColorResolver { renderer->style() }.colorResolvingCurrentColor(m_color);
+    auto color = ColorResolver { renderer->style() }.colorResolvingCurrentColorApplyingColorFilter(m_color);
     return ColorImageGeneratedImage::create(color, size);
 }
 
