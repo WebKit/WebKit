@@ -44,6 +44,8 @@ public:
 
     bool NODELETE isSVGImageForContainer() const final { return true; }
 
+    SVGImage* svgImage() const { return m_image.get(); }
+
     FloatSize size(ImageOrientation = ImageOrientation::Orientation::FromImage) const final;
 
     bool usesContainerSize() const final { return m_image->usesContainerSize(); }
