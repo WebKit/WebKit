@@ -37,6 +37,10 @@
 #include <WebKitAdditions/AXCustomColorModeController.h>
 #endif
 
+#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#include <WebKitAdditions/AXCustomColorModeController.h>
+#endif
+
 namespace WebCore {
 namespace Style {
 
