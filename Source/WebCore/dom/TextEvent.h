@@ -75,7 +75,11 @@ namespace WebCore {
         TextEvent(RefPtr<WindowProxy>&&, const String& data, RefPtr<DocumentFragment>&&, TextEventInputType, bool shouldSmartReplace, bool shouldMatchStyle, MailBlockquoteHandling);
         TextEvent(RefPtr<WindowProxy>&&, const String& data, const Vector<DictationAlternative>& dictationAlternatives);
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
         TextEventInputType m_inputType;
+#else
+        TextEventInputType m_inputType { TextEventInputOther };
+#endif
         String m_data;
 
         RefPtr<DocumentFragment> m_pastingFragment;
