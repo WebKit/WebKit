@@ -31,6 +31,11 @@
 #include "CSSNamedImageValue.h"
 #include "DeprecatedCSSOMValue.h"
 #include "NamedImageGeneratedImage.h"
+#include "RenderElement.h"
+
+#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#include <WebKitAdditions/AXCustomColorModeController.h>
+#endif
 
 namespace WebCore {
 namespace Style {
@@ -73,6 +78,16 @@ void NamedImage::load(CachedResourceLoader&, const ResourceLoaderOptions&)
 {
 }
 
+static WTF::String adjustNamedImage(const RenderElement& renderer, const AtomString& name)
+{
+#if ENABLE(AX_CUSTOM_COLOR_MODE)
+    return AXCustomColorModeController::adjustNamedImage(renderer, name);
+#else
+    UNUSED_PARAM(renderer);
+    return name;
+#endif
+}
+
 RefPtr<WebCore::Image> NamedImage::image(const RenderElement* renderer, const FloatSize& size, const GraphicsContext&, bool) const
 {
     if (!renderer)
@@ -81,7 +96,7 @@ RefPtr<WebCore::Image> NamedImage::image(const RenderElement* renderer, const Fl
     if (size.isEmpty())
         return nullptr;
 
-    return NamedImageGeneratedImage::create(m_name.value, size);
+    return NamedImageGeneratedImage::create(adjustNamedImage(*renderer, m_name.value), size);
 }
 
 bool NamedImage::knownToBeOpaque(const RenderElement&) const
