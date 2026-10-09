@@ -515,6 +515,7 @@ CodePtr<JSEntryPtrTag> RTT::jsToWasmICEntrypoint() const
             CCallHelpers::lowWordFor(CallFrameSlot::argumentCountIncludingThis), CCallHelpers::TrustedImm32(argumentCount() + 1)));
     }
 
+#ifdef RC_REMOVE_SEC_ACCEL_3
     bool haveTagRegisters = false;
     auto materializeTagRegistersIfNeeded = [&] {
         if (!haveTagRegisters) {
@@ -522,6 +523,7 @@ CodePtr<JSEntryPtrTag> RTT::jsToWasmICEntrypoint() const
             jit.emitMaterializeTagCheckRegisters();
         }
     };
+#endif
 
     // Loop backwards so we can use the first FP/GP argument as a scratch.
     FPRReg scratchFPR = Wasm::wasmCallingConvention().fprArgs[0];
@@ -535,9 +537,15 @@ CodePtr<JSEntryPtrTag> RTT::jsToWasmICEntrypoint() const
         JIT_COMMENT(jit, "Arg ", i, " : ", type);
         switch (type.kind()) {
         case Wasm::TypeKind::I32: {
+#ifdef RC_REMOVE_SEC_ACCEL_3
             materializeTagRegistersIfNeeded();
+#endif
             jit.loadValue(jsParam, scratchGPR);
+#ifndef RC_REMOVE_SEC_ACCEL_3
+            slowPath.append(jit.branchIfNotInt32(scratchGPR, DoNotHaveTagRegisters));
+#else
             slowPath.append(jit.branchIfNotInt32(scratchGPR));
+#endif
             if (isStack) {
                 CCallHelpers::Address addr { calleeFrame.withOffset(wasmCallInfo.params[i].location.offsetFromSP()) };
                 jit.store32(scratchGPR, addr.withOffset(LowWordOffset));
@@ -548,7 +556,11 @@ CodePtr<JSEntryPtrTag> RTT::jsToWasmICEntrypoint() const
         }
         case Wasm::TypeKind::I64: {
             jit.loadValue(jsParam, scratchGPR);
+#ifndef RC_REMOVE_SEC_ACCEL_3
+            slowPath.append(jit.branchIfNotCell(scratchGPR, DoNotHaveTagRegisters));
+#else
             slowPath.append(jit.branchIfNotCell(scratchGPR));
+#endif
             slowPath.append(jit.branchIfNotHeapBigInt(scratchGPR));
             if (isStack) {
                 jit.toBigInt64(scratchGPR, stackLimitGPR);
@@ -559,7 +571,9 @@ CodePtr<JSEntryPtrTag> RTT::jsToWasmICEntrypoint() const
                 if (wasmCallInfo.params[i].location.gpr() == scratch) {
                     scratch = GPRInfo::numberTagRegister;
                     // FIXME: In theory this only needs to restore the numberTagRegister not both but this is rare.
+#ifdef RC_REMOVE_SEC_ACCEL_3
                     haveTagRegisters = false;
+#endif
                 }
                 jit.toBigInt64(scratchGPR, wasmCallInfo.params[i].location.gpr());
             }
@@ -575,7 +589,11 @@ CodePtr<JSEntryPtrTag> RTT::jsToWasmICEntrypoint() const
                 auto isNull = jit.branchIfNull(scratchGPR);
                 if (!type.isNullable())
                     slowPath.append(isNull);
+#ifndef RC_REMOVE_SEC_ACCEL_3
+                slowPath.append(jit.branchIfNotCell(scratchGPR, DoNotHaveTagRegisters));
+#else
                 slowPath.append(jit.branchIfNotCell(scratchGPR));
+#endif
 
                 jit.emitLoadStructure(scratchGPR, scratchGPR);
                 jit.loadPtr(CCallHelpers::Address(scratchGPR, Structure::classInfoOffset()), scratchGPR);
@@ -625,12 +643,18 @@ CodePtr<JSEntryPtrTag> RTT::jsToWasmICEntrypoint() const
         }
         case Wasm::TypeKind::F32:
         case Wasm::TypeKind::F64: {
+#ifdef RC_REMOVE_SEC_ACCEL_3
             materializeTagRegistersIfNeeded();
+#endif
             if (!isStack)
                 scratchFPR = wasmCallInfo.params[i].location.fpr();
 
             jit.loadValue(jsParam, scratchGPR);
+#ifndef RC_REMOVE_SEC_ACCEL_3
+            slowPath.append(jit.branchIfNotNumber(scratchGPR, DoNotHaveTagRegisters));
+#else
             slowPath.append(jit.branchIfNotNumber(scratchGPR));
+#endif
             auto isInt32 = jit.branchIfInt32(scratchGPR);
             jit.unboxDouble(scratchGPR, scratchGPR, scratchFPR);
             if (argumentType(i).isF32())
