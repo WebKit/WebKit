@@ -42,6 +42,7 @@
 #import <WebKit/_WKFeature.h>
 #import <pal/spi/cocoa/AuthKitSPI.h>
 #import <wtf/BlockPtr.h>
+#import <wtf/NeverDestroyed.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/StringPrintStream.h>
@@ -502,6 +503,35 @@ static void checkAuthorizationOptions(bool userActionInitiated, String initiator
 
 namespace TestWebKitAPI {
 
+static constexpr auto SimpleHtml =
+"<html>"
+"<body>"
+"  Simple HTML file."
+"<div id='test'></div>"
+"<script>"
+"function submitForm(formAsText)"
+"{"
+"    test.innerHTML = formAsText;"
+"    document.forms[0].submit();"
+"}"
+"</script>"
+"</body>"
+"</html>"_s;
+
+static HTTPServer& redirectTestServer()
+{
+    static NeverDestroyed<HTTPServer> server(HTTPServer::ResponseMap {
+        { "/simple.html"_s, HTTPResponse { SimpleHtml } },
+        { "/simple2.html"_s, HTTPResponse { SimpleHtml } },
+    }, HTTPServer::Protocol::Http);
+    return server;
+}
+
+static NSURL *redirectTestServerURL(StringView path)
+{
+    return [redirectTestServer().request(path) URL];
+}
+
 TEST(SOAuthorizationRedirect, NoInterceptions)
 {
     resetState();
@@ -697,7 +727,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceed1)
 #elif PLATFORM(VISION)
     EXPECT_FALSE(gAuthorization.enableEmbeddedAuthorizationViewController);
 #endif
-    RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr<NSURL> redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -707,21 +737,6 @@ TEST(SOAuthorizationRedirect, InterceptionSucceed1)
 #endif
     EXPECT_WK_STREQ(redirectURL.get().absoluteString, finalURL);
 }
-
-static constexpr auto SimpleHtml =
-"<html>"
-"<body>"
-"  Simple HTML file."
-"<div id='test'></div>"
-"<script>"
-"function submitForm(formAsText)"
-"{"
-"    test.innerHTML = formAsText;"
-"    document.forms[0].submit();"
-"}"
-"</script>"
-"</body>"
-"</html>"_s;
 
 // { Default delegate method, With App Links }
 TEST(SOAuthorizationRedirect, InterceptionSucceed2)
@@ -749,7 +764,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceed2)
 #endif
     EXPECT_FALSE(policyForAppSSOPerformed); // The delegate isn't registered, so this won't be set.
 
-    RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr<NSURL> redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.createNSURL().get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -783,7 +798,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceed3)
 #endif
     EXPECT_TRUE(policyForAppSSOPerformed);
 
-    RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr<NSURL> redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.createNSURL().get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -809,7 +824,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceed4)
     checkAuthorizationOptions(false, emptyString(), 0);
     EXPECT_TRUE(policyForAppSSOPerformed);
 
-    RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr<NSURL> redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -818,6 +833,33 @@ TEST(SOAuthorizationRedirect, InterceptionSucceed4)
     Util::run(&navigationCompleted);
 #endif
     EXPECT_WK_STREQ(redirectURL.get().absoluteString, finalURL);
+}
+
+TEST(SOAuthorizationRedirect, InterceptionFallBackWith302NonHTTPLocation)
+{
+    RetainPtr<NSURL> testURL = [NSBundle.test_resourcesBundle URLForResource:@"simple" withExtension:@"html"];
+    RetainPtr<NSString> fileLocation = [[NSURL fileURLWithPath:@"/private/etc/" isDirectory:YES] absoluteString];
+
+    for (NSString *location in @[ fileLocation.get(), @"data:text/html,FAIL", @"javascript:void(0)", @"about:blank", @"/simple2.html" ]) {
+        resetState();
+        SWIZZLE_SOAUTH(PAL::getSOAuthorizationClassSingleton());
+
+        RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500)]);
+        RetainPtr delegate = adoptNS([[TestSOAuthorizationDelegate alloc] init]);
+        configureSOAuthorizationWebView(webView.get(), delegate.get(), OpenExternalSchemesPolicy::Allow);
+
+        delegateNavigationAction = nullptr;
+        [webView loadRequest:[NSURLRequest requestWithURL:testURL.get()]];
+        Util::run(&authorizationPerformed);
+        EXPECT_TRUE(policyForAppSSOPerformed);
+
+        RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : location }]);
+        [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
+
+        EXPECT_TRUE(Util::runFor(&navigationCompleted, 2_s));
+        EXPECT_WK_STREQ(testURL.get().absoluteString, finalURL);
+        EXPECT_WK_STREQ(testURL.get().absoluteString, delegateNavigationAction.get().request.URL.absoluteString);
+    }
 }
 
 TEST(SOAuthorizationRedirect, InterceptionSucceedWithOtherHttpStatusCode)
@@ -836,7 +878,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedWithOtherHttpStatusCode)
     checkAuthorizationOptions(false, emptyString(), 0);
     EXPECT_TRUE(policyForAppSSOPerformed);
 
-    RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr<NSURL> redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:400 HTTPVersion:@"HTTP/1.1" headerFields:nil]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -1154,7 +1196,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedWithCookie)
     resetState();
     SWIZZLE_SOAUTH(PAL::getSOAuthorizationClassSingleton());
 
-    RetainPtr<NSURL> testURL = [NSBundle.test_resourcesBundle URLForResource:@"simple" withExtension:@"html"];
+    RetainPtr<NSURL> testURL = redirectTestServerURL("/simple.html"_s);
 
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500)]);
     RetainPtr delegate = adoptNS([[TestSOAuthorizationDelegate alloc] init]);
@@ -1165,7 +1207,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedWithCookie)
     checkAuthorizationOptions(false, emptyString(), 0);
     EXPECT_TRUE(policyForAppSSOPerformed);
 
-    RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr<NSURL> redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Set-Cookie" : @"sessionid=38afes7a8;", @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -1188,7 +1230,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedWithCookies)
     resetState();
     SWIZZLE_SOAUTH(PAL::getSOAuthorizationClassSingleton());
 
-    RetainPtr<NSURL> testURL = [NSBundle.test_resourcesBundle URLForResource:@"simple" withExtension:@"html"];
+    RetainPtr<NSURL> testURL = redirectTestServerURL("/simple.html"_s);
 
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500)]);
     RetainPtr delegate = adoptNS([[TestSOAuthorizationDelegate alloc] init]);
@@ -1199,7 +1241,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedWithCookies)
     checkAuthorizationOptions(false, emptyString(), 0);
     EXPECT_TRUE(policyForAppSSOPerformed);
 
-    RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr<NSURL> redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Set-Cookie" : @"sessionid=38afes7a8, qwerty=219ffwef9w0f, id=a3fWa;", @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -1242,7 +1284,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedWithRedirectionAndCookie)
 #endif
     EXPECT_TRUE(policyForAppSSOPerformed);
 
-    RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr<NSURL> redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.createNSURL().get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Set-Cookie" : @"sessionid=38afes7a8;", @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -1302,7 +1344,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedWithWaitingSession)
     Util::run(&authorizationPerformed);
     checkAuthorizationOptions(false, emptyString(), 0);
 
-    RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr<NSURL> redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -1360,7 +1402,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedWithActiveSessionDidMoveWindow)
     // Should be a no op.
     [webView addToTestWindow];
 
-    RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr<NSURL> redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -1387,11 +1429,11 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedTwice)
         policyForAppSSOPerformed = false;
         [webView loadRequest:[NSURLRequest requestWithURL:testURL.get()]];
         Util::run(&authorizationPerformed);
-        checkAuthorizationOptions(false, i ? "file://"_s : ""_s, 0);
+        checkAuthorizationOptions(false, i ? redirectTestServer().origin() : ""_s, 0);
         EXPECT_TRUE(policyForAppSSOPerformed);
 
         navigationCompleted = false;
-        RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+        RetainPtr<NSURL> redirectURL = redirectTestServerURL("/simple2.html"_s);
         RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
         [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
         Util::run(&navigationCompleted);
@@ -1428,7 +1470,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedSuppressActiveSession)
     checkAuthorizationOptions(false, emptyString(), 0);
     EXPECT_TRUE(policyForAppSSOPerformed);
 
-    RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr<NSURL> redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -1469,7 +1511,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedSuppressWaitingSession)
     Util::run(&authorizationPerformed);
     checkAuthorizationOptions(false, emptyString(), 0);
 
-    RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr<NSURL> redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -1725,7 +1767,7 @@ TEST(SOAuthorizationRedirect, InterceptionCompleteTwice)
     EXPECT_TRUE(policyForAppSSOPerformed);
 
     // Test passes if no crashes.
-    RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr<NSURL> redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
@@ -1766,7 +1808,7 @@ TEST(SOAuthorizationRedirect, SOAuthorizationLoadPolicyAllowAsync)
     checkAuthorizationOptions(false, ""_s, 0);
     EXPECT_TRUE(policyForAppSSOPerformed);
 
-    RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr<NSURL> redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -1824,7 +1866,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedWithUI)
     }];
     Util::run(&uiShowed);
 
-    RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr<NSURL> redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -1925,7 +1967,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedSuppressActiveSessionWithUI)
     Util::run(&authorizationPerformed);
     EXPECT_FALSE(uiShowed);
 
-    RetainPtr<NSURL> redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr<NSURL> redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -3450,7 +3492,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedAsyncPolicyWindowAttachedBefore
     Util::run(&authorizationPerformed);
     checkAuthorizationOptions(false, emptyString(), 0);
 
-    RetainPtr redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -3491,7 +3533,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedAsyncPolicyEntersWaiting)
     Util::run(&authorizationPerformed);
     checkAuthorizationOptions(false, emptyString(), 0);
 
-    RetainPtr redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -3533,7 +3575,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedEntersWaitingWithDeferredViewIn
     Util::run(&authorizationPerformed);
     checkAuthorizationOptions(false, emptyString(), 0);
 
-    RetainPtr redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
@@ -3567,7 +3609,7 @@ TEST(SOAuthorizationRedirect, InterceptionSucceedWindowAttachedDuringHints)
     checkAuthorizationOptions(false, emptyString(), 0);
     EXPECT_TRUE(policyForAppSSOPerformed);
 
-    RetainPtr redirectURL = [NSBundle.test_resourcesBundle URLForResource:@"simple2" withExtension:@"html"];
+    RetainPtr redirectURL = redirectTestServerURL("/simple2.html"_s);
     RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:testURL.get() statusCode:302 HTTPVersion:@"HTTP/1.1" headerFields:@{ @"Location" : [redirectURL absoluteString] }]);
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:adoptNS([[NSData alloc] init]).get()];
     Util::run(&navigationCompleted);
