@@ -1174,7 +1174,11 @@ ExceptionOr<void> HTMLInputElement::setValue(const String& value, TextFieldEvent
 
     setLastChangeWasNotUserEdit();
     setFormControlValueMatchesRenderer(false);
+#ifdef RC_REMOVE_SEC_ACCEL_4
     m_inputType->setValue(sanitizedValue, valueChanged, eventBehavior, selection);
+#else
+    protect(m_inputType)->setValue(sanitizedValue, valueChanged, eventBehavior, selection);
+#endif
     if (selfOrPrecedingNodesAffectDirAuto())
         updateEffectiveTextDirection();
 

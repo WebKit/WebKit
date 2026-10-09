@@ -1,0 +1,5 @@
+frame "<!--frame1-->" - has 1 onunload handler(s)
+This tests mutating type while setting input element's value. WebKit should not crash or hit assertions.
+
+PASS
+

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<body>
+<p>This tests mutating type while setting input element's value. WebKit should not crash or hit assertions.</p>
+<div id="result"></div>
+<script>
+
+let host = null;
+function mutateHost() {
+    host.type = "button";
+    document.body.offsetWidth;
+};
+
+(async () => {
+    if (!window.internals || !window.testRunner) {
+        result.textContent = 'FAIL - This test requires internals and testRunner';
+        return;
+    }
+
+    testRunner.waitUntilDone();
+    testRunner.dumpAsText();
+
+    host = document.createElement("input");
+    host.type = "search";
+    host.value = "before";
+    document.body.appendChild(host);
+    host.offsetWidth;
+
+    const root = internals.shadowRoot(host);
+    const innerText = root.querySelector("[contenteditable='plaintext-only']");
+
+    const frame = document.createElement("iframe");
+    const loaded = new Promise((resolve) => frame.addEventListener("load", resolve, { once: true }));
+    frame.srcdoc = `<!doctype html><script>addEventListener("unload", () => parent.mutateHost());<\/script>`;
+    innerText.append(frame);
+    await loaded;
+
+    host.setRangeText("", 0, host.value.length, "preserve");
+
+    result.textContent = 'PASS';
+
+    testRunner.notifyDone();
+})();
+</script>
+</body>
+</html>
