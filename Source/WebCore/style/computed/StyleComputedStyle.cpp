@@ -597,6 +597,14 @@ float ComputedStyle::usedOutlineSize(Style::ZoomFactor zoom, float deviceScaleFa
     return std::max(0.0f, Style::evaluate<float>(usedOutlineWidth(), zoom, deviceScaleFactor) + Style::evaluate<float>(usedOutlineOffset(), zoom, deviceScaleFactor));
 }
 
+BlendMode ComputedStyle::usedBlendMode() const
+{
+    if (m_nonInheritedData->rareData->overrideBlendMode) [[unlikely]]
+        return *m_nonInheritedData->rareData->overrideBlendMode;
+
+    return blendMode();
+}
+
 // MARK: - Derived Values
 
 template<typename OutsetValue>
