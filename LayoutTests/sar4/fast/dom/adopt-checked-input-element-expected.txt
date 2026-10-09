@@ -1,0 +1,10 @@
+This tests adopting a checked input element. WebKit should not set random pseudo classes
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS checkbox.matches(':hover') is false
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -2974,6 +2974,13 @@ void Element::didMoveToNewDocument(Document& oldDocument, Document& newDocument)
             notifyAttributeChanged(classAttr, nullAtom(), getAttribute(classAttr));
     }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    if (isUserActionElement()) [[unlikely]] {
+        oldDocument.userActionElements().clearAllForElement(*this);
+        setUserActionElement(false);
+    }
+#endif
+
     if (isDefinedCustomElement()) [[unlikely]]
         CustomElementReactionQueue::enqueueAdoptedCallbackIfNeeded(*this, oldDocument, newDocument);
 
@@ -3324,6 +3331,9 @@ void Element::removingSteps(RemovalType removalType, ContainerNode& oldParentOfR
     Styleable::fromElement(*this).elementWasRemoved();
 
     document().userActionElements().clearAllForElement(*this);
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    setUserActionElement(false);
+#endif
 
     if (usesEffectiveTextDirection()) [[unlikely]] {
         if (!hasValidTextDirectionState()) {
