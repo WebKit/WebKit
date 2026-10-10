@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<p>This tests trying to append fragment to its own child. WebKit should not crash or hit any assertions.</p>
+<script>
+if (window.testRunner)
+    testRunner.dumpAsText();
+
+const fragment = document.createDocumentFragment();
+const a = document.createElement('a');
+const b = document.createElement('b');
+fragment.append(a, b);
+try {
+    a.after(fragment);
+} catch (error) {
+}
+
+document.write('PASS');
+</script>
