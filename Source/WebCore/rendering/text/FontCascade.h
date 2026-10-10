@@ -113,6 +113,10 @@ public:
 
     bool enableKerning() const { return m_enableKerning; }
     bool requiresShaping() const { return m_requiresShaping; }
+    // Whether shaping with the features this cascade turns on can give a space in `font` another glyph, and so
+    // another advance than Font::spaceWidth(). Layout must then measure such spaces in context instead of
+    // assuming they all have the same width.
+    WEBCORE_EXPORT bool shapingCanReplaceSpaceGlyph(const Font&) const;
 
     inline bool isPlatformFont() const; // Defined in FontCascadeInlines.h
 

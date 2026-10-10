@@ -610,7 +610,10 @@ void ComplexTextController::adjustGlyphsAndAdvances()
             bool treatAsSpace = TextRenderingPolicies::treatAsSpace(character);
             bool isTabWithTabStops = character == tabCharacter && m_run.spacing().tabSize;
             CGGlyph glyph = glyphs[glyphIndex];
-            FloatSize advance = treatAsSpace ? FloatSize(spaceWidth, advances[glyphIndex].height()) : advances[glyphIndex];
+            // Only keep the shaped advance for fonts that layout also knows to measure spaces in context for, see
+            // FontCascade::shapingCanReplaceSpaceGlyph().
+            bool shapingReplacedSpaceGlyph = character == space && glyph != font->spaceGlyph() && m_fontCascade.shapingCanReplaceSpaceGlyph(font.get());
+            FloatSize advance = treatAsSpace && !shapingReplacedSpaceGlyph ? FloatSize(spaceWidth, advances[glyphIndex].height()) : advances[glyphIndex];
 
             // Adjusting a cluster base's advance also moves the pen used to position its combining marks. We
             // need to compensate for that pen movement when positioning the marks. Most adjustments need this

@@ -398,6 +398,38 @@ std::optional<char32_t> FontCascade::capitalForSynthesizedSmallCaps(char32_t cha
     return protect(m_fonts)->capitalForSynthesizedSmallCaps(character, m_fontDescription, protect(fontSelector()));
 }
 
+static constexpr uint32_t openTypeTag(const char (&tag)[5])
+{
+    return static_cast<uint32_t>(tag[0]) << 24 | static_cast<uint32_t>(tag[1]) << 16 | static_cast<uint32_t>(tag[2]) << 8 | static_cast<uint32_t>(tag[3]);
+}
+
+// GSUB features that shapers turn on without the page asking for them.
+static bool isDefaultShapingFeature(uint32_t tag)
+{
+    static constexpr std::array defaultFeatures {
+        openTypeTag("ccmp"), openTypeTag("locl"), openTypeTag("rlig"), openTypeTag("rclt"), openTypeTag("calt"), openTypeTag("clig"), openTypeTag("liga"),
+        openTypeTag("rvrn"), openTypeTag("isol"), openTypeTag("init"), openTypeTag("medi"), openTypeTag("fina"), openTypeTag("med2"), openTypeTag("fin2"),
+        openTypeTag("fin3"), openTypeTag("nukt"), openTypeTag("akhn"), openTypeTag("rphf"), openTypeTag("pref"), openTypeTag("blwf"), openTypeTag("abvf"),
+        openTypeTag("half"), openTypeTag("pstf"), openTypeTag("vatu"), openTypeTag("cjct"), openTypeTag("pres"), openTypeTag("abvs"), openTypeTag("blws"),
+        openTypeTag("psts"), openTypeTag("haln"), openTypeTag("ljmo"), openTypeTag("vjmo"), openTypeTag("tjmo"), openTypeTag("stch"),
+    };
+    return std::ranges::find(defaultFeatures, tag) != defaultFeatures.end();
+}
+
+bool FontCascade::shapingCanReplaceSpaceGlyph(const Font& font) const
+{
+    auto& features = font.gsubFeaturesReplacingSpaceGlyph();
+    if (features.isEmpty()) [[likely]]
+        return false;
+    // font-feature-settings and font-variant-* can turn on any feature.
+    if (!m_fontDescription.featureSettings().isEmpty() || !m_fontDescription.variantSettings().isAllNormal())
+        return true;
+    bool isVertical = m_fontDescription.orientation() == FontOrientation::Vertical;
+    return std::ranges::any_of(features, [&](uint32_t tag) {
+        return isDefaultShapingFeature(tag) || (isVertical && (tag == openTypeTag("vert") || tag == openTypeTag("vrt2")));
+    });
+}
+
 bool FontCascade::canUseSimplifiedTextMeasuring(char32_t character, FontVariant fontVariant, const Font& primaryFont) const
 {
     bool isCacheable = fontVariant == FontVariant::Auto && isLatin1(character);

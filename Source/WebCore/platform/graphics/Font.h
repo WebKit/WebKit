@@ -115,6 +115,10 @@ public:
     Path pathForGlyph(Glyph) const;
 
     Glyph spaceGlyph() const { return m_spaceGlyph; }
+    // Tags of the GSUB features that have a lookup taking the space glyph as input, so shaping with one of
+    // them on can give a space another glyph and another advance. Read from the GSUB table on first use.
+    // Empty for almost every font.
+    const Vector<uint32_t>& gsubFeaturesReplacingSpaceGlyph() const;
     Glyph zeroWidthSpaceGlyph() const { return m_zeroWidthSpaceGlyph; }
     bool isZeroWidthSpaceGlyph(Glyph glyph) const { return glyph == m_zeroWidthSpaceGlyph && glyph; }
 
@@ -212,6 +216,8 @@ private:
 
     Glyph m_spaceGlyph { 0 };
     Glyph m_zeroWidthSpaceGlyph { 0 };
+
+    mutable std::optional<Vector<uint32_t>> m_gsubFeaturesReplacingSpaceGlyph;
 
     unsigned m_isSystemFontFallbackPlaceholder : 1 { false };
     unsigned m_treatAsFixedPitch : 1 { false };

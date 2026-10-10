@@ -54,15 +54,17 @@ WidthIterator::WidthIterator(const FontCascade& fontCascade, const TextRun& run,
 }
 
 struct OriginalAdvancesForCharacterTreatedAsSpace {
-    explicit OriginalAdvancesForCharacterTreatedAsSpace(GlyphBufferStringOffset stringOffset, bool isSpace, float advance)
+    explicit OriginalAdvancesForCharacterTreatedAsSpace(GlyphBufferStringOffset stringOffset, bool isSpace, Glyph glyph, float advance)
         : stringOffset(stringOffset)
         , characterIsSpace(isSpace)
+        , glyph(glyph)
         , advance(advance)
     {
     }
 
     GlyphBufferStringOffset stringOffset { 0 };
     bool characterIsSpace { false };
+    Glyph glyph { 0 };
     float advance { 0 };
 };
 
@@ -97,6 +99,13 @@ inline auto WidthIterator::applyFontTransforms(GlyphBuffer& glyphBuffer, unsigne
         if (iterator == charactersTreatedAsSpace.end() || iterator->stringOffset != characterIndex)
             continue;
         auto& originalAdvances = *iterator;
+        // Compare against the glyph that went into shaping, not font.spaceGlyph(): text emphasis has already replaced
+        // the space's glyph with deletedGlyph, and that space still needs its width reset.
+        // Only keep the shaped advance for fonts that layout also knows to measure spaces in context for, see
+        // FontCascade::shapingCanReplaceSpaceGlyph().
+        bool shapingReplacedSpaceGlyph = originalAdvances.characterIsSpace && glyphBuffer.glyphAt(i) != originalAdvances.glyph;
+        if (shapingReplacedSpaceGlyph && m_fontCascade.shapingCanReplaceSpaceGlyph(font))
+            continue;
         setWidth(glyphBuffer.advanceAt(i), originalAdvances.advance);
     }
     charactersTreatedAsSpace.clear();
@@ -286,13 +295,13 @@ inline void WidthIterator::advanceInternal(TextIterator& textIterator, GlyphBuff
 
         width = currentRangeFont->widthForGlyph(glyph);
 
-        if (TextRenderingPolicies::treatAsSpace(characterToWrite))
-            advanceInternalState.charactersTreatedAsSpace.constructAndAppend(advanceInternalState.currentCharacterIndex, characterToWrite == space, characterToWrite == tabCharacter ? width : currentRangeFont->spaceWidth());
-
         includeGlyphInBounds(glyph, currentRangeFont, advanceInternalState.currentCharacterIndex, width);
 
         if (m_forTextEmphasis && !FontCascade::canReceiveTextEmphasis(characterToWrite))
             glyph = deletedGlyph;
+
+        if (TextRenderingPolicies::treatAsSpace(characterToWrite))
+            advanceInternalState.charactersTreatedAsSpace.constructAndAppend(advanceInternalState.currentCharacterIndex, characterToWrite == space, glyph, characterToWrite == tabCharacter ? width : currentRangeFont->spaceWidth());
 
         addToGlyphBuffer(glyphBuffer, glyph, currentRangeFont, width, advanceInternalState.currentCharacterIndex, characterToWrite);
 

@@ -1,0 +1,5 @@
+Á B
+
+FAIL Laid out text with a combining mark uses the advance of the glyph that replaced the space assert_approx_equals: expected 200 +/- 0.5 but got 250
+FAIL Canvas measureText uses the advance of the glyph that replaced the space assert_approx_equals: expected 200 +/- 0.5 but got 250
+

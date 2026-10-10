@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Intrinsic sizes use the advance of the glyph that replaced a space</title>
+<link rel="help" href="https://drafts.csswg.org/css-fonts-4/#font-feature-resolution">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#intrinsic-sizes">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+@font-face {
+  font-family: "SpaceSubstitution";
+  src: url(support/fonts/space-substitution.ttf) format("truetype");
+}
+.test { font: 100px/1 "SpaceSubstitution"; margin: 0; }
+.min { width: min-content; }
+.max { width: max-content; }
+</style>
+<!-- support/fonts/space-substitution.ttf: A and B are 1000 units wide, the space is 500 units wide, and its only
+     GSUB rule replaces the space with space.zero, which has no advance. At 100px "AAA" is 300px wide whether or
+     not a space follows it, and "AAA B" is 400px wide. -->
+<div class="test min" id="min">AAA B</div>
+<div class="test max" id="max">AAA B</div>
+<script>
+const fontLoaded = document.fonts.load('100px "SpaceSubstitution"').then(() => document.fonts.ready);
+
+function textWidth(element) {
+  const range = document.createRange();
+  range.selectNodeContents(element.firstChild);
+  return range.getBoundingClientRect().width;
+}
+
+promise_test(async () => {
+  await fontLoaded;
+  const element = document.getElementById("min");
+  assert_approx_equals(element.getBoundingClientRect().width, 300, 0.5, "min-content width is the width of the longest word");
+  assert_equals(element.getClientRects().length, 1);
+  assert_less_than_equal(element.scrollWidth, Math.ceil(element.getBoundingClientRect().width), "the words fit in the min-content width");
+}, "min-content width of a word followed by a replaced space");
+
+promise_test(async () => {
+  await fontLoaded;
+  const element = document.getElementById("max");
+  assert_approx_equals(element.getBoundingClientRect().width, 400, 0.5);
+  assert_approx_equals(textWidth(element), 400, 0.5, "laid out text width matches max-content width");
+}, "max-content width of text with a replaced space");
+</script>

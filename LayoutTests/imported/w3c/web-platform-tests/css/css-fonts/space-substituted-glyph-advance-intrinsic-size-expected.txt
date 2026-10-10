@@ -1,0 +1,6 @@
+AAA B
+AAA B
+
+PASS min-content width of a word followed by a replaced space
+PASS max-content width of text with a replaced space
+

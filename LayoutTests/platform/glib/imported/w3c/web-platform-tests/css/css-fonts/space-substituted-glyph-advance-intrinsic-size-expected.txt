@@ -1,0 +1,6 @@
+AAA B
+AAA B
+
+PASS min-content width of a word followed by a replaced space
+FAIL max-content width of text with a replaced space assert_approx_equals: expected 400 +/- 0.5 but got 450
+

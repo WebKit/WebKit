@@ -92,6 +92,55 @@ std::optional<TextDirection> TextUtil::overridingDirection(const RenderText& ren
     });
 }
 
+// Most fonts give every U+0020 the same advance, Font::spaceWidth(), so layout can measure a space once and reuse that
+// width. A font whose shaping can give a space another glyph breaks that: the space's advance then depends on the text
+// around it. For those fonts, shape the space together with the word before it, the way painting does, and read the
+// advance the space's own glyph got.
+static bool spaceWidthDependsOnContext(const FontCascade& fontCascade)
+{
+    Ref primaryFont = fontCascade.primaryFont();
+    return fontCascade.shapingCanReplaceSpaceGlyph(primaryFont);
+}
+
+static unsigned wordStartBefore(StringView text, unsigned position)
+{
+    while (position && text[position - 1] != space && text[position - 1] != newlineCharacter && text[position - 1] != tabCharacter)
+        --position;
+    return position;
+}
+
+// The advance of the U+0020 at spacePosition when [contextStart, spacePosition] is shaped as one run. Includes word-spacing
+// when the space is not the first character, as WidthIterator adds it there.
+static float shapedSpaceWidth(const InlineTextBox& inlineTextBox, const FontCascade& fontCascade, unsigned contextStart, unsigned spacePosition)
+{
+    auto& text = inlineTextBox.content();
+    ASSERT(contextStart <= spacePosition && spacePosition < text.length() && text[spacePosition] == space);
+    auto forcedDirection = TextUtil::overridingDirection(inlineTextBox);
+    auto run = WebCore::TextRun { StringView(text).substring(contextStart, spacePosition + 1 - contextStart), {
+        .direction = forcedDirection.value_or(TextDirection::LTR),
+        .directionalOverride = !!forcedDirection,
+    } };
+    // layoutText() is what painting uses, and it is cached in the ShapedTextCache.
+    auto glyphBuffer = fontCascade.layoutText(run, 0, run.length()).glyphBuffer;
+    auto spaceOffset = static_cast<GlyphBufferStringOffset>(spacePosition - contextStart);
+    float spaceWidth = 0;
+    for (size_t glyphIndex = 0; glyphIndex < glyphBuffer.size(); ++glyphIndex) {
+        if (glyphBuffer.uncheckedStringOffsetAt(glyphIndex) == spaceOffset)
+            spaceWidth += WebCore::width(glyphBuffer.advanceAt(glyphIndex));
+    }
+    // A space folded into a ligature has no glyph of its own, and the ligature's advance stays with the word.
+    return spaceWidth;
+}
+
+static float contextualSpaceWidth(const InlineTextBox& inlineTextBox, const FontCascade& fontCascade, unsigned spacePosition)
+{
+    auto contextStart = wordStartBefore(inlineTextBox.content(), spacePosition);
+    auto width = shapedSpaceWidth(inlineTextBox, fontCascade, contextStart, spacePosition);
+    if (contextStart < spacePosition)
+        width -= fontCascade.wordSpacing();
+    return std::max(0.f, width);
+}
+
 InlineLayoutUnit TextUtil::width(const InlineTextBox& inlineTextBox, const FontCascade& fontCascade, unsigned from, unsigned to, InlineLayoutUnit contentLogicalLeft, UseTrailingWhitespaceMeasuringOptimization useTrailingWhitespaceMeasuringOptimization, TextSpacing::SpacingState spacingState, GlyphOverflow* glyphOverflow)
 {
     if (from == to)
@@ -140,8 +189,12 @@ InlineLayoutUnit TextUtil::width(const InlineTextBox& inlineTextBox, const FontC
         width = fontCascade.width(run, glyphOverflow);
     }
 
-    if (extendedMeasuring)
-        width -= (singleSpaceWidth(fontCascade, useSimplifiedContentMeasuring) + fontCascade.wordSpacing());
+    if (extendedMeasuring) {
+        if (spaceWidthDependsOnContext(fontCascade)) [[unlikely]]
+            width -= shapedSpaceWidth(inlineTextBox, fontCascade, from, to - 1);
+        else
+            width -= (singleSpaceWidth(fontCascade, useSimplifiedContentMeasuring) + fontCascade.wordSpacing());
+    }
 
     if (std::isnan(width) || std::isinf(width)) [[unlikely]]
         return std::isnan(width) ? 0.0f : maxInlineLayoutUnit();
@@ -160,8 +213,11 @@ InlineLayoutUnit TextUtil::width(const InlineTextItem& inlineTextItem, const Fon
 
     if (inlineTextItem.isWhitespace()) {
         CheckedRef inlineTextBox = inlineTextItem.inlineTextBox();
-        if (!TextUtil::shouldPreserveSpacesAndTabs(inlineTextBox) || (to - from == 1 && inlineTextBox->content()[from] == space))
+        if (!TextUtil::shouldPreserveSpacesAndTabs(inlineTextBox) || (to - from == 1 && inlineTextBox->content()[from] == space)) {
+            if (inlineTextBox->content()[from] == space && spaceWidthDependsOnContext(fontCascade)) [[unlikely]]
+                return contextualSpaceWidth(inlineTextBox, fontCascade, from);
             return std::max(0.f, singleSpaceWidth(fontCascade, inlineTextBox->canUseSimplifiedContentMeasuring()));
+        }
     }
     return width(protect(inlineTextItem.inlineTextBox()), fontCascade, from, to, contentLogicalLeft, useTrailingWhitespaceMeasuringOptimization, spacingState, glyphOverflow);
 }
