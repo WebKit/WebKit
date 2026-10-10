@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+var results = {};
+
+function log(msg) {
+    var div = document.createElement("div");
+    div.textContent = msg;
+    document.getElementById("console").appendChild(div);
+}
+
+function finish() {
+    // The nested document must stay sandboxed (opaque origin: no storage) even
+    // though its sandbox attribute was loosened/removed, because the embedder
+    // document's sandbox flags must be re-unioned on every navigation of the
+    // nested navigable. See rdar://183142030.
+    if (results.phase2.storage)
+        log("FAIL: nested document escaped the sandbox after sandbox-attribute mutation (recovered the embedder origin).");
+    else
+        log("PASS: nested document remained sandboxed after sandbox-attribute mutation.");
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+window.addEventListener("message", function (evt) {
+    var m = /^phase(\d):storage=(true|false)$/.exec(String(evt.data));
+    if (!m)
+        return;
+    var phase = "phase" + m[1];
+    results[phase] = { storage: m[2] === "true" };
+    log(phase + ": storage=" + results[phase].storage);
+    if (results.phase1 && results.phase2)
+        finish();
+}, false);
+</script>
+</head>
+<body>
+<p>Test that mutating a nested iframe's sandbox attribute does not drop the sandbox flags inherited from the embedder. See rdar://183142030.</p>
+<div id="console"></div>
+<iframe sandbox="allow-scripts"
+        src="resources/sandboxed-iframe-nested-attribute-mutation-reinherit-frame.html"></iframe>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script>
+// This document runs with an opaque origin inside <iframe sandbox="allow-scripts">.
+// It creates a nested sandboxed iframe, then mutates that iframe's sandbox
+// attribute (loosen, then remove) and re-navigates it to a same-origin probe.
+// Correct behavior: the nested document stays sandboxed on the second navigation
+// because the embedder's sandbox flags are re-unioned. See rdar://183142030.
+window.onload = function () {
+    var nested = document.createElement("iframe");
+    nested.setAttribute("sandbox", "allow-scripts");
+    nested.src = "sandboxed-iframe-nested-attribute-mutation-reinherit-probe.html?phase=1";
+    nested.onload = function onFirstLoad() {
+        nested.onload = null;
+        // Attempt to escape: loosen the inherited restrictions, then remove the
+        // attribute entirely, before re-navigating same-origin.
+        nested.setAttribute("sandbox", "allow-scripts allow-same-origin allow-top-navigation");
+        nested.removeAttribute("sandbox");
+        nested.src = "sandboxed-iframe-nested-attribute-mutation-reinherit-probe.html?phase=2";
+    };
+    document.body.appendChild(nested);
+};
+</script>
+</head>
+<body>
+</body>
+</html>
