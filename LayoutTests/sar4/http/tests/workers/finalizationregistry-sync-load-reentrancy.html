@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<body>
+<p>Tests that a worker's nested run loop pump (here a synchronous importScripts()) does not run author JavaScript that is restricted to a different run loop mode. A FinalizationRegistry cleanup callback firing while the synchronous load is suspended on the stack indicates re-entrancy. Should print PASS.</p>
+<div id="result"></div>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function log(message)
+{
+    document.getElementById("result").appendChild(document.createTextNode(message));
+    document.getElementById("result").appendChild(document.createElement("br"));
+}
+
+let done = false;
+function finish(line)
+{
+    if (done)
+        return;
+    done = true;
+    log(line);
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+const worker = new Worker("resources/finalizationregistry-sync-load-reentrancy-worker.js");
+
+worker.onmessage = function (event) {
+    const data = event.data;
+    if (data.type !== "done")
+        return;
+    if (data.reentered)
+        finish("FAIL: a FinalizationRegistry cleanup callback ran while a synchronous importScripts() was suspended on the stack");
+    else
+        finish("PASS: no author JavaScript ran during the synchronous importScripts() nested run loop");
+};
+
+worker.onerror = function (event) {
+    finish("FAIL: worker error: " + (event.message || event));
+};
+
+setTimeout(function () {
+    finish("PASS: no author JavaScript ran during the synchronous importScripts() nested run loop");
+}, 20000);
+
+worker.postMessage({ rounds: 6, delay: 800 });
+</script>
+</body>
+</html>

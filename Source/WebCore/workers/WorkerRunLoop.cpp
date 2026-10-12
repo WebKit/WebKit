@@ -106,6 +106,11 @@ public:
         return m_defaultMode;
     }
 
+    bool NODELETE allowsEventLoopTasks() const
+    {
+        return m_allowEventLoopTasks;
+    }
+
     bool operator()(const WorkerDedicatedRunLoop::Task& task) const
     {
         return m_defaultMode || m_mode == task.mode() || (m_allowEventLoopTasks && task.mode() == WorkerEventLoop::taskMode());
@@ -284,9 +289,21 @@ WorkerDedicatedRunLoop::RunInModeResult WorkerDedicatedRunLoop::runInMode(Worker
     Seconds timeoutDelay = Seconds::infinity();
 
 #if USE(CF)
+#ifdef RC_REMOVE_SEC_ACCEL_4
     CFAbsoluteTime nextCFRunLoopTimerFireDate = CFRunLoopGetNextTimerFireDate(RetainPtr { CFRunLoopGetCurrent() }.get(), kCFRunLoopDefaultMode);
     double timeUntilNextCFRunLoopTimerInSeconds = nextCFRunLoopTimerFireDate - CFAbsoluteTimeGetCurrent();
     timeoutDelay = std::max(0_s, Seconds(timeUntilNextCFRunLoopTimerInSeconds));
+#else
+    // Only run the CFRunLoop when script may run: it services JSC timers that can run script,
+    // which is not safe from a nested synchronous-operation pump.
+    std::optional<CFAbsoluteTime> nextCFRunLoopTimerFireDate;
+    double timeUntilNextCFRunLoopTimerInSeconds = 0;
+    if ((predicate.isDefaultMode() || predicate.allowsEventLoopTasks()) && !context->isClosing()) {
+        nextCFRunLoopTimerFireDate = CFRunLoopGetNextTimerFireDate(RetainPtr { CFRunLoopGetCurrent() }.get(), kCFRunLoopDefaultMode);
+        timeUntilNextCFRunLoopTimerInSeconds = *nextCFRunLoopTimerFireDate - CFAbsoluteTimeGetCurrent();
+        timeoutDelay = std::max(0_s, Seconds(timeUntilNextCFRunLoopTimerInSeconds));
+    }
+#endif
 #endif
 
     CheckedPtr script = context->script();
@@ -353,8 +370,14 @@ WorkerDedicatedRunLoop::RunInModeResult WorkerDedicatedRunLoop::runInMode(Worker
     }
 
 #if USE(CF)
+#ifdef RC_REMOVE_SEC_ACCEL_4
     if (result != MessageQueueTerminated) {
         if (nextCFRunLoopTimerFireDate <= CFAbsoluteTimeGetCurrent()) {
+#else
+    // The task performed above may have closed the global scope.
+    if (nextCFRunLoopTimerFireDate && result != MessageQueueTerminated && !context->isClosing()) {
+        if (*nextCFRunLoopTimerFireDate <= CFAbsoluteTimeGetCurrent()) {
+#endif
             runInModeResult.firedRunLoopTimer = true;
 
             runInModeResult.activeRunLoopTimersBeforeFiring = RunLoop::currentSingleton().listActiveTimersForLogging();
