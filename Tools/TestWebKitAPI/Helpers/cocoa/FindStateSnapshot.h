@@ -62,6 +62,8 @@ struct FindOverlayLayerState {
     // Only tiles that have their own painted surface.
     Vector<CGFloat> tileContentsScales;
     size_t tileContentsByteCount { 0 };
+    // True when a dim layer or a tile that shows the dim surface overlaps a plane and dims that area twice.
+    bool dimsPlaneTwice { false };
 };
 
 Vector<FindOverlayLayerState> findOverlayLayerStates(TestWKWebView *);

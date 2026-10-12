@@ -155,11 +155,33 @@ static bool isPaintedTile(CALayer *layer)
 static void addPaintedTiles(CALayer *layer, FindOverlayLayerState& state)
 {
     for (CALayer *sublayer in layer.sublayers) {
+        if ([sublayer.name isEqualToString:@"Find overlay plane"]) {
+            addPaintedTiles(sublayer, state);
+            continue;
+        }
         if (!isPaintedTile(sublayer))
             continue;
         state.tileContentsScales.append(sublayer.contentsScale);
         state.tileContentsByteCount += contentsByteCount(sublayer.contents);
     }
+}
+
+static bool dimsPlaneTwice(CALayer *layer)
+{
+    Vector<CGRect> planeFrames;
+    Vector<CGRect> dimFrames;
+    for (CALayer *sublayer in layer.sublayers) {
+        if ([sublayer.name isEqualToString:@"Find overlay plane"])
+            planeFrames.append(sublayer.frame);
+        else if ([sublayer.name isEqualToString:@"Find overlay dim"] || ([sublayer.name isEqualToString:@"Find overlay tile"] && sublayer.contents && !isPaintedTile(sublayer)))
+            dimFrames.append(sublayer.frame);
+    }
+    return std::ranges::any_of(planeFrames, [&](auto& planeFrame) {
+        return std::ranges::any_of(dimFrames, [&](auto& dimFrame) {
+            auto overlap { CGRectIntersection(planeFrame, dimFrame) };
+            return !CGRectIsNull(overlap) && CGRectGetWidth(overlap) > 0.01 && CGRectGetHeight(overlap) > 0.01;
+        });
+    });
 }
 
 static FindOverlayLayerState findOverlayLayerState(CALayer *layer)
@@ -175,6 +197,7 @@ static FindOverlayLayerState findOverlayLayerState(CALayer *layer)
         .opacityAnimation = opacityAnimation(layer),
     };
     addPaintedTiles(layer, state);
+    state.dimsPlaneTwice = dimsPlaneTwice(layer);
     return state;
 }
 

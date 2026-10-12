@@ -38,6 +38,7 @@
 #include <wtf/HashSet.h>
 #include <wtf/Markable.h>
 #include <wtf/MonotonicObjectIdentifier.h>
+#include <wtf/MonotonicTime.h>
 #include <wtf/ObjectIdentifier.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/RunLoop.h>
@@ -51,16 +52,20 @@ OBJC_CLASS WKFindOverlayLayer;
 
 namespace WebKit {
 
+struct FindOverlayDataGenerationType;
 struct FindOverlayRasterGenerationType;
 struct FindOverlayRasterResult;
+struct FindOverlayRootRectRounding;
 struct FindOverlayRootSnapshot;
 struct FindOverlaySurface;
+struct FindOverlayTileArea;
 struct FindOverlayTilePlane;
 struct FindOverlayTilePlaneIdentifierType;
 struct FindOverlayUpdateInputs;
 class RemoteLayerTreeDrawingAreaProxyMac;
 class WebFrameProxy;
 
+using FindOverlayDataGeneration = MonotonicObjectIdentifier<FindOverlayDataGenerationType>;
 using FindOverlayRasterGeneration = MonotonicObjectIdentifier<FindOverlayRasterGenerationType>;
 using FindOverlayTilePlaneIdentifier = ObjectIdentifier<FindOverlayTilePlaneIdentifierType>;
 
@@ -89,21 +94,37 @@ public:
         uint64_t tileLayers { 0 };
         uint64_t paintedTiles { 0 };
         uint64_t dimLayers { 0 };
+        uint64_t rootPlanes { 0 };
         uint64_t backingBytes { 0 };
         uint64_t rasterCount { 0 };
         uint64_t mappingPasses { 0 };
         uint64_t skippedUpdates { 0 };
         uint64_t layerQueriesUnderLock { 0 };
         float rasterScale { 0 };
+        uint64_t rootPlaneRasterCount { 0 };
+        uint64_t contentsUpdates { 0 };
+        uint64_t planePromotions { 0 };
+        uint64_t planeDemotions { 0 };
+        uint64_t incomingMainPlanes { 0 };
         uint64_t droppedRasterResults { 0 };
         uint64_t heldRasterResults { 0 };
     };
     void statisticsForTesting(CompletionHandler<void(Statistics&&)>&&);
     Vector<WebCore::FloatRect> holeRectsForTesting() const;
+    Vector<Vector<WebCore::FloatRect>> rootPlaneHoleRectsForTesting() const;
     void setHoldsRasterResultsForTesting(bool);
 
 private:
     using OriginCorrections = HashMap<WebCore::FrameIdentifier, std::optional<WebCore::FloatSize>>;
+
+    struct RootMotion {
+        WebCore::FloatPoint origin;
+        WebCore::FloatRect clipRect;
+        FindOverlayDataGeneration generation;
+        MonotonicTime lastMoveTime { -MonotonicTime::infinity() };
+        MonotonicTime lastSelfScrollTime { -MonotonicTime::infinity() };
+        bool isMoving { false };
+    };
 
     RetainPtr<CALayer> rootContentsLayer() const;
     void ensureContainerLayer();
@@ -118,11 +139,18 @@ private:
     RetainPtr<CALayer> hostedRootLayer(const WebFrameProxy&) const;
     std::optional<WebCore::FloatSize> originCorrection(WebFrameProxy& rootFrame, OriginCorrections&) const;
     std::optional<WebCore::FloatRect> clipRectForRoot(WebFrameProxy& rootFrame, CALayer *, CALayer *rootContentsLayer, const WebCore::FloatRect& visibleRect, OriginCorrections&) const;
-    Vector<WebCore::FloatRect> mapMatchRects(FindOverlayUpdateInputs&, const WebCore::FloatRect& matchSearchRect) const;
+    Vector<WebCore::FloatRect> mapMatchRects(FindOverlayUpdateInputs&, const WebCore::FloatRect& matchSearchRect, const FindOverlayTilePlane&) const;
+    void updateRootMotions(const FindOverlayUpdateInputs&);
+    void chooseRootPlanes(FindOverlayUpdateInputs&);
     void updateMainPlane(FindOverlayUpdateInputs&);
-    void updateTilePlane(FindOverlayTilePlane&, const FindOverlayUpdateInputs&, Vector<WebCore::FloatRect>&& matchRects);
+    void updateRootPlanes(const FindOverlayUpdateInputs&);
+    void updateRootPlane(FindOverlayTilePlane&, const WebCore::FloatPoint& rootOrigin, const FindOverlayRootRectRounding&, const FindOverlayUpdateInputs&);
+    void updateTilePlane(FindOverlayTilePlane&, FindOverlayTileArea&&, Vector<WebCore::FloatRect>&& matchRects);
     void updateTileLayer(FindOverlayTilePlane&, const WebCore::IntPoint& tileIndex);
+    void setLayerContents(CALayer *, id contents);
+    Vector<FindOverlayTilePlane*> planes() const;
     FindOverlayTilePlane* planeWithIdentifier(FindOverlayTilePlaneIdentifier);
+    bool canTakeSurfaceFromMainPlane(const FindOverlayTilePlane&, const WebCore::IntPoint& tileIndex) const;
     bool tileWaitsForRaster(const FindOverlayTilePlane&, const WebCore::IntPoint& tileIndex) const;
     bool tileNeedsRaster(const FindOverlayTilePlane&, const WebCore::IntPoint& tileIndex) const;
     bool canStartRaster(const FindOverlayTilePlane&, const WebCore::IntPoint& tileIndex) const;
@@ -132,7 +160,7 @@ private:
     void setNeedsRasterResultsUpdate();
     void updateRasterResults();
     void applyRasterResults();
-    void swapInIncomingMainPlaneIfReady();
+    void swapInIncomingPlanesIfReady();
     void updateTileSurfaceVolatility();
     void setTileSurfacesVolatile(bool);
     void removeTiles();
@@ -150,6 +178,10 @@ private:
     Vector<RetainPtr<CALayer>> m_dimLayers;
     std::unique_ptr<FindOverlayTilePlane> m_mainPlane;
     std::unique_ptr<FindOverlayTilePlane> m_incomingMainPlane;
+    Vector<std::unique_ptr<FindOverlayTilePlane>> m_rootPlanes;
+    Vector<std::unique_ptr<FindOverlayTilePlane>> m_incomingRootPlanes;
+    HashMap<WebCore::FrameIdentifier, RootMotion> m_rootMotions;
+    RunLoop::Timer m_rootMotionTimer;
     RunLoop::Timer m_rasterResultsTimer;
     std::unique_ptr<FindOverlayUpdateInputs> m_lastUpdateInputs;
     FindOverlayRasterGeneration m_rasterGeneration;

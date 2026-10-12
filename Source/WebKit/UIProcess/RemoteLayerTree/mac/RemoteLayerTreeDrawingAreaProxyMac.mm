@@ -1430,6 +1430,11 @@ Vector<WebCore::FloatRect> RemoteLayerTreeDrawingAreaProxyMac::findOverlayHoleRe
     return m_findOverlay->holeRectsForTesting();
 }
 
+Vector<Vector<WebCore::FloatRect>> RemoteLayerTreeDrawingAreaProxyMac::findOverlayRootPlaneHoleRectsForTesting() const
+{
+    return m_findOverlay->rootPlaneHoleRectsForTesting();
+}
+
 void RemoteLayerTreeDrawingAreaProxyMac::setFindOverlayHoldsRasterResultsForTesting(bool holdsRasterResults)
 {
     m_findOverlay->setHoldsRasterResultsForTesting(holdsRasterResults);
