@@ -136,6 +136,9 @@ class WebCore::IDBDatabaseInfo {
     String m_name
     uint64_t m_version
     uint64_t m_maxIndexID
+#if !defined(RC_REMOVE_SEC_ACCEL_4)
+    uint64_t m_maxObjectStoreID
+#endif
     HashMap<WebCore::IDBObjectStoreIdentifier, WebCore::IDBObjectStoreInfo> m_objectStoreMap
 }
 

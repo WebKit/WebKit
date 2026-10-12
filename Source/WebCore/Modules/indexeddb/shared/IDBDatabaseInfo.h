@@ -37,7 +37,11 @@ namespace WebCore {
 class IDBDatabaseInfo {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(IDBDatabaseInfo, WEBCORE_EXPORT);
 public:
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    WEBCORE_EXPORT explicit IDBDatabaseInfo(const String& name, uint64_t version, uint64_t maxIndexID, uint64_t maxObjectStoreID = 0, HashMap<IDBObjectStoreIdentifier, IDBObjectStoreInfo>&& objectStoreMap = { });
+#else
     WEBCORE_EXPORT explicit IDBDatabaseInfo(const String& name, uint64_t version, uint64_t maxIndexID, HashMap<IDBObjectStoreIdentifier, IDBObjectStoreInfo>&& objectStoreMap = { });
+#endif
     IDBDatabaseInfo() = default;
 
     enum IsolatedCopyTag { IsolatedCopy };
@@ -81,6 +85,9 @@ private:
     String m_name;
     uint64_t m_version { 0 };
     uint64_t m_maxIndexID { 0 };
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    uint64_t m_maxObjectStoreID { 0 };
+#endif
 
     HashMap<IDBObjectStoreIdentifier, IDBObjectStoreInfo> m_objectStoreMap;
 };

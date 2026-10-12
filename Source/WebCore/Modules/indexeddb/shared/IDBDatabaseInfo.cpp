@@ -33,10 +33,17 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(IDBDatabaseInfo);
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+IDBDatabaseInfo::IDBDatabaseInfo(const String& name, uint64_t version, uint64_t maxIndexID, uint64_t maxObjectStoreID, HashMap<IDBObjectStoreIdentifier, IDBObjectStoreInfo>&& objectStoreMap)
+#else
 IDBDatabaseInfo::IDBDatabaseInfo(const String& name, uint64_t version, uint64_t maxIndexID, HashMap<IDBObjectStoreIdentifier, IDBObjectStoreInfo>&& objectStoreMap)
+#endif
     : m_name(name)
     , m_version(version)
     , m_maxIndexID(maxIndexID)
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    , m_maxObjectStoreID(maxObjectStoreID)
+#endif
     , m_objectStoreMap(WTF::move(objectStoreMap))
 {
 }
@@ -45,6 +52,9 @@ IDBDatabaseInfo::IDBDatabaseInfo(const IDBDatabaseInfo& other, IsolatedCopyTag)
     : m_name(other.m_name.isolatedCopy())
     , m_version(other.m_version)
     , m_maxIndexID(other.m_maxIndexID)
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    , m_maxObjectStoreID(other.m_maxObjectStoreID)
+#endif
 {
     for (const auto& entry : other.m_objectStoreMap)
         m_objectStoreMap.set(entry.key, entry.value.isolatedCopy());
@@ -67,6 +77,9 @@ bool IDBDatabaseInfo::hasObjectStore(const String& name) const
 
 IDBObjectStoreInfo IDBDatabaseInfo::createNewObjectStore(const String& name, std::optional<IDBKeyPath>&& keyPath, bool autoIncrement)
 {
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    IDBObjectStoreInfo info(IDBObjectStoreIdentifier { ++m_maxObjectStoreID }, name, WTF::move(keyPath), autoIncrement);
+#else
     // ObjectIdentifier generation begins anew from 1 each time the program is restarted. But the IDBObjectStores
     // held in m_objectStoreMap and their identifiers are perisisted to disk. So we must ensure that newly created
     // identifiers do not conflict with identifiers for pre-existing IDBObjectStores loaded from disk.
@@ -75,6 +88,8 @@ IDBObjectStoreInfo IDBDatabaseInfo::createNewObjectStore(const String& name, std
         objectStoreIdentifier = IDBObjectStoreIdentifier::generate();
 
     IDBObjectStoreInfo info(objectStoreIdentifier, name, WTF::move(keyPath), autoIncrement);
+#endif
+
     m_objectStoreMap.set(info.identifier(), info);
     return info;
 }
@@ -82,6 +97,12 @@ IDBObjectStoreInfo IDBDatabaseInfo::createNewObjectStore(const String& name, std
 void IDBDatabaseInfo::addExistingObjectStore(const IDBObjectStoreInfo& info)
 {
     ASSERT(!m_objectStoreMap.contains(info.identifier()));
+
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    if (info.identifier().toUInt64() > m_maxObjectStoreID)
+        m_maxObjectStoreID = info.identifier().toUInt64();
+#endif
+
     m_objectStoreMap.set(info.identifier(), info);
 }
 
