@@ -1,0 +1,9 @@
+This tests that an aria-owns relation whose target is inside canvas fallback content does not destroy the owner's renderer while the accessibility code is still holding it.
+
+PASS: typeof accessibilityController.accessibleElementById('target').childrenCount === 'number'
+PASS: did not crash.
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
