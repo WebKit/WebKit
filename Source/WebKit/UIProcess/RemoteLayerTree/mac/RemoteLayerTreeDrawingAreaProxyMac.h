@@ -69,6 +69,7 @@ public:
 
     void findOverlayStatisticsForTesting(CompletionHandler<void(RemoteLayerTreeFindOverlay::Statistics&&)>&&);
     Vector<WebCore::FloatRect> findOverlayHoleRectsForTesting() const;
+    Vector<Vector<WebCore::FloatRect>> findOverlayRootPlaneHoleRectsForTesting() const;
     void setFindOverlayHoldsRasterResultsForTesting(bool);
 
 private:

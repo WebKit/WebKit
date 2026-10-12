@@ -827,12 +827,18 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
                 @"tileLayers": @(statistics.tileLayers),
                 @"paintedTiles": @(statistics.paintedTiles),
                 @"dimmingLayers": @(statistics.dimmingLayers),
+                @"rootPlanes": @(statistics.rootPlanes),
                 @"backingBytes": @(statistics.backingBytes),
                 @"rasterCount": @(statistics.rasterCount),
                 @"mappingPasses": @(statistics.mappingPasses),
                 @"skippedUpdates": @(statistics.skippedUpdates),
                 @"layerQueriesUnderLock": @(statistics.layerQueriesUnderLock),
                 @"rasterScale": @(statistics.rasterScale),
+                @"rootPlaneRasterCount": @(statistics.rootPlaneRasterCount),
+                @"contentsUpdates": @(statistics.contentsUpdates),
+                @"planePromotions": @(statistics.planePromotions),
+                @"planeDemotions": @(statistics.planeDemotions),
+                @"incomingMainPlanes": @(statistics.incomingMainPlanes),
                 @"droppedRasterResults": @(statistics.droppedRasterResults),
                 @"heldRasterResults": @(statistics.heldRasterResults),
             });
@@ -858,6 +864,21 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
     if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxyMac>(_page->drawingArea())) {
         for (auto& rect : drawingArea->findOverlayHoleRectsForTesting())
             [result addObject:[NSValue valueWithRect:rect]];
+    }
+#endif
+    return result.autorelease();
+}
+
+- (NSArray<NSArray<NSValue *> *> *)_findOverlayRootPlaneHoleRectsForTesting
+{
+    RetainPtr result { adoptNS([[NSMutableArray alloc] init]) };
+#if PLATFORM(MAC)
+    if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxyMac>(_page->drawingArea())) {
+        for (auto& planeRects : drawingArea->findOverlayRootPlaneHoleRectsForTesting()) {
+            [result addObject:createNSArray(planeRects, [](auto& rect) {
+                return [NSValue valueWithRect:rect];
+            }).get()];
+        }
     }
 #endif
     return result.autorelease();

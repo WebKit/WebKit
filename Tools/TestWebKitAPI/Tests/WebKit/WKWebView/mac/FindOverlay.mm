@@ -150,17 +150,20 @@ protected:
 
     using RGB = std::array<int, 3>;
 
+    // Without waiting for the window server to render, a capture is quick enough to sample the window while commits keep coming.
+    enum class WaitsForWindowRendering : bool { No, Yes };
+
     static constexpr Seconds captureTimeout { 2_s };
 
     class WindowCapture {
         WTF_MAKE_NONCOPYABLE(WindowCapture);
     public:
-        explicit WindowCapture(TestWKWebView *webView, MonotonicTime deadline = MonotonicTime::now() + captureTimeout)
+        explicit WindowCapture(TestWKWebView *webView, WaitsForWindowRendering waitsForWindowRendering = WaitsForWindowRendering::Yes, MonotonicTime deadline = MonotonicTime::now() + captureTimeout)
             : m_webView(webView)
             , m_scale([[webView window] backingScaleFactor])
             , m_windowHeight(NSHeight([[webView window] frame]))
         {
-            if (RetainPtr image { windowSnapshot(webView, deadline) })
+            if (RetainPtr image { windowSnapshot(webView, waitsForWindowRendering, deadline) })
                 m_reader = makeUnique<CGImagePixelReader>(image);
         }
 
@@ -418,14 +421,15 @@ protected:
         return CGImagePixelReader { center }.isTransparentBlack(0, 0);
     }
 
-    static RetainPtr<CGImageRef> windowSnapshot(TestWKWebView *webView, MonotonicTime deadline = MonotonicTime::now() + captureTimeout)
+    static RetainPtr<CGImageRef> windowSnapshot(TestWKWebView *webView, WaitsForWindowRendering waitsForWindowRendering = WaitsForWindowRendering::Yes, MonotonicTime deadline = MonotonicTime::now() + captureTimeout)
     {
         NSWindow *window { [webView window] };
         CGFloat scale { [window backingScaleFactor] };
         RetainPtr<CGImageRef> image;
         // The first capture of a new window can be larger than the window, and an undrawn window is transparent.
         bool didCapture { waitUntil(deadline, [&] {
-            [webView waitForWindowRendering];
+            if (waitsForWindowRendering == WaitsForWindowRendering::Yes)
+                [webView waitForWindowRendering];
             RetainPtr snapshot { adoptNS([webView _windowSnapshotInRect:CGRectNull withOptions:kCGWindowImageBoundsIgnoreFraming]) };
             image = [snapshot CGImageForProposedRect:nil context:nil hints:nil];
             return image
@@ -436,9 +440,9 @@ protected:
         return didCapture ? image : nullptr;
     }
 
-    static Vector<int> windowRedValues(TestWKWebView *webView, const Vector<CGPoint>& pointsInView)
+    static Vector<int> windowRedValues(TestWKWebView *webView, const Vector<CGPoint>& pointsInView, WaitsForWindowRendering waitsForWindowRendering = WaitsForWindowRendering::Yes)
     {
-        WindowCapture capture { webView };
+        WindowCapture capture { webView, waitsForWindowRendering };
         if (!capture)
             return { };
         return WTF::map(pointsInView, [&](CGPoint pointInView) {
@@ -459,7 +463,7 @@ protected:
         Vector<RGB> previousColors;
         auto deadline { MonotonicTime::now() + 10_s };
         EXPECT_TRUE(waitUntil(deadline, [&] {
-            WindowCapture capture { webView, deadline };
+            WindowCapture capture { webView, WaitsForWindowRendering::Yes, deadline };
             if (!capture || !showsExpectedState(capture)) {
                 colors = { };
                 return false;
@@ -485,7 +489,7 @@ protected:
         Vector<RGB> previousColors;
         auto deadline { MonotonicTime::now() + 10_s };
         EXPECT_TRUE(waitUntil(deadline, [&] {
-            WindowCapture capture { webView, deadline };
+            WindowCapture capture { webView, WaitsForWindowRendering::Yes, deadline };
             if (!capture || !showsExpectedState(capture)) {
                 colors = { };
                 return false;
@@ -558,22 +562,33 @@ protected:
         uint64_t tileLayers { 0 };
         uint64_t paintedTiles { 0 };
         uint64_t dimmingLayers { 0 };
+        uint64_t rootPlanes { 0 };
         uint64_t backingBytes { 0 };
         uint64_t rasterCount { 0 };
         uint64_t mappingPasses { 0 };
         uint64_t skippedUpdates { 0 };
         uint64_t layerQueriesUnderLock { 0 };
         double rasterScale { 0 };
+        uint64_t rootPlaneRasterCount { 0 };
+        uint64_t contentsUpdates { 0 };
+        uint64_t planePromotions { 0 };
+        uint64_t planeDemotions { 0 };
+        uint64_t incomingMainPlanes { 0 };
         uint64_t droppedRasterResults { 0 };
         uint64_t heldRasterResults { 0 };
+        uint64_t receivedFindOverlayDataCount { 0 };
 
         uint64_t updatesUnderLock() const { return mappingPasses + skippedUpdates; }
+        uint64_t mainPlaneRasterCount() const { return rasterCount - rootPlaneRasterCount; }
     };
 
-    static OverlayStatistics findOverlayStatistics(TestWKWebView *webView)
+    static OverlayStatistics findOverlayStatistics(TestWKWebView *webView, std::optional<uint64_t> receivedCountRootFrameID = std::nullopt)
     {
         auto result { Box<RetainPtr<NSDictionary<NSString *, NSNumber *>>>::create() };
-        [webView _findOverlayStatisticsForTesting:makeBlockPtr([result](NSDictionary<NSString *, NSNumber *> *statistics) {
+        auto receivedCount { Box<uint64_t>::create(0) };
+        [webView _findOverlayStatisticsForTesting:makeBlockPtr([result, receivedCount, webView = RetainPtr { webView }, receivedCountRootFrameID](NSDictionary<NSString *, NSNumber *> *statistics) {
+            if (receivedCountRootFrameID)
+                *receivedCount = receivedFindOverlayDataCount(webView, *receivedCountRootFrameID);
             *result = statistics;
         }).get()];
         EXPECT_TRUE(Util::waitFor([&] {
@@ -587,15 +602,79 @@ protected:
             .tileLayers = count(@"tileLayers"),
             .paintedTiles = count(@"paintedTiles"),
             .dimmingLayers = count(@"dimmingLayers"),
+            .rootPlanes = count(@"rootPlanes"),
             .backingBytes = count(@"backingBytes"),
             .rasterCount = count(@"rasterCount"),
             .mappingPasses = count(@"mappingPasses"),
             .skippedUpdates = count(@"skippedUpdates"),
             .layerQueriesUnderLock = count(@"layerQueriesUnderLock"),
             .rasterScale = [statistics[@"rasterScale"] doubleValue],
+            .rootPlaneRasterCount = count(@"rootPlaneRasterCount"),
+            .contentsUpdates = count(@"contentsUpdates"),
+            .planePromotions = count(@"planePromotions"),
+            .planeDemotions = count(@"planeDemotions"),
+            .incomingMainPlanes = count(@"incomingMainPlanes"),
             .droppedRasterResults = count(@"droppedRasterResults"),
             .heldRasterResults = count(@"heldRasterResults"),
+            .receivedFindOverlayDataCount = *receivedCount,
         };
+    }
+
+    static OverlayStatistics waitForFindOverlayStatistics(TestWKWebView *webView, NOESCAPE const Function<bool(const OverlayStatistics&)>& predicate)
+    {
+        OverlayStatistics statistics;
+        EXPECT_TRUE(Util::waitFor([&] {
+            statistics = findOverlayStatistics(webView);
+            return predicate(statistics);
+        }));
+        return statistics;
+    }
+
+    static constexpr auto selfScrollingScript { "<script>"
+        "window.scrollStepCount = 0;"
+        "window.isScrolling = false;"
+        "function scrollStep() {"
+        "    if (!window.isScrolling)"
+        "        return;"
+        "    document.scrollingElement.scrollTop += 2;"
+        "    ++window.scrollStepCount;"
+        "    requestAnimationFrame(scrollStep);"
+        "}"
+        "function startScrolling() {"
+        "    window.isScrolling = true;"
+        "    requestAnimationFrame(scrollStep);"
+        "}"
+        "function stopScrolling() {"
+        "    window.isScrolling = false;"
+        "}"
+        "</script>"_s };
+
+    static void startSelfScrolling(TestWKWebView *webView, WKFrameInfo *frame)
+    {
+        [webView objectByEvaluatingJavaScript:@"startScrolling(); true" inFrame:frame];
+    }
+
+    static void stopSelfScrolling(TestWKWebView *webView, WKFrameInfo *frame)
+    {
+        [webView objectByEvaluatingJavaScript:@"stopScrolling(); true" inFrame:frame];
+    }
+
+    static unsigned selfScrollStepCount(TestWKWebView *webView, WKFrameInfo *frame)
+    {
+        return [[webView objectByEvaluatingJavaScript:@"window.scrollStepCount" inFrame:frame] unsignedIntValue];
+    }
+
+    static NSUInteger findOverlayPlaneLayerCount(TestWKWebView *webView)
+    {
+        @autoreleasepool {
+            RetainPtr containerLayer { findOverlayContainerLayer(webView) };
+            NSUInteger count { 0 };
+            for (CALayer *sublayer in [containerLayer sublayers]) {
+                if ([sublayer.name isEqualToString:@"Find overlay plane"])
+                    ++count;
+            }
+            return count;
+        }
     }
 
     static OverlayStatistics settledFindOverlayStatistics(TestWKWebView *webView)
@@ -3115,6 +3194,605 @@ TEST_P(FindOverlay, FastScrollNeverUndims)
         for (size_t i = 0; i < dimPoints.size(); ++i)
             EXPECT_NEAR(values[i], dimOverWhite, 4) << "at (" << dimPoints[i].x << ", " << dimPoints[i].y << ")";
     }
+}
+
+TEST_P(FindOverlay, SelfScrollingFrameHolesAtRestMatchWithoutSiteIsolation)
+{
+    // At finalScrollPosition, the frame's top edge cuts the matches of the third row.
+    static constexpr CGRect cutRectInView { { 104, 136 }, { 300, 40 } };
+    static constexpr CGFloat finalScrollPosition { 118 };
+    MatchGrid childGrid { .origin = { 20, 20 }, .columns = 3, .rows = 50, .cellSize = { 120, 40 }, .font = "16px Menlo"_s, .token = "qx"_s };
+    FrameSpec root {
+        .body = makeString(matchStyle, "<p style='left: 600px; top: 40px'>qx</p>"_s),
+        .children = { {
+            .host = "b.com"_s,
+            .body = gridPageMarkup({ childGrid }, selfScrollingScript),
+            .iframeAttributes = "style='position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none'"_s,
+        } },
+    };
+
+    struct Capture {
+        String holeRects;
+        Vector<RGB> colors;
+    };
+    auto captureAtRest { [&root](SiteIsolation siteIsolation, const Capture* reference) {
+        RetainPtr configuration { configurationWithFindOverlayInUIProcess(true) };
+        setFeatureEnabled(configuration, @"SiteIsolationEnabled", siteIsolation == SiteIsolation::On);
+        FindTestPage page { root, siteIsolation, configuration };
+        TestWKWebView *webView { page.webView() };
+        RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+        [webView _setFindDelegate:findDelegate];
+        [webView _setOverrideDeviceScaleFactor:2];
+        [webView waitForNextPresentationUpdate];
+        EXPECT_EQ(hasOwnProcess(webView, { 0 }), siteIsolation == SiteIsolation::On);
+        RetainPtr childFrame { frameInfo(webView, { 0 }) };
+
+        [webView _findString:@"qx" options:overlayFindOptions maxCount:everyMatch];
+        EXPECT_TRUE(waitForFindCallbacks(findDelegate, 1));
+        EXPECT_EQ([findDelegate matchCount], 151u);
+        settledFindOverlayStatistics(webView);
+
+        startSelfScrolling(webView, childFrame);
+        EXPECT_TRUE(Util::waitFor([&] {
+            return selfScrollStepCount(webView, childFrame) >= 30;
+        }));
+        if (siteIsolation == SiteIsolation::On) {
+            auto moving { waitForFindOverlayStatistics(webView, [](auto& statistics) {
+                return statistics.rootPlanes == 1;
+            }) };
+            EXPECT_EQ(moving.rootPlanes, 1u);
+        }
+        stopSelfScrolling(webView, childFrame);
+        [webView objectByEvaluatingJavaScript:[NSString stringWithFormat:@"document.scrollingElement.scrollTop = %f; true", finalScrollPosition] inFrame:childFrame];
+        EXPECT_EQ(scrollY(webView, { 0 }), finalScrollPosition);
+
+        auto atRest { waitForFindOverlayStatistics(webView, [](auto& statistics) {
+            return !statistics.rootPlanes;
+        }) };
+        EXPECT_EQ(atRest.rootPlanes, 0u);
+        EXPECT_EQ(atRest.planePromotions, siteIsolation == SiteIsolation::On ? atRest.planeDemotions : 0u);
+        CGRect cutMatchRect { textRectInView(webView, { 0 }, @"qx", 6) };
+        EXPECT_LT(CGRectGetMinY(cutMatchRect), 150);
+        EXPECT_GT(CGRectGetMaxY(cutMatchRect), 150);
+
+        Capture capture;
+        if (reference) {
+            EXPECT_TRUE(Util::waitFor([&] {
+                return findOverlayHoleRects(webView) == reference->holeRects;
+            }));
+        }
+        [webView waitForNextPresentationUpdate];
+        capture.holeRects = findOverlayHoleRects(webView);
+        capture.colors = stableDevicePixelColors(webView, cutRectInView, [&](auto& windowCapture) {
+            int dimValue { windowCapture.red(mainDimPoint) };
+            return dimValue >= dimOverWhite - 4 && dimValue <= dimOverWhite + 4 && windowCapture.maximumRed(CGRectMake(CGRectGetMinX(cutMatchRect) + 1, 151, CGRectGetWidth(cutMatchRect) - 2, CGRectGetMaxY(cutMatchRect) - 152)) >= 250;
+        });
+        return capture;
+    } };
+
+    auto reference { captureAtRest(SiteIsolation::Off, nullptr) };
+    EXPECT_FALSE(reference.holeRects.isEmpty());
+    ASSERT_FALSE(reference.colors.isEmpty());
+    if (GetParam() == SiteIsolation::Off)
+        return;
+
+    auto capture { captureAtRest(SiteIsolation::On, &reference) };
+    EXPECT_WK_STREQ(reference.holeRects, capture.holeRects);
+    ASSERT_EQ(capture.colors.size(), reference.colors.size());
+    int largestDifference { 0 };
+    for (size_t i = 0; i < reference.colors.size(); ++i) {
+        for (size_t channel = 0; channel < 3; ++channel)
+            largestDifference = std::max(largestDifference, std::abs(capture.colors[i][channel] - reference.colors[i][channel]));
+    }
+    EXPECT_LE(largestDifference, 2);
+}
+
+class FindOverlayWithSiteIsolation : public FindOverlay { };
+
+INSTANTIATE_TEST_SUITE_P(FindInPage, FindOverlayWithSiteIsolation, testing::Values(SiteIsolation::On), [](auto&) {
+    return std::string { "SiteIsolation" };
+});
+
+TEST_P(FindOverlayWithSiteIsolation, SelfScrollingCrossSiteFrameMovesPlane)
+{
+    static constexpr CGFloat deviceScale { 2 };
+    static constexpr CGSize childFrameSize { 400, 300 };
+    static constexpr CGSize planeTileSize { 512 / deviceScale, 256 / deviceScale };
+    MatchGrid childGrid { .origin = { 20, 20 }, .columns = 2, .rows = 60, .cellSize = { 200, 48 }, .font = "8px Menlo"_s, .token = "qx"_s };
+    FrameSpec root {
+        .body = makeString(matchStyle, "<p style='left: 20px; top: 20px'>qx</p><p style='left: 600px; top: 500px'>qx</p>"_s),
+        .children = { {
+            .host = "b.com"_s,
+            .body = gridPageMarkup({ childGrid }, selfScrollingScript),
+            .iframeAttributes = "style='position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none'"_s,
+        } },
+    };
+    loadPage(root, findOverlayConfiguration());
+    [webView _setOverrideDeviceScaleFactor:deviceScale];
+    [webView waitForNextPresentationUpdate];
+    ASSERT_TRUE(hasOwnProcess(webView, { 0 }));
+    RetainPtr childFrame { frameInfo(webView, { 0 }) };
+    // Each match is about 9.6 points wide, so the overlay rounds each hole out to whole points.
+    CGRect firstChildMatchRect { textRectInView(webView, { 0 }, @"qx", 0) };
+    EXPECT_NE(CGRectGetWidth(firstChildMatchRect), std::round(CGRectGetWidth(firstChildMatchRect)));
+
+    [webView _findString:@"qx" options:overlayFindOptions maxCount:everyMatch];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    EXPECT_EQ([findDelegate matchCount], 122u);
+    auto beforeScrolling { settledFindOverlayStatistics(webView) };
+    EXPECT_EQ(beforeScrolling.rootPlanes, 0u);
+    CGRect childFrameRect { { 100, 150 }, childFrameSize };
+    Vector<CGSize> holeSizes;
+    for (NSValue *value in [webView _findOverlayHoleRectsForTesting]) {
+        CGRect rect { [value rectValue] };
+        if (CGRectContainsRect(CGRectInset(childFrameRect, 1, 1), rect) && !holeSizes.containsIf([&](auto& size) { return CGSizeEqualToSize(size, rect.size); }))
+            holeSizes.append(rect.size);
+    }
+    ASSERT_FALSE(holeSizes.isEmpty());
+
+    startSelfScrolling(webView, childFrame);
+    auto firstPromotion { waitForFindOverlayStatistics(webView, [](auto& statistics) {
+        return statistics.rootPlanes == 1;
+    }) };
+    NSArray<NSArray<NSValue *> *> *planeHoleRects { [webView _findOverlayRootPlaneHoleRectsForTesting] };
+    EXPECT_EQ(firstPromotion.rootPlanes, 1u);
+    EXPECT_EQ(planeHoleRects.count, 1u);
+    EXPECT_GT([planeHoleRects.firstObject count], 0u);
+    for (NSValue *value in planeHoleRects.firstObject) {
+        CGRect rect { [value rectValue] };
+        EXPECT_TRUE(CGRectEqualToRect(rect, CGRectIntegral(rect))) << "plane hole at (" << rect.origin.x << ", " << rect.origin.y << ", " << rect.size.width << ", " << rect.size.height << ")";
+        bool hasMainPlaneHoleSize { holeSizes.containsIf([&](auto& size) {
+            return CGSizeEqualToSize(size, rect.size);
+        }) };
+        EXPECT_TRUE(hasMainPlaneHoleSize) << "plane hole of size " << rect.size.width << " x " << rect.size.height;
+    }
+    unsigned columnCount { static_cast<unsigned>(std::ceil(childFrameSize.width / planeTileSize.width)) };
+    auto lastPlaneRow { [](double scrollPosition) {
+        return static_cast<unsigned>(std::floor((childFrameSize.height + scrollPosition - 0.001) / planeTileSize.height));
+    } };
+
+    // On a busy machine, the planes can change during a measurement, and a change of planes paints main plane tiles.
+    bool didMeasure { false };
+    for (unsigned attempt = 0; attempt < 5 && !didMeasure; ++attempt) {
+        auto promoted { waitForFindOverlayStatistics(webView, [](auto& statistics) {
+            return statistics.rootPlanes == 1;
+        }) };
+        if (promoted.rootPlanes != 1)
+            break;
+
+        double startScrollPosition { scrollY(webView, { 0 }) };
+        unsigned startScrollStepCount { selfScrollStepCount(webView, childFrame) };
+        auto start { findOverlayStatistics(webView) };
+        EXPECT_TRUE(Util::waitFor([&] {
+            return selfScrollStepCount(webView, childFrame) >= startScrollStepCount + 60;
+        }));
+        auto end { findOverlayStatistics(webView) };
+        unsigned scrollStepCount { selfScrollStepCount(webView, childFrame) - startScrollStepCount };
+        double endScrollPosition { scrollY(webView, { 0 }) };
+        if (start.rootPlanes != 1 || end.rootPlanes != 1 || end.planePromotions != start.planePromotions || end.planeDemotions != start.planeDemotions || end.incomingMainPlanes != start.incomingMainPlanes)
+            continue;
+
+        didMeasure = true;
+        EXPECT_EQ(end.mappingPasses, start.mappingPasses);
+        EXPECT_EQ(end.mainPlaneRasterCount(), start.mainPlaneRasterCount());
+        EXPECT_LE(end.contentsUpdates - start.contentsUpdates, (15 * scrollStepCount + 59) / 60) << "over " << scrollStepCount << " scroll steps";
+        EXPECT_LE(end.rootPlaneRasterCount - start.rootPlaneRasterCount, columnCount * (lastPlaneRow(endScrollPosition) - lastPlaneRow(startScrollPosition)));
+    }
+    stopSelfScrolling(webView, childFrame);
+    EXPECT_TRUE(didMeasure);
+
+    auto end { findOverlayStatistics(webView) };
+    EXPECT_GT(end.rootPlaneRasterCount, beforeScrolling.rootPlaneRasterCount);
+}
+
+TEST_P(FindOverlayWithSiteIsolation, ChatLogAppendRasterizesOnePlaneTile)
+{
+    // Each line starts with a match whose ring meets only one plane tile.
+    static constexpr CGFloat deviceScale { 2 };
+    static constexpr auto countFindOptions { static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsShowOverlay) };
+    StringBuilder childBody;
+    childBody.append("<style>body { margin: 0; background: white; font: 11px/32px Menlo } div { height: 32px; padding-left: 20px }</style>"_s);
+    for (unsigned i = 0; i < 20; ++i)
+        childBody.append("<div>qx line "_s, i, "</div>"_s);
+    childBody.append("<script>"
+        "let isKeepingToEnd = false;"
+        "let offset = 0;"
+        "function keepToEnd() {"
+        "    if (!isKeepingToEnd)"
+        "        return;"
+        "    offset = 1 - offset;"
+        "    document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight - innerHeight - offset;"
+        "    requestAnimationFrame(keepToEnd);"
+        "}"
+        "function appendLine() {"
+        "    const line = document.createElement('div');"
+        "    line.textContent = 'q' + 'x line ' + document.querySelectorAll('div').length;"
+        "    document.body.appendChild(line);"
+        "}"
+        "</script>"_s);
+    FrameSpec root {
+        .body = makeString(matchStyle, "<p style='left: 600px; top: 40px'>qx</p>"_s),
+        .children = { {
+            .host = "b.com"_s,
+            .body = childBody.toString(),
+            .iframeAttributes = "style='position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none'"_s,
+        } },
+    };
+    loadPage(root, findOverlayConfiguration());
+    [webView _setOverrideDeviceScaleFactor:deviceScale];
+    [webView waitForNextPresentationUpdate];
+    ASSERT_TRUE(hasOwnProcess(webView, { 0 }));
+    RetainPtr childFrame { frameInfo(webView, { 0 }) };
+    uint64_t childFrameID { frameIdentifier(webView, { 0 }) };
+
+    [webView _findString:@"qx" options:overlayFindOptions maxCount:everyMatch];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    EXPECT_EQ([findDelegate matchCount], 21u);
+    settledFindOverlayStatistics(webView);
+    [webView objectByEvaluatingJavaScript:@"isKeepingToEnd = true; requestAnimationFrame(keepToEnd); true" inFrame:childFrame];
+
+    // On a busy machine, the planes can change during a measurement, and a change of planes paints main plane tiles.
+    bool didMeasure { false };
+    unsigned lineCount { 20 };
+    NSUInteger countCallbackCount { 0 };
+    for (unsigned attempt = 0; attempt < 5 && !didMeasure; ++attempt) {
+        auto promoted { waitForFindOverlayStatistics(webView, [](auto& statistics) {
+            return statistics.rootPlanes == 1;
+        }) };
+        if (promoted.rootPlanes != 1)
+            break;
+
+        auto start { findOverlayStatistics(webView, childFrameID) };
+        [webView objectByEvaluatingJavaScript:@"appendLine(); true" inFrame:childFrame];
+        ++lineCount;
+        [webView _countStringMatches:@"qx" options:countFindOptions maxCount:everyMatch];
+        EXPECT_TRUE(Util::waitFor([&] {
+            return [findDelegate countCallbackCount] > countCallbackCount;
+        }));
+        countCallbackCount = [findDelegate countCallbackCount];
+        EXPECT_EQ([findDelegate countedMatchCount], lineCount + 1);
+        EXPECT_TRUE(Util::waitFor([&] {
+            return receivedFindOverlayDataCount(webView, childFrameID) > start.receivedFindOverlayDataCount;
+        }));
+        EXPECT_TRUE(Util::waitFor([&] {
+            return WindowCapture { webView }.showsHole(textRectInView(webView, { 0 }, @"qx", lineCount - 1));
+        }));
+        auto end { findOverlayStatistics(webView, childFrameID) };
+        if (start.rootPlanes != 1 || end.rootPlanes != 1 || end.planePromotions != start.planePromotions || end.planeDemotions != start.planeDemotions || end.incomingMainPlanes != start.incomingMainPlanes)
+            continue;
+
+        didMeasure = true;
+        EXPECT_EQ(end.mainPlaneRasterCount(), start.mainPlaneRasterCount());
+        EXPECT_GE(end.rootPlaneRasterCount - start.rootPlaneRasterCount, 1u);
+        EXPECT_LE(end.rootPlaneRasterCount - start.rootPlaneRasterCount, 2u);
+    }
+    [webView objectByEvaluatingJavaScript:@"isKeepingToEnd = false; true" inFrame:childFrame];
+    EXPECT_TRUE(didMeasure);
+}
+
+TEST_P(FindOverlayWithSiteIsolation, MainFrameScrollKeepsPlaneOverItsFrame)
+{
+    // The main plane's coverage clips the tall child frame's plane, so a main frame scroll gives the plane another clip rect.
+    static constexpr CGRect childFrameRect { { 100, 100 }, { 600, 1500 } };
+    MatchGrid childGrid { .origin = { 50, 20 }, .columns = 4, .rows = 150, .cellSize = { 100, 60 }, .font = "16px Menlo"_s, .token = "qx"_s };
+    FrameSpec root {
+        .body = makeString(matchStyle, "<p style='left: 760px; top: 40px'>qx</p><div style='position: absolute; top: 0; width: 1px; height: 4000px'></div>"_s),
+        .children = { {
+            .host = "b.com"_s,
+            .body = gridPageMarkup({ childGrid }, selfScrollingScript),
+            .iframeAttributes = "style='position: absolute; left: 100px; top: 100px; width: 600px; height: 1500px; border: none'"_s,
+        } },
+    };
+    loadPage(root, findOverlayConfiguration());
+    [webView _setOverrideDeviceScaleFactor:2];
+    [webView waitForNextPresentationUpdate];
+    ASSERT_TRUE(hasOwnProcess(webView, { 0 }));
+    RetainPtr childFrame { frameInfo(webView, { 0 }) };
+
+    [webView _findString:@"qx" options:overlayFindOptions maxCount:everyMatch];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    EXPECT_EQ([findDelegate matchCount], 601u);
+    settledFindOverlayStatistics(webView);
+
+    Vector<CGFloat> columnPositions;
+    for (NSValue *value in [webView _findOverlayHoleRectsForTesting]) {
+        CGRect rect { [value rectValue] };
+        if (CGRectContainsRect(childFrameRect, rect) && !columnPositions.contains(CGRectGetMinX(rect)))
+            columnPositions.append(CGRectGetMinX(rect));
+    }
+    EXPECT_EQ(columnPositions.size(), 4u);
+
+    startSelfScrolling(webView, childFrame);
+    auto promoted { waitForFindOverlayStatistics(webView, [](auto& statistics) {
+        return statistics.rootPlanes == 1;
+    }) };
+    ASSERT_EQ(promoted.rootPlanes, 1u);
+
+    [webView objectByEvaluatingJavaScript:@"scrollTo(0, 256); true"];
+    size_t sampleCount { 0 };
+    size_t misplacedSampleCount { 0 };
+    CGFloat misplacedHolePosition { 0 };
+    for (unsigned i = 0; i < 100; ++i) {
+        [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.002]];
+        bool isMisplaced { false };
+        for (NSArray<NSValue *> *planeHoleRects in [webView _findOverlayRootPlaneHoleRectsForTesting]) {
+            for (NSValue *value in planeHoleRects) {
+                if (!columnPositions.contains(CGRectGetMinX([value rectValue]))) {
+                    isMisplaced = true;
+                    misplacedHolePosition = CGRectGetMinX([value rectValue]);
+                }
+            }
+        }
+        ++sampleCount;
+        if (isMisplaced)
+            ++misplacedSampleCount;
+    }
+    auto afterScroll { findOverlayStatistics(webView) };
+    stopSelfScrolling(webView, childFrame);
+
+    EXPECT_GT(afterScroll.planePromotions, promoted.planePromotions);
+    EXPECT_EQ(misplacedSampleCount, 0u) << "of " << sampleCount << " samples; a hole of the plane was at x = " << misplacedHolePosition;
+}
+
+TEST_P(FindOverlayWithSiteIsolation, PlaneBeingReplacedFollowsItsFrame)
+{
+    // With raster results held, a main frame scroll that gives the frame's plane another clip rect leaves the old plane on screen.
+    static constexpr CGRect childFrameRect { { 100, 100 }, { 600, 1500 } };
+    static constexpr CGFloat rowHeight { 60 };
+    MatchGrid childGrid { .origin = { 50, 20 }, .columns = 4, .rows = 150, .cellSize = { 100, rowHeight }, .font = "16px Menlo"_s, .token = "qx"_s };
+    FrameSpec root {
+        .body = makeString(matchStyle, "<p style='left: 760px; top: 40px'>qx</p><div style='position: absolute; top: 0; width: 1px; height: 4000px'></div>"_s),
+        .children = { {
+            .host = "b.com"_s,
+            .body = gridPageMarkup({ childGrid }, selfScrollingScript),
+            .iframeAttributes = "style='position: absolute; left: 100px; top: 100px; width: 600px; height: 1500px; border: none'"_s,
+        } },
+    };
+    loadPage(root, findOverlayConfiguration());
+    [webView _setOverrideDeviceScaleFactor:2];
+    [webView waitForNextPresentationUpdate];
+    ASSERT_TRUE(hasOwnProcess(webView, { 0 }));
+    RetainPtr childFrame { frameInfo(webView, { 0 }) };
+
+    [webView _findString:@"qx" options:overlayFindOptions maxCount:everyMatch];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    settledFindOverlayStatistics(webView);
+
+    auto offsetInRow { [](CGRect holeRect, double scrollPosition) {
+        double offset { std::fmod(CGRectGetMinY(holeRect) + scrollPosition, rowHeight) };
+        return offset < 0 ? offset + rowHeight : offset;
+    } };
+    double scrollPositionAtRest { scrollY(webView, { 0 }) };
+    Vector<double> offsetsAtRest;
+    for (NSValue *value in [webView _findOverlayHoleRectsForTesting]) {
+        CGRect rect { [value rectValue] };
+        if (CGRectContainsRect(CGRectInset(childFrameRect, 1, 1), rect))
+            offsetsAtRest.appendIfNotContains(offsetInRow(rect, scrollPositionAtRest));
+    }
+    ASSERT_EQ(offsetsAtRest.size(), 1u);
+
+    startSelfScrolling(webView, childFrame);
+    auto promoted { waitForFindOverlayStatistics(webView, [](auto& statistics) {
+        return statistics.rootPlanes == 1;
+    }) };
+    ASSERT_EQ(promoted.rootPlanes, 1u);
+    [webView _setFindOverlayHoldsRasterResultsForTesting:YES];
+    [webView objectByEvaluatingJavaScript:@"scrollTo(0, 256); true"];
+    auto replacing { waitForFindOverlayStatistics(webView, [&](auto& statistics) {
+        return statistics.incomingMainPlanes > promoted.incomingMainPlanes;
+    }) };
+    stopSelfScrolling(webView, childFrame);
+
+    // The scroll steps were 2 points, so 7 more points leave a plane that stopped following the frame off by an odd distance.
+    double scrollPosition { [[webView objectByEvaluatingJavaScript:@"document.scrollingElement.scrollTop += 7; scrollY" inFrame:childFrame] doubleValue] };
+    bool followsFrame { Util::waitFor([&] {
+        NSArray<NSArray<NSValue *> *> *planeHoleRects { [webView _findOverlayRootPlaneHoleRectsForTesting] };
+        if (planeHoleRects.count != 1 || !planeHoleRects[0].count)
+            return false;
+        for (NSValue *value in planeHoleRects[0]) {
+            if (offsetInRow([value rectValue], scrollPosition) != offsetsAtRest[0])
+                return false;
+        }
+        return true;
+    }) };
+    auto afterScroll { findOverlayStatistics(webView) };
+    [webView _setFindOverlayHoldsRasterResultsForTesting:NO];
+
+    EXPECT_EQ(replacing.rootPlanes, 1u);
+    EXPECT_EQ(afterScroll.planePromotions, promoted.planePromotions);
+    EXPECT_TRUE(followsFrame);
+}
+
+TEST_P(FindOverlayWithSiteIsolation, PlanePromotionAndDemotionKeepSingleDim)
+{
+    MatchGrid childGrid { .origin = { 20, 20 }, .columns = 1, .rows = 60, .cellSize = { 40, 48 }, .font = "8px Menlo"_s, .token = "qx"_s };
+    FrameSpec root {
+        .body = makeString(matchStyle, "<p style='left: 600px; top: 40px'>qx</p>"_s),
+        .children = { {
+            .host = "b.com"_s,
+            .body = gridPageMarkup({ childGrid }, selfScrollingScript),
+            .iframeAttributes = "style='position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none'"_s,
+        } },
+    };
+    Vector<CGPoint> dimPoints {
+        { 102, 300 }, { 483, 300 }, { 300, 152 }, { 300, 448 },
+        { 97, 300 }, { 503, 300 }, { 300, 147 }, { 300, 453 },
+        { 250, 200 }, { 380, 300 }, { 480, 440 }, mainDimPoint, { 650, 550 },
+    };
+    loadPage(root, findOverlayConfiguration());
+    [webView _setOverrideDeviceScaleFactor:2];
+    [webView waitForNextPresentationUpdate];
+    ASSERT_TRUE(hasOwnProcess(webView, { 0 }));
+    RetainPtr childFrame { frameInfo(webView, { 0 }) };
+
+    [webView _findString:@"qx" options:overlayFindOptions maxCount:everyMatch];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    auto beforeScrolling { settledFindOverlayStatistics(webView) };
+
+    size_t sampleCount { 0 };
+    size_t differentDimSampleCount { 0 };
+    size_t dimmedTwiceSampleCount { 0 };
+    int largestDifference { 0 };
+    CGPoint largestDifferencePoint { CGPointZero };
+    auto sampleUntilPlaneCount { [webView = webView, &dimPoints, &dimmedTwiceSampleCount, &sampleCount, &differentDimSampleCount, &largestDifference, &largestDifferencePoint](NSUInteger planeCount) {
+        size_t consecutiveSampleCount { 0 };
+        auto deadline { MonotonicTime::now() + 10_s };
+        while (consecutiveSampleCount < 20 && MonotonicTime::now() < deadline) {
+            [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.002]];
+            consecutiveSampleCount = findOverlayPlaneLayerCount(webView) == planeCount ? consecutiveSampleCount + 1 : 0;
+            auto layers { findOverlayLayerStates(webView) };
+            if (!layers.isEmpty() && layers[0].dimsPlaneTwice)
+                ++dimmedTwiceSampleCount;
+            auto values { windowRedValues(webView, dimPoints, WaitsForWindowRendering::No) };
+            if (values.size() != dimPoints.size())
+                continue;
+            ++sampleCount;
+            bool hasDifferentDim { false };
+            for (size_t i = 0; i < dimPoints.size(); ++i) {
+                int difference { std::abs(values[i] - dimOverWhite) };
+                hasDifferentDim |= difference > 4;
+                if (difference > largestDifference) {
+                    largestDifference = difference;
+                    largestDifferencePoint = dimPoints[i];
+                }
+            }
+            if (hasDifferentDim)
+                ++differentDimSampleCount;
+        }
+        return consecutiveSampleCount >= 20;
+    } };
+
+    startSelfScrolling(webView, childFrame);
+    EXPECT_TRUE(sampleUntilPlaneCount(1));
+    stopSelfScrolling(webView, childFrame);
+    EXPECT_TRUE(sampleUntilPlaneCount(0));
+
+    auto afterScrolling { findOverlayStatistics(webView) };
+    EXPECT_GT(afterScrolling.planePromotions, beforeScrolling.planePromotions);
+    EXPECT_GT(afterScrolling.planeDemotions, beforeScrolling.planeDemotions);
+    EXPECT_EQ(dimmedTwiceSampleCount, 0u);
+    EXPECT_EQ(differentDimSampleCount, 0u) << "of " << sampleCount << " samples; the largest difference from " << dimOverWhite << " is " << largestDifference
+        << " at (" << largestDifferencePoint.x << ", " << largestDifferencePoint.y << ")";
+}
+
+TEST_P(FindOverlayWithSiteIsolation, OverlappingSelfScrollingFramesDimOnce)
+{
+    // dimPoints are in the overlap of the two frames, in each frame alone and in the main frame.
+    MatchGrid childGrid { .origin = { 20, 20 }, .columns = 1, .rows = 60, .cellSize = { 40, 48 }, .font = "8px Menlo"_s, .token = "qx"_s };
+    FrameSpec root {
+        .body = makeString(matchStyle, "<p style='left: 700px; top: 40px'>qx</p>"_s),
+        .children = { {
+            .host = "b.com"_s,
+            .body = gridPageMarkup({ childGrid }, selfScrollingScript),
+            .iframeAttributes = "style='position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none'"_s,
+        }, {
+            .host = "c.com"_s,
+            .body = gridPageMarkup({ childGrid }, selfScrollingScript),
+            .iframeAttributes = "style='position: absolute; left: 250px; top: 250px; width: 400px; height: 300px; border: none'"_s,
+        } },
+    };
+    Vector<CGPoint> dimPoints { { 400, 350 }, { 480, 430 }, { 350, 300 }, { 200, 200 }, { 600, 500 }, mainDimPoint };
+    loadPage(root, findOverlayConfiguration());
+    [webView _setOverrideDeviceScaleFactor:2];
+    [webView waitForNextPresentationUpdate];
+    ASSERT_TRUE(hasOwnProcess(webView, { 0 }));
+    ASSERT_TRUE(hasOwnProcess(webView, { 1 }));
+    RetainPtr firstFrame { frameInfo(webView, { 0 }) };
+    RetainPtr secondFrame { frameInfo(webView, { 1 }) };
+
+    [webView _findString:@"qx" options:overlayFindOptions maxCount:everyMatch];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    auto beforeScrolling { settledFindOverlayStatistics(webView) };
+
+    startSelfScrolling(webView, firstFrame);
+    startSelfScrolling(webView, secondFrame);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return selfScrollStepCount(webView, firstFrame) >= 10 && selfScrollStepCount(webView, secondFrame) >= 10;
+    }));
+    size_t sampleCount { 0 };
+    int largestDifference { 0 };
+    CGPoint largestDifferencePoint { CGPointZero };
+    for (unsigned i = 0; i < 20; ++i) {
+        auto values { windowRedValues(webView, dimPoints) };
+        if (values.size() != dimPoints.size())
+            continue;
+        ++sampleCount;
+        for (size_t j = 0; j < dimPoints.size(); ++j) {
+            int difference { std::abs(values[j] - dimOverWhite) };
+            if (difference > largestDifference) {
+                largestDifference = difference;
+                largestDifferencePoint = dimPoints[j];
+            }
+        }
+    }
+    stopSelfScrolling(webView, firstFrame);
+    stopSelfScrolling(webView, secondFrame);
+    auto afterScrolling { findOverlayStatistics(webView) };
+
+    EXPECT_EQ(afterScrolling.planePromotions, beforeScrolling.planePromotions);
+    EXPECT_GT(sampleCount, 0u);
+    EXPECT_LE(largestDifference, 4) << "over " << sampleCount << " samples, at (" << largestDifferencePoint.x << ", " << largestDifferencePoint.y << ")";
+}
+
+TEST_P(FindOverlayWithSiteIsolation, FarScrolledSelfScrollingFrameStaysDimmed)
+{
+    // Past the end of a root plane's tiles, so the frame gets no root plane.
+    static constexpr unsigned farScrollPosition { 1100000 };
+    FrameSpec root {
+        .body = makeString(matchStyle, "<p style='left: 700px; top: 40px'>qx</p>"_s),
+        .children = { {
+            .host = "b.com"_s,
+            .body = makeString(matchStyle, "<div style='position: absolute; top: 0; width: 1px; height: 2000000px'></div><p style='left: 20px; top: 20px'>qx</p><p style='left: 20px; top: 1100100px'>qx</p>"_s, selfScrollingScript),
+            .iframeAttributes = "style='position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none'"_s,
+        } },
+    };
+    Vector<CGPoint> dimPoints { { 300, 300 }, { 450, 400 }, { 250, 180 } };
+    loadPage(root, findOverlayConfiguration());
+    [webView _setOverrideDeviceScaleFactor:2];
+    [webView waitForNextPresentationUpdate];
+    ASSERT_TRUE(hasOwnProcess(webView, { 0 }));
+    RetainPtr childFrame { frameInfo(webView, { 0 }) };
+    [webView objectByEvaluatingJavaScript:[NSString stringWithFormat:@"document.scrollingElement.scrollTop = %u; true", farScrollPosition] inFrame:childFrame];
+    EXPECT_EQ(scrollY(webView, { 0 }), static_cast<double>(farScrollPosition));
+
+    [webView _findString:@"qx" options:overlayFindOptions maxCount:everyMatch];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    EXPECT_EQ([findDelegate matchCount], 3u);
+    auto atRest { settledFindOverlayStatistics(webView) };
+    auto valuesAtRest { windowRedValues(webView, dimPoints) };
+    ASSERT_EQ(valuesAtRest.size(), dimPoints.size());
+    for (size_t i = 0; i < dimPoints.size(); ++i)
+        EXPECT_NEAR(valuesAtRest[i], dimOverWhite, 4) << "at rest, at (" << dimPoints[i].x << ", " << dimPoints[i].y << ")";
+
+    startSelfScrolling(webView, childFrame);
+    unsigned startScrollStepCount { selfScrollStepCount(webView, childFrame) };
+    unsigned scrollStepCount { 0 };
+    int largestDifference { 0 };
+    unsigned sampleCount { 0 };
+    unsigned planeLayerSampleCount { 0 };
+    auto start { MonotonicTime::now() };
+    while ((MonotonicTime::now() - start < 1_s || scrollStepCount < 20) && MonotonicTime::now() - start < 10_s) {
+        // Without spinning the run loop between captures, the frame does not scroll.
+        Util::runFor(10_ms);
+        scrollStepCount = selfScrollStepCount(webView, childFrame) - startScrollStepCount;
+        if (findOverlayPlaneLayerCount(webView))
+            ++planeLayerSampleCount;
+        auto values { windowRedValues(webView, dimPoints, WaitsForWindowRendering::No) };
+        if (values.size() != dimPoints.size())
+            continue;
+        ++sampleCount;
+        for (int value : values)
+            largestDifference = std::max(largestDifference, std::abs(value - dimOverWhite));
+    }
+    auto moving { findOverlayStatistics(webView) };
+    stopSelfScrolling(webView, childFrame);
+
+    EXPECT_GE(scrollStepCount, 20u);
+    EXPECT_GT(moving.mappingPasses, atRest.mappingPasses);
+    EXPECT_EQ(moving.planePromotions, atRest.planePromotions);
+    EXPECT_EQ(planeLayerSampleCount, 0u);
+    EXPECT_GT(sampleCount, 0u);
+    EXPECT_LE(largestDifference, 4) << "over " << sampleCount << " samples";
 }
 
 void FindOverlay::checkDocumentOverlayIsNotDimmed(DocumentOverlayInstallOrder installOrder)
