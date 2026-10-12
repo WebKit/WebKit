@@ -231,8 +231,17 @@ static RefPtr<IDBKey> createIDBKeyFromValue(JSGlobalObject& lexicalGlobalObject,
 
             Vector<Ref<IDBKey>> subkeys;
             for (size_t i = 0; i < length; i++) {
+#ifndef RC_REMOVE_SEC_ACCEL_4
+                JSValue item = array->getDirectIndex(&lexicalGlobalObject, i);
+                RETURN_IF_EXCEPTION(scope, { });
+                if (!item) {
+                    subkeys.append(IDBKey::createInvalid());
+                    continue;
+                }
+#else
                 JSValue item = array->getIndex(&lexicalGlobalObject, i);
                 RETURN_IF_EXCEPTION(scope, { });
+#endif // RC_REMOVE_SEC_ACCEL_4
                 RefPtr<IDBKey> subkey = createIDBKeyFromValue(lexicalGlobalObject, item, stack);
                 RETURN_IF_EXCEPTION(scope, { });
                 if (!subkey)
