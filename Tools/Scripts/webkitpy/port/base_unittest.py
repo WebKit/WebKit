@@ -151,6 +151,11 @@ class PortTest(unittest.TestCase):
         port.host.filesystem.write_text_file(port._path_to_driver(), "binary")
         self.assertEqual(port._sars_enabled(), {3})
 
+    def test_sars_enabled_multiple_symbols_present(self):
+        port = self.make_port(with_tests=True, executive=MockExecutive2(output="0000000000000000 D __ZN3WTR11SAR3EnabledE\n0000000000000000 D __ZN3WTR11SAR4EnabledE\n"))
+        port.host.filesystem.write_text_file(port._path_to_driver(), "binary")
+        self.assertEqual(port._sars_enabled(), {3, 4})
+
     def test_sars_enabled_symbol_absent(self):
         port = self.make_port(with_tests=True, executive=MockExecutive2(output="0000000000000000 T _main\n"))
         port.host.filesystem.write_text_file(port._path_to_driver(), "binary")

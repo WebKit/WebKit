@@ -673,7 +673,7 @@ class Port(object):
     # raw `nm` output; Mach-O nm prints an extra leading underscore.
     SAR_SYMBOLS = {
         3: "_ZN3WTR11SAR3EnabledE",
-        4: "__ZN3WTR11SAR4EnabledE",
+        4: "_ZN3WTR11SAR4EnabledE",
     }
 
     def skipped_layout_tests(self, device_type=None):
