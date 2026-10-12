@@ -146,25 +146,25 @@ class PortTest(unittest.TestCase):
         add_text_file('', 'Skipped', '\n'.join(['Layout', '', 'SunSpider', 'Supported/some-test.html', '[ExoticPort] UnskippedTest.html', '[baseport] SkippedTest.html']))
         self.assertEqual(port.skipped_perf_tests(), ['Layout', 'SunSpider', 'Supported/some-test.html', 'SkippedTest.html'])
 
-    def test_sar3_tests_enabled_symbol_present(self):
+    def test_sars_enabled_symbol_present(self):
         port = self.make_port(with_tests=True, executive=MockExecutive2(output="0000000000000000 D __ZN3WTR11SAR3EnabledE\n"))
         port.host.filesystem.write_text_file(port._path_to_driver(), "binary")
-        self.assertTrue(port._sar3_tests_enabled())
+        self.assertEqual(port._sars_enabled(), {3})
 
-    def test_sar3_tests_enabled_symbol_absent(self):
+    def test_sars_enabled_symbol_absent(self):
         port = self.make_port(with_tests=True, executive=MockExecutive2(output="0000000000000000 T _main\n"))
         port.host.filesystem.write_text_file(port._path_to_driver(), "binary")
-        self.assertFalse(port._sar3_tests_enabled())
+        self.assertEqual(port._sars_enabled(), set())
 
-    def test_sar3_tests_enabled_missing_binary(self):
+    def test_sars_enabled_missing_binary(self):
         port = self.make_port(with_tests=True, executive=MockExecutive2(output="__ZN3WTR11SAR3EnabledE\n"))
-        # Driver never written to the mock filesystem -> probe returns False.
-        self.assertFalse(port._sar3_tests_enabled())
+        # Driver never written to the mock filesystem -> probe finds nothing.
+        self.assertEqual(port._sars_enabled(), set())
 
-    def test_sar3_tests_enabled_nm_error(self):
+    def test_sars_enabled_nm_error(self):
         port = self.make_port(with_tests=True, executive=MockExecutive2(exception=ScriptError))
         port.host.filesystem.write_text_file(port._path_to_driver(), "binary")
-        self.assertFalse(port._sar3_tests_enabled())
+        self.assertEqual(port._sars_enabled(), set())
 
     def test_get_option__set(self):
         options, args = optparse.OptionParser().parse_args([])
@@ -218,7 +218,7 @@ class PortTest(unittest.TestCase):
         fs.maybe_make_directory(fs.join(port.layout_tests_dir(), "sar3"))
         te = fs.join(port.layout_tests_dir(), "sar3", "TestExpectations")
         fs.write_text_file(te, "sar3/a.html [ Failure ]\n")
-        port._sar3_tests_enabled = lambda: True
+        port._sars_enabled = lambda: {3}
         self.assertIn(te, list(port.expectations_dict().keys()))
 
     def test_sar3_expectations_excluded_when_feature_absent(self):
@@ -227,7 +227,7 @@ class PortTest(unittest.TestCase):
         fs.maybe_make_directory(fs.join(port.layout_tests_dir(), "sar3"))
         te = fs.join(port.layout_tests_dir(), "sar3", "TestExpectations")
         fs.write_text_file(te, "sar3/a.html [ Pass ]\n")
-        port._sar3_tests_enabled = lambda: False
+        port._sars_enabled = lambda: set()
         self.assertNotIn(te, list(port.expectations_dict().keys()))
 
     def test_additional_expectations(self):
@@ -349,7 +349,7 @@ class PortTest(unittest.TestCase):
         fs = port.host.filesystem
         fs.maybe_make_directory(fs.join(port.layout_tests_dir(), "sar3"))
         fs.write_text_file(fs.join(port.layout_tests_dir(), "sar3", "a.html"), "x")
-        port._sar3_tests_enabled = lambda: False
+        port._sars_enabled = lambda: set()
         self.assertIn("sar3", port.skipped_layout_tests(device_type=None))
 
     def test_sar3_not_skipped_when_feature_present(self):
@@ -357,12 +357,12 @@ class PortTest(unittest.TestCase):
         fs = port.host.filesystem
         fs.maybe_make_directory(fs.join(port.layout_tests_dir(), "sar3"))
         fs.write_text_file(fs.join(port.layout_tests_dir(), "sar3", "a.html"), "x")
-        port._sar3_tests_enabled = lambda: True
+        port._sars_enabled = lambda: {3}
         self.assertNotIn("sar3", port.skipped_layout_tests(device_type=None))
 
     def test_sar3_not_skipped_when_directory_absent(self):
         port = self.make_port(with_tests=True)
-        port._sar3_tests_enabled = lambda: False
+        port._sars_enabled = lambda: set()
         self.assertNotIn("sar3", port.skipped_layout_tests(device_type=None))
 
     def test_build_path(self):

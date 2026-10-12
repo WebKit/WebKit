@@ -667,42 +667,43 @@ class Port(object):
         # The harness files exist in LayoutTests even when --layout-tests-directory specifies a different dir.
         return self._filesystem.join(self.webkit_base(), "LayoutTests", "fast", "harness")
 
+    # Itanium mangled names of WTR::SARNEnabled in WebKitTestRunner, keyed by SAR version.
+    # LayoutTests/sarN/ runs only when the built driver contains the matching symbol
+    # (compiled out when RC_REMOVE_SEC_ACCEL_N is defined). Matched as a substring of
+    # raw `nm` output; Mach-O nm prints an extra leading underscore.
+    SAR_SYMBOLS = {
+        3: "_ZN3WTR11SAR3EnabledE",
+        4: "__ZN3WTR11SAR4EnabledE",
+    }
+
     def skipped_layout_tests(self, device_type=None):
         """Returns tests skipped outside of the TestExpectations files."""
         skipped = set(self._tests_for_other_platforms(device_type=device_type)) | set(
             self.get_option("ignore_tests", [])
         )
-        # LayoutTests/sar3/ runs only when WebKitTestRunner was built with the
-        # security acceleration release 3 (SAR3) feature (see _sar3_tests_enabled).
-        # When the feature is absent, skip the whole directory regardless of any
-        # sar3/TestExpectations file. Test for the directory first so the feature
-        # probe -- which needs the built driver and can fail when the checkout is
-        # not a real build tree -- runs only when there is a sar3/ to gate.
-        sar3_dir = self._filesystem.join(self.layout_tests_dir(), "sar3")
-        if self._filesystem.isdir(sar3_dir) and not self._sar3_tests_enabled():
-            skipped.add("sar3")
+
+        for sar_version in self.SAR_SYMBOLS.keys():
+            sar_dir = self._filesystem.join(self.layout_tests_dir(), f"sar{sar_version}")
+            if self._filesystem.isdir(sar_dir) and sar_version not in self._sars_enabled():
+                skipped.add(f"sar{sar_version}")
+
         return skipped
 
-    # Whole Itanium mangled name of WTR::SAR3Enabled in WebKitTestRunner (verified
-    # empirically). Matched as a substring of raw `nm` output; Mach-O nm prints it
-    # as __ZN3WTR11SAR3EnabledE. Never demangled, never the bare identifier.
-    SAR3_GATE_SYMBOL = "_ZN3WTR11SAR3EnabledE"
-
     @memoized
-    def _sar3_tests_enabled(self):
-        """True iff the built WebKitTestRunner contains the SAR3 gate symbol.
+    def _sars_enabled(self):
+        """Set of SAR versions whose gate symbol is in the built WebKitTestRunner.
 
-        The symbol is compiled out when RC_REMOVE_SEC_ACCEL_3 is defined. Any
-        probe failure (binary missing/not built, nm/xcrun error, empty output)
-        is treated as absent, so LayoutTests/sar3/ is skipped."""
+        Any probe failure (binary missing/not built, nm/xcrun error, empty output)
+        is treated as no SARs enabled, so every LayoutTests/sarN/ is skipped."""
         driver_path = self._path_to_driver()
-        if not driver_path or not self._filesystem.exists(driver_path):
-            return False
-        try:
-            output = self._executive.run_command(["/usr/bin/xcrun", "nm", driver_path])
-        except (ScriptError, OSError):
-            return False
-        return self.SAR3_GATE_SYMBOL in output
+        output = ''
+        if driver_path and self._filesystem.exists(driver_path):
+            try:
+                output = self._executive.run_command(["/usr/bin/xcrun", "nm", driver_path])
+            except (ScriptError, OSError):
+                pass
+
+        return {sar_version for sar_version, symbol in self.SAR_SYMBOLS.items() if symbol in output}
 
     @memoized
     def skipped_perf_tests(self):
@@ -1206,15 +1207,16 @@ class Port(object):
 
     def expectations_files(self, device_type=None):
         files = [self.path_to_generic_test_expectations_file()] + self._port_specific_expectations_files(device_type=device_type)
-        # When the sar3 feature is present in the driver, honor per-test overrides
-        # in LayoutTests/sar3/TestExpectations. Appended last => highest priority
+        # When a SAR feature is present in the driver, honor per-test overrides
+        # in LayoutTests/sarN/TestExpectations. Appended last => highest priority
         # among cascade files. Test for the directory first so the feature probe --
         # which needs the built driver and can fail when the checkout is not a real
-        # build tree -- runs only when there is a sar3/ directory (and
+        # build tree -- runs only when there is a sarN/ directory (and
         # expectations_dict() filters a non-existent path anyway).
-        sar3_dir = self._filesystem.join(self.layout_tests_dir(), "sar3")
-        if self._filesystem.isdir(sar3_dir) and self._sar3_tests_enabled():
-            files.append(self._filesystem.join(sar3_dir, "TestExpectations"))
+        for sar_version in sorted(self.SAR_SYMBOLS.keys()):
+            sar_dir = self._filesystem.join(self.layout_tests_dir(), f"sar{sar_version}")
+            if self._filesystem.isdir(sar_dir) and sar_version in self._sars_enabled():
+                files.append(self._filesystem.join(sar_dir, "TestExpectations"))
         return files
 
     def repository_paths(self):
