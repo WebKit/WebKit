@@ -1105,7 +1105,8 @@ Ref<PipelineLayout> Device::generatePipelineLayout(const Vector<Vector<WGPUBindG
     auto generatedPipelineLayout = createPipelineLayout(WGPUPipelineLayoutDescriptor {
         .label = "generated pipeline layout",
         .bindGroupLayoutCount = static_cast<uint32_t>(bindGroupLayouts.size()),
-        .bindGroupLayouts = bindGroupLayouts.size() ? &bindGroupLayouts[0] : nullptr
+        .bindGroupLayouts = bindGroupLayouts.size() ? &bindGroupLayouts[0] : nullptr,
+        .isAutoLayoutPlaceholder = false
     }, true);
 
     return generatedPipelineLayout;

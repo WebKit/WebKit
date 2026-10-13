@@ -976,6 +976,7 @@ typedef struct WGPUPipelineLayoutDescriptor {
     WGPU_NULLABLE char const * label;
     size_t bindGroupLayoutCount;
     WGPUBindGroupLayout const * bindGroupLayouts;
+    WGPUBool isAutoLayoutPlaceholder;
 
     auto bindGroupLayoutsSpan() const { return unsafeMakeSpan(bindGroupLayouts, bindGroupLayoutCount); }
 } WGPUPipelineLayoutDescriptor WGPU_STRUCTURE_ATTRIBUTE;

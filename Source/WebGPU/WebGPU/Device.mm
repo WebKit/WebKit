@@ -1293,7 +1293,7 @@ void wgpuDeviceCreateComputePipelineAsyncWithBlock(WGPUDevice device, WGPUComput
 
 WGPUPipelineLayout wgpuDeviceCreatePipelineLayout(WGPUDevice device, const WGPUPipelineLayoutDescriptor* descriptor)
 {
-    return WebGPU::releaseToAPI(protect(WebGPU::fromAPI(device))->createPipelineLayout(*descriptor, !descriptor->bindGroupLayouts));
+    return WebGPU::releaseToAPI(protect(WebGPU::fromAPI(device))->createPipelineLayout(*descriptor, descriptor->isAutoLayoutPlaceholder));
 }
 
 WGPUQuerySet wgpuDeviceCreateQuerySet(WGPUDevice device, const WGPUQuerySetDescriptor* descriptor)

@@ -220,6 +220,8 @@ void ComputePassEncoder::executePreDispatchCommands(const Buffer* indirectBuffer
             }
             group->validatedSuccessfully(bindGroupIndex, pipelineIdentifier, m_maxDynamicOffsetAtIndex[bindGroupIndex]);
         }
+        if (bindGroupIndex >= pipelineLayoutCount)
+            continue;
         [computeCommandEncoder() setBuffer:group->computeArgumentBuffer() offset:0 atIndex:bindGroupIndex];
     }
 

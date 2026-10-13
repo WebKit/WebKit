@@ -136,7 +136,7 @@ static RefPtr<ShaderModule> earlyCompileShaderModule(Device& device, Variant<WGS
         Ref layout = WebGPU::fromAPI(hint.layout);
         hints.add(hintKey, layout);
         WGSL::PipelineLayout* convertedPipelineLayout = nullptr;
-        if (layout->numberOfBindGroupLayouts()) {
+        if (layout->describesBindGroupLayouts()) {
             wgslPipelineLayouts.append(ShaderModule::convertPipelineLayout(layout));
             convertedPipelineLayout = &wgslPipelineLayouts.last();
         }

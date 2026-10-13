@@ -68,6 +68,7 @@ public:
 
     bool NODELETE isAutoLayout() const;
     size_t numberOfBindGroupLayouts() const { return m_bindGroupLayouts ? m_bindGroupLayouts->size() : 0; }
+    bool describesBindGroupLayouts() const { return m_bindGroupLayouts.has_value(); }
     BindGroupLayout& NODELETE bindGroupLayout(size_t) const;
     BindGroupLayout* NODELETE optionalBindGroupLayout(size_t) const;
 

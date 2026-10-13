@@ -46,7 +46,8 @@ Ref<PipelineLayout> Device::createPipelineLayout(const WGPUPipelineLayoutDescrip
         return PipelineLayout::createInvalid(*this);
 
     std::optional<Vector<Ref<BindGroupLayout>>> optionalBindGroupLayouts;
-    if (auto descriptorBindGroupLayouts = descriptor.bindGroupLayoutsSpan(); !descriptorBindGroupLayouts.empty()) {
+    auto descriptorBindGroupLayouts = descriptor.bindGroupLayoutsSpan();
+    if (!descriptor.isAutoLayoutPlaceholder || !descriptorBindGroupLayouts.empty()) {
         auto& deviceLimits = limits();
 
         if (descriptorBindGroupLayouts.size() > deviceLimits.maxBindGroups) {
@@ -362,7 +363,7 @@ NSString* PipelineLayout::errorValidatingBindGroupCompatibility(const PipelineLa
         return @"pipeline layout is not valid";
 
     if (!m_bindGroupLayouts)
-        return nil;
+        return @"pipeline layout does not describe its bind group layouts";
 
     auto& bindGroupLayouts = *m_bindGroupLayouts;
     auto numberOfBindGroupsInPipeline = bindGroupLayouts.size();

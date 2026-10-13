@@ -69,7 +69,7 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
     RELEASE_ASSERT(ast);
 
     std::optional<WGSL::PipelineLayout> wgslPipelineLayout { std::nullopt };
-    if (pipelineLayout && pipelineLayout->numberOfBindGroupLayouts())
+    if (pipelineLayout && pipelineLayout->describesBindGroupLayouts())
         wgslPipelineLayout = ShaderModule::convertPipelineLayout(*pipelineLayout);
 
     auto prepareResult = WGSL::prepare(*ast, entryPoint, wgslPipelineLayout ? &*wgslPipelineLayout : nullptr);

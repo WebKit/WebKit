@@ -1,0 +1,21 @@
+Regression test for rdar://186003479: PipelineLayout treated an absent bind-group-layout list (m_bindGroupLayouts == std::nullopt) as vacuously valid. WGPUPipelineLayoutDescriptor could only express layout:'auto' as a null bindGroupLayouts pointer, and an empty Vector's span().data() is also null, so createPipelineLayout({bindGroupLayouts: []}) was indistinguishable from the auto-layout placeholder. The resulting absent list then made createLibrary() skip the shader-vs-layout coverage check (compiling in auto-layout mode) and made errorValidatingBindGroupCompatibility() return success without comparing anything, while the encoders still bound the mismatched argument buffer into the Metal bind table - a shader declaring @group(0) @binding(0) could dereference a bind group that describes something else entirely. An explicit empty bind-group-layout list is now a real (engaged, zero-length) list, so a shader that declares bindings is rejected against it, and neither encoder binds an argument buffer for a group index the pipeline layout does not describe. The accepted cases guard against over-strictness: a genuinely empty explicit layout, layout:'auto', and bind groups set past the end of the layout all remain legal.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS emptyLayoutWithBindingComputePipelineCreation is "rejected"
+PASS emptyLayoutWithBindingUsingComputeShader is "rejected"
+PASS emptyLayoutWithBindinglessComputeShader is "accepted"
+PASS populatedLayoutCoveringComputeBinding is "accepted"
+PASS populatedLayoutWithUnusedBindGroupPastEnd is "accepted"
+PASS populatedLayoutWithGroupUnusedByShader is "accepted"
+PASS autoLayoutWithBindingUsingComputeShader is "accepted"
+PASS autoLayoutWithBindinglessComputeShader is "accepted"
+PASS emptyLayoutWithBindingRenderPipelineCreation is "rejected"
+PASS emptyLayoutWithBindingUsingFragmentShader is "rejected"
+PASS emptyLayoutWithBindinglessRenderShaders is "accepted"
+PASS populatedLayoutCoveringFragmentBinding is "accepted"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
