@@ -1,0 +1,20 @@
+Tests that script run while converting the keys passed to IDBCursor.continuePrimaryKey() cannot abort the transaction or iterate the cursor out from under it.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+Abort from a key getter:
+PASS cursor.continuePrimaryKey(key, 2) threw exception TransactionInactiveError: Failed to execute 'continuePrimaryKey' on 'IDBCursor': The transaction is inactive or finished..
+PASS result is "abort"
+
+Reentrant continuePrimaryKey() from a key getter:
+PASS cursor.continuePrimaryKey([1], 2) did not throw exception.
+PASS cursor.continuePrimaryKey(key, 2) threw exception InvalidStateError: Failed to execute 'continuePrimaryKey' on 'IDBCursor': The cursor is being iterated or has iterated past its end..
+PASS result is "complete"
+
+Abort a version change transaction from a key getter:
+PASS cursor.continuePrimaryKey(key, 2) threw exception TransactionInactiveError: Failed to execute 'continuePrimaryKey' on 'IDBCursor': The transaction is inactive or finished..
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -215,6 +215,18 @@ ExceptionOr<void> IDBCursor::continuePrimaryKey(JSGlobalObject& state, JSValue k
     if (!primaryKey->isValid())
         return Exception { ExceptionCode::DataError, "Failed to execute 'continuePrimaryKey' on 'IDBCursor': The second parameter is not a valid key."_s };
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    // Key conversion can run script that aborts the transaction or iterates this cursor.
+    if (!transaction().isActive())
+        return Exception { ExceptionCode::TransactionInactiveError, "Failed to execute 'continuePrimaryKey' on 'IDBCursor': The transaction is inactive or finished."_s };
+
+    if (sourcesDeleted())
+        return Exception { ExceptionCode::InvalidStateError, "Failed to execute 'continuePrimaryKey' on 'IDBCursor': The cursor's source or effective object store has been deleted."_s };
+
+    if (!m_request || !m_gotValue)
+        return Exception { ExceptionCode::InvalidStateError, "Failed to execute 'continuePrimaryKey' on 'IDBCursor': The cursor is being iterated or has iterated past its end."_s };
+#endif // RC_REMOVE_SEC_ACCEL_4
+
     IDBKeyData keyData = { key.get() };
     IDBKeyData primaryKeyData = { primaryKey.get() };
 
