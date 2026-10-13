@@ -758,6 +758,132 @@ TEST(WKWebExtensionAPICookies, GetAllAfterNetworkProcessTermination)
     Util::run(&done);
 }
 
+static RetainPtr<NSArray<NSHTTPCookie *>> allCookies(WKHTTPCookieStore *cookieStore)
+{
+    __block RetainPtr<NSArray<NSHTTPCookie *>> result;
+    __block bool done = false;
+    [cookieStore getAllCookies:^(NSArray<NSHTTPCookie *> *cookies) {
+        result = cookies;
+        done = true;
+    }];
+
+    Util::run(&done);
+
+    return result;
+}
+
+static void setCookie(WKHTTPCookieStore *cookieStore, NSHTTPCookie *cookie)
+{
+    __block bool done = false;
+    [cookieStore setCookie:cookie completionHandler:^{
+        done = true;
+    }];
+
+    Util::run(&done);
+}
+
+static void deleteCookie(WKHTTPCookieStore *cookieStore, NSHTTPCookie *cookie)
+{
+    __block bool done = false;
+    [cookieStore deleteCookie:cookie completionHandler:^{
+        done = true;
+    }];
+
+    Util::run(&done);
+}
+
+static RetainPtr<WKWebExtensionControllerConfiguration> configurationWithDataStoreOnlyInWebViewConfiguration(WKWebsiteDataStore *dataStore)
+{
+    auto *webViewConfiguration = [[WKWebViewConfiguration alloc] init];
+    webViewConfiguration.websiteDataStore = dataStore;
+
+    RetainPtr configuration = [WKWebExtensionControllerConfiguration configurationWithIdentifier:[NSUUID UUID]];
+    configuration.get().webViewConfiguration = webViewConfiguration;
+
+    return configuration;
+}
+
+TEST(WKWebExtensionAPICookies, GetAllUsesWebViewConfigurationDataStoreWithoutDefaultDataStore)
+{
+    auto *backgroundScript = Util::constructScript(@[
+        @"const cookies = await browser.test.assertSafeResolve(() => browser.cookies.getAll({ }))",
+        @"const sessionTokens = cookies.filter(cookie => cookie.name === 'sessionToken')",
+        @"browser.test.assertEq(sessionTokens.length, 1, 'Only the cookie from the configured data store should be visible')",
+        @"browser.test.assertEq(sessionTokens[0]?.value, 'configured-store-value')",
+        @"browser.test.notifyPass()"
+    ]);
+
+    RetainPtr configuredStore = [WKWebsiteDataStore dataStoreForIdentifier:[NSUUID UUID]];
+    RetainPtr configuration = configurationWithDataStoreOnlyInWebViewConfiguration(configuredStore.get());
+
+    auto manager = Util::loadExtension(cookiesManifest, @{ @"background.js": backgroundScript }, configuration.get());
+
+    auto *matchPattern = [WKWebExtensionMatchPattern matchPatternWithString:@"*://*.example.com/*"];
+    [manager.get().context setPermissionStatus:WKWebExtensionContextPermissionStatusGrantedExplicitly forMatchPattern:matchPattern];
+
+    auto *defaultCookie = [NSHTTPCookie cookieWithProperties:@{
+        NSHTTPCookieName: @"sessionToken",
+        NSHTTPCookieValue: @"default-store-value",
+        NSHTTPCookieDomain: @".example.com",
+        NSHTTPCookiePath: @"/"
+    }];
+
+    auto *configuredCookie = [NSHTTPCookie cookieWithProperties:@{
+        NSHTTPCookieName: @"sessionToken",
+        NSHTTPCookieValue: @"configured-store-value",
+        NSHTTPCookieDomain: @".example.com",
+        NSHTTPCookiePath: @"/"
+    }];
+
+    auto *defaultCookieStore = WKWebsiteDataStore.defaultDataStore.httpCookieStore;
+    auto *configuredCookieStore = configuredStore.get().httpCookieStore;
+
+    setCookie(defaultCookieStore, defaultCookie);
+    setCookie(configuredCookieStore, configuredCookie);
+
+    [manager run];
+
+    deleteCookie(defaultCookieStore, defaultCookie);
+    deleteCookie(configuredCookieStore, configuredCookie);
+}
+
+TEST(WKWebExtensionAPICookies, SetUsesWebViewConfigurationDataStoreWithoutDefaultDataStore)
+{
+    auto *backgroundScript = Util::constructScript(@[
+        @"await browser.test.assertSafeResolve(() => browser.cookies.set({ url: 'http://www.example.com/', name: 'preferredTheme', value: 'dark' }))",
+        @"browser.test.notifyPass()"
+    ]);
+
+    RetainPtr configuredStore = [WKWebsiteDataStore dataStoreForIdentifier:[NSUUID UUID]];
+    RetainPtr configuration = configurationWithDataStoreOnlyInWebViewConfiguration(configuredStore.get());
+
+    auto manager = Util::loadExtension(cookiesManifest, @{ @"background.js": backgroundScript }, configuration.get());
+
+    auto *matchPattern = [WKWebExtensionMatchPattern matchPatternWithString:@"*://*.example.com/*"];
+    [manager.get().context setPermissionStatus:WKWebExtensionContextPermissionStatusGrantedExplicitly forMatchPattern:matchPattern];
+
+    [manager run];
+
+    auto *configuredCookieStore = configuredStore.get().httpCookieStore;
+    RetainPtr configuredCookies = allCookies(configuredCookieStore);
+    RetainPtr defaultCookies = allCookies(WKWebsiteDataStore.defaultDataStore.httpCookieStore);
+
+    NSHTTPCookie *configuredCookie = nil;
+    for (NSHTTPCookie *cookie in configuredCookies.get()) {
+        if ([cookie.name isEqualToString:@"preferredTheme"])
+            configuredCookie = cookie;
+    }
+
+    EXPECT_NOT_NULL(configuredCookie);
+    EXPECT_WK_STREQ(@"dark", configuredCookie.value);
+
+    for (NSHTTPCookie *cookie in defaultCookies.get())
+        EXPECT_FALSE([cookie.name isEqualToString:@"preferredTheme"]);
+
+    if (configuredCookie)
+        deleteCookie(configuredCookieStore, configuredCookie);
+}
+
 } // namespace TestWebKitAPI
 
 #endif // ENABLE(WK_WEB_EXTENSIONS)

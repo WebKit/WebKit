@@ -291,8 +291,9 @@ TEST(WKWebExtensionControllerConfiguration, DefaultWebsiteDataStoreWithCopyAndCo
     EXPECT_FALSE([decodedConfiguration.defaultWebsiteDataStore isEqual:newDataStore]);
     EXPECT_FALSE([decodedConfiguration.defaultWebsiteDataStore isEqual:WKWebsiteDataStore.defaultDataStore]);
 
+    // Encoding created the web view configuration with the explicit data store, which the reset falls back to.
     originalConfiguration.defaultWebsiteDataStore = nil;
-    EXPECT_NS_EQUAL(originalConfiguration.defaultWebsiteDataStore, WKWebsiteDataStore.defaultDataStore);
+    EXPECT_NS_EQUAL(originalConfiguration.defaultWebsiteDataStore, newDataStore);
 }
 
 } // namespace TestWebKitAPI

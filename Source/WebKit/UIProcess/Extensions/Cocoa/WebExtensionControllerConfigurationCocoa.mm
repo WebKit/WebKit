@@ -33,7 +33,8 @@
 #if ENABLE(WK_WEB_EXTENSIONS)
 
 #import "SandboxUtilities.h"
-#import "WKWebViewConfiguration.h"
+#import "WKWebViewConfigurationPrivate.h"
+#import "WKWebsiteDataStoreInternal.h"
 #import <wtf/FileSystem.h>
 
 namespace WebKit {
@@ -75,6 +76,17 @@ Ref<WebExtensionControllerConfiguration> WebExtensionControllerConfiguration::co
     result->setDefaultWebsiteDataStore(protect(m_defaultWebsiteDataStore));
 
     return result.releaseNonNull();
+}
+
+WebsiteDataStore& WebExtensionControllerConfiguration::defaultWebsiteDataStore() const
+{
+    if (m_defaultWebsiteDataStore)
+        return *m_defaultWebsiteDataStore;
+
+    if (RetainPtr dataStore = [m_webViewConfiguration _websiteDataStoreIfExists])
+        return *dataStore.get()->_websiteDataStore.get();
+
+    return WebsiteDataStore::defaultDataStore();
 }
 
 WKWebViewConfiguration *WebExtensionControllerConfiguration::webViewConfiguration()

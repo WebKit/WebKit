@@ -56,13 +56,6 @@ bool WebExtensionControllerConfiguration::operator==(const WebExtensionControlle
 }
 #endif
 
-WebsiteDataStore& WebExtensionControllerConfiguration::defaultWebsiteDataStore() const
-{
-    if (m_defaultWebsiteDataStore)
-        return *m_defaultWebsiteDataStore;
-    return WebsiteDataStore::defaultDataStore();
-}
-
 } // namespace WebKit
 
 #endif // ENABLE(WK_WEB_EXTENSIONS)
