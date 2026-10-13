@@ -332,6 +332,13 @@ public:
         return *this;
     }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    ~MarkedVector()
+    {
+        ASSERT(!m_needsOverflowCheck);
+    }
+
+#endif
     template<typename U = T>
     const U* data() const { return std::bit_cast<U*>(m_buffer); }
     template<typename U = T>
