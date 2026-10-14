@@ -1849,8 +1849,18 @@ void KeyframeEffect::getAnimatedStyle(std::unique_ptr<Style::ComputedStyle>& ani
     setAnimatedPropertiesInStyle(*animatedStyle.get(), computedTiming);
 }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+void KeyframeEffect::setAnimatedPropertiesInStyle(Style::ComputedStyle& targetStyle, const ComputedEffectTiming& computedTiming)
+{
+    ScriptDisallowedScope::InMainThread scriptDisallowedScope;
+
+    m_interpolationKeyframes = BlendingKeyframes(m_blendingKeyframes.identifier());
+    m_interpolationKeyframes.copyKeyframes(m_blendingKeyframes);
+#else
 void KeyframeEffect::setAnimatedPropertiesInStyle(Style::ComputedStyle& targetStyle, const ComputedEffectTiming& computedTiming) const
 {
+#endif
+
     using namespace CSS::Literals;
 
     ASSERT(computedTiming.progress);
@@ -1860,14 +1870,22 @@ void KeyframeEffect::setAnimatedPropertiesInStyle(Style::ComputedStyle& targetSt
     auto currentIteration = *computedTiming.currentIteration;
     auto before = computedTiming.before;
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    auto& properties = m_interpolationKeyframes.properties();
+#else
     auto& properties = m_blendingKeyframes.properties();
+#endif
 
     // In the case of CSS Transitions we already know that there are only two keyframes, one where offset=0 and one where offset=1,
     // and only a single CSS property so we can simply blend based on the style available on those keyframes with the provided iteration
     // progress which already accounts for the transition's timing function.
     if (m_animationType == WebAnimationType::CSSTransition) {
         ASSERT(properties.size() == 1);
+#ifndef RC_REMOVE_SEC_ACCEL_4
+        Style::Interpolation::interpolate(*properties.begin(), targetStyle, *m_interpolationKeyframes[0].style(), *m_interpolationKeyframes[1].style(), iterationProgress, m_compositeOperation, *this);
+#else
         Style::Interpolation::interpolate(*properties.begin(), targetStyle, *m_blendingKeyframes[0].style(), *m_blendingKeyframes[1].style(), iterationProgress, m_compositeOperation, *this);
+#endif
         return;
     }
 
@@ -1877,7 +1895,11 @@ void KeyframeEffect::setAnimatedPropertiesInStyle(Style::ComputedStyle& targetSt
     // The effect value of a single property referenced by a keyframe effect as one of its target properties,
     // for a given iteration progress, current iteration and underlying value is calculated as follows.
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    if (m_interpolationKeyframes.isEmpty())
+#else
     if (m_blendingKeyframes.isEmpty())
+#endif
         return;
 
     BlendingKeyframe propertySpecificKeyframeWithZeroOffset(0_css_percentage, Style::ComputedStyle::clonePtr(targetStyle));
@@ -1939,8 +1961,16 @@ void KeyframeEffect::setAnimatedPropertiesInStyle(Style::ComputedStyle& targetSt
     // In case one of the animated properties has its value set to "inherit" in one of the keyframes,
     // let's mark the resulting animated style as having an explicitly inherited property such that
     // a future style update accounts for this in a future call to TreeResolver::determineResolutionType().
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    if (m_interpolationKeyframes.hasExplicitlyInheritedKeyframeProperty())
+#else
     if (m_blendingKeyframes.hasExplicitlyInheritedKeyframeProperty())
+#endif
         targetStyle.setHasExplicitlyInheritedProperties();
+
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    m_interpolationKeyframes.clear();
+#endif
 }
 
 const TimingFunction* KeyframeEffect::timingFunctionForBlendingKeyframe(const BlendingKeyframe& keyframe) const
@@ -2614,7 +2644,11 @@ const Style::ComputedStyle& KeyframeEffect::currentStyle() const
     return Style::ComputedStyle::defaultStyleSingleton();
 }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+bool KeyframeEffect::computeExtentOfTransformAnimation(LayoutRect& bounds)
+#else
 bool KeyframeEffect::computeExtentOfTransformAnimation(LayoutRect& bounds) const
+#endif
 {
     ASSERT(animatablePropertiesContainTransformRelatedProperty(m_blendingKeyframes.properties()));
 
@@ -3344,8 +3378,13 @@ Ref<AcceleratedEffect> KeyframeEffect::acceleratedRepresentation(const IntRect& 
 
 const KeyframeInterpolation::Keyframe& KeyframeEffect::keyframeAtIndex(size_t index) const
 {
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    ASSERT(index < m_interpolationKeyframes.size());
+    return m_interpolationKeyframes[index];
+#else
     ASSERT(index < m_blendingKeyframes.size());
     return m_blendingKeyframes[index];
+#endif
 }
 
 const TimingFunction* KeyframeEffect::timingFunctionForKeyframe(const KeyframeInterpolation::Keyframe& keyframe) const

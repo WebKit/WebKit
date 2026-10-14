@@ -164,7 +164,11 @@ public:
     const HashSet<AnimatableCSSProperty>& acceleratedPropertiesWithImplicitKeyframe() const LIFETIME_BOUND { return m_acceleratedPropertiesWithImplicitKeyframe; }
 
     bool animatesMotionPath() const;
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    bool computeExtentOfTransformAnimation(LayoutRect&);
+#else
     bool computeExtentOfTransformAnimation(LayoutRect&) const;
+#endif
     bool forceLayoutIfNeeded();
 
     enum class Accelerated : bool { No, Yes };
@@ -228,7 +232,11 @@ private:
     ExceptionOr<void> processKeyframes(JSC::JSGlobalObject&, Document&, JSC::Strong<JSC::JSObject>&&);
     void addPendingAcceleratedAction(AcceleratedAction);
     void updateAcceleratedActions();
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    void setAnimatedPropertiesInStyle(Style::ComputedStyle&, const ComputedEffectTiming&);
+#else
     void setAnimatedPropertiesInStyle(Style::ComputedStyle&, const ComputedEffectTiming&) const;
+#endif
     const TimingFunction* timingFunctionForKeyframeAtIndex(size_t) const;
     const TimingFunction* timingFunctionForBlendingKeyframe(const BlendingKeyframe&) const;
     Ref<const GraphicsLayerAnimation> backingAnimationForCompositedRenderer();
@@ -297,13 +305,20 @@ private:
     CompositeOperation compositeOperation() const final { return m_compositeOperation; }
     IterationCompositeOperation iterationCompositeOperation() const final { return m_iterationCompositeOperation; }
     const KeyframeInterpolation::Keyframe& keyframeAtIndex(size_t) const LIFETIME_BOUND final;
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    size_t numberOfKeyframes() const final { return m_interpolationKeyframes.size(); }
+#else
     size_t numberOfKeyframes() const final { return m_blendingKeyframes.size(); }
+#endif
     const TimingFunction* timingFunctionForKeyframe(const KeyframeInterpolation::Keyframe&) const final;
     bool isPropertyAdditiveOrCumulative(KeyframeInterpolation::Property) const final;
 
     WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
 
     BlendingKeyframes m_blendingKeyframes { };
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    BlendingKeyframes m_interpolationKeyframes { };
+#endif
     HashSet<AnimatableCSSProperty> m_animatedProperties;
     HashSet<AnimatableCSSProperty> m_acceleratedProperties;
     HashSet<AnimatableCSSProperty> m_acceleratedPropertiesWithImplicitKeyframe;
