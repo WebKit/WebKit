@@ -47,15 +47,21 @@ public:
     bool canMapBackingStore() const final;
     String debugDescription() const final;
 
+#ifndef RC_REMOVE_SEC_ACCEL_3
     void releaseGraphicsContext() final;
     bool hasGraphicsContext() const final;
 
+#endif // RC_REMOVE_SEC_ACCEL_3
 private:
     using ImageBufferBackend::ImageBufferBackend;
     unsigned bytesPerRow() const final;
     bool isNullImageBufferBackend() const final;
 
+#ifdef RC_REMOVE_SEC_ACCEL_3
+    NullGraphicsContext m_context;
+#else
     std::unique_ptr<NullGraphicsContext> m_context;
+#endif // RC_REMOVE_SEC_ACCEL_3
 };
 
 } // namespace WebCore
