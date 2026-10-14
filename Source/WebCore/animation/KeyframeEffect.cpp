@@ -66,9 +66,7 @@
 #include "RenderLayer.h"
 #include "RenderLayerScrollableArea.h"
 #include "RenderObjectInlines.h"
-#ifndef RC_REMOVE_SEC_ACCEL_3
 #include "ScriptDisallowedScope.h"
-#endif // RC_REMOVE_SEC_ACCEL_3
 #include "ScrollTimeline.h"
 #include "Settings.h"
 #include "StyleAdjuster.h"
