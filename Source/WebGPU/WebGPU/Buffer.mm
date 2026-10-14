@@ -509,9 +509,10 @@ void Buffer::drawIndexedValidated(uint32_t firstIndex, uint32_t indexCount, uint
 {
     constexpr auto maxCacheSize = 1000000;
     if (m_drawIndexedCache.size() > maxCacheSize) {
+#ifdef RC_REMOVE_SEC_ACCEL_3
         m_drawIndexedCache.clear();
-#ifndef RC_REMOVE_SEC_ACCEL_3
-        m_minValidatedVertexCount = UINT32_MAX;
+#else
+        invalidateDrawIndexedCache();
 #endif // RC_REMOVE_SEC_ACCEL_3
     }
 
@@ -729,29 +730,35 @@ bool Buffer::needsIndexValidation(uint32_t maxUnsignedIndex, uint16_t maxUshortI
 #endif // RC_REMOVE_SEC_ACCEL_3
 }
 
-void Buffer::indirectBufferInvalidated(CommandEncoder* commandEncoder)
+void Buffer::invalidateDrawIndexedCache(CommandEncoder* commandEncoder)
 {
-    if (!(m_usage & (WGPUBufferUsage_Indirect | WGPUBufferUsage_Index)))
-        return;
-
     if (auto currentSize = computeSize(m_skippedValidationCommandEncoders, m_device.get())) {
         bool validationNotNeeded = currentSize == 1 && commandEncoder && commandEncoder == m_device->commandEncoderFromIdentifier(*m_skippedValidationCommandEncoders.begin().get());
         if (!validationNotNeeded)
             m_mustTakeSlowIndexValidationPath = true;
     }
 
-    m_gpuResourceMap.clear();
     m_drawIndexedCache.clear();
-    ++m_contentsGeneration;
-    ++m_indexContentsGeneration;
-    m_indexValueUpperBoundUint = UINT32_MAX;
-    m_indexValueUpperBoundUshort = UINT16_MAX;
 #ifdef RC_REMOVE_SEC_ACCEL_3
     m_maxValidatedUnsignedIndex = 0;
     m_maxValidatedUshortIndex = 0;
 #else
     m_minValidatedVertexCount = UINT32_MAX;
 #endif // RC_REMOVE_SEC_ACCEL_3
+}
+
+void Buffer::indirectBufferInvalidated(CommandEncoder* commandEncoder)
+{
+    if (!(m_usage & (WGPUBufferUsage_Indirect | WGPUBufferUsage_Index)))
+        return;
+
+    invalidateDrawIndexedCache(commandEncoder);
+
+    m_gpuResourceMap.clear();
+    ++m_contentsGeneration;
+    ++m_indexContentsGeneration;
+    m_indexValueUpperBoundUint = UINT32_MAX;
+    m_indexValueUpperBoundUshort = UINT16_MAX;
 }
 
 void Buffer::removeSkippedValidationCommandEncoder(uint64_t uniqueId)
