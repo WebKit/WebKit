@@ -407,7 +407,7 @@ TEST_P(SharedMemoryWrapMapWithZeroedEdgesTest, OnlySpanIsVisible)
 
     // A mapping always covers whole pages, so a receiver can read the bytes before and after the span.
     auto mappedAddress = reinterpret_cast<mach_vm_address_t>(mapped->span().data());
-    auto entryStart = roundDownToMultipleOf(pageSize, mappedAddress);
+    mach_vm_address_t entryStart = roundDownToMultipleOf(pageSize, static_cast<uintptr_t>(mappedAddress));
     auto entryEnd = roundUpToMultipleOf(pageSize, mappedAddress + data.size());
     for (auto address = entryStart; address < entryEnd;) {
         auto regionAddress = address;
