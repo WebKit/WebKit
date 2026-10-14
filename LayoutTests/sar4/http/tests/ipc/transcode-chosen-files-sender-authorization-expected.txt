@@ -1,0 +1,8 @@
+OPEN FILE PANEL
+Test that WebPageProxy::TranscodeChosenFiles rejects source paths the sending WebContent process was never granted read access to, and still transcodes a source it was granted.
+
+
+PASS: a source this process was not granted read access to was not transcoded
+PASS: the unauthorized source was rejected as an invalid message
+PASS: a source this process was granted read access to was still transcoded
+

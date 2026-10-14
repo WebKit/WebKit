@@ -112,6 +112,9 @@
 #include <pal/system/Sound.h>
 #include <ranges>
 #include <stdio.h>
+#ifndef RC_REMOVE_SEC_ACCEL_4
+#include <wtf/FileSystem.h>
+#endif
 #include <wtf/NeverDestroyed.h>
 #include <wtf/ProcessPrivilege.h>
 #include <wtf/RunLoop.h>
@@ -1898,8 +1901,17 @@ void WebProcessProxy::addPreviouslyApprovedFileURL(const URL& url)
 {
     ASSERT(url.protocolIsFile());
     auto fileSystemPath = url.fileSystemPath();
+#ifdef RC_REMOVE_SEC_ACCEL_4
     if (!fileSystemPath.isEmpty())
         m_previouslyApprovedFilePaths.add(fileSystemPath);
+#else
+    if (fileSystemPath.isEmpty())
+        return;
+    m_previouslyApprovedFilePaths.add(fileSystemPath);
+    auto resolvedPath = FileSystem::realPath(fileSystemPath);
+    if (!resolvedPath.isEmpty() && resolvedPath != fileSystemPath)
+        m_previouslyApprovedFilePaths.add(resolvedPath);
+#endif
 }
 
 void WebProcessProxy::addPreviouslyApprovedFileURLsFromFrameStateTree(const FrameState& frameState)

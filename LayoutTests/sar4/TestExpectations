@@ -1,0 +1,2 @@
+# This test is only relevant on macOS
+[ Release ] sar4/http/tests/ipc/transcode-chosen-files-sender-authorization.html [ Skip ]

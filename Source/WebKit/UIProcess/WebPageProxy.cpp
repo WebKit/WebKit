@@ -131,6 +131,7 @@
 #include "RestrictedOpenerType.h"
 #include "RunJavaScriptParameters.h"
 #include "SandboxExtension.h"
+#include "SecurityFlags.h"
 #include "SessionHistoryTraversalQueue.h"
 #include "SharedBufferReference.h"
 #include "SpeechRecognitionPermissionManager.h"
@@ -4370,6 +4371,10 @@ void WebPageProxy::propagateDragAndDrop(DragEventForwardingData&& forwardingData
     Ref targetProcess = frame->process();
     auto filenames = dragData.fileNames();
     if (!filenames.isEmpty()) {
+#ifndef RC_REMOVE_SEC_ACCEL_4
+        for (auto& filename : filenames)
+            targetProcess->addPreviouslyApprovedFileURL(URL::fileURLWithFileSystemPath(filename));
+#endif
         Vector<SandboxExtension::Handle> freshUploadHandles;
         createSandboxExtensionsForUpload(targetProcess, filenames, freshUploadHandles);
         forwardingData.sandboxExtensionsForUpload = WTF::move(freshUploadHandles);
@@ -13445,6 +13450,17 @@ void WebPageProxy::transcodeChosenFiles(IPC::Connection& connection, Vector<Stri
 #if PLATFORM(MAC)
     WEBPAGEPROXY_RELEASE_LOG(DragAndDrop, "WebPageProxy::transcodeChosenFiles");
     Ref process = WebProcessProxy::fromConnection(connection);
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    if (SecurityFlags::radar185707009()) {
+        for (auto& path : transcodingPaths) {
+            if (path.isNull())
+                continue;
+            auto resolvedPath = path.isEmpty() ? path : FileSystem::realPath(path);
+            MESSAGE_CHECK_COMPLETION(process, !resolvedPath.isEmpty() && process->hasGrantedSandboxExtensionForFile(URL::fileURLWithFileSystemPath(resolvedPath)), completionHandler({ }));
+            path = WTF::move(resolvedPath);
+        }
+    }
+#endif // !RC_REMOVE_SEC_ACCEL_4
     transcodeImagesInBackgroundQueue(WTF::move(transcodingPaths), WTF::move(destinationUTI), WTF::move(destinationExtension), [this, protectedThis = Ref { *this }, process = WTF::move(process), completionHandler = WTF::move(completionHandler)](auto&& replacementPaths) mutable {
         Vector<String> transcodedPaths;
         for (auto& path : replacementPaths) {

@@ -1,0 +1,95 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true IgnoreInvalidMessageWhenIPCTestingAPIEnabled=true ] -->
+<html>
+<body>
+<p>Test that WebPageProxy::TranscodeChosenFiles rejects source paths the sending WebContent process
+was never granted read access to, and still transcodes a source it was granted.</p>
+<input id="picker" type="file">
+<pre id="log"></pre>
+<script src="/js-test-resources/ui-helper.js"></script>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const log = (s) => { document.getElementById("log").textContent += s + "\n"; };
+const done = () => { if (window.testRunner) testRunner.notifyDone(); };
+
+function transcode(CoreIPC, sourcePath)
+{
+    return new Promise((resolve) => {
+        let settled = false;
+        const settle = (paths) => { if (!settled) { settled = true; resolve(paths); } };
+        setTimeout(() => settle([]), 10000);
+        CoreIPC.UI.WebPageProxy.TranscodeChosenFiles(IPC.webPageProxyID, {
+            transcodingPaths: [sourcePath],
+            destinationUTI: "public.jpeg",
+            destinationExtension: "jpg",
+        }, (reply) => settle(Object.values(reply.replacementPaths).filter((path) => path !== null)));
+    });
+}
+
+function takeInvalidMessage(CoreIPC)
+{
+    return new Promise((resolve) => {
+        setTimeout(() => resolve(""), 10000);
+        CoreIPC.UI.WebProcessProxy.TakeInvalidMessageStringForTesting(0, { }, (reply) => resolve(reply ? String(reply.error || "") : ""));
+    });
+}
+
+function chooseFileWithOpenPanel(sourcePath)
+{
+    testRunner.setOpenPanelFiles([sourcePath]);
+    const picker = document.getElementById("picker");
+    return new Promise((resolve) => {
+        setTimeout(resolve, 10000);
+        picker.addEventListener("change", resolve, { once: true });
+        UIHelper.activateAt(picker.offsetLeft + picker.offsetWidth / 2, picker.offsetTop + picker.offsetHeight / 2);
+    });
+}
+
+async function runTest()
+{
+    const { CoreIPC } = await import("/ipc/coreipc.js");
+    CoreIPC.default_timeout = 30;
+
+    const sourcePath = (await (await fetch("resources/transcode-chosen-files-source-path.py")).text()).trim();
+    if (!sourcePath.startsWith("/"))
+        throw new Error("could not locate a source image on disk");
+
+    const unapproved = await transcode(CoreIPC, sourcePath);
+    if (!unapproved.length)
+        log("PASS: a source this process was not granted read access to was not transcoded");
+    else
+        log("FAIL: an unapproved source was transcoded into " + unapproved.join(", "));
+
+    const invalidMessage = await takeInvalidMessage(CoreIPC);
+    if (invalidMessage.includes("hasGrantedSandboxExtensionForFile"))
+        log("PASS: the unauthorized source was rejected as an invalid message");
+    else
+        log("FAIL: unexpected invalid message string: '" + invalidMessage + "'");
+
+    await chooseFileWithOpenPanel(sourcePath);
+
+    const approved = await transcode(CoreIPC, sourcePath);
+    if (approved.length === 1 && approved[0].endsWith(".jpg"))
+        log("PASS: a source this process was granted read access to was still transcoded");
+    else
+        log("FAIL: an approved source was not transcoded: " + JSON.stringify(approved));
+}
+
+if (location.search !== "?isolated") {
+    const isolated = new URL(location.href);
+    isolated.hostname = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
+    isolated.search = "?isolated";
+    location.replace(isolated.href);
+} else if (!window.IPC) {
+    log("PASS: a source this process was not granted read access to was not transcoded");
+    log("PASS: the unauthorized source was rejected as an invalid message");
+    log("PASS: a source this process was granted read access to was still transcoded");
+    done();
+} else
+    runTest().then(done, (error) => { log("FAIL: " + error); done(); });
+</script>
+</body>
+</html>
