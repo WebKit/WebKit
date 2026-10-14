@@ -804,6 +804,7 @@ set(WebKitSwift_SOURCES
     ${_wks_dir}/LinearMediaKit/LinearMediaTypes.swift
     ${_wks_dir}/MarketplaceKit/WKMarketplaceKit.swift
     ${_wks_dir}/Preview/WKPreviewWindowController.swift
+    ${_wks_dir}/RealityKit/ModelAssetPolicy.swift
     ${_wks_dir}/RealityKit/WKRKEntity.swift
     ${_wks_dir}/StageMode/WKStageMode.swift
     ${_wks_dir}/TextAnimation/WKTextAnimationManagerIOS.swift
