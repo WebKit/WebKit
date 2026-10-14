@@ -975,7 +975,7 @@ macro(WEBKIT_FRAMEWORK _target)
     _WEBKIT_TARGET_ANALYZE(${_target})
 
     # Apply PGO compile flags only to library targets (not executables) to avoid duplicate symbol errors
-    # Link flags are applied globally via CMAKE_SHARED_LINKER_FLAGS for LTO compatibility
+    # Link flags are applied globally via add_link_options() for LTO compatibility
     if (PGO_COMPILE_OPTIONS)
         target_compile_options(${_target} PRIVATE ${PGO_COMPILE_OPTIONS})
     endif ()
@@ -1011,7 +1011,7 @@ macro(WEBKIT_LIBRARY _target)
     _WEBKIT_TARGET_ANALYZE(${_target})
 
     # Apply PGO compile flags only to library targets (not executables) to avoid duplicate symbol errors
-    # Link flags are applied globally via CMAKE_SHARED_LINKER_FLAGS for LTO compatibility
+    # Link flags are applied globally via add_link_options() for LTO compatibility
     if (PGO_COMPILE_OPTIONS)
         target_compile_options(${_target} PRIVATE ${PGO_COMPILE_OPTIONS})
     endif ()
