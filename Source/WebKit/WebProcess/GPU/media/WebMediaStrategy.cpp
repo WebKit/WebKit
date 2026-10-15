@@ -32,6 +32,7 @@
 #include "RemoteCDMFactory.h"
 #include "RemoteVideoFrameObjectHeapProxy.h"
 #include "WebProcess.h"
+#include "wtf/MainThread.h"
 #include <WebCore/AudioDestination.h>
 #include <WebCore/AudioIOCallback.h>
 #include <WebCore/CDMFactory.h>
@@ -87,6 +88,7 @@ static WorkQueue& webMediaStrategyQueueSingleton()
 void WebMediaStrategy::ensureCodecsSupportChecksInitialized()
 {
     callOnMainRunLoopAndWait([] {
+        assertIsMainRunLoop();
         protect(WebProcess::singleton().ensureGPUProcessConnection())->waitForDidInitialize();
     });
 }
@@ -94,10 +96,15 @@ void WebMediaStrategy::ensureCodecsSupportChecksInitialized()
 bool WebMediaStrategy::canDecodeExtendedType(PlatformMediaDecodingType platformType, const ContentType& contentType)
 {
     Ref connection = [&] {
+#ifdef RC_REMOVE_SEC_ACCEL_3
         RefPtr connection = WebProcess::singleton().existingGPUProcessConnection();
+#else
+        RefPtr connection = WebProcess::singleton().existingGPUProcessConnectionOffMainThread();
+#endif
         if (connection)
             return connection.releaseNonNull();
         callOnMainRunLoopAndWait([&] {
+            assertIsMainRunLoop();
             connection = &WebProcess::singleton().ensureGPUProcessConnection();
         });
         return connection.releaseNonNull();
@@ -123,6 +130,9 @@ std::unique_ptr<WebCore::NowPlayingManager> WebMediaStrategy::createNowPlayingMa
         class NowPlayingInfoForGPUManager : public WebCore::NowPlayingManager {
             void clearNowPlayingInfoPrivate(std::optional<WebCore::PageIdentifier> pageIdentifier) final
             {
+#ifndef RC_REMOVE_SEC_ACCEL_3
+                assertIsMainRunLoop();
+#endif
                 if (RefPtr connection = WebProcess::singleton().existingGPUProcessConnection())
                     connection->connection().send(Messages::GPUConnectionToWebProcess::ClearNowPlayingInfoForPage { pageIdentifier }, 0);
             }
@@ -149,6 +159,9 @@ void WebMediaStrategy::isActiveNowPlayingSessionInGPUProcessForTesting(WebCore::
 {
 #if ENABLE(GPU_PROCESS)
     if (m_useGPUProcess) {
+#ifndef RC_REMOVE_SEC_ACCEL_3
+        assertIsMainRunLoop();
+#endif
         RefPtr gpuProcessConnection = WebProcess::singleton().existingGPUProcessConnection();
         if (!gpuProcessConnection) {
             completion(false);
@@ -166,6 +179,9 @@ void WebMediaStrategy::isRemoteCommandTargetSessionInGPUProcessForTesting(WebCor
 {
 #if ENABLE(GPU_PROCESS)
     if (m_useGPUProcess) {
+#ifndef RC_REMOVE_SEC_ACCEL_3
+        assertIsMainRunLoop();
+#endif
         RefPtr gpuProcessConnection = WebProcess::singleton().existingGPUProcessConnection();
         if (!gpuProcessConnection) {
             completion(false);
@@ -183,6 +199,9 @@ bool WebMediaStrategy::postNowPlayingRemoteControlCommandToGPUProcessForTesting(
 {
 #if ENABLE(GPU_PROCESS)
     if (m_useGPUProcess) {
+#ifndef RC_REMOVE_SEC_ACCEL_3
+        assertIsMainRunLoop();
+#endif
         if (RefPtr gpuProcessConnection = WebProcess::singleton().existingGPUProcessConnection()) {
             gpuProcessConnection->connection().send(Messages::GPUConnectionToWebProcess::PostNowPlayingRemoteControlCommandForTesting(type, argument), 0);
             return true;
