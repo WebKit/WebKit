@@ -1174,6 +1174,43 @@ TEST(TextExtractionTests, IncludeTagNameFlattensInlineElementsIntoBlockText)
     EXPECT_FALSE([debugText containsString:@"span"]);
 }
 
+TEST(TextExtractionTests, ButtonInlinesLeadingTextChild)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:^{
+        RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+        [[configuration preferences] _setTextExtractionEnabled:YES];
+        return configuration.autorelease();
+    }()]);
+
+    [webView synchronouslyLoadHTMLString:@"<button id='expand-password'>"
+        "<h3>Change password</h3>"
+        "<img aria-label='collapsed section'>"
+        "<p>Update the password for your account</p>"
+        "</button>"];
+
+    RetainPtr debugText = [webView synchronouslyGetDebugText:^{
+        RetainPtr configuration = adoptNS([_WKTextExtractionConfiguration new]);
+        [configuration setOutputFormat:_WKTextExtractionOutputFormatTextTree];
+        [configuration setFilterOptions:_WKTextExtractionFilterNone];
+        return configuration.autorelease();
+    }()];
+
+    RetainPtr<NSString> buttonLine;
+    for (NSString *line in [debugText componentsSeparatedByString:@"\n"]) {
+        if ([line containsString:@"button"] && [line containsString:@"uid="]) {
+            buttonLine = line;
+            break;
+        }
+    }
+
+    EXPECT_NOT_NULL(buttonLine);
+    EXPECT_TRUE([buttonLine containsString:@"'Change password'"]);
+    EXPECT_FALSE([buttonLine containsString:@"Update the password for your account"]);
+    EXPECT_FALSE([buttonLine containsString:@"collapsed section"]);
+    EXPECT_TRUE([debugText containsString:@"Update the password for your account"]);
+    EXPECT_TRUE([debugText containsString:@"collapsed section"]);
+}
+
 TEST(TextExtractionTests, ExtractFromDocumentWithoutBody)
 {
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:^{
