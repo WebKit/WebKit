@@ -161,7 +161,11 @@ private:
     const Ref<WebGPU::ConvertToBackingContext> m_convertToBackingContext;
     const Ref<ModelConvertToBackingContext> m_modelConvertToBackingContext;
     ThreadSafeWeakPtr<SerialFunctionDispatcher> m_dispatcher;
+#ifdef RC_REMOVE_SEC_ACCEL_4
     WeakPtr<GPUProcessConnection> m_gpuProcessConnection;
+#else
+    ThreadSafeWeakPtr<GPUProcessConnection> m_gpuProcessConnection;
+#endif // RC_REMOVE_SEC_ACCEL_4
     RefPtr<IPC::StreamClientConnection> m_streamConnection;
     WebGPUIdentifier m_backing { WebGPUIdentifier::generate() };
     bool m_didInitialize { false };

@@ -42,6 +42,9 @@
 #include <WebCore/SharedMemory.h>
 #include <wtf/AbstractThreadSafeRefCountedAndCanMakeWeakPtr.h>
 #include <wtf/Forward.h>
+#ifndef RC_REMOVE_SEC_ACCEL_4
+#include <wtf/MainThread.h>
+#endif
 #include <wtf/RefCounted.h>
 #include <wtf/ThreadSafeWeakHashSet.h>
 #include <wtf/text/WTFString.h>
@@ -71,7 +74,11 @@ struct WebPageCreationParameters;
 class RemoteVideoFrameObjectHeapProxy;
 #endif
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
 class GPUProcessConnection : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<GPUProcessConnection>, public IPC::Connection::Client {
+#else
+class GPUProcessConnection : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<GPUProcessConnection, WTF::DestructionThread::MainRunLoop>, public IPC::Connection::Client {
+#endif // RC_REMOVE_SEC_ACCEL_4
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(GPUProcessConnection);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(GPUProcessConnection);
 public:

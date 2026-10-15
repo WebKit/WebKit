@@ -40,6 +40,9 @@
 #include <WebCore/GraphicsContextGL.h>
 #include <WebCore/NotImplemented.h>
 #include <wtf/HashMap.h>
+#ifndef RC_REMOVE_SEC_ACCEL_4
+#include <wtf/ThreadSafeWeakPtr.h>
+#endif
 #include <wtf/WeakPtr.h>
 
 // Used by generate-gpup-webgl
@@ -425,7 +428,11 @@ private:
     void abandonGpuProcess();
     uint32_t NODELETE createObjectName();
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     WeakPtr<GPUProcessConnection> m_gpuProcessConnection; // Only main thread use.
+#else
+    ThreadSafeWeakPtr<GPUProcessConnection> m_gpuProcessConnection; // Only main thread use.
+#endif // RC_REMOVE_SEC_ACCEL_4
     RefPtr<IPC::StreamClientConnection> m_streamConnection;
     bool m_didInitialize { false };
 #if PLATFORM(COCOA)

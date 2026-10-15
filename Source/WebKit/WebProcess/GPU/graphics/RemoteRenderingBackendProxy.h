@@ -236,7 +236,11 @@ private:
     void dispatch(Function<void()>&&) final;
 
     ThreadSafeWeakPtr<SerialFunctionDispatcher> m_dispatcher;
+#ifdef RC_REMOVE_SEC_ACCEL_4
     WeakPtr<GPUProcessConnection> m_gpuProcessConnection; // Only for main thread operation.
+#else
+    ThreadSafeWeakPtr<GPUProcessConnection> m_gpuProcessConnection; // Only for main thread operation.
+#endif // RC_REMOVE_SEC_ACCEL_4
     RefPtr<IPC::StreamClientConnection> m_connection;
     RefPtr<RemoteSharedResourceCacheProxy> m_sharedResourceCache;
     RemoteRenderingBackendIdentifier m_identifier { RemoteRenderingBackendIdentifier::generate() };
