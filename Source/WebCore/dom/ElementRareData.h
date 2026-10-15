@@ -167,6 +167,11 @@ public:
     void setSpatialPortalController(std::unique_ptr<SpatialPortalController>&& controller) { m_spatialPortalController = WTF::move(controller); }
 #endif
 
+#if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+    bool isVolumetricSceneEstablished() const { return m_isVolumetricSceneEstablished; }
+    void setVolumetricSceneEstablished(bool established) { m_isVolumetricSceneEstablished = established; }
+#endif
+
     Ref<CSSCalc::RandomCachingKeyMap> ensureRandomCachingKeyMap(const std::optional<Style::PseudoElementIdentifier>&);
     bool hasRandomCachingKeyMap() const;
 
@@ -235,6 +240,9 @@ private:
     int m_unusualTabIndex { 0 }; // Keep on top for better bit packing with NodeRareData.
 
     std::optional<OptionSet<ContentRelevancy>> m_contentRelevancy;
+#if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+    bool m_isVolumetricSceneEstablished { false };
+#endif
     ScrollPosition m_savedLayerScrollPosition;
 
     String m_userInfo;
