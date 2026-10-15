@@ -364,19 +364,33 @@ ParserError BytecodeGenerator::generate(unsigned& size)
     }
     
 
-    if (m_needsGeneratorification)
+    if (m_needsGeneratorification) {
+#ifndef RC_REMOVE_SEC_ACCEL_4
+        // Generatorification runs a liveness analysis that builds BytecodeIndexes from stream offsets
+        if (instructions().size() > BytecodeIndex::maxOffset) [[unlikely]]
+            return ParserError(ParserError::OutOfMemory);
+#endif // RC_REMOVE_SEC_ACCEL_4
         performGeneratorification(*this, m_codeBlock.get(), m_writer, m_generatorFrameSymbolTable.get(), m_generatorFrameSymbolTableIndex);
+    }
 
     RELEASE_ASSERT(m_codeBlock->numCalleeLocals() < static_cast<unsigned>(FirstConstantRegisterIndex));
     size = instructions().size();
+#ifndef RC_REMOVE_SEC_ACCEL_4
+
+    if (size > BytecodeIndex::maxOffset) [[unlikely]]
+        return ParserError(ParserError::OutOfMemory);
+
+#endif // RC_REMOVE_SEC_ACCEL_4
     if (!m_codeBlock->finalize(m_writer.finalize())) [[unlikely]]
         return ParserError(ParserError::OutOfMemory);
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     // We limit total bytecode sequence size to int32_t so that we can use int32_t jump offsets.
     // Also, this allows us to use one bit of bytecode for some flag, including "ignore-result-flag".
     if (size > static_cast<unsigned>(INT32_MAX))
         return ParserError(ParserError::OutOfMemory);
 
+#endif // RC_REMOVE_SEC_ACCEL_4
     if (m_expressionTooDeep)
         return ParserError(ParserError::OutOfMemory);
     return ParserError(ParserError::ErrorNone);
