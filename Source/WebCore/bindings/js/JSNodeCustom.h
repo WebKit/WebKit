@@ -81,7 +81,11 @@ void createNodeWrapperInDocumentRealmSlowCase(Node&, Document&);
 
 inline void willCreatePossiblyOrphanedTreeByRemoval(Node& root)
 {
+#ifdef RC_REMOVE_SEC_ACCEL_3
     if (!root.wrapper() && root.hasChildNodes())
+#else
+    if (!root.wrapper() && (root.hasChildNodes() || root.shadowRoot()))
+#endif
         createNodeWrapperInDocumentRealmSlowCase(root, protect(root.document()));
 }
 
