@@ -54,6 +54,7 @@ namespace WebGPU {
 class CommandBuffer;
 class CommandEncoder;
 class Device;
+class Queue;
 
 // https://gpuweb.github.io/gpuweb/#gpubuffer
 class Buffer : public WGPUBufferImpl, public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<Buffer>, public CanBorrow, public TrackedResource {
@@ -153,6 +154,8 @@ private:
     void incrementBufferMapCount();
     void decrementBufferMapCount();
     void clearIndexBufferForCommandBuffer(CommandBuffer&);
+    id<MTLBuffer> _Nullable snapshotRangeBeforeClear(Queue&, NSUInteger offset, NSUInteger size);
+    void restoreSnapshotAfterCommit(CommandBuffer&, Queue&, id<MTLBuffer> _Nullable snapshot, NSUInteger offset);
     void invalidateDrawIndexedCache(CommandEncoder* = nullptr);
 
     id<MTLBuffer> m_buffer { nil };

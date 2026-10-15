@@ -75,19 +75,28 @@ Instance::Instance()
 
 Instance::~Instance() = default;
 
+// -waitUntilCompleted never returns for a command buffer that was created but never committed,
+// because Metal only signals completion for committed work. Command buffers are registered with
+// the Instance at creation time (Queue::commandBufferWithDescriptor()), and plenty of them are
+// never committed - every command buffer belonging to a submit that failed validation, for one.
+// Waiting on such a buffer wedges the entire GPU process, since this runs on the WebGPU work queue
+// thread that GPUConnectionToWebProcess::releaseGPU() joins from the main thread.
+static void waitUntilCompletedIfCommitted(id<MTLCommandBuffer> commandBuffer)
+{
+    if (commandBuffer.status < MTLCommandBufferStatusCommitted)
+        return;
+    [commandBuffer waitUntilCompleted];
+}
+
 void Instance::waitForCommandBufferCompletions()
 {
     auto retainedCommandBuffers { std::exchange(m_retainedCommandBufferInstances, { }) };
     auto retainedDevices { std::exchange(retainedDeviceInstances, { }) };
-    for (const auto& [_, weakCommandBuffer] : retainedCommandBuffers) {
-        if (id<MTLCommandBuffer> commandBuffer = weakCommandBuffer.get().get(); commandBuffer.status >= MTLCommandBufferStatusCommitted)
-            [commandBuffer waitUntilCompleted];
-    }
+    for (const auto& [_, weakCommandBuffer] : retainedCommandBuffers)
+        waitUntilCompletedIfCommitted(weakCommandBuffer.get().get());
     for (const auto& container : retainedDevices.values()) {
-        for (const auto& weakCommandBuffer : container) {
-            if (id<MTLCommandBuffer> commandBuffer = weakCommandBuffer.get().get(); commandBuffer.status >= MTLCommandBufferStatusCommitted)
-                [commandBuffer waitUntilCompleted];
-        }
+        for (const auto& weakCommandBuffer : container)
+            waitUntilCompletedIfCommitted(weakCommandBuffer.get().get());
     }
 }
 
