@@ -481,6 +481,9 @@ inline PropertyOffset PropertyTable::nextOffset(PropertyOffset inlineCapacity)
     if (hasDeletedOffset())
         return takeDeletedOffset();
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    ASSERT(offsetForPropertyNumber(size(), inlineCapacity) <= maxPropertyOffset);
+#endif // RC_REMOVE_SEC_ACCEL_4
     return offsetForPropertyNumber(size(), inlineCapacity);
 }
 

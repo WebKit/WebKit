@@ -42,6 +42,9 @@
 #include <JavaScriptCore/PutPropertySlot.h>
 #include <JavaScriptCore/Structure.h>
 #include <JavaScriptCore/StructureTransitionTable.h>
+#ifndef RC_REMOVE_SEC_ACCEL_4
+#include <wtf/CheckedArithmetic.h>
+#endif // RC_REMOVE_SEC_ACCEL_4
 #include <wtf/StdLibExtras.h>
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
@@ -1298,6 +1301,7 @@ inline size_t JSObject::butterflyTotalSize()
     return Butterfly::totalSize(preCapacity, structure->outOfLineCapacity(), hasIndexingHeader, indexingPayloadSizeInBytes);
 }
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
 inline int indexRelativeToBase(PropertyOffset offset)
 {
     if (isOutOfLineOffset(offset))
@@ -1319,6 +1323,25 @@ inline size_t maxOffsetRelativeToBase(PropertyOffset offset)
     ptrdiff_t addressOffset = offsetRelativeToBase(offset);
     return static_cast<size_t>(addressOffset);
 }
+#else
+// Byte offset of a property slot from the object (inline) or from its butterfly (out-of-line).
+inline constexpr ptrdiff_t byteOffsetRelativeToBase(PropertyOffset offset)
+{
+    if (isOutOfLineOffset(offset))
+        return offsetInOutOfLineStorage(offset) * static_cast<ptrdiff_t>(sizeof(EncodedJSValue)) + Butterfly::offsetOfPropertyStorage();
+    return static_cast<ptrdiff_t>(JSObject::offsetOfInlineStorage()) + offsetInInlineStorage(offset) * static_cast<ptrdiff_t>(sizeof(EncodedJSValue));
+}
+
+static_assert(WTF::isInBounds<int32_t>(byteOffsetRelativeToBase(firstOutOfLineOffset - 1)));
+static_assert(WTF::isInBounds<int32_t>(byteOffsetRelativeToBase(maxPropertyOffset)));
+
+inline int offsetRelativeToBase(PropertyOffset offset)
+{
+    ptrdiff_t displacement = byteOffsetRelativeToBase(offset);
+    RELEASE_ASSERT(WTF::isInBounds<int32_t>(displacement));
+    return static_cast<int>(displacement);
+}
+#endif // RC_REMOVE_SEC_ACCEL_4
 
 static_assert(!(sizeof(JSObjectWithButterfly) % sizeof(WriteBarrierBase<Unknown>)), "JSObject inline storage has correct alignment");
 static_assert(sizeof(JSObject) == sizeof(JSCell), "JSObject should be the same size as JSCell (no butterfly)");
