@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script>
+// A worker MediaSource whose wrapper is already condemned gets attached through its handle,
+// so it is destroyed while open. Test passes if it does not crash.
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const workerSource = `
+    const keepAlive = [];
+    for (let i = 0; i < 24; i++)
+        keepAlive.push(new MediaSource());
+
+    let garbage = [];
+    function churn(weak) {
+        for (let i = 0; i < 20000; i++)
+            garbage.push({ i });
+        if (garbage.length > 200000)
+            garbage = [];
+        if (weak.deref()) {
+            setTimeout(() => churn(weak), 0);
+            return;
+        }
+        postMessage({ condemned: true });
+    }
+
+    onmessage = () => {
+        let source = new MediaSource();
+        const handle = source.handle;
+        const weak = new WeakRef(source);
+        source = null;
+        postMessage({ handle }, [handle]);
+        setTimeout(() => churn(weak), 0);
+    };
+`;
+
+const maxAttempts = 20;
+let attempt = 0;
+let handle;
+const worker = new Worker(URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" })));
+
+function nextAttempt()
+{
+    if (++attempt > maxAttempts) {
+        worker.terminate();
+        document.body.textContent = "PASS if no crash.";
+        if (window.testRunner)
+            testRunner.notifyDone();
+        return;
+    }
+    worker.postMessage("go");
+}
+
+worker.onmessage = (event) => {
+    if (event.data.handle) {
+        handle = event.data.handle;
+        return;
+    }
+    const video = document.createElement("video");
+    video.srcObject = handle;
+    handle = null;
+    setTimeout(nextAttempt, 100);
+};
+
+nextAttempt();
+</script>
+</body>
+</html>
