@@ -44,6 +44,9 @@ public:
 
     void visit(AST::Function&) override;
     void visit(AST::CallExpression&) override;
+    void visit(AST::ForStatement&) override;
+    void visit(AST::LoopStatement&) override;
+    void visit(AST::WhileStatement&) override;
 
 private:
     void initializeMappings();
@@ -120,6 +123,24 @@ void CallGraphBuilder::visit(AST::CallExpression& call)
         m_callees->append(CallGraph::Callee { it->value, { { m_currentFunction, &call } } });
     else
         m_callees->at(result.iterator->value).callSites.append({ m_currentFunction, &call });
+}
+
+void CallGraphBuilder::visit(AST::ForStatement& statement)
+{
+    m_currentFunction->setContainsLoop();
+    AST::Visitor::visit(statement);
+}
+
+void CallGraphBuilder::visit(AST::LoopStatement& statement)
+{
+    m_currentFunction->setContainsLoop();
+    AST::Visitor::visit(statement);
+}
+
+void CallGraphBuilder::visit(AST::WhileStatement& statement)
+{
+    m_currentFunction->setContainsLoop();
+    AST::Visitor::visit(statement);
 }
 
 void buildCallGraph(ShaderModule& shaderModule)

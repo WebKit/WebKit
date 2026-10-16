@@ -46,8 +46,10 @@ namespace WGSL {
 
 namespace Metal {
 
-#define DECLARE_FORWARD_PROGRESS "volatile uint32_t __wgslEnsureForwardProgress = 0; if (!__wgslEnsureForwardProgress)"
-#define CHECK_FORWARD_PROGRESS "if (++__wgslEnsureForwardProgress == 4294967295u) break;"
+#define FORWARD_PROGRESS_LIMIT "1048576u"
+#define DECLARE_FORWARD_PROGRESS "uint32_t __wgslEnsureForwardProgress = 0;"
+#define CHECK_FORWARD_PROGRESS "__asm volatile(\"\"); if (++__wgslEnsureForwardProgress >= " FORWARD_PROGRESS_LIMIT ") break;"
+#define DECLARE_OPAQUE_SCOPE "volatile uint32_t __wgslEnsureSwitchClauseScope = 0; if (!__wgslEnsureSwitchClauseScope)"
 
 // Variadic so that helper bodies may contain top-level commas, e.g. in a
 // template parameter list
@@ -401,6 +403,7 @@ private:
     std::optional<ShaderStage> m_entryPointStage;
     AST::Function* m_currentFunction { nullptr };
     AST::Continuing*m_continuing { nullptr };
+    bool m_shouldDeclareForwardProgress { false };
     HashSet<AST::Function*> m_visitedFunctions;
     PrepareResult& m_prepareResult;
     const HashMap<String, ConstantValue>& m_constantValues;
@@ -1071,11 +1074,13 @@ void FunctionDefinitionWriter::visit(AST::Function& functionDefinition)
     m_entryPointStage = std::nullopt;
 
     m_currentFunction = &functionDefinition;
+    m_shouldDeclareForwardProgress = functionDefinition.containsLoop();
     m_body.append(")\n"_s);
     checkErrorAndVisit(functionDefinition.body());
 
     m_body.append("\n\n"_s);
 
+    m_shouldDeclareForwardProgress = false;
     m_currentFunction = nullptr;
 }
 
@@ -3278,6 +3283,8 @@ void FunctionDefinitionWriter::visit(AST::CompoundStatement& statement)
     m_body.append("{\n"_s);
     {
         IndentationScope scope(m_indent);
+        if (std::exchange(m_shouldDeclareForwardProgress, false))
+            m_body.append(m_indent, DECLARE_FORWARD_PROGRESS "\n"_s);
         visitStatements(statement.statements());
     }
     m_body.append(m_indent, '}');
@@ -3419,10 +3426,7 @@ void FunctionDefinitionWriter::visit(AST::ReturnStatement& statement)
 
 void FunctionDefinitionWriter::visit(AST::ForStatement& statement)
 {
-    if (statement.isInternallyGenerated())
-        m_body.append("for ("_s);
-    else
-        m_body.append("{ " DECLARE_FORWARD_PROGRESS " for ("_s);
+    m_body.append("for ("_s);
 
     if (auto* initializer = statement.maybeInitializer())
         visit(*initializer);
@@ -3442,15 +3446,13 @@ void FunctionDefinitionWriter::visit(AST::ForStatement& statement)
     else
         m_body.append(") { " CHECK_FORWARD_PROGRESS " "_s);
     visit(statement.body());
-    if (!statement.isInternallyGenerated()) {
+    if (!statement.isInternallyGenerated())
         m_body.append('}');
-        m_body.append('}');
-    }
 }
 
 void FunctionDefinitionWriter::visit(AST::LoopStatement& statement)
 {
-    m_body.append("{ " DECLARE_FORWARD_PROGRESS " while (true) { " CHECK_FORWARD_PROGRESS " \n"_s);
+    m_body.append("while (true) { " CHECK_FORWARD_PROGRESS " \n"_s);
     {
         if (statement.containsSwitch())
             m_body.append("bool __continuing = false;\n"_s, m_indent);
@@ -3465,7 +3467,6 @@ void FunctionDefinitionWriter::visit(AST::LoopStatement& statement)
             visit(*continuing);
         }
     }
-    m_body.append(m_indent, '}');
     m_body.append(m_indent, '}');
 }
 
@@ -3493,11 +3494,10 @@ void FunctionDefinitionWriter::visit(AST::Continuing& continuing)
 
 void FunctionDefinitionWriter::visit(AST::WhileStatement& statement)
 {
-    m_body.append("{ " DECLARE_FORWARD_PROGRESS " while ("_s);
+    m_body.append("while ("_s);
     visit(statement.test());
     m_body.append(") { " CHECK_FORWARD_PROGRESS " "_s);
     visit(statement.body());
-    m_body.append('}');
     m_body.append('}');
 }
 
@@ -3514,7 +3514,7 @@ void FunctionDefinitionWriter::visit(AST::SwitchStatement& statement)
         // rdar://154262212: the forward-progress workaround is only needed when
         // shader validation is enabled; emit it selectively based on DeviceState.
         if (shaderValidationEnabled())
-            m_body.append("\n{ " DECLARE_FORWARD_PROGRESS "\n"_s);
+            m_body.append("\n{ " DECLARE_OPAQUE_SCOPE "\n"_s);
         else
             m_body.append(' ');
         visit(clause.body);
@@ -3723,6 +3723,8 @@ void emitMetalFunctions(StringBuilder& stringBuilder, ShaderModule& shaderModule
 
 #undef DECLARE_FORWARD_PROGRESS
 #undef CHECK_FORWARD_PROGRESS
+#undef DECLARE_OPAQUE_SCOPE
+#undef FORWARD_PROGRESS_LIMIT
 
 } // namespace Metal
 } // namespace WGSL
