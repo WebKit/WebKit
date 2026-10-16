@@ -95,11 +95,17 @@ void TrackBase::didMoveToNewDocument(Document& newDocument)
 
 void TrackBase::setOpaqueRoot(TrackOpaqueRoot& opaqueRoot)
 {
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    Locker locker { m_trackOpaqueRootLock };
+#endif
     m_trackOpaqueRoot = opaqueRoot;
 }
 
 WebCoreOpaqueRoot TrackBase::opaqueRoot() const
 {
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    Locker locker { m_trackOpaqueRootLock };
+#endif
     if (RefPtr trackOpaqueRoot = m_trackOpaqueRoot)
         return trackOpaqueRoot->opaqueRoot();
     return WebCoreOpaqueRoot { const_cast<TrackBase*>(this) };
@@ -120,12 +126,18 @@ void TrackBase::setSourceBuffer(SourceBuffer* buffer)
 void TrackBase::setTrackList(TrackListBase& trackList)
 {
     m_trackList = trackList;
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    Locker locker { m_trackOpaqueRootLock };
+#endif
     m_trackOpaqueRoot = trackList.trackOpaqueRoot();
 }
 
 void TrackBase::clearTrackList()
 {
     m_trackList = nullptr;
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    Locker locker { m_trackOpaqueRootLock };
+#endif
     m_trackOpaqueRoot = nullptr;
 }
 
