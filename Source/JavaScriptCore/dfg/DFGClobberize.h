@@ -1556,7 +1556,11 @@ void clobberize(Graph& graph, Node* node, const ReadFunctor& read, const WriteFu
 
     case OverridesHasInstance:
         read(JSCell_typeInfoFlags);
+#ifndef RC_REMOVE_SEC_ACCEL_4
+        def(HeapLocation(OverridesHasInstanceLoc, JSCell_typeInfoFlags, node->child1(), graph.globalObjectFor(node->origin.semantic)), LazyNode(node));
+#else
         def(HeapLocation(OverridesHasInstanceLoc, JSCell_typeInfoFlags, node->child1()), LazyNode(node));
+#endif
         return;
 
     case PutStructure:
