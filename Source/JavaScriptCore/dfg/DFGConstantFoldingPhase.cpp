@@ -1131,6 +1131,11 @@ private:
                         if (auto* rareData = structure->rareDataConcurrently()) {
                             if (auto* immutableButterfly = rareData->cachedPropertyNamesConcurrently(node->cachedPropertyNamesKind())) {
                                 if (m_graph.isWatchingHavingABadTimeWatchpoint(node)) {
+#ifndef RC_REMOVE_SEC_ACCEL_4
+                                    m_interpreter.execute(indexInBlock); // Push CFA over this node after we get the state before.
+                                    alreadyHandled = true; // Don't allow the default constant folder to do things to this.
+                                    m_insertionSet.insertCheck(indexInBlock, node->origin, node->children);
+#endif
                                     node->convertToNewArrayBuffer(m_graph.freeze(immutableButterfly));
                                     changed = true;
                                     break;
