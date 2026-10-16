@@ -88,6 +88,7 @@ public:
     }
 #endif // RC_REMOVE_SEC_ACCEL_3
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     const PlatformVideoTrackConfiguration& configuration() const LIFETIME_BOUND { return m_configuration; }
     void setConfiguration(PlatformVideoTrackConfiguration&& configuration)
     {
@@ -98,7 +99,26 @@ public:
             downcast<VideoTrackPrivateClient>(client).configurationChanged(configuration);
         });
     }
-    
+#else
+    PlatformVideoTrackConfiguration configuration() const
+    {
+        Locker locker { m_lock };
+        return m_configuration;
+    }
+    void setConfiguration(PlatformVideoTrackConfiguration&& configuration)
+    {
+        {
+            Locker locker { m_lock };
+            if (configuration == m_configuration)
+                return;
+            m_configuration = configuration;
+        }
+        notifyClients([configuration = WTF::move(configuration)](auto& client) {
+            downcast<VideoTrackPrivateClient>(client).configurationChanged(configuration);
+        });
+    }
+#endif // RC_REMOVE_SEC_ACCEL_4
+
     bool operator==(const VideoTrackPrivate& track) const
     {
         return TrackPrivateBase::operator==(track)
@@ -115,7 +135,11 @@ protected:
 
 private:
     bool m_selected { false };
+#ifdef RC_REMOVE_SEC_ACCEL_4
     PlatformVideoTrackConfiguration m_configuration;
+#else
+    PlatformVideoTrackConfiguration m_configuration WTF_GUARDED_BY_LOCK(m_lock);
+#endif // RC_REMOVE_SEC_ACCEL_4
 
 #ifdef RC_REMOVE_SEC_ACCEL_3
     SelectedChangedCallback m_selectedChangedCallback;

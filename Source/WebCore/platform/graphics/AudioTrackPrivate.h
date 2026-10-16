@@ -87,6 +87,7 @@ public:
     }
 #endif // RC_REMOVE_SEC_ACCEL_3
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     const PlatformAudioTrackConfiguration& configuration() const LIFETIME_BOUND { return m_configuration; }
     void setConfiguration(PlatformAudioTrackConfiguration&& configuration)
     {
@@ -97,6 +98,25 @@ public:
             downcast<AudioTrackPrivateClient>(client).configurationChanged(configuration);
         });
     }
+#else
+    PlatformAudioTrackConfiguration configuration() const
+    {
+        Locker locker { m_lock };
+        return m_configuration;
+    }
+    void setConfiguration(PlatformAudioTrackConfiguration&& configuration)
+    {
+        {
+            Locker locker { m_lock };
+            if (configuration == m_configuration)
+                return;
+            m_configuration = configuration;
+        }
+        notifyClients([configuration = WTF::move(configuration)](auto& client) {
+            downcast<AudioTrackPrivateClient>(client).configurationChanged(configuration);
+        });
+    }
+#endif // RC_REMOVE_SEC_ACCEL_4
 
     virtual void setFormatDescription(Ref<AudioInfo>&&) { }
 
@@ -118,7 +138,11 @@ protected:
 
 private:
     bool m_enabled { false };
+#ifdef RC_REMOVE_SEC_ACCEL_4
     PlatformAudioTrackConfiguration m_configuration;
+#else
+    PlatformAudioTrackConfiguration m_configuration WTF_GUARDED_BY_LOCK(m_lock);
+#endif // RC_REMOVE_SEC_ACCEL_4
 #ifdef RC_REMOVE_SEC_ACCEL_3
     EnabledChangedCallback m_enabledChangedCallback;
 #else
