@@ -215,8 +215,11 @@ static void handleWebSocketConnection(SoupServer*, SoupServerMessage*, const cha
         webSocketServer->addStaticConnection({ connection });
     else {
         auto sessionId = webSocketServer->getSessionID(String::fromLatin1(path));
-        auto connectionForKey = WebSocketMessageHandler::Connection(connection);
-        webSocketServer->addConnection({ connection }, sessionId);
+        if (!webSocketServer->addConnection({ connection }, sessionId)) {
+            RELEASE_LOG(WebDriverBiDi, "Session %s is no longer accepting WebSocket connections or already has an active connection. Closing connection.", makeUTF8CString(sessionId));
+            soup_websocket_connection_close(connection, SOUP_WEBSOCKET_CLOSE_POLICY_VIOLATION, nullptr);
+            return;
+        }
     }
 
     // SoupServer fails the connection on any message over 128 KiB by default. BiDi commands can carry
@@ -295,7 +298,17 @@ void WebSocketServer::disconnect()
     for (const auto& connection : m_staticConnections)
         g_signal_handlers_disconnect_by_data(connection.get(), this);
 
+    for (const auto& connection : m_staticConnections) {
+        if (!connection)
+            continue;
+        g_signal_handlers_disconnect_by_data(connection.get(), this);
+    }
+
     soup_server_disconnect(m_soupServer.get());
+    m_connectionToSession.clear();
+    m_staticConnections.clear();
+    if (m_listener)
+        m_listener->resources.clear();
     m_soupServer = nullptr;
 }
 

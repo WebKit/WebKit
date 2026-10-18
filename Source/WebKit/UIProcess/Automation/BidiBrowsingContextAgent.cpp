@@ -319,13 +319,13 @@ void BidiBrowsingContextAgent::create(Inspector::Protocol::BidiBrowsingContext::
     // FIXME: implement `background` for windows, which embedders always bring to the front <https://webkit.org/b/328000>.
 
     bool background = optionalBackground.value_or(false);
-    session->createBrowsingContext(browsingContextPresentationFromCreateType(createType), [weakThis = WeakPtr { *this }, background, callback = WTF::move(callback)](CommandResultOf<BrowsingContext, Inspector::Protocol::Automation::BrowsingContextPresentation>&& result) mutable {
+    session->createBrowsingContext(browsingContextPresentationFromCreateType(createType), [weakThis = WeakPtr { *this }, background, callback = WTF::move(callback)](CommandResultOf<BrowsingContext, Inspector::Protocol::Automation::BrowsingContextPresentation, String>&& result) mutable {
         if (!result) {
             callback(makeUnexpected(result.error()));
             return;
         }
 
-        auto [resultContext, resultPresentation] = WTF::move(result.value());
+        auto resultContext = WTF::move(std::get<0>(result.value()));
         RefPtr protectedThis = weakThis;
         if (background || !protectedThis) {
             callback(WTF::move(resultContext));

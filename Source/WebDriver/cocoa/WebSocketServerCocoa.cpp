@@ -266,20 +266,19 @@ void WebSocketServer::didOpenConnection(const WebSocketMessageHandler::Connectio
         return;
     }
 
-    // Check the resource again, in case the session ended during the handshake.
-    if (!m_messageHandler.acceptHandshake({ "GET"_s, resourcePath, nullptr, 0 })) {
+    // Delayed steps from the end of the handshake, as now we have a connection object.
+    if (resourcePath == "/session"_s) {
+        if (!m_messageHandler.acceptHandshake({ "GET"_s, resourcePath, nullptr, 0 })) {
+            closeConnection(connection);
+            return;
+        }
+        addStaticConnection(WebSocketMessageHandler::Connection { connection });
+    } else if (!addConnection(WebSocketMessageHandler::Connection { connection }, getSessionID(resourcePath))) {
         closeConnection(connection);
         return;
     }
 
     m_openConnections.add(connection);
-
-    // Delayed steps from the end of the handshake, as now we have a connection object.
-    if (resourcePath == "/session"_s)
-        addStaticConnection(WebSocketMessageHandler::Connection { connection });
-    else
-        addConnection(WebSocketMessageHandler::Connection { connection }, getSessionID(resourcePath));
-
     receiveMessage(connection);
 }
 
