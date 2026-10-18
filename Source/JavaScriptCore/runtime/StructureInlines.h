@@ -71,6 +71,7 @@ inline Structure* Structure::create(VM& vm, Structure* previous, DeferredStructu
     }
 }
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
 template<typename Functor>
 void Structure::forEachPropertyConcurrently(const Functor& functor)
 {
@@ -123,6 +124,60 @@ void Structure::forEachPropertyConcurrently(const Functor& functor)
         tableStructure->m_lock.unlock();
     }
 }
+#else
+template<typename Functor>
+void Structure::forEachPropertyConcurrently(const Functor& functor)
+{
+    Vector<TransitionSnapshot, 8> transitions;
+    Structure* tableStructure;
+    PropertyTable* table;
+
+    bool didFindStructure = findStructuresAndMapForMaterialization(transitions, tableStructure, table);
+
+    UncheckedKeyHashSet<UniquedStringImpl*> seenProperties;
+
+    for (auto& transition : transitions) {
+        if (seenProperties.contains(transition.propertyName))
+            continue;
+
+        seenProperties.add(transition.propertyName);
+
+        switch (transition.kind) {
+        case TransitionKind::PropertyAddition:
+        case TransitionKind::PropertyAttributeChange:
+            break;
+        case TransitionKind::PropertyDeletion:
+        case TransitionKind::SetBrand:
+            continue;
+        default:
+            ASSERT_NOT_REACHED();
+            break;
+        }
+
+        if (!functor(PropertyTableEntry(transition.propertyName, transition.offset, transition.attributes))) {
+            if (didFindStructure) {
+                assertIsHeld(tableStructure->m_lock); // Sadly Clang needs some help here.
+                tableStructure->m_lock.unlock();
+            }
+            return;
+        }
+    }
+
+    if (didFindStructure) {
+        assertIsHeld(tableStructure->m_lock); // Sadly Clang needs some help here.
+        table->forEachProperty([&](const auto& entry) {
+            if (seenProperties.contains(entry.key()))
+                return IterationStatus::Continue;
+
+            if (!functor(entry))
+                return IterationStatus::Done;
+
+            return IterationStatus::Continue;
+        });
+        tableStructure->m_lock.unlock();
+    }
+}
+#endif // RC_REMOVE_SEC_ACCEL_4
 
 template<typename Functor>
 void Structure::forEachProperty(VM& vm, const Functor& functor)
