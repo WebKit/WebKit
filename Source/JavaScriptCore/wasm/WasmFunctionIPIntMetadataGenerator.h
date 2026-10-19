@@ -127,8 +127,16 @@ private:
     MetadataBuffer m_metadata { };
 
     uint32_t m_bytecodeOffset { 0 };
+#ifdef RC_REMOVE_SEC_ACCEL_4
     unsigned m_maxFrameSizeInV128 { 0 };
+#else
+    unsigned m_stackCheckSizeInV128 { 0 };
+#endif // RC_REMOVE_SEC_ACCEL_4
     unsigned m_maxCalleeStackSize { 0 };
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    unsigned m_maxStackSize { 0 };
+    unsigned m_maxTryDepth { 0 };
+#endif // RC_REMOVE_SEC_ACCEL_4
     unsigned m_numLocals { 0 };
     unsigned m_numAlignedRethrowSlots { 0 };
     unsigned m_numArguments { 0 };

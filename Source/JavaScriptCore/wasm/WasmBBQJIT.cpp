@@ -704,11 +704,24 @@ BBQJIT::BBQJIT(CompilationContext& compilationContext, const RTT& signature, Mod
     }
     m_localAndCalleeSaveStorage = m_frameSizeForValidation; // All stack slots allocated so far are locals.
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     unsigned ipintFrameBytes = m_profiledCallee.maxFrameSizeInV128() * sizeof(v128_t);
     unsigned bbqCalleeSaveBytes = RegisterAtOffsetList::bbqCalleeSaveRegisters().registerCount() * sizeof(UCPURegister);
     unsigned calleeStackBytes = std::max<unsigned>(m_profiledCallee.maxCalleeStackSize(), WTF::roundUpToMultipleOf<stackAlignmentBytes()>(WasmCallingConvention::headerSizeInBytes));
     unsigned scratchSpillBytes = (gprSetBuilder.numberOfSetRegisters() + fprSetBuilder.numberOfSetRegisters()) * tempSlotSize;
     m_frameSize = alignedFrameSize(bbqCalleeSaveBytes + ipintFrameBytes + calleeStackBytes + scratchSpillBytes);
+#else
+    // The frame size is baked into code emitted while parsing, so compute an upper bound on what
+    // allocateStack() and canonicalSlot() can hand out from facts about the function.
+    unsigned bbqCalleeSaveBytes = RegisterAtOffsetList::bbqCalleeSaveRegisters().registerCount() * sizeof(UCPURegister);
+    // allocateStack() aligns each local to its own size, so a local never takes more than one tempSlotSize slot.
+    unsigned localStorageBytes = WTF::roundUpToMultipleOf<tempSlotSize>(bbqCalleeSaveBytes) + m_profiledCallee.numLocals() * tempSlotSize;
+    // Temps are the operand stack plus one implicit exception slot per enclosing legacy catch (ControlData::implicitSlots).
+    unsigned tempBytes = (m_profiledCallee.maxStackSize() + m_profiledCallee.maxTryDepth()) * tempSlotSize;
+    unsigned calleeStackBytes = std::max<unsigned>(m_profiledCallee.maxCalleeStackSize(), WTF::roundUpToMultipleOf<stackAlignmentBytes()>(WasmCallingConvention::headerSizeInBytes));
+    unsigned scratchSpillBytes = (gprSetBuilder.numberOfSetRegisters() + fprSetBuilder.numberOfSetRegisters()) * tempSlotSize;
+    m_frameSize = alignedFrameSize(localStorageBytes + tempBytes + calleeStackBytes + scratchSpillBytes);
+#endif // RC_REMOVE_SEC_ACCEL_4
 }
 
 bool BBQJIT::canTierUpToOMG() const
@@ -4231,8 +4244,10 @@ void BBQJIT::prepareForExceptions()
 
 [[nodiscard]] PartialResult BBQJIT::endTopLevel(std::span<const TypedExpression>)
 {
+#ifdef RC_REMOVE_SEC_ACCEL_4
     RELEASE_ASSERT(static_cast<uint32_t>(alignedFrameSize(m_maxCalleeStackSizeForValidation + m_frameSizeForValidation)) <= m_frameSize);
 
+#endif // RC_REMOVE_SEC_ACCEL_4
     LOG_DEDENT();
     LOG_INSTRUCTION("End");
 
@@ -5472,6 +5487,12 @@ void BBQJIT::didPopValueFromStack(Value value, ASCIILiteral)
 
 void BBQJIT::finalize()
 {
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    // Do this to ensure we don't write past SP. It must run after all code is emitted, since late
+    // paths and slow paths can give a temp its canonical slot for the first time.
+    RELEASE_ASSERT(static_cast<uint32_t>(alignedFrameSize(m_maxCalleeStackSizeForValidation + m_frameSizeForValidation)) <= m_frameSize);
+
+#endif // RC_REMOVE_SEC_ACCEL_4
     if (m_disassembler) [[unlikely]]
         m_disassembler->setEndOfCode(m_jit.label());
 }

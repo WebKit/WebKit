@@ -494,8 +494,16 @@ public:
     unsigned numLocals() const { return m_numLocals; }
     unsigned localSizeToAlloc() const { return m_localSizeToAlloc; }
     unsigned rethrowSlots() const { return m_numRethrowSlotsToAlloc; }
+#ifdef RC_REMOVE_SEC_ACCEL_4
     unsigned maxFrameSizeInV128() const { return m_maxFrameSizeInV128; }
     unsigned maxCalleeStackSize() const { return m_maxCalleeStackSize; }
+#else
+
+    // Counts that other tiers use to size their own frames.
+    unsigned maxCalleeStackSize() const { return m_maxCalleeStackSize; }
+    unsigned maxStackSize() const { return m_maxStackSize; }
+    unsigned maxTryDepth() const { return m_maxTryDepth; }
+#endif // RC_REMOVE_SEC_ACCEL_4
 
     const Vector<FunctionSpaceIndex>& callTargets() const LIFETIME_BOUND { return m_callTargets; }
     unsigned numCallProfiles() const { return m_callTargets.size(); }
@@ -532,8 +540,16 @@ private:
     unsigned m_numRethrowSlotsToAlloc;
     unsigned m_numLocals;
     unsigned m_numArgumentsOnStack;
+#ifdef RC_REMOVE_SEC_ACCEL_4
     unsigned m_maxFrameSizeInV128;
+#else
+    unsigned m_stackCheckSizeInV128; // Only for IPInt's own stack overflow check.
+#endif // RC_REMOVE_SEC_ACCEL_4
     unsigned m_maxCalleeStackSize;
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    unsigned m_maxStackSize;
+    unsigned m_maxTryDepth;
+#endif // RC_REMOVE_SEC_ACCEL_4
     mutable unsigned m_codeHash { 0 };
 
     IPIntTierUpCounter m_tierUpCounter;
