@@ -33,6 +33,7 @@
 #import <WebCore/AlphaPremultiplication.h>
 #import <WebCore/Color.h>
 #import <WebCore/GraphicsContextGLCocoa.h>
+#import <WebCore/PixelBuffer.h>
 #import <WebCore/ProcessIdentity.h>
 #import <atomic>
 #import <limits>
@@ -610,6 +611,37 @@ TEST_F(GraphicsContextGLCocoaTest, DefaultFramebufferAttachmentsAreNotMutablePer
     EXPECT_TRUE(gl->getErrors().contains(GCGLErrorCode::InvalidOperation));
     gl->framebufferRenderbuffer(GL::DRAW_FRAMEBUFFER, GL::COLOR_ATTACHMENT0, GL::RENDERBUFFER, 0);
     EXPECT_TRUE(gl->getErrors().contains(GCGLErrorCode::InvalidOperation));
+}
+
+// Verify that the internal paint readback (readPixelsForPaintResults) is not affected by content
+// setting glReadBuffer(GL_NONE) on the emulated default framebuffer in WebGL2.
+TEST_F(GraphicsContextGLCocoaTest, ReadRenderingResultsForPaintingWithReadBufferNoneWebGL2)
+{
+    using GL = GraphicsContextGL;
+    GraphicsContextGLAttributes attributes;
+    attributes.isWebGL2 = true;
+    attributes.alpha = true;
+    attributes.antialias = false;
+    attributes.preserveDrawingBuffer = false;
+    auto gl = TestedGraphicsContextGLCocoa::create(WTF::move(attributes));
+    ASSERT_NE(gl, nullptr);
+    gl->reshape(10, 10);
+    gl->clearColor(0.f, 1.f, 0.f, 1.f);
+    gl->clear(GL::COLOR_BUFFER_BIT);
+
+    gl->bindFramebuffer(GL::FRAMEBUFFER, 0);
+    gl->readBuffer(GL::NONE);
+    EXPECT_TRUE(gl->getErrors().isEmpty());
+
+    RefPtr pixelBuffer = gl->readRenderingResultsForPainting();
+    ASSERT_NE(pixelBuffer, nullptr);
+    EXPECT_EQ(pixelBuffer->size(), IntSize(10, 10));
+    size_t offset = (5 * 10 + 5) * 4;
+    EXPECT_EQ(pixelBuffer->item(offset + 0), 0);
+    EXPECT_EQ(pixelBuffer->item(offset + 1), 255);
+    EXPECT_EQ(pixelBuffer->item(offset + 2), 0);
+    EXPECT_EQ(pixelBuffer->item(offset + 3), 255);
+    EXPECT_TRUE(gl->getErrors().isEmpty());
 }
 
 TEST_P(AnyContextAttributeTest, DisplayBuffersAreRecycled)
