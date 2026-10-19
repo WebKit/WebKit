@@ -359,7 +359,9 @@ public:
     RegisterSet mutableGPRs();
     ScalarRegisterSet pinnedRegisters() const { return m_pinnedRegs; }
     
+#ifdef RC_REMOVE_SEC_ACCEL_4
     void emitDefaultPrologue(CCallHelpers&, GenerationContext&);
+#endif // RC_REMOVE_SEC_ACCEL_4
     void emitEpilogue(CCallHelpers&);
 
     std::unique_ptr<GenerateAndAllocateRegisters> m_generateAndAllocateRegisters;

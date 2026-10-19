@@ -334,7 +334,7 @@ end
     bpbeq JSWebAssemblyInstance::m_stackMirror + StackManager::Mirror::m_trapAwareSoftStackLimit[wasmInstance], scratch, .stackHeightOK
 
 .checkStack:
-    operationCallMayThrowPreservingVolatileRegisters(macro()
+    prologueCallMayThrowPreservingVolatileRegisters(macro()
         move scratch, a1
 if X86_64
         # On x86_64, callee parameter (ws0) gets clobbered by saveCallSiteIndex(). Reload from stack.
@@ -446,7 +446,7 @@ macro operationCall(fn)
     pop MC, PC
 end
 
-macro operationCallMayThrowImpl(fn, sizeOfExtraRegistersPreserved)
+macro operationCallMayThrowImpl(fn, sizeOfExtraRegistersPreserved, throwTrampoline)
     saveCallSiteIndex()
     validateOpcodeConfig(a0)
 
@@ -468,7 +468,11 @@ macro operationCallMayThrowImpl(fn, sizeOfExtraRegistersPreserved)
     elsif X86_64
         addp sizeOfExtraRegistersPreserved + (2 * MachineRegisterSize), sp
     end
+if RC_REMOVE_SEC_ACCEL_4
     jmp _wasm_throw_from_slow_path_trampoline
+else
+    jmp throwTrampoline
+end
 .continuation:
     if ARM64 or ARM64E
         loadp [sp], ws0
@@ -478,12 +482,13 @@ macro operationCallMayThrowImpl(fn, sizeOfExtraRegistersPreserved)
 end
 
 macro operationCallMayThrow(fn)
-    operationCallMayThrowImpl(fn, 0)
+    operationCallMayThrowImpl(fn, 0, _wasm_throw_from_slow_path_trampoline)
 end
 
-macro operationCallMayThrowPreservingVolatileRegisters(fn)
+# For the prologue's stack and trap check. A throw from there zombifies the frame, which was never fully set up.
+macro prologueCallMayThrowPreservingVolatileRegisters(fn)
     preserveWasmVolatileRegisters()
-    operationCallMayThrowImpl(fn, (NumberOfVolatileGPRs * MachineRegisterSize) + (NumberOfWasmArgumentFPRs * VectorRegisterSize))
+    operationCallMayThrowImpl(fn, (NumberOfVolatileGPRs * MachineRegisterSize) + (NumberOfWasmArgumentFPRs * VectorRegisterSize), _wasm_throw_from_prologue_trampoline)
     restoreWasmVolatileRegisters()
 end
 
@@ -719,9 +724,11 @@ macro reloadMemoryRegistersFromInstance(instance, scratch1)
     cagedPrimitiveMayBeNull(memoryBase, scratch1) # If boundsCheckingSize is 0, pointer can be a nullptr.
 end
 
+if RC_REMOVE_SEC_ACCEL_4
 macro throwException(exception)
     storei constexpr Wasm::ExceptionType::%exception%, ArgumentCountIncludingThis + LowWordOffset[cfr]
     jmp _wasm_throw_from_slow_path_trampoline
+end
 end
 
 ##############################
@@ -973,12 +980,23 @@ end
     restoreCallerPCAndCFR()
     ret
 
-    # We need to set our NativeCallee/instance here since haven't done it already and wasm_throw_from_slow_path_trampoline expects them.
 .stackOverflow:
+if RC_REMOVE_SEC_ACCEL_4
+    # We need to set our NativeCallee/instance here since haven't done it already and wasm_throw_from_slow_path_trampoline expects them.
     getWebAssemblyFunctionAndSetNativeCalleeAndInstance(ws1, ws0)
     throwException(StackOverflow)
+else
+    # Throw as if from the JS caller: restore its callee saves, leaving the instance in the CodeBlock slot.
+    storep wasmInstance, CodeBlock[cfr]
+    restoreJSToWasmRegisters()
+    storei constexpr Wasm::ExceptionType::StackOverflow, ArgumentCountIncludingThis + LowWordOffset[cfr]
+    jmp _wasm_throw_from_prologue_trampoline
+end
 
 .buildEntryFrameThrew:
+if not RC_REMOVE_SEC_ACCEL_4
+    # We need to set our NativeCallee/instance here since we haven't done it already and the unwinder expects them.
+end
     getWebAssemblyFunctionAndSetNativeCalleeAndInstance(ws1, ws0)
 
 .unwind:
@@ -1177,7 +1195,11 @@ op(wasm_throw_from_slow_path_trampoline, macro ()
 
     move cfr, a0
     move wasmInstance, a1
+if RC_REMOVE_SEC_ACCEL_4
     # Slow paths and the throwException macro store the exception code in the ArgumentCountIncludingThis slot
+else
+    # operationCallMayThrowImpl and handleDebuggerTrapIfNeededAndThrowWasmTrap store the exception code in the ArgumentCountIncludingThis slot
+end
     loadi ArgumentCountIncludingThis + LowWordOffset[cfr], a2
     storei 0, CallSiteIndex[cfr]
     cCall3(_slow_path_wasm_throw_exception)
@@ -1197,6 +1219,27 @@ op(wasm_unwind_from_slow_path_trampoline, macro()
     cCall3(_slow_path_wasm_unwind_exception)
     jumpToException()
 end)
+
+if not RC_REMOVE_SEC_ACCEL_4
+# Like wasm_throw_from_slow_path_trampoline, but for a throw from a prologue: the frame is zombified and
+# unwinding starts at its caller. Expects the instance in the CodeBlock slot, the exception type in the
+# ArgumentCountIncludingThis slot, and the callee saves as Wasm::throwWasmToJSExceptionFromPrologue requires.
+op(wasm_throw_from_prologue_trampoline, macro ()
+    validateOpcodeConfig(t5)
+    # The frame is about to become a zombie, so nothing below cfr is live.
+    move cfr, sp
+    loadp CodeBlock[cfr], t5
+    loadp JSWebAssemblyInstance::m_vm[t5], t5
+    loadp VM::topEntryFrame[t5], t5
+    copyCalleeSavesToEntryFrameCalleeSavesBuffer(t5)
+
+    move cfr, a0
+    loadp CodeBlock[cfr], a1
+    loadi ArgumentCountIncludingThis + LowWordOffset[cfr], a2
+    cCall3(_slow_path_wasm_throw_exception_from_prologue)
+    jumpToException()
+end)
+end
 
 op(wasm_throw_from_fault_handler_trampoline_reg_instance, macro ()
     # enableWasmDebugger disables BBQ/OMG, so this trampoline is only

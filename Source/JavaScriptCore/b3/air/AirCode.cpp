@@ -109,10 +109,12 @@ Code::Code(Procedure& proc)
 
 Code::~Code() = default;
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
 void Code::emitDefaultPrologue(CCallHelpers& jit, GenerationContext& context)
 {
     defaultPrologueGenerator(jit, *this, context);
 }
+#endif // RC_REMOVE_SEC_ACCEL_4
 
 void Code::emitEpilogue(CCallHelpers& jit)
 {

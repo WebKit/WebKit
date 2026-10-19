@@ -364,7 +364,12 @@ const char* CallFrame::describeFrame()
 void CallFrame::convertToZombieFrame(VM& vm, CodeBlock* codeBlockToKeepAliveUntilFrameIsUnwound)
 {
     ASSERT(!isEmptyTopLevelCallFrameForDebugger());
+#ifdef RC_REMOVE_SEC_ACCEL_4
     ASSERT(codeBlockToKeepAliveUntilFrameIsUnwound->inherits<CodeBlock>());
+#else
+    // Wasm frames pass nullptr: their CodeBlock slot holds a JSWebAssemblyInstance, which must not look like a CodeBlock.
+    ASSERT(!codeBlockToKeepAliveUntilFrameIsUnwound || codeBlockToKeepAliveUntilFrameIsUnwound->inherits<CodeBlock>());
+#endif // RC_REMOVE_SEC_ACCEL_4
 
     EntryFrame* entryFrame = vm.topEntryFrame;
     CallFrame* throwOriginFrame = this;

@@ -118,6 +118,9 @@ JSC_DECLARE_NOEXCEPT_JIT_OPERATION(operationWasmRethrow, void*, (JSWebAssemblyIn
 
 JSC_DECLARE_NOEXCEPT_JIT_OPERATION(operationWasmToJSException, void*, (JSWebAssemblyInstance*, Wasm::ExceptionType));
 JSC_DECLARE_NOEXCEPT_JIT_OPERATION(operationThrowExceptionFromOMG, void*, (JSWebAssemblyInstance*, Wasm::ExceptionType, void* returnAddress));
+#ifndef RC_REMOVE_SEC_ACCEL_4
+JSC_DECLARE_NOEXCEPT_JIT_OPERATION(operationWasmThrowFromPrologue, void*, (JSWebAssemblyInstance*, Wasm::ExceptionType));
+#endif // RC_REMOVE_SEC_ACCEL_4
 JSC_DECLARE_NOEXCEPT_JIT_OPERATION(operationCrashDueToBBQStackOverflow, void, ());
 JSC_DECLARE_NOEXCEPT_JIT_OPERATION(operationCrashDueToOMGStackOverflow, void, ());
 

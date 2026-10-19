@@ -172,7 +172,14 @@ const argumINTDsp = csr4
 
 macro ipintEntry()
     const argumINTEndAsScratch = argumINTEnd
+if RC_REMOVE_SEC_ACCEL_4
     checkStackOverflow(ws0, argumINTEndAsScratch)
+else
+    # The scratch must be a pinned register, as Wasm::throwWasmToJSExceptionFromPrologue requires.
+    # memoryBase is reloaded before the body runs.
+    const memoryBaseAsScratch = memoryBase
+    checkStackOverflow(ws0, memoryBaseAsScratch)
+end
 
     # Allocate space for locals and rethrow values
     if ARM64 or ARM64E

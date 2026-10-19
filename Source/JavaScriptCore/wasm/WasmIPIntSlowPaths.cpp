@@ -1432,6 +1432,15 @@ extern "C" UGPRPair SYSV_ABI slow_path_wasm_throw_exception(CallFrame* callFrame
     WASM_RETURN_TWO(Wasm::throwWasmToJSException(callFrame, exceptionType, instance), nullptr);
 }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+extern "C" UGPRPair SYSV_ABI slow_path_wasm_throw_exception_from_prologue(CallFrame* callFrame, JSWebAssemblyInstance* instance, Wasm::ExceptionType exceptionType)
+{
+    // No return PC: StackVisitor starts walking from a zombie frame's caller.
+    WasmOperationPrologueCallFrameTracer tracer(instance->vm(), callFrame, nullptr);
+    WASM_RETURN_TWO(Wasm::throwWasmToJSExceptionFromPrologue(callFrame, exceptionType, instance), nullptr);
+}
+#endif // RC_REMOVE_SEC_ACCEL_4
+
 // Similar logic to 'slow_path_wasm_throw_exception', but the exception is already sitting
 // in the VM. We don't throw, we only unwind and go to the handler.
 extern "C" UCPURegister SYSV_ABI slow_path_wasm_unwind_exception(CallFrame* callFrame, JSWebAssemblyInstance* instance)

@@ -30,6 +30,9 @@
 #if ENABLE(WEBASSEMBLY_OMGJIT)
 
 #include "AirCode.h"
+#ifndef RC_REMOVE_SEC_ACCEL_4
+#include "AirGenerationContext.h"
+#endif // RC_REMOVE_SEC_ACCEL_4
 #include "AllowMacroScratchRegisterUsageIf.h"
 #include "B3AbstractHeapRepository.h"
 #include "B3BasicBlockInlines.h"
@@ -1389,7 +1392,7 @@ OMGIRGenerator::OMGIRGenerator(AbstractHeapRepository& heaps, CompilationContext
         }
     }
 
-    m_prologueGenerator = createSharedTask<B3::Air::PrologueGeneratorFunction>([=, this](CCallHelpers& jit, B3::Air::Code& code, B3::Air::GenerationContext& context) {
+    m_prologueGenerator = createSharedTask<B3::Air::PrologueGeneratorFunction>([=, this](CCallHelpers& jit, B3::Air::Code& code, B3::Air::GenerationContext& generationContext) {
         RELEASE_ASSERT(m_callee);
         AllowMacroScratchRegisterUsage allowScratch(jit);
 
@@ -1400,12 +1403,45 @@ OMGIRGenerator::OMGIRGenerator(AbstractHeapRepository& heaps, CompilationContext
             });
         }
 
-        code.emitDefaultPrologue(jit, context);
+#ifdef RC_REMOVE_SEC_ACCEL_4
+        code.emitDefaultPrologue(jit, generationContext);
+#else
+        jit.emitFunctionPrologue();
+
+#endif // RC_REMOVE_SEC_ACCEL_4
         GPRReg scratchGPR = wasmCallingConvention().prologueScratchGPRs[0];
         jit.move(CCallHelpers::TrustedImmPtr(CalleeBits::boxNativeCallee(m_callee)), scratchGPR);
         static_assert(CallFrameSlot::codeBlock + 1 == CallFrameSlot::callee);
         jit.storePairPtr(GPRInfo::wasmContextInstancePointer, scratchGPR, GPRInfo::callFrameRegister, CCallHelpers::TrustedImm32(CallFrameSlot::codeBlock * sizeof(Register)));
+
+#ifndef RC_REMOVE_SEC_ACCEL_4
+        ASSERT(m_proc.frameSize() == code.frameSize());
+        int32_t checkSize = 0;
+        bool needsOverflowCheck = false;
+        computeStackCheckSize(needsOverflowCheck, checkSize);
+        ASSERT(checkSize || !needsOverflowCheck);
+
+        // This allows leaf functions to not do stack checks if their frame size is within
+        // certain limits since their caller would have already done the check.
+        if (needsOverflowCheck) {
+            // As in FTL, check before writing anything below FP.
+            auto failure = jit.checkWasmStackOverflow(GPRInfo::wasmContextInstancePointer, CCallHelpers::TrustedImm32(checkSize), GPRInfo::callFrameRegister);
+            auto thunkGenerator = m_compilationMode == CompilationMode::OMGForOSREntryMode ? crashDueToOMGStackOverflowGenerator : throwStackOverflowFromWasmPrologueThunkGenerator;
+            CodeLocationLabel<JITThunkPtrTag> thunk(Thunks::singleton().stub(thunkGenerator).code());
+            // Wasm calls are performance sensitive. Jump to the stack overflow thunk in a late
+            // path, so that the failure jump as part the call is always a near jump.
+            generationContext.addLatePath(Origin(), [=](CCallHelpers& jit) {
+                failure.link(&jit);
+                jit.jumpThunk(thunk);
+            });
+        }
+
+        if (code.frameSize())
+            jit.subPtr(CCallHelpers::TrustedImm32(code.frameSize()), MacroAssembler::stackPointerRegister);
+        jit.emitSave(code.calleeSaveRegisterAtOffsetList());
+#endif // RC_REMOVE_SEC_ACCEL_4
     });
+#ifdef RC_REMOVE_SEC_ACCEL_4
     {
         B3::PatchpointValue* stackOverflowCheck = m_currentBlock->appendNew<B3::PatchpointValue>(m_proc, Void, Origin());
         stackOverflowCheck->appendSomeRegister(instanceValue());
@@ -1442,6 +1478,7 @@ OMGIRGenerator::OMGIRGenerator(AbstractHeapRepository& heaps, CompilationContext
             }
         });
     }
+#endif // RC_REMOVE_SEC_ACCEL_4
 
     if (m_compilationMode == CompilationMode::OMGForOSREntryMode)
         m_currentBlock = m_proc.addBlock();
