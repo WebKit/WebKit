@@ -42,8 +42,9 @@ enum class FetchOptionsDestination : uint8_t;
 
 class CachedScriptFetcher : public JSC::ScriptFetcher {
 public:
-    virtual CachedResourceHandle<CachedScript> requestModuleScript(Document&, const URL& sourceURL, FetchOptionsDestination, String&& integrity, std::optional<ServiceWorkersMode>, const URL& referrer) const;
+    static constexpr ASCIILiteral defaultCrossOriginModeForModule { "anonymous"_s };
 
+    virtual CachedResourceHandle<CachedScript> requestModuleScript(Document&, const URL& sourceURL, FetchOptionsDestination, String&& integrity, std::optional<ServiceWorkersMode>, const URL& referrer) const;
     static Ref<CachedScriptFetcher> create(const AtomString& charset);
 
 protected:
