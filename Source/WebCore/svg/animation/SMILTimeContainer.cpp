@@ -71,8 +71,13 @@ void SMILTimeContainer::unschedule(SVGSMILElement* animation, SVGElement* target
     ASSERT(animation->timeContainer() == this);
 
     ElementAttributePair key(target, attributeName);
-    auto& animations = m_scheduledAnimations.find(key)->value;
-    bool wasRemoved = animations.removeFirstMatching([&](auto& item) { return item.ptr() == animation; });
+    auto it = m_scheduledAnimations.find(key);
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    ASSERT(it != m_scheduledAnimations.end());
+    if (it == m_scheduledAnimations.end())
+        return;
+#endif
+    bool wasRemoved = it->value.removeFirstMatching([&](auto& item) { return item.ptr() == animation; });
     ASSERT_UNUSED(wasRemoved, wasRemoved);
 }
 
