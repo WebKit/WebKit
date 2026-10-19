@@ -5654,9 +5654,16 @@ class YarrGenerator final : public YarrJITInfo {
                     nestedDisjunction->m_alternatives.last()->m_isLastAlternative = false;
 
                     std::ranges::sort(nestedDisjunction->m_alternatives, [](auto& l, auto& r) {
+#ifndef RC_REMOVE_SEC_ACCEL_4
+                        return l->m_minimumSize > r->m_minimumSize;
+#else
                         return l->m_terms.size() > r->m_terms.size();
+#endif
                     });
                     nestedDisjunction->m_alternatives.last()->m_isLastAlternative = true;
+#ifndef RC_REMOVE_SEC_ACCEL_4
+                    RELEASE_ASSERT(nestedDisjunction->m_alternatives.last()->m_minimumSize == nestedDisjunction->m_minimumSize);
+#endif
                 }
 
                 alternativeBeginOpCode = YarrOpCode::StringListAlternativeBegin;
