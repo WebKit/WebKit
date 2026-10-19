@@ -296,7 +296,6 @@ class ProgramExecutableMtl : public ProgramExecutableImpl
 #ifdef RC_REMOVE_SEC_ACCEL_3
     uint32_t mShadowCompareModes[mtl::kMaxShaderSamplers];
 #else
-    std::array<uint32_t, mtl::kMaxShaderSamplers> mShadowCompareModes;
 #endif
 
     gl::ShaderMap<std::unique_ptr<mtl::BufferPool>> mDefaultUniformBufferPools;

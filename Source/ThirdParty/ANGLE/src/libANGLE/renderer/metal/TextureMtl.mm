@@ -1437,15 +1437,12 @@ angle::Result TextureMtl::getRenderTarget(ContextMtl *context,
         }
     }
 #endif
-    if (!rtt.getTexture())
-    {
-        auto &imageDef = getImageDefinition(imageIndex);
-        ANGLE_CHECK_ASSERT(context, imageDef.image && imageDef.image->valid());
-        // Cube map is special, the image is already the view of its layer.
-        GLuint layer = imageIndex.getType() == gl::TextureType::CubeMap ? 0 : GetImageLayerIndexFrom(imageIndex);
-        const mtl::Format &mtlFormat = context->getPixelFormat(imageDef.formatID);
-        rtt.set(imageDef.image, mtl::kZeroNativeMipLevel, layer, mtlFormat);
-    }
+    auto &imageDef = getImageDefinition(imageIndex);
+    ANGLE_CHECK_ASSERT(context, imageDef.image && imageDef.image->valid());
+    // Cube map is special, the image is already the view of its layer.
+    GLuint layer = imageIndex.getType() == gl::TextureType::CubeMap ? 0 : GetImageLayerIndexFrom(imageIndex);
+    const mtl::Format &mtlFormat = context->getPixelFormat(imageDef.formatID);
+    rtt.set(imageDef.image, mtl::kZeroNativeMipLevel, layer, mtlFormat);
 
     if (implicitSamples > 1 && !rtt.getImplicitMSTexture())
     {
