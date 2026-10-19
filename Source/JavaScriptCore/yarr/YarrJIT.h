@@ -60,7 +60,9 @@ enum class JITFailureReason : uint8_t {
     ParenthesisNestedTooDeep,
     ExecutableMemoryAllocationFailure,
     OffsetTooLarge,
+#ifdef RC_REMOVE_SEC_ACCEL_4
     GeneratedCodeSizeTooLarge,
+#endif // RC_REMOVE_SEC_ACCEL_4
 };
 
 class BoyerMooreFastCandidates {

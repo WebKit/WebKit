@@ -4782,7 +4782,11 @@ class YarrGenerator final : public YarrJITInfo {
             }
 
             ++opIndex;
+#ifdef RC_REMOVE_SEC_ACCEL_4
         } while (opIndex < m_ops.size() && !hasExceededCodeSizeLimit());
+#else
+        } while (opIndex < m_ops.size());
+#endif // RC_REMOVE_SEC_ACCEL_4
 
         termMatchTargets.takeLast();
     }
@@ -5591,6 +5595,7 @@ class YarrGenerator final : public YarrJITInfo {
             case YarrOpCode::MatchFailed:
                 break;
             }
+#ifdef RC_REMOVE_SEC_ACCEL_4
         } while (opIndex && !hasExceededCodeSizeLimit());
     }
 
@@ -5604,6 +5609,10 @@ class YarrGenerator final : public YarrJITInfo {
         }
         return false;
     }
+#else
+        } while (opIndex);
+    }
+#endif // RC_REMOVE_SEC_ACCEL_4
 
     // Compilation methods:
     // ====================
@@ -7199,17 +7208,21 @@ public:
         generate();
         if (m_disassembler)
             m_disassembler->setEndOfGenerate(m_jit.label());
+#ifdef RC_REMOVE_SEC_ACCEL_4
         if (m_failureReason) {
             codeBlock.setFallBackWithFailureReason(*m_failureReason);
             return;
         }
+#endif // RC_REMOVE_SEC_ACCEL_4
         backtrack();
         if (m_disassembler)
             m_disassembler->setEndOfBacktrack(m_jit.label());
+#ifdef RC_REMOVE_SEC_ACCEL_4
         if (m_failureReason) {
             codeBlock.setFallBackWithFailureReason(*m_failureReason);
             return;
         }
+#endif // RC_REMOVE_SEC_ACCEL_4
 
         ptrdiff_t codeSize = MacroAssembler::differenceBetween(startOfMainCode, m_jit.label());
         bool canInline = ([&] -> bool {
@@ -7801,9 +7814,11 @@ static void dumpCompileFailure(JITFailureReason failure)
     case JITFailureReason::OffsetTooLarge:
         dataLog("Can't JIT because pattern exceeds string length limits\n");
         break;
+#ifdef RC_REMOVE_SEC_ACCEL_4
     case JITFailureReason::GeneratedCodeSizeTooLarge:
         dataLog("Can't JIT because generated code size exceeds limit\n");
         break;
+#endif // RC_REMOVE_SEC_ACCEL_4
     }
 }
 
