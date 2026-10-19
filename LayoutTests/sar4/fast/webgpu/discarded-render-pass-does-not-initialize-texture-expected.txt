@@ -1,0 +1,6 @@
+PASS nonZero is 0
+Pass
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -66,6 +66,26 @@ else { \
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderPassEncoder);
 
+// Whether the render pass leaves the attachment's backing store defined, which is what
+// Texture::previouslyCleared() records. CommandEncoder.mm's storeAction() maps both
+// WGPUStoreOp_Discard and WGPUStoreOp_Undefined to MTLStoreActionDontCare, which resolves nothing
+// out of tile memory and never writes the allocation, so a pass that clears and then discards
+// leaves the subresource exactly as uninitialized as it found it. The only Discard case that still
+// defines the memory is the one the end-of-pass clear encoder below re-zeroes, loadOp == Load.
+static bool NODELETE renderPassDefinesAttachmentMemory(WGPULoadOp loadOp, WGPUStoreOp storeOp)
+{
+#ifdef RC_REMOVE_SEC_ACCEL_4
+    // Every attachment was marked unconditionally, regardless of store op.
+    UNUSED_PARAM(loadOp);
+    UNUSED_PARAM(storeOp);
+    return true;
+#else
+    if (storeOp == WGPUStoreOp_Store)
+        return true;
+    return storeOp == WGPUStoreOp_Discard && loadOp == WGPULoadOp_Load;
+#endif // RC_REMOVE_SEC_ACCEL_4
+}
+
 static std::pair<uint64_t, uint32_t> NODELETE makeKey(uint64_t bufferIdentifier, uint32_t offset)
 {
     return std::make_pair(bufferIdentifier, offset);
@@ -151,16 +171,21 @@ RenderPassEncoder::RenderPassEncoder(id<MTLRenderCommandEncoder> renderCommandEn
         if (texture.isDestroyed())
             m_parentEncoder->makeSubmitInvalid();
 
+        if (renderPassDefinesAttachmentMemory(attachment.loadOp, attachment.storeOp)) {
 #ifdef RC_REMOVE_SEC_ACCEL_3
-        texture.setPreviouslyCleared();
+            texture.setPreviouslyCleared();
 #else
-        texture.setProvisionallyCleared(m_parentEncoder);
+            texture.setProvisionallyCleared(m_parentEncoder);
 #endif // RC_REMOVE_SEC_ACCEL_3
+        }
         addResourceToActiveResources(texture, BindGroupEntryUsage::Attachment);
         m_rasterSampleCount = texture.sampleCount();
         if (attachment.resolveTarget || attachment.resolveTexture) {
             auto texture = attachment.resolveTarget ? TextureOrTextureView(fromAPI(attachment.resolveTarget)) : TextureOrTextureView(fromAPI(attachment.resolveTexture));
             texture.setCommandEncoder(m_parentEncoder);
+            // The resolve target is unconditionally defined: storeAction() maps every store op to
+            // MTLStoreActionMultisampleResolve or MTLStoreActionStoreAndMultisampleResolve once a
+            // resolve target is present, and a resolve writes the whole subresource.
 #ifdef RC_REMOVE_SEC_ACCEL_3
             texture.setPreviouslyCleared();
 #else
@@ -189,11 +214,18 @@ RenderPassEncoder::RenderPassEncoder(id<MTLRenderCommandEncoder> renderCommandEn
 
     if (const auto* attachment = descriptor.depthStencilAttachment) {
         auto textureView = attachment->view ? TextureOrTextureView(fromAPI(attachment->view)) : TextureOrTextureView(fromAPI(attachment->texture));
+        // previouslyCleared() is tracked per (mip level, slice), not per aspect, so the subresource
+        // only counts as defined once every aspect the format carries has been written back.
+        auto depthStencilFormat = textureView.format();
+        bool depthStencilIsDefined = (!Texture::containsDepthAspect(depthStencilFormat) || renderPassDefinesAttachmentMemory(attachment->depthLoadOp, attachment->depthStoreOp))
+            && (!Texture::containsStencilAspect(depthStencilFormat) || renderPassDefinesAttachmentMemory(attachment->stencilLoadOp, attachment->stencilStoreOp));
+        if (depthStencilIsDefined) {
 #ifdef RC_REMOVE_SEC_ACCEL_3
-        textureView.setPreviouslyCleared();
+            textureView.setPreviouslyCleared();
 #else
-        textureView.setProvisionallyCleared(m_parentEncoder);
+            textureView.setProvisionallyCleared(m_parentEncoder);
 #endif // RC_REMOVE_SEC_ACCEL_3
+        }
         textureView.setCommandEncoder(m_parentEncoder);
         id<MTLTexture> depthTexture = textureView.isDestroyed() ? nil : textureView.texture();
         if (textureView.width() && !m_renderTargetWidth) {

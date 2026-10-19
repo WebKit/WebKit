@@ -63,6 +63,9 @@ Queue::Queue(id<MTLCommandQueue> commandQueue, Adapter& adapter, Device& device)
     , m_instance(adapter.weakInstance())
 {
     m_createdNotCommittedBuffers = [NSMutableOrderedSet orderedSet];
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    m_committedNotCompletedBuffers = [NSMutableOrderedSet orderedSet];
+#endif // RC_REMOVE_SEC_ACCEL_4
     m_openCommandEncoders = [NSMapTable strongToStrongObjectsMapTable];
     m_retainedCounterSampleBuffers = [NSMutableDictionary dictionary];
 }
@@ -71,6 +74,9 @@ Queue::Queue(Adapter& adapter, Device& device)
     : m_device(device)
     , m_instance(adapter.weakInstance())
 {
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    m_committedNotCompletedBuffers = [NSMutableOrderedSet orderedSet];
+#endif // RC_REMOVE_SEC_ACCEL_4
 }
 
 Queue::~Queue()
@@ -378,6 +384,7 @@ void Queue::removeMTLCommandBufferInternal(id<MTLCommandBuffer> commandBuffer)
 
 void Queue::waitForAllCommitedWorkToComplete()
 {
+#ifdef RC_REMOVE_SEC_ACCEL_4
     id<MTLCommandBuffer> commandBuffer = nil;
     do {
         {
@@ -386,6 +393,24 @@ void Queue::waitForAllCommitedWorkToComplete()
         }
         [commandBuffer waitUntilCompleted];
     } while (commandBuffer);
+#else
+    while (true) {
+        id<MTLCommandBuffer> commandBuffer;
+        {
+            Locker locker { m_committedNotCompletedBuffersLock };
+            commandBuffer = m_committedNotCompletedBuffers.firstObject;
+        }
+        if (!commandBuffer)
+            return;
+
+        [commandBuffer waitUntilCompleted];
+
+        // The completed handler installed by commitMTLCommandBuffer() removes the buffer, but drop
+        // it here too so that the loop cannot spin on a buffer that is already done.
+        Locker locker { m_committedNotCompletedBuffersLock };
+        [m_committedNotCompletedBuffers removeObject:commandBuffer];
+    }
+#endif // RC_REMOVE_SEC_ACCEL_4
 }
 
 template<unsigned errorCode>
