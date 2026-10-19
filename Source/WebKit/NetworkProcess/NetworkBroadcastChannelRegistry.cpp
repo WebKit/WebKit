@@ -48,7 +48,11 @@ bool NetworkBroadcastChannelRegistry::isOriginAllowedForConnection(IPC::Connecti
         return false;
 
     WebCore::RegistrableDomain registrableDomain { origin.topOrigin };
-    auto allowCookieAccess = m_networkProcess->allowsFirstPartyForCookies(webProcessConnection->webProcessIdentifier(), registrableDomain);
+#ifndef RC_REMOVE_SEC_ACCEL_3
+    if (SecurityFlags::radar176384129())
+        return m_networkProcess->allowsFirstPartyForCookies(webProcessConnection->webProcessIdentifier(), registrableDomain);
+#endif
+    auto allowCookieAccess = m_networkProcess->allowsFirstPartyForCookiesLegacy(webProcessConnection->webProcessIdentifier(), registrableDomain);
 
     return allowCookieAccess == NetworkProcess::AllowCookieAccess::Allow;
 }
