@@ -575,11 +575,25 @@ void IDBRequest::clearWrappers()
     JSLockHolder lock(vm);
     
     m_resultWrapper.clear();
-    
+
     WTF::switchOn(m_result,
         [](Ref<IDBCursor>& cursor) { cursor->clearWrappers(); },
         [](const auto&) { }
     );
+
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    // A cursor is also reachable as a request's source (cursor.update() / cursor.delete()) or pending
+    // cursor, and those requests can outlive the context, so drop their wrappers while the VM is alive too.
+    if (m_source) {
+        WTF::switchOn(*m_source,
+            [](Ref<IDBCursor>& cursor) { cursor->clearWrappers(); },
+            [](const auto&) { }
+        );
+    }
+
+    if (RefPtr pendingCursor = m_pendingCursor)
+        pendingCursor->clearWrappers();
+#endif // RC_REMOVE_SEC_ACCEL_4
 }
 
 bool IDBRequest::willAbortTransactionAfterDispatchingEvent() const
