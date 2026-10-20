@@ -1,0 +1,11 @@
+Regression test for executeBundles reusing a bundle's baked indirect command buffer slot over a copyBufferToBuffer recorded into a still open command encoder. Recording the copy bumps the index contents generation long before the copy executes, so a slot baked in that window was stamped with a generation describing contents the pending copy was about to replace, and both the reuse gate and the commit-time backstop compared equal. Executing the bundle on the still open encoder then ran the baked draw, with its bake-time index count, against the indices that encoder's own copy had just landed. The clear color means the slot was re-encoded and re-clamped; anything else means an out-of-bounds vertex fetch.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS warmPixel is "0,255,0,255"
+PASS poisonPixel is "255,0,0,255"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
