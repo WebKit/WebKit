@@ -31,6 +31,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #if ENABLE(DFG_JIT)
 
 #include "BinarySwitch.h"
+#include "BytecodeUseDef.h"
 #include "CPUInlines.h"
 #include "CodeBlockWithJITType.h"
 #include "DFGAbstractInterpreterInlines.h"
@@ -4688,6 +4689,203 @@ void SpeculativeJIT::compileOpenAsyncFromSyncIterator(Node* node)
     cellResult(resultGPR, node);
 }
 
+static constexpr SpeculativeJIT::Int32Range fullInt32Range { std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max() };
+
+static bool isWithinInt32(SpeculativeJIT::Int32Range range)
+{
+    return range.min >= std::numeric_limits<int32_t>::min() && range.max <= std::numeric_limits<int32_t>::max();
+}
+
+static SpeculativeJIT::Int32Range int32RangeIfWithinInt32(SpeculativeJIT::Int32Range range)
+{
+    return isWithinInt32(range) ? range : fullInt32Range;
+}
+
+static SpeculativeJIT::Int32Range exactInt32ArithRange(NodeType op, SpeculativeJIT::Int32Range left, SpeculativeJIT::Int32Range right)
+{
+    switch (op) {
+    case ArithAdd:
+        return { left.min + right.min, left.max + right.max };
+    case ArithSub:
+        return { left.min - right.max, left.max - right.min };
+    case ArithMul: {
+        std::array products { left.min * right.min, left.min * right.max, left.max * right.min, left.max * right.max };
+        return { std::ranges::min(products), std::ranges::max(products) };
+    }
+    default:
+        RELEASE_ASSERT_NOT_REACHED();
+    }
+}
+
+static SpeculativeJIT::Int32Range bitAndRange(SpeculativeJIT::Int32Range left, SpeculativeJIT::Int32Range right)
+{
+    if (left.min < 0 && right.min < 0)
+        return fullInt32Range;
+    int64_t max = std::numeric_limits<int32_t>::max();
+    if (left.min >= 0)
+        max = std::min(max, left.max);
+    if (right.min >= 0)
+        max = std::min(max, right.max);
+    return { 0, max };
+}
+
+static SpeculativeJIT::Int32Range rShiftRange(SpeculativeJIT::Int32Range value, unsigned shift)
+{
+    return { value.min >> shift, value.max >> shift };
+}
+
+// std::nullopt means the write is known not to be a number, so an Int32 use of the local never
+// observes it.
+static std::optional<SpeculativeJIT::Int32Range> int32RangeForBytecodeDef(CodeBlock* codeBlock, const JSInstruction* instruction)
+{
+    auto constantInt32 = [&](VirtualRegister reg) -> std::optional<int32_t> {
+        if (!reg.isConstant())
+            return std::nullopt;
+        JSValue value = codeBlock->getConstant(reg);
+        if (!value.isInt32())
+            return std::nullopt;
+        return value.asInt32();
+    };
+
+    auto operandRange = [&](VirtualRegister reg) -> SpeculativeJIT::Int32Range {
+        if (auto constant = constantInt32(reg))
+            return { *constant, *constant };
+        return fullInt32Range;
+    };
+
+    switch (instruction->opcodeID()) {
+    case op_enter:
+        return std::nullopt;
+    case op_mov: {
+        VirtualRegister source = instruction->as<OpMov>().m_src;
+        if (source.isConstant() && !codeBlock->getConstant(source).isNumber())
+            return std::nullopt;
+        return operandRange(source);
+    }
+    case op_bitand: {
+        auto bytecode = instruction->as<OpBitand>();
+        return bitAndRange(operandRange(bytecode.m_lhs), operandRange(bytecode.m_rhs));
+    }
+    case op_rshift: {
+        auto bytecode = instruction->as<OpRshift>();
+        if (auto shift = constantInt32(bytecode.m_rhs))
+            return rShiftRange(fullInt32Range, *shift & 31);
+        return fullInt32Range;
+    }
+    default:
+        return fullInt32Range;
+    }
+}
+
+// The range is the union over every bytecode that writes the local, not over the DFG graph's
+// SetLocals: OSR entry can bring in values computed on paths the DFG pruned.
+SpeculativeJIT::Int32Range SpeculativeJIT::int32RangeForLocal(Node* node)
+{
+    if (node->origin.semantic.inlineCallFrame())
+        return fullInt32Range;
+    Operand operand = node->operand();
+    if (!operand.isLocal())
+        return fullInt32Range;
+
+    if (!m_localInt32Ranges) {
+        CodeBlock* codeBlock = m_graph.m_profiledBlock;
+        Vector<Int32Range> ranges;
+        ranges.fill(Int32Range { std::numeric_limits<int64_t>::max(), std::numeric_limits<int64_t>::min() }, codeBlock->numCalleeLocals());
+        for (const auto& instruction : codeBlock->instructions()) {
+            auto defRange = int32RangeForBytecodeDef(codeBlock, instruction.ptr());
+            if (!defRange)
+                continue;
+            for (Checkpoint checkpoint = instruction->numberOfCheckpoints(); checkpoint--;) {
+                computeDefsForBytecodeIndex(codeBlock, instruction.ptr(), checkpoint, [&](VirtualRegister reg) {
+                    if (!reg.isLocal())
+                        return;
+                    ASSERT(static_cast<unsigned>(reg.toLocal()) < ranges.size());
+                    Int32Range& range = ranges[reg.toLocal()];
+                    range.min = std::min(range.min, defRange->min);
+                    range.max = std::max(range.max, defRange->max);
+                });
+            }
+        }
+        m_localInt32Ranges = WTF::move(ranges);
+    }
+
+    unsigned local = operand.virtualRegister().toLocal();
+    if (local >= m_localInt32Ranges->size())
+        return fullInt32Range;
+    Int32Range range = (*m_localInt32Ranges)[local];
+    if (range.min > range.max)
+        return fullInt32Range;
+    return range;
+}
+
+SpeculativeJIT::Int32Range SpeculativeJIT::int32RangeFor(Node* node, unsigned depth)
+{
+    if (node->isInt32Constant()) {
+        int32_t value = node->asInt32();
+        return { value, value };
+    }
+    if (!depth--)
+        return fullInt32Range;
+
+    auto constantShiftAmount = [&] -> std::optional<unsigned> {
+        if (!node->child2()->isInt32Constant())
+            return std::nullopt;
+        return node->child2()->asInt32() & 31;
+    };
+
+    switch (node->op()) {
+    case GetLocal:
+        return int32RangeForLocal(node);
+
+    case ArithBitAnd:
+        return bitAndRange(int32RangeFor(node->child1().node(), depth), int32RangeFor(node->child2().node(), depth));
+
+    case ArithBitRShift: {
+        auto shift = constantShiftAmount();
+        if (!shift)
+            return fullInt32Range;
+        return rShiftRange(int32RangeFor(node->child1().node(), depth), *shift);
+    }
+
+    case ArithBitURShift: {
+        auto shift = constantShiftAmount();
+        if (!shift || !*shift)
+            return fullInt32Range;
+        Int32Range value = int32RangeFor(node->child1().node(), depth);
+        if (value.min >= 0)
+            return { value.min >> *shift, value.max >> *shift };
+        return { 0, std::numeric_limits<uint32_t>::max() >> *shift };
+    }
+
+    case ArithBitLShift: {
+        auto shift = constantShiftAmount();
+        if (!shift)
+            return fullInt32Range;
+        Int32Range value = int32RangeFor(node->child1().node(), depth);
+        return int32RangeIfWithinInt32({ value.min * (int64_t { 1 } << *shift), value.max * (int64_t { 1 } << *shift) });
+    }
+
+    case ArithAdd:
+    case ArithSub:
+    case ArithMul: {
+        if (node->binaryUseKind() != Int32Use)
+            return fullInt32Range;
+        return int32RangeIfWithinInt32(exactInt32ArithRange(node->op(), int32RangeFor(node->child1().node(), depth), int32RangeFor(node->child2().node(), depth)));
+    }
+
+    default:
+        return fullInt32Range;
+    }
+}
+
+bool SpeculativeJIT::shouldCheckInt32Overflow(Node* node)
+{
+    if (!shouldCheckOverflow(node->arithMode()))
+        return false;
+    static constexpr unsigned maxDepth = 4;
+    return !isWithinInt32(exactInt32ArithRange(node->op(), int32RangeFor(node->child1().node(), maxDepth), int32RangeFor(node->child2().node(), maxDepth)));
+}
+
 void SpeculativeJIT::compileArithAdd(Node* node)
 {
     switch (node->binaryUseKind()) {
@@ -4702,7 +4900,7 @@ void SpeculativeJIT::compileArithAdd(Node* node)
             int32_t imm2 = node->child2()->asInt32();
             GPRReg gprResult = result.gpr();
 
-            if (!shouldCheckOverflow(node->arithMode())) {
+            if (!shouldCheckInt32Overflow(node)) {
                 add32(Imm32(imm2), gpr1, gprResult);
                 strictInt32Result(gprResult, node);
                 return;
@@ -4727,7 +4925,7 @@ void SpeculativeJIT::compileArithAdd(Node* node)
         GPRReg gpr2 = op2.gpr();
         GPRReg gprResult = result.gpr();
 
-        if (!shouldCheckOverflow(node->arithMode()))
+        if (!shouldCheckInt32Overflow(node))
             add32(gpr1, gpr2, gprResult);
         else {
             Jump check = branchAdd32(Overflow, gpr1, gpr2, gprResult);
@@ -4942,7 +5140,7 @@ void SpeculativeJIT::compileArithSub(Node* node)
             GPRReg op1GPR = op1.gpr();
             GPRReg resultGPR = result.gpr();
 
-            if (!shouldCheckOverflow(node->arithMode()))
+            if (!shouldCheckInt32Overflow(node))
                 sub32(op1GPR, Imm32(imm2), resultGPR);
             else {
                 GPRTemporary scratch(this);
@@ -4963,7 +5161,7 @@ void SpeculativeJIT::compileArithSub(Node* node)
             GPRReg resultGPR = result.gpr();
                 
             move(Imm32(imm1), resultGPR);
-            if (!shouldCheckOverflow(node->arithMode()))
+            if (!shouldCheckInt32Overflow(node))
                 sub32(op2GPR, resultGPR);
             else
                 speculationCheck(ExitKind::Overflow, JSValueSource(), nullptr, branchSub32(Overflow, op2GPR, resultGPR));
@@ -4980,7 +5178,7 @@ void SpeculativeJIT::compileArithSub(Node* node)
         GPRReg op2GPR = op2.gpr();
         GPRReg resultGPR = result.gpr();
 
-        if (!shouldCheckOverflow(node->arithMode()))
+        if (!shouldCheckInt32Overflow(node))
             sub32(op1GPR, op2GPR, resultGPR);
         else
             speculationCheck(ExitKind::Overflow, JSValueSource(), nullptr, branchSub32(Overflow, op1GPR, op2GPR, resultGPR));
@@ -5284,8 +5482,9 @@ void SpeculativeJIT::compileArithMul(Node* node)
             int32_t imm = node->child2()->asInt32();
             GPRReg op1GPR = op1.gpr();
             GPRReg resultGPR = result.gpr();
+            bool checkOverflow = shouldCheckInt32Overflow(node);
 
-            if (!shouldCheckOverflow(node->arithMode()))
+            if (!checkOverflow)
                 mul32(Imm32(imm), op1GPR, resultGPR);
             else {
                 speculationCheck(ExitKind::Overflow, JSValueSource(), nullptr,
@@ -5299,7 +5498,7 @@ void SpeculativeJIT::compileArithMul(Node* node)
                 if (!imm)
                     speculationCheck(NegativeZero, JSValueSource(), nullptr, branchTest32(Signed, op1GPR));
                 else if (imm < 0) {
-                    if (shouldCheckOverflow(node->arithMode()))
+                    if (checkOverflow)
                         speculationCheck(NegativeZero, JSValueSource(), nullptr, branchTest32(Zero, resultGPR));
                     else
                         speculationCheck(NegativeZero, JSValueSource(), nullptr, branchTest32(Zero, op1GPR));
@@ -5319,7 +5518,7 @@ void SpeculativeJIT::compileArithMul(Node* node)
         // We can perform truncated multiplications if we get to this point, because if the
         // fixup phase could not prove that it would be safe, it would have turned us into
         // a double multiplication.
-        if (!shouldCheckOverflow(node->arithMode()))
+        if (!shouldCheckInt32Overflow(node))
             mul32(reg1, reg2, result.gpr());
         else {
             speculationCheck(
