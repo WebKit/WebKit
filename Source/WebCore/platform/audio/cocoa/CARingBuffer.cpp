@@ -84,6 +84,7 @@ static void StoreABL(Vector<std::span<Byte>>& channels, size_t destOffset, const
 {
     ASSERT(list->mNumberBuffers == channels.size());
     auto buffers = span(*list);
+#ifdef RC_REMOVE_SEC_ACCEL_4
     const ::AudioBuffer* src = list->mBuffers;
     for (auto& channel : channels) {
         if (srcOffset > buffers[0].mDataByteSize)
@@ -92,6 +93,21 @@ static void StoreABL(Vector<std::span<Byte>>& channels, size_t destOffset, const
         memcpySpan(channel.subspan(destOffset), srcData.subspan(srcOffset, std::min<size_t>(nbytes, src->mDataByteSize - srcOffset)));
         skip(buffers, 1);
     }
+#else
+    for (auto& channel : channels) {
+        auto destination = channel.subspan(destOffset, nbytes);
+        size_t bytesCopied = 0;
+        if (!buffers.empty()) {
+            auto srcData = span<Byte>(buffers[0]);
+            skip(buffers, 1);
+            if (srcOffset < srcData.size()) {
+                bytesCopied = std::min<size_t>(nbytes, srcData.size() - srcOffset);
+                memcpySpan(destination.first(bytesCopied), srcData.subspan(srcOffset, bytesCopied));
+            }
+        }
+        zeroSpan(destination.subspan(bytesCopied));
+    }
+#endif
 }
 
 static void FetchABL(AudioBufferList* list, size_t destOffset, Vector<std::span<Byte>>& channels, size_t srcOffset, size_t nbytesTarget, CARingBuffer::FetchMode mode, bool shouldUpdateListDataByteSize)
@@ -326,7 +342,11 @@ std::unique_ptr<InProcessCARingBuffer> InProcessCARingBuffer::allocate(const Web
         RELEASE_LOG_FAULT(Media, "InProcessCARingBuffer::allocate: Failed to allocate buffer of the requested size: %lu", sizeForBuffers);
         return nullptr;
     }
+#ifdef RC_REMOVE_SEC_ACCEL_4
     buffer.grow(sizeForBuffers);
+#else
+    buffer.fill(0, sizeForBuffers);
+#endif
     std::unique_ptr<InProcessCARingBuffer> result { new InProcessCARingBuffer { bytesPerFrame, frameCount, numChannelStreams, WTF::move(buffer) } };
     result->initialize();
     return result;
