@@ -286,6 +286,7 @@ CSSSelectorList CSSParser::parsePageSelector(CSSParserTokenRange range, StyleShe
     if (!range.atEnd())
         return { }; // Parse error; extra tokens in @page selector
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     std::unique_ptr<MutableCSSSelector> selector;
     if (!typeSelector.isNull() && pseudo.isNull())
         selector = makeUnique<MutableCSSSelector>(QualifiedName(nullAtom(), typeSelector, styleSheet->defaultNamespace()));
@@ -299,6 +300,23 @@ CSSSelectorList CSSParser::parsePageSelector(CSSParserTokenRange range, StyleShe
         if (!typeSelector.isNull())
             selector->appendTagInComplexSelector(QualifiedName(nullAtom(), typeSelector, styleSheet->defaultNamespace()));
     }
+#else
+    auto& defaultNamespace = styleSheet ? styleSheet->defaultNamespace() : starAtom();
+
+    std::unique_ptr<MutableCSSSelector> selector;
+    if (!typeSelector.isNull() && pseudo.isNull())
+        selector = makeUnique<MutableCSSSelector>(QualifiedName(nullAtom(), typeSelector, defaultNamespace));
+    else {
+        selector = makeUnique<MutableCSSSelector>();
+        if (!pseudo.isNull()) {
+            selector = std::unique_ptr<MutableCSSSelector>(MutableCSSSelector::parsePagePseudoSelector(pseudo));
+            if (!selector || selector->match() != CSSSelector::Match::PagePseudoClass)
+                return { };
+        }
+        if (!typeSelector.isNull())
+            selector->appendTagInComplexSelector(QualifiedName(nullAtom(), typeSelector, defaultNamespace));
+    }
+#endif
 
     selector->setForPage();
     return CSSSelectorList { MutableCSSSelectorList::from(WTF::move(selector)) };

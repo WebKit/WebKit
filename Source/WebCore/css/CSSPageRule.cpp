@@ -23,9 +23,15 @@
 #include "CSSPageRule.h"
 
 #include "CSSPageDescriptors.h"
+#ifndef RC_REMOVE_SEC_ACCEL_4
+#include "CSSParser.h"
+#endif
 #include "CSSSelectorParser.h"
 #include "CSSSerializationContext.h"
 #include "CSSStyleSheet.h"
+#ifndef RC_REMOVE_SEC_ACCEL_4
+#include "CSSTokenizer.h"
+#endif
 #include "CommonAtomStrings.h"
 #include "Document.h"
 #include "MutableStyleProperties.h"
@@ -67,6 +73,7 @@ void CSSPageRule::setSelectorText(const String& selectorText)
 {
     RefPtr sheet = parentStyleSheet();
     RefPtr sheetContents = sheet ? &sheet->contents() : nullptr;
+#ifdef RC_REMOVE_SEC_ACCEL_4
     auto selectorList = CSSSelectorParser::parseSelectorList(selectorText, parserContext(), sheetContents.get());
     if (!selectorList)
         return;
@@ -74,6 +81,16 @@ void CSSPageRule::setSelectorText(const String& selectorText)
     CSSStyleSheet::RuleMutationScope mutationScope(this);
 
     protect(m_pageRule)->wrapperAdoptSelectorList(WTF::move(*selectorList));
+#else
+    CSSTokenizer tokenizer(selectorText);
+    auto selectorList = CSSParser::parsePageSelector(tokenizer.tokenRange(), sheetContents.get());
+    if (selectorList.isEmpty())
+        return;
+
+    CSSStyleSheet::RuleMutationScope mutationScope(this);
+
+    protect(m_pageRule)->wrapperAdoptSelectorList(WTF::move(selectorList));
+#endif
 }
 
 String CSSPageRule::cssText() const
