@@ -47,7 +47,11 @@ WebsitePolicies::WebsitePolicies()
 Ref<WebsitePolicies> WebsitePolicies::copy() const
 {
     auto policies = WebsitePolicies::create();
+#ifdef RC_REMOVE_SEC_ACCEL_4
     policies->m_data = m_data;
+#else
+    policies->m_data = copyData();
+#endif
     policies->setWebsiteDataStore(m_websiteDataStore.get());
     policies->setUserContentController(m_userContentController.get());
     policies->setLockdownModeEnabled(m_lockdownModeEnabled);
@@ -67,9 +71,75 @@ void WebsitePolicies::setUserContentController(RefPtr<WebKit::WebUserContentCont
     m_userContentController = WTF::move(controller);
 }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+WebKit::WebsitePoliciesData WebsitePolicies::copyData() const
+{
+    Locker locker { m_dataCopyLock };
+    return m_data;
+}
+
+void WebsitePolicies::setContentExtensionEnablement(WebCore::ContentExtensionEnablement&& enablement)
+{
+    Locker locker { m_dataCopyLock };
+    m_data.contentExtensionEnablement = WTF::move(enablement);
+}
+
+void WebsitePolicies::setActiveContentRuleListActionPatterns(HashMap<WTF::String, Vector<WTF::String>>&& patterns)
+{
+    Locker locker { m_dataCopyLock };
+    m_data.activeContentRuleListActionPatterns = WTF::move(patterns);
+}
+
+void WebsitePolicies::setCustomHeaderFields(Vector<WebCore::CustomHeaderFields>&& fields)
+{
+    Locker locker { m_dataCopyLock };
+    m_data.customHeaderFields = WTF::move(fields);
+}
+
+void WebsitePolicies::setCustomUserAgent(WTF::String&& customUserAgent)
+{
+    Locker locker { m_dataCopyLock };
+    m_data.customUserAgent = WTF::move(customUserAgent);
+}
+
+void WebsitePolicies::setCustomUserAgentAsSiteSpecificQuirks(WTF::String&& customUserAgent)
+{
+    Locker locker { m_dataCopyLock };
+    m_data.customUserAgentAsSiteSpecificQuirks = WTF::move(customUserAgent);
+}
+
+void WebsitePolicies::setCustomNavigatorPlatform(WTF::String&& customNavigatorPlatform)
+{
+    Locker locker { m_dataCopyLock };
+    m_data.customNavigatorPlatform = WTF::move(customNavigatorPlatform);
+}
+
+void WebsitePolicies::setApplicationNameForDesktopUserAgent(const WTF::String& applicationName)
+{
+    Locker locker { m_dataCopyLock };
+    m_data.applicationNameForDesktopUserAgent = applicationName;
+}
+
+void WebsitePolicies::setVisibilityAdjustmentSelectors(Vector<Vector<HashSet<WTF::String>>>&& selectors)
+{
+    Locker locker { m_dataCopyLock };
+    m_data.visibilityAdjustmentSelectors = WTF::move(selectors);
+}
+
+void WebsitePolicies::setOverrideReferrerForAllRequests(WTF::String&& referrer)
+{
+    Locker locker { m_dataCopyLock };
+    m_data.overrideReferrerForAllRequests = WTF::move(referrer);
+}
+#endif
+
 WebKit::WebsitePoliciesData WebsitePolicies::dataForProcess(WebKit::WebProcessProxy& process) const
 {
+#ifdef RC_REMOVE_SEC_ACCEL_4
     auto data = m_data;
+#else
+    auto data = copyData();
+#endif
     if (RefPtr controller = m_userContentController)
         data.userContentControllerParameters = controller->parametersForProcess(process);
     return data;
@@ -87,6 +157,9 @@ const WebCore::ResourceRequest& WebsitePolicies::alternateRequest() const
 
 void WebsitePolicies::setAlternateRequest(WebCore::ResourceRequest&& request)
 {
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    Locker locker { m_dataCopyLock };
+#endif
     m_data.alternateRequest = WTF::move(request);
 }
 

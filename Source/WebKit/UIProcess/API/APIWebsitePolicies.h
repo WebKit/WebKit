@@ -28,6 +28,9 @@
 #include "APIObject.h"
 #include "WebsitePoliciesData.h"
 #include <WebCore/ResourceRequest.h>
+#ifndef RC_REMOVE_SEC_ACCEL_4
+#include <wtf/Lock.h>
+#endif
 #include <wtf/WeakPtr.h>
 
 namespace WebKit {
@@ -51,9 +54,17 @@ public:
     WebKit::WebsitePoliciesData dataForProcess(WebKit::WebProcessProxy&) const;
 
     const WebCore::ContentExtensionEnablement& contentExtensionEnablement() const LIFETIME_BOUND { return m_data.contentExtensionEnablement; }
+#ifdef RC_REMOVE_SEC_ACCEL_4
     void setContentExtensionEnablement(WebCore::ContentExtensionEnablement&& enablement) { m_data.contentExtensionEnablement = WTF::move(enablement); }
+#else
+    void setContentExtensionEnablement(WebCore::ContentExtensionEnablement&&);
+#endif
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     void setActiveContentRuleListActionPatterns(HashMap<WTF::String, Vector<WTF::String>>&& patterns) { m_data.activeContentRuleListActionPatterns = WTF::move(patterns); }
+#else
+    void setActiveContentRuleListActionPatterns(HashMap<WTF::String, Vector<WTF::String>>&&);
+#endif
     const HashMap<WTF::String, Vector<WTF::String>>& activeContentRuleListActionPatterns() const LIFETIME_BOUND { return m_data.activeContentRuleListActionPatterns; }
     
     OptionSet<WebKit::WebsiteAutoplayQuirk> allowedAutoplayQuirks() const { return m_data.allowedAutoplayQuirks; }
@@ -68,7 +79,11 @@ public:
 #endif
 
     const Vector<WebCore::CustomHeaderFields>& customHeaderFields() const LIFETIME_BOUND { return m_data.customHeaderFields; }
+#ifdef RC_REMOVE_SEC_ACCEL_4
     void setCustomHeaderFields(Vector<WebCore::CustomHeaderFields>&& fields) { m_data.customHeaderFields = WTF::move(fields); }
+#else
+    void setCustomHeaderFields(Vector<WebCore::CustomHeaderFields>&&);
+#endif
 
     WebKit::WebsitePopUpPolicy popUpPolicy() const { return m_data.popUpPolicy; }
     void setPopUpPolicy(WebKit::WebsitePopUpPolicy policy) { m_data.popUpPolicy = policy; }
@@ -79,13 +94,25 @@ public:
     WebKit::WebUserContentControllerProxy* userContentController() const { return m_userContentController.get(); }
     void setUserContentController(RefPtr<WebKit::WebUserContentControllerProxy>&&);
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     void setCustomUserAgent(WTF::String&& customUserAgent) { m_data.customUserAgent = WTF::move(customUserAgent); }
+#else
+    void setCustomUserAgent(WTF::String&&);
+#endif
     const WTF::String& customUserAgent() const LIFETIME_BOUND { return m_data.customUserAgent; }
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     void setCustomUserAgentAsSiteSpecificQuirks(WTF::String&& customUserAgent) { m_data.customUserAgentAsSiteSpecificQuirks = WTF::move(customUserAgent); }
+#else
+    void setCustomUserAgentAsSiteSpecificQuirks(WTF::String&&);
+#endif
     const WTF::String& customUserAgentAsSiteSpecificQuirks() const LIFETIME_BOUND { return m_data.customUserAgentAsSiteSpecificQuirks; }
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     void setCustomNavigatorPlatform(WTF::String&& customNavigatorPlatform) { m_data.customNavigatorPlatform = WTF::move(customNavigatorPlatform); }
+#else
+    void setCustomNavigatorPlatform(WTF::String&&);
+#endif
     const WTF::String& customNavigatorPlatform() const LIFETIME_BOUND { return m_data.customNavigatorPlatform; }
 
     WebKit::WebContentMode preferredContentMode() const { return m_data.preferredContentMode; }
@@ -107,7 +134,11 @@ public:
     void setAllowSiteSpecificQuirksToOverrideContentMode(bool value) { m_data.allowSiteSpecificQuirksToOverrideContentMode = value; }
 
     WTF::String applicationNameForDesktopUserAgent() const { return m_data.applicationNameForDesktopUserAgent; }
+#ifdef RC_REMOVE_SEC_ACCEL_4
     void setApplicationNameForDesktopUserAgent(const WTF::String& applicationName) { m_data.applicationNameForDesktopUserAgent = applicationName; }
+#else
+    void setApplicationNameForDesktopUserAgent(const WTF::String&);
+#endif
 
     WebCore::AllowsContentJavaScript allowsContentJavaScript() const { return m_data.allowsContentJavaScript; }
     void setAllowsContentJavaScript(WebCore::AllowsContentJavaScript allows) { m_data.allowsContentJavaScript = allows; }
@@ -147,7 +178,11 @@ public:
     bool isUpgradeWithAutomaticFallbackEnabled() { return advancedPrivacyProtections().contains(WebCore::AdvancedPrivacyProtections::HTTPSFirst) || httpsByDefaultMode() == WebCore::HTTPSByDefaultMode::UpgradeWithAutomaticFallback; }
 
     const Vector<Vector<HashSet<WTF::String>>>& visibilityAdjustmentSelectors() const LIFETIME_BOUND { return m_data.visibilityAdjustmentSelectors; }
+#ifdef RC_REMOVE_SEC_ACCEL_4
     void setVisibilityAdjustmentSelectors(Vector<Vector<HashSet<WTF::String>>>&& selectors) { m_data.visibilityAdjustmentSelectors = WTF::move(selectors); }
+#else
+    void setVisibilityAdjustmentSelectors(Vector<Vector<HashSet<WTF::String>>>&&);
+#endif
 
     WebKit::WebsitePushAndNotificationsEnabledPolicy pushAndNotificationsEnabledPolicy() const { return m_data.pushAndNotificationsEnabledPolicy; }
     void setPushAndNotificationsEnabledPolicy(WebKit::WebsitePushAndNotificationsEnabledPolicy policy) { m_data.pushAndNotificationsEnabledPolicy = policy; }
@@ -176,10 +211,19 @@ public:
     bool allowsJSHandleCreationInPageWorld() const { return m_data.allowsJSHandleCreationInPageWorld; }
     void setAllowsJSHandleCreationInPageWorld(bool allows) { m_data.allowsJSHandleCreationInPageWorld = allows; }
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     void setOverrideReferrerForAllRequests(WTF::String&& referrer) { m_data.overrideReferrerForAllRequests = WTF::move(referrer); }
+#else
+    void setOverrideReferrerForAllRequests(WTF::String&&);
+#endif
     const WTF::String& overrideReferrerForAllRequests() const LIFETIME_BOUND { return m_data.overrideReferrerForAllRequests; }
 
 private:
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    WebKit::WebsitePoliciesData copyData() const;
+
+    mutable Lock m_dataCopyLock;
+#endif
     WebKit::WebsitePoliciesData m_data;
     RefPtr<WebKit::WebsiteDataStore> m_websiteDataStore;
     RefPtr<WebKit::WebUserContentControllerProxy> m_userContentController;
