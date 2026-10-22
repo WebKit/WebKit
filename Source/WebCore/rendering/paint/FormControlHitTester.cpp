@@ -37,7 +37,6 @@
 #include "HitTestLocation.h"
 #include "HitTestResult.h"
 #include "RenderBoxInlines.h"
-#include "RenderListBox.h"
 #include "RenderTextControlMultiLine.h"
 #include "RenderTextControlSingleLine.h"
 #include "Scrollbar.h"
@@ -45,29 +44,6 @@
 
 namespace WebCore {
 namespace Paint {
-
-bool FormControlHitTester::hitTestListBox(const RenderListBox& listBox, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
-{
-    if (!BlockHitTester::hitTestAtOrigin(listBox, request, result, locationInContainer, origin, hitTestAction))
-        return false;
-    ASSERT(listBox.selectStateIsCurrent());
-    auto& items = listBox.selectState().items;
-    int size = listBox.numItems();
-
-    for (int i = 0; i < size; ++i) {
-        if (!listBox.itemBoundingBoxRect(origin, i).contains(locationInContainer.point()))
-            continue;
-        if (RefPtr node = items[i].element) {
-            result.setInnerNode(node.get());
-            if (!result.innerNonSharedNode())
-                result.setInnerNonSharedNode(node.get());
-            result.setLocalPoint(locationInContainer.point() - toLayoutSize(origin));
-            break;
-        }
-    }
-
-    return true;
-}
 
 bool FormControlHitTester::hitTestTextControlMultiLine(const RenderTextControlMultiLine& textControl, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
 {
@@ -103,25 +79,6 @@ bool FormControlHitTester::hitTestTextControlSingleLine(const RenderTextControlS
         }
         textControl.hitInnerTextElement(result, pointInParent, origin);
     }
-    return true;
-}
-
-bool FormControlHitTester::isPointInListBoxScrollbar(const RenderListBox& listBox, HitTestResult& result, const LayoutPoint& locationInContainer, const LayoutPoint& accumulatedOffset)
-{
-    RefPtr activeScrollbar = listBox.verticalScrollbar();
-    if (!activeScrollbar)
-        activeScrollbar = listBox.horizontalScrollbar();
-
-    if (!activeScrollbar || !activeScrollbar->shouldParticipateInHitTesting())
-        return false;
-
-    auto scrollbarRect = listBox.rectForScrollbar(*activeScrollbar);
-    scrollbarRect.moveBy(accumulatedOffset);
-
-    if (!scrollbarRect.contains(locationInContainer))
-        return false;
-
-    result.setScrollbar(WTF::move(activeScrollbar));
     return true;
 }
 

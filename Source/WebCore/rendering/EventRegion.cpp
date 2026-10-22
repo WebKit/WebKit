@@ -665,11 +665,6 @@ void EventRegion::unite(const Region& region, const RenderObject& renderer, cons
 #endif
 
     auto eventListenerRegionTypes = style.eventListenerRegionTypes();
-#if ENABLE(WHEEL_EVENT_REGIONS)
-    // A listbox scrolls on the main thread, so wheel events over it need to be handled synchronously, like those over a non-passive wheel event listener.
-    if (renderer.isRenderListBox())
-        eventListenerRegionTypes.add(EventListenerRegionType::NonPassiveWheel);
-#endif
     uniteEventListeners(region, eventListenerRegionTypes);
 
 #if ENABLE(EDITABLE_REGION)
@@ -969,8 +964,6 @@ bool EventRegion::uniteWouldNotChangeRegions(const Region& region, const RenderO
     auto eventListenerRegionTypes = style.eventListenerRegionTypes();
 #endif
 #if ENABLE(WHEEL_EVENT_REGIONS)
-    if (renderer.isRenderListBox())
-        eventListenerRegionTypes.add(EventListenerRegionType::NonPassiveWheel);
     if (eventListenerRegionTypes.contains(EventListenerRegionType::Wheel) && !m_wheelEventListenerRegion.contains(region))
         return false;
     if (eventListenerRegionTypes.contains(EventListenerRegionType::NonPassiveWheel) && !m_nonPassiveWheelEventListenerRegion.contains(region))

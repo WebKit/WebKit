@@ -2156,7 +2156,7 @@ webkit.org/b/297613 [ Debug ] fast/scrolling/mac/stateless-user-scroll-scrollend
 
 webkit.org/b/297006 [ Debug ] http/tests/media/media-element-frame-destroyed-crash.html [ Skip ]
 
-webkit.org/b/267778 [ Release ] fast/forms/listbox-padding-clip-selected.html [ Pass ImageOnlyFailure ]
+webkit.org/b/267778 fast/forms/listbox-padding-clip-selected.html [ Pass ImageOnlyFailure ]
 
 webkit.org/b/298269 imported/w3c/web-platform-tests/html/anonymous-iframe/session-storage.tentative.https.window.html [ Pass Failure ]
 
@@ -2815,3 +2815,7 @@ webkit.org/b/335732 [ Debug ] webaudio/audioworklet-exception-handling.html [ Pa
 webkit.org/b/335732 [ Debug ] webaudio/audioworklet-addmodule-document-stop-crash.html [ Pass Crash ]
 webkit.org/b/335732 [ Debug ] webaudio/crashtest/audioworklet-register-processor-after-gc-crash.html [ Pass Crash Timeout ]
 webkit.org/b/335732 [ Debug ] imported/w3c/web-platform-tests/webaudio/the-audio-api/the-audioworklet-interface/audioworkletprocessor-unconnected-outputs.https.window.html [ Pass Crash Failure ]
+
+# List boxes now scroll like other overflow scrollers, which miss these wheel event routing cases in cross-site iframes.
+webkit.org/b/329045 http/tests/site-isolation/scrolling/mouse-wheel-scroll-chains-from-listbox-at-its-end-in-cross-site-iframe.html [ Failure ]
+webkit.org/b/329045 http/tests/site-isolation/scrolling/wheel-scroll-listbox-in-multiple-root-frames.html [ Failure ]

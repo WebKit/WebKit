@@ -38,7 +38,6 @@
 #include "MathMLPainter.h"
 #include "PaintInfo.h"
 #include "RenderFrameSet.h"
-#include "RenderListBox.h"
 #include "RenderMathMLFraction.h"
 #include "RenderMathMLMenclose.h"
 #include "RenderMathMLOperator.h"
@@ -75,7 +74,6 @@ static void paintAtOrigin(const RenderBox& renderer, PaintInfo& paintInfo, const
     case RenderObject::Type::FileUploadControl:
     case RenderObject::Type::FlexibleBox:
     case RenderObject::Type::Grid:
-    case RenderObject::Type::ListBox:
     case RenderObject::Type::ListItem:
     case RenderObject::Type::MenuList:
     case RenderObject::Type::Meter:
@@ -366,8 +364,6 @@ static bool hitTestAtOrigin(const RenderBox& renderer, const HitTestRequest& req
     case RenderObject::Type::Video:
     case RenderObject::Type::ViewTransitionCapture:
         return ReplacedHitTester::hitTest(downcast<RenderReplaced>(renderer), request, result, locationInContainer, origin, action);
-    case RenderObject::Type::ListBox:
-        return FormControlHitTester::hitTestListBox(downcast<RenderListBox>(renderer), request, result, locationInContainer, origin, action);
     case RenderObject::Type::TextControlMultiLine:
         return FormControlHitTester::hitTestTextControlMultiLine(downcast<RenderTextControlMultiLine>(renderer), request, result, locationInContainer, origin, action);
     case RenderObject::Type::SearchField:

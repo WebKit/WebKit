@@ -2864,7 +2864,7 @@ bool RenderLayerBacking::maintainsEventRegion() const
         return true;
 #endif
 #if ENABLE(WHEEL_EVENT_REGIONS)
-    if (renderer().document().hasWheelEventHandlers() || renderer().document().mayHaveListBoxes())
+    if (renderer().document().hasWheelEventHandlers())
         return true;
 #endif
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)

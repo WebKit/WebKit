@@ -297,26 +297,12 @@ static bool affectsRenderedSubtree(Element& element, const Style::ComputedStyle&
     return false;
 }
 
-// Elements whose style is used without a renderer of their own, mostly by the renderer of another element.
-static bool requiresStyleWithoutRenderer(const Element& element)
-{
-    // An image draws the focus ring of an area of its map.
-    if (is<HTMLAreaElement>(element))
-        return true;
-    return HTMLSelectElement::listBoxSelectForContent(element);
-}
-
-// display:none elements whose descendants still require their style.
-static bool requiresDescendantStylesWithoutRenderer(const Element& element)
-{
-    return HTMLSelectElement::isListBoxContentRequiringDescendantStyles(element);
-}
-
 static bool keepsDisplayNoneStyle(const Element& element)
 {
     if (element.hasDisplayNone())
         return true;
-    if (requiresStyleWithoutRenderer(element))
+    // RenderTreeUpdater transfers the outline of a focused <area> to its image for the focus ring.
+    if (is<HTMLAreaElement>(element))
         return true;
     return false;
 }
@@ -388,13 +374,8 @@ auto TreeResolver::resolveElement(Element& element, const Style::ComputedStyle* 
 
     if (!affectsRenderedSubtree(element, protect(*update.style))) {
         styleable.setLastStyleChangeEventStyle(nullptr);
-        if (update.style->display() == DisplayType::None && keepsDisplayNoneStyle(element)) {
-            if (requiresDescendantStylesWithoutRenderer(element)) {
-                auto descendantsToResolve = computeDescendantsToResolve(update, existingStyle, element.styleValidity());
-                return { WTF::move(update), descendantsToResolve };
-            }
+        if (update.style->display() == DisplayType::None && keepsDisplayNoneStyle(element))
             return { WTF::move(update), DescendantsToResolve::None };
-        }
         return { };
     }
 
@@ -1554,11 +1535,8 @@ void TreeResolver::resolveComposedTree()
             changes = elementUpdate.changes;
             descendantsToResolve = elementDescendantsToResolve;
 
-            if (style || element->hasDisplayNone()) {
+            if (style || element->hasDisplayNone())
                 update->addElement(element.get(), parent.element.get(), WTF::move(elementUpdate));
-                if (style && requiresStyleWithoutRenderer(element.get()))
-                    update->addNonRenderedElementRequiringStyle(element.get());
-            }
             if (style && element.ptr() == m_document->documentElement())
                 m_computedDocumentElementStyle = Style::ComputedStyle::clonePtr(*style);
             clearNeedsStyleResolution(element.get());
@@ -1577,7 +1555,7 @@ void TreeResolver::resolveComposedTree()
                 return false;
 
             // Some elements like certain SVG containers create renderers even with display::none, so their descendants still need style resolution.
-            if (style->display() == DisplayType::None && !element->rendererIsNeeded(*style) && !requiresDescendantStylesWithoutRenderer(element.get()))
+            if (style->display() == DisplayType::None && !element->rendererIsNeeded(*style))
                 return false;
 
             // Style resolution will be resumed after the container or anchor-positioned element has been resolved.
@@ -1625,12 +1603,7 @@ const Style::ComputedStyle* TreeResolver::existingStyle(const Element& element)
         }
     }
 
-    if (auto* style = element.renderOrDisplayContentsStyle())
-        return style;
-    // The descendants of these display:none elements are resolved, inheriting from the kept style.
-    if (requiresDescendantStylesWithoutRenderer(element))
-        return element.renderOrDisplayContentsOrNoneStyle();
-    return nullptr;
+    return element.renderOrDisplayContentsStyle();
 }
 
 void TreeResolver::deferDescendantResolution(Element& element, OptionSet<Change> changes, DescendantsToResolve descendantsToResolve)

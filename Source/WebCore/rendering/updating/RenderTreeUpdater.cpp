@@ -142,7 +142,10 @@ void RenderTreeUpdater::commit(std::unique_ptr<Style::Update> styleUpdate)
         updateRenderTree(*renderingRoot);
     }
 
-    updateNonRenderedElementsRequiringStyle();
+    for (auto& element : std::exchange(m_pendingRendererStateUpdates, { })) {
+        if (CheckedPtr renderer = element->renderer())
+            ElementState::update(element, *renderer);
+    }
 
     generatedContent().updateRemainingQuotes();
     generatedContent().updateCounters();
@@ -151,27 +154,6 @@ void RenderTreeUpdater::commit(std::unique_ptr<Style::Update> styleUpdate)
     m_builder.updateAfterDescendants(protect(renderView()));
 
     m_styleUpdate = nullptr;
-}
-
-void RenderTreeUpdater::updateNonRenderedElementsRequiringStyle()
-{
-    ListHashSet<Ref<Element>> dependentElements;
-    for (auto& element : m_styleUpdate->nonRenderedElementsRequiringStyle()) {
-        // Keep the style of an element the walk didn't reach or give a renderer. Only keep it if the parent has
-        // a kept style or a renderer, which the parent got first since the elements are in tree order.
-        auto parentHasStyle = [&] {
-            RefPtr parent = element->parentOrShadowHostElement();
-            return !parent || parent->renderOrDisplayContentsOrNoneStyle();
-        };
-        if (auto* elementUpdate = m_styleUpdate->elementUpdate(element); elementUpdate && elementUpdate->style && !element->renderer() && parentHasStyle())
-            element->storeDisplayContentsOrNoneStyle(WTF::move(elementUpdate->style));
-        if (RefPtr dependentElement = ElementState::elementWithRendererStateDependingOnStyle(element))
-            dependentElements.add(dependentElement.releaseNonNull());
-    }
-    for (auto& element : dependentElements) {
-        if (CheckedPtr renderer = element->renderer())
-            ElementState::update(element, *renderer);
-    }
 }
 
 void RenderTreeUpdater::updateRebuildRoots()
@@ -504,6 +486,8 @@ void RenderTreeUpdater::updateElementRenderer(Element& element, const Style::Ele
     else
         element.clearDisplayContentsOrNoneStyle();
 
+    if (RefPtr dependentElement = ElementState::elementWithRendererStateDependingOnStyle(element))
+        m_pendingRendererStateUpdates.append(dependentElement.releaseNonNull());
 
     if (!hasDisplayContentsOrNone) {
         if (!elementUpdateStyle->logicalContainIntrinsicWidth().hasAuto())

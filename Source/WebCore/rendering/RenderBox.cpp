@@ -2883,6 +2883,9 @@ std::optional<LayoutUnit> RenderBox::logicalHeightForSizeContainment() const
         // as a size containment, it should be treated as if there is no content, and the height
         // should the original logical height for theme.
         return { };
+    } else if (auto listBoxHeight = listBoxIntrinsicInnerLogicalHeight()) {
+        // The rows of a list box do not depend on its content, so size containment keeps them.
+        intrinsicHeight = *listBoxHeight;
     }
 
     // We need the exact width of border and padding here, yet we can't use borderAndPadding* interfaces.
@@ -2892,10 +2895,30 @@ std::optional<LayoutUnit> RenderBox::logicalHeightForSizeContainment() const
     return intrinsicHeight + borderAndPadding + scrollbarLogicalHeight();
 }
 
+bool RenderBox::isDefaultAppearanceListBox() const
+{
+    auto* select = dynamicDowncast<HTMLSelectElement>(element());
+    return select && !select->isDropdownBox(&style()) && !select->isBaseListBox(&style());
+}
+
+std::optional<LayoutUnit> RenderBox::listBoxIntrinsicInnerLogicalHeight() const
+{
+    if (!isDefaultAppearanceListBox() || style().fieldSizing() == FieldSizing::Content)
+        return { };
+
+    // This has to match the size of a row in the user agent style sheet: a line of the normal height in whole pixels, and a pixel of spacing.
+    auto rowLogicalHeight = LayoutUnit { std::round(style().metricsOfPrimaryFont().lineSpacing()) } + 1;
+    return rowLogicalHeight * downcast<HTMLSelectElement>(*element()).preferredSize();
+}
+
 void RenderBox::updateLogicalHeight()
 {
     if (auto logicalHeight = logicalHeightForSizeContainment())
         setLogicalHeight(*logicalHeight);
+    else if (auto listBoxHeight = listBoxIntrinsicInnerLogicalHeight(); listBoxHeight && !(shouldApplySizeContainment() && explicitIntrinsicInnerLogicalHeight())) {
+        auto borderAndPadding = RenderBox::borderBefore() + RenderBox::paddingBefore() + RenderBox::borderAfter() + RenderBox::paddingAfter();
+        setLogicalHeight(*listBoxHeight + borderAndPadding + scrollbarLogicalHeight());
+    }
 
     if (CheckedPtr flexContainer = dynamicDowncast<RenderFlexibleBox>(parent()))
         flexContainer->setFlexItemContentLogicalHeightFromLayout(*this, contentBoxLogicalHeight());

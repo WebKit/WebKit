@@ -28,7 +28,6 @@
 namespace WebCore {
 
 class Path;
-class RenderListBox;
 struct PaintInfo;
 
 namespace Style {
@@ -55,7 +54,6 @@ private:
     static Vector<FocusRingRect> collectFocusRingRectsAndBoxes(const RenderElement&, const LayoutPoint& additionalOffset, const RenderLayerModelObject* paintContainer);
     static void collectFocusRingRects(const RenderElement&, Vector<FocusRingRect>&, const LayoutPoint& additionalOffset, const RenderLayerModelObject* paintContainer);
     static void collectFocusRingRectsForInline(const RenderBoxModelObject&, Vector<FocusRingRect>&, const LayoutPoint&, const RenderLayerModelObject*);
-    static bool collectFocusRingRectsForListBox(const RenderListBox&, Vector<FocusRingRect>&, const LayoutPoint&, const RenderLayerModelObject*);
     static bool collectFocusRingRectsForBlock(const RenderBlock&, Vector<FocusRingRect>&, const LayoutPoint&, const RenderLayerModelObject*);
     static void collectFocusRingRectsForInlineChildren(const RenderBlockFlow&, Vector<FocusRingRect>&, const LayoutPoint&, const RenderLayerModelObject*);
     static void collectFocusRingRectsForChildBox(const RenderBox&, Vector<FocusRingRect>&, const LayoutPoint&, const RenderLayerModelObject*);

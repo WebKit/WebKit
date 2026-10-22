@@ -132,7 +132,6 @@
 #include "RenderImage.h"
 #include "RenderLayer.h"
 #include "RenderLineBreak.h"
-#include "RenderListBox.h"
 #include "RenderListItem.h"
 #include "RenderMathMLOperator.h"
 #include "RenderMeter.h"
@@ -3245,6 +3244,17 @@ void AXObjectCache::onSelectPickerStyleChange(HTMLSelectElement& select)
         if (!m_performCacheUpdateTimer.isActive())
             m_performCacheUpdateTimer.startOneShot(0_s);
     }
+}
+
+void AXObjectCache::onOptGroupLabelChanged(Element& label)
+{
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+    // The label of an optgroup is exposed as an item whose value is the label text.
+    if (RefPtr object = get(label))
+        updateIsolatedTree(*object, AXProperty::StringValue);
+#else
+    UNUSED_PARAM(label);
+#endif
 }
 
 void AXObjectCache::onSlottedContentChange(const HTMLSlotElement& slot)

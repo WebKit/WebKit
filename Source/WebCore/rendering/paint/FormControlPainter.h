@@ -27,42 +27,23 @@
 
 #pragma once
 
-#include <wtf/Function.h>
-
 namespace WebCore {
 
-class FontCascade;
 class LayoutPoint;
-class LayoutRect;
-class LayoutSize;
 class RenderBlock;
 class RenderFileUploadControl;
-class RenderListBox;
-class Scrollbar;
-class TextRun;
 struct PaintInfo;
-
-namespace Style {
-class ComputedStyle;
-}
 
 namespace Paint {
 
-// List boxes and file upload controls paint their own parts before and after their block's.
+// File upload controls paint their own parts before their block's.
 class FormControlPainter {
 public:
     static bool paintsPartsAroundBlock(const RenderBlock&);
     // Returns false when the control and its block paint nothing.
     static bool paintBeforeBlock(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintAfterBlock(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
 
 private:
-    using ListBoxItemPainter = Function<void(PaintInfo&, const LayoutPoint&, int listItemIndex)>;
-    static void paintListBoxItems(const RenderListBox&, PaintInfo&, const LayoutPoint& paintOffset, NOESCAPE const ListBoxItemPainter&);
-    static void paintListBoxItemForeground(const RenderListBox&, PaintInfo&, const LayoutPoint& paintOffset, int listIndex);
-    static void paintListBoxItemBackground(const RenderListBox&, PaintInfo&, const LayoutPoint& paintOffset, int listIndex);
-    static void paintListBoxScrollbar(const RenderListBox&, PaintInfo&, const LayoutPoint& paintOffset, Scrollbar&);
-
     static void paintFileUploadControl(const RenderFileUploadControl&, PaintInfo&, const LayoutPoint& paintOffset);
 };
 

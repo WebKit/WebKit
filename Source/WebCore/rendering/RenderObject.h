@@ -151,7 +151,6 @@ public:
         Image,
         Inline,
         LineBreak,
-        ListBox,
         ListItem,
         Media,
         MenuList,
@@ -447,7 +446,6 @@ public:
     bool isRenderFrame() const { return type() == Type::Frame; }
     bool isRenderFrameSet() const { return type() == Type::FrameSet; }
     virtual bool isImage() const { return false; }
-    bool isRenderListBox() const { return type() == Type::ListBox; }
     bool isRenderListItem() const { return type() == Type::ListItem; }
     inline bool isListMarkerBox() const; // Defined in RenderObjectInlines.h
     // An outside list marker: the inline-block with the ::marker style holding what the marker shows. It is always the

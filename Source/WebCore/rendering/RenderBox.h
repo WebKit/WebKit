@@ -323,6 +323,11 @@ public:
     virtual LogicalExtentComputedValues computeLogicalHeight(LayoutUnit logicalHeight, LayoutUnit logicalTop) const;
     void computeLogicalWidth(LogicalExtentComputedValues&) const;
 
+    // A list box is as tall as its preferred number of rows, whatever its options are.
+    std::optional<LayoutUnit> listBoxIntrinsicInnerLogicalHeight() const;
+    // A select rendered as a list box, without base appearance.
+    bool isDefaultAppearanceListBox() const;
+
     // This function will compute the logical border-box height, without laying
     // out the box. This means that the result is only "correct" when the height
     // is explicitly specified. This function exists so that intrinsic width

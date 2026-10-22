@@ -122,7 +122,7 @@ public:
     Color scrollbarThumbColorStyle() const final;
     Color scrollbarTrackColorStyle() const final;
     NODELETE Style::ScrollbarGutter scrollbarGutterStyle() const final;
-    NODELETE ScrollbarWidth scrollbarWidthStyle() const final;
+    ScrollbarWidth scrollbarWidthStyle() const final;
     std::optional<ScrollbarColor> scrollbarColorStyle() const final;
     std::optional<ScrollbarStyle> scrollbarStyleOverride() const final;
 

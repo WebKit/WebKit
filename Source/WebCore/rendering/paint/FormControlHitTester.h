@@ -36,21 +36,16 @@ class HitTestLocation;
 class HitTestRequest;
 class HitTestResult;
 class LayoutPoint;
-class RenderListBox;
 class RenderTextControlMultiLine;
 class RenderTextControlSingleLine;
 
 namespace Paint {
 
-// Hit tests form controls that map a hit on their box to an inner element: list box items and the inner
-// text element of text fields and text areas.
+// Hit tests form controls that map a hit on their box to the inner text element of text fields and text areas.
 class FormControlHitTester {
 public:
-    static bool hitTestListBox(const RenderListBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
     static bool hitTestTextControlMultiLine(const RenderTextControlMultiLine&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
     static bool hitTestTextControlSingleLine(const RenderTextControlSingleLine&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
-
-    static bool isPointInListBoxScrollbar(const RenderListBox&, HitTestResult&, const LayoutPoint& locationInContainer, const LayoutPoint& accumulatedOffset);
 };
 
 } // namespace Paint

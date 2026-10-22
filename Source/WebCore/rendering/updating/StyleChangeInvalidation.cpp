@@ -76,7 +76,6 @@
 #include "RenderLayerCompositor.h"
 #include "RenderLayerModelObject.h"
 #include "RenderLayerScrollableArea.h"
-#include "RenderListBox.h"
 #include "RenderListItem.h"
 #include "RenderMathMLBlock.h"
 #include "RenderMathMLOperator.h"
@@ -199,7 +198,6 @@ void StyleChangeInvalidation::updateRenderer(const Style::ComputedStyle* oldStyl
     updateImageAltTextSize();
     updateTableLayout(oldStyle);
     updateMenuListOptionsWidth(oldStyle);
-    updateListBoxOptionsWidth(oldStyle);
     updateViewForWritingModeChange(oldStyle);
 #if ENABLE(MATHML)
     invalidateMathMLGlyphs(oldStyle);
@@ -707,19 +705,6 @@ void StyleChangeInvalidation::updateMenuListOptionsWidth(const Style::ComputedSt
         return;
     menuList->updateOptionsWidth();
     menuList->setOptionsChanged(false);
-}
-
-void StyleChangeInvalidation::updateListBoxOptionsWidth(const Style::ComputedStyle* oldStyle)
-{
-    CheckedPtr listBox = dynamicDowncast<RenderListBox>(m_renderer);
-    if (!listBox)
-        return;
-    if (oldStyle && oldStyle->fontCascadeEqual(protect(listBox->style())) && oldStyle->textTransform() == listBox->style().textTransform())
-        return;
-    listBox->setOptionsChanged();
-    // Before the list box is attached, HTMLFormControlElement::didAttachRenderers() calls updateFromElement().
-    if (listBox->parent())
-        listBox->updateFromElement();
 }
 
 void StyleChangeInvalidation::updateViewForWritingModeChange(const Style::ComputedStyle* oldStyle)
@@ -1687,14 +1672,6 @@ void StyleChangeInvalidation::updateScrollbars(const Style::ComputedStyle* oldSt
             layer->updateScrollbarSteps();
     };
     updateScrollbarSteps();
-
-    auto updateListBoxScrollbarOrientation = [&] {
-        CheckedPtr listBox = dynamicDowncast<RenderListBox>(*layerModelObject);
-        if (!listBox || !listBox->hasScrollbar() || oldStyle->writingMode() == newStyle->writingMode())
-            return;
-        listBox->setHasScrollbar(listBox->scrollbarOrientationForWritingMode());
-    };
-    updateListBoxScrollbarOrientation();
 
     auto invalidateScrollbarPart = [&] {
         CheckedPtr scrollbarPart = dynamicDowncast<RenderScrollbarPart>(*layerModelObject);
