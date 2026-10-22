@@ -687,6 +687,10 @@
 #define HAVE_PASSKIT_MAC_HELPER_TEMP 1
 #endif
 
+#if PLATFORM(IOS) && __has_include(<PassKit/PKPaymentReferenceSession.h>)
+#define HAVE_PASSKIT_PAYMENT_REFERENCE_SESSION 1
+#endif
+
 #if PLATFORM(IOS_FAMILY) && !PLATFORM(MACCATALYST)
 #define HAVE_FRONTBOARD_SYSTEM_APP_SERVICES 1
 #endif
