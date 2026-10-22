@@ -111,6 +111,65 @@ public:
     }
 };
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+void FEBlendNeonApplier::applyPlatform(unsigned char* srcPixelArrayA, unsigned char* srcPixelArrayB, unsigned char* dstPixelArray, unsigned colorArrayLength) const
+{
+    uint8_t* sourcePixelA = byteCast<uint8_t>(srcPixelArrayA);
+    uint8_t* sourcePixelB = byteCast<uint8_t>(srcPixelArrayB);
+    uint8_t* destinationPixel = byteCast<uint8_t>(dstPixelArray);
+
+    uint16x8_t sixteenConst255 = vdupq_n_u16(255);
+    uint16x8_t sixteenConstOne = vdupq_n_u16(1);
+
+    for (unsigned colorOffset = 0; colorOffset < colorArrayLength; colorOffset += 8) {
+        // Account for the odd pixel count.
+        if (colorOffset + 8 > colorArrayLength) {
+            ASSERT(colorArrayLength - colorOffset == 4);
+            colorOffset = colorArrayLength - 8;
+        }
+
+        unsigned char alphaA1 = srcPixelArrayA[colorOffset + 3];
+        unsigned char alphaB1 = srcPixelArrayB[colorOffset + 3];
+        unsigned char alphaA2 = srcPixelArrayA[colorOffset + 7];
+        unsigned char alphaB2 = srcPixelArrayB[colorOffset + 7];
+
+        uint16x8_t doublePixelA = vmovl_u8(vld1_u8(sourcePixelA + colorOffset));
+        uint16x8_t doublePixelB = vmovl_u8(vld1_u8(sourcePixelB + colorOffset));
+        uint16x8_t alphaA = vcombine_u16(vdup_n_u16(alphaA1), vdup_n_u16(alphaA2));
+        uint16x8_t alphaB = vcombine_u16(vdup_n_u16(alphaB1), vdup_n_u16(alphaB2));
+
+        uint16x8_t result;
+        switch (m_effect->blendMode()) {
+        case BlendMode::Normal:
+            result = FEBlendUtilitiesNEON::normal(doublePixelA, doublePixelB, alphaA, alphaB, sixteenConst255, sixteenConstOne);
+            break;
+        case BlendMode::Multiply:
+            result = FEBlendUtilitiesNEON::multiply(doublePixelA, doublePixelB, alphaA, alphaB, sixteenConst255, sixteenConstOne);
+            break;
+        case BlendMode::Screen:
+            result = FEBlendUtilitiesNEON::screen(doublePixelA, doublePixelB, alphaA, alphaB, sixteenConst255, sixteenConstOne);
+            break;
+        case BlendMode::Darken:
+            result = FEBlendUtilitiesNEON::darken(doublePixelA, doublePixelB, alphaA, alphaB, sixteenConst255, sixteenConstOne);
+            break;
+        case BlendMode::Lighten:
+            result = FEBlendUtilitiesNEON::lighten(doublePixelA, doublePixelB, alphaA, alphaB, sixteenConst255, sixteenConstOne);
+            break;
+        default:
+            result = vdupq_n_u16(0);
+            break;
+        }
+
+        vst1_u8(destinationPixel + colorOffset, vmovn_u16(result));
+
+        unsigned char alphaR1 = 255 - ((255 - alphaA1) * (255 - alphaB1)) / 255;
+        unsigned char alphaR2 = 255 - ((255 - alphaA2) * (255 - alphaB2)) / 255;
+
+        dstPixelArray[colorOffset + 3] = alphaR1;
+        dstPixelArray[colorOffset + 7] = alphaR2;
+    }
+}
+#else
 void FEBlendNeonApplier::applyPlatform(unsigned char* srcPixelArrayA, unsigned char* srcPixelArrayB, unsigned char* dstPixelArray, unsigned colorArrayLength) const
 {
     uint8_t* sourcePixelA = byteCast<uint8_t>(srcPixelArrayA);
@@ -169,6 +228,7 @@ void FEBlendNeonApplier::applyPlatform(unsigned char* srcPixelArrayA, unsigned c
         }
     }
 }
+#endif // RC_REMOVE_SEC_ACCEL_4
 
 bool FEBlendNeonApplier::apply(const Filter&, std::span<const Ref<FilterImage>> inputs, FilterImage& result) const
 {
