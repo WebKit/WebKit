@@ -30,7 +30,12 @@ messages -> RemoteVideoFrameObjectHeapProxyProcessor {
     SetSharedVideoFrameSemaphore(IPC::Semaphore semaphore)
     SetSharedVideoFrameMemory(WebCore::SharedMemory::Handle storageHandle)
     NewVideoFrameBuffer(WebKit::RemoteVideoFrameIdentifier identifier, std::optional<WebKit::SharedVideoFrame::Buffer> frame)
+#if defined(RC_REMOVE_SEC_ACCEL_4)
     NewConvertedVideoFrameBuffer(std::optional<WebKit::SharedVideoFrame::Buffer> frame)
+#endif
+#if !defined(RC_REMOVE_SEC_ACCEL_4)
+    NewConvertedVideoFrameBuffer(uint64_t conversionIdentifier, std::optional<WebKit::SharedVideoFrame::Buffer> frame)
+#endif
 }
 
 #endif

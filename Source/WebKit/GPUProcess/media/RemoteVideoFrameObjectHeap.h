@@ -71,7 +71,11 @@ private:
 #if PLATFORM(COCOA)
     void getVideoFrameBuffer(RemoteVideoFrameReadReference&&, bool canSendIOSurface);
     void pixelBuffer(RemoteVideoFrameReadReference&&, CompletionHandler<void(RetainPtr<CVPixelBufferRef>)>&&);
+#ifdef RC_REMOVE_SEC_ACCEL_4
     void convertFrameBuffer(SharedVideoFrame&&, CompletionHandler<void(WebCore::ColorSpace)>&&);
+#else
+    void convertFrameBuffer(SharedVideoFrame&&, uint64_t conversionIdentifier, CompletionHandler<void(WebCore::ColorSpace)>&&);
+#endif
     void setSharedVideoFrameSemaphore(IPC::Semaphore&&);
     void setSharedVideoFrameMemory(WebCore::SharedMemory::Handle&&);
 

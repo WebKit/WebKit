@@ -33,11 +33,16 @@
 #include "RemoteVideoFrameIdentifier.h"
 #include "SharedVideoFrame.h"
 #include "WorkQueueMessageReceiver.h"
+#ifndef RC_REMOVE_SEC_ACCEL_4
+#include <wtf/Condition.h>
+#endif
 #include <wtf/Function.h>
 #include <wtf/HashMap.h>
 #include <wtf/Lock.h>
 #include <wtf/WorkQueue.h>
+#ifdef RC_REMOVE_SEC_ACCEL_4
 #include <wtf/threads/BinarySemaphore.h>
+#endif
 
 using CVPixelBufferPoolRef = struct __CVPixelBufferPool*;
 
@@ -80,7 +85,11 @@ private:
     void setSharedVideoFrameSemaphore(IPC::Semaphore&&);
     void setSharedVideoFrameMemory(WebCore::SharedMemory::Handle&&);
     void newVideoFrameBuffer(RemoteVideoFrameIdentifier, std::optional<SharedVideoFrame::Buffer>&&);
+#ifdef RC_REMOVE_SEC_ACCEL_4
     void newConvertedVideoFrameBuffer(std::optional<SharedVideoFrame::Buffer>&&);
+#else
+    void newConvertedVideoFrameBuffer(uint64_t conversionIdentifier, std::optional<SharedVideoFrame::Buffer>&&);
+#endif
 
     // GPUProcessConnection::Client
     void gpuProcessConnectionDidClose(GPUProcessConnection&);
@@ -96,8 +105,19 @@ private:
     SharedVideoFrameReader m_sharedVideoFrameReader;
 
     SharedVideoFrameWriter m_sharedVideoFrameWriter;
+#ifdef RC_REMOVE_SEC_ACCEL_4
     RetainPtr<CVPixelBufferRef> m_convertedBuffer;
     BinarySemaphore m_conversionSemaphore;
+#else
+    // Tags each ConvertFrameBuffer request so a late reply can't be mistaken for a later one's
+    // completion. See getNativeImage/newConvertedVideoFrameBuffer.
+    Lock m_conversionLock;
+    Condition m_conversionCondition;
+    uint64_t m_nextConversionIdentifier WTF_GUARDED_BY_LOCK(m_conversionLock) { 0 };
+    std::optional<uint64_t> m_awaitedConversionIdentifier WTF_GUARDED_BY_LOCK(m_conversionLock);
+    // Engaged once the awaited conversion has been delivered; the contained value is null if it failed.
+    std::optional<RetainPtr<CVPixelBufferRef>> m_convertedBuffer WTF_GUARDED_BY_LOCK(m_conversionLock);
+#endif
 };
 
 } // namespace WebKit
