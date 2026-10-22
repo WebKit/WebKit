@@ -39,6 +39,9 @@
 #include <wtf/CompletionHandler.h>
 #include <wtf/HashCountedSet.h>
 #include <wtf/HashSet.h>
+#ifndef RC_REMOVE_SEC_ACCEL_4
+#include <wtf/Lock.h>
+#endif
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/TypeCasts.h>
 #include <wtf/Vector.h>
@@ -228,7 +231,12 @@ public:
 
     void clearLoader();
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     FragmentedSharedBuffer* resourceBuffer() const { return m_data.get(); }
+#else
+    FragmentedSharedBuffer* resourceBuffer() const;
+    RefPtr<FragmentedSharedBuffer> resourceBufferConcurrently() const;
+#endif
 
     virtual void redirectReceived(ResourceRequest&&, const ResourceResponse&, CompletionHandler<void(ResourceRequest&&)>&&);
     virtual void responseReceived(ResourceResponse&&);
@@ -330,6 +338,10 @@ protected:
 
     void clearCachedCryptographicDigests();
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    void setResourceBuffer(RefPtr<FragmentedSharedBuffer>&&);
+#endif
+
 private:
     using Callback = CachedResourceCallback;
     template<typename T> friend class CachedResourceClientWalker;
@@ -359,6 +371,11 @@ protected:
     SingleThreadWeakHashCountedSet<CachedResourceClient> m_clients;
     std::unique_ptr<ResourceRequest> m_originalRequest; // Used by SubresourceLoader::originalHeaders() for CORS checks.
     RefPtr<SubresourceLoader> m_loader;
+
+#ifndef RC_REMOVE_SEC_ACCEL_4
+private:
+#endif
+    mutable Lock m_dataLock;
     RefPtr<FragmentedSharedBuffer> m_data;
 
 private:
@@ -461,6 +478,14 @@ inline bool CachedResource::isMainOrMediaOrIconOrRawResource() const
         || type() == Type::Beacon
         || type() == Type::Ping;
 }
+
+#ifndef RC_REMOVE_SEC_ACCEL_4
+inline FragmentedSharedBuffer* CachedResource::resourceBuffer() const
+{
+    RELEASE_ASSERT(isMainThread());
+    return m_data.get();
+}
+#endif
 
 } // namespace WebCore
 

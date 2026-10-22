@@ -52,6 +52,7 @@
 #include "SecurityOrigin.h"
 #include "SubresourceLoader.h"
 #include <wtf/CompletionHandler.h>
+#include <wtf/MainThread.h>
 #include <wtf/MathExtras.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/URL.h>
@@ -283,7 +284,11 @@ void CachedResource::loadFrom(const CachedResource& resource)
 
 void CachedResource::setBodyDataFrom(const CachedResource& resource)
 {
+#ifdef RC_REMOVE_SEC_ACCEL_4
     m_data = resource.m_data;
+#else
+    setResourceBuffer(RefPtr { resource.m_data });
+#endif
     m_cryptographicDigests = resource.m_cryptographicDigests;
     mutableResponse() = resource.response();
     mutableResponse().setTainting(m_responseTainting);
@@ -322,7 +327,11 @@ void CachedResource::error(CachedResource::Status status)
 {
     setStatus(status);
     ASSERT(errorOccurred());
+#ifdef RC_REMOVE_SEC_ACCEL_4
     m_data = nullptr;
+#else
+    setResourceBuffer(nullptr);
+#endif
 
     clearCachedCryptographicDigests();
     setLoading(false);
@@ -586,7 +595,11 @@ void CachedResource::removeClient(CachedResourceClient& client)
             memoryCache->remove(*this);
             return;
         }
+#ifdef RC_REMOVE_SEC_ACCEL_4
         if (RefPtr data = m_data)
+#else
+        if (RefPtr data = resourceBuffer())
+#endif
             data->hintMemoryNotNeededSoon();
     }
 
@@ -946,23 +959,56 @@ inline void CachedResourceCallback::cancel()
     m_timer.stop();
 }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+void CachedResource::setResourceBuffer(RefPtr<FragmentedSharedBuffer>&& buffer)
+{
+    RELEASE_ASSERT(isMainThread());
+
+    RefPtr<FragmentedSharedBuffer> oldBuffer;
+    {
+        Locker locker { m_dataLock };
+        oldBuffer = std::exchange(m_data, WTF::move(buffer));
+    }
+    // oldBuffer is released here, with m_dataLock no longer held, so that a concurrent reader
+    // blocked in resourceBufferConcurrently() is not kept waiting on ~FragmentedSharedBuffer().
+}
+
+RefPtr<FragmentedSharedBuffer> CachedResource::resourceBufferConcurrently() const
+{
+    Locker locker { m_dataLock };
+    return m_data;
+}
+#endif
+
 #if ENABLE(SHAREABLE_RESOURCE)
 
 void CachedResource::tryReplaceEncodedData(SharedBuffer& newBuffer)
 {
+#ifdef RC_REMOVE_SEC_ACCEL_4
     if (!m_data)
         return;
-    
+#else
+    if (!resourceBuffer())
+        return;
+#endif
+
     if (!mayTryReplaceEncodedData())
         return;
 
     // We have to compare the buffers because we can't tell if the replacement file backed data is for the
     // same resource or if we made a second request with the same URL which gave us a different resource.
     // We have seen this happen for cached POST resources.
+#ifdef RC_REMOVE_SEC_ACCEL_4
     if (*m_data != newBuffer)
         return;
 
     m_data = newBuffer;
+#else
+    if (*resourceBuffer() != newBuffer)
+        return;
+
+    setResourceBuffer(&newBuffer);
+#endif
     didReplaceSharedBufferContents();
 }
 
@@ -985,7 +1031,11 @@ ResourceCryptographicDigest CachedResource::cryptographicDigest(ResourceCryptogr
     ASSERT(std::to_underlying(algorithm) == (1 << digestIndex));
     auto& existingDigest = m_cryptographicDigests[digestIndex];
     if (!existingDigest)
+#ifdef RC_REMOVE_SEC_ACCEL_4
         existingDigest = cryptographicDigestForSharedBuffer(algorithm, protect(m_data).get());
+#else
+        existingDigest = cryptographicDigestForSharedBuffer(algorithm, protect(resourceBuffer()).get());
+#endif
     return *existingDigest;
 }
 

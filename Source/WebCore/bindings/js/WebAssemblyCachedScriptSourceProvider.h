@@ -73,7 +73,11 @@ public:
     void lockUnderlyingBufferImpl() final
     {
         ASSERT(!m_buffer);
+#ifdef RC_REMOVE_SEC_ACCEL_4
         m_buffer = m_cachedScript->resourceBuffer();
+#else
+        m_buffer = m_cachedScript->resourceBufferConcurrently();
+#endif
     }
 
     void unlockUnderlyingBufferImpl() final

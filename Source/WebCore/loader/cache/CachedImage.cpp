@@ -122,9 +122,17 @@ void CachedImage::setBodyDataFrom(const CachedResource& resource)
 
 void CachedImage::didAddClient(CachedResourceClient& client)
 {
+#ifdef RC_REMOVE_SEC_ACCEL_4
     if (m_data && !m_image && !errorOccurred()) {
+#else
+    if (resourceBuffer() && !m_image && !errorOccurred()) {
+#endif
         createImage();
+#ifdef RC_REMOVE_SEC_ACCEL_4
         protect(m_image)->setData(m_data.copyRef(), true);
+#else
+        protect(m_image)->setData(resourceBuffer(), true);
+#endif
     }
 
     ASSERT(client.resourceClientType() == CachedImageClient::expectedType());
@@ -515,8 +523,13 @@ inline void CachedImage::clearImage()
 void CachedImage::updateBufferInternal(const FragmentedSharedBuffer& data)
 {
     RefPtr protectedThis { *this };
+#ifdef RC_REMOVE_SEC_ACCEL_4
     m_data = const_cast<FragmentedSharedBuffer*>(&data);
     setEncodedSize(m_data->size());
+#else
+    setResourceBuffer(const_cast<FragmentedSharedBuffer*>(&data));
+    setEncodedSize(resourceBuffer()->size());
+#endif
     createImage();
 
     // Don't update the image with the new buffer very often. Changing the decoder
@@ -575,9 +588,15 @@ void CachedImage::didUpdateImageData()
 EncodedDataStatus CachedImage::updateImageData(bool allDataReceived)
 {
     RefPtr image = m_image;
+#ifdef RC_REMOVE_SEC_ACCEL_4
     if (!image || !m_data)
         return EncodedDataStatus::Error;
     EncodedDataStatus result = image->setData(m_data.copyRef(), allDataReceived);
+#else
+    if (!image || !resourceBuffer())
+        return EncodedDataStatus::Error;
+    EncodedDataStatus result = image->setData(resourceBuffer(), allDataReceived);
+#endif
     didUpdateImageData();
     return result;
 }
@@ -596,11 +615,19 @@ void CachedImage::updateData(const SharedBuffer& data)
 
 void CachedImage::finishLoading(const FragmentedSharedBuffer* data, const NetworkLoadMetrics& metrics)
 {
+#ifdef RC_REMOVE_SEC_ACCEL_4
     m_data = convertedDataIfNeeded(data);
     if (m_data) {
         setEncodedSize(m_data->size());
         createImage();
     }
+#else
+    setResourceBuffer(convertedDataIfNeeded(data));
+    if (resourceBuffer()) {
+        setEncodedSize(resourceBuffer()->size());
+        createImage();
+    }
+#endif
 
     EncodedDataStatus encodedDataStatus = updateImageData(true);
 
@@ -624,7 +651,11 @@ void CachedImage::didReplaceSharedBufferContents()
     if (RefPtr image = m_image) {
         // Let the Image know that the FragmentedSharedBuffer has been rejigged, so it can let go of any references to the heap-allocated resource buffer.
         // FIXME(rdar://problem/24275617): It would be better if we could somehow tell the Image's decoder to swap in the new contents without destroying anything.
+#ifdef RC_REMOVE_SEC_ACCEL_4
         RefPtr data = m_data;
+#else
+        RefPtr data = resourceBuffer();
+#endif
         if (!image->tryReplaceData(data.releaseNonNull())) {
             // If the image doesn't support replacing encoded data and re-decoding, then just
             // destroy decoded data.

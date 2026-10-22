@@ -97,10 +97,19 @@ void CachedFont::finishLoading(const FragmentedSharedBuffer* data, const Network
             setErrorAndDeleteData();
             return;
         }
+#ifdef RC_REMOVE_SEC_ACCEL_4
         m_data = WTF::move(dataContiguous);
         setEncodedSize(m_data->size());
+#else
+        setResourceBuffer(WTF::move(dataContiguous));
+        setEncodedSize(resourceBuffer()->size());
+#endif
     } else {
+#ifdef RC_REMOVE_SEC_ACCEL_4
         m_data = nullptr;
+#else
+        setResourceBuffer(nullptr);
+#endif
         setEncodedSize(0);
     }
     setLoading(false);
@@ -128,11 +137,21 @@ void CachedFont::beginLoadIfNeeded(CachedResourceLoader& loader)
 
 bool CachedFont::ensureCustomFontData()
 {
+#ifdef RC_REMOVE_SEC_ACCEL_4
     if (!m_data)
+#else
+    if (!resourceBuffer())
+#endif
         return ensureCustomFontData(nullptr);
+#ifdef RC_REMOVE_SEC_ACCEL_4
     if (RefPtr data = m_data; !data->isContiguous())
         m_data = data->makeContiguous();
     return ensureCustomFontData(downcast<SharedBuffer>(m_data).get());
+#else
+    if (RefPtr data = resourceBuffer(); !data->isContiguous())
+        setResourceBuffer(data->makeContiguous());
+    return ensureCustomFontData(downcast<SharedBuffer>(resourceBuffer()));
+#endif
 }
 
 String CachedFont::calculateItemInCollection() const

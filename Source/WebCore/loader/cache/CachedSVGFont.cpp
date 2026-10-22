@@ -79,7 +79,11 @@ bool CachedSVGFont::ensureCustomFontData()
     if (m_settings->downloadableBinaryFontTrustedTypes() == DownloadableBinaryFontTrustedTypes::SafeFontParser)
         return false;
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     if (!m_externalSVGDocument && !errorOccurred() && !isLoading() && m_data) {
+#else
+    if (!m_externalSVGDocument && !errorOccurred() && !isLoading() && resourceBuffer()) {
+#endif
         bool sawError = false;
         {
             // We may get here during render tree updates when events are forbidden.
@@ -89,7 +93,11 @@ bool CachedSVGFont::ensureCustomFontData()
 
             ScriptDisallowedScope::DisableAssertionsInScope disabledScope;
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
             externalSVGDocument->setMarkupUnsafe(decoder->decodeAndFlush(protect(m_data)->makeContiguous()->span()), { ParserContentPolicy::AllowDeclarativeShadowRoots });
+#else
+            externalSVGDocument->setMarkupUnsafe(decoder->decodeAndFlush(protect(resourceBuffer())->makeContiguous()->span()), { ParserContentPolicy::AllowDeclarativeShadowRoots });
+#endif
             sawError = decoder->sawError();
             m_externalSVGDocument = WTF::move(externalSVGDocument);
         }

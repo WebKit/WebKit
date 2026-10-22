@@ -68,8 +68,12 @@ void CachedRawResource::updateBuffer(const FragmentedSharedBuffer& data)
     Ref protectedData { data };
 
     ASSERT(dataBufferingPolicy() == DataBufferingPolicy::BufferData);
-    // While m_data is immutable, we need to drop the const, this will be removed in bug 236736.
+    // While the data buffer is immutable, we need to drop the const, this will be removed in bug 236736.
+#ifdef RC_REMOVE_SEC_ACCEL_4
     m_data = const_cast<FragmentedSharedBuffer*>(&data);
+#else
+    setResourceBuffer(const_cast<FragmentedSharedBuffer*>(&data));
+#endif
 
     // Notify clients only of the newly appended content since the last run.
     auto previousDataSize = encodedSize();
@@ -113,7 +117,11 @@ void CachedRawResource::finishLoading(const FragmentedSharedBuffer* data, const 
     RefPtr protectedThis { this };
     DataBufferingPolicy dataBufferingPolicy = this->dataBufferingPolicy();
     if (dataBufferingPolicy == DataBufferingPolicy::BufferData) {
+#ifdef RC_REMOVE_SEC_ACCEL_4
         m_data = const_cast<FragmentedSharedBuffer*>(data);
+#else
+        setResourceBuffer(const_cast<FragmentedSharedBuffer*>(data));
+#endif
         if (data) {
             if (auto incrementalData = calculateIncrementalDataChunk(*data)) {
                 setEncodedSize(data->size());
@@ -174,7 +182,11 @@ void CachedRawResource::didAddClient(CachedResourceClient& c)
         auto responseProcessedHandler = [this, protectedThis = WTF::move(protectedThis), client] {
             if (!client || !hasClient(*client))
                 return;
+#ifdef RC_REMOVE_SEC_ACCEL_4
             if (RefPtr data = m_data) {
+#else
+            if (RefPtr data = resourceBuffer()) {
+#endif
                 data->forEachSegmentAsSharedBuffer([&](auto&& buffer) {
                     if (client && hasClient(*client))
                         client->dataReceived(*this, buffer);
@@ -351,7 +363,11 @@ bool CachedRawResource::canReuse(const ResourceRequest& newRequest) const
 
 void CachedRawResource::clear()
 {
+#ifdef RC_REMOVE_SEC_ACCEL_4
     m_data = nullptr;
+#else
+    setResourceBuffer(nullptr);
+#endif
     setEncodedSize(0);
     if (RefPtr loader = m_loader)
         loader->clearResourceData();

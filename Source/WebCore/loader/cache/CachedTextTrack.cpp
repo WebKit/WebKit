@@ -45,7 +45,11 @@ CachedTextTrack::CachedTextTrack(CachedResourceRequest&& request, PAL::SessionID
 void CachedTextTrack::doUpdateBuffer(const FragmentedSharedBuffer* data)
 {
     ASSERT(dataBufferingPolicy() == DataBufferingPolicy::BufferData);
+#ifdef RC_REMOVE_SEC_ACCEL_4
     m_data = data ? data->makeContiguous() : RefPtr<SharedBuffer>();
+#else
+    setResourceBuffer(data ? data->makeContiguous() : RefPtr<SharedBuffer>());
+#endif
     setEncodedSize(data ? data->size() : 0);
 
     CachedResourceClientWalker<CachedResourceClient> walker(*this);

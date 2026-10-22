@@ -67,9 +67,17 @@ void CachedXSLStyleSheet::finishLoading(const FragmentedSharedBuffer* data, cons
         Ref contiguousData = data->makeContiguous();
         setEncodedSize(data->size());
         m_sheet = protect(m_decoder)->decodeAndFlush(contiguousData->span());
+#ifdef RC_REMOVE_SEC_ACCEL_4
         m_data = WTF::move(contiguousData);
+#else
+        setResourceBuffer(WTF::move(contiguousData));
+#endif
     } else {
+#ifdef RC_REMOVE_SEC_ACCEL_4
         m_data = nullptr;
+#else
+        setResourceBuffer(nullptr);
+#endif
         setEncodedSize(0);
     }
     setLoading(false);
