@@ -1472,6 +1472,12 @@ RegisterID* FunctionCallResolveNode::emitBytecode(BytecodeGenerator& generator, 
             generator.emitResolveScope(callArguments.thisRegister(), var));
         generator.emitGetFromScope(func.get(), callArguments.thisRegister(), var, ThrowIfNotFound);
         generator.emitTDZCheckIfNecessary(var, func.get(), nullptr);
+#ifndef RC_REMOVE_SEC_ACCEL_4
+        if (var.isResolved() || !generator.mayBeInsideWithScope())
+            generator.emitLoad(callArguments.thisRegister(), jsUndefined());
+        else
+            generator.emitToThis(callArguments.thisRegister(), ECMAMode::strict());
+#endif
     }
 
     RefPtr<RegisterID> returnValue = generator.finalDestination(dst, func.get());

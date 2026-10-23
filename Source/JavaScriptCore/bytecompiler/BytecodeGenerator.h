@@ -797,7 +797,12 @@ namespace JSC {
         RegisterID* emitToNumeric(RegisterID* dst, RegisterID* src);
         RegisterID* emitToString(RegisterID* dst, RegisterID* src);
         RegisterID* emitToObject(RegisterID* dst, RegisterID* src, const Identifier& message);
+#ifdef RC_REMOVE_SEC_ACCEL_4
         RegisterID* emitToThis(RegisterID* srcDst);
+#else
+        RegisterID* emitToThis(RegisterID* srcDst) { return emitToThis(srcDst, ecmaMode()); }
+        RegisterID* emitToThis(RegisterID* srcDst, ECMAMode);
+#endif
         RegisterID* emitInc(RegisterID* srcDst);
         RegisterID* emitDec(RegisterID* srcDst);
 
@@ -914,6 +919,9 @@ namespace JSC {
         RegisterID* emitToPropertyKeyOrNumber(RegisterID* dst, RegisterID* src);
 
         ResolveType NODELETE resolveType();
+#ifndef RC_REMOVE_SEC_ACCEL_4
+        bool mayBeInsideWithScope() const;
+#endif
         RegisterID* emitResolveConstantLocal(RegisterID* dst, const Variable&);
         RegisterID* emitResolveScope(RegisterID* dst, const Variable&);
         RegisterID* emitGetFromScope(RegisterID* dst, RegisterID* scope, const Variable&, ResolveMode);

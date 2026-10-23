@@ -2692,6 +2692,19 @@ ResolveType BytecodeGenerator::resolveType()
     return GlobalProperty;
 }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+bool BytecodeGenerator::mayBeInsideWithScope() const
+{
+    if (lexicallyScopedFeatures() & TaintedByWithScopeLexicallyScopedFeature)
+        return true;
+    for (unsigned i = m_lexicalScopeStack.size(); i--; ) {
+        if (m_lexicalScopeStack[i].m_isWithScope)
+            return true;
+    }
+    return false;
+}
+
+#endif
 RegisterID* BytecodeGenerator::emitResolveScope(RegisterID* dst, const Variable& variable)
 {
     switch (variable.offset().kind()) {
@@ -6050,11 +6063,19 @@ void StaticPropertyAnalysis::record()
     }
 }
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
 RegisterID* BytecodeGenerator::emitToThis(RegisterID* srcDst)
 {
     OpToThis::emit(this, kill(srcDst), ecmaMode(), nextValueProfileIndex());
     return srcDst;
 }
+#else
+RegisterID* BytecodeGenerator::emitToThis(RegisterID* srcDst, ECMAMode ecmaMode)
+{
+    OpToThis::emit(this, kill(srcDst), ecmaMode, nextValueProfileIndex());
+    return srcDst;
+}
+#endif
 
 ForInContext* BytecodeGenerator::findForInContext(RegisterID* property)
 {

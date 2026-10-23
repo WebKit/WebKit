@@ -2162,6 +2162,12 @@ bool JSObject::setPrototypeWithCycleCheck(VM& vm, JSGlobalObject* globalObject, 
         return typeError(globalObject, scope, shouldThrowIfCantSet, "Cannot set prototype of immutable prototype object"_s);
     }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    // Scope objects are internal and must never be observable by scripts, and their prototype chains
+    // must stay empty because scope lookups assume every hit is an own property.
+    RELEASE_ASSERT(isGlobalObject() || !inherits<JSScope>());
+
+#endif
     // Default realm global objects should have mutable prototypes despite having
     // a Proxy globalThis.
     ASSERT(this->isGlobalObject() || JSValue(this).toThis(globalObject, ECMAMode::sloppy()) == this);

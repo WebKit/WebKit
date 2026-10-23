@@ -48,7 +48,14 @@ void cacheGlobalLexicalVar(CodeBlock* codeBlock, Metadata& metadata, JSGlobalLex
         SymbolTable* symbolTable = globalLexicalEnvironment->symbolTable();
         ConcurrentJSLocker locker(symbolTable->m_lock);
         auto iter = symbolTable->find(locker, ident.impl());
+#ifdef RC_REMOVE_SEC_ACCEL_4
         ASSERT(iter != symbolTable->end(locker));
+#else
+        // The slow path also lands here when the lookup found the property further up the prototype chain,
+        // in which case there is no symbol table entry to cache.
+        if (iter == symbolTable->end(locker))
+            return;
+#endif
         watchpointSet = iter->value.watchpointSet();
         offset = iter->value.scopeOffset();
     }
