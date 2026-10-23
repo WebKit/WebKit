@@ -105,6 +105,11 @@ public:
 
     void scheduleWorkAndClear(const AbstractLocker&, DeferredWorkTimer::Task&&);
     void cancelAndClear(const AbstractLocker&);
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    // Same as cancelAndClear(), but callable from a thread that does not own this waiter's VM: the
+    // cancellation is handed to that VM's DeferredWorkTimer instead of being applied in place.
+    void cancelSoonAndClear(const AbstractLocker&);
+#endif
     void dump(PrintStream&) const;
 
 private:
