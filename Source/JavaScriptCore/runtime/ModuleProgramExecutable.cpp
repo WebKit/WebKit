@@ -54,6 +54,15 @@ UnlinkedModuleProgramCodeBlock* ModuleProgramExecutable::getUnlinkedCodeBlock(JS
 
     ParserError error;
     OptionSet<CodeGenerationMode> codeGenerationMode = globalObject->defaultCodeGenerationMode();
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    // A module suspended at top-level await resumes in regenerated code, which must keep the
+    // variable layout of its live module environment.
+    if (!m_codeForGeneratorBodyWasGenerated) {
+        m_codeGenerationModeForGeneratorBody = codeGenerationMode;
+        m_codeForGeneratorBodyWasGenerated = true;
+    } else if (isAsync())
+        codeGenerationMode = m_codeGenerationModeForGeneratorBody;
+#endif // RC_REMOVE_SEC_ACCEL_4
     unlinkedModuleProgramCode = vm.codeCache()->getUnlinkedModuleProgramCodeBlock(vm, this, source(), codeGenerationMode, error);
 
     if (globalObject->hasDebugger())

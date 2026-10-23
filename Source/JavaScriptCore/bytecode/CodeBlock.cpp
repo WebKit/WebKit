@@ -439,6 +439,13 @@ bool CodeBlock::finishCreation(VM& vm, ScriptExecutable* ownerExecutable, Unlink
         replaceConstant(VirtualRegister(unlinkedModuleProgramCodeBlock->moduleEnvironmentSymbolTableConstantRegisterOffset()), clonedSymbolTable);
     }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    bool isSuspendableBody = false;
+    if (auto* functionExecutable = dynamicDowncast<FunctionExecutable>(ownerExecutable))
+        isSuspendableBody = isGeneratorOrAsyncFunctionBodyParseMode(functionExecutable->parseMode());
+    else if (auto* moduleProgramExecutable = dynamicDowncast<ModuleProgramExecutable>(ownerExecutable))
+        isSuspendableBody = moduleProgramExecutable->isAsync();
+#endif // RC_REMOVE_SEC_ACCEL_4
     bool shouldUpdateFunctionHasExecutedCache = m_unlinkedCode->wasCompiledWithTypeProfilerOpcodes() || m_unlinkedCode->wasCompiledWithControlFlowProfilerOpcodes();
     m_functionDecls = FixedVector<WriteBarrier<FunctionExecutable>>(unlinkedCodeBlock->numberOfFunctionDecls());
     for (size_t count = unlinkedCodeBlock->numberOfFunctionDecls(), i = 0; i < count; ++i) {
@@ -653,6 +660,7 @@ bool CodeBlock::finishCreation(VM& vm, ScriptExecutable* ownerExecutable, Unlink
                             iter->value.prepareToWatch();
                         metadata.m_watchpointSet = iter->value.watchpointSet();
                     }
+#ifdef RC_REMOVE_SEC_ACCEL_4
                     // Generator and async function bodies can resume on a new CodeBlock after the
                     // original is cleared (e.g. by deleteAllCode). The new CodeBlock's constant pool
                     // holds a fresh SymbolTable clone, but the suspended activation still references
@@ -664,6 +672,16 @@ bool CodeBlock::finishCreation(VM& vm, ScriptExecutable* ownerExecutable, Unlink
                         && isGeneratorOrAsyncFunctionBodyParseMode(uncheckedDowncast<FunctionExecutable>(ownerExecutable)->parseMode())) {
                         metadata.m_watchpointSet->invalidate(vm, PutToScopeFireDetail(this, ident));
                     }
+#else
+                    // Generator, async function, and async module bodies can resume on a new CodeBlock
+                    // after the original is cleared (e.g. by deleteAllCode). The new CodeBlock's constant
+                    // pool holds a fresh SymbolTable clone, but the suspended scopes still reference
+                    // the original. Firing the metadata WatchpointSet via touch() at runtime would
+                    // notify watchers of the wrong SymbolTable. Pre-invalidate here so DFG treats
+                    // these captured variables as non-constant, matching ClosureVar semantics.
+                    if (metadata.m_watchpointSet && isSuspendableBody)
+                        metadata.m_watchpointSet->invalidate(vm, PutToScopeFireDetail(this, ident));
+#endif // RC_REMOVE_SEC_ACCEL_4
                 } else
                     metadata.m_watchpointSet = nullptr;
                 break;
@@ -679,6 +697,23 @@ bool CodeBlock::finishCreation(VM& vm, ScriptExecutable* ownerExecutable, Unlink
             else if (op.type == ClosureVar || op.type == ClosureVarWithVarInjectionChecks) {
                 if (op.watchpointSet)
                     op.watchpointSet->invalidate(vm, PutToScopeFireDetail(this, ident));
+#ifndef RC_REMOVE_SEC_ACCEL_4
+                else if (op.lexicalEnvironment->type() == ModuleEnvironmentType) {
+                    // A function hoisted into a module environment can be linked through an import cycle
+                    // before the module body creates this set, and this put never touches it at runtime.
+                    InlineWatchpointSet* watchpointSet = nullptr;
+                    SymbolTable* symbolTable = op.lexicalEnvironment->symbolTable();
+                    {
+                        ConcurrentJSLocker locker(symbolTable->m_lock);
+                        auto iter = symbolTable->find(locker, ident.impl());
+                        ASSERT(iter != symbolTable->end(locker));
+                        iter->value.prepareToWatch();
+                        watchpointSet = iter->value.watchpointSet();
+                    }
+                    if (watchpointSet)
+                        watchpointSet->invalidate(vm, PutToScopeFireDetail(this, ident));
+                }
+#endif // RC_REMOVE_SEC_ACCEL_4
             } else if (op.structure)
                 metadata.m_structureID.set(vm, this, op.structure);
             metadata.m_operand = op.operand;
