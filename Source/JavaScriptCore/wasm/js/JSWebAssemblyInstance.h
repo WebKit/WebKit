@@ -106,6 +106,7 @@ public:
 
     JSWebAssemblyMemory* memory(unsigned i) const { return m_memories[i].get(); }
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     void updateCachedMemoryBaseSizePair(unsigned i)
     {
         cachedMemoryBaseSizePairs()[i] = {
@@ -142,6 +143,48 @@ public:
         m_memories[0].set(vm, this, value);
         updateCachedMemoryBaseSizePair(0);
     }
+#else
+    bool hasWasmMemory() const { return !!m_wasmMemories[0]; }
+
+    void updateCachedMemoryBaseSizePair(unsigned i)
+    {
+        cachedMemoryBaseSizePairs()[i] = {
+            m_wasmMemories[i]->basePointer(),
+            m_wasmMemories[i]->mappedCapacity()
+        };
+    }
+
+    void setMemory(VM& vm, unsigned i, JSWebAssemblyMemory* value)
+    {
+        RELEASE_ASSERT(!m_wasmMemories[i]);
+
+        m_memories[i].set(vm, this, value);
+        m_wasmMemories[i] = &value->memory();
+        // during initialization, this cannot be run in updateCachedMemories()
+        updateCachedMemoryBaseSizePair(i);
+        if (!i) {
+            WTF::storeStoreFence();
+            m_cachedMemory0Size = m_wasmMemories[i]->size();
+        }
+        m_wasmMemories[i]->registerInstance(*this);
+    }
+
+    // FIXME: is setDummyMemory necessary at all?
+    void setDummyMemory(VM& vm, JSWebAssemblyMemory* value)
+    {
+        // A dummy memory is never registered on a handle, so leave m_wasmMemories[0] null.
+        RELEASE_ASSERT(!m_wasmMemories[0]);
+
+        // If there are any imported memories, they will be filled in later
+        // If there are zero memories then there will be space for a dummy memory (handled in constructor)
+
+        m_memories[0].set(vm, this, value);
+        cachedMemoryBaseSizePairs()[0] = {
+            value->memory().basePointer(),
+            value->memory().mappedCapacity()
+        };
+    }
+#endif // RC_REMOVE_SEC_ACCEL_4
 
     MemoryMode memory0Mode() const { return memory(0)->memory().mode(); }
 
@@ -214,6 +257,7 @@ public:
 
     void dataDrop(uint32_t dataSegmentIndex);
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     void updateCachedMemories()
     {
         if (m_wasmMemory) {
@@ -246,6 +290,36 @@ public:
                 m_cachedMemory0Size = m_memories[i]->memory().size();
         }
     }
+#else
+    void updateCachedMemories()
+    {
+        if (!hasWasmMemory())
+            return;
+
+        // Note: In MemoryMode::BoundsChecking, mappedCapacity() == size().
+        // We assert this in the constructor of MemoryHandle.
+        for (unsigned i = 0; i < m_moduleInformation->memoryCount(); i++) {
+            if (!m_wasmMemories[i])
+                continue;
+            updateCachedMemoryBaseSizePair(i);
+        }
+        m_cachedMemory0Size = m_wasmMemories[0]->size();
+    }
+
+    void updateMatchingCachedMemoriesConcurrently(const SharedArrayBufferContents& grownMemory)
+    {
+        if (!hasWasmMemory())
+            return;
+
+        for (unsigned i = 0; i < m_moduleInformation->memoryCount(); i++) {
+            if (!m_wasmMemories[i] || m_wasmMemories[i]->shared() != &grownMemory)
+                continue;
+            updateCachedMemoryBaseSizePair(i);
+            if (!i)
+                m_cachedMemory0Size = m_wasmMemories[i]->size();
+        }
+    }
+#endif // RC_REMOVE_SEC_ACCEL_4
 
     uint32_t cachedTable0Length() const { return m_cachedTable0Length; }
     Wasm::FuncRefTable::Function* cachedTable0Buffer() const { return m_cachedTable0Buffer; }
@@ -488,6 +562,9 @@ private:
     WriteBarrier<JSWebAssemblyModule> m_jsModule;
     WriteBarrier<WebAssemblyModuleRecord> m_moduleRecord;
     FixedVector<WriteBarrier<JSWebAssemblyMemory>> m_memories;
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    FixedVector<RefPtr<Wasm::Memory>> m_wasmMemories;
+#endif
     FixedVector<WriteBarrier<JSWebAssemblyTable>> m_tables;
     StackManager::Mirror m_stackMirror;
     Wasm::FuncRefTable::Function* m_cachedTable0Buffer { nullptr };
@@ -499,7 +576,9 @@ private:
     MemoryIsMemory64BitSet m_memoryIsMemory64Bits;
     uint64_t m_cachedMemory0Size { 0 }; // memory.size for memory 0, handled specially to avoid performance regressions
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     RefPtr<Wasm::Memory> m_wasmMemory;
+#endif
     Wasm::Global::Value* m_globals { nullptr };
 
     using ConstantExpressionValueMap = UncheckedKeyHashMap<uint64_t, WriteBarrier<Unknown>, IntHash<uint64_t>, WTF::UnsignedWithZeroKeyHashTraits<uint64_t>>;
