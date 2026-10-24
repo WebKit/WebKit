@@ -27,13 +27,35 @@
 
 #if PLATFORM(COCOA)
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+#include <CoreVideo/CVPixelBuffer.h>
+#include <WebCore/PlatformImage.h>
+
+typedef struct CF_BRIDGED_TYPE(id) __CVBuffer CVPixelBuffer;
+typedef CVPixelBuffer* CVPixelBufferRef;
+#else
 #include <WebCore/PlatformImage.h>
 
 typedef struct CF_BRIDGED_TYPE(id) __CVBuffer* CVPixelBufferRef;
+#endif
 
 namespace WebCore {
 
 class ShareableCVPixelBuffer;
+
+#ifndef RC_REMOVE_SEC_ACCEL_4
+inline void lockBaseAddress(CVPixelBufferRef pixelBuffer)
+{
+    CVPixelBufferLockBaseAddress(pixelBuffer, 0);
+}
+
+inline void unlockBaseAddress(CVPixelBufferRef pixelBuffer)
+{
+    CVPixelBufferUnlockBaseAddress(pixelBuffer, 0);
+}
+
+using CVPixelBufferBaseAddressLocker = ExternalLocker<CVPixelBuffer, lockBaseAddress, unlockBaseAddress>;
+#endif
 
 RetainPtr<CVPixelBufferRef> createScratchCVPixelBuffer(unsigned width, unsigned height, OSType pixelFormat, CFDictionaryRef = nullptr, CGColorSpaceRef = nullptr, float headroom = 1.0);
 
