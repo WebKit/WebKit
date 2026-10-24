@@ -309,6 +309,11 @@ std::expected<MacroAssemblerCodeRef<WasmEntryPtrTag>, BindingFailure> wasmToJS(c
     jit.move(importJSCellGPRReg, BaselineJITRegisters::Call::calleeGPR);
     jit.loadPtr(CCallHelpers::Address(GPRInfo::wasmContextInstancePointer, JSWebAssemblyInstance::offsetOfCallLinkInfo(info, importIndex)), BaselineJITRegisters::Call::callLinkInfoGPR);
     CallLinkInfo::emitDataICFastPath(jit);
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    // A tail call in the callee can return with a different sp. The result handling below
+    // addresses this frame through sp, so restore it.
+    jit.subPtr(GPRInfo::callFrameRegister, CCallHelpers::TrustedImm32(stackOffset), CCallHelpers::stackPointerRegister);
+#endif // RC_REMOVE_SEC_ACCEL_4
 
     if (signature.returnCount() == 1) {
         const auto& returnType = signature.returnType(0);
