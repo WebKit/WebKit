@@ -116,10 +116,18 @@ void RealtimeOutgoingVideoSourceCocoa::videoFrameAvailable(VideoFrame& videoFram
         }
     }
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
 #if ASSERT_ENABLED
     auto pixelFormat = videoFrame.pixelFormat();
     // FIXME: We should use a pixel conformer for other pixel formats and kCVPixelFormatType_32BGRA.
     ASSERT(pixelFormat == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange || pixelFormat == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange || pixelFormat == kCVPixelFormatType_32BGRA);
+#endif
+#else
+    auto pixelFormat = videoFrame.pixelFormat();
+    if (pixelFormat != kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange && pixelFormat != kCVPixelFormatType_420YpCbCr8BiPlanarFullRange && pixelFormat != kCVPixelFormatType_32BGRA) {
+        // FIXME: We should use a pixel conformer for other pixel formats and kCVPixelFormatType_32BGRA.
+        return;
+    }
 #endif
 
     RefPtr<VideoFrame> rotatedVideoFrame;
