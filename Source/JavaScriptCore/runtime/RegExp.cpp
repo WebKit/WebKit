@@ -169,11 +169,13 @@ void RegExp::finishCreation(VM& vm)
     }
 
     updateMetadataFromPattern(pattern);
+#ifdef RC_REMOVE_SEC_ACCEL_4
 
     unsigned offsetVectorSize = offsetVectorBaseForNamedCaptures();
     if (hasNamedCaptures())
         offsetVectorSize += m_rareData->m_numDuplicateNamedCaptureGroups;
     m_ovector = FixedVector<int>(offsetVectorSize);
+#endif
 }
 
 void RegExp::updateMetadataFromPattern(Yarr::YarrPattern& pattern)
@@ -206,6 +208,14 @@ void RegExp::updateMetadataFromPattern(Yarr::YarrPattern& pattern)
         m_rareData = WTF::move(rareData);
     }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    unsigned offsetVectorSize = offsetVectorBaseForNamedCaptures();
+    if (hasNamedCaptures())
+        offsetVectorSize += m_rareData->m_numDuplicateNamedCaptureGroups;
+    if (m_ovector.size() != offsetVectorSize)
+        m_ovector = FixedVector<int>(offsetVectorSize);
+
+#endif
     m_hasMetadata = true;
 }
 
