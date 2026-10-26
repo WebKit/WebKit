@@ -313,6 +313,7 @@ public:
     float usedOutlineOffset(Element&);
 
     String computedAppleColorFilter(Element&);
+    String usedBackgroundColor(Element&);
 
     Node& ensureUserAgentShadowRoot(Element& host);
     Node* shadowRoot(Element& host);
