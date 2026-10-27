@@ -89,6 +89,11 @@ constexpr bool vision = true;
 #else
 constexpr bool vision = false;
 #endif
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+constexpr bool appKitGestures = true;
+#else
+constexpr bool appKitGestures = false;
+#endif
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
 constexpr bool contentChangeObserver = true;
 #else
@@ -328,6 +333,7 @@ enum class QuirkBehaviorID {
     ShouldSuppressMediaSessionPauseActionOnInterruption,
     ShouldBlockAudiblePlaybackWhileAudioIsPlaying,
     NeedsWebKitMediaKeysTransportStreamIsTypeSupportedQuirk,
+    ShouldTreatLongClickAsSecondaryClickQuirk,
 
     NumberOfIDs
 };
@@ -523,6 +529,7 @@ inline constexpr QuirkBehavior shouldSuppressHLSSubtitles { WebCore::QuirkBehavi
 inline constexpr QuirkBehavior shouldSuppressMediaSessionPauseActionOnInterruption { WebCore::QuirkBehaviorID::ShouldSuppressMediaSessionPauseActionOnInterruption, BuildCondition::always };
 inline constexpr QuirkBehavior shouldBlockAudiblePlaybackWhileAudioIsPlaying { WebCore::QuirkBehaviorID::ShouldBlockAudiblePlaybackWhileAudioIsPlaying, BuildCondition::always };
 inline constexpr QuirkBehavior needsWebKitMediaKeysTransportStreamIsTypeSupportedQuirk { WebCore::QuirkBehaviorID::NeedsWebKitMediaKeysTransportStreamIsTypeSupportedQuirk, BuildCondition::cocoa };
+inline constexpr QuirkBehavior shouldTreatLongClickAsSecondaryClickQuirk { WebCore::QuirkBehaviorID::ShouldTreatLongClickAsSecondaryClickQuirk, BuildCondition::appKitGestures };
 
 } // namespace Behaviors
 

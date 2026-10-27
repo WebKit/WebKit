@@ -2128,6 +2128,33 @@ bool Quirks::shouldAvoidStartingSelectionOnMouseDownOverPointerCursor(const Node
     return false;
 }
 
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+
+// Outlook on the web: rdar://187832523
+bool Quirks::shouldTreatLongClickAsSecondaryClick(const Node& target) const
+{
+    QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(false);
+
+    if (!m_quirksData.isBehaviorEnabled(QuirkBehaviors::shouldTreatLongClickAsSecondaryClickQuirk))
+        return false;
+
+    static MainThreadNeverDestroyed<const AtomString> focusableRowAttribute("data-focusable-row"_s);
+    RefPtr start = dynamicDowncast<Element>(target);
+    if (!start)
+        start = target.parentElementInComposedTree();
+    if (!start)
+        return false;
+
+    for (Ref ancestor : lineageOfType<Element>(*start)) {
+        if (ancestor->hasAttribute(focusableRowAttribute.get()))
+            return true;
+    }
+
+    return false;
+}
+
+#endif
+
 bool Quirks::shouldReuseLiveRangeForSelectionUpdate() const
 {
     QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(false);
