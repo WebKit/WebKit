@@ -460,6 +460,9 @@ static constexpr Quirk fullTable[] = {
     { .match = URLMatch::domain("icloud.com"_s),
         .behaviors = { mayNeedToIgnoreContentObservation },
         .site = QuirkSite::ICloud },
+    // icloud.com rdar://188875593
+    { .match = URLMatch::domain("icloud.com"_s),
+        .behaviors = { shouldTreatLongClickAsSecondaryClickQuirk } },
     // icloud.com rdar://131836301
     { .match = URLMatch::domain("icloud.com"_s).when(pathOrFragmentContains("mail"_s)),
         .behaviors = { shouldSilenceWindowResizeEventsDuringApplicationSnapshotting } },

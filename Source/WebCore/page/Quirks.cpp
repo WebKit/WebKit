@@ -2150,6 +2150,7 @@ bool Quirks::shouldAvoidStartingSelectionOnMouseDownOverPointerCursor(const Node
 #if HAVE(APPKIT_GESTURES_SUPPORT)
 
 // Outlook on the web: rdar://187832523
+// (icloud.com: rdar://188875593, handled below)
 bool Quirks::shouldTreatLongClickAsSecondaryClick(const Node& target) const
 {
     QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(false);
@@ -2157,13 +2158,23 @@ bool Quirks::shouldTreatLongClickAsSecondaryClick(const Node& target) const
     if (!m_quirksData.isBehaviorEnabled(QuirkBehaviors::shouldTreatLongClickAsSecondaryClickQuirk))
         return false;
 
-    static MainThreadNeverDestroyed<const AtomString> focusableRowAttribute("data-focusable-row"_s);
     RefPtr start = dynamicDowncast<Element>(target);
     if (!start)
         start = target.parentElementInComposedTree();
     if (!start)
         return false;
 
+    // icloud.com rdar://188875593
+    if (m_quirksData.isSite(QuirkSite::ICloud)) {
+        static MainThreadNeverDestroyed<const AtomString> threadListItemClass("thread-list-item"_s);
+        for (Ref ancestor : lineageOfType<Element>(*start)) {
+            if (ancestor->hasClassName(threadListItemClass.get()) && equalLettersIgnoringASCIICase(ancestor->attributeWithoutSynchronization(HTMLNames::roleAttr), "treeitem"_s))
+                return true;
+        }
+        return false;
+    }
+
+    static MainThreadNeverDestroyed<const AtomString> focusableRowAttribute("data-focusable-row"_s);
     for (Ref ancestor : lineageOfType<Element>(*start)) {
         if (ancestor->hasAttribute(focusableRowAttribute.get()))
             return true;
