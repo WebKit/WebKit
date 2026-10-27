@@ -710,6 +710,14 @@ bool Quirks::needsGoogleMapsEmbedManipulationSurfaceQuirk() const
     return m_quirksData.isBehaviorEnabled(QuirkBehaviors::needsGoogleMapsEmbedManipulationSurfaceQuirk);
 }
 
+// maps.google.com rdar://185857498
+bool Quirks::needsGoogleMapsMagnificationWheelDeltaScalingQuirk() const
+{
+    QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(false);
+
+    return m_quirksData.isBehaviorEnabled(QuirkBehaviors::needsGoogleMapsMagnificationWheelDeltaScalingQuirk);
+}
+
 // maps.google.com rdar://67358928
 bool Quirks::needsGoogleMapsScrollingQuirk() const
 {

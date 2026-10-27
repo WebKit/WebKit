@@ -100,10 +100,12 @@ https://www.google.co.jp/search
 https://www.google.com/maps/
     MayNeedToIgnoreContentObservation
     MaybeBypassBackForwardCache
+    NeedsGoogleMapsMagnificationWheelDeltaScalingQuirk
     ShouldAvoidResizingWhenInputViewBoundsChangeQuirk
 https://maps.google.com/maps/
     MayNeedToIgnoreContentObservation
     MaybeBypassBackForwardCache
+    NeedsGoogleMapsMagnificationWheelDeltaScalingQuirk
     ShouldAvoidResizingWhenInputViewBoundsChangeQuirk
 https://docs.google.com/
     InputMethodMustUseCompositionEvents

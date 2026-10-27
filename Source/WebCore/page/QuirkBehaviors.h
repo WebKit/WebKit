@@ -216,6 +216,7 @@ enum class QuirkBehaviorID {
     NeedsFullscreenObjectFitQuirk,
     NeedsGMailOverflowScrollQuirk,
     NeedsGoogleMapsEmbedManipulationSurfaceQuirk,
+    NeedsGoogleMapsMagnificationWheelDeltaScalingQuirk,
     NeedsGoogleMapsScrollingQuirk,
     NeedsGoogleTranslateScrollingQuirk,
     NeedsNetflixVolumeSliderQuirk,
@@ -412,6 +413,7 @@ inline constexpr QuirkBehavior needsFullscreenDisplayNoneQuirk { WebCore::QuirkB
 inline constexpr QuirkBehavior needsFullscreenObjectFitQuirk { WebCore::QuirkBehaviorID::NeedsFullscreenObjectFitQuirk, BuildCondition::iOSFamily };
 inline constexpr QuirkBehavior needsGMailOverflowScrollQuirk { WebCore::QuirkBehaviorID::NeedsGMailOverflowScrollQuirk, BuildCondition::iOSFamily };
 inline constexpr QuirkBehavior needsGoogleMapsEmbedManipulationSurfaceQuirk { WebCore::QuirkBehaviorID::NeedsGoogleMapsEmbedManipulationSurfaceQuirk, BuildCondition::mac };
+inline constexpr QuirkBehavior needsGoogleMapsMagnificationWheelDeltaScalingQuirk { WebCore::QuirkBehaviorID::NeedsGoogleMapsMagnificationWheelDeltaScalingQuirk, BuildCondition::mac };
 inline constexpr QuirkBehavior needsGoogleMapsScrollingQuirk { WebCore::QuirkBehaviorID::NeedsGoogleMapsScrollingQuirk, BuildCondition::iOSFamily };
 inline constexpr QuirkBehavior needsGoogleTranslateScrollingQuirk { WebCore::QuirkBehaviorID::NeedsGoogleTranslateScrollingQuirk, BuildCondition::iOSFamily };
 inline constexpr QuirkBehavior needsNetflixVolumeSliderQuirk { WebCore::QuirkBehaviorID::NeedsNetflixVolumeSliderQuirk, BuildCondition::iOS || BuildCondition::vision };
