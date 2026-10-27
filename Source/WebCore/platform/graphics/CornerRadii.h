@@ -93,9 +93,9 @@ public:
     bool NODELETE hasEvenCorners() const;
     bool NODELETE isUniformCornerRadius() const; // Including no radius.
 
-    void NODELETE scale(float factor);
+    WEBCORE_EXPORT void NODELETE scale(float factor);
     void scale(float horizontalFactor, float verticalFactor);
-    void expandEvenIfZero(float size);
+    WEBCORE_EXPORT void expandEvenIfZero(float size);
     WEBCORE_EXPORT void expand(float topWidth, float bottomWidth, float leftWidth, float rightWidth);
     void expand(float size) { expand(size, size, size, size); }
     void shrink(float topWidth, float bottomWidth, float leftWidth, float rightWidth) { expand(-topWidth, -bottomWidth, -leftWidth, -rightWidth); }
