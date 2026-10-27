@@ -5090,6 +5090,12 @@ void WebViewImpl::startDrag(const WebCore::DragItem& item, ShareableBitmap::Hand
         return;
     }
 
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    // Do this synchronously on receipt of startDrag(), rather than from the asynchronous continuation below,
+    // so the gesture controller knows a drag started before it checks for one.
+    [appKitGestureController() didReceiveDragStart];
+#endif
+
     RetainPtr dragCGImage = dragImageAsBitmap->createPlatformImage(DontCopyBackingStore);
     auto dragNSImage = adoptNS([[NSImage alloc] initWithCGImage:dragCGImage.get() size:dragImageAsBitmap->size()]);
 
