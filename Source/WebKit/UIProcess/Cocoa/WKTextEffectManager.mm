@@ -31,6 +31,7 @@
 #import "ImageOptions.h"
 #import "WKWebViewInternal.h"
 #import "WebPageProxy.h"
+#import <WebCore/CocoaBezierPath.h>
 #import <WebCore/NativeImage.h>
 #import <WebCore/TextAnimationTypes.h>
 #import <WebCore/TextIndicator.h>
