@@ -200,6 +200,10 @@ static constexpr Quirk fullTable[] = {
         },
         .site = QuirkSite::Bing },
 
+    // box.com rdar://187475153
+    { .match = URLMatch::domain("box.com"_s),
+        .behaviors = { needsBoxAnnotationQuirk } },
+
     // bungalow.com rdar://61658940
     { .match = URLMatch::domain("bungalow.com"_s),
         .behaviors = { shouldBypassAsyncScriptDeferring } },

@@ -198,6 +198,7 @@ enum class QuirkBehaviorID {
     MayNeedToIgnoreContentObservation,
     NeedsAirIndiaExpressLayeringQuirk,
     NeedsBodyScrollbarWidthNoneDisabledQuirk,
+    NeedsBoxAnnotationQuirk,
     NeedsCanPlayAfterSeekedQuirk,
     NeedsChromeMediaControlsPseudoElementQuirk,
     NeedsCNNCaptionQuirk,
@@ -396,6 +397,7 @@ inline constexpr QuirkBehavior maybeBypassBackForwardCache { WebCore::QuirkBehav
 inline constexpr QuirkBehavior mayNeedToIgnoreContentObservation { WebCore::QuirkBehaviorID::MayNeedToIgnoreContentObservation, BuildCondition::twoPhaseClicks };
 inline constexpr QuirkBehavior needsAirIndiaExpressLayeringQuirk { WebCore::QuirkBehaviorID::NeedsAirIndiaExpressLayeringQuirk, BuildCondition::always };
 inline constexpr QuirkBehavior needsBodyScrollbarWidthNoneDisabledQuirk { WebCore::QuirkBehaviorID::NeedsBodyScrollbarWidthNoneDisabledQuirk, BuildCondition::always };
+inline constexpr QuirkBehavior needsBoxAnnotationQuirk { WebCore::QuirkBehaviorID::NeedsBoxAnnotationQuirk, BuildCondition::mac };
 inline constexpr QuirkBehavior needsCanPlayAfterSeekedQuirk { WebCore::QuirkBehaviorID::NeedsCanPlayAfterSeekedQuirk, BuildCondition::always };
 inline constexpr QuirkBehavior needsChromeMediaControlsPseudoElementQuirk { WebCore::QuirkBehaviorID::NeedsChromeMediaControlsPseudoElementQuirk, BuildCondition::always };
 inline constexpr QuirkBehavior needsCNNCaptionQuirk { WebCore::QuirkBehaviorID::NeedsCNNCaptionQuirk, BuildCondition::cocoa };

@@ -662,6 +662,17 @@ bool Quirks::needsScrollbarWidthThinDisabledQuirk() const
     return m_quirksData.isBehaviorEnabled(QuirkBehaviors::needsScrollbarWidthThinDisabledQuirk);
 }
 
+// box.com rdar://187475153
+bool Quirks::needsBoxAnnotationQuirk(const Element& element) const
+{
+    QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(false);
+
+    if (!m_quirksData.isBehaviorEnabled(QuirkBehaviors::needsBoxAnnotationQuirk))
+        return false;
+
+    return element.hasClassName("ba-RegionCreation-creator"_s);
+}
+
 // spotify.com rdar://138918575
 bool Quirks::needsBodyScrollbarWidthNoneDisabledQuirk() const
 {

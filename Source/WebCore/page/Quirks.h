@@ -193,6 +193,7 @@ public:
 
     bool shouldUnloadHeavyFrame() const;
 
+    bool needsBoxAnnotationQuirk(const Element&) const;
     bool needsCanPlayAfterSeekedQuirk() const;
 
     bool shouldNotAutoUpgradeToHTTPSNavigation(const URL&);
