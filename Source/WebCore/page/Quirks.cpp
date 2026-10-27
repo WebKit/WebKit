@@ -2407,6 +2407,17 @@ bool Quirks::needsSuppressPostLayoutBoundaryEventsQuirk() const
     return m_quirksData.isBehaviorEnabled(QuirkBehaviors::needsSuppressPostLayoutBoundaryEventsQuirk);
 }
 
+// tiktok.com rdar://problem/183445905
+bool Quirks::needsTikTokCaptchaSliderTouchActionQuirk(const Element& element) const
+{
+    QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(false);
+
+    if (!m_quirksData.isBehaviorEnabled(QuirkBehaviors::needsTikTokCaptchaSliderTouchActionQuirk))
+        return false;
+
+    return element.getIdAttribute() == "secsdk-captcha-drag-wrapper"_s;
+}
+
 // tiktok.com rdar://149712691
 std::optional<Quirks::TikTokOverflowingContentQuirkType> Quirks::needsTikTokOverflowingContentQuirk(const Element& element, const Style::ComputedStyle& parentStyle) const
 {

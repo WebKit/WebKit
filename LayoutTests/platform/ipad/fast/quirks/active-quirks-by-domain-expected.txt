@@ -311,6 +311,7 @@ https://www.thesaurus.com/
     NeedsAnchorToBeMouseFocusableQuirk
     NeedsScriptToEvaluateBeforeRunningScriptFromURLQuirk
 https://www.tiktok.com/
+    NeedsTikTokCaptchaSliderTouchActionQuirk
     NeedsTikTokOverflowingContentQuirk
     ShouldDispatchSimulatedMouseEventsAssumeDefaultPreventedQuirk
     ShouldDispatchSimulatedMouseEventsQuirk

@@ -238,6 +238,7 @@ enum class QuirkBehaviorID {
     NeedsSeekingSupportDisabledQuirk,
     NeedsSupportsProgressMonitoringQuirk,
     NeedsSuppressPostLayoutBoundaryEventsQuirk,
+    NeedsTikTokCaptchaSliderTouchActionQuirk,
     NeedsTikTokOverflowingContentQuirk,
     NeedsVideoShouldMaintainAspectRatioQuirk,
     NeedsWebKitMediaTextTrackDisplayQuirk,
@@ -435,6 +436,7 @@ inline constexpr QuirkBehavior needsScrollbarWidthThinDisabledQuirk { WebCore::Q
 inline constexpr QuirkBehavior needsSeekingSupportDisabledQuirk { WebCore::QuirkBehaviorID::NeedsSeekingSupportDisabledQuirk, BuildCondition::always };
 inline constexpr QuirkBehavior needsSupportsProgressMonitoringQuirk { WebCore::QuirkBehaviorID::NeedsSupportsProgressMonitoringQuirk, BuildCondition::mediaSource };
 inline constexpr QuirkBehavior needsSuppressPostLayoutBoundaryEventsQuirk { WebCore::QuirkBehaviorID::NeedsSuppressPostLayoutBoundaryEventsQuirk, BuildCondition::always };
+inline constexpr QuirkBehavior needsTikTokCaptchaSliderTouchActionQuirk { WebCore::QuirkBehaviorID::NeedsTikTokCaptchaSliderTouchActionQuirk, BuildCondition::always };
 inline constexpr QuirkBehavior needsTikTokOverflowingContentQuirk { WebCore::QuirkBehaviorID::NeedsTikTokOverflowingContentQuirk, BuildCondition::always };
 inline constexpr QuirkBehavior needsVideoShouldMaintainAspectRatioQuirk { WebCore::QuirkBehaviorID::NeedsVideoShouldMaintainAspectRatioQuirk, BuildCondition::always };
 inline constexpr QuirkBehavior needsWebKitMediaTextTrackDisplayQuirk { WebCore::QuirkBehaviorID::NeedsWebKitMediaTextTrackDisplayQuirk, BuildCondition::always };

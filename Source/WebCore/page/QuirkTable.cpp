@@ -748,6 +748,8 @@ static constexpr Quirk fullTable[] = {
             shouldDispatchSimulatedMouseEventsAssumeDefaultPreventedQuirk,
             // tiktok.com rdar://174179805
             shouldDispatchSimulatedMouseEventsQuirk,
+            // tiktok.com rdar://problem/183445905
+            needsTikTokCaptchaSliderTouchActionQuirk,
         },
         .site = QuirkSite::TikTok },
 
