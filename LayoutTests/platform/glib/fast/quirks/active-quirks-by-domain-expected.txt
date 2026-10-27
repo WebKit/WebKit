@@ -99,10 +99,20 @@ https://www.google.com/search/howsearchworks
     MaybeBypassBackForwardCache
 https://www.google.co.jp/search
     MaybeBypassBackForwardCache
+https://www.google.com/maps
+    MaybeBypassBackForwardCache
+    ShouldAvoidResizingWhenInputViewBoundsChangeQuirk
+    ShouldDispatchSimulatedMouseEventsQuirk
 https://www.google.com/maps/
     MaybeBypassBackForwardCache
     ShouldAvoidResizingWhenInputViewBoundsChangeQuirk
     ShouldDispatchSimulatedMouseEventsQuirk
+https://www.google.com/maps/@37.33,-122.01,15z
+    MaybeBypassBackForwardCache
+    ShouldAvoidResizingWhenInputViewBoundsChangeQuirk
+    ShouldDispatchSimulatedMouseEventsQuirk
+https://www.google.com/mapsearch
+    MaybeBypassBackForwardCache
 https://maps.google.com/maps/
     MaybeBypassBackForwardCache
     ShouldAvoidResizingWhenInputViewBoundsChangeQuirk

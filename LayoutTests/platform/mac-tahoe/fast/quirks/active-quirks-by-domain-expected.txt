@@ -97,10 +97,20 @@ https://www.google.com/search/howsearchworks
 https://www.google.co.jp/search
     MaybeBypassBackForwardCache
     NeedsAnchorToBeMouseFocusableQuirk
+https://www.google.com/maps
+    MaybeBypassBackForwardCache
+    NeedsGoogleMapsMagnificationWheelDeltaScalingQuirk
+    ShouldAvoidResizingWhenInputViewBoundsChangeQuirk
 https://www.google.com/maps/
     MaybeBypassBackForwardCache
     NeedsGoogleMapsMagnificationWheelDeltaScalingQuirk
     ShouldAvoidResizingWhenInputViewBoundsChangeQuirk
+https://www.google.com/maps/@37.33,-122.01,15z
+    MaybeBypassBackForwardCache
+    NeedsGoogleMapsMagnificationWheelDeltaScalingQuirk
+    ShouldAvoidResizingWhenInputViewBoundsChangeQuirk
+https://www.google.com/mapsearch
+    MaybeBypassBackForwardCache
 https://maps.google.com/maps/
     MaybeBypassBackForwardCache
     NeedsGoogleMapsMagnificationWheelDeltaScalingQuirk
