@@ -177,7 +177,7 @@ ScrollTimeline* StyleOriginatedTimelinesController::determineTimelineForElement(
         if (!styleableForTimeline)
             continue;
         Ref elementForTimeline { styleableForTimeline->element };
-        if (elementForTimeline == targetElement || targetElement->isComposedTreeDescendantOf(elementForTimeline))
+        if (targetElement->isComposedTreeInclusiveDescendantOf(elementForTimeline))
             timelinesInTargetHierarchy.append(timeline);
         else
             timelinesOutsideTargetHierarchy.append(timeline);
