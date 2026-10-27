@@ -515,6 +515,22 @@ inline const BorderValue& ComputedStyleBase::columnRule() const
     return m_nonInheritedData->miscData->multiCol->columnRule;
 }
 
+// MARK: - Used colors
+
+inline WebCore::Color ComputedStyleBase::usedColor() const
+{
+    if (m_inheritedRareData->overrideColor) [[unlikely]]
+        return *m_inheritedRareData->overrideColor;
+    return m_inheritedData->color;
+}
+
+inline WebCore::Color ComputedStyleBase::usedVisitedLinkColor() const
+{
+    if (m_inheritedRareData->overrideVisitedLinkColor) [[unlikely]]
+        return *m_inheritedRareData->overrideVisitedLinkColor;
+    return m_inheritedData->visitedLinkColor;
+}
+
 // MARK: - Properties/descriptors that are not yet generated
 
 inline CursorType ComputedStyleBase::cursorType() const

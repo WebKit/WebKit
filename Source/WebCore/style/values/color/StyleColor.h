@@ -61,6 +61,7 @@ class ResolvedColors;
 struct ColorLayers;
 struct ColorMix;
 struct ContrastColor;
+struct KeywordColor;
 struct RelativeAlphaColor;
 template<typename Descriptor> struct RelativeColor;
 
@@ -77,6 +78,7 @@ private:
         UniqueRef<ColorLayers>,
         UniqueRef<ColorMix>,
         UniqueRef<ContrastColor>,
+        UniqueRef<KeywordColor>,
         UniqueRef<RelativeAlphaColor>,
         UniqueRef<RelativeColor<RGBFunctionModernRelative>>,
         UniqueRef<RelativeColor<HSLFunctionModern>>,
@@ -117,6 +119,7 @@ public:
     Color(ColorLayers&&);
     Color(ColorMix&&);
     Color(ContrastColor&&);
+    Color(KeywordColor&&);
     Color(RelativeAlphaColor&&);
     Color(RelativeColor<RGBFunctionModernRelative>&&);
     Color(RelativeColor<HSLFunctionModern>&&);
