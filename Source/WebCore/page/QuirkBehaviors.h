@@ -216,6 +216,7 @@ enum class QuirkBehaviorID {
     NeedsFullscreenDisplayNoneQuirk,
     NeedsFullscreenObjectFitQuirk,
     NeedsGMailOverflowScrollQuirk,
+    NeedsGoogleDocsNavigationWidgetScrollQuirk,
     NeedsGoogleMapsEmbedManipulationSurfaceQuirk,
     NeedsGoogleMapsMagnificationWheelDeltaScalingQuirk,
     NeedsGoogleMapsScrollingQuirk,
@@ -415,6 +416,7 @@ inline constexpr QuirkBehavior needsFormControlToBeMouseFocusableQuirk { WebCore
 inline constexpr QuirkBehavior needsFullscreenDisplayNoneQuirk { WebCore::QuirkBehaviorID::NeedsFullscreenDisplayNoneQuirk, BuildCondition::iOSFamily };
 inline constexpr QuirkBehavior needsFullscreenObjectFitQuirk { WebCore::QuirkBehaviorID::NeedsFullscreenObjectFitQuirk, BuildCondition::iOSFamily };
 inline constexpr QuirkBehavior needsGMailOverflowScrollQuirk { WebCore::QuirkBehaviorID::NeedsGMailOverflowScrollQuirk, BuildCondition::iOSFamily };
+inline constexpr QuirkBehavior needsGoogleDocsNavigationWidgetScrollQuirk { WebCore::QuirkBehaviorID::NeedsGoogleDocsNavigationWidgetScrollQuirk, BuildCondition::mac };
 inline constexpr QuirkBehavior needsGoogleMapsEmbedManipulationSurfaceQuirk { WebCore::QuirkBehaviorID::NeedsGoogleMapsEmbedManipulationSurfaceQuirk, BuildCondition::mac };
 inline constexpr QuirkBehavior needsGoogleMapsMagnificationWheelDeltaScalingQuirk { WebCore::QuirkBehaviorID::NeedsGoogleMapsMagnificationWheelDeltaScalingQuirk, BuildCondition::mac };
 inline constexpr QuirkBehavior needsGoogleMapsScrollingQuirk { WebCore::QuirkBehaviorID::NeedsGoogleMapsScrollingQuirk, BuildCondition::iOSFamily };

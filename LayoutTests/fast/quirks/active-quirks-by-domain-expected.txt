@@ -124,6 +124,7 @@ https://docs.google.com/
     InputMethodUsesCorrectKeyEventOrder
     IsTouchBarUpdateSuppressedForHiddenContentEditableQuirk
     MaybeBypassBackForwardCache
+    NeedsGoogleDocsNavigationWidgetScrollQuirk
 https://translate.google.com/
     MaybeBypassBackForwardCache
 https://mail.google.com/

@@ -713,6 +713,14 @@ bool Quirks::needsZomatoEmailLoginLabelQuirk() const
     return m_quirksData.isBehaviorEnabled(QuirkBehaviors::needsZomatoEmailLoginLabelQuirk);
 }
 
+// docs.google.com rdar://189433637
+bool Quirks::needsGoogleDocsNavigationWidgetScrollQuirk() const
+{
+    QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(false);
+
+    return m_quirksData.isBehaviorEnabled(QuirkBehaviors::needsGoogleDocsNavigationWidgetScrollQuirk);
+}
+
 // google.com/maps/embed rdar://184166392
 bool Quirks::needsGoogleMapsEmbedManipulationSurfaceQuirk() const
 {

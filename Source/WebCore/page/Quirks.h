@@ -151,6 +151,7 @@ public:
     bool NODELETE needsFullscreenDisplayNoneQuirk() const;
     bool NODELETE needsFullscreenObjectFitQuirk() const;
     bool needsZomatoEmailLoginLabelQuirk() const;
+    bool NODELETE needsGoogleDocsNavigationWidgetScrollQuirk() const;
     bool NODELETE needsGoogleMapsEmbedManipulationSurfaceQuirk() const;
     bool NODELETE needsGoogleMapsMagnificationWheelDeltaScalingQuirk() const;
     bool NODELETE needsGoogleMapsScrollingQuirk() const;
