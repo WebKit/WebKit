@@ -303,8 +303,13 @@ angle::Result Buffer::bufferSubData(const Context *context,
                                     GLintptr offset)
 {
     rx::BufferFeedback feedback;
+#ifdef RC_REMOVE_SEC_ACCEL_4
     ANGLE_TRY_WITH_FINALLY(mImpl->setSubData(context, target, data, size, offset, &feedback),
                            applyImplFeedback(context, feedback));
+#else
+    angle::Result result = mImpl->setSubData(context, target, data, size, offset, &feedback);
+    applyImplFeedback(context, feedback);
+#endif
 
 #ifdef RC_REMOVE_SEC_ACCEL_3
     mIndexRangeCache.invalidateRange(static_cast<unsigned int>(offset),
@@ -317,7 +322,11 @@ angle::Result Buffer::bufferSubData(const Context *context,
     // Notify when data changes.
     onContentsChange(context);
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     return angle::Result::Continue;
+#else
+    return result;
+#endif
 }
 
 angle::Result Buffer::copyBufferSubData(const Context *context,
@@ -327,9 +336,15 @@ angle::Result Buffer::copyBufferSubData(const Context *context,
                                         GLsizeiptr size)
 {
     rx::BufferFeedback feedback;
+#ifdef RC_REMOVE_SEC_ACCEL_4
     ANGLE_TRY_WITH_FINALLY(mImpl->copySubData(context, source->getImplementation(), sourceOffset,
                                               destOffset, size, &feedback),
                            applyImplFeedback(context, feedback));
+#else
+    angle::Result result = mImpl->copySubData(context, source->getImplementation(), sourceOffset,
+                                              destOffset, size, &feedback);
+    applyImplFeedback(context, feedback);
+#endif
 
 #ifdef RC_REMOVE_SEC_ACCEL_3
     mIndexRangeCache.invalidateRange(static_cast<unsigned int>(destOffset),
@@ -342,7 +357,11 @@ angle::Result Buffer::copyBufferSubData(const Context *context,
     // Notify when data changes.
     onContentsChange(context);
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     return angle::Result::Continue;
+#else
+    return result;
+#endif
 }
 
 angle::Result Buffer::map(const Context *context, GLenum access)
