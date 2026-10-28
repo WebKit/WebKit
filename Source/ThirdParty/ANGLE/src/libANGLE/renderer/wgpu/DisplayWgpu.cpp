@@ -39,6 +39,32 @@
 namespace rx
 {
 
+namespace
+{
+// The optional WebGPU features that the backend can use to implement GL extensions and ES 3.0
+// features. The backend requests the ones that the adapter supports.
+constexpr WGPUFeatureName kOptionalWgpuFeatures[] = {
+    WGPUFeatureName_CoreFeaturesAndLimits,
+    WGPUFeatureName_DepthClipControl,
+    WGPUFeatureName_Depth32FloatStencil8,
+    WGPUFeatureName_TextureCompressionBC,
+    WGPUFeatureName_TextureCompressionBCSliced3D,
+    WGPUFeatureName_TextureCompressionETC2,
+    WGPUFeatureName_TextureCompressionASTC,
+    WGPUFeatureName_TextureCompressionASTCSliced3D,
+    WGPUFeatureName_TimestampQuery,
+    WGPUFeatureName_IndirectFirstInstance,
+    WGPUFeatureName_ShaderF16,
+    WGPUFeatureName_RG11B10UfloatRenderable,
+    WGPUFeatureName_Float32Filterable,
+    WGPUFeatureName_Float32Blendable,
+    WGPUFeatureName_ClipDistances,
+    WGPUFeatureName_DualSourceBlending,
+    WGPUFeatureName_TextureFormatsTier1,
+    WGPUFeatureName_TextureComponentSwizzle,
+};
+}  // namespace
+
 #if !ANGLE_WEBGPU_HAS_WINDOW_SURFACE_TYPE
 WindowSurfaceWgpu *CreateWgpuWindowSurface(const egl::SurfaceState &surfaceState,
                                            EGLNativeWindowType window)
@@ -144,6 +170,13 @@ void DisplayWgpu::terminate()
     mInstance   = nullptr;
     mLostFuture = {};
     mDeviceLost = false;
+}
+
+bool DisplayWgpu::hasWgpuFeature(WGPUFeatureName feature) const
+{
+    // Query the device rather than remember what was requested, so that this works for a device
+    // that the embedder provides too.
+    return mProcTable.deviceHasFeature(mDevice.get(), feature);
 }
 
 egl::Error ThreadSafeDisplayWgpu::makeCurrent(egl::Surface *drawSurface,
@@ -548,12 +581,16 @@ egl::Error DisplayWgpu::createWgpuDevice()
 
     mAdapter = std::move(adapterResult.adapter);
 
-    // r32float, rg32float and rgba32float textures are filterable with float32-filterable. The
-    // bind groups of the programs need it to sample them (GenerateCaps()).
+    // Request the optional features that the backend can use. Among them, r32float, rg32float and
+    // rgba32float textures are filterable with float32-filterable. The bind groups of the programs
+    // need it to sample them (GenerateCaps()).
     std::vector<WGPUFeatureName> requiredFeatures;
-    if (mProcTable.adapterHasFeature(mAdapter.get(), WGPUFeatureName_Float32Filterable))
+    for (WGPUFeatureName feature : kOptionalWgpuFeatures)
     {
-        requiredFeatures.push_back(WGPUFeatureName_Float32Filterable);
+        if (mProcTable.adapterHasFeature(mAdapter.get(), feature))
+        {
+            requiredFeatures.push_back(feature);
+        }
     }
 
     // Request everything the adapter supports instead of the WebGPU default limits, which are
