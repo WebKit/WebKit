@@ -1010,6 +1010,9 @@ private:
     void endIgnoringTrackDisplayUpdateRequests();
 
     void updateActiveTextTrackCues(const MediaTime&);
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    void updateActiveTextTrackCuesInternal(const MediaTime&);
+#endif // RC_REMOVE_SEC_ACCEL_4
 
     enum class CueAction : uint8_t { Enter, Exit };
     void executeCueEnterOrExitActionForTime(TextTrackCue&, CueAction);

@@ -2252,7 +2252,17 @@ bool HTMLMediaElement::ignoreTrackDisplayUpdateRequests() const
     return m_ignoreTrackDisplayUpdate > 0 || !m_textTracks || !m_cueData || m_cueData->cueTree.isEmpty();
 }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
 void HTMLMediaElement::updateActiveTextTrackCues(const MediaTime& movieTime)
+{
+    Ref protectedThis { *this };
+    updateActiveTextTrackCuesInternal(movieTime);
+}
+
+void HTMLMediaElement::updateActiveTextTrackCuesInternal(const MediaTime& movieTime)
+#else
+void HTMLMediaElement::updateActiveTextTrackCues(const MediaTime& movieTime)
+#endif // RC_REMOVE_SEC_ACCEL_4
 {
     if (m_seeking)
         return;
@@ -2311,6 +2321,18 @@ void HTMLMediaElement::updateActiveTextTrackCues(const MediaTime& movieTime)
     }
 
     m_lastTextTrackUpdateTime = movieTime;
+
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    Vector<Ref<TextTrackCue>> protectedCues;
+    protectedCues.reserveInitialCapacity(currentCues.size() + previousCues.size() + missedCues.size());
+    auto protectCues = [&](const CueList& cues) {
+        for (auto& cue : cues)
+            protectedCues.append(*cue.data());
+    };
+    protectCues(currentCues);
+    protectCues(previousCues);
+    protectCues(missedCues);
+#endif // RC_REMOVE_SEC_ACCEL_4
 
     // 5 - If the time was reached through the usual monotonic increase of the
     // current playback position during normal playback, and if the user agent
@@ -2477,15 +2499,30 @@ void HTMLMediaElement::updateActiveTextTrackCues(const MediaTime& movieTime)
     // 16 - Set the text track cue active flag of all the cues in the current
     // cues, and unset the text track cue active flag of all the cues in the
     // other cues.
+#ifdef RC_REMOVE_SEC_ACCEL_4
     for (size_t i = 0; i < currentCuesSize; ++i)
         protect(currentCues[i].data())->setIsActive(true);
+#else
+    CueList stillRegisteredCues;
+    stillRegisteredCues.reserveInitialCapacity(currentCuesSize);
+    for (size_t i = 0; i < currentCuesSize; ++i) {
+        if (!m_cueData->cueTree.contains(currentCues[i]))
+            continue;
+        protect(currentCues[i].data())->setIsActive(true);
+        stillRegisteredCues.append(currentCues[i]);
+    }
+#endif // RC_REMOVE_SEC_ACCEL_4
 
     for (size_t i = 0; i < previousCuesSize; ++i)
         if (!currentCues.contains(previousCues[i]))
             protect(previousCues[i].data())->setIsActive(false);
 
     // Update the current active cues.
+#ifdef RC_REMOVE_SEC_ACCEL_4
     m_cueData->currentlyActiveCues = currentCues;
+#else
+    m_cueData->currentlyActiveCues = WTF::move(stillRegisteredCues);
+#endif // RC_REMOVE_SEC_ACCEL_4
 
     if (activeSetChanged)
         updateTextTrackDisplay();
