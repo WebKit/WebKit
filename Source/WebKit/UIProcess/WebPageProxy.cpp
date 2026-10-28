@@ -1566,6 +1566,15 @@ void WebPageProxy::launchProcess(const Site& site, ProcessLaunchReason reason)
         send(Messages::WebPage::PostInjectedBundleMessage(message.messageName, UserData(process->transformObjectsToHandles(protect(message.messageBody)).get())));
 }
 
+#if PLATFORM(MAC)
+// A cached page's subframes get no more layer tree commits, so no commit will clear their find match rects.
+static void clearFindOverlayDataOfSubframes(WebFrameProxy& mainFrame)
+{
+    for (RefPtr frame = mainFrame.traverseNext().frame; frame; frame = frame->traverseNext().frame)
+        frame->clearFindOverlayData();
+}
+#endif
+
 bool WebPageProxy::suspendCurrentPageIfPossible(API::Navigation& navigation, const ProvisionalPageProxy& provisionalPage, RefPtr<WebFrameProxy>&& mainFrame)
 {
     if (!mainFrame)
@@ -1589,6 +1598,9 @@ bool WebPageProxy::suspendCurrentPageIfPossible(API::Navigation& navigation, con
 
     WEBPAGEPROXY_RELEASE_LOG(ProcessSwapping, "suspendCurrentPageIfPossible: Suspending current page for process pid %i", m_legacyMainFrameProcess->processID());
     mainFrame->frameLoadState().didSuspend();
+#if PLATFORM(MAC)
+    clearFindOverlayDataOfSubframes(*mainFrame);
+#endif
 
     // The page stays in its current process until swapToProvisionalPage().
     Ref placeholderBrowsingContextGroup = BrowsingContextGroup::create(m_browsingContextGroup->crossOriginMode(), protect(websiteDataStore()), m_browsingContextGroup->lockdownMode(), m_browsingContextGroup->enhancedSecurity());
@@ -23572,6 +23584,10 @@ void WebPageProxy::didCacheBackForwardItem(BackForwardItemIdentifier itemID, Com
 
     // Frame processes need to be fetched before child frames are removed.
     auto iframeProcesses = activeRemoteFrameProcesses();
+
+#if PLATFORM(MAC)
+    clearFindOverlayDataOfSubframes(*mainFrame);
+#endif
 
     // WebCore detaches the cached page's subframes from the main frame's FrameTree, so do the same here.
     // They are stored in the cache entry, reattached in didCommitLoadForFrame when the page is restored,

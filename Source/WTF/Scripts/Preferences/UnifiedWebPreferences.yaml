@@ -2612,6 +2612,15 @@ FindInVideoEnabled:
   condition: ENABLE(VIDEO)
   defaultValue: false
 
+FindOverlayInUIProcessEnabled:
+  type: bool
+  status: internal
+  category: none
+  humanReadableName: "Find Overlay in UI Process"
+  humanReadableDescription: "Draw the find-in-page overlay in the UI process"
+  condition: PLATFORM(MAC)
+  defaultValue: false
+
 FixedFontFamily:
   type: String
   status: embedder

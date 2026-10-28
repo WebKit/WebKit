@@ -123,6 +123,7 @@ header: "RemoteLayerBackingStore.h"
     WebCore::IntSize m_scrollGeometryContentSize;
     WebCore::IntPoint m_scrollOrigin;
     WebCore::IntPoint m_scrollPosition;
+    std::optional<WebKit::RemoteLayerTreeTransaction::FindOverlayData> m_findOverlayData;
 
 #if ENABLE(THREADED_ANIMATIONS)
     WebCore::AcceleratedTimelinesUpdate m_timelinesUpdate;
@@ -166,6 +167,11 @@ headers: "LayerProperties.h" "PlatformCALayerRemote.h"
 #if !ENABLE(MODEL_PROCESS) && !ENABLE(MODEL_ELEMENT)
     Variant<WebKit::RemoteLayerTreeTransaction::LayerCreationProperties::NoAdditionalData, WebKit::RemoteLayerTreeTransaction::LayerCreationProperties::CustomData, WebCore::LayerHostingContextIdentifier> additionalData;
 #endif
+};
+
+[Nested] struct WebKit::RemoteLayerTreeTransaction::FindOverlayData {
+    WebCore::PlatformLayerIdentifier rootContentsLayerID;
+    [Validator='matchRects->size() <= WebKit::RemoteLayerTreeTransaction::FindOverlayData::maximumMatchRectCount'] Vector<WebCore::FloatRect> matchRects;
 };
 
 [Nested] struct WebKit::LayerProperties::AnimationChanges {
