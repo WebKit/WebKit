@@ -95,7 +95,7 @@ public:
     NODELETE void resetMatchIndex();
     void showFindIndicatorInSelection();
 
-    bool isShowingOverlay() const { return m_findIndicator && m_findIndicator->isShowing() && m_findPageOverlay; }
+    bool isShowingOverlay() const { return m_findIndicator && m_findIndicator->isShowing() && findOverlayIsActive(); }
 
     void deviceScaleFactorDidChange();
     void didInvalidateFindRects();
@@ -122,6 +122,8 @@ private:
     enum class ShouldReuseLastFoundRange : bool { No, Yes };
     void findString(const String&, OptionSet<FindOptions>, unsigned maxMatchCount, ShouldReuseLastFoundRange, CompletionHandler<void(std::optional<WebCore::FrameIdentifier>, Vector<WebCore::IntRect>&&, uint32_t, int32_t, bool)>&&);
 
+    bool usesUIProcessFindOverlay() const;
+    bool findOverlayIsActive() const;
     void updateFindPageOverlay(bool shouldShowOverlay);
     void updateFindIndicatorIfNeeded(bool found, OptionSet<FindOptions>, bool shouldShowOverlay);
     unsigned markMatches(const String&, OptionSet<FindOptions>, unsigned maxMatchCount, unsigned cueMatchCount);

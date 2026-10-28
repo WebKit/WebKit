@@ -58,6 +58,14 @@ String CGImagePixelReader::cssColorAt(unsigned x, unsigned y) const
     return WebCore::serializationForCSS(at(x, y));
 }
 
+std::span<const uint8_t> CGImagePixelReader::bytes() const
+{
+    auto* data = static_cast<const uint8_t*>(CGBitmapContextGetData(m_context));
+    if (!data)
+        return { };
+    return unsafeMakeSpan(data, 4 * static_cast<size_t>(width()) * height());
+}
+
 Color CGImagePixelReader::at(unsigned x, unsigned y) const
 {
     auto* data = static_cast<uint8_t*>(CGBitmapContextGetData(m_context.get()));

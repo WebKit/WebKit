@@ -116,7 +116,7 @@ Vector<Path> PathUtilities::pathsWithShrinkWrappedRects(const Vector<FloatRect>&
     if (rects.isEmpty())
         return { };
 
-    if (rects.size() > 20) {
+    if (rects.size() > maximumShrinkWrappedRectCount) {
         Path path;
         for (const auto& rect : rects)
             path.addRoundedRect(rect, FloatSize(radius, radius));

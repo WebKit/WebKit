@@ -217,6 +217,7 @@ void RemoteLayerTreeDrawingAreaProxy::remotePageProcessDidTerminate(WebCore::Pro
         if (m_mirror)
             m_mirror->processDidTerminate(processIdentifier);
         scrollingCoordinator->didCommitLayerAndScrollingTrees();
+        layerTreeDidChangeOutsideCommit();
     }
 
     completeMirrorAttachIfReady();
@@ -363,6 +364,7 @@ void RemoteLayerTreeDrawingAreaProxy::notifyPendingCommitLayerTree(IPC::Connecti
         if (RefPtr page = this->page()) {
             if (RefPtr scrollingCoordinatorProxy = page->scrollingCoordinatorProxy()) {
                 scrollingCoordinatorProxy->applyScrollingTreeLayerPositionsAfterCommit();
+                layerTreeDidChangeOutsideCommit();
                 scrollingCoordinatorProxy->flushMainThreadTransactionIfNeeded();
             }
         }
@@ -403,8 +405,16 @@ void RemoteLayerTreeDrawingAreaProxy::commitLayerTree(IPC::Connection& connectio
         MESSAGE_CHECK_BASE(!state.committedLayerTreeTransactionID || bundle.transactionID == state.committedLayerTreeTransactionID->next(), connection);
     }
 
-    if (bundle.mainFrameData)
+    if (bundle.mainFrameData) {
         MESSAGE_CHECK_BASE(webProcessProxy().hasConnection(connection), connection);
+#if PLATFORM(MAC)
+        auto processIdentifier { webProcessProxy().coreProcessIdentifier() };
+        if (auto& layerID = bundle.mainFrameData->findOverlayRootContentsLayerID)
+            MESSAGE_CHECK_BASE(layerID->processIdentifier() == processIdentifier, connection);
+        if (auto& layerID = bundle.mainFrameData->documentOverlayRootLayerID)
+            MESSAGE_CHECK_BASE(layerID->processIdentifier() == processIdentifier, connection);
+#endif
+    }
 
     for (auto& transaction : borrow(bundle.transactions)) {
         if (auto& findOverlayData = transaction.first->findOverlayData())
