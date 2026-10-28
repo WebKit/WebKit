@@ -101,9 +101,15 @@ private:
     IPC::Semaphore m_renderSemaphore;
 
     String m_inputDeviceId;
+#ifdef RC_REMOVE_SEC_ACCEL_4
     unsigned m_numberOfInputChannels;
     float m_remoteSampleRate;
     size_t m_audioUnitLatency;
+#else
+    unsigned m_numberOfInputChannels { 0 };
+    float m_remoteSampleRate { 0 };
+    size_t m_audioUnitLatency { 0 };
+#endif
 #if PLATFORM(IOS_FAMILY)
     String m_sceneIdentifier;
 #endif
