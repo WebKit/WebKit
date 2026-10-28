@@ -1,0 +1,137 @@
+<script>
+globalThis.testRunner?.waitUntilDone();
+globalThis.testRunner?.dumpAsText();
+const log = console.debug;
+const hex = v => `0x${(v >>> 0).toString(16).padStart(8, '0')}`;
+
+// A fragment entry point returning @builtin(frag_depth) directly, rather than through a struct, was
+// reflected as color location 0. That lost usesFragDepth, so createRenderPipeline() skipped the
+// check that a shader writing depth has a depth attachment and accepted a descriptor
+// newRenderPipelineStateWithDescriptor: then refused. executePreDrawCommands() installed this
+// pipeline's bind groups and only then looked at the native state, skipping setRenderPipelineState:
+// when it was nil without failing the draw, so Metal kept the previous draw's shader bound. That
+// shader needs a 4356 byte binding and reads its far end, so it ran against a four byte one.
+//
+// The reflection miss is a separate bug and is still present, so candidatePipelineCreation below
+// reports 'accepted'. What this test pins down is that the draw does not execute once Metal has
+// refused the pipeline state.
+//
+// Both draws render into their own four pixels of an 8x1 target, one byte of the word the warm
+// shader read per pixel. The target is seeded with kSentinel outside the render pass, so a rejected
+// pass leaves the sentinel behind and an executed one overwrites it.
+const kFarValue = 0xaabbccdd; // written to big[1088], the far end of the warm shader's binding
+const kMarker = 0x53454331;   // fills buffers allocated after the four byte binding
+const kSentinel = 0x0f0f0f0f;
+
+const kWarmModule = `
+@group(0) @binding(0) var<storage, read> big : array<u32, 1089>;
+
+@vertex fn vertexMain(@builtin(vertex_index) i : u32) -> @builtin(position) vec4f {
+    var p = array<vec2f, 3>(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+    return vec4f(p[i], 0, 1);
+}
+
+@fragment fn fragmentMain(@builtin(position) position : vec4f) -> @location(0) vec4f {
+    let shifted = big[1088u] >> (8u * (u32(position.x) & 3u));
+    return vec4f(f32(shifted & 0xffu) / 255, 0, 0, 1);
+}
+`;
+
+const kCandidateModule = `
+@group(0) @binding(0) var<storage, read> small : u32;
+
+@vertex fn vertexMain(@builtin(vertex_index) i : u32) -> @builtin(position) vec4f {
+    var p = array<vec2f, 3>(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+    return vec4f(p[i], 0, 1);
+}
+
+@fragment fn fragmentMain() -> @builtin(frag_depth) f32 {
+    return f32(small) * 0.5;
+}
+`;
+
+onload = async () => {
+    const adapter = await navigator.gpu.requestAdapter({});
+    const device = await adapter.requestDevice({});
+
+    const bigLayout = device.createBindGroupLayout({ entries: [
+        { binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'read-only-storage', minBindingSize: 4356 } },
+    ]});
+    const smallLayout = device.createBindGroupLayout({ entries: [
+        { binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'read-only-storage', minBindingSize: 4 } },
+    ]});
+
+    const bigBuffer = device.createBuffer({ size: 4356, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(bigBuffer, 4352, new Uint32Array([kFarValue]));
+    const smallBuffer = device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE });
+
+    // Allocated after the four byte binding and filled with kMarker, so a read past that binding
+    // has something identifiable to land on.
+    const markerContents = new Uint32Array(2048).fill(kMarker);
+    for (let i = 0; i < 8; ++i) {
+        const neighbor = device.createBuffer({ size: 8192, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(neighbor, 0, markerContents);
+    }
+
+    // Control: asking for the same read directly, four bytes bound to the layout the warm shader
+    // needs, is rejected.
+    device.pushErrorScope('validation');
+    device.createBindGroup({ layout: bigLayout, entries: [{ binding: 0, resource: { buffer: smallBuffer } }] });
+    log(`directReadControl: ${(await device.popErrorScope()) ? 'rejected' : 'accepted'}`);
+
+    const warmModule = device.createShaderModule({ code: kWarmModule });
+    const candidateModule = device.createShaderModule({ code: kCandidateModule });
+    const warmPipeline = device.createRenderPipeline({
+        layout: device.createPipelineLayout({ bindGroupLayouts: [bigLayout] }),
+        vertex: { module: warmModule, entryPoint: 'vertexMain' },
+        fragment: { module: warmModule, entryPoint: 'fragmentMain', targets: [{ format: 'r8unorm' }] },
+    });
+
+    device.pushErrorScope('validation');
+    const candidatePipeline = device.createRenderPipeline({
+        layout: device.createPipelineLayout({ bindGroupLayouts: [smallLayout] }),
+        vertex: { module: candidateModule, entryPoint: 'vertexMain' },
+        fragment: { module: candidateModule, entryPoint: 'fragmentMain', targets: [{ format: 'r8unorm' }] },
+    });
+    log(`candidatePipelineCreation: ${(await device.popErrorScope()) ? 'rejected' : 'accepted'}`);
+
+    const target = device.createTexture({ size: [8, 1], format: 'r8unorm',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST });
+    device.queue.writeTexture({ texture: target }, new Uint8Array(8).fill(kSentinel & 0xff), { bytesPerRow: 8 }, [8, 1, 1]);
+
+    device.pushErrorScope('validation');
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginRenderPass({
+        colorAttachments: [{ view: target.createView(), loadOp: 'load', storeOp: 'store' }],
+    });
+    pass.setScissorRect(0, 0, 4, 1);
+    pass.setPipeline(warmPipeline);
+    pass.setBindGroup(0, device.createBindGroup({ layout: bigLayout, entries: [{ binding: 0, resource: { buffer: bigBuffer } }] }));
+    pass.draw(3);
+    pass.setScissorRect(4, 0, 4, 1);
+    pass.setPipeline(candidatePipeline);
+    pass.setBindGroup(0, device.createBindGroup({ layout: smallLayout, entries: [{ binding: 0, resource: { buffer: smallBuffer } }] }));
+    pass.draw(3);
+    pass.end();
+    device.queue.submit([encoder.finish()]);
+    log(`encodeAndSubmit: ${(await device.popErrorScope()) ? 'rejected' : 'accepted'}`);
+    await device.queue.onSubmittedWorkDone();
+
+    const readback = device.createBuffer({ size: 256, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    const copyEncoder = device.createCommandEncoder();
+    copyEncoder.copyTextureToBuffer({ texture: target }, { buffer: readback, bytesPerRow: 256 }, [8, 1, 1]);
+    device.queue.submit([copyEncoder.finish()]);
+    await readback.mapAsync(GPUMapMode.READ);
+    const bytes = new Uint8Array(readback.getMappedRange().slice(0, 8));
+    const word = offset => bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24);
+    const warmDrawRow = word(0);
+    const candidateDrawRow = word(4);
+    readback.unmap();
+
+    log(`warmDrawRow: ${hex(warmDrawRow)}`);
+    log(`candidateDrawRow: ${hex(candidateDrawRow)}`);
+    log(`passExecuted: ${warmDrawRow === kSentinel && candidateDrawRow === kSentinel ? 'no' : 'yes'}`);
+    log(`readAdjacentBuffer: ${candidateDrawRow === kMarker ? 'yes' : 'no'}`);
+    globalThis.testRunner?.notifyDone();
+};
+</script>

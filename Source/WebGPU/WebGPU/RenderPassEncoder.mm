@@ -648,6 +648,14 @@ bool RenderPassEncoder::executePreDrawCommands(uint32_t firstInstance, uint32_t 
         return false;
     }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    id<MTLRenderPipelineState> renderPipelineState = pipeline->renderPipelineState();
+    if (!renderPipelineState) {
+        makeInvalid(@"render pipeline state could not be created prior to draw");
+        return false;
+    }
+
+#endif
     if (checkedSum<uint64_t>(instanceCount, firstInstance) > std::numeric_limits<uint32_t>::max())
         return false;
 
@@ -706,8 +714,12 @@ bool RenderPassEncoder::executePreDrawCommands(uint32_t firstInstance, uint32_t 
         setFragmentBuffer(commandEncoder, group->fragmentArgumentBuffer(), 0, groupIndex);
     }
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     if (pipeline->renderPipelineState())
         [commandEncoder setRenderPipelineState:pipeline->renderPipelineState()];
+#else
+    [commandEncoder setRenderPipelineState:renderPipelineState];
+#endif // RC_REMOVE_SEC_ACCEL_4
     if (pipeline->depthStencilState())
         [commandEncoder setDepthStencilState:pipeline->depthStencilState()];
     [commandEncoder setCullMode:pipeline->cullMode()];

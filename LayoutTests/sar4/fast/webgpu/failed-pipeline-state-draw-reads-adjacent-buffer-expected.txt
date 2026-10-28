@@ -1,0 +1,8 @@
+CONSOLE MESSAGE: directReadControl: rejected
+CONSOLE MESSAGE: candidatePipelineCreation: accepted
+CONSOLE MESSAGE: encodeAndSubmit: rejected
+CONSOLE MESSAGE: warmDrawRow: 0x0f0f0f0f
+CONSOLE MESSAGE: candidateDrawRow: 0x0f0f0f0f
+CONSOLE MESSAGE: passExecuted: no
+CONSOLE MESSAGE: readAdjacentBuffer: no
+
