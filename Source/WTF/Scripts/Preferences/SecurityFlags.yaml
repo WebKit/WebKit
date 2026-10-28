@@ -26,3 +26,6 @@ radar184485266:
 
 radar185707009:
   humanReadableDescription: "Check that paths provided in WebPageProxy::transcodeChosenFiles were previously allowed"
+
+radar186713243:
+  humanReadableDescription: "Validate transcoded file names coming from the WebContent process"

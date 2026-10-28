@@ -4393,10 +4393,9 @@ void WebPageProxy::propagateDragAndDrop(DragEventForwardingData&& forwardingData
     Ref targetProcess = frame->process();
     auto filenames = dragData.fileNames();
     if (!filenames.isEmpty()) {
-#ifndef RC_REMOVE_SEC_ACCEL_4
-        for (auto& filename : filenames)
-            targetProcess->addPreviouslyApprovedFileURL(URL::fileURLWithFileSystemPath(filename));
-#endif
+        for (auto& fileName : filenames)
+            targetProcess->addPreviouslyApprovedFileURL(URL::fileURLWithFileSystemPath(fileName));
+
         Vector<SandboxExtension::Handle> freshUploadHandles;
         createSandboxExtensionsForUpload(targetProcess, filenames, freshUploadHandles);
         forwardingData.sandboxExtensionsForUpload = WTF::move(freshUploadHandles);
@@ -13573,6 +13572,12 @@ void WebPageProxy::transcodeChosenFiles(IPC::Connection& connection, Vector<Stri
         }
     }
 #endif // !RC_REMOVE_SEC_ACCEL_4
+
+#ifndef RC_REMOVE_SEC_ACCEL_3
+    if (SecurityFlags::radar186713243())
+        MESSAGE_CHECK_COMPLETION(process, !destinationExtension.contains('/') && destinationExtension != ".."_s, completionHandler({ }));
+#endif // !RC_REMOVE_SEC_ACCEL_3
+
     transcodeImagesInBackgroundQueue(WTF::move(transcodingPaths), WTF::move(destinationUTI), WTF::move(destinationExtension), [this, protectedThis = Ref { *this }, process = WTF::move(process), completionHandler = WTF::move(completionHandler)](auto&& replacementPaths) mutable {
         Vector<String> transcodedPaths;
         for (auto& path : replacementPaths) {
