@@ -38,6 +38,7 @@
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
+#import "SyntheticNSEvent.h"
 #import <IOSurface/IOSurfaceRef.h>
 #import <QuartzCore/QuartzCore.h>
 #import <WebCore/Color.h>
@@ -503,6 +504,7 @@ protected:
         uint64_t layerQueriesUnderLock { 0 };
         double rasterScale { 0 };
         uint64_t droppedRasterResults { 0 };
+        uint64_t heldRasterResults { 0 };
 
         uint64_t updatesUnderLock() const { return mappingPasses + skippedUpdates; }
     };
@@ -531,6 +533,7 @@ protected:
             .layerQueriesUnderLock = count(@"layerQueriesUnderLock"),
             .rasterScale = [statistics[@"rasterScale"] doubleValue],
             .droppedRasterResults = count(@"droppedRasterResults"),
+            .heldRasterResults = count(@"heldRasterResults"),
         };
     }
 
@@ -539,6 +542,11 @@ protected:
         EXPECT_TRUE(waitForFindOverlayToFadeIn(webView));
         [webView waitForNextPresentationUpdate];
         return findOverlayStatistics(webView);
+    }
+
+    static uint64_t findOverlayBudgetBytes(TestWKWebView *webView, CGFloat deviceScale)
+    {
+        return static_cast<uint64_t>(2 * CGRectGetWidth([webView bounds]) * CGRectGetHeight([webView bounds]) * deviceScale * deviceScale * 4);
     }
 
     static CGFloat tileSizeInDocument(CGFloat deviceScale, CGFloat pageScale)
@@ -603,6 +611,19 @@ protected:
         CGRect nextRowMatchRect { textRectInView(webView, path, @"q", columns) };
         EXPECT_GT(CGRectGetMinX(nextMatchRect) - CGRectGetMaxX(firstMatchRect), 2 * holeDecorationOutset);
         EXPECT_GT(CGRectGetMinY(nextRowMatchRect) - CGRectGetMaxY(firstMatchRect), 2 * holeDecorationOutset);
+    }
+
+    static void magnify(TestWKWebView *webView, NSEventPhase phase, CGFloat delta)
+    {
+        static NSInteger eventNumber { 0 };
+        NSPoint locationInWindow { NSMidX([webView frame]), NSMidY([webView frame]) };
+        RetainPtr window { [webView hostWindow] };
+        NSPoint globalLocation { [window convertRectToScreen:NSMakeRect(locationInWindow.x, locationInWindow.y, 1, 1)].origin };
+        RetainPtr event { adoptNS([[SyntheticNSEvent alloc] initMagnifyEventAtLocation:locationInWindow globalLocation:globalLocation magnification:delta phase:phase time:NSProcessInfo.processInfo.systemUptime eventNumber:++eventNumber window:window]) };
+        dispatchSyntheticEvent(event, webView, @"magnify", ^(NSView *targetView, NSEvent *syntheticEvent) {
+            [targetView magnifyWithEvent:syntheticEvent];
+        });
+        [webView waitForNextPresentationUpdate];
     }
 
     static void setMagnification(TestWKWebView *webView, CGFloat magnification)
@@ -841,6 +862,18 @@ protected:
         return surfaces;
     }
 
+    static size_t volatileSurfaceCount(const Vector<RetainPtr<IOSurfaceRef>>& surfaces)
+    {
+        size_t count { 0 };
+        for (auto& surface : surfaces) {
+            uint32_t state { kIOSurfacePurgeableNonVolatile };
+            IOSurfaceSetPurgeable(surface, kIOSurfacePurgeableKeepCurrent, &state);
+            if (state != kIOSurfacePurgeableNonVolatile)
+                ++count;
+        }
+        return count;
+    }
+
     // Like an app's run loop between events, drain an autorelease pool after each run.
     static bool waitForSurfacesToBeReleased(const Vector<RetainPtr<IOSurfaceRef>>& surfaces)
     {
@@ -861,6 +894,13 @@ protected:
         return configuration;
     }
 
+    static double scrollY(TestWKWebView *webView, const Vector<unsigned>& path)
+    {
+        return [[webView objectByEvaluatingJavaScript:@"scrollY" inFrame:frameInfo(webView, path)] doubleValue];
+    }
+
+    enum class ScaleChange : bool { DeviceScale, Magnification };
+    void checkScrollBeforeNewScaleIsShownSwapsInNewScale(ScaleChange);
     void checkHolesAcrossTileSeamsMatchWebProcessPainter(CGFloat deviceScale, CGFloat magnification, bool acceleratedDrawing) const;
     void checkDensePaintUnitMatchesWebProcessPainter(CGFloat deviceScale, bool acceleratedDrawing) const;
     static String smallDocumentMarkup();
@@ -1303,6 +1343,137 @@ TEST_P(FindOverlay, OverlayStaysWhenLayerTreeMirrorAttaches)
     [webView _disableMirrorLayerTreeForTesting];
 }
 
+TEST_P(FindOverlay, TileSurfacesAreVolatileOnlyAfterProcessSuspension)
+{
+    loadPage(mainAndChildFrame("hello"_s, "hello"_s));
+    CGRect mainMatchRect { textRectInView(webView, { }, @"hello", 1) };
+    static constexpr CGPoint pointInMainMatchTile { 100, 30 };
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    EXPECT_TRUE(waitForFindOverlayLayer(webView, [](auto& layer) {
+        return isShownAfterFadingIn(layer) && layer.tileContentsByteCount;
+    }));
+    settledFindOverlayStatistics(webView);
+    auto surfaces { paintedTileSurfaces(webView) };
+    ASSERT_FALSE(surfaces.isEmpty());
+
+    // The web process makes back buffers volatile 1 second after the last display.
+    [webView setVisibility:NO];
+    Util::runFor(1.5_s);
+    EXPECT_EQ(volatileSurfaceCount(surfaces), 0u);
+
+    [webView _setFindOverlayHoldsRasterResultsForTesting:YES];
+    [webView setVisibility:YES];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return WindowCapture { webView }.showsHole(mainMatchRect);
+    }));
+    EXPECT_EQ(volatileSurfaceCount(surfaces), 0u);
+    [webView _setFindOverlayHoldsRasterResultsForTesting:NO];
+    settledFindOverlayStatistics(webView);
+    surfaces = paintedTileSurfaces(webView);
+    ASSERT_FALSE(surfaces.isEmpty());
+
+    [webView setVisibility:NO];
+    __block bool didPrepareToSuspend { false };
+    [webView _processWillSuspendForTesting:^{
+        didPrepareToSuspend = true;
+    }];
+    Util::run(&didPrepareToSuspend);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return volatileSurfaceCount(surfaces) == surfaces.size();
+    }));
+    for (auto& surface : surfaces)
+        IOSurfaceSetPurgeable(surface, kIOSurfacePurgeableEmpty, nullptr);
+
+    [webView _setFindOverlayHoldsRasterResultsForTesting:YES];
+    [webView _processDidResumeForTesting];
+    [webView setVisibility:YES];
+    [webView waitForNextPresentationUpdate];
+    auto values { stableRedValues(webView, { pointInMainMatchTile }) };
+    ASSERT_EQ(values.size(), 1u);
+    EXPECT_NEAR(values[0], dimOverWhite, 2);
+    EXPECT_FALSE(WindowCapture { webView }.showsHole(mainMatchRect));
+
+    [webView _setFindOverlayHoldsRasterResultsForTesting:NO];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return WindowCapture { webView }.showsHole(mainMatchRect);
+    }));
+}
+
+TEST_P(FindOverlay, OverlayPaintsWhileViewIsHidden)
+{
+    loadPage(mainAndChildFrame("hello"_s, "hello"_s));
+    CGRect mainMatchRect { textRectInView(webView, { }, @"hello", 1) };
+
+    [webView setVisibility:NO];
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    EXPECT_TRUE(waitForFindOverlayLayer(webView, [](auto& layer) {
+        return isShownAfterFadingIn(layer) && layer.tileContentsByteCount;
+    }));
+    findOverlayStatistics(webView);
+
+    [webView _setFindOverlayHoldsRasterResultsForTesting:YES];
+    [webView setVisibility:YES];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return WindowCapture { webView }.showsHole(mainMatchRect);
+    }));
+    auto values { stableRedValues(webView, { mainDimPoint }) };
+    ASSERT_EQ(values.size(), 1u);
+    EXPECT_NEAR(values[0], dimOverWhite, 2);
+    [webView _setFindOverlayHoldsRasterResultsForTesting:NO];
+    settledFindOverlayStatistics(webView);
+
+    [webView setVisibility:NO];
+    [webView objectByEvaluatingJavaScript:@"document.querySelectorAll('p')[1].style.top = '100px'; true"];
+    CGRect movedMatchRect { textRectInView(webView, { }, @"hello", 1) };
+    CGPoint movedMatchCenter { CGPointMake(CGRectGetMidX(movedMatchRect), CGRectGetMidY(movedMatchRect)) };
+    EXPECT_TRUE(Util::waitFor([&] {
+        for (NSValue *value in [webView _findOverlayHoleRectsForTesting]) {
+            if (CGRectContainsPoint(value.rectValue, movedMatchCenter))
+                return true;
+        }
+        return false;
+    }));
+    findOverlayStatistics(webView);
+
+    [webView _setFindOverlayHoldsRasterResultsForTesting:YES];
+    [webView setVisibility:YES];
+    EXPECT_TRUE(Util::waitFor([&] {
+        WindowCapture capture { webView };
+        return capture.showsHole(movedMatchRect) && !capture.showsHole(mainMatchRect);
+    }));
+    [webView _setFindOverlayHoldsRasterResultsForTesting:NO];
+}
+
+TEST_P(FindOverlay, OverlayDoesNotPaintWhilePageContentIsHidden)
+{
+    loadPage(mainAndChildFrame("hello"_s, "hello"_s));
+    CGRect mainMatchRect { scaledRect(textRectInView(webView, { }, @"hello", 1), 2) };
+    setMagnification(webView, 2);
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    auto before { settledFindOverlayStatistics(webView) };
+
+    [webView setVisibility:NO];
+    __block bool didPrepareToSuspend { false };
+    [webView _processWillSuspendForTesting:^{
+        didPrepareToSuspend = true;
+    }];
+    Util::run(&didPrepareToSuspend);
+    auto after { findOverlayStatistics(webView) };
+    EXPECT_EQ(after.rasterCount, before.rasterCount);
+    EXPECT_EQ(after.rasterScale, before.rasterScale);
+
+    [webView _processDidResumeForTesting];
+    [webView setVisibility:YES];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return WindowCapture { webView }.showsHole(mainMatchRect);
+    }));
+}
+
 TEST_P(FindOverlay, TileSurfacesAreReleased)
 {
     loadPage(mainAndChildFrame("hello"_s, "hello"_s));
@@ -1389,6 +1560,45 @@ TEST_P(FindOverlay, TileCountDoesNotDependOnMatchCount)
     EXPECT_EQ(statisticsPerMatchCount[0].backingBytes, statisticsPerMatchCount[1].backingBytes);
 }
 
+TEST_P(FindOverlay, BackingStaysWithinBudget)
+{
+    static constexpr std::array<CGPoint, 4> probeOrigins { CGPoint { 20, 40 }, CGPoint { 150, 120 }, CGPoint { 60, 220 }, CGPoint { 300, 250 } };
+    static constexpr CGFloat deviceScale { 2 };
+    StringBuilder probes;
+    StringBuilder skipCell;
+    skipCell.append('[');
+    for (auto origin : probeOrigins) {
+        probes.append("<p style='left: "_s, origin.x, "px; top: "_s, origin.y, "px'>qqqq</p>"_s);
+        skipCell.append('[', origin.x, ", "_s, origin.y, "], "_s);
+    }
+    skipCell.append("].some(([left, top]) => x > left - 24 && x < left + 64 && y > top - 24 && y < top + 44)"_s);
+    loadPage(FindTestFixtures::singleFrame(gridPageMarkup({ { .columns = 65, .rows = 140, .skipCell = skipCell.toString() } }, probes.toString())), findOverlayConfiguration());
+    [webView _setOverrideDeviceScaleFactor:deviceScale];
+    [webView waitForNextPresentationUpdate];
+    Vector<CGRect> probeRects;
+    for (unsigned i = 0; i < probeOrigins.size(); ++i)
+        probeRects.append(textRectInView(webView, { }, @"qqqq", i));
+
+    [webView _findString:@"q" options:overlayFindOptions maxCount:everyMatch];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    EXPECT_GT([findDelegate matchCount], 8000u);
+
+    for (CGFloat magnification : { 1., 2. }) {
+        SCOPED_TRACE(magnification);
+        if (magnification != 1)
+            setMagnification(webView, magnification);
+        auto statistics { settledFindOverlayStatistics(webView) };
+        EXPECT_GT(statistics.paintedTiles, 0u);
+        EXPECT_LE(statistics.backingBytes, findOverlayBudgetBytes(webView, deviceScale));
+        auto scaledProbeRects { WTF::map(probeRects, [&](auto& rect) {
+            return scaledRect(rect, magnification);
+        }) };
+        EXPECT_TRUE(Util::waitFor([&] {
+            return showsHoles(webView, scaledProbeRects);
+        }));
+    }
+}
+
 TEST_P(FindOverlay, ContentSizedWebViewPaintsOnlyItsExposedRect)
 {
     static constexpr CGFloat deviceScale { 2 };
@@ -1424,6 +1634,7 @@ TEST_P(FindOverlay, ContentSizedWebViewPaintsOnlyItsExposedRect)
         auto statistics { settledFindOverlayStatistics(webView) };
         CGFloat tileSize { tileSizeInDocument(deviceScale, 1) };
         EXPECT_LE(statistics.tileLayers, tileCount(CGRectInset(exposedRect, 0, -tileSize), tileSize));
+        EXPECT_LE(statistics.backingBytes, static_cast<uint64_t>(2 * CGRectGetWidth(exposedRect) * CGRectGetHeight(exposedRect) * deviceScale * deviceScale * 4));
     }
 }
 
@@ -1469,6 +1680,88 @@ TEST_P(FindOverlay, UnchangedCommitsSkipUpdates)
     ASSERT_EQ(layerQueriesPerUpdate.size(), 2u);
     EXPECT_GT(layerQueriesPerUpdate[1], 0);
     EXPECT_DOUBLE_EQ(layerQueriesPerUpdate[0], layerQueriesPerUpdate[1]);
+}
+
+TEST_P(FindOverlay, MainFrameScrollWithinVisibleTilesDoesNotRasterize)
+{
+    static constexpr CGFloat deviceScale { 2 };
+    static constexpr unsigned columns { 12 };
+    MatchGrid grid { .origin = { 16, 16 }, .columns = columns, .rows = 62, .cellSize = { 64, 64 }, .font = "8px Menlo"_s, .token = "qx"_s };
+    loadPage(FindTestFixtures::singleFrame(gridPageMarkup({ grid }, "<div style='position: absolute; top: 0; width: 1px; height: 4000px'></div>"_s)), findOverlayConfiguration());
+    [webView _setOverrideDeviceScaleFactor:deviceScale];
+    [webView waitForNextPresentationUpdate];
+
+    [webView _findString:@"qx" options:overlayFindOptions maxCount:everyMatch];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    EXPECT_EQ([findDelegate matchCount], columns * 62);
+    auto before { settledFindOverlayStatistics(webView) };
+
+    CGFloat tileSize { tileSizeInDocument(deviceScale, 1) };
+    CGFloat viewHeight { CGRectGetHeight([webView bounds]) };
+    CGFloat maximumScrollWithinVisibleTiles { (std::floor((viewHeight - 0.001) / tileSize) + 1) * tileSize - viewHeight };
+    ASSERT_GT(maximumScrollWithinVisibleTiles, 20);
+
+    CGPoint pointInWindow { [webView convertPoint:CGPointMake(400, 300) toView:nil] };
+    for (unsigned i = 0; i < 3; ++i)
+        [webView wheelEventAtPoint:pointInWindow wheelDelta:CGSizeMake(0, -5)];
+    double wheelScrollY { 0 };
+    double previousScrollY { -1 };
+    EXPECT_TRUE(Util::waitFor([&] {
+        previousScrollY = std::exchange(wheelScrollY, scrollY(webView, { }));
+        return wheelScrollY > 0 && wheelScrollY == previousScrollY;
+    }));
+    ASSERT_LE(wheelScrollY, maximumScrollWithinVisibleTiles);
+    [webView waitForNextPresentationUpdate];
+    EXPECT_EQ(findOverlayStatistics(webView).rasterCount, before.rasterCount);
+
+    CGFloat scrollYWithinVisibleTiles { std::floor(maximumScrollWithinVisibleTiles) };
+    [webView objectByEvaluatingJavaScript:[NSString stringWithFormat:@"scrollTo(0, %f); true", scrollYWithinVisibleTiles]];
+    [webView waitForNextPresentationUpdate];
+    EXPECT_EQ(findOverlayStatistics(webView).rasterCount, before.rasterCount);
+}
+
+TEST_P(FindOverlay, ScrollIntoCoverageShowsHolesAtOnce)
+{
+    static constexpr CGFloat deviceScale { 2 };
+    static constexpr unsigned columns { 12 };
+    MatchGrid grid { .origin = { 16, 16 }, .columns = columns, .rows = 62, .cellSize = { 64, 64 }, .font = "8px Menlo"_s, .token = "qx"_s };
+    loadPage(FindTestFixtures::singleFrame(gridPageMarkup({ grid }, "<div style='position: absolute; top: 0; width: 1px; height: 4000px'></div>"_s)), findOverlayConfiguration());
+    [webView _setOverrideDeviceScaleFactor:deviceScale];
+    [webView waitForNextPresentationUpdate];
+
+    [webView _findString:@"qx" options:overlayFindOptions maxCount:everyMatch];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    settledFindOverlayStatistics(webView);
+
+    // The match is in tile row 3, the first tile row below the visible tiles.
+    CGFloat tileSize { tileSizeInDocument(deviceScale, 1) };
+    unsigned matchRow { static_cast<unsigned>(std::ceil((3 * tileSize - grid.origin.y) / grid.cellSize.height)) };
+    [webView _setFindOverlayHoldsRasterResultsForTesting:YES];
+    [webView objectByEvaluatingJavaScript:[NSString stringWithFormat:@"scrollTo(0, %f); true", tileSize]];
+    [webView waitForNextPresentationUpdate];
+    CGRect matchRect { textRectInView(webView, { }, @"qx", matchRow * columns + 1) };
+    ASSERT_LT(CGRectGetMaxY(matchRect), CGRectGetHeight([webView bounds]));
+    EXPECT_TRUE(Util::waitFor([&] {
+        return WindowCapture { webView }.showsHole(matchRect);
+    }));
+    [webView _setFindOverlayHoldsRasterResultsForTesting:NO];
+}
+
+TEST_P(FindOverlay, HolesStayWhileNewScaleIsPainted)
+{
+    loadPage(mainAndChildFrame("hello"_s, "hello"_s), findOverlayConfiguration());
+    CGRect mainMatchRect { scaledRect(textRectInView(webView, { }, @"hello", 1), 2) };
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    settledFindOverlayStatistics(webView);
+
+    [webView _setFindOverlayHoldsRasterResultsForTesting:YES];
+    setMagnification(webView, 2);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return WindowCapture { webView }.showsHole(mainMatchRect);
+    }));
+    [webView _setFindOverlayHoldsRasterResultsForTesting:NO];
 }
 
 TEST_P(FindOverlay, FindNextDoesNotRasterize)
@@ -1642,6 +1935,47 @@ TEST_P(FindOverlay, SetMagnificationRasterizesOncePerScale)
     }
 }
 
+TEST_P(FindOverlay, PinchRasterizesOnlyAfterGesture)
+{
+    static constexpr CGFloat deviceScale { 2 };
+    loadPage(mainAndChildFrame("hello"_s, "hello"_s), findOverlayConfiguration());
+    [webView _setOverrideDeviceScaleFactor:deviceScale];
+    [webView setAllowsMagnification:YES];
+    [webView waitForNextPresentationUpdate];
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    settledFindOverlayStatistics(webView);
+
+    magnify(webView, NSEventPhaseBegan, 0);
+    auto atGestureBegin { findOverlayStatistics(webView) };
+    for (unsigned i = 0; i < 26; ++i)
+        magnify(webView, NSEventPhaseChanged, 0.025);
+    auto beforeGestureEnd { findOverlayStatistics(webView) };
+    EXPECT_EQ(beforeGestureEnd.rasterCount, atGestureBegin.rasterCount);
+    magnify(webView, NSEventPhaseEnded, 0);
+
+    CGFloat magnification { 0 };
+    CGFloat previousMagnification { -1 };
+    EXPECT_TRUE(Util::waitFor([&] {
+        [webView waitForNextPresentationUpdate];
+        previousMagnification = std::exchange(magnification, [webView magnification]);
+        return magnification == previousMagnification;
+    }));
+    EXPECT_GT(magnification, 1.5);
+    CGFloat contentsScale { deviceScale * magnification };
+    EXPECT_TRUE(waitForFindOverlayLayer(webView, [&](auto& layer) {
+        auto scales { distinctTileContentsScales(layer) };
+        return scales.size() == 1 && std::abs(scales[0] - contentsScale) < 0.01;
+    }));
+    [webView waitForNextPresentationUpdate];
+    auto afterGesture { findOverlayStatistics(webView) };
+    EXPECT_NEAR(afterGesture.rasterScale, contentsScale, 0.01);
+    EXPECT_GT(afterGesture.paintedTiles, 0u);
+    // A tile can be painted more than once after the gesture.
+    EXPECT_GE(afterGesture.rasterCount - beforeGestureEnd.rasterCount, afterGesture.paintedTiles);
+}
+
 TEST_P(FindOverlay, HideDropsPendingRasters)
 {
     FindTestPage page { FindTestFixtures::singleFrame(gridPageMarkup({ { .columns = 65, .rows = 140 } })), GetParam(), findOverlayConfiguration() };
@@ -1675,6 +2009,58 @@ TEST_P(FindOverlay, HideDropsPendingRasters)
         [webView waitForNextPresentationUpdate];
     expectNoTiles();
     EXPECT_TRUE(findOverlayLayerStates(webView).isEmpty());
+}
+
+void FindOverlay::checkScrollBeforeNewScaleIsShownSwapsInNewScale(ScaleChange scaleChange)
+{
+    loadPage(FindTestFixtures::singleFrame(gridPageMarkup({ { .columns = 60, .rows = 50 } }, "<div style='position: absolute; top: 0; width: 1px; height: 6000px'></div>"_s)), findOverlayConfiguration());
+    CGFloat deviceScale { scaleChange == ScaleChange::DeviceScale ? 1. : 2. };
+    [webView _setOverrideDeviceScaleFactor:deviceScale];
+    [webView setAllowsMagnification:YES];
+    [webView waitForNextPresentationUpdate];
+
+    [webView _findString:@"q" options:overlayFindOptions maxCount:everyMatch];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    EXPECT_NEAR(settledFindOverlayStatistics(webView).rasterScale, deviceScale, 0.01);
+
+    // Release only the first rasters at the new scale so that the old tiles stay on screen.
+    [webView _setFindOverlayHoldsRasterResultsForTesting:YES];
+    CGFloat newScale { 2 };
+    if (scaleChange == ScaleChange::DeviceScale)
+        [webView _setOverrideDeviceScaleFactor:newScale];
+    else {
+        [webView setMagnification:1.5 centeredAtPoint:CGPointZero];
+        newScale = deviceScale * 1.5;
+    }
+    [webView waitForNextPresentationUpdate];
+    static constexpr uint64_t maximumRasterJobsInFlight { 2 };
+    auto waitForHeldRasterResults { [this] {
+        uint64_t heldRasterResults { 0 };
+        EXPECT_TRUE(Util::waitFor([&] {
+            heldRasterResults = findOverlayStatistics(webView).heldRasterResults;
+            return heldRasterResults > 0;
+        }));
+        EXPECT_EQ(heldRasterResults, maximumRasterJobsInFlight);
+    } };
+    waitForHeldRasterResults();
+    [webView _setFindOverlayHoldsRasterResultsForTesting:NO];
+    [webView _setFindOverlayHoldsRasterResultsForTesting:YES];
+    waitForHeldRasterResults();
+
+    [webView objectByEvaluatingJavaScript:@"scrollTo(0, 4000); true"];
+    [webView waitForNextPresentationUpdate];
+    [webView _setFindOverlayHoldsRasterResultsForTesting:NO];
+    EXPECT_NEAR(settledFindOverlayStatistics(webView).rasterScale, newScale, 0.01);
+}
+
+TEST_P(FindOverlay, ScrollBeforeNewDeviceScaleIsShownSwapsInNewScale)
+{
+    checkScrollBeforeNewScaleIsShownSwapsInNewScale(ScaleChange::DeviceScale);
+}
+
+TEST_P(FindOverlay, ScrollBeforeNewMagnificationIsShownSwapsInNewScale)
+{
+    checkScrollBeforeNewScaleIsShownSwapsInNewScale(ScaleChange::Magnification);
 }
 
 // Matches straddle each tile seam at device scales 1 and 2, magnifications 1 and 2, and the web process's 512 point tiles.
