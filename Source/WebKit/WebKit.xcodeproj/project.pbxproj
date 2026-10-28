@@ -7085,6 +7085,8 @@
 		6C34CFE92ECBCF1C00DB2185 /* RemoteLayerTreeCommitBundle.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RemoteLayerTreeCommitBundle.mm; sourceTree = "<group>"; };
 		6C838E393076DC0E0004DEA2 /* FindOverlayPainter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FindOverlayPainter.h; sourceTree = "<group>"; };
 		6C838E3A3076DC170004DEA2 /* FindOverlayPainter.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FindOverlayPainter.cpp; sourceTree = "<group>"; };
+		6CAF9F03307CAC6F00B15B7B /* RemoteLayerTreeFindOverlay.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteLayerTreeFindOverlay.h; sourceTree = "<group>"; };
+		6CAF9F05307CADC900B15B7B /* RemoteLayerTreeFindOverlay.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RemoteLayerTreeFindOverlay.mm; sourceTree = "<group>"; };
 		6D77DBC22D80D3D6008ED0DD /* ScreenTimeWebsiteDataSupport.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScreenTimeWebsiteDataSupport.h; sourceTree = "<group>"; };
 		6D77DBC32D80D3EC008ED0DD /* ScreenTimeWebsiteDataSupport.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = ScreenTimeWebsiteDataSupport.mm; sourceTree = "<group>"; };
 		6D8A91A511F0EFD100DD01FE /* com.apple.WebProcess.sb.in */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = com.apple.WebProcess.sb.in; path = WebProcess/com.apple.WebProcess.sb.in; sourceTree = "<group>"; };
@@ -18019,6 +18021,8 @@
 				0F2E0DF828F0D04D006B9079 /* RemoteLayerTreeDrawingAreaProxyMac.mm */,
 				0F25C4A029A5DF8E00D2CF5A /* RemoteLayerTreeEventDispatcher.h */,
 				0F25C49F29A5DF8E00D2CF5A /* RemoteLayerTreeEventDispatcher.mm */,
+				6CAF9F03307CAC6F00B15B7B /* RemoteLayerTreeFindOverlay.h */,
+				6CAF9F05307CADC900B15B7B /* RemoteLayerTreeFindOverlay.mm */,
 				0F2E0DF728F0CD35006B9079 /* RemoteScrollingCoordinatorProxyMac.h */,
 				0F2E0DF628F0CD35006B9079 /* RemoteScrollingCoordinatorProxyMac.mm */,
 				0FF7CE8A2901FDAC00EA62D6 /* RemoteScrollingTreeMac.h */,

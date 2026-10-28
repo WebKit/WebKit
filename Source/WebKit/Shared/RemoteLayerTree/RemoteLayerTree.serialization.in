@@ -287,6 +287,9 @@ using WebKit::PageData::TransactionCallbackID = IPC::AsyncReplyID;
     Markable<WebCore::PlatformLayerIdentifier> pageScalingLayerID;
     Markable<WebCore::PlatformLayerIdentifier> scrolledContentsLayerID;
     Markable<WebCore::PlatformLayerIdentifier> mainFrameClipLayerID;
+    bool usesUIProcessFindOverlay;
+    Markable<WebCore::PlatformLayerIdentifier> findOverlayRootContentsLayerID;
+    Markable<WebCore::PlatformLayerIdentifier> documentOverlayRootLayerID;
 #endif
 
     double pageScaleFactor;

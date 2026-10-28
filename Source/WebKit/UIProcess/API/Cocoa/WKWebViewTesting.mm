@@ -818,6 +818,50 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
     return 0;
 }
 
+- (void)_findOverlayStatisticsForTesting:(void (^)(NSDictionary<NSString *, NSNumber *> *))completionHandler
+{
+#if PLATFORM(MAC)
+    if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxyMac>(_page->drawingArea())) {
+        drawingArea->findOverlayStatisticsForTesting([completionHandler = makeBlockPtr(completionHandler)](auto&& statistics) {
+            completionHandler(@{
+                @"tileLayers": @(statistics.tileLayers),
+                @"paintedTiles": @(statistics.paintedTiles),
+                @"dimLayers": @(statistics.dimLayers),
+                @"backingBytes": @(statistics.backingBytes),
+                @"rasterCount": @(statistics.rasterCount),
+                @"mappingPasses": @(statistics.mappingPasses),
+                @"skippedUpdates": @(statistics.skippedUpdates),
+                @"layerQueriesUnderLock": @(statistics.layerQueriesUnderLock),
+                @"rasterScale": @(statistics.rasterScale),
+                @"droppedRasterResults": @(statistics.droppedRasterResults),
+            });
+        });
+        return;
+    }
+#endif
+    completionHandler(@{ });
+}
+
+- (void)_setFindOverlayHoldsRasterResultsForTesting:(BOOL)holdsRasterResults
+{
+#if PLATFORM(MAC)
+    if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxyMac>(_page->drawingArea()))
+        drawingArea->setFindOverlayHoldsRasterResultsForTesting(holdsRasterResults);
+#endif
+}
+
+- (NSArray<NSValue *> *)_findOverlayHoleRectsForTesting
+{
+    RetainPtr result { adoptNS([[NSMutableArray alloc] init]) };
+#if PLATFORM(MAC)
+    if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxyMac>(_page->drawingArea())) {
+        for (auto& rect : drawingArea->findOverlayHoleRectsForTesting())
+            [result addObject:[NSValue valueWithRect:rect]];
+    }
+#endif
+    return result.autorelease();
+}
+
 - (NSDictionary<NSNumber *, NSDictionary<NSString *, id> *> *)_findMatchRectsByFrameForTesting
 {
     RetainPtr result { adoptNS([[NSMutableDictionary alloc] init]) };

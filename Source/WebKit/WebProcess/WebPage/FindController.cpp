@@ -456,13 +456,25 @@ void FindController::updateFindUIAfterFindingAllMatches(bool found, const String
         updateFindIndicatorIfNeeded(found, options, shouldShowOverlay);
 }
 
+bool FindController::usesUIProcessFindOverlay() const
+{
+    RefPtr webPage { m_webPage };
+    RefPtr drawingArea { webPage ? webPage->drawingArea() : nullptr };
+    return drawingArea && drawingArea->usesUIProcessFindOverlay();
+}
+
+bool FindController::findOverlayIsActive() const
+{
+    return m_findPageOverlay || (m_lastFindDidRequestOverlay && usesUIProcessFindOverlay());
+}
+
 void FindController::updateFindPageOverlay(bool shouldShowOverlay)
 {
 #if PLATFORM(MAC)
     m_matchRectsNeedUpdate = true;
 #endif
 
-    if (!shouldShowOverlay) {
+    if (!shouldShowOverlay || usesUIProcessFindOverlay()) {
         if (RefPtr findPageOverlay = m_findPageOverlay.get())
             m_webPage->corePage()->pageOverlayController().uninstallPageOverlay(*findPageOverlay, PageOverlay::FadeMode::Fade);
         return;
@@ -800,7 +812,7 @@ void FindController::indicateFindMatch(uint32_t matchIndex)
     if (std::optional<SimpleRange> range = selectedFrame->selection().selection().range())
         addMarker(*range, DocumentMarkerType::ActiveTextMatch);
 
-    m_findIndicator->update(selectedFrame, !!m_findPageOverlay);
+    m_findIndicator->update(selectedFrame, findOverlayIsActive());
 }
 
 void FindController::hideFindUI()
@@ -956,11 +968,7 @@ void FindController::didInvalidateFindRects()
 
 bool FindController::shouldSendMatchRects() const
 {
-    if (!m_lastFindDidRequestOverlay)
-        return false;
-    RefPtr webPage { m_webPage };
-    RefPtr drawingArea { webPage ? webPage->drawingArea() : nullptr };
-    return drawingArea && drawingArea->usesUIProcessFindOverlay();
+    return m_lastFindDidRequestOverlay && usesUIProcessFindOverlay();
 }
 
 // Converted like the subframe match rects in matchRectsInRootContentsLayer(), so layout rounds both the same way.
@@ -1035,24 +1043,6 @@ static Vector<FloatRect> matchRectsInRootContentsLayer(LocalFrame& rootFrame)
     return matchRects;
 }
 
-static void removeMatchRectsFarthestFrom(const FloatRect& visibleRect, Vector<FloatRect>& matchRects, size_t maximumCount)
-{
-    auto distanceToVisibleRect { [&visibleRect](const FloatRect& rect) {
-        float horizontalDistance { std::max({ visibleRect.x() - rect.maxX(), rect.x() - visibleRect.maxX(), 0.f }) };
-        float verticalDistance { std::max({ visibleRect.y() - rect.maxY(), rect.y() - visibleRect.maxY(), 0.f }) };
-        return horizontalDistance * horizontalDistance + verticalDistance * verticalDistance;
-    } };
-    Vector<std::pair<float, size_t>> distancesAndIndices { matchRects.size(), [&](size_t index) {
-        return std::pair { distanceToVisibleRect(matchRects[index]), index };
-    } };
-    std::ranges::sort(distancesAndIndices);
-    distancesAndIndices.shrink(maximumCount);
-    std::ranges::sort(distancesAndIndices, { }, &std::pair<float, size_t>::second);
-    matchRects = distancesAndIndices.map([&](const auto& distanceAndIndex) {
-        return matchRects[distanceAndIndex.second];
-    });
-}
-
 void FindController::updateMatchRectsIfNeeded()
 {
     bool shouldSend { shouldSendMatchRects() };
@@ -1099,7 +1089,7 @@ void FindController::updateMatchRectsIfNeeded()
             visibleContentRectUsedForTruncation = rootView->visibleContentRect();
             FloatRect visibleRect { *visibleContentRectUsedForTruncation };
             visibleRect.moveBy(rootView->scrollOrigin());
-            removeMatchRectsFarthestFrom(visibleRect, rects, maximumMatchRectCount);
+            RemoteLayerTreeTransaction::FindOverlayData::removeMatchRectsFarthestFrom(visibleRect, rects);
         }
         if (rects != rootMatchRects.rects) {
             rootMatchRects.rects = WTF::move(rects);

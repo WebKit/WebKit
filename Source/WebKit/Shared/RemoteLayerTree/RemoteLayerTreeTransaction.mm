@@ -90,6 +90,27 @@ void RemoteLayerTreeTransaction::setLayerIDsWithNewlyUnreachableBackingStore(Vec
     m_layerIDsWithNewlyUnreachableBackingStore = WTF::move(layerIDsWithNewlyUnreachableBackingStore);
 }
 
+void RemoteLayerTreeTransaction::FindOverlayData::removeMatchRectsFarthestFrom(const WebCore::FloatRect& visibleRect, Vector<WebCore::FloatRect>& matchRects)
+{
+    if (matchRects.size() <= maximumMatchRectCount)
+        return;
+
+    auto distanceToVisibleRect { [&visibleRect](const WebCore::FloatRect& rect) {
+        float horizontalDistance { std::max({ visibleRect.x() - rect.maxX(), rect.x() - visibleRect.maxX(), 0.f }) };
+        float verticalDistance { std::max({ visibleRect.y() - rect.maxY(), rect.y() - visibleRect.maxY(), 0.f }) };
+        return horizontalDistance * horizontalDistance + verticalDistance * verticalDistance;
+    } };
+    Vector<std::pair<float, size_t>> distancesAndIndices { matchRects.size(), [&](size_t index) {
+        return std::pair { distanceToVisibleRect(matchRects[index]), index };
+    } };
+    std::ranges::sort(distancesAndIndices);
+    distancesAndIndices.shrink(maximumMatchRectCount);
+    std::ranges::sort(distancesAndIndices, { }, &std::pair<float, size_t>::second);
+    matchRects = distancesAndIndices.map([&](const auto& distanceAndIndex) {
+        return matchRects[distanceAndIndex.second];
+    });
+}
+
 #if !defined(NDEBUG) || !LOG_DISABLED
 
 static void dumpChangedLayers(TextStream& ts, const LayerPropertiesMap& changedLayerProperties)

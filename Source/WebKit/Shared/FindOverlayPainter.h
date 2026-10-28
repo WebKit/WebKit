@@ -36,6 +36,7 @@ class IntRect;
 namespace WebKit {
 
 WebCore::IntRect findOverlayMatchSearchRect(WebCore::IntRect paintRect);
+WebCore::FloatRect findOverlayMatchDecorationRect(WebCore::FloatRect matchRect);
 void paintFindOverlay(WebCore::GraphicsContext&, const WebCore::FloatRect& paintRect, const Vector<WebCore::FloatRect>& matchRects);
 
 } // namespace WebKit

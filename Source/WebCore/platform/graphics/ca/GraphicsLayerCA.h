@@ -241,6 +241,8 @@ public:
 
     constexpr static CompositingCoordinatesOrientation defaultContentsOrientation = CompositingCoordinatesOrientation::TopDown;
 
+    WEBCORE_EXPORT static bool sizeRequiresTiledLayer(const FloatSize&, float pageScaleFactor);
+
     WEBCORE_EXPORT RefPtr<GraphicsLayerAsyncContentsDisplayDelegate> createAsyncContentsDisplayDelegate(GraphicsLayerAsyncContentsDisplayDelegate*) override;
 
     WEBCORE_EXPORT void markFrontBufferVolatileForTesting() override;

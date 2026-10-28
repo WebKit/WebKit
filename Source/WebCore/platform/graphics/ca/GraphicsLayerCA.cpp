@@ -5130,6 +5130,16 @@ void GraphicsLayerCA::setCustomAppearance(CustomAppearance customAppearance)
     noteLayerPropertyChanged(CustomAppearanceChanged);
 }
 
+bool GraphicsLayerCA::sizeRequiresTiledLayer(const FloatSize& size, float pageScaleFactor)
+{
+#if PLATFORM(IOS_FAMILY)
+    int maxPixelDimension { systemMemoryLevel() < cMemoryLevelToUseSmallerPixelDimension ? cMaxPixelDimensionLowMemory : cMaxPixelDimension };
+#else
+    int maxPixelDimension { cMaxPixelDimension };
+#endif
+    return size.width() * pageScaleFactor > maxPixelDimension || size.height() * pageScaleFactor > maxPixelDimension;
+}
+
 bool GraphicsLayerCA::requiresTiledLayer(float pageScaleFactor) const
 {
     if (isTiledBackingLayer())
@@ -5139,12 +5149,7 @@ bool GraphicsLayerCA::requiresTiledLayer(float pageScaleFactor) const
         return false;
 
     // FIXME: catch zero-size height or width here (or earlier)?
-#if PLATFORM(IOS_FAMILY)
-    int maxPixelDimension = systemMemoryLevel() < cMemoryLevelToUseSmallerPixelDimension ? cMaxPixelDimensionLowMemory : cMaxPixelDimension;
-    return m_size.width() * pageScaleFactor > maxPixelDimension || m_size.height() * pageScaleFactor > maxPixelDimension;
-#else
-    return m_size.width() * pageScaleFactor > cMaxPixelDimension || m_size.height() * pageScaleFactor > cMaxPixelDimension;
-#endif
+    return sizeRequiresTiledLayer(m_size, pageScaleFactor);
 }
 
 void GraphicsLayerCA::setTileCoverage(TileCoverage coverage)

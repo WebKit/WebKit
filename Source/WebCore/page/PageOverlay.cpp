@@ -39,7 +39,6 @@
 
 namespace WebCore {
 
-static const Seconds fadeAnimationDuration { 200_ms };
 static const double fadeAnimationFrameRate = 30;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(PageOverlay);
@@ -58,7 +57,6 @@ Ref<PageOverlay> PageOverlay::create(PageOverlayClient& client, OverlayType over
 PageOverlay::PageOverlay(PageOverlayClient& client, OverlayType overlayType, AlwaysTileOverlayLayer alwaysTileOverlayLayer)
     : m_client(client)
     , m_fadeAnimationTimer(*this, &PageOverlay::fadeAnimationTimerFired)
-    , m_fadeAnimationDuration(fadeAnimationDuration)
     , m_needsSynchronousScrolling(overlayType == OverlayType::View)
     , m_overlayType(overlayType)
     , m_alwaysTileOverlayLayer(alwaysTileOverlayLayer)
@@ -306,7 +304,7 @@ void PageOverlay::fadeAnimationTimerFired()
     auto controller = this->controller();
     ASSERT(controller);
 
-    float animationProgress = (WallTime::now() - m_fadeAnimationStartTime) / m_fadeAnimationDuration;
+    float animationProgress = (WallTime::now() - m_fadeAnimationStartTime) / fadeAnimationDuration();
 
     if (animationProgress >= 1.0)
         animationProgress = 1.0;
