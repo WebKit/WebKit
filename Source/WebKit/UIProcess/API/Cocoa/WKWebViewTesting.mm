@@ -834,6 +834,7 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
                 @"layerQueriesUnderLock": @(statistics.layerQueriesUnderLock),
                 @"rasterScale": @(statistics.rasterScale),
                 @"droppedRasterResults": @(statistics.droppedRasterResults),
+                @"heldRasterResults": @(statistics.heldRasterResults),
             });
         });
         return;

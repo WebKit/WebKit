@@ -65,6 +65,8 @@ public:
     // The zoom override currently installed on the scrolled-contents layer, empty when there is none
     String delegatedZoomOverrideAsTextForTesting() const;
 
+    bool isChangingPageScale() const { return m_transientZoomScale || m_delegatedZoomCommittedScale; }
+
     void findOverlayStatisticsForTesting(CompletionHandler<void(RemoteLayerTreeFindOverlay::Statistics&&)>&&);
     Vector<WebCore::FloatRect> findOverlayHoleRectsForTesting() const;
     void setFindOverlayHoldsRasterResultsForTesting(bool);
@@ -150,6 +152,7 @@ private:
 
     void viewIsBecomingVisible() final;
     void viewIsBecomingInvisible() final;
+    void didHideContentUntilUpdate() final;
 
     void showFindOverlay() final;
     void hideFindOverlay() final;

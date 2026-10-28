@@ -34,6 +34,7 @@
 #include <wtf/CompletionHandler.h>
 #include <wtf/Markable.h>
 #include <wtf/MonotonicObjectIdentifier.h>
+#include <wtf/ObjectIdentifier.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/RunLoop.h>
 #include <wtf/TZoneMalloc.h>
@@ -51,10 +52,12 @@ struct FindOverlayRasterResult;
 struct FindOverlayRootSnapshot;
 struct FindOverlaySurface;
 struct FindOverlayTilePlane;
+struct FindOverlayTilePlaneIdentifierType;
 struct FindOverlayUpdateInputs;
 class RemoteLayerTreeDrawingAreaProxyMac;
 
 using FindOverlayRasterGeneration = MonotonicObjectIdentifier<FindOverlayRasterGenerationType>;
+using FindOverlayTilePlaneIdentifier = ObjectIdentifier<FindOverlayTilePlaneIdentifierType>;
 
 class RemoteLayerTreeFindOverlay final : public CanMakeWeakPtr<RemoteLayerTreeFindOverlay>, public CanMakeCheckedPtr<RemoteLayerTreeFindOverlay> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeFindOverlay);
@@ -71,6 +74,7 @@ public:
     void hide();
 
     void setNeedsUpdate();
+    void visibilityDidChange();
     void fadeOutAnimationDidStop(bool finished);
 
     struct Statistics {
@@ -84,6 +88,7 @@ public:
         uint64_t layerQueriesUnderLock { 0 };
         float rasterScale { 0 };
         uint64_t droppedRasterResults { 0 };
+        uint64_t heldRasterResults { 0 };
     };
     void statisticsForTesting(CompletionHandler<void(Statistics&&)>&&);
     Vector<WebCore::FloatRect> holeRectsForTesting() const;
@@ -104,16 +109,23 @@ private:
     void updateMainPlane(FindOverlayUpdateInputs&);
     void updateTilePlane(FindOverlayTilePlane&, const FindOverlayUpdateInputs&, Vector<WebCore::FloatRect>&& matchRects);
     void updateTileLayer(FindOverlayTilePlane&, const WebCore::IntPoint& tileIndex);
+    FindOverlayTilePlane* planeWithIdentifier(FindOverlayTilePlaneIdentifier);
     bool tileWaitsForRaster(const FindOverlayTilePlane&, const WebCore::IntPoint& tileIndex) const;
     bool tileNeedsRaster(const FindOverlayTilePlane&, const WebCore::IntPoint& tileIndex) const;
+    bool canStartRaster(const FindOverlayTilePlane&, const WebCore::IntPoint& tileIndex) const;
     void scheduleRasters();
     bool hasVisibleTileWaitingForRaster() const;
     void didRasterizeTile(FindOverlayRasterResult&&);
     void setNeedsRasterResultsUpdate();
     void updateRasterResults();
     void applyRasterResults();
+    void swapInIncomingMainPlaneIfReady();
+    void updateTileSurfaceVolatility();
+    void setTileSurfacesVolatile(bool);
     void removeTiles();
     void updateDimLayers();
+    uint64_t budgetBytes() const;
+    uint64_t budgetBytes(const FindOverlayTilePlane&) const;
     bool isIdleForTesting() const;
     void callStatisticsCompletionHandlersIfIdle();
 
@@ -124,6 +136,7 @@ private:
     std::unique_ptr<FindOverlaySurface> m_dimSurface;
     Vector<RetainPtr<CALayer>> m_dimLayers;
     std::unique_ptr<FindOverlayTilePlane> m_mainPlane;
+    std::unique_ptr<FindOverlayTilePlane> m_incomingMainPlane;
     RunLoop::Timer m_rasterResultsTimer;
     std::unique_ptr<FindOverlayUpdateInputs> m_lastUpdateInputs;
     FindOverlayRasterGeneration m_rasterGeneration;
@@ -132,6 +145,7 @@ private:
     bool m_holdsRasterResultsForTesting { false };
     bool m_hasScheduledRasterResultsUpdate { false };
     bool m_isPaintingDimSurface { false };
+    bool m_tileSurfacesAreVolatile { false };
     Statistics m_statistics;
     mutable uint64_t m_layerQueriesUnderLock { 0 };
     Vector<CompletionHandler<void(Statistics&&)>> m_statisticsCompletionHandlers;
