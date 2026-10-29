@@ -1,0 +1,8 @@
+This test ensures we don't crash when collecting an ARIA grid's visible cells causes the grid's accessibility children to be cleared while its rows are being iterated.
+
+PASS: No crash.
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

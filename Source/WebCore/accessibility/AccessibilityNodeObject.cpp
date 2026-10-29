@@ -2127,7 +2127,12 @@ AXCoreObject::AccessibilityChildrenVector AccessibilityNodeObject::cells()
     // row * columns may not be exactly correct when considering things
     // like rowspan / colspan, but it should be close enough.
     cells.reserveInitialCapacity(rareData->rowCount() * rareData->columnCount());
+#ifdef RC_REMOVE_SEC_ACCEL_4
     for (const auto& row : rareData->tableRows())
+#else
+    auto tableRows = rareData->tableRows();
+    for (const auto& row : tableRows)
+#endif // RC_REMOVE_SEC_ACCEL_4
         cells.appendVector(row->unignoredChildren());
     return cells;
 }
@@ -2186,9 +2191,19 @@ void AccessibilityNodeObject::updateRowDescendantRoles()
     if (!rareData)
         return;
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     for (const auto& row : rareData->tableRows()) {
+#else
+    auto tableRows = rareData->tableRows();
+    for (const auto& row : tableRows) {
+#endif // RC_REMOVE_SEC_ACCEL_4
         downcast<AccessibilityObject>(row.get()).updateRole();
+#ifdef RC_REMOVE_SEC_ACCEL_4
         for (const auto& cell : row->unignoredChildren())
+#else
+        auto rowChildren = row->unignoredChildren();
+        for (const auto& cell : rowChildren)
+#endif // RC_REMOVE_SEC_ACCEL_4
             downcast<AccessibilityObject>(cell.get()).updateRole();
     }
 }
