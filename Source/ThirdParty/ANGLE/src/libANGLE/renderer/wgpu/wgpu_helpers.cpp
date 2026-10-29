@@ -960,6 +960,7 @@ angle::Result BufferHelper::readDataImmediate(ContextWgpu *context,
         ANGLE_TRY(unmap());
     }
 
+    // The copy starts at the offset rounded down to the copy alignment.
     size_t safeCopyOffset   = rx::roundDownPow2(offset, webgpu::kBufferCopyToBufferAlignment);
     size_t offsetAdjustment = offset - safeCopyOffset;
     size_t copySize = roundUpPow2(size + offsetAdjustment, webgpu::kBufferCopyToBufferAlignment);
