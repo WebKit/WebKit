@@ -392,6 +392,10 @@ static constexpr Quirk fullTable[] = {
     { .match = QuirkURLMatch::embeddedDocument(URLMatch::anyTopLevelDomain("google"_s).when(pathStartsWith("/maps/embed"_s))),
         .behaviors = { needsGoogleMapsEmbedManipulationSurfaceQuirk } },
 
+    // gemini.google.com rdar://190477522
+    { .match = URLMatch::host("gemini.google.com"_s),
+        .behaviors = { shouldIgnoreViewportInteractiveWidgetQuirk } },
+
     { .match = URLMatch::host("docs.google.com"_s),
         .behaviors = {
             inputMethodUsesCorrectKeyEventOrder,

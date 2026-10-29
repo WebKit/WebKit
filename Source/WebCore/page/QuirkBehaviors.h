@@ -306,6 +306,7 @@ enum class QuirkBehaviorID {
     ShouldIgnoreTextAutoSizingQuirk,
     ShouldIgnoreViewportArgumentsToAvoidExcessiveZoomQuirk,
     ShouldIgnoreViewportArgumentsToAvoidEnlargedViewQuirk,
+    ShouldIgnoreViewportInteractiveWidgetQuirk,
     ShouldUseDynamicViewportUnitsAsDefaultQuirk,
     ShouldLayOutAtMinimumWindowWidthWhenIgnoringScalingConstraintsQuirk,
     ShouldNavigatorPluginsBeEmpty,
@@ -506,6 +507,7 @@ inline constexpr QuirkBehavior shouldIgnorePlaysInlineRequirementQuirk { WebCore
 inline constexpr QuirkBehavior shouldIgnoreTextAutoSizingQuirk { WebCore::QuirkBehaviorID::ShouldIgnoreTextAutoSizingQuirk, BuildCondition::always };
 inline constexpr QuirkBehavior shouldIgnoreViewportArgumentsToAvoidExcessiveZoomQuirk { WebCore::QuirkBehaviorID::ShouldIgnoreViewportArgumentsToAvoidExcessiveZoomQuirk, BuildCondition::metaViewport };
 inline constexpr QuirkBehavior shouldIgnoreViewportArgumentsToAvoidEnlargedViewQuirk { WebCore::QuirkBehaviorID::ShouldIgnoreViewportArgumentsToAvoidEnlargedViewQuirk, BuildCondition::metaViewport };
+inline constexpr QuirkBehavior shouldIgnoreViewportInteractiveWidgetQuirk { WebCore::QuirkBehaviorID::ShouldIgnoreViewportInteractiveWidgetQuirk, BuildCondition::metaViewport };
 inline constexpr QuirkBehavior shouldUseDynamicViewportUnitsAsDefaultQuirk { WebCore::QuirkBehaviorID::ShouldUseDynamicViewportUnitsAsDefaultQuirk, BuildCondition::metaViewport };
 inline constexpr QuirkBehavior shouldLayOutAtMinimumWindowWidthWhenIgnoringScalingConstraintsQuirk { WebCore::QuirkBehaviorID::ShouldLayOutAtMinimumWindowWidthWhenIgnoringScalingConstraintsQuirk, BuildCondition::always };
 inline constexpr QuirkBehavior shouldNavigatorPluginsBeEmpty { WebCore::QuirkBehaviorID::ShouldNavigatorPluginsBeEmpty, BuildCondition::iOSFamily };

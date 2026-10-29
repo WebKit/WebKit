@@ -899,6 +899,13 @@ bool Quirks::shouldIgnoreViewportArgumentsToAvoidEnlargedView() const
     return m_quirksData.isBehaviorEnabled(QuirkBehaviors::shouldIgnoreViewportArgumentsToAvoidEnlargedViewQuirk);
 }
 
+// gemini.google.com rdar://190477522
+bool Quirks::shouldIgnoreViewportInteractiveWidget() const
+{
+    QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(false);
+    return m_quirksData.isBehaviorEnabled(QuirkBehaviors::shouldIgnoreViewportInteractiveWidgetQuirk);
+}
+
 // slack.com rdar://171190689
 bool Quirks::shouldUseDynamicViewportUnitsAsDefault() const
 {
