@@ -159,6 +159,7 @@ private:
 
     struct RootMatchRects {
         Vector<WebCore::FloatRect> rects;
+        Vector<std::pair<WebCore::FrameIdentifier, WebCore::IntPoint>> remoteChildOrigins;
         Vector<MatchRectsFrameState> frameStatesUsedForRects;
         std::optional<WebCore::IntRect> visibleContentRectUsedForTruncation;
         Markable<WebCore::PlatformLayerIdentifier> rootContentsLayerIDWithSentRects;
@@ -168,6 +169,7 @@ private:
     bool shouldSendMatchRects() const;
     bool findOverlayIsActiveInUIProcess() const;
     void clearMatchRects();
+    void scheduleMatchRectsUpdateForRemoteChildFrames();
     static Vector<MatchRectsFrameState> matchRectsFrameStates(WebCore::LocalFrame& rootFrame);
 #endif
 

@@ -53,6 +53,7 @@
 #import <pal/spi/mac/NSScrollerImpSPI.h>
 #import <wtf/ApproximateTime.h>
 #import <wtf/BlockObjCExceptions.h>
+#import <wtf/Borrow.h>
 #import <wtf/SetForScope.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
@@ -240,7 +241,17 @@ static RefPtr<WebFrameProxy> storeFindOverlayData(IPC::Connection& connection, W
     matchRects.removeAllMatching([](auto& rect) {
         return !std::isfinite(rect.x()) || !std::isfinite(rect.y()) || !std::isfinite(rect.width()) || !std::isfinite(rect.height());
     });
-    rootFrame->setFindOverlayData(data.rootContentsLayerID, WTF::move(matchRects));
+
+    // A child frame can move to another process while a commit is in flight, so skip frames that are no longer remote children of this root.
+    HashMap<FrameIdentifier, IntPoint> remoteChildOrigins;
+    for (auto& [childFrameID, origin] : borrow(data.remoteChildOrigins)) {
+        RefPtr childFrame { WebFrameProxy::webFrame(childFrameID) };
+        RefPtr parentFrame { childFrame ? childFrame->parentFrame() : nullptr };
+        if (parentFrame && &childFrame->process() != &parentFrame->process() && parentFrame->rootFrame().ptr() == rootFrame)
+            remoteChildOrigins.add(childFrameID, origin);
+    }
+
+    rootFrame->setFindOverlayData({ data.rootContentsLayerID, WTF::move(matchRects), WTF::move(remoteChildOrigins) });
     return rootFrame;
 }
 

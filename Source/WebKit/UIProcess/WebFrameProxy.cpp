@@ -862,14 +862,13 @@ void WebFrameProxy::setProcess(FrameProcess& process)
 }
 
 #if PLATFORM(MAC)
-void WebFrameProxy::setFindOverlayData(WebCore::PlatformLayerIdentifier rootContentsLayerID, Vector<WebCore::FloatRect>&& matchRects)
+void WebFrameProxy::setFindOverlayData(FindOverlayData&& data)
 {
     ++m_receivedFindOverlayDataCount;
-    if (matchRects.isEmpty()) {
+    if (data.matchRects.isEmpty() && data.remoteChildOrigins.isEmpty()) {
         clearFindOverlayData();
         return;
     }
-    FindOverlayData data { rootContentsLayerID, WTF::move(matchRects) };
     if (m_findOverlayData == data)
         return;
     m_findOverlayData = WTF::move(data);
@@ -882,6 +881,18 @@ void WebFrameProxy::clearFindOverlayData()
         return;
     m_findOverlayData = std::nullopt;
     m_findOverlayDataGeneration.increment();
+}
+
+void WebFrameProxy::clearFindOverlayMatchRects()
+{
+    if (!m_findOverlayData || m_findOverlayData->matchRects.isEmpty())
+        return;
+    m_findOverlayDataGeneration.increment();
+    if (m_findOverlayData->remoteChildOrigins.isEmpty()) {
+        m_findOverlayData = std::nullopt;
+        return;
+    }
+    m_findOverlayData->matchRects = { };
 }
 #endif
 

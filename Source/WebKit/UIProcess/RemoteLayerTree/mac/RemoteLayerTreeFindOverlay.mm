@@ -45,6 +45,7 @@
 #import <WebCore/IOSurface.h>
 #import <WebCore/ImageBufferBackend.h>
 #import <WebCore/IntPointHash.h>
+#import <WebCore/LayoutRect.h>
 #import <WebCore/PageOverlay.h>
 #import <WebCore/PathUtilities.h>
 #import <WebCore/TileController.h>
@@ -118,6 +119,38 @@ static float distanceSquared(const FloatRect& rect, const FloatRect& visibleRect
     float horizontalDistance { std::max({ visibleRect.x() - rect.maxX(), rect.x() - visibleRect.maxX(), 0.f }) };
     float verticalDistance { std::max({ visibleRect.y() - rect.maxY(), rect.y() - visibleRect.maxY(), 0.f }) };
     return horizontalDistance * horizontalDistance + verticalDistance * verticalDistance;
+}
+
+static bool hasMatchRects(const WebFrameProxy& frame)
+{
+    auto& findOverlayData { frame.findOverlayData() };
+    return findOverlayData && !findOverlayData->matchRects.isEmpty();
+}
+
+// An absolute tolerance because areEssentiallyEqual() is relative and so never treats a value near 0 as 0.
+static bool areNearlyEqual(FloatPoint a, FloatPoint b)
+{
+    constexpr float tolerance { 1.f / 1024 };
+    return std::abs(a.x() - b.x()) <= tolerance && std::abs(a.y() - b.y()) <= tolerance;
+}
+
+static std::optional<FloatPoint> originIfOnlyTranslated(CALayer *layer, CALayer *containerLayer)
+{
+    CGPoint origin { [containerLayer convertPoint:CGPointZero fromLayer:layer] };
+    CGPoint xUnit { [containerLayer convertPoint:CGPointMake(1, 0) fromLayer:layer] };
+    CGPoint yUnit { [containerLayer convertPoint:CGPointMake(0, 1) fromLayer:layer] };
+    if (!areNearlyEqual(FloatPoint(xUnit.x - origin.x, xUnit.y - origin.y), { 1, 0 }) || !areNearlyEqual(FloatPoint(yUnit.x - origin.x, yUnit.y - origin.y), { 0, 1 }))
+        return std::nullopt;
+    return FloatPoint { origin };
+}
+
+static bool isDescendantOrSelf(CALayer *layer, CALayer *ancestor)
+{
+    for (; layer; layer = [layer superlayer]) {
+        if (layer == ancestor)
+            return true;
+    }
+    return false;
 }
 
 static size_t allocationBytes(const IntSize& sizeInDevicePixels)
@@ -418,6 +451,7 @@ struct FindOverlayRootSnapshot {
     FindOverlayDataGeneration generation;
     bool isMainFrameRoot { false };
     std::optional<AffineTransform> transformToContainer;
+    std::optional<FloatSize> originCorrection;
     std::optional<FloatRect> clipRect;
     Vector<FloatRect> rectsMappedUnderLock;
 
@@ -664,9 +698,9 @@ void RemoteLayerTreeFindOverlay::clearMatchRectsInProcess(ProcessIdentifier proc
     RefPtr page { m_drawingArea->page() };
     bool didClearMatchRects { false };
     for (RefPtr frame = page ? page->mainFrame() : nullptr; frame; frame = frame->traverseNext().frame) {
-        if (!frame->findOverlayData() || frame->process().coreProcessIdentifier() != processIdentifier)
+        if (!hasMatchRects(*frame) || frame->process().coreProcessIdentifier() != processIdentifier)
             continue;
-        frame->clearFindOverlayData();
+        frame->clearFindOverlayMatchRects();
         didClearMatchRects = true;
     }
     if (didClearMatchRects)
@@ -720,10 +754,11 @@ void RemoteLayerTreeFindOverlay::fadeOutDidFinish()
     updateDimmingLayers();
 
     // A busy process may not have handled the request that hid the overlay, so clear the rects stored before that request.
+    // Remote child origins stay because the web process may not send them again.
     RefPtr page { m_drawingArea->page() };
     for (RefPtr frame = page ? page->mainFrame() : nullptr; frame; frame = frame->traverseNext().frame) {
         if (!m_rootsThatSentMatchRectsSinceHide.contains(frame->frameID()))
-            frame->clearFindOverlayData();
+            frame->clearFindOverlayMatchRects();
     }
     m_rootsThatSentMatchRectsSinceHide.clear();
 }
@@ -924,6 +959,7 @@ Vector<FindOverlayRootSnapshot> RemoteLayerTreeFindOverlay::snapshotRoots(CALaye
     auto& host { drawingArea->remoteLayerTreeHost() };
     RetainPtr containerLayer { m_containerLayer };
     Vector<FindOverlayRootSnapshot> roots;
+    OriginCorrections originCorrections;
     for (RefPtr frame = page->mainFrame(); frame; frame = frame->traverseNext().frame) {
         auto& findOverlayData { frame->findOverlayData() };
         if (!findOverlayData || findOverlayData->matchRects.isEmpty())
@@ -936,16 +972,10 @@ Vector<FindOverlayRootSnapshot> RemoteLayerTreeFindOverlay::snapshotRoots(CALaye
         // Like the web process painter, round out and clip the holes of roots other than the main frame.
         FindOverlayRootSnapshot root { .frameID = frame->frameID(), .generation = frame->findOverlayDataGeneration(), .isMainFrameRoot = layer == rootContentsLayer };
         if (!root.isMainFrameRoot) {
-            root.clipRect = visibleRect;
-            RetainPtr ancestor { layer };
-            for (; ancestor && ancestor != rootContentsLayer; ancestor = [ancestor superlayer]) {
-                if (![ancestor masksToBounds])
-                    continue;
-                root.clipRect->intersect([containerLayer convertRect:[ancestor bounds] fromLayer:ancestor]);
-                ++m_layerQueriesUnderLock;
-            }
-            if (!ancestor)
+            root.clipRect = clipRectForRoot(*frame, layer, rootContentsLayer, visibleRect, originCorrections);
+            if (!root.clipRect)
                 continue;
+            root.originCorrection = originCorrection(*frame, originCorrections);
         }
 
         root.transformToContainer = affineTransformToContainer(layer, rootContentsLayer, containerLayer);
@@ -961,6 +991,99 @@ Vector<FindOverlayRootSnapshot> RemoteLayerTreeFindOverlay::snapshotRoots(CALaye
     return roots;
 }
 
+RetainPtr<CALayer> RemoteLayerTreeFindOverlay::hostedRootLayer(const WebFrameProxy& rootFrame) const
+{
+    Ref drawingArea { m_drawingArea };
+    auto& host { drawingArea->remoteLayerTreeHost() };
+    return host.layerForID(host.hostedLayerID(rootFrame.layerHostingContextIdentifier()));
+}
+
+// Layout rounding and pixel snapping of layers differ by less than a point per frame level, so a larger difference means the hosted layer moved after the origin was sent.
+std::optional<FloatSize> RemoteLayerTreeFindOverlay::originCorrection(WebFrameProxy& rootFrame, OriginCorrections& originCorrections) const
+{
+    if (auto iterator { originCorrections.find(rootFrame.frameID()) }; iterator != originCorrections.end())
+        return iterator->value;
+
+    auto correction { [&] -> std::optional<FloatSize> {
+        RefPtr parentFrame { rootFrame.parentFrame() };
+        if (!parentFrame)
+            return FloatSize { };
+
+        Ref parentRootFrame { parentFrame->rootFrame() };
+        auto& parentFindOverlayData { parentRootFrame->findOverlayData() };
+        if (!parentFindOverlayData)
+            return std::nullopt;
+        auto layoutOrigin { parentFindOverlayData->remoteChildOrigins.getOptional(rootFrame.frameID()) };
+        if (!layoutOrigin)
+            return std::nullopt;
+
+        Ref drawingArea { m_drawingArea };
+        RetainPtr parentRootContentsLayer { drawingArea->remoteLayerTreeHost().layerForID(parentFindOverlayData->rootContentsLayerID) };
+        RetainPtr hostedLayer { hostedRootLayer(rootFrame) };
+        if (!parentRootContentsLayer || !hostedLayer || !isDescendantOrSelf(hostedLayer, parentRootContentsLayer))
+            return std::nullopt;
+
+        RetainPtr containerLayer { m_containerLayer };
+        auto hostedLayerOrigin { originIfOnlyTranslated(hostedLayer, containerLayer) };
+        m_layerQueriesUnderLock += 3;
+        if (!hostedLayerOrigin)
+            return std::nullopt;
+
+        unsigned frameLevels { 1 };
+        for (RefPtr frame { parentFrame }; frame && frame != parentRootFrame.ptr(); frame = frame->parentFrame())
+            ++frameLevels;
+        FloatSize ownCorrection { FloatPoint { *layoutOrigin } - FloatPoint { [parentRootContentsLayer convertPoint:CGPointZero fromLayer:hostedLayer] } };
+        ++m_layerQueriesUnderLock;
+        if (std::abs(ownCorrection.width()) >= frameLevels || std::abs(ownCorrection.height()) >= frameLevels)
+            return std::nullopt;
+
+        FloatPoint layoutOriginInContainer { [containerLayer convertPoint:*layoutOrigin fromLayer:parentRootContentsLayer] };
+        ++m_layerQueriesUnderLock;
+        layoutOriginInContainer.move(originCorrection(parentRootFrame, originCorrections).value_or(FloatSize { }));
+        return layoutOriginInContainer - *hostedLayerOrigin;
+    }() };
+    originCorrections.add(rootFrame.frameID(), correction);
+    return correction;
+}
+
+// Snap moved clips as layout does. A clip at a hosted layer's origin (such as an iframe's content box) moves with that layer's root frame.
+std::optional<FloatRect> RemoteLayerTreeFindOverlay::clipRectForRoot(WebFrameProxy& rootFrame, CALayer *layer, CALayer *rootContentsLayer, const FloatRect& visibleRect, OriginCorrections& originCorrections) const
+{
+    RetainPtr containerLayer { m_containerLayer };
+    FloatRect clipRect { visibleRect };
+    RefPtr clippingRootFrame { &rootFrame };
+    RetainPtr clippingRootHostedLayer { hostedRootLayer(rootFrame) };
+    auto clippingRootCorrection { originCorrection(rootFrame, originCorrections) };
+    std::optional<FloatPoint> hostedChildOrigin;
+    std::optional<FloatSize> hostedChildCorrection;
+    RetainPtr ancestor { layer };
+    for (; ancestor && ancestor != rootContentsLayer; ancestor = [ancestor superlayer]) {
+        if ([ancestor masksToBounds]) {
+            FloatRect ancestorClipRect { [containerLayer convertRect:[ancestor bounds] fromLayer:ancestor] };
+            ++m_layerQueriesUnderLock;
+            bool clipsToHostedChild { hostedChildOrigin && areNearlyEqual(ancestorClipRect.location(), *hostedChildOrigin) };
+            if (auto correction { clipsToHostedChild ? hostedChildCorrection : clippingRootCorrection }) {
+                ancestorClipRect.move(*correction);
+                ancestorClipRect = snappedIntRect(LayoutRect { ancestorClipRect });
+            }
+            clipRect.intersect(ancestorClipRect);
+        }
+
+        RefPtr parentFrame { clippingRootFrame->parentFrame() };
+        if (ancestor != clippingRootHostedLayer || !parentFrame)
+            continue;
+        hostedChildOrigin = FloatPoint { [containerLayer convertPoint:CGPointZero fromLayer:ancestor] };
+        ++m_layerQueriesUnderLock;
+        hostedChildCorrection = clippingRootCorrection;
+        clippingRootFrame = parentFrame->rootFrame();
+        clippingRootHostedLayer = hostedRootLayer(*clippingRootFrame);
+        clippingRootCorrection = originCorrection(*clippingRootFrame, originCorrections);
+    }
+    if (!ancestor)
+        return std::nullopt;
+    return clipRect;
+}
+
 Vector<FloatRect> RemoteLayerTreeFindOverlay::mapMatchRects(FindOverlayUpdateInputs& inputs, const FloatRect& matchSearchRect) const
 {
     Vector<FloatRect> matchRects;
@@ -973,6 +1096,8 @@ Vector<FloatRect> RemoteLayerTreeFindOverlay::mapMatchRects(FindOverlayUpdateInp
             continue;
 
         auto addRect { [&root, &matchSearchRect, &matchRects](FloatRect mappedRect) {
+            if (root.originCorrection)
+                mappedRect.move(*root.originCorrection);
             if (!hasFiniteCoordinates(mappedRect))
                 return;
             if (root.clipRect) {
@@ -990,6 +1115,8 @@ Vector<FloatRect> RemoteLayerTreeFindOverlay::mapMatchRects(FindOverlayUpdateInp
         }
 
         FloatRect matchSearchRectInContainer { matchSearchRect };
+        if (root.originCorrection)
+            matchSearchRectInContainer.move(-*root.originCorrection);
         matchSearchRectInContainer.inflate(1);
         auto inverse { root.transformToContainer->inverse() };
         FloatRect matchSearchRectInRoot { inverse ? inverse->mapRect(matchSearchRectInContainer) : FloatRect::infiniteRect() };

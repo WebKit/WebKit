@@ -875,8 +875,12 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
         RetainPtr rects { adoptNS([[NSMutableArray alloc] initWithCapacity:findOverlayData->matchRects.size()]) };
         for (auto& rect : borrow(findOverlayData->matchRects))
             [rects addObject:[NSValue valueWithRect:rect]];
+        RetainPtr remoteChildOrigins { adoptNS([[NSMutableDictionary alloc] initWithCapacity:findOverlayData->remoteChildOrigins.size()]) };
+        for (auto [childFrameID, origin] : findOverlayData->remoteChildOrigins)
+            [remoteChildOrigins setObject:[NSValue valueWithPoint:origin] forKey:@(childFrameID.toUInt64())];
         [result setObject:@{
             @"rects": rects.get(),
+            @"remoteChildOrigins": remoteChildOrigins.get(),
             @"layerID": @(findOverlayData->rootContentsLayerID.object().toUInt64()),
             @"generation": @(frame->findOverlayDataGeneration().toUInt64()),
         } forKey:@(frame->frameID().toUInt64())];

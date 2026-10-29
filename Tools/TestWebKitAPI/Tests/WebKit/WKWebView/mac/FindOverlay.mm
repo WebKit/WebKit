@@ -1075,6 +1075,27 @@ protected:
         });
     }
 
+    static String sortedRectsDescription(Vector<CGRect> rects)
+    {
+        std::ranges::sort(rects, [](auto& a, auto& b) {
+            return std::tie(a.origin.y, a.origin.x, a.size.height, a.size.width) < std::tie(b.origin.y, b.origin.x, b.size.height, b.size.width);
+        });
+        StringBuilder description;
+        for (auto& rect : rects)
+            description.append('(', rect.origin.x, ", "_s, rect.origin.y, ", "_s, rect.size.width, ", "_s, rect.size.height, ") "_s);
+        return description.toString();
+    }
+
+    static String findOverlayHoleRects(TestWKWebView *webView)
+    {
+        if (findOverlayLayerStates(webView).size() != 1)
+            return { };
+        Vector<CGRect> rects;
+        for (NSValue *rect in [webView _findOverlayHoleRectsForTesting])
+            rects.append(rect.rectValue);
+        return sortedRectsDescription(WTF::move(rects));
+    }
+
     static unsigned textMatchMarkerCount(TestWKWebView *webView, const Vector<unsigned>& path)
     {
         return textMatchMarkerCountInFrame(webView, frameInfo(webView, path));
@@ -1100,6 +1121,18 @@ protected:
             .iframeAttributes = "style='position: absolute; left: 550px; top: 150px; width: 200px; height: 200px; border: none'"_s,
         });
         return root;
+    }
+
+    // Reading the frame tree waits for every web process, so tests read frame identifiers before stopping a process.
+    static uint64_t frameIdentifier(TestWKWebView *webView, const Vector<unsigned>& path)
+    {
+        return [frameInfo(webView, path) _handle].frameID;
+    }
+
+    static bool hasRemoteChildOrigin(TestWKWebView *webView, uint64_t rootFrameID, uint64_t childFrameID, CGPoint origin)
+    {
+        NSValue *remoteChildOrigin { [webView _findMatchRectsByFrameForTesting][@(rootFrameID)][@"remoteChildOrigins"][@(childFrameID)] };
+        return remoteChildOrigin && CGPointEqualToPoint(remoteChildOrigin.pointValue, origin);
     }
 
     static constexpr auto noTextFinderOptions { static_cast<NSTextFinderAsynchronousDocumentFindOptions>(0) };
@@ -1200,6 +1233,9 @@ protected:
     {
         return isFadingOut(sample) || hasFadedOut(sample);
     }
+
+    enum class SubpixelHolesRequest : uint8_t { FindWithMainFrameMatch, CountWithChildFrameMatchOnly, FindInGrandchildFrame };
+    void checkSubpixelChildFrameHolesMatchWithoutSiteIsolation(SubpixelHolesRequest, CGFloat deviceScale, CGFloat magnification);
 
     enum class ScaleChange : bool { DeviceScale, Magnification };
     enum class Reversal : bool { DismissDuringFadeIn, FindDuringFadeOut };
@@ -1323,21 +1359,30 @@ TEST_P(FindOverlay, ChildOnlyMatchShowsOverlayWithoutMainFrameCommit)
     loadPage(mainAndChildFrame("nothing"_s, "hello"_s));
     CGRect childMatchRect { textRectInView(webView, { 0 }, @"hello", 1) };
 
-    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
-    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
-    EXPECT_EQ([findDelegate matchCount], 2u);
-
+    // Stopped before the find because the find makes the main frame's process commit the child frame's origin.
     std::optional<StoppedProcess> stoppedMainFrame;
-    if (hasOwnProcess(webView, { 0 })) {
+    if (hasOwnProcess(webView, { 0 }))
         stoppedMainFrame.emplace(processIdentifier(webView, { }));
-        EXPECT_EQ([[webView _findMatchRectsByFrameForTesting] count], 1u);
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    if (!stoppedMainFrame) {
+        ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+        EXPECT_EQ([findDelegate matchCount], 2u);
     }
     EXPECT_TRUE(waitForFindOverlayToFadeIn(webView));
+    if (stoppedMainFrame)
+        EXPECT_EQ([[webView _findMatchRectsByFrameForTesting] count], 1u);
 
     expectPageDimmed(webView);
     EXPECT_TRUE(Util::waitFor([&] {
         return WindowCapture { webView }.showsHole(childMatchRect);
     }));
+
+    if (stoppedMainFrame) {
+        stoppedMainFrame.reset();
+        ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+        EXPECT_EQ([findDelegate matchCount], 2u);
+    }
 }
 
 TEST_P(FindOverlay, IncrementalFindWithStoppedChildKeepsSingleDim)
@@ -1583,6 +1628,579 @@ TEST_P(FindOverlay, HolesAlignInRightToLeftAndVerticalRoots)
         EXPECT_TRUE(waitForFindOverlayToFadeIn(webView));
         EXPECT_TRUE(Util::waitFor([&] {
             return showsHoles(webView, { mainMatchRect, childMatchRect });
+        }));
+    }
+}
+
+void FindOverlay::checkSubpixelChildFrameHolesMatchWithoutSiteIsolation(SubpixelHolesRequest request, CGFloat deviceScale, CGFloat magnification)
+{
+    // Layout puts the child frame's content box (40.3, 69.3) at (40, 69) while the child frame's layers are at (40.5, 69.5) at scale 2.
+    static constexpr CGRect childContentBox { { 40.3, 69.3 }, { 460, 260 } };
+    static constexpr CGPoint childBorderPoint { 24.3, 199.3 };
+    static constexpr CGPoint childBackgroundPoint { 390, 280 };
+    static constexpr CGPoint mainBackgroundPoint { 200, 30 };
+    static constexpr RGB childBorderColor { 204, 51, 51 };
+    static constexpr RGB mainBackgroundColor { 255, 238, 204 };
+    auto mainMarkup { makeString(matchStyle, "<style>body { background: #ffeecc }</style><p style='left: 340px; top: 10px'>build</p>"
+        "<iframe src='https://b.com/child' style='position: absolute; left: 20.3px; top: 49.3px; width: 460px; height: 260px; border: 8px solid #cc3333; padding: 12px; border-radius: 40px'></iframe>"_s) };
+    auto childMarkup { makeString(matchStyle, "<style>body { width: 1400px; height: 2000px }</style>"
+        "<p style='left: 20px; top: 20px'>build</p><p style='left: 20px; top: 80px'>rebuild the build</p><p style='left: 200px; top: 1500px'>build below the fold</p>"
+        "<p style='left: -24px; top: 140px'>build</p>"_s) };
+    auto childWithGrandchildMarkup { makeString(matchStyle, "<style>body { background: #ddeeff }</style>"
+        "<iframe src='https://c.com/grandchild' style='position: absolute; left: 30.6px; top: 40.2px; width: 300px; height: 150px; border: 3px solid #3366cc'></iframe>"_s) };
+    auto grandchildMarkup { makeString(matchStyle, "<p style='left: 10px; top: 10px'>build</p><p style='left: 10px; top: 60px'>build again</p>"_s) };
+
+    struct ChildFrameCapture {
+        String holeRects;
+        Vector<RGB> before;
+        Vector<RGB> after;
+    };
+    struct PixelComparison {
+        size_t comparedPixelCount { 0 };
+        size_t differingPixelCount { 0 };
+        int largestDifference { 0 };
+    };
+    auto comparePixels { [](const ChildFrameCapture& reference, const ChildFrameCapture& capture) {
+        PixelComparison comparison;
+        if (capture.before.size() != reference.before.size() || capture.after.size() != reference.after.size() || reference.after.size() != reference.before.size())
+            return comparison;
+        for (size_t i = 0; i < reference.after.size(); ++i) {
+            if (capture.before[i] != reference.before[i])
+                continue;
+            ++comparison.comparedPixelCount;
+            int difference { 0 };
+            for (size_t channel = 0; channel < 3; ++channel)
+                difference = std::max(difference, std::abs(capture.after[i][channel] - reference.after[i][channel]));
+            comparison.largestDifference = std::max(comparison.largestDifference, difference);
+            if (difference > 2)
+                ++comparison.differingPixelCount;
+        }
+        return comparison;
+    } };
+
+    bool referenceUsesFindOverlayInUIProcess { GetParam() == SiteIsolation::On };
+
+    static constexpr auto countFindOptions { static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsShowOverlay) };
+    auto captureChildFrame { [referenceUsesFindOverlayInUIProcess, &mainMarkup, &childWithGrandchildMarkup, &childMarkup, &grandchildMarkup, &comparePixels](SubpixelHolesRequest request, SiteIsolation siteIsolation, bool findOverlayInUIProcess, CGFloat deviceScale, CGFloat magnification, const ChildFrameCapture* reference) {
+        bool isNested { request == SubpixelHolesRequest::FindInGrandchildFrame };
+        RetainPtr configuration { configurationWithFindOverlayInUIProcess(findOverlayInUIProcess) };
+        // Put the grandchild frame in a third process so that its holes are placed through two remote frames.
+        if (siteIsolation == SiteIsolation::On && isNested)
+            setFeatureEnabled(configuration, @"SiteIsolationSharedProcessEnabled", false);
+        // Match the UI process overlay which paints without accelerated drawing.
+        if (!referenceUsesFindOverlayInUIProcess)
+            [[configuration preferences] _setAcceleratedDrawingEnabled:NO];
+        FindTestPage page { "/main"_s, siteIsolation, configuration, htmlResources({ { "/main"_s, mainMarkup }, { "/child"_s, isNested ? childWithGrandchildMarkup : childMarkup }, { "/grandchild"_s, grandchildMarkup } }) };
+        TestWKWebView *webView { page.webView() };
+        RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+        [webView _setFindDelegate:findDelegate];
+        EXPECT_EQ(hasOwnProcess(webView, { 0 }), siteIsolation == SiteIsolation::On);
+        if (isNested)
+            EXPECT_EQ(processIdentifier(webView, { 0, 0 }) != processIdentifier(webView, { 0 }), siteIsolation == SiteIsolation::On);
+        NSString *query { request == SubpixelHolesRequest::CountWithChildFrameMatchOnly ? @"rebuild" : @"build" };
+        Vector<unsigned> matchFramePath { isNested ? Vector<unsigned> { 0, 0 } : Vector<unsigned> { 0 } };
+        Vector<unsigned> occurrences { request == SubpixelHolesRequest::FindWithMainFrameMatch ? Vector<unsigned> { 0, 1, 2 } : request == SubpixelHolesRequest::CountWithChildFrameMatchOnly ? Vector<unsigned> { 0 } : Vector<unsigned> { 0, 1 } };
+        auto childMatchRects { WTF::map(occurrences, [&](unsigned occurrence) {
+            return scaledRect(textRectInView(webView, matchFramePath, query, occurrence), magnification);
+        }) };
+
+        [webView _setOverrideDeviceScaleFactor:deviceScale];
+        [webView setAllowsMagnification:YES];
+        [webView setMagnification:magnification centeredAtPoint:CGPointZero];
+        [webView waitForNextPresentationUpdate];
+        EXPECT_EQ([webView magnification], magnification);
+
+        auto pointInView { [magnification](CGPoint point) {
+            return CGPointMake(point.x * magnification, point.y * magnification);
+        } };
+        RGB childBackgroundColor { isNested ? RGB { 221, 238, 255 } : RGB { 255, 255, 255 } };
+        auto showsColors { [&childBackgroundColor, &pointInView](const WindowCapture& capture, NOESCAPE const Function<int(int)>& transform) {
+            return std::ranges::all_of(Vector<std::pair<CGPoint, RGB>> { { childBorderPoint, childBorderColor }, { childBackgroundPoint, childBackgroundColor }, { mainBackgroundPoint, mainBackgroundColor } }, [&](auto& pointAndColor) {
+                auto color { capture.color(pointInView(pointAndColor.first)) };
+                for (size_t channel = 0; channel < 3; ++channel) {
+                    if (std::abs(color[channel] - transform(pointAndColor.second[channel])) > 3)
+                        return false;
+                }
+                return true;
+            });
+        } };
+        Function<bool(const WindowCapture&)> isDrawnAtScale { [&showsColors](const WindowCapture& capture) {
+            return showsColors(capture, [](int value) {
+                return value;
+            });
+        } };
+        Function<bool(const WindowCapture&)> isDimmedWithHoles { [&showsColors, &childMatchRects](const WindowCapture& capture) {
+            return showsColors(capture, dimmed) && std::ranges::all_of(childMatchRects, [&](auto& rect) {
+                return capture.showsHole(rect);
+            });
+        } };
+
+        CGRect childContentBoxInView { CGRectIntersection(scaledRect(childContentBox, magnification), [webView bounds]) };
+        ChildFrameCapture capture;
+        capture.before = stableDevicePixelColors(webView, childContentBoxInView, isDrawnAtScale);
+
+        if (request != SubpixelHolesRequest::CountWithChildFrameMatchOnly) {
+            [webView _findString:query options:overlayFindOptions maxCount:1000];
+            EXPECT_TRUE(waitForFindCallbacks(findDelegate, 1));
+            EXPECT_EQ([findDelegate matchCount], isNested ? 3u : 6u);
+        } else {
+            [webView _countStringMatches:query options:countFindOptions maxCount:1000];
+            EXPECT_TRUE(Util::waitFor([&] {
+                return [findDelegate countCallbackCount] >= 1;
+            }));
+            EXPECT_EQ([findDelegate countedMatchCount], 1u);
+        }
+        if (findOverlayInUIProcess) {
+            EXPECT_TRUE(waitForFindOverlayLayer(webView, [&](auto& layer) {
+                return isShownAfterFadingIn(layer) && !layer.opacityAnimation && !layer.tileContentsScales.isEmpty() && std::ranges::all_of(layer.tileContentsScales, [&](CGFloat scale) {
+                    return scale == deviceScale * magnification;
+                });
+            }));
+        }
+
+        if (!reference) {
+            capture.after = stableDevicePixelColors(webView, childContentBoxInView, isDimmedWithHoles);
+            if (findOverlayInUIProcess) {
+                [webView waitForNextPresentationUpdate];
+                capture.holeRects = findOverlayHoleRects(webView);
+                EXPECT_FALSE(capture.holeRects.isEmpty());
+            }
+            return capture;
+        }
+
+        if (findOverlayInUIProcess && !reference->holeRects.isNull()) {
+            bool hasReferenceHoleRects { Util::waitFor([&] {
+                return findOverlayHoleRects(webView) == reference->holeRects;
+            }) };
+            capture.holeRects = findOverlayHoleRects(webView);
+            EXPECT_WK_STREQ(reference->holeRects, capture.holeRects);
+            if (!hasReferenceHoleRects)
+                return capture;
+        }
+
+        PixelComparison comparison;
+        EXPECT_TRUE(Util::waitFor([&] {
+            capture.after = stableDevicePixelColors(webView, childContentBoxInView, isDimmedWithHoles);
+            comparison = comparePixels(*reference, capture);
+            return !comparison.differingPixelCount && comparison.comparedPixelCount > reference->after.size() / 2;
+        }, 20));
+        EXPECT_GT(comparison.comparedPixelCount, reference->after.size() / 2) << "of " << reference->after.size() << " device pixels";
+        EXPECT_EQ(comparison.differingPixelCount, 0u) << "of " << comparison.comparedPixelCount << " device pixels compared; the largest difference is " << comparison.largestDifference;
+        return capture;
+    } };
+
+    auto reference { captureChildFrame(request, SiteIsolation::Off, referenceUsesFindOverlayInUIProcess, deviceScale, magnification, nullptr) };
+    if (HasFailure())
+        return;
+    captureChildFrame(request, GetParam(), true, deviceScale, magnification, &reference);
+}
+
+TEST_P(FindOverlay, SubpixelChildFrameHolesMatchWithoutSiteIsolationForFindAtDeviceScale2)
+{
+    checkSubpixelChildFrameHolesMatchWithoutSiteIsolation(SubpixelHolesRequest::FindWithMainFrameMatch, 2, 1);
+}
+
+TEST_P(FindOverlay, SubpixelChildFrameHolesMatchWithoutSiteIsolationForCountAtMagnification2)
+{
+    checkSubpixelChildFrameHolesMatchWithoutSiteIsolation(SubpixelHolesRequest::CountWithChildFrameMatchOnly, 1, 2);
+}
+
+TEST_P(FindOverlay, SubpixelChildFrameHolesMatchWithoutSiteIsolationForNestedFindAtDeviceScale2)
+{
+    checkSubpixelChildFrameHolesMatchWithoutSiteIsolation(SubpixelHolesRequest::FindInGrandchildFrame, 2, 1);
+}
+
+TEST_P(FindOverlay, SubpixelChildFrameHolesMatchWithoutSiteIsolationForNestedFindAtMagnification2)
+{
+    checkSubpixelChildFrameHolesMatchWithoutSiteIsolation(SubpixelHolesRequest::FindInGrandchildFrame, 1, 2);
+}
+
+TEST_P(FindOverlay, ChildFrameHolesFollowContainerScrolledByUIProcess)
+{
+    // The main frame's process is stopped during the scroll, so the sent child frame origin is out of date.
+    static constexpr auto countFindOptions { static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsShowOverlay) };
+    auto mainMarkup { makeString(matchStyle, "<div style='position: absolute; left: 20px; top: 40px; width: 500px; height: 400px; overflow: scroll'>"
+        "<iframe src='https://b.com/child' style='position: absolute; left: 20.3px; top: 120.3px; width: 400px; height: 200px; border: none'></iframe>"
+        "<div style='height: 2000px'></div></div>"_s) };
+    auto childMarkup { makeString(matchStyle, "<p style='left: 20px; top: 20px'>rebuild</p><p style='left: 20px; top: 80px'>rebuild it</p>"_s) };
+    FindTestPage page { "/main"_s, GetParam(), findOverlayConfiguration(), htmlResources({ { "/main"_s, mainMarkup }, { "/child"_s, childMarkup } }) };
+    TestWKWebView *webView { page.webView() };
+    RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+    [webView _setFindDelegate:findDelegate];
+    RetainPtr childFrame { frameInfo(webView, { 0 }) };
+    bool childHasOwnProcess { hasOwnProcess(webView, { 0 }) };
+    EXPECT_EQ(childHasOwnProcess, GetParam() == SiteIsolation::On);
+    [webView _setOverrideDeviceScaleFactor:2];
+    [webView waitForNextPresentationUpdate];
+
+    [webView _countStringMatches:@"rebuild" options:countFindOptions maxCount:1000];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [findDelegate countCallbackCount] >= 1;
+    }));
+    EXPECT_EQ([findDelegate countedMatchCount], 2u);
+    EXPECT_TRUE(waitForFindOverlayToFadeIn(webView));
+    auto matchRects { unselectedMatchRects(webView, @"rebuild", { { 0 } }) };
+    EXPECT_EQ(matchRects.size(), 2u);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return showsHoles(webView, matchRects);
+    }));
+    waitForRenderingUpdateInMainFrame(webView);
+    [webView waitForNextPresentationUpdate];
+    auto holeRects { [webView] {
+        if (findOverlayLayerStates(webView).size() != 1)
+            return Vector<CGRect> { };
+        Vector<CGRect> rects;
+        for (NSValue *rect in [webView _findOverlayHoleRectsForTesting])
+            rects.append(rect.rectValue);
+        std::ranges::sort(rects, { }, [](auto& rect) {
+            return std::pair { rect.origin.y, rect.origin.x };
+        });
+        return rects;
+    } };
+    auto rectsBeforeScroll { holeRects() };
+    ASSERT_EQ(rectsBeforeScroll.size(), 2u);
+    auto isScrolledBy100 { [&rectsBeforeScroll](const Vector<CGRect>& rects) {
+        if (rects.size() != rectsBeforeScroll.size())
+            return false;
+        for (size_t i = 0; i < rects.size(); ++i) {
+            if (std::abs(CGRectGetMinX(rects[i]) - CGRectGetMinX(rectsBeforeScroll[i])) > 1 || std::abs(CGRectGetMinY(rects[i]) - (CGRectGetMinY(rectsBeforeScroll[i]) - 100)) > 1)
+                return false;
+        }
+        return true;
+    } };
+
+    CGPoint pointOverContainer { [webView convertPoint:CGPointMake(260, 100) toView:nil] };
+    if (childHasOwnProcess) {
+        StoppedProcess stoppedMainFrame { processIdentifier(webView, { }) };
+        [webView wheelEventAtPoint:pointOverContainer wheelDelta:CGSizeMake(0, -100)];
+        // A layer tree commit from the child frame's process updates the overlay.
+        [webView objectByEvaluatingJavaScript:@"document.body.style.background = '#fffffe'; true" inFrame:childFrame];
+        EXPECT_TRUE(Util::waitFor([&] {
+            return isScrolledBy100(holeRects());
+        }));
+    } else
+        [webView wheelEventAtPoint:pointOverContainer wheelDelta:CGSizeMake(0, -100)];
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return isScrolledBy100(holeRects());
+    }));
+
+    waitForRenderingUpdateInMainFrame(webView);
+    [webView waitForNextPresentationUpdate];
+    EXPECT_TRUE(isScrolledBy100(holeRects()));
+}
+
+TEST_P(FindOverlay, ChildFrameHolesInFrameSizedClippingContainerMatchWithoutSiteIsolation)
+{
+    auto mainMarkup { makeString(matchStyle, "<div style='position: absolute; left: 20.3px; top: 49.3px; width: 400px; height: 300px; overflow: hidden'>"
+        "<iframe src='https://b.com/child' style='display: block; width: 400px; height: 300px; border: none'></iframe></div>"_s) };
+    auto childMarkup { makeString(matchStyle, "<p style='left: -24px; top: 20px'>rebuild</p><p style='left: 20px; top: -10px'>rebuild</p><p style='left: 20px; top: 80px'>rebuild it</p>"_s) };
+
+    auto holeRects { [&mainMarkup, &childMarkup](SiteIsolation siteIsolation, const String& reference) {
+        RetainPtr configuration { configurationWithFindOverlayInUIProcess(true) };
+        FindTestPage page { "/main"_s, siteIsolation, configuration, htmlResources({ { "/main"_s, mainMarkup }, { "/child"_s, childMarkup } }) };
+        TestWKWebView *webView { page.webView() };
+        // Reload so that the page is first laid out at device scale 2 even in a window at scale 1.
+        [webView _setOverrideDeviceScaleFactor:2];
+        RetainPtr navigationDelegate { navigationDelegateAllowingAnyCertificate(webView) };
+        [webView reload];
+        [navigationDelegate waitForDidFinishNavigation];
+        [webView waitForNextPresentationUpdate];
+        RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+        [webView _setFindDelegate:findDelegate];
+        EXPECT_EQ(hasOwnProcess(webView, { 0 }), siteIsolation == SiteIsolation::On);
+
+        [webView _findString:@"rebuild" options:overlayFindOptions maxCount:1000];
+        EXPECT_TRUE(waitForFindCallbacks(findDelegate, 1));
+        EXPECT_EQ([findDelegate matchCount], 3u);
+        EXPECT_TRUE(waitForFindOverlayLayer(webView, [](auto& layer) {
+            return isShownAfterFadingIn(layer) && !layer.tileContentsScales.isEmpty() && std::ranges::all_of(layer.tileContentsScales, [](CGFloat scale) {
+                return scale == 2;
+            });
+        }));
+        if (!reference.isNull()) {
+            EXPECT_TRUE(Util::waitFor([&] {
+                return findOverlayHoleRects(webView) == reference;
+            }));
+        }
+        waitForRenderingUpdateInMainFrame(webView);
+        [webView waitForNextPresentationUpdate];
+        return findOverlayHoleRects(webView);
+    } };
+
+    auto reference { holeRects(SiteIsolation::Off, { }) };
+    EXPECT_FALSE(reference.isEmpty());
+    EXPECT_WK_STREQ(reference, holeRects(GetParam(), reference));
+}
+
+TEST_P(FindOverlay, HolesFollowMovedChildFrameWithoutMainFrameMatches)
+{
+    // The main frame has no matches, so moving the child frame invalidates no match rects.
+    static constexpr auto countFindOptions { static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsShowOverlay) };
+    auto mainMarkup { makeString(matchStyle, "<div id='box' style='position: absolute; left: 600px; top: 450px; width: 40px; height: 40px; background: #3366cc'></div>"
+        "<iframe src='https://b.com/child' style='position: absolute; left: 20.3px; top: 49.3px; width: 400px; height: 300px; border: none'></iframe>"_s) };
+    auto childMarkup { makeString(matchStyle, "<p style='left: 20px; top: 20px'>rebuild</p><p style='left: 20px; top: 80px'>rebuild it</p>"_s) };
+
+    auto holeRectsAfterMove { [&mainMarkup, &childMarkup](SiteIsolation siteIsolation, const String& reference) {
+        RetainPtr configuration { configurationWithFindOverlayInUIProcess(true) };
+        FindTestPage page { "/main"_s, siteIsolation, configuration, htmlResources({ { "/main"_s, mainMarkup }, { "/child"_s, childMarkup } }) };
+        TestWKWebView *webView { page.webView() };
+        RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+        [webView _setFindDelegate:findDelegate];
+        bool childHasOwnProcess { hasOwnProcess(webView, { 0 }) };
+        EXPECT_EQ(childHasOwnProcess, siteIsolation == SiteIsolation::On);
+        auto mainFrameID { frameIdentifier(webView, { }) };
+        auto childFrameID { frameIdentifier(webView, { 0 }) };
+        [webView _setOverrideDeviceScaleFactor:2];
+        [webView waitForNextPresentationUpdate];
+
+        [webView _countStringMatches:@"rebuild" options:countFindOptions maxCount:1000];
+        EXPECT_TRUE(Util::waitFor([&] {
+            return [findDelegate countCallbackCount] >= 1;
+        }));
+        EXPECT_EQ([findDelegate countedMatchCount], 2u);
+        EXPECT_TRUE(waitForFindOverlayLayer(webView, [](auto& layer) {
+            return isShownAfterFadingIn(layer) && !layer.tileContentsScales.isEmpty() && std::ranges::all_of(layer.tileContentsScales, [](CGFloat scale) {
+                return scale == 2;
+            });
+        }));
+        auto matchRects { unselectedMatchRects(webView, @"rebuild", { { 0 } }) };
+        EXPECT_EQ(matchRects.size(), 2u);
+        EXPECT_TRUE(Util::waitFor([&] {
+            return showsHoles(webView, matchRects);
+        }));
+
+        if (childHasOwnProcess) {
+            EXPECT_TRUE(Util::waitFor([&] {
+                return hasRemoteChildOrigin(webView, mainFrameID, childFrameID, CGPointMake(20, 49));
+            }));
+            NSUInteger mainFrameReceivedCount { receivedFindOverlayDataCount(webView, mainFrameID) };
+            for (NSString *color : @[ @"#cc3333", @"#33aa33", @"#3366cc" ]) {
+                [webView objectByEvaluatingJavaScript:[NSString stringWithFormat:@"document.getElementById('box').style.background = '%@'", color]];
+                waitForRenderingUpdateInMainFrame(webView);
+            }
+            [webView waitForNextPresentationUpdate];
+            EXPECT_EQ(receivedFindOverlayDataCount(webView, mainFrameID), mainFrameReceivedCount);
+        }
+
+        [webView objectByEvaluatingJavaScript:@"document.querySelector('iframe').style.left = '181.3px'"];
+        if (childHasOwnProcess && !Util::waitFor([&] { return hasRemoteChildOrigin(webView, mainFrameID, childFrameID, CGPointMake(181, 49)); })) {
+            ADD_FAILURE() << "The main frame process did not send where layout puts the moved child frame";
+            return String { };
+        }
+        matchRects = unselectedMatchRects(webView, @"rebuild", { { 0 } });
+        EXPECT_EQ(matchRects.size(), 2u);
+        EXPECT_GT(CGRectGetMinX(matchRects[0]), 200);
+        EXPECT_TRUE(Util::waitFor([&] {
+            return showsHoles(webView, matchRects);
+        }));
+
+        if (!reference.isNull()) {
+            EXPECT_TRUE(Util::waitFor([&] {
+                return findOverlayHoleRects(webView) == reference;
+            }));
+        }
+        [webView waitForNextPresentationUpdate];
+        return findOverlayHoleRects(webView);
+    } };
+
+    auto reference { holeRectsAfterMove(SiteIsolation::Off, { }) };
+    EXPECT_FALSE(reference.isEmpty());
+    if (GetParam() == SiteIsolation::On)
+        EXPECT_WK_STREQ(reference, holeRectsAfterMove(SiteIsolation::On, reference));
+}
+
+TEST_P(FindOverlay, ChildFrameHolesKeepLayoutRoundingAfterFailedFind)
+{
+    static constexpr auto countFindOptions { static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsShowOverlay) };
+    auto mainMarkup { makeString(matchStyle, "<iframe src='https://b.com/child' style='position: absolute; left: 20.3px; top: 49.3px; width: 400px; height: 300px; border: none'></iframe>"_s) };
+    auto childMarkup { makeString(matchStyle, "<p style='left: 20px; top: 20px'>rebuild</p><p style='left: 20px; top: 80px'>rebuild it</p>"_s) };
+
+    auto holeRectsAfterFailedFind { [&mainMarkup, &childMarkup](SiteIsolation siteIsolation, const String& reference) {
+        RetainPtr configuration { configurationWithFindOverlayInUIProcess(true) };
+        FindTestPage page { "/main"_s, siteIsolation, configuration, htmlResources({ { "/main"_s, mainMarkup }, { "/child"_s, childMarkup } }) };
+        TestWKWebView *webView { page.webView() };
+        RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+        [webView _setFindDelegate:findDelegate];
+        bool childHasOwnProcess { hasOwnProcess(webView, { 0 }) };
+        EXPECT_EQ(childHasOwnProcess, siteIsolation == SiteIsolation::On);
+        auto mainFrameID { frameIdentifier(webView, { }) };
+        auto childFrameID { frameIdentifier(webView, { 0 }) };
+        auto matchRects { unselectedMatchRects(webView, @"rebuild", { { 0 } }) };
+        EXPECT_EQ(matchRects.size(), 2u);
+        [webView objectByEvaluatingJavaScript:@"document.querySelector('iframe').focus()"];
+        EXPECT_TRUE(Util::waitFor([&] {
+            return [frameInfo(webView, { 0 }) _isFocused];
+        }));
+        [webView _setOverrideDeviceScaleFactor:2];
+        [webView waitForNextPresentationUpdate];
+
+        auto countAndWaitForHoles { [webView, &findDelegate, &matchRects, childHasOwnProcess, mainFrameID, childFrameID, &reference](NSUInteger countCallbackCount) {
+            [webView _countStringMatches:@"rebuild" options:countFindOptions maxCount:1000];
+            EXPECT_TRUE(Util::waitFor([&] {
+                return [findDelegate countCallbackCount] >= countCallbackCount;
+            }));
+            EXPECT_EQ([findDelegate countedMatchCount], 2u);
+            EXPECT_TRUE(waitForFindOverlayLayer(webView, [](auto& layer) {
+                return isShownAfterFadingIn(layer) && !layer.tileContentsScales.isEmpty() && std::ranges::all_of(layer.tileContentsScales, [](CGFloat scale) {
+                    return scale == 2;
+                });
+            }));
+            EXPECT_TRUE(Util::waitFor([&] {
+                return showsHoles(webView, matchRects);
+            }));
+            if (childHasOwnProcess) {
+                EXPECT_TRUE(Util::waitFor([&] {
+                    return hasRemoteChildOrigin(webView, mainFrameID, childFrameID, CGPointMake(20, 49));
+                }));
+            }
+            if (!reference.isNull()) {
+                EXPECT_TRUE(Util::waitFor([&] {
+                    return findOverlayHoleRects(webView) == reference;
+                }, 30));
+            }
+            [webView waitForNextPresentationUpdate];
+            return findOverlayHoleRects(webView);
+        } };
+
+        auto holeRects { countAndWaitForHoles(1) };
+        if (!reference.isNull())
+            EXPECT_WK_STREQ(reference, holeRects);
+
+        {
+            std::optional<StoppedProcess> stoppedChild;
+            if (childHasOwnProcess)
+                stoppedChild.emplace(processIdentifier(webView, { 0 }));
+            NSUInteger mainFrameReceivedCount { receivedFindOverlayDataCount(webView, mainFrameID) };
+            [webView _findString:@"rebuildzz" options:overlayFindOptions maxCount:1000];
+            if (stoppedChild) {
+                EXPECT_TRUE(Util::waitFor([&] {
+                    return receivedFindOverlayDataCount(webView, mainFrameID) > mainFrameReceivedCount;
+                }));
+                EXPECT_EQ([findDelegate callbackCount], 0u);
+                EXPECT_TRUE(isShownAfterFadingIn(findOverlayLayerStates(webView)[0]));
+            }
+        }
+        EXPECT_TRUE(waitForFindCallbacks(findDelegate, 1));
+        EXPECT_EQ([findDelegate matchCount], 0u);
+        EXPECT_TRUE(Util::waitFor([&] {
+            return findOverlayLayerStates(webView).isEmpty();
+        }));
+
+        return countAndWaitForHoles(2);
+    } };
+
+    auto reference { holeRectsAfterFailedFind(SiteIsolation::Off, { }) };
+    EXPECT_FALSE(reference.isEmpty());
+    if (GetParam() == SiteIsolation::On)
+        EXPECT_WK_STREQ(reference, holeRectsAfterFailedFind(SiteIsolation::On, reference));
+}
+
+TEST_P(FindOverlay, ChildFrameHolesKeepLayoutRoundingAfterMainFrameMiss)
+{
+    static constexpr auto countFindOptions { static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsShowOverlay) };
+    auto mainMarkup { makeString(matchStyle, "<iframe src='https://b.com/child' style='position: absolute; left: 20.3px; top: 49.3px; width: 400px; height: 300px; border: none'></iframe>"_s) };
+    auto childMarkup { makeString(matchStyle, "<p style='left: 20px; top: 20px'>rebuild</p><p style='left: 20px; top: 80px'>rebuild it</p>"_s) };
+
+    auto holeRectsAfterFindStringMatches { [&mainMarkup, &childMarkup](SiteIsolation siteIsolation, const String& reference) {
+        RetainPtr configuration { configurationWithFindOverlayInUIProcess(true) };
+        FindTestPage page { "/main"_s, siteIsolation, configuration, htmlResources({ { "/main"_s, mainMarkup }, { "/child"_s, childMarkup } }) };
+        TestWKWebView *webView { page.webView() };
+        [webView _setUsePlatformFindUI:NO];
+        RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+        [webView _setFindDelegate:findDelegate];
+        bool childHasOwnProcess { hasOwnProcess(webView, { 0 }) };
+        EXPECT_EQ(childHasOwnProcess, siteIsolation == SiteIsolation::On);
+        auto mainFrameID { frameIdentifier(webView, { }) };
+        auto childFrameID { frameIdentifier(webView, { 0 }) };
+        auto matchRects { unselectedMatchRects(webView, @"rebuild", { { 0 } }) };
+        EXPECT_EQ(matchRects.size(), 2u);
+        [webView _setOverrideDeviceScaleFactor:2];
+        [webView waitForNextPresentationUpdate];
+
+        [webView _countStringMatches:@"rebuild" options:countFindOptions maxCount:1000];
+        EXPECT_TRUE(Util::waitFor([&] {
+            return [findDelegate countCallbackCount] >= 1;
+        }));
+        if (childHasOwnProcess) {
+            EXPECT_TRUE(Util::waitFor([&] {
+                return hasRemoteChildOrigin(webView, mainFrameID, childFrameID, CGPointMake(20, 49));
+            }));
+        }
+
+        // The child frame's match after the main frame's miss makes the UI process clear the rects of the main frame's process.
+        bool didFindMatches { false };
+        {
+            std::optional<StoppedProcess> stoppedChild;
+            if (childHasOwnProcess)
+                stoppedChild.emplace(processIdentifier(webView, { 0 }));
+            [webView findMatchesForString:@"rebuild" relativeToMatch:nil findOptions:noTextFinderOptions maxResults:NSUIntegerMax resultCollector:makeBlockPtr([&](NSArray *, BOOL) {
+                didFindMatches = true;
+            }).get()];
+            [webView objectByEvaluatingJavaScript:@"true"];
+        }
+        Util::run(&didFindMatches);
+
+        EXPECT_TRUE(waitForFindOverlayLayer(webView, [](auto& layer) {
+            return isShownAfterFadingIn(layer) && !layer.tileContentsScales.isEmpty() && std::ranges::all_of(layer.tileContentsScales, [](CGFloat scale) {
+                return scale == 2;
+            });
+        }));
+        EXPECT_TRUE(Util::waitFor([&] {
+            return showsHoles(webView, matchRects);
+        }));
+        if (!reference.isNull()) {
+            EXPECT_TRUE(Util::waitFor([&] {
+                return findOverlayHoleRects(webView) == reference;
+            }, 30));
+        }
+        [webView waitForNextPresentationUpdate];
+        return findOverlayHoleRects(webView);
+    } };
+
+    auto reference { holeRectsAfterFindStringMatches(SiteIsolation::Off, { }) };
+    EXPECT_FALSE(reference.isEmpty());
+    if (GetParam() == SiteIsolation::On)
+        EXPECT_WK_STREQ(reference, holeRectsAfterFindStringMatches(SiteIsolation::On, reference));
+}
+
+TEST_P(FindOverlay, RotatedChildFrameHolesAreOverItsMatches)
+{
+    auto mainMarkup { makeString(matchStyle, "<p style='left: 600px; top: 20px'>hello</p>"
+        "<iframe src='https://b.com/child' style='position: absolute; left: 100.3px; top: 120.3px; width: 400px; height: 300px; border: 2px solid #545454; transform: rotate(8deg)'></iframe>"_s) };
+    auto childMarkup { makeString(matchStyle, "<p style='left: 40px; top: 40px'>hello</p><p style='left: 200px; top: 200px'>hello</p>"_s) };
+    FindTestPage page { "/main"_s, GetParam(), configurationWithFindOverlayInUIProcess(true), htmlResources({ { "/main"_s, mainMarkup }, { "/child"_s, childMarkup } }) };
+    TestWKWebView *webView { page.webView() };
+    RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+    [webView _setFindDelegate:findDelegate];
+
+    // The iframe rotates about the center of its border box.
+    auto rotatedMatchCenters { WTF::map(Vector<unsigned> { 0, 1 }, [&](unsigned occurrence) {
+        CGRect rect { textRectInView(webView, { 0 }, @"hello", occurrence) };
+        CGPoint childOrigin { contentOriginInView(webView, { 0 }) };
+        NSArray<NSNumber *> *center { [webView objectByEvaluatingJavaScript:[NSString stringWithFormat:@"(() => {"
+            "    const iframe = document.querySelector('iframe');"
+            "    const box = iframe.getBoundingClientRect();"
+            "    const style = getComputedStyle(iframe);"
+            "    const angle = 8 * Math.PI / 180;"
+            "    const x = parseFloat(style.borderLeftWidth) + %f - iframe.offsetWidth / 2;"
+            "    const y = parseFloat(style.borderTopWidth) + %f - iframe.offsetHeight / 2;"
+            "    return [box.left + box.width / 2 + x * Math.cos(angle) - y * Math.sin(angle), box.top + box.height / 2 + x * Math.sin(angle) + y * Math.cos(angle)];"
+            "})()", CGRectGetMidX(rect) - childOrigin.x, CGRectGetMidY(rect) - childOrigin.y]] };
+        return CGPointMake(center[0].doubleValue, center[1].doubleValue);
+    }) };
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    EXPECT_EQ([findDelegate matchCount], 3u);
+    EXPECT_TRUE(waitForFindOverlayToFadeIn(webView));
+
+    for (auto center : rotatedMatchCenters) {
+        SCOPED_TRACE(makeString('(', center.x, ", "_s, center.y, ')'));
+        EXPECT_TRUE(Util::waitFor([&] {
+            WindowCapture capture { webView };
+            int dimAboveMatch { capture.red(CGPointMake(center.x, center.y - 30)) };
+            return capture.maximumRed(CGRectMake(center.x - 3, center.y - 3, 6, 6)) >= 250 && std::abs(dimAboveMatch - dimOverWhite) <= 6;
         }));
     }
 }

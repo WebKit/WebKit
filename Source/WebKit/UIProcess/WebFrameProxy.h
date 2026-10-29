@@ -56,6 +56,7 @@
 
 #if PLATFORM(MAC)
 #include <WebCore/FloatRect.h>
+#include <WebCore/IntPointHash.h>
 #include <WebCore/PlatformLayerIdentifier.h>
 #include <wtf/MonotonicObjectIdentifier.h>
 #endif
@@ -359,13 +360,15 @@ public:
     struct FindOverlayData {
         WebCore::PlatformLayerIdentifier rootContentsLayerID;
         Vector<WebCore::FloatRect> matchRects;
+        HashMap<WebCore::FrameIdentifier, WebCore::IntPoint> remoteChildOrigins;
 
         bool operator==(const FindOverlayData&) const = default;
     };
     FindOverlayDataGeneration findOverlayDataGeneration() const { return m_findOverlayDataGeneration; }
     const std::optional<FindOverlayData>& findOverlayData() const LIFETIME_BOUND { return m_findOverlayData; }
-    void setFindOverlayData(WebCore::PlatformLayerIdentifier rootContentsLayerID, Vector<WebCore::FloatRect>&& matchRects);
+    void setFindOverlayData(FindOverlayData&&);
     void clearFindOverlayData();
+    void clearFindOverlayMatchRects();
     unsigned receivedFindOverlayDataCountForTesting() const { return m_receivedFindOverlayDataCount; }
 #endif
 

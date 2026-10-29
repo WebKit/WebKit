@@ -32,7 +32,9 @@
 #include <WebCore/FloatPoint3D.h>
 #include <WebCore/FloatRect.h>
 #include <WebCore/FloatSize.h>
+#include <WebCore/FrameIdentifier.h>
 #include <WebCore/HTMLMediaElementIdentifier.h>
+#include <WebCore/IntPoint.h>
 #include <WebCore/MediaPlayerEnums.h>
 #include <WebCore/PlatformCALayer.h>
 #include <WebCore/ScrollTypes.h>
@@ -134,9 +136,13 @@ public:
         static constexpr size_t maximumMatchRectCount = 8192;
         // Returns the maximumMatchRectCount match rects nearest the visible rect, in their original order.
         static Vector<WebCore::FloatRect> nearestMatchRects(const WebCore::FloatRect& visibleRect, Vector<WebCore::FloatRect>&& matchRects);
+        static constexpr size_t maximumRemoteChildOriginCount = 2048;
+        using RemoteChildOrigins = Vector<std::pair<WebCore::FrameIdentifier, WebCore::IntPoint>>;
 
         WebCore::PlatformLayerIdentifier rootContentsLayerID;
         Vector<WebCore::FloatRect> matchRects;
+        // Where layout puts the view of each remote child frame of the root, in the root contents layer's space.
+        RemoteChildOrigins remoteChildOrigins;
     };
 
     RemoteLayerTreeTransaction();
