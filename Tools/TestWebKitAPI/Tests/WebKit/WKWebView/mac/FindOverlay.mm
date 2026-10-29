@@ -798,7 +798,8 @@ protected:
         RetainPtr configuration { findOverlayConfiguration(findOverlayInUIProcess) };
         if (!options.acceleratedDrawing)
             [[configuration preferences] _setAcceleratedDrawingEnabled:NO];
-        FindTestPage page { root, GetParam(), configuration };
+        // With site isolation, the UI process draws the overlay even with FindOverlayInUIProcessEnabled off.
+        FindTestPage page { root, findOverlayInUIProcess ? GetParam() : SiteIsolation::Off, configuration };
         TestWKWebView *webView { page.webView() };
         RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
         [webView _setFindDelegate:findDelegate.get()];
@@ -1130,6 +1131,14 @@ protected:
         return configuration;
     }
 
+    // With site isolation, the UI process draws the overlay even with FindOverlayInUIProcessEnabled off.
+    Vector<bool> findOverlayInUIProcessValues() const
+    {
+        if (GetParam() == SiteIsolation::On)
+            return { true };
+        return { false, true };
+    }
+
     static double scrollY(TestWKWebView *webView, const Vector<unsigned>& path)
     {
         return [[webView objectByEvaluatingJavaScript:@"scrollY" inFrame:frameInfo(webView, path).get()] doubleValue];
@@ -1357,7 +1366,7 @@ TEST_P(FindOverlay, SingleFrameDimsPageAndRingsMatches)
         PixelSample { "dim right of the second line of the cluster"_s, { 300, 332 }, Expected::Dim },
     };
 
-    for (bool findOverlayInUIProcess : { false, true }) {
+    for (bool findOverlayInUIProcess : findOverlayInUIProcessValues()) {
         SCOPED_TRACE(findOverlayInUIProcess ? "find overlay in the UI process" : "find overlay in the web process");
         // Enough matches below the fold that painting every rect, not only those near the dirty rect, rounds the cluster differently.
         FindTestPage page { FindTestFixtures::singleFrame("<style>"
@@ -4065,7 +4074,7 @@ TEST_P(FindOverlay, IndicateFindMatchKeepsIndicatorWhileOverlayShows)
         return !CGRectIsNull(FindStateSnapshot::capture(webView).textIndicatorRect);
     } };
 
-    for (bool findOverlayInUIProcess : { false, true }) {
+    for (bool findOverlayInUIProcess : findOverlayInUIProcessValues()) {
         SCOPED_TRACE(findOverlayInUIProcess ? "find overlay in the UI process" : "find overlay in the web process");
         FindTestPage page { FindTestFixtures::singleFrame(body), GetParam(), configurationWithFindOverlayInUIProcess(findOverlayInUIProcess) };
         TestWKWebView *webView { page.webView() };
@@ -4099,7 +4108,7 @@ TEST_P(FindOverlay, IndicateFindMatchKeepsIndicatorWhileOverlayShows)
     }
 }
 
-TEST_P(FindOverlay, PreferenceTurnedOffUsesWebProcessOverlay)
+TEST_P(FindOverlay, PreferencesTurnedOffUseWebProcessOverlay)
 {
     loadPage(mainAndChildFrame("hello"_s, "hello"_s));
 
@@ -4108,6 +4117,7 @@ TEST_P(FindOverlay, PreferenceTurnedOffUsesWebProcessOverlay)
     ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
 
     setFeatureEnabled([webView configuration], @"FindOverlayInUIProcessEnabled", false);
+    setFeatureEnabled([webView configuration], @"FindOverlayInUIProcessWithSiteIsolationEnabled", false);
     EXPECT_TRUE(Util::waitFor([&] {
         waitForRenderingUpdateInMainFrame(webView);
         return findOverlayLayerStates(webView).isEmpty();
@@ -4124,6 +4134,60 @@ TEST_P(FindOverlay, PreferenceTurnedOffUsesWebProcessOverlay)
     EXPECT_NEAR(values[0], dimOverWhite, 2);
     EXPECT_NEAR(values[1], dimOverWhite, 4);
     EXPECT_TRUE(findOverlayLayerStates(webView).isEmpty());
+}
+
+TEST_P(FindOverlay, DefaultConfigurationUsesUIProcessOverlayOnlyWithSiteIsolation)
+{
+    loadPage(mainAndChildFrame("hello"_s, "hello"_s), nil);
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+    if (GetParam() == SiteIsolation::On) {
+        EXPECT_TRUE(waitForFindOverlayToFadeIn(webView));
+        EXPECT_TRUE(Util::waitFor([&] {
+            return [[webView _findMatchRectsByFrameForTesting] count] == 2;
+        }));
+    } else {
+        EXPECT_TRUE(Util::waitFor([&] {
+            auto values { windowRedValues(webView, { mainDimPoint }) };
+            return values.size() == 1 && values[0] <= dimOverWhite + 2;
+        }));
+        EXPECT_EQ([[webView _findMatchRectsByFrameForTesting] count], 0u);
+    }
+    expectPageDimmed(webView);
+    EXPECT_EQ(findOverlayLayerStates(webView).size(), GetParam() == SiteIsolation::On ? 1u : 0u);
+}
+
+TEST_P(FindOverlay, MatchesOnlyInCrossSiteFrameDimPageByDefault)
+{
+    loadPage(mainAndChildFrame("nothing"_s, "hello"_s), nil);
+
+    [webView _findString:@"hello" options:safariFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+    EXPECT_EQ([findDelegate matchCount], 2u);
+    auto childMatchRects { unselectedMatchRects(webView, @"hello", { { 0 } }) };
+    EXPECT_EQ(childMatchRects.size(), 1u);
+    EXPECT_TRUE(Util::waitFor([&] {
+        auto values { windowRedValues(webView, { mainDimPoint, childDimPoint }) };
+        return values.size() == 2 && values[0] <= dimOverWhite + 2 && values[1] <= dimOverWhite + 4 && showsHoles(webView, childMatchRects);
+    }));
+}
+
+TEST_P(FindOverlay, SiteIsolationSwitchOffUsesWebProcessOverlay)
+{
+    RetainPtr configuration { adoptNS([WKWebViewConfiguration new]) };
+    setFeatureEnabled(configuration.get(), @"FindOverlayInUIProcessWithSiteIsolationEnabled", false);
+    loadPage(mainAndChildFrame("hello"_s, "hello"_s), configuration);
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+    EXPECT_TRUE(Util::waitFor([&] {
+        auto values { windowRedValues(webView, { mainDimPoint }) };
+        return values.size() == 1 && values[0] <= dimOverWhite + 2;
+    }));
+    [webView waitForNextPresentationUpdate];
+    EXPECT_TRUE(findOverlayLayerStates(webView).isEmpty());
+    EXPECT_EQ([[webView _findMatchRectsByFrameForTesting] count], 0u);
 }
 
 TEST_P(FindOverlay, SubframeProvisionalLoadFadesWholeOverlay)
@@ -4764,7 +4828,7 @@ TEST_P(FindOverlay, UncompositedChildFrameMatchDimsPage)
         SCOPED_TRACE(childFrame == ChildFrame::ZeroSize ? "zero-size frame" : "visibility: hidden frame");
         auto root { mainAndChildFrame("nothing"_s, "hello"_s) };
         root.children[0].iframeAttributes = childFrame == ChildFrame::ZeroSize ? "width='0' height='0' style='border: none'"_s : "style='visibility: hidden; position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none'"_s;
-        FindTestPage page { root, GetParam(), configurationWithFindOverlayInUIProcess(GetParam() == SiteIsolation::On) };
+        FindTestPage page { root, GetParam() };
         TestWKWebView *webView { page.webView() };
         RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
         [webView _setFindDelegate:findDelegate.get()];
@@ -5276,7 +5340,7 @@ TEST_P(FindOverlay, UncompositedChildFrameNextToDisplayNoneFrameDimsPageForFindS
         root.children[0].iframeAttributes = childFrame == ChildFrame::ZeroSize ? "width='0' height='0' style='border: none'"_s : "style='visibility: hidden; position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none'"_s;
         root.children.append(root.children[0]);
         root.children[1].iframeAttributes = "style='display: none'"_s;
-        FindTestPage page { root, GetParam(), configurationWithFindOverlayInUIProcess(GetParam() == SiteIsolation::On) };
+        FindTestPage page { root, GetParam() };
         TestWKWebView *webView { page.webView() };
         if (GetParam() == SiteIsolation::On) {
             ASSERT_TRUE(hasOwnProcess(webView, { 0 }));
@@ -5605,7 +5669,7 @@ TEST_P(FindOverlay, MouseDownHandledByPageOverlayKeepsOverlay)
             "})()"] boolValue]);
         [webView waitForNextPresentationUpdate];
     } };
-    for (bool findOverlayInUIProcess : { false, true }) {
+    for (bool findOverlayInUIProcess : findOverlayInUIProcessValues()) {
         SCOPED_TRACE(findOverlayInUIProcess ? "find overlay in the UI process" : "find overlay in the web process");
         for (auto installOrder : { DocumentOverlayInstallOrder::AfterFind, DocumentOverlayInstallOrder::BeforeFind }) {
             // The last installed page overlay gets a press first, so the web process overlay dismisses find.
@@ -5672,10 +5736,7 @@ void FindOverlay::checkMouseDownForElementSelectionKeepsOverlay(ElementSelection
     static constexpr CGPoint pointOverMainFrame { 700, 500 };
     bool pressIsInChildFrame { press == ElementSelectionPress::ChildFrame };
     CGPoint pressPoint { pressIsInChildFrame ? pointOverChildFrame : pointOverMainFrame };
-    for (bool findOverlayInUIProcess : { false, true }) {
-        // With site isolation, the web process overlay dismisses find on a press over the child frame.
-        if (pressIsInChildFrame && !findOverlayInUIProcess && GetParam() == SiteIsolation::On)
-            continue;
+    for (bool findOverlayInUIProcess : findOverlayInUIProcessValues()) {
         SCOPED_TRACE(findOverlayInUIProcess ? "find overlay in the UI process" : "find overlay in the web process");
         RetainPtr configuration { findOverlayConfiguration(findOverlayInUIProcess, WithInternals::Yes) };
         [configuration preferences]._developerExtrasEnabled = YES;
@@ -5767,7 +5828,7 @@ TEST_P(FindOverlay, FindIndicatorHidesAfterMatchMoves)
     static constexpr auto body { "<style>body { margin: 0; font: 16px/20px monospace } p { margin: 0 }</style>"
         "<div style='height: 200px'></div><p>abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd</p>"
         "<p id='match'>hello</p><div style='height: 3000px'></div>"_s };
-    for (bool findOverlayInUIProcess : { false, true }) {
+    for (bool findOverlayInUIProcess : findOverlayInUIProcessValues()) {
         SCOPED_TRACE(findOverlayInUIProcess ? "find overlay in the UI process" : "find overlay in the web process");
         for (auto [variant, name] : variants) {
             // The web process overlay hides a moved find indicator only in FindController::drawRect which a short scroll does not trigger.
@@ -5825,7 +5886,7 @@ TEST_P(FindOverlay, FindIndicatorStaysWhenMatchDoesNotMove)
     auto rootWithMainFrameMatch { FindTestFixtures::singleFrame(makeString(style, "<div style='height: 200px'></div><p id='match'>hello</p><div style='height: 3000px'></div>"_s)) };
     auto rootWithChildFrameMatch { mainAndChildFrame("nothing"_s, "hello"_s) };
     rootWithChildFrameMatch.children[0].body = makeString(rootWithChildFrameMatch.children[0].body, "<div id='below' style='position: absolute; top: 200px'></div>"_s);
-    for (bool findOverlayInUIProcess : { false, true }) {
+    for (bool findOverlayInUIProcess : findOverlayInUIProcessValues()) {
         SCOPED_TRACE(findOverlayInUIProcess ? "find overlay in the UI process" : "find overlay in the web process");
         for (bool matchIsInChildFrame : { false, true }) {
             SCOPED_TRACE(matchIsInChildFrame ? "match in the child frame" : "match in the main frame");
@@ -5889,12 +5950,9 @@ TEST_P(FindOverlay, FindIndicatorInChildFrameHidesAfterScroll)
     auto root { mainAndChildFrame("nothing"_s, "hello"_s) };
     root.body = makeString(root.body, "<div style='height: 3000px'></div>"_s);
     root.children[0].body = makeString(root.children[0].body, "<div style='height: 1000px'></div>"_s);
-    for (bool findOverlayInUIProcess : { false, true }) {
+    for (bool findOverlayInUIProcess : findOverlayInUIProcessValues()) {
         SCOPED_TRACE(findOverlayInUIProcess ? "find overlay in the UI process" : "find overlay in the web process");
         for (auto [variant, name] : variants) {
-            // With site isolation, the web process overlay never hides a child frame's find indicator.
-            if (!findOverlayInUIProcess && GetParam() == SiteIsolation::On)
-                continue;
             if (!findOverlayInUIProcess && variant == Variant::MainFrameScrollByLessThanViewport)
                 continue;
             SCOPED_TRACE(name);

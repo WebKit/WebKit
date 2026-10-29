@@ -414,13 +414,17 @@ TEST_P(FindMatchRects, NoPayloadWithoutShowOverlay)
     expectRectsInEachRoot(webView);
 }
 
-TEST_P(FindMatchRects, NoPayloadWithPreferenceOff)
+TEST_P(FindMatchRects, PayloadWithPreferenceOffOnlyWithSiteIsolation)
 {
     FindTestPage page { FindTestFixtures::crossOriginChild(), GetParam(), configurationWithFindOverlayInUIProcess(false) };
     TestWKWebView *webView { page.webView() };
     PrivateFindSPITester find { webView };
 
     EXPECT_TRUE(find.findString(@"hello", overlayFindOptions).found);
+    if (GetParam() == SiteIsolation::On) {
+        expectRectsInEachRoot(webView);
+        return;
+    }
     [webView waitForNextPresentationUpdate];
     [webView waitForNextPresentationUpdate];
     EXPECT_EQ([webView _findMatchRectsByFrameForTesting].count, 0u);
