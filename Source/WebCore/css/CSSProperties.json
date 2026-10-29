@@ -2338,8 +2338,7 @@
             "codegen-properties": {
                 "computed": {
                     "value": {
-                        "path": ["m_svgData", "nonInheritedFlags"],
-                        "container": "struct",
+                        "path": ["m_nonInheritedData", "boxData"],
                         "kind": "enum",
                         "type": "AlignmentBaseline"
                     }
@@ -3161,7 +3160,7 @@
             "codegen-properties": {
                 "computed": {
                     "value": {
-                        "path": ["m_svgData", "miscData"],
+                        "path": ["m_nonInheritedData", "boxData"],
                         "kind": "reference",
                         "type": "Style::BaselineShift"
                     }
@@ -3169,8 +3168,10 @@
                 "parser": "baseline | sub | super | <length-percentage>"
             },
             "specification": {
-                "category": "svg",
-                "url": "https://www.w3.org/TR/SVG11/text.html#BaselineShiftProperty"
+                "category": "css-inline",
+                "url": "https://drafts.csswg.org/css-inline-3/#propdef-baseline-shift",
+                "obsolete-category": "svg",
+                "obsolete-url": "https://www.w3.org/TR/SVG11/text.html#BaselineShiftProperty"
             }
         },
         "baseline-source": {
