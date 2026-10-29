@@ -1,0 +1,17 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    // The first user script removes all user content while the user scripts are still being injected.
+    testRunner.addUserScript("console.log('user script 1 injected'); window.top.testRunner.removeAllUserContent();", true, true);
+    testRunner.addUserScript("console.log('user script 2 injected');", true, true);
+}
+</script>
+</head>
+<body>
+<p>PASS if no crash.</p>
+<iframe src="about:blank"></iframe>
+</body>
+</html>

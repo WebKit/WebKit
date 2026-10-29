@@ -48,10 +48,15 @@ UserContentController::~UserContentController() = default;
 
 void UserContentController::forEachUserScript(NOESCAPE const Function<void(DOMWrapperWorld&, const UserScript&)>& functor) const
 {
-    for (const auto& worldAndUserScriptVector : m_userScripts) {
-        Ref world = worldAndUserScriptVector.key;
-        for (const auto& userScript : *worldAndUserScriptVector.value)
-            functor(world, *userScript);
+    auto userScripts = WTF::map(m_userScripts, [](const auto& worldAndUserScriptVector) {
+        return std::pair { Ref { worldAndUserScriptVector.key }, WTF::map(*worldAndUserScriptVector.value, [](const auto& userScript) {
+            return *userScript;
+        }) };
+    });
+
+    for (auto& [world, userScriptVector] : userScripts) {
+        for (const auto& userScript : userScriptVector)
+            functor(world, userScript);
     }
 }
 
