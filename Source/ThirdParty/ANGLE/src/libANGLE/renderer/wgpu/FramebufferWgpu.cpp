@@ -1116,9 +1116,44 @@ angle::Result FramebufferWgpu::blitDepthStencilAttachment(const gl::Context *con
                                   srcOrigin, WGPUTextureAspect_All);
     }
 
-    // Depth and stencil blits that can't be copies aren't implemented.
-    UNIMPLEMENTED();
-    return angle::Result::Continue;
+    // Not implemented: resolving multisampled depth and stencil, and blits within one image, which
+    // need a copy of the source, because a render pass can't sample its attachment.
+    const bool sameSubresource =
+        srcImage == dstImage &&
+        readRenderTarget->getLevelIndex() == drawRenderTarget->getLevelIndex() &&
+        readRenderTarget->getLayer() == drawRenderTarget->getLayer();
+    if (srcImage->getSamples() > 1 || sameSubresource)
+    {
+        UNIMPLEMENTED();
+        return angle::Result::Continue;
+    }
+
+    // Sample the aspects separately.
+    const angle::Format &srcFormat = angle::Format::Get(srcImage->getActualFormatID());
+    webgpu::TextureViewHandle srcDepthView;
+    webgpu::TextureViewHandle srcStencilView;
+    if (blitDepth)
+    {
+        ANGLE_TRY(srcImage->createTextureViewSingleLevel(
+            readRenderTarget->getGlLevel(), readRenderTarget->getLayer(), srcDepthView,
+            srcFormat.stencilBits > 0 ? WGPUTextureAspect_DepthOnly : WGPUTextureAspect_All,
+            WGPUTextureFormat_Undefined));
+    }
+    if (blitStencil)
+    {
+        ANGLE_TRY(srcImage->createTextureViewSingleLevel(
+            readRenderTarget->getGlLevel(), readRenderTarget->getLayer(), srcStencilView,
+            srcFormat.depthBits > 0 ? WGPUTextureAspect_StencilOnly : WGPUTextureAspect_All,
+            WGPUTextureFormat_Undefined));
+    }
+
+    webgpu::UtilsWgpu::BlitParams params;
+    params.geometry = geometry;
+    params.dstSize  = dstLevelSize;
+    params.filter   = GL_NEAREST;
+    return contextWgpu->getUtils()->blitDepthStencil(
+        contextWgpu, params, srcDepthView, srcStencilView, drawRenderTarget->getTextureView(),
+        dstImage->getActualFormatID());
 }
 
 angle::Result FramebufferWgpu::blitWithDirectCopy(ContextWgpu *contextWgpu,
