@@ -468,8 +468,109 @@ size_t SamplerCache::KeyHash::operator()(const Key &key) const
     return angle::ComputeGenericHash(angle::byte_span_from_ref(key));
 }
 
-void GenerateCaps(const WGPULimits &limitsWgpu,
-                  bool float32Filterable,
+namespace
+{
+// Returns the optional WebGPU feature that textures of a WebGPU format require, or nothing if every
+// WebGPU device supports the format.
+std::optional<WGPUFeatureName> GetRequiredFeatureForTextureFormat(WGPUTextureFormat format)
+{
+    switch (format)
+    {
+        case WGPUTextureFormat_R16Unorm:
+        case WGPUTextureFormat_R16Snorm:
+        case WGPUTextureFormat_RG16Unorm:
+        case WGPUTextureFormat_RG16Snorm:
+        case WGPUTextureFormat_RGBA16Unorm:
+        case WGPUTextureFormat_RGBA16Snorm:
+            return WGPUFeatureName_TextureFormatsTier1;
+        case WGPUTextureFormat_BC1RGBAUnorm:
+        case WGPUTextureFormat_BC1RGBAUnormSrgb:
+        case WGPUTextureFormat_BC2RGBAUnorm:
+        case WGPUTextureFormat_BC2RGBAUnormSrgb:
+        case WGPUTextureFormat_BC3RGBAUnorm:
+        case WGPUTextureFormat_BC3RGBAUnormSrgb:
+        case WGPUTextureFormat_BC4RUnorm:
+        case WGPUTextureFormat_BC4RSnorm:
+        case WGPUTextureFormat_BC5RGUnorm:
+        case WGPUTextureFormat_BC5RGSnorm:
+        case WGPUTextureFormat_BC6HRGBUfloat:
+        case WGPUTextureFormat_BC6HRGBFloat:
+        case WGPUTextureFormat_BC7RGBAUnorm:
+        case WGPUTextureFormat_BC7RGBAUnormSrgb:
+            return WGPUFeatureName_TextureCompressionBC;
+        case WGPUTextureFormat_ETC2RGB8Unorm:
+        case WGPUTextureFormat_ETC2RGB8UnormSrgb:
+        case WGPUTextureFormat_ETC2RGB8A1Unorm:
+        case WGPUTextureFormat_ETC2RGB8A1UnormSrgb:
+        case WGPUTextureFormat_ETC2RGBA8Unorm:
+        case WGPUTextureFormat_ETC2RGBA8UnormSrgb:
+        case WGPUTextureFormat_EACR11Unorm:
+        case WGPUTextureFormat_EACR11Snorm:
+        case WGPUTextureFormat_EACRG11Unorm:
+        case WGPUTextureFormat_EACRG11Snorm:
+            return WGPUFeatureName_TextureCompressionETC2;
+        case WGPUTextureFormat_ASTC4x4Unorm:
+        case WGPUTextureFormat_ASTC4x4UnormSrgb:
+        case WGPUTextureFormat_ASTC5x4Unorm:
+        case WGPUTextureFormat_ASTC5x4UnormSrgb:
+        case WGPUTextureFormat_ASTC5x5Unorm:
+        case WGPUTextureFormat_ASTC5x5UnormSrgb:
+        case WGPUTextureFormat_ASTC6x5Unorm:
+        case WGPUTextureFormat_ASTC6x5UnormSrgb:
+        case WGPUTextureFormat_ASTC6x6Unorm:
+        case WGPUTextureFormat_ASTC6x6UnormSrgb:
+        case WGPUTextureFormat_ASTC8x5Unorm:
+        case WGPUTextureFormat_ASTC8x5UnormSrgb:
+        case WGPUTextureFormat_ASTC8x6Unorm:
+        case WGPUTextureFormat_ASTC8x6UnormSrgb:
+        case WGPUTextureFormat_ASTC8x8Unorm:
+        case WGPUTextureFormat_ASTC8x8UnormSrgb:
+        case WGPUTextureFormat_ASTC10x5Unorm:
+        case WGPUTextureFormat_ASTC10x5UnormSrgb:
+        case WGPUTextureFormat_ASTC10x6Unorm:
+        case WGPUTextureFormat_ASTC10x6UnormSrgb:
+        case WGPUTextureFormat_ASTC10x8Unorm:
+        case WGPUTextureFormat_ASTC10x8UnormSrgb:
+        case WGPUTextureFormat_ASTC10x10Unorm:
+        case WGPUTextureFormat_ASTC10x10UnormSrgb:
+        case WGPUTextureFormat_ASTC12x10Unorm:
+        case WGPUTextureFormat_ASTC12x10UnormSrgb:
+        case WGPUTextureFormat_ASTC12x12Unorm:
+        case WGPUTextureFormat_ASTC12x12UnormSrgb:
+            return WGPUFeatureName_TextureCompressionASTC;
+        default:
+            return std::nullopt;
+    }
+}
+
+bool IsTextureFormatSupported(const DisplayWgpu &display, WGPUTextureFormat format)
+{
+    const std::optional<WGPUFeatureName> requiredFeature =
+        GetRequiredFeatureForTextureFormat(format);
+    return !requiredFeature || display.hasWgpuFeature(*requiredFeature);
+}
+
+// Returns whether WebGPU can multisample textures of a float color format.
+// https://gpuweb.github.io/gpuweb/#texture-format-caps
+bool IsFloatColorFormatMultisampleSupported(const DisplayWgpu &display, WGPUTextureFormat format)
+{
+    switch (format)
+    {
+        case WGPUTextureFormat_R16Float:
+        case WGPUTextureFormat_RG16Float:
+        case WGPUTextureFormat_RGBA16Float:
+        case WGPUTextureFormat_R32Float:
+            return true;
+        case WGPUTextureFormat_RG11B10Ufloat:
+            return display.hasWgpuFeature(WGPUFeatureName_RG11B10UfloatRenderable);
+        default:
+            // rg32float and rgba32float can't be multisampled.
+            return false;
+    }
+}
+}  // namespace
+
+void GenerateCaps(const DisplayWgpu &display,
                   gl::Caps *glCaps,
                   gl::TextureCapsMap *glTextureCapsMap,
                   gl::Extensions *glExtensions,
@@ -478,6 +579,8 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
                   egl::DisplayExtensions *eglExtensions,
                   gl::Version *maxSupportedESVersion)
 {
+    const WGPULimits &limitsWgpu = display.getLimitsWgpu();
+
     // WebGPU does not support separate front/back stencil masks.
     glLimitations->noSeparateStencilRefsAndMasks = true;
 
@@ -527,7 +630,7 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     // allows for r32float, rg32float and rgba32float only with the float32-filterable feature. It
     // also lets them be filtered, so the 32-bit float formats are filterable exactly when the
     // device has the feature. InitMinimumTextureCapsMap() makes them filterable with the extension.
-    glExtensions->textureFloatLinearOES = float32Filterable;
+    glExtensions->textureFloatLinearOES = display.hasWgpuFeature(WGPUFeatureName_Float32Filterable);
 
     // Blit extensions
     glExtensions->framebufferBlitANGLE = true;
@@ -572,6 +675,19 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     // front end validates the draws of robust contexts instead.
     glExtensions->robustBufferAccessBehaviorKHR = false;
 
+    // Extensions that need optional WebGPU features of the device.
+    // The 16-bit and 32-bit float formats are renderable in core WebGPU, R11F_G11F_B10F with
+    // rg11b10ufloat-renderable.
+    glExtensions->colorBufferFloatEXT =
+        display.hasWgpuFeature(WGPUFeatureName_RG11B10UfloatRenderable);
+    // 32-bit float color buffers are blendable with float32-blendable.
+    glExtensions->floatBlendEXT = glExtensions->colorBufferFloatEXT &&
+                                  display.hasWgpuFeature(WGPUFeatureName_Float32Blendable);
+    // The 16-bit normalized formats need texture-formats-tier1, which also makes the signed
+    // normalized formats renderable.
+    glExtensions->textureNorm16EXT = display.hasWgpuFeature(WGPUFeatureName_TextureFormatsTier1);
+    glExtensions->renderSnormEXT   = display.hasWgpuFeature(WGPUFeatureName_TextureFormatsTier1);
+
     // OpenGL ES caps
     glCaps->maxElementIndex       = std::numeric_limits<GLuint>::max() - 1;
     glCaps->max3DTextureSize      = rx::LimitToInt(limitsWgpu.maxTextureDimension3D);
@@ -586,10 +702,10 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     glCaps->maxAliasedLineWidth   = 1.0f;
 
     // "descriptor.sampleCount must be either 1 or 4." The backend supports only 4x multisampling,
-    // and gives it to every required renderbuffer format. In ES 2.0 and 3.0 contexts, the front end
-    // doesn't multisample the integer formats, and the 32-bit float formats aren't renderable, so
-    // no context advertises 4x for the formats that WebGPU can't multisample. ES 3.1 and later
-    // contexts would, which is fine since the backend targets only ES 2.0 and 3.0.
+    // and gives it to every required renderbuffer format, and to the renderable float formats that
+    // WebGPU can multisample. In ES 2.0 and 3.0 contexts, the front end doesn't multisample the
+    // integer formats, so no context advertises 4x for the formats that WebGPU can't multisample.
+    // ES 3.1 and later contexts would, which is fine since the backend targets only ES 2.0 and 3.0.
     constexpr uint32_t kMaxSampleCount = 4;
 
     glCaps->maxDrawBuffers         = rx::LimitToInt(limitsWgpu.maxColorAttachments);
@@ -733,6 +849,39 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
 
     // OpenGL ES texture caps
     InitMinimumTextureCapsMap(*maxSupportedESVersion, *glExtensions, glTextureCapsMap);
+
+    // Remove the formats whose WebGPU format needs an optional feature that the device doesn't
+    // have, such as the ETC2 and EAC formats of ES 3.0 without texture-compression-etc2. Check the
+    // WebGPU format of the GL format as well as the one that implements it, because the latter is
+    // missing for the formats that would need a fallback.
+    for (GLenum internalFormat : gl::GetAllSizedInternalFormats())
+    {
+        const webgpu::Format &format = display.getFormat(internalFormat);
+        if (!IsTextureFormatSupported(
+                display, GetWgpuTextureFormatFromFormatID(format.getIntendedFormatID())) ||
+            !IsTextureFormatSupported(display, format.getActualWgpuTextureFormat()))
+        {
+            glTextureCapsMap->insert(internalFormat, gl::TextureCaps());
+        }
+    }
+
+    // InitMinimumTextureCapsMap() gives the float formats no sample counts, because OpenGL ES 3.0
+    // doesn't require them to be renderable. GL_EXT_color_buffer_float requires the sample counts
+    // up to GL_MAX_SAMPLES for GL_R16F, GL_RG16F and GL_R11F_G11F_B10F, and allows none for
+    // GL_RGBA16F, GL_R32F, GL_RG32F and GL_RGBA32F. List the sample count for the renderable float
+    // formats whose WebGPU format can be multisampled. GL_RGB16F is implemented with rgba16float.
+    for (GLenum internalFormat : {GL_R16F, GL_RG16F, GL_RGB16F, GL_RGBA16F, GL_R32F, GL_RG32F,
+                                  GL_RGB32F, GL_RGBA32F, GL_R11F_G11F_B10F})
+    {
+        gl::TextureCaps caps = glTextureCapsMap->get(internalFormat);
+        if (caps.renderbuffer &&
+            IsFloatColorFormatMultisampleSupported(
+                display, display.getFormat(internalFormat).getActualWgpuTextureFormat()))
+        {
+            caps.sampleCounts.insert(kMaxSampleCount);
+            glTextureCapsMap->insert(internalFormat, caps);
+        }
+    }
 
     // EGL caps
     eglCaps->textureNPOT = true;
