@@ -3163,7 +3163,7 @@
                     "value": {
                         "path": ["m_svgData", "miscData"],
                         "kind": "reference",
-                        "type": "Style::SVGBaselineShift"
+                        "type": "Style::BaselineShift"
                     }
                 },
                 "parser": "baseline | sub | super | <length-percentage>"
