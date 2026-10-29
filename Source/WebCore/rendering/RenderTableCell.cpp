@@ -234,7 +234,7 @@ bool RenderTableCell::computeIntrinsicPadding(LayoutUnit heightConstraint)
     auto borderBoxLogicalHeightWithoutIntrinsicPadding = borderBoxLogicalHeight - (oldIntrinsicPaddingBefore + oldIntrinsicPaddingAfter);
 
     auto intrinsicPaddingBefore = oldIntrinsicPaddingBefore;
-    auto alignment = style().verticalAlign();
+    auto alignment = Style::effectiveVerticalAlign(style());
     if (auto alignContent = style().alignContent(); !alignContent.isNormal()) {
         auto resolveAlignedContent = alignContent.resolve();
         // align-content overrides vertical-align
@@ -1318,7 +1318,7 @@ void RenderTableCell::scrollbarsChanged(bool horizontalScrollbarChanged, bool ve
         return;
 
     // Shrink our intrinsic padding as much as possible to accommodate the scrollbar.
-    if ((WTF::holdsAlternative<CSS::Keyword::Middle>(style().verticalAlign()) && style().alignContent().isNormal())
+    if ((WTF::holdsAlternative<CSS::Keyword::Middle>(Style::effectiveVerticalAlign(style())) && style().alignContent().isNormal())
         || style().alignContent().resolve().isCentered()) {
         LayoutUnit totalHeight = logicalHeight();
         LayoutUnit heightWithoutIntrinsicPadding = totalHeight - intrinsicPaddingBefore() - intrinsicPaddingAfter();
