@@ -2865,17 +2865,14 @@
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_DEPTH_COMPONENT_* = SKIP
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_DEPTH_STENCIL_* = SKIP
 // The WebGPU backend creates its textures with the render attachment usage, which WebGPU doesn't
-// allow for these formats.
-42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_R11F_* = SKIP
-42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_R8_SNORM_* = SKIP
-42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_RG8_SNORM_* = SKIP
-42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_RGB8_SNORM_* = SKIP
+// allow for GL_RGB9_E5.
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_RGB9_* = SKIP
-42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_RGBA8_SNORM_* = SKIP
 // The WebGPU backend accepts uploads to the unsized sRGB formats, which the test expects to fail.
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_SRGB8_ALPHA8_GL_SRGB_* = SKIP
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_SRGB8_GL_SRGB_* = SKIP
 // glTexSubImage2D() of these formats and types uploads incorrect values on the WebGPU backend.
+42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_R11F_G11F_B10F_GL_RGB_GL_FLOAT_TexSubImage2D_* = SKIP
+42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_R11F_G11F_B10F_GL_RGB_GL_HALF_*TexSubImage2D_* = SKIP
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_R16F_GL_RED_GL_FLOAT_TexSubImage2D_* = SKIP
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_RG16F_GL_RG_GL_FLOAT_TexSubImage2D_* = SKIP
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_RGB16F_GL_RGB_GL_FLOAT_TexSubImage2D_* = SKIP
