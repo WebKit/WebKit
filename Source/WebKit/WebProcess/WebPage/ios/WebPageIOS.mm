@@ -3748,7 +3748,12 @@ void WebPage::updateVisibleContentRects(const VisibleContentRectUpdateInfo& visi
         viewportConfigurationChanged();
 
     frameView->clearObscuredInsetsAdjustmentsIfNeeded();
-    frameView->setUnobscuredContentSize(unobscuredContentRect.size());
+    auto unobscuredContentSize = unobscuredContentRect.size();
+#if ENABLE(META_VIEWPORT)
+    if (m_viewportConfiguration.viewportArguments().interactiveWidgetValue == InteractiveWidgetValue::ResizesContent)
+        unobscuredContentSize = visibleContentRectUpdateInfo.unobscuredContentRectRespectingInputViewBounds().size();
+#endif
+    frameView->setUnobscuredContentSize(unobscuredContentSize);
     Ref page = *m_page;
     page->setContentInsets(visibleContentRectUpdateInfo.contentInsets());
     page->setObscuredInsets(visibleContentRectUpdateInfo.obscuredInsets());
