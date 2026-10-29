@@ -172,6 +172,7 @@ headers: "LayerProperties.h" "PlatformCALayerRemote.h"
 [Nested] struct WebKit::RemoteLayerTreeTransaction::FindOverlayData {
     WebCore::PlatformLayerIdentifier rootContentsLayerID;
     [Validator='matchRects->size() <= WebKit::RemoteLayerTreeTransaction::FindOverlayData::maximumMatchRectCount'] Vector<WebCore::FloatRect> matchRects;
+    [Validator='remoteChildOrigins->size() <= WebKit::RemoteLayerTreeTransaction::FindOverlayData::maximumRemoteChildOriginCount'] Vector<std::pair<WebCore::FrameIdentifier, WebCore::IntPoint>> remoteChildOrigins;
 };
 
 [Nested] struct WebKit::LayerProperties::AnimationChanges {

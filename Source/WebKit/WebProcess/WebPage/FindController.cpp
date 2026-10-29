@@ -69,6 +69,8 @@
 #if PLATFORM(MAC)
 #include "RemoteLayerTreeTransaction.h"
 #include <WebCore/GraphicsLayer.h>
+#include <WebCore/RemoteFrame.h>
+#include <WebCore/RemoteFrameView.h>
 #include <WebCore/RenderLayerCompositor.h>
 #include <WebCore/RenderView.h>
 #endif
@@ -476,6 +478,8 @@ void FindController::setLastFindDidRequestOverlay(bool lastFindDidRequestOverlay
     // Empty the match rects now so that the next find sends the rects again. The UI process may have cleared its copy.
     if (!lastFindDidRequestOverlay)
         clearMatchRects();
+    else
+        scheduleMatchRectsUpdateForRemoteChildFrames();
 #endif
 }
 
@@ -1074,6 +1078,43 @@ static Vector<FloatRect> matchRectsInRootContentsLayer(LocalFrame& rootFrame)
     return matchRects;
 }
 
+static Vector<Ref<RemoteFrame>> remoteChildFrames(LocalFrame& rootFrame)
+{
+    Vector<Ref<RemoteFrame>> remoteChildren;
+    for (Ref frame : inclusiveDescendantFrames<LocalFrame>(rootFrame)) {
+        if (&frame->rootFrame() != &rootFrame)
+            continue;
+        for (RefPtr child = frame->tree().firstChild(); child; child = child->tree().nextSibling()) {
+            if (RefPtr remoteChild { dynamicDowncast<RemoteFrame>(*child) })
+                remoteChildren.append(remoteChild.releaseNonNull());
+        }
+    }
+    return remoteChildren;
+}
+
+static RemoteLayerTreeTransaction::FindOverlayData::RemoteChildOrigins remoteChildOriginsInRootContentsLayer(LocalFrame& rootFrame)
+{
+    constexpr auto maximumRemoteChildOriginCount { RemoteLayerTreeTransaction::FindOverlayData::maximumRemoteChildOriginCount };
+    static_assert(maximumRemoteChildOriginCount >= static_cast<size_t>(Page::maxNumberOfFrames));
+
+    RemoteLayerTreeTransaction::FindOverlayData::RemoteChildOrigins origins;
+    RefPtr rootView { rootFrame.view() };
+    if (!rootView)
+        return origins;
+
+    for (Ref frame : remoteChildFrames(rootFrame)) {
+        RefPtr frameView { frame->view() };
+        if (!frameView || !frameView->parent())
+            continue;
+        ASSERT(origins.size() < maximumRemoteChildOriginCount);
+
+        auto origin { viewOriginInRootContents(*rootView, *frameView) };
+        origin.moveBy(rootView->scrollOrigin());
+        origins.append({ frame->frameID(), origin });
+    }
+    return origins;
+}
+
 void FindController::updateMatchRectsIfNeeded()
 {
     bool shouldSend { shouldSendMatchRects() };
@@ -1109,6 +1150,13 @@ void FindController::updateMatchRectsIfNeeded()
         auto frameStates { matchRectsFrameStates(rootFrame) };
         auto addResult { m_matchRectsByRoot.add(rootFrame->frameID(), RootMatchRects { }) };
         auto& rootMatchRects { addResult.iterator->value };
+        // Always recompute the origins because moving a remote child frame may change no marker rect or frame state.
+        auto remoteChildOrigins { remoteChildOriginsInRootContentsLayer(rootFrame) };
+        if (remoteChildOrigins != rootMatchRects.remoteChildOrigins) {
+            rootMatchRects.remoteChildOrigins = WTF::move(remoteChildOrigins);
+            rootMatchRects.needsSend = true;
+        }
+
         auto& visibleContentRectUsedForTruncation { rootMatchRects.visibleContentRectUsedForTruncation };
         bool truncationIsCurrent { !visibleContentRectUsedForTruncation || (rootView && rootView->visibleContentRect() == *visibleContentRectUsedForTruncation) };
         if (!needsUpdate && !addResult.isNewEntry && rootMatchRects.frameStatesUsedForRects == frameStates && truncationIsCurrent)
@@ -1182,10 +1230,30 @@ void FindController::clearMatchRects()
 {
     m_matchRectsNeedUpdate = true;
     for (auto& rootMatchRects : m_matchRectsByRoot.values()) {
-        if (rootMatchRects.rects.isEmpty())
+        if (rootMatchRects.rects.isEmpty() && rootMatchRects.remoteChildOrigins.isEmpty())
             continue;
         rootMatchRects.rects = { };
+        rootMatchRects.remoteChildOrigins = { };
         rootMatchRects.needsSend = true;
+    }
+}
+
+// A web process without matches may otherwise have no rendering update to send the origins.
+void FindController::scheduleMatchRectsUpdateForRemoteChildFrames()
+{
+    if (!shouldSendMatchRects())
+        return;
+
+    RefPtr webPage { m_webPage };
+    RefPtr page { webPage ? webPage->corePage() : nullptr };
+    if (!page)
+        return;
+
+    for (Ref rootFrame : copyToVectorOf<Ref<LocalFrame>>(page->rootFrames())) {
+        if (rootFrame->tree().hasRemoteFrameDescendant()) {
+            page->scheduleRenderingUpdate(RenderingUpdateStep::LayerFlush);
+            return;
+        }
     }
 }
 
@@ -1197,10 +1265,11 @@ void FindController::willCommitLayerTree(RemoteLayerTreeTransaction& transaction
 
     auto& rootMatchRects { iterator->value };
     auto layerID { rootContentsLayerID(rootFrame) };
-    if (!rootMatchRects.rects.isEmpty() && layerID) {
+    bool hasDataToSend { !rootMatchRects.rects.isEmpty() || !rootMatchRects.remoteChildOrigins.isEmpty() };
+    if (hasDataToSend && layerID) {
         if (!rootMatchRects.needsSend && rootMatchRects.rootContentsLayerIDWithSentRects == *layerID)
             return;
-        transaction.setFindOverlayData({ *layerID, rootMatchRects.rects });
+        transaction.setFindOverlayData({ *layerID, rootMatchRects.rects, rootMatchRects.remoteChildOrigins });
         rootMatchRects.rootContentsLayerIDWithSentRects = *layerID;
         rootMatchRects.needsSend = false;
         return;
@@ -1208,9 +1277,9 @@ void FindController::willCommitLayerTree(RemoteLayerTreeTransaction& transaction
 
     if (!rootMatchRects.rootContentsLayerIDWithSentRects)
         return;
-    transaction.setFindOverlayData({ layerID.value_or(*rootMatchRects.rootContentsLayerIDWithSentRects), { } });
+    transaction.setFindOverlayData({ layerID.value_or(*rootMatchRects.rootContentsLayerIDWithSentRects), { }, { } });
     rootMatchRects.rootContentsLayerIDWithSentRects = std::nullopt;
-    rootMatchRects.needsSend = !rootMatchRects.rects.isEmpty();
+    rootMatchRects.needsSend = hasDataToSend;
 }
 
 #endif // PLATFORM(MAC)

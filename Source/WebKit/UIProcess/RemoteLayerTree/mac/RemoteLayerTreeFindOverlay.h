@@ -34,6 +34,7 @@
 #include <WebCore/ProcessIdentifier.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/CompletionHandler.h>
+#include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
 #include <wtf/Markable.h>
 #include <wtf/MonotonicObjectIdentifier.h>
@@ -58,6 +59,7 @@ struct FindOverlayTilePlane;
 struct FindOverlayTilePlaneIdentifierType;
 struct FindOverlayUpdateInputs;
 class RemoteLayerTreeDrawingAreaProxyMac;
+class WebFrameProxy;
 
 using FindOverlayRasterGeneration = MonotonicObjectIdentifier<FindOverlayRasterGenerationType>;
 using FindOverlayTilePlaneIdentifier = ObjectIdentifier<FindOverlayTilePlaneIdentifierType>;
@@ -101,6 +103,8 @@ public:
     void setHoldsRasterResultsForTesting(bool);
 
 private:
+    using OriginCorrections = HashMap<WebCore::FrameIdentifier, std::optional<WebCore::FloatSize>>;
+
     RetainPtr<CALayer> rootContentsLayer() const;
     void ensureContainerLayer();
     void didPaintDimSurface(std::unique_ptr<FindOverlaySurface>&&);
@@ -111,6 +115,9 @@ private:
     void addPreCommitHandler();
     void update();
     Vector<FindOverlayRootSnapshot> snapshotRoots(CALayer *rootContentsLayer, const WebCore::FloatRect& visibleRect) const;
+    RetainPtr<CALayer> hostedRootLayer(const WebFrameProxy&) const;
+    std::optional<WebCore::FloatSize> originCorrection(WebFrameProxy& rootFrame, OriginCorrections&) const;
+    std::optional<WebCore::FloatRect> clipRectForRoot(WebFrameProxy& rootFrame, CALayer *, CALayer *rootContentsLayer, const WebCore::FloatRect& visibleRect, OriginCorrections&) const;
     Vector<WebCore::FloatRect> mapMatchRects(FindOverlayUpdateInputs&, const WebCore::FloatRect& matchSearchRect) const;
     void updateMainPlane(FindOverlayUpdateInputs&);
     void updateTilePlane(FindOverlayTilePlane&, const FindOverlayUpdateInputs&, Vector<WebCore::FloatRect>&& matchRects);

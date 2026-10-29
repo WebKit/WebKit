@@ -456,7 +456,27 @@ TEST_P(FindMatchRects, FromFindStringMatchesWhenOnlyChildMatches)
     find.findStringMatches(@"hello", kWKFindOptionsCaseInsensitive | kWKFindOptionsShowOverlay, 100);
     if (childHasOwnProcess) {
         EXPECT_TRUE(waitForFindMatchRectCount(webView, childFrameID, 1u));
-        EXPECT_NULL(findMatchRectsEntry(webView, mainFrameID));
+        EXPECT_TRUE(Util::waitFor([&] {
+            return !!findMatchRectsEntry(webView, mainFrameID)[@"remoteChildOrigins"][@(childFrameID)];
+        }));
+        EXPECT_TRUE(findMatchRects(webView, mainFrameID).isEmpty());
+
+        // A right-to-left main frame wider than the view has a scroll origin which the child frame's origin includes.
+        NSDictionary *layout { [webView objectByEvaluatingJavaScript:@"(() => {"
+            "    document.documentElement.dir = 'rtl';"
+            "    document.body.style.width = '2000px';"
+            "    const root = document.documentElement;"
+            "    const iframe = document.querySelector('iframe');"
+            "    const iframeRect = iframe.getBoundingClientRect();"
+            "    return { scrollOriginX: root.scrollWidth - root.clientWidth, x: iframeRect.left + iframe.clientLeft + scrollX, y: iframeRect.top + iframe.clientTop + scrollY };"
+            "})()"] };
+        CGFloat scrollOriginX { [layout[@"scrollOriginX"] doubleValue] };
+        EXPECT_GT(scrollOriginX, 0);
+        CGPoint expectedOrigin { [layout[@"x"] doubleValue] + scrollOriginX, [layout[@"y"] doubleValue] };
+        EXPECT_TRUE(Util::waitFor([&] {
+            NSValue *origin { findMatchRectsEntry(webView, mainFrameID)[@"remoteChildOrigins"][@(childFrameID)] };
+            return origin && std::abs(origin.pointValue.x - expectedOrigin.x) <= 1 && std::abs(origin.pointValue.y - expectedOrigin.y) <= 1;
+        }));
     } else {
         EXPECT_TRUE(waitForFindMatchRectCount(webView, mainFrameID, 1u));
         EXPECT_NULL(findMatchRectsEntry(webView, childFrameID));
