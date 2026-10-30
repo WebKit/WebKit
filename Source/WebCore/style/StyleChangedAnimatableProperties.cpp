@@ -27,13 +27,14 @@
 #include "config.h"
 #include "StyleChangedAnimatableProperties.h"
 
+#include "Settings.h"
 #include "StyleChangedAnimatablePropertiesGenerated.h"
 #include "StyleComputedStyle+GettersInlines.h"
 
 namespace WebCore {
 namespace Style {
 
-void conservativelyCollectChangedAnimatableProperties(const Style::ComputedStyle& a, const Style::ComputedStyle& b, CSSPropertiesBitSet& changingProperties, EnumSet<AnimatablePropertiesCollectionQuirks> quirks)
+void conservativelyCollectChangedAnimatableProperties(const Style::ComputedStyle& a, const Style::ComputedStyle& b, CSSPropertiesBitSet& changingProperties, const Settings& settings, EnumSet<AnimatablePropertiesCollectionQuirks> quirks)
 {
     // Check property values on ComputedStyle for changes.
 
@@ -66,6 +67,9 @@ void conservativelyCollectChangedAnimatableProperties(const Style::ComputedStyle
         if (a.usedBorderLeftWidth() == b.usedBorderLeftWidth())
             changingProperties.m_properties.clear(CSSPropertyBorderLeftWidth);
     }
+
+    if (!settings.colorFilterEnabled())
+        changingProperties.m_properties.clear(std::to_underlying(CSSPropertyAppleColorFilter));
 }
 
 } // namespace Style
