@@ -38,6 +38,7 @@
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestUIDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
+#import "Helpers/cocoa/TextFinderTester.h"
 #import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
 #import "SyntheticNSEvent.h"
 #import <IOSurface/IOSurfaceRef.h>
@@ -45,6 +46,7 @@
 #import <WebCore/Color.h>
 #import <WebCore/PageOverlay.h>
 #import <WebKit/WKFrameInfoPrivate.h>
+#import <WebKit/WKPage.h>
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
@@ -106,6 +108,10 @@
     _countedMatchCount = matches;
 }
 
+@end
+
+@interface WKWebView ()
+- (WKPageRef)_pageForTesting;
 @end
 
 namespace TestWebKitAPI {
@@ -1071,6 +1077,60 @@ protected:
             .iframeAttributes = "style='position: absolute; left: 550px; top: 150px; width: 200px; height: 200px; border: none'"_s,
         });
         return root;
+    }
+
+    static constexpr auto noTextFinderOptions { static_cast<NSTextFinderAsynchronousDocumentFindOptions>(0) };
+
+    static NSUInteger textFinderMatchCount(TestWKWebView *webView, NSString *string, NSUInteger maxResults)
+    {
+        TextFinderTester find { webView };
+        return [find.findMatches(string, noTextFinderOptions, maxResults).matches count];
+    }
+
+    static void findStringMatches(TestWKWebView *webView, NSString *string, WKFindOptions options)
+    {
+        WKPageFindStringMatches([webView _pageForTesting], Util::toWK(string.UTF8String).get(), options, 1000);
+    }
+
+    static constexpr WKFindOptions findStringMatchesOptions { kWKFindOptionsCaseInsensitive | kWKFindOptionsShowOverlay | kWKFindOptionsShowFindIndicator };
+
+    static bool sampleFindOverlayOpacityUntilProcessesReply(TestWKWebView *webView, Vector<OpacitySample>& samples, const Vector<RetainPtr<WKFrameInfo>>& frames)
+    {
+        auto pendingReplyCount { Box<size_t>::create(frames.size()) };
+        for (auto& frame : frames) {
+            [webView evaluateJavaScript:@"true" inFrame:frame completionHandler:makeBlockPtr([pendingReplyCount](id, NSError *) {
+                --*pendingReplyCount;
+            }).get()];
+        }
+        return sampleFindOverlayOpacityUntil(webView, samples, [&](auto&) {
+            return !*pendingReplyCount;
+        });
+    }
+
+    static bool sampleFindOverlayOpacityUntilNextPresentationUpdate(TestWKWebView *webView, Vector<OpacitySample>& samples)
+    {
+        auto didUpdate { Box<bool>::create(false) };
+        [webView _doAfterNextPresentationUpdate:makeBlockPtr([didUpdate] {
+            *didUpdate = true;
+        }).get()];
+        return sampleFindOverlayOpacityUntil(webView, samples, [&](auto&) {
+            return *didUpdate;
+        });
+    }
+
+    static NSUInteger findMatchRectCount(TestWKWebView *webView, WKFrameInfo *rootFrame)
+    {
+        return [[webView _findMatchRectsByFrameForTesting][@([rootFrame _handle].frameID)][@"rects"] count];
+    }
+
+    static NSUInteger receivedFindOverlayDataCount(TestWKWebView *webView, uint64_t rootFrameID)
+    {
+        return [[webView _receivedFindOverlayDataCountsByFrameForTesting][@(rootFrameID)] unsignedIntegerValue];
+    }
+
+    static NSUInteger receivedFindOverlayDataCount(TestWKWebView *webView, WKFrameInfo *rootFrame)
+    {
+        return receivedFindOverlayDataCount(webView, [rootFrame _handle].frameID);
     }
 
     enum class ScaleChange : bool { DeviceScale, Magnification };
@@ -3158,7 +3218,6 @@ TEST_P(FindOverlay, FindStringMatchesDuringFadeOutKeepsHolesForNextFind)
     EXPECT_TRUE(Util::waitFor([&] {
         return ![[webView _findMatchRectsByFrameForTesting] count];
     }));
-    // findStringMatches sends the match rects without showing the overlay.
     find.findStringMatches(@"hello", kWKFindOptionsCaseInsensitive | kWKFindOptionsShowOverlay, 100);
     EXPECT_TRUE(Util::waitFor([&] {
         return [[webView _findMatchRectsByFrameForTesting] count] == rootCountWithMatches;
@@ -3166,8 +3225,7 @@ TEST_P(FindOverlay, FindStringMatchesDuringFadeOutKeepsHolesForNextFind)
 
     resumeFindOverlayFade(containerLayer);
     Vector<OpacitySample> samples;
-    EXPECT_TRUE(sampleFindOverlayOpacityUntil(webView, samples, hasFadedOut));
-    expectSingleFadeOut(samples);
+    EXPECT_TRUE(sampleFindOverlayOpacityUntil(webView, samples, hasFadedIn));
     EXPECT_EQ([[webView _findMatchRectsByFrameForTesting] count], rootCountWithMatches);
 
     EXPECT_TRUE(find.findString(@"hello", kWKFindOptionsCaseInsensitive | kWKFindOptionsWrapAround | kWKFindOptionsShowOverlay).found);
@@ -3505,6 +3563,436 @@ TEST_P(FindOverlay, FailureOfEarlierFindKeepsOverlayOfNewerFind)
     EXPECT_TRUE(Util::waitFor([&] {
         return WindowCapture { webView }.showsHole(unselectedMatchRect);
     }));
+}
+
+TEST_P(FindOverlay, TextFinderMatchesShowHolesUnderOneDim)
+{
+    FindTestPage page { mainAndChildFrame("hello"_s, "hello"_s), GetParam(), findOverlayConfiguration() };
+    TestWKWebView *webView { page.webView() };
+    [webView _setUsePlatformFindUI:NO];
+    auto matchRects { unselectedMatchRects(webView, @"hello", { { }, { 0 } }) };
+    ASSERT_EQ(matchRects.size(), 4u);
+
+    EXPECT_EQ(textFinderMatchCount(webView, @"hello", NSUIntegerMax), 4u);
+
+    Vector<std::pair<int, int>> samples;
+    ASSERT_TRUE(Util::waitFor([&] {
+        auto values { windowRedValues(webView, { mainDimPoint, childDimPoint }) };
+        if (values.size() == 2)
+            samples.append({ values[0], values[1] });
+        auto layers { findOverlayLayerStates(webView) };
+        return layers.size() == 1 && isShownAfterFadingIn(layers[0]);
+    }));
+    for (auto [mainValue, childValue] : samples) {
+        EXPECT_GE(childValue, 190);
+        EXPECT_NEAR(mainValue, childValue, 4);
+    }
+
+    expectPageDimmed(webView);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return showsHoles(webView, matchRects);
+    }));
+}
+
+TEST_P(FindOverlay, FindStringMatchesMissKeepsHolesUntilAnotherProcessMatches)
+{
+    enum class Variant : uint8_t { NothingMatches, ChildFrameRepliesFirst, ChildFrameRepliesLast };
+    for (auto variant : { Variant::NothingMatches, Variant::ChildFrameRepliesFirst, Variant::ChildFrameRepliesLast }) {
+        SCOPED_TRACE(static_cast<int>(variant));
+        FindTestPage page { mainAndChildFrame("help"_s, "hello"_s), GetParam(), findOverlayConfiguration() };
+        TestWKWebView *webView { page.webView() };
+        [webView _setUsePlatformFindUI:NO];
+        RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+        [webView _setFindDelegate:findDelegate];
+        RetainPtr mainFrame { frameInfo(webView, { }) };
+        RetainPtr childFrame { frameInfo(webView, { 0 }) };
+        pid_t mainFrameProcessIdentifier { processIdentifier(webView, { }) };
+        pid_t childFrameProcessIdentifier { processIdentifier(webView, { 0 }) };
+        bool childFrameHasOwnProcess { childFrameProcessIdentifier != mainFrameProcessIdentifier };
+        if (GetParam() == SiteIsolation::On)
+            ASSERT_TRUE(childFrameHasOwnProcess);
+
+        [webView _findString:@"hel" options:overlayFindOptions maxCount:1000];
+        ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+        ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+        ASSERT_TRUE(Util::waitFor([&] {
+            return findMatchRectCount(webView, mainFrame) && (!childFrameHasOwnProcess || findMatchRectCount(webView, childFrame));
+        }));
+        NSUInteger mainFrameMatchRectCount { findMatchRectCount(webView, mainFrame) };
+
+        // The result collector runs before the commit that updates the main frame's stored rects.
+        bool didFindMatches { false };
+        std::optional<NSUInteger> mainFrameMatchRectCountAtReply;
+        auto findEveryMatch { [webView, &mainFrameMatchRectCountAtReply, &mainFrame, &didFindMatches](NSString *string) {
+            [webView findMatchesForString:string relativeToMatch:nil findOptions:noTextFinderOptions maxResults:NSUIntegerMax resultCollector:makeBlockPtr([&](NSArray *, BOOL) {
+                mainFrameMatchRectCountAtReply = findMatchRectCount(webView, mainFrame);
+                didFindMatches = true;
+            }).get()];
+        } };
+
+        Vector<OpacitySample> samples;
+        switch (variant) {
+        case Variant::NothingMatches:
+            findEveryMatch(@"goodbye");
+            Util::run(&didFindMatches);
+            EXPECT_EQ(mainFrameMatchRectCountAtReply, mainFrameMatchRectCount);
+            EXPECT_TRUE(sampleFindOverlayOpacityUntil(webView, samples, hasFadedOut));
+            expectSingleFadeOut(samples);
+            continue;
+        case Variant::ChildFrameRepliesFirst: {
+            // The alert and the stopped child frame keep both processes from committing, so only the UI process can clear the main frame's stored rects.
+            RetainPtr uiDelegate { adoptNS([TestUIDelegate new]) };
+            BlockPtr<void()> dismissAlert;
+            [uiDelegate setRunJavaScriptAlertPanelWithMessage:makeBlockPtr([&](WKWebView *, NSString *, WKFrameInfo *, void (^completionHandler)(void)) {
+                dismissAlert = makeBlockPtr(completionHandler);
+            }).get()];
+            [webView setUIDelegate:uiDelegate];
+            CGRect clearedMainFrameMatchRect { CGRectInset(textRectInView(webView, { }, @"help", 1), 1, 1) };
+            NSUInteger childFrameReceivedCount { receivedFindOverlayDataCount(webView, childFrame) };
+            std::optional<StoppedProcess> stoppedMainFrame;
+            std::optional<StoppedProcess> stoppedChildFrame;
+            if (childFrameHasOwnProcess)
+                stoppedMainFrame.emplace(mainFrameProcessIdentifier);
+            findEveryMatch(@"hello");
+            if (stoppedMainFrame) {
+                EXPECT_TRUE(sampleFindOverlayOpacityUntilProcessesReply(webView, samples, { childFrame }));
+                EXPECT_TRUE(Util::waitFor([&] {
+                    return receivedFindOverlayDataCount(webView, childFrame) > childFrameReceivedCount;
+                }));
+                stoppedChildFrame.emplace(childFrameProcessIdentifier);
+                [webView evaluateJavaScript:@"alert('')" completionHandler:nil];
+            }
+            stoppedMainFrame = std::nullopt;
+            Util::run(&didFindMatches);
+            EXPECT_EQ(mainFrameMatchRectCountAtReply, childFrameHasOwnProcess ? 0u : mainFrameMatchRectCount);
+            if (childFrameHasOwnProcess) {
+                EXPECT_TRUE(Util::waitFor([&] {
+                    return !!dismissAlert;
+                }));
+                EXPECT_TRUE(Util::waitFor([&] {
+                    return WindowCapture { webView }.maximumRed(clearedMainFrameMatchRect) <= dimOverWhite + 4;
+                }));
+                stoppedChildFrame = std::nullopt;
+                if (dismissAlert)
+                    dismissAlert();
+            }
+            break;
+        }
+        case Variant::ChildFrameRepliesLast: {
+            // The alert keeps the main frame's process from committing until the child frame has replied.
+            RetainPtr uiDelegate { adoptNS([TestUIDelegate new]) };
+            BlockPtr<void()> dismissAlert;
+            [uiDelegate setRunJavaScriptAlertPanelWithMessage:makeBlockPtr([&](WKWebView *, NSString *, WKFrameInfo *, void (^completionHandler)(void)) {
+                dismissAlert = makeBlockPtr(completionHandler);
+            }).get()];
+            [webView setUIDelegate:uiDelegate];
+            std::optional<StoppedProcess> stoppedChildFrame;
+            std::optional<StoppedProcess> stoppedMainFrame;
+            if (childFrameHasOwnProcess) {
+                stoppedChildFrame.emplace(childFrameProcessIdentifier);
+                stoppedMainFrame.emplace(mainFrameProcessIdentifier);
+            }
+            findEveryMatch(@"hello");
+            if (stoppedMainFrame)
+                [webView evaluateJavaScript:@"alert('')" completionHandler:nil];
+            NSUInteger mainFrameReceivedCount { receivedFindOverlayDataCount(webView, mainFrame) };
+            stoppedMainFrame = std::nullopt;
+            if (childFrameHasOwnProcess) {
+                EXPECT_TRUE(Util::waitFor([&] {
+                    return !!dismissAlert;
+                }));
+                EXPECT_EQ(findMatchRectCount(webView, mainFrame), mainFrameMatchRectCount);
+            }
+            stoppedChildFrame = std::nullopt;
+            Util::run(&didFindMatches);
+            if (childFrameHasOwnProcess) {
+                EXPECT_EQ(mainFrameMatchRectCountAtReply, 0u);
+                EXPECT_EQ(receivedFindOverlayDataCount(webView, mainFrame), mainFrameReceivedCount);
+            } else
+                EXPECT_EQ(mainFrameMatchRectCountAtReply, mainFrameMatchRectCount);
+            if (dismissAlert)
+                dismissAlert();
+            break;
+        }
+        }
+
+        samples.clear();
+        EXPECT_TRUE(sampleFindOverlayOpacityUntilNextPresentationUpdate(webView, samples));
+        EXPECT_TRUE(std::ranges::all_of(samples, isShownWithoutFade));
+        auto childMatchRects { unselectedMatchRects(webView, @"hello", { { 0 } }) };
+        EXPECT_EQ(childMatchRects.size(), 2u);
+        EXPECT_TRUE(Util::waitFor([&] {
+            return showsHoles(webView, childMatchRects);
+        }));
+        if (variant == Variant::ChildFrameRepliesLast) {
+            CGRect clearedMainFrameMatchRect { CGRectInset(textRectInView(webView, { }, @"help", 1), 1, 1) };
+            EXPECT_TRUE(Util::waitFor([&] {
+                return WindowCapture { webView }.maximumRed(clearedMainFrameMatchRect) <= dimOverWhite + 4;
+            }));
+        }
+    }
+}
+
+TEST_P(FindOverlay, FindStringMatchesReplyAfterNewerCountKeepsHoles)
+{
+    loadPage(mainAndChildFrame("help"_s, "hello"_s), findOverlayConfiguration());
+    RetainPtr childFrame { frameInfo(webView, { 0 }) };
+    bool childFrameHasOwnProcess { hasOwnProcess(webView, { 0 }) };
+    if (GetParam() == SiteIsolation::On)
+        ASSERT_TRUE(childFrameHasOwnProcess);
+
+    [webView _findString:@"hel" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+    if (!childFrameHasOwnProcess)
+        return;
+
+    ASSERT_TRUE(Util::waitFor([&] {
+        return findMatchRectCount(webView, childFrame);
+    }));
+    NSUInteger childFrameMatchRectCount { findMatchRectCount(webView, childFrame) };
+
+    auto childFrameMatchRectCountAfterReplies { Box<std::optional<NSUInteger>>::create() };
+    {
+        StoppedProcess stoppedChild { processIdentifier(webView, { 0 }) };
+        findStringMatches(webView, @"help", findStringMatchesOptions);
+        [webView _countStringMatches:@"hello" options:overlayFindOptions maxCount:1000];
+        [webView evaluateJavaScript:@"true" inFrame:childFrame completionHandler:makeBlockPtr([webView = webView, childFrame, childFrameMatchRectCountAfterReplies](id, NSError *) {
+            *childFrameMatchRectCountAfterReplies = findMatchRectCount(webView, childFrame);
+        }).get()];
+    }
+    EXPECT_TRUE(Util::waitFor([&] {
+        return childFrameMatchRectCountAfterReplies->has_value();
+    }));
+    EXPECT_EQ(*childFrameMatchRectCountAfterReplies, childFrameMatchRectCount);
+
+    Vector<OpacitySample> samples;
+    EXPECT_TRUE(sampleFindOverlayOpacityUntilNextPresentationUpdate(webView, samples));
+    EXPECT_TRUE(std::ranges::all_of(samples, isShownWithoutFade));
+    auto childMatchRects { unselectedMatchRects(webView, @"hello", { { 0 } }) };
+    EXPECT_EQ(childMatchRects.size(), 2u);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return showsHoles(webView, childMatchRects);
+    }));
+}
+
+TEST_P(FindOverlay, FindStringMatchesCrashedChildCompletes)
+{
+    loadPage(mainAndChildFrame("nothing"_s, "hello"_s), findOverlayConfiguration());
+    RetainPtr mainFrame { frameInfo(webView, { }) };
+    bool childFrameCrashes { hasOwnProcess(webView, { 0 }) };
+    pid_t childProcessIdentifier { processIdentifier(webView, { 0 }) };
+    if (GetParam() == SiteIsolation::On)
+        ASSERT_TRUE(childFrameCrashes);
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+
+    if (!childFrameCrashes) {
+        findStringMatches(webView, @"hello", findStringMatchesOptions);
+        Vector<OpacitySample> samples;
+        EXPECT_TRUE(sampleFindOverlayOpacityUntilProcessesReply(webView, samples, { mainFrame }));
+        EXPECT_TRUE(std::ranges::all_of(samples, isShownWithoutFade));
+        return;
+    }
+
+    {
+        StoppedProcess stoppedChild { childProcessIdentifier };
+        findStringMatches(webView, @"hello", findStringMatchesOptions);
+        Vector<OpacitySample> samples;
+        EXPECT_TRUE(sampleFindOverlayOpacityUntilProcessesReply(webView, samples, { mainFrame }));
+        EXPECT_TRUE(std::ranges::all_of(samples, isShownWithoutFade));
+
+        kill(childProcessIdentifier, SIGKILL);
+        EXPECT_TRUE(Util::waitFor([&] {
+            return kill(childProcessIdentifier, 0) == -1;
+        }));
+    }
+
+    Vector<OpacitySample> samples;
+    EXPECT_TRUE(sampleFindOverlayOpacityUntil(webView, samples, hasFadedOut));
+    expectSingleFadeOut(samples);
+    expectPageUndimmed(webView);
+}
+
+TEST_P(FindOverlay, FindStringMatchesMissInEveryProcessFadesOut)
+{
+    RetainPtr configuration { findOverlayConfiguration() };
+    setFeatureEnabled(configuration, @"SiteIsolationSharedProcessEnabled", false);
+    loadPage(withOtherChildFrame(mainAndChildFrame("hello"_s, "hello"_s)), configuration);
+    RetainPtr mainFrame { frameInfo(webView, { }) };
+    RetainPtr childFrame { frameInfo(webView, { 0 }) };
+    pid_t otherChildProcessIdentifier { processIdentifier(webView, { 1 }) };
+    bool otherChildHasOwnProcess { hasOwnProcess(webView, { 1 }) && otherChildProcessIdentifier != processIdentifier(webView, { 0 }) };
+    if (GetParam() == SiteIsolation::On)
+        ASSERT_TRUE(otherChildHasOwnProcess);
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+
+    Vector<OpacitySample> samples;
+    {
+        std::optional<StoppedProcess> stoppedOtherChild;
+        if (otherChildHasOwnProcess)
+            stoppedOtherChild.emplace(otherChildProcessIdentifier);
+        findStringMatches(webView, @"goodbye", findStringMatchesOptions);
+        if (stoppedOtherChild) {
+            EXPECT_TRUE(sampleFindOverlayOpacityUntilProcessesReply(webView, samples, { mainFrame, childFrame }));
+            EXPECT_TRUE(std::ranges::all_of(samples, isShownWithoutFade));
+            samples.clear();
+        }
+    }
+
+    EXPECT_TRUE(sampleFindOverlayOpacityUntil(webView, samples, hasFadedOut));
+    expectSingleFadeOut(samples);
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 2));
+    EXPECT_EQ([findDelegate matchCount], 0u);
+
+    Vector<CGPoint> points { mainDimPoint, childDimPoint, { 650, 250 } };
+    auto values { stableRedValues(webView, points) };
+    ASSERT_EQ(values.size(), points.size());
+    for (size_t i = 0; i < points.size(); ++i)
+        EXPECT_EQ(values[i], 255) << "at (" << points[i].x << ", " << points[i].y << ")";
+}
+
+TEST_P(FindOverlay, FindStringMatchesWithoutOverlayFadesOut)
+{
+    loadPage(mainAndChildFrameWithOneChildMatch(), findOverlayConfiguration());
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    EXPECT_TRUE(waitForFindOverlayToFadeIn(webView));
+    auto matchRects { unselectedMatchRects(webView, @"hello", { { }, { 0 } }) };
+    EXPECT_EQ(matchRects.size(), 2u);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return showsHoles(webView, matchRects);
+    }));
+
+    {
+        std::optional<StoppedProcess> stoppedChild;
+        if (hasOwnProcess(webView, { 0 }))
+            stoppedChild.emplace(processIdentifier(webView, { 0 }));
+        findStringMatches(webView, @"hello", kWKFindOptionsCaseInsensitive | kWKFindOptionsShowFindIndicator);
+        Vector<OpacitySample> samples;
+        EXPECT_TRUE(sampleFindOverlayOpacityUntil(webView, samples, hasFadedOut));
+        expectSingleFadeOut(samples);
+    }
+    expectPageUndimmed(webView);
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 2));
+    EXPECT_TRUE(waitForFindOverlayToFadeIn(webView));
+    auto matchRectsAfterRefind { unselectedMatchRects(webView, @"hello", { { }, { 0 } }) };
+    EXPECT_EQ(matchRectsAfterRefind.size(), 2u);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return showsHoles(webView, matchRectsAfterRefind);
+    }));
+}
+
+TEST_P(FindOverlay, DismissedTextFinderFindShowsNoOverlay)
+{
+    enum class Variant : uint8_t { HideFindUI, MainFrameLoadWithStoppedChild };
+    for (auto variant : { Variant::HideFindUI, Variant::MainFrameLoadWithStoppedChild }) {
+        SCOPED_TRACE(static_cast<int>(variant));
+        auto nextPage { makeString(matchStyle, "<p style='left: 20px; top: 20px'>next</p>"_s) };
+        bool mainFrameMatches { variant == Variant::HideFindUI };
+        FindTestPage page { mainAndChildFrame(mainFrameMatches ? "hello"_s : "nothing"_s, "hello"_s), GetParam(), findOverlayConfiguration(), htmlResources({ { "/next"_s, nextPage } }) };
+        TestWKWebView *webView { page.webView() };
+        [webView _setUsePlatformFindUI:NO];
+        RetainPtr childFrame { frameInfo(webView, { 0 }) };
+        if (variant == Variant::MainFrameLoadWithStoppedChild && !hasOwnProcess(webView, { 0 }))
+            continue;
+
+        bool didFindMatches { false };
+        auto findEveryMatch { [webView, &didFindMatches] {
+            [webView findMatchesForString:@"hello" relativeToMatch:nil findOptions:noTextFinderOptions maxResults:NSUIntegerMax resultCollector:makeBlockPtr([&](NSArray *, BOOL) {
+                didFindMatches = true;
+            }).get()];
+        } };
+
+        if (variant == Variant::HideFindUI) {
+            findEveryMatch();
+            [webView _hideFindUI];
+            Util::run(&didFindMatches);
+            [webView objectByEvaluatingJavaScript:@"true" inFrame:childFrame];
+            expectNoFindOverlayAfterRenderingUpdate(webView);
+            continue;
+        }
+
+        std::optional<HeldNavigationResponse> navigation;
+        {
+            StoppedProcess stoppedChild { processIdentifier(webView, { 0 }) };
+            findEveryMatch();
+            [webView objectByEvaluatingJavaScript:@"true"];
+            navigation.emplace(webView, @"/next");
+        }
+        Util::run(&didFindMatches);
+        [webView objectByEvaluatingJavaScript:@"true" inFrame:childFrame];
+        [CATransaction flush];
+        EXPECT_TRUE(findOverlayLayerStates(webView).isEmpty());
+        expectPageUndimmed(webView);
+
+        navigation->cancel();
+        expectNoFindOverlayAfterRenderingUpdate(webView);
+    }
+}
+
+TEST_P(FindOverlay, DisplayNoneChildOnlyMatchShowsNoOverlayForFindStringMatches)
+{
+    FindTestPage page { mainAndDisplayNoneChildFrame("nothing"_s, "hello"_s), GetParam(), findOverlayConfiguration() };
+    TestWKWebView *webView { page.webView() };
+    RetainPtr childFrame { frameInfo(webView, { 0 }) };
+    if (GetParam() == SiteIsolation::On)
+        ASSERT_TRUE(hasOwnProcess(webView, { 0 }));
+
+    findStringMatches(webView, @"hello", findStringMatchesOptions);
+    Vector<OpacitySample> samples;
+    EXPECT_TRUE(sampleFindOverlayOpacityUntilProcessesReply(webView, samples, { frameInfo(webView, { }), childFrame }));
+    EXPECT_TRUE(sampleFindOverlayOpacityUntilNextPresentationUpdate(webView, samples));
+    EXPECT_TRUE(std::ranges::none_of(samples, [](auto& sample) {
+        return sample.layerCount;
+    }));
+    expectNoFindOverlayAfterRenderingUpdate(webView);
+}
+
+TEST_P(FindOverlay, UncompositedChildFrameNextToDisplayNoneFrameDimsPageForFindStringMatches)
+{
+    enum class ChildFrame : bool { ZeroSize, VisibilityHidden };
+    for (auto childFrame : { ChildFrame::ZeroSize, ChildFrame::VisibilityHidden }) {
+        SCOPED_TRACE(childFrame == ChildFrame::ZeroSize ? "zero-size frame" : "visibility: hidden frame");
+        auto root { mainAndChildFrame("nothing"_s, "hello"_s) };
+        root.children[0].iframeAttributes = childFrame == ChildFrame::ZeroSize ? "width='0' height='0' style='border: none'"_s : "style='visibility: hidden; position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none'"_s;
+        root.children.append(root.children[0]);
+        root.children[1].iframeAttributes = "style='display: none'"_s;
+        FindTestPage page { root, GetParam(), configurationWithFindOverlayInUIProcess(GetParam() == SiteIsolation::On) };
+        TestWKWebView *webView { page.webView() };
+        if (GetParam() == SiteIsolation::On) {
+            ASSERT_TRUE(hasOwnProcess(webView, { 0 }));
+            ASSERT_EQ(processIdentifier(webView, { 0 }), processIdentifier(webView, { 1 }));
+        }
+
+        findStringMatches(webView, @"hello", findStringMatchesOptions);
+        EXPECT_TRUE(waitUntil(MonotonicTime::now() + 10_s, [&] {
+            auto values { windowRedValues(webView, { mainDimPoint, childDimPoint }) };
+            return values.size() == 2 && values[0] <= dimOverWhite + 2 && values[1] <= dimOverWhite + 4;
+        }));
+        expectPageDimmed(webView);
+        EXPECT_EQ(findOverlayLayerStates(webView).size(), GetParam() == SiteIsolation::On ? 1u : 0u);
+    }
+}
+
+TEST_P(FindOverlay, TextFinderPlatformFindUIShowsNoWebKitOverlay)
+{
+    FindTestPage page { mainAndChildFrame("hello"_s, "hello"_s), GetParam(), findOverlayConfiguration() };
+    TestWKWebView *webView { page.webView() };
+    [webView _setUsePlatformFindUI:YES];
+    RetainPtr childFrame { frameInfo(webView, { 0 }) };
+
+    EXPECT_EQ(textFinderMatchCount(webView, @"hello", NSUIntegerMax), 4u);
+    [webView objectByEvaluatingJavaScript:@"true" inFrame:childFrame];
+    expectNoFindOverlayAfterRenderingUpdate(webView);
 }
 
 } // namespace TestWebKitAPI

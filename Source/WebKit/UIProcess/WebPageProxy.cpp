@@ -8720,8 +8720,11 @@ void WebPageProxy::findStringMatches(const String& string, OptionSet<FindOptions
     public:
         static Ref<FindStringMatchesCallbackAggregator> create(WebPageProxy& page, Markable<FindRequestIdentifier> findRequestID, const String& string, OptionSet<FindOptions> options, unsigned maxMatchCount, bool shouldUpdateFindUI) { return adoptRef(*new FindStringMatchesCallbackAggregator(page, findRequestID, string, options, maxMatchCount, shouldUpdateFindUI)); }
 
-        void didFindStringMatches(Vector<std::pair<FrameIdentifier, Vector<Vector<IntRect>>>>&& matches, std::optional<FindSelectionInFrame> selectionInFrame)
+        void didFindStringMatches(WebCore::ProcessIdentifier processIdentifier, Vector<std::pair<FrameIdentifier, Vector<Vector<IntRect>>>>&& matches, std::optional<FindSelectionInFrame> selectionInFrame)
         {
+            if (m_options.contains(FindOptions::ShowOverlay))
+                updateFindOverlay(processIdentifier, !matches.isEmpty());
+
             uint32_t indexInProcess = 0;
             for (auto& [frameID, frameMatches] : borrow(matches)) {
                 auto matchCount = frameMatches.size();
@@ -8742,8 +8745,10 @@ void WebPageProxy::findStringMatches(const String& string, OptionSet<FindOptions
             auto result = collectMatchesInFrameTreeOrder(*page);
             page->m_findMatchLocations = WTF::move(result.locations);
 
-            if (m_shouldUpdateFindUI && page->isCurrentFindRequest(*m_findRequestID) && page->internals().findRequestState.startedCountRequests == m_startedCountRequests)
+            if (m_shouldUpdateFindUI && isLatestFindRequest(*page))
                 updateFindUIInEachProcess(*page, result);
+            if (m_options.contains(FindOptions::ShowOverlay) && result.matches.isEmpty() && isLatestFindRequest(*page))
+                page->hideFindOverlay();
 
             if (result.matches.isEmpty()) {
                 page->findClient().didFailToFindString(page.get(), m_string);
@@ -8790,6 +8795,33 @@ void WebPageProxy::findStringMatches(const String& string, OptionSet<FindOptions
             return result;
         }
 
+        bool isLatestFindRequest(WebPageProxy& page) const
+        {
+            return m_findRequestID && page.isCurrentFindRequest(*m_findRequestID) && page.internals().findRequestState.startedCountRequests == m_startedCountRequests;
+        }
+
+        // A find without matches fades the overlay out with the previous find's holes.
+        void updateFindOverlay(WebCore::ProcessIdentifier processIdentifier, bool hasMatches)
+        {
+            bool hadFoundMatches { std::exchange(m_hasFoundMatches, m_hasFoundMatches || hasMatches) };
+            RefPtr page { m_page };
+            RefPtr drawingArea { page && isLatestFindRequest(*page) ? page->drawingArea() : nullptr };
+            if (!drawingArea)
+                return;
+
+            if (!hasMatches) {
+                if (hadFoundMatches)
+                    drawingArea->clearFindOverlayMatchRectsInProcess(processIdentifier);
+                else
+                    m_processesWithoutMatches.append(processIdentifier);
+                return;
+            }
+
+            for (auto processWithoutMatches : std::exchange(m_processesWithoutMatches, { }))
+                drawingArea->clearFindOverlayMatchRectsInProcess(processWithoutMatches);
+            drawingArea->showFindOverlay();
+        }
+
         int32_t firstIndexAfterSelection(const OrderedMatches& result) const
         {
             if (!result.selection)
@@ -8829,12 +8861,14 @@ void WebPageProxy::findStringMatches(const String& string, OptionSet<FindOptions
         OptionSet<FindOptions> m_options;
         unsigned m_maxMatchCount;
         bool m_shouldUpdateFindUI;
+        bool m_hasFoundMatches { false };
         struct FrameMatches {
             Vector<Vector<IntRect>> rects;
             uint32_t firstIndexInProcess;
         };
         HashMap<FrameIdentifier, FrameMatches> m_frameMatches;
         HashMap<FrameIdentifier, int32_t> m_selectionIndices;
+        Vector<WebCore::ProcessIdentifier> m_processesWithoutMatches;
     };
 
     static constexpr OptionSet findUIOptions { FindOptions::ShowOverlay, FindOptions::ShowFindIndicator };
@@ -8843,13 +8877,16 @@ void WebPageProxy::findStringMatches(const String& string, OptionSet<FindOptions
         findRequestID = startFindRequest(ReplacesFindUI::Yes);
     else
         willStartFindRequest(ReplacesFindUI::No);
+    // FindController hides the web process overlay for the same options.
+    if (options.contains(FindOptions::ShowFindIndicator) && !options.contains(FindOptions::ShowOverlay))
+        hideFindOverlay();
     bool shouldUpdateFindUI = options.containsAny(findUIOptions) && protect(browsingContextGroup())->hasRemotePages(*this);
     auto optionsForEachProcess = shouldUpdateFindUI ? options - findUIOptions : options;
 
     Ref callbackAggregator = FindStringMatchesCallbackAggregator::create(*this, findRequestID, string, options, maxMatchCount, shouldUpdateFindUI);
     forEachWebContentProcess([&](auto& webProcess, auto pageID) {
-        webProcess.sendWithAsyncReply(Messages::WebPage::FindStringMatches(string, optionsForEachProcess, maxMatchCount), [callbackAggregator](Vector<std::pair<FrameIdentifier, Vector<Vector<IntRect>>>>&& matches, std::optional<FindSelectionInFrame> selectionInFrame) {
-            callbackAggregator->didFindStringMatches(WTF::move(matches), selectionInFrame);
+        webProcess.sendWithAsyncReply(Messages::WebPage::FindStringMatches(string, optionsForEachProcess, maxMatchCount), [callbackAggregator, processIdentifier = webProcess.coreProcessIdentifier()](Vector<std::pair<FrameIdentifier, Vector<Vector<IntRect>>>>&& matches, std::optional<FindSelectionInFrame> selectionInFrame) {
+            callbackAggregator->didFindStringMatches(processIdentifier, WTF::move(matches), selectionInFrame);
         }, pageID);
     });
 }

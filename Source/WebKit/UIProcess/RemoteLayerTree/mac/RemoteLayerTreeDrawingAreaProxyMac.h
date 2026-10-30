@@ -156,6 +156,7 @@ private:
 
     void showFindOverlay() final;
     void hideFindOverlay() final;
+    void clearFindOverlayMatchRectsInProcess(WebCore::ProcessIdentifier) final;
     void didUpdateLayerTreeWithMainFrameData(const MainFrameData&) final;
     void layerTreeDidChangeOutsideCommit() final;
 
