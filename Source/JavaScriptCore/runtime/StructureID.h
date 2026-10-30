@@ -34,6 +34,8 @@ namespace JSC {
 
 class Structure;
 
+// NOTE: a StructureID is not a GC root. If a StructureID needs to persist over a collection point it
+// must do so as a decoded Structure*.
 class StructureID {
 public:
     static constexpr uint32_t nukedStructureIDBit = 1;

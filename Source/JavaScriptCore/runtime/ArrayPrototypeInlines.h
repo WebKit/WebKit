@@ -344,7 +344,7 @@ ALWAYS_INLINE JSString* fastArrayJoin(JSGlobalObject* globalObject, JSObject* th
             break;
         auto data = butterfly.contiguous().data();
 #ifndef RC_REMOVE_SEC_ACCEL_4
-        StructureID originalStructureID = thisObject->structureID();
+        IndexingType originalIndexingMode = thisObject->indexingMode();
 #endif
         bool holesKnownToBeOK = false;
 
@@ -361,7 +361,7 @@ ALWAYS_INLINE JSString* fastArrayJoin(JSGlobalObject* globalObject, JSObject* th
                     genericCase = true;
                     holesKnownToBeOK = false;
 #ifndef RC_REMOVE_SEC_ACCEL_4
-                    if (thisObject->structureID() == originalStructureID && thisObject->butterfly() == &butterfly && originalLength == butterfly.publicLength()) [[likely]]
+                    if (thisObject->indexingMode() == originalIndexingMode && thisObject->butterfly() == &butterfly && originalLength == butterfly.publicLength()) [[likely]]
                         continue;
 #else
                     if (thisObject->butterfly() == &butterfly && originalLength == butterfly.publicLength()) [[likely]]
