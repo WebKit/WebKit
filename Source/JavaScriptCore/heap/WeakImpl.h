@@ -75,6 +75,7 @@ inline WeakImpl::WeakImpl()
 
 inline void WeakImpl::clear()
 {
+    // FIXME: Add ASSERT(heap()->hasHeapAccess() || heap()->worldIsStopped()) when merging to main.
     ASSERT(Deallocated >= this->state());
     m_weakHandleOwner = std::bit_cast<WeakHandleOwner*>(static_cast<uintptr_t>(Deallocated));
 }

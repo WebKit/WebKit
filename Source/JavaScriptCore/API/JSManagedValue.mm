@@ -120,7 +120,14 @@ static JSManagedValueHandleOwner& managedValueHandleOwner()
         }
     }
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     [self disconnectValue];
+#else
+    if (m_lock) {
+        WTF::Locker<JSC::JSLock> locker(m_lock.get());
+        [self disconnectValue];
+    }
+#endif
     [super dealloc];
 }
 

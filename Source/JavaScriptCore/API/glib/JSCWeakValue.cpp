@@ -120,7 +120,14 @@ static void jscWeakValueSetProperty(GObject* object, guint propID, const GValue*
 static void jscWeakValueDispose(GObject* object)
 {
     JSCWeakValue* weakValue = JSC_WEAK_VALUE(object);
+#ifdef RC_REMOVE_SEC_ACCEL_4
     jscWeakValueClear(weakValue);
+#else
+    if (weakValue->priv->lock) {
+        WTF::Locker<JSC::JSLock> locker(weakValue->priv->lock.get());
+        jscWeakValueClear(weakValue);
+    }
+#endif
 
     G_OBJECT_CLASS(jsc_weak_value_parent_class)->dispose(object);
 }
