@@ -1576,6 +1576,8 @@ public:
 
     bool hasRecentUserInteractionForNavigationFromJS() const;
     void userActivatedMediaFinishedPlaying() { m_userActivatedMediaFinishedPlayingTimestamp = MonotonicTime::now(); }
+    void audiblePlaybackEnded() { m_mostRecentAudiblePlaybackEndedTime = MonotonicTime::now(); }
+    Markable<MonotonicTime> mostRecentAudiblePlaybackEndedTime() const { return m_mostRecentAudiblePlaybackEndedTime; }
 
     // Used for testing. Count handlers in the main document, and one per frame which contains handlers.
     WEBCORE_EXPORT unsigned NODELETE wheelEventHandlerCount() const;
@@ -2556,6 +2558,7 @@ private:
 
     MonotonicTime m_lastHandledUserGestureTimestamp;
     MonotonicTime m_userActivatedMediaFinishedPlayingTimestamp;
+    Markable<MonotonicTime> m_mostRecentAudiblePlaybackEndedTime;
 
     void clearScriptedAnimationController();
     RefPtr<ScriptedAnimationController> m_scriptedAnimationController;
