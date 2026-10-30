@@ -1,3 +1,4 @@
+//@ skip if $secAccel4Removed
 //@ runDefault("--useDollarVM=1", "--jitPolicyScale=0")
 
 // The DFG ObjectDefineProperty fold reads a descriptor's slots by offset. If a slot is an accessor,

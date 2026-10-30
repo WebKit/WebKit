@@ -2258,7 +2258,9 @@ static JSC_DECLARE_HOST_FUNCTION(functionUseFTLJIT);
 static JSC_DECLARE_HOST_FUNCTION(functionIsGigacageEnabled);
 static JSC_DECLARE_HOST_FUNCTION(functionToCacheableDictionary);
 static JSC_DECLARE_HOST_FUNCTION(functionToUncacheableDictionary);
+#ifndef RC_REMOVE_SEC_ACCEL_4
 static JSC_DECLARE_HOST_FUNCTION(functionMakeGetterSetterSummaryBitStale);
+#endif // RC_REMOVE_SEC_ACCEL_4
 static JSC_DECLARE_HOST_FUNCTION(functionIsPrivateSymbol);
 static JSC_DECLARE_HOST_FUNCTION(functionIsDefinitelyAtomString);
 static JSC_DECLARE_HOST_FUNCTION(functionIsAtomString);
@@ -4419,6 +4421,7 @@ JSC_DEFINE_HOST_FUNCTION(functionToUncacheableDictionary, (JSGlobalObject* globa
     return JSValue::encode(object);
 }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
 JSC_DEFINE_HOST_FUNCTION(functionMakeGetterSetterSummaryBitStale, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     DollarVMAssertScope assertScope;
@@ -4436,6 +4439,7 @@ JSC_DEFINE_HOST_FUNCTION(functionMakeGetterSetterSummaryBitStale, (JSGlobalObjec
     structure->setHasReadOnlyOrGetterSetterPropertiesExcludingProto(false);
     return JSValue::encode(object);
 }
+#endif // RC_REMOVE_SEC_ACCEL_4
 
 JSC_DEFINE_HOST_FUNCTION(functionIsPrivateSymbol, (JSGlobalObject*, CallFrame* callFrame))
 {
@@ -4910,7 +4914,9 @@ void JSDollarVM::finishCreation(VM& vm)
 
     addFunction(vm, allowIfNotFuzz, "toCacheableDictionary"_s, functionToCacheableDictionary, 1);
     addFunction(vm, allowIfNotFuzz, "toUncacheableDictionary"_s, functionToUncacheableDictionary, 1);
+#ifndef RC_REMOVE_SEC_ACCEL_4
     addFunction(vm, allowIfNotFuzz, "makeGetterSetterSummaryBitStale"_s, functionMakeGetterSetterSummaryBitStale, 1);
+#endif // RC_REMOVE_SEC_ACCEL_4
 
     addFunction(vm, allowIfNotFuzz, "isPrivateSymbol"_s, functionIsPrivateSymbol, 1);
     addFunction(vm, allowIfNotFuzz, "isDefinitelyAtomString"_s, functionIsDefinitelyAtomString, 1);

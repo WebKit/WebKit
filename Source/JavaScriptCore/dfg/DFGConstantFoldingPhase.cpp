@@ -1339,6 +1339,7 @@ private:
 
                 bool ok = true;
                 descriptorStructure->forEachPropertyConcurrently([&](const PropertyTableEntry& entry) -> bool {
+#ifndef RC_REMOVE_SEC_ACCEL_4
                     // The structure's getter/setter summary bit can be stale on a compiler thread, so reading
                     // an accessor slot by offset would pass its GetterSetter cell as the descriptor's value.
                     if (entry.attributes() & PropertyAttribute::AccessorOrCustomAccessorOrValue) {
@@ -1346,6 +1347,7 @@ private:
                         return false;
                     }
 
+#endif // RC_REMOVE_SEC_ACCEL_4
                     UniquedStringImpl* impl = entry.key();
                     for (unsigned i = 0; i < Node::numberOfDescriptorSlots; ++i) {
                         if (impl == descriptorKeyImpls[i]) {
