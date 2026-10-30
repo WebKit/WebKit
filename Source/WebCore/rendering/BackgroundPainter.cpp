@@ -556,6 +556,16 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
                     return m_renderer.imageOrientation();
             }();
 
+#if ENABLE(AX_CUSTOM_COLOR_MODE)
+            auto invertContent = [&] {
+                if (image->drawsSVGImage())
+                    return AXCustomColorModeController::shouldInvertSVGImage(clientForBackgroundImage, *image);
+                if constexpr (std::is_same_v<Layer, Style::MaskLayer>)
+                    return false;
+                return AXCustomColorModeController::shouldInvertBackgroundImage(clientForBackgroundImage, *bgImage, geometry.destinationRect.size(), geometry.tileSize);
+            };
+#endif
+
             ImagePaintingOptions options = {
                 op == CompositeOperator::SourceOver ? layer.layer.compositeForPainting(layer.isLast) : op,
                 layerBlendMode,
@@ -564,7 +574,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
                 m_renderer.chooseInterpolationQuality(context, *image, &layer.layer, geometry.tileSize),
                 document().settings().imageSubsamplingEnabled() ? AllowImageSubsampling::Yes : AllowImageSubsampling::No,
 #if ENABLE(AX_CUSTOM_COLOR_MODE)
-                image->drawsSVGImage() && AXCustomColorModeController::shouldInvertSVGImage(clientForBackgroundImage, *image) ? InvertContent::Yes : InvertContent::No,
+                invertContent() ? InvertContent::Yes : InvertContent::No,
 #endif
                 document().settings().showDebugBorders() ? ShowDebugBackground::Yes : ShowDebugBackground::No,
                 document().settings().hdrAcceleratedApplyGainMapEnabled() ? AllowAcceleratedApplyGainMap::Yes : AllowAcceleratedApplyGainMap::No,
