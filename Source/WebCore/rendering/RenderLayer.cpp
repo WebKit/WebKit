@@ -4052,6 +4052,19 @@ void RenderLayer::paintLayerByApplyingTransform(GraphicsContext& context, const 
     paintLayerContentsAndReflection(context, scope.transformedPaintingInfo(), paintFlags);
 }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+// A LayerList only views the Vector backing one of our paint order lists, so it is invalid once
+// dirtyZOrderLists() clears that Vector. Painting should not mutate the render tree, but resolving a
+// ::highlight() style can complete a font load whose promise runs script that removes a layer.
+// Walking a snapshot of weak pointers keeps the walk on storage it owns and skips destroyed layers.
+auto RenderLayer::snapshotLayerList(const LayerList& list) -> LayerListSnapshot
+{
+    return WTF::map<layerListSnapshotInlineCapacity>(list, [](RenderLayer* layer) {
+        return InlineWeakPtr<RenderLayer> { layer };
+    });
+}
+#endif
+
 void RenderLayer::paintList(LayerList layerIterator, GraphicsContext& context, const LayerPaintingInfo& paintingInfo, OptionSet<PaintLayerFlag> paintFlags)
 {
     if (layerIterator.begin() == layerIterator.end())
@@ -4060,11 +4073,18 @@ void RenderLayer::paintList(LayerList layerIterator, GraphicsContext& context, c
     if (!hasSelfPaintingLayerDescendant())
         return;
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
 #if ASSERT_ENABLED
     LayerListMutationDetector mutationChecker(*this);
 #endif
 
     for (auto* childLayer : layerIterator) {
+#else
+    for (auto& weakChildLayer : snapshotLayerList(layerIterator)) {
+        CheckedPtr childLayer = weakChildLayer.get();
+        if (!childLayer)
+            continue;
+#endif
         if (paintFlags.contains(PaintLayerFlag::PaintingSkipDescendantViewTransition)) {
             if (childLayer->renderer().effectiveCapturedInViewTransition())
                 continue;
@@ -5054,8 +5074,17 @@ RenderLayer::HitLayer RenderLayer::hitTestList(LayerList layerIterator, RenderLa
 
     RefPtr<HitTestingTransformState> flattenedTransformState;
     double unflattenedZOffset = 0;
+#ifdef RC_REMOVE_SEC_ACCEL_4
     for (auto iter = layerIterator.rbegin(); iter != layerIterator.rend(); ++iter) {
         auto* childLayer = *iter;
+#else
+    // Walk a snapshot; see snapshotLayerList().
+    auto layers = snapshotLayerList(layerIterator);
+    for (auto iter = layers.rbegin(); iter != layers.rend(); ++iter) {
+        CheckedPtr childLayer = iter->get();
+        if (!childLayer)
+            continue;
+#endif
 
         // If we're about to cross a flattening boundary, then pass the (lazily-initialized)
         // flattened transfomState to the child layer.
@@ -5775,6 +5804,7 @@ LayoutRect RenderLayer::calculateLayerBounds(const RenderLayer* ancestorLayer, c
         unionBounds.checkedUnite(childBounds);
     };
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     for (auto* childLayer : negativeZOrderLayers())
         computeLayersUnion(*childLayer);
 
@@ -5783,6 +5813,19 @@ LayoutRect RenderLayer::calculateLayerBounds(const RenderLayer* ancestorLayer, c
 
     for (auto* childLayer : normalFlowLayers())
         computeLayersUnion(*childLayer);
+#else
+    // Walk snapshots; see snapshotLayerList().
+    auto computeSnapshotLayersUnion = [&computeLayersUnion] (const LayerListSnapshot& layers) {
+        for (auto& weakChildLayer : layers) {
+            if (CheckedPtr childLayer = weakChildLayer.get())
+                computeLayersUnion(*childLayer);
+        }
+    };
+
+    computeSnapshotLayersUnion(snapshotLayerList(negativeZOrderLayers()));
+    computeSnapshotLayersUnion(snapshotLayerList(positiveZOrderLayers()));
+    computeSnapshotLayersUnion(snapshotLayerList(normalFlowLayers()));
+#endif
 
     if (flags.contains(IncludeFilterOutsets) || (flags.contains(IncludePaintedFilterOutsets) && shouldPaintWithFilters(flags & IncludeCompositedDescendants ? PaintBehavior::FlattenCompositingLayers : OptionSet<PaintBehavior>())))
         unionBounds.expand(toLayoutBoxExtent(filterOutsets()));

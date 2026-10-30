@@ -436,6 +436,13 @@ public:
         Vector<RenderLayer*>* m_layerList;
     };
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    // A LayerList copy that owns its storage; entries go null when their RenderLayer is destroyed.
+    static constexpr size_t layerListSnapshotInlineCapacity = 16;
+    using LayerListSnapshot = Vector<InlineWeakPtr<RenderLayer>, layerListSnapshotInlineCapacity>;
+    static LayerListSnapshot snapshotLayerList(const LayerList&);
+#endif
+
     LayerList normalFlowLayers() const
     {
         ASSERT(!m_normalFlowListDirty);
