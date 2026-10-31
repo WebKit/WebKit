@@ -2082,6 +2082,8 @@ HandleUserInputEventResult EventHandler::handleMousePressEvent(const PlatformMou
     if (page->pageOverlayController().handleMouseEvent(platformMouseEvent, frame))
         return HandleUserInputEventResult::handledByPageOverlay();
 
+    page->chrome().client().mousePressWasNotHandledByPageOverlays(frame, platformMouseEvent);
+
 #if ENABLE(TOUCH_EVENTS)
     bool defaultPrevented = dispatchSyntheticTouchEventIfEnabled(platformMouseEvent);
     if (defaultPrevented)

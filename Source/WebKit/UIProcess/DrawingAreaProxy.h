@@ -109,6 +109,7 @@ public:
     virtual void viewIsBecomingVisible() { }
     virtual void viewIsBecomingInvisible() { }
 
+    virtual bool usesUIProcessFindOverlay() const { return false; }
     virtual void showFindOverlay() { }
     virtual void hideFindOverlay() { }
     virtual void clearFindOverlayMatchRectsInProcess(WebCore::ProcessIdentifier) { }

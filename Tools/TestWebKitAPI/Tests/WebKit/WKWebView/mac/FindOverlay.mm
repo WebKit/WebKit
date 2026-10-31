@@ -40,6 +40,7 @@
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "Helpers/cocoa/TextFinderTester.h"
 #import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
+#import "Helpers/mac/WKWebViewForTestingImmediateActions.h"
 #import "SyntheticNSEvent.h"
 #import <IOSurface/IOSurfaceRef.h>
 #import <QuartzCore/QuartzCore.h>
@@ -48,11 +49,13 @@
 #import <WebKit/WKFrameInfoPrivate.h>
 #import <WebKit/WKPage.h>
 #import <WebKit/WKPreferencesPrivate.h>
+#import <WebKit/WKUIDelegatePrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
 #import <WebKit/_WKFindDelegate.h>
 #import <WebKit/_WKFrameHandle.h>
 #import <WebKit/_WKFrameTreeNode.h>
+#import <WebKit/_WKInspector.h>
 #import <signal.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/Box.h>
@@ -112,6 +115,26 @@
 
 @interface WKWebView ()
 - (WKPageRef)_pageForTesting;
+@end
+
+@interface FindOverlayPointerLockDelegate : NSObject <WKUIDelegatePrivate>
+@property (nonatomic, readonly) bool didRequestPointerLock;
+@property (nonatomic, readonly) bool didLosePointerLock;
+@end
+
+@implementation FindOverlayPointerLockDelegate
+
+- (void)_webViewDidRequestPointerLock:(WKWebView *)webView completionHandler:(void (^)(BOOL))completionHandler
+{
+    completionHandler(YES);
+    _didRequestPointerLock = true;
+}
+
+- (void)_webViewDidLosePointerLock:(WKWebView *)webView
+{
+    _didLosePointerLock = true;
+}
+
 @end
 
 namespace TestWebKitAPI {
@@ -1021,9 +1044,9 @@ protected:
 
     static constexpr CFTimeInterval fadeDuration { WebCore::PageOverlay::fadeAnimationDuration().seconds() };
 
-    RetainPtr<WKWebViewConfiguration> findOverlayConfiguration(bool findOverlayInUIProcess = true) const
+    RetainPtr<WKWebViewConfiguration> findOverlayConfiguration(bool findOverlayInUIProcess = true, WithInternals withInternals = WithInternals::No) const
     {
-        RetainPtr configuration { configurationWithFindOverlayInUIProcess(findOverlayInUIProcess) };
+        RetainPtr configuration { configurationWithFindOverlayInUIProcess(findOverlayInUIProcess, withInternals) };
         setFeatureEnabled(configuration.get(), @"SiteIsolationEnabled", GetParam() == SiteIsolation::On);
         return configuration;
     }
@@ -1129,6 +1152,51 @@ protected:
         return receivedFindOverlayDataCount(webView, [rootFrame _handle].frameID);
     }
 
+    static void pressMouseButton(TestWKWebView *webView, CGPoint pointInView, NSEventType eventType = NSEventTypeLeftMouseDown)
+    {
+        [webView mouseDownAtPoint:[webView convertPoint:pointInView toView:nil] simulatePressure:NO withFlags:0 eventType:eventType];
+        [webView waitForPendingMouseEvents];
+    }
+
+    static void releaseMouseButton(TestWKWebView *webView, CGPoint pointInView, NSEventType eventType = NSEventTypeLeftMouseUp)
+    {
+        [webView mouseUpAtPoint:[webView convertPoint:pointInView toView:nil] withFlags:0 eventType:eventType];
+        [webView waitForPendingMouseEvents];
+    }
+
+    static void click(TestWKWebView *webView, CGPoint pointInView)
+    {
+        pressMouseButton(webView, pointInView);
+        releaseMouseButton(webView, pointInView);
+    }
+
+    static void countMouseEvents(TestWKWebView *webView, const Vector<unsigned>& path)
+    {
+        [webView objectByEvaluatingJavaScript:@"window.mouseDownEventCount = 0;"
+            "window.contextMenuEventCount = 0;"
+            "addEventListener('mousedown', () => ++window.mouseDownEventCount);"
+            "addEventListener('contextmenu', event => {"
+            "    ++window.contextMenuEventCount;"
+            "    event.preventDefault();"
+            "});"
+            "true" inFrame:frameInfo(webView, path).get()];
+    }
+
+    static int mouseDownEventCount(TestWKWebView *webView, const Vector<unsigned>& path)
+    {
+        return [[webView objectByEvaluatingJavaScript:@"window.mouseDownEventCount" inFrame:frameInfo(webView, path).get()] intValue];
+    }
+
+    static int contextMenuEventCount(TestWKWebView *webView, const Vector<unsigned>& path)
+    {
+        return [[webView objectByEvaluatingJavaScript:@"window.contextMenuEventCount" inFrame:frameInfo(webView, path).get()] intValue];
+    }
+
+    static bool hasStartedFadingOut(const OpacitySample& sample)
+    {
+        return isFadingOut(sample) || hasFadedOut(sample);
+    }
+
     enum class ScaleChange : bool { DeviceScale, Magnification };
     enum class Reversal : bool { DismissDuringFadeIn, FindDuringFadeOut };
     void checkReversalFadesFromCurrentOpacity(Reversal);
@@ -1140,6 +1208,8 @@ protected:
     void checkMovedHoleShowsOnceItsTilesArePainted(int matchLeft, size_t movedMatchTileCount);
     enum class DocumentOverlayInstallOrder : bool { BeforeFind, AfterFind };
     void checkDocumentOverlayIsNotDimmed(DocumentOverlayInstallOrder);
+    enum class ElementSelectionPress : bool { MainFrame, ChildFrame };
+    void checkMouseDownForElementSelectionKeepsOverlay(ElementSelectionPress);
 };
 
 INSTANTIATE_TEST_SUITE_P(FindInPage, FindOverlay, testing::Values(SiteIsolation::Off, SiteIsolation::On), [](auto& info) {
@@ -3941,6 +4011,785 @@ TEST_P(FindOverlay, TextFinderPlatformFindUIShowsNoWebKitOverlay)
     EXPECT_EQ(textFinderMatchCount(webView, @"hello", NSUIntegerMax), 4u);
     [webView objectByEvaluatingJavaScript:@"true" inFrame:childFrame.get()];
     expectNoFindOverlayAfterRenderingUpdate(webView);
+}
+
+TEST_P(FindOverlay, MouseDownDismissesOverlay)
+{
+    enum class Variant : uint8_t { MainFrameContent, ChildFrameContent, ChildFrameScrollbar, RightButton };
+    static constexpr std::array variants {
+        std::pair { Variant::MainFrameContent, "main frame content" },
+        std::pair { Variant::ChildFrameContent, "child frame content" },
+        std::pair { Variant::ChildFrameScrollbar, "child frame scrollbar" },
+        std::pair { Variant::RightButton, "right button" },
+    };
+    for (auto [variant, name] : variants) {
+        SCOPED_TRACE(name);
+        auto root { mainAndChildFrame("hello"_s, "hello"_s) };
+        root.children[0].body = makeString(root.children[0].body, "<div style='height: 1000px'></div>"_s);
+        FindTestPage page { root, GetParam(), findOverlayConfiguration(true, WithInternals::Yes) };
+        TestWKWebView *webView { page.webView() };
+        RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+        [webView _setFindDelegate:findDelegate.get()];
+        countMouseEvents(webView, { });
+        countMouseEvents(webView, { 0 });
+
+        [webView _findString:@"hello" options:safariFindOptions maxCount:1000];
+        ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+        EXPECT_EQ([findDelegate matchCount], 4u);
+        ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+        EXPECT_EQ(textMatchMarkerCount(webView, { }), 2u);
+        EXPECT_EQ(textMatchMarkerCount(webView, { 0 }), 2u);
+        EXPECT_FALSE(CGRectIsNull(installedTextIndicatorRect(webView)));
+
+        CGPoint point { 700, 500 };
+        auto pressEventType { NSEventTypeLeftMouseDown };
+        auto releaseEventType { NSEventTypeLeftMouseUp };
+        switch (variant) {
+        case Variant::MainFrameContent:
+            break;
+        case Variant::ChildFrameContent:
+            point = { 400, 400 };
+            break;
+        case Variant::ChildFrameScrollbar:
+            // The child frame's legacy vertical scrollbar track below its thumb.
+            point = { 493, 400 };
+            break;
+        case Variant::RightButton:
+            pressEventType = NSEventTypeRightMouseDown;
+            releaseEventType = NSEventTypeRightMouseUp;
+            break;
+        }
+
+        pressMouseButton(webView, point, pressEventType);
+        Vector<OpacitySample> samples { findOverlayOpacitySample(webView) };
+        bool didStartFadingOut { hasStartedFadingOut(samples.last()) };
+        EXPECT_TRUE(didStartFadingOut);
+        if (didStartFadingOut)
+            EXPECT_TRUE(sampleFindOverlayOpacityUntil(webView, samples, hasFadedOut));
+        releaseMouseButton(webView, point, releaseEventType);
+        if (!didStartFadingOut)
+            continue;
+        expectSingleFadeOut(samples);
+
+        EXPECT_EQ(textMatchMarkerCount(webView, { }), 0u);
+        EXPECT_EQ(textMatchMarkerCount(webView, { 0 }), 0u);
+        EXPECT_TRUE(CGRectIsNull(installedTextIndicatorRect(webView)));
+
+        switch (variant) {
+        case Variant::MainFrameContent:
+            EXPECT_EQ(mouseDownEventCount(webView, { }), 1);
+            EXPECT_EQ(mouseDownEventCount(webView, { 0 }), 0);
+            break;
+        case Variant::ChildFrameContent:
+            EXPECT_EQ(mouseDownEventCount(webView, { 0 }), 1);
+            break;
+        case Variant::ChildFrameScrollbar:
+            EXPECT_TRUE(Util::waitFor([&] {
+                return scrollY(webView, { 0 }) > 0;
+            }));
+            break;
+        case Variant::RightButton:
+            EXPECT_EQ(contextMenuEventCount(webView, { }), 1);
+            break;
+        }
+
+        expectPageUndimmed(webView);
+    }
+}
+
+TEST_P(FindOverlay, MouseDownDismissesOverlayWhenOnlyChildMatches)
+{
+    loadPage(mainAndChildFrame("nothing"_s, "hello"_s), findOverlayConfiguration(true, WithInternals::Yes));
+    countMouseEvents(webView, { });
+
+    [webView _findString:@"hello" options:safariFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+    EXPECT_EQ([findDelegate matchCount], 2u);
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+    auto childMatchRects { unselectedMatchRects(webView, @"hello", { { 0 } }) };
+    EXPECT_EQ(childMatchRects.size(), 1u);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return showsHoles(webView, childMatchRects);
+    }));
+    EXPECT_EQ(textMatchMarkerCount(webView, { }), 0u);
+    EXPECT_EQ(textMatchMarkerCount(webView, { 0 }), 2u);
+    EXPECT_FALSE(CGRectIsNull(installedTextIndicatorRect(webView)));
+
+    static constexpr CGPoint pointOverMainFrame { 700, 500 };
+    pressMouseButton(webView, pointOverMainFrame);
+    Vector<OpacitySample> samples { findOverlayOpacitySample(webView) };
+    bool didStartFadingOut { hasStartedFadingOut(samples.last()) };
+    EXPECT_TRUE(didStartFadingOut);
+    if (didStartFadingOut)
+        EXPECT_TRUE(sampleFindOverlayOpacityUntil(webView, samples, hasFadedOut));
+    releaseMouseButton(webView, pointOverMainFrame);
+    if (!didStartFadingOut)
+        return;
+    expectSingleFadeOut(samples);
+
+    EXPECT_EQ(textMatchMarkerCount(webView, { 0 }), 0u);
+    EXPECT_TRUE(CGRectIsNull(installedTextIndicatorRect(webView)));
+    EXPECT_EQ(mouseDownEventCount(webView, { }), 1);
+    expectPageUndimmed(webView);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![[webView _findMatchRectsByFrameForTesting] count];
+    }));
+}
+
+TEST_P(FindOverlay, FindAfterMouseDownWhileMainFrameIsBusyShowsOverlay)
+{
+    loadPage(mainAndChildFrame("hello"_s, "hello"_s), findOverlayConfiguration(true, WithInternals::Yes));
+    countMouseEvents(webView, { });
+
+    [webView _findString:@"hello" options:safariFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+
+    {
+        StoppedProcess stoppedMainFrame { processIdentifier(webView, { }) };
+        CGPoint pointInWindow { [webView convertPoint:CGPointMake(700, 500) toView:nil] };
+        [webView mouseDownAtPoint:pointInWindow simulatePressure:NO];
+        [webView mouseUpAtPoint:pointInWindow];
+        [webView _findString:@"hello" options:safariFindOptions maxCount:1000];
+    }
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 2));
+    [webView waitForPendingMouseEvents];
+    EXPECT_EQ(mouseDownEventCount(webView, { }), 1);
+    EXPECT_EQ([findDelegate matchCount], 4u);
+
+    Vector<OpacitySample> samples;
+    EXPECT_TRUE(sampleFindOverlayOpacityUntilNextPresentationUpdate(webView, samples));
+    EXPECT_TRUE(std::ranges::all_of(samples, isShownWithoutFade));
+    EXPECT_EQ(textMatchMarkerCount(webView, { }), 2u);
+    EXPECT_EQ(textMatchMarkerCount(webView, { 0 }), 2u);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !CGRectIsNull(installedTextIndicatorRect(webView));
+    }));
+}
+
+TEST_P(FindOverlay, MouseDownHeldBehindMoveWhileMainFrameIsBusyDismissesNewerFind)
+{
+    loadPage(mainAndChildFrame("hello"_s, "hello"_s), findOverlayConfiguration(true, WithInternals::Yes));
+    countMouseEvents(webView, { });
+
+    [webView _findString:@"hello" options:safariFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+
+    // The UI process holds the press until the move is handled, so the main frame's process gets the find first.
+    {
+        StoppedProcess stoppedMainFrame { processIdentifier(webView, { }) };
+        [webView mouseMoveToPoint:[webView convertPoint:CGPointMake(670, 500) toView:nil] withFlags:0];
+        CGPoint pointInWindow { [webView convertPoint:CGPointMake(700, 500) toView:nil] };
+        [webView mouseDownAtPoint:pointInWindow simulatePressure:NO];
+        [webView mouseUpAtPoint:pointInWindow];
+        [webView _findString:@"hello" options:safariFindOptions maxCount:1000];
+    }
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 2));
+    [webView waitForPendingMouseEvents];
+    EXPECT_EQ(mouseDownEventCount(webView, { }), 1);
+    EXPECT_EQ([findDelegate matchCount], 4u);
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return showsNoFindOverlay(webView);
+    }));
+    EXPECT_EQ(textMatchMarkerCount(webView, { }), 0u);
+    EXPECT_EQ(textMatchMarkerCount(webView, { 0 }), 0u);
+    EXPECT_TRUE(CGRectIsNull(installedTextIndicatorRect(webView)));
+}
+
+TEST_P(FindOverlay, MouseDownOvertakenByNewerRequestHidesFindIndicatorShownWithOverlay)
+{
+    enum class NewerRequest : bool { Count, FindStringMatches };
+    for (auto newerRequest : { NewerRequest::Count, NewerRequest::FindStringMatches }) {
+        SCOPED_TRACE(static_cast<int>(newerRequest));
+        loadPage(mainAndChildFrame("nothing"_s, "hello"_s), findOverlayConfiguration(true, WithInternals::Yes));
+        RetainPtr childFrame { frameInfo(webView, { 0 }) };
+        bool childFrameHasOwnProcess { hasOwnProcess(webView, { 0 }) };
+        if (GetParam() == SiteIsolation::On)
+            ASSERT_TRUE(childFrameHasOwnProcess);
+
+        [webView _findString:@"hello" options:safariFindOptions maxCount:1000];
+        ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+        ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+        ASSERT_FALSE(CGRectIsNull(installedTextIndicatorRect(webView)));
+
+        // Both newer requests mark the matches but show no find indicator.
+        {
+            std::optional<StoppedProcess> stoppedChildFrame;
+            if (childFrameHasOwnProcess)
+                stoppedChildFrame.emplace([childFrame _processIdentifier]);
+            clickWhileMainFrameIsStopped(webView, CGPointMake(700, 500), [&] {
+                if (newerRequest == NewerRequest::Count)
+                    [webView _countStringMatches:@"hello" options:static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsShowOverlay) maxCount:1000];
+                else
+                    findStringMatches(webView, @"hello", kWKFindOptionsCaseInsensitive | kWKFindOptionsShowOverlay);
+            });
+            [webView waitForPendingMouseEvents];
+            [webView objectByEvaluatingJavaScript:@"true"];
+            EXPECT_TRUE(CGRectIsNull(installedTextIndicatorRect(webView)));
+        }
+
+        [webView objectByEvaluatingJavaScript:@"true" inFrame:childFrame.get()];
+        EXPECT_TRUE(CGRectIsNull(installedTextIndicatorRect(webView)));
+        EXPECT_TRUE(isShownWithoutFade(findOverlayOpacitySample(webView)));
+        EXPECT_EQ(textMatchMarkerCount(webView, { 0 }), 2u);
+    }
+}
+
+TEST_P(FindOverlay, MouseDownOnLegacyMainFrameScrollbarKeepsOverlay)
+{
+    auto root { mainAndChildFrame("hello"_s, "hello"_s) };
+    root.body = makeString(root.body, "<div style='height: 3000px'></div>"_s);
+    loadPage(root, findOverlayConfiguration(true, WithInternals::Yes));
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+
+    // The main frame's legacy vertical scrollbar track below its thumb.
+    click(webView, CGPointMake(793, 500));
+    EXPECT_TRUE(Util::waitFor([&] {
+        return scrollY(webView, { }) > 0;
+    }));
+
+    Vector<OpacitySample> samples;
+    EXPECT_TRUE(sampleFindOverlayOpacityUntilNextPresentationUpdate(webView, samples));
+    EXPECT_TRUE(std::ranges::all_of(samples, isShownWithoutFade));
+    EXPECT_EQ(textMatchMarkerCount(webView, { }), 2u);
+    EXPECT_EQ(textMatchMarkerCount(webView, { 0 }), 2u);
+}
+
+TEST_P(FindOverlay, MouseDownWithPointerLockKeepsOverlay)
+{
+    auto root { mainAndChildFrame("hello"_s, "hello"_s) };
+    root.body = makeString(root.body, "<div id='target' style='position: absolute; left: 550px; top: 480px; width: 200px; height: 100px'></div>"
+        "<script>target.onclick = () => target.requestPointerLock();</script>"_s);
+    RetainPtr configuration { findOverlayConfiguration(true, WithInternals::Yes) };
+    setFeatureEnabled(configuration.get(), @"PointerLockEnabled", true);
+    FindTestPage page { root, GetParam(), configuration };
+    TestWKWebView *webView { page.webView() };
+    RetainPtr uiDelegate { adoptNS([FindOverlayPointerLockDelegate new]) };
+    [webView setUIDelegate:uiDelegate.get()];
+    [[webView window] makeKeyWindow];
+    [webView focus];
+    RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+    [webView _setFindDelegate:findDelegate.get()];
+    countMouseEvents(webView, { });
+
+    click(webView, CGPointMake(650, 530));
+    ASSERT_TRUE(Util::waitFor([&] {
+        return [uiDelegate didRequestPointerLock];
+    }));
+    EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"document.pointerLockElement === target"] boolValue]);
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+
+    click(webView, mainDimPoint);
+    EXPECT_EQ(mouseDownEventCount(webView, { }), 2);
+
+    Vector<OpacitySample> samples;
+    EXPECT_TRUE(sampleFindOverlayOpacityUntilNextPresentationUpdate(webView, samples));
+    EXPECT_TRUE(std::ranges::all_of(samples, isShownWithoutFade));
+    EXPECT_EQ(textMatchMarkerCount(webView, { }), 2u);
+    EXPECT_EQ(textMatchMarkerCount(webView, { 0 }), 2u);
+    EXPECT_FALSE([uiDelegate didLosePointerLock]);
+
+    [webView objectByEvaluatingJavaScript:@"document.exitPointerLock(); true"];
+}
+
+TEST_P(FindOverlay, MouseDownHandledByPageOverlayKeepsOverlay)
+{
+    static constexpr CGPoint pointOverDocumentOverlay { 650, 300 };
+    static constexpr CGPoint pointOutsideDocumentOverlay { 700, 500 };
+    auto installDocumentOverlayHandlingPresses { [](TestWKWebView *webView) {
+        EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"(() => {"
+            "    const overlay = internals.installMockPageOverlay('document');"
+            "    overlay.setFrame(550, 250, 200, 100);"
+            "    overlay.setHandlesMousePresses(true);"
+            "    return true;"
+            "})()"] boolValue]);
+        [webView waitForNextPresentationUpdate];
+    } };
+    for (bool findOverlayInUIProcess : { false, true }) {
+        SCOPED_TRACE(findOverlayInUIProcess ? "find overlay in the UI process" : "find overlay in the web process");
+        for (auto installOrder : { DocumentOverlayInstallOrder::AfterFind, DocumentOverlayInstallOrder::BeforeFind }) {
+            // The last installed page overlay gets a press first, so the web process overlay dismisses find.
+            if (!findOverlayInUIProcess && installOrder == DocumentOverlayInstallOrder::BeforeFind)
+                continue;
+            SCOPED_TRACE(installOrder == DocumentOverlayInstallOrder::AfterFind ? "installed after find" : "installed before find");
+            FindTestPage page { mainAndChildFrame("hello"_s, "hello"_s), GetParam(), findOverlayConfiguration(findOverlayInUIProcess, WithInternals::Yes) };
+            TestWKWebView *webView { page.webView() };
+            RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+            [webView _setFindDelegate:findDelegate.get()];
+            countMouseEvents(webView, { });
+            if (installOrder == DocumentOverlayInstallOrder::BeforeFind)
+                installDocumentOverlayHandlingPresses(webView);
+
+            [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+            ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+            Vector<OpacitySample> samples;
+            // waitForFindOverlayToFadeIn() fails when a document overlay is above the UI process overlay.
+            if (findOverlayInUIProcess)
+                ASSERT_TRUE(sampleFindOverlayOpacityUntil(webView, samples, hasFadedIn));
+            else {
+                EXPECT_TRUE(Util::waitFor([&] {
+                    auto values { windowRedValues(webView, { mainDimPoint }) };
+                    return values.size() == 1 && values[0] <= dimOverWhite + 2;
+                }));
+            }
+            if (installOrder == DocumentOverlayInstallOrder::AfterFind)
+                installDocumentOverlayHandlingPresses(webView);
+            if (findOverlayInUIProcess)
+                ASSERT_TRUE(sampleFindOverlayOpacityUntil(webView, samples, isShownWithoutFade));
+
+            click(webView, pointOverDocumentOverlay);
+            EXPECT_EQ(mouseDownEventCount(webView, { }), 0);
+            EXPECT_EQ(textMatchMarkerCount(webView, { }), 2u);
+            EXPECT_EQ(textMatchMarkerCount(webView, { 0 }), 2u);
+            if (findOverlayInUIProcess) {
+                samples.clear();
+                EXPECT_TRUE(sampleFindOverlayOpacityUntilNextPresentationUpdate(webView, samples));
+                EXPECT_TRUE(std::ranges::all_of(samples, isShownWithoutFade));
+            } else
+                expectPageDimmed(webView);
+
+            click(webView, pointOutsideDocumentOverlay);
+            EXPECT_EQ(mouseDownEventCount(webView, { }), 1);
+            EXPECT_TRUE(Util::waitFor([&] {
+                return !textMatchMarkerCount(webView, { }) && !textMatchMarkerCount(webView, { 0 });
+            }));
+            if (findOverlayInUIProcess)
+                EXPECT_TRUE(sampleFindOverlayOpacityUntil(webView, samples, hasFadedOut));
+            else {
+                EXPECT_TRUE(Util::waitFor([&] {
+                    auto values { windowRedValues(webView, { mainDimPoint }) };
+                    return values.size() == 1 && values[0] == 255;
+                }));
+            }
+            expectPageUndimmed(webView);
+        }
+    }
+}
+
+void FindOverlay::checkMouseDownForElementSelectionKeepsOverlay(ElementSelectionPress press)
+{
+    static constexpr CGPoint pointOverChildFrame { 400, 400 };
+    static constexpr CGPoint pointOverMainFrame { 700, 500 };
+    bool pressIsInChildFrame { press == ElementSelectionPress::ChildFrame };
+    CGPoint pressPoint { pressIsInChildFrame ? pointOverChildFrame : pointOverMainFrame };
+    for (bool findOverlayInUIProcess : { false, true }) {
+        // With site isolation, the web process overlay dismisses find on a press over the child frame.
+        if (pressIsInChildFrame && !findOverlayInUIProcess && GetParam() == SiteIsolation::On)
+            continue;
+        SCOPED_TRACE(findOverlayInUIProcess ? "find overlay in the UI process" : "find overlay in the web process");
+        RetainPtr configuration { findOverlayConfiguration(findOverlayInUIProcess, WithInternals::Yes) };
+        [configuration preferences]._developerExtrasEnabled = YES;
+        FindTestPage page { mainAndChildFrame("hello"_s, "hello"_s), GetParam(), configuration };
+        TestWKWebView *webView { page.webView() };
+        RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+        [webView _setFindDelegate:findDelegate.get()];
+        countMouseEvents(webView, { });
+
+        [[webView _inspector] toggleElementSelection];
+        ASSERT_TRUE(Util::waitFor([&] {
+            return [[webView _inspector] isElementSelectionActive];
+        }));
+
+        [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+        ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+        if (findOverlayInUIProcess)
+            ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+        else {
+            EXPECT_TRUE(Util::waitFor([&] {
+                auto values { windowRedValues(webView, { mainDimPoint }) };
+                return values.size() == 1 && values[0] <= dimOverWhite + 2;
+            }));
+        }
+
+        [webView mouseMoveToPoint:[webView convertPoint:pressPoint toView:nil] withFlags:0];
+        [webView waitForPendingMouseEvents];
+        click(webView, pressPoint);
+        // With site isolation, a press over the child frame may not end element selection.
+        if (!pressIsInChildFrame) {
+            EXPECT_TRUE(Util::waitFor([&] {
+                return ![[webView _inspector] isElementSelectionActive];
+            }));
+        }
+        EXPECT_EQ(mouseDownEventCount(webView, { }), 0);
+        EXPECT_EQ(textMatchMarkerCount(webView, { }), 2u);
+        EXPECT_EQ(textMatchMarkerCount(webView, { 0 }), 2u);
+        if (findOverlayInUIProcess) {
+            Vector<OpacitySample> samples;
+            EXPECT_TRUE(sampleFindOverlayOpacityUntilNextPresentationUpdate(webView, samples));
+            EXPECT_TRUE(std::ranges::all_of(samples, isShownWithoutFade));
+        }
+
+        [[webView _inspector] close];
+    }
+}
+
+// One test per press target because one test with both comes close to the test timeout in Debug builds.
+TEST_P(FindOverlay, MouseDownForElementSelectionKeepsOverlay)
+{
+    checkMouseDownForElementSelectionKeepsOverlay(ElementSelectionPress::MainFrame);
+}
+
+TEST_P(FindOverlay, MouseDownForElementSelectionInChildFrameKeepsOverlay)
+{
+    checkMouseDownForElementSelectionKeepsOverlay(ElementSelectionPress::ChildFrame);
+}
+
+TEST_P(FindOverlay, MouseDownAfterFindWithoutOverlayKeepsHighlights)
+{
+    static constexpr auto highlightFindOptions { static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsWrapAround | _WKFindOptionsShowHighlight) };
+    loadPage(mainAndChildFrame("hello"_s, "hello"_s), findOverlayConfiguration(true, WithInternals::Yes));
+
+    [webView _findString:@"hello" options:overlayFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+    [webView _findString:@"hello" options:highlightFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 2));
+    Vector<OpacitySample> samples;
+    EXPECT_TRUE(sampleFindOverlayOpacityUntil(webView, samples, hasFadedOut));
+    EXPECT_EQ(textMatchMarkerCount(webView, { }), 2u);
+    EXPECT_EQ(textMatchMarkerCount(webView, { 0 }), 2u);
+
+    click(webView, CGPointMake(700, 500));
+    EXPECT_EQ(textMatchMarkerCount(webView, { }), 2u);
+    EXPECT_EQ(textMatchMarkerCount(webView, { 0 }), 2u);
+    EXPECT_TRUE(showsNoFindOverlay(webView));
+}
+
+TEST_P(FindOverlay, FindIndicatorHidesAfterMatchMoves)
+{
+    enum class Variant : uint8_t { ScrollPastMatch, ScrollByLessThanViewport, WheelScroll, InsertAboveMatch };
+    static constexpr std::array variants {
+        std::pair { Variant::ScrollPastMatch, "script scroll past the match" },
+        std::pair { Variant::ScrollByLessThanViewport, "script scroll by less than the viewport" },
+        std::pair { Variant::WheelScroll, "wheel scroll" },
+        std::pair { Variant::InsertAboveMatch, "content inserted above the match" },
+    };
+    static constexpr auto body { "<style>body { margin: 0; font: 16px/20px monospace } p { margin: 0 }</style>"
+        "<div style='height: 200px'></div><p>abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd</p>"
+        "<p id='match'>hello</p><div style='height: 3000px'></div>"_s };
+    for (bool findOverlayInUIProcess : { false, true }) {
+        SCOPED_TRACE(findOverlayInUIProcess ? "find overlay in the UI process" : "find overlay in the web process");
+        for (auto [variant, name] : variants) {
+            // The web process overlay hides a moved find indicator only in FindController::drawRect which a short scroll does not trigger.
+            if (!findOverlayInUIProcess && variant == Variant::ScrollByLessThanViewport)
+                continue;
+            SCOPED_TRACE(name);
+            FindTestPage page { FindTestFixtures::singleFrame(body), GetParam(), findOverlayConfiguration(findOverlayInUIProcess) };
+            TestWKWebView *webView { page.webView() };
+            RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+            [webView _setFindDelegate:findDelegate.get()];
+
+            [webView _findString:@"hello" options:safariFindOptions maxCount:1000];
+            ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+            if (findOverlayInUIProcess)
+                ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+            else {
+                EXPECT_TRUE(Util::waitFor([&] {
+                    auto values { windowRedValues(webView, { mainDimPoint }) };
+                    return values.size() == 1 && values[0] <= dimOverWhite + 2;
+                }));
+            }
+            ASSERT_TRUE(Util::waitFor([&] {
+                return !CGRectIsNull(installedTextIndicatorRect(webView));
+            }));
+
+            switch (variant) {
+            case Variant::ScrollPastMatch:
+                [webView objectByEvaluatingJavaScript:@"scrollTo(0, 560); true"];
+                break;
+            case Variant::ScrollByLessThanViewport:
+                [webView objectByEvaluatingJavaScript:@"scrollTo(0, 100); true"];
+                break;
+            case Variant::WheelScroll:
+                [webView wheelEventAtPoint:[webView convertPoint:CGPointMake(400, 300) toView:nil] wheelDelta:CGSizeMake(0, -560)];
+                EXPECT_TRUE(Util::waitFor([&] {
+                    return scrollY(webView, { }) >= 560;
+                }));
+                break;
+            case Variant::InsertAboveMatch:
+                [webView objectByEvaluatingJavaScript:@"match.before(Object.assign(document.createElement('div'), { style: 'height: 100px' })); true"];
+                break;
+            }
+            [webView waitForNextPresentationUpdate];
+            [webView objectByEvaluatingJavaScript:@"true"];
+            EXPECT_TRUE(CGRectIsNull(installedTextIndicatorRect(webView)));
+            if (findOverlayInUIProcess)
+                EXPECT_TRUE(isShownWithoutFade(findOverlayOpacitySample(webView)));
+        }
+    }
+}
+
+TEST_P(FindOverlay, FindIndicatorStaysWhenMatchDoesNotMove)
+{
+    static constexpr auto style { "<style>body { margin: 0; font: 16px/20px monospace } p { margin: 0 }</style>"_s };
+    auto rootWithMainFrameMatch { FindTestFixtures::singleFrame(makeString(style, "<div style='height: 200px'></div><p id='match'>hello</p><div style='height: 3000px'></div>"_s)) };
+    auto rootWithChildFrameMatch { mainAndChildFrame("nothing"_s, "hello"_s) };
+    rootWithChildFrameMatch.children[0].body = makeString(rootWithChildFrameMatch.children[0].body, "<div id='below' style='position: absolute; top: 200px'></div>"_s);
+    for (bool findOverlayInUIProcess : { false, true }) {
+        SCOPED_TRACE(findOverlayInUIProcess ? "find overlay in the UI process" : "find overlay in the web process");
+        for (bool matchIsInChildFrame : { false, true }) {
+            SCOPED_TRACE(matchIsInChildFrame ? "match in the child frame" : "match in the main frame");
+            FindTestPage page { matchIsInChildFrame ? rootWithChildFrameMatch : rootWithMainFrameMatch, GetParam(), findOverlayConfiguration(findOverlayInUIProcess) };
+            TestWKWebView *webView { page.webView() };
+            RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+            [webView _setFindDelegate:findDelegate.get()];
+            RetainPtr frame { frameInfo(webView, matchIsInChildFrame ? Vector<unsigned> { 0 } : Vector<unsigned> { }) };
+
+            [webView _findString:@"hello" options:safariFindOptions maxCount:1000];
+            ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+            ASSERT_TRUE(Util::waitFor([&] {
+                return !CGRectIsNull(installedTextIndicatorRect(webView));
+            }));
+            CGRect indicatorRect { installedTextIndicatorRect(webView) };
+
+            NSString *script { matchIsInChildFrame ? @"below.append(Object.assign(document.createElement('div'), { style: 'height: 100px' })); true" : @"match.after(Object.assign(document.createElement('div'), { style: 'height: 100px' })); true" };
+            [webView objectByEvaluatingJavaScript:script inFrame:frame.get()];
+            [webView waitForNextPresentationUpdate];
+            [webView objectByCallingAsyncFunction:@"await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)))" withArguments:nil inFrame:frame.get() inContentWorld:WKContentWorld.pageWorld];
+            waitForRenderingUpdateInMainFrame(webView);
+            [webView waitForNextPresentationUpdate];
+            [webView objectByEvaluatingJavaScript:@"true" inFrame:frame.get()];
+            EXPECT_TRUE(CGRectEqualToRect(installedTextIndicatorRect(webView), indicatorRect));
+        }
+    }
+}
+
+TEST_P(FindOverlay, FindIndicatorDoesNotLayOutWhileStylesheetsLoad)
+{
+    static constexpr auto body { "<style>body { margin: 0; font: 16px/20px monospace } p { margin: 0 }</style>"
+        "<div style='height: 200px'></div><p id='match'>hello</p><div style='height: 3000px'></div>"_s };
+    HTTPServer::ResponseMap resources;
+    resources.add("/pending.css"_s, HTTPResponse { HTTPResponse::Behavior::NeverSendResponse });
+    loadPage(FindTestFixtures::singleFrame(body), findOverlayConfiguration(), WTF::move(resources));
+
+    [webView _findString:@"hello" options:safariFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+    ASSERT_TRUE(Util::waitFor([&] {
+        return !CGRectIsNull(installedTextIndicatorRect(webView));
+    }));
+    CGRect indicatorRect { installedTextIndicatorRect(webView) };
+
+    // While a stylesheet loads, the page does not lay out the content inserted above the match.
+    [webView objectByEvaluatingJavaScript:@"document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/pending.css' }));"
+        "match.before(Object.assign(document.createElement('div'), { style: 'height: 100px' })); true"];
+    [webView waitForNextPresentationUpdate];
+    [webView objectByEvaluatingJavaScript:@"true"];
+    EXPECT_TRUE(CGRectEqualToRect(installedTextIndicatorRect(webView), indicatorRect));
+    EXPECT_TRUE(isShownWithoutFade(findOverlayOpacitySample(webView)));
+}
+
+TEST_P(FindOverlay, FindIndicatorInChildFrameHidesAfterScroll)
+{
+    enum class Variant : bool { ChildFrameScroll, MainFrameScrollByLessThanViewport };
+    static constexpr std::array variants {
+        std::pair { Variant::ChildFrameScroll, "child frame scroll" },
+        std::pair { Variant::MainFrameScrollByLessThanViewport, "main frame scroll by less than the viewport" },
+    };
+    auto root { mainAndChildFrame("nothing"_s, "hello"_s) };
+    root.body = makeString(root.body, "<div style='height: 3000px'></div>"_s);
+    root.children[0].body = makeString(root.children[0].body, "<div style='height: 1000px'></div>"_s);
+    for (bool findOverlayInUIProcess : { false, true }) {
+        SCOPED_TRACE(findOverlayInUIProcess ? "find overlay in the UI process" : "find overlay in the web process");
+        for (auto [variant, name] : variants) {
+            // With site isolation, the web process overlay never hides a child frame's find indicator.
+            if (!findOverlayInUIProcess && GetParam() == SiteIsolation::On)
+                continue;
+            if (!findOverlayInUIProcess && variant == Variant::MainFrameScrollByLessThanViewport)
+                continue;
+            SCOPED_TRACE(name);
+            FindTestPage page { root, GetParam(), findOverlayConfiguration(findOverlayInUIProcess, WithInternals::Yes) };
+            TestWKWebView *webView { page.webView() };
+            RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+            [webView _setFindDelegate:findDelegate.get()];
+            RetainPtr childFrame { frameInfo(webView, { 0 }) };
+
+            [webView _findString:@"hello" options:safariFindOptions maxCount:1000];
+            ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+            if (findOverlayInUIProcess)
+                ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+            ASSERT_TRUE(Util::waitFor([&] {
+                return !CGRectIsNull(installedTextIndicatorRect(webView));
+            }));
+
+            switch (variant) {
+            case Variant::ChildFrameScroll:
+                [webView objectByEvaluatingJavaScript:@"scrollTo(0, 10); true" inFrame:childFrame.get()];
+                break;
+            case Variant::MainFrameScrollByLessThanViewport: {
+                [webView objectByEvaluatingJavaScript:@"scrollTo(0, 50); true"];
+                // Wait for the scroll to reach the child frame's process without making that process render.
+                waitForRenderingUpdateInMainFrame(webView);
+                bool childFrameWillRender { static_cast<bool>([[webView objectByEvaluatingJavaScript:@"internals.timeToNextRenderingUpdate() !== null" inFrame:childFrame.get()] boolValue]) };
+                EXPECT_TRUE(childFrameWillRender || CGRectIsNull(installedTextIndicatorRect(webView)));
+                break;
+            }
+            }
+            [webView waitForNextPresentationUpdate];
+            [webView objectByEvaluatingJavaScript:@"true" inFrame:childFrame.get()];
+            EXPECT_TRUE(CGRectIsNull(installedTextIndicatorRect(webView)));
+            if (findOverlayInUIProcess)
+                EXPECT_TRUE(isShownWithoutFade(findOverlayOpacitySample(webView)));
+        }
+    }
+}
+
+TEST_P(FindOverlay, DismissalHidesFindIndicatorShownWithOverlay)
+{
+    enum class Variant : bool { HideFindUI, MainFrameProvisionalLoad };
+    static constexpr std::array variants {
+        std::pair { Variant::HideFindUI, "hide find UI" },
+        std::pair { Variant::MainFrameProvisionalLoad, "main frame provisional load" },
+    };
+    for (auto [variant, name] : variants) {
+        SCOPED_TRACE(name);
+        auto nextPage { makeString(matchStyle, "<p style='left: 20px; top: 20px'>next</p>"_s) };
+        FindTestPage page { mainAndChildFrame("nothing"_s, "hello"_s), GetParam(), findOverlayConfiguration(true, WithInternals::Yes), htmlResources({ { "/next"_s, nextPage } }) };
+        TestWKWebView *webView { page.webView() };
+        RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+        [webView _setFindDelegate:findDelegate.get()];
+        RetainPtr childFrame { frameInfo(webView, { 0 }) };
+        bool childFrameHasOwnProcess { hasOwnProcess(webView, { 0 }) };
+        if (GetParam() == SiteIsolation::On)
+            ASSERT_TRUE(childFrameHasOwnProcess);
+        RetainPtr navigationDelegate { navigationDelegateAllowingAnyCertificate(webView) };
+        BlockPtr<void(WKNavigationResponsePolicy)> decideResponsePolicy;
+        [navigationDelegate setDecidePolicyForNavigationResponse:makeBlockPtr([&](WKNavigationResponse *response, void (^decisionHandler)(WKNavigationResponsePolicy)) {
+            if (response.forMainFrame)
+                decideResponsePolicy = makeBlockPtr(decisionHandler);
+            else
+                decisionHandler(WKNavigationResponsePolicyAllow);
+        }).get()];
+
+        [webView _findString:@"hello" options:safariFindOptions maxCount:1000];
+        ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+        ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+        ASSERT_FALSE(CGRectIsNull(installedTextIndicatorRect(webView)));
+
+        {
+            std::optional<StoppedProcess> stoppedChildFrame;
+            if (childFrameHasOwnProcess && variant != Variant::MainFrameProvisionalLoad)
+                stoppedChildFrame.emplace(processIdentifier(webView, { 0 }));
+
+            switch (variant) {
+            case Variant::HideFindUI:
+                [webView _hideFindUI];
+                break;
+            case Variant::MainFrameProvisionalLoad:
+                [webView evaluateJavaScript:@"location.href = '/next'" completionHandler:nil];
+                ASSERT_TRUE(Util::waitFor([&] {
+                    return !!decideResponsePolicy;
+                }));
+                break;
+            }
+
+            if (variant == Variant::MainFrameProvisionalLoad)
+                EXPECT_TRUE(isShownWithoutFade(findOverlayOpacitySample(webView)));
+            else {
+                ASSERT_TRUE(Util::waitFor([&] {
+                    return hasStartedFadingOut(findOverlayOpacitySample(webView));
+                }));
+            }
+            [webView objectByEvaluatingJavaScript:@"true"];
+            EXPECT_TRUE(CGRectIsNull(installedTextIndicatorRect(webView)));
+        }
+
+        [webView objectByEvaluatingJavaScript:@"true" inFrame:childFrame.get()];
+        EXPECT_TRUE(CGRectIsNull(installedTextIndicatorRect(webView)));
+        if (variant == Variant::MainFrameProvisionalLoad) {
+            bool didFailProvisionalNavigation { false };
+            [navigationDelegate setDidFailProvisionalNavigation:makeBlockPtr([&](WKWebView *, WKNavigation *, NSError *) {
+                didFailProvisionalNavigation = true;
+            }).get()];
+            decideResponsePolicy(WKNavigationResponsePolicyCancel);
+            Util::run(&didFailProvisionalNavigation);
+        }
+        EXPECT_EQ(textMatchMarkerCount(webView, { 0 }), 0u);
+    }
+}
+
+TEST_P(FindOverlay, HideFindUILeavesTemporaryIndicatorToItsProcess)
+{
+    loadPage(mainAndChildFrame("hello"_s, "nothing"_s), findOverlayConfiguration());
+
+    // Without the find overlay, the find indicator is temporary and fades on a timer.
+    [webView _setTextIndicatorFadeSuspendedForTesting:YES];
+    [webView _findString:@"hello" options:findOptionsWithoutOverlay maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+    ASSERT_TRUE(Util::waitFor([&] {
+        return !CGRectIsNull(installedTextIndicatorRect(webView));
+    }));
+
+    {
+        StoppedProcess stoppedMainFrame { processIdentifier(webView, { }) };
+        [webView _hideFindUI];
+        EXPECT_FALSE(CGRectIsNull(installedTextIndicatorRect(webView)));
+    }
+    EXPECT_TRUE(Util::waitFor([&] {
+        return CGRectIsNull(installedTextIndicatorRect(webView));
+    }));
+}
+
+TEST_P(FindOverlay, HideFindUILeavesLookUpIndicatorToWebProcess)
+{
+    HTTPServer server { {
+        { "/"_s, { "<div style='font-size: 32px'>Foobar</div><p>hello</p><iframe src='https://b.com/child'></iframe>"_s } },
+        { "/child"_s, { "<p>hello</p>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy };
+    RetainPtr configuration { findOverlayConfiguration() };
+    [configuration setWebsiteDataStore:server.httpsProxyConfiguration().websiteDataStore];
+    RetainPtr webView { adoptNS([[WKWebViewForTestingImmediateActions alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]) };
+    [webView _setWindowOcclusionDetectionEnabled:NO];
+    [[webView window] orderFrontRegardless];
+    RetainPtr navigationDelegate { navigationDelegateAllowingAnyCertificate(webView.get()) };
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView waitForNextPresentationUpdate];
+    RetainPtr findDelegate { adoptNS([FindOverlayFindDelegate new]) };
+    [webView _setFindDelegate:findDelegate.get()];
+
+    [webView _findString:@"hello" options:safariFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate.get(), 1));
+    ASSERT_TRUE(waitForFindOverlayToFadeIn(webView.get()));
+    ASSERT_TRUE(Util::waitFor([&] {
+        return !CGRectIsNull(installedTextIndicatorRect(webView.get()));
+    }));
+    CGRect findIndicatorRect { installedTextIndicatorRect(webView.get()) };
+
+    // The find's selection would limit Look Up to the paragraph of the match.
+    [webView objectByEvaluatingJavaScript:@"getSelection().removeAllRanges(); true"];
+
+    auto [hitTestResult, actionType] = [webView simulateImmediateAction:NSMakePoint(16, 16)];
+    ASSERT_EQ(actionType, _WKImmediateActionLookupText);
+    CGRect lookUpIndicatorRect { installedTextIndicatorRect(webView.get()) };
+    ASSERT_FALSE(CGRectIsNull(lookUpIndicatorRect));
+    EXPECT_FALSE(CGRectEqualToRect(lookUpIndicatorRect, findIndicatorRect));
+
+    pid_t mainFrameProcessIdentifier { processIdentifier(webView.get(), { }) };
+    pid_t childFrameProcessIdentifier { processIdentifier(webView.get(), { 0 }) };
+    RetainPtr childFrame { frameInfo(webView.get(), { 0 }) };
+    {
+        StoppedProcess stoppedMainFrame { mainFrameProcessIdentifier };
+        std::optional<StoppedProcess> stoppedChildFrame;
+        if (childFrameProcessIdentifier != mainFrameProcessIdentifier)
+            stoppedChildFrame.emplace(childFrameProcessIdentifier);
+        [webView _hideFindUI];
+        Vector<OpacitySample> samples;
+        EXPECT_TRUE(sampleFindOverlayOpacityUntil(webView.get(), samples, hasFadedOut));
+        EXPECT_TRUE(CGRectEqualToRect(installedTextIndicatorRect(webView.get()), lookUpIndicatorRect));
+    }
+    [webView objectByEvaluatingJavaScript:@"true" inFrame:childFrame.get()];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return CGRectIsNull(installedTextIndicatorRect(webView.get()));
+    }));
 }
 
 } // namespace TestWebKitAPI
