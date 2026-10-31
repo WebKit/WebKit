@@ -63,6 +63,17 @@ static void findTextIndicatorRect(CALayer *layer, CALayer *rootLayer, Class indi
         findTextIndicatorRect(sublayer, rootLayer, indicatorClass, result);
 }
 
+unsigned textMatchMarkerCountInFrame(TestWKWebView *webView, WKFrameInfo *frame)
+{
+    return [[webView objectByEvaluatingJavaScript:@"(() => {"
+        "    let count = 0;"
+        "    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);"
+        "    while (walker.nextNode())"
+        "        count += internals.markerCountForNode(walker.currentNode, 'textmatch');"
+        "    return count;"
+        "})()" inFrame:frame] unsignedIntValue];
+}
+
 static CGRect installedTextIndicatorRect(TestWKWebView *webView)
 {
     CGRect result = CGRectNull;

@@ -72,6 +72,7 @@ class FindController final : private WebCore::PageOverlayClient {
 
 public:
     enum class TriggerImageAnalysis : bool { No, Yes };
+    enum class HideFindUIReason : uint8_t { FindDismissed, FindFailed, FrameLoad };
 
     explicit FindController(WebPage*);
     virtual ~FindController();
@@ -87,7 +88,7 @@ public:
     void getImageForFindMatch(uint32_t matchIndex, CompletionHandler<void(std::optional<WebCore::ImageBufferParameters>&&, std::optional<WebCore::ShareableBitmapHandle>&&)>&&);
     void selectFindMatch(uint32_t matchIndex);
     void indicateFindMatch(uint32_t matchIndex);
-    void hideFindUI();
+    void hideFindUI(HideFindUIReason = HideFindUIReason::FindDismissed);
     void countStringMatches(const String&, OptionSet<FindOptions>, unsigned maxMatchCount, CompletionHandler<void(uint32_t)>&&);
     uint32_t replaceMatches(const Vector<uint32_t>& matchIndices, const String& replacementText, bool selectionOnly);
 
