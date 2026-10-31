@@ -361,6 +361,11 @@ bool HTMLSelectElement::usesMenuListDeprecated() const
 #endif
 }
 
+bool HTMLSelectElement::supportsPickerPseudoElement() const
+{
+    return !m_multiple && m_size <= 1;
+}
+
 bool HTMLSelectElement::usesBaseAppearancePicker() const
 {
     if (m_multiple || m_size > 1)

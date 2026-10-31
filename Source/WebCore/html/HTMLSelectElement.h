@@ -82,6 +82,7 @@ public:
     WEBCORE_EXPORT unsigned length() const;
 
     unsigned size() const { return m_size; }
+    bool NODELETE supportsPickerPseudoElement() const;
     bool multiple() const { return m_multiple; }
 
     bool NODELETE usesMenuList() const;
