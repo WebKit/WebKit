@@ -7083,6 +7083,7 @@
 		6BE969C91E54D4CF008B7483 /* ResourceLoadStatisticsClassifierCocoa.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ResourceLoadStatisticsClassifierCocoa.h; sourceTree = "<group>"; };
 		6BE969CC1E54E054008B7483 /* ResourceLoadStatisticsClassifier.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ResourceLoadStatisticsClassifier.h; sourceTree = "<group>"; };
 		6C34CFE92ECBCF1C00DB2185 /* RemoteLayerTreeCommitBundle.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RemoteLayerTreeCommitBundle.mm; sourceTree = "<group>"; };
+		6CAF9F04307CAD0E00B15B7B /* FindRequestIdentifier.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FindRequestIdentifier.h; sourceTree = "<group>"; };
 		6C838E393076DC0E0004DEA2 /* FindOverlayPainter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FindOverlayPainter.h; sourceTree = "<group>"; };
 		6C838E3A3076DC170004DEA2 /* FindOverlayPainter.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FindOverlayPainter.cpp; sourceTree = "<group>"; };
 		6CAF9F03307CAC6F00B15B7B /* RemoteLayerTreeFindOverlay.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteLayerTreeFindOverlay.h; sourceTree = "<group>"; };
@@ -16518,6 +16519,7 @@
 				CDCDC99C248FE8DA00A69522 /* EndowmentStateTracker.mm */,
 				56487A8C2EAFAC48009CB259 /* EnhancedSecurityTracking.cpp */,
 				56487A8B2EAFAC48009CB259 /* EnhancedSecurityTracking.h */,
+				6CAF9F04307CAD0E00B15B7B /* FindRequestIdentifier.h */,
 				0250C24E2B5DCAFB00D05C0B /* FindStringCallbackAggregator.cpp */,
 				0250C24F2B5DCB0100D05C0B /* FindStringCallbackAggregator.h */,
 				D6C27CBB2EC2759A00AA941F /* FindTextMatchesCallbackAggregator.cpp */,

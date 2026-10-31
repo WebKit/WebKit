@@ -590,8 +590,14 @@ void RemoteLayerTreeFindOverlay::setRootContentsLayerID(std::optional<PlatformLa
     if (!layerID)
         return;
 
+    // A fade out must not dim a new main frame document.
+    bool rootContentsLayerChanged { m_rootContentsLayerID && *m_rootContentsLayerID != *layerID };
     m_rootContentsLayerID = *layerID;
     m_documentOverlayRootLayerID = documentOverlayRootLayerID;
+    if (rootContentsLayerChanged && !m_isShown && [m_containerLayer animationForKey:fadeAnimationKey]) {
+        [m_containerLayer removeAnimationForKey:fadeAnimationKey];
+        fadeOutDidFinish();
+    }
     if (std::exchange(m_hasPendingShow, false)) {
         show();
         return;
