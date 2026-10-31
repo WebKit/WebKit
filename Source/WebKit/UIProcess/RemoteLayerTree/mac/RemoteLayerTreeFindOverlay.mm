@@ -52,6 +52,7 @@
 #import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
 #import <wtf/CompletionHandler.h>
+#import <wtf/MathExtras.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/PageBlock.h>
 #import <wtf/RunLoop.h>
@@ -612,6 +613,7 @@ void RemoteLayerTreeFindOverlay::reset()
     m_documentOverlayRootLayerID = std::nullopt;
     m_isShown = false;
     m_hasPendingFadeOut = false;
+    m_rootsThatSentMatchRectsSinceHide.clear();
     if (!m_containerLayer)
         return;
 
@@ -619,6 +621,12 @@ void RemoteLayerTreeFindOverlay::reset()
     [m_containerLayer setOpacity:0];
     [m_containerLayer removeFromSuperlayer];
     removeTiles();
+}
+
+void RemoteLayerTreeFindOverlay::matchRectsDidChange(FrameIdentifier rootFrameID)
+{
+    if (!m_isShown)
+        m_rootsThatSentMatchRectsSinceHide.add(rootFrameID);
 }
 
 void RemoteLayerTreeFindOverlay::show()
@@ -636,32 +644,48 @@ void RemoteLayerTreeFindOverlay::show()
     ensureContainerLayer();
     if (RetainPtr rootContentsLayer = this->rootContentsLayer())
         attachContainerLayer(rootContentsLayer.get());
-    animateOpacity(0, 1);
+    animateOpacity(1);
     setNeedsUpdate();
 }
 
 void RemoteLayerTreeFindOverlay::hide()
 {
     m_hasPendingShow = false;
+    m_rootsThatSentMatchRectsSinceHide.clear();
     if (!m_isShown)
         return;
 
     m_isShown = false;
-    animateOpacity(1, 0);
+    animateOpacity(0);
 }
 
-void RemoteLayerTreeFindOverlay::animateOpacity(float from, float to)
+// Start each fade where the timing function gives the current opacity so that the opacity does not jump.
+void RemoteLayerTreeFindOverlay::animateOpacity(float targetOpacity)
 {
-    RetainPtr animation { [CABasicAnimation animationWithKeyPath:@"opacity"] };
-    [animation setFromValue:@(from)];
-    [animation setToValue:@(to)];
-    [animation setDuration:PageOverlay::fadeAnimationDuration().seconds()];
-    [animation setTimingFunction:[CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut]];
-    if (!to)
-        [animation setDelegate:adoptNS([[WKFindOverlayFadeOutDelegate alloc] initWithFindOverlay:*this]).get()];
+    // The timing function is symmetric about its midpoint, so the new fade starts as far along as the running fade has left to go.
+    double progress { 0 };
+    if (RetainPtr runningFade { [m_containerLayer animationForKey:fadeAnimationKey] }) {
+        double elapsed { [m_containerLayer convertTime:CACurrentMediaTime() fromLayer:nil] - [runningFade beginTime] };
+        progress = 1 - std::clamp(elapsed / [runningFade duration], 0., 1.);
+    }
 
-    [m_containerLayer setOpacity:to];
-    m_hasPendingFadeOut = !to;
+    [m_containerLayer setOpacity:targetOpacity];
+    m_hasPendingFadeOut = !targetOpacity;
+    if (progress >= 1) {
+        [m_containerLayer removeAnimationForKey:fadeAnimationKey];
+        if (!targetOpacity)
+            fadeOutDidFinish();
+        return;
+    }
+
+    RetainPtr animation { [CABasicAnimation animationWithKeyPath:@"opacity"] };
+    [animation setFromValue:@(1 - targetOpacity)];
+    [animation setToValue:@(targetOpacity)];
+    [animation setDuration:PageOverlay::fadeAnimationDuration().seconds()];
+    [animation setBeginTime:[m_containerLayer convertTime:CACurrentMediaTime() fromLayer:nil] - progress * PageOverlay::fadeAnimationDuration().seconds()];
+    [animation setTimingFunction:[CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut]];
+    if (!targetOpacity)
+        [animation setDelegate:adoptNS([[WKFindOverlayFadeOutDelegate alloc] initWithFindOverlay:*this]).get()];
     [m_containerLayer addAnimation:animation.get() forKey:fadeAnimationKey];
 }
 
@@ -680,6 +704,14 @@ void RemoteLayerTreeFindOverlay::fadeOutDidFinish()
     [m_containerLayer removeFromSuperlayer];
     removeTiles();
     updateDimLayers();
+
+    // A busy process may not have handled the request that hid the overlay, so clear the rects stored before that request.
+    RefPtr page { m_drawingArea->page() };
+    for (RefPtr frame = page ? page->mainFrame() : nullptr; frame; frame = frame->traverseNext().frame) {
+        if (!m_rootsThatSentMatchRectsSinceHide.contains(frame->frameID()))
+            frame->clearFindOverlayData();
+    }
+    m_rootsThatSentMatchRectsSinceHide.clear();
 }
 
 void RemoteLayerTreeFindOverlay::setNeedsUpdate()

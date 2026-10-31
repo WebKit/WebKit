@@ -230,24 +230,27 @@ void RemoteLayerTreeDrawingAreaProxyMac::layoutBannerLayers(const RemoteLayerTre
     }
 }
 
-static void storeFindOverlayData(IPC::Connection& connection, WebPageProxy& page, const RemoteLayerTreeTransaction::FindOverlayData& data, std::optional<FrameIdentifier> rootFrameID)
+static RefPtr<WebFrameProxy> storeFindOverlayData(IPC::Connection& connection, WebPageProxy& page, const RemoteLayerTreeTransaction::FindOverlayData& data, std::optional<FrameIdentifier> rootFrameID)
 {
     RefPtr rootFrame { WebFrameProxy::webFrame(rootFrameID) };
     if (!rootFrame || rootFrame->page() != &page || !rootFrame->process().hasConnection(connection))
-        return;
+        return nullptr;
 
     Vector<FloatRect> matchRects { data.matchRects };
     matchRects.removeAllMatching([](auto& rect) {
         return !std::isfinite(rect.x()) || !std::isfinite(rect.y()) || !std::isfinite(rect.width()) || !std::isfinite(rect.height());
     });
     rootFrame->setFindOverlayData(data.rootContentsLayerID, WTF::move(matchRects));
+    return rootFrame;
 }
 
 void RemoteLayerTreeDrawingAreaProxyMac::didCommitLayerTree(IPC::Connection& connection, const RemoteLayerTreeTransaction& transaction, const RemoteScrollingCoordinatorTransaction& scrollingTransaction, const std::optional<MainFrameData>& mainFrameData, const TransactionID& transactionID)
 {
     RefPtr page { this->page() };
-    if (page && transaction.findOverlayData())
-        storeFindOverlayData(connection, *page, *transaction.findOverlayData(), scrollingTransaction.rootFrameIdentifier());
+    if (page && transaction.findOverlayData()) {
+        if (RefPtr rootFrame { storeFindOverlayData(connection, *page, *transaction.findOverlayData(), scrollingTransaction.rootFrameIdentifier()) })
+            m_findOverlay->matchRectsDidChange(rootFrame->frameID());
+    }
     m_findOverlay->setNeedsUpdate();
 
     if (!mainFrameData)
