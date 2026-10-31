@@ -28,10 +28,12 @@
 #if PLATFORM(MAC)
 
 #include <WebCore/FloatRect.h>
+#include <WebCore/FrameIdentifier.h>
 #include <WebCore/IntPoint.h>
 #include <WebCore/PlatformLayerIdentifier.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/CompletionHandler.h>
+#include <wtf/HashSet.h>
 #include <wtf/Markable.h>
 #include <wtf/MonotonicObjectIdentifier.h>
 #include <wtf/ObjectIdentifier.h>
@@ -69,6 +71,7 @@ public:
 
     void setRootContentsLayerID(std::optional<WebCore::PlatformLayerIdentifier>, std::optional<WebCore::PlatformLayerIdentifier> documentOverlayRootLayerID);
     void reset();
+    void matchRectsDidChange(WebCore::FrameIdentifier rootFrameID);
 
     void show();
     void hide();
@@ -100,7 +103,7 @@ private:
     void didPaintDimmingSurface(std::unique_ptr<FindOverlaySurface>&&);
     bool containerLayerIsInUse() const;
     void attachContainerLayer(CALayer *rootContentsLayer);
-    void animateOpacity(float from, float to);
+    void animateOpacity(float targetOpacity);
     void fadeOutDidFinish();
     void addPreCommitHandler();
     void update();
@@ -145,6 +148,7 @@ private:
     Statistics m_statistics;
     mutable uint64_t m_layerQueriesUnderLock { 0 };
     Vector<CompletionHandler<void(Statistics&&)>> m_statisticsCompletionHandlers;
+    HashSet<WebCore::FrameIdentifier> m_rootsThatSentMatchRectsSinceHide;
     bool m_isShown { false };
     bool m_hasPendingShow { false };
     bool m_hasPendingFadeOut { false };
