@@ -1475,6 +1475,9 @@ void WebPage::frameGeometryChangedInAnotherProcess(Vector<FrameGeometryUpdate>&&
 #if ENABLE(PDF_HUD)
     updatePDFHUDLocationsAfterRemoteFrameGeometryChange();
 #endif
+#if PLATFORM(MAC)
+    findController().frameGeometryChangedInAnotherProcess();
+#endif
 }
 
 void WebPage::allFrameTreeSyncDataChangedInAnotherProcess(FrameIdentifier frameID, Ref<WebCore::FrameTreeSyncData>&& data)
@@ -5970,6 +5973,7 @@ void WebPage::updateRendering()
 
 #if PLATFORM(MAC)
     findController().updateMatchRectsIfNeeded();
+    findController().hideFindIndicatorIfStale();
 #endif
 
 #if PLATFORM(IOS_FAMILY)

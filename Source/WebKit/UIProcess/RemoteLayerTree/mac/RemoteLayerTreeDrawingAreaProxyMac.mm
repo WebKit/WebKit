@@ -1375,6 +1375,11 @@ void RemoteLayerTreeDrawingAreaProxyMac::didHideContentUntilUpdate()
     m_findOverlay->visibilityDidChange();
 }
 
+bool RemoteLayerTreeDrawingAreaProxyMac::usesUIProcessFindOverlay() const
+{
+    return m_findOverlay->hasRootContentsLayerID();
+}
+
 void RemoteLayerTreeDrawingAreaProxyMac::showFindOverlay()
 {
     m_findOverlay->show();

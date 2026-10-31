@@ -74,7 +74,7 @@ unsigned textMatchMarkerCountInFrame(TestWKWebView *webView, WKFrameInfo *frame)
         "})()" inFrame:frame] unsignedIntValue];
 }
 
-static CGRect installedTextIndicatorRect(TestWKWebView *webView)
+CGRect installedTextIndicatorRect(TestWKWebView *webView)
 {
     CGRect result = CGRectNull;
     findTextIndicatorRect(webView.layer, webView.layer, NSClassFromString(@"WebTextIndicatorLayer"), result);

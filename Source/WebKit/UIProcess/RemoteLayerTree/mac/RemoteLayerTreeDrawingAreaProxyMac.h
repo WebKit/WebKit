@@ -154,6 +154,7 @@ private:
     void viewIsBecomingInvisible() final;
     void didHideContentUntilUpdate() final;
 
+    bool usesUIProcessFindOverlay() const final;
     void showFindOverlay() final;
     void hideFindOverlay() final;
     void clearFindOverlayMatchRectsInProcess(WebCore::ProcessIdentifier) final;

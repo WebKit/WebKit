@@ -2012,6 +2012,11 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
     return textIndicator->textBoundingRectInRootViewCoordinates();
 }
 
+- (void)_setTextIndicatorFadeSuspendedForTesting:(BOOL)suspended
+{
+    _page->setTextIndicatorFadeSuspendedForTesting(suspended);
+}
+
 #if ENABLE(HORIZONTAL_BANNER_VIEW_OVERLAYS)
 - (void)_enableColorExtensionBehaviorForHorizontalBannerViewOverlaysForTesting
 {
