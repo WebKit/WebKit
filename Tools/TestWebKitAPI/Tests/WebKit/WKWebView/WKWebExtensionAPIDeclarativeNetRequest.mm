@@ -1364,6 +1364,175 @@ TEST(WKWebExtensionAPIDeclarativeNetRequest, LastDeclaredRedirectWinsAmongEqualP
     [manager run];
 }
 
+static NSDictionary *queryTransformRedirectRule(NSInteger ruleID, NSString *urlFilter, NSArray<NSString *> *removeParams)
+{
+    return @{
+        @"id": @(ruleID),
+        @"priority": @1,
+
+        @"action": @{
+            @"type": @"redirect",
+            @"redirect": @{
+                @"transform": @{
+                    @"queryTransform": @{
+                        @"removeParams": removeParams
+                    }
+                }
+            }
+        },
+
+        @"condition": @{
+            @"urlFilter": urlFilter,
+            @"resourceTypes": @[ @"main_frame" ]
+        }
+    };
+}
+
+static void runEqualPriorityRedirectComposition(NSArray<NSDictionary *> *rules, NSString *requestQuery, NSString *expectedQuery, NSString *unexpectedQuery = @"?unexpected")
+{
+    auto *correctPageScript = Util::constructScript(@[
+        @"<script>",
+        @"  browser.test.notifyPass()",
+        @"</script>"
+    ]);
+
+    auto *incorrectPageScript = Util::constructScript(@[
+        @"<script>",
+        @"  browser.test.notifyFail('Equal-priority redirects did not produce the expected URL: ' + location.search)",
+        @"</script>"
+    ]);
+
+    String expectedPath { [@"/" stringByAppendingString:expectedQuery] };
+    String requestPath { [@"/" stringByAppendingString:requestQuery] };
+    String unexpectedPath { [@"/" stringByAppendingString:unexpectedQuery] };
+
+    TestWebKitAPI::HTTPServer server({
+        { expectedPath, { { { "Content-Type"_s, "text/html"_s } }, correctPageScript } },
+        { requestPath, { { { "Content-Type"_s, "text/html"_s } }, incorrectPageScript } },
+        { unexpectedPath, { { { "Content-Type"_s, "text/html"_s } }, incorrectPageScript } },
+    }, TestWebKitAPI::HTTPServer::Protocol::Http);
+
+    auto *urlRequest = server.requestWithLocalhost(requestPath);
+
+    auto *manifest = @{
+        @"manifest_version": @3,
+
+        @"name": @"Test",
+        @"description": @"Test",
+        @"version": @"1",
+
+        @"background": @{ @"scripts": @[ @"background.js" ], @"type": @"module", @"persistent": @NO },
+
+        @"permissions": @[ @"declarativeNetRequestWithHostAccess" ],
+        @"host_permissions": @[ @"*://localhost/*" ],
+
+        @"declarative_net_request": @{
+            @"rule_resources": @[ @{
+                @"id": @"redirectRule",
+                @"enabled": @YES,
+                @"path": @"rules.json"
+            } ]
+        }
+    };
+
+    auto *backgroundScript = Util::constructScript(@[
+        @"browser.test.sendMessage('Load Tab')"
+    ]);
+
+    auto *resources = @{
+        @"background.js": backgroundScript,
+        @"rules.json": rules
+    };
+
+    auto manager = Util::loadExtension(manifest, resources);
+
+    [manager.get().context setPermissionStatus:WKWebExtensionContextPermissionStatusGrantedExplicitly forURL:urlRequest.URL];
+
+    [manager runUntilTestMessage:@"Load Tab"];
+
+    [manager.get().defaultTab.webView loadRequest:urlRequest];
+
+    [manager run];
+}
+
+TEST(WKWebExtensionAPIDeclarativeNetRequest, EqualPriorityQueryTransformRedirectsCompose)
+{
+    auto *rules = @[
+        queryTransformRedirectRule(1, @"localhost", @[ @"utm_source" ]),
+        queryTransformRedirectRule(2, @"from=", @[ @"from" ])
+    ];
+
+    runEqualPriorityRedirectComposition(rules, @"?utm_source=em&from=glia&id=1", @"?id=1");
+}
+
+TEST(WKWebExtensionAPIDeclarativeNetRequest, NoOpQueryTransformRedirectDoesNotSuppressEqualPriorityRedirect)
+{
+    auto *rules = @[
+        queryTransformRedirectRule(1, @"localhost", @[ @"utm_source" ]),
+        queryTransformRedirectRule(2, @"af_xp=", @[ @"c", @"pid" ])
+    ];
+
+    runEqualPriorityRedirectComposition(rules, @"?utm_source=em&af_xp=1&id=1", @"?af_xp=1&id=1");
+}
+
+TEST(WKWebExtensionAPIDeclarativeNetRequest, EqualPriorityRegexSubstitutionRedirectDoesNotComposeWithQueryTransform)
+{
+    auto *regexSubstitutionRule = @{
+        @"id": @2,
+        @"priority": @1,
+
+        @"action": @{
+            @"type": @"redirect",
+            @"redirect": @{
+                @"regexSubstitution": @"\\1"
+            }
+        },
+
+        @"condition": @{
+            @"regexFilter": @"^(.*)&debug=1$",
+            @"resourceTypes": @[ @"main_frame" ]
+        }
+    };
+
+    auto *rules = @[
+        queryTransformRedirectRule(1, @"localhost", @[ @"utm_source" ]),
+        regexSubstitutionRule
+    ];
+
+    runEqualPriorityRedirectComposition(rules, @"?utm_source=em&id=1&debug=1", @"?utm_source=em&id=1", @"?id=1");
+}
+
+TEST(WKWebExtensionAPIDeclarativeNetRequest, EqualPriorityAddOrReplaceParamsRedirectDoesNotComposeWithRemoveParams)
+{
+    auto *addParamsRule = @{
+        @"id": @2,
+        @"priority": @1,
+
+        @"action": @{
+            @"type": @"redirect",
+            @"redirect": @{
+                @"transform": @{
+                    @"queryTransform": @{
+                        @"addOrReplaceParams": @[ @{ @"key": @"ref", @"value": @"feed" } ]
+                    }
+                }
+            }
+        },
+
+        @"condition": @{
+            @"urlFilter": @"localhost",
+            @"resourceTypes": @[ @"main_frame" ]
+        }
+    };
+
+    auto *rules = @[
+        queryTransformRedirectRule(1, @"localhost", @[ @"utm_source" ]),
+        addParamsRule
+    ];
+
+    runEqualPriorityRedirectComposition(rules, @"?utm_source=em&id=1", @"?utm_source=em&id=1&ref=feed", @"?id=1&ref=feed");
+}
+
 TEST(WKWebExtensionAPIDeclarativeNetRequest, RedirectRuleWithoutHostAccessPermission)
 {
     auto *pageScript = Util::constructScript(@[
@@ -4079,6 +4248,7 @@ TEST(WKWebExtensionAPIDeclarativeNetRequest, RuleConversionWithRedirect)
         NSDictionary *correctRuleConversion = @{
             @"action": @{
                 @"type": @"redirect",
+                @"priority": @1,
                 @"redirect": expectedRedirect,
             },
             @"trigger": @{
