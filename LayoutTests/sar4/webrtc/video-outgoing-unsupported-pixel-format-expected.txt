@@ -1,0 +1,3 @@
+PASS 8-bit VP9: the peer received the encoded picture
+PASS 10-bit VP9: the peer received no uninitialized memory
+

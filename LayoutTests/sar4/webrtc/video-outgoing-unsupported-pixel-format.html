@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Outgoing WebRTC video must not send GPU process frames whose pixel format libwebrtc cannot convert</title>
+</head>
+<body>
+<pre id="log"></pre>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const log = message => document.getElementById("log").textContent += message + "\n";
+
+const width = 320;
+const height = 240;
+const luma = 0x80;
+
+// A 10-bit VP9 profile 2 stream is decoded by the GPU process, so the page gets a
+// RemoteVideoFrameProxy whose pixel format ('x420') -[RTCCVPixelBuffer toI420] cannot convert. An
+// 8-bit stream goes through the very same path with a pixel format that it can convert, and must
+// keep working.
+const tenBitCodec = "vp09.02.10.10.01.09.16.09.00";
+const eightBitCodec = "vp09.00.10.08";
+
+const workerScript = `
+const width = ${width};
+const height = ${height};
+
+// The most frequent byte of the luma plane. A picture encoded from a flat 0x80 source decodes back
+// to (almost) 0x80 everywhere, while an I420 buffer that was allocated but never written is made of
+// whatever the allocator left behind.
+function mostFrequentByte(bytes)
+{
+    const histogram = new Uint32Array(256);
+    for (const byte of bytes)
+        ++histogram[byte];
+    let result = 0;
+    for (let i = 1; i < 256; ++i) {
+        if (histogram[i] > histogram[result])
+            result = i;
+    }
+    return result;
+}
+
+let decodeTimer;
+
+async function produce(codec)
+{
+    const chunks = [];
+    const encoder = new VideoEncoder({ output: chunk => chunks.push(chunk), error: error => postMessage({ error: "encoder: " + error }) });
+    encoder.configure({ codec, width, height, bitrate: 2000000 });
+    const source = new VideoFrame(new Uint8Array(width * height * 3 / 2).fill(${luma}), { format: "NV12", codedWidth: width, codedHeight: height, timestamp: 0 });
+    encoder.encode(source, { keyFrame: true });
+    source.close();
+    await encoder.flush();
+    encoder.close();
+    const keyFrame = new Uint8Array(chunks[0].byteLength);
+    chunks[0].copyTo(keyFrame);
+
+    const generator = new VideoTrackGenerator();
+    const writer = generator.writable.getWriter();
+    const decoder = new VideoDecoder({
+        output: async frame => { await writer.write(frame); frame.close(); },
+        error: error => postMessage({ error: "decoder: " + error })
+    });
+    decoder.configure({ codec, codedWidth: width, codedHeight: height });
+
+    let timestamp = 0;
+    decodeTimer = setInterval(() => {
+        if (decoder.decodeQueueSize < 4)
+            decoder.decode(new EncodedVideoChunk({ type: "key", timestamp: timestamp += 33333, data: keyFrame }));
+    }, 33);
+
+    postMessage({ track: generator.track }, [generator.track]);
+}
+
+async function consume(track, count, timeout)
+{
+    const reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
+    const timer = setTimeout(() => reader.cancel().catch(() => { }), timeout);
+    const samples = [];
+    while (samples.length < count) {
+        let frame;
+        try {
+            frame = (await reader.read()).value;
+        } catch (error) {
+            break;
+        }
+        if (!frame)
+            break;
+        const planes = new Uint8Array(frame.allocationSize());
+        await frame.copyTo(planes);
+        frame.close();
+        samples.push(mostFrequentByte(planes.subarray(0, width * height)));
+    }
+    clearTimeout(timer);
+    clearInterval(decodeTimer);
+    postMessage({ samples });
+}
+
+onmessage = event => {
+    if (event.data.command === "produce")
+        produce(event.data.codec);
+    else
+        consume(event.data.track, event.data.count, event.data.timeout);
+};
+`;
+
+const workerURL = URL.createObjectURL(new Blob([workerScript], { type: "text/javascript" }));
+
+function nextMessage(worker, key)
+{
+    return new Promise((resolve, reject) => {
+        worker.onmessage = event => {
+            if (event.data.error)
+                reject(new Error(event.data.error));
+            else if (key in event.data)
+                resolve(event.data[key]);
+        };
+    });
+}
+
+async function collectReceivedFrames(codec, count, timeout)
+{
+    const worker = new Worker(workerURL);
+    const sourceTrackPromise = nextMessage(worker, "track");
+    worker.postMessage({ command: "produce", codec });
+    const sourceTrack = await sourceTrackPromise;
+
+    const sender = new RTCPeerConnection();
+    const receiver = new RTCPeerConnection();
+    sender.onicecandidate = event => event.candidate && receiver.addIceCandidate(event.candidate);
+    receiver.onicecandidate = event => event.candidate && sender.addIceCandidate(event.candidate);
+    const receivedTrackPromise = new Promise(resolve => receiver.ontrack = event => resolve(event.track));
+
+    sender.addTrack(sourceTrack);
+    // VP8 keeps the encoder in process (libvpx), which is what consumes the converted I420 buffer.
+    sender.getTransceivers()[0].setCodecPreferences(RTCRtpSender.getCapabilities("video").codecs.filter(codec => codec.mimeType === "video/VP8"));
+    await sender.setLocalDescription();
+    await receiver.setRemoteDescription(sender.localDescription);
+    await receiver.setLocalDescription();
+    await sender.setRemoteDescription(receiver.localDescription);
+
+    const receivedTrack = await receivedTrackPromise;
+    const samplesPromise = nextMessage(worker, "samples");
+    worker.postMessage({ command: "consume", track: receivedTrack, count, timeout }, [receivedTrack]);
+    const samples = await samplesPromise;
+
+    sender.close();
+    receiver.close();
+    worker.terminate();
+    return samples;
+}
+
+const isEncodedPicture = sample => Math.abs(sample - luma) <= 8;
+
+async function test()
+{
+    // A format libwebrtc can convert must still reach the peer, and must carry the picture.
+    const supported = await collectReceivedFrames(eightBitCodec, 3, 10000);
+    if (supported.length && supported.every(isEncodedPicture))
+        log("PASS 8-bit VP9: the peer received the encoded picture");
+    else
+        log("FAIL 8-bit VP9: the peer received " + supported.length + " frames: " + supported.map(sample => "0x" + sample.toString(16)));
+
+    // A format it cannot convert must be dropped instead of sent as an uninitialized I420 buffer.
+    const unsupported = await collectReceivedFrames(tenBitCodec, 3, 6000);
+    if (unsupported.every(isEncodedPicture))
+        log("PASS 10-bit VP9: the peer received no uninitialized memory");
+    else
+        log("FAIL 10-bit VP9: the peer received uninitialized memory: " + unsupported.map(sample => "0x" + sample.toString(16)));
+}
+
+test().catch(error => log("FAIL " + error)).then(() => {
+    if (window.testRunner)
+        testRunner.notifyDone();
+});
+</script>
+</body>
+</html>

@@ -48,6 +48,16 @@ ALLOW_UNUSED_PARAMETERS_END
 
 namespace WebCore {
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+// FIXME: We should use a pixel conformer for other pixel formats and kCVPixelFormatType_32BGRA.
+static bool isPixelFormatSupportedByLibWebRTC(uint32_t pixelFormat)
+{
+    return pixelFormat == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        || pixelFormat == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+        || pixelFormat == kCVPixelFormatType_32BGRA;
+}
+#endif
+
 Ref<RealtimeOutgoingVideoSource> RealtimeOutgoingVideoSource::create(Ref<MediaStreamTrackPrivate>&& videoSource)
 {
     return RealtimeOutgoingVideoSourceCocoa::create(WTF::move(videoSource));
@@ -99,6 +109,10 @@ void RealtimeOutgoingVideoSourceCocoa::videoFrameAvailable(VideoFrame& videoFram
     bool isApplyingRotation = m_isApplyingRotation && m_currentRotation != webrtc::kVideoRotation_0;
     if (!isApplyingRotation) {
         if (videoFrame.isRemoteProxy()) {
+#ifndef RC_REMOVE_SEC_ACCEL_4
+            if (!isPixelFormatSupportedByLibWebRTC(videoFrame.pixelFormat()))
+                return;
+#endif
             Ref remoteVideoFrame { videoFrame };
             auto size = videoFrame.presentationSize();
             sendFrame(webrtc::toWebRTCVideoFrameBuffer(&remoteVideoFrame.leakRef(),
@@ -123,11 +137,8 @@ void RealtimeOutgoingVideoSourceCocoa::videoFrameAvailable(VideoFrame& videoFram
     ASSERT(pixelFormat == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange || pixelFormat == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange || pixelFormat == kCVPixelFormatType_32BGRA);
 #endif
 #else
-    auto pixelFormat = videoFrame.pixelFormat();
-    if (pixelFormat != kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange && pixelFormat != kCVPixelFormatType_420YpCbCr8BiPlanarFullRange && pixelFormat != kCVPixelFormatType_32BGRA) {
-        // FIXME: We should use a pixel conformer for other pixel formats and kCVPixelFormatType_32BGRA.
+    if (!isPixelFormatSupportedByLibWebRTC(videoFrame.pixelFormat()))
         return;
-    }
 #endif
 
     RefPtr<VideoFrame> rotatedVideoFrame;
