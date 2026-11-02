@@ -47,7 +47,6 @@ set(webrtc_SOURCES
     Source/third_party/abseil-cpp/absl/base/internal/cpu_detect.cc
     Source/third_party/abseil-cpp/absl/base/internal/cycleclock.cc
     Source/third_party/abseil-cpp/absl/base/internal/exception_safety_testing.cc
-    Source/third_party/abseil-cpp/absl/base/internal/hardening.cc
     Source/third_party/abseil-cpp/absl/base/internal/low_level_alloc.cc
     Source/third_party/abseil-cpp/absl/base/internal/raw_logging.cc
     Source/third_party/abseil-cpp/absl/base/internal/scoped_set_env.cc
@@ -378,7 +377,6 @@ list(APPEND webrtc_SOURCES
     Source/webrtc/call/flexfec_receive_stream.cc
     Source/webrtc/call/flexfec_receive_stream_impl.cc
     Source/webrtc/call/payload_type_picker.cc
-    Source/webrtc/call/receive_time_calculator.cc
     Source/webrtc/call/rtp_bitrate_configurator.cc
     Source/webrtc/call/rtp_config.cc
     Source/webrtc/call/rtp_demuxer.cc
@@ -522,7 +520,6 @@ list(APPEND webrtc_SOURCES
     Source/webrtc/media/base/sdp_video_format_utils.cc
     Source/webrtc/media/base/stream_params.cc
     Source/webrtc/media/base/turn_utils.cc
-    Source/webrtc/media/base/video_source_base.cc
     Source/webrtc/media/engine/adm_helpers.cc
     Source/webrtc/media/engine/fake_video_codec_factory.cc
     Source/webrtc/media/engine/fake_webrtc_video_engine.cc
@@ -946,7 +943,6 @@ list(APPEND webrtc_SOURCES
     Source/webrtc/modules/third_party/g711/g711.c
     Source/webrtc/modules/third_party/g722/g722_decode.c
     Source/webrtc/modules/third_party/g722/g722_encode.c
-    Source/webrtc/modules/third_party/portaudio/pa_ringbuffer.c
     Source/webrtc/modules/video_capture/device_info_impl.cc
     Source/webrtc/modules/video_capture/video_capture_factory.cc
     Source/webrtc/modules/video_capture/video_capture_factory_null.cc
@@ -1127,9 +1123,12 @@ list(APPEND webrtc_SOURCES
     Source/webrtc/pc/data_channel_controller.cc
     Source/webrtc/pc/data_channel_utils.cc
     Source/webrtc/pc/datagram_connection_internal.cc
+    Source/webrtc/pc/dtls_packet_processor.cc
     Source/webrtc/pc/dtls_srtp_transport.cc
     Source/webrtc/pc/dtls_transport.cc
     Source/webrtc/pc/dtmf_sender.cc
+    Source/webrtc/pc/encoded_audio_frame_injector.cc
+    Source/webrtc/pc/encoded_video_frame_injector.cc
     Source/webrtc/pc/ice_server_parsing.cc
     Source/webrtc/pc/ice_transport.cc
     Source/webrtc/pc/jitter_buffer_delay.cc
@@ -1196,6 +1195,7 @@ list(APPEND webrtc_SOURCES
     Source/webrtc/rtc_base/byte_buffer.cc
     Source/webrtc/rtc_base/callback_list.cc
     Source/webrtc/rtc_base/checks.cc
+    Source/webrtc/rtc_base/clock_aligner.cc
     Source/webrtc/rtc_base/containers/flat_tree.cc
     Source/webrtc/rtc_base/copy_on_write_buffer.cc
     Source/webrtc/rtc_base/cpu_info.cc
@@ -1218,7 +1218,6 @@ list(APPEND webrtc_SOURCES
     Source/webrtc/rtc_base/experiments/keyframe_interval_settings.cc
     Source/webrtc/rtc_base/experiments/min_video_bitrate_experiment.cc
     Source/webrtc/rtc_base/experiments/normalize_simulcast_size_experiment.cc
-    Source/webrtc/rtc_base/experiments/psnr_experiment.cc
     Source/webrtc/rtc_base/experiments/quality_scaler_settings.cc
     Source/webrtc/rtc_base/experiments/quality_scaling_experiment.cc
     Source/webrtc/rtc_base/experiments/rate_control_settings.cc
@@ -1782,6 +1781,7 @@ list(APPEND webrtc_SOURCES
     Source/third_party/boringssl/src/crypto/evp/evp_asn1.cc
     Source/third_party/boringssl/src/crypto/evp/evp.cc
     Source/third_party/boringssl/src/crypto/evp/evp_ctx.cc
+    Source/third_party/boringssl/src/crypto/evp/evp_kem.cc
     Source/third_party/boringssl/src/crypto/evp/pbkdf.cc
     Source/third_party/boringssl/src/crypto/evp/print.cc
     Source/third_party/boringssl/src/crypto/evp/p_dh.cc
@@ -1793,6 +1793,7 @@ list(APPEND webrtc_SOURCES
     Source/third_party/boringssl/src/crypto/evp/p_mlkem.cc
     Source/third_party/boringssl/src/crypto/evp/p_rsa.cc
     Source/third_party/boringssl/src/crypto/evp/p_x25519.cc
+    Source/third_party/boringssl/src/crypto/evp/p_xwing.cc
     Source/third_party/boringssl/src/crypto/evp/scrypt.cc
     Source/third_party/boringssl/src/crypto/evp/sign.cc
     Source/third_party/boringssl/src/crypto/ex_data.cc
@@ -1801,7 +1802,6 @@ list(APPEND webrtc_SOURCES
     Source/third_party/boringssl/src/crypto/fuzzer_mode.cc
     Source/third_party/boringssl/src/crypto/hpke/hpke.cc
     Source/third_party/boringssl/src/crypto/hrss/hrss.cc
-    Source/third_party/boringssl/src/crypto/kyber/kyber.cc
     Source/third_party/boringssl/src/crypto/lhash/lhash.cc
     Source/third_party/boringssl/src/crypto/md4/md4.cc
     Source/third_party/boringssl/src/crypto/md5/md5.cc
@@ -1902,6 +1902,7 @@ list(APPEND webrtc_SOURCES
     Source/third_party/boringssl/src/crypto/x509/x509_def.cc
     Source/third_party/boringssl/src/crypto/x509/x509_ext.cc
     Source/third_party/boringssl/src/crypto/x509/x509_lu.cc
+    Source/third_party/boringssl/src/crypto/x509/x509_mtc.cc
     Source/third_party/boringssl/src/crypto/x509/x509name.cc
     Source/third_party/boringssl/src/crypto/x509/x509_obj.cc
     Source/third_party/boringssl/src/crypto/x509/x509_req.cc
@@ -2331,8 +2332,6 @@ if (APPLE)
         )
     endif ()
     list(APPEND webrtc_SOURCES
-        Source/webrtc/modules/third_party/portaudio/pa_ringbuffer.c
-
         Source/webrtc/rtc_base/system/gcd_helpers.m
         Source/webrtc/rtc_base/task_queue_gcd.cc
 
@@ -3348,6 +3347,7 @@ if (WTF_CPU_X86_64)
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/avg_intrin_sse2.c
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/avg_pred_avx2.c
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/avg_pred_sse2.c
+        Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/deblock_sse2.c
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/fwd_txfm_sse2.c
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/highbd_convolve_avx2.c
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/highbd_idct16x16_add_sse2.c
@@ -3373,7 +3373,6 @@ if (WTF_CPU_X86_64)
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/loopfilter_avx2.c
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/loopfilter_avx2.c
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/loopfilter_sse2.c
-        Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/post_proc_sse2.c
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/quantize_avx.c
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/quantize_avx2.c
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/quantize_avx2.c
@@ -3418,7 +3417,6 @@ if (WTF_CPU_X86_64)
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/add_noise_sse2.asm
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/avg_ssse3_x86_64.asm
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/bitdepth_conversion_sse2.asm
-        Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/deblock_sse2.asm
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/fwd_txfm_ssse3_x86_64.asm
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/highbd_intrapred_sse2.asm
         Source/third_party/libvpx/source/libvpx/vpx_dsp/x86/highbd_sad4d_sse2.asm
