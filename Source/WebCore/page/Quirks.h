@@ -324,6 +324,7 @@ public:
     bool needsInstagramResizingReelsQuirk(const Element&, const Style::ComputedStyle& elementStyle, const Style::ComputedStyle& parentStyle) const;
 
     bool needsWebKitMediaTextTrackDisplayQuirk() const;
+    bool needsMarginTrimInlineSupportsQuirk() const;
 
     bool NODELETE shouldSupportHoverMediaQueries() const;
 

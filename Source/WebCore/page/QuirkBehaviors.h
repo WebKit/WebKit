@@ -202,6 +202,7 @@ enum class QuirkBehaviorID {
     NeedsCanPlayAfterSeekedQuirk,
     NeedsChromeMediaControlsPseudoElementQuirk,
     NeedsCNNCaptionQuirk,
+    NeedsMarginTrimInlineSupportsQuirk,
     NeedsLimitedMatroskaSupportQuirk,
     NeedsLogoutCookieCleanupQuirk,
     NeedsAmazonDesignMenuViewportUnitQuirk,
@@ -403,6 +404,7 @@ inline constexpr QuirkBehavior needsBoxAnnotationQuirk { WebCore::QuirkBehaviorI
 inline constexpr QuirkBehavior needsCanPlayAfterSeekedQuirk { WebCore::QuirkBehaviorID::NeedsCanPlayAfterSeekedQuirk, BuildCondition::always };
 inline constexpr QuirkBehavior needsChromeMediaControlsPseudoElementQuirk { WebCore::QuirkBehaviorID::NeedsChromeMediaControlsPseudoElementQuirk, BuildCondition::always };
 inline constexpr QuirkBehavior needsCNNCaptionQuirk { WebCore::QuirkBehaviorID::NeedsCNNCaptionQuirk, BuildCondition::cocoa };
+inline constexpr QuirkBehavior needsMarginTrimInlineSupportsQuirk { WebCore::QuirkBehaviorID::NeedsMarginTrimInlineSupportsQuirk, BuildCondition::always };
 inline constexpr QuirkBehavior needsLimitedMatroskaSupportQuirk { WebCore::QuirkBehaviorID::NeedsLimitedMatroskaSupportQuirk, BuildCondition::mediaRecorder && BuildCondition::cocoaWebMPlayer };
 inline constexpr QuirkBehavior needsLogoutCookieCleanupQuirk { WebCore::QuirkBehaviorID::NeedsLogoutCookieCleanupQuirk, BuildCondition::always };
 inline constexpr QuirkBehavior needsAmazonDesignMenuViewportUnitQuirk { WebCore::QuirkBehaviorID::NeedsAmazonDesignMenuViewportUnitQuirk, BuildCondition::iOSFamily };

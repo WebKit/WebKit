@@ -2542,6 +2542,14 @@ bool Quirks::needsWebKitMediaTextTrackDisplayQuirk() const
     return m_quirksData.isBehaviorEnabled(QuirkBehaviors::needsWebKitMediaTextTrackDisplayQuirk);
 }
 
+// chatgpt.com rdar://189766320
+bool Quirks::needsMarginTrimInlineSupportsQuirk() const
+{
+    QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(false);
+
+    return m_quirksData.isBehaviorEnabled(QuirkBehaviors::needsMarginTrimInlineSupportsQuirk);
+}
+
 // rdar://138806698
 bool Quirks::shouldSupportHoverMediaQueries() const
 {

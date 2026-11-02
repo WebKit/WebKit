@@ -236,6 +236,10 @@ static constexpr Quirk fullTable[] = {
         .behaviors = { shouldOmitTouchEventDOMAttributesForDesktopWebsiteQuirk },
         .isAvailable = touchEvents },
 
+    // chatgpt.com rdar://189766320
+    { .match = URLMatch::domain("chatgpt.com"_s),
+        .behaviors = { needsMarginTrimInlineSupportsQuirk } },
+
     { .match = URLMatch::domain("chess.com"_s).when(smallScreen()),
         .behaviors = { shouldEnterNativeFullscreenWhenCallingElementRequestFullscreen },
         .isAvailable = iOS },

@@ -90,6 +90,7 @@ struct CSSParserContext {
     bool cssFontSynthesisStyleObliqueOnlyEnabled : 1 { false };
     bool cssInternalAutoBaseParsingEnabled : 1 { false };
     bool webkitMediaTextTrackDisplayQuirkEnabled : 1 { false };
+    bool marginTrimInlineSupportsQuirkEnabled : 1 { false };
     bool cssMathDepthEnabled : 1 { false };
     bool openPseudoClassEnabled : 1 { false };
     bool cssAttrSubstitutionFunctionEnabled : 1 { false };
