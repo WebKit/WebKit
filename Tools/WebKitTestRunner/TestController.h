@@ -533,6 +533,9 @@ public:
 #if PLATFORM(MAC)
     // Client accessibility testing support
     void initializeWebProcessAccessibility();
+    void setAXAuthenticationDeniedForTesting(bool);
+    void resetAXAuthenticationModeForTesting();
+    void terminateWebContentProcessesIfAXAuthenticationWasDenied();
 #endif
 
 #if !PLATFORM(COCOA)
@@ -975,6 +978,7 @@ private:
     // Client accessibility testing support
     std::atomic<uint64_t> m_nextAXElementToken { 1 };
     HashMap<uint64_t, RetainPtr<CFTypeRef>> m_axElementTokens;
+    bool m_didDenyAXAuthenticationForTesting { false };
 #endif
 
 #if ENABLE(WPE_PLATFORM)

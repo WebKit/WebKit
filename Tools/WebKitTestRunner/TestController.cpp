@@ -1511,6 +1511,10 @@ bool TestController::resetStateToConsistentValues(const TestOptions& options, Re
 
     m_globalPrivacyControlEnabled = std::nullopt;
 
+#if PLATFORM(MAC)
+    resetAXAuthenticationModeForTesting();
+#endif
+
     for (auto& auxiliaryWebView : std::exchange(m_auxiliaryWebViews, { }))
         WKPageClose(auxiliaryWebView->page());
 
