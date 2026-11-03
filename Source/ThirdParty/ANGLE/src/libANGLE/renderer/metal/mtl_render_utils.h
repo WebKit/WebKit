@@ -17,6 +17,7 @@
 #include <unordered_set>
 
 #include "libANGLE/angletypes.h"
+#include "libANGLE/renderer/BlitGeometry.h"
 #include "libANGLE/renderer/metal/RenderTargetMtl.h"
 #include "libANGLE/renderer/metal/mtl_command_buffer.h"
 #include "libANGLE/renderer/metal/mtl_context_device.h"
@@ -87,6 +88,16 @@ struct BlitParams
     bool srcYFlipped = false;  // source texture has data flipped in Y direction
     bool unpackFlipX = false;  // flip texture data copying process in X direction
     bool unpackFlipY = false;  // flip texture data copying process in Y direction
+
+    // For a glBlitFramebuffer() of color, the geometry of the blit in texels of the source and
+    // destination, for the destination texels of dstRect (GetBlitGeometry()). A GL_NEAREST blit
+    // reads the source texel of each destination texel of the exact mapping, in the axes that have
+    // one, and of srcNormalizedCoords in the others. So does a GL_LINEAR blit if both axes have the
+    // exact mapping, where it doesn't scale, as no filtering is applied (OpenGL ES 3.0
+    // specification, section 4.3.3). Otherwise, a GL_LINEAR blit samples srcNormalizedCoords,
+    // except at the center of the texel of the exact mapping in the axis that has it.
+    bool hasBlitGeometry = false;
+    BlitGeometry blitGeometry;
 };
 
 struct ColorBlitParams : public BlitParams
