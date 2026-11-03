@@ -87,6 +87,17 @@ struct BlitParams
     bool srcYFlipped = false;  // source texture has data flipped in Y direction
     bool unpackFlipX = false;  // flip texture data copying process in X direction
     bool unpackFlipY = false;  // flip texture data copying process in Y direction
+
+    // For glBlitFramebuffer(), the source and destination rectangles of the call, unclipped, with
+    // signed extents, in GL window coordinates. A GL_NEAREST color blit computes the source texel
+    // of each destination pixel from them exactly, so that it doesn't depend on the clipping.
+    // Without them, it samples srcNormalizedCoords.
+    bool hasBlitCallRects = false;
+    gl::Rectangle blitCallSrcRect;
+    gl::Rectangle blitCallDstRect;
+    // Whether the read framebuffer has GL's row 0 last, and its height.
+    bool blitCallSrcFlipY = false;
+    int blitCallSrcHeight = 0;
 };
 
 struct ColorBlitParams : public BlitParams

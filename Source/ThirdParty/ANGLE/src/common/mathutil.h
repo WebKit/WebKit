@@ -1537,6 +1537,50 @@ inline constexpr uint64_t UnsignedCeilDivide64(uint64_t value, uint64_t divisor)
     return (divided + ((value % divisor == 0) ? 0 : 1));
 }
 
+// The floor of numerator / denominator, for a positive denominator. It doesn't overflow.
+inline constexpr int64_t FloorDivide(int64_t numerator, int64_t denominator)
+{
+    ASSERT(denominator > 0);
+    return numerator / denominator - (numerator % denominator < 0 ? 1 : 0);
+}
+
+// numerator - FloorDivide(numerator, denominator) * denominator, which is in [0, denominator), for
+// a positive denominator. It doesn't overflow.
+inline constexpr int64_t FloorModulo(int64_t numerator, int64_t denominator)
+{
+    ASSERT(denominator > 0);
+    const int64_t remainder = numerator % denominator;
+    return remainder < 0 ? remainder + denominator : remainder;
+}
+
+// In one axis, glBlitFramebuffer() samples the source of destination pixel g, whose center is
+// g + 0.5 in window coordinates, at srcStart + (g + 0.5 - dstStart) * srcExtent / dstExtent, where
+// the starts and the nonzero signed extents are those of the rectangles of the call (OpenGL ES 3.0
+// specification, section 4.3.3). The functions below compute with this exactly, in integers.
+// Validation accepts any rectangles whose extents fit in a GLint, and KHR_no_error contexts skip
+// even that, so they check the arithmetic, in 64 bits, and return false if it overflows.
+
+// The GL_NEAREST source pixel, which contains the sample point, of destination pixel g0 + m * gStep
+// is q0 + m * a + floor((r0 + m * b) / denominator), with 0 <= r0, b < denominator.
+struct BlitNearestMapping
+{
+    int64_t q0          = 0;
+    int64_t a           = 0;
+    int64_t r0          = 0;
+    int64_t b           = 0;
+    int64_t denominator = 1;
+};
+
+// Computes the mapping, for a gStep of 1 or -1. It doesn't overflow if g0 is in the destination
+// rectangle.
+bool GetBlitNearestMapping(int srcStart,
+                           int srcExtent,
+                           int dstStart,
+                           int dstExtent,
+                           int64_t g0,
+                           int gStep,
+                           BlitNearestMapping *mappingOut);
+
 #if defined(__has_builtin)
 #    define ANGLE_HAS_BUILTIN(x) __has_builtin(x)
 #else
