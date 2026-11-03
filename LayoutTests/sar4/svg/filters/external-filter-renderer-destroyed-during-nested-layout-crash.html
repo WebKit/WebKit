@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<body>
+<p>PASS if it does not crash.</p>
+<!-- Preloaded so the later filter load reuses the same memory cache entry, which makes the external
+     filter document and the <image> below share one SVGImage and one Page. -->
+<img id="preload" src="resources/external-filter-turbulence-media-query.svg" style="display:none">
+<svg id="host" xmlns="http://www.w3.org/2000/svg" width="320" height="240"></svg>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const svgNamespace = "http://www.w3.org/2000/svg";
+let image = null;
+let step = 0;
+
+function arm()
+{
+    // The filter lives in the external document, so applyResource() switches the host's paint
+    // context into an ImageBuffer owned by that filter's FilterData.
+    let g = document.createElementNS(svgNamespace, "g");
+    g.setAttribute("style", "filter: url(resources/external-filter-turbulence-media-query.svg#F)");
+
+    // Painting this child draws the same SVGImage, which resizes the external document's view and
+    // updates its style synchronously inside the host's paint. Once the width reaches 96px, a media
+    // query hides the <filter> along with enough other renderers to overflow the detached renderer
+    // list, deleting the LegacyRenderSVGResourceFilter that the host's SVGRenderingContext still
+    // calls postApplyResource() on.
+    image = document.createElementNS(svgNamespace, "image");
+    image.setAttribute("href", "resources/external-filter-turbulence-media-query.svg");
+    image.setAttribute("width", "64");
+    image.setAttribute("height", "48");
+    g.appendChild(image);
+
+    document.getElementById("host").appendChild(g);
+}
+
+function bump()
+{
+    if (++step > 4) {
+        if (window.testRunner)
+            testRunner.notifyDone();
+        return;
+    }
+    // 80px, 96px, 112px, 128px. Only 96px matches the media query in the external document.
+    image.setAttribute("width", String(64 + 16 * step));
+    requestAnimationFrame(bump);
+}
+
+function start()
+{
+    arm();
+    requestAnimationFrame(bump);
+}
+
+let preload = document.getElementById("preload");
+if (preload.complete && preload.naturalWidth)
+    start();
+else {
+    preload.addEventListener("load", start);
+    preload.addEventListener("error", start);
+}
+</script>
+</body>
+</html>
