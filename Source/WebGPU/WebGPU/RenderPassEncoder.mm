@@ -1439,6 +1439,14 @@ bool RenderPassEncoder::setCommandEncoder(const BindGroupEntryUsageData::Resourc
     return !!renderCommandEncoder();
 }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+static void failClosedIfBundleSlotIsBaked(CommandEncoder& parentEncoder, const IndirectDrawData& data)
+{
+    if (data.encodedAtLeastOnce || data.hasPendingEncode)
+        parentEncoder.makeSubmitInvalid(@"executeBundles: failed to re-encode an already-encoded indirect draw");
+}
+#endif // RC_REMOVE_SEC_ACCEL_4
+
 void RenderPassEncoder::executeBundles(Vector<Ref<RenderBundle>>&& bundles)
 {
     RETURN_IF_FINISHED();
@@ -1666,10 +1674,16 @@ void RenderPassEncoder::executeBundles(Vector<Ref<RenderBundle>>&& bundles)
         if (!work.clamps || !work.data->isIndexed || !work.intermediateScratch)
             continue;
         commandEncoder = renderCommandEncoder();
+#ifdef RC_REMOVE_SEC_ACCEL_4
         if (!commandEncoder)
             break;
         auto& data = *work.data;
         clampIndirectIndexBufferDispatch2Batched(work.indexBuffer.get(), data.indexType, data.indexBufferOffset, data.minVertexCount, data.primitiveType, work.indexBufferCount, m_device.get(), m_rasterSampleCount, *this, work.finalScratch.get(), work.finalScratchOffset, work.intermediateScratch.get(), work.intermediateScratchOffset);
+#else
+        auto& data = *work.data;
+        if (!commandEncoder || !clampIndirectIndexBufferDispatch2Batched(work.indexBuffer.get(), data.indexType, data.indexBufferOffset, data.minVertexCount, data.primitiveType, work.indexBufferCount, m_device.get(), m_rasterSampleCount, *this, work.finalScratch.get(), work.finalScratchOffset, work.intermediateScratch.get(), work.intermediateScratchOffset))
+            work.finalScratch = nil;
+#endif // RC_REMOVE_SEC_ACCEL_4
     }
 
     // Barrier between the clamp dispatches and the ICB encode kernels that read their clamped output.
@@ -1682,25 +1696,48 @@ void RenderPassEncoder::executeBundles(Vector<Ref<RenderBundle>>&& bundles)
     // Phase C: GPU-encode each indirect draw into its ICB slot, reading its clamped scratch or the app's
     // raw args. No barriers between encodes — each writes a distinct ICB slot.
     for (auto& work : indirectWork) {
+#ifdef RC_REMOVE_SEC_ACCEL_4
         commandEncoder = renderCommandEncoder();
         if (!commandEncoder)
             break;
         auto& data = *work.data;
+#else
+        auto& data = *work.data;
+        commandEncoder = renderCommandEncoder();
+        if (!commandEncoder) {
+            failClosedIfBundleSlotIsBaked(m_parentEncoder, data);
+            continue;
+        }
+#endif // RC_REMOVE_SEC_ACCEL_4
         RenderBundleICBWithResources* icb = work.icb.get();
 
         id<MTLBuffer> clampedArgs = nil;
         uint64_t clampedArgsOffset = 0;
         if (work.clamps) {
+#ifdef RC_REMOVE_SEC_ACCEL_4
             if (!work.finalScratch)
                 continue;
+#else
+            if (!work.finalScratch) {
+                failClosedIfBundleSlotIsBaked(m_parentEncoder, data);
+                continue;
+            }
+#endif // RC_REMOVE_SEC_ACCEL_4
             clampedArgs = work.finalScratch.get();
             clampedArgsOffset = work.finalScratchOffset;
         } else {
             clampedArgs = work.indirectBuffer->buffer();
             clampedArgsOffset = data.indirectOffset;
         }
+#ifdef RC_REMOVE_SEC_ACCEL_4
         if (!clampedArgs)
             continue;
+#else
+        if (!clampedArgs) {
+            failClosedIfBundleSlotIsBaked(m_parentEncoder, data);
+            continue;
+        }
+#endif // RC_REMOVE_SEC_ACCEL_4
 
         id<MTLRenderPipelineState> encodePipeline = protect(m_device)->icbIndirectEncodePipeline(data.isIndexed, data.indexType, m_rasterSampleCount);
         CHECKED_SET_PSO(commandEncoder, m_device, encodePipeline);
@@ -1715,8 +1752,15 @@ void RenderPassEncoder::executeBundles(Vector<Ref<RenderBundle>>&& bundles)
 
         if (data.isIndexed) {
             id<MTLBuffer> mtlIndexBuffer = work.indexBuffer ? work.indexBuffer->buffer() : nil;
+#ifdef RC_REMOVE_SEC_ACCEL_4
             if (!mtlIndexBuffer)
                 continue;
+#else
+            if (!mtlIndexBuffer) {
+                failClosedIfBundleSlotIsBaked(m_parentEncoder, data);
+                continue;
+            }
+#endif // RC_REMOVE_SEC_ACCEL_4
             auto indexSizeInBytes = data.indexType == MTLIndexTypeUInt16 ? sizeof(uint16_t) : sizeof(uint32_t);
             m_parentEncoder->addBuffer(mtlIndexBuffer);
             setVertexBuffer(commandEncoder, mtlIndexBuffer, 0, 2);

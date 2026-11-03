@@ -1,0 +1,12 @@
+Regression test for the executeBundles() stale-ICB-slot fix: a render bundle's drawIndexedIndirect lives in a persistent Metal indirect command buffer slot, and rewriting the index buffer between two executeBundles() calls must force that slot to be re-encoded through the batched two-dispatch clamp (clampIndirectIndexBufferDispatch1Batched then clampIndirectIndexBufferDispatch2Batched, whose per-index comparison against the vertex count zeroes the draw). frame0 bakes the slot with indices 0,1,2 and draws the triangle (green). frame1 rewrites the index buffer to 9,10,11, which address vertices past the three in the bound vertex buffer: the re-encoded slot must draw nothing, so the red clear survives. A slot left holding frame0's command - which is what executeBundles used to do whenever the re-encode could not be recorded - would fetch at those indices and leave frame1 green. frame2 rewrites the indices back to 0,1,2 and must be green again, so a pass that cannot clamp does not poison the slot for later passes.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS frame0.join() is "0,255,0,255"
+PASS frame1.join() is "255,0,0,255"
+PASS frame2.join() is "0,255,0,255"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
