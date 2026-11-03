@@ -62,12 +62,7 @@ SVGRenderingContext::SVGRenderingContext(SVGRenderingContext&& other)
     : m_renderer { other.m_renderer }
     , m_paintInfo { other.m_paintInfo }
     , m_savedContext { other.m_savedContext }
-#ifdef RC_REMOVE_SEC_ACCEL_4
-    , m_filter { WTF::move(other.m_filter) }
-    , m_filterSourceImage { WTF::move(other.m_filterSourceImage) }
-#else
     , m_filter { other.m_filter }
-#endif
     , m_savedPaintRect { other.m_savedPaintRect }
     , m_renderingFlags { std::exchange(other.m_renderingFlags, 0) }
     , m_pathClippingIsEntirelyWithinRendererContents { other.m_pathClippingIsEntirelyWithinRendererContents }
@@ -83,24 +78,11 @@ SVGRenderingContext::~SVGRenderingContext()
     ASSERT(m_renderer && m_paintInfo);
 
     if (m_renderingFlags & EndFilterLayer) {
-#ifdef RC_REMOVE_SEC_ACCEL_4
-        // The filter's renderer may have been destroyed by a layout triggered while painting its
-        // source image (e.g. an external SVG filter laid out by a nested SVGImage paint). If so,
-        // skip postApplyResource() but still restore the paint context and release the source image.
-        if (CheckedPtr filter = m_filter.get()) {
-            GraphicsContext* contextPtr = &m_paintInfo->context();
-            filter->postApplyResource(*m_renderer, contextPtr, { }, nullptr, nullptr);
-        }
-        m_paintInfo->setContext(*m_savedContext);
-        m_paintInfo->rect = m_savedPaintRect;
-        m_filterSourceImage = nullptr;
-#else
         ASSERT(m_filter);
         GraphicsContext* contextPtr = &m_paintInfo->context();
         m_filter->postApplyResource(*m_renderer, contextPtr, { }, nullptr, nullptr);
         m_paintInfo->setContext(*m_savedContext);
         m_paintInfo->rect = m_savedPaintRect;
-#endif
     }
 
     if (m_renderingFlags & EndOpacityLayer)
@@ -205,9 +187,6 @@ void SVGRenderingContext::prepareToRenderSVGContent(RenderElement& renderer, Pai
             m_renderingFlags |= EndFilterLayer;
             GraphicsContext* contextPtr = &m_paintInfo->context();
             auto result = m_filter->applyResource(*m_renderer, style, contextPtr, { });
-#ifdef RC_REMOVE_SEC_ACCEL_4
-            m_filterSourceImage = m_filter->sourceImage(*m_renderer);
-#endif
             m_paintInfo->setContext(*contextPtr);
             if (!resourceWasApplied(result))
                 return;
