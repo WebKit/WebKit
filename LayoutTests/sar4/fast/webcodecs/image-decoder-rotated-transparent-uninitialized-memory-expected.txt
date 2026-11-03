@@ -1,0 +1,3 @@
+PASS: rotated opaque frame decoded to its own colour
+PASS: rotated transparent frame does not expose uninitialized memory
+

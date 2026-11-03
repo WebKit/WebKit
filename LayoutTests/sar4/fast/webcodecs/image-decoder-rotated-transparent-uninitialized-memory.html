@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html><body><pre id="log"></pre><script>
+// Decoding an EXIF-rotated image with ImageDecoder goes through NativeImage::rotatedImage() ->
+// ImageRotationSessionVT::rotate(NativeImage&) -> createCVPixelBufferFromImage(), which draws the
+// image source-over into a freshly allocated CVPixelBuffer. If that buffer is not cleared first,
+// every fully transparent source pixel keeps the uninitialized bytes of the allocation and the page
+// reads them back with VideoFrame.copyTo().
+//
+// On a build whose allocator fills new allocations with a non-zero pattern (ASan fills the first
+// 4 KB of every allocation with 0xbe, hence the 32x16 images), the residue of the unfixed helper is
+// composited over whatever the un-rotated frame already reads, so the rotated transparent frame
+// reads a strictly brighter value than the un-rotated one. On an allocator that hands out zeroed
+// pages the un-rotated frame reads 0 and the rotated one must read 0 as well.
+if (window.testRunner) { testRunner.dumpAsText(); testRunner.waitUntilDone(); }
+const log = s => { document.getElementById('log').textContent += s + '\n'; };
+
+// Minimal PNG writer (stored deflate) so the pixel values and the eXIf orientation chunk are exact.
+function crc32(b) { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); } return ~c >>> 0; }
+function adler32(b) { let a = 1, s = 0; for (const x of b) { a = (a + x) % 65521; s = (s + a) % 65521; } return ((s << 16) | a) >>> 0; }
+function zlibStored(d) { const o = [0x78, 0x01, 1, d.length & 255, d.length >> 8, ~d.length & 255, (~d.length >> 8) & 255, ...d]; const a = adler32(d); o.push(a >>> 24, (a >>> 16) & 255, (a >>> 8) & 255, a & 255); return o; }
+function chunk(type, data) { const body = [...type].map(c => c.charCodeAt(0)).concat(data), n = data.length, c = crc32(body); return [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255, ...body, c >>> 24, (c >>> 16) & 255, (c >>> 8) & 255, c & 255]; }
+const exif = o => [0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, o >> 8, o & 255, 0, 0, 0, 0, 0, 0]; // TIFF with one tag: Orientation
+function png(w, h, rgba, orientation) {
+  const raw = []; for (let y = 0; y < h; y++) { raw.push(0); for (let x = 0; x < w; x++) raw.push(...rgba); }
+  const out = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...chunk('IHDR', [0, 0, 0, w, 0, 0, 0, h, 8, 6, 0, 0, 0])];
+  if (orientation) out.push(...chunk('eXIf', exif(orientation)));
+  out.push(...chunk('IDAT', zlibStored(raw)), ...chunk('IEND', []));
+  return Uint8Array.from(out);
+}
+
+// Decodes |bytes| and returns the most frequent R/G/B byte value of the frame and its share.
+async function decodeAndRead(bytes) {
+  const decoder = new ImageDecoder({ type: 'image/png', data: bytes });
+  const { image } = await decoder.decode();
+  const buffer = new Uint8Array(image.allocationSize());
+  await image.copyTo(buffer);
+  const histogram = new Uint32Array(256);
+  let count = 0;
+  for (let i = 0; i < buffer.length; i++) { if ((i & 3) === 3) continue; histogram[buffer[i]]++; count++; }
+  let dominant = 0;
+  for (let v = 1; v < 256; v++) { if (histogram[v] > histogram[dominant]) dominant = v; }
+  const result = { width: image.codedWidth, height: image.codedHeight, dominant, share: histogram[dominant] / count };
+  image.close();
+  decoder.close();
+  return result;
+}
+
+(async () => {
+  try {
+    const W = 32, H = 16;
+    // Control: an opaque image, rotated by EXIF orientation 6. Proves the rotation path ran.
+    const opaque = await decodeAndRead(png(W, H, [0xc5, 0xc5, 0xc5, 0xff], 6));
+    if (opaque.width !== H || opaque.height !== W)
+      log(`FAIL: rotated opaque frame is ${opaque.width}x${opaque.height}, expected ${H}x${W}`);
+    else if (opaque.dominant !== 0xc5 || opaque.share < 1)
+      log(`FAIL: rotated opaque frame reads ${opaque.dominant} on ${Math.round(opaque.share * 100)}% of its bytes, expected 197 on all of them`);
+    else
+      log('PASS: rotated opaque frame decoded to its own colour');
+
+    // A fully transparent image decoded without, then with, an EXIF rotation. Only the rotated one
+    // reaches createCVPixelBufferFromImage(), so the un-rotated one is the oracle for what the rest
+    // of the pipeline contributes.
+    const unrotated = await decodeAndRead(png(W, H, [0, 0, 0, 0], 0));
+    const rotated = await decodeAndRead(png(W, H, [0, 0, 0, 0], 6));
+    const leaked = unrotated.dominant
+      ? Math.abs(rotated.dominant - Math.round(unrotated.dominant * (510 - unrotated.dominant) / 255)) <= 1 && rotated.share > 0.9
+      : rotated.dominant || rotated.share <= 0.9;
+    if (leaked)
+      log(`FAIL: rotated transparent frame reads ${rotated.dominant} on ${Math.round(rotated.share * 100)}% of its bytes, un-rotated reads ${unrotated.dominant}; createCVPixelBufferFromImage() left its alpha-0 pixels uninitialized`);
+    else
+      log('PASS: rotated transparent frame does not expose uninitialized memory');
+  } catch (e) {
+    log('FAIL: unexpected exception ' + e);
+  }
+  if (window.testRunner) testRunner.notifyDone();
+})();
+</script></body></html>

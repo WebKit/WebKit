@@ -26,6 +26,7 @@
 #import "config.h"
 #import "ImageTransferSessionVT.h"
 
+#import "CVPixelBufferUtilities.h"
 #import "CVUtilities.h"
 #import "GraphicsContextCG.h"
 #import "Logging.h"
@@ -33,6 +34,8 @@
 #import <CoreMedia/CMFormatDescription.h>
 #import <CoreMedia/CMSampleBuffer.h>
 #import <pal/avfoundation/MediaTimeAVFoundation.h>
+#import <wtf/CheckedArithmetic.h>
+#import <wtf/StdLibExtras.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
 #if !PLATFORM(MACCATALYST)
@@ -213,6 +216,49 @@ RetainPtr<CMSampleBufferRef> ImageTransferSessionVT::convertCMSampleBuffer(CMSam
     return adoptCF(resizedSampleBuffer);
 }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+RetainPtr<CVPixelBufferRef> ImageTransferSessionVT::createPixelBuffer(CGImageRef image, const IntSize& size)
+{
+    if (!image || !setSize(size))
+        return nullptr;
+
+    CVPixelBufferRef rgbBuffer;
+    auto imageSize = IntSize(CGImageGetWidth(image), CGImageGetHeight(image));
+    auto status = CVPixelBufferCreate(kCFAllocatorDefault, imageSize.width(), imageSize.height(), kCVPixelFormatType_32ARGB, nullptr, &rgbBuffer);
+    if (status != kCVReturnSuccess) {
+        RELEASE_LOG(Media, "ImageTransferSessionVT::createPixelBuffer: CVPixelBufferCreate failed with error code: %d", static_cast<int>(status));
+        return nullptr;
+    }
+
+    RetainPtr retainedRGBBuffer = adoptCF(rgbBuffer);
+    {
+        CVPixelBufferBaseAddressLocker locker(rgbBuffer);
+
+        auto bytesPerRow = CVPixelBufferGetBytesPerRow(rgbBuffer);
+        CheckedSize bufferSize = CheckedSize { CVPixelBufferGetHeight(rgbBuffer) } * bytesPerRow;
+        if (bufferSize.hasOverflowed())
+            return nullptr;
+
+        auto* data = static_cast<uint8_t*>(CVPixelBufferGetBaseAddress(rgbBuffer));
+        if (!data) {
+            RELEASE_LOG(Media, "ImageTransferSessionVT::createPixelBuffer: CVPixelBufferGetBaseAddress returned nullptr");
+            return nullptr;
+        }
+
+        RetainPtr context = adoptCF(CGBitmapContextCreate(data, imageSize.width(), imageSize.height(), 8, bytesPerRow, sRGBColorSpaceSingleton(), (CGBitmapInfo) kCGImageAlphaNoneSkipFirst));
+        if (!context) {
+            RELEASE_LOG(Media, "ImageTransferSessionVT::createPixelBuffer: CGBitmapContextCreate returned nullptr");
+            return nullptr;
+        }
+
+        zeroSpan(unsafeMakeSpan(data, bufferSize.value()));
+
+        CGContextDrawImage(context.get(), CGRectMake(0, 0, imageSize.width(), imageSize.height()), image);
+    }
+
+    return convertPixelBuffer(rgbBuffer, size);
+}
+#else
 RetainPtr<CVPixelBufferRef> ImageTransferSessionVT::createPixelBuffer(CGImageRef image, const IntSize& size)
 {
     if (!image || !setSize(size))
@@ -240,6 +286,7 @@ RetainPtr<CVPixelBufferRef> ImageTransferSessionVT::createPixelBuffer(CGImageRef
 
     return convertPixelBuffer(rgbBuffer, size);
 }
+#endif
 
 RetainPtr<CMSampleBufferRef> ImageTransferSessionVT::createCMSampleBuffer(CVPixelBufferRef sourceBuffer, const MediaTime& sampleTime, const IntSize& size)
 {

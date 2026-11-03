@@ -1,0 +1,3 @@
+25x25 transparent image: 0 pixels carry bytes WebKit never wrote
+30x30 transparent image: 0 pixels carry bytes WebKit never wrote
+25x25 opaque image: 625/625 pixels as drawn
