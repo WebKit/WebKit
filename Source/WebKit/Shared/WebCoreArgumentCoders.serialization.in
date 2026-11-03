@@ -7466,6 +7466,7 @@ header: <WebCore/UserGestureIndicator.h>
     MonotonicTime startTime;
     WebCore::DOMPasteAccessPolicy domPasteAccessPolicy;
     WebCore::GestureScope scope;
+    bool removesTransientActivation;
 };
 
 header: <WebCore/ViewportSegments.h>
