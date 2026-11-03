@@ -43,7 +43,7 @@ namespace Style {
 GradientImage::GradientImage(Gradient&& gradient)
     : GeneratedImage { Type::GradientImage, GradientImage::isFixedSize }
     , m_gradient { WTF::move(gradient) }
-    , m_knownCacheableBarringFilter { stopsAreCacheable(m_gradient) }
+    , m_stopsAreCacheable { stopsAreCacheable(m_gradient) }
 {
 }
 
@@ -89,18 +89,36 @@ RefPtr<WebCore::Image> GradientImage::image(const RenderElement* renderer, const
 
     CheckedRef style = isForFirstLine ? renderer->firstLineStyle() : renderer->style();
 
-    bool cacheable = m_knownCacheableBarringFilter && style->appleColorFilter().isNone();
-    if (cacheable) {
-        if (auto* result = const_cast<GradientImage&>(*this).cachedImageForSize(size))
+    auto& colorFilter = style->appleColorFilter();
+    if (m_stopsAreCacheable) {
+        if (auto* result = const_cast<GradientImage&>(*this).cachedImageForSize(size, colorFilter))
             return result;
     }
 
     auto gradient = createPlatformGradient(m_gradient, size, style);
 
     auto newImage = WebCore::GradientImage::create(WTF::move(gradient), size);
-    if (cacheable)
-        const_cast<GradientImage&>(*this).saveCachedImageForSize(size, newImage);
+    if (m_stopsAreCacheable)
+        const_cast<GradientImage&>(*this).saveCachedImageForSize(size, colorFilter, newImage);
     return newImage;
+}
+
+auto GradientImage::cachedGradientsForTesting() const -> Vector<CachedGradientForTesting>
+{
+    Vector<CachedGradientForTesting> result;
+    forEachCachedImageForTesting([&](FloatSize size, bool hasColorFilter, WebCore::GeneratedImage& image) {
+        auto patternBufferIdentifier = protect(downcast<WebCore::GradientImage>(image))->patternBufferIdentifierForTesting();
+        result.append({
+            size.width(),
+            size.height(),
+            hasColorFilter,
+            patternBufferIdentifier ? patternBufferIdentifier->toUInt64() : 0,
+        });
+    });
+    std::ranges::stable_sort(result, [](auto& a, auto& b) {
+        return std::pair { a.width, a.height } < std::pair { b.width, b.height };
+    });
+    return result;
 }
 
 bool GradientImage::knownToBeOpaque(const RenderElement& renderer) const

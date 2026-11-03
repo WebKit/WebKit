@@ -27,7 +27,9 @@
 #include <WebCore/FloatSize.h>
 #include <WebCore/FloatSizeHash.h>
 #include <WebCore/StyleImage.h>
+#include <wtf/Function.h>
 #include <wtf/HashMap.h>
+#include <wtf/Vector.h>
 #include <wtf/WeakHashCountedSet.h>
 
 namespace WebCore {
@@ -40,6 +42,8 @@ class RenderElement;
 struct ResourceLoaderOptions;
 
 namespace Style {
+
+struct AppleColorFilter;
 
 class GeneratedImage : public Image {
 public:
@@ -71,15 +75,17 @@ protected:
     // All generated images must be able to compute their fixed size.
     virtual FloatSize fixedSize(const RenderElement&) const = 0;
 
+    // Cached images are keyed by size and by the -apple-color-filter that was applied when generating them.
     class CachedGeneratedImage;
-    WebCore::GeneratedImage* cachedImageForSize(FloatSize);
-    void saveCachedImageForSize(FloatSize, WebCore::GeneratedImage&);
-    void evictCachedGeneratedImage(FloatSize);
+    WebCore::GeneratedImage* cachedImageForSize(FloatSize, const AppleColorFilter&);
+    void saveCachedImageForSize(FloatSize, const AppleColorFilter&, WebCore::GeneratedImage&);
+    void evictCachedGeneratedImage(CachedGeneratedImage&);
+    void forEachCachedImageForTesting(NOESCAPE const Function<void(FloatSize, bool hasColorFilter, WebCore::GeneratedImage&)>&) const;
 
     FloatSize m_containerSize;
     bool m_fixedSize;
     SingleThreadWeakHashCountedSet<RenderElement> m_clients;
-    HashMap<FloatSize, std::unique_ptr<CachedGeneratedImage>> m_images;
+    HashMap<FloatSize, Vector<std::unique_ptr<CachedGeneratedImage>, 1>> m_images;
 };
 
 } // namespace Style

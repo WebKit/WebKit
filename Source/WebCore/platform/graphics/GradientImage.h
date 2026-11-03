@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/GeneratedImage.h>
+#include <WebCore/RenderingResourceIdentifier.h>
 
 namespace WebCore {
 
@@ -42,6 +43,8 @@ public:
     virtual ~GradientImage();
 
     const Gradient& gradient() const { return m_gradient.get(); }
+
+    std::optional<RenderingResourceIdentifier> patternBufferIdentifierForTesting() const;
 
 private:
     WEBCORE_EXPORT GradientImage(Gradient&, const FloatSize&);

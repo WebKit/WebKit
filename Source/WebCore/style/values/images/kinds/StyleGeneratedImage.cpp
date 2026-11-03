@@ -29,6 +29,7 @@
 #include "GeneratedImage.h"
 #include "RenderElement.h"
 #include "RenderObjectInlines.h"
+#include "StyleAppleColorFilter.h"
 #include "StyleResolver.h"
 #include <wtf/TZoneMallocInlines.h>
 
@@ -42,7 +43,9 @@ static constexpr auto timeToKeepCachedGeneratedImages = 3_s;
 class GeneratedImage::CachedGeneratedImage {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(CachedGeneratedImage);
 public:
-    CachedGeneratedImage(GeneratedImage&, FloatSize, WebCore::GeneratedImage&);
+    CachedGeneratedImage(GeneratedImage&, FloatSize, const AppleColorFilter&, WebCore::GeneratedImage&);
+    FloatSize size() const { return m_size; }
+    const AppleColorFilter& colorFilter() const LIFETIME_BOUND { return m_colorFilter; }
     WebCore::GeneratedImage& NODELETE image() const { return m_image; }
     void puntEvictionTimer() { m_evictionTimer.restart(); }
 
@@ -51,13 +54,15 @@ private:
 
     GeneratedImage& m_owner;
     const FloatSize m_size;
+    const AppleColorFilter m_colorFilter;
     const Ref<WebCore::GeneratedImage> m_image;
     DeferrableOneShotTimer m_evictionTimer;
 };
 
-inline GeneratedImage::CachedGeneratedImage::CachedGeneratedImage(GeneratedImage& owner, FloatSize size, WebCore::GeneratedImage& image)
+inline GeneratedImage::CachedGeneratedImage::CachedGeneratedImage(GeneratedImage& owner, FloatSize size, const AppleColorFilter& colorFilter, WebCore::GeneratedImage& image)
     : m_owner(owner)
     , m_size(size)
+    , m_colorFilter(colorFilter)
     , m_image(image)
     , m_evictionTimer(*this, &GeneratedImage::CachedGeneratedImage::evictionTimerFired, timeToKeepCachedGeneratedImages)
 {
@@ -67,7 +72,7 @@ inline GeneratedImage::CachedGeneratedImage::CachedGeneratedImage(GeneratedImage
 void GeneratedImage::CachedGeneratedImage::evictionTimerFired()
 {
     // NOTE: This is essentially a "delete this", the object is no longer valid after this line.
-    protect(m_owner)->evictCachedGeneratedImage(m_size);
+    protect(m_owner)->evictCachedGeneratedImage(*this);
 }
 
 // MARK: - GeneratedImage.
@@ -80,29 +85,51 @@ GeneratedImage::GeneratedImage(Image::Type type, bool fixedSize)
 
 GeneratedImage::~GeneratedImage() = default;
 
-WebCore::GeneratedImage* GeneratedImage::cachedImageForSize(FloatSize size)
+WebCore::GeneratedImage* GeneratedImage::cachedImageForSize(FloatSize size, const AppleColorFilter& colorFilter)
 {
     if (size.isEmpty())
         return nullptr;
 
-    auto* cachedGeneratedImage = m_images.get(size);
-    if (!cachedGeneratedImage)
+    auto it = m_images.find(size);
+    if (it == m_images.end())
         return nullptr;
 
-    cachedGeneratedImage->puntEvictionTimer();
-    return &cachedGeneratedImage->image();
+    for (auto& cachedGeneratedImage : it->value) {
+        if (cachedGeneratedImage->colorFilter() == colorFilter) {
+            cachedGeneratedImage->puntEvictionTimer();
+            return &cachedGeneratedImage->image();
+        }
+    }
+    return nullptr;
 }
 
-void GeneratedImage::saveCachedImageForSize(FloatSize size, WebCore::GeneratedImage& image)
+void GeneratedImage::saveCachedImageForSize(FloatSize size, const AppleColorFilter& colorFilter, WebCore::GeneratedImage& image)
 {
-    ASSERT(!m_images.contains(size));
-    m_images.add(size, makeUnique<CachedGeneratedImage>(*this, size, image));
+    auto& entries = m_images.add(size, Vector<std::unique_ptr<CachedGeneratedImage>, 1> { }).iterator->value;
+    ASSERT(std::ranges::none_of(entries, [&](auto& entry) { return entry->colorFilter() == colorFilter; }));
+    entries.append(makeUnique<CachedGeneratedImage>(*this, size, colorFilter, image));
 }
 
-void GeneratedImage::evictCachedGeneratedImage(FloatSize size)
+void GeneratedImage::evictCachedGeneratedImage(CachedGeneratedImage& cachedGeneratedImage)
 {
-    ASSERT(m_images.contains(size));
-    m_images.remove(size);
+    auto it = m_images.find(cachedGeneratedImage.size());
+    ASSERT(it != m_images.end());
+
+    bool removed = it->value.removeFirstMatching([&](auto& entry) {
+        return entry.get() == &cachedGeneratedImage;
+    });
+    ASSERT_UNUSED(removed, removed);
+
+    if (it->value.isEmpty())
+        m_images.remove(it);
+}
+
+void GeneratedImage::forEachCachedImageForTesting(NOESCAPE const Function<void(FloatSize, bool hasColorFilter, WebCore::GeneratedImage&)>& function) const
+{
+    for (auto& [size, entries] : m_images) {
+        for (auto& entry : entries)
+            function(size, !entry->colorFilter().isNone(), entry->image());
+    }
 }
 
 FloatSize GeneratedImage::imageSize(const RenderElement* renderer, float multiplier, WebCore::CachedImage::SizeType) const

@@ -48,6 +48,14 @@ public:
 
     const Gradient& gradient() const LIFETIME_BOUND { return m_gradient; }
 
+    struct CachedGradientForTesting {
+        float width { 0 };
+        float height { 0 };
+        bool hasColorFilter { false };
+        uint64_t patternBufferIdentifier { 0 };
+    };
+    WEBCORE_EXPORT Vector<CachedGradientForTesting> cachedGradientsForTesting() const;
+
 private:
     explicit GradientImage(Gradient&&);
 
@@ -62,7 +70,7 @@ private:
     void didRemoveClient(RenderElement&) final { }
 
     Gradient m_gradient;
-    bool m_knownCacheableBarringFilter { false };
+    bool m_stopsAreCacheable { false };
 };
 
 } // namespace Style

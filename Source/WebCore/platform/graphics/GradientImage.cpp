@@ -40,6 +40,13 @@ GradientImage::GradientImage(Gradient& generator, const FloatSize& size)
 
 GradientImage::~GradientImage() = default;
 
+std::optional<RenderingResourceIdentifier> GradientImage::patternBufferIdentifierForTesting() const
+{
+    if (!m_cachedImage)
+        return std::nullopt;
+    return m_cachedImage->renderingResourceIdentifier();
+}
+
 ImageDrawResult GradientImage::draw(GraphicsContext& destContext, const FloatRect& destRect, const FloatRect& srcRect, ImagePaintingOptions options)
 {
     GraphicsContextStateSaver stateSaver(destContext);
