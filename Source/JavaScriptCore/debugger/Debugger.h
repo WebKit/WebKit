@@ -118,6 +118,7 @@ public:
         PausedForDebuggerStatement,
         PausedAfterBlackboxedScript,
         PausedAfterAwait,
+        PausedAtDefaultClassConstructor,
     };
     ReasonForPause reasonForPause() const { return m_reasonForPause; }
     BreakpointID pausingBreakpointID() const { return m_pausingBreakpointID; }
@@ -241,6 +242,7 @@ public:
         virtual void breakpointActionProbe(JSGlobalObject*, BreakpointActionID, unsigned /* batchId */, unsigned /* sampleId */, JSValue /* result */) { }
         virtual void didDeferBreakpointPause(BreakpointID) { }
         virtual void didDropPauseAtNextOpportunity() { }
+        virtual void didNotPauseForSpecialBreakpoint(Breakpoint&) { }
     };
 
     JS_EXPORT_PRIVATE void addObserver(Observer&);
@@ -346,6 +348,7 @@ private:
 
     NODELETE bool canDispatchFunctionToObservers() const;
     void dispatchFunctionToObservers(Function<void(Observer&)>);
+    void dispatchDidNotPauseForSpecialBreakpoint(Breakpoint&);
 
     VM& m_vm;
     HashSet<JSGlobalObject*> m_globalObjects;
