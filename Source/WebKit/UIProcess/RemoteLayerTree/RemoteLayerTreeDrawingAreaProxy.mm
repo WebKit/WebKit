@@ -307,8 +307,12 @@ void RemoteLayerTreeDrawingAreaProxy::notifyPendingCommitLayerTree(IPC::Connecti
         maybePauseDisplayRefreshCallbacks();
 
 #if ENABLE(ASYNC_SCROLLING)
-        if (RefPtr page = this->page())
-            protect(page->scrollingCoordinatorProxy())->applyScrollingTreeLayerPositionsAfterCommit();
+        if (RefPtr page = this->page()) {
+            if (CheckedPtr scrollingCoordinatorProxy = page->scrollingCoordinatorProxy()) {
+                scrollingCoordinatorProxy->applyScrollingTreeLayerPositionsAfterCommit();
+                scrollingCoordinatorProxy->flushMainThreadTransactionIfNeeded();
+            }
+        }
 #endif
     }
 }
@@ -451,6 +455,9 @@ void RemoteLayerTreeDrawingAreaProxy::commitLayerTree(IPC::Connection& connectio
 
     updateSlowFrameIndicator();
     scheduleDisplayRefreshCallbacks();
+
+    if (CheckedPtr scrollingCoordinatorProxy = page->scrollingCoordinatorProxy())
+        scrollingCoordinatorProxy->flushMainThreadTransactionIfNeeded();
 }
 
 #if ENABLE(TOUCH_EVENT_REGIONS)
