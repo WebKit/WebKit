@@ -93,7 +93,12 @@ ExceptionOr<RefPtr<Node>> InspectorAuditAccessibilityObject::getActiveDescendant
 
 static void addChildren(AXCoreObject& parentObject, Vector<Ref<Node>>& childNodes)
 {
+#ifdef RC_REMOVE_SEC_ACCEL_4
     for (const auto& childObject : parentObject.unignoredChildren()) {
+#else
+    auto childrenCopy = parentObject.unignoredChildren();
+    for (const auto& childObject : childrenCopy) {
+#endif // RC_REMOVE_SEC_ACCEL_4
         if (RefPtr childNode = childObject->node())
             childNodes.append(childNode.releaseNonNull());
         else

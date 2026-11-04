@@ -1160,7 +1160,12 @@ void AXCoreObject::ariaTreeRows(AccessibilityChildrenVector& rows, Accessibility
 
     // The ordering of rows is first DOM children *not* in aria-owns, followed by all specified
     // in aria-owns.
+#ifdef RC_REMOVE_SEC_ACCEL_4
     for (const auto& child : unignoredChildren()) {
+#else
+    auto childrenCopy = unignoredChildren();
+    for (const auto& child : childrenCopy) {
+#endif // RC_REMOVE_SEC_ACCEL_4
         // Add tree items as the rows.
         if (child->role() == AccessibilityRole::TreeItem) {
             // Child appears both as a direct child and aria-owns, we should use the ordering as

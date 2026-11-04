@@ -2709,7 +2709,12 @@ AXCoreObject::AccessibilityChildrenVector AccessibilityObject::disclosedRows()
 {
     AccessibilityChildrenVector result;
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     for (const auto& obj : unignoredChildren()) {
+#else
+    auto childrenCopy = unignoredChildren();
+    for (const auto& obj : childrenCopy) {
+#endif // RC_REMOVE_SEC_ACCEL_4
         // Add tree items as the rows.
         if (obj->role() == AccessibilityRole::TreeItem)
             result.append(obj);

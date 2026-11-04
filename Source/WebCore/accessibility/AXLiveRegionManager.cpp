@@ -319,11 +319,21 @@ LiveRegionSnapshot AXLiveRegionManager::buildLiveRegionSnapshot(AccessibilityObj
                 ++objectsVisited;
 
                 descendants.add(descendant.objectID());
+#ifdef RC_REMOVE_SEC_ACCEL_4
                 for (auto& child : descendant.unignoredChildren())
+#else
+                auto childrenCopy = descendant.unignoredChildren();
+                for (auto& child : childrenCopy)
+#endif // RC_REMOVE_SEC_ACCEL_4
                     collectDescendants(downcast<AccessibilityObject>(child.get()));
             };
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
             for (auto& child : object.unignoredChildren())
+#else
+            auto childrenCopy = object.unignoredChildren();
+            for (auto& child : childrenCopy)
+#endif // RC_REMOVE_SEC_ACCEL_4
                 collectDescendants(downcast<AccessibilityObject>(child.get()));
 
             String text = object.announcementText();
@@ -338,7 +348,12 @@ LiveRegionSnapshot AXLiveRegionManager::buildLiveRegionSnapshot(AccessibilityObj
             snapshot.hasAnyText |= !text.isEmpty();
             snapshot.objects.append({ object.objectID(), WTF::move(text), object.languageIncludingAncestors(), { }, object.isStaticText() });
         } else {
+#ifdef RC_REMOVE_SEC_ACCEL_4
             for (auto& child : object.unignoredChildren())
+#else
+            auto childrenCopy = object.unignoredChildren();
+            for (auto& child : childrenCopy)
+#endif // RC_REMOVE_SEC_ACCEL_4
                 buildObjectList(downcast<AccessibilityObject>(child.get()));
         }
     };
