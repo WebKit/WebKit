@@ -683,6 +683,8 @@ webkit_target_add_swift_options(TestWebKitAPILibrary
 )
 
 list(APPEND TestWebKit_SOURCES
+    Tests/WebCore/cocoa/ScrollAnimationSmoothTests.swift
+
     Tests/WebKit/WKWebView/CodingTests.swift
     Tests/WebKit/WKWebView/TextFragments.swift
     Tests/WebKit/WKWebView/WKWebExtensionAPIAction.swift
