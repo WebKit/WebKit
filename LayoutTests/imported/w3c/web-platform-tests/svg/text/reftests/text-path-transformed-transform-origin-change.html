@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>textPath referencing a path with a CSS transform, after the transform-origin changes</title>
+<link rel="author" title="Nikolas Zimmermann" href="mailto:nzimmermann@igalia.com">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/text.html#TextPathElement">
+<link rel="help" href="https://www.w3.org/TR/css-transforms-1/#transform-origin-property">
+<link rel="match" href="text-path-transformed-transform-origin-change-ref.html">
+<meta name="assert" content="After the transform-origin of the referenced path changes, the text follows the path rotated about the new origin.">
+<script src="/common/reftest-wait.js"></script>
+<script src="/common/rendering-utils.js"></script>
+<style>#p { transform: rotate(20deg); transform-origin: 0 0; }</style>
+<svg width="400" height="300">
+  <path id="p" d="M 50 150 H 350" fill="none" stroke="silver"/>
+  <text font-size="30"><textPath href="#p">XXXXXX</textPath></text>
+</svg>
+<script>
+waitForAtLeastOneFrame().then(() => {
+  document.getElementById("p").style.transformOrigin = "200px 150px";
+  takeScreenshot();
+});
+</script>
+</html>

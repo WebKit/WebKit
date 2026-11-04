@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>textPath referencing a later path with a CSS transform, transform-box: stroke-box and a non-scaling stroke (reference)</title>
+<svg width="600" height="400">
+  <g transform="scale(2)">
+    <text font-size="15"><textPath href="#p">XXXXXX</textPath></text>
+    <!-- scale(1.5) about (25, 71.6667). -->
+    <path id="p" d="M 25 75 H 175" transform="matrix(1.5 0 0 1.5 -12.5 -35.8333)" fill="none" stroke="silver" stroke-width="6.6667"/>
+  </g>
+</svg>

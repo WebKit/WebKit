@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>textPath referencing a rect, after its CSS transform changes (reference)</title>
+<svg width="400" height="300">
+  <path id="p" d="M 50 150 H 350 V 200 H 50 Z" transform="rotate(20 200 175)" fill="none"/>
+  <text font-size="30"><textPath href="#p">XXXXXX</textPath></text>
+</svg>

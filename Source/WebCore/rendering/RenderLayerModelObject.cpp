@@ -52,6 +52,7 @@
 #include "RenderSVGResourceRadialGradient.h"
 #include "RenderSVGShape.h"
 #include "RenderSVGText.h"
+#include "RenderSVGTextPath.h"
 #include "RenderView.h"
 #include "SVGClipPathElement.h"
 #include "SVGFilterElement.h"
@@ -771,8 +772,11 @@ void RenderLayerModelObject::updateTransformAndRepaintForSVGAfterAttributeChange
     // recompute them, so when the transform actually
     // changed, invalidate both up the ancestor chain to the SVG root, giving getBBox() and paint or
     // hit-test culling a fresh rect. The scale-change paths above already scheduled a relayout for this.
-    if (previousTransform != currentTransform)
+    // Text on a path along this renderer follows the transform, so it needs layout too.
+    if (previousTransform != currentTransform) {
         invalidateCachedSVGBoundingBoxesOfAncestors();
+        RenderSVGTextPath::markReferencingTextPathsForLayout(*this);
+    }
 
     // Scale unchanged, so no relayout is needed - just repaint the move. For a non-layered renderer
     // the batched transform flush repaints the moved region by comparing the renderer's repaint rect

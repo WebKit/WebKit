@@ -30,10 +30,13 @@
 #include "NodeDocument.h"
 #include "RenderSVGShape.h"
 #include "SVGDocumentExtensions.h"
+#include "SVGElementTypeHelpers.h"
+#include "SVGMPathElement.h"
 #include "SVGParserUtilities.h"
 #include "SVGPathUtilities.h"
 #include "SVGPoint.h"
 #include "SVGPropertyOwnerRegistry.h"
+#include "SVGTextPathElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -88,6 +91,30 @@ ExceptionOr<Ref<SVGPoint>> SVGGeometryElement::calculatePointAtLength(float dist
 
     ASSERT_NOT_REACHED();
     return Exception { ExceptionCode::InvalidStateError };
+}
+
+Node::NeedsPostConnectionSteps SVGGeometryElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree)
+{
+    auto result = SVGGraphicsElement::insertionSteps(insertionType, parentOfInsertedTree);
+    invalidatePathDependencies();
+    return result;
+}
+
+void SVGGeometryElement::removingSteps(RemovalType removalType, ContainerNode& oldParentOfRemovedTree)
+{
+    SVGGraphicsElement::removingSteps(removalType, oldParentOfRemovedTree);
+    invalidatePathDependencies();
+}
+
+void SVGGeometryElement::invalidatePathDependencies()
+{
+    // Without a renderer, markForLayoutAndParentResourceInvalidation() does not reach these dependencies.
+    for (auto& element : referencingElements()) {
+        if (RefPtr mpathElement = dynamicDowncast<SVGMPathElement>(element))
+            mpathElement->targetPathChanged();
+        else if (RefPtr textPathElement = dynamicDowncast<SVGTextPathElement>(element))
+            textPathElement->updateSVGRendererForElementChange();
+    }
 }
 
 ExceptionOr<Ref<SVGPoint>> SVGGeometryElement::getPointAtLength(float distance) const

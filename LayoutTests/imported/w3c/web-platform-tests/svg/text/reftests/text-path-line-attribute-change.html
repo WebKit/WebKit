@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>textPath referencing a line, after its end points change</title>
+<link rel="author" title="Nikolas Zimmermann" href="mailto:nzimmermann@igalia.com">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/text.html#TextPathElement">
+<link rel="match" href="text-path-line-attribute-change-ref.html">
+<meta name="assert" content="After the end points of a referenced line change, the text follows the new line.">
+<script src="/common/reftest-wait.js"></script>
+<script src="/common/rendering-utils.js"></script>
+<svg width="400" height="300">
+  <line id="l" x1="50" y1="100" x2="350" y2="100"/>
+  <text font-size="30"><textPath href="#l">XXXXXX</textPath></text>
+</svg>
+<script>
+waitForAtLeastOneFrame().then(() => {
+  const line = document.getElementById("l");
+  line.setAttribute("y1", "200");
+  line.setAttribute("y2", "250");
+  takeScreenshot();
+});
+</script>
+</html>

@@ -45,6 +45,8 @@ public:
 
     bool isLayoutPathReversed() const;
 
+    static void markReferencingTextPathsForLayout(const RenderElement& shapeRenderer);
+
 private:
     void graphicsElement() const = delete;
 

@@ -30,11 +30,10 @@
 #include "RenderSVGPath.h"
 #include "SVGDocumentExtensions.h"
 #include "SVGElementTypeHelpers.h"
-#include "SVGMPathElement.h"
 #include "SVGNames.h"
 #include "SVGPathUtilities.h"
 #include "SVGPoint.h"
-#include "SVGTextPathElement.h"
+#include "SVGPropertyOwnerRegistry.h"
 #include "Settings.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StylePropertiesInlines.h"
@@ -160,31 +159,6 @@ void SVGPathElement::svgAttributeChanged(const QualifiedName& attrName)
     }
 
     SVGGeometryElement::svgAttributeChanged(attrName);
-}
-
-void SVGPathElement::invalidatePathDependencies()
-{
-    // <mpath> and <textPath> dependencies are not handled in markForLayoutAndParentResourceInvalidation
-    // when this <path> has no renderer, so we update them manually.
-    for (auto& element : referencingElements()) {
-        if (RefPtr mpathElement = dynamicDowncast<SVGMPathElement>(element.get()))
-            mpathElement->targetPathChanged();
-        else if (RefPtr textPathElement = dynamicDowncast<SVGTextPathElement>(element.get()))
-            textPathElement->updateSVGRendererForElementChange();
-    }
-}
-
-Node::NeedsPostConnectionSteps SVGPathElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree)
-{
-    auto result = SVGGeometryElement::insertionSteps(insertionType, parentOfInsertedTree);
-    invalidatePathDependencies();
-    return result;
-}
-
-void SVGPathElement::removingSteps(RemovalType removalType, ContainerNode& oldParentOfRemovedTree)
-{
-    SVGGeometryElement::removingSteps(removalType, oldParentOfRemovedTree);
-    invalidatePathDependencies();
 }
 
 float SVGPathElement::getTotalLength() const

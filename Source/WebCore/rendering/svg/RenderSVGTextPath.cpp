@@ -23,6 +23,7 @@
 
 #include "ContainerNodeInlines.h"
 #include "FloatQuad.h"
+#include "LegacyRenderSVGResource.h"
 #include "RenderBlock.h"
 #include "RenderBoxModelObjectInlines.h"
 #include "RenderElementStyleInlines.h"
@@ -97,6 +98,25 @@ Path RenderSVGTextPath::layoutPath() const
 
     path.transform(element->animatedLocalTransform());
     return path;
+}
+
+void RenderSVGTextPath::markReferencingTextPathsForLayout(const RenderElement& shapeRenderer)
+{
+    RefPtr element = dynamicDowncast<SVGGeometryElement>(shapeRenderer.element());
+    if (!element)
+        return;
+
+    for (Ref referencingElement : element->referencingElements()) {
+        if (!is<SVGTextPathElement>(referencingElement))
+            continue;
+        CheckedPtr textPathRenderer = referencingElement->renderer();
+        if (!textPathRenderer)
+            continue;
+        if (textPathRenderer->pageSettings().layerBasedSVGEngineEnabled)
+            textPathRenderer->setNeedsLayout();
+        else
+            LegacyRenderSVGResource::markForLayoutAndParentResourceInvalidation(*textPathRenderer);
+    }
 }
 
 const SVGLengthValue& RenderSVGTextPath::startOffset() const

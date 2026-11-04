@@ -65,11 +65,6 @@ private:
 
     RenderPtr<RenderElement> createElementRenderer(UniqueRef<Style::ComputedStyle>&&, const RenderTreePosition&) final;
 
-    Node::NeedsPostConnectionSteps insertionSteps(InsertionType, ContainerNode&) final;
-    void removingSteps(RemovalType, ContainerNode&) final;
-
-    void invalidatePathDependencies();
-
     void collectPresentationalHintsForAttribute(const QualifiedName&, const AtomString&, MutableStyleProperties&) final;
     void collectExtraStyleForPresentationalHints(MutableStyleProperties&) override;
     void collectDPresentationalHint(MutableStyleProperties&);

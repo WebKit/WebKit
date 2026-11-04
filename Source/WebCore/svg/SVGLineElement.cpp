@@ -94,6 +94,7 @@ void SVGLineElement::svgAttributeChanged(const QualifiedName& attrName)
         if (auto* shape = dynamicDowncast<LegacyRenderSVGShape>(renderer()))
             shape->setNeedsShapeUpdate();
 
+        invalidatePathDependencies();
         updateSVGRendererForElementChange();
         invalidateResourceImageBuffersIfNeeded();
         return;

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>textPath referencing a later path with a CSS transform, transform-box: stroke-box and a non-scaling stroke</title>
+<link rel="author" title="Nikolas Zimmermann" href="mailto:nzimmermann@igalia.com">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/text.html#TextPathElement">
+<link rel="help" href="https://www.w3.org/TR/css-transforms-1/#transform-box">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/coords.html#VectorEffects">
+<link rel="match" href="text-path-transformed-stroke-box-non-scaling-stroke-ref.html">
+<meta name="assert" content="The text follows the referenced path scaled about the top left corner of its stroke bounding box, which uses the non-scaling stroke width in user space.">
+<style>#p { transform: scale(1.5); transform-box: stroke-box; transform-origin: left top; }</style>
+<svg width="600" height="400">
+  <g transform="scale(2)">
+    <text font-size="15"><textPath href="#p">XXXXXX</textPath></text>
+    <!-- The stroke is 20 / (2 * 1.5) user units wide, so the stroke box starts at (25, 75 - 10 / 3). -->
+    <path id="p" d="M 25 75 H 175" fill="none" stroke="silver" stroke-width="20" vector-effect="non-scaling-stroke"/>
+  </g>
+</svg>
