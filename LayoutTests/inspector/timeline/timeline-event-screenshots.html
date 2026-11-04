@@ -6,7 +6,8 @@
 <script>
 
 function testRequestScreenshots() {
-    document.getElementById("test").style.width = "200px";
+    let testElement = document.getElementById("test");
+    testElement.style.width = testElement.style.width === "200px" ? "100px" : "200px";
 
     savePageData({invalidatedLayout: true});
 }
@@ -69,6 +70,36 @@ function test()
             InspectorTest.expectEqual(event.data.message.type, WI.ConsoleMessage.MessageType.Image, "Console screenshot should still be logged.");
             InspectorTest.expectEqual(importedScreenshots.records.length, records.length, "Live Console screenshots should not change the imported timeline.");
             InspectorTest.expectEqual(importedRecording.exportData().records.length, recordCount, "Live Console screenshots should not change the exported recording.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "TimelineEvent.FireScreenshots.PayloadNoEndTime",
+        description: "A Screenshot record should have a start time and image data, but no end time.",
+        async test() {
+            // The frontend drops the end time, so check the payloads.
+            let screenshotPayloads = [];
+            let originalEventRecorded = WI.timelineManager.eventRecorded;
+            WI.timelineManager.eventRecorded = function(target, recordPayload) {
+                if (recordPayload.type === InspectorBackend.Enum.Timeline.EventType.Screenshot)
+                    screenshotPayloads.push(recordPayload);
+                return originalEventRecorded.call(this, target, recordPayload);
+            };
+
+            try {
+                WI.timelineManager.enabledTimelineTypes = [WI.TimelineRecord.Type.Screenshots];
+                await InspectorTest.TimelineEvent.captureTimelineWithScript({
+                    expression: `testRequestScreenshots()`,
+                    timelineType: WI.TimelineRecord.Type.Screenshots,
+                });
+
+                InspectorTest.expectGreaterThan(screenshotPayloads.length, 0, "Should have at least 1 Screenshot record.");
+                InspectorTest.expectTrue(screenshotPayloads.every((payload) => typeof payload.startTime === "number"), "Every Screenshot record should have a start time.");
+                InspectorTest.expectTrue(screenshotPayloads.every((payload) => !("endTime" in payload)), "No Screenshot record should have an end time.");
+                InspectorTest.expectTrue(screenshotPayloads.every((payload) => payload.data.imageData.startsWith("data:image/png;base64,")), "Every Screenshot record should contain image data.");
+            } finally {
+                WI.timelineManager.eventRecorded = originalEventRecorded;
+            }
         }
     });
 
