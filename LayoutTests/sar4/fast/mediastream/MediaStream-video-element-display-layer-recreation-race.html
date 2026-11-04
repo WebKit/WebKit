@@ -1,0 +1,134 @@
+<!-- webkit-test-runner [ IPCTestingAPIEnabled=true MediaStreamTrackProcessingEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Recreating the sample buffer display layer while a worker feeds video frames must not race</title>
+</head>
+<!--
+  MediaPlayerPrivateMediaStreamAVFObjC::enqueueVideoFrame() runs on a sample thread. It takes
+  m_sampleBufferDisplayLayerLock, loads m_sampleBufferDisplayLayer and then ref()s the loaded
+  value, which are two separate steps. layersAreInitialized(size, false) stored nullptr over that
+  member on the main thread without taking the lock, and because the player holds the only strong
+  reference that store ran the destructor while a sample thread sat between its load and its
+  ref(), so the reader touched a freed WebKit::SampleBufferDisplayLayer.
+
+  Reaching that failure branch needs every CreateLayer send to fail. In the wild that happens when
+  GPUProcessConnection::waitForDidInitialize() times out, which leaves a dead connection installed
+  with no didClose, so the WebProcess never replaces it; here the IPC testing API invalidates the
+  connection directly to reach the same state. Each failed send comes back as a cancelled async
+  reply, so layersAreInitialized(size, false) -> ensureLayers() loops tens of thousands of times a
+  second, and a VideoTrackGenerator track fed from a dedicated worker drives enqueueVideoFrame()
+  against it just as often, from that worker's thread.
+
+  Without the IPC testing API - a shipping build, or a bot that does not build it - window.IPC is
+  undefined and the test does nothing, so the output is the same either way. On a build with the
+  fix compiled out this reports a heap-use-after-free in enqueueVideoFrame() under ASan, or trips
+  ASSERT_WITH_SECURITY_IMPLICATION(m_object) in ThreadSafeWeakPtrControlBlock::strongRef() when the
+  layer had a weak reference taken. It is still a race, so it is the oversubscription below that
+  makes it land every run rather than one run in four.
+
+  The test passes as long as the WebContent process does not crash.
+-->
+<body>
+<video id="video" width="64" height="64" autoplay playsinline muted></video>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+// Spinning workers oversubscribe the cores so that the sample thread gets preempted between its
+// load of m_sampleBufferDisplayLayer and the ref() of the loaded value, which is what widens the
+// window the main thread has to free the layer in. Keep this well above the core count.
+const SPINNERS = 16;
+const RACE_DURATION_MS = 20000;
+
+const workerSource = `
+    const generator = new VideoTrackGenerator();
+    postMessage({ track: generator.track }, [generator.track]);
+    const writer = generator.writable.getWriter();
+    const buffer = new Uint8Array(16 * 16 * 3 / 2);
+    let timestamp = 0;
+    (async () => {
+        for (;;) {
+            const frame = new VideoFrame(buffer, { format: "I420", codedWidth: 16, codedHeight: 16, timestamp: timestamp++ });
+            await writer.write(frame);
+            frame.close();
+        }
+    })();
+`;
+
+const objectURLs = [];
+
+function workerURL(source)
+{
+    const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+    objectURLs.push(url);
+    return url;
+}
+
+function sleep(ms)
+{
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function finish()
+{
+    for (const url of objectURLs)
+        URL.revokeObjectURL(url);
+    document.body.textContent = "PASS if no crash";
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+async function run()
+{
+    // Nothing to drive the race with: leave the output alone and pass.
+    if (!window.IPC)
+        return;
+
+    // Leave the GPU process connection installed but invalid. invalidate() also clears the
+    // connection's client, so GPUProcessConnection never sees didClose and the WebProcess keeps
+    // handing out this dead connection. Ask the UI process to reap the now clientless GPU process
+    // so that its exit is an expected one.
+    IPC.connectionForProcessTarget("GPU").invalidate();
+    if (window.testRunner)
+        testRunner.terminateGPUProcess();
+
+    const spinners = [];
+    for (let i = 0; i < SPINNERS; i++)
+        spinners.push(new Worker(workerURL("for (;;) { }")));
+
+    const generatorWorker = new Worker(workerURL(workerSource));
+    let track = null;
+    try {
+        track = await new Promise((resolve, reject) => {
+            generatorWorker.onmessage = event => resolve(event.data.track);
+            generatorWorker.onerror = event => reject(event.message);
+        });
+
+        const video = document.getElementById("video");
+        video.srcObject = new MediaStream([track]);
+
+        for (const end = performance.now() + RACE_DURATION_MS; performance.now() < end;) {
+            await sleep(500);
+            // Also run the locked writer, destroyLayers(), against the same reader.
+            video.style.display = "none";
+            video.offsetWidth;
+            video.style.display = "";
+            video.offsetWidth;
+        }
+    } finally {
+        if (track)
+            track.stop();
+        generatorWorker.terminate();
+        for (const spinner of spinners)
+            spinner.terminate();
+    }
+}
+
+run().then(finish, finish);
+</script>
+</body>
+</html>
