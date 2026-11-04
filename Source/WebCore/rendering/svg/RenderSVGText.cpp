@@ -123,6 +123,8 @@ static inline void updateFontInAllDescendants(RenderSVGText& text)
 
 void RenderSVGText::updateCachedNominalTransform()
 {
+    // Layered renderers use the layer transform, and computeNominalTransform() may return an animated value for them.
+    ASSERT(!hasLayer());
     m_cachedNominalTransform = computeNominalTransform();
 }
 
