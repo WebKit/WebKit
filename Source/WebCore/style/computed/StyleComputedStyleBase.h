@@ -492,6 +492,9 @@ public:
     inline const WebCore::Color& currentBackgroundColor() const;
     inline void setCurrentBackgroundColor(WebCore::Color);
 
+    inline bool hasAuthorHighlightColors() const;
+    inline void setHasAuthorHighlightColors();
+
     inline bool isLink() const;
     inline void setIsLink(bool);
 
@@ -804,6 +807,7 @@ public:
         PREFERRED_TYPE(bool) unsigned useTreeCountingFunctions : 1;
         PREFERRED_TYPE(bool) unsigned usesCurrentBackgroundColorKeyword : 1;
         PREFERRED_TYPE(bool) unsigned hasExplicitlyInheritedProperties : 1; // Explicitly inherits a non-inherited property.
+        PREFERRED_TYPE(bool) unsigned hasAuthorHighlightColors : 1; // Highlight pseudo-element color or background-color comes from the author origin.
         PREFERRED_TYPE(bool) unsigned disallowsFastPathInheritance : 1;
 
         // Non-property related state bits. These do not get copied by copyNonInheritedFrom().

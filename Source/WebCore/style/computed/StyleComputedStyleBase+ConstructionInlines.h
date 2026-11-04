@@ -80,6 +80,7 @@ inline ComputedStyleBase::ComputedStyleBase(CreateDefaultStyleTag)
     m_nonInheritedFlags.useTreeCountingFunctions = false;
     m_nonInheritedFlags.usesCurrentBackgroundColorKeyword = false;
     m_nonInheritedFlags.hasExplicitlyInheritedProperties = false;
+    m_nonInheritedFlags.hasAuthorHighlightColors = false;
     m_nonInheritedFlags.disallowsFastPathInheritance = false;
     m_nonInheritedFlags.firstChildState = false;
     m_nonInheritedFlags.lastChildState = false;
@@ -131,6 +132,7 @@ inline void ComputedStyleBase::NonInheritedFlags::copyNonInheritedFrom(const Non
     useTreeCountingFunctions = other.useTreeCountingFunctions;
     usesCurrentBackgroundColorKeyword = other.usesCurrentBackgroundColorKeyword;
     hasExplicitlyInheritedProperties = other.hasExplicitlyInheritedProperties;
+    hasAuthorHighlightColors = other.hasAuthorHighlightColors;
     disallowsFastPathInheritance = other.disallowsFastPathInheritance;
 }
 
