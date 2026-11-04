@@ -1,0 +1,170 @@
+<!DOCTYPE html><!-- webkit-test-runner [ WebCodecsVideoFrameRotationEnabled=true ] -->
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+// texImage2D() and texSubImage2D() take a VideoFrame's canvas image, its visible rectangle at its display size. The
+// source picture is 4x4 in four colors: red top left, green top right, blue bottom left, white bottom right.
+const source = new OffscreenCanvas(4, 4);
+const sourceContext = source.getContext("2d");
+for (const [x, y, color] of [[0, 0, "#f00"], [2, 0, "#0f0"], [0, 2, "#00f"], [2, 2, "#fff"]]) {
+    sourceContext.fillStyle = color;
+    sourceContext.fillRect(x, y, 2, 2);
+}
+
+const names = { "255,0,0,255": "red", "0,255,0,255": "green", "0,0,255,255": "blue", "255,255,255,255": "white", "0,0,0,0": "none" };
+
+const whole = new VideoFrame(source, { timestamp: 0 });
+const topHalf = new VideoFrame(whole, { visibleRect: { x: 0, y: 0, width: 4, height: 2 } });
+const rightHalf = new VideoFrame(whole, { visibleRect: { x: 2, y: 0, width: 2, height: 4 } });
+
+const gl = document.createElement("canvas").getContext("webgl");
+
+// The colors of the texels of `texture`, row by row, read as `width` x `height` from its top left corner: texels past
+// the texture read as "none", so one more row and column than the frame's display size shows the texture's size.
+function texels(texture, width, height)
+{
+    const framebuffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    assert_equals(gl.checkFramebufferStatus(gl.FRAMEBUFFER), gl.FRAMEBUFFER_COMPLETE, "framebuffer status");
+    const data = new Uint8Array(width * height * 4);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    assert_equals(gl.getError(), gl.NO_ERROR, "readPixels");
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(framebuffer);
+    const rows = [];
+    for (let y = 0; y < height; ++y) {
+        const row = [];
+        for (let x = 0; x < width; ++x) {
+            const pixel = Array.from(data.slice((y * width + x) * 4, (y * width + x + 1) * 4));
+            row.push(names[pixel.join(",")] ?? pixel.join(","));
+        }
+        rows.push(row.join(" "));
+    }
+    return rows;
+}
+
+// The texels of a texture texImage2D() made of `frame`.
+function uploaded(frame, width, height)
+{
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, frame);
+    assert_equals(gl.getError(), gl.NO_ERROR, "texImage2D");
+    const result = texels(texture, width, height);
+    gl.deleteTexture(texture);
+    return result;
+}
+
+test(() => {
+    assert_array_equals(uploaded(whole, 5, 5), ["red red green green none", "red red green green none", "blue blue white white none", "blue blue white white none", "none none none none none"]);
+}, "texImage2D() takes a whole frame");
+
+test(() => {
+    assert_array_equals(uploaded(topHalf, 5, 3), ["red red green green none", "red red green green none", "none none none none none"]);
+}, "texImage2D() takes the visible rectangle");
+
+test(() => {
+    assert_array_equals(uploaded(rightHalf, 3, 5), ["green green none", "green green none", "white white none", "white white none", "none none none"]);
+}, "texImage2D() takes a visible rectangle away from the origin");
+
+test(() => {
+    const scaled = new VideoFrame(whole, { displayWidth: 8, displayHeight: 8 });
+    const rows = uploaded(scaled, 9, 9).map((row) => row.split(" "));
+    scaled.close();
+    // Scaling may blend where the colors meet and at the edges, so the texels checked are away from those.
+    for (const y of [1, 2])
+        assert_array_equals([1, 2, 5, 6].map((x) => rows[y][x]), ["red", "red", "green", "green"]);
+    for (const y of [5, 6])
+        assert_array_equals([1, 2, 5, 6].map((x) => rows[y][x]), ["blue", "blue", "white", "white"]);
+    assert_array_equals(rows.map((row) => row[8]), Array(9).fill("none"));
+    assert_array_equals(rows[8], Array(9).fill("none"));
+}, "texImage2D() takes a whole frame at its display size");
+
+test(() => {
+    const scaled = new VideoFrame(topHalf, { displayWidth: 8, displayHeight: 4 });
+    const rows = uploaded(scaled, 9, 5).map((row) => row.split(" "));
+    scaled.close();
+    for (const y of [1, 2])
+        assert_array_equals([1, 2, 5, 6].map((x) => rows[y][x]), ["red", "red", "green", "green"]);
+    assert_array_equals(rows.map((row) => row[8]), Array(5).fill("none"));
+    assert_array_equals(rows[4], Array(9).fill("none"));
+}, "texImage2D() takes the visible rectangle at the display size");
+
+test(() => {
+    const rotated = new VideoFrame(topHalf, { rotation: 90 });
+    assert_array_equals(uploaded(rotated, 3, 5), ["red red none", "red red none", "green green none", "green green none", "none none none"]);
+    rotated.close();
+}, "texImage2D() takes the visible rectangle of a rotated frame");
+
+test(() => {
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 4, 4, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, rightHalf);
+    assert_equals(gl.getError(), gl.NO_ERROR, "texSubImage2D");
+    assert_array_equals(texels(texture, 4, 4), ["green green none none", "green green none none", "white white none none", "white white none none"]);
+    gl.deleteTexture(texture);
+}, "texSubImage2D() takes the visible rectangle");
+
+test(() => {
+    const scaled = new VideoFrame(topHalf, { displayWidth: 8, displayHeight: 4 });
+    const rows = uploaded(scaled, 8, 4).map((row) => row.split(" "));
+    scaled.close();
+    // The texels outside topHalf are blue and white, so a texel of a scaled topHalf with any blue took some of them in.
+    const blueOf = (name) => ({ red: 0, green: 0, none: 0, blue: 255, white: 255 }[name] ?? Number(name.split(",")[2]));
+    assert_array_equals(rows[3].map(blueOf), Array(8).fill(0));
+}, "texImage2D() takes nothing from outside the visible rectangle when scaling");
+
+test(() => {
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    try {
+        assert_array_equals(uploaded(rightHalf, 2, 4), ["white white", "white white", "green green", "green green"]);
+    } finally {
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    }
+}, "texImage2D() flips the visible rectangle with UNPACK_FLIP_Y_WEBGL");
+
+const gl2 = document.createElement("canvas").getContext("webgl2");
+
+// The colors of a 2 x 2 layer of the texture bound to `target` in gl2, read through a framebuffer.
+function layerTexels(texture, layer)
+{
+    const framebuffer = gl2.createFramebuffer();
+    gl2.bindFramebuffer(gl2.FRAMEBUFFER, framebuffer);
+    if (layer === undefined)
+        gl2.framebufferTexture2D(gl2.FRAMEBUFFER, gl2.COLOR_ATTACHMENT0, gl2.TEXTURE_2D, texture, 0);
+    else
+        gl2.framebufferTextureLayer(gl2.FRAMEBUFFER, gl2.COLOR_ATTACHMENT0, texture, 0, layer);
+    assert_equals(gl2.checkFramebufferStatus(gl2.FRAMEBUFFER), gl2.FRAMEBUFFER_COMPLETE, "framebuffer status");
+    const data = new Uint8Array(2 * 2 * 4);
+    gl2.readPixels(0, 0, 2, 2, gl2.RGBA, gl2.UNSIGNED_BYTE, data);
+    gl2.bindFramebuffer(gl2.FRAMEBUFFER, null);
+    gl2.deleteFramebuffer(framebuffer);
+    return [0, 1].map((y) => [0, 1].map((x) => names[Array.from(data.slice((y * 2 + x) * 4, (y * 2 + x + 1) * 4)).join(",")]).join(" "));
+}
+
+test(() => {
+    const texture = gl2.createTexture();
+    gl2.bindTexture(gl2.TEXTURE_2D, texture);
+    gl2.pixelStorei(gl2.UNPACK_SKIP_ROWS, 2);
+    try {
+        gl2.texImage2D(gl2.TEXTURE_2D, 0, gl2.RGBA, 2, 2, 0, gl2.RGBA, gl2.UNSIGNED_BYTE, rightHalf);
+    } finally {
+        gl2.pixelStorei(gl2.UNPACK_SKIP_ROWS, 0);
+    }
+    assert_equals(gl2.getError(), gl2.NO_ERROR, "texImage2D");
+    assert_array_equals(layerTexels(texture), ["white white", "white white"]);
+    gl2.deleteTexture(texture);
+}, "texImage2D() takes the source sub-rectangle within the visible rectangle");
+
+test(() => {
+    const texture = gl2.createTexture();
+    gl2.bindTexture(gl2.TEXTURE_2D_ARRAY, texture);
+    gl2.texImage3D(gl2.TEXTURE_2D_ARRAY, 0, gl2.RGBA, 2, 2, 2, 0, gl2.RGBA, gl2.UNSIGNED_BYTE, rightHalf);
+    assert_equals(gl2.getError(), gl2.NO_ERROR, "texImage3D");
+    assert_array_equals(layerTexels(texture, 0), ["green green", "green green"]);
+    assert_array_equals(layerTexels(texture, 1), ["white white", "white white"]);
+    gl2.deleteTexture(texture);
+}, "texImage3D() takes the visible rectangle");
+</script>

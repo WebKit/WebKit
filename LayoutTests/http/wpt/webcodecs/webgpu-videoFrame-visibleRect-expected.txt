@@ -1,0 +1,8 @@
+
+PASS copyExternalImageToTexture() takes a whole frame
+PASS copyExternalImageToTexture() takes the visible rectangle
+PASS copyExternalImageToTexture() takes the visible rectangle at the display size
+PASS importExternalTexture() takes a whole frame
+PASS importExternalTexture() takes the visible rectangle
+PASS importExternalTexture() takes the visible rectangle at the display size
+
