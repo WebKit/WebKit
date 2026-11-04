@@ -3767,7 +3767,7 @@ ExceptionOr<String> Internals::layerTreeAsText(Document& document, unsigned shor
     return document.frame()->contentRenderer()->compositor().layerTreeAsText(toLayerTreeAsTextOptions(flags));
 }
 
-ExceptionOr<uint64_t> Internals::layerIDForElement(Element& element)
+ExceptionOr<uint64_t> Internals::layerIDForElement(Element& element, LayerType layerType)
 {
     RefPtr document = contextDocument();
     if (!document || !document->frame())
@@ -3783,7 +3783,16 @@ ExceptionOr<uint64_t> Internals::layerIDForElement(Element& element)
         return Exception { ExceptionCode::NotFoundError };
 
     auto* backing = layerModelObject.layer()->backing();
-    return backing->graphicsLayer()->primaryLayerID() ? backing->graphicsLayer()->primaryLayerID()->object().toUInt64() : 0;
+    RefPtr graphicsLayer = backing->graphicsLayer();
+    switch (layerType) {
+    case LayerType::Primary:
+        return graphicsLayer->primaryLayerID() ? graphicsLayer->primaryLayerID()->object().toUInt64() : 0;
+    case LayerType::Backdrop:
+        return graphicsLayer->backdropLayerID() ? graphicsLayer->backdropLayerID()->object().toUInt64() : 0;
+    default:
+        ASSERT_NOT_REACHED();
+        return 0;
+    }
 }
 
 static ExceptionOr<uint64_t> getLayerID(GraphicsLayer* layer)

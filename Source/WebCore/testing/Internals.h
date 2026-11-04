@@ -594,7 +594,8 @@ public:
         LAYER_TREE_INCLUDES_ROOT_LAYERS = 4096,
     };
     ExceptionOr<String> layerTreeAsText(Document&, unsigned short flags) const;
-    ExceptionOr<uint64_t> layerIDForElement(Element&);
+    enum class LayerType { Primary, Backdrop };
+    ExceptionOr<uint64_t> layerIDForElement(Element&, LayerType);
     ExceptionOr<String> repaintRectsAsText() const;
 
     ExceptionOr<ScrollingNodeID> scrollingNodeIDForNode(Node*);

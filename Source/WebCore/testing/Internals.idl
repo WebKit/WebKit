@@ -508,6 +508,12 @@ enum ContentsFormat {
 #endif
 };
 
+
+enum LayerType {
+    "primary",
+    "backdrop"
+};
+
 [
     Conditional=DAMAGE_TRACKING,
     ExportMacro=WEBCORE_TESTSUPPORT_EXPORT,
@@ -850,7 +856,7 @@ enum ContentsFormat {
     const unsigned short LAYER_TREE_INCLUDES_ROOT_LAYERS = 4096;
     DOMString layerTreeAsText(Document document, optional unsigned short flags = 0);
 
-    unsigned long long layerIDForElement(Element element);
+    unsigned long long layerIDForElement(Element element, optional LayerType layerType = "primary");
     unsigned long long horizontalScrollbarLayerID(optional Node? node = null);
     unsigned long long verticalScrollbarLayerID(optional Node? node = null);
     DOMRect horizontalScrollbarFrameRect(optional Node? node = null);
