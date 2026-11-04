@@ -606,11 +606,6 @@ EncodedDataStatus SVGImage::dataChanged(bool allDataReceived)
                 m_page->settings().fontGenericFamilies() = parentSettings->fontGenericFamilies();
                 m_page->settings().setCSSDPropertyEnabled(parentSettings->cssDPropertyEnabled());
                 m_page->settings().setDownloadableBinaryFontTrustedTypes(parentSettings->downloadableBinaryFontTrustedTypes());
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
-                m_fallbackInvertContent = AXCustomColorModeController::shouldAdjustSVGImages(m_page);
-                m_page->settings().setAxCustomColorModeEnabled(m_fallbackInvertContent);
-                m_page->settings().setAxCustomColorModeAppearanceDetectionEnabled(false);
-#endif
             }
             protect(m_page)->setUseColorAppearance(observer->useSystemDarkAppearance(), false);
         }
@@ -642,6 +637,12 @@ EncodedDataStatus SVGImage::dataChanged(bool allDataReceived)
         // Set the intrinsic size before a container size is available.
         m_intrinsicSize = containerSize();
         reportApproximateMemoryCost();
+
+#if ENABLE(AX_CUSTOM_COLOR_MODE)
+        m_fallbackInvertContent = AXCustomColorModeController::shouldAdjustSVGImages(protect(*localMainFrame->document()));
+        m_page->settings().setAxCustomColorModeEnabled(m_fallbackInvertContent);
+        m_page->settings().setAxCustomColorModeAppearanceDetectionEnabled(false);
+#endif
     }
 
     return m_page ? EncodedDataStatus::Complete : EncodedDataStatus::Unknown;

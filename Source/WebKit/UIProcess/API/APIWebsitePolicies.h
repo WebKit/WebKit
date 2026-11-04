@@ -218,6 +218,11 @@ public:
 #endif
     const WTF::String& overrideReferrerForAllRequests() const LIFETIME_BOUND { return m_data.overrideReferrerForAllRequests; }
 
+#if ENABLE(AX_CUSTOM_COLOR_MODE)
+    void setForceDisableAXCustomColorMode(bool value) { m_data.forceDisableAXCustomColorMode = value; }
+    bool forceDisableAXCustomColorMode() const { return m_data.forceDisableAXCustomColorMode; }
+#endif
+
 private:
 #ifndef RC_REMOVE_SEC_ACCEL_4
     WebKit::WebsitePoliciesData copyData() const;

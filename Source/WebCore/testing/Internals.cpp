@@ -9174,6 +9174,13 @@ String Internals::volumetricScenePresentationMode(Element& element)
 }
 #endif
 
+#if ENABLE(AX_CUSTOM_COLOR_MODE)
+bool Internals::isAXCustomColorModeActive(const Document& document)
+{
+    return document.isAXCustomColorModeActive();
+}
+#endif
+
 // FIXME: Implement this method for iOS.
 ExceptionOr<void> Internals::copyImageAtLocation(int x, int y)
 {

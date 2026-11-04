@@ -51,6 +51,7 @@
 #import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/WKWebsitePolicies.h>
 #import <WebKit/_WKCustomHeaderFields.h>
+#import <WebKit/_WKFeature.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <wtf/Function.h>
 #import <wtf/HashMap.h>
@@ -2465,3 +2466,58 @@ TEST(WebpagePreferences, GlobalPrivacyControlRequestHeaderInSubframe)
     EXPECT_TRUE(sawMainResourceRequest);
     EXPECT_TRUE(sawSubframeMainResourceRequest);
 }
+
+#if ENABLE(AX_CUSTOM_COLOR_MODE)
+
+@interface ForceDisableAXCustomColorModeDelegate : TestNavigationDelegate <WKNavigationDelegate, WKUIDelegatePrivate>
+@property BOOL forceDisable;
+@end
+
+@implementation ForceDisableAXCustomColorModeDelegate
+
+- (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction preferences:(WKWebpagePreferences *)preferences decisionHandler:(void (^)(WKNavigationActionPolicy, WKWebpagePreferences *))decisionHandler
+{
+    RetainPtr websitePolicies = adoptNS([[WKWebpagePreferences alloc] init]);
+    [websitePolicies _setForceDisableAXCustomColorMode:_forceDisable];
+    decisionHandler(WKNavigationActionPolicyAllow, websitePolicies.get());
+}
+
+@end
+
+TEST(WebpagePreferences, ForceDisableAXCustomColorMode)
+{
+    TestWebKitAPI::HTTPServer server({
+        { "/index.html"_s, { "<script>alert(internals.isAXCustomColorModeActive())</script>"_s } },
+    });
+
+    RetainPtr configuration = [WKWebViewConfiguration _test_configurationWithTestPlugInClassName:@"WebProcessPlugInWithInternals" configureJSCForTesting:YES];
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"AXCustomColorModeEnabled"]) {
+            [[configuration preferences] _setEnabled:YES forFeature:feature];
+            break;
+        }
+    }
+
+    RetainPtr delegate = adoptNS([[ForceDisableAXCustomColorModeDelegate alloc] init]);
+    [delegate setForceDisable:NO];
+
+    {
+        RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+        [webView setNavigationDelegate:delegate];
+        [webView loadRequest:server.requestWithLocalhost("/index.html"_s)];
+
+        EXPECT_WK_STREQ("true", [webView _test_waitForAlert]);
+    }
+
+    [delegate setForceDisable:YES];
+
+    {
+        RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+        [webView setNavigationDelegate:delegate];
+        [webView loadRequest:server.requestWithLocalhost("/index.html"_s)];
+
+        EXPECT_WK_STREQ("false", [webView _test_waitForAlert]);
+    }
+}
+
+#endif
