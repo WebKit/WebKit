@@ -127,6 +127,7 @@ public:
     void breakpointActionProbe(JSC::JSGlobalObject*, JSC::BreakpointActionID, unsigned batchId, unsigned sampleId, JSC::JSValue sample) final;
     void didDeferBreakpointPause(JSC::BreakpointID) final;
     void didDropPauseAtNextOpportunity() final;
+    void didNotPauseForSpecialBreakpoint(JSC::Breakpoint&) final;
 
     NODELETE bool isPaused() const;
     NODELETE bool breakpointsActive() const;
@@ -246,6 +247,9 @@ private:
     void didBecomeIdle();
 
     void updatePauseReasonAndData(DebuggerFrontendDispatcher::Reason, RefPtr<JSON::Object>&& data);
+    void updatePauseReasonAndData(JSC::Breakpoint& specialBreakpoint, DebuggerFrontendDispatcher::Reason, RefPtr<JSON::Object>&& data);
+    void restorePauseReasonAndData(JSC::Breakpoint& specialBreakpoint);
+    void setPauseReasonAndData(DebuggerFrontendDispatcher::Reason, RefPtr<JSON::Object>&& data);
 
     RefPtr<JSON::Object> buildBreakpointPauseReason(JSC::BreakpointID);
     RefPtr<JSON::Object> buildExceptionPauseReason(JSC::JSValue exception, const InjectedScript&);
@@ -298,6 +302,13 @@ private:
 
     DebuggerFrontendDispatcher::Reason m_pauseReason;
     RefPtr<JSON::Object> m_pauseData;
+
+    struct SpecialBreakpointPauseDetails {
+        Ref<JSC::Breakpoint> breakpoint;
+        DebuggerFrontendDispatcher::Reason replacedReason;
+        RefPtr<JSON::Object> replacedData;
+    };
+    Vector<SpecialBreakpointPauseDetails> m_specialBreakpointPauseDetails;
 
     DebuggerFrontendDispatcher::Reason m_lastPauseReason;
     RefPtr<JSON::Object> m_lastPauseData;

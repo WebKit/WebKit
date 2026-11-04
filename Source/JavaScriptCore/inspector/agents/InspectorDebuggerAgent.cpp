@@ -376,6 +376,42 @@ void InspectorDebuggerAgent::setSuppressAllPauses(bool suppress)
 
 void InspectorDebuggerAgent::updatePauseReasonAndData(DebuggerFrontendDispatcher::Reason reason, RefPtr<JSON::Object>&& data)
 {
+    m_specialBreakpointPauseDetails.clear();
+    setPauseReasonAndData(reason, WTF::move(data));
+}
+
+void InspectorDebuggerAgent::updatePauseReasonAndData(JSC::Breakpoint& specialBreakpoint, DebuggerFrontendDispatcher::Reason reason, RefPtr<JSON::Object>&& data)
+{
+    m_specialBreakpointPauseDetails.append(SpecialBreakpointPauseDetails { Ref { specialBreakpoint }, m_pauseReason, m_pauseData });
+    setPauseReasonAndData(reason, WTF::move(data));
+}
+
+void InspectorDebuggerAgent::restorePauseReasonAndData(JSC::Breakpoint& specialBreakpoint)
+{
+    auto index = m_specialBreakpointPauseDetails.reverseFindIf([&](auto& details) {
+        return details.breakpoint.ptr() == &specialBreakpoint;
+    });
+    if (index == notFound)
+        return;
+
+    auto replacedReason = m_specialBreakpointPauseDetails[index].replacedReason;
+    auto replacedData = WTF::move(m_specialBreakpointPauseDetails[index].replacedData);
+    m_specialBreakpointPauseDetails.removeAt(index);
+
+    // Another special breakpoint scheduled after this one replaced its details, and now replaces what this one had replaced.
+    if (index < m_specialBreakpointPauseDetails.size()) {
+        m_specialBreakpointPauseDetails[index].replacedReason = replacedReason;
+        m_specialBreakpointPauseDetails[index].replacedData = WTF::move(replacedData);
+        return;
+    }
+
+    // Set directly, as updatePauseReasonAndData() would keep the stale details as the last ones.
+    m_pauseReason = replacedReason;
+    m_pauseData = WTF::move(replacedData);
+}
+
+void InspectorDebuggerAgent::setPauseReasonAndData(DebuggerFrontendDispatcher::Reason reason, RefPtr<JSON::Object>&& data)
+{
     if (m_pauseReason != DebuggerFrontendDispatcher::Reason::Other && m_pauseReason != DebuggerFrontendDispatcher::Reason::BlackboxedScript) {
         m_lastPauseReason = m_pauseReason;
         m_lastPauseData = WTF::move(m_pauseData);
@@ -1209,7 +1245,7 @@ bool InspectorDebuggerAgent::schedulePauseForSpecialBreakpoint(JSC::Breakpoint& 
     if (!m_debugger.schedulePauseForSpecialBreakpoint(breakpoint))
         return false;
 
-    updatePauseReasonAndData(reason, WTF::move(data));
+    updatePauseReasonAndData(breakpoint, reason, WTF::move(data));
     return true;
 }
 
@@ -1972,6 +2008,9 @@ void InspectorDebuggerAgent::didPause(JSC::JSGlobalObject* globalObject, JSC::De
         case JSC::Debugger::PausedAtEndOfProgram:
             // Pause was just stepping. Nothing to report.
             break;
+        case JSC::Debugger::PausedAtDefaultClassConstructor:
+            // The pause reason and data were already set when the special breakpoint was scheduled.
+            break;
         case JSC::Debugger::PausedAfterAwait:
             // We should not have preserved the pause reason and data.
             ASSERT(!m_pauseData);
@@ -2104,12 +2143,20 @@ void InspectorDebuggerAgent::didDropPauseAtNextOpportunity()
     clearPauseDetails();
 }
 
+void InspectorDebuggerAgent::didNotPauseForSpecialBreakpoint(JSC::Breakpoint& breakpoint)
+{
+    restorePauseReasonAndData(breakpoint);
+}
+
 void InspectorDebuggerAgent::breakProgram(DebuggerFrontendDispatcher::Reason reason, RefPtr<JSON::Object>&& data, RefPtr<JSC::Breakpoint>&& specialBreakpoint)
 {
     if (!m_debugger.canBreakProgram())
         return;
 
-    updatePauseReasonAndData(reason, WTF::move(data));
+    if (specialBreakpoint)
+        updatePauseReasonAndData(*specialBreakpoint, reason, WTF::move(data));
+    else
+        updatePauseReasonAndData(reason, WTF::move(data));
 
     m_debugger.breakProgram(WTF::move(specialBreakpoint));
 }

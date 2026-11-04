@@ -1,0 +1,86 @@
+CONSOLE MESSAGE: runFoo start
+CONSOLE MESSAGE: runBar start
+CONSOLE MESSAGE: runBar end
+CONSOLE MESSAGE: runFoo end
+CONSOLE MESSAGE: details end
+Tests that a symbolic breakpoint on a class without a constructor follows the blackboxing of the script of the class, in an internal world and for a script that is blackboxed by its URL.
+
+
+== Running test suite: SymbolicBreakpoint.Construct.DefaultConstructor.Blackboxed
+-- Running test case: SymbolicBreakpoint.Construct.DefaultConstructor.InternalWorld.WithoutConstructor
+PASS: Should pause 0 time(s).
+
+-- Running test case: SymbolicBreakpoint.Construct.DefaultConstructor.InternalWorld.WithConstructor
+PASS: Should pause 0 time(s).
+
+-- Running test case: SymbolicBreakpoint.Construct.DefaultConstructor.URL.WithoutConstructor
+PASS: Should pause 1 time(s).
+PASS: Pause 1 should have the reason blackboxed-script.
+PASS: Pause 1 should be in pageMessage.
+
+-- Running test case: SymbolicBreakpoint.Construct.DefaultConstructor.URL.WithConstructor
+PASS: Should pause 1 time(s).
+PASS: Pause 1 should have the reason blackboxed-script.
+PASS: Pause 1 should be in pageMessage.
+
+-- Running test case: SymbolicBreakpoint.Construct.DefaultConstructor.URL.DeferredLineBreakpoint
+PASS: Should pause 1 time(s).
+PASS: Pause 1 should have the reason blackboxed-script.
+PASS: Pause 1 should be in pageMessage.
+
+-- Running test case: SymbolicBreakpoint.Construct.DefaultConstructor.URL.WithoutConstructor.EvaluateInBlackboxed
+PASS: Should pause 1 time(s).
+PASS: Pause 1 should have the reason blackboxed-script.
+PASS: Pause 1 should be in pageMessage.
+
+-- Running test case: SymbolicBreakpoint.Construct.DefaultConstructor.URL.DeferredBreakpoint
+PASS: Should pause 1 time(s).
+PASS: Pause 1 should have the reason blackboxed-script.
+PASS: Pause 1 should be in runDeferredBarFoo.
+
+-- Running test case: SymbolicBreakpoint.Construct.DefaultConstructor.URL.DeferredPause
+PASS: Should pause 1 time(s).
+PASS: Pause 1 should have the reason blackboxed-script.
+PASS: Pause 1 should be in pageMessage.
+PASS: Pause 1 should have the original reason FunctionCall.
+PASS: Pause 1 should have the original name EvaluatedSecondFoo.
+
+-- Running test case: SymbolicBreakpoint.Construct.DefaultConstructor.URL.DeferredPause.ConditionFalse
+PASS: Should pause 1 time(s).
+PASS: Pause 1 should have the reason blackboxed-script.
+PASS: Pause 1 should be in pageMessage.
+PASS: Pause 1 should have the original reason FunctionCall.
+PASS: Pause 1 should have the original name EvaluatedFalseFirstFoo.
+
+-- Running test case: SymbolicBreakpoint.Construct.DefaultConstructor.URL.DeferredPause.SameBreakpoint
+PASS: Should pause 1 time(s).
+PASS: Pause 1 should have the reason blackboxed-script.
+PASS: Pause 1 should be in pageMessage.
+PASS: Pause 1 should have the original reason FunctionCall.
+PASS: Pause 1 should have the original name EvaluatedRegexFirstFoo.
+
+-- Running test case: SymbolicBreakpoint.Construct.DefaultConstructor.URL.DeferredBreakpoint.SameBreakpoint
+PASS: Should pause 1 time(s).
+PASS: Pause 1 should have the reason debugger-statement.
+PASS: Pause 1 should be in runDedupeOuter.
+
+-- Running test case: SymbolicBreakpoint.Construct.DefaultConstructor.URL.PendingPause.ConfirmedBreakpoint
+PASS: Should pause 1 time(s).
+PASS: Pause 1 should have the reason blackboxed-script.
+PASS: Pause 1 should be in runConfirmedAfter.
+PASS: Pause 1 should have the original reason FunctionCall.
+PASS: Pause 1 should have the original name ConfirmedFoo.
+
+-- Running test case: SymbolicBreakpoint.Construct.DefaultConstructor.URL.DeferredBreakpoint.PauseDetails
+PASS: Should pause 1 time(s).
+PASS: Pause 1 should have the reason blackboxed-script.
+PASS: Pause 1 should be in runDetailsOuter.
+PASS: Pause 1 should have the original reason FunctionCall.
+PASS: Pause 1 should have the original name DetailsPageFoo.
+
+-- Running test case: SymbolicBreakpoint.Construct.DefaultConstructor.URL.PendingPause.PauseDetails
+PASS: Should pause 1 time(s).
+PASS: Pause 1 should have the reason blackboxed-script.
+PASS: Pause 1 should be in pageMessage.
+PASS: Pause 1 should have the original name undefined.
+
