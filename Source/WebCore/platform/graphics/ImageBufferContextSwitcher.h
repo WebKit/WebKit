@@ -42,6 +42,9 @@ private:
     GraphicsContext* drawingContext(GraphicsContext& destinationContext) const override;
 
     bool hasSourceImage() const override { return m_sourceImage; }
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    ImageBuffer* sourceImage() const override { return m_sourceImage.get(); }
+#endif
 
     void beginClipAndDrawSourceImage(GraphicsContext& destinationContext, const FloatRect& repaintRect, const FloatRect& clipRect, NOESCAPE const Function<void(GraphicsContext&)>& applyAdditionalDestinationClip) override;
     void endClipAndDrawSourceImage(GraphicsContext& destinationContext, const ColorSpace&) override;

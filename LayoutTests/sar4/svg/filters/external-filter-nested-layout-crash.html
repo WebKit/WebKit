@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<body>
+<p>PASS if it does not crash.</p>
+<!-- Preloaded so the later filter load reuses the same memory cache entry, which makes the external
+     filter document and the <image> below share one SVGImage and one Page. Hidden, so that page is
+     never resized before the paint below draws it. -->
+<img id="preload" src="resources/external-filter-turbulence.svg" style="display:none">
+<svg id="host" xmlns="http://www.w3.org/2000/svg" width="320" height="240"></svg>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const svgNamespace = "http://www.w3.org/2000/svg";
+let image = null;
+let step = 0;
+
+function arm()
+{
+    // The filter lives in the external document, so applyResource() switches the host's paint
+    // context into an ImageBuffer owned by that filter's FilterData.
+    let g = document.createElementNS(svgNamespace, "g");
+    g.setAttribute("style", "filter: url(resources/external-filter-turbulence.svg#F)");
+
+    // Painting this child draws the same SVGImage, which resizes and lays out the external
+    // document synchronously inside the host's paint. That layout used to clear the filter's
+    // FilterData map, freeing the ImageBuffer the host paint was still drawing into.
+    image = document.createElementNS(svgNamespace, "image");
+    image.setAttribute("href", "resources/external-filter-turbulence.svg");
+    image.setAttribute("width", "64");
+    image.setAttribute("height", "48");
+    g.appendChild(image);
+
+    document.getElementById("host").appendChild(g);
+}
+
+function bump()
+{
+    if (++step > 4) {
+        if (window.testRunner)
+            testRunner.notifyDone();
+        return;
+    }
+    // A new container size makes the next paint lay the external document out again.
+    image.setAttribute("width", String(64 + 16 * step));
+    requestAnimationFrame(bump);
+}
+
+function start()
+{
+    arm();
+    requestAnimationFrame(bump);
+}
+
+let preload = document.getElementById("preload");
+if (preload.complete && preload.naturalWidth)
+    start();
+else {
+    preload.addEventListener("load", start);
+    preload.addEventListener("error", start);
+}
+</script>
+</body>
+</html>

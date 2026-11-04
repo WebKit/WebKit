@@ -35,6 +35,9 @@ namespace WebCore {
 class Filter;
 class FilterResults;
 class GraphicsContext;
+#ifndef RC_REMOVE_SEC_ACCEL_4
+class ImageBuffer;
+#endif
 
 class GraphicsContextSwitcher {
     WTF_MAKE_TZONE_ALLOCATED(GraphicsContextSwitcher);
@@ -48,6 +51,9 @@ public:
     virtual GraphicsContext* drawingContext(GraphicsContext& destinationContext) const { return &destinationContext; }
 
     virtual bool hasSourceImage() const { return false; }
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    virtual ImageBuffer* sourceImage() const { return nullptr; }
+#endif
 
     virtual void beginClipAndDrawSourceImage(GraphicsContext& destinationContext, const FloatRect& repaintRect, const FloatRect& clipRect, NOESCAPE const Function<void(GraphicsContext&)>& applyAdditionalDestinationClip = { }) = 0;
     virtual void endClipAndDrawSourceImage(GraphicsContext& destinationContext, const ColorSpace&) = 0;
