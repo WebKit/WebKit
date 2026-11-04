@@ -667,8 +667,8 @@ CodePtr<JSEntryPtrTag> RTT::jsToWasmICEntrypoint() const
 #else
             slowPath.append(jit.branchIfNotNumber(scratchGPR));
 #endif
-            auto isInt32 = jit.branchIfInt32(scratchGPR);
-            jit.unboxDouble(scratchGPR, scratchGPR, scratchFPR);
+            auto isInt32 = jit.branchIfInt32(scratchGPR, DoNotHaveTagRegisters);
+            jit.unboxDouble(scratchGPR, stackLimitGPR, scratchFPR, DoNotHaveTagRegisters);
             if (argumentType(i).isF32())
                 jit.convertDoubleToFloat(scratchFPR, scratchFPR);
             auto done = jit.jump();
