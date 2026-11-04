@@ -36,6 +36,10 @@
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include <wtf/Vector.h>
 
+#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#include <WebKitAdditions/AXCustomColorModeController.h>
+#endif
+
 namespace WebCore {
 
 // Used for array indexing, so not an enum class.
@@ -246,6 +250,13 @@ static void paintNinePieceImage(const T& ninePieceImage, GraphicsContext& graphi
         return;
 
     InterpolationQualityMaintainer interpolationMaintainer(graphicsContext, ImageQualityController::interpolationQualityFromStyle(style));
+
+#if ENABLE(AX_CUSTOM_COLOR_MODE)
+    if constexpr (!std::is_same_v<T, Style::MaskBorder>) {
+        if (renderer && AXCustomColorModeController::shouldForceInvertBitmapImage(*renderer, *styleImage))
+            options = { options, InvertContent::Forced };
+    }
+#endif
 
     for (ImagePiece piece = MinPiece; piece < MaxPiece; ++piece) {
         if ((piece == MiddlePiece && !ninePieceImage.slice().fill) || isEmptyPieceRect(piece, destinationRects, sourceRects))

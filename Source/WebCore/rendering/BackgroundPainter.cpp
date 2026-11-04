@@ -559,10 +559,12 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
 #if ENABLE(AX_CUSTOM_COLOR_MODE)
             auto invertContent = [&] {
                 if (image->drawsSVGImage())
-                    return AXCustomColorModeController::shouldInvertSVGImage(clientForBackgroundImage, *image);
+                    return AXCustomColorModeController::shouldInvertSVGImage(clientForBackgroundImage, *image) ? InvertContent::Yes : InvertContent::No;
                 if constexpr (std::is_same_v<Layer, Style::MaskLayer>)
-                    return false;
-                return AXCustomColorModeController::shouldInvertBackgroundImage(clientForBackgroundImage, *bgImage, geometry.destinationRect.size(), geometry.tileSize);
+                    return InvertContent::No;
+                if (AXCustomColorModeController::shouldForceInvertBitmapImage(clientForBackgroundImage, *bgImage))
+                    return InvertContent::Forced;
+                return AXCustomColorModeController::shouldInvertBackgroundImage(clientForBackgroundImage, *bgImage, geometry.destinationRect.size(), geometry.tileSize) ? InvertContent::Yes : InvertContent::No;
             };
 #endif
 
@@ -574,7 +576,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
                 m_renderer.chooseInterpolationQuality(context, *image, &layer.layer, geometry.tileSize),
                 document().settings().imageSubsamplingEnabled() ? AllowImageSubsampling::Yes : AllowImageSubsampling::No,
 #if ENABLE(AX_CUSTOM_COLOR_MODE)
-                invertContent() ? InvertContent::Yes : InvertContent::No,
+                invertContent(),
 #endif
                 document().settings().showDebugBorders() ? ShowDebugBackground::Yes : ShowDebugBackground::No,
                 document().settings().hdrAcceleratedApplyGainMapEnabled() ? AllowAcceleratedApplyGainMap::Yes : AllowAcceleratedApplyGainMap::No,

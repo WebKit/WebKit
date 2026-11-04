@@ -209,9 +209,12 @@ void LegacyRenderSVGImage::paintForeground(PaintInfo& paintInfo)
 #if ENABLE(AX_CUSTOM_COLOR_MODE)
     auto invertContent = [&] {
         if (image->drawsSVGImage())
-            return AXCustomColorModeController::shouldInvertSVGImage(*this, *image);
+            return AXCustomColorModeController::shouldInvertSVGImage(*this, *image) ? InvertContent::Yes : InvertContent::No;
 
-        return AXCustomColorModeController::shouldInvertContentImage(*this, destRect.size());
+        if (RefPtr styleImage = imageResource().styleImage(); styleImage && AXCustomColorModeController::shouldForceInvertBitmapImage(*this, *styleImage))
+            return InvertContent::Forced;
+
+        return AXCustomColorModeController::shouldInvertContentImage(*this, destRect.size()) ? InvertContent::Yes : InvertContent::No;
     };
 #endif
 
@@ -220,7 +223,7 @@ void LegacyRenderSVGImage::paintForeground(PaintInfo& paintInfo)
         ImageQualityController::chooseInterpolationQualityForSVG(paintInfo.context(), *this, *image),
         settings().imageSubsamplingEnabled() ? AllowImageSubsampling::Yes : AllowImageSubsampling::No,
 #if ENABLE(AX_CUSTOM_COLOR_MODE)
-        invertContent() ? InvertContent::Yes : InvertContent::No,
+        invertContent(),
 #endif
         settings().showDebugBorders() ? ShowDebugBackground::Yes : ShowDebugBackground::No,
         settings().hdrAcceleratedApplyGainMapEnabled() ? AllowAcceleratedApplyGainMap::Yes : AllowAcceleratedApplyGainMap::No,
