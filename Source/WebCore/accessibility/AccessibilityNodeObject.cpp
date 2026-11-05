@@ -2132,7 +2132,7 @@ AXCoreObject::AccessibilityChildrenVector AccessibilityNodeObject::cells()
     // row * columns may not be exactly correct when considering things
     // like rowspan / colspan, but it should be close enough.
     cells.reserveInitialCapacity(rareData->rowCount() * rareData->columnCount());
-#ifndef RC_REMOVE_SEC_ACCEL_4
+#ifdef RC_REMOVE_SEC_ACCEL_4
     for (const auto& row : rareData->tableRows())
 #else
     auto tableRows = rareData->tableRows();
