@@ -44,7 +44,7 @@ enum class AttributionEphemeral : bool { No, Yes };
 
 class PrivateClickMeasurement {
 public:
-    enum class PcmDataCarried : bool { NonPersonallyIdentifiable, PersonallyIdentifiable };
+    enum class PcmDataCarried : uint8_t { NonPersonallyIdentifiable, PersonallyIdentifiableEnforcingPrivacyProxy, PersonallyIdentifiable };
     enum class IsRunningLayoutTest : bool { No, Yes };
 
     using SourceID = uint8_t;
