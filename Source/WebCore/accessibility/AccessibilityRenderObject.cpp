@@ -2320,7 +2320,12 @@ AccessibilityObject* AccessibilityRenderObject::accessibilityImageMapHitTest(HTM
     if (!associatedImage)
         return nullptr;
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     for (const auto& child : associatedImage->unignoredChildren()) {
+#else
+    auto childrenCopy = associatedImage->unignoredChildren();
+    for (const auto& child : childrenCopy) {
+#endif // RC_REMOVE_SEC_ACCEL_4
         if (child->elementRect().contains(point))
             return dynamicDowncast<AccessibilityObject>(child.get());
     }

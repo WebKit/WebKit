@@ -365,7 +365,12 @@ LayoutRect AccessibilityNodeObject::boundingBoxRect() const
 {
     if (hasDisplayContents()) {
         LayoutRect contentsRect;
+#ifdef RC_REMOVE_SEC_ACCEL_4
         for (const auto& child : const_cast<AccessibilityNodeObject*>(this)->unignoredChildren())
+#else
+        auto childrenCopy = const_cast<AccessibilityNodeObject*>(this)->unignoredChildren();
+        for (const auto& child : childrenCopy)
+#endif // RC_REMOVE_SEC_ACCEL_4
             contentsRect.unite(child->elementRect());
 
         if (!contentsRect.isEmpty())
@@ -3327,7 +3332,12 @@ String AccessibilityNodeObject::textAsLabelFor(const AccessibilityObject& labele
 
     if (isNativeLabel()) {
         StringBuilder builder;
+#ifdef RC_REMOVE_SEC_ACCEL_4
         for (const auto& child : const_cast<AccessibilityNodeObject*>(this)->unignoredChildren()) {
+#else
+        auto childrenCopy = const_cast<AccessibilityNodeObject*>(this)->unignoredChildren();
+        for (const auto& child : childrenCopy) {
+#endif // RC_REMOVE_SEC_ACCEL_4
             if (child.ptr() == &labeledObject)
                 continue;
 
@@ -4397,7 +4407,12 @@ String AccessibilityNodeObject::stringValue() const
     }
 
     if (isComboBox()) {
+#ifdef RC_REMOVE_SEC_ACCEL_4
         for (const auto& child : const_cast<AccessibilityNodeObject*>(this)->unignoredChildren()) {
+#else
+        auto childrenCopy = const_cast<AccessibilityNodeObject*>(this)->unignoredChildren();
+        for (const auto& child : childrenCopy) {
+#endif // RC_REMOVE_SEC_ACCEL_4
             if (!child->isListBox())
                 continue;
 
@@ -4497,7 +4512,12 @@ static String accessibleNameForNode(Node& node, Node* labelledbyNode, DescendInt
         if (axObject->isListBox())
             selectedChildren = axObject->selectedChildren();
         else if (axObject->isComboBox()) {
+#ifdef RC_REMOVE_SEC_ACCEL_4
             for (const auto& child : axObject->unignoredChildren()) {
+#else
+            auto childrenCopy = axObject->unignoredChildren();
+            for (const auto& child : childrenCopy) {
+#endif // RC_REMOVE_SEC_ACCEL_4
                 if (child->isListBox()) {
                     selectedChildren = child->selectedChildren();
                     break;
