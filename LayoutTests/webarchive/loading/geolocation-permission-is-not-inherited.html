@@ -1,0 +1,26 @@
+<html><!-- webkit-test-runner [ AlwaysAllowLocalWebarchive=true ] -->
+<body>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+    testRunner.setMockGeolocationPosition(51.478, -0.166, 100);
+    testRunner.setGeolocationPermission(true);
+}
+if (window.internals)
+    internals.setAlwaysAllowLocalWebarchive(true);
+
+// A regular local page must still be granted geolocation once the client allows it; the web
+// archive arm only means something if the denial is specific to the archive. If this request is
+// denied the test prints a failure here instead of navigating, so a geolocation check that is too
+// strict fails the test rather than passing it for the wrong reason.
+navigator.geolocation.getCurrentPosition(function() {
+    window.location = "resources/geolocation-in-web-archive.webarchive";
+}, function(error) {
+    document.body.textContent = "FAIL: the local test page was denied geolocation (code " + error.code + ").";
+    if (window.testRunner)
+        testRunner.notifyDone();
+});
+</script>
+</body>
+</html>

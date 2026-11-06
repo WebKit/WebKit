@@ -3398,7 +3398,7 @@ private:
     void requestNotificationPermission(const String& originString, CompletionHandler<void(bool allowed)>&&);
 
 #if ENABLE(WEB_ARCHIVE)
-    bool NODELETE shouldAlwaysPromptForPermission(WebCore::PermissionName) const;
+    bool NODELETE shouldIgnoreCachedPermission(WebCore::PermissionName) const;
 #endif
 
     void didChangeContentSize(const WebCore::IntSize&);
