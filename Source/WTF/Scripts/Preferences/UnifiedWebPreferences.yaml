@@ -7102,6 +7102,14 @@ ViewportSegmentsAPIEnabled:
   humanReadableDescription: "Enable the Viewport Segments API"
   defaultValue: false
 
+VisibilityStateEntryEnabled:
+  type: bool
+  status: testable
+  category: dom
+  humanReadableName: "Visibility State Entry API"
+  humanReadableDescription: "Enable visibility state performance entries"
+  defaultValue: false
+
 VisibleDebugOverlayRegions:
   type: uint32_t
   status: embedder
