@@ -35,7 +35,9 @@
 #include "ArgumentCoders.h"
 #include "GeneratedSerializers.h"
 
+#if defined(__OBJC__) || !PLATFORM(MAC)
 #include <JavaScriptCore/AssemblyHelpers.h>
+#endif
 #include <JavaScriptCore/JSCJSValueInlines.h>
 #include <JavaScriptCore/JSGlobalObject.h>
 

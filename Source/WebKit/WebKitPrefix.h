@@ -58,7 +58,9 @@
 
 #ifdef __cplusplus
 #include <algorithm> // needed for exception_defines.h
+#if !defined(BUILDING_WITH_CMAKE) || !PLATFORM(MAC)
 #include <chrono>
+#endif
 #include <functional>
 #include <list>
 #include <memory>
@@ -88,7 +90,9 @@
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreAudio/CoreAudio.h>
 #include <CoreAudioTypes/CoreAudioTypes.h>
+#if !defined(BUILDING_WITH_CMAKE) || defined(__OBJC__)
 #include <CoreMedia/CoreMedia.h>
+#endif
 #include <Network/Network.h>
 #include <Security/Security.h>
 #include <dlfcn.h>
@@ -576,6 +580,23 @@
 #include "WebKitLogDefinitions.h"
 #include "WebPageProxyIdentifier.h"
 #include "WebPushDaemonConnectionConfiguration.h"
+
+#if PLATFORM(MAC)
+#if !defined(__OBJC__)
+#include <CoreServices/CoreServices.h>
+#include <wtf/CoroutineUtilities.h>
+
+#include "LoadedWebArchive.h"
+#include "NavigationActionData.h"
+#include "RemoteVideoFrameProxyProperties.h"
+#include "SpeechRecognitionServer.h"
+#include "StreamClientConnection.h"
+#include "WebCompiledContentRuleList.h"
+#include "WebResourceLoadStatisticsStore.h"
+#else
+#include "GeneratedWebKitSecureCoding.h"
+#endif
+#endif
 #endif // defined(BUILDING_WITH_CMAKE)
 
 #endif
