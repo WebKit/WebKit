@@ -296,6 +296,12 @@ void RenderSVGImage::imageFinishedLoading(const Style::Image& image)
     RenderSVGModelObject::imageFinishedLoading(image);
 }
 
+void RenderSVGImage::clearRenderingCaches()
+{
+    RenderSVGModelObject::clearRenderingCaches();
+    m_bufferedForeground = nullptr;
+}
+
 void RenderSVGImage::forEachStyleImage(NOESCAPE const ScopedLambda<void(Style::Image&)>& function)
 {
     RenderSVGModelObject::forEachStyleImage(function);
