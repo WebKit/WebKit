@@ -43,14 +43,14 @@
 
 namespace WebCore {
 
-static Path pathFromCircleElement(const SVGCircleElement& element)
+static Path pathFromCircleElement(const SVGCircleElement& element, const Style::ComputedStyle* nonRenderedStyle)
 {
     CheckedPtr renderer = element.renderer();
-    if (!renderer)
+    CheckedPtr style = renderer ? &renderer->style() : nonRenderedStyle;
+    if (!style)
         return { };
 
     Path path;
-    CheckedRef style = renderer->style();
     auto usedZoom = style->usedZoomForLength();
     SVGLengthContext lengthContext(&element);
     float r = lengthContext.valueForLength(style->r(), usedZoom);
@@ -62,13 +62,13 @@ static Path pathFromCircleElement(const SVGCircleElement& element)
     return path;
 }
 
-static Path pathFromEllipseElement(const SVGEllipseElement& element)
+static Path pathFromEllipseElement(const SVGEllipseElement& element, const Style::ComputedStyle* nonRenderedStyle)
 {
     CheckedPtr renderer = element.renderer();
-    if (!renderer)
+    CheckedPtr style = renderer ? &renderer->style() : nonRenderedStyle;
+    if (!style)
         return { };
 
-    CheckedRef style = renderer->style();
     SVGLengthContext lengthContext(&element);
 
     // Per SVG 2 §10.4: an `auto` value for either rx or ry is converted to the
@@ -146,13 +146,13 @@ static Path pathFromPolylineElement(const SVGPolylineElement& element)
     return Path::createNonTransient(path.segments());
 }
 
-static Path pathFromRectElement(const SVGRectElement& element)
+static Path pathFromRectElement(const SVGRectElement& element, const Style::ComputedStyle* nonRenderedStyle)
 {
     CheckedPtr renderer = element.renderer();
-    if (!renderer)
+    CheckedPtr style = renderer ? &renderer->style() : nonRenderedStyle;
+    if (!style)
         return { };
 
-    CheckedRef style = renderer->style();
     auto usedZoom = style->usedZoomForLength();
     SVGLengthContext lengthContext(&element);
     auto size = FloatSize {
@@ -214,13 +214,13 @@ static Path pathFromUseElement(const SVGUseElement& element)
     return path;
 }
 
-Path pathFromGraphicsElement(const SVGElement& element)
+Path pathFromGraphicsElement(const SVGElement& element, const Style::ComputedStyle* nonRenderedStyle)
 {
     switch (element.tagQName().nodeName()) {
     case ElementNames::SVG::circle:
-        return pathFromCircleElement(uncheckedDowncast<SVGCircleElement>(element));
+        return pathFromCircleElement(uncheckedDowncast<SVGCircleElement>(element), nonRenderedStyle);
     case ElementNames::SVG::ellipse:
-        return pathFromEllipseElement(uncheckedDowncast<SVGEllipseElement>(element));
+        return pathFromEllipseElement(uncheckedDowncast<SVGEllipseElement>(element), nonRenderedStyle);
     case ElementNames::SVG::line:
         return pathFromLineElement(uncheckedDowncast<SVGLineElement>(element));
     case ElementNames::SVG::path:
@@ -230,7 +230,7 @@ Path pathFromGraphicsElement(const SVGElement& element)
     case ElementNames::SVG::polyline:
         return pathFromPolylineElement(uncheckedDowncast<SVGPolylineElement>(element));
     case ElementNames::SVG::rect:
-        return pathFromRectElement(uncheckedDowncast<SVGRectElement>(element));
+        return pathFromRectElement(uncheckedDowncast<SVGRectElement>(element), nonRenderedStyle);
     case ElementNames::SVG::use:
         return pathFromUseElement(uncheckedDowncast<SVGUseElement>(element));
     default:
