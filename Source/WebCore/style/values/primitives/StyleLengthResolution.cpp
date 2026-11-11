@@ -64,23 +64,32 @@ static double unzoomFontMetric(double metric, const FontDescription& fontDescrip
 // Resolve the "em", "rem" and "quirky-em" units.
 // https://drafts.csswg.org/css-values-4/#em
 // https://drafts.csswg.org/css-values-4/#rem
-static double resolveEm(const FontCascade& fontCascadeForUnit)
+static double resolveEm(CSSPropertyID propertyToCompute, const FontCascade& fontCascadeForUnit)
 {
     auto& fontDescription = fontCascadeForUnit.fontDescription();
-    return fontDescription.computedSize();
+
+    // FIXME: Should probably use computedSize for every property.
+    if (propertyToCompute == CSSPropertyFontSize)
+        return fontDescription.computedSize();
+
+    return fontDescription.unzoomedUsedSize();
 }
 
 // Resolve the "ex" and "rex" units.
 // https://drafts.csswg.org/css-values-4/#ex
 // https://drafts.csswg.org/css-values-4/#rex
-static double resolveEx(const FontCascade& fontCascadeForUnit)
+static double resolveEx(CSSPropertyID propertyToCompute, const FontCascade& fontCascadeForUnit)
 {
     auto& fontDescription = fontCascadeForUnit.fontDescription();
     auto& fontMetrics = fontCascadeForUnit.metricsOfPrimaryFont();
     if (fontMetrics.xHeight())
         return unzoomFontMetric(fontMetrics.xHeight().value(), fontDescription);
 
-    return fontDescription.computedSize() / 2.0;
+    // FIXME: Should probably use computedSize for every property.
+    if (propertyToCompute == CSSPropertyFontSize)
+        return fontDescription.computedSize() / 2.0;
+
+    return fontDescription.unzoomedUsedSize() / 2.0;
 }
 
 // Resolve the "cap" and "rcap" units.
@@ -516,9 +525,9 @@ static double resolveLengthWithoutTextZoom(double value, CSS::LengthUnit lengthU
 
     case Em:
     case QuirkyEm:
-        return value * resolveEm(adaptor.fontCascadeForFontUnits());
+        return value * resolveEm(adaptor.property(), adaptor.fontCascadeForFontUnits());
     case Ex:
-        return value * resolveEx(adaptor.fontCascadeForFontUnits());
+        return value * resolveEx(adaptor.property(), adaptor.fontCascadeForFontUnits());
     case Cap:
         return value * resolveCap(adaptor.fontCascadeForFontUnits());
 
@@ -533,13 +542,13 @@ static double resolveLengthWithoutTextZoom(double value, CSS::LengthUnit lengthU
     // MARK: "root font dependent" resolution
 
     case Rem:
-        return value * resolveEm(adaptor.fontCascadeForRootFontUnits());
+        return value * resolveEm(adaptor.property(), adaptor.fontCascadeForRootFontUnits());
     case Rcap:
         return value * resolveCap(adaptor.fontCascadeForRootFontUnits());
     case Rch:
         return value * resolveCh(adaptor.fontCascadeForRootFontUnits());
     case Rex:
-        return value * resolveEx(adaptor.fontCascadeForRootFontUnits());
+        return value * resolveEx(adaptor.property(), adaptor.fontCascadeForRootFontUnits());
     case Ric:
         return value * resolveIc(adaptor.fontCascadeForRootFontUnits());
 
@@ -793,7 +802,7 @@ bool equalForLengthResolution(const ComputedStyle& styleA, const ComputedStyle& 
 
 double emToPxDouble(double value, const ComputedStyle& style)
 {
-    return value * style.fontCascade().fontDescription().computedSize();
+    return value * style.fontCascade().fontDescription().unzoomedUsedSize();
 }
 
 double emToPxDoubleZoomed(double value, const ComputedStyle& style)
