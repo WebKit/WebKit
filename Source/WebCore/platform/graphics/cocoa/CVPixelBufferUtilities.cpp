@@ -89,6 +89,16 @@ RetainPtr<CVPixelBufferRef> createScratchMetalCompatibleCVPixelBuffer(const Shar
 }
 
 #ifndef RC_REMOVE_SEC_ACCEL_4
+void lockBaseAddress(CVPixelBufferRef pixelBuffer)
+{
+    CVPixelBufferLockBaseAddress(pixelBuffer, 0);
+}
+
+void unlockBaseAddress(CVPixelBufferRef pixelBuffer)
+{
+    CVPixelBufferUnlockBaseAddress(pixelBuffer, 0);
+}
+
 static RetainPtr<CVPixelBufferRef> createCVPixelBufferFromImage(PlatformImagePtr platformImage, RetainPtr<CVPixelBufferRef>&& targetPixelBuffer)
 {
     if (!targetPixelBuffer)

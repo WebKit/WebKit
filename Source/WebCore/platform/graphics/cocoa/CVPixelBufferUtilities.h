@@ -44,16 +44,8 @@ namespace WebCore {
 class ShareableCVPixelBuffer;
 
 #ifndef RC_REMOVE_SEC_ACCEL_4
-inline void lockBaseAddress(CVPixelBufferRef pixelBuffer)
-{
-    CVPixelBufferLockBaseAddress(pixelBuffer, 0);
-}
-
-inline void unlockBaseAddress(CVPixelBufferRef pixelBuffer)
-{
-    CVPixelBufferUnlockBaseAddress(pixelBuffer, 0);
-}
-
+void lockBaseAddress(CVPixelBufferRef);
+void unlockBaseAddress(CVPixelBufferRef);
 using CVPixelBufferBaseAddressLocker = ExternalLocker<CVPixelBuffer, lockBaseAddress, unlockBaseAddress>;
 #endif
 
