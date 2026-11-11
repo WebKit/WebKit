@@ -134,7 +134,7 @@ private:
 
     // Fetches the backing store handle from the GPU process, for a backend that
     // stands in for a backing store this process cannot map.
-    void ensureBackendHandle() const;
+    void ensureBackendHandle();
 
     RefPtr<RemoteImageBufferProxyFlushFence> m_pendingFlush;
     mutable RemoteGraphicsContextProxy m_context;

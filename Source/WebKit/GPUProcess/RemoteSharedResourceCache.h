@@ -78,9 +78,9 @@ public:
 
     void NODELETE didCreateImageBuffer(WebCore::RenderingPurpose, WebCore::RenderingMode);
     void NODELETE didReleaseImageBuffer(WebCore::RenderingPurpose, WebCore::RenderingMode);
-    bool NODELETE reachedAcceleratedImageBufferLimit(WebCore::RenderingPurpose) const;
+    bool NODELETE reachedAcceleratedImageBufferLimit(WebCore::RenderingPurpose, size_t globalAcceleratedImageBufferLimit) const;
     bool NODELETE reachedImageBufferForCanvasLimit() const;
-    WebCore::ImageBufferResourceLimits NODELETE getResourceLimitsForTesting() const;
+    WebCore::ImageBufferResourceLimits NODELETE getResourceLimitsForTesting(size_t globalAcceleratedImageBufferLimit) const;
 
     void lowMemoryHandler();
 
