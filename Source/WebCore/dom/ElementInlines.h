@@ -165,35 +165,6 @@ inline bool Element::hasClassName(const AtomString& className) const
     return elementData()->classNames().contains(className);
 }
 
-// A class token matches a prefix (e.g. ".foo-*") if it starts with the prefix, has at least
-// one character beyond it, and that character isn't also a hyphen.
-// https://drafts.csswg.org/selectors-5/#class-prefix
-static inline bool classNameMatchesPrefix(StringView className, StringView prefix)
-{
-    if (className.length() <= prefix.length())
-        return false;
-    if (!className.startsWith(prefix))
-        return false;
-    return className[prefix.length()] != '-';
-}
-
-static inline bool classNamesMatchPrefix(const SpaceSplitString& classNames, StringView prefix)
-{
-    return std::ranges::any_of(classNames, [&](auto& className) {
-        return classNameMatchesPrefix(className, prefix);
-    });
-}
-
-inline bool Element::hasClassNamePrefix(StringView prefix) const
-{
-    if (!elementData())
-        return false;
-    auto& classNames = elementData()->classNames();
-    if (classNames.foldsCase()) [[unlikely]]
-        return classNamesMatchPrefix(SpaceSplitString { classNames.keyStringBeforeFolding(), SpaceSplitString::FoldsCase::No }, prefix);
-    return classNamesMatchPrefix(classNames, prefix);
-}
-
 inline unsigned Element::attributeCount() const
 {
     ASSERT(elementData());
