@@ -152,7 +152,7 @@ ProvisionalPageProxy::ProvisionalPageProxy(WebPageProxy& page, Ref<FrameProcess>
         else
             m_mainFrame->frameLoadState().didStartProvisionalLoad(URL { m_request.url() });
         page.didReceiveServerRedirectForProvisionalLoadForFrameShared(WTF::move(process), m_mainFrame->frameID(), m_navigationID, WTF::move(m_request), { });
-    } else if (previousMainFrame && !previousMainFrame->provisionalURL().isEmpty() && !m_shouldReuseMainFrame) {
+    } else if (m_isProcessSwappingOnNavigationResponse && previousMainFrame && !previousMainFrame->provisionalURL().isEmpty() && !m_shouldReuseMainFrame) {
         // In case of a process swap after response policy, the didStartProvisionalLoad already happened but the new main frame doesn't know about it
         // so we need to tell it so it can update its provisional URL.
         protect(mainFrame())->didStartProvisionalLoad(URL { previousMainFrame->provisionalURL() });
@@ -557,8 +557,11 @@ void ProvisionalPageProxy::didStartProvisionalLoadForFrame(FrameIdentifier frame
         return;
 
     // Clients expect the Page's main frame's expectedURL to be the provisional one when a provisional load is started.
-    if (RefPtr pageMainFrame = page->mainFrame(); pageMainFrame && m_needsDidStartProvisionalLoad)
+    if (RefPtr pageMainFrame = page->mainFrame(); pageMainFrame && pageMainFrame != m_mainFrame && m_needsDidStartProvisionalLoad) {
+        if (pageMainFrame->frameLoadState().state() == FrameLoadState::State::Provisional)
+            pageMainFrame->frameLoadState().didFailProvisionalLoad();
         pageMainFrame->didStartProvisionalLoad(URL { url });
+    }
 
     page->didStartProvisionalLoadForFrameShared(protect(process()), frameID, WTF::move(frameInfo), WTF::move(request), navigationID, WTF::move(url), provisionalURLIsRejected, WTF::move(unreachableURL), userData, timestamp);
 }
