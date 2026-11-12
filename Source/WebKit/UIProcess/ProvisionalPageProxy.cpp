@@ -188,6 +188,9 @@ void ProvisionalPageProxy::tearDown()
         Ref page = *m_page;
         page->inspectorController().willDestroyProvisionalPage(*this, protect(m_mainFrame)->frameID(), protect(m_frameProcess->process())->coreProcessIdentifier());
 
+        // This page's navigation won't commit, so it won't restore the cached iframes it prepared.
+        page->cancelPendingBackForwardIframeRestore(m_navigationID, process->coreProcessIdentifier());
+
         RefPtr dataStore = process->websiteDataStore();
         if (dataStore && dataStore != &page->websiteDataStore())
             protect(process->processPool())->pageEndUsingWebsiteDataStore(page, *dataStore);

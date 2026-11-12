@@ -282,6 +282,11 @@ void SuspendedPageProxy::unsuspend(WebCore::BackForwardFrameItemIdentifier mainF
         ASSERT(!didSuspend.has_value());
     });
 
+    // The page is restoring another document that this process cached. WebPageProxy restores that document's iframes
+    // from its back/forward cache entry once the main frame commits; the iframes here are the suspended document's.
+    if (m_suspendedFrameItemID && mainFrameItemID != *m_suspendedFrameItemID)
+        return;
+
     RefPtr page = m_page.get();
     if (!page)
         return;
