@@ -152,6 +152,14 @@ WebKit::WebBackForwardListItem* Navigation::targetItem() const
     return m_targetFrameItem ? m_targetFrameItem->backForwardListItem() : nullptr;
 }
 
+bool Navigation::changesMainFrameDocument() const
+{
+    RefPtr targetItem = this->targetItem();
+    RefPtr fromItem = m_fromItem;
+    // Going to the current item loads its document again, like HistoryController::itemsAreClones() expects.
+    return !targetItem || !fromItem || targetItem == fromItem || targetItem->mainFrameState().documentSequenceNumber != fromItem->mainFrameState().documentSequenceNumber;
+}
+
 bool Navigation::isRequestFromClientOrUserInput() const
 {
     if (m_requestIsFromClientInput)
