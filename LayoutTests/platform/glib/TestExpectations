@@ -4972,8 +4972,6 @@ imported/w3c/web-platform-tests/html/semantics/embedded-content/the-iframe-eleme
 webkit.org/b/313419 media/track/audio-track-configuration.html [ Failure Pass ]
 webkit.org/b/313419 media/track/audio-track-configuration-webm.html [ Failure Pass ]
 
-webkit.org/b/313511 media/media-source/media-source-real-fastseek.html [ Failure ]
-
 webkit.org/b/314089 media/media-source/media-source-append-media-before-init.html [ Failure ]
 
 [ Debug ] imported/w3c/web-platform-tests/dom/events/Event-dispatch-single-activation-behavior.html [ Pass Failure ]
