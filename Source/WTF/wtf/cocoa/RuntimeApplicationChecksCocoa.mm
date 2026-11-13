@@ -259,6 +259,9 @@ static SDKAlignedBehaviors computeSDKAlignedBehaviors()
     if (linkedBefore(dyld_2025_SU_G_os_versions, DYLD_IOS_VERSION_26_6, DYLD_MACOSX_VERSION_26_6))
         disableBehavior(SDKAlignedBehavior::NetworkProcessInheritsNetworkAccessFromUIProcess);
 
+    if (linkedBefore(dyld_2026_SU_B_os_versions, DYLD_IOS_VERSION_27_2, DYLD_MACOSX_VERSION_27_2))
+        disableBehavior(SDKAlignedBehavior::ForbidCookieUseFromFileURLs);
+
     disableAdditionalSDKAlignedBehaviors(behaviors);
 
     return behaviors;
