@@ -6201,12 +6201,12 @@ ThreadedScrollingEnabled:
 
 ThreadedTimeBasedAnimationsAtHighFrameRateEnabled:
   type: bool
-  status: stable
+  status: unstable
   category: animation
   humanReadableName: "Threaded Time-based Animations at High Frame Rate"
   humanReadableDescription: "Run qualifying time-based animations on a separate thread at a high frame rate"
   condition: ENABLE(THREADED_ANIMATIONS) && PLATFORM(IOS_FAMILY)
-  defaultValue: true
+  defaultValue: false
 
 ThreadedTimeBasedAnimationsEnabled:
   type: bool
