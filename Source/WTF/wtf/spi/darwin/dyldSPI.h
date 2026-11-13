@@ -129,6 +129,10 @@ DECLARE_SYSTEM_HEADER
 #define DYLD_IOS_VERSION_27_0 0x001b0000
 #endif
 
+#ifndef DYLD_IOS_VERSION_27_2
+#define DYLD_IOS_VERSION_27_2 0x001b0200
+#endif
+
 #ifndef DYLD_MACOSX_VERSION_10_13
 #define DYLD_MACOSX_VERSION_10_13 0x000A0D00
 #endif
@@ -213,6 +217,10 @@ DECLARE_SYSTEM_HEADER
 #define DYLD_MACOSX_VERSION_27_0 0x001b0000
 #endif
 
+#ifndef DYLD_MACOSX_VERSION_27_2
+#define DYLD_MACOSX_VERSION_27_2 0x001b0200
+#endif
+
 #else
 
 typedef uint32_t dyld_platform_t;
@@ -253,6 +261,7 @@ typedef struct {
 #define DYLD_IOS_VERSION_26_1 0x001a0100
 #define DYLD_IOS_VERSION_26_6 0x001a0600
 #define DYLD_IOS_VERSION_27_0 0x001b0000
+#define DYLD_IOS_VERSION_27_2 0x001b0200
 
 #define DYLD_MACOSX_VERSION_10_10 0x000A0A00
 #define DYLD_MACOSX_VERSION_10_11 0x000A0B00
@@ -280,6 +289,7 @@ typedef struct {
 #define DYLD_MACOSX_VERSION_26_1 0x001a0100
 #define DYLD_MACOSX_VERSION_26_6 0x001a0600
 #define DYLD_MACOSX_VERSION_27_0 0x001b0000
+#define DYLD_MACOSX_VERSION_27_2 0x001b0200
 
 #endif
 
@@ -395,6 +405,10 @@ WTF_EXTERN_C_BEGIN
 
 #ifndef dyld_fall_2026_os_versions
 #define dyld_fall_2026_os_versions ({ (dyld_build_version_t) { 0, 0 }; })
+#endif
+
+#ifndef dyld_2026_SU_B_os_versions
+#define dyld_2026_SU_B_os_versions ({ (dyld_build_version_t) { 0, 0 }; })
 #endif
 
 uint32_t dyld_get_program_sdk_version();
