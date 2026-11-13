@@ -243,7 +243,7 @@ NetworkDataTaskCocoa::NetworkDataTaskCocoa(NetworkSession& session, NetworkDataT
     }
 
 #ifndef RC_REMOVE_SEC_ACCEL_3
-    if (SecurityFlags::radar176384129() && WebCore::RegistrableDomain(request.firstPartyForCookies()).isEmpty() && !NetworkSessionCocoa::allowsLegacyCookieAccessFromFileURL(request))
+    if (SecurityFlags::radar176384129() && WebCore::RegistrableDomain(request.firstPartyForCookies()).isEmpty())
         request.setAllowCookies(false);
 #endif
 
@@ -576,7 +576,7 @@ void NetworkDataTaskCocoa::willPerformHTTPRedirection(WebCore::ResourceResponse&
             if (!request.isNull())
                 protectedThis->restrictRequestReferrerToOriginIfNeeded(request);
 #ifndef RC_REMOVE_SEC_ACCEL_3
-            if (SecurityFlags::radar176384129() && WebCore::RegistrableDomain(request.firstPartyForCookies()).isEmpty() && !NetworkSessionCocoa::allowsLegacyCookieAccessFromFileURL(request))
+            if (SecurityFlags::radar176384129() && WebCore::RegistrableDomain(request.firstPartyForCookies()).isEmpty())
                 request.setAllowCookies(false);
 #endif
             protectedThis->m_previousRequest = request;
