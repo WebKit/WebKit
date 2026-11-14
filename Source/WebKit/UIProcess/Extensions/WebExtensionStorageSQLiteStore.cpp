@@ -32,6 +32,7 @@
 #include "WebExtensionUtilities.h"
 #include <wtf/Borrow.h>
 #include <wtf/CrossThreadCopier.h>
+#include <wtf/HashSet.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
 
@@ -192,11 +193,16 @@ void WebExtensionStorageSQLiteStore::getStorageSizeForAllKeys(HashMap<String, St
             auto newStorageSizeForAdditionalKeys = storageSizeOf(additionalKeyedData);
             auto updatedStorageSize = storageSize - oldStorageSizeForAdditionalKeys + newStorageSizeForAdditionalKeys;
 
-            auto existingAndAdditionalKeys = protectedThis->getAllKeysWithErrorMessage(errorMessage);
-            existingAndAdditionalKeys.appendVector(toVector(additionalKeyedData, true));
+            // A key being overwritten must count once, not as both stored and written.
+            HashSet<String> distinctKeys;
+            for (auto& key : protectedThis->getAllKeysWithErrorMessage(errorMessage))
+                distinctKeys.add(WTF::move(key));
 
-            WorkQueue::mainSingleton().dispatch([updatedStorageSize, storageSize, existingAndAdditionalKeys, oldValuesForAdditionalKeys, errorMessage, completionHandler = WTF::move(completionHandler)] mutable {
-                completionHandler(updatedStorageSize, storageSize, existingAndAdditionalKeys.size(), oldValuesForAdditionalKeys, errorMessage);
+            for (auto& key : borrow(additionalKeyedData).keys())
+                distinctKeys.add(key);
+
+            WorkQueue::mainSingleton().dispatch([updatedStorageSize, storageSize, numberOfDistinctKeys = distinctKeys.size(), oldValuesForAdditionalKeys, errorMessage, completionHandler = WTF::move(completionHandler)] mutable {
+                completionHandler(updatedStorageSize, storageSize, numberOfDistinctKeys, oldValuesForAdditionalKeys, errorMessage);
             });
         });
     });

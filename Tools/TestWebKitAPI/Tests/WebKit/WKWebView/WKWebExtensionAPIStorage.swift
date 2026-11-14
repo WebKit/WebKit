@@ -829,6 +829,58 @@ struct WKWebExtensionAPIStorageTests {
     }
 
     @Test
+    func syncSetOverwritingKeysDoesNotCountThemTwice() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                const items = Object.fromEntries(Array.from({ length: 257 }, (_, index) => [ `key${index}`, 0 ]))
+
+                await browser.test.assertSafeResolve(() => browser.storage.sync.set(items))
+                await browser.test.assertSafeResolve(() => browser.storage.sync.set(items))
+
+                const stored = await browser.storage.sync.get(null)
+                browser.test.assertEq(Object.keys(stored).length, 257)
+
+                browser.test.notifyPass()
+                """
+        )
+    }
+
+    @Test
+    func syncSetAtMaximumItemsCanUpdateExistingKeys() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                const items = Object.fromEntries(Array.from({ length: 512 }, (_, index) => [ `key${index}`, 0 ]))
+                await browser.test.assertSafeResolve(() => browser.storage.sync.set(items))
+
+                await browser.test.assertSafeResolve(() => browser.storage.sync.set({ key0: 1 }))
+
+                const result = await browser.storage.sync.get('key0')
+                browser.test.assertEq(result.key0, 1)
+
+                browser.test.notifyPass()
+                """
+        )
+    }
+
+    @Test
+    func syncSetRejectsMoreThanMaximumDistinctItems() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                const items = Object.fromEntries(Array.from({ length: 512 }, (_, index) => [ `key${index}`, 0 ]))
+                await browser.test.assertSafeResolve(() => browser.storage.sync.set(items))
+
+                await browser.test.assertRejects(browser.storage.sync.set({ key0: 1, extra: 1 }), /exceeded maximum number of items/i)
+
+                const result = await browser.storage.sync.get([ 'key0', 'extra' ])
+                browser.test.assertEq(result.key0, 0)
+                browser.test.assertEq(result.extra, undefined)
+
+                browser.test.notifyPass()
+                """
+        )
+    }
+
+    @Test
     func getBytesInUseWithEmptyArrayIsZero() async throws {
         try await loadAndRun(
             backgroundScript: """
