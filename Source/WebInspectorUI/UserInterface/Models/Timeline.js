@@ -154,6 +154,18 @@ WI.Timeline = class Timeline extends WI.Object
         return this._records.slice(lowerIndex, upperIndex);
     }
 
+    mainThreadRecordsInTimeRange(startTime, endTime, options, recording)
+    {
+        // The CPU graph shows only processes that send CPU samples. Without per-process data (an import) or for a
+        // target of unknown process, every record counts.
+        let processRecords = recording?.timelineForRecordType(WI.TimelineRecord.Type.CPU)?.processRecords;
+        return this.recordsInTimeRange(startTime, endTime, options).filter((record) => {
+            if (!record.target || !record.target.processIdentifier || !processRecords?.size)
+                return true;
+            return processRecords.has(WI.TargetManager.processKeyForTarget(record.target));
+        });
+    }
+
     // Private
 
     _updateTimesIfNeeded(record)
