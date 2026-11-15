@@ -302,6 +302,36 @@ function test()
         },
     });
 
+    suite.addTestCase({
+        name: "Timeline.StopWaiting.ClearWhileWorkerBlocked",
+        description: "Check that a Clear that waits for a blocked Worker resets the recording when the user stops waiting, and that the Worker's late reports do not repopulate it.",
+        async test() {
+            await startCapturing();
+            let workerRecordPromise = awaitTimerFiredRecord(workerTarget);
+            await InspectorTest.evaluateInPage(`fireTimerInWorker()`);
+            await workerRecordPromise;
+            let recording = WI.timelineManager.activeRecording;
+            InspectorTest.expectFalse(recording.isEmpty(), "The recording should have records before it is cleared.");
+
+            await blockWorker();
+            let stoppedPromise = awaitOtherTargetsStopped();
+            let resetCount = recording.resetCount;
+            WI.timelineManager.stopCapturingAndResetActiveRecording();
+            await stoppedPromise;
+
+            InspectorTest.expectEqual(WI.timelineManager.capturingState, CapturingState.Stopping, "Capturing should still be stopping while the blocked Worker has not reported that it stopped.");
+            InspectorTest.expectEqual(recording.resetCount, resetCount, "The cleared recording should wait for the stop to finish.");
+            InspectorTest.expectFalse(recording.isEmpty(), "The cleared recording should keep its records while the stop waits.");
+
+            let inactivePromise = awaitCapturingState(CapturingState.Inactive);
+            WI.timelineManager.stopWaitingForTargets();
+            await inactivePromise;
+            InspectorTest.expectTrue(recording.isEmpty(), "The cleared recording should be empty once the user stops waiting.");
+            InspectorTest.expectEqual(recording.resetCount, resetCount + 1, "Stopping waiting should reset the cleared recording.");
+            expectBreakpointsDisabled(false, "Breakpoints should no longer be disabled temporarily.");
+        },
+    });
+
     suite.runTestCasesAndFinish();
 }
 </script>

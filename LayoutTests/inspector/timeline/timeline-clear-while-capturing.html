@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function runWork()
+{
+    for (let i = 0; i < 30; ++i) {
+        requestAnimationFrame(() => {
+            let start = performance.now();
+            while (performance.now() - start < 2) { }
+        });
+    }
+}
+
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("Timeline.ClearWhileCapturing");
+
+    function capturingStateChangedPromise(state)
+    {
+        return new Promise((resolve) => {
+            let listener = WI.timelineManager.addEventListener(WI.TimelineManager.Event.CapturingStateChanged, (event) => {
+                if (WI.timelineManager.capturingState !== state)
+                    return;
+                WI.timelineManager.removeEventListener(WI.TimelineManager.Event.CapturingStateChanged, listener);
+                resolve();
+            });
+        });
+    }
+
+    suite.addTestCase({
+        name: "Timeline.ClearWhileCapturing.RecordingStaysCleared",
+        description: "Clearing the recording during a capture should stop capturing and reset the recording only after the stop has finished, so that late records do not repopulate the cleared recording.",
+        async test() {
+            WI.timelineManager.enabledTimelineTypes = [
+                WI.TimelineRecord.Type.Script,
+                WI.TimelineRecord.Type.RenderingFrame,
+                WI.TimelineRecord.Type.HeapAllocations,
+            ];
+
+            let inactivePromise = new Promise((resolve) => {
+                let listener = WI.timelineManager.addEventListener(WI.TimelineManager.Event.CapturingStateChanged, (event) => {
+                    if (WI.timelineManager.capturingState !== WI.TimelineManager.CapturingState.Inactive)
+                        return;
+                    WI.timelineManager.removeEventListener(WI.TimelineManager.Event.CapturingStateChanged, listener);
+                    resolve();
+                });
+            });
+
+            let recording = null;
+            let scriptTimeline = null;
+            let recordAddedPromise = new Promise((resolve) => {
+                let listener = WI.timelineManager.addEventListener(WI.TimelineManager.Event.CapturingStateChanged, (event) => {
+                    if (WI.timelineManager.capturingState !== WI.TimelineManager.CapturingState.Active)
+                        return;
+
+                    WI.timelineManager.removeEventListener(WI.TimelineManager.Event.CapturingStateChanged, listener);
+
+                    recording = WI.timelineManager.activeRecording;
+                    scriptTimeline = recording.timelines.get(WI.TimelineRecord.Type.Script);
+                    let recordAddedListener = (recordAddedEvent) => {
+                        scriptTimeline.removeEventListener(WI.Timeline.Event.RecordAdded, recordAddedListener);
+                        resolve();
+                    };
+                    scriptTimeline.addEventListener(WI.Timeline.Event.RecordAdded, recordAddedListener);
+
+                    InspectorTest.evaluateInPage("runWork()");
+                });
+            });
+
+            const newRecording = true;
+            WI.timelineManager.startCapturing(newRecording);
+
+            await recordAddedPromise;
+
+            InspectorTest.log("Clearing the recording while capturing...");
+            WI.timelineManager.stopCapturingAndResetActiveRecording();
+
+            await inactivePromise;
+
+            let renderingFrameTimeline = recording.timelines.get(WI.TimelineRecord.Type.RenderingFrame);
+
+            InspectorTest.expectTrue(recording.isEmpty(), "The recording should still be empty after the capture stopped.");
+            InspectorTest.expectEqual(scriptTimeline.records.length, 0, "The Script timeline should have no records after Clear.");
+            InspectorTest.expectEqual(renderingFrameTimeline?.records.length ?? 0, 0, "The Frames timeline should have no records after Clear.");
+            InspectorTest.expectNull(scriptTimeline.callingContextTree(WI.mainTarget, WI.CallingContextTree.Type.TopDown), "The call trees should have no samples after Clear.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Timeline.ClearWhileCapturing.LateHeapSnapshotAfterClear",
+        description: "A Heap snapshot that is parsed in a worker and arrives after its recording was cleared should not repopulate the cleared recording.",
+        async test() {
+            let recording = WI.timelineManager.activeRecording;
+            let heapAllocationsTimeline = recording.timelines.get(WI.TimelineRecord.Type.HeapAllocations);
+            InspectorTest.expectThat(heapAllocationsTimeline, "The active recording should have a Heap Allocations timeline.");
+
+            // Simulate a Heap capture that stops before its snapshots finish parsing in a worker.
+            // `heapTrackingStarted` starts a programmatic capture when nothing is capturing, and
+            // `heapTrackingCompleted` stops it again, so the manager is back to not capturing.
+            WI.timelineManager.heapTrackingStarted(WI.mainTarget, 42);
+            WI.timelineManager.heapTrackingCompleted(WI.mainTarget, 43);
+
+            // The user clears the recording while the snapshots are still parsed.
+            recording.reset();
+
+            // The snapshots of the capture's start and its stop arrive after the clear.
+            WI.timelineManager.heapSnapshotAdded(42, {});
+            WI.timelineManager.heapSnapshotAdded(43, {});
+
+            InspectorTest.expectEqual(heapAllocationsTimeline.records.length, 0, "Late Heap snapshots should not be added to a cleared recording.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Timeline.ClearWhileCapturing.NewRecordingReplacesPendingClear",
+        description: "A recording that is replaced while its clear is still pending should be reset and reused, not unloaded as a read-only recording.",
+        async test() {
+            let recording = WI.timelineManager.activeRecording;
+
+            let activePromise = capturingStateChangedPromise(WI.TimelineManager.CapturingState.Active);
+            const newRecording = true;
+            WI.timelineManager.startCapturing(newRecording);
+            await activePromise;
+
+            // Add a record, so that the recording is not empty when it is cleared.
+            let scriptTimeline = recording.timelines.get(WI.TimelineRecord.Type.Script);
+            let recordAddedPromise = new Promise((resolve) => {
+                let recordAddedListener = (recordAddedEvent) => {
+                    scriptTimeline.removeEventListener(WI.Timeline.Event.RecordAdded, recordAddedListener);
+                    resolve();
+                };
+                scriptTimeline.addEventListener(WI.Timeline.Event.RecordAdded, recordAddedListener);
+
+                InspectorTest.evaluateInPage("runWork()");
+            });
+            await recordAddedPromise;
+            InspectorTest.expectFalse(recording.isEmpty(), "The recording should have records before it is cleared.");
+
+            let resetCount = recording.resetCount;
+
+            InspectorTest.log("Clearing the recording while capturing, then starting a new recording before the stop finishes...");
+            WI.timelineManager.stopCapturingAndResetActiveRecording();
+
+            // A capture that would create a new recording, as an auto-capture on reload does, reuses the
+            // emptied recording instead of unloading it as read-only.
+            WI.timelineManager.startCapturing(newRecording);
+
+            InspectorTest.expectThat(WI.timelineManager.activeRecording === recording, "The cleared recording should be reused for the new capture, not replaced.");
+            InspectorTest.expectFalse(recording.readonly, "The cleared recording should not be unloaded as read-only.");
+            InspectorTest.expectEqual(recording.resetCount, resetCount + 1, "The cleared recording should be reset.");
+            InspectorTest.expectTrue(recording.isEmpty(), "The reused recording should have no records of the stopped capture.");
+
+            await capturingStateChangedPromise(WI.TimelineManager.CapturingState.Active);
+            let inactivePromise = capturingStateChangedPromise(WI.TimelineManager.CapturingState.Inactive);
+            WI.timelineManager.stopCapturing();
+            await inactivePromise;
+        }
+    });
+
+    suite.addTestCase({
+        name: "Timeline.ClearWhileCapturing.ReusedRecordingClearedOnRestart",
+        description: "A recording that a new capture reuses while its clear is still pending should be reset before the new capture's records arrive.",
+        async test() {
+            // Records of the stopped capture of the previous test case can still arrive after its
+            // reset, so read the recording only once the new capture is active.
+            let activePromise = capturingStateChangedPromise(WI.TimelineManager.CapturingState.Active);
+            const newRecording = true;
+            WI.timelineManager.startCapturing(newRecording);
+            await activePromise;
+
+            let recording = WI.timelineManager.activeRecording;
+
+            // Add a record, so that the recording is not empty when it is cleared.
+            let scriptTimeline = recording.timelines.get(WI.TimelineRecord.Type.Script);
+            let recordAddedPromise = new Promise((resolve) => {
+                let recordAddedListener = (recordAddedEvent) => {
+                    scriptTimeline.removeEventListener(WI.Timeline.Event.RecordAdded, recordAddedListener);
+                    resolve();
+                };
+                scriptTimeline.addEventListener(WI.Timeline.Event.RecordAdded, recordAddedListener);
+
+                InspectorTest.evaluateInPage("runWork()");
+            });
+            await recordAddedPromise;
+
+            let resetCount = recording.resetCount;
+
+            InspectorTest.log("Clearing the recording while capturing, then restarting the capture before the stop finishes...");
+            WI.timelineManager.stopCapturingAndResetActiveRecording();
+
+            // A restart, as with `console.profile()`, reuses the recording instead of replacing it.
+            WI.timelineManager.startCapturing();
+
+            InspectorTest.expectThat(WI.timelineManager.activeRecording === recording, "The restarted capture should reuse the recording.");
+            InspectorTest.expectEqual(recording.resetCount, resetCount + 1, "A reused recording whose clear is still pending should be reset.");
+            InspectorTest.expectTrue(recording.isEmpty(), "The reused recording should have no records of the stopped capture.");
+
+            // Leave the manager not capturing.
+            WI.timelineManager.stopCapturing();
+            await capturingStateChangedPromise(WI.TimelineManager.CapturingState.Inactive);
+        }
+    });
+
+    suite.addTestCase({
+        name: "Timeline.ClearWhileCapturing.RestartDropsLateRecordsOfClearedCapture",
+        description: "The samples and profiler records that the cleared capture still delivers after a restart should not reach the reused recording.",
+        async test() {
+            let activePromise = capturingStateChangedPromise(WI.TimelineManager.CapturingState.Active);
+            const newRecording = true;
+            WI.timelineManager.startCapturing(newRecording);
+            await activePromise;
+
+            let recording = WI.timelineManager.activeRecording;
+            let scriptTimeline = recording.timelines.get(WI.TimelineRecord.Type.Script);
+            let recordAddedPromise = new Promise((resolve) => {
+                let recordAddedListener = (recordAddedEvent) => {
+                    scriptTimeline.removeEventListener(WI.Timeline.Event.RecordAdded, recordAddedListener);
+                    resolve();
+                };
+                scriptTimeline.addEventListener(WI.Timeline.Event.RecordAdded, recordAddedListener);
+
+                InspectorTest.evaluateInPage("runWork()");
+            });
+            await recordAddedPromise;
+            InspectorTest.expectFalse(recording.isEmpty(), "The recording should have records before it is cleared.");
+
+            // The cleared capture delivers its records when its ScriptProfiler reports that it stopped,
+            // which happens after the restart.
+            let oldCaptureCompletedPromise = new Promise((resolve) => {
+                let original = WI.timelineManager.scriptProfilerTrackingCompleted;
+                WI.timelineManager.scriptProfilerTrackingCompleted = function(...args) {
+                    let result = original.apply(this, args);
+                    WI.timelineManager.scriptProfilerTrackingCompleted = original;
+                    resolve();
+                    return result;
+                };
+            });
+
+            let newCaptureActivePromise = capturingStateChangedPromise(WI.TimelineManager.CapturingState.Active);
+            InspectorTest.log("Clearing the recording while capturing, then restarting the capture before the stop finishes...");
+            WI.timelineManager.stopCapturingAndResetActiveRecording();
+            WI.timelineManager.startCapturing();
+
+            await oldCaptureCompletedPromise;
+            // A wrapping Timeline record of the cleared capture can still be added after its Timeline domain
+            // reports that it stopped, which is the same for every restart. The samples and the ScriptProfiler
+            // records share the abandonment guard, so the samples tell that it held.
+            InspectorTest.expectNull(scriptTimeline.callingContextTree(WI.mainTarget, WI.CallingContextTree.Type.TopDown), "The samples of the cleared capture should not reach the reused recording.");
+
+            await newCaptureActivePromise;
+            let newRecordAddedPromise = new Promise((resolve) => {
+                let recordAddedListener = (recordAddedEvent) => {
+                    scriptTimeline.removeEventListener(WI.Timeline.Event.RecordAdded, recordAddedListener);
+                    resolve();
+                };
+                scriptTimeline.addEventListener(WI.Timeline.Event.RecordAdded, recordAddedListener);
+
+                InspectorTest.evaluateInPage("runWork()");
+            });
+            await newRecordAddedPromise;
+            InspectorTest.expectTrue(scriptTimeline.records.length > 0, "The new capture should add its records to the reused recording.");
+
+            let inactivePromise = capturingStateChangedPromise(WI.TimelineManager.CapturingState.Inactive);
+            WI.timelineManager.stopCapturing();
+            await inactivePromise;
+            InspectorTest.expectTrue(scriptTimeline.records.length > 0, "The records of the new capture should survive its stop.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Test that clearing the recording during a capture waits for the capture to stop before resetting the recording.</p>
+</body>
+</html>

@@ -1,0 +1,36 @@
+Test that clearing the recording during a capture waits for the capture to stop before resetting the recording.
+
+
+== Running test suite: Timeline.ClearWhileCapturing
+-- Running test case: Timeline.ClearWhileCapturing.RecordingStaysCleared
+Clearing the recording while capturing...
+PASS: The recording should still be empty after the capture stopped.
+PASS: The Script timeline should have no records after Clear.
+PASS: The Frames timeline should have no records after Clear.
+PASS: The call trees should have no samples after Clear.
+
+-- Running test case: Timeline.ClearWhileCapturing.LateHeapSnapshotAfterClear
+PASS: The active recording should have a Heap Allocations timeline.
+PASS: Late Heap snapshots should not be added to a cleared recording.
+
+-- Running test case: Timeline.ClearWhileCapturing.NewRecordingReplacesPendingClear
+PASS: The recording should have records before it is cleared.
+Clearing the recording while capturing, then starting a new recording before the stop finishes...
+PASS: The cleared recording should be reused for the new capture, not replaced.
+PASS: The cleared recording should not be unloaded as read-only.
+PASS: The cleared recording should be reset.
+PASS: The reused recording should have no records of the stopped capture.
+
+-- Running test case: Timeline.ClearWhileCapturing.ReusedRecordingClearedOnRestart
+Clearing the recording while capturing, then restarting the capture before the stop finishes...
+PASS: The restarted capture should reuse the recording.
+PASS: A reused recording whose clear is still pending should be reset.
+PASS: The reused recording should have no records of the stopped capture.
+
+-- Running test case: Timeline.ClearWhileCapturing.RestartDropsLateRecordsOfClearedCapture
+PASS: The recording should have records before it is cleared.
+Clearing the recording while capturing, then restarting the capture before the stop finishes...
+PASS: The samples of the cleared capture should not reach the reused recording.
+PASS: The new capture should add its records to the reused recording.
+PASS: The records of the new capture should survive its stop.
+

@@ -44,3 +44,12 @@ PASS: Recorded a timer from the Worker in the next capture.
 PASS: The next capture stopped after the Worker stopped.
 PASS: Breakpoints should no longer be disabled temporarily.
 
+-- Running test case: Timeline.StopWaiting.ClearWhileWorkerBlocked
+PASS: The recording should have records before it is cleared.
+PASS: Capturing should still be stopping while the blocked Worker has not reported that it stopped.
+PASS: The cleared recording should wait for the stop to finish.
+PASS: The cleared recording should keep its records while the stop waits.
+PASS: The cleared recording should be empty once the user stops waiting.
+PASS: Stopping waiting should reset the cleared recording.
+PASS: Breakpoints should no longer be disabled temporarily.
+
