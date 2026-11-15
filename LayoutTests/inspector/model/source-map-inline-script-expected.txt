@@ -4,25 +4,25 @@ Tests that a source-mapped inline script resolves debugger/display locations bac
 == Running test suite: SourceCodeLocation.InlineScript.SourceMap
 -- Running test case: SourceCodeLocation.InlineScript.SourceMap.FirstLineColumnOffset
 
-Generated (0, 0) in inline-source-map-a.js [document (4, 8)]:
+Generated (0, 0) in inline-source-map-a.js [document (5, 8)]:
 PASS: Should have a mapped location.
 PASS: Should map to "inline-a-original.js" (got "inline-a-original.js").
 PASS: Mapped line should be 0.
 PASS: Mapped column should be 0.
 
-Generated (0, 13) in inline-source-map-a.js [document (4, 21)]:
+Generated (0, 13) in inline-source-map-a.js [document (5, 21)]:
 PASS: Should have a mapped location.
 PASS: Should map to "inline-a-original.js" (got "inline-a-original.js").
 PASS: Mapped line should be 1.
 PASS: Mapped column should be 4.
 
-Generated (0, 22) in inline-source-map-a.js [document (4, 30)]:
+Generated (0, 22) in inline-source-map-a.js [document (5, 30)]:
 PASS: Should have a mapped location.
 PASS: Should map to "inline-a-original.js" (got "inline-a-original.js").
 PASS: Mapped line should be 2.
 PASS: Mapped column should be 4.
 
-Generated (0, 26) in inline-source-map-a.js [document (4, 34)]:
+Generated (0, 26) in inline-source-map-a.js [document (5, 34)]:
 PASS: Should have a mapped location.
 PASS: Should map to "inline-a-original.js" (got "inline-a-original.js").
 PASS: Mapped line should be 4.
@@ -30,19 +30,19 @@ PASS: Mapped column should be 0.
 
 -- Running test case: SourceCodeLocation.InlineScript.SourceMap.LaterGeneratedLine
 
-Generated (0, 13) in inline-source-map-b.js [document (8, 21)]:
+Generated (0, 13) in inline-source-map-b.js [document (9, 21)]:
 PASS: Should have a mapped location.
 PASS: Should map to "inline-b-original.js" (got "inline-b-original.js").
 PASS: Mapped line should be 1.
 PASS: Mapped column should be 4.
 
-Generated (1, 0) in inline-source-map-b.js [document (9, 0)]:
+Generated (1, 0) in inline-source-map-b.js [document (10, 0)]:
 PASS: Should have a mapped location.
 PASS: Should map to "inline-b-original.js" (got "inline-b-original.js").
 PASS: Mapped line should be 2.
 PASS: Mapped column should be 4.
 
-Generated (1, 4) in inline-source-map-b.js [document (9, 4)]:
+Generated (1, 4) in inline-source-map-b.js [document (10, 4)]:
 PASS: Should have a mapped location.
 PASS: Should map to "inline-b-original.js" (got "inline-b-original.js").
 PASS: Mapped line should be 4.
@@ -51,13 +51,13 @@ PASS: Mapped column should be 0.
 -- Running test case: SourceCodeLocation.InlineScript.SourceMap.MultipleInlineScripts
 PASS: Document resource should have both inline source maps.
 
-Generated (0, 13) in inline-source-map-a.js [document (4, 21)]:
+Generated (0, 13) in inline-source-map-a.js [document (5, 21)]:
 PASS: Should have a mapped location.
 PASS: Should map to "inline-a-original.js" (got "inline-a-original.js").
 PASS: Mapped line should be 1.
 PASS: Mapped column should be 4.
 
-Generated (0, 13) in inline-source-map-b.js [document (8, 21)]:
+Generated (0, 13) in inline-source-map-b.js [document (9, 21)]:
 PASS: Should have a mapped location.
 PASS: Should map to "inline-b-original.js" (got "inline-b-original.js").
 PASS: Mapped line should be 1.
@@ -72,4 +72,19 @@ PAUSE DISPLAY: inline-a-original.js:1:4
 PASS: Paused location should display "inline-b-original.js" (got "inline-b-original.js").
 PASS: Paused location should display the original `debugger;` line (1).
 PAUSE DISPLAY: inline-b-original.js:1:4
+
+-- Running test case: SourceCodeLocation.InlineScript.SourceMap.Base64ContentIsUTF8
+PASS: Source name for a data URL with charset=utf-8 should be decoded as UTF-8.
+PASS: Source content for a data URL with charset=utf-8 should be decoded as UTF-8.
+PASS: Source name for a data URL without a charset should be decoded as UTF-8.
+PASS: Source content for a data URL without a charset should be decoded as UTF-8.
+
+-- Running test case: SourceCodeLocation.InlineScript.SourceMap.PauseColumnAfterNonASCII
+PASS: Paused location should display "café-original.js" (got "café-original.js").
+PASS: Paused location should display original line 1.
+PASS: Paused location should display original column 22.
+PASS: The displayed column should land on the `debugger` statement.
+
+-- Running test case: SourceCodeLocation.InlineScript.SourceMap.MalformedDataURLDoesNotHideScript
+PASS: The script with a malformed inline source map should still be known to the debugger.
 
