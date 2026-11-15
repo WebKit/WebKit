@@ -176,8 +176,12 @@ DisplayList::RecorderImpl* RenderHTMLCanvas::canvasDrawableRecorder(RenderBox& r
     auto initialState = context.state().clone(GraphicsContextState::Purpose::Initial);
     Ref snapshotRecorder = DisplayList::RecorderImpl::create(initialState, { { }, snapshotSize }, AffineTransform { }, context.colorSpace());
 
-    m_canvasDrawableRecorderMap.set(renderBox, WTF::move(snapshotRecorder));
-    return m_canvasDrawableRecorderMap.get(renderBox);
+    // https://github.com/WICG/html-in-canvas: "The rendering starts at the element's border box, before CSS transformations."
+    FloatSize borderBoxSize = renderBox.borderBoxSize();
+    FloatSize canvasContentSize = replacedContentPaintRect().size();
+
+    auto result = m_canvasDrawableRecorderMap.set(renderBox, CanvasDrawableRecording { WTF::move(snapshotRecorder), borderBoxSize, canvasContentSize });
+    return result.iterator->value.recorder.ptr();
 }
 
 std::optional<CanvasElementSnapshot> RenderHTMLCanvas::canvasDrawableSnapshot(RenderBox& renderBox) const
@@ -185,13 +189,18 @@ std::optional<CanvasElementSnapshot> RenderHTMLCanvas::canvasDrawableSnapshot(Re
     if (!renderBox.isCanvasDrawableIntoCanvas(*this))
         return std::nullopt;
 
-    RefPtr snapshotRecorder = m_canvasDrawableRecorderMap.get(renderBox);
-    if (!snapshotRecorder)
+    auto it = m_canvasDrawableRecorderMap.find(renderBox);
+    if (it == m_canvasDrawableRecorderMap.end())
         return std::nullopt;
 
+    const auto& recording = it->value;
+    Ref snapshotRecorder = recording.recorder;
     return CanvasElementSnapshot {
         .displayList = snapshotRecorder->copyDisplayList(),
-        .size = snapshotRecorder->initialClip().size()
+        .size = snapshotRecorder->initialClip().size(),
+        .borderBoxSize = recording.borderBoxSize,
+        .canvasContentSize = recording.canvasContentSize,
+        .canvasIdentifier = protect(canvasElement())->nodeIdentifier()
     };
 }
 

@@ -63,6 +63,7 @@ class OffscreenCanvas;
 class VideoFrame;
 class WebGLRenderingContextBase;
 class WebCoreOpaqueRoot;
+struct CanvasElementImageDefaultSize;
 struct CanvasRenderingContext2DSettings;
 struct ImageBitmapRenderingContextSettings;
 struct UncachedString;
@@ -100,6 +101,7 @@ public:
     ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, const UpdateElementGeometryOptions&);
     ExceptionOr<void> clearElementGeometry(const CanvasElementImageSource&);
     ExceptionOr<Ref<DOMMatrix>> getElementTransform(const Element&);
+    ExceptionOr<CanvasElementImageDefaultSize> getElementImageDefaultSize(const CanvasElementImageSource&);
 
     NODELETE CanvasRenderingContext* renderingContext() const LIFETIME_BOUND final { return m_context.get(); }
     ExceptionOr<std::optional<RenderingContext>> getContext(JSC::JSGlobalObject&, const String& contextId, JSC::JSValue options);

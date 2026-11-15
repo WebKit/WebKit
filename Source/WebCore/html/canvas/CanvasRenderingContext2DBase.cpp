@@ -1877,27 +1877,6 @@ static inline FloatSize size(ImageBitmap& imageBitmap)
     return FloatSize { static_cast<float>(imageBitmap.width()), static_cast<float>(imageBitmap.height()) };
 }
 
-static inline FloatSize size(CanvasElementImageSource& source)
-{
-    return WTF::switchOn(source,
-        [&](Ref<Element>& element) -> FloatSize {
-            if (CheckedPtr renderer = element->renderer()) {
-                auto boundingRect = renderer->absoluteBoundingBoxRect();
-
-                // Cancel out the element's canvasTransform so the size reflects
-                // the renderer before it was drawn.
-                if (auto inverseCanvasTransform = renderer->inverseCanvasTransform())
-                    boundingRect = inverseCanvasTransform->mapRect(boundingRect);
-                return boundingRect.size();
-            }
-            return FloatSize();
-        },
-        [&](Ref<CanvasElementImage>& elementImage) {
-            return elementImage->size();
-        }
-    );
-}
-
 #if ENABLE(VIDEO)
 
 static inline FloatSize size(HTMLVideoElement& video)
@@ -2472,74 +2451,57 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(ImageBitmap& imageBitm
 
 ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(CanvasElementImageSource&& source, float dx, float dy, std::optional<CanvasDrawElementImageOptions> options)
 {
-    RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
-    if (!canvasElement)
-        return Exception { ExceptionCode::InvalidStateError, "drawElementImage: Canvas is disconnected."_s };
-
-    auto sourceSize = size(source);
-    auto paintSize = sourceSize * canvasElement->paintScaleFactor();
-
-    return drawElementImage(
-        WTF::move(source),
-        FloatRect { 0.0f, 0.0f, sourceSize.width(), sourceSize.height() },
-        FloatRect { dx, dy, paintSize.width(), paintSize.height() },
-        options);
+    return drawElementImage(source, std::nullopt, { dx, dy }, std::nullopt, options);
 }
 
 ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(CanvasElementImageSource&& source, float dx, float dy, float dwidth, float dheight, std::optional<CanvasDrawElementImageOptions> options)
 {
-    FloatSize sourceSize = size(source);
-    return drawElementImage(
-        WTF::move(source),
-        FloatRect { 0.0f, 0.0f, sourceSize.width(), sourceSize.height() },
-        FloatRect { dx, dy, dwidth, dheight }, options);
+    return drawElementImage(source, std::nullopt, { dx, dy }, FloatSize { dwidth, dheight }, options);
 }
 
 ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(CanvasElementImageSource&& source, float sx, float sy, float swidth, float sheight, float dx, float dy, std::optional<CanvasDrawElementImageOptions> options)
 {
-    return drawElementImage(
-        WTF::move(source),
-        FloatRect { sx, sy, swidth, sheight },
-        FloatRect { dx, dy, swidth, sheight },
-        options);
+    return drawElementImage(source, FloatRect { sx, sy, swidth, sheight }, { dx, dy }, std::nullopt, options);
 }
 
 ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(CanvasElementImageSource&& source, float sx, float sy, float swidth, float sheight, float dx, float dy, float dwidth, float dheight, std::optional<CanvasDrawElementImageOptions> options)
 {
-    return drawElementImage(
-        WTF::move(source),
-        FloatRect { sx, sy, swidth, sheight },
-        FloatRect { dx, dy, dwidth, dheight },
-        options);
+    return drawElementImage(source, FloatRect { sx, sy, swidth, sheight }, { dx, dy }, FloatSize { dwidth, dheight }, options);
 }
 
-ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(CanvasElementImageSource&& source, const FloatRect& srcRect, const FloatRect& dstRect, std::optional<CanvasDrawElementImageOptions> options)
+ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(const CanvasElementImageSource& source, std::optional<FloatRect> srcRect, const FloatPoint& dstLocation, std::optional<FloatSize> dstSize, std::optional<CanvasDrawElementImageOptions> options)
 {
-    RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
-    if (!canvasElement)
-        return Exception { ExceptionCode::InvalidStateError, "drawElementImage: canvas is disconnected."_s };
+    Ref canvas = canvasBase();
+    auto snapshotOrException = canvasElementSnapshot(canvas, source, "drawElementImage: element is not canvas drawable."_s);
+    if (snapshotOrException.hasException())
+        return snapshotOrException.releaseException();
 
-    return WTF::switchOn(source,
-        [&](Ref<Element>& element) -> ExceptionOr<void> {
-            if (auto snapshot = canvasElement->canvasDrawableSnapshot(element))
-                return drawElementSnapshot(canvasElement.releaseNonNull(), Ref { element }, *snapshot, srcRect, dstRect, options);
-            return Exception { ExceptionCode::InvalidStateError, "drawElementImage: element is not canvas drawable."_s };
-        },
-        [&](Ref<CanvasElementImage>& elementImage) -> ExceptionOr<void> {
-            const auto& snapshot = elementImage->snapshot();
-            if (!snapshot)
-                return Exception { ExceptionCode::InvalidStateError, "drawElementImage: elementImage is closed."_s };
-            RefPtr element = elementImage->element();
-            if (!element)
-                return Exception { ExceptionCode::InvalidStateError, "drawElementImage: element of elementImage was deleted."_s };
-            if (!element->isCanvasDrawableIntoCanvas(*canvasElement))
-                return Exception { ExceptionCode::InvalidStateError, "drawElementImage: element of elementImage is not canvas drawable."_s };
-            return drawElementSnapshot(canvasElement.releaseNonNull(), element.releaseNonNull(), *snapshot, srcRect, dstRect, options);
-        }
-    );
+    RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvas);
+    RefPtr<Element> element;
+    if (canvasElement) {
+        element = WTF::switchOn(source,
+            [](const Ref<Element>& sourceElement) -> RefPtr<Element> {
+                return sourceElement.ptr();
+            },
+            [](const Ref<CanvasElementImage>& elementImage) -> RefPtr<Element> {
+                return elementImage->element();
+            }
+        );
+        if (!element)
+            return Exception { ExceptionCode::InvalidStateError, "drawElementImage: element of elementImage was deleted."_s };
+        if (!element->isCanvasDrawableIntoCanvas(*canvasElement))
+            return Exception { ExceptionCode::InvalidStateError, "drawElementImage: element of elementImage is not canvas drawable."_s };
+    }
+
+    auto& snapshot = snapshotOrException.returnValue();
+    bool hasExplicitSourceRect = srcRect.has_value();
+    auto sourceRect = srcRect.value_or(FloatRect { { }, snapshot.borderBoxSize });
+    // With no source rect this is snapshot.defaultSize(), which getElementImageDefaultSize() returns.
+    auto destinationSize = dstSize.value_or(snapshot.sizeInCanvasGrid(sourceRect.size(), canvas->size()));
+    return drawElementSnapshot(WTF::move(canvasElement), WTF::move(element), snapshot, sourceRect, { dstLocation, destinationSize }, hasExplicitSourceRect, options);
 }
 
-ExceptionOr<void> CanvasRenderingContext2DBase::drawElementSnapshot(Ref<HTMLCanvasElement>&& canvasElement, Ref<Element>&& element, const CanvasElementSnapshot& snapshot, const FloatRect& srcRect, const FloatRect& dstRect, std::optional<CanvasDrawElementImageOptions> options)
+ExceptionOr<void> CanvasRenderingContext2DBase::drawElementSnapshot(RefPtr<HTMLCanvasElement> canvasElement, RefPtr<Element> element, const CanvasElementSnapshot& snapshot, const FloatRect& srcRect, const FloatRect& dstRect, bool hasExplicitSourceRect, std::optional<CanvasDrawElementImageOptions> options)
 {
     auto isValidRect = [](const FloatRect& rect) {
         return std::isfinite(rect.x())
@@ -2569,21 +2531,26 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawElementSnapshot(Ref<HTMLCanv
     if (localCanvasTransform.hasException())
         return localCanvasTransform.releaseException();
 
-    if (options && options->preserveElementGeometry)
+    if (!canvasElement || !element || (options && options->preserveElementGeometry))
         return { };
 
     auto paintScaleFactor = canvasElement->paintScaleFactor();
 
     // FIXME: Handle the CSS used zoom in the effective canvasTransform.
     auto canvasTransform = [&] {
-        auto canvasTransform = AffineTransform::makeScale(1 / paintScaleFactor);
+        AffineTransform canvasTransform;
+        canvasTransform.scale(1.0 / paintScaleFactor.width(), 1.0 / paintScaleFactor.height());
         canvasTransform.multiply(state().transform);
         canvasTransform.multiply(localCanvasTransform.releaseReturnValue());
+        if (!hasExplicitSourceRect) {
+            if (CheckedPtr elementRenderer = element->renderer())
+                canvasTransform.scale(elementRenderer->style().usedZoom());
+        }
         return canvasTransform;
     }();
 
     // FIXME: Pass the canvasClip also to updateElementGeometry().
-    return canvasElement->updateElementGeometry(element, canvasTransform);
+    return canvasElement->updateElementGeometry(*element, canvasTransform);
 }
 
 ExceptionOr<AffineTransform> CanvasRenderingContext2DBase::drawElementSnapshot(const CanvasElementSnapshot& snapshot, const FloatRect& srcRect, const FloatRect& dstRect)
@@ -2592,7 +2559,8 @@ ExceptionOr<AffineTransform> CanvasRenderingContext2DBase::drawElementSnapshot(c
     if (!c)
         return Exception { ExceptionCode::InvalidStateError, "drawElementImage: failed to create a drawing context."_s };
 
-    auto scale = dstRect.size() / srcRect.size();
+    auto scaleX = static_cast<double>(dstRect.width()) / srcRect.width();
+    auto scaleY = static_cast<double>(dstRect.height()) / srcRect.height();
 
     if (rectContainsCanvas(dstRect))
         willUpdateEntireContents();
@@ -2601,7 +2569,7 @@ ExceptionOr<AffineTransform> CanvasRenderingContext2DBase::drawElementSnapshot(c
 
     AffineTransform localCanvasTransform;
     localCanvasTransform.translate(dstRect.location());
-    localCanvasTransform.scale(scale);
+    localCanvasTransform.scale(scaleX, scaleY);
     localCanvasTransform.translate(-srcRect.location());
 
     c->save();
