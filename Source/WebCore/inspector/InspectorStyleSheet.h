@@ -65,6 +65,7 @@ public:
 
     NODELETE const String& text() const { ASSERT(m_hasText); return m_text; }
     void setText(const String&);
+    void clearText();
     NODELETE bool hasText() const { return m_hasText; }
     NODELETE RuleSourceDataList* sourceData() const LIFETIME_BOUND { return m_sourceData.get(); }
     void setSourceData(std::unique_ptr<RuleSourceDataList>);
@@ -218,6 +219,8 @@ public:
     virtual ExceptionOr<String> text();
     virtual CSSStyleDeclaration* styleForId(const InspectorCSSId&) const;
     void fireStyleSheetChanged();
+    void pageStyleSheetDidMutate(bool mayMoveRuleOrdinals);
+    unsigned pageMutationCount() const { return m_pageMutationCount; }
 
     InspectorCSSId ruleOrStyleId(StyleDeclarationOrCSSRule) const;
 
@@ -263,6 +266,10 @@ private:
     ParsedStyleSheet* m_parsedStyleSheet;
     mutable Vector<RefPtr<CSSRule>> m_flatRules;
     Listener* m_listener;
+    bool m_isMutatingPageStyleSheet { false };
+    bool m_didNotifyPageMutation { false };
+    unsigned m_pageMutationCount { 0 };
+    mutable std::optional<unsigned> m_pageMutationCountWhenRuleIdsWereGivenOut;
 };
 
 class InspectorStyleSheetForInlineStyle final : public InspectorStyleSheet {
@@ -306,11 +313,20 @@ public:
     explicit StyleSheetAction(InspectorStyleSheet* styleSheet)
         : InspectorHistory::Action()
         , m_styleSheet(styleSheet)
+        , m_pageMutationCount(styleSheet ? styleSheet->pageMutationCount() : 0)
     {
     }
 
 protected:
+    // After a page CSSOM change, the saved rule ids and text may no longer match the style sheet.
+    bool pageDidMutateStyleSheet() const
+    {
+        RefPtr styleSheet = m_styleSheet;
+        return styleSheet && styleSheet->pageMutationCount() != m_pageMutationCount;
+    }
+
     WeakPtr<InspectorStyleSheet> m_styleSheet;
+    unsigned m_pageMutationCount;
 };
 
 class SetStyleSheetTextAction final : public StyleSheetAction {
@@ -339,6 +355,8 @@ private:
 
     ExceptionOr<void> undo() final
     {
+        if (pageDidMutateStyleSheet())
+            return Exception { ExceptionCode::NotFoundError };
         RefPtr styleSheet = m_styleSheet.get();
         if (!styleSheet)
             return { };
@@ -351,6 +369,8 @@ private:
 
     ExceptionOr<void> redo() final
     {
+        if (pageDidMutateStyleSheet())
+            return Exception { ExceptionCode::NotFoundError };
         RefPtr styleSheet = m_styleSheet.get();
         if (!styleSheet)
             return { };
@@ -396,6 +416,8 @@ public:
 
     ExceptionOr<void> undo() override
     {
+        if (pageDidMutateStyleSheet())
+            return Exception { ExceptionCode::NotFoundError };
         RefPtr styleSheet = m_styleSheet.get();
         if (!styleSheet)
             return { };
@@ -409,6 +431,8 @@ public:
 
     ExceptionOr<void> redo() override
     {
+        if (pageDidMutateStyleSheet())
+            return Exception { ExceptionCode::NotFoundError };
         RefPtr styleSheet = m_styleSheet.get();
         if (!styleSheet)
             return { };
@@ -469,6 +493,8 @@ private:
 
     ExceptionOr<void> undo() final
     {
+        if (pageDidMutateStyleSheet())
+            return Exception { ExceptionCode::NotFoundError };
         RefPtr styleSheet = m_styleSheet.get();
         if (!styleSheet)
             return { };
@@ -477,6 +503,8 @@ private:
 
     ExceptionOr<void> redo() final
     {
+        if (pageDidMutateStyleSheet())
+            return Exception { ExceptionCode::NotFoundError };
         RefPtr styleSheet = m_styleSheet.get();
         if (!styleSheet)
             return { };
@@ -507,6 +535,8 @@ private:
 
     ExceptionOr<void> undo() final
     {
+        if (pageDidMutateStyleSheet())
+            return Exception { ExceptionCode::NotFoundError };
         RefPtr styleSheet = m_styleSheet.get();
         if (!styleSheet)
             return { };
@@ -515,6 +545,8 @@ private:
 
     ExceptionOr<void> redo() final
     {
+        if (pageDidMutateStyleSheet())
+            return Exception { ExceptionCode::NotFoundError };
         RefPtr styleSheet = m_styleSheet.get();
         if (!styleSheet)
             return { };

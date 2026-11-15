@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<style id="insert-sheet">#insert-target { color: blue; }</style>
+<style id="delete-sheet">
+#delete-other { color: red; }
+#delete-target { color: blue; }
+</style>
+<style id="set-property-sheet">#set-property-target { color: blue; }</style>
+<style id="many-sheet">#many-target { color: blue; }</style>
+<style id="empty-sheet"></style>
+<style id="stale-sheet">
+.stale-a { color: red; }
+.stale-b { color: blue; }
+.stale-c { color: green; }
+</style>
+<style id="undo-sheet">
+.undo-a { color: red; }
+.undo-b { color: blue; }
+.undo-c { color: green; }
+</style>
+<style id="grouping-sheet">
+@media all {
+    .grouping-media { color: red; }
+}
+.grouping-nesting { color: red; }
+</style>
+<style id="echo-sheet">
+.echo-a { color: red; }
+.echo-b { color: blue; }
+</style>
+<style id="unviewed-sheet">.unviewed { color: red; }</style>
+<style id="ap-sheet">
+.ap-a { color: red; }
+.ap-b { color: blue; }
+.ap-c { color: green; }
+</style>
+<style id="k-sheet">.k-a { color: red; } .k-b { color: green; }</style>
+<script>
+function sheet(id) {
+    return document.getElementById(id).sheet;
+}
+
+function insertRule(id, ruleText) {
+    sheet(id).insertRule(ruleText, sheet(id).cssRules.length);
+}
+
+function insertManyRules(id, prefix, count) {
+    for (let i = 0; i < count; ++i)
+        insertRule(id, `.${prefix}-${i} { order: ${i}; }`);
+}
+
+function sheetText(id) {
+    return Array.from(sheet(id).cssRules, (rule) => rule.cssText).join(" ").replace(/\s+/g, " ");
+}
+
+let adoptedSheet = new CSSStyleSheet;
+adoptedSheet.replaceSync(".adopted { color: red; }");
+document.adoptedStyleSheets = [adoptedSheet];
+
+function adoptedSheetText() {
+    return Array.from(adoptedSheet.cssRules, (rule) => rule.cssText).join(" ");
+}
+
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("CSS.ModifyWithCSSOMAfterInspection");
+
+    let documentNode = null;
+
+    async function stylesForSelector(selector) {
+        let nodeId = await documentNode.querySelector(selector);
+        let nodeStyles = WI.cssManager.stylesForNode(WI.domManager.nodeForId(nodeId));
+        await nodeStyles.refreshIfNeeded();
+        return nodeStyles;
+    }
+
+    function authorRules(nodeStyles) {
+        return nodeStyles.matchedRules.filter((rule) => rule.type === WI.CSSStyleSheet.Type.Author);
+    }
+
+    function logAuthorRules(nodeStyles) {
+        for (let rule of authorRules(nodeStyles))
+            InspectorTest.log(`  ${rule.selectorText} { ${rule.style.enabledProperties.map((property) => property.text).join(" ")} } editable: ${rule.editable && !!rule.style.styleSheetTextRange}`);
+    }
+
+    function countContentDidChange(styleSheet) {
+        let counter = {count: 0};
+        let listener = WI.CSSStyleSheet.addEventListener(WI.CSSStyleSheet.Event.ContentDidChange, (event) => {
+            if (event.target === styleSheet)
+                ++counter.count;
+        });
+        counter.remove = () => WI.CSSStyleSheet.removeEventListener(WI.CSSStyleSheet.Event.ContentDidChange, listener);
+        return counter;
+    }
+
+    async function evaluateInPage(expression) {
+        let result = await InspectorTest.evaluateInPage(expression);
+        // An extra round trip makes sure every event sent while the expression ran has been handled.
+        await InspectorTest.evaluateInPage(`0`);
+        return result;
+    }
+
+    async function setStyleText(rule, text) {
+        let target = WI.assumingMainTarget();
+        await target.CSSAgent.setStyleText(rule.style.id, text);
+    }
+
+    function succeeds(promise) {
+        return promise.then(() => true, () => false);
+    }
+
+    function ruleWithSelector(nodeStyles, selectorText) {
+        return authorRules(nodeStyles).find((rule) => rule.selectorText === selectorText);
+    }
+
+    suite.addTestCase({
+        name: "CSS.ModifyWithCSSOMAfterInspection.InsertRule",
+        description: "A rule inserted with insertRule() after the inspector read the style sheet should have its properties and be editable.",
+        async test() {
+            let nodeStyles = await stylesForSelector("#insert-target");
+            InspectorTest.log("Before insertRule():");
+            logAuthorRules(nodeStyles);
+
+            let changes = countContentDidChange(authorRules(nodeStyles)[0].ownerStyleSheet);
+            await evaluateInPage(`insertRule("insert-sheet", "#insert-target { background-color: green; }")`);
+            InspectorTest.expectEqual(changes.count, 1, "Should notify that the style sheet changed.");
+            InspectorTest.expectThat(nodeStyles.needsRefresh, "Styles for the node should need a refresh.");
+
+            await nodeStyles.refresh();
+            InspectorTest.log("After insertRule():");
+            logAuthorRules(nodeStyles);
+            InspectorTest.expectEqual(changes.count, 1, "Reading the new text should not notify again.");
+
+            let insertedRule = authorRules(nodeStyles).find((rule) => rule.style.enabledProperties.some((property) => property.name === "background-color"));
+            InspectorTest.assert(insertedRule, "Should have the inserted rule.");
+
+            await setStyleText(insertedRule, "background-color: red;");
+            InspectorTest.expectEqual(changes.count, 2, "The edit should notify once.");
+            InspectorTest.expectEqual(await evaluateInPage(`sheetText("insert-sheet")`), "#insert-target { color: blue; } #insert-target { background-color: red; }", "Editing the inserted rule should change it in the page.");
+
+            changes.remove();
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.ModifyWithCSSOMAfterInspection.DeleteRule",
+        description: "After deleteRule(), the remaining rules should still be editable, and an edit should change the right rule.",
+        async test() {
+            let nodeStyles = await stylesForSelector("#delete-target");
+            InspectorTest.log("Before deleteRule():");
+            logAuthorRules(nodeStyles);
+
+            let changes = countContentDidChange(authorRules(nodeStyles)[0].ownerStyleSheet);
+            await evaluateInPage(`sheet("delete-sheet").deleteRule(0)`);
+            InspectorTest.expectEqual(changes.count, 1, "Should notify that the style sheet changed.");
+
+            await nodeStyles.refresh();
+            InspectorTest.log("After deleteRule():");
+            logAuthorRules(nodeStyles);
+
+            await setStyleText(authorRules(nodeStyles)[0], "color: green;");
+            InspectorTest.expectEqual(await evaluateInPage(`sheetText("delete-sheet")`), "#delete-target { color: green; }", "Editing the remaining rule should change it in the page.");
+
+            changes.remove();
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.ModifyWithCSSOMAfterInspection.SetProperty",
+        description: "A property set with CSSOM on an existing rule should show up after the inspector read the style sheet.",
+        async test() {
+            let nodeStyles = await stylesForSelector("#set-property-target");
+            InspectorTest.log("Before setProperty():");
+            logAuthorRules(nodeStyles);
+
+            let changes = countContentDidChange(authorRules(nodeStyles)[0].ownerStyleSheet);
+            await evaluateInPage(`sheet("set-property-sheet").cssRules[0].style.setProperty("font-weight", "bold")`);
+            InspectorTest.expectEqual(changes.count, 1, "Should notify that the style sheet changed.");
+            InspectorTest.expectThat(nodeStyles.needsRefresh, "Styles for the node should need a refresh.");
+
+            await nodeStyles.refresh();
+            InspectorTest.log("After setProperty():");
+            logAuthorRules(nodeStyles);
+
+            changes.remove();
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.ModifyWithCSSOMAfterInspection.ManyInsertions",
+        description: "Many insertions should notify once, until the frontend reads the style sheet again.",
+        async test() {
+            let nodeStyles = await stylesForSelector("#many-target");
+            let styleSheet = authorRules(nodeStyles)[0].ownerStyleSheet;
+            let changes = countContentDidChange(styleSheet);
+
+            await evaluateInPage(`insertManyRules("many-sheet", "first", 1000)`);
+            InspectorTest.expectEqual(changes.count, 1, "1000 insertions should notify once.");
+
+            let target = WI.assumingMainTarget();
+            let {text} = await target.CSSAgent.getStyleSheetText(styleSheet.id);
+            InspectorTest.expectThat(text.includes(".first-999 { order: 999; }"), "The style sheet text should have the last inserted rule.");
+
+            await evaluateInPage(`insertManyRules("many-sheet", "second", 1000)`);
+            InspectorTest.expectEqual(changes.count, 2, "After the frontend read the text, 1000 more insertions should notify once more.");
+
+            changes.remove();
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.ModifyWithCSSOMAfterInspection.InsertIntoEmptySheet",
+        description: "Rules that CSS-in-JS libraries insert into an empty <style> one by one should have their properties and be editable.",
+        async test() {
+            await evaluateInPage(`insertRule("empty-sheet", "#empty-target { color: red; }")`);
+
+            let nodeStyles = await stylesForSelector("#empty-target");
+            InspectorTest.log("After the first insertRule():");
+            logAuthorRules(nodeStyles);
+
+            let changes = countContentDidChange(authorRules(nodeStyles)[0].ownerStyleSheet);
+            await evaluateInPage(`insertRule("empty-sheet", ".empty-class { font-weight: bold; }")`);
+            InspectorTest.expectEqual(changes.count, 1, "Should notify that the style sheet changed.");
+
+            await nodeStyles.refresh();
+            InspectorTest.log("After the second insertRule():");
+            logAuthorRules(nodeStyles);
+
+            changes.remove();
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.ModifyWithCSSOMAfterInspection.StaleRuleId",
+        description: "After the page inserts a rule before others, an edit with a rule id from before should fail instead of editing another rule.",
+        async test() {
+            let target = WI.assumingMainTarget();
+            let nodeStyles = await stylesForSelector(".stale-a");
+            let staleRule = ruleWithSelector(nodeStyles, ".stale-c");
+
+            await evaluateInPage(`sheet("stale-sheet").insertRule(".stale-z { margin: 1px; }", 0)`);
+            InspectorTest.expectFalse(await succeeds(target.CSSAgent.setStyleText(staleRule.style.id, "color: purple;")), "setStyleText with an old rule id should fail.");
+            InspectorTest.expectFalse(await succeeds(target.CSSAgent.setRuleSelector(staleRule.id, ".stale-x")), "setRuleSelector with an old rule id should fail.");
+            InspectorTest.expectEqual(await evaluateInPage(`sheetText("stale-sheet")`), ".stale-z { margin: 1px; } .stale-a { color: red; } .stale-b { color: blue; } .stale-c { color: green; }", "The style sheet should not change.");
+
+            await nodeStyles.refresh();
+            await setStyleText(ruleWithSelector(nodeStyles, ".stale-c"), "color: purple;");
+            InspectorTest.expectEqual(await evaluateInPage(`sheetText("stale-sheet")`), ".stale-z { margin: 1px; } .stale-a { color: red; } .stale-b { color: blue; } .stale-c { color: purple; }", "After a refresh, setStyleText should edit the right rule.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.ModifyWithCSSOMAfterInspection.UndoAfterPageMutation",
+        description: "Undo should fail instead of editing another rule once the page changed the style sheet.",
+        async test() {
+            let target = WI.assumingMainTarget();
+            let nodeStyles = await stylesForSelector(".undo-a");
+            await target.DOMAgent.markUndoableState();
+            await setStyleText(ruleWithSelector(nodeStyles, ".undo-c"), "color: purple;");
+            await target.DOMAgent.markUndoableState();
+
+            await evaluateInPage(`sheet("undo-sheet").insertRule(".undo-z { margin: 1px; }", 0)`);
+            await nodeStyles.refresh();
+            InspectorTest.expectFalse(await succeeds(target.DOMAgent.undo()), "Undo should fail.");
+            InspectorTest.expectEqual(await evaluateInPage(`sheetText("undo-sheet")`), ".undo-z { margin: 1px; } .undo-a { color: red; } .undo-b { color: blue; } .undo-c { color: purple; }", "The style sheet should not change.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.ModifyWithCSSOMAfterInspection.DeclarationChangeKeepsRuleIds",
+        description: "A rule.style change cannot move a rule id, so an edit with an older id and undo should still work after one.",
+        async test() {
+            let target = WI.assumingMainTarget();
+            let nodeStyles = await stylesForSelector(".ap-a");
+            await target.DOMAgent.markUndoableState();
+            await setStyleText(ruleWithSelector(nodeStyles, ".ap-c"), "color: purple;");
+            await target.DOMAgent.markUndoableState();
+
+            await evaluateInPage(`sheet("ap-sheet").cssRules[0].style.setProperty("margin-left", "1px")`);
+            InspectorTest.expectTrue(await succeeds(target.CSSAgent.setStyleText(ruleWithSelector(nodeStyles, ".ap-c").style.id, "color: pink;")), "Editing with an id from before the rule.style change should work.");
+            InspectorTest.expectEqual(await evaluateInPage(`sheetText("ap-sheet")`), ".ap-a { color: red; margin-left: 1px; } .ap-b { color: blue; } .ap-c { color: pink; }", "The edit should change .ap-c.");
+
+            InspectorTest.expectTrue(await succeeds(target.DOMAgent.undo()), "Undo after a rule.style change should work.");
+            InspectorTest.expectEqual(await evaluateInPage(`sheetText("ap-sheet")`), ".ap-a { color: red; margin-left: 1px; } .ap-b { color: blue; } .ap-c { color: purple; }", "Undo should restore .ap-c.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.ModifyWithCSSOMAfterInspection.UndoSetStyleSheetTextKeepsNotifying",
+        description: "Undoing a whole-sheet text edit before the sheet is read again should not stop later change notifications.",
+        async test() {
+            let target = WI.assumingMainTarget();
+            let nodeStyles = await stylesForSelector(".k-a");
+            let styleSheet = authorRules(nodeStyles)[0].ownerStyleSheet;
+
+            await target.DOMAgent.markUndoableState();
+            await target.CSSAgent.setStyleSheetText(styleSheet.id, ".k-a { color: blue; } .k-b { color: blue; }");
+            await target.DOMAgent.markUndoableState();
+            await nodeStyles.refresh();
+
+            await evaluateInPage(`sheet("k-sheet").cssRules[0].style.setProperty("margin-left", "1px")`);
+            InspectorTest.expectTrue(await succeeds(target.DOMAgent.undo()), "Undo of the whole-sheet text edit should work.");
+
+            let changes = countContentDidChange(styleSheet);
+            await evaluateInPage(`sheet("k-sheet").insertRule(".k-z { order: 1; }", 2)`);
+            InspectorTest.expectEqual(changes.count, 1, "insertRule() after the undo should notify.");
+            let {text} = await target.CSSAgent.getStyleSheetText(styleSheet.id);
+            InspectorTest.expectThat(text.includes(".k-z { order: 1; }"), "The style sheet text should have the new rule.");
+            changes.remove();
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.ModifyWithCSSOMAfterInspection.GroupingRules",
+        description: "Rules inserted into or deleted from @media and style rules after the inspector read the style sheet should be editable.",
+        async test() {
+            let nodeStyles = await stylesForSelector(".grouping-media");
+            let changes = countContentDidChange(authorRules(nodeStyles)[0].ownerStyleSheet);
+
+            await evaluateInPage(`sheet("grouping-sheet").cssRules[0].insertRule(".grouping-media { background-color: green; }", 1)`);
+            InspectorTest.expectEqual(changes.count, 1, "insertRule() in @media should notify.");
+            await nodeStyles.refresh();
+            InspectorTest.log("After insertRule() in @media:");
+            logAuthorRules(nodeStyles);
+
+            let insertedRule = authorRules(nodeStyles).find((rule) => rule.style.enabledProperties.some((property) => property.name === "background-color"));
+            await setStyleText(insertedRule, "background-color: pink;");
+            InspectorTest.expectEqual(await evaluateInPage(`sheetText("grouping-sheet")`), "@media all { .grouping-media { color: red; } .grouping-media { background-color: pink; } } .grouping-nesting { color: red; }", "Editing the inserted rule should change it in the page.");
+
+            changes.count = 0;
+            await evaluateInPage(`sheet("grouping-sheet").cssRules[0].deleteRule(0)`);
+            InspectorTest.expectEqual(changes.count, 1, "deleteRule() in @media should notify.");
+            await nodeStyles.refresh();
+            InspectorTest.log("After deleteRule() in @media:");
+            logAuthorRules(nodeStyles);
+
+            changes.count = 0;
+            await evaluateInPage(`sheet("grouping-sheet").cssRules[1].insertRule("& .child { color: blue; }", 0)`);
+            InspectorTest.expectEqual(changes.count, 1, "insertRule() in a style rule should notify.");
+            let target = WI.assumingMainTarget();
+            let {text} = await target.CSSAgent.getStyleSheetText(authorRules(nodeStyles)[0].ownerStyleSheet.id);
+            InspectorTest.expectThat(text.includes("& .child { color: blue; }"), "The style sheet text should have the nested rule.");
+
+            changes.remove();
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.ModifyWithCSSOMAfterInspection.AdoptedSheet",
+        description: "insertRule() and replaceSync() on an adopted style sheet after the inspector read it should notify and give editable rules.",
+        async test() {
+            let nodeStyles = await stylesForSelector(".adopted");
+            let changes = countContentDidChange(authorRules(nodeStyles)[0].ownerStyleSheet);
+
+            await evaluateInPage(`adoptedSheet.insertRule(".adopted { margin-left: 3px; }", 1)`);
+            InspectorTest.expectEqual(changes.count, 1, "insertRule() should notify.");
+            await nodeStyles.refresh();
+            InspectorTest.log("After insertRule():");
+            logAuthorRules(nodeStyles);
+
+            changes.count = 0;
+            await evaluateInPage(`adoptedSheet.replaceSync(".adopted { color: green; } .adopted { padding-left: 1px; }")`);
+            InspectorTest.expectEqual(changes.count, 1, "replaceSync() should notify.");
+            await nodeStyles.refresh();
+            InspectorTest.log("After replaceSync():");
+            logAuthorRules(nodeStyles);
+
+            await setStyleText(authorRules(nodeStyles).find((rule) => rule.style.enabledProperties.some((property) => property.name === "padding-left")), "padding-left: 2px;");
+            InspectorTest.expectEqual(await evaluateInPage(`adoptedSheetText()`), ".adopted { color: green; } .adopted { padding-left: 2px; }", "Editing a rule should change it in the page.");
+
+            changes.remove();
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.ModifyWithCSSOMAfterInspection.InspectorEditsDoNotEcho",
+        description: "Each inspector edit should notify exactly once.",
+        async test() {
+            let target = WI.assumingMainTarget();
+            let nodeStyles = await stylesForSelector(".echo-a");
+            let styleSheet = authorRules(nodeStyles)[0].ownerStyleSheet;
+            let changes = countContentDidChange(styleSheet);
+
+            await target.DOMAgent.markUndoableState();
+            await setStyleText(ruleWithSelector(nodeStyles, ".echo-a"), "color: green;");
+            InspectorTest.expectEqual(changes.count, 1, "setStyleText should notify once.");
+
+            await target.CSSAgent.setRuleSelector(ruleWithSelector(nodeStyles, ".echo-a").id, ".echo-a, .echo-x");
+            InspectorTest.expectEqual(changes.count, 2, "setRuleSelector should notify once.");
+
+            await target.CSSAgent.addRule(styleSheet.id, ".echo-added");
+            InspectorTest.expectEqual(changes.count, 3, "addRule should notify once.");
+
+            await target.DOMAgent.markUndoableState();
+            await target.DOMAgent.undo();
+            InspectorTest.expectEqual(changes.count, 6, "Undoing the three edits should notify three times.");
+            InspectorTest.expectEqual(await evaluateInPage(`sheetText("echo-sheet")`), ".echo-a { color: red; } .echo-b { color: blue; }", "Undo should restore the style sheet.");
+
+            await target.CSSAgent.setStyleSheetText(styleSheet.id, ".echo-a { color: orange; } .echo-b { color: blue; }");
+            InspectorTest.expectEqual(changes.count, 7, "setStyleSheetText should notify once.");
+
+            changes.remove();
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.ModifyWithCSSOMAfterInspection.NoReadWithoutViewer",
+        description: "Page changes to an inline style sheet that nothing shows should notify once, and the frontend should not fetch its text.",
+        async test() {
+            let target = WI.assumingMainTarget();
+            let nodeStyles = await stylesForSelector(".unviewed");
+            let changes = countContentDidChange(authorRules(nodeStyles)[0].ownerStyleSheet);
+
+            let textRequests = 0;
+            let originalGetStyleSheetText = target.CSSAgent.getStyleSheetText;
+            target.CSSAgent.getStyleSheetText = function(...args) {
+                ++textRequests;
+                return originalGetStyleSheetText.apply(this, args);
+            };
+
+            for (let i = 0; i < 3; ++i) {
+                await evaluateInPage(`sheet("unviewed-sheet").cssRules[0].style.setProperty("margin-left", "${i}px")`);
+                // Wait longer than the frontend throttles style sheet content updates.
+                await new Promise((resolve) => setTimeout(resolve, 150));
+            }
+
+            target.CSSAgent.getStyleSheetText = originalGetStyleSheetText;
+            InspectorTest.expectEqual(changes.count, 1, "Three page changes with no read in between should notify once.");
+            InspectorTest.expectEqual(textRequests, 0, "The frontend should not fetch the style sheet text.");
+
+            changes.remove();
+        },
+    });
+
+    WI.domManager.requestDocument((node) => {
+        documentNode = node;
+        suite.runTestCasesAndFinish();
+    });
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that the CSS agent picks up CSSOM changes made after the inspector read a style sheet.</p>
+<div id="insert-target"></div>
+<div id="delete-target"></div>
+<div id="set-property-target"></div>
+<div id="many-target"></div>
+<div id="empty-target" class="empty-class"></div>
+<div class="stale-a stale-b stale-c"></div>
+<div class="undo-a undo-b undo-c"></div>
+<div class="grouping-media grouping-nesting"><span class="child"></span></div>
+<div class="adopted"></div>
+<div class="echo-a echo-b echo-x echo-added"></div>
+<div class="unviewed"></div>
+<div class="ap-a ap-b ap-c"></div>
+<div class="k-a k-b"></div>
+</body>
+</html>

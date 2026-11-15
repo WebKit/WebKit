@@ -113,6 +113,7 @@ public:
     void fontDataChanged();
     void mediaQueryResultChanged();
     void activeStyleSheetsUpdated(Document&);
+    void didMutateStyleSheet(CSSStyleSheet&, bool mayMoveRuleOrdinals);
     void didChangeRendererForDOMNode(Node&);
     void didAddEventListener(EventTarget&);
     void willRemoveEventListener(EventTarget&);

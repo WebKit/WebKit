@@ -520,7 +520,7 @@
         },
         {
             "name": "styleSheetChanged",
-            "description": "Fired whenever a stylesheet is changed as a result of the client operation.",
+            "description": "Fired whenever a stylesheet is changed as a result of the client operation, or by the page through CSSOM. For page changes, it is fired once until the client reads the stylesheet's text or rules again.",
             "parameters": [
                 { "name": "styleSheetId", "$ref": "StyleSheetId" }
             ]
