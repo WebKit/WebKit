@@ -210,6 +210,8 @@ WI.SourceCodeLocation = class SourceCodeLocation extends WI.Object
             return;
 
         var newSourceCodeLocation = sourceCode.createSourceCodeLocation(lineNumber, columnNumber);
+        if (!newSourceCodeLocation)
+            return;
         console.assert(newSourceCodeLocation.sourceCode === this._sourceCode);
 
         this._makeChangeAndDispatchChangeEventIfNeeded(function() {
