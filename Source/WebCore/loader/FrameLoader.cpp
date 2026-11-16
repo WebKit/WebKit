@@ -2340,6 +2340,15 @@ bool FrameLoader::shouldReloadToHandleUnreachableURL(DocumentLoader& docLoader)
     return unreachableURL == m_provisionalLoadErrorBeingHandledURL;
 }
 
+void FrameLoader::setProvisionalLoadErrorBeingHandledHistoryItem(Ref<HistoryItem>&& item, FrameLoadType loadType)
+{
+    ASSERT(isBackForwardLoadType(loadType));
+    if (RefPtr provisionalItem = history().provisionalItem(); provisionalItem && provisionalItem->itemID() == item->itemID() && isBackForwardLoadType(policyChecker().loadType()))
+        return;
+    history().setProvisionalItem(WTF::move(item));
+    policyChecker().setLoadType(loadType);
+}
+
 void FrameLoader::reloadWithOverrideEncoding(const String& encoding)
 {
     RefPtr documentLoader = m_documentLoader;
