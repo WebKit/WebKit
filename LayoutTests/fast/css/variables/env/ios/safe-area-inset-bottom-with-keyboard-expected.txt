@@ -1,0 +1,27 @@
+Tests that env(safe-area-inset-bottom) becomes 0 while the software keyboard covers the bottom of the web view, and is restored when it is dismissed.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+Before showing the keyboard:
+PASS padding('bottom') is "34px"
+PASS padding('top') is "20px"
+PASS padding('right') is "10px"
+PASS padding('left') is "15px"
+
+While the keyboard is shown:
+PASS padding('bottom') became '0px'
+PASS padding('top') is "20px"
+PASS padding('right') is "10px"
+PASS padding('left') is "15px"
+
+After dismissing the keyboard:
+PASS padding('bottom') became '34px'
+PASS padding('top') is "20px"
+PASS padding('right') is "10px"
+PASS padding('left') is "15px"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
+

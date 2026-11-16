@@ -897,6 +897,38 @@ static UIRectEdge edgesWithinSafeArea(const WebCore::ViewportFitEdges& edges)
     return insets;
 }
 
+// The height of the bottom part of the web view that is covered by a docked keyboard (or other input view).
+// Only an input view spanning the whole bottom edge counts, since the bottom safe area inset applies to the whole edge.
+- (CGFloat)_inputViewHeightCoveringBottomEdge
+{
+    CGRect bounds = self.bounds;
+    CGRect coveredBounds = CGRectIntersection(bounds, [self convertRect:_inputViewBoundsInWindow fromView:nil]);
+    if (CGRectIsEmpty(coveredBounds))
+        return 0;
+
+    // Allow for the input view frame, which is clipped to the screen, falling a fraction of a point short of the view's edges.
+    constexpr CGFloat edgeTolerance = 1;
+    if (CGRectGetMaxY(coveredBounds) < CGRectGetMaxY(bounds) - edgeTolerance
+        || CGRectGetMinX(coveredBounds) > CGRectGetMinX(bounds) + edgeTolerance
+        || CGRectGetMaxX(coveredBounds) < CGRectGetMaxX(bounds) - edgeTolerance)
+        return 0;
+
+    return CGRectGetMaxY(bounds) - CGRectGetMinY(coveredBounds);
+}
+
+// The unobscured safe area insets exposed to web content through env(safe-area-inset-*).
+- (UIEdgeInsets)_unobscuredSafeAreaInsetForWebContent
+{
+    auto safeAreaInsets = [self _computedUnobscuredSafeAreaInset];
+    // Content behind a docked keyboard is not visible, so the bottom safe area (e.g. the home indicator)
+    // no longer needs to be avoided while the keyboard covers it. The unobscured safe area already
+    // excludes the bottom obscured inset, which covers the same strip, so only subtract the part of the
+    // input view that extends above it.
+    CGFloat inputViewHeightAboveObscuredInset = std::max<CGFloat>(0, [self _inputViewHeightCoveringBottomEdge] - _obscuredInsets.bottom);
+    safeAreaInsets.bottom = std::max<CGFloat>(0, safeAreaInsets.bottom - inputViewHeightAboveObscuredInset);
+    return safeAreaInsets;
+}
+
 - (UIEdgeInsets)_computedUnobscuredSafeAreaInset
 {
     if (_haveSetUnobscuredSafeAreaInsets)
@@ -3439,7 +3471,7 @@ static bool scrollViewCanScroll(UIScrollView *scrollView)
         unobscuredContentRectRespectingInputViewBounds,
         fixedPositionRectForLayout,
         WebKit::floatBoxExtent(_obscuredInsets),
-        WebKit::floatBoxExtent([self _computedUnobscuredSafeAreaInset]),
+        WebKit::floatBoxExtent([self _unobscuredSafeAreaInsetForWebContent]),
         scaleFactor,
         viewStability,
         !![_contentView sizeChangedSinceLastVisibleContentRectUpdate],
@@ -5216,7 +5248,7 @@ static _WKViewportFitEdge wkViewportFitEdge(WebCore::ViewportFitEdge edge)
     CGRect visibleRectInContentCoordinates = [self convertRect:newBounds toView:_contentView.get()];
     CGRect unobscuredRectInContentCoordinates = [self convertRect:futureUnobscuredRectInSelfCoordinates toView:_contentView.get()];
 
-    UIEdgeInsets unobscuredSafeAreaInsets = [self _computedUnobscuredSafeAreaInset];
+    UIEdgeInsets unobscuredSafeAreaInsets = [self _unobscuredSafeAreaInsetForWebContent];
     WebCore::FloatBoxExtent unobscuredSafeAreaInsetsExtent { WebCore::narrowPrecisionToFloatFromCGFloat(unobscuredSafeAreaInsets.top), WebCore::narrowPrecisionToFloatFromCGFloat(unobscuredSafeAreaInsets.right), WebCore::narrowPrecisionToFloatFromCGFloat(unobscuredSafeAreaInsets.bottom), WebCore::narrowPrecisionToFloatFromCGFloat(unobscuredSafeAreaInsets.left) };
 
     _perProcessState.lastSentViewLayoutSize = newViewLayoutSize;

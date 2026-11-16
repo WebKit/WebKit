@@ -1182,6 +1182,7 @@
 				WebKit/WKWebView/ios/ModalDialogDuringOverlappingFocus.mm,
 				WebKit/WKWebView/ios/OverflowScrollViewTests.mm,
 				WebKit/WKWebView/ios/RenderingProgressTests.mm,
+				WebKit/WKWebView/ios/SafeAreaInsetsWithKeyboard.mm,
 				WebKit/WKWebView/ios/ScrollViewBouncesTests.mm,
 				WebKit/WKWebView/ios/ScrollViewInsetTests.mm,
 				WebKit/WKWebView/ios/ScrollViewScrollabilityTests.mm,
