@@ -31,4 +31,9 @@ enum PredefinedColorSpace {
     , "display-p3"
     , "display-p3-linear"
 #endif
+#if defined(ENABLE_PREDEFINED_COLOR_SPACE_REC2100) && ENABLE_PREDEFINED_COLOR_SPACE_REC2100
+    , "rec2100-hlg"
+    , "rec2100-pq"
+    , "rec2100-linear"
+#endif
 };

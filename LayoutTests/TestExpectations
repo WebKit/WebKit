@@ -5840,6 +5840,12 @@ imported/w3c/web-platform-tests/html/canvas/element/wide-gamut-canvas/2d.color.s
 storage/indexeddb/structured-clone-image-data-display-p3.html [ Failure ]
 imported/w3c/web-platform-tests/html/canvas/offscreen/manual/wide-gamut-canvas/2d.color.space.p3.convertToBlobp3.canvas.html [ Failure ]
 
+# rec2100-* canvas color spaces are Cocoa only for now.
+fast/canvas/canvas-color-space-rec2100.html [ Failure ]
+fast/canvas/webgl/drawing-buffer-color-space-rec2100.html [ Failure ]
+inspector/canvas/context-attributes-color-space.html [ Skip ]
+storage/indexeddb/structured-clone-image-data-rec2100.html [ Failure ]
+
 imported/w3c/web-platform-tests/webcodecs/videoDecoder-codec-specific.https.any.html?av1 [ Pass Failure ]
 imported/w3c/web-platform-tests/webcodecs/videoDecoder-codec-specific.https.any.worker.html?av1 [ Pass Failure ]
 imported/w3c/web-platform-tests/webcodecs/video-encoder-canvasImageSource.https.html [ Failure ]

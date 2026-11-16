@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script>
+// WebGPU does not support the Rec. 2100 color spaces yet, so it rejects them, as it does any value PredefinedColorSpace
+// does not have, instead of treating them as another color space.
+const rec2100ColorSpaces = ["rec2100-hlg", "rec2100-pq", "rec2100-linear"];
+
+async function requestDevice()
+{
+    const adapter = await navigator.gpu?.requestAdapter();
+    const device = await adapter?.requestDevice();
+    assert_true(!!device, "should get a GPUDevice");
+    return device;
+}
+
+for (const colorSpace of rec2100ColorSpaces) {
+    promise_test(async () => {
+        const device = await requestDevice();
+        const context = document.createElement("canvas").getContext("webgpu");
+        assert_throws_js(TypeError, () => context.configure({ device, format: navigator.gpu.getPreferredCanvasFormat(), colorSpace }));
+        // The context is left as it was, so it can still be configured.
+        context.configure({ device, format: navigator.gpu.getPreferredCanvasFormat(), colorSpace: "srgb" });
+        assert_equals(context.getConfiguration().colorSpace, "srgb");
+    }, `GPUCanvasContext.configure() rejects "${colorSpace}"`);
+
+    promise_test(async () => {
+        const device = await requestDevice();
+        const texture = device.createTexture({ size: [4, 4], format: "rgba8unorm", usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
+        const source = document.createElement("canvas");
+        source.width = source.height = 4;
+        source.getContext("2d").fillRect(0, 0, 4, 4);
+        assert_throws_js(TypeError, () => device.queue.copyExternalImageToTexture({ source }, { texture, colorSpace }, [4, 4]));
+        // Rejected before anything else is checked, so it does not depend on the source.
+        assert_throws_js(TypeError, () => device.queue.copyExternalImageToTexture({ source: new OffscreenCanvas(4, 4) }, { texture, colorSpace }, [4, 4]));
+        // The same copy into a supported color space is not rejected.
+        device.queue.copyExternalImageToTexture({ source }, { texture, colorSpace: "srgb" }, [4, 4]);
+    }, `GPUQueue.copyExternalImageToTexture() rejects "${colorSpace}" as the destination color space`);
+
+    promise_test(async () => {
+        const device = await requestDevice();
+        const video = document.createElement("video");
+        assert_throws_js(TypeError, () => device.importExternalTexture({ source: video, colorSpace }));
+    }, `GPUDevice.importExternalTexture() rejects "${colorSpace}"`);
+}
+
+// A 2D canvas in a Rec. 2100 color space is still a valid source for a copy, into a color space WebGPU has.
+promise_test(async () => {
+    const device = await requestDevice();
+    const texture = device.createTexture({ size: [4, 4], format: "rgba16float", usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
+    for (const colorSpace of rec2100ColorSpaces) {
+        const source = document.createElement("canvas");
+        source.width = source.height = 4;
+        source.getContext("2d", { colorSpace }).fillRect(0, 0, 4, 4);
+        device.queue.copyExternalImageToTexture({ source }, { texture, colorSpace: "srgb" }, [4, 4]);
+    }
+}, "A 2D canvas in a Rec. 2100 color space can be copied from");
+</script>

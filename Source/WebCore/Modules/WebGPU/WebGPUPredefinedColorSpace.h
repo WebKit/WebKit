@@ -43,6 +43,24 @@ constexpr ::WebGPU::PredefinedColorSpace convertToWebGPU(PredefinedColorSpace co
     case PredefinedColorSpace::DisplayP3Linear:
         return ::WebGPU::PredefinedColorSpace::DisplayP3Linear;
 #endif
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+    // FIXME: Plumb the Rec.2100 color spaces through WebGPU. Until then, script cannot get here with one:
+    // GPUCanvasContext.configure(), copyExternalImageToTexture() and importExternalTexture() reject them. A process
+    // that sends one anyway gets the closest available color space.
+    case PredefinedColorSpace::Rec2100HLG:
+    case PredefinedColorSpace::Rec2100PQ:
+#if ENABLE(PREDEFINED_COLOR_SPACE_DISPLAY_P3)
+        return ::WebGPU::PredefinedColorSpace::DisplayP3;
+#else
+        return ::WebGPU::PredefinedColorSpace::SRGB;
+#endif
+    case PredefinedColorSpace::Rec2100Linear:
+#if ENABLE(PREDEFINED_COLOR_SPACE_DISPLAY_P3)
+        return ::WebGPU::PredefinedColorSpace::DisplayP3Linear;
+#else
+        return ::WebGPU::PredefinedColorSpace::SRGBLinear;
+#endif
+#endif
     }
     return ::WebGPU::PredefinedColorSpace::SRGB;
 }

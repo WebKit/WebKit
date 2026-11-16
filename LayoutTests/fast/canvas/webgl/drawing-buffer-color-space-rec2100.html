@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("Tests that a WebGL drawing buffer can be in a Rec. 2100 color space: the values drawn are stored as they are, and read back, and draw into a 2D canvas in the same color space, unchanged. A VideoFrame of it has the color space, and draws like it.");
+
+const colorSpaces = ["rec2100-hlg", "rec2100-pq", "rec2100-linear"];
+const videoFrameTransfers = { "rec2100-hlg": "hlg", "rec2100-pq": "pq", "rec2100-linear": "linear" };
+
+function pixelOf(context)
+{
+    return Array.from(context.getImageData(4, 4, 1, 1).data);
+}
+
+function testColorSpace(contextType, colorSpace)
+{
+    debug("");
+    debug(`${contextType} with drawingBufferColorSpace "${colorSpace}"`);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 8;
+    gl = canvas.getContext(contextType, { preserveDrawingBuffer: true });
+    if (!gl) {
+        testFailed(`could not create a ${contextType} context`);
+        return;
+    }
+
+    gl.drawingBufferColorSpace = colorSpace;
+    window.expectedColorSpace = colorSpace;
+    shouldBe("gl.drawingBufferColorSpace", "expectedColorSpace");
+
+    gl.clearColor(0.5, 0.4, 0.3, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    shouldBe("gl.getError()", "gl.NO_ERROR");
+    shouldBeFalse("gl.isContextLost()");
+
+    const pixel = new Uint8Array(4);
+    gl.readPixels(4, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    window.readPixel = Array.from(pixel);
+    shouldBe("readPixel", "[128, 102, 77, 255]");
+
+    // Drawn into a canvas in the same color space, the values do not change.
+    const context = document.createElement("canvas").getContext("2d", { colorSpace });
+    context.drawImage(canvas, 0, 0);
+    window.sameColorSpacePixel = Array.from(context.getImageData(4, 4, 1, 1).data);
+    shouldBe("sameColorSpacePixel", "[128, 102, 77, 255]");
+
+    // Drawn into an sRGB canvas, they are converted, so they are no longer the same.
+    const srgbContext = document.createElement("canvas").getContext("2d", { colorSpace: "srgb" });
+    srgbContext.drawImage(canvas, 0, 0);
+    window.srgbPixel = Array.from(srgbContext.getImageData(4, 4, 1, 1).data);
+    shouldBeTrue("srgbPixel.some((v, i) => Math.abs(v - readPixel[i]) > 8)");
+
+    if (!window.VideoFrame)
+        return;
+
+    // A VideoFrame of the canvas has its color space, and draws into a canvas as the canvas does, in that color
+    // space and in sRGB.
+    const frame = new VideoFrame(canvas, { timestamp: 0 });
+    window.frameColorSpace = frame.colorSpace.toJSON();
+    window.expectedFrameColorSpace = { primaries: "bt2020", transfer: videoFrameTransfers[colorSpace], matrix: "rgb", fullRange: true };
+    shouldBe("JSON.stringify(frameColorSpace)", "JSON.stringify(expectedFrameColorSpace)");
+
+    const frameInSameColorSpace = document.createElement("canvas").getContext("2d", { colorSpace });
+    frameInSameColorSpace.drawImage(frame, 0, 0);
+    window.frameSameColorSpacePixel = pixelOf(frameInSameColorSpace);
+    shouldBe("frameSameColorSpacePixel", "sameColorSpacePixel");
+
+    const frameInSRGB = document.createElement("canvas").getContext("2d", { colorSpace: "srgb" });
+    frameInSRGB.drawImage(frame, 0, 0);
+    window.frameSRGBPixel = pixelOf(frameInSRGB);
+    shouldBeTrue("frameSRGBPixel.every((v, i) => Math.abs(v - srgbPixel[i]) <= 2)");
+    frame.close();
+}
+
+for (const contextType of ["webgl", "webgl2"]) {
+    for (const colorSpace of colorSpaces)
+        testColorSpace(contextType, colorSpace);
+}
+</script>
+</body>
+</html>

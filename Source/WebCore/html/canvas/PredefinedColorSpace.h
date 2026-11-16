@@ -38,7 +38,24 @@ enum class PredefinedColorSpace : uint8_t {
     DisplayP3,
     DisplayP3Linear,
 #endif
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+    Rec2100HLG,
+    Rec2100PQ,
+    Rec2100Linear,
+#endif
 };
+
+// The Rec. 2100 color spaces are supported by 2D and WebGL canvases and ImageData. WebGPU and WebCodecs do not
+// support them yet, and reject them.
+constexpr bool isRec2100ColorSpace(PredefinedColorSpace colorSpace)
+{
+#if ENABLE(PREDEFINED_COLOR_SPACE_REC2100)
+    return colorSpace == PredefinedColorSpace::Rec2100HLG || colorSpace == PredefinedColorSpace::Rec2100PQ || colorSpace == PredefinedColorSpace::Rec2100Linear;
+#else
+    UNUSED_PARAM(colorSpace);
+    return false;
+#endif
+}
 
 ColorSpace toColorSpace(PredefinedColorSpace);
 ColorSpace toExtendedColorSpace(PredefinedColorSpace);

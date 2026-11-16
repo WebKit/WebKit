@@ -1775,6 +1775,12 @@ imported/w3c/web-platform-tests/html/canvas/offscreen/manual/wide-gamut-canvas/2
 imported/w3c/web-platform-tests/webcodecs/videoFrame-createImageBitmap.any.worker.html [ Pass ]
 imported/w3c/web-platform-tests/webcodecs/videoFrame-drawImage.any.worker.html [ Pass ]
 
+# rec2100-* canvas color spaces are Cocoa only for now.
+fast/canvas/canvas-color-space-rec2100.html [ Pass ]
+fast/canvas/webgl/drawing-buffer-color-space-rec2100.html [ Pass ]
+inspector/canvas/context-attributes-color-space.html [ Pass ]
+storage/indexeddb/structured-clone-image-data-rec2100.html [ Pass ]
+
 # CoreGraphics clamps fills to [0, 1] in IOSurface-backed extended-range contexts on x86_64.
 [ x86_64 ] imported/w3c/web-platform-tests/html/canvas/element/pixel-manipulation/2d.imageData.put.basic.rgba.float16.html [ Failure ]
 [ x86_64 ] imported/w3c/web-platform-tests/html/canvas/offscreen/pixel-manipulation/2d.imageData.put.basic.rgba.float16.html [ Failure ]

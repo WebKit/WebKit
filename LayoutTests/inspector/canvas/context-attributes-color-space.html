@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function createCanvas(colorSpace) {
+    let canvas = document.body.appendChild(document.createElement("canvas"));
+    canvas.getContext("2d", {colorSpace});
+}
+function createOffscreenCanvas(colorSpace) {
+    let canvas = new OffscreenCanvas(300, 150);
+    canvas.getContext("2d", {colorSpace});
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("Canvas.contextAttributes.colorSpace");
+
+    function addTestCase({name, createFunction, colorSpace, displayName}) {
+        suite.addTestCase({
+            name,
+            description: "Check that the color space of the canvas is sent to the frontend and has a display name.",
+            test(resolve, reject) {
+                WI.canvasManager.canvasCollection.awaitEvent(WI.Collection.Event.ItemAdded)
+                .then((event) => {
+                    let canvas = event.data.item;
+                    InspectorTest.expectEqual(canvas.contextAttributes.colorSpace, colorSpace, `Canvas should have color space "${colorSpace}".`);
+                    InspectorTest.expectEqual(WI.Canvas.displayNameForColorSpace(canvas.contextAttributes.colorSpace), displayName, `Color space should have the display name "${displayName}".`);
+                })
+                .then(resolve, reject);
+
+                InspectorTest.evaluateInPage(`${createFunction}("${colorSpace}")`);
+            }
+        });
+    }
+
+    const colorSpaces = [
+        {colorSpace: "rec2100-hlg", displayName: "Rec. 2100 HLG"},
+        {colorSpace: "rec2100-pq", displayName: "Rec. 2100 PQ"},
+        {colorSpace: "rec2100-linear", displayName: "Rec. 2100 Linear"},
+    ];
+
+    for (let {colorSpace, displayName} of colorSpaces) {
+        addTestCase({name: `Canvas2D.${colorSpace}`, createFunction: "createCanvas", colorSpace, displayName});
+        if (window.OffscreenCanvas)
+            addTestCase({name: `OffscreenCanvas2D.${colorSpace}`, createFunction: "createOffscreenCanvas", colorSpace, displayName});
+    }
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+    <p>Test that CanvasAgent sends the Rec. 2100 color spaces and that the frontend has display names for them.</p>
+</body>
+</html>

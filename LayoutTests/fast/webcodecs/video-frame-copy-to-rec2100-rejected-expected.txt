@@ -1,0 +1,9 @@
+
+PASS VideoFrame.copyTo() rejects "rec2100-hlg"
+PASS VideoFrame.allocationSize() rejects "rec2100-hlg"
+PASS VideoFrame.copyTo() rejects "rec2100-pq"
+PASS VideoFrame.allocationSize() rejects "rec2100-pq"
+PASS VideoFrame.copyTo() rejects "rec2100-linear"
+PASS VideoFrame.allocationSize() rejects "rec2100-linear"
+PASS VideoFrame.copyTo() still works with a supported color space
+

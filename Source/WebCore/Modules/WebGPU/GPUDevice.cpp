@@ -609,6 +609,9 @@ ExceptionOr<Ref<GPUExternalTexture>> GPUDevice::importExternalTexture(ScriptExec
     if (context.settingsValues().webGPUImportLinearHeadroomEnabled && !(externalTextureDescriptor.linearHeadroom >= 1))
         return Exception { ExceptionCode::TypeError, "GPUDevice.importExternalTexture: linearHeadroom must be at least 1."_s };
 
+    if (isRec2100ColorSpace(externalTextureDescriptor.colorSpace))
+        return Exception { ExceptionCode::TypeError, "GPUDevice.importExternalTexture: Rec. 2100 color spaces are not supported"_s };
+
 #if ENABLE(VIDEO)
 #if ENABLE(WEB_CODECS)
     RefPtr<HTMLVideoElement> videoElement;

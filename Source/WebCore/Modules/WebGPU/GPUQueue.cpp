@@ -1455,6 +1455,9 @@ ExceptionOr<void> GPUQueue::copyExternalImageToTexture(ScriptExecutionContext& c
     if (context.settingsValues().webGPUImportLinearHeadroomEnabled && !(destination.linearHeadroom >= 1))
         return Exception { ExceptionCode::TypeError, "GPUQueue.copyExternalImageToTexture: linearHeadroom must be at least 1."_s };
 
+    if (isRec2100ColorSpace(destination.colorSpace))
+        return Exception { ExceptionCode::TypeError, "GPUQueue.copyExternalImageToTexture: Rec. 2100 color spaces are not supported"_s };
+
     ExceptionCode outErrorCode;
     if (!isStateValid(source.source, source.origin, copySize, outErrorCode))
         return Exception { outErrorCode, "GPUQueue.copyExternalImageToTexture: External image state is not valid"_s };

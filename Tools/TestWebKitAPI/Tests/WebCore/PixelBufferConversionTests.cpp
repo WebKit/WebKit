@@ -518,12 +518,12 @@ TEST(PixelBufferConversionTests, convertImagePixelsITUR2100ColorSpaceConversion)
 // Conversions are compared with ColorConversion.h, over color spaces that have a CoreGraphics color space and
 // a color type in ColorConversion.h.
 struct ComparedColorSpace {
-    // Extended linear Rec. 2020 has a color type, ExtendedLinearRec2020, but no ColorSpaceName.
+    // Linear Rec. 2020 and extended linear Rec. 2020 have color types, LinearRec2020 and ExtendedLinearRec2020, but no
+    // ColorSpaceName.
     std::optional<ColorSpaceName> name;
     ColorSpace colorSpace;
 
     bool isExtended() const { return colorSpace.usesExtendedRange(); }
-    bool isExtendedLinearRec2020() const { return !name; }
     bool isRec2020() const { return name == ColorSpaceName::Rec2020; }
 
     // A98 RGB and ProPhoto RGB have transfer functions that are steep near 0, so small differences in the
@@ -537,7 +537,7 @@ struct ComparedColorSpace {
     std::string label() const
     {
         if (!name)
-            return "Extended Linear Rec2020";
+            return isExtended() ? "Extended Linear Rec2020" : "Linear Rec2020";
         TextStream ts;
         ts << *name;
         return makeUTF8CString(ts.release()).toStdString();
@@ -555,23 +555,33 @@ static const std::vector<ComparedColorSpace>& comparedColorSpaces()
             ColorSpaceName::ProPhotoRGB, ColorSpaceName::ExtendedProPhotoRGB,
         })
             colorSpaces.push_back({ name, ColorSpace { RetainPtr { cachedNullableCGColorSpaceSingleton(name) } } });
+        colorSpaces.push_back({ std::nullopt, ColorSpace { adoptCF(CGColorSpaceCreateWithName(kCGColorSpaceLinearITUR_2020)) } });
         colorSpaces.push_back({ std::nullopt, ColorSpace { adoptCF(CGColorSpaceCreateWithName(kCGColorSpaceExtendedLinearITUR_2020)) } });
         return colorSpaces;
     }();
     return colorSpaces.get();
 }
 
+// Calls the functor with the color type of a compared color space.
+template<typename Functor>
+static auto callWithComparedColorType(const ComparedColorSpace& colorSpace, Functor&& functor)
+{
+    if (colorSpace.name)
+        return callWithColorType<float>(*colorSpace.name, functor);
+    if (colorSpace.isExtended())
+        return functor.template operator()<ExtendedLinearRec2020<float>>();
+    return functor.template operator()<LinearRec2020<float>>();
+}
+
 static ColorComponents<float, 4> convertWithColorConversion(const ComparedColorSpace& input, const ColorComponents<float, 4>& components, const ComparedColorSpace& output)
 {
-    auto convert = [&]<typename OutputColorType> {
-        auto converted = input.name
-            ? convertColorComponents<OutputColorType>(*input.name, components)
-            : convertColor<OutputColorType>(makeFromComponents<ExtendedLinearRec2020<float>>(components));
-        return asColorComponents(converted.resolved());
-    };
-    if (output.name)
-        return callWithColorType<float>(*output.name, convert);
-    return convert.template operator()<ExtendedLinearRec2020<float>>();
+    return callWithComparedColorType(output, [&]<typename OutputColorType> {
+        if (input.name)
+            return asColorComponents(convertColorComponents<OutputColorType>(*input.name, components).resolved());
+        return callWithComparedColorType(input, [&]<typename InputColorType> {
+            return asColorComponents(convertColor<OutputColorType>(makeFromComponents<InputColorType>(components)).resolved());
+        });
+    });
 }
 
 // What differs between comparing 8-bit and float16 conversions.
@@ -583,9 +593,8 @@ template<> struct ColorConversionComparison<uint8_t> {
     static constexpr std::array sourceFormats { std::pair { AlphaPremultiplication::Unpremultiplied, PixelFormat::RGBA8 }, std::pair { AlphaPremultiplication::Premultiplied, PixelFormat::BGRA8 } };
     static constexpr auto destinationPixelFormat = PixelFormat::RGBA8;
 
-    // 8-bit buffers use color spaces that are not extended. Extended linear Rec. 2020 is the only linear
-    // Rec. 2020 color space here, so it is compared in 8-bit too.
-    static bool includes(const ComparedColorSpace& colorSpace) { return !colorSpace.isExtended() || colorSpace.isExtendedLinearRec2020(); }
+    // 8-bit buffers use color spaces that are not extended.
+    static bool includes(const ComparedColorSpace& colorSpace) { return !colorSpace.isExtended(); }
 
     static std::vector<float> levels(const ComparedColorSpace&) { return { 0, 26 / 255.f, 64 / 255.f, 128 / 255.f, 191 / 255.f, 230 / 255.f, 1 }; }
 
