@@ -82,4 +82,9 @@ static NSString *JavaScriptSnippetToFetchURL(NSURL *url)
     protect(*_inspector)->setSelfTesting(enabled);
 }
 
+- (BOOL)_isSelfTestingEnabledForTesting
+{
+    return _inspector->isSelfTesting();
+}
+
 @end

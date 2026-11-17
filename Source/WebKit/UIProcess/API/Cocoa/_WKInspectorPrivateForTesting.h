@@ -29,6 +29,7 @@
 - (void)_fetchURLForTesting:(NSURL *)url;
 - (void)_openURLExternallyForTesting:(NSURL *)url useFrontendAPI:(BOOL)useFrontendAPI;
 - (void)_setSelfTestingEnabledForTesting:(BOOL)enabled;
+- (BOOL)_isSelfTestingEnabledForTesting;
 - (WKWebView *)inspectorWebView;
 - (void)_attachRightForTesting;
 - (void)_attachLeftForTesting;
