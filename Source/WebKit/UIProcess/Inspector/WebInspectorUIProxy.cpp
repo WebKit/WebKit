@@ -613,6 +613,7 @@ void WebInspectorUIProxy::closeFrontendPageAndWindow()
     m_showMessageSent = false;
     m_ignoreFirstBringToFront = false;
     m_selfTesting = false;
+    m_isFrontendLoaded = false;
 
     RefPtr inspectorPage = m_inspectorPage.get();
     untrackInspectorPage(*inspectorPage);
@@ -660,6 +661,8 @@ void WebInspectorUIProxy::sendMessageToBackend(const String& message)
 
 void WebInspectorUIProxy::frontendLoaded()
 {
+    m_isFrontendLoaded = true;
+
     RefPtr inspectedPage = m_inspectedPage.get();
     if (!inspectedPage)
         return;

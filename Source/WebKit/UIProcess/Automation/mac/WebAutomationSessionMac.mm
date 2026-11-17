@@ -28,7 +28,6 @@
 
 #if PLATFORM(MAC)
 
-#import "APIAutomationSessionClient.h"
 #import "Logging.h"
 #import "WebAutomationSessionMacros.h"
 #import "WebEventConversion.h"
@@ -70,40 +69,6 @@ std::optional<WebAutomationSession::PlatformClientWindowState> WebAutomationSess
         return ClientWindowState::Normal;
     }();
     return PlatformClientWindowState { state, !!window.get().keyWindow };
-}
-
-#pragma mark Commands for 'PLATFORM(MAC)'
-
-void WebAutomationSession::inspectBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle& handle, std::optional<bool>&& enableAutoCapturing, std::optional<bool>&& enableSelfTesting, Inspector::CommandCallback<void>&& callback)
-{
-    auto page = webPageProxyForHandle(handle);
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page, WindowNotFound);
-
-    bool selfTesting = enableSelfTesting.value_or(false);
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(selfTesting && (!m_client || !m_client->shouldEnableInspectorTesting(*this)), NotImplemented);
-
-    if (auto pendingCallback = m_pendingInspectorCallbacksPerPage.take(page->identifier()))
-        pendingCallback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(Timeout)));
-
-    // An open frontend in the other mode is closed first, so show() makes a new frontend in the
-    // requested mode, and its load answers the pending callback. The callback is stored after the
-    // close, since closing a frontend answers the request that waits for it.
-    RefPtr inspector = page->inspector();
-    if (inspector && inspector->isConnected() && inspector->isSelfTesting() != selfTesting)
-        inspector->close();
-
-    m_pendingInspectorCallbacksPerPage.set(page->identifier(), WTF::move(callback));
-
-    // Don't bring the inspector to front since this may be done automatically.
-    // We just want it loaded so it can pause if a breakpoint is hit during a command.
-    if (inspector) {
-        inspector->setSelfTesting(selfTesting);
-        inspector->show();
-
-        // Start collecting profile information immediately so the entire session is captured.
-        if (enableAutoCapturing && *enableAutoCapturing)
-            inspector->togglePageProfiling();
-    }
 }
 
 #pragma mark Screenshot Support
