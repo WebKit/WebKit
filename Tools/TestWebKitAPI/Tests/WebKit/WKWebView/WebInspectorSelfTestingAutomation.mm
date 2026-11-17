@@ -35,6 +35,7 @@
 #import <WebKit/WKUIDelegatePrivate.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
+#import <WebKit/WKWebsiteDataStore.h>
 #import <WebKit/_WKAutomationSession.h>
 #import <WebKit/_WKAutomationSessionConfiguration.h>
 #import <WebKit/_WKAutomationSessionPrivateForTesting.h>
@@ -61,6 +62,7 @@ static bool selfTestingInspectorFrontendLoaded = false;
 // Places the inspector page in the automation session's process pool so the session can enumerate it.
 @interface SelfTestingAutomationUIDelegate : NSObject <WKUIDelegatePrivate>
 @property (nonatomic, retain) WKProcessPool *inspectorProcessPool;
+@property (nonatomic, retain) WKWebsiteDataStore *inspectorWebsiteDataStore;
 @property (nonatomic, retain) SelfTestingAutomationInspectorDelegate *inspectorDelegate;
 @end
 
@@ -69,6 +71,7 @@ static bool selfTestingInspectorFrontendLoaded = false;
 - (void)dealloc
 {
     [_inspectorProcessPool release];
+    [_inspectorWebsiteDataStore release];
     [_inspectorDelegate release];
     [super dealloc];
 }
@@ -79,6 +82,8 @@ static bool selfTestingInspectorFrontendLoaded = false;
 
     RetainPtr inspectorConfiguration = adoptNS([[_WKInspectorConfiguration alloc] init]);
     [inspectorConfiguration setProcessPool:self.inspectorProcessPool];
+    if (self.inspectorWebsiteDataStore)
+        [inspectorConfiguration setWebsiteDataStore:self.inspectorWebsiteDataStore];
     return inspectorConfiguration.autorelease();
 }
 
@@ -268,6 +273,49 @@ TEST(WebInspectorSelfTestingAutomation, SelfTestingWinsOverUnderTest)
     EXPECT_EQ(pageHandleCount, 2u);
 
     [session _setMessageToFrontendHandlerForTesting:nil];
+    [[webView _inspector] close];
+    [processPool _setAutomationSession:nil];
+}
+
+// The website data store set on the inspector configuration is copied with it and used by the inspector page.
+TEST(WebInspectorSelfTestingAutomation, InspectorUsesNonPersistentDataStoreFromConfiguration)
+{
+    selfTestingInspectorFrontendLoaded = false;
+
+    RetainPtr dataStore = [WKWebsiteDataStore nonPersistentDataStore];
+    RetainPtr inspectorConfiguration = adoptNS([[_WKInspectorConfiguration alloc] init]);
+    [inspectorConfiguration setWebsiteDataStore:dataStore.get()];
+    RetainPtr inspectorConfigurationCopy = adoptNS([inspectorConfiguration copy]);
+    EXPECT_EQ([inspectorConfigurationCopy websiteDataStore], dataStore.get());
+
+    RetainPtr sessionConfiguration = adoptNS([_WKAutomationSessionConfiguration new]);
+    RetainPtr session = adoptNS([[_WKAutomationSession alloc] initWithConfiguration:sessionConfiguration.get()]);
+    [session setSessionIdentifier:@"WebInspectorSelfTestingAutomation"];
+
+    RetainPtr processPool = adoptNS([WKProcessPool new]);
+    [processPool _setAutomationSession:session.get()];
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration setProcessPool:processPool.get()];
+    [configuration _setControlledByAutomation:YES];
+    configuration.get().preferences._developerExtrasEnabled = YES;
+
+    RetainPtr uiDelegate = adoptNS([SelfTestingAutomationUIDelegate new]);
+    [uiDelegate setInspectorProcessPool:processPool.get()];
+    [uiDelegate setInspectorWebsiteDataStore:dataStore.get()];
+    [uiDelegate setInspectorDelegate:adoptNS([SelfTestingAutomationInspectorDelegate new]).get()];
+
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView setUIDelegate:uiDelegate.get()];
+    [webView loadHTMLString:@"<p>inspected</p>" baseURL:nil];
+
+    [[webView _inspector] _setSelfTestingEnabledForTesting:YES];
+    [[webView _inspector] connect];
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&selfTestingInspectorFrontendLoaded, 10_s));
+
+    EXPECT_EQ([[webView _inspector] inspectorWebView].configuration.websiteDataStore, dataStore.get());
+    EXPECT_FALSE([[webView _inspector] inspectorWebView].configuration.websiteDataStore.isPersistent);
+
     [[webView _inspector] close];
     [processPool _setAutomationSession:nil];
 }

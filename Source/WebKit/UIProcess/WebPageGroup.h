@@ -41,8 +41,12 @@ class WebPageProxy;
 
 class WebPageGroup : public API::ObjectImpl<API::Object::Type::PageGroup>, public CanMakeWeakPtr<WebPageGroup> {
 public:
-    explicit WebPageGroup(const String& identifier = { });
-    static Ref<WebPageGroup> create(const String& identifier = { });
+    // With PersistsPreferences::No, the group's preferences start from their defaults
+    // and are never read from or written to the user defaults.
+    enum class PersistsPreferences : bool { No, Yes };
+
+    explicit WebPageGroup(const String& identifier = { }, PersistsPreferences = PersistsPreferences::Yes);
+    static Ref<WebPageGroup> create(const String& identifier = { }, PersistsPreferences = PersistsPreferences::Yes);
 
     virtual ~WebPageGroup();
 
