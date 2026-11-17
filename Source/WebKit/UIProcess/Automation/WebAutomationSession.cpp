@@ -2023,6 +2023,76 @@ void WebAutomationSession::inspectorFrontendLoaded(const WebPageProxy& page)
         callback({ });
 }
 
+#if PLATFORM(MAC) || PLATFORM(GTK) || PLATFORM(WPE)
+void WebAutomationSession::inspectBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle& handle, std::optional<bool>&& enableAutoCapturing, std::optional<bool>&& enableSelfTesting, Inspector::CommandCallback<void>&& callback)
+{
+    auto page = webPageProxyForHandle(handle);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page, WindowNotFound);
+
+#if PLATFORM(WPE) && !ENABLE(WPE_PLATFORM)
+    // This configuration has no local Web Inspector frontend.
+    UNUSED_PARAM(enableAutoCapturing);
+    UNUSED_PARAM(enableSelfTesting);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR(NotImplemented);
+#else
+#if PLATFORM(WPE) && ENABLE(WPE_PLATFORM)
+    // The local Web Inspector frontend needs the inspected page's view.
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page->wpeView(), NotImplemented);
+#endif
+    RefPtr inspector = page->inspector();
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!inspector, NotImplemented);
+
+    // A request that leaves out the mode keeps the mode of a connected frontend.
+    bool selfTesting = enableSelfTesting.value_or(inspector->isConnected() && inspector->isSelfTesting());
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(selfTesting && (!m_client || !m_client->shouldEnableInspectorTesting(*this)), NotImplemented);
+
+    if (auto pendingCallback = m_pendingInspectorCallbacksPerPage.take(page->identifier()))
+        pendingCallback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(Timeout)));
+
+    // A loaded frontend in the requested mode will not load again, so answer right away.
+    if (inspector->isConnected() && inspector->isSelfTesting() == selfTesting && inspector->isFrontendLoaded()) {
+        // The client could never list or drive this frontend, so the request fails, and the frontend is closed so
+        // that a later request does not find it open in self-testing mode.
+        if (selfTestingFrontendIsOutsideProcessPool(*page, m_processPool)) {
+            inspector->close();
+            inspector->setSelfTesting(false);
+            ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS(NotImplemented, "The self-testing Web Inspector frontend is not in the session's process pool."_s);
+        }
+        if (enableAutoCapturing && *enableAutoCapturing && !inspector->isProfilingPage())
+            inspector->togglePageProfiling();
+        callback({ });
+        return;
+    }
+
+    // An open frontend in the other mode is closed first, so show() makes a new frontend in the
+    // requested mode, and its load answers the pending callback. The callback is stored after the
+    // close, since closing a frontend answers the request that waits for it.
+    if (inspector->isConnected() && inspector->isSelfTesting() != selfTesting)
+        inspector->close();
+
+    m_pendingInspectorCallbacksPerPage.set(page->identifier(), WTF::move(callback));
+
+    // Don't bring the inspector to front since this may be done automatically.
+    // We just want it loaded so it can pause if a breakpoint is hit during a command.
+    inspector->setSelfTesting(selfTesting);
+    inspector->show();
+
+    // No frontend was made, for example because developer extras are disabled, so nothing will answer.
+    // Clear the requested mode too, so an inspector opened later is not self-testing.
+    if (!inspector->isConnected()) {
+        inspector->setSelfTesting(false);
+        if (auto pendingCallback = m_pendingInspectorCallbacksPerPage.take(page->identifier()))
+            pendingCallback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(NotImplemented)));
+        return;
+    }
+
+    // Start collecting profile information immediately so the entire session is captured.
+    if (enableAutoCapturing && *enableAutoCapturing && !inspector->isProfilingPage())
+        inspector->togglePageProfiling();
+#endif
+}
+#endif
+
 void WebAutomationSession::mouseEventsFlushedForPage(const WebPageProxy& page)
 {
 #if ENABLE(WEBDRIVER_MOUSE_INTERACTIONS)
