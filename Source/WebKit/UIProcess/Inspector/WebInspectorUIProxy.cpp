@@ -206,7 +206,9 @@ void WebInspectorUIProxy::reopen()
     if (!m_inspectedPage)
         return;
 
+    bool wasSelfTesting = m_selfTesting;
     close();
+    m_selfTesting = wasSelfTesting;
     show();
 }
 
@@ -462,7 +464,7 @@ void WebInspectorUIProxy::createFrontendPage()
 void WebInspectorUIProxy::requestOpenLocalInspectorFrontend()
 {
     // Prevent a compromised malicious web page from opening Web Inspector at will.
-    if (!m_underTest && inspectionLevel() < 2)
+    if (!isMarkedUnderTest() && inspectionLevel() < 2)
         return;
 
     openLocalInspectorFrontend();
@@ -489,15 +491,13 @@ void WebInspectorUIProxy::openLocalInspectorFrontend()
     if (!inspectorPage)
         return;
 
-    // Reuse the under-test frontend contract to mark a self-testing frontend as automatable.
-    bool frontendIsUnderTest = m_underTest || m_selfTesting;
-    protect(inspectorPage->legacyMainFrameProcess())->send(Messages::WebInspectorUI::EstablishConnection(m_inspectedPageIdentifier, infoForLocalDebuggable(), frontendIsUnderTest, inspectionLevel()), m_inspectorPage->webPageIDInMainFrameProcess());
+    protect(inspectorPage->legacyMainFrameProcess())->send(Messages::WebInspectorUI::EstablishConnection(m_inspectedPageIdentifier, infoForLocalDebuggable(), isUnderTest(), inspectionLevel()), m_inspectorPage->webPageIDInMainFrameProcess());
 
     ASSERT(!m_isActiveFrontend);
     m_isActiveFrontend = true;
     inspectedPage->inspectorController().connectFrontend(*this);
 
-    if (!m_underTest) {
+    if (frontendMode() != InspectorFrontendMode::UnderTest) {
         // FIXME <https://webkit.org/b/283435>: Remove the webProcessCanAttach argument from platformCanAttach.
         // The value canAttach in the web process is no longer used or respected.
         const bool webProcessCanAttach = false;
@@ -544,12 +544,12 @@ void WebInspectorUIProxy::openLocalInspectorFrontend()
     if (!inspectorPage)
         return;
 
-    inspectorPage->loadRequest(URL { (m_underTest && !m_selfTesting ? WebInspectorUIProxy::inspectorTestPageURL() : WebInspectorUIProxy::inspectorPageURL()).releaseImpl() });
+    inspectorPage->loadRequest(URL { (frontendMode() == InspectorFrontendMode::UnderTest ? WebInspectorUIProxy::inspectorTestPageURL() : WebInspectorUIProxy::inspectorPageURL()).releaseImpl() });
 }
 
 void WebInspectorUIProxy::open()
 {
-    if (m_underTest && !m_selfTesting)
+    if (frontendMode() == InspectorFrontendMode::UnderTest)
         return;
 
     if (!m_inspectorPage)
@@ -574,6 +574,12 @@ void WebInspectorUIProxy::open()
 
 void WebInspectorUIProxy::didClose()
 {
+    // When close() is followed right away by show(), as in reopen(), the backend reports the earlier close
+    // after the new frontend page was made but before it connects. That report is about the previous
+    // frontend, so it must not close the new one.
+    if (m_showMessageSent && !m_isActiveFrontend)
+        return;
+
     closeFrontendPageAndWindow();
 }
 
@@ -596,12 +602,17 @@ void WebInspectorUIProxy::closeFrontendPageAndWindow()
 #endif
 
         inspectedPage->uiClient().willCloseLocalInspector(*inspectedPage, *this);
+
+        // A request to inspect the page that waits for this frontend to load is answered now, since it never will.
+        if (RefPtr automationSession = inspectedPage->configuration().processPool().automationSession())
+            automationSession->inspectorFrontendClosed(*inspectedPage);
     }
 
     m_isVisible = false;
     m_isProfilingPage = false;
     m_showMessageSent = false;
     m_ignoreFirstBringToFront = false;
+    m_selfTesting = false;
 
     RefPtr inspectorPage = m_inspectorPage.get();
     untrackInspectorPage(*inspectorPage);
@@ -692,7 +703,7 @@ void WebInspectorUIProxy::attachAvailabilityChanged(bool available)
     if (previousCanAttach == m_canAttach)
         return;
 
-    if (RefPtr inspectorPage = m_inspectorPage.get(); inspectorPage && !m_underTest)
+    if (RefPtr inspectorPage = m_inspectorPage; inspectorPage && frontendMode() != InspectorFrontendMode::UnderTest)
         protect(inspectorPage->legacyMainFrameProcess())->send(Messages::WebInspectorUI::SetDockingUnavailable(!m_canAttach), inspectorPage->webPageIDInMainFrameProcess());
 
     platformAttachAvailabilityChanged(m_canAttach);

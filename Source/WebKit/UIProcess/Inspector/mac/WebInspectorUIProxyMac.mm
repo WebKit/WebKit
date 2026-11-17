@@ -202,7 +202,7 @@ static void* kWindowContentLayoutObserverContext = &kWindowContentLayoutObserver
 
 - (BOOL)inspectorViewControllerInspectorIsUnderTest:(WKInspectorViewController *)inspectorViewController
 {
-    return _inspectorProxy && _inspectorProxy->isUnderTest();
+    return _inspectorProxy && _inspectorProxy->isMarkedUnderTest();
 }
 
 - (BOOL)inspectorViewControllerInspectorIsHorizontallyAttached:(WKInspectorViewController *)inspectorViewController
@@ -940,7 +940,18 @@ RefPtr<WebPageProxy> WebInspectorUIProxy::platformCreateFrontendPage()
 
     if (m_inspectorViewController) {
         ASSERT(m_objCAdapter);
-        return [m_inspectorViewController webView]->_page.get();
+        RefPtr page = [m_inspectorViewController webView]->_page.get();
+        if ([m_inspectorViewController isSelfTesting] != m_selfTesting) {
+            // The kept frontend page was made for the other mode, so it cannot be reused. Close it so it
+            // does not stay alive (and enumerable by an automation session) after its controller is gone.
+            if (page && !page->isClosed())
+                page->close();
+        } else if (page && !page->isClosed())
+            return page;
+
+        // The frontend page was closed while it was kept for reuse (for example, WebDriver closed its
+        // window), or it was made for the other mode, so it can no longer load the frontend. Make a new one.
+        closeFrontendPage();
     }
 
     m_objCAdapter = adoptNS([[WKWebInspectorUIProxyObjCAdapter alloc] initWithWebInspectorUIProxy:this]);
