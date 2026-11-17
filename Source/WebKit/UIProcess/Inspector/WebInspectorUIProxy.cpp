@@ -489,7 +489,9 @@ void WebInspectorUIProxy::openLocalInspectorFrontend()
     if (!inspectorPage)
         return;
 
-    protect(inspectorPage->legacyMainFrameProcess())->send(Messages::WebInspectorUI::EstablishConnection(m_inspectedPageIdentifier, infoForLocalDebuggable(), m_underTest, inspectionLevel()), m_inspectorPage->webPageIDInMainFrameProcess());
+    // Reuse the under-test frontend contract to mark a self-testing frontend as automatable.
+    bool frontendIsUnderTest = m_underTest || m_selfTesting;
+    protect(inspectorPage->legacyMainFrameProcess())->send(Messages::WebInspectorUI::EstablishConnection(m_inspectedPageIdentifier, infoForLocalDebuggable(), frontendIsUnderTest, inspectionLevel()), m_inspectorPage->webPageIDInMainFrameProcess());
 
     ASSERT(!m_isActiveFrontend);
     m_isActiveFrontend = true;
@@ -542,12 +544,12 @@ void WebInspectorUIProxy::openLocalInspectorFrontend()
     if (!inspectorPage)
         return;
 
-    inspectorPage->loadRequest(URL { (m_underTest ? WebInspectorUIProxy::inspectorTestPageURL() : WebInspectorUIProxy::inspectorPageURL()).impl() });
+    inspectorPage->loadRequest(URL { (m_underTest && !m_selfTesting ? WebInspectorUIProxy::inspectorTestPageURL() : WebInspectorUIProxy::inspectorPageURL()).impl() });
 }
 
 void WebInspectorUIProxy::open()
 {
-    if (m_underTest)
+    if (m_underTest && !m_selfTesting)
         return;
 
     if (!m_inspectorPage)
