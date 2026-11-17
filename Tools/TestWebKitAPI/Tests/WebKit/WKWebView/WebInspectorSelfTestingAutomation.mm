@@ -29,6 +29,7 @@
 #import "Helpers/Test.h"
 
 #import "Helpers/PlatformUtilities.h"
+#import <WebKit/WKPagePrivate.h>
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKUIDelegatePrivate.h>
@@ -142,6 +143,133 @@ TEST(WebInspectorSelfTestingAutomation, InspectorPageEnumeratesAsBrowsingContext
 TEST(WebInspectorSelfTestingAutomation, ClassicInspectorPageDoesNotEnumerate)
 {
     EXPECT_EQ(countPageHandlesAfterConnectingInspector(NO), 1u);
+}
+
+// A self-testing frontend is the real Web Inspector, so it reports itself as not under test.
+TEST(WebInspectorSelfTestingAutomation, SelfTestingFrontendIsNotUnderTest)
+{
+    selfTestingInspectorFrontendLoaded = false;
+
+    RetainPtr sessionConfiguration = adoptNS([_WKAutomationSessionConfiguration new]);
+    RetainPtr session = adoptNS([[_WKAutomationSession alloc] initWithConfiguration:sessionConfiguration.get()]);
+    [session setSessionIdentifier:@"WebInspectorSelfTestingAutomation"];
+
+    RetainPtr processPool = adoptNS([WKProcessPool new]);
+    [processPool _setAutomationSession:session.get()];
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration setProcessPool:processPool.get()];
+    [configuration _setControlledByAutomation:YES];
+    configuration.get().preferences._developerExtrasEnabled = YES;
+
+    RetainPtr uiDelegate = adoptNS([SelfTestingAutomationUIDelegate new]);
+    [uiDelegate setInspectorProcessPool:processPool.get()];
+    [uiDelegate setInspectorDelegate:adoptNS([SelfTestingAutomationInspectorDelegate new]).get()];
+
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView setUIDelegate:uiDelegate.get()];
+    [webView loadHTMLString:@"<p>inspected</p>" baseURL:nil];
+
+    [[webView _inspector] _setSelfTestingEnabledForTesting:YES];
+    [[webView _inspector] connect];
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&selfTestingInspectorFrontendLoaded, 10_s));
+
+    __block bool evaluatedIsUnderTest = false;
+    __block RetainPtr<id> evaluationResult;
+    __block RetainPtr<NSError> evaluationError;
+    [[[webView _inspector] inspectorWebView] evaluateJavaScript:@"InspectorFrontendHost.isUnderTest()" completionHandler:^(id result, NSError *error) {
+        evaluationResult = result;
+        evaluationError = error;
+        evaluatedIsUnderTest = true;
+    }];
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&evaluatedIsUnderTest, 10_s));
+    EXPECT_NULL(evaluationError);
+    ASSERT_TRUE([evaluationResult isKindOfClass:[NSNumber class]]);
+    EXPECT_FALSE([evaluationResult boolValue]);
+
+    // The self-testing frontend still enumerates as a second page- handle.
+    __block bool gotReply = false;
+    __block NSUInteger pageHandleCount = 0;
+    [session _setMessageToFrontendHandlerForTesting:^(NSString *message) {
+        NSDictionary *reply = [NSJSONSerialization JSONObjectWithData:[message dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+        if (![reply[@"id"] isEqual:@1])
+            return;
+        for (NSDictionary *context in reply[@"result"][@"contexts"]) {
+            if ([context[@"handle"] hasPrefix:@"page-"])
+                ++pageHandleCount;
+        }
+        gotReply = true;
+    }];
+    [session _dispatchMessageFromRemoteForTesting:@"{\"id\":1,\"method\":\"Automation.getBrowsingContexts\",\"params\":{}}"];
+    TestWebKitAPI::Util::run(&gotReply);
+    EXPECT_EQ(pageHandleCount, 2u);
+
+    [session _setMessageToFrontendHandlerForTesting:nil];
+    [[webView _inspector] close];
+    [processPool _setAutomationSession:nil];
+}
+
+// A self-testing frontend on a page marked under test by the test harness is still the real Web Inspector.
+TEST(WebInspectorSelfTestingAutomation, SelfTestingWinsOverUnderTest)
+{
+    selfTestingInspectorFrontendLoaded = false;
+
+    RetainPtr sessionConfiguration = adoptNS([_WKAutomationSessionConfiguration new]);
+    RetainPtr session = adoptNS([[_WKAutomationSession alloc] initWithConfiguration:sessionConfiguration.get()]);
+    [session setSessionIdentifier:@"WebInspectorSelfTestingAutomation"];
+
+    RetainPtr processPool = adoptNS([WKProcessPool new]);
+    [processPool _setAutomationSession:session.get()];
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration setProcessPool:processPool.get()];
+    [configuration _setControlledByAutomation:YES];
+    configuration.get().preferences._developerExtrasEnabled = YES;
+
+    RetainPtr uiDelegate = adoptNS([SelfTestingAutomationUIDelegate new]);
+    [uiDelegate setInspectorProcessPool:processPool.get()];
+    [uiDelegate setInspectorDelegate:adoptNS([SelfTestingAutomationInspectorDelegate new]).get()];
+
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView setUIDelegate:uiDelegate.get()];
+    [webView loadHTMLString:@"<p>inspected</p>" baseURL:nil];
+
+    [[webView _inspector] _setSelfTestingEnabledForTesting:YES];
+    WKPageShowWebInspectorForTesting([webView _pageRefForTransitionToWKWebView]);
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&selfTestingInspectorFrontendLoaded, 10_s));
+
+    __block bool evaluatedIsUnderTest = false;
+    __block RetainPtr<id> evaluationResult;
+    __block RetainPtr<NSError> evaluationError;
+    [[[webView _inspector] inspectorWebView] evaluateJavaScript:@"InspectorFrontendHost.isUnderTest()" completionHandler:^(id result, NSError *error) {
+        evaluationResult = result;
+        evaluationError = error;
+        evaluatedIsUnderTest = true;
+    }];
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&evaluatedIsUnderTest, 10_s));
+    EXPECT_NULL(evaluationError);
+    ASSERT_TRUE([evaluationResult isKindOfClass:[NSNumber class]]);
+    EXPECT_FALSE([evaluationResult boolValue]);
+
+    __block bool gotReply = false;
+    __block NSUInteger pageHandleCount = 0;
+    [session _setMessageToFrontendHandlerForTesting:^(NSString *message) {
+        NSDictionary *reply = [NSJSONSerialization JSONObjectWithData:[message dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+        if (![reply[@"id"] isEqual:@1])
+            return;
+        for (NSDictionary *context in reply[@"result"][@"contexts"]) {
+            if ([context[@"handle"] hasPrefix:@"page-"])
+                ++pageHandleCount;
+        }
+        gotReply = true;
+    }];
+    [session _dispatchMessageFromRemoteForTesting:@"{\"id\":1,\"method\":\"Automation.getBrowsingContexts\",\"params\":{}}"];
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&gotReply, 10_s));
+    EXPECT_EQ(pageHandleCount, 2u);
+
+    [session _setMessageToFrontendHandlerForTesting:nil];
+    [[webView _inspector] close];
+    [processPool _setAutomationSession:nil];
 }
 
 #endif // PLATFORM(MAC) && ENABLE(REMOTE_INSPECTOR)
