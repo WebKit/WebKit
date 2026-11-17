@@ -223,6 +223,7 @@ public:
     // frontend. When both are set, self-testing wins: the real inspector frontend page loads and is shown in a
     // window, with an inspector web view that an automation session can enumerate, and it is not told it is under test.
     bool isSelfTesting() const { return m_selfTesting; }
+    bool isFrontendLoaded() const { return m_isFrontendLoaded; }
     void setSelfTesting(bool selfTesting) { m_selfTesting = selfTesting; }
 
     void setDiagnosticLoggingAvailable(bool);
@@ -371,6 +372,7 @@ private:
     bool m_elementSelectionActive { false };
     bool m_ignoreElementSelectionChange { false };
     bool m_isActiveFrontend { false };
+    bool m_isFrontendLoaded { false };
     bool m_isOpening { false };
     bool m_closing { false };
 

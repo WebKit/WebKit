@@ -358,6 +358,149 @@ TEST(WebInspectorOpenViaAutomation, ClassicInspectOutsideSessionProcessPoolSucce
     [processPool _setAutomationSession:nil];
 }
 
+// A repeated self-testing request outside the session's process pool fails too: the failed request closed its
+// frontend, so the repeated one loads a new frontend, which fails the same way.
+TEST(WebInspectorOpenViaAutomation, RepeatedSelfTestingInspectOutsideSessionProcessPoolFails)
+{
+    openViaAutomationInspectorFrontendLoaded = false;
+
+    RetainPtr sessionConfiguration = adoptNS([_WKAutomationSessionConfiguration new]);
+    RetainPtr session = adoptNS([[_WKAutomationSession alloc] initWithConfiguration:sessionConfiguration.get()]);
+    [session setSessionIdentifier:@"WebInspectorOpenViaAutomation"];
+    RetainPtr sessionDelegate = adoptNS([OpenViaAutomationSessionDelegate new]);
+    [session setDelegate:sessionDelegate.get()];
+
+    RetainPtr processPool = adoptNS([WKProcessPool new]);
+    [processPool _setAutomationSession:session.get()];
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration setProcessPool:processPool.get()];
+    [configuration _setControlledByAutomation:YES];
+    configuration.get().preferences._developerExtrasEnabled = YES;
+
+    // No inspector process pool, so the frontend goes to the default inspector process pool.
+    RetainPtr uiDelegate = adoptNS([OpenViaAutomationUIDelegate new]);
+    [uiDelegate setInspectorDelegate:adoptNS([OpenViaAutomationInspectorDelegate new]).get()];
+
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView setUIDelegate:uiDelegate.get()];
+    [webView loadHTMLString:@"<p>inspected</p>" baseURL:nil];
+
+    RetainPtr<NSString> targetHandle = firstPageHandle(session.get(), 1);
+    ASSERT_TRUE(!!targetHandle);
+
+    __block bool gotInspectReply = false;
+    __block bool gotSecondInspectReply = false;
+    __block RetainPtr<NSString> secondInspectReplyText;
+    __block RetainPtr<NSDictionary> secondInspectReplyStorage;
+    [session _setMessageToFrontendHandlerForTesting:^(NSString *message) {
+        NSDictionary *reply = [NSJSONSerialization JSONObjectWithData:[message dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+        if ([reply[@"id"] isEqual:@3])
+            gotInspectReply = true;
+        else if ([reply[@"id"] isEqual:@5]) {
+            secondInspectReplyText = message;
+            secondInspectReplyStorage = reply;
+            gotSecondInspectReply = true;
+        }
+    }];
+    RetainPtr inspectMessage = adoptNS([[NSString alloc] initWithFormat:@"{\"id\":3,\"method\":\"Automation.inspectBrowsingContext\",\"params\":{\"handle\":\"%@\",\"enableSelfTesting\":true}}", targetHandle.get()]);
+    [session _dispatchMessageFromRemoteForTesting:inspectMessage.get()];
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&gotInspectReply, 10_s));
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&openViaAutomationInspectorFrontendLoaded, 10_s));
+
+    // The failed request closed its frontend, so the same request again loads a new one.
+    openViaAutomationInspectorFrontendLoaded = false;
+    RetainPtr secondInspectMessage = adoptNS([[NSString alloc] initWithFormat:@"{\"id\":5,\"method\":\"Automation.inspectBrowsingContext\",\"params\":{\"handle\":\"%@\",\"enableSelfTesting\":true}}", targetHandle.get()]);
+    [session _dispatchMessageFromRemoteForTesting:secondInspectMessage.get()];
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&gotSecondInspectReply, 10_s));
+    [session _setMessageToFrontendHandlerForTesting:nil];
+
+    NSDictionary *secondInspectReply = secondInspectReplyStorage.get();
+    EXPECT_NOT_NULL(secondInspectReply[@"error"]);
+    EXPECT_TRUE([secondInspectReplyText.get() containsString:@"NotImplemented"]);
+    EXPECT_TRUE([secondInspectReplyText.get() containsString:@"not in the session's process pool"]);
+    EXPECT_TRUE(TestWebKitAPI::Util::runFor(&openViaAutomationInspectorFrontendLoaded, 10_s));
+    EXPECT_FALSE([[webView _inspector] isConnected]);
+    EXPECT_FALSE([[webView _inspector] _isSelfTestingEnabledForTesting]);
+
+    [[webView _inspector] close];
+    [processPool _setAutomationSession:nil];
+}
+
+// A self-testing request that finds a loaded self-testing frontend outside the session's process pool fails and
+// closes it, so a later request that leaves out enableSelfTesting opens a classic frontend instead of failing too.
+TEST(WebInspectorOpenViaAutomation, InspectAfterSelfTestingFailureOutsideSessionProcessPoolIsClassic)
+{
+    openViaAutomationInspectorFrontendLoaded = false;
+
+    RetainPtr sessionConfiguration = adoptNS([_WKAutomationSessionConfiguration new]);
+    RetainPtr session = adoptNS([[_WKAutomationSession alloc] initWithConfiguration:sessionConfiguration.get()]);
+    [session setSessionIdentifier:@"WebInspectorOpenViaAutomation"];
+    RetainPtr sessionDelegate = adoptNS([OpenViaAutomationSessionDelegate new]);
+    [session setDelegate:sessionDelegate.get()];
+
+    RetainPtr processPool = adoptNS([WKProcessPool new]);
+    [processPool _setAutomationSession:session.get()];
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration setProcessPool:processPool.get()];
+    [configuration _setControlledByAutomation:YES];
+    configuration.get().preferences._developerExtrasEnabled = YES;
+
+    // No inspector process pool, so the frontend goes to the default inspector process pool.
+    RetainPtr uiDelegate = adoptNS([OpenViaAutomationUIDelegate new]);
+    [uiDelegate setInspectorDelegate:adoptNS([OpenViaAutomationInspectorDelegate new]).get()];
+
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView setUIDelegate:uiDelegate.get()];
+    [webView loadHTMLString:@"<p>inspected</p>" baseURL:nil];
+
+    RetainPtr<NSString> targetHandle = firstPageHandle(session.get(), 1);
+    ASSERT_TRUE(!!targetHandle);
+
+    // The client opens a self-testing inspector itself, so its frontend loads outside the session's process pool.
+    [[webView _inspector] _setSelfTestingEnabledForTesting:YES];
+    [[webView _inspector] connect];
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&openViaAutomationInspectorFrontendLoaded, 10_s));
+    ASSERT_TRUE([[webView _inspector] _isSelfTestingEnabledForTesting]);
+
+    __block bool gotInspectReply = false;
+    __block bool gotSecondInspectReply = false;
+    __block RetainPtr<NSString> inspectReplyText;
+    __block RetainPtr<NSDictionary> secondInspectReplyStorage;
+    [session _setMessageToFrontendHandlerForTesting:^(NSString *message) {
+        NSDictionary *reply = [NSJSONSerialization JSONObjectWithData:[message dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+        if ([reply[@"id"] isEqual:@3]) {
+            inspectReplyText = message;
+            gotInspectReply = true;
+        } else if ([reply[@"id"] isEqual:@5]) {
+            secondInspectReplyStorage = reply;
+            gotSecondInspectReply = true;
+        }
+    }];
+    RetainPtr inspectMessage = adoptNS([[NSString alloc] initWithFormat:@"{\"id\":3,\"method\":\"Automation.inspectBrowsingContext\",\"params\":{\"handle\":\"%@\",\"enableSelfTesting\":true}}", targetHandle.get()]);
+    [session _dispatchMessageFromRemoteForTesting:inspectMessage.get()];
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&gotInspectReply, 10_s));
+    EXPECT_TRUE([inspectReplyText.get() containsString:@"NotImplemented"]);
+    EXPECT_TRUE([inspectReplyText.get() containsString:@"not in the session's process pool"]);
+    EXPECT_FALSE([[webView _inspector] isConnected]);
+
+    // The next request leaves out enableSelfTesting, so it opens a classic frontend, which may be in any process pool.
+    openViaAutomationInspectorFrontendLoaded = false;
+    RetainPtr secondInspectMessage = adoptNS([[NSString alloc] initWithFormat:@"{\"id\":5,\"method\":\"Automation.inspectBrowsingContext\",\"params\":{\"handle\":\"%@\"}}", targetHandle.get()]);
+    [session _dispatchMessageFromRemoteForTesting:secondInspectMessage.get()];
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&gotSecondInspectReply, 10_s));
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&openViaAutomationInspectorFrontendLoaded, 10_s));
+    [session _setMessageToFrontendHandlerForTesting:nil];
+
+    EXPECT_NULL([secondInspectReplyStorage objectForKey:@"error"]);
+    EXPECT_TRUE([[webView _inspector] isConnected]);
+    EXPECT_FALSE([[webView _inspector] _isSelfTestingEnabledForTesting]);
+
+    [[webView _inspector] close];
+    [processPool _setAutomationSession:nil];
+}
+
 // Asks for self-testing on a page whose inspector is already open in classic mode, and checks that
 // the open frontend is replaced by a self-testing one and the command is answered. Then checks that
 // a later classic inspector on the same page does not come up in self-testing mode.
@@ -422,6 +565,131 @@ TEST(WebInspectorOpenViaAutomation, SelfTestingAppliesToOpenInspectorAndClearsOn
     EXPECT_EQ(countPageHandles(session.get(), 5), 1u);
 
     [[webView _inspector] close];
+    [processPool _setAutomationSession:nil];
+}
+
+// Asks for self-testing again on a page whose self-testing inspector is already open and loaded, and checks
+// that the command is answered right away, without loading a new frontend.
+TEST(WebInspectorOpenViaAutomation, SameModeInspectAnswersImmediately)
+{
+    openViaAutomationInspectorFrontendLoaded = false;
+
+    RetainPtr sessionConfiguration = adoptNS([_WKAutomationSessionConfiguration new]);
+    RetainPtr session = adoptNS([[_WKAutomationSession alloc] initWithConfiguration:sessionConfiguration.get()]);
+    [session setSessionIdentifier:@"WebInspectorOpenViaAutomation"];
+    RetainPtr sessionDelegate = adoptNS([OpenViaAutomationSessionDelegate new]);
+    [session setDelegate:sessionDelegate.get()];
+
+    RetainPtr processPool = adoptNS([WKProcessPool new]);
+    [processPool _setAutomationSession:session.get()];
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration setProcessPool:processPool.get()];
+    [configuration _setControlledByAutomation:YES];
+    configuration.get().preferences._developerExtrasEnabled = YES;
+
+    RetainPtr uiDelegate = adoptNS([OpenViaAutomationUIDelegate new]);
+    [uiDelegate setInspectorProcessPool:processPool.get()];
+    [uiDelegate setInspectorDelegate:adoptNS([OpenViaAutomationInspectorDelegate new]).get()];
+
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView setUIDelegate:uiDelegate.get()];
+    [webView loadHTMLString:@"<p>inspected</p>" baseURL:nil];
+
+    RetainPtr<NSString> targetHandle = firstPageHandle(session.get(), 1);
+    ASSERT_TRUE(!!targetHandle);
+
+    __block bool gotInspectReply = false;
+    __block bool gotSecondInspectReply = false;
+    __block RetainPtr<NSDictionary> secondInspectReplyStorage;
+    [session _setMessageToFrontendHandlerForTesting:^(NSString *message) {
+        NSDictionary *reply = [NSJSONSerialization JSONObjectWithData:[message dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+        if ([reply[@"id"] isEqual:@3])
+            gotInspectReply = true;
+        else if ([reply[@"id"] isEqual:@5]) {
+            secondInspectReplyStorage = reply;
+            gotSecondInspectReply = true;
+        }
+    }];
+    RetainPtr inspectMessage = adoptNS([[NSString alloc] initWithFormat:@"{\"id\":3,\"method\":\"Automation.inspectBrowsingContext\",\"params\":{\"handle\":\"%@\",\"enableSelfTesting\":true}}", targetHandle.get()]);
+    [session _dispatchMessageFromRemoteForTesting:inspectMessage.get()];
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&gotInspectReply, 10_s));
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&openViaAutomationInspectorFrontendLoaded, 10_s));
+
+    RetainPtr<WKWebView> firstInspectorWebView = [[webView _inspector] inspectorWebView];
+    openViaAutomationInspectorFrontendLoaded = false;
+
+    RetainPtr secondInspectMessage = adoptNS([[NSString alloc] initWithFormat:@"{\"id\":5,\"method\":\"Automation.inspectBrowsingContext\",\"params\":{\"handle\":\"%@\",\"enableSelfTesting\":true}}", targetHandle.get()]);
+    [session _dispatchMessageFromRemoteForTesting:secondInspectMessage.get()];
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&gotSecondInspectReply, 10_s));
+    NSDictionary *secondInspectReply = secondInspectReplyStorage.get();
+    EXPECT_NULL(secondInspectReply[@"error"]);
+    EXPECT_EQ([[webView _inspector] inspectorWebView], firstInspectorWebView.get());
+    EXPECT_FALSE(openViaAutomationInspectorFrontendLoaded);
+
+    [session _setMessageToFrontendHandlerForTesting:nil];
+    [[webView _inspector] close];
+    [processPool _setAutomationSession:nil];
+}
+
+// A page with developer extras disabled cannot get a local frontend, so the command fails instead of waiting forever.
+// The failed request also leaves no self-testing mode behind.
+TEST(WebInspectorOpenViaAutomation, InspectWithoutDeveloperExtrasFailsFast)
+{
+    openViaAutomationInspectorFrontendLoaded = false;
+
+    RetainPtr sessionConfiguration = adoptNS([_WKAutomationSessionConfiguration new]);
+    RetainPtr session = adoptNS([[_WKAutomationSession alloc] initWithConfiguration:sessionConfiguration.get()]);
+    [session setSessionIdentifier:@"WebInspectorOpenViaAutomation"];
+    RetainPtr sessionDelegate = adoptNS([OpenViaAutomationSessionDelegate new]);
+    [session setDelegate:sessionDelegate.get()];
+
+    RetainPtr processPool = adoptNS([WKProcessPool new]);
+    [processPool _setAutomationSession:session.get()];
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration setProcessPool:processPool.get()];
+    [configuration _setControlledByAutomation:YES];
+    configuration.get().preferences._developerExtrasEnabled = NO;
+
+    RetainPtr uiDelegate = adoptNS([OpenViaAutomationUIDelegate new]);
+    [uiDelegate setInspectorProcessPool:processPool.get()];
+    [uiDelegate setInspectorDelegate:adoptNS([OpenViaAutomationInspectorDelegate new]).get()];
+
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView setUIDelegate:uiDelegate.get()];
+    [webView loadHTMLString:@"<p>inspected</p>" baseURL:nil];
+
+    RetainPtr<NSString> targetHandle = firstPageHandle(session.get(), 1);
+    ASSERT_TRUE(!!targetHandle);
+
+    __block bool gotInspectReply = false;
+    __block RetainPtr<NSDictionary> inspectReplyStorage;
+    [session _setMessageToFrontendHandlerForTesting:^(NSString *message) {
+        NSDictionary *reply = [NSJSONSerialization JSONObjectWithData:[message dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+        if (![reply[@"id"] isEqual:@3])
+            return;
+        inspectReplyStorage = reply;
+        gotInspectReply = true;
+    }];
+    RetainPtr inspectMessage = adoptNS([[NSString alloc] initWithFormat:@"{\"id\":3,\"method\":\"Automation.inspectBrowsingContext\",\"params\":{\"handle\":\"%@\",\"enableSelfTesting\":true}}", targetHandle.get()]);
+    [session _dispatchMessageFromRemoteForTesting:inspectMessage.get()];
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&gotInspectReply, 10_s));
+    NSDictionary *inspectReply = inspectReplyStorage.get();
+    EXPECT_NOT_NULL(inspectReply[@"error"]);
+    EXPECT_FALSE([[webView _inspector] isConnected]);
+    EXPECT_FALSE([[webView _inspector] _isSelfTestingEnabledForTesting]);
+
+    [session _setMessageToFrontendHandlerForTesting:nil];
+
+    // A Web Inspector opened by hand afterwards is a normal one that automation does not list.
+    webView.get().configuration.preferences._developerExtrasEnabled = YES;
+    [[webView _inspector] connect];
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&openViaAutomationInspectorFrontendLoaded, 10_s));
+    EXPECT_FALSE([[webView _inspector] _isSelfTestingEnabledForTesting]);
+    EXPECT_EQ([allPageHandles(session.get(), 4) count], 1u);
+    [[webView _inspector] close];
+
     [processPool _setAutomationSession:nil];
 }
 
@@ -764,6 +1032,74 @@ TEST(WebInspectorOpenViaAutomation, PendingInspectFailsWhenInspectedPageCloses)
     EXPECT_FALSE(openViaAutomationInspectorFrontendLoaded);
 
     [session _setMessageToFrontendHandlerForTesting:nil];
+    [processPool _setAutomationSession:nil];
+}
+
+// A request that leaves out enableSelfTesting keeps an open self-testing frontend instead of replacing it with a
+// classic one.
+TEST(WebInspectorOpenViaAutomation, InspectWithoutModeKeepsSelfTestingFrontend)
+{
+    openViaAutomationInspectorFrontendLoaded = false;
+
+    RetainPtr sessionConfiguration = adoptNS([_WKAutomationSessionConfiguration new]);
+    RetainPtr session = adoptNS([[_WKAutomationSession alloc] initWithConfiguration:sessionConfiguration.get()]);
+    [session setSessionIdentifier:@"WebInspectorOpenViaAutomation"];
+    RetainPtr sessionDelegate = adoptNS([OpenViaAutomationSessionDelegate new]);
+    [session setDelegate:sessionDelegate.get()];
+
+    RetainPtr processPool = adoptNS([WKProcessPool new]);
+    [processPool _setAutomationSession:session.get()];
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration setProcessPool:processPool.get()];
+    [configuration _setControlledByAutomation:YES];
+    configuration.get().preferences._developerExtrasEnabled = YES;
+
+    RetainPtr uiDelegate = adoptNS([OpenViaAutomationUIDelegate new]);
+    [uiDelegate setInspectorProcessPool:processPool.get()];
+    [uiDelegate setInspectorDelegate:adoptNS([OpenViaAutomationInspectorDelegate new]).get()];
+
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView setUIDelegate:uiDelegate.get()];
+    [webView loadHTMLString:@"<p>inspected</p>" baseURL:nil];
+
+    RetainPtr<NSString> targetHandle = firstPageHandle(session.get(), 1);
+    ASSERT_TRUE(!!targetHandle);
+
+    __block bool gotInspectReply = false;
+    __block bool gotSecondInspectReply = false;
+    __block RetainPtr<NSDictionary> secondInspectReplyStorage;
+    [session _setMessageToFrontendHandlerForTesting:^(NSString *message) {
+        NSDictionary *reply = [NSJSONSerialization JSONObjectWithData:[message dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+        if ([reply[@"id"] isEqual:@3])
+            gotInspectReply = true;
+        else if ([reply[@"id"] isEqual:@5]) {
+            secondInspectReplyStorage = reply;
+            gotSecondInspectReply = true;
+        }
+    }];
+    RetainPtr inspectMessage = adoptNS([[NSString alloc] initWithFormat:@"{\"id\":3,\"method\":\"Automation.inspectBrowsingContext\",\"params\":{\"handle\":\"%@\",\"enableSelfTesting\":true}}", targetHandle.get()]);
+    [session _dispatchMessageFromRemoteForTesting:inspectMessage.get()];
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&gotInspectReply, 10_s));
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&openViaAutomationInspectorFrontendLoaded, 10_s));
+
+    RetainPtr<WKWebView> firstInspectorWebView = [[webView _inspector] inspectorWebView];
+    openViaAutomationInspectorFrontendLoaded = false;
+
+    RetainPtr secondInspectMessage = adoptNS([[NSString alloc] initWithFormat:@"{\"id\":5,\"method\":\"Automation.inspectBrowsingContext\",\"params\":{\"handle\":\"%@\"}}", targetHandle.get()]);
+    [session _dispatchMessageFromRemoteForTesting:secondInspectMessage.get()];
+    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&gotSecondInspectReply, 10_s));
+    NSDictionary *secondInspectReply = secondInspectReplyStorage.get();
+    EXPECT_NULL(secondInspectReply[@"error"]);
+    EXPECT_EQ([[webView _inspector] inspectorWebView], firstInspectorWebView.get());
+    EXPECT_TRUE([[webView _inspector] _isSelfTestingEnabledForTesting]);
+    EXPECT_FALSE(openViaAutomationInspectorFrontendLoaded);
+    [session _setMessageToFrontendHandlerForTesting:nil];
+
+    // The self-testing frontend is still listed.
+    EXPECT_EQ([allPageHandles(session.get(), 6) count], 2u);
+
+    [[webView _inspector] close];
     [processPool _setAutomationSession:nil];
 }
 
