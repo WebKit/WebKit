@@ -1,0 +1,147 @@
+/*
+ * Copyright (C) 2026 Apple Inc. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+ * THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ * PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
+ * BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+#import "config.h"
+
+#if PLATFORM(MAC) && ENABLE(REMOTE_INSPECTOR)
+#import "Helpers/Test.h"
+
+#import "Helpers/PlatformUtilities.h"
+#import <WebKit/WKPreferencesPrivate.h>
+#import <WebKit/WKProcessPoolPrivate.h>
+#import <WebKit/WKUIDelegatePrivate.h>
+#import <WebKit/WKWebViewConfigurationPrivate.h>
+#import <WebKit/WKWebViewPrivate.h>
+#import <WebKit/_WKAutomationSession.h>
+#import <WebKit/_WKAutomationSessionConfiguration.h>
+#import <WebKit/_WKAutomationSessionPrivateForTesting.h>
+#import <WebKit/_WKInspector.h>
+#import <WebKit/_WKInspectorConfiguration.h>
+#import <WebKit/_WKInspectorDelegate.h>
+#import <WebKit/_WKInspectorPrivateForTesting.h>
+#import <wtf/RetainPtr.h>
+
+static bool selfTestingInspectorFrontendLoaded = false;
+
+@interface SelfTestingAutomationInspectorDelegate : NSObject <_WKInspectorDelegate>
+@end
+
+@implementation SelfTestingAutomationInspectorDelegate
+
+- (void)inspectorFrontendLoaded:(_WKInspector *)inspector
+{
+    selfTestingInspectorFrontendLoaded = true;
+}
+
+@end
+
+// Places the inspector page in the automation session's process pool so the session can enumerate it.
+@interface SelfTestingAutomationUIDelegate : NSObject <WKUIDelegatePrivate>
+@property (nonatomic, retain) WKProcessPool *inspectorProcessPool;
+@property (nonatomic, retain) SelfTestingAutomationInspectorDelegate *inspectorDelegate;
+@end
+
+@implementation SelfTestingAutomationUIDelegate
+
+- (void)dealloc
+{
+    [_inspectorProcessPool release];
+    [_inspectorDelegate release];
+    [super dealloc];
+}
+
+- (_WKInspectorConfiguration *)_webView:(WKWebView *)webView configurationForLocalInspector:(_WKInspector *)inspector
+{
+    [inspector setDelegate:self.inspectorDelegate];
+
+    RetainPtr inspectorConfiguration = adoptNS([[_WKInspectorConfiguration alloc] init]);
+    [inspectorConfiguration setProcessPool:self.inspectorProcessPool];
+    return inspectorConfiguration.autorelease();
+}
+
+@end
+
+static NSUInteger countPageHandlesAfterConnectingInspector(BOOL selfTestingEnabled)
+{
+    selfTestingInspectorFrontendLoaded = false;
+
+    RetainPtr sessionConfiguration = adoptNS([_WKAutomationSessionConfiguration new]);
+    RetainPtr session = adoptNS([[_WKAutomationSession alloc] initWithConfiguration:sessionConfiguration.get()]);
+    [session setSessionIdentifier:@"WebInspectorSelfTestingAutomation"];
+
+    RetainPtr processPool = adoptNS([WKProcessPool new]);
+    [processPool _setAutomationSession:session.get()];
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration setProcessPool:processPool.get()];
+    [configuration _setControlledByAutomation:YES];
+    configuration.get().preferences._developerExtrasEnabled = YES;
+
+    RetainPtr uiDelegate = adoptNS([SelfTestingAutomationUIDelegate new]);
+    [uiDelegate setInspectorProcessPool:processPool.get()];
+    [uiDelegate setInspectorDelegate:adoptNS([SelfTestingAutomationInspectorDelegate new]).get()];
+
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView setUIDelegate:uiDelegate.get()];
+    [webView loadHTMLString:@"<p>inspected</p>" baseURL:nil];
+
+    [[webView _inspector] _setSelfTestingEnabledForTesting:selfTestingEnabled];
+    [[webView _inspector] connect];
+    TestWebKitAPI::Util::run(&selfTestingInspectorFrontendLoaded);
+
+    __block bool gotReply = false;
+    __block NSUInteger pageHandleCount = 0;
+    [session _setMessageToFrontendHandlerForTesting:^(NSString *message) {
+        NSDictionary *reply = [NSJSONSerialization JSONObjectWithData:[message dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+        if (![reply[@"id"] isEqual:@1])
+            return;
+        for (NSDictionary *context in reply[@"result"][@"contexts"]) {
+            if ([context[@"handle"] hasPrefix:@"page-"])
+                ++pageHandleCount;
+        }
+        gotReply = true;
+    }];
+
+    [session _dispatchMessageFromRemoteForTesting:@"{\"id\":1,\"method\":\"Automation.getBrowsingContexts\",\"params\":{}}"];
+    TestWebKitAPI::Util::run(&gotReply);
+
+    [session _setMessageToFrontendHandlerForTesting:nil];
+    [[webView _inspector] close];
+    [processPool _setAutomationSession:nil];
+
+    return pageHandleCount;
+}
+
+TEST(WebInspectorSelfTestingAutomation, InspectorPageEnumeratesAsBrowsingContext)
+{
+    EXPECT_EQ(countPageHandlesAfterConnectingInspector(YES), 2u);
+}
+
+TEST(WebInspectorSelfTestingAutomation, ClassicInspectorPageDoesNotEnumerate)
+{
+    EXPECT_EQ(countPageHandlesAfterConnectingInspector(NO), 1u);
+}
+
+#endif // PLATFORM(MAC) && ENABLE(REMOTE_INSPECTOR)
