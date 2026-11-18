@@ -52,6 +52,8 @@ WEBCORE_EXPORT @interface WebAVPlayerLayer : CALayer
 @property CGSize videoDimensions;
 @property (nonatomic) NSEdgeInsets legibleContentInsets;
 @property (nonatomic, readonly) BOOL showingCaptionPreview;
+
+@property (nonatomic) BOOL resolvesVideoSublayerBoundsSynchronously;
 - (WebCore::FloatRect)calculateTargetVideoFrame;
 
 - (void)setCaptionPreviewProfileID:(NSString * _Nonnull)profileID position:(CGPoint)position text:(nullable NSString *)text;

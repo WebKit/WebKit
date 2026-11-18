@@ -51,7 +51,8 @@ public:
 private:
     VideoPresentationInterfaceAVKit(WebCore::PlaybackSessionInterfaceCocoa&);
 
-    WebAVPlayerLayer *fullscreenPlayerLayer();
+    WebAVPlayerLayer *fullscreenPlayerLayer() const final;
+    bool supportsProjectionSubstitution() const final { return true; }
 
     // VideoPresentationInterfaceIOS overrides
     bool pictureInPictureWasStartedWhenEnteringBackground() const final { return false; }

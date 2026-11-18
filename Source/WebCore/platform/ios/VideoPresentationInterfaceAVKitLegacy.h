@@ -77,7 +77,8 @@ public:
 private:
     WEBCORE_EXPORT VideoPresentationInterfaceAVKitLegacy(PlaybackSessionInterfaceCocoa&);
 
-    WebAVPlayerLayer *fullscreenPlayerLayer() const;
+    WebAVPlayerLayer *fullscreenPlayerLayer() const final;
+    bool supportsProjectionSubstitution() const final { return true; }
 
     void updateRouteSharingPolicy() final;
     void setupPlayerViewController() final;

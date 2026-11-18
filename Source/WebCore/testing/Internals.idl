@@ -520,7 +520,8 @@ enum ContentsFormat {
 
 enum LayerType {
     "primary",
-    "backdrop"
+    "backdrop",
+    "canvas-contents"
 };
 
 [
@@ -1179,6 +1180,7 @@ enum LayerType {
     [Conditional=VIDEO] undefined hideCaptionDisplaySettingsPreviewForMediaElement(HTMLMediaElement element);
     [Conditional=VIDEO] undefined setMockCaptionDisplaySettingsClientCallback(MockCaptionDisplaySettingsClientCallback? callback);
     [Conditional=VIDEO] MediaControlsHost? controlsHostForMediaElement(HTMLMediaElement element);
+    [Conditional=VIDEO] undefined setProjectionViewportSizeForVideoElement(HTMLVideoElement element, unrestricted double width, unrestricted double height);
 
     boolean isSelectPopupVisible(HTMLSelectElement element);
     DOMPointReadOnly? lastSelectPopupLocation(HTMLSelectElement element);
