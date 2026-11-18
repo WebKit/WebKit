@@ -120,6 +120,8 @@ void PlatformMediaSessionManager::forEachMatchingSession(NOESCAPE const Function
 
 WeakPtr<PlatformMediaSessionInterface> PlatformMediaSessionManager::bestEligibleSessionForRemoteControls(NOESCAPE const Function<bool(const PlatformMediaSessionInterface&)>& filterFunction, PlatformMediaSession::PlaybackControlsPurpose purpose)
 {
+    auto selectionScope = beginRemoteControlsSelection();
+
     Vector<WeakPtr<PlatformMediaSessionInterface>> eligibleAudioVideoSessions;
     Vector<WeakPtr<PlatformMediaSessionInterface>> eligibleWebAudioSessions;
 
