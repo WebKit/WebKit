@@ -955,6 +955,41 @@ WI.Recording = class Recording extends WI.Object
                     break;
                 }
 
+                case WI.Recording.Swizzle.StackTrace: {
+                    let stackTrace = null;
+                    let uncachedEntries = [];
+                    let currentIndex = index;
+                    while (currentIndex != null) {
+                        let swizzledTypes = this._swizzle[currentIndex];
+                        if (swizzledTypes && type in swizzledTypes) {
+                            stackTrace = swizzledTypes[type];
+                            break;
+                        }
+
+                        let array = await this.swizzle(this._data[currentIndex], WI.Recording.Swizzle.JSON);
+                        uncachedEntries.push([currentIndex, array]);
+                        currentIndex = array.length > 3 ? array[3] : undefined;
+                    }
+
+                    // Cache each stack trace so that actions with the same parent share it.
+                    for (let i = uncachedEntries.length - 1; i >= 0; --i) {
+                        let [visitedIndex, array] = uncachedEntries[i];
+                        let callFrames = await Promise.all(array[0].map((item) => this.swizzle(item, WI.Recording.Swizzle.CallFramePayload)));
+                        stackTrace = new WI.StackTrace(callFrames.map((x) => WI.CallFrame.fromPayload(WI.assumingMainTarget(), x)), {
+                            topCallFrameIsBoundary: array.length > 1 ? await this.swizzle(array[1], WI.Recording.Swizzle.Boolean) : undefined,
+                            truncated: array.length > 2 ? await this.swizzle(array[2], WI.Recording.Swizzle.Boolean) : undefined,
+                            parentStackTrace: stackTrace,
+                        });
+
+                        if (typeof this._swizzle[visitedIndex] !== "object")
+                            this._swizzle[visitedIndex] = {};
+                        this._swizzle[visitedIndex][type] = stackTrace;
+                    }
+
+                    this._swizzle[index][type] = stackTrace;
+                    break;
+                }
+
                 case WI.Recording.Swizzle.CallStack: {
                     let array = await this.swizzle(data, WI.Recording.Swizzle.JSON);
                     if (typeof array[0] === "number") {
@@ -980,7 +1015,7 @@ WI.Recording = class Recording extends WI.Object
                         promises.push(this.swizzle(array[3], WI.Recording.Swizzle.StackTrace));
 
                     let [callFrames, topCallFrameIsBoundary, truncated, parentStackTrace] = await Promise.all(promises);
-                    this._swizzle[index][type] = WI.StackTrace.fromPayload(WI.assumingMainTarget(), {callFrames, topCallFrameIsBoundary, truncated, parentStackTrace});
+                    this._swizzle[index][type] = new WI.StackTrace(callFrames.map((x) => WI.CallFrame.fromPayload(WI.assumingMainTarget(), x)), {topCallFrameIsBoundary, truncated, parentStackTrace});
                     break;
                 }
 
@@ -1582,4 +1617,5 @@ WI.Recording.Swizzle = {
     // Special frontend-only swizzle types.
     CallStack: Symbol("CallStack"),
     CallFramePayload: Symbol("CallFramePayload"),
+    StackTrace: Symbol("StackTrace"),
 };
