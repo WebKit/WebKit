@@ -1,0 +1,26 @@
+
+Tests which text a broken image falls back to displaying: alt (even when empty), then the alt text of CSS content (even when empty), then title. Image inputs fall back from alt to title, value, and a default label.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+img elements:
+PASS width("imgAlt") > width("imgNothing") is true
+PASS width("imgTitle") > width("imgNothing") is true
+PASS width("imgEmptyAltTitle") is width("imgEmptyAlt")
+PASS width("imgAltOverContentAlt") > width("imgContentAltOnly") is true
+PASS width("imgContentAltOverTitle") > width("imgTitleUnderContentAlt") is true
+PASS width("imgTitleUnderContentAlt") is width("imgContentAltOnly")
+PASS width("imgEmptyContentAltTitle") is width("imgContentNoAlt")
+PASS width("imgContentNoAltTitle") > width("imgContentNoAlt") is true
+
+Image inputs:
+PASS width("inputAlt") > width("inputDefault") is true
+PASS width("inputTitle") > width("inputDefault") is true
+PASS width("inputValue") > width("inputDefault") is true
+PASS width("inputAltOverTitle") is width("inputShortAlt")
+PASS width("inputEmptyAltTitle") is width("inputEmptyAlt")
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

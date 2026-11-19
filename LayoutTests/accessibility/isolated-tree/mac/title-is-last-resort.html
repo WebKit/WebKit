@@ -1,0 +1,60 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="content">
+<!-- Focusable, so that the empty alt doesn't hide the image from the tree. -->
+<img id="emptyAltTitled" alt="" title="EMPTY ALT TITLE" tabindex="0" width="20" height="20" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+<span id="goText">Go</span>
+<div id="labelledByEmptyAltImage" role="button" tabindex="0" aria-labelledby="emptyAltTitled goText"></div>
+
+<span id="altOnSpan" alt="ALT ON SPAN">SPAN TEXT</span>
+<div id="labelledBySpanWithAlt" role="button" tabindex="0" aria-labelledby="altOnSpan"></div>
+
+<img id="titleChanged" title="FIRST" tabindex="0" width="20" height="20" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+<input id="inputTitleChanged" type="image" title="FIRST" width="20" height="20" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+<input id="inputValueChanged" type="image" value="FIRST" width="20" height="20" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+</div>
+
+<script>
+var output = "This test verifies that the title attribute is only used as a text alternative when there is no other, and that an empty alt counts as one.\n\n";
+
+function element(id)
+{
+    return accessibilityController.accessibleElementById(id);
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    setTimeout(async function() {
+        // An empty alt is the image's text alternative, so title is help text rather than its name.
+        output += await expectAsync("element('emptyAltTitled').description", "'AXDescription: '");
+        output += await expectAsync("element('emptyAltTitled').helpText", "'AXHelp: EMPTY ALT TITLE'");
+        // ...and an image referenced by aria-labelledby contributes the empty alt, not its title.
+        output += await expectAsync("element('labelledByEmptyAltImage').description", "'AXDescription: Go'");
+        // alt only names elements that use it.
+        output += await expectAsync("element('labelledBySpanWithAlt').description", "'AXDescription: SPAN TEXT'");
+
+        output += "\nChanging the title of an image with no alt.\n";
+        document.getElementById("titleChanged").title = "SECOND";
+        output += await expectAsync("element('titleChanged').description", "'AXDescription: SECOND'");
+
+        output += "\nChanging the title and value of image inputs with no alt.\n";
+        document.getElementById("inputTitleChanged").title = "SECOND";
+        output += await expectAsync("element('inputTitleChanged').description", "'AXDescription: SECOND'");
+        document.getElementById("inputValueChanged").value = "SECOND";
+        output += await expectAsync("element('inputValueChanged').description", "'AXDescription: SECOND'");
+
+        document.getElementById("content").style.visibility = "hidden";
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

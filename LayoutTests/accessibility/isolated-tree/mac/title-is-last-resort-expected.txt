@@ -1,0 +1,18 @@
+This test verifies that the title attribute is only used as a text alternative when there is no other, and that an empty alt counts as one.
+
+PASS: element('emptyAltTitled').description === 'AXDescription: '
+PASS: element('emptyAltTitled').helpText === 'AXHelp: EMPTY ALT TITLE'
+PASS: element('labelledByEmptyAltImage').description === 'AXDescription: Go'
+PASS: element('labelledBySpanWithAlt').description === 'AXDescription: SPAN TEXT'
+
+Changing the title of an image with no alt.
+PASS: element('titleChanged').description === 'AXDescription: SECOND'
+
+Changing the title and value of image inputs with no alt.
+PASS: element('inputTitleChanged').description === 'AXDescription: SECOND'
+PASS: element('inputValueChanged').description === 'AXDescription: SECOND'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

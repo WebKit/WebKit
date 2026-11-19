@@ -117,7 +117,8 @@ RenderPtr<RenderElement> ImageInputType::createInputRenderer(UniqueRef<Style::Co
 
 void ImageInputType::attributeChanged(const QualifiedName& name)
 {
-    if (name == altAttr) {
+    // HTMLInputElement::altText() falls back from alt to title to value, so any of them can change it.
+    if (name == altAttr || name == titleAttr || name == valueAttr) {
         if (RefPtr element = this->element()) {
             if (CheckedPtr renderImage = dynamicDowncast<RenderImage>(element->renderer()))
                 renderImage->updateAltText();
