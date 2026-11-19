@@ -35,6 +35,7 @@
 #include <WebCore/RegistrableDomain.h>
 #include <WebCore/SecurityOriginData.h>
 #include <WebCore/Site.h>
+#include <wtf/URL.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebKit {
@@ -103,6 +104,13 @@ public:
     {
         return checkUntrustedDomain([&]() -> const WebCore::RegistrableDomain& {
             return site.domain();
+        });
+    }
+
+    std::optional<IPC::ValidationFailure> checkUntrusted(const URL& url) const
+    {
+        return checkUntrustedDomain([&] {
+            return WebCore::RegistrableDomain { url };
         });
     }
 
@@ -210,6 +218,35 @@ private:
     WeakPtr<const WebProcessProxy> m_process;
 };
 
+// Use for a URL a process reports for one of its frames' loads. The process must host the URL's registrable domain,
+// unless the UI process sent this process a load for exactly this URL in this frame without placing it by site. See
+// FrameLoadState::isTemporarilyExemptURL().
+// FIXME: Once the exemption is removed, use ProcessSpeaksForDomain instead.
+class ProcessMayAdoptFrameURL : public IPC::CanValidateUntrusted<ProcessMayAdoptFrameURL> {
+public:
+    ProcessMayAdoptFrameURL(const WebProcessProxy& process, WebCore::FrameIdentifier frameID)
+        : m_process(process)
+        , m_frameID(frameID)
+    {
+    }
+
+    std::optional<IPC::ValidationFailure> checkUntrusted(const URL& url) const
+    {
+        RefPtr process = m_process;
+        if (!process)
+            return IPC::ValidationFailure::Ignore;
+        if (!ProcessSpeaksForDomain { *process }.checkUntrusted(url))
+            return std::nullopt;
+        if (RefPtr frame = WebFrameProxy::webFrame(m_frameID); frame && frame->frameLoadState().isTemporarilyExemptURL(url, process->coreProcessIdentifier()))
+            return std::nullopt;
+        return IPC::ValidationFailure::Ignore;
+    }
+
+private:
+    WeakPtr<const WebProcessProxy> m_process;
+    WebCore::FrameIdentifier m_frameID;
+};
+
 class ProcessHostsFrameInPage : public IPC::CanValidateUntrusted<ProcessHostsFrameInPage> {
 public:
     explicit ProcessHostsFrameInPage(const WebProcessProxy& sender, const WebPageProxy& page)
@@ -272,6 +309,7 @@ namespace IPC {
 template<> struct IsValidationProcedureFor<WebKit::ProcessSpeaksForDomain, WebCore::SecurityOriginData> : std::true_type { };
 template<> struct IsValidationProcedureFor<WebKit::ProcessSpeaksForDomain, WebCore::RegistrableDomain> : std::true_type { };
 template<> struct IsValidationProcedureFor<WebKit::ProcessSpeaksForDomain, WebCore::Site> : std::true_type { };
+template<> struct IsValidationProcedureFor<WebKit::ProcessSpeaksForDomain, URL> : std::true_type { };
 
 template<> struct IsValidationProcedureFor<WebKit::ProcessParticipatesInPageWithSite, WebCore::Site> : std::true_type { };
 
@@ -280,5 +318,6 @@ template<> struct IsValidationProcedureFor<WebKit::ProcessCommittedStorageClient
 
 template<> struct IsValidationProcedureFor<WebKit::ProcessHostsFrameInPage, WebCore::FrameIdentifier> : std::true_type { };
 template<> struct IsValidationProcedureFor<WebKit::ProcessIsGeolocationWatcher, WebCore::RegistrableDomain> : std::true_type { };
+template<> struct IsValidationProcedureFor<WebKit::ProcessMayAdoptFrameURL, URL> : std::true_type { };
 
 } // namespace IPC

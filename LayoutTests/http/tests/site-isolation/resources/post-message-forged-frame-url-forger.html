@@ -1,0 +1,84 @@
+<script src="ipc-validation-helpers.js"></script>
+<script>
+const childURL = "frame-reports-commit-to-top.html";
+const forgedURL = "http://evil.test:8000/site-isolation/resources/" + childURL;
+
+let child;
+let startLoad;
+let commitLoad;
+let childPost;
+
+// Maps each byte to one character, so string offsets match byte offsets.
+function bytesToText(bytes)
+{
+    return String.fromCharCode(...bytes);
+}
+
+// "localhost" and "evil.test" are the same length, so every encoded string keeps its layout.
+function claimOtherSite(bytes)
+{
+    return Uint8Array.from(bytesToText(bytes).replaceAll("localhost", "evil.test"), (character) => character.charCodeAt(0));
+}
+
+if (window.IPC) {
+    IPC.addOutgoingMessageListener("UI", (description) => {
+        if (!child || !description?.buffer)
+            return;
+        // Drop the 16-byte header; IPC.sendMessage writes its own.
+        const message = { name: description.name, destinationID: description.destinationID, bytes: new Uint8Array(description.buffer).slice(16) };
+        const isChildLoad = bytesToText(message.bytes).includes(childURL);
+        if (message.name == IPC.messages.WebPageProxy_DidStartProvisionalLoadForFrame.name && isChildLoad)
+            startLoad ??= message;
+        else if (message.name == IPC.messages.WebPageProxy_DidCommitLoadForFrame.name && isChildLoad)
+            commitLoad ??= message;
+        else if (message.name == IPC.messages.WebPageProxy_PostMessageToRemote.name)
+            childPost ??= message;
+    });
+}
+
+addEventListener("message", (event) => {
+    if (event.data == "create") {
+        child = document.createElement("iframe");
+        child.src = childURL;
+        document.body.appendChild(child);
+        return;
+    }
+
+    const forgery = event.data?.forgery;
+    if (!forgery)
+        return;
+
+    if (!startLoad || !commitLoad || !childPost) {
+        parent.postMessage({ failed: "captured " + (startLoad ? 1 : 0) + " load starts, " + (commitLoad ? 1 : 0) + " commits and " + (childPost ? 1 : 0) + " messages" }, "*");
+        return;
+    }
+
+    takeInvalidMessageString();
+
+    if (forgery == "commit") {
+        // Start and commit the child's load with the forged URL.
+        IPC.sendMessage("UI", startLoad.destinationID, startLoad.name, claimOtherSite(startLoad.bytes));
+        IPC.sendMessage("UI", commitLoad.destinationID, commitLoad.name, claimOtherSite(commitLoad.bytes));
+    } else {
+        // Start and commit the child's load with its own URL, but change the provisional URL to the forged URL
+        // in between.
+        IPC.sendMessage("UI", startLoad.destinationID, startLoad.name, startLoad.bytes);
+        IPC.sendMessage("UI", startLoad.destinationID, IPC.messages.WebPageProxy_DidChangeProvisionalURLForFrame.name, [
+            { type: "FrameID", value: child.contentWindow.IPC.frameID },
+            { type: "bool", value: 0 }, // navigationID
+            { type: "URL", value: forgedURL },
+        ]);
+        IPC.sendMessage("UI", commitLoad.destinationID, commitLoad.name, commitLoad.bytes);
+    }
+
+    // Post as the forged site, then as the child's real origin. Neither message should arrive.
+    IPC.sendMessage("UI", childPost.destinationID, childPost.name, claimOtherSite(childPost.bytes));
+    IPC.sendMessage("UI", childPost.destinationID, childPost.name, childPost.bytes);
+
+    // Every message above has been handled once this synchronous message replies.
+    parent.postMessage({ replayed: takeInvalidMessageString() }, "*");
+});
+
+onload = () => parent.postMessage("forger loaded", "*");
+</script>
+<body></body>

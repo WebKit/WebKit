@@ -1,0 +1,51 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<html>
+<body>
+<script>
+const summary = "Tests that a subframe load that is server-redirected across sites still commits, in either direction.";
+
+const arms = [
+    { name: "cross-site to same-site as this page", from: "http://localhost:8000", to: "http://127.0.0.1:8000" },
+    { name: "same-site as this page to cross-site", from: "http://127.0.0.1:8000", to: "http://localhost:8000" },
+];
+
+let results = [];
+let finished = false;
+
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function finish(result) {
+    if (finished)
+        return;
+    finished = true;
+    document.body.innerText = summary + "\n" + result;
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+addEventListener("message", (event) => {
+    results.push(event.origin);
+    if (results.length < arms.length)
+        return;
+    for (const arm of arms) {
+        if (!results.includes(arm.to)) {
+            finish("FAIL: no load committed for " + arm.to + " (" + arm.name + "). Got " + JSON.stringify(results) + ".");
+            return;
+        }
+    }
+    finish("PASS");
+});
+
+for (const arm of arms) {
+    const frame = document.createElement("iframe");
+    frame.src = arm.from + "/resources/redirect.py?url=" + arm.to + "/site-isolation/resources/report-origin-to-parent.html";
+    document.body.appendChild(frame);
+}
+
+setTimeout(() => finish("FAIL: timed out. Got " + JSON.stringify(results) + "."), 15000);
+</script>
+</body>
+</html>
