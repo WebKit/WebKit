@@ -45,11 +45,11 @@ namespace WebCore::Style {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(PropertyCascade);
 
-PropertyCascade::PropertyCascade(const MatchResult& matchResult, IncludedProperties&& includedProperties, const HashMap<AnimatableCSSProperty, EnumSet<AnimationSource>>* animatedProperties, const StyleProperties* positionTryFallbackProperties)
+PropertyCascade::PropertyCascade(const MatchResult& matchResult, IncludedProperties&& includedProperties, const HashMap<AnimatableCSSProperty, EnumSet<AnimationSource>>* animatedProperties, WritingMode writingMode, const StyleProperties* positionTryFallbackProperties)
     : m_matchResult(matchResult)
     , m_includedProperties(WTF::move(includedProperties))
     , m_maximumOrigin(PropertyCascade::Origin::Quirk)
-    , m_animationLayer(animatedProperties ? std::optional { AnimationLayer { *animatedProperties } } : std::nullopt)
+    , m_animationLayer(animatedProperties ? std::optional { AnimationLayer { *animatedProperties, writingMode } } : std::nullopt)
 {
     ASSERT(!m_includedProperties.isEmpty());
 
@@ -97,8 +97,9 @@ PropertyCascade::PropertyCascade(const PropertyCascade& parent, RevertRuleTag)
 
 PropertyCascade::~PropertyCascade() = default;
 
-PropertyCascade::AnimationLayer::AnimationLayer(const HashMap<AnimatableCSSProperty, EnumSet<AnimationSource>>& properties)
+PropertyCascade::AnimationLayer::AnimationLayer(const HashMap<AnimatableCSSProperty, EnumSet<AnimationSource>>& properties, WritingMode writingMode)
     : properties(properties)
+    , writingMode(writingMode)
 {
     for (auto& key : properties.keys()) {
         if (std::holds_alternative<AtomString>(key)) {
@@ -366,7 +367,7 @@ bool PropertyCascade::addMatch(const MatchedProperties& matchedProperties, Origi
 
             if (m_includedProperties.types.contains(PropertyType::AfterAnimation)) {
                 if (shouldApplyAfterAnimation(current)) {
-                    m_animationLayer->overriddenProperties.add(propertyID);
+                    m_animationLayer->overriddenProperties.add(CSSProperty::resolveDirectionAwareProperty(propertyID, m_animationLayer->writingMode));
                     return true;
                 }
                 return false;
@@ -404,10 +405,16 @@ bool PropertyCascade::shouldApplyAfterAnimation(const StyleProperties::PropertyR
 {
     ASSERT(m_animationLayer);
 
-    auto id = property.id();
     RefPtr customProperty = dynamicDowncast<CSSCustomPropertyValue>(*property.value());
 
-    auto animationSource = m_animationLayer->properties.getOptional(customProperty ? AnimatableCSSProperty { customProperty->name() } : id);
+    auto animatedProperty = [&] -> AnimatableCSSProperty {
+        if (customProperty)
+            return customProperty->name();
+        // Animations are keyed by physical property.
+        return CSSProperty::resolveDirectionAwareProperty(property.id(), m_animationLayer->writingMode);
+    }();
+
+    auto animationSource = m_animationLayer->properties.getOptional(animatedProperty);
     if (animationSource) {
         // "Important declarations from all origins take precedence over animations."
         // https://drafts.csswg.org/css-cascade-5/#importance
