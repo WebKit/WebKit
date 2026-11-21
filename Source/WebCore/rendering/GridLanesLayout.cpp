@@ -53,15 +53,17 @@ static std::optional<size_t> firstSkippedSpaceWithRoom(const Vector<GridLanesLay
     return std::nullopt;
 }
 
-// The highest margin box start at or below candidateMarginBoxStart where the track has a skipped space with room for the item.
-static std::optional<LayoutUnit> highestPositionWithRoomInTrack(const Vector<GridLanesLayout::SkippedSpace>& skippedSpacesWithinTrack, LayoutUnit candidateMarginBoxStart, LayoutUnit spaceNeeded)
+// The highest margin box start at or below candidateMarginBoxStart where the track has room for the item, in a skipped space or at or below its running position.
+static LayoutUnit highestPositionWithRoomInTrack(const Vector<GridLanesLayout::SkippedSpace>& skippedSpacesWithinTrack, LayoutUnit runningPosition, LayoutUnit candidateMarginBoxStart, LayoutUnit spaceNeeded)
 {
+    if (candidateMarginBoxStart >= runningPosition)
+        return candidateMarginBoxStart;
     for (auto skippedSpace : skippedSpacesWithinTrack) {
         auto marginBoxStart = std::max(candidateMarginBoxStart, skippedSpace.start);
         if (marginBoxStart + spaceNeeded <= skippedSpace.end)
             return marginBoxStart;
     }
-    return std::nullopt;
+    return runningPosition;
 }
 
 // "If there are multiple valid spaces within the tie threshold of the highest space, place it in the start-most of them."
@@ -310,6 +312,8 @@ GridLanesLayout::ItemPlacement GridLanesLayout::placeItemSparsely(const GridArea
 GridLanesLayout::ItemPlacement GridLanesLayout::placeItemDensely(SkippedSpaces& skippedSpaces, const Vector<UniqueRef<GridTrack>>& gridAxisTracks, const GridArea& normalPlacementArea, LayoutUnit marginBoxSize, IsAutoPlacedInGridAxis isAutoPlacedInGridAxis, ResolvedFitTolerance fitTolerance)
 {
     // "Rewind the auto-placement cursor and the running position to their values before this item's placement."
+    // FIXME: An item can go at or below a track's running position, where rewinding would let later items overlap it, so
+    // fillBelowRunningPosition() moves that running position past the item. https://github.com/w3c/csswg-drafts/issues/14919
     if (auto placement = placeIntoSkippedSpace(skippedSpaces, gridAxisTracks, normalPlacementArea, marginBoxSize, isAutoPlacedInGridAxis, fitTolerance))
         return *placement;
 
@@ -332,8 +336,12 @@ std::optional<GridLanesLayout::ItemPlacement> GridLanesLayout::placeIntoSkippedS
         return std::nullopt;
 
     auto marginBoxStart = *positions[*startLine];
-    for (auto track = *startLine; track < *startLine + trackCount; ++track)
-        fillSkippedSpace(borrow(skippedSpaces)[track], marginBoxStart, spaceNeeded);
+    for (auto track = *startLine; track < *startLine + trackCount; ++track) {
+        if (marginBoxStart >= m_runningPositions[track])
+            fillBelowRunningPosition(skippedSpaces, track, marginBoxStart, marginBoxSize);
+        else
+            fillSkippedSpace(borrow(skippedSpaces)[track], marginBoxStart, spaceNeeded);
+    }
     return ItemPlacement {
         gridAreaFromGridAxisSpan(GridSpan::translatedDefiniteGridSpan(*startLine, *startLine + trackCount)),
         { marginBoxStart, marginBoxStart + marginBoxSize }
@@ -362,26 +370,35 @@ Vector<std::optional<LayoutUnit>> GridLanesLayout::skippedSpacePositions(const S
     return positions;
 }
 
-// The highest position above the item's normal placement where each of the tracks has a skipped space with room for the item.
-// Each track moves the item's margin box start down to where it next has room, until all of them have room at the same margin box start.
-// FIXME: A track also has room at or below its running position, which this doesn't use yet.
+// The highest position above the item's normal placement where each of the tracks has room for the item, in a skipped space or at
+// or below the track's running position, with at least one of them in a skipped space. Each track moves the item's margin box start
+// down to where it next has room, until all of them have room at the same margin box start.
 std::optional<LayoutUnit> GridLanesLayout::highestPositionWithRoom(const SkippedSpaces& skippedSpaces, const GridSpan& tracks, LayoutUnit normalPlacementPosition, LayoutUnit spaceNeeded) const
 {
+    // At or below the running positions of all the tracks, the item would fill no skipped space.
+    auto marginBoxStartLimit = std::min(normalPlacementPosition, maxRunningPositionForSpan(tracks.startLine(), tracks.integerSpan()));
     LayoutUnit marginBoxStart;
     bool hasRoomInEveryTrack = false;
-    while (!hasRoomInEveryTrack && marginBoxStart < normalPlacementPosition) {
+    while (!hasRoomInEveryTrack && marginBoxStart < marginBoxStartLimit) {
         hasRoomInEveryTrack = true;
         for (auto track : tracks) {
-            auto trackMarginBoxStart = highestPositionWithRoomInTrack(skippedSpaces[track], marginBoxStart, spaceNeeded);
-            if (!trackMarginBoxStart)
-                return std::nullopt;
-            hasRoomInEveryTrack = hasRoomInEveryTrack && *trackMarginBoxStart == marginBoxStart;
-            marginBoxStart = *trackMarginBoxStart;
+            auto trackMarginBoxStart = highestPositionWithRoomInTrack(skippedSpaces[track], m_runningPositions[track], marginBoxStart, spaceNeeded);
+            hasRoomInEveryTrack = hasRoomInEveryTrack && trackMarginBoxStart == marginBoxStart;
+            marginBoxStart = trackMarginBoxStart;
         }
     }
     if (!hasRoomInEveryTrack)
         return std::nullopt;
     return marginBoxStart;
+}
+
+// The item goes at or below the track's running position. The space between the running position and the item becomes a skipped space.
+void GridLanesLayout::fillBelowRunningPosition(SkippedSpaces& skippedSpaces, unsigned track, LayoutUnit marginBoxStart, LayoutUnit marginBoxSize)
+{
+    LayoutUnit runningPosition = m_runningPositions[track];
+    if (runningPosition < marginBoxStart)
+        borrow(skippedSpaces)[track].append({ runningPosition, marginBoxStart });
+    m_runningPositions[track] = marginBoxStart + std::max(0_lu, marginBoxSize) + m_stackingAxisGridGap;
 }
 
 // A spanning item skips the space above itself in each of its tracks whose running position is above the item.

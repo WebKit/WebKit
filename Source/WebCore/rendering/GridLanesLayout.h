@@ -117,6 +117,7 @@ private:
     std::optional<ItemPlacement> placeIntoSkippedSpace(SkippedSpaces&, const Vector<UniqueRef<GridTrack>>& gridAxisTracks, const GridArea& normalPlacementArea, LayoutUnit marginBoxSize, IsAutoPlacedInGridAxis, ResolvedFitTolerance);
     Vector<std::optional<LayoutUnit>> skippedSpacePositions(const SkippedSpaces&, const Vector<UniqueRef<GridTrack>>& gridAxisTracks, const GridSpan& normalPlacementTracks, LayoutUnit spaceNeeded, IsAutoPlacedInGridAxis) const;
     std::optional<LayoutUnit> highestPositionWithRoom(const SkippedSpaces&, const GridSpan& tracks, LayoutUnit normalPlacementPosition, LayoutUnit spaceNeeded) const;
+    void fillBelowRunningPosition(SkippedSpaces&, unsigned track, LayoutUnit marginBoxStart, LayoutUnit marginBoxSize);
     void recordSkippedSpaces(SkippedSpaces&, const GridSpan&) const;
     NODELETE LayoutUnit maxRunningPositionForSpan(unsigned startLine, unsigned spanLength) const;
     bool tracksAcceptAutoPlacedItem(unsigned startLine, unsigned trackCount) const;
