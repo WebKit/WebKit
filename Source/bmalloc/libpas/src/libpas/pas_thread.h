@@ -27,44 +27,74 @@
 
 #include "pas_config.h"
 #include "pas_platform.h"
+#include <stddef.h>
 
 #if !PAS_OS(WINDOWS)
-#include <pthread.h>
-#else
 
-/* Implement the subset of pthread that libpas requires to run on Windows */
+#include <pthread.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef pthread_t pas_thread_t;
+typedef pthread_once_t pas_thread_once_t;
+#define PAS_THREAD_ONCE_INIT PTHREAD_ONCE_INIT
+
+typedef void* (*pas_thread_entry_point)(void*);
+#define PAS_THREAD_RETURN_TYPE void*
+#define PAS_THREAD_RETURN_VALUE NULL
+
+static inline int pas_thread_create(pas_thread_t* thread, pas_thread_entry_point start_routine, void* arg)
+{
+    return pthread_create(thread, NULL, start_routine, arg);
+}
+
+static inline int pas_thread_detach(pas_thread_t thread)
+{
+    return pthread_detach(thread);
+}
+
+static inline pas_thread_t pas_thread_self(void)
+{
+    return pthread_self();
+}
+
+static inline int pas_thread_once(pas_thread_once_t* once_control, void (*init_routine)(void))
+{
+    return pthread_once(once_control, init_routine);
+}
+
+#ifdef __cplusplus
+}
+#endif
+
+#else /* PAS_OS(WINDOWS) */
 
 /* pas_utils.h includes this header before it defines the PAS_ macros, so the __PAS_ spellings from
    the prefix are the only ones available here. */
 #include "pas_utils_prefix.h"
 
 #include <process.h>
+#include <stdint.h>
 #include <time.h>
 #include <windows.h>
 
-/* Threads */
-
-#define pthread_t uintptr_t
-
-typedef INIT_ONCE pthread_once_t;
-#define PTHREAD_ONCE_INIT INIT_ONCE_STATIC_INIT
-
-struct pthread_attr_t_internal { };
-typedef struct pthread_attr_t_internal * pthread_attr_t;
-
-struct pas_thread_t_internal { };
-typedef struct pas_thread_t_internal pas_thread_t;
-
 __PAS_BEGIN_EXTERN_C;
 
-__PAS_API int pthread_create(pthread_t *thread, const pthread_attr_t *attr, unsigned (*start_routine)(void*), void *arg);
-__PAS_API int pthread_detach(pthread_t thread);
+typedef uintptr_t pas_thread_t;
+typedef INIT_ONCE pas_thread_once_t;
+#define PAS_THREAD_ONCE_INIT INIT_ONCE_STATIC_INIT
 
-__PAS_API int pthread_getname_np(pthread_t thread, const char *name, size_t len);
-__PAS_API pthread_t pthread_self(void);
-__PAS_API int sched_yield();
+typedef unsigned (*pas_thread_entry_point)(void*);
+#define PAS_THREAD_RETURN_TYPE unsigned
+#define PAS_THREAD_RETURN_VALUE 0
 
-__PAS_API int pthread_once(pthread_once_t *once_control, void (*init_routine)(void));
+__PAS_API int pas_thread_create(pas_thread_t* thread, pas_thread_entry_point start_routine, void* arg);
+__PAS_API int pas_thread_detach(pas_thread_t thread);
+__PAS_API int pas_thread_getname(pas_thread_t thread, char* name, size_t len);
+__PAS_API pas_thread_t pas_thread_self(void);
+__PAS_API int pas_thread_once(pas_thread_once_t* once_control, void (*init_routine)(void));
 
 __PAS_END_EXTERN_C;
 

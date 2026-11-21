@@ -39,6 +39,7 @@
 #include "pas_immortal_heap.h"
 #include "pas_large_expendable_memory.h"
 #include "pas_lock.h"
+#include "pas_monotonic_time.h"
 #include "pas_mte.h"
 #include "pas_page_sharing_pool.h"
 #include "pas_status_reporter.h"
@@ -127,26 +128,26 @@ static pas_scavenger_data* ensure_data_instance(pas_lock_hold_mode heap_lock_hol
 
 static double get_time_in_milliseconds(void)
 {
-    return pas_condition_get_time_in_nanoseconds() / 1000000.;
+    return pas_get_current_monotonic_time_nanoseconds() / 1000000.;
 }
 
 static bool timed_wait(pas_condition* cond, pas_lock* lock,
                        double absolute_timeout_in_milliseconds)
 {
-    double absolute_timeout_in_nanoseconds;
+    double relative_timeout_in_nanoseconds;
     bool result;
 
-    absolute_timeout_in_nanoseconds = absolute_timeout_in_milliseconds * 1000000.;
+    relative_timeout_in_nanoseconds = (absolute_timeout_in_milliseconds - get_time_in_milliseconds()) * 1000000.;
 
     if (verbose) {
         pas_log("Doing timed wait with target wake up at %.2lf.\n",
                absolute_timeout_in_milliseconds);
     }
-    result = pas_condition_timed_wait_until(
+    result = pas_condition_timed_wait_for(
         cond, lock,
-        !(absolute_timeout_in_nanoseconds > 0.) ? 0
-        : absolute_timeout_in_nanoseconds >= (double)UINT64_MAX ? UINT64_MAX
-        : (uint64_t)absolute_timeout_in_nanoseconds);
+        !(relative_timeout_in_nanoseconds > 0.) ? 0
+        : relative_timeout_in_nanoseconds >= (double)UINT64_MAX ? UINT64_MAX
+        : (uint64_t)relative_timeout_in_nanoseconds);
     if (verbose)
         pas_log("Woke up from timed wait at %.2lf.\n", get_time_in_milliseconds());
     return result;
@@ -162,15 +163,7 @@ static bool handle_expendable_memory(pas_expendable_memory_scavenge_kind kind)
     return should_go_again;
 }
 
-#if PAS_OS(WINDOWS)
-#define R_NULL 0
-
-unsigned scavenger_thread_main(void* arg)
-#else
-#define R_NULL NULL
-
-static void* scavenger_thread_main(void* arg)
-#endif
+static PAS_THREAD_RETURN_TYPE scavenger_thread_main(void* arg)
 {
     pas_scavenger_data* data;
     pas_scavenger_activity_callback did_start_callback;
@@ -183,7 +176,7 @@ static void* scavenger_thread_main(void* arg)
     PAS_ASSERT(pas_scavenger_current_state == pas_scavenger_state_polling);
 
     if (verbose)
-        pas_log("Scavenger is running in thread %p\n", (void*)pthread_self());
+        pas_log("Scavenger is running in thread %p\n", (void*)pas_thread_self());
 
 #if PAS_OS(DARWIN) || PAS_PLATFORM(PLAYSTATION)
 #if PAS_BMALLOC
@@ -409,12 +402,12 @@ static void* scavenger_thread_main(void* arg)
 
             if (verbose)
                 pas_log("Killing the scavenger.\n");
-            return R_NULL;
+            return PAS_THREAD_RETURN_VALUE;
         }
     }
 
     PAS_ASSERT_NOT_REACHED();
-    return R_NULL;
+    return PAS_THREAD_RETURN_VALUE;
 }
 
 bool pas_scavenger_try_install_foreign_work_callback(
@@ -501,12 +494,12 @@ void pas_scavenger_notify_eligibility_if_needed(void)
         goto done;
 
     if (pas_scavenger_current_state == pas_scavenger_state_no_thread) {
-        pthread_t thread;
+        pas_thread_t thread;
         int result;
         pas_scavenger_current_state = pas_scavenger_state_polling;
-        result = pthread_create(&thread, NULL, scavenger_thread_main, NULL);
+        result = pas_thread_create(&thread, scavenger_thread_main, NULL);
         PAS_ASSERT(!result);
-        pthread_detach(thread);
+        pas_thread_detach(thread);
     }
 
     if (pas_scavenger_current_state == pas_scavenger_state_deep_sleep) {

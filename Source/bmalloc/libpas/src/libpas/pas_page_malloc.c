@@ -142,7 +142,7 @@ bool pas_page_malloc_fault_in_without_writing(void* base, size_t size, pas_memor
  * running OS. In this case, we check once to see if we get ENOSUP, and if
  * we thereafter short-circuit to the fallback (mmap), thus avoiding the
  * extra overhead of calling into madvise(MADV_ZERO) every time. */
-static pthread_once_t madv_zero_once_control = PTHREAD_ONCE_INIT;
+static pas_thread_once_t madv_zero_once_control = PAS_THREAD_ONCE_INIT;
 static bool madv_zero_supported = false;
 #endif
 
@@ -479,7 +479,7 @@ void pas_page_malloc_zero_fill(void* base, size_t size, pas_memory_flavor flavor
     int tag = PAS_VM_TAG;
 
 #if PAS_USE_MADV_ZERO
-    pthread_once(&madv_zero_once_control, pas_page_malloc_zero_fill_latch_if_madv_zero_is_supported);
+    pas_thread_once(&madv_zero_once_control, pas_page_malloc_zero_fill_latch_if_madv_zero_is_supported);
     if (madv_zero_supported) {
         int rc = madvise(base, size, MADV_ZERO);
         if (rc != -1)

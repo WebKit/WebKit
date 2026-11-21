@@ -48,7 +48,7 @@ namespace WTF {
 enum NoLockingNecessaryTag { NoLockingNecessary };
 
 class WTF_CAPABILITY_LOCK WordLock;
-class WTF_CAPABILITY_LOCK UnfairLock;
+class WTF_CAPABILITY_LOCK Mutex;
 class WTF_CAPABILITY_LOCK ReadWriteLock;
 class WTF_CAPABILITY_LOCK ReadLockView;
 class WTF_CAPABILITY_LOCK WriteLockView;
@@ -72,15 +72,11 @@ template<typename T> class DropLockForScope;
 using AdoptLockTag = std::adopt_lock_t;
 constexpr AdoptLockTag AdoptLock;
 
-// Locker specialization to use with Lock, WordLock, and UnfairLock that integrates with thread safety analysis.
+// Locker specialization to use with Lock, WordLock, and Mutex that integrates with thread safety analysis.
 // Non-movable simple scoped lock holder.
 // Example: Locker locker { m_lock };
 template<typename T>
-#if ENABLE(UNFAIR_LOCK)
-    requires (std::same_as<T, Lock> || std::same_as<T, WordLock> || std::same_as<T, UnfairLock> || std::same_as<T, WriteLockView>)
-#else
-    requires (std::same_as<T, Lock> || std::same_as<T, WordLock> || std::same_as<T, WriteLockView>)
-#endif
+    requires (std::same_as<T, Lock> || std::same_as<T, WordLock> || std::same_as<T, Mutex> || std::same_as<T, WriteLockView>)
 class WTF_CAPABILITY_SCOPED_LOCK Locker<T> : public AbstractLocker {
 public:
     explicit Locker(T& lock) WTF_ACQUIRES_LOCK(lock)
@@ -362,10 +358,8 @@ Locker(AdoptLockTag, Lock&) -> Locker<Lock>;
 Locker(WordLock&) -> Locker<WordLock>;
 Locker(AdoptLockTag, WordLock&) -> Locker<WordLock>;
 
-#if ENABLE(UNFAIR_LOCK)
-Locker(UnfairLock&) -> Locker<UnfairLock>;
-Locker(AdoptLockTag, UnfairLock&) -> Locker<UnfairLock>;
-#endif // ENABLE(UNFAIR_LOCK)
+Locker(Mutex&) -> Locker<Mutex>;
+Locker(AdoptLockTag, Mutex&) -> Locker<Mutex>;
 
 }
 
