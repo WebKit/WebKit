@@ -407,9 +407,11 @@ static void invalidateForBackwardPositionalRules(ContainerNode& parent, Element*
 void ChildChangeInvalidation::invalidateAfterChange()
 {
     // Children of a parsing element don't match :last-child and similar, and are invalidated when parsing finishes.
-    // Shadow roots don't have this hold-back, so the parser's insertions into them need invalidating as they happen.
+    // Shadow roots don't have this hold-back, so the parser's insertions into them need invalidating as they happen,
+    // and a <template for> patch inserts into an element that has already finished parsing, so its sibling checks
+    // run per change too.
     // FIXME: Hold back declarative shadow roots too while the parser fills them. https://bugs.webkit.org/show_bug.cgi?id=335353
-    if (m_childChange.source == ContainerNode::ChildChange::Source::Parser && is<Element>(parent()))
+    if (auto* parentElement = dynamicDowncast<Element>(parent()); parentElement && m_childChange.source == ContainerNode::ChildChange::Source::Parser && !parentElement->isFinishedParsingChildren())
         return;
 
     checkForSiblingStyleChanges();

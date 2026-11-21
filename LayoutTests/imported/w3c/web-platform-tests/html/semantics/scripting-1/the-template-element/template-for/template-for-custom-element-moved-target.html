@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>HTML partial updates - custom element in a patch target moved to another document</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/parsing.html#create-an-element-for-the-token">
+<link rel="help" href="https://github.com/whatwg/html/issues/13319">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+  <script>
+    test((t) => {
+      const parserIframe = document.createElement("iframe");
+      const targetIframe = document.createElement("iframe");
+      document.body.append(parserIframe, targetIframe);
+      t.add_cleanup(() => {
+        parserIframe.remove();
+        targetIframe.remove();
+      });
+
+      const parserDoc = parserIframe.contentDocument;
+      const targetDoc = targetIframe.contentDocument;
+
+      const events = [];
+      let parserWriteError = null;
+      let targetWriteError = null;
+
+      class MovedCustomElement extends targetIframe.contentWindow.HTMLElement {
+        static get observedAttributes() { return ["data-x"]; }
+        constructor() {
+          super();
+          events.push("constructor");
+          try {
+            parserDoc.write("bad");
+          } catch (e) {
+            parserWriteError = e.name;
+          }
+          try {
+            targetDoc.write("bad");
+          } catch (e) {
+            targetWriteError = e.name;
+          }
+        }
+        attributeChangedCallback(name, oldVal, newVal) {
+          events.push(`attr:${name}=${newVal}`);
+        }
+        connectedCallback() {
+          events.push("connected");
+        }
+      }
+      targetIframe.contentWindow.customElements.define("moved-ce", MovedCustomElement);
+
+      parserDoc.open();
+      parserDoc.write(`<div id="target"><?marker name="m"></div>`);
+      const target = parserDoc.getElementById("target");
+      parserIframe.contentWindow.moveTarget = () => {
+        targetDoc.body.appendChild(target);
+      };
+
+      parserDoc.write(`<template for="m"><script>parent.frames[0] && window.moveTarget();<\/script><moved-ce data-x="1"></moved-ce></template>`);
+      parserDoc.close();
+
+      const el = target.querySelector("moved-ce");
+      assert_not_equals(el, null);
+      assert_true(el instanceof MovedCustomElement, "element should be constructed as MovedCustomElement, not HTMLUnknownElement");
+      assert_equals(el.ownerDocument, targetDoc);
+      assert_array_equals(events, ["constructor", "attr:data-x=1", "connected"]);
+      assert_equals(parserWriteError, "InvalidStateError", "document.write on parser document must throw");
+      assert_equals(targetWriteError, "InvalidStateError", "document.write on target document must throw");
+    }, "Custom element in a moved patch target is constructed in target's document and guards both documents");
+  </script>
+</body>
