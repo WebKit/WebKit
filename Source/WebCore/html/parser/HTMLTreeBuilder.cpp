@@ -70,8 +70,9 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTreeBuilder);
 using namespace ElementNames;
 using namespace HTMLNames;
 
-CustomElementConstructionData::CustomElementConstructionData(Ref<JSCustomElementInterface>&& customElementInterface, Ref<CustomElementRegistry>&& registry, const AtomString& name, Vector<Attribute>&& attributes)
-    : elementInterface(WTF::move(customElementInterface))
+CustomElementConstructionData::CustomElementConstructionData(Ref<Document>&& document, Ref<JSCustomElementInterface>&& customElementInterface, Ref<CustomElementRegistry>&& registry, const AtomString& name, Vector<Attribute>&& attributes)
+    : document(WTF::move(document))
+    , elementInterface(WTF::move(customElementInterface))
     , registry(WTF::move(registry))
     , name(name)
     , attributes(WTF::move(attributes))
@@ -1013,7 +1014,7 @@ void HTMLTreeBuilder::didCreateCustomOrFallbackElement(Ref<Element>&& element, C
 void HTMLTreeBuilder::processTemplateStartTag(AtomHTMLToken&& token)
 {
     m_tree.activeFormattingElements().appendMarker();
-    m_tree.insertHTMLTemplateElement(WTF::move(token));
+    m_tree.insertHTMLTemplateElement(WTF::move(token), m_fragmentContext.fragment() ? &m_fragmentContext.contextElement() : nullptr);
     m_framesetOk = false;
     m_templateInsertionModes.append(InsertionMode::TemplateContents);
     m_insertionMode = InsertionMode::TemplateContents;

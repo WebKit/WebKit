@@ -2407,16 +2407,17 @@ void Node::moveNodeToNewDocumentFastCase(Document& oldDocument, Document& newDoc
 
     adoptCustomElementRegistry(*this, scopedRegistryOfOldTreeScope, newDocument);
 
-    auto* element = dynamicDowncast<Element>(*this);
-    if (!element)
-        return;
+    if (auto* element = dynamicDowncast<Element>(*this)) {
+        if (!hasTypeFlag(TypeFlag::HasDidMoveToNewDocument) && !hasEventTargetFlag(EventTargetFlag::HasLangAttr) && !hasEventTargetFlag(EventTargetFlag::HasXMLLangAttr)
+            && !isDefinedCustomElement() && !isCustomElementUpgradeCandidate()
+            && (oldDocument.inQuirksMode() == newDocument.inQuirksMode() || !element->idOrClassMayNeedCaseFoldingUpdate()))
+            return;
 
-    if (!hasTypeFlag(TypeFlag::HasDidMoveToNewDocument) && !hasEventTargetFlag(EventTargetFlag::HasLangAttr) && !hasEventTargetFlag(EventTargetFlag::HasXMLLangAttr)
-        && !isDefinedCustomElement() && !isCustomElementUpgradeCandidate()
-        && (oldDocument.inQuirksMode() == newDocument.inQuirksMode() || !element->idOrClassMayNeedCaseFoldingUpdate()))
-        return;
-
-    element->didMoveToNewDocument(oldDocument, newDocument);
+        element->didMoveToNewDocument(oldDocument, newDocument);
+    } else if (hasTypeFlag(TypeFlag::HasDidMoveToNewDocument)) {
+        if (auto* instruction = dynamicDowncast<ProcessingInstruction>(*this))
+            instruction->didMoveToNewDocument(oldDocument, newDocument);
+    }
 }
 
 void Node::moveNodeToNewDocumentSlowCase(Document& oldDocument, Document& newDocument, CustomElementRegistry* scopedRegistryOfOldTreeScope)
@@ -2545,6 +2546,8 @@ void Node::moveNodeToNewDocumentSlowCase(Document& oldDocument, Document& newDoc
 
     if (auto* element = dynamicDowncast<Element>(*this))
         element->didMoveToNewDocument(oldDocument, newDocument);
+    else if (auto* instruction = dynamicDowncast<ProcessingInstruction>(*this))
+        instruction->didMoveToNewDocument(oldDocument, newDocument);
 }
 
 bool isTouchRelatedEventType(const EventTypeInfo& eventType, const EventTarget& target)

@@ -1,0 +1,4 @@
+
+PASS Unclosed <template for='missing'> in a removed iframe does not leak its Document
+PASS Open patching <template for> in a frameless document does not leak its Document
+

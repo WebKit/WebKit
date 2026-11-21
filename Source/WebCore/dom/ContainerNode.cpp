@@ -432,6 +432,8 @@ static ALWAYS_INLINE void executeNodeInsertionWithScriptAssertion(ContainerNode&
 
     // FIXME: Move childrenChanged into ScriptDisallowedScope block.
     containerNode.childrenChanged(childChange);
+    if (source == ContainerNode::ChildChange::Source::Parser && beforeChild)
+        protect(containerNode.document())->updateRangesAfterChildrenChanged(containerNode);
 
     ASSERT(ScriptDisallowedScope::InMainThread::isEventDispatchAllowedInSubtree(child));
     for (auto& target : postInsertionNotificationTargets)
