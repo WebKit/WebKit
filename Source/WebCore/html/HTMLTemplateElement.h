@@ -35,7 +35,9 @@
 
 namespace WebCore {
 
+class ContainerNode;
 class DocumentFragment;
+class ProcessingInstruction;
 class TemplateContentDocumentFragment;
 
 class HTMLTemplateElement final : public HTMLElement {
@@ -46,8 +48,15 @@ public:
     virtual ~HTMLTemplateElement();
 
     DocumentFragment& fragmentForInsertion() const;
+    ContainerNode& insertionTarget() const;
+    NODELETE Node* insertionNextChild() const;
     DocumentFragment& content() const;
     NODELETE DocumentFragment* contentIfAvailable() const LIFETIME_BOUND;
+
+    bool prepareContentPatching(ContainerNode&, Document& parserDocument, const Element* fragmentContextElement = nullptr, const ContainerNode* fragmentRoot = nullptr);
+
+    // https://html.spec.whatwg.org/multipage/scripting.html#template-content-namespace
+    const AtomString& contentNamespace() const { return m_contentNamespace; }
 
     const AtomString& shadowRootMode() const;
     const AtomString& shadowRootSlotAssignment() const;
@@ -62,9 +71,15 @@ private:
     Ref<Node> cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const final;
     SerializedNode serializeNode(CloningOperation) const final;
     void didMoveToNewDocument(Document& oldDocument, Document& newDocument) final;
+    void finishParsingChildren() final;
 
     const RefPtr<TemplateContentDocumentFragment> m_content;
+    AtomString m_contentNamespace;
     WeakPtr<ShadowRoot, WeakPtrImplWithEventTargetData> m_declarativeShadowRoot;
+    RefPtr<ContainerNode> m_insertionTarget;
+    RefPtr<ProcessingInstruction> m_insertionStartMarker;
+    RefPtr<ProcessingInstruction> m_insertionEndMarker;
+    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_patchParserDocument;
 };
 
 } // namespace WebCore

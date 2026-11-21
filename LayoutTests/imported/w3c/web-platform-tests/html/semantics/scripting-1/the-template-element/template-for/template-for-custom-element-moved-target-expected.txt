@@ -1,0 +1,3 @@
+
+PASS Custom element in a moved patch target is constructed in target's document and guards both documents
+

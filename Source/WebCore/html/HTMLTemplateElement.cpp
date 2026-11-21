@@ -37,13 +37,18 @@
 #include "ElementInlines.h"
 #include "ElementRareData.h"
 #include "HTMLNames.h"
+#include "MathMLNames.h"
+#include "NodeName.h"
 #include "NodeTraversal.h"
+#include "ProcessingInstruction.h"
+#include "SVGNames.h"
 #include "SerializedNode.h"
 #include "ShadowRoot.h"
 #include "ShadowRootInit.h"
 #include "ShadowRootMode.h"
 #include "SlotAssignmentMode.h"
 #include "TemplateContentDocumentFragment.h"
+#include "ThrowOnDynamicMarkupInsertionCountIncrementer.h"
 #include "markup.h"
 #include <wtf/TZoneMallocInlines.h>
 
@@ -55,6 +60,7 @@ using namespace HTMLNames;
 
 inline HTMLTemplateElement::HTMLTemplateElement(const QualifiedName& tagName, Document& document)
     : HTMLElement(tagName, document, TypeFlag::HasDidMoveToNewDocument)
+    , m_contentNamespace(xhtmlNamespaceURI)
 {
 }
 
@@ -79,6 +85,124 @@ DocumentFragment& HTMLTemplateElement::fragmentForInsertion() const
     if (m_declarativeShadowRoot)
         return *m_declarativeShadowRoot;
     return content();
+}
+
+ContainerNode& HTMLTemplateElement::insertionTarget() const
+{
+    if (m_insertionTarget)
+        return *m_insertionTarget;
+    return fragmentForInsertion();
+}
+
+Node* HTMLTemplateElement::insertionNextChild() const
+{
+    if (m_insertionEndMarker && m_insertionEndMarker->parentNode() == m_insertionTarget)
+        return m_insertionEndMarker.get();
+    return nullptr;
+}
+
+// https://html.spec.whatwg.org/multipage/parsing.html#resolve-a-parser-context-namespace
+// Returns null for the disallowed patch targets: MathML annotation-xml elements and
+// MathML text integration points.
+static const AtomString* resolvePatchTargetNamespace(ContainerNode& target, const Element* fragmentContextElement, const ContainerNode* fragmentRoot)
+{
+    RefPtr<const Element> element;
+    if (auto* content = dynamicDowncast<TemplateContentDocumentFragment>(target))
+        element = content->host();
+    else if (auto* shadowRoot = dynamicDowncast<ShadowRoot>(target))
+        element = shadowRoot->host();
+    else if (&target == fragmentRoot)
+        element = fragmentContextElement;
+    else
+        element = dynamicDowncast<Element>(target);
+
+    if (!element)
+        return &xhtmlNamespaceURI.get();
+    if (auto* templateElement = dynamicDowncast<HTMLTemplateElement>(*element))
+        return &templateElement->contentNamespace();
+    switch (element->elementName()) {
+    case ElementName::MathML_annotation_xml:
+    case ElementName::MathML_mi:
+    case ElementName::MathML_mo:
+    case ElementName::MathML_mn:
+    case ElementName::MathML_ms:
+    case ElementName::MathML_mtext:
+        return nullptr;
+    case ElementName::SVG_foreignObject:
+    case ElementName::SVG_desc:
+    case ElementName::SVG_title:
+        return &xhtmlNamespaceURI.get();
+    default:
+        break;
+    }
+    if (element->namespaceURI() == SVGNames::svgNamespaceURI)
+        return &SVGNames::svgNamespaceURI.get();
+    if (element->namespaceURI() == MathMLNames::mathmlNamespaceURI)
+        return &MathMLNames::mathmlNamespaceURI.get();
+    return &xhtmlNamespaceURI.get();
+}
+
+bool HTMLTemplateElement::prepareContentPatching(ContainerNode& scope, Document& parserDocument, const Element* fragmentContextElement, const ContainerNode* fragmentRoot)
+{
+    auto markerName = attributeWithoutSynchronization(forAttr);
+    if (markerName.isEmpty())
+        return false;
+
+    RefPtr instruction = protect(scope.document())->firstPatchMarkerInScope(markerName, scope);
+    if (!instruction)
+        return false;
+
+    RefPtr parent = instruction->parentNode();
+    ASSERT(parent);
+    auto* targetNamespace = resolvePatchTargetNamespace(*parent, fragmentContextElement, fragmentRoot);
+    if (!targetNamespace)
+        return false;
+    m_contentNamespace = *targetNamespace;
+
+    m_patchParserDocument = parserDocument;
+
+    if (instruction->target() == "marker"_s) {
+        m_insertionTarget = WTF::move(parent);
+        m_insertionStartMarker = instruction;
+        m_insertionEndMarker = instruction;
+        return true;
+    }
+
+    unsigned nestingLevel = 0;
+    Vector<Ref<Node>> nodesToRemove;
+    RefPtr<ProcessingInstruction> endMarker;
+    for (RefPtr sibling = instruction->nextSibling(); sibling; sibling = sibling->nextSibling()) {
+        if (RefPtr siblingInstruction = dynamicDowncast<ProcessingInstruction>(*sibling)) {
+            if (siblingInstruction->target() == "start"_s)
+                ++nestingLevel;
+            else if (siblingInstruction->target() == "end"_s) {
+                if (!nestingLevel) {
+                    endMarker = WTF::move(siblingInstruction);
+                    break;
+                }
+                --nestingLevel;
+            }
+        }
+        nodesToRemove.append(*sibling);
+    }
+
+    m_insertionTarget = WTF::move(parent);
+    m_insertionStartMarker = WTF::move(instruction);
+    m_insertionEndMarker = WTF::move(endMarker);
+
+    {
+        // These removals fire pagehide and mutation event handlers, which must not
+        // re-enter the tree builder via document.write(). Script can move the scope
+        // into another document mid-parse, so the parser's document needs the guard
+        // in addition to the scope's.
+        ThrowOnDynamicMarkupInsertionCountIncrementer parserGuard(parserDocument);
+        std::optional<ThrowOnDynamicMarkupInsertionCountIncrementer> scopeGuard;
+        if (&scope.document() != &parserDocument)
+            scopeGuard.emplace(protect(scope.document()));
+        for (Ref nodeToRemove : nodesToRemove)
+            nodeToRemove->remove();
+    }
+    return true;
 }
 
 DocumentFragment& HTMLTemplateElement::content() const
@@ -112,6 +236,33 @@ const AtomString& HTMLTemplateElement::shadowRootSlotAssignment() const
 void HTMLTemplateElement::setDeclarativeShadowRoot(ShadowRoot& shadowRoot)
 {
     m_declarativeShadowRoot = shadowRoot;
+}
+
+void HTMLTemplateElement::finishParsingChildren()
+{
+    HTMLElement::finishParsingChildren();
+
+    RefPtr insertionTarget = std::exchange(m_insertionTarget, nullptr);
+    RefPtr startMarker = std::exchange(m_insertionStartMarker, nullptr);
+    RefPtr endMarker = std::exchange(m_insertionEndMarker, nullptr);
+    RefPtr parserDocument = std::exchange(m_patchParserDocument, nullptr);
+    if (!insertionTarget || !startMarker)
+        return;
+
+    // A processing instruction has no subframes, so remove() is safe here;
+    // parserRemoveChild() would disconnect every subframe under the parent,
+    // including iframes in the patched content.
+    {
+        std::optional<ThrowOnDynamicMarkupInsertionCountIncrementer> parserGuard;
+        if (parserDocument)
+            parserGuard.emplace(*parserDocument);
+        std::optional<ThrowOnDynamicMarkupInsertionCountIncrementer> targetGuard;
+        if (&insertionTarget->document() != parserDocument.get())
+            targetGuard.emplace(protect(insertionTarget->document()));
+        startMarker->remove();
+        if (endMarker && endMarker != startMarker)
+            endMarker->remove();
+    }
 }
 
 Ref<Node> HTMLTemplateElement::cloneNodeInternal(Document& document, CloningOperation type, CustomElementRegistry* registry) const

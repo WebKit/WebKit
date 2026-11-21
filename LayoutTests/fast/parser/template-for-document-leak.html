@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>HTML partial updates - unclosed &lt;template for&gt; does not leak Document</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../../resources/gc.js"></script>
+<body>
+  <script>
+    promise_test(async () => {
+      assert_true(!!window.internals, "Requires internals.isDocumentAlive");
+
+      const ids = [];
+      for (let i = 0; i < 3; ++i) {
+        const iframe = document.createElement("iframe");
+        document.body.appendChild(iframe);
+        const doc = iframe.contentDocument;
+        ids.push(internals.documentIdentifier(doc));
+        doc.open();
+        doc.write('<template for="missing">X');
+        iframe.remove();
+      }
+
+      await new Promise((r) => setTimeout(r, 0));
+      gc();
+      await new Promise((r) => setTimeout(r, 0));
+      gc();
+
+      for (const id of ids)
+        assert_false(internals.isDocumentAlive(id), "iframe document with unclosed <template for=missing> should be collected");
+    }, "Unclosed <template for='missing'> in a removed iframe does not leak its Document");
+
+    promise_test(async () => {
+      assert_true(!!window.internals, "Requires internals.isDocumentAlive");
+
+      const ids = [];
+      for (let i = 0; i < 3; ++i) {
+        let doc = document.implementation.createHTMLDocument();
+        ids.push(internals.documentIdentifier(doc));
+        doc.open();
+        doc.write('<div id="t"><?marker name="m"></div><template for="m">X');
+        doc = null;
+      }
+
+      await new Promise((r) => setTimeout(r, 0));
+      gc();
+      await new Promise((r) => setTimeout(r, 0));
+      gc();
+
+      for (const id of ids)
+        assert_false(internals.isDocumentAlive(id), "frameless document with open patching <template for> should be collected");
+    }, "Open patching <template for> in a frameless document does not leak its Document");
+  </script>
+</body>
