@@ -26,8 +26,10 @@
 #pragma once
 
 #include "GridTypeAliases.h"
+#include "LayoutUnit.h"
 #include "StyleSelfAlignmentData.h"
 #include <optional>
+#include <wtf/Variant.h>
 #include <wtf/Vector.h>
 
 namespace WebCore {
@@ -49,6 +51,23 @@ inline StyleSelfAlignmentData fallbackAlignment(const StyleSelfAlignmentData& ba
     ASSERT(isBaselineSelfAlignment(baselineAlignment));
     return { baselineAlignment.position() == ItemPosition::Baseline ? ItemPosition::SelfStart : ItemPosition::SelfEnd, OverflowAlignment::Safe };
 }
+
+struct GridItemBaseline {
+    // https://drafts.csswg.org/css-align-3/#synthesize-baseline
+    enum class SynthesizedEdge : uint8_t { Start, End, Center };
+
+    static GridItemBaseline blockAxis(std::optional<LayoutUnit> baselineFromBorderBoxStart);
+
+    // The offset of the baseline from the border-box start edge of a border box of the given size.
+    LayoutUnit resolve(LayoutUnit borderBoxSize) const;
+
+    Variant<LayoutUnit, SynthesizedEdge> value;
+};
+
+struct GridItemBaselines {
+    GridItemBaseline first;
+    GridItemBaseline last;
+};
 
 // https://drafts.csswg.org/css-align-3/#baseline-sharing-group
 struct BaselineSharingGroup {

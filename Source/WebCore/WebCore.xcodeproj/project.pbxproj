@@ -17737,6 +17737,7 @@
 		A52460D92FF48CE4003567A5 /* BaselineAlignmentResolver.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BaselineAlignmentResolver.h; sourceTree = "<group>"; };
 		A52460DA2FF48CE4003567A5 /* BaselineAlignmentResolver.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = BaselineAlignmentResolver.cpp; sourceTree = "<group>"; };
 		A52460D62FF48CE4003567A5 /* BaselineSharingGroups.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BaselineSharingGroups.h; sourceTree = "<group>"; };
+		A52460D72FF48CE4003567A5 /* BaselineSharingGroups.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = BaselineSharingGroups.cpp; sourceTree = "<group>"; };
 		A548A1C72E83713400F42040 /* ExtraSpaceDistributor.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ExtraSpaceDistributor.h; sourceTree = "<group>"; };
 		A548A1C82E83713400F42040 /* ExtraSpaceDistributor.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ExtraSpaceDistributor.cpp; sourceTree = "<group>"; };
 		A52B348C1FA3BD79008B6246 /* ServiceWorkerDebuggable.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerDebuggable.h; sourceTree = "<group>"; };
@@ -34902,6 +34903,7 @@
 				A5AC7CAB2F4E9AC700981859 /* AxisConstraint.h */,
 				A52460DA2FF48CE4003567A5 /* BaselineAlignmentResolver.cpp */,
 				A52460D92FF48CE4003567A5 /* BaselineAlignmentResolver.h */,
+				A52460D72FF48CE4003567A5 /* BaselineSharingGroups.cpp */,
 				A52460D62FF48CE4003567A5 /* BaselineSharingGroups.h */,
 				A52460D22FF48CE4003567A5 /* ExplicitGridResolver.cpp */,
 				A52460D12FF48CE4003567A5 /* ExplicitGridResolver.h */,
