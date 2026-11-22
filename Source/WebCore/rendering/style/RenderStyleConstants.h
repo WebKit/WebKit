@@ -1092,6 +1092,11 @@ enum class DisplayVisibility : bool {
     None
 };
 
+enum class ViewTransitionScope : bool {
+    None,
+    All
+};
+
 enum class BaselineSource : uint8_t {
     Auto,
     First,
@@ -1325,6 +1330,7 @@ WTF::TextStream& operator<<(WTF::TextStream&, MathStyle);
 WTF::TextStream& operator<<(WTF::TextStream&, ContainIntrinsicSizeType);
 WTF::TextStream& operator<<(WTF::TextStream&, FieldSizing);
 WTF::TextStream& operator<<(WTF::TextStream&, DisplayVisibility);
+WTF::TextStream& operator<<(WTF::TextStream&, ViewTransitionScope);
 WTF::TextStream& operator<<(WTF::TextStream&, BaselineSource);
 WTF::TextStream& operator<<(WTF::TextStream&, OverflowContinue);
 
