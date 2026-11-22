@@ -362,8 +362,10 @@ void LegacyRenderSVGRoot::paintContents(PaintInfo& paintInfo, const LayoutPoint&
 
         if (continueRendering) {
             childPaintInfo.updateSubtreePaintRootForChildren(this);
-            for (CheckedRef child : childrenOfType<RenderElement>(*this))
-                Paint::paintSVG(child.get(), childPaintInfo, location());
+            for (CheckedRef child : childrenOfType<RenderElement>(*this)) {
+                if (!child->hasSelfPaintingLayer())
+                    Paint::paintSVG(child.get(), childPaintInfo, location());
+            }
         }
     }
 
