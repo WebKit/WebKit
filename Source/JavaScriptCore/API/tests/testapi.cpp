@@ -138,6 +138,7 @@ public:
     void promiseUnhandledRejectionFromUnhandledRejectionCallback();
     void promiseEarlyHandledRejections();
     void promiseDrainDoesNotEatExceptions();
+    void promiseResolutionLooksUpThenOnCallbackObjects();
     void topCallFrameAccess();
     void markedJSValueArrayAndGC();
     void classDefinitionWithJSSubclass();
@@ -633,6 +634,48 @@ void TestAPI::promiseDrainDoesNotEatExceptions()
     ScriptResult result = callFunction("(function() { Promise.resolve().then(() => { throw 2; }); throw 1; })");
     check(!result, "function should throw an error");
     check(JSValueIsNumber(context, result.error()) && JSValueToNumber(context, result.error(), nullptr) == 1, "exception payload should have been 1");
+}
+
+void TestAPI::promiseResolutionLooksUpThenOnCallbackObjects()
+{
+    static unsigned thenLookups;
+
+    JSClassDefinition definition = kJSClassDefinitionEmpty;
+    definition.getProperty = [](JSContextRef, JSObjectRef, JSStringRef propertyName, JSValueRef*) -> JSValueRef {
+        if (JSStringIsEqualToUTF8CString(propertyName, "then"))
+            ++thenLookups;
+        return nullptr;
+    };
+    JSClassRef jsClass = JSClassCreate(&definition);
+    JSObjectRef callbackObject = JSObjectMake(context, jsClass, nullptr);
+    JSObjectRef objectInheritingCallbackObject = JSObjectMake(context, nullptr, nullptr);
+    JSObjectSetPrototype(context, objectInheritingCallbackObject, callbackObject);
+    JSGlobalContextRef callbackGlobalContext = JSGlobalContextCreate(jsClass);
+    JSClassRelease(jsClass);
+
+    auto checkLookups = [&](JSC::JSGlobalObject* globalObject, JSObjectRef object, const char* description) {
+        JSC::VM& vm = globalObject->vm();
+        JSC::JSLockHolder locker(vm);
+        JSC::JSValue resolution = toJS(object);
+
+        thenLookups = 0;
+        auto* promise = JSC::JSPromise::create(vm, globalObject->promiseStructure());
+        promise->resolve(globalObject, vm, resolution);
+        check(thenLookups == 1, "resolving a promise should call the getProperty callback for ", description);
+
+        thenLookups = 0;
+        promise = JSC::JSPromise::create(vm, globalObject->promiseStructure());
+        promise->safeResolve(globalObject, vm, resolution);
+        check(!thenLookups, "SafePromiseResolve should not call the getProperty callback synchronously for ", description);
+        vm.drainMicrotasks();
+        check(thenLookups == 1, "SafePromiseResolve should call the getProperty callback from a microtask for ", description);
+        check(promise->status() == JSC::JSPromise::Status::Fulfilled && promise->result() == resolution, "SafePromiseResolve should fulfill when then is not callable for ", description);
+    };
+    checkLookups(context, callbackObject, "a C API object");
+    checkLookups(context, objectInheritingCallbackObject, "an object with a C API object on its prototype chain");
+    checkLookups(toJS(callbackGlobalContext), JSContextGetGlobalObject(callbackGlobalContext), "the global object of a context created with a C API class");
+
+    JSGlobalContextRelease(callbackGlobalContext);
 }
 
 void TestAPI::topCallFrameAccess()
@@ -1538,6 +1581,7 @@ int testCAPIViaCpp(const char* filter)
     RUN(promiseUnhandledRejectionFromUnhandledRejectionCallback());
     RUN(promiseDrainDoesNotEatExceptions());
     RUN(promiseEarlyHandledRejections());
+    RUN(promiseResolutionLooksUpThenOnCallbackObjects());
     RUN(markedJSValueArrayAndGC());
     RUN(classDefinitionWithJSSubclass());
     RUN(classDefinitionRetainsParentClass());

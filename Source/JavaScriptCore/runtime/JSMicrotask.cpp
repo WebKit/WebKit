@@ -1910,6 +1910,64 @@ static void runPromiseResolveThenableJobWithInternalMicrotask(JSGlobalObject* gl
     promiseResolveThenableJob(globalObject, promise, then, resolve, reject, microtaskCallCache);
 }
 
+// The job that calls deferredThen of SafePromiseResolve, which performs PerformPromiseResolution(promise, resolution, deferred).
+// https://tc39.es/proposal-thenable-curtailment/#sec-perform-promise-resolution
+static void runPromiseSafeResolveJob(JSGlobalObject* globalObject, VM& vm, InternalMicrotask, uint8_t, JSValue argument0, JSValue argument1, JSValue, MicrotaskCallCache* microtaskCallCache)
+{
+    // 1. Assert: promise has a [[PromiseState]] internal slot.
+    auto* promise = uncheckedDowncast<JSPromise>(argument0);
+    JSValue resolution = argument1;
+
+    // 2. If SameValue(resolution, promise) is true, then
+    //    a. Let selfResolutionError be a newly created TypeError object.
+    //    b. Perform RejectPromise(promise, selfResolutionError).
+    //    c. Return unused.
+    if (resolution == promise) [[unlikely]]
+        return promise->resolvePromise(globalObject, vm, resolution);
+
+    // 3. If resolution is not an Object, then
+    //    a. Perform FulfillPromise(promise, resolution).
+    //    b. Return unused.
+    // SafePromiseResolve defers only objects.
+    ASSERT(resolution.isObject());
+    auto* resolutionObject = asObject(resolution);
+
+    // Steps 4-8 for a promise whose "then" and species are the original ones, which run no user code.
+    if (auto* resolutionPromise = dynamicDowncast<JSPromise>(resolutionObject)) {
+        if (resolutionPromise->isThenFastAndNonObservable() && promiseSpeciesWatchpointIsValid(vm, resolutionPromise)) [[likely]]
+            return resolutionPromise->performPromiseThenWithInternalMicrotask(vm, InternalMicrotask::PromiseResolveWithoutHandlerJob, promise, jsUndefined());
+    }
+
+    // 4. Let then be Completion(Get(resolution, "then")).
+    JSValue then;
+    {
+        auto catchScope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
+        then = resolutionObject->get(globalObject, Identifiers::thenAtom());
+        // 5. If then is an abrupt completion, then
+        //    a. Perform RejectPromise(promise, then.[[Value]]).
+        //    b. Return unused.
+        if (catchScope.exception()) [[unlikely]] {
+            JSValue error = catchScope.exception()->value();
+            if (!catchScope.clearExceptionExceptTermination()) [[unlikely]]
+                return;
+            return promise->rejectPromise(vm, error);
+        }
+    }
+
+    // 6. Let thenAction be then.[[Value]].
+    // 7. If IsCallable(thenAction) is false, then
+    //    a. Perform FulfillPromise(promise, resolution).
+    //    b. Return unused.
+    if (!then.isCallable())
+        return promise->fulfillPromise(vm, resolution);
+
+    // 8. If thenCallTiming is deferred, then
+    //    a. Perform ! PerformPromiseResolveThenable(promise, resolution, thenAction).
+    //    b. Return unused.
+    auto [resolve, reject] = promise->createResolvingFunctions(vm, globalObject);
+    promiseResolveThenableJob(globalObject, resolution, then, resolve, reject, microtaskCallCache);
+}
+
 static void runPromiseFulfillWithoutHandlerJob(JSGlobalObject*, VM& vm, InternalMicrotask, uint8_t payload, JSValue argument0, JSValue argument1, JSValue, MicrotaskCallCache*)
 {
     auto* promise = uncheckedDowncast<JSPromise>(argument0);
