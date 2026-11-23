@@ -79,6 +79,13 @@ NODELETE bool defaultWebContentRestrictionsAskToEnabled()
 }
 #endif
 
+#if ENABLE(APPLE_PAY_DELEGATED_WEB_CHECKOUT)
+NODELETE bool defaultApplePayDelegatedWebCheckoutEnabled()
+{
+    return false;
+}
+#endif
+
 } // namespace WebKit
 
 #endif // USE(APPLE_INTERNAL_SDK) && __has_include(<WebKitAdditions/WebPreferencesDefaultValuesCocoaAdditions.mm>)
