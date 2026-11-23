@@ -553,7 +553,7 @@ void AppendPipeline::appsinkNewSample(const Track& track, GRefPtr<GstSample>&& s
     gst_segment_init(&segment, GST_FORMAT_UNDEFINED);
     gst_segment_copy_into(gst_sample_get_segment(sample.get()), &segment);
 
-    auto mediaSample = MediaSampleGStreamer::create(WTF::move(sample), track.presentationSize, track.trackId);
+    auto mediaSample = MediaSampleGStreamer::create(WTF::move(sample), track.presentationSize, track.trackId, m_appendCount);
 
     if (segment.format == GST_FORMAT_TIME && (segment.time || segment.start) && GST_BUFFER_PTS_IS_VALID(buffer)) {
         // MP4 has the concept of edit lists, where some buffer time needs to be offsetted, often very slightly,
@@ -883,6 +883,7 @@ void AppendPipeline::resetElementsForChangeType()
 
 void AppendPipeline::pushNewBuffer(GRefPtr<GstBuffer>&& buffer)
 {
+    m_appendCount++;
     GST_TRACE_OBJECT(pipeline(), "pushing data buffer %" GST_PTR_FORMAT, buffer.get());
     GstFlowReturn pushDataBufferRet = gst_app_src_push_buffer(GST_APP_SRC(m_appsrc.get()), buffer.leakRef());
     // Pushing buffers to appsrc can only fail if the appsrc is flushing, in EOS or stopped. Neither of these should

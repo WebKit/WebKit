@@ -32,9 +32,9 @@ namespace WebCore {
 
 class MediaSampleGStreamer : public MediaSample {
 public:
-    static Ref<MediaSampleGStreamer> create(GRefPtr<GstSample>&& sample, const FloatSize& presentationSize, TrackID id)
+    static Ref<MediaSampleGStreamer> create(GRefPtr<GstSample>&& sample, const FloatSize& presentationSize, TrackID id, std::optional<unsigned> appendNumber)
     {
-        return adoptRef(*new MediaSampleGStreamer(WTF::move(sample), presentationSize, id));
+        return adoptRef(*new MediaSampleGStreamer(WTF::move(sample), presentationSize, id, appendNumber));
     }
 
     static Ref<MediaSampleGStreamer> createFakeSample(GstCaps*, const MediaTime& pts, const MediaTime& dts, const MediaTime& duration, const FloatSize& presentationSize, TrackID);
@@ -57,7 +57,7 @@ public:
     const GRefPtr<GstSample>& sample() const { return m_sample; }
 
 protected:
-    MediaSampleGStreamer(GRefPtr<GstSample>&&, const FloatSize& presentationSize, TrackID);
+    MediaSampleGStreamer(GRefPtr<GstSample>&&, const FloatSize& presentationSize, TrackID, std::optional<unsigned> appendNumber);
     virtual ~MediaSampleGStreamer() = default;
 
 private:
@@ -73,6 +73,9 @@ private:
     GRefPtr<GstSample> m_sample;
     FloatSize m_presentationSize;
     MediaSample::SampleFlags m_flags { MediaSample::IsSync };
+
+    // For aiding debugging. These numbers are local to each SourceBuffer track.
+    std::optional<unsigned> m_appendNumber;
 };
 
 } // namespace WebCore.
