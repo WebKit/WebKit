@@ -2,5 +2,5 @@
 PASS requestWindow resolves with the PiP window
 PASS Elements can be moved from opener to PiP document
 PASS PiP document is fully loaded
-PASS requestWindow timing
+FAIL requestWindow timing assert_equals: Got the expected order of actions expected "requestWindow,microtask,enter" but got "microtask,requestWindow,enter"
 

@@ -33,9 +33,12 @@
 #include "ErrorInstanceInlines.h"
 #include "FunctionCodeBlock.h"
 #include "FunctionExecutable.h"
+#include "GetterSetter.h"
 #include "GlobalObjectMethodTable.h"
+#include "JSAPIWrapperObject.h"
 #include "JSAsyncFunctionGenerator.h"
 #include "JSCInlines.h"
+#include "JSCallbackObject.h"
 #include "JSFunction.h"
 #include "JSFunctionWithFields.h"
 #include "JSMicrotask.h"
@@ -182,6 +185,98 @@ void JSPromise::resolve(JSGlobalObject* globalObject, VM& vm, JSValue value)
         setFlags(flags() | isFirstResolvingFunctionCalledFlag);
         resolvePromise(globalObject, vm, value);
     }
+}
+
+// https://tc39.es/proposal-thenable-curtailment/#sec-hosthasinternalmethodswhichcanrunusercode
+static bool hostObjectHasImpureLookupInternalMethods(JSObject* object)
+{
+    // Lookups on C API objects call the embedder's property callbacks.
+    if (!object->structure()->typeInfo().overridesGetOwnPropertySlot())
+        return false;
+    if (object->inherits<JSCallbackObject<JSNonFinalObject>>() || object->inherits<JSCallbackObject<JSGlobalObject>>())
+        return true;
+#if JSC_OBJC_API_ENABLED || defined(JSC_GLIB_API_ENABLED)
+    if (object->inherits<JSCallbackObject<JSAPIWrapperObject>>())
+        return true;
+#endif
+#if defined(JSC_GLIB_API_ENABLED)
+    if (object->inherits<JSCallbackObject<JSAPIWrapperGlobalObject>>())
+        return true;
+#endif
+    return false;
+}
+
+// PropertyAccessCouldRunUserCode(object, "then", ~get~). Host objects whose lookups cannot be answered
+// without side effects report that by tainting a VMInquiry slot.
+// https://tc39.es/proposal-thenable-curtailment/#sec-has-property-which-could-run-user-code
+static bool thenAccessCouldRunUserCode(JSGlobalObject* globalObject, VM& vm, JSObject* object)
+{
+    auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
+    DisallowVMEntry disallowVMEntry(vm);
+    while (true) {
+        switch (object->type()) {
+        case ProxyObjectType:
+        case ModuleNamespaceObjectType:
+            return true;
+        default:
+            break;
+        }
+        if (hostObjectHasImpureLookupInternalMethods(object))
+            return true;
+
+        PropertySlot slot(object, PropertySlot::InternalMethodType::VMInquiry, &vm);
+        bool hasProperty = object->methodTable()->getOwnPropertySlot(object, globalObject, vm.propertyNames->then, slot);
+        if (scope.exception()) [[unlikely]] {
+            scope.clearExceptionExceptTermination();
+            return true;
+        }
+        if (slot.isTaintedByOpaqueObject())
+            return true;
+        if (hasProperty) {
+            if (slot.isValue())
+                return false;
+            if (slot.isAccessor() && slot.getterSetter()->isGetterNull())
+                return false;
+            return true;
+        }
+
+        if (object->structure()->typeInfo().overridesGetPrototype())
+            return true;
+        JSValue prototype = object->getPrototypeDirect();
+        if (!prototype.isObject())
+            return false;
+        object = asObject(prototype);
+    }
+}
+
+// https://tc39.es/proposal-thenable-curtailment/#sec-requires-deferred-promise-resolution
+static bool requiresDeferredPromiseResolution(JSGlobalObject* globalObject, VM& vm, JSValue value)
+{
+    if (!value.isObject())
+        return false;
+
+    JSObject* object = asObject(value);
+    if (isDefinitelyNonThenable(object, globalObject))
+        return false;
+
+    return thenAccessCouldRunUserCode(globalObject, vm, object);
+}
+
+void JSPromise::safeResolve(JSGlobalObject* globalObject, VM& vm, JSValue resolution)
+{
+    // https://tc39.es/proposal-thenable-curtailment/#sec-safe-promise-resolve
+    // Like resolve(), but never runs user code synchronously: when reading "then" could, the whole
+    // resolution is deferred to a microtask.
+
+    ASSERT(!resolution.inherits<Exception>());
+    if (isFirstResolvingFunctionCalled())
+        return;
+    setFlags(flags() | isFirstResolvingFunctionCalledFlag);
+
+    if (requiresDeferredPromiseResolution(globalObject, vm, resolution))
+        return globalObject->queueMicrotask(vm, InternalMicrotask::PromiseSafeResolveJob, 0, this, resolution, jsUndefined());
+
+    resolvePromise(globalObject, vm, resolution);
 }
 
 void JSPromise::reject(VM& vm, JSValue value)
