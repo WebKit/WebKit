@@ -741,8 +741,30 @@ bool AudioContext::isAudible() const
 
 void AudioContext::mayResumePlayback(bool shouldResume)
 {
-    if (isClosed() || !isInitialized() || isRunning())
+    if (isClosed() || !isInitialized())
         return;
+
+    // The JS state can stay "running" after the platform stops the audio unit.
+    if (isRunning()) {
+        if (!shouldResume || m_wasSuspendedByScript)
+            return;
+
+        willBeginPlayback([weakThis = WeakPtr { *this }](bool willBegin) {
+            RefPtr protectedThis = weakThis;
+            if (!protectedThis || !willBegin)
+                return;
+
+            if (protectedThis->isClosed() || !protectedThis->isRunning() || protectedThis->m_wasSuspendedByScript)
+                return;
+
+            Ref destination = protectedThis->destination();
+            if (!destination->isInitialized())
+                return;
+
+            destination->resume([pendingActivity = protectedThis->makePendingActivity(*protectedThis)](std::optional<Exception>&&) { });
+        });
+        return;
+    }
 
     if (!shouldResume) {
         setState(State::Suspended);
