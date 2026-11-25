@@ -230,6 +230,8 @@ class MacPort(DarwinPort):
         env = super(MacPort, self).port_adjust_environment_for_test_driver(env)
         env['CA_DISABLE_GENERIC_SHADERS'] = '1'
         env['__XPC_CA_DISABLE_GENERIC_SHADERS'] = '1'
+        env['CA_DISABLE_SHADING_DITHER'] = '1'
+        env['__XPC_CA_DISABLE_SHADING_DITHER'] = '1'
         return env
 
     def _clear_global_caches_and_temporary_files(self):
