@@ -114,6 +114,15 @@ template<> struct WebExtensionValueParser<WebExtensionTestNode> : WebExtensionOb
     static std::expected<WebExtensionTestNode, WebExtensionValueError> parse(JSContextRef, JSValueRef, const String& path);
 };
 
+struct WebExtensionTestReport {
+    String title;
+    std::optional<WebExtensionTestMode> mode;
+};
+
+template<> struct WebExtensionValueParser<WebExtensionTestReport> : WebExtensionObjectParserBase {
+    static std::expected<WebExtensionTestReport, WebExtensionValueError> parse(JSContextRef, JSValueRef, const String& path);
+};
+
 class WebExtensionAPITestDictionaries;
 
 class JSWebExtensionAPITestDictionaries : public JSWebExtensionWrapper {
