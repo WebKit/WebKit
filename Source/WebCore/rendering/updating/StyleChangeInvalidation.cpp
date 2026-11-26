@@ -1450,7 +1450,14 @@ void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldSt
 
         // Our intrinsic padding pushes us down to align with the baseline of other cells on the row. If our vertical-align
         // has changed then so will the padding needed to align with other cells - clear it so we can recalculate it from scratch.
-        if (Style::effectiveVerticalAlign(newStyle) != Style::effectiveVerticalAlign(*oldStyle) || newStyle->alignContent() != oldStyle->alignContent())
+        // With 'vertical-align' as the CSS Inline 3 shorthand, what the cell acts on is derived from its longhands.
+        // With the setting disabled, Style::effectiveVerticalAlign() returns the CSS 2 'vertical-align' value.
+        auto verticalAlignChanged = [&] {
+            if (renderer->pageSettings().cssVerticalAlignShorthandEnabled) [[unlikely]]
+                return newStyle->alignmentBaseline() != oldStyle->alignmentBaseline() || newStyle->baselineShift() != oldStyle->baselineShift();
+            return Style::effectiveVerticalAlign(newStyle, false) != Style::effectiveVerticalAlign(*oldStyle, false);
+        };
+        if (verticalAlignChanged() || newStyle->alignContent() != oldStyle->alignContent())
             cell->clearIntrinsicPadding();
 
         CheckedPtr table = cell->table();

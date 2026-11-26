@@ -796,6 +796,7 @@ RenderTreePageSettings RenderTreeUpdater::pageSettings(const Document& document)
         .cssAlignmentBaselineOnInlineBoxesEnabled = settings.cssAlignmentBaselineOnInlineBoxesEnabled(),
         .cssMarkerContentEnabled = settings.cssMarkerContentEnabled(),
         .cssScrollAnchoringEnabled = settings.cssScrollAnchoringEnabled(),
+        .cssVerticalAlignShorthandEnabled = settings.cssVerticalAlignShorthandEnabled(),
         .fixedBackgroundsPaintRelativeToDocument = settings.fixedBackgroundsPaintRelativeToDocument(),
 #if ENABLE(FORM_CONTROL_REFRESH)
         .formControlRefreshEnabled = settings.formControlRefreshEnabled(),

@@ -3500,7 +3500,12 @@ void AXObjectCache::onStyleChange(RenderText& renderText, Style::Difference diff
     if (oldStyle->visitedDependentBackgroundColor() != newStyle.visitedDependentBackgroundColor())
         tree->queueNodeUpdate(object->objectID(), { AXProperty::BackgroundColor });
 
-    if (Style::effectiveVerticalAlign(*oldStyle) != Style::effectiveVerticalAlign(newStyle))
+    // With 'vertical-align' as the CSS Inline 3 shorthand, sub and super come from 'baseline-shift'.
+    auto verticalAlignShorthandEnabled = renderText.document().settings().cssVerticalAlignShorthandEnabled();
+    auto verticalAlignChanged = verticalAlignShorthandEnabled
+        ? oldStyle->baselineShift().isSub() != newStyle.baselineShift().isSub() || oldStyle->baselineShift().isSuper() != newStyle.baselineShift().isSuper()
+        : Style::effectiveVerticalAlign(*oldStyle, verticalAlignShorthandEnabled) != Style::effectiveVerticalAlign(newStyle, verticalAlignShorthandEnabled);
+    if (verticalAlignChanged)
         tree->queueNodeUpdate(object->objectID(), { { AXProperty::IsSuperscript, AXProperty::IsSubscript } });
 
     if (oldStyle->textShadow().isNone() != newStyle.textShadow().isNone())
