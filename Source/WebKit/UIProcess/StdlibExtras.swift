@@ -21,28 +21,10 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
-import WebKit_Internal
-import wtf
-
-// FIXME(rdar://164119356)): conform to ExpressibleByStringLiteral
-// when this moves to WTF (requires members to be public)
-extension WTF.String {
-    /// Construct a `WTF.String` from a string literal.
-    init(stringLiteral: Swift.String) {
-        self.init(stringLiteral)
-    }
-}
-
-extension WTF.StringImpl {
-    /// Creates a `StringImpl` with the contents of `string`; `nil` only if allocation fails.
-    static func create(from string: Swift.String) -> WTF.StringImpl? {
-        WTF.String(string).impl()
-    }
-}
-
-// FIXME (rdar://164119356): Move parts of StdLibExtras.swift into WTF
-// (those parts which are not specific to WebKit-level types) - and enable
-// irrespective of BACK_FORWARD_LIST_SWIFT
+// FIXME: Move these protocols into WTF, with WTF::Ref and WTF::Vector conforming to them in C++ through
+// SWIFT_CONFORMS_TO_PROTOCOL. Conformances in WebKit's Swift to public WTF protocols would be public, so Swift would
+// print them, and the WebKit_Internal types they name, in WebKit's module interface, which then fails to verify.
+// CxxVector would also need another name, since Swift's Cxx module has a CxxVector protocol of its own.
 #if ENABLE_BACK_FORWARD_LIST_SWIFT
 
 /// Conform any WTF::Ref<T> to this protocol to get useful extensions.

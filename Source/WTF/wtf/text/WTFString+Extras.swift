@@ -24,6 +24,7 @@
 private import Cxx
 // Importing Cxx makes Swift 6.3 instantiate std::optional<TextStream::Formatting> when emitting a symbol graph.
 import wtf.Core.text.TextStream
+public import wtf.Core.text.StringImpl
 public import wtf.Core.text.WTFString
 
 extension WTF.UTF8ConversionError: Error {}
@@ -43,6 +44,20 @@ extension WTF.String {
             unsafe WTF.String(.init(buffer))
         }
         #endif
+    }
+}
+
+extension WTF.String: ExpressibleByStringLiteral {
+    // swift-format-ignore: AllPublicDeclarationsHaveDocumentation
+    public init(stringLiteral: Swift.String) {
+        self.init(stringLiteral)
+    }
+}
+
+extension WTF.StringImpl {
+    /// Creates a `StringImpl` with the contents of `string`; `nil` only if allocation fails.
+    public static func create(from string: Swift.String) -> WTF.StringImpl? {
+        WTF.String(string).impl()
     }
 }
 
