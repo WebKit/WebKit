@@ -1024,6 +1024,8 @@ webkit.org/b/278719 fast/events/touch/touch-handler-count.html [ Failure ]
 webkit.org/b/278719 fast/events/touch/touch-stale-node-crash.html [ Timeout ]
 webkit.org/b/329826 fast/events/touch/touch-events-not-cancelable-once-panning.html [ Failure ]
 webkit.org/b/329826 fast/events/touch/touch-events-not-cancelable-once-panning-multiple-fingers.html [ Failure ]
+webkit.org/b/333078 fast/events/touch/touch-moves-within-slop-region.html [ Failure ] # GTK doesn't tell whether a touch moved beyond the slop region.
+webkit.org/b/333078 fast/events/touch/swipe-with-prevented-touchmove-does-not-click.html [ Failure ] # GTK doesn't tell whether a touch moved beyond the slop region.
 webkit.org/b/278719 imported/w3c/web-platform-tests/touch-events/idlharness.window.html [ Failure ]
 webkit.org/b/278719 imported/w3c/web-platform-tests/touch-events/touch-globaleventhandler-interface.html [ Failure ]
 

@@ -1,0 +1,26 @@
+Tests that once the page did not cancel the touchstart of a single finger, it does not get the touch moves of that finger until it moves beyond the slop region, as in Chromium, but still gets the pointer moves. A page that decides between its own swipe and a scroll from the first touch move then sees the direction of the pan, not a small sideways move of the finger.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+The page does not cancel the touchstart:
+PASS touchMoves.join(" ") is "104,360 104,320"
+PASS pointerMoveCount is 4
+PASS direction is "vertical"
+PASS scrollBeforeRelease > 0 is true
+
+The page cancels the touchstart, so it gets every touch move:
+PASS touchMoves.join(" ") is "102,400 103,398 104,360 104,320"
+PASS pointerMoveCount is 4
+PASS direction is "horizontal"
+PASS scrollBeforeRelease is 0
+
+The page does not cancel the touchstart, and cancels the first touch move that it gets, which goes sideways. It can still stop the pan:
+PASS touchMoves.join(" ") is "160,380 220,360"
+PASS direction is "horizontal"
+PASS firstTouchMoveWasCancelable is true
+PASS scrollBeforeRelease is 0
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

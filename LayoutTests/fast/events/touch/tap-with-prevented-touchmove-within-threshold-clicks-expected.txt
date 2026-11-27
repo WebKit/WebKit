@@ -4,7 +4,7 @@ Tests that a tap still dispatches click when the page prevents a touchmove that 
 On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
 
 
-PASS preventedTouchMoveCount is 1
+PASS preventedTouchMoveCount is 0
 PASS targetClickCount is 1
 PASS successfullyParsed is true
 

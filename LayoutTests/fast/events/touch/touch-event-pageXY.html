@@ -78,18 +78,18 @@ function verifyTouch(which) {
         break;
         case 1:
            verifyTouchEvent("touchmove", 1, 1, 1);
-           verifyTouchPoint("touches", 0, 10, 15, 0);
+           verifyTouchPoint("touches", 0, 20, 25, 0);
 
-           shouldBe("lastEvent.pageX", '10');
-           shouldBe("lastEvent.pageY", '15');
+           shouldBe("lastEvent.pageX", '20');
+           shouldBe("lastEvent.pageY", '25');
         break;
         case 2:
            verifyTouchEvent("touchstart", 2, 1, 2);
-           verifyTouchPoint("touches", 0, 10, 15, 0);
+           verifyTouchPoint("touches", 0, 20, 25, 0);
            verifyTouchPoint("touches", 1, 40, 45, 1);
 
-           shouldBe("lastEvent.pageX", '25');
-           shouldBe("lastEvent.pageY", '30');
+           shouldBe("lastEvent.pageX", '30');
+           shouldBe("lastEvent.pageY", '35');
         break;
         case 3:
             verifyTouchEvent("touchend", 1, 1, 1);
@@ -108,7 +108,8 @@ async function sendTouchSequence()
     await eventSender.asyncTouchStart();
 
     debug('move');
-    eventSender.updateTouchPoint(0, 10, 15);
+    // Move beyond the slop region of 8px, or the page doesn't get the touch move.
+    eventSender.updateTouchPoint(0, 20, 25);
     await eventSender.asyncTouchMove();
 
     debug('add second touch');

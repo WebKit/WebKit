@@ -414,6 +414,24 @@ Vector<WebKit::WebPlatformTouchPoint> ViewPlatform::touchPointsForEvent(WPEEvent
     }
     return points;
 }
+
+void ViewPlatform::handleTouchEvent(WPEEvent* event, Vector<WebKit::WebPlatformTouchPoint>&& points)
+{
+    Ref touchEvent = NativeWebTouchEvent::create(event, WTF::move(points));
+
+#if ENABLE(COORDINATED_TOUCH_EVENTS)
+    // Tell the web process whether a touch move of a single finger went beyond the slop region, so that the
+    // page gets the touch move that starts a drag, and not the ones before it. The gesture controller only
+    // gets the event once the page has handled it, so a detector of its own tells where the drag would start.
+    auto type = wpe_event_get_event_type(event);
+    if (type == WPE_EVENT_TOUCH_DOWN && touchEvent->touchPoints().size() > 1)
+        m_touchSlopDetector.reset();
+    else if (m_touchSlopDetector.handleEvent(event) && type == WPE_EVENT_TOUCH_MOVE && m_touchSlopDetector.gesture() == WPE_GESTURE_TAP)
+        touchEvent->setMovedBeyondSlopRegion(false);
+#endif
+
+    page().handleTouchEvent(nullptr, WTF::move(touchEvent));
+}
 #endif // ENABLE(TOUCH_EVENTS)
 
 gboolean ViewPlatform::handleEvent(WPEEvent* event)
@@ -430,7 +448,7 @@ gboolean ViewPlatform::handleEvent(WPEEvent* event)
 
 #if ENABLE(TOUCH_EVENTS) && ENABLE(DEVELOPER_MODE)
     if (wpeEventIsTouchForTesting(event)) {
-        page().handleTouchEvent(nullptr, NativeWebTouchEvent::create(event, platformTouchPoints(wpeEventTouchPointsForTesting(event))));
+        handleTouchEvent(event, platformTouchPoints(wpeEventTouchPointsForTesting(event)));
         return TRUE;
     }
 #endif
@@ -480,7 +498,7 @@ gboolean ViewPlatform::handleEvent(WPEEvent* event)
     case WPE_EVENT_TOUCH_DOWN:
 #if ENABLE(TOUCH_EVENTS)
         m_touchEvents.set(wpe_event_touch_get_sequence_id(event), event);
-        page().handleTouchEvent(nullptr, NativeWebTouchEvent::create(event, touchPointsForEvent(event)));
+        handleTouchEvent(event, touchPointsForEvent(event));
 #endif
         return TRUE;
     case WPE_EVENT_TOUCH_UP:
@@ -489,14 +507,14 @@ gboolean ViewPlatform::handleEvent(WPEEvent* event)
         m_touchEvents.set(wpe_event_touch_get_sequence_id(event), event);
         auto points = touchPointsForEvent(event);
         m_touchEvents.remove(wpe_event_touch_get_sequence_id(event));
-        page().handleTouchEvent(nullptr, NativeWebTouchEvent::create(event, WTF::move(points)));
+        handleTouchEvent(event, WTF::move(points));
 #endif
         return TRUE;
     }
     case WPE_EVENT_TOUCH_MOVE:
 #if ENABLE(TOUCH_EVENTS)
         m_touchEvents.set(wpe_event_touch_get_sequence_id(event), event);
-        page().handleTouchEvent(nullptr, NativeWebTouchEvent::create(event, touchPointsForEvent(event)));
+        handleTouchEvent(event, touchPointsForEvent(event));
 #endif
         return TRUE;
     };
