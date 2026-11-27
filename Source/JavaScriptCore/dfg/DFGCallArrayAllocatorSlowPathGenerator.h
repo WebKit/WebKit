@@ -122,6 +122,59 @@ private:
     Vector<SilentRegisterSavePlan, 2> m_plans;
 };
 
+class CallArrayAllocatorWithInt52SizeSlowPathGenerator final : public JumpingSlowPathGenerator<MacroAssembler::JumpList> {
+    WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED(CallArrayAllocatorWithInt52SizeSlowPathGenerator);
+public:
+    CallArrayAllocatorWithInt52SizeSlowPathGenerator(MacroAssembler::JumpList from, SpeculativeJIT* jit, P_JITOperation_GStQB function, GPRReg resultGPR, JITCompiler::LinkableConstant globalObject, RegisteredStructure contiguousStructure, RegisteredStructure arrayStorageStructure, GPRReg sizeGPR, GPRReg storageGPR)
+        : JumpingSlowPathGenerator<MacroAssembler::JumpList>(from, jit)
+        , m_function(function)
+        , m_contiguousStructure(contiguousStructure)
+        , m_arrayStorageOrContiguousStructure(arrayStorageStructure)
+        , m_resultGPR(resultGPR)
+        , m_globalObject(globalObject)
+        , m_sizeGPR(sizeGPR)
+        , m_storageGPR(storageGPR)
+    {
+        jit->silentSpillAllRegistersImpl(false, m_plans, resultGPR);
+    }
+
+private:
+    void generateInternal(SpeculativeJIT* jit) final
+    {
+        linkFrom(jit);
+        jit->silentSpill(m_plans);
+        GPRReg scratchGPR = AssemblyHelpers::selectScratchGPR(m_sizeGPR, m_storageGPR);
+        if (m_contiguousStructure.get() != m_arrayStorageOrContiguousStructure.get()) {
+            MacroAssembler::Jump bigLength = jit->branch64(MacroAssembler::AboveOrEqual, m_sizeGPR, MacroAssembler::TrustedImm64(MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH));
+            jit->move(SpeculativeJIT::TrustedImmPtr(m_contiguousStructure), scratchGPR);
+            MacroAssembler::Jump done = jit->jump();
+            bigLength.link(jit);
+            jit->move(SpeculativeJIT::TrustedImmPtr(m_arrayStorageOrContiguousStructure), scratchGPR);
+            done.link(jit);
+        } else
+            jit->move(SpeculativeJIT::TrustedImmPtr(m_contiguousStructure), scratchGPR);
+        jit->setupArguments<decltype(m_function)>(m_globalObject, scratchGPR, m_sizeGPR, m_storageGPR);
+        jit->appendCall(m_function);
+        std::optional<GPRReg> exception = jit->tryHandleOrGetExceptionUnderSilentSpill<decltype(m_function)>(m_plans, m_resultGPR);
+        jit->setupResults(m_resultGPR);
+        jit->silentFill(m_plans);
+
+        if (exception)
+            jit->exceptionCheck(*exception);
+
+        jumpTo(jit);
+    }
+
+    P_JITOperation_GStQB m_function;
+    RegisteredStructure m_contiguousStructure;
+    RegisteredStructure m_arrayStorageOrContiguousStructure;
+    GPRReg m_resultGPR;
+    JITCompiler::LinkableConstant m_globalObject;
+    GPRReg m_sizeGPR;
+    GPRReg m_storageGPR;
+    Vector<SilentRegisterSavePlan, 2> m_plans;
+};
+
 class CallArrayAllocatorWithVariableStructureVariableSizeSlowPathGenerator final : public JumpingSlowPathGenerator<MacroAssembler::JumpList> {
     WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED(CallArrayAllocatorWithVariableStructureVariableSizeSlowPathGenerator);
 public:

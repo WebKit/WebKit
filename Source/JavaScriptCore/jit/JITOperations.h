@@ -147,6 +147,7 @@ using V_JITOperation_Cb = void(JIT_OPERATION_ATTRIBUTES *)(CodeBlock*);
 using Z_JITOperation_G = OperationReturnType<int32_t>(JIT_OPERATION_ATTRIBUTES *)(JSGlobalObject*);
 using P_JITOperation_VmStZB = OperationReturnType<char*>(JIT_OPERATION_ATTRIBUTES *)(VM*, Structure*, int32_t, Butterfly*);
 using P_JITOperation_GStZB = OperationReturnType<char*>(JIT_OPERATION_ATTRIBUTES *)(JSGlobalObject*, Structure*, int32_t, Butterfly*);
+using P_JITOperation_GStQB = OperationReturnType<char*>(JIT_OPERATION_ATTRIBUTES *)(JSGlobalObject*, Structure*, int64_t, Butterfly*);
 using J_JITOperation_GJ = OperationReturnType<EncodedJSValue>(JIT_OPERATION_ATTRIBUTES *)(JSGlobalObject*, EncodedJSValue);
 using J_JITOperation_GJI = EncodedJSValue(JIT_OPERATION_ATTRIBUTES *)(JSGlobalObject*, EncodedJSValue, UniquedStringImpl*); // DOMGetters
 using C_JITOperation_TT = uintptr_t(JIT_OPERATION_ATTRIBUTES *)(StringImpl*, StringImpl*);

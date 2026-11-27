@@ -107,6 +107,17 @@ private:
 
     }
 
+    void fixupArraySizeEdge(Node* node)
+    {
+        Node* child = node->child1().node();
+        SpeculatedType sizeSpeculation = child->prediction();
+        if (child->hasInt52Result() || (sizeSpeculation & (SpecFullNumber & ~SpecInt32Only))) {
+            fixEdge<Int52RepUse>(node->child1());
+            return;
+        }
+        fixEdge<Int32Use>(node->child1());
+    }
+
     void fixupArithPow(Node* node)
     {
         if (node->child2()->shouldSpeculateInt32OrBooleanForArithmetic()) {
@@ -2231,15 +2242,10 @@ private:
             break;
         }
 
-        case NewArrayWithSize: {
-            watchHavingABadTime(node);
-            fixEdge<Int32Use>(node->child1());
-            break;
-        }
-
+        case NewArrayWithSize:
         case NewArrayWithSizeAndStructure: {
             watchHavingABadTime(node);
-            fixEdge<Int32Use>(node->child1());
+            fixupArraySizeEdge(node);
             break;
         }
 

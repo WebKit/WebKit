@@ -15975,6 +15975,37 @@ void SpeculativeJIT::compileNewArrayBuffer(Node* node)
 void SpeculativeJIT::compileNewArrayWithSize(Node* node)
 {
     JSGlobalObject* globalObject = m_graph.globalObjectFor(node->origin.semantic);
+    if (node->child1().useKind() == Int52RepUse) {
+        if (!globalObject->isHavingABadTime() && !hasAnyArrayStorage(node->indexingType())) {
+            SpeculateStrictInt52Operand size(this, node->child1());
+            GPRTemporary result(this);
+
+            GPRReg sizeGPR = size.gpr();
+            GPRReg resultGPR = result.gpr();
+
+            compileAllocateNewArrayWithSize(node, resultGPR, sizeGPR, node->indexingType(), true, Int52RepUse);
+            cellResult(resultGPR, node);
+            return;
+        }
+
+        SpeculateStrictInt52Operand size(this, node->child1());
+        GPRReg sizeGPR = size.gpr();
+        flushRegisters();
+        GPRFlushedCallResult result(this);
+        GPRReg resultGPR = result.gpr();
+        GPRReg structureGPR = selectScratchGPR(sizeGPR);
+        Jump bigLength = branch64(AboveOrEqual, sizeGPR, TrustedImm64(MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH));
+        move(TrustedImmPtr(m_graph.registerStructure(globalObject->arrayStructureForIndexingTypeDuringAllocation(node->indexingType()))), structureGPR);
+        Jump done = jump();
+        bigLength.link(this);
+        move(TrustedImmPtr(m_graph.registerStructure(globalObject->arrayStructureForIndexingTypeDuringAllocation(ArrayWithArrayStorage))), structureGPR);
+        done.link(this);
+        callOperation(operationNewArrayWithInt52Size, resultGPR, LinkableConstant::globalObject(*this, node), structureGPR, sizeGPR, nullptr);
+        cellResult(resultGPR, node);
+        return;
+    }
+
+    ASSERT(node->child1().useKind() == Int32Use);
     if (!globalObject->isHavingABadTime() && !hasAnyArrayStorage(node->indexingType())) {
         SpeculateStrictInt32Operand size(this, node->child1());
         GPRTemporary result(this);
@@ -16231,6 +16262,21 @@ void SpeculativeJIT::compileNewArrayWithSpecies(Node* node)
 
 void SpeculativeJIT::compileNewArrayWithSizeAndStructure(Node* node)
 {
+    if (node->child1().useKind() == Int52RepUse) {
+        SpeculateStrictInt52Operand size(this, node->child1());
+        GPRTemporary result(this);
+
+        GPRReg sizeGPR = size.gpr();
+        GPRReg resultGPR = result.gpr();
+
+        speculationCheck(OutOfBounds, JSValueSource(), nullptr, branch64(AboveOrEqual, sizeGPR, TrustedImm64(MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH)));
+        constexpr bool shouldConvertLargeSizeToArrayStorage = false;
+        compileAllocateNewArrayWithSize(node, resultGPR, sizeGPR, node->structure(), shouldConvertLargeSizeToArrayStorage, Int52RepUse);
+        cellResult(resultGPR, node);
+        return;
+    }
+
+    ASSERT(node->child1().useKind() == Int32Use);
     SpeculateStrictInt32Operand size(this, node->child1());
     GPRTemporary result(this);
 
@@ -17444,8 +17490,9 @@ void SpeculativeJIT::emitInitializeButterfly(GPRReg storageGPR, GPRReg vectorLen
     done.link(this);
 }
 
-void SpeculativeJIT::compileAllocateNewArrayWithSize(Node* node, GPRReg resultGPR, GPRReg sizeGPR, RegisteredStructure structure, bool shouldConvertLargeSizeToArrayStorage)
+void SpeculativeJIT::compileAllocateNewArrayWithSize(Node* node, GPRReg resultGPR, GPRReg sizeGPR, RegisteredStructure structure, bool shouldConvertLargeSizeToArrayStorage, UseKind sizeUseKind)
 {
+    ASSERT(sizeUseKind == Int32Use || sizeUseKind == Int52RepUse);
     JSGlobalObject* globalObject = m_graph.globalObjectFor(node->origin.semantic);
 
     GPRTemporary storage(this);
@@ -17459,12 +17506,19 @@ void SpeculativeJIT::compileAllocateNewArrayWithSize(Node* node, GPRReg resultGP
     move(TrustedImmPtr(nullptr), storageGPR);
 
     JumpList slowCases;
-    if (shouldConvertLargeSizeToArrayStorage)
-        slowCases.append(branch32(AboveOrEqual, sizeGPR, TrustedImm32(MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH)));
+    if (shouldConvertLargeSizeToArrayStorage) {
+        if (sizeUseKind == Int52RepUse)
+            slowCases.append(branch64(AboveOrEqual, sizeGPR, TrustedImm64(MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH)));
+        else
+            slowCases.append(branch32(AboveOrEqual, sizeGPR, TrustedImm32(MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH)));
+    }
 #if ASSERT_ENABLED
     else {
         Jump lengthIsWithinLimits;
-        lengthIsWithinLimits = branch32(Below, sizeGPR, TrustedImm32(MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH));
+        if (sizeUseKind == Int52RepUse)
+            lengthIsWithinLimits = branch64(Below, sizeGPR, TrustedImm64(MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH));
+        else
+            lengthIsWithinLimits = branch32(Below, sizeGPR, TrustedImm32(MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH));
         abortWithReason(UncheckedOverflow);
         lengthIsWithinLimits.link(this);
     }
@@ -17484,18 +17538,27 @@ void SpeculativeJIT::compileAllocateNewArrayWithSize(Node* node, GPRReg resultGP
 
     mutatorFence(vm());
 
-    addSlowPathGenerator(makeUniqueWithoutFastMallocCheck<CallArrayAllocatorWithVariableSizeSlowPathGenerator>(
-        slowCases, this, operationNewArrayWithSize, resultGPR,
-        LinkableConstant::globalObject(*this, node),
-        structure,
-        shouldConvertLargeSizeToArrayStorage ? m_graph.registerStructure(globalObject->arrayStructureForIndexingTypeDuringAllocation(ArrayWithArrayStorage)) : structure,
-        sizeGPR, storageGPR));
+    if (sizeUseKind == Int52RepUse) {
+        addSlowPathGenerator(makeUniqueWithoutFastMallocCheck<CallArrayAllocatorWithInt52SizeSlowPathGenerator>(
+            slowCases, this, operationNewArrayWithInt52Size, resultGPR,
+            LinkableConstant::globalObject(*this, node),
+            structure,
+            shouldConvertLargeSizeToArrayStorage ? m_graph.registerStructure(globalObject->arrayStructureForIndexingTypeDuringAllocation(ArrayWithArrayStorage)) : structure,
+            sizeGPR, storageGPR));
+    } else {
+        addSlowPathGenerator(makeUniqueWithoutFastMallocCheck<CallArrayAllocatorWithVariableSizeSlowPathGenerator>(
+            slowCases, this, operationNewArrayWithSize, resultGPR,
+            LinkableConstant::globalObject(*this, node),
+            structure,
+            shouldConvertLargeSizeToArrayStorage ? m_graph.registerStructure(globalObject->arrayStructureForIndexingTypeDuringAllocation(ArrayWithArrayStorage)) : structure,
+            sizeGPR, storageGPR));
+    }
 }
 
-void SpeculativeJIT::compileAllocateNewArrayWithSize(Node* node, GPRReg resultGPR, GPRReg sizeGPR, IndexingType indexingType, bool shouldConvertLargeSizeToArrayStorage)
+void SpeculativeJIT::compileAllocateNewArrayWithSize(Node* node, GPRReg resultGPR, GPRReg sizeGPR, IndexingType indexingType, bool shouldConvertLargeSizeToArrayStorage, UseKind sizeUseKind)
 {
     JSGlobalObject* globalObject = m_graph.globalObjectFor(node->origin.semantic);
-    compileAllocateNewArrayWithSize(node, resultGPR, sizeGPR, m_graph.registerStructure(globalObject->arrayStructureForIndexingTypeDuringAllocation(indexingType)), shouldConvertLargeSizeToArrayStorage);
+    compileAllocateNewArrayWithSize(node, resultGPR, sizeGPR, m_graph.registerStructure(globalObject->arrayStructureForIndexingTypeDuringAllocation(indexingType)), shouldConvertLargeSizeToArrayStorage, sizeUseKind);
 }
 
 void SpeculativeJIT::compileHasIndexedProperty(Node* node, S_JITOperation_GCZ slowPathOperation, NOESCAPE const ScopedLambda<std::tuple<GPRReg, GPRReg>()>& prefix, bool preserveIndexReg)
