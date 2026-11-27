@@ -447,6 +447,17 @@ inline T atomicExchangeOr(T* location, U operand)
     return result;
 }
 
+// Skips the read-modify-write when every bit of operand is already set, so that a location
+// shared by many threads is not written, and its cache line not taken exclusive, needlessly.
+template<MemoryOrder order = MemoryOrder::SeqCst, typename T, typename U>
+inline T atomicExchangeOrIfNeeded(T* location, U operand)
+{
+    T old = atomicLoad<order>(location);
+    if ((old | operand) == old)
+        return old;
+    return atomicExchangeOr<order>(location, operand);
+}
+
 template<MemoryOrder order = MemoryOrder::SeqCst, typename T, typename U>
 inline T atomicExchangeSub(T* location, U operand)
 {
@@ -563,7 +574,7 @@ inline void dependentLoadLoadFence() { loadLoadFence(); }
 
 // We use this primitive to hide an atomic variable from the optimizer.
 template<typename T>
-inline T opaque(T value)
+NODELETE SUPPRESS_NODELETE inline T opaque(T value)
 {
     asm volatile("" : "+r"(value) ::);
     return value;
@@ -616,7 +627,7 @@ public:
     // produces zero, but it's concealed from the compiler. The CPU understands this dummy op to be a
     // phantom dependency.
     template<typename... Arguments>
-    static Dependency fence(Arguments... arguments)
+    NODELETE SUPPRESS_NODELETE static Dependency fence(Arguments... arguments)
     {
         InternalDependencyType input = opaqueMixture(arguments...);
         InternalDependencyType output;

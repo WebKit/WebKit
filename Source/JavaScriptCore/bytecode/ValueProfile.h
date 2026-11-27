@@ -33,6 +33,7 @@
 #include <JavaScriptCore/Structure.h>
 #include <JavaScriptCore/VirtualRegister.h>
 #include <span>
+#include <wtf/Atomics.h>
 #include <wtf/PrintStream.h>
 #include <wtf/StringPrintStream.h>
 
@@ -217,16 +218,12 @@ public:
 
     void update(ValueProfile& profile)
     {
-        SpeculatedType newType = profile.m_prediction | m_prediction;
-        profile.m_prediction = newType;
-        m_prediction = newType;
+        profile.m_prediction |= WTF::atomicExchangeOrIfNeeded<MemoryOrder::Relaxed>(&m_prediction, profile.m_prediction);
     }
 
     void update(ArgumentValueProfile& profile)
     {
-        SpeculatedType newType = profile.m_prediction | m_prediction;
-        profile.m_prediction = newType;
-        m_prediction = newType;
+        profile.m_prediction |= WTF::atomicExchangeOrIfNeeded<MemoryOrder::Relaxed>(&m_prediction, profile.m_prediction);
     }
 
 private:
