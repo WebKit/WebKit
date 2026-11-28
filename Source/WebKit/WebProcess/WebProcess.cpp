@@ -163,6 +163,7 @@
 #include <WebCore/StorageNamespaceProvider.h>
 #include <WebCore/ThirdPartyCookieBlockingMode.h>
 #include <WebCore/UserGestureIndicator.h>
+#include <WebCore/VideoDecoder.h>
 #include <WebCore/WebKitJSHandle.h>
 #include <WebCore/WorkerGlobalScope.h>
 #include <algorithm>
@@ -2641,6 +2642,10 @@ void WebProcess::updateProcessPreferences(const WebPreferencesStore& store)
 
 #if ENABLE(VP9) && PLATFORM(COCOA)
     VP9TestingOverrides::singleton().setSWVPDecodersAlwaysEnabled(store.getBoolValueForKey(WebPreferencesKey::sWVPDecodersAlwaysEnabledKey()));
+#endif
+
+#if ENABLE(AV1)
+    VideoDecoder::setExtendedAV1SoftwareDecoderEnabled(store.getBoolValueForKey(WebPreferencesKey::extendedAV1SoftwareDecoderEnabledKey()));
 #endif
 
 #if ENABLE(WIRELESS_PLAYBACK_MEDIA_PLAYER)

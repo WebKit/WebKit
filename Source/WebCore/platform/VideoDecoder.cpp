@@ -26,6 +26,8 @@
 #include "config.h"
 #include "VideoDecoder.h"
 
+#include "AV1Utilities.h"
+
 #if USE(LIBWEBRTC) && PLATFORM(COCOA)
 #include "LibWebRTCVPXVideoDecoder.h"
 #include "WebRTCProvider.h"
@@ -35,12 +37,27 @@
 #include "VideoDecoderGStreamer.h"
 #endif
 
+#include <atomic>
 #include <wtf/UniqueRef.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
 
 VideoDecoder::CreatorFunction VideoDecoder::s_customCreator = nullptr;
+
+#if ENABLE(AV1)
+static std::atomic<bool> s_extendedAV1SoftwareDecoderEnabled { false };
+
+void VideoDecoder::setExtendedAV1SoftwareDecoderEnabled(bool enabled)
+{
+    s_extendedAV1SoftwareDecoderEnabled = enabled;
+}
+
+bool VideoDecoder::isExtendedAV1SoftwareDecoderEnabled()
+{
+    return s_extendedAV1SoftwareDecoderEnabled;
+}
+#endif
 
 void VideoDecoder::setCreatorCallback(CreatorFunction&& function)
 {
@@ -55,6 +72,18 @@ bool VideoDecoder::isVPXSupported()
     return true;
 #else
     return false;
+#endif
+}
+
+bool VideoDecoder::isAV1Supported(const AV1CodecConfigurationRecord& record)
+{
+    if (!validateAV1ConfigurationRecord(record))
+        return false;
+#if USE(LIBWEBRTC) && PLATFORM(COCOA)
+    // libwebrtc has no buffer type for 12-bit samples.
+    return record.bitDepth <= 10;
+#else
+    return true;
 #endif
 }
 
