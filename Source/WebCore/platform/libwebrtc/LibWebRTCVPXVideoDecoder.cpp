@@ -85,7 +85,7 @@ private:
     NODELETE bool isVPx() const { return m_type == LibWebRTCVPXVideoDecoder::Type::VP8 || m_type == LibWebRTCVPXVideoDecoder::Type::VP9 || m_type == LibWebRTCVPXVideoDecoder::Type::VP9_P2; }
     int32_t Decoded(webrtc::VideoFrame&) final;
     CVPixelBufferPoolRef pixelBufferPool(size_t width, size_t height, OSType) WTF_REQUIRES_LOCK(m_pixelBufferPoolLock);
-    CVPixelBufferRef createPixelBuffer(size_t width, size_t height, webrtc::BufferType, bool isFullRange, const std::optional<PlatformVideoColorSpace>&);
+    RetainPtr<CVPixelBufferRef> createPixelBuffer(size_t width, size_t height, OSType, const std::optional<PlatformVideoColorSpace>&);
 
     const LibWebRTCVPXVideoDecoder::Type m_type;
     VideoDecoder::OutputCallback m_outputCallback;
@@ -252,27 +252,8 @@ CVPixelBufferPoolRef LibWebRTCVPXInternalVideoDecoder::pixelBufferPool(size_t wi
     return m_pixelBufferPool.get();
 }
 
-CVPixelBufferRef LibWebRTCVPXInternalVideoDecoder::createPixelBuffer(size_t width, size_t height, webrtc::BufferType bufferType, bool isFullRange, const std::optional<PlatformVideoColorSpace>& colorSpace)
+RetainPtr<CVPixelBufferRef> LibWebRTCVPXInternalVideoDecoder::createPixelBuffer(size_t width, size_t height, OSType pixelBufferType, const std::optional<PlatformVideoColorSpace>& colorSpace)
 {
-    OSType pixelBufferType;
-
-    switch (bufferType) {
-    case webrtc::BufferType::I420:
-        pixelBufferType = isFullRange ? kCVPixelFormatType_420YpCbCr8BiPlanarFullRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange;
-        break;
-    case webrtc::BufferType::I422:
-        pixelBufferType = isFullRange ? kCVPixelFormatType_422YpCbCr8BiPlanarFullRange : kCVPixelFormatType_422YpCbCr8BiPlanarVideoRange;
-        break;
-    case webrtc::BufferType::I010:
-        pixelBufferType = isFullRange ? kCVPixelFormatType_420YpCbCr10BiPlanarFullRange : kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange;
-        break;
-    case webrtc::BufferType::I210:
-        pixelBufferType = isFullRange ? kCVPixelFormatType_422YpCbCr10BiPlanarFullRange : kCVPixelFormatType_422YpCbCr10BiPlanarVideoRange;
-        break;
-    default:
-        return nullptr;
-    }
-
     CVPixelBufferRef pixelBuffer = nullptr;
     CVReturn status = kCVReturnError;
 
@@ -286,16 +267,17 @@ CVPixelBufferRef LibWebRTCVPXInternalVideoDecoder::createPixelBuffer(size_t widt
         RELEASE_LOG_ERROR(Media, "Failed creating a pixel buffer for converting a VPX frame with error %d", status);
         return nullptr;
     }
+    RetainPtr result = adoptCF(pixelBuffer);
 
     if (m_resourceOwner) {
-        if (RetainPtr surface = CVPixelBufferGetIOSurface(pixelBuffer))
+        if (RetainPtr surface = CVPixelBufferGetIOSurface(result))
             IOSurface::setOwnershipIdentity(surface, m_resourceOwner);
     }
 
     if (colorSpace)
-        attachColorSpaceToPixelBuffer(*colorSpace, pixelBuffer);
+        attachColorSpaceToPixelBuffer(*colorSpace, result);
 
-    return pixelBuffer;
+    return result;
 }
 
 int32_t LibWebRTCVPXInternalVideoDecoder::Decoded(webrtc::VideoFrame& frame)
@@ -314,10 +296,14 @@ int32_t LibWebRTCVPXInternalVideoDecoder::Decoded(webrtc::VideoFrame& frame)
     }
     bool isFullRange = colorSpace && colorSpace->fullRange.value_or(false);
 
-    auto videoFrame = VideoFrameLibWebRTC::create({ }, m_isMirrored, m_rotation, std::optional { colorSpace }, toRef(frame.video_frame_buffer()), [protectedThis = Ref { *this }, colorSpace, isFullRange](auto& buffer) {
-        return adoptCF(webrtc::createPixelBufferFromFrameBuffer(buffer, [protectedThis, colorSpace, isFullRange](size_t width, size_t height, webrtc::BufferType bufferType) -> CVPixelBufferRef {
-            return protectedThis->createPixelBuffer(width, height, bufferType, isFullRange, colorSpace);
-        }));
+    auto videoFrame = VideoFrameLibWebRTC::create({ }, m_isMirrored, m_rotation, std::optional { colorSpace }, toRef(frame.video_frame_buffer()), [protectedThis = Ref { *this }, colorSpace, isFullRange](auto& buffer) -> RetainPtr<CVPixelBufferRef> {
+        auto pixelBufferType = VideoFrameLibWebRTC::pixelBufferFormat(buffer.type(), isFullRange);
+        if (!pixelBufferType)
+            return nullptr;
+        RetainPtr pixelBuffer = protectedThis->createPixelBuffer(buffer.width(), buffer.height(), pixelBufferType, colorSpace);
+        if (!pixelBuffer || !VideoFrameLibWebRTC::copyToPixelBuffer(buffer, isFullRange, pixelBuffer))
+            return nullptr;
+        return pixelBuffer;
     });
 
     if (!videoFrame) {
