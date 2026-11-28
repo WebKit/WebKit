@@ -1,0 +1,5 @@
+
+XXXX
+
+PASS drawElementImage does not reveal visited link colors in HTML, decorating boxes, or SVG
+
