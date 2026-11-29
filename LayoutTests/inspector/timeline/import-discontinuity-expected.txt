@@ -1,0 +1,92 @@
+Tests that an imported timeline recording starts the first CPU and Memory samples after a stop/resume gap at the end of the gap, like a live capture does.
+
+
+== Running test suite: TimelineRecording.import.discontinuity
+-- Running test case: TimelineRecording.import.discontinuity.GapBetweenSamples
+PASS: The first imported CPU sample after the gap should start at the end of the gap.
+PASS: The first imported Memory sample after the gap should start at the end of the gap.
+PASS: CPU: import should add every record.
+PASS: CPU: record 0 should start where a live capture starts it.
+PASS: CPU: record 0 should end where a live capture ends it.
+PASS: CPU: record 1 should start where a live capture starts it.
+PASS: CPU: record 1 should end where a live capture ends it.
+PASS: CPU: record 2 should start where a live capture starts it.
+PASS: CPU: record 2 should end where a live capture ends it.
+PASS: CPU: record 3 should start where a live capture starts it.
+PASS: CPU: record 3 should end where a live capture ends it.
+PASS: CPU: record 4 should start where a live capture starts it.
+PASS: CPU: record 4 should end where a live capture ends it.
+PASS: Memory: import should add every record.
+PASS: Memory: record 0 should start where a live capture starts it.
+PASS: Memory: record 0 should end where a live capture ends it.
+PASS: Memory: record 1 should start where a live capture starts it.
+PASS: Memory: record 1 should end where a live capture ends it.
+PASS: Memory: record 2 should start where a live capture starts it.
+PASS: Memory: record 2 should end where a live capture ends it.
+PASS: Memory: record 3 should start where a live capture starts it.
+PASS: Memory: record 3 should end where a live capture ends it.
+PASS: Memory: record 4 should start where a live capture starts it.
+PASS: Memory: record 4 should end where a live capture ends it.
+
+-- Running test case: TimelineRecording.import.discontinuity.FirstSampleAfterGap
+PASS: CPU: import should add every record.
+PASS: CPU: record 0 should start where a live capture starts it.
+PASS: CPU: record 0 should end where a live capture ends it.
+PASS: CPU: record 1 should start where a live capture starts it.
+PASS: CPU: record 1 should end where a live capture ends it.
+PASS: Memory: import should add every record.
+PASS: Memory: record 0 should start where a live capture starts it.
+PASS: Memory: record 0 should end where a live capture ends it.
+PASS: Memory: record 1 should start where a live capture starts it.
+PASS: Memory: record 1 should end where a live capture ends it.
+
+-- Running test case: TimelineRecording.import.discontinuity.TwoGapsBeforeOneSample
+PASS: The imported CPU sample after two gaps should start at the end of the last gap.
+PASS: The imported Memory sample after two gaps should start at the end of the last gap.
+PASS: CPU: import should add every record.
+PASS: CPU: record 0 should start where a live capture starts it.
+PASS: CPU: record 0 should end where a live capture ends it.
+PASS: CPU: record 1 should start where a live capture starts it.
+PASS: CPU: record 1 should end where a live capture ends it.
+PASS: Memory: import should add every record.
+PASS: Memory: record 0 should start where a live capture starts it.
+PASS: Memory: record 0 should end where a live capture ends it.
+PASS: Memory: record 1 should start where a live capture starts it.
+PASS: Memory: record 1 should end where a live capture ends it.
+
+-- Running test case: TimelineRecording.import.discontinuity.OutOfPhaseTypes
+PASS: The first imported CPU sample after the gap should start at the end of the gap.
+PASS: The first imported Memory sample after the gap should start at the end of the gap.
+PASS: CPU: import should add every record.
+PASS: CPU: record 0 should start where a live capture starts it.
+PASS: CPU: record 0 should end where a live capture ends it.
+PASS: CPU: record 1 should start where a live capture starts it.
+PASS: CPU: record 1 should end where a live capture ends it.
+PASS: CPU: record 2 should start where a live capture starts it.
+PASS: CPU: record 2 should end where a live capture ends it.
+PASS: Memory: import should add every record.
+PASS: Memory: record 0 should start where a live capture starts it.
+PASS: Memory: record 0 should end where a live capture ends it.
+PASS: Memory: record 1 should start where a live capture starts it.
+PASS: Memory: record 1 should end where a live capture ends it.
+PASS: Memory: record 2 should start where a live capture starts it.
+PASS: Memory: record 2 should end where a live capture ends it.
+PASS: Memory: record 3 should start where a live capture starts it.
+PASS: Memory: record 3 should end where a live capture ends it.
+
+-- Running test case: TimelineRecording.import.discontinuity.NoGaps
+PASS: CPU: import should add every record.
+PASS: CPU: record 0 should start where a live capture starts it.
+PASS: CPU: record 0 should end where a live capture ends it.
+PASS: CPU: record 1 should start where a live capture starts it.
+PASS: CPU: record 1 should end where a live capture ends it.
+PASS: CPU: record 2 should start where a live capture starts it.
+PASS: CPU: record 2 should end where a live capture ends it.
+PASS: Memory: import should add every record.
+PASS: Memory: record 0 should start where a live capture starts it.
+PASS: Memory: record 0 should end where a live capture ends it.
+PASS: Memory: record 1 should start where a live capture starts it.
+PASS: Memory: record 1 should end where a live capture ends it.
+PASS: Memory: record 2 should start where a live capture starts it.
+PASS: Memory: record 2 should end where a live capture ends it.
+
