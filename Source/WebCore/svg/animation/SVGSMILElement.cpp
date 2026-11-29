@@ -1034,8 +1034,11 @@ void SVGSMILElement::checkRestart(SMILTime elapsed)
         }
     }
 
-    if (elapsed >= m_intervalEnd)
+    if (elapsed >= m_intervalEnd) {
+        if (m_intervalEnd.isFinite())
+            m_lastPercent = calculateAnimationPercentAndRepeat(m_intervalEnd, m_lastRepeat);
         resolveNextInterval();
+    }
 }
 
 void SVGSMILElement::seekToIntervalCorrespondingToTime(SMILTime elapsed)
