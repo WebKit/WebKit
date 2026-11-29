@@ -57,6 +57,7 @@ public:
 
     bool isValidUserContext(const String& userContextID) const;
     String userContextForPage(const WebPageProxy&) const;
+    RefPtr<WebsiteDataStore> dataStoreForUserContext(const String& userContextID);
 
 private:
     struct BidiUserContextDeletionRecord;
@@ -73,6 +74,7 @@ private:
     const Ref<Inspector::BidiBrowserBackendDispatcher> m_browserDomainDispatcher;
     HashMap<String, std::unique_ptr<BidiUserContext>> m_userContexts;
     HashMap<String, std::unique_ptr<BidiUserContextDeletionRecord>> m_userContextsPendingDeletion;
+    RefPtr<WebsiteDataStore> m_defaultUserContextDataStore;
 };
 
 } // namespace WebKit

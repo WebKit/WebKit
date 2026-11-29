@@ -35,8 +35,10 @@
 #include "WebDriverBidiProtocolObjects.h"
 #include "WebPageProxy.h"
 #include "WebProcessPool.h"
+#include "WebProcessProxy.h"
 #include "WebsiteDataStore.h"
 #include <pal/SessionID.h>
+#include <wtf/Borrow.h>
 #include <wtf/FastMalloc.h>
 #include <wtf/HexNumber.h>
 #include <wtf/NeverDestroyed.h>
@@ -91,6 +93,10 @@ BidiBrowserAgent::~BidiBrowserAgent() = default;
 
 void BidiBrowserAgent::didCreatePage(WebPageProxy& page)
 {
+    // Remember the default user context's data store, so that it can still be found after its last page closes.
+    if (!m_defaultUserContextDataStore && page.isControlledByAutomation() && userContextForPage(page) == defaultUserContextID())
+        m_defaultUserContextDataStore = &page.websiteDataStore();
+
     String userContextID = toUserContextIDProtocolString(page.sessionID());
     auto it = m_userContextsPendingDeletion.find(userContextID);
     if (it == m_userContextsPendingDeletion.end())
@@ -129,9 +135,44 @@ bool BidiBrowserAgent::isValidUserContext(const String& userContextID) const
 String BidiBrowserAgent::userContextForPage(const WebPageProxy& page) const
 {
     String userContextID = toUserContextIDProtocolString(page.sessionID());
-    if (m_userContexts.contains(userContextID))
+    // A user context that browser.removeUserContext is closing is still the page's user context, not the default one.
+    if (m_userContexts.contains(userContextID) || m_userContextsPendingDeletion.contains(userContextID))
         return userContextID;
     return defaultUserContextID();
+}
+
+RefPtr<WebsiteDataStore> BidiBrowserAgent::dataStoreForUserContext(const String& userContextID)
+{
+    if (userContextID != defaultUserContextID()) {
+        auto it = m_userContexts.find(userContextID);
+        if (it == m_userContexts.end())
+            return nullptr;
+        return &it->value->dataStore();
+    }
+
+    if (m_defaultUserContextDataStore)
+        return m_defaultUserContextDataStore;
+
+    // The session's first pages can predate it, so look for an automation page in the default user context.
+    // Pages that automation does not control can share the process pool and use the browser's own data
+    // store (for example in Safari), so they are never used.
+    RefPtr session = m_session;
+    if (!session)
+        return nullptr;
+
+    RefPtr processPool = session->processPool();
+    if (!processPool)
+        return nullptr;
+
+    for (Ref process : borrow(processPool->processes()).get()) {
+        for (Ref page : process->mainPages()) {
+            if (page->isControlledByAutomation() && userContextForPage(page) == defaultUserContextID()) {
+                m_defaultUserContextDataStore = &page->websiteDataStore();
+                return m_defaultUserContextDataStore;
+            }
+        }
+    }
+    return nullptr;
 }
 
 // MARK: Inspector::BidiBrowserDispatcherHandler methods.

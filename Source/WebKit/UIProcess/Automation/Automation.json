@@ -93,7 +93,10 @@
                 "NoSuchHistoryEntry",
                 "NodeIsNotAnElement",
                 "UnableToSetFileInput",
-                "NoSuchHandle"
+                "NoSuchHandle",
+                "NoSuchStoragePartition",
+                "UnderspecifiedStoragePartition",
+                "UnableToSetCookie"
             ]
         },
         {
