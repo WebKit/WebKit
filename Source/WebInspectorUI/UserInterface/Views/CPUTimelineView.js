@@ -458,7 +458,11 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
             includeRecordBeforeStart: !discontinuities.length || discontinuities[0].startTime > graphStartTime,
             includeRecordAfterEnd: true,
         });
-        if (!visibleRecords.length || (visibleRecords.length === 1 && visibleRecords[0].endTime < graphStartTime)) {
+
+        // The records before the start and after the end are only used to draw the line graphs to the edges.
+        let isRecordInVisibleRange = (record) => record.endTime >= graphStartTime && record.startTime <= visibleEndTime;
+        let visibleRecordsInRange = visibleRecords.filter(isRecordInVisibleRange);
+        if (!visibleRecordsInRange.length) {
             this.clear();
             return;
         }
@@ -515,15 +519,18 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
 
             dataPoints.push({time, mainThreadUsage, workerThreadUsage, webkitThreadUsage, unknownThreadUsage, usage});
 
-            max = Math.max(max, usage);
-            mainThreadMax = Math.max(mainThreadMax, mainThreadUsage);
-            webkitThreadMax = Math.max(webkitThreadMax, webkitThreadUsage);
-            unknownThreadMax = Math.max(unknownThreadMax, unknownThreadUsage);
+            let recordInVisibleRange = isRecordInVisibleRange(record);
+            if (recordInVisibleRange) {
+                max = Math.max(max, usage);
+                mainThreadMax = Math.max(mainThreadMax, mainThreadUsage);
+                webkitThreadMax = Math.max(webkitThreadMax, webkitThreadUsage);
+                unknownThreadMax = Math.max(unknownThreadMax, unknownThreadUsage);
 
-            min = Math.min(min, usage);
-            mainThreadMin = Math.min(mainThreadMin, mainThreadUsage);
-            webkitThreadMin = Math.min(webkitThreadMin, webkitThreadUsage);
-            unknownThreadMin = Math.min(unknownThreadMin, unknownThreadUsage);
+                min = Math.min(min, usage);
+                mainThreadMin = Math.min(mainThreadMin, mainThreadUsage);
+                webkitThreadMin = Math.min(webkitThreadMin, webkitThreadUsage);
+                unknownThreadMin = Math.min(unknownThreadMin, unknownThreadUsage);
+            }
 
             let workersSeenInLastRecord = workersSeenInCurrentRecord;
             workersSeenInCurrentRecord = new Set;
@@ -535,6 +542,9 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
                     workersSeenInCurrentRecord.add(targetId);
                     let workerData = workersDataMap.get(targetId);
                     if (!workerData) {
+                        if (record.startTime > visibleEndTime)
+                            continue;
+
                         workerData = {
                             discontinuities: originalDiscontinuities.slice(),
                             recordsCount: 0,
@@ -568,12 +578,14 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
                     }
 
                     workerData.dataPoints.push({time, usage});
-                    workerData.recordsCount += 1;
-                    workerData.weightedSum += usage * timeInRange;
-                    workerData.totalTime += timeInRange;
-                    workerData.max = Math.max(workerData.max, usage);
-                    workerData.min = Math.min(workerData.min, usage);
-                    workerData.average += usage;
+                    if (recordInVisibleRange) {
+                        workerData.recordsCount += 1;
+                        workerData.weightedSum += usage * timeInRange;
+                        workerData.totalTime += timeInRange;
+                        workerData.max = Math.max(workerData.max, usage);
+                        workerData.min = Math.min(workerData.min, usage);
+                        workerData.average += usage;
+                    }
                 }
             }
 
@@ -590,10 +602,10 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.TimelineView
 
         // Weight each record by the time it overlaps the visible range, instead of a plain mean of
         // records, so the records before the start and after the end don't count as if fully visible.
-        let average = WI.Timeline.timeWeightedAverage(visibleRecords, graphStartTime, visibleEndTime, (record) => record.usage);
-        let mainThreadAverage = WI.Timeline.timeWeightedAverage(visibleRecords, graphStartTime, visibleEndTime, (record) => record.mainThreadUsage);
-        let webkitThreadAverage = WI.Timeline.timeWeightedAverage(visibleRecords, graphStartTime, visibleEndTime, (record) => record.webkitThreadUsage);
-        let unknownThreadAverage = WI.Timeline.timeWeightedAverage(visibleRecords, graphStartTime, visibleEndTime, (record) => record.unknownThreadUsage);
+        let average = WI.Timeline.timeWeightedAverage(visibleRecordsInRange, graphStartTime, visibleEndTime, (record) => record.usage);
+        let mainThreadAverage = WI.Timeline.timeWeightedAverage(visibleRecordsInRange, graphStartTime, visibleEndTime, (record) => record.mainThreadUsage);
+        let webkitThreadAverage = WI.Timeline.timeWeightedAverage(visibleRecordsInRange, graphStartTime, visibleEndTime, (record) => record.webkitThreadUsage);
+        let unknownThreadAverage = WI.Timeline.timeWeightedAverage(visibleRecordsInRange, graphStartTime, visibleEndTime, (record) => record.unknownThreadUsage);
 
         for (let workerData of workersDataMap.values()) {
             // Weight each record by the time it overlaps the visible range, like `WI.Timeline.timeWeightedAverage`.
