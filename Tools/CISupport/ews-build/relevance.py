@@ -69,6 +69,32 @@ NO_BUILD_INPUTS = [
 
 BUILD = Relevance(exclude=NO_BUILD_INPUTS)
 
+# run-webkit-tests, WebKitTestRunner and DumpRenderTree never read these paths either.
+# PerformanceTests/ is not listed because LayoutTests/fast/harness/perftests loads PerformanceTests/resources/runner.js,
+# and Tools/Scripts/webkitpy/api_tests/ is not listed because webkitpy/port/darwin.py imports it.
+NO_LAYOUT_TEST_INPUTS = NO_BUILD_INPUTS + [
+    re.compile(rb'^Tools/TestWebKitAPI/', re.IGNORECASE),
+    re.compile(rb'^TestExpectations/', re.IGNORECASE),
+    re.compile(rb'^JSTests/', re.IGNORECASE),
+    re.compile(rb'^WebDriverTests/', re.IGNORECASE),
+    re.compile(rb'^Tools/minidriver/', re.IGNORECASE),
+    re.compile(rb'^ManualTests/', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/(run-api-tests|run-gtk-tests|run-wpe-tests|run-javascriptcore-tests|run-webdriver-tests)$', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/webkitpy/webdriver_tests/', re.IGNORECASE),
+]
+
+# A web-platform-tests run only reads the imported/w3c tree, and the LayoutTests directories the WPT server aliases:
+# resources/ (testharnessreport.js, testdriver-vendor.js, /webkit-test-resources/) and http/wpt/ (/WebKit/).
+# Expectations, per-test options and platform baselines for those tests are read too.
+NO_WPT_TEST_INPUTS = NO_LAYOUT_TEST_INPUTS + [
+    re.compile(rb'^LayoutTests/(?!imported/w3c/|resources/|http/wpt/|tests-options\.json$|TestExpectations|platform/[^/]+/(TestExpectations|imported/w3c/|http/wpt/))', re.IGNORECASE),
+]
+
+LAYOUT_TESTS = Relevance(exclude=NO_LAYOUT_TEST_INPUTS)
+
+# For the queues that only run imported/w3c/web-platform-tests.
+WPT_TESTS = Relevance(exclude=NO_WPT_TEST_INPUTS)
+
 BINDINGS_TESTS = Relevance(include=[
     re.compile(rb'Source/WebCore', re.IGNORECASE),
     re.compile(rb'Source/WebKit/WebProcess/Extensions/Bindings', re.IGNORECASE),

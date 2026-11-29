@@ -213,6 +213,7 @@ class TestFactory(Factory):
 class StressTestFactory(TestFactory):
     findModifiedLayoutTests = True
     skipBuildIfNoResult = True
+    changeRelevance = relevance.LAYOUT_TESTS
 
     def __init__(self, platform, configuration=None, architectures=None, triggered_by=None, additionalArguments=None, **kwargs):
         Factory.__init__(self, platform=platform, configuration=configuration, architectures=architectures, buildOnly=False, triggered_by=triggered_by, additionalArguments=additionalArguments)
@@ -300,6 +301,13 @@ class iOSTestsFactory(TestFactory):
     LayoutTestClass = RunWebKitTests
     findModifiedLayoutTests = True
     willTriggerCrashLogSubmission = True
+    changeRelevance = relevance.LAYOUT_TESTS
+
+    def __init__(self, platform, configuration=None, architectures=None, triggered_by=None, additionalArguments=None, **kwargs):
+        arguments = additionalArguments or []
+        if 'imported/w3c/web-platform-tests' in arguments and '--exclude-tests' not in arguments:
+            self.changeRelevance = relevance.WPT_TESTS
+        super().__init__(platform=platform, configuration=configuration, architectures=architectures, triggered_by=triggered_by, additionalArguments=additionalArguments, **kwargs)
 
 
 class visionOSBuildFactory(BuildFactory):
@@ -314,6 +322,7 @@ class visionOSTestsFactory(TestFactory):
     LayoutTestClass = RunWebKitTests
     findModifiedLayoutTests = True
     willTriggerCrashLogSubmission = True
+    changeRelevance = relevance.LAYOUT_TESTS
 
 
 class macOSBuildFactory(BuildFactory):
@@ -343,11 +352,13 @@ class macOSWK2Factory(TestFactory):
     LayoutTestClass = RunWebKitTests
     findModifiedLayoutTests = True
     willTriggerCrashLogSubmission = True
+    changeRelevance = relevance.LAYOUT_TESTS
 
 
 class macOSSiteIsolationFactory(TestFactory):
     findModifiedLayoutTests = True
     willTriggerCrashLogSubmission = True
+    changeRelevance = relevance.WPT_TESTS
 
     def __init__(self, platform, configuration=None, architectures=None, triggered_by=None, additionalArguments=None, **kwargs):
         Factory.__init__(self, platform=platform, configuration=configuration, architectures=architectures, buildOnly=False, triggered_by=triggered_by, additionalArguments=additionalArguments)
@@ -371,6 +382,7 @@ class WinBuildFactory(BuildFactory):
 
 class WinTestsFactory(TestFactory):
     LayoutTestClass = RunWebKitTests
+    changeRelevance = relevance.LAYOUT_TESTS
 
 
 class GTKBuildFactory(BuildFactory):
@@ -380,6 +392,7 @@ class GTKBuildFactory(BuildFactory):
 class GTKTestsFactory(TestFactory):
     LayoutTestClass = RunWebKitTestsRedTree
     findModifiedLayoutTests = True
+    changeRelevance = relevance.LAYOUT_TESTS
 
 
 class WPEBuildFactory(BuildFactory):
@@ -393,6 +406,7 @@ class GTK3GCCBuildFactory(GTKBuildFactory):
 class WPETestsFactory(TestFactory):
     LayoutTestClass = RunWebKitTestsRedTree
     findModifiedLayoutTests = True
+    changeRelevance = relevance.LAYOUT_TESTS
 
 
 class ServicesFactory(Factory):

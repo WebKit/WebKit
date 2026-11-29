@@ -106,6 +106,121 @@ class TestBuildRelevance(RelevanceTestCase):
         self.assertRelevant('+++ docs/other.md', '--- docs/moved.md')
 
 
+class TestLayoutTestsRelevance(RelevanceTestCase):
+    rule = relevance.LAYOUT_TESTS
+
+    def test_changes_that_layout_tests_never_read_are_skipped(self):
+        for files in [
+            ('+++ Websites/webkit.org/foo.html', '+++ docs/bar.md', '+++ Tools/CISupport/ews-build/steps.py'),
+            ('+++ Tools/TestWebKitAPI/Tests/WebKit/Foo.mm', '+++ Tools/TestWebKitAPI/Resources/foo.html', '+++ Tools/TestWebKitAPI/TestWebKitAPI.xcodeproj/project.pbxproj'),
+            ('+++ TestExpectations/apitests',),
+            ('+++ JSTests/stress/foo.js', '+++ JSTests/test262/test/foo.js'),
+            ('+++ WebDriverTests/TestExpectations.json', '+++ WebDriverTests/imported/w3c/webdriver/tests/foo.py'),
+            ('+++ Tools/minidriver/minidriver.xcodeproj/project.pbxproj',),
+            ('+++ ManualTests/foo.html',),
+            ('+++ Tools/Scripts/run-api-tests', '+++ Tools/Scripts/run-gtk-tests', '+++ Tools/Scripts/run-wpe-tests'),
+            ('+++ Tools/Scripts/run-javascriptcore-tests', '+++ Tools/Scripts/run-webdriver-tests'),
+            ('+++ Tools/Scripts/webkitpy/webdriver_tests/webdriver_test_runner.py',),
+            ('+++ Tools/TestWebKitAPI/Tests/WebKit/Foo.mm', '+++ JSTests/stress/foo.js', '+++ docs/bar.md'),
+        ]:
+            self.assertIrrelevant(*files)
+
+    def test_changes_that_layout_tests_read_need_a_run(self):
+        for file_name in [
+            'LayoutTests/fast/dom/foo.html',
+            'LayoutTests/platform/ios/TestExpectations',
+            'LayoutTests/imported/w3c/web-platform-tests/dom/foo.html',
+            'Source/WebCore/dom/Node.cpp',
+            'Tools/WebKitTestRunner/TestController.cpp',
+            'Tools/DumpRenderTree/TestRunner.cpp',
+            'Tools/Scripts/run-webkit-tests',
+            'Tools/Scripts/webkitpy/layout_tests/run_webkit_tests.py',
+            'Tools/Scripts/webkitpy/port/mac.py',
+            'Tools/Scripts/run-api-tests-extra',
+            'Tools/CISupport/Shared/steps.py',
+            'Tools/Scripts/filter-test-logs',
+            'SomeNewTopLevelDir/foo.txt',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_python_imported_by_the_ports_is_not_skipped(self):
+        # webkitpy/port/darwin.py imports webkitpy.api_tests.runner.
+        self.assertRelevant('+++ Tools/Scripts/webkitpy/api_tests/runner.py')
+        self.assertRelevant('+++ Tools/Scripts/webkitpy/api_tests/blocklist.txt')
+
+    def test_perf_runner_loaded_by_layout_tests_is_not_skipped(self):
+        # LayoutTests/fast/harness/perftests loads PerformanceTests/resources/runner.js.
+        self.assertRelevant('+++ PerformanceTests/resources/runner.js')
+        self.assertRelevant('+++ PerformanceTests/Speedometer/foo.js')
+
+    def test_unlisted_files_next_to_skipped_ones_are_not_skipped(self):
+        self.assertRelevant('+++ Tools/TestWebKitAPIExtras/foo.cpp')
+        self.assertRelevant('+++ Tools/Scripts/run-javascriptcore-tests-extra')
+        self.assertRelevant('+++ TestExpectationsExtra/foo')
+        self.assertRelevant('+++ Source/JSTests/foo.js')
+
+    def test_removed_or_renamed_files_need_a_run(self):
+        self.assertRelevant('--- Tools/TestWebKitAPI/Tests/WebKit/Foo.mm')
+        self.assertRelevant('+++ JSTests/stress/foo.js', '--- JSTests/stress/moved.js')
+
+
+class TestWPTTestsRelevance(RelevanceTestCase):
+    rule = relevance.WPT_TESTS
+
+    def test_changes_that_wpt_never_reads_are_skipped(self):
+        for files in [
+            ('+++ LayoutTests/fast/dom/foo.html', '+++ LayoutTests/fast/dom/foo-expected.txt'),
+            ('+++ LayoutTests/http/tests/security/foo.html', '+++ LayoutTests/http/tests/resources/foo.js'),
+            ('+++ LayoutTests/imported/blink/fast/foo.html', '+++ LayoutTests/imported/mozilla/foo.html'),
+            ('+++ LayoutTests/platform/ios/fast/dom/foo-expected.txt', '+++ LayoutTests/platform/mac/http/tests/foo-expected.txt'),
+            ('+++ LayoutTests/js/foo.html', '+++ LayoutTests/inspector/foo.html', '+++ LayoutTests/webgl/TestExpectations'),
+            ('+++ Tools/TestWebKitAPI/Tests/WebKit/Foo.mm', '+++ JSTests/stress/foo.js', '+++ docs/bar.md'),
+            ('+++ LayoutTests/fast/dom/foo.html', '+++ Tools/TestWebKitAPI/Tests/WebKit/Foo.mm'),
+        ]:
+            self.assertIrrelevant(*files)
+
+    def test_layout_tests_paths_wpt_reads_need_a_run(self):
+        for file_name in [
+            'LayoutTests/imported/w3c/web-platform-tests/dom/foo.html',
+            'LayoutTests/imported/w3c/web-platform-tests/css/css-grid/foo.html',
+            'LayoutTests/imported/w3c/resources/config.json',
+            'LayoutTests/imported/w3c/resources/resource-files.json',
+            'LayoutTests/imported/w3c/common/foo.js',
+            'LayoutTests/resources/testharnessreport.js',
+            'LayoutTests/resources/testdriver-vendor.js',
+            'LayoutTests/resources/foo.js',
+            'LayoutTests/http/wpt/resources/foo.js',
+            'LayoutTests/TestExpectations',
+            'LayoutTests/tests-options.json',
+            'LayoutTests/platform/ios/TestExpectations',
+            'LayoutTests/platform/ios-wk2/TestExpectations',
+            'LayoutTests/platform/mac/TestExpectationsRosetta',
+            'LayoutTests/platform/mac-site-isolation/TestExpectations',
+            'LayoutTests/platform/mac/imported/w3c/web-platform-tests/dom/foo-expected.txt',
+            'LayoutTests/platform/ios/http/wpt/foo-expected.txt',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_changes_to_what_every_layout_test_queue_reads_need_a_run(self):
+        for file_name in [
+            'Source/WebCore/dom/Node.cpp',
+            'Tools/WebKitTestRunner/TestController.cpp',
+            'Tools/Scripts/run-webkit-tests',
+            'Tools/Scripts/webkitpy/layout_tests/servers/web_platform_test_server.py',
+            'Tools/Scripts/webkitpy/api_tests/runner.py',
+            'PerformanceTests/resources/runner.js',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_mixed_changes_need_a_run(self):
+        self.assertRelevant('+++ LayoutTests/fast/dom/foo.html', '+++ LayoutTests/imported/w3c/web-platform-tests/dom/foo.html')
+        self.assertRelevant('+++ LayoutTests/fast/dom/foo.html', '+++ Source/WebCore/dom/Node.cpp')
+
+    def test_removed_or_renamed_files_need_a_run(self):
+        self.assertRelevant('--- LayoutTests/fast/dom/foo.html')
+        self.assertRelevant('+++ LayoutTests/fast/dom/foo.html', '--- LayoutTests/fast/dom/moved.html')
+
+
 class TestJSCRelevance(RelevanceTestCase):
     rule = relevance.JSC
 
