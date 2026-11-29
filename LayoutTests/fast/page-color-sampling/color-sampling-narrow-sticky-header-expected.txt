@@ -1,0 +1,10 @@
+PASS colorsWithFixedBar.top is null
+PASS colorsWithDarkHeader.top is null
+PASS colorsWithTranslucentHeader.top is "multiple"
+PASS colorsWithTranslucentHeader.bottom is null
+PASS colorsWithTranslucentHeader.right is null
+PASS colorsWithToast.top is "multiple"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

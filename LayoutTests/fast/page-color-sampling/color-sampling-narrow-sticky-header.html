@@ -1,0 +1,163 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ ContentInsetBackgroundFillEnabled=true pageTopColorSamplingEnabled=true useFlexibleViewport=true obscuredInset.top=50 ] -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body, html {
+    margin: 0;
+    font-family: system-ui;
+    background: white;
+}
+
+.layout {
+    display: flex;
+}
+
+nav {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    width: 15%;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    padding-top: 10px;
+    box-sizing: border-box;
+}
+
+nav a {
+    display: block;
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
+    background: rgb(30, 30, 30);
+}
+
+main {
+    width: 64%;
+    flex-shrink: 0;
+}
+
+header {
+    position: sticky;
+    top: 0;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+}
+
+header.dark {
+    z-index: 1;
+    margin-bottom: -50px;
+    background: rgb(30, 30, 30);
+}
+
+header.translucent {
+    background: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(12px);
+}
+
+.fixed-bar {
+    position: fixed;
+    top: 0;
+    left: 15%;
+    width: 64%;
+    height: 50px;
+    z-index: 2;
+    background: white;
+}
+
+.toast {
+    position: fixed;
+    top: 0;
+    left: 15%;
+    right: 0;
+    height: 50px;
+    z-index: 2;
+    background: rgb(0, 122, 255);
+}
+
+.tab {
+    width: 80px;
+    height: 20px;
+    border-radius: 10px;
+    background: rgb(128, 128, 128);
+}
+
+.post {
+    height: 120px;
+    margin: 10px;
+    background: rgb(220, 230, 240);
+}
+</style>
+<script src="../../resources/js-test.js"></script>
+<script src="../../resources/ui-helper.js"></script>
+<script>
+jsTestIsAsync = true;
+
+addEventListener("load", async () => {
+    const main = document.querySelector("main");
+    for (let i = 0; i < 30; ++i) {
+        const post = document.createElement("div");
+        post.className = "post";
+        main.appendChild(post);
+    }
+
+    await UIHelper.setObscuredInsets(50, 0, 0, 0);
+    scrollTo(0, 500);
+    await UIHelper.ensurePresentationUpdate();
+
+    colorsWithFixedBar = await UIHelper.fixedContainerEdgeColors();
+    shouldBeNull("colorsWithFixedBar.top");
+
+    document.querySelector(".fixed-bar").remove();
+    await UIHelper.ensurePresentationUpdate();
+
+    colorsWithDarkHeader = await UIHelper.fixedContainerEdgeColors();
+    shouldBeNull("colorsWithDarkHeader.top");
+
+    document.querySelector("header.dark").remove();
+    await UIHelper.ensurePresentationUpdate();
+
+    colorsWithTranslucentHeader = await UIHelper.fixedContainerEdgeColors();
+    shouldBeEqualToString("colorsWithTranslucentHeader.top", "multiple");
+    shouldBeNull("colorsWithTranslucentHeader.bottom");
+    shouldBeNull("colorsWithTranslucentHeader.right");
+
+    const toast = document.createElement("div");
+    toast.className = "toast";
+    document.querySelector(".layout").appendChild(toast);
+    await UIHelper.ensurePresentationUpdate();
+
+    colorsWithToast = await UIHelper.fixedContainerEdgeColors();
+    shouldBeEqualToString("colorsWithToast.top", "multiple");
+    finishJSTest();
+});
+</script>
+</head>
+<body>
+<div class="layout">
+    <nav>
+        <a href="#"></a>
+        <a href="#"></a>
+        <a href="#"></a>
+        <a href="#"></a>
+    </nav>
+    <main>
+        <header class="dark">
+            <div class="tab"></div>
+            <div class="tab"></div>
+        </header>
+        <header class="translucent">
+            <div class="tab"></div>
+            <div class="tab"></div>
+        </header>
+    </main>
+    <div class="fixed-bar"></div>
+</div>
+</body>
+</html>
