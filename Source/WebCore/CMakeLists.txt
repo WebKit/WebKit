@@ -3341,6 +3341,18 @@ list(APPEND WebCore_SOURCES ${WebCore_DERIVED_SOURCES_DIR}/NodeName.cpp)
 GENERATE_DOM_NAME_ENUM(Namespace)
 list(APPEND WebCore_SOURCES ${WebCore_DERIVED_SOURCES_DIR}/Namespace.cpp)
 
+if (SWIFT_REQUIRED AND APPLE)
+    # C++ sources that include WebCore-Swift.h. They build in WebCore_SwiftInterop, after the Swift
+    # compilation that generates WebCoreSwift-Generated.h, so keep them out of the unified sources.
+    set(WebCore_SWIFT_INTEROP_SOURCES
+        editing/InsertTextCommand.cpp
+    )
+    foreach (_f IN LISTS WebCore_SWIFT_INTEROP_SOURCES)
+        cmake_path(GET _f FILENAME _fn)
+        list(APPEND WebCore_UNIFIED_SOURCE_EXCLUDES "(^|/)${_fn}( |$)")
+    endforeach ()
+endif ()
+
 WEBKIT_COMPUTE_SOURCES(WebCore)
 
 WEBKIT_DEFINE_SUBTARGET_WITH_PREFIX(WebCore WebCoreJSBindings
@@ -3420,10 +3432,9 @@ if (NOT USE_HEADER_MAPS)
 endif ()
 
 if (SWIFT_REQUIRED AND APPLE)
-    # FIXME: Remove SwiftStub.swift once WebCore has real Swift sources.
     set_source_files_properties(${WebCore_DERIVED_SOURCES_DIR}/HTMLNames.swift PROPERTIES GENERATED TRUE)
     target_sources(WebCore PRIVATE
-        ${WEBCORE_DIR}/SwiftStub.swift
+        ${WEBCORE_DIR}/editing/TextListParser.swift
         ${WebCore_DERIVED_SOURCES_DIR}/HTMLNames.swift
     )
 
@@ -3436,9 +3447,6 @@ if (SWIFT_REQUIRED AND APPLE)
         "-Xcc -I${PAL_FRAMEWORK_HEADERS_DIR}"
         "-library-level spi"
     )
-
-    # C++ sources that include WebCoreSwift-Generated.h.
-    set(WebCore_SWIFT_INTEROP_SOURCES SwiftStubInterop.cpp)
 
     WEBKIT_SETUP_SWIFT_AND_GENERATE_SWIFT_CPP_INTEROP_HEADER(WebCore WebCore
         "${WebCore_PRIVATE_HEADERS_DIR}"

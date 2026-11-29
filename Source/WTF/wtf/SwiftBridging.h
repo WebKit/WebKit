@@ -439,6 +439,15 @@
 
 #endif // SWIFT_VIEW
 
+// Swift 6.3 treats some types as unsafe that later versions infer to be safe, such as ones that hold a Vector.
+// SWIFT_SAFE_BEFORE_6_4 marks such a type safe for Swift 6.3 only.
+// FIXME: Remove SWIFT_SAFE_BEFORE_6_4 once WebKit no longer builds Swift with Swift 6.3.
+#if defined(__swift__) && __swift__ < 60400
+#define SWIFT_SAFE_BEFORE_6_4 __attribute__((swift_attr("safe")))
+#else
+#define SWIFT_SAFE_BEFORE_6_4
+#endif
+
 // BASE_CLASS_SWIFT_SHARED_REFERENCE annotates WTF's ref-counted base classes, when the Swift compiler
 // supports derived classes inheriting it. Otherwise each derived class needs DERIVED_CLASS_SWIFT_SHARED_REFERENCE,
 // (which must also repeat SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT because newer Swift doesn't look for it on base

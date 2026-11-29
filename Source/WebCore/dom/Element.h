@@ -224,7 +224,8 @@ public:
 
     // Call this to get the value of an attribute that is known not to be the style
     // attribute or one of the SVG animatable attributes.
-    NODELETE inline bool hasAttributeWithoutSynchronization(const QualifiedName&) const;
+    // The parameter is named because Swift 6.4 crashes compiling a call through a subclass to a member with an unnamed parameter.
+    NODELETE inline bool hasAttributeWithoutSynchronization(const QualifiedName& name) const; // NOLINT(readability/parameter_name)
     inline const AtomString& attributeWithoutSynchronization(const QualifiedName&) const;
     inline const AtomString& attributeWithDefaultARIA(const QualifiedName&) const;
     inline String attributeTrimmedWithDefaultARIA(const QualifiedName&) const;

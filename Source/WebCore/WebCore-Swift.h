@@ -40,5 +40,9 @@
 
 // If Swift function parameters or return types depend on C++ types, the
 // relevant headers must be included here.
+#include "FontAttributes.h"
+#include "StyledElement.h"
+#include "TextListParserCxxInteropSupport.h"
+#include "VisibleSelection.h"
 
 #include "WebCoreSwift-Generated.h"
