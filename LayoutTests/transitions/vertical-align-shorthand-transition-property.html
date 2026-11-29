@@ -1,0 +1,30 @@
+<!DOCTYPE html><!-- webkit-test-runner [ CSSVerticalAlignShorthandEnabled=true ] -->
+<html>
+<head>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("With CSSVerticalAlignShorthandEnabled, 'transition-property: vertical-align' transitions the longhands of the CSS Inline 3 'vertical-align' shorthand, and still serializes as 'vertical-align'.");
+
+const div = document.createElement("div");
+document.body.appendChild(div);
+div.style.transition = "vertical-align 1s linear";
+div.style.verticalAlign = "0px";
+
+// The name resolves to the shorthand, but the computed value keeps the author's name.
+shouldBeEqualToString("getComputedStyle(div).transitionProperty", "vertical-align");
+
+// Flush style so that the change below starts a transition.
+getComputedStyle(div).verticalAlign;
+
+div.style.verticalAlign = "10px";
+getComputedStyle(div).baselineShift;
+
+const animations = div.getAnimations();
+shouldBe("animations.length", "1");
+shouldBe("animations[0] instanceof CSSTransition", "true");
+shouldBeEqualToString("animations[0].transitionProperty", "baseline-shift");
+</script>
+</body>
+</html>

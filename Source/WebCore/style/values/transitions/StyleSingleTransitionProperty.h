@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <WebCore/CSSParserContext.h>
 #include <WebCore/CSSPropertyParser.h>
 #include <WebCore/StyleCustomIdent.h>
 #include <WebCore/StyleValueTypes.h>
@@ -62,8 +63,8 @@ struct SingleTransitionProperty {
     {
     }
 
-    SingleTransitionProperty(CustomIdent&& customIdent)
-        : m_value { fromCustomIdent(WTF::move(customIdent)) }
+    SingleTransitionProperty(CustomIdent&& customIdent, const CSSParserContext& context)
+        : m_value { fromCustomIdent(WTF::move(customIdent), context) }
     {
     }
 
@@ -83,13 +84,14 @@ struct SingleTransitionProperty {
 private:
     using Kind = Variant<CSS::Keyword::All, CSS::Keyword::None, UnknownProperty, CustomProperty, SingleProperty>;
 
-    static Kind fromCustomIdent(CustomIdent&& customIdent)
+    static Kind fromCustomIdent(CustomIdent&& customIdent, const CSSParserContext& context)
     {
         if (isCustomPropertyName(customIdent.value))
             return Kind { CustomProperty { .value = WTF::move(customIdent) } };
-        // Internal properties, like the CSS Inline 3 'vertical-align' shorthand, are not reachable by name.
+        // Internal properties are not reachable by name, but 'vertical-align' resolves to the internal
+        // CSS Inline 3 shorthand when it is enabled (see resolveVerticalAlignShorthand()).
         if (auto propertyID = cssPropertyID(customIdent.value); propertyID != CSSPropertyID::Invalid && !isInternal(propertyID))
-            return Kind { SingleProperty { .value = WTF::move(customIdent), .propertyID = propertyID } };
+            return Kind { SingleProperty { .value = WTF::move(customIdent), .propertyID = resolveVerticalAlignShorthand(propertyID, context) } };
         return Kind { UnknownProperty { .value = WTF::move(customIdent) } };
     }
 

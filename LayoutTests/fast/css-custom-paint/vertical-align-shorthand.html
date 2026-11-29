@@ -1,0 +1,38 @@
+<!DOCTYPE html><!-- webkit-test-runner [ CSSPaintingAPIEnabled=true CSSVerticalAlignShorthandEnabled=true ] -->
+<meta name="assert" content="With 'vertical-align' as the CSS Inline 3 shorthand, paint worklets get its computed value for 'vertical-align' in inputProperties and repaint when its longhands change">
+<link rel="help" content="https://drafts.css-houdini.org/css-paint-api-1/">
+<script src="resources/testharness.js"></script>
+
+<script id="code" type="text/worklet">
+  class MyPaint {
+    static get inputProperties() { return ['vertical-align']; }
+
+    paint(ctx, geom, properties) {
+      ctx.fillStyle = properties.get('vertical-align').toString() == "12px" ? "green" : "red";
+      ctx.fillRect(0, 0, geom.width, geom.height);
+    }
+  }
+  registerPaint('vertical-align-paint', MyPaint);
+</script>
+
+<script type="text/javascript">
+  importWorklet(CSS.paintWorklet, document.getElementById('code').textContent);
+
+  // FIXME: Once importWorklet returns a promise, these setTimeouts should go away.
+  setTimeout(function() {
+    document.getElementById('paint').style.setProperty('baseline-shift', '12px');
+  }, 500);
+</script>
+
+<style>
+  #paint {
+    background-image: paint(vertical-align-paint);
+    vertical-align: 6px;
+    width: 150px;
+    height: 150px;
+  }
+</style>
+
+<body>
+  <div id="paint"></div>
+</body>
