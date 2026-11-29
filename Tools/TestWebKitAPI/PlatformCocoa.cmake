@@ -820,6 +820,7 @@ list(APPEND TestWebKit_SOURCES
 
     Tests/WebKit/WKWebView/Challenge.swift
     Tests/WebKit/WKWebView/CodingTests.swift
+    Tests/WebKit/WKWebView/CompressionDictionaryTests.swift
     Tests/WebKit/WKWebView/ContentAutoSizing.swift
     Tests/WebKit/WKWebView/CopyHTML.swift
     Tests/WebKit/WKWebView/CopyRTF.swift
