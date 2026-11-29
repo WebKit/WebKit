@@ -23,7 +23,7 @@
 
 from . import loadConfig, relevance
 from .factories import BuildFactory, macOSBuildOnlyFactory
-from .steps import CheckChangeRelevance, ConfigureBuild, ResultsDatabase, ResultsDBReportMixin, RunAPITests, RunJavaScriptCoreTests, RunWebKitTests, ValidateChange
+from .steps import CheckChangeRelevance, ConfigureBuild, ResultsDatabase, ResultsDBReportMixin, RunAPITests, RunJavaScriptCoreTests, RunWebKitTests, ValidateChange, partition_triggers_by_relevance
 import os
 import unittest
 
@@ -1339,3 +1339,58 @@ class TestBuildQueueChangeRelevance(unittest.TestCase):
         self.assertIsInstance(self.builders[name]['factory'], macOSBuildOnlyFactory)
         self.assertTrue(self.triggers(name))
         self.assertIs(self.change_relevance(name), relevance.API_TESTS_BUILD)
+
+
+class TestFastSkipTriggers(unittest.TestCase):
+
+    def setUp(self):
+        cwd = os.path.dirname(os.path.abspath(__file__))
+        self.config = {}
+        loadConfig.loadBuilderConfig(self.config, is_test_mode_enabled=True, master_prefix_path=cwd)
+        self.schedulers = {scheduler.name: scheduler for scheduler in self.config['schedulers']}
+        self.triggers = {builder['name']: builder['triggers'] for builder in loadConfig.render_config()['builders'] if builder.get('triggers')}
+
+    def partition(self, builder_name, *files):
+        changed_files = '\n'.join(f'+++ {path}' for path in files).encode('utf-8')
+        relevant_triggers, fast_skip_triggers = partition_triggers_by_relevance(self.triggers[builder_name], changed_files)
+        for name in relevant_triggers:
+            self.assertIsNone(self.schedulers[name]._config_kwargs.get('priority'), name)
+        for name in fast_skip_triggers:
+            scheduler = self.schedulers[name]
+            self.assertEqual(scheduler._config_kwargs.get('priority'), loadConfig.FAST_SKIP_SCHEDULER_PRIORITY, name)
+            self.assertEqual(scheduler._config_kwargs['builderNames'], self.schedulers[name[:-len(loadConfig.FAST_SKIP_SCHEDULER_SUFFIX)]]._config_kwargs['builderNames'], name)
+        return relevant_triggers, fast_skip_triggers
+
+    def test_webcore_change(self):
+        self.assertEqual(self.partition('macOS-Sequoia-Release-Build-EWS', 'Source/WebCore/dom/Node.cpp'), (
+            ['api-tests-mac-ews', 'macos-sequoia-release-wk2-tests-ews', 'macos-sequoia-release-wk2-intel-tests-ews', 'macos-release-wk2-stress-tests-ews', 'macos-sequoia-release-site-isolation-tests-ews'],
+            ['jsc-tests-x86-64-ews-fast'],
+        ))
+        self.assertEqual(self.partition('WPE-Build-EWS', 'Source/WebCore/dom/Node.cpp'), (
+            ['wpe-wk2-tests-ews', 'api-tests-wpe-ews'],
+            ['jsc-tests-wpe-ews-fast'],
+        ))
+        self.assertEqual(self.partition('macOS-Golden-Gate-Debug-Build-EWS', 'Source/WebCore/dom/Node.cpp'), (
+            ['macos-golden-gate-debug-api-tests-ews', 'macos-golden-gate-debug-wk2-tests-ews'],
+            ['macos-golden-gate-debug-webdriver-tests-ews-fast'],
+        ))
+
+    def test_api_test_change(self):
+        self.assertEqual(self.partition('iOS-27-Simulator-Build-EWS', 'Tools/TestWebKitAPI/Tests/WebKit/Foo.mm'), (
+            ['api-tests-ios-sim-ews'],
+            ['ios-27-sim-wk2-tests-ews-fast', 'ios-27-sim-wpt-wk2-tests-ews-fast'],
+        ))
+
+    def test_layout_test_change(self):
+        self.assertEqual(self.partition('iOS-27-Simulator-Build-EWS', 'LayoutTests/fast/dom/foo.html'), (
+            ['api-tests-ios-sim-ews', 'ios-27-sim-wk2-tests-ews'],
+            ['ios-27-sim-wpt-wk2-tests-ews-fast'],
+        ))
+
+    def test_source_change_relevant_to_every_tester(self):
+        for builder_name, triggers in self.triggers.items():
+            self.assertEqual(self.partition(builder_name, 'Source/WTF/wtf/Vector.h', 'Source/WebDriver/Session.cpp'), (triggers, []), builder_name)
+
+    def test_no_changed_files(self):
+        for builder_name, triggers in self.triggers.items():
+            self.assertEqual(self.partition(builder_name), (triggers, []), builder_name)

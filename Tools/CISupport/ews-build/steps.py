@@ -1542,15 +1542,17 @@ class CheckOutPullRequest(steps.ShellSequence, ShellMixin):
         return super().getResultSummary()
 
 
-class AnalyzeChange(buildstep.BuildStep, AddToLogMixin):
-    flunkOnFailure = True
-    haltOnFailure = True
-
+class ChangedFilesMixin(object):
     def _get_changed_files(self):
         sourcestamp = self.build.getSourceStamp(self.getProperty('codebase', ''))
         if sourcestamp and sourcestamp.changes:
             return '\n'.join(sourcestamp.changes[0].files).encode('utf-8')
         return None
+
+
+class AnalyzeChange(buildstep.BuildStep, AddToLogMixin, ChangedFilesMixin):
+    flunkOnFailure = True
+    haltOnFailure = True
 
     def getResultSummary(self):
         if self.results in [FAILURE, SKIPPED]:
@@ -2786,6 +2788,28 @@ class RevertAppliedChanges(steps.ShellSequence):
         return super().run()
 
 
+# A tester that will skip a change still waits for a free worker before CheckChangeRelevance can skip it.
+# loadConfig gives each such tester a '-fast' copy of its Triggerable scheduler with a higher priority,
+# and records the tester's relevance rule here, so the next free worker skips the change first.
+FAST_SKIP_SCHEDULER_SUFFIX = '-fast'
+FAST_SKIP_SCHEDULER_RELEVANCE = {}
+
+
+def partition_triggers_by_relevance(triggers, changed_files):
+    relevant_triggers = []
+    fast_skip_triggers = []
+    for trigger_name in triggers:
+        # A tester that retries asks for the scheduler that triggered it, which may be a '-fast' one.
+        if trigger_name.endswith(FAST_SKIP_SCHEDULER_SUFFIX) and trigger_name[:-len(FAST_SKIP_SCHEDULER_SUFFIX)] in FAST_SKIP_SCHEDULER_RELEVANCE:
+            trigger_name = trigger_name[:-len(FAST_SKIP_SCHEDULER_SUFFIX)]
+        rule = FAST_SKIP_SCHEDULER_RELEVANCE.get(trigger_name)
+        if changed_files and rule and not rule.is_relevant(changed_files):
+            fast_skip_triggers.append(trigger_name + FAST_SKIP_SCHEDULER_SUFFIX)
+        else:
+            relevant_triggers.append(trigger_name)
+    return relevant_triggers, fast_skip_triggers
+
+
 class Trigger(trigger.Trigger):
     # By default, set updateSourceStamp=False so that the triggered build uses the sourcestamp of the triggering build.
     def __init__(self, schedulerNames, include_revision=True, triggers=None, pull_request=False, updateSourceStamp=False, **kwargs):
@@ -3167,7 +3191,7 @@ class BuildLogLineObserver(ParseByLineLogObserver):
             self.error_context_buffer = []
 
 
-class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin):
+class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin, ChangedFilesMixin):
     name = 'compile-webkit'
     description = ['compiling']
     descriptionDone = ['Compiled WebKit']
@@ -3309,8 +3333,10 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin):
                 else:
                     steps_to_add.extend([UploadBuiltProduct()])
                 if triggers:
+                    relevant_triggers, fast_skip_triggers = partition_triggers_by_relevance(triggers, self._get_changed_files())
+                    # Each Triggerable scheduler sets the priority of the build requests it creates.
                     steps_to_add.append(Trigger(
-                        schedulerNames=triggers,
+                        schedulerNames=relevant_triggers + fast_skip_triggers,
                         pull_request=bool(self.getProperty('github.number')),
                     ))
 
