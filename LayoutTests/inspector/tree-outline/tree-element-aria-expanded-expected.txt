@@ -1,0 +1,59 @@
+Tests for WI.TreeElement aria-expanded state.
+
+
+== Running test suite: TreeElement.AriaExpanded
+-- Running test case: TreeElement.AriaExpanded.InitialState
+PASS: Collapsed parent should have aria-expanded='false' on attach.
+PASS: Leaf should not have aria-expanded on attach.
+PASS: Collapsing a leaf should not add aria-expanded.
+
+-- Running test case: TreeElement.AriaExpanded.ExpandAndCollapse
+PASS: Parent with appended child should start with aria-expanded='false'.
+PASS: Expanded parent should have aria-expanded='true'.
+PASS: Children group for "Parent" should not have aria-expanded.
+PASS: Collapsed parent should have aria-expanded='false'.
+PASS: Children group for "Parent" should not have aria-expanded.
+
+-- Running test case: TreeElement.AriaExpanded.HasChildrenChanges
+PASS: Leaf should not have aria-expanded.
+PASS: Setting hasChildren=true should set aria-expanded='false'.
+PASS: Setting hasChildren=false should remove aria-expanded.
+PASS: Expanded parent should have aria-expanded='true'.
+PASS: Children group for "Item" should not have aria-expanded.
+PASS: Removing the last child should remove aria-expanded.
+PASS: Children group for "Item" should not have aria-expanded.
+
+-- Running test case: TreeElement.AriaExpanded.ExpandEmptiedRowThenAppendChild
+PASS: Expanded parent should have aria-expanded='true'.
+PASS: Children group for "Parent" should not have aria-expanded.
+PASS: Emptied parent should not have aria-expanded.
+PASS: Children group for "Parent" should not have aria-expanded.
+PASS: Calling expand() on an empty row should not add aria-expanded.
+PASS: Children group for "Parent" should not have aria-expanded.
+PASS: Parent row should remain drawn collapsed.
+PASS: Parent drawn collapsed should have aria-expanded='false'.
+PASS: Children group for "Parent" should not have aria-expanded.
+PASS: Parent row should now be drawn expanded.
+PASS: Re-expanded parent should have aria-expanded='true'.
+PASS: Children group for "Parent" should not have aria-expanded.
+
+-- Running test case: TreeElement.AriaExpanded.ExpandEmptyRowThenPopulate
+PASS: Empty row after expand() should not have aria-expanded.
+PASS: Row should remain drawn collapsed when only hasChildren changes.
+PASS: Collapsed row should have aria-expanded='false'.
+PASS: Row should expand when first child is appended.
+PASS: Expanded row should have aria-expanded='true'.
+PASS: Children group for "Item" should not have aria-expanded.
+
+-- Running test case: TreeElement.AriaExpanded.AttachedWhileExpanded
+PASS: Pre-expanded parent should have expanded class.
+PASS: Pre-expanded parent should have aria-expanded='true'.
+PASS: Children group for "PreExpandedParent" should not have aria-expanded.
+PASS: Pre-expanded empty row should not have expanded class.
+PASS: Pre-expanded empty row should not have aria-expanded.
+PASS: Row should stay collapsed when hasChildren becomes true.
+PASS: Row should have aria-expanded='false' when hasChildren becomes true.
+PASS: Nested child expanded before parent should have expanded class.
+PASS: Nested child expanded before parent should have aria-expanded='true'.
+PASS: Children group for "Inner" should not have aria-expanded.
+

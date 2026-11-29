@@ -135,9 +135,10 @@ WI.TreeElement = class TreeElement extends WI.Object
         if (!this._listItemNode)
             return;
 
-        if (x)
+        if (x) {
             this._listItemNode.classList.add("parent");
-        else {
+            this._updateAriaExpanded();
+        } else {
             this._listItemNode.classList.remove("parent");
             this.collapse();
         }
@@ -239,6 +240,12 @@ WI.TreeElement = class TreeElement extends WI.Object
         }
     }
 
+    _updateAriaExpanded()
+    {
+        if (this._listItemNode)
+            this._listItemNode.ariaExpanded = this.hasChildren ? this._listItemNode.classList.contains("expanded") : null;
+    }
+
     _attach()
     {
         if (!this._listItemNode || this.parent._shouldRefreshChildren) {
@@ -254,12 +261,13 @@ WI.TreeElement = class TreeElement extends WI.Object
 
             if (this.hasChildren)
                 this._listItemNode.classList.add("parent");
-            if (this.expanded)
+            if (this.hasChildren && this.expanded && this._childrenListNode?.classList.contains("expanded"))
                 this._listItemNode.classList.add("expanded");
             if (this.selected)
                 this._listItemNode.classList.add("selected");
             if (!this.selectable)
                 this._listItemNode.classList.add("non-selectable");
+            this._updateAriaExpanded();
 
             this._listItemNode.addEventListener("click", WI.TreeElement.treeElementToggled);
             this._listItemNode.addEventListener("dblclick", WI.TreeElement.treeElementDoubleClicked);
@@ -343,16 +351,13 @@ WI.TreeElement = class TreeElement extends WI.Object
 
     collapse()
     {
-        if (this._listItemNode) {
+        if (this._listItemNode)
             this._listItemNode.classList.remove("expanded");
-            this._listItemNode.ariaExpanded = false;
-        }
-        if (this._childrenListNode) {
+        if (this._childrenListNode)
             this._childrenListNode.classList.remove("expanded");
-            this._childrenListNode.ariaExpanded = false;
-        }
 
         this.expanded = false;
+        this._updateAriaExpanded();
         if (this.treeOutline)
             this.treeOutline._treeElementsExpandedState[this.identifier] = false;
 
@@ -418,16 +423,14 @@ WI.TreeElement = class TreeElement extends WI.Object
 
         if (this._listItemNode) {
             this._listItemNode.classList.add("expanded");
-            this._listItemNode.ariaExpanded = true;
+            this._updateAriaExpanded();
 
             if (this._childrenListNode && this._childrenListNode.parentNode !== this._listItemNode.parentNode)
                 this.parent._childrenListNode.insertBefore(this._childrenListNode, this._listItemNode.nextSibling);
         }
 
-        if (this._childrenListNode) {
+        if (this._childrenListNode)
             this._childrenListNode.classList.add("expanded");
-            this._childrenListNode.ariaExpanded = true;
-        }
 
         if (this.onexpand)
             this.onexpand(this);
