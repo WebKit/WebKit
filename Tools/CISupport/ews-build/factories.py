@@ -181,6 +181,7 @@ class TestFactory(Factory):
     APITestClass = None
     willTriggerCrashLogSubmission = False
     skipBuildIfNoResult = False
+    changeRelevance = relevance.BUILD
 
     def getProduct(self):
         self.addStep(DownloadBuiltProduct())
@@ -276,6 +277,7 @@ class JSCTestsFactory(Factory):
 
 class APITestsFactory(TestFactory):
     APITestClass = RunAPITests
+    changeRelevance = None  # Only triggered by builds that are relevant to API tests.
 
 
 class WebDriverTestsFactory(TestFactory):
@@ -290,7 +292,7 @@ class WebDriverTestsFactory(TestFactory):
 
 
 class iOSBuildFactory(BuildFactory):
-    pass
+    changeRelevance = relevance.API_TESTS_BUILD
 
 
 class iOSEmbeddedBuildFactory(BuildFactory):
@@ -326,11 +328,12 @@ class visionOSTestsFactory(TestFactory):
 
 
 class macOSBuildFactory(BuildFactory):
-    pass
+    changeRelevance = relevance.API_TESTS_BUILD
 
 
 class macOSBuildOnlyFactory(BuildFactory):
     skipUpload = True
+    changeRelevance = relevance.API_TESTS_BUILD
 
 
 class watchOSBuildFactory(BuildFactory):
@@ -387,6 +390,7 @@ class WinTestsFactory(TestFactory):
 
 class GTKBuildFactory(BuildFactory):
     branches = [r'main', r'webkit.+']
+    changeRelevance = relevance.GLIB_API_TESTS_BUILD
 
 
 class GTKTestsFactory(TestFactory):
@@ -397,10 +401,12 @@ class GTKTestsFactory(TestFactory):
 
 class WPEBuildFactory(BuildFactory):
     branches = [r'main', r'webkit.+']
+    changeRelevance = relevance.GLIB_API_TESTS_BUILD
 
 
 class GTK3GCCBuildFactory(GTKBuildFactory):
     skipUpload = True
+    changeRelevance = relevance.BUILD
 
 
 class WPETestsFactory(TestFactory):

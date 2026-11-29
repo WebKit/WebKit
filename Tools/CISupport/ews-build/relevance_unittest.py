@@ -105,6 +105,77 @@ class TestBuildRelevance(RelevanceTestCase):
         self.assertRelevant('--- docs/old.md')
         self.assertRelevant('+++ docs/other.md', '--- docs/moved.md')
 
+    def test_api_test_expectations_are_not_build_inputs(self):
+        for files in [
+            ('+++ TestExpectations/apitests',),
+            ('+++ Tools/TestWebKitAPI/glib/TestExpectations.json',),
+            ('+++ TestExpectations/apitests', '+++ Tools/TestWebKitAPI/glib/TestExpectations.json'),
+            ('+++ TestExpectations/apitests', '+++ docs/porting-webkit.md'),
+        ]:
+            self.assertIrrelevant(*files)
+
+    def test_other_expectations_need_a_build(self):
+        for files in [
+            ('+++ TestExpectations/apitests', '+++ Source/WebCore/dom/Node.cpp'),
+            ('+++ Tools/TestWebKitAPI/glib/TestExpectations.json', '+++ Tools/TestWebKitAPI/glib/CMakeLists.txt'),
+            ('+++ TestExpectations/platform/mac/apitests',),
+            ('+++ LayoutTests/TestExpectations',),
+            ('+++ LayoutTests/platform/mac/TestExpectations',),
+            ('+++ WebDriverTests/TestExpectations.json',),
+            ('+++ Tools/TestWebKitAPI/Tests/WebKit/Foo.mm', '+++ TestExpectations/apitests'),
+            ('--- TestExpectations/apitests',),
+            ('--- Tools/TestWebKitAPI/glib/TestExpectations.json',),
+        ]:
+            self.assertRelevant(*files)
+
+
+class TestAPITestsBuildRelevance(RelevanceTestCase):
+    rule = relevance.API_TESTS_BUILD
+
+    def test_relevant(self):
+        for files in [
+            ('+++ TestExpectations/apitests',),
+            ('+++ TestExpectations/apitests', '+++ docs/porting-webkit.md'),
+            ('+++ TestExpectations/apitests', '+++ Tools/TestWebKitAPI/glib/TestExpectations.json'),
+            ('+++ Source/WebCore/dom/Node.cpp',),
+            ('+++ Tools/TestWebKitAPI/glib/TestExpectations.json', '+++ Source/WebCore/dom/Node.cpp'),
+            ('--- TestExpectations/apitests',),
+            ('--- Tools/TestWebKitAPI/glib/TestExpectations.json',),
+        ]:
+            self.assertRelevant(*files)
+
+    def test_irrelevant(self):
+        for files in [
+            ('+++ Tools/TestWebKitAPI/glib/TestExpectations.json',),
+            ('+++ Tools/TestWebKitAPI/glib/TestExpectations.json', '+++ docs/porting-webkit.md'),
+            ('+++ docs/porting-webkit.md',),
+        ]:
+            self.assertIrrelevant(*files)
+
+
+class TestGLibAPITestsBuildRelevance(RelevanceTestCase):
+    rule = relevance.GLIB_API_TESTS_BUILD
+
+    def test_relevant(self):
+        for files in [
+            ('+++ Tools/TestWebKitAPI/glib/TestExpectations.json',),
+            ('+++ Tools/TestWebKitAPI/glib/TestExpectations.json', '+++ docs/porting-webkit.md'),
+            ('+++ TestExpectations/apitests', '+++ Tools/TestWebKitAPI/glib/TestExpectations.json'),
+            ('+++ Source/WebCore/dom/Node.cpp',),
+            ('+++ TestExpectations/apitests', '+++ Source/WebCore/dom/Node.cpp'),
+            ('--- TestExpectations/apitests',),
+            ('--- Tools/TestWebKitAPI/glib/TestExpectations.json',),
+        ]:
+            self.assertRelevant(*files)
+
+    def test_irrelevant(self):
+        for files in [
+            ('+++ TestExpectations/apitests',),
+            ('+++ TestExpectations/apitests', '+++ docs/porting-webkit.md'),
+            ('+++ docs/porting-webkit.md',),
+        ]:
+            self.assertIrrelevant(*files)
+
 
 class TestLayoutTestsRelevance(RelevanceTestCase):
     rule = relevance.LAYOUT_TESTS

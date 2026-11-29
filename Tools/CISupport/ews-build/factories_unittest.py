@@ -1178,3 +1178,70 @@ class TestLayoutTestQueueRelevance(unittest.TestCase):
 
     def test_changes_without_build_inputs_skip_every_layout_test_queue(self):
         self.assertEqual(self.queues_that_run('docs/porting-webkit.md', 'Tools/CISupport/ews-build/steps.py'), set())
+
+
+class TestQueuesRunningForChanges(unittest.TestCase):
+    API_TEST_EXPECTATIONS = '+++ TestExpectations/apitests'
+    GLIB_API_TEST_EXPECTATIONS = '+++ Tools/TestWebKitAPI/glib/TestExpectations.json'
+
+    def setUp(self):
+        cwd = os.path.dirname(os.path.abspath(__file__))
+        self.config = {}
+        loadConfig.loadBuilderConfig(self.config, is_test_mode_enabled=True, master_prefix_path=cwd)
+        self.builders = {builder['name']: builder for builder in self.config['builders']}
+        self.schedulers = {scheduler.name: scheduler for scheduler in self.config['schedulers']}
+
+    def queues_running(self, *changed_files):
+        # Short names of the queues a pull request runs: the ones scheduled for it, then whatever
+        # the builds that find the change relevant trigger and that find it relevant too.
+        changes = '\n'.join(changed_files).encode()
+        pending = list(self.schedulers['pull_request'].builderNames)
+        running = set()
+        while pending:
+            name = pending.pop()
+            factory = self.builders[name]['factory']
+            if not all(step.args[0].is_relevant(changes) for step in factory.steps if issubclass(step.step_class, CheckChangeRelevance)):
+                continue
+            running.add(name)
+            for scheduler_name in factory.steps[0].kwargs.get('triggers') or []:
+                pending.extend(self.schedulers[scheduler_name].builderNames)
+        return sorted(self.builders[name]['description'] for name in running)
+
+    def test_api_test_expectations(self):
+        # run-api-tests reads them, and only the macOS and iOS simulator queues run it.
+        # Style and WebKitPerl run for every change.
+        expected = ['api-ios-cmake', 'api-mac', 'api-mac-cmake-debug', 'ios-sim-cmake', 'mac', 'mac-cmake-debug', 'style', 'webkitperl']
+        self.assertEqual(self.queues_running(self.API_TEST_EXPECTATIONS), expected)
+        self.assertEqual(self.queues_running(self.API_TEST_EXPECTATIONS, '+++ docs/porting-webkit.md'), expected)
+
+    def test_glib_api_test_expectations(self):
+        # run-gtk-tests and run-wpe-tests read them. Bindings tests run for anything under Tools.
+        expected = ['api-gtk', 'api-wpe', 'bindings', 'gtk', 'style', 'webkitperl', 'wpe']
+        self.assertEqual(self.queues_running(self.GLIB_API_TEST_EXPECTATIONS), expected)
+        self.assertEqual(self.queues_running(self.GLIB_API_TEST_EXPECTATIONS, '+++ docs/porting-webkit.md'), expected)
+
+    def test_both_api_test_expectations(self):
+        self.assertEqual(self.queues_running(self.API_TEST_EXPECTATIONS, self.GLIB_API_TEST_EXPECTATIONS), [
+            'api-gtk', 'api-ios-cmake', 'api-mac', 'api-mac-cmake-debug', 'api-wpe', 'bindings', 'gtk', 'ios-sim-cmake',
+            'mac', 'mac-cmake-debug', 'style', 'webkitperl', 'wpe',
+        ])
+
+    def test_api_test_expectations_with_other_changes(self):
+        for changed_file in ['+++ Source/WebCore/dom/Node.cpp', '+++ LayoutTests/fast/dom/foo.html', '+++ Source/JavaScriptCore/runtime/JSObject.cpp']:
+            expected = self.queues_running(changed_file)
+            self.assertEqual(self.queues_running(self.API_TEST_EXPECTATIONS, changed_file), expected, changed_file)
+            # Bindings tests run for anything under Tools.
+            self.assertEqual(self.queues_running(self.GLIB_API_TEST_EXPECTATIONS, changed_file), sorted(set(expected) | {'bindings'}), changed_file)
+
+    def test_other_expectations(self):
+        self.assertEqual(self.queues_running('+++ LayoutTests/TestExpectations'), self.queues_running('+++ LayoutTests/imported/w3c/web-platform-tests/dom/foo.html'))
+        self.assertEqual(self.queues_running('+++ TestExpectations/platform/mac/apitests'), sorted(set(self.queues_running('+++ Tools/TestWebKitAPI/Tests/WebKit/Foo.mm')) - {'bindings'}))
+        self.assertEqual(self.queues_running('+++ Tools/TestWebKitAPI/glib/CMakeLists.txt'), self.queues_running('+++ Tools/TestWebKitAPI/Tests/WebKit/Foo.mm'))
+
+    def test_queues_that_run_api_tests_run_for_the_expectations_they_read(self):
+        api_testers = {
+            builder['description'] for builder in self.config['builders']
+            if any(issubclass(step.step_class, RunAPITests) for step in builder['factory'].steps)
+        }
+        running = set(self.queues_running(self.API_TEST_EXPECTATIONS)) | set(self.queues_running(self.GLIB_API_TEST_EXPECTATIONS))
+        self.assertEqual(api_testers - running, set())

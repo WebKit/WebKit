@@ -67,7 +67,24 @@ NO_BUILD_INPUTS = [
     re.compile(rb'^(?!Source/).*\.md$', re.IGNORECASE),
 ]
 
-BUILD = Relevance(exclude=NO_BUILD_INPUTS)
+# API test expectations are only read by the API tests. run-api-tests (the macOS and iOS simulator queues)
+# reads TestExpectations/apitests, while run-gtk-tests and run-wpe-tests (the GTK and WPE queues) read the GLib file.
+# Win-Tests-EWS doesn't run API tests, so it doesn't read either of them.
+API_TEST_EXPECTATIONS = [
+    re.compile(rb'^TestExpectations/apitests$'),
+]
+
+GLIB_API_TEST_EXPECTATIONS = [
+    re.compile(rb'^Tools/TestWebKitAPI/glib/TestExpectations\.json$'),
+]
+
+# Builds and tests that don't run API tests.
+BUILD = Relevance(exclude=NO_BUILD_INPUTS + API_TEST_EXPECTATIONS + GLIB_API_TEST_EXPECTATIONS)
+
+# Builds that feed run-api-tests, or run-gtk-tests and run-wpe-tests. The other tests they trigger have their own rules.
+API_TESTS_BUILD = Relevance(exclude=NO_BUILD_INPUTS + GLIB_API_TEST_EXPECTATIONS)
+
+GLIB_API_TESTS_BUILD = Relevance(exclude=NO_BUILD_INPUTS + API_TEST_EXPECTATIONS)
 
 # run-webkit-tests, WebKitTestRunner and DumpRenderTree never read these paths either.
 # PerformanceTests/ is not listed because LayoutTests/fast/harness/perftests loads PerformanceTests/resources/runner.js,
