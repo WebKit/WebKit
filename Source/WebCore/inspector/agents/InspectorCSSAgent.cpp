@@ -74,6 +74,7 @@
 #include "RenderTextControlSingleLine.h"
 #include "SVGStyleElement.h"
 #include "SelectorChecker.h"
+#include "Settings.h"
 #include "ShadowRoot.h"
 #include "StyleDocumentScope.h"
 #include "StyleProperties.h"
@@ -755,7 +756,11 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::C
             property->setAliases(WTF::move(aliasesArray));
         }
 
-        auto shorthand = shorthandForProperty(propertyID);
+        // 'vertical-align' resolves to the internal CSS Inline 3 shorthand when it is enabled (see
+        // resolveVerticalAlignShorthand()); report its longhands under the exposed name.
+        auto shorthand = propertyID == CSSPropertyID::VerticalAlign && settings.cssVerticalAlignShorthandEnabled()
+            ? shorthandForProperty(CSSPropertyID::InternalVerticalAlign)
+            : shorthandForProperty(propertyID);
         if (shorthand.length()) {
             auto longhands = JSON::ArrayOf<String>::create();
             for (auto longhand : shorthand) {

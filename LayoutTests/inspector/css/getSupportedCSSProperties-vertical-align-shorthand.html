@@ -1,0 +1,42 @@
+<html><!-- webkit-test-runner [ CSSVerticalAlignShorthandEnabled=true CSSBaselineSourceEnabled=true ] -->
+<head>
+<script src="../../http/tests/inspector/resources/protocol-test.js"></script>
+<script>
+function test()
+{
+    InspectorProtocol.sendCommand("CSS.getSupportedCSSProperties", {}, (messageObject) => {
+        if ("error" in messageObject) {
+            ProtocolTest.log(messageObject.error.message);
+        } else {
+            let entries = messageObject["result"]["cssProperties"];
+
+            let foundVerticalAlign = false;
+            for (let entry of entries) {
+                if (entry.name === "-internal-vertical-align")
+                    ProtocolTest.log(`FAIL: "-internal-vertical-align" should not be exposed`);
+
+                if (entry.name !== "vertical-align")
+                    continue;
+                foundVerticalAlign = true;
+
+                ProtocolTest.log(`"vertical-align" is supported`);
+                if (entry.longhands) {
+                    ProtocolTest.log(`"vertical-align" has longhands:`);
+                    for (let longhand of entry.longhands)
+                        ProtocolTest.log(` - "${longhand}"`);
+                } else
+                    ProtocolTest.log(`FAIL: "vertical-align" should have longhands`);
+            }
+
+            if (!foundVerticalAlign)
+                ProtocolTest.log(`FAIL: "vertical-align" should be supported`);
+        }
+
+        ProtocolTest.completeTest();
+    });
+}
+</script>
+</head>
+<body onLoad="runTest()">
+</body>
+</html>
