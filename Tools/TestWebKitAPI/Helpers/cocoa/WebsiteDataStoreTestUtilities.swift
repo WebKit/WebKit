@@ -107,12 +107,13 @@ extension WKWebsiteDataStore {
 /// Computes the hash that WebKit uses in the name of a SQLite database file, for a name given by a page.
 ///
 /// This matches `WebCore::SQLiteFileSystem::computeHashForFileName`, which hashes the UTF-8 bytes of the name, without a
-/// null terminator, with SHA-256. Computing it here means that tests don't need to import WebCore.
+/// null terminator, with SHA-256 and formats it with `WTF::toHexString` in uppercase so paths match on case-sensitive
+/// volumes. Computing it here means that tests don't need to import WebCore.
 ///
 /// - Parameter fileName: The name to hash.
-/// - Returns: The 64 lowercase hexadecimal digits of the hash.
+/// - Returns: The 64 uppercase hexadecimal digits of the hash.
 public func sqliteFileNameHash(_ fileName: String) -> String {
     SHA256.hash(data: Data(fileName.utf8))
-        .map { ($0 < 16 ? "0" : "") + String($0, radix: 16) }
+        .map { ($0 < 16 ? "0" : "") + String($0, radix: 16, uppercase: true) }
         .joined()
 }
