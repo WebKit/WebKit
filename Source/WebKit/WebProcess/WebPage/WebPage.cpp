@@ -2155,8 +2155,10 @@ void WebPage::changeFontAttributes(WebCore::FontAttributeChanges&& changes)
     if (!frame)
         return;
 
-    if (frame->selection().selection().isContentEditable())
-        protect(frame->editor())->applyStyleToSelection(changes.createEditingStyle(), changes.editAction(), Editor::ColorFilterMode::InvertColor);
+    if (frame->selection().selection().isContentEditable()) {
+        bool cssVerticalAlignShorthandEnabled = frame->settings().cssVerticalAlignShorthandEnabled();
+        protect(frame->editor())->applyStyleToSelection(changes.createEditingStyle(cssVerticalAlignShorthandEnabled), changes.editAction(), Editor::ColorFilterMode::InvertColor);
+    }
 }
 
 void WebPage::changeFont(WebCore::FontChanges&& changes)

@@ -132,7 +132,7 @@ EditAction FontAttributeChanges::editAction() const
     return EditAction::ChangeAttributes;
 }
 
-Ref<EditingStyle> FontAttributeChanges::createEditingStyle() const
+Ref<EditingStyle> FontAttributeChanges::createEditingStyle(bool cssVerticalAlignShorthandEnabled) const
 {
     auto style = m_fontChanges.createStyleProperties();
     auto& cssValuePool = CSSValuePool::singleton();
@@ -151,19 +151,25 @@ Ref<EditingStyle> FontAttributeChanges::createEditingStyle() const
     }
 
     if (m_verticalAlign) {
+        auto verticalAlignKeyword = CSSValueID::Baseline;
         switch (*m_verticalAlign) {
         case VerticalAlignChange::Superscript:
-            style->setProperty(CSSPropertyID::VerticalAlign, CSSValueID::Super);
+            verticalAlignKeyword = CSSValueID::Super;
             break;
         case VerticalAlignChange::Subscript:
-            style->setProperty(CSSPropertyID::VerticalAlign, CSSValueID::Sub);
+            verticalAlignKeyword = CSSValueID::Sub;
             break;
         case VerticalAlignChange::Baseline:
-            style->setProperty(CSSPropertyID::VerticalAlign, CSSValueID::Baseline);
             break;
         default:
             ASSERT_NOT_REACHED();
         }
+        // With 'vertical-align' as the CSS Inline 3 shorthand, write the shorthand so that the markup
+        // comes out as 'vertical-align'.
+        if (cssVerticalAlignShorthandEnabled) [[unlikely]]
+            style->setProperty(CSSPropertyID::InternalVerticalAlign, String { nameString(verticalAlignKeyword) });
+        else
+            style->setProperty(CSSPropertyID::VerticalAlign, verticalAlignKeyword);
     }
 
     auto editingStyle = EditingStyle::create(style.ptr());

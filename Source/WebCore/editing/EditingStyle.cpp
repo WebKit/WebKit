@@ -60,6 +60,7 @@
 #include "QualifiedName.h"
 #include "Range.h"
 #include "RenderElement.h"
+#include "Settings.h"
 #include "SimpleRange.h"
 #include "StyleAppleColorFilter.h"
 #include "StyleColor.h"
@@ -219,7 +220,7 @@ public:
 
     virtual bool matches(const Element& element) const { return !m_tagName || element.hasTagName(*m_tagName); }
     virtual bool hasAttribute() const { return false; }
-    virtual bool propertyExistsInStyle(const EditingStyle& style) const { return style.m_mutableStyle && protect(style.style())->getPropertyCSSValue(m_propertyID); }
+    virtual bool propertyExistsInStyle(const Element&, const EditingStyle& style) const { return style.m_mutableStyle && protect(style.style())->getPropertyCSSValue(m_propertyID); }
     virtual bool valueIsPresentInStyle(Element&, const EditingStyle&) const;
     virtual void addToStyle(Element*, EditingStyle*) const;
 
@@ -270,7 +271,7 @@ public:
     {
     }
 
-    bool propertyExistsInStyle(const EditingStyle& style) const override
+    bool propertyExistsInStyle(const Element&, const EditingStyle& style) const override
     {
         if (changeInStyle(style) != TextDecorationChange::None)
             return true;
@@ -334,6 +335,47 @@ private:
     {
         RefPtr<CSSValue> value = protect(style.style())->getPropertyCSSValue(m_propertyID);
         return matches(element) && value && fontWeightValueIsBold(*value);
+    }
+};
+
+// The equivalents of <sub> and <sup>. With 'vertical-align' as the CSS Inline 3 shorthand, sub and super live
+// in 'baseline-shift', and the shorthand is written so that the style comes out as 'vertical-align' in markup.
+class HTMLVerticalAlignEquivalent final : public HTMLElementEquivalent {
+public:
+    HTMLVerticalAlignEquivalent(CSSValueID keywordValue, const QualifiedName& tagName)
+        : HTMLElementEquivalent(CSSPropertyID::VerticalAlign, keywordValue, tagName)
+    {
+    }
+
+private:
+    static bool verticalAlignIsShorthand(const Element& element)
+    {
+        return protect(element.document())->settings().cssVerticalAlignShorthandEnabled();
+    }
+
+    bool propertyExistsInStyle(const Element& element, const EditingStyle& style) const override
+    {
+        if (verticalAlignIsShorthand(element)) [[unlikely]] {
+            RefPtr mutableStyle = style.style();
+            return mutableStyle && mutableStyle->getPropertyCSSValue(CSSPropertyID::BaselineShift);
+        }
+        return HTMLElementEquivalent::propertyExistsInStyle(element, style);
+    }
+
+    bool valueIsPresentInStyle(Element& element, const EditingStyle& style) const override
+    {
+        if (verticalAlignIsShorthand(element)) [[unlikely]]
+            return matches(element) && protect(style.style())->propertyAsValueID(CSSPropertyID::BaselineShift) == m_keywordValue->valueID();
+        return HTMLElementEquivalent::valueIsPresentInStyle(element, style);
+    }
+
+    void addToStyle(Element* element, EditingStyle* style) const override
+    {
+        if (element && verticalAlignIsShorthand(*element)) [[unlikely]] {
+            style->setProperty(CSSPropertyID::InternalVerticalAlign, m_keywordValue->cssText(CSS::defaultSerializationContext()));
+            return;
+        }
+        HTMLElementEquivalent::addToStyle(element, style);
     }
 };
 
@@ -1043,6 +1085,15 @@ bool EditingStyle::conflictsWithInlineStyleOfElement(StyledElement& element, Ref
         conflicts = true;
         newInlineStyle->removeProperty(propertyID);
         if (extractedStyle) {
+            // Copy the longhands of the CSS Inline 3 'vertical-align' shorthand with their shorthand metadata,
+            // so that the extracted style still serializes them as 'vertical-align' rather than as lone longhands
+            // like 'baseline-shift: super', which other engines ignore in markup.
+            if (auto index = inlineStyle->findPropertyIndex(propertyID); index != -1 && inlineStyle->propertyAt(index).shorthandID() == CSSPropertyID::InternalVerticalAlign) [[unlikely]] {
+                if (!extractedStyle->m_mutableStyle)
+                    extractedStyle->m_mutableStyle = MutableStyleProperties::create();
+                protect(extractedStyle->style())->setProperty(inlineStyle->propertyAt(index).toCSSProperty());
+                continue;
+            }
             auto isImportant = inlineStyle->propertyIsImportant(propertyID) ? IsImportant::Yes : IsImportant::No;
             extractedStyle->setProperty(propertyID, inlineStyle->getPropertyValue(propertyID), isImportant);
         }
@@ -1057,8 +1108,8 @@ NODELETE static std::span<const HTMLElementEquivalent* const> htmlElementEquival
         new HTMLFontWeightEquivalent(HTMLNames::bTag),
         new HTMLFontWeightEquivalent(HTMLNames::strongTag),
 
-        new HTMLElementEquivalent(CSSPropertyID::VerticalAlign, CSSValueID::Sub, HTMLNames::subTag),
-        new HTMLElementEquivalent(CSSPropertyID::VerticalAlign, CSSValueID::Super, HTMLNames::supTag),
+        new HTMLVerticalAlignEquivalent(CSSValueID::Sub, HTMLNames::subTag),
+        new HTMLVerticalAlignEquivalent(CSSValueID::Super, HTMLNames::supTag),
         new HTMLElementEquivalent(CSSPropertyID::FontStyle, CSSValueID::Italic, HTMLNames::iTag),
         new HTMLElementEquivalent(CSSPropertyID::FontStyle, CSSValueID::Italic, HTMLNames::emTag),
 
@@ -1075,7 +1126,7 @@ bool EditingStyle::conflictsWithImplicitStyleOfElement(HTMLElement& element, Edi
         return false;
 
     for (auto& equivalent : htmlElementEquivalents()) {
-        if (equivalent->matches(element) && equivalent->propertyExistsInStyle(*this)
+        if (equivalent->matches(element) && equivalent->propertyExistsInStyle(element, *this)
             && (shouldExtractMatchingStyle == ShouldExtractMatchingStyle::Yes || !equivalent->valueIsPresentInStyle(element, *this))) {
             if (extractedStyle)
                 equivalent->addToStyle(&element, extractedStyle);
@@ -1106,7 +1157,7 @@ bool EditingStyle::conflictsWithImplicitStyleOfAttributes(HTMLElement& element) 
         return false;
 
     for (auto& equivalent : htmlAttributeEquivalents()) {
-        if (equivalent->matches(element) && equivalent->propertyExistsInStyle(*this) && !equivalent->valueIsPresentInStyle(element, *this))
+        if (equivalent->matches(element) && equivalent->propertyExistsInStyle(element, *this) && !equivalent->valueIsPresentInStyle(element, *this))
             return true;
     }
 
@@ -1127,7 +1178,7 @@ bool EditingStyle::extractConflictingImplicitStyleOfAttributes(HTMLElement& elem
         if (shouldPreserveWritingDirection == ShouldPreserveWritingDirection::Yes && equivalent->attributeName() == HTMLNames::dirAttr)
             continue;
 
-        if (!equivalent->matches(element) || !equivalent->propertyExistsInStyle(*this)
+        if (!equivalent->matches(element) || !equivalent->propertyExistsInStyle(element, *this)
             || (shouldExtractMatchingStyle == ShouldExtractMatchingStyle::No && equivalent->valueIsPresentInStyle(element, *this)))
             continue;
 
@@ -1286,10 +1337,10 @@ static inline bool elementMatchesAndPropertyIsNotInInlineStyleDecl(const HTMLEle
 {
     if (!equivalent.matches(element))
         return false;
-    if (mode != EditingStyle::CSSPropertyOverrideMode::OverrideValues && equivalent.propertyExistsInStyle(style))
+    if (mode != EditingStyle::CSSPropertyOverrideMode::OverrideValues && equivalent.propertyExistsInStyle(element, style))
         return false;
 
-    return !element.inlineStyle() || !equivalent.propertyExistsInStyle(EditingStyle::create(protect(element.inlineStyle()).get()).get());
+    return !element.inlineStyle() || !equivalent.propertyExistsInStyle(element, EditingStyle::create(protect(element.inlineStyle()).get()).get());
 }
 
 static RefPtr<MutableStyleProperties> extractEditingProperties(const StyleProperties* style, EditingStyle::PropertiesToInclude propertiesToInclude)
@@ -1403,8 +1454,16 @@ void EditingStyle::mergeStyle(const StyleProperties* style, CSSPropertyOverrideM
             }
         }
 
-        if (mode == CSSPropertyOverrideMode::OverrideValues || (mode == CSSPropertyOverrideMode::DoNotOverrideValues && !value))
+        if (mode == CSSPropertyOverrideMode::OverrideValues || (mode == CSSPropertyOverrideMode::DoNotOverrideValues && !value)) {
+            // Copy the longhands of the CSS Inline 3 'vertical-align' shorthand with their shorthand metadata,
+            // so that the merged style still serializes them as 'vertical-align' rather than as lone longhands
+            // like 'baseline-shift: sub', which other engines ignore in markup.
+            if (property.shorthandID() == CSSPropertyID::InternalVerticalAlign) [[unlikely]] {
+                mutableStyle->setProperty(property.toCSSProperty());
+                continue;
+            }
             mutableStyle->setProperty(property.id(), protect(*property.value()), property.isImportant() ? IsImportant::Yes : IsImportant::No);
+        }
     }
 
     int oldFontSizeDelta = m_fontSizeDelta;
@@ -1609,11 +1668,37 @@ void EditingStyle::removeEquivalentProperties(T& style)
         auto id = property.id();
         if (alreadyHandled.contains(id))
             continue;
+
+        auto shorthandID = property.shorthandID();
+
+        // The longhands of the CSS Inline 3 'vertical-align' shorthand are removed together or not at all, so
+        // that a partially redundant set still serializes as 'vertical-align' rather than as lone longhands
+        // like 'baseline-shift: sub', which other engines ignore in markup.
+        if (shorthandID == CSSPropertyID::InternalVerticalAlign) {
+            // Only if the shorthand still serializes; otherwise keep the longhands as they are.
+            bool canRemoveAllLonghands = !mutableStyle->getPropertyValue(shorthandID).isEmpty();
+            for (auto longhandID : shorthandForProperty(shorthandID)) {
+                if (!canRemoveAllLonghands)
+                    break;
+                RefPtr longhandValue = mutableStyle->getPropertyCSSValue(longhandID);
+                if (longhandValue && style.propertyMatches(longhandID, longhandValue.get()))
+                    continue;
+                // 'baseline-source' is only parsed when CSSBaselineSourceEnabled is enabled, so when the
+                // base style does not vend it, its computed value is the initial 'auto'.
+                canRemoveAllLonghands = longhandID == CSSPropertyID::BaselineSource && !extractPropertyValue(style, longhandID) && isValueID(longhandValue, CSSValueID::Auto);
+            }
+            for (auto longhandID : shorthandForProperty(shorthandID)) {
+                if (canRemoveAllLonghands)
+                    propertiesToRemove.append(longhandID);
+                alreadyHandled.add(longhandID);
+            }
+            continue;
+        }
+
         if (!style.propertyMatches(property.id(), protect(property.value())))
             continue;
 
         // Only the text-decoration longhands support serializing with the shorthand in all editing properties.
-        auto shorthandID = property.shorthandID();
         if (shorthandID != CSSPropertyID::TextDecoration) {
             propertiesToRemove.append(property.id());
             continue;
@@ -2031,18 +2116,36 @@ void StyleChange::extractTextStyles(Document& document, MutableStyleProperties& 
         setTextDecorationProperty(style, CSSValueList::createSpaceSeparated(WTF::move(newTextDecoration)), CSSPropertyID::TextDecoration);
     }
 
-    auto verticalAlign = identifierForStyleProperty(style, CSSPropertyID::VerticalAlign);
-    switch (verticalAlign) {
-    case CSSValueID::Sub:
-        style.removeProperty(CSSPropertyID::VerticalAlign);
-        m_applySubscript = true;
-        break;
-    case CSSValueID::Super:
-        style.removeProperty(CSSPropertyID::VerticalAlign);
-        m_applySuperscript = true;
-        break;
-    default:
-        break;
+    // With 'vertical-align' as the CSS Inline 3 shorthand, sub and super live in 'baseline-shift'.
+    if (document.settings().cssVerticalAlignShorthandEnabled()) [[unlikely]] {
+        auto baselineShift = identifierForStyleProperty(style, CSSPropertyID::BaselineShift);
+        if (baselineShift == CSSValueID::Sub || baselineShift == CSSValueID::Super) {
+            style.removeProperty(CSSPropertyID::BaselineShift);
+            // Remove the other longhands of the shorthand when they hold their initial values, so that no
+            // leftover longhands end up in the markup.
+            if (identifierForStyleProperty(style, CSSPropertyID::AlignmentBaseline) == CSSValueID::Baseline)
+                style.removeProperty(CSSPropertyID::AlignmentBaseline);
+            if (identifierForStyleProperty(style, CSSPropertyID::BaselineSource) == CSSValueID::Auto)
+                style.removeProperty(CSSPropertyID::BaselineSource);
+            if (baselineShift == CSSValueID::Sub)
+                m_applySubscript = true;
+            else
+                m_applySuperscript = true;
+        }
+    } else {
+        auto verticalAlign = identifierForStyleProperty(style, CSSPropertyID::VerticalAlign);
+        switch (verticalAlign) {
+        case CSSValueID::Sub:
+            style.removeProperty(CSSPropertyID::VerticalAlign);
+            m_applySubscript = true;
+            break;
+        case CSSValueID::Super:
+            style.removeProperty(CSSPropertyID::VerticalAlign);
+            m_applySuperscript = true;
+            break;
+        default:
+            break;
+        }
     }
 
     if (style.getPropertyCSSValue(CSSPropertyID::Color)) {

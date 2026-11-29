@@ -1124,14 +1124,25 @@ static bool executeUseCSS(LocalFrame& frame, Event*, EditorCommandSource, const 
     return true;
 }
 
+// With 'vertical-align' as the CSS Inline 3 shorthand, sub and super are read back from 'baseline-shift',
+// and the shorthand is written so that the markup comes out as 'vertical-align'.
+static bool executeToggleScript(LocalFrame& frame, EditorCommandSource source, EditAction action, ASCIILiteral offValue, ASCIILiteral onValue)
+{
+    if (frame.settings().cssVerticalAlignShorthandEnabled()) [[unlikely]] {
+        bool styleIsPresent = isStylePresent(protect(frame.editor()), CSSPropertyID::BaselineShift, onValue);
+        return applyCommandToFrame(frame, source, action, EditingStyle::create(CSSPropertyID::InternalVerticalAlign, styleIsPresent ? offValue : onValue));
+    }
+    return executeToggleStyle(frame, source, action, CSSPropertyID::VerticalAlign, offValue, onValue);
+}
+
 static bool executeSubscript(LocalFrame& frame, Event*, EditorCommandSource source, const String&)
 {
-    return executeToggleStyle(frame, source, EditAction::Subscript, CSSPropertyID::VerticalAlign, "baseline"_s, "sub"_s);
+    return executeToggleScript(frame, source, EditAction::Subscript, "baseline"_s, "sub"_s);
 }
 
 static bool executeSuperscript(LocalFrame& frame, Event*, EditorCommandSource source, const String&)
 {
-    return executeToggleStyle(frame, source, EditAction::Superscript, CSSPropertyID::VerticalAlign, "baseline"_s, "super"_s);
+    return executeToggleScript(frame, source, EditAction::Superscript, "baseline"_s, "super"_s);
 }
 
 static bool executeSwapWithMark(LocalFrame& frame, Event*, EditorCommandSource, const String&)
@@ -1199,6 +1210,10 @@ static bool executeUnlink(LocalFrame& frame, Event*, EditorCommandSource, const 
 
 static bool executeUnscript(LocalFrame& frame, Event*, EditorCommandSource source, const String&)
 {
+    // With 'vertical-align' as the CSS Inline 3 shorthand, the shorthand is written so that the
+    // markup comes out as 'vertical-align'.
+    if (frame.settings().cssVerticalAlignShorthandEnabled()) [[unlikely]]
+        return executeApplyStyle(frame, source, EditAction::Unscript, CSSPropertyID::InternalVerticalAlign, "baseline"_s);
     return executeApplyStyle(frame, source, EditAction::Unscript, CSSPropertyID::VerticalAlign, "baseline"_s);
 }
 
@@ -1509,11 +1524,17 @@ static TriState stateStyleWithCSS(LocalFrame& frame, Event*)
 
 static TriState stateSubscript(LocalFrame& frame, Event*)
 {
+    // With 'vertical-align' as the CSS Inline 3 shorthand, sub is read back from 'baseline-shift'.
+    if (frame.settings().cssVerticalAlignShorthandEnabled()) [[unlikely]]
+        return stateStyle(frame, CSSPropertyID::BaselineShift, "sub"_s);
     return stateStyle(frame, CSSPropertyID::VerticalAlign, "sub"_s);
 }
 
 static TriState stateSuperscript(LocalFrame& frame, Event*)
 {
+    // With 'vertical-align' as the CSS Inline 3 shorthand, super is read back from 'baseline-shift'.
+    if (frame.settings().cssVerticalAlignShorthandEnabled()) [[unlikely]]
+        return stateStyle(frame, CSSPropertyID::BaselineShift, "super"_s);
     return stateStyle(frame, CSSPropertyID::VerticalAlign, "super"_s);
 }
 
