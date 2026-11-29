@@ -1682,6 +1682,7 @@
 		5F4D67D682584880B7E5A569 /* RemoteLayerTreeCommitBundle.h in Headers */ = {isa = PBXBuildFile; fileRef = A6EB76B251B844C7BCAAAF04 /* RemoteLayerTreeCommitBundle.h */; };
 		5FB3272483A5491ABB6EC294 /* WKPickerPresenter.h in Headers */ = {isa = PBXBuildFile; fileRef = F68FB4F5788E475F846F6434 /* WKPickerPresenter.h */; };
 		4DD6EAD93210B76EB84EDA44 /* WKPointerInteractionController.h in Headers */ = {isa = PBXBuildFile; fileRef = 95ED90EB1A9C689489CAD763 /* WKPointerInteractionController.h */; };
+		BF6CA37DD495ACC3AC026475 /* WKQuickboardPresenter.h in Headers */ = {isa = PBXBuildFile; fileRef = 2400C2554C9BE7EA9E161BBE /* WKQuickboardPresenter.h */; };
 		D681BCB5B5E1C9DC110D7728 /* WKScribbleController.h in Headers */ = {isa = PBXBuildFile; fileRef = 92E0C9821D3264738B6A67AB /* WKScribbleController.h */; };
 		63108F961F96719C00A0DB84 /* _WKApplicationManifest.h in Headers */ = {isa = PBXBuildFile; fileRef = 63108F941F96719C00A0DB84 /* _WKApplicationManifest.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		63108F991F9671F700A0DB84 /* _WKApplicationManifestInternal.h in Headers */ = {isa = PBXBuildFile; fileRef = 63108F981F9671F700A0DB84 /* _WKApplicationManifestInternal.h */; };
@@ -9358,6 +9359,8 @@
 		F68FB4F5788E475F846F6434 /* WKPickerPresenter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKPickerPresenter.h; sourceTree = "<group>"; };
 		95ED90EB1A9C689489CAD763 /* WKPointerInteractionController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKPointerInteractionController.h; sourceTree = "<group>"; };
 		EEA582A297ADE20948932C67 /* WKPointerInteractionController.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WKPointerInteractionController.mm; sourceTree = "<group>"; };
+		2400C2554C9BE7EA9E161BBE /* WKQuickboardPresenter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKQuickboardPresenter.h; sourceTree = "<group>"; };
+		DF519DA4ABA8A4B634FE9067 /* WKQuickboardPresenter.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WKQuickboardPresenter.mm; sourceTree = "<group>"; };
 		92E0C9821D3264738B6A67AB /* WKScribbleController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKScribbleController.h; sourceTree = "<group>"; };
 		A9D5D69A7ABC0A3EB8FAC71B /* WKScribbleController.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WKScribbleController.mm; sourceTree = "<group>"; };
 		F6A90811133C1F3D0082C3F4 /* WebCookieManagerCocoa.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = WebCookieManagerCocoa.mm; sourceTree = "<group>"; };
@@ -12882,6 +12885,8 @@
 				EEA582A297ADE20948932C67 /* WKPointerInteractionController.mm */,
 				4C8E2A1D3D5F60718293A4D3 /* WKPortalVolumetricSceneController.h */,
 				4C8E2A1E3D5F60718293A4D4 /* WKPortalVolumetricSceneController.mm */,
+				2400C2554C9BE7EA9E161BBE /* WKQuickboardPresenter.h */,
+				DF519DA4ABA8A4B634FE9067 /* WKQuickboardPresenter.mm */,
 				92E0C9821D3264738B6A67AB /* WKScribbleController.h */,
 				A9D5D69A7ABC0A3EB8FAC71B /* WKScribbleController.mm */,
 				0FCB4E4418BBE044000FCFC9 /* WKScrollView.h */,
@@ -20084,6 +20089,7 @@
 				5272D4C91E735F0900EB4290 /* WKProtectionSpaceNS.h in Headers */,
 				518ACAEA12AEE6BB00B04B83 /* WKProtectionSpaceTypes.h in Headers */,
 				411B89C927B2B75D00F9EBD3 /* WKQueryPermissionResultCallback.h in Headers */,
+				BF6CA37DD495ACC3AC026475 /* WKQuickboardPresenter.h in Headers */,
 				F4D5F51F206087A10038BBA8 /* WKQuickboardViewControllerDelegate.h in Headers */,
 				F4975CF22624B80A003C626E /* WKQuickLookPreviewController.h in Headers */,
 				1AD01BCD1905D54900C9C45F /* WKReloadFrameErrorRecoveryAttempter.h in Headers */,

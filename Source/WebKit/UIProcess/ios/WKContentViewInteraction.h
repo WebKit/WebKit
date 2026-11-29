@@ -50,6 +50,7 @@
 #import "WKDragDropController.h"
 #import "WKMouseInteraction.h"
 #import "WKPointerInteractionController.h"
+#import "WKQuickboardPresenter.h"
 #import "WKScribbleController.h"
 #import "WKTextAnimationManagerIOS.h"
 #import "WKTextSelectionRect.h"
@@ -146,7 +147,6 @@ enum class PickerDismissalReason : uint8_t;
 @class WKActionSheetAssistant;
 @class WKContextMenuElementInfo;
 @class WKDataListSuggestionsControl;
-@class WKFocusedFormControlView;
 @class WKFormInputSession;
 @class WKFormSelectControl;
 @class WKHighlightLongPressGestureRecognizer;
@@ -173,13 +173,6 @@ enum class PickerDismissalReason : uint8_t;
 @protocol BEDragInteractionDelegate;
 @protocol BETextInteractionDelegate;
 @protocol BETextInputDelegate;
-
-#if HAVE(PEPPER_UI_CORE)
-@class PUICQuickboardViewController;
-#if HAVE(QUICKBOARD_CONTROLLER)
-@class PUICQuickboardController;
-#endif
-#endif
 
 typedef BlockPtr<void(WebKit::InteractionInformationAtPosition)> InteractionInformationCallback;
 typedef std::pair<WebKit::InteractionInformationRequest, InteractionInformationCallback> InteractionInformationRequestAndCallback;
@@ -608,15 +601,7 @@ struct ImageAnalysisContextMenuActionData {
     RetainPtr<NSMutableDictionary<NSUUID *, NSUUID *>> _sourceAnimationIDtoDestinationAnimationID;
 
 #if HAVE(PEPPER_UI_CORE)
-    RetainPtr<WKFocusedFormControlView> _focusedFormControlView;
-#if HAVE(QUICKBOARD_CONTROLLER)
-    RetainPtr<PUICQuickboardController> _presentedQuickboardController;
-#endif // HAVE(QUICKBOARD_CONTROLLER)
-    RetainPtr<PUICQuickboardViewController> _presentedFullScreenInputViewController;
-    RetainPtr<UINavigationController> _inputNavigationViewControllerForFullScreenInputs;
-
-    BOOL _shouldRestoreFirstResponderStatusAfterLosingFocus;
-    BlockPtr<void()> _activeFocusedStateRetainBlock;
+    RetainPtr<WKQuickboardPresenter> _quickboardPresenter;
 #endif // HAVE(PEPPER_UI_CORE)
 
 #if ENABLE(PLATFORM_DRIVEN_TEXT_CHECKING)
@@ -663,6 +648,9 @@ struct ImageAnalysisContextMenuActionData {
 #endif
 #if ENABLE(DRAG_SUPPORT)
     , WKDragDropControllerDelegate
+#endif
+#if HAVE(PEPPER_UI_CORE)
+    , WKQuickboardPresenterDelegate
 #endif
 #if HAVE(UIKIT_WITH_MOUSE_SUPPORT)
     , WKMouseInteractionDelegate
