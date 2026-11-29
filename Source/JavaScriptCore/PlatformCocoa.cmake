@@ -279,15 +279,11 @@ add_dependencies(JavaScriptCore JavaScriptCore_CopyFrameworkSandboxProfile)
 WEBKIT_ADD_CODE_SIGN_INPUTS(JavaScriptCore ${JavaScriptCore_SCRIPTS} ${JavaScriptCore_SCRIPTS_DIR}/CombinedDomains.json)
 
 list(APPEND JavaScriptCore_PUBLIC_FRAMEWORK_HEADERS
-    API/JSCallbackFunction.h
     API/JSContext.h
-    API/JSContextPrivate.h
-    API/JSContextRefPrivate.h
     API/JSExport.h
     API/JSManagedValue.h
     API/JSStringRefCF.h
     API/JSValue.h
-    API/JSValuePrivate.h
     API/JSVirtualMachine.h
     API/JavaScriptCore.h
 )
@@ -328,6 +324,17 @@ list(APPEND JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
 
     yarr/YarrJITRegisters.h
 )
+
+# Headers that Xcode builds leave out of JavaScriptCore.framework, which the header map still resolves.
+set(JavaScriptCore_PRIVATE_HEADERS
+    API/JSCallbackFunction.h
+
+    runtime/JSSentinel.h
+    runtime/JSSentinelInlines.h
+
+    wasm/js/JSWebAssemblySuspendingWrapper.h
+)
+list(REMOVE_ITEM JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS ${JavaScriptCore_PRIVATE_HEADERS})
 
 # Stage the module maps into the framework bundle so the Swift Clang importer
 # finds JavaScriptCore / JavaScriptCore_Private as modules via -F. Otherwise
