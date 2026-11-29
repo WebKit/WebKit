@@ -1,0 +1,6 @@
+"vertical-align" is supported
+"vertical-align" has longhands:
+ - "baseline-source"
+ - "alignment-baseline"
+ - "baseline-shift"
+
