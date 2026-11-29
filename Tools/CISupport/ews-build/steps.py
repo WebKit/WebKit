@@ -42,6 +42,7 @@ from .utils import load_password, get_custom_suffix
 
 import abc
 import collections
+import fnmatch
 import json
 import os
 import re
@@ -773,6 +774,11 @@ class ResultsDBReportMixin(abc.ABC):
             changed.add(test[len(prefix):] if test.startswith(prefix) else test)
         return changed
 
+    @staticmethod
+    def is_modified_test(test, modified_names):
+        # A name can be a glob for tests that only the checkout knows, as run-webkit-tests accepts them.
+        return test in modified_names or any(fnmatch.fnmatchcase(test, name) for name in modified_names if '*' in name)
+
     @defer.inlineCallbacks
     def filter_failures_using_results_db(self, failing_tests):
         """
@@ -786,8 +792,8 @@ class ResultsDBReportMixin(abc.ABC):
 
         # The database only knows the test without this change, so it cannot vouch for one it modifies.
         modified = self.modified_test_names()
-        self.tests_modified_by_change = [test for test in failing_tests if test in modified]
-        candidates = [test for test in failing_tests if test not in modified]
+        self.tests_modified_by_change = [test for test in failing_tests if self.is_modified_test(test, modified)]
+        candidates = [test for test in failing_tests if not self.is_modified_test(test, modified)]
         if self.tests_modified_by_change:
             yield self._addToLog(
                 self.results_db_log_name,
@@ -1657,9 +1663,21 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
     name = 'find-modified-layout-tests'
     description = 'find-modified-layout tests running'
     descriptionDone = 'Found modified layout tests'
-    RE_LAYOUT_TEST = br'^(\+\+\+).*(LayoutTests.*\.html|LayoutTests.*\.svg|LayoutTests.*\.xml)'
+    # The extensions run-webkit-tests takes for tests (supported_test_extensions in
+    # Tools/Scripts/webkitpy/layout_tests/controllers/layout_test_finder.py), except .php, .pl
+    # and .py: those are scripts that tests request, not tests.
+    TEST_EXTENSIONS = ('html', 'shtml', 'xhtml', 'xht', 'htm', 'svg', 'xml', 'mht')
+    RE_CHANGED_FILE = re.compile(br'^\+\+\+ (?P<path>LayoutTests/.+)$')
+    # Expectation lines look like "path/to/test.html  ['PASS']", with a variant after the extension if any.
+    RE_TEST_IN_EXPECTATIONS = re.compile(r'^\+(?P<test_name>.+?\.(?:{}))(?=[?#\s]|$)'.format('|'.join(TEST_EXTENSIONS)), re.MULTILINE)
     DIRECTORIES_TO_IGNORE = ['reference', 'reftest', 'resources', 'support', 'script-tests', 'tools']
-    SUFFIXES_TO_IGNORE = ['-expected', '-expected-mismatch', '-ref', '-notref']
+    SUFFIXES_TO_IGNORE = ('-expected', '-expected-mismatch', '-ref', '-notref')
+    # Web platform tests written in JavaScript run through the HTML files checked in beside them.
+    # This step cannot list the worker's checkout, so a window or worker test maps to its one wrapper
+    # and an any test, which has up to four, to a glob that run-webkit-tests resolves in the checkout.
+    # Outside the web platform tests, such as the WebGPU conformance tests, these names are worker scripts.
+    WPT_DIRECTORIES = ('LayoutTests/imported/w3c/web-platform-tests/', 'LayoutTests/http/wpt/')
+    WPT_JS_TESTS = (('.any.js', '.any.*html'), ('.window.js', '.window.html'), ('.worker.js', '.worker.html'))
     MAX_MODIFIED_TESTS = 100
 
     def __init__(self, skipBuildIfNoResult=True):
@@ -1674,7 +1692,7 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
         rc = yield super().run()
         modified_tests = set()
         log_text = self.log_observer.getStdout()
-        match = re.findall(r'\+(.*\.html)', log_text) + re.findall(r'\+(.*\.svg)', log_text) + re.findall(r'\+(.*\.xml)', log_text)
+        match = self.RE_TEST_IN_EXPECTATIONS.findall(log_text)
         yield self._addToLog('stdio', '\nLooking for test expectation changes...\n')
         for test in match:
             yield self._addToLog('stdio', f'    LayoutTests/{test}\n')
@@ -1710,17 +1728,28 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
         return defer.returnValue(self.results)
 
     def find_test_names_from_changed_files(self, changed_files):
-        tests = []
+        tests = set()
         for line in changed_files.splitlines():
-            match = re.search(self.RE_LAYOUT_TEST, line, re.IGNORECASE)
-            if match:
-                if any(((suffix + '.html').encode('utf-8') or (suffix + '.svg').encode('utf-8') or (suffix + '.xml').encode('utf-8')) in line for suffix in self.SUFFIXES_TO_IGNORE):
-                    continue
-                test_name = match.group(2).decode('utf-8')
-                if any(directory in test_name.split('/') for directory in self.DIRECTORIES_TO_IGNORE):
-                    continue
-                tests.append(test_name)
-        return list(set(tests))
+            match = self.RE_CHANGED_FILE.search(line)
+            if not match:
+                continue
+            test_name = self.test_name_for_path(match.group('path').decode('utf-8'))
+            if test_name:
+                tests.add(test_name)
+        return list(tests)
+
+    def test_name_for_path(self, path):
+        """What run-webkit-tests is to run when this file changes, if anything."""
+        if any(directory in path.split('/') for directory in self.DIRECTORIES_TO_IGNORE):
+            return None
+        if path.startswith(self.WPT_DIRECTORIES):
+            for source_suffix, test_suffix in self.WPT_JS_TESTS:
+                if path.endswith(source_suffix):
+                    return path[:-len(source_suffix)] + test_suffix
+        stem, _, extension = path.rpartition('.')
+        if extension in self.TEST_EXTENSIONS and not stem.endswith(self.SUFFIXES_TO_IGNORE):
+            return path
+        return None
 
     def getResultSummary(self):
         if self.results == WARNINGS:
