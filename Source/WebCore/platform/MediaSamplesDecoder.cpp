@@ -63,9 +63,9 @@ static constexpr FourCC lpcmCodecName { "lpcm" };
 static constexpr FourCC avc1CodecName { "avc1" };
 static constexpr FourCC avc3CodecName { "avc3" };
 static constexpr FourCC vpcCAtomType { "vpcC" };
-static constexpr FourCC vp9CodecName { "vp09" };
 #if ENABLE(VP9)
 static constexpr FourCC vp8CodecName { "vp08" };
+static constexpr FourCC vp9CodecName { "vp09" };
 #endif
 #if ENABLE(AV1)
 static constexpr FourCC av1CodecName { "av01" };
@@ -124,7 +124,6 @@ static std::optional<uint8_t> vp9Profile(const VideoInfo& info)
 #endif
 
 #if ENABLE(AV1)
-// The software AV1 decoder only outputs 8-bit 4:2:0, which is the Main profile without monochrome.
 static bool isSoftwareDecodableAV1(const VideoInfo& info)
 {
     auto record = [&] -> std::optional<AV1CodecConfigurationRecord> {
@@ -134,7 +133,7 @@ static bool isSoftwareDecodableAV1(const VideoInfo& info)
         }
         return parseAV1CodecParameters(info.codecString());
     }();
-    return record && record->profile == AV1ConfigurationProfile::Main && !record->monochrome;
+    return record && VideoDecoder::isAV1Supported(*record);
 }
 #endif
 
@@ -178,10 +177,9 @@ static std::optional<VideoDecoderConfiguration> videoDecoderConfiguration(const 
     auto codecName = info.codecName();
 
 #if ENABLE(VP9)
-    if (codecName == vp8CodecName)
+    if (codecName == vp8CodecName && info.bitDepth() == 8)
         return videoDecoderConfiguration(info, "vp8"_s, vpcCAtomType);
-    // FIXME: Use the track's actual VP9 codec string once VideoDecoder::create supports profiles other than 0.
-    if (codecName == vp9CodecName && vp9Profile(info))
+    if (codecName == vp9CodecName && vp9Profile(info).has_value())
         return videoDecoderConfiguration(info, "vp09.00"_s, vpcCAtomType);
 #endif
 #if ENABLE(AV1)
@@ -198,8 +196,7 @@ static std::optional<VideoDecoderConfiguration> decoderConfiguration(const Video
     if (!canUseInProcessDecoder(info, filters))
         return { };
 
-    // VP8 is 8-bit only, and the AV1 decoder only outputs 8-bit frames.
-    if (info.isDecoded() || info.size().isEmpty() || (info.bitDepth() != 8 && info.codecName() != vp9CodecName))
+    if (info.isDecoded() || info.size().isEmpty())
         return { };
 
     auto configuration = videoDecoderConfiguration(info);
