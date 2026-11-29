@@ -31,6 +31,7 @@
 #include <WebCore/StyleString.h>
 #include <WebCore/StyleValueTypes.h>
 #include <wtf/RefPtr.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/Variant.h>
 #include <wtf/text/TextStream.h>
 
@@ -38,7 +39,7 @@ namespace WebCore::Style {
 
 // <'list-style-type'> = <counter-style> | <string> | none
 // https://drafts.csswg.org/css-lists/#propdef-list-style-type
-struct ListStyleType {
+struct SWIFT_SAFE_BEFORE_6_4 ListStyleType {
     using SymbolsFunction = Style::SymbolsFunction;
 
     ListStyleType(CSS::Keyword::None)

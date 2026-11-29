@@ -63,8 +63,6 @@ Modules/webaudio/MediaStreamAudioSourceCocoa.cpp
 Modules/webauthn/AuthenticationExtensionsClientInputs.cpp
 Modules/webauthn/AuthenticationExtensionsClientOutputs.cpp
 
-editing/TextListParser.cpp
-
 editing/mac/UniversalAccessZoom.mm @nonARC
 
 html/MediaEncryptedEvent.cpp

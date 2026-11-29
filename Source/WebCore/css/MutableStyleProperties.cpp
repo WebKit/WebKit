@@ -344,3 +344,8 @@ CSSStyleProperties& MutableStyleProperties::ensureInlineCSSStyleProperties(Style
 }
 
 }
+
+// Swift 6.4 compiles MutableStyleProperties' inline operator delete into TextListParser.swift's object file without the
+// instantiation of secureZeroBytes() that it calls, which release builds otherwise inline everywhere.
+// FIXME: Remove this once WebKit no longer builds Swift with Swift 6.4.
+template void WTF::secureZeroBytes<WebCore::MutableStyleProperties>(WebCore::MutableStyleProperties&);

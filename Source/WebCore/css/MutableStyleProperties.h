@@ -35,6 +35,7 @@ class StyledElement;
 struct CSSParserContext;
 
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(MutableStyleProperties);
+// Swift 6.4 doesn't import MutableStyleProperties through StyleProperties' Swift annotation, so it repeats it.
 class MutableStyleProperties final : public StyleProperties, public CanMakeCheckedPtr<MutableStyleProperties> {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(MutableStyleProperties, MutableStyleProperties);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MutableStyleProperties);
@@ -107,7 +108,7 @@ private:
 
     const std::unique_ptr<CSSStyleProperties> m_cssomWrapper;
     Vector<CSSProperty, 4> m_propertyVector;
-};
+} SWIFT_SHARED_REFERENCE(refStyleProperties, derefStyleProperties) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
 inline void MutableStyleProperties::deref() const
 {
