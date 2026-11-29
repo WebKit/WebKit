@@ -22,7 +22,8 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 from . import loadConfig, relevance
-from .steps import CheckChangeRelevance, ResultsDatabase, ResultsDBReportMixin, RunAPITests, RunJavaScriptCoreTests, RunWebKitTests, ValidateChange
+from .factories import BuildFactory, macOSBuildOnlyFactory
+from .steps import CheckChangeRelevance, ConfigureBuild, ResultsDatabase, ResultsDBReportMixin, RunAPITests, RunJavaScriptCoreTests, RunWebKitTests, ValidateChange
 import os
 import unittest
 
@@ -1234,8 +1235,9 @@ class TestQueuesRunningForChanges(unittest.TestCase):
             self.assertEqual(self.queues_running(self.GLIB_API_TEST_EXPECTATIONS, changed_file), sorted(set(expected) | {'bindings'}), changed_file)
 
     def test_other_expectations(self):
+        build_only = {self.builders[name]['description'] for name in TestBuildQueueChangeRelevance.build_only_queues}
         self.assertEqual(self.queues_running('+++ LayoutTests/TestExpectations'), self.queues_running('+++ LayoutTests/imported/w3c/web-platform-tests/dom/foo.html'))
-        self.assertEqual(self.queues_running('+++ TestExpectations/platform/mac/apitests'), sorted(set(self.queues_running('+++ Tools/TestWebKitAPI/Tests/WebKit/Foo.mm')) - {'bindings'}))
+        self.assertEqual(self.queues_running('+++ TestExpectations/platform/mac/apitests'), sorted(set(self.queues_running('+++ Tools/TestWebKitAPI/Tests/WebKit/Foo.mm')) - {'bindings'} - build_only))
         self.assertEqual(self.queues_running('+++ Tools/TestWebKitAPI/glib/CMakeLists.txt'), self.queues_running('+++ Tools/TestWebKitAPI/Tests/WebKit/Foo.mm'))
 
     def test_queues_that_run_api_tests_run_for_the_expectations_they_read(self):
@@ -1245,3 +1247,95 @@ class TestQueuesRunningForChanges(unittest.TestCase):
         }
         running = set(self.queues_running(self.API_TEST_EXPECTATIONS)) | set(self.queues_running(self.GLIB_API_TEST_EXPECTATIONS))
         self.assertEqual(api_testers - running, set())
+
+
+class TestBuildQueueChangeRelevance(unittest.TestCase):
+    # Build queues that don't trigger any tests have nothing to do with changes that only touch tests.
+    build_only_queues = [
+        'iOS-26-Build-EWS',
+        'watchOS-27-Build-EWS',
+        'watchOS-27-Simulator-Build-EWS',
+        'tvOS-27-Build-EWS',
+        'tvOS-27-Simulator-Build-EWS',
+        'visionOS-27-Build-EWS',
+        'PlayStation-Build-EWS',
+        'GTK-GTK3-GCC-Build-EWS',
+    ]
+
+    # These trigger test queues, so they need to run for changes to tests.
+    build_queues_with_triggers = [
+        'GTK-Build-EWS',
+        'iOS-27-Simulator-Build-EWS',
+        'macOS-Golden-Gate-Debug-Build-EWS',
+        'macOS-Sequoia-Release-Build-EWS',
+        'visionOS-27-Simulator-Build-EWS',
+        'Win-Build-EWS',
+        'WPE-Build-EWS',
+    ]
+
+    test_changes = [
+        '+++ LayoutTests/fast/foo.html',
+        '+++ JSTests/stress/foo.js',
+        '+++ WebDriverTests/TestExpectations.json',
+        '+++ TestExpectations/platform/mac/apitests',
+    ]
+
+    api_test_expectations_changes = [
+        '+++ TestExpectations/apitests',
+        '+++ Tools/TestWebKitAPI/glib/TestExpectations.json',
+    ]
+
+    def setUp(self):
+        cwd = os.path.dirname(os.path.abspath(__file__))
+        config = {}
+        loadConfig.loadBuilderConfig(config, is_test_mode_enabled=True, master_prefix_path=cwd)
+        self.builders = {builder['name']: builder for builder in config['builders']}
+
+    def change_relevance(self, name):
+        rules = [step.args[0] for step in self.builders[name]['factory'].steps if issubclass(step.step_class, CheckChangeRelevance)]
+        self.assertEqual(len(rules), 1, msg='%s should check change relevance once' % name)
+        return rules[0]
+
+    def triggers(self, name):
+        configure_build = [step for step in self.builders[name]['factory'].steps if issubclass(step.step_class, ConfigureBuild)]
+        self.assertEqual(len(configure_build), 1, msg='%s should configure the build once' % name)
+        return configure_build[0].kwargs.get('triggers')
+
+    def test_build_queues_are_known(self):
+        build_queues = [name for name, builder in self.builders.items() if isinstance(builder['factory'], BuildFactory)]
+        self.assertEqual(
+            sorted(name for name in build_queues if not self.triggers(name)),
+            sorted(self.build_only_queues),
+        )
+        self.assertEqual(
+            sorted(name for name in build_queues if self.triggers(name)),
+            sorted(self.build_queues_with_triggers),
+        )
+
+    def test_build_queues_without_triggers_skip_changes_to_tests(self):
+        all_test_changes = self.test_changes + self.api_test_expectations_changes
+        for name in self.build_only_queues:
+            rule = self.change_relevance(name)
+            self.assertIs(rule, relevance.BUILD_ONLY, msg=name)
+            for change in all_test_changes:
+                self.assertFalse(rule.is_relevant(change), msg='%s should skip %s' % (name, change))
+            self.assertFalse(rule.is_relevant('\n'.join(all_test_changes)), msg=name)
+            self.assertTrue(rule.is_relevant('\n'.join(all_test_changes + ['+++ Source/WebCore/dom/Node.cpp'])), msg=name)
+            self.assertTrue(rule.is_relevant('+++ Tools/TestWebKitAPI/Tests/WebKit/Foo.cpp'), msg=name)
+            self.assertFalse(rule.is_relevant('+++ docs/foo.md'), msg=name)
+
+    def test_build_queues_with_triggers_run_for_changes_to_tests(self):
+        build_rules = (relevance.BUILD, relevance.API_TESTS_BUILD, relevance.GLIB_API_TESTS_BUILD)
+        for name in self.build_queues_with_triggers:
+            rule = self.change_relevance(name)
+            self.assertIn(rule, build_rules, msg=name)
+            for change in self.test_changes:
+                self.assertTrue(rule.is_relevant(change), msg='%s should run for %s' % (name, change))
+            self.assertFalse(rule.is_relevant('+++ docs/foo.md'), msg=name)
+
+    def test_build_only_factory_with_triggers_runs_for_changes_to_tests(self):
+        # The factory is called macOSBuildOnlyFactory, but this queue triggers test queues.
+        name = 'macOS-Golden-Gate-Debug-Build-EWS'
+        self.assertIsInstance(self.builders[name]['factory'], macOSBuildOnlyFactory)
+        self.assertTrue(self.triggers(name))
+        self.assertIs(self.change_relevance(name), relevance.API_TESTS_BUILD)

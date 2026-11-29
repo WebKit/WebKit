@@ -112,6 +112,19 @@ LAYOUT_TESTS = Relevance(exclude=NO_LAYOUT_TEST_INPUTS)
 # For the queues that only run imported/w3c/web-platform-tests.
 WPT_TESTS = Relevance(exclude=NO_WPT_TEST_INPUTS)
 
+# A queue that builds but triggers no tests has nothing to do with changes that only touch tests.
+# No CMake, Makefile or Xcode build compiles these trees. Tools/TestWebKitAPI and PerformanceTests are not
+# listed on purpose: Xcode builds compile TestWebKitAPI for Apple platforms, and CMake builds
+# PerformanceTests/MallocBench, so a change there can still break the build.
+NO_BUILD_ONLY_INPUTS = NO_BUILD_INPUTS + GLIB_API_TEST_EXPECTATIONS + [
+    re.compile(rb'^LayoutTests/', re.IGNORECASE),
+    re.compile(rb'^JSTests/', re.IGNORECASE),
+    re.compile(rb'^WebDriverTests/', re.IGNORECASE),
+    re.compile(rb'^TestExpectations/', re.IGNORECASE),
+]
+
+BUILD_ONLY = Relevance(exclude=NO_BUILD_ONLY_INPUTS)
+
 BINDINGS_TESTS = Relevance(include=[
     re.compile(rb'Source/WebCore', re.IGNORECASE),
     re.compile(rb'Source/WebKit/WebProcess/Extensions/Bindings', re.IGNORECASE),

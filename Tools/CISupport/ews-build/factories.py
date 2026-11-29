@@ -161,6 +161,9 @@ class BuildFactory(Factory):
     changeRelevance = relevance.BUILD
 
     def __init__(self, platform, configuration=None, architectures=None, triggers=None, additionalArguments=None, rebuild_without_change_on_builder=False, deployment_target=None, **kwargs):
+        if not triggers and self.changeRelevance in (relevance.BUILD, relevance.API_TESTS_BUILD, relevance.GLIB_API_TESTS_BUILD):
+            # Nothing runs after this build, so changes that only touch tests can't affect it.
+            self.changeRelevance = relevance.BUILD_ONLY
         Factory.__init__(self, platform=platform, configuration=configuration, architectures=architectures, buildOnly=False, triggers=triggers, additionalArguments=additionalArguments, rebuild_without_change_on_builder=rebuild_without_change_on_builder, deployment_target=deployment_target)
         self.addStep(KillOldProcesses())
         if platform == 'gtk':

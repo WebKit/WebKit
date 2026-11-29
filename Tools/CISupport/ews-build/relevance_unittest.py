@@ -292,6 +292,73 @@ class TestWPTTestsRelevance(RelevanceTestCase):
         self.assertRelevant('+++ LayoutTests/fast/dom/foo.html', '--- LayoutTests/fast/dom/moved.html')
 
 
+class TestBuildOnlyRelevance(RelevanceTestCase):
+    rule = relevance.BUILD_ONLY
+
+    def test_changes_without_build_inputs_are_skipped(self):
+        for files in [
+            ('+++ Websites/webkit.org/_posts/2026-10-19-foo.md',),
+            ('+++ docs/porting-webkit.md', '+++ metadata/contributors.json'),
+            ('+++ Tools/CISupport/ews-build/steps.py', '+++ Tools/CISupport/ews-app/ews/views/status.py'),
+            ('+++ README.md', '+++ JSTests/README.md', '+++ LayoutTests/fast/README.md'),
+        ]:
+            self.assertIrrelevant(*files)
+
+    def test_changes_that_only_touch_tests_are_skipped(self):
+        for files in [
+            ('+++ LayoutTests/fast/foo.html',),
+            ('+++ LayoutTests/fast/foo.html', '+++ LayoutTests/fast/foo-expected.txt', '+++ LayoutTests/fast/resources/foo.js'),
+            ('+++ LayoutTests/platform/mac/TestExpectations', '+++ LayoutTests/TestExpectations'),
+            ('+++ LayoutTests/imported/w3c/web-platform-tests/webdriver/tests/support/helpers.py',),
+            ('+++ LayoutTests/imported/w3c/web-platform-tests/WebIDL/foo.html', '+++ LayoutTests/imported/w3c/resources/import-expectations.json'),
+            ('+++ JSTests/stress/foo.js',),
+            ('+++ JSTests/test262/expectations.yaml', '+++ JSTests/microbenchmarks/foo.js'),
+            ('+++ WebDriverTests/TestExpectations.json',),
+            ('+++ WebDriverTests/imported/w3c/webdriver/tests/foo.py',),
+            ('+++ TestExpectations/apitests',),
+            ('+++ Tools/TestWebKitAPI/glib/TestExpectations.json',),
+            ('+++ LayoutTests/fast/foo.html', '+++ JSTests/stress/foo.js', '+++ WebDriverTests/TestExpectations.json', '+++ TestExpectations/apitests'),
+            ('+++ LayoutTests/fast/foo.html', '+++ docs/foo.md', '+++ Websites/webkit.org/foo.html'),
+            ('+++ layouttests/fast/foo.html',),
+        ]:
+            self.assertIrrelevant(*files)
+
+    def test_changes_with_build_inputs_need_a_build(self):
+        for files in [
+            ('+++ Source/WebCore/dom/Node.cpp',),
+            ('+++ LayoutTests/fast/foo.html', '+++ Source/WebCore/dom/Node.cpp'),
+            ('+++ JSTests/stress/foo.js', '+++ Source/JavaScriptCore/runtime/JSObject.cpp'),
+            ('+++ TestExpectations/apitests', '+++ Tools/Scripts/build-webkit'),
+            ('+++ Source/WebCore/LayoutTests/foo.cpp',),
+            ('+++ Tools/Scripts/run-webkit-tests',),
+            ('+++ Tools/WebKitTestRunner/TestController.cpp',),
+            ('+++ SomeNewTopLevelDir/foo.txt',),
+        ]:
+            self.assertRelevant(*files)
+
+    def test_testwebkitapi_and_performancetests_are_not_excluded(self):
+        # Xcode builds compile TestWebKitAPI and CMake builds PerformanceTests/MallocBench.
+        for files in [
+            ('+++ Tools/TestWebKitAPI/Tests/WebKit/Foo.cpp',),
+            ('+++ Tools/TestWebKitAPI/Tests/WebKitCocoa/Foo.mm', '+++ LayoutTests/fast/foo.html'),
+            ('+++ Tools/TestWebKitAPI/TestWebKitAPI.xcodeproj/project.pbxproj',),
+            ('+++ Tools/TestWebKitAPI/CMakeLists.txt',),
+            ('+++ PerformanceTests/MallocBench/MallocBench/main.cpp',),
+            ('+++ PerformanceTests/CMakeLists.txt',),
+            ('+++ PerformanceTests/Speedometer/index.html', '+++ JSTests/stress/foo.js'),
+        ]:
+            self.assertRelevant(*files)
+
+    def test_removed_or_renamed_files_need_a_build(self):
+        # Like BUILD, we can't tell what a rename removed, so removals and renames always run.
+        self.assertRelevant('--- LayoutTests/fast/old.html')
+        self.assertRelevant('+++ LayoutTests/fast/new.html', '--- LayoutTests/fast/moved.html')
+
+    def test_skips_a_superset_of_build(self):
+        for pattern in relevance.NO_BUILD_INPUTS + relevance.GLIB_API_TEST_EXPECTATIONS:
+            self.assertIn(pattern, relevance.NO_BUILD_ONLY_INPUTS)
+
+
 class TestJSCRelevance(RelevanceTestCase):
     rule = relevance.JSC
 
