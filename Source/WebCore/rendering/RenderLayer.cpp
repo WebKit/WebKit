@@ -6423,19 +6423,11 @@ static bool rendererHasHDRContent(const RenderElement& renderer)
             return true;
         }
 
-        if (auto image = style.borderImageSource().tryImage()) {
-            if (RefPtr cachedImage = image ? image->value->cachedImage() : nullptr) {
-                if (cachedImage->hasHDRContent())
-                    return true;
-            }
-        }
+        if (RefPtr image = style.borderImageSource().tryStyleImage(); image && image->hasHDRContent())
+            return true;
 
-        if (RefPtr image = style.listStyleImage().tryStyleImage()) {
-            if (RefPtr cachedImage = image->cachedImage()) {
-                if (cachedImage->hasHDRContent())
-                    return true;
-            }
-        }
+        if (RefPtr image = style.listStyleImage().tryStyleImage(); image && image->hasHDRContent())
+            return true;
 
         return false;
     };
