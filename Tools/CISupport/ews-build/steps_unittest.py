@@ -32,7 +32,7 @@ import tempfile
 import time
 from typing import Any, Callable, Generator, Iterable, Optional
 from unittest import skip as skipTest
-from unittest.mock import call, create_autospec, patch
+from unittest.mock import Mock, call, create_autospec, patch
 
 from buildbot.process import properties
 from buildbot.process import remotetransfer
@@ -326,6 +326,10 @@ class TestGitHub(unittest.TestCase):
             GitHub.commit_url('936e3f7cab4a826519121a75bf4481fe56e727e2', 'https://github.example.com/WebKit/WebKit'),
             '',
         )
+
+    def test_rerun_ews_label_is_tracked(self):
+        self.assertEqual(GitHub.RERUN_EWS_LABEL, 'rerun-ews')
+        self.assertIn(GitHub.RERUN_EWS_LABEL, GitHub.LABELS)
 
 
 class TestGitHubMixin(unittest.TestCase):
@@ -7247,6 +7251,175 @@ class TestCheckChangeRelevance(BuildStepMixinAdditions, unittest.TestCase):
         self.setup_step(CheckChangeRelevance(relevance.JSC))
         self.expect_outcome(result=SUCCESS, state_string='Pull request contains relevant changes')
         return self.run_step()
+
+
+class TestCheckEquivalentBuild(BuildStepMixinAdditions, unittest.TestCase):
+    EQUIVALENT_SHA = '7496f8ecc4cc8011f19c8cc1bc7b18fe4a88ad5c'
+    MAC_URL = 'https://ews-build.webkit.org/#/builders/10/builds/5'
+    MAC_WK2_URL = 'https://ews-build.webkit.org/#/builders/20/builds/7'
+    SKIPPED_MESSAGE = 'Only the commit message changed since 7496f8ec, which already passed'
+
+    def setUp(self):
+        self.longMessage = True
+        self.statuses = {
+            'mac': dict(state=SUCCESS, url=self.MAC_URL),
+            'mac-wk2': dict(state=SUCCESS, url=self.MAC_WK2_URL),
+        }
+        self.builds = {
+            (10, 5): dict(buildid=105, results=SUCCESS, state_string='Built successfully'),
+            (20, 7): dict(buildid=207, results=SUCCESS, state_string='Passed layout tests'),
+        }
+        self.base_refs = {105: 'main', 207: 'main'}
+        self.status_code = 200
+        self.requested_urls = []
+        return self.setup_test_build_step()
+
+    def tearDown(self):
+        return self.tear_down_test_build_step()
+
+    def request(self, url, **kwargs):
+        self.requested_urls.append(url)
+        if not self.status_code:
+            return defer.succeed(None)
+        return defer.succeed(TwistedAdditions.Response(status_code=self.status_code, content=json.dumps(self.statuses).encode('utf-8')))
+
+    def data_get(self, path):
+        if path[0] == 'builders' and len(path) == 4:
+            return defer.succeed(self.builds.get((path[1], path[3])))
+        if path[0] == 'builds' and path[-1] == 'properties':
+            base_ref = self.base_refs.get(path[1])
+            return defer.succeed({'project': ('WebKit/WebKit', 'Change'), 'github.base.ref': (base_ref, 'Change')} if base_ref else None)
+        return self.original_data_get(path)
+
+    def configure(self, step=None, queue='mac', triggers=('macos-wk2-tests-ews',), equivalent_sha=EQUIVALENT_SHA, kind=CheckEquivalentBuild.MESSAGE_ONLY):
+        self.setup_step(step or CheckEquivalentBuild())
+        self.build.builder.config.description = queue
+        if equivalent_sha:
+            self.setProperty('equivalent_sha', equivalent_sha)
+            self.setProperty('equivalent_change_kind', kind)
+        self.setProperty('project', 'WebKit/WebKit')
+        self.setProperty('github.base.ref', 'main')
+        self.setProperty('github.number', 1234)
+        if triggers:
+            self.setProperty('triggers', list(triggers))
+        self.master.scheduler_manager = Mock(namedServices={'macos-wk2-tests-ews': Mock(builderNames=['macOS-WK2-Tests-EWS'])})
+        self.master.botmaster.builders = {'macOS-WK2-Tests-EWS': Mock(config=Mock(description='mac-wk2'))}
+        self.patch(TwistedAdditions, 'request', self.request)
+        self.original_data_get = self.master.data.get
+        self.patch(self.master.data, 'get', self.data_get)
+
+    @defer.inlineCallbacks
+    def run_and_expect_skip(self, state_string):
+        self.expect_outcome(result=SUCCESS, state_string=state_string)
+        yield self.run_step()
+        self.assertEqual(self.build.results, SKIPPED)
+        self.assertEqual(self.build.text, [state_string])
+        self.assertEqual(self.requested_urls, [f'{EWS_URL}status/{self.EQUIVALENT_SHA}/'])
+
+    @defer.inlineCallbacks
+    def run_and_expect_build(self, state_string):
+        self.expect_outcome(result=SUCCESS, state_string=state_string)
+        yield self.run_step()
+        self.assertNotEqual(getattr(self.build, 'results', None), SKIPPED)
+
+    def test_skips_when_the_queue_and_its_testers_passed(self):
+        self.configure()
+        return self.run_and_expect_skip(self.SKIPPED_MESSAGE)
+
+    def test_skips_comment_only_change(self):
+        self.configure(kind=CheckEquivalentBuild.COMMENT_ONLY)
+        return self.run_and_expect_skip('Only comments changed since 7496f8ec, which already passed')
+
+    def test_skips_queue_without_testers(self):
+        self.configure(queue='style', triggers=None)
+        self.statuses = {'style': dict(state=SUCCESS, url=self.MAC_URL)}
+        return self.run_and_expect_skip(self.SKIPPED_MESSAGE)
+
+    def test_carries_over_a_tester_skipped_for_no_relevant_changes(self):
+        self.configure()
+        self.builds[(20, 7)].update(results=SKIPPED, state_string="Pull request 1234 doesn't have relevant changes")
+        self.statuses['mac-wk2']['state'] = SKIPPED
+        return self.run_and_expect_skip(self.SKIPPED_MESSAGE)
+
+    def test_carries_over_an_earlier_equivalent_build(self):
+        # Testers of a skipped build report the skipped build as their own.
+        self.configure()
+        self.builds[(10, 5)].update(results=SKIPPED, state_string='Only comments changed since 0123abcd, which already passed')
+        self.statuses = {queue: dict(state=SKIPPED, url=self.MAC_URL) for queue in ('mac', 'mac-wk2')}
+        return self.run_and_expect_skip(self.SKIPPED_MESSAGE)
+
+    def test_runs_when_the_equivalent_build_was_outdated(self):
+        self.configure()
+        self.builds[(10, 5)].update(results=SKIPPED, state_string='Hash 7496f8ec on PR 1234 is outdated')
+        self.statuses = {queue: dict(state=SKIPPED, url=self.MAC_URL) for queue in ('mac', 'mac-wk2')}
+        return self.run_and_expect_build("mac hasn't passed on 7496f8ec")
+
+    def test_runs_when_a_tester_failed(self):
+        self.configure()
+        self.statuses['mac-wk2']['state'] = FAILURE
+        return self.run_and_expect_build("mac-wk2 hasn't passed on 7496f8ec")
+
+    def test_runs_when_a_tester_has_not_finished(self):
+        self.configure()
+        del self.statuses['mac-wk2']
+        return self.run_and_expect_build("mac-wk2 hasn't passed on 7496f8ec")
+
+    def test_runs_when_the_build_is_in_progress(self):
+        self.configure()
+        self.statuses['mac']['state'] = None
+        return self.run_and_expect_build("mac hasn't passed on 7496f8ec")
+
+    def test_runs_when_the_build_had_warnings(self):
+        self.configure()
+        self.statuses['mac-wk2']['state'] = WARNINGS
+        return self.run_and_expect_build("mac-wk2 hasn't passed on 7496f8ec")
+
+    def test_runs_when_buildbot_disagrees_with_ews(self):
+        self.configure()
+        self.builds[(20, 7)]['results'] = FAILURE
+        return self.run_and_expect_build("mac-wk2 hasn't passed on 7496f8ec")
+
+    def test_runs_when_the_build_is_unknown(self):
+        self.configure()
+        del self.builds[(10, 5)]
+        return self.run_and_expect_build("mac hasn't passed on 7496f8ec")
+
+    def test_runs_when_the_build_tested_another_base_branch(self):
+        self.configure()
+        self.base_refs[207] = 'webkitglib/2.48'
+        return self.run_and_expect_build("mac-wk2 hasn't passed on 7496f8ec")
+
+    def test_runs_when_results_are_unavailable(self):
+        self.configure()
+        self.status_code = 500
+        return self.run_and_expect_build('Unable to retrieve results for 7496f8ec')
+
+    def test_runs_when_ews_is_unreachable(self):
+        self.configure()
+        self.status_code = None
+        return self.run_and_expect_build('Unable to retrieve results for 7496f8ec')
+
+    def test_runs_when_testers_are_unknown(self):
+        self.configure(triggers=('unknown-tests-ews',))
+        return self.run_and_expect_build('Unable to determine the queues to check')
+
+    def test_not_run_without_an_equivalent_sha(self):
+        self.configure(equivalent_sha=None)
+        self.expect_outcome(result=SKIPPED, state_string='Checked for an equivalent build (skipped)')
+        self.expect_hidden(True)
+        return self.run_step()
+
+    def test_style_not_run_for_comment_changes(self):
+        self.configure(step=CheckEquivalentBuild(change_kinds=(CheckEquivalentBuild.MESSAGE_ONLY,)), queue='style', triggers=None, kind=CheckEquivalentBuild.COMMENT_ONLY)
+        self.expect_outcome(result=SKIPPED, state_string='Checked for an equivalent build (skipped)')
+        self.expect_hidden(True)
+        return self.run_step()
+
+    def test_style_skips_for_commit_message_changes(self):
+        self.configure(step=CheckEquivalentBuild(change_kinds=(CheckEquivalentBuild.MESSAGE_ONLY,)), queue='style', triggers=None)
+        self.statuses = {'style': dict(state=SUCCESS, url=self.MAC_URL)}
+        self.expect_hidden(False)
+        return self.run_and_expect_skip(self.SKIPPED_MESSAGE)
 
 
 class TestGetTestExpectationsBaseline(BuildStepMixinAdditions, unittest.TestCase):
@@ -15715,6 +15888,14 @@ class TestTrigger(BuildStepMixinAdditions, unittest.TestCase):
         self.assertIn('owners', props)
         self.assertIn('classification', props)
         self.assertIn('identifier', props)
+        self.assertIn('equivalent_sha', props)
+        self.assertIn('equivalent_change_kind', props)
+
+    def test_equivalent_change_properties_excluded_when_re_triggering_parent(self):
+        step = Trigger(schedulerNames=['test-scheduler'], triggers=['tester-scheduler'], pull_request=True)
+        props = step.propertiesToPassToTriggers(pull_request=True)
+        self.assertNotIn('equivalent_sha', props)
+        self.assertNotIn('equivalent_change_kind', props)
 
     def test_triggers_property_included_when_triggers_set(self):
         step = Trigger(schedulerNames=['test-scheduler'], triggers=['trigger1', 'trigger2'])

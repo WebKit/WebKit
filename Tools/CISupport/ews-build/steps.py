@@ -140,10 +140,11 @@ class GitHub(object):
     BLOCKED_LABEL = 'merging-blocked'
     SKIP_EWS_LABEL = 'skip-ews'
     NO_FAILURE_LIMITS_LABEL = 'no-failure-limits'
+    RERUN_EWS_LABEL = 'rerun-ews'
     LABELS = [
         MERGE_QUEUE_LABEL, UNSAFE_MERGE_QUEUE_LABEL, SAFE_MERGE_QUEUE_LABEL,
         REQUEST_MERGE_QUEUE_LABEL, BLOCKED_LABEL,
-        SKIP_EWS_LABEL, NO_FAILURE_LIMITS_LABEL,
+        SKIP_EWS_LABEL, NO_FAILURE_LIMITS_LABEL, RERUN_EWS_LABEL,
     ]
 
     @classmethod
@@ -1586,6 +1587,113 @@ class CheckChangeRelevance(AnalyzeChange):
         defer.returnValue(FAILURE)
 
 
+class CheckEquivalentBuild(buildstep.BuildStep, AddToLogMixin):
+    name = 'check-equivalent-build'
+    description = ['check-equivalent-build running']
+    descriptionDone = ['Checked for an equivalent build']
+    flunkOnFailure = False
+    haltOnFailure = False
+
+    # Set by the GitHub hook when a push only changed commit messages or comments since equivalent_sha.
+    MESSAGE_ONLY = 'message_only'
+    COMMENT_ONLY = 'comment_only'
+    CHANGE_DESCRIPTIONS = {MESSAGE_ONLY: 'the commit message', COMMENT_ONLY: 'comments'}
+    # ews-app looks for this to explain the skip in status bubbles.
+    ALREADY_PASSED = 'which already passed'
+    # Skipping for an outdated hash, a closed pull request or a label depends on when the build ran, so
+    # only these skips carry over.
+    CARRIED_OVER_SKIPS = ("doesn't have relevant changes", ALREADY_PASSED)
+    BUILD_URL_RE = re.compile(r'#/builders/(?P<builderid>\d+)/builds/(?P<number>\d+)$')
+
+    def __init__(self, change_kinds=(MESSAGE_ONLY, COMMENT_ONLY), **kwargs):
+        self.change_kinds = change_kinds
+        self.summary = ''
+        super().__init__(**kwargs)
+
+    def doStepIf(self, step):
+        return bool(self.getProperty('equivalent_sha')) and self.getProperty('equivalent_change_kind') in self.change_kinds
+
+    def hideStepIf(self, results, step):
+        return not self.doStepIf(step)
+
+    def getResultSummary(self):
+        if self.summary:
+            return {'step': self.summary}
+        return super().getResultSummary()
+
+    def queues(self):
+        # A build stands for its own queue and the queues of the testers it triggers.
+        try:
+            queues = [self.build.builder.config.description]
+            for scheduler_name in self.getProperty('triggers') or []:
+                for builder_name in self.master.scheduler_manager.namedServices[scheduler_name].builderNames:
+                    queues.append(self.master.botmaster.builders[builder_name].config.description)
+        except (AttributeError, KeyError, TypeError):
+            return None
+        return queues if all(queues) else None
+
+    @defer.inlineCallbacks
+    def statuses(self, sha):
+        url = f'{EWS_URL}status/{sha}/'
+        response = yield TwistedAdditions.request(url, logger=lambda content: self._addToLog('stdio', content))
+        if not response or response.status_code != 200:
+            yield self._addToLog('stdio', f"Failed to access {url} with status code {response.status_code if response else 'unknown'}\n")
+            return defer.returnValue(None)
+        try:
+            statuses = response.json()
+        except ValueError:
+            yield self._addToLog('stdio', f'Unable to parse the response from {url}\n')
+            return defer.returnValue(None)
+        return defer.returnValue(statuses if isinstance(statuses, dict) else None)
+
+    @defer.inlineCallbacks
+    def passed(self, status):
+        state = (status or {}).get('state')
+        match = self.BUILD_URL_RE.search((status or {}).get('url') or '')
+        if state not in (SUCCESS, SKIPPED) or not match:
+            return defer.returnValue(False)
+
+        build = yield self.master.data.get(('builders', int(match.group('builderid')), 'builds', int(match.group('number'))))
+        if not build or build.get('results') != state:
+            return defer.returnValue(False)
+        if state == SKIPPED and not any(reason in (build.get('state_string') or '') for reason in self.CARRIED_OVER_SKIPS):
+            return defer.returnValue(False)
+
+        # The same commit may have been tested against another base branch, either by another pull request or before this one was retargeted.
+        properties = yield self.master.data.get(('builds', build.get('buildid'), 'properties'))
+        return defer.returnValue(all(
+            (properties or {}).get(name, [None])[0] == self.getProperty(name)
+            for name in ('project', 'github.base.ref')
+        ))
+
+    @defer.inlineCallbacks
+    def run(self):
+        equivalent_sha = self.getProperty('equivalent_sha')
+        short_sha = equivalent_sha[:HASH_LENGTH_TO_DISPLAY]
+
+        queues = self.queues()
+        if not queues:
+            self.summary = 'Unable to determine the queues to check'
+            return defer.returnValue(SUCCESS)
+
+        statuses = yield self.statuses(equivalent_sha)
+        if statuses is None:
+            self.summary = f'Unable to retrieve results for {short_sha}'
+            return defer.returnValue(SUCCESS)
+
+        for queue in queues:
+            passed = yield self.passed(statuses.get(queue))
+            yield self._addToLog('stdio', f"{queue}: {'passed' if passed else 'not passed'} on {equivalent_sha}\n")
+            if not passed:
+                self.summary = f"{queue} hasn't passed on {short_sha}"
+                return defer.returnValue(SUCCESS)
+
+        self.summary = f"Only {self.CHANGE_DESCRIPTIONS[self.getProperty('equivalent_change_kind')]} changed since {short_sha}, {self.ALREADY_PASSED}"
+        self.build.results = SKIPPED
+        self.build.buildFinished([self.summary], SKIPPED)
+        return defer.returnValue(SUCCESS)
+
+
 class GetTestExpectationsBaseline(shell.ShellCommand, ShellMixin):
     name = 'get-test-expectations-baseline'
     logEnviron = False
@@ -2808,6 +2916,8 @@ class Trigger(trigger.Trigger):
                 'github.head.repo.full_name', 'github.number', 'github.title',
                 'repository', 'project', 'owners', 'classification', 'identifier',
             ]
+            if not self.triggers:
+                property_names += ['equivalent_sha', 'equivalent_change_kind']
         properties_to_pass = {prop: properties.Property(prop) for prop in property_names}
         if self.triggers:
             properties_to_pass['triggers'] = self.triggers

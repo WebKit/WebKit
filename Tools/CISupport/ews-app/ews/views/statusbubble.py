@@ -50,10 +50,20 @@ class StatusBubble(View):
     TESTER_ICON = u'\U0001f9ea'
     BUILD_RETRY_MSG = 'retrying build'
     NO_RELEVANT_CHANGES_MESSAGE = "Skipped: this PR doesn't change any files relevant to this queue."
+    # From CheckEquivalentBuild in ews-build, when a push only changed commit messages or comments.
+    ALREADY_PASSED = 'which already passed'
 
     @classmethod
     def is_skipped_for_no_relevant_changes(cls, build):
         return build.result == Buildbot.SKIPPED and "doesn't have relevant changes" in (build.state_string or '')
+
+    @classmethod
+    def is_skipped_for_equivalent_change(cls, build):
+        return build.result == Buildbot.SKIPPED and cls.ALREADY_PASSED in (build.state_string or '')
+
+    @classmethod
+    def equivalent_change_message(cls, build):
+        return f'Skipped: {build.state_string}.'
 
     def _build_bubble(self, change, queue, hide_icons=False):
         bubble = {
@@ -123,6 +133,8 @@ class StatusBubble(View):
             bubble['state'] = 'skipped'
             if self.is_skipped_for_no_relevant_changes(build):
                 bubble['details_message'] = StatusBubble.NO_RELEVANT_CHANGES_MESSAGE
+            elif self.is_skipped_for_equivalent_change(build):
+                bubble['details_message'] = self.equivalent_change_message(build)
             else:
                 bubble['details_message'] = 'The change is no longer eligible for processing.'
 

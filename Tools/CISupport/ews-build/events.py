@@ -32,7 +32,7 @@ from buildbot.process.results import SUCCESS, FAILURE, CANCELLED, WARNINGS, SKIP
 from buildbot.util import httpclientservice, service
 from buildbot.www.hooks.github import GitHubEventHandler
 from rapidfuzz import fuzz
-from .steps import GitHub
+from .steps import CheckEquivalentBuild, GitHub
 from twisted.internet import defer, reactor, task
 from twisted.internet.defer import succeed
 from twisted.python import log
@@ -402,6 +402,100 @@ class CommitClassifier(object):
         return True
 
 
+# Decides whether two patches of a file against the same base differ only in full-line comments. Anything in a
+# hunk that could make a comment-looking line significant, like a block comment, a multi-line string, a heredoc
+# or a line continuation, rules the file out.
+class CommentOnlyChange(object):
+    HUNK_HEADER_RE = re.compile(r'^@@ -(?P<start>\d+)(?:,\d+)? \+\d+(?:,\d+)? @@')
+    UNSAFE_LINE_RE = re.compile(r'/\*|\*/|"""|\'\'\'|\\\s*$')
+    UNSAFE_COMMENT_RE = re.compile(
+        r'^(///|//!|#!)'  # Doc comments, which clang checks with -Wdocumentation, and shebangs
+        r'|^#\s*(include|include_next|import|define|undef|if|ifdef|ifndef|elif|elifdef|elifndef|else|endif|pragma|error|warning|line)\b'
+        r'|NOLINT|webkit-test-runner|@no-uncounted'  # Read by tools and test runners
+        r'|coding[:=]|frozen_string_literal|swift-tools-version'  # Read by interpreters and package managers
+        r'|[\u202a-\u202e\u2066-\u2069]'  # Bidirectional text, which compilers warn about
+    )
+    # Tests that read comments as test options, or compare generated code against checked-in source files.
+    EXCLUDED_TOP_LEVEL_DIRECTORIES = ('JSTests', 'LayoutTests')
+    EXCLUDED_DIRECTORIES = ('expected', 'test', 'tests')
+
+    C_FAMILY = ('//', re.compile(r'R"'))  # Raw string literals
+    SWIFT = ('//', re.compile(r'#"'))  # Raw string literals
+    PYTHON = ('#', None)
+    SCRIPT = ('#', re.compile(r'<<|^=[A-Za-z]|^__(END|DATA)__'))  # Heredocs, POD and =begin blocks, data sections
+    CMAKE = ('#', re.compile(r'\[=*\[|\]=*\]'))  # Bracket arguments and comments
+    YAML = ('#', re.compile(r'(^|\s)[|>][-+0-9]*\s*(#.*)?$'))  # Block scalars
+    SYNTAX_FOR_EXTENSION = {
+        '.c': C_FAMILY, '.cc': C_FAMILY, '.cpp': C_FAMILY, '.h': C_FAMILY, '.hpp': C_FAMILY, '.m': C_FAMILY, '.mm': C_FAMILY,
+        '.swift': SWIFT,
+        '.py': PYTHON,
+        '.pl': SCRIPT, '.pm': SCRIPT, '.rb': SCRIPT, '.sh': SCRIPT,
+        '.cmake': CMAKE,
+        '.yaml': YAML, '.yml': YAML,
+    }
+    FILE_MODE_RE = re.compile(r'^(?:old mode|new mode|new file mode|deleted file mode) (?P<mode>\d+)$|^index \S+ (?P<index_mode>\d+)$')
+
+    @classmethod
+    def syntax_for(cls, path):
+        directories, filename = path.split('/')[:-1], path.split('/')[-1]
+        if directories[:1] and directories[0] in cls.EXCLUDED_TOP_LEVEL_DIRECTORIES:
+            return None
+        if any(directory in cls.EXCLUDED_DIRECTORIES for directory in directories):
+            return None
+        if filename == 'CMakeLists.txt':
+            return cls.CMAKE
+        return cls.SYNTAX_FOR_EXTENSION.get(os.path.splitext(filename)[1])
+
+    @classmethod
+    def code_edits(cls, patch, syntax):
+        # Lines added or removed other than comments, keyed by where they apply in the base file. Two patches
+        # against the same base making the same such edits only differ in comments.
+        comment_prefix, unsafe_re = syntax
+        edits = []
+        base_line = None
+        for line in patch.splitlines():
+            match = cls.HUNK_HEADER_RE.match(line)
+            if match:
+                base_line = int(match.group('start'))
+                continue
+            sign, content = line[:1], line[1:]
+            # This also rules out '\ No newline at end of file'.
+            if base_line is None or sign not in ('', ' ', '+', '-'):
+                return None
+            if cls.UNSAFE_LINE_RE.search(content) or (unsafe_re and unsafe_re.search(content)):
+                return None
+            if sign in ('+', '-'):
+                text = content.strip()
+                if not text.startswith(comment_prefix):
+                    edits.append((base_line, sign, content))
+                elif cls.UNSAFE_COMMENT_RE.search(text):
+                    return None
+            if sign != '+':
+                base_line += 1
+        return edits
+
+    @classmethod
+    def matches(cls, path, before_patch, after_patch):
+        syntax = cls.syntax_for(path or '')
+        if not syntax or not before_patch or not after_patch:
+            return False
+        before = cls.code_edits(before_patch, syntax)
+        return before is not None and before == cls.code_edits(after_patch, syntax)
+
+    @classmethod
+    def file_modes(cls, diff):
+        # GitHub's per-file patches leave out file modes, so read them from the full diff.
+        modes = []
+        for line in diff.splitlines():
+            if line.startswith('diff --git '):
+                modes.append([line])
+                continue
+            match = cls.FILE_MODE_RE.match(line)
+            if match and modes:
+                modes[-1].append(match.group('mode') or match.group('index_mode'))
+        return modes
+
+
 class GitHubEventHandlerNoEdits(GitHubEventHandler):
     OPEN_STATES = ('open',)
     PUBLIC_REPOS = ('WebKit/WebKit',)
@@ -415,6 +509,8 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
     COMMIT_CLASSES_REFRESH = 60 * 60 * 24  # Refresh our commit-classes once a day
     COMMIT_CLASSES_URL = f'https://raw.githubusercontent.com/{PUBLIC_REPOS[0]}/main/metadata/commit_classes.json'
     DUPE_DETECTOR = {}
+    SHA_RE = re.compile(r'^[0-9a-f]{40}$')
+    COMPARE_FILES_LIMIT = 300  # GitHub lists at most 300 files when comparing commits
 
     # Because buildbot is single-threaded, we can just place event+hash strings in a process-global
     # record. We create 60 second buckets so that retrying the same event on the same hash will work
@@ -570,6 +666,91 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
             log.msg('Failed fetching files for PR #{}: response code {}'.format(number, response.status_code if response else '?'))
         return defer.returnValue(files)
 
+    @defer.inlineCallbacks
+    def _remove_label(self, repo, number, label):
+        username, access_token = GitHub.credentials()
+
+        response = yield TwistedAdditions.request(
+            url=f'{self.github_api_endpoint}/repos/{repo}/issues/{number}/labels/{label}',
+            type=b'DELETE',
+            timeout=60,
+            headers=dict(
+                Authorization=[f'Bearer {access_token}'],
+                Accept=['application/vnd.github.v3+json'],
+            ), logger=log.msg,
+        )
+        if not response or response.status_code // 100 != 2:
+            log.msg(f"Failed to remove '{label}' label from PR #{number}: response code {response.status_code if response else '?'}")
+
+    @defer.inlineCallbacks
+    def _compare(self, repo, base, head, diff=False):
+        username, access_token = GitHub.credentials()
+
+        response = yield TwistedAdditions.request(
+            url=f'{self.github_api_endpoint}/repos/{repo}/compare/{base}...{head}',
+            type=b'GET',
+            timeout=60,
+            headers=dict(
+                Authorization=[f'Bearer {access_token}'],
+                Accept=['application/vnd.github.v3.diff' if diff else 'application/vnd.github.v3+json'],
+            ), logger=log.msg,
+        )
+        if not response or response.status_code // 100 != 2:
+            log.msg(f"Failed comparing {base} with {head}: response code {response.status_code if response else '?'}")
+            return defer.returnValue(None)
+        try:
+            if diff:
+                return defer.returnValue(response.text)
+            comparison = response.json()
+        except ValueError:
+            log.msg(f'Failed parsing comparison of {base} with {head}')
+            return defer.returnValue(None)
+        return defer.returnValue(comparison if isinstance(comparison, dict) else None)
+
+    @classmethod
+    def _merge_base_and_tree(cls, comparison, sha):
+        # Without paging, the last commit listed is the head of the comparison.
+        commits = comparison.get('commits') or []
+        if not commits or commits[-1].get('sha') != sha:
+            return None, None
+        tree = ((commits[-1].get('commit') or {}).get('tree') or {}).get('sha')
+        return (comparison.get('merge_base_commit') or {}).get('sha'), tree
+
+    @defer.inlineCallbacks
+    def _equivalent_change_kind(self, repo, base_sha, before_sha, head_sha):
+        before = yield self._compare(repo, base_sha, before_sha)
+        if not before:
+            return defer.returnValue(None)
+        after = yield self._compare(repo, base_sha, head_sha)
+        if not after:
+            return defer.returnValue(None)
+
+        before_merge_base, before_tree = self._merge_base_and_tree(before, before_sha)
+        after_merge_base, after_tree = self._merge_base_and_tree(after, head_sha)
+        # A different merge-base means the branch was rebased, so earlier results don't carry over.
+        if not (before_merge_base and before_tree and after_tree) or before_merge_base != after_merge_base:
+            return defer.returnValue(None)
+        if before_tree == after_tree:
+            return defer.returnValue(CheckEquivalentBuild.MESSAGE_ONLY)
+
+        before_files, after_files = before.get('files') or [], after.get('files') or []
+        if max(len(before_files), len(after_files)) >= self.COMPARE_FILES_LIMIT:
+            return defer.returnValue(None)
+        if [(file.get('filename'), file.get('status'), file.get('previous_filename')) for file in before_files] != \
+                [(file.get('filename'), file.get('status'), file.get('previous_filename')) for file in after_files]:
+            return defer.returnValue(None)
+        changed = [(before_file, after_file) for before_file, after_file in zip(before_files, after_files) if before_file.get('sha') != after_file.get('sha')]
+        if not changed or not all(CommentOnlyChange.matches(after_file.get('filename'), before_file.get('patch'), after_file.get('patch')) for before_file, after_file in changed):
+            return defer.returnValue(None)
+
+        before_diff = yield self._compare(repo, base_sha, before_sha, diff=True)
+        if before_diff is None:
+            return defer.returnValue(None)
+        after_diff = yield self._compare(repo, base_sha, head_sha, diff=True)
+        if after_diff is None or CommentOnlyChange.file_modes(before_diff) != CommentOnlyChange.file_modes(after_diff):
+            return defer.returnValue(None)
+        return defer.returnValue(CheckEquivalentBuild.COMMENT_ONLY)
+
     def extractProperties(self, payload):
         result = super().extractProperties(payload)
         if payload.get('base', {}).get('repo', {}).get('full_name') not in self.PUBLIC_REPOS:
@@ -592,6 +773,7 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
         labels = [label.get('name') for label in payload.get('pull_request', {}).get('labels', [])]
         sender = payload.get('sender', {}).get('login', '')
         head_sha = payload.get('pull_request', {}).get('head', {}).get('sha')
+        is_rerun = False
 
         if state not in self.OPEN_STATES:
             log.msg("PR #{} is '{}', which triggers nothing".format(pr_number, state))
@@ -606,7 +788,12 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
             log.msg(f'Ignoring PR {pr_number} ({head_sha}) on testing environment.')
             return defer.returnValue(([], 'git'))
 
-        if action == 'labeled' and GitHub.UNSAFE_MERGE_QUEUE_LABEL in labels:
+        if action == 'labeled' and (payload.get('label') or {}).get('name') == GitHub.RERUN_EWS_LABEL:
+            log.msg(f'PR #{pr_number} ({head_sha}) was labeled for {GitHub.RERUN_EWS_LABEL}')
+            # 'labeled' is usually an ignored action, override it to force build
+            payload['action'] = 'synchronize'
+            is_rerun = True
+        elif action == 'labeled' and GitHub.UNSAFE_MERGE_QUEUE_LABEL in labels:
             log.msg(f'PR #{pr_number} ({head_sha}) was labeled for unsafe-merge-queue')
             # 'labeled' is usually an ignored action, override it to force build
             payload['action'] = 'synchronize'
@@ -630,14 +817,18 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
         if not changes or 'properties' not in changes[0]:
             return defer.returnValue(result)
 
-        # We received this exact event in the last 60 seconds, ignore it
-        if self.is_duped(f'{event}-{head_sha}'):
+        # We received this exact event in the last 60 seconds, ignore it. A rerun is keyed separately so that it
+        # isn't mistaken for the push it follows.
+        if self.is_duped(f'{GitHub.RERUN_EWS_LABEL if is_rerun else event}-{head_sha}'):
             log.msg(f'Discarding duplicate for PR #{pr_number} with hash: {head_sha}')
             return defer.returnValue(([], 'git'))
 
         log.msg(f'Handling PR #{pr_number} with hash: {head_sha}')
         if event in ('unsafe_merge_queue', 'merge_queue'):
             yield task.deferLater(reactor, self.LABEL_PROCESS_DELAY, lambda: None)
+        if is_rerun:
+            # Remove the label so that adding it again requests another run.
+            yield self._remove_label(repo_full_name, pr_number, GitHub.RERUN_EWS_LABEL)
 
         change = changes[0]
 
@@ -656,5 +847,18 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
             # Only track acionable labels, since bug category labels may reveal information about security bugs
             'github_labels': [label for label in labels if label in GitHub.LABELS],
         })
+
+        # Builds of a push that only changed commit messages or comments can reuse the results of the commit it replaced.
+        before_sha = payload.get('before') or ''
+        base_sha = payload['pull_request'].get('base', {}).get('sha')
+        if action == 'synchronize' and repo_full_name in self.PUBLIC_REPOS and GitHub.RERUN_EWS_LABEL not in labels \
+                and base_sha and self.SHA_RE.match(before_sha) and before_sha != head_sha:
+            change_kind = yield self._equivalent_change_kind(repo_full_name, base_sha, before_sha, head_sha)
+            if change_kind:
+                log.msg(f'PR #{pr_number} ({head_sha}) is equivalent to {before_sha} ({change_kind})')
+                change['properties'].update({
+                    'equivalent_sha': before_sha,
+                    'equivalent_change_kind': change_kind,
+                })
 
         return defer.returnValue(([change], result[1]))
