@@ -23,13 +23,14 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
+import json
 import os
 import unittest
 
 from datetime import datetime, timedelta, timezone
 from twisted.internet import defer
 
-from . import loadConfig
+from . import loadConfig, relevance
 
 
 class ConfigDotJSONTest(unittest.TestCase):
@@ -163,6 +164,91 @@ class ConfigDotJSONTest(unittest.TestCase):
             if builder.get('deployment_target'):
                 self.assertTrue(builder.get('factory') == 'macOSBuildFactory',
                                 f'custom deployment target only implemented for macOS builders, but found on "{builder["name"]}" with factory "{builder["factory"]}"')
+
+
+class FastSkipSchedulersTest(unittest.TestCase):
+    SUFFIX = loadConfig.FAST_SKIP_SCHEDULER_SUFFIX
+
+    def setUp(self):
+        self.cwd = os.path.dirname(os.path.abspath(__file__))
+        self.c = {}
+        loadConfig.loadBuilderConfig(self.c, is_test_mode_enabled=True, master_prefix_path=self.cwd)
+        self.triggerables = {scheduler.name: scheduler for scheduler in self.c['schedulers'] if isinstance(scheduler, loadConfig.Triggerable)}
+        self.config = loadConfig.render_config()
+
+    def fast_skip_schedulers(self):
+        return {name: scheduler for name, scheduler in self.triggerables.items() if name.endswith(self.SUFFIX)}
+
+    def test_priority(self):
+        self.assertTrue(self.fast_skip_schedulers())
+        for name, scheduler in self.triggerables.items():
+            expected = loadConfig.FAST_SKIP_SCHEDULER_PRIORITY if name.endswith(self.SUFFIX) else None
+            self.assertEqual(scheduler._config_kwargs.get('priority'), expected, name)
+        self.assertGreater(loadConfig.FAST_SKIP_SCHEDULER_PRIORITY, 0)
+
+    def test_fast_skip_scheduler_starts_the_same_builder(self):
+        for name, scheduler in self.fast_skip_schedulers().items():
+            original = self.triggerables[name[:-len(self.SUFFIX)]]
+            self.assertEqual(scheduler._config_kwargs['builderNames'], original._config_kwargs['builderNames'], name)
+
+    def test_only_testers_with_a_relevance_rule(self):
+        rules = {}
+        for builder in self.c['builders']:
+            rule = loadConfig.getChangeRelevance(builder['factory'])
+            if rule:
+                rules[builder['name']] = rule
+        triggered = {trigger for builder in self.config['builders'] for trigger in builder.get('triggers') or []}
+
+        expected = {}
+        for scheduler in self.config['schedulers']:
+            if scheduler['type'] == 'Triggerable' and scheduler['name'] in triggered and scheduler['builderNames'][0] in rules:
+                expected[scheduler['name']] = rules[scheduler['builderNames'][0]]
+
+        self.assertEqual(sorted(name[:-len(self.SUFFIX)] for name in self.fast_skip_schedulers()), sorted(expected))
+        self.assertEqual(loadConfig.FAST_SKIP_SCHEDULER_RELEVANCE, expected)
+
+    def test_rules(self):
+        rules = loadConfig.FAST_SKIP_SCHEDULER_RELEVANCE
+        self.assertIs(rules['jsc-tests-x86-64-ews'], relevance.JSC)
+        self.assertIs(rules['jsc-tests-wpe-ews'], relevance.JSC)
+        self.assertIs(rules['macos-golden-gate-debug-webdriver-tests-ews'], relevance.WEBDRIVER_TESTS)
+        self.assertIs(rules['macos-sequoia-release-wk2-tests-ews'], relevance.LAYOUT_TESTS)
+        self.assertIs(rules['ios-27-sim-wpt-wk2-tests-ews'], relevance.WPT_TESTS)
+
+    def test_no_fast_skip_scheduler_for_testers_without_a_relevance_rule(self):
+        for name in ['api-tests-mac-ews', 'api-tests-ios-sim-ews', 'macos-golden-gate-debug-api-tests-ews']:
+            self.assertIn(name, self.triggerables)
+            self.assertNotIn(name + self.SUFFIX, self.triggerables)
+            self.assertNotIn(name, loadConfig.FAST_SKIP_SCHEDULER_RELEVANCE)
+
+    def test_no_fast_skip_scheduler_for_builders(self):
+        # Testers trigger their builder again to retry; builders don't skip ahead of other builds.
+        for name in ['macos-sequoia-release-build-ews', 'ios-27-sim-build-ews', 'wpe-build-ews']:
+            self.assertIn(name, self.triggerables)
+            self.assertNotIn(name + self.SUFFIX, self.triggerables)
+
+    def test_config_json_does_not_list_fast_skip_schedulers(self):
+        # ews-app reads the schedulers from config.json to find which builder triggers each tester.
+        with open(os.path.join(self.cwd, 'config.json')) as config_json:
+            schedulers = json.load(config_json)['schedulers']
+        self.assertEqual([scheduler['name'] for scheduler in schedulers], [scheduler['name'] for scheduler in self.config['schedulers']])
+        for scheduler in schedulers:
+            self.assertFalse(scheduler['name'].endswith(self.SUFFIX), scheduler['name'])
+
+    def test_no_main_schedulers(self):
+        c = {}
+        loadConfig.loadBuilderConfig(c, is_test_mode_enabled=True, setup_main_schedulers=False, master_prefix_path=self.cwd)
+        self.assertEqual([scheduler.name for scheduler in c['schedulers'] if scheduler.name.endswith(self.SUFFIX)], [])
+        self.assertEqual(loadConfig.FAST_SKIP_SCHEDULER_RELEVANCE, {})
+
+    def test_reserved_suffix(self):
+        config = {
+            'builders': [{'name': 'Tests-EWS', 'triggers': ['tests-ews-fast']}],
+            'schedulers': [{'type': 'Triggerable', 'name': 'tests-ews-fast', 'builderNames': ['Tests-EWS']}],
+        }
+        with self.assertRaises(Exception) as context:
+            loadConfig.checkValidSchedulers(config, config['schedulers'])
+        self.assertEqual(context.exception.args, ('Scheduler: tests-ews-fast ends with -fast, which is reserved for the schedulers of testers that will skip a change.',))
 
 
 class TagsForBuilderTest(unittest.TestCase):
