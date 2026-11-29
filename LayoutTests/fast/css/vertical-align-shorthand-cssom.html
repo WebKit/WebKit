@@ -1,0 +1,32 @@
+<!DOCTYPE html><!-- webkit-test-runner [ CSSVerticalAlignShorthandEnabled=true CSSBaselineSourceEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("With CSSVerticalAlignShorthandEnabled, the CSSOM reads 'vertical-align' as the CSS Inline 3 shorthand.");
+
+const div = document.createElement("div");
+document.body.appendChild(div);
+div.style.verticalAlign = "sub";
+
+// The shorthand is stored through its longhands.
+shouldBeEqualToString("div.style.getPropertyValue('vertical-align')", "sub");
+shouldBeEqualToString("div.style.getPropertyValue('baseline-shift')", "sub");
+
+// CSS.supports() parses the shorthand grammar.
+shouldBe("CSS.supports('vertical-align', 'sub')", "true");
+shouldBe("CSS.supports('vertical-align', 'first middle sub')", "true");
+shouldBe("CSS.supports('vertical-align', 'first middle sub') === CSS.supports('(vertical-align: first middle sub)')", "true");
+// The legacy SVG values of the longhands are not allowed in the shorthand.
+shouldBe("CSS.supports('vertical-align', 'before-edge')", "false");
+
+// Typed OM set() and get() go through the shorthand.
+div.attributeStyleMap.set('vertical-align', 'super');
+shouldBeEqualToString("div.attributeStyleMap.get('vertical-align').toString()", "super");
+// The shorthand is not a list-valued property, so Typed OM append() throws.
+shouldThrow("div.attributeStyleMap.append('vertical-align', 'sub')");
+</script>
+</body>
+</html>

@@ -185,6 +185,7 @@ ExceptionOr<void> StylePropertyMap::append(Document& document, const AtomString&
     auto propertyID = cssPropertyID(property);
     if (propertyID == CSSPropertyID::Invalid || !isExposed(propertyID, document.settings()))
         return Exception { ExceptionCode::TypeError, makeString("Invalid property "_s, property) };
+    propertyID = resolveVerticalAlignShorthand(propertyID, document.cssParserContext());
 
     if (!CSSProperty::isListValuedProperty(propertyID))
         return Exception { ExceptionCode::TypeError, makeString(property, " does not support multiple values"_s) };
