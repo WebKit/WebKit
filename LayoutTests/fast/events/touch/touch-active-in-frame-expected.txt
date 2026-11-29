@@ -1,0 +1,12 @@
+
+Tests that the end of a touch in a frame whose document does not listen to touches unsets :active in the frame, also when the mouse moved out of the frame during the touch. A second touch, outside the frame, reads the state.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS state is "frame active false, inner active false, target active true"
+PASS state is "frame active false, inner active false, target active true"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

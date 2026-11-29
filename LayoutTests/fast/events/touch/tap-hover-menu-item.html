@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+<style>
+#below, #host, #menu {
+    position: absolute;
+    left: 0;
+    width: 200px;
+    height: 50px;
+}
+#below {
+    top: 50px;
+}
+#host {
+    top: 0;
+}
+#menu {
+    display: none;
+    top: 50px;
+}
+#host:hover > #menu {
+    display: block;
+}
+</style>
+</head>
+<body>
+<div id="below"></div>
+<div id="host"><div id="menu"></div></div>
+<div id="console"></div>
+<script>
+description("Tests that a tap on an item of a menu that :hover shows clicks the item, on a page that listens to touches. The tap on the host shows the menu, and the touch of the tap on the item must not unset :hover, which would hide the menu before the click of that tap.");
+window.jsTestIsAsync = true;
+
+let clicked = [];
+
+async function tap(x, y)
+{
+    const click = new Promise(resolve => document.addEventListener("click", resolve, { once: true }));
+    eventSender.clearTouchPoints();
+    eventSender.addTouchPoint(x, y);
+    await eventSender.asyncTouchStart();
+    eventSender.releaseTouchPoint(0);
+    await eventSender.asyncTouchEnd();
+    const event = await click;
+    clicked.push(event.target.id);
+}
+
+addEventListener("load", async () => {
+    // Touches reach only pages that listen to them, while the mouse events of a tap reach every page.
+    document.addEventListener("touchstart", () => { });
+    await UIHelper.renderingUpdate();
+
+    await tap(100, 25);
+    shouldBeEqualToString("getComputedStyle(menu).display", "block");
+
+    await tap(100, 75);
+    shouldBeEqualToString("clicked.join(' ')", "host menu");
+    shouldBeEqualToString("getComputedStyle(menu).display", "block");
+
+    finishJSTest();
+});
+</script>
+</body>
+</html>

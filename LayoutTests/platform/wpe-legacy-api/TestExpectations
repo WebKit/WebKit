@@ -41,6 +41,8 @@ fast/events/touch/multi-touch-grouped-targets.html [ Skip ] # Timeout.
 
 # libwpe has no touch cancel event, so the test runner cannot send one.
 fast/events/touch/send-oncancel-event.html [ WontFix ]
+fast/events/touch/touch-active-in-frame.html [ WontFix ]
+fast/events/touch/touch-sets-active-not-hover.html [ WontFix ]
 fast/events/touch/touch-slider-change-event.html [ WontFix ]
 
 webkit.org/b/278719 fast/events/touch/basic-multi-touch-events-limited.html [ Failure ]

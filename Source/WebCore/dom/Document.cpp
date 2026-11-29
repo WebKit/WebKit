@@ -10702,12 +10702,9 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
     // at the time the mouse went down, unless the capture element changed.
     bool mustBeInActiveChain = request.active() && request.move() && captureElementChanged == CaptureChange::No;
 
-    RefPtr oldHoveredElement = WTF::move(m_hoveredElement);
-
-    // A touch release does not set a new hover target; clearing the element we're working with
-    // will clear the chain of hovered elements all the way to the top of the tree.
-    if (request.touchRelease())
-        innerElementInDocument = nullptr;
+    // A touch sets and unsets :active, but leaves :hover to the mouse, since a finger does not hover.
+    bool changeHover = !request.touchEvent();
+    RefPtr oldHoveredElement = m_hoveredElement;
 
     // Check to see if the hovered Element has changed.
     // If it hasn't, we do not need to do anything.
@@ -10715,7 +10712,8 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
     while (newHoveredElement && !newHoveredElement->renderer())
         newHoveredElement = newHoveredElement->parentElementInComposedTree();
 
-    m_hoveredElement = newHoveredElement;
+    if (changeHover)
+        m_hoveredElement = newHoveredElement;
 
     auto isInForeignTopLayer = [](Element* candidate) {
         for (auto* element = candidate; element; element = element->parentElementInComposedTree()) {
@@ -10735,7 +10733,7 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
     if (commonAncestor && !commonAncestor->hovered())
         commonAncestor = nullptr;
 
-    if (oldHoveredElement != newHoveredElement) {
+    if (changeHover && oldHoveredElement != newHoveredElement) {
         for (CheckedPtr element = oldHoveredElement.get(); element; element = element->parentElementInComposedTree()) {
             if (element.get() == commonAncestor.get())
                 break;
@@ -10764,7 +10762,7 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
             elementsToSetActive.append(*element);
         if (element == commonAncestor)
             sawCommonAncestor = true;
-        if (!sawCommonAncestor)
+        if (changeHover && !sawCommonAncestor)
             elementsToSetHover.append(*element);
         if (atTopLayerBoundary)
             break;

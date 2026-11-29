@@ -1,0 +1,12 @@
+Tests that a tap on an item of a menu that :hover shows clicks the item, on a page that listens to touches. The tap on the host shows the menu, and the touch of the tap on the item must not unset :hover, which would hide the menu before the click of that tap.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS getComputedStyle(menu).display is "block"
+PASS clicked.join(' ') is "host menu"
+PASS getComputedStyle(menu).display is "block"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

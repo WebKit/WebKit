@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+<style>
+#target, #other {
+    position: absolute;
+    left: 50px;
+    width: 200px;
+    height: 100px;
+}
+#target {
+    top: 50px;
+}
+#other {
+    top: 150px;
+}
+</style>
+</head>
+<body>
+<div id="target"></div>
+<div id="other"></div>
+<div id="console"></div>
+<script>
+description("Tests that a touch sets :active on what it touches and leaves :hover alone, also while it moves to another element, and that its end unsets :active.");
+window.jsTestIsAsync = true;
+
+let states = [];
+
+function record(event)
+{
+    const hovered = target.matches(":hover") || other.matches(":hover");
+    states.push(`${event.type}: active ${target.matches(":active")}, hover ${hovered}`);
+}
+
+addEventListener("load", async () => {
+    for (const type of ["touchstart", "touchmove", "touchcancel"])
+        target.addEventListener(type, record);
+    const cancelled = new Promise(resolve => target.addEventListener("touchcancel", resolve));
+
+    await UIHelper.renderingUpdate();
+
+    eventSender.clearTouchPoints();
+    eventSender.addTouchPoint(150, 100);
+    await eventSender.asyncTouchStart();
+    eventSender.updateTouchPoint(0, 150, 200);
+    await eventSender.asyncTouchMove();
+    eventSender.cancelTouchPoint(0);
+    await eventSender.asyncTouchCancel();
+    await cancelled;
+
+    shouldBeEqualToString("states.join('; ')", "touchstart: active true, hover false; touchmove: active true, hover false; touchcancel: active false, hover false");
+    finishJSTest();
+});
+</script>
+</body>
+</html>
