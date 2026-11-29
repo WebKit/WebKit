@@ -48,7 +48,7 @@ auto CSSValueConversion<SingleTransitionProperty>::operator()(BuilderState& stat
         }
     }
 
-    return toStyleFromCSSValue<CustomIdent>(state, value);
+    return { toStyleFromCSSValue<CustomIdent>(state, value), state.document().cssParserContext() };
 }
 
 } // namespace WebCore::Style

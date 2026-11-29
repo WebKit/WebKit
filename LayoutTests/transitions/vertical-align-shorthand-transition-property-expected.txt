@@ -1,0 +1,13 @@
+With CSSVerticalAlignShorthandEnabled, 'transition-property: vertical-align' transitions the longhands of the CSS Inline 3 'vertical-align' shorthand, and still serializes as 'vertical-align'.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS getComputedStyle(div).transitionProperty is "vertical-align"
+PASS animations.length is 1
+PASS animations[0] instanceof CSSTransition is true
+PASS animations[0].transitionProperty is "baseline-shift"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

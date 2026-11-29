@@ -28,6 +28,7 @@
 
 #include "CSSCustomIdentValue.h"
 #include "CSSKeywordValue.h"
+#include "CSSParserContext.h"
 #include "CSSPropertyParser.h"
 #include "Settings.h"
 #include "StyleBuilderChecking.h"
@@ -222,7 +223,9 @@ auto CSSValueConversion<WillChange>::operator()(BuilderState& state, const CSSVa
         if (auto propertyID = cssPropertyID(customIdent.value); propertyID != CSSPropertyID::Invalid && isExposed(propertyID, &state.document().settings())) {
             return WillChangeAnimatableFeatures { WillChangeAnimatableFeature::CustomIdentWithCachedPropertyID {
                 .customIdent = WTF::move(customIdent),
-                .propertyID = propertyID,
+                // 'vertical-align' resolves to the internal CSS Inline 3 shorthand when it is enabled (see
+                // resolveVerticalAlignShorthand()).
+                .propertyID = resolveVerticalAlignShorthand(propertyID, state.document().cssParserContext()),
             } };
         }
 
@@ -255,7 +258,9 @@ auto CSSValueConversion<WillChange>::operator()(BuilderState& state, const CSSVa
             if (auto propertyID = cssPropertyID(customIdent.value); propertyID != CSSPropertyID::Invalid && isExposed(propertyID, &state.document().settings())) {
                 return WillChangeAnimatableFeature::CustomIdentWithCachedPropertyID {
                     .customIdent = WTF::move(customIdent),
-                    .propertyID = propertyID,
+                    // 'vertical-align' resolves to the internal CSS Inline 3 shorthand when it is enabled (see
+                    // resolveVerticalAlignShorthand()).
+                    .propertyID = resolveVerticalAlignShorthand(propertyID, state.document().cssParserContext()),
                 };
             }
 
