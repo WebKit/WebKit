@@ -70,7 +70,12 @@ class DarwinTest(port_testcase.PortTestCase):
         port = self.make_port()
         self.assertEqual('media', port.group_for_shard('TestWebKitAPI.MediaLoading', suite='api-tests'))
         self.assertEqual('media', port.group_for_shard('TestWebKitAPI.WebAudio', suite='api-tests'))
+        self.assertEqual('media', port.group_for_shard('TestWebKitAPI.AudioVideoRendererAVFObjCTest', suite='api-tests'))
+        self.assertEqual('media', port.group_for_shard('TestWebKitAPI.PreferredAudioBufferSize', suite='api-tests'))
+        self.assertEqual('media', port.group_for_shard('TestWebKitAPI.VideoControlsManager', suite='api-tests'))
+        self.assertEqual('media', port.group_for_shard('TestWebKitAPI.NowPlayingMetadataObserver', suite='api-tests'))
         self.assertEqual(None, port.group_for_shard('TestWebKitAPI.SiteIsolation', suite='api-tests'))
+        self.assertEqual(None, port.group_for_shard(TestShard('fast/video', [])))
 
     def test_default_timeout_ms(self):
         super(DarwinTest, self).test_default_timeout_ms()
