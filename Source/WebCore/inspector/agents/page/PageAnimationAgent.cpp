@@ -91,7 +91,12 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::DOM::Styleable>> Pag
     if (!domAgent)
         return makeUnexpected("DOM domain must be enabled"_s);
 
-    return domAgent->pushStyleablePathToFrontend({ }, styleable);
+    Inspector::Protocol::ErrorString errorString;
+    auto protocolStyleable = domAgent->pushStyleablePathToFrontend(errorString, styleable);
+    if (!errorString.isEmpty())
+        return makeUnexpected(errorString);
+
+    return protocolStyleable;
 }
 
 Inspector::Protocol::DOM::NodeId PageAnimationAgent::pushStyleableElementToFrontend(const Styleable& styleable)

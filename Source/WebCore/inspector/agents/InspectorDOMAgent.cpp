@@ -698,7 +698,7 @@ Inspector::Protocol::DOM::NodeId InspectorDOMAgent::pushNodePathToFrontend(Node*
     return pushNodePathToFrontend(ignored, nodeToPush);
 }
 
-Ref<Inspector::Protocol::DOM::Styleable> InspectorDOMAgent::pushStyleablePathToFrontend(Inspector::Protocol::ErrorString errorString, const Styleable& styleable)
+Ref<Inspector::Protocol::DOM::Styleable> InspectorDOMAgent::pushStyleablePathToFrontend(Inspector::Protocol::ErrorString& errorString, const Styleable& styleable)
 {
     RefPtr element = elementToPushForStyleable(styleable);
     auto nodeId = pushNodePathToFrontend(errorString, protect(element ? element.get() : styleable.element.ptr()));
@@ -720,7 +720,7 @@ Ref<Inspector::Protocol::DOM::Styleable> InspectorDOMAgent::buildObjectForStylea
     return protocolStyleable;
 }
 
-Inspector::Protocol::DOM::NodeId InspectorDOMAgent::pushNodePathToFrontend(Inspector::Protocol::ErrorString errorString, Node* nodeToPush)
+Inspector::Protocol::DOM::NodeId InspectorDOMAgent::pushNodePathToFrontend(Inspector::Protocol::ErrorString& errorString, Node* nodeToPush)
 {
     ASSERT(nodeToPush);  // Invalid input
 
@@ -763,7 +763,10 @@ Inspector::Protocol::DOM::NodeId InspectorDOMAgent::pushNodePathToFrontend(Inspe
         ASSERT(nodeId);
         pushChildNodesToFrontend(nodeId);
     }
-    return boundNodeId(nodeToPush);
+    auto nodeId = boundNodeId(nodeToPush);
+    if (!nodeId && errorString.isEmpty())
+        errorString = "Unable to push node to frontend"_s;
+    return nodeId;
 }
 
 Inspector::Protocol::DOM::NodeId InspectorDOMAgent::boundNodeId(const Node* node)

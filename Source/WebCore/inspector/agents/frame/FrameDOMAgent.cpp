@@ -623,7 +623,10 @@ Inspector::Protocol::DOM::NodeId FrameDOMAgent::pushNodePathToFrontend(Inspector
         ASSERT(nodeId);
         pushChildNodesToFrontend(nodeId);
     }
-    return boundNodeId(nodeToPush);
+    auto nodeId = boundNodeId(nodeToPush);
+    if (!nodeId && errorString.isEmpty())
+        errorString = "Unable to push node to frontend"_s;
+    return nodeId;
 }
 
 Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::DOM::Styleable>> FrameDOMAgent::pushStyleablePathToFrontend(const Styleable& styleable)
@@ -651,8 +654,6 @@ Inspector::Protocol::DOM::NodeId FrameDOMAgent::pushStyleableNodePathToFrontend(
 
     RefPtr element = InspectorDOMAgent::elementToPushForStyleable(styleable);
     auto nodeId = pushNodePathToFrontend(errorString, protect(element ? element.get() : styleable.element.ptr()));
-    if (!nodeId && errorString.isEmpty())
-        errorString = "Unable to push node to frontend"_s;
 
     return nodeId;
 }
