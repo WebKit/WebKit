@@ -13,6 +13,29 @@ ASYNC CALL STACK:
 4: [F] triggerEventListener
 5: [P] Global Code
 
+-- Running test case: AsyncStackTrace.EventListener.AddOnceEventListener
+PAUSED
+CALL STACK:
+0: [F] handleOnceClick
+1: [F] triggerOnceEventListener
+2: [P] Global Code
+ASYNC CALL STACK:
+3: --- addEventListener ---
+4: [F] triggerOnceEventListener
+5: [P] Global Code
+
+-- Running test case: AsyncStackTrace.EventListener.ReaddOnceEventListener
+PAUSED
+CALL STACK:
+0: [F] handleClick
+1: [F] triggerReaddedOnceEventListener
+2: [P] Global Code
+ASYNC CALL STACK:
+3: --- addEventListener ---
+4: [F] addSecond
+5: [F] triggerReaddedOnceEventListener
+6: [P] Global Code
+
 -- Running test case: AsyncStackTrace.EventListener.AddAttributeEventListener
 PAUSED
 CALL STACK:
