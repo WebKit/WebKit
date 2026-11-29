@@ -1,0 +1,17 @@
+With CSSVerticalAlignShorthandEnabled, the CSSOM reads 'vertical-align' as the CSS Inline 3 shorthand.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS div.style.getPropertyValue('vertical-align') is "sub"
+PASS div.style.getPropertyValue('baseline-shift') is "sub"
+PASS CSS.supports('vertical-align', 'sub') is true
+PASS CSS.supports('vertical-align', 'first middle sub') is true
+PASS CSS.supports('vertical-align', 'first middle sub') === CSS.supports('(vertical-align: first middle sub)') is true
+PASS CSS.supports('vertical-align', 'before-edge') is false
+PASS div.attributeStyleMap.get('vertical-align').toString() is "super"
+PASS div.attributeStyleMap.append('vertical-align', 'sub') threw exception TypeError: vertical-align does not support multiple values.
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

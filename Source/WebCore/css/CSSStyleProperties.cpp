@@ -406,12 +406,12 @@ String PropertySetCSSStyleProperties::getPropertyShorthand(const String& propert
     CSSPropertyID propertyID = cssPropertyID(propertyName);
     if (!isExposed(propertyID))
         return String();
-    return protect(m_propertySet)->getPropertyShorthand(propertyID);
+    return protect(m_propertySet)->getPropertyShorthand(resolveVerticalAlignShorthand(propertyID));
 }
 
 bool PropertySetCSSStyleProperties::isPropertyImplicit(const String& propertyName)
 {
-    return protect(m_propertySet)->isPropertyImplicit(cssPropertyID(propertyName));
+    return protect(m_propertySet)->isPropertyImplicit(resolveVerticalAlignShorthand(cssPropertyID(propertyName)));
 }
 
 ExceptionOr<void> PropertySetCSSStyleProperties::setProperty(const String& propertyName, const String& value, const String& priority)
