@@ -404,6 +404,9 @@ class GitHubEWS(GitHub):
         elif build.result == Buildbot.SKIPPED and StatusBubble.is_skipped_for_no_relevant_changes(build):
             icon = GitHubEWS.ICON_BUILD_SKIPPED
             hover_over_text = StatusBubble.NO_RELEVANT_CHANGES_MESSAGE
+        elif build.result == Buildbot.SKIPPED and StatusBubble.is_skipped_for_equivalent_change(build):
+            icon = GitHubEWS.ICON_BUILD_SKIPPED
+            hover_over_text = StatusBubble.equivalent_change_message(build)
         elif build.result == Buildbot.SKIPPED:
             icon = GitHubEWS.ICON_EMPTY_SPACE
             name = u'~~{}~~'.format(name)

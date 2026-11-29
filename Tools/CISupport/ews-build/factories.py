@@ -45,6 +45,7 @@ class Factory(factory.BuildFactory):
         self.addStep(ConfigureBuild(platform=platform, configuration=configuration, architectures=architectures, buildOnly=buildOnly, triggers=triggers, triggered_by=triggered_by, remotes=remotes, additionalArguments=additionalArguments, rebuild_without_change_on_builder=rebuild_without_change_on_builder, deployment_target=deployment_target))
         if self.changeRelevance:
             self.addStep(CheckChangeRelevance(self.changeRelevance))
+        self.addStep(CheckEquivalentBuild())
         excluded = [] if platform in LINUX_PLATFORMS else self.excluded_branches
         self.addStep(ValidateChange(branches=self.branches, excluded_branches=excluded, excludeFeatureBranches=self.excludeFeatureBranches))
         self.addStep(PrintConfiguration())
@@ -75,6 +76,8 @@ class StyleFactory(factory.BuildFactory):
     def __init__(self, platform, configuration=None, architectures=None, triggers=None, remotes=None, additionalArguments=None, **kwargs):
         factory.BuildFactory.__init__(self)
         self.addStep(ConfigureBuild(platform=platform, configuration=configuration, architectures=architectures, buildOnly=False, triggers=triggers, remotes=remotes, additionalArguments=additionalArguments))
+        # Comments are style checked too, so only carry over results when just the commit message changed.
+        self.addStep(CheckEquivalentBuild(change_kinds=(CheckEquivalentBuild.MESSAGE_ONLY,)))
         self.addStep(ValidateChange(excludeFeatureBranches=False))
         self.addStep(PrintConfiguration())
         self.addStep(CleanGitRepo())
@@ -98,6 +101,7 @@ class SaferCPPStaticAnalyzerFactory(factory.BuildFactory):
         factory.BuildFactory.__init__(self)
         self.addStep(ConfigureBuild(platform=platform, configuration=configuration, architectures=architectures, buildOnly=buildOnly, triggers=triggers, triggered_by=triggered_by, remotes=remotes, additionalArguments=additionalArguments))
         self.addStep(CheckChangeRelevance(self.changeRelevance))
+        self.addStep(CheckEquivalentBuild())
         excluded = [] if platform in LINUX_PLATFORMS else self.excluded_branches
         self.addStep(ValidateChange(excluded_branches=excluded))
         self.addStep(PrintConfiguration())

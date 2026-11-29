@@ -114,6 +114,7 @@ class StatusViewTest(TestCase):
 
 class SkippedBuildBubbleTest(TestCase):
     NO_RELEVANT_CHANGES = f"Pull request {PR_NUMBER} doesn't have relevant changes"
+    ALREADY_PASSED = 'Only comments changed since 7496f8ec, which already passed'
 
     def setUp(self):
         Change.save_change(CHANGE_ID, pr_number=PR_NUMBER, pr_project=PR_PROJECT)
@@ -155,3 +156,22 @@ class SkippedBuildBubbleTest(TestCase):
         bubble = StatusBubble()._build_bubble(self.change(), 'mac')
         self.assertEqual(bubble['state'], 'skipped')
         self.assertIn(StatusBubble.NO_RELEVANT_CHANGES_MESSAGE, bubble['details_message'])
+
+    def test_build_skipped_for_an_equivalent_change_is_marked_skipped(self):
+        save_queue_build('mac', 1, Buildbot.SKIPPED, state_string=self.ALREADY_PASSED)
+        cell = GitHubEWS().github_status_for_buildbot_queue(self.change(), 'mac')
+        self.assertIn(f'[{GitHubEWS.ICON_BUILD_SKIPPED} {StatusBubble.BUILDER_ICON} mac]', cell)
+        self.assertIn('Skipped: Only comments changed since 7496f8ec, which already passed.', cell)
+
+    def test_tester_of_a_build_skipped_for_an_equivalent_change_is_marked_skipped(self):
+        save_queue_build('mac', 1, Buildbot.SKIPPED, state_string=self.ALREADY_PASSED)
+        cell = GitHubEWS().github_status_for_buildbot_queue(self.change(), 'mac-wk2')
+        self.assertIn(f'[{GitHubEWS.ICON_BUILD_SKIPPED} {StatusBubble.TESTER_ICON} mac-wk2]', cell)
+        self.assertIn('Skipped: Only comments changed since 7496f8ec, which already passed.', cell)
+
+    def test_web_bubble_for_an_equivalent_change_explains_the_skip(self):
+        save_queue_build('mac', 1, Buildbot.SKIPPED, state_string=self.ALREADY_PASSED)
+        bubble = StatusBubble()._build_bubble(self.change(), 'mac-wk2')
+        self.assertEqual(bubble['state'], 'skipped')
+        self.assertIn('Skipped: Only comments changed since 7496f8ec, which already passed.', bubble['details_message'])
+        self.assertNotIn('no longer eligible', bubble['details_message'])
