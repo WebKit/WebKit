@@ -137,6 +137,7 @@ class BindingsFactory(Factory):
 class WebKitPerlFactory(Factory):
     excluded_branches = []
     excludeFeatureBranches = False
+    changeRelevance = relevance.WEBKITPERL_TESTS
 
     def __init__(self, platform, configuration=None, architectures=None, additionalArguments=None, **kwargs):
         Factory.__init__(self, platform=platform, configuration=configuration, architectures=architectures, buildOnly=False, additionalArguments=additionalArguments)
