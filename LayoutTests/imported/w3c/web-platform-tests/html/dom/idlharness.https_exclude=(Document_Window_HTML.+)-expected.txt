@@ -139,12 +139,12 @@ PASS DOMStringList interface: location.ancestorOrigins must inherit property "it
 PASS DOMStringList interface: calling item(unsigned long) on location.ancestorOrigins with too few arguments must throw TypeError
 PASS DOMStringList interface: location.ancestorOrigins must inherit property "contains(DOMString)" with the proper type
 PASS DOMStringList interface: calling contains(DOMString) on location.ancestorOrigins with too few arguments must throw TypeError
-FAIL Element interface: document.createElement("noscript") must inherit property "setHTML(DOMString, optional SetHTMLOptions)" with the proper type assert_inherits: property "setHTML" not found in prototype chain
-FAIL Element interface: calling setHTML(DOMString, optional SetHTMLOptions) on document.createElement("noscript") with too few arguments must throw TypeError assert_inherits: property "setHTML" not found in prototype chain
-FAIL Element interface: document.createElement("noscript") must inherit property "appendHTML(DOMString, optional SetHTMLOptions)" with the proper type assert_inherits: property "appendHTML" not found in prototype chain
-FAIL Element interface: calling appendHTML(DOMString, optional SetHTMLOptions) on document.createElement("noscript") with too few arguments must throw TypeError assert_inherits: property "appendHTML" not found in prototype chain
-FAIL Element interface: document.createElement("noscript") must inherit property "prependHTML(DOMString, optional SetHTMLOptions)" with the proper type assert_inherits: property "prependHTML" not found in prototype chain
-FAIL Element interface: calling prependHTML(DOMString, optional SetHTMLOptions) on document.createElement("noscript") with too few arguments must throw TypeError assert_inherits: property "prependHTML" not found in prototype chain
+PASS Element interface: document.createElement("noscript") must inherit property "setHTML(DOMString, optional SetHTMLOptions)" with the proper type
+PASS Element interface: calling setHTML(DOMString, optional SetHTMLOptions) on document.createElement("noscript") with too few arguments must throw TypeError
+PASS Element interface: document.createElement("noscript") must inherit property "appendHTML(DOMString, optional SetHTMLOptions)" with the proper type
+PASS Element interface: calling appendHTML(DOMString, optional SetHTMLOptions) on document.createElement("noscript") with too few arguments must throw TypeError
+PASS Element interface: document.createElement("noscript") must inherit property "prependHTML(DOMString, optional SetHTMLOptions)" with the proper type
+PASS Element interface: calling prependHTML(DOMString, optional SetHTMLOptions) on document.createElement("noscript") with too few arguments must throw TypeError
 PASS Element interface: document.createElement("noscript") must inherit property "setHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions))" with the proper type
 PASS Element interface: calling setHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions)) on document.createElement("noscript") with too few arguments must throw TypeError
 FAIL Element interface: document.createElement("noscript") must inherit property "appendHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions))" with the proper type assert_inherits: property "appendHTMLUnsafe" not found in prototype chain
@@ -157,12 +157,12 @@ PASS Element interface: document.createElement("noscript") must inherit property
 PASS Element interface: document.createElement("noscript") must inherit property "outerHTML" with the proper type
 PASS Element interface: document.createElement("noscript") must inherit property "insertAdjacentHTML(DOMString, (TrustedHTML or DOMString))" with the proper type
 PASS Element interface: calling insertAdjacentHTML(DOMString, (TrustedHTML or DOMString)) on document.createElement("noscript") with too few arguments must throw TypeError
-FAIL Element interface: document.createElement("noscript") must inherit property "beforeHTML(DOMString, optional SetHTMLOptions)" with the proper type assert_inherits: property "beforeHTML" not found in prototype chain
-FAIL Element interface: calling beforeHTML(DOMString, optional SetHTMLOptions) on document.createElement("noscript") with too few arguments must throw TypeError assert_inherits: property "beforeHTML" not found in prototype chain
-FAIL Element interface: document.createElement("noscript") must inherit property "afterHTML(DOMString, optional SetHTMLOptions)" with the proper type assert_inherits: property "afterHTML" not found in prototype chain
-FAIL Element interface: calling afterHTML(DOMString, optional SetHTMLOptions) on document.createElement("noscript") with too few arguments must throw TypeError assert_inherits: property "afterHTML" not found in prototype chain
-FAIL Element interface: document.createElement("noscript") must inherit property "replaceWithHTML(DOMString, optional SetHTMLOptions)" with the proper type assert_inherits: property "replaceWithHTML" not found in prototype chain
-FAIL Element interface: calling replaceWithHTML(DOMString, optional SetHTMLOptions) on document.createElement("noscript") with too few arguments must throw TypeError assert_inherits: property "replaceWithHTML" not found in prototype chain
+PASS Element interface: document.createElement("noscript") must inherit property "beforeHTML(DOMString, optional SetHTMLOptions)" with the proper type
+PASS Element interface: calling beforeHTML(DOMString, optional SetHTMLOptions) on document.createElement("noscript") with too few arguments must throw TypeError
+PASS Element interface: document.createElement("noscript") must inherit property "afterHTML(DOMString, optional SetHTMLOptions)" with the proper type
+PASS Element interface: calling afterHTML(DOMString, optional SetHTMLOptions) on document.createElement("noscript") with too few arguments must throw TypeError
+PASS Element interface: document.createElement("noscript") must inherit property "replaceWithHTML(DOMString, optional SetHTMLOptions)" with the proper type
+PASS Element interface: calling replaceWithHTML(DOMString, optional SetHTMLOptions) on document.createElement("noscript") with too few arguments must throw TypeError
 FAIL Element interface: document.createElement("noscript") must inherit property "beforeHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions))" with the proper type assert_inherits: property "beforeHTMLUnsafe" not found in prototype chain
 FAIL Element interface: calling beforeHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions)) on document.createElement("noscript") with too few arguments must throw TypeError assert_inherits: property "beforeHTMLUnsafe" not found in prototype chain
 FAIL Element interface: document.createElement("noscript") must inherit property "afterHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions))" with the proper type assert_inherits: property "afterHTMLUnsafe" not found in prototype chain
@@ -1755,18 +1755,18 @@ PASS MathMLAnchorElement interface: attribute search
 PASS MathMLAnchorElement interface: attribute hash
 PASS MathMLAnchorElement interface: attribute hreflang
 PASS MathMLAnchorElement interface: attribute type
-FAIL ShadowRoot interface: operation setHTML(DOMString, optional SetHTMLOptions) assert_own_property: interface prototype object missing non-static operation expected property "setHTML" missing
-FAIL ShadowRoot interface: operation appendHTML(DOMString, optional SetHTMLOptions) assert_own_property: interface prototype object missing non-static operation expected property "appendHTML" missing
-FAIL ShadowRoot interface: operation prependHTML(DOMString, optional SetHTMLOptions) assert_own_property: interface prototype object missing non-static operation expected property "prependHTML" missing
+PASS ShadowRoot interface: operation setHTML(DOMString, optional SetHTMLOptions)
+PASS ShadowRoot interface: operation appendHTML(DOMString, optional SetHTMLOptions)
+PASS ShadowRoot interface: operation prependHTML(DOMString, optional SetHTMLOptions)
 PASS ShadowRoot interface: operation setHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions))
 FAIL ShadowRoot interface: operation appendHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions)) assert_own_property: interface prototype object missing non-static operation expected property "appendHTMLUnsafe" missing
 FAIL ShadowRoot interface: operation prependHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions)) assert_own_property: interface prototype object missing non-static operation expected property "prependHTMLUnsafe" missing
 PASS ShadowRoot interface: operation getHTML(optional GetHTMLOptions)
 PASS ShadowRoot interface: attribute innerHTML
 PASS ShadowRoot interface: attribute activeElement
-FAIL Element interface: operation setHTML(DOMString, optional SetHTMLOptions) assert_own_property: interface prototype object missing non-static operation expected property "setHTML" missing
-FAIL Element interface: operation appendHTML(DOMString, optional SetHTMLOptions) assert_own_property: interface prototype object missing non-static operation expected property "appendHTML" missing
-FAIL Element interface: operation prependHTML(DOMString, optional SetHTMLOptions) assert_own_property: interface prototype object missing non-static operation expected property "prependHTML" missing
+PASS Element interface: operation setHTML(DOMString, optional SetHTMLOptions)
+PASS Element interface: operation appendHTML(DOMString, optional SetHTMLOptions)
+PASS Element interface: operation prependHTML(DOMString, optional SetHTMLOptions)
 PASS Element interface: operation setHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions))
 FAIL Element interface: operation appendHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions)) assert_own_property: interface prototype object missing non-static operation expected property "appendHTMLUnsafe" missing
 FAIL Element interface: operation prependHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions)) assert_own_property: interface prototype object missing non-static operation expected property "prependHTMLUnsafe" missing
@@ -1774,18 +1774,18 @@ PASS Element interface: operation getHTML(optional GetHTMLOptions)
 PASS Element interface: attribute innerHTML
 PASS Element interface: attribute outerHTML
 PASS Element interface: operation insertAdjacentHTML(DOMString, (TrustedHTML or DOMString))
-FAIL Element interface: operation beforeHTML(DOMString, optional SetHTMLOptions) assert_own_property: interface prototype object missing non-static operation expected property "beforeHTML" missing
-FAIL Element interface: operation afterHTML(DOMString, optional SetHTMLOptions) assert_own_property: interface prototype object missing non-static operation expected property "afterHTML" missing
-FAIL Element interface: operation replaceWithHTML(DOMString, optional SetHTMLOptions) assert_own_property: interface prototype object missing non-static operation expected property "replaceWithHTML" missing
+PASS Element interface: operation beforeHTML(DOMString, optional SetHTMLOptions)
+PASS Element interface: operation afterHTML(DOMString, optional SetHTMLOptions)
+PASS Element interface: operation replaceWithHTML(DOMString, optional SetHTMLOptions)
 FAIL Element interface: operation beforeHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions)) assert_own_property: interface prototype object missing non-static operation expected property "beforeHTMLUnsafe" missing
 FAIL Element interface: operation afterHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions)) assert_own_property: interface prototype object missing non-static operation expected property "afterHTMLUnsafe" missing
 FAIL Element interface: operation replaceWithHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions)) assert_own_property: interface prototype object missing non-static operation expected property "replaceWithHTMLUnsafe" missing
-FAIL Element interface: document.createElement("div") must inherit property "setHTML(DOMString, optional SetHTMLOptions)" with the proper type assert_inherits: property "setHTML" not found in prototype chain
-FAIL Element interface: calling setHTML(DOMString, optional SetHTMLOptions) on document.createElement("div") with too few arguments must throw TypeError assert_inherits: property "setHTML" not found in prototype chain
-FAIL Element interface: document.createElement("div") must inherit property "appendHTML(DOMString, optional SetHTMLOptions)" with the proper type assert_inherits: property "appendHTML" not found in prototype chain
-FAIL Element interface: calling appendHTML(DOMString, optional SetHTMLOptions) on document.createElement("div") with too few arguments must throw TypeError assert_inherits: property "appendHTML" not found in prototype chain
-FAIL Element interface: document.createElement("div") must inherit property "prependHTML(DOMString, optional SetHTMLOptions)" with the proper type assert_inherits: property "prependHTML" not found in prototype chain
-FAIL Element interface: calling prependHTML(DOMString, optional SetHTMLOptions) on document.createElement("div") with too few arguments must throw TypeError assert_inherits: property "prependHTML" not found in prototype chain
+PASS Element interface: document.createElement("div") must inherit property "setHTML(DOMString, optional SetHTMLOptions)" with the proper type
+PASS Element interface: calling setHTML(DOMString, optional SetHTMLOptions) on document.createElement("div") with too few arguments must throw TypeError
+PASS Element interface: document.createElement("div") must inherit property "appendHTML(DOMString, optional SetHTMLOptions)" with the proper type
+PASS Element interface: calling appendHTML(DOMString, optional SetHTMLOptions) on document.createElement("div") with too few arguments must throw TypeError
+PASS Element interface: document.createElement("div") must inherit property "prependHTML(DOMString, optional SetHTMLOptions)" with the proper type
+PASS Element interface: calling prependHTML(DOMString, optional SetHTMLOptions) on document.createElement("div") with too few arguments must throw TypeError
 PASS Element interface: document.createElement("div") must inherit property "setHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions))" with the proper type
 PASS Element interface: calling setHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions)) on document.createElement("div") with too few arguments must throw TypeError
 FAIL Element interface: document.createElement("div") must inherit property "appendHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions))" with the proper type assert_inherits: property "appendHTMLUnsafe" not found in prototype chain
@@ -1798,21 +1798,21 @@ PASS Element interface: document.createElement("div") must inherit property "inn
 PASS Element interface: document.createElement("div") must inherit property "outerHTML" with the proper type
 PASS Element interface: document.createElement("div") must inherit property "insertAdjacentHTML(DOMString, (TrustedHTML or DOMString))" with the proper type
 PASS Element interface: calling insertAdjacentHTML(DOMString, (TrustedHTML or DOMString)) on document.createElement("div") with too few arguments must throw TypeError
-FAIL Element interface: document.createElement("div") must inherit property "beforeHTML(DOMString, optional SetHTMLOptions)" with the proper type assert_inherits: property "beforeHTML" not found in prototype chain
-FAIL Element interface: calling beforeHTML(DOMString, optional SetHTMLOptions) on document.createElement("div") with too few arguments must throw TypeError assert_inherits: property "beforeHTML" not found in prototype chain
-FAIL Element interface: document.createElement("div") must inherit property "afterHTML(DOMString, optional SetHTMLOptions)" with the proper type assert_inherits: property "afterHTML" not found in prototype chain
-FAIL Element interface: calling afterHTML(DOMString, optional SetHTMLOptions) on document.createElement("div") with too few arguments must throw TypeError assert_inherits: property "afterHTML" not found in prototype chain
-FAIL Element interface: document.createElement("div") must inherit property "replaceWithHTML(DOMString, optional SetHTMLOptions)" with the proper type assert_inherits: property "replaceWithHTML" not found in prototype chain
-FAIL Element interface: calling replaceWithHTML(DOMString, optional SetHTMLOptions) on document.createElement("div") with too few arguments must throw TypeError assert_inherits: property "replaceWithHTML" not found in prototype chain
+PASS Element interface: document.createElement("div") must inherit property "beforeHTML(DOMString, optional SetHTMLOptions)" with the proper type
+PASS Element interface: calling beforeHTML(DOMString, optional SetHTMLOptions) on document.createElement("div") with too few arguments must throw TypeError
+PASS Element interface: document.createElement("div") must inherit property "afterHTML(DOMString, optional SetHTMLOptions)" with the proper type
+PASS Element interface: calling afterHTML(DOMString, optional SetHTMLOptions) on document.createElement("div") with too few arguments must throw TypeError
+PASS Element interface: document.createElement("div") must inherit property "replaceWithHTML(DOMString, optional SetHTMLOptions)" with the proper type
+PASS Element interface: calling replaceWithHTML(DOMString, optional SetHTMLOptions) on document.createElement("div") with too few arguments must throw TypeError
 FAIL Element interface: document.createElement("div") must inherit property "beforeHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions))" with the proper type assert_inherits: property "beforeHTMLUnsafe" not found in prototype chain
 FAIL Element interface: calling beforeHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions)) on document.createElement("div") with too few arguments must throw TypeError assert_inherits: property "beforeHTMLUnsafe" not found in prototype chain
 FAIL Element interface: document.createElement("div") must inherit property "afterHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions))" with the proper type assert_inherits: property "afterHTMLUnsafe" not found in prototype chain
 FAIL Element interface: calling afterHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions)) on document.createElement("div") with too few arguments must throw TypeError assert_inherits: property "afterHTMLUnsafe" not found in prototype chain
 FAIL Element interface: document.createElement("div") must inherit property "replaceWithHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions))" with the proper type assert_inherits: property "replaceWithHTMLUnsafe" not found in prototype chain
 FAIL Element interface: calling replaceWithHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions)) on document.createElement("div") with too few arguments must throw TypeError assert_inherits: property "replaceWithHTMLUnsafe" not found in prototype chain
-FAIL CharacterData interface: operation beforeHTML(DOMString, optional SetHTMLOptions) assert_own_property: interface prototype object missing non-static operation expected property "beforeHTML" missing
-FAIL CharacterData interface: operation afterHTML(DOMString, optional SetHTMLOptions) assert_own_property: interface prototype object missing non-static operation expected property "afterHTML" missing
-FAIL CharacterData interface: operation replaceWithHTML(DOMString, optional SetHTMLOptions) assert_own_property: interface prototype object missing non-static operation expected property "replaceWithHTML" missing
+PASS CharacterData interface: operation beforeHTML(DOMString, optional SetHTMLOptions)
+PASS CharacterData interface: operation afterHTML(DOMString, optional SetHTMLOptions)
+PASS CharacterData interface: operation replaceWithHTML(DOMString, optional SetHTMLOptions)
 FAIL CharacterData interface: operation beforeHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions)) assert_own_property: interface prototype object missing non-static operation expected property "beforeHTMLUnsafe" missing
 FAIL CharacterData interface: operation afterHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions)) assert_own_property: interface prototype object missing non-static operation expected property "afterHTMLUnsafe" missing
 FAIL CharacterData interface: operation replaceWithHTMLUnsafe((TrustedHTML or DOMString), optional (SetHTMLUnsafeOptions or TrustedHTMLParserOptions)) assert_own_property: interface prototype object missing non-static operation expected property "replaceWithHTMLUnsafe" missing

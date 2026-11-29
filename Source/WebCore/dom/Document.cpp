@@ -284,6 +284,7 @@
 #include "SVGTitleElement.h"
 #include "SVGUseElement.h"
 #include "SWClientConnection.h"
+#include "Sanitizer.h"
 #include "ScopedEventQueue.h"
 #include "ScriptController.h"
 #include "ScriptDisallowedScope.h"
@@ -307,6 +308,7 @@
 #include "ServiceWorkerClientData.h"
 #include "ServiceWorkerContainer.h"
 #include "ServiceWorkerProvider.h"
+#include "SetHTMLOptions.h"
 #include "Settings.h"
 #include "ShadowRoot.h"
 #include "Site.h"
@@ -1327,6 +1329,18 @@ void Document::setMarkupUnsafe(const String& markup, OptionSet<ParserContentPoli
     open();
     protect(parser())->appendSynchronously(markup.impl());
     close();
+}
+
+// https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#dom-parsehtml
+ExceptionOr<Ref<Document>> Document::parseHTML(Document& context, String&& html, SetHTMLOptions&& options)
+{
+    auto sanitizerOrException = Sanitizer::parserConfigurationFromOptions(WTF::move(options.sanitizer), true);
+    if (sanitizerOrException.hasException())
+        return sanitizerOrException.releaseException();
+
+    Ref document = HTMLDocument::create(protect(context.contextDocument()), URL { }, context.securityOriginPolicy());
+    document->setMarkupUnsafe(html, { ParserContentPolicy::AllowDeclarativeShadowRoots }, sanitizerOrException.releaseReturnValue());
+    return { document };
 }
 
 RefPtr<ParserSanitizerConfiguration> Document::takeParserSanitizerConfiguration()

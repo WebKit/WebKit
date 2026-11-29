@@ -1,5 +1,5 @@
 
-FAIL Element.beforeHTML does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.beforeHTML does not throw with vetting-free options and no createParserOptions in the default policy
 FAIL Element.beforeHTMLUnsafe does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
 FAIL Element.beforeHTMLUnsafe does not throw with TrustedHTML and vetting-free options when default policy lacks createParserOptions object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 PASS Element.beforeHTMLUnsafe throws TypeError with string and unvetted options { sanitizer: 'default' } when default policy lacks createParserOptions
@@ -11,7 +11,7 @@ PASS Element.beforeHTMLUnsafe throws TypeError with TrustedHTML and unvetted opt
 PASS Element.beforeHTMLUnsafe throws TypeError with string and unvetted options { runScripts: true } when default policy lacks createParserOptions
 PASS Element.beforeHTMLUnsafe throws TypeError with TrustedHTML and unvetted options { runScripts: true } when default policy lacks createParserOptions
 FAIL Element.beforeHTMLUnsafe does not throw or call createHTML when passed TrustedHTMLParserOptions passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.afterHTML does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.afterHTML does not throw with vetting-free options and no createParserOptions in the default policy
 FAIL Element.afterHTMLUnsafe does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
 FAIL Element.afterHTMLUnsafe does not throw with TrustedHTML and vetting-free options when default policy lacks createParserOptions object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 PASS Element.afterHTMLUnsafe throws TypeError with string and unvetted options { sanitizer: 'default' } when default policy lacks createParserOptions
@@ -23,7 +23,7 @@ PASS Element.afterHTMLUnsafe throws TypeError with TrustedHTML and unvetted opti
 PASS Element.afterHTMLUnsafe throws TypeError with string and unvetted options { runScripts: true } when default policy lacks createParserOptions
 PASS Element.afterHTMLUnsafe throws TypeError with TrustedHTML and unvetted options { runScripts: true } when default policy lacks createParserOptions
 FAIL Element.afterHTMLUnsafe does not throw or call createHTML when passed TrustedHTMLParserOptions passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.replaceWithHTML does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.replaceWithHTML does not throw with vetting-free options and no createParserOptions in the default policy
 FAIL Element.replaceWithHTMLUnsafe does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
 FAIL Element.replaceWithHTMLUnsafe does not throw with TrustedHTML and vetting-free options when default policy lacks createParserOptions object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 PASS Element.replaceWithHTMLUnsafe throws TypeError with string and unvetted options { sanitizer: 'default' } when default policy lacks createParserOptions
@@ -35,7 +35,7 @@ PASS Element.replaceWithHTMLUnsafe throws TypeError with TrustedHTML and unvette
 PASS Element.replaceWithHTMLUnsafe throws TypeError with string and unvetted options { runScripts: true } when default policy lacks createParserOptions
 PASS Element.replaceWithHTMLUnsafe throws TypeError with TrustedHTML and unvetted options { runScripts: true } when default policy lacks createParserOptions
 FAIL Element.replaceWithHTMLUnsafe does not throw or call createHTML when passed TrustedHTMLParserOptions passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.appendHTML does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.appendHTML does not throw with vetting-free options and no createParserOptions in the default policy
 FAIL Element.appendHTMLUnsafe does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
 FAIL Element.appendHTMLUnsafe does not throw with TrustedHTML and vetting-free options when default policy lacks createParserOptions object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 PASS Element.appendHTMLUnsafe throws TypeError with string and unvetted options { sanitizer: 'default' } when default policy lacks createParserOptions
@@ -47,7 +47,7 @@ PASS Element.appendHTMLUnsafe throws TypeError with TrustedHTML and unvetted opt
 PASS Element.appendHTMLUnsafe throws TypeError with string and unvetted options { runScripts: true } when default policy lacks createParserOptions
 PASS Element.appendHTMLUnsafe throws TypeError with TrustedHTML and unvetted options { runScripts: true } when default policy lacks createParserOptions
 FAIL Element.appendHTMLUnsafe does not throw or call createHTML when passed TrustedHTMLParserOptions passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL Element.prependHTML does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS Element.prependHTML does not throw with vetting-free options and no createParserOptions in the default policy
 FAIL Element.prependHTMLUnsafe does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
 FAIL Element.prependHTMLUnsafe does not throw with TrustedHTML and vetting-free options when default policy lacks createParserOptions object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 PASS Element.prependHTMLUnsafe throws TypeError with string and unvetted options { sanitizer: 'default' } when default policy lacks createParserOptions
@@ -59,7 +59,7 @@ PASS Element.prependHTMLUnsafe throws TypeError with TrustedHTML and unvetted op
 PASS Element.prependHTMLUnsafe throws TypeError with string and unvetted options { runScripts: true } when default policy lacks createParserOptions
 PASS Element.prependHTMLUnsafe throws TypeError with TrustedHTML and unvetted options { runScripts: true } when default policy lacks createParserOptions
 FAIL Element.prependHTMLUnsafe does not throw or call createHTML when passed TrustedHTMLParserOptions passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL ShadowRoot.beforeHTML does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS ShadowRoot.beforeHTML does not throw with vetting-free options and no createParserOptions in the default policy
 FAIL ShadowRoot.beforeHTMLUnsafe does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
 FAIL ShadowRoot.beforeHTMLUnsafe does not throw with TrustedHTML and vetting-free options when default policy lacks createParserOptions object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 PASS ShadowRoot.beforeHTMLUnsafe throws TypeError with string and unvetted options { sanitizer: 'default' } when default policy lacks createParserOptions
@@ -71,7 +71,7 @@ PASS ShadowRoot.beforeHTMLUnsafe throws TypeError with TrustedHTML and unvetted 
 PASS ShadowRoot.beforeHTMLUnsafe throws TypeError with string and unvetted options { runScripts: true } when default policy lacks createParserOptions
 PASS ShadowRoot.beforeHTMLUnsafe throws TypeError with TrustedHTML and unvetted options { runScripts: true } when default policy lacks createParserOptions
 FAIL ShadowRoot.beforeHTMLUnsafe does not throw or call createHTML when passed TrustedHTMLParserOptions passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL ShadowRoot.afterHTML does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS ShadowRoot.afterHTML does not throw with vetting-free options and no createParserOptions in the default policy
 FAIL ShadowRoot.afterHTMLUnsafe does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
 FAIL ShadowRoot.afterHTMLUnsafe does not throw with TrustedHTML and vetting-free options when default policy lacks createParserOptions object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 PASS ShadowRoot.afterHTMLUnsafe throws TypeError with string and unvetted options { sanitizer: 'default' } when default policy lacks createParserOptions
@@ -83,7 +83,7 @@ PASS ShadowRoot.afterHTMLUnsafe throws TypeError with TrustedHTML and unvetted o
 PASS ShadowRoot.afterHTMLUnsafe throws TypeError with string and unvetted options { runScripts: true } when default policy lacks createParserOptions
 PASS ShadowRoot.afterHTMLUnsafe throws TypeError with TrustedHTML and unvetted options { runScripts: true } when default policy lacks createParserOptions
 FAIL ShadowRoot.afterHTMLUnsafe does not throw or call createHTML when passed TrustedHTMLParserOptions passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL ShadowRoot.replaceWithHTML does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS ShadowRoot.replaceWithHTML does not throw with vetting-free options and no createParserOptions in the default policy
 FAIL ShadowRoot.replaceWithHTMLUnsafe does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
 FAIL ShadowRoot.replaceWithHTMLUnsafe does not throw with TrustedHTML and vetting-free options when default policy lacks createParserOptions object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 PASS ShadowRoot.replaceWithHTMLUnsafe throws TypeError with string and unvetted options { sanitizer: 'default' } when default policy lacks createParserOptions
@@ -95,7 +95,7 @@ PASS ShadowRoot.replaceWithHTMLUnsafe throws TypeError with TrustedHTML and unve
 PASS ShadowRoot.replaceWithHTMLUnsafe throws TypeError with string and unvetted options { runScripts: true } when default policy lacks createParserOptions
 PASS ShadowRoot.replaceWithHTMLUnsafe throws TypeError with TrustedHTML and unvetted options { runScripts: true } when default policy lacks createParserOptions
 FAIL ShadowRoot.replaceWithHTMLUnsafe does not throw or call createHTML when passed TrustedHTMLParserOptions passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL ShadowRoot.appendHTML does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS ShadowRoot.appendHTML does not throw with vetting-free options and no createParserOptions in the default policy
 FAIL ShadowRoot.appendHTMLUnsafe does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
 FAIL ShadowRoot.appendHTMLUnsafe does not throw with TrustedHTML and vetting-free options when default policy lacks createParserOptions object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 PASS ShadowRoot.appendHTMLUnsafe throws TypeError with string and unvetted options { sanitizer: 'default' } when default policy lacks createParserOptions
@@ -107,7 +107,7 @@ PASS ShadowRoot.appendHTMLUnsafe throws TypeError with TrustedHTML and unvetted 
 PASS ShadowRoot.appendHTMLUnsafe throws TypeError with string and unvetted options { runScripts: true } when default policy lacks createParserOptions
 PASS ShadowRoot.appendHTMLUnsafe throws TypeError with TrustedHTML and unvetted options { runScripts: true } when default policy lacks createParserOptions
 FAIL ShadowRoot.appendHTMLUnsafe does not throw or call createHTML when passed TrustedHTMLParserOptions passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL ShadowRoot.prependHTML does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS ShadowRoot.prependHTML does not throw with vetting-free options and no createParserOptions in the default policy
 FAIL ShadowRoot.prependHTMLUnsafe does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
 FAIL ShadowRoot.prependHTMLUnsafe does not throw with TrustedHTML and vetting-free options when default policy lacks createParserOptions object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 PASS ShadowRoot.prependHTMLUnsafe throws TypeError with string and unvetted options { sanitizer: 'default' } when default policy lacks createParserOptions
@@ -119,7 +119,7 @@ PASS ShadowRoot.prependHTMLUnsafe throws TypeError with TrustedHTML and unvetted
 PASS ShadowRoot.prependHTMLUnsafe throws TypeError with string and unvetted options { runScripts: true } when default policy lacks createParserOptions
 PASS ShadowRoot.prependHTMLUnsafe throws TypeError with TrustedHTML and unvetted options { runScripts: true } when default policy lacks createParserOptions
 FAIL ShadowRoot.prependHTMLUnsafe does not throw or call createHTML when passed TrustedHTMLParserOptions passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL template.content.beforeHTML does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS template.content.beforeHTML does not throw with vetting-free options and no createParserOptions in the default policy
 FAIL template.content.beforeHTMLUnsafe does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
 FAIL template.content.beforeHTMLUnsafe does not throw with TrustedHTML and vetting-free options when default policy lacks createParserOptions object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 PASS template.content.beforeHTMLUnsafe throws TypeError with string and unvetted options { sanitizer: 'default' } when default policy lacks createParserOptions
@@ -131,7 +131,7 @@ PASS template.content.beforeHTMLUnsafe throws TypeError with TrustedHTML and unv
 PASS template.content.beforeHTMLUnsafe throws TypeError with string and unvetted options { runScripts: true } when default policy lacks createParserOptions
 PASS template.content.beforeHTMLUnsafe throws TypeError with TrustedHTML and unvetted options { runScripts: true } when default policy lacks createParserOptions
 FAIL template.content.beforeHTMLUnsafe does not throw or call createHTML when passed TrustedHTMLParserOptions passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL template.content.afterHTML does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS template.content.afterHTML does not throw with vetting-free options and no createParserOptions in the default policy
 FAIL template.content.afterHTMLUnsafe does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
 FAIL template.content.afterHTMLUnsafe does not throw with TrustedHTML and vetting-free options when default policy lacks createParserOptions object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 PASS template.content.afterHTMLUnsafe throws TypeError with string and unvetted options { sanitizer: 'default' } when default policy lacks createParserOptions
@@ -143,7 +143,7 @@ PASS template.content.afterHTMLUnsafe throws TypeError with TrustedHTML and unve
 PASS template.content.afterHTMLUnsafe throws TypeError with string and unvetted options { runScripts: true } when default policy lacks createParserOptions
 PASS template.content.afterHTMLUnsafe throws TypeError with TrustedHTML and unvetted options { runScripts: true } when default policy lacks createParserOptions
 FAIL template.content.afterHTMLUnsafe does not throw or call createHTML when passed TrustedHTMLParserOptions passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL template.content.replaceWithHTML does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS template.content.replaceWithHTML does not throw with vetting-free options and no createParserOptions in the default policy
 FAIL template.content.replaceWithHTMLUnsafe does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
 FAIL template.content.replaceWithHTMLUnsafe does not throw with TrustedHTML and vetting-free options when default policy lacks createParserOptions object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 PASS template.content.replaceWithHTMLUnsafe throws TypeError with string and unvetted options { sanitizer: 'default' } when default policy lacks createParserOptions
@@ -155,7 +155,7 @@ PASS template.content.replaceWithHTMLUnsafe throws TypeError with TrustedHTML an
 PASS template.content.replaceWithHTMLUnsafe throws TypeError with string and unvetted options { runScripts: true } when default policy lacks createParserOptions
 PASS template.content.replaceWithHTMLUnsafe throws TypeError with TrustedHTML and unvetted options { runScripts: true } when default policy lacks createParserOptions
 FAIL template.content.replaceWithHTMLUnsafe does not throw or call createHTML when passed TrustedHTMLParserOptions passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL template.content.appendHTML does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS template.content.appendHTML does not throw with vetting-free options and no createParserOptions in the default policy
 FAIL template.content.appendHTMLUnsafe does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
 FAIL template.content.appendHTMLUnsafe does not throw with TrustedHTML and vetting-free options when default policy lacks createParserOptions object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 PASS template.content.appendHTMLUnsafe throws TypeError with string and unvetted options { sanitizer: 'default' } when default policy lacks createParserOptions
@@ -167,7 +167,7 @@ PASS template.content.appendHTMLUnsafe throws TypeError with TrustedHTML and unv
 PASS template.content.appendHTMLUnsafe throws TypeError with string and unvetted options { runScripts: true } when default policy lacks createParserOptions
 PASS template.content.appendHTMLUnsafe throws TypeError with TrustedHTML and unvetted options { runScripts: true } when default policy lacks createParserOptions
 FAIL template.content.appendHTMLUnsafe does not throw or call createHTML when passed TrustedHTMLParserOptions passthrough_policy.createParserOptions is not a function. (In 'passthrough_policy.createParserOptions({})', 'passthrough_policy.createParserOptions' is undefined)
-FAIL template.content.prependHTML does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
+PASS template.content.prependHTML does not throw with vetting-free options and no createParserOptions in the default policy
 FAIL template.content.prependHTMLUnsafe does not throw with vetting-free options and no createParserOptions in the default policy object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
 FAIL template.content.prependHTMLUnsafe does not throw with TrustedHTML and vetting-free options when default policy lacks createParserOptions object[method_name] is not a function. (In 'object[method_name](passthrough_policy.createHTML("<span>html;</span>"))', 'object[method_name]' is undefined)
 PASS template.content.prependHTMLUnsafe throws TypeError with string and unvetted options { sanitizer: 'default' } when default policy lacks createParserOptions
