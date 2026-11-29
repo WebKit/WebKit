@@ -47,6 +47,7 @@
 #import "UIKitSPI.h"
 #import "WKBrowserEngineDefinitions.h"
 #import "WKClickHighlightController.h"
+#import "WKDragDropController.h"
 #import "WKMouseInteraction.h"
 #import "WKPointerInteractionController.h"
 #import "WKScribbleController.h"
@@ -313,8 +314,6 @@ struct RemoveBackgroundData {
     String preferredMIMEType;
 };
 
-enum class ProceedWithTextSelectionInImage : bool { No, Yes };
-
 enum class DynamicImageAnalysisContextMenuState : uint8_t {
     NotWaiting,
     WaitingForImageAnalysis,
@@ -576,9 +575,7 @@ struct ImageAnalysisContextMenuActionData {
     BOOL _doubleTapGesturesAreDisabledTemporarilyForFastTap;
 
     BOOL _focusRequiresStrongPasswordAssistance;
-    BOOL _waitingForEditDragSnapshot;
     std::optional<BOOL> _cachedRequiresLegacyTextInputTraits;
-    NSInteger _dropAnimationCount;
 
     BOOL _waitingForEditorStateAfterScrollingSelectionContainer;
     BOOL _hasPendingSiteIsolatedSelectionRefreshDuringScrolling;
@@ -601,25 +598,13 @@ struct ImageAnalysisContextMenuActionData {
     unsigned _selectionChangeNestingLevel;
 
 #if ENABLE(DRAG_SUPPORT)
-    WebKit::DragDropInteractionState _dragDropInteractionState;
-    RetainPtr<UIDragInteraction> _dragInteraction;
-    RetainPtr<UIDropInteraction> _dropInteraction;
-    BOOL _isAnimatingDragCancel;
-    BOOL _shouldRestoreEditMenuAfterDrop;
-    RetainPtr<UIView> _visibleContentViewSnapshot;
-    RetainPtr<UIView> _unselectedContentSnapshot;
-    RetainPtr<_UITextDragCaretView> _editDropCaretView;
-    BlockPtr<void()> _actionToPerformAfterReceivingEditDragSnapshot;
+    RetainPtr<WKDragDropController> _dragDropController;
 #endif
 
 #if ENABLE(MODEL_PROCESS)
     std::optional<WebKit::StageModeSession> _stageModeSession;
 #endif
 
-#if HAVE(UI_TEXT_CURSOR_DROP_POSITION_ANIMATOR)
-    RetainPtr<UIView<UITextCursorView>> _editDropTextCursorView;
-    RetainPtr<UITextCursorDropPositionAnimator> _editDropCaretAnimator;
-#endif
     RetainPtr<NSMutableDictionary<NSUUID *, NSUUID *>> _sourceAnimationIDtoDestinationAnimationID;
 
 #if HAVE(PEPPER_UI_CORE)
@@ -675,6 +660,9 @@ struct ImageAnalysisContextMenuActionData {
 #endif
 #if HAVE(PENCILKIT_TEXT_INPUT)
     , WKScribbleControllerDelegate
+#endif
+#if ENABLE(DRAG_SUPPORT)
+    , WKDragDropControllerDelegate
 #endif
 #if HAVE(UIKIT_WITH_MOUSE_SUPPORT)
     , WKMouseInteractionDelegate
