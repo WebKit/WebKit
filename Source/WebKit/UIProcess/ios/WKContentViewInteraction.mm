@@ -238,11 +238,6 @@
 static NSString * const webkitShowLinkPreviewsPreferenceKey = @"WebKitShowLinkPreviews";
 #endif
 
-#if HAVE(PENCILKIT_TEXT_INPUT)
-@interface WKContentView (WKUIIndirectScribbleInteractionDelegate) <UIIndirectScribbleInteractionDelegate>
-@end
-#endif
-
 #if HAVE(ADDITIONAL_ESIM_AUTOFILL_IDENTIFIERS)
 // FIXME: rdar://180464666 (Replace additional eSIM identifier strings with their actual constants)
 static NSString * const WKUITextContentTypeCellularIMEI1 = @"esim-imei1";
@@ -954,7 +949,10 @@ static WKDragSessionContext *ensureLocalDragSessionContext(id <UIDragSession> se
 #endif
 
 #if HAVE(PENCILKIT_TEXT_INPUT)
-    [self setUpScribbleInteraction];
+    if (!_scribbleController)
+        _scribbleController = adoptNS([[WKScribbleController alloc] initWithContentView:self]);
+    [_scribbleController setUpScribbleInteraction];
+    [self addInteraction:[_scribbleController scribbleInteraction]];
 #endif
 
     _twoFingerSingleTapGestureRecognizer = adoptNS([[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(_twoFingerSingleTapGestureRecognized:)]);
@@ -1185,7 +1183,8 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     _revealFocusedElementDeferrer = nullptr;
 
 #if HAVE(PENCILKIT_TEXT_INPUT)
-    [self cleanUpScribbleInteraction];
+    [self removeInteraction:[_scribbleController scribbleInteraction]];
+    [_scribbleController cleanUp];
 #endif
 
     _inspectorNodeSearchEnabled = NO;
@@ -6508,7 +6507,7 @@ static WebKit::WritingDirection coreWritingDirection(NSWritingDirection directio
 - (BOOL)_shouldSimulateKeyboardInputOnTextInsertion
 {
 #if HAVE(PENCILKIT_TEXT_INPUT)
-    return [_scribbleInteraction isHandlingWriting];
+    return [[_scribbleController scribbleInteraction] isHandlingWriting];
 #else
     return NO;
 #endif
@@ -11935,81 +11934,6 @@ static WebKit::DocumentEditingContextRequest toWebRequest(id request)
 }
 
 #endif // HAVE(UI_POINTER_INTERACTION)
-
-#if HAVE(PENCILKIT_TEXT_INPUT)
-
-- (void)setUpScribbleInteraction
-{
-    _scribbleInteraction = adoptNS([[UIIndirectScribbleInteraction alloc] initWithDelegate:self]);
-    [self addInteraction:_scribbleInteraction.get()];
-}
-
-- (void)cleanUpScribbleInteraction
-{
-    [self removeInteraction:_scribbleInteraction.get()];
-    _scribbleInteraction = nil;
-}
-
-- (_WKTextInputContext *)_textInputContextByScribbleIdentifier:(UIScribbleElementIdentifier)identifier
-{
-    _WKTextInputContext *textInputContext = (_WKTextInputContext *)identifier;
-    if (![textInputContext isKindOfClass:_WKTextInputContext.class])
-        return nil;
-    auto elementContext = textInputContext._textInputContext;
-    if (elementContext.webPageIdentifier != _page->webPageIDInMainFrameProcess())
-        return nil;
-    return textInputContext;
-}
-
-- (BOOL)_elementForTextInputContextIsFocused:(_WKTextInputContext *)context
-{
-    // We ignore bounding rect changes as the bounding rect of the focused element is not kept up-to-date.
-    return context && [self _isSameAsFocusedElement:context._textInputContext];
-}
-
-- (void)indirectScribbleInteraction:(UIIndirectScribbleInteraction *)interaction requestElementsInRect:(CGRect)rect completion:(void(^)(NSArray<UIScribbleElementIdentifier> *))completion
-{
-    ASSERT(_scribbleInteraction.get() == interaction);
-    [self _requestTextInputContextsInRect:rect completionHandler:completion];
-}
-
-- (BOOL)indirectScribbleInteraction:(UIIndirectScribbleInteraction *)interaction isElementFocused:(UIScribbleElementIdentifier)identifier
-{
-    ASSERT(_scribbleInteraction.get() == interaction);
-    return [self _elementForTextInputContextIsFocused:[self _textInputContextByScribbleIdentifier:identifier]];
-}
-
-- (void)indirectScribbleInteraction:(UIIndirectScribbleInteraction *)interaction focusElementIfNeeded:(UIScribbleElementIdentifier)identifier referencePoint:(CGPoint)initialPoint completion:(void (^)(UIResponder<UITextInput> *))completionBlock
-{
-    ASSERT(_scribbleInteraction.get() == interaction);
-    if (auto *textInputContext = [self _textInputContextByScribbleIdentifier:identifier])
-        [self _focusTextInputContext:textInputContext placeCaretAt:initialPoint completionHandler:completionBlock];
-    else
-        completionBlock(nil);
-}
-
-- (CGRect)indirectScribbleInteraction:(UIIndirectScribbleInteraction *)interaction frameForElement:(UIScribbleElementIdentifier)identifier
-{
-    ASSERT(_scribbleInteraction.get() == interaction);
-    auto *textInputContext = [self _textInputContextByScribbleIdentifier:identifier];
-    return textInputContext ? textInputContext.boundingRect : CGRectNull;
-}
-
-- (void)indirectScribbleInteraction:(UIIndirectScribbleInteraction *)interaction willBeginWritingInElement:(UIScribbleElementIdentifier)identifier
-{
-    ASSERT(_scribbleInteraction.get() == interaction);
-    if (auto *textInputContext = [self _textInputContextByScribbleIdentifier:identifier])
-        [self _willBeginTextInteractionInTextInputContext:textInputContext];
-}
-
-- (void)indirectScribbleInteraction:(UIIndirectScribbleInteraction *)interaction didFinishWritingInElement:(UIScribbleElementIdentifier)identifier
-{
-    ASSERT(_scribbleInteraction.get() == interaction);
-    if (auto *textInputContext = [self _textInputContextByScribbleIdentifier:identifier])
-        [self _didFinishTextInteractionInTextInputContext:textInputContext];
-}
-
-#endif // HAVE(PENCILKIT_TEXT_INPUT)
 
 #if ENABLE(ATTACHMENT_ELEMENT)
 

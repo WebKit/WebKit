@@ -49,6 +49,7 @@
 #import "WKClickHighlightController.h"
 #import "WKMouseInteraction.h"
 #import "WKPointerInteractionController.h"
+#import "WKScribbleController.h"
 #import "WKTextAnimationManagerIOS.h"
 #import "WKTextSelectionRect.h"
 #import <WebKit/WKActionSheetAssistant.h>
@@ -394,7 +395,7 @@ struct ImageAnalysisContextMenuActionData {
 #endif
 
 #if HAVE(PENCILKIT_TEXT_INPUT)
-    RetainPtr<UIIndirectScribbleInteraction> _scribbleInteraction;
+    RetainPtr<WKScribbleController> _scribbleController;
 #endif
 
 #if HAVE(UI_POINTER_INTERACTION)
@@ -676,6 +677,9 @@ struct ImageAnalysisContextMenuActionData {
     , WKClickHighlightControllerDelegate
 #if HAVE(UI_POINTER_INTERACTION)
     , WKPointerInteractionControllerDelegate
+#endif
+#if HAVE(PENCILKIT_TEXT_INPUT)
+    , WKScribbleControllerDelegate
 #endif
 #if HAVE(UIKIT_WITH_MOUSE_SUPPORT)
     , WKMouseInteractionDelegate

@@ -697,6 +697,7 @@ set(_webkit_ios_headers
     UIProcess/ios/WKPickerPresenter.h
     UIProcess/ios/WKPointerInteractionController.h
     UIProcess/ios/WKPortalVolumetricSceneController.h
+    UIProcess/ios/WKScribbleController.h
     UIProcess/ios/WKScrollView.h
     UIProcess/ios/WKScrollViewTrackingTapGestureRecognizer.h
     UIProcess/ios/WKStylusDeviceObserver.h
