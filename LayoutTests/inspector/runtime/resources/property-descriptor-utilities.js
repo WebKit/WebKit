@@ -47,7 +47,6 @@ class PrivateMembersTestClassParent {
     static set #parentClassPrivateSetter(x) { }
     static get #parentClassPrivateGetterSetter() { }
     static set #parentClassPrivateGetterSetter(x) { }
-    static toString() { return "<redacted>"; }
 }
 
 class PrivateMembersTestClassChild extends PrivateMembersTestClassParent {
@@ -99,7 +98,6 @@ class PrivateMembersTestClassChild extends PrivateMembersTestClassParent {
     static set #childClassPrivateSetter(x) { }
     static get #childClassPrivateGetterSetter() { }
     static set #childClassPrivateGetterSetter(x) { }
-    static toString() { return "<redacted>"; }
 }
 
 function makeArray(length) {
@@ -158,7 +156,9 @@ TestPage.registerInitializer(() => {
     ProtocolTest.PropertyDescriptorUtilities.stringifyRemoteObject = function(remoteObject) {
         let result = "";
         if (remoteObject) {
-            result += ("value" in remoteObject) ? JSON.stringify(remoteObject.value) : JSON.stringify(remoteObject.description);
+            // The description of a class is its whole source.
+            let description = remoteObject.subtype === "class" ? remoteObject.description.split("\n")[0] : remoteObject.description;
+            result += ("value" in remoteObject) ? JSON.stringify(remoteObject.value) : JSON.stringify(description);
             result += " (" + remoteObject.type;
             if (remoteObject.subtype)
                 result += " " + remoteObject.subtype

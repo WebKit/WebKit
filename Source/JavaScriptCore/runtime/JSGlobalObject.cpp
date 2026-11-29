@@ -1832,6 +1832,7 @@ capitalName ## Constructor* lowerName ## Constructor = featureFlag ? capitalName
     });
     m_linkTimeConstants[static_cast<unsigned>(LinkTimeConstant::callFunction)].set(vm, this, callFunction);
     m_linkTimeConstants[static_cast<unsigned>(LinkTimeConstant::applyFunction)].set(vm, this, applyFunction);
+    m_linkTimeConstants[static_cast<unsigned>(LinkTimeConstant::functionProtoToString)].set(vm, this, uncheckedDowncast<JSFunction>(m_functionPrototype->getDirect(vm, vm.propertyNames->toString)));
 
     {
         JSValue hasOwnPropertyFunction = uncheckedDowncast<JSFunction>(objectPrototype()->get(this, vm.propertyNames->hasOwnProperty));

@@ -256,7 +256,6 @@ Properties:
     "parentClassPublicSetter"          =>  set "set parentClassPublicSetter(x) { }" (function)  [configurable | isOwn]
     "parentClassPublicGetterSetter"    =>  get "get parentClassPublicGetterSetter() { }" (function)  [configurable | isOwn]
     "parentClassPublicGetterSetter"    =>  set "set parentClassPublicGetterSetter(x) { }" (function)  [configurable | isOwn]
-    "toString"                         =>  "toString() { return \"<redacted>\"; }" (function)  [writable | configurable | isOwn]
     "classPublicProperty"              =>  "classPublicPropertyValue parent" (string)  [writable | enumerable | configurable | isOwn]
     "parentClassPublicProperty"        =>  "parentClassPublicPropertyValue" (string)  [writable | enumerable | configurable | isOwn]
     "__proto__"                        =>  "function () {\n    [native code]\n}" (function)  [writable | configurable | isOwn]
@@ -298,10 +297,9 @@ Properties:
     "childClassPublicSetter"          =>  set "set childClassPublicSetter(x) { }" (function)  [configurable | isOwn]
     "childClassPublicGetterSetter"    =>  get "get childClassPublicGetterSetter() { }" (function)  [configurable | isOwn]
     "childClassPublicGetterSetter"    =>  set "set childClassPublicGetterSetter(x) { }" (function)  [configurable | isOwn]
-    "toString"                        =>  "toString() { return \"<redacted>\"; }" (function)  [writable | configurable | isOwn]
     "classPublicProperty"             =>  "classPublicPropertyValue child" (string)  [writable | enumerable | configurable | isOwn]
     "childClassPublicProperty"        =>  "childClassPublicPropertyValue" (string)  [writable | enumerable | configurable | isOwn]
-    "__proto__"                       =>  "<redacted>" (function class)  [writable | configurable | isOwn]
+    "__proto__"                       =>  "class PrivateMembersTestClassParent {" (function class)  [writable | configurable | isOwn]
 
 -- Running test case: Runtime.getProperties.Private.Prototype.Parent
 Evaluating expression...
@@ -321,7 +319,7 @@ Properties:
     "#parentClassPrivateMethod"         =>  "#parentClassPrivateMethod() { }" (function)  [isOwn | isPrivate]
     "#parentClassPrivateSetter"         =>  get undefined (undefined)  [isOwn | isPrivate]
     "#parentClassPrivateSetter"         =>  set "set #parentClassPrivateSetter(x) { }" (function)  [isOwn | isPrivate]
-    "constructor"                       =>  "<redacted>" (function class)  [writable | configurable | isOwn]
+    "constructor"                       =>  "class PrivateMembersTestClassParent {" (function class)  [writable | configurable | isOwn]
     "instancePublicMethod"              =>  "instancePublicMethod() { parent }" (function)  [writable | configurable | isOwn]
     "instancePublicGetter"              =>  get "get instancePublicGetter() { parent }" (function)  [configurable | isOwn]
     "instancePublicGetter"              =>  set undefined (undefined)  [configurable | isOwn]
@@ -356,7 +354,7 @@ Properties:
     "#classPrivateMethod"              =>  "#classPrivateMethod() { child }" (function)  [isOwn | isPrivate]
     "#classPrivateSetter"              =>  get undefined (undefined)  [isOwn | isPrivate]
     "#classPrivateSetter"              =>  set "set #classPrivateSetter(x) { child }" (function)  [isOwn | isPrivate]
-    "constructor"                      =>  "<redacted>" (function class)  [writable | configurable | isOwn]
+    "constructor"                      =>  "class PrivateMembersTestClassChild extends PrivateMembersTestClassParent {" (function class)  [writable | configurable | isOwn]
     "instancePublicMethod"             =>  "instancePublicMethod() { child }" (function)  [writable | configurable | isOwn]
     "instancePublicGetter"             =>  get "get instancePublicGetter() { child }" (function)  [configurable | isOwn]
     "instancePublicGetter"             =>  set undefined (undefined)  [configurable | isOwn]

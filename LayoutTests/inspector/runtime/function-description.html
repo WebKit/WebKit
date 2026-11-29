@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/protocol-test.js"></script>
+<script>
+window.calls = [];
+
+let originalFunctionToString = Function.prototype.toString;
+Function.prototype.toString = function() {
+    calls.push("Function.prototype.toString");
+    return originalFunctionToString.call(this);
+};
+
+window.ownToString = function ownToString(a) { return a; };
+ownToString.toString = function() {
+    calls.push("ownToString.toString");
+    return "function fake() {}";
+};
+
+window.nullPrototype = Object.setPrototypeOf((a) => a, null);
+
+window.holder = {nullPrototype, number: 1};
+
+window.functions = {
+    plain: function plain(a) { return a; },
+    arrow: (a) => a,
+    async: async function asyncFunction() {},
+    generator: function* generator() {},
+    asyncGenerator: async function* asyncGenerator() {},
+    class: class Point { constructor(x) { this.x = x; } },
+    bound: function target(a) { return a; }.bind(null),
+    boundNullPrototype: Function.prototype.bind.call(nullPrototype, null),
+    native: Array.prototype.push,
+    dom: window.setTimeout,
+    callableProxy: new Proxy(function proxyTarget() {}, {}),
+};
+
+function test()
+{
+    let suite = ProtocolTest.createAsyncSuite("Runtime.FunctionDescription");
+
+    async function evaluate(expression, {includeCommandLineAPI} = {}) {
+        let {result} = await InspectorProtocol.awaitCommand({method: "Runtime.evaluate", params: {expression, objectGroup: "test", generatePreview: true, includeCommandLineAPI}});
+        return result;
+    }
+
+    async function takeCalls() {
+        let {result} = await InspectorProtocol.awaitCommand({method: "Runtime.evaluate", params: {expression: "calls.splice(0)", returnByValue: true}});
+        return result.value.join(", ");
+    }
+
+    suite.addTestCase({
+        name: "Runtime.FunctionDescription.OwnToString",
+        description: "A function with its own `toString` should be described by its source.",
+        async test() {
+            await takeCalls();
+            let remoteObject = await evaluate("ownToString");
+            ProtocolTest.expectEqual(remoteObject.type, "function", "Type should be 'function'.");
+            ProtocolTest.expectEqual(remoteObject.description, "function ownToString(a) { return a; }", "Description should be the source of the function.");
+            ProtocolTest.expectEqual(await takeCalls(), "", "Describing the function should not call page code.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Runtime.FunctionDescription.NullPrototype",
+        description: "A function with a null prototype should be described as a function.",
+        async test() {
+            await takeCalls();
+            let remoteObject = await evaluate("nullPrototype");
+            ProtocolTest.expectEqual(remoteObject.type, "function", "Type should be 'function'.");
+            ProtocolTest.expectEqual(remoteObject.description, "(a) => a", "Description should be the source of the function.");
+            ProtocolTest.expectEqual(await takeCalls(), "", "Describing the function should not call page code.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Runtime.FunctionDescription.NullPrototypeInPreview",
+        description: "A function with a null prototype should not remove the other properties from the preview of its holder.",
+        async test() {
+            await takeCalls();
+            let remoteObject = await evaluate("holder");
+            ProtocolTest.expectEqual(remoteObject.type, "object", "Type should be 'object'.");
+            let properties = remoteObject.preview?.properties ?? [];
+            ProtocolTest.expectEqual(properties.map((property) => `${property.name}: ${property.type}`).join(", "), "nullPrototype: function, number: number", "Preview should list both properties.");
+            ProtocolTest.expectEqual(await takeCalls(), "", "Previewing the object should not call page code.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Runtime.FunctionDescription.OtherFunctions",
+        description: "Other kinds of functions should be described as before, without calling page code.",
+        async test() {
+            await takeCalls();
+            let {result} = await InspectorProtocol.awaitCommand({method: "Runtime.evaluate", params: {expression: "Object.keys(functions)", returnByValue: true}});
+            await takeCalls();
+            for (let name of result.value) {
+                let remoteObject = await evaluate(`functions[${JSON.stringify(name)}]`);
+                ProtocolTest.log(`${name}: ${remoteObject.type} ${JSON.stringify(remoteObject.description)}`);
+            }
+            ProtocolTest.expectEqual(await takeCalls(), "", "Describing the functions should not call page code.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Runtime.FunctionDescription.CommandLineAPI",
+        description: "Command Line API functions should keep their description.",
+        async test() {
+            // `keys` comes from JavaScriptCore, and `copy` from WebCore.
+            for (let name of ["keys", "copy"]) {
+                let remoteObject = await evaluate(name, {includeCommandLineAPI: true});
+                ProtocolTest.expectEqual(remoteObject.description, `function ${name}() { [Command Line API] }`, `Description of '${name}' should name the Command Line API.`);
+            }
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that function descriptions do not call page code.</p>
+</body>
+</html>
