@@ -41,7 +41,6 @@
 #include <WebCore/ResourceRequest.h>
 #include <WebCore/SharedBuffer.h>
 #include <wtf/Borrow.h>
-#include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebKit {
@@ -66,18 +65,10 @@ NetworkInterceptionSink::~NetworkInterceptionSink()
         pendingResponse->continuation(pendingResponse->originalResponse, nullptr);
 }
 
-const Inspector::NetworkInterception& NetworkInterceptionSink::configuration() const
-{
-    static NeverDestroyed<Inspector::NetworkInterception> emptyConfiguration;
-    Ref page = m_page;
-    if (page->corePage())
-        return page->corePage()->networkInterception();
-    return emptyConfiguration.get();
-}
-
 bool NetworkInterceptionSink::matches(const URL& url, Inspector::NetworkInterceptionPhase phase, Inspector::NetworkInterceptOwner owner) const
 {
-    return configuration().matches(url, phase, owner);
+    RefPtr corePage = protect(m_page)->corePage();
+    return corePage && corePage->networkInterception().matches(url, phase, owner);
 }
 
 static HTTPHeaderMap headerMap(const Vector<std::pair<String, String>>& headers)

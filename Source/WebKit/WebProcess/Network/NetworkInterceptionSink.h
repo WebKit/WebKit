@@ -61,8 +61,6 @@ public:
     explicit NetworkInterceptionSink(WebPage&);
     ~NetworkInterceptionSink();
 
-    const Inspector::NetworkInterception& configuration() const;
-
     // Whether a pattern of the owner matches the URL at the phase. Like the single-process Web
     // Inspector, the fragment identifier is not part of the match and an empty URL never matches.
     bool matches(const URL&, Inspector::NetworkInterceptionPhase, Inspector::NetworkInterceptOwner) const;
