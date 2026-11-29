@@ -2748,8 +2748,6 @@ imported/w3c/web-platform-tests/scroll-to-text-fragment/non-html-documents.html 
 # beginEvent is not dispatched for a SMIL element without a valid target attribute
 webkit.org/b/333317 imported/w3c/web-platform-tests/sanitizer-api/sanitizer-svg-animate.html [ Skip ]
 
-# Rejection-handler timing makes this flake while the Sanitizer API is unimplemented.
-webkit.org/b/333317 imported/w3c/web-platform-tests/sanitizer-api/sanitizer-inert-document.html [ Pass Failure ]
 
 # Imported W3C SVG failed tests
 imported/w3c/web-platform-tests/svg/animations/beginelement-instance-time-1.html [ Skip ]

@@ -40,7 +40,7 @@ PASS parseHTML merges an allowed is= attribute from <body>hello<body is="foo-bar
 PASS parseHTML doesn't merge a removed is= attribute from <body>hello<html is="foo-bar">
 PASS parseHTML merges an allowed is= attribute from <body>hello<html is="foo-bar">
 PASS ShadowRoot setHTML removes the is= attribute with global removeAttributes
-FAIL parseHTMLUnsafe removes the is= attribute with global removeAttributes assert_false: expected false got true
+PASS parseHTMLUnsafe removes the is= attribute with global removeAttributes
 FAIL The is= attribute is kept when its value is in removeElements assert_equals: expected "<div is=\"foo-bar\">hello</div>" but got "<div>hello</div>"
 FAIL The is= attribute is kept when its value is in replaceWithChildrenElements assert_equals: expected "<div is=\"foo-bar\">hello</div>" but got "<div>hello</div>"
 

@@ -47,6 +47,7 @@
 #include <WebCore/MutationObserverOptions.h>
 #include <WebCore/OriginKeyed.h>
 #include <WebCore/PageIdentifier.h>
+#include <WebCore/ParseHTMLUnsafeOptions.h>
 #include <WebCore/ParserSanitizerConfiguration.h>
 #include <WebCore/PlaybackTargetClientContextIdentifier.h>
 #include <WebCore/PseudoElementIdentifier.h>
@@ -321,9 +322,10 @@ struct ElementCreationOptions;
 struct FocusOptions;
 struct ImportNodeOptions;
 struct IntersectionObserverData;
+class TrustedHTMLParserOptions;
+struct SetHTMLOptions;
 struct OwnerPermissionsPolicyData;
 struct SecurityPolicyViolationEventInit;
-struct SetHTMLOptions;
 struct StartViewTransitionOptions;
 struct ViewTransitionParams;
 
@@ -567,7 +569,7 @@ public:
     void setShouldNotFireMutationEvents(bool fire) { m_shouldNotFireMutationEvents = fire; }
 
     void setMarkupUnsafe(const String&, OptionSet<ParserContentPolicy>, RefPtr<ParserSanitizerConfiguration>&& = nullptr);
-    static ExceptionOr<Ref<Document>> parseHTMLUnsafe(Document&, Variant<Ref<TrustedHTML>, String>&&);
+    static ExceptionOr<Ref<Document>> parseHTMLUnsafe(Document&, Variant<Ref<TrustedHTML>, String>&&, Variant<Ref<TrustedHTMLParserOptions>, ParseHTMLUnsafeOptions>&&);
     static ExceptionOr<Ref<Document>> parseHTML(Document&, String&&, SetHTMLOptions&&);
 
     RefPtr<ParserSanitizerConfiguration> takeParserSanitizerConfiguration();

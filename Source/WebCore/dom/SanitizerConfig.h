@@ -26,8 +26,8 @@
 
 #pragma once
 
-#include "SanitizerElementNamespaceWithAttributes.h"
-#include "SanitizerProcessingInstruction.h"
+#include <WebCore/SanitizerElementNamespaceWithAttributes.h>
+#include <WebCore/SanitizerProcessingInstruction.h>
 
 namespace WebCore {
 

@@ -27,7 +27,7 @@
 
 #pragma once
 
-#include "Sanitizer.h"
+#include <WebCore/Sanitizer.h>
 
 namespace WebCore {
 

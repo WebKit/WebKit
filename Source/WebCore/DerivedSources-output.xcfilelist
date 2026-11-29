@@ -741,6 +741,8 @@ $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCountQueuingStrategy.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCountQueuingStrategy.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCreateHTMLCallback.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCreateHTMLCallback.h
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCreateParserOptionsCallback.cpp
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCreateParserOptionsCallback.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCreateScriptCallback.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCreateScriptCallback.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCreateScriptURLCallback.cpp
@@ -2356,6 +2358,8 @@ $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSPanningModelType.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSPanningModelType.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSParentNode.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSParentNode.h
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSParseHTMLUnsafeOptions.cpp
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSParseHTMLUnsafeOptions.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSPath2D.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSPath2D.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSPayerErrorFields.cpp
@@ -3088,6 +3092,8 @@ $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSServiceWorkerWindowClient.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSServiceWorkerWindowClient.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSSetHTMLOptions.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSSetHTMLOptions.h
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSSetHTMLUnsafeOptions.cpp
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSSetHTMLUnsafeOptions.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSShadowRoot.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSShadowRoot.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSShadowRootInit.cpp
@@ -3246,6 +3252,8 @@ $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTreeWalker.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTreeWalker.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTrustedHTML.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTrustedHTML.h
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTrustedHTMLParserOptions.cpp
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTrustedHTMLParserOptions.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTrustedScript.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTrustedScript.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSTrustedScriptURL.cpp

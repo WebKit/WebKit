@@ -34,6 +34,7 @@
 #include <WebCore/QualifiedName.h>
 #include <WebCore/RenderPtr.h>
 #include <WebCore/ScrollTypes.h>
+#include <WebCore/SetHTMLUnsafeOptions.h>
 #include <WebCore/SimulatedClickOptions.h>
 
 #define DUMP_NODE_STATISTICS 0
@@ -149,9 +150,10 @@ struct ElementLargestContentfulPaintData;
 struct PointerLockOptions;
 struct ResizeObserverData;
 struct ScrollIntoViewOptions;
+struct SetHTMLOptions;
+class TrustedHTMLParserOptions;
 struct ScrollToOptions;
 struct SecurityPolicyViolationEventInit;
-struct SetHTMLOptions;
 struct ShadowRootInit;
 
 using AnimatableCSSProperty = Variant<CSSPropertyID, AtomString>;
@@ -543,7 +545,7 @@ public:
     WEBCORE_EXPORT void setNonce(const AtomString&);
     inline void hideNonce(); // Defined in ElementInlines.h.
 
-    ExceptionOr<void> insertAdjacentHTML(const String& where, const String& html, NodeVector* addedNodes);
+    ExceptionOr<void> insertAdjacentHTML(const String& where, const String& html, NodeVector* addedNodes, RefPtr<ParserSanitizerConfiguration>&& = nullptr, bool runScripts = false);
 
     WEBCORE_EXPORT ExceptionOr<Element*> insertAdjacentElement(const String& where, Element& newChild);
     WEBCORE_EXPORT ExceptionOr<void> insertAdjacentHTML(const String& where, Variant<Ref<TrustedHTML>, String>&&);
@@ -622,10 +624,12 @@ public:
     virtual void blur();
     virtual void runFocusingStepsForAutofocus();
 
-    ExceptionOr<void> setHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&&);
+    ExceptionOr<void> setHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
     ExceptionOr<void> setHTML(String&&, SetHTMLOptions&&);
     ExceptionOr<void> appendHTML(String&&, SetHTMLOptions&&);
     ExceptionOr<void> prependHTML(String&&, SetHTMLOptions&&);
+    ExceptionOr<void> appendHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
+    ExceptionOr<void> prependHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
     ContainerNode& targetForHTMLInsertion();
     String getHTML(GetHTMLOptions&&) const;
 

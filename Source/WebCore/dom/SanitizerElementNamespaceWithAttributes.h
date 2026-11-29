@@ -26,8 +26,8 @@
 
 #pragma once
 
-#include "SanitizerAttributeNamespace.h"
-#include "SanitizerElementNamespace.h"
+#include <WebCore/SanitizerAttributeNamespace.h>
+#include <WebCore/SanitizerElementNamespace.h>
 #include <optional>
 #include <wtf/Vector.h>
 

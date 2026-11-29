@@ -107,6 +107,7 @@
 #include "ScriptElement.h"
 #include "ScriptWrappableInlines.h"
 #include "SetHTMLOptions.h"
+#include "SetHTMLUnsafeOptions.h"
 #include "Settings.h"
 #include "SocketProvider.h"
 #include "StylePropertiesInlines.h"
@@ -1727,6 +1728,11 @@ ExceptionOr<void> filterAndPreInsertHTML(ContainerNode& parent, Node* refChild, 
     return filterAndPreInsertHTMLWithConfiguration(parent, refChild, markup, HTMLInsertionMode::Safe, sanitizer.releaseReturnValue(), false);
 }
 
+ExceptionOr<void> filterAndPreInsertHTMLUnsafe(ContainerNode& parent, Node* refChild, const String& markup, RefPtr<ParserSanitizerConfiguration>&& sanitizer, bool runScripts)
+{
+    return filterAndPreInsertHTMLWithConfiguration(parent, refChild, markup, HTMLInsertionMode::Unsafe, WTF::move(sanitizer), runScripts);
+}
+
 ExceptionOr<void> filterAndReplaceWithHTML(ContainerNode& parent, Node& node, const String& markup, SetHTMLOptions&& options)
 {
     if (is<HTMLHtmlElement>(parent))
@@ -1735,6 +1741,11 @@ ExceptionOr<void> filterAndReplaceWithHTML(ContainerNode& parent, Node& node, co
     if (sanitizer.hasException())
         return sanitizer.releaseException();
     return filterAndReplaceWithHTMLWithConfiguration(parent, node, markup, HTMLInsertionMode::Safe, sanitizer.releaseReturnValue(), false);
+}
+
+ExceptionOr<void> filterAndReplaceWithHTMLUnsafe(ContainerNode& parent, Node& node, const String& markup, RefPtr<ParserSanitizerConfiguration>&& sanitizer, bool runScripts)
+{
+    return filterAndReplaceWithHTMLWithConfiguration(parent, node, markup, HTMLInsertionMode::Unsafe, WTF::move(sanitizer), runScripts);
 }
 
 RefPtr<DocumentFragment> createFragmentForTransformToFragment(Document& outputDoc, String&& sourceString, const String& sourceMIMEType)

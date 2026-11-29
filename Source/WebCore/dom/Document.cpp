@@ -233,6 +233,7 @@
 #include "PageSwapEvent.h"
 #include "PageTransitionEvent.h"
 #include "PaintWorkletGlobalScope.h"
+#include "ParseHTMLUnsafeOptions.h"
 #include "Performance.h"
 #include "PerformanceNavigationTiming.h"
 #include "PingLoader.h"
@@ -353,6 +354,7 @@
 #include "TreeScopeInlines.h"
 #include "TreeWalker.h"
 #include "TrustedType.h"
+#include "UnsafeHTMLParserOptions.h"
 #include "TypedElementDescendantIteratorInlines.h"
 #include "UndoManager.h"
 #include "UserGestureIndicator.h"
@@ -1331,6 +1333,32 @@ void Document::setMarkupUnsafe(const String& markup, OptionSet<ParserContentPoli
     close();
 }
 
+ExceptionOr<Ref<Document>> Document::parseHTMLUnsafe(Document& context, Variant<Ref<TrustedHTML>, String>&& html, Variant<Ref<TrustedHTMLParserOptions>, ParseHTMLUnsafeOptions>&& options)
+{
+    UnsafeHTMLParserOptions unsafeOptions = WTF::switchOn(WTF::move(options),
+        [](Ref<TrustedHTMLParserOptions>&& trustedOptions) -> UnsafeHTMLParserOptions {
+            return WTF::move(trustedOptions);
+        },
+        [](ParseHTMLUnsafeOptions&& dictionary) -> UnsafeHTMLParserOptions {
+            return SetHTMLUnsafeOptions { WTF::move(dictionary.sanitizer), false };
+        });
+
+    String markup;
+    auto resolved = resolveUnsafeHTMLInput(context, WTF::move(html), WTF::move(unsafeOptions), "Document parseHTMLUnsafe"_s, markup);
+    if (resolved.hasException())
+        return resolved.releaseException();
+    auto resolvedOptions = resolved.releaseReturnValue();
+
+    Ref document = HTMLDocument::create(protect(context.contextDocument()), URL { }, context.securityOriginPolicy());
+    document->setMarkupUnsafe(markup, { ParserContentPolicy::AllowDeclarativeShadowRoots }, WTF::move(resolvedOptions.sanitizer));
+    return { document };
+}
+
+RefPtr<ParserSanitizerConfiguration> Document::takeParserSanitizerConfiguration()
+{
+    return std::exchange(m_parserSanitizerConfiguration, nullptr);
+}
+
 // https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#dom-parsehtml
 ExceptionOr<Ref<Document>> Document::parseHTML(Document& context, String&& html, SetHTMLOptions&& options)
 {
@@ -1340,22 +1368,6 @@ ExceptionOr<Ref<Document>> Document::parseHTML(Document& context, String&& html,
 
     Ref document = HTMLDocument::create(protect(context.contextDocument()), URL { }, context.securityOriginPolicy());
     document->setMarkupUnsafe(html, { ParserContentPolicy::AllowDeclarativeShadowRoots }, sanitizerOrException.releaseReturnValue());
-    return { document };
-}
-
-RefPtr<ParserSanitizerConfiguration> Document::takeParserSanitizerConfiguration()
-{
-    return std::exchange(m_parserSanitizerConfiguration, nullptr);
-}
-
-ExceptionOr<Ref<Document>> Document::parseHTMLUnsafe(Document& context, Variant<Ref<TrustedHTML>, String>&& html)
-{
-    auto stringValueHolder = trustedTypeCompliantString(protect(context.contextDocument()), WTF::move(html), "Document parseHTMLUnsafe"_s);
-    if (stringValueHolder.hasException())
-        return stringValueHolder.releaseException();
-
-    Ref document = HTMLDocument::create(protect(context.contextDocument()), URL { }, context.securityOriginPolicy());
-    document->setMarkupUnsafe(stringValueHolder.releaseReturnValue(), { ParserContentPolicy::AllowDeclarativeShadowRoots });
     return { document };
 }
 

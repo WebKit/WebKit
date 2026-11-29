@@ -1,5 +1,5 @@
 
-FAIL comments assert_false: expected false got true
-FAIL data attributes assert_false: expected false got true
-FAIL javascript URLs assert_false: expected false got true
+PASS comments
+PASS data attributes
+PASS javascript URLs
 

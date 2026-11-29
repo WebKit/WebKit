@@ -3,674 +3,338 @@ PASS Position check: Element.appendHTML (Element)
 PASS Only unsafe variants should run scripts: Element.appendHTML (Element) (runScripts=true)
 PASS Only unsafe variants should run scripts: Element.appendHTML (Element) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Element.appendHTML (Element)
-FAIL Position check: Element.appendHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.appendHTMLUnsafe (Element) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.appendHTMLUnsafe (Element) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Element.appendHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Element.appendHTMLUnsafe (Element)
+PASS Only unsafe variants should run scripts: Element.appendHTMLUnsafe (Element) (runScripts=true)
+PASS Only unsafe variants should run scripts: Element.appendHTMLUnsafe (Element) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Element.appendHTMLUnsafe (Element)
 PASS Position check: Element.prependHTML (Element)
 PASS Only unsafe variants should run scripts: Element.prependHTML (Element) (runScripts=true)
 PASS Only unsafe variants should run scripts: Element.prependHTML (Element) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Element.prependHTML (Element)
-FAIL Position check: Element.prependHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.prependHTMLUnsafe (Element) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.prependHTMLUnsafe (Element) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Element.prependHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Element.prependHTMLUnsafe (Element)
+PASS Only unsafe variants should run scripts: Element.prependHTMLUnsafe (Element) (runScripts=true)
+PASS Only unsafe variants should run scripts: Element.prependHTMLUnsafe (Element) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Element.prependHTMLUnsafe (Element)
 PASS Position check: Element.beforeHTML (Element)
 PASS Only unsafe variants should run scripts: Element.beforeHTML (Element) (runScripts=true)
 PASS Only unsafe variants should run scripts: Element.beforeHTML (Element) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Element.beforeHTML (Element)
-FAIL Position check: Element.beforeHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.beforeHTMLUnsafe (Element) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.beforeHTMLUnsafe (Element) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Element.beforeHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Element.beforeHTMLUnsafe (Element)
+PASS Only unsafe variants should run scripts: Element.beforeHTMLUnsafe (Element) (runScripts=true)
+PASS Only unsafe variants should run scripts: Element.beforeHTMLUnsafe (Element) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Element.beforeHTMLUnsafe (Element)
 PASS Position check: Element.afterHTML (Element)
 PASS Only unsafe variants should run scripts: Element.afterHTML (Element) (runScripts=true)
 PASS Only unsafe variants should run scripts: Element.afterHTML (Element) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Element.afterHTML (Element)
-FAIL Position check: Element.afterHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.afterHTMLUnsafe (Element) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.afterHTMLUnsafe (Element) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Element.afterHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Element.afterHTMLUnsafe (Element)
+PASS Only unsafe variants should run scripts: Element.afterHTMLUnsafe (Element) (runScripts=true)
+PASS Only unsafe variants should run scripts: Element.afterHTMLUnsafe (Element) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Element.afterHTMLUnsafe (Element)
 PASS Position check: Element.replaceWithHTML (Element)
 PASS Only unsafe variants should run scripts: Element.replaceWithHTML (Element) (runScripts=true)
 PASS Only unsafe variants should run scripts: Element.replaceWithHTML (Element) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Element.replaceWithHTML (Element)
-FAIL Position check: Element.replaceWithHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.replaceWithHTMLUnsafe (Element) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.replaceWithHTMLUnsafe (Element) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Element.replaceWithHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Element.replaceWithHTMLUnsafe (Element)
+PASS Only unsafe variants should run scripts: Element.replaceWithHTMLUnsafe (Element) (runScripts=true)
+PASS Only unsafe variants should run scripts: Element.replaceWithHTMLUnsafe (Element) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Element.replaceWithHTMLUnsafe (Element)
 PASS Position check: Comment.beforeHTML (Element)
 PASS Only unsafe variants should run scripts: Comment.beforeHTML (Element) (runScripts=true)
 PASS Only unsafe variants should run scripts: Comment.beforeHTML (Element) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Comment.beforeHTML (Element)
-FAIL Position check: Comment.beforeHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.beforeHTMLUnsafe (Element) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.beforeHTMLUnsafe (Element) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Comment.beforeHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Comment.beforeHTMLUnsafe (Element)
+PASS Only unsafe variants should run scripts: Comment.beforeHTMLUnsafe (Element) (runScripts=true)
+PASS Only unsafe variants should run scripts: Comment.beforeHTMLUnsafe (Element) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Comment.beforeHTMLUnsafe (Element)
 PASS Position check: Comment.afterHTML (Element)
 PASS Only unsafe variants should run scripts: Comment.afterHTML (Element) (runScripts=true)
 PASS Only unsafe variants should run scripts: Comment.afterHTML (Element) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Comment.afterHTML (Element)
-FAIL Position check: Comment.afterHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.afterHTMLUnsafe (Element) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.afterHTMLUnsafe (Element) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Comment.afterHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Comment.afterHTMLUnsafe (Element)
+PASS Only unsafe variants should run scripts: Comment.afterHTMLUnsafe (Element) (runScripts=true)
+PASS Only unsafe variants should run scripts: Comment.afterHTMLUnsafe (Element) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Comment.afterHTMLUnsafe (Element)
 PASS Position check: Comment.replaceWithHTML (Element)
 PASS Only unsafe variants should run scripts: Comment.replaceWithHTML (Element) (runScripts=true)
 PASS Only unsafe variants should run scripts: Comment.replaceWithHTML (Element) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Comment.replaceWithHTML (Element)
-FAIL Position check: Comment.replaceWithHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.replaceWithHTMLUnsafe (Element) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.replaceWithHTMLUnsafe (Element) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Comment.replaceWithHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Comment.replaceWithHTMLUnsafe (Element)
+PASS Only unsafe variants should run scripts: Comment.replaceWithHTMLUnsafe (Element) (runScripts=true)
+PASS Only unsafe variants should run scripts: Comment.replaceWithHTMLUnsafe (Element) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Comment.replaceWithHTMLUnsafe (Element)
 PASS Position check: Text.beforeHTML (Element)
 PASS Only unsafe variants should run scripts: Text.beforeHTML (Element) (runScripts=true)
 PASS Only unsafe variants should run scripts: Text.beforeHTML (Element) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Text.beforeHTML (Element)
-FAIL Position check: Text.beforeHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.beforeHTMLUnsafe (Element) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.beforeHTMLUnsafe (Element) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Text.beforeHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Text.beforeHTMLUnsafe (Element)
+PASS Only unsafe variants should run scripts: Text.beforeHTMLUnsafe (Element) (runScripts=true)
+PASS Only unsafe variants should run scripts: Text.beforeHTMLUnsafe (Element) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Text.beforeHTMLUnsafe (Element)
 PASS Position check: Text.afterHTML (Element)
 PASS Only unsafe variants should run scripts: Text.afterHTML (Element) (runScripts=true)
 PASS Only unsafe variants should run scripts: Text.afterHTML (Element) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Text.afterHTML (Element)
-FAIL Position check: Text.afterHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.afterHTMLUnsafe (Element) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.afterHTMLUnsafe (Element) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Text.afterHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Text.afterHTMLUnsafe (Element)
+PASS Only unsafe variants should run scripts: Text.afterHTMLUnsafe (Element) (runScripts=true)
+PASS Only unsafe variants should run scripts: Text.afterHTMLUnsafe (Element) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Text.afterHTMLUnsafe (Element)
 PASS Position check: Text.replaceWithHTML (Element)
 PASS Only unsafe variants should run scripts: Text.replaceWithHTML (Element) (runScripts=true)
 PASS Only unsafe variants should run scripts: Text.replaceWithHTML (Element) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Text.replaceWithHTML (Element)
-FAIL Position check: Text.replaceWithHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.replaceWithHTMLUnsafe (Element) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.replaceWithHTMLUnsafe (Element) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Text.replaceWithHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Text.replaceWithHTMLUnsafe (Element)
+PASS Only unsafe variants should run scripts: Text.replaceWithHTMLUnsafe (Element) (runScripts=true)
+PASS Only unsafe variants should run scripts: Text.replaceWithHTMLUnsafe (Element) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Text.replaceWithHTMLUnsafe (Element)
 PASS Position check: ProcessingInstruction.beforeHTML (Element)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.beforeHTML (Element) (runScripts=true)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.beforeHTML (Element) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: ProcessingInstruction.beforeHTML (Element)
-FAIL Position check: ProcessingInstruction.beforeHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.beforeHTMLUnsafe (Element) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.beforeHTMLUnsafe (Element) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: ProcessingInstruction.beforeHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: ProcessingInstruction.beforeHTMLUnsafe (Element)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.beforeHTMLUnsafe (Element) (runScripts=true)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.beforeHTMLUnsafe (Element) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: ProcessingInstruction.beforeHTMLUnsafe (Element)
 PASS Position check: ProcessingInstruction.afterHTML (Element)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.afterHTML (Element) (runScripts=true)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.afterHTML (Element) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: ProcessingInstruction.afterHTML (Element)
-FAIL Position check: ProcessingInstruction.afterHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.afterHTMLUnsafe (Element) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.afterHTMLUnsafe (Element) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: ProcessingInstruction.afterHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: ProcessingInstruction.afterHTMLUnsafe (Element)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.afterHTMLUnsafe (Element) (runScripts=true)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.afterHTMLUnsafe (Element) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: ProcessingInstruction.afterHTMLUnsafe (Element)
 PASS Position check: ProcessingInstruction.replaceWithHTML (Element)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTML (Element) (runScripts=true)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTML (Element) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: ProcessingInstruction.replaceWithHTML (Element)
-FAIL Position check: ProcessingInstruction.replaceWithHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTMLUnsafe (Element) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTMLUnsafe (Element) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: ProcessingInstruction.replaceWithHTMLUnsafe (Element) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: ProcessingInstruction.replaceWithHTMLUnsafe (Element)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTMLUnsafe (Element) (runScripts=true)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTMLUnsafe (Element) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: ProcessingInstruction.replaceWithHTMLUnsafe (Element)
 PASS Position check: Element.appendHTML (ShadowRoot)
 PASS Only unsafe variants should run scripts: Element.appendHTML (ShadowRoot) (runScripts=true)
 PASS Only unsafe variants should run scripts: Element.appendHTML (ShadowRoot) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Element.appendHTML (ShadowRoot)
-FAIL Position check: Element.appendHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.appendHTMLUnsafe (ShadowRoot) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.appendHTMLUnsafe (ShadowRoot) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Element.appendHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Element.appendHTMLUnsafe (ShadowRoot)
+PASS Only unsafe variants should run scripts: Element.appendHTMLUnsafe (ShadowRoot) (runScripts=true)
+PASS Only unsafe variants should run scripts: Element.appendHTMLUnsafe (ShadowRoot) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Element.appendHTMLUnsafe (ShadowRoot)
 PASS Position check: Element.prependHTML (ShadowRoot)
 PASS Only unsafe variants should run scripts: Element.prependHTML (ShadowRoot) (runScripts=true)
 PASS Only unsafe variants should run scripts: Element.prependHTML (ShadowRoot) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Element.prependHTML (ShadowRoot)
-FAIL Position check: Element.prependHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.prependHTMLUnsafe (ShadowRoot) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.prependHTMLUnsafe (ShadowRoot) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Element.prependHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Element.prependHTMLUnsafe (ShadowRoot)
+PASS Only unsafe variants should run scripts: Element.prependHTMLUnsafe (ShadowRoot) (runScripts=true)
+PASS Only unsafe variants should run scripts: Element.prependHTMLUnsafe (ShadowRoot) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Element.prependHTMLUnsafe (ShadowRoot)
 PASS Position check: Element.beforeHTML (ShadowRoot)
 PASS Only unsafe variants should run scripts: Element.beforeHTML (ShadowRoot) (runScripts=true)
 PASS Only unsafe variants should run scripts: Element.beforeHTML (ShadowRoot) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Element.beforeHTML (ShadowRoot)
-FAIL Position check: Element.beforeHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.beforeHTMLUnsafe (ShadowRoot) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.beforeHTMLUnsafe (ShadowRoot) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Element.beforeHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Element.beforeHTMLUnsafe (ShadowRoot)
+PASS Only unsafe variants should run scripts: Element.beforeHTMLUnsafe (ShadowRoot) (runScripts=true)
+PASS Only unsafe variants should run scripts: Element.beforeHTMLUnsafe (ShadowRoot) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Element.beforeHTMLUnsafe (ShadowRoot)
 PASS Position check: Element.afterHTML (ShadowRoot)
 PASS Only unsafe variants should run scripts: Element.afterHTML (ShadowRoot) (runScripts=true)
 PASS Only unsafe variants should run scripts: Element.afterHTML (ShadowRoot) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Element.afterHTML (ShadowRoot)
-FAIL Position check: Element.afterHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.afterHTMLUnsafe (ShadowRoot) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.afterHTMLUnsafe (ShadowRoot) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Element.afterHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Element.afterHTMLUnsafe (ShadowRoot)
+PASS Only unsafe variants should run scripts: Element.afterHTMLUnsafe (ShadowRoot) (runScripts=true)
+PASS Only unsafe variants should run scripts: Element.afterHTMLUnsafe (ShadowRoot) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Element.afterHTMLUnsafe (ShadowRoot)
 PASS Position check: Element.replaceWithHTML (ShadowRoot)
 PASS Only unsafe variants should run scripts: Element.replaceWithHTML (ShadowRoot) (runScripts=true)
 PASS Only unsafe variants should run scripts: Element.replaceWithHTML (ShadowRoot) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Element.replaceWithHTML (ShadowRoot)
-FAIL Position check: Element.replaceWithHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Element.replaceWithHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Element.replaceWithHTMLUnsafe (ShadowRoot)
+PASS Only unsafe variants should run scripts: Element.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=true)
+PASS Only unsafe variants should run scripts: Element.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Element.replaceWithHTMLUnsafe (ShadowRoot)
 PASS Position check: Comment.beforeHTML (ShadowRoot)
 PASS Only unsafe variants should run scripts: Comment.beforeHTML (ShadowRoot) (runScripts=true)
 PASS Only unsafe variants should run scripts: Comment.beforeHTML (ShadowRoot) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Comment.beforeHTML (ShadowRoot)
-FAIL Position check: Comment.beforeHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.beforeHTMLUnsafe (ShadowRoot) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.beforeHTMLUnsafe (ShadowRoot) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Comment.beforeHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Comment.beforeHTMLUnsafe (ShadowRoot)
+PASS Only unsafe variants should run scripts: Comment.beforeHTMLUnsafe (ShadowRoot) (runScripts=true)
+PASS Only unsafe variants should run scripts: Comment.beforeHTMLUnsafe (ShadowRoot) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Comment.beforeHTMLUnsafe (ShadowRoot)
 PASS Position check: Comment.afterHTML (ShadowRoot)
 PASS Only unsafe variants should run scripts: Comment.afterHTML (ShadowRoot) (runScripts=true)
 PASS Only unsafe variants should run scripts: Comment.afterHTML (ShadowRoot) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Comment.afterHTML (ShadowRoot)
-FAIL Position check: Comment.afterHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.afterHTMLUnsafe (ShadowRoot) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.afterHTMLUnsafe (ShadowRoot) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Comment.afterHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Comment.afterHTMLUnsafe (ShadowRoot)
+PASS Only unsafe variants should run scripts: Comment.afterHTMLUnsafe (ShadowRoot) (runScripts=true)
+PASS Only unsafe variants should run scripts: Comment.afterHTMLUnsafe (ShadowRoot) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Comment.afterHTMLUnsafe (ShadowRoot)
 PASS Position check: Comment.replaceWithHTML (ShadowRoot)
 PASS Only unsafe variants should run scripts: Comment.replaceWithHTML (ShadowRoot) (runScripts=true)
 PASS Only unsafe variants should run scripts: Comment.replaceWithHTML (ShadowRoot) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Comment.replaceWithHTML (ShadowRoot)
-FAIL Position check: Comment.replaceWithHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Comment.replaceWithHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Comment.replaceWithHTMLUnsafe (ShadowRoot)
+PASS Only unsafe variants should run scripts: Comment.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=true)
+PASS Only unsafe variants should run scripts: Comment.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Comment.replaceWithHTMLUnsafe (ShadowRoot)
 PASS Position check: Text.beforeHTML (ShadowRoot)
 PASS Only unsafe variants should run scripts: Text.beforeHTML (ShadowRoot) (runScripts=true)
 PASS Only unsafe variants should run scripts: Text.beforeHTML (ShadowRoot) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Text.beforeHTML (ShadowRoot)
-FAIL Position check: Text.beforeHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.beforeHTMLUnsafe (ShadowRoot) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.beforeHTMLUnsafe (ShadowRoot) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Text.beforeHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Text.beforeHTMLUnsafe (ShadowRoot)
+PASS Only unsafe variants should run scripts: Text.beforeHTMLUnsafe (ShadowRoot) (runScripts=true)
+PASS Only unsafe variants should run scripts: Text.beforeHTMLUnsafe (ShadowRoot) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Text.beforeHTMLUnsafe (ShadowRoot)
 PASS Position check: Text.afterHTML (ShadowRoot)
 PASS Only unsafe variants should run scripts: Text.afterHTML (ShadowRoot) (runScripts=true)
 PASS Only unsafe variants should run scripts: Text.afterHTML (ShadowRoot) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Text.afterHTML (ShadowRoot)
-FAIL Position check: Text.afterHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.afterHTMLUnsafe (ShadowRoot) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.afterHTMLUnsafe (ShadowRoot) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Text.afterHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Text.afterHTMLUnsafe (ShadowRoot)
+PASS Only unsafe variants should run scripts: Text.afterHTMLUnsafe (ShadowRoot) (runScripts=true)
+PASS Only unsafe variants should run scripts: Text.afterHTMLUnsafe (ShadowRoot) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Text.afterHTMLUnsafe (ShadowRoot)
 PASS Position check: Text.replaceWithHTML (ShadowRoot)
 PASS Only unsafe variants should run scripts: Text.replaceWithHTML (ShadowRoot) (runScripts=true)
 PASS Only unsafe variants should run scripts: Text.replaceWithHTML (ShadowRoot) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Text.replaceWithHTML (ShadowRoot)
-FAIL Position check: Text.replaceWithHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Text.replaceWithHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Text.replaceWithHTMLUnsafe (ShadowRoot)
+PASS Only unsafe variants should run scripts: Text.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=true)
+PASS Only unsafe variants should run scripts: Text.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Text.replaceWithHTMLUnsafe (ShadowRoot)
 PASS Position check: ProcessingInstruction.beforeHTML (ShadowRoot)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.beforeHTML (ShadowRoot) (runScripts=true)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.beforeHTML (ShadowRoot) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: ProcessingInstruction.beforeHTML (ShadowRoot)
-FAIL Position check: ProcessingInstruction.beforeHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.beforeHTMLUnsafe (ShadowRoot) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.beforeHTMLUnsafe (ShadowRoot) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: ProcessingInstruction.beforeHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: ProcessingInstruction.beforeHTMLUnsafe (ShadowRoot)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.beforeHTMLUnsafe (ShadowRoot) (runScripts=true)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.beforeHTMLUnsafe (ShadowRoot) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: ProcessingInstruction.beforeHTMLUnsafe (ShadowRoot)
 PASS Position check: ProcessingInstruction.afterHTML (ShadowRoot)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.afterHTML (ShadowRoot) (runScripts=true)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.afterHTML (ShadowRoot) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: ProcessingInstruction.afterHTML (ShadowRoot)
-FAIL Position check: ProcessingInstruction.afterHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.afterHTMLUnsafe (ShadowRoot) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.afterHTMLUnsafe (ShadowRoot) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: ProcessingInstruction.afterHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: ProcessingInstruction.afterHTMLUnsafe (ShadowRoot)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.afterHTMLUnsafe (ShadowRoot) (runScripts=true)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.afterHTMLUnsafe (ShadowRoot) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: ProcessingInstruction.afterHTMLUnsafe (ShadowRoot)
 PASS Position check: ProcessingInstruction.replaceWithHTML (ShadowRoot)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTML (ShadowRoot) (runScripts=true)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTML (ShadowRoot) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: ProcessingInstruction.replaceWithHTML (ShadowRoot)
-FAIL Position check: ProcessingInstruction.replaceWithHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: ProcessingInstruction.replaceWithHTMLUnsafe (ShadowRoot) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: ProcessingInstruction.replaceWithHTMLUnsafe (ShadowRoot)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=true)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTMLUnsafe (ShadowRoot) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: ProcessingInstruction.replaceWithHTMLUnsafe (ShadowRoot)
 PASS Position check: Element.appendHTML (template.content)
 PASS Only unsafe variants should run scripts: Element.appendHTML (template.content) (runScripts=true)
 PASS Only unsafe variants should run scripts: Element.appendHTML (template.content) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Element.appendHTML (template.content)
-FAIL Position check: Element.appendHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.appendHTMLUnsafe (template.content) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.appendHTMLUnsafe (template.content) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Element.appendHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Element.appendHTMLUnsafe (template.content)
+PASS Only unsafe variants should run scripts: Element.appendHTMLUnsafe (template.content) (runScripts=true)
+PASS Only unsafe variants should run scripts: Element.appendHTMLUnsafe (template.content) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Element.appendHTMLUnsafe (template.content)
 PASS Position check: Element.prependHTML (template.content)
 PASS Only unsafe variants should run scripts: Element.prependHTML (template.content) (runScripts=true)
 PASS Only unsafe variants should run scripts: Element.prependHTML (template.content) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Element.prependHTML (template.content)
-FAIL Position check: Element.prependHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.prependHTMLUnsafe (template.content) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.prependHTMLUnsafe (template.content) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Element.prependHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Element.prependHTMLUnsafe (template.content)
+PASS Only unsafe variants should run scripts: Element.prependHTMLUnsafe (template.content) (runScripts=true)
+PASS Only unsafe variants should run scripts: Element.prependHTMLUnsafe (template.content) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Element.prependHTMLUnsafe (template.content)
 PASS Position check: Element.beforeHTML (template.content)
 PASS Only unsafe variants should run scripts: Element.beforeHTML (template.content) (runScripts=true)
 PASS Only unsafe variants should run scripts: Element.beforeHTML (template.content) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Element.beforeHTML (template.content)
-FAIL Position check: Element.beforeHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.beforeHTMLUnsafe (template.content) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.beforeHTMLUnsafe (template.content) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Element.beforeHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Element.beforeHTMLUnsafe (template.content)
+PASS Only unsafe variants should run scripts: Element.beforeHTMLUnsafe (template.content) (runScripts=true)
+PASS Only unsafe variants should run scripts: Element.beforeHTMLUnsafe (template.content) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Element.beforeHTMLUnsafe (template.content)
 PASS Position check: Element.afterHTML (template.content)
 PASS Only unsafe variants should run scripts: Element.afterHTML (template.content) (runScripts=true)
 PASS Only unsafe variants should run scripts: Element.afterHTML (template.content) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Element.afterHTML (template.content)
-FAIL Position check: Element.afterHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.afterHTMLUnsafe (template.content) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.afterHTMLUnsafe (template.content) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Element.afterHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Element.afterHTMLUnsafe (template.content)
+PASS Only unsafe variants should run scripts: Element.afterHTMLUnsafe (template.content) (runScripts=true)
+PASS Only unsafe variants should run scripts: Element.afterHTMLUnsafe (template.content) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Element.afterHTMLUnsafe (template.content)
 PASS Position check: Element.replaceWithHTML (template.content)
 PASS Only unsafe variants should run scripts: Element.replaceWithHTML (template.content) (runScripts=true)
 PASS Only unsafe variants should run scripts: Element.replaceWithHTML (template.content) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Element.replaceWithHTML (template.content)
-FAIL Position check: Element.replaceWithHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.replaceWithHTMLUnsafe (template.content) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Element.replaceWithHTMLUnsafe (template.content) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Element.replaceWithHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Element.replaceWithHTMLUnsafe (template.content)
+PASS Only unsafe variants should run scripts: Element.replaceWithHTMLUnsafe (template.content) (runScripts=true)
+PASS Only unsafe variants should run scripts: Element.replaceWithHTMLUnsafe (template.content) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Element.replaceWithHTMLUnsafe (template.content)
 PASS Position check: Comment.beforeHTML (template.content)
 PASS Only unsafe variants should run scripts: Comment.beforeHTML (template.content) (runScripts=true)
 PASS Only unsafe variants should run scripts: Comment.beforeHTML (template.content) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Comment.beforeHTML (template.content)
-FAIL Position check: Comment.beforeHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.beforeHTMLUnsafe (template.content) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.beforeHTMLUnsafe (template.content) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Comment.beforeHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Comment.beforeHTMLUnsafe (template.content)
+PASS Only unsafe variants should run scripts: Comment.beforeHTMLUnsafe (template.content) (runScripts=true)
+PASS Only unsafe variants should run scripts: Comment.beforeHTMLUnsafe (template.content) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Comment.beforeHTMLUnsafe (template.content)
 PASS Position check: Comment.afterHTML (template.content)
 PASS Only unsafe variants should run scripts: Comment.afterHTML (template.content) (runScripts=true)
 PASS Only unsafe variants should run scripts: Comment.afterHTML (template.content) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Comment.afterHTML (template.content)
-FAIL Position check: Comment.afterHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.afterHTMLUnsafe (template.content) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.afterHTMLUnsafe (template.content) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Comment.afterHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Comment.afterHTMLUnsafe (template.content)
+PASS Only unsafe variants should run scripts: Comment.afterHTMLUnsafe (template.content) (runScripts=true)
+PASS Only unsafe variants should run scripts: Comment.afterHTMLUnsafe (template.content) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Comment.afterHTMLUnsafe (template.content)
 PASS Position check: Comment.replaceWithHTML (template.content)
 PASS Only unsafe variants should run scripts: Comment.replaceWithHTML (template.content) (runScripts=true)
 PASS Only unsafe variants should run scripts: Comment.replaceWithHTML (template.content) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Comment.replaceWithHTML (template.content)
-FAIL Position check: Comment.replaceWithHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.replaceWithHTMLUnsafe (template.content) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Comment.replaceWithHTMLUnsafe (template.content) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Comment.replaceWithHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Comment.replaceWithHTMLUnsafe (template.content)
+PASS Only unsafe variants should run scripts: Comment.replaceWithHTMLUnsafe (template.content) (runScripts=true)
+PASS Only unsafe variants should run scripts: Comment.replaceWithHTMLUnsafe (template.content) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Comment.replaceWithHTMLUnsafe (template.content)
 PASS Position check: Text.beforeHTML (template.content)
 PASS Only unsafe variants should run scripts: Text.beforeHTML (template.content) (runScripts=true)
 PASS Only unsafe variants should run scripts: Text.beforeHTML (template.content) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Text.beforeHTML (template.content)
-FAIL Position check: Text.beforeHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.beforeHTMLUnsafe (template.content) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.beforeHTMLUnsafe (template.content) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Text.beforeHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Text.beforeHTMLUnsafe (template.content)
+PASS Only unsafe variants should run scripts: Text.beforeHTMLUnsafe (template.content) (runScripts=true)
+PASS Only unsafe variants should run scripts: Text.beforeHTMLUnsafe (template.content) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Text.beforeHTMLUnsafe (template.content)
 PASS Position check: Text.afterHTML (template.content)
 PASS Only unsafe variants should run scripts: Text.afterHTML (template.content) (runScripts=true)
 PASS Only unsafe variants should run scripts: Text.afterHTML (template.content) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Text.afterHTML (template.content)
-FAIL Position check: Text.afterHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.afterHTMLUnsafe (template.content) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.afterHTMLUnsafe (template.content) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Text.afterHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Text.afterHTMLUnsafe (template.content)
+PASS Only unsafe variants should run scripts: Text.afterHTMLUnsafe (template.content) (runScripts=true)
+PASS Only unsafe variants should run scripts: Text.afterHTMLUnsafe (template.content) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Text.afterHTMLUnsafe (template.content)
 PASS Position check: Text.replaceWithHTML (template.content)
 PASS Only unsafe variants should run scripts: Text.replaceWithHTML (template.content) (runScripts=true)
 PASS Only unsafe variants should run scripts: Text.replaceWithHTML (template.content) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: Text.replaceWithHTML (template.content)
-FAIL Position check: Text.replaceWithHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.replaceWithHTMLUnsafe (template.content) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: Text.replaceWithHTMLUnsafe (template.content) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: Text.replaceWithHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: Text.replaceWithHTMLUnsafe (template.content)
+PASS Only unsafe variants should run scripts: Text.replaceWithHTMLUnsafe (template.content) (runScripts=true)
+PASS Only unsafe variants should run scripts: Text.replaceWithHTMLUnsafe (template.content) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: Text.replaceWithHTMLUnsafe (template.content)
 PASS Position check: ProcessingInstruction.beforeHTML (template.content)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.beforeHTML (template.content) (runScripts=true)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.beforeHTML (template.content) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: ProcessingInstruction.beforeHTML (template.content)
-FAIL Position check: ProcessingInstruction.beforeHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.beforeHTMLUnsafe (template.content) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.beforeHTMLUnsafe (template.content) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: ProcessingInstruction.beforeHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: ProcessingInstruction.beforeHTMLUnsafe (template.content)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.beforeHTMLUnsafe (template.content) (runScripts=true)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.beforeHTMLUnsafe (template.content) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: ProcessingInstruction.beforeHTMLUnsafe (template.content)
 PASS Position check: ProcessingInstruction.afterHTML (template.content)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.afterHTML (template.content) (runScripts=true)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.afterHTML (template.content) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: ProcessingInstruction.afterHTML (template.content)
-FAIL Position check: ProcessingInstruction.afterHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.afterHTMLUnsafe (template.content) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.afterHTMLUnsafe (template.content) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: ProcessingInstruction.afterHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: ProcessingInstruction.afterHTMLUnsafe (template.content)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.afterHTMLUnsafe (template.content) (runScripts=true)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.afterHTMLUnsafe (template.content) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: ProcessingInstruction.afterHTMLUnsafe (template.content)
 PASS Position check: ProcessingInstruction.replaceWithHTML (template.content)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTML (template.content) (runScripts=true)
 PASS Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTML (template.content) (runScripts=false)
 PASS Sanitizer should remove forbidden elements: ProcessingInstruction.replaceWithHTML (template.content)
-FAIL Position check: ProcessingInstruction.replaceWithHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span>")', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTMLUnsafe (template.content) (runScripts=true) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTMLUnsafe (template.content) (runScripts=false) object[method_name] is not a function. (In 'object[method_name](
-            "<span>html;</span><script>window.did_run = true<" + "/script>",
-            { runScripts },
-          )', 'object[method_name]' is undefined)
-FAIL Sanitizer should remove forbidden elements: ProcessingInstruction.replaceWithHTMLUnsafe (template.content) object[method_name] is not a function. (In 'object[method_name]("<span>html;</span><p>forbidden</p>", {
-          sanitizer: { removeElements: ["p"] },
-        })', 'object[method_name]' is undefined)
+PASS Position check: ProcessingInstruction.replaceWithHTMLUnsafe (template.content)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTMLUnsafe (template.content) (runScripts=true)
+PASS Only unsafe variants should run scripts: ProcessingInstruction.replaceWithHTMLUnsafe (template.content) (runScripts=false)
+PASS Sanitizer should remove forbidden elements: ProcessingInstruction.replaceWithHTMLUnsafe (template.content)
 PASS afterHTML throws HierarchyRequestError if parent is a Document (Comment node)
 PASS afterHTML is exposed via the NonDocumentTypeChildNode mixin
 PASS afterHTML is not available on DocumentType nodes
@@ -743,133 +407,76 @@ PASS replaceWithHTML drops <td> when parsed using parent <div> as context
 PASS replaceWithHTML parses using <template> host as context
 PASS replaceWithHTML parses using ShadowRoot host as context
 PASS replaceWithHTML on disconnected node with a parent inserts content
-FAIL afterHTMLUnsafe throws HierarchyRequestError if parent is a Document (Comment node) assert_throws_dom: function "() => {
-            comment[method_name]("<span>fails</span>");
-          }" threw object "TypeError: comment[method_name] is not a function. (In 'comment[method_name]("<span>fails</span>")', 'comment[method_name]' is undefined)" that is not a DOMException HierarchyRequestError: property "code" is equal to undefined, expected 3
-FAIL afterHTMLUnsafe is exposed via the NonDocumentTypeChildNode mixin assert_own_property: expected property "afterHTMLUnsafe" missing
+PASS afterHTMLUnsafe throws HierarchyRequestError if parent is a Document (Comment node)
+PASS afterHTMLUnsafe is exposed via the NonDocumentTypeChildNode mixin
 PASS afterHTMLUnsafe is not available on DocumentType nodes
-FAIL afterHTMLUnsafe throws HierarchyRequestError if parent is a DocumentFragment assert_throws_dom: function "() => {
-            span[method_name]("<p>fails</p>");
-          }" threw object "TypeError: span[method_name] is not a function. (In 'span[method_name]("<p>fails</p>")', 'span[method_name]' is undefined)" that is not a DOMException HierarchyRequestError: property "code" is equal to undefined, expected 3
-FAIL afterHTMLUnsafe throws HierarchyRequestError if parent is an html element assert_throws_dom: function "() => {
-            doc.body[method_name]("<p>fails</p>");
-          }" threw object "TypeError: doc.body[method_name] is not a function. (In 'doc.body[method_name]("<p>fails</p>")', 'doc.body[method_name]' is undefined)" that is not a DOMException HierarchyRequestError: property "code" is equal to undefined, expected 3
-FAIL afterHTMLUnsafe throws HierarchyRequestError if parent is a disconnected html element assert_throws_dom: function "() => {
-            child[method_name]("<p>fails</p>");
-          }" threw object "TypeError: child[method_name] is not a function. (In 'child[method_name]("<p>fails</p>")', 'child[method_name]' is undefined)" that is not a DOMException HierarchyRequestError: property "code" is equal to undefined, expected 3
-FAIL afterHTMLUnsafe on Element without a parent returns undefined and does not throw element[method_name] is not a function. (In 'element[method_name]("<span>fails</span>")', 'element[method_name]' is undefined)
-FAIL afterHTMLUnsafe on Comment without a parent returns undefined and does not throw comment[method_name] is not a function. (In 'comment[method_name]("<span>fails</span>")', 'comment[method_name]' is undefined)
-FAIL afterHTMLUnsafe on Text without a parent returns undefined and does not throw text[method_name] is not a function. (In 'text[method_name]("<span>fails</span>")', 'text[method_name]' is undefined)
-FAIL afterHTMLUnsafe on ProcessingInstruction without a parent returns undefined and does not throw pi[method_name] is not a function. (In 'pi[method_name]("<span>fails</span>")', 'pi[method_name]' is undefined)
-FAIL beforeHTMLUnsafe throws HierarchyRequestError if parent is a Document (Comment node) assert_throws_dom: function "() => {
-            comment[method_name]("<span>fails</span>");
-          }" threw object "TypeError: comment[method_name] is not a function. (In 'comment[method_name]("<span>fails</span>")', 'comment[method_name]' is undefined)" that is not a DOMException HierarchyRequestError: property "code" is equal to undefined, expected 3
-FAIL beforeHTMLUnsafe is exposed via the NonDocumentTypeChildNode mixin assert_own_property: expected property "beforeHTMLUnsafe" missing
+PASS afterHTMLUnsafe throws HierarchyRequestError if parent is a DocumentFragment
+PASS afterHTMLUnsafe throws HierarchyRequestError if parent is an html element
+PASS afterHTMLUnsafe throws HierarchyRequestError if parent is a disconnected html element
+PASS afterHTMLUnsafe on Element without a parent returns undefined and does not throw
+PASS afterHTMLUnsafe on Comment without a parent returns undefined and does not throw
+PASS afterHTMLUnsafe on Text without a parent returns undefined and does not throw
+PASS afterHTMLUnsafe on ProcessingInstruction without a parent returns undefined and does not throw
+PASS beforeHTMLUnsafe throws HierarchyRequestError if parent is a Document (Comment node)
+PASS beforeHTMLUnsafe is exposed via the NonDocumentTypeChildNode mixin
 PASS beforeHTMLUnsafe is not available on DocumentType nodes
-FAIL beforeHTMLUnsafe throws HierarchyRequestError if parent is a DocumentFragment assert_throws_dom: function "() => {
-            span[method_name]("<p>fails</p>");
-          }" threw object "TypeError: span[method_name] is not a function. (In 'span[method_name]("<p>fails</p>")', 'span[method_name]' is undefined)" that is not a DOMException HierarchyRequestError: property "code" is equal to undefined, expected 3
-FAIL beforeHTMLUnsafe throws HierarchyRequestError if parent is an html element assert_throws_dom: function "() => {
-            doc.body[method_name]("<p>fails</p>");
-          }" threw object "TypeError: doc.body[method_name] is not a function. (In 'doc.body[method_name]("<p>fails</p>")', 'doc.body[method_name]' is undefined)" that is not a DOMException HierarchyRequestError: property "code" is equal to undefined, expected 3
-FAIL beforeHTMLUnsafe throws HierarchyRequestError if parent is a disconnected html element assert_throws_dom: function "() => {
-            child[method_name]("<p>fails</p>");
-          }" threw object "TypeError: child[method_name] is not a function. (In 'child[method_name]("<p>fails</p>")', 'child[method_name]' is undefined)" that is not a DOMException HierarchyRequestError: property "code" is equal to undefined, expected 3
-FAIL beforeHTMLUnsafe on Element without a parent returns undefined and does not throw element[method_name] is not a function. (In 'element[method_name]("<span>fails</span>")', 'element[method_name]' is undefined)
-FAIL beforeHTMLUnsafe on Comment without a parent returns undefined and does not throw comment[method_name] is not a function. (In 'comment[method_name]("<span>fails</span>")', 'comment[method_name]' is undefined)
-FAIL beforeHTMLUnsafe on Text without a parent returns undefined and does not throw text[method_name] is not a function. (In 'text[method_name]("<span>fails</span>")', 'text[method_name]' is undefined)
-FAIL beforeHTMLUnsafe on ProcessingInstruction without a parent returns undefined and does not throw pi[method_name] is not a function. (In 'pi[method_name]("<span>fails</span>")', 'pi[method_name]' is undefined)
-FAIL replaceWithHTMLUnsafe throws HierarchyRequestError if parent is a Document (Comment node) assert_throws_dom: function "() => {
-            comment[method_name]("<span>fails</span>");
-          }" threw object "TypeError: comment[method_name] is not a function. (In 'comment[method_name]("<span>fails</span>")', 'comment[method_name]' is undefined)" that is not a DOMException HierarchyRequestError: property "code" is equal to undefined, expected 3
-FAIL replaceWithHTMLUnsafe is exposed via the NonDocumentTypeChildNode mixin assert_own_property: expected property "replaceWithHTMLUnsafe" missing
+PASS beforeHTMLUnsafe throws HierarchyRequestError if parent is a DocumentFragment
+PASS beforeHTMLUnsafe throws HierarchyRequestError if parent is an html element
+PASS beforeHTMLUnsafe throws HierarchyRequestError if parent is a disconnected html element
+PASS beforeHTMLUnsafe on Element without a parent returns undefined and does not throw
+PASS beforeHTMLUnsafe on Comment without a parent returns undefined and does not throw
+PASS beforeHTMLUnsafe on Text without a parent returns undefined and does not throw
+PASS beforeHTMLUnsafe on ProcessingInstruction without a parent returns undefined and does not throw
+PASS replaceWithHTMLUnsafe throws HierarchyRequestError if parent is a Document (Comment node)
+PASS replaceWithHTMLUnsafe is exposed via the NonDocumentTypeChildNode mixin
 PASS replaceWithHTMLUnsafe is not available on DocumentType nodes
-FAIL replaceWithHTMLUnsafe throws HierarchyRequestError if parent is a DocumentFragment assert_throws_dom: function "() => {
-            span[method_name]("<p>fails</p>");
-          }" threw object "TypeError: span[method_name] is not a function. (In 'span[method_name]("<p>fails</p>")', 'span[method_name]' is undefined)" that is not a DOMException HierarchyRequestError: property "code" is equal to undefined, expected 3
-FAIL replaceWithHTMLUnsafe throws HierarchyRequestError if parent is an html element assert_throws_dom: function "() => {
-            doc.body[method_name]("<p>fails</p>");
-          }" threw object "TypeError: doc.body[method_name] is not a function. (In 'doc.body[method_name]("<p>fails</p>")', 'doc.body[method_name]' is undefined)" that is not a DOMException HierarchyRequestError: property "code" is equal to undefined, expected 3
-FAIL replaceWithHTMLUnsafe throws HierarchyRequestError if parent is a disconnected html element assert_throws_dom: function "() => {
-            child[method_name]("<p>fails</p>");
-          }" threw object "TypeError: child[method_name] is not a function. (In 'child[method_name]("<p>fails</p>")', 'child[method_name]' is undefined)" that is not a DOMException HierarchyRequestError: property "code" is equal to undefined, expected 3
-FAIL replaceWithHTMLUnsafe on Element without a parent returns undefined and does not throw element[method_name] is not a function. (In 'element[method_name]("<span>fails</span>")', 'element[method_name]' is undefined)
-FAIL replaceWithHTMLUnsafe on Comment without a parent returns undefined and does not throw comment[method_name] is not a function. (In 'comment[method_name]("<span>fails</span>")', 'comment[method_name]' is undefined)
-FAIL replaceWithHTMLUnsafe on Text without a parent returns undefined and does not throw text[method_name] is not a function. (In 'text[method_name]("<span>fails</span>")', 'text[method_name]' is undefined)
-FAIL replaceWithHTMLUnsafe on ProcessingInstruction without a parent returns undefined and does not throw pi[method_name] is not a function. (In 'pi[method_name]("<span>fails</span>")', 'pi[method_name]' is undefined)
-FAIL appendHTMLUnsafe is exposed on Element and ShadowRoot only assert_own_property: expected property "appendHTMLUnsafe" missing
-FAIL appendHTMLUnsafe on an html element throws HierarchyRequestError assert_throws_dom: function "() => {
-            doc.documentElement[method_name]("<p>fails</p>");
-          }" threw object "TypeError: doc.documentElement[method_name] is not a function. (In 'doc.documentElement[method_name]("<p>fails</p>")', 'doc.documentElement[method_name]' is undefined)" that is not a DOMException HierarchyRequestError: property "code" is equal to undefined, expected 3
-FAIL appendHTMLUnsafe on a disconnected html element throws HierarchyRequestError assert_throws_dom: function "() => {
-            html[method_name]("<p>fails</p>");
-          }" threw object "TypeError: html[method_name] is not a function. (In 'html[method_name]("<p>fails</p>")', 'html[method_name]' is undefined)" that is not a DOMException HierarchyRequestError: property "code" is equal to undefined, expected 3
-FAIL prependHTMLUnsafe is exposed on Element and ShadowRoot only assert_own_property: expected property "prependHTMLUnsafe" missing
-FAIL prependHTMLUnsafe on an html element throws HierarchyRequestError assert_throws_dom: function "() => {
-            doc.documentElement[method_name]("<p>fails</p>");
-          }" threw object "TypeError: doc.documentElement[method_name] is not a function. (In 'doc.documentElement[method_name]("<p>fails</p>")', 'doc.documentElement[method_name]' is undefined)" that is not a DOMException HierarchyRequestError: property "code" is equal to undefined, expected 3
-FAIL prependHTMLUnsafe on a disconnected html element throws HierarchyRequestError assert_throws_dom: function "() => {
-            html[method_name]("<p>fails</p>");
-          }" threw object "TypeError: html[method_name] is not a function. (In 'html[method_name]("<p>fails</p>")', 'html[method_name]' is undefined)" that is not a DOMException HierarchyRequestError: property "code" is equal to undefined, expected 3
+PASS replaceWithHTMLUnsafe throws HierarchyRequestError if parent is a DocumentFragment
+PASS replaceWithHTMLUnsafe throws HierarchyRequestError if parent is an html element
+PASS replaceWithHTMLUnsafe throws HierarchyRequestError if parent is a disconnected html element
+PASS replaceWithHTMLUnsafe on Element without a parent returns undefined and does not throw
+PASS replaceWithHTMLUnsafe on Comment without a parent returns undefined and does not throw
+PASS replaceWithHTMLUnsafe on Text without a parent returns undefined and does not throw
+PASS replaceWithHTMLUnsafe on ProcessingInstruction without a parent returns undefined and does not throw
+PASS appendHTMLUnsafe is exposed on Element and ShadowRoot only
+PASS appendHTMLUnsafe on an html element throws HierarchyRequestError
+PASS appendHTMLUnsafe on a disconnected html element throws HierarchyRequestError
+PASS prependHTMLUnsafe is exposed on Element and ShadowRoot only
+PASS prependHTMLUnsafe on an html element throws HierarchyRequestError
+PASS prependHTMLUnsafe on a disconnected html element throws HierarchyRequestError
 PASS setHTMLUnsafe on an html element succeeds
-FAIL appendHTMLUnsafe in an XML document uses the HTML parser and supports sanitization receiver[method_name] is not a function. (In 'receiver[method_name]("<span id=s>unclosed<p id=p>dropped", {
-            sanitizer: { removeElements: ["p"] },
-          })', 'receiver[method_name]' is undefined)
-FAIL appendHTMLUnsafe supports declarative shadow roots object[method_name] is not a function. (In 'object[method_name](
-            "<div id='dsd-host'><template shadowrootmode='open'><span id='dsd-inner'>shadow</span></template></div>",
-            safe ? { sanitizer: {} } : undefined,
-          )', 'object[method_name]' is undefined)
-FAIL appendHTMLUnsafe parses using parent Element (<tr>) as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL appendHTMLUnsafe drops <td> when parsed using parent <div> as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL appendHTMLUnsafe parses using <template> host as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL appendHTMLUnsafe parses using ShadowRoot host as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL appendHTMLUnsafe on disconnected node with a parent inserts content receiver[method_name] is not a function. (In 'receiver[method_name]("<b>inserted</b>")', 'receiver[method_name]' is undefined)
-FAIL prependHTMLUnsafe in an XML document uses the HTML parser and supports sanitization receiver[method_name] is not a function. (In 'receiver[method_name]("<span id=s>unclosed<p id=p>dropped", {
-            sanitizer: { removeElements: ["p"] },
-          })', 'receiver[method_name]' is undefined)
-FAIL prependHTMLUnsafe supports declarative shadow roots object[method_name] is not a function. (In 'object[method_name](
-            "<div id='dsd-host'><template shadowrootmode='open'><span id='dsd-inner'>shadow</span></template></div>",
-            safe ? { sanitizer: {} } : undefined,
-          )', 'object[method_name]' is undefined)
-FAIL prependHTMLUnsafe parses using parent Element (<tr>) as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL prependHTMLUnsafe drops <td> when parsed using parent <div> as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL prependHTMLUnsafe parses using <template> host as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL prependHTMLUnsafe parses using ShadowRoot host as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL prependHTMLUnsafe on disconnected node with a parent inserts content receiver[method_name] is not a function. (In 'receiver[method_name]("<b>inserted</b>")', 'receiver[method_name]' is undefined)
-FAIL beforeHTMLUnsafe in an XML document uses the HTML parser and supports sanitization receiver[method_name] is not a function. (In 'receiver[method_name]("<span id=s>unclosed<p id=p>dropped", {
-            sanitizer: { removeElements: ["p"] },
-          })', 'receiver[method_name]' is undefined)
-FAIL beforeHTMLUnsafe supports declarative shadow roots object[method_name] is not a function. (In 'object[method_name](
-            "<div id='dsd-host'><template shadowrootmode='open'><span id='dsd-inner'>shadow</span></template></div>",
-            safe ? { sanitizer: {} } : undefined,
-          )', 'object[method_name]' is undefined)
-FAIL beforeHTMLUnsafe parses using parent Element (<tr>) as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL beforeHTMLUnsafe drops <td> when parsed using parent <div> as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL beforeHTMLUnsafe parses using <template> host as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL beforeHTMLUnsafe parses using ShadowRoot host as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL beforeHTMLUnsafe on disconnected node with a parent inserts content receiver[method_name] is not a function. (In 'receiver[method_name]("<b>inserted</b>")', 'receiver[method_name]' is undefined)
-FAIL afterHTMLUnsafe in an XML document uses the HTML parser and supports sanitization receiver[method_name] is not a function. (In 'receiver[method_name]("<span id=s>unclosed<p id=p>dropped", {
-            sanitizer: { removeElements: ["p"] },
-          })', 'receiver[method_name]' is undefined)
-FAIL afterHTMLUnsafe supports declarative shadow roots object[method_name] is not a function. (In 'object[method_name](
-            "<div id='dsd-host'><template shadowrootmode='open'><span id='dsd-inner'>shadow</span></template></div>",
-            safe ? { sanitizer: {} } : undefined,
-          )', 'object[method_name]' is undefined)
-FAIL afterHTMLUnsafe parses using parent Element (<tr>) as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL afterHTMLUnsafe drops <td> when parsed using parent <div> as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL afterHTMLUnsafe parses using <template> host as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL afterHTMLUnsafe parses using ShadowRoot host as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL afterHTMLUnsafe on disconnected node with a parent inserts content receiver[method_name] is not a function. (In 'receiver[method_name]("<b>inserted</b>")', 'receiver[method_name]' is undefined)
-FAIL replaceWithHTMLUnsafe in an XML document uses the HTML parser and supports sanitization receiver[method_name] is not a function. (In 'receiver[method_name]("<span id=s>unclosed<p id=p>dropped", {
-            sanitizer: { removeElements: ["p"] },
-          })', 'receiver[method_name]' is undefined)
-FAIL replaceWithHTMLUnsafe supports declarative shadow roots object[method_name] is not a function. (In 'object[method_name](
-            "<div id='dsd-host'><template shadowrootmode='open'><span id='dsd-inner'>shadow</span></template></div>",
-            safe ? { sanitizer: {} } : undefined,
-          )', 'object[method_name]' is undefined)
-FAIL replaceWithHTMLUnsafe parses using parent Element (<tr>) as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL replaceWithHTMLUnsafe drops <td> when parsed using parent <div> as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL replaceWithHTMLUnsafe parses using <template> host as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL replaceWithHTMLUnsafe parses using ShadowRoot host as context receiver[method_name] is not a function. (In 'receiver[method_name]("<td>x</td>")', 'receiver[method_name]' is undefined)
-FAIL replaceWithHTMLUnsafe on disconnected node with a parent inserts content receiver[method_name] is not a function. (In 'receiver[method_name]("<b>inserted</b>")', 'receiver[method_name]' is undefined)
+PASS appendHTMLUnsafe in an XML document uses the HTML parser and supports sanitization
+PASS appendHTMLUnsafe supports declarative shadow roots
+PASS appendHTMLUnsafe parses using parent Element (<tr>) as context
+PASS appendHTMLUnsafe drops <td> when parsed using parent <div> as context
+PASS appendHTMLUnsafe parses using <template> host as context
+PASS appendHTMLUnsafe parses using ShadowRoot host as context
+PASS appendHTMLUnsafe on disconnected node with a parent inserts content
+PASS prependHTMLUnsafe in an XML document uses the HTML parser and supports sanitization
+PASS prependHTMLUnsafe supports declarative shadow roots
+PASS prependHTMLUnsafe parses using parent Element (<tr>) as context
+PASS prependHTMLUnsafe drops <td> when parsed using parent <div> as context
+PASS prependHTMLUnsafe parses using <template> host as context
+PASS prependHTMLUnsafe parses using ShadowRoot host as context
+PASS prependHTMLUnsafe on disconnected node with a parent inserts content
+PASS beforeHTMLUnsafe in an XML document uses the HTML parser and supports sanitization
+PASS beforeHTMLUnsafe supports declarative shadow roots
+PASS beforeHTMLUnsafe parses using parent Element (<tr>) as context
+PASS beforeHTMLUnsafe drops <td> when parsed using parent <div> as context
+PASS beforeHTMLUnsafe parses using <template> host as context
+PASS beforeHTMLUnsafe parses using ShadowRoot host as context
+PASS beforeHTMLUnsafe on disconnected node with a parent inserts content
+PASS afterHTMLUnsafe in an XML document uses the HTML parser and supports sanitization
+PASS afterHTMLUnsafe supports declarative shadow roots
+PASS afterHTMLUnsafe parses using parent Element (<tr>) as context
+PASS afterHTMLUnsafe drops <td> when parsed using parent <div> as context
+PASS afterHTMLUnsafe parses using <template> host as context
+PASS afterHTMLUnsafe parses using ShadowRoot host as context
+PASS afterHTMLUnsafe on disconnected node with a parent inserts content
+PASS replaceWithHTMLUnsafe in an XML document uses the HTML parser and supports sanitization
+PASS replaceWithHTMLUnsafe supports declarative shadow roots
+PASS replaceWithHTMLUnsafe parses using parent Element (<tr>) as context
+PASS replaceWithHTMLUnsafe drops <td> when parsed using parent <div> as context
+PASS replaceWithHTMLUnsafe parses using <template> host as context
+PASS replaceWithHTMLUnsafe parses using ShadowRoot host as context
+PASS replaceWithHTMLUnsafe on disconnected node with a parent inserts content
 

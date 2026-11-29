@@ -30,6 +30,7 @@
 #include <WebCore/DocumentFragment.h>
 #include <WebCore/Element.h>
 #include <WebCore/ParserSanitizerConfiguration.h>
+#include <WebCore/SetHTMLUnsafeOptions.h>
 #include <WebCore/ShadowRootMode.h>
 #include <WebCore/SlotAssignmentMode.h>
 #include <WebCore/StyleScopeOrdinal.h>
@@ -50,6 +51,7 @@ enum class ShadowRootKeepsCustomElementRegistryNull : bool { No, Yes };
 
 struct GetHTMLOptions;
 struct SetHTMLOptions;
+class TrustedHTMLParserOptions;
 
 namespace Style {
 class Scope;
@@ -108,10 +110,12 @@ public:
 
     bool keepsCustomElementRegistryNull() const { return m_keepsCustomElementRegistryNull; }
 
-    ExceptionOr<void> setHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&&);
+    ExceptionOr<void> setHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
     ExceptionOr<void> setHTML(String&&, SetHTMLOptions&&);
     ExceptionOr<void> appendHTML(String&&, SetHTMLOptions&&);
     ExceptionOr<void> prependHTML(String&&, SetHTMLOptions&&);
+    ExceptionOr<void> appendHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
+    ExceptionOr<void> prependHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
     String getHTML(GetHTMLOptions&&) const;
 
     String innerHTML() const;

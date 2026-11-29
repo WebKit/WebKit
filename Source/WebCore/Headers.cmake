@@ -1298,6 +1298,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     dom/NodeTraversal.h
     dom/NodeType.h
     dom/OriginKeyed.h
+    dom/ParseHTMLUnsafeOptions.h
     dom/ParserContentPolicy.h
     dom/ParserSanitizerConfiguration.h
     dom/PointerEvent.h
@@ -1320,6 +1321,13 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     dom/RegisteredEventListener.h
     dom/RenderedDocumentMarker.h
     dom/SandboxFlags.h
+    dom/Sanitizer.h
+    dom/SanitizerAttributeNamespace.h
+    dom/SanitizerConfig.h
+    dom/SanitizerElementNamespace.h
+    dom/SanitizerElementNamespaceWithAttributes.h
+    dom/SanitizerPresets.h
+    dom/SanitizerProcessingInstruction.h
     dom/ScriptDisallowedScope.h
     dom/ScriptElement.h
     dom/ScriptElementCachedScriptFetcher.h
@@ -1333,6 +1341,8 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     dom/SelectionRestorationMode.h
     dom/SelectionType.h
     dom/SerializedNode.h
+    dom/SetHTMLOptions.h
+    dom/SetHTMLUnsafeOptions.h
     dom/ShadowRoot.h
     dom/ShadowRootMode.h
     dom/SimpleRange.h

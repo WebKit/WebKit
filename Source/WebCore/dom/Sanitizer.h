@@ -25,10 +25,10 @@
 
 #pragma once
 
-#include "ExceptionOr.h"
-#include "ParserSanitizerConfiguration.h"
-#include "SanitizerConfig.h"
-#include "SanitizerPresets.h"
+#include <WebCore/ExceptionOr.h>
+#include <WebCore/ParserSanitizerConfiguration.h>
+#include <WebCore/SanitizerConfig.h>
+#include <WebCore/SanitizerPresets.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
 #include <wtf/RefCounted.h>

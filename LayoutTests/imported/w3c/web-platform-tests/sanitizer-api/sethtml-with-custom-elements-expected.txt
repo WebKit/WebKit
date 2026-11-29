@@ -6,11 +6,11 @@ PASS Custom element on a disconnected element, setHTMLUnsafe().
 PASS Custom element inside an element that is replaced with its children, on a disconnected element, setHTML().
 PASS Custom element inside nested elements that are replaced with their children, setHTML().
 PASS Custom element inside an element that is replaced with its children uses the target's scoped registry, setHTML().
-FAIL Custom element inside an element that is replaced with its children, on a disconnected element, setHTMLUnsafe(). assert_equals: expected "x-probe" but got "span"
-FAIL Custom element inside nested elements that are replaced with their children, setHTMLUnsafe(). assert_equals: expected "x-probe" but got "span"
-FAIL Custom element inside an element that is replaced with its children uses the target's scoped registry, setHTMLUnsafe(). assert_equals: expected "x-probe" but got "span"
-FAIL Custom element in a declarative shadow root on a removed host is not constructed. assert_equals: expected 0 but got 1
-FAIL Custom element inside a removed element is not constructed. assert_equals: expected 0 but got 1
+PASS Custom element inside an element that is replaced with its children, on a disconnected element, setHTMLUnsafe().
+PASS Custom element inside nested elements that are replaced with their children, setHTMLUnsafe().
+PASS Custom element inside an element that is replaced with its children uses the target's scoped registry, setHTMLUnsafe().
+PASS Custom element in a declarative shadow root on a removed host is not constructed.
+PASS Custom element inside a removed element is not constructed.
 PASS attributeChangedCallback only fires for attributes the sanitizer keeps.
 PASS Custom element via is-attribute, where is attribute is not default-allowed.
 PASS Custom element via is-attribute, where is attribute is removed.

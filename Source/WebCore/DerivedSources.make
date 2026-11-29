@@ -1171,6 +1171,7 @@ JS_BINDING_IDLS := \
     $(WebCore)/dom/CompositionEvent.idl \
     $(WebCore)/dom/ContentVisibilityAutoStateChangeEvent.idl \
     $(WebCore)/dom/CreateHTMLCallback.idl \
+    $(WebCore)/dom/CreateParserOptionsCallback.idl \
     $(WebCore)/dom/CreateScriptCallback.idl \
     $(WebCore)/dom/CreateScriptURLCallback.idl \
     $(WebCore)/dom/CustomElementRegistry.idl \
@@ -1275,6 +1276,7 @@ JS_BINDING_IDLS := \
     $(WebCore)/dom/PageSwapEvent.idl \
     $(WebCore)/dom/PageTransitionEvent.idl \
     $(WebCore)/dom/ParentNode.idl \
+    $(WebCore)/dom/ParseHTMLUnsafeOptions.idl \
     $(WebCore)/dom/PointerEvent.idl \
     $(WebCore)/dom/PointerLockOptions.idl \
     $(WebCore)/dom/PopStateEvent.idl \
@@ -1302,6 +1304,7 @@ JS_BINDING_IDLS := \
     $(WebCore)/dom/SecurityPolicyViolationEvent.idl \
     $(WebCore)/dom/SecurityPolicyViolationEventDisposition.idl \
     $(WebCore)/dom/SetHTMLOptions.idl \
+    $(WebCore)/dom/SetHTMLUnsafeOptions.idl \
     $(WebCore)/dom/ShadowRoot.idl \
     $(WebCore)/dom/ShadowRootInit.idl \
     $(WebCore)/dom/ShadowRootMode.idl \
@@ -1327,6 +1330,7 @@ JS_BINDING_IDLS := \
     $(WebCore)/dom/ToggleEvent.idl \
     $(WebCore)/dom/TreeWalker.idl \
     $(WebCore)/dom/TrustedHTML.idl \
+    $(WebCore)/dom/TrustedHTMLParserOptions.idl \
     $(WebCore)/dom/TrustedScript.idl \
     $(WebCore)/dom/TrustedScriptURL.idl \
     $(WebCore)/dom/TrustedTypePolicy.idl \

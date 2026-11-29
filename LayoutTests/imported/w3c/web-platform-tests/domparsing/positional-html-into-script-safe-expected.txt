@@ -84,10 +84,10 @@ PASS NonDocumentTypeChildNode.beforeHTML() on HTML script element inside div use
 PASS NonDocumentTypeChildNode.afterHTML() on HTML script element inside div uses div as context and inserts markup
 PASS NonDocumentTypeChildNode.replaceWithHTML() on HTML script element inside div uses div as context and inserts markup
 PASS Element.setHTMLUnsafe() on HTML script element is not a no-op
-FAIL Element.appendHTMLUnsafe() on HTML script element is not a no-op script[method] is not a function. (In 'script[method]("/* unsafe text */")', 'script[method]' is undefined)
-FAIL Element.prependHTMLUnsafe() on HTML script element is not a no-op script[method] is not a function. (In 'script[method]("/* unsafe text */")', 'script[method]' is undefined)
-FAIL NonDocumentTypeChildNode.beforeHTMLUnsafe() on child of HTML script element is not a no-op child[method] is not a function. (In 'child[method]("/* new text */")', 'child[method]' is undefined)
-FAIL NonDocumentTypeChildNode.afterHTMLUnsafe() on child of HTML script element is not a no-op child[method] is not a function. (In 'child[method]("/* new text */")', 'child[method]' is undefined)
-FAIL NonDocumentTypeChildNode.replaceWithHTMLUnsafe() on child of HTML script element is not a no-op child[method] is not a function. (In 'child[method]("/* new text */")', 'child[method]' is undefined)
+PASS Element.appendHTMLUnsafe() on HTML script element is not a no-op
+PASS Element.prependHTMLUnsafe() on HTML script element is not a no-op
+PASS NonDocumentTypeChildNode.beforeHTMLUnsafe() on child of HTML script element is not a no-op
+PASS NonDocumentTypeChildNode.afterHTMLUnsafe() on child of HTML script element is not a no-op
+PASS NonDocumentTypeChildNode.replaceWithHTMLUnsafe() on child of HTML script element is not a no-op
 PASS Element.setHTML() on script element in non-HTML, non-SVG namespace is not a no-op
 

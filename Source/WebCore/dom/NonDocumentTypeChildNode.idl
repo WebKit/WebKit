@@ -33,4 +33,7 @@ interface mixin NonDocumentTypeChildNode {
     [CEReactions=Needed, EnabledBySetting=SanitizerAPIEnabled] undefined beforeHTML(DOMString html, optional SetHTMLOptions options = {});
     [CEReactions=Needed, EnabledBySetting=SanitizerAPIEnabled] undefined afterHTML(DOMString html, optional SetHTMLOptions options = {});
     [CEReactions=Needed, EnabledBySetting=SanitizerAPIEnabled] undefined replaceWithHTML(DOMString html, optional SetHTMLOptions options = {});
+    [CEReactions=Needed, EnabledBySetting=SanitizerAPIEnabled] undefined beforeHTMLUnsafe((TrustedHTML or DOMString) html, optional (TrustedHTMLParserOptions or SetHTMLUnsafeOptions) options = {});
+    [CEReactions=Needed, EnabledBySetting=SanitizerAPIEnabled] undefined afterHTMLUnsafe((TrustedHTML or DOMString) html, optional (TrustedHTMLParserOptions or SetHTMLUnsafeOptions) options = {});
+    [CEReactions=Needed, EnabledBySetting=SanitizerAPIEnabled] undefined replaceWithHTMLUnsafe((TrustedHTML or DOMString) html, optional (TrustedHTMLParserOptions or SetHTMLUnsafeOptions) options = {});
 };

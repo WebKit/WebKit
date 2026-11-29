@@ -466,6 +466,7 @@ namespace WebCore {
     macro(TransformStream) \
     macro(TransformStreamDefaultController) \
     macro(TrustedHTML) \
+    macro(TrustedHTMLParserOptions) \
     macro(TrustedScript) \
     macro(TrustedScriptURL) \
     macro(TrustedTypePolicy) \
