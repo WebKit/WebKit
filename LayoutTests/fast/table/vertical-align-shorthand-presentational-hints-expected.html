@@ -1,0 +1,52 @@
+<!DOCTYPE html><!-- webkit-test-runner [ CSSVerticalAlignShorthandEnabled=false ] -->
+<html>
+<head>
+<style>
+.line {
+    font: 20px/40px sans-serif;
+    border: 1px solid black;
+    margin: 4px 0;
+}
+img, iframe, object {
+    width: 10px;
+    height: 10px;
+    background-color: green;
+}
+table {
+    border-collapse: collapse;
+}
+td {
+    height: 60px;
+    border: 1px solid black;
+    font: 20px sans-serif;
+}
+</style>
+</head>
+<body>
+<!-- With 'vertical-align' as the CSS Inline 3 shorthand, the presentational hints for it should have
+     the same effect as when it is the CSS 2 longhand (the reference disables the setting). -->
+<!-- 'valign' on table cells and rows is a presentational hint for 'vertical-align'. -->
+<table>
+    <tr>
+        <td>default</td>
+        <td valign="top">top</td>
+        <td valign="middle">middle</td>
+        <td valign="bottom">bottom</td>
+        <td valign="baseline">baseline</td>
+    </tr>
+</table>
+<!-- 'valign' on a <tr> is inherited by its cells. -->
+<table>
+    <tr valign="top">
+        <td>inherited top</td>
+        <td valign="bottom">bottom</td>
+        <td valign="middle">middle</td>
+    </tr>
+</table>
+<!-- 'align' on replaced elements is a presentational hint for 'vertical-align' (and 'float'). -->
+<div class="line">x<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" align="top"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" align="middle"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" align="bottom"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" align="texttop"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" align="absmiddle"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" align="absbottom"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" align="baseline"></div>
+<div class="line">x<iframe align="top"></iframe><iframe align="middle"></iframe><iframe align="bottom"></iframe></div>
+<div class="line">x<object align="top"></object><object align="absmiddle"></object><object align="baseline"></object></div>
+<div class="line">x<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" align="left"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" align="right"></div>
+</body>
+</html>

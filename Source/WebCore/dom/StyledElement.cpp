@@ -49,6 +49,7 @@
 #include "MutableStyleProperties.h"
 #include "SVGElement.h"
 #include "ScriptableDocumentParser.h"
+#include "Settings.h"
 #include "StylePropertiesInlines.h"
 #include "StylePropertyMap.h"
 #include "StylePropertyShorthand.h"
@@ -245,6 +246,10 @@ void StyledElement::inlineStyleChanged()
     
 bool StyledElement::setInlineStyleProperty(CSSPropertyID propertyID, CSSValueID identifier, IsImportant important)
 {
+    // With 'vertical-align' as the CSS Inline 3 shorthand, set it through the parser like author CSS
+    // (see resolveVerticalAlignShorthand()), so that it sets its longhands.
+    if (propertyID == CSSPropertyID::VerticalAlign && document().settings().cssVerticalAlignShorthandEnabled()) [[unlikely]]
+        return setInlineStyleProperty(propertyID, String { nameString(identifier) }, important);
     ensureMutableInlineStyle()->setProperty(propertyID, CSSKeywordValue::create(identifier), important);
     inlineStyleChanged();
     return true;
@@ -495,6 +500,12 @@ void StyledElement::rebuildPresentationalHintStyle()
 
 void StyledElement::addPropertyToPresentationalHintStyle(MutableStyleProperties& style, CSSPropertyID propertyID, CSSValueID identifier)
 {
+    // With 'vertical-align' as the CSS Inline 3 shorthand, set it through the parser like the string
+    // overload does (see resolveVerticalAlignShorthand()), so that it sets its longhands.
+    if (propertyID == CSSPropertyID::VerticalAlign && document().settings().cssVerticalAlignShorthandEnabled()) [[unlikely]] {
+        addPropertyToPresentationalHintStyle(style, propertyID, String { nameString(identifier) });
+        return;
+    }
     style.setProperty(propertyID, CSSKeywordValue::create(identifier));
 }
 

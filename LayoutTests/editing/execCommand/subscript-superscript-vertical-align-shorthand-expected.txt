@@ -1,0 +1,35 @@
+With 'vertical-align' as the CSS Inline 3 shorthand, the subscript and superscript commands should write 'vertical-align' and read sub and super back from 'baseline-shift'.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS runCommand('test', 'subscript', true) is "<span style=\"vertical-align: sub;\">test</span>"
+PASS runCommand('test', 'superscript', true) is "<span style=\"vertical-align: super;\">test</span>"
+PASS stateAfter('subscript', '<span style="vertical-align: sub;">test</span>') is true
+PASS stateAfter('superscript', '<span style="vertical-align: super;">test</span>') is true
+PASS stateAfter('subscript', '<sub>test</sub>') is true
+PASS stateAfter('superscript', '<sup>test</sup>') is true
+PASS stateAfter('subscript', 'test') is false
+PASS stateAfter('superscript', 'test') is false
+PASS stateAfter('subscript', '<sup>test</sup>') is false
+PASS stateAfter('superscript', '<sub>test</sub>') is false
+PASS runCommand(runCommand('test', 'subscript', true), 'subscript', true) is "test"
+PASS runCommand(runCommand('test', 'superscript', true), 'superscript', true) is "test"
+PASS runCommand('<sub>test</sub>', 'subscript', true) is "test"
+PASS runCommand('<sup>test</sup>', 'superscript', true) is "test"
+PASS runCommand('test', 'subscript', false) is "<sub>test</sub>"
+PASS runCommand('test', 'superscript', false) is "<sup>test</sup>"
+PASS runCommand(runCommand('test', 'subscript', false), 'subscript', false) is "test"
+PASS runCommand(runCommand('test', 'superscript', false), 'superscript', false) is "test"
+PASS span.style.verticalAlign is "sub"
+PASS getComputedStyle(span).verticalAlign is "sub"
+PASS stateAfter('subscript', testContainer.innerHTML) is true
+PASS typingStyleScenario() is "x<span style=\"font-weight: bold; vertical-align: sub;\">Z</span>y"
+PASS pushDownScenario() is "<span style=\"vertical-align: super;\">a</span><b style=\"vertical-align: sub;\">x</b>"
+PASS copiedHTML.includes('vertical-align: sub') is true
+PASS copiedHTML.includes('baseline-shift') is false
+PASS pasteDestination.innerHTML is "<span style=\"vertical-align: sub;\">test</span>&nbsp;<span style=\"vertical-align: super;\">more</span>"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
