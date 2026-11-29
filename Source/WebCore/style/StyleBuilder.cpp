@@ -107,7 +107,7 @@ NODELETE static bool isInheritedCustomProperty(const CSSRegisteredCustomProperty
 }
 
 Builder::Builder(Style::ComputedStyle& style, BuilderContext&& context, const MatchResult& matchResult, PropertyCascade::IncludedProperties&& includedProperties, const HashMap<AnimatableCSSProperty, EnumSet<PropertyCascade::AnimationSource>>* animatedProperties)
-    : m_cascade(matchResult, WTF::move(includedProperties), animatedProperties, protect(positionTryFallbackProperties(context)))
+    : m_cascade(matchResult, WTF::move(includedProperties), animatedProperties, protect(positionTryFallbackProperties(context)), context.document->settings().cssVerticalAlignShorthandEnabled())
     , m_state(BuilderState::create(style, WTF::move(context)))
 {
 }
