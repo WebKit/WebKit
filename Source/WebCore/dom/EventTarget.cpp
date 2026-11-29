@@ -392,6 +392,9 @@ void EventTarget::innerInvokeEventListeners(Event& event, EventListenerVector li
                 continue; // webkitrequestautofill only fires in a world with autofill capability.
         }
 
+        // The `once` removal below makes Web Inspector forget the listener.
+        InspectorInstrumentation::willHandleEvent(context, event, registeredListener);
+
         // Do this before invocation to avoid reentrancy issues.
         if (registeredListener->isOnce())
             removeEventListener(event.type(), callback, { .capture = registeredListener->useCapture() });
@@ -403,7 +406,6 @@ void EventTarget::innerInvokeEventListeners(Event& event, EventListenerVector li
         callback->checkValidityForEventTarget(*this);
 #endif
 
-        InspectorInstrumentation::willHandleEvent(context, event, registeredListener);
         callback->handleEvent(context, event);
         InspectorInstrumentation::didHandleEvent(context, event, registeredListener);
 

@@ -13,6 +13,33 @@ function triggerEventListener() {
     document.body.click();
 }
 
+function triggerOnceEventListener() {
+    document.body.addEventListener("click", function handleOnceClick() {
+        debugger;
+    }, {once: true});
+
+    document.body.click();
+}
+
+function triggerReaddedOnceEventListener() {
+    function handleClick() {
+        debugger;
+    }
+
+    function addFirst() {
+        document.body.addEventListener("click", handleClick, {once: true});
+    }
+
+    function addSecond() {
+        document.body.addEventListener("click", handleClick, {once: true});
+    }
+
+    addFirst();
+    document.body.removeEventListener("click", handleClick);
+    addSecond();
+    document.body.click();
+}
+
 function triggerAttributeEventListener() {
     let previousListener = document.body.onclick;
 
@@ -49,6 +76,18 @@ function test()
         name: "AsyncStackTrace.EventListener.AddEventListener",
         description: "Pause in an event listener handler.",
         expression: "triggerEventListener()"
+    });
+
+    addAsyncStackTraceTestCase(suite, {
+        name: "AsyncStackTrace.EventListener.AddOnceEventListener",
+        description: "Pause in a {once: true} event listener handler.",
+        expression: "triggerOnceEventListener()"
+    });
+
+    addAsyncStackTraceTestCase(suite, {
+        name: "AsyncStackTrace.EventListener.ReaddOnceEventListener",
+        description: "Pause in a {once: true} event listener handler that was removed and added again before the event.",
+        expression: "triggerReaddedOnceEventListener()"
     });
 
     // FIXME: <https://webkit.org/b/183236> Web Inspector: Async stack trace for an on-event handler doesn't include a boundary frame.
