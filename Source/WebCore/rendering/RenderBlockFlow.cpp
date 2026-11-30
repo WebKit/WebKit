@@ -240,8 +240,10 @@ RenderBlockFlow* RenderBlockFlow::previousSiblingWithOverhangingFloats(bool& par
 
 void RenderBlockFlow::rebuildFloatingObjectSetFromIntrudingFloats()
 {
-    if (layoutContext().isSkippedContentRootForLayout(*this))
+    if (layoutContext().isSkippedContentRootForLayout(*this)) {
+        FloatingObjects::clearInSkippedContent(*this);
         return;
+    }
 
     auto mayHaveStaleFloatingObjects = [&] {
         if (style().isSkippedRootOrSkippedContent())

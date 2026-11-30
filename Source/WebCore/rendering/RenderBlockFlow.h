@@ -310,6 +310,7 @@ public:
     void markSiblingsWithFloatsForLayout(RenderBox* floatToRemove = nullptr);
 
     inline const FloatingObjectSet* floatingObjectSet() const LIFETIME_BOUND; // Defined in RenderBlockFlowInlines.h
+    FloatingObjects* floatingObjects() LIFETIME_BOUND { return m_floatingObjects.get(); }
 
     FloatingObject& insertFloatingBox(RenderBox&);
     void placeFloatingBox(FloatingObject&, const LayoutRect& frameRect, LayoutSize marginOffset);

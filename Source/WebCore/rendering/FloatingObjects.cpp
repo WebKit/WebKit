@@ -32,6 +32,7 @@
 #include "RenderBlockInlines.h"
 #include "RenderBox.h"
 #include "RenderBoxInlines.h"
+#include "RenderDescendantIterator.h"
 #include "RenderElementInlines.h"
 #include "RenderView.h"
 #include <wtf/HexNumber.h>
@@ -251,6 +252,18 @@ void FloatingObjects::clear()
     m_placedFloats = nullptr;
     m_leftObjectsCount = 0;
     m_rightObjectsCount = 0;
+}
+
+void FloatingObjects::clearInSkippedContent(RenderBlockFlow& skippedContentRoot)
+{
+    auto* floatingObjects = skippedContentRoot.floatingObjects();
+    if (!floatingObjects || floatingObjects->set().isEmpty())
+        return;
+    floatingObjects->clear();
+    for (CheckedRef descendant : descendantsOfType<RenderBlockFlow>(skippedContentRoot)) {
+        if (auto* descendantFloatingObjects = descendant->floatingObjects())
+            descendantFloatingObjects->clear();
+    }
 }
 
 void FloatingObjects::increaseObjectsCount(FloatingObject::Type type)

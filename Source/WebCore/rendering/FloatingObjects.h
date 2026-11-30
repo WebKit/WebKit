@@ -152,6 +152,7 @@ public:
     ~FloatingObjects();
 
     void clear();
+    static void clearInSkippedContent(RenderBlockFlow& skippedContentRoot);
     FloatingObject* add(std::unique_ptr<FloatingObject>);
     void remove(FloatingObject*);
     void addPlacedObject(FloatingObject*);
