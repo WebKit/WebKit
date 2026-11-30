@@ -227,13 +227,21 @@ class UtilsWgpu : angle::NonCopyable
                             angle::FormatID dstActualFormatID);
 
     // Blits depth, stencil or both by sampling them in draws. A null source view means that the
-    // aspect is not blitted. dst is a view of all the aspects of the destination.
+    // aspect is not blitted. dst is a view of all the aspects of the destination. A multisampled
+    // source resolves to its first sample.
     angle::Result blitDepthStencil(ContextWgpu *context,
                                    const BlitParams &params,
                                    const webgpu::TextureViewHandle &srcDepth,
                                    const webgpu::TextureViewHandle &srcStencil,
+                                   uint32_t srcSamples,
                                    const webgpu::TextureViewHandle &dst,
                                    angle::FormatID dstActualFormatID);
+
+    // Resolves the multisampled view src into the single-sampled view dst, of the same size and
+    // format, at the end of a render pass.
+    angle::Result resolveColor(ContextWgpu *context,
+                               const webgpu::TextureViewHandle &src,
+                               const webgpu::TextureViewHandle &dst);
 
     angle::Result clear(ContextWgpu *context, ClearParams params);
 

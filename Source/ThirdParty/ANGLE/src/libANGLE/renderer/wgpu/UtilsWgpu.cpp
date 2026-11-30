@@ -249,9 +249,18 @@ webgpu::ShaderModuleHandle UtilsWgpu::getBlitShaderModule(ContextWgpu *context, 
 
     if (key.op == WgpuPipelineOp::DepthBlit || key.op == WgpuPipelineOp::StencilBlit)
     {
-        ss << "@group(0) @binding(0)\n var t_source: "
-           << (key.op == WgpuPipelineOp::DepthBlit ? "texture_depth_2d" : "texture_2d<u32>")
-           << ";\n";
+        const bool srcIsMultisampled = key.srcSamples > 1;
+        if (key.op == WgpuPipelineOp::DepthBlit)
+        {
+            ss << "@group(0) @binding(0)\n var t_source: "
+               << (srcIsMultisampled ? "texture_depth_multisampled_2d" : "texture_depth_2d")
+               << ";\n";
+        }
+        else
+        {
+            ss << "@group(0) @binding(0)\n var t_source: "
+               << (srcIsMultisampled ? "texture_multisampled_2d<u32>" : "texture_2d<u32>") << ";\n";
+        }
         if (key.op == WgpuPipelineOp::DepthBlit)
         {
             ss << "@fragment\nfn " << kFragmentEntryPoint
@@ -290,7 +299,9 @@ webgpu::ShaderModuleHandle UtilsWgpu::getBlitShaderModule(ContextWgpu *context, 
     }
 
     const angle::Format &dstFormat = angle::Format::Get(key.dstActualFormatID);
-    ss << "@group(0) @binding(0)\n var t_source: texture_2d<"
+    const bool srcIsMultisampled   = key.srcSamples > 1;
+    ss << "@group(0) @binding(0)\n var t_source: "
+       << (srcIsMultisampled ? "texture_multisampled_2d<" : "texture_2d<")
        << GetWgslTextureComponentTypeFromGlComponent(key.srcComponentType) << ">;\n";
     ss << "@group(0) @binding(1)\n var t_sampler: sampler;\n";
 
@@ -301,7 +312,24 @@ webgpu::ShaderModuleHandle UtilsWgpu::getBlitShaderModule(ContextWgpu *context, 
     ss << "    let maxCoord = vec2<i32>(textureDimensions(t_source)) - vec2<i32>(1);\n";
     const bool srcIsInteger =
         key.srcComponentType == GL_INT || key.srcComponentType == GL_UNSIGNED_INT;
-    if (key.filter == GL_LINEAR && !srcIsInteger && !key.srcUnfilterable)
+    if (srcIsMultisampled)
+    {
+        // A resolve, whose source and destination rectangles have the same size, so that the
+        // filter doesn't apply and each destination texel reads the GL_NEAREST source texel.
+        // Float and normalized formats average the samples. Integer formats take the first
+        // sample, as the OpenGL ES 3.0 specification, section 4.3.3, requires, though ES 3.0 has
+        // no multisampled integer renderbuffers.
+        ss << "    let coord = nearestTexel(in, maxCoord);\n";
+        ss << "    var srcValue = textureLoad(t_source, coord, 0);\n";
+        if (!srcIsInteger)
+        {
+            ss << "    for (var i = 1; i < " << key.srcSamples << "; i++) {\n";
+            ss << "        srcValue += textureLoad(t_source, coord, i);\n";
+            ss << "    }\n";
+            ss << "    srcValue /= " << key.srcSamples << ".0;\n";
+        }
+    }
+    else if (key.filter == GL_LINEAR && !srcIsInteger && !key.srcUnfilterable)
     {
         ss << "    let texCoord = linearTexCoord(in, maxCoord);\n";
         ss << "    let size = vec2<f32>(textureDimensions(t_source));\n";
@@ -483,11 +511,15 @@ angle::Result UtilsWgpu::getBlitPipeline(ContextWgpu *context,
 
     WGPUBindGroupLayoutEntry bglEntries[2] = {WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT,
                                               WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT};
+    // Multisampled textures can't be filtered.
+    const bool srcIsMultisampled           = key.srcSamples > 1;
     bglEntries[0].binding                  = 0;
     bglEntries[0].visibility               = WGPUShaderStage_Fragment;
     bglEntries[0].texture.viewDimension    = WGPUTextureViewDimension_2D;
+    bglEntries[0].texture.multisampled     = srcIsMultisampled;
     bglEntries[0].texture.sampleType       = GetWgpuTextureSampleType(key.srcComponentType);
-    if (key.srcUnfilterable)
+    if (bglEntries[0].texture.sampleType == WGPUTextureSampleType_Float &&
+        (key.srcUnfilterable || srcIsMultisampled))
     {
         bglEntries[0].texture.sampleType = WGPUTextureSampleType_UnfilterableFloat;
     }
@@ -495,8 +527,7 @@ angle::Result UtilsWgpu::getBlitPipeline(ContextWgpu *context,
     bglEntries[1].binding      = 1;
     bglEntries[1].visibility   = WGPUShaderStage_Fragment;
     bglEntries[1].sampler.type = WGPUSamplerBindingType_Filtering;
-    if (key.srcComponentType == GL_INT || key.srcComponentType == GL_UNSIGNED_INT ||
-        key.srcUnfilterable)
+    if (bglEntries[0].texture.sampleType != WGPUTextureSampleType_Float)
     {
         bglEntries[1].sampler.type = WGPUSamplerBindingType_NonFiltering;
     }
@@ -854,7 +885,7 @@ angle::Result UtilsWgpu::blitColor(ContextWgpu *context,
     samplerDesc.addressModeV          = WGPUAddressMode_ClampToEdge;
     samplerDesc.addressModeW          = WGPUAddressMode_ClampToEdge;
     samplerDesc.maxAnisotropy         = 1;
-    if (params.filter == GL_LINEAR && !key.srcUnfilterable)
+    if (params.filter == GL_LINEAR && !key.srcUnfilterable && srcSamples <= 1)
     {
         samplerDesc.magFilter = WGPUFilterMode_Linear;
         samplerDesc.minFilter = WGPUFilterMode_Linear;
@@ -905,6 +936,7 @@ angle::Result UtilsWgpu::blitDepthStencil(ContextWgpu *context,
                                           const BlitParams &params,
                                           const webgpu::TextureViewHandle &srcDepth,
                                           const webgpu::TextureViewHandle &srcStencil,
+                                          uint32_t srcSamples,
                                           const webgpu::TextureViewHandle &dst,
                                           angle::FormatID dstActualFormatID)
 {
@@ -945,7 +977,7 @@ angle::Result UtilsWgpu::blitDepthStencil(ContextWgpu *context,
 
     BlitKey key           = {};
     key.dstActualFormatID = dstActualFormatID;
-    key.srcSamples        = 1;
+    key.srcSamples        = srcSamples;
     key.filter            = GL_NEAREST;
     if (srcDepth)
     {
@@ -988,6 +1020,26 @@ angle::Result UtilsWgpu::blitDepthStencil(ContextWgpu *context,
         commandBuffer.draw(4, 1, 0, 0);
     }
 
+    return context->endRenderPass(webgpu::RenderPassClosureReason::CopyImage);
+}
+
+angle::Result UtilsWgpu::resolveColor(ContextWgpu *context,
+                                      const webgpu::TextureViewHandle &src,
+                                      const webgpu::TextureViewHandle &dst)
+{
+    // The pass loads and stores the multisampled image, which keeps its contents, and writes the
+    // resolved samples into dst as it ends.
+    webgpu::PackedRenderPassDescriptor renderPassDesc;
+    webgpu::PackedRenderPassColorAttachment colorAttachment;
+    colorAttachment.view          = src;
+    colorAttachment.resolveTarget = dst;
+    colorAttachment.loadOp        = WGPULoadOp_Load;
+    colorAttachment.storeOp       = WGPUStoreOp_Store;
+    colorAttachment.depthSlice    = WGPU_DEPTH_SLICE_UNDEFINED;
+    renderPassDesc.colorAttachments.push_back(colorAttachment);
+
+    ANGLE_TRY(context->endRenderPass(webgpu::RenderPassClosureReason::CopyImage));
+    ANGLE_TRY(context->startRenderPass(renderPassDesc));
     return context->endRenderPass(webgpu::RenderPassClosureReason::CopyImage);
 }
 

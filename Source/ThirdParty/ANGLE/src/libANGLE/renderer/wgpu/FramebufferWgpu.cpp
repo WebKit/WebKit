@@ -131,6 +131,19 @@ bool IsBlitUnscaledAndUnflipped(const BlitGeometry &geometry, gl::Offset *srcOri
            getSourceOrigin(geometry.y, &srcOriginOut->y);
 }
 
+// Whether a blit that can be a copy, whose first destination texel reads source texel srcOrigin,
+// writes all of a destination subresource from all of a source subresource of the same size.
+bool IsBlitOfWholeSubresource(const BlitGeometry &geometry,
+                              const gl::Offset &srcOrigin,
+                              const WGPUExtent3D &srcLevelSize,
+                              const WGPUExtent3D &dstLevelSize)
+{
+    return srcOrigin.x == 0 && srcOrigin.y == 0 && srcLevelSize.width == dstLevelSize.width &&
+           srcLevelSize.height == dstLevelSize.height &&
+           geometry.dstScissor() == gl::Rectangle(0, 0, static_cast<int>(dstLevelSize.width),
+                                                  static_cast<int>(dstLevelSize.height));
+}
+
 // Only a flipped framebuffer, the default framebuffer, needs its size for the flip, and its
 // attachments have its size.
 void AssertFlippedLevelSize(const FramebufferWgpu *framebuffer,
@@ -1037,10 +1050,12 @@ angle::Result FramebufferWgpu::blitColorAttachment(const gl::Context *context,
     const bool srcHasAlpha    = angle::Format::Get(srcImage->getIntendedFormatID()).alphaBits != 0;
     const bool dstHasAlpha    = angle::Format::Get(dstImage->getIntendedFormatID()).alphaBits != 0;
     const bool dstStoresAlpha = angle::Format::Get(dstImage->getActualFormatID()).alphaBits != 0;
+    const bool canCopyTexels     = srcImage->getActualFormatID() == dstImage->getActualFormatID() &&
+                                   (!dstStoresAlpha || (srcHasAlpha && dstHasAlpha));
+    const bool srcIsMultisampled = srcImage->getSamples() > 1;
     gl::Offset srcOrigin;
-    if (srcImage->getActualFormatID() == dstImage->getActualFormatID() &&
-        (!dstStoresAlpha || (srcHasAlpha && dstHasAlpha)) && srcImage->getSamples() <= 1 &&
-        IsBlitUnscaledAndUnflipped(geometry, &srcOrigin))
+    const bool isUnscaledAndUnflipped = IsBlitUnscaledAndUnflipped(geometry, &srcOrigin);
+    if (canCopyTexels && !srcIsMultisampled && isUnscaledAndUnflipped)
     {
         return blitWithDirectCopy(contextWgpu, readRenderTarget, drawRenderTarget, geometry,
                                   srcOrigin, WGPUTextureAspect_All);
@@ -1070,6 +1085,18 @@ angle::Result FramebufferWgpu::blitColorAttachment(const gl::Context *context,
     ANGLE_TRY(srcImage->createTextureViewSingleLevel(
         readRenderTarget->getGlLevel(), readRenderTarget->getLayer(), srcView,
         WGPUTextureAspect_All, WGPUTextureFormat_Undefined));
+
+    // A render pass resolves a whole multisampled image into a whole 2D image of the same size and
+    // format, for the formats that WebGPU can resolve. Other resolves average the samples in a
+    // draw.
+    if (srcIsMultisampled && canCopyTexels && dstViewFormatID == dstImage->getActualFormatID() &&
+        webgpu::IsResolveSupported(srcImage->toWgpuTextureFormat()) &&
+        dstImage->getTextureDescriptor().dimension == WGPUTextureDimension_2D &&
+        isUnscaledAndUnflipped &&
+        IsBlitOfWholeSubresource(geometry, srcOrigin, srcLevelSize, dstLevelSize))
+    {
+        return contextWgpu->getUtils()->resolveColor(contextWgpu, srcView, dstView);
+    }
 
     return contextWgpu->getUtils()->blitColor(
         contextWgpu, params, srcView, srcImage->getSamples(), srcImage->getIntendedFormatID(),
@@ -1106,23 +1133,20 @@ angle::Result FramebufferWgpu::blitDepthStencilAttachment(const gl::Context *con
         srcImage->getSamples() <= 1 && wgpuFormat != WGPUTextureFormat_Depth24Plus &&
         wgpuFormat != WGPUTextureFormat_Depth24PlusStencil8 &&
         (blitDepth || format.depthBits == 0) && (blitStencil || format.stencilBits == 0) &&
-        IsBlitUnscaledAndUnflipped(geometry, &srcOrigin) && geometry.x.dstBegin == 0 &&
-        geometry.x.dstEnd == static_cast<int>(dstLevelSize.width) && geometry.y.dstBegin == 0 &&
-        geometry.y.dstEnd == static_cast<int>(dstLevelSize.height) && srcOrigin.x == 0 &&
-        srcOrigin.y == 0 && srcLevelSize.width == dstLevelSize.width &&
-        srcLevelSize.height == dstLevelSize.height)
+        IsBlitUnscaledAndUnflipped(geometry, &srcOrigin) &&
+        IsBlitOfWholeSubresource(geometry, srcOrigin, srcLevelSize, dstLevelSize))
     {
         return blitWithDirectCopy(contextWgpu, readRenderTarget, drawRenderTarget, geometry,
                                   srcOrigin, WGPUTextureAspect_All);
     }
 
-    // Not implemented: resolving multisampled depth and stencil, and blits within one image, which
-    // need a copy of the source, because a render pass can't sample its attachment.
+    // Not implemented: blits within one image, which need a copy of the source, because a render
+    // pass can't sample its attachment.
     const bool sameSubresource =
         srcImage == dstImage &&
         readRenderTarget->getLevelIndex() == drawRenderTarget->getLevelIndex() &&
         readRenderTarget->getLayer() == drawRenderTarget->getLayer();
-    if (srcImage->getSamples() > 1 || sameSubresource)
+    if (sameSubresource)
     {
         UNIMPLEMENTED();
         return angle::Result::Continue;
@@ -1151,9 +1175,12 @@ angle::Result FramebufferWgpu::blitDepthStencilAttachment(const gl::Context *con
     params.geometry = geometry;
     params.dstSize  = dstLevelSize;
     params.filter   = GL_NEAREST;
+    // Multisampled sources resolve to their first sample, which the OpenGL ES 3.0 specification,
+    // section 4.3.3, allows: depth resolves to a value between the minimum and maximum of the
+    // samples, and stencil to the value of one sample.
     return contextWgpu->getUtils()->blitDepthStencil(
-        contextWgpu, params, srcDepthView, srcStencilView, drawRenderTarget->getTextureView(),
-        dstImage->getActualFormatID());
+        contextWgpu, params, srcDepthView, srcStencilView, srcImage->getSamples(),
+        drawRenderTarget->getTextureView(), dstImage->getActualFormatID());
 }
 
 angle::Result FramebufferWgpu::blitWithDirectCopy(ContextWgpu *contextWgpu,

@@ -4232,6 +4232,150 @@ TEST_P(BlitFramebufferTestES31, MultisampleFlippedResolveWithBlitAndNonFlippedDr
     EXPECT_PIXEL_NEAR(kResolveFBOWidth - 1, kResolveFBOHeight - 1, 199, 40, 0, 255, 1.0);
 }
 
+// Test resolving cleared 4x renderbuffers with blits: color into a texture, as WebGL resolves its
+// antialiased drawing buffer, for the whole renderbuffer and for part of it, and depth and stencil
+// into renderbuffers, whose values the depth and stencil tests then check.
+TEST_P(BlitFramebufferTest, ResolveClearedRenderbuffers)
+{
+    constexpr GLsizei kSize = 16;
+
+    for (GLenum colorFormat : {GL_RGBA8, GL_RGB8})
+    {
+        for (bool partialResolve : {false, true})
+        {
+            SCOPED_TRACE(::testing::Message()
+                         << "color format 0x" << std::hex << colorFormat << std::dec
+                         << (partialResolve ? ", partial resolve" : ", whole resolve"));
+            // x0, y0, x1, y1.
+            const std::array<GLint, 4> area = partialResolve
+                                                  ? std::array<GLint, 4>{3, 2, 11, 13}
+                                                  : std::array<GLint, 4>{0, 0, kSize, kSize};
+
+            GLRenderbuffer color;
+            glBindRenderbuffer(GL_RENDERBUFFER, color);
+            glRenderbufferStorageMultisample(GL_RENDERBUFFER, 4, colorFormat, kSize, kSize);
+            GLFramebuffer multisampledFramebuffer;
+            glBindFramebuffer(GL_FRAMEBUFFER, multisampledFramebuffer);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
+            ASSERT_GLENUM_EQ(GL_FRAMEBUFFER_COMPLETE, glCheckFramebufferStatus(GL_FRAMEBUFFER));
+            glClearColor(1, 0, 1, 0.5f);
+            glClear(GL_COLOR_BUFFER_BIT);
+
+            const bool hasAlpha = colorFormat == GL_RGBA8;
+            GLTexture texture;
+            glBindTexture(GL_TEXTURE_2D, texture);
+            glTexImage2D(GL_TEXTURE_2D, 0, hasAlpha ? GL_RGBA : GL_RGB, kSize, kSize, 0,
+                         hasAlpha ? GL_RGBA : GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+            GLFramebuffer resolvedFramebuffer;
+            glBindFramebuffer(GL_FRAMEBUFFER, resolvedFramebuffer);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+            glClearColor(1, 1, 0, 1);
+            glClear(GL_COLOR_BUFFER_BIT);
+
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, multisampledFramebuffer);
+            glBlitFramebuffer(area[0], area[1], area[2], area[3], area[0], area[1], area[2],
+                              area[3], GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            ASSERT_GL_NO_ERROR();
+
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, resolvedFramebuffer);
+            const GLColor resolved(255, 0, 255, hasAlpha ? 128 : 255);
+            for (GLint y = 0; y < kSize; ++y)
+            {
+                for (GLint x = 0; x < kSize; ++x)
+                {
+                    const bool inside = x >= area[0] && x < area[2] && y >= area[1] && y < area[3];
+                    const GLColor expected = inside ? resolved : GLColor::yellow;
+                    EXPECT_PIXEL_COLOR_NEAR(x, y, expected, 1);
+                }
+            }
+        }
+    }
+
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::UniformColor());
+    glUseProgram(program);
+    const GLint colorLocation = glGetUniformLocation(program, essl1_shaders::ColorUniform());
+    ASSERT_NE(-1, colorLocation);
+
+    for (GLenum depthStencilFormat :
+         {GL_DEPTH24_STENCIL8, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT16, GL_DEPTH_COMPONENT32F,
+          GL_STENCIL_INDEX8})
+    {
+        SCOPED_TRACE(::testing::Message()
+                     << "depth/stencil format 0x" << std::hex << depthStencilFormat);
+        const bool hasDepth = depthStencilFormat != GL_STENCIL_INDEX8;
+        const bool hasStencil =
+            depthStencilFormat == GL_DEPTH24_STENCIL8 || depthStencilFormat == GL_STENCIL_INDEX8;
+        const GLbitfield mask =
+            (hasDepth ? GL_DEPTH_BUFFER_BIT : 0) | (hasStencil ? GL_STENCIL_BUFFER_BIT : 0);
+        const GLenum attachment = hasDepth && hasStencil ? GL_DEPTH_STENCIL_ATTACHMENT
+                                  : hasDepth             ? GL_DEPTH_ATTACHMENT
+                                                         : GL_STENCIL_ATTACHMENT;
+
+        std::array<GLRenderbuffer, 2> color;
+        std::array<GLRenderbuffer, 2> depthStencil;
+        std::array<GLFramebuffer, 2> framebuffers;
+        for (int i = 0; i < 2; ++i)
+        {
+            const GLsizei samples = i == 0 ? 4 : 0;
+            glBindRenderbuffer(GL_RENDERBUFFER, color[i]);
+            glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA8, kSize, kSize);
+            glBindRenderbuffer(GL_RENDERBUFFER, depthStencil[i]);
+            glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, depthStencilFormat, kSize,
+                                             kSize);
+            glBindFramebuffer(GL_FRAMEBUFFER, framebuffers[i]);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                                      color[i]);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, attachment, GL_RENDERBUFFER, depthStencil[i]);
+            ASSERT_GLENUM_EQ(GL_FRAMEBUFFER_COMPLETE, glCheckFramebufferStatus(GL_FRAMEBUFFER));
+            glClearColor(0, 0, 1, 1);
+            glClearDepthf(i == 0 ? 0.25f : 1.0f);
+            glClearStencil(i == 0 ? 3 : 0);
+            glClear(GL_COLOR_BUFFER_BIT | mask);
+        }
+
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffers[0]);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, framebuffers[1]);
+        glBlitFramebuffer(0, 0, kSize, kSize, 0, 0, kSize, kSize, mask, GL_NEAREST);
+        ASSERT_GL_NO_ERROR();
+
+        // Green passes the tests against depth 0.25 and stencil 3, and doesn't write depth. Red
+        // fails the depth test against depth 0.25, which it would pass against the cleared depth
+        // 1.0, then the stencil test.
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffers[1]);
+        glViewport(0, 0, kSize, kSize);
+        if (hasDepth)
+        {
+            glEnable(GL_DEPTH_TEST);
+            glDepthFunc(GL_LESS);
+        }
+        if (hasStencil)
+        {
+            glEnable(GL_STENCIL_TEST);
+            glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+        }
+        glStencilFunc(GL_EQUAL, 3, 0xFF);
+        glUniform4f(colorLocation, 0, 1, 0, 1);
+        glDepthMask(GL_FALSE);
+        drawQuad(program, essl1_shaders::PositionAttrib(), hasDepth ? -0.6f : 0.0f);
+        glDepthMask(GL_TRUE);
+        glUniform4f(colorLocation, 1, 0, 0, 1);
+        if (hasDepth)
+        {
+            drawQuad(program, essl1_shaders::PositionAttrib(), -0.4f);
+        }
+        if (hasStencil)
+        {
+            glStencilFunc(GL_EQUAL, 2, 0xFF);
+            drawQuad(program, essl1_shaders::PositionAttrib(), -0.9f);
+        }
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_STENCIL_TEST);
+        ASSERT_GL_NO_ERROR();
+
+        EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+    }
+}
+
 // Test resolving into smaller framebuffer.
 TEST_P(BlitFramebufferTest, ResolveIntoSmallerFramebuffer)
 {
