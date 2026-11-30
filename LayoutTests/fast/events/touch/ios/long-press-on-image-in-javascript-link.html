@@ -28,7 +28,7 @@ addEventListener("load", async () => {
     await UIHelper.waitForContextMenuToShow();
     testPassed("Presented context menu");
 
-    await UIHelper.activateAt(0, 0);
+    await UIHelper.dismissMenu();
     await UIHelper.waitForContextMenuToHide();
     testPassed("Dismissed context menu");
 

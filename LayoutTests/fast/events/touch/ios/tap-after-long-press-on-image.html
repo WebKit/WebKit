@@ -42,7 +42,7 @@
         await UIHelper.waitForContextMenuToShow();
         testPassed("Presented the context menu");
 
-        await UIHelper.tapAt(0, 0);
+        await UIHelper.dismissMenu();
         await UIHelper.waitForContextMenuToHide();
         testPassed("Dismissed the context menu");
 

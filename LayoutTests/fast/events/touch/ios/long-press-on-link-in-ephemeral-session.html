@@ -25,14 +25,14 @@ addEventListener("load", async () => {
     await UIHelper.waitForContextMenuToShow();
     contextMenuPreviewRectForAppStoreLink = await UIHelper.contextMenuPreviewRect();
     shouldBeLessThanOrEqual("contextMenuPreviewRectForAppStoreLink.height", "fullLinkPreviewHeightThreshold");
-    await UIHelper.activateAt(0, 0);
+    await UIHelper.dismissMenu();
     await UIHelper.waitForContextMenuToHide();
 
     await UIHelper.longPressElement(document.getElementById("regular-link"));
     await UIHelper.waitForContextMenuToShow();
     contextMenuPreviewRectForRegularLink = await UIHelper.contextMenuPreviewRect();
     shouldBeGreaterThanOrEqual("contextMenuPreviewRectForRegularLink.height", "fullLinkPreviewHeightThreshold");
-    await UIHelper.activateAt(0, 0);
+    await UIHelper.dismissMenu();
     await UIHelper.waitForContextMenuToHide();
 
     finishJSTest();
