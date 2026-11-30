@@ -871,6 +871,7 @@ list(APPEND TestWebKit_SOURCES
     Tests/WebKit/WKWebView/SiteIsolationUIDelegateTests.swift
     Tests/WebKit/WKWebView/SiteIsolationUserAgentTests.swift
     Tests/WebKit/WKWebView/SiteIsolationWebExtensionTests.swift
+    Tests/WebKit/WKWebView/StorageQuotaDelegateTests.swift
     Tests/WebKit/WKWebView/StoreBlobThenDelete.swift
     Tests/WebKit/WKWebView/TextExtractionTests.swift
     Tests/WebKit/WKWebView/TextFragments.swift

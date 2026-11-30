@@ -392,7 +392,6 @@ webkit.org/b/290797 [ mac debug ] TestWebKitAPI.WebKit.PreferenceChanges [ Skip 
 webkit.org/b/330968 [ ios ] TestWebKitAPI.WebKit.PrefetchDNSSkippedWhenProxyConfigured [ Failure ]
 webkit.org/b/280700 [ mac ] TestWebKitAPI.WebKit.ProcessSuspendMediaBuffering [ Skip ]
 rdar://136531022 TestWebKitAPI.WebKit.ProxyConfigurationAuthentication [ Skip ]
-rdar://151713831 [ mac debug ] TestWebKitAPI.WebKit.QuotaDelegate [ Skip ]
 rdar://136702089 [ mac ] TestWebKitAPI.WebKit.ShrinkToFit [ Skip ]
 rdar://170575820 [ mac Tahoe+ ] TestWebKitAPI.WebKit.WKNavigationResponseDownloadAttribute [ Skip ]
 webkit.org/b/167594 TestWebKitAPI.WebKit.WKWebProcessPlugInRangeHandle [ Skip ]

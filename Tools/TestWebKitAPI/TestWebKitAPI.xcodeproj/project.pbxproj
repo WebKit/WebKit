@@ -662,6 +662,7 @@
 				WebKit/WKWebView/SiteIsolationUIDelegateTests.swift,
 				WebKit/WKWebView/SiteIsolationUserAgentTests.swift,
 				WebKit/WKWebView/SiteIsolationWebExtensionTests.swift,
+				WebKit/WKWebView/StorageQuotaDelegateTests.swift,
 				WebKit/WKWebView/StoreBlobThenDelete.swift,
 				WebKit/WKWebView/TextExtractionTests.swift,
 				WebKit/WKWebView/TextFragments.swift,

@@ -40,7 +40,6 @@
 #import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/WKWebsiteDataStoreRef.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
-#import <wtf/BlockPtr.h>
 #import <wtf/HashMap.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/Vector.h>
@@ -50,55 +49,16 @@
 using namespace TestWebKitAPI;
 
 @interface QuotaDelegate : NSObject <WKUIDelegate>
--(bool)quotaDelegateCalled;
--(void)grantQuota;
--(void)denyQuota;
 @end
 
 static bool receivedQuotaDelegateCalled;
 
-@implementation QuotaDelegate {
-    bool _quotaDelegateCalled;
-    unsigned long long _currentQuota;
-    unsigned long long _expectedUsage;
-    BlockPtr<void(unsigned long long newQuota)> _decisionHandler;
-}
-
-- (instancetype)init
-{
-    if (!(self = [super init]))
-        return nil;
-
-    _quotaDelegateCalled = false;
-    _expectedUsage = 0;
-    _currentQuota = 0;
-    
-    return self;
-}
+@implementation QuotaDelegate
 
 - (void)_webView:(WKWebView *)webView decideDatabaseQuotaForSecurityOrigin:(WKSecurityOrigin *)securityOrigin currentQuota:(unsigned long long)currentQuota currentOriginUsage:(unsigned long long)currentOriginUsage currentDatabaseUsage:(unsigned long long)currentUsage expectedUsage:(unsigned long long)expectedUsage decisionHandler:(void (^)(unsigned long long newQuota))decisionHandler
 {
     receivedQuotaDelegateCalled = true;
-    _quotaDelegateCalled = true;
-    _currentQuota = currentQuota;
-    _expectedUsage = expectedUsage;
-    _decisionHandler = decisionHandler;
-}
-
--(bool)quotaDelegateCalled {
-    return _quotaDelegateCalled;
-}
-
--(void)grantQuota {
-    if (_quotaDelegateCalled)
-        _decisionHandler(_expectedUsage);
-    _quotaDelegateCalled = false;
-}
-
--(void)denyQuota {
-    if (_quotaDelegateCalled)
-        _decisionHandler(_currentQuota);
-    _quotaDelegateCalled = false;
+    decisionHandler(currentQuota);
 }
 
 @end
@@ -144,43 +104,6 @@ static bool storageQuotaReceivedMessage;
 
 @end
 
-static constexpr auto TestBytes = R"SWRESOURCE(
-<script>
-
-async function doTest()
-{
-    try {
-        const cache = await window.caches.open("mycache");
-        const promise = cache.put("http://example.org/test", new Response(new ArrayBuffer(1024 * 500)));
-        window.webkit.messageHandlers.qt.postMessage("start");
-        promise.then(() => {
-            window.webkit.messageHandlers.qt.postMessage("pass");
-        }, () => {
-            window.webkit.messageHandlers.qt.postMessage("fail");
-        });
-    } catch (e) {
-        window.webkit.messageHandlers.qt.postMessage("fail with exception " + e);
-    }
-}
-
-window.onload = () => {
-    if (document.visibilityState === 'visible')
-        doTest();
-    else {
-        document.addEventListener("visibilitychange", function() {
-            if (document.visibilityState === 'visible')
-                doTest();
-        });
-    }
-}
-
-function doTestAgain()
-{
-    doTest();
-}
-</script>
-)SWRESOURCE"_s;
-
 static constexpr auto TestUrlBytes = R"SWRESOURCE(
 <script>
 
@@ -210,32 +133,6 @@ function doTest(num)
 </script>
 )SWRESOURCE"_s;
 
-#if PLATFORM(MAC)
-static constexpr auto TestHiddenBytes = R"SWRESOURCE(
-<script>
-
-async function test()
-{
-    url = "http://example.org/test";
-    try {
-        const cache = await window.caches.open("mycache");
-        const promise = cache.put(url, new Response(new ArrayBuffer(1024 * 1024)));
-        promise.then(() => {
-            window.webkit.messageHandlers.qt.postMessage("put succeeded");
-        }, () => {
-            window.webkit.messageHandlers.qt.postMessage("put failed");
-        });
-    } catch (e) {
-        window.webkit.messageHandlers.qt.postMessage("fail with exception " + e);
-    }
-    setTimeout(() => window.webkit.messageHandlers.qt.postMessage("timed out"), 10000);
-}
-
-test();
-</script>
-)SWRESOURCE"_s;
-#endif
-
 static inline void setVisible(TestWKWebView *webView)
 {
 #if PLATFORM(MAC)
@@ -243,246 +140,6 @@ static inline void setVisible(TestWKWebView *webView)
 #else
     webView.window.hidden = NO;
 #endif
-}
-
-#if PLATFORM(MAC)
-TEST(WebKit, QuotaDelegateHidden)
-{
-    done = false;
-    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] init]);
-    [storeConfiguration setPerOriginStorageQuota:1024 * 400];
-    // Ensure quota is not calculated by ratio.
-    [storeConfiguration.get() setTotalQuotaRatio:nil];
-    [storeConfiguration.get() setOriginQuotaRatio:nil];
-    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
-    [dataStore removeDataOfTypes:[WKWebsiteDataStore allWebsiteDataTypes] modifiedSince:[NSDate distantPast] completionHandler:^() {
-        done = true;
-    }];
-    TestWebKitAPI::Util::run(&done);
-
-    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    [configuration setWebsiteDataStore:dataStore.get()];
-
-    RetainPtr messageHandler = adoptNS([[QuotaMessageHandler alloc] init]);
-    [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"qt"];
-
-    TestWebKitAPI::HTTPServer server({
-        { "/"_s, { TestHiddenBytes } },
-    });
-
-    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get() addToWindow:YES]);
-    RetainPtr delegate = adoptNS([[QuotaDelegate alloc] init]);
-    [webView setUIDelegate:delegate.get()];
-    setVisible(webView.get());
-
-    auto *hostWindow = [webView hostWindow];
-    [hostWindow miniaturize:hostWindow];
-
-    NSLog(@"QuotaDelegateHidden 1");
-
-    receivedQuotaDelegateCalled = false;
-    storageQuotaReceivedMessage = false;
-    [messageHandler setExpectedMessage: @"put failed"];
-    [webView loadRequest:server.request()];
-    Util::run(&storageQuotaReceivedMessage);
-
-    NSLog(@"QuotaDelegateHidden 2");
-
-    EXPECT_FALSE(receivedQuotaDelegateCalled);
-
-    [hostWindow deminiaturize:hostWindow];
-
-    receivedQuotaDelegateCalled = false;
-    storageQuotaReceivedMessage = false;
-    [messageHandler setExpectedMessage: @"put succeeded"];
-    [webView reload];
-    Util::run(&receivedQuotaDelegateCalled);
-
-    NSLog(@"QuotaDelegateHidden 3");
-
-    [delegate grantQuota];
-    Util::run(&storageQuotaReceivedMessage);
-
-    NSLog(@"QuotaDelegateHidden 4");
-}
-#endif
-
-// Fixme: rdar://151713831
-#if !defined(NDEBUG)
-TEST(WebKit, DISABLED_QuotaDelegate)
-#else
-TEST(WebKit, QuotaDelegate)
-#endif
-{
-    done = false;
-    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] init]);
-    [storeConfiguration setPerOriginStorageQuota:1024 * 400];
-    // Ensure quota is not calculated by ratio.
-    [storeConfiguration.get() setTotalQuotaRatio:nil];
-    [storeConfiguration.get() setOriginQuotaRatio:nil];
-    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
-    [dataStore removeDataOfTypes:[WKWebsiteDataStore allWebsiteDataTypes] modifiedSince:[NSDate distantPast] completionHandler:^() {
-        done = true;
-    }];
-    TestWebKitAPI::Util::run(&done);
-
-    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    [configuration setWebsiteDataStore:dataStore.get()];
-
-    RetainPtr messageHandler = adoptNS([[QuotaMessageHandler alloc] init]);
-    [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"qt"];
-
-    TestWebKitAPI::HTTPServer server({
-        { "/"_s, { TestBytes } },
-    });
-
-    RetainPtr webView1 = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get() addToWindow:YES]);
-    RetainPtr delegate1 = adoptNS([[QuotaDelegate alloc] init]);
-    [webView1 setUIDelegate:delegate1.get()];
-    setVisible(webView1.get());
-
-    receivedQuotaDelegateCalled = false;
-    [webView1 loadRequest:server.request()];
-    Util::run(&receivedQuotaDelegateCalled);
-
-    RetainPtr webView2 = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get() addToWindow:YES]);
-    RetainPtr delegate2 = adoptNS([[QuotaDelegate alloc] init]);
-    [webView2 setUIDelegate:delegate2.get()];
-    setVisible(webView2.get());
-
-    storageQuotaReceivedMessage = false;
-    [webView2 loadRequest:server.requestWithLocalhost()];
-    [messageHandler setExpectedMessage: @"start"];
-    Util::run(&storageQuotaReceivedMessage);
-
-    EXPECT_FALSE(delegate2.get().quotaDelegateCalled);
-    [delegate1 grantQuota];
-
-    [messageHandler setExpectedMessage: @"pass"];
-    storageQuotaReceivedMessage = false;
-    Util::run(&storageQuotaReceivedMessage);
-
-    while (!delegate2.get().quotaDelegateCalled)
-        TestWebKitAPI::Util::runFor(0.1_s);
-
-    [delegate2 denyQuota];
-
-    [messageHandler setExpectedMessage: @"fail"];
-    storageQuotaReceivedMessage = false;
-    Util::run(&storageQuotaReceivedMessage);
-
-    NSLog(@"QuotaDelegate 6");
-}
-
-TEST(WebKit, QuotaDelegateReload)
-{
-    done = false;
-    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] init]);
-    [storeConfiguration setPerOriginStorageQuota:1024 * 400];
-    // Ensure quota is not calculated by ratio.
-    [storeConfiguration.get() setTotalQuotaRatio:nil];
-    [storeConfiguration.get() setOriginQuotaRatio:nil];
-    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
-    [dataStore removeDataOfTypes:[WKWebsiteDataStore allWebsiteDataTypes] modifiedSince:[NSDate distantPast] completionHandler:^() {
-        done = true;
-    }];
-    TestWebKitAPI::Util::run(&done);
-    
-    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    [configuration setWebsiteDataStore:dataStore.get()];
-    
-    RetainPtr messageHandler = adoptNS([[QuotaMessageHandler alloc] init]);
-    [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"qt"];
-    
-    TestWebKitAPI::HTTPServer server({
-        { "/"_s, { TestBytes } },
-    });
-    
-    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get() addToWindow:YES]);
-    RetainPtr delegate = adoptNS([[QuotaDelegate alloc] init]);
-    [webView setUIDelegate:delegate.get()];
-    setVisible(webView.get());
-
-    [messageHandler setExpectedMessages: @[@"start", @"fail"]];
-    storageQuotaReceivedMessage = false;
-    receivedQuotaDelegateCalled = false;
-    [webView loadRequest:server.request()];
-    Util::run(&receivedQuotaDelegateCalled);
-
-    [delegate denyQuota];
-    Util::run(&storageQuotaReceivedMessage);
-
-    while (!receivedQuotaDelegateCalled)
-        TestWebKitAPI::Util::spinRunLoop();
-    
-    [messageHandler setExpectedMessages: @[@"start", @"pass"]];
-    storageQuotaReceivedMessage = false;
-    receivedQuotaDelegateCalled = false;
-    [webView reload];
-    Util::run(&receivedQuotaDelegateCalled);
-
-    [delegate grantQuota];
-    Util::run(&storageQuotaReceivedMessage);
-}
-
-TEST(WebKit, QuotaDelegateNavigateFragment)
-{
-    done = false;
-    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] init]);
-    [storeConfiguration setPerOriginStorageQuota:1024 * 400];
-    // Ensure quota is not calculated by ratio.
-    [storeConfiguration.get() setTotalQuotaRatio:nil];
-    [storeConfiguration.get() setOriginQuotaRatio:nil];
-    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
-    [dataStore removeDataOfTypes:[WKWebsiteDataStore allWebsiteDataTypes] modifiedSince:[NSDate distantPast] completionHandler:^() {
-        done = true;
-    }];
-    TestWebKitAPI::Util::run(&done);
-
-    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    [configuration setWebsiteDataStore:dataStore.get()];
-
-    RetainPtr messageHandler = adoptNS([[QuotaMessageHandler alloc] init]);
-    [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"qt"];
-
-    TestWebKitAPI::HTTPServer server({
-        { "/main.html"_s, { TestBytes } },
-    });
-
-    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get() addToWindow:YES]);
-    RetainPtr delegate = adoptNS([[QuotaDelegate alloc] init]);
-    [webView setUIDelegate:delegate.get()];
-    setVisible(webView.get());
-
-    [messageHandler setExpectedMessage: @"start"];
-    storageQuotaReceivedMessage = false;
-    receivedQuotaDelegateCalled = false;
-    [webView loadRequest:server.request("/main.html"_s)];
-    Util::run(&storageQuotaReceivedMessage);
-
-    while (!receivedQuotaDelegateCalled)
-        TestWebKitAPI::Util::spinRunLoop();
-
-    [messageHandler setExpectedMessage: @"fail"];
-    storageQuotaReceivedMessage = false;
-    [delegate denyQuota];
-    Util::run(&storageQuotaReceivedMessage);
-
-    receivedQuotaDelegateCalled = false;
-    [webView loadRequest:server.request("/main.html#fragment"_s)];
-    [webView _test_waitForDidSameDocumentNavigation];
-
-    [webView evaluateJavaScript:@"doTestAgain()" completionHandler:nil];
-
-    [messageHandler setExpectedMessage: @"start"];
-    storageQuotaReceivedMessage = false;
-    Util::run(&storageQuotaReceivedMessage);
-
-    [messageHandler setExpectedMessage: @"fail"];
-    storageQuotaReceivedMessage = false;
-    Util::run(&storageQuotaReceivedMessage);
-
-    EXPECT_FALSE(receivedQuotaDelegateCalled);
 }
 
 TEST(WebKit, DefaultQuota)

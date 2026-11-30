@@ -541,7 +541,6 @@ TestWebKitAPI.WebKit.PasteboardNotifications
 TestWebKitAPI.WebKit.PermissionDelegateParameters
 TestWebKitAPI.WebKit.PreferenceChanges
 TestWebKitAPI.WebKit.PreferenceObserverStartedOnActivation
-TestWebKitAPI.WebKit.QuotaDelegateHidden
 TestWebKitAPI.WebKit.RelaxThirdPartyCookieBlocking
 TestWebKitAPI.WebKit.ResponsivenessTimerCrash
 TestWebKitAPI.WebKit.RestoreLocalStorageFromEphemeralDataStoreThirdPartyIFrame
@@ -1128,7 +1127,6 @@ TestWebKitAPI._WKDownload.DownloadMonitorReturnToForeground
 [ mac ] TestWebKitAPI.WebKit.ManagedMSEMediaStreamingActivityClearedOnProcessCrash
 [ mac ] TestWebKitAPI.WebKit.ManagedMSEMediaStreamingActivityClearedOnProcessSuspend
 [ mac ] TestWebKitAPI.WebKit.OverrideAppleLanguagesPreferenceAffectsNavigatorLanguage
-[ mac ] TestWebKitAPI.WebKit.QuotaDelegate
 [ mac ] TestWebKitAPI.WebKit.RestoreLocalStorageFromEphemeralDataStore
 [ mac ] TestWebKitAPI.WebKit.RestoreSessionStorageFromEphemeralDataStore
 [ mac ] TestWebKitAPI.WebKit.WKNavigationResponseDownloadAttribute
