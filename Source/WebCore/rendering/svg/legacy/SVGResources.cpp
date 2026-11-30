@@ -32,6 +32,7 @@
 #include "LegacyRenderSVGRoot.h"
 #include "PathOperation.h"
 #include "RenderElementInlines.h"
+#include "SVGDocument.h"
 #include "SVGDocumentExtensions.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGFilterElement.h"

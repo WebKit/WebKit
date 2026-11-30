@@ -1864,7 +1864,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     loader/cache/CachedResourceRequest.h
     loader/cache/CachedSVGDocument.h
     loader/cache/CachedSVGDocumentClient.h
-    loader/cache/CachedSVGDocumentReference.h
     loader/cache/CachedStyleSheetClient.h
     loader/cache/KeepaliveRequestTracker.h
     loader/cache/MemoryCache.h

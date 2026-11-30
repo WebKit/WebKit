@@ -102,15 +102,6 @@ void FilterImage::load(CachedResourceLoader& cachedResourceLoader, const Resourc
     if (RefPtr image = m_image)
         image->load(cachedResourceLoader, options);
 
-    for (auto& value : m_filter) {
-        WTF::switchOn(value,
-            [&](FilterReference& filterReference) {
-                filterReference.loadExternalDocumentIfNeeded(cachedResourceLoader, options);
-            },
-            []<CSSValueID C, typename T>(FunctionNotation<C, T>&) { }
-        );
-    }
-
     updateIsClientOfInput();
 }
 

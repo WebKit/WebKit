@@ -43,6 +43,7 @@
 #include "SVGTextBoxPainter.h"
 #include "SVGTextFragment.h"
 #include "SVGTransformComputation.h"
+#include "Settings.h"
 #include "StyleFontSizeFunctions.h"
 #include "StyleResolver.h"
 #include "VisiblePosition.h"

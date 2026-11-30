@@ -32,8 +32,6 @@
 #include "RenderLayerFilters.h"
 
 #include "CSSFilterRenderer.h"
-#include "CachedSVGDocument.h"
-#include "CachedSVGDocumentReference.h"
 #include "ContainerNodeInlines.h"
 #include "GraphicsContextSwitcher.h"
 #include "LegacyRenderSVGResourceFilter.h"
@@ -41,6 +39,7 @@
 #include "RenderObjectInlines.h"
 #include "RenderSVGShape.h"
 #include "SVGTransformComputation.h"
+#include "Settings.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleTransformResolver.h"
 #include <wtf/NeverDestroyed.h>
@@ -80,19 +79,6 @@ bool RenderLayerFilters::hasSourceImage() const
     return m_targetSwitcher && m_targetSwitcher->hasSourceImage();
 }
 
-void RenderLayerFilters::notifyFinished(CachedResource&, const NetworkLoadMetrics&, LoadWillContinueInAnotherProcess)
-{
-    CheckedPtr layer = m_layer.get();
-    if (!layer)
-        return;
-
-    // FIXME: This really shouldn't have to invalidate layer composition,
-    // but tests like css3/filters/effect-reference-delete.html fail if that doesn't happen.
-    if (RefPtr enclosingElement = layer->enclosingElement())
-        enclosingElement->invalidateStyleAndLayerComposition();
-    layer->renderer().repaint();
-}
-
 void RenderLayerFilters::updateReferenceFilterClients(const Style::Filter& filter)
 {
     removeReferenceFilterClients();
@@ -100,25 +86,18 @@ void RenderLayerFilters::updateReferenceFilterClients(const Style::Filter& filte
     for (auto& value : filter) {
         WTF::switchOn(value,
             [&](const Style::FilterReference& filterReference) {
-                RefPtr documentReference = filterReference.cachedSVGDocumentReference;
-                if (RefPtr cachedSVGDocument = documentReference ? documentReference->document() : nullptr) {
-                    // Reference is external; wait for notifyFinished().
-                    cachedSVGDocument->addClient(*this);
-                    m_externalSVGReferences.append(cachedSVGDocument.releaseNonNull());
-                } else {
-                    // Reference is internal; add layer as a client so we can trigger filter repaint on SVG attribute change.
-                    CheckedPtr layer = m_layer.get();
-                    if (!layer)
-                        return;
-                    RefPtr filterElement = protect(layer->renderer().document())->getElementById(filterReference.cachedFragment);
-                    if (!filterElement)
-                        return;
-                    CheckedPtr renderer = dynamicDowncast<LegacyRenderSVGResourceFilter>(filterElement->renderer());
-                    if (!renderer)
-                        return;
-                    renderer->addClientRenderLayer(*layer);
-                    m_internalSVGReferences.append(filterElement.releaseNonNull());
-                }
+                // Add layer as a client so we can trigger filter repaint on SVG attribute change.
+                CheckedPtr layer = m_layer.get();
+                if (!layer)
+                    return;
+                RefPtr filterElement = protect(layer->renderer().document())->getElementById(filterReference.cachedFragment);
+                if (!filterElement)
+                    return;
+                CheckedPtr renderer = dynamicDowncast<LegacyRenderSVGResourceFilter>(filterElement->renderer());
+                if (!renderer)
+                    return;
+                renderer->addClientRenderLayer(*layer);
+                m_internalSVGReferences.append(filterElement.releaseNonNull());
             },
             []<CSSValueID C, typename T>(const FunctionNotation<C, T>&) { }
         );
@@ -127,11 +106,6 @@ void RenderLayerFilters::updateReferenceFilterClients(const Style::Filter& filte
 
 void RenderLayerFilters::removeReferenceFilterClients()
 {
-    for (auto& resourceHandle : m_externalSVGReferences)
-        protect(resourceHandle)->removeClient(*this);
-
-    m_externalSVGReferences.clear();
-
     if (CheckedPtr layer = m_layer.get()) {
         for (auto& filterElement : m_internalSVGReferences) {
             if (CheckedPtr renderer = filterElement->renderer())

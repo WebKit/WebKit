@@ -32,6 +32,7 @@
 #include "PseudoClassChangeInvalidation.h"
 #include "RenderProgress.h"
 #include "ScriptDisallowedScope.h"
+#include "Settings.h"
 #include "ShadowRoot.h"
 #include "StyleAppearance.h"
 #include "StyleComputedStyle+GettersInlines.h"

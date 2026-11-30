@@ -42,6 +42,7 @@
 #include "RenderElementInlines.h"
 #include "RenderObjectInlines.h"
 #include "SVGElement.h"
+#include "Settings.h"
 #include "ShorthandSerializer.h"
 #include "StyleAppleColorFilter.h"
 #include "StyleComputedStyle+GettersInlines.h"

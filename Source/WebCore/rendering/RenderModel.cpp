@@ -39,6 +39,7 @@
 #include "RenderLayerBacking.h"
 #include "RenderObjectNode.h"
 #include "RenderTheme.h"
+#include "Settings.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleDifference.h"
 #include <wtf/TZoneMallocInlines.h>

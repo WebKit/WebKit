@@ -60,6 +60,7 @@
 #include "RenderSVGModelObject.h"
 #include "SVGElement.h"
 #include "SVGLengthContext.h"
+#include "Settings.h"
 #include "StyleCalcSizeValue+Serialization.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+InitialInlines.h"

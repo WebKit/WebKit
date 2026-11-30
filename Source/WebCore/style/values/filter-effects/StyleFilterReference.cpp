@@ -26,22 +26,9 @@
 #include "StyleFilterReference.h"
 
 #include "CSSFilterReference.h"
-#include "CachedResourceLoader.h"
-#include "Document.h"
-#include "SVGURIReference.h"
 #include "StyleBuilderState.h"
 
 namespace WebCore::Style {
-
-void FilterReference::loadExternalDocumentIfNeeded(CachedResourceLoader& cachedResourceLoader, const ResourceLoaderOptions& options)
-{
-    if (cachedSVGDocumentReference)
-        return;
-    if (!SVGURIReference::isExternalURIReference(url.resolved.string(), *protect(cachedResourceLoader.document())))
-        return;
-    lazyInitialize(cachedSVGDocumentReference, CachedSVGDocumentReference::create(url));
-    protect(cachedSVGDocumentReference)->load(protect(cachedResourceLoader), options);
-}
 
 // MARK: - Conversion
 
@@ -57,8 +44,7 @@ auto ToStyle<CSS::FilterReference>::operator()(const CSS::FilterReference& value
 
     return {
         .url = WTF::move(url),
-        .cachedFragment = WTF::move(fragment),
-        .cachedSVGDocumentReference = nullptr
+        .cachedFragment = WTF::move(fragment)
     };
 }
 

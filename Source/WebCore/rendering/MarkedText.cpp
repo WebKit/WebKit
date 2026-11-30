@@ -36,6 +36,7 @@
 #include "RenderObjectInlines.h"
 #include "RenderText.h"
 #include "RenderedDocumentMarker.h"
+#include "Settings.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "TextBoxSelectableRange.h"
 #include <algorithm>
