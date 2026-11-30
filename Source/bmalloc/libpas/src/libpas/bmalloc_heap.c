@@ -32,7 +32,7 @@
 #if PAS_ENABLE_BMALLOC
 
 #include "bmalloc_heap_inlines.h"
-#include "bmalloc_prefault_supply.h"
+#include "pas_prefault_supply.h"
 
 PAS_BEGIN_EXTERN_C;
 
@@ -86,7 +86,7 @@ void* bmalloc_try_allocate_auxiliary_with_background_prefault(pas_primitive_heap
     void* result;
 
     result = bmalloc_try_allocate_auxiliary_inline(heap_ref, size);
-    bmalloc_prefault_supply_request_fault_in(result, size);
+    pas_prefault_supply_request_fault_in(result, size);
     return result;
 }
 

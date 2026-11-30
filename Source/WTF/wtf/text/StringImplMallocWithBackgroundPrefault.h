@@ -31,7 +31,7 @@
 namespace WTF {
 
 // For a buffer that is written from start to end and then adopted by a StringImpl. A helper thread
-// faults a large one in ahead of the writes; see bmalloc_prefault_supply.h.
+// faults a large one in ahead of the writes; see pas_prefault_supply.h.
 #if ENABLE(MALLOC_HEAP_BREAKDOWN)
 using StringImplMallocWithBackgroundPrefault = StringImplMalloc;
 #else

@@ -395,10 +395,16 @@
 #endif
 #endif
 
+#if defined(USE_64KB_PAGE_BLOCK) && USE_64KB_PAGE_BLOCK
+#define BUSE_64KB_PAGE_BLOCK 1
+#else
+#define BUSE_64KB_PAGE_BLOCK 0
+#endif
+
 /* BENABLE(LIBPAS) builds libpas, whose JIT heap backs JSC's ExecutableAllocator. It does not mean bmalloc
    itself is libpas; that is BUSE(LIBPAS). */
 #if !defined(BENABLE_LIBPAS)
-#if BCPU(ADDRESS64) && (BCPU(X86_64) || BCPU(ARM64))
+#if BCPU(ADDRESS64) && !BUSE(64KB_PAGE_BLOCK) && (BCPU(X86_64) || BCPU(ARM64))
 #define BENABLE_LIBPAS 1
 #ifndef PAS_BMALLOC
 #define PAS_BMALLOC 1

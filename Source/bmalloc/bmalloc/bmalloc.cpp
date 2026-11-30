@@ -32,10 +32,10 @@
 
 #if BENABLE(LIBPAS)
 #include "bmalloc_heap_config.h"
-#include "bmalloc_prefault_supply.h"
 #include "tagged_bmalloc_heap_utils.h"
 #include "pas_page_sharing_pool.h"
 #include "pas_platform.h"
+#include "pas_prefault_supply.h"
 #include "pas_probabilistic_guard_malloc_allocator.h"
 #include "pas_scavenger.h"
 #include "pas_thread_local_cache.h"
@@ -70,7 +70,7 @@ void* tryMallocWithBackgroundPrefault(size_t size, CompactAllocationMode mode)
 {
     void* result = tryMalloc(size, mode);
 #if BUSE(LIBPAS)
-    bmalloc_prefault_supply_request_fault_in(result, size);
+    pas_prefault_supply_request_fault_in(result, size);
 #endif
     return result;
 }
@@ -79,7 +79,7 @@ void* mallocWithBackgroundPrefault(size_t size, CompactAllocationMode mode)
 {
     void* result = malloc(size, mode);
 #if BUSE(LIBPAS)
-    bmalloc_prefault_supply_request_fault_in(result, size);
+    pas_prefault_supply_request_fault_in(result, size);
 #endif
     return result;
 }
