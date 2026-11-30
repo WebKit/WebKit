@@ -152,8 +152,6 @@ TestWebKitAPI.GetDisplayMediaTest.Constraints
 TestWebKitAPI.GetDisplayMediaTest.PromptOnceAfterDenial
 TestWebKitAPI.GetDisplayMediaTest.SystemCanPrompt
 TestWebKitAPI.GetDisplayMediaTestWithMediaCaptureDelegate.BasicPrompt
-TestWebKitAPI.HSTS.Basic
-TestWebKitAPI.HSTS.CrossOriginRedirect
 TestWebKitAPI.ImageAnalysisTests.RemoveBackgroundItemInServicesMenu
 TestWebKitAPI.ImageAnalysisTests.ServicesMenuImageForSVGWithoutNaturalSize
 TestWebKitAPI.ImageServicesMenuTests/sharingAttributedStringReplacesSelection()
@@ -721,7 +719,7 @@ TestWebKitAPI._WKDownload.DownloadMonitorReturnToForeground
 [ mac ] TestWebKitAPI.FullscreenVideoTextRecognition.NoOverlayInstalledAfterSeekAndExitingFullscreenViaEscape
 [ mac ] TestWebKitAPI.FullscreenVideoTextRecognition.TogglePlaybackInElementFullscreen
 [ mac ] TestWebKitAPI.GPUProcess.CrashWhilePlayingVideo
-[ mac ] TestWebKitAPI.HSTS.Preconnect
+[ mac ] TestWebKitAPI.HSTSTests/preconnect()
 [ mac ] TestWebKitAPI.IsolatedSiteStore.PersistsAcrossSessions
 [ mac ] TestWebKitAPI.MessagePortSecurity.LocalMessagePortCanBeTransferredAfterItsPartnerClosedAndNetworkProcessRestart
 [ mac ] TestWebKitAPI.MessagePortSecurity.LocalMessagePortsCanBeTransferredAfterNetworkProcessRestart
