@@ -1,18 +1,18 @@
 
-FAIL 'vertical-align' does not support 'baseline' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object CSSKeywordValue]"
-FAIL 'vertical-align' does not support 'sub' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object CSSKeywordValue]"
-FAIL 'vertical-align' does not support 'super' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object CSSKeywordValue]"
-FAIL 'vertical-align' does not support 'text-top' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object CSSKeywordValue]"
-FAIL 'vertical-align' does not support 'text-bottom' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object CSSKeywordValue]"
-FAIL 'vertical-align' does not support 'middle' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object CSSKeywordValue]"
-FAIL 'vertical-align' does not support 'top' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object CSSKeywordValue]"
-FAIL 'vertical-align' does not support 'bottom' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object CSSKeywordValue]"
-FAIL 'vertical-align' does not support '0px' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object CSSUnitValue]"
-FAIL 'vertical-align' does not support '-3.14em' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object CSSUnitValue]"
-FAIL 'vertical-align' does not support '3.14cm' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object CSSUnitValue]"
-FAIL 'vertical-align' does not support 'calc(0px + 0em)' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object CSSMathSum]"
-FAIL 'vertical-align' does not support '0%' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object CSSUnitValue]"
-FAIL 'vertical-align' does not support '-3.14%' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object CSSUnitValue]"
-FAIL 'vertical-align' does not support '3.14%' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object CSSUnitValue]"
-FAIL 'vertical-align' does not support 'calc(0% + 0%)' assert_class_string: Unsupported value must be a CSSStyleValue and not one of its subclasses expected "[object CSSStyleValue]" but got "[object CSSUnitValue]"
+PASS 'vertical-align' does not support 'baseline'
+PASS 'vertical-align' does not support 'sub'
+PASS 'vertical-align' does not support 'super'
+PASS 'vertical-align' does not support 'text-top'
+PASS 'vertical-align' does not support 'text-bottom'
+PASS 'vertical-align' does not support 'middle'
+PASS 'vertical-align' does not support 'top'
+PASS 'vertical-align' does not support 'bottom'
+PASS 'vertical-align' does not support '0px'
+PASS 'vertical-align' does not support '-3.14em'
+PASS 'vertical-align' does not support '3.14cm'
+PASS 'vertical-align' does not support 'calc(0px + 0em)'
+PASS 'vertical-align' does not support '0%'
+PASS 'vertical-align' does not support '-3.14%'
+PASS 'vertical-align' does not support '3.14%'
+PASS 'vertical-align' does not support 'calc(0% + 0%)'
 

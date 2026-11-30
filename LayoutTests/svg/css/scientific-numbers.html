@@ -26,9 +26,9 @@ text.setAttribute("y", "100px");
 rootSVGElement.appendChild(text);
 
 function test(valueString, expectedValue, tolerance) {
-	// Reset baseline-shift to baseline.
+	// Reset baseline-shift to the legacy SVG baseline keyword, which computes to 0.
 	text.setAttribute("baseline-shift", "baseline");
-	shouldBeEqualToString("getComputedStyle(text).baselineShift", "baseline");
+	shouldBeEqualToString("getComputedStyle(text).baselineShift", "0px");
 
 	// Run test
 	text.setAttribute("baseline-shift", valueString);
@@ -101,15 +101,15 @@ test("5e1      ", "50px");
 
 debug("");
 debug("Test behavior on overflow");
-test("2E+500", "baseline");
-test("-2E+500", "baseline");
+test("2E+500", "0px");
+test("-2E+500", "0px");
 
 debug("");
 debug("Invalid values");
-test("50e0.0", "baseline");
-test("50 e0", "baseline");
-test("50e 0", "baseline");
-test("50.e0", "baseline");
+test("50e0.0", "0px");
+test("50 e0", "0px");
+test("50e 0", "0px");
+test("50.e0", "0px");
 
 var successfullyParsed = true;
 
