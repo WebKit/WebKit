@@ -876,6 +876,10 @@ if (SWIFT_REQUIRED AND APPLE)
         "-Xcc -I${bmalloc_FRAMEWORK_HEADERS_DIR}"
         "-Xcc -I${CMAKE_BINARY_DIR}"
     )
+
+    # Work around rdar://193908091 by unsetting the module link name, since WTF
+    # is an object library and produces nothing to link against.
+    webkit_target_add_swift_options(WTF "-module-link-name ''")
 endif ()
 
 if (NOT MSVC)
