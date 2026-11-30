@@ -876,14 +876,6 @@ void RenderImage::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
     }
 }
 
-void RenderImage::paint(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
-{
-    RenderReplaced::paint(paintInfo, paintOffset);
-
-    if (paintInfo.phase == PaintPhase::Outline)
-        paintAreaElementFocusRing(paintInfo, paintOffset);
-}
-
 void RenderImage::paintAreaElementFocusRing(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     RefPtr areaElement = dynamicDowncast<HTMLAreaElement>(document().focusedElement());

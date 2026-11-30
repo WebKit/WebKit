@@ -56,9 +56,14 @@ private:
     WEBCORE_EXPORT static bool s_haveScheduledWidgetToMove;
 };
 
+namespace Paint {
+class ReplacedPainter;
+}
+
 class RenderWidget : public RenderReplaced, private OverlapTestRequestClient, public RefCounted<RenderWidget> {
     WTF_MAKE_TZONE_ALLOCATED(RenderWidget);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderWidget);
+    friend class Paint::ReplacedPainter;
 public:
     virtual ~RenderWidget();
 
@@ -86,7 +91,6 @@ protected:
     void willBeDestroyed() override;
     void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
     void layout() override;
-    void paint(PaintInfo&, const LayoutPoint&) override;
     bool nodeAtPoint(const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction) override;
     bool requiresLayer() const override;
 

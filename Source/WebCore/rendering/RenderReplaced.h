@@ -27,9 +27,14 @@ namespace WebCore {
 
 struct NaturalDimensions;
 
+namespace Paint {
+class ReplacedPainter;
+}
+
 class RenderReplaced : public RenderBox {
     WTF_MAKE_TZONE_ALLOCATED(RenderReplaced);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderReplaced);
+    friend class Paint::ReplacedPainter;
 public:
     virtual ~RenderReplaced();
 
@@ -109,7 +114,6 @@ protected:
     virtual bool hasRelativeIntrinsicLogicalWidth() const { return false; }
 
     void paint(PaintInfo&, const LayoutPoint&) override;
-    bool shouldPaint(PaintInfo&, const LayoutPoint&);
     NODELETE LayoutRect localSelectionRect(bool checkWhetherSelected = true) const; // This is in local coordinates, but it's a physical rect (so the top left corner is physical top left).
 
     virtual void layoutShadowContent(const LayoutSize&);

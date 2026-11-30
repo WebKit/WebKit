@@ -223,24 +223,6 @@ void RenderEmbeddedObject::setUnavailablePluginIndicatorIsPressed(bool pressed)
     repaint();
 }
 
-void RenderEmbeddedObject::paint(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
-{
-    // The relevant repainted object heuristic is not tuned for plugin documents.
-    bool countsTowardsRelevantObjects = !document().isPluginDocument() && paintInfo.phase == PaintPhase::Foreground;
-
-    if (isPluginUnavailable()) {
-        if (countsTowardsRelevantObjects)
-            protect(page())->addRelevantUnpaintedObject(*this, visualOverflowRect());
-        RenderReplaced::paint(paintInfo, paintOffset);
-        return;
-    }
-
-    if (countsTowardsRelevantObjects)
-        protect(page())->addRelevantRepaintedObject(*this, visualOverflowRect());
-
-    RenderWidget::paint(paintInfo, paintOffset);
-}
-
 static void drawReplacementArrow(GraphicsContext& context, const FloatRect& insideRect)
 {
     GraphicsContextStateSaver stateSaver(context);

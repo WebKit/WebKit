@@ -517,7 +517,6 @@ rendering/RenderLayerScrollableArea.cpp
 rendering/RenderLayoutState.cpp
 rendering/RenderListItem.cpp
 rendering/RenderObject.cpp
-rendering/RenderReplaced.cpp
 rendering/RenderTable.cpp
 rendering/RenderTableSection.cpp
 rendering/RenderTableSection.h

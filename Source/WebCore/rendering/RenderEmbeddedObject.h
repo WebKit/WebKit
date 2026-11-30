@@ -41,9 +41,14 @@ enum class PluginUnavailabilityReason : uint8_t {
 
 // Renderer for embeds and objects, often, but not always, rendered via plug-ins.
 // For example, <embed src="foo.html"> does not invoke a plug-in.
+namespace Paint {
+class ReplacedPainter;
+}
+
 class RenderEmbeddedObject final : public RenderWidget {
     WTF_MAKE_TZONE_ALLOCATED(RenderEmbeddedObject);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderEmbeddedObject);
+    friend class Paint::ReplacedPainter;
 public:
     RenderEmbeddedObject(HTMLFrameOwnerElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderEmbeddedObject();
@@ -69,7 +74,6 @@ public:
 
 private:
     void paintReplaced(PaintInfo&, const LayoutPoint&) final;
-    void paint(PaintInfo&, const LayoutPoint&) final;
 
     CursorDirective getCursor(const LayoutPoint&, Cursor&) const final;
 
