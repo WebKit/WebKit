@@ -354,7 +354,11 @@
 
     "imported/selenium/py/test/selenium/webdriver/common/bidi_storage_tests.py": {
         "subtests": {
-            "test_storage_initialized": { "expected": { "all": { "status": ["PASS"]}}}
+            "test_storage_initialized": { "expected": { "all": { "status": ["PASS"]}}},
+            "test_get_cookie_by_name": { "expected": { "all": { "status": ["PASS"]}}},
+            "test_get_all_cookies": { "expected": { "all": { "status": ["PASS"]}}},
+            "test_delete_all_cookies": { "expected": { "all": { "status": ["PASS"]}}},
+            "test_delete_cookie_with_name": { "expected": { "all": { "status": ["PASS"]}}}
         },
         "expected": {"all": {"status": ["FAIL"], "note": ["webkit.org/b/296240", "webkit.org/b/296255"]}}
     },
@@ -5238,38 +5242,27 @@
         }
     },
     "imported/w3c/webdriver/tests/bidi/storage/delete_cookies/filter.py": {
-        "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288112"}}
-    },
-    "imported/w3c/webdriver/tests/bidi/storage/delete_cookies/invalid.py": {
         "subtests": {
-            "test_params_filter_invalid_type[False]": {
-                "expected": { "all": { "status": ["PASS"]}}
+            "test_filter_domain": {
+                "expected": { "glib": { "status": ["FAIL"], "bug": "webkit.org/b/288112"}}
             },
-            "test_params_filter_invalid_type[42]": {
-                "expected": { "all": { "status": ["PASS"]}}
+            "test_filter_same_site[none-default]": {
+                "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288112"}}
             },
-            "test_params_filter_invalid_type[foo]": {
-                "expected": { "all": { "status": ["PASS"]}}
+            "test_filter_http_only[True-False]": {
+                "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288112"}}
             },
-            "test_params_filter_invalid_type[value3]": {
-                "expected": { "all": { "status": ["PASS"]}}
-            },
-            "test_params_partition_invalid_type[False]": {
-                "expected": { "all": { "status": ["PASS"]}}
-            },
-            "test_params_partition_invalid_type[42]": {
-                "expected": { "all": { "status": ["PASS"]}}
-            },
-            "test_params_partition_invalid_type[foo]": {
-                "expected": { "all": { "status": ["PASS"]}}
-            },
-            "test_params_partition_invalid_type[value3]": {
+            "test_filter_http_only[False-True]": {
+                "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288112"}}
+            }
+        }
+    },
+    "imported/w3c/webdriver/tests/bidi/storage/delete_cookies/partition.py": {
+        "subtests": {
+            "test_partition_context[with document cookie]": {
                 "expected": { "all": { "status": ["PASS"]}}
             }
         },
-        "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288112"}}
-    },
-    "imported/w3c/webdriver/tests/bidi/storage/delete_cookies/partition.py": {
         "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288112"}}
     },
     "imported/w3c/webdriver/tests/bidi/storage/set_cookie/cookie_domain.py": {
@@ -5324,6 +5317,60 @@
             },
             "test_partition_invalid_type[partition5]": {
                 "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_partition_invalid_type[partition3]": {
+                "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_partition_invalid_type[partition4]": {
+                "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_partition_context_invalid_type[None]": {
+                "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_partition_context_invalid_type[42]": {
+                "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_partition_context_invalid_type[False]": {
+                "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_partition_context_invalid_type[browsing_context3]": {
+                "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_partition_context_invalid_type[browsing_context4]": {
+                "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_partition_context_unknown": {
+                "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_partition_storage_key_source_origin_invalid_type[42]": {
+                "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_partition_storage_key_source_origin_invalid_type[False]": {
+                "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_partition_storage_key_source_origin_invalid_type[source_origin2]": {
+                "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_partition_storage_key_source_origin_invalid_type[source_origin3]": {
+                "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_partition_storage_key_user_context_invalid_type[42]": {
+                "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_partition_storage_key_user_context_invalid_type[False]": {
+                "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_partition_storage_key_user_context_invalid_type[user_context2]": {
+                "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_partition_storage_key_user_context_invalid_type[user_context3]": {
+                "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_partition_storage_key_user_context_invalid_value": {
+                "expected": { "all": { "status": ["PASS"]}}
+            },
+            "test_cookie_value_invalid_type[SOME_STRING_VALUE]": {
+                "expected": { "glib": { "status": ["TIMEOUT"], "bug": "webkit.org/b/288110"}}
             }
         },
         "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288111"}}
