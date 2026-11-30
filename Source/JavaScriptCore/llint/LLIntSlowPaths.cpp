@@ -377,8 +377,10 @@ static inline bool shouldJIT(CodeBlock* codeBlock)
     return Options::useBaselineJIT();
 }
 
+enum class CountedAt : bool { CallOrReturn, LoopBackEdge };
+
 // Returns true if we should try to OSR.
-static inline bool jitCompileAndSetHeuristics(VM& vm, CodeBlock* codeBlock)
+static inline bool jitCompileAndSetHeuristics(VM& vm, CodeBlock* codeBlock, CountedAt countedAt)
 {
     DeferGCForAWhile deferGC(vm); // My callers don't set top callframe, so we don't want to GC here at all.
     ASSERT(Options::useJIT());
@@ -400,6 +402,19 @@ static inline bool jitCompileAndSetHeuristics(VM& vm, CodeBlock* codeBlock)
         CODEBLOCK_LOG_EVENT(codeBlock, "delayJITCompile", ("threshold not reached, counter = ", codeBlock->llintExecuteCounter()));
         dataLogLnIf(Options::verboseOSR(), "    JIT threshold should be lifted.");
         return false;
+    }
+
+    if (countedAt == CountedAt::CallOrReturn && codeBlock->bytecodeCost() >= Options::minimumBytecodeCostToScaleBaselineThresholdForCalls()) {
+        // The counter crossed the threshold at a function entry or return, which for a huge function usually means it runs
+        // straight through once per call. Its Baseline code is slow to compile and slow on its first runs, so it only pays off
+        // after many more calls than a small function needs. A loop back edge reaching the threshold still compiles right away.
+        JITWorklist* worklist = JITWorklist::existingGlobalWorklistOrNull();
+        bool isQueued = worklist && worklist->compilationState(vm, JITCompilationKey(codeBlock->unlinkedCodeBlock(), JITCompilationMode::Baseline)) != JITWorklist::NotKnown;
+        double threshold = codeBlock->unlinkedCodeBlock()->thresholdForJIT(Options::thresholdForJITAfterWarmUp()) * codeBlock->optimizationThresholdScalingFactor();
+        if (!isQueued && codeBlock->llintExecuteCounter().count() < threshold) {
+            dataLogLnIf(Options::verboseOSR(), "    Delaying JIT of a large code block that reached the threshold at a call or return.");
+            return false;
+        }
     }
 
     // Must precede the worklist query so that a plan becoming ready afterwards can still force the slow path. finalize() overrides it.
@@ -440,7 +455,7 @@ static UGPRPair entryOSR(CodeBlock* codeBlock, const char *name, EntryKind kind)
         LLINT_RETURN_TWO(nullptr, nullptr);
     }
     VM& vm = codeBlock->vm();
-    if (!jitCompileAndSetHeuristics(vm, codeBlock))
+    if (!jitCompileAndSetHeuristics(vm, codeBlock, CountedAt::CallOrReturn))
         LLINT_RETURN_TWO(nullptr, nullptr);
     
     CODEBLOCK_LOG_EVENT(codeBlock, "OSR entry", ("in prologue"));
@@ -511,7 +526,7 @@ LLINT_SLOW_PATH_DECL(loop_osr)
         LLINT_RETURN_TWO(nullptr, nullptr);
     }
 
-    if (!jitCompileAndSetHeuristics(vm, codeBlock))
+    if (!jitCompileAndSetHeuristics(vm, codeBlock, CountedAt::LoopBackEdge))
         LLINT_RETURN_TWO(nullptr, nullptr);
 
     auto loopOSREntryBytecodeIndex = BytecodeIndex(codeBlock->bytecodeOffset(pc));
@@ -546,7 +561,7 @@ LLINT_SLOW_PATH_DECL(replace)
         codeBlock->llintExecuteCounter());
     
     if (shouldJIT(codeBlock))
-        jitCompileAndSetHeuristics(vm, codeBlock);
+        jitCompileAndSetHeuristics(vm, codeBlock, CountedAt::CallOrReturn);
     else
         codeBlock->dontJITAnytimeSoon();
     LLINT_END_IMPL();
