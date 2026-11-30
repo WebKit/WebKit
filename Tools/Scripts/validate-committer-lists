@@ -356,7 +356,7 @@ def dump_mailmap(committer_list):
         return legacy_username
 
     for contributor in committer_list.contributors():
-        full_name = contributor.full_name.encode("utf-8")
+        full_name = contributor.full_name
         canonical_email = contributor.bugzilla_email()
         other_emails = contributor.emails
         legacy_username = map_emails_to_legacy_username(contributor.emails)
@@ -365,7 +365,7 @@ def dump_mailmap(committer_list):
 
         for other_email in other_emails:
             print(full_name, format_email(canonical_email), format_email(other_email))
-            print(full_name, format_email(canonical_email), format_email_with_uuid(other_email))
+            print(full_name, format_email(canonical_email), format_email_with_gitsvn_uuid(other_email))
 
 
 def main():
