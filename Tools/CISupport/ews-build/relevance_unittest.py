@@ -20,6 +20,8 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import ast
+import os
 import re
 import unittest
 
@@ -581,14 +583,111 @@ class TestSaferCPPRelevance(RelevanceTestCase):
 
 class TestBindingsTestsRelevance(RelevanceTestCase):
     rule = relevance.BINDINGS_TESTS
+    checkout = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir, os.pardir, os.pardir))
+    scripts = os.path.join(checkout, 'Tools', 'Scripts')
+
+    def parse(self, script):
+        with open(os.path.join(self.scripts, script)) as script_file:
+            return ast.parse(script_file.read())
 
     def test_relevant(self):
-        self.assertRelevant('+++ Source/WebCore/bindings/scripts/CodeGeneratorJS.pm')
-        self.assertRelevant('+++ Tools/Scripts/run-bindings-tests')
-        self.assertRelevant('+++ Source/WebKit/WebProcess/Extensions/Bindings/Scripts/CodeGeneratorExtensions.pm')
+        for file_name in [
+            'Source/WebCore/dom/Node.idl',
+            'Source/WebCore/Modules/webaudio/AudioContext.idl',
+            'Source/WebCore/bindings/scripts/CodeGeneratorJS.pm',
+            'Source/WebCore/bindings/scripts/IDLAttributes.json',
+            'Source/WebCore/bindings/scripts/test/TestObj.idl',
+            'Source/WebCore/bindings/scripts/test/JS/JSTestObj.cpp',
+            'Source/WebKit/WebProcess/Extensions/Bindings/Scripts/CodeGeneratorExtensions.pm',
+            'Source/WebKit/WebProcess/Extensions/Bindings/Scripts/IDLAttributes.json',
+            'Source/WebKit/WebProcess/Extensions/Bindings/Scripts/Tests/TestCPP.idl',
+            'Source/WebKit/WebProcess/Extensions/Bindings/Scripts/Tests/Expected/JSWebExtensionAPITestCPP.h',
+            'Tools/Scripts/run-bindings-tests',
+            'Tools/Scripts/webkitpy/bindings/main.py',
+            'Tools/Scripts/webkitpy/common/checkout/scm/detection.py',
+            'Tools/Scripts/webkitpy/common/system/executive.py',
+            'Tools/Scripts/webkitpy/port/linux_container_sdk_utils.py',
+            'Tools/Scripts/libraries/webkitcorepy/webkitcorepy/string_utils.py',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_relevant_when_idl_is_removed_or_renamed(self):
+        self.assertRelevant('--- Source/WebCore/dom/Node.idl')
+
+    def test_relevant_with_other_changes(self):
+        self.assertRelevant('+++ Source/WebCore/dom/Node.cpp', '+++ Source/WebCore/dom/Node.idl')
 
     def test_irrelevant(self):
-        self.assertIrrelevant('+++ Source/WebKit/UIProcess/WebPageProxy.cpp', '+++ LayoutTests/fast/dom/foo.html')
+        for file_name in [
+            'Source/WebCore/dom/Node.cpp',
+            'Source/WebCore/dom/Node.h',
+            'Source/WebCore/bindings/js/JSDOMWindowCustom.cpp',
+            'Source/WebCore/bindings/IDLTypes.h',
+            'Source/WebCore/Sources.txt',
+            'Source/WebCoreSupport/Foo.idl',
+            'Source/WebKit/UIProcess/WebPageProxy.cpp',
+            'Source/WebKit/WebProcess/Extensions/Bindings/JSWebExtensionWrapper.cpp',
+            'Source/WebKit/WebProcess/Extensions/Bindings/Cocoa/JSWebExtensionWrapperCocoa.mm',
+            'Source/WebKit/WebProcess/Extensions/WebExtensionAPIEvent.idl',
+            'Source/JavaScriptCore/inspector/protocol/Page.json',
+            'Tools/TestWebKitAPI/Tests/WebCore/DOMTest.cpp',
+            'Tools/WebKitTestRunner/InjectedBundle/Bindings/UIScriptController.idl',
+            'Tools/CISupport/ews-build/steps.py',
+            'Tools/Scripts/run-webkit-tests',
+            'Tools/Scripts/webkitpy/layout_tests/controllers/manager.py',
+            'Tools/Scripts/webkitpy/common/system/filesystem.py',
+            'Tools/Scripts/libraries/webkitscmpy/webkitscmpy/commit.py',
+            'LayoutTests/fast/dom/foo.html',
+            'LayoutTests/imported/w3c/web-platform-tests/tools/serve/serve.py',
+        ]:
+            self.assertIrrelevant(f'+++ {file_name}')
+
+    def test_covers_paths_that_webkitpy_bindings_runs(self):
+        # The generators and the extension tests are named relative to Source, either as string literals or as os.path.join() of literals.
+        paths = set()
+        for node in ast.walk(self.parse('webkitpy/bindings/main.py')):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                paths.add(node.value)
+            elif isinstance(node, ast.Call) and getattr(node.func, 'attr', None) == 'join' and all(isinstance(argument, ast.Constant) for argument in node.args):
+                paths.add('/'.join(argument.value for argument in node.args))
+        paths = {f'Source/{path}' for path in paths if re.match(r'(WebCore|WebKit)/\w+/\w+', path)}
+        self.assertIn('Source/WebCore/bindings/scripts/generate-bindings.pl', paths)
+        self.assertIn('Source/WebKit/WebProcess/Extensions/Bindings/Scripts/Tests/run-tests', paths)
+        for path in sorted(paths):
+            self.assertRelevant(f'+++ {path}')
+
+    def test_covers_modules_that_run_bindings_tests_imports(self):
+        files = set()
+
+        def add_module(name):
+            top_level, _, relative_name = name.partition('.')
+            if top_level == 'webkitpy':
+                base = os.path.join(self.scripts, 'webkitpy')
+            elif top_level == 'webkitcorepy':
+                base = os.path.join(self.scripts, 'libraries', 'webkitcorepy', 'webkitcorepy')
+            else:
+                return False
+            module_path = os.path.join(base, *relative_name.split('.')) if relative_name else base
+            for candidate in (module_path + '.py', os.path.join(module_path, '__init__.py')):
+                if os.path.isfile(candidate):
+                    files.add(os.path.relpath(candidate, self.checkout))
+                    return True
+            return False
+
+        for script in ('run-bindings-tests', 'webkitpy/bindings/main.py'):
+            for node in ast.walk(self.parse(script)):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        add_module(alias.name)
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    # 'from package import module' imports the module, 'from module import name' imports the module that defines the name.
+                    for alias in node.names:
+                        if not add_module(f'{node.module}.{alias.name}'):
+                            add_module(node.module)
+        self.assertIn('Tools/Scripts/webkitpy/common/system/executive.py', files)
+        self.assertIn('Tools/Scripts/libraries/webkitcorepy/webkitcorepy/string_utils.py', files)
+        for file_name in sorted(files):
+            self.assertRelevant(f'+++ {file_name}')
 
 
 class TestWebDriverTestsRelevance(RelevanceTestCase):

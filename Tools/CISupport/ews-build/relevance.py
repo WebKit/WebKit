@@ -277,10 +277,23 @@ LINUX_SDK = [
     re.compile(rb'^\.wkdev-sdk-version$'),
 ]
 
+# run-bindings-tests only generates bindings for its test IDL files and compares them with the checked-in results.
+# It reads the IDL files under Source/WebCore (the generators look up parent and referenced interfaces by name),
+# the generators with their test inputs and expected results, and the scripts that run them.
 BINDINGS_TESTS = Relevance(include=[
-    re.compile(rb'Source/WebCore', re.IGNORECASE),
-    re.compile(rb'Source/WebKit/WebProcess/Extensions/Bindings', re.IGNORECASE),
-    re.compile(rb'Tools', re.IGNORECASE),
+    re.compile(rb'^Source/WebCore/.*\.idl$', re.IGNORECASE),
+    re.compile(rb'^Source/WebCore/bindings/scripts/', re.IGNORECASE),
+    re.compile(rb'^Source/WebKit/WebProcess/Extensions/Bindings/Scripts/', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/run-bindings-tests$', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/webkitpy/bindings/', re.IGNORECASE),
+    # The Python modules that run-bindings-tests and webkitpy/bindings import directly. This is not every module
+    # they load: importing these also runs the package __init__.py files (which pull in webkitpy/port/base.py,
+    # driver.py, factory.py, ...), and scm/git.py imports webkitscmpy. WebKitPy-Tests-EWS runs for changes to all of
+    # Tools/Scripts/webkitpy/ and Tools/Scripts/libraries/, so it catches a change there that breaks these imports.
+    re.compile(rb'^Tools/Scripts/webkitpy/common/checkout/scm/', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/webkitpy/common/system/(abstract)?executive\.py$', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/webkitpy/port/linux_container_sdk_utils\.py$', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/libraries/webkitcorepy/', re.IGNORECASE),
 ])
 
 SERVICES = Relevance(include=[
