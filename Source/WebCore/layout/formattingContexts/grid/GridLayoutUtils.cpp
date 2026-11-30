@@ -110,18 +110,38 @@ Style::GridTrackSize trackSizeWithPercentagesConvertedToAuto(const Style::GridTr
         });
 }
 
-// FIXME: Resolve percentage and calc() margins against the grid area's inline size, or against zero while it is absent.
+// https://drafts.csswg.org/css-grid-1/#item-margins
 static LayoutUnit usedMargin(const PlacedGridItem& gridItem, const Style::MarginEdge& marginEdge, std::optional<LayoutUnit> gridAreaInlineSize)
 {
-    UNUSED_PARAM(gridAreaInlineSize);
-    if (auto fixedMargin = marginEdge.tryFixed())
-        return LayoutUnit { fixedMargin->resolveZoom(gridItem.usedZoom()) };
+    auto percentageBasis = [&] {
+        // https://drafts.csswg.org/css-sizing-3/#min-percentage-contribution
+        // "For the min size properties, as well as for margins and paddings (and gutters), a cyclic percentage is resolved
+        // against zero for determining intrinsic size contributions."
+        if (!gridAreaInlineSize)
+            return 0_lu;
 
-    if (marginEdge.isKnownZero())
-        return { };
+        // https://drafts.csswg.org/css-grid-1/#item-margins
+        // "Percentage margins and paddings on grid items, like those on block boxes, are resolved against the inline size of
+        // their containing block, e.g. left/right/top/bottom percentages all resolve against their containing block’s width in
+        // horizontal writing modes."
+        return *gridAreaInlineSize;
+    };
 
-    ASSERT_NOT_IMPLEMENTED_YET();
-    return { };
+    return WTF::switchOn(marginEdge,
+        [&](const Style::MarginEdge::Fixed& fixedMargin) {
+            return LayoutUnit { fixedMargin.resolveZoom(gridItem.usedZoom()) };
+        },
+        [&](const Style::MarginEdge::Percentage& percentageMargin) {
+            return Style::evaluate<LayoutUnit>(percentageMargin, percentageBasis());
+        },
+        [&](const Style::MarginEdge::Calc& calculatedMargin) {
+            return Style::evaluate<LayoutUnit>(calculatedMargin, percentageBasis(), gridItem.usedZoom());
+        },
+        [](const CSS::Keyword::Auto&) -> LayoutUnit {
+            // Each step that uses a margin resolves an auto margin itself, as that step defines it.
+            ASSERT_NOT_REACHED();
+            return { };
+        });
 }
 
 // https://drafts.csswg.org/css-grid-1/#auto-margins
