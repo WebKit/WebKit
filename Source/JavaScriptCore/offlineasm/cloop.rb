@@ -45,6 +45,7 @@ def cloopMapType(type)
     when :voidPtr;        ".vp()"
     when :nativeFunc;     ".nativeFunc()"
     when :double;         ".d()"
+    when :float;          ".f()"
     when :bitsAsDouble;   ".bitsAsDouble()"
     when :bitsAsInt64;    ".bitsAsInt64()"
     when :opcode;         ".opcode()"
@@ -250,6 +251,9 @@ class Address
     def dblMemRef
         "*CAST<double*>(#{pointerExpr})"
     end
+    def floatMemRef
+        "*CAST<float*>(#{pointerExpr})"
+    end
 end
 
 class BaseIndex
@@ -318,6 +322,9 @@ class BaseIndex
     end
     def dblMemRef
         "*CAST<double*>(#{pointerExpr})"
+    end
+    def floatMemRef
+        "*CAST<float*>(#{pointerExpr})"
     end
 end
 
@@ -709,6 +716,10 @@ class Instruction
             $asm.putc "#{operands[1].clLValue(:double)} = #{operands[0].dblMemRef};"
         when "stored"
             $asm.putc "#{operands[1].dblMemRef} = #{operands[0].clValue(:double)};"
+        when "loadf"
+            $asm.putc "#{operands[1].clLValue(:float)}.setFloat(#{operands[0].floatMemRef});"
+        when "storef"
+            $asm.putc "#{operands[1].floatMemRef} = #{operands[0].clValue(:float)};"
         when "transferi"
             $asm.putc "#{operands[1].uint32MemRef} = #{operands[0].uint32MemRef}"
         when "transferq"
@@ -727,6 +738,11 @@ class Instruction
         # Convert an int value to its double equivalent, and store it in a double register.
         when "ci2ds"
             $asm.putc "#{operands[1].clLValue(:double)} = (double)#{operands[0].clValue(:int32)}; // ci2ds"
+
+        when "cf2d"
+            $asm.putc "#{operands[1].clLValue(:double)} = (double)#{operands[0].clValue(:float)}; // cf2d"
+        when "cd2f"
+            $asm.putc "#{operands[1].clLValue(:float)}.setFloat((float)#{operands[0].clValue(:double)}); // cd2f"
 
         when "bdeq"
             cloopEmitCompareAndBranch(operands, :double, "==")

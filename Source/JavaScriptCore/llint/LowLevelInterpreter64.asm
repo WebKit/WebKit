@@ -2163,13 +2163,14 @@ macro putByValOp(opcodeName, opcodeStruct, osrExitPoint, typedArrayPutByVal)
     end)
 end
 
-# Stores an int32 into an in-bounds element of an integer typed array. Expects the base cell in t1
-# and the sign-extended index in t3.
-macro putByValIntegerTypedArray(size, get, dispatch, setLargeTypedArray, slowPath)
-    loadTypedArrayVector(t1, t3, Uint32ArrayType - FirstTypedArrayType + 1, setLargeTypedArray, t0, slowPath)
+# Stores a number into an in-bounds element of an integer, Float32 or Float64 typed array. Expects the
+# base cell in t1 and the sign-extended index in t3.
+macro putByValNumberTypedArray(size, get, dispatch, setLargeTypedArray, slowPath)
+    loadTypedArrayVector(t1, t3, NumberOfTypedArrayTypesExcludingBigIntArraysAndDataView, setLargeTypedArray, t0, slowPath)
 
     get(m_value, t1)
-    loadConstantOrVariableInt32(size, t1, t6, slowPath)
+    loadConstantOrVariable(size, t1, t6)
+    bqb t6, numberTag, .notInt32
 
     bia t2, Uint8ClampedArrayType - FirstTypedArrayType, .aboveUint8ClampedArray
     bineq t2, Uint8ClampedArrayType - FirstTypedArrayType, .store8
@@ -2184,12 +2185,33 @@ macro putByValIntegerTypedArray(size, get, dispatch, setLargeTypedArray, slowPat
     dispatch()
 
 .aboveUint8ClampedArray:
-    bia t2, Uint16ArrayType - FirstTypedArrayType, .store32
+    bia t2, Uint16ArrayType - FirstTypedArrayType, .aboveUint16Array
     storeh t6, [t0, t3, 2]
     dispatch()
 
-.store32:
+.aboveUint16Array:
+    bia t2, Uint32ArrayType - FirstTypedArrayType, .int32ToDouble
     storei t6, [t0, t3, 4]
+    dispatch()
+
+.int32ToDouble:
+    ci2ds t6, ft0
+    jmp .storeDouble
+
+.notInt32:
+    bibeq t2, Uint32ArrayType - FirstTypedArrayType, slowPath
+    # Anything other than a non-NaN double becomes NaN here.
+    addq numberTag, t6
+    fq2d t6, ft0
+    bdnequn ft0, ft0, slowPath
+.storeDouble:
+    bieq t2, Float32ArrayType - FirstTypedArrayType, .storeFloat32
+    bineq t2, Float64ArrayType - FirstTypedArrayType, slowPath
+    stored ft0, [t0, t3, 8]
+    dispatch()
+.storeFloat32:
+    cd2f ft0, ft0
+    storef ft0, [t0, t3, 4]
     dispatch()
 end
 
@@ -2197,7 +2219,7 @@ putByValOp(put_by_val, OpPutByVal, macro (size, dispatch)
 .osrReturnPoint:
     getterSetterOSRExitReturnPoint(op_put_by_val, size)
     dispatch()
-end, putByValIntegerTypedArray)
+end, putByValNumberTypedArray)
 
 # Defining an indexed property of a typed array has different semantics, so leave it to the slow path.
 putByValOp(put_by_val_direct, OpPutByValDirect, macro (size, dispatch)

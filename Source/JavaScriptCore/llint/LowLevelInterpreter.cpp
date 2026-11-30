@@ -203,6 +203,9 @@ public:
     ALWAYS_INLINE double d() const { return m_value; }
     ALWAYS_INLINE int64_t bitsAsInt64() const { return std::bit_cast<int64_t>(m_value); }
 
+    ALWAYS_INLINE float f() const { return std::bit_cast<float>(static_cast<uint32_t>(std::bit_cast<uint64_t>(m_value))); }
+    ALWAYS_INLINE void setFloat(float value) { m_value = std::bit_cast<double>(static_cast<uint64_t>(std::bit_cast<uint32_t>(value))); }
+
     ALWAYS_INLINE void operator=(double value) { m_value = value; }
 
     template<typename T>
