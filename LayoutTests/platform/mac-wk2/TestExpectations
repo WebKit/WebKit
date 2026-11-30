@@ -2679,9 +2679,6 @@ webkit.org/b/293973 [ Debug ] http/tests/ipc/cocoa/gpu-load-error-empty-user-inf
 [ Debug ] ipc/cocoa/media-containment-bypass-create-player.html [ Crash ]
 
 # These IPC tests only send their messages in Debug builds, where the IPC testing API exists.
-webkit.org/b/332770 [ Debug ] http/tests/ipc/createnewpage-file-body-sandbox-extension.html [ Failure ]
-webkit.org/b/332770 [ Debug ] ipc/digital-credentials-chooser-frame-check.html [ Failure ]
-webkit.org/b/332770 [ Debug ] ipc/mac/start-drag-promised-attachment-file-url.html [ Failure ]
 webkit.org/b/332769 [ Debug ] http/tests/ipc/provisional-page-forged-provisional-url-message-check.html [ Failure ]
 webkit.org/b/332768 [ Debug ] ipc/back-forward-list-item-for-id-cross-page.html [ Failure Timeout ]
 
