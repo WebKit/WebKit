@@ -119,6 +119,9 @@ class FramebufferWgpu : public FramebufferImpl
         return mCurrentDepthStencilFormat;
     }
 
+    // The WebGPU sample count of the attachments, which the render pipelines must have.
+    uint32_t getCurrentSampleCount() const { return mCurrentSampleCount; }
+
     void setFlipY(bool flipY) { mFlipY = flipY; }
     bool flipY() const { return mFlipY; }
 
@@ -132,6 +135,8 @@ class FramebufferWgpu : public FramebufferImpl
                             const gl::ColorF &clearColorValue,
                             float clearDepthValue,
                             uint32_t clearStencilValue);
+
+    void updateCurrentSampleCount();
 
     void mergeClearWithDeferredClears(const gl::ColorF &clearValue,
                                       gl::DrawBufferMask clearColorBuffers,
@@ -175,6 +180,7 @@ class FramebufferWgpu : public FramebufferImpl
 
     gl::DrawBuffersArray<WGPUTextureFormat> mCurrentColorAttachmentFormats;
     WGPUTextureFormat mCurrentDepthStencilFormat = WGPUTextureFormat_Undefined;
+    uint32_t mCurrentSampleCount                 = 1;
 
     // Secondary descriptor to track new clears that are added and should be run in a new render
     // pass during flushColorAttachmentUpdates.

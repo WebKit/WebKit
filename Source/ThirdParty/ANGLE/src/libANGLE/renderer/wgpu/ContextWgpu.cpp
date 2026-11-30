@@ -179,6 +179,7 @@ angle::Result ContextWgpu::onFramebufferChange(FramebufferWgpu *framebufferWgpu,
     {
         setColorAttachmentFormats(framebufferWgpu->getCurrentColorAttachmentFormats());
         setDepthStencilFormat(framebufferWgpu->getCurrentDepthStencilAttachmentFormat());
+        setSampleCount(framebufferWgpu->getCurrentSampleCount());
     }
 
     // May modify framebuffer size, so invalidate driver uniforms which contain the framebuffer
@@ -235,6 +236,14 @@ void ContextWgpu::setColorAttachmentFormats(const gl::DrawBuffersArray<WGPUTextu
 void ContextWgpu::setDepthStencilFormat(WGPUTextureFormat format)
 {
     if (mRenderPipelineDesc.setDepthStencilAttachmentFormat(format))
+    {
+        invalidateCurrentRenderPipeline();
+    }
+}
+
+void ContextWgpu::setSampleCount(uint32_t sampleCount)
+{
+    if (mRenderPipelineDesc.setSampleCount(sampleCount))
     {
         invalidateCurrentRenderPipeline();
     }
@@ -707,6 +716,7 @@ angle::Result ContextWgpu::syncState(const gl::Context *context,
                     webgpu::GetImpl(context->getState().getDrawFramebuffer());
                 setColorAttachmentFormats(framebufferWgpu->getCurrentColorAttachmentFormats());
                 setDepthStencilFormat(framebufferWgpu->getCurrentDepthStencilAttachmentFormat());
+                setSampleCount(framebufferWgpu->getCurrentSampleCount());
 
                 // May modify framebuffer size, so invalidate driver uniforms which contain the
                 // framebuffer size.

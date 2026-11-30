@@ -86,14 +86,15 @@ struct ClearPipelineKey
     bool clearDepth   = false;
     bool clearStencil = false;
     std::optional<uint32_t> stencilWriteMask;
+    uint32_t sampleCount = 1;
 
     bool operator<(const ClearPipelineKey &other) const
     {
         return std::tie(actualColorFormats, intendedColorFormatHasAlphaBits, depthStencilFormat,
-                        colorMasks, clearDepth, clearStencil, stencilWriteMask) <
+                        colorMasks, clearDepth, clearStencil, stencilWriteMask, sampleCount) <
                std::tie(other.actualColorFormats, other.intendedColorFormatHasAlphaBits,
                         other.depthStencilFormat, other.colorMasks, other.clearDepth,
-                        other.clearStencil, other.stencilWriteMask);
+                        other.clearStencil, other.stencilWriteMask, other.sampleCount);
     }
 };
 

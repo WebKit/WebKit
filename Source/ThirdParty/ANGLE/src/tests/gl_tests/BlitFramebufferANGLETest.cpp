@@ -4376,6 +4376,265 @@ TEST_P(BlitFramebufferTest, ResolveClearedRenderbuffers)
     }
 }
 
+// The antialiased drawing buffer of WebGL: draws into a framebuffer of 4x renderbuffers, with the
+// depth or stencil test, then resolves it into a single-sampled texture with a blit. The drawing is
+// a red triangle on blue, with edges that aren't horizontal, vertical or diagonal. Draws with the
+// ANGLE extension entry points if useANGLEEntryPoints is true.
+void DrawAntialiasedTriangleAndResolve(GLenum colorFormat,
+                                       GLenum depthStencilFormat,
+                                       bool partialResolve,
+                                       bool useANGLEEntryPoints)
+{
+    constexpr GLsizei kSize = 64;
+    // The triangle, in normalized device coordinates.
+    constexpr std::array<std::array<float, 2>, 3> kTriangle = {
+        {{-1.0f, -1.0f}, {1.0f, -0.3f}, {-0.2f, 1.0f}}};
+    // The resolved rectangle, x0, y0, x1, y1.
+    const std::array<GLint, 4> resolveArea = partialResolve
+                                                 ? std::array<GLint, 4>{8, 4, 48, 54}
+                                                 : std::array<GLint, 4>{0, 0, kSize, kSize};
+
+    const bool hasDepth = depthStencilFormat == GL_DEPTH24_STENCIL8 ||
+                          depthStencilFormat == GL_DEPTH_COMPONENT24 ||
+                          depthStencilFormat == GL_DEPTH_COMPONENT16;
+    const bool hasStencil =
+        depthStencilFormat == GL_DEPTH24_STENCIL8 || depthStencilFormat == GL_STENCIL_INDEX8;
+
+    auto renderbufferStorageMultisample = [&](GLenum internalFormat) {
+        if (useANGLEEntryPoints)
+        {
+            glRenderbufferStorageMultisampleANGLE(GL_RENDERBUFFER, 4, internalFormat, kSize, kSize);
+        }
+        else
+        {
+            glRenderbufferStorageMultisample(GL_RENDERBUFFER, 4, internalFormat, kSize, kSize);
+        }
+    };
+
+    GLFramebuffer multisampledFramebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, multisampledFramebuffer);
+    GLRenderbuffer color;
+    glBindRenderbuffer(GL_RENDERBUFFER, color);
+    renderbufferStorageMultisample(colorFormat);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
+    GLRenderbuffer depthStencil;
+    if (depthStencilFormat != GL_NONE)
+    {
+        glBindRenderbuffer(GL_RENDERBUFFER, depthStencil);
+        renderbufferStorageMultisample(depthStencilFormat);
+        if (hasDepth)
+        {
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
+                                      depthStencil);
+        }
+        if (hasStencil)
+        {
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
+                                      depthStencil);
+        }
+    }
+    ASSERT_GLENUM_EQ(GL_FRAMEBUFFER_COMPLETE, glCheckFramebufferStatus(GL_FRAMEBUFFER));
+    GLint samples = 0;
+    glGetIntegerv(GL_SAMPLES, &samples);
+    ASSERT_EQ(4, samples);
+    ASSERT_GL_NO_ERROR();
+
+    // Clear as WebGL clears the drawing buffer.
+    glViewport(0, 0, kSize, kSize);
+    glClearColor(0, 0, 0, 0);
+    glClearDepthf(1);
+    glClearStencil(0);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::UniformColor());
+    glUseProgram(program);
+    const GLint colorLocation    = glGetUniformLocation(program, essl1_shaders::ColorUniform());
+    const GLint positionLocation = glGetAttribLocation(program, essl1_shaders::PositionAttrib());
+    ASSERT_NE(-1, colorLocation);
+    ASSERT_NE(-1, positionLocation);
+
+    GLBuffer vertexBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer);
+    glEnableVertexAttribArray(positionLocation);
+    glVertexAttribPointer(positionLocation, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
+    auto drawTriangles = [&](const std::vector<float> &vertices, const GLColor &drawColor) {
+        glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(float), vertices.data(),
+                     GL_STATIC_DRAW);
+        const angle::Vector4 colorValue = drawColor.toNormalizedVector();
+        glUniform4f(colorLocation, colorValue[0], colorValue[1], colorValue[2], colorValue[3]);
+        glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(vertices.size() / 3));
+    };
+    auto quad = [](float z) {
+        return std::vector<float>{-1, -1, z, 1, -1, z, -1, 1, z, -1, 1, z, 1, -1, z, 1, 1, z};
+    };
+    const std::vector<float> triangle = {kTriangle[0][0], kTriangle[0][1], -0.5f,
+                                         kTriangle[1][0], kTriangle[1][1], -0.5f,
+                                         kTriangle[2][0], kTriangle[2][1], -0.5f};
+
+    if (!hasDepth && !hasStencil)
+    {
+        drawTriangles(quad(0.5f), GLColor::blue);
+        drawTriangles(triangle, GLColor::red);
+    }
+    else
+    {
+        // The triangle is drawn first. The depth or stencil test keeps it, sample by sample, when
+        // blue is drawn over everything. Then green fails the tests everywhere.
+        if (hasDepth)
+        {
+            glEnable(GL_DEPTH_TEST);
+            glDepthFunc(GL_LESS);
+        }
+        if (hasStencil)
+        {
+            glEnable(GL_STENCIL_TEST);
+            glStencilFunc(GL_ALWAYS, 1, 0xFF);
+            glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+        }
+        drawTriangles(triangle, GLColor::red);
+        if (hasStencil)
+        {
+            glStencilFunc(GL_EQUAL, 0, 0xFF);
+            glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+        }
+        drawTriangles(quad(0.5f), GLColor::blue);
+        if (hasDepth)
+        {
+            drawTriangles(quad(0.9f), GLColor::green);
+        }
+        if (hasStencil)
+        {
+            glStencilFunc(GL_EQUAL, 2, 0xFF);
+            drawTriangles(quad(-0.9f), GLColor::green);
+        }
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_STENCIL_TEST);
+    }
+    ASSERT_GL_NO_ERROR();
+
+    // The single-sampled texture, cleared to yellow, which the parts that aren't resolved keep.
+    const bool hasAlpha = colorFormat == GL_RGBA8;
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, hasAlpha ? GL_RGBA : GL_RGB, kSize, kSize, 0,
+                 hasAlpha ? GL_RGBA : GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+    GLFramebuffer resolvedFramebuffer;
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, resolvedFramebuffer);
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GLENUM_EQ(GL_FRAMEBUFFER_COMPLETE, glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER));
+    glClearColor(1, 1, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, multisampledFramebuffer);
+    if (useANGLEEntryPoints)
+    {
+        glBlitFramebufferANGLE(resolveArea[0], resolveArea[1], resolveArea[2], resolveArea[3],
+                               resolveArea[0], resolveArea[1], resolveArea[2], resolveArea[3],
+                               GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    }
+    else
+    {
+        glBlitFramebuffer(resolveArea[0], resolveArea[1], resolveArea[2], resolveArea[3],
+                          resolveArea[0], resolveArea[1], resolveArea[2], resolveArea[3],
+                          GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    }
+    ASSERT_GL_NO_ERROR();
+
+    glBindFramebuffer(GL_FRAMEBUFFER, resolvedFramebuffer);
+    std::vector<GLColor> pixels(kSize * kSize);
+    glReadPixels(0, 0, kSize, kSize, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+    ASSERT_GL_NO_ERROR();
+
+    // The signed distance of a pixel center from each edge of the triangle, in pixels, is positive
+    // inside the triangle.
+    std::array<std::array<float, 2>, 3> windowVertices;
+    for (size_t i = 0; i < kTriangle.size(); ++i)
+    {
+        windowVertices[i] = {(kTriangle[i][0] + 1) * kSize / 2, (kTriangle[i][1] + 1) * kSize / 2};
+    }
+    auto edgeDistance = [&](size_t edge, float x, float y) {
+        const std::array<float, 2> &a = windowVertices[edge];
+        const std::array<float, 2> &b = windowVertices[(edge + 1) % 3];
+        const float dx                = b[0] - a[0];
+        const float dy                = b[1] - a[1];
+        return (dx * (y - a[1]) - dy * (x - a[0])) / std::sqrt(dx * dx + dy * dy);
+    };
+
+    int edgePixels                        = 0;
+    int wrongPixels                       = 0;
+    constexpr int kMaxReportedWrongPixels = 10;
+    for (int y = 0; y < kSize; ++y)
+    {
+        for (int x = 0; x < kSize; ++x)
+        {
+            const GLColor &actual = pixels[y * kSize + x];
+            bool correct          = true;
+            if (x < resolveArea[0] || x >= resolveArea[2] || y < resolveArea[1] ||
+                y >= resolveArea[3])
+            {
+                correct = actual == GLColor::yellow;
+            }
+            else
+            {
+                float minDistance = std::numeric_limits<float>::max();
+                bool inside       = true;
+                for (size_t edge = 0; edge < 3; ++edge)
+                {
+                    const float distance = edgeDistance(edge, x + 0.5f, y + 0.5f);
+                    minDistance          = std::min(minDistance, std::abs(distance));
+                    inside               = inside && distance > 0;
+                }
+                if (minDistance > 1.0f)
+                {
+                    // Pixels away from the edges are exact.
+                    correct = actual == (inside ? GLColor::red : GLColor::blue);
+                }
+                else
+                {
+                    // Pixels on the edges are the average of their red and blue samples.
+                    correct = actual.G == 0 && actual.A == 255 &&
+                              std::abs(int(actual.R) + int(actual.B) - 255) <= 2;
+                    if (actual.R != 0 && actual.R != 255)
+                    {
+                        ++edgePixels;
+                    }
+                }
+            }
+            if (!correct && wrongPixels++ < kMaxReportedWrongPixels)
+            {
+                ADD_FAILURE() << "pixel (" << x << ", " << y << ") is " << actual;
+            }
+        }
+    }
+    EXPECT_EQ(0, wrongPixels);
+    // The triangle edges cross about 190 pixels, or about 90 for the partial resolve, most of which
+    // have some of their samples inside.
+    EXPECT_GE(edgePixels, partialResolve ? 30 : 80);
+}
+
+// Test the antialiased drawing buffer of WebGL 2.0: drawing into 4x renderbuffers, with the depth
+// or stencil test, and resolving them into a texture. For each color and depth/stencil format of
+// the WebGL drawing buffer, and for the whole drawing buffer and part of it.
+TEST_P(BlitFramebufferTest, AntialiasedDrawingBuffer)
+{
+    for (GLenum colorFormat : {GL_RGBA8, GL_RGB8})
+    {
+        for (GLenum depthStencilFormat : {GL_NONE, GL_DEPTH24_STENCIL8, GL_DEPTH_COMPONENT24,
+                                          GL_DEPTH_COMPONENT16, GL_STENCIL_INDEX8})
+        {
+            for (bool partialResolve : {false, true})
+            {
+                SCOPED_TRACE(::testing::Message()
+                             << "color format 0x" << std::hex << colorFormat
+                             << ", depth/stencil format 0x" << depthStencilFormat << std::dec
+                             << (partialResolve ? ", partial resolve" : ", whole resolve"));
+                DrawAntialiasedTriangleAndResolve(colorFormat, depthStencilFormat, partialResolve,
+                                                  /*useANGLEEntryPoints=*/false);
+            }
+        }
+    }
+}
+
 // Test resolving into smaller framebuffer.
 TEST_P(BlitFramebufferTest, ResolveIntoSmallerFramebuffer)
 {

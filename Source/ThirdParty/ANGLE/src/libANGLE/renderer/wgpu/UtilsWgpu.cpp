@@ -648,7 +648,7 @@ angle::Result UtilsWgpu::getClearPipeline(ContextWgpu *context,
 
     WGPURenderPipelineDescriptor pipelineDesc = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
     pipelineDesc.primitive.topology           = WGPUPrimitiveTopology_TriangleStrip;
-    pipelineDesc.multisample.count            = 1;
+    pipelineDesc.multisample.count            = key.sampleCount;
 
     pipelineDesc.vertex.bufferCount = 0;
     pipelineDesc.vertex.buffers     = nullptr;
@@ -1063,11 +1063,13 @@ angle::Result UtilsWgpu::clear(ContextWgpu *context, ClearParams params)
         // gl::BlendStateExt::PackColorMask matches WGPUColorWriteMask.
         key.colorMasks.push_back(gl::BlendStateExt::ColorMaskStorage::GetValueIndexed(
             enabledDrawBuffer, params.colorMasks));
+        key.sampleCount = colorImage->getSamples();
     }
 
     if (params.clearDepthValue || params.clearStencilValue)
     {
         key.depthStencilFormat = params.depthStencilTarget->getImage()->getActualFormatID();
+        key.sampleCount        = params.depthStencilTarget->getImage()->getSamples();
         key.clearDepth         = params.clearDepthValue.has_value();
         key.clearStencil       = params.clearStencilValue.has_value();
         key.stencilWriteMask   = params.stencilWriteMask;

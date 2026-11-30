@@ -2726,17 +2726,16 @@
 42266907 WGPU : AttributeLayoutNonIndexed.Test/* = SKIP
 42266907 WGPU : BindUniformLocationTest.Compositor/* = SKIP
 42266907 WGPU : BlitFramebufferANGLETest.BlitWithMissingAttachments/* = SKIP
-42266907 WGPU : BlitFramebufferTest.BlitMultisampleStencilToDefault/* = SKIP
-42266907 WGPU : BlitFramebufferTest.BlitMultisampledFramebufferToMRT/* = SKIP
-42266907 WGPU : BlitFramebufferTest.MultisampleDepthClear/* = SKIP
-42266907 WGPU : BlitFramebufferTest.MultisampleDepthClearWithFenceSync/* = SKIP
-42266907 WGPU : BlitFramebufferTest.MultisampleStencil/* = SKIP
-42266907 WGPU : BlitFramebufferTest.ScissoredMultisampleStencil/* = SKIP
 42266907 WGPU : BlitFramebufferTest.NonZeroBaseDestination* = SKIP
+// The depth resolve tests read the depth with the current value of a disabled vertex attribute,
+// which the WebGPU backend doesn't implement: ContextWgpu ignores DIRTY_BIT_CURRENT_VALUES.
+42266907 WGPU : MultisampleResolveTest.ResolveD24S8Samples/* = SKIP
+42266907 WGPU : MultisampleResolveTest.ResolveD32FSamples/* = SKIP
+42266907 WGPU : MultisampleResolveTest.ResolveD24Samples/* = SKIP
+42266907 WGPU : MultisampleResolveTest.ResolveD16Samples/* = SKIP
+// The same, and GL_DEPTH32F_STENCIL8 has no WebGPU format in the backend.
+42266907 WGPU : MultisampleResolveTest.ResolveD32FS8F4Samples/* = SKIP
 42266907 WGPU : BlitFramebufferTest.NonZeroBaseSource/* = SKIP
-42266907 WGPU : BlitFramebufferTest.ResolveIntoBiggerFramebuffer/* = SKIP
-42266907 WGPU : BlitFramebufferTest.ResolveIntoSmallerFramebuffer/* = SKIP
-42266907 WGPU : BlitFramebufferTest.ResolveWithRotation/* = SKIP
 42266907 WGPU : BlitFramebufferTest.Blit3D/* = SKIP
 42266907 WGPU : BlitFramebufferTest.BlitLargeColorSmallDepthAttachments/* = SKIP
 42266907 WGPU : BlitFramebufferTest.BlitSmallColorLargeDepthAttachments/* = SKIP

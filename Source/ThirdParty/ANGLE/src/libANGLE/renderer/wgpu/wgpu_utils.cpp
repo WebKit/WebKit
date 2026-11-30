@@ -297,7 +297,11 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     glCaps->minAliasedLineWidth   = 1.0f;
     glCaps->maxAliasedLineWidth   = 1.0f;
 
-    // "descriptor.sampleCount must be either 1 or 4."
+    // "descriptor.sampleCount must be either 1 or 4." The backend supports only 4x multisampling,
+    // and gives it to every required renderbuffer format. In ES 2.0 and 3.0 contexts, the front end
+    // doesn't multisample the integer formats, and the 32-bit float formats aren't renderable, so
+    // no context advertises 4x for the formats that WebGPU can't multisample. ES 3.1 and later
+    // contexts would, which is fine since the backend targets only ES 2.0 and 3.0.
     constexpr uint32_t kMaxSampleCount = 4;
 
     glCaps->maxDrawBuffers         = rx::LimitToInt(limitsWgpu.maxColorAttachments);
