@@ -142,7 +142,7 @@ private:
     std::optional<AXID> parent() const { return m_parentID; }
     void setParent(std::optional<AXID> axID) { m_parentID = axID; }
 
-    AXIsolatedTree& tree() const { return m_tree; }
+    AXIsolatedTree& tree() const LIFETIME_BOUND { return m_tree; }
 
     AXIsolatedObject(const Ref<AccessibilityObject>&, AXIsolatedTree*);
     AXIsolatedObject(IsolatedObjectData&&);

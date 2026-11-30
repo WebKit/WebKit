@@ -41,8 +41,8 @@ public:
 
     RefPtr<SpinButtonElement> spinButtonElement() const { return m_spinButtonElement.get(); }
 
-    AccessibilitySpinButtonPart* incrementButton() final { return m_incrementor.get(); }
-    AccessibilitySpinButtonPart* decrementButton() final { return m_decrementor.get(); }
+    AccessibilitySpinButtonPart* incrementButton() LIFETIME_BOUND final { return m_incrementor.get(); }
+    AccessibilitySpinButtonPart* decrementButton() LIFETIME_BOUND final { return m_decrementor.get(); }
 
     void step(int amount);
 

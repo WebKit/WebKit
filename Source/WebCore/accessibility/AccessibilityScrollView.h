@@ -49,7 +49,7 @@ public:
     AccessibilityObject* webAreaObject() const final;
     void setNeedsToUpdateChildren() final { m_childrenDirty = true; }
 
-    AXRemoteFrame* remoteFrame() const { return m_remoteFrame.get(); }
+    AXRemoteFrame* remoteFrame() const LIFETIME_BOUND { return m_remoteFrame.get(); }
     // Binds the remote frame child to the process now hosting the frame, after the frame moved to another process.
     void rebindRemoteFrame();
 
@@ -63,7 +63,7 @@ public:
 
     // The AXLocalFrame that proxies this hosted (iframe) frame's content in the parent frame's
     // accessibility tree. Only non-null on a FrameHost scroll view (i.e. when !isRoot()).
-    AXLocalFrame* localFrame() const { return m_localFrame.get(); }
+    AXLocalFrame* localFrame() const LIFETIME_BOUND { return m_localFrame.get(); }
 
     // Returns the screen position and transform for this frame.
     // Reads from the AXObjectCache's cached value, populated asynchronously via IPC.
@@ -130,8 +130,8 @@ private:
     LocalFrameView* documentFrameView() const final;
     LayoutRect elementRect() const final;
     LayoutRect boundingBoxRect() const final { return elementRect(); }
-    AccessibilityObject* horizontalScrollbar() const { return m_horizontalScrollbar.get(); }
-    AccessibilityObject* verticalScrollbar() const { return m_verticalScrollbar.get(); }
+    AccessibilityObject* horizontalScrollbar() const LIFETIME_BOUND { return m_horizontalScrollbar.get(); }
+    AccessibilityObject* verticalScrollbar() const LIFETIME_BOUND { return m_verticalScrollbar.get(); }
     HTMLFrameOwnerElement* frameOwnerElement() const { return m_frameOwnerElement; }
 
     AccessibilityObject* firstChild() const final { return webAreaObject(); }

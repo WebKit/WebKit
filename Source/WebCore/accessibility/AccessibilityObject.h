@@ -101,7 +101,7 @@ public:
     NODELETE bool matchesAncestorFlag(AXAncestorFlag) const;
 
     bool hasRareData() const { return !!m_rareDataWithBitfields.pointer(); }
-    AXObjectRareData* rareData() const { return m_rareDataWithBitfields.pointer(); }
+    AXObjectRareData* rareData() const LIFETIME_BOUND { return m_rareDataWithBitfields.pointer(); }
     AXObjectRareData& ensureRareData();
     bool needsRareData() const { return isTable() || isExposedTableRow(); }
 

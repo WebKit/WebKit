@@ -950,7 +950,7 @@ RefPtr<AccessibilityObject> AXObjectCache::focusedObjectForLocalFrame()
 }
 
 #if ENABLE(ACCESSIBILITY_LOCAL_FRAME)
-AccessibilityObject* AXObjectCache::localFrameLeadingToFocusedFrame()
+RefPtr<AccessibilityObject> AXObjectCache::localFrameLeadingToFocusedFrame()
 {
     AX_ASSERT(isMainThread());
 

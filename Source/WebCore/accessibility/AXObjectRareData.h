@@ -49,7 +49,7 @@ public:
     void appendRow(AccessibilityObject& rowObject) { m_tableRows.append(rowObject); }
     bool isExposableTable() const { return m_isExposableTable; }
     void setIsExposableTable(bool newValue) { m_isExposableTable = newValue; }
-    AccessibilityObject* tableHeaderContainer() const { return m_tableHeaderContainer.get(); }
+    AccessibilityObject* tableHeaderContainer() const LIFETIME_BOUND { return m_tableHeaderContainer.get(); }
     void setTableHeaderContainer(AccessibilityObject& object) { m_tableHeaderContainer = object; }
 
     const Vector<Vector<Markable<AXID>>>& cellSlots() const LIFETIME_BOUND { return m_cellSlots; }

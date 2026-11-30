@@ -999,7 +999,7 @@ private:
     // Returns the AXLocalFrame in this cache's tree that proxies the direct child frame leading toward
     // the focused subframe, or nullptr if focus is not in a descendant local frame. Resolves the frame
     // owner element via TreeScope::focusedElementInScope() (as Document::activeElement() does).
-    AccessibilityObject* localFrameLeadingToFocusedFrame();
+    RefPtr<AccessibilityObject> localFrameLeadingToFocusedFrame();
 #endif
     void handleMenuListValueChanged(Element&);
     void handleTextChanged(AccessibilityObject*);

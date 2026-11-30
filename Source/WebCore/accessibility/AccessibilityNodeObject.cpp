@@ -2257,7 +2257,7 @@ AccessibilityObject* AccessibilityNodeObject::tableHeaderContainer()
     tableHeader->setParent(this);
     rareData->setTableHeaderContainer(tableHeader.get());
 
-    return rareData->tableHeaderContainer();
+    return this->rareData()->tableHeaderContainer();
 }
 
 AXCoreObject::AccessibilityChildrenVector AccessibilityNodeObject::columns()

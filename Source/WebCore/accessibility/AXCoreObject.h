@@ -1406,7 +1406,7 @@ public:
     virtual void mathPrescripts(AccessibilityMathMultiscriptPairs&) = 0;
     virtual void mathPostscripts(AccessibilityMathMultiscriptPairs&) = 0;
 
-    AccessibilityObjectWrapper* wrapper() const { return m_wrapper.get(); }
+    AccessibilityObjectWrapper* wrapper() const LIFETIME_BOUND { return m_wrapper.get(); }
 #if PLATFORM(COCOA)
     WEBCORE_EXPORT RetainPtr<id> platformElement() const;
 #endif

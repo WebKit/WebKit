@@ -1273,7 +1273,7 @@ static id scrollViewParent(AXCoreObject& axObject)
 
 #if ENABLE_ACCESSIBILITY_LOCAL_FRAME
     if (RefPtr crossFrameParent = axObject.crossFrameParentObject())
-        return crossFrameParent->wrapper();
+        return protect(crossFrameParent->wrapper()).autorelease();
 #endif
 
     // If this scroll view provides it's parent object (because it's a sub-frame), then
@@ -1354,7 +1354,7 @@ static id handleParentAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& ba
         RefPtr ancestor = backingObject.parentObjectUnignored();
         while (ancestor) {
             if (ancestor->isTree())
-                return ancestor->wrapper();
+                return protect(ancestor->wrapper()).autorelease();
             ancestor = ancestor->parentObjectUnignored();
         }
     }
@@ -1368,7 +1368,7 @@ static id handleParentAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& ba
         return [protect(parent->wrapper()) attachmentView];
 #endif
 
-    return parent->wrapper();
+    return protect(parent->wrapper()).autorelease();
 }
 
 static id handleSubroleAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
@@ -1469,7 +1469,7 @@ static id handleEnabledAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& b
 static id handleTitleUIElementAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     RefPtr object = backingObject.titleUIElement();
-    return object ? object->wrapper() : nil;
+    return object ? protect(object->wrapper()).autorelease() : nil;
 }
 
 static id handleValueDescriptionAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
@@ -1646,7 +1646,7 @@ static id handleDisclosingAttribute(WebAccessibilityObjectWrapper*, AXCoreObject
 static id handleActiveElementAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     RefPtr activeDescendant = backingObject.activeDescendant();
-    return activeDescendant ? activeDescendant->wrapper() : nil;
+    return activeDescendant ? protect(activeDescendant->wrapper()).autorelease() : nil;
 }
 
 static id handleVisibleChildrenAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
@@ -1729,13 +1729,13 @@ static id handleVisibleCharacterRangeAttribute(WebAccessibilityObjectWrapper* wr
 static id handleIncrementButtonAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     RefPtr incrementButton = backingObject.incrementButton();
-    return incrementButton ? incrementButton->wrapper() : nil;
+    return incrementButton ? protect(incrementButton->wrapper()).autorelease() : nil;
 }
 
 static id handleDecrementButtonAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     RefPtr decrementButton = backingObject.decrementButton();
-    return decrementButton ? decrementButton->wrapper() : nil;
+    return decrementButton ? protect(decrementButton->wrapper()).autorelease() : nil;
 }
 
 static id handleDateTimeComponentsAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
@@ -1870,11 +1870,11 @@ static id handleHeaderAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& ba
 {
     if (backingObject.isTableColumn()) {
         RefPtr header = backingObject.columnHeader();
-        return header ? header->wrapper() : nil;
+        return header ? protect(header->wrapper()).autorelease() : nil;
     }
     // Table case
     RefPtr headerContainer = backingObject.tableHeaderContainer();
-    return headerContainer ? headerContainer->wrapper() : nil;
+    return headerContainer ? protect(headerContainer->wrapper()).autorelease() : nil;
 }
 
 static id handleRowHeaderUIElementsAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
@@ -1992,7 +1992,7 @@ static id handleDisclosedByRowAttribute(WebAccessibilityObjectWrapper*, AXCoreOb
         RefPtr<AXCoreObject> ancestor = backingObject.parentObject();
         while (ancestor) {
             if (ancestor->isTreeItem())
-                return ancestor->wrapper();
+                return protect(ancestor->wrapper()).autorelease();
             if (ancestor->isTree())
                 return nil;
             ancestor = ancestor->parentObject();
@@ -2002,7 +2002,7 @@ static id handleDisclosedByRowAttribute(WebAccessibilityObjectWrapper*, AXCoreOb
 
     // ARIATreeGridRow case
     RefPtr row = backingObject.disclosedByRow();
-    return row ? row->wrapper() : nil;
+    return row ? protect(row->wrapper()).autorelease() : nil;
 }
 
 static id handleStartTextMarkerAttribute(WebAccessibilityObjectWrapper* wrapper, AXCoreObject& backingObject)
@@ -2050,13 +2050,13 @@ static id handleTableLevelAttribute(WebAccessibilityObjectWrapper*, AXCoreObject
 static id handleHorizontalScrollBarAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     RefPtr scrollBar = backingObject.scrollBar(AccessibilityOrientation::Horizontal);
-    return scrollBar ? scrollBar->wrapper() : nil;
+    return scrollBar ? protect(scrollBar->wrapper()).autorelease() : nil;
 }
 
 static id handleVerticalScrollBarAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     RefPtr scrollBar = backingObject.scrollBar(AccessibilityOrientation::Vertical);
-    return scrollBar ? scrollBar->wrapper() : nil;
+    return scrollBar ? protect(scrollBar->wrapper()).autorelease() : nil;
 }
 
 static id handleSortDirectionAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
@@ -2141,7 +2141,7 @@ static id handleARIAAtomicAttribute(WebAccessibilityObjectWrapper*, AXCoreObject
 static id handleMathRootIndexAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     RefPtr rootIndex = backingObject.mathRootIndexObject();
-    return rootIndex ? rootIndex->wrapper() : nil;
+    return rootIndex ? protect(rootIndex->wrapper()).autorelease() : nil;
 }
 
 static id handleMathRootRadicandAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
@@ -2153,43 +2153,43 @@ static id handleMathRootRadicandAttribute(WebAccessibilityObjectWrapper*, AXCore
 static id handleMathFractionNumeratorAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     RefPtr numerator = backingObject.mathNumeratorObject();
-    return numerator ? numerator->wrapper() : nil;
+    return numerator ? protect(numerator->wrapper()).autorelease() : nil;
 }
 
 static id handleMathFractionDenominatorAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     RefPtr denominator = backingObject.mathDenominatorObject();
-    return denominator ? denominator->wrapper() : nil;
+    return denominator ? protect(denominator->wrapper()).autorelease() : nil;
 }
 
 static id handleMathBaseAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     RefPtr base = backingObject.mathBaseObject();
-    return base ? base->wrapper() : nil;
+    return base ? protect(base->wrapper()).autorelease() : nil;
 }
 
 static id handleMathSubscriptAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     RefPtr subscript = backingObject.mathSubscriptObject();
-    return subscript ? subscript->wrapper() : nil;
+    return subscript ? protect(subscript->wrapper()).autorelease() : nil;
 }
 
 static id handleMathSuperscriptAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     RefPtr superscript = backingObject.mathSuperscriptObject();
-    return superscript ? superscript->wrapper() : nil;
+    return superscript ? protect(superscript->wrapper()).autorelease() : nil;
 }
 
 static id handleMathUnderAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     RefPtr under = backingObject.mathUnderObject();
-    return under ? under->wrapper() : nil;
+    return under ? protect(under->wrapper()).autorelease() : nil;
 }
 
 static id handleMathOverAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     RefPtr over = backingObject.mathOverObject();
-    return over ? over->wrapper() : nil;
+    return over ? protect(over->wrapper()).autorelease() : nil;
 }
 
 static id handleMathFencedOpenAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
@@ -2279,19 +2279,19 @@ static id handleServesAsTitleForUIElementsAttribute(WebAccessibilityObjectWrappe
 static id handleFocusableAncestorAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     RefPtr object = backingObject.focusableAncestor();
-    return object ? object->wrapper() : nil;
+    return object ? protect(object->wrapper()).autorelease() : nil;
 }
 
 static id handleEditableAncestorAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     RefPtr object = backingObject.editableAncestor();
-    return object ? object->wrapper() : nil;
+    return object ? protect(object->wrapper()).autorelease() : nil;
 }
 
 static id handleHighestEditableAncestorAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     RefPtr object = backingObject.highestEditableAncestor();
-    return object ? object->wrapper() : nil;
+    return object ? protect(object->wrapper()).autorelease() : nil;
 }
 
 static id handleTextInputMarkedRangeAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
@@ -3364,7 +3364,7 @@ static RenderObject* rendererForView(NSView* view)
     CheckedPtr cache = protect(renderer->document())->axObjectCache();
     RefPtr object = cache ? cache->getOrCreate(*renderer) : nil;
     RefPtr parent = object ? object->parentObjectUnignored() : nil;
-    return parent ? parent->wrapper() : nil;
+    return parent ? protect(parent->wrapper()).autorelease() : nil;
 }
 
 ALLOW_DEPRECATED_IMPLEMENTATIONS_BEGIN
@@ -4366,7 +4366,7 @@ static id handleCellForColumnAndRowParameterizedAttribute(WebAccessibilityObject
     if (!context.array || [context.array count] != 2)
         return nil;
     RefPtr cell = backingObject.cellForColumnAndRow([[context.array objectAtIndex:0] unsignedIntValue], [[context.array objectAtIndex:1] unsignedIntValue]);
-    return cell ? cell->wrapper() : nil;
+    return cell ? protect(cell->wrapper()).autorelease() : nil;
 }
 
 #if !ENABLE(ACCESSIBILITY_LOCAL_FRAME)

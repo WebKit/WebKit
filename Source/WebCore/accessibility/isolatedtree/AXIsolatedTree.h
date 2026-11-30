@@ -449,7 +449,7 @@ public:
     // Retrieve the tree for the frame ID of any LocalFrame
     WEBCORE_EXPORT static RefPtr<AXIsolatedTree> treeForFrameID(FrameIdentifier);
     AXObjectCache* axObjectCache() const;
-    constexpr AXGeometryManager* geometryManager() const { return m_geometryManager.get(); }
+    constexpr AXGeometryManager* geometryManager() const LIFETIME_BOUND { return m_geometryManager.get(); }
 
 #if ENABLE(ACCESSIBILITY_LOCAL_FRAME)
     AXFrameGeometry frameGeometry() const { return m_frameGeometry; }

@@ -2212,7 +2212,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     if (rootAccessibilityObject && rootAccessibilityObject->isAttachment() && rootAccessibilityObject->firstChild())
         return rootAccessibilityObject->firstChild()->wrapper();
     
-    return rootObject->wrapper();
+    return protect(rootObject->wrapper()).autorelease();
 }
 
 - (void)_clearOpener

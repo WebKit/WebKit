@@ -136,8 +136,8 @@ public:
     String debugDescription() const;
 
     size_t size() const { return runs.size(); }
-    const AXTextRun& at(size_t index) const { return (*this)[index]; }
-    const AXTextRun& operator[](size_t index) const { return runs[index]; }
+    const AXTextRun& at(size_t index) const LIFETIME_BOUND { return (*this)[index]; }
+    const AXTextRun& operator[](size_t index) const LIFETIME_BOUND { return runs[index]; }
 
     unsigned runLength(size_t index) const { return runs[index].length(); }
     size_t lastRunIndex() const { return size() - 1; }

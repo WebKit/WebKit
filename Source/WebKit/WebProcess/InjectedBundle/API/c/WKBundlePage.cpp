@@ -225,7 +225,10 @@ void* WKAccessibilityFocusedObject(WKBundlePageRef pageRef)
         return nullptr;
 
     RefPtr focus = axObjectCache->focusedObjectForPage(page.get());
-    return focus ? focus->wrapper() : nullptr;
+    if (!focus)
+        return nullptr;
+    void* wrapper = focus->wrapper();
+    return wrapper;
 }
 
 void* WKAccessibilityFocusedUIElement()

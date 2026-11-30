@@ -337,13 +337,19 @@ void* _WKAccessibilityRootObjectForTesting(WKBundleFrameRef frameRef)
         // they're only safe to call off the main-thread).
         tree->applyPendingChanges();
         RefPtr root = tree ? tree->rootNode() : nullptr;
-        return root ? root->wrapper() : nullptr;
+        if (!root)
+            return nullptr;
+        void* wrapper = root->wrapper();
+        return wrapper;
     }
 #endif // ENABLE(ACCESSIBILITY_ISOLATED_TREE)
 
     CheckedPtr cache = getAXObjectCache();
     RefPtr root = cache ? cache->rootObjectForFrame(*protect(protect(WebKit::toImpl(frameRef))->coreLocalFrame())) : nullptr;
-    return root ? root->wrapper() : nullptr;
+    if (!root)
+        return nullptr;
+    void* wrapper = root->wrapper();
+    return wrapper;
 }
 
 void _WKAccessibilityAllowAuthenticationForTesting(bool allow)
