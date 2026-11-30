@@ -5738,6 +5738,8 @@ static void logTextInteraction(const char* methodName, UIGestureRecognizer *loup
 
     [_textInteractionWrapper reset];
 
+    [self cancelAutoscroll];
+
     _keyboardDismissedInCurrentPresentationUpdate = NO;
     _editingEndedByUser = YES;
 }

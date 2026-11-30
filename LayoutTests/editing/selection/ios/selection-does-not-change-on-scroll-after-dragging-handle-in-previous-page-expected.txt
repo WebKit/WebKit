@@ -1,0 +1,12 @@
+Verifies that a selection handle drag that is cancelled by navigating away does not change the selection when the next page scrolls.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS getSelection().isCollapsed is true
+PASS getSelection().focusNode is text
+PASS getSelection().focusOffset is 68
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

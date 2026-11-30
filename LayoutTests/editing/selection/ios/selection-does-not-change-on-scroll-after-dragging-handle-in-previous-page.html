@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+<style>
+body {
+    margin: 0;
+    height: 3000px;
+}
+
+#editable {
+    width: 300px;
+    font-family: monospace;
+    font-size: 30px;
+}
+</style>
+<script>
+jsTestIsAsync = true;
+
+description("Verifies that a selection handle drag that is cancelled by navigating away does not change the selection when the next page scrolls.");
+
+addEventListener("load", async () => {
+    editable = document.getElementById("editable");
+    text = editable.firstChild;
+
+    if (location.search !== "?navigated") {
+        const { x, y } = UIHelper.midPointOfRect(editable.getBoundingClientRect());
+        await UIHelper.activateAndWaitForInputSessionAt(x, y);
+        await UIHelper.doubleTapAt(x, y);
+        await UIHelper.waitForDoubleTapDelay();
+
+        const handle = UIHelper.midPointOfRect(await UIHelper.getSelectionEndGrabberViewRect());
+        await UIHelper.sendEventStream(new UIHelper.EventStreamBuilder()
+            .begin(handle.x, handle.y)
+            .move(handle.x, handle.y - 120, 0.5)
+            .takeResult());
+
+        location.search = "?navigated";
+        return;
+    }
+
+    editable.focus();
+    getSelection().setBaseAndExtent(text, 68, text, 68);
+    await UIHelper.ensurePresentationUpdate();
+
+    await UIHelper.immediateScrollTo(0, 100);
+    await UIHelper.ensurePresentationUpdate();
+
+    shouldBeTrue("getSelection().isCollapsed");
+    shouldBe("getSelection().focusNode", "text");
+    shouldBe("getSelection().focusOffset", "68");
+
+    editable.remove();
+    finishJSTest();
+});
+</script>
+</head>
+<body>
+<div id="editable" contenteditable>Here's to the crazy ones. The misfits. The rebels. The troublemakers. The round pegs in the square holes.</div>
+</body>
+</html>
