@@ -86,7 +86,7 @@ public:
     NODELETE Element* pointerLockElement() const;
 
     void setCustomElementRegistry(RefPtr<CustomElementRegistry>&&);
-    CustomElementRegistry* customElementRegistry() const { return m_customElementRegistry.get(); }
+    CustomElementRegistry* customElementRegistry() const LIFETIME_BOUND { return m_customElementRegistry.get(); }
 
     WEBCORE_EXPORT RefPtr<Element> getElementById(const AtomString&) const;
     WEBCORE_EXPORT RefPtr<Element> getElementById(const String&) const;
@@ -141,7 +141,7 @@ public:
     inline ContainerNode& rootNode() const; // Defined in TreeScopeInlines.h
 
     inline IdTargetObserverRegistry& idTargetObserverRegistry();
-    IdTargetObserverRegistry* idTargetObserverRegistryIfExists() { return m_idTargetObserverRegistry.get(); }
+    IdTargetObserverRegistry* idTargetObserverRegistryIfExists() LIFETIME_BOUND { return m_idTargetObserverRegistry.get(); }
 
     RadioButtonGroups& radioButtonGroups();
 

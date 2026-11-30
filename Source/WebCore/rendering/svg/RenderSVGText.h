@@ -111,7 +111,7 @@ private:
     float strokeInflation(float strokeWidth) const;
     void updateVisualOverflow();
 
-    SVGPaintServerCache* svgPaintServerCache() const final { return m_svgPaintServerCache.ptr(); }
+    SVGPaintServerCache* svgPaintServerCache() const LIFETIME_BOUND final { return m_svgPaintServerCache.ptr(); }
 
     bool m_needsPositioningValuesUpdate : 1 { false };
     bool m_needsTransformUpdate : 1 { true }; // FIXME: [LBSE] Only needed for legacy SVG engine.

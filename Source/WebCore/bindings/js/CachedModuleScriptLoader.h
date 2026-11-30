@@ -58,7 +58,7 @@ public:
 
     bool load(Document&, URL&& sourceURL, std::optional<ServiceWorkersMode>, const URL& referrer);
 
-    CachedResource* cachedResource() { return m_cachedResource.get(); }
+    CachedResource* cachedResource() LIFETIME_BOUND { return m_cachedResource.get(); }
     CachedScriptFetcher& scriptFetcher() { return downcast<CachedScriptFetcher>(ModuleScriptLoader::scriptFetcher()); }
 
 private:

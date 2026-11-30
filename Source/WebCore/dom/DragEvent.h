@@ -51,7 +51,7 @@ public:
 
     virtual ~DragEvent();
 
-    DataTransfer* dataTransfer() const { return m_dataTransfer.get(); }
+    DataTransfer* dataTransfer() const LIFETIME_BOUND { return m_dataTransfer.get(); }
 
 private:
     DragEvent(const AtomString& eventType, Init&&);

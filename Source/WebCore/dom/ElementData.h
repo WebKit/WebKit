@@ -58,7 +58,7 @@ public:
     static constexpr ptrdiff_t idForStyleResolutionMemoryOffset() { return OBJECT_OFFSETOF(ElementData, m_idForStyleResolution); }
     void setIdForStyleResolution(const AtomString& newId) const { m_idForStyleResolution = newId; }
 
-    const StyleProperties* inlineStyle() const { return m_inlineStyle.get(); }
+    const StyleProperties* inlineStyle() const LIFETIME_BOUND { return m_inlineStyle.get(); }
     const ImmutableStyleProperties* presentationalHintStyle() const;
 
     unsigned length() const;

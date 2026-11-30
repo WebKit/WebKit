@@ -57,7 +57,7 @@ public:
     }
 
     // Used by the DOM.
-    const Ref<PropertyType>& baseVal() const { return m_baseVal; }
+    const Ref<PropertyType>& baseVal() const LIFETIME_BOUND { return m_baseVal; }
 
     // Used by SVGAnimator::progress.
     void setAnimVal(const ValueType& animVal)
@@ -147,7 +147,7 @@ protected:
     {
     }
 
-    PropertyType& ensureAnimVal()
+    PropertyType& ensureAnimVal() LIFETIME_BOUND
     {
         if (!m_animVal)
             m_animVal = PropertyType::create(this, SVGPropertyAccess::ReadOnly, m_baseVal->value());

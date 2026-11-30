@@ -44,7 +44,7 @@ class CSSShorthandSubstitutionValue final : public CSSValue {
 public:
     NODELETE static Ref<CSSShorthandSubstitutionValue> create(CSSPropertyID shorthandPropertyId, Ref<CSSSubstitutionValue>&&);
 
-    CSSSubstitutionValue& shorthandValue() const { return m_shorthandValue; }
+    CSSSubstitutionValue& shorthandValue() const LIFETIME_BOUND { return m_shorthandValue; }
     CSSPropertyID shorthandPropertyId() const { return m_shorthandPropertyId; }
 
     bool equals(const CSSShorthandSubstitutionValue& other) const { return m_shorthandValue.ptr() == other.m_shorthandValue.ptr(); }

@@ -263,7 +263,7 @@ public:
     WebGLAny getBufferParameter(GCGLenum target, GCGLenum pname);
     NODELETE WEBCORE_EXPORT std::optional<WebGLContextAttributes> getContextAttributes();
     WebGLContextAttributes creationAttributes() const { return m_creationAttributes; }
-    const WebGLContextAttributes& attributes() const { return m_attributes; }
+    const WebGLContextAttributes& attributes() const LIFETIME_BOUND { return m_attributes; }
     GCGLenum getError();
     virtual std::optional<WebGLExtensionAny> getExtension(const String& name) = 0;
     virtual WebGLAny getFramebufferAttachmentParameter(GCGLenum target, GCGLenum attachment, GCGLenum pname) = 0;
@@ -474,7 +474,7 @@ public:
     WEBCORE_EXPORT std::optional<VideoUploadRecordForTesting> lastVideoUploadForTesting();
 #endif
 
-    GraphicsContextGL* graphicsContextGL() const { return m_context; }
+    GraphicsContextGL* graphicsContextGL() const LIFETIME_BOUND { return m_context; }
 
     RefPtr<GraphicsLayerContentsDisplayDelegate> layerContentsDisplayDelegate() override;
 

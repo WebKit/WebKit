@@ -40,12 +40,12 @@ public:
     const SVGLengthValue& rx() const LIFETIME_BOUND { return m_rx->currentValue(); }
     const SVGLengthValue& ry() const LIFETIME_BOUND { return m_ry->currentValue(); }
 
-    SVGAnimatedLength& xAnimated() { return m_x; }
-    SVGAnimatedLength& yAnimated() { return m_y; }
-    SVGAnimatedLength& widthAnimated() { return m_width; }
-    SVGAnimatedLength& heightAnimated() { return m_height; }
-    SVGAnimatedLength& rxAnimated() { return m_rx; }
-    SVGAnimatedLength& ryAnimated() { return m_ry; }
+    SVGAnimatedLength& xAnimated() LIFETIME_BOUND { return m_x; }
+    SVGAnimatedLength& yAnimated() LIFETIME_BOUND { return m_y; }
+    SVGAnimatedLength& widthAnimated() LIFETIME_BOUND { return m_width; }
+    SVGAnimatedLength& heightAnimated() LIFETIME_BOUND { return m_height; }
+    SVGAnimatedLength& rxAnimated() LIFETIME_BOUND { return m_rx; }
+    SVGAnimatedLength& ryAnimated() LIFETIME_BOUND { return m_ry; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGRectElement, SVGGeometryElement>;
 

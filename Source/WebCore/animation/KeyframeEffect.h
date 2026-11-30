@@ -113,7 +113,7 @@ public:
 
     const Vector<ParsedKeyframe>& parsedKeyframes() const LIFETIME_BOUND { return m_parsedKeyframes; }
 
-    Element* target() const { return m_target.get(); }
+    Element* target() const LIFETIME_BOUND { return m_target.get(); }
     void setTarget(RefPtr<Element>&&);
 
     NODELETE bool targetsPseudoElement() const;

@@ -31,10 +31,10 @@ class SVGPolyElement : public SVGGeometryElement {
     WTF_MAKE_TZONE_ALLOCATED(SVGPolyElement);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGPolyElement);
 public:
-    const SVGPointList& points() const { return m_points->currentValue(); }
+    const SVGPointList& points() const LIFETIME_BOUND { return m_points->currentValue(); }
 
-    SVGPointList& points() { return m_points->baseVal(); }
-    SVGPointList& animatedPoints() { return m_points->animVal(); }
+    SVGPointList& points() LIFETIME_BOUND { return m_points->baseVal(); }
+    SVGPointList& animatedPoints() LIFETIME_BOUND { return m_points->animVal(); }
 
     size_t approximateMemoryCost() const override;
 

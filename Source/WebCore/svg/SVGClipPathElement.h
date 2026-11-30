@@ -38,7 +38,7 @@ public:
     static Ref<SVGClipPathElement> create(const QualifiedName&, Document&);
 
     SVGUnitTypes::SVGUnitType clipPathUnits() const { return m_clipPathUnits->currentValue<SVGUnitTypes::SVGUnitType>(); }
-    SVGAnimatedEnumeration& clipPathUnitsAnimated() { return m_clipPathUnits; }
+    SVGAnimatedEnumeration& clipPathUnitsAnimated() LIFETIME_BOUND { return m_clipPathUnits; }
 
     RefPtr<SVGGraphicsElement> shouldApplyPathClipping() const;
 

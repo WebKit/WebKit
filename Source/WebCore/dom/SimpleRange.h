@@ -141,7 +141,7 @@ public:
     enum QuirkFlag { DeprecatedZeroOffsetStartQuirk };
     IntersectingNodeIterator(const SimpleRange&, QuirkFlag);
 
-    Node& operator*() const { return *m_node; }
+    Node& operator*() const LIFETIME_BOUND { return *m_node; }
     Node* operator->() const { ASSERT(m_node); return m_node.get(); }
 
     operator bool() const { return m_node; }

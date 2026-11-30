@@ -68,7 +68,7 @@ public:
     Ref<StyleRuleFunctionDeclarations> copy() const { return adoptRef(*new StyleRuleFunctionDeclarations(*this)); }
 
     // Only contains property "result" and custom properties.
-    const StyleProperties& properties() const { return m_properties.get(); }
+    const StyleProperties& properties() const LIFETIME_BOUND { return m_properties.get(); }
     MutableStyleProperties& mutableProperties();
 
 private:

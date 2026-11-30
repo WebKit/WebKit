@@ -33,8 +33,8 @@ class CSSMathInvert final : public CSSMathValue {
     WTF_MAKE_TZONE_ALLOCATED(CSSMathInvert);
 public:
     NODELETE static Ref<CSSMathInvert> create(CSSNumberish&&);
-    CSSNumericValue& value() { return m_value.get(); }
-    const CSSNumericValue& value() const { return m_value.get(); }
+    CSSNumericValue& value() LIFETIME_BOUND { return m_value.get(); }
+    const CSSNumericValue& value() const LIFETIME_BOUND { return m_value.get(); }
 
     std::optional<CSSCalc::Child> toCalcTreeNode() const final;
 

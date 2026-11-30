@@ -58,14 +58,14 @@ public:
     void dispatch(Function<void()>&&) final;
     bool isCurrent() const final;
 
-    Thread* thread() const { return m_thread.get(); }
+    Thread* thread() const LIFETIME_BOUND { return m_thread.get(); }
 
     virtual void clearProxies() = 0;
 
     virtual WorkerDebuggerProxy* workerDebuggerProxy() const = 0;
     virtual WorkerLoaderProxy* workerLoaderProxy() const = 0;
 
-    WorkerOrWorkletGlobalScope* globalScope() const { return m_globalScope.get(); }
+    WorkerOrWorkletGlobalScope* globalScope() const LIFETIME_BOUND { return m_globalScope.get(); }
     WorkerRunLoop& runLoop() LIFETIME_BOUND { return m_runLoop; }
 
 #if ENABLE(WEBDRIVER_BIDI)

@@ -75,10 +75,9 @@ SUPPRESS_NODELETE ContentSecurityPolicy* SecurityContext::contentSecurityPolicy(
 
 SecurityOrigin* SecurityContext::securityOrigin() const
 {
-    RefPtr policy = securityOriginPolicy();
-    if (!policy)
+    if (!securityOriginPolicy())
         return nullptr;
-    return &policy->origin();
+    return &securityOriginPolicy()->origin();
 }
 
 SecurityOriginPolicy* SecurityContext::securityOriginPolicy() const

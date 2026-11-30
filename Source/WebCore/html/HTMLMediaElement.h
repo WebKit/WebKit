@@ -204,9 +204,9 @@ public:
     void ref() const final { HTMLElement::ref(); }
     void deref() const final { HTMLElement::deref(); }
 
-    TrackOpaqueRoot& trackOpaqueRoot() { return m_trackOpaqueRoot; }
+    TrackOpaqueRoot& trackOpaqueRoot() LIFETIME_BOUND { return m_trackOpaqueRoot; }
 
-    MediaPlayer* player() const { return m_player.get(); }
+    MediaPlayer* player() const LIFETIME_BOUND { return m_player.get(); }
     WEBCORE_EXPORT std::optional<MediaPlayerIdentifier> playerIdentifier() const;
 
     virtual bool isVideo() const { return false; }
@@ -235,7 +235,7 @@ public:
     RetainPtr<PlatformLayer> createVideoFullscreenLayer();
     WEBCORE_EXPORT void setVideoFullscreenLayer(PlatformLayer*, Function<void()>&& completionHandler = [] { });
 #ifdef __OBJC__
-    PlatformLayer* videoFullscreenLayer() const { return m_videoFullscreenLayer.get(); }
+    PlatformLayer* videoFullscreenLayer() const LIFETIME_BOUND { return m_videoFullscreenLayer.get(); }
 #endif
     virtual void setVideoFullscreenFrame(const FloatRect&);
     void setVideoFullscreenGravity(MediaPlayer::VideoGravity);
@@ -367,7 +367,7 @@ public:
 #endif
 
 #if ENABLE(LEGACY_ENCRYPTED_MEDIA)
-    WebKitMediaKeys* webkitKeys() const { return m_webKitMediaKeys.get(); }
+    WebKitMediaKeys* webkitKeys() const LIFETIME_BOUND { return m_webKitMediaKeys.get(); }
     void webkitSetMediaKeys(WebKitMediaKeys*);
 
     void keyAdded();
@@ -414,9 +414,9 @@ public:
     AudioTrackList& ensureAudioTracks();
     TextTrackList& ensureTextTracks();
     VideoTrackList& ensureVideoTracks();
-    AudioTrackList* audioTracks() const { return m_audioTracks.get(); }
-    TextTrackList* textTracks() const { return m_textTracks.get(); }
-    VideoTrackList* videoTracks() const { return m_videoTracks.get(); }
+    AudioTrackList* audioTracks() const LIFETIME_BOUND { return m_audioTracks.get(); }
+    TextTrackList* textTracks() const LIFETIME_BOUND { return m_textTracks.get(); }
+    VideoTrackList* videoTracks() const LIFETIME_BOUND { return m_videoTracks.get(); }
 
     CueList currentlyActiveCues() const;
 
@@ -612,14 +612,14 @@ public:
 
     MediaPlayer::Preload preloadValue() const { return m_preload; }
     NODELETE MediaPlayer::Preload effectivePreloadValue() const;
-    MediaElementSession* mediaSessionIfExists() const { return m_mediaSession.get(); }
+    MediaElementSession* mediaSessionIfExists() const LIFETIME_BOUND { return m_mediaSession.get(); }
     WEBCORE_EXPORT MediaElementSession& mediaSession() const;
 
     void pageScaleFactorChanged();
     void userInterfaceLayoutDirectionChanged();
     WEBCORE_EXPORT void setMediaControlsMaximumRightContainerButtonCountOverride(size_t);
     WEBCORE_EXPORT void setMediaControlsHidePlaybackRates(bool);
-    MediaControlsHost* mediaControlsHost() { return m_mediaControlsHost.get(); }
+    MediaControlsHost* mediaControlsHost() LIFETIME_BOUND { return m_mediaControlsHost.get(); }
 
     bool isDisablingSleep() const { return m_sleepDisabler.get(); }
 
@@ -696,7 +696,7 @@ public:
     enum class AutoplayEventPlaybackState { None, PreventedAutoplay, StartedWithUserGesture, StartedWithoutUserGesture };
 
 #if ENABLE(WIRELESS_PLAYBACK_TARGET)
-    RemotePlayback& remote() { return m_remote; }
+    RemotePlayback& remote() LIFETIME_BOUND { return m_remote; }
     void remoteHasAvailabilityCallbacksChanged();
 #endif
 
@@ -731,7 +731,7 @@ public:
     void setShowingStats(bool);
 
     enum class SpeechSynthesisState : uint8_t { None, Speaking, CompletingExtendedDescription, Paused };
-    TextTrackCue* cueBeingSpoken() const { return m_cueBeingSpoken.get(); }
+    TextTrackCue* cueBeingSpoken() const LIFETIME_BOUND { return m_cueBeingSpoken.get(); }
 #if ENABLE(SPEECH_SYNTHESIS)
     WEBCORE_EXPORT SpeechSynthesis& speechSynthesis();
 #endif

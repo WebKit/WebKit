@@ -49,7 +49,7 @@ public:
     const SimpleRange& checkingRange() const LIFETIME_BOUND { return m_checkingRange; }
     const SimpleRange& paragraphRange() const LIFETIME_BOUND { return m_paragraphRange; }
     const SimpleRange& automaticReplacementRange() const LIFETIME_BOUND { return m_automaticReplacementRange; }
-    Element* rootEditableElement() const { return m_rootEditableElement.get(); }
+    Element* rootEditableElement() const LIFETIME_BOUND { return m_rootEditableElement.get(); }
 
     NODELETE void setCheckerAndIdentifier(SpellChecker*, TextCheckingRequestIdentifier);
     void setExistingResults(const Vector<TextCheckingResult>&);

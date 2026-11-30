@@ -100,7 +100,7 @@ public:
 
     void adopt(CSSFontFace&);
 
-    CSSFontFace& backing() { return m_backing; }
+    CSSFontFace& backing() LIFETIME_BOUND { return m_backing; }
 
     void fontStateChanged(CSSFontFace&, CSSFontFace::Status oldState, CSSFontFace::Status newState) final;
 

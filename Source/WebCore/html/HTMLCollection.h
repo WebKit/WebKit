@@ -78,7 +78,7 @@ public:
     inline bool isRootedAtTreeScope() const;
     inline NodeListInvalidationType invalidationType() const;
     inline CollectionType type() const;
-    ContainerNode& ownerNode() const { return m_ownerNode; }
+    ContainerNode& ownerNode() const LIFETIME_BOUND { return m_ownerNode; }
     inline ContainerNode& rootNode() const;
     inline void invalidateCacheForAttribute(const QualifiedName& attributeName);
     WEBCORE_EXPORT virtual void invalidateCacheForDocument(Document&);

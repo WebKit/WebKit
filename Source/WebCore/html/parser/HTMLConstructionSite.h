@@ -159,8 +159,8 @@ public:
     bool hasReachedMaxDOMTreeDepth() const { return m_hasReachedMaxDOMTreeDepth; }
 
     bool isEmpty() const { return !m_openElements.stackDepth(); }
-    Element& currentElement() const { return m_openElements.top(); }
-    ContainerNode& currentNode() const { return m_openElements.topNode(); }
+    Element& currentElement() const LIFETIME_BOUND { return m_openElements.top(); }
+    ContainerNode& currentNode() const LIFETIME_BOUND { return m_openElements.topNode(); }
     ElementName currentElementName() const { return m_openElements.topElementName(); }
     HTMLStackItem& currentStackItem() const LIFETIME_BOUND { return m_openElements.topStackItem(); }
     TreeScope& treeScopeForCurrentNode();
@@ -170,11 +170,11 @@ public:
     HTMLFormattingElementList& activeFormattingElements() const LIFETIME_BOUND { return m_activeFormattingElements; }
     bool currentIsRootNode() { return &m_openElements.topNode() == &m_openElements.rootNode(); }
 
-    Element& head() const { return m_head.element(); }
+    Element& head() const LIFETIME_BOUND { return m_head.element(); }
     HTMLStackItem& headStackItem() LIFETIME_BOUND { return m_head; }
 
     void setForm(HTMLFormElement*);
-    HTMLFormElement* form() const { return m_form.get(); }
+    HTMLFormElement* form() const LIFETIME_BOUND { return m_form.get(); }
     NODELETE RefPtr<HTMLFormElement> takeForm();
 
     OptionSet<ParserContentPolicy> parserContentPolicy() { return m_parserContentPolicy; }

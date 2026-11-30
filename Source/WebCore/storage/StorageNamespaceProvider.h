@@ -59,7 +59,7 @@ public:
     virtual void cloneSessionStorageNamespaceForPage(Page&, Page&) { RELEASE_ASSERT_NOT_REACHED(); }
 
 protected:
-    StorageNamespace* optionalLocalStorageNamespace() { return m_localStorageNamespace.get(); }
+    StorageNamespace* optionalLocalStorageNamespace() LIFETIME_BOUND { return m_localStorageNamespace.get(); }
     unsigned sessionStorageQuota() const { return m_sessionStorageQuota; }
 
 private:

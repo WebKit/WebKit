@@ -60,7 +60,7 @@ public:
     bool hasAttribute(const AtomString&);
 
     const String& localHref() const LIFETIME_BOUND { return m_localHref; }
-    StyleSheet* sheet() const { return m_sheet.get(); }
+    StyleSheet* sheet() const LIFETIME_BOUND { return m_sheet.get(); }
 
     bool isCSS() const { return m_isCSS; }
 #if ENABLE(XSLT)

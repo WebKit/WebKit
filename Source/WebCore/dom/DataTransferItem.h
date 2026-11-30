@@ -55,7 +55,7 @@ public:
 
     ~DataTransferItem();
 
-    File* file() { return m_file; }
+    File* file() LIFETIME_BOUND { return m_file; }
     NODELETE void clearListAndPutIntoDisabledMode();
 
     NODELETE bool isFile() const;

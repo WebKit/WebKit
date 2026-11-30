@@ -343,7 +343,7 @@ public:
 
     bool matchesReadWritePseudoClass() const final;
 
-    HTMLImageLoader* imageLoader() { return m_imageLoader.get(); }
+    HTMLImageLoader* imageLoader() LIFETIME_BOUND { return m_imageLoader.get(); }
     HTMLImageLoader& ensureImageLoader();
 
     void capsLockStateMayHaveChanged();

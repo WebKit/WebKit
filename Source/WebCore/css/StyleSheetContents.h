@@ -67,7 +67,7 @@ public:
     
     const AtomString& defaultNamespace() LIFETIME_BOUND { return m_defaultNamespace; }
     NODELETE const AtomString& namespaceURIFromPrefix(const AtomString& prefix);
-    const CSSNamespacePrefixMap& namespacePrefixMap() const { return m_namespacePrefixMap; }
+    const CSSNamespacePrefixMap& namespacePrefixMap() const LIFETIME_BOUND { return m_namespacePrefixMap; }
 
     bool parseAuthorStyleSheet(const CachedCSSStyleSheet&, const SecurityOrigin*);
     WEBCORE_EXPORT bool parseString(const String&);

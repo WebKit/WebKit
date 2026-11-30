@@ -46,7 +46,7 @@ public:
 
     DECLARE_VISIT_CHILDREN;
 
-    WorkletGlobalScope& wrapped() const { return m_wrapped; }
+    WorkletGlobalScope& wrapped() const LIFETIME_BOUND { return m_wrapped; }
 
     static JSC::Structure* createStructure(JSC::VM&, JSC::JSGlobalObject*, JSC::JSValue);
     NODELETE static bool supportsRichSourceInfo(const JSC::JSGlobalObject*);

@@ -40,11 +40,11 @@ public:
     float stdDeviationX() const { return m_stdDeviationX->currentValue(); }
     float stdDeviationY() const { return m_stdDeviationY->currentValue(); }
 
-    SVGAnimatedString& in1Animated() { return m_in1; }
-    SVGAnimatedNumber& dxAnimated() { return m_dx; }
-    SVGAnimatedNumber& dyAnimated() { return m_dy; }
-    SVGAnimatedNumber& stdDeviationXAnimated() { return m_stdDeviationX; }
-    SVGAnimatedNumber& stdDeviationYAnimated() { return m_stdDeviationY; }
+    SVGAnimatedString& in1Animated() LIFETIME_BOUND { return m_in1; }
+    SVGAnimatedNumber& dxAnimated() LIFETIME_BOUND { return m_dx; }
+    SVGAnimatedNumber& dyAnimated() LIFETIME_BOUND { return m_dy; }
+    SVGAnimatedNumber& stdDeviationXAnimated() LIFETIME_BOUND { return m_stdDeviationX; }
+    SVGAnimatedNumber& stdDeviationYAnimated() LIFETIME_BOUND { return m_stdDeviationY; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGFEDropShadowElement, SVGFilterPrimitiveStandardAttributes>;
 

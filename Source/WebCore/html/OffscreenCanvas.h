@@ -152,7 +152,7 @@ public:
     ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, std::optional<UpdateElementGeometryOptions>);
     ExceptionOr<void> clearElementGeometry(const CanvasElementImageSource&);
 
-    CanvasRenderingContext* renderingContext() const final { return m_context.get(); }
+    CanvasRenderingContext* renderingContext() const LIFETIME_BOUND final { return m_context.get(); }
 
     std::unique_ptr<CSSParserContext> createCSSParserContext() const final;
 

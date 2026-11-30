@@ -87,7 +87,7 @@ public:
     bool hasFileOfType(const String&);
     bool hasStringOfType(Document&, const String&);
 
-    Pasteboard& pasteboard() { return *m_pasteboard; }
+    Pasteboard& pasteboard() LIFETIME_BOUND { return *m_pasteboard; }
     void commitToPasteboard(Pasteboard&);
 
 #if ENABLE(DRAG_SUPPORT)

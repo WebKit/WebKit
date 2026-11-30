@@ -52,7 +52,7 @@ public:
     virtual ~MediaEncryptedEvent();
 
     String initDataType() { return m_initDataType; }
-    JSC::ArrayBuffer* initData() { return m_initData.get(); }
+    JSC::ArrayBuffer* initData() LIFETIME_BOUND { return m_initData.get(); }
 
 private:
     MediaEncryptedEvent(const AtomString&, const MediaEncryptedEventInit&, IsTrusted);

@@ -321,7 +321,7 @@ public:
 
     virtual EventTarget* errorEventTarget() = 0;
 
-    DatabaseContext* databaseContext() { return m_databaseContext.get(); }
+    DatabaseContext* databaseContext() LIFETIME_BOUND { return m_databaseContext.get(); }
     void setDatabaseContext(DatabaseContext*);
 
     // These two methods are used when CryptoKeys are serialized into IndexedDB. As a side effect, it is also
@@ -333,7 +333,7 @@ public:
     int timerNestingLevel() const { return m_timerNestingLevel; }
     void setTimerNestingLevel(int timerNestingLevel) { m_timerNestingLevel = timerNestingLevel; }
 
-    RejectedPromiseTracker* rejectedPromiseTracker()
+    RejectedPromiseTracker* rejectedPromiseTracker() LIFETIME_BOUND
     {
         return m_rejectedPromiseTracker.get();
     }
@@ -350,7 +350,7 @@ public:
     WEBCORE_EXPORT String domainForCachePartition() const;
 
     bool allowsMediaDevices() const;
-    ServiceWorker* activeServiceWorker() const { return m_activeServiceWorker.get(); }
+    ServiceWorker* activeServiceWorker() const LIFETIME_BOUND { return m_activeServiceWorker.get(); }
     void setActiveServiceWorker(RefPtr<ServiceWorker>&&);
 
     void registerServiceWorker(ServiceWorker&);

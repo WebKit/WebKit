@@ -69,7 +69,7 @@ public:
 
     const MediaDescription& description() const;
 
-    VideoTrackConfiguration& configuration() const { return m_configuration; }
+    VideoTrackConfiguration& configuration() const LIFETIME_BOUND { return m_configuration; }
 
     void setPrivate(VideoTrackPrivate&);
 #if !RELEASE_LOG_DISABLED

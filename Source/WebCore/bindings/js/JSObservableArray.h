@@ -79,7 +79,7 @@ public:
 
     unsigned length() const { return m_array->length(); }
 
-    ObservableArray& getConcreteArray() const { return *m_array; }
+    ObservableArray& getConcreteArray() const LIFETIME_BOUND { return *m_array; }
 
     DECLARE_INFO;
 

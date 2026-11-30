@@ -41,7 +41,7 @@ public:
     ~NavigatorUserActivation();
 
     static UserActivation& userActivation(Navigator&);
-    UserActivation& userActivation() const { return m_userActivation; }
+    UserActivation& userActivation() const LIFETIME_BOUND { return m_userActivation; }
 
 private:
     static NavigatorUserActivation* from(Navigator&);

@@ -126,7 +126,7 @@ public:
     ~StyleRule();
 
     const CSSSelectorList& selectorList() const LIFETIME_BOUND { return m_selectorList; }
-    const StyleProperties& properties() const { return m_properties.get(); }
+    const StyleProperties& properties() const LIFETIME_BOUND { return m_properties.get(); }
     MutableStyleProperties& mutableProperties();
 
     bool isSplitRule() const { return m_isSplitRule; }
@@ -213,7 +213,7 @@ public:
     static Ref<StyleRuleFontFace> create(Ref<StyleProperties>&& properties) { return adoptRef(*new StyleRuleFontFace(WTF::move(properties))); }
     ~StyleRuleFontFace();
 
-    const StyleProperties& properties() const { return m_properties; }
+    const StyleProperties& properties() const LIFETIME_BOUND { return m_properties; }
     MutableStyleProperties& mutableProperties();
 
     Ref<StyleRuleFontFace> copy() const { return adoptRef(*new StyleRuleFontFace(*this)); }
@@ -293,7 +293,7 @@ public:
     ~StyleRulePage();
 
     const CSSSelector& selector() const LIFETIME_BOUND { return m_selectorList.first(); }
-    const StyleProperties& properties() const { return m_properties; }
+    const StyleProperties& properties() const LIFETIME_BOUND { return m_properties; }
     MutableStyleProperties& mutableProperties();
 
     void wrapperAdoptSelectorList(CSSSelectorList&& selectors) { m_selectorList = WTF::move(selectors); }

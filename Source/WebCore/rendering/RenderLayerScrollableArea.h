@@ -163,8 +163,8 @@ public:
 
     ScrollPosition scrollPosition() const final { return m_scrollPosition; }
 
-    Scrollbar* horizontalScrollbar() const final { return m_hBar.get(); }
-    Scrollbar* verticalScrollbar() const final { return m_vBar.get(); }
+    Scrollbar* horizontalScrollbar() const LIFETIME_BOUND final { return m_hBar.get(); }
+    Scrollbar* verticalScrollbar() const LIFETIME_BOUND final { return m_vBar.get(); }
     ScrollableArea* enclosingScrollableArea() const final;
 
     bool handleWheelEventForScrolling(const PlatformWheelEvent&, std::optional<WheelScrollGestureState>) final;
@@ -261,7 +261,7 @@ public:
     LayoutRect scrollRectToVisible(const LayoutRect& absoluteRect, const ScrollRectToVisibleOptions&);
     std::optional<LayoutRect> updateScrollPositionForScrollIntoView(const ScrollPositionChangeOptions&, const LayoutSize& revealOffset, const LayoutRect& localExposeRect);
 
-    ScrollAnchoringController* scrollAnchoringController() const final { return m_scrollAnchoringController.get(); }
+    ScrollAnchoringController* scrollAnchoringController() const LIFETIME_BOUND final { return m_scrollAnchoringController.get(); }
 
     void updateAnchorPositionedAfterScroll() final;
 

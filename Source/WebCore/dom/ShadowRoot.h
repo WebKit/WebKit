@@ -85,7 +85,7 @@ public:
     using TreeScope::getElementById;
     using TreeScope::rootNode;
 
-    Style::Scope& styleScope() { return *m_styleScope; }
+    Style::Scope& styleScope() LIFETIME_BOUND { return *m_styleScope; }
     StyleSheetList& styleSheets();
 
     bool delegatesFocus() const { return m_delegatesFocus; }

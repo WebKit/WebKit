@@ -146,7 +146,7 @@ public:
 
     RefPtr<JSC::MicrotaskDispatcher> createMicrotaskDispatcher(JSC::VM&, JSC::JSGlobalObject*) override;
 
-    const UserGestureTokenData& data() const { return m_data; }
+    const UserGestureTokenData& data() const LIFETIME_BOUND { return m_data; }
 
 private:
     UserGestureToken(const UserGestureTokenData&, Frame* documentFrame, Document*);

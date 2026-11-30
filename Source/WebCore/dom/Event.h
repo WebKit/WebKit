@@ -79,10 +79,10 @@ public:
 
     enum EventInterfaceType interfaceType() const { return static_cast<enum EventInterfaceType>(m_eventInterface); }
 
-    EventTarget* target() const { return m_target.get(); }
+    EventTarget* target() const LIFETIME_BOUND { return m_target.get(); }
     void setTarget(RefPtr<EventTarget>&&);
 
-    EventTarget* currentTarget() const { return m_currentTarget.get(); }
+    EventTarget* currentTarget() const LIFETIME_BOUND { return m_currentTarget.get(); }
     void setCurrentTarget(RefPtr<EventTarget>&&, std::optional<bool> isInShadowTree = std::nullopt);
     bool currentTargetIsInShadowTree() const { return m_currentTargetIsInShadowTree; }
 
@@ -134,7 +134,7 @@ public:
     bool cancelBubble() const { return propagationStopped(); }
     void setCancelBubble(bool);
 
-    Event* underlyingEvent() const { return m_underlyingEvent.get(); }
+    Event* underlyingEvent() const LIFETIME_BOUND { return m_underlyingEvent.get(); }
     void setUnderlyingEvent(Event*);
 
     // Returns true if the dispatch flag is set.

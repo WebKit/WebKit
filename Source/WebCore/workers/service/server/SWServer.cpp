@@ -172,7 +172,7 @@ String SWServer::serviceWorkerClientUserAgent(const ClientOrigin& clientOrigin) 
 SWServerWorker* SWServer::activeWorkerFromRegistrationID(ServiceWorkerRegistrationIdentifier identifier)
 {
     RefPtr registration = m_registrations.get(identifier);
-    return registration ? registration->activeWorker() : nullptr;
+    return registration ? m_registrations.get(identifier)->activeWorker() : nullptr;
 }
 
 SWServerRegistration* SWServer::getRegistration(const ServiceWorkerRegistrationKey& registrationKey)

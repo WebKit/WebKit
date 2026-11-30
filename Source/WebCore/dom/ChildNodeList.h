@@ -43,7 +43,7 @@ public:
     }
     virtual ~EmptyNodeList();
 
-    Node& ownerNode() { return m_owner; }
+    Node& ownerNode() LIFETIME_BOUND { return m_owner; }
 
 private:
     explicit EmptyNodeList(Node& owner) : m_owner(owner) { }
@@ -67,7 +67,7 @@ public:
 
     virtual ~ChildNodeList();
 
-    ContainerNode& ownerNode() { return m_parent; }
+    ContainerNode& ownerNode() LIFETIME_BOUND { return m_parent; }
 
     void invalidateCache();
 

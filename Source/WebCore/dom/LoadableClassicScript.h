@@ -56,7 +56,7 @@ public:
     bool isInlineModule() const final { return false; }
 
     Document* document() { return m_weakDocument.get(); }
-    CachedScript& cachedScript() { return *m_cachedScript; }
+    CachedScript& cachedScript() LIFETIME_BOUND { return *m_cachedScript; }
 
     bool load(Document&, const URL&);
     bool isAsync() const { return m_isAsync; }

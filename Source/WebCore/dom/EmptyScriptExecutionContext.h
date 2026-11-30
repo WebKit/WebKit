@@ -80,7 +80,7 @@ public:
     void addConsoleMessage(std::unique_ptr<Inspector::ConsoleMessage>&&) final { }
     void addConsoleMessage(MessageSource, MessageLevel, const String&, unsigned long) final { }
 
-    SecurityOrigin& topOrigin() const final { return m_origin.get(); }
+    SecurityOrigin& topOrigin() const LIFETIME_BOUND final { return m_origin.get(); }
 
     OptionSet<AdvancedPrivacyProtections> advancedPrivacyProtections() const final { return { }; }
     std::optional<uint64_t> noiseInjectionHashSalt() const { return std::nullopt; }
@@ -92,8 +92,8 @@ public:
     std::optional<Vector<uint8_t>> serializeAndWrapCryptoKey(CryptoKeyData&&) final { return std::nullopt; }
     std::optional<Vector<uint8_t>> unwrapCryptoKey(const Vector<uint8_t>&) final { return std::nullopt; }
 
-    JSC::VM& vm() final { return m_vm; }
-    JSC::VM* vmIfExists() const final { return m_vm.ptr(); }
+    JSC::VM& vm() LIFETIME_BOUND final { return m_vm; }
+    JSC::VM* vmIfExists() const LIFETIME_BOUND final { return m_vm.ptr(); }
 
     using RefCounted::ref;
     using RefCounted::deref;
@@ -126,7 +126,7 @@ private:
             return adoptRef(*new EmptyEventLoop(vm));
         }
 
-        MicrotaskQueue& microtaskQueue() final { return m_queue.get(); }
+        MicrotaskQueue& microtaskQueue() LIFETIME_BOUND final { return m_queue.get(); }
 
     private:
         explicit EmptyEventLoop(JSC::VM& vm)

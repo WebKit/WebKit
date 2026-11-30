@@ -36,7 +36,7 @@ public:
     Color stopColorIncludingOpacity() const;
 
     float offset() const { return m_offset->currentValue(); }
-    SVGAnimatedNumber& offsetAnimated() { return m_offset; }
+    SVGAnimatedNumber& offsetAnimated() LIFETIME_BOUND { return m_offset; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGStopElement, SVGElement>;
 

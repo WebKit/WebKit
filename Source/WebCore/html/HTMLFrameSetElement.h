@@ -48,8 +48,8 @@ public:
 
     bool hasBorderColor() const { return m_borderColorSet; }
 
-    std::span<const HTMLDimensionsListValue> rowDimensions() const { return m_rowDimensions.span(); }
-    std::span<const HTMLDimensionsListValue> colDimensions() const { return m_colDimensions.span(); }
+    std::span<const HTMLDimensionsListValue> rowDimensions() const LIFETIME_BOUND { return m_rowDimensions.span(); }
+    std::span<const HTMLDimensionsListValue> colDimensions() const LIFETIME_BOUND { return m_colDimensions.span(); }
 
     static RefPtr<HTMLFrameSetElement> findContaining(Element* descendant);
 

@@ -73,8 +73,9 @@ WebCoreOpaqueRoot CSSRule::opaqueRootForGCThread()
 
 const CSSParserContext& CSSRule::parserContext() const
 {
-    RefPtr styleSheet = parentStyleSheet();
-    return styleSheet ? styleSheet->contents().parserContext() : strictCSSParserContext();
+    if (!parentStyleSheet())
+        return strictCSSParserContext();
+    return parentStyleSheet()->contents().parserContext();
 }
 
 bool CSSRule::hasStyleRuleAncestor() const

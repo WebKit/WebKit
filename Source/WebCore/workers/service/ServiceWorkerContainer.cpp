@@ -161,7 +161,7 @@ ServiceWorker* ServiceWorkerContainer::controller() const
 {
     RefPtr context = scriptExecutionContext();
     ASSERT_WITH_MESSAGE(!context || is<Document>(*context) || is<DedicatedWorkerGlobalScope>(*context)  || is<SharedWorkerGlobalScope>(*context) || !context->activeServiceWorker(), "Only documents, dedicated and shared workers can have a controller.");
-    return context ? context->activeServiceWorker() : nullptr;
+    return context ? scriptExecutionContext()->activeServiceWorker() : nullptr;
 }
 
 void ServiceWorkerContainer::addRegistration(Variant<Ref<TrustedScriptURL>, String>&& relativeScriptURL, const RegistrationOptions& options, Ref<DeferredPromise>&& promise)

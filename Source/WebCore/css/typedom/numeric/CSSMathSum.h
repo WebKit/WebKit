@@ -38,7 +38,7 @@ class CSSMathSum final : public CSSMathValue {
 public:
     static ExceptionOr<Ref<CSSMathSum>> create(FixedVector<CSSNumberish>);
     static ExceptionOr<Ref<CSSMathSum>> create(Vector<Ref<CSSNumericValue>>);
-    const CSSNumericArray& values() const { return m_values.get(); }
+    const CSSNumericArray& values() const LIFETIME_BOUND { return m_values.get(); }
 
     std::optional<CSSCalc::Child> toCalcTreeNode() const final;
 

@@ -44,7 +44,7 @@ public:
     WEBCORE_EXPORT ExceptionOr<RefPtr<Node>> previousNode();
     void detach() { } // This is now a no-op as per the DOM specification.
 
-    Node* referenceNode() const { return m_referenceNode.node.get(); }
+    Node* referenceNode() const LIFETIME_BOUND { return m_referenceNode.node.get(); }
     bool pointerBeforeReferenceNode() const { return m_referenceNode.isPointerBeforeNode; }
 
     // This function is called before any node is removed from the document tree.

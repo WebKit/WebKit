@@ -55,7 +55,7 @@ public:
 
     ~Touch();
 
-    EventTarget* target() const { return m_target.get(); }
+    EventTarget* target() const LIFETIME_BOUND { return m_target.get(); }
     int identifier() const { return m_identifier; }
     double clientX() const { return m_clientPosition.x(); }
     double clientY() const { return m_clientPosition.y(); }

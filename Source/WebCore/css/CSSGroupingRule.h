@@ -44,8 +44,8 @@ public:
 
 protected:
     CSSGroupingRule(StyleRuleGroup&, CSSStyleSheet* parent);
-    const StyleRuleGroup& groupRule() const { return m_groupRule; }
-    StyleRuleGroup& groupRule() { return m_groupRule; }
+    const StyleRuleGroup& groupRule() const LIFETIME_BOUND { return m_groupRule; }
+    StyleRuleGroup& groupRule() LIFETIME_BOUND { return m_groupRule; }
     void reattach(StyleRuleBase&) override;
     void appendCSSTextForItems(StringBuilder&) const;
     void appendCSSTextWithReplacementURLsForItems(StringBuilder&, const CSS::SerializationContext&) const;

@@ -50,9 +50,9 @@ public:
 
     String customCSSText(const CSS::SerializationContext&) const;
 
-    CSSValue* axis() const { return m_axis; }
-    CSSValue* startInset() const { return m_startInset; }
-    CSSValue* endInset() const { return m_endInset; }
+    CSSValue* axis() const LIFETIME_BOUND { return m_axis; }
+    CSSValue* startInset() const LIFETIME_BOUND { return m_startInset; }
+    CSSValue* endInset() const LIFETIME_BOUND { return m_endInset; }
 
     bool equals(const CSSViewValue&) const;
 

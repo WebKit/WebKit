@@ -67,10 +67,10 @@ public:
     float radiusX() const { return m_radiusX->currentValue(); }
     float radiusY() const { return m_radiusY->currentValue(); }
 
-    SVGAnimatedString& in1Animated() { return m_in1; }
-    SVGAnimatedEnumeration& svgOperatorAnimated() { return m_svgOperator; }
-    SVGAnimatedNumber& radiusXAnimated() { return m_radiusX; }
-    SVGAnimatedNumber& radiusYAnimated() { return m_radiusY; }
+    SVGAnimatedString& in1Animated() LIFETIME_BOUND { return m_in1; }
+    SVGAnimatedEnumeration& svgOperatorAnimated() LIFETIME_BOUND { return m_svgOperator; }
+    SVGAnimatedNumber& radiusXAnimated() LIFETIME_BOUND { return m_radiusX; }
+    SVGAnimatedNumber& radiusYAnimated() LIFETIME_BOUND { return m_radiusY; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGFEMorphologyElement, SVGFilterPrimitiveStandardAttributes>;
 

@@ -57,7 +57,7 @@ public:
     Vector<String> paths() const;
 
     const Vector<Ref<File>>& files() const LIFETIME_BOUND { return m_files; }
-    const File& file(unsigned index) const { return m_files[index].get(); }
+    const File& file(unsigned index) const LIFETIME_BOUND { return m_files[index].get(); }
 
 private:
     FileList() = default;

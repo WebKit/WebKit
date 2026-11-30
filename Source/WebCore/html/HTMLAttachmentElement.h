@@ -95,7 +95,7 @@ public:
 
     bool isWideLayout() const { return m_implementation == Implementation::WideLayout || usesInlineProgress(); }
     bool usesInlineProgress() const { return m_implementation == Implementation::WideInlineProgressLayout; }
-    HTMLElement* wideLayoutShadowContainer() const { return m_containerElement.get(); }
+    HTMLElement* wideLayoutShadowContainer() const LIFETIME_BOUND { return m_containerElement.get(); }
     NODELETE HTMLElement* wideLayoutImageElement() const;
     WEBCORE_EXPORT static String shadowUserAgentStyleSheetText();
     static String inlineProgressShadowUserAgentStyleSheetText();

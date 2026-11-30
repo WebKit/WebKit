@@ -50,8 +50,8 @@ public:
 
     String customCSSText(const CSS::SerializationContext&) const;
 
-    CSSValue* scroller() const { return m_scroller; }
-    CSSValue* axis() const { return m_axis; }
+    CSSValue* scroller() const LIFETIME_BOUND { return m_scroller; }
+    CSSValue* axis() const LIFETIME_BOUND { return m_axis; }
 
     bool equals(const CSSScrollValue&) const;
 

@@ -41,7 +41,7 @@ public:
     void increment();
     void decrement();
 
-    Node* node() const { return m_anchorNode.get(); }
+    Node* node() const LIFETIME_BOUND { return m_anchorNode.get(); }
     int offsetInLeafNode() const { return m_offsetInAnchor; }
 
     NODELETE bool atStart() const;

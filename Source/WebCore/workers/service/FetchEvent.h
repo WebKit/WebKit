@@ -66,10 +66,10 @@ public:
     using ResponseCallback = CompletionHandler<void(std::expected<Ref<FetchResponse>, std::optional<ResourceError>>&&)>;
     WEBCORE_EXPORT void onResponse(ResponseCallback&&);
 
-    FetchRequest& request() { return m_request.get(); }
+    FetchRequest& request() LIFETIME_BOUND { return m_request.get(); }
     const String& clientId() const LIFETIME_BOUND { return m_clientId; }
     const String& resultingClientId() const LIFETIME_BOUND { return m_resultingClientId; }
-    DOMPromise& handled() const { return m_handled.get(); }
+    DOMPromise& handled() const LIFETIME_BOUND { return m_handled.get(); }
 
     void processRespondWithPromise(Ref<DOMPromise>&&);
     bool respondWithEntered() const { return m_respondWithEntered; }

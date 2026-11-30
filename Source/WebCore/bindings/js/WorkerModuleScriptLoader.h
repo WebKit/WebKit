@@ -56,7 +56,7 @@ public:
 
     void load(ScriptExecutionContext&, URL&& sourceURL, const URL& referrer);
 
-    WorkerScriptLoader& scriptLoader() { return m_scriptLoader.get(); }
+    WorkerScriptLoader& scriptLoader() LIFETIME_BOUND { return m_scriptLoader.get(); }
 
     static String taskMode();
     ReferrerPolicy referrerPolicy();

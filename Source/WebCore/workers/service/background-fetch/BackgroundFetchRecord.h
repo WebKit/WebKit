@@ -43,7 +43,7 @@ public:
     
     using ResponseReadyPromise = DOMPromiseProxy<IDLInterface<FetchResponse>>;
     ResponseReadyPromise& responseReady() LIFETIME_BOUND { return m_responseReadyPromise; }
-    FetchRequest& request() { return m_request; }
+    FetchRequest& request() LIFETIME_BOUND { return m_request; }
 
     void settleResponseReadyPromise(ExceptionOr<Ref<FetchResponse>>&&);
 

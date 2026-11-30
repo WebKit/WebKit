@@ -33,7 +33,7 @@ public:
     static Ref<SVGStyleElement> create(const QualifiedName&, Document&, bool createdByParser);
     virtual ~SVGStyleElement();
 
-    CSSStyleSheet* sheet() const { return m_styleSheetOwner.sheet(); }
+    CSSStyleSheet* sheet() const LIFETIME_BOUND { return m_styleSheetOwner.sheet(); }
 
     bool disabled() const;
     void setDisabled(bool);

@@ -37,10 +37,10 @@ public:
     static Ref<CSSValuePair> createSlashSeparated(Ref<CSSValue>, Ref<CSSValue>);
     static Ref<CSSValuePair> createNoncoalescing(Ref<CSSValue>, Ref<CSSValue>);
 
-    const CSSValue& first() const { return m_first; }
-    CSSValue& first() { return m_first; }
-    const CSSValue& second() const { return m_second; }
-    CSSValue& second() { return m_second; }
+    const CSSValue& first() const LIFETIME_BOUND { return m_first; }
+    CSSValue& first() LIFETIME_BOUND { return m_first; }
+    const CSSValue& second() const LIFETIME_BOUND { return m_second; }
+    CSSValue& second() LIFETIME_BOUND { return m_second; }
 
     String customCSSText(const CSS::SerializationContext&) const;
     bool equals(const CSSValuePair&) const;

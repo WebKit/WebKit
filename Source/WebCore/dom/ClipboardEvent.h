@@ -48,7 +48,7 @@ public:
         return adoptRef(*new ClipboardEvent(type, WTF::move(initializer)));
     }
 
-    DataTransfer* clipboardData() const { return m_clipboardData.get(); }
+    DataTransfer* clipboardData() const LIFETIME_BOUND { return m_clipboardData.get(); }
 
 private:
     ClipboardEvent(const AtomString& type, Ref<DataTransfer>&&);

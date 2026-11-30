@@ -69,7 +69,7 @@ public:
     NODELETE static void genericErrorFunc(void* userData, const char* msg, ...);
     
     // Only for libXSLT callbacks
-    XSLStyleSheet* xslStylesheet() const { return m_stylesheet.get(); }
+    XSLStyleSheet* xslStylesheet() const LIFETIME_BOUND { return m_stylesheet.get(); }
 
     using ParameterMap = HashMap<String, String>;
 

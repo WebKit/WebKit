@@ -58,12 +58,12 @@ public:
     const SVGAngleValue& orientAngle() const LIFETIME_BOUND { return m_orientAngle->currentValue(); }
     SVGMarkerOrientType orientType() const { return m_orientType->currentValue<SVGMarkerOrientType>(); }
 
-    SVGAnimatedLength& refXAnimated() { return m_refX; }
-    SVGAnimatedLength& refYAnimated() { return m_refY; }
-    SVGAnimatedLength& markerWidthAnimated() { return m_markerWidth; }
-    SVGAnimatedLength& markerHeightAnimated() { return m_markerHeight; }
-    SVGAnimatedEnumeration& markerUnitsAnimated() { return m_markerUnits; }
-    SVGAnimatedAngle& orientAngleAnimated() { return m_orientAngle; }
+    SVGAnimatedLength& refXAnimated() LIFETIME_BOUND { return m_refX; }
+    SVGAnimatedLength& refYAnimated() LIFETIME_BOUND { return m_refY; }
+    SVGAnimatedLength& markerWidthAnimated() LIFETIME_BOUND { return m_markerWidth; }
+    SVGAnimatedLength& markerHeightAnimated() LIFETIME_BOUND { return m_markerHeight; }
+    SVGAnimatedEnumeration& markerUnitsAnimated() LIFETIME_BOUND { return m_markerUnits; }
+    SVGAnimatedAngle& orientAngleAnimated() LIFETIME_BOUND { return m_orientAngle; }
     Ref<SVGAnimatedEnumeration> orientTypeAnimated() { return m_orientType.copyRef(); }
 
     AtomString orient() const;

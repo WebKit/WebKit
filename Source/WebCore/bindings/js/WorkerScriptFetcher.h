@@ -69,8 +69,8 @@ public:
     bool isLoaded() const { return m_isLoaded; }
     std::optional<LoadableScript::Error> error() const { return m_error; }
     bool wasCanceled() const { return m_wasCanceled; }
-    UniquedStringImpl* moduleKey() const { return m_moduleKey.get(); }
-    ModuleFetchParameters& parameters() { return m_parameters.get(); }
+    UniquedStringImpl* moduleKey() const LIFETIME_BOUND { return m_moduleKey.get(); }
+    ModuleFetchParameters& parameters() LIFETIME_BOUND { return m_parameters.get(); }
 
     void setReferrerPolicy(ReferrerPolicy referrerPolicy)
     {

@@ -53,7 +53,7 @@ public:
     const String& oldValue() const LIFETIME_BOUND { return m_oldValue; }
     const String& newValue() const LIFETIME_BOUND { return m_newValue; }
     const String& url() const LIFETIME_BOUND { return m_url; }
-    Storage* storageArea() const { return m_storageArea; }
+    Storage* storageArea() const LIFETIME_BOUND { return m_storageArea; }
 
     void initStorageEvent(const AtomString& type, bool canBubble, bool cancelable, const String& key, const String& oldValue, const String& newValue, const String& url, Storage* storageArea);
 

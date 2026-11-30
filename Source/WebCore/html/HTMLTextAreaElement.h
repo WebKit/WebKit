@@ -74,7 +74,7 @@ private:
     bool supportsReadOnly() const final { return true; }
 
     bool supportsPlaceholder() const final { return true; }
-    HTMLElement* placeholderElement() const final { return m_placeholder.get(); }
+    HTMLElement* placeholderElement() const LIFETIME_BOUND final { return m_placeholder.get(); }
     void updatePlaceholderText() final;
     bool isEmptyValue() const final { return value()->isEmpty(); }
 

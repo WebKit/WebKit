@@ -89,7 +89,7 @@ public:
             --(m_thisObject->m_pendingActivityInstanceCount);
         }
 
-        T& object() { return m_thisObject.get(); }
+        T& object() LIFETIME_BOUND { return m_thisObject.get(); }
 
     private:
         const Ref<T> m_thisObject;

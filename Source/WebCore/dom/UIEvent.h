@@ -53,7 +53,7 @@ public:
 
     WEBCORE_EXPORT void initUIEvent(const AtomString& type, bool canBubble, bool cancelable, RefPtr<WindowProxy>&&, int detail);
 
-    WindowProxy* view() const { return m_view.get(); }
+    WindowProxy* view() const LIFETIME_BOUND { return m_view.get(); }
     int detail() const { return m_detail; }
     EventTimingInteractionID interactionID() const { return m_interactionID; }
     void setInteractionID(EventTimingInteractionID interactionID) { m_interactionID = interactionID; }

@@ -87,7 +87,7 @@ public:
     NODELETE void overlayOwnerRef() const final { ref(); }
     void overlayOwnerDeref() const final { deref(); }
     NODELETE Page* overlayOwnerPage() const final;
-    NODELETE InspectorBackendClient* overlayOwnerBackendClient() const final { return m_inspectorBackendClient.get(); }
+    NODELETE InspectorBackendClient* overlayOwnerBackendClient() const LIFETIME_BOUND final { return m_inspectorBackendClient.get(); }
     Vector<size_t> overlayOwnerFlexLineStarts(const RenderObject&) const final;
 
     void inspectedPageDestroyed();
@@ -139,11 +139,11 @@ public:
     InspectorBackendClient* inspectorBackendClient() const LIFETIME_BOUND { return m_inspectorBackendClient.get(); }
     InspectorFrontendClient* inspectorFrontendClient() const { return m_inspectorFrontendClient; }
 
-    InstrumentingAgents& instrumentingAgents() const { return m_instrumentingAgents.get(); }
-    Inspector::FrontendRouter& frontendRouter() const { return m_frontendRouter.get(); }
-    Inspector::BackendDispatcher& backendDispatcher() const { return m_backendDispatcher.get(); }
-    WebInjectedScriptManager& injectedScriptManager() const { return m_injectedScriptManager.get(); }
-    DebuggerSuspensionController& debuggerSuspensionController() const { return m_debuggerSuspensionController.get(); }
+    InstrumentingAgents& instrumentingAgents() const LIFETIME_BOUND { return m_instrumentingAgents.get(); }
+    Inspector::FrontendRouter& frontendRouter() const LIFETIME_BOUND { return m_frontendRouter.get(); }
+    Inspector::BackendDispatcher& backendDispatcher() const LIFETIME_BOUND { return m_backendDispatcher.get(); }
+    WebInjectedScriptManager& injectedScriptManager() const LIFETIME_BOUND { return m_injectedScriptManager.get(); }
+    DebuggerSuspensionController& debuggerSuspensionController() const LIFETIME_BOUND { return m_debuggerSuspensionController.get(); }
     WEBCORE_EXPORT void suspendForDebuggerSession(DebuggerPauseSessionIdentifier);
     WEBCORE_EXPORT void resumeFromDebuggerSession(DebuggerPauseSessionIdentifier);
 
@@ -154,7 +154,7 @@ public:
     InspectorDOMAgent& ensureDOMAgent();
     WEBCORE_EXPORT InspectorPageAgent& ensurePageAgent();
 
-    Inspector::IdentifierRegistry& identifierRegistry() const { return m_identifierRegistry.get(); }
+    Inspector::IdentifierRegistry& identifierRegistry() const LIFETIME_BOUND { return m_identifierRegistry.get(); }
     WEBCORE_EXPORT void siteIsolationFirstEnabled();
 
     // InspectorEnvironment

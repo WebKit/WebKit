@@ -67,7 +67,7 @@ public:
         m_rects = WTF::move(rects);
     }
 
-    const Vector<FloatRect, 1>& unclippedAbsoluteRects() const
+    const Vector<FloatRect, 1>& unclippedAbsoluteRects() const LIFETIME_BOUND
     {
         ASSERT(m_isValid);
         return m_rects;

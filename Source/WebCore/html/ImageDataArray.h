@@ -49,7 +49,7 @@ public:
     NODELETE ImageDataPixelFormat pixelFormat() const;
     size_t length() const;
 
-    JSC::ArrayBufferView& arrayBufferView() const { return m_arrayBufferView.get(); }
+    JSC::ArrayBufferView& arrayBufferView() const LIFETIME_BOUND { return m_arrayBufferView.get(); }
     auto byteLength() const { return protect(arrayBufferView())->byteLength(); }
     auto isDetached() const { return protect(arrayBufferView())->isDetached(); }
 

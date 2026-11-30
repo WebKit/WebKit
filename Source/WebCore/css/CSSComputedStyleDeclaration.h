@@ -73,7 +73,7 @@ private:
     ExceptionOr<void> setPropertyInternal(CSSPropertyID, const String& value, IsImportant) final;
     Ref<MutableStyleProperties> copyProperties() const final;
 
-    Element& element() const { return m_element; }
+    Element& element() const LIFETIME_BOUND { return m_element; }
 
     NODELETE const Settings* settings() const final;
     const FixedVector<CSSPropertyID>& exposedComputedCSSPropertyIDs() const;

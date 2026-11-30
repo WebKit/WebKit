@@ -50,7 +50,7 @@ public:
     void addTeardown(Ref<VoidCallback>);
 
     bool active() { return m_active; }
-    AbortSignal& signal() { return m_signal.get(); }
+    AbortSignal& signal() LIFETIME_BOUND { return m_signal.get(); }
 
     static Ref<Subscriber> create(ScriptExecutionContext&, Ref<InternalObserver>&&, const SubscribeOptions&);
 

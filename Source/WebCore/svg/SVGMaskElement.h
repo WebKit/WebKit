@@ -44,12 +44,12 @@ public:
     SVGUnitTypes::SVGUnitType maskUnits() const { return m_maskUnits->currentValue<SVGUnitTypes::SVGUnitType>(); }
     SVGUnitTypes::SVGUnitType maskContentUnits() const { return m_maskContentUnits->currentValue<SVGUnitTypes::SVGUnitType>(); }
 
-    SVGAnimatedLength& xAnimated() { return m_x; }
-    SVGAnimatedLength& yAnimated() { return m_y; }
-    SVGAnimatedLength& widthAnimated() { return m_width; }
-    SVGAnimatedLength& heightAnimated() { return m_height; }
-    SVGAnimatedEnumeration& maskUnitsAnimated() { return m_maskUnits; }
-    SVGAnimatedEnumeration& maskContentUnitsAnimated() { return m_maskContentUnits; }
+    SVGAnimatedLength& xAnimated() LIFETIME_BOUND { return m_x; }
+    SVGAnimatedLength& yAnimated() LIFETIME_BOUND { return m_y; }
+    SVGAnimatedLength& widthAnimated() LIFETIME_BOUND { return m_width; }
+    SVGAnimatedLength& heightAnimated() LIFETIME_BOUND { return m_height; }
+    SVGAnimatedEnumeration& maskUnitsAnimated() LIFETIME_BOUND { return m_maskUnits; }
+    SVGAnimatedEnumeration& maskContentUnitsAnimated() LIFETIME_BOUND { return m_maskContentUnits; }
 
     FloatRect calculateMaskContentRepaintRect(RepaintRectCalculation);
 

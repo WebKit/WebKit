@@ -99,7 +99,7 @@ public:
     const Style::ComputedStyle* style() const LIFETIME_BOUND { return m_style.get(); }
     void setStyle(std::unique_ptr<Style::ComputedStyle>&& style) { m_style = WTF::move(style); }
 
-    TimingFunction* timingFunction() const { return m_timingFunction.get(); }
+    TimingFunction* timingFunction() const LIFETIME_BOUND { return m_timingFunction.get(); }
     void setTimingFunction(const RefPtr<TimingFunction>& timingFunction) { m_timingFunction = timingFunction; }
 
     void setCompositeOperation(std::optional<CompositeOperation> op) { m_compositeOperation = op; }

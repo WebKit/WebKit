@@ -38,7 +38,7 @@ public:
     ~SecurityOriginPolicy();
 
     // FIXME: This should return a const reference.
-    SecurityOrigin& origin() const { return m_securityOrigin; }
+    SecurityOrigin& origin() const LIFETIME_BOUND { return m_securityOrigin; }
 
 private:
     explicit SecurityOriginPolicy(Ref<SecurityOrigin>&&);

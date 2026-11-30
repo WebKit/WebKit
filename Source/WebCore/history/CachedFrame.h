@@ -49,8 +49,8 @@ class CachedFrameBase {
 public:
     void restore();
 
-    Document* document() const { return m_document.get(); }
-    FrameView* view() const { return m_view.get(); }
+    Document* document() const LIFETIME_BOUND { return m_document.get(); }
+    FrameView* view() const LIFETIME_BOUND { return m_view.get(); }
     const URL& url() const LIFETIME_BOUND { return m_url; }
     bool isMainFrame() { return m_isMainFrame; }
     bool containsFrame(const Frame&) const;
@@ -95,7 +95,7 @@ public:
     using CachedFrameBase::view;
     using CachedFrameBase::url;
     using CachedFrameBase::containsFrame;
-    DocumentLoader* documentLoader() const { return m_documentLoader.get(); }
+    DocumentLoader* documentLoader() const LIFETIME_BOUND { return m_documentLoader.get(); }
 
     NODELETE size_t descendantFrameCount() const;
 };

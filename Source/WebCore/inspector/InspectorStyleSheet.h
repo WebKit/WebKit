@@ -66,7 +66,7 @@ public:
     NODELETE const String& text() const { ASSERT(m_hasText); return m_text; }
     void setText(const String&);
     NODELETE bool hasText() const { return m_hasText; }
-    NODELETE RuleSourceDataList* sourceData() const { return m_sourceData.get(); }
+    NODELETE RuleSourceDataList* sourceData() const LIFETIME_BOUND { return m_sourceData.get(); }
     void setSourceData(std::unique_ptr<RuleSourceDataList>);
     NODELETE bool hasSourceData() const { return m_sourceData != nullptr; }
     CSSRuleSourceData* ruleSourceDataAt(unsigned) const;
@@ -159,7 +159,7 @@ public:
     NODELETE static Ref<InspectorStyle> create(const InspectorCSSId& styleId, Ref<CSSStyleDeclaration>&&, InspectorStyleSheet* parentStyleSheet);
     ~InspectorStyle();
 
-    CSSStyleDeclaration& cssStyle() const { return m_style.get(); }
+    CSSStyleDeclaration& cssStyle() const LIFETIME_BOUND { return m_style.get(); }
     Ref<Inspector::Protocol::CSS::CSSStyle> buildObjectForStyle();
     Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSComputedStyleProperty>> buildArrayForComputedStyle();
 
@@ -198,7 +198,7 @@ public:
 
     String id() const { return m_id; }
     String finalURL() const;
-    CSSStyleSheet* pageStyleSheet() const { return m_pageStyleSheet.get(); }
+    CSSStyleSheet* pageStyleSheet() const LIFETIME_BOUND { return m_pageStyleSheet.get(); }
     void reparseStyleSheet(const String&);
     ExceptionOr<void> setText(const String&);
     ExceptionOr<String> ruleHeaderText(const InspectorCSSId&);

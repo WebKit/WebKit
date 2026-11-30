@@ -41,7 +41,7 @@ public:
     static ExceptionOr<Ref<CSSSkewY>> create(Ref<CSSNumericValue>);
     static ExceptionOr<Ref<CSSSkewY>> create(Ref<const CSSFunctionValue>, Document&);
 
-    const CSSNumericValue& ay() const { return m_ay.get(); }
+    const CSSNumericValue& ay() const LIFETIME_BOUND { return m_ay.get(); }
     ExceptionOr<void> setAy(Ref<CSSNumericValue>);
 
     void serialize(StringBuilder&) const final;

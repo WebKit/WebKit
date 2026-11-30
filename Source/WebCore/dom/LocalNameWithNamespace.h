@@ -50,7 +50,7 @@ public:
     const AtomString& localName() const LIFETIME_BOUND { return m_canonical.localName(); }
 
     bool isHashTableDeletedValue() const { return m_canonical.isHashTableDeletedValue(); }
-    QualifiedName::QualifiedNameImpl* impl() const { return m_canonical.impl(); }
+    QualifiedName::QualifiedNameImpl* impl() const LIFETIME_BOUND { return m_canonical.impl(); }
 
     friend bool operator==(const LocalNameWithNamespace&, const LocalNameWithNamespace&) = default;
 

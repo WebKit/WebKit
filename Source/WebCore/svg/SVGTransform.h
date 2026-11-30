@@ -74,7 +74,7 @@ public:
 
     unsigned short type() { return m_value.type(); }
     float angle() { return m_value.angle(); }
-    SVGMatrix& matrix() { return m_value.matrix(); }
+    SVGMatrix& matrix() LIFETIME_BOUND { return m_value.matrix(); }
 
     ExceptionOr<void> setMatrix(DOMMatrix2DInit&& matrixInit)
     {

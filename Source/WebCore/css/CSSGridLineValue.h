@@ -35,7 +35,7 @@ class CSSGridLineValue final : public CSSValue {
 public:
     static Ref<CSSGridLineValue> create(CSS::GridLine);
 
-    const CSS::GridLine& line() const { return m_line; }
+    const CSS::GridLine& line() const LIFETIME_BOUND { return m_line; }
 
     String customCSSText(const CSS::SerializationContext&) const;
     bool equals(const CSSGridLineValue& other) const;

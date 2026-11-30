@@ -60,7 +60,7 @@ public:
     void defaultEventHandler(Event&);
 
     bool hasRel(Relation) const;
-    DOMTokenList& relList();
+    DOMTokenList& relList() LIFETIME_BOUND;
 
     String referrerPolicyForBindings() const;
     ReferrerPolicy referrerPolicy() const;

@@ -49,7 +49,7 @@ public:
 
     WEBCORE_EXPORT void initMutationEvent(const AtomString& type, bool canBubble, bool cancelable, Node* relatedNode, const String& prevValue, const String& newValue, const String& attrName, unsigned short attrChange);
 
-    Node* relatedNode() const { return m_relatedNode.get(); }
+    Node* relatedNode() const LIFETIME_BOUND { return m_relatedNode.get(); }
     String prevValue() const { return m_prevValue; }
     String newValue() const { return m_newValue; }
     String attrName() const { return m_attrName; }

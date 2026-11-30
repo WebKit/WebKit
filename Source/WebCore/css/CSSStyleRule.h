@@ -48,7 +48,7 @@ public:
     WEBCORE_EXPORT CSSStyleProperties& style();
 
     // FIXME: Not CSSOM. Remove.
-    StyleRule& styleRule() const { return m_styleRule.get(); }
+    StyleRule& styleRule() const LIFETIME_BOUND { return m_styleRule.get(); }
 
     WEBCORE_EXPORT CSSRuleList& cssRules() const;
     WEBCORE_EXPORT ExceptionOr<unsigned> insertRule(const String& rule, unsigned index);

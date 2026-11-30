@@ -43,7 +43,7 @@ public:
     static Ref<HTMLStyleElement> create(const QualifiedName&, Document&, bool createdByParser);
     virtual ~HTMLStyleElement();
 
-    CSSStyleSheet* sheet() const { return m_styleSheetOwner.sheet(); }
+    CSSStyleSheet* sheet() const LIFETIME_BOUND { return m_styleSheetOwner.sheet(); }
 
     WEBCORE_EXPORT bool disabled() const;
     WEBCORE_EXPORT void setDisabled(bool);

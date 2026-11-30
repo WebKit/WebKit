@@ -47,7 +47,7 @@ public:
 
     virtual ~PromiseRejectionEvent();
 
-    DOMPromise& promise() const { return m_promise.get(); }
+    DOMPromise& promise() const LIFETIME_BOUND { return m_promise.get(); }
     const JSValueInWrappedObject& reason() const LIFETIME_BOUND { return m_reason; }
 
 private:

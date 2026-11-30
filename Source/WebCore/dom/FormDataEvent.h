@@ -42,7 +42,7 @@ public:
     NODELETE static Ref<FormDataEvent> create(const AtomString&, Init&&);
     NODELETE static Ref<FormDataEvent> create(const AtomString&, CanBubble, IsCancelable, IsComposed, Ref<DOMFormData>&&);
 
-    const DOMFormData& formData() const { return m_formData.get(); }
+    const DOMFormData& formData() const LIFETIME_BOUND { return m_formData.get(); }
     
 private:
     FormDataEvent(const AtomString&, Init&&);

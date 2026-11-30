@@ -35,7 +35,7 @@ public:
 
     void setFrame(double x, double y, double width, double height);
 
-    PageOverlay* overlay() const { return m_overlay.get(); }
+    PageOverlay* overlay() const LIFETIME_BOUND { return m_overlay.get(); }
 
 private:
     explicit MockPageOverlay(PageOverlay*);

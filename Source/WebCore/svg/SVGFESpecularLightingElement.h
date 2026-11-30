@@ -43,12 +43,12 @@ public:
     float kernelUnitLengthX() const { return m_kernelUnitLengthX->currentValue(); }
     float kernelUnitLengthY() const { return m_kernelUnitLengthY->currentValue(); }
 
-    SVGAnimatedString& in1Animated() { return m_in1; }
-    SVGAnimatedNumber& specularConstantAnimated() { return m_specularConstant; }
-    SVGAnimatedNumber& specularExponentAnimated() { return m_specularExponent; }
-    SVGAnimatedNumber& surfaceScaleAnimated() { return m_surfaceScale; }
-    SVGAnimatedNumber& kernelUnitLengthXAnimated() { return m_kernelUnitLengthX; }
-    SVGAnimatedNumber& kernelUnitLengthYAnimated() { return m_kernelUnitLengthY; }
+    SVGAnimatedString& in1Animated() LIFETIME_BOUND { return m_in1; }
+    SVGAnimatedNumber& specularConstantAnimated() LIFETIME_BOUND { return m_specularConstant; }
+    SVGAnimatedNumber& specularExponentAnimated() LIFETIME_BOUND { return m_specularExponent; }
+    SVGAnimatedNumber& surfaceScaleAnimated() LIFETIME_BOUND { return m_surfaceScale; }
+    SVGAnimatedNumber& kernelUnitLengthXAnimated() LIFETIME_BOUND { return m_kernelUnitLengthX; }
+    SVGAnimatedNumber& kernelUnitLengthYAnimated() LIFETIME_BOUND { return m_kernelUnitLengthY; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGFESpecularLightingElement, SVGFilterPrimitiveStandardAttributes>;
 

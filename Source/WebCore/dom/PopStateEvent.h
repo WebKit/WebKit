@@ -50,9 +50,9 @@ public:
 
     const JSValueInWrappedObject& state() const LIFETIME_BOUND { return m_state; }
     JSValueInWrappedObject& cachedState() LIFETIME_BOUND { return m_cachedState; }
-    SerializedScriptValue* serializedState() const { return m_serializedState.get(); }
+    SerializedScriptValue* serializedState() const LIFETIME_BOUND { return m_serializedState.get(); }
 
-    History* history() const { return m_history.get(); }
+    History* history() const LIFETIME_BOUND { return m_history.get(); }
 
     bool hasUAVisualTransition() const { return m_hasUAVisualTransition; }
     void setHasUAVisualTransition(bool hasUAVisualTransition) { m_hasUAVisualTransition = hasUAVisualTransition; }

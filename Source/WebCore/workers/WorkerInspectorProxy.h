@@ -84,7 +84,7 @@ public:
     const URL& url() const LIFETIME_BOUND { return m_url; }
     const String& name() const LIFETIME_BOUND { return m_name; }
     const String& identifier() const LIFETIME_BOUND { return m_identifier; }
-    ScriptExecutionContext* scriptExecutionContext() const { return m_scriptExecutionContext.get(); }
+    ScriptExecutionContext* scriptExecutionContext() const LIFETIME_BOUND { return m_scriptExecutionContext.get(); }
 
     WorkerThreadStartMode workerStartMode(ScriptExecutionContext&);
     void workerStarted(ScriptExecutionContext&, WorkerThread*, const URL&, const String& name);

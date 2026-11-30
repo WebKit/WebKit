@@ -44,7 +44,7 @@ public:
         return adoptRef(*new ReplaceNodeWithSpanCommand(WTF::move(element)));
     }
 
-    HTMLElement* spanElement() { return m_spanElement.get(); }
+    HTMLElement* spanElement() LIFETIME_BOUND { return m_spanElement.get(); }
 
 private:
     explicit ReplaceNodeWithSpanCommand(Ref<HTMLElement>&&);

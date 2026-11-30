@@ -34,7 +34,7 @@ class CSSWebkitBoxReflectValue final : public CSSValue {
 public:
     static Ref<CSSWebkitBoxReflectValue> create(CSS::WebkitBoxReflect&&);
 
-    const CSS::WebkitBoxReflect& reflect() const { return m_reflect; }
+    const CSS::WebkitBoxReflect& reflect() const LIFETIME_BOUND { return m_reflect; }
 
     String customCSSText(const CSS::SerializationContext&) const;
     bool equals(const CSSWebkitBoxReflectValue&) const;

@@ -61,7 +61,7 @@ public:
     String getPropertyType(const String& tagName, const String& property, const String& elementNamespace) const;
 
     RefPtr<TrustedTypePolicy> defaultPolicy() const { return m_defaultPolicy; }
-    TrustedTypePolicy* defaultPolicyConcurrently() const { return m_defaultPolicy.get(); }
+    TrustedTypePolicy* defaultPolicyConcurrently() const LIFETIME_BOUND { return m_defaultPolicy.get(); }
 
 private:
     TrustedTypePolicyFactory(ScriptExecutionContext&);

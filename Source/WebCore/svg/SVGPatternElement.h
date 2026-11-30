@@ -52,13 +52,13 @@ public:
     SVGUnitTypes::SVGUnitType patternContentUnits() const { return m_patternContentUnits->currentValue<SVGUnitTypes::SVGUnitType>(); }
     const SVGTransformList& patternTransform() const LIFETIME_BOUND { return m_patternTransform->currentValue(); }
 
-    SVGAnimatedLength& xAnimated() { return m_x; }
-    SVGAnimatedLength& yAnimated() { return m_y; }
-    SVGAnimatedLength& widthAnimated() { return m_width; }
-    SVGAnimatedLength& heightAnimated() { return m_height; }
-    SVGAnimatedEnumeration& patternUnitsAnimated() { return m_patternUnits; }
-    SVGAnimatedEnumeration& patternContentUnitsAnimated() { return m_patternContentUnits; }
-    SVGAnimatedTransformList& patternTransformAnimated() { return m_patternTransform; }
+    SVGAnimatedLength& xAnimated() LIFETIME_BOUND { return m_x; }
+    SVGAnimatedLength& yAnimated() LIFETIME_BOUND { return m_y; }
+    SVGAnimatedLength& widthAnimated() LIFETIME_BOUND { return m_width; }
+    SVGAnimatedLength& heightAnimated() LIFETIME_BOUND { return m_height; }
+    SVGAnimatedEnumeration& patternUnitsAnimated() LIFETIME_BOUND { return m_patternUnits; }
+    SVGAnimatedEnumeration& patternContentUnitsAnimated() LIFETIME_BOUND { return m_patternContentUnits; }
+    SVGAnimatedTransformList& patternTransformAnimated() LIFETIME_BOUND { return m_patternTransform; }
 
 private:
     SVGPatternElement(const QualifiedName&, Document&);

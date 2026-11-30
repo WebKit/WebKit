@@ -150,7 +150,7 @@ public:
     
     WEBCORE_EXPORT static void initNormalWorld(JSC::VM*, WorkerThreadType);
 
-    DOMWrapperWorld& normalWorldSingleton() { return *m_normalWorld; }
+    DOMWrapperWorld& normalWorldSingleton() LIFETIME_BOUND { return *m_normalWorld; }
 
     void getAllWorlds(Vector<Ref<DOMWrapperWorld>>&);
 
@@ -168,7 +168,7 @@ public:
 
     virtual String overrideSourceURL(const JSC::StackFrame&, const String& originalSourceURL) const;
 
-    JSHeapData& heapData() { return m_heapData.get(); }
+    JSHeapData& heapData() LIFETIME_BOUND { return m_heapData.get(); }
 
     WebCoreBuiltinNames& builtinNames() LIFETIME_BOUND { return m_builtinNames; }
     JSBuiltinFunctions& builtinFunctions() LIFETIME_BOUND { return m_builtinFunctions; }

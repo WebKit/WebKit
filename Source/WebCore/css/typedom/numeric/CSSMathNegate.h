@@ -36,8 +36,8 @@ class CSSMathNegate final : public CSSMathValue {
     WTF_MAKE_TZONE_ALLOCATED(CSSMathNegate);
 public:
     template<typename... Args> static Ref<CSSMathNegate> create(Args&&... args) { return adoptRef(*new CSSMathNegate(std::forward<Args>(args)...)); }
-    CSSNumericValue& value() { return m_value.get(); }
-    const CSSNumericValue& value() const { return m_value.get(); }
+    CSSNumericValue& value() LIFETIME_BOUND { return m_value.get(); }
+    const CSSNumericValue& value() const LIFETIME_BOUND { return m_value.get(); }
 
     std::optional<CSSCalc::Child> toCalcTreeNode() const final;
 

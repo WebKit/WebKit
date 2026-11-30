@@ -88,7 +88,7 @@ public:
 
     bool isReachableFromOpaqueRoots(JSC::AbstractSlotVisitor&) const;
 
-    MutationCallback& callback() const { return m_callback.get(); }
+    MutationCallback& callback() const LIFETIME_BOUND { return m_callback.get(); }
 
     static void enqueueSlotChangeEvent(HTMLSlotElement&);
 

@@ -59,7 +59,7 @@ public:
 
     ~RegisteredEventListener() { ASSERT(!m_hasAbortSignal); }
 
-    EventListener& callback() const { return m_callback; }
+    EventListener& callback() const LIFETIME_BOUND { return m_callback; }
     bool useCapture() const { return m_useCapture; }
     bool isPassive() const { return m_isPassive; }
     bool isOnce() const { return m_isOnce; }

@@ -84,7 +84,7 @@ protected:
     virtual ExceptionOr<void> setPropertyInternal(CSSPropertyID, const String& value, IsImportant);
 
     CSSParserContext cssParserContext() const;
-    MutableStyleProperties& propertySet() const { return m_propertySet; }
+    MutableStyleProperties& propertySet() const LIFETIME_BOUND { return m_propertySet; }
 
     WeakPtr<CSSRule> m_parentRule;
     HashMap<CSSValue*, WeakPtr<DeprecatedCSSOMValue>> m_cssomValueWrappers;

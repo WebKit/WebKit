@@ -63,7 +63,7 @@ public:
 
     const Vector<Key>& keys() const LIFETIME_BOUND { return m_keys; };
 
-    const StyleProperties& properties() const { return m_properties; }
+    const StyleProperties& properties() const LIFETIME_BOUND { return m_properties; }
     MutableStyleProperties& mutableProperties();
 
     String cssText() const;

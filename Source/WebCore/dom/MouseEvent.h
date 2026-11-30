@@ -146,7 +146,7 @@ public:
     unsigned short buttons() const { return m_buttons; }
     SyntheticClickType syntheticClickType() const { return m_syntheticClickType; }
     bool buttonDown() const { return m_buttonDown; }
-    EventTarget* relatedTarget() const final { return m_relatedTarget.get(); }
+    EventTarget* relatedTarget() const LIFETIME_BOUND final { return m_relatedTarget.get(); }
     double force() const { return m_force; }
     void setForce(double force) { m_force = force; }
 

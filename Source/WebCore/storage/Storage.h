@@ -51,7 +51,7 @@ public:
     bool isSupportedPropertyName(const String&) const;
     Vector<AtomString> supportedPropertyNames() const;
 
-    StorageArea& area() const { return m_storageArea.get(); }
+    StorageArea& area() const LIFETIME_BOUND { return m_storageArea.get(); }
 
 private:
     Storage(LocalDOMWindow&, Ref<StorageArea>&&);

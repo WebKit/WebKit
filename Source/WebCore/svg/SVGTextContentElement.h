@@ -91,7 +91,7 @@ public:
     SVGLengthAdjustType lengthAdjust() const { return m_lengthAdjust->currentValue<SVGLengthAdjustType>(); }
 
     SVGAnimatedLength& textLengthAnimated();
-    SVGAnimatedEnumeration& lengthAdjustAnimated() { return m_lengthAdjust; }
+    SVGAnimatedEnumeration& lengthAdjustAnimated() LIFETIME_BOUND { return m_lengthAdjust; }
 
 protected:
     SVGTextContentElement(const QualifiedName&, Document&, const SVGPropertyRegistry&);

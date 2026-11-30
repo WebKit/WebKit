@@ -104,12 +104,12 @@ public:
     SVGStitchOptions stitchTiles() const { return m_stitchTiles->currentValue<SVGStitchOptions>(); }
     TurbulenceType type() const { return m_type->currentValue<TurbulenceType>(); }
 
-    SVGAnimatedNumber& baseFrequencyXAnimated() { return m_baseFrequencyX; }
-    SVGAnimatedNumber& baseFrequencyYAnimated() { return m_baseFrequencyY; }
-    SVGAnimatedInteger& numOctavesAnimated() { return m_numOctaves; }
-    SVGAnimatedNumber& seedAnimated() { return m_seed; }
-    SVGAnimatedEnumeration& stitchTilesAnimated() { return m_stitchTiles; }
-    SVGAnimatedEnumeration& typeAnimated() { return m_type; }
+    SVGAnimatedNumber& baseFrequencyXAnimated() LIFETIME_BOUND { return m_baseFrequencyX; }
+    SVGAnimatedNumber& baseFrequencyYAnimated() LIFETIME_BOUND { return m_baseFrequencyY; }
+    SVGAnimatedInteger& numOctavesAnimated() LIFETIME_BOUND { return m_numOctaves; }
+    SVGAnimatedNumber& seedAnimated() LIFETIME_BOUND { return m_seed; }
+    SVGAnimatedEnumeration& stitchTilesAnimated() LIFETIME_BOUND { return m_stitchTiles; }
+    SVGAnimatedEnumeration& typeAnimated() LIFETIME_BOUND { return m_type; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGFETurbulenceElement, SVGFilterPrimitiveStandardAttributes>;
 

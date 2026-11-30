@@ -89,8 +89,8 @@ public:
     const VisibleSelection& endingSelection() const LIFETIME_BOUND { return m_endingSelection; }
     void setStartingSelection(const VisibleSelection&);
     void setEndingSelection(const VisibleSelection&);
-    Element* startingRootEditableElement() const { return m_startingRootEditableElement.get(); }
-    Element* endingRootEditableElement() const { return m_endingRootEditableElement.get(); }
+    Element* startingRootEditableElement() const LIFETIME_BOUND { return m_startingRootEditableElement.get(); }
+    Element* endingRootEditableElement() const LIFETIME_BOUND { return m_endingRootEditableElement.get(); }
     void setRangeDeletedByUnapply(const VisiblePositionIndexRange&);
 
 #ifndef NDEBUG

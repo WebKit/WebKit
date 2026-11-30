@@ -36,9 +36,9 @@ public:
     float dx() const { return m_dx->currentValue(); }
     float dy() const { return m_dy->currentValue(); }
 
-    SVGAnimatedString& in1Animated() { return m_in1; }
-    SVGAnimatedNumber& dxAnimated() { return m_dx; }
-    SVGAnimatedNumber& dyAnimated() { return m_dy; }
+    SVGAnimatedString& in1Animated() LIFETIME_BOUND { return m_in1; }
+    SVGAnimatedNumber& dxAnimated() LIFETIME_BOUND { return m_dx; }
+    SVGAnimatedNumber& dyAnimated() LIFETIME_BOUND { return m_dy; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGFEOffsetElement, SVGFilterPrimitiveStandardAttributes>;
 

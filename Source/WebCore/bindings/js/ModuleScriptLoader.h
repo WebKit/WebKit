@@ -44,8 +44,8 @@ public:
         m_client = nullptr;
     }
 
-    JSC::ScriptFetcher& scriptFetcher() { return m_scriptFetcher.get(); }
-    JSC::ScriptFetchParameters* parameters() { return m_parameters.get(); }
+    JSC::ScriptFetcher& scriptFetcher() LIFETIME_BOUND { return m_scriptFetcher.get(); }
+    JSC::ScriptFetchParameters* parameters() LIFETIME_BOUND { return m_parameters.get(); }
 
     virtual bool isCachedModuleScriptLoader() const { return false; }
     virtual bool isWorkerModuleScriptLoader() const { return false; }
