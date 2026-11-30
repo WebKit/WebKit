@@ -218,18 +218,20 @@ RegisterSet RegisterSet::llintBaselineCalleeSaveRegisters()
 {
     RegisterSet result;
 #if CPU(X86_64)
-    result.add(GPRInfo::regCS1);
+    static_assert(GPRInfo::regCS1 == GPRInfo::metadataTableRegister);
     static_assert(GPRInfo::regCS2 == GPRInfo::jitDataRegister);
     static_assert(GPRInfo::regCS3 == GPRInfo::numberTagRegister);
     static_assert(GPRInfo::regCS4 == GPRInfo::notCellMaskRegister);
+    result.add(GPRInfo::regCS1);
     result.add(GPRInfo::regCS2);
     result.add(GPRInfo::regCS3);
     result.add(GPRInfo::regCS4);
 #elif CPU(ARM64) || CPU(RISCV64)
-    result.add(GPRInfo::regCS6);
+    static_assert(GPRInfo::regCS6 == GPRInfo::metadataTableRegister);
     static_assert(GPRInfo::regCS7 == GPRInfo::jitDataRegister);
     static_assert(GPRInfo::regCS8 == GPRInfo::numberTagRegister);
     static_assert(GPRInfo::regCS9 == GPRInfo::notCellMaskRegister);
+    result.add(GPRInfo::regCS6);
     result.add(GPRInfo::regCS7);
     result.add(GPRInfo::regCS8);
     result.add(GPRInfo::regCS9);
