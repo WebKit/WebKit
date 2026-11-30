@@ -46,15 +46,16 @@ Gradient::Gradient(Data&& data, ColorInterpolationMethod colorInterpolationMetho
     : m_data { WTF::move(data) }
     , m_colorInterpolationMethod { colorInterpolationMethod }
     , m_spreadMethod { spreadMethod }
-    , m_stops { WTF::move(stops) }
     , m_isTransient { isTransient }
+    , m_stops { WTF::move(stops) }
 {
 }
 
 Gradient::~Gradient()
 {
+    Locker locker { m_lock };
     for (CheckedRef observer : m_observers)
-        observer->willDestroyGradient(*this);
+        observer->willDestroyGradient(m_identifier);
 }
 
 void Gradient::adjustParametersForTiledDrawing(FloatSize& size, FloatRect& srcRect, const FloatSize& spacing) const
