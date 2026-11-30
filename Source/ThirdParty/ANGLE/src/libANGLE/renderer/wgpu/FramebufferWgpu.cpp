@@ -655,17 +655,12 @@ angle::Result FramebufferWgpu::syncState(const gl::Context *context,
             {
                 ANGLE_TRY(mRenderTargetCache.updateDepthStencilRenderTarget(context, mState));
                 dirtyDepthStencilAttachment = true;
-                // Update the current depth stencil texture format let the context know if this
-                // framebuffer is bound for draw
+                // Update the current depth stencil texture format. onFramebufferChange() lets the
+                // context know if this framebuffer is bound for draw.
                 RenderTargetWgpu *rt       = mRenderTargetCache.getDepthStencil();
                 mCurrentDepthStencilFormat = (rt && rt->getImage())
                                                  ? rt->getImage()->toWgpuTextureFormat()
                                                  : WGPUTextureFormat_Undefined;
-                if (binding == GL_DRAW_FRAMEBUFFER)
-                {
-                    contextWgpu->setDepthStencilFormat(mCurrentDepthStencilFormat);
-                }
-
                 break;
             }
 
@@ -713,17 +708,12 @@ angle::Result FramebufferWgpu::syncState(const gl::Context *context,
                     contextWgpu->updatePipelineColorMasks();
                 }
 
-                // Update the current color texture formats let the context know if this framebuffer
-                // is bound for draw
+                // Update the current color texture formats. onFramebufferChange() lets the context
+                // know if this framebuffer is bound for draw.
                 RenderTargetWgpu *rt = mRenderTargetCache.getColorDraw(mState, colorIndexGL);
                 mCurrentColorAttachmentFormats[colorIndexGL] =
                     (rt && rt->getImage()) ? rt->getImage()->toWgpuTextureFormat()
                                            : WGPUTextureFormat_Undefined;
-                if (binding == GL_DRAW_FRAMEBUFFER)
-                {
-                    contextWgpu->setColorAttachmentFormat(
-                        colorIndexGL, mCurrentColorAttachmentFormats[colorIndexGL]);
-                }
 
                 dirtyColorAttachments.set(colorIndexGL);
                 break;
