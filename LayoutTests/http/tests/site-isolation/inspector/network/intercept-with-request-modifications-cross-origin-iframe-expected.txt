@@ -1,0 +1,29 @@
+Test that Network.interceptWithRequest edits the method, headers and postData of a request Web Inspector paused in a cross-origin iframe's process, as the server receives it.
+
+
+== Running test suite: SiteIsolation.Network.InterceptWithRequestModifications
+-- Running test case: SiteIsolation.Network.InterceptWithRequestModifications.CrossOriginIFrameTargetExists
+PASS: Added target should be a FrameTarget, proving a separate-process OOPIF.
+PASS: Network should be enabled on the backend target.
+
+-- Running test case: SiteIsolation.Network.InterceptWithRequestModifications.Unedited
+PASS: Fetch should not complete while its load is paused.
+PASS: Status should be the original one.
+Echoed method: GET
+Echoed X-Inspector-Edit: (none)
+Echoed post field edited: (none)
+PASS: The unedited request should reach the echo as a GET.
+PASS: The unedited request should not carry the edited header.
+
+-- Running test case: SiteIsolation.Network.InterceptWithRequestModifications.EditMethodHeadersPostData
+PASS: Fetch should not complete while its load is paused.
+PASS: Network.interceptWithRequest with an edited method, headers and postData should succeed.
+PASS: Status should be the original one.
+Echoed method: POST
+Echoed X-Inspector-Edit: edited-value
+Echoed post field edited: edited-body
+PASS: The echoed request method should be the edited method.
+PASS: The echoed request should carry the edited header.
+PASS: The echoed request should carry the edited Content-Type.
+PASS: The echoed request body should carry the edited postData.
+
