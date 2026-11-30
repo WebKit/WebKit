@@ -264,18 +264,18 @@ window.UIHelper = class UIHelper {
         });
     }
 
-    static tapElement(element, delay = 0)
+    static tapElement(element)
     {
         const x = element.offsetLeft + (element.offsetWidth / 2);
         const y = element.offsetTop + (element.offsetHeight / 2);
-        this.tapAt(x, y);
+        return this.tapAt(x, y);
     }
 
     static doubleTapElement(element, delay = 0)
     {
         const x = element.offsetLeft + (element.offsetWidth / 2);
         const y = element.offsetTop + (element.offsetHeight / 2);
-        this.doubleTapAt(x, y, delay);
+        return this.doubleTapAt(x, y, delay);
     }
 
     static doubleTapAt(x, y, delay = 0)
