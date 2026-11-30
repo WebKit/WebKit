@@ -33,7 +33,9 @@ WI.MemoryTimeline = class MemoryTimeline extends WI.ProcessSampleTimeline
     {
         console.assert(memoryPressureEvent instanceof WI.MemoryPressureEvent);
 
-        this._pressureEvents.push(memoryPressureEvent);
+        // Events from multiple sources can arrive out of order, and consumers binary search by timestamp.
+        let index = this._pressureEvents.upperBound(memoryPressureEvent.timestamp, (time, event) => time - event.timestamp);
+        this._pressureEvents.splice(index, 0, memoryPressureEvent);
 
         this.dispatchEventToListeners(WI.MemoryTimeline.Event.MemoryPressureEventAdded, {memoryPressureEvent});
     }

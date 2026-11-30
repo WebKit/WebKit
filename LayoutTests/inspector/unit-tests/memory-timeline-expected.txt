@@ -1,0 +1,7 @@
+Testing that WI.MemoryTimeline keeps memory pressure events sorted by timestamp when they arrive out of order.
+
+
+== Running test suite: MemoryTimeline
+-- Running test case: MemoryTimeline.AddMemoryPressureEvent.OutOfOrderEventsStaySorted
+PASS: Memory pressure events should be sorted by timestamp.
+

@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createSyncSuite("MemoryTimeline");
+
+    function makeEvent(timestamp)
+    {
+        return new WI.MemoryPressureEvent(timestamp, WI.MemoryPressureEvent.Severity.Critical);
+    }
+
+    suite.addTestCase({
+        name: "MemoryTimeline.AddMemoryPressureEvent.OutOfOrderEventsStaySorted",
+        test() {
+            let timeline = new WI.MemoryTimeline(WI.TimelineRecord.Type.Memory);
+
+            timeline.addMemoryPressureEvent(makeEvent(3000));
+            timeline.addMemoryPressureEvent(makeEvent(1000));
+            timeline.addMemoryPressureEvent(makeEvent(3500));
+            timeline.addMemoryPressureEvent(makeEvent(1500));
+            timeline.addMemoryPressureEvent(makeEvent(2000));
+
+            InspectorTest.expectShallowEqual(timeline.memoryPressureEvents.map((event) => event.timestamp), [1000, 1500, 2000, 3000, 3500], "Memory pressure events should be sorted by timestamp.");
+            return true;
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+    <p>Testing that WI.MemoryTimeline keeps memory pressure events sorted by timestamp when they arrive out of order.</p>
+</body>
+</html>
