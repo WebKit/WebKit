@@ -1072,7 +1072,7 @@ void WebLocalFrameLoaderClient::dispatchDecidePolicyForNewWindowAction(const Nav
         webPage->canHandleRequest(request),
         navigationAction.shouldOpenExternalURLsPolicy(),
         navigationAction.downloadAttribute(),
-        mouseEventData ? mouseEventData->locationInRootViewCoordinates : FloatPoint(),
+        mouseEventData ? mouseEventData->locationInMainFrameViewCoordinates : FloatPoint(),
         { }, /* redirectResponse */
         false, /* isRequestFromClientOrUserInput */
         false, /* hasOpenedFrames */

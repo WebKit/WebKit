@@ -51,6 +51,7 @@
 #import <WebKit/WKHitTestResult.h>
 #import <WebKit/WKJSHandle.h>
 #import <WebKit/WKMenuItemIdentifiersPrivate.h>
+#import <WebKit/WKNavigationActionPrivate.h>
 #import <WebKit/WKPage.h>
 #import <WebKit/WKStringCF.h>
 #import <WebKit/WKUIDelegatePrivate.h>
@@ -2967,6 +2968,33 @@ TEST(SiteIsolation, OpenElementActionOnLinkInCrossOriginIframe)
     ASSERT_TRUE(Util::runFor(&navigationAttempted, 5_s));
     EXPECT_WK_STREQ("https://webkit.org/destination", [navigationURL absoluteString]);
     EXPECT_FALSE(targetsMainFrame);
+}
+
+TEST(SiteIsolation, NavigationActionClickLocationInCrossOriginIframe)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { mainFrameWithPositionedCrossOriginIframe } },
+        { "/iframe"_s, { "<body style='margin: 0'><a href='https://webkit.org/destination' style='display: block; width: 400px; height: 300px;'>link</a></body>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView waitForNextPresentationUpdate];
+
+    __block bool navigationAttempted = false;
+    __block CGPoint clickLocation = CGPointZero;
+    [navigationDelegate setDecidePolicyForNavigationAction:^(WKNavigationAction *action, void (^decisionHandler)(WKNavigationActionPolicy)) {
+        clickLocation = action._clickLocationInRootViewCoordinates;
+        navigationAttempted = true;
+        decisionHandler(WKNavigationActionPolicyCancel);
+    }];
+
+    [webView _simulateElementAction:_WKElementActionTypeOpen atLocation:CGPointMake(300, 250)];
+
+    ASSERT_TRUE(Util::runFor(&navigationAttempted, 5_s));
+    EXPECT_EQ(300, clickLocation.x);
+    EXPECT_EQ(250, clickLocation.y);
 }
 
 // When a tap in a cross-origin iframe isn't handled as a click, clients are told where it was, in the main frame's

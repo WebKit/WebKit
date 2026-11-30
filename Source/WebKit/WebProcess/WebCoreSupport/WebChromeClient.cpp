@@ -438,7 +438,7 @@ RefPtr<Page> WebChromeClient::createWindow(LocalFrame& frame, const String& open
         page->canHandleRequest(navigationAction.originalRequest()),
         navigationAction.shouldOpenExternalURLsPolicy(),
         navigationAction.downloadAttribute(),
-        mouseEventData ? mouseEventData->locationInRootViewCoordinates : FloatPoint { },
+        mouseEventData ? mouseEventData->locationInMainFrameViewCoordinates : FloatPoint { },
         { }, /* redirectResponse */
         navigationAction.isRequestFromClientOrUserInput(),
         false, /* hasOpenedFrames */
