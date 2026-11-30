@@ -55,6 +55,7 @@
 #include "TrustedType.h"
 #include "UnsafeHTMLParserOptions.h"
 #include "WebAnimation.h"
+#include "WritableStream.h"
 #include "markup.h"
 #include <wtf/TZoneMallocInlines.h>
 
@@ -252,6 +253,20 @@ ExceptionOr<void> ShadowRoot::setHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&& 
 }
 
 // https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#dom-shadowroot-appendhtml
+ExceptionOr<Ref<WritableStream>> ShadowRoot::streamHTML(JSDOMGlobalObject& globalObject, SetHTMLOptions&& options)
+{
+    Ref target = *this;
+    auto stream = createHTMLStream(globalObject, target, WTF::move(options));
+    if (!stream.hasException())
+        target->replaceAll(nullptr);
+    return stream;
+}
+
+ExceptionOr<Ref<WritableStream>> ShadowRoot::streamAppendHTML(JSDOMGlobalObject& globalObject, SetHTMLOptions&& options)
+{
+    return createHTMLStream(globalObject, *this, WTF::move(options));
+}
+
 ExceptionOr<void> ShadowRoot::appendHTML(String&& html, SetHTMLOptions&& options)
 {
     return filterAndPreInsertHTML(*this, nullptr, html, WTF::move(options));

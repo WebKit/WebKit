@@ -50,6 +50,7 @@ enum class ShadowRootAvailableToElementInternals : bool { No, Yes };
 enum class ShadowRootKeepsCustomElementRegistryNull : bool { No, Yes };
 
 struct GetHTMLOptions;
+class WritableStream;
 struct SetHTMLOptions;
 class TrustedHTMLParserOptions;
 
@@ -112,6 +113,8 @@ public:
 
     ExceptionOr<void> setHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
     ExceptionOr<void> setHTML(String&&, SetHTMLOptions&&);
+    ExceptionOr<Ref<WritableStream>> streamHTML(JSDOMGlobalObject&, SetHTMLOptions&&);
+    ExceptionOr<Ref<WritableStream>> streamAppendHTML(JSDOMGlobalObject&, SetHTMLOptions&&);
     ExceptionOr<void> appendHTML(String&&, SetHTMLOptions&&);
     ExceptionOr<void> prependHTML(String&&, SetHTMLOptions&&);
     ExceptionOr<void> appendHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);

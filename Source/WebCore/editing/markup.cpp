@@ -67,6 +67,7 @@
 #include "HTMLBaseElement.h"
 #include "HTMLBodyElement.h"
 #include "HTMLDivElement.h"
+#include "HTMLDocumentParser.h"
 #include "HTMLEmbedElement.h"
 #include "HTMLFrameElement.h"
 #include "HTMLHeadElement.h"
@@ -85,6 +86,7 @@
 #include "HTMLTextAreaElement.h"
 #include "HTMLTextFormControlElement.h"
 #include "HTMLTitleElement.h"
+#include "JSDOMPromiseDeferred.h"
 #include "LocalFrameInlines.h"
 #include "MarkupAccumulator.h"
 #include "MutableStyleProperties.h"
@@ -120,7 +122,10 @@
 #include "UnicodeHelpers.h"
 #include "VisibleSelection.h"
 #include "VisibleUnits.h"
+#include "WritableStream.h"
+#include "WritableStreamSink.h"
 #include <JavaScriptCore/JSCJSValueInlines.h>
+#include <JavaScriptCore/TopExceptionScope.h>
 #include <ranges>
 #include <wtf/Borrow.h>
 #include <wtf/StdLibExtras.h>
@@ -1671,6 +1676,81 @@ static RefPtr<Element> parserContextElementForHTMLInsertion(ContainerNode& targe
             return const_cast<HTMLTemplateElement*>(templateContent->host());
     }
     return nullptr;
+}
+
+class HTMLStreamSink final : public WritableStreamSink {
+public:
+    explicit HTMLStreamSink(Ref<DocumentParser>&& parser)
+        : m_parser(WTF::move(parser))
+    {
+    }
+
+    ~HTMLStreamSink() final
+    {
+        detach();
+    }
+
+private:
+    void detach()
+    {
+        if (RefPtr parser = std::exchange(m_parser, nullptr))
+            parser->detach();
+    }
+
+    void write(ScriptExecutionContext& context, JSC::JSValue chunk, DOMPromiseDeferred<void>&& promise) final
+    {
+        auto* globalObject = context.globalObject();
+        if (!globalObject || !m_parser)
+            return promise.reject(ExceptionCode::InvalidStateError);
+        Ref vm = globalObject->vm();
+        auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
+        auto string = chunk.toWTFString(globalObject);
+        if (auto* exception = scope.exception()) {
+            auto value = exception->value();
+            scope.clearException();
+            abortParser();
+            return promise.rejectWithCallback([&](auto&) { return value; });
+        }
+        if (RefPtr parser = m_parser)
+            parser->appendSynchronously(string.releaseImpl());
+        promise.resolve();
+    }
+
+    void close(JSDOMGlobalObject&, DOMPromiseDeferred<void>&& promise) final
+    {
+        if (RefPtr parser = m_parser)
+            parser->finish();
+        detach();
+        promise.resolve();
+    }
+
+    void abortParser()
+    {
+        if (RefPtr parser = m_parser)
+            protect(parser->asHTMLDocumentParser())->abortFragmentParser();
+        detach();
+    }
+
+    void abort(JSDOMGlobalObject&, JSC::JSValue, DOMPromiseDeferred<void>&& promise) final
+    {
+        abortParser();
+        promise.resolve();
+    }
+
+    RefPtr<DocumentParser> m_parser;
+};
+
+ExceptionOr<Ref<WritableStream>> createHTMLStream(JSDOMGlobalObject& globalObject, ContainerNode& target, SetHTMLOptions&& options)
+{
+    RefPtr context = parserContextElementForHTMLInsertion(target);
+    if (!context || isScriptElement(*context))
+        return Exception { ExceptionCode::NotSupportedError };
+    auto sanitizer = Sanitizer::parserConfigurationFromOptions(WTF::move(options.sanitizer), true);
+    if (sanitizer.hasException())
+        return sanitizer.releaseException();
+    Ref fragment = DocumentFragment::create(protect(target.document()));
+    auto parser = HTMLDocumentParser::createFragmentParser(fragment, *context, { ParserContentPolicy::AllowScriptingContent, ParserContentPolicy::AllowDeclarativeShadowRoots }, protect(CustomElementRegistry::registryForNodeOrTreeScope(target, target.treeScope())).get(), sanitizer.releaseReturnValue(), &target);
+    return WritableStream::create(globalObject, adoptRef(*new HTMLStreamSink(WTF::move(parser))));
 }
 
 enum class HTMLInsertionMode : bool { Safe, Unsafe };

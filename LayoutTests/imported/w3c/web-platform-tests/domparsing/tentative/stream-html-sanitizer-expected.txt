@@ -1,107 +1,27 @@
 
-FAIL element.streamHTML with sanitizer {removeElements} promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: { removeElements: ["span"] },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML with sanitizer {elements} promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: { elements: ["div"] },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML with sanitizer {replaceWithChildrenElements} promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["div"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML with sanitizer {replaceWithChildrenElements} and text promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["div"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML with sanitizer {attributes} promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            attributes: ["allowed"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML with sanitizer {removeAttributes} promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            removeAttributes: ["forbidden"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML with sanitizer {element: [{removeAttributes}]} promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            elements: [{ name: "span", removeAttributes: ["forbidden"] }],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML with sanitizer {element: [{attributes}]} promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            elements: [{ name: "span", attributes: ["allowed"] }],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML with sanitizer should sanitize template contents promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            elements: ["template", { name: "span", attributes: ["allowed"] }],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML: sanitizer shouldn't allow escaping template promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["template"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML: replaced <template> inside a table drops its contents promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["template"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML: sanitizer takes effect after foster parenting promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["tr"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML: sanitizer with foster parenting: replaceWithChildrenElements promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["tr"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML: sanitizer with foster parenting: removeElements promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            removeElements: ["img"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML: sanitizer takes effect after adoption agency (1) promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            removeElements: ["i"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML: sanitizer takes effect after adoption agency (2) promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            removeElements: ["b"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML: mutating the sanitizer while streaming does not effect the originally given sanitizer promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({ sanitizer })', 'placeholder[method]' is undefined)"
+PASS element.streamHTML with sanitizer {removeElements}
+PASS element.streamHTML with sanitizer {elements}
+PASS element.streamHTML with sanitizer {replaceWithChildrenElements}
+PASS element.streamHTML with sanitizer {replaceWithChildrenElements} and text
+PASS element.streamHTML with sanitizer {attributes}
+PASS element.streamHTML with sanitizer {removeAttributes}
+PASS element.streamHTML with sanitizer {element: [{removeAttributes}]}
+PASS element.streamHTML with sanitizer {element: [{attributes}]}
+PASS element.streamHTML with sanitizer should sanitize template contents
+PASS element.streamHTML: sanitizer shouldn't allow escaping template
+PASS element.streamHTML: replaced <template> inside a table drops its contents
+PASS element.streamHTML: sanitizer takes effect after foster parenting
+FAIL element.streamHTML: sanitizer with foster parenting: replaceWithChildrenElements assert_equals: expected "<p></p><p>Content</p><table><tbody><td></td></tbody></table>" but got "<table><tbody><td></td></tbody></table><p></p><p>Content</p>"
+PASS element.streamHTML: sanitizer with foster parenting: removeElements
+PASS element.streamHTML: sanitizer takes effect after adoption agency (1)
+PASS element.streamHTML: sanitizer takes effect after adoption agency (2)
+PASS element.streamHTML: mutating the sanitizer while streaming does not effect the originally given sanitizer
 PASS element.streamHTML: passing an invalid sanitizer config should not create the stream or mutate the DOM
-FAIL element.streamHTML: Noah's Ark clause compares attributes before sanitization promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            removeAttributes: ["onclick"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML: Noah's Ark clause still applies to identical sanitized attributes promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            removeAttributes: ["onclick"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML: foster parenting when table's parent in stack is in replaceWithChildrenElements promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["div"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML: foster-parented replaceWithChildrenElements element unwraps before table promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["div"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamHTML: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["div"],
-          },
-        })', 'placeholder[method]' is undefined)"
+PASS element.streamHTML: Noah's Ark clause compares attributes before sanitization
+PASS element.streamHTML: Noah's Ark clause still applies to identical sanitized attributes
+PASS element.streamHTML: foster parenting when table's parent in stack is in replaceWithChildrenElements
+FAIL element.streamHTML: foster-parented replaceWithChildrenElements element unwraps before table assert_equals: expected "<span>Content</span><table><tbody><tr><td>cell</td></tr></tbody></table>" but got "<table><tbody><tr><td>cell</td></tr></tbody></table><span>Content</span>"
+PASS element.streamHTML: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root
 FAIL element.streamHTMLUnsafe with sanitizer {removeElements} promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
           sanitizer: { removeElements: ["span"] },
         })', 'placeholder[method]' is undefined)"
@@ -205,109 +125,29 @@ FAIL element.streamHTMLUnsafe: replaceWithChildrenElements preserves ownerDocume
             replaceWithChildrenElements: ["div"],
           },
         })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML with sanitizer {removeElements} promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: { removeElements: ["span"] },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML with sanitizer {elements} promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: { elements: ["div"] },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML with sanitizer {replaceWithChildrenElements} promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["div"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML with sanitizer {replaceWithChildrenElements} and text promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["div"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML with sanitizer {attributes} promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            attributes: ["allowed"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML with sanitizer {removeAttributes} promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            removeAttributes: ["forbidden"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML with sanitizer {element: [{removeAttributes}]} promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            elements: [{ name: "span", removeAttributes: ["forbidden"] }],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML with sanitizer {element: [{attributes}]} promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            elements: [{ name: "span", attributes: ["allowed"] }],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML with sanitizer should sanitize template contents promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            elements: ["template", { name: "span", attributes: ["allowed"] }],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML: sanitizer shouldn't allow escaping template promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["template"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML: replaced <template> inside a table drops its contents promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["template"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML: sanitizer takes effect after foster parenting promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["tr"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML: sanitizer with foster parenting: replaceWithChildrenElements promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["tr"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML: sanitizer with foster parenting: removeElements promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            removeElements: ["img"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML: sanitizer takes effect after adoption agency (1) promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            removeElements: ["i"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML: sanitizer takes effect after adoption agency (2) promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            removeElements: ["b"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML: mutating the sanitizer while streaming does not effect the originally given sanitizer promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({ sanitizer })', 'placeholder[method]' is undefined)"
+PASS element.streamAppendHTML with sanitizer {removeElements}
+PASS element.streamAppendHTML with sanitizer {elements}
+PASS element.streamAppendHTML with sanitizer {replaceWithChildrenElements}
+PASS element.streamAppendHTML with sanitizer {replaceWithChildrenElements} and text
+PASS element.streamAppendHTML with sanitizer {attributes}
+PASS element.streamAppendHTML with sanitizer {removeAttributes}
+PASS element.streamAppendHTML with sanitizer {element: [{removeAttributes}]}
+PASS element.streamAppendHTML with sanitizer {element: [{attributes}]}
+PASS element.streamAppendHTML with sanitizer should sanitize template contents
+PASS element.streamAppendHTML: sanitizer shouldn't allow escaping template
+PASS element.streamAppendHTML: replaced <template> inside a table drops its contents
+PASS element.streamAppendHTML: sanitizer takes effect after foster parenting
+FAIL element.streamAppendHTML: sanitizer with foster parenting: replaceWithChildrenElements assert_equals: expected "<p></p><p>Content</p><table><tbody><td></td></tbody></table>" but got "<table><tbody><td></td></tbody></table><p></p><p>Content</p>"
+PASS element.streamAppendHTML: sanitizer with foster parenting: removeElements
+PASS element.streamAppendHTML: sanitizer takes effect after adoption agency (1)
+PASS element.streamAppendHTML: sanitizer takes effect after adoption agency (2)
+PASS element.streamAppendHTML: mutating the sanitizer while streaming does not effect the originally given sanitizer
 PASS element.streamAppendHTML: passing an invalid sanitizer config should not create the stream or mutate the DOM
-FAIL element.streamAppendHTML: Noah's Ark clause compares attributes before sanitization promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            removeAttributes: ["onclick"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML: Noah's Ark clause still applies to identical sanitized attributes promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            removeAttributes: ["onclick"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML: foster parenting when table's parent in stack is in replaceWithChildrenElements promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["div"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML: foster-parented replaceWithChildrenElements element unwraps before table promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["div"],
-          },
-        })', 'placeholder[method]' is undefined)"
-FAIL element.streamAppendHTML: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
-          sanitizer: {
-            replaceWithChildrenElements: ["div"],
-          },
-        })', 'placeholder[method]' is undefined)"
+PASS element.streamAppendHTML: Noah's Ark clause compares attributes before sanitization
+PASS element.streamAppendHTML: Noah's Ark clause still applies to identical sanitized attributes
+PASS element.streamAppendHTML: foster parenting when table's parent in stack is in replaceWithChildrenElements
+FAIL element.streamAppendHTML: foster-parented replaceWithChildrenElements element unwraps before table assert_equals: expected "<span>Content</span><table><tbody><tr><td>cell</td></tr></tbody></table>" but got "<table><tbody><tr><td>cell</td></tr></tbody></table><span>Content</span>"
+PASS element.streamAppendHTML: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root
 FAIL element.streamAppendHTMLUnsafe with sanitizer {removeElements} promise_test: Unhandled rejection with value: object "TypeError: placeholder[method] is not a function. (In 'placeholder[method]({
           sanitizer: { removeElements: ["span"] },
         })', 'placeholder[method]' is undefined)"

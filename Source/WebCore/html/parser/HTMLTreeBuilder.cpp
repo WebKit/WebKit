@@ -264,11 +264,11 @@ HTMLTreeBuilder::HTMLTreeBuilder(HTMLDocumentParser& parser, HTMLDocument& docum
 #endif
 }
 
-HTMLTreeBuilder::HTMLTreeBuilder(HTMLDocumentParser& parser, DocumentFragment& fragment, Element& contextElement, OptionSet<ParserContentPolicy> parserContentPolicy, const HTMLParserOptions& options, CustomElementRegistry* registry, RefPtr<ParserSanitizerConfiguration>&& sanitizer)
+HTMLTreeBuilder::HTMLTreeBuilder(HTMLDocumentParser& parser, DocumentFragment& fragment, Element& contextElement, OptionSet<ParserContentPolicy> parserContentPolicy, const HTMLParserOptions& options, CustomElementRegistry* registry, RefPtr<ParserSanitizerConfiguration>&& sanitizer, ContainerNode* streamTarget)
     : m_parser(parser)
     , m_options(options)
     , m_fragmentContext(fragment, contextElement)
-    , m_tree(fragment, parserContentPolicy, options.maximumDOMTreeDepth, registry, WTF::move(sanitizer))
+    , m_tree(fragment, parserContentPolicy, options.maximumDOMTreeDepth, registry, WTF::move(sanitizer), streamTarget)
     , m_scriptToProcessStartPosition(uninitializedPositionValue1())
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isMainThread());

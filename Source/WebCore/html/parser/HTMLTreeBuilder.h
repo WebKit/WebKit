@@ -57,7 +57,7 @@ class HTMLTreeBuilder {
     WTF_MAKE_TZONE_ALLOCATED(HTMLTreeBuilder);
 public:
     HTMLTreeBuilder(HTMLDocumentParser&, HTMLDocument&, OptionSet<ParserContentPolicy>, const HTMLParserOptions&, RefPtr<ParserSanitizerConfiguration>&& = nullptr);
-    HTMLTreeBuilder(HTMLDocumentParser&, DocumentFragment&, Element& contextElement, OptionSet<ParserContentPolicy>, const HTMLParserOptions&, CustomElementRegistry*, RefPtr<ParserSanitizerConfiguration>&& = nullptr);
+    HTMLTreeBuilder(HTMLDocumentParser&, DocumentFragment&, Element& contextElement, OptionSet<ParserContentPolicy>, const HTMLParserOptions&, CustomElementRegistry*, RefPtr<ParserSanitizerConfiguration>&& = nullptr, ContainerNode* streamTarget = nullptr);
     void setShouldSkipLeadingNewline(bool);
 
     ~HTMLTreeBuilder();
@@ -78,6 +78,7 @@ public:
 
     // Done, close any open tags, etc.
     void finished();
+    void popOpenElements() { m_tree.openElements().popAll(); }
 
     NODELETE bool isOnStackOfOpenElements(Element&) const;
 

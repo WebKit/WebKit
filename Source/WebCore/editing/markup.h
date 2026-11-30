@@ -95,6 +95,7 @@ Ref<DocumentFragment> createFragmentForImageAndURL(Document&, const String&, Pre
 ExceptionOr<Ref<DocumentFragment>> createContextualFragment(Element&, const String& markup, OptionSet<ParserContentPolicy>, RefPtr<ParserSanitizerConfiguration>&& = nullptr);
 
 // https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#filter-and-pre-insert-html
+ExceptionOr<Ref<WritableStream>> createHTMLStream(JSDOMGlobalObject&, ContainerNode&, SetHTMLOptions&&);
 ExceptionOr<void> filterAndPreInsertHTML(ContainerNode& parent, Node* refChild, const String& markup, SetHTMLOptions&&);
 ExceptionOr<void> filterAndPreInsertHTMLUnsafe(ContainerNode& parent, Node* refChild, const String& markup, RefPtr<ParserSanitizerConfiguration>&&, bool runScripts);
 // https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#filter-and-replace-with-html

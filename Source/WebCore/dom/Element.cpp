@@ -178,6 +178,7 @@
 #include "WebAnimation.h"
 #include "WebAnimationTypes.h"
 #include "WheelEvent.h"
+#include "WritableStream.h"
 #include "XLinkNames.h"
 #include "XMLNSNames.h"
 #include "XMLNames.h"
@@ -4747,6 +4748,23 @@ ContainerNode& Element::targetForHTMLInsertion()
 }
 
 // https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#dom-element-appendhtml
+ExceptionOr<Ref<WritableStream>> Element::streamHTML(JSDOMGlobalObject& globalObject, SetHTMLOptions&& options)
+{
+    Ref target = targetForHTMLInsertion();
+    auto stream = createHTMLStream(globalObject, target, WTF::move(options));
+    if (!stream.hasException())
+        target->replaceAll(nullptr);
+    return stream;
+}
+
+ExceptionOr<Ref<WritableStream>> Element::streamAppendHTML(JSDOMGlobalObject& globalObject, SetHTMLOptions&& options)
+{
+    Ref target = targetForHTMLInsertion();
+    if (is<HTMLHtmlElement>(target))
+        return Exception { ExceptionCode::HierarchyRequestError };
+    return createHTMLStream(globalObject, target, WTF::move(options));
+}
+
 ExceptionOr<void> Element::appendHTML(String&& html, SetHTMLOptions&& options)
 {
     Ref target = targetForHTMLInsertion();

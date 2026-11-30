@@ -1,40 +1,7 @@
 
-FAIL element.streamHTML (sanitization===remove-shadow-root) promise_test: Unhandled rejection with value: object "TypeError: ref_node[method] is not a function. (In 'ref_node[method](
-            sanitize === "none"
-              ? {}
-              : {
-                  sanitizer: {
-                    removeAttributes:
-                      sanitize === "remove-shadow-root"
-                        ? ["shadowrootmode"]
-                        : ["forbidden"],
-                  },
-                },
-          )', 'ref_node[method]' is undefined)"
-FAIL element.streamHTML (sanitization===remove-internal) promise_test: Unhandled rejection with value: object "TypeError: ref_node[method] is not a function. (In 'ref_node[method](
-            sanitize === "none"
-              ? {}
-              : {
-                  sanitizer: {
-                    removeAttributes:
-                      sanitize === "remove-shadow-root"
-                        ? ["shadowrootmode"]
-                        : ["forbidden"],
-                  },
-                },
-          )', 'ref_node[method]' is undefined)"
-FAIL element.streamHTML (sanitization===none) promise_test: Unhandled rejection with value: object "TypeError: ref_node[method] is not a function. (In 'ref_node[method](
-            sanitize === "none"
-              ? {}
-              : {
-                  sanitizer: {
-                    removeAttributes:
-                      sanitize === "remove-shadow-root"
-                        ? ["shadowrootmode"]
-                        : ["forbidden"],
-                  },
-                },
-          )', 'ref_node[method]' is undefined)"
+PASS element.streamHTML (sanitization===remove-shadow-root)
+PASS element.streamHTML (sanitization===remove-internal)
+PASS element.streamHTML (sanitization===none)
 FAIL element.streamHTMLUnsafe (sanitization===remove-shadow-root) promise_test: Unhandled rejection with value: object "TypeError: ref_node[method] is not a function. (In 'ref_node[method](
             sanitize === "none"
               ? {}
@@ -71,42 +38,9 @@ FAIL element.streamHTMLUnsafe (sanitization===none) promise_test: Unhandled reje
                   },
                 },
           )', 'ref_node[method]' is undefined)"
-FAIL element.streamAppendHTML (sanitization===remove-shadow-root) promise_test: Unhandled rejection with value: object "TypeError: ref_node[method] is not a function. (In 'ref_node[method](
-            sanitize === "none"
-              ? {}
-              : {
-                  sanitizer: {
-                    removeAttributes:
-                      sanitize === "remove-shadow-root"
-                        ? ["shadowrootmode"]
-                        : ["forbidden"],
-                  },
-                },
-          )', 'ref_node[method]' is undefined)"
-FAIL element.streamAppendHTML (sanitization===remove-internal) promise_test: Unhandled rejection with value: object "TypeError: ref_node[method] is not a function. (In 'ref_node[method](
-            sanitize === "none"
-              ? {}
-              : {
-                  sanitizer: {
-                    removeAttributes:
-                      sanitize === "remove-shadow-root"
-                        ? ["shadowrootmode"]
-                        : ["forbidden"],
-                  },
-                },
-          )', 'ref_node[method]' is undefined)"
-FAIL element.streamAppendHTML (sanitization===none) promise_test: Unhandled rejection with value: object "TypeError: ref_node[method] is not a function. (In 'ref_node[method](
-            sanitize === "none"
-              ? {}
-              : {
-                  sanitizer: {
-                    removeAttributes:
-                      sanitize === "remove-shadow-root"
-                        ? ["shadowrootmode"]
-                        : ["forbidden"],
-                  },
-                },
-          )', 'ref_node[method]' is undefined)"
+PASS element.streamAppendHTML (sanitization===remove-shadow-root)
+PASS element.streamAppendHTML (sanitization===remove-internal)
+PASS element.streamAppendHTML (sanitization===none)
 FAIL element.streamAppendHTMLUnsafe (sanitization===remove-shadow-root) promise_test: Unhandled rejection with value: object "TypeError: ref_node[method] is not a function. (In 'ref_node[method](
             sanitize === "none"
               ? {}

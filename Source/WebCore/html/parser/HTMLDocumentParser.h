@@ -36,6 +36,7 @@
 
 namespace WebCore {
 
+class ContainerNode;
 class CustomElementRegistry;
 class DocumentFragment;
 class Element;
@@ -67,7 +68,10 @@ public:
 
     HTMLDocumentParser* asHTMLDocumentParser() final { return this; }
 
+    static Ref<HTMLDocumentParser> createFragmentParser(DocumentFragment&, Element& contextElement, OptionSet<ParserContentPolicy>, CustomElementRegistry* = nullptr, RefPtr<ParserSanitizerConfiguration>&& = nullptr, ContainerNode* streamTarget = nullptr);
     static void parseDocumentFragment(const String&, DocumentFragment&, Element& contextElement, OptionSet<ParserContentPolicy> = { ParserContentPolicy::AllowScriptingContent }, CustomElementRegistry* = nullptr, RefPtr<ParserSanitizerConfiguration>&& = nullptr);
+
+    void abortFragmentParser();
 
     // For HTMLParserScheduler.
     void resumeParsingAfterYield();
@@ -89,8 +93,7 @@ protected:
     HTMLTreeBuilder& treeBuilder() LIFETIME_BOUND { return m_treeBuilder; }
 
 private:
-    HTMLDocumentParser(DocumentFragment&, Element& contextElement, OptionSet<ParserContentPolicy>, CustomElementRegistry*, RefPtr<ParserSanitizerConfiguration>&&);
-    static Ref<HTMLDocumentParser> create(DocumentFragment&, Element& contextElement, OptionSet<ParserContentPolicy>, CustomElementRegistry* = nullptr, RefPtr<ParserSanitizerConfiguration>&& = nullptr);
+    HTMLDocumentParser(DocumentFragment&, Element& contextElement, OptionSet<ParserContentPolicy>, CustomElementRegistry*, RefPtr<ParserSanitizerConfiguration>&&, ContainerNode* streamTarget);
 
     // DocumentParser
     void detach() final;

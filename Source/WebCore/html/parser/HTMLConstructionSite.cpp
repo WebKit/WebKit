@@ -368,8 +368,8 @@ void HTMLConstructionSite::attachLater(Ref<ContainerNode>&& parent, Ref<Node>&& 
         m_hasReachedMaxDOMTreeDepth = true;
     }
 
+    applySanitizerRedirect(task);
     if (m_sanitizer) [[unlikely]] {
-        applySanitizerRedirect(task);
         if (sanitizerRejectsChild(task, selfClosing))
             return;
     }
@@ -405,7 +405,7 @@ HTMLConstructionSite::HTMLConstructionSite(Document& document, OptionSet<ParserC
 {
 }
 
-HTMLConstructionSite::HTMLConstructionSite(DocumentFragment& fragment, OptionSet<ParserContentPolicy> parserContentPolicy, unsigned maximumDOMTreeDepth, CustomElementRegistry* registry, RefPtr<ParserSanitizerConfiguration>&& sanitizer)
+HTMLConstructionSite::HTMLConstructionSite(DocumentFragment& fragment, OptionSet<ParserContentPolicy> parserContentPolicy, unsigned maximumDOMTreeDepth, CustomElementRegistry* registry, RefPtr<ParserSanitizerConfiguration>&& sanitizer, ContainerNode* streamTarget)
     : m_document(fragment.document())
     , m_attachmentRoot(fragment)
     , m_parserContentPolicy(parserContentPolicy)
@@ -416,6 +416,8 @@ HTMLConstructionSite::HTMLConstructionSite(DocumentFragment& fragment, OptionSet
     , m_inQuirksMode(fragment.document().inQuirksMode())
     , m_sanitizer(WTF::move(sanitizer))
 {
+    if (streamTarget)
+        m_sanitizerRedirects.set(Ref<ContainerNode> { fragment }, std::pair<Ref<ContainerNode>, RefPtr<Node>> { *streamTarget, nullptr });
 }
 
 HTMLConstructionSite::~HTMLConstructionSite() = default;
@@ -859,8 +861,7 @@ void HTMLConstructionSite::insertTextNode(const String& characters)
         resolveFosterSite(task);
     }
 
-    if (m_sanitizer) [[unlikely]]
-        applySanitizerRedirect(task);
+    applySanitizerRedirect(task);
 
     unsigned currentPosition = 0;
     unsigned lengthLimit = shouldUseLengthLimit(*task.parent) ? Text::defaultLengthLimit : std::numeric_limits<unsigned>::max();
@@ -929,8 +930,7 @@ void HTMLConstructionSite::insertAlreadyParsedChild(HTMLStackItem& newParent, HT
         ASSERT(task.parent);
     } else
         task.parent = newParent.node();
-    if (m_sanitizer) [[unlikely]]
-        applySanitizerRedirect(task);
+    applySanitizerRedirect(task);
     task.child = child.element();
     m_taskQueue.append(WTF::move(task));
 }
@@ -1110,7 +1110,7 @@ std::tuple<RefPtr<HTMLElement>, RefPtr<JSCustomElementInterface>, RefPtr<CustomE
     ASSERT(element);
     if (!registry && ownerDocument->customElementRegistry() && containerForCurrentNode().usesNullCustomElementRegistry())
         element->setUsesNullCustomElementRegistry();
-    if (registry && registry->isScoped() && registry != treeScope->customElementRegistry()) [[unlikely]]
+    if (registry && registry->isScoped() && registry != ownerDocument->customElementRegistry()) [[unlikely]]
         CustomElementRegistry::addToScopedCustomElementRegistryMap(*element, *registry);
 
     if (form() && !m_openElements.containsTemplateElement()) {

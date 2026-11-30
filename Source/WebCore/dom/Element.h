@@ -150,6 +150,7 @@ struct ElementLargestContentfulPaintData;
 struct PointerLockOptions;
 struct ResizeObserverData;
 struct ScrollIntoViewOptions;
+class WritableStream;
 struct SetHTMLOptions;
 class TrustedHTMLParserOptions;
 struct ScrollToOptions;
@@ -626,6 +627,8 @@ public:
 
     ExceptionOr<void> setHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
     ExceptionOr<void> setHTML(String&&, SetHTMLOptions&&);
+    ExceptionOr<Ref<WritableStream>> streamHTML(JSDOMGlobalObject&, SetHTMLOptions&&);
+    ExceptionOr<Ref<WritableStream>> streamAppendHTML(JSDOMGlobalObject&, SetHTMLOptions&&);
     ExceptionOr<void> appendHTML(String&&, SetHTMLOptions&&);
     ExceptionOr<void> prependHTML(String&&, SetHTMLOptions&&);
     ExceptionOr<void> appendHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);

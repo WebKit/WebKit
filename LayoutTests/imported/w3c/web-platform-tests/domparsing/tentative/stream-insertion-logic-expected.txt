@@ -1,5 +1,5 @@
 
-FAIL streamAppendHTML without a ref node promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
+PASS streamAppendHTML without a ref node
 FAIL streamPrependHTML without a ref node promise_test: Unhandled rejection with value: object "TypeError: parent[method_name] is not a function. (In 'parent[method_name]()', 'parent[method_name]' is undefined)"
 FAIL streamBeforeHTML with a ref_node at end promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
 FAIL streamBeforeHTML with a ref_node in the middle promise_test: Unhandled rejection with value: object "TypeError: ref_node[method_name] is not a function. (In 'ref_node[method_name]()', 'ref_node[method_name]' is undefined)"
