@@ -6722,6 +6722,38 @@ TEST(SiteIsolation, SubframeBackForwardAcrossDocumentIsolationPolicy)
     EXPECT_NE([webView firstChildFrame]._processIdentifier, mainProcess);
 }
 
+TEST(SiteIsolation, FrameWithDocumentIsolationPolicyInInsecureContextDoesNotConsiderProcessSwap)
+{
+    HTTPServer secureServer({
+        { "/isolated"_s, documentIsolationPolicyResponse("<script>alert('isolated')</script>"_s) },
+        { "/isolated-again"_s, documentIsolationPolicyResponse("<script>alert('isolated again')</script>"_s) },
+    }, HTTPServer::Protocol::HttpsProxy);
+    HTTPServer plaintextServer({
+        { "http://example.com/main"_s, { "<iframe id='frame' src='https://webkit.org/isolated'></iframe>"_s } },
+    });
+
+    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]);
+    [storeConfiguration setHTTPSProxy:[NSURL URLWithString:[NSString stringWithFormat:@"https://127.0.0.1:%d/", secureServer.port()]]];
+    [storeConfiguration setHTTPProxy:[NSURL URLWithString:[NSString stringWithFormat:@"https://127.0.0.1:%d/", plaintextServer.port()]]];
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration setWebsiteDataStore:adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]).get()];
+    setFeatureEnabled(configuration.get(), @"DocumentIsolationPolicyEnabled", true);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"http://example.com/main"]]];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "isolated");
+
+    // Enhanced Security considers the http main frame's response, so only count from here.
+    __block unsigned processSwapDecisionCount = 0;
+    [webView _setNavigationResponseProcessSwapReplyHandlerForTesting:^(_WKNavigationResponseProcessSwapDecision, void (^sendReply)(void)) {
+        ++processSwapDecisionCount;
+        sendReply();
+    }];
+    [webView evaluateJavaScript:@"document.getElementById('frame').src = 'https://webkit.org/isolated-again'" completionHandler:nil];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "isolated again");
+    EXPECT_EQ(processSwapDecisionCount, 0u);
+}
+
 static void testNavigationToPrefetchedDocument(bool destinationHasDocumentIsolationPolicy)
 {
     auto speculationRules = "<script type='speculationrules'>{\"prefetch\":[{\"source\":\"list\",\"urls\":[\"/destination\"]}]}</script>"_s;

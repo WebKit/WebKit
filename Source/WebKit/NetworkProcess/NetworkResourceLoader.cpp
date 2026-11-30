@@ -1641,8 +1641,11 @@ bool NetworkResourceLoader::shouldConsiderProcessSwapForDocumentIsolationPolicy(
     if (response.httpStatusCode() == httpStatus204NoContent || response.httpStatusCode() == httpStatus205ResetContent)
         return false;
 
-    // This ignores the top-level creation URL, which the UI process takes into account when it decides.
-    auto isSecureContext = SecurityOrigin::create(url)->isPotentiallyTrustworthy() ? IsSecureContext::Yes : IsSecureContext::No;
+    // The UI process decides from the top-level creation URL, so a child frame whose top-level origin isn't potentially
+    // trustworthy isn't in a secure context. An opaque top-level origin doesn't tell.
+    RefPtr topOrigin = m_parameters.topOrigin;
+    bool topLevelIsNotSecureContext = !isMainFrameLoad() && topOrigin && !topOrigin->isOpaque() && !topOrigin->isPotentiallyTrustworthy();
+    auto isSecureContext = !topLevelIsNotSecureContext && SecurityOrigin::create(url)->isPotentiallyTrustworthy() ? IsSecureContext::Yes : IsSecureContext::No;
     bool needsIsolation = obtainDocumentIsolationPolicy(response, isSecureContext, connection->credentiallessSupport()).value != DocumentIsolationPolicyValue::None;
     return needsIsolation != (crossOriginIsolation == ProcessCrossOriginIsolation::DocumentIsolationPolicy);
 }
