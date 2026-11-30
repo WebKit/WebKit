@@ -214,6 +214,28 @@ struct WKWebExtensionAPIRuntimeTests {
     }
 
     @Test
+    func messageSerializationEnum() async throws {
+        let backgroundScript = """
+            browser.test.assertEq(browser.runtime.MessageSerialization.JSON, 'json')
+            browser.test.assertEq(browser.runtime.MessageSerialization.STRUCTURED_CLONE, 'structured-clone')
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let contentScript = """
+            browser.test.assertEq(browser.runtime.MessageSerialization.JSON, 'json', 'JSON should be available in content scripts')
+            browser.test.assertEq(browser.runtime.MessageSerialization.STRUCTURED_CLONE, 'structured-clone', 'STRUCTURED_CLONE should be available in content scripts')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithEmptyPage(
+            manifest: runtimeContentScriptManifest,
+            resources: ["background.js": backgroundScript, "content.js": contentScript]
+        )
+    }
+
+    @Test
     func platformArch() async throws {
         try await loadAndRun(
             backgroundScript: """
@@ -1295,6 +1317,166 @@ struct WKWebExtensionAPIRuntimeTests {
     }
 
     @Test
+    func sendMessageWithJSONOptionOverridesStructuredCloneManifest() async throws {
+        let backgroundScript = """
+            browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+              browser.test.assertEq(message.date, '2023-11-14T22:13:20.000Z', 'Date should arrive as an ISO string')
+
+              sendResponse({ reply: new Map([[ 'Via', '1.1 proxy-a' ]]) })
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let contentScript = """
+            (async () => {
+              const response = await browser.runtime.sendMessage({ date: new Date(1700000000000) }, { serialization: 'json' })
+
+              browser.test.assertFalse(response.reply instanceof Map, 'A JSON sender should not receive a Map')
+              browser.test.assertDeepEq(response.reply, { }, 'The reply should use the format the sender chose')
+
+              browser.test.notifyPass()
+            })()
+            """
+
+        try await loadAndRunWithEmptyPage(
+            manifest: structuredCloneContentScriptManifest(),
+            resources: ["background.js": backgroundScript, "content.js": contentScript]
+        )
+    }
+
+    @Test
+    func sendMessageWithStructuredCloneOptionOverridesJSONManifest() async throws {
+        let backgroundScript = """
+            browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+              browser.test.assertTrue(message.map instanceof Map, 'Map should arrive as a Map')
+              browser.test.assertEq(message.map.get('Content-Language'), 'en', 'Map should keep its entries')
+
+              sendResponse({ reply: new Map([[ 'Via', '1.1 proxy-a' ]]) })
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let contentScript = """
+            (async () => {
+              const response = await browser.runtime.sendMessage({ map: new Map([[ 'Content-Language', 'en' ]]) }, { serialization: 'structured-clone' })
+
+              browser.test.assertTrue(response.reply instanceof Map, 'Reply Map should arrive as a Map')
+              browser.test.assertEq(response.reply.get('Via'), '1.1 proxy-a', 'Reply Map should keep its entries')
+
+              browser.test.notifyPass()
+            })()
+            """
+
+        try await loadAndRunWithEmptyPage(
+            manifest: runtimeContentScriptManifest,
+            resources: ["background.js": backgroundScript, "content.js": contentScript]
+        )
+    }
+
+    @Test
+    func sendMessageWithInvalidSerializationOption() async throws {
+        let backgroundScript = """
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let contentScript = """
+            (async () => {
+              for (const serialization of [ 'structured_clone', 'xml', '' ]) {
+                let error
+                try {
+                  await browser.runtime.sendMessage({ content: 'Hello' }, { serialization })
+                } catch (caughtError) {
+                  error = caughtError
+                }
+
+                browser.test.assertTrue(!!error, `Serialization '${serialization}' should be rejected`)
+                browser.test.assertTrue(error?.message?.includes('structured-clone'), 'The error should list the valid values')
+              }
+
+              let typeError
+              try {
+                await browser.runtime.sendMessage({ content: 'Hello' }, { serialization: 1 })
+              } catch (caughtError) {
+                typeError = caughtError
+              }
+
+              browser.test.assertTrue(!!typeError, 'A non-string serialization should be rejected')
+
+              browser.test.notifyPass()
+            })()
+            """
+
+        try await loadAndRunWithEmptyPage(
+            manifest: runtimeContentScriptManifest,
+            resources: ["background.js": backgroundScript, "content.js": contentScript]
+        )
+    }
+
+    @Test
+    func sendMessageWithPrimitiveValues() async throws {
+        let backgroundScript = """
+            browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+              sendResponse(message)
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let contentScript = """
+            (async () => {
+              const send = (message, options) => options ? browser.runtime.sendMessage(browser.runtime.id, message, options) : browser.runtime.sendMessage(browser.runtime.id, message)
+
+              for (const options of [ null, { serialization: 'json' }, { serialization: 'structured-clone' } ]) {
+                browser.test.assertEq(await send('Content-Language: en', options), 'Content-Language: en', 'A string should round trip')
+                browser.test.assertEq(await send(42, options), 42, 'A number should round trip')
+                browser.test.assertEq(await send(true, options), true, 'A boolean should round trip')
+                browser.test.assertDeepEq(await send([ 'Via', '1.1 proxy-a' ], options), [ 'Via', '1.1 proxy-a' ], 'An array should round trip')
+              }
+
+              browser.test.notifyPass()
+            })()
+            """
+
+        try await loadAndRunWithEmptyPage(
+            manifest: runtimeContentScriptManifest,
+            resources: ["background.js": backgroundScript, "content.js": contentScript]
+        )
+    }
+
+    @Test
+    func sendMessageRejectsNullUndefinedAndFunctions() async throws {
+        let backgroundScript = """
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let contentScript = """
+            (async () => {
+              for (const serialization of [ 'json', 'structured-clone' ]) {
+                for (const message of [ null, undefined, () => { } ]) {
+                  let error
+                  try {
+                    await browser.runtime.sendMessage(browser.runtime.id, message, { serialization })
+                  } catch (caughtError) {
+                    error = caughtError
+                  }
+
+                  browser.test.assertTrue(!!error, `${typeof message} message with ${serialization} should be rejected`)
+                }
+              }
+
+              browser.test.notifyPass()
+            })()
+            """
+
+        try await loadAndRunWithEmptyPage(
+            manifest: runtimeContentScriptManifest,
+            resources: ["background.js": backgroundScript, "content.js": contentScript]
+        )
+    }
+
+    @Test
     func portPostMessageWithStructuredClone() async throws {
         let backgroundScript = """
             browser.runtime.onConnect.addListener((port) => {
@@ -1325,6 +1507,97 @@ struct WKWebExtensionAPIRuntimeTests {
 
         try await loadAndRunWithEmptyPage(
             manifest: structuredCloneContentScriptManifest(),
+            resources: ["background.js": backgroundScript, "content.js": contentScript]
+        )
+    }
+
+    @Test
+    func connectWithStructuredCloneOption() async throws {
+        let backgroundScript = """
+            browser.runtime.onConnect.addListener((port) => {
+              port.onMessage.addListener((message) => {
+                browser.test.assertTrue(message.map instanceof Map, 'Map should arrive as a Map')
+
+                port.postMessage({ date: new Date(1700000000000) })
+              })
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let contentScript = """
+            const port = browser.runtime.connect({ name: 'Content-Language', serialization: 'structured-clone' })
+
+            port.onMessage.addListener((message) => {
+              browser.test.assertTrue(message.date instanceof Date, 'The receiver should post in the format the opener chose')
+
+              browser.test.notifyPass()
+            })
+
+            port.postMessage({ map: new Map([[ 'Content-Language', 'en' ]]) })
+            """
+
+        try await loadAndRunWithEmptyPage(
+            manifest: runtimeContentScriptManifest,
+            resources: ["background.js": backgroundScript, "content.js": contentScript]
+        )
+    }
+
+    @Test
+    func connectWithJSONOptionOverridesStructuredCloneManifest() async throws {
+        let backgroundScript = """
+            browser.runtime.onConnect.addListener((port) => {
+              port.onMessage.addListener((message) => {
+                browser.test.assertEq(message.date, '2023-11-14T22:13:20.000Z', 'Date should arrive as an ISO string')
+
+                port.postMessage({ map: new Map([[ 'Via', '1.1 proxy-a' ]]) })
+              })
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let contentScript = """
+            const port = browser.runtime.connect({ serialization: 'json' })
+
+            port.onMessage.addListener((message) => {
+              browser.test.assertFalse(message.map instanceof Map, 'A JSON opener should not receive a Map')
+              browser.test.assertDeepEq(message.map, { }, 'The receiver should post JSON to a JSON opener')
+
+              browser.test.notifyPass()
+            })
+
+            port.postMessage({ date: new Date(1700000000000) })
+            """
+
+        try await loadAndRunWithEmptyPage(
+            manifest: structuredCloneContentScriptManifest(),
+            resources: ["background.js": backgroundScript, "content.js": contentScript]
+        )
+    }
+
+    @Test
+    func connectWithInvalidSerializationOption() async throws {
+        let backgroundScript = """
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let contentScript = """
+            let error
+            try {
+              browser.runtime.connect({ serialization: 'structured_clone' })
+            } catch (caughtError) {
+              error = caughtError
+            }
+
+            browser.test.assertTrue(!!error, 'The manifest spelling should be rejected as an API value')
+            browser.test.assertTrue(error?.message?.includes('structured-clone'), 'The error should list the valid values')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithEmptyPage(
+            manifest: runtimeContentScriptManifest,
             resources: ["background.js": backgroundScript, "content.js": contentScript]
         )
     }
@@ -3186,6 +3459,128 @@ struct WKWebExtensionAPIRuntimeTests {
 
             try await manager.run()
         }
+    }
+
+    /// Serves `webPageScript`, loads an extension that allows the page to message it, and runs until the extension finishes.
+    private func loadAndRunWebPageMessageTest(
+        usesStructuredCloneManifestKey: Bool,
+        backgroundScript: String,
+        webPageScript: String
+    ) async throws {
+        let uniqueIdentifier = "org.webkit.test.extension (SerializationTest)"
+
+        var baseManifest = externallyConnectableManifest
+        if usesStructuredCloneManifestKey {
+            baseManifest["message_serialization"] = "structured_clone"
+        }
+
+        let manifest = baseManifest
+
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                webPageScript
+            }
+        }
+
+        try await server.run { configuration in
+            let url = configuration.localhostAddress
+
+            let manager = parseWebExtension(manifest: manifest, resources: ["background.js": backgroundScript])
+            let context = try #require(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: url)
+
+            // Set an uniqueIdentifier so it is a known value and not the default random one.
+            context.uniqueIdentifier = uniqueIdentifier
+
+            manager.load()
+            try await manager.waitForTestMessage("Load Tab")
+
+            try #require(manager.defaultTab?.webView).load(URLRequest(url: url))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func sendMessageFromWebPageUsesJSONByDefault() async throws {
+        let backgroundScript = """
+            browser.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+              browser.test.assertEq(message.date, '2023-11-14T22:13:20.000Z', 'A web page message should be JSON even when the manifest uses structured clone')
+
+              sendResponse({ reply: new Map([[ 'Via', '1.1 proxy-a' ]]) })
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let webPageScript = """
+            <script>
+            browser.runtime.sendMessage('org.webkit.test.extension (SerializationTest)', { date: new Date(1700000000000) }, (response) => {
+              browser.test.assertDeepEq(response?.reply, { }, 'A web page should receive a JSON reply by default')
+
+              browser.test.notifyPass()
+            })
+            </script>
+            """
+
+        try await loadAndRunWebPageMessageTest(
+            usesStructuredCloneManifestKey: true,
+            backgroundScript: backgroundScript,
+            webPageScript: webPageScript
+        )
+    }
+
+    @Test
+    func sendMessageFromWebPageWithStructuredCloneOption() async throws {
+        let backgroundScript = """
+            browser.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+              browser.test.assertTrue(message.map instanceof Map, 'Map should arrive as a Map')
+              browser.test.assertEq(message.map.get('Content-Language'), 'en', 'Map should keep its entries')
+
+              sendResponse({ reply: new Map([[ 'Via', '1.1 proxy-a' ]]) })
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let webPageScript = """
+            <script>
+            browser.runtime.sendMessage('org.webkit.test.extension (SerializationTest)', { map: new Map([[ 'Content-Language', 'en' ]]) }, { serialization: 'structured-clone' }, (response) => {
+              browser.test.assertTrue(response?.reply instanceof Map, 'The reply should use the format the web page chose')
+
+              browser.test.notifyPass()
+            })
+            </script>
+            """
+
+        try await loadAndRunWebPageMessageTest(
+            usesStructuredCloneManifestKey: false,
+            backgroundScript: backgroundScript,
+            webPageScript: webPageScript
+        )
+    }
+
+    @Test
+    func messageSerializationEnumInWebPage() async throws {
+        let backgroundScript = """
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let webPageScript = """
+            <script>
+            browser.test.assertEq(browser.runtime.MessageSerialization?.JSON, 'json', 'JSON should be available to a web page')
+            browser.test.assertEq(browser.runtime.MessageSerialization?.STRUCTURED_CLONE, 'structured-clone', 'STRUCTURED_CLONE should be available to a web page')
+
+            browser.test.notifyPass()
+            </script>
+            """
+
+        try await loadAndRunWebPageMessageTest(
+            usesStructuredCloneManifestKey: false,
+            backgroundScript: backgroundScript,
+            webPageScript: webPageScript
+        )
     }
 
     @Test
