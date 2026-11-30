@@ -36,6 +36,7 @@
 #include <JavaScriptCore/GenericTypedArrayViewInlines.h>
 #include <JavaScriptCore/HeapInlines.h>
 #include <JavaScriptCore/JSGenericTypedArrayViewInlines.h>
+#include <wtf/Borrow.h>
 #include <wtf/MainThread.h>
 #include <wtf/darwin/DispatchExtras.h>
 
@@ -58,7 +59,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     size_t modulusLength = modulus.size();
     publicExponent.resize(16384);
     size_t exponentLength = publicExponent.size();
-    CCCryptorStatus status = CCRSAGetKeyComponents(keyIsPublic ? rsaKey.get() : publicKeyFromPrivateKey.get(), modulus.mutableSpan().data(), &modulusLength, publicExponent.mutableSpan().data(), &exponentLength, 0, 0, 0, 0);
+    CCCryptorStatus status = CCRSAGetKeyComponents(keyIsPublic ? rsaKey.get() : publicKeyFromPrivateKey.get(), borrow(modulus)->mutableSpan().data(), &modulusLength, borrow(publicExponent)->mutableSpan().data(), &exponentLength, 0, 0, 0, 0);
     if (status)
         return status;
 
@@ -80,7 +81,7 @@ static CCCryptorStatus getPrivateKeyComponents(const PlatformRSAKeyContainer& rs
     secondPrimeInfo.primeFactor.resize(16384);
     size_t qLength = secondPrimeInfo.primeFactor.size();
 
-    CCCryptorStatus status = CCRSAGetKeyComponents(rsaKey.get(), unusedModulus.mutableSpan().data(), &modulusLength, privateExponent.mutableSpan().data(), &exponentLength, firstPrimeInfo.primeFactor.mutableSpan().data(), &pLength, secondPrimeInfo.primeFactor.mutableSpan().data(), &qLength);
+    CCCryptorStatus status = CCRSAGetKeyComponents(rsaKey.get(), borrow(unusedModulus)->mutableSpan().data(), &modulusLength, borrow(privateExponent)->mutableSpan().data(), &exponentLength, borrow(firstPrimeInfo.primeFactor)->mutableSpan().data(), &pLength, borrow(secondPrimeInfo.primeFactor)->mutableSpan().data(), &qLength);
     if (status)
         return status;
 
@@ -97,7 +98,7 @@ static CCCryptorStatus getPrivateKeyComponents(const PlatformRSAKeyContainer& rs
     Vector<uint8_t> dp(dpSize);
     Vector<uint8_t> dq(dqSize);
     Vector<uint8_t> qinv(qinvSize);
-    if (auto status = CCRSAGetCRTComponents(rsaKey.get(), dp.mutableSpan().data(), dpSize, dq.mutableSpan().data(), dqSize, qinv.mutableSpan().data(), qinvSize))
+    if (auto status = CCRSAGetCRTComponents(rsaKey.get(), borrow(dp)->mutableSpan().data(), dpSize, borrow(dq)->mutableSpan().data(), dqSize, borrow(qinv)->mutableSpan().data(), qinvSize))
         return status;
 
     firstPrimeInfo.factorCRTExponent = WTF::move(dp);
@@ -147,8 +148,8 @@ RefPtr<CryptoKeyRSA> CryptoKeyRSA::create(CryptoAlgorithmIdentifier identifier, 
         keyData.type() == CryptoKeyRSAComponents::Type::Public ? ccRSAKeyPublic : ccRSAKeyPrivate,
         keyData.modulus().span().data(), keyData.modulus().size(),
         keyData.exponent().span().data(), keyData.exponent().size(),
-        keyData.firstPrimeInfo().primeFactor.span().data(), keyData.firstPrimeInfo().primeFactor.size(),
-        keyData.secondPrimeInfo().primeFactor.span().data(), keyData.secondPrimeInfo().primeFactor.size(),
+        borrow(keyData.firstPrimeInfo().primeFactor)->span().data(), keyData.firstPrimeInfo().primeFactor.size(),
+        borrow(keyData.secondPrimeInfo().primeFactor)->span().data(), keyData.secondPrimeInfo().primeFactor.size(),
         &cryptor);
 
     if (status) {
@@ -209,7 +210,7 @@ auto CryptoKeyRSA::algorithm() const -> KeyAlgorithm
             CryptoRsaKeyAlgorithm {
                 CryptoKeyAlgorithm { CryptoAlgorithmRegistry::singleton().name(algorithmIdentifier()) },
                 static_cast<unsigned>(modulusLength),
-                Uint8Array::create(publicExponent.span())
+                Uint8Array::create(borrow(publicExponent)->span())
             },
             CryptoKeyAlgorithm { CryptoAlgorithmRegistry::singleton().name(m_hash) }
         };
@@ -218,7 +219,7 @@ auto CryptoKeyRSA::algorithm() const -> KeyAlgorithm
     return CryptoRsaKeyAlgorithm {
         CryptoKeyAlgorithm { CryptoAlgorithmRegistry::singleton().name(algorithmIdentifier()) },
         static_cast<unsigned>(modulusLength),
-        Uint8Array::create(publicExponent.span())
+        Uint8Array::create(borrow(publicExponent)->span())
     };
 }
 
@@ -328,7 +329,8 @@ RefPtr<CryptoKeyRSA> CryptoKeyRSA::importSpki(CryptoAlgorithmIdentifier identifi
         return nullptr;
 
     CCRSACryptorRef ccPublicKey = nullptr;
-    auto dataAfterHeader = keyData.subspan(headerSize);
+    Borrow borrowedKeyData = keyData;
+    auto dataAfterHeader = borrowedKeyData->subspan(headerSize);
     if (CCRSACryptorImport(dataAfterHeader.data(), dataAfterHeader.size(), &ccPublicKey))
         return nullptr;
 
@@ -347,7 +349,7 @@ ExceptionOr<Vector<uint8_t>> CryptoKeyRSA::exportSpki() const
     // O(size) = Sequence(1) + Length(3) + Integer(1) + Length(3) + Modulus + Integer(1) + Length(3) + Exponent
     Vector<uint8_t> keyBytes(keySizeInBits() / 4);
     size_t keySize = keyBytes.size();
-    if (CCRSACryptorExport(platformKey(), keyBytes.mutableSpan().data(), &keySize))
+    if (CCRSACryptorExport(platformKey(), borrow(keyBytes)->mutableSpan().data(), &keySize))
         return Exception { ExceptionCode::OperationError };
     keyBytes.shrink(keySize);
 
@@ -362,7 +364,7 @@ ExceptionOr<Vector<uint8_t>> CryptoKeyRSA::exportSpki() const
     result.append(BitStringMark);
     addEncodedASN1Length(result, keySize + 1);
     result.append(InitialOctet);
-    result.append(keyBytes.span());
+    result.append(borrow(keyBytes)->span());
 
     return WTF::move(result);
 }
@@ -387,7 +389,8 @@ RefPtr<CryptoKeyRSA> CryptoKeyRSA::importPkcs8(CryptoAlgorithmIdentifier identif
         return nullptr;
 
     CCRSACryptorRef ccPrivateKey = nullptr;
-    auto dataAfterHeader = keyData.subspan(headerSize);
+    Borrow borrowedKeyData = keyData;
+    auto dataAfterHeader = borrowedKeyData->subspan(headerSize);
     if (CCRSACryptorImport(dataAfterHeader.data(), dataAfterHeader.size(), &ccPrivateKey))
         return nullptr;
 
@@ -408,7 +411,7 @@ ExceptionOr<Vector<uint8_t>> CryptoKeyRSA::exportPkcs8() const
     // Length(3) + exponent2 + Integer(1) + Length(3) + coefficient.
     Vector<uint8_t> keyBytes(keySizeInBits());
     size_t keySize = keyBytes.size();
-    if (CCRSACryptorExport(platformKey(), keyBytes.mutableSpan().data(), &keySize))
+    if (CCRSACryptorExport(platformKey(), borrow(keyBytes)->mutableSpan().data(), &keySize))
         return Exception { ExceptionCode::OperationError };
     keyBytes.shrink(keySize);
 
@@ -423,7 +426,7 @@ ExceptionOr<Vector<uint8_t>> CryptoKeyRSA::exportPkcs8() const
     result.append(std::span { RSAOIDHeader });
     result.append(OctetStringMark);
     addEncodedASN1Length(result, keySize);
-    result.append(keyBytes.span());
+    result.append(borrow(keyBytes)->span());
 
     return WTF::move(result);
 }

@@ -33,6 +33,7 @@
 #include <pal/crypto/CryptoEDKeyBridging.h>
 #include <pal/crypto/CryptoTypes.h>
 #include <pal/spi/cocoa/CoreCryptoSPI.h>
+#include <wtf/Borrow.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/text/Base64.h>
 
@@ -170,7 +171,7 @@ RefPtr<CryptoKeyOKP> CryptoKeyOKP::importSpki(CryptoAlgorithmIdentifier identifi
         return nullptr;
     ++index;
 
-    return create(identifier, namedCurve, CryptoKeyType::Public, keyData.subspan(index, keyData.size() - index), extractable, usages);
+    return create(identifier, namedCurve, CryptoKeyType::Public, borrow(keyData)->subspan(index, keyData.size() - index), extractable, usages);
 }
 
 constexpr uint8_t OKPOIDFirstByte = 6;
@@ -305,7 +306,7 @@ RefPtr<CryptoKeyOKP> CryptoKeyOKP::importPkcs8(CryptoAlgorithmIdentifier identif
     if (keyData.size() < index + 1)
         return nullptr;
 
-    return create(identifier, namedCurve, CryptoKeyType::Private, keyData.subspan(index, keyData.size() - index), extractable, usages);
+    return create(identifier, namedCurve, CryptoKeyType::Private, borrow(keyData)->subspan(index, keyData.size() - index), extractable, usages);
 }
 
 ExceptionOr<Vector<uint8_t>> CryptoKeyOKP::exportPkcs8() const
@@ -344,25 +345,25 @@ ExceptionOr<Vector<uint8_t>> CryptoKeyOKP::exportPkcs8() const
 String CryptoKeyOKP::generateJwkD() const
 {
     ASSERT(type() == CryptoKeyType::Private);
-    return base64URLEncodeToString(m_data);
+    return base64URLEncodeToString(borrow(m_data)->span());
 }
 
 String CryptoKeyOKP::generateJwkX() const
 {
     if (type() == CryptoKeyType::Public)
-        return base64URLEncodeToString(m_data);
+        return base64URLEncodeToString(borrow(m_data)->span());
 
     ASSERT(type() == CryptoKeyType::Private);
     switch (namedCurve()) {
     case NamedCurve::Ed25519: {
         auto publicKeyPlatformRv = PAL::Crypto::EdKey::privateToPublic(PAL::Crypto::EdSigningAlgorithm::ED25519, platformKey());
         RELEASE_ASSERT(publicKeyPlatformRv.errorCode == PAL::Crypto::Error::Success);
-        return base64URLEncodeToString(publicKeyPlatformRv.result.span());
+        return base64URLEncodeToString(borrow(publicKeyPlatformRv.result)->span());
     }
     case NamedCurve::X25519: {
         auto publicKeyPlatformRv = PAL::Crypto::EdKey::privateToPublicKeyAgreement(PAL::Crypto::EdKeyAgreementAlgorithm::X25519, platformKey());
         RELEASE_ASSERT(publicKeyPlatformRv.errorCode == PAL::Crypto::Error::Success);
-        return base64URLEncodeToString(publicKeyPlatformRv.result.span());
+        return base64URLEncodeToString(borrow(publicKeyPlatformRv.result)->span());
     }
     default:
         RELEASE_ASSERT_NOT_REACHED();

@@ -76,6 +76,7 @@
 #include <JavaScriptCore/JSObjectInlines.h>
 #include <JavaScriptCore/JSString.h>
 #include <JavaScriptCore/ObjectConstructor.h>
+#include <wtf/Borrow.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
@@ -619,7 +620,7 @@ void SubtleCrypto::encrypt(JSC::JSGlobalObject& state, AlgorithmIdentifier&& alg
     WeakPtr weakThis { *this };
     auto callback = [index, weakThis](const Vector<uint8_t>& cipherText) mutable {
         if (auto promise = getPromise(index, weakThis))
-            fulfillPromiseWithArrayBufferFromSpan(promise.releaseNonNull(), cipherText.span());
+            fulfillPromiseWithArrayBufferFromSpan(promise.releaseNonNull(), borrow(cipherText)->span());
     };
     auto exceptionCallback = [index, weakThis](ExceptionCode ec) mutable {
         if (auto promise = getPromise(index, weakThis))
@@ -659,7 +660,7 @@ void SubtleCrypto::decrypt(JSC::JSGlobalObject& state, AlgorithmIdentifier&& alg
     WeakPtr weakThis { *this };
     auto callback = [index, weakThis](const Vector<uint8_t>& plainText) mutable {
         if (auto promise = getPromise(index, weakThis))
-            fulfillPromiseWithArrayBufferFromSpan(promise.releaseNonNull(), plainText.span());
+            fulfillPromiseWithArrayBufferFromSpan(promise.releaseNonNull(), borrow(plainText)->span());
     };
     auto exceptionCallback = [index, weakThis](ExceptionCode ec) mutable {
         if (auto promise = getPromise(index, weakThis))
@@ -697,7 +698,7 @@ void SubtleCrypto::sign(JSC::JSGlobalObject& state, AlgorithmIdentifier&& algori
     WeakPtr weakThis { *this };
     auto callback = [index, weakThis](const Vector<uint8_t>& signature) mutable {
         if (auto promise = getPromise(index, weakThis))
-            fulfillPromiseWithArrayBufferFromSpan(promise.releaseNonNull(), signature.span());
+            fulfillPromiseWithArrayBufferFromSpan(promise.releaseNonNull(), borrow(signature)->span());
     };
     auto exceptionCallback = [index, weakThis](ExceptionCode ec) mutable {
         if (auto promise = getPromise(index, weakThis))
@@ -764,7 +765,7 @@ void SubtleCrypto::digest(JSC::JSGlobalObject& state, AlgorithmIdentifier&& algo
     WeakPtr weakThis { *this };
     auto callback = [index, weakThis](const Vector<uint8_t>& digest) mutable {
         if (auto promise = getPromise(index, weakThis))
-            fulfillPromiseWithArrayBufferFromSpan(promise.releaseNonNull(), digest.span());
+            fulfillPromiseWithArrayBufferFromSpan(promise.releaseNonNull(), borrow(digest)->span());
     };
     auto exceptionCallback = [index, weakThis](ExceptionCode ec) mutable {
         if (auto promise = getPromise(index, weakThis))
@@ -924,7 +925,7 @@ void SubtleCrypto::deriveBits(JSC::JSGlobalObject& state, AlgorithmIdentifier&& 
     WeakPtr weakThis { *this };
     auto callback = [index, weakThis](const Vector<uint8_t>& derivedKey) mutable {
         if (auto promise = getPromise(index, weakThis))
-            fulfillPromiseWithArrayBufferFromSpan(promise.releaseNonNull(), derivedKey.span());
+            fulfillPromiseWithArrayBufferFromSpan(promise.releaseNonNull(), borrow(derivedKey)->span());
     };
     auto exceptionCallback = [index, weakThis](ExceptionCode ec) mutable {
         if (auto promise = getPromise(index, weakThis))
@@ -1001,7 +1002,7 @@ void SubtleCrypto::exportKey(KeyFormat format, CryptoKey& key, Ref<DeferredPromi
             case SubtleCrypto::KeyFormat::Pkcs8:
             case SubtleCrypto::KeyFormat::Raw: {
                 Vector<uint8_t>& rawKey = std::get<Vector<uint8_t>>(key);
-                fulfillPromiseWithArrayBufferFromSpan(promise.releaseNonNull(), rawKey.span());
+                fulfillPromiseWithArrayBufferFromSpan(promise.releaseNonNull(), borrow(rawKey)->span());
                 return;
             }
             case SubtleCrypto::KeyFormat::Jwk:
@@ -1091,7 +1092,7 @@ void SubtleCrypto::wrapKey(JSC::JSGlobalObject& state, KeyFormat format, CryptoK
 
         auto callback = [index, weakThis](const Vector<uint8_t>& wrappedKey) mutable {
             if (auto promise = getPromise(index, weakThis))
-                fulfillPromiseWithArrayBufferFromSpan(promise.releaseNonNull(), wrappedKey.span());
+                fulfillPromiseWithArrayBufferFromSpan(promise.releaseNonNull(), borrow(wrappedKey)->span());
         };
         auto exceptionCallback = [index, weakThis](ExceptionCode ec) mutable {
             if (auto promise = getPromise(index, weakThis))
@@ -1192,7 +1193,7 @@ void SubtleCrypto::unwrapKey(JSC::JSGlobalObject& state, KeyFormat format, Buffe
             auto scope = DECLARE_THROW_SCOPE(vm);
 
             JSLockHolder locker(vm);
-            auto jwkObject = JSONParse(&state, byteCast<Latin1Character>(bytes.span()));
+            auto jwkObject = JSONParse(&state, byteCast<Latin1Character>(borrow(bytes)->span()));
             if (!jwkObject) {
                 promise->reject(ExceptionCode::DataError, "WrappedKey cannot be converted to a JSON object"_s);
                 return;

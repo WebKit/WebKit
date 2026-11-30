@@ -30,6 +30,7 @@
 #include "ExceptionOr.h"
 #include <CommonCrypto/CommonCrypto.h>
 #include <pal/spi/cocoa/CommonCryptoSPI.h>
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -57,24 +58,23 @@ ExceptionOr<Vector<uint8_t>> transformAESCTR(CCOperation operation, const Vector
 
     // first part: compute the first n=capacity blocks of data if capacity is insufficient. Otherwise, return the result.
     CCCryptorRef cryptor;
-    CCCryptorStatus status = CCCryptorCreateWithMode(operation, kCCModeCTR, kCCAlgorithmAES128, ccNoPadding, counter.span().data(), key.span().data(), key.size(), 0, 0, 0, kCCModeOptionCTR_BE, &cryptor);
+    CCCryptorStatus status = CCCryptorCreateWithMode(operation, kCCModeCTR, kCCAlgorithmAES128, ccNoPadding, borrow(counter)->span().data(), borrow(key)->span().data(), key.size(), 0, 0, 0, kCCModeOptionCTR_BE, &cryptor);
     if (status)
         return Exception { ExceptionCode::OperationError };
 
     Vector<uint8_t> head(CCCryptorGetOutputLength(cryptor, headSize, true));
 
     size_t bytesWritten;
-    status = CCCryptorUpdate(cryptor, data.data(), headSize, head.mutableSpan().data(), head.size(), &bytesWritten);
+    status = CCCryptorUpdate(cryptor, data.data(), headSize, borrow(head)->mutableSpan().data(), head.size(), &bytesWritten);
     if (status)
         return Exception { ExceptionCode::OperationError };
 
-    auto p = head.mutableSpan().subspan(bytesWritten);
-    status = CCCryptorFinal(cryptor, p.data(), p.size(), &bytesWritten);
-    skip(p, bytesWritten);
+    size_t finalBytesWritten;
+    status = CCCryptorFinal(cryptor, borrow(head)->mutableSpan().subspan(bytesWritten).data(), head.size() - bytesWritten, &finalBytesWritten);
     if (status)
         return Exception { ExceptionCode::OperationError };
 
-    head.shrink(head.size() - p.size());
+    head.shrink(bytesWritten + finalBytesWritten);
 
     CCCryptorRelease(cryptor);
 
@@ -84,7 +84,7 @@ ExceptionOr<Vector<uint8_t>> transformAESCTR(CCOperation operation, const Vector
     // second part: compute the remaining data and append them to the head.
     // reset counter
     Vector<uint8_t> remainingCounter = counterBlockHelper.counterVectorAfterOverflow();
-    status = CCCryptorCreateWithMode(operation, kCCModeCTR, kCCAlgorithmAES128, ccNoPadding, remainingCounter.span().data(), key.span().data(), key.size(), 0, 0, 0, kCCModeOptionCTR_BE, &cryptor);
+    status = CCCryptorCreateWithMode(operation, kCCModeCTR, kCCAlgorithmAES128, ccNoPadding, borrow(remainingCounter)->span().data(), borrow(key)->span().data(), key.size(), 0, 0, 0, kCCModeOptionCTR_BE, &cryptor);
     if (status)
         return Exception { ExceptionCode::OperationError };
 
@@ -92,17 +92,15 @@ ExceptionOr<Vector<uint8_t>> transformAESCTR(CCOperation operation, const Vector
     Vector<uint8_t> tail(CCCryptorGetOutputLength(cryptor, tailSize, true));
 
     auto dataAfterHeader = data.subspan(headSize);
-    status = CCCryptorUpdate(cryptor, dataAfterHeader.data(), dataAfterHeader.size(), tail.mutableSpan().data(), tail.size(), &bytesWritten);
+    status = CCCryptorUpdate(cryptor, dataAfterHeader.data(), dataAfterHeader.size(), borrow(tail)->mutableSpan().data(), tail.size(), &bytesWritten);
     if (status)
         return Exception { ExceptionCode::OperationError };
 
-    p = tail.mutableSpan().subspan(bytesWritten);
-    status = CCCryptorFinal(cryptor, p.data(), p.size(), &bytesWritten);
-    skip(p, bytesWritten);
+    status = CCCryptorFinal(cryptor, borrow(tail)->mutableSpan().subspan(bytesWritten).data(), tail.size() - bytesWritten, &finalBytesWritten);
     if (status)
         return Exception { ExceptionCode::OperationError };
 
-    tail.shrink(tail.size() - p.size());
+    tail.shrink(bytesWritten + finalBytesWritten);
 
     CCCryptorRelease(cryptor);
 
@@ -117,7 +115,7 @@ CCStatus keyDerivationHMAC(CCDigestAlgorithm digest, std::span<const uint8_t> ke
     if (rv != kCCSuccess)
         return rv;
 
-    rv = CCDeriveKey(params, digest, keyDerivationKey.data(), keyDerivationKey.size(), derivedKey.mutableSpan().data(), derivedKey.size());
+    rv = CCDeriveKey(params, digest, keyDerivationKey.data(), keyDerivationKey.size(), borrow(derivedKey)->mutableSpan().data(), derivedKey.size());
     CCKDFParametersDestroy(params);
 
     return rv;
@@ -165,7 +163,7 @@ Vector<uint8_t> calculateHMACSignature(CCHmacAlgorithm algorithm, const Vector<u
     }
 
     Vector<uint8_t> result(digestLength);
-    CCHmac(algorithm, key.span().data(), key.size(), data.data(), data.size(), result.mutableSpan().data());
+    CCHmac(algorithm, borrow(key)->span().data(), key.size(), data.data(), data.size(), borrow(result)->mutableSpan().data());
     return result;
 }
 

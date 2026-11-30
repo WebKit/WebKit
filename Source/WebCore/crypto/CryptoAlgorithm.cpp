@@ -28,6 +28,7 @@
 
 #include "ExceptionOr.h"
 #include "ScriptExecutionContext.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -125,7 +126,7 @@ void CryptoAlgorithm::dispatchDigest(WorkQueue& workQueue, ScriptExecutionContex
             exceptionCallback(ExceptionCode::OperationError);
             return;
         }
-        digest->addBytes(message.span());
+        digest->addBytes(borrow(message)->span());
         auto result = digest->computeHash();
 
         ScriptExecutionContext::postTaskTo(contextIdentifier, [callback = WTF::move(callback), result = WTF::move(result), exceptionCallback = WTF::move(exceptionCallback)](auto&) mutable {

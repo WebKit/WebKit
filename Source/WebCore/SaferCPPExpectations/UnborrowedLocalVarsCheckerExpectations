@@ -54,11 +54,6 @@ contentextensions/MutableRangeList.h
 contentextensions/NFAToDFA.cpp
 contentextensions/SerializedNFA.cpp
 contentextensions/Term.h
-crypto/cocoa/CryptoAlgorithmAESCBCCocoa.cpp
-crypto/cocoa/CryptoKeyRSACocoa.cpp
-crypto/cocoa/CryptoUtilitiesCocoa.cpp
-crypto/cocoa/SerializedCryptoKeyWrapCocoa.mm
-crypto/keys/CryptoKeyRSA.cpp
 css/CSSContainerRule.cpp
 css/CSSCounterStyleDescriptors.cpp
 css/CSSFontFace.cpp

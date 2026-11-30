@@ -32,19 +32,20 @@
 #include "CryptoUtilitiesCocoa.h"
 #include "ExceptionOr.h"
 #include <CommonCrypto/CommonCrypto.h>
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
 ExceptionOr<Vector<uint8_t>> CryptoAlgorithmAESCTR::platformEncrypt(const CryptoAlgorithmAesCtrParams& parameters, const CryptoKeyAES& key, const Vector<uint8_t>& plainText)
 {
     RELEASE_ASSERT(parameters.counterVector().size() == kCCBlockSizeAES128);
-    return transformAESCTR(kCCEncrypt, parameters.counterVector(), parameters.length, key.key(), plainText.span());
+    return transformAESCTR(kCCEncrypt, parameters.counterVector(), parameters.length, key.key(), borrow(plainText)->span());
 }
 
 ExceptionOr<Vector<uint8_t>> CryptoAlgorithmAESCTR::platformDecrypt(const CryptoAlgorithmAesCtrParams& parameters, const CryptoKeyAES& key, const Vector<uint8_t>& cipherText)
 {
     RELEASE_ASSERT(parameters.counterVector().size() == kCCBlockSizeAES128);
-    return transformAESCTR(kCCDecrypt, parameters.counterVector(), parameters.length, key.key(), cipherText.span());
+    return transformAESCTR(kCCDecrypt, parameters.counterVector(), parameters.length, key.key(), borrow(cipherText)->span());
 }
 
 

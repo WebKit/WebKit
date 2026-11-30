@@ -30,6 +30,7 @@
 #include "CryptoAlgorithmRsaOaepParams.h"
 #include "CryptoKeyRSA.h"
 #include "ExceptionOr.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -41,7 +42,7 @@ static ExceptionOr<Vector<uint8_t>> encryptRSA_OAEP(CryptoAlgorithmIdentifier ha
 
     Vector<uint8_t> cipherText(keyLength / 8); // Per Step 3.c of https://tools.ietf.org/html/rfc3447#section-7.1.1
     size_t cipherTextLength = cipherText.size();
-    if (CCRSACryptorEncrypt(key, ccOAEPPadding, data.span().data(), data.size(), cipherText.mutableSpan().data(), &cipherTextLength, label.span().data(), label.size(), digestAlgorithm))
+    if (CCRSACryptorEncrypt(key, ccOAEPPadding, borrow(data)->span().data(), data.size(), borrow(cipherText)->mutableSpan().data(), &cipherTextLength, borrow(label)->span().data(), label.size(), digestAlgorithm))
         return Exception { ExceptionCode::OperationError };
 
     return WTF::move(cipherText);
@@ -55,7 +56,7 @@ static ExceptionOr<Vector<uint8_t>> decryptRSA_OAEP(CryptoAlgorithmIdentifier ha
 
     Vector<uint8_t> plainText(keyLength / 8); // Per Step 1.b of https://tools.ietf.org/html/rfc3447#section-7.1.1
     size_t plainTextLength = plainText.size();
-    if (CCRSACryptorDecrypt(key, ccOAEPPadding, data.span().data(), data.size(), plainText.mutableSpan().data(), &plainTextLength, label.span().data(), label.size(), digestAlgorithm))
+    if (CCRSACryptorDecrypt(key, ccOAEPPadding, borrow(data)->span().data(), data.size(), borrow(plainText)->mutableSpan().data(), &plainTextLength, borrow(label)->span().data(), label.size(), digestAlgorithm))
         return Exception { ExceptionCode::OperationError };
 
     plainText.shrink(plainTextLength);

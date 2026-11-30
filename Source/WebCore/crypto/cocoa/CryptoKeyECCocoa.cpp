@@ -29,6 +29,7 @@
 #include "CommonCryptoDERUtilities.h"
 #include "JsonWebKey.h"
 #include <pal/crypto/CryptoTypes.h>
+#include <wtf/Borrow.h>
 #include <wtf/text/Base64.h>
 
 namespace WebCore {
@@ -183,10 +184,10 @@ bool CryptoKeyEC::platformAddFieldElements(JsonWebKey& jwk) const
     }
     if ((result.size() != publicKeySize) && (result.size() != privateKeySize)) [[unlikely]]
         return false;
-    jwk.x = base64URLEncodeToString(result.subspan(1, keySizeInBytes));
-    jwk.y = base64URLEncodeToString(result.subspan(keySizeInBytes + 1, keySizeInBytes));
+    jwk.x = base64URLEncodeToString(borrow(result)->subspan(1, keySizeInBytes));
+    jwk.y = base64URLEncodeToString(borrow(result)->subspan(keySizeInBytes + 1, keySizeInBytes));
     if (result.size() > publicKeySize)
-        jwk.d = base64URLEncodeToString(result.subspan(publicKeySize, keySizeInBytes));
+        jwk.d = base64URLEncodeToString(borrow(result)->subspan(publicKeySize, keySizeInBytes));
     return true;
 }
 
@@ -239,7 +240,7 @@ RefPtr<CryptoKeyEC> CryptoKeyEC::platformImportSpki(CryptoAlgorithmIdentifier id
     if (keyData.size() < index)
         return nullptr;
     if (doesUncompressedPointMatchNamedCurve(curve, keyData.size() - index))
-        return platformImportRaw(identifier, curve, Vector<uint8_t>(keyData.subspan(index, keyData.size() - index)), extractable, usages);
+        return platformImportRaw(identifier, curve, Vector<uint8_t>(borrow(keyData)->subspan(index, keyData.size() - index)), extractable, usages);
 
     // CryptoKit can read pure compressed so no need for index++ here.
     auto rv = PAL::Crypto::PlatformECKey::importCompressedPub(keyData, index, curve);
@@ -341,7 +342,7 @@ RefPtr<CryptoKeyEC> CryptoKeyEC::platformImportPkcs8(CryptoAlgorithmIdentifier i
     auto keyBinary = keyData.subvector(index);
     if (!doesUncompressedPointMatchNamedCurve(curve, keyBinary.size()))
         return nullptr;
-    keyBinary.append(keyData.subspan(privateKeyPos, privateKeySize));
+    keyBinary.append(borrow(keyData)->subspan(privateKeyPos, privateKeySize));
 
     auto rv = PAL::Crypto::PlatformECKey::importX963Private(keyBinary, curve);
     if (!rv)
@@ -393,13 +394,13 @@ Vector<uint8_t> CryptoKeyEC::platformExportPkcs8() const
     result.append(std::span { PrivateKeyVersion });
     result.append(OctetStringMark);
     addEncodedASN1Length(result, keySizeInBytes);
-    result.append(keyBytes.subspan(publicKeySize - 1, keySizeInBytes));
+    result.append(borrow(keyBytes)->subspan(publicKeySize - 1, keySizeInBytes));
     result.append(TaggedType1);
     addEncodedASN1Length(result, taggedTypeSize);
     result.append(BitStringMark);
     addEncodedASN1Length(result, publicKeySize);
     result.append(InitialOctet);
-    result.append(keyBytes.subspan(0, publicKeySize - 1));
+    result.append(borrow(keyBytes)->subspan(0, publicKeySize - 1));
 
     return result;
 }

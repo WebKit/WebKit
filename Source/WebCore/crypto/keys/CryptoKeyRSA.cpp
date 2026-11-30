@@ -28,6 +28,7 @@
 
 #include "CryptoKeyRSAComponents.h"
 #include "JsonWebKey.h"
+#include <wtf/Borrow.h>
 #include <wtf/text/Base64.h>
 
 namespace WebCore {
@@ -104,7 +105,7 @@ RefPtr<CryptoKeyRSA> CryptoKeyRSA::importJwk(CryptoAlgorithmIdentifier algorithm
     }
 
     Vector<CryptoKeyRSAComponents::PrimeInfo> otherPrimeInfos;
-    for (const auto& value : keyData.oth.value()) {
+    for (const auto& value : borrow(keyData.oth.value())) {
         auto primeFactor = base64URLDecode(value.r);
         if (!primeFactor)
             return nullptr;
@@ -152,20 +153,20 @@ JsonWebKey CryptoKeyRSA::exportJwk() const
     if (!rsaComponents->hasAdditionalPrivateKeyParameters())
         return result;
 
-    result.p = base64URLEncodeToString(rsaComponents->firstPrimeInfo().primeFactor);
-    result.q = base64URLEncodeToString(rsaComponents->secondPrimeInfo().primeFactor);
-    result.dp = base64URLEncodeToString(rsaComponents->firstPrimeInfo().factorCRTExponent);
-    result.dq = base64URLEncodeToString(rsaComponents->secondPrimeInfo().factorCRTExponent);
-    result.qi = base64URLEncodeToString(rsaComponents->secondPrimeInfo().factorCRTCoefficient);
+    result.p = base64URLEncodeToString(borrow(rsaComponents->firstPrimeInfo().primeFactor)->span());
+    result.q = base64URLEncodeToString(borrow(rsaComponents->secondPrimeInfo().primeFactor)->span());
+    result.dp = base64URLEncodeToString(borrow(rsaComponents->firstPrimeInfo().factorCRTExponent)->span());
+    result.dq = base64URLEncodeToString(borrow(rsaComponents->secondPrimeInfo().factorCRTExponent)->span());
+    result.qi = base64URLEncodeToString(borrow(rsaComponents->secondPrimeInfo().factorCRTCoefficient)->span());
     if (rsaComponents->otherPrimeInfos().isEmpty())
         return result;
 
     Vector<RsaOtherPrimesInfo> oth;
     for (const auto& info : rsaComponents->otherPrimeInfos()) {
         RsaOtherPrimesInfo otherInfo;
-        otherInfo.r = base64URLEncodeToString(info.primeFactor);
-        otherInfo.d = base64URLEncodeToString(info.factorCRTExponent);
-        otherInfo.t = base64URLEncodeToString(info.factorCRTCoefficient);
+        otherInfo.r = base64URLEncodeToString(borrow(info.primeFactor)->span());
+        otherInfo.d = base64URLEncodeToString(borrow(info.factorCRTExponent)->span());
+        otherInfo.t = base64URLEncodeToString(borrow(info.factorCRTCoefficient)->span());
         oth.append(WTF::move(otherInfo));
     }
     result.oth = WTF::move(oth);

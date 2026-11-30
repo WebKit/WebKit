@@ -31,6 +31,7 @@
 #import "WrappedCryptoKey.h"
 #import <CommonCrypto/CommonSymmetricKeywrap.h>
 #import <crt_externs.h>
+#import <wtf/Borrow.h>
 #import <wtf/CryptographicUtilities.h>
 #import <wtf/ProcessPrivilege.h>
 #import <wtf/RetainPtr.h>
@@ -87,7 +88,7 @@ static std::optional<Vector<uint8_t>> createAndStoreMasterKey()
     RELEASE_ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessCredentials));
 
     Vector<uint8_t> masterKeyData(masterKeySizeInBytes);
-    auto rc = CCRandomGenerateBytes(masterKeyData.mutableSpan().data(), masterKeyData.size());
+    auto rc = CCRandomGenerateBytes(borrow(masterKeyData)->mutableSpan().data(), masterKeyData.size());
     RELEASE_ASSERT(rc == kCCSuccess);
 
 #if PLATFORM(IOS_FAMILY)
@@ -141,7 +142,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     }
 #endif
 
-    auto base64EncodedMasterKeyData = base64EncodeToVector(masterKeyData);
+    auto base64EncodedMasterKeyData = base64EncodeToVector(borrow(masterKeyData)->span());
 
     // Cannot use kSecClassKey because of <rdar://problem/16068207>.
     RetainPtr<NSDictionary> attributes = @{
@@ -153,7 +154,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         (id)kSecAttrComment : webCryptoMasterKeyKeychainComment().createNSString().get(),
         (id)kSecAttrLabel : localizedItemName.get(),
         (id)kSecAttrAccount : masterKeyAccountNameForCurrentApplication(),
-        (id)kSecValueData : toNSData(base64EncodedMasterKeyData).autorelease(),
+        (id)kSecValueData : WTF::toNSData(borrow(base64EncodedMasterKeyData)->span()).autorelease(),
     };
 
     status = SecItemAdd((CFDictionaryRef)attributes.get(), nullptr);
@@ -225,13 +226,13 @@ bool wrapSerializedCryptoKey(const Vector<uint8_t>& masterKey, const Vector<uint
     if (masterKey.isEmpty())
         return false;
     Vector<uint8_t> kek(kekSizeInBytes);
-    auto rc = CCRandomGenerateBytes(kek.mutableSpan().data(), kek.size());
+    auto rc = CCRandomGenerateBytes(borrow(kek)->mutableSpan().data(), kek.size());
     RELEASE_ASSERT(rc == kCCSuccess);
 
     Vector<uint8_t> wrappedKEK(CCSymmetricWrappedSize(kCCWRAPAES, kek.size()));
 
     size_t wrappedKEKSize = wrappedKEK.size();
-    CCCryptorStatus status = CCSymmetricKeyWrap(kCCWRAPAES, CCrfc3394_iv, CCrfc3394_ivLen, masterKey.span().data(), masterKey.size(), kek.span().data(), kek.size(), wrappedKEK.mutableSpan().data(), &wrappedKEKSize);
+    CCCryptorStatus status = CCSymmetricKeyWrap(kCCWRAPAES, CCrfc3394_iv, CCrfc3394_ivLen, borrow(masterKey)->span().data(), masterKey.size(), borrow(kek)->span().data(), kek.size(), borrow(wrappedKEK)->mutableSpan().data(), &wrappedKEKSize);
     if (status != kCCSuccess)
         return false;
 
@@ -242,11 +243,11 @@ bool wrapSerializedCryptoKey(const Vector<uint8_t>& masterKey, const Vector<uint
     std::array<uint8_t, expectedTagLengthAES> tag { };
 
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
-    status = CCCryptorGCM(kCCEncrypt, kCCAlgorithmAES128, kek.span().data(), kek.size(),
+    status = CCCryptorGCM(kCCEncrypt, kCCAlgorithmAES128, borrow(kek)->span().data(), kek.size(),
         nullptr, 0, // iv
         nullptr, 0, // auth data
-        key.span().data(), key.size(),
-        encryptedKey.mutableSpan().data(),
+        borrow(key)->span().data(), key.size(),
+        borrow(encryptedKey)->mutableSpan().data(),
         tag.data(), &tagLength);
 ALLOW_DEPRECATED_DECLARATIONS_END
 
@@ -256,8 +257,8 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
     RetainPtr dictionary = @{
         versionKey: [NSNumber numberWithUnsignedInteger:currentSerializationVersion],
-        wrappedKEKKey: WTF::toNSData(wrappedKEK).autorelease(),
-        encryptedKeyKey: WTF::toNSData(encryptedKey).autorelease(),
+        wrappedKEKKey: WTF::toNSData(borrow(wrappedKEK)->span()).autorelease(),
+        encryptedKeyKey: WTF::toNSData(borrow(encryptedKey)->span()).autorelease(),
         tagKey: WTF::toNSData(std::span { tag }.first(tagLength)).get()
     };
 
@@ -281,7 +282,7 @@ static std::optional<std::array<uint8_t, size>> createArrayFromData(NSData * dat
 
 std::optional<struct WrappedCryptoKey> readSerializedCryptoKey(const Vector<uint8_t>& wrappedKey)
 {
-    RetainPtr dictionary = dynamic_objc_cast<NSDictionary>([NSPropertyListSerialization propertyListWithData:toNSDataNoCopy(wrappedKey.span(), FreeWhenDone::No).get() options:0 format:nullptr error:nullptr]);
+    RetainPtr dictionary = dynamic_objc_cast<NSDictionary>([NSPropertyListSerialization propertyListWithData:toNSDataNoCopy(borrow(wrappedKey)->span(), FreeWhenDone::No).get() options:0 format:nullptr error:nullptr]);
     if (!dictionary)
         return std::nullopt;
 
@@ -318,12 +319,13 @@ std::optional<Vector<uint8_t>> unwrapCryptoKey(const Vector<uint8_t>& masterKey,
     if (masterKey.isEmpty())
         return std::nullopt;
     auto wrappedKEK = wrappedKey.wrappedKEK;
-    auto encryptedKey = wrappedKey.encryptedKey.span();
+    Borrow borrowedEncryptedKey = wrappedKey.encryptedKey;
+    auto encryptedKey = borrowedEncryptedKey->span();
     auto tag = wrappedKey.tag;
 
     Vector<uint8_t> kek(CCSymmetricUnwrappedSize(kCCWRAPAES, wrappedKEK.size()));
     size_t kekSize = kek.size();
-    CCCryptorStatus status = CCSymmetricKeyUnwrap(kCCWRAPAES, CCrfc3394_iv, CCrfc3394_ivLen, masterKey.span().data(), masterKey.span().size(), wrappedKEK.data(), wrappedKEK.size(), kek.mutableSpan().data(), &kekSize);
+    CCCryptorStatus status = CCSymmetricKeyUnwrap(kCCWRAPAES, CCrfc3394_iv, CCrfc3394_ivLen, borrow(masterKey)->span().data(), masterKey.span().size(), wrappedKEK.data(), wrappedKEK.size(), borrow(kek)->mutableSpan().data(), &kekSize);
     if (status != kCCSuccess)
         return std::nullopt;
     kek.shrink(kekSize);
@@ -333,11 +335,11 @@ std::optional<Vector<uint8_t>> unwrapCryptoKey(const Vector<uint8_t>& masterKey,
 
     Vector<uint8_t> key(encryptedKey.size());
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
-    status = CCCryptorGCM(kCCDecrypt, kCCAlgorithmAES128, kek.span().data(), kek.size(),
+    status = CCCryptorGCM(kCCDecrypt, kCCAlgorithmAES128, borrow(kek)->span().data(), kek.size(),
         nullptr, 0, // iv
         nullptr, 0, // auth data
         encryptedKey.data(), encryptedKey.size(),
-        key.mutableSpan().data(),
+        borrow(key)->mutableSpan().data(),
         actualTag.data(), &tagLength);
 ALLOW_DEPRECATED_DECLARATIONS_END
 

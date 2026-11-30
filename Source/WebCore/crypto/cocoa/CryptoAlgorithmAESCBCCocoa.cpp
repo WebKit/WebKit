@@ -30,7 +30,7 @@
 #include "CryptoKeyAES.h"
 #include "ExceptionOr.h"
 #include <CommonCrypto/CommonCrypto.h>
-#include <wtf/text/ParsingUtilities.h>
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -38,26 +38,26 @@ static ExceptionOr<Vector<uint8_t>> transformAESCBC(CCOperation operation, const
 {
     CCOptions options = padding == CryptoAlgorithmAESCBC::Padding::Yes ? kCCOptionPKCS7Padding : 0;
     CCCryptorRef cryptor;
-    CCCryptorStatus status = CCCryptorCreate(operation, kCCAlgorithmAES, options, key.span().data(), key.size(), iv.span().data(), &cryptor);
+    CCCryptorStatus status = CCCryptorCreate(operation, kCCAlgorithmAES, options, borrow(key)->span().data(), key.size(), borrow(iv)->span().data(), &cryptor);
     if (status)
         return Exception { ExceptionCode::OperationError };
 
     Vector<uint8_t> result(CCCryptorGetOutputLength(cryptor, data.size(), true));
 
     size_t bytesWritten;
-    status = CCCryptorUpdate(cryptor, data.span().data(), data.size(), result.mutableSpan().data(), result.size(), &bytesWritten);
+    status = CCCryptorUpdate(cryptor, borrow(data)->span().data(), data.size(), borrow(result)->mutableSpan().data(), result.size(), &bytesWritten);
     if (status)
         return Exception { ExceptionCode::OperationError };
 
-    auto p = result.mutableSpan().subspan(bytesWritten);
     if (padding == CryptoAlgorithmAESCBC::Padding::Yes) {
-        status = CCCryptorFinal(cryptor, p.data(), p.size(), &bytesWritten);
-        skip(p, bytesWritten);
+        size_t finalBytesWritten;
+        status = CCCryptorFinal(cryptor, borrow(result)->mutableSpan().subspan(bytesWritten).data(), result.size() - bytesWritten, &finalBytesWritten);
         if (status)
             return Exception { ExceptionCode::OperationError };
+        bytesWritten += finalBytesWritten;
     }
 
-    result.shrink(result.size() - p.size());
+    result.shrink(bytesWritten);
 
     CCCryptorRelease(cryptor);
 

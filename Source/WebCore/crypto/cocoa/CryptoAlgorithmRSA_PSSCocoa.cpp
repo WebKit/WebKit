@@ -33,6 +33,7 @@
 #include "CryptoKeyRSA.h"
 #include "CryptoTypesBridging.h"
 #include "ExceptionOr.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -48,13 +49,13 @@ static ExceptionOr<Vector<uint8_t>> signRSA_PSS(CryptoAlgorithmIdentifier hash, 
     auto digest = PAL::Crypto::CryptoDigest::create(*cryptoDigestAlgorithm);
     if (!digest)
         return Exception { ExceptionCode::OperationError };
-    digest->addBytes(data.span());
+    digest->addBytes(borrow(data)->span());
     auto digestData = digest->computeHash();
 
     Vector<uint8_t> signature(keyLength / 8); // Per https://tools.ietf.org/html/rfc3447#section-8.1.1
     size_t signatureSize = signature.size();
 
-    CCCryptorStatus status = CCRSACryptorSign(key, ccRSAPSSPadding, digestData.span().data(), digestData.size(), digestAlgorithm, saltLength, signature.mutableSpan().data(), &signatureSize);
+    CCCryptorStatus status = CCRSACryptorSign(key, ccRSAPSSPadding, borrow(digestData)->span().data(), digestData.size(), digestAlgorithm, saltLength, borrow(signature)->mutableSpan().data(), &signatureSize);
     if (status)
         return Exception { ExceptionCode::OperationError };
 
@@ -73,10 +74,10 @@ static ExceptionOr<bool> verifyRSA_PSS(CryptoAlgorithmIdentifier hash, const Pla
     auto digest = PAL::Crypto::CryptoDigest::create(*cryptoDigestAlgorithm);
     if (!digest)
         return Exception { ExceptionCode::OperationError };
-    digest->addBytes(data.span());
+    digest->addBytes(borrow(data)->span());
     auto digestData = digest->computeHash();
 
-    auto status = CCRSACryptorVerify(key, ccRSAPSSPadding, digestData.span().data(), digestData.size(), digestAlgorithm, saltLength, signature.span().data(), signature.size());
+    auto status = CCRSACryptorVerify(key, ccRSAPSSPadding, borrow(digestData)->span().data(), digestData.size(), digestAlgorithm, saltLength, borrow(signature)->span().data(), signature.size());
     if (!status)
         return true;
     return false;
