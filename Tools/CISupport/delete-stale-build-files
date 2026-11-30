@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (C) 2013-2023 Apple Inc.  All rights reserved.
+# Copyright (C) 2013-2026 Apple Inc.  All rights reserved.
 # Copyright (C) 2012 Google Inc. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -27,6 +27,9 @@ import optparse
 import os
 import subprocess
 import sys
+
+STALE_IF_EMPTY = ('.o', '.d')
+ALWAYS_STALE = ('.cstemp',)
 
 
 def main():
@@ -63,7 +66,8 @@ def main():
             ext = os.path.splitext(full_path)[1]
 
             try:
-                if ext not in ('.o', '.d') or os.path.getsize(full_path):
+                is_stale = ext in ALWAYS_STALE or (ext in STALE_IF_EMPTY and not os.path.getsize(full_path))
+                if not is_stale:
                     continue
             except OSError as exception:
                 print(exception)
@@ -85,7 +89,7 @@ def webkitBuildDirectory(platform, fullPlatform, configuration):
     elif platform == 'ios':
         platform = 'device'
     return subprocess.Popen(['perl', os.path.join(os.path.dirname(__file__), "..", "Scripts", "webkit-build-directory"),
-        "--" + platform, "--" + configuration, '--top-level'], stdout=subprocess.PIPE).communicate()[0].strip()
+        "--" + platform, "--" + configuration, '--top-level'], stdout=subprocess.PIPE, text=True).communicate()[0].strip()
 
 
 if __name__ == '__main__':
