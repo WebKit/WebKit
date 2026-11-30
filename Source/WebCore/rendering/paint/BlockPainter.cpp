@@ -520,7 +520,7 @@ LayoutPoint BlockPainter::scrolledPaintOffset(const RenderBlock& block, const La
 static void paintOutsideListMarker(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     CheckedPtr listItem = dynamicDowncast<RenderListItem>(block);
-    CheckedPtr marker = listItem ? listItem->markerBox() : nullptr;
+    CheckedPtr marker = listItem ? listItem->outsideMarker() : nullptr;
     if (!marker || marker->hasSelfPaintingLayer())
         return;
     marker->paintAsInlineBlock(paintInfo, listItem->blockStartRelativeToPhysicalForChild(*marker, paintOffset));

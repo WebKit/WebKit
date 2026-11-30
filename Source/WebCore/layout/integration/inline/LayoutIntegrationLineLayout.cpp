@@ -584,7 +584,7 @@ void LineLayout::setOutsideMarkerPositions(const Layout::BlockFormattingState& p
     auto contentBoxStartEdge = (isLeftToRight ? m_inlineContentConstraints->horizontal().logicalLeft : m_inlineContentConstraints->visualRight()).toFloat();
     auto isLineStartConstrainedByFloat = lineStartEdge != contentBoxStartEdge;
     for (auto& listItem : outsideMarkers) {
-        CheckedPtr marker = listItem->markerBox();
+        CheckedPtr marker = listItem->outsideMarker();
         if (!marker)
             continue;
         // The marker's first baseline goes on the line's.
@@ -594,8 +594,8 @@ void LineLayout::setOutsideMarkerPositions(const Layout::BlockFormattingState& p
         auto listItemIsLeftToRight = listItem->writingMode().isLogicalLeftInlineStart();
         auto isOnLineStart = listItemIsLeftToRight == isLeftToRight;
         auto markerEdge = isOnLineStart ? lineStartEdge : listItemIsLeftToRight ? lineBoxLogicalRect.x() : lineBoxLogicalRect.maxX();
-        auto markerMarginStart = outsideMarkerMarginStart(*marker).toFloat();
-        auto markerLogicalLeft = listItemIsLeftToRight ? markerEdge + markerMarginStart : markerEdge - markerMarginStart - marker->logicalWidth().toFloat();
+        auto markerOffsetFromLineStart = outsideMarkerOffsetFromLineStart(*marker).toFloat();
+        auto markerLogicalLeft = listItemIsLeftToRight ? markerEdge + markerOffsetFromLineStart : markerEdge - markerOffsetFromLineStart - marker->logicalWidth().toFloat();
         auto topLeft = FloatPoint { markerLogicalLeft, markerLogicalTop };
         listItem->setOutsideMarkerPosition({ flow(), topLeft, isOnLineStart && isLineStartConstrainedByFloat });
     }

@@ -930,7 +930,7 @@ bool AccessibilityNodeObject::canHaveChildren() const
         return false;
 
     if (CheckedPtr renderer = this->renderer(); renderer && renderer->isOutsideListMarker())
-        return listMarkerHasContent(renderer->style(), protect(renderer->document()));
+        return listMarkerUsesContentProperty(renderer->style(), protect(renderer->document()));
 
     // Markers are exposed as markerText(), so ignore any children.
     if (CheckedPtr renderer = this->renderer(); renderer && renderer->isListMarkerBox())
@@ -4286,7 +4286,7 @@ Vector<AXStitchGroup> AccessibilityNodeObject::stitchGroups() const
         // ancestor of it when the line is in a descendant block of the item.
         for (CheckedPtr<const RenderBoxModelObject> ancestor = renderBlockFlow; ancestor; ancestor = ancestor->containingBlock()) {
             CheckedPtr listItem = dynamicDowncast<RenderListItem>(ancestor.get());
-            CheckedPtr marker = listItem ? listItem->markerBox() : nullptr;
+            CheckedPtr marker = listItem ? listItem->outsideMarker() : nullptr;
             if (!marker || listMarkerIsDisclosure(marker.get()))
                 continue;
             auto& markerPosition = listItem->outsideMarkerPosition();

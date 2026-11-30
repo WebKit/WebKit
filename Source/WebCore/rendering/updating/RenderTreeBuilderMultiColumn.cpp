@@ -312,7 +312,7 @@ void RenderTreeBuilder::MultiColumn::createFragmentedFlow(RenderBlockFlow& flow)
     // part in multi-column layout, and the list item positions it against its first formatted line afterwards, which it
     // can only do while the marker is its own child.
     CheckedPtr listItem = dynamicDowncast<RenderListItem>(flow);
-    CheckedPtr marker = listItem ? listItem->markerBox() : nullptr;
+    CheckedPtr marker = listItem ? listItem->outsideMarker() : nullptr;
     if (marker)
         m_builder.moveChildren(flow, fragmentedFlow, protect(flow.firstChild()), marker.get(), RenderTreeBuilder::NormalizeAfterInsertion::Yes);
     m_builder.moveChildren(flow, fragmentedFlow, protect(marker ? marker->nextSibling() : flow.firstChild()), fragmentedFlow.ptr(), RenderTreeBuilder::NormalizeAfterInsertion::Yes);

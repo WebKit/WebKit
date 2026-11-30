@@ -85,9 +85,9 @@ void RenderTreeBuilder::List::updateItemMarker(RenderListItem& listItemRenderer)
     CheckedRef style = listItemRenderer.style();
 
     auto destroyExistingMarker = [&] {
-        if (listItemRenderer.markerBox()) {
+        if (listItemRenderer.outsideMarker()) {
             // destroy() deletes the renderer, so it cannot be protected.
-            SUPPRESS_UNCHECKED_ARG m_builder.destroy(*listItemRenderer.markerBox());
+            SUPPRESS_UNCHECKED_ARG m_builder.destroy(*listItemRenderer.outsideMarker());
         } else if (listItemRenderer.markerRenderer()) {
             // destroyAndCleanUpAnonymousWrappers() deletes the renderer, so it cannot be protected.
             SUPPRESS_UNCHECKED_ARG m_builder.destroyAndCleanUpAnonymousWrappers(*listItemRenderer.markerRenderer(), nullptr);
@@ -111,13 +111,13 @@ void RenderTreeBuilder::List::updateItemMarker(RenderListItem& listItemRenderer)
 
     auto newStyle = listItemRenderer.computeMarkerStyle();
     auto markerContentEnabled = listItemRenderer.document().settings().cssMarkerContentEnabled();
-    auto markerHasContent = listMarkerHasContent(newStyle, listItemRenderer.document());
+    auto markerUsesContentProperty = listMarkerUsesContentProperty(newStyle, listItemRenderer.document());
 
     // css-content-3: `content: none` on the ::marker suppresses the marker box entirely, regardless
     // of list-style-type/image. Otherwise (css-lists-3 §3.3) a non-normal `content` generates the
     // marker box even without a list-style-image/type; only suppress when there is nothing to show.
     // (Gated on the CSSMarkerContent feature; when disabled, `content` on ::marker is ignored.)
-    if ((markerContentEnabled && newStyle->content().isNone()) || (!markerHasContent && !hasListStyle)) {
+    if ((markerContentEnabled && newStyle->content().isNone()) || (!markerUsesContentProperty && !hasListStyle)) {
         destroyExistingMarker();
         return;
     }
@@ -128,7 +128,7 @@ void RenderTreeBuilder::List::updateItemMarker(RenderListItem& listItemRenderer)
     // consulted when the marker's parent happens to be unchanged, so rebuild rather than patch the placement in place.
     auto shouldBuildInlineMarker = newStyle->listStylePosition() == ListStylePosition::Inside;
 
-    if (WeakPtr inlineMarker = listItemRenderer.markerRenderer(); inlineMarker && !listItemRenderer.markerBox()) {
+    if (WeakPtr inlineMarker = listItemRenderer.markerRenderer(); inlineMarker && !listItemRenderer.outsideMarker()) {
         auto contentChanged = inlineMarker->style().content() != newStyle->content();
         if (shouldBuildInlineMarker && !contentChanged) {
             CheckedRef inlineMarkerRenderer = *inlineMarker;
@@ -142,13 +142,13 @@ void RenderTreeBuilder::List::updateItemMarker(RenderListItem& listItemRenderer)
         SUPPRESS_UNCHECKED_ARG m_builder.destroyAndCleanUpAnonymousWrappers(*inlineMarker, nullptr);
     }
 
-    if (CheckedPtr markerRenderer = listItemRenderer.markerBox(); markerRenderer && markerRenderer->style().listStylePosition() != newStyle->listStylePosition()) {
+    if (CheckedPtr markerRenderer = listItemRenderer.outsideMarker(); markerRenderer && markerRenderer->style().listStylePosition() != newStyle->listStylePosition()) {
         markerRenderer = nullptr;
         // destroyAndCleanUpAnonymousWrappers() deletes the renderer, so it cannot be protected.
-        SUPPRESS_UNCHECKED_ARG m_builder.destroyAndCleanUpAnonymousWrappers(*listItemRenderer.markerBox(), nullptr);
+        SUPPRESS_UNCHECKED_ARG m_builder.destroyAndCleanUpAnonymousWrappers(*listItemRenderer.outsideMarker(), nullptr);
     }
 
-    if (CheckedPtr markerRenderer = listItemRenderer.markerBox()) {
+    if (CheckedPtr markerRenderer = listItemRenderer.outsideMarker()) {
         auto contentChanged = markerRenderer->style().content() != newStyle->content() || markerRenderer->style().unicodeBidi() != newStyle->unicodeBidi()
             || markerRenderer->style().listStyleType() != newStyle->listStyleType() || markerRenderer->style().listStyleImage() != newStyle->listStyleImage();
         adjustStyleForOutsideMarker(newStyle);
@@ -184,7 +184,7 @@ void RenderTreeBuilder::List::updateItemMarker(RenderListItem& listItemRenderer)
     // The outside marker is always the list item's first child and it takes no part in in-flow layout.
     m_builder.attach(listItemRenderer, WTF::move(newMarkerRenderer), protect(firstNonMarkerChild(listItemRenderer)));
 
-    buildMarkerContentRenderers(*protect(listItemRenderer.markerBox()));
+    buildMarkerContentRenderers(*protect(listItemRenderer.outsideMarker()));
 }
 
 static RenderPtr<RenderText> createMarkerTextRenderer(Document& document)
@@ -240,7 +240,7 @@ void RenderTreeBuilder::List::buildMarkerContentRenderers(RenderBlockFlow& marke
     CheckedRef markerStyle = marker.style();
     Ref document = marker.document();
 
-    if (!listMarkerHasContent(marker.style(), marker.document())) {
+    if (!listMarkerUsesContentProperty(marker.style(), marker.document())) {
         // css-lists-3 §3.3: a list-style-image draws in place of the counter style's text, as an image of its own.
         if (RefPtr styleImage = markerStyle->listStyleImage().tryStyleImage(); styleImage && !styleImage->errorOccurred()) {
             auto imageStyle = Style::ComputedStyle::createStyleInheritingFromPseudoStyle(markerStyle);

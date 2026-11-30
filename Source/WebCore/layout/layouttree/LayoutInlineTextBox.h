@@ -71,6 +71,7 @@ public:
     // A glyph from 'content' (e.g. ::picker-icon) that the UA draws itself rather than rendering the text.
     std::optional<SynthesizedGlyph> contentGlyph() const;
     static constexpr float contentGlyphAdvanceRatio = 0.52f;
+    static constexpr float listBulletSize(float ascent) { return (ascent * 2 / 3 + 1) / 2; }
 
     // BoxTreeUpdater sets these from the renderer.
     void setContent(String newContent, EnumSet<ContentCharacteristic>);

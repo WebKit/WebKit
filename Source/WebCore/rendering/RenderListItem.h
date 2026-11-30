@@ -72,8 +72,7 @@ public:
         m_marker = marker;
         m_outsideMarkerPosition = { };
     }
-    // The outside marker. We place it against our first formatted line after layout.
-    NODELETE RenderBlockFlow* markerBox() const;
+    NODELETE RenderBlockFlow* outsideMarker() const;
     static RenderListItem* listItemForMarker(const RenderObject&);
 
     // Fills in what the marker shows, in whichever shape it was built.
@@ -135,7 +134,7 @@ NODELETE bool isHTMLListElement(const Node&);
 // The room an image marker keeps between itself and the content it labels.
 constexpr int listMarkerImagePadding = 7;
 ListMarkerTextContent listMarkerTextContent(const Style::ComputedStyle& markerStyle, RenderListItem&);
-NODELETE bool listMarkerHasContent(const Style::ComputedStyle& markerStyle, Document&);
+NODELETE bool listMarkerUsesContentProperty(const Style::ComputedStyle& markerStyle, Document&);
 bool listMarkerSynthesizesGlyph(const Style::ComputedStyle& markerStyle, Document&);
 RefPtr<Style::Image> listMarkerImage(const Style::ComputedStyle& markerStyle);
 bool listMarkerIsDisclosure(const Style::ComputedStyle& markerStyle, Document&);
@@ -143,7 +142,7 @@ bool listMarkerIsDisclosure(const RenderElement*);
 void setListMarkerInlineMargins(Style::ComputedStyle& markerStyle, WritingMode listItemWritingMode, LayoutUnit marginStart, LayoutUnit marginEnd);
 
 // How far an outside marker's start edge is from the start edge of the line it goes on, in its list item's inline direction. It is negative: the marker hangs off the start of the line.
-LayoutUnit outsideMarkerMarginStart(const RenderBlockFlow&);
+LayoutUnit outsideMarkerOffsetFromLineStart(const RenderBlockFlow&);
 
 inline int RenderListItem::value() const
 {

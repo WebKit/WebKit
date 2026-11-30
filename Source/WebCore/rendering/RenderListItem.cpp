@@ -24,7 +24,6 @@
 #include "config.h"
 #include "RenderListItem.h"
 
-#include "BaselineAlignment.h"
 #include "CSSCounterStyleDescriptors.h"
 #include "CSSCounterStyleRegistry.h"
 #include "ContainerNodeInlines.h"
@@ -35,6 +34,9 @@
 #include "HTMLNames.h"
 #include "HTMLOListElement.h"
 #include "HTMLUListElement.h"
+#include "InlineIteratorBoxInlines.h"
+#include "InlineIteratorInlineBox.h"
+#include "LayoutInlineTextBox.h"
 #include "LocalFrameView.h"
 #include "LocalFrameViewLayoutContext.h"
 #include "PseudoElement.h"
@@ -409,7 +411,7 @@ void RenderListItem::updateValueNow() const
 void RenderListItem::updateValue()
 {
     m_value = std::nullopt;
-    if (CheckedPtr marker = markerBox()) {
+    if (CheckedPtr marker = outsideMarker()) {
         marker->setNeedsLayoutAndInvalidateContentLogicalWidths();
         if (m_outsideMarkerPosition)
             invalidateOutsideMarkerContainer();
@@ -419,20 +421,20 @@ void RenderListItem::updateValue()
 static RenderImage* imageForMarker(const RenderBlockFlow& marker)
 {
     ASSERT(marker.isOutsideListMarker());
-    if (listMarkerHasContent(marker.style(), marker.document()) || !listMarkerImage(protect(marker.style())))
+    if (listMarkerUsesContentProperty(marker.style(), marker.document()) || !listMarkerImage(protect(marker.style())))
         return nullptr;
     return dynamicDowncast<RenderImage>(marker.firstChild());
 }
 
 RenderImage* RenderListItem::markerImage() const
 {
-    CheckedPtr marker = markerBox();
+    CheckedPtr marker = outsideMarker();
     return marker ? imageForMarker(*marker) : nullptr;
 }
 
 LayoutSize RenderListItem::markerImageSize(const Style::Image& image) const
 {
-    CheckedPtr marker = markerBox();
+    CheckedPtr marker = outsideMarker();
     if (!marker)
         return { };
     // FIXME: The spec says this should be 1em - https://drafts.csswg.org/css-lists-3/#valdef-list-style-image-image
@@ -442,9 +444,9 @@ LayoutSize RenderListItem::markerImageSize(const Style::Image& image) const
 
 void RenderListItem::updateMarkerContent()
 {
-    if (CheckedPtr markerBox = this->markerBox()) {
+    if (CheckedPtr markerBox = outsideMarker()) {
         // css-lists-3 §3.3: with a non-normal `content` the marker's contents are the author's, not ours to fill in.
-        if (listMarkerHasContent(markerBox->style(), document()))
+        if (listMarkerUsesContentProperty(markerBox->style(), document()))
             return;
 
         if (CheckedPtr imageRenderer = markerImage()) {
@@ -505,7 +507,7 @@ void RenderListItem::updateMarkerContent()
     // style character's, so the room after it is measured from that same size (see Layout::TextUtil::width).
     textRenderer->setText(textContent.textWithoutSuffix().toString());
     auto& fontMetrics = markerStyle->metricsOfPrimaryFont();
-    auto glyphWidth = LayoutUnit { (fontMetrics.intAscent() * 2 / 3 + 1) / 2 + 2 };
+    auto glyphWidth = LayoutUnit { std::floor(Layout::InlineTextBox::listBulletSize(fontMetrics.intAscent())) + 2 };
     setListMarkerInlineMargins(protect(marker->mutableStyle()), writingMode(), -1_lu, fontMetrics.intAscent() - glyphWidth + 1);
 }
 
@@ -568,7 +570,7 @@ void RenderListItem::forEachStyleImage(NOESCAPE const ScopedLambda<void(Style::I
 void RenderListItem::imageChanged(const Style::Image& changedImage, const IntRect* rect)
 {
     RefPtr image = outsideMarkerImage(style());
-    if (CheckedPtr marker = markerBox(); marker && image.get() == &changedImage) {
+    if (CheckedPtr marker = outsideMarker(); marker && image.get() == &changedImage) {
         if (image->errorOccurred()) {
             // A failed image turns this into a text marker, and that text needs renderers the marker was not built with.
             RefPtr element = this->element();
@@ -588,7 +590,7 @@ void RenderListItem::imageChanged(const Style::Image& changedImage, const IntRec
 
 std::pair<LayoutUnit, LayoutUnit> RenderListItem::computeIntrinsicLogicalWidths() const
 {
-    if (CheckedPtr outsideMarker = markerBox(); outsideMarker && !outsideMarker->nextSibling())
+    if (CheckedPtr outsideMarker = this->outsideMarker(); outsideMarker && !outsideMarker->nextSibling())
         return { };
 
     return RenderBlockFlow::computeIntrinsicLogicalWidths();
@@ -596,7 +598,7 @@ std::pair<LayoutUnit, LayoutUnit> RenderListItem::computeIntrinsicLogicalWidths(
 
 void RenderListItem::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit pageLogicalHeight)
 {
-    CheckedPtr outsideMarker = markerBox();
+    CheckedPtr outsideMarker = this->outsideMarker();
     if (!outsideMarker) {
         m_outsideMarkerPosition = { };
         return RenderBlockFlow::layoutBlock(relayoutChildren, pageLogicalHeight);
@@ -650,7 +652,7 @@ static std::pair<float, float> outsideMarkerLayoutBounds(const RenderBlockFlow& 
         return { image->logicalHeight().toFloat(), 0.f };
 
     CheckedRef style = marker.style();
-    if (listMarkerHasContent(style, protect(marker.document()))) {
+    if (listMarkerUsesContentProperty(style, protect(marker.document()))) {
         auto markerLogicalHeight = marker.logicalHeight();
         auto contentBaseline = marker.firstLineBaseline().value_or(markerLogicalHeight);
         return { contentBaseline.toFloat(), (markerLogicalHeight - contentBaseline).toFloat() };
@@ -658,7 +660,7 @@ static std::pair<float, float> outsideMarkerLayoutBounds(const RenderBlockFlow& 
     return layoutBoundsForMarkerText(style, markerText);
 }
 
-LayoutUnit outsideMarkerMarginStart(const RenderBlockFlow& marker)
+LayoutUnit outsideMarkerOffsetFromLineStart(const RenderBlockFlow& marker)
 {
     ASSERT(marker.isOutsideListMarker());
     if (imageForMarker(marker))
@@ -675,25 +677,16 @@ static LayoutUnit outsideMarkerContentLogicalTop(const RenderBlockFlow& marker)
     ASSERT(marker.isOutsideListMarker());
     if (CheckedPtr image = imageForMarker(marker))
         return -image->logicalTop();
-    CheckedRef style = marker.style();
-    if (listMarkerHasContent(style, protect(marker.document())))
+    if (listMarkerUsesContentProperty(marker.style(), protect(marker.document())))
         return 0_lu;
-    // fontBaseline is the primary font's baseline from the block-start edge of its box, the way the marker's first baseline is from the marker's block-start edge. The block-start edge is the line-under edge when lines are inverted.
-    auto& metricsOfPrimaryFont = style->metricsOfPrimaryFont();
-    auto writingMode = marker.writingMode();
-    auto fontLogicalHeight = LayoutUnit { metricsOfPrimaryFont.intHeight() };
-    auto fontBaseline = [&] {
-        if (writingMode.prefersCentralBaseline())
-            return fontLogicalHeight / 2;
-        auto ascent = LayoutUnit { metricsOfPrimaryFont.ascent(BaselineAlignment::dominantBaseline(writingMode)) };
-        return writingMode.isLineInverted() ? fontLogicalHeight - ascent : ascent;
-    }();
-    return fontBaseline - marker.firstLineBaseline().value_or(marker.logicalHeight());
+    // The root inline box of the marker's line is its primary font box.
+    auto rootInlineBox = InlineIterator::firstRootInlineBoxFor(marker);
+    return rootInlineBox ? LayoutUnit { -rootInlineBox->logicalTop() } : 0_lu;
 }
 
 void RenderListItem::layoutExcludedChildren(RelayoutChildren relayoutChildren)
 {
-    CheckedPtr outsideMarker = markerBox();
+    CheckedPtr outsideMarker = this->outsideMarker();
     if (!outsideMarker)
         return RenderBlockFlow::layoutExcludedChildren(relayoutChildren);
 
@@ -731,13 +724,13 @@ void RenderListItem::layoutExcludedChildren(RelayoutChildren relayoutChildren)
 
 bool RenderListItem::hasLineIfEmpty() const
 {
-    if (markerBox())
+    if (outsideMarker())
         return true;
 
     return RenderBlockFlow::hasLineIfEmpty();
 }
 
-RenderBlockFlow* RenderListItem::markerBox() const
+RenderBlockFlow* RenderListItem::outsideMarker() const
 {
     // An inside marker is an inline box, so a block marker is the outside one.
     return dynamicDowncast<RenderBlockFlow>(m_marker);
@@ -763,7 +756,7 @@ String RenderListItem::markerText(ListMarkerIncludeSuffix includeSuffix) const
 
     // css-lists-3 §3.3: with a non-normal `content` the marker says whatever its content renderers hold, unless the
     // author gave it alternative text (css-content-3 §1.2).
-    if (listMarkerHasContent(marker->style(), document())) {
+    if (listMarkerUsesContentProperty(marker->style(), document())) {
         if (auto altText = marker->style().content().altText(); !altText.isNull())
             return altText;
         StringBuilder text;
@@ -789,7 +782,7 @@ String RenderListItem::markerText(const RenderObject& marker, ListMarkerIncludeS
 
 void RenderListItem::usedCounterDirectivesChanged()
 {
-    if (CheckedPtr marker = markerBox())
+    if (CheckedPtr marker = outsideMarker())
         marker->setNeedsLayoutAndInvalidateContentLogicalWidths();
 
     updateValueAndMarkerContent();
@@ -840,8 +833,8 @@ void RenderListItem::placeOutsideMarker(RenderBlockFlow& marker)
         // No line took the marker, so there is no formatted line to align it with. Put the top of its primary font or
         // image at the top of our content box. Like a marker on a collapsed line, it adds no height.
         setLogicalTopForChild(marker, borderAndPaddingBefore() + outsideMarkerContentLogicalTop(marker));
-        auto marginStart = outsideMarkerMarginStart(marker);
-        auto markerLogicalLeft = writingMode().isLogicalLeftInlineStart() ? marginStart : logicalWidth() - logicalWidthForChild(marker) - marginStart;
+        auto offsetFromLineStart = outsideMarkerOffsetFromLineStart(marker);
+        auto markerLogicalLeft = writingMode().isLogicalLeftInlineStart() ? offsetFromLineStart : logicalWidth() - logicalWidthForChild(marker) - offsetFromLineStart;
         setLogicalLeftForChild(marker, markerLogicalLeft);
         return;
     }
@@ -943,7 +936,7 @@ Vector<CheckedPtr<RenderListItem>> RenderListItem::listItemsWithOutsideMarkerFor
 {
     auto listItems = Vector<CheckedPtr<RenderListItem>> { };
     for (auto& listItem : listItemsWithOutsideMarker) {
-        CheckedPtr marker = listItem ? listItem->markerBox() : nullptr;
+        CheckedPtr marker = listItem ? listItem->outsideMarker() : nullptr;
         if (!marker) {
             ASSERT_NOT_REACHED();
             continue;
@@ -1016,7 +1009,7 @@ RefPtr<Style::Image> listMarkerImage(const Style::ComputedStyle& markerStyle)
     return image;
 }
 
-bool listMarkerHasContent(const Style::ComputedStyle& markerStyle, Document& document)
+bool listMarkerUsesContentProperty(const Style::ComputedStyle& markerStyle, Document& document)
 {
     return document.settings().cssMarkerContentEnabled() && markerStyle.content().isData();
 }
@@ -1025,7 +1018,7 @@ bool listMarkerSynthesizesGlyph(const Style::ComputedStyle& markerStyle, Documen
 {
     // css-lists-3 §3.3: a non-normal `content` supersedes list-style-type, and a list-style-image draws in place of
     // the glyph unless it failed to load, so neither leaves us a glyph to draw.
-    if (listMarkerHasContent(markerStyle, document) || listMarkerImage(markerStyle))
+    if (listMarkerUsesContentProperty(markerStyle, document) || listMarkerImage(markerStyle))
         return false;
 
     auto& listType = markerStyle.listStyleType();

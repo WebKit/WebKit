@@ -100,7 +100,7 @@ InlineLayoutUnit TextUtil::width(const InlineTextBox& inlineTextBox, const FontC
     if (inlineTextBox.hasSynthesizedGlyph()) {
         if (inlineTextBox.contentGlyph())
             return InlineTextBox::contentGlyphAdvanceRatio * fontCascade.size();
-        return (fontCascade.metricsOfPrimaryFont().intAscent() * 2 / 3 + 1) / 2 + 2; // List bullet.
+        return std::floor(InlineTextBox::listBulletSize(fontCascade.metricsOfPrimaryFont().intAscent())) + 2;
     }
 
     if (inlineTextBox.isCombined())

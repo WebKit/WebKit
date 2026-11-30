@@ -718,7 +718,7 @@ void TextBoxPainter::paintSynthesizedGlyph()
     // Drawn from the font metrics rather than from the character the counter style produced, matching the width TextUtil::width reserved for it.
     auto& fontMetrics = m_style->metricsOfPrimaryFont();
     auto ascent = fontMetrics.ascent();
-    auto bulletWidth = (ascent * 2 / 3 + 1) / 2;
+    auto bulletWidth = Layout::InlineTextBox::listBulletSize(ascent);
 
     auto& context = m_paintInfo.context();
     auto color = m_style->visitedDependentTextFillColorApplyingColorFilter();

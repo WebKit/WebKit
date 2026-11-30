@@ -254,7 +254,7 @@ bool BlockHitTester::hitTestLegendAfterItems(RenderBlock& container, HitTestActi
 bool BlockHitTester::hitTestOutsideListMarker(RenderBlock& block, HitTestAction action, const LayoutPoint& adjustedLocation)
 {
     CheckedPtr listItem = dynamicDowncast<RenderListItem>(block);
-    CheckedPtr marker = listItem ? listItem->markerBox() : nullptr;
+    CheckedPtr marker = listItem ? listItem->outsideMarker() : nullptr;
     if (!marker || marker->hasSelfPaintingLayer())
         return false;
     CheckedRef<RenderBox> markerBox = *marker;
