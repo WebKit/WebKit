@@ -25,7 +25,6 @@ b3/air/AirPhaseInsertionSet.cpp
 b3/air/AirTmpWidthInlines.h
 bytecode/BytecodeBasicBlock.cpp
 bytecode/BytecodeDumper.cpp
-bytecode/BytecodeGeneratorification.cpp
 bytecode/BytecodeLivenessAnalysis.cpp
 bytecode/BytecodeRewriter.cpp
 bytecode/CodeBlock.cpp
