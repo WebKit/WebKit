@@ -27,6 +27,7 @@ namespace WebCore {
 class SVGTextMetrics;
 
 enum class AlignmentBaseline : uint8_t;
+enum class DominantBaseline : uint8_t;
 
 namespace Style {
 class ComputedStyle;
@@ -39,12 +40,12 @@ public:
     SVGTextLayoutEngineBaseline(const FontCascade&);
 
     float calculateBaselineShift(const Style::ComputedStyle&) const;
-    float calculateAlignmentBaselineShift(bool isVerticalText, const Style::ComputedStyle& textStyle) const;
+    float calculateAlignmentBaselineShift(bool isVerticalText, const Style::ComputedStyle& textStyle, DominantBaseline) const;
     float calculateGlyphOrientationAngle(bool isVerticalText, const Style::ComputedStyle&, const char32_t& character) const;
     float calculateGlyphAdvanceAndOrientation(bool isVerticalText, const SVGTextMetrics&, float angle, float& xOrientationShift, float& yOrientationShift) const;
 
 private:
-    NODELETE AlignmentBaseline dominantBaselineToAlignmentBaseline(bool isVerticalText, const Style::ComputedStyle&) const;
+    NODELETE AlignmentBaseline dominantBaselineToAlignmentBaseline(bool isVerticalText, DominantBaseline) const;
 
     const CheckedRef<const FontCascade> m_font;
 };

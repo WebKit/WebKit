@@ -56,9 +56,8 @@ float SVGTextLayoutEngineBaseline::calculateBaselineShift(const Style::ComputedS
     );
 }
 
-AlignmentBaseline SVGTextLayoutEngineBaseline::dominantBaselineToAlignmentBaseline(bool isVerticalText, const Style::ComputedStyle& style) const
+AlignmentBaseline SVGTextLayoutEngineBaseline::dominantBaselineToAlignmentBaseline(bool isVerticalText, DominantBaseline baseline) const
 {
-    DominantBaseline baseline = style.dominantBaseline();
     if (baseline == DominantBaseline::Auto) {
         // Per SVG2 and CSS Inline 3, auto maps to alphabetic in horizontal writing
         // modes and to central in vertical writing modes. The CSS Inline 3 spec
@@ -100,12 +99,12 @@ AlignmentBaseline SVGTextLayoutEngineBaseline::dominantBaselineToAlignmentBaseli
     }
 }
 
-float SVGTextLayoutEngineBaseline::calculateAlignmentBaselineShift(bool isVerticalText, const Style::ComputedStyle& textStyle) const
+float SVGTextLayoutEngineBaseline::calculateAlignmentBaselineShift(bool isVerticalText, const Style::ComputedStyle& textStyle, DominantBaseline dominantBaseline) const
 {
     // Text has the style of its parent, so this is also the parent's dominant-baseline.
     AlignmentBaseline baseline = textStyle.alignmentBaseline();
     if (baseline == AlignmentBaseline::Baseline) {
-        baseline = dominantBaselineToAlignmentBaseline(isVerticalText, textStyle);
+        baseline = dominantBaselineToAlignmentBaseline(isVerticalText, dominantBaseline);
         ASSERT(baseline != AlignmentBaseline::Baseline);
     }
     return BaselineAlignment::baselineOffsetFromAlphabeticBaseline(baseline, m_font->metricsOfPrimaryFont());

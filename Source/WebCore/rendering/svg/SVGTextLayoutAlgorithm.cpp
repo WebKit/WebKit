@@ -80,6 +80,17 @@ NODELETE static const Style::ComputedStyle& parentBoxStyle(const Layout::InlineT
     return inlineTextBox.parent().style();
 }
 
+// SVG2 and CSS Inline 3 make 'dominant-baseline' inherited, but it is stored as non-inherited, so an inline box
+// like 'tspan' computes to 'auto'. Resolve 'auto' against the ancestor boxes up to the 'text' element.
+// https://w3c.github.io/svgwg/svg2-draft/text.html#DominantBaselineProperty
+NODELETE static DominantBaseline usedDominantBaseline(const Layout::InlineTextBox& inlineTextBox)
+{
+    CheckedPtr box = &inlineTextBox.parent();
+    while (box->style().dominantBaseline() == DominantBaseline::Auto && box->isInlineBox())
+        box = &box->parent();
+    return box->style().dominantBaseline();
+}
+
 static constexpr float unspecifiedValue = std::numeric_limits<float>::quiet_NaN();
 
 NODELETE static bool isUnspecified(float value)
@@ -367,7 +378,7 @@ void SVGTextLayoutAlgorithm::collectTextBoxes()
 
                     CheckedRef style = parentBoxStyle(textContent.inlineTextBox);
                     auto baselineLayout = SVGTextLayoutEngineBaseline { protect(style->fontCascade()) };
-                    auto baselineShift = baselineLayout.calculateBaselineShift(style) - baselineLayout.calculateAlignmentBaselineShift(m_isVertical, style);
+                    auto baselineShift = baselineLayout.calculateBaselineShift(style) - baselineLayout.calculateAlignmentBaselineShift(m_isVertical, style, usedDominantBaseline(textContent.inlineTextBox));
 
                     // Characters outside the display boxes are not addressable:
                     // "Set addressable to false if the character at index i was: [...] discarded during layout due to being a collapsed

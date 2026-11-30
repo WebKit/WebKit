@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:h="http://www.w3.org/1999/xhtml"
+     class="reftest-wait"
+     onload="document.fonts.ready.then(function() { document.documentElement.classList.remove('reftest-wait'); })">
+  <metadata>
+    <title>'dominant-baseline: hanging' on &#x3c;text&#x3e; applies to &#x3c;tspan&#x3e; child with auto</title>
+    <h:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/text.html#DominantBaselineProperty"/>
+    <h:link rel="match" href="dominant-baseline-hanging-on-tspan-expected.svg"/>
+    <h:link rel="stylesheet" type="text/css" href="/fonts/ahem.css"/>
+  </metadata>
+  <text dominant-baseline="hanging" fill="green" font-size="50" font-family="Ahem">
+    <tspan x="10" y="10">X</tspan>
+  </text>
+</svg>
