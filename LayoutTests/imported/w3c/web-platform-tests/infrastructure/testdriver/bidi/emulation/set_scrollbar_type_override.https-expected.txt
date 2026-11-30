@@ -1,0 +1,5 @@
+
+FAIL emulate scrollbar type and clear override promise_test: Unhandled rejection with value: object "TypeError: test_driver.bidi.emulation.set_scrollbar_type_override is not a function. (In 'test_driver.bidi.emulation.set_scrollbar_type_override({
+            scrollbarType: "overlay"
+        })', 'test_driver.bidi.emulation.set_scrollbar_type_override' is undefined)"
+
