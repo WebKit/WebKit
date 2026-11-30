@@ -42,6 +42,11 @@ NODELETE static CheckedUint32 computeDataSize(const IntSize& size, ImageDataPixe
     return PixelBuffer::computePixelComponentCount(toPixelFormat(pixelFormat), size);
 }
 
+NODELETE static CheckedUint32 computeDataByteSize(const IntSize& size, ImageDataPixelFormat pixelFormat)
+{
+    return PixelBuffer::computeBufferSize(toPixelFormat(pixelFormat), size);
+}
+
 PredefinedColorSpace ImageData::computeColorSpace(std::optional<ImageDataSettings> settings, PredefinedColorSpace defaultColorSpace)
 {
     if (settings && settings->colorSpace)
@@ -49,9 +54,9 @@ PredefinedColorSpace ImageData::computeColorSpace(std::optional<ImageDataSetting
     return defaultColorSpace;
 }
 
-NODELETE static ImageDataPixelFormat computePixelFormat(std::optional<ImageDataSettings> settings, ImageDataPixelFormat defaultPixelFormat = ImageDataPixelFormat::RgbaUnorm8)
+NODELETE static ImageDataPixelFormat computePixelFormat(std::optional<ImageDataSettings> settings)
 {
-    return settings ? settings->pixelFormat : defaultPixelFormat;
+    return settings ? settings->pixelFormat : ImageDataPixelFormat::RgbaUnorm8;
 }
 
 Ref<ImageData> ImageData::create(Ref<ArrayPixelBuffer>&& pixelBuffer, std::optional<ImageDataPixelFormat> overridingPixelFormat)
@@ -125,13 +130,18 @@ ExceptionOr<Ref<ImageData>> ImageData::create(Ref<JSC::ArrayBufferView>&& arrayB
 {
     auto array = ImageDataArray(WTF::move(arrayBufferView));
 
-    auto length = array.length();
-    if (!length || length % 4)
-        return Exception { ExceptionCode::InvalidStateError, "Length is not a non-zero multiple of 4"_s };
+    auto pixelFormat = computePixelFormat(settings);
+    if (pixelFormat != array.pixelFormat())
+        return Exception { ExceptionCode::InvalidStateError, "Mismatched pixel formats in data and settings"_s };
 
-    auto pixels = length / 4;
+    auto bytesPerPixel = PixelBuffer::bytesPerPixel(toPixelFormat(pixelFormat));
+    auto byteLength = array.byteLength();
+    if (!byteLength || byteLength % bytesPerPixel)
+        return Exception { ExceptionCode::InvalidStateError, "Byte length is not a non-zero multiple of bytes-per-pixel"_s };
+
+    auto pixels = byteLength / bytesPerPixel;
     if (!sw || pixels % sw)
-        return Exception { ExceptionCode::IndexSizeError, "Length is not a multiple of sw"_s };
+        return Exception { ExceptionCode::IndexSizeError, "Pixel length is not a multiple of sw"_s };
 
     Checked<int, RecordOverflow> height = pixels / sw;
     if (height.hasOverflowed())
@@ -140,12 +150,9 @@ ExceptionOr<Ref<ImageData>> ImageData::create(Ref<JSC::ArrayBufferView>&& arrayB
     if (sh && sh.value() != height)
         return Exception { ExceptionCode::IndexSizeError, "sh value is not equal to height"_s };
 
-    if (settings && settings->pixelFormat != array.pixelFormat())
-        return Exception { ExceptionCode::InvalidStateError, "Mismatched pixel formats in data and settings"_s };
-
     IntSize size(sw, height.value());
-    auto dataSize = computeDataSize(size, computePixelFormat(settings));
-    if (dataSize.hasOverflowed() || dataSize != length)
+    auto dataByteSize = computeDataByteSize(size, pixelFormat);
+    if (dataByteSize.hasOverflowed() || dataByteSize != byteLength)
         return Exception { ExceptionCode::RangeError };
 
     auto colorSpace = computeColorSpace(settings);
