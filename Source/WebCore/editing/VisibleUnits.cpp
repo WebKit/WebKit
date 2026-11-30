@@ -543,9 +543,9 @@ unsigned forwardSearchForBoundaryWithTextIterator(TextIterator& it, Vector<char1
 
 enum class NeedsContextAtParagraphStart : bool { No, Yes };
 static VisiblePosition previousBoundary(const VisiblePosition& position, BoundarySearchFunction searchFunction,
-    NeedsContextAtParagraphStart needsContextAtParagraphStart = NeedsContextAtParagraphStart::No)
+    NeedsContextAtParagraphStart needsContextAtParagraphStart = NeedsContextAtParagraphStart::No, RefPtr<Node>&& searchRoot = nullptr)
 {
-    auto boundary = position.deepEquivalent().parentEditingBoundary();
+    RefPtr boundary = searchRoot ? WTF::move(searchRoot) : position.deepEquivalent().parentEditingBoundary();
     if (!boundary)
         return { };
 
@@ -589,10 +589,10 @@ static VisiblePosition previousBoundary(const VisiblePosition& position, Boundar
     return VisiblePosition(makeDeprecatedLegacyPosition(charIt.range().end), VisiblePosition::defaultAffinity, position.allowUserSelectNone());
 }
 
-static VisiblePosition nextBoundary(const VisiblePosition& c, BoundarySearchFunction searchFunction)
+static VisiblePosition nextBoundary(const VisiblePosition& c, BoundarySearchFunction searchFunction, RefPtr<Node>&& searchRoot = nullptr)
 {
     Position pos = c.deepEquivalent();
-    RefPtr boundary = pos.parentEditingBoundary();
+    RefPtr boundary = searchRoot ? WTF::move(searchRoot) : pos.parentEditingBoundary();
     if (!boundary)
         return VisiblePosition();
 
@@ -655,6 +655,22 @@ unsigned startWordBoundary(StringView text, unsigned offset, BoundarySearchConte
     return start;
 }
 
+static RefPtr<Node> wordSearchRoot(const Position& position)
+{
+    RefPtr boundary = position.parentEditingBoundary();
+    for (RefPtr ancestor = position.containerNode(); ancestor && ancestor != boundary; ancestor = ancestor->parentNode()) {
+        if (CheckedPtr renderer = ancestor->renderer(); renderer && renderer->isFloatingOrOutOfFlowPositioned())
+            return ancestor;
+    }
+    return boundary;
+}
+
+static bool isInSearchRoot(const VisiblePosition& position, const Node* searchRoot)
+{
+    RefPtr container = position.deepEquivalent().containerNode();
+    return container && searchRoot && container->isInclusiveDescendantOf(*searchRoot);
+}
+
 VisiblePosition startOfWord(const VisiblePosition& c, WordSide side)
 {
     // FIXME: This returns a null VP for c at the start of the document
@@ -669,7 +685,10 @@ VisiblePosition startOfWord(const VisiblePosition& c, WordSide side)
         if (p.isNull())
             return c;
     }
-    return previousBoundary(p, startWordBoundary);
+    RefPtr searchRoot = wordSearchRoot(c.deepEquivalent());
+    if (!isInSearchRoot(p, searchRoot.get()))
+        return c;
+    return previousBoundary(p, startWordBoundary, NeedsContextAtParagraphStart::No, WTF::move(searchRoot));
 }
 
 unsigned endWordBoundary(StringView text, unsigned offset, BoundarySearchContextAvailability mayHaveMoreContext, bool& needMoreContext)
@@ -697,8 +716,11 @@ VisiblePosition endOfWord(const VisiblePosition& c, WordSide side)
             return c;
     } else if (isEndOfParagraph(c))
         return c;
-    
-    return nextBoundary(p, endWordBoundary);
+
+    RefPtr searchRoot = wordSearchRoot(c.deepEquivalent());
+    if (!isInSearchRoot(p, searchRoot.get()))
+        return c;
+    return nextBoundary(p, endWordBoundary, WTF::move(searchRoot));
 }
 
 static unsigned previousWordPositionBoundary(StringView text, unsigned offset, BoundarySearchContextAvailability mayHaveMoreContext, bool& needMoreContext)
