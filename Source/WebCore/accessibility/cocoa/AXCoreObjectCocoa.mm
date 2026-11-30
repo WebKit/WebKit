@@ -38,22 +38,14 @@
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
 #if PLATFORM(IOS_FAMILY)
-#import <wtf/SoftLinking.h>
+#import <pal/ios/AXRuntimeSoftLink.h>
 
-SOFT_LINK_PRIVATE_FRAMEWORK(AXRuntime);
-
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenFontName, NSString *);
-#define AccessibilityTokenFontName getUIAccessibilityTokenFontNameSingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenFontFamily, NSString *);
-#define AccessibilityTokenFontFamily getUIAccessibilityTokenFontFamilySingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenFontSize, NSString *);
-#define AccessibilityTokenFontSize getUIAccessibilityTokenFontSizeSingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenBold, NSString *);
-#define AccessibilityTokenBold getUIAccessibilityTokenBoldSingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenItalic, NSString *);
-#define AccessibilityTokenItalic getUIAccessibilityTokenItalicSingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenAttachment, NSString *);
-#define AccessibilityTokenAttachment getUIAccessibilityTokenAttachmentSingleton()
+#define AccessibilityTokenFontName PAL::get_AXRuntime_UIAccessibilityTokenFontNameSingleton()
+#define AccessibilityTokenFontFamily PAL::get_AXRuntime_UIAccessibilityTokenFontFamilySingleton()
+#define AccessibilityTokenFontSize PAL::get_AXRuntime_UIAccessibilityTokenFontSizeSingleton()
+#define AccessibilityTokenBold PAL::get_AXRuntime_UIAccessibilityTokenBoldSingleton()
+#define AccessibilityTokenItalic PAL::get_AXRuntime_UIAccessibilityTokenItalicSingleton()
+#define AccessibilityTokenAttachment PAL::get_AXRuntime_UIAccessibilityTokenAttachmentSingleton()
 
 #endif // PLATFORM(IOS_FAMILY)
 

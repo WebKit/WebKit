@@ -41,9 +41,9 @@
 #import "StyleTextDecorationLine.h"
 #import "WAKView.h"
 #import "WebAccessibilityObjectWrapperIOS.h"
+#import <pal/ios/AXRuntimeSoftLink.h>
 #import <pal/spi/ios/AXRuntimeSPI.h>
 #import <wtf/RunLoop.h>
-#import <wtf/SoftLinking.h>
 #import <wtf/cocoa/SpanCocoa.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/cocoa/VectorCocoa.h>
@@ -52,20 +52,11 @@
 
 #import <pal/ios/UIKitSoftLink.h>
 
-#if !PLATFORM(MACCATALYST)
-SOFT_LINK_CLASS_OPTIONAL(AXRuntime, AXRemoteElement);
-#endif
-
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenBlockquoteLevel, NSString *);
-#define AccessibilityTokenBlockquoteLevel getUIAccessibilityTokenBlockquoteLevelSingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenUnderline, NSString *);
-#define AccessibilityTokenUnderline getUIAccessibilityTokenUnderlineSingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenLanguage, NSString *);
-#define AccessibilityTokenLanguage getUIAccessibilityTokenLanguageSingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityInlineTextCompletion, NSString *);
-#define AccessibilityInlineTextCompletion getUIAccessibilityInlineTextCompletionSingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityAcceptedInlineTextCompletion, NSString *);
-#define AccessibilityAcceptedInlineTextCompletion getUIAccessibilityAcceptedInlineTextCompletionSingleton()
+#define AccessibilityTokenBlockquoteLevel PAL::get_AXRuntime_UIAccessibilityTokenBlockquoteLevelSingleton()
+#define AccessibilityTokenUnderline PAL::get_AXRuntime_UIAccessibilityTokenUnderlineSingleton()
+#define AccessibilityTokenLanguage PAL::get_AXRuntime_UIAccessibilityTokenLanguageSingleton()
+#define AccessibilityInlineTextCompletion PAL::get_AXRuntime_UIAccessibilityInlineTextCompletionSingleton()
+#define AccessibilityAcceptedInlineTextCompletion PAL::get_AXRuntime_UIAccessibilityAcceptedInlineTextCompletionSingleton()
 
 namespace WebCore {
 
@@ -200,7 +191,7 @@ void AXRemoteFrame::initializePlatformElementWithRemoteToken(AccessibilityRemote
         if (!processIdentifier)
             protectedThis->m_remoteFramePlatformElement = nil;
         else {
-            RetainPtr remoteElement = adoptNS([allocAXRemoteElementInstance() initWithUUID:[uuid.createNSUUID() UUIDString] andRemotePid:processIdentifier andContextId:0]);
+            RetainPtr remoteElement = adoptNS([PAL::allocAXRemoteElementInstance() initWithUUID:[uuid.createNSUUID() UUIDString] andRemotePid:processIdentifier andContextId:0]);
             remoteElement.get().onClientSide = YES;
             RefPtr parent = protectedThis->parentObjectUnignored();
             remoteElement.get().accessibilityContainer = parent ? protect(parent->wrapper()).get() : nil;

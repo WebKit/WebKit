@@ -60,6 +60,7 @@ list(APPEND PAL_PUBLIC_HEADERS
     graphics/cocoa/WebAVContentKeyGrouping.h
     graphics/cocoa/WebAVContentKeyReportGroupExtras.h
 
+    ios/AXRuntimeSoftLink.h
     ios/UIKitSoftLink.h
 
     mac/DataDetectorsSoftLink.h
@@ -265,6 +266,7 @@ list(APPEND PAL_PUBLIC_HEADERS
 
 list(APPEND PAL_SOURCES
     ios/AVSystemRoutingSoftLink.mm
+    ios/AXRuntimeSoftLink.mm
     ios/ManagedConfigurationSoftLink.mm
     ios/QuickLookSoftLink.mm
     ios/SystemStatusSoftLink.mm
