@@ -1403,6 +1403,7 @@ RefPtr<NodeList> Document::resultForSelectorAll(ContainerNode& context, const St
     auto* entry = results->find(selectorString);
     if (!entry)
         return nullptr;
+    entry->wasFilteredSinceLastUse = false;
     if (auto* nodeList = std::get_if<Ref<NodeList>>(&entry->result))
         return nodeList->copyRef();
     return nullptr;
@@ -1426,6 +1427,7 @@ std::optional<Element*> Document::resultForSelector(ContainerNode& context, cons
     auto* entry = results->find(selectorString);
     if (!entry)
         return std::nullopt;
+    entry->wasFilteredSinceLastUse = false;
     return WTF::switchOn(entry->result, [](const Ref<NodeList>& nodeList) {
         return downcast<Element>(nodeList->item(0));
     }, [](const RefPtr<Element>& firstElement) {
@@ -1449,6 +1451,78 @@ void Document::invalidateQuerySelectorResults(Node& startingNode)
             continue;
         m_querySelectorResults.remove(*currentNode);
         currentNode->setHasValidQuerySelectorResults(false);
+    }
+}
+
+static bool removeDisconnectedElements(QuerySelectorResults::Entry& entry, unsigned maximumLengthToFilter)
+{
+    if (auto* firstElement = std::get_if<RefPtr<Element>>(&entry.result))
+        return !*firstElement || (*firstElement)->isConnected();
+
+    if (entry.wasFilteredSinceLastUse)
+        return false;
+
+    RefPtr list = dynamicDowncast<StaticElementList>(std::get<Ref<NodeList>>(entry.result).get());
+    if (!list)
+        return false;
+
+    auto elements = list->elements();
+    if (elements.size() > maximumLengthToFilter)
+        return false;
+
+    entry.wasFilteredSinceLastUse = true;
+
+    auto isConnected = [](const Ref<Element>& element) {
+        return element->isConnected();
+    };
+    if (std::ranges::all_of(elements, isConnected))
+        return true;
+
+    Vector<Ref<Element>> connectedElements;
+    connectedElements.reserveInitialCapacity(elements.size() - 1);
+    for (auto& element : elements) {
+        if (isConnected(element))
+            connectedElements.append(element);
+    }
+
+    entry.result = Ref<NodeList> { StaticElementList::create(WTF::move(connectedElements)) };
+    return true;
+}
+
+void Document::invalidateQuerySelectorResultsForElementRemoval(Node& parent)
+{
+    if (m_querySelectorResults.computeIsEmpty())
+        return;
+
+    if (!parent.isConnected()) {
+        for (RefPtr currentNode = parent; currentNode; currentNode = currentNode->parentNode()) {
+            if (!currentNode->hasValidQuerySelectorResults())
+                continue;
+            m_querySelectorResults.remove(*currentNode);
+            currentNode->setHasValidQuerySelectorResults(false);
+        }
+        return;
+    }
+
+    for (RefPtr currentNode = parent; currentNode; currentNode = currentNode->parentNode()) {
+        if (!currentNode->hasValidQuerySelectorResults())
+            continue;
+
+        auto it = m_querySelectorResults.find(*currentNode);
+        ASSERT(it != m_querySelectorResults.end());
+        if (it == m_querySelectorResults.end())
+            continue;
+
+        static constexpr unsigned maximumLengthToFilter = 128;
+        auto& entries = it->value->entries;
+        entries.removeAllMatching([&](auto& entry) {
+            return !removeDisconnectedElements(entry, currentNode->isDocumentNode() ? 0 : maximumLengthToFilter);
+        });
+
+        if (entries.isEmpty()) {
+            m_querySelectorResults.remove(it);
+            currentNode->setHasValidQuerySelectorResults(false);
+        }
     }
 }
 

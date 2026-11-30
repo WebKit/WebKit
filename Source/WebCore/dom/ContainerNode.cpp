@@ -1201,7 +1201,7 @@ void ContainerNode::childrenChanged(const ChildChange& change)
     if (change.isMutationBySetInnerHTML == IsMutationBySetInnerHTML::No)
         setDidMutateSubtreeAfterSetInnerHTMLOnAncestors();
     if (change.affectsElements == ChildChange::AffectsElements::Yes)
-        invalidateNodeListAndCollectionCachesInAncestors();
+        invalidateNodeListAndCollectionCachesInAncestors(change.type == ChildChange::Type::ElementRemoved ? IsElementRemoval::Yes : IsElementRemoval::No);
     else if (change.type != ChildChange::Type::TextChanged) {
         if (hasRareData()) {
             if (auto* lists = rareData()->nodeLists())

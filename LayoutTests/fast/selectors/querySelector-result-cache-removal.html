@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>querySelector result cache after element removal</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<body>
+<script>
+// Single class and tag name querySelector(All) results are cached per context node. After a single element removal the
+// cached results are kept and filtered instead of dropped. Every check below compares against a tree walk in script that
+// does not use the cache.
+
+function walk(root, predicate) {
+    const result = [];
+    const walker = (root.ownerDocument || root).createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (predicate(node))
+            result.push(node);
+    }
+    return result;
+}
+
+function byClass(root, className) { return walk(root, (element) => element.classList.contains(className)); }
+function byTag(root, localName) { return walk(root, (element) => element.localName === localName); }
+
+function assertSameElements(actual, expected, description) {
+    assert_equals(actual.length, expected.length, description + ": length");
+    for (let i = 0; i < expected.length; ++i)
+        assert_equals(actual[i], expected[i], description + ": item " + i);
+}
+
+// Queries twice, so that the second query is answered from the cache when the first one stored a result.
+function checkClass(root, className, description) {
+    const expected = byClass(root, className);
+    for (let i = 0; i < 2; ++i) {
+        assertSameElements(root.querySelectorAll("." + className), expected, description + " querySelectorAll ." + className);
+        assert_equals(root.querySelector("." + className), expected.length ? expected[0] : null, description + " querySelector ." + className);
+    }
+}
+
+function checkTag(root, localName, description) {
+    const expected = byTag(root, localName);
+    for (let i = 0; i < 2; ++i) {
+        assertSameElements(root.querySelectorAll(localName), expected, description + " querySelectorAll " + localName);
+        assert_equals(root.querySelector(localName), expected.length ? expected[0] : null, description + " querySelector " + localName);
+    }
+}
+
+// Fills the caches: element.querySelector(All) for a class and a tag on the context and on its ancestors.
+function warmResultCache(roots) {
+    for (const root of roots) {
+        root.querySelectorAll(".item");
+        root.querySelectorAll("li");
+        root.querySelector(".first-only");
+        root.querySelector("li");
+    }
+}
+
+function makeList(count, prefix) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "wrapper";
+    const list = document.createElement("ul");
+    for (let i = 0; i < count; ++i) {
+        const item = document.createElement("li");
+        item.className = "item" + (i % 3 ? "" : " third") + (i ? "" : " first-only");
+        item.id = (prefix || "item") + i;
+        const inner = document.createElement("span");
+        inner.className = "item inner";
+        item.appendChild(inner);
+        list.appendChild(item);
+    }
+    wrapper.appendChild(list);
+    return { wrapper, list };
+}
+
+function withConnectedList(count, callback) {
+    const { wrapper, list } = makeList(count);
+    document.body.appendChild(wrapper);
+    try {
+        callback(wrapper, list);
+    } finally {
+        wrapper.remove();
+    }
+}
+
+function checkAll(wrapper, list, description) {
+    for (const root of [list, wrapper, document]) {
+        checkClass(root, "item", description);
+        checkClass(root, "third", description);
+        checkClass(root, "first-only", description);
+        checkTag(root, "li", description);
+    }
+}
+
+test(() => {
+    withConnectedList(10, (wrapper, list) => {
+        warmResultCache([list, wrapper, document]);
+        list.removeChild(list.children[4]);
+        checkAll(wrapper, list, "after removing a middle match");
+        warmResultCache([list, wrapper, document]);
+        list.removeChild(list.firstElementChild);
+        checkAll(wrapper, list, "after removing the first match");
+        warmResultCache([list, wrapper, document]);
+        list.lastElementChild.remove();
+        checkAll(wrapper, list, "after Element.remove()");
+    });
+}, "removeChild of a match");
+
+test(() => {
+    withConnectedList(300, (wrapper, list) => {
+        warmResultCache([list, wrapper, document]);
+        list.removeChild(list.children[100]);
+        checkAll(wrapper, list, "after removing from a long list");
+        for (const item of document.querySelectorAll(".third"))
+            item.remove();
+        checkAll(wrapper, list, "after removing every item of a querySelectorAll result");
+        for (const item of list.querySelectorAll("li")) {
+            if (item.id.endsWith("7"))
+                item.remove();
+        }
+        checkAll(wrapper, list, "after removing some items of a querySelectorAll result");
+    });
+}, "Removals from long lists");
+
+test(() => {
+    withConnectedList(6, (wrapper, list) => {
+        const other = document.createElement("p");
+        list.insertBefore(other, list.children[2]);
+        warmResultCache([list, wrapper, document]);
+        list.removeChild(other);
+        checkAll(wrapper, list, "after removing a non-match");
+    });
+}, "removeChild of a non-match");
+
+test(() => {
+    withConnectedList(6, (wrapper, list) => {
+        warmResultCache([list, wrapper, document]);
+        wrapper.removeChild(list);
+        checkAll(wrapper, list, "after removing an ancestor of the matches");
+        assert_equals(wrapper.querySelectorAll(".item").length, 0);
+        assert_equals(wrapper.querySelector("li"), null);
+    });
+}, "removeChild of an ancestor of matches");
+
+test(() => {
+    withConnectedList(8, (wrapper, list) => {
+        warmResultCache([list, wrapper, document]);
+        for (let i = 0; i < 5; ++i)
+            list.removeChild(list.children[i % list.children.length]);
+        checkAll(wrapper, list, "after several removals without a query in between");
+        while (list.firstChild) {
+            warmResultCache([list, wrapper, document]);
+            list.firstChild.remove();
+            checkAll(wrapper, list, "while removing all items one by one");
+        }
+    });
+}, "Several removals in a row");
+
+test(() => {
+    withConnectedList(6, (wrapper, list) => {
+        const held = list.querySelectorAll(".item");
+        const heldLength = held.length;
+        const heldItems = Array.from(held);
+        const heldAgain = list.querySelectorAll(".item");
+        const heldTags = list.querySelectorAll("li");
+        const heldTagItems = Array.from(heldTags);
+        list.removeChild(list.children[1]);
+        list.removeChild(list.children[1]);
+        checkAll(wrapper, list, "after removals");
+        assert_equals(held.length, heldLength, "held NodeList keeps its length");
+        assertSameElements(held, heldItems, "held NodeList keeps its items");
+        assertSameElements(heldAgain, heldItems, "held cached NodeList keeps its items");
+        assertSameElements(heldTags, heldTagItems, "held tag NodeList keeps its items");
+        assert_not_equals(list.querySelectorAll(".item").length, heldLength);
+    });
+}, "Previously returned NodeLists do not change");
+
+test(() => {
+    withConnectedList(6, (wrapper, list) => {
+        const elsewhere = document.createElement("div");
+        document.body.appendChild(elsewhere);
+        try {
+            warmResultCache([list, wrapper, document]);
+            const item = list.children[2];
+            list.removeChild(item);
+            elsewhere.appendChild(item);
+            checkAll(wrapper, list, "after moving a removed match elsewhere in the document");
+            checkClass(elsewhere, "item", "the new parent");
+
+            warmResultCache([list, wrapper, document]);
+            elsewhere.removeChild(item);
+            list.insertBefore(item, list.firstChild);
+            checkAll(wrapper, list, "after re-inserting a removed match at the start");
+        } finally {
+            elsewhere.remove();
+        }
+    });
+}, "A removed match inserted again elsewhere or in the same list");
+
+test(() => {
+    withConnectedList(6, (wrapper, list) => {
+        warmResultCache([list, wrapper, document]);
+        list.insertBefore(list.children[4], list.children[1]);
+        checkAll(wrapper, list, "after insertBefore of a connected match");
+        warmResultCache([list, wrapper, document]);
+        list.appendChild(list.firstElementChild);
+        checkAll(wrapper, list, "after appendChild of a connected match");
+        warmResultCache([list, wrapper, document]);
+        list.replaceChild(document.createElement("li"), list.children[2]);
+        checkAll(wrapper, list, "after replaceChild");
+    });
+}, "insertBefore, appendChild and replaceChild of connected matches");
+
+test(() => {
+    if (!Element.prototype.moveBefore)
+        return;
+    withConnectedList(6, (wrapper, list) => {
+        warmResultCache([list, wrapper, document]);
+        list.moveBefore(list.children[4], list.children[0]);
+        checkAll(wrapper, list, "after moveBefore within the list");
+        const elsewhere = document.createElement("div");
+        document.body.appendChild(elsewhere);
+        try {
+            warmResultCache([list, wrapper, document, elsewhere]);
+            elsewhere.moveBefore(list.children[1], null);
+            checkAll(wrapper, list, "after moveBefore out of the list");
+            checkClass(elsewhere, "item", "moveBefore target");
+            warmResultCache([list, wrapper, document, elsewhere]);
+            list.moveBefore(elsewhere.firstElementChild, list.children[3]);
+            checkAll(wrapper, list, "after moveBefore back into the list");
+            checkClass(elsewhere, "item", "moveBefore source");
+        } finally {
+            elsewhere.remove();
+        }
+    });
+}, "moveBefore of connected matches");
+
+test(() => {
+    withConnectedList(6, (wrapper, list) => {
+        warmResultCache([list, wrapper, document]);
+        list.replaceChildren(list.children[3], document.createElement("li"), list.children[1]);
+        checkAll(wrapper, list, "after replaceChildren");
+        warmResultCache([list, wrapper, document]);
+        list.innerHTML = "<li class='item'></li><li class='third item'><span class='item'></span></li>";
+        checkAll(wrapper, list, "after innerHTML");
+        warmResultCache([list, wrapper, document]);
+        list.textContent = "";
+        checkAll(wrapper, list, "after textContent");
+    });
+}, "replaceChildren, innerHTML and textContent");
+
+test(() => {
+    const { wrapper, list } = makeList(6);
+    warmResultCache([list, wrapper]);
+    list.removeChild(list.children[2]);
+    checkClass(list, "item", "detached list");
+    checkClass(wrapper, "item", "detached wrapper");
+    checkTag(wrapper, "li", "detached wrapper");
+    warmResultCache([list, wrapper]);
+    wrapper.removeChild(list);
+    checkClass(wrapper, "item", "detached wrapper after removing the list");
+    checkClass(list, "item", "removed list");
+}, "Removal from a disconnected container");
+
+test(() => {
+    withConnectedList(6, (wrapper, list) => {
+        warmResultCache([list, wrapper, document]);
+        list.removeChild(list.children[1]);
+        // The context node itself leaves the document before its cached results are used again.
+        wrapper.remove();
+        checkClass(list, "item", "list removed from the document after a removal");
+        checkTag(list, "li", "list removed from the document after a removal");
+        checkClass(wrapper, "item", "wrapper removed from the document after a removal");
+        document.body.appendChild(wrapper);
+        checkAll(wrapper, list, "after inserting the wrapper again");
+    });
+}, "Context node removed from the document after a child removal");
+
+test(() => {
+    withConnectedList(6, (wrapper, list) => {
+        warmResultCache([list, wrapper, document]);
+        const removed = list.children[2];
+        list.removeChild(removed);
+        list.children[0].className = "other";
+        removed.className = "other";
+        checkAll(wrapper, list, "after class changes following a removal");
+        warmResultCache([list, wrapper, document]);
+        list.removeChild(list.children[0]);
+        list.children[0].classList.add("first-only");
+        checkAll(wrapper, list, "after adding a class following a removal");
+    });
+}, "Class changes after a removal");
+
+test(() => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    try {
+        const shadowRoot = host.attachShadow({ mode: "open" });
+        const { wrapper, list } = makeList(6);
+        shadowRoot.appendChild(wrapper);
+        warmResultCache([list, wrapper, shadowRoot, document]);
+        list.removeChild(list.children[0]);
+        list.removeChild(list.children[2]);
+        checkClass(shadowRoot, "item", "shadow root");
+        checkTag(shadowRoot, "li", "shadow root");
+        checkClass(list, "item", "list in shadow tree");
+        checkClass(document, "item", "document with a shadow tree");
+        warmResultCache([list, wrapper, shadowRoot]);
+        list.removeChild(list.children[0]);
+        host.remove();
+        checkClass(shadowRoot, "item", "shadow root of a host removed after a child removal");
+        checkClass(list, "item", "list in the shadow tree of a host removed after a child removal");
+        warmResultCache([list, wrapper, shadowRoot]);
+        list.removeChild(list.children[0]);
+        checkClass(shadowRoot, "item", "shadow root of a disconnected host");
+    } finally {
+        host.remove();
+    }
+}, "Removal inside a shadow tree");
+</script>
+</body>
