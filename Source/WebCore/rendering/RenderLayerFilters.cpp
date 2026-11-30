@@ -153,6 +153,11 @@ IntOutsets RenderLayerFilters::calculateOutsets(RenderElement& renderer, const F
 
 GraphicsContext* RenderLayerFilters::beginFilterEffect(RenderElement& renderer, GraphicsContext& context, OptionSet<PaintBehavior> paintBehavior, const LayoutRect& filterBoxRect, const LayoutRect& dirtyRect, const LayoutRect& layerRepaintRect, const LayoutRect& clipRect, NOESCAPE const Function<void(GraphicsContext&)>& applyAdditionalDestinationClip)
 {
+    // With the layer-based SVG engine, an <feImage> can paint this layer again while the layer still draws its source
+    // image, see SVGFEImageElement::imageBufferForEffect(). Such a nested paint keeps the current filter and target
+    // switcher: a new target switcher would free the source image that the outer paint still draws into.
+    bool isNestedPaint = !!m_sourceImageDrawingDepth;
+
     auto preferredFilterRenderingModes = protect(renderer.page())->preferredFilterRenderingModes(context);
     auto outsets = calculateOutsets(renderer, filterBoxRect);
 
@@ -207,21 +212,26 @@ GraphicsContext* RenderLayerFilters::beginFilterEffect(RenderElement& renderer, 
         .scale = filterScale,
     };
 
+    OptionSet<FilterRenderingOption> renderingOptions;
+    if (renderer.settings().showDebugBorders())
+        renderingOptions.add(FilterRenderingOption::ShowDebugOverlay);
+    if (paintBehavior.contains(PaintBehavior::FastAndLowQualityFilters))
+        renderingOptions.add(FilterRenderingOption::FastAndLowQuality);
+    if (usesSVGUserSpace)
+        renderingOptions.add(FilterRenderingOption::ApplyToSVGRenderer);
+
     bool hasUpdatedBackingStore = false;
-    if (!m_filter || geometryReferenceGeometryChanged(m_filter->geometry(), geometry)
-        || m_preferredFilterRenderingModes != preferredFilterRenderingModes) {
+    // FEGaussianBlur reads the rendering options when the filter is applied. So a filter that was created for a
+    // FastAndLowQualityFilters snapshot must not be used for normal painting, and vice versa. A nested paint is the
+    // exception, see above.
+    if (!isNestedPaint && (!m_filter || geometryReferenceGeometryChanged(m_filter->geometry(), geometry)
+        || m_preferredFilterRenderingModes != preferredFilterRenderingModes
+        || m_filter->renderingOptions() != renderingOptions)) {
         // FIXME: This rebuilds the entire effects chain even if the filter style didn't change.
-        OptionSet<FilterRenderingOption> renderingOptions;
-        if (renderer.settings().showDebugBorders())
-            renderingOptions.add(FilterRenderingOption::ShowDebugOverlay);
-        if (paintBehavior.contains(PaintBehavior::FastAndLowQualityFilters))
-            renderingOptions.add(FilterRenderingOption::FastAndLowQuality);
-        if (usesSVGUserSpace)
-            renderingOptions.add(FilterRenderingOption::ApplyToSVGRenderer);
         m_filter = CSSFilterRenderer::create(renderer, renderer.style().filter(), geometry, preferredFilterRenderingModes, renderingOptions, context);
         m_lastUnclampedFilterScale = filterScale;
         hasUpdatedBackingStore = true;
-    } else if (!usesSVGUserSpace && filterRegion != m_filter->filterRegion()) {
+    } else if (!isNestedPaint && !usesSVGUserSpace && filterRegion != m_filter->filterRegion()) {
         protect(m_filter)->setFilterRegion(filterRegion);
         hasUpdatedBackingStore = true;
     }
@@ -233,7 +243,8 @@ GraphicsContext* RenderLayerFilters::beginFilterEffect(RenderElement& renderer, 
         dirtyFilterRegion = filterRegion;
     }
 
-    m_preferredFilterRenderingModes = preferredFilterRenderingModes;
+    if (!isNestedPaint)
+        m_preferredFilterRenderingModes = preferredFilterRenderingModes;
 
     if (!m_filter || filterRegion.isEmpty())
         return nullptr;
@@ -279,6 +290,7 @@ GraphicsContext* RenderLayerFilters::beginFilterEffect(RenderElement& renderer, 
         return nullptr;
 
     m_targetSwitcher->beginClipAndDrawSourceImage(context, m_repaintRect, clipRect, applyAdditionalDestinationClip);
+    ++m_sourceImageDrawingDepth;
 
     return m_targetSwitcher->drawingContext(context);
 }
@@ -288,6 +300,7 @@ void RenderLayerFilters::applyFilterEffect(GraphicsContext& destinationContext)
     LOG_WITH_STREAM(Filters, stream << "\nRenderLayerFilters " << this << " applyFilterEffect");
 
     ASSERT(m_targetSwitcher);
+    ASSERT(m_sourceImageDrawingDepth);
 
     auto colorSpace = ColorSpace::SRGB();
 #if !USE(CAIRO)
@@ -298,6 +311,7 @@ void RenderLayerFilters::applyFilterEffect(GraphicsContext& destinationContext)
 #endif
 
     m_targetSwitcher->endClipAndDrawSourceImage(destinationContext, colorSpace);
+    --m_sourceImageDrawingDepth;
 
     LOG_WITH_STREAM(Filters, stream << "RenderLayerFilters " << this << " applyFilterEffect done\n");
 }

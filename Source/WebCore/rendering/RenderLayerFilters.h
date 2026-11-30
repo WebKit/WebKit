@@ -97,6 +97,7 @@ private:
 
     RefPtr<CSSFilterRenderer> m_filter;
     std::unique_ptr<GraphicsContextSwitcher> m_targetSwitcher;
+    unsigned m_sourceImageDrawingDepth { 0 };
 };
 
 } // namespace WebCore
