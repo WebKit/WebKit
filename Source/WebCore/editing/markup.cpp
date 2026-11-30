@@ -120,6 +120,7 @@
 #include "TypedElementDescendantIterator.h"
 #include "TypedElementDescendantIteratorInlines.h"
 #include "UnicodeHelpers.h"
+#include "UnsafeHTMLParserOptions.h"
 #include "VisibleSelection.h"
 #include "VisibleUnits.h"
 #include "WritableStream.h"
@@ -1680,8 +1681,10 @@ static RefPtr<Element> parserContextElementForHTMLInsertion(ContainerNode& targe
 
 class HTMLStreamSink final : public WritableStreamSink {
 public:
-    explicit HTMLStreamSink(Ref<DocumentParser>&& parser)
+    explicit HTMLStreamSink(Ref<DocumentParser>&& parser, ContainerNode& target, Node* reference)
         : m_parser(WTF::move(parser))
+        , m_target(target)
+        , m_reference(reference)
     {
     }
 
@@ -1711,6 +1714,10 @@ private:
             abortParser();
             return promise.rejectWithCallback([&](auto&) { return value; });
         }
+        if (m_reference && m_reference->parentNode() != m_target.ptr()) {
+            abortParser();
+            return promise.reject(ExceptionCode::HierarchyRequestError);
+        }
         if (RefPtr parser = m_parser)
             parser->appendSynchronously(string.releaseImpl());
         promise.resolve();
@@ -1738,9 +1745,21 @@ private:
     }
 
     RefPtr<DocumentParser> m_parser;
+    Ref<ContainerNode> m_target;
+    RefPtr<Node> m_reference;
 };
 
-ExceptionOr<Ref<WritableStream>> createHTMLStream(JSDOMGlobalObject& globalObject, ContainerNode& target, SetHTMLOptions&& options)
+static ExceptionOr<Ref<WritableStream>> createHTMLStreamWithOptions(JSDOMGlobalObject& globalObject, ContainerNode& target, Element& context, ResolvedUnsafeParserOptions&& options, Node* reference)
+{
+    Ref fragment = DocumentFragment::create(protect(target.document()));
+    OptionSet<ParserContentPolicy> policy { ParserContentPolicy::AllowScriptingContent, ParserContentPolicy::AllowDeclarativeShadowRoots };
+    if (options.runScripts)
+        policy.add(ParserContentPolicy::RunStreamingScripts);
+    auto parser = HTMLDocumentParser::createFragmentParser(fragment, context, policy, protect(CustomElementRegistry::registryForNodeOrTreeScope(target, target.treeScope())).get(), WTF::move(options.sanitizer), &target, reference);
+    return WritableStream::create(globalObject, adoptRef(*new HTMLStreamSink(WTF::move(parser), target, reference)));
+}
+
+ExceptionOr<Ref<WritableStream>> createHTMLStream(JSDOMGlobalObject& globalObject, ContainerNode& target, SetHTMLOptions&& options, Node* reference)
 {
     RefPtr context = parserContextElementForHTMLInsertion(target);
     if (!context || isScriptElement(*context))
@@ -1748,9 +1767,18 @@ ExceptionOr<Ref<WritableStream>> createHTMLStream(JSDOMGlobalObject& globalObjec
     auto sanitizer = Sanitizer::parserConfigurationFromOptions(WTF::move(options.sanitizer), true);
     if (sanitizer.hasException())
         return sanitizer.releaseException();
-    Ref fragment = DocumentFragment::create(protect(target.document()));
-    auto parser = HTMLDocumentParser::createFragmentParser(fragment, *context, { ParserContentPolicy::AllowScriptingContent, ParserContentPolicy::AllowDeclarativeShadowRoots }, protect(CustomElementRegistry::registryForNodeOrTreeScope(target, target.treeScope())).get(), sanitizer.releaseReturnValue(), &target);
-    return WritableStream::create(globalObject, adoptRef(*new HTMLStreamSink(WTF::move(parser))));
+    return createHTMLStreamWithOptions(globalObject, target, *context, { sanitizer.releaseReturnValue(), false }, reference);
+}
+
+ExceptionOr<Ref<WritableStream>> createHTMLStream(JSDOMGlobalObject& globalObject, ContainerNode& target, UnsafeHTMLParserOptions&& options, Node* reference)
+{
+    RefPtr context = parserContextElementForHTMLInsertion(target);
+    if (!context || isScriptElement(*context))
+        return Exception { ExceptionCode::NotSupportedError };
+    auto resolved = resolveUnsafeParserOptions(WTF::move(options), true);
+    if (resolved.hasException())
+        return resolved.releaseException();
+    return createHTMLStreamWithOptions(globalObject, target, *context, resolved.releaseReturnValue(), reference);
 }
 
 enum class HTMLInsertionMode : bool { Safe, Unsafe };

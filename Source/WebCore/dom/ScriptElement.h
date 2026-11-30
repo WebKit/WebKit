@@ -54,6 +54,7 @@ public:
 
     bool prepareScript(const TextPosition& scriptStartPosition = TextPosition());
 
+    void deferPreparationUntilEndTag() { m_waitingForEndTag = true; }
     void markAlreadyStarted() { m_alreadyStarted = true; }
 
     const AtomString& scriptCharset() const LIFETIME_BOUND { return m_characterEncoding; }
@@ -156,6 +157,7 @@ private:
     bool m_willExecuteWhenDocumentFinishedParsing : 1 { false };
     bool m_forceAsync : 1;
     bool m_willExecuteInOrder : 1 { false };
+    bool m_waitingForEndTag : 1 { false };
     bool m_childrenChangedByAPI : 1 { false };
     bool m_hasRelevantLoadEventsListener : 1 { false };
     ScriptType m_scriptType : bitWidthOfScriptType { ScriptType::Classic };

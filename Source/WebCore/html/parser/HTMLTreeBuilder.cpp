@@ -264,11 +264,11 @@ HTMLTreeBuilder::HTMLTreeBuilder(HTMLDocumentParser& parser, HTMLDocument& docum
 #endif
 }
 
-HTMLTreeBuilder::HTMLTreeBuilder(HTMLDocumentParser& parser, DocumentFragment& fragment, Element& contextElement, OptionSet<ParserContentPolicy> parserContentPolicy, const HTMLParserOptions& options, CustomElementRegistry* registry, RefPtr<ParserSanitizerConfiguration>&& sanitizer, ContainerNode* streamTarget)
+HTMLTreeBuilder::HTMLTreeBuilder(HTMLDocumentParser& parser, DocumentFragment& fragment, Element& contextElement, OptionSet<ParserContentPolicy> parserContentPolicy, const HTMLParserOptions& options, CustomElementRegistry* registry, RefPtr<ParserSanitizerConfiguration>&& sanitizer, ContainerNode* streamTarget, Node* reference)
     : m_parser(parser)
     , m_options(options)
     , m_fragmentContext(fragment, contextElement)
-    , m_tree(fragment, parserContentPolicy, options.maximumDOMTreeDepth, registry, WTF::move(sanitizer), streamTarget)
+    , m_tree(fragment, parserContentPolicy, options.maximumDOMTreeDepth, registry, WTF::move(sanitizer), streamTarget, reference)
     , m_scriptToProcessStartPosition(uninitializedPositionValue1())
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isMainThread());
@@ -3132,6 +3132,20 @@ void HTMLTreeBuilder::processTokenInForeignContent(AtomHTMLToken&& token)
         ASSERT_NOT_REACHED();
         break;
     }
+}
+
+void HTMLTreeBuilder::abortFragment()
+{
+    auto& elements = m_tree.openElements();
+    if (!elements.stackDepth())
+        return;
+    for (auto* record = &elements.topRecord(); record; record = record->next()) {
+        if (RefPtr element = dynamicDowncast<Element>(record->node())) {
+            if (auto* script = dynamicDowncastScriptElement(*element))
+                script->markAlreadyStarted();
+        }
+    }
+    elements.popAll();
 }
 
 void HTMLTreeBuilder::finished()

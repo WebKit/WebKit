@@ -105,7 +105,7 @@ class HTMLConstructionSite {
     WTF_MAKE_NONCOPYABLE(HTMLConstructionSite);
 public:
     HTMLConstructionSite(Document&, OptionSet<ParserContentPolicy>, unsigned maximumDOMTreeDepth, RefPtr<ParserSanitizerConfiguration>&& = nullptr);
-    HTMLConstructionSite(DocumentFragment&, OptionSet<ParserContentPolicy>, unsigned maximumDOMTreeDepth, CustomElementRegistry*, RefPtr<ParserSanitizerConfiguration>&& = nullptr, ContainerNode* streamTarget = nullptr);
+    HTMLConstructionSite(DocumentFragment&, OptionSet<ParserContentPolicy>, unsigned maximumDOMTreeDepth, CustomElementRegistry*, RefPtr<ParserSanitizerConfiguration>&& = nullptr, ContainerNode* streamTarget = nullptr, Node* reference = nullptr);
     ~HTMLConstructionSite();
 
     void executeQueuedTasks();

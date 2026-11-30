@@ -1,12 +1,12 @@
 
 PASS The default TT policy can turn runScripts off for streamHTML
-FAIL The default TT policy can turn runScripts off for streamHTMLUnsafe promise_test: Unhandled rejection with value: object "TypeError: d[method] is not a function. (In 'd[method]({ runScripts: true, sanitizer: {removeElements: ["p"]} })', 'd[method]' is undefined)"
+PASS The default TT policy can turn runScripts off for streamHTMLUnsafe
 PASS The default TT policy can turn runScripts off for streamAppendHTML
-FAIL The default TT policy can turn runScripts off for streamAppendHTMLUnsafe promise_test: Unhandled rejection with value: object "TypeError: d[method] is not a function. (In 'd[method]({ runScripts: true, sanitizer: {removeElements: ["p"]} })', 'd[method]' is undefined)"
-FAIL The default TT policy can turn runScripts off for streamPrependHTML promise_test: Unhandled rejection with value: object "TypeError: d[method] is not a function. (In 'd[method]({ runScripts: true, sanitizer: {removeElements: ["p"]} })', 'd[method]' is undefined)"
-FAIL The default TT policy can turn runScripts off for streamPrependHTMLUnsafe promise_test: Unhandled rejection with value: object "TypeError: d[method] is not a function. (In 'd[method]({ runScripts: true, sanitizer: {removeElements: ["p"]} })', 'd[method]' is undefined)"
-FAIL The default TT policy can turn runScripts off for streamBeforeHTML promise_test: Unhandled rejection with value: object "TypeError: d[method] is not a function. (In 'd[method]({ runScripts: true, sanitizer: {removeElements: ["p"]} })', 'd[method]' is undefined)"
-FAIL The default TT policy can turn runScripts off for streamBeforeHTMLUnsafe promise_test: Unhandled rejection with value: object "TypeError: d[method] is not a function. (In 'd[method]({ runScripts: true, sanitizer: {removeElements: ["p"]} })', 'd[method]' is undefined)"
-FAIL The default TT policy can turn runScripts off for streamAfterHTML promise_test: Unhandled rejection with value: object "TypeError: d[method] is not a function. (In 'd[method]({ runScripts: true, sanitizer: {removeElements: ["p"]} })', 'd[method]' is undefined)"
-FAIL The default TT policy can turn runScripts off for streamAfterHTMLUnsafe promise_test: Unhandled rejection with value: object "TypeError: d[method] is not a function. (In 'd[method]({ runScripts: true, sanitizer: {removeElements: ["p"]} })', 'd[method]' is undefined)"
+PASS The default TT policy can turn runScripts off for streamAppendHTMLUnsafe
+PASS The default TT policy can turn runScripts off for streamPrependHTML
+PASS The default TT policy can turn runScripts off for streamPrependHTMLUnsafe
+PASS The default TT policy can turn runScripts off for streamBeforeHTML
+PASS The default TT policy can turn runScripts off for streamBeforeHTMLUnsafe
+PASS The default TT policy can turn runScripts off for streamAfterHTML
+PASS The default TT policy can turn runScripts off for streamAfterHTMLUnsafe
 

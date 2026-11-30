@@ -36,4 +36,10 @@ interface mixin NonDocumentTypeChildNode {
     [CEReactions=Needed, EnabledBySetting=SanitizerAPIEnabled] undefined beforeHTMLUnsafe((TrustedHTML or DOMString) html, optional (TrustedHTMLParserOptions or SetHTMLUnsafeOptions) options = {});
     [CEReactions=Needed, EnabledBySetting=SanitizerAPIEnabled] undefined afterHTMLUnsafe((TrustedHTML or DOMString) html, optional (TrustedHTMLParserOptions or SetHTMLUnsafeOptions) options = {});
     [CEReactions=Needed, EnabledBySetting=SanitizerAPIEnabled] undefined replaceWithHTMLUnsafe((TrustedHTML or DOMString) html, optional (TrustedHTMLParserOptions or SetHTMLUnsafeOptions) options = {});
+    [CallWith=RelevantGlobalObject, EnabledBySetting=SanitizerAPIEnabled, NewObject] WritableStream streamBeforeHTML(optional SetHTMLOptions options = {});
+    [CallWith=RelevantGlobalObject, EnabledBySetting=SanitizerAPIEnabled, NewObject] WritableStream streamBeforeHTMLUnsafe(optional (TrustedHTMLParserOptions or SetHTMLUnsafeOptions) options = {});
+    [CallWith=RelevantGlobalObject, EnabledBySetting=SanitizerAPIEnabled, NewObject] WritableStream streamAfterHTML(optional SetHTMLOptions options = {});
+    [CallWith=RelevantGlobalObject, EnabledBySetting=SanitizerAPIEnabled, NewObject] WritableStream streamAfterHTMLUnsafe(optional (TrustedHTMLParserOptions or SetHTMLUnsafeOptions) options = {});
+    [CEReactions=Needed, CallWith=RelevantGlobalObject, EnabledBySetting=SanitizerAPIEnabled, NewObject] WritableStream streamReplaceWithHTML(optional SetHTMLOptions options = {});
+    [CEReactions=Needed, CallWith=RelevantGlobalObject, EnabledBySetting=SanitizerAPIEnabled, NewObject] WritableStream streamReplaceWithHTMLUnsafe(optional (TrustedHTMLParserOptions or SetHTMLUnsafeOptions) options = {});
 };

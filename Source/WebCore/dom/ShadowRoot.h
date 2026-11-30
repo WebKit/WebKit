@@ -114,7 +114,11 @@ public:
     ExceptionOr<void> setHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
     ExceptionOr<void> setHTML(String&&, SetHTMLOptions&&);
     ExceptionOr<Ref<WritableStream>> streamHTML(JSDOMGlobalObject&, SetHTMLOptions&&);
+    ExceptionOr<Ref<WritableStream>> streamHTMLUnsafe(JSDOMGlobalObject&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
     ExceptionOr<Ref<WritableStream>> streamAppendHTML(JSDOMGlobalObject&, SetHTMLOptions&&);
+    ExceptionOr<Ref<WritableStream>> streamAppendHTMLUnsafe(JSDOMGlobalObject&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
+    ExceptionOr<Ref<WritableStream>> streamPrependHTML(JSDOMGlobalObject&, SetHTMLOptions&&);
+    ExceptionOr<Ref<WritableStream>> streamPrependHTMLUnsafe(JSDOMGlobalObject&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);
     ExceptionOr<void> appendHTML(String&&, SetHTMLOptions&&);
     ExceptionOr<void> prependHTML(String&&, SetHTMLOptions&&);
     ExceptionOr<void> appendHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&&, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&&);

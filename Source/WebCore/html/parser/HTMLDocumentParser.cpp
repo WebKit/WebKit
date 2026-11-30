@@ -83,11 +83,11 @@ Ref<HTMLDocumentParser> HTMLDocumentParser::create(HTMLDocument& document, Optio
     return adoptRef(*new HTMLDocumentParser(document, policy));
 }
 
-inline HTMLDocumentParser::HTMLDocumentParser(DocumentFragment& fragment, Element& contextElement, OptionSet<ParserContentPolicy> rawPolicy, CustomElementRegistry* registry, RefPtr<ParserSanitizerConfiguration>&& sanitizer, ContainerNode* streamTarget)
+inline HTMLDocumentParser::HTMLDocumentParser(DocumentFragment& fragment, Element& contextElement, OptionSet<ParserContentPolicy> rawPolicy, CustomElementRegistry* registry, RefPtr<ParserSanitizerConfiguration>&& sanitizer, ContainerNode* streamTarget, Node* reference)
     : ScriptableDocumentParser(protect(fragment.document()), rawPolicy)
     , m_options(protect(fragment.document()))
     , m_tokenizer(m_options)
-    , m_treeBuilder(makeUniqueRef<HTMLTreeBuilder>(*this, fragment, contextElement, parserContentPolicy(), m_options, registry, WTF::move(sanitizer), streamTarget))
+    , m_treeBuilder(makeUniqueRef<HTMLTreeBuilder>(*this, fragment, contextElement, parserContentPolicy(), m_options, registry, WTF::move(sanitizer), streamTarget, reference))
     , m_shouldEmitTracePoints(false) // Avoid emitting trace points when parsing fragments like outerHTML.
 {
     // https://html.spec.whatwg.org/multipage/syntax.html#parsing-html-fragments
@@ -95,9 +95,9 @@ inline HTMLDocumentParser::HTMLDocumentParser(DocumentFragment& fragment, Elemen
         m_tokenizer.updateStateFor(contextElement.tagQName().localName());
 }
 
-Ref<HTMLDocumentParser> HTMLDocumentParser::createFragmentParser(DocumentFragment& fragment, Element& contextElement, OptionSet<ParserContentPolicy> parserContentPolicy, CustomElementRegistry* registry, RefPtr<ParserSanitizerConfiguration>&& sanitizer, ContainerNode* streamTarget)
+Ref<HTMLDocumentParser> HTMLDocumentParser::createFragmentParser(DocumentFragment& fragment, Element& contextElement, OptionSet<ParserContentPolicy> parserContentPolicy, CustomElementRegistry* registry, RefPtr<ParserSanitizerConfiguration>&& sanitizer, ContainerNode* streamTarget, Node* reference)
 {
-    return adoptRef(*new HTMLDocumentParser(fragment, contextElement, parserContentPolicy, registry, WTF::move(sanitizer), streamTarget));
+    return adoptRef(*new HTMLDocumentParser(fragment, contextElement, parserContentPolicy, registry, WTF::move(sanitizer), streamTarget, reference));
 }
 
 HTMLDocumentParser::~HTMLDocumentParser()
@@ -127,7 +127,7 @@ void HTMLDocumentParser::abortFragmentParser()
     ASSERT(isParsingFragment());
     ASSERT(!inPumpSession());
     stopParsing();
-    m_treeBuilder->popOpenElements();
+    m_treeBuilder->abortFragment();
 }
 
 void HTMLDocumentParser::stopParsing()

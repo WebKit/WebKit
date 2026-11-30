@@ -101,6 +101,7 @@
 #include "UnsafeHTMLParserOptions.h"
 #include "WebCoreOpaqueRoot.h"
 #include "WheelEvent.h"
+#include "WritableStream.h"
 #include "XMLNSNames.h"
 #include "XMLNames.h"
 #include "markup.h"
@@ -757,6 +758,93 @@ ExceptionOr<RefPtr<ContainerNode>> Node::parentForHTMLInsertion()
 }
 
 // https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#dom-ndtcn-beforehtml
+ExceptionOr<Ref<WritableStream>> Node::streamBeforeHTML(JSDOMGlobalObject& globalObject, SetHTMLOptions&& options)
+{
+    auto parent = parentForHTMLInsertion();
+    if (parent.hasException())
+        return parent.releaseException();
+    RefPtr target = parent.releaseReturnValue();
+    if (!target || is<HTMLHtmlElement>(*target))
+        return Exception { ExceptionCode::HierarchyRequestError };
+    return createHTMLStream(globalObject, *target, WTF::move(options), this);
+}
+
+ExceptionOr<Ref<WritableStream>> Node::streamBeforeHTMLUnsafe(JSDOMGlobalObject& globalObject, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&& options)
+{
+    auto compliant = trustedTypeCompliantParserOptions(protect(document().contextDocument()), WTF::move(options), true, "Node streamBeforeHTMLUnsafe"_s);
+    if (compliant.hasException())
+        return compliant.releaseException();
+    auto parent = parentForHTMLInsertion();
+    if (parent.hasException())
+        return parent.releaseException();
+    RefPtr target = parent.releaseReturnValue();
+    if (!target || is<HTMLHtmlElement>(*target))
+        return Exception { ExceptionCode::HierarchyRequestError };
+    return createHTMLStream(globalObject, *target, compliant.releaseReturnValue(), this);
+}
+
+ExceptionOr<Ref<WritableStream>> Node::streamAfterHTML(JSDOMGlobalObject& globalObject, SetHTMLOptions&& options)
+{
+    auto parent = parentForHTMLInsertion();
+    if (parent.hasException())
+        return parent.releaseException();
+    RefPtr target = parent.releaseReturnValue();
+    if (!target || is<HTMLHtmlElement>(*target))
+        return Exception { ExceptionCode::HierarchyRequestError };
+    return createHTMLStream(globalObject, *target, WTF::move(options), protect(nextSibling()).get());
+}
+
+ExceptionOr<Ref<WritableStream>> Node::streamAfterHTMLUnsafe(JSDOMGlobalObject& globalObject, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&& options)
+{
+    auto compliant = trustedTypeCompliantParserOptions(protect(document().contextDocument()), WTF::move(options), true, "Node streamAfterHTMLUnsafe"_s);
+    if (compliant.hasException())
+        return compliant.releaseException();
+    auto parent = parentForHTMLInsertion();
+    if (parent.hasException())
+        return parent.releaseException();
+    RefPtr target = parent.releaseReturnValue();
+    if (!target || is<HTMLHtmlElement>(*target))
+        return Exception { ExceptionCode::HierarchyRequestError };
+    return createHTMLStream(globalObject, *target, compliant.releaseReturnValue(), protect(nextSibling()).get());
+}
+
+ExceptionOr<Ref<WritableStream>> Node::streamReplaceWithHTML(JSDOMGlobalObject& globalObject, SetHTMLOptions&& options)
+{
+    auto parent = parentForHTMLInsertion();
+    if (parent.hasException())
+        return parent.releaseException();
+    RefPtr target = parent.releaseReturnValue();
+    if (!target || is<HTMLHtmlElement>(*target))
+        return Exception { ExceptionCode::HierarchyRequestError };
+    auto stream = createHTMLStream(globalObject, *target, WTF::move(options), protect(nextSibling()).get());
+    if (!stream.hasException()) {
+        auto result = remove();
+        if (result.hasException())
+            return result.releaseException();
+    }
+    return stream;
+}
+
+ExceptionOr<Ref<WritableStream>> Node::streamReplaceWithHTMLUnsafe(JSDOMGlobalObject& globalObject, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&& options)
+{
+    auto compliant = trustedTypeCompliantParserOptions(protect(document().contextDocument()), WTF::move(options), true, "Node streamReplaceWithHTMLUnsafe"_s);
+    if (compliant.hasException())
+        return compliant.releaseException();
+    auto parent = parentForHTMLInsertion();
+    if (parent.hasException())
+        return parent.releaseException();
+    RefPtr target = parent.releaseReturnValue();
+    if (!target || is<HTMLHtmlElement>(*target))
+        return Exception { ExceptionCode::HierarchyRequestError };
+    auto stream = createHTMLStream(globalObject, *target, compliant.releaseReturnValue(), protect(nextSibling()).get());
+    if (!stream.hasException()) {
+        auto result = remove();
+        if (result.hasException())
+            return result.releaseException();
+    }
+    return stream;
+}
+
 ExceptionOr<void> Node::beforeHTML(String&& html, SetHTMLOptions&& options)
 {
     auto parentOrException = parentForHTMLInsertion();

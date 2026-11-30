@@ -4757,12 +4757,54 @@ ExceptionOr<Ref<WritableStream>> Element::streamHTML(JSDOMGlobalObject& globalOb
     return stream;
 }
 
+ExceptionOr<Ref<WritableStream>> Element::streamHTMLUnsafe(JSDOMGlobalObject& globalObject, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&& options)
+{
+    auto compliant = trustedTypeCompliantParserOptions(protect(document().contextDocument()), WTF::move(options), true, "Element streamHTMLUnsafe"_s);
+    if (compliant.hasException())
+        return compliant.releaseException();
+    Ref target = targetForHTMLInsertion();
+    auto stream = createHTMLStream(globalObject, target, compliant.releaseReturnValue());
+    if (!stream.hasException())
+        target->replaceAll(nullptr);
+    return stream;
+}
+
 ExceptionOr<Ref<WritableStream>> Element::streamAppendHTML(JSDOMGlobalObject& globalObject, SetHTMLOptions&& options)
 {
     Ref target = targetForHTMLInsertion();
     if (is<HTMLHtmlElement>(target))
         return Exception { ExceptionCode::HierarchyRequestError };
     return createHTMLStream(globalObject, target, WTF::move(options));
+}
+
+ExceptionOr<Ref<WritableStream>> Element::streamAppendHTMLUnsafe(JSDOMGlobalObject& globalObject, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&& options)
+{
+    auto compliant = trustedTypeCompliantParserOptions(protect(document().contextDocument()), WTF::move(options), true, "Element streamAppendHTMLUnsafe"_s);
+    if (compliant.hasException())
+        return compliant.releaseException();
+    Ref target = targetForHTMLInsertion();
+    if (is<HTMLHtmlElement>(target))
+        return Exception { ExceptionCode::HierarchyRequestError };
+    return createHTMLStream(globalObject, target, compliant.releaseReturnValue());
+}
+
+ExceptionOr<Ref<WritableStream>> Element::streamPrependHTML(JSDOMGlobalObject& globalObject, SetHTMLOptions&& options)
+{
+    Ref target = targetForHTMLInsertion();
+    if (is<HTMLHtmlElement>(target))
+        return Exception { ExceptionCode::HierarchyRequestError };
+    return createHTMLStream(globalObject, target, WTF::move(options), protect(target->firstChild()).get());
+}
+
+ExceptionOr<Ref<WritableStream>> Element::streamPrependHTMLUnsafe(JSDOMGlobalObject& globalObject, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&& options)
+{
+    auto compliant = trustedTypeCompliantParserOptions(protect(document().contextDocument()), WTF::move(options), true, "Element streamPrependHTMLUnsafe"_s);
+    if (compliant.hasException())
+        return compliant.releaseException();
+    Ref target = targetForHTMLInsertion();
+    if (is<HTMLHtmlElement>(target))
+        return Exception { ExceptionCode::HierarchyRequestError };
+    return createHTMLStream(globalObject, target, compliant.releaseReturnValue(), protect(target->firstChild()).get());
 }
 
 ExceptionOr<void> Element::appendHTML(String&& html, SetHTMLOptions&& options)

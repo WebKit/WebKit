@@ -1,18 +1,8 @@
 
-FAIL error in createParserOptions is rethrown from default policy for streamHTMLUnsafe assert_throws_js: error in createParserOptions is rethrown function "() => d[method]().getWriter()" threw object "TypeError: d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)" ("TypeError") expected instance of function "function Error() {
-    [native code]
-}" ("Error")
-FAIL error in createParserOptions is rethrown from default policy for streamAppendHTMLUnsafe assert_throws_js: error in createParserOptions is rethrown function "() => d[method]().getWriter()" threw object "TypeError: d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)" ("TypeError") expected instance of function "function Error() {
-    [native code]
-}" ("Error")
-FAIL error in createParserOptions is rethrown from default policy for streamPrependHTMLUnsafe assert_throws_js: error in createParserOptions is rethrown function "() => d[method]().getWriter()" threw object "TypeError: d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)" ("TypeError") expected instance of function "function Error() {
-    [native code]
-}" ("Error")
-FAIL error in createParserOptions is rethrown from default policy for streamBeforeHTMLUnsafe assert_throws_js: error in createParserOptions is rethrown function "() => d[method]().getWriter()" threw object "TypeError: d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)" ("TypeError") expected instance of function "function Error() {
-    [native code]
-}" ("Error")
-FAIL error in createParserOptions is rethrown from default policy for streamAfterHTMLUnsafe assert_throws_js: error in createParserOptions is rethrown function "() => d[method]().getWriter()" threw object "TypeError: d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)" ("TypeError") expected instance of function "function Error() {
-    [native code]
-}" ("Error")
+PASS error in createParserOptions is rethrown from default policy for streamHTMLUnsafe
+PASS error in createParserOptions is rethrown from default policy for streamAppendHTMLUnsafe
+PASS error in createParserOptions is rethrown from default policy for streamPrependHTMLUnsafe
+PASS error in createParserOptions is rethrown from default policy for streamBeforeHTMLUnsafe
+PASS error in createParserOptions is rethrown from default policy for streamAfterHTMLUnsafe
 PASS error in createParserOptions is rethrown from named policy
 

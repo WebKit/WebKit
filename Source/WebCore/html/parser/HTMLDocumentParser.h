@@ -46,6 +46,7 @@ class HTMLPreloadScanner;
 class HTMLScriptRunner;
 class HTMLTreeBuilder;
 class HTMLResourcePreloader;
+class Node;
 class PumpSession;
 
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(HTMLDocumentParser);
@@ -68,7 +69,7 @@ public:
 
     HTMLDocumentParser* asHTMLDocumentParser() final { return this; }
 
-    static Ref<HTMLDocumentParser> createFragmentParser(DocumentFragment&, Element& contextElement, OptionSet<ParserContentPolicy>, CustomElementRegistry* = nullptr, RefPtr<ParserSanitizerConfiguration>&& = nullptr, ContainerNode* streamTarget = nullptr);
+    static Ref<HTMLDocumentParser> createFragmentParser(DocumentFragment&, Element& contextElement, OptionSet<ParserContentPolicy>, CustomElementRegistry* = nullptr, RefPtr<ParserSanitizerConfiguration>&& = nullptr, ContainerNode* streamTarget = nullptr, Node* reference = nullptr);
     static void parseDocumentFragment(const String&, DocumentFragment&, Element& contextElement, OptionSet<ParserContentPolicy> = { ParserContentPolicy::AllowScriptingContent }, CustomElementRegistry* = nullptr, RefPtr<ParserSanitizerConfiguration>&& = nullptr);
 
     void abortFragmentParser();
@@ -93,7 +94,7 @@ protected:
     HTMLTreeBuilder& treeBuilder() LIFETIME_BOUND { return m_treeBuilder; }
 
 private:
-    HTMLDocumentParser(DocumentFragment&, Element& contextElement, OptionSet<ParserContentPolicy>, CustomElementRegistry*, RefPtr<ParserSanitizerConfiguration>&&, ContainerNode* streamTarget);
+    HTMLDocumentParser(DocumentFragment&, Element& contextElement, OptionSet<ParserContentPolicy>, CustomElementRegistry*, RefPtr<ParserSanitizerConfiguration>&&, ContainerNode* streamTarget, Node* reference);
 
     // DocumentParser
     void detach() final;

@@ -405,7 +405,7 @@ HTMLConstructionSite::HTMLConstructionSite(Document& document, OptionSet<ParserC
 {
 }
 
-HTMLConstructionSite::HTMLConstructionSite(DocumentFragment& fragment, OptionSet<ParserContentPolicy> parserContentPolicy, unsigned maximumDOMTreeDepth, CustomElementRegistry* registry, RefPtr<ParserSanitizerConfiguration>&& sanitizer, ContainerNode* streamTarget)
+HTMLConstructionSite::HTMLConstructionSite(DocumentFragment& fragment, OptionSet<ParserContentPolicy> parserContentPolicy, unsigned maximumDOMTreeDepth, CustomElementRegistry* registry, RefPtr<ParserSanitizerConfiguration>&& sanitizer, ContainerNode* streamTarget, Node* reference)
     : m_document(fragment.document())
     , m_attachmentRoot(fragment)
     , m_parserContentPolicy(parserContentPolicy)
@@ -417,7 +417,7 @@ HTMLConstructionSite::HTMLConstructionSite(DocumentFragment& fragment, OptionSet
     , m_sanitizer(WTF::move(sanitizer))
 {
     if (streamTarget)
-        m_sanitizerRedirects.set(Ref<ContainerNode> { fragment }, std::pair<Ref<ContainerNode>, RefPtr<Node>> { *streamTarget, nullptr });
+        m_sanitizerRedirects.set(Ref<ContainerNode> { fragment }, std::pair<Ref<ContainerNode>, RefPtr<Node>> { *streamTarget, reference });
 }
 
 HTMLConstructionSite::~HTMLConstructionSite() = default;
@@ -800,9 +800,12 @@ void HTMLConstructionSite::insertScriptElement(AtomHTMLToken&& token)
     // For createContextualFragment, the specifications say to mark it parser-inserted and already-started and later unmark them.
     // However, we short circuit that logic to avoid the subtree traversal to find script elements since scripts can never see
     // those flags or effects thereof.
-    const bool parserInserted = !m_parserContentPolicy.contains(ParserContentPolicy::DoNotMarkAlreadyStarted);
+    bool streaming = m_parserContentPolicy.contains(ParserContentPolicy::RunStreamingScripts);
+    const bool parserInserted = !streaming && !m_parserContentPolicy.contains(ParserContentPolicy::DoNotMarkAlreadyStarted);
     const bool alreadyStarted = m_isParsingFragment && parserInserted;
     SUPPRESS_UNCOUNTED_ARG auto element = HTMLScriptElement::create(scriptTag, ownerDocumentForCurrentNode(), parserInserted, alreadyStarted);
+    if (streaming)
+        element->deferPreparationUntilEndTag();
     setAttributes(element, token, m_parserContentPolicy, m_sanitizer.get());
     if (scriptingContentIsAllowed(m_parserContentPolicy))
         attachLater(protect(currentNode()), element.copyRef());

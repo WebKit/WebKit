@@ -262,9 +262,44 @@ ExceptionOr<Ref<WritableStream>> ShadowRoot::streamHTML(JSDOMGlobalObject& globa
     return stream;
 }
 
+ExceptionOr<Ref<WritableStream>> ShadowRoot::streamHTMLUnsafe(JSDOMGlobalObject& globalObject, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&& options)
+{
+    auto compliant = trustedTypeCompliantParserOptions(protect(document().contextDocument()), WTF::move(options), true, "ShadowRoot streamHTMLUnsafe"_s);
+    if (compliant.hasException())
+        return compliant.releaseException();
+    Ref target = *this;
+    auto stream = createHTMLStream(globalObject, target, compliant.releaseReturnValue());
+    if (!stream.hasException())
+        target->replaceAll(nullptr);
+    return stream;
+}
+
 ExceptionOr<Ref<WritableStream>> ShadowRoot::streamAppendHTML(JSDOMGlobalObject& globalObject, SetHTMLOptions&& options)
 {
     return createHTMLStream(globalObject, *this, WTF::move(options));
+}
+
+ExceptionOr<Ref<WritableStream>> ShadowRoot::streamAppendHTMLUnsafe(JSDOMGlobalObject& globalObject, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&& options)
+{
+    auto compliant = trustedTypeCompliantParserOptions(protect(document().contextDocument()), WTF::move(options), true, "ShadowRoot streamAppendHTMLUnsafe"_s);
+    if (compliant.hasException())
+        return compliant.releaseException();
+    return createHTMLStream(globalObject, *this, compliant.releaseReturnValue());
+}
+
+ExceptionOr<Ref<WritableStream>> ShadowRoot::streamPrependHTML(JSDOMGlobalObject& globalObject, SetHTMLOptions&& options)
+{
+    Ref target = *this;
+    return createHTMLStream(globalObject, target, WTF::move(options), protect(target->firstChild()).get());
+}
+
+ExceptionOr<Ref<WritableStream>> ShadowRoot::streamPrependHTMLUnsafe(JSDOMGlobalObject& globalObject, Variant<Ref<TrustedHTMLParserOptions>, SetHTMLUnsafeOptions>&& options)
+{
+    auto compliant = trustedTypeCompliantParserOptions(protect(document().contextDocument()), WTF::move(options), true, "ShadowRoot streamPrependHTMLUnsafe"_s);
+    if (compliant.hasException())
+        return compliant.releaseException();
+    Ref target = *this;
+    return createHTMLStream(globalObject, target, compliant.releaseReturnValue(), protect(target->firstChild()).get());
 }
 
 ExceptionOr<void> ShadowRoot::appendHTML(String&& html, SetHTMLOptions&& options)
