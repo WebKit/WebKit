@@ -1586,6 +1586,68 @@ class CheckChangeRelevance(AnalyzeChange):
         defer.returnValue(FAILURE)
 
 
+class LayoutTestArguments(object):
+    """
+    The parts of a queue's run-webkit-tests additionalArguments that decide which layout tests it
+    runs and how many it runs at once. Other options, such as -2 or --site-isolation-enabled-by-default,
+    neither take a value nor name a test, so they are not kept.
+    """
+    EXCLUDE_OPTIONS = ('--exclude-tests', '--ignore-tests', '-i')
+    CHILD_PROCESSES_OPTION = '--child-processes'
+    # Options whose value is the next argument unless it is attached with '=', and so is not a test.
+    # A queue that passes another such option needs it listed here.
+    OPTIONS_WITH_VALUE = EXCLUDE_OPTIONS + (CHILD_PROCESSES_OPTION,)
+    LAYOUT_TESTS_PREFIX = 'LayoutTests/'
+
+    def __init__(self, arguments):
+        self.included = []  # Directories and tests the queue is limited to; empty means all tests.
+        self.excluded = []  # Directories and tests the queue does not run.
+        self.child_processes = []  # The --child-processes option as it was written, ready for a command.
+
+        arguments = list(arguments or [])
+        index = 0
+        while index < len(arguments):
+            argument = arguments[index]
+            index += 1
+            if not argument:
+                continue
+            if not argument.startswith('-'):
+                self.included.append(self._normalize(argument))
+                continue
+
+            option, has_inline_value, value = argument.partition('=')
+            if option not in self.OPTIONS_WITH_VALUE:
+                continue
+            if not has_inline_value:
+                if index >= len(arguments):
+                    break
+                value = arguments[index]
+                index += 1
+
+            if option == self.CHILD_PROCESSES_OPTION:
+                self.child_processes += [argument] if has_inline_value else [option, value]
+            else:
+                self.excluded.append(self._normalize(value))
+
+    @classmethod
+    def _normalize(cls, path):
+        """A path as run-webkit-tests matches it: relative to LayoutTests/, without a trailing slash."""
+        if path.startswith(cls.LAYOUT_TESTS_PREFIX):
+            path = path[len(cls.LAYOUT_TESTS_PREFIX):]
+        return path.rstrip('/')
+
+    @staticmethod
+    def _covers(path, test):
+        return test == path or test.startswith(path + '/')
+
+    def runs(self, test):
+        """Whether a queue with these arguments runs `test`, a test path with or without the LayoutTests/ prefix."""
+        test = self._normalize(test)
+        if self.included and not any(self._covers(path, test) for path in self.included):
+            return False
+        return not any(self._covers(path, test) for path in self.excluded)
+
+
 class GetTestExpectationsBaseline(shell.ShellCommand, ShellMixin):
     name = 'get-test-expectations-baseline'
     logEnviron = False
@@ -1692,6 +1754,14 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
         yield self._addToLog('stdio', '\nLooking for layout test changes...\n')
         tests_from_changed_files = self.find_test_names_from_changed_files(changed_files)
         modified_tests += tests_from_changed_files
+
+        # Both lists can name tests that this queue's run-webkit-tests arguments leave out, such as WPT
+        # tests on a queue that excludes them. Those never run here, so they are not modified tests either.
+        layout_test_arguments = LayoutTestArguments(self.getProperty('additionalArguments'))
+        tests_not_run = [test for test in modified_tests if not layout_test_arguments.runs(test)]
+        if tests_not_run:
+            yield self._addToLog('stdio', '\nIgnoring {} modified layout test(s) that this queue does not run: {}\n'.format(len(tests_not_run), tests_not_run[:self.MAX_MODIFIED_TESTS]))
+            modified_tests = [test for test in modified_tests if layout_test_arguments.runs(test)]
 
         if modified_tests:
             total_tests = len(modified_tests)
@@ -4343,6 +4413,9 @@ class RunWebKitTestsInStressMode(RunWebKitTests):
     name = 'run-layout-tests-in-stress-mode'
     suffix = 'stress-mode'
     EXIT_AFTER_FAILURES = '10'
+    # The queue's test paths and exclusions are not repeated: the tests to stress are listed explicitly,
+    # and a path such as imported/w3c/web-platform-tests would add its whole directory to the run.
+    # The child process count still applies, see setLayoutTestCommand.
     ENABLE_ADDITIONAL_ARGUMENTS = False
     STRESS_MODE = True
     FAILURE_MSG_IN_STRESS_MODE = 'Found test failures in stress mode'
@@ -4360,6 +4433,7 @@ class RunWebKitTestsInStressMode(RunWebKitTests):
             self.layout_test_driver = 'WebKitTestRunner'
         RunWebKitTests.setLayoutTestCommand(self)
 
+        self.command += LayoutTestArguments(self.getProperty('additionalArguments')).child_processes
         self.command += ['--iterations', self.num_iterations]
         modified_tests = self.getProperty('modified_tests')
         if modified_tests:

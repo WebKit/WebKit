@@ -3113,23 +3113,47 @@ class TestRunWebKitTestsInStressMode(BuildStepMixinAdditions, unittest.TestCase)
         self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
         return self.run_step()
 
-    def test_success_additional_arguments(self):
+    def check_additional_arguments(self, additional_arguments, forwarded_arguments):
+        """Runs stress mode on a queue with `additional_arguments`, which must add only `forwarded_arguments` to the command."""
         self.configureStep()
         self.setProperty('fullPlatform', 'ios-simulator')
         self.setProperty('configuration', 'release')
         self.setProperty('modified_tests', ['test1', 'test2'])
-        self.setProperty('additionalArguments', ['--child-processes=5', '--exclude-tests', 'imported/w3c/web-platform-tests'])
+        self.setProperty('additionalArguments', additional_arguments)
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
                         logfiles={'json': self.jsonFileName},
                         log_environ=False,
                         timeout=19800,
-                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release -2 --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 10 --skipped always --iterations 100 test1 test2 2>&1 | Tools/Scripts/filter-test-logs layout'],
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release -2 --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 10 --skipped always {forwarded_arguments}--iterations 100 test1 test2 2>&1 | Tools/Scripts/filter-test-logs layout'],
                         )
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
         return self.run_step()
+
+    def test_success_additional_arguments(self):
+        # ios-cmake-wk2: only the child process count is forwarded, not the exclusion.
+        return self.check_additional_arguments(['--child-processes=5', '--exclude-tests', 'imported/w3c/web-platform-tests'], '--child-processes=5 ')
+
+    def test_additional_arguments_keep_child_processes_with_separate_value(self):
+        # ios-cmake-wk2-wpt: its positional test path must not add the whole WPT directory to the run.
+        return self.check_additional_arguments(['--child-processes', '4', 'imported/w3c/web-platform-tests'], '--child-processes 4 ')
+
+    def test_additional_arguments_keep_child_processes_with_attached_value(self):
+        return self.check_additional_arguments(['--child-processes=4', 'imported/w3c/web-platform-tests'], '--child-processes=4 ')
+
+    def test_additional_arguments_keep_child_processes_only(self):
+        # vision-wk2
+        return self.check_additional_arguments(['--child-processes=2'], '--child-processes=2 ')
+
+    def test_additional_arguments_without_child_processes(self):
+        # mac-site-isolation: nothing from its additionalArguments belongs on the command.
+        return self.check_additional_arguments(['imported/w3c/web-platform-tests', '--site-isolation-enabled-by-default', '--exclude-tests', 'imported/w3c/web-platform-tests/css'], '')
+
+    def test_additional_arguments_with_driver_options_only(self):
+        # mac-wk2: stress mode picks the driver itself.
+        return self.check_additional_arguments(['-2', '-1'], '')
 
 
 class TestRunWebKitTestsInStressGuardmallocMode(BuildStepMixinAdditions, unittest.TestCase):
@@ -7319,6 +7343,82 @@ class TestGetUpdatedTestExpectations(BuildStepMixinAdditions, unittest.TestCase)
         return rc
 
 
+class TestLayoutTestArguments(unittest.TestCase):
+    WPT = 'imported/w3c/web-platform-tests'
+
+    def assert_arguments(self, arguments, included, excluded, child_processes):
+        parsed = LayoutTestArguments(arguments)
+        self.assertEqual(parsed.included, included)
+        self.assertEqual(parsed.excluded, excluded)
+        self.assertEqual(parsed.child_processes, child_processes)
+
+    def test_queue_arguments(self):
+        # The additionalArguments of each queue that finds modified layout tests, as config-template.yaml sets them.
+        self.assert_arguments(['--child-processes=5', '--exclude-tests', self.WPT], [], [self.WPT], ['--child-processes=5'])
+        self.assert_arguments(['--child-processes=4', self.WPT], [self.WPT], [], ['--child-processes=4'])
+        self.assert_arguments(['--child-processes=2'], [], [], ['--child-processes=2'])
+        self.assert_arguments([self.WPT, '--site-isolation-enabled-by-default', '--exclude-tests', self.WPT + '/css'], [self.WPT], [self.WPT + '/css'], [])
+        self.assert_arguments(['-2', '-1'], [], [], [])
+
+    def test_no_arguments(self):
+        self.assert_arguments(None, [], [], [])
+        self.assert_arguments([], [], [], [])
+        self.assert_arguments(['--cmake'], [], [], [])
+
+    def test_option_values_are_not_test_paths(self):
+        self.assert_arguments(['--child-processes', '4', self.WPT], [self.WPT], [], ['--child-processes', '4'])
+        self.assert_arguments(['--exclude-tests', self.WPT, '--child-processes', '4'], [], [self.WPT], ['--child-processes', '4'])
+        self.assert_arguments(['--exclude-tests', 'a', '--exclude-tests', 'b'], [], ['a', 'b'], [])
+
+    def test_exclude_option_spellings(self):
+        self.assert_arguments(['--exclude-tests=fast/forms'], [], ['fast/forms'], [])
+        self.assert_arguments(['--ignore-tests', 'fast/forms'], [], ['fast/forms'], [])
+        self.assert_arguments(['--ignore-tests=fast/forms'], [], ['fast/forms'], [])
+        self.assert_arguments(['-i', 'fast/forms'], [], ['fast/forms'], [])
+
+    def test_option_missing_its_value(self):
+        self.assert_arguments(['fast/forms', '--exclude-tests'], ['fast/forms'], [], [])
+        self.assert_arguments(['fast/forms', '--child-processes'], ['fast/forms'], [], [])
+
+    def test_paths_are_relative_to_layout_tests(self):
+        self.assert_arguments(['LayoutTests/fast/forms/', '--exclude-tests', 'LayoutTests/fast/forms/select/'], ['fast/forms'], ['fast/forms/select'], [])
+
+    def test_empty_arguments_are_ignored(self):
+        self.assert_arguments(['', '--child-processes=2'], [], [], ['--child-processes=2'])
+
+    def test_runs_all_tests_without_paths(self):
+        arguments = LayoutTestArguments(['--child-processes=2'])
+        self.assertTrue(arguments.runs('LayoutTests/fast/forms/select.html'))
+        self.assertTrue(arguments.runs(self.WPT + '/dom/a.html'))
+
+    def test_runs_only_included_paths(self):
+        arguments = LayoutTestArguments(['--child-processes=4', self.WPT])
+        self.assertTrue(arguments.runs('LayoutTests/' + self.WPT + '/dom/a.html'))
+        self.assertTrue(arguments.runs(self.WPT + '/dom/a.html'))
+        self.assertFalse(arguments.runs('LayoutTests/fast/forms/select.html'))
+        self.assertFalse(arguments.runs('LayoutTests/' + self.WPT + '-extras/a.html'))
+
+    def test_runs_not_excluded_paths(self):
+        arguments = LayoutTestArguments(['--child-processes=5', '--exclude-tests', self.WPT])
+        self.assertTrue(arguments.runs('LayoutTests/fast/forms/select.html'))
+        self.assertFalse(arguments.runs('LayoutTests/' + self.WPT + '/dom/a.html'))
+        self.assertTrue(arguments.runs('LayoutTests/' + self.WPT + '-extras/a.html'))
+
+    def test_runs_included_paths_minus_excluded_paths(self):
+        arguments = LayoutTestArguments([self.WPT, '--site-isolation-enabled-by-default', '--exclude-tests', self.WPT + '/css'])
+        self.assertTrue(arguments.runs('LayoutTests/' + self.WPT + '/dom/a.html'))
+        self.assertFalse(arguments.runs('LayoutTests/' + self.WPT + '/css/b.html'))
+        self.assertFalse(arguments.runs('LayoutTests/' + self.WPT + '/css/grid/c.html'))
+        self.assertTrue(arguments.runs('LayoutTests/' + self.WPT + '/css-extras/d.html'))
+        self.assertFalse(arguments.runs('LayoutTests/fast/forms/select.html'))
+
+    def test_a_path_can_name_a_test(self):
+        arguments = LayoutTestArguments(['fast/forms/select.html'])
+        self.assertTrue(arguments.runs('LayoutTests/fast/forms/select.html'))
+        self.assertFalse(arguments.runs('LayoutTests/fast/forms/select.html.html'))
+        self.assertFalse(arguments.runs('LayoutTests/fast/forms/select-2.html'))
+
+
 class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
     def setUp(self):
         self.longMessage = True
@@ -7365,6 +7465,113 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         rc = self.run_step()
         self.expect_property('modified_tests', ['LayoutTests/fast/table/037.xml'])
         return rc
+
+    WPT = 'imported/w3c/web-platform-tests'
+
+    @defer.inlineCallbacks
+    def check_modified_tests(self, additional_arguments, changed_files, expected_tests, expectation_changes=()):
+        """
+        Runs the step on a queue with `additional_arguments`, where the pull request changes the tests in
+        `changed_files` and the expectations of the tests in `expectation_changes`.
+        """
+        self.setup_step(FindModifiedLayoutTests(skipBuildIfNoResult=False))
+        if additional_arguments is not None:
+            self.setProperty('additionalArguments', additional_arguments)
+        changed_files_output = ''.join(f'+++ {path}\n' for path in changed_files).encode('utf-8')
+        self.patch(FindModifiedLayoutTests, '_get_changed_files', lambda step: changed_files_output)
+
+        diff_command = ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true'])
+        if expectation_changes:
+            diff_command = diff_command.log('stdio', stdout=''.join(f'+{test} [ Pass ]\n' for test in expectation_changes))
+        self.expectRemoteCommands(diff_command.exit(0))
+
+        if expected_tests:
+            self.expect_outcome(result=SUCCESS, state_string='Pull request contains relevant changes')
+        else:
+            self.expect_outcome(result=SKIPPED, state_string="Pull request doesn't have relevant changes")
+        yield self.run_step()
+
+        self.assertEqual(sorted(self.getProperty('modified_tests') or []), sorted(expected_tests))
+
+    def test_excluded_tests_are_not_modified_tests(self):
+        # ios-cmake-wk2 excludes WPT, so a WPT test it never runs must not be stressed.
+        return self.check_modified_tests(
+            ['--child-processes=5', '--exclude-tests', self.WPT],
+            changed_files=[f'LayoutTests/{self.WPT}/dom/a.html', f'LayoutTests/{self.WPT}/css/b.svg', 'LayoutTests/fast/forms/select.html'],
+            expected_tests=['LayoutTests/fast/forms/select.html', 'LayoutTests/http/tests/events/d.html'],
+            expectation_changes=[f'{self.WPT}/dom/c.html', 'http/tests/events/d.html'],
+        )
+
+    def test_only_included_tests_are_modified_tests(self):
+        # ios-cmake-wk2-wpt only runs WPT, so a test outside it must not be stressed.
+        return self.check_modified_tests(
+            ['--child-processes=4', self.WPT],
+            changed_files=[f'LayoutTests/{self.WPT}/dom/a.html', 'LayoutTests/fast/forms/select.html', 'LayoutTests/svg/filters/feConvolveMatrix-clipped.svg'],
+            expected_tests=[f'LayoutTests/{self.WPT}/dom/a.html', f'LayoutTests/{self.WPT}/dom/c.html'],
+            expectation_changes=[f'{self.WPT}/dom/c.html', 'http/tests/events/d.html'],
+        )
+
+    def test_included_and_excluded_tests(self):
+        # mac-site-isolation runs WPT except for its css directory.
+        return self.check_modified_tests(
+            [self.WPT, '--site-isolation-enabled-by-default', '--exclude-tests', f'{self.WPT}/css'],
+            changed_files=[f'LayoutTests/{self.WPT}/dom/a.html', f'LayoutTests/{self.WPT}/css/b.html', f'LayoutTests/{self.WPT}/css/grid/c.html', 'LayoutTests/fast/forms/select.html'],
+            expected_tests=[f'LayoutTests/{self.WPT}/dom/a.html'],
+        )
+
+    def test_included_and_excluded_tests_in_any_order(self):
+        return self.check_modified_tests(
+            ['--site-isolation-enabled-by-default', '--exclude-tests', f'{self.WPT}/css', self.WPT],
+            changed_files=[f'LayoutTests/{self.WPT}/dom/a.html', f'LayoutTests/{self.WPT}/css/b.html', 'LayoutTests/fast/forms/select.html'],
+            expected_tests=[f'LayoutTests/{self.WPT}/dom/a.html'],
+        )
+
+    def test_queue_without_test_paths_keeps_every_modified_test(self):
+        # mac-wk2 passes only driver options, which name no tests.
+        return self.check_modified_tests(
+            ['-2', '-1'],
+            changed_files=[f'LayoutTests/{self.WPT}/dom/a.html', 'LayoutTests/fast/forms/select.html'],
+            expected_tests=[f'LayoutTests/{self.WPT}/dom/a.html', 'LayoutTests/fast/forms/select.html'],
+        )
+
+    def test_queue_with_only_child_processes_keeps_every_modified_test(self):
+        # vision-wk2 passes only a child process count, which is not a test either.
+        return self.check_modified_tests(
+            ['--child-processes=2'],
+            changed_files=[f'LayoutTests/{self.WPT}/dom/a.html', 'LayoutTests/fast/forms/select.html'],
+            expected_tests=[f'LayoutTests/{self.WPT}/dom/a.html', 'LayoutTests/fast/forms/select.html'],
+        )
+
+    def test_child_processes_value_is_not_a_test_path(self):
+        return self.check_modified_tests(
+            ['--child-processes', '4'],
+            changed_files=['LayoutTests/fast/forms/select.html'],
+            expected_tests=['LayoutTests/fast/forms/select.html'],
+        )
+
+    def test_no_additional_arguments_keeps_every_modified_test(self):
+        return self.check_modified_tests(
+            None,
+            changed_files=[f'LayoutTests/{self.WPT}/dom/a.html', 'LayoutTests/fast/forms/select.html'],
+            expected_tests=[f'LayoutTests/{self.WPT}/dom/a.html', 'LayoutTests/fast/forms/select.html'],
+        )
+
+    def test_only_tests_the_queue_does_not_run_skips_stress_mode(self):
+        # ios-cmake-wk2 still runs its other tests, but there is nothing for stress mode to stress.
+        return self.check_modified_tests(
+            ['--child-processes=5', '--exclude-tests', self.WPT],
+            changed_files=[f'LayoutTests/{self.WPT}/dom/a.html'],
+            expected_tests=[],
+            expectation_changes=[f'{self.WPT}/dom/c.html'],
+        )
+
+    def test_tests_the_queue_does_not_run_do_not_count_toward_the_limit(self):
+        excluded = [f'LayoutTests/{self.WPT}/dom/{index}.html' for index in range(FindModifiedLayoutTests.MAX_MODIFIED_TESTS + 20)]
+        return self.check_modified_tests(
+            ['--exclude-tests', self.WPT],
+            changed_files=excluded + ['LayoutTests/fast/forms/select.html'],
+            expected_tests=['LayoutTests/fast/forms/select.html'],
+        )
 
     @expectedFailure
     def test_ignore_certain_directories(self):
