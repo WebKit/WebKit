@@ -31,6 +31,7 @@
 #import <WebCore/PixelBufferConverterCV.h>
 #import <WebCore/PlanarImageConverterCV.h>
 #import <WebCore/VideoFrameCV.h>
+#import <cmath>
 #import <pal/spi/cf/CoreVideoSPI.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/Vector.h>
@@ -140,7 +141,7 @@ static SourceFrame asSource(const DestinationFrame& frame)
     return { frame.subsampling, frame.isFullRange, PlanarImageConverter::asSource(frame.y), PlanarImageConverter::asSource(frame.u), PlanarImageConverter::asSource(frame.v), alpha };
 }
 
-static void fillPlane(const DestinationPlane& plane, unsigned seed)
+static void fillPlaneWithPattern(const DestinationPlane& plane, unsigned seed)
 {
     unsigned levels = 1u << plane.format.bitDepth;
     for (size_t y = 0; y < plane.height; ++y) {
@@ -151,11 +152,11 @@ static void fillPlane(const DestinationPlane& plane, unsigned seed)
 
 static void fillFrame(const DestinationFrame& frame)
 {
-    fillPlane(frame.y, 0);
-    fillPlane(frame.u, 1);
-    fillPlane(frame.v, 2);
+    fillPlaneWithPattern(frame.y, 0);
+    fillPlaneWithPattern(frame.u, 1);
+    fillPlaneWithPattern(frame.v, 2);
     if (frame.alpha)
-        fillPlane(*frame.alpha, 3);
+        fillPlaneWithPattern(*frame.alpha, 3);
 }
 
 static void expectEqualPlanes(const SourcePlane& expected, const SourcePlane& actual, const char* name)
@@ -454,7 +455,7 @@ TEST(PlanarImageConverterCV, CopyFrameDownsamplesChroma)
     RetainPtr pixelBuffer = createPixelBuffer(kCVPixelFormatType_422YpCbCr10BiPlanarVideoRange, width, height);
     FrameStorage sourceStorage;
     auto source = allocateFrame(sourceStorage, ChromaSubsampling::Horizontal, tenBitLSB, false, { }, width, height);
-    fillPlane(source.y, 0);
+    fillPlaneWithPattern(source.y, 0);
     for (size_t y = 0; y < source.u.height; ++y) {
         for (size_t x = 0; x < source.u.width; ++x) {
             setSampleAt(source.u, x, y, 100 + 20 * y + 4 * x);
@@ -489,7 +490,7 @@ TEST(PlanarImageConverterCV, CopyFrameReadsAlphaOverride)
 
     Vector<uint8_t> overrideStorage;
     auto alphaOverride = allocatePlane(overrideStorage, testWidth, testHeight, tenBitLSB);
-    fillPlane(alphaOverride, 9);
+    fillPlaneWithPattern(alphaOverride, 9);
 
     FrameStorage resultStorage;
     auto result = allocateFrame(resultStorage, ChromaSubsampling::HorizontalAndVertical, tenBitLSB, false, tenBitLSB);
@@ -527,8 +528,27 @@ TEST(PlanarImageConverterCV, CopyColorPlanes)
     expectEqualPlanes(PlanarImageConverter::asSource(source.u), PlanarImageConverter::asSource(result.u), "u");
     expectEqualPlanes(PlanarImageConverter::asSource(source.v), PlanarImageConverter::asSource(result.v), "v");
 
-    RetainPtr subsampled422 = createPixelBuffer(kCVPixelFormatType_422YpCbCr8BiPlanarVideoRange);
-    EXPECT_FALSE(copyColorPlanes(fullRange.get(), subsampled422.get()));
+    RetainPtr subsampled422 = createPixelBuffer(kCVPixelFormatType_422YpCbCr10BiPlanarVideoRange);
+    ASSERT_TRUE(copyColorPlanes(colorOnly, subsampled422));
+    {
+        ReadOnlyYUVPixelBufferPlanes locked420Planes { colorOnly };
+        ReadOnlyYUVPixelBufferPlanes locked422Planes { subsampled422 };
+        ASSERT_TRUE(locked420Planes);
+        ASSERT_TRUE(locked422Planes);
+        Borrow planes420 = locked420Planes;
+        Borrow planes422 = locked422Planes;
+        expectEqualPlanes(planes420->y(), planes422->y(), "y");
+        ASSERT_EQ(planes422->uv().height, testHeight);
+        for (size_t y = 0; y < testHeight; ++y) {
+            for (size_t x = 0; x < planes422->uv().width; ++x) {
+                for (size_t channel = 0; channel < 2; ++channel)
+                    EXPECT_EQ(sampleAt(planes422->uv(), x, y, channel), sampleAt(planes420->uv(), x, y / 2, channel)) << "chroma at " << x << "," << y;
+            }
+        }
+    }
+
+    RetainPtr subsampled420 = createPixelBuffer(kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange);
+    EXPECT_FALSE(copyColorPlanes(subsampled422, subsampled420));
 }
 
 TEST(PlanarImageConverterCV, CopyLumaToAlpha)
@@ -710,12 +730,8 @@ TEST(PixelBufferConverterCV, ConvertToNearestCVPixelFormat)
         Borrow planes = lockedPlanes;
         EXPECT_EQ(sampleAt(planes->y(), 0, 0), 64 << 6) << "pixel format " << format;
         EXPECT_EQ(sampleAt(planes->y(), 1, 0), 940 << 6) << "pixel format " << format;
-        // VideoToolbox, which changes the subsampling, shifts full-range chroma (rdar://193766181).
-        auto destinationDescription = pixelFormatDescription(destinationFormat);
-        ASSERT_TRUE(destinationDescription) << "pixel format " << format;
-        int chromaTolerance = destinationDescription->subsampling == description->subsampling ? 0 : 1;
-        EXPECT_NEAR(sampleAt(planes->uv(), 0, 0, 0) >> 6, 512, chromaTolerance) << "pixel format " << format;
-        EXPECT_NEAR(sampleAt(planes->uv(), 0, 0, 1) >> 6, 512, chromaTolerance) << "pixel format " << format;
+        EXPECT_EQ(sampleAt(planes->uv(), 0, 0, 0), 512 << 6) << "pixel format " << format;
+        EXPECT_EQ(sampleAt(planes->uv(), 0, 0, 1), 512 << 6) << "pixel format " << format;
     }
 }
 
@@ -729,7 +745,7 @@ TEST(PlanarImageConverterCV, CopyBiPlanarFrame)
     Vector<uint8_t> yStorage;
     Vector<uint8_t> uvStorage;
     DestinationBiPlanarFrame source { subsampling, true, allocatePlane(yStorage, testWidth, testHeight, eightBit), allocatePlane(uvStorage, uvWidth, uvHeight, eightBit, 2) };
-    fillPlane(source.y, 0);
+    fillPlaneWithPattern(source.y, 0);
     for (size_t y = 0; y < uvHeight; ++y) {
         auto row = source.uv.row(y);
         for (size_t index = 0; index < row.size(); ++index)
@@ -917,6 +933,138 @@ TEST(PixelBufferConverterCV, ConvertRegisteredFormatToNearestCVPixelFormat)
             ASSERT_EQ(sampleAt(planes->uv(), x, y, 1) >> 6, 516) << "Cr at " << x << "," << y;
         }
     }
+}
+
+// Every 8-bit chroma level, converted to 10-bit video range as ITU-T H.273 specifies, with each 4:2:0 chroma row repeated.
+TEST(PixelBufferConverterCV, ConvertFullRangeChromaToVideoRange)
+{
+    constexpr size_t width = 512;
+    constexpr size_t height = 5;
+    auto cbAt = [](size_t x, size_t y) {
+        return static_cast<uint16_t>((x + 37 * y) % 256);
+    };
+    auto crAt = [](size_t x, size_t y) {
+        return static_cast<uint16_t>(255 - (x + 91 * y) % 256);
+    };
+    auto expectedChroma = [](uint16_t value) {
+        return static_cast<uint16_t>(std::lround(4 * (224 * ((value - 128.0) / 255) + 128)) << 6);
+    };
+
+    RetainPtr source = createPixelBuffer(pixelFormatWK420YpCbCr8FullRange8ATriPlanar, width, height);
+    ASSERT_TRUE(source);
+    FrameStorage storage;
+    auto frame = allocateFrame(storage, ChromaSubsampling::HorizontalAndVertical, eightBit, true, eightBit, width, height);
+    for (size_t y = 0; y < frame.u.height; ++y) {
+        for (size_t x = 0; x < frame.u.width; ++x) {
+            setSampleAt(frame.u, x, y, cbAt(x, y));
+            setSampleAt(frame.v, x, y, crAt(x, y));
+        }
+    }
+    ASSERT_TRUE(copyFrame(asSource(frame), source));
+
+    auto destinationFormat = PixelBufferConverter::nearestCVPixelFormat(pixelFormatWK420YpCbCr8FullRange8ATriPlanar);
+    EXPECT_EQ(destinationFormat, kCVPixelFormatType_422YpCbCr10VideoRange_16A_TriPlanar);
+    for (auto useIOSurface : { PixelBufferConverter::UseIOSurface::No, PixelBufferConverter::UseIOSurface::Yes }) {
+        RetainPtr converted = PixelBufferConverter { useIOSurface }.convert(source, destinationFormat);
+        ASSERT_TRUE(converted);
+        EXPECT_EQ(CVPixelBufferGetPixelFormatType(converted), destinationFormat);
+
+        ReadOnlyYUVPixelBufferPlanes lockedPlanes { converted };
+        ASSERT_TRUE(lockedPlanes);
+        Borrow planes = lockedPlanes;
+        ASSERT_EQ(planes->uv().width, width / 2);
+        ASSERT_EQ(planes->uv().height, height);
+        for (size_t y = 0; y < height; ++y) {
+            for (size_t x = 0; x < width / 2; ++x) {
+                ASSERT_EQ(sampleAt(planes->uv(), x, y, 0), expectedChroma(cbAt(x, y / 2))) << "Cb at " << x << "," << y << " IOSurface " << (useIOSurface == PixelBufferConverter::UseIOSurface::Yes);
+                ASSERT_EQ(sampleAt(planes->uv(), x, y, 1), expectedChroma(crAt(x, y / 2))) << "Cr at " << x << "," << y << " IOSurface " << (useIOSurface == PixelBufferConverter::UseIOSurface::Yes);
+            }
+        }
+    }
+}
+
+// A source without alpha takes the same single pass, and its added alpha plane is filled opaque only when asked.
+TEST(PixelBufferConverterCV, ConvertSourceWithoutAlpha)
+{
+    using FillAddedAlpha = PixelBufferConverter::FillAddedAlpha;
+    using UseIOSurface = PixelBufferConverter::UseIOSurface;
+    using UsePixelBufferPool = PixelBufferConverter::UsePixelBufferPool;
+
+    constexpr size_t width = 2048;
+    constexpr size_t height = 3;
+    auto cbAt = [](size_t x, size_t y) {
+        return static_cast<uint16_t>((x + 37 * y) % 1024);
+    };
+    auto crAt = [](size_t x, size_t y) {
+        return static_cast<uint16_t>(1023 - (x + 91 * y) % 1024);
+    };
+    auto expectedChroma = [](uint16_t value) {
+        return static_cast<uint16_t>(std::lround(4 * (224 * ((value - 512.0) / 1023) + 128)) << 6);
+    };
+
+    RetainPtr source = createPixelBuffer(kCVPixelFormatType_420YpCbCr10BiPlanarFullRange, width, height);
+    ASSERT_TRUE(source);
+    FrameStorage storage;
+    auto frame = allocateFrame(storage, ChromaSubsampling::HorizontalAndVertical, tenBitLSB, true, { }, width, height);
+    for (size_t y = 0; y < frame.u.height; ++y) {
+        for (size_t x = 0; x < frame.u.width; ++x) {
+            setSampleAt(frame.u, x, y, cbAt(x, y));
+            setSampleAt(frame.v, x, y, crAt(x, y));
+        }
+    }
+    ASSERT_TRUE(copyFrame(asSource(frame), source));
+
+    constexpr OSType destinationFormat = kCVPixelFormatType_422YpCbCr10VideoRange_16A_TriPlanar;
+    for (auto fillAddedAlpha : { FillAddedAlpha::No, FillAddedAlpha::Yes }) {
+        for (auto useIOSurface : { UseIOSurface::No, UseIOSurface::Yes }) {
+            RetainPtr converted = PixelBufferConverter { useIOSurface, UsePixelBufferPool::Yes, fillAddedAlpha }.convert(source, destinationFormat);
+            ASSERT_TRUE(converted);
+            EXPECT_EQ(CVPixelBufferGetPixelFormatType(converted), destinationFormat);
+            bool isTaggedOpaque = CVBufferGetAttachment(converted, kCVImageBufferAlphaChannelIsOpaque, nullptr) == kCFBooleanTrue;
+            EXPECT_EQ(isTaggedOpaque, fillAddedAlpha == FillAddedAlpha::Yes);
+
+            ReadOnlyYUVPixelBufferPlanes lockedPlanes { converted };
+            ASSERT_TRUE(lockedPlanes);
+            Borrow planes = lockedPlanes;
+            ASSERT_EQ(planes->uv().height, height);
+            for (size_t y = 0; y < height; ++y) {
+                for (size_t x = 0; x < width / 2; ++x) {
+                    ASSERT_EQ(sampleAt(planes->uv(), x, y, 0), expectedChroma(cbAt(x, y / 2))) << "Cb at " << x << "," << y;
+                    ASSERT_EQ(sampleAt(planes->uv(), x, y, 1), expectedChroma(crAt(x, y / 2))) << "Cr at " << x << "," << y;
+                }
+            }
+            if (fillAddedAlpha == FillAddedAlpha::No)
+                continue;
+            for (size_t y = 0; y < height; ++y) {
+                for (size_t x = 0; x < width; ++x)
+                    ASSERT_EQ(sampleAt(*planes->alpha(), x, y), 0xFFFF) << "alpha at " << x << "," << y;
+            }
+        }
+    }
+}
+
+TEST(PlanarImageConverterCV, FillAlphaPlaneOpaque)
+{
+    for (auto [format, opaque] : { std::pair<OSType, uint16_t> { kCVPixelFormatType_420YpCbCr8VideoRange_8A_TriPlanar, 0xFF }, std::pair<OSType, uint16_t> { pixelFormatWK420YpCbCr10FullRange16ATriPlanar, 0xFFC0 } }) {
+        RetainPtr pixelBuffer = createPixelBuffer(format);
+        ASSERT_TRUE(pixelBuffer);
+        CVBufferSetAttachment(pixelBuffer, kCVImageBufferAlphaChannelModeKey, kCVImageBufferAlphaChannelMode_StraightAlpha, kCVAttachmentMode_ShouldPropagate);
+        ASSERT_TRUE(fillAlphaPlaneOpaque(pixelBuffer)) << "pixel format " << format;
+        EXPECT_EQ(CVBufferGetAttachment(pixelBuffer, kCVImageBufferAlphaChannelIsOpaque, nullptr), kCFBooleanTrue) << "pixel format " << format;
+        EXPECT_FALSE(CVBufferGetAttachment(pixelBuffer, kCVImageBufferAlphaChannelModeKey, nullptr)) << "pixel format " << format;
+
+        ReadOnlyYUVPixelBufferPlanes lockedPlanes { pixelBuffer };
+        ASSERT_TRUE(lockedPlanes);
+        Borrow planes = lockedPlanes;
+        ASSERT_TRUE(planes->alpha());
+        for (size_t y = 0; y < testHeight; ++y) {
+            for (size_t x = 0; x < testWidth; ++x)
+                ASSERT_EQ(sampleAt(*planes->alpha(), x, y), opaque) << "pixel format " << format << " at " << x << "," << y;
+        }
+    }
+
+    RetainPtr withoutAlpha = createPixelBuffer(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange);
+    EXPECT_FALSE(fillAlphaPlaneOpaque(withoutAlpha));
 }
 
 TEST(PixelBufferConverterCV, UseIOSurface)

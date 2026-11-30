@@ -271,12 +271,101 @@ static bool haveSameRepresentation(SampleFormat a, SampleFormat b)
     return a == b || (a.isMSBAligned && b.isMSBAligned);
 }
 
-static bool copyPlaneWithCopy(const SourcePlane& source, const DestinationPlane& destination, RangeConversion conversion)
+// ITU-T H.273 full to video range scaling of a sample with the given number of levels, to a 10-bit sample.
+static constexpr int fullToTenBitVideoRange(int value, int levels, Component component)
 {
-    if (conversion != RangeConversion::None || !haveSameRepresentation(source.format, destination.format))
-        return false;
-    copyRows(source, destination);
+    int maximum = levels - 1;
+    int center = levels / 2;
+    if (component == Component::Chroma) {
+        int scaled = (value - center) * 896;
+        return 512 + (scaled >= 0 ? (scaled + maximum / 2) / maximum : (scaled - maximum / 2) / maximum);
+    }
+    return 64 + (value * 876 + maximum / 2) / maximum;
+}
+
+// fullToTenBitVideoRange() as (value * multiplier + addend) >> shift. The static_asserts check every value.
+struct FullToVideoScaling {
+    uint32_t multiplier;
+    uint32_t addend;
+    unsigned shift;
+};
+
+static constexpr bool matchesFullToTenBitVideoRange(FullToVideoScaling scaling, int levels, Component component)
+{
+    for (int value = 0; value < levels; ++value) {
+        if (static_cast<int>((value * scaling.multiplier + scaling.addend) >> scaling.shift) != fullToTenBitVideoRange(value, levels, component))
+            return false;
+    }
     return true;
+}
+
+static constexpr FullToVideoScaling eightBitLumaScaling { 14071, 264166, 12 };
+static constexpr FullToVideoScaling eightBitChromaScaling { 28785, 513892, 13 };
+static constexpr FullToVideoScaling tenBitLumaScaling { 56119, 4226926, 16 };
+static constexpr FullToVideoScaling tenBitChromaScaling { 7175, 524799, 13 };
+static_assert(matchesFullToTenBitVideoRange(eightBitLumaScaling, 256, Component::Luma));
+static_assert(matchesFullToTenBitVideoRange(eightBitChromaScaling, 256, Component::Chroma));
+static_assert(matchesFullToTenBitVideoRange(tenBitLumaScaling, 1024, Component::Luma));
+static_assert(matchesFullToTenBitVideoRange(tenBitChromaScaling, 1024, Component::Chroma));
+
+// sourceShift drops the unused low bits of MSB aligned samples; LSB samples above 1023 are read as 1023.
+template<typename SourceSample, unsigned sourceShift, FullToVideoScaling scaling>
+static void scaleRowsToTenBitVideoRange(const SourcePlane& source, const DestinationPlane& destination)
+{
+    size_t samples = source.width * source.channels;
+    for (size_t row = 0; row < source.height; ++row) {
+        auto sourceRow = spanReinterpretCast<const SourceSample>(source.row(row)).first(samples);
+        auto destinationRow = spanReinterpretCast<uint16_t>(destination.row(row)).first(samples);
+        for (size_t x = 0; x < samples; ++x) {
+            uint32_t value = std::min<uint32_t>(sourceRow[x] >> sourceShift, 1023);
+            destinationRow[x] = static_cast<uint16_t>(((value * scaling.multiplier + scaling.addend) >> scaling.shift) << 6);
+        }
+    }
+}
+
+template<typename SourceSample, unsigned sourceShift, FullToVideoScaling luma, FullToVideoScaling chroma>
+static void scaleToTenBitVideoRange(const SourcePlane& source, const DestinationPlane& destination, Component component)
+{
+    if (component == Component::Chroma)
+        scaleRowsToTenBitVideoRange<SourceSample, sourceShift, chroma>(source, destination);
+    else
+        scaleRowsToTenBitVideoRange<SourceSample, sourceShift, luma>(source, destination);
+}
+
+static bool convertFullToVideoRange(const SourcePlane& source, const DestinationPlane& destination, Component component)
+{
+    if (destination.format != tenBitMSB)
+        return false;
+    if (source.format == eightBit) {
+        scaleToTenBitVideoRange<uint8_t, 0, eightBitLumaScaling, eightBitChromaScaling>(source, destination, component);
+        return true;
+    }
+    if (source.format == tenBitMSB) {
+        scaleToTenBitVideoRange<uint16_t, 6, tenBitLumaScaling, tenBitChromaScaling>(source, destination, component);
+        return true;
+    }
+    if (source.format == tenBitLSB) {
+        scaleToTenBitVideoRange<uint16_t, 0, tenBitLumaScaling, tenBitChromaScaling>(source, destination, component);
+        return true;
+    }
+    return false;
+}
+
+static bool copyPlaneWithCopy(const SourcePlane& source, const DestinationPlane& destination, RangeConversion conversion, Component component)
+{
+    switch (conversion) {
+    case RangeConversion::None:
+        if (!haveSameRepresentation(source.format, destination.format))
+            return false;
+        copyRows(source, destination);
+        return true;
+    case RangeConversion::FullToVideo:
+        return convertFullToVideoRange(source, destination, component);
+    case RangeConversion::VideoToFull:
+        return false;
+    }
+    ASSERT_NOT_REACHED();
+    return false;
 }
 
 #if USE(ACCELERATE)
@@ -285,31 +374,7 @@ using EightBitLookupTable = std::array<uint16_t, 256>;
 using SixteenBitLookupTable = Vector<uint16_t>;
 static constexpr size_t sixteenBitLookupTableSize = 65536;
 
-// ITU-T H.273 full to video range scaling, to MSB aligned 10-bit samples.
-template<size_t levels>
-static constexpr std::array<uint16_t, levels> fullToTenBitVideoRangeTable(Component component)
-{
-    std::array<uint16_t, levels> table { };
-    constexpr int maximum = levels - 1;
-    constexpr int center = levels / 2;
-    for (int value = 0; value < static_cast<int>(levels); ++value) {
-        int mapped;
-        if (component == Component::Chroma) {
-            int scaled = (value - center) * 896;
-            mapped = 512 + (scaled >= 0 ? (scaled + maximum / 2) / maximum : (scaled - maximum / 2) / maximum);
-        } else
-            mapped = 64 + (value * 876 + maximum / 2) / maximum;
-        table[value] = static_cast<uint16_t>(std::clamp(mapped, 0, 1023) << 6);
-    }
-    return table;
-}
-
-static constexpr auto eightBitFullToTenBitVideoLuma = fullToTenBitVideoRangeTable<256>(Component::Luma);
-static constexpr auto eightBitFullToTenBitVideoChroma = fullToTenBitVideoRangeTable<256>(Component::Chroma);
-static constexpr auto tenBitFullToTenBitVideoLuma = fullToTenBitVideoRangeTable<1024>(Component::Luma);
-static constexpr auto tenBitFullToTenBitVideoChroma = fullToTenBitVideoRangeTable<1024>(Component::Chroma);
-
-// The inverse of fullToTenBitVideoRangeTable<256>, for MSB aligned 10-bit samples.
+// The inverse of fullToTenBitVideoRange() for 8-bit samples, from MSB aligned 10-bit samples.
 static uint8_t narrowTenBitVideoRangeSample(uint16_t sample, Component component)
 {
     int value = sample >> 6;
@@ -341,10 +406,6 @@ enum class SixteenBitTable : uint8_t {
     MSBToTwelveBitLSB,
     TenBitLSBToEightBit,
     TwelveBitLSBToEightBit,
-    FullToVideoLuma,
-    FullToVideoChroma,
-    TenBitLSBFullToVideoLuma,
-    TenBitLSBFullToVideoChroma,
     VideoToFullLuma,
     VideoToFullChroma,
 };
@@ -370,14 +431,6 @@ static uint16_t sixteenBitTableEntry(SixteenBitTable table, uint16_t value)
         return std::min<uint16_t>(value >> 2, 255);
     case SixteenBitTable::TwelveBitLSBToEightBit:
         return std::min<uint16_t>(value >> 4, 255);
-    case SixteenBitTable::FullToVideoLuma:
-        return tenBitFullToTenBitVideoLuma[value >> 6];
-    case SixteenBitTable::FullToVideoChroma:
-        return tenBitFullToTenBitVideoChroma[value >> 6];
-    case SixteenBitTable::TenBitLSBFullToVideoLuma:
-        return tenBitFullToTenBitVideoLuma[std::min<uint16_t>(value, 1023)];
-    case SixteenBitTable::TenBitLSBFullToVideoChroma:
-        return tenBitFullToTenBitVideoChroma[std::min<uint16_t>(value, 1023)];
     case SixteenBitTable::VideoToFullLuma:
         return narrowTenBitVideoRangeSample(value, Component::Luma);
     case SixteenBitTable::VideoToFullChroma:
@@ -491,14 +544,6 @@ static bool copyPlaneWithPlatformFrameworks(const SourcePlane& source, const Des
         }
         return false;
     case RangeConversion::FullToVideo:
-        if (to != tenBitMSB)
-            return false;
-        if (from == eightBit)
-            return lookUp(source, destination, component == Component::Chroma ? eightBitFullToTenBitVideoChroma : eightBitFullToTenBitVideoLuma);
-        if (from == tenBitMSB)
-            return lookUp(source, destination, sixteenBitLookupTable<SixteenBitTable::FullToVideoLuma, SixteenBitTable::FullToVideoChroma>(component));
-        if (from == tenBitLSB)
-            return lookUp(source, destination, sixteenBitLookupTable<SixteenBitTable::TenBitLSBFullToVideoLuma, SixteenBitTable::TenBitLSBFullToVideoChroma>(component));
         return false;
     case RangeConversion::VideoToFull:
         if (from != tenBitMSB || to != eightBit)
@@ -768,7 +813,7 @@ bool copyPlane(const SourcePlane& source, const DestinationPlane& destination, R
     AlignedSource alignedSource { source };
     AlignedDestination alignedDestination { destination };
     auto copy = [&] {
-        return copyPlaneWithCopy(alignedSource.plane(), alignedDestination.plane(), conversion);
+        return copyPlaneWithCopy(alignedSource.plane(), alignedDestination.plane(), conversion, component);
     };
     auto preferredBackend = isSixteenBitShift(source.format, destination.format, conversion) ? PreferredBackend::LibYUV : PreferredBackend::PlatformFrameworks;
     bool succeeded = perform([&] { return copyPlaneWithPlatformFrameworks(alignedSource.plane(), alignedDestination.plane(), conversion, component); },
@@ -787,7 +832,7 @@ bool interleave(const SourcePlane& u, const SourcePlane& v, const DestinationPla
     if (!haveSameSize(u, v) || u.format != v.format || u.channels != 1 || uv.channels != 2 || u.width != uv.width || u.height != uv.height)
         return false;
 
-    // Cb and Cr share a table, so the interleaved samples are converted in one pass.
+    // Cb and Cr share a conversion, so the interleaved samples are converted in one pass.
     if (conversion == RangeConversion::FullToVideo && (u.format == eightBit || u.format == tenBitLSB) && uv.format == tenBitMSB) {
         Vector<uint16_t> storage;
         auto scratch = packedPlane(storage, uv.width, uv.height, u.format, 2);
@@ -841,6 +886,53 @@ bool downsample(const SourcePlane& source, const DestinationPlane& destination)
         return false;
     alignedDestination.commit();
     return true;
+}
+
+// Every other row of plane, from firstRow.
+static std::optional<DestinationPlane> alternateRows(const DestinationPlane& plane, size_t firstRow, size_t height)
+{
+    return makePlane(plane.rows, firstRow * plane.stride, 2 * plane.stride, plane.width, height, plane.format, plane.channels);
+}
+
+bool upsampleVertically(const SourcePlane& source, const DestinationPlane& destination, RangeConversion conversion, Component component)
+{
+    if (source.width != destination.width || source.channels != destination.channels || (destination.height + 1) / 2 != source.height)
+        return false;
+
+    size_t oddRowCount = destination.height / 2;
+    if (conversion == RangeConversion::None && haveSameRepresentation(source.format, destination.format)) {
+        auto evenRows = alternateRows(destination, 0, source.height);
+        if (!evenRows || !copyPlane(source, *evenRows))
+            return false;
+        if (!oddRowCount)
+            return true;
+        auto oddRows = alternateRows(destination, 1, oddRowCount);
+        auto sourceRows = subplane(source, 0, 0, source.width, oddRowCount);
+        return oddRows && sourceRows && copyPlane(*sourceRows, *oddRows);
+    }
+
+    for (size_t row = 0; row < source.height; ++row) {
+        auto sourceRow = subplane(source, 0, row, source.width, 1);
+        auto evenRow = subplane(destination, 0, 2 * row, destination.width, 1);
+        if (!sourceRow || !evenRow || !copyPlane(*sourceRow, *evenRow, conversion, component))
+            return false;
+        if (2 * row + 1 < destination.height)
+            memcpySpan(destination.row(2 * row + 1), destination.row(2 * row));
+    }
+    return true;
+}
+
+void fillPlane(const DestinationPlane& plane, uint16_t sample)
+{
+    if (plane.format.sampleSize() == 1) {
+        for (size_t row = 0; row < plane.height; ++row)
+            memsetSpan(plane.row(row), static_cast<uint8_t>(sample));
+        return;
+    }
+    AlignedDestination alignedPlane { plane };
+    for (size_t row = 0; row < plane.height; ++row)
+        std::ranges::fill(spanReinterpretCast<uint16_t>(alignedPlane.plane().row(row)), sample);
+    alignedPlane.commit();
 }
 
 bool copyPlaneToChannel(const SourcePlane& source, const DestinationPlane& destination, uint8_t channel)
