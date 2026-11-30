@@ -29,6 +29,7 @@
 #include <unicode/utypes.h>
 #include <wtf/Forward.h>
 #include <wtf/RetainPtr.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/Vector.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/ConversionMode.h>
@@ -50,8 +51,12 @@ class AdaptiveStringSearcherTables;
 template<typename T> class ValueOrReference;
 
 // StringView is a non-owning reference to a string, similar to the proposed std::string_view.
+// SWIFT_SAFE because Swift 6.5 can't tell what the untyped m_characters points at, so it would treat every StringView
+// as unsafe. SWIFT_VIEW keeps a StringView from outliving its characters, except through a StringView& parameter,
+// whose lifetime Swift doesn't check. Members that hand out the characters without that protection, or read them
+// without checking is8Bit(), are SWIFT_UNSAFE.
 
-class WTF_VIEW_TYPE StringView final {
+class WTF_VIEW_TYPE SWIFT_VIEW SWIFT_SAFE StringView final {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(StringView);
 public:
     StringView();
@@ -61,6 +66,13 @@ public:
     StringView(const StringView&);
     NODELETE StringView& operator=(StringView&&);
     StringView& operator=(const StringView&);
+#else
+    // FIXME: (rdar://193741772) Swift counts a class that declares a copy constructor as owning what it points at, and
+    // takes a method that returns a class that doesn't, from one that does, for an unsafe projection: Swift 6.3 and 6.4
+    // drop it and Swift 6.5 requires unsafe, despite SWIFT_VIEW and LIFETIME_BOUND. Declaring the copy operations,
+    // though StringView owns nothing, keeps methods such as URL::path() safe.
+    StringView(const StringView&) = default;
+    StringView& operator=(const StringView&) = default;
 #endif
 
     StringView(const AtomString& string LIFETIME_BOUND);
@@ -72,10 +84,10 @@ public:
     StringView(std::span<const char16_t> span LIFETIME_BOUND);
     StringView(std::span<const char> span LIFETIME_BOUND); // FIXME: Consider dropping this overload. Callers should pass Latin1Character/char16_t instead.
     StringView(const void* string LIFETIME_BOUND, unsigned length, bool is8bit);
-    StringView(ASCIILiteral);
+    StringView(ASCIILiteral literal LIFETIME_BOUND_FOR_SWIFT_BEFORE_6_5) LIFETIME_FOR_SWIFT_6_5(immortal);
     StringView(const ASCIICString& string LIFETIME_BOUND);
 
-    ALWAYS_INLINE static StringView fromLatin1(const char* characters) { return StringView { characters }; }
+    ALWAYS_INLINE static StringView fromLatin1(const char* characters LIFETIME_BOUND) { return StringView { characters }; }
 
     unsigned length() const;
     bool isEmpty() const;
@@ -102,8 +114,9 @@ public:
     unsigned sizeInBytes() const;
 
     const void* rawCharacters() const LIFETIME_BOUND { return m_characters; }
-    std::span<const Latin1Character> span8() const LIFETIME_BOUND;
-    std::span<const char16_t> span16() const LIFETIME_BOUND;
+    // SWIFT_UNSAFE because these check is8Bit() only when security assertions are enabled.
+    SWIFT_UNSAFE std::span<const Latin1Character> span8() const LIFETIME_BOUND;
+    SWIFT_UNSAFE std::span<const char16_t> span16() const LIFETIME_BOUND;
     std::span<const char16_t> unsafeSpan16() const { return span16(); }
     template<typename CharacterType> std::span<const CharacterType> span() const LIFETIME_BOUND;
 
@@ -112,20 +125,21 @@ public:
     bool containsOnlyASCII() const;
 
     String toString() const;
-    String toStringWithoutCopying() const;
+    // SWIFT_UNSAFE because what the WithoutCopying functions return doesn't keep the characters alive.
+    SWIFT_UNSAFE String toStringWithoutCopying() const;
     AtomString toAtomString() const;
     AtomString toExistingAtomString() const;
 
 #if USE(CF)
     // These functions convert null strings to empty strings.
     WTF_EXPORT_PRIVATE RetainPtr<CFStringRef> createCFString() const;
-    WTF_EXPORT_PRIVATE RetainPtr<CFStringRef> createCFStringWithoutCopying() const;
+    WTF_EXPORT_PRIVATE SWIFT_UNSAFE RetainPtr<CFStringRef> createCFStringWithoutCopying() const;
 #endif
 
 #ifdef __OBJC__
     // These functions convert null strings to empty strings.
     WTF_EXPORT_PRIVATE RetainPtr<NSString> createNSString() const;
-    WTF_EXPORT_PRIVATE RetainPtr<NSString> createNSStringWithoutCopying() const;
+    WTF_EXPORT_PRIVATE SWIFT_UNSAFE RetainPtr<NSString> createNSStringWithoutCopying() const;
 #endif
 
     WTF_EXPORT_PRIVATE ASCIICString ascii() const;
@@ -145,11 +159,11 @@ public:
     WTF_EXPORT_PRIVATE void getCharactersWithASCIICase(CaseConvertType, std::span<Latin1Character>) const;
     WTF_EXPORT_PRIVATE void getCharactersWithASCIICase(CaseConvertType, std::span<char16_t>) const;
 
-    StringView substring(unsigned start, unsigned length = std::numeric_limits<unsigned>::max()) const;
-    StringView left(unsigned length) const { return substring(0, length); }
-    StringView right(unsigned length) const { return substring(this->length() - length, length); }
+    StringView substring(unsigned start, unsigned length = std::numeric_limits<unsigned>::max()) const LIFETIME_BOUND_FOR_SWIFT_BEFORE_6_5 LIFETIME_FOR_SWIFT_6_5(copy self);
+    StringView left(unsigned length) const LIFETIME_BOUND_FOR_SWIFT_BEFORE_6_5 LIFETIME_FOR_SWIFT_6_5(copy self) { return substring(0, length); }
+    StringView right(unsigned length) const LIFETIME_BOUND_FOR_SWIFT_BEFORE_6_5 LIFETIME_FOR_SWIFT_6_5(copy self) { return substring(this->length() - length, length); }
 
-    StringView trim(CodeUnitMatchFunction) const;
+    StringView trim(CodeUnitMatchFunction) const LIFETIME_BOUND_FOR_SWIFT_BEFORE_6_5 LIFETIME_FOR_SWIFT_6_5(copy self);
 
     class SplitResult;
     SplitResult split(char16_t) const;
@@ -216,7 +230,7 @@ public:
 
 private:
     // Clients should use StringView(ASCIILiteral) or StringView::fromLatin1() instead.
-    explicit StringView(const char*);
+    explicit StringView(const char* characters LIFETIME_BOUND);
 
     friend bool equal(StringView, StringView);
     friend bool equal(StringView, StringView, unsigned length);
@@ -258,6 +272,10 @@ private:
 #endif
 };
 
+#if !CHECK_STRINGVIEW_LIFETIME
+static_assert(std::is_trivially_copyable_v<StringView>);
+#endif
+
 template<typename CharacterType, size_t inlineCapacity> void append(Vector<CharacterType, inlineCapacity>&, StringView);
 
 bool equal(StringView, StringView);
@@ -287,8 +305,8 @@ WTF_EXPORT_PRIVATE String normalizedNFC(const String&);
 
 WTF_EXPORT_PRIVATE Vector<uint8_t> utf8Bytes(StringView);
 
-inline StringView nullStringView() { return { }; }
-inline StringView emptyStringView() { return ""_span; }
+LIFETIME_FOR_SWIFT_6_5(immortal) inline StringView nullStringView() { return { }; }
+LIFETIME_FOR_SWIFT_6_5(immortal) inline StringView emptyStringView() { return ""_span; }
 
 NODELETE WTF_EXPORT_PRIVATE std::strong_ordering codePointCompare(StringView, StringView);
 NODELETE inline bool codePointCompareLessThan(StringView a, StringView b)
@@ -940,7 +958,7 @@ public:
     using pointer = value_type*;
     using reference = value_type&;
 
-    NODELETE StringView operator*() const;
+    NODELETE StringView operator*() const LIFETIME_BOUND_FOR_SWIFT;
 
     NODELETE WTF_EXPORT_PRIVATE Iterator& operator++();
 
@@ -973,7 +991,7 @@ public:
     Iterator& operator=(const Iterator&) = delete;
     Iterator& operator=(Iterator&&) = delete;
 
-    NODELETE WTF_EXPORT_PRIVATE StringView operator*() const;
+    NODELETE WTF_EXPORT_PRIVATE StringView operator*() const LIFETIME_BOUND_FOR_SWIFT;
     WTF_EXPORT_PRIVATE Iterator& operator++();
 
     NODELETE WTF_EXPORT_PRIVATE bool operator==(const Iterator&) const;

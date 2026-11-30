@@ -303,7 +303,7 @@ public:
     {
     }
 
-    StringView stringView() const { return m_stringView; }
+    StringView stringView() const LIFETIME_BOUND_FOR_SWIFT { return m_stringView; }
     TextBreakIterator::LineMode::Behavior mode() const { return m_mode; }
     TextBreakIterator::ContentAnalysis contentAnalysis() const { return m_contentAnalysis; }
 

@@ -37,6 +37,9 @@ if (SWIFT_REQUIRED)
 
     enable_language(Swift)
 
+    # Now that CMake knows the Swift compiler's version, add the flags that depend on it.
+    webkit_add_swift_compiler_version_options()
+
     # CMake knows no implicit include directories for Swift, so the C++ ones
     # would reach the Clang importer as -I and pull in host headers.
     if (CMAKE_CROSSCOMPILING)

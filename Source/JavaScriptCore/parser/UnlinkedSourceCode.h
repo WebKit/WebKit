@@ -85,7 +85,7 @@ namespace JSC {
             return m_provider->hash();
         }
 
-        StringView view() const
+        StringView view() const LIFETIME_BOUND_FOR_SWIFT
         {
             if (!m_provider)
                 return StringView();
