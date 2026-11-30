@@ -329,7 +329,10 @@ void BlockPainter::paintSubtree()
 
 void BlockPainter::paint(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
-    if (PaintOrderIterator::canIterate(block)) {
+    // Inline content is painted the same way with or without the walk, so it only pays off for blocks with block children.
+    // List items paint their outside marker in the walk.
+    bool hasChildrenToWalk = !block.childrenInline() || is<RenderListItem>(block);
+    if (hasChildrenToWalk && PaintOrderIterator::canIterate(block)) {
         BlockPainter { block, paintInfo, paintOffset }.paintSubtree();
         return;
     }
