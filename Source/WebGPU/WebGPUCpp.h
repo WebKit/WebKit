@@ -936,6 +936,11 @@ struct CanvasConfiguration {
     uint32_t height { 0 };
 } SWIFT_VIEW;
 
+// The linearHeadroom of an import or copy which did not specify one, as when
+// WebGPUImportLinearHeadroomEnabled is off. It is below 1, which is never a valid linear headroom, so
+// what is brighter than SDR white is tone mapped to SDR, as it was before there was a headroom to ask for.
+constexpr float unspecifiedLinearHeadroom = 0;
+
 // https://gpuweb.github.io/gpuweb/#dictdef-gpucopyexternalimagedestinfo
 struct ImageCopyTextureTagged {
     Ref<Texture> texture;
@@ -944,6 +949,7 @@ struct ImageCopyTextureTagged {
     TextureAspect aspect { TextureAspect::All };
     PredefinedColorSpace colorSpace { PredefinedColorSpace::SRGB };
     bool premultipliedAlpha { false };
+    float linearHeadroom { unspecifiedLinearHeadroom };
 };
 
 #if PLATFORM(COCOA)
@@ -956,6 +962,7 @@ struct ExternalTextureDescriptor {
     // The size the source presents the frame at, which the pixel buffer does not carry. Zero when
     // the source could not say, and then the decoded size of the frame stands in for it.
     Extent2D visibleSize;
+    float linearHeadroom { unspecifiedLinearHeadroom };
 };
 
 // https://gpuweb.github.io/gpuweb/#dictdef-gpucopyexternalimagesourceinfo, with the IOSurface of an

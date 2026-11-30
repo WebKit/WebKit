@@ -36,6 +36,7 @@ namespace WebKit::WebGPU {
 struct ImageCopyTextureTagged : public ImageCopyTexture {
     WebCore::PredefinedColorSpace colorSpace { WebCore::PredefinedColorSpace::SRGB };
     bool premultipliedAlpha { false };
+    float linearHeadroom { ::WebGPU::unspecifiedLinearHeadroom };
 };
 
 } // namespace WebKit::WebGPU
