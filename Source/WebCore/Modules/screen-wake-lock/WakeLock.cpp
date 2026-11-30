@@ -32,7 +32,6 @@
 #include "DocumentInlines.h"
 #include "DocumentPage.h"
 #include "DocumentWindow.h"
-#include "EventLoop.h"
 #include "Exception.h"
 #include "JSDOMConvertInterface.h"
 #include "JSDOMPromiseDeferred.h"
@@ -43,6 +42,7 @@
 #include "PermissionQuerySource.h"
 #include "PermissionState.h"
 #include "PermissionsPolicy.h"
+#include "TaskSource.h"
 #include "VisibilityState.h"
 #include "WakeLockManager.h"
 #include "WakeLockSentinel.h"
@@ -83,7 +83,7 @@ void WakeLock::request(WakeLockType lockType, Ref<DeferredPromise>&& promise)
                 permission = PermissionState::Denied;
         } else if (*permission == PermissionState::Denied)
             m_wasPreviouslyAuthorizedDueToTransientActivation = false;
-        protect(document->eventLoop())->queueTask(TaskSource::ScreenWakelock, [protectedThis = WTF::move(protectedThis), document = WTF::move(document), promise = WTF::move(promise), lockType, permission]() mutable {
+        document->queueTask(TaskSource::ScreenWakelock, [protectedThis = WTF::move(protectedThis), document = WTF::move(document), promise = WTF::move(promise), lockType, permission] mutable {
             if (permission == PermissionState::Denied) {
                 promise->reject(Exception { ExceptionCode::NotAllowedError, "Permission was denied"_s });
                 return;

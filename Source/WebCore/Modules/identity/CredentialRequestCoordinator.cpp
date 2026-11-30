@@ -38,7 +38,6 @@
 #include "DigitalCredentialsSession.h"
 #include "Document.h"
 #include "DocumentSecurityOrigin.h"
-#include "EventLoop.h"
 #include "ExceptionData.h"
 #include "ExceptionOr.h"
 #include "FrameDestructionObserverInlines.h"
@@ -131,8 +130,7 @@ void CredentialRequestCoordinator::prepareCredentialRequests(const Document& doc
     if (m_interactionState != InteractionState::Idle) {
         // The spec queues this on the *requesting* document's global, which is not the
         // in-flight request's, so it cannot go through the active session.
-        CheckedRef eventLoop = context->eventLoop();
-        eventLoop->queueTask(TaskSource::DOMManipulation, [promise = makeUnique<CredentialPromise>(WTF::move(promise))]() mutable {
+        context->queueTask(TaskSource::DOMManipulation, [promise = makeUnique<CredentialPromise>(WTF::move(promise))] mutable {
             promise->reject(ExceptionCode::NotAllowedError, "A credential request is already in progress."_s);
         });
         return;

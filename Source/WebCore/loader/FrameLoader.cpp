@@ -75,7 +75,6 @@
 #include "ElementInlines.h"
 #include "Event.h"
 #include "EventHandler.h"
-#include "EventLoop.h"
 #include "EventNames.h"
 #include "FloatRect.h"
 #include "FormState.h"
@@ -152,6 +151,7 @@
 #include "StyleTreeResolver.h"
 #include "SubframeLoader.h"
 #include "SubresourceLoader.h"
+#include "TaskSource.h"
 #include "TextResourceDecoder.h"
 #include "UnloadCountIncrementer.h"
 #include "UserContentController.h"
@@ -4512,7 +4512,7 @@ void FrameLoader::continueLoadAfterNavigationPolicy(const ResourceRequest& reque
             // Queued because a newer navigation cancels this one's policy check while it starts, and aborts this one itself when it dispatches its own navigate event.
             RefPtr document = frame->document();
             if (RefPtr window = document->window()) {
-                protect(document->eventLoop())->queueTask(TaskSource::DOMManipulation, [navigation = Ref { window->navigation() }, navigateEventIdentifier = *navigateEventIdentifier] {
+                document->queueTask(TaskSource::DOMManipulation, [navigation = Ref { window->navigation() }, navigateEventIdentifier = *navigateEventIdentifier] {
                     navigation->abortOngoingNavigationIfStartedBy(navigateEventIdentifier);
                 });
             }
