@@ -77,6 +77,7 @@ struct Configuration {
     uint32_t maximumCombinedWorkgroupVariablesSize = 16384;
     const HashSet<String> supportedFeatures = { };
     std::optional<OptionSet<Extension>> supportedExtensions = std::nullopt;
+    bool enableUnrestrictedAliasing = false;
 };
 
 Variant<SuccessfulCheck, FailedCheck> staticCheck(const String& wgsl, const std::optional<SourceMap>&, const Configuration&);

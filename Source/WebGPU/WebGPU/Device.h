@@ -152,6 +152,7 @@ public:
     void resolveDeviceLostPromise(CompletionHandler<void(WebGPU::DeviceLostReason, String&&)>&&) final;
     void setUncapturedErrorCallback(Function<void(WebGPU::Error&&)>&&) final;
     void pauseAllErrorReporting(bool pause) final;
+    void setEnableUnrestrictedAliasing(bool enabled) final { m_enableUnrestrictedAliasing = enabled; }
 
     RefPtr<WebGPU::BindGroup> createInvalidBindGroup() final;
     RefPtr<WebGPU::BindGroupLayout> createInvalidBindGroupLayout() final;
@@ -420,6 +421,7 @@ private:
     bool m_supressAllErrors { false };
     const uint32_t m_maxVerticesPerDrawCall { 0 };
     bool m_shaderValidationEnabled { true };
+    bool m_enableUnrestrictedAliasing { false };
 } DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refDevice, derefDevice);
 
 } // namespace WebGPU::Metal

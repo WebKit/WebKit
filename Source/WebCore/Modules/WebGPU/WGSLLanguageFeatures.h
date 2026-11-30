@@ -35,15 +35,20 @@ namespace WebCore {
 
 class WGSLLanguageFeatures : public RefCounted<WGSLLanguageFeatures> {
 public:
-    static Ref<WGSLLanguageFeatures> create()
+    static Ref<WGSLLanguageFeatures> create(bool unrestrictedAliasingEnabled = false)
     {
-        return adoptRef(*new WGSLLanguageFeatures());
+        return adoptRef(*new WGSLLanguageFeatures(unrestrictedAliasingEnabled));
     }
 
     void initializeSetLike(DOMSetAdapter&) const;
 
 private:
-    WGSLLanguageFeatures() = default;
+    explicit WGSLLanguageFeatures(bool unrestrictedAliasingEnabled)
+        : m_unrestrictedAliasingEnabled(unrestrictedAliasingEnabled)
+    {
+    }
+
+    const bool m_unrestrictedAliasingEnabled { false };
 };
 
 }

@@ -247,7 +247,8 @@ RefPtr<WebGPU::ShaderModule> Device::createShaderModule(const WebGPU::ShaderModu
         .maxBuffersForFragmentStage = maxBuffersForFragmentStage(),
         .maxBuffersForComputeStage = maxBuffersForComputeStage(),
         .maximumCombinedWorkgroupVariablesSize = limits().maxComputeWorkgroupStorageSize,
-        .supportedFeatures = WTF::move(supportedFeatures)
+        .supportedFeatures = WTF::move(supportedFeatures),
+        .enableUnrestrictedAliasing = m_enableUnrestrictedAliasing,
     };
     auto checkResult = WGSL::staticCheck(descriptor.code, std::nullopt, configuration);
 
