@@ -228,6 +228,33 @@ void CommandEncoder::rotateCommandBufferIfNeeded()
     m_renderCommandEncoderCount = 0;
 }
 
+void CommandEncoder::addDeferredPassReplay(Function<void(id<MTLCommandBuffer>)>&& replay)
+{
+    finalizeBlitCommandEncoder();
+    if (!m_commandBuffer || m_existingCommandEncoder || m_commandBuffer.status >= MTLCommandBufferStatusEnqueued)
+        return;
+
+    Ref queue = m_device->getQueue();
+    id<MTLCommandBuffer> deferredCommandBuffer = queue->commandBufferWithDescriptor([MTLCommandBufferDescriptor new]);
+    id<MTLCommandBuffer> nextCommandBuffer = queue->commandBufferWithDescriptor([MTLCommandBufferDescriptor new]);
+    if (!deferredCommandBuffer || !nextCommandBuffer) {
+        if (deferredCommandBuffer)
+            queue->removeMTLCommandBuffer(deferredCommandBuffer);
+        if (nextCommandBuffer)
+            queue->removeMTLCommandBuffer(nextCommandBuffer);
+        replay(m_commandBuffer);
+        return;
+    }
+
+    deferredCommandBuffer.label = m_commandBuffer.label;
+    nextCommandBuffer.label = m_commandBuffer.label;
+    queue->registerDeferredPassReplay(deferredCommandBuffer, WTF::move(replay));
+    m_priorCommandBuffers.append(m_commandBuffer);
+    m_priorCommandBuffers.append(deferredCommandBuffer);
+    m_commandBuffer = nextCommandBuffer;
+    m_renderCommandEncoderCount = 0;
+}
+
 id<MTLRenderCommandEncoder> CommandEncoder::makeRenderCommandEncoder(MTLRenderPassDescriptor* descriptor)
 {
     ASSERT(!m_existingCommandEncoder);
@@ -532,51 +559,153 @@ id<MTLFunction> Device::nopVertexFunction(id<MTLDevice> device)
     return function;
 }
 
-static std::pair<id<MTLRenderPipelineState>, id<MTLDepthStencilState>> createSimplePso(NSMutableDictionary<NSNumber*, TextureAndClearColor*> *attachmentsToClear, id<MTLTexture> depthStencilAttachmentToClear, bool depthAttachmentToClear, bool stencilAttachmentToClear, id<MTLDevice> device)
+id<MTLDepthStencilState> Device::clearDepthStencilState() const
 {
-    MTLRenderPipelineDescriptor* mtlRenderPipelineDescriptor = [MTLRenderPipelineDescriptor new];
+    if (!m_device)
+        return nil;
+    if (!m_clearDepthStencilState) {
+        MTLDepthStencilDescriptor *depthStencilDescriptor = [MTLDepthStencilDescriptor new];
+        depthStencilDescriptor.depthWriteEnabled = NO;
+        m_clearDepthStencilState = [m_device newDepthStencilStateWithDescriptor:depthStencilDescriptor];
+    }
+    return m_clearDepthStencilState;
+}
 
+struct ClearRenderPipelineKey {
+    uintptr_t devicePtr { 0 };
+    uint32_t sampleCount { 0 };
+    std::array<uint16_t, 8> colorFormats { };
+    uint16_t depthFormat { 0 };
+    uint16_t stencilFormat { 0 };
+    bool isEmptyValue { false };
+    bool isDeletedValue { false };
+
+    friend bool operator==(const ClearRenderPipelineKey&, const ClearRenderPipelineKey&) = default;
+};
+
+struct ClearRenderPipelineKeyHash {
+    static unsigned hash(const ClearRenderPipelineKey& key)
+    {
+        unsigned h = WTF::pairIntHash(WTF::intHash(static_cast<uint64_t>(key.devicePtr)), WTF::intHash(key.sampleCount));
+        for (size_t i = 0; i < key.colorFormats.size(); i += 2)
+            h = WTF::pairIntHash(h, WTF::intHash((static_cast<uint32_t>(key.colorFormats[i]) << 16) | key.colorFormats[i + 1]));
+        uint64_t depthStencilAndFlags = (static_cast<uint64_t>(key.depthFormat) << 24)
+            | (static_cast<uint64_t>(key.stencilFormat) << 8)
+            | (key.isEmptyValue ? 2u : 0u)
+            | (key.isDeletedValue ? 1u : 0u);
+        return WTF::pairIntHash(h, WTF::intHash(depthStencilAndFlags));
+    }
+    static bool equal(const ClearRenderPipelineKey& a, const ClearRenderPipelineKey& b) { return a == b; }
+    static constexpr bool safeToCompareToEmptyOrDeleted = true;
+};
+
+struct ClearRenderPipelineKeyTraits : WTF::SimpleClassHashTraits<ClearRenderPipelineKey> {
+    static constexpr bool emptyValueIsZero = false;
+    static ClearRenderPipelineKey emptyValue()
+    {
+        ClearRenderPipelineKey key;
+        key.isEmptyValue = true;
+        return key;
+    }
+    static void constructDeletedValue(ClearRenderPipelineKey& slot)
+    {
+        slot = ClearRenderPipelineKey { };
+        slot.isDeletedValue = true;
+    }
+    static bool isDeletedValue(const ClearRenderPipelineKey& value) { return value.isDeletedValue; }
+};
+
+id<MTLRenderPipelineState> Device::clearRenderPipelineState(NSUInteger sampleCount, MTLPixelFormat color0, MTLPixelFormat color1, MTLPixelFormat color2, MTLPixelFormat color3, MTLPixelFormat color4, MTLPixelFormat color5, MTLPixelFormat color6, MTLPixelFormat color7, MTLPixelFormat depthFormat, MTLPixelFormat stencilFormat) const
+{
+    if (!m_device || !sampleCount)
+        return nil;
+
+    ClearRenderPipelineKey key {
+        .devicePtr = reinterpret_cast<uintptr_t>((__bridge void*)m_device),
+        .sampleCount = static_cast<uint32_t>(sampleCount),
+        .colorFormats = {
+            static_cast<uint16_t>(color0), static_cast<uint16_t>(color1),
+            static_cast<uint16_t>(color2), static_cast<uint16_t>(color3),
+            static_cast<uint16_t>(color4), static_cast<uint16_t>(color5),
+            static_cast<uint16_t>(color6), static_cast<uint16_t>(color7),
+        },
+        .depthFormat = static_cast<uint16_t>(depthFormat),
+        .stencilFormat = static_cast<uint16_t>(stencilFormat),
+    };
+
+    static WTF::Lock cacheLock;
+    static LazyNeverDestroyed<HashMap<ClearRenderPipelineKey, RetainPtr<id<MTLRenderPipelineState>>, ClearRenderPipelineKeyHash, ClearRenderPipelineKeyTraits>> cache;
+    static std::once_flag onceFlag;
+    std::call_once(onceFlag, [&] {
+        cache.construct();
+    });
+
+    {
+        Locker locker { cacheLock };
+        if (auto it = cache->find(key); it != cache->end())
+            return it->value.get();
+    }
+
+    MTLRenderPipelineDescriptor *mtlRenderPipelineDescriptor = [MTLRenderPipelineDescriptor new];
+    const std::array<MTLPixelFormat, 8> colors { color0, color1, color2, color3, color4, color5, color6, color7 };
+    for (size_t i = 0; i < colors.size(); ++i) {
+        if (colors[i] != MTLPixelFormatInvalid) {
+            const auto& mtlColorAttachment = mtlRenderPipelineDescriptor.colorAttachments[i];
+            mtlColorAttachment.pixelFormat = colors[i];
+            mtlColorAttachment.blendingEnabled = NO;
+        }
+    }
+    mtlRenderPipelineDescriptor.depthAttachmentPixelFormat = depthFormat;
+    mtlRenderPipelineDescriptor.stencilAttachmentPixelFormat = stencilFormat;
+
+    id<MTLFunction> function = Device::nopVertexFunction(m_device);
+    RELEASE_ASSERT(function);
+    mtlRenderPipelineDescriptor.vertexFunction = function;
+    mtlRenderPipelineDescriptor.fragmentFunction = nil;
+    mtlRenderPipelineDescriptor.rasterSampleCount = sampleCount;
+    mtlRenderPipelineDescriptor.inputPrimitiveTopology = MTLPrimitiveTopologyClassPoint;
+
+    NSError *error = nil;
+    id<MTLRenderPipelineState> pso = [m_device newRenderPipelineStateWithDescriptor:mtlRenderPipelineDescriptor error:&error];
+    RELEASE_ASSERT(!error);
+    ASSERT_UNUSED(error, !error);
+
+    if (pso) {
+        Locker locker { cacheLock };
+        if (cache->size() >= 1024)
+            cache->clear();
+        cache->set(key, pso);
+    }
+    return pso;
+}
+
+static std::pair<id<MTLRenderPipelineState>, id<MTLDepthStencilState>> createSimplePso(NSMutableDictionary<NSNumber*, TextureAndClearColor*> *attachmentsToClear, id<MTLTexture> depthStencilAttachmentToClear, bool depthAttachmentToClear, bool stencilAttachmentToClear, const Device& device)
+{
     NSUInteger sampleCount = 0;
-    MTLDepthStencilDescriptor *depthStencilDescriptor = nil;
+    std::array<MTLPixelFormat, 8> colorFormats { MTLPixelFormatInvalid, MTLPixelFormatInvalid, MTLPixelFormatInvalid, MTLPixelFormatInvalid, MTLPixelFormatInvalid, MTLPixelFormatInvalid, MTLPixelFormatInvalid, MTLPixelFormatInvalid };
     for (NSNumber *key in attachmentsToClear) {
         int i = key.intValue;
         TextureAndClearColor *textureAndClearColor = [attachmentsToClear objectForKey:key];
         id<MTLTexture> t = textureAndClearColor.texture;
         sampleCount = t.sampleCount;
-
-        const auto& mtlColorAttachment = mtlRenderPipelineDescriptor.colorAttachments[i];
-        mtlColorAttachment.pixelFormat = t.pixelFormat;
-        mtlColorAttachment.blendingEnabled = NO;
+        if (i >= 0 && static_cast<size_t>(i) < colorFormats.size())
+            colorFormats[static_cast<size_t>(i)] = t.pixelFormat;
     }
 
+    MTLPixelFormat depthFormat = MTLPixelFormatInvalid;
+    MTLPixelFormat stencilFormat = MTLPixelFormatInvalid;
+    id<MTLDepthStencilState> depthStencil = nil;
     if (depthStencilAttachmentToClear) {
-        depthStencilDescriptor = [MTLDepthStencilDescriptor new];
         id<MTLTexture> t = depthStencilAttachmentToClear;
         sampleCount = t.sampleCount;
-        mtlRenderPipelineDescriptor.depthAttachmentPixelFormat = (!depthAttachmentToClear || Device::isStencilOnlyFormat(t.pixelFormat)) ? MTLPixelFormatInvalid : t.pixelFormat;
-        depthStencilDescriptor.depthWriteEnabled = NO;
-
-        // The clear pass has the stencil attachment also when it clears only the depth: it loads the stencil.
+        depthFormat = (!depthAttachmentToClear || Device::isStencilOnlyFormat(t.pixelFormat)) ? MTLPixelFormatInvalid : t.pixelFormat;
         if ((stencilAttachmentToClear || depthAttachmentToClear) && (t.pixelFormat == MTLPixelFormatDepth32Float_Stencil8 || t.pixelFormat == MTLPixelFormatStencil8 || t.pixelFormat == MTLPixelFormatX32_Stencil8))
-            mtlRenderPipelineDescriptor.stencilAttachmentPixelFormat = t.pixelFormat;
+            stencilFormat = t.pixelFormat;
+        depthStencil = device.clearDepthStencilState();
     }
 
-    id<MTLFunction> function = Device::nopVertexFunction(device);
-    RELEASE_ASSERT(function);
-
-    mtlRenderPipelineDescriptor.vertexFunction = function;
-    mtlRenderPipelineDescriptor.fragmentFunction = nil;
-
     RELEASE_ASSERT(sampleCount);
-    mtlRenderPipelineDescriptor.rasterSampleCount = sampleCount;
-    mtlRenderPipelineDescriptor.inputPrimitiveTopology = MTLPrimitiveTopologyClassPoint;
-
-    NSError* error;
-    id<MTLRenderPipelineState> pso = [device newRenderPipelineStateWithDescriptor:mtlRenderPipelineDescriptor error:&error];
-    id<MTLDepthStencilState> depthStencil = depthStencilDescriptor ? [device newDepthStencilStateWithDescriptor:depthStencilDescriptor] : nil;
-    RELEASE_ASSERT(!error);
-    ASSERT_UNUSED(error, !error);
-
+    id<MTLRenderPipelineState> pso = device.clearRenderPipelineState(sampleCount, colorFormats[0], colorFormats[1], colorFormats[2], colorFormats[3], colorFormats[4], colorFormats[5], colorFormats[6], colorFormats[7], depthFormat, stencilFormat);
     return std::make_pair(pso, depthStencil);
 }
 
@@ -657,7 +786,7 @@ void CommandEncoder::runClearEncoder(NSMutableDictionary<NSNumber*, TextureAndCl
         didCreateRenderCommandEncoder();
     }
 
-    auto [pso, depthStencil] = createSimplePso(attachmentsToClear, depthStencilAttachmentToClear, depthAttachmentToClear, stencilAttachmentToClear, device);
+    auto [pso, depthStencil] = createSimplePso(attachmentsToClear, depthStencilAttachmentToClear, depthAttachmentToClear, stencilAttachmentToClear, m_device.get());
     [clearRenderCommandEncoder setRenderPipelineState:pso];
     if (depthStencil)
         [clearRenderCommandEncoder setDepthStencilState:depthStencil];
@@ -1208,7 +1337,7 @@ NSString* CommandEncoder::errorValidatingCopyBufferToTexture(const WebGPU::Texel
             return ERROR_STRING(@"source.layout.offset is not a multiple of four for depth stencil format");
     }
 
-    if (NSString* errorString = Texture::errorValidatingLinearTextureData(source.layout, metal(source.buffer).initialSize(), aspectSpecificFormat, copySize))
+    if (NSString* errorString = Texture::errorValidatingLinearTextureData(source.layout, Ref { metal(source.buffer) }->initialSize(), aspectSpecificFormat, copySize))
         return ERROR_STRING(errorString);
 #undef ERROR_STRING
     return nil;
@@ -1516,7 +1645,7 @@ NSString* CommandEncoder::errorValidatingCopyTextureToBuffer(const WebGPU::Texel
             return ERROR_STRING(@"destination.layout.offset is not a multiple of 4");
     }
 
-    if (NSString* errorString = Texture::errorValidatingLinearTextureData(destination.layout, metal(destination.buffer).initialSize(), aspectSpecificFormat, copySize))
+    if (NSString* errorString = Texture::errorValidatingLinearTextureData(destination.layout, Ref { metal(destination.buffer) }->initialSize(), aspectSpecificFormat, copySize))
         return ERROR_STRING(errorString);
 #undef ERROR_STRING
     return nil;
@@ -2072,7 +2201,7 @@ NSString* CommandEncoder::errorValidatingCopyTextureToTexture(const WebGPU::Texe
     if (source.texture == destination.texture) {
         // Mip levels are never ranges.
         if (source.mipLevel == destination.mipLevel) {
-            switch (metal(source.texture).dimension()) {
+            switch (Ref { metal(source.texture) }->dimension()) {
             case WebGPU::TextureDimension::_1d:
                 return ERROR_STRING(@"can't copy 1D texture to itself");
             case WebGPU::TextureDimension::_2d: {
