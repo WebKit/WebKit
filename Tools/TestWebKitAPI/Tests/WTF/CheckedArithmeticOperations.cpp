@@ -629,6 +629,15 @@ TEST(CheckedArithmeticTest, Constexpr)
     static_assert(static_cast<int>(Checked<int>(42)) == 42);
     static_assert(Checked<int>(1) && !Checked<int>(0));
     static_assert(!!Checked<int>(1));
+    static_assert(std::is_trivially_copyable_v<Checked<int, RecordOverflow>>);
+    static_assert(std::is_trivially_copyable_v<Checked<int, CrashOnOverflow>>);
+    static_assert([] {
+        Checked<int, RecordOverflow> overflowed = WTF::ResultOverflowed;
+        Checked<int, RecordOverflow> copy = overflowed;
+        Checked<int, RecordOverflow> assigned = 1;
+        assigned = overflowed;
+        return copy.hasOverflowed() && assigned.hasOverflowed();
+    }());
 
     // Compound assignment, increment and decrement, for each overflow handler.
     static_assert(compoundAssignments<int, RecordOverflow>(3).value() == 12);
@@ -654,6 +663,42 @@ TEST(CheckedArithmeticTest, Constexpr)
     static_assert(!(maxChecked<int>() -= 1).hasOverflowed());
     static_assert(!(maxChecked<int>() /= 2).hasOverflowed());
     static_assert(!(maxChecked<unsigned>() &= 1u).hasOverflowed());
+    static_assert((++maxChecked<int>()).hasOverflowed());
+    static_assert((--Checked<int, RecordOverflow>(std::numeric_limits<int>::min())).hasOverflowed());
+    static_assert([] {
+        auto value = maxChecked<int>();
+        value++;
+        return value.hasOverflowed();
+    }());
+    static_assert([] {
+        Checked<int, RecordOverflow> value = std::numeric_limits<int>::min();
+        value--;
+        return value.hasOverflowed();
+    }());
+    static_assert([] {
+        Checked<int, RecordOverflow> value = 5;
+        auto previous = value++;
+        return previous.value() == 5 && value.value() == 6;
+    }());
+    static_assert([] {
+        auto value = maxChecked<int>();
+        value += 1;
+        auto previous = value++;
+        return previous.hasOverflowed();
+    }());
+    static_assert([] {
+        auto value = maxChecked<int>();
+        value += 1;
+        auto previous = value--;
+        return previous.hasOverflowed();
+    }());
+    static_assert((Checked<uint8_t, RecordOverflow>(1) |= 0x80u).value() == 0x81);
+    static_assert((Checked<uint8_t, RecordOverflow>(1) |= 0x100u).hasOverflowed());
+    static_assert((Checked<int, RecordOverflow>(-1) |= 1u).value() == -1);
+    static_assert((Checked<int, RecordOverflow>(10) /= Checked<int, RecordOverflow>(2)).value() == 5);
+    static_assert((Checked<unsigned, RecordOverflow>(10u) /= Checked<unsigned, RecordOverflow>(2u)).value() == 5u);
+    static_assert((Checked<int, RecordOverflow>(10) /= Checked<int, RecordOverflow>(0)).hasOverflowed());
+    static_assert((Checked<unsigned, RecordOverflow>(10u) /= Checked<unsigned, RecordOverflow>(WTF::ResultOverflowed)).hasOverflowed());
 
     // Assignment clears the overflow.
     static_assert([] {
@@ -691,6 +736,13 @@ TEST(CheckedArithmeticTest, Constexpr)
     static_assert((Checked<Int128, RecordOverflow>(5) * 7).value() == 35);
     static_assert(!productOverflows<UInt128>(static_cast<UInt128>(1) << 64, 2u));
     static_assert(productOverflows<UInt128>(static_cast<UInt128>(1) << 64, static_cast<UInt128>(1) << 64));
+    static_assert((Checked<Int128, RecordOverflow>(std::numeric_limits<Int128>::max()) + 1).hasOverflowed());
+    static_assert((Checked<Int128, RecordOverflow>(std::numeric_limits<Int128>::min()) - 1).hasOverflowed());
+    static_assert((Checked<Int128, RecordOverflow>(-2) * std::numeric_limits<int64_t>::min()).value() == static_cast<Int128>(1) << 64);
+    static_assert((Checked<Int128, RecordOverflow>(-1) * std::numeric_limits<int64_t>::min()).value() == static_cast<Int128>(1) << 63);
+    static_assert((Checked<Int128, RecordOverflow>(std::numeric_limits<Int128>::max()) * 2).hasOverflowed());
+    static_assert((Checked<UInt128, RecordOverflow>(std::numeric_limits<UInt128>::max()) + 1u).hasOverflowed());
+    static_assert((Checked<UInt128, RecordOverflow>(0u) - 1u).hasOverflowed());
 #endif
 
     // Comparisons.
@@ -699,6 +751,9 @@ TEST(CheckedArithmeticTest, Constexpr)
     static_assert(Checked<int>(-1) != 0xffffffffu);
     static_assert(Checked<uint8_t>(3) == Checked<int>(3));
     static_assert(Checked<int, RecordOverflow>(3) < Checked<int, CrashOnOverflow>(4));
+    static_assert(Checked<uint8_t, RecordOverflow>(5) != Checked<uint32_t, RecordOverflow>(300u));
+    static_assert(Checked<uint8_t>(44) != Checked<uint32_t>(300u));
+    static_assert(Checked<unsigned>(0xffffffffu) != Checked<int>(-1));
 
     // Helpers.
     static_assert(checkedSum<size_t>(1, 2, 3).value() == 6);

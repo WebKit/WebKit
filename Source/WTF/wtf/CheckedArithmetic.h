@@ -65,8 +65,7 @@
  *    a new value.
  *
  * Checked<T> works for all integer types, with the following caveats:
- *  - Mixing signedness of operands is only supported for types narrower than
- *    64bits.
+ *  - Mixing signedness of operands is only supported for int and unsigned.
  *  - It does have a performance impact, so tight loops may want to be careful
  *    when using it.
  *
@@ -232,7 +231,7 @@ template<typename LHS, typename RHS, typename ResultType> struct ArithmeticOpera
     [[nodiscard]] static constexpr bool add(LHS lhs, RHS rhs, ResultType& result)
     {
 #if !HAVE(INT128_T) || HAVE(BROKEN_STATIC_ANALYZER_INT128_OVERFLOW)
-        if constexpr (sizeof(LHS) <= sizeof(uint64_t) || sizeof(RHS) <= sizeof(uint64_t)) {
+        if constexpr (sizeof(ResultType) <= sizeof(uint64_t) && (sizeof(LHS) <= sizeof(uint64_t) || sizeof(RHS) <= sizeof(uint64_t))) {
 #endif
             ResultType temp;
             if (__builtin_add_overflow(lhs, rhs, &temp))
@@ -259,7 +258,7 @@ template<typename LHS, typename RHS, typename ResultType> struct ArithmeticOpera
     [[nodiscard]] static constexpr bool sub(LHS lhs, RHS rhs, ResultType& result)
     {
 #if !HAVE(INT128_T) || HAVE(BROKEN_STATIC_ANALYZER_INT128_OVERFLOW)
-        if constexpr (sizeof(LHS) <= sizeof(uint64_t) || sizeof(RHS) <= sizeof(uint64_t)) {
+        if constexpr (sizeof(ResultType) <= sizeof(uint64_t) && (sizeof(LHS) <= sizeof(uint64_t) || sizeof(RHS) <= sizeof(uint64_t))) {
 #endif
             ResultType temp;
             if (__builtin_sub_overflow(lhs, rhs, &temp))
@@ -289,7 +288,7 @@ template<typename LHS, typename RHS, typename ResultType> struct ArithmeticOpera
         // Also don't use the builtin for __[u]int128_t on Clang/Linux.
         // See https://bugs.llvm.org/show_bug.cgi?id=16404
 #if !HAVE(INT128_T) || (COMPILER(CLANG) && OS(LINUX)) || HAVE(BROKEN_STATIC_ANALYZER_INT128_OVERFLOW)
-        if constexpr (sizeof(LHS) <= sizeof(uint64_t) || sizeof(RHS) <= sizeof(uint64_t)) {
+        if constexpr (sizeof(ResultType) <= sizeof(uint64_t) && (sizeof(LHS) <= sizeof(uint64_t) || sizeof(RHS) <= sizeof(uint64_t))) {
 #endif
             ResultType temp;
             if (__builtin_mul_overflow(lhs, rhs, &temp))
@@ -307,7 +306,7 @@ template<typename LHS, typename RHS, typename ResultType> struct ArithmeticOpera
             } else {
                 if (static_cast<ResultType>(lhs) == std::numeric_limits<ResultType>::min() || static_cast<ResultType>(rhs) == std::numeric_limits<ResultType>::min())
                     return false;
-                if ((std::numeric_limits<ResultType>::max() / -lhs) < -rhs)
+                if ((std::numeric_limits<ResultType>::max() / -static_cast<ResultType>(lhs)) < -static_cast<ResultType>(rhs))
                     return false;
             }
         } else {
@@ -344,7 +343,7 @@ template<typename LHS, typename RHS, typename ResultType> struct ArithmeticOpera
     {
         ResultType temp;
 #if !HAVE(INT128_T) || HAVE(BROKEN_STATIC_ANALYZER_INT128_OVERFLOW)
-        if constexpr (sizeof(LHS) <= sizeof(uint64_t) || sizeof(RHS) <= sizeof(uint64_t)) {
+        if constexpr (sizeof(ResultType) <= sizeof(uint64_t) && (sizeof(LHS) <= sizeof(uint64_t) || sizeof(RHS) <= sizeof(uint64_t))) {
 #endif
             if (__builtin_add_overflow(lhs, rhs, &temp))
                 return false;
@@ -364,7 +363,7 @@ template<typename LHS, typename RHS, typename ResultType> struct ArithmeticOpera
     {
         ResultType temp;
 #if !HAVE(INT128_T) || HAVE(BROKEN_STATIC_ANALYZER_INT128_OVERFLOW)
-        if constexpr (sizeof(LHS) <= sizeof(uint64_t) || sizeof(RHS) <= sizeof(uint64_t)) {
+        if constexpr (sizeof(ResultType) <= sizeof(uint64_t) && (sizeof(LHS) <= sizeof(uint64_t) || sizeof(RHS) <= sizeof(uint64_t))) {
 #endif
             if (__builtin_sub_overflow(lhs, rhs, &temp))
                 return false;
@@ -387,7 +386,7 @@ template<typename LHS, typename RHS, typename ResultType> struct ArithmeticOpera
         // Also don't use the builtin for __int128_t on Clang/Linux.
         // See https://bugs.llvm.org/show_bug.cgi?id=16404
 #if !HAVE(INT128_T) || (COMPILER(CLANG) && OS(LINUX)) || HAVE(BROKEN_STATIC_ANALYZER_INT128_OVERFLOW)
-        if constexpr (sizeof(LHS) <= sizeof(uint64_t) || sizeof(RHS) <= sizeof(uint64_t)) {
+        if constexpr (sizeof(ResultType) <= sizeof(uint64_t) && (sizeof(LHS) <= sizeof(uint64_t) || sizeof(RHS) <= sizeof(uint64_t))) {
 #endif
             ResultType temp;
             if (__builtin_mul_overflow(lhs, rhs, &temp))
@@ -520,7 +519,7 @@ template<class OverflowHandler, typename U, typename V, typename R>
     requires (!std::is_scalar_v<OverflowHandler>)
 static constexpr bool safeAdd(U lhs, V rhs, R& result)
 {
-    if (observesOverflow<OverflowHandler>())
+    if constexpr (observesOverflow<OverflowHandler>())
         return safeAdd(lhs, rhs, result);
     result = lhs + rhs;
     return true;
@@ -535,7 +534,7 @@ template<class OverflowHandler, typename U, typename V, typename R>
     requires (!std::is_scalar_v<OverflowHandler>)
 static constexpr bool safeSub(U lhs, V rhs, R& result)
 {
-    if (observesOverflow<OverflowHandler>())
+    if constexpr (observesOverflow<OverflowHandler>())
         return safeSub(lhs, rhs, result);
     result = lhs - rhs;
     return true;
@@ -555,7 +554,7 @@ template<class OverflowHandler, typename U, typename V, typename R>
     requires (!std::is_scalar_v<OverflowHandler>)
 static constexpr bool safeMultiply(U lhs, V rhs, R& result)
 {
-    if (observesOverflow<OverflowHandler>())
+    if constexpr (observesOverflow<OverflowHandler>())
         return safeMultiply(lhs, rhs, result);
     result = lhs * rhs;
     return true;
@@ -565,7 +564,7 @@ template<class OverflowHandler, typename U, typename V, typename R>
     requires (!std::is_scalar_v<OverflowHandler>)
 static constexpr bool safeDivide(U lhs, V rhs, R& result)
 {
-    if (observesOverflow<OverflowHandler>())
+    if constexpr (observesOverflow<OverflowHandler>())
         return safeDivide(lhs, rhs, result);
     result = lhs / rhs;
     return true;
@@ -581,6 +580,10 @@ enum ResultOverflowedTag { ResultOverflowed };
 template<typename T, class OverflowHandler> class Checked : public OverflowHandler {
 public:
     template<typename _T, class _OverflowHandler> friend class Checked;
+    template<typename U, typename V, typename H> friend constexpr Checked<typename Result<U, V>::ResultType, H> operator+(Checked<U, H>, Checked<V, H>);
+    template<typename U, typename V, typename H> friend constexpr Checked<typename Result<U, V>::ResultType, H> operator-(Checked<U, H>, Checked<V, H>);
+    template<typename U, typename V, typename H> friend constexpr Checked<typename Result<U, V>::ResultType, H> operator*(Checked<U, H>, Checked<V, H>);
+    template<typename U, typename V, typename H> friend constexpr Checked<typename Result<U, V>::ResultType, H> operator/(Checked<U, H>, Checked<V, H>);
     constexpr Checked()
         : m_value(0)
     {
@@ -592,12 +595,7 @@ public:
         this->overflowed();
     }
 
-    constexpr Checked(const Checked& value)
-    {
-        if (value.hasOverflowed())
-            this->overflowed();
-        m_value = static_cast<T>(value.m_value);
-    }
+    constexpr Checked(const Checked&) = default;
 
     template<typename U> constexpr Checked(U value)
     {
@@ -630,14 +628,7 @@ public:
         m_value = static_cast<T>(rhs.m_value);
     }
     
-    constexpr Checked& operator=(Checked rhs)
-    {
-        this->clearOverflow();
-        if (rhs.hasOverflowed())
-            this->overflowed();
-        m_value = static_cast<T>(rhs.m_value);
-        return *this;
-    }
+    constexpr Checked& operator=(const Checked&) = default;
     
     template<typename U> constexpr Checked& operator=(U value)
     {
@@ -654,7 +645,8 @@ public:
     {
         if (m_value == std::numeric_limits<T>::max())
             this->overflowed();
-        m_value++;
+        else
+            m_value++;
         return *this;
     }
     
@@ -662,23 +654,24 @@ public:
     {
         if (m_value == std::numeric_limits<T>::min())
             this->overflowed();
-        m_value--;
+        else
+            m_value--;
         return *this;
     }
     
     // postfix operators
     constexpr Checked operator++(int)
     {
-        if (m_value == std::numeric_limits<T>::max())
-            this->overflowed();
-        return Checked(m_value++);
+        Checked result = *this;
+        ++*this;
+        return result;
     }
     
     constexpr Checked operator--(int)
     {
-        if (m_value == std::numeric_limits<T>::min())
-            this->overflowed();
-        return Checked(m_value--);
+        Checked result = *this;
+        --*this;
+        return result;
     }
     
     // Boolean operators
@@ -736,8 +729,10 @@ public:
 
     template<typename U> constexpr Checked& operator|=(U rhs)
     {
-        // Bitwise operators can't overflow.
-        m_value |= rhs;
+        auto result = m_value | rhs;
+        m_value = static_cast<T>(result);
+        if (static_cast<decltype(result)>(m_value) != result)
+            this->overflowed();
         return *this;
     }
 
@@ -776,6 +771,13 @@ public:
         return *this *= rhs.m_value;
     }
 
+    template<typename U, typename V> constexpr Checked& operator/=(Checked<U, V> rhs)
+    {
+        if (rhs.hasOverflowed())
+            this->overflowed();
+        return *this /= rhs.m_value;
+    }
+
     template<typename U, typename V> constexpr Checked& operator|=(Checked<U, V> rhs)
     {
         if (rhs.hasOverflowed())
@@ -805,7 +807,9 @@ public:
     
     template<typename U, typename V> constexpr bool operator==(Checked<U, V> rhs) const
     {
-        return value() == Checked(rhs.value());
+        auto lhsValue = value();
+        auto rhsValue = rhs.value();
+        return isInBounds<T>(rhsValue) && lhsValue == static_cast<T>(rhsValue);
     }
 
     // Other comparisons
@@ -827,42 +831,42 @@ private:
     T m_value;
 };
 
-template<typename U, typename V, typename OverflowHandler> static constexpr Checked<typename Result<U, V>::ResultType, OverflowHandler> operator+(Checked<U, OverflowHandler> lhs, Checked<V, OverflowHandler> rhs)
+template<typename U, typename V, typename OverflowHandler> constexpr Checked<typename Result<U, V>::ResultType, OverflowHandler> operator+(Checked<U, OverflowHandler> lhs, Checked<V, OverflowHandler> rhs)
 {
     if (lhs.hasOverflowed() || rhs.hasOverflowed()) [[unlikely]]
         return ResultOverflowed;
     typename Result<U, V>::ResultType result = 0;
-    if (!safeAdd<OverflowHandler>(lhs.value(), rhs.value(), result)) [[unlikely]]
+    if (!safeAdd<OverflowHandler>(lhs.m_value, rhs.m_value, result)) [[unlikely]]
         return ResultOverflowed;
     return result;
 }
 
-template<typename U, typename V, typename OverflowHandler> static constexpr Checked<typename Result<U, V>::ResultType, OverflowHandler> operator-(Checked<U, OverflowHandler> lhs, Checked<V, OverflowHandler> rhs)
+template<typename U, typename V, typename OverflowHandler> constexpr Checked<typename Result<U, V>::ResultType, OverflowHandler> operator-(Checked<U, OverflowHandler> lhs, Checked<V, OverflowHandler> rhs)
 {
     if (lhs.hasOverflowed() || rhs.hasOverflowed()) [[unlikely]]
         return ResultOverflowed;
     typename Result<U, V>::ResultType result = 0;
-    if (!safeSub<OverflowHandler>(lhs.value(), rhs.value(), result)) [[unlikely]]
+    if (!safeSub<OverflowHandler>(lhs.m_value, rhs.m_value, result)) [[unlikely]]
         return ResultOverflowed;
     return result;
 }
 
-template<typename U, typename V, typename OverflowHandler> static constexpr Checked<typename Result<U, V>::ResultType, OverflowHandler> operator*(Checked<U, OverflowHandler> lhs, Checked<V, OverflowHandler> rhs)
+template<typename U, typename V, typename OverflowHandler> constexpr Checked<typename Result<U, V>::ResultType, OverflowHandler> operator*(Checked<U, OverflowHandler> lhs, Checked<V, OverflowHandler> rhs)
 {
     if (lhs.hasOverflowed() || rhs.hasOverflowed()) [[unlikely]]
         return ResultOverflowed;
     typename Result<U, V>::ResultType result = 0;
-    if (!safeMultiply<OverflowHandler>(lhs.value(), rhs.value(), result)) [[unlikely]]
+    if (!safeMultiply<OverflowHandler>(lhs.m_value, rhs.m_value, result)) [[unlikely]]
         return ResultOverflowed;
     return result;
 }
 
-template<typename U, typename V, typename OverflowHandler> static constexpr Checked<typename Result<U, V>::ResultType, OverflowHandler> operator/(Checked<U, OverflowHandler> lhs, Checked<V, OverflowHandler> rhs)
+template<typename U, typename V, typename OverflowHandler> constexpr Checked<typename Result<U, V>::ResultType, OverflowHandler> operator/(Checked<U, OverflowHandler> lhs, Checked<V, OverflowHandler> rhs)
 {
     if (lhs.hasOverflowed() || rhs.hasOverflowed()) [[unlikely]]
         return ResultOverflowed;
     typename Result<U, V>::ResultType result = 0;
-    if (!safeDivide<OverflowHandler>(lhs.value(), rhs.value(), result)) [[unlikely]]
+    if (!safeDivide<OverflowHandler>(lhs.m_value, rhs.m_value, result)) [[unlikely]]
         return ResultOverflowed;
     return result;
 }
