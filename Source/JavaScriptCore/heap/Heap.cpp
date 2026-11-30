@@ -1057,7 +1057,7 @@ void Heap::pruneDeadReferences()
         [&] (CodeBlock* codeBlock) {
             writeBarrier(codeBlock);
         });
-    m_codeBlocks->clearCurrentlyExecutingAndRemoveDeadCodeBlocks(vm());
+    m_codeBlocks->clearCurrentlyExecutingAndRemoveDeadCodeBlocks(vm(), collectionScope().value_or(CollectionScope::Full));
 }
 
 void Heap::prepareForAllocation()

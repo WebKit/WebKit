@@ -46,14 +46,29 @@ bool CodeBlockSet::contains(const AbstractLocker&, void* candidateCodeBlock)
     return m_codeBlocks.contains(codeBlock);
 }
 
-void CodeBlockSet::clearCurrentlyExecutingAndRemoveDeadCodeBlocks(VM& vm)
+void CodeBlockSet::clearCurrentlyExecutingAndRemoveDeadCodeBlocks(VM& vm, CollectionScope collectionScope)
 {
     ASSERT(vm.heap.isInPhase(CollectorPhase::End));
+    Locker locker { m_lock };
     m_currentlyExecuting.clear();
     HeapVersion markingVersion = vm.heap.objectSpace().markingVersion();
-    m_codeBlocks.removeIf([&](CodeBlock* codeBlock) {
-        return !Heap::isMarked(markingVersion, codeBlock);
-    });
+    // An eden collection keeps every CodeBlock that survived an earlier collection, so only the ones added since can be dead.
+    if (collectionScope == CollectionScope::Eden) {
+        for (auto* codeBlock : m_codeBlocksAddedSinceLastCollection) {
+            if (!Heap::isMarked(markingVersion, codeBlock))
+                m_codeBlocks.remove(codeBlock);
+        }
+#if ASSERT_ENABLED
+        for (auto* codeBlock : m_codeBlocks)
+            ASSERT(Heap::isMarked(markingVersion, codeBlock));
+#endif
+        m_codeBlocksAddedSinceLastCollection.shrink(0);
+    } else {
+        m_codeBlocks.removeIf([&](CodeBlock* codeBlock) {
+            return !Heap::isMarked(markingVersion, codeBlock);
+        });
+        m_codeBlocksAddedSinceLastCollection.clear();
+    }
 }
 
 bool CodeBlockSet::isCurrentlyExecuting(CodeBlock* codeBlock)
@@ -79,6 +94,7 @@ void CodeBlockSet::add(CodeBlock* codeBlock)
     Locker locker { m_lock };
     auto result = m_codeBlocks.add(codeBlock);
     RELEASE_ASSERT(result);
+    m_codeBlocksAddedSinceLastCollection.append(codeBlock);
 }
 
 void CodeBlockSet::remove(CodeBlock* codeBlock)
