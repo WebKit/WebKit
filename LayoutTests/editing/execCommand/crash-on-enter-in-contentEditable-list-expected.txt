@@ -13,7 +13,6 @@
 |       <li>
 |         id="foo"
 |       <li>
-|         id="foo"
 |         <#selection-caret>
 |         <br>
 |       "\n"

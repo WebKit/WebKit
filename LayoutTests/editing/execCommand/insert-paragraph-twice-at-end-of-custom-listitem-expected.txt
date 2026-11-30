@@ -35,7 +35,6 @@ After inserting first paragraph:
 |     id="target"
 |     "Second Item"
 |   <item>
-|     id="target"
 |     <#selection-caret>
 |     <br>
 |   "\n        "

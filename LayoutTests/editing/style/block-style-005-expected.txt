@@ -2,8 +2,8 @@ You should see one "x" followed by two blank lines. The blank lines should be th
 x
 
 
-execInsertParagraphCommand: <div id="test" class="editing">x</div><div id="test" class="editing"><br></div>
-execInsertParagraphCommand: <div id="test" class="editing">x</div><div id="test" class="editing"><br></div><div id="test" class="editing"><br></div>
-execTypeCharacterCommand: <div id="test" class="editing">x</div><div id="test" class="editing"><br></div><div id="test" class="editing">x</div>
-execFontSizeCommand: <div id="test" class="editing"><font size="7">x</font></div><div id="test" class="editing"><font size="7"><br></font></div><div id="test" class="editing"><font size="7">x</font></div>
-execDeleteCommand: <div id="test" class="editing"><font size="7">x</font></div><div id="test" class="editing"><font size="7"><br></font></div><div id="test" class="editing"><br></div>
+execInsertParagraphCommand: <div id="test" class="editing">x</div><div class="editing"><br></div>
+execInsertParagraphCommand: <div id="test" class="editing">x</div><div class="editing"><br></div><div class="editing"><br></div>
+execTypeCharacterCommand: <div id="test" class="editing">x</div><div class="editing"><br></div><div class="editing">x</div>
+execFontSizeCommand: <div id="test" class="editing"><font size="7">x</font></div><div class="editing"><font size="7"><br></font></div><div class="editing"><font size="7">x</font></div>
+execDeleteCommand: <div id="test" class="editing"><font size="7">x</font></div><div class="editing"><font size="7"><br></font></div><div class="editing"><br></div>

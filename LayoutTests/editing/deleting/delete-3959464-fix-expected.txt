@@ -32,11 +32,9 @@ Should see two blank lines after "foo" each in a separate red box (class=editing
 |   "foo"
 | <div>
 |   class="editing"
-|   id="test"
 |   <br>
 | <div>
 |   class="editing"
-|   id="test"
 |   <#selection-caret>
 |   <br>
 | "\n"

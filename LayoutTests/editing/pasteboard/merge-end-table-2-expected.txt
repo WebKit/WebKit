@@ -27,7 +27,6 @@ After insertion:
 |         id="test2"
 |         "Itemfoo"
 |       <div>
-|         id="test2"
 |         "bar<#selection-caret> 1"
 |     <td>
 |       "Item 2"

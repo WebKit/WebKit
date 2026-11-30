@@ -304,7 +304,9 @@ void InsertParagraphSeparatorCommand::doApply()
         }
         if (shouldUseDefaultParagraphElement(startBlock.get()))
             return createDefaultParagraphElement(document);
-        return startBlock->cloneElementWithoutChildren(document, nullptr);
+        Ref clone = startBlock->cloneElementWithoutChildren(document, nullptr);
+        clone->removeAttribute(idAttr);
+        return clone;
     }();
 
     //---------------------------------------------------------------------
