@@ -70,6 +70,7 @@ private:
 
     // ScreenOrientationManagerObserver
     void screenOrientationDidChange(ScreenOrientationType) final;
+    Document* observedDocument() const final;
 
     // EventTarget
     enum EventTargetInterfaceType eventTargetInterface() const final { return EventTargetInterfaceType::ScreenOrientation; }

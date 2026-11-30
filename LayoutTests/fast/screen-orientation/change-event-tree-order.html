@@ -1,0 +1,51 @@
+<!DOCTYPE html><!-- webkit-test-runner [ FullscreenRequirementForScreenOrientationLockingEnabled=false ] -->
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("The orientation change event is dispatched to the top document first, then to its descendant documents in tree order.");
+jsTestIsAsync = true;
+
+const frameCount = 3;
+const received = [];
+const expected = ["top"];
+for (let i = 0; i < frameCount; ++i)
+    expected.push("frame" + i, "frame" + i + ".child");
+
+let finished = false;
+function record(name)
+{
+    if (finished)
+        return;
+    received.push(name);
+    if (received.length < expected.length)
+        return;
+    finished = true;
+    shouldBe("received.join()", "expected.join()");
+    screen.orientation.unlock();
+    finishJSTest();
+}
+
+let loaded = 0;
+for (let i = 0; i < frameCount; ++i) {
+    const frame = document.createElement("iframe");
+    frame.srcdoc = "<iframe></iframe>";
+    frame.onload = () => {
+        frame.contentWindow[0].screen.orientation.onchange = () => record("frame" + i + ".child");
+        frame.contentWindow.screen.orientation.onchange = () => record("frame" + i);
+        if (++loaded < frameCount)
+            return;
+        screen.orientation.onchange = () => record("top");
+        const opposite = screen.orientation.type.startsWith("portrait") ? "landscape" : "portrait";
+        screen.orientation.lock(opposite).catch(error => {
+            testFailed("lock() rejected with " + error.name);
+            finishJSTest();
+        });
+    };
+    document.body.appendChild(frame);
+}
+</script>
+</body>
+</html>

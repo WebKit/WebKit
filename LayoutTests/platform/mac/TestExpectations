@@ -176,6 +176,9 @@ accessibility/aria-switch-sends-notification.html [ Skip ]
 accessibility/isolated-tree/aria-switch-sends-notification.html [ Skip ]
 accessibility/multiselect-list-reports-active-option.html [ Skip ]
 
+# WebKitTestRunner does not implement the orientation lock on macOS.
+webkit.org/b/333191 fast/screen-orientation/change-event-tree-order.html [ Skip ]
+
 # uiController.simulateRotationLikeSafari() is not implemented on macOS.
 fast/screen-orientation/orientation-in-resize-event.html [ Skip ]
 

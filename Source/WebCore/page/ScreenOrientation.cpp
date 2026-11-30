@@ -241,6 +241,11 @@ bool ScreenOrientation::shouldListenForChangeNotification() const
     return document->visibilityState() == VisibilityState::Visible;
 }
 
+Document* ScreenOrientation::observedDocument() const
+{
+    return document();
+}
+
 void ScreenOrientation::screenOrientationDidChange(ScreenOrientationType)
 {
     queueTaskToDispatchEvent(*this, TaskSource::DOMManipulation, Event::create(eventNames().changeEvent, Event::CanBubble::No, Event::IsCancelable::No));

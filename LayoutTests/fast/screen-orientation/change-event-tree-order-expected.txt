@@ -1,0 +1,10 @@
+The orientation change event is dispatched to the top document first, then to its descendant documents in tree order.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS received.join() is expected.join()
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
