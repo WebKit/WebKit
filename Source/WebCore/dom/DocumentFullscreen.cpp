@@ -260,7 +260,7 @@ void DocumentFullscreen::requestFullscreen(Ref<Element>&& element, FullscreenChe
             page->chrome().client().endRequestFullscreen();
     });
 
-    protect(protect(document())->eventLoop())->queueTask(TaskSource::MediaElement, [weakThis = WeakPtr { *this }, element = WTF::move(element), scope = CompletionHandlerScope(WTF::move(completionHandler)), endRequestFullscreenToMove = WTF::move(endRequestFullscreen), hasKeyboardAccess, checkType, handleError, identifier, mode] mutable {
+    protect(protect(document())->eventLoopTaskGroup())->queueTask(TaskSource::MediaElement, [weakThis = WeakPtr { *this }, element = WTF::move(element), scope = CompletionHandlerScope(WTF::move(completionHandler)), endRequestFullscreenToMove = WTF::move(endRequestFullscreen), hasKeyboardAccess, checkType, handleError, identifier, mode] mutable {
         auto endRequestFullscreen = WTF::move(endRequestFullscreenToMove);
         auto completionHandler = scope.release();
         RefPtr protectedThis = weakThis.get();
@@ -548,7 +548,7 @@ void DocumentFullscreen::exitFullscreen(CompletionHandler<void(ExceptionOr<void>
     }
 
     // Return promise, and run the remaining steps in parallel.
-    protect(exitingDocument->eventLoop())->queueTask(TaskSource::MediaElement, [scope = CompletionHandlerScope(WTF::move(completionHandler)), resetPendingExitFullscreenScope = WTF::move(resetPendingExitFullscreenScope), weakThis = WeakPtr { *this }, mode, identifier = LOGIDENTIFIER]() mutable {
+    protect(exitingDocument->eventLoopTaskGroup())->queueTask(TaskSource::MediaElement, [scope = CompletionHandlerScope(WTF::move(completionHandler)), resetPendingExitFullscreenScope = WTF::move(resetPendingExitFullscreenScope), weakThis = WeakPtr { *this }, mode, identifier = LOGIDENTIFIER] mutable {
         auto completionHandler = scope.release();
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
@@ -723,7 +723,7 @@ void DocumentFullscreen::fullyExitFullscreen()
             rawThis->m_pendingExitFullscreen = false;
     });
 
-    protect(protect(document())->eventLoop())->queueTask(TaskSource::MediaElement, [weakThis = WeakPtr { *this }, resetPendingExitFullscreenScope = WTF::move(resetPendingExitFullscreenScope), rootFrameDocument = WTF::move(rootFrameDocument), identifier = LOGIDENTIFIER] mutable {
+    protect(protect(document())->eventLoopTaskGroup())->queueTask(TaskSource::MediaElement, [weakThis = WeakPtr { *this }, resetPendingExitFullscreenScope = WTF::move(resetPendingExitFullscreenScope), rootFrameDocument = WTF::move(rootFrameDocument), identifier = LOGIDENTIFIER] mutable {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;

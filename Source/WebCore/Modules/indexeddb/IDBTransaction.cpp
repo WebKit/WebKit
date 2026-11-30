@@ -106,7 +106,7 @@ IDBTransaction::IDBTransaction(IDBDatabase& database, const IDBTransactionInfo& 
         RefPtr context = scriptExecutionContext();
         ASSERT(context);
 
-        protect(context->eventLoop())->runAtEndOfMicrotaskCheckpoint([protectedThis = Ref { *this }] {
+        protect(context->eventLoopTaskGroup())->runAtEndOfMicrotaskCheckpoint([protectedThis = Ref { *this }] {
             protectedThis->deactivate();
         });
 

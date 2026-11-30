@@ -64,7 +64,7 @@ void FileSystemDirectoryEntry::getEntry(ScriptExecutionContext& context, const S
         RefPtr document = pendingActivity->object().document();
         if (result.hasException()) {
             if (errorCallback && document) {
-                protect(document->eventLoop())->queueTask(TaskSource::Networking, [errorCallback = WTF::move(errorCallback), exception = result.releaseException(), pendingActivity = WTF::move(pendingActivity)]() mutable {
+                protect(document->eventLoopTaskGroup())->queueTask(TaskSource::Networking, [errorCallback = WTF::move(errorCallback), exception = result.releaseException(), pendingActivity = WTF::move(pendingActivity)] mutable {
                     errorCallback->invoke(DOMException::create(WTF::move(exception)));
                 });
             }
@@ -73,14 +73,14 @@ void FileSystemDirectoryEntry::getEntry(ScriptExecutionContext& context, const S
         auto entry = result.releaseReturnValue();
         if (!matches(entry)) {
             if (errorCallback && document) {
-                protect(document->eventLoop())->queueTask(TaskSource::Networking, [errorCallback = WTF::move(errorCallback), pendingActivity = WTF::move(pendingActivity)]() mutable {
+                protect(document->eventLoopTaskGroup())->queueTask(TaskSource::Networking, [errorCallback = WTF::move(errorCallback), pendingActivity = WTF::move(pendingActivity)] mutable {
                     errorCallback->invoke(DOMException::create(Exception { ExceptionCode::TypeMismatchError, "Entry at given path does not match expected type"_s }));
                 });
             }
             return;
         }
         if (successCallback && document) {
-            protect(document->eventLoop())->queueTask(TaskSource::Networking, [successCallback = WTF::move(successCallback), entry = WTF::move(entry), pendingActivity = WTF::move(pendingActivity)]() mutable {
+            protect(document->eventLoopTaskGroup())->queueTask(TaskSource::Networking, [successCallback = WTF::move(successCallback), entry = WTF::move(entry), pendingActivity = WTF::move(pendingActivity)] mutable {
                 successCallback->invoke(WTF::move(entry));
             });
         }

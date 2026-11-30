@@ -895,7 +895,7 @@ void XMLDocumentParser::startElementNs(const xmlChar* xmlLocalName, const xmlCha
 
     if (willConstructCustomElement) [[unlikely]] {
         markupInsertionCountIncrementer.emplace(*document);
-        protect(document->eventLoop())->performMicrotaskCheckpoint(document->vm());
+        protect(document->eventLoopTaskGroup())->performMicrotaskCheckpoint(document->vm());
         // Draining the microtask queue may have stopped or detached this parser, in which case we
         // must not keep building the tree.
         if (isStopped())
@@ -1018,7 +1018,7 @@ void XMLDocumentParser::endElementNs()
     m_requestingScript = true;
 
     Ref document = *this->document();
-    protect(document->eventLoop())->performMicrotaskCheckpoint(document->vm());
+    protect(document->eventLoopTaskGroup())->performMicrotaskCheckpoint(document->vm());
     if (scriptElement->prepareScript(m_scriptStartPosition)) {
         if (scriptElement->readyToBeParserExecuted()) {
             if (!document->haveStylesheetsLoaded()) {

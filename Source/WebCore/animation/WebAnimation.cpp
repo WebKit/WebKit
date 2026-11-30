@@ -860,7 +860,7 @@ void WebAnimation::cancel(Silently silently)
         // 2. Reject the current finished promise with a DOMException named "AbortError".
         // 3. Set the [[PromiseIsHandled]] internal slot of the current finished promise to true.
         if (RefPtr context = scriptExecutionContext(); context && !m_finishedPromise->isFulfilled()) {
-            protect(context->eventLoop())->queueMicrotask(context->vm(), [finishedPromise = WTF::move(m_finishedPromise)] mutable {
+            protect(context->eventLoopTaskGroup())->queueMicrotask(context->vm(), [finishedPromise = WTF::move(m_finishedPromise)] mutable {
                 finishedPromise->reject(Exception { ExceptionCode::AbortError }, RejectAsHandled::Yes);
             });
         }
@@ -981,7 +981,7 @@ void WebAnimation::resetPendingTasks()
     // 5. Reject animation's current ready promise with a DOMException named "AbortError".
     // 6. Set the [[PromiseIsHandled]] internal slot of animation’s current ready promise to true.
     if (RefPtr context = scriptExecutionContext()) {
-        protect(context->eventLoop())->queueMicrotask(context->vm(), [readyPromise = WTF::move(m_readyPromise)] mutable {
+        protect(context->eventLoopTaskGroup())->queueMicrotask(context->vm(), [readyPromise = WTF::move(m_readyPromise)] mutable {
             if (!readyPromise->isFulfilled())
                 readyPromise->reject(Exception { ExceptionCode::AbortError }, RejectAsHandled::Yes);
         });
@@ -1130,7 +1130,7 @@ void WebAnimation::updateFinishedState(DidSeek didSeek, SynchronouslyNotify sync
             // is already a microtask queued to run those steps for animation.
             m_finishNotificationStepsMicrotaskPending = true;
             if (RefPtr context = scriptExecutionContext()) {
-                protect(context->eventLoop())->queueMicrotask(context->vm(), [this, protectedThis = Ref { *this }] {
+                protect(context->eventLoopTaskGroup())->queueMicrotask(context->vm(), [this, protectedThis = Ref { *this }] {
                     if (m_finishNotificationStepsMicrotaskPending) {
                         m_finishNotificationStepsMicrotaskPending = false;
                         finishNotificationSteps();

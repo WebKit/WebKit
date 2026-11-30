@@ -161,7 +161,7 @@ void ReadableStreamToSharedBufferSink::scheduleKeepReading()
     if (!context)
         return;
 
-    protect(context->eventLoop())->queueMicrotask(context->vm(), [weakThis = WeakPtr { *this }] {
+    protect(context->eventLoopTaskGroup())->queueMicrotask(context->vm(), [weakThis = WeakPtr { *this }] {
         if (RefPtr protectedThis = weakThis)
             protectedThis->keepReading();
     });

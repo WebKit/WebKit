@@ -70,7 +70,7 @@ void ExtendableEvent::addExtendLifetimePromise(Ref<DOMPromise>&& promise)
         RefPtr context = globalObject ? globalObject->scriptExecutionContext() : nullptr;
         if (!context)
             return;
-        protect(context->eventLoop())->queueMicrotask(context->vm(), [this, protectedThis = WTF::move(protectedThis), weakContext = WeakPtr { *context }]() mutable {
+        protect(context->eventLoopTaskGroup())->queueMicrotask(context->vm(), [this, protectedThis = WTF::move(protectedThis), weakContext = WeakPtr { *context }] mutable {
             --m_pendingPromiseCount;
 
             // FIXME: Let registration be the context object's relevant global object's associated service worker's containing service worker registration.

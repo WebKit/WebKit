@@ -60,7 +60,7 @@ unsigned IdleCallbackController::queueIdleCallback(Ref<IdleRequestCallback>&& ca
             RefPtr document = checkedThis->m_document.get();
             if (!document)
                 return;
-            protect(document->eventLoop())->queueTask(TaskSource::IdleTask, [weakThis = WTF::move(weakThis), handle]() {
+            protect(document->eventLoopTaskGroup())->queueTask(TaskSource::IdleTask, [weakThis = WTF::move(weakThis), handle] {
                 if (CheckedPtr checkedThis = weakThis.get())
                     checkedThis->invokeIdleCallbackTimeout(handle);
             });

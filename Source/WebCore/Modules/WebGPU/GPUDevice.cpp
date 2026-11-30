@@ -625,7 +625,7 @@ ExceptionOr<Ref<GPUExternalTexture>> GPUDevice::importExternalTexture(GPUExterna
 
     externalTexture->activate();
     if (RefPtr context = scriptExecutionContext()) {
-        protect(context->eventLoop())->runAtEndOfMicrotaskCheckpoint([externalTexture] {
+        protect(context->eventLoopTaskGroup())->runAtEndOfMicrotaskCheckpoint([externalTexture] {
             externalTexture->deactivate();
         });
     }

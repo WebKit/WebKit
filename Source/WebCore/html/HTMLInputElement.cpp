@@ -1007,7 +1007,7 @@ void HTMLInputElement::didAttachRenderers()
     protect(m_inputType)->attach();
 
     if (document().focusedElement() == this) {
-        protect(protect(document())->eventLoop())->queueTask(TaskSource::UserInteraction, [weakThis = WeakPtr { *this }]() {
+        protect(protect(document())->eventLoopTaskGroup())->queueTask(TaskSource::UserInteraction, [weakThis = WeakPtr { *this }] {
             RefPtr protectedThis = weakThis.get();
             if (!protectedThis || protectedThis->document().focusedElement() != protectedThis)
                 return;
@@ -2002,7 +2002,7 @@ void HTMLInputElement::scheduleDataListMayHaveChanged()
     if (m_dataListMayHaveChangedTaskCancellationGroup.hasPendingTask())
         return;
 
-    protect(protect(document())->eventLoop())->queueTask(TaskSource::DOMManipulation, CancellableTask(m_dataListMayHaveChangedTaskCancellationGroup, [weakThis = WeakPtr { *this }] {
+    protect(protect(document())->eventLoopTaskGroup())->queueTask(TaskSource::DOMManipulation, CancellableTask(m_dataListMayHaveChangedTaskCancellationGroup, [weakThis = WeakPtr { *this }] {
         if (RefPtr protectedThis = weakThis)
             protectedThis->dataListMayHaveChanged();
     }));

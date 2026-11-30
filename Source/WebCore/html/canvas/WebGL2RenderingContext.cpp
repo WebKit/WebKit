@@ -1853,7 +1853,7 @@ void WebGL2RenderingContext::endQuery(ScriptExecutionContext& scriptExecutionCon
     protect(graphicsContextGL())->endQuery(target);
 
     // A query's result must not be made available until control has returned to the user agent's main loop.
-    protect(scriptExecutionContext.eventLoop())->queueMicrotask(scriptExecutionContext.vm(), [query = m_activeQueries[*activeQueryKey].releaseNonNull()] {
+    protect(scriptExecutionContext.eventLoopTaskGroup())->queueMicrotask(scriptExecutionContext.vm(), [query = m_activeQueries[*activeQueryKey].releaseNonNull()] {
         query->makeResultAvailable();
     });
 }

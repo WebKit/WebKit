@@ -467,7 +467,7 @@ bool WorkerOrWorkletScriptController::loadModuleSynchronously(WorkerScriptFetche
     }
 
     RefPtr globalScope = m_globalScope.get();
-    globalScope->eventLoop().performMicrotaskCheckpoint(*m_vm);
+    globalScope->eventLoopTaskGroup().performMicrotaskCheckpoint(*m_vm);
 
     // Drive RunLoop until we get either of "Worker is terminated", "Loading is done", or "Loading is failed".
     RefPtr workerOrWorkletThread = globalScope->workerOrWorkletThread();
@@ -487,7 +487,7 @@ bool WorkerOrWorkletScriptController::loadModuleSynchronously(WorkerScriptFetche
     while ((!protector->isLoaded() && !protector->wasCanceled()) && success) {
         success = runLoop.runInMode(globalScope.get(), taskMode, allowEventLoopTasks);
         if (success)
-            globalScope->eventLoop().performMicrotaskCheckpoint(*m_vm);
+            globalScope->eventLoopTaskGroup().performMicrotaskCheckpoint(*m_vm);
     }
 
     return success;
@@ -679,7 +679,7 @@ void WorkerOrWorkletScriptController::loadAndEvaluateModule(const URL& moduleURL
     });
 
     promise->then(&globalObject, &fulfillHandler, &rejectHandler);
-    globalScope->eventLoop().performMicrotaskCheckpoint(*m_vm);
+    globalScope->eventLoopTaskGroup().performMicrotaskCheckpoint(*m_vm);
 }
 
 template<typename JSGlobalScopePrototype, typename JSGlobalScope, typename GlobalScope>

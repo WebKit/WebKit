@@ -398,7 +398,7 @@ void ScriptExecutionContext::addMicrotaskGlobalObject(JSC::JSGlobalObject* globa
     if (!m_microtaskGlobalObjects)
         m_microtaskGlobalObjects = makeUnique<JSC::WeakGCSet<JSC::JSGlobalObject>>(vm());
     m_microtaskGlobalObjects->add(globalObject);
-    Ref microtaskQueue = protect(eventLoop())->microtaskQueue();
+    Ref microtaskQueue = protect(eventLoopTaskGroup())->microtaskQueue();
     globalObject->setMicrotaskQueue(WTF::move(microtaskQueue));
     if (isEventLoopGroupStoppedPermanently())
         globalObject->setMicrotaskRunnability(JSC::QueuedTaskResult::Discard);
@@ -688,9 +688,9 @@ Seconds ScriptExecutionContext::minimumDOMTimerInterval() const
 
 void ScriptExecutionContext::didChangeTimerAlignmentInterval()
 {
-    CheckedRef eventLoop = this->eventLoop();
+    CheckedRef eventLoopTaskGroup = this->eventLoopTaskGroup();
     for (auto& timer : m_timeouts.values())
-        eventLoop->didChangeTimerAlignmentInterval(timer->timer());
+        eventLoopTaskGroup->didChangeTimerAlignmentInterval(timer->timer());
 }
 
 Seconds ScriptExecutionContext::domTimerAlignmentInterval(bool) const

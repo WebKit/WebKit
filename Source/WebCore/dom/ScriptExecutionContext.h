@@ -154,7 +154,7 @@ public:
     virtual bool isContextThread() const { return true; }
     virtual bool isJSExecutionForbidden() const = 0;
 
-    virtual EventLoopTaskGroup& eventLoop() = 0;
+    virtual EventLoopTaskGroup& eventLoopTaskGroup() = 0;
 
     virtual const URL& url() const = 0;
     virtual URL parseURL(const String& url) const = 0;

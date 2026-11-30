@@ -195,7 +195,7 @@ void DocumentPictureInPicture::requestWindow(Options&& options, Ref<DeferredProm
     Ref windowProxy = newLocalFrame->windowProxy();
 
     // 17. Queue a global task on the DOM manipulation task source to fire an event named enter.
-    protect(document->eventLoop())->queueTask(TaskSource::DOMManipulation, [protectedThis = Ref { *this }, windowProxy] mutable {
+    protect(document->eventLoopTaskGroup())->queueTask(TaskSource::DOMManipulation, [protectedThis = Ref { *this }, windowProxy] mutable {
         protectedThis->dispatchEvent(DocumentPictureInPictureEvent::create(eventNames().enterEvent, { { }, WTF::move(windowProxy) }, Event::IsTrusted::Yes));
     });
 

@@ -927,7 +927,7 @@ void SpatialPortalController::environmentMapStyleDidChange()
     if (!element)
         return;
 
-    protect(element->document().eventLoop())->queueTask(TaskSource::ModelElement, [weakThis = WeakPtr { *this }] {
+    protect(element->document().eventLoopTaskGroup())->queueTask(TaskSource::ModelElement, [weakThis = WeakPtr { *this }] {
         if (CheckedPtr controller = weakThis.get())
             controller->updateEnvironmentMap();
     });

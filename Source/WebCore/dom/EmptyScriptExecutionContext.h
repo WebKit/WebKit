@@ -59,7 +59,7 @@ public:
     bool isSecureContext() const final { return false; }
     bool isJSExecutionForbidden() const final { return false; }
     String agentClusterID() const final { return nullString(); }
-    EventLoopTaskGroup& eventLoop() final
+    EventLoopTaskGroup& eventLoopTaskGroup() final
     {
         ASSERT_NOT_REACHED();
         return m_eventLoopTaskGroup;

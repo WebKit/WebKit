@@ -6755,7 +6755,7 @@ void Internals::queueMicroTask(int testNumber)
     if (!document)
         return;
 
-    protect(document->eventLoop())->queueMicrotask(document->vm(), [document, testNumber]() {
+    protect(document->eventLoopTaskGroup())->queueMicrotask(document->vm(), [document, testNumber] {
         document->addConsoleMessage(MessageSource::JS, MessageLevel::Debug, makeString("MicroTask #"_s, testNumber, " has run."_s));
     });
 }
@@ -7243,7 +7243,7 @@ ExceptionOr<void> Internals::queueTask(ScriptExecutionContext& context, const St
     if (!source)
         return Exception { ExceptionCode::NotSupportedError };
 
-    protect(context.eventLoop())->queueTask(*source, [callback = WTF::move(callback)] {
+    protect(context.eventLoopTaskGroup())->queueTask(*source, [callback = WTF::move(callback)] {
         callback->invoke();
     });
 
@@ -7256,10 +7256,10 @@ ExceptionOr<void> Internals::queueTaskToQueueMicrotask(Document& document, const
     if (!source)
         return Exception { ExceptionCode::NotSupportedError };
 
-    ScriptExecutionContext& context = document; // This avoids unnecessarily exporting Document::eventLoop.
-    protect(context.eventLoop())->queueTask(*source, [movedCallback = WTF::move(callback), protectedDocument = Ref { document }]() mutable {
+    ScriptExecutionContext& context = document; // This avoids unnecessarily exporting Document::eventLoopTaskGroup.
+    protect(context.eventLoopTaskGroup())->queueTask(*source, [movedCallback = WTF::move(callback), protectedDocument = Ref { document }] mutable {
         ScriptExecutionContext& context = protectedDocument.get();
-        protect(context.eventLoop())->queueMicrotask(context.vm(), [callback = WTF::move(movedCallback)] {
+        protect(context.eventLoopTaskGroup())->queueMicrotask(context.vm(), [callback = WTF::move(movedCallback)] {
             callback->invoke();
         });
     });
@@ -7280,7 +7280,7 @@ ExceptionOr<bool> Internals::hasSameEventLoopAs(WindowProxy& proxy)
     if (!proxyContext)
         return Exception { ExceptionCode::InvalidStateError };
 
-    return protect(context->eventLoop())->hasSameEventLoopAs(protect(proxyContext->eventLoop()));
+    return protect(context->eventLoopTaskGroup())->hasSameEventLoopAs(protect(proxyContext->eventLoopTaskGroup()));
 }
 
 Vector<String> Internals::accessKeyModifiers() const

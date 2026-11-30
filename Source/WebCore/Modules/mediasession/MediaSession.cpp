@@ -674,7 +674,7 @@ void MediaSession::updateCaptureState(bool isActive, DOMPromiseDeferred<void>&& 
         RefPtr document = weakDocument;
         if (!document)
             return;
-        protect(document->eventLoop())->queueTask(TaskSource::MediaElement, [promise = WTF::move(promise), exception = WTF::move(exception)] () mutable {
+        protect(document->eventLoopTaskGroup())->queueTask(TaskSource::MediaElement, [promise = WTF::move(promise), exception = WTF::move(exception)] mutable {
             if (exception) {
                 promise.reject(WTF::move(*exception));
                 return;
