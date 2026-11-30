@@ -1071,6 +1071,37 @@ class TestExpectedBuildSteps(unittest.TestCase):
                     builder['name'], step_class.__name__, step_class.suite,
                 ))
 
+    def test_every_platform_has_a_port(self):
+        platforms = {step.kwargs.get('platform') for builder in self.config['builders'] for step in builder['factory'].steps if step.step_class.name == 'configure-build'}
+        self.assertIn('gtk', platforms)
+        for platform in platforms - {'*'}:
+            self.assertIsNotNone(relevance.port_for_platform(platform), f'{platform} has no port in relevance.PLATFORM_PORTS')
+
+    def test_platform_specific_changes_skip_other_ports(self):
+        rules = {}
+        for builder in self.config['builders']:
+            for step in builder['factory'].steps:
+                if step.step_class.name == 'check-change-relevance':
+                    rules[builder['name']] = step.kwargs.get('relevance', step.args[0] if step.args else None)
+
+        def queues_running(*files):
+            changed_files = '\n'.join(f'+++ {path}' for path in files).encode()
+            return {name for name in ('GTK-Build-EWS', 'WPE-Build-EWS', 'Win-Build-EWS', 'PlayStation-Build-EWS', 'macOS-Sequoia-Release-Build-EWS',
+                                      'macOS-Golden-Gate-Debug-Build-EWS', 'iOS-27-Simulator-Build-EWS', 'visionOS-27-Build-EWS', 'macOS-Safer-CPP-Checks-EWS',
+                                      'Bindings-Tests-EWS') if rules[name].is_relevant(changed_files)}
+
+        apple = {'macOS-Sequoia-Release-Build-EWS', 'macOS-Golden-Gate-Debug-Build-EWS', 'iOS-27-Simulator-Build-EWS', 'visionOS-27-Build-EWS'}
+        non_apple = {'GTK-Build-EWS', 'WPE-Build-EWS', 'Win-Build-EWS', 'PlayStation-Build-EWS'}
+        self.assertEqual(queues_running('Source/WebKit/UIProcess/ios/WKContentView.mm'), apple | {'macOS-Safer-CPP-Checks-EWS'})
+        self.assertEqual(queues_running('Source/WebCore/platform/mac/ScrollbarThemeMac.mm'), apple | {'macOS-Safer-CPP-Checks-EWS', 'Bindings-Tests-EWS'})
+        self.assertEqual(queues_running('Source/WebCore/platform/graphics/gstreamer/GStreamerCommon.cpp'), non_apple | {'Bindings-Tests-EWS'})
+        # PlayStation-Build-EWS triggers no tests, so it skips changes to LayoutTests.
+        self.assertEqual(queues_running('LayoutTests/platform/glib/TestExpectations'), non_apple - {'PlayStation-Build-EWS'})
+        self.assertEqual(queues_running('Source/WebKit/UIProcess/win/WebView.cpp'), {'Win-Build-EWS'})
+        self.assertEqual(queues_running('Source/WebKit/UIProcess/playstation/WebPageProxyPlayStation.cpp'), {'PlayStation-Build-EWS'})
+        self.assertEqual(queues_running('Source/WebKit/UIProcess/gtk/WebPageProxyGtk.cpp', 'Source/WebKit/UIProcess/ios/WKContentView.mm'), apple | non_apple | {'macOS-Safer-CPP-Checks-EWS'})
+        self.assertEqual(queues_running('Source/WebCore/dom/Node.cpp'), apple | non_apple | {'macOS-Safer-CPP-Checks-EWS', 'Bindings-Tests-EWS'})
+
     def test_unnecessary_expected_steps(self):
         builders = set()
         for builder in self.config['builders']:
@@ -1087,6 +1118,14 @@ class TestExpectedBuildSteps(unittest.TestCase):
                 self.assertEqual(step.kwargs.get('excludeFeatureBranches', True), expected, msg='%s should %s feature branches' % (
                     builder['name'], 'skip' if expected else 'test',
                 ))
+
+
+def change_relevance_ignoring_port(rule):
+    # Queues for a single port wrap their rule with that port's PortRelevance.
+    if isinstance(rule, relevance.AllOf):
+        rule, port_rule = rule.rules
+        assert isinstance(port_rule, relevance.PortRelevance)
+    return rule
 
 
 class TestLayoutTestQueueRelevance(unittest.TestCase):
@@ -1117,15 +1156,17 @@ class TestLayoutTestQueueRelevance(unittest.TestCase):
                 if issubclass(step.step_class, CheckChangeRelevance):
                     self.rules[builder['name']] = step.args[0]
 
+    apple_layout_test_queues = [name for name in layout_test_queues if not name.startswith(('GTK-', 'Win-', 'WPE-'))]
+
     def queues_that_run(self, *files):
         changed_files = '\n'.join(f'+++ {path}' for path in files)
         return {name for name in self.layout_test_queues + self.wpt_queues if self.rules[name].is_relevant(changed_files)}
 
     def test_rules(self):
         for name in self.layout_test_queues:
-            self.assertIs(self.rules[name], relevance.LAYOUT_TESTS, name)
+            self.assertIs(change_relevance_ignoring_port(self.rules[name]), relevance.LAYOUT_TESTS, name)
         for name in self.wpt_queues:
-            self.assertIs(self.rules[name], relevance.WPT_TESTS, name)
+            self.assertIs(change_relevance_ignoring_port(self.rules[name]), relevance.WPT_TESTS, name)
 
     def test_every_layout_test_queue_has_a_rule(self):
         # The merge queue runs layout tests on every change it lands.
@@ -1142,7 +1183,7 @@ class TestLayoutTestQueueRelevance(unittest.TestCase):
 
     def test_layout_test_changes_skip_wpt_queues(self):
         self.assertEqual(self.queues_that_run('LayoutTests/fast/dom/foo.html', 'LayoutTests/fast/dom/foo-expected.txt'), set(self.layout_test_queues))
-        self.assertEqual(self.queues_that_run('LayoutTests/platform/ios/fast/dom/foo-expected.txt'), set(self.layout_test_queues))
+        self.assertEqual(self.queues_that_run('LayoutTests/platform/ios/fast/dom/foo-expected.txt'), set(self.apple_layout_test_queues))
         self.assertEqual(self.queues_that_run('LayoutTests/fast/dom/foo.html', 'Tools/TestWebKitAPI/Tests/WebKit/Foo.mm'), set(self.layout_test_queues))
 
     def test_wpt_changes_run_every_layout_test_queue(self):
@@ -1155,12 +1196,16 @@ class TestLayoutTestQueueRelevance(unittest.TestCase):
             'LayoutTests/http/wpt/resources/foo.js',
             'LayoutTests/TestExpectations',
             'LayoutTests/tests-options.json',
+        ]:
+            self.assertEqual(self.queues_that_run(path), everything, path)
+        # Expectations and baselines for Apple platforms can't affect the other ports.
+        for path in [
             'LayoutTests/platform/ios-wk2/TestExpectations',
             'LayoutTests/platform/mac-site-isolation/TestExpectations',
             'LayoutTests/platform/mac/imported/w3c/web-platform-tests/dom/foo-expected.txt',
             'LayoutTests/platform/ios/http/wpt/foo-expected.txt',
         ]:
-            self.assertEqual(self.queues_that_run(path), everything, path)
+            self.assertEqual(self.queues_that_run(path), set(self.apple_layout_test_queues + self.wpt_queues), path)
         self.assertEqual(self.queues_that_run('LayoutTests/fast/dom/foo.html', 'LayoutTests/imported/w3c/web-platform-tests/dom/foo.html'), everything)
 
     def test_source_and_tooling_changes_run_every_layout_test_queue(self):
@@ -1238,7 +1283,9 @@ class TestQueuesRunningForChanges(unittest.TestCase):
         build_only = {self.builders[name]['description'] for name in TestBuildQueueChangeRelevance.build_only_queues}
         self.assertEqual(self.queues_running('+++ LayoutTests/TestExpectations'), self.queues_running('+++ LayoutTests/imported/w3c/web-platform-tests/dom/foo.html'))
         self.assertEqual(self.queues_running('+++ TestExpectations/platform/mac/apitests'), sorted(set(self.queues_running('+++ Tools/TestWebKitAPI/Tests/WebKit/Foo.mm')) - {'bindings'} - build_only))
-        self.assertEqual(self.queues_running('+++ Tools/TestWebKitAPI/glib/CMakeLists.txt'), self.queues_running('+++ Tools/TestWebKitAPI/Tests/WebKit/Foo.mm'))
+        # Only TestExpectations.json is special in glib/; its other files can't affect Apple ports.
+        self.assertEqual(self.queues_running('+++ Tools/TestWebKitAPI/glib/CMakeLists.txt'), self.queues_running('+++ Tools/TestWebKitAPI/glib/WebKitGLib/TestMain.cpp'))
+        self.assertNotIn('mac', self.queues_running('+++ Tools/TestWebKitAPI/glib/CMakeLists.txt'))
 
     def test_queues_that_run_api_tests_run_for_the_expectations_they_read(self):
         api_testers = {
@@ -1294,7 +1341,7 @@ class TestBuildQueueChangeRelevance(unittest.TestCase):
     def change_relevance(self, name):
         rules = [step.args[0] for step in self.builders[name]['factory'].steps if issubclass(step.step_class, CheckChangeRelevance)]
         self.assertEqual(len(rules), 1, msg='%s should check change relevance once' % name)
-        return rules[0]
+        return change_relevance_ignoring_port(rules[0])
 
     def triggers(self, name):
         configure_build = [step for step in self.builders[name]['factory'].steps if issubclass(step.step_class, ConfigureBuild)]
