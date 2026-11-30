@@ -161,6 +161,7 @@ enum class OSRFor { Prologue, Epilogue, Loop };
 
 static inline RefPtr<Wasm::JITCallee> jitCompileAndSetHeuristics(Wasm::IPIntCallee& callee, JSWebAssemblyInstance* instance, OSRFor osrFor)
 {
+    Thread::synchronizeWithCodePublications();
     Wasm::IPIntTierUpCounter& tierUpCounter = callee.tierUpCounter();
     if (!tierUpCounter.checkIfOptimizationThresholdReached()) {
         dataLogLnIf(Options::verboseOSR(), "    JIT threshold should be lifted.");
@@ -729,6 +730,7 @@ WASM_IPINT_EXTERN_CPP_DECL(table_size, int32_t tableIndex)
 // Wasm-GC
 WASM_IPINT_EXTERN_CPP_DECL(struct_new, uint32_t type, IPIntStackEntry* sp)
 {
+    Thread::synchronizeWithCodePublications();
     WasmSlowPathWithoutCallFrameTracer tracer(instance->vm());
     WebAssemblyGCStructure* structure = instance->gcObjectStructure(type);
     JSValue result = Wasm::structNew(instance, structure, false, sp);
@@ -739,6 +741,7 @@ WASM_IPINT_EXTERN_CPP_DECL(struct_new, uint32_t type, IPIntStackEntry* sp)
 
 WASM_IPINT_EXTERN_CPP_DECL(struct_new_default, uint32_t type)
 {
+    Thread::synchronizeWithCodePublications();
     WasmSlowPathWithoutCallFrameTracer tracer(instance->vm());
     WebAssemblyGCStructure* structure = instance->gcObjectStructure(type);
     JSValue result = Wasm::structNew(instance, structure, true, nullptr);
@@ -1273,6 +1276,7 @@ static ALWAYS_INLINE UGPRPair prepareCallRefImpl(JSWebAssemblyInstance* instance
 
 WASM_IPINT_EXTERN_CPP_DECL(prepare_call, CallFrame* callFrame, CallMetadata* call, Register* calleeAndWasmInstanceReturn)
 {
+    Thread::synchronizeWithCodePublications();
     SUPPRESS_UNCOUNTED_LOCAL const auto& rtt = *call->signature.rtt;
     ensureCallBytecodeForKind(rtt, PrepareCallKind::Call);
     return prepareCallImpl(instance, callFrame, call->callProfileIndex, call->functionIndex, calleeAndWasmInstanceReturn);
@@ -1280,6 +1284,7 @@ WASM_IPINT_EXTERN_CPP_DECL(prepare_call, CallFrame* callFrame, CallMetadata* cal
 
 WASM_IPINT_EXTERN_CPP_DECL(prepare_call_indirect, CallFrame* callFrame, Wasm::FunctionSpaceIndex* functionIndex, CallIndirectMetadata* call)
 {
+    Thread::synchronizeWithCodePublications();
     SUPPRESS_UNCOUNTED_LOCAL const auto& rtt = *call->signature.rtt;
     ensureCallBytecodeForKind(rtt, PrepareCallKind::Call);
     return prepareCallIndirectImpl(instance, callFrame, rtt, call->callProfileIndex, call->tableIndex, functionIndex);
@@ -1287,6 +1292,7 @@ WASM_IPINT_EXTERN_CPP_DECL(prepare_call_indirect, CallFrame* callFrame, Wasm::Fu
 
 WASM_IPINT_EXTERN_CPP_DECL(prepare_call_ref, CallFrame* callFrame, CallRefMetadata* call, IPIntStackEntry* sp)
 {
+    Thread::synchronizeWithCodePublications();
     SUPPRESS_UNCOUNTED_LOCAL const auto& rtt = *call->signature.rtt;
     ensureCallBytecodeForKind(rtt, PrepareCallKind::Call);
     return prepareCallRefImpl(instance, callFrame, call->callProfileIndex, sp);

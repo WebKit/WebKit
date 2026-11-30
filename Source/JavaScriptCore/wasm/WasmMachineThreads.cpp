@@ -29,6 +29,9 @@
 #if ENABLE(WEBASSEMBLY)
 
 #include "MachineStackMarker.h"
+#include "Options.h"
+#include <wtf/Condition.h>
+#include <wtf/Lock.h>
 #include <wtf/NeverDestroyed.h>
 
 namespace JSC { namespace Wasm {
@@ -50,19 +53,73 @@ void startTrackingCurrentThread()
     wasmThreads().addCurrentThread();
 }
 
+#if !CPU(X86_64)
+static void barrierInstructionCacheOnAllThreadsNow()
+{
+    Locker locker { wasmThreads().getLock() };
+    // Every caller covered by this barrier advanced the epoch before it got here. Reading it under the lock keeps a
+    // restart of the epoch from landing between this read and the reads of the threads' records.
+    uint64_t epoch = Thread::codePublicationEpoch();
+    for (auto& thread : wasmThreads().threads(locker)) {
+        if (thread->hasSynchronizedWithCodePublications(epoch))
+            continue;
+        thread->barrierInstructionCache();
+    }
+}
+
+static void advanceCodePublicationEpoch()
+{
+    while (!Thread::tryAdvanceCodePublicationEpoch()) {
+        Locker locker { wasmThreads().getLock() };
+        Thread::restartCodePublicationEpochIfExhausted(locker, wasmThreads().threads(locker));
+    }
+}
+
+static Lock barrierLock;
+static Condition barrierCondition;
+static uint64_t startedBarrierEpoch WTF_GUARDED_BY_LOCK(barrierLock) { 0 };
+static uint64_t completedBarrierEpoch WTF_GUARDED_BY_LOCK(barrierLock) { 0 };
+static bool barrierHasLeader WTF_GUARDED_BY_LOCK(barrierLock) { false };
+
+static bool barrierEpochPrecedes(uint64_t a, uint64_t b)
+{
+    return static_cast<int64_t>(a - b) < 0;
+}
+#endif
+
 // FIXME: Use Linux's membarrier(MEMBARRIER_CMD_PRIVATE_EXPEDITED_SYNC_CORE) here.
 void barrierInstructionCacheOnAllThreads()
 {
 #if CPU(X86_64)
     return;
 #else
-    Locker locker { wasmThreads().getLock() };
-    for (auto& thread : wasmThreads().threads(locker))
-        thread->barrierInstructionCache();
+    advanceCodePublicationEpoch();
+
+    // Publishers share barriers: one that starts after a caller arrives covers it, and whoever starts it first
+    // waits briefly for other publishers and for running threads to pass Thread::synchronizeWithCodePublications().
+    Seconds window = Seconds::fromMicroseconds(Options::wasmInstructionCacheBarrierGatherMicroseconds());
+    Locker locker { barrierLock };
+    uint64_t neededEpoch = startedBarrierEpoch + 1;
+    while (barrierEpochPrecedes(completedBarrierEpoch, neededEpoch)) {
+        if (barrierHasLeader) {
+            barrierCondition.wait(barrierLock);
+            continue;
+        }
+        barrierHasLeader = true;
+        if (window)
+            barrierCondition.waitFor(barrierLock, window);
+        uint64_t epoch = ++startedBarrierEpoch;
+        {
+            DropLockForScope unlocker(locker);
+            barrierInstructionCacheOnAllThreadsNow();
+        }
+        completedBarrierEpoch = epoch;
+        barrierHasLeader = false;
+        barrierCondition.notifyAll();
+    }
 #endif
 }
 
-    
 } } // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

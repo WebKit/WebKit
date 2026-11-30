@@ -26,6 +26,9 @@
 
 #include "config.h"
 
+#include <limits>
+#include <wtf/ListHashSet.h>
+#include <wtf/Lock.h>
 #include <wtf/Threading.h>
 #include <wtf/Vector.h>
 #include <wtf/threads/BinarySemaphore.h>
@@ -290,5 +293,94 @@ TEST(WTF_Thread, HighPriorityThreadsRestoresClampWhenReenabled)
     EXPECT_EQ(1024u, restored->minUtil);
 }
 #endif // OS(LINUX)
+
+TEST(WTF_Thread, CodePublicationEpoch)
+{
+#if CPU(ARM64)
+    constexpr bool canSkipSynchronizedThreads = true;
+#else
+    constexpr bool canSkipSynchronizedThreads = false;
+#endif
+
+    BinarySemaphore synchronizeRequested;
+    BinarySemaphore threadSynchronized;
+    Ref thread = Thread::create("CodePublicationEpoch"_s, [&] {
+        for (unsigned i = 0; i < 2; ++i) {
+            synchronizeRequested.wait();
+            Thread::synchronizeWithCodePublications();
+            threadSynchronized.signal();
+        }
+    });
+
+    EXPECT_TRUE(Thread::tryAdvanceCodePublicationEpoch());
+    uint64_t firstEpoch = Thread::codePublicationEpoch();
+    EXPECT_FALSE(thread->hasSynchronizedWithCodePublications(firstEpoch));
+
+    synchronizeRequested.signal();
+    threadSynchronized.wait();
+    EXPECT_EQ(canSkipSynchronizedThreads, thread->hasSynchronizedWithCodePublications(firstEpoch));
+
+    EXPECT_TRUE(Thread::tryAdvanceCodePublicationEpoch());
+    uint64_t secondEpoch = Thread::codePublicationEpoch();
+    EXPECT_LT(firstEpoch, secondEpoch);
+    EXPECT_FALSE(thread->hasSynchronizedWithCodePublications(secondEpoch));
+
+    synchronizeRequested.signal();
+    threadSynchronized.wait();
+    EXPECT_EQ(canSkipSynchronizedThreads, thread->hasSynchronizedWithCodePublications(secondEpoch));
+
+    thread->waitForCompletion();
+}
+
+TEST(WTF_Thread, CodePublicationEpochRestart)
+{
+#if CPU(ARM64)
+    constexpr bool canSkipSynchronizedThreads = true;
+#else
+    constexpr bool canSkipSynchronizedThreads = false;
+#endif
+
+    BinarySemaphore synchronizeRequested;
+    BinarySemaphore threadSynchronized;
+    Ref thread = Thread::create("CodePublicationEpochRestart"_s, [&] {
+        for (unsigned i = 0; i < 2; ++i) {
+            synchronizeRequested.wait();
+            Thread::synchronizeWithCodePublications();
+            threadSynchronized.signal();
+        }
+    });
+    ListHashSet<Ref<Thread>> threads;
+    threads.add(thread.copyRef());
+
+    constexpr uint64_t maximumEpoch = std::numeric_limits<uint64_t>::max() - 1;
+    Thread::setCodePublicationEpochForTesting(maximumEpoch - 2);
+    EXPECT_TRUE(Thread::tryAdvanceCodePublicationEpoch());
+    EXPECT_EQ(maximumEpoch, Thread::codePublicationEpoch());
+
+    synchronizeRequested.signal();
+    threadSynchronized.wait();
+    EXPECT_EQ(canSkipSynchronizedThreads, thread->hasSynchronizedWithCodePublications(maximumEpoch));
+
+    EXPECT_FALSE(Thread::tryAdvanceCodePublicationEpoch());
+    Lock lock;
+    {
+        Locker locker { lock };
+        Thread::restartCodePublicationEpochIfExhausted(locker, threads);
+    }
+    uint64_t restartedEpoch = Thread::codePublicationEpoch();
+    EXPECT_LT(restartedEpoch, maximumEpoch);
+    EXPECT_FALSE(thread->hasSynchronizedWithCodePublications(restartedEpoch));
+
+    EXPECT_TRUE(Thread::tryAdvanceCodePublicationEpoch());
+    uint64_t epoch = Thread::codePublicationEpoch();
+    EXPECT_LT(restartedEpoch, epoch);
+    EXPECT_FALSE(thread->hasSynchronizedWithCodePublications(epoch));
+
+    synchronizeRequested.signal();
+    threadSynchronized.wait();
+    EXPECT_EQ(canSkipSynchronizedThreads, thread->hasSynchronizedWithCodePublications(epoch));
+
+    thread->waitForCompletion();
+}
 
 } // namespace TestWebKitAPI

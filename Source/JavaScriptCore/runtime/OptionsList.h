@@ -584,6 +584,7 @@ bool hasCapacityToUseLargeGigacage();
     \
     v(Bool, useBBQTierUpChecks, true, Normal, "Enables tier up checks for our BBQ code."_s) \
     v(Bool, useWasmOSR, true, Normal, nullptr) \
+    v(Unsigned, wasmInstructionCacheBarrierGatherMicroseconds, 20, Normal, "How long a Wasm compiler thread publishing code waits for others to share its instruction-cache barrier. With 0, only publications arriving while a barrier is in progress share the next one."_s) \
     v(Int32, thresholdForBBQOptimizeAfterWarmUp, 150, Normal, "The count before we tier up a function to BBQ."_s) \
     v(Int32, thresholdForBBQOptimizeSoon, 50, Normal, nullptr) \
     v(Int32, thresholdForOMGOptimizeAfterWarmUp, 50000, Normal, "The count before we tier up a function to OMG."_s) \

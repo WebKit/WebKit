@@ -198,6 +198,20 @@ public:
     // change to it.
     WTF_EXPORT_PRIVATE void barrierInstructionCache();
 
+    // A publisher advances the epoch after flushing its code and before calling barrierInstructionCache(). A
+    // thread that executes its own instruction synchronization barrier after observing that epoch can be skipped.
+    // Advancing fails once the epoch is at its maximum; the caller then restarts it, holding the same lock under
+    // which it reads codePublicationEpoch() and hasSynchronizedWithCodePublications() for those threads.
+    WTF_EXPORT_PRIVATE static bool tryAdvanceCodePublicationEpoch();
+    WTF_EXPORT_PRIVATE static void restartCodePublicationEpochIfExhausted(const AbstractLocker&, const ListHashSet<Ref<Thread>>&);
+    WTF_EXPORT_PRIVATE static void setCodePublicationEpochForTesting(uint64_t);
+    WTF_EXPORT_PRIVATE static uint64_t codePublicationEpoch();
+#if CPU(ARM64)
+    static void synchronizeWithCodePublications();
+#else
+    static void synchronizeWithCodePublications() { }
+#endif
+    WTF_EXPORT_PRIVATE bool hasSynchronizedWithCodePublications(uint64_t epoch) const;
 #if USE(PTHREADS)
 #if OS(LINUX)
     WTF_EXPORT_PRIVATE static ThreadIdentifier currentID();
@@ -407,6 +421,11 @@ protected:
 
     QOS m_qos { defaultQOS };
     SchedulingPolicy m_schedulingPolicy { SchedulingPolicy::Other };
+#if CPU(ARM64)
+    WTF_EXPORT_PRIVATE static void synchronizeWithCodePublicationsSlow(Thread&);
+    std::atomic<uint64_t> m_synchronizedCodePublicationEpoch { 0 };
+#endif
+    WTF_EXPORT_PRIVATE static std::atomic<uint64_t> s_codePublicationEpoch;
 
     // Lock & ParkingLot rely on ThreadSpecific. But Thread object can be destroyed even after ThreadSpecific things are destroyed.
     // Use WordLock since WordLock does not depend on ThreadSpecific and this "Thread".
@@ -479,6 +498,17 @@ SUPPRESS_NODELETE inline Thread& Thread::currentSingleton()
         return *thread;
     return initializeCurrentTLS();
 }
+
+#if CPU(ARM64)
+ALWAYS_INLINE void Thread::synchronizeWithCodePublications()
+{
+    // Relaxed loads suffice: a stale epoch only skips a barrier the publisher still sees as missing and issues itself.
+    auto& thread = currentSingleton();
+    if (thread.m_synchronizedCodePublicationEpoch.load(std::memory_order_relaxed) == s_codePublicationEpoch.load(std::memory_order_relaxed)) [[likely]]
+        return;
+    synchronizeWithCodePublicationsSlow(thread);
+}
+#endif
 
 inline void assertIsCurrent(const Thread& thread) WTF_ASSERTS_ACQUIRED_CAPABILITY(thread)
 {

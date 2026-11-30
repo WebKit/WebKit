@@ -29,6 +29,7 @@
 
 #include <bmalloc/BPlatform.h>
 #include <cstring>
+#include <limits>
 #include <wtf/DateMath.h>
 #include <wtf/FastMalloc.h>
 #include <wtf/NeverDestroyed.h>
@@ -385,6 +386,75 @@ void Thread::registerJSThread(Thread& thread)
 {
     ASSERT(&thread == &Thread::currentSingleton());
     thread.m_isJSThread = true;
+}
+
+// Epochs are even and a round reads at least 2. A thread's record holds the epoch it last synchronized with, or 1
+// while it is synchronizing, so neither a synchronizing record nor one cleared to 0 counts as synchronized.
+static constexpr uint64_t codePublicationEpochStep = 2;
+#if CPU(ARM64)
+static constexpr uint64_t synchronizingWithCodePublicationsBit = 1;
+#endif
+static constexpr uint64_t restartedCodePublicationEpoch = codePublicationEpochStep;
+static constexpr uint64_t maximumCodePublicationEpoch = std::numeric_limits<uint64_t>::max() - 1;
+std::atomic<uint64_t> Thread::s_codePublicationEpoch { 0 };
+
+bool Thread::tryAdvanceCodePublicationEpoch()
+{
+    uint64_t epoch = s_codePublicationEpoch.load(std::memory_order_relaxed);
+    do {
+        if (epoch == maximumCodePublicationEpoch)
+            return false;
+    } while (!s_codePublicationEpoch.compare_exchange_weak(epoch, epoch + codePublicationEpochStep, std::memory_order_seq_cst, std::memory_order_relaxed));
+    return true;
+}
+
+void Thread::restartCodePublicationEpochIfExhausted(const AbstractLocker&, const ListHashSet<Ref<Thread>>& threads)
+{
+    if (s_codePublicationEpoch.load(std::memory_order_seq_cst) != maximumCodePublicationEpoch)
+        return;
+    s_codePublicationEpoch.store(restartedCodePublicationEpoch, std::memory_order_seq_cst);
+#if CPU(ARM64)
+    // A thread inside synchronizeWithCodePublications() may still store an epoch it loaded before the restart,
+    // so wait for it to finish before clearing its record.
+    for (auto& thread : threads) {
+        while (thread->m_synchronizedCodePublicationEpoch.load(std::memory_order_seq_cst) & synchronizingWithCodePublicationsBit)
+            Thread::yield();
+        thread->m_synchronizedCodePublicationEpoch.store(0, std::memory_order_seq_cst);
+    }
+#else
+    UNUSED_PARAM(threads);
+#endif
+}
+
+void Thread::setCodePublicationEpochForTesting(uint64_t epoch)
+{
+    RELEASE_ASSERT(!(epoch % codePublicationEpochStep));
+    s_codePublicationEpoch.store(epoch, std::memory_order_seq_cst);
+}
+
+uint64_t Thread::codePublicationEpoch()
+{
+    return s_codePublicationEpoch.load(std::memory_order_acquire);
+}
+
+#if CPU(ARM64)
+void Thread::synchronizeWithCodePublicationsSlow(Thread& thread)
+{
+    thread.m_synchronizedCodePublicationEpoch.store(synchronizingWithCodePublicationsBit, std::memory_order_seq_cst);
+    uint64_t epoch = s_codePublicationEpoch.load(std::memory_order_seq_cst);
+    crossModifyingCodeFence();
+    thread.m_synchronizedCodePublicationEpoch.store(epoch, std::memory_order_release);
+}
+#endif
+
+bool Thread::hasSynchronizedWithCodePublications(uint64_t epoch) const
+{
+#if CPU(ARM64)
+    return m_synchronizedCodePublicationEpoch.load(std::memory_order_acquire) >= epoch;
+#else
+    UNUSED_PARAM(epoch);
+    return false;
+#endif
 }
 
 void Thread::setCurrentThreadIsUserInteractive(int relativePriority)
