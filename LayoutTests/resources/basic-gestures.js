@@ -1,5 +1,8 @@
 function didShowKeyboard()
 {
+    if (testRunner.isKeyboardImmediatelyAvailable)
+        return Promise.resolve();
+
     return new Promise(resolve => {
         testRunner.runUIScript(`
             (function() {
