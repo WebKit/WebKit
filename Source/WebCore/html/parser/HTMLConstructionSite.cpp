@@ -316,6 +316,7 @@ Ref<ContainerNode> HTMLConstructionSite::sanitizerAdjustedParent(Ref<ContainerNo
 // https://html.spec.whatwg.org/multipage/parsing.html#adjusted-insertion-location
 void HTMLConstructionSite::applySanitizerRedirect(HTMLConstructionSiteTask& task) const
 {
+    resolveFosterSite(task);
     if (m_sanitizerRedirects.isEmpty())
         return;
     auto it = m_sanitizerRedirects.find(Ref<ContainerNode> { *task.parent });

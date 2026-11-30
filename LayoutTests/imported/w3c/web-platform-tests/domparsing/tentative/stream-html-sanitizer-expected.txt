@@ -11,7 +11,7 @@ PASS element.streamHTML with sanitizer should sanitize template contents
 PASS element.streamHTML: sanitizer shouldn't allow escaping template
 PASS element.streamHTML: replaced <template> inside a table drops its contents
 PASS element.streamHTML: sanitizer takes effect after foster parenting
-FAIL element.streamHTML: sanitizer with foster parenting: replaceWithChildrenElements assert_equals: expected "<p></p><p>Content</p><table><tbody><td></td></tbody></table>" but got "<table><tbody><td></td></tbody></table><p></p><p>Content</p>"
+PASS element.streamHTML: sanitizer with foster parenting: replaceWithChildrenElements
 PASS element.streamHTML: sanitizer with foster parenting: removeElements
 PASS element.streamHTML: sanitizer takes effect after adoption agency (1)
 PASS element.streamHTML: sanitizer takes effect after adoption agency (2)
@@ -20,7 +20,7 @@ PASS element.streamHTML: passing an invalid sanitizer config should not create t
 PASS element.streamHTML: Noah's Ark clause compares attributes before sanitization
 PASS element.streamHTML: Noah's Ark clause still applies to identical sanitized attributes
 PASS element.streamHTML: foster parenting when table's parent in stack is in replaceWithChildrenElements
-FAIL element.streamHTML: foster-parented replaceWithChildrenElements element unwraps before table assert_equals: expected "<span>Content</span><table><tbody><tr><td>cell</td></tr></tbody></table>" but got "<table><tbody><tr><td>cell</td></tr></tbody></table><span>Content</span>"
+PASS element.streamHTML: foster-parented replaceWithChildrenElements element unwraps before table
 PASS element.streamHTML: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root
 PASS element.streamHTMLUnsafe with sanitizer {removeElements}
 PASS element.streamHTMLUnsafe with sanitizer {elements}
@@ -34,7 +34,7 @@ PASS element.streamHTMLUnsafe with sanitizer should sanitize template contents
 PASS element.streamHTMLUnsafe: sanitizer shouldn't allow escaping template
 PASS element.streamHTMLUnsafe: replaced <template> inside a table drops its contents
 PASS element.streamHTMLUnsafe: sanitizer takes effect after foster parenting
-FAIL element.streamHTMLUnsafe: sanitizer with foster parenting: replaceWithChildrenElements assert_equals: expected "<p></p><p>Content</p><table><tbody><td></td></tbody></table>" but got "<table><tbody><td></td></tbody></table><p></p><p>Content</p>"
+PASS element.streamHTMLUnsafe: sanitizer with foster parenting: replaceWithChildrenElements
 PASS element.streamHTMLUnsafe: sanitizer with foster parenting: removeElements
 PASS element.streamHTMLUnsafe: sanitizer takes effect after adoption agency (1)
 PASS element.streamHTMLUnsafe: sanitizer takes effect after adoption agency (2)
@@ -43,7 +43,7 @@ PASS element.streamHTMLUnsafe: passing an invalid sanitizer config should not cr
 PASS element.streamHTMLUnsafe: Noah's Ark clause compares attributes before sanitization
 PASS element.streamHTMLUnsafe: Noah's Ark clause still applies to identical sanitized attributes
 PASS element.streamHTMLUnsafe: foster parenting when table's parent in stack is in replaceWithChildrenElements
-FAIL element.streamHTMLUnsafe: foster-parented replaceWithChildrenElements element unwraps before table assert_equals: expected "<span>Content</span><table><tbody><tr><td>cell</td></tr></tbody></table>" but got "<table><tbody><tr><td>cell</td></tr></tbody></table><span>Content</span>"
+PASS element.streamHTMLUnsafe: foster-parented replaceWithChildrenElements element unwraps before table
 PASS element.streamHTMLUnsafe: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root
 PASS element.streamAppendHTML with sanitizer {removeElements}
 PASS element.streamAppendHTML with sanitizer {elements}
@@ -57,7 +57,7 @@ PASS element.streamAppendHTML with sanitizer should sanitize template contents
 PASS element.streamAppendHTML: sanitizer shouldn't allow escaping template
 PASS element.streamAppendHTML: replaced <template> inside a table drops its contents
 PASS element.streamAppendHTML: sanitizer takes effect after foster parenting
-FAIL element.streamAppendHTML: sanitizer with foster parenting: replaceWithChildrenElements assert_equals: expected "<p></p><p>Content</p><table><tbody><td></td></tbody></table>" but got "<table><tbody><td></td></tbody></table><p></p><p>Content</p>"
+PASS element.streamAppendHTML: sanitizer with foster parenting: replaceWithChildrenElements
 PASS element.streamAppendHTML: sanitizer with foster parenting: removeElements
 PASS element.streamAppendHTML: sanitizer takes effect after adoption agency (1)
 PASS element.streamAppendHTML: sanitizer takes effect after adoption agency (2)
@@ -66,7 +66,7 @@ PASS element.streamAppendHTML: passing an invalid sanitizer config should not cr
 PASS element.streamAppendHTML: Noah's Ark clause compares attributes before sanitization
 PASS element.streamAppendHTML: Noah's Ark clause still applies to identical sanitized attributes
 PASS element.streamAppendHTML: foster parenting when table's parent in stack is in replaceWithChildrenElements
-FAIL element.streamAppendHTML: foster-parented replaceWithChildrenElements element unwraps before table assert_equals: expected "<span>Content</span><table><tbody><tr><td>cell</td></tr></tbody></table>" but got "<table><tbody><tr><td>cell</td></tr></tbody></table><span>Content</span>"
+PASS element.streamAppendHTML: foster-parented replaceWithChildrenElements element unwraps before table
 PASS element.streamAppendHTML: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root
 PASS element.streamAppendHTMLUnsafe with sanitizer {removeElements}
 PASS element.streamAppendHTMLUnsafe with sanitizer {elements}
@@ -80,7 +80,7 @@ PASS element.streamAppendHTMLUnsafe with sanitizer should sanitize template cont
 PASS element.streamAppendHTMLUnsafe: sanitizer shouldn't allow escaping template
 PASS element.streamAppendHTMLUnsafe: replaced <template> inside a table drops its contents
 PASS element.streamAppendHTMLUnsafe: sanitizer takes effect after foster parenting
-FAIL element.streamAppendHTMLUnsafe: sanitizer with foster parenting: replaceWithChildrenElements assert_equals: expected "<p></p><p>Content</p><table><tbody><td></td></tbody></table>" but got "<table><tbody><td></td></tbody></table><p></p><p>Content</p>"
+PASS element.streamAppendHTMLUnsafe: sanitizer with foster parenting: replaceWithChildrenElements
 PASS element.streamAppendHTMLUnsafe: sanitizer with foster parenting: removeElements
 PASS element.streamAppendHTMLUnsafe: sanitizer takes effect after adoption agency (1)
 PASS element.streamAppendHTMLUnsafe: sanitizer takes effect after adoption agency (2)
@@ -89,7 +89,7 @@ PASS element.streamAppendHTMLUnsafe: passing an invalid sanitizer config should 
 PASS element.streamAppendHTMLUnsafe: Noah's Ark clause compares attributes before sanitization
 PASS element.streamAppendHTMLUnsafe: Noah's Ark clause still applies to identical sanitized attributes
 PASS element.streamAppendHTMLUnsafe: foster parenting when table's parent in stack is in replaceWithChildrenElements
-FAIL element.streamAppendHTMLUnsafe: foster-parented replaceWithChildrenElements element unwraps before table assert_equals: expected "<span>Content</span><table><tbody><tr><td>cell</td></tr></tbody></table>" but got "<table><tbody><tr><td>cell</td></tr></tbody></table><span>Content</span>"
+PASS element.streamAppendHTMLUnsafe: foster-parented replaceWithChildrenElements element unwraps before table
 PASS element.streamAppendHTMLUnsafe: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root
 PASS element.streamPrependHTML with sanitizer {removeElements}
 PASS element.streamPrependHTML with sanitizer {elements}
@@ -103,7 +103,7 @@ PASS element.streamPrependHTML with sanitizer should sanitize template contents
 PASS element.streamPrependHTML: sanitizer shouldn't allow escaping template
 PASS element.streamPrependHTML: replaced <template> inside a table drops its contents
 PASS element.streamPrependHTML: sanitizer takes effect after foster parenting
-FAIL element.streamPrependHTML: sanitizer with foster parenting: replaceWithChildrenElements assert_equals: expected "<p></p><p>Content</p><table><tbody><td></td></tbody></table>" but got "<table><tbody><td></td></tbody></table><p></p><p>Content</p>"
+PASS element.streamPrependHTML: sanitizer with foster parenting: replaceWithChildrenElements
 PASS element.streamPrependHTML: sanitizer with foster parenting: removeElements
 PASS element.streamPrependHTML: sanitizer takes effect after adoption agency (1)
 PASS element.streamPrependHTML: sanitizer takes effect after adoption agency (2)
@@ -112,7 +112,7 @@ PASS element.streamPrependHTML: passing an invalid sanitizer config should not c
 PASS element.streamPrependHTML: Noah's Ark clause compares attributes before sanitization
 PASS element.streamPrependHTML: Noah's Ark clause still applies to identical sanitized attributes
 PASS element.streamPrependHTML: foster parenting when table's parent in stack is in replaceWithChildrenElements
-FAIL element.streamPrependHTML: foster-parented replaceWithChildrenElements element unwraps before table assert_equals: expected "<span>Content</span><table><tbody><tr><td>cell</td></tr></tbody></table>" but got "<table><tbody><tr><td>cell</td></tr></tbody></table><span>Content</span>"
+PASS element.streamPrependHTML: foster-parented replaceWithChildrenElements element unwraps before table
 PASS element.streamPrependHTML: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root
 PASS element.streamPrependHTMLUnsafe with sanitizer {removeElements}
 PASS element.streamPrependHTMLUnsafe with sanitizer {elements}
@@ -126,7 +126,7 @@ PASS element.streamPrependHTMLUnsafe with sanitizer should sanitize template con
 PASS element.streamPrependHTMLUnsafe: sanitizer shouldn't allow escaping template
 PASS element.streamPrependHTMLUnsafe: replaced <template> inside a table drops its contents
 PASS element.streamPrependHTMLUnsafe: sanitizer takes effect after foster parenting
-FAIL element.streamPrependHTMLUnsafe: sanitizer with foster parenting: replaceWithChildrenElements assert_equals: expected "<p></p><p>Content</p><table><tbody><td></td></tbody></table>" but got "<table><tbody><td></td></tbody></table><p></p><p>Content</p>"
+PASS element.streamPrependHTMLUnsafe: sanitizer with foster parenting: replaceWithChildrenElements
 PASS element.streamPrependHTMLUnsafe: sanitizer with foster parenting: removeElements
 PASS element.streamPrependHTMLUnsafe: sanitizer takes effect after adoption agency (1)
 PASS element.streamPrependHTMLUnsafe: sanitizer takes effect after adoption agency (2)
@@ -135,7 +135,7 @@ PASS element.streamPrependHTMLUnsafe: passing an invalid sanitizer config should
 PASS element.streamPrependHTMLUnsafe: Noah's Ark clause compares attributes before sanitization
 PASS element.streamPrependHTMLUnsafe: Noah's Ark clause still applies to identical sanitized attributes
 PASS element.streamPrependHTMLUnsafe: foster parenting when table's parent in stack is in replaceWithChildrenElements
-FAIL element.streamPrependHTMLUnsafe: foster-parented replaceWithChildrenElements element unwraps before table assert_equals: expected "<span>Content</span><table><tbody><tr><td>cell</td></tr></tbody></table>" but got "<table><tbody><tr><td>cell</td></tr></tbody></table><span>Content</span>"
+PASS element.streamPrependHTMLUnsafe: foster-parented replaceWithChildrenElements element unwraps before table
 PASS element.streamPrependHTMLUnsafe: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root
 PASS element.streamBeforeHTML with sanitizer {removeElements}
 PASS element.streamBeforeHTML with sanitizer {elements}
@@ -149,7 +149,7 @@ PASS element.streamBeforeHTML with sanitizer should sanitize template contents
 PASS element.streamBeforeHTML: sanitizer shouldn't allow escaping template
 PASS element.streamBeforeHTML: replaced <template> inside a table drops its contents
 PASS element.streamBeforeHTML: sanitizer takes effect after foster parenting
-FAIL element.streamBeforeHTML: sanitizer with foster parenting: replaceWithChildrenElements assert_equals: expected "<p></p><p>Content</p><table><tbody><td></td></tbody></table><div></div>" but got "<table><tbody><td></td></tbody></table><p></p><p>Content</p><div></div>"
+PASS element.streamBeforeHTML: sanitizer with foster parenting: replaceWithChildrenElements
 PASS element.streamBeforeHTML: sanitizer with foster parenting: removeElements
 PASS element.streamBeforeHTML: sanitizer takes effect after adoption agency (1)
 PASS element.streamBeforeHTML: sanitizer takes effect after adoption agency (2)
@@ -158,7 +158,7 @@ PASS element.streamBeforeHTML: passing an invalid sanitizer config should not cr
 PASS element.streamBeforeHTML: Noah's Ark clause compares attributes before sanitization
 PASS element.streamBeforeHTML: Noah's Ark clause still applies to identical sanitized attributes
 PASS element.streamBeforeHTML: foster parenting when table's parent in stack is in replaceWithChildrenElements
-FAIL element.streamBeforeHTML: foster-parented replaceWithChildrenElements element unwraps before table assert_equals: expected "<span>Content</span><table><tbody><tr><td>cell</td></tr></tbody></table><div></div>" but got "<table><tbody><tr><td>cell</td></tr></tbody></table><span>Content</span><div></div>"
+PASS element.streamBeforeHTML: foster-parented replaceWithChildrenElements element unwraps before table
 PASS element.streamBeforeHTML: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root
 PASS element.streamBeforeHTMLUnsafe with sanitizer {removeElements}
 PASS element.streamBeforeHTMLUnsafe with sanitizer {elements}
@@ -172,7 +172,7 @@ PASS element.streamBeforeHTMLUnsafe with sanitizer should sanitize template cont
 PASS element.streamBeforeHTMLUnsafe: sanitizer shouldn't allow escaping template
 PASS element.streamBeforeHTMLUnsafe: replaced <template> inside a table drops its contents
 PASS element.streamBeforeHTMLUnsafe: sanitizer takes effect after foster parenting
-FAIL element.streamBeforeHTMLUnsafe: sanitizer with foster parenting: replaceWithChildrenElements assert_equals: expected "<p></p><p>Content</p><table><tbody><td></td></tbody></table><div></div>" but got "<table><tbody><td></td></tbody></table><p></p><p>Content</p><div></div>"
+PASS element.streamBeforeHTMLUnsafe: sanitizer with foster parenting: replaceWithChildrenElements
 PASS element.streamBeforeHTMLUnsafe: sanitizer with foster parenting: removeElements
 PASS element.streamBeforeHTMLUnsafe: sanitizer takes effect after adoption agency (1)
 PASS element.streamBeforeHTMLUnsafe: sanitizer takes effect after adoption agency (2)
@@ -181,7 +181,7 @@ PASS element.streamBeforeHTMLUnsafe: passing an invalid sanitizer config should 
 PASS element.streamBeforeHTMLUnsafe: Noah's Ark clause compares attributes before sanitization
 PASS element.streamBeforeHTMLUnsafe: Noah's Ark clause still applies to identical sanitized attributes
 PASS element.streamBeforeHTMLUnsafe: foster parenting when table's parent in stack is in replaceWithChildrenElements
-FAIL element.streamBeforeHTMLUnsafe: foster-parented replaceWithChildrenElements element unwraps before table assert_equals: expected "<span>Content</span><table><tbody><tr><td>cell</td></tr></tbody></table><div></div>" but got "<table><tbody><tr><td>cell</td></tr></tbody></table><span>Content</span><div></div>"
+PASS element.streamBeforeHTMLUnsafe: foster-parented replaceWithChildrenElements element unwraps before table
 PASS element.streamBeforeHTMLUnsafe: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root
 PASS element.streamAfterHTML with sanitizer {removeElements}
 PASS element.streamAfterHTML with sanitizer {elements}
@@ -195,7 +195,7 @@ PASS element.streamAfterHTML with sanitizer should sanitize template contents
 PASS element.streamAfterHTML: sanitizer shouldn't allow escaping template
 PASS element.streamAfterHTML: replaced <template> inside a table drops its contents
 PASS element.streamAfterHTML: sanitizer takes effect after foster parenting
-FAIL element.streamAfterHTML: sanitizer with foster parenting: replaceWithChildrenElements assert_equals: expected "<div></div><p></p><p>Content</p><table><tbody><td></td></tbody></table>" but got "<div></div><table><tbody><td></td></tbody></table><p></p><p>Content</p>"
+PASS element.streamAfterHTML: sanitizer with foster parenting: replaceWithChildrenElements
 PASS element.streamAfterHTML: sanitizer with foster parenting: removeElements
 PASS element.streamAfterHTML: sanitizer takes effect after adoption agency (1)
 PASS element.streamAfterHTML: sanitizer takes effect after adoption agency (2)
@@ -204,7 +204,7 @@ PASS element.streamAfterHTML: passing an invalid sanitizer config should not cre
 PASS element.streamAfterHTML: Noah's Ark clause compares attributes before sanitization
 PASS element.streamAfterHTML: Noah's Ark clause still applies to identical sanitized attributes
 PASS element.streamAfterHTML: foster parenting when table's parent in stack is in replaceWithChildrenElements
-FAIL element.streamAfterHTML: foster-parented replaceWithChildrenElements element unwraps before table assert_equals: expected "<div></div><span>Content</span><table><tbody><tr><td>cell</td></tr></tbody></table>" but got "<div></div><table><tbody><tr><td>cell</td></tr></tbody></table><span>Content</span>"
+PASS element.streamAfterHTML: foster-parented replaceWithChildrenElements element unwraps before table
 PASS element.streamAfterHTML: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root
 PASS element.streamAfterHTMLUnsafe with sanitizer {removeElements}
 PASS element.streamAfterHTMLUnsafe with sanitizer {elements}
@@ -218,7 +218,7 @@ PASS element.streamAfterHTMLUnsafe with sanitizer should sanitize template conte
 PASS element.streamAfterHTMLUnsafe: sanitizer shouldn't allow escaping template
 PASS element.streamAfterHTMLUnsafe: replaced <template> inside a table drops its contents
 PASS element.streamAfterHTMLUnsafe: sanitizer takes effect after foster parenting
-FAIL element.streamAfterHTMLUnsafe: sanitizer with foster parenting: replaceWithChildrenElements assert_equals: expected "<div></div><p></p><p>Content</p><table><tbody><td></td></tbody></table>" but got "<div></div><table><tbody><td></td></tbody></table><p></p><p>Content</p>"
+PASS element.streamAfterHTMLUnsafe: sanitizer with foster parenting: replaceWithChildrenElements
 PASS element.streamAfterHTMLUnsafe: sanitizer with foster parenting: removeElements
 PASS element.streamAfterHTMLUnsafe: sanitizer takes effect after adoption agency (1)
 PASS element.streamAfterHTMLUnsafe: sanitizer takes effect after adoption agency (2)
@@ -227,7 +227,7 @@ PASS element.streamAfterHTMLUnsafe: passing an invalid sanitizer config should n
 PASS element.streamAfterHTMLUnsafe: Noah's Ark clause compares attributes before sanitization
 PASS element.streamAfterHTMLUnsafe: Noah's Ark clause still applies to identical sanitized attributes
 PASS element.streamAfterHTMLUnsafe: foster parenting when table's parent in stack is in replaceWithChildrenElements
-FAIL element.streamAfterHTMLUnsafe: foster-parented replaceWithChildrenElements element unwraps before table assert_equals: expected "<div></div><span>Content</span><table><tbody><tr><td>cell</td></tr></tbody></table>" but got "<div></div><table><tbody><tr><td>cell</td></tr></tbody></table><span>Content</span>"
+PASS element.streamAfterHTMLUnsafe: foster-parented replaceWithChildrenElements element unwraps before table
 PASS element.streamAfterHTMLUnsafe: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root
 PASS element.streamReplaceWithHTML with sanitizer {removeElements}
 PASS element.streamReplaceWithHTML with sanitizer {elements}
@@ -241,7 +241,7 @@ PASS element.streamReplaceWithHTML with sanitizer should sanitize template conte
 PASS element.streamReplaceWithHTML: sanitizer shouldn't allow escaping template
 PASS element.streamReplaceWithHTML: replaced <template> inside a table drops its contents
 PASS element.streamReplaceWithHTML: sanitizer takes effect after foster parenting
-FAIL element.streamReplaceWithHTML: sanitizer with foster parenting: replaceWithChildrenElements assert_equals: expected "<p></p><p>Content</p><table><tbody><td></td></tbody></table>" but got "<table><tbody><td></td></tbody></table><p></p><p>Content</p>"
+PASS element.streamReplaceWithHTML: sanitizer with foster parenting: replaceWithChildrenElements
 PASS element.streamReplaceWithHTML: sanitizer with foster parenting: removeElements
 PASS element.streamReplaceWithHTML: sanitizer takes effect after adoption agency (1)
 PASS element.streamReplaceWithHTML: sanitizer takes effect after adoption agency (2)
@@ -250,7 +250,7 @@ PASS element.streamReplaceWithHTML: passing an invalid sanitizer config should n
 PASS element.streamReplaceWithHTML: Noah's Ark clause compares attributes before sanitization
 PASS element.streamReplaceWithHTML: Noah's Ark clause still applies to identical sanitized attributes
 PASS element.streamReplaceWithHTML: foster parenting when table's parent in stack is in replaceWithChildrenElements
-FAIL element.streamReplaceWithHTML: foster-parented replaceWithChildrenElements element unwraps before table assert_equals: expected "<span>Content</span><table><tbody><tr><td>cell</td></tr></tbody></table>" but got "<table><tbody><tr><td>cell</td></tr></tbody></table><span>Content</span>"
+PASS element.streamReplaceWithHTML: foster-parented replaceWithChildrenElements element unwraps before table
 PASS element.streamReplaceWithHTML: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root
 PASS element.streamReplaceWithHTMLUnsafe with sanitizer {removeElements}
 PASS element.streamReplaceWithHTMLUnsafe with sanitizer {elements}
@@ -264,7 +264,7 @@ PASS element.streamReplaceWithHTMLUnsafe with sanitizer should sanitize template
 PASS element.streamReplaceWithHTMLUnsafe: sanitizer shouldn't allow escaping template
 PASS element.streamReplaceWithHTMLUnsafe: replaced <template> inside a table drops its contents
 PASS element.streamReplaceWithHTMLUnsafe: sanitizer takes effect after foster parenting
-FAIL element.streamReplaceWithHTMLUnsafe: sanitizer with foster parenting: replaceWithChildrenElements assert_equals: expected "<p></p><p>Content</p><table><tbody><td></td></tbody></table>" but got "<table><tbody><td></td></tbody></table><p></p><p>Content</p>"
+PASS element.streamReplaceWithHTMLUnsafe: sanitizer with foster parenting: replaceWithChildrenElements
 PASS element.streamReplaceWithHTMLUnsafe: sanitizer with foster parenting: removeElements
 PASS element.streamReplaceWithHTMLUnsafe: sanitizer takes effect after adoption agency (1)
 PASS element.streamReplaceWithHTMLUnsafe: sanitizer takes effect after adoption agency (2)
@@ -273,6 +273,6 @@ PASS element.streamReplaceWithHTMLUnsafe: passing an invalid sanitizer config sh
 PASS element.streamReplaceWithHTMLUnsafe: Noah's Ark clause compares attributes before sanitization
 PASS element.streamReplaceWithHTMLUnsafe: Noah's Ark clause still applies to identical sanitized attributes
 PASS element.streamReplaceWithHTMLUnsafe: foster parenting when table's parent in stack is in replaceWithChildrenElements
-FAIL element.streamReplaceWithHTMLUnsafe: foster-parented replaceWithChildrenElements element unwraps before table assert_equals: expected "<span>Content</span><table><tbody><tr><td>cell</td></tr></tbody></table>" but got "<table><tbody><tr><td>cell</td></tr></tbody></table><span>Content</span>"
+PASS element.streamReplaceWithHTMLUnsafe: foster-parented replaceWithChildrenElements element unwraps before table
 PASS element.streamReplaceWithHTMLUnsafe: replaceWithChildrenElements preserves ownerDocument and does not attach inner declarative shadow root
 
