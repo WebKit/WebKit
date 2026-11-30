@@ -27,6 +27,7 @@
 
 #if USE(COORDINATED_GRAPHICS)
 #include "GraphicsLayerContentsDisplayDelegate.h"
+#include <wtf/Lock.h>
 #include <wtf/Ref.h>
 
 namespace WebCore {
@@ -35,23 +36,21 @@ class GraphicsLayer;
 
 class GraphicsLayerAsyncContentsDisplayDelegateCoordinated final : public GraphicsLayerAsyncContentsDisplayDelegate {
 public:
-    static Ref<GraphicsLayerAsyncContentsDisplayDelegateCoordinated> create(GraphicsLayer& layer)
-    {
-        return adoptRef(*new GraphicsLayerAsyncContentsDisplayDelegateCoordinated(layer));
-    }
+    static Ref<GraphicsLayerAsyncContentsDisplayDelegateCoordinated> create(GraphicsLayer&);
     virtual ~GraphicsLayerAsyncContentsDisplayDelegateCoordinated();
 
     void updateGraphicsLayer(GraphicsLayer&);
 
 private:
-    explicit GraphicsLayerAsyncContentsDisplayDelegateCoordinated(GraphicsLayer&);
+    GraphicsLayerAsyncContentsDisplayDelegateCoordinated();
 
-    void setDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&) override { RELEASE_ASSERT_NOT_REACHED(); }
-    void display(CoordinatedPlatformLayer&, std::optional<Damage>&&) override { RELEASE_ASSERT_NOT_REACHED(); }
+    void setDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&) override;
+    void display(CoordinatedPlatformLayer&, std::optional<Damage>&&) override;
 
     bool tryCopyToLayer(ImageBuffer&, bool opaque, PlaceholderFrameIdentifier) override;
 
-    const Ref<GraphicsLayerContentsDisplayDelegate> m_delegate;
+    Lock m_displayBufferLock;
+    std::unique_ptr<CoordinatedPlatformLayerBuffer> m_displayBuffer WTF_GUARDED_BY_LOCK(m_displayBufferLock);
 };
 
 } // namespace WebCore
