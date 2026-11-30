@@ -24,25 +24,25 @@ PASS Web Animations: property <vertical-align> from neutral to [40px] at (0.6) s
 PASS Web Animations: property <vertical-align> from neutral to [40px] at (1) should be [40px]
 PASS Web Animations: property <vertical-align> from neutral to [40px] at (1.5) should be [55px]
 FAIL CSS Transitions: property <vertical-align> from [initial] to [100px] at (-0.5) should be [-50px] assert_equals: expected "- 50px " but got "100px "
-FAIL CSS Transitions: property <vertical-align> from [initial] to [100px] at (0) should be [0px] assert_equals: expected "0px " but got "100px "
+FAIL CSS Transitions: property <vertical-align> from [initial] to [100px] at (0) should be [0px] assert_equals: expected "baseline " but got "100px "
 FAIL CSS Transitions: property <vertical-align> from [initial] to [100px] at (0.3) should be [30px] assert_equals: expected "30px " but got "100px "
 FAIL CSS Transitions: property <vertical-align> from [initial] to [100px] at (0.6) should be [60px] assert_equals: expected "60px " but got "100px "
 PASS CSS Transitions: property <vertical-align> from [initial] to [100px] at (1) should be [100px]
 FAIL CSS Transitions: property <vertical-align> from [initial] to [100px] at (1.5) should be [150px] assert_equals: expected "150px " but got "100px "
 FAIL CSS Transitions with transition: all: property <vertical-align> from [initial] to [100px] at (-0.5) should be [-50px] assert_equals: expected "- 50px " but got "100px "
-FAIL CSS Transitions with transition: all: property <vertical-align> from [initial] to [100px] at (0) should be [0px] assert_equals: expected "0px " but got "100px "
+FAIL CSS Transitions with transition: all: property <vertical-align> from [initial] to [100px] at (0) should be [0px] assert_equals: expected "baseline " but got "100px "
 FAIL CSS Transitions with transition: all: property <vertical-align> from [initial] to [100px] at (0.3) should be [30px] assert_equals: expected "30px " but got "100px "
 FAIL CSS Transitions with transition: all: property <vertical-align> from [initial] to [100px] at (0.6) should be [60px] assert_equals: expected "60px " but got "100px "
 PASS CSS Transitions with transition: all: property <vertical-align> from [initial] to [100px] at (1) should be [100px]
 FAIL CSS Transitions with transition: all: property <vertical-align> from [initial] to [100px] at (1.5) should be [150px] assert_equals: expected "150px " but got "100px "
 FAIL CSS Animations: property <vertical-align> from [initial] to [100px] at (-0.5) should be [-50px] assert_equals: expected "- 50px " but got "baseline "
-FAIL CSS Animations: property <vertical-align> from [initial] to [100px] at (0) should be [0px] assert_equals: expected "0px " but got "baseline "
+PASS CSS Animations: property <vertical-align> from [initial] to [100px] at (0) should be [0px]
 FAIL CSS Animations: property <vertical-align> from [initial] to [100px] at (0.3) should be [30px] assert_equals: expected "30px " but got "baseline "
 FAIL CSS Animations: property <vertical-align> from [initial] to [100px] at (0.6) should be [60px] assert_equals: expected "60px " but got "100px "
 PASS CSS Animations: property <vertical-align> from [initial] to [100px] at (1) should be [100px]
 FAIL CSS Animations: property <vertical-align> from [initial] to [100px] at (1.5) should be [150px] assert_equals: expected "150px " but got "100px "
 FAIL Web Animations: property <vertical-align> from [initial] to [100px] at (-0.5) should be [-50px] assert_equals: expected "- 50px " but got "baseline "
-FAIL Web Animations: property <vertical-align> from [initial] to [100px] at (0) should be [0px] assert_equals: expected "0px " but got "baseline "
+PASS Web Animations: property <vertical-align> from [initial] to [100px] at (0) should be [0px]
 FAIL Web Animations: property <vertical-align> from [initial] to [100px] at (0.3) should be [30px] assert_equals: expected "30px " but got "baseline "
 FAIL Web Animations: property <vertical-align> from [initial] to [100px] at (0.6) should be [60px] assert_equals: expected "60px " but got "100px "
 PASS Web Animations: property <vertical-align> from [initial] to [100px] at (1) should be [100px]
@@ -72,25 +72,25 @@ PASS Web Animations: property <vertical-align> from [inherit] to [40px] at (0.6)
 PASS Web Animations: property <vertical-align> from [inherit] to [40px] at (1) should be [40px]
 PASS Web Animations: property <vertical-align> from [inherit] to [40px] at (1.5) should be [10px]
 FAIL CSS Transitions: property <vertical-align> from [unset] to [100px] at (-0.5) should be [-50px] assert_equals: expected "- 50px " but got "100px "
-FAIL CSS Transitions: property <vertical-align> from [unset] to [100px] at (0) should be [0px] assert_equals: expected "0px " but got "100px "
+FAIL CSS Transitions: property <vertical-align> from [unset] to [100px] at (0) should be [0px] assert_equals: expected "baseline " but got "100px "
 FAIL CSS Transitions: property <vertical-align> from [unset] to [100px] at (0.3) should be [30px] assert_equals: expected "30px " but got "100px "
 FAIL CSS Transitions: property <vertical-align> from [unset] to [100px] at (0.6) should be [60px] assert_equals: expected "60px " but got "100px "
 PASS CSS Transitions: property <vertical-align> from [unset] to [100px] at (1) should be [100px]
 FAIL CSS Transitions: property <vertical-align> from [unset] to [100px] at (1.5) should be [150px] assert_equals: expected "150px " but got "100px "
 FAIL CSS Transitions with transition: all: property <vertical-align> from [unset] to [100px] at (-0.5) should be [-50px] assert_equals: expected "- 50px " but got "100px "
-FAIL CSS Transitions with transition: all: property <vertical-align> from [unset] to [100px] at (0) should be [0px] assert_equals: expected "0px " but got "100px "
+FAIL CSS Transitions with transition: all: property <vertical-align> from [unset] to [100px] at (0) should be [0px] assert_equals: expected "baseline " but got "100px "
 FAIL CSS Transitions with transition: all: property <vertical-align> from [unset] to [100px] at (0.3) should be [30px] assert_equals: expected "30px " but got "100px "
 FAIL CSS Transitions with transition: all: property <vertical-align> from [unset] to [100px] at (0.6) should be [60px] assert_equals: expected "60px " but got "100px "
 PASS CSS Transitions with transition: all: property <vertical-align> from [unset] to [100px] at (1) should be [100px]
 FAIL CSS Transitions with transition: all: property <vertical-align> from [unset] to [100px] at (1.5) should be [150px] assert_equals: expected "150px " but got "100px "
 FAIL CSS Animations: property <vertical-align> from [unset] to [100px] at (-0.5) should be [-50px] assert_equals: expected "- 50px " but got "baseline "
-FAIL CSS Animations: property <vertical-align> from [unset] to [100px] at (0) should be [0px] assert_equals: expected "0px " but got "baseline "
+PASS CSS Animations: property <vertical-align> from [unset] to [100px] at (0) should be [0px]
 FAIL CSS Animations: property <vertical-align> from [unset] to [100px] at (0.3) should be [30px] assert_equals: expected "30px " but got "baseline "
 FAIL CSS Animations: property <vertical-align> from [unset] to [100px] at (0.6) should be [60px] assert_equals: expected "60px " but got "100px "
 PASS CSS Animations: property <vertical-align> from [unset] to [100px] at (1) should be [100px]
 FAIL CSS Animations: property <vertical-align> from [unset] to [100px] at (1.5) should be [150px] assert_equals: expected "150px " but got "100px "
 FAIL Web Animations: property <vertical-align> from [unset] to [100px] at (-0.5) should be [-50px] assert_equals: expected "- 50px " but got "baseline "
-FAIL Web Animations: property <vertical-align> from [unset] to [100px] at (0) should be [0px] assert_equals: expected "0px " but got "baseline "
+PASS Web Animations: property <vertical-align> from [unset] to [100px] at (0) should be [0px]
 FAIL Web Animations: property <vertical-align> from [unset] to [100px] at (0.3) should be [30px] assert_equals: expected "30px " but got "baseline "
 FAIL Web Animations: property <vertical-align> from [unset] to [100px] at (0.6) should be [60px] assert_equals: expected "60px " but got "100px "
 PASS Web Animations: property <vertical-align> from [unset] to [100px] at (1) should be [100px]

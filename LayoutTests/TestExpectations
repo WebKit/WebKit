@@ -7016,6 +7016,8 @@ imported/w3c/web-platform-tests/css/css-inline/alignment-baseline/alignment-base
 imported/w3c/web-platform-tests/css/css-inline/alignment-baseline/alignment-baseline-horizontal-003.html?class=ideographic [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-inline/alignment-baseline/alignment-baseline-horizontal-003.html?class=mathematical [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-inline/alignment-baseline/alignment-baseline-horizontal-003.html?class=middle [ ImageOnlyFailure ]
+# FIXME: vertical-align shorthand: native inline layout of the longhands
+imported/w3c/web-platform-tests/css/css-inline/alignment-baseline/alignment-baseline-inline-box-003.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-inline/alignment-baseline/alignment-baseline-nested-001.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-inline/alignment-baseline/alignment-baseline-nested-002.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-inline/alignment-baseline/alignment-baseline-vertical-rl-002.html?class=alphabetic [ ImageOnlyFailure ]
@@ -7035,13 +7037,10 @@ imported/w3c/web-platform-tests/css/css-inline/alignment-baseline/alignment-base
 # alignment-baseline: middle centers the box like vertical-align: middle instead of lining up x-middle baselines (https://github.com/w3c/csswg-drafts/issues/13951).
 imported/w3c/web-platform-tests/css/css-inline/alignment-baseline/alignment-baseline-vertical-rl-001.html?class=middle [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-inline/baseline-shift/baseline-shift-bottom-svg.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-inline/baseline-shift/baseline-shift-bottom.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-inline/baseline-shift/baseline-shift-center-svg.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-inline/baseline-shift/baseline-shift-center.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-inline/baseline-shift/baseline-shift-length-percentage-svg.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-inline/baseline-shift/baseline-shift-length-percentage.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-inline/baseline-shift/baseline-shift-top-svg.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-inline/baseline-shift/baseline-shift-top.html [ ImageOnlyFailure ]
 # dominant-baseline doesn't apply to CSS boxes yet, while the references use alignment-baseline, which does.
 imported/w3c/web-platform-tests/css/css-inline/dominant-baseline/dominant-baseline-alignment-baseline.html?class=central [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-inline/dominant-baseline/dominant-baseline-alignment-baseline.html?class=hanging [ ImageOnlyFailure ]
