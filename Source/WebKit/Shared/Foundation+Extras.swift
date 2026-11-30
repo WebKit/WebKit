@@ -26,7 +26,7 @@
 import FoundationEssentials
 
 typealias URL = FoundationEssentials.URL
-#else
+#elseif canImport(Darwin)
 import Foundation
 
 typealias URL = Foundation.URL

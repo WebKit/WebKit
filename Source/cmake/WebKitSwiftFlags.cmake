@@ -267,5 +267,8 @@ if (APPLE)
 else ()
     webkit_add_swift_options(
         "-Xcc -fmodules-validate-system-headers"
+        # No WebKit Swift code uses Regex: do not link _StringProcessing and
+        # _RegexParser into every process.
+        "-Xfrontend -disable-implicit-string-processing-module-import"
     )
 endif ()
