@@ -191,12 +191,23 @@ def narrowed_to_platform(rule, platform):
     return AllOf(rule, PortRelevance(port))
 
 
-# Changes that only touch these paths have no build inputs.
+# Changes that only touch these paths have no build inputs: no Xcode project, CMake or Makefile
+# target reads them, and neither do the layout test, API test, JSC or WebDriver runners.
 NO_BUILD_INPUTS = [
     re.compile(rb'^Websites/', re.IGNORECASE),
     re.compile(rb'^docs/', re.IGNORECASE),
     re.compile(rb'^metadata/', re.IGNORECASE),
-    re.compile(rb'^Tools/CISupport/(ews-build|build-webkit-org|ews-app)/', re.IGNORECASE),
+    re.compile(rb'^ManualTests/', re.IGNORECASE),
+    re.compile(rb'^resources/', re.IGNORECASE),  # Pictures for Introduction.md.
+    # Editor, AI assistant and repository metadata at the top of the checkout.
+    re.compile(rb'^\.(claude|codex|gemini|github)/', re.IGNORECASE),
+    re.compile(rb'^\.(ccls|clang-format|dir-locals\.el|editorconfig|gitattributes|gitignore|swift-format)$', re.IGNORECASE),
+    # Buildbot and EWS configuration.
+    re.compile(rb'^Tools/CISupport/(ews-build(-webserver)?|build-webkit-org(-webserver)?|ews-app)/', re.IGNORECASE),
+    # Standalone developer tools that no build or test runner reads.
+    re.compile(rb'^Tools/(CodeCoverage|CopyPermalink|CSSTestSuiteHarness|EWSTools|GCHeapInspector|IonGraph|mangleme|ReducedFTL|Tracing|VisualStudio|WebEditingTester|WebKitBot)/', re.IGNORECASE),
+    # Standalone library, only tested by the Services and WebKitPy queues.
+    re.compile(rb'^Tools/Scripts/libraries/resultsdbpy/', re.IGNORECASE),
     re.compile(rb'^(?!Source/).*\.md$', re.IGNORECASE),
 ]
 

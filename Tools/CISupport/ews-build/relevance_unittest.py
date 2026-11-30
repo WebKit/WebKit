@@ -87,6 +87,53 @@ class TestBuildRelevance(RelevanceTestCase):
         ]:
             self.assertIrrelevant(*files)
 
+    def test_editor_and_repository_metadata_is_skipped(self):
+        for files in [
+            ('+++ .claude/settings.json', '+++ .claude/plugins/.claude-plugin/marketplace.json'),
+            ('+++ .claude/plugins/build-webkit/skills/xcode/scripts/build.sh',),
+            ('+++ .codex/config.toml',),
+            ('+++ .gemini/config.yaml',),
+            ('+++ .github/CODEOWNERS', '+++ .github/pull_request_template.md'),
+            ('+++ .github/workflows/ci.yml',),
+            ('+++ .ccls', '+++ .dir-locals.el'),
+            ('+++ .clang-format', '+++ .editorconfig', '+++ .swift-format'),
+            ('+++ .gitattributes', '+++ .gitignore'),
+        ]:
+            self.assertIrrelevant(*files)
+
+    def test_manual_tests_and_introduction_images_are_skipped(self):
+        for files in [
+            ('+++ ManualTests/timeout-test.php',),
+            ('+++ ManualTests/NPN_Invoke/NPN_Invoke.xcodeproj/project.pbxproj',),
+            ('+++ ManualTests/resources/spinbox.swf', '+++ ManualTests/gtk/resources/cell.cur'),
+            ('+++ resources/js-wrapper.png', '+++ resources/xcode-add-file.png'),
+        ]:
+            self.assertIrrelevant(*files)
+
+    def test_ci_web_servers_are_skipped(self):
+        for files in [
+            ('+++ Tools/CISupport/ews-build-webserver/master.cfg', '+++ Tools/CISupport/ews-build-webserver/buildbot.tac'),
+            ('+++ Tools/CISupport/build-webkit-org-webserver/master.cfg',),
+            ('+++ Tools/CISupport/ews-build-webserver/webkitcorepy',),
+        ]:
+            self.assertIrrelevant(*files)
+
+    def test_standalone_developer_tools_are_skipped(self):
+        for tool in [
+            'CodeCoverage', 'CopyPermalink', 'CSSTestSuiteHarness', 'EWSTools', 'GCHeapInspector', 'IonGraph', 'mangleme',
+            'ReducedFTL', 'Tracing', 'VisualStudio', 'WebEditingTester', 'WebKitBot',
+        ]:
+            self.assertIrrelevant(f'+++ Tools/{tool}/foo.txt')
+            self.assertIrrelevant(f'+++ Tools/{tool}/nested/directory/foo.cpp', f'+++ Tools/{tool}/bar.sh')
+        self.assertIrrelevant('+++ Tools/WebEditingTester/WebEditingTester.xcodeproj/project.pbxproj')
+        self.assertIrrelevant('+++ Tools/mangleme/Makefile')
+        self.assertIrrelevant('+++ Tools/VisualStudio/WebKit.natvis')
+        self.assertIrrelevant('+++ Tools/Tracing/SystemTracePoints.plist')
+
+    def test_resultsdbpy_is_skipped(self):
+        self.assertIrrelevant('+++ Tools/Scripts/libraries/resultsdbpy/resultsdbpy/model/model.py')
+        self.assertIrrelevant('+++ Tools/Scripts/libraries/resultsdbpy/setup.py', '+++ Tools/Scripts/libraries/resultsdbpy/README.md')
+
     def test_changes_with_build_inputs_need_a_build(self):
         for files in [
             ('+++ Source/WebCore/dom/Node.cpp',),
@@ -101,9 +148,96 @@ class TestBuildRelevance(RelevanceTestCase):
         ]:
             self.assertRelevant(*files)
 
+    def test_build_inputs_mixed_with_skipped_paths_need_a_build(self):
+        for skipped in [
+            '+++ .github/CODEOWNERS', '+++ .gitignore', '+++ ManualTests/timeout-test.php', '+++ resources/js-wrapper.png',
+            '+++ Tools/IonGraph/src/index.ts', '+++ Tools/Scripts/libraries/resultsdbpy/setup.py',
+            '+++ Tools/CISupport/ews-build-webserver/master.cfg',
+        ]:
+            self.assertRelevant(skipped, '+++ Source/WebCore/dom/Node.cpp')
+            self.assertRelevant('+++ CMakeLists.txt', skipped)
+
+    def test_top_level_files_that_are_build_inputs_need_a_build(self):
+        for file_name in [
+            '.clangd', '.wkdev-sdk-version', 'CMakeLists.txt', 'CMakePresets.json', 'Makefile', 'Makefile.shared',
+            '.sourcefilters', '.submitproject', '.metadata_never_index', 'vcpkg.json', 'TestExpectations',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_lookalikes_of_metadata_need_a_build(self):
+        # Only the exact names at the top of the checkout are skipped.
+        for file_name in [
+            '.gitignore.orig', '.gitattributes-new', '.clang-format-ignore', '.editorconfig.bak', '.swift-format.json', '.ccls-cache',
+            '.dir-locals.elc', 'gitignore', '.githubusercontent/foo', '.claude-plugin/plugin.json', '.claude.json', '.codex-cli/foo',
+            '.gemini-extension/foo', 'Source/WebCore/inspector/.gitattributes', 'LayoutTests/.gitattributes', 'Tools/.gitignore',
+            'Source/WebKit/.clang-format', 'Source/ThirdParty/libwebrtc/.github/foo.yml', 'Source/WebKit/.claude/plugins/foo.json',
+            'LayoutTests/imported/w3c/web-platform-tests/.github/workflows/ci.yml',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_lookalikes_of_resources_and_manual_tests_need_a_build(self):
+        for file_name in [
+            'Source/WebCore/Resources/Info.plist', 'Source/WebKit/Resources/Signposts/SystemTracePoints.plist',
+            'LayoutTests/resources/js-test.js', 'LayoutTests/http/tests/resources/foo.js', 'PerformanceTests/resources/runner.js',
+            'Tools/Scripts/webkitpy/layout_tests/resources/foo.txt', 'resources-extra/foo.png', 'ManualTests-new/foo.html',
+            'Source/ManualTests/foo.html', 'LayoutTests/ManualTests/foo.html', 'ManualTests.txt',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_developer_tools_with_build_inputs_need_a_build(self):
+        for file_name in [
+            # Listed as an input of the Copy Profiling Data build phase of the Xcode projects.
+            'Tools/Profiling/Empty.profdata',
+            # lldbWebKitTester is part of the Xcode workspace and the CMake build.
+            'Tools/lldb/lldbWebKitTester/main.cpp', 'Tools/lldb/lldb_webkit.py',
+            # Listed as inputs of a build phase of the WTF Xcode project.
+            'Tools/clangd/update-clangd-config', 'Tools/clangd/clangd-config.yaml.tpl',
+            # Added to the built product archive by built-product-archive.
+            'Tools/WebKitArchiveSupport/run-webkit-archive', 'Tools/WebKitArchiveSupport/README',
+            # Not covered by the rule.
+            'Tools/FontWithFeatures/FontWithFeatures.xcodeproj/project.pbxproj', 'Tools/gdb/webkit/__init__.py', 'Tools/EditingHistory/foo.js',
+            # Built by the Xcode workspace or CMake, or run by the test runners.
+            'Tools/MiniBrowser/mac/AppDelegate.m', 'Tools/DumpRenderTree/mac/DumpRenderTree.mm', 'Tools/TestWebKitAPI/Tests/WTF/Vector.cpp',
+            'Tools/WebKitTestRunner/main.cpp', 'Tools/Scripts/build-webkit', 'Tools/Scripts/run-webkit-tests', 'Tools/Scripts/webkitpy/port/base.py',
+            'PerformanceTests/Speedometer/index.html', 'JSTests/stress/foo.js', 'WebDriverTests/TestExpectations.json',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_lookalikes_of_developer_tools_need_a_build(self):
+        for file_name in [
+            'Tools/IonGraph', 'Tools/IonGraph-old/foo.ts', 'Tools/WebKitBotX/foo.js', 'Tools/mangleme2/foo.c', 'Tools/VisualStudioCode/foo.json',
+            'Tools/ReducedFTL.c', 'Tools/Scripts/IonGraph/foo.py', 'Source/JavaScriptCore/Tools/IonGraph/foo.ts', 'LayoutTests/Tools/mangleme/foo.html',
+            'tools/foo.sh', 'Tools/Scripts/generate-coverage-data', 'Tools/Scripts/run-mangleme-tests',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_python_libraries_loaded_by_the_test_runners_need_a_build(self):
+        for file_name in [
+            # Imported by webkitscmpy, which webkitpy imports, so every runner built on webkitpy loads it.
+            'Tools/Scripts/libraries/webkitbugspy/webkitbugspy/__init__.py', 'Tools/Scripts/libraries/webkitbugspy/webkitbugspy/tracker.py',
+            'Tools/Scripts/libraries/webkitscmpy/webkitscmpy/commit.py', 'Tools/Scripts/libraries/webkitcorepy/webkitcorepy/__init__.py',
+            # Only the resultsdbpy directory itself is skipped.
+            'Tools/Scripts/libraries/resultsdbpy', 'Tools/Scripts/libraries/resultsdbpy-extra/foo.py', 'Tools/Scripts/resultsdbpy/foo.py',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_lookalikes_of_ci_support_directories_need_a_build(self):
+        for file_name in [
+            'Tools/CISupport/ews-build-webserver-old/master.cfg', 'Tools/CISupport/build-webkit-org-webserver2/master.cfg',
+            'Tools/CISupport/ews-build-webserver', 'Tools/CISupport/ews-appx/foo.py', 'Tools/CISupport/Shared/steps.py',
+            'Source/Tools/CISupport/ews-build-webserver/master.cfg',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
     def test_removed_or_renamed_files_need_a_build(self):
         self.assertRelevant('--- docs/old.md')
         self.assertRelevant('+++ docs/other.md', '--- docs/moved.md')
+        for file_name in [
+            '.github/CODEOWNERS', '.gitignore', 'ManualTests/timeout-test.php', 'resources/js-wrapper.png', 'Tools/IonGraph/src/index.ts',
+            'Tools/CISupport/ews-build-webserver/master.cfg', 'Tools/Scripts/libraries/resultsdbpy/setup.py',
+        ]:
+            self.assertRelevant(f'--- {file_name}')
+            self.assertRelevant(f'+++ {file_name}', f'--- {file_name}')
 
     def test_api_test_expectations_are_not_build_inputs(self):
         for files in [
