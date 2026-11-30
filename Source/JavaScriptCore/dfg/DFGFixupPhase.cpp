@@ -985,7 +985,7 @@ private:
         }
 
         case StringFromCharCode:
-            if (node->child1()->shouldSpeculateInt32()) {
+            if (node->child1().useKind() == Int32Use || node->child1()->shouldSpeculateInt32()) {
                 fixEdge<Int32Use>(node->child1());
                 node->clearFlags(NodeMustGenerate);
             } else if (node->child1()->shouldSpeculateNumber()) {
