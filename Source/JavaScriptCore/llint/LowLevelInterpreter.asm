@@ -1916,18 +1916,16 @@ else
 end
     doVMEntry(makeHostFunctionCall)
 if ARM64E
+    global _vmEntryToYarrJIT
+    _vmEntryToYarrJIT:
+        functionPrologue()
+        jmp t5, YarrEntryPtrTag
+
     global _vmEntryToYarrJITAfter
-end
-global _vmEntryToYarrJIT
-_vmEntryToYarrJIT:
-    functionPrologue()
-if ARM64E
-    jmp t5, YarrEntryPtrTag
     _vmEntryToYarrJITAfter:
+        functionEpilogue()
+        ret
 end
-    move cfr, sp
-    functionEpilogue()
-    ret
 
 # a0, a1, a2 are used. a3 contains function address.
 # EncodedJSValue(JIT_OPERATION_ATTRIBUTES*)(JSGlobalObject*, EncodedJSValue, PropertyName, void*);
