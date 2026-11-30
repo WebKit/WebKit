@@ -182,6 +182,9 @@ webkit.org/b/333191 fast/screen-orientation/change-event-tree-order.html [ Skip 
 # uiController.simulateRotationLikeSafari() is not implemented on macOS.
 fast/screen-orientation/orientation-in-resize-event.html [ Skip ]
 
+# WebKitTestRunner does not implement the orientation lock on macOS.
+webkit.org/b/333217 fast/screen-orientation/lock-twice-second-resolves.html [ Skip ]
+
 # The dismiss action doesn't return a result on macOS
 accessibility/dismiss-action-returns-whether-keyevent-handled.html [ Skip ]
 accessibility/isolated-tree/dismiss-action-returns-whether-keyevent-handled.html [ Skip ]

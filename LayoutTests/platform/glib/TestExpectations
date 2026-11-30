@@ -554,6 +554,9 @@ webkit.org/b/333191 fast/screen-orientation/change-event-tree-order.html [ Skip 
 # uiController.simulateRotationLikeSafari() is not implemented on glib ports.
 fast/screen-orientation/orientation-in-resize-event.html [ Skip ]
 
+# WebKitTestRunner does not implement the orientation lock on glib ports.
+webkit.org/b/333217 fast/screen-orientation/lock-twice-second-resolves.html [ Skip ]
+
 webkit.org/b/318285 imported/w3c/web-platform-tests/screen-orientation/onchange-event-subframe.html [ Skip ]
 webkit.org/b/278329 imported/w3c/web-platform-tests/screen-orientation/lock-sandboxed-iframe.html [ Skip ]
 

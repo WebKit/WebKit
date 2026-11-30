@@ -1,0 +1,12 @@
+A second lock() call aborts the pending first request, and the second request settles on its own.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS firstResult.status is "rejected"
+PASS firstResult.reason.name is "AbortError"
+PASS secondResult.status is "fulfilled"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
