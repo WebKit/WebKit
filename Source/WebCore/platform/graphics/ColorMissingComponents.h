@@ -33,11 +33,11 @@ namespace WebCore {
 
 // Conversion function for typed colors that carries forward missing component values
 // from analogous components in the input type.
-template<UnpremultipliedColorType Output, GamutMappingAlgorithm GamutMapping = ClipGamutMapping, UnpremultipliedColorType Input> Output convertColorCarryingForwardMissing(const Input& color);
+template<UnpremultipliedColorType Output, GamutMappingAlgorithm = ClipGamutMapping, UnpremultipliedColorType Input> Output convertColorCarryingForwardMissing(const Input& color);
 
 // Conversion function for raw color components with an associated color space that carries forward
 // missing component values from analogous components in the input color space.
-template<typename Output, GamutMappingAlgorithm GamutMapping = ClipGamutMapping> Output convertColorComponentsCarryingForwardMissing(ColorSpaceName inputColorSpace, const ColorComponents<float, 4>& input);
+template<ColorType Output, GamutMappingAlgorithm = ClipGamutMapping> Output convertColorComponentsCarryingForwardMissing(ColorSpaceName inputColorSpace, const ColorComponents<float, 4>& input);
 
 // MARK: Color types known at compile time.
 
@@ -134,7 +134,7 @@ template<UnpremultipliedColorType Output, GamutMappingAlgorithm GamutMapping, Un
 {
     if constexpr (std::is_same_v<Input, Output>)
         return convertColor<Output, GamutMapping>(color);
-    else if constexpr (std::is_same_v<typename Input::ComponentType, uint8_t> || std::is_same_v<typename Output::ComponentType, uint8_t>)
+    else if constexpr (HasComponentType<Input, uint8_t> || HasComponentType<Output, uint8_t>)
         return convertColor<Output, GamutMapping>(color);
     else {
         auto input = asColorComponents(color.unresolved());
@@ -180,11 +180,11 @@ template<typename Output> NEVER_INLINE Output withMissingComponentsCarriedForwar
     return makeFromComponents<Output>(outputComponents);
 }
 
-template<typename Output, GamutMappingAlgorithm GamutMapping> Output convertColorComponentsCarryingForwardMissing(ColorSpaceName inputColorSpace, const ColorComponents<float, 4>& input)
+template<ColorType Output, GamutMappingAlgorithm GamutMapping> Output convertColorComponentsCarryingForwardMissing(ColorSpaceName inputColorSpace, const ColorComponents<float, 4>& input)
 {
     if constexpr (MapsToGamut<Output, GamutMapping>) {
         auto output = convertColorComponents<Output, GamutMapping>(inputColorSpace, input);
-        if constexpr (!std::same_as<typename Output::ComponentType, uint8_t>) {
+        if constexpr (!HasComponentType<Output, uint8_t>) {
             if (unresolvedColor(input).anyComponentIsNone()) {
                 auto inputCategories = callWithColorType<float>(inputColorSpace, []<typename Input> {
                     return colorComponentCategories<Input>();
@@ -199,7 +199,7 @@ template<typename Output, GamutMappingAlgorithm GamutMapping> Output convertColo
                 return convertColorCarryingForwardMissing<Output>(makeFromComponents<Input>(input));
             else {
                 auto output = convertColorComponentsSplitAtXYZ<Input, Output>(input);
-                if constexpr (!std::same_as<typename Output::ComponentType, uint8_t>) {
+                if constexpr (!HasComponentType<Output, uint8_t>) {
                     if (unresolvedColor(input).anyComponentIsNone())
                         return withMissingComponentsCarriedForward<Output>(colorComponentCategories<Input>(), input, output);
                 }

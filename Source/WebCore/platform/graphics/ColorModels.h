@@ -26,6 +26,7 @@
 #pragma once
 
 #include <array>
+#include <concepts>
 #include <limits>
 #include <optional>
 
@@ -43,6 +44,25 @@ template<typename> struct LabModel;
 template<typename> struct OKLCHModel;
 template<typename> struct OKLabModel;
 template<typename> struct XYZModel;
+
+// MARK: Concepts
+
+template<typename T> concept HasComponentTypeMember = requires { typename T::ComponentType; };
+template<typename T, typename U> concept HasComponentType = HasComponentTypeMember<T> && std::same_as<typename T::ComponentType, U>;
+
+template<typename T> concept ConvertibleToColorComponents = requires(T t) { asColorComponents(t.unresolved()); };
+template<typename T> concept ColorType = ConvertibleToColorComponents<T> && HasComponentTypeMember<T>;
+
+template<typename ColorType> concept UsesHSLModel = std::same_as<typename ColorType::Model, HSLModel<typename ColorType::ComponentType>>;
+template<typename ColorType> concept UsesHWBModel = std::same_as<typename ColorType::Model, HWBModel<typename ColorType::ComponentType>>;
+template<typename ColorType> concept UsesLabModel = std::same_as<typename ColorType::Model, LabModel<typename ColorType::ComponentType>>;
+template<typename ColorType> concept UsesLCHModel = std::same_as<typename ColorType::Model, LCHModel<typename ColorType::ComponentType>>;
+template<typename ColorType> concept UsesOKLabModel = std::same_as<typename ColorType::Model, OKLabModel<typename ColorType::ComponentType>>;
+template<typename ColorType> concept UsesOKLCHModel = std::same_as<typename ColorType::Model, OKLCHModel<typename ColorType::ComponentType>>;
+template<typename ColorType> concept UsesBoundedRGBModel = std::same_as<typename ColorType::Model, RGBModel<typename ColorType::ComponentType, RGBBoundedness::Bounded>>;
+template<typename ColorType> concept UsesExtendedRGBModel = std::same_as<typename ColorType::Model, RGBModel<typename ColorType::ComponentType, RGBBoundedness::Extended>>;
+template<typename ColorType> concept UsesRGBModel = UsesBoundedRGBModel<ColorType> || UsesExtendedRGBModel<ColorType>;
+template<typename ColorType> concept UsesXYZModel = std::same_as<typename ColorType::Model, XYZModel<typename ColorType::ComponentType>>;
 
 // MARK: Resolved/Unresolved Definitions
 
@@ -87,16 +107,14 @@ private:
     {
     }
 
-    template<typename C>
-        requires std::is_same_v<typename C::ComponentType, float>
+    template<HasComponentType<float> C>
     static constexpr C resolve(C color)
     {
         auto [c1, c2, c3, alpha] = resolveColorComponents(asColorComponents(ExposedColorType<C, typename C::Model> { color }));
         return ColorType { c1, c2, c3, alpha };
     }
 
-    template<typename C>
-        requires std::is_same_v<typename C::ComponentType, uint8_t>
+    template<HasComponentType<uint8_t> C>
     static constexpr C resolve(C color)
     {
         return color;
@@ -272,8 +290,6 @@ template<typename T, typename ColorType> constexpr ColorComponents<T, 4> asColor
     return { c.hue, c.saturation, c.lightness, c.alpha };
 }
 
-template<typename ColorType> inline constexpr bool UsesHSLModel = std::is_same_v<typename ColorType::Model, HSLModel<typename ColorType::ComponentType>>;
-
 // MARK: HWBModel
 
 template<> struct HWBModel<float> {
@@ -299,8 +315,6 @@ template<typename T, typename ColorType> constexpr ColorComponents<T, 4> asColor
     return { c.hue, c.whiteness, c.blackness, c.alpha };
 }
 
-template<typename ColorType> inline constexpr bool UsesHWBModel = std::is_same_v<typename ColorType::Model, HWBModel<typename ColorType::ComponentType>>;
-
 // MARK: LabModel
 
 template<> struct LabModel<float> {
@@ -324,8 +338,6 @@ template<typename T, typename ColorType> constexpr ColorComponents<T, 4> asColor
 {
     return { c.lightness, c.a, c.b, c.alpha };
 }
-
-template<typename ColorType> inline constexpr bool UsesLabModel = std::is_same_v<typename ColorType::Model, LabModel<typename ColorType::ComponentType>>;
 
 // MARK: LCHModel
 
@@ -352,8 +364,6 @@ template<typename T, typename ColorType> constexpr ColorComponents<T, 4> asColor
     return { c.lightness, c.chroma, c.hue, c.alpha };
 }
 
-template<typename ColorType> inline constexpr bool UsesLCHModel = std::is_same_v<typename ColorType::Model, LCHModel<typename ColorType::ComponentType>>;
-
 // MARK: OKLabModel
 
 template<> struct OKLabModel<float> {
@@ -377,8 +387,6 @@ template<typename T, typename ColorType> constexpr ColorComponents<T, 4> asColor
 {
     return { c.lightness, c.a, c.b, c.alpha };
 }
-
-template<typename ColorType> inline constexpr bool UsesOKLabModel = std::is_same_v<typename ColorType::Model, OKLabModel<typename ColorType::ComponentType>>;
 
 // MARK: OKLCHModel
 
@@ -404,8 +412,6 @@ template<typename T, typename ColorType> constexpr ColorComponents<T, 4> asColor
 {
     return { c.lightness, c.chroma, c.hue, c.alpha };
 }
-
-template<typename ColorType> inline constexpr bool UsesOKLCHModel = std::is_same_v<typename ColorType::Model, OKLCHModel<typename ColorType::ComponentType>>;
 
 // MARK: RGBModel
 
@@ -451,11 +457,6 @@ template<typename T, typename ColorType, RGBBoundedness boundedness> constexpr C
     return { c.red, c.green, c.blue, c.alpha };
 }
 
-template<typename ColorType> inline constexpr bool UsesRGBModel =
-       std::is_same_v<typename ColorType::Model, RGBModel<typename ColorType::ComponentType, RGBBoundedness::Bounded>>
-    || std::is_same_v<typename ColorType::Model, RGBModel<typename ColorType::ComponentType, RGBBoundedness::Extended>>;
-
-
 // MARK: XYZModel
 
 template<> struct XYZModel<float> {
@@ -480,9 +481,6 @@ template<typename T, typename ColorType> constexpr ColorComponents<T, 4> asColor
     return { c.x, c.y, c.z, c.alpha };
 }
 
-template<typename ColorType> inline constexpr bool UsesXYZModel = std::is_same_v<typename ColorType::Model, XYZModel<typename ColorType::ComponentType>>;
-
-
 // get<> overload (along with std::tuple_size and std::tuple_element below) to support destructuring of explicitly resolved and unresolved colors.
 template<size_t I, typename ColorType> constexpr typename ColorType::ComponentType get(const ExposedColorType<ColorType>& color)
 {
@@ -491,21 +489,15 @@ template<size_t I, typename ColorType> constexpr typename ColorType::ComponentTy
 
 // MARK: - Premultiplied Color Type.
 
-template<typename> inline constexpr bool IsResolvedColorType = false;
-template<typename ColorType> inline constexpr bool IsResolvedColorType<ResolvedColorType<ColorType>> = true;
-
-template<typename> inline constexpr bool IsUnresolvedColorType = false;
-template<typename ColorType> inline constexpr bool IsUnresolvedColorType<UnresolvedColorType<ColorType>> = true;
-
 // Tags a color whose non-alpha and non-hue components have been multiplied by its alpha.
 // https://drafts.csswg.org/css-color-4/#premultiplied
-template<typename ColorType> requires (IsResolvedColorType<ColorType> || IsUnresolvedColorType<ColorType>) struct Premultiplied {
+template<typename ColorType> requires (SpecializationOf<ColorType, ResolvedColorType> || SpecializationOf<ColorType, UnresolvedColorType>) struct Premultiplied {
     constexpr explicit Premultiplied(const ColorType& color)
         : m_color { color }
     {
     }
 
-    constexpr auto resolved() const requires IsResolvedColorType<ColorType> { return m_color; }
+    constexpr auto resolved() const requires SpecializationOf<ColorType, ResolvedColorType> { return m_color; }
     constexpr auto unresolved() const { return m_color.unresolved(); }
 
     constexpr bool operator==(const Premultiplied&) const = default;
@@ -520,7 +512,7 @@ template<typename ColorType> using UnresolvedPremultiplied = Premultiplied<Unres
 // The components of a premultiplied color are tagged as premultiplied too.
 template<typename ColorType> constexpr auto asColorComponents(const Premultiplied<ColorType>& color)
 {
-    if constexpr (IsResolvedColorType<ColorType>)
+    if constexpr (SpecializationOf<ColorType, ResolvedColorType>)
         return Premultiplied { asColorComponents(color.resolved()) };
     else
         return Premultiplied { asColorComponents(color.unresolved()) };
@@ -532,9 +524,7 @@ template<size_t I, typename ColorType> constexpr typename ColorType::ComponentTy
     return asColorComponents(color.unresolved())[I];
 }
 
-template<typename> inline constexpr bool IsPremultiplied = false;
-template<typename ColorType> inline constexpr bool IsPremultiplied<Premultiplied<ColorType>> = true;
-template<typename ColorType> concept UnpremultipliedColorType = !IsPremultiplied<ColorType>;
+template<typename T> concept UnpremultipliedColorType = ColorType<T> && !SpecializationOf<T, Premultiplied>;
 
 }
 

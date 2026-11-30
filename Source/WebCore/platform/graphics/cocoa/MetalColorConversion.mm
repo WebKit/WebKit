@@ -217,9 +217,9 @@ struct MetalColorSource {
 
 template<typename ColorType> static MetalColorSource metalColorSource()
 {
-    if constexpr (HasDescriptorMember<ColorType>) {
+    if constexpr (RGBColorType<ColorType>) {
         auto matrix = simd_mul(toXYZD65(ColorType::whitePoint), toMetal(ColorType::Descriptor::linearToXYZ));
-        if constexpr (HasLinearCounterpartMember<ColorType>)
+        if constexpr (RGBGammaEncodedColorType<ColorType>)
             return { colorModelRGB, matrix, toMetal(ColorType::TransferFunction::parametric) };
         else
             return { colorModelRGB, matrix, linearTransferFunction };
@@ -243,11 +243,11 @@ struct MetalColorDestination {
     MetalTransferFunction transferFunction;
 };
 
-template<typename ColorType> static MetalColorDestination metalColorDestination()
+template<RGBColorType T> static MetalColorDestination metalColorDestination()
 {
-    auto matrix = toMetal(ColorType::Descriptor::xyzToLinear);
-    if constexpr (HasLinearCounterpartMember<ColorType>)
-        return { matrix, toMetal(ColorType::TransferFunction::parametric) };
+    auto matrix = toMetal(T::Descriptor::xyzToLinear);
+    if constexpr (RGBGammaEncodedColorType<T>)
+        return { matrix, toMetal(T::TransferFunction::parametric) };
     else
         return { matrix, linearTransferFunction };
 }

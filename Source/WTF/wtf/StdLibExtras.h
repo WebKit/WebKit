@@ -793,6 +793,8 @@ namespace Detail
 template <typename T, template <typename...> class Template>
 struct IsTemplate : public std::integral_constant<bool, Detail::IsTemplate_<T, Template>::value> {};
 
+template<typename T, template<typename...> class Template> concept SpecializationOf = IsTemplate<T, Template>::value;
+
 namespace Detail
 {
     template <template <typename...> class Base, typename Derived>
@@ -1788,6 +1790,7 @@ using WTF::IntegralOrEnum;
 using WTF::Invocable;
 using WTF::SameSizeUnsignedInteger;
 using WTF::SizedUnsignedTrait;
+using WTF::SpecializationOf;
 using WTF::VariantWrapper;
 using WTF::VariantOrSingle;
 

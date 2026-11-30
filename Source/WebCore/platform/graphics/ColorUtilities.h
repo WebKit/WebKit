@@ -29,16 +29,17 @@
 #include <WebCore/ColorTypes.h>
 #include <algorithm>
 #include <cmath>
+#include <concepts>
 #include <functional>
 #include <math.h>
 
 namespace WebCore {
 
-template<IsColorTypeWithComponentType<float> ColorType> constexpr UnresolvedPremultiplied<ColorType> premultiplied(const UnresolvedColorType<ColorType>&);
-template<IsColorTypeWithComponentType<float> ColorType> constexpr ResolvedPremultiplied<ColorType> premultiplied(const ResolvedColorType<ColorType>&);
+template<ColorTypeWithComponentType<float> ColorType> constexpr UnresolvedPremultiplied<ColorType> premultiplied(const UnresolvedColorType<ColorType>&);
+template<ColorTypeWithComponentType<float> ColorType> constexpr ResolvedPremultiplied<ColorType> premultiplied(const ResolvedColorType<ColorType>&);
 
-template<IsColorTypeWithComponentType<float> ColorType> constexpr UnresolvedColorType<ColorType> unpremultiplied(const UnresolvedPremultiplied<ColorType>&);
-template<IsColorTypeWithComponentType<float> ColorType> constexpr ResolvedColorType<ColorType> unpremultiplied(const ResolvedPremultiplied<ColorType>&);
+template<ColorTypeWithComponentType<float> ColorType> constexpr UnresolvedColorType<ColorType> unpremultiplied(const UnresolvedPremultiplied<ColorType>&);
+template<ColorTypeWithComponentType<float> ColorType> constexpr ResolvedColorType<ColorType> unpremultiplied(const ResolvedPremultiplied<ColorType>&);
 
 NODELETE WEBCORE_EXPORT ResolvedPremultiplied<SRGBA<uint8_t>> premultipliedFlooring(SRGBA<uint8_t>);
 NODELETE ResolvedPremultiplied<SRGBA<uint8_t>> premultipliedCeiling(SRGBA<uint8_t>);
@@ -49,13 +50,13 @@ uint8_t convertPrescaledSRGBAFloatToSRGBAByte(float);
 template<typename T> T convertByteAlphaTo(uint8_t);
 template<typename T> T convertFloatAlphaTo(float);
 
-template<typename ColorType, typename Functor> auto colorByModifingEachNonAlphaComponent(const ColorType&, NOESCAPE const Functor&);
+template<ColorType T> auto colorByModifingEachNonAlphaComponent(const T&, NOESCAPE const std::invocable<typename T::ComponentType> auto&);
 
-template<typename ColorType> constexpr auto colorWithOverriddenAlpha(const ColorType&, uint8_t overrideAlpha);
-template<typename ColorType> auto colorWithOverriddenAlpha(const ColorType&, float overrideAlpha);
+template<ColorType T> constexpr auto colorWithOverriddenAlpha(const T&, uint8_t overrideAlpha);
+template<ColorType T> auto colorWithOverriddenAlpha(const T&, float overrideAlpha);
 
-template<typename ColorType> constexpr auto invertedColorWithOverriddenAlpha(const ColorType&, uint8_t overrideAlpha);
-template<typename ColorType> auto invertedColorWithOverriddenAlpha(const ColorType&, float overrideAlpha);
+template<InvertibleColorType T> constexpr auto invertedColorWithOverriddenAlpha(const T&, uint8_t overrideAlpha);
+template<InvertibleColorType T> auto invertedColorWithOverriddenAlpha(const T&, float overrideAlpha);
 
 template<typename ColorType> requires (UsesLabModel<ColorType> || UsesLCHModel<ColorType> || UsesOKLabModel<ColorType> || UsesOKLCHModel<ColorType> || UsesHSLModel<ColorType>)
 constexpr bool isBlack(const ColorType&);
@@ -64,30 +65,30 @@ template<typename ColorType> requires UsesRGBModel<ColorType>
 constexpr bool isBlack(const ColorType&);
 
 template<typename ColorType>
-requires UsesHWBModel<ColorType>
+    requires UsesHWBModel<ColorType>
 constexpr bool isBlack(const ColorType&);
 
 template<WhitePoint W>
 constexpr bool isBlack(const XYZA<float, W>&);
 
 template<typename ColorType>
-requires (UsesLabModel<ColorType> || UsesLCHModel<ColorType> || UsesHSLModel<ColorType>)
+    requires (UsesLabModel<ColorType> || UsesLCHModel<ColorType> || UsesHSLModel<ColorType>)
 constexpr bool isWhite(const ColorType&);
 
 template<typename ColorType>
-requires (UsesOKLabModel<ColorType> || UsesOKLCHModel<ColorType>)
+    requires (UsesOKLabModel<ColorType> || UsesOKLCHModel<ColorType>)
 constexpr bool isWhite(const ColorType&);
 
-template<typename ColorType>
-requires (UsesRGBModel<ColorType> && std::is_same_v<typename ColorType::ComponentType, float>)
-constexpr bool isWhite(const ColorType&);
+template<HasComponentType<float> T>
+    requires UsesRGBModel<T>
+constexpr bool isWhite(const T&);
+
+template<HasComponentType<uint8_t> T>
+    requires UsesRGBModel<T>
+constexpr bool isWhite(const T&);
 
 template<typename ColorType>
-requires (UsesRGBModel<ColorType> && std::is_same_v<typename ColorType::ComponentType, uint8_t>)
-constexpr bool isWhite(const ColorType&);
-
-template<typename ColorType>
-requires UsesHWBModel<ColorType>
+    requires UsesHWBModel<ColorType>
 constexpr bool isWhite(const ColorType&);
 
 template<WhitePoint W>
@@ -96,23 +97,23 @@ constexpr bool isWhite(const XYZA<float, W>&);
 constexpr uint16_t fastMultiplyBy255(uint16_t);
 constexpr uint16_t fastDivideBy255(uint16_t);
 
-template<typename ColorType, unsigned Index> constexpr float premultipliedComponent(float component, float alpha)
+template<ColorType T, unsigned Index> constexpr float premultipliedComponent(float component, float alpha)
 {
-    if constexpr (ColorType::Model::componentInfo[Index].type == ColorComponentType::Angle)
+    if constexpr (T::Model::componentInfo[Index].type == ColorComponentType::Angle)
         return component;
     else
         return component * alpha;
 }
 
-template<typename ColorType, unsigned Index> constexpr float unpremultipliedComponent(float component, float alpha)
+template<ColorType T, unsigned Index> constexpr float unpremultipliedComponent(float component, float alpha)
 {
-    if constexpr (ColorType::Model::componentInfo[Index].type == ColorComponentType::Angle)
+    if constexpr (T::Model::componentInfo[Index].type == ColorComponentType::Angle)
         return component;
     else
         return component / alpha;
 }
 
-template<IsColorTypeWithComponentType<float> ColorType> constexpr UnresolvedPremultiplied<ColorType> premultiplied(const UnresolvedColorType<ColorType>& color)
+template<ColorTypeWithComponentType<float> ColorType> constexpr UnresolvedPremultiplied<ColorType> premultiplied(const UnresolvedColorType<ColorType>& color)
 {
     auto [c1, c2, c3, alpha] = color;
     if (isNaNConstExpr(alpha))
@@ -120,13 +121,13 @@ template<IsColorTypeWithComponentType<float> ColorType> constexpr UnresolvedPrem
     return Premultiplied { ColorType { premultipliedComponent<ColorType, 0>(c1, alpha), premultipliedComponent<ColorType, 1>(c2, alpha), premultipliedComponent<ColorType, 2>(c3, alpha), alpha }.unresolved() };
 }
 
-template<IsColorTypeWithComponentType<float> ColorType> constexpr ResolvedPremultiplied<ColorType> premultiplied(const ResolvedColorType<ColorType>& color)
+template<ColorTypeWithComponentType<float> ColorType> constexpr ResolvedPremultiplied<ColorType> premultiplied(const ResolvedColorType<ColorType>& color)
 {
     auto [c1, c2, c3, alpha] = color;
     return Premultiplied { ColorType { premultipliedComponent<ColorType, 0>(c1, alpha), premultipliedComponent<ColorType, 1>(c2, alpha), premultipliedComponent<ColorType, 2>(c3, alpha), alpha }.resolved() };
 }
 
-template<IsColorTypeWithComponentType<float> ColorType> constexpr UnresolvedColorType<ColorType> unpremultiplied(const UnresolvedPremultiplied<ColorType>& color)
+template<ColorTypeWithComponentType<float> ColorType> constexpr UnresolvedColorType<ColorType> unpremultiplied(const UnresolvedPremultiplied<ColorType>& color)
 {
     auto [c1, c2, c3, alpha] = color;
     if (!alpha || isNaNConstExpr(alpha))
@@ -134,7 +135,7 @@ template<IsColorTypeWithComponentType<float> ColorType> constexpr UnresolvedColo
     return makeFromComponentsClampingExceptAlpha<ColorType>(unpremultipliedComponent<ColorType, 0>(c1, alpha), unpremultipliedComponent<ColorType, 1>(c2, alpha), unpremultipliedComponent<ColorType, 2>(c3, alpha), alpha).unresolved();
 }
 
-template<IsColorTypeWithComponentType<float> ColorType> constexpr ResolvedColorType<ColorType> unpremultiplied(const ResolvedPremultiplied<ColorType>& color)
+template<ColorTypeWithComponentType<float> ColorType> constexpr ResolvedColorType<ColorType> unpremultiplied(const ResolvedPremultiplied<ColorType>& color)
 {
     auto [c1, c2, c3, alpha] = color;
     if (!alpha)
@@ -167,56 +168,52 @@ template<> inline float convertFloatAlphaTo<float>(float value)
     return clampedAlpha(value);
 }
 
-template<typename ColorType, typename Functor> auto colorByModifingEachNonAlphaComponent(const ColorType& color, NOESCAPE const Functor& functor)
+template<ColorType T> auto colorByModifingEachNonAlphaComponent(const T& color, NOESCAPE const std::invocable<typename T::ComponentType> auto& functor)
 {
     auto components = asColorComponents(color.resolved());
     auto copy = components;
     copy[0] = std::invoke(functor, components[0]);
     copy[1] = std::invoke(functor, components[1]);
     copy[2] = std::invoke(functor, components[2]);
-    return makeFromComponents<ColorType>(copy);
+    return makeFromComponents<T>(copy);
 }
 
-template<typename ColorType> constexpr auto colorWithOverriddenAlpha(const ColorType& color, uint8_t overrideAlpha)
+template<ColorType T> constexpr auto colorWithOverriddenAlpha(const T& color, uint8_t overrideAlpha)
 {
     auto copy = color.unresolved();
-    copy.alpha = convertByteAlphaTo<typename ColorType::ComponentType>(overrideAlpha);
+    copy.alpha = convertByteAlphaTo<typename T::ComponentType>(overrideAlpha);
     return copy;
 }
 
-template<typename ColorType> auto colorWithOverriddenAlpha(const ColorType& color, float overrideAlpha)
+template<ColorType T> auto colorWithOverriddenAlpha(const T& color, float overrideAlpha)
 {
     auto copy = color.unresolved();
-    copy.alpha = convertFloatAlphaTo<typename ColorType::ComponentType>(overrideAlpha);
+    copy.alpha = convertFloatAlphaTo<typename T::ComponentType>(overrideAlpha);
     return copy;
 }
 
-template<typename ColorType> constexpr auto invertedColorWithOverriddenAlpha(const ColorType& color, uint8_t overrideAlpha)
+template<InvertibleColorType T> constexpr auto invertedColorWithOverriddenAlpha(const T& color, uint8_t overrideAlpha)
 {
-    static_assert(ColorType::Model::isInvertible);
-
     auto components = asColorComponents(color.resolved());
     auto copy = components;
 
     for (unsigned i = 0; i < 3; ++i)
-        copy[i] = ColorType::Model::componentInfo[i].max - components[i];
-    copy[3] = convertByteAlphaTo<typename ColorType::ComponentType>(overrideAlpha);
+        copy[i] = T::Model::componentInfo[i].max - components[i];
+    copy[3] = convertByteAlphaTo<typename T::ComponentType>(overrideAlpha);
 
-    return makeFromComponents<ColorType>(copy);
+    return makeFromComponents<T>(copy);
 }
 
-template<typename ColorType> auto invertedColorWithOverriddenAlpha(const ColorType& color, float overrideAlpha)
+template<InvertibleColorType T> auto invertedColorWithOverriddenAlpha(const T& color, float overrideAlpha)
 {
-    static_assert(ColorType::Model::isInvertible);
-
     auto components = asColorComponents(color.resolved());
     auto copy = components;
 
     for (unsigned i = 0; i < 3; ++i)
-        copy[i] = ColorType::Model::componentInfo[i].max - components[i];
-    copy[3] = convertFloatAlphaTo<typename ColorType::ComponentType>(overrideAlpha);
+        copy[i] = T::Model::componentInfo[i].max - components[i];
+    copy[3] = convertFloatAlphaTo<typename T::ComponentType>(overrideAlpha);
 
-    return makeFromComponents<ColorType>(copy);
+    return makeFromComponents<T>(copy);
 }
 
 template<WhitePoint W>
@@ -227,7 +224,7 @@ constexpr bool isBlack(const XYZA<float, W>& color)
 }
 
 template<typename ColorType>
-requires (UsesLabModel<ColorType> || UsesLCHModel<ColorType> || UsesOKLabModel<ColorType> || UsesOKLCHModel<ColorType> || UsesHSLModel<ColorType>)
+    requires (UsesLabModel<ColorType> || UsesLCHModel<ColorType> || UsesOKLabModel<ColorType> || UsesOKLCHModel<ColorType> || UsesHSLModel<ColorType>)
 constexpr bool isBlack(const ColorType& color)
 {
     auto resolvedColor = color.resolved();
@@ -235,7 +232,7 @@ constexpr bool isBlack(const ColorType& color)
 }
 
 template<typename ColorType>
-requires UsesRGBModel<ColorType>
+    requires UsesRGBModel<ColorType>
 constexpr bool isBlack(const ColorType& color)
 {
     auto [c1, c2, c3, alpha] = color.resolved();
@@ -243,7 +240,7 @@ constexpr bool isBlack(const ColorType& color)
 }
 
 template<typename ColorType>
-requires UsesHWBModel<ColorType>
+    requires UsesHWBModel<ColorType>
 constexpr bool isBlack(const ColorType& color)
 {
     auto resolvedColor = color.resolved();
@@ -258,7 +255,7 @@ constexpr bool isWhite(const XYZA<float, W>& color)
 }
 
 template<typename ColorType>
-requires (UsesLabModel<ColorType> || UsesLCHModel<ColorType> || UsesHSLModel<ColorType>)
+    requires (UsesLabModel<ColorType> || UsesLCHModel<ColorType> || UsesHSLModel<ColorType>)
 constexpr bool isWhite(const ColorType& color)
 {
     auto resolvedColor = color.resolved();
@@ -266,31 +263,31 @@ constexpr bool isWhite(const ColorType& color)
 }
 
 template<typename ColorType>
-requires (UsesOKLabModel<ColorType> || UsesOKLCHModel<ColorType>)
+    requires (UsesOKLabModel<ColorType> || UsesOKLCHModel<ColorType>)
 constexpr bool isWhite(const ColorType& color)
 {
     auto resolvedColor = color.resolved();
     return resolvedColor.lightness == 1 && resolvedColor.alpha == AlphaTraits<float>::opaque;
 }
 
-template<typename ColorType>
-requires (UsesRGBModel<ColorType> && std::is_same_v<typename ColorType::ComponentType, float>)
-constexpr bool isWhite(const ColorType& color)
+template<HasComponentType<float> T>
+    requires UsesRGBModel<T>
+constexpr bool isWhite(const T& color)
 {
     auto [c1, c2, c3, alpha] = color.resolved();
     return c1 == 1 && c2 == 1 && c3 == 1 && alpha == AlphaTraits<float>::opaque;
 }
 
-template<typename ColorType>
-requires (UsesRGBModel<ColorType> && std::is_same_v<typename ColorType::ComponentType, uint8_t>)
-constexpr bool isWhite(const ColorType& color)
+template<HasComponentType<uint8_t> T>
+    requires UsesRGBModel<T>
+constexpr bool isWhite(const T& color)
 {
     auto [c1, c2, c3, alpha] = color.resolved();
     return c1 == 255 && c2 == 255 && c3 == 255 && alpha == AlphaTraits<uint8_t>::opaque;
 }
 
 template<typename ColorType>
-requires UsesHWBModel<ColorType>
+    requires UsesHWBModel<ColorType>
 constexpr bool isWhite(const ColorType& color)
 {
     auto resolvedColor = color.resolved();

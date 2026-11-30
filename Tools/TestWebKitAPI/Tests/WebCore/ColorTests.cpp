@@ -1004,7 +1004,7 @@ TEST(Color, ConvertColorComponentsWithRayTraceGamutMapping)
                 auto input = makeFromComponents<Input>(components);
                 WTF::EnumTraits<ColorSpaceName>::values::forEach([&](auto outputColorSpace) {
                     callWithColorType<float>(outputColorSpace, [&]<typename Output> {
-                        if constexpr (IsRGBBoundedType<Output>) {
+                        if constexpr (RGBBoundedColorType<Output>) {
                             SCOPED_TRACE(testing::Message() << "from " << static_cast<int>(inputColorSpace) << " to " << static_cast<int>(outputColorSpace) << ": " << components[0] << ' ' << components[1] << ' ' << components[2] << ' ' << components[3]);
 
                             auto direct = asColorComponents(convertColor<Output, RayTraceGamutMapping>(input).unresolved());

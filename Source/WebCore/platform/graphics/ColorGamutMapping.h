@@ -40,7 +40,7 @@ struct RGBGamut {
     ColorMatrix<3, 3> xyzD65ToLinearRGB;
     ColorMatrix<3, 3> linearRGBToXYZD65;
 
-    template<typename ExtendedColorType> static constexpr RGBGamut of();
+    template<RGBExtendedColorType> static constexpr RGBGamut of();
 };
 
 // Gamut mapping algorithms map the linear-light components of a color in an RGB color space into its gamut.
@@ -64,11 +64,9 @@ struct RayTraceGamutMapping {
     WEBCORE_EXPORT static ColorComponents<float, 3> map(const RGBGamut&, const ColorComponents<float, 3>& linearRGB);
 };
 
-template<typename ExtendedColorType> constexpr RGBGamut RGBGamut::of()
+template<RGBExtendedColorType ExtendedColorType> constexpr RGBGamut RGBGamut::of()
 {
-    static_assert(IsRGBExtendedType<ExtendedColorType>);
-
-    if constexpr (IsRGBGammaEncodedType<ExtendedColorType>)
+    if constexpr (RGBGammaEncodedColorType<ExtendedColorType>)
         return of<typename ExtendedColorType::LinearCounterpart>();
     else {
         constexpr auto whitePoint = ExtendedColorType::whitePoint;

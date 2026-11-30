@@ -236,7 +236,7 @@ ASCIILiteral serialization(ColorSpaceName colorSpace)
     return ""_s;
 }
 
-static String serializationUsingColorFunction(IsColorTypeWithComponentType<float> auto const& color)
+static String serializationUsingColorFunction(ColorTypeWithComponentType<float> auto const& color)
 {
     if (WTF::areEssentiallyEqual(color.unresolved().alpha, 1.0f))
         return makeString("color("_s, serialization(colorSpaceFor(color)), ' ', normalizedNumericComponent<0>(color), ' ', normalizedNumericComponent<1>(color), ' ', normalizedNumericComponent<2>(color), ')');
@@ -248,7 +248,7 @@ static String serializationUsingColorFunction(const SRGBA<uint8_t>& color)
     return serializationUsingColorFunction(convertColor<SRGBA<float>>(color));
 }
 
-static String serializationUsingNamedFunction(IsColorTypeWithComponentType<float> auto const& color)
+static String serializationUsingNamedFunction(ColorTypeWithComponentType<float> auto const& color)
 {
     if (WTF::areEssentiallyEqual(color.unresolved().alpha, 1.0f))
         return makeString(serialization(colorSpaceFor(color)), '(', normalizedNumericComponent<0>(color), ' ', normalizedNumericComponent<1>(color), ' ', normalizedNumericComponent<2>(color), ')');

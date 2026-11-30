@@ -157,7 +157,7 @@ Color Color::invertedColorWithAlpha(float alpha) const
         // FIXME: Determine if there is a meaningful understanding of inversion that works
         // better for non-invertible color types like Lab or consider removing this in favor
         // of alternatives.
-        if constexpr (ColorType::Model::isInvertible)
+        if constexpr (InvertibleColorType<ColorType>)
             return { invertedColorWithOverriddenAlpha(underlyingColor, alpha), flagsExcludingPrivate() };
         else
             return { invertedColorWithOverriddenAlpha(convertColor<SRGBA<float>>(underlyingColor), alpha), flagsExcludingPrivate() };

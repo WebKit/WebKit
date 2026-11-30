@@ -42,7 +42,7 @@ class ColorSpace;
 
 // Conversion function for typed colors. Conversions to a bounded RGB type bring the color
 // into its gamut with `GamutMapping`, such as ClipGamutMapping or RayTraceGamutMapping.
-template<UnpremultipliedColorType Output, GamutMappingAlgorithm GamutMapping = ClipGamutMapping, UnpremultipliedColorType Input> Output convertColor(const Input& color);
+template<UnpremultipliedColorType Output, GamutMappingAlgorithm = ClipGamutMapping, UnpremultipliedColorType Input> Output convertColor(const Input& color);
 
 // Conversion function for changing the component type of a premultiplied color, which,
 // unlike the other conversions, is safe as it only rescales the components.
@@ -51,7 +51,7 @@ template<typename ComponentType, typename T> ResolvedPremultiplied<ColorComponen
 
 // Conversion functions for raw color components with associated color spaces. Conversions to a bounded
 // RGB type bring the color into its gamut with `GamutMapping`, such as ClipGamutMapping or RayTraceGamutMapping.
-template<typename Output, GamutMappingAlgorithm GamutMapping = ClipGamutMapping> Output convertColorComponents(ColorSpaceName inputColorSpace, const ColorComponents<float, 4>& input);
+template<ColorType Output, GamutMappingAlgorithm = ClipGamutMapping> Output convertColorComponents(ColorSpaceName inputColorSpace, const ColorComponents<float, 4>& input);
 ColorComponents<float, 4> convertAndResolveColorComponents(ColorSpaceName inputColorSpace, ColorComponents<float, 4> inputColorComponents, ColorSpaceName outputColorSpace);
 ColorComponents<float, 4> convertAndResolveColorComponents(ColorSpaceName inputColorSpace, ColorComponents<float, 4> inputColorComponents, const ColorSpace& outputColorSpace);
 
@@ -67,7 +67,7 @@ ColorComponents<float, 4> convertAndResolveColorComponents(ColorSpaceName inputC
 //    };
 //
 
-template<typename Output, typename Input, typename = void> struct ColorConversion;
+template<typename Output, typename Input> struct ColorConversion;
 
 // MARK: HSLA
 template<> struct ColorConversion<ExtendedSRGBA<float>, HSLA<float>> {
@@ -156,39 +156,39 @@ template<typename ColorType> struct ColorConversion<ColorType, ColorType> {
 // │    LCH    │                                      ││    HSL    │ │    HWB    │                                                                                                           │   OKLCH   │
 // └───────────┘                                      │└───────────┘ └───────────┘                                                                                                           └───────────┘
 
-template<typename Output, typename Input, typename> struct ColorConversion {
+template<typename Output, typename Input> struct ColorConversion {
 public:
     static constexpr Output convert(const Input& color)
     {
         // 1. Handle the special case of Input or Output with a uint8_t component type.
-        if constexpr (std::is_same_v<typename Input::ComponentType, uint8_t>)
+        if constexpr (HasComponentType<Input, uint8_t>)
             return handleToFloatConversion(color);
-        else if constexpr (std::is_same_v<typename Output::ComponentType, uint8_t>)
+        else if constexpr (HasComponentType<Output, uint8_t>)
             return handleToByteConversion(color);
 
-        // 2. Handle all color types that are not IsRGBType<T> or IsXYZA<T> for Input and Output. For all
+        // 2. Handle all color types that are not RGBColorType<T> or XYZColorType<T> for Input and Output. For all
         //    these other color types, we can unconditionally convert them to their "reference" color, as
         //    either they have already been handled by a ColorConversion specialization or this will
         //    get us closer to the final conversion.
-        else if constexpr (!IsRGBType<Input> && !IsXYZA<Input>)
+        else if constexpr (!RGBColorType<Input> && !XYZColorType<Input>)
             return convertColor<Output>(convertColor<typename Input::Reference>(color));
-        else if constexpr (!IsRGBType<Output> && !IsXYZA<Output>)
+        else if constexpr (!RGBColorType<Output> && !XYZColorType<Output>)
             return convertColor<Output>(convertColor<typename Output::Reference>(color));
 
         // 3. Handle conversions within a RGBFamily (e.g. all have the same descriptor).
-        else if constexpr (IsSameRGBTypeFamily<Output, Input>)
+        else if constexpr (SameRGBTypeFamily<Output, Input>)
             return handleRGBFamilyConversion(color);
 
         // 4. Handle any gamma conversions for the Input and Output.
-        else if constexpr (IsRGBGammaEncodedType<Input>)
+        else if constexpr (RGBGammaEncodedColorType<Input>)
             return convertColor<Output>(convertColor<typename Input::LinearCounterpart>(color));
-        else if constexpr (IsRGBGammaEncodedType<Output>)
+        else if constexpr (RGBGammaEncodedColorType<Output>)
             return convertColor<Output>(convertColor<typename Output::LinearCounterpart>(color));
 
         // 5. Handle any bounds conversions for the Input and Output.
-        else if constexpr (IsRGBBoundedType<Input>)
+        else if constexpr (RGBBoundedColorType<Input>)
             return convertColor<Output>(convertColor<typename Input::ExtendedCounterpart>(color));
-        else if constexpr (IsRGBBoundedType<Output>)
+        else if constexpr (RGBBoundedColorType<Output>)
             return convertColor<Output>(convertColor<typename Output::ExtendedCounterpart>(color));
 
         // 6. At this point, Input and Output are each either ExtendedLinear-RGB types (of different families) or XYZA
@@ -200,7 +200,7 @@ public:
 private:
     static constexpr Output handleToFloatConversion(const Input& color)
     {
-        static_assert(IsRGBBoundedType<Input>, "Only bounded ([0..1]) RGB color types support conversion to/from bytes.");
+        static_assert(RGBBoundedColorType<Input>, "Only bounded ([0..1]) RGB color types support conversion to/from bytes.");
 
         using InputWithReplacement = ColorTypeWithReplacementComponent<Input, float>;
         if constexpr (std::is_same_v<InputWithReplacement, Output>)
@@ -211,7 +211,7 @@ private:
 
     static constexpr Output handleToByteConversion(const Input& color)
     {
-        static_assert(IsRGBBoundedType<Output>, "Only bounded ([0..1]) RGB color types support conversion to/from bytes.");
+        static_assert(RGBBoundedColorType<Output>, "Only bounded ([0..1]) RGB color types support conversion to/from bytes.");
 
         using OutputWithReplacement = ColorTypeWithReplacementComponent<Output, float>;
         if constexpr (std::is_same_v<OutputWithReplacement, Input>)
@@ -220,31 +220,31 @@ private:
             return convertColor<Output>(convertColor<OutputWithReplacement>(color));
     }
 
-    template<typename ColorType> static constexpr auto toLinearEncoded(const ColorType& color) -> typename ColorType::LinearCounterpart
+    template<RGBGammaEncodedColorType ColorType> static constexpr auto toLinearEncoded(const ColorType& color) -> typename ColorType::LinearCounterpart
     {
         auto [c1, c2, c3, alpha] = color.resolved();
         return { ColorType::TransferFunction::toLinear(c1), ColorType::TransferFunction::toLinear(c2), ColorType::TransferFunction::toLinear(c3), alpha };
     }
 
-    template<typename ColorType> static constexpr auto toGammaEncoded(const ColorType& color) -> typename ColorType::GammaEncodedCounterpart
+    template<RGBLinearEncodedColorType ColorType> static constexpr auto toGammaEncoded(const ColorType& color) -> typename ColorType::GammaEncodedCounterpart
     {
         auto [c1, c2, c3, alpha] = color.resolved();
         return { ColorType::TransferFunction::toGammaEncoded(c1), ColorType::TransferFunction::toGammaEncoded(c2), ColorType::TransferFunction::toGammaEncoded(c3), alpha };
     }
 
-    template<typename ColorType> static constexpr auto toExtended(const ColorType& color) -> typename ColorType::ExtendedCounterpart
+    template<RGBBoundedColorType ColorType> static constexpr auto toExtended(const ColorType& color) -> typename ColorType::ExtendedCounterpart
     {
         return makeFromComponents<typename ColorType::ExtendedCounterpart>(asColorComponents(color.resolved()));
     }
 
-    template<typename ColorType> static constexpr auto toBounded(const ColorType& color) -> typename ColorType::BoundedCounterpart
+    template<RGBExtendedColorType ColorType> static constexpr auto toBounded(const ColorType& color) -> typename ColorType::BoundedCounterpart
     {
         return clipToGamut<typename ColorType::BoundedCounterpart>(color);
     }
 
     static constexpr Output handleRGBFamilyConversion(const Input& color)
     {
-        static_assert(IsSameRGBTypeFamily<Output, Input>);
+        static_assert(SameRGBTypeFamily<Output, Input>);
 
         //  RGB Family────────────────────┐
         //  │           ┌────────────────┐│
@@ -264,18 +264,18 @@ private:
         // SRGBLinear -> A98RGB.
 
         auto boundsConversion = [](auto color) {
-            if constexpr (IsRGBExtendedType<Output> && IsRGBBoundedType<Input>)
+            if constexpr (RGBExtendedColorType<Output> && RGBBoundedColorType<Input>)
                 return toExtended(color);
-            else if constexpr (IsRGBBoundedType<Output> && IsRGBExtendedType<Input>)
+            else if constexpr (RGBBoundedColorType<Output> && RGBExtendedColorType<Input>)
                 return toBounded(color);
             else
                 return color;
         };
 
         auto gammaConversion = [](auto color) {
-            if constexpr (IsRGBGammaEncodedType<Output> && IsRGBLinearEncodedType<Input>)
+            if constexpr (RGBGammaEncodedColorType<Output> && RGBLinearEncodedColorType<Input>)
                 return toGammaEncoded(color);
-            else if constexpr (IsRGBLinearEncodedType<Output> && IsRGBGammaEncodedType<Input>)
+            else if constexpr (RGBLinearEncodedColorType<Output> && RGBGammaEncodedColorType<Input>)
                 return toLinearEncoded(color);
             else
                 return color;
@@ -286,8 +286,8 @@ private:
 
     static constexpr Output handleMatrixConversion(const Input& color)
     {
-        static_assert((IsRGBLinearEncodedType<Input> && IsRGBExtendedType<Input>) || IsXYZA<Input>);
-        static_assert((IsRGBLinearEncodedType<Output> && IsRGBExtendedType<Output>) || IsXYZA<Output>);
+        static_assert((RGBLinearEncodedColorType<Input> && RGBExtendedColorType<Input>) || XYZColorType<Input>);
+        static_assert((RGBLinearEncodedColorType<Output> && RGBExtendedColorType<Output>) || XYZColorType<Output>);
 
         //  ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┼ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
         //   Matrix Conversions    ┌───────────┐│┌───────────┐
@@ -317,18 +317,18 @@ private:
         };
 
         if constexpr (Input::whitePoint == Output::whitePoint) {
-            if constexpr (IsXYZA<Input>)
+            if constexpr (XYZColorType<Input>)
                 return applyMatrices(color, Output::xyzToLinear);
-            else if constexpr (IsXYZA<Output>)
+            else if constexpr (XYZColorType<Output>)
                 return applyMatrices(color, Input::linearToXYZ);
             else
                 return applyMatrices(color, Input::linearToXYZ, Output::xyzToLinear);
         } else {
-            if constexpr (IsXYZA<Input> && IsXYZA<Output>)
+            if constexpr (XYZColorType<Input> && XYZColorType<Output>)
                 return applyMatrices(color, ChromaticAdaptation<Input::whitePoint, Output::whitePoint>::matrix);
-            else if constexpr (IsXYZA<Input>)
+            else if constexpr (XYZColorType<Input>)
                 return applyMatrices(color, ChromaticAdaptation<Input::whitePoint, Output::whitePoint>::matrix, Output::xyzToLinear);
-            else if constexpr (IsXYZA<Output>)
+            else if constexpr (XYZColorType<Output>)
                 return applyMatrices(color, Input::linearToXYZ, ChromaticAdaptation<Input::whitePoint, Output::whitePoint>::matrix);
             else
                 return applyMatrices(color, Input::linearToXYZ, ChromaticAdaptation<Input::whitePoint, Output::whitePoint>::matrix, Output::xyzToLinear);
@@ -343,17 +343,17 @@ private:
 template<typename ColorType> struct LastColorTypeBeforeXYZHelper {
     static constexpr auto type()
     {
-        if constexpr (std::same_as<typename ColorType::ComponentType, uint8_t>)
+        if constexpr (HasComponentType<ColorType, uint8_t>)
             return std::type_identity<typename LastColorTypeBeforeXYZHelper<ColorTypeWithReplacementComponent<ColorType, float>>::Type> { };
-        else if constexpr (IsXYZA<ColorType>)
+        else if constexpr (XYZColorType<ColorType>)
             return std::type_identity<ColorType> { };
-        else if constexpr (IsRGBBoundedType<ColorType>)
+        else if constexpr (RGBBoundedColorType<ColorType>)
             return std::type_identity<typename LastColorTypeBeforeXYZHelper<typename ColorType::ExtendedCounterpart>::Type> { };
-        else if constexpr (IsRGBGammaEncodedType<ColorType>)
+        else if constexpr (RGBGammaEncodedColorType<ColorType>)
             return std::type_identity<typename LastColorTypeBeforeXYZHelper<typename ColorType::LinearCounterpart>::Type> { };
-        else if constexpr (IsRGBType<ColorType>)
+        else if constexpr (RGBColorType<ColorType>)
             return std::type_identity<ColorType> { };
-        else if constexpr (IsXYZA<typename ColorType::Reference>)
+        else if constexpr (XYZColorType<typename ColorType::Reference>)
             return std::type_identity<ColorType> { };
         else
             return std::type_identity<typename LastColorTypeBeforeXYZHelper<typename ColorType::Reference>::Type> { };
@@ -368,7 +368,7 @@ template<typename ColorType> using LastColorTypeBeforeXYZ = typename LastColorTy
 template<typename ColorType> struct XYZForColorTypeHelper {
     static constexpr auto type()
     {
-        if constexpr (IsXYZA<LastColorTypeBeforeXYZ<ColorType>>)
+        if constexpr (XYZColorType<LastColorTypeBeforeXYZ<ColorType>>)
             return std::type_identity<LastColorTypeBeforeXYZ<ColorType>> { };
         else
             return std::type_identity<typename LastColorTypeBeforeXYZ<ColorType>::Reference> { };
@@ -386,10 +386,10 @@ template<typename ColorType1, typename ColorType2> concept ConvertsWithoutXYZ = 
 // MARK: Gamut mapping.
 
 // Whether converting to `Output` applies `GamutMapping`, as clipping is already part of converting to a bounded RGB type.
-template<typename Output, typename GamutMapping> concept MapsToGamut = IsRGBBoundedType<Output> && !std::same_as<GamutMapping, ClipGamutMapping>;
+template<typename Output, typename GamutMapping> concept MapsToGamut = RGBBoundedColorType<Output> && !std::same_as<GamutMapping, ClipGamutMapping>;
 
 // Not inlined, so that there is one copy per output type.
-template<typename Output, GamutMappingAlgorithm GamutMapping> requires IsRGBBoundedType<Output> NEVER_INLINE Output mapToGamut(const LastColorTypeBeforeXYZ<Output>& color)
+template<typename Output, GamutMappingAlgorithm GamutMapping> requires RGBBoundedColorType<Output> NEVER_INLINE Output mapToGamut(const LastColorTypeBeforeXYZ<Output>& color)
 {
     using LinearExtended = LastColorTypeBeforeXYZ<Output>;
 
@@ -407,7 +407,7 @@ template<typename Output, GamutMappingAlgorithm GamutMapping> requires IsRGBBoun
 template<UnpremultipliedColorType Output, GamutMappingAlgorithm GamutMapping, UnpremultipliedColorType Input> Output convertColor(const Input& color)
 {
     if constexpr (MapsToGamut<Output, GamutMapping>) {
-        if constexpr (std::same_as<typename Output::ComponentType, uint8_t>)
+        if constexpr (HasComponentType<Output, uint8_t>)
             return convertColor<Output>(convertColor<ColorTypeWithReplacementComponent<Output, float>, GamutMapping>(color));
         else
             return mapToGamut<Output, GamutMapping>(convertColor<LastColorTypeBeforeXYZ<Output>>(color));
@@ -435,7 +435,7 @@ template<typename ComponentType, typename T> ResolvedPremultiplied<ColorComponen
 
 // MARK: DeltaE color difference algorithms.
 
-template<typename ColorType1, typename ColorType2> constexpr float computeDeltaEOK(ColorType1 color1, ColorType2 color2)
+constexpr float computeDeltaEOK(ColorType auto color1, ColorType auto color2)
 {
     // https://drafts.csswg.org/css-color/#color-difference-OK
 
@@ -479,16 +479,16 @@ template<typename Output, WhitePoint whitePoint> NEVER_INLINE Output convertColo
 
 template<typename Input, typename Output> Output convertColorComponentsSplitAtXYZ(const ColorComponents<float, 4>& input)
 {
-    if constexpr (IsXYZA<Input>)
+    if constexpr (XYZColorType<Input>)
         return convertColorFromXYZ<Output>(makeFromComponents<Input>(input));
     else
         return convertColorFromXYZ<Output>(convertColorComponentsToXYZ<Input>(input));
 }
 
-template<typename Output, GamutMappingAlgorithm GamutMapping> Output convertColorComponents(ColorSpaceName inputColorSpace, const ColorComponents<float, 4>& input)
+template<ColorType Output, GamutMappingAlgorithm GamutMapping> Output convertColorComponents(ColorSpaceName inputColorSpace, const ColorComponents<float, 4>& input)
 {
     if constexpr (MapsToGamut<Output, GamutMapping>) {
-        if constexpr (std::same_as<typename Output::ComponentType, uint8_t>)
+        if constexpr (HasComponentType<Output, uint8_t>)
             return convertColor<Output>(convertColorComponents<ColorTypeWithReplacementComponent<Output, float>, GamutMapping>(inputColorSpace, input));
         else
             return mapToGamut<Output, GamutMapping>(convertColorComponents<LastColorTypeBeforeXYZ<Output>>(inputColorSpace, input));
