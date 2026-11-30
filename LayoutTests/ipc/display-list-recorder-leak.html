@@ -43,10 +43,10 @@ window.setTimeout(async () => {
     // When the connection is invalidated, workQueueUninitialize() does NOT
     // clear m_remoteDisplayListRecorders, so these entries form a retain
     // cycle that prevents the RemoteRenderingBackend from being freed.
-    for (let i = 0; i < 10; ++i) {
-        const id = randomIPCID();
-        remoteBackend.CreateDisplayListRecorder({ identifier: id });
-    }
+    // The identifiers must be distinct: a duplicate identifier is an invalid message.
+    const firstRecorderIdentifier = randomIPCID();
+    for (let i = 0; i < 10; ++i)
+        remoteBackend.CreateDisplayListRecorder({ identifier: firstRecorderIdentifier + i });
 
     // Explicitly release the rendering backend via IPC. This triggers
     // GPUConnectionToWebProcess::releaseRenderingBackend() which destroys
