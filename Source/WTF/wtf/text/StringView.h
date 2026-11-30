@@ -1268,7 +1268,7 @@ inline StringView::SplitResult::Iterator::Iterator(const SplitResult& result, Po
 {
 }
 
-inline StringView StringView::SplitResult::Iterator::operator*() const
+inline StringView StringView::SplitResult::Iterator::operator*() const LIFETIME_BOUND_FOR_SWIFT
 {
     ASSERT(m_position <= m_result.m_string.length());
     ASSERT(!m_isDone);
