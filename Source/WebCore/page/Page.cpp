@@ -5970,12 +5970,10 @@ void Page::setAccessibilityRootObject(AccessibilityRootAtspi* rootObject)
 #endif // USE(ATSPI)
 
 #if ENABLE(WEBXR)
-#if PLATFORM(IOS_FAMILY)
 bool Page::hasActiveImmersiveSession() const
 {
     return !!activeImmersiveXRSession();
 }
-#endif // PLATFORM(IOS_FAMILY)
 
 RefPtr<WebXRSession> Page::activeImmersiveXRSession() const
 {
@@ -5989,8 +5987,10 @@ RefPtr<WebXRSession> Page::activeImmersiveXRSession() const
         if (!navigator)
             continue;
 
-        if (RefPtr xrSystem = NavigatorWebXR::xrIfExists(*navigator))
-            return xrSystem->activeImmersiveSession();
+        if (RefPtr xrSystem = NavigatorWebXR::xrIfExists(*navigator)) {
+            if (RefPtr session = xrSystem->activeImmersiveSession())
+                return session;
+        }
     }
 
     return nullptr;

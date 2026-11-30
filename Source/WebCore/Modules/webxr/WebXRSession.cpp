@@ -523,6 +523,12 @@ ExceptionOr<void> WebXRSession::end(EndPromise&& promise)
 
 void WebXRSession::stop()
 {
+    Ref protectedThis { *this };
+    shutdown(InitiatedBySystem::No);
+
+    // A device that reports shutdown completion asynchronously must not call back into a session whose document is gone.
+    if (RefPtr device = m_device)
+        device->setTrackingAndRenderingClient(nullptr);
 }
 
 void WebXRSession::sessionDidInitializeInputSources(Vector<PlatformXR::FrameData::InputSource>&& inputSources)
