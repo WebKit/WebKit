@@ -142,6 +142,11 @@ static void handleWebSocketMessage(SoupWebsocketConnection* connection, SoupWebs
     });
 }
 
+// The same limit as the Cocoa HTTP server's for a classic command body. Each message is escaped again as
+// a JSON string before it is relayed to the browser, which can make it several times larger, so a
+// higher cap risks a failed allocation or a relay message over SocketConnection's 512 MB limit.
+static constexpr uint64_t maximumIncomingMessageSize = 64 * MB;
+
 static void handleWebSocketConnection(SoupServer*, SoupServerMessage*, const char* path, SoupWebsocketConnection* connection, gpointer userData)
 {
     // Delayed steps from the end of the handshake, as now we have a connection object
@@ -153,6 +158,14 @@ static void handleWebSocketConnection(SoupServer*, SoupServerMessage*, const cha
         auto connectionForKey = WebSocketMessageHandler::Connection(connection);
         webSocketServer->addConnection({ connection }, sessionId);
     }
+
+    // SoupServer fails the connection on any message over 128 KiB by default. BiDi commands can carry
+    // much more than that, such as large script.callFunction arguments.
+    soup_websocket_connection_set_max_incoming_payload_size(connection, maximumIncomingMessageSize);
+#if SOUP_CHECK_VERSION(3, 7, 1)
+    // Since 3.7.1, SoupServer also limits a whole message to 128 KiB.
+    soup_websocket_connection_set_max_total_message_size(connection, maximumIncomingMessageSize);
+#endif
 
     g_signal_connect(connection, "closed", G_CALLBACK(+[](SoupWebsocketConnection* connection, gpointer userData) {
         auto webSocketServer = static_cast<WebSocketServer*>(userData);
