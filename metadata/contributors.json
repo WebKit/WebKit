@@ -413,6 +413,13 @@
    },
    {
       "emails" : [
+         "asb@igalia.com"
+      ],
+      "github" : "asb",
+      "name" : "Alex Bradbury"
+   },
+   {
+      "emails" : [
          "achristensen@apple.com",
          "achristensen@webkit.org",
          "alex.christensen@flexsim.com"
