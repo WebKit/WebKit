@@ -1759,6 +1759,31 @@ static void testWebKitInputMethodContextPreeditCursorMove(InputMethodTest* test,
     test->keyStrokeAndWaitForEvents(KEY(Escape), 3);
 }
 
+static void testWebKitInputMethodContextDeleteSurroundingDuringComposition(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+    // "Im " was already typed, and the input method composes "fine" after it (e.g. predictive text).
+    test->runJavaScriptAndWaitUntilFinished("editable.value = 'Im '; editable.setSelectionRange(3, 3);"
+        "window.compositionEvents = []; editable.addEventListener('compositionstart', () => compositionEvents.push('start'));"
+        "editable.addEventListener('compositionend', () => compositionEvents.push('end'));", nullptr);
+    test->m_context->preedit = g_string_new("fine");
+    g_signal_emit_by_name(test->m_context.get(), "preedit-started", nullptr);
+    g_signal_emit_by_name(test->m_context.get(), "preedit-changed", nullptr);
+    test->assertJavaScriptBecomesTrue("editable.value === 'Im fine' && compositionEvents.join() === 'start'");
+
+    // An autocorrection of the previous word: the surrounding text the input method sees is "Im ", so it deletes it.
+    // The preedit is removed first, as text-input-v3 orders it.
+    test->deleteSurrounding(-3, 3);
+    test->assertJavaScriptBecomesTrue("editable.value === '' && compositionEvents.join() === 'start,end'");
+
+    // Then it commits the corrected word and sends the preedit again.
+    g_signal_emit_by_name(test->m_context.get(), "committed", "I'm ", nullptr);
+    g_signal_emit_by_name(test->m_context.get(), "preedit-changed", nullptr);
+    test->assertJavaScriptBecomesTrue("editable.value === \"I'm fine\" && compositionEvents.join() === 'start,end,start'");
+}
+
 static void testWebKitInputMethodContextPreeditOverSelection(InputMethodTest* test, gconstpointer)
 {
     test->loadHtml(testHTML, nullptr);
@@ -2965,6 +2990,7 @@ void beforeAll()
     InputMethodTest::add("WebKitInputMethodContext", "cursor-area", testWebKitInputMethodContextCursorArea);
     InputMethodTest::add("WebKitInputMethodContext", "preedit-cursor", testWebKitInputMethodContextPreeditCursor);
     InputMethodTest::add("WebKitInputMethodContext", "preedit-cursor-move", testWebKitInputMethodContextPreeditCursorMove);
+    InputMethodTest::add("WebKitInputMethodContext", "delete-surrounding-during-composition", testWebKitInputMethodContextDeleteSurroundingDuringComposition);
     InputMethodTest::add("WebKitInputMethodContext", "preedit-over-selection", testWebKitInputMethodContextPreeditOverSelection);
     InputMethodTest::add("WebKitInputMethodContext", "commit-without-preedit", testWebKitInputMethodContextCommitWithoutPreedit);
 #if ENABLE(WPE_PLATFORM)
