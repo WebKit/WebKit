@@ -2351,6 +2351,9 @@ void FrameSelection::selectAll()
             selectStartTarget = shadowRoot->shadowHost();
         else
             selectStartTarget = root.get();
+    } else if (m_selection.isNone() && focusedElement && !focusedElement->isTextField() && focusedElement->hasEditableStyle()) {
+        root = highestEditableRoot(firstPositionInNode(*focusedElement));
+        selectStartTarget = root;
     } else {
         if (m_selection.isNone() && focusedElement) {
             if (focusedElement->isTextField()) {
