@@ -29,7 +29,7 @@
 
 namespace WebKit::Daemon {
 
-class Decoder {
+class WTF_VIEW_TYPE Decoder {
 public:
     Decoder(std::span<const uint8_t> buffer)
         : m_buffer(buffer) { }

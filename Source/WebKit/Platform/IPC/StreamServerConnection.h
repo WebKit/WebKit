@@ -203,7 +203,8 @@ void StreamServerConnection::sendSyncReply(Connection::SyncRequestID syncRequest
             auto span = m_buffer.acquireAll();
             {
                 StreamConnectionEncoder messageEncoder { MessageName::SyncMessageReply, span };
-                if ((messageEncoder << ... << arguments))
+                ((messageEncoder << arguments), ...);
+                if (messageEncoder)
                     return;
             }
             StreamConnectionEncoder outOfStreamEncoder { MessageName::ProcessOutOfStreamMessage, span };

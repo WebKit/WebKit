@@ -126,7 +126,7 @@ struct CachedSandboxHeader {
 // SandboxData <- CachedSandboxHeader::dataSize bytes
 // byte N
 
-struct SandboxInfo {
+struct WTF_VIEW_TYPE SandboxInfo {
     SandboxInfo(const String& parentDirectoryPath, const String& directoryPath, const String& filePath, const SandboxParametersPtr& sandboxParameters, const ASCIICString& header, const WTF::AuxiliaryProcessType& processType, const SandboxInitializationParameters& initializationParameters, const String& profileOrProfilePath, bool isProfilePath)
         : parentDirectoryPath { parentDirectoryPath }
         , directoryPath { directoryPath }

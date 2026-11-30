@@ -517,7 +517,7 @@ RefPtr<API::Data> encodeLegacySessionState(const SessionState& sessionState)
     return API::Data::createWithoutCopying(bytes, [data = WTF::move(data)] { });
 }
 
-class HistoryEntryDataDecoder {
+class WTF_VIEW_TYPE HistoryEntryDataDecoder {
 public:
     HistoryEntryDataDecoder(std::span<const uint8_t> buffer)
         : m_buffer(buffer)

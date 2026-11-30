@@ -29,6 +29,7 @@
 #include "DaemonDecoder.h"
 #include "DaemonEncoder.h"
 #include "PrivateClickMeasurementConnection.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebKit::PCM {
@@ -77,7 +78,8 @@ void ManagerProxy::sendMessageWithReply(CompletionHandler<void(ReplyArgs...)>&& 
     Daemon::Encoder encoder;
     encoder.encode(std::forward<Args>(args)...);
     m_connection->sendWithReply(messageType, encoder.takeBuffer(), [completionHandler = WTF::move(completionHandler)] (auto replyBuffer) mutable {
-        Daemon::Decoder decoder(WTF::move(replyBuffer));
+        Borrow borrowedReplyBuffer = replyBuffer;
+        Daemon::Decoder decoder(borrowedReplyBuffer->span());
         ReplyCaller<ReplyArgs...>::callReply(WTF::move(decoder), WTF::move(completionHandler));
     });
 }

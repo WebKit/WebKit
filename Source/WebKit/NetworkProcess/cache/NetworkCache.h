@@ -226,7 +226,7 @@ public:
 
     std::unique_ptr<Entry> update(const WebCore::ResourceRequest&, const Entry&, const WebCore::ResourceResponse& validatingResponse, PrivateRelayed);
 
-    struct TraversalRecord {
+    struct WTF_VIEW_TYPE TraversalRecord {
         const Storage::Record& record;
         const Storage::RecordInfo& recordInfo;
         std::optional<RecordType> type() const;

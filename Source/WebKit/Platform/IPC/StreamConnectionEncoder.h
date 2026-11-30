@@ -37,7 +37,7 @@ template<typename> struct ArgumentCoder;
 //  - Encodes to a caller buffer with fixed size, does not resize, stops when size runs out
 //  - Does not initialize alignment gaps
 //
-class StreamConnectionEncoder final {
+class WTF_VIEW_TYPE StreamConnectionEncoder final {
 public:
     // Stream allocation needs to be at least size of StreamSetDestinationID message at any offset % messageAlignment.
     // StreamSetDestinationID has MessageName+uint64_t, where uint64_t is expected to to be aligned at 8.
