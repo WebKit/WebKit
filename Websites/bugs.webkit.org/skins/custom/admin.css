@@ -139,7 +139,7 @@ table.tabs {
 
 table.requests {
     margin: 3rem 0;
-    border: none
+    border: none;
     border-collapse: collapse;
     width: 100%;
 }

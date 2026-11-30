@@ -1749,7 +1749,7 @@ label.required, .required_explanation {
 .status-unconfirmed {
     color: hsl(211.3, 100%, 50%);
     color: var(--status-blue-color);
-    border-color: hsl(211.3, 100%, 50%)
+    border-color: hsl(211.3, 100%, 50%);
     border-color: var(--status-blue-color);
 }
 
@@ -1813,7 +1813,7 @@ a.field-label, a.field-label:active, a.field-label:visited {
 }
 
 .field_label a:hover,
-a.field-label:hover, {
+a.field-label:hover {
     color: var(--link-color);
     text-decoration: underline;
 }
@@ -2645,7 +2645,6 @@ table.file_table {
 
 .file_table .section_head {
     background-color: var(--code-background-color);
-    border: none
     border: 1px solid var(--table-top-rule-color);
     text-align: left;
 }
