@@ -468,6 +468,7 @@ class MergeQueueFactory(MergeQueueFactoryBase):
     def __init__(self, platform, **kwargs):
         super(MergeQueueFactory, self).__init__(platform, **kwargs)
 
+        self.addStep(DetermineChangeRelevance(relevance.narrowed_to_platform(relevance.BUILD, platform)))
         self.addStep(KillOldProcesses())
         self.addStep(CompileWebKit(skipUpload=True))
         self.addStep(KillOldProcesses())

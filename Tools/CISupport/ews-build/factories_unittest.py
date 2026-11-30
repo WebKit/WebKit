@@ -23,7 +23,7 @@
 
 from . import loadConfig, relevance
 from .factories import BuildFactory, LINUX_PLATFORMS, macOSBuildOnlyFactory
-from .steps import CheckChangeRelevance, ConfigureBuild, ResultsDatabase, ResultsDBReportMixin, RunAPITests, RunJavaScriptCoreTests, RunWebKitTests, ValidateChange
+from .steps import CheckChangeRelevance, CheckStatusOnEWSQueues, CompileWebKit, ConfigureBuild, DetermineChangeRelevance, ResultsDatabase, ResultsDBReportMixin, RunAPITests, RunJavaScriptCoreTests, RunWebKitTests, ValidateChange
 import os
 import unittest
 
@@ -986,6 +986,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
             'validate-squashed',
             'add-reviewer-to-commit-message',
             'validate-commit-message',
+            'determine-change-relevance',
             'kill-old-processes',
             'compile-webkit',
             'kill-old-processes',
@@ -1404,3 +1405,34 @@ class TestBuildQueueChangeRelevance(unittest.TestCase):
         self.assertIsInstance(self.builders[name]['factory'], macOSBuildOnlyFactory)
         self.assertTrue(self.triggers(name))
         self.assertIs(self.change_relevance(name), relevance.API_TESTS_BUILD)
+
+
+class TestMergeQueueRelevance(unittest.TestCase):
+
+    def setUp(self):
+        cwd = os.path.dirname(os.path.abspath(__file__))
+        self.config = {}
+        loadConfig.loadBuilderConfig(self.config, is_test_mode_enabled=True, master_prefix_path=cwd)
+        self.steps = [builder['factory'].steps for builder in self.config['builders'] if builder['name'] == 'Merge-Queue'][0]
+
+    def index_of(self, step_class):
+        return [index for index, step in enumerate(self.steps) if issubclass(step.step_class, step_class)]
+
+    def test_relevance_is_determined_from_the_changed_files_before_building(self):
+        determine = self.index_of(DetermineChangeRelevance)
+        self.assertEqual(len(determine), 1)
+        rule = self.steps[determine[0]].args[0]
+        self.assertTrue(rule.is_relevant(b'+++ Source/WebCore/platform/mac/ScrollbarThemeMac.mm'))
+        self.assertFalse(rule.is_relevant(b'+++ docs/foo.md'))
+        # Merge-Queue runs on macOS, so changes that can't affect Apple ports aren't built or tested either.
+        self.assertFalse(rule.is_relevant(b'+++ Source/WebCore/platform/graphics/gstreamer/GStreamerCommon.cpp'))
+        for step_class in (CompileWebKit, CheckStatusOnEWSQueues, RunWebKitTests):
+            indexes = self.index_of(step_class)
+            self.assertEqual(len(indexes), 1, step_class.__name__)
+            self.assertLess(determine[0], indexes[0], step_class.__name__)
+
+    def test_irrelevant_changes_do_not_finish_the_build(self):
+        # The pull request still has to be landed, which happens after the build and tests.
+        self.assertEqual(self.index_of(CheckChangeRelevance), [])
+        self.assertFalse(DetermineChangeRelevance.flunkOnFailure)
+        self.assertFalse(DetermineChangeRelevance.haltOnFailure)
