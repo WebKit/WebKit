@@ -712,6 +712,7 @@ set(_webkit_ios_headers
     UIProcess/ios/WKUSDPreviewView.h
     UIProcess/ios/WKVideoView.h
     UIProcess/ios/WKVisibilityPropagationView.h
+    UIProcess/ios/WKVisualSearchPreviewPresenter.h
     UIProcess/ios/WKWebGeolocationPolicyDecider.h
     UIProcess/ios/WebDataListSuggestionsDropdownIOS.h
     UIProcess/ios/WebDeviceOrientationUpdateProviderProxy.h

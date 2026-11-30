@@ -29,7 +29,6 @@
 #if PLATFORM(IOS_FAMILY)
 
 #import "APIUIClient.h"
-#import "CocoaImage.h"
 #import "CompletionHandlerCallChecker.h"
 #import "DefaultWebBrowserChecks.h"
 #import "DocumentEditingContext.h"
@@ -92,6 +91,7 @@
 #import "WKTimePickerViewController.h"
 #import "WKTouchEventsGestureRecognizer.h"
 #import "WKUIDelegatePrivate.h"
+#import "WKVisualSearchPreviewPresenter.h"
 #import "WKWebViewConfiguration.h"
 #import "WKWebViewConfigurationPrivate.h"
 #import "WKWebViewIOS.h"
@@ -227,7 +227,6 @@
 #import <pal/cocoa/VisionKitCoreSoftLink.h>
 #import <pal/cocoa/TranslationUIServicesSoftLink.h>
 #import <pal/ios/ManagedConfigurationSoftLink.h>
-#import <pal/ios/QuickLookSoftLink.h>
 #import <pal/spi/ios/DataDetectorsUISoftLink.h>
 
 #if HAVE(AUTOCORRECTION_ENHANCEMENTS)
@@ -261,13 +260,6 @@ static void *WKContentViewKVOTransformContext = &WKContentViewKVOTransformContex
 
 @interface WKContentView (ImageAnalysis) <WKImageAnalysisGestureRecognizerDelegate>
 @end
-
-#if USE(QUICK_LOOK)
-
-@interface WKContentView (ImageAnalysisPreview) <QLPreviewControllerDelegate, QLPreviewControllerDataSource, QLPreviewItemDataProvider>
-@end
-
-#endif // USE(QUICK_LOOK)
 
 #endif // ENABLE(IMAGE_ANALYSIS)
 
@@ -12087,87 +12079,9 @@ static RetainPtr<NSItemProvider> createItemProvider(const WebKit::WebPageProxy& 
 {
     ASSERT(self.hasSelectableTextForImageContextMenu || self.hasVisualSearchResultsForImageContextMenu);
 
-    ASSERT(!_visualSearchPreviewController);
-    _visualSearchPreviewController = adoptNS([PAL::allocQLPreviewControllerInstance() init]);
-    [_visualSearchPreviewController setDelegate:self];
-    [_visualSearchPreviewController setDataSource:self];
-    [_visualSearchPreviewController setAppearanceActions:appearanceActions];
-    [_visualSearchPreviewController setModalPresentationStyle:UIModalPresentationOverFullScreen];
-
-    ASSERT(!_visualSearchPreviewImage);
-    _visualSearchPreviewImage = image;
-
-    ASSERT(!_visualSearchPreviewTitle);
-    _visualSearchPreviewTitle = title;
-
-    ASSERT(!_visualSearchPreviewImageURL);
-    _visualSearchPreviewImageURL = imageURL;
-
-    _visualSearchPreviewImageBounds = imageBounds;
-
-    auto currentPresentingViewController = self._wk_viewControllerForFullScreenPresentation;
-    [currentPresentingViewController presentViewController:_visualSearchPreviewController.get() animated:YES completion:nil];
-}
-
-#pragma mark - QLPreviewControllerDelegate
-
-- (CGRect)previewController:(QLPreviewController *)controller frameForPreviewItem:(id <QLPreviewItem>)item inSourceView:(UIView **)outView
-{
-    *outView = self;
-    return _visualSearchPreviewImageBounds;
-}
-
-- (UIImage *)previewController:(QLPreviewController *)controller transitionImageForPreviewItem:(id <QLPreviewItem>)item contentRect:(CGRect *)outContentRect
-{
-    // FIXME: We should remove this caching when UIKit doesn't call this delegate method twice, with
-    // the second call being in the midst of an ongoing animation. See <rdar://problem/131368437>.
-    if (!_cachedVisualSearchPreviewImageBoundsInWindowCoordinates)
-        _cachedVisualSearchPreviewImageBoundsInWindowCoordinates = { CGPointZero, [self convertRect:_visualSearchPreviewImageBounds toView:nil].size };
-    *outContentRect = *_cachedVisualSearchPreviewImageBoundsInWindowCoordinates;
-    return _visualSearchPreviewImage.get();
-}
-
-- (void)previewControllerDidDismiss:(QLPreviewController *)controller
-{
-    ASSERT(controller == _visualSearchPreviewController);
-    _visualSearchPreviewController.clear();
-    _visualSearchPreviewImage.clear();
-    _visualSearchPreviewTitle.clear();
-    _visualSearchPreviewImageURL.clear();
-    _cachedVisualSearchPreviewImageBoundsInWindowCoordinates.reset();
-}
-
-#pragma mark - QLPreviewControllerDataSource
-
-- (NSInteger)numberOfPreviewItemsInPreviewController:(QLPreviewController *)controller
-{
-    ASSERT(controller == _visualSearchPreviewController);
-    return 1;
-}
-
-- (id <QLPreviewItem>)previewController:(QLPreviewController *)controller previewItemAtIndex:(NSInteger)index
-{
-    ASSERT(controller == _visualSearchPreviewController);
-    ASSERT(!index);
-    auto item = adoptNS([PAL::allocQLItemInstance() initWithDataProvider:self contentType:UTTypeTIFF.identifier previewTitle:_visualSearchPreviewTitle.get()]);
-    if ([item respondsToSelector:@selector(setPreviewOptions:)]) {
-        auto previewOptions = adoptNS([[NSMutableDictionary alloc] initWithCapacity:2]);
-        if (_visualSearchPreviewImageURL)
-            [previewOptions setObject:_visualSearchPreviewImageURL.get() forKey:@"imageURL"];
-        if (auto pageURL = URL { protect(_page)->currentURL() }; !pageURL.isEmpty())
-            [previewOptions setObject:pageURL.createNSURL().get() forKey:@"pageURL"];
-        if ([previewOptions count])
-            [item setPreviewOptions:previewOptions.get()];
-    }
-    return item.autorelease();
-}
-
-#pragma mark - QLPreviewItemDataProvider
-
-- (NSData *)provideDataForItem:(QLItem *)item
-{
-    ASSERT(_visualSearchPreviewImage);
-    return WebKit::transcode(protect([_visualSearchPreviewImage CGImage]), protect((__bridge CFStringRef)UTTypeTIFF.identifier).get()).autorelease();
+    if (!_visualSearchPreviewPresenter)
+        _visualSearchPreviewPresenter = adoptNS([[WKVisualSearchPreviewPresenter alloc] initWithContentView:self]);
+    [_visualSearchPreviewPresenter presentVisualSearchPreviewControllerForImage:image imageURL:imageURL title:title imageBounds:imageBounds appearanceActions:appearanceActions];
 }
 
 #pragma mark - WKActionSheetAssistantDelegate

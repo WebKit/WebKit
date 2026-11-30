@@ -140,7 +140,6 @@ enum class PickerDismissalReason : uint8_t;
 
 @class AVPlayerViewController;
 @class BETextSuggestion;
-@class QLPreviewController;
 @class VKCImageAnalysisInteraction;
 @class WebEvent;
 @class WKActionSheetAssistant;
@@ -157,6 +156,7 @@ enum class PickerDismissalReason : uint8_t;
 @class WKTargetedPreviewContainer;
 @class WKTextInteractionWrapper;
 @class WKTextRange;
+@class WKVisualSearchPreviewPresenter;
 @class _WKTextInputContext;
 
 @class WKTextAnimationManager;
@@ -645,12 +645,7 @@ struct ImageAnalysisContextMenuActionData {
     Vector<BlockPtr<void(WebKit::ProceedWithTextSelectionInImage)>> _actionsToPerformAfterPendingImageAnalysis;
     RetainPtr<VKCImageAnalyzer> _imageAnalyzer;
 #if USE(QUICK_LOOK)
-    RetainPtr<QLPreviewController> _visualSearchPreviewController;
-    RetainPtr<UIImage> _visualSearchPreviewImage;
-    RetainPtr<NSURL> _visualSearchPreviewImageURL;
-    RetainPtr<NSString> _visualSearchPreviewTitle;
-    CGRect _visualSearchPreviewImageBounds;
-    std::optional<CGRect> _cachedVisualSearchPreviewImageBoundsInWindowCoordinates;
+    RetainPtr<WKVisualSearchPreviewPresenter> _visualSearchPreviewPresenter;
 #endif // USE(QUICK_LOOK)
     WebKit::DynamicImageAnalysisContextMenuState _dynamicImageAnalysisContextMenuState;
     std::optional<WebKit::ImageAnalysisContextMenuActionData> _imageAnalysisContextMenuActionData;

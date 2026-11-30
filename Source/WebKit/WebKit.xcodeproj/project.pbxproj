@@ -2100,6 +2100,7 @@
 		1CB0A0010000000000000002 /* WebExtensionAdditionsHook.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1CB0A0010000000000000001 /* WebExtensionAdditionsHook.mm */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		A183494224EF467800BDC9A8 /* SharedBufferReference.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CC5DB9121488E16006CB8A8 /* SharedBufferReference.h */; };
 		A188D2E52B6B0F4E00E65A08 /* WKVisibilityPropagationView.h in Headers */ = {isa = PBXBuildFile; fileRef = A188D2E22B6B0F4E00E65A08 /* WKVisibilityPropagationView.h */; };
+		B1F610928143F3AE424EE13F /* WKVisualSearchPreviewPresenter.h in Headers */ = {isa = PBXBuildFile; fileRef = 27A4CA794ED418D1FD2171FD /* WKVisualSearchPreviewPresenter.h */; };
 		A190E9422F3DB703009615AD /* WKAVContentSource.mm in Sources */ = {isa = PBXBuildFile; fileRef = A190E9412F3DB703009615AD /* WKAVContentSource.mm */; };
 		A190E9432F3DB703009615AD /* WKAVContentSource.h in Headers */ = {isa = PBXBuildFile; fileRef = A190E9402F3DB703009615AD /* WKAVContentSource.h */; };
 		A192C25B2B844600004B8B20 /* WKSLinearMediaPlayer.h in Headers */ = {isa = PBXBuildFile; fileRef = A14F9B742B68CA6B00AD9C56 /* WKSLinearMediaPlayer.h */; };
@@ -7934,6 +7935,8 @@
 		1CB0A0010000000000000001 /* WebExtensionAdditionsHook.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebExtensionAdditionsHook.mm; sourceTree = "<group>"; };
 		A188D2E22B6B0F4E00E65A08 /* WKVisibilityPropagationView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKVisibilityPropagationView.h; sourceTree = "<group>"; };
 		A188D2E32B6B0F4E00E65A08 /* WKVisibilityPropagationView.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WKVisibilityPropagationView.mm; sourceTree = "<group>"; };
+		27A4CA794ED418D1FD2171FD /* WKVisualSearchPreviewPresenter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKVisualSearchPreviewPresenter.h; sourceTree = "<group>"; };
+		8E61AB979617D2710B62C5D5 /* WKVisualSearchPreviewPresenter.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WKVisualSearchPreviewPresenter.mm; sourceTree = "<group>"; };
 		A190E9402F3DB703009615AD /* WKAVContentSource.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKAVContentSource.h; sourceTree = "<group>"; };
 		A190E9412F3DB703009615AD /* WKAVContentSource.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WKAVContentSource.mm; sourceTree = "<group>"; };
 		A197A4B2903C423281A84E16 /* _WKAutomationSessionTesting.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = _WKAutomationSessionTesting.mm; sourceTree = "<group>"; };
@@ -12898,6 +12901,8 @@
 				CDB96AD42AB379CA007A90D3 /* WKVideoView.mm */,
 				A188D2E22B6B0F4E00E65A08 /* WKVisibilityPropagationView.h */,
 				A188D2E32B6B0F4E00E65A08 /* WKVisibilityPropagationView.mm */,
+				27A4CA794ED418D1FD2171FD /* WKVisualSearchPreviewPresenter.h */,
+				8E61AB979617D2710B62C5D5 /* WKVisualSearchPreviewPresenter.mm */,
 				463010012984778C00715DB1 /* WKWebGeolocationPolicyDecider.h */,
 				463010002984778C00715DB1 /* WKWebGeolocationPolicyDeciderIOS.mm */,
 			);
@@ -20162,6 +20167,7 @@
 				2D28A4971AF965A100F190C9 /* WKViewLayoutStrategy.h in Headers */,
 				BFA6179F12F0B99D0033E0CA /* WKViewPrivate.h in Headers */,
 				A188D2E52B6B0F4E00E65A08 /* WKVisibilityPropagationView.h in Headers */,
+				B1F610928143F3AE424EE13F /* WKVisualSearchPreviewPresenter.h in Headers */,
 				5136E516236A62110074FD5D /* WKWebArchive.h in Headers */,
 				5136E514236A60DC0074FD5D /* WKWebArchiveRef.h in Headers */,
 				C5E1AFEB16B20B7E006CC1F2 /* WKWebArchiveResource.h in Headers */,
