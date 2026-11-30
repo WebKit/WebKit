@@ -80,7 +80,7 @@ void MemoryPressureHandler::triggerMemoryPressureEvent(bool isCritical)
     setMemoryPressureStatus(SystemMemoryPressureStatus::Critical);
 
     ensureOnMainThread([this, isCritical] {
-        respondToMemoryPressure(isCritical ? Critical::Yes : Critical::No);
+        respondToMemoryPressure(isCritical ? Critical::Yes : Critical::No, isCritical ? Synchronous::Yes : Synchronous::No);
     });
 
     if (ReliefLogger::loggingEnabled() && isUnderMemoryPressure())
