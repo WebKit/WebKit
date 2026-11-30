@@ -271,6 +271,9 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     glExtensions->framebufferBlitANGLE = true;
     glExtensions->framebufferBlitNV    = true;
 
+    // Multisampled renderbuffers, which blits resolve.
+    glExtensions->framebufferMultisampleANGLE = true;
+
     // Occlusion queries use WebGPU occlusion query sets.
     glExtensions->occlusionQueryBooleanEXT = true;
 

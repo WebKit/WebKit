@@ -4635,6 +4635,45 @@ TEST_P(BlitFramebufferTest, AntialiasedDrawingBuffer)
     }
 }
 
+// Test the antialiased drawing buffer of WebGL 1.0, with the extension entry points: drawing into
+// 4x renderbuffers, with the depth or stencil test, and resolving them into a texture. For each
+// color and depth/stencil format of the WebGL drawing buffer. GL_ANGLE_framebuffer_blit resolves
+// only whole framebuffers.
+TEST_P(BlitFramebufferANGLETest, AntialiasedDrawingBuffer)
+{
+    // The WebGPU backend exposes the extensions of the drawing buffer.
+    if (IsWebGPU())
+    {
+        ASSERT_TRUE(IsGLExtensionEnabled("GL_ANGLE_framebuffer_multisample"));
+        ASSERT_TRUE(IsGLExtensionEnabled("GL_ANGLE_framebuffer_blit"));
+        ASSERT_TRUE(IsGLExtensionEnabled("GL_OES_rgb8_rgba8"));
+    }
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_ANGLE_framebuffer_multisample") ||
+                       !IsGLExtensionEnabled("GL_ANGLE_framebuffer_blit") ||
+                       !IsGLExtensionEnabled("GL_OES_rgb8_rgba8"));
+
+    for (GLenum colorFormat : {GL_RGBA8_OES, GL_RGB8_OES})
+    {
+        for (GLenum depthStencilFormat :
+             {GL_NONE, GL_DEPTH24_STENCIL8_OES, GL_DEPTH_COMPONENT24_OES, GL_DEPTH_COMPONENT16,
+              GL_STENCIL_INDEX8})
+        {
+            if ((depthStencilFormat == GL_DEPTH24_STENCIL8_OES &&
+                 !IsGLExtensionEnabled("GL_OES_packed_depth_stencil")) ||
+                (depthStencilFormat == GL_DEPTH_COMPONENT24_OES &&
+                 !IsGLExtensionEnabled("GL_OES_depth24")))
+            {
+                continue;
+            }
+            SCOPED_TRACE(::testing::Message() << "color format 0x" << std::hex << colorFormat
+                                              << ", depth/stencil format 0x" << depthStencilFormat);
+            DrawAntialiasedTriangleAndResolve(colorFormat, depthStencilFormat,
+                                              /*partialResolve=*/false,
+                                              /*useANGLEEntryPoints=*/true);
+        }
+    }
+}
+
 // Test resolving into smaller framebuffer.
 TEST_P(BlitFramebufferTest, ResolveIntoSmallerFramebuffer)
 {
