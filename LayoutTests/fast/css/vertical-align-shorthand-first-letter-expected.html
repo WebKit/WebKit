@@ -1,0 +1,19 @@
+<!DOCTYPE html><!-- webkit-test-runner [ CSSVerticalAlignShorthandEnabled=false ] -->
+<style>
+div {
+    font: 40px/40px sans-serif;
+    margin: 10px 0;
+    width: 120px;
+}
+/* The same alignment through the CSS 2 'vertical-align' longhand, which ::first-letter allows. */
+.first-letter-baseline-shift::first-letter {
+    vertical-align: 6px;
+}
+.first-letter-alignment-baseline::first-letter {
+    vertical-align: middle;
+}
+</style>
+<body>
+<div class="first-letter-baseline-shift">Test</div>
+<div class="first-letter-alignment-baseline">Test</div>
+</body>

@@ -5276,7 +5276,26 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
 
     // Read RTF with font attributes from the pasteboard.
     // Maybe later we should add a pasteboard type that contains CSS text for "native" copy and paste font.
-    [self _applyStyleToSelection:[self _styleFromFontAttributes:[self _fontAttributesFromFontPasteboard]] withUndoAction:WebCore::EditAction::PasteFont];
+    RetainPtr style = [self _styleFromFontAttributes:[self _fontAttributesFromFontPasteboard]];
+    RefPtr coreFrame = core([self _frame]);
+    if (coreFrame && coreFrame->settings().cssVerticalAlignShorthandEnabled()) [[unlikely]] {
+        if (RefPtr styleProperties = dynamicDowncast<WebCore::CSSStyleProperties>(core(style.get()))) {
+            // With 'vertical-align' as the CSS Inline 3 shorthand, the declaration from createCSSStyleDeclaration()
+            // has a mode-only parser context, so -_styleFromFontAttributes: wrote the CSS 2 longhand, which is
+            // dead with the setting enabled. Write the shorthand instead, so that the markup comes out as
+            // 'vertical-align'.
+            auto editingStyle = WebCore::EditingStyle::create(styleProperties.get());
+            if (RefPtr properties = editingStyle->style()) {
+                auto verticalAlign = properties->getPropertyValue(WebCore::CSSPropertyID::VerticalAlign);
+                properties->removeProperty(WebCore::CSSPropertyID::VerticalAlign);
+                if (!verticalAlign.isEmpty())
+                    properties->setProperty(WebCore::CSSPropertyID::InternalVerticalAlign, verticalAlign);
+            }
+            [self _applyEditingStyleToSelection:WTF::move(editingStyle) withUndoAction:WebCore::EditAction::PasteFont];
+            return;
+        }
+    }
+    [self _applyStyleToSelection:style.get() withUndoAction:WebCore::EditAction::PasteFont];
 }
 
 - (void)pasteAsRichText:(id)sender
@@ -5301,7 +5320,9 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
 {
     COMMAND_PROLOGUE
 
-    [self _applyEditingStyleToSelection:WebCore::computedFontAttributeChanges(NSFontManager.sharedFontManager, sender).createEditingStyle() withUndoAction:WebCore::EditAction::ChangeAttributes];
+    RefPtr coreFrame = core([self _frame]);
+    bool cssVerticalAlignShorthandEnabled = coreFrame && coreFrame->settings().cssVerticalAlignShorthandEnabled();
+    [self _applyEditingStyleToSelection:WebCore::computedFontAttributeChanges(NSFontManager.sharedFontManager, sender).createEditingStyle(cssVerticalAlignShorthandEnabled) withUndoAction:WebCore::EditAction::ChangeAttributes];
 }
 
 - (DOMCSSStyleDeclaration *)_styleFromColorPanelWithSelector:(SEL)selector

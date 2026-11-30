@@ -155,7 +155,13 @@ void Editor::platformPasteFont()
     style->setProperty(CSSPropertyID::TextShadow, serializationForCSS(fontShadow));
 
     auto superscriptStyle = [[fontAttributes objectForKey:NSSuperscriptAttributeName] intValue];
-    style->setProperty(CSSPropertyID::VerticalAlign, (superscriptStyle > 0) ? CSSValueID::Super : ((superscriptStyle < 0) ? CSSValueID::Sub : CSSValueID::Baseline));
+    auto verticalAlignKeyword = (superscriptStyle > 0) ? CSSValueID::Super : ((superscriptStyle < 0) ? CSSValueID::Sub : CSSValueID::Baseline);
+    // With 'vertical-align' as the CSS Inline 3 shorthand, write the shorthand so that the markup
+    // comes out as 'vertical-align'.
+    if (protect(document())->settings().cssVerticalAlignShorthandEnabled()) [[unlikely]]
+        style->setProperty(CSSPropertyID::InternalVerticalAlign, String { nameString(verticalAlignKeyword) });
+    else
+        style->setProperty(CSSPropertyID::VerticalAlign, verticalAlignKeyword);
 
     // FIXME: Underline wins here if we have both (see bug 3790443).
     auto underlineStyle = [[fontAttributes objectForKey:NSUnderlineStyleAttributeName] intValue];

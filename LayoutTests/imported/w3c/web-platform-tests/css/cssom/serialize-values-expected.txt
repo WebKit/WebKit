@@ -198,9 +198,9 @@ PASS background-repeat: no-repeat
 PASS background-repeat: inherit
 PASS baseline-shift: sub
 PASS baseline-shift: super
-FAIL baseline-shift: top assert_equals: baseline-shift raw inline style declaration expected "top" but got ""
-FAIL baseline-shift: center assert_equals: baseline-shift raw inline style declaration expected "center" but got ""
-FAIL baseline-shift: bottom assert_equals: baseline-shift raw inline style declaration expected "bottom" but got ""
+PASS baseline-shift: top
+PASS baseline-shift: center
+PASS baseline-shift: bottom
 PASS baseline-shift: 5%
 PASS baseline-shift: .5%
 PASS baseline-shift: 0px

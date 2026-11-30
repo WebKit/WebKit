@@ -34,6 +34,7 @@
 #include "CSSCustomPropertyValue.h"
 #include "CSSFontSelector.h"
 #include "CSSPaintImageValue.h"
+#include "CSSParserContext.h"
 #include "CSSPropertyParser.h"
 #include "CSSPropertyParserConsumer+Ident.h"
 #include "CSSRegisteredCustomProperty.h"
@@ -106,7 +107,7 @@ NODELETE static bool isInheritedCustomProperty(const CSSRegisteredCustomProperty
 }
 
 Builder::Builder(Style::ComputedStyle& style, BuilderContext&& context, const MatchResult& matchResult, PropertyCascade::IncludedProperties&& includedProperties, const HashMap<AnimatableCSSProperty, EnumSet<PropertyCascade::AnimationSource>>* animatedProperties)
-    : m_cascade(matchResult, WTF::move(includedProperties), animatedProperties, protect(positionTryFallbackProperties(context)))
+    : m_cascade(matchResult, WTF::move(includedProperties), animatedProperties, protect(positionTryFallbackProperties(context)), context.document->settings().cssVerticalAlignShorthandEnabled())
     , m_state(BuilderState::create(style, WTF::move(context)))
 {
 }
@@ -465,8 +466,16 @@ void Builder::applyProperty(CSSPropertyID id, CSSValue& value, SelectorChecker::
         if (RefPtr paintWorklet = const_cast<Document&>(m_state->document()).paintWorkletGlobalScopeForName(name)) {
             Locker locker { paintWorklet->paintDefinitionLock() };
             if (SUPPRESS_UNCHECKED_LOCAL auto* registration = paintWorklet->paintDefinitionMap().get(name)) {
-                for (auto& property : registration->inputProperties)
-                    style.addCustomPaintWatchProperty(property);
+                for (auto& property : registration->inputProperties) {
+                    // With 'vertical-align' as the CSS Inline 3 shorthand, its longhands carry the values, so watch
+                    // them (see resolveVerticalAlignShorthand()).
+                    auto propertyID = cssPropertyID(property);
+                    if (resolveVerticalAlignShorthand(propertyID, m_state->document().cssParserContext()) != propertyID) [[unlikely]] {
+                        for (auto longhand : shorthandForProperty(CSSPropertyID::InternalVerticalAlign))
+                            style.addCustomPaintWatchProperty(nameString(longhand));
+                    } else
+                        style.addCustomPaintWatchProperty(property);
+                }
             }
         }
     }

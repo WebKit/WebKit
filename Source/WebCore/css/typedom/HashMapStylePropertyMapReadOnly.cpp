@@ -26,7 +26,9 @@
 #include "config.h"
 #include "HashMapStylePropertyMapReadOnly.h"
 
+#include "CSSParserContext.h"
 #include "CSSPropertyParser.h"
+#include "CSSSerializationContext.h"
 #include "Document.h"
 
 namespace WebCore {
@@ -45,12 +47,22 @@ HashMapStylePropertyMapReadOnly::~HashMapStylePropertyMapReadOnly() = default;
 
 RefPtr<CSSValue> HashMapStylePropertyMapReadOnly::propertyValue(CSSPropertyID propertyID) const
 {
+    // The map is keyed by the names the property was requested under, so the internal CSS Inline 3
+    // 'vertical-align' shorthand, which 'vertical-align' resolves to when it is enabled (see
+    // resolveVerticalAlignShorthand()), is looked up under its exposed name.
+    if (propertyID == CSSPropertyID::InternalVerticalAlign) [[unlikely]]
+        propertyID = CSSPropertyID::VerticalAlign;
     return m_map.get(nameString(propertyID));
 }
 
-String HashMapStylePropertyMapReadOnly::shorthandPropertySerialization(CSSPropertyID) const
+String HashMapStylePropertyMapReadOnly::shorthandPropertySerialization(CSSPropertyID propertyID) const
 {
-    // FIXME: Not supported.
+    // FIXME: Not supported, except for the internal CSS Inline 3 'vertical-align' shorthand, which
+    // 'vertical-align' resolves to when it is enabled (see resolveVerticalAlignShorthand()).
+    if (propertyID != CSSPropertyID::InternalVerticalAlign)
+        return { };
+    if (RefPtr value = propertyValue(propertyID))
+        return value->cssText(CSS::defaultSerializationContext());
     return { };
 }
 
@@ -72,7 +84,7 @@ auto HashMapStylePropertyMapReadOnly::entries(ScriptExecutionContext* context) c
 
     return WTF::map(m_map, [&](auto& entry) -> StylePropertyMapEntry {
         auto& [propertyName, cssValue] = entry;
-        return makeKeyValuePair(propertyName,  Vector<RefPtr<CSSStyleValue>> { reifyValue(*document, cssValue.get(), cssPropertyID(propertyName)) });
+        return makeKeyValuePair(propertyName,  Vector<RefPtr<CSSStyleValue>> { reifyValue(*document, cssValue.get(), resolveVerticalAlignShorthand(cssPropertyID(propertyName), document->cssParserContext())) });
     });
 }
 

@@ -76,7 +76,7 @@ public:
 
     static IncludedProperties normalProperties() { return { normalPropertyTypes() }; }
 
-    PropertyCascade(const MatchResult&, IncludedProperties&&, const HashMap<AnimatableCSSProperty, EnumSet<AnimationSource>>* animatedProperties = nullptr, const StyleProperties* positionTryFallbackProperties = nullptr);
+    PropertyCascade(const MatchResult&, IncludedProperties&&, const HashMap<AnimatableCSSProperty, EnumSet<AnimationSource>>* animatedProperties = nullptr, const StyleProperties* positionTryFallbackProperties = nullptr, bool verticalAlignShorthandEnabled = false);
     PropertyCascade(const PropertyCascade&, Origin, std::optional<ScopeOrdinal> rollbackScope = { }, std::optional<CascadeLayerPriority> maximumCascadeLayerPriorityForRollback = { });
     enum RevertRuleTag { RevertRule };
     PropertyCascade(const PropertyCascade&, RevertRuleTag);
@@ -144,6 +144,9 @@ private:
     const Origin m_maximumOrigin;
     const std::optional<ScopeOrdinal> m_rollbackScope;
     const std::optional<CascadeLayerPriority> m_maximumCascadeLayerPriorityForRollback;
+    // Whether 'vertical-align' is the CSS Inline 3 shorthand, in which case ::first-letter and ::first-line
+    // allow its longhands in place of the 'vertical-align' they allow.
+    const bool m_verticalAlignShorthandEnabled;
     const unsigned m_ruleRollbackDepth { 0 };
 
     struct AnimationLayer {

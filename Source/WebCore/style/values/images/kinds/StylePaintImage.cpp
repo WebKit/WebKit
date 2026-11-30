@@ -29,6 +29,7 @@
 #include "StylePaintImage.h"
 
 #include "CSSPaintImageValue.h"
+#include "CSSParserContext.h"
 #include "CSSPropertyNames.h"
 #include "CSSPropertyParser.h"
 #include "CSSVariableData.h"
@@ -149,6 +150,9 @@ static RefPtr<CSSValue> extractComputedProperty(const AtomString& name, Element&
     CSSPropertyID propertyID = cssPropertyID(name);
     if (propertyID == CSSPropertyID::Invalid)
         return nullptr;
+
+    // 'vertical-align' resolves to the internal CSS Inline 3 shorthand when it is enabled (see resolveVerticalAlignShorthand()).
+    propertyID = resolveVerticalAlignShorthand(propertyID, element.document().cssParserContext());
 
     return extractor.propertyValue(propertyID, Extractor::UpdateLayout::No);
 }

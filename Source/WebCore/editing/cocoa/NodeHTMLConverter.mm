@@ -77,6 +77,7 @@
 #import "RemoteFrame.h"
 #import "RenderImage.h"
 #import "RenderListItem.h"
+#import "RenderTableCellInlines.h"
 #import "RenderText.h"
 #import "SpaceSplitString.h"
 #import "StyleComputedStyle+GettersInlines.h"
@@ -654,6 +655,17 @@ String HTMLConverterCaches::propertyValueForNode(Node& node, CSSPropertyID prope
             break;
         }
         break;
+    // With 'vertical-align' as the CSS Inline 3 shorthand, sub and super are read from 'baseline-shift'.
+    case CSSPropertyID::BaselineShift:
+        switch (element->elementName()) {
+        case HTML::sup:
+            return "super"_s;
+        case HTML::sub:
+            return "sub"_s;
+        default:
+            break;
+        }
+        break;
     case CSSPropertyID::FontFamily:
     case CSSPropertyID::FontVariantCaps:
     case CSSPropertyID::TextTransform:
@@ -1018,7 +1030,12 @@ NSDictionary *HTMLConverter::computedAttributesForElement(Element& element)
             [attrs setObject:[NSNumber numberWithInteger:NSUnderlineStyleSingle] forKey:NSStrikethroughStyleAttributeName];
     }
 
-    String verticalAlign = _caches->propertyValueForNode(element, CSSPropertyID::VerticalAlign);
+    // With 'vertical-align' as the CSS Inline 3 shorthand, sub, super and the offset live in 'baseline-shift'.
+    auto verticalAlignProperty = CSSPropertyID::VerticalAlign;
+    if (protect(element.document())->settings().cssVerticalAlignShorthandEnabled()) [[unlikely]]
+        verticalAlignProperty = CSSPropertyID::BaselineShift;
+
+    String verticalAlign = _caches->propertyValueForNode(element, verticalAlignProperty);
     if (verticalAlign.length()) {
         if (verticalAlign == "super"_s)
             [attrs setObject:[NSNumber numberWithInteger:1] forKey:NSSuperscriptAttributeName];
@@ -1026,8 +1043,9 @@ NSDictionary *HTMLConverter::computedAttributesForElement(Element& element)
             [attrs setObject:[NSNumber numberWithInteger:-1] forKey:NSSuperscriptAttributeName];
     }
 
+    // 'baseline-shift' computes to a length even for 'baseline', so skip its zero offset, which is the default.
     float baselineOffset = 0.0;
-    if (_caches->floatPropertyValueForNode(element, CSSPropertyID::VerticalAlign, baselineOffset))
+    if (_caches->floatPropertyValueForNode(element, verticalAlignProperty, baselineOffset) && (baselineOffset || verticalAlignProperty == CSSPropertyID::VerticalAlign))
         [attrs setObject:@(baselineOffset) forKey:NSBaselineOffsetAttributeName];
 
     String textShadow = _caches->propertyValueForNode(element, CSSPropertyID::TextShadow);
@@ -1367,8 +1385,12 @@ BOOL HTMLConverter::_addAttachmentForElement(Element& element, NSURL *url, BOOL 
                 [textAttachment setAccessibilityLabel:altText.createNSString().get()];
 
 #if PLATFORM(IOS_FAMILY)
+            // With 'vertical-align' as the CSS Inline 3 shorthand, the offset lives in 'baseline-shift'.
+            auto verticalAlignProperty = CSSPropertyID::VerticalAlign;
+            if (protect(element.document())->settings().cssVerticalAlignShorthandEnabled()) [[unlikely]]
+                verticalAlignProperty = CSSPropertyID::BaselineShift;
             float verticalAlign = 0.0;
-            _caches->floatPropertyValueForNode(element, CSSPropertyID::VerticalAlign, verticalAlign);
+            _caches->floatPropertyValueForNode(element, verticalAlignProperty, verticalAlign);
             [textAttachment setBounds:CGRectMake(0, (verticalAlign / 100) * element.clientHeight(), element.clientWidth(), element.clientHeight())];
 #endif
             if (fileWrapper) {
@@ -2066,7 +2088,23 @@ void HTMLConverter::_addTableCellForElement(Element* element)
 
         block = adoptNS([[PlatformNSTextTableBlock alloc] initWithTable:table startingRow:rowNumber rowSpan:rowSpan startingColumn:columnNumber columnSpan:colSpan]);
 
-        String verticalAlign = _caches->propertyValueForNode(*element, CSSPropertyID::VerticalAlign);
+        String verticalAlign;
+        if (protect(element->document())->settings().cssVerticalAlignShorthandEnabled()) [[unlikely]] {
+            // With 'vertical-align' as the CSS Inline 3 shorthand, table cells follow the same mapping as
+            // layout (see verticalAlignForTableCell()).
+            if (CheckedPtr style = element->computedStyle()) {
+                auto align = verticalAlignForTableCell(*style, protect(element->document())->settings());
+                if (WTF::holdsAlternative<CSS::Keyword::Middle>(align))
+                    verticalAlign = "middle"_s;
+                else if (WTF::holdsAlternative<CSS::Keyword::Bottom>(align))
+                    verticalAlign = "bottom"_s;
+                else if (WTF::holdsAlternative<CSS::Keyword::Baseline>(align))
+                    verticalAlign = "baseline"_s;
+                else if (WTF::holdsAlternative<CSS::Keyword::Top>(align))
+                    verticalAlign = "top"_s;
+            }
+        } else
+            verticalAlign = _caches->propertyValueForNode(*element, CSSPropertyID::VerticalAlign);
 
         _fillInBlock(block.get(), *element, color, cellSpacingVal / 2, 0, NO);
         if (verticalAlign == "middle"_s)

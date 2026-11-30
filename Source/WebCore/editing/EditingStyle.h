@@ -206,6 +206,7 @@ private:
     friend class HTMLAttributeEquivalent;
     friend class HTMLTextDecorationEquivalent;
     friend class HTMLFontWeightEquivalent;
+    friend class HTMLVerticalAlignEquivalent;
 };
 
 class StyleChange {
