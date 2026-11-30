@@ -231,7 +231,7 @@ RefPtr<FetchLaterResult> DeferredFetchRegistry::addDeferredFetch(ResourceRequest
     RELEASE_LOG(Loading, "[fetchLater] REGISTER id=%llu activateAfter=%d url=%" SENSITIVE_LOG_STRING, static_cast<unsigned long long>(identifier.toUInt64()), activateAfter ? static_cast<int>(activateAfter->milliseconds()) : -1, makeUTF8CString(newRecord->request().url().string()));
     if (activateAfter) {
         WeakPtr<Document, WeakPtrImplWithEventTargetData> weakDocument { m_document };
-        auto handle = protect(Ref { m_document }->eventLoop())->scheduleTask(*activateAfter, TaskSource::Networking, [weakDocument, identifier] {
+        auto handle = protect(Ref { m_document }->eventLoopTaskGroup())->scheduleTask(*activateAfter, TaskSource::Networking, [weakDocument, identifier] {
             RefPtr document { weakDocument };
             if (!document)
                 return;

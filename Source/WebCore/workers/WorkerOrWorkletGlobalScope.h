@@ -69,7 +69,7 @@ public:
     ScriptModuleLoader& moduleLoader() LIFETIME_BOUND { return m_moduleLoader; }
 
     // ScriptExecutionContext.
-    EventLoopTaskGroup& eventLoop() final;
+    EventLoopTaskGroup& eventLoopTaskGroup() final;
     bool isContextThread() const final;
     bool isEventLoopGroupStoppedPermanently() const final;
     void postTask(Task&&) final; // Executes the task on context's thread asynchronously.

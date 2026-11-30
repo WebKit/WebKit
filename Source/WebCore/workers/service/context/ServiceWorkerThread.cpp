@@ -177,7 +177,7 @@ void ServiceWorkerThread::runEventLoop()
 void ServiceWorkerThread::queueTaskToFireEvent(Function<void(ServiceWorkerGlobalScope&)>&& callback)
 {
     Ref serviceWorkerGlobalScope = downcast<ServiceWorkerGlobalScope>(*globalScope());
-    protect(serviceWorkerGlobalScope->eventLoop())->queueTask(TaskSource::DOMManipulation, [serviceWorkerGlobalScope, callback = WTF::move(callback)] {
+    protect(serviceWorkerGlobalScope->eventLoopTaskGroup())->queueTask(TaskSource::DOMManipulation, [serviceWorkerGlobalScope, callback = WTF::move(callback)] {
         if (serviceWorkerGlobalScope->activeDOMObjectsAreStopped())
             return;
         callback(serviceWorkerGlobalScope);

@@ -1118,7 +1118,7 @@ void HTMLModelElement::startLoadModelTimer()
 
     Ref document = this->document();
     Seconds delay = document->page() && document->page()->shouldDisableModelLoadDelaysForTesting() ? 0_s : reloadModelDelay;
-    m_loadModelTimer = protect(document->eventLoop())->scheduleTask(delay, TaskSource::ModelElement, [weakThis = WeakPtr { *this }] {
+    m_loadModelTimer = protect(document->eventLoopTaskGroup())->scheduleTask(delay, TaskSource::ModelElement, [weakThis = WeakPtr { *this }] {
         if (RefPtr protectedThis = weakThis)
             protectedThis->loadModelTimerFired();
     });

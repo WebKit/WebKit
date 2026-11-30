@@ -129,7 +129,7 @@ void DocumentImmersive::requestImmersive(ImmersiveElement* element, CompletionHa
 
         protectedThis->m_pendingImmersiveElement = protectedElement.get();
 
-        protect(protectedThis->document())->eventLoop().queueTask(TaskSource::ModelElement, [weakThis, weakElement, scope = CompletionHandlerScope(WTF::move(completionHandler))]() mutable {
+        protect(protectedThis->document())->eventLoopTaskGroup().queueTask(TaskSource::ModelElement, [weakThis, weakElement, scope = CompletionHandlerScope(WTF::move(completionHandler))] mutable {
             auto completionHandler = scope.release();
             RefPtr protectedThis = weakThis.get();
             RefPtr protectedElement = weakElement.get();

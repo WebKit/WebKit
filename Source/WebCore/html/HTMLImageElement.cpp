@@ -434,7 +434,7 @@ void HTMLImageElement::scheduleAutoSizesResolution()
 {
     ASSERT(hasAutoSizes());
     // Defer source selection to avoid mutating the render tree during layout.
-    protect(protect(document())->eventLoop())->queueTask(TaskSource::DOMManipulation, [weakThis = WeakPtr { *this }] {
+    protect(protect(document())->eventLoopTaskGroup())->queueTask(TaskSource::DOMManipulation, [weakThis = WeakPtr { *this }] {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;

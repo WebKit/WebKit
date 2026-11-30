@@ -117,7 +117,7 @@ void ensureSpatialControls(HTMLImageElement& imageElement)
     if (!shouldHaveSpatialControls(imageElement) || hasSpatialImageControls(imageElement))
         return;
 
-    protect(protect(imageElement.document())->eventLoop())->queueTask(TaskSource::InternalAsyncTask, [weakElement = WeakPtr { imageElement }] {
+    protect(protect(imageElement.document())->eventLoopTaskGroup())->queueTask(TaskSource::InternalAsyncTask, [weakElement = WeakPtr { imageElement }] {
         RefPtr element = weakElement.get();
         if (!element)
             return;
@@ -273,7 +273,7 @@ bool handleEvent(HTMLElement& element, Event& event)
 
 void destroySpatialImageControls(HTMLElement& element)
 {
-    protect(protect(element.document())->eventLoop())->queueTask(TaskSource::InternalAsyncTask, [weakElement = WeakPtr { element }] {
+    protect(protect(element.document())->eventLoopTaskGroup())->queueTask(TaskSource::InternalAsyncTask, [weakElement = WeakPtr { element }] {
         RefPtr protectedElement = weakElement.get();
         if (!protectedElement)
             return;

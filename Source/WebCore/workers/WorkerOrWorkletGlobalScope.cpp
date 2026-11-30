@@ -122,7 +122,7 @@ bool WorkerOrWorkletGlobalScope::isJSExecutionForbidden() const
     return !m_script || m_script->isExecutionForbidden();
 }
 
-EventLoopTaskGroup& WorkerOrWorkletGlobalScope::eventLoop()
+EventLoopTaskGroup& WorkerOrWorkletGlobalScope::eventLoopTaskGroup()
 {
     RELEASE_ASSERT(isContextThread());
     if (!m_defaultTaskGroup) [[unlikely]] {

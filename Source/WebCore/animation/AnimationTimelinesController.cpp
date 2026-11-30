@@ -226,7 +226,7 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
         customEffect->triggerCallback();
 
     // 3. Perform a microtask checkpoint.
-    protect(document->eventLoop())->performMicrotaskCheckpoint(document->vm());
+    protect(document->eventLoopTaskGroup())->performMicrotaskCheckpoint(document->vm());
 
     if (RefPtr documentTimeline = m_document->existingTimeline()) {
         // FIXME: pending animation events should be owned by this controller rather
@@ -381,7 +381,7 @@ void AnimationTimelinesController::cacheCurrentTime(ReducedResolutionSeconds new
     // start time.
     if (!m_pendingAnimationsProcessingTaskCancellationGroup.hasPendingTask()) {
         CancellableTask task(m_pendingAnimationsProcessingTaskCancellationGroup, std::bind(&AnimationTimelinesController::processPendingAnimations, this));
-        protect(protect(document())->eventLoop())->queueTask(TaskSource::InternalAsyncTask, WTF::move(task));
+        protect(protect(document())->eventLoopTaskGroup())->queueTask(TaskSource::InternalAsyncTask, WTF::move(task));
     }
 
     if (!m_isSuspended) {

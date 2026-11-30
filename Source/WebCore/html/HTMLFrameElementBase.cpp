@@ -187,7 +187,7 @@ void HTMLFrameElementBase::postConnectionSteps()
     if (!m_openingURLAfterInserting)
         work();
     else
-        protect(document->eventLoop())->queueTask(TaskSource::DOMManipulation, WTF::move(work));
+        protect(document->eventLoopTaskGroup())->queueTask(TaskSource::DOMManipulation, WTF::move(work));
 }
 
 void HTMLFrameElementBase::didAttachRenderers()

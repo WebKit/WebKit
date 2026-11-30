@@ -147,7 +147,7 @@ void ActiveDOMObject::queueTaskInEventLoop(TaskSource source, Function<void ()>&
     RefPtr context = scriptExecutionContext();
     if (!context)
         return;
-    protect(context->eventLoop())->queueTask(source, WTF::move(function));
+    protect(context->eventLoopTaskGroup())->queueTask(source, WTF::move(function));
 }
 
 class ActiveDOMObjectEventDispatchTask : public EventLoopTask {
@@ -188,7 +188,7 @@ void ActiveDOMObject::queueTaskToDispatchEventInternal(EventTarget& target, Task
     RefPtr context = scriptExecutionContext();
     if (!context)
         return;
-    CheckedRef eventLoopTaskGroup = context->eventLoop();
+    CheckedRef eventLoopTaskGroup = context->eventLoopTaskGroup();
     auto task = makeUnique<ActiveDOMObjectEventDispatchTask>(source, eventLoopTaskGroup, *this, [target = Ref { target }, event = WTF::move(event)] {
         target->dispatchEvent(event);
     });
@@ -201,7 +201,7 @@ void ActiveDOMObject::queueCancellableTaskToDispatchEventInternal(EventTarget& t
     RefPtr context = scriptExecutionContext();
     if (!context)
         return;
-    CheckedRef eventLoopTaskGroup = context->eventLoop();
+    CheckedRef eventLoopTaskGroup = context->eventLoopTaskGroup();
     auto task = makeUnique<ActiveDOMObjectEventDispatchTask>(source, eventLoopTaskGroup, *this, CancellableTask(cancellationGroup, [target = Ref { target }, event = WTF::move(event)] {
         target->dispatchEvent(event);
     }));

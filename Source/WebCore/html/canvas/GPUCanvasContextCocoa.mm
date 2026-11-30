@@ -731,7 +731,7 @@ ExceptionOr<Ref<GPUTexture>> GPUCanvasContextCocoa::getCurrentTexture()
     // callbacks do, so waiting for it would hand the same texture, and the previous frame's contents,
     // to the first animation frame callback that asks for one.
     if (RefPtr scriptExecutionContext = protect(canvasBase())->scriptExecutionContext()) {
-        protect(scriptExecutionContext->eventLoop())->queueTask(TaskSource::WebGPU, [weakThis = WeakPtr { *this }, texture = currentTexture] {
+        protect(scriptExecutionContext->eventLoopTaskGroup())->queueTask(TaskSource::WebGPU, [weakThis = WeakPtr { *this }, texture = currentTexture] {
             RefPtr protectedThis = weakThis.get();
             // Anything which expired the texture in the meantime, presenting above all, has already
             // moved on to a new frame.

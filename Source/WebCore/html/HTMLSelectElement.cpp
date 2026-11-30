@@ -683,7 +683,7 @@ void HTMLSelectElement::setSizeAndMultiple(unsigned size, bool multiple)
 
 void HTMLSelectElement::queuePickerClose(PickerCloseReason reason)
 {
-    protect(protect(document())->eventLoop())->queueTask(TaskSource::DOMManipulation, [weakThis = WeakPtr { *this }, reason] {
+    protect(protect(document())->eventLoopTaskGroup())->queueTask(TaskSource::DOMManipulation, [weakThis = WeakPtr { *this }, reason] {
         RefPtr select = weakThis.get();
         if (!select)
             return;
@@ -2863,7 +2863,7 @@ void HTMLSelectElement::queueSelectedContentUpdate()
 
     m_hasQueuedSelectedContentUpdate = true;
     Ref document = this->document();
-    protect(document->eventLoop())->queueMicrotask(document->vm(), [weakThis = WeakPtr<HTMLSelectElement, WeakPtrImplWithEventTargetData> { *this }] {
+    protect(document->eventLoopTaskGroup())->queueMicrotask(document->vm(), [weakThis = WeakPtr<HTMLSelectElement, WeakPtrImplWithEventTargetData> { *this }] {
         RefPtr select = weakThis;
         if (!select || !std::exchange(select->m_hasQueuedSelectedContentUpdate, false))
             return;

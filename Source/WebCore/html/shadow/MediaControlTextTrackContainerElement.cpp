@@ -498,7 +498,7 @@ void MediaControlTextTrackContainerElement::updateSizes(ForceUpdate force)
     for (auto& activeCue : currentlyActiveCues())
         protect(activeCue.data())->recalculateStyles();
 
-    protect(document->eventLoop())->queueTask(TaskSource::MediaElement, [weakThis = WeakPtr { *this }] () {
+    protect(document->eventLoopTaskGroup())->queueTask(TaskSource::MediaElement, [weakThis = WeakPtr { *this }] {
         if (RefPtr protectedThis = weakThis)
             protectedThis->updateDisplay();
     });

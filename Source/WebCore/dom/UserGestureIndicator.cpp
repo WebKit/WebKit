@@ -219,7 +219,7 @@ RefPtr<JSC::MicrotaskDispatcher> UserGestureToken::createMicrotaskDispatcher(JSC
         return nullptr;
     if (!context->settingsValues().userGesturePromisePropagationEnabled)
         return nullptr;
-    return UserGestureInitiatedMicrotaskDispatcher::create(context->eventLoop(), Ref { *this });
+    return UserGestureInitiatedMicrotaskDispatcher::create(context->eventLoopTaskGroup(), Ref { *this });
 }
 
 UserGestureIndicator::UserGestureIndicator(const UserGestureTokenData& data, LocalFrame& receivingFrame)

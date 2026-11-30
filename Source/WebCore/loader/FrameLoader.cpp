@@ -4498,7 +4498,7 @@ void FrameLoader::continueLoadAfterNavigationPolicy(const ResourceRequest& reque
             // Queued because a newer navigation cancels this one's policy check while it starts, and aborts this one itself when it dispatches its own navigate event.
             RefPtr document = frame->document();
             if (RefPtr window = document->window()) {
-                protect(document->eventLoop())->queueTask(TaskSource::DOMManipulation, [navigation = Ref { window->navigation() }, navigateEventIdentifier = *navigateEventIdentifier] {
+                protect(document->eventLoopTaskGroup())->queueTask(TaskSource::DOMManipulation, [navigation = Ref { window->navigation() }, navigateEventIdentifier = *navigateEventIdentifier] {
                     navigation->abortOngoingNavigationIfStartedBy(navigateEventIdentifier);
                 });
             }

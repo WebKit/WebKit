@@ -68,7 +68,7 @@ void ScriptExecutionContext::enqueueTaskWhenSettled(Ref<Promise>&& promise, Task
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
-        protect(protectedThis->eventLoop())->queueTask(taskSource, [task = WTF::move(task), result = WTF::move(result)] mutable {
+        protect(protectedThis->eventLoopTaskGroup())->queueTask(taskSource, [task = WTF::move(task), result = WTF::move(result)] mutable {
             task(WTF::move(result));
         });
     });
