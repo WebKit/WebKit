@@ -67,6 +67,9 @@ class Relevance(RelevanceRule):
             return False
         return not any(regex.search(path) for regex in self.exclude)
 
+    def including(self, include):
+        return Relevance(include=self.include + list(include), exclude=self.exclude)
+
 
 # Ports, as far as relevance goes. Apple platforms share too much code to be told apart by path.
 APPLE = 'apple'
@@ -268,6 +271,11 @@ NO_BUILD_ONLY_INPUTS = NO_BUILD_INPUTS + GLIB_API_TEST_EXPECTATIONS + [
 ]
 
 BUILD_ONLY = Relevance(exclude=NO_BUILD_ONLY_INPUTS)
+
+# Queues on Linux platforms run inside the wkdev SDK container, so a new SDK can change their results.
+LINUX_SDK = [
+    re.compile(rb'^\.wkdev-sdk-version$'),
+]
 
 BINDINGS_TESTS = Relevance(include=[
     re.compile(rb'Source/WebCore', re.IGNORECASE),

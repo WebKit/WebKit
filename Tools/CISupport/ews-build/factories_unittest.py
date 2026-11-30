@@ -22,7 +22,7 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 from . import loadConfig, relevance
-from .factories import BuildFactory, macOSBuildOnlyFactory
+from .factories import BuildFactory, LINUX_PLATFORMS, macOSBuildOnlyFactory
 from .steps import CheckChangeRelevance, ConfigureBuild, ResultsDatabase, ResultsDBReportMixin, RunAPITests, RunJavaScriptCoreTests, RunWebKitTests, ValidateChange
 import os
 import unittest
@@ -1101,6 +1101,24 @@ class TestExpectedBuildSteps(unittest.TestCase):
         self.assertEqual(queues_running('Source/WebKit/UIProcess/playstation/WebPageProxyPlayStation.cpp'), {'PlayStation-Build-EWS'})
         self.assertEqual(queues_running('Source/WebKit/UIProcess/gtk/WebPageProxyGtk.cpp', 'Source/WebKit/UIProcess/ios/WKContentView.mm'), apple | non_apple | {'macOS-Safer-CPP-Checks-EWS'})
         self.assertEqual(queues_running('Source/WebCore/dom/Node.cpp'), apple | non_apple | {'macOS-Safer-CPP-Checks-EWS', 'Bindings-Tests-EWS'})
+
+    def test_linux_queues_run_on_sdk_changes(self):
+        sdk_change = b'+++ .wkdev-sdk-version'
+        relevance_by_builder = {}
+        linux_builders = set()
+        for builder in self.config['builders']:
+            for step in builder['factory'].steps:
+                if step.step_class.name == 'configure-build' and step.kwargs.get('platform') in LINUX_PLATFORMS:
+                    linux_builders.add(builder['name'])
+                if step.step_class.name == 'check-change-relevance':
+                    relevance_by_builder[builder['name']] = step.kwargs.get('relevance', step.args[0] if step.args else None)
+        self.assertIn('GTK-WK2-Tests-EWS', linux_builders)
+        for name in linux_builders & set(relevance_by_builder):
+            self.assertTrue(relevance_by_builder[name].is_relevant(sdk_change), name)
+        self.assertTrue(relevance_by_builder['JSC-Tests-WPE-EWS'].is_relevant(sdk_change))
+        self.assertFalse(relevance_by_builder['JSC-Tests-x86-64-EWS'].is_relevant(sdk_change))
+        self.assertFalse(relevance_by_builder['JSC-Tests-O3-Debug-arm64-EWS'].is_relevant(sdk_change))
+        self.assertFalse(relevance_by_builder['WebKitPy-Tests-EWS'].is_relevant(sdk_change))
 
     def test_unnecessary_expected_steps(self):
         builders = set()

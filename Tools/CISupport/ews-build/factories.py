@@ -43,7 +43,10 @@ class Factory(factory.BuildFactory):
     def __init__(self, platform, configuration=None, architectures=None, buildOnly=True, triggers=None, triggered_by=None, remotes=None, additionalArguments=None, rebuild_without_change_on_builder=False, deployment_target=None, **kwargs):
         factory.BuildFactory.__init__(self)
         self.addStep(ConfigureBuild(platform=platform, configuration=configuration, architectures=architectures, buildOnly=buildOnly, triggers=triggers, triggered_by=triggered_by, remotes=remotes, additionalArguments=additionalArguments, rebuild_without_change_on_builder=rebuild_without_change_on_builder, deployment_target=deployment_target))
-        changeRelevance = relevance.narrowed_to_platform(self.changeRelevance, platform)
+        changeRelevance = self.changeRelevance
+        if changeRelevance and changeRelevance.include and platform in LINUX_PLATFORMS:
+            changeRelevance = changeRelevance.including(relevance.LINUX_SDK)
+        changeRelevance = relevance.narrowed_to_platform(changeRelevance, platform)
         if changeRelevance:
             self.addStep(CheckChangeRelevance(changeRelevance))
         excluded = [] if platform in LINUX_PLATFORMS else self.excluded_branches
