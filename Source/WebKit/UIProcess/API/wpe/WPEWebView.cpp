@@ -173,6 +173,8 @@ void View::willExitFullScreen(CompletionHandler<void()>&& completionHandler)
 #if ENABLE(DRAG_SUPPORT)
 void View::setDragData(WebCore::SelectionData&& selectionData, OptionSet<WebCore::DragOperation> dragOperationMask)
 {
+    selectionData.clearFilenames();
+
     m_dragData = WTF::move(selectionData);
     m_dragMask = dragOperationMask;
 }
