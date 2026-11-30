@@ -213,6 +213,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         ],
         'macOS-Golden-Gate-Debug-API-Tests-EWS': [
             'configure-build',
+            'check-change-relevance',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -856,6 +857,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         ],
         'API-Tests-iOS-Simulator-EWS': [
             'configure-build',
+            'check-change-relevance',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -876,6 +878,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         ],
         'API-Tests-macOS-EWS': [
             'configure-build',
+            'check-change-relevance',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -897,6 +900,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         ],
         'API-Tests-GTK-EWS': [
             'configure-build',
+            'check-change-relevance',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -920,6 +924,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         ],
         'API-Tests-WPE-EWS': [
             'configure-build',
+            'check-change-relevance',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -1292,11 +1297,17 @@ class TestQueuesRunningForChanges(unittest.TestCase):
         ])
 
     def test_api_test_expectations_with_other_changes(self):
+        # A pull request runs the queues either change would run on its own. API test queues skip LayoutTests-only
+        # changes, so the expectations bring them back.
         for changed_file in ['+++ Source/WebCore/dom/Node.cpp', '+++ LayoutTests/fast/dom/foo.html', '+++ Source/JavaScriptCore/runtime/JSObject.cpp']:
-            expected = self.queues_running(changed_file)
-            self.assertEqual(self.queues_running(self.API_TEST_EXPECTATIONS, changed_file), expected, changed_file)
-            # Bindings tests run for anything under Tools.
-            self.assertEqual(self.queues_running(self.GLIB_API_TEST_EXPECTATIONS, changed_file), sorted(set(expected) | {'bindings'}), changed_file)
+            for expectations in [self.API_TEST_EXPECTATIONS, self.GLIB_API_TEST_EXPECTATIONS]:
+                expected = sorted(set(self.queues_running(changed_file)) | set(self.queues_running(expectations)))
+                self.assertEqual(self.queues_running(expectations, changed_file), expected, (expectations, changed_file))
+
+    def test_layout_tests_only_skip_api_tests(self):
+        queues = self.queues_running('+++ LayoutTests/fast/dom/foo.html')
+        self.assertIn('mac-wk2', queues)
+        self.assertEqual([queue for queue in queues if queue.startswith('api-')], [])
 
     def test_other_expectations(self):
         build_only = {self.builders[name]['description'] for name in TestBuildQueueChangeRelevance.build_only_queues}

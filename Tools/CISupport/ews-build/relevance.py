@@ -277,6 +277,16 @@ LINUX_SDK = [
     re.compile(rb'^\.wkdev-sdk-version$'),
 ]
 
+# API test queues are triggered by builds, which also run for LayoutTests changes, but run-api-tests,
+# run-gtk-tests and run-wpe-tests never read LayoutTests/. Each also ignores the other port's expectations.
+NO_API_TEST_INPUTS = NO_BUILD_INPUTS + [
+    re.compile(rb'^LayoutTests/', re.IGNORECASE),
+]
+
+API_TESTS = Relevance(exclude=NO_API_TEST_INPUTS + GLIB_API_TEST_EXPECTATIONS)
+
+GLIB_API_TESTS = Relevance(exclude=NO_API_TEST_INPUTS + API_TEST_EXPECTATIONS)
+
 BINDINGS_TESTS = Relevance(include=[
     re.compile(rb'Source/WebCore', re.IGNORECASE),
     re.compile(rb'Source/WebKit/WebProcess/Extensions/Bindings', re.IGNORECASE),
