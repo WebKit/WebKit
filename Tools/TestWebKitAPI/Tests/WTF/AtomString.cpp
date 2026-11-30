@@ -80,6 +80,27 @@ TEST(WTF, AtomStringCreationFromNullASCIILiteral)
     ASSERT_TRUE(stringFromEmpty.isEmpty());
 }
 
+TEST(WTF, AtomStringCreationFromUTF8)
+{
+    EXPECT_TRUE(AtomString { std::span<const char8_t> { } }.isNull());
+    EXPECT_TRUE(AtomString::fromUTF8(static_cast<const char*>(nullptr)).isNull());
+
+    AtomString empty { u8""_span };
+    EXPECT_FALSE(empty.isNull());
+    EXPECT_EQ(emptyAtom().impl(), empty.impl());
+
+    AtomString ascii { u8"abc"_span };
+    EXPECT_EQ(AtomString { "abc"_s }.impl(), ascii.impl());
+    EXPECT_TRUE(ascii.is8Bit());
+
+    AtomString nonASCII { u8"é一\U0001F600"_span };
+    EXPECT_EQ(AtomString { String { u8"é一\U0001F600"_span } }.impl(), nonASCII.impl());
+    EXPECT_EQ(AtomString::fromUTF8("\xC3\xA9\xE4\xB8\x80\xF0\x9F\x98\x80"), nonASCII);
+
+    EXPECT_TRUE(AtomString { u8"a\xFF"_span }.isNull());
+    EXPECT_TRUE(AtomString::fromUTF8("\xED\xA0\x80").isNull());
+}
+
 TEST(WTF, AtomStringNumberDouble)
 {
     using Limits = std::numeric_limits<double>;

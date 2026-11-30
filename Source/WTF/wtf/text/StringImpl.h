@@ -72,7 +72,6 @@ class SymbolImpl;
 class SymbolRegistry;
 
 struct ASCIICaseInsensitiveStringViewHashTranslator;
-struct HashedUTF8CharactersTranslator;
 struct HashTranslatorASCIILiteral;
 struct Latin1BufferTranslator;
 struct StringViewHashTranslator;
@@ -202,7 +201,6 @@ class StringImpl : private StringImplShape, public NoVirtualDestructorBase {
     friend class ExternalStringImpl;
 
     friend struct WTF::ASCIICaseInsensitiveStringViewHashTranslator;
-    friend struct WTF::HashedUTF8CharactersTranslator;
     friend struct WTF::HashTranslatorASCIILiteral;
     friend struct WTF::Latin1BufferTranslator;
     friend struct WTF::StringViewHashTranslator;
