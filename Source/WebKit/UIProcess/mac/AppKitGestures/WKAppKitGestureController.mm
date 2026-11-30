@@ -1546,12 +1546,15 @@ ALLOW_NEW_API_WITHOUT_GUARDS_END
         }
     });
 
-    if (_dragGestureHasSentMouseDown) {
+    // An ending gesture still has to release the mouse button and the mouse tracking state below.
+    bool gestureIsEnding = gesture.state == NSGestureRecognizerStateEnded || gesture.state == NSGestureRecognizerStateCancelled || gesture.state == NSGestureRecognizerStateFailed;
+
+    if (_dragGestureHasSentMouseDown && !gestureIsEnding) {
         WK_APPKIT_GESTURE_CONTROLLER_RELEASE_LOG_DEBUG([webView _protectedPage]->logIdentifier(), "Exiting early because _dragGestureHasSentMouseDown is true");
         return;
     }
 
-    if (_isSuppressingSingleClickGestureForTextSelection) {
+    if (_isSuppressingSingleClickGestureForTextSelection && !gestureIsEnding) {
         WK_APPKIT_GESTURE_CONTROLLER_RELEASE_LOG_DEBUG([webView _protectedPage]->logIdentifier(), "Exiting early because _isSuppressingSingleClickGestureForTextSelection is true");
         return;
     }
@@ -1560,7 +1563,7 @@ ALLOW_NEW_API_WITHOUT_GUARDS_END
     RELEASE_ASSERT(mouseTrackingGesture);
 
     CheckedPtr impl = [webView _impl];
-    if (impl->ignoresAllEvents())
+    if (impl->ignoresAllEvents() && !gestureIsEnding)
         return;
 
 ALLOW_NEW_API_WITHOUT_GUARDS_BEGIN
