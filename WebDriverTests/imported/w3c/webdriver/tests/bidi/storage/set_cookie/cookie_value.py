@@ -8,6 +8,7 @@ pytestmark = pytest.mark.asyncio
 @pytest.mark.parametrize(
     "str_value",
     [
+        "",
         "simple_value",
         "special_symbols =!@#$%^&*()_+-{}[]|\\:\"'<>,.?/`~"
     ])

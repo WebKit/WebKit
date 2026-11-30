@@ -43,7 +43,13 @@
 #include <wtf/Borrow.h>
 #include <wtf/Deque.h>
 #include <wtf/StdLibExtras.h>
+#include <wtf/WallTime.h>
 #include <wtf/text/Base64.h>
+#include <wtf/text/MakeString.h>
+
+#if USE(SOUP)
+#include <libsoup/soup.h>
+#endif
 
 namespace WebKit {
 
@@ -377,43 +383,156 @@ void BidiStorageAgent::getCookies(RefPtr<JSON::Object>&& optionalFilter, RefPtr<
     });
 }
 
-// FIXME: setCookie is being reworked in https://bugs.webkit.org/show_bug.cgi?id=288111.
-void BidiStorageAgent::setCookie(Ref<JSON::Object>&& cookie, RefPtr<JSON::Object>&& optionalPartition, Inspector::CommandCallback<Ref<PartitionKey>>&& callback)
+// WebCore::Cookie keeps the value as a String, which can't round-trip bytes that are not valid UTF-8.
+static std::optional<String> cookieValueFromBytes(std::span<const uint8_t> bytes)
 {
+    if (bytes.empty())
+        return emptyString();
+    auto value = String::fromUTF8(bytes);
+    if (value.isNull())
+        return std::nullopt;
+    return value;
+}
+
+static WebCore::Cookie::SameSitePolicy webCoreSameSitePolicy(CookieSameSitePolicy sameSite)
+{
+    switch (sameSite) {
+    case CookieSameSitePolicy::Strict:
+        return WebCore::Cookie::SameSitePolicy::Strict;
+    case CookieSameSitePolicy::Lax:
+        return WebCore::Cookie::SameSitePolicy::Lax;
+    case CookieSameSitePolicy::None:
+        return WebCore::Cookie::SameSitePolicy::None;
+    case CookieSameSitePolicy::Default:
+        // FIXME: WebCore::Cookie has no way to leave the same-site policy unset (https://webkit.org/b/332703), so a
+        // cookie with an omitted or "default" sameSite gets the policy the port applies to a cookie without the
+        // attribute, and storage.getCookies reports that policy rather than "default".
+#if USE(SOUP)
+        // libsoup treats a cookie without SameSite as Lax, and refuses SameSite=None without Secure.
+        return WebCore::Cookie::SameSitePolicy::Lax;
+#else
+        return WebCore::Cookie::SameSitePolicy::None;
+#endif
+    }
+    ASSERT_NOT_REACHED();
+    return WebCore::Cookie::SameSitePolicy::None;
+}
+
+// The cookie is created with a Domain attribute, which makes it a domain cookie
+// (https://httpwg.org/specs/rfc6265.html#storage-model, step 6). WebKit stores those with a leading dot.
+// A domain cookie for an IP address only matches that address, so it's stored without the dot.
+// The domain is lowercased, as the Domain attribute is (https://httpwg.org/specs/rfc6265.html#sane-domain).
+static String storedDomainForCookieDomain(const String& domain)
+{
+    auto lowercaseDomain = domain.convertToASCIILowercase();
+    if (lowercaseDomain.startsWith('.') || URL::hostIsIPAddress(lowercaseDomain))
+        return lowercaseDomain;
+    return makeString('.', lowercaseDomain);
+}
+
+// https://httpwg.org/specs/rfc6265bis.html#name-cookie-lifetime-limits
+static constexpr Seconds maximumCookieLifetime = 400 * 24_h;
+
+// https://w3c.github.io/webdriver-bidi/#type-storage-PartialCookie
+static Inspector::Protocol::ErrorStringOr<WebCore::Cookie> cookieFromPartialCookie(const JSON::Object& partialCookie)
+{
+    bool isInvalid = false;
+    auto name = stringMember(partialCookie, "name"_s, isInvalid);
+    auto domain = stringMember(partialCookie, "domain"_s, isInvalid);
+    auto path = stringMember(partialCookie, "path"_s, isInvalid);
+    auto httpOnly = booleanMember(partialCookie, "httpOnly"_s, isInvalid);
+    auto secure = booleanMember(partialCookie, "secure"_s, isInvalid);
+    auto expiry = unsignedIntegerMember(partialCookie, "expiry"_s, isInvalid);
+    auto sameSite = stringMember(partialCookie, "sameSite"_s, isInvalid);
+    SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(isInvalid, InvalidParameter);
+    SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!name, InvalidParameter, "cookie.name is required"_s);
+    SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!domain || domain->isEmpty(), InvalidParameter, "cookie.domain is required"_s);
+
+    RefPtr protocolValue = partialCookie.getValue("value"_s);
+    SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!protocolValue, InvalidParameter, "cookie.value is required"_s);
+    auto valueBytes = deserializeProtocolBytes(*protocolValue);
+    if (!valueBytes)
+        return makeUnexpected(valueBytes.error());
+
+    auto borrowedValueBytes = borrow(*valueBytes);
+    auto value = cookieValueFromBytes(borrowedValueBytes->span());
+    SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!value, UnableToSetCookie, "cookie.value is not valid UTF-8"_s);
+
+    WebCore::Cookie cookie;
+    cookie.name = WTF::move(*name);
+    cookie.value = WTF::move(*value);
+    cookie.domain = storedDomainForCookieDomain(*domain);
+    cookie.path = path ? WTF::move(*path) : String("/"_s);
+    cookie.httpOnly = httpOnly.value_or(false);
+    cookie.secure = secure.value_or(false);
+
+    auto sameSitePolicy = CookieSameSitePolicy::Default;
+    if (sameSite) {
+        auto parsedSameSite = Inspector::Protocol::WebDriverBidiHelpers::parseEnumValueFromString<CookieSameSitePolicy>(*sameSite);
+        SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!parsedSameSite, InvalidParameter, "cookie.sameSite must be \"strict\", \"lax\", \"none\" or \"default\""_s);
+        sameSitePolicy = *parsedSameSite;
+    }
+    cookie.sameSite = webCoreSameSitePolicy(sameSitePolicy);
+
+    // Without an expiry the cookie is a session cookie. WebCore::Cookie::expires is in milliseconds. Like a
+    // Set-Cookie header, the expiry is limited to 400 days from now.
+    auto now = WallTime::now();
+    if (expiry) {
+        auto latestExpiry = (now + maximumCookieLifetime).secondsSinceEpoch().milliseconds();
+        cookie.expires = std::min(static_cast<double>(*expiry) * 1000.0, latestExpiry);
+    } else
+        cookie.session = true;
+
+    cookie.created = now.secondsSinceEpoch().milliseconds();
+
+    // The cookie is always unpartitioned: Cookie::partitionKey stays empty. storage.PartialCookie has no way to
+    // ask for a partitioned (CHIPS) cookie.
+    // FIXME (https://webkit.org/b/333557): support partitioned cookies, for example through a vendor-prefixed partition key attribute.
+    return cookie;
+}
+
+// https://w3c.github.io/webdriver-bidi/#command-storage-setCookie
+void BidiStorageAgent::setCookie(Ref<JSON::Object>&& protocolCookie, RefPtr<JSON::Object>&& optionalPartition, Inspector::CommandCallback<Ref<PartitionKey>>&& callback)
+{
+    // Parse the cookie first, so that a malformed cookie is reported as invalid argument whatever the partition.
+    auto cookie = cookieFromPartialCookie(protocolCookie.get());
+    if (!cookie) {
+        callback(makeUnexpected(cookie.error()));
+        return;
+    }
+
     auto partition = resolveStoragePartition(optionalPartition);
     if (!partition) {
         callback(makeUnexpected(partition.error()));
         return;
     }
 
-    String name = cookie->getString("name"_s);
-    String value = cookie->getString("value"_s);
-    String domain = cookie->getString("domain"_s);
+    // A storageKey partition with a sourceOrigin holds only the cookies whose domain domain-matches the
+    // origin's host (see BidiStoragePartition::containsCookie()). Refuse a cookie outside it, so that
+    // storage.getCookies on the same partition always returns what storage.setCookie stored.
+    // FIXME (https://webkit.org/b/333557): other implementations treat sourceOrigin as the top-level site of a
+    // partitioned (CHIPS) cookie rather than as a filter on the cookie's domain.
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!partition->containsCookie(*cookie), UnableToSetCookie, "cookie.domain does not domain-match the partition's sourceOrigin"_s);
 
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(name.isEmpty(), InternalError);
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(value.isEmpty(), InternalError);
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(domain.isEmpty(), InternalError);
+#if USE(SOUP)
+    // soup_cookie_jar_add_cookie_full() refuses SameSite=None without Secure since libsoup 3.4.0.
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(cookie->sameSite == WebCore::Cookie::SameSitePolicy::None && !cookie->secure && soup_check_version(3, 4, 0), UnableToSetCookie, "libsoup refuses a cookie with sameSite none that is not secure"_s);
+#endif
 
-    WebCore::Cookie webCoreCookie;
-    webCoreCookie.name = name;
-    webCoreCookie.value = value;
-    webCoreCookie.domain = domain;
-    webCoreCookie.path = cookie->getString("path"_s);
-
-    auto secureOptional = cookie->getBoolean("secure"_s);
-    webCoreCookie.secure = secureOptional.value_or(false);
-
-    auto httpOnlyOptional = cookie->getBoolean("httpOnly"_s);
-    webCoreCookie.httpOnly = httpOnlyOptional.value_or(false);
-
+    // FIXME: report "unable to set cookie" when the cookie store rejects the cookie. API::HTTPCookieStore::setCookies
+    // does not say whether it stored it, and the ports refuse different cookies: both refuse a value with a line
+    // break or over 4096 bytes; libsoup also refuses __Host- cookies (the Domain attribute is always set), __Secure-
+    // cookies without Secure and public suffixes; Cocoa also refuses an empty name
+    // (https://webkit.org/b/332706). Checking https://httpwg.org/specs/rfc6265bis.html#name-storage-model up front
+    // would give the same result on every port.
     Vector<WebCore::Cookie> cookiesToSet;
-    cookiesToSet.append(WTF::move(webCoreCookie));
+    cookiesToSet.append(WTF::move(*cookie));
 
     Ref cookieStore = partition->cookieStore();
     cookieStore->setCookies(WTF::move(cookiesToSet), [callback = WTF::move(callback), partitionKey = WTF::move(partition->partitionKey)] mutable {
         callback({ WTF::move(partitionKey) });
     });
-};
+}
 
 static void deleteCookiesSequentially(RefPtr<API::HTTPCookieStore> store, Deque<WebCore::Cookie> cookies, Ref<PartitionKey> partitionKey, Inspector::CommandCallback<Ref<PartitionKey>> callback)
 {
