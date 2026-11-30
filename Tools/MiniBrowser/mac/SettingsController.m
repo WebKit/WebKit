@@ -229,8 +229,8 @@ static NSMenu *addSubmenuToMenu(NSMenu *menu, NSString *title)
     addItem(@"Use Find Delegate", @selector(toggleUseFindDelegate:));
 
     // Only operational when ENABLE(AX_CUSTOM_COLOR_MODE)
-    addItem(@"Enable AX Custom Color Mode", @selector(toggleAXCustomColorModeEnabled:));
-    addItem(@"Show AX Custom Color Mode Controls", @selector(toggleShowAXCustomColorModeControls:));
+    addItem(@"Enable Adaptive Dark Mode", @selector(toggleAXCustomColorModeEnabled:));
+    addItem(@"Show Adaptive Dark Mode Controls", @selector(toggleShowAXCustomColorModeControls:));
 
     indent = NO;
 
