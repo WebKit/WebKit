@@ -33,8 +33,13 @@ const sessionNodePropertyName = "session-node-" + sessionIdentifier;
 // script has replaced them.
 const convertToString = String;
 const dateToISOString = Date.prototype.toISOString;
+const defineProperty = Object.defineProperty;
+const jsonParse = JSON.parse;
 const jsonStringify = JSON.stringify;
+const mapDelete = Map.prototype.delete;
 const mapForEach = Map.prototype.forEach;
+const mapGet = Map.prototype.get;
+const mapSet = Map.prototype.set;
 const objectHasOwn = Object.hasOwn;
 const promiseThen = Promise.prototype.then;
 const reflectApply = Reflect.apply;
@@ -104,6 +109,11 @@ class InvalidArgumentError extends Error
     }
 }
 
+class NoSuchHandleError extends Error
+{
+    name = "NoSuchHandle";
+}
+
 class NoSuchNodeError extends Error
 {
     name = "NodeNotFound";
@@ -111,6 +121,9 @@ class NoSuchNodeError extends Error
 
 let AutomationSessionProxy = class AutomationSessionProxy
 {
+    // WebAutomationSessionProxy::discardBidiHandleState clears this own property.
+    _bidiHandleState;
+
     constructor()
     {
         // FIXME: <https://webkit.org/b/328548> Use weak node-reference storage for Classic and BiDi.
@@ -134,12 +147,25 @@ let AutomationSessionProxy = class AutomationSessionProxy
             });
     }
 
-    evaluateBidiScript(expression, awaitPromise, maxObjectDepth, maxDomDepth, includeShadowTree, frameID, callbackID, resultCallback, callbackTimeout)
+    evaluateBidiScript(expression, awaitPromise, maxObjectDepth, maxDomDepth, includeShadowTree, resultOwnershipRoot, frameID, callbackID, resultCallback, callbackTimeout)
     {
-        this._executeBidiScript(expression, awaitPromise, maxObjectDepth, maxDomDepth, includeShadowTree, callbackTimeout).then(result => {
+        // FIXME: <https://webkit.org/b/328581> The handle table needs a Map constructor that page script cannot replace.
+        // A page-defined constructor can make handle storage throw before the result callback runs.
+        if (resultOwnershipRoot)
+            this._bidiHandleState ??= { __proto__: null, generation: {}, handles: new Map };
+        let handleGeneration = this._bidiHandleState?.generation;
+        this._executeBidiScript(expression, awaitPromise, maxObjectDepth, maxDomDepth, includeShadowTree, callbackTimeout).then(({ result, value }) => {
+            let handle;
             let serializedResult;
             let serializationError;
             try {
+                let canHaveHandle = value !== undefined && value !== null
+                    && typeof value !== "boolean" && typeof value !== "number" && typeof value !== "string" && typeof value !== "bigint";
+                if (resultOwnershipRoot && canHaveHandle && handleGeneration === this._bidiHandleState?.generation) {
+                    handle = "handle-" + createUUID();
+                    let remoteValue = result.success ? result.result : result.error.exception;
+                    defineProperty(remoteValue, "handle", { __proto__: null, value: handle, enumerable: true });
+                }
                 serializedResult = jsonStringify(result);
             } catch (error) {
                 serializationError = createBidiScriptError(error, "InternalError", "Script result serialization failed.");
@@ -155,6 +181,16 @@ let AutomationSessionProxy = class AutomationSessionProxy
                 return;
             }
 
+            // Serialization can run page code. Check the generation again before retaining the value.
+            let handleState = this._bidiHandleState;
+            if (resultOwnershipRoot && handleGeneration !== handleState?.generation) {
+                resultCallback(frameID, callbackID, { name: "FrameNotFound", message: "The script realm is no longer available." });
+                return;
+            }
+            // FIXME: <https://webkit.org/b/333032> The WebProcess needs to release this handle
+            // if the UIProcess rejects the reply or serialization omits the handle from an accepted reply.
+            if (handle)
+                reflectApply(mapSet, handleState.handles, [handle, value]);
             resultCallback(frameID, callbackID, serializedResult);
         }, error => {
             let name = safelyReadStringProperty(error, "name");
@@ -163,6 +199,15 @@ let AutomationSessionProxy = class AutomationSessionProxy
             let fallbackMessage = name === "JavaScriptTimeout" ? "Script evaluation timed out." : "Script evaluation failed.";
             resultCallback(frameID, callbackID, createBidiScriptError(error, name, fallbackMessage));
         });
+    }
+
+    releaseBidiHandles(handles)
+    {
+        let handleMap = this._bidiHandleState?.handles;
+        if (!handleMap)
+            return;
+        for (let i = 0; i < handles.length; ++i)
+            reflectApply(mapDelete, handleMap, [handles[i]]);
     }
 
     // https://w3c.github.io/webdriver-bidi/#command-browsingContext-locateNodes
@@ -225,7 +270,7 @@ let AutomationSessionProxy = class AutomationSessionProxy
             resultCallback(frameID, callbackID, serializedResult);
         }, error => {
             let name = safelyReadStringProperty(error, "name");
-            if (name !== "JavaScriptTimeout" && name !== "InvalidParameter" && name !== "NodeNotFound")
+            if (name !== "JavaScriptTimeout" && name !== "InvalidParameter" && name !== "NoSuchHandle" && name !== "NodeNotFound")
                 name = "InternalError";
             let fallbackMessage = name === "JavaScriptTimeout" ? "Script evaluation timed out." : "Script call failed.";
             resultCallback(frameID, callbackID, createBidiScriptError(error, name, fallbackMessage));
@@ -326,13 +371,13 @@ let AutomationSessionProxy = class AutomationSessionProxy
             this._clearStaleNodes();
 
             let resolveWithExceptionResult = error => {
-                resolve(this._bidiExceptionResult(error));
+                resolve({ result: this._bidiExceptionResult(error), value: error });
             };
 
             let serializeAndResolveResult = value => {
                 try {
                     let serializedValue = this.serializeBidiRemoteValue(value, maxObjectDepth, maxDomDepth, includeShadowTree);
-                    resolve({ success: true, result: serializedValue });
+                    resolve({ result: { success: true, result: serializedValue }, value });
                 } catch (error) {
                     reject(createBidiScriptError(error, "InternalError", "Script result serialization failed."));
                 }
@@ -424,8 +469,8 @@ let AutomationSessionProxy = class AutomationSessionProxy
             this._clearStaleNodes();
             // FIXME: <https://webkit.org/b/328581> Prevent page-defined globals and array iterators from affecting
             // argument deserialization and the call.
-            let argumentValues = argumentStrings.map(argument => this._deserializeBidiLocalValue(JSON.parse(argument)));
-            let thisValue = thisString === null ? null : this._deserializeBidiLocalValue(JSON.parse(thisString));
+            let argumentValues = argumentStrings.map(argument => this._deserializeBidiLocalValue(jsonParse(argument)));
+            let thisValue = thisString === null ? null : this._deserializeBidiLocalValue(jsonParse(thisString));
 
             let lines = functionDeclaration.split("\n");
             let prefixLines = [];
@@ -453,7 +498,7 @@ let AutomationSessionProxy = class AutomationSessionProxy
                 }
             }
         } catch (error) {
-            if (error instanceof InvalidArgumentError || error instanceof NoSuchNodeError)
+            if (error instanceof InvalidArgumentError || error instanceof NoSuchHandleError || error instanceof NoSuchNodeError)
                 executionPromise = Promise.reject(error);
             else
                 executionPromise = Promise.resolve(this._bidiExceptionResult(error));
@@ -478,8 +523,20 @@ let AutomationSessionProxy = class AutomationSessionProxy
         if (!localValue || typeof localValue !== "object")
             throw new InvalidArgumentError("LocalValue must be an object.");
 
+        // A complete RemoteValue can also be a RemoteReference. A shared ID takes precedence over a handle.
         if (objectHasOwn(localValue, "sharedId"))
             return this._deserializeBidiSharedReference(localValue.sharedId);
+
+        if (objectHasOwn(localValue, "handle")) {
+            let handle = localValue.handle;
+            if (typeof handle !== "string")
+                throw new InvalidArgumentError("handle must be a string.");
+            let handles = this._bidiHandleState?.handles;
+            let value = handles ? reflectApply(mapGet, handles, [handle]) : undefined;
+            if (value === undefined)
+                throw new NoSuchHandleError(`No such handle: ${handle}`);
+            return value;
+        }
 
         switch (localValue.type) {
         case "undefined":

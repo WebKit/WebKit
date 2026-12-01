@@ -2043,6 +2043,7 @@
 		99C81D5A1C20E7E2005C4C82 /* AutomationClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 99C81D551C20DFBE005C4C82 /* AutomationClient.h */; };
 		99C81D5D1C21F38B005C4C82 /* APIAutomationClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 99C81D5B1C20E817005C4C82 /* APIAutomationClient.h */; };
 		99D808292E85F04200A3EFCC /* WebAutomationSessionMacros.h in Headers */ = {isa = PBXBuildFile; fileRef = 99D808272E85F04200A3EFCC /* WebAutomationSessionMacros.h */; };
+		99D8082C2E85F04200A3EFCC /* BidiScriptResultOwnership.h in Headers */ = {isa = PBXBuildFile; fileRef = 99D8082A2E85F04200A3EFCC /* BidiScriptResultOwnership.h */; };
 		99E714C51C124A0400665B3A /* _WKAutomationDelegate.h in Headers */ = {isa = PBXBuildFile; fileRef = 99E714C11C1249E600665B3A /* _WKAutomationDelegate.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9ACC07AD25C8132D00DC6386 /* MediaKeySystemPermissionRequestManager.h in Headers */ = {isa = PBXBuildFile; fileRef = 9ACC07AC25C8132D00DC6386 /* MediaKeySystemPermissionRequestManager.h */; };
 		9ACC07B125C815D800DC6386 /* MediaKeySystemPermissionRequest.h in Headers */ = {isa = PBXBuildFile; fileRef = 9ACC07B025C815D800DC6386 /* MediaKeySystemPermissionRequest.h */; };
@@ -7846,6 +7847,8 @@
 		99C81D5B1C20E817005C4C82 /* APIAutomationClient.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = APIAutomationClient.h; sourceTree = "<group>"; };
 		99CA66C8203668220074F35E /* EnterFullscreen.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; path = EnterFullscreen.js; sourceTree = "<group>"; };
 		99D808272E85F04200A3EFCC /* WebAutomationSessionMacros.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebAutomationSessionMacros.h; sourceTree = "<group>"; };
+		99D8082A2E85F04200A3EFCC /* BidiScriptResultOwnership.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BidiScriptResultOwnership.h; sourceTree = "<group>"; };
+		99D8082B2E85F04200A3EFCC /* BidiScriptResultOwnership.serialization.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = BidiScriptResultOwnership.serialization.in; sourceTree = "<group>"; };
 		99E714C11C1249E600665B3A /* _WKAutomationDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = _WKAutomationDelegate.h; sourceTree = "<group>"; };
 		99F642D21FABE378009621E9 /* CoordinateSystem.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CoordinateSystem.h; sourceTree = "<group>"; };
 		9A8C42AE535B28E40886C56B /* WKImmersiveEnvironment.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WKImmersiveEnvironment.mm; sourceTree = "<group>"; };
@@ -15629,9 +15632,9 @@
 		91D970D523DA6D500057DBC3 /* Agents */ = {
 			isa = PBXGroup;
 			children = (
-				9197940423DBC4BB00257892 /* InspectorBrowserAgent.cpp */,
 				D2CB01DAB4428B76CDA8AEDE /* InspectorBackendSyncState.cpp */,
 				EB43329193327F9D842EE006 /* InspectorBackendSyncState.h */,
+				9197940423DBC4BB00257892 /* InspectorBrowserAgent.cpp */,
 				9197940323DBC4BB00257892 /* InspectorBrowserAgent.h */,
 				AA1057000000000000000001 /* InspectorStorageAgent.cpp */,
 				AA1057000000000000000002 /* InspectorStorageAgent.h */,
@@ -15930,6 +15933,8 @@
 		99D808282E85F04200A3EFCC /* Automation */ = {
 			isa = PBXGroup;
 			children = (
+				99D8082A2E85F04200A3EFCC /* BidiScriptResultOwnership.h */,
+				99D8082B2E85F04200A3EFCC /* BidiScriptResultOwnership.serialization.in */,
 				99D808272E85F04200A3EFCC /* WebAutomationSessionMacros.h */,
 			);
 			path = Automation;
@@ -18628,6 +18633,7 @@
 				9C1CEEB44DB296ADA0A864E6 /* BidiNetworkAgent.h in Headers */,
 				997EB9DA2E5544FC002CFED7 /* BidiPermissionsAgent.h in Headers */,
 				F3272B832DB997C6007B3A9A /* BidiScriptAgent.h in Headers */,
+				99D8082C2E85F04200A3EFCC /* BidiScriptResultOwnership.h in Headers */,
 				5EEC72522DC1B32300D012DD /* BidiSessionAgent.h in Headers */,
 				5EEC724E2DC1B31800D012DD /* BidiStorageAgent.h in Headers */,
 				F3A94F022DB6F3310023CE9D /* BidiUserContext.h in Headers */,
@@ -18756,6 +18762,7 @@
 				1AA41AB512C02EC4002BE67B /* EditorState.h in Headers */,
 				DD4DB786280F945A001700D4 /* ElementAttribute.js in Headers */,
 				DD4DB787280F945E001700D4 /* ElementDisplayed.js in Headers */,
+				B30F930A64E768A23B853C1A /* EmulationManager.h in Headers */,
 				BC032DA810F437D10058C15A /* Encoder.h in Headers */,
 				CDCDC99D248FE8DA00A69522 /* EndowmentStateTracker.h in Headers */,
 				56487A242E951686009CB259 /* EnhancedSecurity.h in Headers */,
@@ -18781,7 +18788,6 @@
 				93B42F2F29834B2600DF1D45 /* FileSystemSyncAccessHandleInfo.h in Headers */,
 				00B9661A18E25AE100CE1F88 /* FindClient.h in Headers */,
 				1A90C1F41264FD71003E44D4 /* FindController.h in Headers */,
-				B30F930A64E768A23B853C1A /* EmulationManager.h in Headers */,
 				D6F6CDF82F60DB30007B93C6 /* FindIndicator.h in Headers */,
 				DD4DB789280F9471001700D4 /* FindNodes.js in Headers */,
 				0250C2512B5DCB2000D05C0B /* FindStringCallbackAggregator.h in Headers */,
@@ -18846,6 +18852,7 @@
 				BC33E0D112408E8600360F3F /* InjectedBundleRangeHandle.h in Headers */,
 				BC14DF77120B5B7900826C0C /* InjectedBundleScriptWorld.h in Headers */,
 				CE550E152283752200D28791 /* InsertTextOptions.h in Headers */,
+				C3EE0FDA0234F84002CAF7FD /* InspectorBackendSyncState.h in Headers */,
 				9197940523DBC4BB00257892 /* InspectorBrowserAgent.h in Headers */,
 				AA1057000000000000000006 /* InspectorCookieStoreHelpers.h in Headers */,
 				996B2B9D25E257FF00719379 /* InspectorExtensionDelegate.h in Headers */,
@@ -19121,7 +19128,6 @@
 				1ADC268E29E89FDA005990CA /* ProvisionalFrameCreationParameters.h in Headers */,
 				C3EE0FDA0234F84002CAF7FB /* ProxyingNetworkAgent.h in Headers */,
 				C3EE0FDA0234F84002CAF7FC /* ProxyingPageAgent.h in Headers */,
-				C3EE0FDA0234F84002CAF7FD /* InspectorBackendSyncState.h in Headers */,
 				517B5F7D275E97B6002DC22D /* PushClientConnection.h in Headers */,
 				51EE7B5B2A95B5820016FF78 /* PushClientConnectionMessages.h in Headers */,
 				517B5F95275EBA63002DC22D /* PushMessageForTesting.h in Headers */,
