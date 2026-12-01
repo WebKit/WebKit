@@ -120,7 +120,13 @@ TEST(MultiRepresentationHEICAttachment, StrikeSnapshotDoesNotAliasSenderMemory)
     ASSERT_TRUE(source);
     memsetSpan(source->mutableSpan(), 0xAA);
 
+<<<<<<< HEAD
     RefPtr aliasingNativeImage = source->createNativeImage();
+=======
+    RefPtr aliasingImage = source->createImage();
+    ASSERT_TRUE(aliasingImage);
+    RefPtr aliasingNativeImage = aliasingImage->nativeImage();
+>>>>>>> c5e9b3670578 ([WebKit Editing] Shared-Memory Double-Fetch and Unvalidated Operands in toWebMultiRepresentationHEICAttachment (CTEmojiImageAsset)).)
     ASSERT_TRUE(aliasingNativeImage);
 
     RefPtr snapshot = WebCore::ShareableBitmap::createFromImagePixels(*aliasingNativeImage);

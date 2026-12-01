@@ -28,7 +28,11 @@
 #include <wtf/Platform.h>
 #if PLATFORM(COCOA)
 
+<<<<<<< HEAD
 #include <WebCore/NativeImage.h>
+=======
+#include <WebCore/Image.h>
+>>>>>>> c5e9b3670578 ([WebKit Editing] Shared-Memory Double-Fetch and Unvalidated Operands in toWebMultiRepresentationHEICAttachment (CTEmojiImageAsset)).)
 #include <algorithm>
 #include <cmath>
 #include <wtf/RefPtr.h>
@@ -77,7 +81,11 @@ struct MultiRepresentationHEICAttachmentData {
 
     bool isValid() const
     {
+<<<<<<< HEAD
         return std::ranges::all_of(images, [](auto& image) { return image.isValid(); });
+=======
+        return std::ranges::all_of(images, [] (auto& image) { return image.isValid(); });
+>>>>>>> c5e9b3670578 ([WebKit Editing] Shared-Memory Double-Fetch and Unvalidated Operands in toWebMultiRepresentationHEICAttachment (CTEmojiImageAsset)).)
     }
 };
 

@@ -891,11 +891,15 @@
 				WebCore/cocoa/IOSurfaceTests.mm,
 				WebCore/cocoa/ISOBMFFTrackInfoParserTests.cpp,
 				WebCore/cocoa/MediaPlayerPrivateAVFoundationObjCTests.mm,
+<<<<<<< HEAD
 				WebCore/cocoa/MediaRecorderPrivateWriterTests.cpp,
 				WebCore/cocoa/MediaSamplesDecoderTests.mm,
 				WebCore/cocoa/MultiRepresentationHEICAttachment.mm,
 				WebCore/cocoa/PaymentSummaryItemsCocoa.mm,
 				WebCore/cocoa/PlanarImageConverterCVTests.mm,
+=======
+				WebCore/cocoa/MultiRepresentationHEICAttachment.mm,
+>>>>>>> c5e9b3670578 ([WebKit Editing] Shared-Memory Double-Fetch and Unvalidated Operands in toWebMultiRepresentationHEICAttachment (CTEmojiImageAsset)).)
 				WebCore/cocoa/PlatformScreenTests.mm,
 				WebCore/cocoa/PrivateClickMeasurementCocoa.mm,
 				WebCore/cocoa/ResourceMonitor.mm,

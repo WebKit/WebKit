@@ -39,7 +39,10 @@
 #import <ImageIO/ImageIO.h>
 #import <pal/spi/cocoa/UIFoundationSPI.h>
 #import <wtf/BlockObjCExceptions.h>
+<<<<<<< HEAD
 #import <wtf/Borrow.h>
+=======
+>>>>>>> c5e9b3670578 ([WebKit Editing] Shared-Memory Double-Fetch and Unvalidated Operands in toWebMultiRepresentationHEICAttachment (CTEmojiImageAsset)).)
 #import <wtf/cf/TypeCastsCF.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/cocoa/VectorCocoa.h>
@@ -317,9 +320,19 @@ static MultiRepresentationHEICAttachmentData toMultiRepresentationHEICAttachment
     return attachmentData;
 }
 
+<<<<<<< HEAD
 static RetainPtr<CGImageRef> createStrikeImageSnapshot(NativeImage& image)
 {
     RefPtr snapshot = ShareableBitmap::createFromImagePixels(image);
+=======
+static RetainPtr<CGImageRef> createStrikeImageSnapshot(Image& image)
+{
+    RefPtr nativeImage = image.nativeImage();
+    if (!nativeImage)
+        return nullptr;
+
+    RefPtr snapshot = ShareableBitmap::createFromImagePixels(*nativeImage);
+>>>>>>> c5e9b3670578 ([WebKit Editing] Shared-Memory Double-Fetch and Unvalidated Operands in toWebMultiRepresentationHEICAttachment (CTEmojiImageAsset)).)
     if (!snapshot)
         return nullptr;
 

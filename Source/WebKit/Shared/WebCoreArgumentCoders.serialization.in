@@ -6515,7 +6515,11 @@ header: <WebCore/TextAttachmentForSerialization.h>
 #if ENABLE(MULTI_REPRESENTATION_HEIC)
 
 [CustomHeader] struct WebCore::MultiRepresentationHEICAttachmentSingleImage {
+<<<<<<< HEAD
     RefPtr<WebCore::NativeImage> image;
+=======
+    RefPtr<WebCore::Image> image;
+>>>>>>> c5e9b3670578 ([WebKit Editing] Shared-Memory Double-Fetch and Unvalidated Operands in toWebMultiRepresentationHEICAttachment (CTEmojiImageAsset)).)
     [Validator='WebCore::isValidMultiRepresentationHEICImageSize(*size)'] WebCore::FloatSize size;
 }
 
