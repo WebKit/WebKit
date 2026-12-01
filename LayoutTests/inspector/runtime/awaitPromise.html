@@ -89,6 +89,11 @@ function test()
     addResolveTest("Runtime.awaitPromise.Resolve.Array", [0, 1], {returnByValue: true, saveResult: true});
     addResolveTest("Runtime.awaitPromise.Resolve.Object", {a: 1, b: 2}, {returnByValue: true, saveResult: true});
 
+    addTest("Runtime.awaitPromise.Resolve.ObjectWithUndefinedProperty", `Promise.resolve({a: undefined, b: {c: undefined, d: [undefined, 1]}, e: null})`, {returnByValue: true, saveResult: true}, async (remoteObject, wasThrown) => {
+        InspectorTest.assert(!wasThrown, "There should be no error.");
+        InspectorTest.expectEqual(JSON.stringify(remoteObject.value), `{"b":{"d":[null,1]},"e":null}`, "The resolved value should not have the properties with the value undefined.");
+    });
+
     addTest("Runtime.awaitPromise.Resolve.Chain", `Promise.resolve(1).then(() => 2).then(() => 3)`, {returnByValue: true, saveResult: true}, async (remoteObject, wasThrown) => {
         InspectorTest.assert(!wasThrown, "There should be no error.");
         InspectorTest.expectEqual(remoteObject.value, 3, "The resolved value should be 3.");

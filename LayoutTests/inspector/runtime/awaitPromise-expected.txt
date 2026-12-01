@@ -23,6 +23,9 @@ PASS: The resolved value should be [0,1]
 -- Running test case: Runtime.awaitPromise.Resolve.Object
 PASS: The resolved value should be {"a":1,"b":2}
 
+-- Running test case: Runtime.awaitPromise.Resolve.ObjectWithUndefinedProperty
+PASS: The resolved value should not have the properties with the value undefined.
+
 -- Running test case: Runtime.awaitPromise.Resolve.Chain
 PASS: The resolved value should be 3.
 
