@@ -324,6 +324,8 @@ struct CallCustomAccessorData {
 struct GetByIdData {
     CacheableIdentifier m_identifier;
     CacheType m_cacheType;
+    // For GetById in the DFG: structures handled inline before falling back to the inline cache.
+    MultiGetByOffsetData* m_inlineCases { nullptr };
 };
 
 enum class BucketOwnerType : uint32_t {
