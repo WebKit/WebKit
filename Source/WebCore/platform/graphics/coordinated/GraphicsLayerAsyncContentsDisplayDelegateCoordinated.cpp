@@ -55,7 +55,15 @@ GraphicsLayerAsyncContentsDisplayDelegateCoordinated::~GraphicsLayerAsyncContent
 
 void GraphicsLayerAsyncContentsDisplayDelegateCoordinated::setDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& displayBuffer)
 {
+    // Hold the lock while handing the buffer over, so it cannot reach a layer after clearTargetLayer().
     Locker locker { m_displayBufferLock };
+#if !USE(TEXTURE_MAPPER)
+    if (RefPtr targetLayer = m_targetLayer) {
+        targetLayer->setOffscreenCanvasContentsBuffer(WTF::move(displayBuffer));
+        m_targetLayerHasBuffer = true;
+        return;
+    }
+#endif
     m_displayBuffer = WTF::move(displayBuffer);
 }
 
@@ -64,7 +72,6 @@ void GraphicsLayerAsyncContentsDisplayDelegateCoordinated::display(CoordinatedPl
     assertIsMainThread();
 #if USE(TEXTURE_MAPPER)
     assertIsHeld(layer.lock());
-#endif
 
     std::unique_ptr<CoordinatedPlatformLayerBuffer> displayBuffer;
     {
@@ -73,11 +80,44 @@ void GraphicsLayerAsyncContentsDisplayDelegateCoordinated::display(CoordinatedPl
     }
     if (displayBuffer)
         layer.setContentsBuffer(WTF::move(displayBuffer), WTF::move(dirtyRegion));
+#else
+    // Frames come through setOffscreenCanvasContentsBuffer(), so the layer flush only commits their size.
+    UNUSED_PARAM(dirtyRegion);
+    layer.commitOffscreenCanvasFrameSize();
+#endif
+}
+
+// TextureMapper does not compose buffers set from other threads, so there frames wait for display().
+#if !USE(TEXTURE_MAPPER)
+void GraphicsLayerAsyncContentsDisplayDelegateCoordinated::setTargetLayer(CoordinatedPlatformLayer& layer)
+{
+    assertIsMainThread();
+    Locker locker { m_displayBufferLock };
+    m_targetLayer = &layer;
+    m_targetLayerHasBuffer = !!m_displayBuffer;
+    if (m_displayBuffer)
+        layer.setOffscreenCanvasContentsBuffer(WTF::move(m_displayBuffer));
+}
+
+void GraphicsLayerAsyncContentsDisplayDelegateCoordinated::clearTargetLayer(CoordinatedPlatformLayer& layer)
+{
+    assertIsMainThread();
+    Locker locker { m_displayBufferLock };
+    if (m_targetLayer == &layer)
+        m_targetLayer = nullptr;
+    layer.discardOffscreenCanvasContentsBuffer();
+}
+#endif
+
+bool GraphicsLayerAsyncContentsDisplayDelegateCoordinated::needsFrame()
+{
+    Locker locker { m_displayBufferLock };
+    return m_targetLayer && !m_targetLayerHasBuffer;
 }
 
 bool GraphicsLayerAsyncContentsDisplayDelegateCoordinated::tryCopyToLayer(ImageBuffer& imageBuffer, bool, PlaceholderFrameIdentifier)
 {
-    auto image = ImageBuffer::sinkIntoNativeImage(imageBuffer.clone());
+    RefPtr image = ImageBuffer::sinkIntoNativeImage(imageBuffer.clone());
     if (!image)
         return false;
 

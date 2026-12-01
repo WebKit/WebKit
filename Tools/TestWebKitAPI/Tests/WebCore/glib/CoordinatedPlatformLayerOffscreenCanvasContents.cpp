@@ -1,0 +1,249 @@
+/*
+ * Copyright (C) 2026 Igalia S.L.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+ * THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ * PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
+ * BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+
+#include "config.h"
+
+#include "Helpers/Test.h"
+#include <WebCore/CoordinatedPlatformLayer.h>
+#include <WebCore/CoordinatedPlatformLayerBufferSkiaImage.h>
+#include <WebCore/Damage.h>
+#include <WebCore/SkiaCompositingLayer.h>
+WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
+#include <skia/core/SkCanvas.h>
+#include <skia/core/SkImage.h>
+#include <skia/core/SkSurface.h>
+WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
+#include <wtf/MainThread.h>
+#include <wtf/WorkQueue.h>
+
+namespace TestWebKitAPI {
+using namespace WebCore;
+
+struct MainThreadInitializer {
+    MainThreadInitializer() { WTF::initializeMainThread(); }
+};
+
+// A canvas layer at (100, 100) whose 80x80 contents rect shows 40x40 buffers scaled by 2. Buffers are
+// set from a thread other than the main one, as the thread of a transferred OffscreenCanvas does.
+class CanvasContentsScene : private MainThreadInitializer {
+public:
+    CanvasContentsScene()
+        : m_compositingQueue(WorkQueue::create("CanvasContentsScene"_s))
+        , m_producerQueue(WorkQueue::create("CanvasContentsSceneProducer"_s))
+        , m_layer(CoordinatedPlatformLayer::create())
+    {
+        m_layer->setDamagePropagationEnabled(true);
+        {
+            Locker locker { m_layer->lock() };
+            m_layer->setSize({ 80, 80 });
+            m_layer->setPosition({ 100, 100 });
+            m_layer->setAnchorPoint({ 0, 0, 0 });
+        }
+        m_layer->setContentsRect({ 0, 0, 80, 80 });
+        m_layer->commitPendingRenderingUpdateProperties();
+
+        m_compositingQueue->dispatchSync([this] {
+            m_surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(800, 600));
+            m_root = SkiaCompositingLayer::create();
+            m_root->setDamagePropagationEnabled(true);
+            m_root->setSize({ 800, 600 });
+            m_root->setChildren({ Ref { m_layer->ensureTarget() } });
+        });
+        compose({ CompositionReason::RenderingUpdate });
+        paint();
+    }
+
+    ~CanvasContentsScene()
+    {
+        m_compositingQueue->dispatchSync([this] {
+            m_layer->invalidateTarget();
+            m_root = nullptr;
+            m_surface = nullptr;
+        });
+    }
+
+    // Returns the buffer of the frame, to compare it with shownBuffer().
+    CoordinatedPlatformLayerBuffer* setCanvasFrame(const IntSize& size)
+    {
+        CoordinatedPlatformLayerBuffer* frame = nullptr;
+        m_producerQueue->dispatchSync([&] {
+            auto buffer = makeBuffer(size);
+            frame = buffer.get();
+            m_layer->setOffscreenCanvasContentsBuffer(WTF::move(buffer));
+        });
+        return frame;
+    }
+
+    // Shows a first 40x40 canvas frame and paints it, so that later frames are compared with it.
+    CoordinatedPlatformLayerBuffer* showFirstCanvasFrame()
+    {
+        auto* frame = setCanvasFrame({ 40, 40 });
+        commitCanvasFrameSize();
+        compose({ CompositionReason::RenderingUpdate });
+        paint();
+        return frame;
+    }
+
+    // Like display() of the canvas delegate in the layer flush after the canvas took the size of the pending frame.
+    void commitCanvasFrameSize()
+    {
+        assertIsMainThread();
+        m_layer->commitOffscreenCanvasFrameSize();
+        m_layer->commitPendingRenderingUpdateProperties();
+    }
+
+    void discardCanvasFrame()
+    {
+        m_layer->discardOffscreenCanvasContentsBuffer();
+    }
+
+    void compose(OptionSet<CompositionReason> reasons)
+    {
+        m_compositingQueue->dispatchSync([&] {
+            m_layer->flushCompositingState(reasons);
+        });
+    }
+
+    // Returns the bounds of the damage of the frame.
+    IntRect paint()
+    {
+        IntRect bounds;
+        m_compositingQueue->dispatchSync([&] {
+            std::optional<Damage> frameDamage = Damage(IntSize { 800, 600 });
+            m_root->paint(*m_surface->getCanvas(), frameDamage);
+            if (frameDamage)
+                bounds = frameDamage->bounds();
+        });
+        return bounds;
+    }
+
+    // The buffer that the compositor shows on the layer.
+    CoordinatedPlatformLayerBuffer* shownBuffer()
+    {
+        CoordinatedPlatformLayerBuffer* buffer = nullptr;
+        m_compositingQueue->dispatchSync([&] {
+            buffer = m_layer->ensureTarget().contentsBuffer();
+        });
+        return buffer;
+    }
+
+private:
+    static std::unique_ptr<CoordinatedPlatformLayerBuffer> makeBuffer(const IntSize& size)
+    {
+        auto surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(size.width(), size.height()));
+        surface->getCanvas()->clear(SK_ColorGREEN);
+        return CoordinatedPlatformLayerBufferSkiaImage::create(surface->makeImageSnapshot(), nullptr);
+    }
+
+    Ref<WorkQueue> m_compositingQueue;
+    Ref<WorkQueue> m_producerQueue;
+    Ref<CoordinatedPlatformLayer> m_layer;
+    RefPtr<SkiaCompositingLayer> m_root;
+    sk_sp<SkSurface> m_surface;
+};
+
+TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameDamagesTheWholeLayer)
+{
+    CanvasContentsScene scene;
+    auto* frame = scene.setCanvasFrame({ 40, 40 });
+    scene.compose({ CompositionReason::OffscreenCanvas });
+    EXPECT_EQ(scene.paint(), IntRect(100, 100, 80, 80));
+    EXPECT_EQ(scene.shownBuffer(), frame);
+}
+
+TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameComesWithARenderingUpdate)
+{
+    CanvasContentsScene scene;
+    auto* frame = scene.setCanvasFrame({ 40, 40 });
+    scene.compose({ CompositionReason::RenderingUpdate });
+    EXPECT_EQ(scene.paint(), IntRect(100, 100, 80, 80));
+    EXPECT_EQ(scene.shownBuffer(), frame);
+}
+
+TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFramesAreNotTakenByOtherCompositions)
+{
+    CanvasContentsScene scene;
+    scene.showFirstCanvasFrame();
+
+    auto* frame = scene.setCanvasFrame({ 40, 40 });
+    scene.compose({ CompositionReason::Animation });
+    EXPECT_TRUE(scene.paint().isEmpty());
+    scene.compose({ CompositionReason::AsyncScrolling });
+    EXPECT_TRUE(scene.paint().isEmpty());
+
+    scene.compose({ CompositionReason::OffscreenCanvas });
+    EXPECT_EQ(scene.paint(), IntRect(100, 100, 80, 80));
+    EXPECT_EQ(scene.shownBuffer(), frame);
+}
+
+TEST(CoordinatedPlatformLayerOffscreenCanvasContents, LastCanvasFrameIsShown)
+{
+    CanvasContentsScene scene;
+    scene.showFirstCanvasFrame();
+
+    scene.setCanvasFrame({ 40, 40 });
+    auto* lastFrame = scene.setCanvasFrame({ 40, 40 });
+    scene.compose({ CompositionReason::OffscreenCanvas });
+    EXPECT_EQ(scene.paint(), IntRect(100, 100, 80, 80));
+    EXPECT_EQ(scene.shownBuffer(), lastFrame);
+}
+
+TEST(CoordinatedPlatformLayerOffscreenCanvasContents, DiscardedCanvasFrameIsNotShown)
+{
+    CanvasContentsScene scene;
+    auto* firstFrame = scene.showFirstCanvasFrame();
+
+    scene.setCanvasFrame({ 40, 40 });
+    scene.discardCanvasFrame();
+    scene.compose({ CompositionReason::OffscreenCanvas });
+    EXPECT_TRUE(scene.paint().isEmpty());
+    EXPECT_EQ(scene.shownBuffer(), firstFrame);
+}
+
+TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameOfAnotherSizeWaitsForTheRenderingUpdateWithThatSize)
+{
+    CanvasContentsScene scene;
+    auto* firstFrame = scene.showFirstCanvasFrame();
+
+    // With the contents rect of the previous size, the frame would show at the wrong scale.
+    auto* frame = scene.setCanvasFrame({ 20, 20 });
+    scene.compose({ CompositionReason::OffscreenCanvas });
+    EXPECT_TRUE(scene.paint().isEmpty());
+    EXPECT_EQ(scene.shownBuffer(), firstFrame);
+
+    scene.commitCanvasFrameSize();
+    scene.compose({ CompositionReason::RenderingUpdate });
+    EXPECT_EQ(scene.paint(), IntRect(100, 100, 80, 80));
+    EXPECT_EQ(scene.shownBuffer(), frame);
+
+    // Then frames of that size come right away again.
+    frame = scene.setCanvasFrame({ 20, 20 });
+    scene.compose({ CompositionReason::OffscreenCanvas });
+    EXPECT_EQ(scene.paint(), IntRect(100, 100, 80, 80));
+    EXPECT_EQ(scene.shownBuffer(), frame);
+}
+
+} // namespace TestWebKitAPI

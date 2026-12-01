@@ -1,0 +1,13 @@
+<!DOCTYPE html><!-- webkit-test-runner [ OffscreenCanvasEnabled=true ] -->
+<body style="margin: 0">
+<canvas id="canvas" width="100" height="100"></canvas>
+<script src="resources/offscreen-worker-frames.js"></script>
+<script>
+// Each frame of the worker replaces the previous one on screen.
+runOffscreenWorkerFrames(canvas, [
+    (canvas, context) => { context.fillStyle = "red"; context.fillRect(0, 0, 100, 100); },
+    (canvas, context) => { context.fillStyle = "green"; context.fillRect(0, 0, 50, 100); },
+    (canvas, context) => { context.fillStyle = "green"; context.fillRect(50, 0, 50, 100); },
+]);
+</script>
+</body>

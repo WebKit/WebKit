@@ -1,0 +1,17 @@
+<!DOCTYPE html><!-- webkit-test-runner [ OffscreenCanvasEnabled=true ] -->
+<body style="margin: 0">
+<canvas id="canvas" width="100" height="100" style="width: 100px; height: 100px"></canvas>
+<script src="resources/offscreen-worker-frames.js"></script>
+<script>
+// A larger, accelerated frame fills a canvas whose CSS size stays the same.
+runOffscreenWorkerFrames(canvas, [
+    (canvas, context) => { context.fillStyle = "red"; context.fillRect(0, 0, 100, 100); },
+    (canvas, context) => {
+        canvas.width = 150;
+        canvas.height = 120;
+        context.fillStyle = "green";
+        context.fillRect(0, 0, 150, 120);
+    },
+]);
+</script>
+</body>

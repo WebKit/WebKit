@@ -52,6 +52,16 @@ std::optional<PlatformCALayerDelegatedContents> GraphicsLayerContentsDisplayDele
 }
 #endif
 
+#if USE(COORDINATED_GRAPHICS)
+void GraphicsLayerContentsDisplayDelegate::setTargetLayer(CoordinatedPlatformLayer&)
+{
+}
+
+void GraphicsLayerContentsDisplayDelegate::clearTargetLayer(CoordinatedPlatformLayer&)
+{
+}
+#endif
+
 #if USE(COORDINATED_GRAPHICS) && USE(SKIA)
 void GraphicsLayerContentsDisplayDelegate::setThreadSafeGrContext(const sk_sp<GrContextThreadSafeProxy>& threadSafeGrContext)
 {

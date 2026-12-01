@@ -90,6 +90,8 @@ GraphicsLayerCoordinated::~GraphicsLayerCoordinated()
 {
     if (m_contentsBufferProxy)
         m_contentsBufferProxy->invalidate();
+    if (m_contentsDisplayDelegate)
+        m_contentsDisplayDelegate->clearTargetLayer(m_platformLayer.get());
     m_platformLayer->setOwner(nullptr);
     if (m_parent)
         downcast<GraphicsLayerCoordinated>(*m_parent).noteLayerPropertyChanged(Change::Children, ScheduleFlush::Yes);
@@ -419,7 +421,8 @@ void GraphicsLayerCoordinated::setContentsToMediaPlayer(MediaPlayer* player, Con
     if (player) {
         m_contentsBufferProxy = CoordinatedPlatformLayerBufferProxy::create(m_platformLayer.copyRef());
         player->setPlatformLayerBufferProxy(Ref { *m_contentsBufferProxy });
-        m_contentsDisplayDelegate = nullptr;
+        if (RefPtr delegate = std::exchange(m_contentsDisplayDelegate, nullptr))
+            delegate->clearTargetLayer(m_platformLayer.get());
         change.add(Change::ContentsBufferNeedsDisplay);
     } else
         m_contentsBufferProxy = nullptr;
@@ -432,6 +435,8 @@ void GraphicsLayerCoordinated::setContentsDisplayDelegate(RefPtr<GraphicsLayerCo
     if (m_contentsDisplayDelegate == delegate)
         return;
 
+    if (m_contentsDisplayDelegate)
+        m_contentsDisplayDelegate->clearTargetLayer(m_platformLayer.get());
     m_contentsDisplayDelegate = WTF::move(delegate);
 
     EnumSet<Change> change = { Change::ContentsBuffer };
@@ -443,6 +448,7 @@ void GraphicsLayerCoordinated::setContentsDisplayDelegate(RefPtr<GraphicsLayerCo
             m_contentsBufferProxy->invalidate();
             m_contentsBufferProxy = nullptr;
         }
+        m_contentsDisplayDelegate->setTargetLayer(m_platformLayer.get());
         change.add(Change::ContentsBufferNeedsDisplay);
     }
     noteLayerPropertyChanged(change, ScheduleFlush::Yes);

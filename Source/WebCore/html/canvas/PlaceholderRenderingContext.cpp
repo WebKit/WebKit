@@ -112,6 +112,10 @@ std::optional<PlatformLayerIdentifier> PlaceholderLayerContents::attach(Graphics
         protect(m_delegate)->tryCopyToLayer(*buffer, opaque, frame);
         m_frame = frame;
     }
+#if USE(COORDINATED_GRAPHICS)
+    else if (protect(m_delegate)->needsFrame() && m_recommitHandler)
+        m_recommitHandler();
+#endif
     return protect(m_delegate)->destinationLayerID();
 }
 

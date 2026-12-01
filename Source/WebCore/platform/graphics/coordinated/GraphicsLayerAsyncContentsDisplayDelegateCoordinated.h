@@ -29,6 +29,7 @@
 #include "GraphicsLayerContentsDisplayDelegate.h"
 #include <wtf/Lock.h>
 #include <wtf/Ref.h>
+#include <wtf/RefPtr.h>
 
 namespace WebCore {
 
@@ -44,13 +45,21 @@ public:
 private:
     GraphicsLayerAsyncContentsDisplayDelegateCoordinated();
 
+    // Can be used from any thread. Hands the buffer to the target layer, or keeps it for display().
     void setDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&) override;
     void display(CoordinatedPlatformLayer&, std::optional<Damage>&&) override;
+#if !USE(TEXTURE_MAPPER)
+    void setTargetLayer(CoordinatedPlatformLayer&) override;
+    void clearTargetLayer(CoordinatedPlatformLayer&) override;
+#endif
 
     bool tryCopyToLayer(ImageBuffer&, bool opaque, PlaceholderFrameIdentifier) override;
+    bool needsFrame() override;
 
     Lock m_displayBufferLock;
     std::unique_ptr<CoordinatedPlatformLayerBuffer> m_displayBuffer WTF_GUARDED_BY_LOCK(m_displayBufferLock);
+    RefPtr<CoordinatedPlatformLayer> m_targetLayer WTF_GUARDED_BY_LOCK(m_displayBufferLock);
+    bool m_targetLayerHasBuffer WTF_GUARDED_BY_LOCK(m_displayBufferLock) { false };
 };
 
 } // namespace WebCore

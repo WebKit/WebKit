@@ -1,0 +1,20 @@
+<!DOCTYPE html><!-- webkit-test-runner [ OffscreenCanvasEnabled=true ] -->
+<body style="margin: 0">
+<canvas id="canvas" width="150" height="120"></canvas>
+<script src="resources/offscreen-worker-frames.js"></script>
+<script>
+// The new layer of the canvas asks the worker for its last frame again. The canvas is large enough to be accelerated.
+runOffscreenWorkerFrames(canvas, [
+    (canvas, context) => { context.fillStyle = "green"; context.fillRect(0, 0, 150, 120); },
+], () => {
+    canvas.style.display = "none";
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        canvas.style.display = "inline";
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (window.testRunner)
+                testRunner.notifyDone();
+        }));
+    }));
+});
+</script>
+</body>

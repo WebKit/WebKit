@@ -35,6 +35,7 @@ enum class CompositionReason : uint32_t {
     VideoFrame = 1 << 1,
     Animation = 1 << 2,
     AsyncScrolling = 1 << 3,
+    OffscreenCanvas = 1 << 4,
 };
 
 } // namespace WebCore
@@ -47,7 +48,8 @@ template<> struct EnumTraits<WebCore::CompositionReason> {
         WebCore::CompositionReason::RenderingUpdate,
         WebCore::CompositionReason::VideoFrame,
         WebCore::CompositionReason::Animation,
-        WebCore::CompositionReason::AsyncScrolling
+        WebCore::CompositionReason::AsyncScrolling,
+        WebCore::CompositionReason::OffscreenCanvas
     >;
 };
 
