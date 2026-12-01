@@ -27,30 +27,28 @@
 
 #if PLATFORM(MAC)
 
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "InstanceMethodSwizzler.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
 #import <WebKit/WKWebView.h>
+#import <objc/runtime.h>
 
 static NSString *nonHTTPURLString = @"notreal:/hello";
 
-static void newOpenURL(id self, SEL _cmd, NSURL* value)
-{
-    EXPECT_WK_STREQ(nonHTTPURLString, [value absoluteString]);
-    isDone = true;
-}
-
 TEST(WKWebView, DefaultNavigationDelegate)
 {
-    InstanceMethodSwizzler swizzle([NSWorkspace class], @selector(openURL:), reinterpret_cast<IMP>(newOpenURL));
+    __block bool didOpenURL = false;
+    InstanceMethodSwizzler swizzle([NSWorkspace class], @selector(openURL:), imp_implementationWithBlock(^(id, NSURL *value) {
+        EXPECT_WK_STREQ(nonHTTPURLString, [value absoluteString]);
+        didOpenURL = true;
+    }));
 
     WKWebView *webView = [[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)];
 
     NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"notreal:/hello"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&isDone);
+    TestWebKitAPI::Util::run(&didOpenURL);
 }
 
 #endif

@@ -25,7 +25,6 @@
 
 #import "config.h"
 
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
@@ -36,9 +35,12 @@
 #import <wtf/RetainPtr.h>
 
 @interface TestLoggingDelegate : NSObject <_WKDiagnosticLoggingDelegate>
+- (void)waitForDiagnosticMessage;
 @end
 
-@implementation TestLoggingDelegate
+@implementation TestLoggingDelegate {
+    bool _didLogDiagnosticMessage;
+}
 
 - (void)_webView:(WKWebView *)webView logDiagnosticMessage:(NSString *)message description:(NSString *)description valueDictionary:(NSDictionary *)valueDictionary
 {
@@ -48,7 +50,13 @@
     EXPECT_TRUE([[valueDictionary objectForKey:@"boolKey"] boolValue]);
     EXPECT_TRUE([[valueDictionary objectForKey:@"doubleKey"] doubleValue] == 2.7182818284590452353602874);
 
-    isDone = true;
+    _didLogDiagnosticMessage = true;
+}
+
+- (void)waitForDiagnosticMessage
+{
+    EXPECT_FALSE(_didLogDiagnosticMessage);
+    TestWebKitAPI::Util::run(&_didLogDiagnosticMessage);
 }
 
 @end
@@ -92,5 +100,5 @@ TEST(WKWebView, DiagnosticLoggingDictionary)
     [webView configuration].preferences._diagnosticLoggingEnabled = YES;
 
     [webView loadHTMLString:@"<script>window.internals.testDictionaryLogging()</script>" baseURL:nil];
-    TestWebKitAPI::Util::run(&isDone);
+    [testLoggingDelegate waitForDiagnosticMessage];
 }

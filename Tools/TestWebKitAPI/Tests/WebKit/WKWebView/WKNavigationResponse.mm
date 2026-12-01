@@ -25,7 +25,6 @@
 
 #import "config.h"
 
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/cocoa/PDFTestHelpers.h"
 #import "Helpers/PlatformUtilities.h"
@@ -43,9 +42,12 @@
 @interface WKNavigationResponseTestNavigationDelegate : NSObject <WKNavigationDelegate>
 @property (nonatomic) BOOL expectation;
 @property (nonatomic, retain) WKNavigation *inProgressNavigation;
+- (void)waitForDidCommitNavigation;
 @end
 
-@implementation WKNavigationResponseTestNavigationDelegate
+@implementation WKNavigationResponseTestNavigationDelegate {
+    bool _didCommitNavigation;
+}
 
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationResponse:(WKNavigationResponse *)navigationResponse decisionHandler:(void (^)(WKNavigationResponsePolicy))decisionHandler
 {
@@ -60,7 +62,13 @@
 
 - (void)webView:(WKWebView *)webView didCommitNavigation:(WKNavigation *)navigation
 {
-    isDone = true;
+    _didCommitNavigation = true;
+}
+
+- (void)waitForDidCommitNavigation
+{
+    EXPECT_FALSE(_didCommitNavigation);
+    TestWebKitAPI::Util::run(&_didCommitNavigation);
 }
 
 @end
@@ -85,7 +93,6 @@
 
 TEST(WebKit, WKNavigationResponseJSONMIMEType)
 {
-    isDone = false;
     RetainPtr schemeHandler = adoptNS([[WKNavigationResponseTestSchemeHandler alloc] init]);
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
     [configuration setURLSchemeHandler:schemeHandler.get() forURLScheme:@"test"];
@@ -98,12 +105,11 @@ TEST(WebKit, WKNavigationResponseJSONMIMEType)
 
     NSURL *testURL = [NSURL URLWithString:@"test:///json-response"];
     navigationDelegate.get().inProgressNavigation = [webView loadRequest:[NSURLRequest requestWithURL:testURL]];
-    TestWebKitAPI::Util::run(&isDone);
+    [navigationDelegate waitForDidCommitNavigation];
 }
 
 TEST(WebKit, WKNavigationResponseJSONMIMEType2)
 {
-    isDone = false;
     RetainPtr schemeHandler = adoptNS([[WKNavigationResponseTestSchemeHandler alloc] init]);
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
     [configuration setURLSchemeHandler:schemeHandler.get() forURLScheme:@"test"];
@@ -116,12 +122,11 @@ TEST(WebKit, WKNavigationResponseJSONMIMEType2)
 
     NSURL *testURL = [NSURL URLWithString:@"test:///json-response"];
     navigationDelegate.get().inProgressNavigation = [webView loadRequest:[NSURLRequest requestWithURL:testURL]];
-    TestWebKitAPI::Util::run(&isDone);
+    [navigationDelegate waitForDidCommitNavigation];
 }
 
 TEST(WebKit, WKNavigationResponseUnknownMIMEType)
 {
-    isDone = false;
     RetainPtr schemeHandler = adoptNS([[WKNavigationResponseTestSchemeHandler alloc] init]);
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
     [configuration setURLSchemeHandler:schemeHandler.get() forURLScheme:@"test"];
@@ -134,12 +139,11 @@ TEST(WebKit, WKNavigationResponseUnknownMIMEType)
 
     NSURL *testURL = [NSURL URLWithString:@"test:///json-response"];
     navigationDelegate.get().inProgressNavigation = [webView loadRequest:[NSURLRequest requestWithURL:testURL]];
-    TestWebKitAPI::Util::run(&isDone);
+    [navigationDelegate waitForDidCommitNavigation];
 }
 
 TEST(WebKit, WKNavigationResponsePDFType)
 {
-    isDone = false;
     RetainPtr schemeHandler = adoptNS([[WKNavigationResponseTestSchemeHandler alloc] init]);
 #if ENABLE(LEGACY_PDFKIT_PLUGIN)
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
@@ -158,7 +162,7 @@ TEST(WebKit, WKNavigationResponsePDFType)
 
     NSURL *testURL = [NSURL URLWithString:@"test:///pdf-response"];
     navigationDelegate.get().inProgressNavigation = [webView loadRequest:[NSURLRequest requestWithURL:testURL]];
-    TestWebKitAPI::Util::run(&isDone);
+    [navigationDelegate waitForDidCommitNavigation];
 }
 
 @interface NavigationResponseTestDelegate : NSObject <WKNavigationDelegate>
