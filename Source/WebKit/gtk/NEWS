@@ -1,4 +1,26 @@
 ================
+WebKitGTK 2.54.4
+================
+
+What's new in WebKitGTK 2.54.4?
+
+  - Handle setting the GTK_INPUT_HINT_NO_SPELLCHECK when the spell checking
+    input hint is not set for input elements.
+  - Ensure that the on-screen keyboard is correctly requested when using
+    GTK 4.14 and newer.
+  - Improve memory usage when reading WebSocket incoming data blobs into
+    ArrayBuffer.
+  - Improve handling of critical memory pressure conditions.
+  - Workaround GL/EGL fence file descriptor leak in certain versions of the
+    Nvidia proprietary GPU driver.
+  - Fix fullscreen video playback in Reddit and potentially other video sites.
+  - Fix gamepad input not delivered when web views are mapped and visible,
+    but not focused.
+  - Fix the build with release logging disabled.
+  - Fix the build when using the bundled libsysprof-capture library.
+  - Fix several crashes and rendering issues.
+
+================
 WebKitGTK 2.54.3
 ================
 
