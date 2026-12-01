@@ -41,3 +41,8 @@ PASS: The snapshots should come from different builds.
 PASS: The snapshots should come from different builds.
 PASS: The main frame's snapshot should include the marker created after the iframe's snapshot.
 
+-- Running test case: SiteIsolation.Heap.SameProcessFramesSharedSnapshot.GarbageCollectOncePerProcess
+PASS: Only one of the frame targets should be asked to collect garbage.
+PASS: The page target should not be asked to collect garbage.
+PASS: Both frame targets reported a full garbage collection.
+

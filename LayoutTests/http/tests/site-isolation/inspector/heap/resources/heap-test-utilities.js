@@ -80,6 +80,31 @@ TestPage.registerInitializer(() => {
         });
     };
 
+    // Runs WI.heapManager.garbageCollect() and returns the targets that it sent Heap.gc to.
+    HeapTest.garbageCollect = function() {
+        let askedTargets = [];
+        let originalGCs = new Map;
+        for (let target of WI.targets) {
+            if (!target.hasDomain("Heap"))
+                continue;
+
+            let originalGC = target.HeapAgent.gc;
+            originalGCs.set(target, originalGC);
+            target.HeapAgent.gc = function(...args) {
+                askedTargets.push(target);
+                return originalGC.apply(this, args);
+            };
+        }
+
+        try {
+            WI.heapManager.garbageCollect();
+        } finally {
+            for (let [target, originalGC] of originalGCs)
+                target.HeapAgent.gc = originalGC;
+        }
+        return askedTargets;
+    };
+
     // Resolves once each of the given targets has reported a full garbage collection.
     HeapTest.awaitFullGarbageCollection = function(targets) {
         let remainingTargets = new Set(targets);

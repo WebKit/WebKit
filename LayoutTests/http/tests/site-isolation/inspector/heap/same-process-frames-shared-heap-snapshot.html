@@ -209,6 +209,20 @@ function test()
         },
     });
 
+    suite.addTestCase({
+        name: "SiteIsolation.Heap.SameProcessFramesSharedSnapshot.GarbageCollectOncePerProcess",
+        description: "The Console's garbage collection button should collect garbage once per process, not once per frame target.",
+        async test() {
+            // Every frame target of a process reports each of its garbage collections.
+            let garbageCollectedPromise = HeapTest.awaitFullGarbageCollection([mainFrameTarget, iframeTarget]);
+            let askedTargets = HeapTest.garbageCollect();
+            InspectorTest.expectEqual(askedTargets.filter((target) => target === mainFrameTarget || target === iframeTarget).length, 1, "Only one of the frame targets should be asked to collect garbage.");
+            InspectorTest.expectFalse(askedTargets.includes(WI.pageTarget), "The page target should not be asked to collect garbage.");
+            await garbageCollectedPromise;
+            InspectorTest.pass("Both frame targets reported a full garbage collection.");
+        },
+    });
+
     suite.runTestCasesAndFinish();
 }
 </script>
