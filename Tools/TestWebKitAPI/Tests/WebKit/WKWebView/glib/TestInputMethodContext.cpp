@@ -66,6 +66,7 @@ typedef struct _WebKitInputMethodContextMock {
     unsigned focusOutCount;
     unsigned cursorAreaCount;
     unsigned surroundingCount;
+    unsigned resetCount;
 #if ENABLE(WPE_PLATFORM)
     bool usingWPEPlatformAPI;
 #endif
@@ -277,6 +278,7 @@ static void webkitInputMethodContextMockNotifySurrounding(WebKitInputMethodConte
 static void webkitInputMethodContextMockReset(WebKitInputMethodContext* context)
 {
     auto* mock = reinterpret_cast<WebKitInputMethodContextMock*>(context);
+    mock->resetCount++;
     if (!mock->preedit)
         return;
 
@@ -3043,6 +3045,8 @@ static void testWebKitInputMethodContextTypeChange(InputMethodTest* test, gconst
 //   expect TEXT                the text the field ends with
 //   expect-composition EVENTS  the compositionstart and compositionend events the field got, with their data, for
 //                              example "start: end:日本"; "" for none. compositionupdate is left out
+//   expect-resets N            the times WebKit reset the input method
+//   expect-preedit TEXT        the preedit the input method is left with, "" for none
 //
 // Android InputConnection calls map onto these: commitText → commit; setComposingText → preedit;
 // finishComposingText → commit of the composing text, then preedit-end; deleteSurroundingText(before, after) →
@@ -3135,6 +3139,18 @@ static const InputMethodTranscript inputMethodTranscripts[] = {
         expect "hello "
         expect-composition "start: end:hello "
     )T" },
+    // A one-time-code form moves the focus to the next field from its input handler (bug 330896). The two fields have the
+    // same input method state, so the input method isn't told about the focus change, and keeps a preedit that no
+    // longer exists unless WebKit resets it.
+    { "page-ends-composition-by-moving-focus", R"T(
+        fields input
+        script "var second = document.createElement('input'); second.spellcheck = false; second.style.cssText = 'position:absolute;left:0;top:100px'; document.body.append(second); editable.addEventListener('input', () => second.focus());"
+        preedit 1
+        wait 300
+        expect 1
+        expect-resets 1
+        expect-preedit ""
+    )T" },
     // A correction made after the word was committed: delete the word and the space, commit the corrected word.
     { "correction-after-commit", R"T(
         commit helo
@@ -3220,6 +3236,9 @@ static void replayInputMethodTranscript(InputMethodTest* test, const InputMethod
 
     GUniquePtr<char> expected;
     GUniquePtr<char> expectedComposition;
+    std::optional<unsigned> expectedResets;
+    GUniquePtr<char> expectedPreedit;
+    auto resetCountAtStart = test->m_context->resetCount;
     GUniquePtr<char*> lines(g_strsplit(transcript.steps, "\n", -1));
     for (unsigned i = 0; lines.get()[i]; ++i) {
         GUniquePtr<char> line(g_strstrip(g_strdup(lines.get()[i])));
@@ -3236,6 +3255,10 @@ static void replayInputMethodTranscript(InputMethodTest* test, const InputMethod
             expected.reset(g_strdup(argv.get()[1]));
         } else if (!g_strcmp0(command, "expect-composition")) {
             expectedComposition.reset(g_strdup(argc > 1 ? argv.get()[1] : ""));
+        } else if (!g_strcmp0(command, "expect-resets")) {
+            expectedResets = atoi(argv.get()[1]);
+        } else if (!g_strcmp0(command, "expect-preedit")) {
+            expectedPreedit.reset(g_strdup(argc > 1 ? argv.get()[1] : ""));
         } else if (!g_strcmp0(command, "script")) {
             test->runJavaScriptAndWaitUntilFinished(argv.get()[1], nullptr);
         } else if (!g_strcmp0(command, "commit")) {
@@ -3293,17 +3316,29 @@ static void replayInputMethodTranscript(InputMethodTest* test, const InputMethod
                 transcript.name, field, slowKeyDownMilliseconds, composition.get(), expectedComposition.get());
         g_assert_cmpstr(composition.get(), ==, expectedComposition.get());
     }
+    if (expectedResets) {
+        auto resets = test->m_context->resetCount - resetCountAtStart;
+        if (resets != *expectedResets)
+            g_message("Transcript %s in %s, keydown taking %u ms: %u resets, expected %u", transcript.name, field, slowKeyDownMilliseconds, resets, *expectedResets);
+        g_assert_cmpuint(resets, ==, *expectedResets);
+    }
+    if (expectedPreedit) {
+        const char* preedit = test->m_context->preedit ? test->m_context->preedit->str : "";
+        if (g_strcmp0(preedit, expectedPreedit.get()))
+            g_message("Transcript %s in %s, keydown taking %u ms: the input method is left with the preedit \"%s\", expected \"%s\"", transcript.name, field, slowKeyDownMilliseconds, preedit, expectedPreedit.get());
+        g_assert_cmpstr(preedit, ==, expectedPreedit.get());
+    }
 
     if (test->m_context->preedit) {
         g_string_free(test->m_context->preedit, TRUE);
         test->m_context->preedit = nullptr;
     }
     test->setPreeditCursorOffset(-1);
-    // A click can already have reset the input method context (GTK does on a button press).
+    // The page may have moved the focus to another field, and a click can already have reset the input method context
+    // (GTK does on a button press).
+    test->runJavaScriptAndWaitUntilFinished("document.activeElement.blur()", nullptr);
     if (test->m_context->enabled)
-        test->unfocusEditableAndWaitUntilInputMethodDisabled();
-    else
-        test->runJavaScriptAndWaitUntilFinished("editable.blur()", nullptr);
+        test->waitUntilInputMethodDisabled();
 }
 
 static bool transcriptRunsInField(const InputMethodTranscript& transcript, const char* field)

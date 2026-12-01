@@ -261,6 +261,28 @@ void InputMethodFilter::resetForFocusOut()
     m_surrounding = { };
 }
 
+// An editor state says which input method edits it includes. Once it includes all of them, it shows what the page did
+// with them.
+void InputMethodFilter::editorStateChanged(bool hasComposition)
+{
+    if (!isEnabled() || !m_context)
+        return;
+
+    // The page ended the composition after the last edit, for example by moving the focus to another field, while the
+    // input method still shows its preedit. Drop it, or the input method goes on composing on top of it.
+    if (hasComposition || m_preedit.text.isEmpty())
+        return;
+
+    auto* webView = webkitInputMethodContextGetWebView(m_context.get());
+    ASSERT(webView);
+    if (!webkitWebViewGetPage(webView).editorStateIncludesAllInputMethodEdits())
+        return;
+
+    m_preedit = { };
+    m_compositionResult = { };
+    webkit_input_method_context_reset(m_context.get());
+}
+
 void InputMethodFilter::notifyCursorRect(const IntRect& cursorRect)
 {
     if (!isEnabled() || !m_context)

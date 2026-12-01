@@ -119,6 +119,7 @@ void View::setInputMethodState(std::optional<InputMethodState>&& state)
 void View::selectionDidChange()
 {
     const auto& editorState = m_pageProxy->editorState();
+    m_inputMethodFilter.editorStateChanged(editorState.hasComposition);
     if (editorState.hasPostLayoutAndVisualData()) {
         m_inputMethodFilter.notifyCursorRect(editorState.visualData->caretRectAtStart);
         m_inputMethodFilter.notifySurrounding(editorState.postLayoutData->surroundingContext, editorState.postLayoutData->surroundingContextCursorPosition,

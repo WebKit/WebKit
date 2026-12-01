@@ -1517,6 +1517,9 @@ public:
     void queuedKeyEventWasSent();
     InputMethodEditIdentifier nextInputMethodEditID();
     InputMethodEditIdentifier lastInputMethodEditID() const;
+    void inputMethodEditWasSent(WebProcessProxy&, InputMethodEditIdentifier);
+    bool editorStateIncludesAllInputMethodEdits();
+    Ref<WebProcessProxy> focusedOrMainFrameProcess();
 
     void setInputMethodState(std::optional<InputMethodState>&&);
 #endif

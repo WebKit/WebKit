@@ -302,6 +302,10 @@ public:
     };
     Deque<QueuedInputMethodEdit> queuedInputMethodEdits;
     InputMethodEditIdentifier lastInputMethodEditID;
+    // The last input method edit sent to any web process, and to each of them. Edits are sent in the order they are
+    // numbered, so the edits still held are the ones after lastSentInputMethodEditID.
+    InputMethodEditIdentifier lastSentInputMethodEditID;
+    HashMap<WebCore::ProcessIdentifier, InputMethodEditIdentifier> lastInputMethodEditIDSentToProcess;
 #endif
     WebCore::RectEdges<bool> mainFramePinnedState { true, true, true, true };
     WebCore::LayoutPoint maxStableLayoutViewportOrigin;

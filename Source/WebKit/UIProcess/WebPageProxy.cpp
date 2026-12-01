@@ -5922,6 +5922,10 @@ void WebPageProxy::sendKeyEvent(Ref<NativeWebKeyboardEvent>&& event)
     RefPtr targetFrame = m_focusedFrame ? m_focusedFrame : m_mainFrame;
     auto targetFrameID = targetFrame->frameID();
     Ref targetProcess = targetFrame->process();
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    if (auto inputMethodEditID = event->inputMethodEditID())
+        inputMethodEditWasSent(targetProcess, *inputMethodEditID);
+#endif
     targetProcess->startResponsivenessTimer(event->type() == WebEventType::KeyDown ? WebProcessProxy::UseLazyStop::Yes : WebProcessProxy::UseLazyStop::No);
     targetProcess->recordUserGestureAuthorizationToken(webPageIDInMainFrameProcess(), event->authorizationToken());
     if (event->isActivationTriggeringEvent())
@@ -20207,6 +20211,7 @@ void WebPageProxy::cancelComposition(const String& compositionString)
     // The end of the composition goes after the commits and preedit updates queued before it, so none of them is lost
     // and the page sees the composition start before it ends.
     sendOrQueueInputMethodEdit([compositionString, editID = nextInputMethodEditID()](WebPageProxy& page) {
+        page.inputMethodEditWasSent(page.focusedOrMainFrameProcess(), editID);
         page.sendToFocusedOrMainFrameProcess(Messages::WebPage::CancelComposition(compositionString, editID));
     });
 }
@@ -20217,6 +20222,7 @@ void WebPageProxy::deleteSurrounding(int64_t offset, unsigned characterCount)
         return;
 
     sendOrQueueInputMethodEdit([offset, characterCount, editID = nextInputMethodEditID()](WebPageProxy& page) {
+        page.inputMethodEditWasSent(page.focusedOrMainFrameProcess(), editID);
         page.sendToFocusedOrMainFrameProcess(Messages::WebPage::DeleteSurrounding(offset, characterCount, editID));
     });
 }
@@ -20232,6 +20238,34 @@ InputMethodEditIdentifier WebPageProxy::nextInputMethodEditID()
 InputMethodEditIdentifier WebPageProxy::lastInputMethodEditID() const
 {
     return internals().lastInputMethodEditID;
+}
+
+void WebPageProxy::inputMethodEditWasSent(WebProcessProxy& process, InputMethodEditIdentifier editID)
+{
+    ASSERT(editID > internals().lastSentInputMethodEditID);
+    internals().lastSentInputMethodEditID = editID;
+    internals().lastInputMethodEditIDSentToProcess.set(process.coreProcessIdentifier(), editID);
+}
+
+// The editor state comes from the process of the focused frame. It includes every input method edit when none is held
+// and it includes the last one sent to that process. With site isolation, earlier edits may have gone to the process of
+// a frame that had the focus then.
+bool WebPageProxy::editorStateIncludesAllInputMethodEdits()
+{
+    auto inputMethodEditID = editorState().inputMethodEditID;
+    ASSERT(inputMethodEditID <= internals().lastInputMethodEditID);
+    if (internals().lastSentInputMethodEditID != internals().lastInputMethodEditID)
+        return false;
+
+    auto lastSentToProcess = internals().lastInputMethodEditIDSentToProcess.getOptional(focusedOrMainFrameProcess()->coreProcessIdentifier());
+    return !lastSentToProcess || inputMethodEditID >= *lastSentToProcess;
+}
+
+// The process that sendToFocusedOrMainFrameProcess() sends to.
+Ref<WebProcessProxy> WebPageProxy::focusedOrMainFrameProcess()
+{
+    RefPtr frame = focusedOrMainFrame();
+    return processContainingFrame(frame ? std::optional(frame->frameID()) : std::nullopt);
 }
 
 // Input method commits and preedit updates are key events. Other input method edits go to the same process as key

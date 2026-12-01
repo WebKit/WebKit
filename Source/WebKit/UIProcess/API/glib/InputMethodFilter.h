@@ -76,6 +76,7 @@ public:
     void notifyMouseButtonPress();
     void notifyCursorRect(const WebCore::IntRect&);
     void notifySurrounding(const String&, uint64_t, uint64_t);
+    void editorStateChanged(bool hasComposition);
 
     void cancelComposition();
 
