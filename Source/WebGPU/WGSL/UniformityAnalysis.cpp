@@ -250,7 +250,7 @@ private:
     bool m_supportsSubgroupUniformity { false };
 };
 
-AST::IdentifierExpression* UniformityGraph::rootIdentifier(AST::Expression& expr)
+SUPPRESS_NODELETE AST::IdentifierExpression* UniformityGraph::rootIdentifier(AST::Expression& expr)
 {
     if (auto* ident = dynamicDowncast<AST::IdentifierExpression>(expr))
         return ident;

@@ -55,7 +55,6 @@ public:
         : m_source(source)
         , m_configuration(configuration)
     {
-        initializeOverloads();
     }
 
     const String& source() const LIFETIME_BOUND { return m_source; }
@@ -162,10 +161,15 @@ public:
     bool usesZeroWorkgroupVar() const { return m_usesZeroWorkgroupVar; }
     void setUsesZeroWorkgroupVar() { m_usesZeroWorkgroupVar = true; }
 
+
     template<typename T>
     std::enable_if_t<std::is_base_of_v<AST::Node, T>, void> replace(T* current, T&& replacement)
     {
         RELEASE_ASSERT(current->kind() == replacement.kind());
+        if (!m_activeCompilationScopes) {
+            *current = WTF::move(replacement);
+            return;
+        }
         std::swap(*current, replacement);
         m_replacements.append([current, replacement = std::forward<T>(replacement)]() mutable {
             std::exchange(*current, WTF::move(replacement));
@@ -175,6 +179,10 @@ public:
     template<typename T>
     std::enable_if_t<std::is_fundamental_v<T> || std::is_enum_v<T>, void> replace(T* current, T&& replacement)
     {
+        if (!m_activeCompilationScopes) {
+            *current = WTF::move(replacement);
+            return;
+        }
         std::swap(*current, replacement);
         m_replacements.append([current, replacement = WTF::move(replacement)]() mutable {
             std::exchange(*current, WTF::move(replacement));
@@ -184,10 +192,13 @@ public:
     template<typename CurrentType, typename ReplacementType>
     std::enable_if_t<sizeof(CurrentType) < sizeof(ReplacementType) || std::is_same_v<ReplacementType, AST::Expression>, void> replace(CurrentType& current, ReplacementType& replacement)
     {
-        m_replacements.append([&current, currentCopy = current]() mutable {
-            std::bit_cast<AST::IdentityExpression*>(&current)->~IdentityExpression();
-            new (std::bit_cast<void*>(&current)) CurrentType(WTF::move(currentCopy));
-        });
+        static_assert(sizeof(AST::IdentityExpression) <= sizeof(CurrentType));
+        if (m_activeCompilationScopes) {
+            m_replacements.append([&current, currentCopy = current] mutable {
+                std::bit_cast<AST::IdentityExpression*>(&current)->~IdentityExpression();
+                new (std::bit_cast<void*>(&current)) CurrentType(WTF::move(currentCopy));
+            });
+        }
 
         current.~CurrentType();
         new (std::bit_cast<void*>(&current)) AST::IdentityExpression(replacement.span(), replacement);
@@ -196,10 +207,12 @@ public:
     template<typename CurrentType, typename ReplacementType>
     std::enable_if_t<sizeof(CurrentType) >= sizeof(ReplacementType) && !std::is_same_v<ReplacementType, AST::Expression>, void> replace(CurrentType& current, ReplacementType& replacement)
     {
-        m_replacements.append([&current, currentCopy = current]() mutable {
-            std::bit_cast<ReplacementType*>(&current)->~ReplacementType();
-            new (std::bit_cast<void*>(&current)) CurrentType(WTF::move(currentCopy));
-        });
+        if (m_activeCompilationScopes) {
+            m_replacements.append([&current, currentCopy = current] mutable {
+                std::bit_cast<ReplacementType*>(&current)->~ReplacementType();
+                new (std::bit_cast<void*>(&current)) CurrentType(WTF::move(currentCopy));
+            });
+        }
 
         current.~CurrentType();
         new (std::bit_cast<void*>(&current)) ReplacementType(replacement);
@@ -210,9 +223,11 @@ public:
     {
         auto& vector = const_cast<Vector<T, size>&>(constVector);
         auto last = vector.takeLast();
-        m_replacements.append([&vector, last]() mutable {
-            vector.append(WTF::move(last));
-        });
+        if (m_activeCompilationScopes) {
+            m_replacements.append([&vector, last] mutable {
+                vector.append(WTF::move(last));
+            });
+        }
         return last;
     }
 
@@ -221,9 +236,11 @@ public:
     {
         auto& vector = const_cast<Vector<U, size>&>(constVector);
         vector.append(std::forward<T>(value));
-        m_replacements.append([&vector]() {
-            vector.takeLast();
-        });
+        if (m_activeCompilationScopes) {
+            m_replacements.append([&vector] {
+                vector.takeLast();
+            });
+        }
     }
 
     template<typename T, size_t size>
@@ -231,9 +248,11 @@ public:
     {
         auto& vector = const_cast<Vector<T, size>&>(constVector);
         vector.insert(position, std::forward<T>(value));
-        m_replacements.append([&vector, position]() {
-            vector.removeAt(position);
-        });
+        if (m_activeCompilationScopes) {
+            m_replacements.append([&vector, position] {
+                vector.removeAt(position);
+            });
+        }
     }
 
     template<typename T, size_t size, typename T2, size_t size2>
@@ -241,19 +260,23 @@ public:
     {
         auto& vector = const_cast<Vector<T, size>&>(constVector);
         vector.insertVector(position, value);
-        m_replacements.append([&vector, position, length = value.size()]() {
-            vector.removeAt(position, length);
-        });
+        if (m_activeCompilationScopes) {
+            m_replacements.append([&vector, position, length = value.size()] {
+                vector.removeAt(position, length);
+            });
+        }
     }
 
     template<typename T, size_t size>
     void remove(const Vector<T, size>& constVector, size_t position)
     {
         auto& vector = const_cast<Vector<T, size>&>(constVector);
-        auto entry = vector[position];
-        m_replacements.append([&vector, position, entry]() mutable {
-            vector.insert(position, entry);
-        });
+        if (m_activeCompilationScopes) {
+            auto entry = vector[position];
+            m_replacements.append([&vector, position, entry] mutable {
+                vector.insert(position, entry);
+            });
+        }
         vector.removeAt(position);
     }
 
@@ -261,10 +284,20 @@ public:
     void clear(const Vector<T, size>& constVector)
     {
         auto& vector = const_cast<Vector<T, size>&>(constVector);
-        m_replacements.append([&vector, contents = WTF::move(vector)]() mutable {
-            vector = contents;
-        });
+        if (m_activeCompilationScopes) {
+            m_replacements.append([&vector, contents = WTF::move(vector)] mutable {
+                vector = WTF::move(contents);
+            });
+        }
         vector.clear();
+    }
+
+    void beginCompilationScope() { ++m_activeCompilationScopes; }
+    void endCompilationScope()
+    {
+        ASSERT(m_activeCompilationScopes);
+        if (!--m_activeCompilationScopes)
+            m_replacements.shrinkCapacity(0);
     }
 
     size_t currentReplacementSize() const
@@ -276,9 +309,9 @@ public:
     {
         if (m_replacements.size() == limit)
             return;
-        for (size_t i = m_replacements.size() - 1; i >= limit; --i)
+        for (size_t i = m_replacements.size(); i-- > limit; )
             borrow(m_replacements)[i]();
-        m_replacements.shrinkCapacity(limit);
+        m_replacements.shrink(limit);
     }
 
     OptionSet<Extension>& enabledExtensions() LIFETIME_BOUND { return m_enabledExtensions; }
@@ -314,19 +347,16 @@ public:
     std::optional<Error> validateOverrides(const PrepareResult&, HashMap<String, ConstantValue>&);
 
     const OverloadedDeclaration* lookupOverload(const String&) const;
-    const Vector<OverloadCandidate>& overloadCandidates(const OverloadedDeclaration&);
-    // Only the type checker resolves overloads. Later passes look builtins up only for their
-    // constant and validation functions, which this keeps.
-    void releaseOverloadCandidates();
+    const Vector<OverloadCandidate>& overloadCandidates(const OverloadedDeclaration&) const;
+    void releaseOverloadCandidates() { }
 
     void addOverride(AST::Variable& variable) { m_overrides.append(&variable); }
     bool containsOverride(const String& key) const;
 
     Result<ConstantValue> ensureOverrideValue(const AST::Expression&, const HashMap<String, ConstantValue>&) const;
+    size_t memoryFootprint() const;
 
 private:
-    void initializeOverloads();
-
     String m_source;
     bool m_usesExternalTextures { false };
     bool m_usesPackArray { false };
@@ -365,9 +395,9 @@ private:
     AST::Builder m_astBuilder;
     std::optional<CallGraph> m_callGraph;
     Vector<std::function<void()>> m_replacements;
+    unsigned m_activeCompilationScopes { 0 };
     HashSet<uint32_t> m_pipelineOverrideIds;
     Vector<OverrideValidator> m_overrideValidations;
-    HashMap<String, OverloadedDeclaration> m_overloadedOperations;
     Vector<AST::Variable*> m_overrides;
 };
 
