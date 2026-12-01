@@ -391,7 +391,10 @@ static void overrideSetDelegate(id self, SEL, id<SOAuthorizationDelegate> delega
 static void overrideBeginAuthorizationWithURL(id, SEL, NSURL *url, NSDictionary *headers, NSData *body)
 {
     EXPECT_TRUE(headers != nil);
-    EXPECT_TRUE((body == nil) ^ haveHttpBody);
+    // AppSSO declares the body nonnull, so a request without one sends an empty body.
+    EXPECT_TRUE(body != nil);
+    if (!haveHttpBody)
+        EXPECT_EQ(body.length, 0u);
     if (haveHttpBody)
         httpBody = body;
     EXPECT_FALSE(authorizationPerformed);
