@@ -13,6 +13,50 @@
 import { a, b, c } from "module";
 let x = a + b + c;
 </script>
+<script TYPE=" application/javascript ">
+(function(a, b, c) {
+    return a + b + c;
+})()
+</script>
+
+<script type="speculationrules">
+{
+    "prefetch": [
+        {
+            "source": "list",
+            "urls": [
+                "/next"
+            ]
+        }
+    ]
+}
+</script>
+<script type="importmap">
+{
+    "imports": {
+        "example": "/example.js"
+    }
+}
+</script>
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "Thing"
+}
+</script>
+<script type="application/json">
+{
+    "integer": 9007199254740993,
+    "negativeZero": -0,
+    "escaped": "\u003c/script>",
+    "duplicate": 1,
+    "duplicate": 2,
+    "array": [],
+    "object": {}
+}
+</script>
+<script type="text/plain">let value=1;</script>
+<script type="text/html"><span>{{name}}</span></script>
 
 <div>
     <script>

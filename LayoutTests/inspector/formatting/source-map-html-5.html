@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script src="resources/source-map-utilities.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("SourceMaps.HTML");
+    addSourceMapTest(suite, "text/html", "5", "resources/html-source-map-tests/5.html");
+
+    suite.addTestCase({
+        name: "SourceMaps.HTML.JSONTokens",
+        async test() {
+            let source = '<script type="application/json">{"first":9007199254740993,"nested":{"second":-0}}<\/script>';
+            let {formattedText, sourceMapData} = await new Promise((resolve) => {
+                WI.FormatterWorkerProxy.singleton().formatHTML(source, "    ", true, resolve);
+            });
+            let formatterSourceMap = WI.FormatterSourceMap.fromSourceMapData(sourceMapData);
+            for (let token of ['"first"', '9007199254740993', '"nested"', '"second"', '-0']) {
+                InspectorTest.expectEqual(formatterSourceMap.originalPositionToFormattedPosition(source.indexOf(token)), formattedText.indexOf(token), `JSON token ${token} should map to its formatted position.`);
+                InspectorTest.expectEqual(formatterSourceMap.formattedPositionToOriginalPosition(formattedText.indexOf(token)), source.indexOf(token), `JSON token ${token} should map to its original position.`);
+            }
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Test HTML SourceMap with multiple JSON value types followed by multiple inline JavaScript statements</p>
+</body>
+</html>

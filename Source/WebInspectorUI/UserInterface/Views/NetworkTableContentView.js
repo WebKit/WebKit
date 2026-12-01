@@ -39,7 +39,6 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
 
         this._entriesSortComparator = null;
 
-        this._showingRepresentedObjectCookie = null;
 
         this._table = null;
         this._hoveredRowIndex = null;
@@ -373,10 +372,8 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
         }
 
         this._selectedObject = representedObject;
-        this._showingRepresentedObjectCookie = cookie;
         this._table.selectRow(rowIndex);
-        this._showingRepresentedObjectCookie = null;
-        this._showDetailView(representedObject);
+        this._showDetailView(representedObject, cookie);
     }
 
     get canFocusFilterBar()
@@ -1818,14 +1815,11 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
         this._table.reloadVisibleColumnCells(this._waterfallColumn);
     }
 
-    _showDetailView(object)
+    _showDetailView(object, cookie)
     {
         let oldDetailView = this._detailView;
 
         this._detailView = this._detailViewMap.get(object);
-        if (this._detailView === oldDetailView)
-            return;
-
         if (!this._detailView) {
             if (object instanceof WI.Resource) {
                 let entry = this._activeCollection.resourceEntryMap.get(object);
@@ -1860,13 +1854,16 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
             this._detailViewMap.set(object, this._detailView);
         }
 
+        if (cookie)
+            this._detailView.willShowWithCookie(cookie);
+
+        if (this._detailView === oldDetailView)
+            return;
+
         if (oldDetailView)
             this.replaceSubview(oldDetailView, this._detailView);
         else
             this.addSubview(this._detailView);
-
-        if (this._showingRepresentedObjectCookie)
-            this._detailView.willShowWithCookie(this._showingRepresentedObjectCookie);
 
         this.element.classList.add("showing-detail");
         this._table.scrollContainer.style.width = this._nameColumn.width + "px";
