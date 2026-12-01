@@ -310,15 +310,6 @@
         }
     },
 
-    "imported/selenium/py/test/selenium/webdriver/common/bidi_permissions_tests.py": {
-        "subtests": {
-            "test_can_set_permission_to_granted": { "expected": { "all": { "status": ["FAIL"], "bug": ["webkit.org/b/296255", "webkit.org/b/265621"]}}},
-            "test_can_set_permission_to_denied": { "expected": { "all": { "status": ["FAIL"], "bug": ["webkit.org/b/296255", "webkit.org/b/265621"]}}},
-            "test_can_set_permission_to_prompt": { "expected": { "all": { "status": ["FAIL"], "bug": ["webkit.org/b/296255", "webkit.org/b/265621"]}}},
-            "test_can_set_permission_for_user_context": { "expected": { "all": { "status": ["FAIL"], "bug": ["webkit.org/b/296255", "webkit.org/b/265621"]}}}
-        }
-    },
-
     "imported/selenium/py/test/selenium/webdriver/common/bidi_script_tests.py": {
         "subtests": {
             "test_execute_script_with_null_argument": { "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/295890"}}},
@@ -3461,14 +3452,18 @@
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/303186"}}
     },
 
-    "imported/w3c/webdriver/tests/bidi/external/permissions/set_permission/invalid.py": {
-        "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/265621"}}
-    },
-    "imported/w3c/webdriver/tests/bidi/external/permissions/set_permission/set_permission.py": {
-        "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/265621"}}
-    },
     "imported/w3c/webdriver/tests/bidi/external/permissions/set_permission/user_context.py": {
-        "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/265621"}}
+        "subtests": {
+            "test_set_permission_user_context": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}}
+            },
+            "test_set_permission_with_reload": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}}
+            },
+            "test_reset_permission": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}}
+            }
+        }
     },
 
     "imported/w3c/webdriver/tests/bidi/external/bluetooth/disable_simulation/context.py": {

@@ -18060,6 +18060,18 @@ void WebPageProxy::queryPermission(const ClientOrigin& clientOrigin, const Permi
     bool shouldChangePromptToGrant = false;
     String name;
 
+#if ENABLE(WEBDRIVER_BIDI)
+    // A state set with WebDriver BiDi's permissions.setPermission stands in for the user's decision.
+    if (isControlledByAutomation()) {
+        if (RefPtr automationSession = m_configuration->processPool().automationSession()) {
+            if (auto state = automationSession->permissionStateOverride(*this, descriptor.name, clientOrigin.topOrigin)) {
+                completionHandler(*state);
+                return;
+            }
+        }
+    }
+#endif
+
 #if ENABLE(WEB_ARCHIVE)
     if (shouldAlwaysPromptForPermission(descriptor.name)) {
         completionHandler(PermissionState::Prompt);
