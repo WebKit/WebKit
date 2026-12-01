@@ -72,7 +72,8 @@ public:
     enum class MayBeAboveLastFloat : bool { No, Yes };
     Constraints constraints(AxisPosition<FormattingContextRoot> candidateTop, AxisPosition<FormattingContextRoot> candidateBottom, MayBeAboveLastFloat) const;
 
-    PlacedFloats::Item makeFloatItem(const Box& floatBox, const BoxGeometry&, const ContainingBlock&, std::optional<size_t> line = { }) const;
+    // The float's position is in its containing block's coordinates, whose border box is at containingBlockBorderBoxTopLeft.
+    PlacedFloats::Item makeFloatItem(const Box& floatBox, const BoxGeometry&, Point<FormattingContextRoot> containingBlockBorderBoxTopLeft, std::optional<size_t> line = { }) const;
 
     NODELETE bool isStartPositioned(const Box& floatBox) const;
 
@@ -88,7 +89,7 @@ private:
 
     struct AbsoluteCoordinateValuesForFloatAvoider;
     AbsoluteCoordinateValuesForFloatAvoider absoluteCoordinates(LayoutPoint borderBoxTopLeft, const ContainingBlock&) const;
-    Point<ParentFormattingContextRoot> mapTopLeftToParentFormattingContextRoot(LayoutPoint borderBoxTopLeft, const ContainingBlock&) const;
+    Point<ParentFormattingContextRoot> mapTopLeftToParentFormattingContextRoot(LayoutPoint borderBoxTopLeft, Point<FormattingContextRoot> containingBlockBorderBoxTopLeft) const;
 
     CheckedRef<const ElementBox> m_formattingContextRoot;
     const PlacedFloats& m_placedFloats;

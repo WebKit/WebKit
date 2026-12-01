@@ -408,7 +408,7 @@ void InlineFormattingContext::layoutFloatContentOnly(const ConstraintsForInlineC
             auto containingBlock = FloatingContext::ContainingBlock { { }, constraints.horizontal() };
             auto floatBoxTopLeft = floatingContext.positionForFloat(floatBox, floatBoxGeometry, containingBlock);
             floatBoxGeometry.setTopLeft(floatBoxTopLeft);
-            placedFloats.add(floatingContext.makeFloatItem(floatBox, floatBoxGeometry, containingBlock));
+            placedFloats.add(floatingContext.makeFloatItem(floatBox, floatBoxGeometry, containingBlock.borderBoxTopLeft));
             continue;
         }
         ASSERT_NOT_REACHED();

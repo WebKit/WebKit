@@ -309,7 +309,7 @@ std::optional<FloatingContext::BlockAxisPositionWithClearance> FloatingContext::
         //
         // 1. The amount necessary to place the border edge of the block even with the bottom outer edge of the lowest float that is to be cleared.
         // 2. The amount necessary to place the top border edge of the block at its hypothetical position.
-        auto logicalTopRelativeToBlockFormattingContextRoot = mapTopLeftToParentFormattingContextRoot(BoxGeometry::borderBoxTopLeft(boxGeometry), containingBlock).y();
+        auto logicalTopRelativeToBlockFormattingContextRoot = mapTopLeftToParentFormattingContextRoot(BoxGeometry::borderBoxTopLeft(boxGeometry), containingBlock.borderBoxTopLeft).y();
         auto clearance = *blockAxisPosition - logicalTopRelativeToBlockFormattingContextRoot;
         if (clearance <= 0)
             return { };
@@ -324,7 +324,7 @@ std::optional<FloatingContext::BlockAxisPositionWithClearance> FloatingContext::
         ASSERT(*blockAxisPosition == logicalTopRelativeToBlockFormattingContextRoot);
 
         // The return vertical position needs to be in the containing block's coordinate system.
-        auto containingBlockRootRelativeTop = mapTopLeftToParentFormattingContextRoot({ }, containingBlock).y();
+        auto containingBlockRootRelativeTop = mapTopLeftToParentFormattingContextRoot({ }, containingBlock.borderBoxTopLeft).y();
         return BlockAxisPositionWithClearance { logicalTopRelativeToBlockFormattingContextRoot - containingBlockRootRelativeTop, clearance };
     };
 
@@ -486,11 +486,11 @@ FloatingContext::Constraints FloatingContext::constraints(AxisPosition<Formattin
     return constraints;
 }
 
-PlacedFloats::Item FloatingContext::makeFloatItem(const Box& floatBox, const BoxGeometry& boxGeometry, const ContainingBlock& containingBlock, std::optional<size_t> line) const
+PlacedFloats::Item FloatingContext::makeFloatItem(const Box& floatBox, const BoxGeometry& boxGeometry, Point<FormattingContextRoot> containingBlockBorderBoxTopLeft, std::optional<size_t> line) const
 {
     auto borderBoxTopLeft = BoxGeometry::borderBoxTopLeft(boxGeometry);
     auto absoluteBoxGeometry = BoxGeometry { boxGeometry };
-    auto absoluteTopLeft = mapTopLeftToParentFormattingContextRoot(borderBoxTopLeft, containingBlock);
+    auto absoluteTopLeft = mapTopLeftToParentFormattingContextRoot(borderBoxTopLeft, containingBlockBorderBoxTopLeft);
     absoluteBoxGeometry.setTopLeft({ absoluteTopLeft.x().value(), absoluteTopLeft.y().value() });
     auto position = isFloatingCandidateStartPositionedInBlockFormattingContext(floatBox) ? PlacedFloats::Item::Position::Start : PlacedFloats::Item::Position::End;
     return { floatBox, position, absoluteBoxGeometry, borderBoxTopLeft, line };
@@ -543,14 +543,14 @@ void FloatingContext::findPositionForFormattingContextRoot(FloatAvoider& floatAv
 
 FloatingContext::AbsoluteCoordinateValuesForFloatAvoider FloatingContext::absoluteCoordinates(LayoutPoint borderBoxTopLeft, const ContainingBlock& containingBlock) const
 {
-    auto containingBlockAbsoluteTopLeft = mapTopLeftToParentFormattingContextRoot({ }, containingBlock);
+    auto containingBlockAbsoluteTopLeft = mapTopLeftToParentFormattingContextRoot({ }, containingBlock.borderBoxTopLeft);
     auto& contentBox = containingBlock.contentBox;
-    return { mapTopLeftToParentFormattingContextRoot(borderBoxTopLeft, containingBlock), containingBlockAbsoluteTopLeft, { containingBlockAbsoluteTopLeft.x() + contentBox.logicalLeft, containingBlockAbsoluteTopLeft.x() + contentBox.logicalRight() } };
+    return { mapTopLeftToParentFormattingContextRoot(borderBoxTopLeft, containingBlock.borderBoxTopLeft), containingBlockAbsoluteTopLeft, { containingBlockAbsoluteTopLeft.x() + contentBox.logicalLeft, containingBlockAbsoluteTopLeft.x() + contentBox.logicalRight() } };
 }
 
-Point<ParentFormattingContextRoot> FloatingContext::mapTopLeftToParentFormattingContextRoot(LayoutPoint borderBoxTopLeft, const ContainingBlock& containingBlock) const
+Point<ParentFormattingContextRoot> FloatingContext::mapTopLeftToParentFormattingContextRoot(LayoutPoint borderBoxTopLeft, Point<FormattingContextRoot> containingBlockBorderBoxTopLeft) const
 {
-    return { m_rootTopLeft.x() + containingBlock.borderBoxTopLeft.x().value() + borderBoxTopLeft.x(), m_rootTopLeft.y() + containingBlock.borderBoxTopLeft.y().value() + borderBoxTopLeft.y() };
+    return { m_rootTopLeft.x() + containingBlockBorderBoxTopLeft.x().value() + borderBoxTopLeft.x(), m_rootTopLeft.y() + containingBlockBorderBoxTopLeft.y().value() + borderBoxTopLeft.y() };
 }
 
 bool FloatingContext::isStartPositioned(const Box& floatBox) const
