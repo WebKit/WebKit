@@ -15,14 +15,20 @@ function test()
 
     suite.addTestCase({
         name: "LogObjectAsRichConsoleArgument",
-        description: "A `${object}` log message should be logged as a rich, inspectable console object instead of the string `[object Object]`.",
+        description: "A `${object}` log message should be logged as a rich, inspectable console object instead of the string `[object Object]`, while surrounding text and primitive values are joined into strings.",
         async test() {
-            let objectMessagePromise = new Promise((resolve) => {
+            const expectedMessageCount = 2;
+            let objectMessagesPromise = new Promise((resolve) => {
+                let messages = [];
                 let listener = WI.consoleManager.addEventListener(WI.ConsoleManager.Event.MessageAdded, (event) => {
                     let message = event.data.message;
-                    if (message.parameters && message.parameters.some((parameter) => parameter.type === "object")) {
+                    if (!message.parameters || !message.parameters.some((parameter) => parameter.type === "object"))
+                        return;
+
+                    messages.push(message);
+                    if (messages.length === expectedMessageCount) {
                         WI.consoleManager.removeEventListener(WI.ConsoleManager.Event.MessageAdded, listener);
-                        resolve(message);
+                        resolve(messages);
                     }
                 });
             });
@@ -37,6 +43,7 @@ function test()
                     let breakpoint = new WI.JavaScriptBreakpoint(location);
                     breakpoint.autoContinue = true;
                     breakpoint.addAction(new WI.BreakpointAction(WI.BreakpointAction.Type.Log, {data: "${b}"}));
+                    breakpoint.addAction(new WI.BreakpointAction(WI.BreakpointAction.Type.Log, {data: "b is ${b}, a is ${a}."}));
                     WI.debuggerManager.addBreakpoint(breakpoint);
                     resolve();
                 });
@@ -49,10 +56,20 @@ function test()
             await Promise.all([reloadPromise, breakpointPromise]);
             await InspectorTest.evaluateInPage("runBreakpointActions()");
 
-            let message = await objectMessagePromise;
-            InspectorTest.expectEqual(message.parameters.length, 1, "Should log exactly one console argument.");
-            InspectorTest.expectEqual(message.parameters[0].type, "object", "Logged argument should be a rich object, not a string.");
-            InspectorTest.expectEqual(message.parameters[0].description, "Object", "Logged argument should describe the original object.");
+            let [objectOnlyMessage, mixedMessage] = await objectMessagesPromise;
+
+            InspectorTest.log("Object only:");
+            InspectorTest.expectEqual(objectOnlyMessage.parameters.length, 1, "Should log exactly one console argument.");
+            InspectorTest.expectEqual(objectOnlyMessage.parameters[0].type, "object", "Logged argument should be a rich object, not a string.");
+            InspectorTest.expectEqual(objectOnlyMessage.parameters[0].description, "Object", "Logged argument should describe the original object.");
+
+            InspectorTest.log("Object between text and a primitive value:");
+            InspectorTest.expectEqual(mixedMessage.parameters.length, 3, "Should log exactly three console arguments.");
+            InspectorTest.expectEqual(mixedMessage.parameters[0].type, "string", "First argument should be a string.");
+            InspectorTest.expectEqual(mixedMessage.parameters[0].description, "b is ", "First argument should be the text before the object.");
+            InspectorTest.expectEqual(mixedMessage.parameters[1].type, "object", "Second argument should be a rich object, not a string.");
+            InspectorTest.expectEqual(mixedMessage.parameters[2].type, "string", "Third argument should be a string.");
+            InspectorTest.expectEqual(mixedMessage.parameters[2].description, ", a is 42.", "Third argument should join the text and the primitive value after the object.");
         }
     });
 

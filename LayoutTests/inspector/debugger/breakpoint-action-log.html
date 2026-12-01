@@ -41,6 +41,7 @@ function test()
                     addLogAction("${({a: 137}).a}");
                     addLogAction("close curly brace in RegExp: ${/\\}/.test('}')}");
                     addLogAction("${a} and ${JSON.stringify(b)}");
+                    addLogAction("$${a} \\ ${null} ${undefined}");
 
                     WI.debuggerManager.addBreakpoint(breakpoint);
                     resolve();

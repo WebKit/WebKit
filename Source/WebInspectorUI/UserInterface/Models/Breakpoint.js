@@ -289,16 +289,36 @@ WI.Breakpoint = class Breakpoint extends WI.Object
                 if (!tokens)
                     return false;
 
-                let args = [];
+                let template = "";
                 for (let token of tokens) {
-                    if (token.type === WI.BreakpointLogMessageLexer.TokenType.PlainText) {
-                        if (token.data)
-                            args.push("`" + token.data.escapeCharacters("`\\") + "`");
-                    } else if (token.type === WI.BreakpointLogMessageLexer.TokenType.Expression)
-                        args.push("(" + token.data + ")");
+                    if (token.type === WI.BreakpointLogMessageLexer.TokenType.PlainText)
+                        template += token.data.escapeCharacters("`\\$");
+                    else if (token.type === WI.BreakpointLogMessageLexer.TokenType.Expression)
+                        template += "${(" + token.data + ")}";
                 }
 
-                action.data = "console.log(" + args.join(", ") + ")";
+                // Only the first `console.log` argument becomes the message text, so keep text and primitives in one string.
+                // This is stringified and evaluated in the inspected page, so it must be self-contained.
+                function logMessageArguments(strings, ...values) {
+                    let args = [];
+                    let text = strings[0];
+                    for (let i = 0; i < values.length; ++i) {
+                        let value = values[i];
+                        if ((typeof value === "object" && value !== null) || typeof value === "function" || typeof value === "symbol") {
+                            if (text)
+                                args[args.length] = text;
+                            args[args.length] = value;
+                            text = "";
+                        } else
+                            text += `${value}`;
+                        text += strings[i + 1];
+                    }
+                    if (text || !args.length)
+                        args[args.length] = text;
+                    return args;
+                }
+
+                action.data = "console.log(...(" + logMessageArguments.toString() + ")`" + template + "`)";
                 action.type = WI.BreakpointAction.Type.Evaluate;
                 return true;
             });

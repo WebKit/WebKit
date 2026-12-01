@@ -1,11 +1,20 @@
 CONSOLE MESSAGE: [object Object]
+CONSOLE MESSAGE: b is
 Testing that a "Log" breakpoint action logs an object as a rich console argument.
 
 
 == Running test suite: Debugger.BreakpointAction.Log.Object
 -- Running test case: LogObjectAsRichConsoleArgument
 inside breakpointActions a:(42) b:([object Object])
+Object only:
 PASS: Should log exactly one console argument.
 PASS: Logged argument should be a rich object, not a string.
 PASS: Logged argument should describe the original object.
+Object between text and a primitive value:
+PASS: Should log exactly three console arguments.
+PASS: First argument should be a string.
+PASS: First argument should be the text before the object.
+PASS: Second argument should be a rich object, not a string.
+PASS: Third argument should be a string.
+PASS: Third argument should join the text and the primitive value after the object.
 

@@ -8,6 +8,7 @@ CONSOLE MESSAGE: abc
 CONSOLE MESSAGE: 137
 CONSOLE MESSAGE: close curly brace in RegExp: true
 CONSOLE MESSAGE: 42 and {"x":1,"y":2}
+CONSOLE MESSAGE: $42 \ null undefined
 Testing that "Log" breakpoint actions work correctly.
 
 
