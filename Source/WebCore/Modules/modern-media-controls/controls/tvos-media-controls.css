@@ -25,13 +25,6 @@
 
 .media-controls.fullscreen.tvos {
     background-color: rgba(0, 0, 0, 0.55);
-}
-
-.media-controls.fullscreen.tvos.faded {
-    background-color: transparent;
-}
-
-.media-controls.fullscreen.tvos {
     --tvos-bottom-bar-horizontal-margin: 48px;
     --tvos-controls-bar-height: 62px;
     --tvos-controls-bottom-margin: 84px;
@@ -42,22 +35,23 @@
     --tvos-top-bar-horizontal-margin: 40px;
 }
 
+.media-controls.fullscreen.tvos.faded {
+    background-color: transparent;
+}
+
 .media-controls.fullscreen.tvos.uses-ltr-user-interface-layout-direction > .controls-bar.top-left,
 .media-controls.fullscreen.tvos:not(.uses-ltr-user-interface-layout-direction) > .controls-bar.top-right {
-    position: absolute;
     left: var(--tvos-top-bar-horizontal-margin);
     top: var(--tvos-controls-top-margin);
 }
 
 .media-controls.fullscreen.tvos.uses-ltr-user-interface-layout-direction > .controls-bar.top-right,
 .media-controls.fullscreen.tvos:not(.uses-ltr-user-interface-layout-direction) > .controls-bar.top-left {
-    position: absolute;
     right: var(--tvos-top-bar-horizontal-margin);
     top: var(--tvos-controls-top-margin);
 }
 
 .media-controls.fullscreen.tvos > .controls-bar.bottom {
-    position: absolute;
     bottom: var(--tvos-controls-bottom-margin);
     left: var(--tvos-bottom-bar-horizontal-margin);
     height: var(--tvos-controls-bar-height);
@@ -81,7 +75,6 @@
 }
 
 .media-controls.fullscreen.tvos > .controls-bar.overflow {
-    position: absolute;
     bottom: calc(var(--tvos-controls-bottom-margin) + var(--tvos-controls-bar-height) + var(--tvos-overflow-button-bottom-margin));
 }
 

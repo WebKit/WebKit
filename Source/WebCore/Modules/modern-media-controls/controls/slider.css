@@ -42,9 +42,6 @@
     position: relative;
     height: 100%;
     display: flex;
-}
-
-.slider.default > .appearance > .fill {
     --fill-border-radius: 4.5px;
 }
 

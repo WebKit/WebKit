@@ -242,7 +242,6 @@
 /* Central controls bar */
 
 .media-controls.vision > .controls-bar.center {
-    position: absolute;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
@@ -291,9 +290,7 @@
 /* Adjust the padding and margins of the audio buttons to account for their smaller sizes */
 
 .media-controls.vision.audio > .bottom.controls-bar button {
-    border-radius: 50%;
     padding: 6px;
-    box-sizing: content-box;
     transform: translateX(-6px);
 }
 
@@ -308,11 +305,6 @@
 
 .media-controls.vision.audio > .bottom.controls-bar .buttons-container.right {
     margin-left: 6px;
-}
-
-.media-controls.vision > .controls-bar > .background-tint,
-.media-controls.vision > .controls-bar > .background-tint > div {
-    border-radius: calc(var(--inline-controls-bar-height) * 0.5);
 }
 
 /* Make the slider grow taller when active */

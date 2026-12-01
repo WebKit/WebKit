@@ -59,6 +59,12 @@
     -webkit-user-select: none !important;
     -webkit-touch-callout: none !important;
     -webkit-tap-highlight-color: transparent;
+
+    /* Increase the touch region for the thumb on iOS. We need to extend the slider to ensure
+       the padded thumb is tracking along the same width as the custom slider rendering. */
+    width: calc(100% + 16px);
+    height: calc(100% + 10px);
+    transform: translate(-8px, -5px);
 }
 
 .ios .slider:not(.allows-relative-scrubbing) > input {
@@ -80,16 +86,6 @@
 
 .slider.disabled > input {
     display: none;
-}
-
-/* Increase the touch region for the thumb on iOS */
-
-.ios .slider > input {
-    /* We need to extend the slider to ensure the padded thumb is
-       tracking along the same width as the custom slider rendering. */
-    width: calc(100% + 16px);
-    height: calc(100% + 10px);
-    transform: translate(-8px, -5px);
 }
 
 .ios .slider > input::-webkit-slider-runnable-track {

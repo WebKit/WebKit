@@ -59,10 +59,7 @@
 
 /* Video */
 
-:host(.media-document.video.mac) {
-    min-width: 700px !important;
-}
-
+:host(.media-document.video.mac),
 :host(.media-document.video.ipad) {
     min-width: 700px !important;
 }

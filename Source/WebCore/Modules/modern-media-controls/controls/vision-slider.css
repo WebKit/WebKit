@@ -100,7 +100,6 @@
 }
 
 .slider.vision > input {
-    width: 100%;
     height: calc(100% + 10px);
     transform: translateY(var(--slider-fill-recessed-margin));
 }
