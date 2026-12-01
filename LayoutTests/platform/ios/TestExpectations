@@ -9006,11 +9006,6 @@ imported/w3c/web-platform-tests/css/CSS2/css1/c562-white-sp-000.xht [ ImageOnlyF
 imported/w3c/web-platform-tests/css/CSS2/css1/c62-percent-000.xht [ ImageOnlyFailure ]
 
 
-# testdriver-vendor.js dispatches key actions through a UI script that references eventSender,
-# which does not exist in the UI-script context, and uiController has no leapForward equivalent,
-# so an action sequence with a key source resolves without dispatching anything on iOS.
-imported/w3c/web-platform-tests/infrastructure/testdriver/key-source-pause.html [ Skip ]
-
 # originOffset() shifts a subframe action origin by boundingBoxInRootViewCoordinates(), i.e. in
 # root-view space, which matches eventSender on macOS. On iOS these actions are re-dispatched as a
 # touch stream tagged coordinateSpace "content", so every coordinate is reinterpreted as main-frame
