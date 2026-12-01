@@ -70,6 +70,7 @@
 #include <algorithm>
 #include <cmath>
 #include <wtf/Borrow.h>
+#include <wtf/Box.h>
 #include <wtf/CallbackAggregator.h>
 #include <wtf/FileSystem.h>
 #include <wtf/HashMap.h>
@@ -134,6 +135,8 @@ static Seconds pageLoadTimeoutFromProtocol(std::optional<double> optionalPageLoa
 
 // How long Close Window waits for the client to close the page before completing anyway.
 static constexpr Seconds closeBrowsingContextTimeout = 5_s;
+// How long switching to a page waits for its web processes to get its new activity state before completing anyway.
+static constexpr Seconds switchToBrowsingContextTimeout = 2_s;
 // https://www.w3.org/TR/webdriver/#dfn-page-loading-strategy
 static const Inspector::Protocol::Automation::PageLoadStrategy defaultPageLoadStrategy = Inspector::Protocol::Automation::PageLoadStrategy::Normal;
 
@@ -786,7 +789,7 @@ void WebAutomationSession::switchToBrowsingContext(const Inspector::Protocol::Au
         page->setFocus(true);
 
         if (!frameID) {
-            callback({ });
+            completeSwitchToPage(page, WTF::move(callback));
             return;
         }
 
@@ -800,6 +803,75 @@ void WebAutomationSession::switchToBrowsingContext(const Inspector::Protocol::Au
         page->sendWithAsyncReplyToProcessContainingFrameWithoutDestinationIdentifier(frameID, Messages::WebAutomationSessionProxy::FocusFrame(page->webPageIDInProcessForFrame(frameID), frameID.value()), WTF::CompletionHandler<void(Inspector::CommandResult<void>&&)> { [callback = WTF::move(callback)] (auto result) mutable {
             callback(WTF::move(result));
         } });
+    });
+}
+
+static bool isWindowComingToFront(const WebPageProxy& page)
+{
+#if PLATFORM(MAC)
+    // AppKit reports a window that has come to the front as no longer occluded some time after it becomes key,
+    // and the page is hidden until then.
+    return page.isViewWindowActive() && !page.isViewVisible();
+#else
+    UNUSED_PARAM(page);
+    return false;
+#endif
+}
+
+static void completeSwitchAfterActivityStateUpdate(WebPageProxyIdentifier pageID, bool waitsForWindowToComeToFront, Box<CommandCallback<void>> callback)
+{
+    RefPtr page = WebProcessProxy::webPage(pageID);
+    if (!page || !page->hasRunningProcess()) {
+        if (auto completion = std::exchange(*callback, nullptr))
+            completion({ });
+        return;
+    }
+
+    // This also runs when the page is destroyed, so it looks the page up again.
+    page->installActivityStateChangeCompletionHandler([pageID, waitsForWindowToComeToFront, callback] {
+        if (!*callback)
+            return;
+        if (RefPtr updatedPage = WebProcessProxy::webPage(pageID); waitsForWindowToComeToFront && updatedPage && isWindowComingToFront(*updatedPage)) {
+            completeSwitchAfterActivityStateUpdate(pageID, waitsForWindowToComeToFront, callback);
+            return;
+        }
+        std::exchange(*callback, nullptr)({ });
+    });
+}
+
+void WebAutomationSession::completeSwitchToPage(WebPageProxy& page, CommandCallback<void>&& callback)
+{
+    if (page.isViewVisible())
+        m_keyWindowStayedOccluded = false;
+
+    // Don't wait when the web processes already know that the page is visible and focused, or can't take a new
+    // activity state because the page shows a JavaScript dialog.
+    if ((page.isViewVisible() && page.isViewFocused() && page.isViewWindowActive()) || m_client->isShowingJavaScriptDialogOnPage(*this, page)) {
+        callback({ });
+        return;
+    }
+
+    // Scripts that run after the switch should see the page visible and focused, but WebPageProxy tells the web
+    // processes some time after the client has switched. The update or the timeout completes the command.
+    auto sharedCallback = Box<CommandCallback<void>>::create(WTF::move(callback));
+    // Once a key window stayed occluded until the timeout, don't wait for windows to come to the front until a page is
+    // visible again, or every switch would wait out the timeout. That a window was already key and occluded before the
+    // switch doesn't show this: embedders make a new window key when they create it, and AppKit makes the window behind
+    // key when the front one closes, both before reporting it visible.
+    completeSwitchAfterActivityStateUpdate(page.identifier(), !m_keyWindowStayedOccluded, sharedCallback);
+    // There's an update to wait for even if the switch changed nothing.
+    page.activityStateDidChange({ ActivityState::IsVisible, ActivityState::IsFocused, ActivityState::WindowIsActive });
+
+    // A window stays occluded while the display is asleep, for example.
+    RunLoop::mainSingleton().dispatchAfter(switchToBrowsingContextTimeout, [weakThis = WeakPtr { *this }, sessionIdentifier = sessionIdentifier(), pageID = page.identifier(), sharedCallback] {
+        auto callback = std::exchange(*sharedCallback, nullptr);
+        if (!callback)
+            return;
+        RELEASE_LOG(Automation, "[s:%s] switchToBrowsingContext completed after %.0f s, before the web processes of page %" PRIu64 " got its new activity state", makeUTF8CString(sessionIdentifier), switchToBrowsingContextTimeout.seconds(), pageID.toUInt64());
+        RefPtr protectedThis = weakThis;
+        if (RefPtr updatedPage = WebProcessProxy::webPage(pageID); protectedThis && updatedPage && isWindowComingToFront(*updatedPage))
+            protectedThis->m_keyWindowStayedOccluded = true;
+        callback({ });
     });
 }
 

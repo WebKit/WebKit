@@ -450,6 +450,7 @@ private:
     void startLoadTimer(Seconds);
     void loadTimerFired();
 
+    void completeSwitchToPage(WebPageProxy&, Inspector::CommandCallback<void>&&);
     void exitFullscreenWindowForPage(WebPageProxy&, WTF::CompletionHandler<void()>&&);
     void restoreWindowForPage(WebPageProxy&, WTF::CompletionHandler<void()>&&);
     void maximizeWindowForPage(WebPageProxy&, WTF::CompletionHandler<void()>&&);
@@ -634,6 +635,7 @@ private:
         Unfullscreen,
     };
     Function<void(WindowTransitionedToState)> m_windowStateTransitionCallback { };
+    bool m_keyWindowStayedOccluded { false };
 
     RunLoop::Timer m_loadTimer;
     Vector<String> m_filesToSelectForFileUpload;
