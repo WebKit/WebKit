@@ -189,6 +189,9 @@ public:
     std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebProcess() const { return m_sharedPreferencesForWebProcess; }
     const SharedPreferencesForWebProcess& sharedPreferencesForWebProcessValue() const LIFETIME_BOUND { return m_sharedPreferencesForWebProcess; }
     ProcessCrossOriginIsolation crossOriginIsolation() const { return m_crossOriginIsolation; }
+#if PLATFORM(COCOA)
+    std::optional<audit_token_t> webProcessAuditToken() const { return m_webProcessAuditToken; }
+#endif
     void updateSharedPreferencesForWebProcess(SharedPreferencesForWebProcess&&);
 
     // std::nullopt means the process may host documents from any site.
@@ -351,6 +354,9 @@ private:
     void isResourceLoadFinished(WebCore::ResourceLoaderIdentifier, CompletionHandler<void(bool)>&&);
 #if ENABLE(IPC_TESTING_API)
     void takeInvalidMessageStringForTesting(CompletionHandler<void(String&&)>&&);
+#if PLATFORM(COCOA)
+    void webProcessAuditTokenForTesting(CompletionHandler<void(Vector<uint32_t>&&)>&&);
+#endif
     void addSyntheticParkedLoaderForTesting(NetworkResourceLoadIdentifier, WebCore::ProcessIdentifier destination, CompletionHandler<void(bool)>&&);
     void removeSyntheticParkedLoaderForTesting(NetworkResourceLoadIdentifier, CompletionHandler<void()>&&);
 #endif
@@ -622,6 +628,9 @@ private:
     SharedPreferencesForWebProcess m_sharedPreferencesForWebProcess;
     std::optional<HashSet<WebCore::RegistrableDomain>> m_hostedDomains;
     const ProcessCrossOriginIsolation m_crossOriginIsolation;
+#if PLATFORM(COCOA)
+    const std::optional<audit_token_t> m_webProcessAuditToken;
+#endif
     HashSet<String> m_allowedFilePaths;
 #if ENABLE(IPC_TESTING_API)
     const Ref<IPCTester> m_ipcTester;

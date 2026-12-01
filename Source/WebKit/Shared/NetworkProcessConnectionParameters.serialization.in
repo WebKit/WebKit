@@ -32,6 +32,9 @@ struct WebKit::NetworkProcessConnectionParameters {
     std::optional<HashSet<WebCore::RegistrableDomain>> hostedDomains;
     HashMap<WebCore::PageIdentifier, Vector<String>> corsDisablingPatternsPerPage;
     WebKit::ProcessCrossOriginIsolation crossOriginIsolation;
+#if PLATFORM(COCOA)
+    std::optional<WebKit::CoreIPCAuditToken> webProcessAuditToken;
+#endif
 };
 
 header: "ProcessCrossOriginIsolation.h"

@@ -178,5 +178,8 @@ messages -> NetworkConnectionToWebProcess WantsDispatchMessage {
     TakeInvalidMessageStringForTesting() -> (String error) Synchronous
     AddSyntheticParkedLoaderForTesting(WebKit::NetworkResourceLoadIdentifier identifier, WebCore::ProcessIdentifier destination) -> (bool added) Synchronous
     RemoveSyntheticParkedLoaderForTesting(WebKit::NetworkResourceLoadIdentifier identifier) -> () Synchronous
+#if PLATFORM(COCOA)
+    WebProcessAuditTokenForTesting() -> (Vector<uint32_t> auditTokenValues) Synchronous
+#endif
 #endif
 }

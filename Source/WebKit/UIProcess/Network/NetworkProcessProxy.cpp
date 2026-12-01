@@ -379,6 +379,9 @@ void NetworkProcessProxy::getNetworkProcessConnection(WebProcessProxy& webProces
         .hostedDomains = webProcessProxy.hostedDomains(),
         .corsDisablingPatternsPerPage = WTF::move(corsDisablingPatternsPerPage),
         .crossOriginIsolation = webProcessProxy.crossOriginIsolation(),
+#if PLATFORM(COCOA)
+        .webProcessAuditToken = webProcessProxy.auditToken().transform([](audit_token_t token) { return CoreIPCAuditToken { token }; }),
+#endif
     };
     sendWithAsyncReply(Messages::NetworkProcess::CreateNetworkConnectionToWebProcess { webProcessProxy.coreProcessIdentifier(), webProcessProxy.sessionID(), parameters }, [weakThis = WeakPtr { *this }, reply = WTF::move(reply)](auto&& identifier, auto cookieAcceptPolicy) mutable {
         RefPtr protectedThis = weakThis.get();

@@ -25,6 +25,9 @@
 
 #pragma once
 
+#if PLATFORM(COCOA)
+#include "CoreIPCAuditToken.h"
+#endif
 #include "LoadedWebArchive.h"
 #include "ProcessCrossOriginIsolation.h"
 #include "SharedPreferencesForWebProcess.h"
@@ -48,6 +51,9 @@ struct NetworkProcessConnectionParameters {
     std::optional<HashSet<WebCore::RegistrableDomain>> hostedDomains;
     HashMap<WebCore::PageIdentifier, Vector<String>> corsDisablingPatternsPerPage;
     ProcessCrossOriginIsolation crossOriginIsolation { ProcessCrossOriginIsolation::None };
+#if PLATFORM(COCOA)
+    std::optional<CoreIPCAuditToken> webProcessAuditToken;
+#endif
 };
 
 } // namespace WebKit

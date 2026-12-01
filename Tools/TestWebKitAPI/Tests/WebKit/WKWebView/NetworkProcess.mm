@@ -63,6 +63,70 @@
 #import <wtf/darwin/DispatchExtras.h>
 #import <wtf/text/MakeString.h>
 
+#if ENABLE(IPC_TESTING_API) && PLATFORM(COCOA)
+
+static constexpr auto auditTokenPageBytes = R"TESTRESOURCE(
+<script src="coreipc.js"></script>
+<script>
+let auditTokenValues = null;
+let auditTokenError = null;
+async function fetchAuditToken()
+{
+    try {
+        const CoreIPC = new CoreIPCClass();
+        CoreIPC.Networking.NetworkConnectionToWebProcess.WebProcessAuditTokenForTesting(0, { }, reply => {
+            auditTokenValues = Object.values(reply.auditTokenValues);
+        });
+    } catch (error) {
+        auditTokenError = String(error);
+    }
+}
+</script>
+)TESTRESOURCE"_s;
+
+TEST(NetworkProcess, WebProcessAuditToken)
+{
+    NSURL *coreIPCURL = [NSBundle.test_resourcesBundle URLForResource:@"coreipc" withExtension:@"js"];
+    NSData *coreIPCData = [NSData dataWithContentsOfURL:coreIPCURL];
+
+    TestWebKitAPI::HTTPServer server({
+        { "/"_s, { auditTokenPageBytes } },
+        { "/coreipc.js"_s, { { { "Content-Type"_s, "text/javascript"_s } }, coreIPCData } },
+    });
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"IPCTestingAPIEnabled"]) {
+            [[configuration preferences] _setEnabled:YES forFeature:feature];
+            break;
+        }
+    }
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView synchronouslyLoadRequest:server.request("/"_s)];
+
+    [webView evaluateJavaScript:@"fetchAuditToken()" completionHandler:nil];
+    RetainPtr<NSArray<NSNumber *>> values;
+    auto deadline = MonotonicTime::now() + 10_s;
+    while (!values && MonotonicTime::now() < deadline) {
+        TestWebKitAPI::Util::spinRunLoop(1);
+        id result = [webView objectByEvaluatingJavaScript:@"auditTokenValues"];
+        if ([result isKindOfClass:NSArray.class])
+            values = result;
+        else if (id error = [webView objectByEvaluatingJavaScript:@"auditTokenError"]) {
+            if ([error isKindOfClass:NSString.class])
+                FAIL() << "fetching the audit token failed: " << [error UTF8String];
+        }
+    }
+    ASSERT_TRUE(values);
+
+    // Relies on word 5 of the audit_token_t being the pid. If future occurrences
+    // fail at this point, check if this has changed.
+    ASSERT_GT([values count], 5u);
+    EXPECT_EQ([[values objectAtIndex:5] intValue], [webView _webProcessIdentifier]);
+}
+
+#endif
+
 TEST(NetworkProcess, Entitlements)
 {
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:adoptNS([[WKWebViewConfiguration alloc] init]).get()]);

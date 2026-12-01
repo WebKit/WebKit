@@ -166,6 +166,9 @@ NetworkConnectionToWebProcess::NetworkConnectionToWebProcess(WebCore::ProcessIde
     , m_sharedPreferencesForWebProcess(parameters.sharedPreferencesForWebProcess)
     , m_hostedDomains(WTF::move(parameters.hostedDomains))
     , m_crossOriginIsolation(parameters.crossOriginIsolation)
+#if PLATFORM(COCOA)
+    , m_webProcessAuditToken(parameters.webProcessAuditToken.transform([](auto& token) { return token.auditToken(); }))
+#endif
 #if ENABLE(IPC_TESTING_API)
     , m_ipcTester(IPCTester::create())
 #endif
@@ -2435,6 +2438,16 @@ void NetworkConnectionToWebProcess::shouldOffloadIFrameForHost(const String& hos
 #endif
 
 #if ENABLE(IPC_TESTING_API)
+#if PLATFORM(COCOA)
+void NetworkConnectionToWebProcess::webProcessAuditTokenForTesting(CompletionHandler<void(Vector<uint32_t>&&)>&& completionHandler)
+{
+    Vector<uint32_t> values;
+    if (m_webProcessAuditToken)
+        values = Vector<uint32_t>(std::span<const uint32_t> { m_webProcessAuditToken->val });
+    completionHandler(WTF::move(values));
+}
+#endif
+
 void NetworkConnectionToWebProcess::takeInvalidMessageStringForTesting(CompletionHandler<void(String&&)>&& callback)
 {
     String error = connection().takeErrorString();
