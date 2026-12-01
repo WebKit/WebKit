@@ -834,9 +834,6 @@ void LineLayout::updateRenderTreePositions(const Layout::BlockFormattingState& p
             renderer->setIsClippedByLineClamp(LineClampUpdater::isInsideLineClampContainer(renderer));
             hasFloats = true;
             auto borderBoxVisualRect = Layout::IntegrationUtils::toMarginAndBorderBoxVisualRect(logicalGeometry, m_inlineContentConstraints->formattingRootBorderBoxSize(), placedFloatsWritingMode).second;
-
-            blockFlow->placeFloatingBox(renderer);
-
             auto oldRect = renderer->borderBoxRectInContainer();
             renderer->setLocation(borderBoxVisualRect.location());
 
@@ -870,6 +867,8 @@ void LineLayout::updateRenderTreePositions(const Layout::BlockFormattingState& p
             continue;
         }
     }
+    if (hasFloats)
+        blockFlow->inlineLayoutDidPlaceFloats();
     if (m_inlineContent)
         m_inlineContent->setHasFloats(hasFloats);
 }

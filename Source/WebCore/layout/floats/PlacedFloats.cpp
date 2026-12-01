@@ -94,8 +94,16 @@ PlacedFloats::PlacedFloats(const ElementBox& blockFormattingContextRoot)
     ASSERT(blockFormattingContextRoot.establishesBlockFormattingContext() || blockFormattingContextRoot.isBlockContainer());
 }
 
+static const RenderElement& floatRenderer(const Box& floatBox)
+{
+    return *downcast<ElementBox>(floatBox).rendererForIntegration();
+}
+
 void PlacedFloats::add(Item newFloatItem)
 {
+    ASSERT(!contains(newFloatItem.layoutBox()));
+    m_floatRenderers.add(protect(floatRenderer(newFloatItem.layoutBox())));
+
     auto isStartPositioned = newFloatItem.isStartPositioned();
     auto& lowestPositionOnBlockAxis = isStartPositioned ? m_lowestStartPositionOnBlockAxis : m_lowestEndPositionOnBlockAxis;
     auto mayShareBlockAxisPositionWithEarlierFloat = lowestPositionOnBlockAxis && *lowestPositionOnBlockAxis > newFloatItem.marginBoxTop();
@@ -104,10 +112,6 @@ void PlacedFloats::add(Item newFloatItem)
 
     if (m_list.isEmpty())
         return m_list.append(newFloatItem);
-
-    ASSERT(m_list.findIf([&](auto& entry) {
-        return &entry.layoutBox() == &newFloatItem.layoutBox();
-    }) == notFound);
 
     // FloatingContext takes the last float in the list that covers a block axis position as the inner-most one there, so floats on the same side
     // that share a block axis position have to stay in inline-axis order. A new float normally is the inner-most one, but it can end up outside
@@ -160,9 +164,27 @@ bool PlacedFloats::Item::isInFormattingContextOf(const ElementBox& formattingCon
     return false;
 }
 
+bool PlacedFloats::remove(const Box& floatBox)
+{
+    if (!m_floatRenderers.remove(protect(floatRenderer(floatBox))))
+        return false;
+    m_list.removeFirstMatching([&floatBox](auto& placedFloatItem) {
+        return &placedFloatItem.layoutBox() == &floatBox;
+    });
+    computeLowestPositionsOnBlockAxis();
+    computeLowestTopPositionOnBlockAxis();
+    return true;
+}
+
+bool PlacedFloats::contains(const Box& floatBox) const
+{
+    return m_floatRenderers.contains(floatRenderer(floatBox));
+}
+
 void PlacedFloats::clear()
 {
     m_list.clear();
+    m_floatRenderers.clear();
     m_lowestStartPositionOnBlockAxis = { };
     m_lowestEndPositionOnBlockAxis = { };
     m_lowestTopPositionOnBlockAxis = { };

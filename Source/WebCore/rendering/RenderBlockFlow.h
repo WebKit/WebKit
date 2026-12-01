@@ -29,14 +29,10 @@
 
 namespace WebCore {
 
-class FloatingObject;
 class FloatingObjects;
 class RenderMultiColumnFlow;
 struct OffsetForPositioningFloat;
 enum FloatingObjectType : uint8_t;
-struct FloatingObjectHashFunctions;
-
-using FloatingObjectSet = ListHashSet<std::unique_ptr<FloatingObject>, FloatingObjectHashFunctions>;
 
 namespace Layout {
 class InlineContentCache;
@@ -297,24 +293,23 @@ public:
     virtual bool requiresFragmentedFlow() const;
 
     bool containsFloats() const override;
-    NODELETE bool containsFloat(const RenderBox&) const;
+    bool containsFloat(const RenderBox&) const;
     bool subtreeContainsFloats() const;
     bool subtreeContainsFloat(const RenderBox&) const;
 
     Position positionForPoint(const LayoutPoint&, HitTestSource) override;
     PositionWithAffinity positionForPoint(const LayoutPoint&, HitTestSource, const RenderFragmentContainer*) override;
 
-    LayoutUnit lowestFloatLogicalBottom() const; // Defaults to FloatingObject::FloatLeftRight
+    LayoutUnit lowestFloatLogicalBottom() const; // Defaults to FloatLeftRight
     LayoutUnit lowestFloatLogicalBottom(FloatingObjectType) const;
 
     void markAllDescendantsWithFloatsForLayout(RenderBox* floatToRemove = nullptr, bool inLayout = true);
     void markSiblingsWithFloatsForLayout(RenderBox* floatToRemove = nullptr);
 
-    inline const FloatingObjectSet* floatingObjectSet() const LIFETIME_BOUND; // Defined in RenderBlockFlowInlines.h
     FloatingObjects* floatingObjects() LIFETIME_BOUND { return m_floatingObjects.get(); }
 
-    // For a float inline layout placed, which put it in placedFloats() already.
-    void placeFloatingBox(RenderBox&);
+    // Inline layout may have put floats anywhere in placedFloats() (see PlacedFloats::add()), where FloatingContext::constraints() may skip them.
+    void inlineLayoutDidPlaceFloats();
     Layout::PlacedFloats& placedFloats();
 
     void setChildrenInline(bool) final;

@@ -1118,7 +1118,7 @@ void RenderBlockFlow::layoutBlockChildren(RelayoutChildren relayoutChildren, Lay
             auto markSiblingsIfIntrudingForLayout = [&] {
                 // Let's find out if this float box is (was) intruding to sibling boxes and mark them for layout accordingly. 
                 if (!child.selfNeedsLayout() || !child.everHadLayout()) {
-                    // At this point floatingObjectSet() is purged, we can't check whether
+                    // At this point the float list is purged, we can't check whether
                     // this is a new or an existing float in this block container.
                     return;
                 }
@@ -2693,7 +2693,7 @@ bool RenderBlockFlow::containsFloats() const
 
 bool RenderBlockFlow::containsFloat(const RenderBox& renderer) const
 {
-    return m_floatingObjects && m_floatingObjects->set().contains<FloatingObjectHashTranslator>(renderer);
+    return m_floatingObjects && m_floatingObjects->placedFloats().contains(renderer.layoutBox());
 }
 
 bool RenderBlockFlow::subtreeContainsFloat(const RenderBox& renderer) const
@@ -2911,13 +2911,10 @@ void RenderBlockFlow::insertFloatingBoxAndMarkForLayout(RenderBox& floatBox, con
     adjustFloatingBlock(marginInfo, floatBox, logicalWidthForChild(floatBox) + marginStartForChild(floatBox) + marginEndForChild(floatBox));
 }
 
-void RenderBlockFlow::placeFloatingBox(RenderBox& floatBox)
+void RenderBlockFlow::inlineLayoutDidPlaceFloats()
 {
-    ASSERT(floatBox.isFloating());
-    ASSERT(!layoutContext().isSkippedContentForLayout(*this));
-    if (!m_floatingObjects)
-        createFloatingObjects();
-    m_floatingObjects->place(floatBox);
+    if (m_floatingObjects)
+        m_floatingObjects->clearFloatingContext();
 }
 
 Layout::PlacedFloats& RenderBlockFlow::placedFloats()
@@ -2929,20 +2926,15 @@ Layout::PlacedFloats& RenderBlockFlow::placedFloats()
 
 void RenderBlockFlow::removeFloatingBox(RenderBox& floatBox)
 {
-    if (!m_floatingObjects)
-        return;
-
-    auto& floatingObjectSet = m_floatingObjects->set();
-    auto it = floatingObjectSet.find<FloatingObjectHashTranslator>(floatBox);
-    if (it != floatingObjectSet.end())
-        m_floatingObjects->remove(it->get());
+    if (m_floatingObjects)
+        m_floatingObjects->remove(floatBox);
 }
 
 OffsetForPositioningFloat RenderBlockFlow::logicalLeftOffsetForPositioningFloat(LayoutUnit logicalTop, LayoutUnit fixedOffset) const
 {
     auto result = OffsetForPositioningFloat { fixedOffset, { } };
     if (m_floatingObjects && m_floatingObjects->hasLeftObjects())
-        result = m_floatingObjects->offsetForPositioningFloat(FloatingObject::FloatLeft, fixedOffset, logicalTop);
+        result = m_floatingObjects->offsetForPositioningFloat(FloatLeft, fixedOffset, logicalTop);
     result.offset = adjustLogicalLeftOffsetForLine(result.offset);
     return result;
 }
@@ -2951,7 +2943,7 @@ OffsetForPositioningFloat RenderBlockFlow::logicalRightOffsetForPositioningFloat
 {
     auto result = OffsetForPositioningFloat { fixedOffset, { } };
     if (m_floatingObjects && m_floatingObjects->hasRightObjects())
-        result = m_floatingObjects->offsetForPositioningFloat(FloatingObject::FloatRight, fixedOffset, logicalTop);
+        result = m_floatingObjects->offsetForPositioningFloat(FloatRight, fixedOffset, logicalTop);
     result.offset = adjustLogicalRightOffsetForLine(result.offset);
     return result;
 }
@@ -3100,9 +3092,9 @@ void RenderBlockFlow::positionNewFloat(RenderBox& childBox, LayoutUnit marginBox
     LayoutRect oldRect = childBox.borderBoxRectInContainer();
     auto childBoxUsedClear = childBox.usedStyle().clear();
     if (childBoxUsedClear == UsedClear::Left || childBoxUsedClear == UsedClear::Both)
-        logicalTop = std::max(lowestFloatLogicalBottom(FloatingObject::FloatLeft), logicalTop);
+        logicalTop = std::max(lowestFloatLogicalBottom(FloatLeft), logicalTop);
     if (childBoxUsedClear == UsedClear::Right || childBoxUsedClear == UsedClear::Both)
-        logicalTop = std::max(lowestFloatLogicalBottom(FloatingObject::FloatRight), logicalTop);
+        logicalTop = std::max(lowestFloatLogicalBottom(FloatRight), logicalTop);
 
     auto floatLocation = computeLogicalLocationForFloat(childBox, marginBoxLogicalWidth, logicalTop);
     LayoutUnit childLogicalTop = logicalTopForChild(childBox);
@@ -3214,16 +3206,16 @@ LayoutUnit RenderBlockFlow::lowestFloatLogicalBottom() const
     return lowestFloatLogicalBottom(FloatLeftRight);
 }
 
-LayoutUnit RenderBlockFlow::lowestFloatLogicalBottom(FloatingObject::Type floatType) const
+LayoutUnit RenderBlockFlow::lowestFloatLogicalBottom(FloatingObjectType floatType) const
 {
     if (!m_floatingObjects)
         return 0;
     // The PlacedFloats list keeps the lowest float bottom on each side, the inline start and end (see placedFloatItem()).
     auto isLeftToRight = writingMode().isLogicalLeftInlineStart();
     auto side = Clear::Both;
-    if (floatType == FloatingObject::FloatLeft)
+    if (floatType == FloatLeft)
         side = isLeftToRight ? Clear::InlineStart : Clear::InlineEnd;
-    else if (floatType == FloatingObject::FloatRight)
+    else if (floatType == FloatRight)
         side = isLeftToRight ? Clear::InlineEnd : Clear::InlineStart;
     // A float that ends above the block's top counts as ending at 0, as when the block has no float.
     auto lowestPosition = m_floatingObjects->placedFloats().lowestPositionOnBlockAxis(side);
@@ -3344,7 +3336,7 @@ void RenderBlockFlow::markAllDescendantsWithFloatsForLayout(RenderBox* floatToRe
     if (floatToRemove) {
         if (isSkippedContentRootOrSkippedContent(*this)) {
             clearNeedsLayout(HadSkippedLayout::Yes);
-            // The float set of skipped content may refer to destroyed floats, so it is not searched for this one. The float state goes
+            // The float list of skipped content may refer to destroyed floats, so it is not searched for this one. The float state goes
             // as a whole instead, which the next layout of the content starts over anyway (see rebuildFloatingObjectSetFromIntrudingFloats()).
             if (m_floatingObjects)
                 m_floatingObjects->clear();
@@ -3415,10 +3407,10 @@ LayoutUnit RenderBlockFlow::computedClearDeltaForChild(RenderBox& child, LayoutU
     case UsedClear::None:
         break;
     case UsedClear::Left:
-        logicalBottom = lowestFloatLogicalBottom(FloatingObject::FloatLeft);
+        logicalBottom = lowestFloatLogicalBottom(FloatLeft);
         break;
     case UsedClear::Right:
-        logicalBottom = lowestFloatLogicalBottom(FloatingObject::FloatRight);
+        logicalBottom = lowestFloatLogicalBottom(FloatRight);
         break;
     case UsedClear::Both:
         logicalBottom = lowestFloatLogicalBottom();
@@ -4536,16 +4528,16 @@ void RenderBlockFlow::setStaticPositionsForSimpleOutOfFlowContent()
 #if ENABLE(TREE_DEBUGGING)
 void RenderBlockFlow::outputFloatingObjects(WTF::TextStream& stream, int depth) const
 {
-    if (!floatingObjectSet())
+    if (!m_floatingObjects)
         return;
 
-    for (auto& floatingObject : *floatingObjectSet()) {
+    for (auto& floatItem : m_floatingObjects->placedFloats().list()) {
         int printedCharacters = 0;
         while (++printedCharacters <= depth * 2)
             stream << " ";
 
         stream << "             ";
-        stream << "floating object " << *floatingObject;
+        stream << "float (" << &floatItem.layoutBox() << ") margin box " << LayoutRect { { floatItem.marginBoxLeft().value(), floatItem.marginBoxTop().value() }, floatItem.marginBoxSize() };
         stream.nextLine();
     }
 }

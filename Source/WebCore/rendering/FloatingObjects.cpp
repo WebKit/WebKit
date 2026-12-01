@@ -40,38 +40,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(FloatingObject);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(FloatingObjects);
-
-
-struct SameSizeAsFloatingObject {
-    SingleThreadWeakPtr<RenderBox> renderer;
-};
-
-static_assert(sizeof(FloatingObject) == sizeof(SameSizeAsFloatingObject), "FloatingObject should stay small");
-#if !ASSERT_ENABLED && ASSERT_WITH_SECURITY_IMPLICATION_DISABLED
-static_assert(sizeof(SingleThreadWeakPtr<RenderBox>) == sizeof(void*), "WeakPtr should be same size as raw pointer");
-#endif
-
-FloatingObject::FloatingObject(RenderBox& renderer)
-    : m_renderer(renderer)
-{
-}
-
-std::unique_ptr<FloatingObject> FloatingObject::create(RenderBox& renderer)
-{
-    return makeUnique<FloatingObject>(renderer);
-}
-
-#if ENABLE(TREE_DEBUGGING)
-
-TextStream& operator<<(TextStream& stream, const FloatingObject& object)
-{
-    stream << "(" << &object << ") renderer (";
-    return object.hasRenderer() ? stream << object.renderer() << ")" : stream << "destroyed)";
-}
-
-#endif
 
 // The margin box rect is in the block's render tree logical coordinates, where logical left is the left or top side.
 static Layout::PlacedFloats::Item placedFloatItem(const RenderBlockFlow& block, const RenderBox& floatBox, const LayoutRect& marginBoxLogicalRect, LayoutUnit marginOnLogicalLeft, LayoutUnit marginBefore)
@@ -129,7 +98,6 @@ FloatingObjects::~FloatingObjects() = default;
 
 void FloatingObjects::clear()
 {
-    m_set.clear();
     m_floatingContext = nullptr;
     m_placedFloats->clear();
 }
@@ -166,37 +134,20 @@ void FloatingObjects::addPlacedFloatItem(Layout::PlacedFloats::Item&& floatItem)
         m_floatingContext = nullptr;
 }
 
-void FloatingObjects::removePlacedObject(FloatingObject* floatingObject)
-{
-    m_placedFloats->remove(floatingObject->renderer()->layoutBox());
-    m_floatingContext = nullptr;
-}
-
-void FloatingObjects::place(RenderBox& floatBox)
-{
-    if (!m_set.contains<FloatingObjectHashTranslator>(floatBox))
-        m_set.add(FloatingObject::create(floatBox));
-    // Inline layout may have put the float anywhere in the list (see PlacedFloats::add()), where FloatingContext::constraints() may skip it.
-    m_floatingContext = nullptr;
-}
-
 void FloatingObjects::add(RenderBox& floatBox, const LayoutRect& marginBoxLogicalRect, LayoutUnit marginOnLogicalLeft, LayoutUnit marginBefore)
 {
     addPlacedFloatItem(placedFloatItem(renderer(), floatBox, marginBoxLogicalRect, marginOnLogicalLeft, marginBefore));
-    m_set.add(FloatingObject::create(floatBox));
 }
 
 void FloatingObjects::addCopy(const RenderBlockFlow& fromBlock, const Layout::PlacedFloats::Item& floatItem, LayoutSize offset)
 {
     addPlacedFloatItem(copiedFloatItem(renderer(), fromBlock, floatItem, offset));
-    m_set.add(makeUnique<FloatingObject>(downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration())));
 }
 
-void FloatingObjects::remove(FloatingObject* floatingObject)
+void FloatingObjects::remove(const RenderBox& floatBox)
 {
-    ASSERT((m_set.contains(floatingObject)));
-    removePlacedObject(floatingObject);
-    m_set.remove(floatingObject);
+    if (m_placedFloats->remove(floatBox.layoutBox()))
+        m_floatingContext = nullptr;
 }
 
 Layout::PlacedFloats& FloatingObjects::placedFloats()
@@ -221,19 +172,19 @@ void FloatingObjects::clearFloatingContext()
     m_floatingContext = nullptr;
 }
 
-OffsetForPositioningFloat FloatingObjects::offsetForPositioningFloat(FloatingObject::Type type, LayoutUnit fixedOffset, LayoutUnit logicalTop)
+OffsetForPositioningFloat FloatingObjects::offsetForPositioningFloat(FloatingObjectType type, LayoutUnit fixedOffset, LayoutUnit logicalTop)
 {
     CheckedRef block = renderer();
     // The list is in the block's inline direction (see placedFloatItem()).
     auto isLeftToRight = block->writingMode().isLogicalLeftInlineStart();
     auto blockLogicalWidth = block->logicalWidth();
     auto isHorizontalWritingMode = block->isHorizontalWritingMode();
-    auto isLeftFloat = type == FloatingObject::FloatLeft;
+    auto isLeftFloat = type == FloatLeft;
     auto result = OffsetForPositioningFloat { fixedOffset, { } };
     for (auto& floatItem : placedFloats().list()) {
         if ((floatItem.isStartPositioned() == isLeftToRight) != isLeftFloat)
             continue;
-        // As with FloatingObject::height(), which is physical, a float that takes no room vertically doesn't count.
+        // A float that takes no room vertically doesn't count, even in vertical writing modes.
         auto marginBoxSize = floatItem.marginBoxSize();
         if (!(isHorizontalWritingMode ? marginBoxSize.height() : marginBoxSize.width()))
             continue;

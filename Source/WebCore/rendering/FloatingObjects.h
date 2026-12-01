@@ -25,7 +25,6 @@
 
 #include <WebCore/LayoutRect.h>
 #include <WebCore/PlacedFloats.h>
-#include <wtf/ListHashSet.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
 
@@ -37,55 +36,9 @@ class FloatingContext;
 
 class RenderBlockFlow;
 class RenderBox;
-class FloatingObjects;
 
 // Note that FloatingObjectType uses bits so you can use FloatLeftRight as a mask to query for both left and right.
 enum FloatingObjectType : uint8_t { FloatLeft = 1, FloatRight = 2, FloatLeftRight = 3 };
-
-class FloatingObject {
-    WTF_MAKE_TZONE_ALLOCATED(FloatingObject);
-    WTF_MAKE_NONCOPYABLE(FloatingObject);
-public:
-    using Type = FloatingObjectType;
-    static constexpr FloatingObjectType FloatLeft = WebCore::FloatLeft;
-    static constexpr FloatingObjectType FloatRight = WebCore::FloatRight;
-    static constexpr FloatingObjectType FloatLeftRight = WebCore::FloatLeftRight;
-
-    static std::unique_ptr<FloatingObject> create(RenderBox&);
-
-    explicit FloatingObject(RenderBox&);
-
-    RenderBox* renderer() const { ASSERT(m_renderer); return m_renderer.get(); }
-#if ENABLE(TREE_DEBUGGING)
-    bool hasRenderer() const { return !!m_renderer; }
-#endif
-
-private:
-    SingleThreadWeakPtr<RenderBox> m_renderer;
-};
-
-// FIXME: This could be simplified if we made it inherit from PtrHash<std::unique_ptr<FloatingObject>> and
-// changed PtrHashBase to have all of its hash and equal functions bottleneck through single functions (as
-// is done here). That would allow us to only override those master hash and equal functions.
-struct FloatingObjectHashFunctions {
-    using T = std::unique_ptr<FloatingObject>;
-    using PtrType = FloatingObject*;
-
-    static unsigned hash(const FloatingObject* key) { return PtrHash<RenderBox*>::hash(key->renderer()); }
-    static bool equal(const FloatingObject* a, const FloatingObject* b) { return a->renderer() == b->renderer(); }
-    static const bool safeToCompareToEmptyOrDeleted = true;
-
-    static unsigned hash(const T& key) { return hash(WTF::getPtr(key)); }
-    static bool equal(const T& a, const T& b) { return equal(WTF::getPtr(a), WTF::getPtr(b)); }
-    static bool equal(const FloatingObject* a, const T& b) { return equal(a, WTF::getPtr(b)); }
-    static bool equal(const T& a, const FloatingObject* b) { return equal(WTF::getPtr(a), b); }
-};
-struct FloatingObjectHashTranslator {
-    static unsigned hash(const RenderBox& key) { return PtrHash<const RenderBox*>::hash(&key); }
-    static bool equal(const std::unique_ptr<FloatingObject>& a, const RenderBox& b) { return a->renderer() == &b; }
-};
-
-typedef ListHashSet<std::unique_ptr<FloatingObject>, FloatingObjectHashFunctions> FloatingObjectSet;
 
 // Where the floats on one side leave room for a new float at a position.
 struct OffsetForPositioningFloat {
@@ -94,8 +47,6 @@ struct OffsetForPositioningFloat {
     std::optional<LayoutUnit> heightRemaining;
 };
 
-// FIXME: This is really the same thing as FloatingObjectSet.
-// Change clients to use that set directly, and replace the moveAllToFloatInfoMap function with a takeSet function.
 class FloatingObjects {
     WTF_MAKE_TZONE_ALLOCATED(FloatingObjects);
     WTF_MAKE_NONCOPYABLE(FloatingObjects);
@@ -109,14 +60,11 @@ public:
     void add(RenderBox&, const LayoutRect& marginBoxLogicalRect, LayoutUnit marginOnLogicalLeft, LayoutUnit marginBefore);
     // Takes a float from another block's list, at its position there minus the offset, whose width is on the horizontal axis in every writing mode.
     void addCopy(const RenderBlockFlow& fromBlock, const Layout::PlacedFloats::Item&, LayoutSize offset);
-    void remove(FloatingObject*);
-    // For a float inline layout placed, which put it in placedFloats() already.
-    void place(RenderBox&);
+    void remove(const RenderBox&);
     void setHorizontalWritingMode(bool b = true) { m_horizontalWritingMode = b; }
 
     bool hasLeftObjects() const;
     bool hasRightObjects() const;
-    const FloatingObjectSet& set() const LIFETIME_BOUND { return m_set; }
     Layout::PlacedFloats& placedFloats() LIFETIME_BOUND;
     const Layout::PlacedFloats& placedFloats() const LIFETIME_BOUND;
     // Built on placedFloats(), so that FloatingContext::constraints() continues from its last position during the child layout.
@@ -124,24 +72,18 @@ public:
     // The FloatingContext takes the block's width, which may change with the next layout.
     void clearFloatingContext();
 
-    OffsetForPositioningFloat offsetForPositioningFloat(FloatingObject::Type, LayoutUnit fixedOffset, LayoutUnit logicalTop);
+    OffsetForPositioningFloat offsetForPositioningFloat(FloatingObjectType, LayoutUnit fixedOffset, LayoutUnit logicalTop);
 
     void shiftFloatsBy(LayoutUnit blockShift);
 
 private:
     const RenderBlockFlow& renderer() const { ASSERT(m_renderer); return *m_renderer; }
     void addPlacedFloatItem(Layout::PlacedFloats::Item&&);
-    void removePlacedObject(FloatingObject*);
 
-    FloatingObjectSet m_set;
     const std::unique_ptr<Layout::PlacedFloats> m_placedFloats;
     std::unique_ptr<Layout::FloatingContext> m_floatingContext;
     bool m_horizontalWritingMode { false };
     SingleThreadWeakPtr<const RenderBlockFlow> m_renderer;
 };
-
-#if ENABLE(TREE_DEBUGGING)
-TextStream& operator<<(TextStream&, const FloatingObject&);
-#endif
 
 } // namespace WebCore

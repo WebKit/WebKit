@@ -41,9 +41,4 @@ inline LayoutUnit RenderBlockFlow::endPaddingWidthForCaret() const
     return { };
 }
 
-inline const FloatingObjectSet* RenderBlockFlow::floatingObjectSet() const
-{
-    return m_floatingObjects ? &m_floatingObjects->set() : nullptr;
-}
-
 } // namespace WebCore

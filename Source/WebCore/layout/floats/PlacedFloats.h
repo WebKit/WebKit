@@ -29,6 +29,7 @@
 #include <WebCore/LayoutElementBox.h>
 #include <WebCore/LayoutShape.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/WeakHashSet.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
@@ -96,6 +97,7 @@ public:
 
     void add(Item);
     bool remove(const Box&);
+    bool contains(const Box&) const;
     void moveOnBlockAxis(size_t index, LayoutUnit offset);
     void clear();
 
@@ -116,24 +118,14 @@ private:
 
     CheckedRef<const ElementBox> m_blockFormattingContextRoot;
     List m_list;
+    // The floats in the list, to find one without going through the list.
+    SingleThreadWeakHashSet<const RenderElement> m_floatRenderers;
     // The lowest margin box bottom of the start and of the end positioned floats.
     std::optional<AxisPosition<ParentFormattingContextRoot>> m_lowestStartPositionOnBlockAxis;
     std::optional<AxisPosition<ParentFormattingContextRoot>> m_lowestEndPositionOnBlockAxis;
     std::optional<AxisPosition<ParentFormattingContextRoot>> m_lowestTopPositionOnBlockAxis;
     WritingMode m_writingMode;
 };
-
-inline bool PlacedFloats::remove(const Box& floatBox)
-{
-    auto removed = m_list.removeFirstMatching([&floatBox](auto& placedFloatItem) {
-        return &placedFloatItem.layoutBox() == &floatBox;
-    });
-    if (removed) {
-        computeLowestPositionsOnBlockAxis();
-        computeLowestTopPositionOnBlockAxis();
-    }
-    return removed;
-}
 
 inline bool PlacedFloats::hasStartPositioned() const
 {
