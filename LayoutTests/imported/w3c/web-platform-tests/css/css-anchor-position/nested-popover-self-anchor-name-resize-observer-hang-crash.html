@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<title>CSS Anchor Positioning: nested anchored popover naming its own default anchor does not hang</title>
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#name">
+<link rel="help" href="https://bugs.webkit.org/show_bug.cgi?id=318953">
+<style>
+#root:not(:popover-open) {
+  display: none;
+}
+
+#root {
+  anchor-name: --option-list;
+  position-area: bottom;
+}
+
+#sublist {
+  anchor-name: --option-list;
+  position-anchor: --option-list;
+  position-area: right;
+}
+</style>
+
+<body>
+  <div id="root" popover="auto">
+    Menu
+    <div id="sublist" popover="manual">Submenu</div>
+  </div>
+
+  <script>
+    let previousVisibility;
+    new ResizeObserver(() => {
+      const visible = root.checkVisibility();
+      if (visible && visible !== previousVisibility && root.matches(":popover-open")) {
+        previousVisibility = visible;
+        if (!sublist.matches(":popover-open"))
+          sublist.showPopover();
+      } else if (!visible && visible !== previousVisibility && previousVisibility !== undefined) {
+        previousVisibility = visible;
+        if (sublist.matches(":popover-open"))
+          sublist.hidePopover();
+      } else
+        previousVisibility = visible;
+    }).observe(root);
+
+    function waitForFrames() {
+      return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
+
+    async function runTest() {
+      for (let i = 0; i < 3; ++i) {
+        root.togglePopover();
+        await waitForFrames();
+      }
+      document.documentElement.classList.remove("test-wait");
+    }
+
+    onload = runTest;
+  </script>
+</body>
+</html>
