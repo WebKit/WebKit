@@ -153,6 +153,22 @@ static void testInputMethodContextGtkCommit(InputMethodGtkTest* test, gconstpoin
     test->waitUntilSurroundingIs("abc", 3);
 }
 
+static void testInputMethodContextGtkDeleteSurrounding(InputMethodGtkTest* test, gconstpointer)
+{
+    test->loadHtml("<input id='editable'>", nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodFocused();
+
+    g_signal_emit_by_name(s_inputMethod, "commit", "abc");
+    test->waitUntilSurroundingIs("abc", 3);
+
+    // Backspace as input methods that work on the surrounding text do it.
+    gboolean handled = FALSE;
+    g_signal_emit_by_name(s_inputMethod, "delete-surrounding", -1, 1, &handled);
+    test->waitUntilFieldTextIs("ab");
+    g_assert_true(handled);
+}
+
 void beforeAll()
 {
     // The environment variable wins over the setting the tests use.
@@ -160,6 +176,7 @@ void beforeAll()
     g_io_extension_point_implement(GTK_IM_MODULE_EXTENSION_POINT_NAME, test_input_method_get_type(), TEST_INPUT_METHOD_ID, 0);
 
     InputMethodGtkTest::add("WebKitInputMethodContextGtk", "commit", testInputMethodContextGtkCommit);
+    InputMethodGtkTest::add("WebKitInputMethodContextGtk", "delete-surrounding", testInputMethodContextGtkDeleteSurrounding);
 }
 
 void afterAll()
