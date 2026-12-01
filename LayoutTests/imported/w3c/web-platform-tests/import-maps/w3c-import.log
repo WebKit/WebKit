@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/import-maps/META.yml
@@ -19,6 +17,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/import-maps/bare-specifiers.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/import-maps/data-url-specifiers.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/import-maps/dynamic-integrity.html
+/LayoutTests/imported/w3c/web-platform-tests/import-maps/dynamic-module-map-key.html
 /LayoutTests/imported/w3c/web-platform-tests/import-maps/external-import-map-errors.html
 /LayoutTests/imported/w3c/web-platform-tests/import-maps/http-url-like-specifiers.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/import-maps/import-maps-base-url.sub.html
@@ -28,5 +27,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/import-maps/nonimport-integrity.html
 /LayoutTests/imported/w3c/web-platform-tests/import-maps/not-as-classic-script.html
 /LayoutTests/imported/w3c/web-platform-tests/import-maps/script-supports-importmap.html
+/LayoutTests/imported/w3c/web-platform-tests/import-maps/static-after-innerText.html
 /LayoutTests/imported/w3c/web-platform-tests/import-maps/static-import.py
 /LayoutTests/imported/w3c/web-platform-tests/import-maps/static-integrity.html
+/LayoutTests/imported/w3c/web-platform-tests/import-maps/type-whitespace.html

@@ -10,12 +10,11 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/import-maps/data-driven/resources/data-url-prefix.json
 /LayoutTests/imported/w3c/web-platform-tests/import-maps/data-driven/resources/empty-import-map.json
+/LayoutTests/imported/w3c/web-platform-tests/import-maps/data-driven/resources/empty-scopes.json
 /LayoutTests/imported/w3c/web-platform-tests/import-maps/data-driven/resources/overlapping-entries.json
 /LayoutTests/imported/w3c/web-platform-tests/import-maps/data-driven/resources/packages-via-trailing-slashes.json
 /LayoutTests/imported/w3c/web-platform-tests/import-maps/data-driven/resources/parsing-addresses-absolute.json

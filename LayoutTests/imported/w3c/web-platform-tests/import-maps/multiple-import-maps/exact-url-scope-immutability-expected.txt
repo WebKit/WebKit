@@ -1,0 +1,3 @@
+
+FAIL Exact-URL scope keys do not override already-resolved specifiers assert_array_equals: Second import must not resolve to the attacker URL; the exact-URL scope rule must be dropped as a conflict. lengths differ, expected array ["log:trusted"] length 1, got ["log:trusted", "log:evil"] length 2
+
