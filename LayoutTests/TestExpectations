@@ -2735,8 +2735,8 @@ webkit.org/b/187093 [ Debug ] imported/w3c/web-platform-tests/infrastructure/ass
 imported/w3c/web-platform-tests/infrastructure/testdriver/bidi [ Skip ]
 
 # WPT testdriver: these time out.
-imported/w3c/web-platform-tests/infrastructure/testdriver/minimize_restore_popup.html [ Skip Timeout ]
-imported/w3c/web-platform-tests/infrastructure/testdriver/actions/textEditCommands.html [ Skip Timeout ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/minimize_restore_popup.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/textEditCommands.html [ Skip ]
 
 # WPT testdriver: touch, pen and multi-touch actions need WebKitTestRunner's runUIScript, which is unavailable in
 # DumpRenderTree and on other ports, and pen input is currently reported as mouse.
