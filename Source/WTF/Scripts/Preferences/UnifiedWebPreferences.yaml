@@ -658,7 +658,7 @@ AudioControlsScaleWithPageZoom:
 
 AudioDecodingInContentProcessEnabled:
   type: bool
-  status: testable
+  status: preview
   category: media
   humanReadableName: "Audio decoding in content process"
   humanReadableDescription: "Decode audio in software in the content process and send the decoded samples to the GPU process"
@@ -7090,7 +7090,7 @@ VideoRendererUseDecompressionSessionForProtected:
 
 VideoSoftwareDecodingInContentProcessEnabled:
   type: bool
-  status: testable
+  status: preview
   category: media
   humanReadableName: "Video software decoding in content process"
   humanReadableDescription: "Decode the video codecs listed in MediaVideoCodecIDsDecodedInContentProcess in software in the content process and send the decoded frames to the GPU process"
