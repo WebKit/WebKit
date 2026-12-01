@@ -1157,17 +1157,23 @@ void attachColorSpaceToPixelBuffer(const PlatformVideoColorSpace& colorSpace, CV
         return;
 
     CVBufferRemoveAttachment(pixelBuffer, kCVImageBufferCGColorSpaceKey);
-    if (colorSpace.primaries)
-        CVBufferSetAttachment(pixelBuffer, kCVImageBufferColorPrimariesKey, protect(convertToCMColorPrimaries(*colorSpace.primaries)), kCVAttachmentMode_ShouldPropagate);
+    // A value that has no CoreVideo equivalent, such as the RGB matrix of RGB contents, is not attached.
+    if (colorSpace.primaries) {
+        if (RetainPtr cmColorPrimaries = convertToCMColorPrimaries(*colorSpace.primaries))
+            CVBufferSetAttachment(pixelBuffer, kCVImageBufferColorPrimariesKey, cmColorPrimaries.get(), kCVAttachmentMode_ShouldPropagate);
+    }
     if (colorSpace.transfer) {
-        CVBufferSetAttachment(pixelBuffer, kCVImageBufferTransferFunctionKey, protect(convertToCMTransferFunction(*colorSpace.transfer)), kCVAttachmentMode_ShouldPropagate);
+        if (RetainPtr cmTransferFunction = convertToCMTransferFunction(*colorSpace.transfer))
+            CVBufferSetAttachment(pixelBuffer, kCVImageBufferTransferFunctionKey, cmTransferFunction.get(), kCVAttachmentMode_ShouldPropagate);
         if (*colorSpace.transfer == PlatformVideoTransferCharacteristics::Gamma22curve)
             CVBufferSetAttachment(pixelBuffer, kCVImageBufferGammaLevelKey, (__bridge CFTypeRef)@(2.2), kCVAttachmentMode_ShouldPropagate);
         else if (*colorSpace.transfer == PlatformVideoTransferCharacteristics::Gamma28curve)
             CVBufferSetAttachment(pixelBuffer, kCVImageBufferGammaLevelKey, (__bridge CFTypeRef)@(2.8), kCVAttachmentMode_ShouldPropagate);
     }
-    if (colorSpace.matrix)
-        CVBufferSetAttachment(pixelBuffer, kCVImageBufferYCbCrMatrixKey, protect(convertToCMYCbCRMatrix(*colorSpace.matrix)), kCVAttachmentMode_ShouldPropagate);
+    if (colorSpace.matrix) {
+        if (RetainPtr cmMatrix = convertToCMYCbCRMatrix(*colorSpace.matrix))
+            CVBufferSetAttachment(pixelBuffer, kCVImageBufferYCbCrMatrixKey, cmMatrix.get(), kCVAttachmentMode_ShouldPropagate);
+    }
     if (colorSpace.chromaLocation) {
         if (RetainPtr cmChromaLocation = convertToCMChromaLocation(*colorSpace.chromaLocation)) {
             CVBufferSetAttachment(pixelBuffer, kCVImageBufferChromaLocationTopFieldKey, cmChromaLocation.get(), kCVAttachmentMode_ShouldPropagate);

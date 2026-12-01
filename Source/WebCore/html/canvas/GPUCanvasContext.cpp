@@ -27,6 +27,7 @@
 #include "GPUCanvasContext.h"
 
 #include "ContextDestructionObserverInlines.h"
+#include "VideoFrame.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -44,5 +45,12 @@ GPUCanvasContext::GPUCanvasContext(CanvasBase& canvas)
     : GPUBasedCanvasRenderingContext(canvas, Type::WebGPU)
 {
 }
+
+#if ENABLE(MEDIA_STREAM) || ENABLE(WEB_CODECS)
+RefPtr<VideoFrame> GPUCanvasContext::surfaceBufferToVideoFrame(SurfaceBuffer)
+{
+    return nullptr;
+}
+#endif
 
 } // namespace WebCore
