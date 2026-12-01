@@ -3,6 +3,11 @@ PASS Animating a custom property of type <transform-list> containing multiple va
 PASS Animating a custom property of type <transform-list> containing multiple values with a single keyframe
 PASS Animating a custom property of type <transform-list> containing multiple values with additivity
 PASS Animating a custom property of type <transform-list> containing multiple values with a single keyframe and additivity
-PASS Animating a custom property of type <transform-list> containing multiple values with iterationComposite
+FAIL Animating a custom property of type <transform-list> containing multiple values with iterationComposite assert_equals: expected "translateX(250px) scale(9.5)" but got "translateX(250px) scale(11.5)"
 PASS Animating a custom property of type <transform-list> containing multiple values and with mismatching list lengths
+PASS Animating a custom property of type <transform-list> | none with additivity when underlying value is none
+PASS Animating a custom property of type <transform-list> | none with accumulation when underlying value is none
+PASS Additive <transform-list> | none animation with dynamic underlying value update from none
+FAIL Additive <transform-list> animation stacked on top of a discrete var(--invalid, invalid) animation assert_equals: expected "translateX(250px) scale(3.5)" but got "translateX(100px) scale(2) translateX(250px) scale(3.5)"
+PASS Additive <transform-list> animation stacked on top of a discrete none animation
 

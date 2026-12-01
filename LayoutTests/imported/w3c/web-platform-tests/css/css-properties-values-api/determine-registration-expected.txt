@@ -9,9 +9,9 @@ PASS CSS.registerProperty determines the registration when uncontested
 PASS @property registrations are cleared when rule removed
 PASS Computed value becomes token sequence when @property is removed
 PASS Inherited status is reflected in computed styles when @property is removed
-PASS Invalid @property rule (missing syntax) does not overwrite previous valid rule
-PASS Invalid @property rule (missing inherits descriptor) does not overwrite previous valid rule
-PASS Invalid @property rule (missing initial-value) does not overwrite previous valid rule
-PASS Previous invalid rule does not prevent valid rule from causing registration
+FAIL Later @property rule uses universal syntax when syntax is omitted assert_equals: expected "green" but got "1px"
+FAIL Later @property rule applies even when inherits is omitted assert_equals: expected "rgb(0, 128, 0)" but got "1px"
+FAIL Later @property rule uses guaranteed-invalid when initial-value is omitted assert_equals: expected "" but got "1px"
+PASS Previous partial rule does not prevent a later rule from winning
 PASS Unknown descriptors are ignored and do not invalidate rule
 

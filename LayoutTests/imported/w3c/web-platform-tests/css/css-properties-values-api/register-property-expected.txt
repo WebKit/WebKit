@@ -1,8 +1,9 @@
 
 PASS registerProperty requires a Dictionary type
-PASS registerProperty requires a name matching <custom-property-name>
-PASS registerProperty only allows omitting initialValue if syntax is '*'
+FAIL registerProperty requires a name matching <custom-property-name> Member DOMCSSCustomPropertyDescriptor.inherits is required and must be an instance of boolean
+FAIL registerProperty allows omitting initialValue for any syntax An initial value is mandatory except for the '*' syntax.
 PASS registerProperty fails for an already registered property
-PASS registerProperty requires inherits
+FAIL registerProperty defaults inherits to true Member DOMCSSCustomPropertyDescriptor.inherits is required and must be an instance of boolean
+FAIL registerProperty defaults initialValue to guaranteed-invalid An initial value is mandatory except for the '*' syntax.
 PASS Registering a property should not cause a transition
 

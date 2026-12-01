@@ -1,0 +1,4 @@
+
+PASS Registered property invalidated by a non-custom cycle uses its initial value
+FAIL Unregistered property invalidated by a non-custom cycle uses its fallback assert_equals: expected "5px" but got "3px"
+

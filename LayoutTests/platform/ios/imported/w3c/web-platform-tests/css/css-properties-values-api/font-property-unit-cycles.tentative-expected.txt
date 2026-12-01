@@ -1,0 +1,97 @@
+
+PASS font-size calc() with em uses parent em
+FAIL font-size calc() with registered custom property and em uses parent em assert_approx_equals: calc(1px * tan(atan2(1em, 1px))) expected 30 +/- 0.1 but got 0
+PASS font-size calc() with ex uses parent ex
+FAIL font-size calc() with registered custom property and ex uses parent ex assert_approx_equals: calc(1px * tan(atan2(1ex, 1px))) expected 13.40625 +/- 0.1 but got 0
+PASS font-size calc() with cap uses parent cap
+FAIL font-size calc() with registered custom property and cap uses parent cap assert_approx_equals: calc(1px * tan(atan2(1cap, 1px))) expected 19.859375 +/- 0.1 but got 0
+PASS font-size calc() with ch uses parent ch
+FAIL font-size calc() with registered custom property and ch uses parent ch assert_approx_equals: calc(1px * tan(atan2(1ch, 1px))) expected 15 +/- 0.1 but got 0
+PASS font-size calc() with ic uses parent ic
+FAIL font-size calc() with registered custom property and ic uses parent ic assert_approx_equals: calc(1px * tan(atan2(1ic, 1px))) expected 30 +/- 0.1 but got 0
+PASS font-size-adjust calc() with em uses parent em
+FAIL font-size-adjust calc() with registered custom property and em uses parent em assert_approx_equals: calc(1 * tan(atan2(1em, 1px))) expected 30 +/- 0.1 but got 10
+PASS font-size-adjust calc() with ex uses parent ex
+FAIL font-size-adjust calc() with registered custom property and ex uses parent ex assert_approx_equals: calc(1 * tan(atan2(1ex, 1px))) expected 13.40625 +/- 0.1 but got 4.472656
+PASS font-size-adjust calc() with cap uses parent cap
+FAIL font-size-adjust calc() with registered custom property and cap uses parent cap assert_approx_equals: calc(1 * tan(atan2(1cap, 1px))) expected 19.859375 +/- 0.1 but got 6.621094
+PASS font-size-adjust calc() with ch uses parent ch
+FAIL font-size-adjust calc() with registered custom property and ch uses parent ch assert_approx_equals: calc(1 * tan(atan2(1ch, 1px))) expected 15 +/- 0.1 but got 5
+PASS font-size-adjust calc() with ic uses parent ic
+FAIL font-size-adjust calc() with registered custom property and ic uses parent ic assert_approx_equals: calc(1 * tan(atan2(1ic, 1px))) expected 30 +/- 0.1 but got 10
+PASS font-weight calc() with em uses parent em
+FAIL font-weight calc() with registered custom property and em uses parent em assert_approx_equals: calc(1 * tan(atan2(1em, 1px))) expected 30 +/- 0.1 but got 10
+FAIL font-weight calc() with ex uses parent ex assert_approx_equals: calc(1 * tan(atan2(1ex, 1px))) expected 13.40625 +/- 0.1 but got 13.25
+FAIL font-weight calc() with registered custom property and ex uses parent ex assert_approx_equals: calc(1 * tan(atan2(1ex, 1px))) expected 13.40625 +/- 0.1 but got 4.472656
+FAIL font-weight calc() with cap uses parent cap assert_approx_equals: calc(1 * tan(atan2(1cap, 1px))) expected 19.859375 +/- 0.1 but got 19.75
+FAIL font-weight calc() with registered custom property and cap uses parent cap assert_approx_equals: calc(1 * tan(atan2(1cap, 1px))) expected 19.859375 +/- 0.1 but got 6.621094
+PASS font-weight calc() with ch uses parent ch
+FAIL font-weight calc() with registered custom property and ch uses parent ch assert_approx_equals: calc(1 * tan(atan2(1ch, 1px))) expected 15 +/- 0.1 but got 5
+PASS font-weight calc() with ic uses parent ic
+FAIL font-weight calc() with registered custom property and ic uses parent ic assert_approx_equals: calc(1 * tan(atan2(1ic, 1px))) expected 30 +/- 0.1 but got 10
+PASS font-stretch calc() with em uses parent em
+FAIL font-stretch calc() with registered custom property and em uses parent em assert_approx_equals: calc(1% * tan(atan2(1em, 1px))) expected 30 +/- 0.1 but got 10
+FAIL font-stretch calc() with ex uses parent ex assert_approx_equals: calc(1% * tan(atan2(1ex, 1px))) expected 13.40625 +/- 0.1 but got 13.25
+FAIL font-stretch calc() with registered custom property and ex uses parent ex assert_approx_equals: calc(1% * tan(atan2(1ex, 1px))) expected 13.40625 +/- 0.1 but got 4.472656
+FAIL font-stretch calc() with cap uses parent cap assert_approx_equals: calc(1% * tan(atan2(1cap, 1px))) expected 19.859375 +/- 0.1 but got 19.75
+FAIL font-stretch calc() with registered custom property and cap uses parent cap assert_approx_equals: calc(1% * tan(atan2(1cap, 1px))) expected 19.859375 +/- 0.1 but got 6.621094
+PASS font-stretch calc() with ch uses parent ch
+FAIL font-stretch calc() with registered custom property and ch uses parent ch assert_approx_equals: calc(1% * tan(atan2(1ch, 1px))) expected 15 +/- 0.1 but got 5
+PASS font-stretch calc() with ic uses parent ic
+FAIL font-stretch calc() with registered custom property and ic uses parent ic assert_approx_equals: calc(1% * tan(atan2(1ic, 1px))) expected 30 +/- 0.1 but got 10
+PASS font-style calc() with em uses parent em
+FAIL font-style calc() with registered custom property and em uses parent em assert_approx_equals: calc(1deg * tan(atan2(1em, 1px))) expected 30 +/- 0.1 but got 10
+FAIL font-style calc() with ex uses parent ex assert_approx_equals: oblique calc(1deg * tan(atan2(1ex, 1px))) expected 13.40625 +/- 0.1 but got 13.25
+FAIL font-style calc() with registered custom property and ex uses parent ex assert_approx_equals: calc(1deg * tan(atan2(1ex, 1px))) expected 13.40625 +/- 0.1 but got 4.472656
+FAIL font-style calc() with cap uses parent cap assert_approx_equals: oblique calc(1deg * tan(atan2(1cap, 1px))) expected 19.859375 +/- 0.1 but got 19.75
+FAIL font-style calc() with registered custom property and cap uses parent cap assert_approx_equals: calc(1deg * tan(atan2(1cap, 1px))) expected 19.859375 +/- 0.1 but got 6.621094
+PASS font-style calc() with ch uses parent ch
+FAIL font-style calc() with registered custom property and ch uses parent ch assert_approx_equals: calc(1deg * tan(atan2(1ch, 1px))) expected 15 +/- 0.1 but got 5
+PASS font-style calc() with ic uses parent ic
+FAIL font-style calc() with registered custom property and ic uses parent ic assert_approx_equals: calc(1deg * tan(atan2(1ic, 1px))) expected 30 +/- 0.1 but got 10
+PASS font-feature-settings calc() with em uses parent em
+PASS font-feature-settings calc() with registered custom property and em uses parent em
+FAIL font-feature-settings calc() with ex uses parent ex assert_approx_equals: "tnum" calc(1 * tan(atan2(1ex, 1px))) expected 13.40625 +/- 0.1 but got 13
+PASS font-feature-settings calc() with registered custom property and ex uses parent ex
+FAIL font-feature-settings calc() with cap uses parent cap assert_approx_equals: "tnum" calc(1 * tan(atan2(1cap, 1px))) expected 19.859375 +/- 0.1 but got 20
+PASS font-feature-settings calc() with registered custom property and cap uses parent cap
+PASS font-feature-settings calc() with ch uses parent ch
+PASS font-feature-settings calc() with registered custom property and ch uses parent ch
+PASS font-feature-settings calc() with ic uses parent ic
+PASS font-feature-settings calc() with registered custom property and ic uses parent ic
+PASS font-variation-settings calc() with em uses parent em
+FAIL font-variation-settings calc() with registered custom property and em uses parent em assert_approx_equals: calc(1 * tan(atan2(1em, 1px))) expected 30 +/- 0.1 but got 10
+PASS font-variation-settings calc() with ex uses parent ex
+FAIL font-variation-settings calc() with registered custom property and ex uses parent ex assert_approx_equals: calc(1 * tan(atan2(1ex, 1px))) expected 13.40625 +/- 0.1 but got 4.472656
+PASS font-variation-settings calc() with cap uses parent cap
+FAIL font-variation-settings calc() with registered custom property and cap uses parent cap assert_approx_equals: calc(1 * tan(atan2(1cap, 1px))) expected 19.859375 +/- 0.1 but got 6.621094
+PASS font-variation-settings calc() with ch uses parent ch
+FAIL font-variation-settings calc() with registered custom property and ch uses parent ch assert_approx_equals: calc(1 * tan(atan2(1ch, 1px))) expected 15 +/- 0.1 but got 5
+PASS font-variation-settings calc() with ic uses parent ic
+FAIL font-variation-settings calc() with registered custom property and ic uses parent ic assert_approx_equals: calc(1 * tan(atan2(1ic, 1px))) expected 30 +/- 0.1 but got 10
+PASS <number> registered custom property with em and no cycle uses element em
+PASS <number> registered custom property with ex and no cycle uses element ex
+PASS <number> registered custom property with cap and no cycle uses element cap
+PASS <number> registered custom property with ch and no cycle uses element ch
+PASS <number> registered custom property with ic and no cycle uses element ic
+PASS <integer> registered custom property with em and no cycle uses element em
+FAIL <integer> registered custom property with ex and no cycle uses element ex assert_approx_equals: calc(1 * tan(atan2(1ex, 1px))) expected 4.46875 +/- 0.1 but got 4
+FAIL <integer> registered custom property with cap and no cycle uses element cap assert_approx_equals: calc(1 * tan(atan2(1cap, 1px))) expected 6.609375 +/- 0.1 but got 7
+PASS <integer> registered custom property with ch and no cycle uses element ch
+PASS <integer> registered custom property with ic and no cycle uses element ic
+PASS <length> registered custom property with em and no cycle uses element em
+PASS <length> registered custom property with ex and no cycle uses element ex
+PASS <length> registered custom property with cap and no cycle uses element cap
+PASS <length> registered custom property with ch and no cycle uses element ch
+PASS <length> registered custom property with ic and no cycle uses element ic
+PASS <angle> registered custom property with em and no cycle uses element em
+PASS <angle> registered custom property with ex and no cycle uses element ex
+PASS <angle> registered custom property with cap and no cycle uses element cap
+PASS <angle> registered custom property with ch and no cycle uses element ch
+PASS <angle> registered custom property with ic and no cycle uses element ic
+PASS <percentage> registered custom property with em and no cycle uses element em
+PASS <percentage> registered custom property with ex and no cycle uses element ex
+PASS <percentage> registered custom property with cap and no cycle uses element cap
+PASS <percentage> registered custom property with ch and no cycle uses element ch
+PASS <percentage> registered custom property with ic and no cycle uses element ic
+

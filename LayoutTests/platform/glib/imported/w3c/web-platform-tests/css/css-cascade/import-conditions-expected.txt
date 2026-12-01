@@ -23,6 +23,9 @@ PASS supports(font-tech(invalid)) is not a valid import condition
 PASS supports(font-format(opentype)) is a valid import condition
 PASS supports(font-format(woff)) is a valid import condition
 PASS supports(font-format(invalid)) is not a valid import condition
+PASS supports(at-rule(@import)) is a valid import condition
+PASS supports(at-rule(@media) or at-rule(@doesnotexist)) is a valid import condition
+PASS supports(at-rule(@doesnotexist)) is not a valid import condition
 PASS layer(A.B) supports(font-format(opentype)) is a valid import condition
 PASS layer supports(selector(a)) is a valid import condition
 

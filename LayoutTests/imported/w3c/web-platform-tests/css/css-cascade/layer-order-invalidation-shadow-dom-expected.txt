@@ -1,0 +1,5 @@
+
+FAIL :host styles update after a layer order change assert_equals: Color after changing the layer order expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL ::slotted() styles update after a layer order change assert_equals: Color after changing the layer order expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL ::part() styles update after a layer order change assert_equals: Color after changing the layer order expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+

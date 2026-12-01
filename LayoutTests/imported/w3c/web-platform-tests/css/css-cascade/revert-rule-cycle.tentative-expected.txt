@@ -1,0 +1,4 @@
+
+FAIL Cycle between revert-rule !important and revert-layer resolves to unset instead of lower layers assert_equals: revert-rule cycle on inherited property should resolve to unset (inheriting from parent) expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL Multi-layer chain cycle with revert-rule !important resolves to unset instead of lower layers assert_equals: revert-rule multi-layer cycle on inherited property should resolve to unset expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+

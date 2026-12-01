@@ -1,0 +1,6 @@
+
+PASS @layer with numeric name (123) is dropped
+PASS @layer with numeric segment (foo.123) is dropped
+PASS @layer with lone dash (-) name is dropped
+PASS @layer with valid ident name is accepted
+

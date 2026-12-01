@@ -1,0 +1,4 @@
+
+PASS registered color resolves through a var() fallback
+PASS registered color resolves through a var() fallback when a prioritary property forces early resolution
+

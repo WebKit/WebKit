@@ -1,3 +1,9 @@
 
 PASS Animating a custom property allowing multiple list types with two mismatching types
+PASS Additive animation of <number>+ when underlying value is <transform-list>
+PASS Additive animation of <transform-list> when underlying value is <number>+
+PASS Additive animation of <transform-function> when underlying value is a multi-item <transform-list>
+PASS Additive animation of <transform-function># when underlying value is <length>#
+PASS Additive animation of <transform-function># when underlying value is none
+FAIL Additive <transform-function># animation with dynamic underlying list length and value update assert_equals: expected "translateX(30px), scale(4)" but got "translateX(10px), translateX(30px), scale(4)"
 

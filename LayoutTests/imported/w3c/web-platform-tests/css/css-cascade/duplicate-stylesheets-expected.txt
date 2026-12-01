@@ -1,0 +1,19 @@
+
+PASS A run of 20 identical sheets applies
+PASS A later sheet wins over a run of duplicates
+PASS Duplicates after an intervening sheet still win over it
+PASS !important in a run of duplicates wins over a later normal declaration
+PASS A later !important wins over an !important run of duplicates
+PASS Higher specificity wins over a run of duplicates
+PASS An unlayered run of duplicates wins over a layered declaration
+PASS A later anonymous layer wins over a run of duplicate anonymous layers
+PASS A run of duplicate anonymous layers wins over an earlier anonymous layer
+PASS !important reverses anonymous layer order across a run of duplicates
+PASS Duplicates in named layers cascade by layer order, not sheet order
+PASS !important reverses named layer order across runs of duplicates
+PASS revert-layer past a run of duplicates reverts to the duplicated value
+PASS A run of duplicate revert-layer declarations chains back to the same value
+PASS Duplicates added incrementally cascade in order of appearance
+PASS Identical implicitly scoped sheets keep their own scope roots
+PASS A nested implicitly scoped rule keeps each sheet's own scope root
+

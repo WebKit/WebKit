@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/META.yml
@@ -19,6 +17,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/animate-invalid.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/at-property-animation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/at-property-cssom.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/at-property-media-query.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/at-property-non-matching-media-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/at-property-optional-initial-value.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/at-property-shadow.html
@@ -28,7 +27,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/at-property-viewport-units.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/at-property.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/conditional-rules.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/custom-property-explicit-inherit-invalidation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/determine-registration.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/font-property-unit-cycles.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/font-size-animation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/get-computed-style-enumeration.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/idlharness.html
@@ -61,6 +62,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/registered-property-computation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/registered-property-crosstalk.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/registered-property-cssom.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/registered-property-dependency-through-fallback.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/registered-property-ident-function.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/registered-property-initial.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/registered-property-parse-crash.html
@@ -73,3 +75,4 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/var-reference-registered-properties-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/var-reference-registered-properties-cycles.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/var-reference-registered-properties.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-properties-values-api/var-reference-unit-cycles.html

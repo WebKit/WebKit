@@ -1,0 +1,4 @@
+
+
+PASS Changing a media query updates @property initial-value, syntax, and inherits descriptors
+

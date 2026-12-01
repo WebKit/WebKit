@@ -1,0 +1,5 @@
+
+PASS Animating a custom property of type <length> on a zoomed element
+PASS Animating a custom property of type <transform-function> on a zoomed element
+PASS Animating a custom property of type <transform-list> on a zoomed element
+

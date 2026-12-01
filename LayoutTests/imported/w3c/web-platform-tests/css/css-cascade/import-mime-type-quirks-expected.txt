@@ -1,0 +1,9 @@
+
+PASS Same-origin @import with text/css
+PASS Cross-origin @import with text/css
+PASS Same-origin @import with wrong MIME type
+PASS Cross-origin @import with wrong MIME type
+PASS Cross-origin @import with wrong MIME type, with CORS
+PASS Cross-origin redirect to same-origin @import with wrong MIME type
+PASS Same-origin redirect to cross-origin @import with wrong MIME type
+

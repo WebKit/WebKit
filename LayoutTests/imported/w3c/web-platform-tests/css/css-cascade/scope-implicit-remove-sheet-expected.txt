@@ -1,0 +1,4 @@
+
+PASS Implicit @scope rule initially matches
+PASS @scope rule no longer matches after sheet removal
+

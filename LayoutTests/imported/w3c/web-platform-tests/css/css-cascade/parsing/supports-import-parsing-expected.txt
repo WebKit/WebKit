@@ -18,6 +18,8 @@ PASS @import url("nonexist.css") supports(selector(p > a)); should be a valid su
 PASS @import url("nonexist.css") supports(selector(p + a)); should be a valid supports() import rule
 PASS @import url("nonexist.css") supports(font-tech(color-colrv1)); should be a valid supports() import rule
 PASS @import url("nonexist.css") supports(font-format(opentype)); should be a valid supports() import rule
+PASS @import url("nonexist.css") supports(at-rule(@import)); should be a valid supports() import rule
+PASS @import url("nonexist.css") supports(at-rule(@doesnotexist)); should be a valid supports() import rule
 PASS @import url(nonexist.css) supports(display:block); should be a valid supports() import rule
 PASS @import "nonexist.css" supports(display:block); should be a valid supports() import rule
 PASS @import url("nonexist.css") supports; should still be a valid import rule with an invalid supports() declaration

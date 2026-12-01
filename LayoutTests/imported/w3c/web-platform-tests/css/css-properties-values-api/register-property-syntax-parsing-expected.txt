@@ -80,6 +80,7 @@ PASS syntax:'<color>', initialValue:'rgb(12, 34, 56)' is valid
 PASS syntax:'<color>', initialValue:'lightgoldenrodyellow' is valid
 PASS syntax:'<image>', initialValue:'url(a)' is valid
 PASS syntax:'<image>', initialValue:'linear-gradient(yellow, blue)' is valid
+PASS syntax:'<image>', initialValue:'light-dark(none, none)' is valid
 PASS syntax:'<url>', initialValue:'url(a)' is valid
 PASS syntax:'<color>+', initialValue:'yellow blue' is valid
 PASS syntax:'<color>+', initialValue:'yellow blue ' is valid
@@ -241,6 +242,7 @@ PASS syntax:'<transform-list>', initialValue:'scale()' is invalid
 PASS syntax:'<transform-list>+', initialValue:'translateX(2px) rotate(20deg)' is invalid
 PASS syntax:'<color>', initialValue:'fancy-looking' is invalid
 PASS syntax:'<image>', initialValue:'banana.png' is invalid
+PASS syntax:'<image>', initialValue:'none' is invalid
 PASS syntax:'<url>', initialValue:'banana.png' is invalid
 PASS syntax:'<string>', initialValue:'foo bar'' is invalid
 PASS syntax:'<string>', initialValue:'foo bar"' is invalid

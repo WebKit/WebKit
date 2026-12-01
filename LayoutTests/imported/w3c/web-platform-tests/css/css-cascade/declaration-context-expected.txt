@@ -1,0 +1,30 @@
+
+PASS @position-try declarations parsed in stylesheet
+PASS @position-try declarations inserted with stylesheet
+PASS @position-try declarations inserted into stylesheet
+PASS @position-try cssText set in stylesheet
+PASS @position-try properties set in stylesheet
+PASS @position-try declarations parsed in @scope (:root)
+PASS @position-try declarations inserted with @scope (:root)
+PASS @position-try declarations inserted into @scope (:root)
+PASS @position-try cssText set in @scope (:root)
+PASS @position-try properties set in @scope (:root)
+PASS @position-try declarations parsed in @media all / @scope (:root) / @supports (display: grid) / @layer inner
+PASS @position-try declarations inserted with @media all / @scope (:root) / @supports (display: grid) / @layer inner
+PASS @position-try declarations inserted into @media all / @scope (:root) / @supports (display: grid) / @layer inner
+PASS @position-try cssText set in @media all / @scope (:root) / @supports (display: grid) / @layer inner
+PASS @position-try properties set in @media all / @scope (:root) / @supports (display: grid) / @layer inner
+PASS @scope cannot relax keyframe declaration restrictions
+FAIL @scope cannot relax page declaration restrictions assert_equals: expected "" but got "grid"
+PASS @page inside @scope accepts page declarations
+PASS Declarations after a nested @page inside @scope are not restricted
+PASS @position-try inside @scope vs. in the stylesheet parses the same declarations
+PASS @position-try inside @scope vs. in the stylesheet accepts the same properties set
+PASS @keyframes inside @scope vs. in the stylesheet parses the same declarations
+PASS @keyframes inside @scope vs. in the stylesheet accepts the same properties set
+PASS @page inside @scope vs. in the stylesheet parses the same declarations
+PASS @page inside @scope vs. in the stylesheet accepts the same properties set
+PASS Bare declarations inside @scope vs. in a style rule parses the same declarations
+PASS Bare declarations inside @scope vs. in a style rule accepts the same properties set
+PASS Ordinary declarations inserted into a scoped group retain their context
+

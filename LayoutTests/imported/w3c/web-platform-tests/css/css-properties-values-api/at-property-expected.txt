@@ -1,56 +1,56 @@
 
-PASS Attribute 'syntax' returns expected value for ["<color>"]
-PASS Attribute 'syntax' returns expected value for ["<color> | none"]
-PASS Attribute 'syntax' returns expected value for ["<color># | <image> | none"]
-PASS Attribute 'syntax' returns expected value for ["foo | <length>#"]
-PASS Attribute 'syntax' returns expected value for ["foo | bar | baz"]
-PASS Attribute 'syntax' returns expected value for ["notasyntax"]
-PASS Attribute 'syntax' returns expected value for ["*"]
-PASS Attribute 'syntax' returns expected value for [" * "]
-PASS Attribute 'syntax' returns expected value for ["* "]
-PASS Attribute 'syntax' returns expected value for ["	*	"]
-PASS Attribute 'syntax' returns expected value for ["red"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["rgb(255, 0, 0)"]
-PASS Attribute 'syntax' makes the @property rule invalid for [<color>]
-PASS Attribute 'syntax' makes the @property rule invalid for [foo | bar]
-PASS Attribute 'syntax' makes the @property rule invalid for ["default"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["Default"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["initial"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["Initial"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["inherit"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["Inherit"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["unset"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["Unset"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["revert"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["Revert"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["revert-layer"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["Revert-layer"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["foo bar"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["Foo <length>"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["foo, bar"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["<length> <percentage>"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["|<length>"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["foo+bar"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["foo#bar"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["foo+ bar"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["foo+bar | <length>"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["foo++"]
-PASS Attribute 'syntax' makes the @property rule invalid for ["foo+#"]
-PASS Attribute 'initial-value' returns expected value for [10px]
-PASS Attribute 'initial-value' returns expected value for [rgb(1, 2, 3)]
-PASS Attribute 'initial-value' returns expected value for [red]
-PASS Attribute 'initial-value' returns expected value for [foo]
-PASS Attribute 'initial-value' returns expected value for [foo(){}]
-PASS Attribute 'initial-value' makes the @property rule invalid for [3em]
-PASS Attribute 'initial-value' makes the @property rule invalid for [var(--x)]
-PASS Attribute 'inherits' returns expected value for [true]
-PASS Attribute 'inherits' returns expected value for [false]
-PASS Attribute 'inherits' makes the @property rule invalid for [none]
-PASS Attribute 'inherits' makes the @property rule invalid for [0]
-PASS Attribute 'inherits' makes the @property rule invalid for [1]
-PASS Attribute 'inherits' makes the @property rule invalid for ["true"]
-PASS Attribute 'inherits' makes the @property rule invalid for ["false"]
-PASS Attribute 'inherits' makes the @property rule invalid for [calc(0)]
+FAIL Attribute 'syntax' returns expected value for ["<color>"] undefined is not an object (evaluating 'rule.syntax')
+FAIL Attribute 'syntax' returns expected value for ["<color> | none"] undefined is not an object (evaluating 'rule.syntax')
+FAIL Attribute 'syntax' returns expected value for ["<color># | <image> | none"] undefined is not an object (evaluating 'rule.syntax')
+FAIL Attribute 'syntax' returns expected value for ["foo | <length>#"] undefined is not an object (evaluating 'rule.syntax')
+FAIL Attribute 'syntax' returns expected value for ["foo | bar | baz"] undefined is not an object (evaluating 'rule.syntax')
+FAIL Attribute 'syntax' returns expected value for ["notasyntax"] undefined is not an object (evaluating 'rule.syntax')
+FAIL Attribute 'syntax' returns expected value for ["*"] undefined is not an object (evaluating 'rule.syntax')
+FAIL Attribute 'syntax' returns expected value for [" * "] undefined is not an object (evaluating 'rule.syntax')
+FAIL Attribute 'syntax' returns expected value for ["* "] undefined is not an object (evaluating 'rule.syntax')
+FAIL Attribute 'syntax' returns expected value for ["	*	"] undefined is not an object (evaluating 'rule.syntax')
+FAIL Attribute 'syntax' returns expected value for ["red"] undefined is not an object (evaluating 'rule.syntax')
+FAIL Invalid 'syntax' is ignored for ["rgb(255, 0, 0)"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for [<color>] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for [foo | bar] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["default"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["Default"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["initial"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["Initial"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["inherit"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["Inherit"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["unset"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["Unset"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["revert"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["Revert"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["revert-layer"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["Revert-layer"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["foo bar"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["Foo <length>"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["foo, bar"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["<length> <percentage>"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["|<length>"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["foo+bar"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["foo#bar"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["foo+ bar"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["foo+bar | <length>"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["foo++"] assert_true: expected true got false
+FAIL Invalid 'syntax' is ignored for ["foo+#"] assert_true: expected true got false
+FAIL Attribute 'initial-value' returns expected value for [10px] undefined is not an object (evaluating 'rule.initialValue')
+FAIL Attribute 'initial-value' returns expected value for [rgb(1, 2, 3)] undefined is not an object (evaluating 'rule.initialValue')
+FAIL Attribute 'initial-value' returns expected value for [red] undefined is not an object (evaluating 'rule.initialValue')
+FAIL Attribute 'initial-value' returns expected value for [foo] undefined is not an object (evaluating 'rule.initialValue')
+FAIL Attribute 'initial-value' returns expected value for [foo(){}] undefined is not an object (evaluating 'rule.initialValue')
+PASS Invalid 'initial-value' invalidates the rule for [3em]
+PASS Invalid 'initial-value' invalidates the rule for [var(--x)]
+FAIL Attribute 'inherits' returns expected value for [true] undefined is not an object (evaluating 'rule.inherits')
+FAIL Attribute 'inherits' returns expected value for [false] undefined is not an object (evaluating 'rule.inherits')
+FAIL Invalid 'inherits' is ignored for [none] assert_true: expected true got false
+FAIL Invalid 'inherits' is ignored for [0] assert_true: expected true got false
+FAIL Invalid 'inherits' is ignored for [1] assert_true: expected true got false
+FAIL Invalid 'inherits' is ignored for ["true"] assert_true: expected true got false
+FAIL Invalid 'inherits' is ignored for ["false"] assert_true: expected true got false
+FAIL Invalid 'inherits' is ignored for [calc(0)] assert_true: expected true got false
 PASS Invalid property name does not parse [foo]
 PASS Invalid property name does not parse [-foo]
 PASS Rule applied [*, foo(){}, false]
@@ -95,10 +95,9 @@ PASS Rule not applied [<string>, 'foo' 2px, false]
 PASS Rule applied [<color>, tomato, false]
 PASS Rule applied [<color>, tomato, true]
 PASS Rule applied for "*", even with no initial value
-PASS Rule not applied [undefined, green, false]
-PASS Rule not applied [<color>, undefined, false]
-PASS Rule not applied [<color>, green, undefined]
-PASS Rule not applied [<gandalf>, grey, false]
+FAIL Rule applied [undefined, green, false] assert_equals: expected "green" but got ""
+FAIL Rule applied [<color>, green, undefined] assert_equals: expected "rgb(0, 128, 0)" but got ""
+FAIL Rule applied [<gandalf>, grey, false] assert_equals: expected "grey" but got ""
 PASS Rule not applied [gandalf, grey, false]
 PASS Rule not applied [<color>, notacolor, false]
 PASS Rule not applied [<length>, 10em, false]
@@ -109,6 +108,8 @@ PASS Rule not applied [<transform-list>, rotate(10deg) translateY(1lh), false]
 PASS Non-inherited properties do not inherit
 PASS Inherited properties inherit
 PASS Initial values substituted as computed value
-PASS Non-universal registration are invalid without an initial value
+FAIL Non-universal registration uses guaranteed-invalid when initial-value is omitted assert_equals: expected "10px" but got "784px"
+PASS Registration inherits when inherits is omitted
+FAIL Invalid final initial-value does not fall back to an earlier declaration assert_equals: expected 0 but got 1
 PASS Initial value may be omitted for universal registration
 

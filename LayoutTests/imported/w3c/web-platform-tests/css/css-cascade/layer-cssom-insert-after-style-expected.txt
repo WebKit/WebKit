@@ -1,0 +1,14 @@
+
+PASS Inserting a layer block reorders existing layers
+FAIL Inserting a layer statement reorders existing layers assert_equals: Color after update expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+PASS Inserting a multi-name layer statement in the same sheet reorders existing layers
+PASS Inserting a nested layer block reorders existing sublayers
+FAIL Inserting a dotted layer statement reorders existing sublayers assert_equals: Color after update expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+PASS Deleting a layer statement reorders existing layers
+PASS Deleting a layer block reorders existing layers
+PASS Inserting a new layer at the end applies its rules
+PASS Inserting a new layer at the start doesn't override existing layers
+PASS Inserting a new layer doesn't override unlayered styles
+PASS Inserting an existing layer name without changing order doesn't change styles
+PASS Inserting a layer block in a shadow tree reorders existing layers
+
