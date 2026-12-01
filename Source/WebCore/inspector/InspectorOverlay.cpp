@@ -1341,10 +1341,13 @@ static Vector<InspectorOverlayLabel::Content> elementTitleContents(Node& node)
     String elementTagName = element->nodeName();
     if (!element->document().isXHTMLDocument())
         elementTagName = elementTagName.convertToASCIILowercase();
+    truncateWithEllipsis(elementTagName, 50);
 
     String elementIDValue;
-    if (element->hasID())
+    if (element->hasID()) {
         elementIDValue = makeString('#', DOMCSSNamespace::escape(element->getIdAttribute()));
+        truncateWithEllipsis(elementIDValue, 50);
+    }
 
     String elementClassValue;
     if (element->hasClass()) {
