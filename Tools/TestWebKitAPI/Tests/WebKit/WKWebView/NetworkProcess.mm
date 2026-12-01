@@ -127,6 +127,370 @@ TEST(NetworkProcess, WebProcessAuditToken)
 
 #endif
 
+#if ENABLE(IPC_TESTING_API) && ENABLE(SCRIPT_SOURCE_PROFILING) && PLATFORM(COCOA)
+
+namespace {
+
+enum ScriptSourceTypeForTesting { SourceTypeProgram = 0, SourceTypeEval = 1, SourceTypeFunction = 2, SourceTypeModule = 3 };
+
+}
+
+static void setAlwaysProfileScriptSources(bool alwaysProfile)
+{
+    __block bool done = false;
+    [[WKWebsiteDataStore defaultDataStore] _setScriptSourceProfilingAlwaysProfileForTesting:alwaysProfile completionHandler:^{
+        done = true;
+    }];
+    TestWebKitAPI::Util::run(&done);
+}
+
+static constexpr auto scriptProfilingIPCScript = R"TESTRESOURCE(
+var profiledRecords = null;
+var profiledRecordsError = null;
+function fetchProfiledRecords()
+{
+    profiledRecords = null;
+    try {
+        const CoreIPC = new CoreIPCClass();
+        CoreIPC.Networking.NetworkConnectionToWebProcess.ProfiledScriptSourcesForTesting(0, { }, reply => {
+            profiledRecords = reply.recordsJSON;
+        });
+    } catch (error) {
+        profiledRecordsError = String(error);
+    }
+}
+)TESTRESOURCE"_s;
+
+static void setScriptSourceProfilingDefault(bool value)
+{
+    [[NSUserDefaults standardUserDefaults] setBool:value forKey:@"WebKitDebugScriptSourceProfilingEnabled"];
+}
+
+static void removeScriptSourceProfilingDefault()
+{
+    [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"WebKitDebugScriptSourceProfilingEnabled"];
+}
+
+static auto prepareScriptSourceProfilingTest(bool preference)
+{
+    setAlwaysProfileScriptSources(true);
+    setScriptSourceProfilingDefault(preference);
+    return makeScopeExit([] {
+        removeScriptSourceProfilingDefault();
+        setAlwaysProfileScriptSources(false);
+    });
+}
+
+static RetainPtr<WKWebsiteDataStore> scriptProfilingDataStore(const TestWebKitAPI::HTTPServer& server, bool isPersistent)
+{
+    RetainPtr storeConfiguration = isPersistent ? adoptNS([[_WKWebsiteDataStoreConfiguration alloc] init]) : adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]);
+    [storeConfiguration setHTTPSProxy:[NSURL URLWithString:[NSString stringWithFormat:@"https://127.0.0.1:%d/", server.port()]]];
+    return adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
+}
+
+enum class ScriptSourceProfilingPreference : uint8_t { Default, On, Off };
+
+static RetainPtr<TestWKWebView> scriptProfilingWebView(WKWebsiteDataStore *dataStore, RetainPtr<TestNavigationDelegate>& delegate, ScriptSourceProfilingPreference preference = ScriptSourceProfilingPreference::Default, WKProcessPool *processPool = nil)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setWebsiteDataStore:dataStore];
+    if (processPool)
+        [configuration setProcessPool:processPool];
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"IPCTestingAPIEnabled"])
+            [[configuration preferences] _setEnabled:YES forFeature:feature];
+        if ([feature.key isEqualToString:@"ScriptSourceProfilingEnabled"] && preference != ScriptSourceProfilingPreference::Default)
+            [[configuration preferences] _setEnabled:preference == ScriptSourceProfilingPreference::On forFeature:feature];
+    }
+
+    NSURL *coreIPCURL = [NSBundle.test_resourcesBundle URLForResource:@"coreipc" withExtension:@"js"];
+    RetainPtr coreIPCSource = adoptNS([[NSString alloc] initWithContentsOfURL:coreIPCURL encoding:NSUTF8StringEncoding error:nil]);
+    RetainPtr helperSource = [NSString stringWithFormat:@"%@\n%@", coreIPCSource.get(), String { scriptProfilingIPCScript }.createNSString().get()];
+    RetainPtr helper = adoptNS([[WKUserScript alloc] initWithSource:helperSource.get() injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES]);
+    [[configuration userContentController] addUserScript:helper.get()];
+
+    delegate = adoptNS([TestNavigationDelegate new]);
+    [delegate allowAnyTLSCertificate];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get() addToWindow:YES]);
+    [webView setNavigationDelegate:delegate.get()];
+    return webView;
+}
+
+static RetainPtr<NSArray> profiledRecordsSinceLastCall(TestWKWebView *webView)
+{
+    [webView evaluateJavaScript:@"fetchProfiledRecords()" completionHandler:nil];
+    auto deadline = MonotonicTime::now() + 10_s;
+    while (MonotonicTime::now() < deadline) {
+        TestWebKitAPI::Util::spinRunLoop(1);
+        id result = [webView objectByEvaluatingJavaScript:@"profiledRecords"];
+        if ([result isKindOfClass:NSString.class]) {
+            id records = [NSJSONSerialization JSONObjectWithData:[result dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+            if (RetainPtr array = dynamic_objc_cast<NSArray>(records))
+                return array;
+            ADD_FAILURE() << "the profiled scripts were not a JSON array: " << [[result substringToIndex:std::min<NSUInteger>([result length], 8000)] UTF8String];
+            return @[ ];
+        }
+        id error = [webView objectByEvaluatingJavaScript:@"profiledRecordsError"];
+        if ([error isKindOfClass:NSString.class]) {
+            ADD_FAILURE() << "fetching the profiled scripts failed: " << [error UTF8String];
+            return @[ ];
+        }
+    }
+    ADD_FAILURE() << "timed out fetching the profiled scripts";
+    return @[ ];
+}
+
+static NSDictionary *findRecord(NSArray *records, NSString *sourceMarker)
+{
+    for (NSDictionary *record in records) {
+        if ([record[@"source"] containsString:sourceMarker])
+            return record;
+    }
+    return nil;
+}
+
+static bool hasRecord(NSArray *records, NSString *sourceMarker)
+{
+    return !!findRecord(records, sourceMarker);
+}
+
+static RetainPtr<NSMutableArray> waitForRecords(TestWKWebView *webView, bool (^isDone)(NSArray *), Seconds timeout = 10_s)
+{
+    RetainPtr all = adoptNS([[NSMutableArray alloc] init]);
+    auto deadline = MonotonicTime::now() + timeout;
+    while (MonotonicTime::now() < deadline) {
+        [all addObjectsFromArray:profiledRecordsSinceLastCall(webView).get()];
+        if (isDone(all.get()))
+            break;
+        TestWebKitAPI::Util::runFor(0.1_s);
+    }
+    return all;
+}
+
+static void loadAndWait(TestWKWebView *webView, dispatch_block_t startLoad)
+{
+    RetainPtr delegate = dynamic_objc_cast<TestNavigationDelegate>([webView navigationDelegate]);
+    __block bool finished = false;
+    __block RetainPtr<NSString> failure;
+    [delegate setDidFinishNavigation:^(WKWebView *, WKNavigation *) {
+        finished = true;
+    }];
+    [delegate setDidFailProvisionalNavigation:^(WKWebView *, WKNavigation *, NSError *error) {
+        failure = error.description;
+        finished = true;
+    }];
+    [delegate setDidFailNavigation:^(WKWebView *, WKNavigation *, NSError *error) {
+        failure = error.description;
+        finished = true;
+    }];
+    startLoad();
+    auto deadline = MonotonicTime::now() + 10_s;
+    while (!finished && MonotonicTime::now() < deadline)
+        TestWebKitAPI::Util::spinRunLoop(1);
+    [delegate setDidFinishNavigation:nil];
+    [delegate setDidFailProvisionalNavigation:nil];
+    [delegate setDidFailNavigation:nil];
+    if (failure)
+        ADD_FAILURE() << "the load failed: " << [failure UTF8String];
+    else if (!finished)
+        ADD_FAILURE() << "timed out loading";
+}
+
+static constexpr int maximumScriptProfilingLoads = 4;
+
+static NSURL *scriptProfilingURL(NSString *path, int load)
+{
+    return [NSURL URLWithString:[NSString stringWithFormat:@"https://alpha-test.com%@%@n=%d", path, [path containsString:@"?"] ? @"&" : @"?", load]];
+}
+
+static TestWebKitAPI::HTTPServer scriptProfilingServer()
+{
+    auto javaScript = [](String&& body) -> TestWebKitAPI::HTTPResponse {
+        return { { { "Content-Type"_s, "text/javascript"_s } }, WTF::move(body) };
+    };
+    auto html = [](String&& body) -> TestWebKitAPI::HTTPResponse {
+        return { { { "Content-Type"_s, "text/html"_s } }, WTF::move(body) };
+    };
+    TestWebKitAPI::HTTPServer::ResponseMap responses;
+    responses.add("/external.js"_s, javaScript("var EXTERNAL_MARKER = 1;"_s));
+    responses.add("/module.mjs"_s, javaScript("export const MODULE_MARKER = 1;"_s));
+    responses.add("/worker.js"_s, javaScript("var WORKER_MARKER = 1;"_s));
+    responses.add("/frame"_s, html("<script>var SANDBOXED_FRAME_MARKER = 1;</script>"_s));
+    for (int load = 0; load < maximumScriptProfilingLoads; ++load) {
+        responses.add(makeString("/?n="_s, load), html(
+            "<script>var INLINE_MARKER = 1;</script>"
+            "<script src=\"/external.js\"></script>"
+            "<script type=\"module\" src=\"/module.mjs\"></script>"
+            "<script>eval(\"var EVAL_MARKER = 1;\"); new Function(\"return 'FUNCTION_MARKER';\"); new Worker('/worker.js');</script>"_s));
+        responses.add(makeString("/sandboxed?n="_s, load), html(
+            "<iframe sandbox=\"allow-scripts\" src=\"https://beta-test.com/frame\"></iframe>"
+            "<iframe sandbox=\"allow-scripts\" srcdoc=\"<script>var SRCDOC_MARKER = 1;</script>\"></iframe>"_s));
+    }
+    return TestWebKitAPI::HTTPServer(WTF::move(responses), TestWebKitAPI::HTTPServer::Protocol::HttpsProxy);
+}
+
+static RetainPtr<NSMutableArray> loadAndCollect(TestWKWebView *webView, void (^load)(int), bool (^isDone)(NSArray *), Seconds timeout = 10_s)
+{
+    load(0);
+    profiledRecordsSinceLastCall(webView);
+    load(1);
+    return waitForRecords(webView, isDone, timeout);
+}
+
+static RetainPtr<NSMutableArray> loadPathAndCollect(TestWKWebView *webView, NSString *path, bool (^isDone)(NSArray *), Seconds timeout = 10_s)
+{
+    return loadAndCollect(webView, ^(int load) {
+        loadAndWait(webView, ^{
+            [webView loadRequest:[NSURLRequest requestWithURL:scriptProfilingURL(path, load)]];
+        });
+    }, isDone, timeout);
+}
+
+static void expectScriptsAreProfiled(const TestWebKitAPI::HTTPServer& server)
+{
+    setScriptSourceProfilingDefault(true);
+    RetainPtr<TestNavigationDelegate> delegate;
+    RetainPtr processPool = adoptNS([[WKProcessPool alloc] init]);
+    RetainPtr webView = scriptProfilingWebView(scriptProfilingDataStore(server, true).get(), delegate, ScriptSourceProfilingPreference::Default, processPool.get());
+    auto records = loadPathAndCollect(webView.get(), @"/", ^(NSArray *records) {
+        return hasRecord(records, @"INLINE_MARKER") && hasRecord(records, @"EXTERNAL_MARKER");
+    });
+    EXPECT_TRUE(hasRecord(records.get(), @"INLINE_MARKER")) << "positive control: nothing was profiled";
+    EXPECT_TRUE(hasRecord(records.get(), @"EXTERNAL_MARKER")) << "positive control: a loaded script was not profiled";
+}
+
+TEST(NetworkProcess, ScriptSourceProfilingScriptKinds)
+{
+    auto cleanup = prepareScriptSourceProfilingTest(true);
+
+    auto server = scriptProfilingServer();
+    RetainPtr<TestNavigationDelegate> delegate;
+    RetainPtr webView = scriptProfilingWebView(scriptProfilingDataStore(server, true).get(), delegate);
+
+    auto records = loadPathAndCollect(webView.get(), @"/", ^(NSArray *records) {
+        return hasRecord(records, @"MODULE_MARKER") && hasRecord(records, @"WORKER_MARKER");
+    });
+
+    EXPECT_TRUE(hasRecord(records.get(), @"INLINE_MARKER"));
+    EXPECT_TRUE(hasRecord(records.get(), @"EXTERNAL_MARKER"));
+    EXPECT_TRUE(hasRecord(records.get(), @"MODULE_MARKER"));
+    EXPECT_TRUE(hasRecord(records.get(), @"WORKER_MARKER"));
+
+    bool sawEval = false;
+    bool sawFunction = false;
+    for (NSDictionary *record in records.get()) {
+        if ([record[@"source"] containsString:@"EVAL_MARKER"] && [record[@"type"] intValue] == SourceTypeEval)
+            sawEval = true;
+        if ([record[@"source"] containsString:@"FUNCTION_MARKER"] && [record[@"type"] intValue] == SourceTypeFunction)
+            sawFunction = true;
+    }
+    EXPECT_TRUE(sawEval);
+    EXPECT_TRUE(sawFunction);
+}
+
+TEST(NetworkProcess, ScriptSourceProfilingExcludesEphemeralSessions)
+{
+    auto cleanup = prepareScriptSourceProfilingTest(true);
+
+    auto server = scriptProfilingServer();
+    RetainPtr<TestNavigationDelegate> delegate;
+    RetainPtr webView = scriptProfilingWebView(scriptProfilingDataStore(server, false).get(), delegate);
+
+    auto records = loadPathAndCollect(webView.get(), @"/", ^(NSArray *records) {
+        return hasRecord(records, @"INLINE_MARKER");
+    }, 3_s);
+    EXPECT_FALSE(hasRecord(records.get(), @"INLINE_MARKER"));
+    EXPECT_FALSE(hasRecord(records.get(), @"EXTERNAL_MARKER"));
+
+    expectScriptsAreProfiled(server);
+}
+
+TEST(NetworkProcess, ScriptSourceProfilingNotInstalledWhenThePreferenceIsOffAtLaunch)
+{
+    auto cleanup = prepareScriptSourceProfilingTest(false);
+
+    auto server = scriptProfilingServer();
+    RetainPtr<TestNavigationDelegate> delegate;
+    RetainPtr webView = scriptProfilingWebView(scriptProfilingDataStore(server, true).get(), delegate, ScriptSourceProfilingPreference::On);
+    __block bool didTerminate = false;
+    [delegate setWebContentProcessDidTerminate:^(WKWebView *, _WKProcessTerminationReason) {
+        didTerminate = true;
+    }];
+
+    auto records = loadPathAndCollect(webView.get(), @"/", ^(NSArray *records) {
+        return hasRecord(records, @"INLINE_MARKER");
+    }, 3_s);
+    EXPECT_FALSE(hasRecord(records.get(), @"INLINE_MARKER"));
+    EXPECT_FALSE(didTerminate);
+
+    expectScriptsAreProfiled(server);
+}
+
+TEST(NetworkProcess, ScriptSourceProfilingDropsReportsOfAPageWithThePreferenceOffAndDoesNotTerminateTheWebProcess)
+{
+    auto cleanup = prepareScriptSourceProfilingTest(true);
+
+    auto server = scriptProfilingServer();
+    RetainPtr<TestNavigationDelegate> delegate;
+    RetainPtr webView = scriptProfilingWebView(scriptProfilingDataStore(server, true).get(), delegate, ScriptSourceProfilingPreference::Off);
+    __block bool didTerminate = false;
+    [delegate setWebContentProcessDidTerminate:^(WKWebView *, _WKProcessTerminationReason) {
+        didTerminate = true;
+    }];
+
+    auto records = loadPathAndCollect(webView.get(), @"/", ^(NSArray *records) {
+        return hasRecord(records, @"INLINE_MARKER");
+    }, 3_s);
+    pid_t processIdentifier = [webView _webProcessIdentifier];
+    [webView evaluateJavaScript:@"for (let i = 0; i < 50; ++i) eval('var AFTER_OFF_' + i + ' = 1;');" completionHandler:nil];
+    TestWebKitAPI::Util::runFor(1_s);
+    loadAndWait(webView.get(), ^{
+        [webView loadRequest:[NSURLRequest requestWithURL:scriptProfilingURL(@"/", 2)]];
+    });
+    auto afterwards = waitForRecords(webView.get(), ^(NSArray *records) {
+        return hasRecord(records, @"INLINE_MARKER");
+    }, 3_s);
+
+    EXPECT_FALSE(hasRecord(records.get(), @"INLINE_MARKER"));
+    EXPECT_FALSE(hasRecord(afterwards.get(), @"AFTER_OFF_"));
+    EXPECT_FALSE(hasRecord(afterwards.get(), @"INLINE_MARKER"));
+    EXPECT_FALSE(didTerminate);
+    EXPECT_EQ(processIdentifier, [webView _webProcessIdentifier]);
+    EXPECT_EQ(2, [[webView objectByEvaluatingJavaScript:@"1 + 1"] intValue]);
+
+    expectScriptsAreProfiled(server);
+}
+
+TEST(NetworkProcess, ScriptSourceProfilingURLs)
+{
+    auto cleanup = prepareScriptSourceProfilingTest(true);
+
+    auto server = scriptProfilingServer();
+    RetainPtr<TestNavigationDelegate> delegate;
+    RetainPtr webView = scriptProfilingWebView(scriptProfilingDataStore(server, true).get(), delegate);
+
+    auto records = loadPathAndCollect(webView.get(), @"/", ^(NSArray *records) {
+        return hasRecord(records, @"EXTERNAL_MARKER") && hasRecord(records, @"WORKER_MARKER");
+    });
+    NSDictionary *external = findRecord(records.get(), @"EXTERNAL_MARKER");
+    EXPECT_WK_STREQ("https://alpha-test.com/external.js", external[@"sourceURL"]);
+    EXPECT_TRUE([external[@"pageURL"] hasPrefix:@"https://alpha-test.com/?n=1"]);
+    EXPECT_EQ(0u, [external[@"frameURL"] length]);
+    NSDictionary *worker = findRecord(records.get(), @"WORKER_MARKER");
+    EXPECT_WK_STREQ("https://alpha-test.com/worker.js", worker[@"sourceURL"]);
+    EXPECT_EQ(0u, [worker[@"pageURL"] length]);
+
+    records = loadPathAndCollect(webView.get(), @"/sandboxed", ^(NSArray *records) {
+        return hasRecord(records, @"SANDBOXED_FRAME_MARKER") && hasRecord(records, @"SRCDOC_MARKER");
+    });
+    NSDictionary *frame = findRecord(records.get(), @"SANDBOXED_FRAME_MARKER");
+    EXPECT_TRUE([frame[@"pageURL"] hasPrefix:@"https://alpha-test.com/sandboxed"]);
+    EXPECT_WK_STREQ("https://beta-test.com/frame", frame[@"frameURL"]);
+    EXPECT_WK_STREQ("about:srcdoc", findRecord(records.get(), @"SRCDOC_MARKER")[@"frameURL"]);
+}
+
+#endif // ENABLE(IPC_TESTING_API) && ENABLE(SCRIPT_SOURCE_PROFILING) && PLATFORM(COCOA)
+
 TEST(NetworkProcess, Entitlements)
 {
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:adoptNS([[WKWebViewConfiguration alloc] init]).get()]);

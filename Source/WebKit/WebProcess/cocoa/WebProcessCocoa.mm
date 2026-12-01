@@ -54,6 +54,7 @@
 #import "WebProcessDataStoreParameters.h"
 #import "WebProcessMessages.h"
 #import "WebProcessProxyMessages.h"
+#import "WebScriptSourceProfiler.h"
 #import "WebSleepDisablerClient.h"
 #import "WebSystemSoundDelegate.h"
 #import "WebsiteDataStoreParameters.h"
@@ -430,6 +431,13 @@ static void setVideoDecoderBehaviors(OptionSet<VideoDecoderBehavior> videoDecode
 
 void WebProcess::platformInitializeWebProcess(WebProcessCreationParameters& parameters)
 {
+#if ENABLE(SCRIPT_SOURCE_PROFILING)
+    if (parameters.isScriptSourceProfilingEnabled) {
+        installWebScriptSourceProfiler();
+        RELEASE_LOG(Process, "WebProcess::platformInitializeWebProcess: installed the script source profiler");
+    }
+#endif
+
 #if ENABLE(WEBASSEMBLY_DEBUGGER) && ENABLE(REMOTE_INSPECTOR)
     // Set JSC options early, before any VM creation
     if (parameters.shouldEnableWebAssemblyDebugger) [[unlikely]] {

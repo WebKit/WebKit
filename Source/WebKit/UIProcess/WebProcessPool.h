@@ -553,6 +553,9 @@ public:
     WebProcessDataStoreParameters webProcessDataStoreParameters(WebProcessProxy&, WebsiteDataStore&);
     
     static void setUseSeparateServiceWorkerProcess(bool);
+#if ENABLE(SCRIPT_SOURCE_PROFILING) && ENABLE(IPC_TESTING_API)
+    static void setScriptSourceProfilingAnswerForTesting(bool);
+#endif
     static bool useSeparateServiceWorkerProcess() { return s_useSeparateServiceWorkerProcess; }
 
     void setHasEnhancedSecurityDefaultOptOutEntitlementForTesting(std::optional<bool>);
@@ -663,6 +666,10 @@ private:
     NODELETE RefPtr<WebProcessProxy> webProcessProxyFromConnection(const IPC::Connection&) const;
 
     void platformInitializeWebProcess(const WebProcessProxy&, WebProcessCreationParameters&);
+#if ENABLE(SCRIPT_SOURCE_PROFILING)
+    bool shouldEnableScriptSourceProfiling(const WebProcessProxy&);
+    void requestScriptSourceProfilingAnswerIfNeeded(WebsiteDataStore*);
+#endif
     void platformInvalidateContext();
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
