@@ -1,0 +1,136 @@
+<script src="../../resources/js-test.js"></script>
+<script>
+
+jsTestIsAsync = true;
+
+description("Many drawIndexed calls in one render pass after a single setScissorRect or setStencilReference call. " +
+           "Each draw takes the index buffer clamp path, and on GPUs with a memory barrier limit the implementation " +
+           "splits the pass into a new Metal render command encoder once that limit is reached. The scissor rect and " +
+           "stencil reference must be reapplied to the new encoder; otherwise draws after the split ignore them.");
+
+// Comfortably more draws than the memory barrier limit (512), so the pass is split at least twice.
+const drawCount = 1200;
+const format = 'rgba8unorm';
+
+function createResources(device, depthStencil) {
+    let module = device.createShaderModule({ code: `
+        @vertex fn vs(@location(0) p: vec2f) -> @builtin(position) vec4f {
+            return vec4f(p, 0, 1);
+        }
+        @fragment fn fs() -> @location(0) vec4f { return vec4f(0, 1, 0, 1); }
+    ` });
+    // A vertex buffer layout so minVertexCount is finite and every drawIndexed runs the index clamp.
+    let pipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {
+            module,
+            entryPoint: 'vs',
+            buffers: [{ arrayStride: 8, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }] }],
+        },
+        fragment: { module, entryPoint: 'fs', targets: [{ format }] },
+        primitive: { topology: 'triangle-list' },
+        depthStencil,
+    });
+
+    // One triangle covering the whole target.
+    let vertexBuffer = device.createBuffer({ size: 24, usage: GPUBufferUsage.VERTEX, mappedAtCreation: true });
+    new Float32Array(vertexBuffer.getMappedRange()).set([-1, -3, -1, 1, 3, 1]);
+    vertexBuffer.unmap();
+    let indexBuffer = device.createBuffer({ size: 12, usage: GPUBufferUsage.INDEX, mappedAtCreation: true });
+    new Uint32Array(indexBuffer.getMappedRange()).set([0, 1, 2]);
+    indexBuffer.unmap();
+
+    let texture = device.createTexture({ size: [2, 1], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+    return { pipeline, vertexBuffer, indexBuffer, texture };
+}
+
+async function readPixels(device, commandEncoder, texture) {
+    let readback = device.createBuffer({ size: 256, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    commandEncoder.copyTextureToBuffer({ texture }, { buffer: readback, bytesPerRow: 256 }, [2, 1]);
+    device.queue.submit([commandEncoder.finish()]);
+
+    await device.queue.onSubmittedWorkDone();
+    await readback.mapAsync(GPUMapMode.READ);
+    let pixels = new Uint8Array(readback.getMappedRange(0, 8));
+    let result = [[...pixels.subarray(0, 4)], [...pixels.subarray(4, 8)]];
+    readback.unmap();
+    return result;
+}
+
+async function testScissorRect(device) {
+    debug("Scissor rect:");
+    let { pipeline, vertexBuffer, indexBuffer, texture } = createResources(device);
+
+    let commandEncoder = device.createCommandEncoder();
+    let pass = commandEncoder.beginRenderPass({
+        colorAttachments: [{ view: texture.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 1, g: 0, b: 0, a: 1 } }],
+    });
+    pass.setPipeline(pipeline);
+    pass.setVertexBuffer(0, vertexBuffer);
+    pass.setIndexBuffer(indexBuffer, 'uint32');
+    // Only the left pixel may be drawn to.
+    pass.setScissorRect(0, 0, 1, 1);
+    for (let i = 0; i < drawCount; ++i)
+        pass.drawIndexed(3);
+    pass.end();
+
+    [window.leftPixel, window.rightPixel] = await readPixels(device, commandEncoder, texture);
+    shouldBeEqualToString('leftPixel.join()', '0,255,0,255');
+    shouldBeEqualToString('rightPixel.join()', '255,0,0,255');
+}
+
+async function testStencilReference(device) {
+    debug("");
+    debug("Stencil reference:");
+    // Only fragments whose stencil value equals the reference are drawn.
+    let { pipeline, vertexBuffer, indexBuffer, texture } = createResources(device, {
+        format: 'stencil8',
+        stencilFront: { compare: 'equal' },
+        stencilBack: { compare: 'equal' },
+    });
+    let stencilTexture = device.createTexture({ size: [2, 1], format: 'stencil8', usage: GPUTextureUsage.RENDER_ATTACHMENT });
+
+    let commandEncoder = device.createCommandEncoder();
+    let pass = commandEncoder.beginRenderPass({
+        colorAttachments: [{ view: texture.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 1, g: 0, b: 0, a: 1 } }],
+        depthStencilAttachment: { view: stencilTexture.createView(), stencilLoadOp: 'clear', stencilStoreOp: 'store', stencilClearValue: 0 },
+    });
+    pass.setPipeline(pipeline);
+    pass.setVertexBuffer(0, vertexBuffer);
+    pass.setIndexBuffer(indexBuffer, 'uint32');
+    // The stencil attachment is 0 everywhere, so none of these draws may pass the stencil test. If the reference
+    // reverted to Metal's default of 0 after a split, the remaining draws would cover the whole attachment.
+    pass.setStencilReference(1);
+    for (let i = 0; i < drawCount; ++i)
+        pass.drawIndexed(3);
+    // A matching reference draws, limited to the right pixel, to show the pipeline does render.
+    pass.setScissorRect(1, 0, 1, 1);
+    pass.setStencilReference(0);
+    pass.drawIndexed(3);
+    pass.end();
+
+    [window.leftPixel, window.rightPixel] = await readPixels(device, commandEncoder, texture);
+    shouldBeEqualToString('leftPixel.join()', '255,0,0,255');
+    shouldBeEqualToString('rightPixel.join()', '0,255,0,255');
+}
+
+async function main() {
+    let adapter = await navigator.gpu.requestAdapter({});
+    let device = await adapter.requestDevice({});
+    device.pushErrorScope('validation');
+
+    await testScissorRect(device);
+    await testStencilReference(device);
+
+    let error = await device.popErrorScope();
+    if (error)
+        testFailed(error.message);
+}
+
+main().catch(e => {
+    testFailed("Exception: " + e);
+}).finally(() => {
+    finishJSTest();
+});
+
+</script>
