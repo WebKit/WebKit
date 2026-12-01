@@ -1215,10 +1215,11 @@ LayoutUnit RenderReplaced::computeReplacedLogicalWidthUsing(const SizeType& logi
             LayoutUnit marginEnd;
             auto logicalWidthResult = fillAvailableMeasure(availableWidth, marginStart, marginEnd);
             // Block-level replaced elements need to shrink their stretch size to account for float
-            // intrusion. Inline replaced elements don't avoid floats this way — they flow alongside
-            // them. The legacy -webkit-fill-available branch below intentionally skips this shrink
+            // intrusion. Inline replaced elements don't avoid floats this way, as they flow alongside
+            // them, and floats resolve stretch against the containing block (see RenderBox::computeSizingKeywordLogicalWidthUsing()).
+            // The legacy -webkit-fill-available branch below intentionally skips this shrink
             // to preserve its pre-stretch-keyword behavior.
-            if (!isInline()) {
+            if (!isInline() && !isFloating()) {
                 ASSERT(containingBlock());
                 if (CheckedRef containingBlock = *this->containingBlock(); containingBlock->containsFloats()) {
                     LayoutUnit logicalHeight;

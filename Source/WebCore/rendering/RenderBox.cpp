@@ -2833,8 +2833,9 @@ LayoutUnit RenderBox::computeSizingKeywordLogicalWidthUsing(CSS::Keyword::Stretc
         logicalWidthResult += (marginStart + marginEnd) - adjustedMargin;
     }
 
-    // Floats resolve stretch against the containing block (CSS Sizing 4, 6.1), not the space remaining after other floats.
-    auto isNonFloatingBlockThatAvoidsFloats = !isFloating() && avoidsFloats();
+    // Floats resolve stretch against the containing block (CSS Sizing 4, 6.1), not the space remaining after other floats,
+    // and inline-level boxes go on lines that make room for floats.
+    auto isNonFloatingBlockThatAvoidsFloats = !isFloating() && !isInline() && avoidsFloats();
     if (CheckedPtr block = dynamicDowncast<RenderBlock>(containingBlock); block && isNonFloatingBlockThatAvoidsFloats && block->containsFloats())
         logicalWidthResult = std::min(logicalWidthResult, shrinkLogicalWidthToAvoidFloats(marginStart, marginEnd, *block));
 
