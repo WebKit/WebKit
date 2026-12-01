@@ -29,6 +29,7 @@
 #include <WebCore/CachedResource.h>
 #include <WebCore/Document.h>
 #include <WebCore/DocumentLoader.h>
+#include <WebCore/DocumentPage.h>
 #include <WebCore/FetchOptions.h>
 #include <WebCore/FrameLoader.h>
 #include <WebCore/LocalFrameInlines.h>
