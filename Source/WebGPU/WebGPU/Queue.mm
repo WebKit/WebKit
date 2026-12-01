@@ -38,7 +38,6 @@
 #import "TextureView.h"
 #import <simd/simd.h>
 #import <wtf/Borrow.h>
-#import <wtf/Box.h>
 #import <wtf/CheckedArithmetic.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/TZoneMallocInlines.h>
@@ -393,7 +392,7 @@ void Queue::waitForAllCommitedWorkToComplete()
     id<MTLCommandBuffer> commandBuffer = nil;
     do {
         {
-            Locker locker { m_committedNotCompletedBuffersLock };
+            Locker locker { m_inFlightCommandBuffersLock };
             commandBuffer = m_committedNotCompletedBuffers.firstObject;
         }
         [commandBuffer waitUntilCompleted];
@@ -417,6 +416,35 @@ template<unsigned errorCode>
     RELEASE_ASSERT_NOT_REACHED();
 }
 
+static constexpr Seconds commandBufferWatchdogTimeout = 3_s;
+
+void Queue::scheduleCommandBufferWatchdog(Seconds delay)
+{
+    ThreadSafeWeakPtr weakThis { *this };
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delay.nanosecondsAs<int64_t>()), globalDispatchQueueSingleton(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        auto protectedThis = weakThis.get();
+        if (!protectedThis)
+            return;
+
+        {
+            Locker locker { protectedThis->m_inFlightCommandBuffersLock };
+            if (!protectedThis->m_inFlightCommandBufferCount) {
+                protectedThis->m_commandBufferWatchdogActive = false;
+                return;
+            }
+
+            auto remaining = commandBufferWatchdogTimeout - (MonotonicTime::now() - protectedThis->m_activeCommandBufferStartTime);
+            if (remaining > 0_s) {
+                protectedThis->scheduleCommandBufferWatchdog(remaining);
+                return;
+            }
+        }
+
+        auto device = protectedThis->m_device.get();
+        crashGPUProcess(device, @"WebGPU: no command buffer completed within 3s timeout");
+    });
+}
+
 void Queue::commitMTLCommandBuffer(id<MTLCommandBuffer> commandBuffer)
 {
     if (!commandBuffer || commandBuffer.status >= MTLCommandBufferStatusCommitted || !isValid()) {
@@ -432,9 +460,7 @@ void Queue::commitMTLCommandBuffer(id<MTLCommandBuffer> commandBuffer)
                 callback();
         });
     }];
-    auto didComplete = Box<std::atomic<bool>>::create(false);
-    [commandBuffer addCompletedHandler:[protectedThis = protect(*this), didComplete](id<MTLCommandBuffer> mtlCommandBuffer) {
-        didComplete->store(true, std::memory_order_relaxed);
+    [commandBuffer addCompletedHandler:[protectedThis = protect(*this)](id<MTLCommandBuffer> mtlCommandBuffer) {
         MTLCommandBufferStatus status = mtlCommandBuffer.status;
         bool loseTheDevice = false;
         if (NSError *error = mtlCommandBuffer.error; status != MTLCommandBufferStatusCompleted) {
@@ -463,11 +489,15 @@ void Queue::commitMTLCommandBuffer(id<MTLCommandBuffer> commandBuffer)
         }
 
         {
-            Locker locker { protectedThis->m_committedNotCompletedBuffersLock };
+            Locker locker { protectedThis->m_inFlightCommandBuffersLock };
             [protectedThis->m_committedNotCompletedBuffers removeObject:mtlCommandBuffer];
+            ASSERT(protectedThis->m_inFlightCommandBufferCount);
+            // Give the next buffer a full timeout without counting time it spent in the queue.
+            if (--protectedThis->m_inFlightCommandBufferCount)
+                protectedThis->m_activeCommandBufferStartTime = MonotonicTime::now();
         }
 
-        protectedThis->scheduleWork([loseTheDevice, protectedThis = protectedThis.copyRef()]() {
+        protectedThis->scheduleWork([loseTheDevice, protectedThis = protectedThis.copyRef()] {
             ++(protectedThis->m_completedCommandBufferCount);
             for (auto& callback : protectedThis->m_onSubmittedWorkDoneCallbacks.take(protectedThis->m_completedCommandBufferCount))
                 callback(true);
@@ -479,20 +509,20 @@ void Queue::commitMTLCommandBuffer(id<MTLCommandBuffer> commandBuffer)
         });
     }];
 
-    [commandBuffer commit];
     {
-        Locker locker { m_committedNotCompletedBuffersLock };
+        Locker locker { m_inFlightCommandBuffersLock };
         [m_committedNotCompletedBuffers addObject:commandBuffer];
+        if (++m_inFlightCommandBufferCount == 1) {
+            m_activeCommandBufferStartTime = MonotonicTime::now();
+            if (!m_commandBufferWatchdogActive) {
+                m_commandBufferWatchdogActive = true;
+                scheduleCommandBufferWatchdog(commandBufferWatchdogTimeout);
+            }
+        }
     }
+    [commandBuffer commit];
     removeMTLCommandBufferInternal(commandBuffer);
     ++m_submittedCommandBufferCount;
-
-    NSString *label = commandBuffer.label;
-    ThreadSafeWeakPtr weakDevice = m_device;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), globalDispatchQueueSingleton(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        if (!didComplete->load(std::memory_order_relaxed))
-            crashGPUProcess(weakDevice.get(), [NSString stringWithFormat:@"WebGPU: command buffer %@ did not complete within 3s timeout", label]);
-    });
 }
 
 static void invalidateCommandBuffers(Vector<Ref<WebGPU::Metal::CommandBuffer>>&& commands, auto&& makeInvalidFunc)

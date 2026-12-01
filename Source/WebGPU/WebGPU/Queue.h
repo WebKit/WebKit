@@ -36,6 +36,7 @@
 #import <wtf/CompletionHandler.h>
 #import <wtf/FastMalloc.h>
 #import <wtf/HashMap.h>
+#import <wtf/MonotonicTime.h>
 #import <wtf/Ref.h>
 #import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
@@ -163,6 +164,7 @@ private:
     id<MTLComputePipelineState> _Nullable stagedCopyPipelineState();
     std::pair<id<MTLBuffer>, uint64_t> reserveTemporaryBuffer(size_t);
     void removeMTLCommandBufferInternal(id<MTLCommandBuffer>);
+    void scheduleCommandBufferWatchdog(Seconds) WTF_REQUIRES_LOCK(m_inFlightCommandBuffersLock);
     void clearTextureIfNeeded(Texture&, uint32_t mipLevelCount, uint32_t arrayLayerCount, uint32_t baseMipLevel, uint32_t baseArrayLayer);
 
     NSString * _Nullable errorValidatingWriteTexture(const WebGPU::TexelCopyTextureInfo&, const WebGPU::TexelCopyBufferLayout&, const WebGPU::Extent3D&, size_t, const Texture&) const;
@@ -197,8 +199,11 @@ private:
     HashMap<uint64_t, OnSubmittedWorkDoneCallbacks> m_onSubmittedWorkDoneCallbacks;
     NSMutableDictionary<NSNumber*, NSMutableSet<id<MTLCounterSampleBuffer>>*> * _Nullable m_retainedCounterSampleBuffers;
     NSMutableOrderedSet<id<MTLCommandBuffer>> * _Nullable m_createdNotCommittedBuffers { nil };
-    NSMutableOrderedSet<id<MTLCommandBuffer>> * _Nullable m_committedNotCompletedBuffers WTF_GUARDED_BY_LOCK(m_committedNotCompletedBuffersLock) { nil };
-    Lock m_committedNotCompletedBuffersLock;
+    Lock m_inFlightCommandBuffersLock;
+    NSMutableOrderedSet<id<MTLCommandBuffer>> * _Nullable m_committedNotCompletedBuffers WTF_GUARDED_BY_LOCK(m_inFlightCommandBuffersLock) { nil };
+    uint64_t m_inFlightCommandBufferCount WTF_GUARDED_BY_LOCK(m_inFlightCommandBuffersLock) { 0 };
+    MonotonicTime m_activeCommandBufferStartTime WTF_GUARDED_BY_LOCK(m_inFlightCommandBuffersLock);
+    bool m_commandBufferWatchdogActive WTF_GUARDED_BY_LOCK(m_inFlightCommandBuffersLock) { false };
     NSMapTable<id<MTLCommandBuffer>, id<MTLCommandEncoder>> * _Nullable m_openCommandEncoders;
     const ThreadSafeWeakPtr<Instance> m_instance;
     // Monotonic bump-allocated scratch buffer shared by queue-staged copies and uncommitted
