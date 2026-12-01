@@ -81,7 +81,7 @@ WPEInputMethodUnderline* wpe_input_method_underline_copy(WPEInputMethodUnderline
     g_return_val_if_fail(underline, nullptr);
 
     auto* copyUnderline = static_cast<WPEInputMethodUnderline*>(fastMalloc(sizeof(WPEInputMethodUnderline)));
-    new (copyUnderline) WPEInputMethodUnderline(underline->startOffset, underline->endOffset);
+    new (copyUnderline) WPEInputMethodUnderline(*underline);
     return copyUnderline;
 }
 
@@ -135,12 +135,12 @@ guint wpe_input_method_underline_get_end_offset(WPEInputMethodUnderline* underli
  */
 void wpe_input_method_underline_set_color(WPEInputMethodUnderline* underline, const WPEColor* color)
 {
-    if (!color) {
-        underline->color.red = color->red;
-        underline->color.green = color->green;
-        underline->color.blue = color->blue;
-        underline->color.alpha = color->alpha;
-    }
+    g_return_if_fail(underline);
+
+    if (!color)
+        return;
+
+    underline->color = *color;
 }
 
 /**
