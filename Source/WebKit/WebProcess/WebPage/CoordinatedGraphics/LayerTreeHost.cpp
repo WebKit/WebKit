@@ -203,9 +203,9 @@ void LayerTreeHost::updateRendering()
     if (RefPtr drawingArea = page->drawingArea())
         drawingArea->dispatchPendingCallbacksAfterEnsuringDrawing();
 
-    bool didChangeSceneState = m_sceneState->flush(m_renderingUpdateID);
+    bool sceneNeedsComposition = m_sceneState->flush(m_renderingUpdateID);
     m_tileManager->didFinishRenderingUpdate();
-    if (m_compositionRequired || m_pendingResize || m_forceFrameSync || didChangeSceneState)
+    if (m_compositionRequired || m_pendingResize || m_forceFrameSync || sceneNeedsComposition)
         requestCompositionForRenderingUpdate();
 
     m_compositionRequired = false;
@@ -397,15 +397,15 @@ int LayerTreeHost::maxTextureSize() const
     return m_compositor->maxTextureSize();
 }
 
-void LayerTreeHost::willPaintTile()
+void LayerTreeHost::willPaintTile(uint64_t renderingUpdateID)
 {
-    m_sceneState->willPaintTile();
+    m_sceneState->willPaintTile(renderingUpdateID);
 }
 
-void LayerTreeHost::didPaintTile()
+void LayerTreeHost::didPaintTile(uint64_t renderingUpdateID)
 {
-    m_sceneState->didPaintTile();
-    m_compositor->pendingTilesDidChange();
+    if (m_sceneState->didPaintTile(renderingUpdateID))
+        m_compositor->pendingTilesDidChange();
 }
 
 #if USE(SKIA)
