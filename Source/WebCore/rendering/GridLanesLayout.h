@@ -91,6 +91,8 @@ private:
         StackingAxisPlacement placement;
     };
 
+    enum class IsAutoPlacedInGridAxis : bool { No, Yes };
+
     GridLanesResult placeGridLanesItems(const GridTrackSizingAlgorithm&, ResolvedFitTolerance, Phase);
     void setItemContainingBlockToGridArea(const GridTrackSizingAlgorithm&, RenderBox&);
     void layoutGridItem(const GridTrackSizingAlgorithm&, RenderBox&, const GridArea&, Phase);
@@ -100,7 +102,7 @@ private:
     GridSpan clampedGridAxisTracks(const GridArea&) const;
     StackingAxisPlacement updateRunningPositions(const GridArea&, LayoutUnit marginBoxSize);
 
-    ItemPlacement placeItemSparsely(const GridArea&, LayoutUnit marginBoxSize, bool isAutoPlacedInGridAxis);
+    ItemPlacement placeItemSparsely(const GridArea&, LayoutUnit marginBoxSize, IsAutoPlacedInGridAxis);
     NODELETE LayoutUnit maxRunningPositionForSpan(unsigned startLine, unsigned spanLength) const;
     bool tracksAcceptAutoPlacedItem(unsigned startLine, unsigned trackCount) const;
     NODELETE inline Style::GridTrackSizingDirection gridAxisDirection() const;

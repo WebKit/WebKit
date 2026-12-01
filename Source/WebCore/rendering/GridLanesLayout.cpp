@@ -73,8 +73,8 @@ GridLanesResult GridLanesLayout::placeGridLanesItems(const GridTrackSizingAlgori
 
     auto& grid = m_renderGrid->currentGrid();
     for (CheckedRef gridItem : grid.orderIterator().gridItems()) {
-        bool isAutoPlacedInGridAxis = !hasDefiniteGridAxisPosition(gridItem, gridAxisDirection());
-        auto gridArea = isAutoPlacedInGridAxis ? gridAreaForIndefiniteGridAxisItem(gridItem, fitTolerance) : gridAreaForDefiniteGridAxisItem(gridItem);
+        auto isAutoPlacedInGridAxis = hasDefiniteGridAxisPosition(gridItem, gridAxisDirection()) ? IsAutoPlacedInGridAxis::No : IsAutoPlacedInGridAxis::Yes;
+        auto gridArea = isAutoPlacedInGridAxis == IsAutoPlacedInGridAxis::Yes ? gridAreaForIndefiniteGridAxisItem(gridItem, fitTolerance) : gridAreaForDefiniteGridAxisItem(gridItem);
         layoutGridItem(algorithm, gridItem, gridArea, layoutPhase);
         auto marginBoxSize = stackingAxisMarginBoxForItem(gridItem);
 
@@ -227,10 +227,10 @@ GridLanesLayout::StackingAxisPlacement GridLanesLayout::updateRunningPositions(c
 }
 
 // Sparse packing places the item at the running position of its tracks.
-GridLanesLayout::ItemPlacement GridLanesLayout::placeItemSparsely(const GridArea& area, LayoutUnit marginBoxSize, bool isAutoPlacedInGridAxis)
+GridLanesLayout::ItemPlacement GridLanesLayout::placeItemSparsely(const GridArea& area, LayoutUnit marginBoxSize, IsAutoPlacedInGridAxis isAutoPlacedInGridAxis)
 {
     auto placement = updateRunningPositions(area, marginBoxSize);
-    if (isAutoPlacedInGridAxis)
+    if (isAutoPlacedInGridAxis == IsAutoPlacedInGridAxis::Yes)
         m_autoFlowNextCursor = gridAxisSpanFromArea(area).endLine() % gridAxisTracksCount();
     return { area, placement };
 }
