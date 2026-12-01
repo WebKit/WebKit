@@ -1,0 +1,9 @@
+■■■■■
+■■■■■
+Text
+Text
+
+PASS Adding text-security to text with a segment break
+PASS Adding text-security to text without a segment break
+PASS Removing text-security
+

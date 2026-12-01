@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<title>Changing -webkit-text-security on SVG text updates the text metrics</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+.secure { -webkit-text-security: square; }
+</style>
+<svg width="300" height="200" font-size="16">
+<text id="static" class="secure" y="20">
+Text</text>
+<text id="dynamic" y="40">
+Text</text>
+<text id="static-no-break" class="secure" y="60">Text</text>
+<text id="dynamic-no-break" y="80">Text</text>
+</svg>
+<script>
+function assertSameMetrics(element, reference) {
+    const count = reference.getNumberOfChars();
+    assert_equals(element.getNumberOfChars(), count, "number of chars");
+    assert_equals(element.getComputedTextLength(), reference.getComputedTextLength(), "computed text length");
+    for (let i = 0; i < count; ++i) {
+        assert_equals(element.getStartPositionOfChar(i).x, reference.getStartPositionOfChar(i).x, `char ${i} start`);
+        assert_equals(element.getEndPositionOfChar(i).x, reference.getEndPositionOfChar(i).x, `char ${i} end`);
+        assert_equals(element.getRotationOfChar(i), 0, `char ${i} rotation`);
+    }
+    assert_throws_dom("IndexSizeError", () => element.getRotationOfChar(count));
+}
+
+test(() => {
+    const dynamic = document.getElementById("dynamic");
+    dynamic.getComputedTextLength();
+    dynamic.setAttribute("class", "secure");
+    assertSameMetrics(dynamic, document.getElementById("static"));
+}, "Adding text-security to text with a segment break");
+
+test(() => {
+    const dynamic = document.getElementById("dynamic-no-break");
+    dynamic.getComputedTextLength();
+    dynamic.setAttribute("class", "secure");
+    assertSameMetrics(dynamic, document.getElementById("static-no-break"));
+}, "Adding text-security to text without a segment break");
+
+test(() => {
+    const dynamic = document.getElementById("dynamic-no-break");
+    dynamic.removeAttribute("class");
+    const reference = document.getElementById("static-no-break");
+    reference.removeAttribute("class");
+    assertSameMetrics(dynamic, reference);
+}, "Removing text-security");
+</script>

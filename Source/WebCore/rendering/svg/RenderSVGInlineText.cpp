@@ -110,6 +110,9 @@ void RenderSVGInlineText::setTextInternal(const String& newText, bool force)
 void RenderSVGInlineText::setRenderedText(const String& text)
 {
     RenderText::setRenderedText(preservesSegmentBreaks(style()) ? applySVGWhitespaceRules(text, true) : text);
+    m_hasValidTextMetrics = false;
+    if (CheckedPtr textAncestor = RenderSVGText::locateRenderSVGTextAncestor(*this))
+        textAncestor->setNeedsLayout();
 }
 
 void RenderSVGInlineText::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
