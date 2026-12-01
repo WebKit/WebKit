@@ -263,7 +263,7 @@ private:
 
     NODELETE static BoxRareDataMap& boxRareDataMap();
 
-    WTF::CanMakeCheckedPtrBase<WTF::SingleThreadIntegralWrapper<uint32_t>, uint32_t, bool, WTF::CheckedPtrDeleteCheckException::No> m_checkedPtrCounter;
+    WTF::CanMakeCheckedPtrBase<WTF::SingleThreadIntegralWrapper<uint32_t>, uint32_t, bool> m_checkedPtrCounter;
 
     NodeType m_nodeType : 4;
     bool m_isAnonymous : 1;

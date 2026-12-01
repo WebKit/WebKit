@@ -35,7 +35,10 @@ namespace WTF {
 template <typename IntegralType>
 class SingleThreadIntegralWrapper {
 public:
-    SingleThreadIntegralWrapper(IntegralType);
+    // The default argument makes this a default constructor, which lets the Safer C++ NoDeleteChecker
+    // treat SingleThreadIntegralWrapper members as trivially constructible (e.g. in NODELETE constructors
+    // of classes inheriting CanMakeCheckedPtr).
+    SingleThreadIntegralWrapper(IntegralType = { });
 
     operator IntegralType() const;
     explicit operator bool() const;
