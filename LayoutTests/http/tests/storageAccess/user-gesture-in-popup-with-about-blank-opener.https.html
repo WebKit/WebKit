@@ -1,0 +1,22 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<html>
+<head>
+    <script src="/js-test-resources/js-test.js"></script>
+</head>
+<body>
+<script>
+    description("Tests that a user gesture in a cross-site popup whose opener is about:blank doesn't crash the network process.");
+    jsTestIsAsync = true;
+
+    const blankWindow = window.open("about:blank");
+    let popup;
+    blankWindow.addEventListener("message", event => {
+        testPassed(event.data);
+        popup.close();
+        blankWindow.close();
+        testRunner.statisticsResetToConsistentState(finishJSTest);
+    });
+    popup = blankWindow.open("https://localhost:8443/storageAccess/resources/user-gesture-and-report-to-opener.html");
+</script>
+</body>
+</html>

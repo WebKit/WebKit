@@ -1,0 +1,10 @@
+Tests that a user gesture in a cross-site popup whose opener is about:blank doesn't crash the network process.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS The popup handled a user gesture.
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

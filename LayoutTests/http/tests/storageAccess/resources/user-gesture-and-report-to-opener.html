@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script>
+    internals.withUserGesture(() => { });
+    fetch("/js-test-resources/js-test.js").then(() => window.opener.postMessage("The popup handled a user gesture.", "*"));
+</script>
+</body>
+</html>
