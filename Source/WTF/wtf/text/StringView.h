@@ -458,7 +458,7 @@ inline StringView::StringView(std::span<const char16_t> characters LIFETIME_BOUN
     initialize(characters);
 }
 
-inline StringView::StringView(const char* characters)
+inline StringView::StringView(const char* characters LIFETIME_BOUND)
     : StringView { unsafeSpan(characters) }
 {
 }

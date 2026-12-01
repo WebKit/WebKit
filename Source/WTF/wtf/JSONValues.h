@@ -99,7 +99,7 @@ public:
     NODELETE std::optional<bool> asBoolean() const;
     NODELETE std::optional<int> asInteger() const;
     NODELETE std::optional<double> asDouble() const;
-    NODELETE const String& asString() const;
+    NODELETE const String& asString() const LIFETIME_BOUND;
     RefPtr<Value> asValue();
     RefPtr<Object> asObject();
     RefPtr<const Object> asObject() const;
