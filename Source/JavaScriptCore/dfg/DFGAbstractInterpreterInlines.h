@@ -136,6 +136,11 @@ TriState AbstractInterpreter<AbstractStateType>::booleanResult(Node* node, Abstr
         return TriState::False;
     }
 
+    // Null and undefined are both falsy. Folding here also keeps CFA from visiting a Branch's taken
+    // successor with an empty condition, since InPlaceAbstractState::merge removes both from it there.
+    if (isOtherSpeculation(value.m_type))
+        return TriState::False;
+
     // Next check if we can fold because we know that the source is an object or string and does not equal undefined.
     if (isCellSpeculation(value.m_type) && !value.m_structure.isTop()) {
         bool allTrue = true;
