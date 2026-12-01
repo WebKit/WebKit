@@ -139,6 +139,7 @@ void EventListenerMap::clearEntriesForTearDown(const EventTarget& owner)
         }
     }
 
+    Locker locker { m_lock };
     m_entries.clear();
 }
 
