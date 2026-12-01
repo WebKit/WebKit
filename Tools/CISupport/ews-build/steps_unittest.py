@@ -9435,7 +9435,7 @@ All tests successfully passed!
 
 class TestAPITestParallelSafetyScheduling(BuildStepMixinAdditions, unittest.TestCase):
     PARALLEL_SAFETY = TestReRunAPITestsExcusesKnownFlakes.PARALLEL_SAFETY
-    COMMAND = ['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-api-tests --timestamps --no-build --release --verbose --json-output=api_test_results.json --exit-after-n-failures 60 --skip-failing-tests 2>&1 | Tools/Scripts/filter-test-logs api']
+    COMMAND = ['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-api-tests --timestamps --no-build --release --verbose --json-output=api_test_results.json --exit-after-n-failures 60 --skip-failing-tests --retry-failures 2>&1 | Tools/Scripts/filter-test-logs api']
 
     def setUp(self):
         self.longMessage = True
