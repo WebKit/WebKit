@@ -944,12 +944,6 @@ private:
                 node->clearFlags(NodeMustGenerate);
                 break;
             }
-            if (node->child1()->shouldSpeculateObject() && node->child2()->shouldSpeculateObject()) {
-                fixEdge<ObjectUse>(node->child1());
-                fixEdge<ObjectUse>(node->child2());
-                node->clearFlags(NodeMustGenerate);
-                break;
-            }
 
             // A string loosely equals only a string or nothing at all when the other side is null or undefined,
             // so this is exactly CompareStrictEq.
