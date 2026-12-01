@@ -1,0 +1,46 @@
+Tests that under Site Isolation, a capture started by console.profile() in any frame or by an auto-capture on reload records the CPU usage of the cross-origin iframe's process.
+
+
+
+== Running test suite: SiteIsolation.Timeline.CPUCaptureStartPaths
+-- Running test case: SiteIsolation.Timeline.CPUCaptureStartPaths.Setup
+PASS: Should find the main frame target.
+PASS: Should find the same-origin iframe target.
+PASS: Should find the cross-origin iframe target.
+PASS: The cross-origin iframe should be in another process.
+
+-- Running test case: SiteIsolation.Timeline.CPUCaptureStartPaths.ConsoleProfileInCrossOriginIframe
+PASS: console.profile() in the cross-origin iframe started capturing.
+PASS: The leader of the cross-origin iframe's process should report once that CPUProfiler started.
+PASS: The page target should report once that CPUProfiler started.
+PASS: The CPU timeline should have fresh samples of the cross-origin iframe's process.
+PASS: The CPU timeline should have samples of the main process.
+PASS: console.profileEnd() in the cross-origin iframe stopped capturing.
+
+-- Running test case: SiteIsolation.Timeline.CPUCaptureStartPaths.ConsoleProfileInSameOriginIframe
+PASS: console.profile() in the same-origin iframe started capturing.
+PASS: The leader of the cross-origin iframe's process should report once that CPUProfiler started.
+PASS: The page target should report once that CPUProfiler started.
+PASS: The CPU timeline should have fresh samples of the cross-origin iframe's process.
+PASS: The CPU timeline should have samples of the main process.
+PASS: console.profileEnd() in the same-origin iframe stopped capturing.
+
+-- Running test case: SiteIsolation.Timeline.CPUCaptureStartPaths.ConsoleProfileInMainFrame
+PASS: console.profile() in the main frame started capturing.
+PASS: The leader of the cross-origin iframe's process should report once that CPUProfiler started.
+PASS: The page target should report once that CPUProfiler started.
+PASS: The CPU timeline should have fresh samples of the cross-origin iframe's process.
+PASS: The CPU timeline should have samples of the main process.
+PASS: console.profileEnd() in the main frame stopped capturing.
+
+-- Running test case: SiteIsolation.Timeline.CPUCaptureStartPaths.AutoCaptureReload
+PASS: The reload started an auto-capture.
+PASS: Should find the frame target of the cross-origin iframe after the reload.
+PASS: The CPU timeline should have samples of the main process.
+PASS: The CPU timeline should have samples of the cross-origin iframe's process.
+PASS: The frontend should start CPUProfiler on the leader of the iframe's process.
+PASS: The frontend should not start CPUProfiler on the page target, which auto-captures on its own.
+PASS: The page target should report once that CPUProfiler started.
+PASS: The leader of the iframe's process should report once that CPUProfiler started.
+PASS: Capturing stopped.
+

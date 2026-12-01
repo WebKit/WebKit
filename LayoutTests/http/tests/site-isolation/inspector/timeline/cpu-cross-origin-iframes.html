@@ -1,0 +1,238 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<meta charset="utf-8">
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="../cpu-profiler/resources/cpu-profiler-test-utilities.js"></script>
+<script src="resources/frame-timeline-test-utilities.js"></script>
+<script src="resources/cpu-timeline-test-utilities.js"></script>
+<script>
+let addedIFrames = [];
+
+function addCrossOriginIFrame(number)
+{
+    let iframe = document.createElement("iframe");
+    iframe.src = "http://localhost:8000/site-isolation/inspector/timeline/resources/timeline-frame.html?cpu-cross-origin-iframes-added-" + number;
+    document.body.appendChild(iframe);
+    addedIFrames.push(iframe);
+}
+
+function removeLastAddedIFrame()
+{
+    addedIFrames.pop().remove();
+}
+
+function removeIFrame(id)
+{
+    document.getElementById(id).remove();
+}
+
+function test()
+{
+    CPUProfilerTest.forwardEvents = true;
+
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Timeline.CPUCrossOriginIframes");
+
+    let mainProcessKey;
+    let iframeProcessKey;
+    let busyFrameTarget;
+    let plainFrameTarget;
+    let busyWorkerTarget;
+    let addedIFrameCount = 0;
+
+    function iframeIdForTarget(target) {
+        return target === busyFrameTarget ? "busy" : "plain";
+    }
+
+    async function awaitLeaderChange(predicate) {
+        let {data} = await CPUTimelineTest.awaitEventMatching(WI.targetManager, WI.TargetManager.Event.ProcessLeaderChanged, (event) => predicate(event.data));
+        return data;
+    }
+
+    // The election runs in a microtask after a commit, and can beat the wait for its event.
+    async function awaitProcessLeader(target) {
+        while (WI.targetManager.processLeaderForTarget(target) !== target)
+            await WI.targetManager.awaitEvent(WI.TargetManager.Event.ProcessLeaderChanged);
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.CPUCrossOriginIframes.RecordsEveryProcess",
+        description: "The CPU timeline should combine the main process and the process of the cross-origin iframes, and count each process once.",
+        async test() {
+            busyFrameTarget = await CPUTimelineTest.waitForCommittedFrameTargetForURLContaining("cpu-worker-frame.html?cpu-cross-origin-iframes-busy");
+            plainFrameTarget = await CPUTimelineTest.waitForCommittedFrameTargetForURLContaining("timeline-frame.html?cpu-cross-origin-iframes-plain");
+            InspectorTest.expectThat(busyFrameTarget && plainFrameTarget, "Should find the frame targets of the cross-origin iframes.");
+            if (!busyFrameTarget || !plainFrameTarget)
+                throw new Error("Missing a frame target.");
+
+            InspectorTest.expectNotEqual(busyFrameTarget.processIdentifier, WI.mainTarget.processIdentifier, "The cross-origin iframes should be in another process than the page.");
+            InspectorTest.expectEqual(plainFrameTarget.processIdentifier, busyFrameTarget.processIdentifier, "The two cross-origin iframes of one site should share a process.");
+
+            busyWorkerTarget = await CPUProfilerTest.awaitWorkerTarget(busyFrameTarget);
+            InspectorTest.pass("Found the worker target of the busy cross-origin iframe.");
+
+            mainProcessKey = WI.TargetManager.processKeyForTarget(WI.mainTarget);
+            iframeProcessKey = WI.TargetManager.processKeyForTarget(busyFrameTarget);
+
+            CPUTimelineTest.ensureCPUInstrument();
+            CPUProfilerTest.clearEvents();
+            await FrameTimelineTest.startCapturing([]);
+            InspectorTest.pass("Capturing is active.");
+
+            let timeline = CPUTimelineTest.cpuTimeline();
+            let record = await CPUTimelineTest.awaitCPURecord((record) => CPUTimelineTest.processKeysOfRecord(record).size === 2 && record.threads.some((thread) => thread.targetId === busyWorkerTarget.identifier));
+            InspectorTest.expectNotNull(record, "Should add a CPU record that combines two processes and has the thread of the cross-origin iframe's worker.");
+            InspectorTest.expectEqual(CPUTimelineTest.processKeysOfRecord(timeline.records[0]).size, 2, "The first record of a capture should combine both processes.");
+
+            let iframeLeader = WI.targetManager.processLeaderForTarget(busyFrameTarget);
+            let reporters = new Set(CPUProfilerTest.events(null, "trackingUpdate").map((event) => event.target));
+            InspectorTest.expectThat(reporters.size === 2 && reporters.has(WI.mainTarget) && reporters.has(iframeLeader), "Only the leader of each process should send CPUProfiler updates.");
+
+            let processRecords = timeline.processRecords;
+            InspectorTest.expectShallowEqual(Array.from(processRecords.keys()).sort(), [mainProcessKey, iframeProcessKey].sort(), "The CPU timeline should have samples of the two processes.");
+            // A sample whose timestamp is not newer than the previous one is dropped, so parity is not guaranteed.
+            InspectorTest.expectLessThanOrEqual(processRecords.get(mainProcessKey).length, CPUProfilerTest.events(WI.mainTarget, "trackingUpdate").length, "A sample of the main process should never be kept twice.");
+            InspectorTest.expectLessThanOrEqual(processRecords.get(iframeProcessKey).length, CPUProfilerTest.events(iframeLeader, "trackingUpdate").length, "A sample of the cross-origin iframes' process should never be kept twice.");
+
+            if (record) {
+                let workerThread = record.threads.find((thread) => thread.targetId === busyWorkerTarget.identifier);
+                InspectorTest.expectEqual(workerThread.processKey, iframeProcessKey, "The worker thread should belong to the cross-origin iframes' process.");
+            }
+
+            let nonLeader = iframeLeader === busyFrameTarget ? plainFrameTarget : busyFrameTarget;
+            let lateTimestamp = processRecords.get(iframeProcessKey).lastValue.timestamp + 0.1;
+            WI.timelineManager.cpuProfilerTrackingUpdated(nonLeader, {timestamp: lateTimestamp, usage: 99, threads: []});
+            InspectorTest.expectFalse(processRecords.get(iframeProcessKey).some((sample) => sample.timestamp === lateTimestamp), "A sample from a frame target that does not lead its process should be dropped.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.CPUCrossOriginIframes.LeaderRemoved",
+        description: "When the iframe whose frame target leads its process is removed, the other frame target of the process should take over. When the last one is removed, the process should stop counting.",
+        async test() {
+            let timeline = CPUTimelineTest.cpuTimeline();
+            let leader = WI.targetManager.processLeaderForTarget(busyFrameTarget);
+            let otherFrameTarget = leader === busyFrameTarget ? plainFrameTarget : busyFrameTarget;
+
+            let leaderChangedPromise = awaitLeaderChange((data) => data.previousLeader === leader);
+            await InspectorTest.evaluateInPage(`removeIFrame("${iframeIdForTarget(leader)}")`);
+            let leaderChanged = await leaderChangedPromise;
+            InspectorTest.expectEqual(leaderChanged.leader, otherFrameTarget, "The other cross-origin iframe's frame target should lead the process.");
+
+            let sampleCount = timeline.processRecords.get(iframeProcessKey).length;
+            // The first sample of the new leader can take a moment under load.
+            await Promise.race([
+                CPUProfilerTest.awaitEvent(otherFrameTarget, "trackingUpdate"),
+                CPUTimelineTest.awaitMoreCPURecords(10),
+            ]);
+            InspectorTest.expectEqual(CPUProfilerTest.events(otherFrameTarget, "trackingStart").length, 1, "The frontend should start CPUProfiler on the new leader.");
+            InspectorTest.expectGreaterThan(timeline.processRecords.get(iframeProcessKey).length, sampleCount, "Samples of the new leader should be kept for the process.");
+
+            let lastLeaderChangedPromise = awaitLeaderChange((data) => data.previousLeader === otherFrameTarget);
+            await InspectorTest.evaluateInPage(`removeIFrame("${iframeIdForTarget(otherFrameTarget)}")`);
+            let lastLeaderChanged = await lastLeaderChangedPromise;
+            InspectorTest.expectNull(lastLeaderChanged.leader, "The process should have no leader once its last iframe is removed.");
+
+            // The process has no reporting target anymore, so the next sample of the main process adds a record at once.
+            let sampleCountAfterRemoval = timeline.processRecords.get(iframeProcessKey).length;
+            await CPUTimelineTest.awaitMoreCPURecords(2);
+            InspectorTest.expectEqual(timeline.processRecords.get(iframeProcessKey).length, sampleCountAfterRemoval, "The process should get no more samples.");
+
+            await FrameTimelineTest.stopCapturing();
+            InspectorTest.pass("Capturing stopped.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.CPUCrossOriginIframes.FrameAddedDuringCapture",
+        description: "An iframe added during a capture should be started for CPUProfiler only after it commits, once it leads its process.",
+        async test() {
+            let starts = [];
+            let originalWillStartTrackingForTarget = WI.timelineManager.willStartTrackingForTarget;
+            WI.timelineManager.willStartTrackingForTarget = function(target, domain) {
+                if (domain === "CPUProfiler")
+                    starts.push({target, isProvisional: target.isProvisional});
+                return originalWillStartTrackingForTarget.call(this, target, domain);
+            };
+
+            await FrameTimelineTest.startCapturing([]);
+            InspectorTest.pass("Capturing is active.");
+
+            let addedURLSubstring = "cpu-cross-origin-iframes-added-" + (++addedIFrameCount);
+            await InspectorTest.evaluateInPage(`addCrossOriginIFrame(${addedIFrameCount})`);
+            let addedTarget = await CPUTimelineTest.waitForCommittedFrameTargetForURLContaining(addedURLSubstring);
+            InspectorTest.expectNotNull(addedTarget, "The added iframe should commit a frame target.");
+            if (!addedTarget)
+                throw new Error("The added iframe did not commit a frame target.");
+
+            await awaitProcessLeader(addedTarget);
+            InspectorTest.pass("The added iframe leads its process.");
+
+            // The leader is expected from the start, so its first sample is kept.
+            await CPUProfilerTest.awaitEvent(addedTarget, "trackingUpdate");
+            InspectorTest.expectThat(starts.every((start) => !start.isProvisional), "A provisional frame target should never be started for CPUProfiler.");
+            InspectorTest.expectEqual(CPUProfilerTest.events(addedTarget, "trackingStart").length, 1, "The added frame target should be started once it leads its process.");
+            InspectorTest.expectThat(CPUTimelineTest.cpuTimeline().processRecords.has(WI.TargetManager.processKeyForTarget(addedTarget)), "The CPU timeline should have samples of the added iframe's process.");
+
+            await FrameTimelineTest.stopCapturing();
+            InspectorTest.pass("Capturing stopped.");
+
+            WI.timelineManager.willStartTrackingForTarget = originalWillStartTrackingForTarget;
+
+            // Leave no frame of the added iframe's process, so the next case elects a new leader for an added iframe.
+            let removedPromise = CPUTimelineTest.awaitEventMatching(WI.targetManager, WI.TargetManager.Event.TargetRemoved, (event) => event.data.target === addedTarget);
+            await InspectorTest.evaluateInPage(`removeLastAddedIFrame()`);
+            await removedPromise;
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.CPUCrossOriginIframes.StopWhileStarting",
+        description: "Capturing should finish stopping when it stops before an added iframe's frame target reports that CPUProfiler started.",
+        async test() {
+            await FrameTimelineTest.startCapturing([]);
+            InspectorTest.pass("Capturing is active.");
+
+            let unhandledRejections = [];
+            let handleUnhandledRejection = (event) => unhandledRejections.push(event.reason);
+            window.addEventListener("unhandledrejection", handleUnhandledRejection);
+
+            let inactivePromise = null;
+            // Added after the listener of `WI.timelineManager`, so this runs after it has started the new leader.
+            let processLeaderChangedListener = WI.targetManager.addEventListener(WI.TargetManager.Event.ProcessLeaderChanged, (event) => {
+                if (!event.data.leader || event.data.leader === WI.mainTarget)
+                    return;
+
+                inactivePromise = FrameTimelineTest.awaitCapturingState(WI.TimelineManager.CapturingState.Inactive);
+                WI.timelineManager.stopCapturing();
+            });
+
+            let addedURLSubstring = "cpu-cross-origin-iframes-added-" + (++addedIFrameCount);
+            await InspectorTest.evaluateInPage(`addCrossOriginIFrame(${addedIFrameCount})`);
+            let addedTarget = await CPUTimelineTest.waitForCommittedFrameTargetForURLContaining(addedURLSubstring);
+            InspectorTest.expectNotNull(addedTarget, "The added iframe should commit a frame target.");
+            if (!addedTarget)
+                throw new Error("The added iframe did not commit a frame target.");
+
+            await awaitProcessLeader(addedTarget);
+            InspectorTest.expectThat(inactivePromise, "Capturing should stop when the added iframe leads its process.");
+            await inactivePromise;
+            InspectorTest.pass("Capturing stopped.");
+
+            InspectorTest.expectEqual(CPUProfilerTest.events(addedTarget, "trackingStart").length, 1, "The added frame target should report once that CPUProfiler started.");
+            InspectorTest.expectEqual(CPUProfilerTest.events(addedTarget, "trackingComplete").length, 1, "The added frame target should report once that CPUProfiler stopped.");
+            InspectorTest.expectEqual(unhandledRejections.length, 0, "There should be no unhandled promise rejections.");
+
+            WI.targetManager.removeEventListener(WI.TargetManager.Event.ProcessLeaderChanged, processLeaderChangedListener);
+            window.removeEventListener("unhandledrejection", handleUnhandledRejection);
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Tests that under Site Isolation, the CPU timeline includes the process of cross-origin iframes, counts each process once, and keeps recording and stops when the iframe that reports for a process is removed or added.</p>
+<iframe id="busy" src="http://localhost:8000/site-isolation/inspector/timeline/resources/cpu-worker-frame.html?cpu-cross-origin-iframes-busy"></iframe>
+<iframe id="plain" src="http://localhost:8000/site-isolation/inspector/timeline/resources/timeline-frame.html?cpu-cross-origin-iframes-plain"></iframe>
+</body>

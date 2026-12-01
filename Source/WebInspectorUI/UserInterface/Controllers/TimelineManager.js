@@ -736,6 +736,11 @@ WI.TimelineManager = class TimelineManager extends WI.Object
         if (!this.isCapturing())
             return;
 
+        // A previous leader can still deliver a sample. A process can have no leader until the next election.
+        let leader = WI.targetManager.processLeaderForTarget(target);
+        if (leader && leader !== target)
+            return;
+
         this._addProcessRecord(target, new WI.CPUTimelineRecord(event));
     }
 
@@ -1871,9 +1876,13 @@ WI.TimelineManager = class TimelineManager extends WI.Object
             return;
 
         // A page target that replaces the main target leads its process once it commits, which is after the previous
-        // main target was removed. Instruments that only track the main target start it then, not when it is created,
-        // so that the two never report at the same time.
+        // main target was removed. Instruments that track process leaders start it then, not when it is created, so
+        // that the two never report at the same time.
         this._activeRecording.startInstrumentationForProcessLeader(leader);
+
+        // Wait for the new leader as for the previous one, so that its process does not drop out for a sample.
+        if (this.isTrackingDomainForTarget(leader, "CPUProfiler"))
+            this._activeRecording.timelineForRecordType(WI.TimelineRecord.Type.CPU).setReportingTarget(leader);
     }
 
     _handleDOMNodeDidFireEvent(event)

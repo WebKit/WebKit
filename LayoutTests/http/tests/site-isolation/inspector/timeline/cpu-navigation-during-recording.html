@@ -1,0 +1,154 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<meta charset="utf-8">
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="../cpu-profiler/resources/cpu-profiler-test-utilities.js"></script>
+<script src="resources/frame-timeline-test-utilities.js"></script>
+<script src="resources/cpu-timeline-test-utilities.js"></script>
+<script>
+function navigateIFrameToPageOrigin()
+{
+    document.getElementById("cross-origin").src = location.protocol + "//" + location.host + "/site-isolation/inspector/timeline/resources/timeline-frame.html?cpu-navigation-during-recording-same";
+}
+
+function navigateIFrameToCrossOrigin()
+{
+    document.getElementById("cross-origin").src = (location.hostname === "127.0.0.1" ? "http://localhost:8000" : "http://127.0.0.1:8000") + "/site-isolation/inspector/timeline/resources/cpu-worker-frame.html?cpu-navigation-during-recording-again";
+}
+
+function navigatePageCrossOrigin()
+{
+    location.hostname = location.hostname === "127.0.0.1" ? "localhost" : "127.0.0.1";
+}
+
+function test()
+{
+    CPUProfilerTest.forwardEvents = true;
+
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Timeline.CPUNavigationDuringRecording");
+
+    async function startCapturing() {
+        await FrameTimelineTest.startCapturing([]);
+        InspectorTest.pass("Capturing is active.");
+    }
+
+    async function stopCapturing() {
+        await FrameTimelineTest.stopCapturing();
+        InspectorTest.pass("Capturing stopped.");
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.CPUNavigationDuringRecording.Setup",
+        description: "Find the frame target of the cross-origin iframe.",
+        async test() {
+            let frameTarget = await CPUTimelineTest.waitForCommittedFrameTargetForURLContaining("cpu-worker-frame.html?cpu-navigation-during-recording");
+            InspectorTest.expectNotNull(frameTarget, "Should find the frame target of the cross-origin iframe.");
+            if (!frameTarget)
+                throw new Error("Missing the cross-origin iframe target.");
+            InspectorTest.expectNotEqual(frameTarget.processIdentifier, WI.mainTarget.processIdentifier, "The cross-origin iframe should be in another process.");
+
+            CPUTimelineTest.ensureCPUInstrument();
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.CPUNavigationDuringRecording.FrameNavigatesIntoMainProcess",
+        description: "When the cross-origin iframe navigates to the page's origin during a capture, its process should stop counting, the frame should not be started in the main process, and capturing should stop.",
+        async test() {
+            let starts = [];
+            let originalWillStartTrackingForTarget = WI.timelineManager.willStartTrackingForTarget;
+            WI.timelineManager.willStartTrackingForTarget = function(target, domain) {
+                if (domain === "CPUProfiler")
+                    starts.push({target, isProvisional: target.isProvisional});
+                return originalWillStartTrackingForTarget.call(this, target, domain);
+            };
+
+            await startCapturing();
+
+            let frameTarget = await CPUTimelineTest.waitForCommittedFrameTargetForURLContaining("cpu-worker-frame.html?cpu-navigation-during-recording");
+            let iframeProcessKey = WI.TargetManager.processKeyForTarget(frameTarget);
+            let iframeLeader = WI.targetManager.processLeaderForTarget(frameTarget);
+
+            let record = await CPUTimelineTest.awaitCPURecord((record) => CPUTimelineTest.processKeysOfRecord(record).has(iframeProcessKey));
+            InspectorTest.expectNotNull(record, "The CPU timeline should combine the iframe's process before the navigation.");
+
+            let leaderlessPromise = CPUTimelineTest.awaitEventMatching(WI.targetManager, WI.TargetManager.Event.ProcessLeaderChanged, (event) => event.data.previousLeader === iframeLeader && !event.data.leader);
+            await InspectorTest.evaluateInPage(`navigateIFrameToPageOrigin()`);
+            await leaderlessPromise;
+            InspectorTest.pass("The iframe's process has no leader after the navigation.");
+
+            let newFrameTarget = await CPUTimelineTest.waitForCommittedFrameTargetForURLContaining("timeline-frame.html?cpu-navigation-during-recording-same");
+            InspectorTest.expectNotNull(newFrameTarget, "Should find the frame target created by the navigation.");
+            InspectorTest.expectEqual(newFrameTarget.processIdentifier, WI.mainTarget.processIdentifier, "The navigated frame should be in the main process.");
+            InspectorTest.expectEqual(WI.targetManager.processLeaderForTarget(newFrameTarget), WI.mainTarget, "The page target should lead the main process.");
+
+            let sampleCount = CPUTimelineTest.cpuTimeline().processRecords.get(iframeProcessKey).length;
+            await CPUTimelineTest.awaitMoreCPURecords(3);
+            InspectorTest.expectThat(starts.every((start) => !start.isProvisional), "A provisional frame target should never be started for CPUProfiler.");
+            InspectorTest.expectFalse(starts.some((start) => start.target === newFrameTarget), "A frame of the main process should not be started, the page target reports for it.");
+            InspectorTest.expectEqual(CPUTimelineTest.cpuTimeline().processRecords.get(iframeProcessKey).length, sampleCount, "The iframe's old process should get no more samples.");
+
+            await stopCapturing();
+
+            WI.timelineManager.willStartTrackingForTarget = originalWillStartTrackingForTarget;
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.CPUNavigationDuringRecording.PageSwapWithCrossOriginIframe",
+        description: "When the page swaps process during a capture, the CPU timeline should include the new main process and the new cross-origin iframe's process.",
+        async test() {
+            await startCapturing();
+
+            // The previous case navigated the iframe to the page's origin. Navigate it back.
+            await InspectorTest.evaluateInPage(`navigateIFrameToCrossOrigin()`);
+            let oldPageTarget = WI.mainTarget;
+            let oldFrameTarget = await CPUTimelineTest.waitForCommittedFrameTargetForURLContaining("cpu-worker-frame.html?cpu-navigation-during-recording");
+            InspectorTest.expectNotNull(oldFrameTarget, "Should find the frame target of the cross-origin iframe.");
+            if (!oldFrameTarget)
+                throw new Error("Missing the cross-origin iframe target.");
+
+            CPUProfilerTest.clearEvents();
+
+            let navigationPromise = Promise.all([
+                CPUTimelineTest.awaitEventMatching(WI.targetManager, WI.TargetManager.Event.TargetAdded, (event) => event.data.target instanceof WI.PageTarget).then((event) => event.data.target),
+                CPUTimelineTest.awaitEventMatching(WI.targetManager, WI.TargetManager.Event.TargetRemoved, (event) => event.data.target === oldPageTarget),
+                InspectorTest.awaitEvent(FrontendTestHarness.Event.TestPageDidLoad),
+            ]);
+
+            // Don't wait for the reply, since the target that would send it is being replaced.
+            oldPageTarget.RuntimeAgent.evaluate("navigatePageCrossOrigin()");
+            let [newPageTarget] = await navigationPromise;
+            InspectorTest.expectEqual(WI.mainTarget, newPageTarget, "The page target created by the navigation should be the main target.");
+
+            let newFrameTarget = await CPUTimelineTest.waitForCommittedFrameTargetForURLContaining("cpu-worker-frame.html?cpu-navigation-during-recording", {excluding: oldFrameTarget});
+            InspectorTest.expectNotNull(newFrameTarget, "Should find the frame target of the cross-origin iframe created by the navigation.");
+            if (!newFrameTarget)
+                throw new Error("The navigation did not create a new cross-origin iframe target.");
+            InspectorTest.expectNotEqual(newFrameTarget.processIdentifier, newPageTarget.processIdentifier, "The new cross-origin iframe should be in another process.");
+
+            let newMainProcessKey = WI.TargetManager.processKeyForTarget(newPageTarget);
+            let newIframeProcessKey = WI.TargetManager.processKeyForTarget(newFrameTarget);
+
+            await CPUTimelineTest.awaitMoreCPURecords(5);
+            InspectorTest.expectThat(CPUTimelineTest.cpuTimeline().records.some((record) => CPUTimelineTest.processKeysOfRecord(record).has(newIframeProcessKey)), "The CPU timeline should combine the new iframe's process.");
+            InspectorTest.expectThat(CPUTimelineTest.cpuTimeline().processRecords.has(newMainProcessKey), "The CPU timeline should have samples of the new main process.");
+            InspectorTest.expectEqual(CPUProfilerTest.events(newPageTarget, "trackingStart").length, 1, "The new page target should report once that CPUProfiler started.");
+            InspectorTest.expectEqual(CPUProfilerTest.events(newFrameTarget, "trackingStart").length, 1, "The new iframe's frame target should report once that CPUProfiler started.");
+
+            await stopCapturing();
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Tests that under Site Isolation, the CPU timeline keeps recording the right processes when an iframe navigates across origins or the page swaps process during a capture.</p>
+<iframe id="cross-origin"></iframe>
+<script>
+// The iframe is always cross-origin to the page, on either host.
+document.getElementById("cross-origin").src = (location.hostname === "127.0.0.1" ? "http://localhost:8000" : "http://127.0.0.1:8000") + "/site-isolation/inspector/timeline/resources/cpu-worker-frame.html?cpu-navigation-during-recording";
+</script>
+</body>

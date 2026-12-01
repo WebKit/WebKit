@@ -125,6 +125,9 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
     {
         // A process delivers its samples late while its main thread is busy, and none while it is stuck. Wait for them
         // while the target that reports for the process leads it, but not more than two samples behind the clock.
+        // FIXME: <https://webkit.org/b/333705> A sample that arrives after its record was added is dropped. A process
+        // that reports more than a second late loses its first sample, and one whose main thread is busy for more than
+        // a second loses its late samples.
         const maximumDelay = 2 * WI.CPUTimelineRecord.samplingRatePerSecond;
 
         let liveProcessKeys = new Set(processLeaders.map(WI.TargetManager.processKeyForTarget));
