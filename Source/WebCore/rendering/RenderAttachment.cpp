@@ -34,6 +34,7 @@
 #include "FrameSelection.h"
 #include "HTMLAttachmentElement.h"
 #include "NaturalDimensions.h"
+#include "PaintDispatcher.h"
 #include "RenderBoxInlines.h"
 #include "RenderChildIterator.h"
 #include "RenderObjectInlines.h"
@@ -158,7 +159,7 @@ bool RenderAttachment::paintWideLayoutAttachmentOnly(const PaintInfo& paintInfo,
             shadowPaintInfo.updateSubtreePaintRootForChildren(this);
             for (PaintPhase phase : { PaintPhase::BlockBackground, PaintPhase::ChildBlockBackgrounds, PaintPhase::Float, PaintPhase::Foreground, PaintPhase::Outline }) {
                 shadowPaintInfo.phase = phase;
-                wideLayoutShadowRenderer->paint(shadowPaintInfo, offset);
+                Paint::paint(*wideLayoutShadowRenderer, shadowPaintInfo, offset);
             }
         }
 

@@ -22,6 +22,8 @@
 #include "config.h"
 #include "LegacyRenderSVGForeignObject.h"
 
+#include "BlockHitTester.h"
+#include "BlockPainter.h"
 #include "GraphicsContext.h"
 #include "HitTestResult.h"
 #include "LayoutRepainter.h"
@@ -82,22 +84,22 @@ void LegacyRenderSVGForeignObject::paint(PaintInfo& paintInfo, const LayoutPoint
 
     LayoutPoint childPoint;
     if (paintInfo.phase == PaintPhase::Selection) {
-        RenderBlock::paint(childPaintInfo, childPoint);
+        Paint::BlockPainter::paint(*this, childPaintInfo, childPoint);
         return;
     }
 
     // Paint all phases of FO elements atomically, as though the FO element established its
     // own stacking context.
     childPaintInfo.phase = PaintPhase::BlockBackground;
-    RenderBlock::paint(childPaintInfo, childPoint);
+    Paint::BlockPainter::paint(*this, childPaintInfo, childPoint);
     childPaintInfo.phase = PaintPhase::ChildBlockBackgrounds;
-    RenderBlock::paint(childPaintInfo, childPoint);
+    Paint::BlockPainter::paint(*this, childPaintInfo, childPoint);
     childPaintInfo.phase = PaintPhase::Float;
-    RenderBlock::paint(childPaintInfo, childPoint);
+    Paint::BlockPainter::paint(*this, childPaintInfo, childPoint);
     childPaintInfo.phase = PaintPhase::Foreground;
-    RenderBlock::paint(childPaintInfo, childPoint);
+    Paint::BlockPainter::paint(*this, childPaintInfo, childPoint);
     childPaintInfo.phase = PaintPhase::Outline;
-    RenderBlock::paint(childPaintInfo, childPoint);
+    Paint::BlockPainter::paint(*this, childPaintInfo, childPoint);
 }
 
 const AffineTransform& LegacyRenderSVGForeignObject::localToParentTransform() const
@@ -182,9 +184,9 @@ bool LegacyRenderSVGForeignObject::nodeAtFloatPoint(const HitTestRequest& reques
 
     // FOs establish a stacking context, so we need to hit-test all layers.
     HitTestLocation hitTestLocation(flooredLayoutPoint(localPoint));
-    return RenderBlock::nodeAtPoint(request, result, hitTestLocation, LayoutPoint(), HitTestAction::Foreground)
-        || RenderBlock::nodeAtPoint(request, result, hitTestLocation, LayoutPoint(), HitTestAction::Float)
-        || RenderBlock::nodeAtPoint(request, result, hitTestLocation, LayoutPoint(), HitTestAction::ChildBlockBackgrounds);
+    return Paint::BlockHitTester::hitTest(*this, request, result, hitTestLocation, LayoutPoint(), HitTestAction::Foreground)
+        || Paint::BlockHitTester::hitTest(*this, request, result, hitTestLocation, LayoutPoint(), HitTestAction::Float)
+        || Paint::BlockHitTester::hitTest(*this, request, result, hitTestLocation, LayoutPoint(), HitTestAction::ChildBlockBackgrounds);
 }
 
 LayoutSize LegacyRenderSVGForeignObject::offsetFromContainer(const RenderElement& container, const LayoutPoint&, bool*) const

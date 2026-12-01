@@ -84,7 +84,6 @@ public:
 
     ASCIILiteral renderName() const override;
     bool canHaveChildren() const override { return isInlineBox(); }
-    void paint(PaintInfo&, const LayoutPoint&) override { ASSERT_NOT_REACHED(); }
 
     LayoutSize relativePositionOffset() const;
 

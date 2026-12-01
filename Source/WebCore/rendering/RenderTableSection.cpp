@@ -988,11 +988,6 @@ std::optional<LayoutUnit> RenderTableSection::baselineFromCellContentEdges(ItemP
     return result;
 }
 
-void RenderTableSection::paint(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
-{
-    Paint::TablePainter::paint(*this, paintInfo, paintOffset);
-}
-
 LayoutRect RenderTableSection::logicalRectForWritingModeAndDirection(const LayoutRect& rect) const
 {
     LayoutRect tableAlignedRect(rect);
@@ -1307,10 +1302,6 @@ void RenderTableSection::splitColumn(unsigned pos, unsigned first)
 }
 
 // Hit Testing
-bool RenderTableSection::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
-{
-    return Paint::TableHitTester::hitTest(*this, request, result, locationInContainer, accumulatedOffset, action);
-}
 
 void RenderTableSection::clearCachedCollapsedBorders()
 {

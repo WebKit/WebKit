@@ -31,6 +31,7 @@
 #include "config.h"
 #include "RenderListBox.h"
 
+#include "BlockHitTester.h"
 #include <wtf/Borrow.h>
 #include "CSSFontSelector.h"
 #include "DocumentInlines.h"
@@ -985,7 +986,7 @@ void RenderListBox::setLogicalScrollTop(int newLogicalScrollTop)
 
 bool RenderListBox::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
 {
-    if (!RenderBlockFlow::nodeAtPoint(request, result, locationInContainer, accumulatedOffset, hitTestAction))
+    if (!Paint::BlockHitTester::hitTest(*this, request, result, locationInContainer, accumulatedOffset, hitTestAction))
         return false;
     Ref element = selectElement();
     const auto& listItems = element->listItems();

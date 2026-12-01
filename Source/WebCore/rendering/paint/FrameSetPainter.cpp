@@ -27,6 +27,7 @@
 
 #include "GraphicsContext.h"
 #include "HTMLFrameSetElement.h"
+#include "PaintDispatcher.h"
 #include "PaintInfo.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
@@ -59,7 +60,7 @@ void FrameSetPainter::paint(RenderFrameSet& frameSet, PaintInfo& paintInfo, cons
     for (size_t r = 0; r < rows; r++) {
         LayoutUnit xPos;
         for (size_t c = 0; c < cols; c++) {
-            downcast<RenderElement>(*child).paint(paintInfo, adjustedPaintOffset);
+            Paint::paint(downcast<RenderElement>(*child), paintInfo, adjustedPaintOffset);
             xPos += frameSet.m_cols.m_sizes[c];
             if (borderThickness && frameSet.m_cols.m_allowBorder[c + 1]) {
                 paintColumnBorder(frameSet, paintInfo, snappedIntRect(LayoutRect(adjustedPaintOffset.x() + xPos, adjustedPaintOffset.y() + yPos, borderThickness, frameSet.borderBoxHeight())));

@@ -29,6 +29,7 @@
 
 #if ENABLE(MATHML)
 
+#include "BlockPainter.h"
 #include "GraphicsContext.h"
 #include "MathMLNames.h"
 #include "PaintInfo.h"
@@ -220,7 +221,7 @@ static void drawLine(PaintInfo& info, const LayoutUnit& xStart, const LayoutUnit
 
 void RenderMathMLMenclose::paint(PaintInfo& info, const LayoutPoint& paintOffset)
 {
-    RenderMathMLRow::paint(info, paintOffset);
+    Paint::BlockPainter::paint(*this, info, paintOffset);
 
     if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || usedStyle().visibility() != UsedVisibility::Visible)
         return;

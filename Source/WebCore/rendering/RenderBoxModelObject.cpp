@@ -46,6 +46,7 @@
 #include "LayoutIntegrationLineLayout.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
+#include "PaintDispatcher.h"
 #include "Path.h"
 #include "PositionedLayoutConstraints.h"
 #include "RenderBlock.h"
@@ -796,7 +797,7 @@ void RenderBoxModelObject::paintMaskForTextFillBox(GraphicsContext& context, con
 
     auto* renderBox = dynamicDowncast<RenderBox>(*this);
     auto localOffset = renderBox ? renderBox->locationOffset() : LayoutSize();
-    paint(maskInfo, scrolledPaintRect.location() - localOffset);
+    Paint::paint(*this, maskInfo, scrolledPaintRect.location() - localOffset);
 }
 
 LayoutSize RenderBoxModelObject::calculateImageIntrinsicDimensions(const Style::Image& image, const ImageSizingContext& sizing, ScaleByUsedZoom scaleByUsedZoom) const

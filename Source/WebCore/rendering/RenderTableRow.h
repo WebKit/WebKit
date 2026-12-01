@@ -66,8 +66,6 @@ public:
     NODELETE const BorderValue& borderAdjoiningStartCell(const RenderTableCell&) const LIFETIME_BOUND;
     NODELETE const BorderValue& borderAdjoiningEndCell(const RenderTableCell&) const LIFETIME_BOUND;
 
-    bool nodeAtPoint(const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction) override;
-
     RenderTableSection* section() const { return downcast<RenderTableSection>(parent()); }
 
     void didInsertTableCell(RenderTableCell& child, RenderObject* beforeChild);
@@ -90,7 +88,6 @@ private:
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidths() const override { return { }; }
 
     bool requiresLayer() const final;
-    void paint(PaintInfo&, const LayoutPoint&) override;
     void imageChanged(const Style::Image&, const IntRect* = nullptr) override;
     void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
 

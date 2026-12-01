@@ -101,6 +101,7 @@
 #include "OverlapTestRequestClient.h"
 #include "Page.h"
 #include "PaintClipPathScope.h"
+#include "PaintDispatcher.h"
 #include "PaintTransformScope.h"
 #include "PlatformMouseEvent.h"
 #include "PositionedLayoutConstraints.h"
@@ -4476,7 +4477,7 @@ void RenderLayer::paintContentForRenderer(PaintInfo& paintInfo, const LayoutPoin
         return;
     }
 
-    renderer().paint(paintInfo, paintOffset);
+    Paint::paint(renderer(), paintInfo, paintOffset);
 }
 
 void RenderLayer::paintBackgroundForFragments(const LayerFragments& layerFragments, GraphicsContext& context, GraphicsContext& contextForTransparencyLayer,
@@ -4699,7 +4700,7 @@ void RenderLayer::collectAXCustomColorBackdropsForFragments(PaintPhase phase, co
         paintInfo.regionContext = localPaintingInfo.regionContext;
         paintInfo.regionContext->pushClip(enclosingIntRect(fragment.dirtyBackgroundRect().rect()));
 
-        renderer().paint(paintInfo, paintOffsetForRenderer(fragment, localPaintingInfo));
+        Paint::paint(renderer(), paintInfo, paintOffsetForRenderer(fragment, localPaintingInfo));
         paintInfo.regionContext->popClip();
     }
 }

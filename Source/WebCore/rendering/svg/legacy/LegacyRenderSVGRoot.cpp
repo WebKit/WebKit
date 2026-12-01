@@ -33,6 +33,7 @@
 #include "LocalFrame.h"
 #include "NaturalDimensions.h"
 #include "Page.h"
+#include "PaintDispatcher.h"
 #include "RenderBoxInlines.h"
 #include "RenderChildIterator.h"
 #include "RenderElementStyleInlines.h"
@@ -355,7 +356,7 @@ void LegacyRenderSVGRoot::paintReplaced(PaintInfo& paintInfo, const LayoutPoint&
         if (continueRendering) {
             childPaintInfo.updateSubtreePaintRootForChildren(this);
             for (CheckedRef child : childrenOfType<RenderElement>(*this))
-                child->paint(childPaintInfo, location());
+                Paint::paint(child.get(), childPaintInfo, location());
         }
     }
 

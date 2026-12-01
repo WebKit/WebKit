@@ -67,11 +67,6 @@ NODELETE HTMLFrameSetElement& RenderFrameSet::frameSetElement() const
     return downcast<HTMLFrameSetElement>(nodeForNonAnonymous());
 }
 
-void RenderFrameSet::paint(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
-{
-    Paint::FrameSetPainter::paint(*this, paintInfo, paintOffset);
-}
-
 void RenderFrameSet::GridAxis::resize(int size)
 {
     m_sizes.resize(size);

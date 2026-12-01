@@ -86,7 +86,6 @@ private:
     void imageChanged(const Style::Image&, const IntRect* = nullptr) override;
 
     void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
-    void paint(PaintInfo&, const LayoutPoint&) override { }
 
     NODELETE RenderTable* table() const;
 

@@ -89,8 +89,6 @@ public:
 
     void layout() override;
 
-    void paint(PaintInfo&, const LayoutPoint&) override;
-
     bool isHiddenEmptyCell() const;
 
     LayoutUnit cellBaselinePosition() const;

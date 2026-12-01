@@ -42,6 +42,7 @@
 #include "Logging.h"
 #include "MaskPainter.h"
 #include "Page.h"
+#include "PaintDispatcher.h"
 #include "PaintInfo.h"
 #include "PaintInfoInlines.h"
 #include "PaintOrderIterator.h"
@@ -448,7 +449,7 @@ void BlockPainter::paintChild(RenderBlock& block, PaintInfo& paintInfo, const La
         } else if (paintType == PaintBlockType::StackingContainer)
             child.paintAsInlineBlock(paintInfoForChild, childPoint);
         else
-            child.paint(paintInfoForChild, childPoint);
+            Paint::paint(child, paintInfoForChild, childPoint);
     }
 }
 
@@ -746,26 +747,26 @@ void BlockPainter::paintFloat(PaintInfo& paintInfo, RenderBox& floatBox, const L
     clipBlockEndIfNeeded();
 
     if (preservePhase) {
-        floatBox.paint(paintInfo, floatBoxLocation);
+        Paint::paint(floatBox, paintInfo, floatBoxLocation);
         return;
     }
     // "Paint a stacking context given |root| and |canvas|, treating |root| as if it created a new stacking context" (css-position-4, paint a stacking container).
     auto paintInfoForFloat = PaintInfo { paintInfo };
 
     paintInfoForFloat.phase = PaintPhase::BlockBackground;
-    floatBox.paint(paintInfoForFloat, floatBoxLocation);
+    Paint::paint(floatBox, paintInfoForFloat, floatBoxLocation);
 
     paintInfoForFloat.phase = PaintPhase::ChildBlockBackgrounds;
-    floatBox.paint(paintInfoForFloat, floatBoxLocation);
+    Paint::paint(floatBox, paintInfoForFloat, floatBoxLocation);
 
     paintInfoForFloat.phase = PaintPhase::Float;
-    floatBox.paint(paintInfoForFloat, floatBoxLocation);
+    Paint::paint(floatBox, paintInfoForFloat, floatBoxLocation);
 
     paintInfoForFloat.phase = PaintPhase::Foreground;
-    floatBox.paint(paintInfoForFloat, floatBoxLocation);
+    Paint::paint(floatBox, paintInfoForFloat, floatBoxLocation);
 
     paintInfoForFloat.phase = PaintPhase::Outline;
-    floatBox.paint(paintInfoForFloat, floatBoxLocation);
+    Paint::paint(floatBox, paintInfoForFloat, floatBoxLocation);
 }
 
 void BlockPainter::paintInlineChildren(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& scrolledOffset)

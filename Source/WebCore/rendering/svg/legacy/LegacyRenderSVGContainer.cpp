@@ -29,6 +29,7 @@
 #include "HitTestResult.h"
 #include "LayoutRepainter.h"
 #include "LocalFrameView.h"
+#include "PaintDispatcher.h"
 #include "RenderElementInlines.h"
 #include "RenderIterator.h"
 #include "RenderObjectInlines.h"
@@ -160,7 +161,7 @@ void LegacyRenderSVGContainer::paint(PaintInfo& paintInfo, const LayoutPoint&)
         if (continueRendering) {
             childPaintInfo.updateSubtreePaintRootForChildren(this);
             for (CheckedRef child : childrenOfType<RenderElement>(*this))
-                child->paint(childPaintInfo, IntPoint());
+                Paint::paint(child.get(), childPaintInfo, IntPoint());
         }
 
         if (paintInfo.phase == PaintPhase::EventRegion && childPaintInfo.eventRegionContext())

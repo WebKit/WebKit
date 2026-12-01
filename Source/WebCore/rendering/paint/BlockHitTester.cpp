@@ -30,6 +30,7 @@
 #include "HitTestResult.h"
 #include "LayoutIntegrationLineLayout.h"
 #include "LocalFrameViewInlines.h"
+#include "PaintDispatcher.h"
 #include "PaintOrderIterator.h"
 #include "RenderBlockFlow.h"
 #include "RenderBoxInlines.h"
@@ -186,7 +187,7 @@ bool BlockHitTester::hitTestInlineChildren(RenderBlock& block, const HitTestRequ
             if (child->hasSelfPaintingLayer())
                 continue;
             auto childPoint = block.blockStartRelativeToPhysicalForChild(child, scrolledOffset);
-            if (child->isFloating() ? hitTestFloat(block, child, request, result, location, childPoint) : child->nodeAtPoint(request, result, location, childPoint, action))
+            if (child->isFloating() ? hitTestFloat(block, child, request, result, location, childPoint) : Paint::hitTest(child.get(), request, result, location, childPoint, action))
                 return true;
         }
         return false;
@@ -206,7 +207,7 @@ bool BlockHitTester::hitTestChild(RenderBlock& block, RenderBox& child, const Hi
         // Only a RenderBlockFlow places floats.
         return action == HitTestAction::Float && is<RenderBlockFlow>(block) && hitTestFloat(block, child, request, result, location, childPoint);
     }
-    return child.nodeAtPoint(request, result, location, childPoint, actionForChildren(action));
+    return Paint::hitTest(child, request, result, location, childPoint, actionForChildren(action));
 }
 
 bool BlockHitTester::hitTestFloat(RenderBlock& block, RenderBox& floatBox, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& floatBoxLocation)
@@ -237,7 +238,7 @@ bool BlockHitTester::hitTestExcludedChildrenInBorder(RenderBlock& block, const H
     if (!legend || !legend->isExcludedFromNormalLayout() || legend->hasSelfPaintingLayer())
         return false;
 
-    return legend->nodeAtPoint(request, result, location, block.blockStartRelativeToPhysicalForChild(*legend, adjustedLocation), actionForChildren(action));
+    return Paint::hitTest(*legend, request, result, location, block.blockStartRelativeToPhysicalForChild(*legend, adjustedLocation), actionForChildren(action));
 }
 
 // A fieldset's legend is not a grid or flex item. It paints beneath them, so it is hit tested after them.
@@ -270,7 +271,7 @@ bool BlockHitTester::hitTestOutsideListMarker(RenderBlock& block, HitTestAction 
     if (!marker || marker->hasSelfPaintingLayer())
         return false;
     CheckedRef<RenderBox> markerBox = *marker;
-    return markerBox->nodeAtPoint(m_request, m_result, m_location, listItem->blockStartRelativeToPhysicalForChild(*marker, adjustedLocation), action);
+    return Paint::hitTest(markerBox.get(), m_request, m_result, m_location, listItem->blockStartRelativeToPhysicalForChild(*marker, adjustedLocation), action);
 }
 
 bool BlockHitTester::hitTestSubtree()

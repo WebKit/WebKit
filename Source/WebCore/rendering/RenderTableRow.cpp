@@ -209,16 +209,6 @@ auto RenderTableRow::rectsForRepaintingAfterLayout(const RenderLayerModelObject*
     return rects;
 }
 
-bool RenderTableRow::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
-{
-    return Paint::TableHitTester::hitTest(*this, request, result, locationInContainer, accumulatedOffset, action);
-}
-
-void RenderTableRow::paint(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
-{
-    Paint::TablePainter::paint(*this, paintInfo, paintOffset);
-}
-
 void RenderTableRow::imageChanged(const Style::Image&, const IntRect*)
 {
     // FIXME: Examine cells and repaint only the rect the image paints in.

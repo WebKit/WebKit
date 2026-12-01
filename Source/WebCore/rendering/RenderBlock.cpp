@@ -1117,11 +1117,6 @@ GapRects RenderBlock::selectionGapRectsForRepaint(const RenderLayerModelObject* 
     return selectionGaps(*this, offsetFromRepaintContainer, IntSize(), lastTop, lastLeft, lastRight, cache);
 }
 
-void RenderBlock::paint(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
-{
-    Paint::BlockPainter::paint(*this, paintInfo, paintOffset);
-}
-
 void RenderBlock::paintObject(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     Paint::BlockPainter::paintObject(*this, paintInfo, paintOffset);
@@ -1642,11 +1637,6 @@ Node* RenderBlock::nodeForHitTest() const
     }
 
     return element();
-}
-
-bool RenderBlock::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
-{
-    return Paint::BlockHitTester::hitTest(*this, request, result, locationInContainer, accumulatedOffset, hitTestAction);
 }
 
 static inline bool isEditingBoundary(RenderElement* ancestor, RenderBox& child)

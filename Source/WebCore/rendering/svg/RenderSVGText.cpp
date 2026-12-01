@@ -28,6 +28,8 @@
 #include "RenderSVGText.h"
 
 #include "AXObjectCache.h"
+#include "BlockHitTester.h"
+#include "BlockPainter.h"
 #include "FloatQuad.h"
 #include "Font.h"
 #include "FontCascadeInlines.h"
@@ -306,7 +308,7 @@ bool RenderSVGText::nodeAtFloatPoint(const HitTestRequest& request, HitTestResul
                 return false;
 
             HitTestLocation hitTestLocation(LayoutPoint(flooredIntPoint(localPoint)));
-            return RenderBlock::nodeAtPoint(request, result, hitTestLocation, LayoutPoint(), hitTestAction);
+            return Paint::BlockHitTester::hitTest(*this, request, result, hitTestLocation, LayoutPoint(), hitTestAction);
         }
     }
 
@@ -316,7 +318,7 @@ bool RenderSVGText::nodeAtFloatPoint(const HitTestRequest& request, HitTestResul
 bool RenderSVGText::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
 {
     if (!document().settings().layerBasedSVGEngineEnabled())
-        return RenderSVGBlock::nodeAtPoint(request, result, locationInContainer, accumulatedOffset, hitTestAction);
+        return Paint::BlockHitTester::hitTest(*this, request, result, locationInContainer, accumulatedOffset, hitTestAction);
 
     auto adjustedLocation = accumulatedOffset + location();
 
@@ -347,7 +349,7 @@ bool RenderSVGText::nodeAtPoint(const HitTestRequest& request, HitTestResult& re
             if (!pointInSVGClippingArea(localLocation.point()))
                 return false;
 
-            if (RenderBlock::nodeAtPoint(request, result, localLocation, accumulatedOffset + coordinateSystemOriginTranslation, hitTestAction))
+            if (Paint::BlockHitTester::hitTest(*this, request, result, localLocation, accumulatedOffset + coordinateSystemOriginTranslation, hitTestAction))
                 return true;
 
             if (hitRules.canHitBoundingBox && objectBoundingBox().contains(localLocation.point())) {
@@ -487,7 +489,7 @@ void RenderSVGText::paint(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 
         if (paintInfo.phase == PaintPhase::Outline || paintInfo.phase == PaintPhase::SelfOutline) {
             paintInfo.context().resetClip();
-            RenderBlock::paint(paintInfo, paintOffset);
+            Paint::BlockPainter::paint(*this, paintInfo, paintOffset);
             return;
         }
 
@@ -496,7 +498,7 @@ void RenderSVGText::paint(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
         auto coordinateSystemOriginTranslation = adjustedPaintOffset - nominalSVGLayoutLocation();
         paintInfo.context().translate(coordinateSystemOriginTranslation.width(), coordinateSystemOriginTranslation.height());
 
-        RenderBlock::paint(paintInfo, paintOffset);
+        Paint::BlockPainter::paint(*this, paintInfo, paintOffset);
         return;
     }
 
@@ -520,12 +522,12 @@ void RenderSVGText::paint(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
     PaintInfo blockInfo(paintInfo);
     GraphicsContextStateSaver stateSaver(blockInfo.context());
     blockInfo.applyTransform(localToParentTransform());
-    RenderBlock::paint(blockInfo, LayoutPoint());
+    Paint::BlockPainter::paint(*this, blockInfo, LayoutPoint());
 
     // Paint the outlines, if any
     if (paintInfo.phase == PaintPhase::Foreground) {
         blockInfo.phase = PaintPhase::SelfOutline;
-        RenderBlock::paint(blockInfo, LayoutPoint());
+        Paint::BlockPainter::paint(*this, blockInfo, LayoutPoint());
     }
 }
 

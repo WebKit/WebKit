@@ -33,6 +33,7 @@
 #include "LocalFrame.h"
 #include "NaturalDimensions.h"
 #include "Page.h"
+#include "PaintDispatcher.h"
 #include "RenderBoxInlines.h"
 #include "RenderChildIterator.h"
 #include "RenderElementInlines.h"
@@ -451,7 +452,7 @@ void RenderSVGRoot::paintContents(PaintInfo& paintInfo, const LayoutPoint& paint
     paintInfoForChild.updateSubtreePaintRootForChildren(this);
     for (CheckedRef child : childrenOfType<RenderElement>(*this)) {
         if (!child->hasSelfPaintingLayer())
-            child->paint(paintInfoForChild, paintOffset);
+            Paint::paint(child.get(), paintInfoForChild, paintOffset);
     }
 }
 

@@ -845,11 +845,6 @@ void RenderTable::addOverflowFromInFlowChildren(OptionSet<ComputeOverflowOptions
         addOverflowFromContainedBox(*section);
 }
 
-void RenderTable::paint(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
-{
-    Paint::TablePainter::paint(*this, paintInfo, paintOffset);
-}
-
 void RenderTable::paintObject(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     Paint::TablePainter::paintObject(*this, paintInfo, paintOffset);
@@ -1654,11 +1649,6 @@ LayoutRect RenderTable::overflowClipRect(const LayoutPoint& location, OverlayScr
     }
 
     return rect;
-}
-
-bool RenderTable::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
-{
-    return Paint::TableHitTester::hitTest(*this, request, result, locationInContainer, accumulatedOffset, action);
 }
 
 void RenderTable::markForPaginationRelayoutIfNeeded()

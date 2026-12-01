@@ -22,8 +22,8 @@
 
 #include "config.h"
 #include "RenderSVGForeignObject.h"
-#include "RenderObjectNode.h"
 
+#include "BlockPainter.h"
 #include "GraphicsContext.h"
 #include "HitTestResult.h"
 #include "LayoutRepainter.h"
@@ -31,6 +31,7 @@
 #include "RenderBoxModelObjectInlines.h"
 #include "RenderLayer.h"
 #include "RenderObject.h"
+#include "RenderObjectNode.h"
 #include "RenderSVGBlockInlines.h"
 #include "RenderView.h"
 #include "SVGElementTypeHelpers.h"
@@ -80,7 +81,7 @@ void RenderSVGForeignObject::paint(PaintInfo& paintInfo, const LayoutPoint& pain
 
     GraphicsContextStateSaver stateSaver(paintInfo.context());
     paintInfo.context().translate(adjustedPaintOffset.x(), adjustedPaintOffset.y());
-    RenderSVGBlock::paint(paintInfo, paintOffset);
+    Paint::BlockPainter::paint(*this, paintInfo, paintOffset);
 }
 
 void RenderSVGForeignObject::updateLogicalWidth()

@@ -35,6 +35,7 @@
 #include "HitTestResult.h"
 #include "LocalFrameInlines.h"
 #include "LocalFrameView.h"
+#include "PaintDispatcher.h"
 #include "PluginViewBase.h"
 #include "RenderBoxInlines.h"
 #include "RenderChildIterator.h"
@@ -97,7 +98,7 @@ bool ReplacedHitTester::hitTestCanvas(RenderHTMLCanvas& canvas, const HitTestReq
         ASSERT(canvas.canHaveChildren());
 
         for (CheckedRef child : childrenOfType<RenderElement>(*innerRenderer)) {
-            if (child->nodeAtPoint(request, result, locationInContainer, accumulatedOffset, hitTestAction))
+            if (Paint::hitTest(child.get(), request, result, locationInContainer, accumulatedOffset, hitTestAction))
                 return true;
         }
     }

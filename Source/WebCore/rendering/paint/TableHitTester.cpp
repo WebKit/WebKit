@@ -30,6 +30,7 @@
 #include "HitTestLocation.h"
 #include "HitTestRequest.h"
 #include "HitTestResult.h"
+#include "PaintDispatcher.h"
 #include "RenderBoxInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderTable.h"
@@ -52,7 +53,7 @@ bool TableHitTester::hitTest(RenderTable& table, const HitTestRequest& request, 
             CheckedPtr box = dynamicDowncast<RenderBox>(*child);
             if (box && !box->hasSelfPaintingLayer() && (box->isRenderTableSection() || box->isRenderTableCaption())) {
                 LayoutPoint childPoint = table.blockStartRelativeToPhysicalForChild(*box, adjustedLocation);
-                if (box->nodeAtPoint(request, result, locationInContainer, childPoint, action)) {
+                if (Paint::hitTest(*box, request, result, locationInContainer, childPoint, action)) {
                     table.updateHitTestResult(result, toLayoutPoint(locationInContainer.point() - childPoint));
                     return true;
                 }
@@ -92,7 +93,7 @@ bool TableHitTester::hitTest(RenderTableSection& section, const HitTestRequest& 
             // then we can remove this check.
             if (!row->hasSelfPaintingLayer()) {
                 auto rowOffset = section.blockStartRelativeToPhysicalForChild(*row, adjustedLocation);
-                if (row->nodeAtPoint(request, result, locationInContainer, rowOffset, action))
+                if (Paint::hitTest(*row, request, result, locationInContainer, rowOffset, action))
                     return true;
             }
         }
@@ -123,7 +124,7 @@ bool TableHitTester::hitTest(RenderTableSection& section, const HitTestRequest& 
                 CheckedRef row = downcast<RenderTableRow>(*cell->parent());
                 auto rowPoint = section.blockStartRelativeToPhysicalForChild(row, adjustedLocation) + row->location();
                 auto cellPoint = row->blockStartRelativeToPhysicalForChild(*cell, rowPoint);
-                if (static_cast<RenderObject*>(cell.get())->nodeAtPoint(request, result, locationInContainer, cellPoint, action)) {
+                if (Paint::hitTest(*cell, request, result, locationInContainer, cellPoint, action)) {
                     section.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(cellPoint));
                     return true;
                 }
@@ -153,7 +154,7 @@ bool TableHitTester::hitTest(RenderTableRow& row, const HitTestRequest& request,
         // then we can remove this check.
         if (!cell->hasSelfPaintingLayer()) {
             auto cellPoint = row.blockStartRelativeToPhysicalForChild(*cell, adjustedOffset);
-            if (cell->nodeAtPoint(request, result, locationInContainer, cellPoint, action)) {
+            if (Paint::hitTest(*cell, request, result, locationInContainer, cellPoint, action)) {
                 row.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(cellPoint));
                 return true;
             }

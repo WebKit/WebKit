@@ -37,6 +37,7 @@
 #include "LocalFrameView.h"
 #include "LocalFrameViewInlines.h"
 #include "NativeImage.h"
+#include "PaintDispatcher.h"
 #include "PathOperation.h"
 #include "RenderElementInlines.h"
 #include "RenderLayer.h"
@@ -258,7 +259,7 @@ void SVGRenderingContext::renderSubtreeToContext(GraphicsContext& context, Rende
     contentTransformation = subtreeContentTransformation * contentTransformation;
 
     ASSERT(!item.needsLayout());
-    item.paint(info, { });
+    Paint::paint(item, info, { });
 
     contentTransformation = savedContentTransformation;
 }

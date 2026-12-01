@@ -36,6 +36,7 @@
 #include "Document.h"
 #include "GraphicsContext.h"
 #include "MaskPainter.h"
+#include "PaintDispatcher.h"
 #include "PaintInfo.h"
 #include "PaintInfoInlines.h"
 #include "RenderBoxInlines.h"
@@ -141,7 +142,7 @@ void TablePainter::paintObject(RenderTable& table, PaintInfo& paintInfo, const L
     for (CheckedRef box : childrenOfType<RenderBox>(table)) {
         if (!box->hasSelfPaintingLayer() && (box->isRenderTableSection() || box->isRenderTableCaption())) {
             LayoutPoint childPoint = table.blockStartRelativeToPhysicalForChild(box, paintOffset);
-            box->paint(info, childPoint);
+            Paint::paint(box.get(), info, childPoint);
         }
     }
 
@@ -253,7 +254,7 @@ void TablePainter::paintCell(RenderTableSection& section, RenderTableCell& cell,
             paintBackgroundsBehindCell(cell, paintInfo, cellPoint, row, rowBackgroundPaintOffset);
     }
     if ((!cell.hasSelfPaintingLayer() && !row->hasSelfPaintingLayer()))
-        cell.paint(paintInfo, cellPoint);
+        Paint::paint(cell, paintInfo, cellPoint);
 }
 
 NODELETE static BoxSide physicalBorderForDirection(const WritingMode writingMode, CollapsedBorderSide side)
@@ -695,7 +696,7 @@ void TablePainter::paint(RenderTableRow& row, PaintInfo& paintInfo, const Layout
         if (paintInfo.phase == PaintPhase::BlockBackground || paintInfo.phase == PaintPhase::ChildBlockBackground)
             paintBackgroundsBehindCell(*cell, paintInfo, adjustedPaintOffset, row, paintOffset);
         if (!cell->hasSelfPaintingLayer())
-            cell->paint(paintInfo, adjustedPaintOffset);
+            Paint::paint(*cell, paintInfo, adjustedPaintOffset);
     }
 
     // When the row has a self-painting layer (position: relative), collapsed

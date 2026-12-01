@@ -31,6 +31,7 @@
 
 #if ENABLE(MATHML)
 
+#include "BlockPainter.h"
 #include "FontCascadeInlines.h"
 #include "GraphicsContext.h"
 #include "MathMLFractionElement.h"
@@ -294,7 +295,7 @@ void RenderMathMLFraction::layoutBlock(RelayoutChildren relayoutChildren, Layout
 
 void RenderMathMLFraction::paint(PaintInfo& info, const LayoutPoint& paintOffset)
 {
-    RenderMathMLRow::paint(info, paintOffset);
+    Paint::BlockPainter::paint(*this, info, paintOffset);
     LayoutUnit thickness = lineThickness();
     if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || usedStyle().visibility() != UsedVisibility::Visible || !isValid() || !thickness)
         return;

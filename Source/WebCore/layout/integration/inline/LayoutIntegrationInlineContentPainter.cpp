@@ -34,6 +34,7 @@
 #include "InlineIteratorLineBoxInlines.h"
 #include "LineSelection.h"
 #include "OutlinePainter.h"
+#include "PaintDispatcher.h"
 #include "PaintInfo.h"
 #include "PaintInfoInlines.h"
 #include "RenderBox.h"
@@ -153,7 +154,7 @@ void InlineContentPainter::paintDisplayBox(const InlineDisplay::Box& box)
             if (box.isBlockLevelBox()) {
                 // Blocks-in-inline.
                 auto paintInfoForChild = Paint::BlockPainter::paintInfoForBlockChildren(m_root, m_paintInfo);
-                paintRenderer->paint(paintInfoForChild, childPaintOffset);
+                Paint::paint(paintRenderer.get(), paintInfoForChild, childPaintOffset);
             } else
                 paintRenderer->paintAsInlineBlock(m_paintInfo, childPaintOffset);
         }

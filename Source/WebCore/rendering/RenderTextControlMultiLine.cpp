@@ -21,6 +21,7 @@
 #include "config.h"
 #include "RenderTextControlMultiLine.h"
 
+#include "BlockHitTester.h"
 #include "HTMLNames.h"
 #include "HTMLTextAreaElement.h"
 #include "HitTestResult.h"
@@ -53,7 +54,7 @@ HTMLTextAreaElement& RenderTextControlMultiLine::textAreaElement() const
 
 bool RenderTextControlMultiLine::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
 {
-    if (!RenderTextControl::nodeAtPoint(request, result, locationInContainer, accumulatedOffset, hitTestAction))
+    if (!Paint::BlockHitTester::hitTest(*this, request, result, locationInContainer, accumulatedOffset, hitTestAction))
         return false;
 
     const LayoutPoint adjustedPoint(accumulatedOffset + location());

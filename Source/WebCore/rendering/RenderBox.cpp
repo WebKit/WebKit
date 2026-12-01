@@ -63,6 +63,7 @@
 #include "LocalFrame.h"
 #include "LocalFrameViewInlines.h"
 #include "Page.h"
+#include "PaintDispatcher.h"
 #include "PaintInfo.h"
 #include "PositionedLayoutConstraints.h"
 #include "RenderBlockFlowInlines.h"
@@ -1886,11 +1887,12 @@ bool RenderBox::hitTestBorderRadius(const HitTestLocation& hitTestLocation, cons
 
 bool RenderBox::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
 {
+    ASSERT(!is<RenderBlock>(*this));
     LayoutPoint adjustedLocation = accumulatedOffset + location();
 
     // Check kids first.
     for (CheckedPtr child = lastChild(); child; child = child->previousSibling()) {
-        if (!child->hasLayer() && child->nodeAtPoint(request, result, locationInContainer, adjustedLocation, action)) {
+        if (!child->hasLayer() && Paint::hitTest(*child, request, result, locationInContainer, adjustedLocation, action)) {
             updateHitTestResult(result, locationInContainer.point() - toLayoutSize(adjustedLocation));
             return true;
         }

@@ -32,6 +32,7 @@
 
 #if ENABLE(MATHML)
 
+#include "BlockPainter.h"
 #include "FontCache.h"
 #include "FontCascadeInlines.h"
 #include "GraphicsContext.h"
@@ -305,7 +306,7 @@ std::optional<LayoutUnit> RenderMathMLRoot::firstLineBaseline() const
 
 void RenderMathMLRoot::paint(PaintInfo& info, const LayoutPoint& paintOffset)
 {
-    RenderMathMLRow::paint(info, paintOffset);
+    Paint::BlockPainter::paint(*this, info, paintOffset);
 
     if (info.context().paintingDisabled() || usedStyle().visibility() != UsedVisibility::Visible || !isValid())
         return;

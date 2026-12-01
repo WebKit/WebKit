@@ -29,6 +29,7 @@
 #include "HitTestRequest.h"
 #include "HitTestResult.h"
 #include "LayoutRepainter.h"
+#include "PaintDispatcher.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderIterator.h"
@@ -193,13 +194,13 @@ void RenderSVGContainer::paint(PaintInfo& paintInfo, const LayoutPoint& paintOff
         if (child->hasSelfPaintingLayer())
             continue;
 
-        child->paint(childPaintInfo, adjustedPaintOffset);
+        Paint::paint(child.get(), childPaintInfo, adjustedPaintOffset);
 
         if (paintInfo.phase == PaintPhase::Foreground && child->hasOutline()) {
             // Paint each child's outline immediately so later DOM siblings paint on top of it.
             PaintInfo outlinePaintInfo(childPaintInfo);
             outlinePaintInfo.phase = PaintPhase::Outline;
-            child->paint(outlinePaintInfo, adjustedPaintOffset);
+            Paint::paint(child.get(), outlinePaintInfo, adjustedPaintOffset);
         }
     }
 }
@@ -236,7 +237,7 @@ bool RenderSVGContainer::nodeAtPoint(const HitTestRequest& request, HitTestResul
     for (CheckedPtr child = lastChild(); child; child = child->previousSibling()) {
         if (child->hasLayer() || (hasLayer() && child->isTransformed()))
             continue;
-        if (child->nodeAtPoint(request, result, locationInContainer, adjustedLocation, hitTestAction)) {
+        if (Paint::hitTest(*child, request, result, locationInContainer, adjustedLocation, hitTestAction)) {
             updateHitTestResult(result, locationInContainer.point() - toLayoutSize(adjustedLocation));
             if (result.addNodeToListBasedTestResult(protect(child->node()).get(), request, locationInContainer, visualOverflowRect) == HitTestProgress::Stop)
                 return true;
