@@ -1364,20 +1364,34 @@ void Document::invalidateAccessKeyCacheSlowCase()
     m_accessKeyCache = std::nullopt;
 }
 
-inline auto QuerySelectorResults::find(const String& selector) -> Entry*
-{
-    auto index = entries.findIf([&](auto& entry) {
-        return entry.selector == selector;
-    });
-    return index == notFound ? nullptr : &entries[index];
-}
+struct QuerySelectorResults {
+    WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(QuerySelectorResults);
+public:
+    static constexpr unsigned maxSize = 8;
 
-inline void QuerySelectorResults::add(Entry&& entry)
-{
-    if (entries.size() >= maxSize)
-        entries.removeAt(weakRandomNumber<uint32_t>() % entries.size());
-    entries.append(WTF::move(entry));
-}
+    struct Entry {
+        String selector;
+        Variant<Ref<NodeList>, RefPtr<Element>> result;
+        AtomString classNameToMatch;
+    };
+
+    Entry* find(const String& selector)
+    {
+        auto index = entries.findIf([&](auto& entry) {
+            return entry.selector == selector;
+        });
+        return index == notFound ? nullptr : &entries[index];
+    }
+
+    void add(Entry&& entry)
+    {
+        if (entries.size() >= maxSize)
+            entries.removeAt(weakRandomNumber<uint32_t>() % entries.size());
+        entries.append(WTF::move(entry));
+    }
+
+    Vector<Entry, maxSize> entries;
+};
 
 QuerySelectorResults* Document::querySelectorResults(ContainerNode& context)
 {

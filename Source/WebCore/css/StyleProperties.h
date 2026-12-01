@@ -163,7 +163,7 @@ private:
     StringBuilder asTextInternal(const CSS::SerializationContext&) const;
     String serializeLonghandValue(const CSS::SerializationContext&, CSSPropertyID) const;
     String serializeShorthandValue(const CSS::SerializationContext&, CSSPropertyID) const;
-} SWIFT_SHARED_REFERENCE(refStyleProperties, derefStyleProperties) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
+};
 
 String serializeLonghandValue(const CSS::SerializationContext&, CSSPropertyID, const CSSValue&);
 inline String serializeLonghandValue(const CSS::SerializationContext&, CSSPropertyID, const CSSValue*);
@@ -172,9 +172,3 @@ inline CSSValueID longhandValueID(CSSPropertyID, const CSSValue&);
 inline std::optional<CSSValueID> longhandValueID(CSSPropertyID, const CSSValue*);
 
 } // namespace WebCore
-
-// Swift retains and releases StyleProperties through these, not through RefCounted's annotation, because only
-// StyleProperties::deref() deletes the right subclass. They're defined in StyleProperties.cpp, which can see
-// StyleProperties::deref().
-SWIFT_UNSAFE WEBCORE_EXPORT void refStyleProperties(WebCore::StyleProperties*);
-SWIFT_UNSAFE WEBCORE_EXPORT void derefStyleProperties(WebCore::StyleProperties*);

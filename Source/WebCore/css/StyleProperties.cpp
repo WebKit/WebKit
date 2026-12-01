@@ -435,13 +435,3 @@ String StyleProperties::PropertyReference::cssText(const CSS::SerializationConte
 }
 
 } // namespace WebCore
-
-void refStyleProperties(WebCore::StyleProperties* properties)
-{
-    properties->ref();
-}
-
-void derefStyleProperties(WebCore::StyleProperties* properties)
-{
-    properties->deref();
-}

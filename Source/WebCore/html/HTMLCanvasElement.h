@@ -92,10 +92,7 @@ public:
     std::optional<CanvasElementSnapshot> canvasDrawableSnapshot(Element&) const;
     ExceptionOr<Ref<CanvasElementImage>> captureElementImage(Element&) const;
 
-    // FIXME: Remove the #if once WebKit no longer builds Swift with Swift 6.3.
-#if !defined(__swift__) || __swift__ >= 60400
     ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, std::optional<UpdateElementGeometryOptions>);
-#endif
     ExceptionOr<void> clearElementGeometry(const CanvasElementImageSource&);
     ExceptionOr<Ref<DOMMatrix>> getElementTransform(const Element&);
 

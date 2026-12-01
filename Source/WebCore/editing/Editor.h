@@ -217,8 +217,8 @@ public:
 
     NODELETE Document& document() const;
 
-    SWIFT_UNSAFE NODELETE WEBCORE_EXPORT void ref() const;
-    SWIFT_UNSAFE WEBCORE_EXPORT void deref() const;
+    NODELETE WEBCORE_EXPORT void ref() const;
+    WEBCORE_EXPORT void deref() const;
 
     void handleKeyboardEvent(KeyboardEvent&);
     void handleInputMethodKeydown(KeyboardEvent&);
@@ -799,7 +799,7 @@ private:
     HashSet<Ref<HTMLImageElement>> m_imageElementsToLoadBeforeRevealingSelection;
 
     std::unique_ptr<CachedMatchFinder> m_matchFinder;
-} SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
+};
 
 inline void Editor::setStartNewKillRingSequence(bool flag)
 {

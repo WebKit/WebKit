@@ -599,8 +599,8 @@ public:
     // https://dom.spec.whatwg.org/#eventtarget-activation-behavior
     virtual bool hasActivationBehavior() const;
 
-    SWIFT_UNSAFE ALWAYS_INLINE void ref() const;
-    SWIFT_UNSAFE ALWAYS_INLINE void deref() const;
+    ALWAYS_INLINE void ref() const;
+    ALWAYS_INLINE void deref() const;
     ALWAYS_INLINE bool hasOneRef() const;
     ALWAYS_INLINE unsigned refCount() const;
     void applyRefDuringDestructionCheck() const;
@@ -869,7 +869,7 @@ private:
     CheckedPtr<Node> m_next;
     CheckedPtr<RenderObject> m_renderer;
     CompactUniquePtrTuple<NodeRareData, uint16_t> m_rareDataWithBitfields;
-} SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
+};
 
 NODELETE bool connectedInSameTreeScope(const Node*, const Node*);
 

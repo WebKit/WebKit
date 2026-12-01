@@ -24,42 +24,15 @@
 #include <wtf/HashMap.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
-#include <wtf/WeakHashSet.h>
-#include <wtf/WeakPtr.h>
 #include <wtf/text/AtomStringHash.h>
 
 namespace WebCore {
 
 class HTMLInputElement;
-class WeakPtrImplWithEventTargetData;
-
-class RadioButtonGroup {
-    WTF_MAKE_TZONE_ALLOCATED(RadioButtonGroup);
-public:
-    NODELETE bool isEmpty() const;
-    NODELETE bool isRequired() const { return m_requiredCount; }
-    NODELETE RefPtr<HTMLInputElement> checkedButton() const; // NOLINT(readability/checked_getter)
-    void add(HTMLInputElement&);
-    void updateCheckedState(HTMLInputElement&);
-    void requiredStateChanged(HTMLInputElement&);
-    void remove(HTMLInputElement&);
-    NODELETE bool contains(HTMLInputElement&) const;
-    Vector<Ref<HTMLInputElement>> members() const;
-
-private:
-    void setNeedsStyleRecalcForAllButtons();
-    void updateValidityForAllButtons();
-    NODELETE bool isValid() const;
-    void setCheckedButton(HTMLInputElement*);
-
-    WeakHashSet<HTMLInputElement, WeakPtrImplWithEventTargetData> m_members;
-    WeakPtr<HTMLInputElement, WeakPtrImplWithEventTargetData> m_checkedButton;
-    size_t m_requiredCount { 0 };
-};
+class RadioButtonGroup;
 
 class RadioButtonGroups {
     WTF_MAKE_TZONE_ALLOCATED(RadioButtonGroups);
-    WTF_MAKE_NONCOPYABLE(RadioButtonGroups);
 public:
     RadioButtonGroups();
     ~RadioButtonGroups();
