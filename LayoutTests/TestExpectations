@@ -2729,7 +2729,7 @@ imported/w3c/web-platform-tests/tools [ Skip ]
 webkit.org/b/187003 imported/w3c/web-platform-tests/infrastructure/wpt-metadata/ [ Skip ]
 
 # WPT infrastructure tests failing.
-webkit.org/b/187093 [ Debug ] imported/w3c/web-platform-tests/infrastructure/assumptions/html-elements.html [ Skip ]
+webkit.org/b/187093 [ Debug ] imported/w3c/web-platform-tests/infrastructure/assumptions/html-elements.html [ Crash ]
 
 # WPT testdriver: WebDriver BiDi is not implemented in testdriver-vendor.js.
 imported/w3c/web-platform-tests/infrastructure/testdriver/bidi [ Skip ]
