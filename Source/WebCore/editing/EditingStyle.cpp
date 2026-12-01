@@ -75,6 +75,7 @@
 #include "StyledElement.h"
 #include "VisibleUnits.h"
 #include <array>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
 
@@ -1638,7 +1639,7 @@ void EditingStyle::removeEquivalentProperties(T& style)
             alreadyHandled.add(longhandID);
         }
     }
-    mutableStyle->removeProperties(propertiesToRemove.span());
+    mutableStyle->removeProperties(borrow(propertiesToRemove)->span());
 }
 
 void EditingStyle::forceDisplayInline()

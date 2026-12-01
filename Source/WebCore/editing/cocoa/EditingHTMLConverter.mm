@@ -71,6 +71,7 @@
 #import "VisibleSelection.h"
 #import "WebContentReader.h"
 #import <pal/spi/cocoa/NSAttributedStringSPI.h>
+#import <wtf/Borrow.h>
 #import <wtf/TZoneMallocInlines.h>
 
 #if ENABLE(MULTI_REPRESENTATION_HEIC)
@@ -274,7 +275,7 @@ static RefPtr<Element> enclosingElement(const Node& node, ElementCache<RefPtr<El
         ancestors.append(ancestor);
     }
 
-    for (auto& ancestor : ancestors)
+    for (auto& ancestor : borrow(ancestors))
         cache.add(ancestor.get(), result);
 
     return result;

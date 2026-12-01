@@ -152,6 +152,7 @@
 #include "markup.h"
 #include <pal/FileSizeFormatter.h>
 #include <pal/text/KillRing.h>
+#include <wtf/Borrow.h>
 #include <wtf/Scope.h>
 #include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -3430,6 +3431,7 @@ void Editor::markAndReplaceFor(const SpellCheckRequest& request, const Vector<Te
     int offsetDueToReplacement = 0;
     Vector<CharacterRange> previousGrammarRanges;
 
+    Borrow borrowedResults = results;
     for (unsigned i = 0; i < results.size(); i++) {
         auto spellingRangeEndOffset = paragraph.checkingEnd() + offsetDueToReplacement;
         if (!results[i].type.hasExactlyOneBitSet()) {
@@ -3471,7 +3473,7 @@ void Editor::markAndReplaceFor(const SpellCheckRequest& request, const Vector<Te
             addMarker(misspellingRange, DocumentMarkerType::Spelling, replacement);
         } else if (shouldMarkGrammar && resultType == TextCheckingType::Grammar && paragraph.checkingRangeCovers({ resultLocation, resultLength })) {
             ASSERT(resultLength > 0);
-            for (auto& detail : results[i].details) {
+            for (auto& detail : borrow(borrowedResults[i].details)) {
                 ASSERT(detail.range.length > 0);
                 if (paragraph.checkingRangeCovers({ resultLocation + detail.range.location, detail.range.length })) {
                     auto badGrammarRange = paragraph.subrange({ resultLocation + detail.range.location, detail.range.length });
@@ -3501,7 +3503,7 @@ void Editor::markAndReplaceFor(const SpellCheckRequest& request, const Vector<Te
                 continue;
 
             String replacedString = plainText(rangeToReplace);
-            bool existingMarkersPermitReplacement = m_alternativeTextController->processMarkersOnTextToBeReplacedByResult(results[i], rangeToReplace, replacedString);
+            bool existingMarkersPermitReplacement = m_alternativeTextController->processMarkersOnTextToBeReplacedByResult(borrowedResults[i], rangeToReplace, replacedString);
 #if ENABLE(POST_EDITING_GRAMMAR_CHECKING)
             if (!existingMarkersPermitReplacement && shouldCheckForCorrection && resultType == TextCheckingType::Correction)
                 existingMarkersPermitReplacement = results[i].details.size() > 0;
@@ -4277,7 +4279,7 @@ unsigned Editor::countMatchesForText(const String& searchText, const std::option
         matches->appendVector(allMatches);
 
     if (markMatches) {
-        for (const auto& match : allMatches)
+        for (const auto& match : borrow(allMatches))
             addMarker(match, DocumentMarkerType::TextMatch);
     }
 
@@ -4301,7 +4303,7 @@ unsigned Editor::markAllMatchesForText(const String& searchText, FindOptions opt
 
     if (CheckedPtr markers = document->markersIfExists())
         markers->removeMarkers(DocumentMarkerType::TextMatch);
-    for (const auto& match : allMatches)
+    for (const auto& match : borrow(allMatches))
         addMarker(match, DocumentMarkerType::TextMatch);
 
     if (!m_matchFinder->matchesAreMarked(searchText, searchOptions, optionalLimit))
@@ -4772,8 +4774,7 @@ static Vector<TextList> editableTextListsAtPositionInDescendingOrder(const Posit
     }
 
     Vector<TextList> textLists(ReserveCapacityTag { }, enclosingLists.size());
-    for (auto iterator = enclosingLists.rbegin(); iterator != enclosingLists.rend(); ++iterator) {
-        Ref list = *iterator;
+    for (Ref list : borrow(enclosingLists).get() | std::views::reverse) {
         RefPtr orderedList = dynamicDowncast<HTMLOListElement>(list);
         if (!list->renderer())
             continue;

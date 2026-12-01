@@ -86,6 +86,7 @@
 #include "UnicodeHelpers.h"
 #include "VisibleUnits.h"
 #include "markup.h"
+#include <wtf/Borrow.h>
 #include <wtf/IterationStatus.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/RobinHoodHashSet.h>
@@ -274,10 +275,10 @@ void ReplacementFragment::removeContentsWithSideEffects()
         ++it;
     }
 
-    for (auto& element : elementsToRemove)
+    for (auto& element : borrow(elementsToRemove))
         removeNode(WTF::move(element));
 
-    for (auto& item : attributesToRemove)
+    for (auto& item : borrow(attributesToRemove))
         protect(item.first)->removeAttribute(item.second);
 }
 
@@ -357,7 +358,7 @@ void ReplacementFragment::removeUnrenderedNodes(Node* holder)
             unrendered.append(*node);
     }
 
-    for (auto& node : unrendered)
+    for (auto& node : borrow(unrendered))
         removeNode(node);
 }
 
@@ -712,7 +713,7 @@ void ReplaceSelectionCommand::removeRedundantStylesAndKeepStyleSpanInline(Insert
                     insertedNodes.didReplaceNode(htmlElement.get(), node.get());
                 } else if (newInlineStyle->extractConflictingImplicitStyleOfAttributes(*htmlElement, EditingStyle::ShouldPreserveWritingDirection::Yes, nullptr, attributes, EditingStyle::ShouldExtractMatchingStyle::No)) {
                     // e.g. <font size="3" style="font-size: 20px;"> is converted to <font style="font-size: 20px;">
-                    for (auto& attribute : attributes)
+                    for (auto& attribute : borrow(attributes))
                         removeNodeAttribute(*element, attribute);
                 }
             }
@@ -2129,7 +2130,7 @@ void ReplaceSelectionCommand::removeForegroundColorsInDarkModeIfNeeded(const Ins
             continue;
 
         Ref newStyle = inlineStyle->mutableCopy();
-        newStyle->removeProperties(properties);
+        newStyle->removeProperties(borrow(properties)->span());
         setNodeAttribute(element, styleAttr, newStyle->asTextAtom(CSS::defaultSerializationContext()));
     }
 

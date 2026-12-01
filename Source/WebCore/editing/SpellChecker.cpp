@@ -40,6 +40,7 @@
 #include "Settings.h"
 #include "TextCheckerClient.h"
 #include "TextIterator.h"
+#include <wtf/Borrow.h>
 #include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/ZippedRange.h>
@@ -249,7 +250,7 @@ static bool containsGrammarResult(TextCheckingResult result, const Vector<TextCh
 
 static bool containsAdditionalGrammarResults(const Vector<TextCheckingResult>& results, const Vector<TextCheckingResult>& existingResults)
 {
-    for (const auto& result : results) {
+    for (const auto& result : borrow(results)) {
         if (result.type.containsOnly({ TextCheckingType::Grammar }) && !containsGrammarResult(result, existingResults))
             return true;
     }

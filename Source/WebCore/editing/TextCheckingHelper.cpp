@@ -41,6 +41,7 @@
 #include "TextIterator.h"
 #include "VisibleUnits.h"
 #include <unicode/ubrk.h>
+#include <wtf/Borrow.h>
 #include <wtf/text/StringView.h>
 #include <wtf/text/TextBreakIterator.h>
 
@@ -342,7 +343,7 @@ auto TextCheckingHelper::findFirstMisspelledWordOrUngrammaticalPhrase(bool check
                     currentSelection = frame->selection().selection();
                 checkTextOfParagraph(*protect(m_client)->textChecker(), paragraphString, checkingTypes, results, currentSelection);
 
-                for (auto& result : results) {
+                for (auto& result : borrow(results)) {
                     if (result.type == TextCheckingType::Spelling && result.range.location >= currentStartOffset && result.range.location + result.range.length <= currentEndOffset) {
                         ASSERT(result.range.length > 0);
                         spellingLocation = result.range.location;
@@ -367,7 +368,7 @@ auto TextCheckingHelper::findFirstMisspelledWordOrUngrammaticalPhrase(bool check
                         }
                         if (foundGrammar) {
                             grammarPhraseLocation = result.range.location;
-                            grammarDetail = result.details[grammarDetailIndex];
+                            grammarDetail = borrow(result.details)[grammarDetailIndex];
                             badGrammarPhrase = paragraphString.substring(result.range.location, result.range.length);
                             ASSERT(badGrammarPhrase.length());
                         }
@@ -418,8 +419,9 @@ int TextCheckingHelper::findUngrammaticalPhrases(Operation operation, const Vect
     // Optionally add a DocumentMarker for each detail in the range.
     uint64_t earliestDetailLocationSoFar = 0;
     int earliestDetailIndex = -1;
+    Borrow borrowedGrammarDetails = grammarDetails;
     for (unsigned i = 0; i < grammarDetails.size(); i++) {
-        const GrammarDetail* detail = &grammarDetails[i];
+        const GrammarDetail* detail = &borrowedGrammarDetails[i];
         ASSERT(detail->range.length > 0);
         
         uint64_t detailStartOffsetInParagraph = badGrammarPhraseLocation + detail->range.location;
@@ -477,7 +479,7 @@ auto TextCheckingHelper::findUngrammaticalPhrases(Operation operation) const -> 
             result.offset = badGrammarPhraseLocation - paragraph.checkingStart();
             result.phrase = paragraph.text().substring(badGrammarPhraseLocation, badGrammarPhraseLength).toString();
             ASSERT(static_cast<unsigned>(badGrammarIndex) < grammarDetails.size());
-            result.detail = grammarDetails[badGrammarIndex];
+            result.detail = borrow(grammarDetails)[badGrammarIndex];
 
             // Found one. We're done now, unless we're marking each instance.
             if (operation == Operation::FindFirst)
@@ -522,7 +524,7 @@ TextCheckingGuesses TextCheckingHelper::guessesForMisspelledWordOrUngrammaticalP
     CheckedRef client = m_client;
     checkTextOfParagraph(*client->textChecker(), paragraph.text(), checkingTypes, results, currentSelection);
 
-    for (auto& result : results) {
+    for (auto& result : borrow(results)) {
         if (result.type == TextCheckingType::Spelling && paragraph.checkingRangeMatches(result.range)) {
             String misspelledWord = paragraph.checkingSubstring().toString();
             ASSERT(misspelledWord.length());
@@ -536,9 +538,9 @@ TextCheckingGuesses TextCheckingHelper::guessesForMisspelledWordOrUngrammaticalP
     if (!checkGrammar)
         return { };
 
-    for (auto& result : results) {
+    for (auto& result : borrow(results)) {
         if (result.type == TextCheckingType::Grammar && paragraph.isCheckingRangeCoveredBy(result.range)) {
-            for (auto& detail : result.details) {
+            for (auto& detail : borrow(result.details)) {
                 ASSERT(detail.range.length > 0);
                 if (paragraph.checkingRangeMatches({ result.range.location + detail.range.location, detail.range.length })) {
                     String badGrammarPhrase = paragraph.text().substring(result.range.location, result.range.length).toString();

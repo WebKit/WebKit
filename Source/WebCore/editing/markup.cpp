@@ -118,6 +118,7 @@
 #include "VisibleUnits.h"
 #include <JavaScriptCore/JSCJSValueInlines.h>
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/URL.h>
 #include <wtf/URLParser.h>
@@ -175,7 +176,7 @@ static void completeURLs(DocumentFragment* fragment, const String& baseURL)
         }
     }
 
-    for (auto& change : changes)
+    for (auto& change : borrow(changes))
         change.apply();
 }
 
@@ -194,7 +195,7 @@ void replaceSubresourceURLs(Ref<DocumentFragment>&& fragment, HashMap<AtomString
             }
         }
     }
-    for (auto& change : changes)
+    for (auto& change : borrow(changes))
         change.apply();
 }
 
@@ -217,7 +218,7 @@ void removeSubresourceURLAttributes(Ref<DocumentFragment>&& fragment, Function<b
             }
         }
     }
-    for (auto& [element, attribute] : attributesToRemove)
+    for (auto& [element, attribute] : borrow(attributesToRemove))
         protect(element)->removeAttribute(attribute);
 }
 
@@ -312,7 +313,7 @@ String sanitizeSVG(const String& svg, Document* destinationDocument)
             element = ElementTraversal::next(*element, &root);
         }
 
-        for (auto& element : elementsToRemove)
+        for (auto& element : borrow(elementsToRemove))
             element->remove();
     };
 
@@ -344,7 +345,7 @@ String sanitizeSVG(const String& svg, Document* destinationDocument)
                 }
             }
         }
-        for (auto& item : attributesToRemove)
+        for (auto& item : borrow(attributesToRemove))
             protect(item.first)->removeAttribute(item.second);
     };
 
@@ -712,7 +713,7 @@ String StyledMarkupAccumulator::takeResults()
         length += string.length();
     StringBuilder result;
     result.reserveCapacity(length);
-    for (auto& string : m_reversedPrecedingMarkup | std::views::reverse)
+    for (auto& string : borrow(m_reversedPrecedingMarkup).get() | std::views::reverse)
         result.append(string);
     result.append(takeMarkup());
     // Remove '\0' characters because they are not visibly rendered to the user.
@@ -1061,7 +1062,7 @@ RefPtr<Node> StyledMarkupAccumulator::traverseNodesForSerialization(Node& startN
         if (aboutToGoPastEnd)
             next = pastEnd;
 
-        for (auto& ancestor : exitedAncestors) {
+        for (auto& ancestor : borrow(exitedAncestors)) {
             if (!depth && next == pastEnd)
                 break;
             exitNode(ancestor);
@@ -1484,8 +1485,9 @@ static void fillContainerFromString(ContainerNode& paragraph, const String& stri
     StringBuilder tabText;
     bool first = true;
     size_t numEntries = tabList.size();
+    Borrow borrowedTabList = tabList;
     for (size_t i = 0; i < numEntries; ++i) {
-        const String& s = tabList[i];
+        const String& s = borrowedTabList[i];
 
         // append the non-tab textual part
         if (!s.isEmpty()) {
@@ -1585,8 +1587,9 @@ Ref<DocumentFragment> createFragmentFromText(const SimpleRange& context, const S
 
     Vector<String> list = string.splitAllowingEmptyEntries('\n');
     size_t numLines = list.size();
+    Borrow borrowedList = list;
     for (size_t i = 0; i < numLines; ++i) {
-        const String& s = list[i];
+        const String& s = borrowedList[i];
 
         RefPtr<Element> element;
         if (s.isEmpty() && i + 1 == numLines) {
@@ -1734,7 +1737,7 @@ ExceptionOr<Ref<DocumentFragment>> createContextualFragment(Element& element, co
     // accommodate folks passing complete HTML documents to make the
     // child of an element.
     auto toRemove = collectElementsToRemoveFromFragment(fragment);
-    for (auto& element : toRemove)
+    for (auto& element : borrow(toRemove))
         removeElementFromFragmentPreservingChildren(fragment, element);
 
     return fragment;

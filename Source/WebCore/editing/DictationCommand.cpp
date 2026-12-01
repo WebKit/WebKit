@@ -38,6 +38,7 @@
 #include "LocalFrameInlines.h"
 #include "NodeDocument.h"
 #include "Text.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -69,7 +70,7 @@ public:
     {
         Ref document = textNode.document();
         CheckedRef markerController = document->markers();
-        for (auto& alternative : m_alternatives) {
+        for (auto& alternative : borrow(m_alternatives)) {
             DocumentMarker::DictationData data { alternative.context, textToBeInserted.substring(alternative.range.location, alternative.range.length) };
             markerController->addMarker(textNode, alternative.range.location + offsetOfInsertion, alternative.range.length, DocumentMarkerType::DictationAlternatives, WTF::move(data));
             markerController->addMarker(textNode, alternative.range.location + offsetOfInsertion, alternative.range.length, DocumentMarkerType::SpellCheckingExemption);
@@ -137,7 +138,7 @@ void DictationCommand::insertParagraphSeparator()
 
 void DictationCommand::collectDictationAlternativesInRange(size_t rangeStart, size_t rangeLength, Vector<DictationAlternative>& alternatives)
 {
-    for (auto& alternative : m_alternatives) {
+    for (auto& alternative : borrow(m_alternatives)) {
         if (alternative.range.location >= rangeStart && (alternative.range.location + alternative.range.length) <= rangeStart + rangeLength)
             alternatives.append({ { alternative.range.location - rangeStart, alternative.range.length }, alternative.context });
     }

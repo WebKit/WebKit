@@ -87,6 +87,7 @@
 #include "VisibleUnits.h"
 #include "WrapContentsInDummySpanCommand.h"
 #include "markup.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
 
@@ -269,7 +270,7 @@ void EditCommandComposition::unapply(AddToUndoStack addToUndoStack)
 
     size_t size = m_commands.size();
     for (size_t i = size; i; --i)
-        protect(m_commands[i - 1])->doUnapply();
+        protect(borrow(m_commands)[i - 1])->doUnapply();
 
     if (addToUndoStack == AddToUndoStack::No)
         return;
@@ -645,7 +646,7 @@ void CompositeEditCommand::removeChildrenInRange(Node& node, unsigned from, unsi
     for (unsigned i = from; child && i < to; i++, child = child->nextSibling())
         children.append(*child);
 
-    for (auto& child : children)
+    for (auto& child : borrow(children))
         removeNode(child);
 }
 
@@ -676,7 +677,7 @@ void CompositeEditCommand::moveRemainingSiblingsToNewParent(Node* node, Node* pa
     for (RefPtr currentNode = node; currentNode && currentNode != pastLastNodeToMove; currentNode = currentNode->nextSibling())
         nodesToRemove.append(*currentNode);
 
-    for (auto& nodeToRemove : nodesToRemove) {
+    for (auto& nodeToRemove : borrow(nodesToRemove)) {
         removeNode(nodeToRemove);
         appendNode(WTF::move(nodeToRemove), newParent);
     }
@@ -835,7 +836,7 @@ void CompositeEditCommand::replaceTextInNodePreservingMarkers(Text& node, unsign
     auto markers = copyMarkers(protect(document().markers())->markersInRange(range, DocumentMarker::allMarkers()));
     replaceTextInNode(node, offset, count, replacementText);
     range.end.offset = range.start.offset + replacementText.length();
-    for (auto& marker : markers)
+    for (auto& marker : borrow(markers))
         addMarker(range, marker.type(), marker.data());
 }
 
@@ -1136,7 +1137,7 @@ void CompositeEditCommand::deleteInsignificantText(const Position& start, const 
             break;
     }
 
-    for (auto& textNode : nodes) {
+    for (auto& textNode : borrow(nodes)) {
         int startOffset = textNode.ptr() == start.deprecatedNode() ? start.deprecatedEditingOffset() : 0;
         int endOffset = textNode.ptr() == end.deprecatedNode() ? end.deprecatedEditingOffset() : static_cast<int>(textNode->length());
         deleteInsignificantText(textNode, startOffset, endOffset);
@@ -1333,7 +1334,7 @@ void CompositeEditCommand::cloneParagraphUnderNewElement(const Position& start, 
         // Clone every node between start.deprecatedNode() and outerBlock.
 
         for (size_t i = ancestors.size(); i != 0; --i) {
-            auto item = std::exchange(ancestors[i - 1], nullptr);
+            auto item = std::exchange(borrow(ancestors)[i - 1], nullptr);
             auto child = item->cloneNode(isRenderedTable(item.get()) ? CloneSubtree::Yes : CloneSubtree::No);
             appendNode(child.copyRef(), downcast<Element>(*lastNode));
             lastNode = WTF::move(child);

@@ -76,6 +76,7 @@
 #include "VisiblePosition.h"
 #include "VisibleUnits.h"
 #include <unicode/unorm2.h>
+#include <wtf/Borrow.h>
 #include <wtf/Compiler.h>
 #include <wtf/Function.h>
 #include <wtf/StdLibExtras.h>
@@ -170,7 +171,8 @@ void BitStack::push(bool bit)
         m_words.grow(index + 1);
         m_words[index] = 0;
     }
-    unsigned& word = m_words[index];
+    Borrow borrowedWords = m_words;
+    unsigned& word = borrowedWords[index];
     unsigned mask = 1U << shift;
     if (bit)
         word |= mask;
@@ -1923,7 +1925,7 @@ static void prepend(Vector<char16_t>& buffer, StringView text)
     buffer.grow(oldSize + length);
     if (oldSize)
         WTF::memmoveSpan(buffer.mutableSpan().subspan(length), buffer.span().first(oldSize));
-    text.getCharacters(buffer.mutableSpan().first(length));
+    text.getCharacters(borrow(buffer)->mutableSpan().first(length));
 }
 
 inline void SearchBuffer::prependContext(StringView text)
@@ -1972,7 +1974,7 @@ inline size_t SearchBuffer::search(size_t& start)
             return 0;
     }
 
-    m_ICUSearcher.setText(m_buffer.span().first(size));
+    m_ICUSearcher.setText(borrow(m_buffer)->span().first(size));
     m_ICUSearcher.setOffset(m_prefixLength);
     std::optional matchStart = m_ICUSearcher.next();
 
@@ -1990,7 +1992,7 @@ nextMatch:
             // determining if it is at a word boundary.
             size_t wordBoundaryContextStart = *matchStart;
             U16_BACK_1(m_buffer.span(), 0, wordBoundaryContextStart);
-            wordBoundaryContextStart = startOfLastWordBoundaryContext(m_buffer.subspan(0, wordBoundaryContextStart));
+            wordBoundaryContextStart = startOfLastWordBoundaryContext(borrow(m_buffer)->subspan(0, wordBoundaryContextStart));
             overlap = std::min(size - 1, std::max(overlap, size - wordBoundaryContextStart));
         }
         memcpySpan(m_buffer.mutableSpan(), m_buffer.span().last(overlap));
@@ -2003,9 +2005,9 @@ nextMatch:
     RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(*matchStart + matchedLength <= size);
 
     // If this match is "bad", move on to the next match.
-    if ((m_targetRequiresKanaWorkaround && isBadMatch(m_buffer.subspan(*matchStart, matchedLength), m_normalizedTarget.span(), m_normalizedMatch))
-        || (m_options.contains(FindOption::AtWordStarts) && !isWordStartMatch(m_buffer, *matchStart, matchedLength, m_options))
-        || (m_options.contains(FindOption::AtWordEnds) && !isWordEndMatch(m_buffer, *matchStart, matchedLength, m_options))) {
+    if ((m_targetRequiresKanaWorkaround && isBadMatch(borrow(m_buffer)->subspan(*matchStart, matchedLength), borrow(m_normalizedTarget)->span(), m_normalizedMatch))
+        || (m_options.contains(FindOption::AtWordStarts) && !isWordStartMatch(borrow(m_buffer)->span(), *matchStart, matchedLength, m_options))
+        || (m_options.contains(FindOption::AtWordEnds) && !isWordEndMatch(borrow(m_buffer)->span(), *matchStart, matchedLength, m_options))) {
         matchStart = m_ICUSearcher.next();
         goto nextMatch;
     }

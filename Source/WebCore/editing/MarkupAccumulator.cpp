@@ -59,6 +59,7 @@
 #include "XMLNames.h"
 #include <algorithm>
 #include <memory>
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/URL.h>
 #include <wtf/unicode/CharacterNames.h>
@@ -278,6 +279,11 @@ void MarkupAccumulator::serializeNodesWithNamespaces(Node& targetNode, Serialize
     } else
         namespaceStack.constructAndAppend();
 
+    auto pushNamespaces = [&namespaceStack] {
+        auto namespaces = borrow(namespaceStack)->last();
+        namespaceStack.append(WTF::move(namespaces));
+    };
+
     auto firstChild = [&](auto& current) -> Node* {
         bool shouldSkipChidren = appendContentsForNode(m_markup, current);
         if (shouldSkipChidren)
@@ -294,7 +300,7 @@ void MarkupAccumulator::serializeNodesWithNamespaces(Node& targetNode, Serialize
 
         bool shouldAppendNode = !shouldSkipNode && !(current == &targetNode && root != SerializedNodes::SubtreeIncludingNode);
         if (shouldAppendNode)
-            startAppendingNode(*current, &namespaceStack.last());
+            startAppendingNode(*current, &borrow(namespaceStack)->last());
 
         bool shouldEmitCloseTag = m_serializationSyntax == SerializationSyntax::XML || !(targetNode.document().isHTMLDocument() && elementCannotHaveEndTag(*current));
         shouldSkipNode = shouldSkipNode || !shouldEmitCloseTag;
@@ -303,14 +309,14 @@ void MarkupAccumulator::serializeNodesWithNamespaces(Node& targetNode, Serialize
                 RefPtr shadowRoot = current->shadowRoot();
                 if (shadowRoot && includeShadowRoot(*shadowRoot)) {
                     current = shadowRoot;
-                    namespaceStack.append(namespaceStack.last());
+                    pushNamespaces();
                     continue;
                 }
             }
 
             if (RefPtr child = firstChild(*current)) {
                 current = child;
-                namespaceStack.append(namespaceStack.last());
+                pushNamespaces();
                 continue;
             }
         }
@@ -322,7 +328,7 @@ void MarkupAccumulator::serializeNodesWithNamespaces(Node& targetNode, Serialize
             if (RefPtr nextSibling = current->nextSibling()) {
                 current = WTF::move(nextSibling);
                 namespaceStack.removeLast();
-                namespaceStack.append(namespaceStack.last());
+                pushNamespaces();
                 break;
             }
 
@@ -331,7 +337,7 @@ void MarkupAccumulator::serializeNodesWithNamespaces(Node& targetNode, Serialize
                 if (m_serializeShadowRoots != SerializeShadowRoots::AllForInterchange) {
                     if (RefPtr child = firstChild(*current)) {
                         current = child;
-                        namespaceStack.append(namespaceStack.last());
+                        pushNamespaces();
                         break;
                     }
                 }
@@ -668,7 +674,7 @@ void MarkupAccumulator::appendStartTagWithURLReplacement(StringBuilder& result, 
     if (isURLReplaced)
         return;
 
-    for (auto& attribute : attributesToAppendIfURLNotReplaced)
+    for (auto& attribute : borrow(attributesToAppendIfURLNotReplaced))
         appendAttribute(result, element, attribute, namespaces);
 }
 

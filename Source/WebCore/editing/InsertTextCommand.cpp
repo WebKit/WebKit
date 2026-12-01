@@ -43,6 +43,7 @@
 #include "TextIterator.h"
 #include "TextListParser.h"
 #include "VisibleUnits.h"
+#include <wtf/Borrow.h>
 #include <wtf/text/StringToIntegerConversion.h>
 
 namespace WebCore {
@@ -248,7 +249,7 @@ bool InsertTextCommand::applySmartListsIfNeeded()
     // Apply the relevant attributes to the current list element
 
     auto attributes = nodeAttributesForSmartList(*listElement, *previousSmartList);
-    for (const auto& [attribute, value] : attributes)
+    for (const auto& [attribute, value] : borrow(attributes))
         setNodeAttribute(*listElement, attribute, value);
 
     // Insert a list for the current line, which will get merged into the prior line.

@@ -51,6 +51,7 @@
 #import "WAKAppKitStubs.h"
 #import "WebContentReader.h"
 #import "markup.h"
+#import <wtf/Borrow.h>
 #import <wtf/text/StringBuilder.h>
 
 namespace WebCore {
@@ -189,8 +190,8 @@ void Editor::setDictationPhrasesAsChildOfElement(const Vector<Vector<String>>& d
     auto context = makeRangeSelectingNodeContents(element);
 
     StringBuilder dictationPhrasesBuilder;
-    for (auto& interpretations : dictationPhrases)
-        dictationPhrasesBuilder.append(interpretations[0]);
+    for (auto& interpretations : borrow(dictationPhrases))
+        dictationPhrasesBuilder.append(borrow(interpretations)[0]);
 
     element.appendChild(createFragmentFromText(context, dictationPhrasesBuilder.toString()));
 
@@ -208,7 +209,7 @@ void Editor::setDictationPhrasesAsChildOfElement(const Vector<Vector<String>>& d
         return;
 
     unsigned previousDictationPhraseStart = 0;
-    for (auto& interpretations : dictationPhrases) {
+    for (auto& interpretations : borrow(dictationPhrases)) {
         auto dictationPhraseLength = interpretations[0].length();
         if (interpretations.size() > 1)
             addMarker(*textNode, previousDictationPhraseStart, dictationPhraseLength, DocumentMarkerType::DictationPhraseWithAlternatives, interpretations.subvector(1));

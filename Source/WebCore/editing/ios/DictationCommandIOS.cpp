@@ -35,6 +35,7 @@
 #include "SmartReplace.h"
 #include "TextIterator.h"
 #include "VisibleUnits.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -53,8 +54,9 @@ Ref<DictationCommandIOS> DictationCommandIOS::create(Ref<Document>&& document, V
 void DictationCommandIOS::doApply()
 {
     uint64_t resultLength = 0;
-    for (auto& interpretations : m_dictationPhrases) {
-        const String& firstInterpretation = interpretations[0];
+    for (auto& interpretations : borrow(m_dictationPhrases)) {
+        Borrow borrowedInterpretations = interpretations;
+        const String& firstInterpretation = borrowedInterpretations[0];
         resultLength += firstInterpretation.length();
         inputText(firstInterpretation, true);
 

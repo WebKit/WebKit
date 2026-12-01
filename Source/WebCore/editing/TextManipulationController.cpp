@@ -59,6 +59,7 @@
 #include "UnicodeHelpers.h"
 #include "VisibleUnits.h"
 #include <algorithm>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -122,7 +123,7 @@ public:
         if (it != m_cache.end())
             return it->value;
 
-        for (auto& rule : m_rules) {
+        for (auto& rule : borrow(m_rules)) {
             if (rule.match(element))
                 return rule.type;
         }
@@ -385,7 +386,7 @@ NODELETE static bool shouldIgnoreNodeInTextField(const Node& node)
 TextManipulationController::ManipulationUnit TextManipulationController::createUnit(const Vector<String>& text, Node& textNode)
 {
     ManipulationUnit unit = { textNode, { } };
-    for (auto& textEntry : text) {
+    for (auto& textEntry : borrow(text)) {
         if (!textEntry.isNull())
             parse(unit, textEntry, textNode);
         else {
@@ -716,8 +717,9 @@ TextManipulationController::ManipulationResult TextManipulationController::compl
     Vector<ManipulationFailure> failures;
     Vector<uint64_t> succeededIndexes;
     NodeSet containersWithoutVisualOverflowBeforeReplacement;
+    Borrow borrowedCompletionItems = completionItems;
     for (unsigned i = 0; i < completionItems.size(); ++i) {
-        auto& itemToComplete = completionItems[i];
+        auto& itemToComplete = borrowedCompletionItems[i];
         auto frameID = itemToComplete.frameID;
         if (!frameID)
             continue;
@@ -890,6 +892,7 @@ auto TextManipulationController::replace(const ManipulationItemData& item, const
     RefPtr<Node> lastChildOfCommonAncestorInRange;
     NodeSet nodesToRemove;
     
+    Borrow borrowedItemTokens = item.tokens;
     for (ParagraphContentIterator iterator { item.start, item.end }; !iterator.atEnd(); iterator.advance()) {
         auto content = iterator.currentContent();
         ASSERT(content.node);
@@ -909,18 +912,18 @@ auto TextManipulationController::replace(const ManipulationItemData& item, const
             if (currentTokenIndex >= item.tokens.size())
                 return ManipulationFailure::Type::ContentChanged;
 
-            tokensInCurrentNode.append(item.tokens[currentTokenIndex]);
+            tokensInCurrentNode.append(borrowedItemTokens[currentTokenIndex]);
         } else
             tokensInCurrentNode = createUnit(content.text, protect(*content.node)).tokens;
 
         bool isNodeIncluded = std::ranges::any_of(tokensInCurrentNode, [](auto& token) {
             return !token.isExcluded;
         });
-        for (auto& token : tokensInCurrentNode) {
+        for (auto& token : borrow(tokensInCurrentNode)) {
             if (currentTokenIndex >= item.tokens.size())
                 return ManipulationFailure::Type::ContentChanged;
 
-            auto& currentToken = item.tokens[currentTokenIndex++];
+            auto& currentToken = borrowedItemTokens[currentTokenIndex++];
             bool isContentUnchanged = StringView(currentToken.content).trim(deprecatedIsSpaceOrNewline) == StringView(token.content).trim(deprecatedIsSpaceOrNewline);
             if (!content.isReplacedContent && !isContentUnchanged)
                 return ManipulationFailure::Type::ContentChanged;
@@ -968,8 +971,9 @@ auto TextManipulationController::replace(const ManipulationItemData& item, const
         return { node, node };
     });
 
+    Borrow borrowedReplacementTokens = replacementTokens;
     for (size_t index = 0; index < replacementTokens.size(); ++index) {
-        auto& replacementToken = replacementTokens[index];
+        auto& replacementToken = borrowedReplacementTokens[index];
         auto it = tokenExchangeMap.find(replacementToken.identifier);
         if (it == tokenExchangeMap.end())
             return ManipulationFailure::Type::InvalidToken;
@@ -1021,7 +1025,7 @@ auto TextManipulationController::replace(const ManipulationItemData& item, const
     for (auto& node : nodesToRemove)
         node->remove();
 
-    for (auto& insertion : insertions) {
+    for (auto& insertion : borrow(insertions)) {
         RefPtr parentContainer = insertion.parentIfDifferentFromCommonAncestor;
         if (!parentContainer) {
             parentContainer = commonAncestor;
@@ -1040,7 +1044,7 @@ auto TextManipulationController::replace(const ManipulationItemData& item, const
 
     if (commonAncestor) {
         StringBuilder replacementText;
-        for (auto& token : replacementTokens) {
+        for (auto& token : borrowedReplacementTokens) {
             if (token.content.isNull())
                 continue;
             if (!replacementText.isEmpty())

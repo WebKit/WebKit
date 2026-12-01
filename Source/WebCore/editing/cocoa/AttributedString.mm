@@ -37,6 +37,7 @@
 #import <Foundation/Foundation.h>
 #import <ImageIO/ImageIO.h>
 #import <pal/spi/cocoa/UIFoundationSPI.h>
+#import <wtf/Borrow.h>
 #import <wtf/cf/TypeCastsCF.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/cocoa/VectorCocoa.h>
@@ -217,7 +218,7 @@ NODELETE inline static NSWritingDirection reconstructNSWritingDirection(Paragrap
 
 inline static RetainPtr<NSParagraphStyle> reconstructStyle(const ParagraphStyle& style, IdentifierToTableMap& tables, IdentifierToTableBlockMap& tableBlocks, IdentifierToListMap& lists)
 {
-    for (const auto& item : style.textLists) {
+    for (const auto& item : borrow(style.textLists)) {
         lists.ensure(item.thisID, [&] {
             RetainPtr list = adoptNS([[PlatformNSTextList alloc] initWithMarkerFormat:item.markerFormat.createNSString().get() options:0]);
             [list setStartingItemNumber:item.startingItemNumber];
@@ -225,7 +226,7 @@ inline static RetainPtr<NSParagraphStyle> reconstructStyle(const ParagraphStyle&
         });
     }
 
-    for (const auto& item : style.textTables) {
+    for (const auto& item : borrow(style.textTables)) {
         tables.ensure(item.thisID, [&] {
             RetainPtr table = checked_objc_cast<NSTextTable>(adoptNS([PlatformNSTextTable new]));
             [table setNumberOfColumns:item.numberOfColumns];
@@ -237,7 +238,7 @@ inline static RetainPtr<NSParagraphStyle> reconstructStyle(const ParagraphStyle&
         });
     };
 
-    for (const auto& item : style.textTableBlocks) {
+    for (const auto& item : borrow(style.textTableBlocks)) {
         tableBlocks.ensure(item.thisID, [&] {
             auto foundTable = tables.find(item.tableID);
             if (foundTable == tables.end()) {
@@ -279,7 +280,7 @@ inline static RetainPtr<NSParagraphStyle> reconstructStyle(const ParagraphStyle&
     }
 
     if (!style.textTabs.isEmpty()) {
-        for (const auto& item : style.textTabs)
+        for (const auto& item : borrow(style.textTabs))
             [mutableStyle addTabStop:checked_objc_cast<NSTextTab>(adoptNS([[PlatformNSTextTab alloc] initWithTextAlignment:reconstructNSTextAlignment(item.alignment) location:item.location options:@{ }]))];
     }
 
@@ -424,7 +425,7 @@ static String cacheKeyForInstalledFont(const InstalledFont& font)
                 }
                 if (attributes.variations) {
                     builder.append("|v|"_s);
-                    for (auto& pair : *attributes.variations)
+                    for (auto& pair : borrow(*attributes.variations))
                         builder.append(stringifyCFNumber(pair.first.get()), '=', stringifyCFNumber(pair.second.get()), ',');
                 }
                 return builder.toString();
@@ -568,7 +569,7 @@ RetainPtr<NSAttributedString> AttributedString::nsAttributedString() const
     IdentifierToListMap lists;
     InstalledFontToCTFontCache fontCache;
     RetainPtr result = adoptNS([[NSMutableAttributedString alloc] initWithString:string.createNSString().get()]);
-    for (auto& pair : attributes) {
+    for (auto& pair : borrow(attributes)) {
         auto& map = pair.second;
         auto& range = pair.first;
         [result addAttributes:toNSDictionary(map, tables, tableBlocks, lists, fontCache).get() range:NSMakeRange(range.location, range.length)];

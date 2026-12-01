@@ -28,6 +28,7 @@
 
 #include "ApplyStyleCommand.h"
 #include "NodeDocument.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -44,7 +45,7 @@ void WrapContentsInDummySpanCommand::executeApply()
         children.append(*child);
 
     RefPtr dummySpan = m_dummySpan;
-    for (auto& child : children)
+    for (auto& child : borrow(children))
         dummySpan->appendChild(child);
 
     m_element->appendChild(*dummySpan);
@@ -70,7 +71,7 @@ void WrapContentsInDummySpanCommand::doUnapply()
     for (RefPtr child = dummySpan->firstChild(); child; child = child->nextSibling())
         children.append(*child);
 
-    for (auto& child : children)
+    for (auto& child : borrow(children))
         m_element->appendChild(child);
 
     dummySpan->remove();

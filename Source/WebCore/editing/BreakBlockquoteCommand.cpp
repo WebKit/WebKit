@@ -38,6 +38,7 @@
 #include "PositionInlines.h"
 #include "RenderListItem.h"
 #include "Text.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -163,7 +164,7 @@ void BreakBlockquoteCommand::doApply()
     // or clonedBlockquote if ancestors is empty).
     RefPtr<Element> clonedAncestor = clonedBlockquote.copyRef();
     for (size_t i = ancestors.size(); i != 0; --i) {
-        auto clonedChild = protect(ancestors[i - 1])->cloneElementWithoutChildren(document(), nullptr);
+        auto clonedChild = protect(borrow(ancestors)[i - 1])->cloneElementWithoutChildren(document(), nullptr);
         // Preserve list item numbering in cloned lists.
         if (clonedChild->isElementNode() && clonedChild->hasTagName(olTag)) {
             RefPtr<Node> listChildNode = i > 1 ? ancestors[i - 2].ptr() : startNode.get();

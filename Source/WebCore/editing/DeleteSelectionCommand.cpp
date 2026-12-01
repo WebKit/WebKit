@@ -53,6 +53,7 @@
 #include "ScriptDisallowedScope.h"
 #include "Text.h"
 #include "VisibleUnits.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -616,7 +617,7 @@ void DeleteSelectionCommand::makeStylingElementsDirectChildrenOfEditableRootToPr
         } else
             nodes.advance();
     }
-    for (auto& stylingElement : stylingElements) {
+    for (auto& stylingElement : borrow(stylingElements)) {
         RefPtr rootEditableElement = stylingElement->rootEditableElement();
         if (!rootEditableElement)
             continue;

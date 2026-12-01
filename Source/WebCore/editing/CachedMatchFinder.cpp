@@ -34,6 +34,7 @@
 #include "TextIterator.h"
 #include "TextIteratorBehavior.h"
 #include "dom/BoundaryPoint.h"
+#include <wtf/Borrow.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/text/StringBuilder.h>
 
@@ -90,7 +91,7 @@ void CachedMatchFinder::performSearch(StringView buffer, unsigned startOffset, c
     Vector<char16_t> scratchBuffer;
 
     auto isMatch = [&](int matchStart, size_t matchLength) -> bool {
-        if (targetRequiresKanaWorkaround && isBadMatch(bufferSpan.subspan(matchStart, matchLength), normalizedTarget.span(), scratchBuffer))
+        if (targetRequiresKanaWorkaround && isBadMatch(bufferSpan.subspan(matchStart, matchLength), borrow(normalizedTarget)->span(), scratchBuffer))
             return false;
         if (options.contains(FindOption::AtWordStarts) && !isWordStartMatch(bufferSpan, matchStart, matchLength, options))
             return false;
@@ -341,7 +342,7 @@ unsigned CachedMatchFinder::bufferOffsetForBoundaryPoint(StringView buffer, cons
     if (lastChunkEnd)
         return *lastChunkEnd;
 
-    for (const auto& run : runs) {
+    for (const auto& run : borrow(runs)) {
         auto order = options.contains(FindOption::DoNotTraverseFlatTree)
             ? treeOrder<ShadowIncludingTree>(run.start(), point)
             : treeOrder<ComposedTree>(run.start(), point);
@@ -440,7 +441,8 @@ BoundaryPoint CachedMatchFinder::boundaryForOffset(const Vector<CachedMatchFinde
 
     size_t index = it != runs.begin() ? static_cast<size_t>(it - runs.begin()) - 1 : 0;
 
-    auto& run = runs[index];
+    Borrow borrowedRuns = runs;
+    auto& run = borrowedRuns[index];
     RELEASE_ASSERT(run.offset <= position);
     run.resolveOffsets();
     unsigned offsetWithinChunk = static_cast<unsigned>(position - run.offset);

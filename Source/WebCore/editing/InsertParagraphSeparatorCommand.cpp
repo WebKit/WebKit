@@ -44,6 +44,7 @@
 #include "RenderText.h"
 #include "Text.h"
 #include "VisibleUnits.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -143,7 +144,7 @@ Ref<Element> InsertParagraphSeparatorCommand::cloneHierarchyUnderNewBlock(const 
     // Make clones of ancestors in between the start node and the start block.
     RefPtr<Element> parent = WTF::move(blockToInsert);
     for (size_t i = ancestors.size(); i != 0; --i) {
-        auto child = protect(ancestors[i - 1])->cloneElementWithoutChildren(document(), nullptr);
+        auto child = protect(borrow(ancestors)[i - 1])->cloneElementWithoutChildren(document(), nullptr);
         // It should always be okay to remove id from the cloned elements, since the originals are not deleted.
         child->removeAttribute(idAttr);
         appendNode(child.copyRef(), parent.releaseNonNull());

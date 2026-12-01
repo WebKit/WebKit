@@ -56,6 +56,7 @@
 #include "TextIterator.h"
 #include "VisibleUnits.h"
 #include "markup.h"
+#include <wtf/Borrow.h>
 #include <wtf/Scope.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -89,9 +90,10 @@ static bool markersHaveIdenticalDescription(const Vector<WeakPtr<RenderedDocumen
     if (markers.isEmpty())
         return true;
 
-    const String& description = markers[0]->description();
+    Borrow borrowedMarkers = markers;
+    const String& description = borrowedMarkers[0]->description();
     for (size_t i = 1; i < markers.size(); ++i) {
-        if (description != markers[i]->description())
+        if (description != borrowedMarkers[i]->description())
             return false;
     }
     return true;
@@ -544,7 +546,7 @@ void AlternativeTextController::recordSpellcheckerResponseForModifiedCorrection(
     if (CheckedPtr client = alternativeTextClient()) {
         // Spelling corrected text has been edited. We need to determine whether user has reverted it to original text or
         // edited it to something else, and notify spellchecker accordingly.
-        if (markersHaveIdenticalDescription(correctedOnceMarkers) && correctedOnceMarkers[0]->description() == corrected)
+        if (markersHaveIdenticalDescription(correctedOnceMarkers) && borrow(correctedOnceMarkers)[0]->description() == corrected)
             client->recordAutocorrectionResponse(AutocorrectionResponse::Reverted, corrected, correction);
         else
             client->recordAutocorrectionResponse(AutocorrectionResponse::Edited, corrected, correction);

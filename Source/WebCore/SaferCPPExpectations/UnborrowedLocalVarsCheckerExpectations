@@ -146,32 +146,6 @@ dom/TextEncoderStreamEncoder.cpp
 dom/TreeScope.cpp
 dom/UserGestureIndicator.cpp
 dom/ViewTransition.cpp
-editing/ApplyStyleCommand.cpp
-editing/CachedMatchFinder.cpp
-editing/CompositeEditCommand.cpp
-editing/DeleteSelectionCommand.cpp
-editing/DictationCommand.cpp
-editing/Editor.cpp
-editing/ICUSearcher.cpp
-editing/InsertTextCommand.cpp
-editing/MarkupAccumulator.cpp
-editing/ReplaceNodeWithSpanCommand.cpp
-editing/ReplaceSelectionCommand.cpp
-editing/SpellChecker.cpp
-editing/SplitElementCommand.cpp
-editing/TextCheckingHelper.cpp
-editing/TextIterator.cpp
-editing/TextManipulationController.cpp
-editing/WebContentReader.cpp
-editing/WrapContentsInDummySpanCommand.cpp
-editing/cocoa/AttributedString.mm
-editing/cocoa/DataDetection.mm
-editing/cocoa/EditingHTMLConverter.mm
-editing/cocoa/EditorCocoa.mm
-editing/cocoa/WebContentReaderCocoa.mm
-[ iOS ] editing/ios/DictationCommandIOS.cpp
-[ iOS ] editing/ios/EditorIOS.mm
-editing/markup.cpp
 fileapi/Blob.cpp
 fileapi/ThreadableBlobRegistry.cpp
 history/CachedFrame.cpp

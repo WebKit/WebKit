@@ -78,6 +78,7 @@
 #import <pal/spi/cocoa/NSAttributedStringSPI.h>
 #import <ranges>
 #import <wtf/BlockObjCExceptions.h>
+#import <wtf/Borrow.h>
 #import <wtf/HashSet.h>
 #import <wtf/cocoa/NSURLExtras.h>
 #import <wtf/cocoa/SpanCocoa.h>
@@ -186,7 +187,7 @@ static RetainPtr<NSAttributedString> attributedStringByReplacingRemoteFrameMarke
             break;
 
         // Replace back to front so that each range stays valid as earlier ones are substituted.
-        for (auto& [range, frameIdentifier] : markers | std::views::reverse) {
+        for (auto& [range, frameIdentifier] : borrow(markers).get() | std::views::reverse) {
             RetainPtr<NSAttributedString> content;
             if (replacedFrameIdentifiers.add(frameIdentifier).isNewEntry) {
                 if (auto it = contentByFrameIdentifier.find(frameIdentifier); it != contentByFrameIdentifier.end())

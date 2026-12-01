@@ -65,6 +65,7 @@
 #import <pal/cocoa/DataDetectorsCoreSoftLink.h>
 #import <pal/mac/DataDetectorsSoftLink.h>
 #import <pal/spi/ios/DataDetectorsUISoftLink.h>
+#import <wtf/Borrow.h>
 #import <wtf/WorkQueue.h>
 #import <wtf/cf/TypeCastsCF.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
@@ -487,7 +488,7 @@ static std::optional<Vector<Vector<SimpleRange>>> parseAllResultRanges(const Sim
     // Iterate through the array of the expanded results to create a vector of Range objects that indicate
     // where the DOM needs to be modified.
     // Each result can be contained all in one text node or can span multiple text nodes.
-    for (auto& result : allResults) {
+    for (auto& result : borrow(allResults)) {
         DDQueryRange queryRange = PAL::softLink_DataDetectorsCore_DDResultGetQueryRangeForURLification(result.get());
         CFIndex iteratorTargetAdvanceCount = (CFIndex)PAL::softLink_DataDetectorsCore_DDScanQueryGetFragmentMetaData(scanQuery, queryRange.start.queryIndex);
         for (; iteratorCount < iteratorTargetAdvanceCount && !iterator.atEnd(); ++iteratorCount)
@@ -523,9 +524,8 @@ static std::optional<Vector<Vector<SimpleRange>>> parseAllResultRanges(const Sim
             auto fragmentRange = iterator.range();
             if (fragmentIndex == queryRange.end.queryIndex)
                 fragmentRange.end.offset = fragmentRange.start.offset + queryRange.end.offset;
-            auto& previousRange = fragmentRanges.last();
-            if (previousRange.start.container.ptr() == fragmentRange.start.container.ptr())
-                previousRange.end = fragmentRange.end;
+            if (borrow(fragmentRanges)->last().start.container.ptr() == fragmentRange.start.container.ptr())
+                borrow(fragmentRanges)->last().end = fragmentRange.end;
             else
                 fragmentRanges.append(fragmentRange);
         }
@@ -619,10 +619,11 @@ static NSArray * processDataDetectorScannerResults(DDScannerRef scanner, OptionS
     // Since there could be multiple results in the same text node, the node is only modified when
     // we are about to process a different text node.
     CFIndex resultCount = allResults.size();
+    Borrow borrowedAllResultRanges = *allResultRanges;
     for (CFIndex resultIndex = 0; resultIndex < resultCount; ++resultIndex) {
         RetainPtr coreResult = allResults[resultIndex];
         DDQueryRange queryRange = PAL::softLink_DataDetectorsCore_DDResultGetQueryRangeForURLification(coreResult);
-        auto& resultRanges = (*allResultRanges)[resultIndex];
+        auto& resultRanges = borrowedAllResultRanges[resultIndex];
 
         // Compare the query offsets to make sure we don't go backwards
         if (queryOffsetCompare(lastModifiedQueryOffset, queryRange.start) >= 0)
@@ -640,7 +641,7 @@ static NSArray * processDataDetectorScannerResults(DDScannerRef scanner, OptionS
         lastModifiedQueryOffset = queryRange.end;
         BOOL shouldUseLightLinks = PAL::softLink_DataDetectorsCore_DDShouldUseLightLinksForResult(coreResult, [indexPaths[resultIndex] length] > 1);
 
-        for (auto& range : resultRanges) {
+        for (auto& range : borrow(resultRanges)) {
             RefPtr parentNode = range.start.container->parentNode();
             if (!parentNode)
                 continue;
@@ -846,7 +847,7 @@ std::optional<std::pair<Ref<HTMLElement>, IntRect>> DataDetection::findDataDetec
             dataDetectorElements.append(child);
     }
 
-    for (auto& element : dataDetectorElements) {
+    for (auto& element : borrow(dataDetectorElements)) {
         auto elementBounds = element->boundsInRootViewSpace();
         if (elementBounds.contains(roundedIntPoint(location)))
             return { { WTF::move(element), elementBounds } };

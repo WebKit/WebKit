@@ -68,20 +68,6 @@ dom/FragmentDirectiveGenerator.cpp
 dom/ImageOverlay.cpp
 dom/Node.cpp
 dom/TextEncoderStreamEncoder.cpp
-[ macOS ] editing/AlternativeTextController.cpp
-editing/BreakBlockquoteCommand.cpp
-editing/CachedMatchFinder.cpp
-editing/CompositeEditCommand.cpp
-editing/EditingStyle.cpp
-[ macOS ] editing/Editor.cpp
-editing/InsertParagraphSeparatorCommand.cpp
-editing/MarkupAccumulator.cpp
-editing/ReplaceSelectionCommand.cpp
-editing/TextCheckingHelper.cpp
-editing/TextIterator.cpp
-editing/TextManipulationController.cpp
-editing/VisibleUnits.cpp
-[ iOS ] editing/ios/EditorIOS.mm
 history/CachedFrame.cpp
 history/HistoryItem.cpp
 html/DOMFormData.cpp

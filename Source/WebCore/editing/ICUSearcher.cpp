@@ -30,6 +30,7 @@
 #include "TextBoundaries.h"
 #include <limits>
 #include <wtf/ASCIICType.h>
+#include <wtf/Borrow.h>
 #include <wtf/Compiler.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/ParsingUtilities.h>
@@ -197,7 +198,8 @@ bool isBadMatch(std::span<const char16_t> match, std::span<const char16_t> norma
     normalizeCharacters(match.data(), match.size(), scratchBuffer);
 
     auto a = normalizedTarget;
-    auto b = scratchBuffer.span();
+    Borrow borrowedScratchBuffer = scratchBuffer;
+    auto b = borrowedScratchBuffer->span();
 
     while (true) {
         // Skip runs of non-kana-letter characters. This is necessary so we can
