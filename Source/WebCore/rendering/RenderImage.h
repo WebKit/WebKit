@@ -178,7 +178,6 @@ private:
     LayoutUnit minimumReplacedHeight() const override;
 
     void imageFinishedLoading(const Style::Image&) override final;
-    bool nodeAtPoint(const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction) final;
 
     IntSize imageSizeForError(CachedImage*) const;
     void repaintOrMarkForLayout(ImageSizeChangeType, const IntRect* = nullptr);

@@ -1076,30 +1076,6 @@ RefPtr<HTMLMapElement> RenderImage::imageMap() const
     return imageElement ? imageElement->associatedMapElement() : nullptr;
 }
 
-bool RenderImage::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
-{
-    HitTestResult tempResult(result.hitTestLocation());
-    bool inside = RenderReplaced::nodeAtPoint(request, tempResult, locationInContainer, accumulatedOffset, hitTestAction);
-
-    if (tempResult.innerNode() && element()) {
-        if (RefPtr map = imageMap()) {
-            LayoutRect contentBox = contentBoxRect();
-            float scaleFactor = 1 / style().usedZoom();
-            LayoutPoint mapLocation = locationInContainer.point() - toLayoutSize(accumulatedOffset) - locationOffset() - toLayoutSize(contentBox.location());
-            mapLocation.scale(scaleFactor);
-
-            if (map->mapMouseEvent(mapLocation, contentBox.size(), tempResult))
-                tempResult.setInnerNonSharedNode(protect(element()));
-        }
-    }
-
-    if (!inside && request.resultIsElementList())
-        result.append(tempResult, request);
-    if (inside)
-        result = tempResult;
-    return inside;
-}
-
 void RenderImage::updateAltText()
 {
     if (!element())

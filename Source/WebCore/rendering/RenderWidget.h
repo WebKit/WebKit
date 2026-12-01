@@ -91,7 +91,6 @@ protected:
     void willBeDestroyed() override;
     void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
     void layout() override;
-    bool nodeAtPoint(const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction) override;
     bool requiresLayer() const override;
 
     NaturalDimensions zoomedNaturalDimensions() const override;

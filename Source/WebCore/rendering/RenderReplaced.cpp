@@ -65,6 +65,7 @@
 #include "RenderView.h"
 #include "RenderedDocumentMarker.h"
 #include "ReplacedElementSizing.h"
+#include "ReplacedHitTester.h"
 #include "ReplacedPainter.h"
 #include "SVGResources.h"
 #include "SVGResourcesCache.h"
@@ -265,6 +266,11 @@ Color RenderReplaced::calculateHighlightColor() const
 void RenderReplaced::paint(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     Paint::ReplacedPainter::paint(*this, paintInfo, paintOffset);
+}
+
+bool RenderReplaced::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
+{
+    return Paint::ReplacedHitTester::hitTest(*this, request, result, locationInContainer, accumulatedOffset, action);
 }
 
 bool RenderReplaced::hasReplacedLogicalHeight() const

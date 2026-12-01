@@ -39,9 +39,14 @@ namespace DisplayList {
 class RecorderImpl;
 }
 
+namespace Paint {
+class ReplacedHitTester;
+}
+
 class RenderHTMLCanvas final : public RenderReplaced {
     WTF_MAKE_TZONE_ALLOCATED(RenderHTMLCanvas);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderHTMLCanvas);
+    friend class Paint::ReplacedHitTester;
 public:
     RenderHTMLCanvas(HTMLCanvasElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderHTMLCanvas();
@@ -72,7 +77,6 @@ private:
 
     void layout() override;
     void paintReplaced(PaintInfo&, const LayoutPoint&) override;
-    bool nodeAtPoint(const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction) override;
 
     void intrinsicSizeChanged() override { canvasSizeChanged(); }
     void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;

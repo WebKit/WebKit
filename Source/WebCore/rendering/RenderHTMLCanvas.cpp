@@ -203,20 +203,6 @@ void RenderHTMLCanvas::requestPaintEventIfNeeded(const RenderElement& repaintedR
     }
 }
 
-bool RenderHTMLCanvas::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
-{
-    if (CheckedPtr innerRenderer = this->innerRenderer()) {
-        ASSERT(canHaveChildren());
-
-        for (CheckedRef child : childrenOfType<RenderElement>(*innerRenderer)) {
-            if (child->nodeAtPoint(request, result, locationInContainer, accumulatedOffset, hitTestAction))
-                return true;
-        }
-    }
-
-    return RenderReplaced::nodeAtPoint(request, result, locationInContainer, accumulatedOffset, hitTestAction);
-}
-
 void RenderHTMLCanvas::canvasSizeChanged()
 {
     IntSize canvasSize = canvasElement().size();

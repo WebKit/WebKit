@@ -376,34 +376,6 @@ void RenderEmbeddedObject::layout()
         layoutShadowContent(oldSize);
 }
 
-bool RenderEmbeddedObject::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
-{
-    if (!RenderWidget::nodeAtPoint(request, result, locationInContainer, accumulatedOffset, hitTestAction))
-        return false;
-
-    if (!is<PluginViewBase>(widget()))
-        return true;
-
-    Ref view = downcast<PluginViewBase>(*widget());
-    IntPoint roundedPoint = locationInContainer.roundedPoint();
-
-    if (RefPtr horizontalScrollbar = view->horizontalScrollbar()) {
-        if (horizontalScrollbar->shouldParticipateInHitTesting() && horizontalScrollbar->frameRect().contains(roundedPoint)) {
-            result.setScrollbar(WTF::move(horizontalScrollbar));
-            return true;
-        }
-    }
-
-    if (RefPtr verticalScrollbar = view->verticalScrollbar()) {
-        if (verticalScrollbar->shouldParticipateInHitTesting() && verticalScrollbar->frameRect().contains(roundedPoint)) {
-            result.setScrollbar(WTF::move(verticalScrollbar));
-            return true;
-        }
-    }
-
-    return true;
-}
-
 bool RenderEmbeddedObject::scroll(ScrollDirection direction, ScrollGranularity granularity, unsigned, Element**, RenderBox*, const IntPoint&)
 {
     RefPtr pluginView = dynamicDowncast<PluginViewBase>(widget());
