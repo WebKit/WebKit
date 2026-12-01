@@ -112,6 +112,8 @@ class GLibPort(Port):
         if 'G_DEBUG' not in environment.keys():
             environment['G_DEBUG'] = 'fatal-criticals'
         environment['GSETTINGS_BACKEND'] = 'memory'
+        # Layout tests must only ever use the simulated WebXR devices, so point the OpenXR loader to a runtime manifest that does not exist instead of letting a real runtime from the host environment leak in.
+        environment['XR_RUNTIME_JSON'] = '/nonexistent/openxr_runtime.json'
 
         environment['TEST_RUNNER_INJECTED_BUNDLE_FILENAME'] = self._build_path('lib', 'libTestRunnerInjectedBundle.so')
         environment['WEBKIT_EXEC_PATH'] = self._build_path('bin')
@@ -238,6 +240,8 @@ class GLibPort(Port):
 
     def environment_for_api_tests(self):
         environment = super(GLibPort, self).environment_for_api_tests()
+        # setup_environ_for_server() disables the OpenXR runtime for the layout tests, but the API tests may need a real one.
+        environment.pop('XR_RUNTIME_JSON', None)
         environment['TEST_WEBKIT_API_WEBKIT2_RESOURCES_PATH'] = self.path_from_webkit_base('Tools', 'TestWebKitAPI', 'Resources')
         environment['TEST_WEBKIT_API_WEBKIT2_INJECTED_BUNDLE_PATH'] = self._build_path('lib')
         return environment
