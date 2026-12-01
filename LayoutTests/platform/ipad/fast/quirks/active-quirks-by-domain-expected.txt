@@ -520,6 +520,8 @@ https://www.reddit.com/
         documentSelector: #sink-it-back-to-top
 https://routine.co/
     ShouldDisableCSSSizeShorthandQuirk
+https://satechi.com/
+    NeedsAnchorToBeMouseFocusableQuirk
 https://www.scribd.com/
     NeedsReuseLiveRangeForSelectionUpdateQuirk
 https://www.sfusd.edu/
