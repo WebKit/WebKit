@@ -522,6 +522,12 @@ webkit.org/b/301555 transforms/2d/zoom-menulist.html [ Skip ]
 #////////////////////////////////////////////////////////////////////////////////////////
 
 webkit.org/b/309377 [ arm64 ] http/wpt/webcodecs/videoFrame-video-element-compressed.html [ Failure Pass ]
+
+webkit.org/b/330948 [ Debug ] editing/execCommand/delete-non-editable-range-crash.html [ Pass Timeout ]
+webkit.org/b/323007 [ Debug ] media/video-seek-with-negative-playback.html [ Pass Timeout Failure ]
+[ Debug ] media/media-source/media-source-vttsimple.html [ Pass Failure ]
+[ Debug ] imported/w3c/web-platform-tests/css/css-contain/content-visibility/content-visibility-anchor-positioning-003.html [ Pass Failure ]
+webkit.org/b/330315 http/wpt/webrtc/video-rtpTimestamp-transform.html [ Pass Failure Crash ]
 webkit.org/b/312138 [ Release ] http/wpt/mediasession/setCaptureState.html [ Pass Failure ]
 webkit.org/b/309377 [ arm64 ] imported/w3c/web-platform-tests/html/canvas/element/manual/imagebitmap/canvas-createImageBitmap-video-resize.html [ Failure Pass ]
 
@@ -545,7 +551,7 @@ webkit.org/b/252878 imported/w3c/web-platform-tests/mediacapture-streams/MediaSt
 
 webkit.org/b/235885 webrtc/multi-video.html [ Failure Pass ]
 
-webkit.org/b/257624 [ Release ] fast/mediastream/MediaStream-video-element-enter-background.html [ Failure Pass ]
+webkit.org/b/257624 fast/mediastream/MediaStream-video-element-enter-background.html [ Failure Pass ]
 webkit.org/b/257624 [ Release ] imported/w3c/web-platform-tests/media-source/mediasource-redundant-seek.html [ Failure Pass ]
 webkit.org/b/312138 imported/w3c/web-platform-tests/media-source/mediasource-append-buffer.html [ Failure Pass ]
 
@@ -1216,7 +1222,7 @@ webkit.org/b/329972 [ arm64 ] media/modern-media-controls/scrubber-support/scrub
 
 webkit.org/b/310411 [ arm64 ] fast/events/site-isolation/event-timing-back-forward-cache-duration.html [ Pass Failure ]
 webkit.org/b/330312 [ arm64 ] accessibility/accessible-name-chain-depth-no-crash.html [ Timeout Pass ]
-webkit.org/b/330315 [ Release ] imported/w3c/web-platform-tests/webrtc-encoded-transform/script-metadata-transform.https.html [ Crash Pass ]
+webkit.org/b/330315 imported/w3c/web-platform-tests/webrtc-encoded-transform/script-metadata-transform.https.html [ Crash Pass ]
 
 webkit.org/b/331816 imported/w3c/web-platform-tests/screen-orientation/nested-documents.html [ Pass Failure Crash ]
 webkit.org/b/331816 imported/w3c/web-platform-tests/screen-orientation/fullscreen-interactions.html [ Pass Crash ]

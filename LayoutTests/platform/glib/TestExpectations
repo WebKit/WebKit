@@ -4735,7 +4735,8 @@ webkit.org/b/304180 media/modern-media-controls/tracks-support/on-off-text-track
 webkit.org/b/304615 [ Release ] fast/repaint/missing-out-of-flow-repaint-on-destroy.html [ Pass ImageOnlyFailure ]
 
 webkit.org/b/304619 [ Release ] http/wpt/service-workers/service-worker-preload-when-not-activated.https.html [ Failure Pass Timeout ]
-webkit.org/b/304619 http/wpt/service-workers/service-worker-different-process.https.html [ Failure Pass Timeout ]
+# Crash: webkit.org/b/333728
+webkit.org/b/304619 http/wpt/service-workers/service-worker-different-process.https.html [ Crash Failure Pass Timeout ]
 
 webkit.org/b/305171 fast/inline/text-box-trim-with-underline3.html [ ImageOnlyFailure ]
 
@@ -4867,7 +4868,7 @@ webkit.org/b/309893 http/tests/images/heic-as-heif.html [ Pass Timeout ImageOnly
 webkit.org/b/310178 css3/font-variant-font-face-override.html [ ImageOnlyFailure ]
 webkit.org/b/310178 fast/canvas/fill-text-with-font-features.html [ ImageOnlyFailure ]
 
-webkit.org/b/310213 [ Release ] http/tests/xmlhttprequest/chunked-progress-event-expectedLength.html [ Pass Failure ]
+webkit.org/b/310213 http/tests/xmlhttprequest/chunked-progress-event-expectedLength.html [ Pass Failure ]
 webkit.org/b/306455 http/tests/xmlhttprequest/logout.html [ Failure Pass ]
 
 webkit.org/b/310215 fast/loader/submit-form-while-parsing-2.html [ Pass Failure Timeout ]
@@ -5283,7 +5284,13 @@ webkit.org/b/329971 http/wpt/service-workers/service-worker-fetch-task-cancel-on
 webkit.org/b/328193 fast/forms/select/base/select-translated-option-content-repaint.html [ ImageOnlyFailure Pass ]
 
 webkit.org/b/330502 [ Debug ] media/video-source-error.html [ Failure Pass ]
-webkit.org/b/330503 [ Debug ] http/tests/workers/service/indexeddb-file-posted-to-message-port-after-release.html [ Pass Timeout ]
+# Crash: webkit.org/b/333728
+webkit.org/b/330503 [ Debug ] http/tests/workers/service/indexeddb-file-posted-to-message-port-after-release.html [ Pass Timeout Crash ]
+
+webkit.org/b/333729 webaudio/audioworklet-does-not-leak.html [ Pass Crash ]
+webkit.org/b/333729 webaudio/audioworklet-addmodule-document-stop-crash.html [ Pass Crash ]
+
+webkit.org/b/333533 imported/w3c/web-platform-tests/webaudio/the-audio-api/the-mediaelementaudiosourcenode-interface/mediaElementAudioSource-mediaStreamAudioDestination-stream-crash.html [ Pass Crash ]
 
 webkit.org/b/327259 imported/w3c/web-platform-tests/html/browsers/browsing-the-web/history-traversal/pagereveal/order-in-new-document-navigation-iframe.html [ Failure Pass ]
 webkit.org/b/331423 imported/w3c/web-platform-tests/gpc/navigator-globalPrivacyControl.https.html [ Failure Pass ]

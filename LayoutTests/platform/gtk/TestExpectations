@@ -377,6 +377,8 @@ webkit.org/b/309201 [ Release ] fast/css/getComputedStyle-font-variant-shorthand
 webkit.org/b/311928 [ Release ] fast/css/user-drag-none.html [ Failure Pass ]
 fast/css/view-transitions-webgl.html [ ImageOnlyFailure Pass ]
 
+webkit.org/b/333426 [ Debug ] imported/w3c/web-platform-tests/html/canvas/offscreen/layers/2d.layer.shadow-from-outside-canvas.short-distance-with-clipping.layer-filter.tentative.w.html [ ImageOnlyFailure Crash ]
+
 #////////////////////////////////////////////////////////////////////////////////////////
 # End of Crashing tests
 #////////////////////////////////////////////////////////////////////////////////////////
@@ -538,6 +540,9 @@ webkit.org/b/309376 compositing/animation/animation-backing.html [ Failure Pass 
 
 webkit.org/b/330947 webaudio/suspend-context-while-backgrounded.html [ Failure Pass ]
 webkit.org/b/330948 [ Debug ] editing/execCommand/delete-non-editable-range-crash.html [ Pass Timeout ]
+
+[ Debug ] imported/w3c/web-platform-tests/html/semantics/embedded-content/media-elements/readyState_during_canplay.html [ Pass Failure ]
+imported/w3c/web-platform-tests/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-keyboard-scroll-on-body.html [ Pass Failure ]
 
 #////////////////////////////////////////////////////////////////////////////////////////
 # End of Flaky tests
@@ -1165,7 +1170,7 @@ webkit.org/b/319323 imported/w3c/web-platform-tests/css/css-scroll-snap/input/ke
 
 webkit.org/b/320055 [ Release ] imported/w3c/web-platform-tests/html/interaction/focus/the-autofocus-attribute/update-the-rendering.html [ Failure Pass ]
 webkit.org/b/320058 [ Debug ] ipc/send-filter.html [ Crash Pass ]
-webkit.org/b/320059 [ Debug ] media/media-source/media-source-resize.html [ Timeout Pass ]
+webkit.org/b/320059 [ Debug ] media/media-source/media-source-resize.html [ Failure Timeout Pass ]
 webkit.org/b/320061 inspector/dom-debugger/dom-breakpoint-node-removed-ancestor.html [ Crash Pass ]
 webkit.org/b/320061 inspector/dom-debugger/dom-breakpoint-node-removed-direct.html [ Crash Pass ]
 
