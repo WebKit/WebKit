@@ -173,6 +173,7 @@ public:
     void disableMirrorLayerTree();
     bool hasMirrorLayerTree() const { return !!m_mirror; }
     bool isMirrorLayer(CALayer *) const;
+    void mirrorLayerWasParented();
 
     RetainPtr<CALayer> layerWithIDForTesting(WebCore::PlatformLayerIdentifier) const;
 

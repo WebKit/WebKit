@@ -61,12 +61,15 @@ public:
 
     void didCommitTransactionToPrimaryTree(const IPC::Connection&, const RemoteLayerTreeTransaction&, const std::optional<MainFrameData>&, const TransactionID&, const RemoteLayerTreeHost& primaryHost);
     void didSetLayerContentsInPrimaryTree(WebCore::PlatformLayerIdentifier, const RemoteLayerTreeHost& primaryHost);
+    void copyAnimationsFromPrimaryTree(const RemoteLayerTreeHost&);
 
     void processDidTerminate(WebCore::ProcessIdentifier);
     void processDidLeavePage(WebCore::ProcessIdentifier);
 
 private:
     void copyContentsFromPrimaryLayer(WebCore::PlatformLayerIdentifier, const RemoteLayerTreeHost& primaryHost);
+    void copyAnimationsFromPrimaryLayer(WebCore::PlatformLayerIdentifier, const RemoteLayerTreeHost& primaryHost);
+    void copyPresentationModifiersFromPrimaryLayer(WebCore::PlatformLayerIdentifier, const RemoteLayerTreeHost& primaryHost);
     void updateLayerFrom(const RemoteLayerTreeHost& primaryHost);
 
     RemoteLayerTreeHost m_host;

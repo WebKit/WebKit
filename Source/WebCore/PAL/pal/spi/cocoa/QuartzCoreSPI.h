@@ -129,6 +129,7 @@ typedef struct _CARenderContext CARenderContext;
 
 @interface CAPresentationModifier : NSObject
 - (instancetype)initWithKeyPath:(NSString *)keyPath initialValue:(id)value additive:(BOOL)additive group:(CAPresentationModifierGroup *)group;
+@property (readonly, copy) NSString *keyPath;
 @property (strong) id value;
 @end
 
@@ -146,6 +147,7 @@ typedef NS_OPTIONS(unsigned int, CADisableUpdateMask) {
 - (void)reloadValueForKeyPath:(NSString *)keyPath;
 - (void)addPresentationModifier:(CAPresentationModifier *)modifier;
 - (void)removePresentationModifier:(CAPresentationModifier *)modifier;
+@property (copy) NSArray<CAPresentationModifier *> *presentationModifiers;
 @property BOOL allowsGroupBlending;
 @property BOOL allowsHitTesting;
 @property BOOL hitTestsContentsAlphaChannel;

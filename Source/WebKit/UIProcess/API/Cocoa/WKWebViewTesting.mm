@@ -396,6 +396,12 @@ static RetainPtr<NSArray<NSDictionary<NSString *, NSString *> *>> devicesForTest
     });
 }
 
+- (void)_mirrorLayerWasParentedForTesting
+{
+    if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxy>(_page->drawingArea()))
+        drawingArea->mirrorLayerWasParented();
+}
+
 - (void)_disableMirrorLayerTreeForTesting
 {
     if (RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxy>(_page->drawingArea()))
@@ -453,10 +459,15 @@ static std::optional<uint32_t> hostedContextID(CALayer *layer, _WKCALayerTreeAsT
     return std::nullopt;
 }
 
+// Identities are only meant to compare dumps from the same run.
+static String identityDescription(id object)
+{
+    return makeString(hex(reinterpret_cast<uintptr_t>((__bridge void*)object)));
+}
+
 static String contentsDescription(id contents)
 {
-    // Identities are only meant to compare dumps from the same run.
-    return makeString(String(NSStringFromClass([contents class])), ' ', hex(reinterpret_cast<uintptr_t>((__bridge void*)contents)));
+    return makeString(String(NSStringFromClass([contents class])), ' ', identityDescription(contents));
 }
 
 static String transformToString(const CATransform3D& transform)
@@ -465,6 +476,32 @@ static String transformToString(const CATransform3D& transform)
         transform.m21, ' ', transform.m22, ' ', transform.m23, ' ', transform.m24, "] ["_s,
         transform.m31, ' ', transform.m32, ' ', transform.m33, ' ', transform.m34, "] ["_s,
         transform.m41, ' ', transform.m42, ' ', transform.m43, ' ', transform.m44, ']');
+}
+
+static void dumpCAAnimation(TextStream& ts, CAAnimation *animation)
+{
+    ts.dumpProperty("class"_s, String(NSStringFromClass([animation class])));
+    if (RetainPtr propertyAnimation = dynamic_objc_cast<CAPropertyAnimation>(animation))
+        ts.dumpProperty("key path"_s, String([propertyAnimation keyPath]));
+    ts.dumpProperty("duration"_s, makeString([animation duration]));
+    if ([animation beginTime])
+        ts.dumpProperty("beginTime"_s, makeString([animation beginTime]));
+    if ([animation timeOffset])
+        ts.dumpProperty("timeOffset"_s, makeString([animation timeOffset]));
+    if ([animation speed] != 1)
+        ts.dumpProperty("speed"_s, makeString([animation speed]));
+
+    RetainPtr animationGroup = dynamic_objc_cast<CAAnimationGroup>(animation);
+    if (!animationGroup)
+        return;
+
+    RetainPtr groupedAnimations = [animationGroup animations];
+    // FIXME: Remove the suppression once https://github.com/llvm/llvm-project/pull/230818 is deployed (rdar://189710680).
+    for (SUPPRESS_UNRETAINED_LOCAL CAAnimation *groupedAnimation in groupedAnimations.get()) {
+        TextStream::GroupScope scope(ts);
+        ts << "grouped animation"_s;
+        dumpCAAnimation(ts, groupedAnimation);
+    }
 }
 
 static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALayerTreeAsTextOptions options = _WKCALayerTreeAsTextOptionsNone)
@@ -569,14 +606,20 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
         RetainPtr keys = [layer.animationKeys sortedArrayUsingSelector:@selector(compare:)];
         // FIXME: Remove the suppression once https://github.com/llvm/llvm-project/pull/230818 is deployed (rdar://189710680).
         for (SUPPRESS_UNRETAINED_LOCAL NSString *key in keys.get()) {
-            RetainPtr animation = [layer animationForKey:key];
             TextStream::GroupScope scope(ts);
             ts << "animation "_s << String(key);
-            ts.dumpProperty("class"_s, String(NSStringFromClass([animation class])));
-            if (RetainPtr propertyAnimation = dynamic_objc_cast<CAPropertyAnimation>(animation.get()))
-                ts.dumpProperty("key path"_s, String([propertyAnimation keyPath]));
-            ts.dumpProperty("duration"_s, makeString([animation duration]));
+            RetainPtr animation = [layer animationForKey:key];
+            dumpCAAnimation(ts, animation.get());
         }
+    }
+
+    if (options & _WKCALayerTreeAsTextOptionsIncludePresentationModifiers) {
+#if PLATFORM(MAC)
+        RetainPtr presentationModifiers = [layer presentationModifiers];
+        // FIXME: Remove the suppression once https://github.com/llvm/llvm-project/pull/230818 is deployed (rdar://189710680).
+        for (SUPPRESS_UNRETAINED_LOCAL CAPresentationModifier *presentationModifier in presentationModifiers.get())
+            ts.dumpProperty("presentation modifier"_s, makeString(String([presentationModifier keyPath]), ' ', identityDescription(presentationModifier)));
+#endif
     }
 
     if (!traverse)

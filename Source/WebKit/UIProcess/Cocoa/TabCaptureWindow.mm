@@ -112,7 +112,7 @@ void TabCaptureWindow::attachLayer(WebPageProxy& page)
         return;
     }
 
-    drawingArea->enableMirrorLayerTree()->whenSettled(RunLoop::mainSingleton(), [weakThis = WeakPtr { *this }](auto&& result) {
+    drawingArea->enableMirrorLayerTree()->whenSettled(RunLoop::mainSingleton(), [weakThis = WeakPtr { *this }, weakDrawingArea = WeakPtr { *drawingArea }](auto&& result) {
         RefPtr protectedThis = weakThis;
         if (!protectedThis)
             return;
@@ -136,6 +136,8 @@ void TabCaptureWindow::attachLayer(WebPageProxy& page)
         }
 
         [contentViewLayer insertSublayer:result->layer.get() atIndex:0];
+        if (RefPtr drawingArea = weakDrawingArea)
+            drawingArea->mirrorLayerWasParented();
         protectedThis->updateSize();
         protectedThis->m_readyPromiseProducer.resolve();
 

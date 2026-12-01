@@ -890,6 +890,12 @@ bool RemoteLayerTreeDrawingAreaProxy::isMirrorLayer(CALayer *layer) const
     return layer && m_mirror && m_mirror->layer() == layer;
 }
 
+void RemoteLayerTreeDrawingAreaProxy::mirrorLayerWasParented()
+{
+    if (m_mirror && m_remoteLayerTreeHost)
+        m_mirror->copyAnimationsFromPrimaryTree(*m_remoteLayerTreeHost);
+}
+
 void RemoteLayerTreeDrawingAreaProxy::initializeSlowFrameIndicator()
 {
     lazyInitialize(m_slowFrameIndicatorLayer, adoptNS([[_WKSlowFrameHUDLayer alloc] initWithDrawingArea:this]));

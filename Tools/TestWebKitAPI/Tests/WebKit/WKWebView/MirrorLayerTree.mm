@@ -48,7 +48,8 @@ static constexpr _WKCALayerTreeAsTextOptions mirrorComparisonOptions = _WKCALaye
     | _WKCALayerTreeAsTextOptionsIncludeTransforms
     | _WKCALayerTreeAsTextOptionsIncludeVisibility
     | _WKCALayerTreeAsTextOptionsIncludeContents
-    | _WKCALayerTreeAsTextOptionsIncludeAnimations;
+    | _WKCALayerTreeAsTextOptionsIncludeAnimations
+    | _WKCALayerTreeAsTextOptionsIncludePresentationModifiers;
 
 // Video layers are compared by the context they host rather than by class or name.
 static constexpr _WKCALayerTreeAsTextOptions videoComparisonOptions = mirrorComparisonOptions & ~(_WKCALayerTreeAsTextOptionsIncludeLayerClasses | _WKCALayerTreeAsTextOptionsIncludeNames);
@@ -79,8 +80,10 @@ public:
         Util::run(&done);
 
         m_layer = WTF::move(layer);
-        if (m_layer)
+        if (m_layer) {
             [[[m_window contentView] layer] addSublayer:m_layer];
+            [m_webView _mirrorLayerWasParentedForTesting];
+        }
     }
 
     void disable()
@@ -258,6 +261,87 @@ TEST(MirrorLayerTree, FlippedSuperlayer)
     [webView objectByEvaluatingJavaScript:@"document.getElementById('solid').style.background = 'red'; 1"];
     mirror.expectMatchesPrimaryTree();
     EXPECT_EQ([mirror.layer() contentsAreFlipped], [[webView layer] contentsAreFlipped]);
+}
+
+static NSString *const animationContent = @""
+    "<style>"
+    "@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }"
+    "@keyframes fade { from { opacity: 1; } to { opacity: 0.2; } }"
+    "div { position: absolute; width: 100px; height: 100px; background: blue; }"
+    "#spinning { left: 10px; top: 10px; animation: spin 2s linear infinite; }"
+    "#paused { left: 120px; top: 10px; animation: spin 2s linear infinite; animation-delay: -0.5s; }"
+    "#later { left: 230px; top: 10px; }"
+    ".fading { animation: fade 1s ease-in-out infinite alternate; }"
+    "</style>"
+    "<div id='spinning'></div><div id='paused'></div><div id='later'></div>";
+
+// Animations that are paused before they start are not accelerated, so #paused is paused once running.
+static void pauseAnimation(TestWKWebView *webView)
+{
+    [webView objectByEvaluatingJavaScript:@"document.getElementById('paused').style.animationPlayState = 'paused'; 1"];
+    [webView waitForNextPresentationUpdate];
+}
+
+TEST(MirrorLayerTree, ThreadedAnimations)
+{
+    RetainPtr webView = createMirrorWebView(^(WKWebViewConfiguration *configuration) {
+        setFeatureEnabled(configuration, @"ThreadedTimeBasedAnimationsEnabled", true);
+    });
+    [webView synchronouslyLoadHTMLString:animationContent];
+    [webView waitForNextPresentationUpdate];
+
+    auto waitForPresentationModifierInPrimaryTree = [&](NSString *keyPath, bool isExpected) {
+        RetainPtr presentationModifier = [@"presentation modifier " stringByAppendingString:keyPath];
+        EXPECT_TRUE(Util::waitFor([&] {
+            return [[webView _caLayerTreeAsTextWithOptions:mirrorComparisonOptions] containsString:presentationModifier] == isExpected;
+        }));
+    };
+    waitForPresentationModifierInPrimaryTree(@"transform", true);
+    pauseAnimation(webView.get());
+
+    // These animations started before the mirror, so they come with its full state.
+    LayerTreeMirror mirror(webView);
+    ASSERT_NOT_NULL(mirror.layer());
+    mirror.expectMatchesPrimaryTree();
+
+    // This one goes through regular commits.
+    [webView objectByEvaluatingJavaScript:@"document.getElementById('later').classList.add('fading'); 1"];
+    waitForPresentationModifierInPrimaryTree(@"opacity", true);
+    mirror.expectMatchesPrimaryTree();
+
+    [webView objectByEvaluatingJavaScript:@"document.getElementById('later').classList.remove('fading'); 1"];
+    waitForPresentationModifierInPrimaryTree(@"opacity", false);
+    mirror.expectMatchesPrimaryTree();
+}
+
+TEST(MirrorLayerTree, CoreAnimationAnimations)
+{
+    RetainPtr webView = createMirrorWebView(^(WKWebViewConfiguration *configuration) {
+        setFeatureEnabled(configuration, @"ThreadedTimeBasedAnimationsEnabled", false);
+    });
+    [webView synchronouslyLoadHTMLString:animationContent];
+    [webView waitForNextPresentationUpdate];
+    pauseAnimation(webView.get());
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView _caLayerTreeAsTextWithOptions:mirrorComparisonOptions] containsString:@"(speed 0)"];
+    }));
+
+    // CA animations can't be replayed from the full state, so they are copied from the primary tree.
+    // Their timing is kept so that the mirror shows the same frame instead of restarting them.
+    LayerTreeMirror mirror(webView);
+    ASSERT_NOT_NULL(mirror.layer());
+    mirror.expectMatchesPrimaryTree();
+    RetainPtr mirrorTree = mirror.mirrorTreeAsText();
+    EXPECT_TRUE([mirrorTree containsString:@"animation "]);
+    EXPECT_TRUE([mirrorTree containsString:@"(beginTime "]);
+    EXPECT_TRUE([mirrorTree containsString:@"(speed 0)"]);
+    EXPECT_TRUE([mirrorTree containsString:@"(timeOffset "]);
+
+    [webView objectByEvaluatingJavaScript:@"document.getElementById('later').classList.add('fading'); 1"];
+    mirror.expectMatchesPrimaryTree();
+
+    [webView objectByEvaluatingJavaScript:@"document.getElementById('spinning').style.animation = 'none'; 1"];
+    mirror.expectMatchesPrimaryTree();
 }
 
 struct Pixel {

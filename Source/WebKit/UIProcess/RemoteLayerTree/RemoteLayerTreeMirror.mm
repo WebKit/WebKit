@@ -31,8 +31,10 @@
 #import "RemoteLayerTreeTransaction.h"
 #import <QuartzCore/QuartzCore.h>
 #import <WebCore/WebActionDisablingCALayerDelegate.h>
+#import <pal/spi/cocoa/QuartzCoreSPI.h>
 #import <wtf/Borrow.h>
 #import <wtf/TZoneMallocInlines.h>
+#import <wtf/cocoa/TypeCastsCocoa.h>
 
 namespace WebKit {
 
@@ -74,8 +76,11 @@ void RemoteLayerTreeMirror::didReceiveFullState(const IPC::Connection& connectio
     }
 
     for (auto& transaction : borrow(fullState)) {
-        for (auto layerID : transaction->changedLayerProperties().keys())
+        for (auto layerID : transaction->changedLayerProperties().keys()) {
             copyContentsFromPrimaryLayer(layerID, primaryHost);
+            copyAnimationsFromPrimaryLayer(layerID, primaryHost);
+            copyPresentationModifiersFromPrimaryLayer(layerID, primaryHost);
+        }
     }
 
     if (hasMainFrame) {
@@ -96,8 +101,11 @@ void RemoteLayerTreeMirror::didCommitTransactionToPrimaryTree(const IPC::Connect
     m_host.updateLayerTree(connection, transaction, mainFrameData);
     ASSERT(!m_host.rootLayer() || [m_host.rootLayer() superlayer] == m_mirrorRootLayer);
 
-    for (auto layerID : transaction.changedLayerProperties().keys())
+    for (auto& [layerID, properties] : transaction.changedLayerProperties()) {
         copyContentsFromPrimaryLayer(layerID, primaryHost);
+        if (properties->changedProperties.contains(LayerChange::AnimationsChanged))
+            copyPresentationModifiersFromPrimaryLayer(layerID, primaryHost);
+    }
 
     updateLayerFrom(primaryHost);
 }
@@ -113,6 +121,42 @@ void RemoteLayerTreeMirror::copyContentsFromPrimaryLayer(WebCore::PlatformLayerI
     RefPtr mirrorNode = m_host.nodeForID(layerID);
     if (primaryNode && mirrorNode)
         mirrorNode->copyContentsFrom(*primaryNode);
+}
+
+void RemoteLayerTreeMirror::copyAnimationsFromPrimaryLayer(WebCore::PlatformLayerIdentifier layerID, const RemoteLayerTreeHost& primaryHost)
+{
+    RetainPtr primaryLayer = primaryHost.layerForID(layerID);
+    RetainPtr mirrorLayer = m_host.layerForID(layerID);
+    if (!primaryLayer || !mirrorLayer)
+        return;
+
+    [mirrorLayer removeAllAnimations];
+    // FIXME: Remove the suppression once https://github.com/llvm/llvm-project/pull/230818 is deployed (rdar://189710680).
+    for (SUPPRESS_UNRETAINED_LOCAL NSString *key in [primaryLayer animationKeys]) {
+        RetainPtr animation = checked_objc_cast<CAAnimation>(adoptNS([[primaryLayer animationForKey:key] copy]));
+        // We clear the delegate so that the mirror does not report animation events to the web process through the primary delegate.
+        [animation setDelegate:nil];
+        [mirrorLayer addAnimation:animation forKey:key];
+    }
+}
+
+void RemoteLayerTreeMirror::copyPresentationModifiersFromPrimaryLayer(WebCore::PlatformLayerIdentifier layerID, const RemoteLayerTreeHost& primaryHost)
+{
+#if PLATFORM(MAC)
+    RetainPtr primaryLayer = primaryHost.layerForID(layerID);
+    RetainPtr mirrorLayer = m_host.layerForID(layerID);
+    if (primaryLayer && mirrorLayer)
+        [mirrorLayer setPresentationModifiers:[primaryLayer presentationModifiers]];
+#else
+    UNUSED_PARAM(layerID);
+    UNUSED_PARAM(primaryHost);
+#endif
+}
+
+void RemoteLayerTreeMirror::copyAnimationsFromPrimaryTree(const RemoteLayerTreeHost& primaryHost)
+{
+    for (auto layerID : m_host.nodes().keys())
+        copyAnimationsFromPrimaryLayer(layerID, primaryHost);
 }
 
 void RemoteLayerTreeMirror::updateLayerFrom(const RemoteLayerTreeHost& primaryHost)

@@ -75,6 +75,7 @@ typedef NS_OPTIONS(NSUInteger, _WKCALayerTreeAsTextOptions) {
     _WKCALayerTreeAsTextOptionsIncludeVisibility = 1 << 5,
     _WKCALayerTreeAsTextOptionsIncludeContents = 1 << 6,
     _WKCALayerTreeAsTextOptionsIncludeAnimations = 1 << 7,
+    _WKCALayerTreeAsTextOptionsIncludePresentationModifiers = 1 << 8,
 };
 
 // What WebKit's capture permission prompt would show, kept current while it is up.
@@ -121,6 +122,7 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA))
 - (NSString *)_caLayerTreeAsTextForLayer:(CALayer *)layer options:(_WKCALayerTreeAsTextOptions)options;
 
 - (void)_enableMirrorLayerTreeForTesting:(void (^)(CALayer * _Nullable mirrorLayer))completionHandler;
+- (void)_mirrorLayerWasParentedForTesting;
 - (void)_disableMirrorLayerTreeForTesting;
 
 - (NSDictionary<NSString *, id> *)_propertiesOfLayerWithID:(unsigned long long)layerID;
