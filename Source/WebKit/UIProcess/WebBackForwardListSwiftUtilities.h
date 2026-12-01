@@ -41,8 +41,10 @@
 #include <wtf/Vector.h>
 #include <wtf/WeakPtr.h>
 
-// Workaround for rdar://162358154. StdlibExtras.swift uses this even without BACK_FORWARD_LIST_SWIFT.
+// Workaround for rdar://162358154. StdlibExtras.swift and WKSharingServicePickerDelegate.swift use these even without
+// BACK_FORWARD_LIST_SWIFT.
 using SpanConstChar = std::span<const char>;
+using SpanConstUInt8 = std::span<const uint8_t>;
 
 #if ENABLE(BACK_FORWARD_LIST_SWIFT)
 

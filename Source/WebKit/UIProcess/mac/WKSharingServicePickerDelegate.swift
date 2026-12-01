@@ -153,7 +153,15 @@ extension WKSharingServicePickerDelegate {
         // FIXME: Pass `data.span` directly once rdar://193716908 is fixed. Swift rejects a span of a `let` that's
         // initialized later, as `data` is above.
         let pasteboardData = data
+        #if compiler(>=6.4)
         page.replaceSelectionWithPasteboardData(pasteboardTypes, pasteboardData.span)
+        #else
+        // Swift 6.3 doesn't make the overload that takes a Span.
+        unsafe pasteboardData.span.withUnsafeBufferPointer { buffer in
+            let bytes = unsafe buffer.baseAddress.map { unsafe SpanConstUInt8($0, buffer.count) } ?? SpanConstUInt8()
+            unsafe page.replaceSelectionWithPasteboardData(pasteboardTypes, bytes)
+        }
+        #endif
     }
 
     @objc(sharingService:sourceWindowForShareItems:sharingContentScope:)
