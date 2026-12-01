@@ -2416,7 +2416,9 @@ static const char* navigationPageHTML = "<html><body>"
 
 static WebKitTestServer* kServer;
 
-static void serverCallback(SoupServer*, SoupServerMessage* message, const char*, GHashTable*, gpointer)
+static GUniquePtr<char> transcriptPageHTML(const char* field, unsigned slowKeyDownMilliseconds, bool inFrame);
+
+static void serverCallback(SoupServer*, SoupServerMessage* message, const char* path, GHashTable* query, gpointer)
 {
     if (soup_server_message_get_method(message) != SOUP_METHOD_GET) {
         soup_server_message_set_status(message, SOUP_STATUS_NOT_IMPLEMENTED, nullptr);
@@ -2425,6 +2427,28 @@ static void serverCallback(SoupServer*, SoupServerMessage* message, const char*,
 
     soup_server_message_set_status(message, SOUP_STATUS_OK, nullptr);
     auto* responseBody = soup_server_message_get_response_body(message);
+    if (!g_strcmp0(path, "/transcript-main") || !g_strcmp0(path, "/transcript-frame")) {
+        const char* field = query ? static_cast<const char*>(g_hash_table_lookup(query, "field")) : nullptr;
+        const char* slow = query ? static_cast<const char*>(g_hash_table_lookup(query, "slow")) : nullptr;
+        g_assert_nonnull(field);
+        g_assert_nonnull(slow);
+        GUniquePtr<char> html;
+        if (!g_strcmp0(path, "/transcript-frame"))
+            html = transcriptPageHTML(field, atoi(slow), true);
+        else {
+            // The frame comes from another site (localhost against 127.0.0.1), so with site isolation it runs in another
+            // web process. It covers the place where the field is in the other transcript runs.
+            html.reset(g_strdup_printf("<style>body{margin:0}#frame{position:absolute;left:0;top:0;width:300px;height:60px;margin:0;padding:0;border:0}</style>"
+                "<iframe id='frame' src='http://localhost:%u/transcript-frame?field=%s&slow=%s'></iframe>"
+                "<script>var replies = {}; var frameReady = false;"
+                "addEventListener('message', event => { if (event.data === 'ready') frameReady = true; else replies[event.data.id] = event.data.result; });"
+                "</script>", kServer->port(), field, slow));
+        }
+        auto length = unsafeSpan(html.get()).size();
+        soup_message_body_append_take(responseBody, reinterpret_cast<guchar*>(html.release()), length);
+        soup_message_body_complete(responseBody);
+        return;
+    }
     soup_message_body_append(responseBody, SOUP_MEMORY_STATIC, navigationPageHTML, strlen(navigationPageHTML));
     soup_message_body_complete(responseBody);
 }
@@ -3209,30 +3233,115 @@ static unsigned transcriptKeyval(const char* name)
     return nameSpan[0];
 }
 
-static GUniquePtr<char> transcriptFieldText(InputMethodTest* test, const char* field)
-{
-    const char* script = !g_strcmp0(field, "contenteditable")
-        ? "editable.textContent.replace(/\\u00a0/g, ' ')" : "editable.value";
-    return GUniquePtr<char>(WebViewTest::javascriptResultToCString(test->runJavaScriptAndWaitUntilFinished(script, nullptr)));
-}
-
-static void replayInputMethodTranscript(InputMethodTest* test, const InputMethodTranscript& transcript, const char* field, unsigned slowKeyDownMilliseconds)
+// The page a transcript runs in: the field, with its events logged. In a frame, the page also runs the scripts its parent
+// posts to it, and posts the results back.
+static GUniquePtr<char> transcriptPageHTML(const char* field, unsigned slowKeyDownMilliseconds, bool inFrame)
 {
     GUniquePtr<char> element;
     if (!g_strcmp0(field, "contenteditable"))
         element.reset(g_strdup("<div id='editable' contenteditable spellcheck='false'></div>"));
     else
         element.reset(g_strdup_printf("<%s id='editable' spellcheck='false'>%s", field, !g_strcmp0(field, "textarea") ? "</textarea>" : ""));
-    GUniquePtr<char> html(g_strdup_printf("<style>#editable{position:absolute;left:0;top:0;width:300px;height:60px;margin:0;padding:0;border:0;font:16px monospace}</style>%s"
+    return GUniquePtr<char>(g_strdup_printf("<style>body{margin:0}#editable{position:absolute;left:0;top:0;width:300px;height:60px;margin:0;padding:0;border:0;font:16px monospace}</style>%s"
         "<script>var editable = document.getElementById('editable'); var log = [];"
         "editable.addEventListener('keydown', () => { for (let end = performance.now() + %u; performance.now() < end;) { } });"
         "for (let type of ['beforeinput', 'input']) editable.addEventListener(type, event => log.push(event.type + ':' + event.inputType + ':' + (event.data ?? '')));"
         "var compositionLog = [];"
         "for (let type of ['compositionstart', 'compositionend']) editable.addEventListener(type, event => { log.push(event.type + ':' + event.data); compositionLog.push(event.type.substring(11) + ':' + event.data); });"
-        "</script>", element.get(), slowKeyDownMilliseconds));
-    test->loadHtml(html.get(), nullptr);
-    test->waitUntilLoadFinished();
-    test->focusEditableAndWaitUntilInputMethodEnabled();
+        "%s</script>", element.get(), slowKeyDownMilliseconds,
+        inFrame ? "addEventListener('message', event => { let result; try { result = String((0, eval)(event.data.script)); } catch (exception) { result = 'exception: ' + exception; } parent.postMessage({ id: event.data.id, result }, '*'); });"
+            "parent.postMessage('ready', '*');" : ""));
+}
+
+// Runs a script in the page that has the field and returns its result as a string. A frame from another site can't be
+// reached from the main frame's scripts, so the script is posted to it, and this waits for the answer.
+static GUniquePtr<char> transcriptEvaluate(InputMethodTest* test, bool inFrame, const char* script)
+{
+    if (!inFrame)
+        return GUniquePtr<char>(WebViewTest::javascriptResultToCString(test->runJavaScriptAndWaitUntilFinished(script, nullptr)));
+
+    static unsigned lastRequestID;
+    unsigned requestID = ++lastRequestID;
+    GString* escapedScript = g_string_new(nullptr);
+    for (char character : unsafeSpan(script)) {
+        if (character == '\\' || character == '"')
+            g_string_append_c(escapedScript, '\\');
+        g_string_append_c(escapedScript, character);
+    }
+    GUniquePtr<char> post(g_strdup_printf("frame.contentWindow.postMessage({ id: %u, script: \"%s\" }, '*')", requestID, escapedScript->str));
+    g_string_free(escapedScript, TRUE);
+    test->runJavaScriptAndWaitUntilFinished(post.get(), nullptr);
+
+    GUniquePtr<char> reply(g_strdup_printf("replies[%u] ?? null", requestID));
+    for (unsigned i = 0; i < 200; ++i) {
+        auto* result = test->runJavaScriptAndWaitUntilFinished(reply.get(), nullptr);
+        if (!WebViewTest::javascriptResultIsNull(result))
+            return GUniquePtr<char>(WebViewTest::javascriptResultToCString(result));
+        test->runMainLoopWithTimeout(10);
+    }
+    g_error("The frame didn't answer \"%s\"", script);
+    return nullptr;
+}
+
+static GUniquePtr<char> transcriptFieldText(InputMethodTest* test, bool inFrame, const char* field)
+{
+    const char* script = !g_strcmp0(field, "contenteditable")
+        ? "editable.textContent.replace(/\\u00a0/g, ' ')" : "editable.value";
+    return transcriptEvaluate(test, inFrame, script);
+}
+
+// The web processes this process started.
+static unsigned webProcessCount()
+{
+    unsigned count = 0;
+    GUniquePtr<char> ownPID(g_strdup_printf("%d", getpid()));
+    GDir* proc = g_dir_open("/proc", 0, nullptr);
+    g_assert_nonnull(proc);
+    while (const char* name = g_dir_read_name(proc)) {
+        GUniquePtr<char> statPath(g_build_filename("/proc", name, "stat", nullptr));
+        GUniqueOutPtr<char> stat;
+        if (!g_file_get_contents(statPath.get(), &stat.outPtr(), nullptr, nullptr))
+            continue;
+        // "PID (NAME) STATE PPID ...": the name is cut to 15 characters, and has no spaces here.
+        GUniquePtr<char*> fields(g_strsplit(stat.get(), " ", 5));
+        if (g_strv_length(fields.get()) < 4)
+            continue;
+        bool isWebProcess = !g_strcmp0(fields.get()[1], "(WebKitWebProces)") || !g_strcmp0(fields.get()[1], "(WPEWebProcess)");
+        if (isWebProcess && !g_strcmp0(fields.get()[3], ownPID.get()))
+            count++;
+    }
+    g_dir_close(proc);
+    return count;
+}
+
+static void enableSiteIsolation(WebKitWebView* webView)
+{
+    auto* features = webkit_settings_get_all_features();
+    auto* siteIsolation = webkit_feature_list_find(features, "SiteIsolation");
+    g_assert_nonnull(siteIsolation);
+    webkit_settings_set_feature_enabled(webkit_web_view_get_settings(webView), siteIsolation, TRUE);
+    webkit_feature_list_unref(features);
+}
+
+static void replayInputMethodTranscript(InputMethodTest* test, const InputMethodTranscript& transcript, const char* field, unsigned slowKeyDownMilliseconds, bool inFrame)
+{
+    if (inFrame) {
+        enableSiteIsolation(test->webView());
+        GUniquePtr<char> path(g_strdup_printf("/transcript-main?field=%s&slow=%u", field, slowKeyDownMilliseconds));
+        test->loadURI(kServer->getURIForPath(path.get()));
+        test->waitUntilLoadFinished();
+        test->assertJavaScriptBecomesTrue("frameReady");
+        // Without site isolation the frame would share the main frame's process, and the run would test nothing new.
+        g_assert_cmpuint(webProcessCount(), >=, 2);
+        // A click, not a script focus: the field is in a frame from another site.
+        test->clickMouseButton(10, 10);
+        test->waitUntilInputMethodEnabled();
+    } else {
+        auto html = transcriptPageHTML(field, slowKeyDownMilliseconds, false);
+        test->loadHtml(html.get(), nullptr);
+        test->waitUntilLoadFinished();
+        test->focusEditableAndWaitUntilInputMethodEnabled();
+    }
 
     GUniquePtr<char> expected;
     GUniquePtr<char> expectedComposition;
@@ -3260,7 +3369,10 @@ static void replayInputMethodTranscript(InputMethodTest* test, const InputMethod
         } else if (!g_strcmp0(command, "expect-preedit")) {
             expectedPreedit.reset(g_strdup(argc > 1 ? argv.get()[1] : ""));
         } else if (!g_strcmp0(command, "script")) {
-            test->runJavaScriptAndWaitUntilFinished(argv.get()[1], nullptr);
+            if (inFrame)
+                transcriptEvaluate(test, inFrame, argv.get()[1]);
+            else
+                test->runJavaScriptAndWaitUntilFinished(argv.get()[1], nullptr);
         } else if (!g_strcmp0(command, "commit")) {
             g_signal_emit_by_name(test->m_context.get(), "committed", argv.get()[1], nullptr);
         } else if (!g_strcmp0(command, "preedit")) {
@@ -3295,21 +3407,21 @@ static void replayInputMethodTranscript(InputMethodTest* test, const InputMethod
     g_assert_nonnull(expected.get());
 
     // Wait for the field to reach the expected text, then check that it stays there.
-    auto text = transcriptFieldText(test, field);
+    auto text = transcriptFieldText(test, inFrame, field);
     for (unsigned i = 0; i < 100 && g_strcmp0(text.get(), expected.get()); ++i) {
         test->runMainLoopWithTimeout(20);
-        text = transcriptFieldText(test, field);
+        text = transcriptFieldText(test, inFrame, field);
     }
     test->runMainLoopWithTimeout(200);
-    text = transcriptFieldText(test, field);
+    text = transcriptFieldText(test, inFrame, field);
     if (g_strcmp0(text.get(), expected.get())) {
-        GUniquePtr<char> log(WebViewTest::javascriptResultToCString(test->runJavaScriptAndWaitUntilFinished("log.join(' | ')", nullptr)));
-        g_message("Transcript %s in %s, keydown taking %u ms: got \"%s\", expected \"%s\". Events: %s",
-            transcript.name, field, slowKeyDownMilliseconds, text.get(), expected.get(), log.get());
+        auto log = transcriptEvaluate(test, inFrame, "log.join(' | ')");
+        g_message("Transcript %s in %s%s, keydown taking %u ms: got \"%s\", expected \"%s\". Events: %s",
+            transcript.name, field, inFrame ? " in a cross-site frame" : "", slowKeyDownMilliseconds, text.get(), expected.get(), log.get());
     }
     g_assert_cmpstr(text.get(), ==, expected.get());
 
-    GUniquePtr<char> composition(WebViewTest::javascriptResultToCString(test->runJavaScriptAndWaitUntilFinished("compositionLog.join(' ')", nullptr)));
+    auto composition = transcriptEvaluate(test, inFrame, "compositionLog.join(' ')");
     if (expectedComposition) {
         if (g_strcmp0(composition.get(), expectedComposition.get()))
             g_message("Transcript %s in %s, keydown taking %u ms: composition events \"%s\", expected \"%s\"",
@@ -3336,6 +3448,8 @@ static void replayInputMethodTranscript(InputMethodTest* test, const InputMethod
     test->setPreeditCursorOffset(-1);
     // The page may have moved the focus to another field, and a click can already have reset the input method context
     // (GTK does on a button press).
+    if (inFrame)
+        transcriptEvaluate(test, inFrame, "document.activeElement.blur()");
     test->runJavaScriptAndWaitUntilFinished("document.activeElement.blur()", nullptr);
     if (test->m_context->enabled)
         test->waitUntilInputMethodDisabled();
@@ -3362,13 +3476,14 @@ static bool transcriptRunsInField(const InputMethodTranscript& transcript, const
 struct InputMethodTranscriptRun {
     const InputMethodTranscript& transcript;
     const char* field;
+    bool inCrossSiteFrame;
 };
 
 static void testWebKitInputMethodContextTranscript(InputMethodTest* test, gconstpointer data)
 {
     const auto& run = *static_cast<const InputMethodTranscriptRun*>(data);
     for (unsigned slowKeyDownMilliseconds : { 0, 30 })
-        replayInputMethodTranscript(test, run.transcript, run.field, slowKeyDownMilliseconds);
+        replayInputMethodTranscript(test, run.transcript, run.field, slowKeyDownMilliseconds, run.inCrossSiteFrame);
 }
 
 void beforeAll()
@@ -3406,7 +3521,22 @@ void beforeAll()
                 continue;
             GUniquePtr<char> testPath(g_strdup_printf("/webkit/WebKitInputMethodContextTranscript/%s/%s", transcript.name, field));
             // Lives as long as the test program.
-            auto* run = new InputMethodTranscriptRun { transcript, field };
+            auto* run = new InputMethodTranscriptRun { transcript, field, false };
+            g_test_add(testPath.get(), InputMethodTest, run, InputMethodTest::setUp, testWebKitInputMethodContextTranscript, InputMethodTest::tearDown);
+        }
+    }
+    // Some transcripts again, with the field in a frame from another site and site isolation on: the edits have to go to
+    // the frame's process. One transcript for each kind of edit.
+    for (const auto& transcript : inputMethodTranscripts) {
+        static constexpr std::array frameTranscripts { "telex-without-preedit", "correction-after-commit", "preedit-ended-by-click", "mozc-convert-and-commit", "keys-and-commits" };
+        if (std::ranges::none_of(frameTranscripts, [&](const char* name) { return !g_strcmp0(name, transcript.name); }))
+            continue;
+        for (const char* field : { "textarea", "input", "contenteditable" }) {
+            if (!transcriptRunsInField(transcript, field))
+                continue;
+            GUniquePtr<char> testPath(g_strdup_printf("/webkit/WebKitInputMethodContextTranscriptSiteIsolation/%s/%s", transcript.name, field));
+            // Lives as long as the test program.
+            auto* run = new InputMethodTranscriptRun { transcript, field, true };
             g_test_add(testPath.get(), InputMethodTest, run, InputMethodTest::setUp, testWebKitInputMethodContextTranscript, InputMethodTest::tearDown);
         }
     }
