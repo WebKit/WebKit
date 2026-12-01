@@ -416,6 +416,11 @@ NODELETE static bool isDelayed(const ComputedEffectTiming& computedTiming)
     return computedTiming.localTime.value() < (computedTiming.endTime - computedTiming.activeDuration);
 }
 
+static Inspector::Protocol::Animation::AnimationId generateTrackingAnimationId()
+{
+    return makeString("animation:"_s, generateInspectorObjectIdentifierString());
+}
+
 void InspectorAnimationAgent::willApplyKeyframeEffect(const Styleable& target, KeyframeEffect& keyframeEffect, const ComputedEffectTiming& computedTiming)
 {
     RefPtr animation = keyframeEffect.animation();
@@ -424,7 +429,7 @@ void InspectorAnimationAgent::willApplyKeyframeEffect(const Styleable& target, K
         return;
 
     auto ensureResult = m_trackedStyleOriginatedAnimationData.ensure(styleOriginatedAnimation.get(), [&] () -> UniqueRef<TrackedStyleOriginatedAnimationData> {
-        return makeUniqueRef<TrackedStyleOriginatedAnimationData>(TrackedStyleOriginatedAnimationData { makeString("animation:"_s, generateInspectorObjectIdentifierString()), computedTiming });
+        return makeUniqueRef<TrackedStyleOriginatedAnimationData>(TrackedStyleOriginatedAnimationData { generateTrackingAnimationId(), computedTiming });
     });
     auto& trackingData = ensureResult.iterator->value.get();
 
@@ -450,7 +455,7 @@ void InspectorAnimationAgent::willApplyKeyframeEffect(const Styleable& target, K
             animationAnimationState = Inspector::Protocol::Animation::AnimationState::Canceled;
             break;
         }
-    } else if (trackingData.lastComputedTiming.currentIteration != computedTiming.currentIteration) {
+    } else if (computedTiming.phase == AnimationEffectPhase::Active && trackingData.lastComputedTiming.currentIteration != computedTiming.currentIteration) {
         // Iterations are represented by sequential "active" state events.
         animationAnimationState = Inspector::Protocol::Animation::AnimationState::Active;
     }
@@ -465,19 +470,60 @@ void InspectorAnimationAgent::willApplyKeyframeEffect(const Styleable& target, K
         .setAnimationState(animationAnimationState.value())
         .release();
 
-    if (ensureResult.isNewEntry) {
-        if (auto nodeId = pushStyleableElementToFrontend(target))
-            event->setNodeId(nodeId);
-
-        if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation.get()))
-            event->setAnimationName(cssAnimation->animationName());
-        else if (RefPtr cssTransition = dynamicDowncast<CSSTransition>(animation.get()))
-            event->setTransitionProperty(cssTransition->transitionProperty());
-        else
-            ASSERT_NOT_REACHED();
-    }
+    if (ensureResult.isNewEntry)
+        setTrackingUpdateDetails(event.get(), target, *styleOriginatedAnimation);
 
     m_frontendDispatcher->trackingUpdate(protect(protect(environment())->executionStopwatch())->elapsedTime().seconds(), WTF::move(event));
+}
+
+void InspectorAnimationAgent::didChangeStyleOriginatedAnimationPhase(StyleOriginatedAnimation& animation, AnimationEffectPhase previousPhase, AnimationEffectPhase phase)
+{
+    if (phase == AnimationEffectPhase::Idle) {
+        if (m_trackedStyleOriginatedAnimationData.contains(&animation)) {
+            stopTrackingStyleOriginatedAnimation(animation);
+            return;
+        }
+
+        // The animation was canceled before willApplyKeyframeEffect() created its record.
+        if (previousPhase != AnimationEffectPhase::Before && previousPhase != AnimationEffectPhase::Active)
+            return;
+
+        auto target = animation.owningElement();
+        if (!target)
+            return;
+
+        auto event = Inspector::Protocol::Animation::TrackingUpdate::create()
+            .setTrackingAnimationId(generateTrackingAnimationId())
+            .setAnimationState(Inspector::Protocol::Animation::AnimationState::Canceled)
+            .release();
+        setTrackingUpdateDetails(event.get(), *target, animation);
+        m_frontendDispatcher->trackingUpdate(protect(protect(environment())->executionStopwatch())->elapsedTime().seconds(), WTF::move(event));
+        return;
+    }
+
+    // willApplyKeyframeEffect() reports the other phases. An animation that ended without a fill is not applied.
+    if (phase != AnimationEffectPhase::After)
+        return;
+
+    auto iterator = m_trackedStyleOriginatedAnimationData.find(&animation);
+    if (iterator == m_trackedStyleOriginatedAnimationData.end())
+        return;
+
+    auto& trackingData = iterator->value.get();
+    if (std::exchange(trackingData.lastComputedTiming.phase, AnimationEffectPhase::After) == AnimationEffectPhase::After)
+        return;
+
+    auto event = Inspector::Protocol::Animation::TrackingUpdate::create()
+        .setTrackingAnimationId(trackingData.trackingAnimationId)
+        .setAnimationState(Inspector::Protocol::Animation::AnimationState::Done)
+        .release();
+    m_frontendDispatcher->trackingUpdate(protect(protect(environment())->executionStopwatch())->elapsedTime().seconds(), WTF::move(event));
+}
+
+void InspectorAnimationAgent::willDestroyStyleOriginatedAnimation(StyleOriginatedAnimation& animation)
+{
+    // This can run during GC, so send nothing. An animation that ended or was canceled has already reported it.
+    m_trackedStyleOriginatedAnimationData.remove(&animation);
 }
 
 void InspectorAnimationAgent::didChangeWebAnimationName(WebAnimation& animation)
@@ -679,6 +725,19 @@ void InspectorAnimationAgent::stopTrackingStyleOriginatedAnimation(StyleOriginat
             .release();
         m_frontendDispatcher->trackingUpdate(protect(protect(environment())->executionStopwatch())->elapsedTime().seconds(), WTF::move(event));
     }
+}
+
+void InspectorAnimationAgent::setTrackingUpdateDetails(Inspector::Protocol::Animation::TrackingUpdate& event, const Styleable& target, StyleOriginatedAnimation& animation)
+{
+    if (auto nodeId = pushStyleableElementToFrontend(target))
+        event.setNodeId(nodeId);
+
+    if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation))
+        event.setAnimationName(cssAnimation->animationName());
+    else if (RefPtr cssTransition = dynamicDowncast<CSSTransition>(animation))
+        event.setTransitionProperty(cssTransition->transitionProperty());
+    else
+        ASSERT_NOT_REACHED();
 }
 
 } // namespace WebCore
