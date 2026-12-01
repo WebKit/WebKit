@@ -83,6 +83,8 @@ public:
     enum class ArrayTypeTag { Array };
     enum class ObjectTypeTag { Object };
 
+    enum class KeyOrder : bool { Insertion, Sorted };
+
     Type type() const
     {
         static_assert(std::is_same_v<std::monostate, WTF::variant_alternative_t<static_cast<uint8_t>(Type::Null), decltype(m_value)>>);
@@ -111,7 +113,7 @@ public:
     static RefPtr<Value> parseJSON(StringView, ParsingMode);
     static std::optional<Ref<Value>> optionalParseJSON(StringView);
 
-    String toJSONString() const;
+    String toJSONString(KeyOrder = KeyOrder::Insertion) const;
 
     void dump(PrintStream&) const;
 
@@ -121,7 +123,7 @@ public:
     bool asString(String&) const;
 
     size_t memoryCost() const;
-    void writeJSON(StringBuilder& output) const;
+    void writeJSON(StringBuilder& output, KeyOrder = KeyOrder::Insertion) const;
 
 protected:
     Value() = default;
@@ -159,7 +161,7 @@ protected:
     template<typename Visitor> constexpr decltype(auto) visitDerived(NOESCAPE const Visitor&);
     template<typename Visitor> constexpr decltype(auto) visitDerived(NOESCAPE const Visitor&) const;
     NODELETE size_t memoryCostImpl() const;
-    void writeJSONImpl(StringBuilder& output) const;
+    void writeJSONImpl(StringBuilder& output, KeyOrder = KeyOrder::Insertion) const;
 
 private:
     WTF::Variant<std::monostate, bool, double, int, String, ObjectTypeTag, ArrayTypeTag> m_value;
@@ -220,7 +222,7 @@ protected:
 
 private:
     size_t memoryCostImpl() const;
-    void writeJSONImpl(StringBuilder& output) const;
+    void writeJSONImpl(StringBuilder& output, KeyOrder = KeyOrder::Insertion) const;
 
     DataStorage m_map;
 };
@@ -300,7 +302,7 @@ protected:
 
 private:
     size_t memoryCostImpl() const;
-    void writeJSONImpl(StringBuilder& output) const;
+    void writeJSONImpl(StringBuilder& output, KeyOrder = KeyOrder::Insertion) const;
 
     DataStorage m_map;
 };

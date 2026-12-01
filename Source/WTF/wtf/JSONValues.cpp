@@ -33,8 +33,10 @@
 #include "config.h"
 #include <wtf/JSONValues.h>
 
+#include <algorithm>
 #include <functional>
 #include <wtf/ASCIICType.h>
+#include <wtf/Borrow.h>
 #include <wtf/CommaPrinter.h>
 #include <wtf/MathExtras.h>
 #include <wtf/ZippedRange.h>
@@ -567,11 +569,11 @@ std::optional<Ref<Value>> Value::optionalParseJSON(StringView json)
     return std::nullopt;
 }
 
-String Value::toJSONString() const
+String Value::toJSONString(KeyOrder order) const
 {
     StringBuilder result;
     result.reserveCapacity(512);
-    writeJSON(result);
+    writeJSON(result, order);
     return result.toString();
 }
 
@@ -646,15 +648,16 @@ void Value::dump(PrintStream& out) const
     }), m_value);
 }
 
-void Value::writeJSON(StringBuilder& output) const
+void Value::writeJSON(StringBuilder& output, KeyOrder order) const
 {
     visitDerived([&](auto& derived) {
-        derived.writeJSONImpl(output);
+        derived.writeJSONImpl(output, order);
     });
 }
 
-void Value::writeJSONImpl(StringBuilder& output) const
+void Value::writeJSONImpl(StringBuilder& output, KeyOrder order) const
 {
+    UNUSED_PARAM(order);
     WTF::visit(WTF::makeVisitor([&](std::monostate) {
         output.append("null"_s);
     }, [&](bool boolean) {
@@ -764,19 +767,30 @@ void ObjectBase::remove(const String& name)
     m_map.remove(name);
 }
 
-void ObjectBase::writeJSONImpl(StringBuilder& output) const
+void ObjectBase::writeJSONImpl(StringBuilder& output, KeyOrder order) const
 {
     output.append('{');
-    bool isFirst = true;
-    for (const auto& entry : m_map) {
-        if (isFirst)
-            isFirst = false;
-        else
-            output.append(',');
-        output.appendQuotedJSONString(entry.key);
-        output.append(':');
-        Ref { entry.value }->writeJSON(output);
-    }
+
+    auto writeEntries = [&](const auto& entries) {
+        bool isFirst = true;
+        for (const auto& entry : entries) {
+            if (isFirst)
+                isFirst = false;
+            else
+                output.append(',');
+            output.appendQuotedJSONString(entry.key);
+            output.append(':');
+            Ref { entry.value }->writeJSON(output, order);
+        }
+    };
+
+    if (order == KeyOrder::Sorted) [[unlikely]] {
+        auto entries = copyToVector(m_map);
+        std::ranges::sort(entries, WTF::codePointCompareLessThan, &DataStorage::KeyValuePairType::key);
+        writeEntries(WTF::borrow(entries));
+    } else
+        writeEntries(m_map);
+
     output.append('}');
 }
 
@@ -787,7 +801,7 @@ ObjectBase::ObjectBase()
 
 ArrayBase::~ArrayBase() = default;
 
-void ArrayBase::writeJSONImpl(StringBuilder& output) const
+void ArrayBase::writeJSONImpl(StringBuilder& output, KeyOrder order) const
 {
     output.append('[');
     bool isFirst = true;
@@ -796,7 +810,7 @@ void ArrayBase::writeJSONImpl(StringBuilder& output) const
             isFirst = false;
         else
             output.append(',');
-        value->writeJSON(output);
+        value->writeJSON(output, order);
     }
     output.append(']');
 }
