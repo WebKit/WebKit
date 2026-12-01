@@ -214,6 +214,29 @@ function test()
         }
     });
 
+    suite.addTestCase({
+        name: "HAR.Basic.CookieExpires",
+        description: "Test for HAR response cookie expires dates.",
+        async test() {
+            const setCookieHeaders = [
+                "max-age=max-age; Max-Age=3600",
+                "max-age-zero=max-age-zero; Max-Age=0",
+                "max-age-negative=max-age-negative; Max-Age=-1",
+                "expires-before-1970=expires-before-1970; Expires=Wed, 31 Dec 1969 23:59:59 GMT",
+                "expires-before-year-0=expires-before-year-0; Expires=-000001-01-01T00:00:00.000Z",
+                "max-age-past-year-9999=max-age-past-year-9999; Max-Age=253402300800",
+                "max-age-out-of-range=max-age-out-of-range; Max-Age=99999999999999999999",
+            ];
+
+            let resource = new WI.Resource(url, {mimeType, type, requestMethod, requestHeaders, requestSentWalltime});
+            resource.updateForResponse(url, mimeType, type, {"Set-Cookie": setCookieHeaders.join(", ")}, statusCode, statusText, timestamp, undefined, source);
+            resource.markAsFinished(1.7);
+
+            let har = await WI.HARBuilder.buildArchive([resource]);
+            InspectorTest.json(har.log.entries[0].response.cookies);
+        }
+    });
+
     suite.runTestCasesAndFinish();
 }
 </script>

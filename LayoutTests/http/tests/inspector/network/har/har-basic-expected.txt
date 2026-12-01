@@ -232,3 +232,56 @@ PASS: Second hop entry request URL should be 'https://example.com/redirected.js'
 PASS: First hop entry response status should be 302.
 PASS: Final entry startedDateTime should be the request's wall-clock time ('2017-10-23T01:55:52.694Z').
 
+-- Running test case: HAR.Basic.CookieExpires
+[
+  {
+    "name": "max-age",
+    "value": "max-age",
+    "expires": "2017-10-23T02:55:52.694Z",
+    "httpOnly": false,
+    "secure": false
+  },
+  {
+    "name": "max-age-zero",
+    "value": "max-age-zero",
+    "expires": "1970-01-01T00:00:00.000Z",
+    "httpOnly": false,
+    "secure": false
+  },
+  {
+    "name": "max-age-negative",
+    "value": "max-age-negative",
+    "expires": "1970-01-01T00:00:00.000Z",
+    "httpOnly": false,
+    "secure": false
+  },
+  {
+    "name": "expires-before-1970",
+    "value": "expires-before-1970",
+    "expires": "1969-12-31T23:59:59.000Z",
+    "httpOnly": false,
+    "secure": false
+  },
+  {
+    "name": "expires-before-year-0",
+    "value": "expires-before-year-0",
+    "expires": "0000-01-01T00:00:00.000Z",
+    "httpOnly": false,
+    "secure": false
+  },
+  {
+    "name": "max-age-past-year-9999",
+    "value": "max-age-past-year-9999",
+    "expires": "9999-12-31T23:59:59.999Z",
+    "httpOnly": false,
+    "secure": false
+  },
+  {
+    "name": "max-age-out-of-range",
+    "value": "max-age-out-of-range",
+    "expires": "",
+    "httpOnly": false,
+    "secure": false
+  }
+]
+

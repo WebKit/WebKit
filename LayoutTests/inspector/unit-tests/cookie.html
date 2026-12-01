@@ -274,6 +274,43 @@ function test()
     });
 
     suite.addTestCase({
+        name: "WI.Cookie.session",
+        description: "Cookie session property.",
+        test() {
+            let sessionCookie = WI.Cookie.parseSetCookieResponseHeader(`name=value`);
+            InspectorTest.expectThat(sessionCookie.session, `A cookie without Expires or Max-Age should be a session cookie.`);
+            InspectorTest.expectNull(sessionCookie.expirationDate(new Date(0)), `Session cookie expirationDate should be null.`);
+
+            let expiresCookie = WI.Cookie.parseSetCookieResponseHeader(`name=value; expires=Fri 06-Oct-2017 03:20:27 GMT`);
+            InspectorTest.expectFalse(expiresCookie.session, `A cookie with Expires should be persistent.`);
+
+            let maxAgeCookie = WI.Cookie.parseSetCookieResponseHeader(`name=value; Max-Age=3600`);
+            InspectorTest.expectFalse(maxAgeCookie.session, `A cookie with Max-Age should be persistent.`);
+
+            let zeroMaxAgeCookie = WI.Cookie.parseSetCookieResponseHeader(`name=value; Max-Age=0`);
+            InspectorTest.expectFalse(zeroMaxAgeCookie.session, `A cookie with Max-Age=0 should be persistent.`);
+            InspectorTest.expectEqual(zeroMaxAgeCookie.maxAge, 0, `cookie.maxAge should be 0 for Max-Age=0.`);
+
+            let negativeMaxAgeCookie = WI.Cookie.parseSetCookieResponseHeader(`name=value; Max-Age=-1`);
+            InspectorTest.expectFalse(negativeMaxAgeCookie.session, `A cookie with a negative Max-Age should be persistent.`);
+            InspectorTest.expectEqual(negativeMaxAgeCookie.maxAge, -1, `cookie.maxAge should be -1 for Max-Age=-1.`);
+
+            let hugeNegativeMaxAgeCookie = WI.Cookie.parseSetCookieResponseHeader(`name=value; Max-Age=-100000000000`);
+            InspectorTest.expectFalse(hugeNegativeMaxAgeCookie.session, `A cookie with a huge negative Max-Age should be persistent.`);
+            InspectorTest.expectEqual(hugeNegativeMaxAgeCookie.expirationDate(new Date(1000)).getTime(), 0, `A huge negative Max-Age should have the epoch as its expiration date.`);
+
+            let hugeMaxAgeCookie = WI.Cookie.parseSetCookieResponseHeader(`name=value; Max-Age=99999999999999999999`);
+            InspectorTest.expectFalse(hugeMaxAgeCookie.session, `A cookie with a huge Max-Age should be persistent.`);
+
+            let expiresAndMaxAgeCookie = WI.Cookie.parseSetCookieResponseHeader(`name=value; expires=Fri 06-Oct-2017 03:20:27 GMT; Max-Age=0`);
+            InspectorTest.expectThat(expiresAndMaxAgeCookie.expires instanceof Date, `A cookie with both attributes should still have its Expires date.`);
+            InspectorTest.expectEqual(expiresAndMaxAgeCookie.expirationDate(new Date(1000)).getTime(), 0, `Max-Age should take precedence over Expires for the expiration date.`);
+
+            return true;
+        }
+    });
+
+    suite.addTestCase({
         name: "WI.Cookie.url",
         description: "Cookie url property.",
         test() {
