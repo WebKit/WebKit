@@ -212,14 +212,14 @@ private:
     friend struct IPC::ArgumentCoder<SecurityOrigin>;
     WEBCORE_EXPORT SecurityOrigin();
     explicit SecurityOrigin(const URL&);
-    explicit SecurityOrigin(const SecurityOrigin*);
+    explicit SecurityOrigin(const SecurityOrigin* WTF_NONNULL other);
     explicit SecurityOrigin(SecurityOriginData&&);
     void initializeShared(const URL&);
 
     NODELETE bool hasLocalUnseparatedPath(const SecurityOrigin&) const;
 
     enum class ShouldAllowFromThirdParty : uint8_t { AlwaysAllowFromThirdParty, MaybeAllowFromThirdParty };
-    WEBCORE_EXPORT bool canAccessStorage(const SecurityOrigin*, ShouldAllowFromThirdParty = ShouldAllowFromThirdParty::MaybeAllowFromThirdParty) const;
+    WEBCORE_EXPORT bool canAccessStorage(const SecurityOrigin* WTF_NULLABLE, ShouldAllowFromThirdParty = ShouldAllowFromThirdParty::MaybeAllowFromThirdParty) const;
 
     SecurityOriginData m_data;
     String m_domain;
@@ -231,14 +231,14 @@ private:
     bool m_needsStorageAccessFromFileURLsQuirk { false };
     mutable std::optional<bool> m_isPotentiallyTrustworthy;
     bool m_isLocal { false };
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refSecurityOrigin, derefSecurityOrigin);
 
 WEBCORE_EXPORT bool shouldTreatAsPotentiallyTrustworthy(const URL&);
 WEBCORE_EXPORT bool isURLPotentiallyTrustworthy(const URL&);
 
 // Returns true if the Origin header values serialized from these two origins would be the same.
 bool serializedOriginsMatch(const SecurityOrigin&, const SecurityOrigin&);
-bool serializedOriginsMatch(const SecurityOrigin*, const SecurityOrigin*);
+bool serializedOriginsMatch(const SecurityOrigin* WTF_NULLABLE origin1, const SecurityOrigin* WTF_NULLABLE origin2);
 
 inline bool canAccessAgentCluster(const SecurityOrigin& origin, std::optional<AgentClusterIdentifier> agentClusterIdentifier, std::optional<AgentClusterIdentifier> targetAgentClusterIdentifier)
 {
@@ -259,6 +259,18 @@ inline void add(Hasher& hasher, const SecurityOrigin& origin)
 }
 
 } // namespace WebCore
+
+#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
+inline void refSecurityOrigin(WebCore::SecurityOrigin* WTF_NONNULL obj)
+{
+    obj->ref();
+}
+
+inline void derefSecurityOrigin(WebCore::SecurityOrigin* WTF_NONNULL obj)
+{
+    obj->deref();
+}
+#endif
 
 namespace WTF {
 

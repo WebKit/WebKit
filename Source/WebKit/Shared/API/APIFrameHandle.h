@@ -59,8 +59,20 @@ public:
 private:
     const Markable<WebCore::FrameIdentifier> m_frameID;
     const bool m_isAutoconverting;
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refFrameHandle, derefFrameHandle);
 
 } // namespace API
+
+#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
+inline void refFrameHandle(API::FrameHandle* WTF_NONNULL obj)
+{
+    obj->ref();
+}
+
+inline void derefFrameHandle(API::FrameHandle* WTF_NONNULL obj)
+{
+    obj->deref();
+}
+#endif
 
 SPECIALIZE_TYPE_TRAITS_API_OBJECT(FrameHandle);

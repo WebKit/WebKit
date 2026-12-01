@@ -83,8 +83,20 @@ private:
 
     const WebKit::FrameInfoData m_data;
     const StateSnapshot m_stateSnapshot;
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refFrameInfo, derefFrameInfo);
 
 } // namespace API
+
+#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
+inline void refFrameInfo(API::FrameInfo* WTF_NONNULL obj)
+{
+    obj->ref();
+}
+
+inline void derefFrameInfo(API::FrameInfo* WTF_NONNULL obj)
+{
+    obj->deref();
+}
+#endif
 
 SPECIALIZE_TYPE_TRAITS_API_OBJECT(FrameInfo);
