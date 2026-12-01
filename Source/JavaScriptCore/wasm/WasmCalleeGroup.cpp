@@ -28,6 +28,7 @@
 
 #if ENABLE(WEBASSEMBLY)
 
+#include "CCallHelpers.h"
 #include "LinkBuffer.h"
 #include "WasmBBQPlan.h"
 #include "WasmCallee.h"
@@ -53,10 +54,11 @@ CalleeGroup::CalleeGroup(MemoryMode mode, const CalleeGroup& other)
     , m_mode(mode)
     , m_ipintCallees(other.m_ipintCallees)
     , m_callers(m_calleeCount)
-    , m_wasmIndirectCallEntrypoints(other.m_wasmIndirectCallEntrypoints)
-    , m_wasmIndirectCallWasmCallees(other.m_wasmIndirectCallWasmCallees)
     , m_wasmToWasmExitStubs(other.m_wasmToWasmExitStubs)
 {
+    // This group tiers up independently of the other one, so it needs entrypoints (and gates) of its own.
+    if (!initializeEntrypoints()) [[unlikely]]
+        m_errorMessage = "Out of executable memory"_s;
     {
         Locker otherLocker { other.m_jsToWasmCalleesLock };
         m_jsToWasmCallees = other.m_jsToWasmCallees;
@@ -80,12 +82,10 @@ CalleeGroup::CalleeGroup(VM& vm, MemoryMode mode, ModuleInformation& moduleInfor
             return;
         }
 
-        m_wasmIndirectCallEntrypoints = FixedVector<CodePtr<WasmEntryPtrTag>>(m_calleeCount);
-        m_wasmIndirectCallWasmCallees = FixedVector<RefPtr<Wasm::IPIntCallee>>(m_calleeCount);
-
-        for (unsigned i = 0; i < m_calleeCount; ++i) {
-            m_wasmIndirectCallEntrypoints[i] = m_ipintCallees->at(i)->entrypoint();
-            m_wasmIndirectCallWasmCallees[i] = m_ipintCallees->at(i).ptr();
+        if (!initializeEntrypoints()) [[unlikely]] {
+            m_errorMessage = "Out of executable memory"_s;
+            setCompilationFinished();
+            return;
         }
 
         m_wasmToWasmExitStubs = m_plan->takeWasmToWasmExitStubs();
@@ -105,6 +105,77 @@ CalleeGroup::CalleeGroup(VM& vm, MemoryMode mode, ModuleInformation& moduleInfor
 }
 
 CalleeGroup::~CalleeGroup() = default;
+
+bool CalleeGroup::initializeEntrypoints()
+{
+    m_wasmIndirectCallEntrypoints = FixedVector<CodePtr<WasmEntryPtrTag>>(m_calleeCount);
+    m_wasmIndirectCallWasmCallees = FixedVector<RefPtr<Wasm::IPIntCallee>>(m_calleeCount);
+    for (unsigned i = 0; i < m_calleeCount; ++i)
+        m_wasmIndirectCallWasmCallees[i] = m_ipintCallees->at(i).ptr();
+
+#if ENABLE(WEBASSEMBLY_OMGJIT) || ENABLE(WEBASSEMBLY_BBQJIT)
+    if (m_calleeCount && Options::useJIT() && (Options::useBBQJIT() || Options::useOMGJIT()))
+        return tryCreateEntryGates();
+#endif
+
+    // Without a JIT tier, functions never tier up, so their interpreter entrypoints are already final.
+    for (unsigned i = 0; i < m_calleeCount; ++i)
+        m_wasmIndirectCallEntrypoints[i] = m_ipintCallees->at(i)->entrypoint();
+    return true;
+}
+
+#if ENABLE(WEBASSEMBLY_OMGJIT) || ENABLE(WEBASSEMBLY_BBQJIT)
+// Each function gets a gate: one unconditional jump to the function's current tier, initially the interpreter.
+// The gate's address is the function's entrypoint for this group's lifetime, so callers may store it or call
+// it directly, and tiering up only repatches the gate's jump (see updateCallsitesToCallUs()).
+//
+// On ARM64 this lets a tier be published without synchronizing other threads. A thread that branches to new
+// code through a pointer it loaded may execute stale instructions unless it first executes an instruction
+// synchronization barrier (ISB). A direct branch (B or BL) encodes its target, so the target is fetched only
+// after the branch itself, and the architecture allows such a branch to be rewritten while other threads run
+// it. If the target is written and flushed before the branch is patched, a thread that executes the patched
+// branch sees the new code, and a thread that executes the old branch enters the previous tier, which stays
+// valid until it is reclaimed. See "Caches and Self-Modifying Code: Working with Threads" from Arm:
+// https://developer.arm.com/community/arm-community-blogs/b/architectures-and-processors-blog/posts/caches-self-modifying-code-working-with-threads
+//
+// The gates themselves are entered by indirect branches, so every thread synchronizes with them once, below,
+// before any entrypoint is handed out.
+bool CalleeGroup::tryCreateEntryGates()
+{
+    CCallHelpers jit;
+    Vector<CCallHelpers::Label> labels;
+    Vector<CCallHelpers::Call> calls;
+    labels.reserveInitialCapacity(m_calleeCount);
+    calls.reserveInitialCapacity(m_calleeCount);
+    for (unsigned i = 0; i < m_calleeCount; ++i) {
+#if CPU(X86_64)
+        // threadSafePatchableNearTailCall() aligns the jump's displacement with padding before the jump. Pad
+        // here instead, so the gate is entered at the jump itself rather than at the padding.
+        constexpr size_t jumpOpcodeSize = 1;
+        while ((jit.debugOffset() + jumpOpcodeSize) % sizeof(int32_t))
+            jit.nop();
+#endif
+        labels.append(jit.label());
+        calls.append(jit.threadSafePatchableNearTailCall());
+    }
+
+    LinkBuffer linkBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::WasmThunk, JITCompilationCanFail);
+    if (linkBuffer.didFailToAllocate()) [[unlikely]]
+        return false;
+
+    FixedVector<CodeLocationNearCall<WasmEntryPtrTag>> gates(m_calleeCount);
+    for (unsigned i = 0; i < m_calleeCount; ++i) {
+        linkBuffer.link<WasmEntryPtrTag>(calls[i], m_ipintCallees->at(i)->entrypoint());
+        gates[i] = linkBuffer.locationOfNearCall<WasmEntryPtrTag>(calls[i]);
+        m_wasmIndirectCallEntrypoints[i] = linkBuffer.locationOf<WasmEntryPtrTag>(labels[i]);
+    }
+    m_entryGatesCode = FINALIZE_WASM_CODE(linkBuffer, WasmEntryPtrTag, nullptr, "Wasm entry gates");
+    m_entryGates = WTF::move(gates);
+
+    barrierInstructionCacheOnAllThreads();
+    return true;
+}
+#endif
 
 JSToWasmCallee& CalleeGroup::ensureJSToWasmCallee(const ModuleInformation& moduleInformation, FunctionSpaceIndex functionIndexSpace)
 {
@@ -349,11 +420,10 @@ bool CalleeGroup::installOptimizedCallee(Locker<Lock>& locker, const ModuleInfor
     }
 
     {
-        // Flushing the instruction cache and synchronizing every wasm thread is pure cache maintenance:
-        // it touches no CalleeGroup state, so it does not need m_lock, and it is far too slow to hold
-        // the lock across. Our code stays unreachable to execution threads while the lock is dropped,
-        // so it is safe to publish it only after this completes.
-        // FIXME: Maybe we shouldn't drop the lock on X86_64. The stuff below is essentially a no-op there.
+        // Flushing the instruction cache is pure cache maintenance: it touches no CalleeGroup state, so it
+        // does not need m_lock, and it is too slow to hold the lock across. Our code stays unreachable to
+        // execution threads while the lock is dropped, so it is safe to publish it only after this completes.
+        // FIXME: Maybe we shouldn't drop the lock on X86_64. The flush below is a no-op there.
         DropLockForScope unlocked(locker);
 
         // Every outgoing call is linked, so flush the finished function before it is published. This is
@@ -362,7 +432,8 @@ bool CalleeGroup::installOptimizedCallee(Locker<Lock>& locker, const ModuleInfor
         auto [start, end] = callee->range();
         MacroAssembler::cacheFlush(start, static_cast<size_t>(static_cast<char*>(end) - static_cast<char*>(start)));
 
-        barrierInstructionCacheOnAllThreads();
+        // Other threads need no instruction barrier: they reach this code only through direct branches written
+        // after this flush, or through an OSR entry that synchronizes itself (see tryCreateEntryGates()).
     }
 
     // At this point the callee is ready to be published.
@@ -470,12 +541,12 @@ void CalleeGroup::updateCallsitesToCallUs(const AbstractLocker& locker, CodeLoca
 
     WTF::switchOn(m_callers[functionIndex],
         [&](SparseCallers& callers) {
-            deferred.callsites.reserveInitialCapacity(callers.size());
+            deferred.callsites.reserveInitialCapacity(callers.size() + 1);
             for (uint32_t caller : callers)
                 handleCallerIndex(caller);
         },
         [&](DenseCallers& callers) {
-            deferred.callsites.reserveInitialCapacity(callers.bitCount());
+            deferred.callsites.reserveInitialCapacity(callers.bitCount() + 1);
             for (uint32_t caller : callers)
                 handleCallerIndex(caller);
         }
@@ -487,9 +558,10 @@ void CalleeGroup::updateCallsitesToCallUs(const AbstractLocker& locker, CodeLoca
     for (auto& pending : m_pendingPublishCallees)
         collectCallsites(pending.ptr());
 
-    WTF::storeStoreFence(); // This probably isn't necessary but it's good to be paranoid.
+    auto gate = m_entryGates[functionIndex];
+    deferred.callsites.append({ gate, MacroAssembler::prepareForAtomicRepatchNearCallConcurrently(gate, entrypoint) });
 
-    m_wasmIndirectCallEntrypoints[functionIndex] = entrypoint;
+    WTF::storeStoreFence(); // This probably isn't necessary but it's good to be paranoid.
 
     // Store the new call targets now (a single atomic instruction each, no flush), but defer the
     // instruction-cache flush until m_lock is released, via `deferred`. The previous callee stays

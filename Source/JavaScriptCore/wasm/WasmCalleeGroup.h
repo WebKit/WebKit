@@ -238,11 +238,13 @@ public:
     void releaseBBQCallee(const AbstractLocker&, FunctionCodeIndex) WTF_REQUIRES_LOCK(m_lock);
 #endif
 
-    CodePtr<WasmEntryPtrTag>* entrypointLoadLocationFromFunctionIndexSpace(FunctionSpaceIndex functionIndexSpace)
+    // Entering a function here reaches whichever tier is current, so callers may cache it, or call it directly,
+    // for as long as this group is alive.
+    CodePtr<WasmEntryPtrTag> entrypointFromFunctionIndexSpace(FunctionSpaceIndex functionIndexSpace) const
     {
         RELEASE_ASSERT(functionIndexSpace >= functionImportCount());
         unsigned calleeIndex = functionIndexSpace - functionImportCount();
-        return &m_wasmIndirectCallEntrypoints[calleeIndex];
+        return m_wasmIndirectCallEntrypoints[calleeIndex];
     }
 
     RefPtr<Wasm::IPIntCallee> wasmCalleeFromFunctionIndexSpace(FunctionSpaceIndex functionIndexSpace)
@@ -277,6 +279,10 @@ private:
     CalleeGroup(VM&, MemoryMode, ModuleInformation&, Ref<IPIntCallees>&&);
     CalleeGroup(MemoryMode, const CalleeGroup&);
     void setCompilationFinished() WTF_REQUIRES_LOCK(m_lock);
+    [[nodiscard]] bool initializeEntrypoints();
+#if ENABLE(WEBASSEMBLY_OMGJIT) || ENABLE(WEBASSEMBLY_BBQJIT)
+    bool tryCreateEntryGates();
+#endif
 
     OptimizedCallees* optimizedCalleesTuple(const AbstractLocker&, FunctionCodeIndex index) WTF_REQUIRES_LOCK(m_lock)
     {
@@ -342,7 +348,13 @@ private:
     using SparseCallers = HashSet<uint32_t>;
     using DenseCallers = BitVector;
     FixedVector<Variant<SparseCallers, DenseCallers>> m_callers WTF_GUARDED_BY_LOCK(m_lock);
+    // Never changes once initialized. When functions can tier up, each entry is the function's gate.
     FixedVector<CodePtr<WasmEntryPtrTag>> m_wasmIndirectCallEntrypoints;
+#if ENABLE(WEBASSEMBLY_OMGJIT) || ENABLE(WEBASSEMBLY_BBQJIT)
+    // One patchable jump per function to its current tier, see tryCreateEntryGates().
+    MacroAssemblerCodeRef<WasmEntryPtrTag> m_entryGatesCode;
+    FixedVector<CodeLocationNearCall<WasmEntryPtrTag>> m_entryGates;
+#endif
     FixedVector<RefPtr<Wasm::IPIntCallee>> m_wasmIndirectCallWasmCallees;
     FixedVector<MacroAssemblerCodeRef<WasmEntryPtrTag>> m_wasmToWasmExitStubs;
     RefPtr<EntryPlan> m_plan WTF_GUARDED_BY_LOCK(m_lock);

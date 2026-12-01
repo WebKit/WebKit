@@ -977,20 +977,15 @@ struct InternalFunction {
 
 struct alignas(8) WasmCallableFunction {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(WasmCallableFunction);
-    using LoadLocation = CodePtr<WasmEntryPtrTag>*;
     static constexpr ptrdiff_t offsetOfBoxedCallee() { return OBJECT_OFFSETOF(WasmCallableFunction, boxedCallee); }
     static constexpr ptrdiff_t offsetOfTargetInstance() { return OBJECT_OFFSETOF(WasmCallableFunction, targetInstance); }
-    static constexpr ptrdiff_t offsetOfEntrypointLoadLocation() { return OBJECT_OFFSETOF(WasmCallableFunction, entrypointLoadLocation); }
-
-    // LoadLocation's dereference.
-    static constexpr ptrdiff_t offsetOfValueOfLoadLocation() { return 0; }
+    static constexpr ptrdiff_t offsetOfEntrypoint() { return OBJECT_OFFSETOF(WasmCallableFunction, entrypoint); }
 
     bool isJS() const;
 
     CalleeBits boxedCallee { };
-    // Target instance and entrypoint are only set for wasm->wasm calls, and are otherwise nullptr. The js-specific logic occurs through import function.
     WriteBarrier<JSWebAssemblyInstance> targetInstance { };
-    LoadLocation entrypointLoadLocation { };
+    CodePtr<WasmEntryPtrTag> entrypoint { };
 };
 
 // WebAssembly direct calls and call_indirect use indices into "function index space". This space starts
@@ -1007,7 +1002,6 @@ using FunctionIndexSpace = Vector<WasmToWasmImportableFunction>;
 
 struct WasmOrJSImportableFunction : public WasmToWasmImportableFunction {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(WasmOrJSImportableFunction);
-    using LoadLocation = CodePtr<WasmEntryPtrTag>*;
 
     CodePtr<WasmEntryPtrTag> importFunctionStub;
     WriteBarrier<JSObject> importFunction { };

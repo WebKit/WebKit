@@ -63,7 +63,7 @@ WebAssemblyWrapperFunction* WebAssemblyWrapperFunction::create(VM& vm, JSGlobalO
                 {
                     CalleeBits::encodeNativeCallee(&Wasm::WasmToJSCallee::singleton()),
                     { instance, WriteBarrierEarlyInit },
-                    &instance->importFunctionInfo(importIndex)->importFunctionStub
+                    instance->importFunctionInfo(importIndex)->importFunctionStub
                 },
                 signature.ptr()
             },

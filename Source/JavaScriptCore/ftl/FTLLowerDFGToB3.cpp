@@ -15569,11 +15569,8 @@ IGNORE_CLANG_WARNINGS_END
 
                 jit.storeWasmCalleeToCalleeCallFrame(wasmFunction->boxedCallee());
 
-                // FIXME: Currently we just do an indirect jump. But we should teach the Module
-                // how to repatch us:
-                // https://bugs.webkit.org/show_bug.cgi?id=196570
-                jit.loadPtr(wasmFunction->entrypointLoadLocation(), scratchGPR);
-                jit.call(scratchGPR, WasmEntryPtrTag);
+                // The entrypoint reaches the function's current tier and never changes, so call it directly.
+                jit.nearCallThunk(CodeLocationLabel<WasmEntryPtrTag> { wasmFunction->entrypoint() });
 
                 // Restore stack pointer after call (we may tail call)
                 jit.addPtr(MacroAssembler::TrustedImm32(-static_cast<int32_t>(params.proc().frameSize())), MacroAssembler::framePointerRegister, MacroAssembler::stackPointerRegister);

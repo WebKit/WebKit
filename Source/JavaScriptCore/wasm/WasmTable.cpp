@@ -354,7 +354,7 @@ void FuncRefTable::setLazy(uint32_t index, JSWebAssemblyInstance* targetInstance
     auto& slot = m_importableFunctions.get()[index];
     slot.boxedCallee = wasmCallee.get();
     slot.targetInstance.set(m_owner->vm(), m_owner, targetInstance);
-    slot.entrypointLoadLocation = calleeGroup->entrypointLoadLocationFromFunctionIndexSpace(functionIndex);
+    slot.entrypoint = calleeGroup->entrypointFromFunctionIndexSpace(functionIndex);
     slot.rtt = &targetInstance->module().rttFromFunctionIndexSpace(functionIndex);
 
     m_wrappers.get()[index].clear();

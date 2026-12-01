@@ -48,6 +48,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include "WasmExceptionType.h"
 #include "WasmExecutionHandler.h"
 #include "WasmIPIntGenerator.h"
+#include "WasmMachineThreads.h"
 #include "WasmModuleInformation.h"
 #include "WasmOSREntryPlan.h"
 #include "WasmOperationsInlines.h"
@@ -258,6 +259,7 @@ WASM_IPINT_EXTERN_CPP_DECL(prologue_osr, CallFrame* callFrame)
 
     if (RefPtr replacement = jitCompileAndSetHeuristics(*callee, instance, OSRFor::Prologue)) {
         instance->ensureBaselineData(callee->functionIndex());
+        Wasm::synchronizeCurrentThreadWithCodePublication();
         WASM_RETURN_TWO(replacement->entrypoint().taggedPtr(), nullptr);
     }
     WASM_RETURN_TWO(nullptr, nullptr);
@@ -356,6 +358,7 @@ WASM_IPINT_EXTERN_CPP_DECL(loop_osr, CallFrame* callFrame, uint8_t* pc, IPIntSta
     RELEASE_ASSERT(sharedLoopEntrypoint);
 
     instance->ensureBaselineData(callee->functionIndex());
+    Wasm::synchronizeCurrentThreadWithCodePublication();
     WASM_RETURN_TWO(buffer, sharedLoopEntrypoint->taggedPtr());
 }
 
@@ -1158,13 +1161,13 @@ static ALWAYS_INLINE UGPRPair prepareCallImpl(JSWebAssemblyInstance* instance, C
             codePtr = functionInfo->importFunctionStub;
             wasmInstanceReturn = reinterpret_cast<uintptr_t>(functionInfo);
         } else {
-            codePtr = *functionInfo->entrypointLoadLocation;
+            codePtr = functionInfo->entrypoint;
             targetInstance = functionInfo->targetInstance.get();
             wasmInstanceReturn = targetInstance;
         }
     } else {
         // Target is a wasm function within the same instance
-        codePtr = *instance->calleeGroup()->entrypointLoadLocationFromFunctionIndexSpace(functionIndex);
+        codePtr = instance->calleeGroup()->entrypointFromFunctionIndexSpace(functionIndex);
         auto nativeCallee = instance->calleeGroup()->wasmCalleeFromFunctionIndexSpace(functionIndex);
         calleeReturn = CalleeBits::encodeNativeCallee(nativeCallee.get());
         wasmInstanceReturn = instance;
@@ -1229,7 +1232,7 @@ static ALWAYS_INLINE UGPRPair prepareCallIndirectImpl(JSWebAssemblyInstance* ins
 
     IPINT_HANDLE_STEP_INTO_CALL(instance->vm(), function->boxedCallee, function->targetInstance.get());
 
-    auto callTarget = *function->entrypointLoadLocation;
+    auto callTarget = function->entrypoint;
     WASM_CALL_RETURN(function->targetInstance.get(), callTarget);
 }
 
@@ -1267,7 +1270,7 @@ static ALWAYS_INLINE UGPRPair prepareCallRefImpl(JSWebAssemblyInstance* instance
 
     IPINT_HANDLE_STEP_INTO_CALL(instance->vm(), function.boxedCallee, calleeInstance);
 
-    auto callTarget = *function.entrypointLoadLocation;
+    auto callTarget = function.entrypoint;
     WASM_CALL_RETURN(calleeInstance, callTarget);
 }
 

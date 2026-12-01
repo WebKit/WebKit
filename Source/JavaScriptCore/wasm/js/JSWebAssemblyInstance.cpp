@@ -546,9 +546,8 @@ JSValue JSWebAssemblyInstance::ensureFunctionWrapper(FunctionSpaceIndex function
         Wasm::CalleeGroup* calleeGroup = this->calleeGroup();
         auto wasmCallee = calleeGroup->wasmCalleeFromFunctionIndexSpace(functionIndexSpace);
         ASSERT(wasmCallee);
-        Wasm::WasmToWasmImportableFunction::LoadLocation entrypointLoadLocation = calleeGroup->entrypointLoadLocationFromFunctionIndexSpace(functionIndexSpace);
         Ref rtt = m_module->rttFromFunctionIndexSpace(functionIndexSpace);
-        WebAssemblyFunction* function = WebAssemblyFunction::create(vm, globalObject, globalObject->webAssemblyFunctionStructure(), rtt->argumentCount(), makeString(functionIndexSpace.rawIndex()), this, *wasmCallee, entrypointLoadLocation, WTF::move(rtt));
+        WebAssemblyFunction* function = WebAssemblyFunction::create(vm, globalObject, globalObject->webAssemblyFunctionStructure(), rtt->argumentCount(), makeString(functionIndexSpace.rawIndex()), this, *wasmCallee, calleeGroup->entrypointFromFunctionIndexSpace(functionIndexSpace), WTF::move(rtt));
         wrapper = function;
     }
 

@@ -48,6 +48,7 @@
 #include "WasmCallee.h"
 #include "WasmCallingConvention.h"
 #include "WasmContext.h"
+#include "WasmMachineThreads.h"
 #include "WasmMemory.h"
 #include "WasmModuleInformation.h"
 #include "WasmOMGPlan.h"
@@ -853,6 +854,7 @@ static void doOSREntry(JSWebAssemblyInstance* instance, Probe::Context& context,
     // 4. Configure argument registers to jump to OSR entry from the caller of this runtime function.
     context.gpr(GPRInfo::argumentGPR0) = std::bit_cast<UCPURegister>(buffer); // Modify this only when we definitely tier up.
     context.gpr(GPRInfo::nonPreservedNonArgumentGPR0) = std::bit_cast<UCPURegister>(osrEntryCallee.entrypoint().taggedPtr<>());
+    synchronizeCurrentThreadWithCodePublication();
 }
 
 inline bool shouldOMGJIT(JSWebAssemblyInstance* instance, unsigned functionIndex)
