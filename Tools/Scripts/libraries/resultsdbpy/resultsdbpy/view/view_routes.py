@@ -20,7 +20,6 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-import json
 import os
 import re
 import requests
@@ -204,10 +203,10 @@ class ViewRoutes(AuthedBlueprint):
         return Response(
             self.environment.get_template('constants.js').render(
                 XcodeCloud=self.suite_types.get('XcodeCloud') or [],
-                default_architecture=json.dumps(self.default_architecture) if self.default_architecture else 'null',
-                tests_limits=json.dumps(self.tests_limits),
-                suites_limits=json.dumps(self.suites_limits),
-                commits_limits=json.dumps(self.commits_limits),
-                dashboard_queries=json.dumps(resolved_queries),
+                default_architecture=self.default_architecture or None,
+                tests_limits=self.tests_limits,
+                suites_limits=self.suites_limits,
+                commits_limits=self.commits_limits,
+                dashboard_queries=resolved_queries,
             ), mimetype='application/javascript',
         )

@@ -44,6 +44,26 @@ class UploadControllerPostTest(FlaskTestCase, WaitForDockerTestCase):
             model.upload_context.register_upload_callback('python-tests', lambda **kwargs: dict(status='ok'))
             app.register_blueprint(APIRoutes(model))
 
+    UNKNOWN_COMMIT = dict(repository_id='webkit', branch='main', hash='0123456789abcdef0123456789abcdef01234567', timestamp=1601660000)
+
+    def upload_with_suite(self, client, suite):
+        with MockModelFactory.webkit():
+            return client.post(self.URL + '/api/upload', data=str(json.dumps(dict(
+                suite=suite,
+                commits=[self.UNKNOWN_COMMIT],
+                configuration=Configuration.Encoder().default(Configuration(
+                    platform='mac', version='10.14.0', sdk='18A391',
+                    is_simulator=False, architecture='x86_64',
+                    style='Release', flavor='wk2',
+                )),
+                test_results=MockModelFactory.layout_test_results(),
+                timestamp=int(time.time()),
+            ))))
+
+    def unknown_commit_status(self, client):
+        with MockModelFactory.webkit():
+            return client.get(f"{self.URL}/api/commits?repository_id=webkit&id={self.UNKNOWN_COMMIT['hash']}").status_code
+
     @WaitForDockerTestCase.mock_if_no_docker(mock_redis=FakeStrictRedis, mock_cassandra=MockCassandraContext)
     @FlaskTestCase.run_with_webserver()
     def test_upload(self, client, **kwargs):
@@ -71,6 +91,25 @@ class UploadControllerPostTest(FlaskTestCase, WaitForDockerTestCase):
         retrieved = response.json()[0]
         retrieved['commits'] = [dict(repository_id=commit['repository_id'], hash=commit.get('hash', commit.get('revision'))) for commit in retrieved['commits']]
         self.assertEqual(retrieved, upload_dict)
+
+    @WaitForDockerTestCase.mock_if_no_docker(mock_redis=FakeStrictRedis, mock_cassandra=MockCassandraContext)
+    @FlaskTestCase.run_with_webserver()
+    def test_upload_invalid_suite(self, client, **kwargs):
+        for suite in ('layout-tests</script><script>alert(1)</script>', "layout-tests'", 'layout-tests\n', '../layout-tests', 'layout tests', '-layout-tests', 'a' * 129):
+            response = self.upload_with_suite(client, suite)
+            self.assertEqual(response.status_code, 400, f'{suite!r} gave {response.status_code}')
+            self.assertTrue(response.json()['description'].startswith('Suite names may only contain'), response.json()['description'])
+
+        self.assertEqual(client.get(self.URL + '/api/suites').status_code, 404)
+        self.assertEqual(self.unknown_commit_status(client), 404)
+
+    @WaitForDockerTestCase.mock_if_no_docker(mock_redis=FakeStrictRedis, mock_cassandra=MockCassandraContext)
+    @FlaskTestCase.run_with_webserver()
+    def test_upload_valid_suite(self, client, **kwargs):
+        for suite in ('a.b_c', 'a' * 128):
+            response = self.upload_with_suite(client, suite)
+            self.assertEqual(response.status_code, 200, f'{suite!r} gave {response.status_code}')
+        self.assertEqual(self.unknown_commit_status(client), 200)
 
     @WaitForDockerTestCase.mock_if_no_docker(mock_redis=FakeStrictRedis, mock_cassandra=MockCassandraContext)
     @FlaskTestCase.run_with_webserver()

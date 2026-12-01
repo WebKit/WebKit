@@ -20,8 +20,6 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-import json
-
 from flask import abort
 from resultsdbpy.controller.commit_controller import uuid_range_for_query, HasCommitContext
 from resultsdbpy.controller.configuration_controller import configuration_for_query
@@ -73,7 +71,7 @@ class SuiteView(HasCommitContext):
     def results(self, **kwargs):
         return self.environment.get_template('suite_results.html').render(
             title=self.site_menu.title,
-            suites=json.dumps(self._suites_for_configuration()),
+            suites=self._suites_for_configuration(),
             **kwargs)
 
     @query_as_kwargs()
@@ -107,7 +105,7 @@ class SuiteView(HasCommitContext):
     def investigate(self, **kwargs):
         return self.environment.get_template('investigate.html').render(
             title=self.site_menu.title,
-            suites=json.dumps(self._suites_for_investigation()),
+            suites=self._suites_for_investigation(),
             **kwargs)
 
     @query_as_kwargs()
@@ -139,5 +137,5 @@ class SuiteView(HasCommitContext):
     def search(self, **kwargs):
         return self.environment.get_template('search.html').render(
             title=self.site_menu.title,
-            suites=json.dumps(self._suites_for_search()),
+            suites=self._suites_for_search(),
             **kwargs)

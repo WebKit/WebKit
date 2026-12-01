@@ -29,7 +29,7 @@ from cassandra.cqlengine.models import Model
 from datetime import datetime
 
 from resultsdbpy.model.configuration_context import ClusteredByConfiguration
-from resultsdbpy.model.upload_context import UploadCallbackContext
+from resultsdbpy.model.upload_context import UploadCallbackContext, UploadContext
 
 
 class EWSContext(UploadCallbackContext):
@@ -84,6 +84,7 @@ class EWSContext(UploadCallbackContext):
             self.cassandra.create_table(self.EWSTestNameBySuite)
 
     def record_results(self, configuration, commits, suite, test_results, timestamp=None, flaky_type=None, details=None):
+        UploadContext.assert_valid_suite(suite)
         stored = set()
         uuid = self.commit_context.uuid_for_commits(commits)
         timestamp = timestamp or time.time()

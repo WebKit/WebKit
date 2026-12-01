@@ -198,7 +198,7 @@ function prioritizedFailures(failures, max = 0, willFilterExpected = false)
                 <div class="dot ${failure.failure} small">
                     <div class="tiny text" style="font-weight: normal;margin-top: 0px">${Expectations.symbolMap[failure.failure]}</div>
                 </div>
-                <a class="text block" style="width: calc(100% - var(--mediumSize) - 16px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" href="/?suite=${failures.suite}&test=${failure.test}">${failure.test}</a>
+                <a class="text block" style="width: calc(100% - var(--mediumSize) - 16px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" href="/?${paramsToQuery({suite: [failures.suite], test: [failure.test]})}">${escapeHTML(failure.test)}</a>
             </div>`;
     }).join('')}</div>`;
 }

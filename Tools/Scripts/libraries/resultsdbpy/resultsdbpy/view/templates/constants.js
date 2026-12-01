@@ -21,13 +21,11 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
-const XCODE_CLOUD_SUITES = [{% for suite in XcodeCloud %}
-    '{{ suite }}',
-{% endfor %}];
-const DEFAULT_ARCHITECTURE = {{ default_architecture }};
-const TESTS_LIMITS = JSON.parse('{{ tests_limits|safe }}');
-const SUITES_LIMITS = JSON.parse('{{ suites_limits|safe }}');
-const COMMITS_LIMITS = JSON.parse('{{ commits_limits|safe }}');
-const DASHBOARD_QUERY = JSON.parse('{{ dashboard_queries|safe }}');
+const XCODE_CLOUD_SUITES = {{ XcodeCloud|tojson }};
+const DEFAULT_ARCHITECTURE = {{ default_architecture|tojson }};
+const TESTS_LIMITS = {{ tests_limits|tojson }};
+const SUITES_LIMITS = {{ suites_limits|tojson }};
+const COMMITS_LIMITS = {{ commits_limits|tojson }};
+const DASHBOARD_QUERY = {{ dashboard_queries|tojson }};
 
 export {XCODE_CLOUD_SUITES, DEFAULT_ARCHITECTURE, TESTS_LIMITS, SUITES_LIMITS, COMMITS_LIMITS, DASHBOARD_QUERY}

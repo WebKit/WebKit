@@ -22,8 +22,10 @@
 
 import re
 import time
+import unittest
 
 from fakeredis import FakeStrictRedis
+from jinja2 import Environment, PackageLoader, select_autoescape
 from redis import StrictRedis
 from resultsdbpy.controller.api_routes import APIRoutes
 from resultsdbpy.flask_support.flask_testcase import FlaskTestCase
@@ -32,8 +34,10 @@ from resultsdbpy.model.mock_cassandra_context import MockCassandraContext
 from resultsdbpy.model.mock_model_factory import MockModelFactory
 from resultsdbpy.model.model import Model
 from resultsdbpy.model.repository import StashRepository, WebKitRepository
+from resultsdbpy.model.upload_context import UploadContext
 from resultsdbpy.model.wait_for_docker_test_case import WaitForDockerTestCase
 from resultsdbpy.view.view_routes import ViewRoutes
+from unittest import mock
 
 
 class WebSiteTestCase(FlaskTestCase, WaitForDockerTestCase):
@@ -154,14 +158,12 @@ class WebSiteUnittest(WebSiteTestCase):
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
-const XCODE_CLOUD_SUITES = [
-    'Build',
-];
+const XCODE_CLOUD_SUITES = ["Build"];
 const DEFAULT_ARCHITECTURE = null;
-const TESTS_LIMITS = JSON.parse('{"max": 50000, "default": 5000}');
-const SUITES_LIMITS = JSON.parse('{"max": 10000, "default": 1000}');
-const COMMITS_LIMITS = JSON.parse('{"max": 10000, "default": 1000}');
-const DASHBOARD_QUERY = JSON.parse('[]');
+const TESTS_LIMITS = {"default": 5000, "max": 50000};
+const SUITES_LIMITS = {"default": 1000, "max": 10000};
+const COMMITS_LIMITS = {"default": 1000, "max": 10000};
+const DASHBOARD_QUERY = [];
 
 export {XCODE_CLOUD_SUITES, DEFAULT_ARCHITECTURE, TESTS_LIMITS, SUITES_LIMITS, COMMITS_LIMITS, DASHBOARD_QUERY}''',
         )
@@ -196,14 +198,12 @@ export {XCODE_CLOUD_SUITES, DEFAULT_ARCHITECTURE, TESTS_LIMITS, SUITES_LIMITS, C
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
-const XCODE_CLOUD_SUITES = [
-    'Build',
-];
+const XCODE_CLOUD_SUITES = ["Build"];
 const DEFAULT_ARCHITECTURE = null;
-const TESTS_LIMITS = JSON.parse('{"max": 50000, "default": 5000}');
-const SUITES_LIMITS = JSON.parse('{"max": 10000, "default": 1000}');
-const COMMITS_LIMITS = JSON.parse('{"max": 10000, "default": 1000}');
-const DASHBOARD_QUERY = JSON.parse('[{"title": "Main Build", "suite": "Build"}]');
+const TESTS_LIMITS = {"default": 5000, "max": 50000};
+const SUITES_LIMITS = {"default": 1000, "max": 10000};
+const COMMITS_LIMITS = {"default": 1000, "max": 10000};
+const DASHBOARD_QUERY = [{"suite": "Build", "title": "Main Build"}];
 
 export {XCODE_CLOUD_SUITES, DEFAULT_ARCHITECTURE, TESTS_LIMITS, SUITES_LIMITS, COMMITS_LIMITS, DASHBOARD_QUERY}''',
         )
@@ -249,14 +249,12 @@ export {XCODE_CLOUD_SUITES, DEFAULT_ARCHITECTURE, TESTS_LIMITS, SUITES_LIMITS, C
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
-const XCODE_CLOUD_SUITES = [
-    'Build',
-];
+const XCODE_CLOUD_SUITES = ["Build"];
 const DEFAULT_ARCHITECTURE = null;
-const TESTS_LIMITS = JSON.parse('{"max": 50000, "default": 5000}');
-const SUITES_LIMITS = JSON.parse('{"max": 10000, "default": 1000}');
-const COMMITS_LIMITS = JSON.parse('{"max": 10000, "default": 1000}');
-const DASHBOARD_QUERY = JSON.parse('[{"title": "Main Build", "suite": "Build"}, {"title": "safari-7624-branch Build", "branch": ["safari-7624-branch"], "suite": "Build"}]');
+const TESTS_LIMITS = {"default": 5000, "max": 50000};
+const SUITES_LIMITS = {"default": 1000, "max": 10000};
+const COMMITS_LIMITS = {"default": 1000, "max": 10000};
+const DASHBOARD_QUERY = [{"suite": "Build", "title": "Main Build"}, {"branch": ["safari-7624-branch"], "suite": "Build", "title": "safari-7624-branch Build"}];
 
 export {XCODE_CLOUD_SUITES, DEFAULT_ARCHITECTURE, TESTS_LIMITS, SUITES_LIMITS, COMMITS_LIMITS, DASHBOARD_QUERY}''',
         )
@@ -290,4 +288,77 @@ class SuitesPageUnittest(FlaskTestCase, WaitForDockerTestCase):
         for query in ['', '?suite=api-tests', '?suite=']:
             response = client.get(f'{self.URL}/suites{query}')
             self.assertEqual(response.status_code, 200)
-            self.assertIn('''const SUITES = JSON.parse('["api-tests", "layout-tests"]');''', response.text)
+            self.assertIn('''const SUITES = ["api-tests", "layout-tests"];''', response.text)
+
+
+class SuitesPageEscapingUnittest(FlaskTestCase, WaitForDockerTestCase):
+    KEYSPACE = 'suites_page_escaping_unittest_keyspace'
+    SUITES = ['x</script><script>window.injected=1</script>', "x'y", 'x\\y']
+
+    @classmethod
+    def setup_webserver(cls, app, redis=StrictRedis, cassandra=CassandraContext):
+        with MockModelFactory.safari(), MockModelFactory.webkit():
+            cassandra.drop_keyspace(keyspace=cls.KEYSPACE)
+            model = MockModelFactory.create(redis=redis(), cassandra=cassandra(keyspace=cls.KEYSPACE, create_keyspace=True))
+            with mock.patch.object(UploadContext, 'assert_valid_suite'):
+                for suite in cls.SUITES:
+                    MockModelFactory.add_mock_results(model, suite=suite)
+            api_routes = APIRoutes(model=model, import_name=__name__)
+            app.register_blueprint(api_routes)
+            app.register_blueprint(ViewRoutes(model=model, controller=api_routes, import_name=__name__))
+
+    @WaitForDockerTestCase.mock_if_no_docker(mock_redis=FakeStrictRedis, mock_cassandra=MockCassandraContext)
+    @FlaskTestCase.run_with_webserver()
+    def test_stored_suite_names_are_escaped(self, client, **kwargs):
+        for page in ['', 'suites', 'investigate']:
+            response = client.get(f'{self.URL}/{page}')
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn('</script><script>window.injected', response.text)
+            self.assertIn(
+                '''const SUITES = ["x\\u0027y", "x\\u003c/script\\u003e\\u003cscript\\u003ewindow.injected=1\\u003c/script\\u003e", "x\\\\y"];''',
+                response.text,
+            )
+
+
+class ArchiveListEscapingUnittest(unittest.TestCase):
+    def render(self, path, values):
+        environment = Environment(
+            loader=PackageLoader(package_name='resultsdbpy.view', package_path='templates'),
+            autoescape=select_autoescape(['html', 'xml']),
+        )
+        return environment.get_template('archive_list.html').render(path=path, values=values, query='', site_title='?', site_menu={})
+
+    def test_archive_entry_names_are_escaped(self):
+        rendered = self.render('', ['a"><img src=x onerror=alert(1)>.txt'])
+        self.assertNotIn('<img src=x', rendered)
+        self.assertIn('const ROOT = "";', rendered)
+        self.assertIn('const paths = ["a\\"\\u003e\\u003cimg src=x onerror=alert(1)\\u003e.txt"];', rendered)
+        self.assertIn('${escapeHTML(path.slice(root.length))}', rendered)
+
+    def test_archive_path_is_escaped(self):
+        rendered = self.render('${window.injected=1}/', ['file.txt'])
+        self.assertIn('const ROOT = "${window.injected=1}/";', rendered)
+        self.assertNotIn('/archive/${window.injected=1}/', rendered)
+
+
+class ConstantsEscapingUnittest(FlaskTestCase, WaitForDockerTestCase):
+    KEYSPACE = 'constants_escaping_unittest_keyspace'
+
+    @classmethod
+    def setup_webserver(cls, app, redis=StrictRedis, cassandra=CassandraContext):
+        with MockModelFactory.safari(), MockModelFactory.webkit():
+            cassandra.drop_keyspace(keyspace=cls.KEYSPACE)
+            model = MockModelFactory.create(redis=redis(), cassandra=cassandra(keyspace=cls.KEYSPACE, create_keyspace=True))
+            api_routes = APIRoutes(model=model, import_name=__name__)
+            app.register_blueprint(api_routes)
+            app.register_blueprint(ViewRoutes(
+                model=model, controller=api_routes, import_name=__name__,
+                default_architecture='arm64</script>',
+            ))
+
+    @WaitForDockerTestCase.mock_if_no_docker(mock_redis=FakeStrictRedis, mock_cassandra=MockCassandraContext)
+    @FlaskTestCase.run_with_webserver()
+    def test_default_architecture_is_escaped(self, client, **kwargs):
+        response = client.get(f'{self.URL}/assets/js/constants.js')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('const DEFAULT_ARCHITECTURE = "arm64\\u003c/script\\u003e";', response.text)

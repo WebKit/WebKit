@@ -179,6 +179,14 @@ class EWSControllerTest(FlaskTestCase, WaitForDockerTestCase):
 
     @WaitForDockerTestCase.mock_if_no_docker(mock_redis=FakeStrictRedis, mock_cassandra=MockCassandraContext)
     @FlaskTestCase.run_with_webserver()
+    def test_invalid_upload_suite_name(self, client, **kwargs):
+        for suite in ('layout-tests</script>', "layout-tests'", '../layout-tests', 'a' * 129):
+            response = self.upload_ews_results(client, suite=suite)
+            self.assertEqual(response.status_code, 400, f'{suite!r} gave {response.status_code}')
+            self.assertTrue(response.json()['description'].startswith('Suite names may only contain'), response.json()['description'])
+
+    @WaitForDockerTestCase.mock_if_no_docker(mock_redis=FakeStrictRedis, mock_cassandra=MockCassandraContext)
+    @FlaskTestCase.run_with_webserver()
     def test_invalid_upload_malformed_columns(self, client, **kwargs):
         # These reach cqlengine columns or a commit lookup directly, and neither a ValidationError nor
         # an AttributeError is a TypeError or a ValueError, so anything unchecked here answers 500 with

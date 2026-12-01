@@ -29,6 +29,15 @@
 
 <script type="module">
 import {REF, DOM} from '/library/js/Ref.js';
+import {escapeHTML} from '/assets/js/common.js';
+
+const ROOT = {{ path|tojson }};
+
+function archiveHref(relativePath, params)
+{
+    const encoded = (ROOT + relativePath).split('/').map(encodeURIComponent).join('/');
+    return escapeHTML(`/archive/${encoded}${params ? '?' + params : ''}`);
+}
 
 function collapsableListForPaths(root, directory, paths)
 {
@@ -53,7 +62,7 @@ function collapsableListForPaths(root, directory, paths)
     const params = document.URL.split('?')[1];
     return `<div class="item">
             <a style="cursor: pointer;" class="text medium" ref="${expander}">+</a> | 
-            <a href="/archive/{{ path }}${directory}${params ? '?' + params : ''}">${directory.slice(root.length)}</a>
+            <a href="${archiveHref(directory, params)}">${escapeHTML(directory.slice(root.length))}</a>
             <div class="list" ref="${listRef}" style="display: none;">
                 ${listContentForPaths(directory, paths)}
             </div>
@@ -81,7 +90,7 @@ function listContentForPaths(root, paths) {
         const params = document.URL.split('?')[1];
         return `${previous}
             <div class="item">
-                <a href="/archive/{{ path }}${path}${params ? '?' + params : ''}">${path.slice(root.length)}</a>
+                <a href="${archiveHref(path, params)}">${escapeHTML(path.slice(root.length))}</a>
             </div>`;
     }).join('');
 
@@ -90,7 +99,7 @@ function listContentForPaths(root, paths) {
     return result;
 }
 
-const paths = [{% for val in values %}'{{ val }}', {% endfor %}];
+const paths = {{ values|tojson }};
 DOM.inject(document.getElementById('paths'), listContentForPaths('', paths));
 
 </script>

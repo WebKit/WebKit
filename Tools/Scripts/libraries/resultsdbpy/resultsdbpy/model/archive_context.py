@@ -109,6 +109,7 @@ class ArchiveContext(object):
             self.cold_archiver.__exit__()
 
     def register(self, archive, configuration, commits, suite, timestamp=None):
+        UploadContext.assert_valid_suite(suite)
         self.assert_zipfile(archive)
         timestamp = _get_time(timestamp) or time.time()
 

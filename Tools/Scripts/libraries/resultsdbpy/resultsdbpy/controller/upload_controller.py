@@ -28,6 +28,7 @@ from flask import abort, jsonify, request
 from resultsdbpy.controller.commit_controller import uuid_range_for_query, HasCommitContext
 from resultsdbpy.controller.configuration import Configuration
 from resultsdbpy.controller.configuration_controller import configuration_for_query
+from resultsdbpy.model.upload_context import UploadContext
 from webkitflaskpy.util import AssertRequest, query_as_kwargs, limit_for_query, boolean_query
 
 
@@ -111,6 +112,10 @@ class UploadController(HasCommitContext):
             suite = data.get('suite')
             if not suite:
                 abort(400, description='No test suite specified')
+            try:
+                UploadContext.assert_valid_suite(suite)
+            except (TypeError, ValueError) as error:
+                abort(400, description=str(error))
 
             commits = [self.commit_controller.register(commit=commit, fast=True) for commit in data.get('commits', [])]
 

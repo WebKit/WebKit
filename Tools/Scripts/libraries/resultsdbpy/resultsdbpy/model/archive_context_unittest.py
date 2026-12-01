@@ -39,11 +39,11 @@ from resultsdbpy.model.wait_for_docker_test_case import WaitForDockerTestCase
 class ArchiveContextTest(WaitForDockerTestCase):
     KEYSPACE = 'archive_test_keyspace'
 
-    def init_database(self, redis=StrictRedis, cassandra=CassandraContext, configuration=Configuration(), archive=None):
+    def init_database(self, redis=StrictRedis, cassandra=CassandraContext, configuration=Configuration(), archive=None, suite='layout-tests'):
         with MockModelFactory.safari(), MockModelFactory.webkit():
             cassandra.drop_keyspace(keyspace=self.KEYSPACE)
             self.model = MockModelFactory.create(redis=redis(), cassandra=cassandra(keyspace=self.KEYSPACE, create_keyspace=True))
-            MockModelFactory.add_mock_archives(self.model, configuration=configuration, archive=archive)
+            MockModelFactory.add_mock_archives(self.model, configuration=configuration, archive=archive, suite=suite)
 
     @WaitForDockerTestCase.mock_if_no_docker(mock_redis=FakeStrictRedis, mock_cassandra=MockCassandraContext)
     def test_find_archive(self, redis=StrictRedis, cassandra=CassandraContext):
@@ -56,6 +56,11 @@ class ArchiveContextTest(WaitForDockerTestCase):
         self.assertEqual(len(next(iter(archives.values()))), 1)
         self.assertEqual(next(iter(archives.values()))[0]['uuid'], 160166000000)
         self.assertEqual(next(iter(archives.values()))[0]['archive'].getvalue(), base64.b64decode(MockModelFactory.ARCHIVE_ZIP))
+
+    @WaitForDockerTestCase.mock_if_no_docker(mock_redis=FakeStrictRedis, mock_cassandra=MockCassandraContext)
+    def test_register_invalid_suite(self, redis=StrictRedis, cassandra=CassandraContext):
+        with self.assertRaisesRegex(ValueError, 'Suite names may only contain'):
+            self.init_database(redis=redis, cassandra=cassandra, suite='layout-tests</script>')
 
     @WaitForDockerTestCase.mock_if_no_docker(mock_redis=FakeStrictRedis, mock_cassandra=MockCassandraContext)
     def test_archive_list(self, redis=StrictRedis, cassandra=CassandraContext):

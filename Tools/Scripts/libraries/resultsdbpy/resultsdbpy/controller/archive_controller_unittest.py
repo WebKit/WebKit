@@ -103,6 +103,24 @@ class ArchiveControllerUnittest(FlaskTestCase, WaitForDockerTestCase):
 
     @WaitForDockerTestCase.mock_if_no_docker(mock_redis=FakeStrictRedis, mock_cassandra=MockCassandraContext)
     @FlaskTestCase.run_with_webserver()
+    def test_upload_invalid_suite(self, client, **kwargs):
+        with MockModelFactory.safari(), MockModelFactory.webkit():
+            upload_content = base64.b64decode(MockModelFactory.ARCHIVE_ZIP)
+            for suite in ('layout-tests</script>', "layout-tests'", '../layout-tests', 'a' * 129):
+                response = self.upload_file(client, f'{self.URL}/{self.ARCHIVE_API_ENDPOINT}', dict(
+                    configuration=json.dumps(ConfigurationContextTest.CONFIGURATIONS[0], cls=Configuration.Encoder),
+                    suite=suite,
+                    commits=json.dumps([
+                        dict(repository_id='safari', id='d8bce26fa65c6fc8f39c17927abb77f69fab82fc'),
+                        dict(repository_id='webkit', id='6')]),
+                ), upload_content)
+                self.assertEqual(response.status_code, 400, f'{suite!r} gave {response.status_code}')
+                self.assertTrue(response.json()['description'].startswith('Suite names may only contain'), response.json()['description'])
+
+            self.assertEqual(client.get(f'{self.URL}/{self.ARCHIVE_API_ENDPOINT}').status_code, 404)
+
+    @WaitForDockerTestCase.mock_if_no_docker(mock_redis=FakeStrictRedis, mock_cassandra=MockCassandraContext)
+    @FlaskTestCase.run_with_webserver()
     def test_upload_and_download(self, client, **kwargs):
         with MockModelFactory.safari(), MockModelFactory.webkit():
             upload_content = base64.b64decode(MockModelFactory.ARCHIVE_ZIP)

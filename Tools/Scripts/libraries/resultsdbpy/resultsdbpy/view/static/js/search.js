@@ -22,7 +22,7 @@
 // THE POSSIBILITY OF SUCH DAMAGE.
 
 import {DOM, REF} from '/library/js/Ref.js';
-import {QueryModifier, paramsToQuery} from '/assets/js/common.js';
+import {QueryModifier, escapeHTML, paramsToQuery} from '/assets/js/common.js';
 
 const LIMIT = 10;
 
@@ -54,7 +54,7 @@ function SearchBar(callback, suites) {
                             }
                         });
                         ++count;
-                        return `<li ref="${candidateRef}" style="cursor: pointer;">${test} (${key})</li>`;
+                        return `<li ref="${candidateRef}" style="cursor: pointer;">${escapeHTML(test)} (${escapeHTML(key)})</li>`;
                     }).join('');
                 }).join('') + `<div class="spinner tiny" ${inFlight > 0 ? '' : 'style="display: none;"'}></div>`);
 

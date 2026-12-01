@@ -41,7 +41,7 @@ import {ToolTip} from '/assets/js/tooltip.js';
 import {DOM, REF, EventStream} from '/library/js/Ref.js';
 
 const DEFAULT_LIMIT = 100;
-const SUITES = JSON.parse('{{ suites|safe }}');
+const SUITES = {{ suites|tojson }};
 const onCommitSearch = new EventStream();
 
 class MainView {

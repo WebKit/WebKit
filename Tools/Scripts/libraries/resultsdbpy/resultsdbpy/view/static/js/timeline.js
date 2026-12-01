@@ -1111,7 +1111,7 @@ class TimelineFromEndpoint {
                 const setToolTip = () => ToolTip.set(
                     `<div class="content" ref="${content}">
                         ${data.start_time ? `${testRunLink(self.suite, run)}<br>` : ''}
-                        ${data.start_time && ArchiveRouter.hasArchive(self.suite, data.actual) ? `<a href="/archive/${ArchiveRouter.pathFor(self.suite, data.actual, self.test)}?${paramsToQuery(buildParams)}" target="_blank">${ArchiveRouter.labelFor(self.suite, data.actual)}</a><br>` : ''}
+                        ${data.start_time && ArchiveRouter.hasArchive(self.suite, data.actual) ? `<a href="/archive/${escapeHTML(ArchiveRouter.pathFor(self.suite, data.actual, self.test))}?${paramsToQuery(buildParams)}" target="_blank">${ArchiveRouter.labelFor(self.suite, data.actual)}</a><br>` : ''}
                         Commits: ${commitLinksFor(data.uuid)}
                         <br>
                         ${partialConfiguration}
