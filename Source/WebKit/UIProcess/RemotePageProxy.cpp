@@ -240,6 +240,7 @@ void RemotePageProxy::injectPageIntoNewProcess()
     );
 
     page->sendPageLevelStorageAccessToProcess(m_process, m_webPageID);
+    page->sendCORSDisablingPatternsToNetworkProcessIfNecessary(m_process, m_webPageID);
 
     // frameTreeCreationParameters above contains the main frame's current frameViewportInfo.
     m_lastSentMainFrameViewportInfo = protect(page->mainFrame())->frameViewportInfo();

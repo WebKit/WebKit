@@ -21691,12 +21691,19 @@ void WebPageProxy::setCORSDisablingPatterns(Vector<String>&& patterns)
 // compromised WebContent process cannot tamper with the patterns and disable CORS for arbitrary URLs.
 void WebPageProxy::sendCORSDisablingPatternsToNetworkProcessIfNecessary()
 {
+    forEachWebContentProcess([&](auto& process, auto pageID) {
+        sendCORSDisablingPatternsToNetworkProcessIfNecessary(process, pageID);
+    });
+}
+
+void WebPageProxy::sendCORSDisablingPatternsToNetworkProcessIfNecessary(WebProcessProxy& process, PageIdentifier pageID)
+{
     if (m_corsDisablingPatterns.isEmpty())
         return;
     RefPtr networkProcess = websiteDataStore().networkProcessIfExists();
     if (!networkProcess)
         return;
-    networkProcess->send(Messages::NetworkProcess::SetCORSDisablingPatternsForPage(legacyMainFrameProcess().coreProcessIdentifier(), webPageIDInMainFrameProcess(), m_corsDisablingPatterns), 0);
+    networkProcess->send(Messages::NetworkProcess::SetCORSDisablingPatternsForPage(process.coreProcessIdentifier(), pageID, m_corsDisablingPatterns), 0);
 }
 
 std::optional<RegistrableDomain> WebPageProxy::unpartitionedStorageSiteForNavigation(const WebFrameProxy& frame, const URL& url) const

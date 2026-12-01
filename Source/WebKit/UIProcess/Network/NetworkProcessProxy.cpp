@@ -366,6 +366,14 @@ void NetworkProcessProxy::getNetworkProcessConnection(WebProcessProxy& webProces
         if (!page->corsDisablingPatterns().isEmpty())
             corsDisablingPatternsPerPage.add(page->webPageIDInMainFrameProcess(), page->corsDisablingPatterns());
     }
+    for (auto& weakRemotePage : webProcessProxy.remotePages()) {
+        RefPtr remotePage { weakRemotePage };
+        if (!remotePage)
+            continue;
+        RefPtr page = remotePage->page();
+        if (page && !page->corsDisablingPatterns().isEmpty())
+            corsDisablingPatternsPerPage.add(remotePage->pageID(), page->corsDisablingPatterns());
+    }
     auto& cookiesData = webProcessProxy.allowedFirstPartiesForCookiesData();
     NetworkProcessConnectionParameters parameters {
         .sharedPreferencesForWebProcess = *webProcessProxy.sharedPreferencesForWebProcess(),

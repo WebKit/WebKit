@@ -2687,6 +2687,33 @@ TEST(SiteIsolation, CORSDisablingPatternsApplyInCrossOriginIframe)
     }));
 }
 
+TEST(SiteIsolation, CORSDisablingPatternsFromConfigurationReachNetworkProcessForCrossOriginIframe)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { mainFrameTextWithCrossOriginIframe } },
+        { "/iframe"_s, { "<body>subframe text</body>"_s } },
+        { "/resource"_s, { { { "X-Custom"_s, "value"_s } }, "hello"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    [configuration _setCORSDisablingPatterns:@[ @"*://apple.com/*" ]];
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    RetainPtr childFrame = [webView firstChildFrame];
+    [webView objectByEvaluatingJavaScript:@"window.fetchResult = 'pending';"
+        "fetch('https://apple.com/resource').then(response => { window.fetchResult = response.headers.get('X-Custom') ?? 'stripped'; }, () => { window.fetchResult = 'fail'; }); true" inFrame:childFrame.get()];
+
+    NSString *result = nil;
+    EXPECT_TRUE(Util::waitFor([&] {
+        result = [webView objectByEvaluatingJavaScript:@"window.fetchResult" inFrame:childFrame.get()];
+        return ![result isEqualToString:@"pending"];
+    }));
+    EXPECT_WK_STREQ(result, "value");
+}
+
+
 // Point-based selection. The UI process hands these messages a point in web-view coordinates. The iOS
 // selection gestures hit-test it and re-dispatch into the cross-origin iframe under it, so they work whether
 // or not that iframe is focused; `CharacterIndexForPointAsync` resolves it in the focused frame's process.
