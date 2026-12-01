@@ -360,7 +360,7 @@ void SpatialPortalController::unregisterChildModel(HTMLModelElement& model)
 void SpatialPortalController::registerChildModel(HTMLModelElement& model)
 {
     m_hostedModels.ensure(model.nodeIdentifier(), [&] {
-        return HostedModel { model, nullptr };
+        return HostedModel { .element = model };
     });
 
     observePortalVisibility();
