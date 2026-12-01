@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../resources/js-test.js"></script>
+<script>
+description("Tests that collecting AudioParams whose rendering state is dirty does not crash while the audio thread is updating rendering state. This test passes if it does not crash.");
+
+jsTestIsAsync = true;
+
+const iterationCount = 40;
+const paramsPerIteration = 5000;
+
+function gc() {
+    if (window.GCController)
+        return GCController.collect();
+    for (let i = 0; i < 10000; i++)
+        new String("abc" + i);
+}
+
+const context = new AudioContext();
+const source = new ConstantSourceNode(context, { offset: 0 });
+source.connect(context.destination);
+source.start();
+
+function waitForRenderedTime(duration) {
+    const targetTime = context.currentTime + duration;
+    return new Promise(resolve => {
+        function check() {
+            if (context.currentTime >= targetTime)
+                resolve();
+            else
+                requestAnimationFrame(check);
+        }
+        check();
+    });
+}
+
+function connectParams() {
+    const params = [];
+    for (let i = 0; i < paramsPerIteration; ++i) {
+        const param = new GainNode(context).gain;
+        source.connect(param);
+        params.push(param);
+    }
+    return params;
+}
+
+async function runIteration() {
+    let params = connectParams();
+
+    // Collect the GainNodes so the only references to their AudioParams are the
+    // JS wrappers and the source's output.
+    gc();
+    await waitForRenderedTime(0.05);
+
+    // Mark every AudioParam dirty and drop the source's references, then collect
+    // the wrappers while the audio thread may be updating their rendering state.
+    source.disconnect();
+    source.connect(context.destination);
+    params = null;
+    gc();
+
+    await waitForRenderedTime(0.01);
+}
+
+(async () => {
+    for (let i = 0; i < iterationCount; ++i)
+        await runIteration();
+    testPassed("Did not crash.");
+    finishJSTest();
+})();
+</script>
+</body>
+</html>
