@@ -1521,7 +1521,33 @@ RetainPtr<NSDictionary> WebPageProxy::frameInspectorHighlightsForTesting() const
         for (auto& quad : highlight.quads)
             [quads addObject:dictionaryForRect(quad.boundingBox()).get()];
 
-        [frames addObject:@{ @"nodes": nodes.get(), @"quads": quads.get() }];
+        FloatRect gridLinesBounds { FloatRect::smallestRect() };
+        RetainPtr gridLabels { adoptNS([[NSMutableArray alloc] init]) };
+        auto addGridOverlay = [&](const InspectorOverlayHighlight::GridHighlightOverlay& gridOverlay) {
+            for (auto& gridLine : gridOverlay.gridLines) {
+                gridLinesBounds.extend(gridLine.start());
+                gridLinesBounds.extend(gridLine.end());
+            }
+            for (auto label : gridOverlay.labels) {
+                auto labelBounds { label.draw(context).boundingRect() };
+                labelBounds.moveBy(label.location());
+                [gridLabels addObject:dictionaryForRect(labelBounds).get()];
+            }
+        };
+        for (auto& nodeInfo : highlight.nodeInfos) {
+            if (nodeInfo.gridHighlightOverlay)
+                addGridOverlay(*nodeInfo.gridHighlightOverlay);
+        }
+        for (auto& gridOverlay : highlight.gridHighlightOverlays)
+            addGridOverlay(gridOverlay);
+
+        RetainPtr frame { adoptNS([@{ @"nodes": nodes.get(), @"quads": quads.get(), @"gridLabels": gridLabels.get() } mutableCopy]) };
+        if (!gridLinesBounds.isSmallest()) {
+            // As drawn, under the view's clip.
+            gridLinesBounds.intersect({ { }, pageGeometry.viewportSize });
+            [frame setObject:dictionaryForRect(gridLinesBounds).get() forKey:@"gridLines"];
+        }
+        [frames addObject:frame.get()];
     }
 
     RetainPtr result { adoptNS([@{
