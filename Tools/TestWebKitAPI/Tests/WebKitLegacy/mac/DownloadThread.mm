@@ -25,7 +25,6 @@
 
 #import "config.h"
 
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/PlatformUtilities.h"
 #import <WebKit/WebView.h>
 #import <wtf/RetainPtr.h>
@@ -35,9 +34,12 @@
 static RetainPtr<NSString> destination;
 
 @interface DownloadThreadChecker : NSObject <WebDownloadDelegate, WebPolicyDelegate>
+- (void)waitForDownloadDidFinish;
 @end
 
-@implementation DownloadThreadChecker
+@implementation DownloadThreadChecker {
+    bool _downloadDidFinish;
+}
 
 - (void)webView:(WebView *)sender decidePolicyForMIMEType:(NSString *)type request:(NSURLRequest *)request frame:(WebFrame *)frame decisionListener:(id<WebPolicyDecisionListener>)listener
 {
@@ -69,7 +71,13 @@ static RetainPtr<NSString> destination;
 - (void)downloadDidFinish:(NSURLDownload *)download
 {
     EXPECT_TRUE([NSThread isMainThread]);
-    done = true;
+    _downloadDidFinish = true;
+}
+
+- (void)waitForDownloadDidFinish
+{
+    EXPECT_FALSE(_downloadDidFinish);
+    TestWebKitAPI::Util::run(&_downloadDidFinish);
 }
 
 @end
@@ -84,7 +92,7 @@ TEST(WebKitLegacy, DownloadThread)
     [webView setDownloadDelegate:delegate.get()];
 
     [[webView mainFrame] loadRequest:[NSURLRequest requestWithURL:[NSBundle.test_resourcesBundle URLForResource:@"simple" withExtension:@"html"]]];
-    Util::run(&done);
+    [delegate waitForDownloadDidFinish];
 
     EXPECT_TRUE([[NSFileManager defaultManager] fileExistsAtPath:destination.get()]);
     [[NSFileManager defaultManager] removeItemAtPath:destination.get() error:nil];
