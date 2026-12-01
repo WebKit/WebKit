@@ -416,6 +416,8 @@ void WritingToolsController::proofreadingSessionDidReceiveSuggestions(const Writ
             if (!groupedReplacements)
                 groupedReplacements = WritingToolsCompositionCommand::create(Ref { *document }, sessionRange);
 
+            auto sessionRangeCountBeforeReplacement = characterCount(sessionRange);
+
             replaceContentsOfRangeInSession(*state, resolvedRange, suggestion.replacement, *groupedReplacements);
 
             // After replacement, the session range is "stale", so it needs to be re-computed before being used again.
@@ -428,7 +430,7 @@ void WritingToolsController::proofreadingSessionDidReceiveSuggestions(const Writ
             auto markerData = DocumentMarker::WritingToolsTextSuggestionData { originalString, suggestion.identifier, DocumentMarker::WritingToolsTextSuggestionData::State::Accepted, DocumentMarker::WritingToolsTextSuggestionData::Decoration::None };
             addMarker(newResolvedRange, DocumentMarkerType::WritingToolsTextSuggestion, markerData);
 
-            state->replacementLocationOffset += static_cast<int>(suggestion.replacement.length()) - static_cast<int>(suggestion.originalRange.length);
+            state->replacementLocationOffset += static_cast<int>(characterCount(sessionRange)) - static_cast<int>(sessionRangeCountBeforeReplacement);
         }
     }
 
@@ -1475,7 +1477,7 @@ void WritingToolsController::replaceContentsOfRangeInSession(ProofreadingState& 
 
     auto selection = document->selection().selection();
 
-    auto newSessionRange = rangeExpandedAroundRangeByCharacters(selection, resolvedCharacterRange.location, sessionRangeCount - (resolvedCharacterRange.location + resolvedCharacterRange.length));
+    auto newSessionRange = rangeExpandedAroundRangeByCharacters(selection, resolvedCharacterRange.location, sessionRangeCount - (resolvedCharacterRange.location + resolvedCharacterRange.length), defaultTextIteratorBehaviors);
     if (!newSessionRange) {
         ASSERT_NOT_REACHED();
         return;

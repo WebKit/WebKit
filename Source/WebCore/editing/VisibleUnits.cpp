@@ -1959,30 +1959,20 @@ std::optional<SimpleRange> rangeExpandedAroundPositionByCharacters(const Visible
     return makeSimpleRange(start, end);
 }
 
-std::optional<SimpleRange> rangeExpandedAroundRangeByCharacters(const VisibleSelection& selection, uint64_t numberOfCharactersToExpandBackwards, uint64_t numberOfCharactersToExpandForwards)
+std::optional<SimpleRange> rangeExpandedAroundRangeByCharacters(const VisibleSelection& selection, uint64_t numberOfCharactersToExpandBackwards, uint64_t numberOfCharactersToExpandForwards, TextIteratorBehaviors behaviors)
 {
     auto range = selection.firstRange();
     if (!range)
         return std::nullopt;
 
-    auto extendedPosition = [](const BoundaryPoint& point, uint64_t characterCount, SelectionDirection direction) {
-        auto visiblePosition = VisiblePosition { makeContainerOffsetPosition(point) };
+    RefPtr root = highestEditableRoot(selection.start());
+    auto scope = root ? makeRangeSelectingNodeContents(*root) : makeRangeSelectingNodeContents(protect(range->start.document()));
+    auto rangeInScope = characterRange(scope, *range, behaviors);
 
-        for (uint64_t i = 0; i < characterCount; ++i) {
-            auto nextVisiblePosition = positionOfNextBoundaryOfGranularity(visiblePosition, TextGranularity::CharacterGranularity, direction);
-            if (nextVisiblePosition.isNull())
-                break;
+    auto location = rangeInScope.location - std::min(numberOfCharactersToExpandBackwards, rangeInScope.location);
+    auto length = rangeInScope.location - location + rangeInScope.length + numberOfCharactersToExpandForwards;
 
-            visiblePosition = nextVisiblePosition;
-        }
-
-        return visiblePosition;
-    };
-
-    auto start = extendedPosition(range->start, numberOfCharactersToExpandBackwards, SelectionDirection::Backward);
-    auto end = extendedPosition(range->end, numberOfCharactersToExpandForwards, SelectionDirection::Forward);
-
-    return makeSimpleRange(start, end);
+    return resolveCharacterRange(scope, { location, length }, behaviors);
 }
 
 std::pair<VisiblePosition, WithinWordBoundary> wordBoundaryForPositionWithoutCrossingLine(const VisiblePosition& position)
