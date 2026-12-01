@@ -14,20 +14,21 @@
 #include "include/core/SkSpan.h"
 #include "include/core/SkStrokeRec.h"
 #include "include/private/SkAssert.h"
+#include "include/private/SkAttributes.h"
 #include "include/private/SkDebug.h"
 #include "include/private/SkEnumBitMask.h"
 #include "src/core/SkGeometry.h"
 #include "src/core/SkSLTypeShared.h"
 #include "src/core/SkVx.h"
-#include "src/gpu/graphite/Attribute.h"
-#include "src/gpu/graphite/DrawOrder.h"
-#include "src/gpu/graphite/DrawParams.h"
 #include "src/gpu/graphite/DrawTypes.h"
-#include "src/gpu/graphite/PipelineData.h"
 #include "src/gpu/graphite/ResourceTypes.h"
+#include "src/gpu/graphite/draw/DrawOrder.h"
+#include "src/gpu/graphite/draw/DrawParams.h"
 #include "src/gpu/graphite/geom/Geometry.h"
 #include "src/gpu/graphite/geom/Shape.h"
 #include "src/gpu/graphite/geom/Transform.h"
+#include "src/gpu/graphite/layout/Attribute.h"
+#include "src/gpu/graphite/layout/PipelineData.h"
 #include "src/gpu/graphite/render/CommonDepthStencilSettings.h"
 #include "src/gpu/graphite/render/DynamicInstancesPatchAllocator.h"
 #include "src/gpu/tessellate/FixedCountBufferUtils.h"
@@ -88,29 +89,49 @@ static constexpr SkSpan<const Attribute> kAttributes[2] = {kAttributesWithCurveT
 
 }  // namespace
 
-TessellateStrokesRenderStep::TessellateStrokesRenderStep(Layout layout, bool infinitySupport,
-                                                         bool inverseFill)
+TessellateStrokesRenderStep::TessellateStrokesRenderStep(Layout layout,
+                                                         RenderStepID renderStepId,
+                                                         SkEnumBitMask<Flags> xtraFlags,
+                                                         bool infinitySupport,
+                                                         StencilSettings stencilSettings)
         : RenderStep(layout,
-                     inverseFill ? RenderStepID::kTessellateStrokes_InverseFill
-                                 : RenderStepID::kTessellateStrokes_Fill,
-                     (inverseFill ? Flags::kNone : Flags::kPerformsShading)
-                            | Flags::kRequiresMSAA | Flags::kAppendDynamicInstances,
+                     renderStepId,
+                     Flags::kRequiresMSAA | Flags::kAppendDynamicInstances | xtraFlags,
                      /*uniforms=*/{{"affineMatrix", SkSLType::kFloat4},
                                    {"translate", SkSLType::kFloat2},
                                    {"maxScale", SkSLType::kFloat}},
                      PrimitiveType::kTriangleStrip,
-                     inverseFill ? kIncrementStencilPass : kDirectDepthLessPass,
+                     stencilSettings,
                      /*staticAttrs=*/ {},
-                     /*appendAttrs=*/kAttributes[infinitySupport],
+                     /*appendAttrs=*/SK_UNSAFE_TODO(kAttributes[infinitySupport]),
                      /*storageUniforms=*/{})
         , fInfinitySupport(infinitySupport) {}
 
 TessellateStrokesRenderStep::~TessellateStrokesRenderStep() {}
 
+std::unique_ptr<TessellateStrokesRenderStep> TessellateStrokesRenderStep::Regular(
+        Layout layout, bool infinitySupport) {
+    // NOTE: The stroke geometry can self intersect and this step performs shading, so do not
+    // include `kAllowsSelfIntersection` or `kNoSelfIntersection`. This allows the depth test to
+    // eliminate double blending when a transparent stroke crosses over itself.
+    return std::unique_ptr<TessellateStrokesRenderStep>(new TessellateStrokesRenderStep(
+            layout, RenderStepID::kTessellateStrokes_Fill, Flags::kPerformsShading,
+            infinitySupport, /*stencilSettings=*/{}));
+}
+
+std::unique_ptr<TessellateStrokesRenderStep> TessellateStrokesRenderStep::StencilOnly(
+        Layout layout, bool infinitySupport) {
+    // Unlike `Regular()`, this variant can allow self intersections because overlap is gracefully
+    // handled by the stencil buffer updates and then any follow-up cover step will shade once.
+    return std::unique_ptr<TessellateStrokesRenderStep>(new TessellateStrokesRenderStep(
+            layout, RenderStepID::kTessellateStrokes_Stencil, Flags::kAllowsSelfIntersection,
+            infinitySupport, kIncrementStencilPass));
+}
+
 std::string TessellateStrokesRenderStep::vertexSkSL(const RootNodesInfo&) const {
     // TODO: Assumes vertex ID support for now, max edges must equal
     // skgpu::tess::FixedCountStrokes::kMaxEdges -> (2^14 - 1) -> 16383
-    return SkSL::String::printf(
+    return SK_UNSAFE_TODO(SkSL::String::printf(
             "float edgeID = float(sk_VertexID >> 1);\n"
             "if ((sk_VertexID & 1) != 0) {"
                 "edgeID = -edgeID;"
@@ -121,7 +142,7 @@ std::string TessellateStrokesRenderStep::vertexSkSL(const RootNodesInfo&) const 
                     "stroke, %s);\n"
             "float4 devPosition = float4(devAndLocalCoords.xy, depth, 1.0);\n"
             "stepLocalCoords = devAndLocalCoords.zw;\n",
-            fInfinitySupport ? "curve_type_using_inf_support(p23)" : "curveType");
+            fInfinitySupport ? "curve_type_using_inf_support(p23)" : "curveType"));
 }
 
 void TessellateStrokesRenderStep::writeVertices(DrawWriter* dw,
@@ -174,7 +195,7 @@ void TessellateStrokesRenderStep::writeVertices(DrawWriter* dw,
                 break;
 
             case SkPathVerb::kLine:
-                writer.writeLine(pts[0], pts[1]);
+                writer.writeLine(pts[0], SK_UNSAFE_TODO(pts[1]));
                 break;
 
             case SkPathVerb::kQuad:
@@ -184,7 +205,7 @@ void TessellateStrokesRenderStep::writeVertices(DrawWriter* dw,
                     writer.writeCircle(cusp);
                     // A quad can only have a cusp if it's flat with a 180-degree turnaround.
                     writer.writeLine(pts[0], cusp);
-                    writer.writeLine(cusp, pts[2]);
+                    writer.writeLine(cusp, SK_UNSAFE_TODO(pts[2]));
                 } else {
                     writer.writeQuadratic(pts);
                 }
@@ -198,7 +219,7 @@ void TessellateStrokesRenderStep::writeVertices(DrawWriter* dw,
                     writer.writeCircle(cusp);
                     // A conic can only have a cusp if it's flat with a 180-degree turnaround.
                     writer.writeLine(pts[0], cusp);
-                    writer.writeLine(cusp, pts[2]);
+                    writer.writeLine(cusp, SK_UNSAFE_TODO(pts[2]));
                 } else {
                     writer.writeConic(pts, *w);
                 }
@@ -220,7 +241,7 @@ void TessellateStrokesRenderStep::writeVertices(DrawWriter* dw,
                         chops[2] = chops[4] = chops[3];
                     }
                     writer.writeCubic(chops);
-                    writer.writeCubic(chops + 3);
+                    writer.writeCubic(SK_UNSAFE_TODO(chops + 3));
                 } else {
                     SkASSERT(numChops == 2);
                     SkChopCubicAt(pts, chops, T[0], T[1]);
@@ -234,8 +255,8 @@ void TessellateStrokesRenderStep::writeVertices(DrawWriter* dw,
                         writer.writeLine(chops[6], chops[9]);
                     } else {
                         writer.writeCubic(chops);
-                        writer.writeCubic(chops + 3);
-                        writer.writeCubic(chops + 6);
+                        writer.writeCubic(SK_UNSAFE_TODO(chops + 3));
+                        writer.writeCubic(SK_UNSAFE_TODO(chops + 6));
                     }
                 }
                 break;

@@ -8,11 +8,12 @@
 #include "src/gpu/graphite/KeyContext.h"
 
 #include "include/effects/SkRuntimeEffect.h"
+#include "src/core/SkMatrixPriv.h"
 #include "src/core/SkRuntimeEffectPriv.h"
-#include "src/gpu/graphite/DrawContext.h"
 #include "src/gpu/graphite/PaintParams.h"
 #include "src/gpu/graphite/RecorderPriv.h"
 #include "src/gpu/graphite/RuntimeEffectDictionary.h"
+#include "src/gpu/graphite/draw/DrawContext.h"
 
 namespace skgpu::graphite {
 
@@ -51,6 +52,12 @@ KeyContext::KeyContext(skgpu::graphite::Recorder* recorder,
         , fLocalMatrix(nullptr)
         , fDstColorInfo(dstColorInfo)
         , fKeyGenFlags(initialFlags) {
+    // Disable sampling optimization if fLocal2Dev has a large translation
+    // before localMatrix can cancel it out, which would cause it to be evaluated
+    // separately in float32 on the GPU.
+    if (!SkMatrixPriv::TranslationHasHalfIntPrecision(fLocal2Dev)) {
+        fKeyGenFlags |= KeyGenFlags::kDisableSamplingOptimization;
+    }
     fPaintColor = PaintParams::Color4fPrepForDst(paintColor, fDstColorInfo).makeOpaque().premul();
     fPaintColor.fA = paintColor.fA;
 }
@@ -96,7 +103,8 @@ KeyContext KeyContext::forRuntimeEffect(const SkRuntimeEffect* effect, int child
 }
 
 KeyContext KeyContext::forMeshSpecChild() const {
-    return this->withExtraFlags(kRuntimeEffectChildDefaultFlags);
+    return this->withExtraFlags(kRuntimeEffectChildDefaultFlags |
+                                KeyGenFlags::kDisableSamplingOptimization);
 }
 
 } // namespace skgpu::graphite

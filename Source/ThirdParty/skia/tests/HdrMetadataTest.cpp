@@ -15,6 +15,8 @@
 #include "src/codec/SkHdrAgtmPriv.h"
 #include "tests/Test.h"
 
+#include <array>
+
 DEF_TEST(HdrMetadata_ParseSerialize_ContentLightLevelInformation, r) {
     uint8_t data[] = {
         0x03, 0xE8,
@@ -87,16 +89,19 @@ DEF_TEST(HdrMetadata_Agtm_Cubic, r) {
     };
     skhdr::AgtmHelpers::PopulateSlopeFromPCHIP(cubic);
 
-    const float mExpected[10] = { 2.03242568f, 0.f,         0.f,         0.14042951f, 0.14250506f,
-                                  1.82245618f, 1.35855757f, 1.43703564f, 3.18918733f, 3.74186390f};
+    static constexpr std::array<float, 10> mExpected = {
+            2.03242568f, 0.f,         0.f,         0.14042951f, 0.14250506f,
+            1.82245618f, 1.35855757f, 1.43703564f, 3.18918733f, 3.74186390f,
+    };
     for (size_t i = 0; i < 10; ++i) {
         REPORTER_ASSERT(r, SkScalarNearlyEqual(cubic.fControlPoints[i].fM, mExpected[i], 0.0001f));
     }
 
-    const float yExpected[11] = {
-        0.37384606f, 0.86280187f, 0.63630745f, 0.05871820f, 1.05625216f,
-        1.26009455f, 1.95243885f, 2.85680727f, 3.19521825f, 4.14318213f,
-        5.13419092f};
+    static constexpr std::array<float, 11> yExpected = {
+            0.37384606f, 0.86280187f, 0.63630745f, 0.05871820f, 1.05625216f,
+            1.26009455f, 1.95243885f, 2.85680727f, 3.19521825f, 4.14318213f,
+            5.13419092f
+    };
     for (size_t i = 0; i < 11; ++i) {
         const float x = i / 2.f;
         const float y = skhdr::AgtmHelpers::EvaluateGainCurve(cubic, x);
@@ -165,6 +170,15 @@ DEF_TEST(HdrMetadata_Agtm_PCHIP_EdgeCases, r) {
             .expected = { {1, 2.f} }
         },
         {
+            .name = "Interior point, flat on both sides",
+            .curve = { .fControlPoints = {
+                {.fX = 0.f, .fY = 2.f},
+                {.fX = 1.f, .fY = 2.f},
+                {.fX = 2.f, .fY = 2.f}}
+            },
+            .expected = { {1, 0.f} }
+        },
+        {
             .name = "N=2, two-point difference",
             .curve = { .fControlPoints = {
                 {.fX = 0.f, .fY = 0.f},
@@ -216,9 +230,9 @@ DEF_TEST(HdrMetadata_Agtm_Mix, r) {
                      SkColor4f input, SkColor4f expected) {
         skiatest::ReporterContext ctx(r, name);
         SkColor4f actual = skhdr::AgtmHelpers::EvaluateComponentMixingFunction(mix, input);
-        REPORTER_ASSERT(r, actual.fR == expected.fR);
-        REPORTER_ASSERT(r, actual.fG == expected.fG);
-        REPORTER_ASSERT(r, actual.fB == expected.fB);
+        REPORTER_ASSERT(r, SkScalarNearlyEqual(actual.fR, expected.fR));
+        REPORTER_ASSERT(r, SkScalarNearlyEqual(actual.fG, expected.fG));
+        REPORTER_ASSERT(r, SkScalarNearlyEqual(actual.fB, expected.fB));
         REPORTER_ASSERT(r, actual.fA == expected.fA);
         REPORTER_ASSERT(r, actual.fA == input.fA);
     };
@@ -243,7 +257,17 @@ DEF_TEST(HdrMetadata_Agtm_Mix, r) {
          SkColor4f({0.75f, 0.5f,  0.25f, 1.f}),
          SkColor4f({0.75f, 0.75f, 0.75f, 1.f}));
 
-    test("Min only",
+    test("Min only (R is min)",
+         skhdr::AdaptiveGlobalToneMap::ComponentMixingFunction({.fMin=1.f}),
+         SkColor4f({0.25f, 0.75f, 0.5f,  1.f}),
+         SkColor4f({0.25f, 0.25f, 0.25f, 1.f}));
+
+    test("Min only (G is min)",
+         skhdr::AdaptiveGlobalToneMap::ComponentMixingFunction({.fMin=1.f}),
+         SkColor4f({0.75f, 0.25f, 0.5f,  1.f}),
+         SkColor4f({0.25f, 0.25f, 0.25f, 1.f}));
+
+    test("Min only (B is min)",
          skhdr::AdaptiveGlobalToneMap::ComponentMixingFunction({.fMin=1.f}),
          SkColor4f({0.75f, 0.5f,  0.25f, 1.f}),
          SkColor4f({0.25f, 0.25f, 0.25f, 1.f}));
@@ -264,6 +288,16 @@ DEF_TEST(HdrMetadata_Agtm_Mix, r) {
          SkColor4f({0.75f, 0.5f,    0.25f,   0.125f}),
          SkColor4f({0.75f, 0.6875f, 0.6250f, 0.125f}));
 
+    test("unnormalized (sum > 1)",
+         skhdr::AdaptiveGlobalToneMap::ComponentMixingFunction({.fMax = 1.5f, .fComponent = 0.5f}),
+         SkColor4f({0.75f, 0.5f, 0.25f, 0.125f}),
+         SkColor4f({0.75f, 0.6875f, 0.6250f, 0.125f}));
+
+    test("unnormalized (sum < 1)",
+         skhdr::AdaptiveGlobalToneMap::ComponentMixingFunction(
+                 {.fMax = 0.375f, .fComponent = 0.125f}),
+         SkColor4f({0.75f, 0.5f, 0.25f, 0.125f}),
+         SkColor4f({0.75f, 0.6875f, 0.6250f, 0.125f}));
 }
 
 DEF_TEST(HdrMetadata_Agtm_RWTMO, r) {
@@ -282,18 +316,18 @@ DEF_TEST(HdrMetadata_Agtm_RWTMO, r) {
     REPORTER_ASSERT(r, SkScalarNearlyEqual(hatm.fAlternateImages[1].fHdrHeadroom,
                                            0.6151137835929048f));
 
-    const float xExpected[2][8] = {
-        {1.00000f, 1.06461f, 1.15531f, 1.27209f, 1.41494f, 1.58388f, 1.77890f, 2.00000f},
-        {1.00000f, 1.10504f, 1.22269f, 1.35294f, 1.49580f, 1.65126f, 1.81933f, 2.00000f},
-    };
-    const float yExpected[2][8] = {
-        {-0.35356f, -0.37367f, -0.42913f, -0.51246f, -0.61663f, -0.73563f, -0.86465f, -1.00000f},
-        { 0.00000f, -0.01253f, -0.04583f, -0.09477f, -0.15559f, -0.22550f, -0.30244f, -0.38489f},
-    };
-    const float mExpected[2][8] = {
-        {0.00000f, -0.50266f, -0.68079f, -0.73059f, -0.72159f, -0.68535f, -0.63784f, -0.58742f},
-        {0.00000f, -0.21470f, -0.33759f, -0.40581f, -0.44088f, -0.45573f, -0.45828f, -0.45351f},
-    };
+    static constexpr std::array<std::array<const float, 8>, 2> xExpected = {{
+            {1.00000f, 1.06461f, 1.15531f, 1.27209f, 1.41494f, 1.58388f, 1.77890f, 2.00000f},
+            {1.00000f, 1.10504f, 1.22269f, 1.35294f, 1.49580f, 1.65126f, 1.81933f, 2.00000f},
+    }};
+    static constexpr std::array<std::array<const float, 8>, 2> yExpected = {{
+            {-0.35356f, -0.37367f, -0.42913f, -0.51246f, -0.61663f, -0.73563f, -0.86465f, -1.00000f},
+            { 0.00000f, -0.01253f, -0.04583f, -0.09477f, -0.15559f, -0.22550f, -0.30244f, -0.38489f},
+    }};
+    static constexpr std::array<std::array<const float, 8>, 2> mExpected = {{
+            {0.00000f, -0.50266f, -0.68079f, -0.73059f, -0.72159f, -0.68535f, -0.63784f, -0.58742f},
+            {0.00000f, -0.21470f, -0.33759f, -0.40581f, -0.44088f, -0.45573f, -0.45828f, -0.45351f},
+    }};
 
     for (size_t a = 0; a < 2; ++a) {
         const auto& cubic = hatm.fAlternateImages[a].fColorGainFunction.fGainCurve;
@@ -398,6 +432,22 @@ DEF_TEST(HdrMetadata_Agtm_Weighting, r) {
     test("base-2-alt0-alt1, target-0.25", 0.25f,
          {{0, 1},
           {0.75f, 0.25f}});
+
+    test("base-2-alt0-alt1, target-neg", -1.f,
+         {{0, skhdr::AgtmHelpers::Weighting::kInvalidIndex},
+          {1.f, 0.f}});
+
+    test("base-2-alt0-alt1, target-inf", SK_FloatInfinity,
+         {{skhdr::AgtmHelpers::Weighting::kInvalidIndex, skhdr::AgtmHelpers::Weighting::kInvalidIndex},
+          {0.f, 0.f}});
+
+    test("base-2-alt0-alt1, target-neg-inf", SK_FloatNegativeInfinity,
+         {{skhdr::AgtmHelpers::Weighting::kInvalidIndex, skhdr::AgtmHelpers::Weighting::kInvalidIndex},
+          {0.f, 0.f}});
+
+    test("base-2-alt0-alt1, target-nan", SK_FloatNaN,
+         {{skhdr::AgtmHelpers::Weighting::kInvalidIndex, skhdr::AgtmHelpers::Weighting::kInvalidIndex},
+          {0.f, 0.f}});
 }
 
 static void assert_agtms_equal(skiatest::Reporter* r,
@@ -944,12 +994,12 @@ DEF_TEST(HdrMetadata_Agtm_Apply_and_Shader, r) {
 
     // We will test applying the gain for the following targetd HDR headroom values.
     constexpr size_t kNumTests = 5;
-    const float testTargetedHdrHeadrooms[kNumTests] = {
-        0.f,
-        1.f,
-        hatm.fAlternateImages[1].fHdrHeadroom,
-        std::log2(3.f),
-        2.f,
+    const std::array<float, kNumTests> testTargetedHdrHeadrooms = {
+            0.f,
+            1.f,
+            hatm.fAlternateImages[1].fHdrHeadroom,
+            std::log2(3.f),
+            2.f,
     };
 
     // These are the expected output pixel values for each of the targted HDR headrooms.
@@ -1050,10 +1100,12 @@ DEF_TEST(HdrMetadata_Agtm_Apply_and_Shader, r) {
             info.minRowBytes());
 
         constexpr size_t kNumInputImages = 3;
-        const char* inputImageNames[kNumInputImages] = {
-            "linear", "pq", "pq-100",
+        std::array<const char*, kNumInputImages> inputImageNames = {
+                "linear",
+                "pq",
+                "pq-100",
         };
-        sk_sp<SkImage> inputImages[kNumInputImages];
+        std::array<sk_sp<SkImage>, kNumInputImages> inputImages;
         inputImages[0] = inputImage;
         inputImages[1] = inputImage->makeColorSpace(
             nullptr, SkColorSpace::MakeRGB(SkNamedTransferFn::kPQ, SkNamedGamut::kRec2020), {});
@@ -1097,6 +1149,43 @@ DEF_TEST(HdrMetadata_Agtm_Apply_and_Shader, r) {
                 REPORTER_ASSERT(r, SkScalarNearlyEqual(output.fB, expected.fB, kLooserEpsilon));
                 REPORTER_ASSERT(r, SkScalarNearlyEqual(output.fA, expected.fA, kLooserEpsilon));
             }
+        }
+    }
+
+    // Verify that unnormalized mix coefficients in MakeColorFilter produce the same result as
+    // normalized coefficients.
+    {
+        auto agtmUnnorm = agtm;
+        for (auto& alt : agtmUnnorm.fHeadroomAdaptiveToneMap->fAlternateImages) {
+            alt.fColorGainFunction.fComponentMixing.fMax = 2.f;
+        }
+        skhdr::Metadata metadata;
+        metadata.setAdaptiveGlobalToneMap(agtmUnnorm);
+        const auto info = SkImageInfo::Make(kNumTestColors,
+                                            1,
+                                            kRGBA_F32_SkColorType,
+                                            kPremul_SkAlphaType,
+                                            skhdr::AgtmHelpers::GetGainApplicationSpace(hatm));
+        const auto inputImage = SkImages::RasterFromData(
+                info,
+                SkData::MakeWithoutCopy(inputTestColors, sizeof(inputTestColors)),
+                info.minRowBytes());
+        auto colorFilter = metadata.makeToneMapColorFilter(0.f, inputImage->colorSpace());
+        REPORTER_ASSERT(r, colorFilter);
+        SkBitmap bm;
+        bm.allocPixels(info);
+        SkPaint paint;
+        paint.setColorFilter(colorFilter);
+        auto canvas = SkCanvas::MakeRasterDirect(bm.info(), bm.getPixels(), bm.rowBytes());
+        canvas->drawImage(inputImage.get(), 0, 0, SkSamplingOptions(), &paint);
+        for (size_t i = 0; i < kNumTestColors; ++i) {
+            constexpr float kLooserEpsilon = 1.f / 100.f;
+            const auto& output = *reinterpret_cast<const SkColor4f*>(bm.getAddr(i, 0));
+            const auto& expected = expectedTestColors[0][i];
+            REPORTER_ASSERT(r, SkScalarNearlyEqual(output.fR, expected.fR, kLooserEpsilon));
+            REPORTER_ASSERT(r, SkScalarNearlyEqual(output.fG, expected.fG, kLooserEpsilon));
+            REPORTER_ASSERT(r, SkScalarNearlyEqual(output.fB, expected.fB, kLooserEpsilon));
+            REPORTER_ASSERT(r, SkScalarNearlyEqual(output.fA, expected.fA, kLooserEpsilon));
         }
     }
 }
@@ -1184,6 +1273,28 @@ DEF_TEST(HdrMetadata_ShaderParams, r) {
     REPORTER_ASSERT(r, toneMapAgtm.fHeadroomAdaptiveToneMap.has_value());
     REPORTER_ASSERT(r,
         toneMapAgtm.fHeadroomAdaptiveToneMap->fBaselineHdrHeadroom == std::log2(812.f / 100.f));
+
+    // Infinite peak luminance should clamp baseline headroom to 6.
+    {
+        skhdr::ContentLightLevelInformation clli;
+        clli.fMaxCLL = SK_FloatInfinity;
+        metadata.setContentLightLevelInformation(clli);
+        REPORTER_ASSERT(r, skhdr::AgtmHelpers::PopulateToneMapAgtmParams(
+            metadata, cs_pq100.get(), &toneMapAgtm, &scaleFactor));
+        REPORTER_ASSERT(r, toneMapAgtm.fHeadroomAdaptiveToneMap.has_value());
+        REPORTER_ASSERT(r, toneMapAgtm.fHeadroomAdaptiveToneMap->fBaselineHdrHeadroom == 6.f);
+    }
+
+    // NaN reference white should result in 0 baseline headroom.
+    {
+        skhdr::AdaptiveGlobalToneMap agtm;
+        agtm.fHdrReferenceWhite = SK_FloatNaN;
+        metadata.setAdaptiveGlobalToneMap(agtm);
+        REPORTER_ASSERT(r, skhdr::AgtmHelpers::PopulateToneMapAgtmParams(
+            metadata, cs_pq100.get(), &toneMapAgtm, &scaleFactor));
+        REPORTER_ASSERT(r, toneMapAgtm.fHeadroomAdaptiveToneMap.has_value());
+        REPORTER_ASSERT(r, toneMapAgtm.fHeadroomAdaptiveToneMap->fBaselineHdrHeadroom == 0.f);
+    }
 }
 
 DEF_TEST(HdrMetadata_Agtm_Invalid, r) {
@@ -1211,6 +1322,13 @@ DEF_TEST(HdrMetadata_Agtm_Invalid, r) {
         REPORTER_ASSERT(r, !skhdr::AgtmHelpers::Validate(agtm));
     }
     {
+        skiatest::ReporterContext ctx(r, "HdrReferenceWhite zero");
+        skhdr::AdaptiveGlobalToneMap agtm = { .fHdrReferenceWhite = 0.f };
+        REPORTER_ASSERT(r, !skhdr::AgtmHelpers::Validate(agtm));
+        agtm.fHdrReferenceWhite = -0.f;
+        REPORTER_ASSERT(r, !skhdr::AgtmHelpers::Validate(agtm));
+    }
+    {
         skiatest::ReporterContext ctx(r, "BaselineHdrHeadroom too low");
         skhdr::AdaptiveGlobalToneMap agtm = {
             .fHeadroomAdaptiveToneMap = {{
@@ -1226,6 +1344,26 @@ DEF_TEST(HdrMetadata_Agtm_Invalid, r) {
                 .fBaselineHdrHeadroom = 6.01f,
             }},
         };
+        REPORTER_ASSERT(r, !skhdr::AgtmHelpers::Validate(agtm));
+    }
+    {
+        skiatest::ReporterContext ctx(r, "AlternateHdrHeadroom out of range");
+        skhdr::AdaptiveGlobalToneMap agtm = agtm_baseline_2;
+        agtm.fHeadroomAdaptiveToneMap->fAlternateImages = {
+            {
+                .fHdrHeadroom = 0.f,
+                .fColorGainFunction = {
+                    .fComponentMixing = {.fMax = 1.f},
+                    .fGainCurve = { .fControlPoints = { {0.f, 0.f, 0.f}, } }
+                }
+            }
+        };
+        REPORTER_ASSERT(r, skhdr::AgtmHelpers::Validate(agtm));
+
+        auto& alt = agtm.fHeadroomAdaptiveToneMap->fAlternateImages[0];
+        alt.fHdrHeadroom = -0.01f;
+        REPORTER_ASSERT(r, !skhdr::AgtmHelpers::Validate(agtm));
+        alt.fHdrHeadroom = 6.01f;
         REPORTER_ASSERT(r, !skhdr::AgtmHelpers::Validate(agtm));
     }
     {
@@ -1264,6 +1402,26 @@ DEF_TEST(HdrMetadata_Agtm_Invalid, r) {
         REPORTER_ASSERT(r, skhdr::AgtmHelpers::Validate(agtm));
         std::swap(agtm.fHeadroomAdaptiveToneMap->fAlternateImages[0],
                   agtm.fHeadroomAdaptiveToneMap->fAlternateImages[1]);
+        REPORTER_ASSERT(r, !skhdr::AgtmHelpers::Validate(agtm));
+    }
+    {
+        skiatest::ReporterContext ctx(r, "Mix coefficient sum");
+        skhdr::AdaptiveGlobalToneMap agtm = agtm_baseline_2;
+        agtm.fHeadroomAdaptiveToneMap->fAlternateImages = {
+            {
+                .fHdrHeadroom = 0.f,
+                .fColorGainFunction = {
+                    .fComponentMixing = {.fMax = 1.f, .fComponent = 1.f},
+                    .fGainCurve = { .fControlPoints = { {0.f, 0.f, 0.f}, } }
+                }
+            }
+        };
+        // The coefficients are not required to sum to 1.
+        REPORTER_ASSERT(r, skhdr::AgtmHelpers::Validate(agtm));
+
+        // The coefficients are required to have a sum greater than 0.
+        auto& alt = agtm.fHeadroomAdaptiveToneMap->fAlternateImages[0];
+        alt.fColorGainFunction.fComponentMixing = {};
         REPORTER_ASSERT(r, !skhdr::AgtmHelpers::Validate(agtm));
     }
     {
@@ -1309,6 +1467,43 @@ DEF_TEST(HdrMetadata_Agtm_Invalid, r) {
         auto& alt = agtm.fHeadroomAdaptiveToneMap->fAlternateImages[0];
         alt.fColorGainFunction.fGainCurve.fControlPoints[2].fY = -2.f;
         REPORTER_ASSERT(r, !skhdr::AgtmHelpers::Validate(agtm));
+    }
+    {
+        skiatest::ReporterContext ctx(r, "Non-finite values");
+        skhdr::AdaptiveGlobalToneMap agtm = agtm_baseline_2;
+        agtm.fHeadroomAdaptiveToneMap->fAlternateImages = {
+            {
+                .fHdrHeadroom = 1.f,
+                .fColorGainFunction = {
+                    .fComponentMixing = {.fMax = 1.f},
+                    .fGainCurve = { .fControlPoints = { {1.f, -1.f, 0.f}, } }
+                }
+            }
+        };
+        REPORTER_ASSERT(r, skhdr::AgtmHelpers::Validate(agtm));
+
+        auto& hatm = agtm.fHeadroomAdaptiveToneMap.value();
+        auto& alt = hatm.fAlternateImages[0];
+        auto& cp = alt.fColorGainFunction.fGainCurve.fControlPoints[0];
+
+        // Setting any value to NaN or infinity must fail validation.
+        auto test = [&r, &agtm](const char* name, float* value) {
+            const float original = *value;
+            for (float bad : {SK_FloatNaN, SK_FloatInfinity, SK_FloatNegativeInfinity}) {
+                *value = bad;
+                REPORTER_ASSERT(r, !skhdr::AgtmHelpers::Validate(agtm), "%s = %f", name, bad);
+            }
+            *value = original;
+            REPORTER_ASSERT(r, skhdr::AgtmHelpers::Validate(agtm), "%s", name);
+        };
+        test("fHdrReferenceWhite", &agtm.fHdrReferenceWhite);
+        test("fBaselineHdrHeadroom", &hatm.fBaselineHdrHeadroom);
+        test("fGainApplicationSpacePrimaries.fRX", &hatm.fGainApplicationSpacePrimaries.fRX);
+        test("fHdrHeadroom", &alt.fHdrHeadroom);
+        test("fComponentMixing.fMax", &alt.fColorGainFunction.fComponentMixing.fMax);
+        test("fX", &cp.fX);
+        test("fY", &cp.fY);
+        test("fM", &cp.fM);
     }
 }
 

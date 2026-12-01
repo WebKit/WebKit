@@ -19,6 +19,7 @@
 #include "include/core/SkSamplingOptions.h"
 #include "include/core/SkScalar.h"
 #include "include/core/SkSize.h"
+#include "include/core/SkSpan.h"
 #include "include/core/SkTypes.h"
 #include "include/core/SkVertices.h"
 #include "include/gpu/ganesh/GrBackendSemaphore.h"
@@ -623,7 +624,9 @@ void SurfaceDrawContext::drawTexture(const GrClip* clip,
                                              GrSamplerState(filter, mm), srcRect,
                                              *this->caps());
         } else {
-            fp = GrTextureEffect::Make(view, srcAlphaType, SkMatrix::I(), filter, mm);
+            fp = GrTextureEffect::Make(view, srcAlphaType, SkMatrix::I(),
+                                       GrSamplerState(GrSamplerState::WrapMode::kClamp, filter, mm),
+                                       *this->caps());
         }
         if (colorSpaceXform) {
             fp = GrColorSpaceXformEffect::Make(std::move(fp), std::move(colorSpaceXform));
@@ -1510,13 +1513,14 @@ bool SurfaceDrawContext::mustRenderClip(uint32_t clipStackGenID,
            opsTask->fLastClipNumAnalyticElements != numClipAnalyticElements;
 }
 
-bool SurfaceDrawContext::waitOnSemaphores(int numSemaphores,
-                                          const GrBackendSemaphore waitSemaphores[],
+bool SurfaceDrawContext::waitOnSemaphores(SkSpan<const GrBackendSemaphore> waitSemaphores,
                                           bool deleteSemaphoresAfterWait) {
     ASSERT_SINGLE_OWNER
     RETURN_FALSE_IF_ABANDONED
     SkDEBUGCODE(this->validate();)
     GR_CREATE_TRACE_MARKER_CONTEXT("SurfaceDrawContext", "waitOnSemaphores", fContext);
+
+    const int numSemaphores = SkToInt(waitSemaphores.size());
 
     if (numSemaphores && !this->caps()->backendSemaphoreSupport()) {
         return false;
@@ -2111,6 +2115,7 @@ bool SurfaceDrawContext::setupDstProxyView(const SkRect& opBounds,
         SkIRect conservativeDrawBounds = opBounds.roundOut();
         conservativeDrawBounds.outset(1, 1);
         SkAssertResult(copyRect.intersect(conservativeDrawBounds));
+        dstProxyView->setValidBounds(copyRect);
     }
 
     SkIPoint dstOffset;

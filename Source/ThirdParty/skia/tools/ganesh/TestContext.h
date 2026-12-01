@@ -15,13 +15,15 @@
 #include "include/private/SkTemplates.h"
 #include "src/core/SkScopeExit.h"
 
+#include <array>
+
 class GrDirectContext;
 struct GrContextOptions;
 
 namespace sk_gpu_test {
 
-class GpuTimer;
 class FlushFinishTracker;
+class GpuTimer;
 
 /**
  * An offscreen 3D context. This class is intended for Skia's internal testing needs and not
@@ -108,7 +110,7 @@ private:
         kMaxFrameLag = 3
     };
 
-    sk_sp<FlushFinishTracker> fFinishTrackers[kMaxFrameLag - 1];
+    std::array<sk_sp<FlushFinishTracker>, kMaxFrameLag - 1> fFinishTrackers;
     int fCurrentFlushIdx = 0;
 
     using INHERITED = SkNoncopyable;

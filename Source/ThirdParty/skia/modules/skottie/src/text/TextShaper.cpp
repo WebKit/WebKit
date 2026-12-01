@@ -99,6 +99,12 @@ public:
     void commitRunInfo() override {}
 
     Buffer runBuffer(const RunInfo& info) override {
+        // Skipping glyphless runs keeps every fLineRuns entry non-empty, which commitLine() and
+        // the trailing tracking discount below rely on
+        if (!info.glyphCount) {
+            return {};
+        }
+
         const auto run_start_index = fLineGlyphCount;
         fLineGlyphCount += info.glyphCount;
 
@@ -378,16 +384,13 @@ public:
 
         fUTF8 = start;
         fUTF8Offset = utf8_offset;
-        fShaper->shape(start,
-                       utf8_bytes,
+        fShaper->shape({ start, utf8_bytes },
                        *font_iter,
                        *bidi_iter,
                        *scpt_iter,
                        *lang_iter,
-                       nullptr,
-                       0,
-                       shape_width,
-                       shape_track,
+                       {},
+                       { .width = shape_width, .tracking = shape_track },
                        this);
         fUTF8 = nullptr;
     }
