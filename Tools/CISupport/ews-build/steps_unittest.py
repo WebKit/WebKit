@@ -3132,6 +3132,26 @@ class TestRunWebKitTestsInStressMode(BuildStepMixinAdditions, unittest.TestCase)
 
         self.assertIsNone(self.getProperty('flavor'))
 
+    @defer.inlineCallbacks
+    def test_glob_of_modified_tests_is_left_to_run_webkit_tests(self):
+        # The tests generated from a changed WPT .any.js are named by a glob, which run-webkit-tests
+        # resolves in the checkout. It is quoted, so the shell leaves it for run-webkit-tests.
+        self.configureStep()
+        self.setProperty('fullPlatform', 'ios-simulator')
+        self.setProperty('configuration', 'release')
+        self.setProperty('modified_tests', ['LayoutTests/imported/w3c/web-platform-tests/fetch/api/basic/accept-header.any.*html'])
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        logfiles={'json': self.jsonFileName},
+                        log_environ=False,
+                        timeout=19800,
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', "python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --release -2 --results-directory layout-test-results --debug-rwt-logging --exit-after-n-failures 10 --skipped always --iterations 100 'LayoutTests/imported/w3c/web-platform-tests/fetch/api/basic/accept-header.any.*html' 2>&1 | Tools/Scripts/filter-test-logs layout"],
+                        )
+            .exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
+        yield self.run_step()
+
     def test_success(self):
         self.configureStep()
         self.setProperty('fullPlatform', 'ios-simulator')
@@ -4643,6 +4663,30 @@ class TestFilterLayoutTestFailuresUsingResultsDB(BuildStepMixinAdditions, unitte
 
         self.assertEqual(step.failing_tests_filtered, ['ipc/invalid-message-to-web-process-crash.html'])
         self.assertEqual(step.pre_existing_failures_in_results_db, [])
+
+    @defer.inlineCallbacks
+    def test_a_glob_of_modified_tests_matches_the_failures_it_covers(self):
+        # FindModifiedLayoutTests names the generated tests of a changed WPT .any.js by a glob.
+        wpt = 'imported/w3c/web-platform-tests/fetch/api/basic'
+        failing_tests = [f'{wpt}/accept-header.any.html', f'{wpt}/accept-header.any.worker.html', f'{wpt}/accept-header-other.any.html', 'unrelated.html']
+        step = self._configure(set(failing_tests))
+        self.setProperty('modified_tests', [f'LayoutTests/{wpt}/accept-header.any.*html'])
+
+        yield step.filter_failures_using_results_db(failing_tests)
+
+        self.assertEqual(step.tests_modified_by_change, failing_tests[:2])
+        self.assertEqual(step.failing_tests_filtered, failing_tests[:2])
+        self.assertEqual(step.pre_existing_failures_in_results_db, failing_tests[2:])
+
+    @defer.inlineCallbacks
+    def test_a_modified_test_with_glob_characters_in_its_name_is_matched_as_named(self):
+        step = self._configure({'fast/foo[1].html'})
+        self.setProperty('modified_tests', ['LayoutTests/fast/foo[1].html'])
+
+        yield step.filter_failures_using_results_db(['fast/foo[1].html'])
+
+        self.assertEqual(step.tests_modified_by_change, ['fast/foo[1].html'])
+        self.assertEqual(step.failing_tests_filtered, ['fast/foo[1].html'])
 
     @defer.inlineCallbacks
     def test_tests_this_change_does_not_touch_are_still_excused(self):
@@ -7684,6 +7728,146 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         rc = self.run_step()
         self.expect_property('modified_tests', None)
         return rc
+
+    WPT = 'LayoutTests/imported/w3c/web-platform-tests'
+
+    @staticmethod
+    def _tests_for(*paths):
+        changed_files = '\n'.join(f'+++ {path}' for path in paths).encode('utf-8')
+        return sorted(FindModifiedLayoutTests().find_test_names_from_changed_files(changed_files))
+
+    @defer.inlineCallbacks
+    def _run_with(self, changed_files, expected_tests, expectations_diff=''):
+        # Runs the step on a change to these files, whose pull request also changes these expectations.
+        self.setup_step(FindModifiedLayoutTests())
+        self.patch(FindModifiedLayoutTests, '_get_changed_files', lambda step: changed_files.encode('utf-8'))
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true'])
+            .log('stdio', stdout=expectations_diff)
+            .exit(0)
+        )
+        if expected_tests:
+            self.expect_outcome(result=SUCCESS, state_string='Pull request contains relevant changes')
+        else:
+            self.expect_outcome(result=SKIPPED, state_string="Pull request doesn't have relevant changes")
+            self.expect_no_property('modified_tests')
+        yield self.run_step()
+        if expected_tests:
+            self.assertEqual(sorted(self.getProperty('modified_tests')), sorted(expected_tests))
+
+    def test_reference_files_are_not_tests(self):
+        for extension in ['html', 'svg', 'xml', 'xhtml', 'xht', 'htm']:
+            for suffix in ['-expected', '-expected-mismatch', '-ref', '-notref']:
+                for path in [f'LayoutTests/fast/table/037{suffix}.{extension}', f'{self.WPT}/css/css-tables/037{suffix}.{extension}']:
+                    self.assertEqual(self._tests_for(path), [], path)
+
+    def test_every_test_extension_is_a_test(self):
+        paths = [f'LayoutTests/fast/table/037.{extension}' for extension in ['html', 'shtml', 'xhtml', 'xht', 'htm', 'svg', 'xml', 'mht']]
+        self.assertEqual(self._tests_for(*paths), sorted(paths))
+
+    def test_a_suffix_to_ignore_has_to_end_the_name(self):
+        # -expected-results.html is a test, 037-expected.html is not.
+        paths = ['LayoutTests/fast/table/037-expected-results.html', 'LayoutTests/fast/table/037-reference.svg', 'LayoutTests/fast/table/ref-037.xml']
+        self.assertEqual(self._tests_for(*paths), sorted(paths))
+
+    def test_files_that_only_start_with_a_test_extension_are_not_tests(self):
+        for path in [
+            'LayoutTests/fast/table/037.html.orig',
+            'LayoutTests/fast/table/037.svg.rej',
+            'LayoutTests/fast/table/037.xhtml~',
+            'LayoutTests/fast/table/037.xml.bak',
+            'LayoutTests/fast/table/037.html-disabled',
+            'LayoutTests/fast/table/037.htmlx',
+            'LayoutTests/fast/table/037html',
+            'LayoutTests/fast.html/037',
+        ]:
+            self.assertEqual(self._tests_for(path), [], path)
+
+    def test_files_that_are_not_tests(self):
+        for path in [
+            'LayoutTests/fast/table/037-expected.txt',
+            'LayoutTests/fast/table/037-expected.png',
+            'LayoutTests/fast/table/037.js',
+            'LayoutTests/http/tests/misc/redirect.php',
+            'LayoutTests/http/tests/misc/redirect.py',
+            'LayoutTests/http/tests/misc/redirect.pl',
+            'LayoutTests/platform/mac/TestExpectations',
+            'Source/WebCore/page/LayoutTests/037.html',
+        ]:
+            self.assertEqual(self._tests_for(path), [], path)
+
+    def test_wpt_javascript_tests_are_the_html_wrappers_beside_them(self):
+        self.assertEqual(self._tests_for(
+            f'{self.WPT}/fetch/api/basic/accept-header.any.js',
+            f'{self.WPT}/fetch/api/cors/cors-basic.https.any.js',
+            f'{self.WPT}/dom/events/Event-dispatch.window.js',
+            f'{self.WPT}/workers/Worker-terminate.worker.js',
+            f'{self.WPT}/eventsource/request-redirect.any.window.js',
+            'LayoutTests/http/wpt/service-workers/cors-preflight.any.js',
+        ), sorted([
+            f'{self.WPT}/fetch/api/basic/accept-header.any.*html',
+            f'{self.WPT}/fetch/api/cors/cors-basic.https.any.*html',
+            f'{self.WPT}/dom/events/Event-dispatch.window.html',
+            f'{self.WPT}/workers/Worker-terminate.worker.html',
+            f'{self.WPT}/eventsource/request-redirect.any.window.html',
+            'LayoutTests/http/wpt/service-workers/cors-preflight.any.*html',
+        ]))
+
+    def test_javascript_that_is_not_a_wpt_test_is_not_a_test(self):
+        for path in [
+            f'{self.WPT}/fetch/api/resources/utils.js',
+            f'{self.WPT}/fetch/api/basic/accept-header.sub.js',
+            f'{self.WPT}/fetch/api/basic/accept-header.any.js.orig',
+            f'{self.WPT}/fetch/api/basic/accept-header.window.js~',
+            f'{self.WPT}/fetch/api/resources/accept-header.any.js',
+            f'{self.WPT}/service-workers/service-worker/resources/claim-worker.worker.js',
+            f'{self.WPT}/tools/wptserve/tests/functional/docroot/bar.any.worker.js',
+            'LayoutTests/http/tests/webgpu/webgpu/webworker/api/operation/adapter/requestAdapter.worker.js',
+            'LayoutTests/fast/workers/worker-terminate.worker.js',
+            'LayoutTests/fast/dom/event-dispatch.window.js',
+            'LayoutTests/fast/dom/event-dispatch.any.js',
+        ]:
+            self.assertEqual(self._tests_for(path), [], path)
+
+    def test_success_other_test_extensions(self):
+        paths = ['LayoutTests/fast/table/037.xhtml', 'LayoutTests/fast/table/038.xht', 'LayoutTests/fast/table/039.htm', 'LayoutTests/mhtml/040.mht']
+        return self._run_with('\n'.join(f'+++ {path}' for path in paths), paths)
+
+    def test_success_wpt_javascript_test(self):
+        return self._run_with(
+            f'+++ {self.WPT}/fetch/api/basic/accept-header.any.js\n+++ {self.WPT}/dom/events/Event-dispatch.window.js',
+            [f'{self.WPT}/fetch/api/basic/accept-header.any.*html', f'{self.WPT}/dom/events/Event-dispatch.window.html'],
+        )
+
+    def test_success_expectation_changes(self):
+        return self._run_with(
+            '+++ LayoutTests/platform/mac/TestExpectations',
+            [
+                'LayoutTests/fast/table/037.xhtml',
+                'LayoutTests/fast/table/038.xht',
+                'LayoutTests/fast/forms/039.html',
+                'LayoutTests/svg/040.svg',
+                f'{self.WPT}/fetch/api/basic/accept-header.any.worker.html',
+            ],
+            expectations_diff='\n'.join([
+                "+fast/table/037.xhtml        ['PASS']",
+                "+fast/table/038.xht          ['PASS']",
+                "+fast/forms/039.html?mode=a  ['PASS']",
+                "+svg/040.svg#fragment        ['PASS']",
+                "+imported/w3c/web-platform-tests/fetch/api/basic/accept-header.any.worker.html  ['PASS']",
+                "+fast/table/041.html.orig    ['PASS']",
+                "+Tests to run (5)",
+            ]),
+        )
+
+    def test_reference_file_alone_is_not_a_modified_test(self):
+        return self._run_with('+++ LayoutTests/svg/filters/feConvolveMatrix-clipped-expected.svg', [])
+
+    def test_file_that_only_starts_with_a_test_extension_alone_is_not_a_modified_test(self):
+        return self._run_with('+++ LayoutTests/svg/filters/feConvolveMatrix-clipped.html.orig', [])
+
+    def test_javascript_that_is_not_a_wpt_test_alone_is_not_a_modified_test(self):
+        return self._run_with('+++ LayoutTests/http/tests/webgpu/webgpu/webworker/api/operation/adapter/requestAdapter.worker.js', [])
 
 
 class TestArchiveBuiltProduct(BuildStepMixinAdditions, unittest.TestCase):
