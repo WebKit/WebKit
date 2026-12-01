@@ -1089,6 +1089,28 @@ Failed to upload test results to https://results.webkit.org (1 failed), exiting 
         self.expect_outcome(result=SUCCESS, state_string='layout-tests')
         return self.run_step()
 
+    def test_wpe_gpu_parameters(self):
+        self.configureStep()
+        self.setProperty('fullPlatform', 'wpe')
+        self.setProperty('platform', 'wpe')
+        self.setProperty('configuration', 'release')
+        self.setProperty('buildername', 'WPE-Linux-64-bit-Release-Tests-GPU')
+        self.setProperty('buildnumber', '103')
+        self.setProperty('workername', 'wpe103')
+        self.setProperty('additionalArguments', ['--gl-rendering-backend=gpu'])
+        self.expectRemoteCommands(
+            ExpectShell(
+                workdir='wkdir',
+                timeout=10800,
+                log_environ=False,
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
+                         f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --builder-name WPE-Linux-64-bit-Release-Tests-GPU --build-number 103 --buildbot-worker wpe103 --buildbot-master {CURRENT_HOSTNAME} --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --release --wpe --report {RESULTS_WEBKIT_URL} --results-directory layout-test-results --debug-rwt-logging --enable-core-dumps-nolimit --gl-rendering-backend=gpu 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+            ).exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='layout-tests')
+        return self.run_step()
+
     def test_site_isolation_timeout(self):
         self.configureStep()
         self.setProperty('fullPlatform', 'mac-highsierra')

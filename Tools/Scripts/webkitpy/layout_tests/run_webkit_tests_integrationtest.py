@@ -1647,6 +1647,33 @@ class FlavorOptionsTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, '--site-isolation-enabled-by-default implicitly sets the result flavor'):
             self.set_up_flavor_options('mac', ['--site-isolation-enabled-by-default', '--result-report-flavor', 'other'])
 
+    def test_glib_default_backends_have_no_flavor(self):
+        for port_name in ('gtk', 'wpe'):
+            options = self.set_up_flavor_options(port_name, [])
+            self.assertIsNone(options.result_report_flavor)
+
+    def test_glib_default_skia_backend_has_no_flavor_component(self):
+        self.assertIsNone(self.set_up_flavor_options('wpe', ['--skia-rendering-backend=cpu']).result_report_flavor)
+        self.assertIsNone(self.set_up_flavor_options('gtk', ['--skia-rendering-backend=gpu']).result_report_flavor)
+
+    def test_glib_hardware_gl(self):
+        for port_name in ('gtk', 'wpe'):
+            options = self.set_up_flavor_options(port_name, ['--gl-rendering-backend=gpu'])
+            self.assertEqual(options.result_report_flavor, 'gpu-hw')
+            self.assertEqual(options.additional_expectations, [])
+
+    def test_glib_non_default_skia_backend(self):
+        self.assertEqual(self.set_up_flavor_options('wpe', ['--skia-rendering-backend=gpu']).result_report_flavor, 'skia-gpu')
+        self.assertEqual(self.set_up_flavor_options('gtk', ['--skia-rendering-backend=cpu']).result_report_flavor, 'skia-cpu')
+
+    def test_glib_hardware_gl_and_non_default_skia_backend(self):
+        self.assertEqual(self.set_up_flavor_options('wpe', ['--gl-rendering-backend=gpu', '--skia-rendering-backend=gpu']).result_report_flavor, 'gpu-hw_skia-gpu')
+        self.assertEqual(self.set_up_flavor_options('gtk', ['--gl-rendering-backend=gpu', '--skia-rendering-backend=cpu']).result_report_flavor, 'gpu-hw_skia-cpu')
+
+    def test_glib_flavor_cannot_be_overridden(self):
+        with self.assertRaisesRegex(RuntimeError, 'implicitly set the result flavor'):
+            self.set_up_flavor_options('wpe', ['--gl-rendering-backend=gpu', '--result-report-flavor', 'other'])
+
     def test_checkout_root_defaults_to_current_checkout(self):
         options, _ = run_webkit_tests.parse_args(['--site-isolation-enabled-by-default'])
         port = MockHost().port_factory.get('mac', options)

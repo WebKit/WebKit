@@ -484,7 +484,28 @@ def parse_args(args):
     return options, args
 
 
+def _default_skia_rendering_backend(port):
+    return 'gpu' if port.port_name == 'gtk' else 'cpu'
+
+
+def _glib_flavor(port, options):
+    components = []
+    if options.gl_rendering_backend == 'gpu':
+        components.append('gpu-hw')
+    skia_rendering_backend = options.skia_rendering_backend or _default_skia_rendering_backend(port)
+    if skia_rendering_backend != _default_skia_rendering_backend(port):
+        components.append('skia-{}'.format(skia_rendering_backend))
+    return '_'.join(components)
+
+
 def set_up_flavor_options(port, options, checkout_root=None):
+    if port.port_name in ('gtk', 'wpe'):
+        flavor = _glib_flavor(port, options)
+        if flavor:
+            if options.result_report_flavor:
+                raise RuntimeError('--gl-rendering-backend and --skia-rendering-backend implicitly set the result flavor, this should not be overridden')
+            options.result_report_flavor = flavor
+
     expectation_directories = []
     platform_directories = []
     if options.accessibility_isolated_tree:
@@ -585,7 +606,7 @@ def _set_up_derived_options(port, options):
         options.verbose = True
 
     if port.port_name in ["gtk", "wpe"] and options.skia_rendering_backend is None:
-        options.skia_rendering_backend = "gpu" if port.port_name == "gtk" else "cpu"
+        options.skia_rendering_backend = _default_skia_rendering_backend(port)
 
 
 def run(port, options, args, logging_stream):

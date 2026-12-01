@@ -79,6 +79,7 @@ WebKitBuildbot = function()
         "Windows-64-bit-Debug-Tests": {platform: Dashboard.Platform.Windows, debug: true, tester: true, testCategory: Buildbot.TestCategory.WebKit2},
         "WPE-Linux-64-bit-Release-Build": {platform: Dashboard.Platform.LinuxWPE, debug: false, builder: true, architecture: Buildbot.BuildArchitecture.SixtyFourBit},
         "WPE-Linux-64-bit-Release-Tests": {platform: Dashboard.Platform.LinuxWPE, debug: false, tester: true, testCategory: Buildbot.TestCategory.WebKit2},
+        "WPE-Linux-64-bit-Release-Tests-GPU": {platform: Dashboard.Platform.LinuxWPE, debug: false, tester: true, testCategory: Buildbot.TestCategory.WebKit2, heading: "Release GPU"},
         "WPE-Linux-64-bit-Debug-Tests": {platform: Dashboard.Platform.LinuxWPE, debug: true, tester: true, testCategory: Buildbot.TestCategory.WebKit2},
         "WPE Performance": {platform: Dashboard.Platform.LinuxWPE, heading: "Performance", combinedQueues: {
             "WPE-Linux-RPi4-64bits-Mesa-Release-Perf-Build": {heading: "Performance (Build)"},
