@@ -40,13 +40,14 @@ CoordinatedSceneState::CoordinatedSceneState()
     : m_rootLayer(CoordinatedPlatformLayer::create())
 {
     ASSERT(isMainRunLoop());
+    m_committedLayers.add(m_rootLayer);
 }
 
 CoordinatedSceneState::~CoordinatedSceneState()
 {
     ASSERT(m_layers.isEmpty());
-    ASSERT(m_pendingLayers.isEmpty());
-    ASSERT(m_pendingLayersToRemove.isEmpty());
+    ASSERT(m_layersToAdd.isEmpty());
+    ASSERT(m_layersToRemove.isEmpty());
     ASSERT(m_committedLayers.isEmpty());
 }
 
@@ -65,7 +66,9 @@ void CoordinatedSceneState::addLayer(CoordinatedPlatformLayer& layer)
 {
     assertIsMainThread();
 
+    ASSERT(!m_layersToRemove.contains(layer));
     m_layers.add(layer);
+    m_layersToAdd.add(layer);
     m_didChangeLayers = true;
 }
 
@@ -74,8 +77,21 @@ void CoordinatedSceneState::removeLayer(CoordinatedPlatformLayer& layer)
     assertIsMainThread();
 
     m_layers.remove(layer);
+    m_layersToAdd.remove(layer);
     m_layersToRemove.add(layer);
     m_didChangeLayers = true;
+}
+
+void CoordinatedSceneState::setViewportSize(const IntSize& size, float deviceScaleFactor)
+{
+    assertIsMainThread();
+
+    {
+        Locker locker { m_rootLayer->lock() };
+        m_rootLayer->setSize(size);
+    }
+
+    m_pendingViewportSize = { size.scaled(deviceScaleFactor), deviceScaleFactor };
 }
 
 void CoordinatedSceneState::didChangeLayerPendingScrollingPosition(CoordinatedPlatformLayer& layer)
@@ -85,25 +101,32 @@ void CoordinatedSceneState::didChangeLayerPendingScrollingPosition(CoordinatedPl
     m_layersWithPendingScrollingPosition.append(layer);
 }
 
-bool CoordinatedSceneState::flush()
+bool CoordinatedSceneState::flush(uint64_t renderingUpdateID)
 {
     assertIsMainThread();
 
+    RenderingUpdate renderingUpdate(renderingUpdateID);
+    renderingUpdate.viewportSize = std::exchange(m_pendingViewportSize, std::nullopt);
+
     bool didChangeLayers = m_didChangeLayers.exchange(false);
     if (didChangeLayers) {
-        Locker pendingLayersLock { m_pendingLayersLock };
-        m_pendingLayers = m_layers;
-
-        if (m_pendingLayersToRemove.isEmpty())
-            m_pendingLayersToRemove = WTF::move(m_layersToRemove);
-        else
-            m_pendingLayersToRemove.addAll(std::exchange(m_layersToRemove, { }));
+        renderingUpdate.layersAdded = WTF::move(m_layersToAdd);
+        renderingUpdate.layersRemoved = WTF::move(m_layersToRemove);
     }
 
-    bool didCommitProperties = m_rootLayer->commitPendingRenderingUpdateProperties();
-    for (Ref layer : m_layers)
-        didCommitProperties |= layer->commitPendingRenderingUpdateProperties();
-    return didChangeLayers || didCommitProperties;
+    if (m_rootLayer->commitPendingRenderingUpdateProperties())
+        renderingUpdate.layersChanged.add(m_rootLayer);
+    for (Ref layer : m_layers) {
+        if (layer->commitPendingRenderingUpdateProperties())
+            renderingUpdate.layersChanged.add(layer);
+    }
+
+    if (renderingUpdate.isEmpty())
+        return false;
+
+    Locker locker { m_renderingUpdatesQueueLock };
+    m_renderingUpdatesQueue.append(WTF::move(renderingUpdate));
+    return true;
 }
 
 void CoordinatedSceneState::commitPendingScrollingPositions()
@@ -120,25 +143,35 @@ void CoordinatedSceneState::commitPendingScrollingPositions()
         layer->commitPendingScrollingPosition();
 }
 
-void CoordinatedSceneState::commitPendingLayers()
+std::optional<CoordinatedSceneState::RenderingUpdate> CoordinatedSceneState::takeRenderingUpdate()
 {
-    ASSERT(!isMainRunLoop());
-    Locker pendingLayersLock { m_pendingLayersLock };
-    while (!m_pendingLayersToRemove.isEmpty()) {
-        auto layer = m_pendingLayersToRemove.takeAny();
-        layer->invalidateTarget();
-    }
+    Locker locker { m_renderingUpdatesQueueLock };
+    // FIXME: For now the queue can only have at most one item because
+    // we don't allow a layer flush until the previous composition has
+    // finished.
+    ASSERT(m_renderingUpdatesQueue.size() <= 1);
+    if (m_renderingUpdatesQueue.isEmpty())
+        return std::nullopt;
 
-    if (!m_pendingLayers.isEmpty())
-        m_committedLayers = WTF::move(m_pendingLayers);
+    return m_renderingUpdatesQueue.takeFirst();
 }
 
-CoordinatedSceneState::ChangedPreRenderedTiles CoordinatedSceneState::flushCompositingState(const OptionSet<CompositionReason>& reasons)
+CoordinatedSceneState::ChangedPreRenderedTiles CoordinatedSceneState::flushCompositingState(const OptionSet<CompositionReason>& reasons, std::optional<RenderingUpdate>&& renderingUpdate)
 {
-    commitPendingLayers();
+    if (reasons.hasExactlyOneBitSet() && reasons.contains(CompositionReason::Animation))
+        return ChangedPreRenderedTiles::No;
+
+    if (renderingUpdate) {
+        for (auto& layer : renderingUpdate->layersRemoved) {
+            layer->invalidateTarget();
+            m_committedLayers.remove(layer);
+        }
+
+        for (auto& layer : renderingUpdate->layersAdded)
+            m_committedLayers.add(layer);
+    }
 
     Vector<Ref<CoordinatedPlatformLayer>, 16> layersWithPendingTileUpdates;
-    m_rootLayer->flushCompositingState(reasons);
     for (auto& layer : m_committedLayers) {
         layer->flushCompositingState(reasons);
         if (layer->hasPendingBackingStoreTileUpdates())
@@ -147,7 +180,6 @@ CoordinatedSceneState::ChangedPreRenderedTiles CoordinatedSceneState::flushCompo
 
     {
         Locker stateLock { m_stateLock };
-        m_rootLayer->flushScrollingPositionChanges(reasons);
         for (auto& layer : m_committedLayers)
             layer->flushScrollingPositionChanges(reasons);
     }
@@ -170,8 +202,15 @@ CoordinatedSceneState::ChangedPreRenderedTiles CoordinatedSceneState::flushCompo
 void CoordinatedSceneState::invalidateCommittedLayers()
 {
     ASSERT(!isMainRunLoop());
-    commitPendingLayers();
-    m_rootLayer->invalidateTarget();
+    {
+        Locker locker { m_renderingUpdatesQueueLock };
+        while (!m_renderingUpdatesQueue.isEmpty()) {
+            auto renderingUpdate = m_renderingUpdatesQueue.takeFirst();
+            for (auto& layer : renderingUpdate.layersAdded)
+                m_committedLayers.add(layer);
+        }
+    }
+
     while (!m_committedLayers.isEmpty()) {
         auto layer = m_committedLayers.takeAny();
         layer->invalidateTarget();
@@ -187,11 +226,8 @@ void CoordinatedSceneState::invalidate()
     for (Ref layer : layers)
         layer->invalidateClient();
 
-    {
-        Locker pendingLayersLock { m_pendingLayersLock };
-        m_pendingLayers = { };
-        m_pendingLayersToRemove = { };
-    }
+    m_layersToAdd = { };
+    m_layersToRemove = { };
 
     {
         Locker pendingLayersLock { m_layersWithPendingScrollingPositionLock };
@@ -206,9 +242,9 @@ void CoordinatedSceneState::invalidate()
 
 void CoordinatedSceneState::waitUntilPaintingFinished()
 {
-    ASSERT(isMainRunLoop());
-    Locker pendingLayersLock { m_pendingLayersLock };
-    for (auto& layer : m_pendingLayers)
+    assertIsMainThread();
+
+    for (auto& layer : m_layers)
         layer->waitUntilPaintingFinished();
 }
 

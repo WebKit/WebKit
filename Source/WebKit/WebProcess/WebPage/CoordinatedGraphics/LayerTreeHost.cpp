@@ -190,12 +190,8 @@ void LayerTreeHost::updateRendering()
 #endif
     page->finalizeRenderingUpdate(flags);
 
-    if (m_pendingResize) {
-        m_compositor->setSize(page->size(), page->deviceScaleFactor());
-        auto& rootLayer = m_sceneState->rootLayer();
-        Locker locker { rootLayer.lock() };
-        rootLayer.setSize(page->size());
-    }
+    if (m_pendingResize)
+        m_sceneState->setViewportSize(page->size(), page->deviceScaleFactor());
 
 #if PLATFORM(GTK)
     // If we have an active transient zoom, we want the zoom to win over any changes
@@ -207,7 +203,7 @@ void LayerTreeHost::updateRendering()
     if (RefPtr drawingArea = page->drawingArea())
         drawingArea->dispatchPendingCallbacksAfterEnsuringDrawing();
 
-    bool didChangeSceneState = m_sceneState->flush();
+    bool didChangeSceneState = m_sceneState->flush(m_renderingUpdateID);
     m_tileManager->didFinishRenderingUpdate();
     if (m_compositionRequired || m_pendingResize || m_forceFrameSync || didChangeSceneState)
         requestCompositionForRenderingUpdate();
@@ -454,7 +450,7 @@ void LayerTreeHost::didRenderFrame()
 void LayerTreeHost::requestCompositionForRenderingUpdate()
 {
     m_isWaitingForRenderer = true;
-    m_compositor->requestCompositionForRenderingUpdate([this] {
+    m_compositor->requestCompositionForRenderingUpdate(m_renderingUpdateID, [this] {
         WTFBeginSignpost(this, DidComposite);
 
         if (!m_pendingForceRepaint && m_forcedRepaintAsyncCallback)

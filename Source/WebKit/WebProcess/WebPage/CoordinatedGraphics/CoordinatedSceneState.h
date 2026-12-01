@@ -27,7 +27,9 @@
 
 #if USE(COORDINATED_GRAPHICS)
 #include <WebCore/CoordinatedCompositionReason.h>
+#include <WebCore/IntSize.h>
 #include <atomic>
+#include <wtf/Deque.h>
 #include <wtf/HashSet.h>
 #include <wtf/Lock.h>
 #include <wtf/MainThread.h>
@@ -53,11 +55,35 @@ public:
     void setRootLayerChildren(Vector<Ref<WebCore::CoordinatedPlatformLayer>>&&);
     void addLayer(WebCore::CoordinatedPlatformLayer&);
     void removeLayer(WebCore::CoordinatedPlatformLayer&);
+    void setViewportSize(const WebCore::IntSize&, float deviceScaleFactor);
 
-    bool flush();
+    bool flush(uint64_t renderingUpdateID);
     void commitPendingScrollingPositions();
+
+    struct ViewportSize {
+        WebCore::IntSize size;
+        float deviceScaleFactor { 1 };
+    };
+
+    struct RenderingUpdate {
+        explicit RenderingUpdate(uint64_t renderingUpdateID)
+            : id(renderingUpdateID)
+        {
+        }
+
+        bool isEmpty() const { return layersAdded.isEmpty() && layersChanged.isEmpty() && layersRemoved.isEmpty() && !viewportSize; }
+
+        uint64_t id { 0 };
+        std::optional<ViewportSize> viewportSize;
+        HashSet<Ref<WebCore::CoordinatedPlatformLayer>> layersAdded;
+        HashSet<Ref<WebCore::CoordinatedPlatformLayer>> layersChanged;
+        HashSet<Ref<WebCore::CoordinatedPlatformLayer>> layersRemoved;
+    };
+
+    std::optional<RenderingUpdate> takeRenderingUpdate();
+
     enum class ChangedPreRenderedTiles : bool { No, Yes };
-    ChangedPreRenderedTiles flushCompositingState(const OptionSet<WebCore::CompositionReason>&);
+    ChangedPreRenderedTiles flushCompositingState(const OptionSet<WebCore::CompositionReason>&, std::optional<RenderingUpdate>&&);
     void invalidate();
 
     void invalidateCommittedLayers();
@@ -77,15 +103,14 @@ public:
 private:
     CoordinatedSceneState();
 
-    void commitPendingLayers();
-
     const Ref<WebCore::CoordinatedPlatformLayer> m_rootLayer;
     HashSet<Ref<WebCore::CoordinatedPlatformLayer>> m_layers WTF_GUARDED_BY_CAPABILITY(mainThread);
+    HashSet<Ref<WebCore::CoordinatedPlatformLayer>> m_layersToAdd WTF_GUARDED_BY_CAPABILITY(mainThread);
     HashSet<Ref<WebCore::CoordinatedPlatformLayer>> m_layersToRemove WTF_GUARDED_BY_CAPABILITY(mainThread);
-    Lock m_pendingLayersLock;
-    HashSet<Ref<WebCore::CoordinatedPlatformLayer>> m_pendingLayers WTF_GUARDED_BY_LOCK(m_pendingLayersLock);
-    HashSet<Ref<WebCore::CoordinatedPlatformLayer>> m_pendingLayersToRemove WTF_GUARDED_BY_LOCK(m_pendingLayersLock);
     std::atomic<bool> m_didChangeLayers { false };
+    std::optional<ViewportSize> m_pendingViewportSize WTF_GUARDED_BY_CAPABILITY(mainThread);
+    Lock m_renderingUpdatesQueueLock;
+    Deque<RenderingUpdate> m_renderingUpdatesQueue WTF_GUARDED_BY_LOCK(m_renderingUpdatesQueueLock);
     HashSet<Ref<WebCore::CoordinatedPlatformLayer>> m_committedLayers;
     Lock m_layersWithPendingScrollingPositionLock;
     Vector<Ref<WebCore::CoordinatedPlatformLayer>> m_layersWithPendingScrollingPosition WTF_GUARDED_BY_LOCK(m_layersWithPendingScrollingPositionLock);

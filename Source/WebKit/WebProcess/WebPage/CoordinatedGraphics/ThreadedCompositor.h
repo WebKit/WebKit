@@ -84,8 +84,7 @@ public:
     void pendingTilesDidChange();
     void preRenderedTilesDidChange();
 
-    void setSize(const WebCore::IntSize&, float);
-    void requestCompositionForRenderingUpdate(Function<void()>&&);
+    void requestCompositionForRenderingUpdate(uint64_t, Function<void()>&&);
     void requestComposition(WebCore::CompositionReason);
     RunLoop* runLoop();
 
@@ -121,14 +120,11 @@ private:
     bool isOnlyRenderingUpdatePendingAndWaitingForTiles() const;
 
     void scheduleUpdateLocked();
-    void flushCompositingState(const OptionSet<WebCore::CompositionReason>&);
     void renderLayerTree();
-    TargetContents paintToCurrentGLContext(const WebCore::TransformationMatrix&, const WebCore::IntSize&, const OptionSet<WebCore::CompositionReason>&);
+    TargetContents paintToCurrentGLContext(const OptionSet<WebCore::CompositionReason>&);
     void frameComplete();
 
     void didCompositeRunLoopObserverFired();
-
-    void updateSceneAttributes(const WebCore::IntSize&, float deviceScaleFactor);
 
     void initializeFPSCounter();
     void updateFPSCounter();
@@ -148,6 +144,8 @@ private:
 
     int m_maxTextureSize { 0 };
     std::atomic<unsigned> m_suspendedCount { 0 };
+    WebCore::IntSize m_viewportSize;
+    float m_deviceScaleFactor { 1 };
 
     enum class State {
         Idle,
@@ -164,14 +162,9 @@ private:
         bool isRenderTimerActive WTF_GUARDED_BY_LOCK(lock) { false };
         bool isWaitingForTiles WTF_GUARDED_BY_LOCK(lock) { false };
         OptionSet<WebCore::CompositionReason> reasons WTF_GUARDED_BY_LOCK(lock);
+        std::optional<uint64_t> renderingUpdateID WTF_GUARDED_BY_LOCK(lock);
         Function<void()> didCompositeRenderingUpdateFunction WTF_GUARDED_BY_LOCK(lock);
     } m_state;
-
-    struct {
-        Lock lock;
-        WebCore::IntSize viewportSize;
-        float deviceScaleFactor { 1 };
-    } m_attributes;
 
     RunLoop::Timer m_renderTimer;
 
