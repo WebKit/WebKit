@@ -36,7 +36,6 @@
 #include "CSSTokenizerInputStream.h"
 #include <wtf/NeverDestroyed.h>
 #include <wtf/SIMDHelpers.h>
-#include <wtf/text/CodePointIterator.h>
 #include <wtf/text/StringBuilder.h>
 #include <wtf/unicode/CharacterNames.h>
 
@@ -49,9 +48,15 @@ StringView CSSTokenizer::preprocessString(StringView string)
     // We don't replace '\r' and '\f' with '\n' as the specification suggests, instead
     // we treat them all the same in the isCSSNewline() function from CSSParserIdioms.h.
 
-    auto preprocessSpan8 = [&](auto characters) -> StringView {
-        // Latin-1 strings only need to replace any null characters.
+    if (hasUnpairedSurrogate(string)) {
+        std::span<char16_t> buffer;
+        auto result = String::createUninitialized(string.length(), buffer);
+        WTF::toWellFormedUTF16(string.span16(), buffer);
+        std::ranges::replace(buffer, u'\0', replacementCharacter);
+        return registerString(WTF::move(result));
+    }
 
+    auto replaceNullCharacters = [&](auto characters) -> StringView {
         size_t indexOfNullCharacter = WTF::find(characters, '\0');
         if (indexOfNullCharacter == notFound)
             return string;
@@ -59,42 +64,9 @@ StringView CSSTokenizer::preprocessString(StringView string)
         return registerString(String { StringImpl::createByReplacingInCharacters(characters, '\0', replacementCharacter, indexOfNullCharacter) });
     };
 
-    auto preprocessSpan16 = [&](auto characters) -> StringView {
-        // UTF-16 string need to replace any null characters and any unpaired surrogates.
-
-        bool hasUnpairedSurrogate = [&] {
-            for (WTF::CodePointIterator<char16_t> iterator(characters); !iterator.atEnd(); ++iterator) {
-                if (U_IS_SURROGATE(*iterator))
-                    return true;
-            }
-            return false;
-        }();
-
-        if (!hasUnpairedSurrogate) {
-            // When there are no unpaired surrogates, we can treat this just like the Latin-1 case.
-
-            size_t indexOfNullCharacter = WTF::find(characters, '\0');
-            if (indexOfNullCharacter == notFound)
-                return string;
-
-            return registerString(String { StringImpl::createByReplacingInCharacters(characters, '\0', replacementCharacter, indexOfNullCharacter) });
-        } else {
-            StringBuilder result;
-            result.reserveCapacity(string.length());
-            for (WTF::CodePointIterator<char16_t> iterator(characters); !iterator.atEnd(); ++iterator) {
-                auto codePoint = *iterator;
-                if (!codePoint || U_IS_SURROGATE(codePoint))
-                    result.append(replacementCharacter);
-                else
-                    result.append(codePoint);
-            }
-            return registerString(result.toString());
-        }
-    };
-
     if (string.is8Bit())
-        return preprocessSpan8(string.span8());
-    return preprocessSpan16(string.span16());
+        return replaceNullCharacters(string.span8());
+    return replaceNullCharacters(string.span16());
 }
 
 std::unique_ptr<CSSTokenizer> CSSTokenizer::tryCreate(StringView string)

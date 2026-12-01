@@ -1174,6 +1174,32 @@ TEST(WTF, StringViewPrecomposedCharacterNone)
     EXPECT_EQ(StringView { std::span<const char16_t> { threeLetters } }.precomposedCharacter(), std::nullopt);
 }
 
+TEST(WTF, StringViewHasUnpairedSurrogate)
+{
+    auto hasUnpairedSurrogate16 = [](std::initializer_list<char16_t> characters) {
+        return hasUnpairedSurrogate(StringView { std::span { characters.begin(), characters.size() } });
+    };
+
+    EXPECT_FALSE(hasUnpairedSurrogate({ }));
+    EXPECT_FALSE(hasUnpairedSurrogate("abc"_s));
+    EXPECT_FALSE(hasUnpairedSurrogate16({ 'a', 0x4E00, 0xD83D, 0xDE00 }));
+    EXPECT_TRUE(hasUnpairedSurrogate16({ 0xD800 }));
+    EXPECT_TRUE(hasUnpairedSurrogate16({ 0xDC00 }));
+    EXPECT_TRUE(hasUnpairedSurrogate16({ 0xDC00, 0xD800 }));
+    EXPECT_TRUE(hasUnpairedSurrogate16({ 0xD800, 0xD800, 0xDC00 }));
+
+    // Long enough for simdutf's vectorized paths, with surrogates around their block boundaries.
+    for (size_t position : { 0, 15, 16, 31, 32, 63, 64, 98 }) {
+        Vector<char16_t> characters(FillWith { }, 100, u'a');
+        characters[position] = 0xD800;
+        EXPECT_TRUE(hasUnpairedSurrogate(StringView { characters.span() }));
+        characters[position + 1] = 0xDC00;
+        EXPECT_FALSE(hasUnpairedSurrogate(StringView { characters.span() }));
+        characters[position] = 'a';
+        EXPECT_TRUE(hasUnpairedSurrogate(StringView { characters.span() }));
+    }
+}
+
 TEST(WTF, StringViewUTF8Length)
 {
     EXPECT_EQ(0u, utf8Length({ }));

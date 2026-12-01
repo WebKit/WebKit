@@ -9,4 +9,6 @@ PASS "fU+d800oo" becomes "f�oo"
 PASS "U+d800foo" becomes "�foo"
 PASS "U+d800" becomes "�"
 PASS "U+d800U+d800U+d800" becomes "���"
+PASS "\0U+d800" becomes "��"
+PASS "😀\0U+dc00" becomes "😀��"
 
