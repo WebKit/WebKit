@@ -1759,6 +1759,45 @@ static void testWebKitInputMethodContextPreeditCursorMove(InputMethodTest* test,
     test->keyStrokeAndWaitForEvents(KEY(Escape), 3);
 }
 
+static void testWebKitInputMethodContextDeleteSurroundingAfterQueuedCommits(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+    test->runJavaScriptAndWaitUntilFinished("window.insertions = 0; input.addEventListener('input', event => { if (event.inputType === 'insertText') insertions++; });", nullptr);
+
+    // Telex: "a" typed twice becomes "â". The input method commits "a", then replaces it: it deletes it and commits "â".
+    // Commits are key events, so while the commit of "x" is being handled, the other commits wait in the key event
+    // queue. The deletion must wait behind them too, or it deletes "x" instead of "a".
+    g_signal_emit_by_name(test->m_context.get(), "committed", "x", nullptr);
+    g_signal_emit_by_name(test->m_context.get(), "committed", "a", nullptr);
+    test->deleteSurrounding(-1, 1);
+    g_signal_emit_by_name(test->m_context.get(), "committed", "\xc3\xa2", nullptr);
+    test->assertJavaScriptBecomesTrue("insertions === 3");
+    auto editableValue = test->editableValue();
+    g_assert_cmpstr(editableValue.get(), ==, "x\xc3\xa2");
+}
+
+static void testWebKitInputMethodContextCancelKeepsQueuedCommits(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+
+    // While the commit of "x" is being handled, the commit of "y" and the preedit "z" wait in the key event queue.
+    // A click ends the composition, after both of them.
+    g_signal_emit_by_name(test->m_context.get(), "committed", "x", nullptr);
+    g_signal_emit_by_name(test->m_context.get(), "committed", "y", nullptr);
+    test->m_context->preedit = g_string_new("z");
+    g_signal_emit_by_name(test->m_context.get(), "preedit-started", nullptr);
+    g_signal_emit_by_name(test->m_context.get(), "preedit-changed", nullptr);
+    // Click past the end of the text, so the caret stays at the end.
+    test->clickMouseButton(150, 30);
+    test->assertJavaScriptBecomesTrue("input.value.length >= 3");
+    auto editableValue = test->editableValue();
+    g_assert_cmpstr(editableValue.get(), ==, "xyz");
+}
+
 static void testWebKitInputMethodContextDeleteSurroundingDuringComposition(InputMethodTest* test, gconstpointer)
 {
     test->loadHtml(testHTML, nullptr);
@@ -3012,6 +3051,8 @@ void beforeAll()
     InputMethodTest::add("WebKitInputMethodContext", "preedit-cursor", testWebKitInputMethodContextPreeditCursor);
     InputMethodTest::add("WebKitInputMethodContext", "preedit-cursor-move", testWebKitInputMethodContextPreeditCursorMove);
     InputMethodTest::add("WebKitInputMethodContext", "delete-surrounding-during-composition", testWebKitInputMethodContextDeleteSurroundingDuringComposition);
+    InputMethodTest::add("WebKitInputMethodContext", "delete-surrounding-after-queued-commits", testWebKitInputMethodContextDeleteSurroundingAfterQueuedCommits);
+    InputMethodTest::add("WebKitInputMethodContext", "cancel-keeps-queued-commits", testWebKitInputMethodContextCancelKeepsQueuedCommits);
     InputMethodTest::add("WebKitInputMethodContext", "preedit-over-selection", testWebKitInputMethodContextPreeditOverSelection);
     InputMethodTest::add("WebKitInputMethodContext", "commit-without-preedit", testWebKitInputMethodContextCommitWithoutPreedit);
 #if ENABLE(WPE_PLATFORM)
