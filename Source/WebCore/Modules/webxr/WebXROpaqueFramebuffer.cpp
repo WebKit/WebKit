@@ -130,6 +130,7 @@ WebXROpaqueFramebuffer::WebXROpaqueFramebuffer(PlatformXR::LayerHandle handle, R
 
 WebXROpaqueFramebuffer::~WebXROpaqueFramebuffer()
 {
+    abortFrame();
     releaseAllDisplayAttachments();
 
     if (RefPtr gl = m_context->graphicsContextGL()) {
@@ -221,6 +222,11 @@ void WebXROpaqueFramebuffer::startFrame(PlatformXR::FrameData::LayerData& data)
     gl->bindFramebuffer(GL::FRAMEBUFFER, m_drawFramebuffer->object());
     ScopedEnableDrawBuffer0 enableDrawBuffer0 { protect(m_context), m_drawFramebuffer.get() };
     gl->clear(clearMask);
+}
+
+void WebXROpaqueFramebuffer::abortFrame()
+{
+    m_drawFramebuffer->setInsideWebXRRAF(false);
 }
 
 void WebXROpaqueFramebuffer::endFrame()

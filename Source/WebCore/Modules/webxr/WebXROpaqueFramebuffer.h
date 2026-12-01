@@ -103,6 +103,7 @@ public:
 
     void startFrame(PlatformXR::FrameData::LayerData&);
     void endFrame();
+    void abortFrame();
     bool usesLayeredMode() const;
 
     void releaseAllDisplayAttachments();

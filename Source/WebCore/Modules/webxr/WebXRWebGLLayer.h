@@ -87,6 +87,7 @@ public:
     HTMLCanvasElement* canvas() const;
 
     void sessionEnded();
+    void abortFrame();
 
     // WebXRLayer
     void startFrame(PlatformXR::FrameData&) final;

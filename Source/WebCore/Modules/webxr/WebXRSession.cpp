@@ -900,8 +900,13 @@ void WebXRSession::onFrame(PlatformXR::FrameData&& frameData)
             // If the session is ended, m_animationFrame->setActive false is set in shutdown().
             frame->setActive(false);
 
-            if (session.m_ended)
+            if (session.m_ended) {
+                if (isImmersive(session.m_mode)) {
+                    if (RefPtr baseLayer = session.m_activeRenderState->baseLayer())
+                        baseLayer->abortFrame();
+                }
                 return;
+            }
 
             // Submit current frame layers to the device.
             Vector<PlatformXR::DeviceLayer> frameLayers;

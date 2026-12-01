@@ -332,6 +332,12 @@ PlatformXR::LayerHandle WebXRWebGLLayer::layerHandle() const
     return m_framebuffer->handle();
 }
 
+void WebXRWebGLLayer::abortFrame()
+{
+    if (m_framebuffer)
+        m_framebuffer->abortFrame();
+}
+
 PlatformXR::DeviceLayer WebXRWebGLLayer::endFrame()
 {
     ASSERT(m_framebuffer);
