@@ -68,6 +68,11 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
         return aggregateRecords;
     }
 
+    setReportingTarget(target)
+    {
+        this._reportingTargetForProcess.set(WI.TargetManager.processKeyForTarget(target), target);
+    }
+
     // Protected
 
     reset(suppressEvents)
@@ -104,8 +109,13 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
 
     _isWaitingForProcess(endTime, processLeaders)
     {
-        for (let [processKey, records] of this._captureRecordsForProcess) {
-            if (records.lastValue.timestamp < endTime && this._isReporting(processKey, processLeaders))
+        // A process that has not reported yet is older than every bin.
+        for (let processKey of this._reportingTargetForProcess.keys()) {
+            if (!this._isReporting(processKey, processLeaders))
+                continue;
+
+            let records = this._captureRecordsForProcess.get(processKey);
+            if ((records?.lastValue.timestamp ?? -Infinity) < endTime)
                 return true;
         }
         return false;
@@ -126,6 +136,15 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
                 break;
 
             this._pendingBinEndTimes.shift();
+
+            // A process that has not reported by now may never report, so stop waiting for it.
+            if (!flush && clockTime - endTime > maximumDelay) {
+                for (let processKey of this._reportingTargetForProcess.keys()) {
+                    if (!this._captureRecordsForProcess.has(processKey))
+                        this._reportingTargetForProcess.delete(processKey);
+                }
+            }
+
             aggregateRecords.push(this.createAggregateRecord(this._lastBinEndTime, endTime, this._captureRecordsForProcess, liveProcessKeys));
             this._lastBinEndTime = endTime;
         }
