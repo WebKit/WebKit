@@ -15,12 +15,14 @@
             return frameDocument;
         }
 
-        async function pushNodeForExpression(target, expression) {
+        async function requestNodeIdForExpression(target, expression) {
             let {result} = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test"});
             InspectorTest.expectEqual(result.subtype, "node", "Evaluating the expression should produce a node.");
 
-            let remoteObject = WI.RemoteObject.fromPayload(result, target);
-            return await new Promise((resolve) => remoteObject.pushNodeToFrontend(resolve));
+            // Ask the frame target directly so the id is in its own id space. WI.RemoteObject.prototype.pushNodeToFrontend
+            // resolves the node to the page tree, whose ids belong to the page target.
+            let {nodeId} = await target.DOMAgent.requestNode(result.objectId);
+            return nodeId;
         }
 
         suite.addTestCase({
@@ -77,11 +79,12 @@
             name: "SiteIsolation.LayerTree.NodeScope.FrameTarget.NodeInChildFrameRejected",
             description: "The main frame's frame target should reject a node that belongs to the same-origin child frame.",
             async test() {
-                let nodeId = await pushNodeForExpression(mainFrameTarget, `document.querySelector("iframe").contentDocument.getElementById("inner")`);
-                let backendNodeId = WI.domManager.nodeForId(nodeId).backendNodeId;
+                await documentForFrameTarget(mainFrameTarget);
+                let nodeId = await requestNodeIdForExpression(mainFrameTarget, `document.querySelector("iframe").contentDocument.getElementById("inner")`);
+                InspectorTest.expectEqual(WI.domManager.nodeForIdInFrameTarget(nodeId, mainFrameTarget)?.getAttribute("id"), "inner", "Main frame target should know the child frame's node.");
 
                 await InspectorTest.expectException(async () => {
-                    await mainFrameTarget.LayerTreeAgent.layersForNode(backendNodeId);
+                    await mainFrameTarget.LayerTreeAgent.layersForNode(nodeId);
                 });
             }
         });

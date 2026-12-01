@@ -20,6 +20,7 @@ PASS: Child frame target should report layers for its own document.
 
 -- Running test case: SiteIsolation.LayerTree.NodeScope.FrameTarget.NodeInChildFrameRejected
 PASS: Evaluating the expression should produce a node.
+PASS: Main frame target should know the child frame's node.
 PASS: Should produce an exception.
 Error: Node does not belong to this frame target
 
