@@ -45,7 +45,7 @@ public:
     void didToggleCaptionStylePreviewID(const String&);
 
 #if !RELEASE_LOG_DISABLED
-    ASCIILiteral logClassName() const { return "VideoPresentationInterfaceAVKit"_s; };
+    ASCIILiteral logClassName() const final { return "VideoPresentationInterfaceAVKit"_s; };
 #endif
 
 private:

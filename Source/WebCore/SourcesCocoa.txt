@@ -350,6 +350,7 @@ platform/cocoa/ThemeCocoa.mm @nonARC
 platform/cocoa/ThermalMitigationNotifier.mm @nonARC
 platform/cocoa/UserAgentCocoa.mm @nonARC
 platform/cocoa/VideoPresentationModelVideoElement.mm @nonARC
+platform/cocoa/VideoPresentationInterfaceCocoa.mm @nonARC
 platform/cocoa/VideoPresentationLayerProvider.mm @nonARC
 platform/cocoa/VideoToolboxSoftLink.cpp
 platform/cocoa/WebAVPlayerController.mm @nonARC

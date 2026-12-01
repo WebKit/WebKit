@@ -48,42 +48,17 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(PlaybackSessionInterfaceMac);
 
 Ref<PlaybackSessionInterfaceMac> PlaybackSessionInterfaceMac::create(PlaybackSessionModel& model)
 {
-    auto interface = adoptRef(*new PlaybackSessionInterfaceMac(model));
-    model.addClient(interface);
-    return interface;
+    return adoptRef(*new PlaybackSessionInterfaceMac(model));
 }
 
 PlaybackSessionInterfaceMac::PlaybackSessionInterfaceMac(PlaybackSessionModel& model)
-    : m_playbackSessionModel(model)
+    : PlaybackSessionInterfaceCocoa(model)
 {
 }
 
 PlaybackSessionInterfaceMac::~PlaybackSessionInterfaceMac()
 {
     invalidate();
-}
-
-PlaybackSessionModel* PlaybackSessionInterfaceMac::playbackSessionModel() const
-{
-    return m_playbackSessionModel.get();
-}
-
-bool PlaybackSessionInterfaceMac::isInWindowFullscreenActive() const
-{
-    CheckedPtr model = m_playbackSessionModel.get();
-    return model && model->isInWindowFullscreenActive();
-}
-
-void PlaybackSessionInterfaceMac::enterInWindowFullscreen()
-{
-    if (CheckedPtr model = m_playbackSessionModel.get())
-        model->enterInWindowFullscreen();
-}
-
-void PlaybackSessionInterfaceMac::exitInWindowFullscreen()
-{
-    if (CheckedPtr model = m_playbackSessionModel.get())
-        model->exitInWindowFullscreen();
 }
 
 void PlaybackSessionInterfaceMac::durationChanged(double duration)
@@ -221,9 +196,7 @@ void PlaybackSessionInterfaceMac::externalPlaybackChanged(bool, PlaybackSessionM
 
 void PlaybackSessionInterfaceMac::invalidate()
 {
-    if (CheckedPtr model = m_playbackSessionModel.get())
-        model->removeClient(*this);
-    m_playbackSessionModel = nullptr;
+    PlaybackSessionInterfaceCocoa::invalidate();
 }
 
 void PlaybackSessionInterfaceMac::ensureControlsManager()
@@ -299,25 +272,6 @@ void PlaybackSessionInterfaceMac::updatePlaybackControlsManagerTiming(double cur
 
 #endif // ENABLE(WEB_PLAYBACK_CONTROLS_MANAGER)
 
-#if !RELEASE_LOG_DISABLED
-uint64_t PlaybackSessionInterfaceMac::logIdentifier() const
-{
-    CheckedPtr model = m_playbackSessionModel.get();
-    return model ? model->logIdentifier() : 0;
-}
-
-const Logger* PlaybackSessionInterfaceMac::loggerPtr() const
-{
-    CheckedPtr model = m_playbackSessionModel.get();
-    return model ? model->loggerPtr() : nullptr;
-}
-
-WTFLogChannel& PlaybackSessionInterfaceMac::logChannel() const
-{
-    return LogMedia;
-}
-
-#endif
 
 }
 

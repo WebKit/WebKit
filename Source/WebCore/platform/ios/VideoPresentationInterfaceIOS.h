@@ -34,9 +34,7 @@
 #include <WebCore/MediaPlayerIdentifier.h>
 #include <WebCore/PlatformImage.h>
 #include <WebCore/PlatformLayer.h>
-#include <WebCore/PlaybackSessionInterfaceCocoa.h>
-#include <WebCore/VideoFullscreenCaptions.h>
-#include <WebCore/VideoPresentationLayerProvider.h>
+#include <WebCore/VideoPresentationInterfaceCocoa.h>
 #include <WebCore/VideoPresentationModel.h>
 #include <objc/objc.h>
 #include <wtf/Forward.h>
@@ -67,25 +65,11 @@ enum class CallToActionLabel : uint8_t;
 #endif
 
 class VideoPresentationInterfaceIOS
-    : public VideoPresentationModelClient
-    , public PlaybackSessionModelClient
-    , public VideoFullscreenCaptions
-    , public VideoPresentationLayerProvider
-    , public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<VideoPresentationInterfaceIOS, WTF::DestructionThread::MainRunLoop>
-    , public CanMakeCheckedPtr<VideoPresentationInterfaceIOS> {
+    : public VideoPresentationInterfaceCocoa {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(VideoPresentationInterfaceIOS, WEBCORE_EXPORT);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(VideoPresentationInterfaceIOS);
 public:
-    USING_CAN_MAKE_WEAKPTR(VideoPresentationModelClient);
-
     WEBCORE_EXPORT ~VideoPresentationInterfaceIOS();
-
-    // CheckedPtr interface
-    uint32_t checkedPtrCount() const final { return CanMakeCheckedPtr::checkedPtrCount(); }
-    uint32_t checkedPtrCountWithoutThreadCheck() const final { return CanMakeCheckedPtr::checkedPtrCountWithoutThreadCheck(); }
-    void incrementCheckedPtrCount() const final { CanMakeCheckedPtr::incrementCheckedPtrCount(); }
-    void decrementCheckedPtrCount() const final { CanMakeCheckedPtr::decrementCheckedPtrCount(); }
-    void setDidBeginCheckedPtrDeletion() final { CanMakeCheckedPtr::setDidBeginCheckedPtrDeletion(); }
 
     // VideoPresentationModelClient
     void hasVideoChanged(bool) override { }
@@ -101,30 +85,28 @@ public:
     // PlaybackSessionModelClient
     WEBCORE_EXPORT void externalPlaybackChanged(bool enabled, PlaybackSessionModel::ExternalPlaybackTargetType, const String& localizedDeviceName, const String& localizedRouteName) override;
 
-    WEBCORE_EXPORT void setVideoPresentationModel(VideoPresentationModel*);
-    PlaybackSessionInterfaceCocoa& playbackSessionInterface() const LIFETIME_BOUND { return m_playbackSessionInterface.get(); }
-    PlaybackSessionModel* playbackSessionModel() const { return m_playbackSessionInterface->playbackSessionModel(); }
+    WEBCORE_EXPORT void setVideoPresentationModel(VideoPresentationModel*) override;
     virtual void setSpatialImmersive(bool) { }
-    WEBCORE_EXPORT virtual void setupFullscreen(const FloatRect& initialRect, const FloatSize& videoDimensions, UIView* parentView, HTMLMediaElementEnums::VideoFullscreenMode, bool allowsPictureInPicturePlayback, bool standby, bool blocksReturnToFullscreenFromPictureInPicture);
-    WEBCORE_EXPORT virtual AVPlayerViewController *avPlayerViewController() const = 0;
+    WEBCORE_EXPORT void setupFullscreen(const FloatRect& initialRect, const FloatSize& videoDimensions, UIView* parentView, HTMLMediaElementEnums::VideoFullscreenMode, bool allowsPictureInPicturePlayback, bool standby, bool blocksReturnToFullscreenFromPictureInPicture) override;
+    WEBCORE_EXPORT AVPlayerViewController *avPlayerViewController() const override = 0;
     WebAVPlayerController *playerController() const;
-    WEBCORE_EXPORT void enterFullscreen();
-    WEBCORE_EXPORT virtual bool exitFullscreen(const FloatRect& finalRect);
-    WEBCORE_EXPORT void exitFullscreenWithoutAnimationToMode(HTMLMediaElementEnums::VideoFullscreenMode);
-    WEBCORE_EXPORT virtual void cleanupFullscreen();
-    WEBCORE_EXPORT void invalidate();
-    WEBCORE_EXPORT virtual void requestHideAndExitFullscreen();
-    WEBCORE_EXPORT virtual void preparedToReturnToInline(bool visible, const FloatRect& inlineRect);
-    WEBCORE_EXPORT void preparedToExitFullscreen();
-    WEBCORE_EXPORT void setHasVideoContentLayer(bool);
-    WEBCORE_EXPORT virtual void setInlineRect(const FloatRect&, bool visible);
+    WEBCORE_EXPORT void enterFullscreen() override;
+    WEBCORE_EXPORT bool exitFullscreen(const FloatRect& finalRect) override;
+    WEBCORE_EXPORT void exitFullscreenWithoutAnimationToMode(HTMLMediaElementEnums::VideoFullscreenMode) override;
+    WEBCORE_EXPORT void cleanupFullscreen() override;
+    WEBCORE_EXPORT void invalidate() override;
+    WEBCORE_EXPORT void requestHideAndExitFullscreen() override;
+    WEBCORE_EXPORT void preparedToReturnToInline(bool visible, const FloatRect& inlineRect) override;
+    WEBCORE_EXPORT void preparedToExitFullscreen() override;
+    WEBCORE_EXPORT void setHasVideoContentLayer(bool) override;
+    WEBCORE_EXPORT void setInlineRect(const FloatRect&, bool visible) override;
     WEBCORE_EXPORT void preparedToReturnToStandby();
-    bool changingStandbyOnly() { return m_changingStandbyOnly; }
+    bool changingStandbyOnly() const override { return m_changingStandbyOnly; }
     WEBCORE_EXPORT void failedToRestoreFullscreen();
-    WEBCORE_EXPORT virtual void enterExternalPlayback(CompletionHandler<void(bool, UIViewController *)>&&, CompletionHandler<void(bool)>&&);
-    WEBCORE_EXPORT virtual void exitExternalPlayback();
+    WEBCORE_EXPORT void enterExternalPlayback(CompletionHandler<void(bool, UIViewController *)>&&, CompletionHandler<void(bool)>&&) override;
+    WEBCORE_EXPORT void exitExternalPlayback() override;
     virtual bool cleanupExternalPlayback() { return false; }
-    virtual void didSetPlayerIdentifier() { }
+    void didSetPlayerIdentifier() override { }
 
     enum class ExitFullScreenReason {
         DoneButtonTapped,
@@ -161,14 +143,13 @@ public:
         bool hasVideo() const { return m_mode & (HTMLMediaElementEnums::VideoFullscreenModeStandard | HTMLMediaElementEnums::VideoFullscreenModePictureInPicture); }
     };
 
-    RefPtr<VideoPresentationModel> videoPresentationModel() const { return m_videoPresentationModel; }
     WEBCORE_EXPORT virtual bool shouldExitFullscreenWithReason(ExitFullScreenReason);
-    HTMLMediaElementEnums::VideoFullscreenMode mode() const { return m_currentMode.mode(); }
-    WEBCORE_EXPORT virtual bool mayAutomaticallyShowVideoPictureInPicture() const = 0;
+    HTMLMediaElementEnums::VideoFullscreenMode mode() const override { return m_currentMode.mode(); }
+    WEBCORE_EXPORT bool mayAutomaticallyShowVideoPictureInPicture() const override = 0;
     void prepareForPictureInPictureStop(Function<void(bool)>&& callback);
-    WEBCORE_EXPORT void applicationDidBecomeActive();
+    WEBCORE_EXPORT void applicationDidBecomeActive() override;
     bool inPictureInPicture() const { return m_enteringPictureInPicture || m_currentMode.hasPictureInPicture(); }
-    bool returningToStandby() const { return m_returningToStandby; }
+    bool returningToStandby() const override { return m_returningToStandby; }
 
     WEBCORE_EXPORT virtual void willStartPictureInPicture();
     WEBCORE_EXPORT virtual void didStartPictureInPicture();
@@ -176,33 +157,29 @@ public:
     void willStopPictureInPicture();
     WEBCORE_EXPORT virtual void didStopPictureInPicture();
     WEBCORE_EXPORT virtual void prepareForPictureInPictureStopWithCompletionHandler(void (^)(BOOL));
-    virtual bool isPlayingVideoInPictureInPicture() const = 0;
+    bool isPlayingVideoInPictureInPicture() const override = 0;
 
-    WEBCORE_EXPORT void setMode(HTMLMediaElementEnums::VideoFullscreenMode, VideoPresentationModel::ShouldNotifyMediaElement);
-    void clearMode(HTMLMediaElementEnums::VideoFullscreenMode, VideoPresentationModel::ShouldNotifyMediaElement);
-    bool hasMode(HTMLMediaElementEnums::VideoFullscreenMode mode) const { return m_currentMode.hasMode(mode); }
+    WEBCORE_EXPORT void setMode(HTMLMediaElementEnums::VideoFullscreenMode, VideoPresentationModel::ShouldNotifyMediaElement) override;
+    WEBCORE_EXPORT void clearMode(HTMLMediaElementEnums::VideoFullscreenMode, VideoPresentationModel::ShouldNotifyMediaElement) override;
     WEBCORE_EXPORT RetainPtr<UIViewController> presentingViewController();
     UIViewController *fullscreenViewController() const LIFETIME_BOUND { return m_viewController.get(); }
     WEBCORE_EXPORT virtual bool pictureInPictureWasStartedWhenEnteringBackground() const = 0;
 
-    WEBCORE_EXPORT std::optional<MediaPlayerIdentifier> playerIdentifier() const;
+    WEBCORE_EXPORT std::optional<MediaPlayerIdentifier> playerIdentifier() const override;
 
 #if ENABLE(LINEAR_MEDIA_PLAYER)
-    virtual WKSPlayableViewControllerHost *playableViewController() { return nil; }
+    WKSPlayableViewControllerHost *playableViewController() override { return nil; }
 #endif
 
-    virtual void swapFullscreenModesWith(VideoPresentationInterfaceIOS&) { }
+    void swapFullscreenModesWith(VideoPresentationInterfaceCocoa&) override { }
 
 #if HAVE(SPATIAL_AUDIO_EXPERIENCE)
-    void setPrefersSpatialAudioExperience(bool value) { m_prefersSpatialAudioExperience = value; }
+    void setPrefersSpatialAudioExperience(bool value) override { m_prefersSpatialAudioExperience = value; }
     bool prefersSpatialAudioExperience() const { return m_prefersSpatialAudioExperience; }
 #endif
 
 #if !RELEASE_LOG_DISABLED
-    WEBCORE_EXPORT uint64_t logIdentifier() const;
-    WEBCORE_EXPORT const Logger* loggerPtr() const;
-    ASCIILiteral logClassName() const { return "VideoPresentationInterfaceIOS"_s; };
-    WEBCORE_EXPORT WTFLogChannel& logChannel() const;
+    ASCIILiteral logClassName() const override { return "VideoPresentationInterfaceIOS"_s; };
 #endif
 
 protected:
@@ -213,7 +190,6 @@ protected:
     Mode m_targetMode;
     RouteSharingPolicy m_routeSharingPolicy { RouteSharingPolicy::Default };
     String m_routingContextUID;
-    ThreadSafeWeakPtr<VideoPresentationModel> m_videoPresentationModel;
     bool m_blocksReturnToFullscreenFromPictureInPicture { false };
     bool m_targetStandby { false };
     bool m_cleanupNeedsReturnVideoContentLayer { false };
@@ -281,7 +257,6 @@ private:
 
     bool m_finalizeSetupNeedsVideoContentLayer { false };
     bool m_finalizeSetupNeedsReturnVideoContentLayer { false };
-    const Ref<PlaybackSessionInterfaceCocoa> m_playbackSessionInterface;
     const RetainPtr<UIView> m_pipPlacard;
 
 #if HAVE(SPATIAL_AUDIO_EXPERIENCE)

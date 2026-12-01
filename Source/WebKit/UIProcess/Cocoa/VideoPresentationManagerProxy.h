@@ -183,7 +183,7 @@ public:
     void invalidate();
 
     void requestHideAndExitFullscreen();
-    NODELETE bool hasMode(WebCore::HTMLMediaElementEnums::VideoFullscreenMode) const;
+    bool hasMode(WebCore::HTMLMediaElementEnums::VideoFullscreenMode) const;
     bool mayAutomaticallyShowVideoPictureInPicture() const;
     void applicationDidBecomeActive();
     bool isVisible() const;

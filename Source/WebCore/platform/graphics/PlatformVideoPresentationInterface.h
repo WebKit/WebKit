@@ -29,15 +29,16 @@
 namespace WebCore {
 
 class NullVideoPresentationInterface;
+class VideoPresentationInterfaceCocoa;
 class VideoPresentationInterfaceIOS;
-class VideoPresentationInterfaceMac;
 
 #if PLATFORM(WATCHOS)
 using PlatformVideoPresentationInterface = NullVideoPresentationInterface;
 #elif PLATFORM(IOS_FAMILY)
+// FIXME: VideoPresentationInterfaceCocoa here too, once the managers stop calling members that only VideoPresentationInterfaceIOS has.
 using PlatformVideoPresentationInterface = VideoPresentationInterfaceIOS;
 #elif PLATFORM(MAC)
-using PlatformVideoPresentationInterface = VideoPresentationInterfaceMac;
+using PlatformVideoPresentationInterface = VideoPresentationInterfaceCocoa;
 #endif
 
 } // namespace WebCore

@@ -30,14 +30,11 @@ namespace WebCore {
 
 class NullPlaybackSessionInterface;
 class PlaybackSessionInterfaceCocoa;
-class PlaybackSessionInterfaceMac;
 
 #if PLATFORM(WATCHOS)
 using PlatformPlaybackSessionInterface = NullPlaybackSessionInterface;
-#elif PLATFORM(IOS_FAMILY)
+#elif PLATFORM(COCOA)
 using PlatformPlaybackSessionInterface = PlaybackSessionInterfaceCocoa;
-#elif PLATFORM(MAC)
-using PlatformPlaybackSessionInterface = PlaybackSessionInterfaceMac;
 #endif
 
 } // namespace WebCore
