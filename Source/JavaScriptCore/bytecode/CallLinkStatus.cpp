@@ -287,23 +287,19 @@ CallLinkStatus CallLinkStatus::computeFor(
         //    but then we realized that it was pointless and gave up and emitted a normal call
         //    anyway.
         //
-        // 2) We did a polymorphic call inline that had a slow path case.
+        // 2) We emitted a polymorphic call switch that had a slow path case (polymorphic inlining
+        //    in the FTL, or polymorphic direct calls in the DFG).
         //
         // In the first case, it's essential that we use the callLinkInfo, since the status may
         // be polymorphic but the link info benefits from polyvariant profiling.
         //
-        // In the second case, it's essential that we use the status, since the callLinkInfo
-        // corresponds to the slow case.
+        // In the second case, the callLinkInfo corresponds only to the slow path. The DFG marks
+        // that CallLinkInfo with isSlowPathOfPolymorphicDirectCalls() so we handle it first by
+        // merging the recorded status with the slow path info.
         //
-        // It would be annoying to distinguish those two cases. However, we know that:
-        //
-        // If the first case happens in the FTL, then it means that even with polyvariant
-        // profiling, we failed to do anything useful. That suggests that in the FTL, it's OK to
-        // prioritize the status. That status will again tell us to not do anything useful.
-        //
-        // The second case only happens in the FTL.
-        //
-        // Therefore, we prefer the status in the FTL and the info in the DFG.
+        // For unmarked cases, if the first case happens in the FTL then even with polyvariant
+        // profiling we failed to do anything useful, so it's OK to prioritize the status in the
+        // FTL and the info in the DFG.
         //
         // Luckily, this case doesn't matter for the other ICStatuses, since they never do the
         // fast-path-slow-path control-flow-diamond style of IC inlining. It's either all fast
@@ -345,6 +341,55 @@ CallLinkStatus CallLinkStatus::computeFor(
             return result;
         };
         
+        if (status.callLinkInfo && status.callLinkInfo->isSlowPathOfPolymorphicDirectCalls()) {
+            // The DFG switched over the recorded callees and made direct calls, so the CallLinkInfo only knows the rest.
+            CallLinkStatus result = checkStatus();
+            if (result) {
+                bool slowPathClearedByVirtual = false;
+                CallVariantList slowPathAllVariants;
+                CallLinkStatus slowPathResult;
+                {
+                    ConcurrentJSLocker locker(context->optimizedCodeBlock->m_lock);
+                    slowPathClearedByVirtual = status.callLinkInfo->clearedByVirtual();
+                    if (!slowPathClearedByVirtual) {
+                        if (PolymorphicCallStubRoutine* stub = status.callLinkInfo->stub()) {
+                            WTF::dependentLoadLoadFence();
+                            if (stub->hasEdges()) {
+                                for (const CallEdge& edge : stub->edges())
+                                    slowPathAllVariants.append(edge.callee());
+                            }
+                        }
+                        slowPathResult = computeFor(
+                            locker, context->optimizedCodeBlock, *status.callLinkInfo, exitSiteData,
+                            context->inlineKind(codeOrigin));
+                    }
+                }
+                if (slowPathClearedByVirtual)
+                    return takesSlowPath();
+                if (slowPathResult) {
+                    unsigned recordedSize = result.size();
+                    result.merge(slowPathResult);
+                    unsigned totalDistinctVariants = result.size();
+                    if (!slowPathAllVariants.isEmpty()) {
+                        CallLinkStatus allVariantsStatus = result;
+                        for (const CallVariant& variant : slowPathAllVariants)
+                            allVariantsStatus.merge(CallLinkStatus(variant));
+                        totalDistinctVariants = allVariantsStatus.size();
+                    }
+                    if (totalDistinctVariants > Options::maxPolymorphicCallVariantListSize())
+                        return takesSlowPath();
+                    // Most callees arrived after the DFG compiled, so the set has not settled yet; keep a call fallback.
+                    if (result.size() - recordedSize > recordedSize)
+                        result.setCouldTakeSlowPath(true);
+                    if (result.size() > Options::maxPolymorphicCallVariantsForInlining()) {
+                        result.m_variants.shrink(Options::maxPolymorphicCallVariantsForInlining());
+                        result.setCouldTakeSlowPath(true);
+                    }
+                }
+                return result;
+            }
+        }
+
         if (checkStatusFirst) {
             if (CallLinkStatus result = checkStatus())
                 return result;

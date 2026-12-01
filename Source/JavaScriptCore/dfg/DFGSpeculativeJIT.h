@@ -1304,6 +1304,7 @@ public:
         unsigned alreadyCheckedLength, bool checkedExactLength);
     void emitSwitchStringOnString(Node*, SwitchData*, GPRReg stringGPR, Edge stringEdge);
     void emitSwitchString(Node*, SwitchData*);
+    void emitSwitchCell(Node*, SwitchData*);
     void emitSwitch(Node*);
     
     void compileToStringOrCallStringConstructorOrStringValueOf(Node*);

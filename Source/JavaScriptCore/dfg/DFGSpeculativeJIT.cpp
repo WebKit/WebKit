@@ -13274,6 +13274,46 @@ void SpeculativeJIT::emitSwitchString(Node* node, SwitchData* data)
     }
 }
 
+void SpeculativeJIT::emitSwitchCell(Node* node, SwitchData* data)
+{
+    Vector<int64_t, 16> caseValues = WTF::map<16>(data->cases,
+        [&](auto& switchCase) -> int64_t {
+            return static_cast<int64_t>(switchCase.value.switchLookupValue(data->kind));
+        });
+
+    auto emitBinarySwitch = [&](GPRReg cellGPR) {
+        BinarySwitch binarySwitch(cellGPR, caseValues.span(), BinarySwitch::IntPtr);
+        while (binarySwitch.advance(*this))
+            jump(data->cases[binarySwitch.caseIndex()].target.block, ForceJump);
+        addBranch(binarySwitch.fallThrough(), data->fallThrough.block);
+    };
+
+    switch (node->child1().useKind()) {
+    case CellUse: {
+        SpeculateCellOperand op1(this, node->child1());
+        GPRReg op1GPR = op1.gpr();
+        op1.use();
+        emitBinarySwitch(op1GPR);
+        noResult(node, UseChildrenCalledExplicitly);
+        return;
+    }
+
+    case UntypedUse: {
+        JSValueOperand op1(this, node->child1());
+        GPRReg op1GPR = op1.gpr();
+        op1.use();
+        addBranch(branchIfNotCell(op1GPR), data->fallThrough.block);
+        emitBinarySwitch(op1GPR);
+        noResult(node, UseChildrenCalledExplicitly);
+        return;
+    }
+
+    default:
+        RELEASE_ASSERT_NOT_REACHED();
+        return;
+    }
+}
+
 void SpeculativeJIT::emitSwitch(Node* node)
 {
     SwitchData* data = node->switchData();
@@ -13291,7 +13331,7 @@ void SpeculativeJIT::emitSwitch(Node* node)
         return;
     }
     case SwitchCell: {
-        DFG_CRASH(m_graph, node, "Bad switch kind"_s);
+        emitSwitchCell(node, data);
         return;
     } }
     RELEASE_ASSERT_NOT_REACHED();

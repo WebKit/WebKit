@@ -511,6 +511,7 @@ private:
     enum class CallOptimizationResult { OptimizedToJump, Inlined, InlinedTerminal, DidNothing };
     CallOptimizationResult handleCallVariant(Node* callTargetNode, Operand result, CallVariant, int registerOffset, VirtualRegister thisArgument, int argumentCountIncludingThis, BytecodeIndex osrExitIndex, NodeType callOp, InlineCallFrame::Kind, SpeculatedType prediction, Node* newTarget, unsigned& inliningBalance, BasicBlock* continuationBlock, bool needsToCheckCallee);
     CallOptimizationResult handleInlining(Node* callTargetNode, Operand result, const CallLinkStatus&, int registerOffset, VirtualRegister thisArgument, int argumentCountIncludingThis, BytecodeIndex osrExitIndex, NodeType callOp, InlineCallFrame::Kind, SpeculatedType prediction, Node* newTarget, ECMAMode);
+    bool canEmitPolymorphicDirectCallsInDFG(const CallLinkStatus&, NodeType callOp, InlineCallFrame::Kind);
     bool emitDirectCallForPolymorphicCallVariant(CallVariant, Operand result, NodeType callOp, InlineCallFrame::Kind, int argumentCountIncludingThis, int registerOffset, SpeculatedType prediction);
     template<typename ChecksFunctor>
     void inlineCall(Node* callTargetNode, Operand result, CallVariant, int registerOffset, int argumentCountIncludingThis, InlineCallFrame::Kind, BasicBlock* continuationBlock, NOESCAPE const ChecksFunctor& insertChecks);
@@ -2838,13 +2839,11 @@ ByteCodeParser::CallOptimizationResult ByteCodeParser::handleInlining(
         return inliningResult;
     }
 
-    // We need to create some kind of switch over callee. For now we only do this if we believe that
-    // we're in the top tier. We have two reasons for this: first, it provides us an opportunity to
-    // do more detailed polyvariant/polymorphic profiling; and second, it reduces compile times in
-    // the DFG. And by polyvariant profiling we mean polyvariant profiling of *this* call. Note that
-    // we could improve that aspect of this by doing polymorphic inlining but having the profiling
-    // also.
-    if (!m_graph.m_plan.isFTL() || !Options::usePolymorphicCallInlining()) {
+    // We need to create a switch over callee. The FTL inlines or direct-calls each case; the DFG
+    // only emits direct calls when canEmitPolymorphicDirectCallsInDFG holds, keeping a generic
+    // call fallback for unseen callees and leaving inlined origins unswitched for polyvariant profiling.
+    bool emitsOnlyDirectCalls = !m_graph.m_plan.isFTL();
+    if (!Options::usePolymorphicCallInlining() || (emitsOnlyDirectCalls && !canEmitPolymorphicDirectCallsInDFG(callLinkStatus, callOp, kind))) {
         VERBOSE_LOG("Bailing inlining (hard).\nStack: ", currentCodeOrigin(), "\n");
         return CallOptimizationResult::DidNothing;
     }
@@ -2909,8 +2908,9 @@ ByteCodeParser::CallOptimizationResult ByteCodeParser::handleInlining(
     BasicBlock* continuationBlock = allocateUntargetableBlock();
     VERBOSE_LOG("Adding untargetable block ", RawPointer(continuationBlock), " (continuation)\n");
     
-    // We may force this true if we can neither inline nor direct call one of the edges.
-    bool couldTakeSlowPath = callLinkStatus.couldTakeSlowPath();
+    // We may force this true if we can neither inline nor direct call one of the edges. The DFG keeps the slow path so
+    // that a callee it has not seen is a call rather than an exit.
+    bool couldTakeSlowPath = callLinkStatus.couldTakeSlowPath() || emitsOnlyDirectCalls;
     
     VERBOSE_LOG("About to loop over functions at ", currentCodeOrigin(), ".\n");
 
@@ -2928,10 +2928,13 @@ ByteCodeParser::CallOptimizationResult ByteCodeParser::handleInlining(
         Node* myCallTargetNode = getDirect(calleeReg);
 
         constexpr bool needsToCheckCallee = false;
-        auto inliningResult = handleCallVariant(
-            myCallTargetNode, result, callLinkStatus[i], registerOffset,
-            thisArgument, argumentCountIncludingThis, osrExitIndex, callOp, kind, prediction, newTarget,
-            inliningBalance, continuationBlock, needsToCheckCallee);
+        auto inliningResult = CallOptimizationResult::DidNothing;
+        if (!emitsOnlyDirectCalls) {
+            inliningResult = handleCallVariant(
+                myCallTargetNode, result, callLinkStatus[i], registerOffset,
+                thisArgument, argumentCountIncludingThis, osrExitIndex, callOp, kind, prediction, newTarget,
+                inliningBalance, continuationBlock, needsToCheckCallee);
+        }
         
         if (inliningResult == CallOptimizationResult::DidNothing) {
             ASSERT(m_graph.m_blocks.last().get() == m_currentBlock);
@@ -2990,9 +2993,11 @@ ByteCodeParser::CallOptimizationResult ByteCodeParser::handleInlining(
     if (couldTakeSlowPath) {
         if (kind == InlineCallFrame::SetterCall && ecmaMode.isStrict())
             addToGraph(CheckNotJSCast, OpInfo(NullSetterFunction::info()), myCallTargetNode);
-        addCall(
+        Node* slowPathCall = addCall(
             result, callOp, OpInfo(), myCallTargetNode, argumentCountIncludingThis,
             registerOffset, prediction);
+        if (emitsOnlyDirectCalls)
+            m_graph.m_slowPathCallsOfPolymorphicDirectCalls.add(slowPathCall);
         VERBOSE_LOG("We added a call in the slow path\n");
     } else {
         addToGraph(CheckBadValue);
@@ -3022,6 +3027,23 @@ ByteCodeParser::CallOptimizationResult ByteCodeParser::handleInlining(
     
     VERBOSE_LOG("Done inlining (hard).\nStack: ", currentCodeOrigin(), "\n");
     return CallOptimizationResult::Inlined;
+}
+
+bool ByteCodeParser::canEmitPolymorphicDirectCallsInDFG(const CallLinkStatus& callLinkStatus, NodeType callOp, InlineCallFrame::Kind kind)
+{
+    if (!Options::useDFGPolymorphicDirectCalls() || m_graph.m_plan.isUnlinked() || m_inlineStackTop->m_inlineCallFrame)
+        return false;
+    if (callOp != Call && callOp != Construct)
+        return false;
+    if (kind != InlineCallFrame::Call && kind != InlineCallFrame::Construct)
+        return false;
+    if (!callLinkStatus.isBasedOnStub() || callLinkStatus.size() < 2 || callLinkStatus.size() > Options::maxDFGPolymorphicDirectCallVariants())
+        return false;
+    for (unsigned i = 0; i < callLinkStatus.size(); ++i) {
+        if (callLinkStatus[i].isClosureCall() || !callLinkStatus[i].function())
+            return false;
+    }
+    return true;
 }
 
 bool ByteCodeParser::emitDirectCallForPolymorphicCallVariant(CallVariant variant, Operand result, NodeType callOp, InlineCallFrame::Kind kind, int argumentCountIncludingThis, int registerOffset, SpeculatedType prediction)
