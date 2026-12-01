@@ -518,7 +518,13 @@ void Pasteboard::writeCustomData(const Vector<PasteboardCustomData>& data, Paste
         return;
     }
 
-    m_changeCount = platformStrategies()->pasteboardStrategy()->writeCustomData(data, m_name, context());
+    auto sanitizedData = data;
+    for (auto& customData : sanitizedData) {
+        if (URL { customData.readString("text/uri-list"_s) }.protocolIsFile())
+            customData.clear("text/uri-list"_s);
+    }
+
+    m_changeCount = platformStrategies()->pasteboardStrategy()->writeCustomData(sanitizedData, m_name, context());
 }
 
 void Pasteboard::write(const Color&)
