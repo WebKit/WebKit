@@ -5556,7 +5556,7 @@ enum class WebCore::ModelContextDisablePortal : bool
 };
 #endif
 
-#if PLATFORM(IOS_FAMILY)
+#if PLATFORM(COCOA)
 [Nested] enum class WebCore::InspectorOverlayLabel::Arrow::Direction : uint8_t {
     None,
     Down,

@@ -109,9 +109,12 @@
 #include "InputMethodState.h"
 #endif
 
+#if PLATFORM(COCOA)
+#include <WebCore/InspectorOverlay.h>
+#endif
+
 #if PLATFORM(IOS_FAMILY)
 #include "DynamicViewportSizeUpdate.h"
-#include <WebCore/InspectorOverlay.h>
 #include <WebCore/IntPoint.h>
 #endif
 
@@ -713,6 +716,12 @@ public:
     void removePDFHUD(PDFPluginBase&);
     void showPDFHUD(PDFPluginBase&);
     void updatePDFHUDLocationsAfterRemoteFrameGeometryChange();
+#endif
+
+#if PLATFORM(MAC)
+    void frameInspectorHighlightNeedsUpdate(WebCore::LocalFrame&);
+    void frameInspectorHighlightsNeedUpdate();
+    void hideFrameInspectorHighlight(WebCore::FrameIdentifier);
 #endif
 
 #if ENABLE(PDF_PAGE_NUMBER_INDICATOR)
@@ -2473,6 +2482,7 @@ private:
 #if PLATFORM(MAC)
     bool executeKeypressCommandsInternal(const Vector<WebCore::KeypressCommand>&, WebCore::KeyboardEvent*);
     void updateScrollerPairsForScrollbarStyleOverride();
+    void sendFrameInspectorHighlights();
 #endif
 
     void testProcessIncomingSyncMessagesWhenWaitingForSyncReply(CompletionHandler<void(bool)>&&);
@@ -3036,6 +3046,11 @@ private:
 #endif
 #if ENABLE(PDF_HUD)
     HashMap<PDFPluginIdentifier, WeakPtr<PDFPluginBase>> m_pdfPlugInsWithHUD;
+#endif
+#if PLATFORM(MAC)
+    HashSet<WebCore::FrameIdentifier> m_frameInspectorHighlightsNeedingUpdate;
+    // The highlight last built for each frame with one, which the UI process shows when it draws something.
+    HashMap<WebCore::FrameIdentifier, UniqueRef<WebCore::InspectorOverlay::Highlight>> m_frameInspectorHighlights;
 #endif
 #if ENABLE(PDF_PAGE_NUMBER_INDICATOR)
     std::pair<Markable<PDFPluginIdentifier>, WeakPtr<PDFPluginBase>> m_pdfPlugInWithPageNumberIndicator;

@@ -284,6 +284,12 @@ void FrameInspectorController::disconnectFrontend(Inspector::FrontendChannel& fr
     if (disconnectedLastFrontend) {
         m_pendingNodeToInspect = nullptr;
         m_agents.willDestroyFrontendAndBackend(DisconnectReason::InspectorDestroyed);
+
+        // As InspectorDOMAgent does for the page; FrameDOMAgent cannot, see its willDestroyFrontendAndBackend().
+        m_overlay->hideHighlight();
+        m_overlay->clearAllGridOverlays();
+        m_overlay->clearAllFlexOverlays();
+
         m_injectedScriptManager->removeClient();
         InspectorInstrumentation::unregisterInstrumentingAgents(m_instrumentingAgents.get());
     }

@@ -551,9 +551,9 @@ void InspectorOverlay::paint(GraphicsContext& context)
     // -- and is a no-op when scrolling is delegated, so this must be too. PageOverlay::drawRect() has
     // already translated by scrollOrigin(), which is part of that same conversion and must not be
     // re-applied here. Must precede the clearRect below, which is also viewport-relative.
-    // FIXME: <rdar://116202544> Remove once frame overlays can use OverlayType::View, which needs a
-    // per-frame view-overlay root layer and attachViewOverlayGraphicsLayer() to stop hardcoding the
-    // main frame.
+    // FIXME: Remove once frame overlays on other ports can use OverlayType::View, which
+    // needs a per-frame view-overlay root layer and attachViewOverlayGraphicsLayer() to stop hardcoding the
+    // main frame. macOS draws frame highlights in the UI process instead, see drawFrameHighlight().
     GraphicsContextStateSaver documentSurfaceStateSaver(context);
     if (isFrameScoped() && !pageView->delegatesScrollingToNativeView())
         context.translate(pageView->documentScrollPositionRelativeToViewOrigin() - pageView->scrollOrigin());
@@ -1645,10 +1645,9 @@ Path InspectorOverlay::drawElementTitle(GraphicsContext& context, Node& node, co
         obscuredContentInsets.setLeft(obscuredContentInsets.left() + rulerSize);
     }
 
-    // FIXME: For a frame overlay these clamps are against the frame's own viewport, so a tooltip for a
-    // node near an iframe edge is confined to the iframe instead of the window. Fixing it needs the
-    // label drawn into a surface that can extend past the frame, which a per-frame overlay cannot do
-    // today -- it is the same constraint as <rdar://116202544>'s OverlayType::View work.
+    // FIXME: For a frame overlay on ports other than macOS, these clamps are against the frame's own
+    // viewport, so a tooltip for a node near an iframe edge is confined to the iframe instead of the
+    // window. macOS draws frame highlights in the UI process against the page, see drawFrameHighlight().
 
     auto label { elementTitleLabel(WTF::move(labelContents), bounds, viewportSize, obscuredContentInsets) };
     return drawElementTitleLabel(context, label);
