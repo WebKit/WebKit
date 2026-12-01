@@ -102,6 +102,7 @@ public:
     LValue framePointer();
 
     B3::SlotBaseValue* lockedStackSlot(uint64_t bytes);
+    B3::SlotBaseValue* stackSlotBase(B3::Air::StackSlot*);
 
     NODELETE LValue constBool(bool value);
     LValue constInt32(int32_t value);

@@ -1575,6 +1575,15 @@ public:
     void compileRegExpSplitFast(Node*);
     void compileRegExpTest(Node*);
     void emitRegExpTestWithFilter(Node*, GPRReg globalObjectGPR, GPRReg baseGPR, GPRReg argumentGPR, Edge baseEdge, Edge argumentEdge);
+#if ENABLE(YARR_JIT)
+    void emitFencedWriteBarrier(GPRReg cellGPR, GPRReg scratchGPR, GPRReg preservedGPR);
+    void emitLoad8BitStringCharactersAndLength(GPRReg stringGPR, GPRReg charactersGPR, GPRReg lengthGPR, JumpList& slowCases);
+    void emitLoadRegExpAndInputForDirectJITCall(GPRReg baseGPR, GPRReg argumentGPR, bool argumentIsString, GPRReg regExpGPR, GPRReg charactersGPR, GPRReg lengthGPR, JumpList& slowCases);
+    Jump emitCallRegExpMatchOnly8BitJITCode(GPRReg globalObjectGPR, GPRReg baseGPR, GPRReg argumentGPR, GPRReg charactersGPR, GPRReg lengthGPR, GPRReg startGPR, GPRReg regExpGPR);
+    void emitRecordRegExpMatch(GPRReg globalObjectGPR, GPRReg regExpGPR, GPRReg inputGPR, GPRReg matchStartGPR, GPRReg matchEndGPR, GPRReg scratchGPR);
+    void emitRegExpTestDirectJITCall(GPRReg globalObjectGPR, GPRReg baseGPR, GPRReg argumentGPR, bool argumentIsString, GPRReg resultGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR, const RegExpTestFilter&, GPRReg filterScratch1GPR, GPRReg filterScratch2GPR, JumpList& filterCases, JumpList& operationCases, JumpList& doneCases);
+    void emitRegExpSearchDirectJITCall(GPRReg globalObjectGPR, GPRReg baseGPR, GPRReg argumentGPR, bool argumentIsString, GPRReg resultGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR, JumpList& doneCases);
+#endif
     void compileRegExpTestInline(Node*);
     void compileRegExpSearch(Node*);
     void compileRegExpStringIteratorNext(Node*);

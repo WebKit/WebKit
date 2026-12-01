@@ -108,7 +108,12 @@ LValue Output::framePointer()
 
 SlotBaseValue* Output::lockedStackSlot(uint64_t bytes)
 {
-    return m_block->appendNew<SlotBaseValue>(m_proc, origin(), m_proc.addStackSlot(bytes));
+    return stackSlotBase(m_proc.addStackSlot(bytes));
+}
+
+SlotBaseValue* Output::stackSlotBase(Air::StackSlot* slot)
+{
+    return m_block->appendNew<SlotBaseValue>(m_proc, origin(), slot);
 }
 
 LValue Output::constBool(bool value)

@@ -123,6 +123,7 @@
 #include "WasmModuleInformation.h"
 #include "WebAssemblyFunction.h"
 #include "YarrJITRegisters.h"
+#include "YarrMatchingContextHolder.h"
 #include <array>
 #include <atomic>
 #include <span>
@@ -20155,13 +20156,22 @@ IGNORE_CLANG_WARNINGS_END
             m_out.testNonZeroPtr(
                 m_out.loadPtr(base, m_heaps.RegExpObject_regExpAndFlags),
                 m_out.constIntPtr(RegExpObject::lastIndexIsNotWritableFlag)));
-        if (m_node->child3().useKind() == StringUse) {
-            LValue argument = lowString(m_node->child3());
-            setInt32(vmCall(Int32, operationRegExpSearchString, globalObject, base, argument));
+        LValue argument = m_node->child3().useKind() == StringUse ? lowString(m_node->child3()) : lowJSValue(m_node->child3());
+#if ENABLE(YARR_JIT)
+        if (Options::useRegExpJIT()) {
+            setInt32(emitRegExpSearchDirectJITCall(globalObject, base, argument, m_node->child3()));
             return;
         }
-        LValue argument = lowJSValue(m_node->child3());
-        setInt32(vmCall(Int32, operationRegExpSearch, globalObject, base, argument));
+#endif
+        setInt32(emitRegExpSearchSlowCall(globalObject, base, argument, m_node->child3()));
+    }
+
+    LValue emitRegExpSearchSlowCall(LValue globalObject, LValue base, LValue argument, Edge argumentEdge)
+    {
+        bool knownString = argumentEdge.useKind() == StringUse || argumentEdge.useKind() == KnownStringUse;
+        if (knownString)
+            return vmCall(Int32, operationRegExpSearchString, globalObject, base, argument);
+        return vmCall(Int32, operationRegExpSearch, globalObject, base, argument);
     }
 
     void compileRegExpTest()
@@ -20170,23 +20180,15 @@ IGNORE_CLANG_WARNINGS_END
 
         if (m_node->child2().useKind() == RegExpObjectUse) {
             LValue base = lowRegExpObject(m_node->child2());
-
-            if (m_node->child3().useKind() == StringUse) {
-                LValue argument = lowString(m_node->child3());
-                if (compileRegExpTestAnchoredFilter(globalObject, base, argument, m_node->child2(), m_node->child3()))
-                    return;
-                if (compileRegExpTestStickyFilter(globalObject, base, argument, m_node->child2(), m_node->child3()))
-                    return;
-                compileRegExpTestMinimumLengthFilter(globalObject, base, argument, m_node->child2(), m_node->child3());
+            LValue argument = m_node->child3().useKind() == StringUse ? lowString(m_node->child3()) : lowJSValue(m_node->child3());
+            RegExpTestFilter filter = m_graph.regExpTestFilter(m_node->child2().node());
+#if ENABLE(YARR_JIT)
+            if (Options::useRegExpJIT()) {
+                setBoolean(emitRegExpTestDirectJITCall(globalObject, base, argument, m_node->child3(), filter));
                 return;
             }
-
-            LValue argument = lowJSValue(m_node->child3());
-            if (compileRegExpTestAnchoredFilter(globalObject, base, argument, m_node->child2(), m_node->child3()))
-                return;
-            if (compileRegExpTestStickyFilter(globalObject, base, argument, m_node->child2(), m_node->child3()))
-                return;
-            compileRegExpTestMinimumLengthFilter(globalObject, base, argument, m_node->child2(), m_node->child3());
+#endif
+            setBoolean(emitRegExpTestFilteredSlowCall(globalObject, base, argument, m_node->child3(), filter));
             return;
         }
 
@@ -20196,7 +20198,7 @@ IGNORE_CLANG_WARNINGS_END
         setBoolean(result);
     }
 
-    LValue emitRegExpTestOperationCall(LValue globalObject, LValue base, LValue argument, Edge argumentEdge)
+    LValue emitRegExpTestSlowCall(LValue globalObject, LValue base, LValue argument, Edge argumentEdge)
     {
         bool knownString = argumentEdge.useKind() == StringUse || argumentEdge.useKind() == KnownStringUse;
         if (knownString)
@@ -20204,14 +20206,314 @@ IGNORE_CLANG_WARNINGS_END
         return vmCall(Int32, operationRegExpTest, globalObject, base, argument);
     }
 
-    // Anchored RegExp.test(input) fast-fail on a constant RegExpObject; tests input[0].
-    bool compileRegExpTestAnchoredFilter(LValue globalObject, LValue base, LValue argument, Edge baseEdge, Edge argumentEdge)
+    LValue emitRegExpTestFilteredSlowCall(LValue globalObject, LValue base, LValue argument, Edge argumentEdge, const RegExpTestFilter& filter)
     {
-        auto* localBitmap = m_graph.tryGetConstantRegExpFirstCharacterBitmap(baseEdge.node(), FirstCharacterFilterPosition::AtStart);
-        if (!localBitmap)
-            return false;
-        const uint8_t* bitmap = localBitmap->storageBytes().data();
+        if (filter.bitmap) {
+            const uint8_t* bitmap = filter.bitmap->storageBytes().data();
+            if (filter.position == FirstCharacterFilterPosition::AtStart)
+                return emitRegExpTestAnchoredFilter(globalObject, base, argument, argumentEdge, bitmap);
+            return emitRegExpTestStickyFilter(globalObject, base, argument, argumentEdge, bitmap);
+        }
+        if (!filter.checksMinimumSize())
+            return emitRegExpTestSlowCall(globalObject, base, argument, argumentEdge);
+        return emitRegExpTestMinimumLengthFilter(globalObject, base, argument, argumentEdge, filter.constantMinimumSize);
+    }
 
+#if ENABLE(YARR_JIT)
+    // The length of a resolved string or a rope, without resolving it.
+    LValue loadStringLength(LValue string, Edge edge)
+    {
+        LBasicBlock ropeCase = m_out.newBlock();
+        LBasicBlock resolvedCase = m_out.newBlock();
+        LBasicBlock continuation = m_out.newBlock();
+
+        m_out.branch(isRopeString(string, edge), rarely(ropeCase), usually(resolvedCase));
+
+        LBasicBlock lastNext = m_out.appendTo(ropeCase, resolvedCase);
+        ValueFromBlock ropeLength = m_out.anchor(m_out.load32NonNegative(string, m_heaps.JSRopeString_length));
+        m_out.jump(continuation);
+
+        m_out.appendTo(resolvedCase, continuation);
+        ValueFromBlock resolvedLength = m_out.anchor(m_out.load32NonNegative(m_out.loadPtr(string, m_heaps.JSString_value), m_heaps.StringImpl_length));
+        m_out.jump(continuation);
+
+        m_out.appendTo(continuation, lastNext);
+        return m_out.phi(Int32, ropeLength, resolvedLength);
+    }
+
+    // The characters and length of a resolved 8-bit string, or of a substring rope of an 8-bit base read in
+    // place. Any other string branches to slowCase.
+    std::pair<LValue, LValue> load8BitStringCharactersAndLength(LValue string, Edge edge, LBasicBlock slowCase)
+    {
+        LBasicBlock resolvedCase = m_out.newBlock();
+        LBasicBlock resolved8BitCase = m_out.newBlock();
+        LBasicBlock ropeCase = m_out.newBlock();
+        LBasicBlock substringCase = m_out.newBlock();
+        LBasicBlock substring8BitCase = m_out.newBlock();
+        LBasicBlock continuation = m_out.newBlock();
+
+        m_out.branch(isRopeString(string, edge), unsure(ropeCase), unsure(resolvedCase));
+
+        LBasicBlock lastNext = m_out.appendTo(resolvedCase, resolved8BitCase);
+        LValue stringImpl = m_out.loadPtr(string, m_heaps.JSString_value);
+        m_out.branch(isNot8BitStringImpl(stringImpl), rarely(slowCase), usually(resolved8BitCase));
+
+        m_out.appendTo(resolved8BitCase, ropeCase);
+        ValueFromBlock resolvedCharacters = m_out.anchor(m_out.loadPtr(stringImpl, m_heaps.StringImpl_data));
+        ValueFromBlock resolvedLength = m_out.anchor(m_out.load32NonNegative(stringImpl, m_heaps.StringImpl_length));
+        m_out.jump(continuation);
+
+        m_out.appendTo(ropeCase, substringCase);
+        LValue fiber0 = m_out.loadPtr(string, m_heaps.JSRopeString_fiber0);
+        m_out.branch(m_out.testIsZeroPtr(fiber0, m_out.constIntPtr(JSRopeString::isSubstringInPointer)), rarely(slowCase), usually(substringCase));
+
+        m_out.appendTo(substringCase, substring8BitCase);
+        auto [baseImpl, substringOffset] = substringRopeBaseImplAndOffset(string);
+        m_out.branch(isNot8BitStringImpl(baseImpl), rarely(slowCase), usually(substring8BitCase));
+
+        m_out.appendTo(substring8BitCase, continuation);
+        ValueFromBlock substringCharacters = m_out.anchor(m_out.add(m_out.loadPtr(baseImpl, m_heaps.StringImpl_data), substringOffset));
+        ValueFromBlock substringLength = m_out.anchor(m_out.load32NonNegative(string, m_heaps.JSRopeString_length));
+        m_out.jump(continuation);
+
+        m_out.appendTo(continuation, lastNext);
+        return { m_out.phi(pointerType(), resolvedCharacters, substringCharacters), m_out.phi(Int32, resolvedLength, substringLength) };
+    }
+
+    struct RegExpDirectJITCallInput {
+        LValue regExp;
+        LValue code;
+        LValue characters;
+        LValue length;
+    };
+
+    // The RegExp of base with its direct match-only 8-bit JIT code, and the characters and length of argument. A
+    // non-string argument branches to notStringCase. A RegExp without that code, or a string the direct call
+    // cannot read, branches to unsupportedCase.
+    RegExpDirectJITCallInput loadRegExpAndInputForDirectJITCall(LValue base, LValue argument, Edge argumentEdge, LBasicBlock nextBlock, LBasicBlock notStringCase, LBasicBlock unsupportedCase)
+    {
+        bool knownString = argumentEdge.useKind() == StringUse || argumentEdge.useKind() == KnownStringUse;
+        LBasicBlock hasCodeCase = m_out.newBlock();
+        LBasicBlock isCellCase = knownString ? nullptr : m_out.newBlock();
+        LBasicBlock isStringCase = knownString ? nullptr : m_out.newBlock();
+
+        LValue regExp = m_out.bitAnd(m_out.loadPtr(base, m_heaps.RegExpObject_regExpAndFlags), m_out.constIntPtr(RegExpObject::regExpMask));
+        LValue code = m_out.loadPtr(regExp, m_heaps.RegExp_directMatchOnly8BitJITCode);
+        m_out.branch(m_out.isNull(code), rarely(unsupportedCase), usually(hasCodeCase));
+
+        m_out.appendTo(hasCodeCase, nextBlock);
+        if (!knownString)
+            emitFirstCharacterGuardStringCheck(argument, argumentEdge, isCellCase, isStringCase, nextBlock, notStringCase);
+        auto [characters, length] = load8BitStringCharactersAndLength(argument, argumentEdge, unsupportedCase);
+        return { regExp, code, characters, length };
+    }
+
+    // Calls regExp's direct match-only 8-bit JIT code the way RegExp::matchInline does and returns the match
+    // (start, end). start is ErrorNoMatch for no match and JITCodeFailure when the code gave up.
+    std::pair<LValue, LValue> callRegExpMatchOnly8BitJITCode(LValue regExp, LValue code, LValue characters, LValue length, LValue start)
+    {
+        if (!m_matchingContextStackSlot)
+            m_matchingContextStackSlot = m_proc.addStackSlot(sizeof(Yarr::MatchingContextHolder));
+        LValue matchingContext = m_out.stackSlotBase(m_matchingContextStackSlot);
+        LValue length64 = m_out.zeroExt(length, Int64);
+        VM* vm = &this->vm();
+
+        callPreflight();
+        PatchpointValue* call = m_out.patchpoint(toOperationType(Int64));
+        call->append(characters, ValueRep::reg(GPRInfo::argumentGPR0));
+        call->append(start, ValueRep::reg(GPRInfo::argumentGPR1));
+        call->append(length64, ValueRep::reg(GPRInfo::argumentGPR2));
+        call->append(matchingContext, ValueRep::reg(GPRInfo::argumentGPR4));
+        call->append(regExp, ValueRep::reg(GPRInfo::nonPreservedNonArgumentGPR0));
+        call->append(code, ValueRep::reg(GPRInfo::nonPreservedNonArgumentGPR1));
+        call->resultConstraints = { ValueRep::reg(GPRInfo::returnValueGPR), ValueRep::reg(GPRInfo::returnValueGPR2) };
+        RegisterSet clobberEarly = RegisterSet::macroClobberedGPRs();
+        clobberEarly.add(GPRInfo::argumentGPR3, IgnoreVectors);
+        call->clobberEarly(WTF::move(clobberEarly));
+        call->clobberLate(RegisterSet::registersToSaveForCCall(RegisterSet::allScalarRegisters()));
+        call->effects = Effects::forCall();
+        call->setGenerator(
+            [=](CCallHelpers& jit, const StackmapGenerationParams&) {
+                AllowMacroScratchRegisterUsage allowScratch(jit);
+                GPRReg regExpGPR = GPRInfo::nonPreservedNonArgumentGPR0;
+
+                // The sampling profiler attributes samples in RegExp JIT code to m_executingRegExp, under topCallFrame.
+                jit.storePtr(GPRInfo::callFrameRegister, &vm->topCallFrame);
+                jit.storePtr(regExpGPR, &vm->m_executingRegExp);
+                jit.loadPtr(vm->addressOfSoftStackLimit(), regExpGPR);
+                jit.storePtr(regExpGPR, CCallHelpers::Address(GPRInfo::argumentGPR4, Yarr::MatchingContextHolder::offsetOfStackLimit()));
+                jit.move(CCallHelpers::TrustedImmPtr(nullptr), GPRInfo::argumentGPR3);
+                jit.call(GPRInfo::nonPreservedNonArgumentGPR1, YarrMatchOnly8BitPtrTag);
+                jit.store64(CCallHelpers::TrustedImm64(0), &vm->m_executingRegExp);
+            });
+        return { m_out.extract(call, 0), m_out.extract(call, 1) };
+    }
+
+    // Stores the same fields as RegExpCachedResult::record, so that the legacy RegExp statics see the match.
+    void emitRecordRegExpMatch(LValue globalObject, LValue regExp, LValue input, LValue matchStart, LValue matchEnd)
+    {
+        m_out.storePtr(regExp, globalObject, m_heaps.JSGlobalObject_regExpGlobalData_cachedResult_lastRegExp);
+        m_out.storePtr(input, globalObject, m_heaps.JSGlobalObject_regExpGlobalData_cachedResult_lastInput);
+        m_out.store64(matchStart, globalObject, m_heaps.JSGlobalObject_regExpGlobalData_cachedResult_result_start);
+        m_out.store64(matchEnd, globalObject, m_heaps.JSGlobalObject_regExpGlobalData_cachedResult_result_end);
+        m_out.store32As8(m_out.int32Zero, globalObject, m_heaps.JSGlobalObject_regExpGlobalData_cachedResult_reified);
+        m_out.store32As8(m_out.int32Zero, globalObject, m_heaps.JSGlobalObject_regExpGlobalData_cachedResult_oneCharacterMatch);
+        emitStoreBarrier(globalObject, true);
+    }
+
+    // RegExpObject::testInline on an 8-bit input without going through C++. A global or sticky RegExp starts at
+    // and updates lastIndex, which must then be writable. filter rejects what it can before the call. A RegExp
+    // without direct JIT code or a string the call cannot read still gets a first character filter, through
+    // emitRegExpTestFilteredSlowCall. Everything else takes the operation.
+    LValue emitRegExpTestDirectJITCall(LValue globalObject, LValue base, LValue argument, Edge argumentEdge, const RegExpTestFilter& filter)
+    {
+        bool knownString = argumentEdge.useKind() == StringUse || argumentEdge.useKind() == KnownStringUse;
+        LBasicBlock isCellCase = knownString ? nullptr : m_out.newBlock();
+        LBasicBlock isStringCase = knownString ? nullptr : m_out.newBlock();
+        LBasicBlock checkMinimumSize = m_out.newBlock();
+        LBasicBlock checkCode = m_out.newBlock();
+        LBasicBlock hasCodeCase = m_out.newBlock();
+        LBasicBlock filterCase = m_out.newBlock();
+        LBasicBlock readFirstCharacter = filter.bitmap ? m_out.newBlock() : nullptr;
+        LBasicBlock callCase = m_out.newBlock();
+        LBasicBlock matchedCase = m_out.newBlock();
+        LBasicBlock updateLastIndexOnMatch = m_out.newBlock();
+        LBasicBlock recordMatch = m_out.newBlock();
+        LBasicBlock checkNoMatch = m_out.newBlock();
+        LBasicBlock noMatchCase = m_out.newBlock();
+        LBasicBlock resetLastIndexOnNoMatch = m_out.newBlock();
+        LBasicBlock storeZeroLastIndex = filter.checksMinimumSize() ? m_out.newBlock() : nullptr;
+        LBasicBlock unsupportedCase = m_out.newBlock();
+        LBasicBlock operationCase = m_out.newBlock();
+        LBasicBlock continuation = m_out.newBlock();
+
+        LBasicBlock lastNext = m_out.insertNewBlocksBefore(checkMinimumSize);
+        if (!knownString)
+            emitFirstCharacterGuardStringCheck(argument, argumentEdge, isCellCase, isStringCase, checkMinimumSize, operationCase);
+        LValue regExp = m_out.bitAnd(m_out.loadPtr(base, m_heaps.RegExpObject_regExpAndFlags), m_out.constIntPtr(RegExpObject::regExpMask));
+        LValue lastIndexValue = m_out.load64(base, m_heaps.RegExpObject_lastIndex);
+        m_out.branch(isNotInt32(lastIndexValue), rarely(operationCase), usually(checkMinimumSize));
+
+        auto isGlobalOrSticky = [&] {
+            return m_out.testNonZero32(m_out.load16ZeroExt32(regExp, m_heaps.RegExp_flags), m_out.constInt32(RegExp::globalOrStickyFlagsMask));
+        };
+
+        m_out.appendTo(checkMinimumSize, checkCode);
+        if (filter.checksMinimumSize()) {
+            // An input shorter than the minimum size cannot match from any start. This needs only the length, so it
+            // comes before anything that reads the characters.
+            LValue minimumSize = filter.constantMinimumSize ? m_out.constInt32(static_cast<int32_t>(*filter.constantMinimumSize)) : m_out.load32(regExp, m_heaps.RegExp_minimumSize);
+            m_out.branch(m_out.below(loadStringLength(argument, argumentEdge), minimumSize), unsure(noMatchCase), unsure(checkCode));
+        } else
+            m_out.jump(checkCode);
+
+        m_out.appendTo(checkCode, hasCodeCase);
+        LValue code = m_out.loadPtr(regExp, m_heaps.RegExp_directMatchOnly8BitJITCode);
+        m_out.branch(m_out.isNull(code), rarely(unsupportedCase), usually(hasCodeCase));
+
+        // The unsigned compare also leaves a negative lastIndex to the operation.
+        m_out.appendTo(hasCodeCase, filterCase);
+        auto [characters, length] = load8BitStringCharactersAndLength(argument, argumentEdge, unsupportedCase);
+        LValue globalOrSticky = isGlobalOrSticky();
+        LValue lastIndexIsNotWritable = m_out.testNonZeroPtr(m_out.loadPtr(base, m_heaps.RegExpObject_regExpAndFlags), m_out.constIntPtr(RegExpObject::lastIndexIsNotWritableFlag));
+        LValue start = m_out.select(globalOrSticky, unboxInt32(lastIndexValue), m_out.int32Zero);
+        m_out.branch(m_out.bitOr(m_out.bitAnd(globalOrSticky, lastIndexIsNotWritable), m_out.above(start, length)), rarely(operationCase), usually(filterCase));
+
+        m_out.appendTo(filterCase, readFirstCharacter ? readFirstCharacter : callCase);
+        if (filter.bitmap) {
+            // start is 0 for AtStart and lastIndex for AtLastIndex. Reading past the end is left to the call.
+            m_out.branch(m_out.below(start, length), usually(readFirstCharacter), rarely(callCase));
+
+            m_out.appendTo(readFirstCharacter, callCase);
+            LValue character = m_out.load8ZeroExt32(m_out.baseIndex(m_heaps.characters8, characters, m_out.zeroExtPtr(start)));
+            m_out.branch(firstCharacterBitmapContains(character, filter.bitmap->storageBytes().data()), unsure(callCase), unsure(noMatchCase));
+        } else
+            m_out.jump(callCase);
+
+        m_out.appendTo(callCase, matchedCase);
+        auto [matchStart, matchEnd] = callRegExpMatchOnly8BitJITCode(regExp, code, characters, length, m_out.zeroExt(start, Int64));
+        m_out.branch(m_out.lessThan(matchStart, m_out.int64Zero), unsure(checkNoMatch), unsure(matchedCase));
+
+        m_out.appendTo(matchedCase, updateLastIndexOnMatch);
+        m_out.branch(globalOrSticky, unsure(updateLastIndexOnMatch), unsure(recordMatch));
+
+        m_out.appendTo(updateLastIndexOnMatch, recordMatch);
+        m_out.store64(boxInt32(m_out.castToInt32(matchEnd)), base, m_heaps.RegExpObject_lastIndex);
+        m_out.jump(recordMatch);
+
+        m_out.appendTo(recordMatch, checkNoMatch);
+        emitRecordRegExpMatch(globalObject, regExp, argument, matchStart, matchEnd);
+        ValueFromBlock trueResult = m_out.anchor(m_out.int32One);
+        m_out.jump(continuation);
+
+        m_out.appendTo(checkNoMatch, noMatchCase);
+        m_out.branch(m_out.equal(matchStart, m_out.constInt64(static_cast<int64_t>(Yarr::JSRegExpResult::ErrorNoMatch))), usually(noMatchCase), rarely(operationCase));
+
+        m_out.appendTo(noMatchCase, resetLastIndexOnNoMatch);
+        ValueFromBlock falseResult = m_out.anchor(m_out.int32Zero);
+        m_out.branch(isGlobalOrSticky(), unsure(resetLastIndexOnNoMatch), unsure(continuation));
+
+        m_out.appendTo(resetLastIndexOnNoMatch, storeZeroLastIndex ? storeZeroLastIndex : unsupportedCase);
+        if (storeZeroLastIndex) {
+            // The minimum size check rejects before lastIndex is known to be writable.
+            m_out.branch(m_out.testNonZeroPtr(m_out.loadPtr(base, m_heaps.RegExpObject_regExpAndFlags), m_out.constIntPtr(RegExpObject::lastIndexIsNotWritableFlag)), rarely(operationCase), usually(storeZeroLastIndex));
+            m_out.appendTo(storeZeroLastIndex, unsupportedCase);
+        }
+        m_out.store64(m_out.constInt64(JSValue::encode(jsNumber(0))), base, m_heaps.RegExpObject_lastIndex);
+        ValueFromBlock falseResultWithLastIndex = m_out.anchor(m_out.int32Zero);
+        m_out.jump(continuation);
+
+        m_out.appendTo(unsupportedCase, operationCase);
+        ValueFromBlock filteredResult = m_out.anchor(filter.bitmap ? emitRegExpTestFilteredSlowCall(globalObject, base, argument, argumentEdge, filter) : emitRegExpTestSlowCall(globalObject, base, argument, argumentEdge));
+        m_out.jump(continuation);
+
+        m_out.appendTo(operationCase, continuation);
+        ValueFromBlock operationResult = m_out.anchor(emitRegExpTestSlowCall(globalObject, base, argument, argumentEdge));
+        m_out.jump(continuation);
+
+        m_out.appendTo(continuation, lastNext);
+        return m_out.phi(Int32, trueResult, falseResult, falseResultWithLastIndex, filteredResult, operationResult);
+    }
+
+    // RegExpGlobalData::performMatch from index 0, as RegExpSearch does, on an 8-bit input without going through
+    // C++. Everything else takes the operation.
+    LValue emitRegExpSearchDirectJITCall(LValue globalObject, LValue base, LValue argument, Edge argumentEdge)
+    {
+        LBasicBlock callCase = m_out.newBlock();
+        LBasicBlock matchedCase = m_out.newBlock();
+        LBasicBlock checkNoMatch = m_out.newBlock();
+        LBasicBlock operationCase = m_out.newBlock();
+        LBasicBlock continuation = m_out.newBlock();
+
+        LBasicBlock lastNext = m_out.insertNewBlocksBefore(callCase);
+        auto input = loadRegExpAndInputForDirectJITCall(base, argument, argumentEdge, callCase, operationCase, operationCase);
+        m_out.jump(callCase);
+
+        m_out.appendTo(callCase, matchedCase);
+        auto [matchStart, matchEnd] = callRegExpMatchOnly8BitJITCode(input.regExp, input.code, input.characters, input.length, m_out.int64Zero);
+        m_out.branch(m_out.lessThan(matchStart, m_out.int64Zero), unsure(checkNoMatch), unsure(matchedCase));
+
+        m_out.appendTo(matchedCase, checkNoMatch);
+        emitRecordRegExpMatch(globalObject, input.regExp, argument, matchStart, matchEnd);
+        ValueFromBlock matchResult = m_out.anchor(m_out.castToInt32(matchStart));
+        m_out.jump(continuation);
+
+        m_out.appendTo(checkNoMatch, operationCase);
+        ValueFromBlock noMatchResult = m_out.anchor(m_out.constInt32(-1));
+        m_out.branch(m_out.equal(matchStart, m_out.constInt64(static_cast<int64_t>(Yarr::JSRegExpResult::ErrorNoMatch))), usually(continuation), rarely(operationCase));
+
+        m_out.appendTo(operationCase, continuation);
+        ValueFromBlock operationResult = m_out.anchor(emitRegExpSearchSlowCall(globalObject, base, argument, argumentEdge));
+        m_out.jump(continuation);
+
+        m_out.appendTo(continuation, lastNext);
+        return m_out.phi(Int32, matchResult, noMatchResult, operationResult);
+    }
+#endif
+
+    // Anchored RegExp.test(input) fast-fail on a constant RegExpObject; tests input[0].
+    LValue emitRegExpTestAnchoredFilter(LValue globalObject, LValue base, LValue argument, Edge argumentEdge, const uint8_t* bitmap)
+    {
         LBasicBlock checkFirstCharacter = m_out.newBlock();
         LBasicBlock falseCase = m_out.newBlock();
         LBasicBlock operationCase = m_out.newBlock();
@@ -20227,23 +20529,17 @@ IGNORE_CLANG_WARNINGS_END
         m_out.jump(continuation);
 
         m_out.appendTo(operationCase, continuation);
-        ValueFromBlock operationResult = m_out.anchor(emitRegExpTestOperationCall(globalObject, base, argument, argumentEdge));
+        ValueFromBlock operationResult = m_out.anchor(emitRegExpTestSlowCall(globalObject, base, argument, argumentEdge));
         m_out.jump(continuation);
 
         m_out.appendTo(continuation, lastNext);
-        setBoolean(m_out.phi(Int32, falseResult, operationResult));
-        return true;
+        return m_out.phi(Int32, falseResult, operationResult);
     }
 
     // Sticky RegExp.test(input) fast-fail on a constant RegExpObject; tests input[lastIndex]. `gy`
     // qualifies too: on a failed match RegExpBuiltinExec resets lastIndex to 0 for global as well as sticky.
-    bool compileRegExpTestStickyFilter(LValue globalObject, LValue base, LValue argument, Edge baseEdge, Edge argumentEdge)
+    LValue emitRegExpTestStickyFilter(LValue globalObject, LValue base, LValue argument, Edge argumentEdge, const uint8_t* bitmap)
     {
-        auto* localBitmap = m_graph.tryGetConstantRegExpFirstCharacterBitmap(baseEdge.node(), FirstCharacterFilterPosition::AtLastIndex);
-        if (!localBitmap)
-            return false;
-        const uint8_t* bitmap = localBitmap->storageBytes().data();
-
         LBasicBlock falseCase = m_out.newBlock();
         LBasicBlock operationCase = m_out.newBlock();
         LBasicBlock continuation = m_out.newBlock();
@@ -20257,12 +20553,11 @@ IGNORE_CLANG_WARNINGS_END
         m_out.jump(continuation);
 
         m_out.appendTo(operationCase, continuation);
-        ValueFromBlock operationResult = m_out.anchor(emitRegExpTestOperationCall(globalObject, base, argument, argumentEdge));
+        ValueFromBlock operationResult = m_out.anchor(emitRegExpTestSlowCall(globalObject, base, argument, argumentEdge));
         m_out.jump(continuation);
 
         m_out.appendTo(continuation, lastNext);
-        setBoolean(m_out.phi(Int32, falseResult, operationResult));
-        return true;
+        return m_out.phi(Int32, falseResult, operationResult);
     }
 
     void emitMinimumLengthGuardChain(std::optional<unsigned> constantMinimumSize, LValue base, LValue argument, Edge argumentEdge, LBasicBlock operationCase, LBasicBlock noMatchCase)
@@ -20307,14 +20602,8 @@ IGNORE_CLANG_WARNINGS_END
         m_out.branch(isNotInt32(lastIndexJSValue), rarely(operationCase), usually(noMatchCase));
     }
 
-    void compileRegExpTestMinimumLengthFilter(LValue globalObject, LValue base, LValue argument, Edge baseEdge, Edge argumentEdge)
+    LValue emitRegExpTestMinimumLengthFilter(LValue globalObject, LValue base, LValue argument, Edge argumentEdge, std::optional<unsigned> constantMinimumSize)
     {
-        std::optional<unsigned> constantMinimumSize = m_graph.tryGetConstantRegExpTestMinimumSize(baseEdge.node());
-        if (constantMinimumSize && !*constantMinimumSize) {
-            setBoolean(emitRegExpTestOperationCall(globalObject, base, argument, argumentEdge));
-            return;
-        }
-
         LBasicBlock falseCase = m_out.newBlock();
         LBasicBlock operationCase = m_out.newBlock();
         LBasicBlock continuation = m_out.newBlock();
@@ -20327,11 +20616,11 @@ IGNORE_CLANG_WARNINGS_END
         m_out.jump(continuation);
 
         m_out.appendTo(operationCase, continuation);
-        ValueFromBlock operationResult = m_out.anchor(emitRegExpTestOperationCall(globalObject, base, argument, argumentEdge));
+        ValueFromBlock operationResult = m_out.anchor(emitRegExpTestSlowCall(globalObject, base, argument, argumentEdge));
         m_out.jump(continuation);
 
         m_out.appendTo(continuation, lastNext);
-        setBoolean(m_out.phi(Int32, falseResult, operationResult));
+        return m_out.phi(Int32, falseResult, operationResult);
     }
 
     void compileRegExpTestInline()
@@ -28609,6 +28898,9 @@ IGNORE_CLANG_WARNINGS_END
     LValue m_captured;
     LValue m_numberTag;
     LValue m_notCellMask;
+
+    // Every direct call into RegExp JIT code shares one context slot: no two calls are live at once.
+    B3::Air::StackSlot* m_matchingContextStackSlot { nullptr };
 
     HashMap<Node*, LoweredNodeValue> m_int32Values;
     HashMap<Node*, LoweredNodeValue> m_strictInt52Values;

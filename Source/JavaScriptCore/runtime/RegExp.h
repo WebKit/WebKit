@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include <JavaScriptCore/JSCPtrTag.h>
 #include <JavaScriptCore/MatchResult.h>
 #include <JavaScriptCore/RegExpKey.h>
 #include <JavaScriptCore/Structure.h>
@@ -28,6 +29,7 @@
 #include <JavaScriptCore/YarrErrorCode.h>
 #include <wtf/Atomics.h>
 #include <wtf/BitSet.h>
+#include <wtf/CodePtr.h>
 #include <wtf/FixedVector.h>
 #include <wtf/Forward.h>
 #include <wtf/ThreadSafeLazyUniquePtr.h>
@@ -74,6 +76,7 @@ public:
 
     static constexpr ptrdiff_t offsetOfFlags() { return OBJECT_OFFSETOF(RegExp, m_flags); }
     static constexpr ptrdiff_t offsetOfMinimumSize() { return OBJECT_OFFSETOF(RegExp, m_minimumSize); }
+    static constexpr ptrdiff_t offsetOfDirectMatchOnly8BitJITCode() { return OBJECT_OFFSETOF(RegExp, m_directMatchOnly8BitJITCode); }
     static constexpr uint16_t globalOrStickyFlagsMask = OptionSet<Yarr::Flags> { Yarr::Flags::Global, Yarr::Flags::Sticky }.toRaw();
 
     OptionSet<Yarr::Flags> flags() const { return m_flags; }
@@ -94,6 +97,7 @@ public:
         m_state = NotCompiled;
         m_minimumSize = 0;
         m_constructionErrorCode = Yarr::ErrorCode::NoError;
+        updateDirectMatchOnly8BitJITCode();
     }
 
     JS_EXPORT_PRIVATE int match(JSGlobalObject*, StringView, unsigned startOffset, std::span<int> ovector);
@@ -213,6 +217,7 @@ private:
     void finishCreation(VM&);
 
     void updateMetadataFromPattern(Yarr::YarrPattern&);
+    void updateDirectMatchOnly8BitJITCode();
 
     static RegExp* createWithoutCaching(VM&, const String&, OptionSet<Yarr::Flags>);
 
@@ -265,6 +270,9 @@ private:
 #if ENABLE(YARR_JIT)
     std::unique_ptr<Yarr::YarrCodeBlock> m_regExpJITCode;
 #endif
+    // What JIT code calls instead of matchInline for a match-only 8-bit match. Null unless this is in the
+    // JITCode state with 8-bit match-only code and has no atom, which matchInline searches for instead.
+    CodePtr<YarrMatchOnly8BitPtrTag> m_directMatchOnly8BitJITCode;
     std::unique_ptr<RareData> m_rareData;
     FixedVector<int> m_ovector;
     mutable ThreadSafeLazyUniquePtr<const WTF::BitSet<256>> m_firstCharacterBitmap;

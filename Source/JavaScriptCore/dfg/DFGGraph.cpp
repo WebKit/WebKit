@@ -1654,6 +1654,16 @@ std::optional<unsigned> Graph::tryGetConstantRegExpTestMinimumSize(Node* node)
     return minimumSize;
 }
 
+RegExpTestFilter Graph::regExpTestFilter(Node* regExpObject)
+{
+    // At most one position can apply: AtStart requires a non-global non-sticky pattern, AtLastIndex a sticky one.
+    for (auto position : { FirstCharacterFilterPosition::AtStart, FirstCharacterFilterPosition::AtLastIndex }) {
+        if (auto* bitmap = tryGetConstantRegExpFirstCharacterBitmap(regExpObject, position))
+            return { bitmap, position, std::nullopt };
+    }
+    return { nullptr, FirstCharacterFilterPosition::AtStart, tryGetConstantRegExpTestMinimumSize(regExpObject) };
+}
+
 const WTF::BitSet<256>* Graph::regExpFirstCharacterBitmap(RegExp* regExp, FirstCharacterFilterPosition position)
 {
     const WTF::BitSet<256>* bitmap = regExp->firstCharacterBitmap(position);
