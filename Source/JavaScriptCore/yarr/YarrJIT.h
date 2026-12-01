@@ -317,6 +317,7 @@ public:
 
     bool has8BitCodeMatchOnly() { return m_matchOnly8.size(); }
     bool has16BitCodeMatchOnly() { return m_matchOnly16.size(); }
+    CodePtr<YarrMatchOnly8BitPtrTag> matchOnly8BitCode() { return m_matchOnly8.code(); }
     void set8BitCodeMatchOnly(MacroAssemblerCodeRef<YarrMatchOnly8BitPtrTag> matchOnly, CodePtr<YarrEntryPtrTag> vmEntry, Vector<UniqueRef<BoyerMooreBitmap::Map>> maps)
     {
         m_matchOnly8 = matchOnly;
@@ -484,6 +485,11 @@ void jitCompile(YarrPattern&, StringView patternString, CharSize, std::optional<
 class YarrJITRegisters;
 
 void jitCompileInlinedTest(StackCheck*, StringView, OptionSet<Yarr::Flags>, CharSize, VM*, YarrBoyerMooreData&, CCallHelpers&, YarrJITRegisters&, unsigned reservedFrameSizeInBytes);
+
+// Calls 8-bit match-only code with characters, start, and length in argumentGPR0-2, the RegExp in
+// nonPreservedNonArgumentGPR0, the code in nonPreservedNonArgumentGPR1, and space for a
+// MatchingContextHolder at the stack pointer. Clobbers what a C call clobbers.
+void emitCallMatchOnly8BitCode(CCallHelpers&, VM&);
 
 } } // namespace JSC::Yarr
 

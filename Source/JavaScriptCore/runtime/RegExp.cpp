@@ -32,6 +32,7 @@
 #include <wtf/Assertions.h>
 #include <wtf/Atomics.h>
 #include <wtf/DataLog.h>
+#include <wtf/Scope.h>
 #include <wtf/text/MakeString.h>
 
 namespace JSC {
@@ -278,12 +279,27 @@ static std::unique_ptr<Yarr::BytecodePattern> byteCodeCompilePattern(VM* vm, Yar
     return Yarr::byteCompile(pattern, &vm->m_regExpAllocator, errorCode, &vm->m_regExpAllocatorLock);
 }
 
+void RegExp::updateDirectMatchOnly8BitJITCode()
+{
+#if ENABLE(YARR_JIT)
+    if (m_state == JITCode && !hasValidAtom() && m_regExpJITCode && m_regExpJITCode->has8BitCodeMatchOnly()) {
+        m_directMatchOnly8BitJITCode = m_regExpJITCode->matchOnly8BitCode();
+        return;
+    }
+#endif
+    m_directMatchOnly8BitJITCode = nullptr;
+}
+
 void RegExp::byteCodeCompileIfNecessary(VM* vm)
 {
     Locker locker { cellLock() };
 
     if (m_regExpBytecode)
         return;
+
+    auto updateDirectCode = makeScopeExit([&] {
+        updateDirectMatchOnly8BitJITCode();
+    });
 
     Yarr::YarrPattern pattern(m_patternString, m_flags, m_constructionErrorCode);
     if (hasError(m_constructionErrorCode)) {
@@ -302,6 +318,9 @@ void RegExp::byteCodeCompileIfNecessary(VM* vm)
 void RegExp::compile(VM* vm, Yarr::CharSize charSize, std::optional<StringView> sampleString)
 {
     Locker locker { cellLock() };
+    auto updateDirectCode = makeScopeExit([&] {
+        updateDirectMatchOnly8BitJITCode();
+    });
     
     Yarr::YarrPattern pattern(m_patternString, m_flags, m_constructionErrorCode);
     if (hasError(m_constructionErrorCode)) {
@@ -385,6 +404,9 @@ bool RegExp::matchConcurrently(
 void RegExp::compileMatchOnly(VM* vm, Yarr::CharSize charSize, std::optional<StringView> sampleString)
 {
     Locker locker { cellLock() };
+    auto updateDirectCode = makeScopeExit([&] {
+        updateDirectMatchOnly8BitJITCode();
+    });
 
     Yarr::YarrPattern pattern(m_patternString, m_flags, m_constructionErrorCode, Yarr::ExecutionMode::MatchOnly);
     if (hasError(m_constructionErrorCode)) {
@@ -466,6 +488,7 @@ void RegExp::deleteCode()
         m_regExpJITCode->clear(locker);
 #endif
     m_regExpBytecode = nullptr;
+    updateDirectMatchOnly8BitJITCode();
 }
 
 #if ENABLE(YARR_JIT)

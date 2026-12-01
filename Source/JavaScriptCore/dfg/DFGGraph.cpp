@@ -1658,6 +1658,15 @@ std::optional<unsigned> Graph::tryGetConstantRegExpTestMinimumSize(Node* node)
     return minimumSize;
 }
 
+RegExpTestFilter Graph::regExpTestFilter(Node* regExpObject)
+{
+    for (auto position : { FirstCharacterFilterPosition::AtStart, FirstCharacterFilterPosition::AtLastIndex }) {
+        if (auto* bitmap = tryGetConstantRegExpFirstCharacterBitmap(regExpObject, position))
+            return { bitmap, position, std::nullopt };
+    }
+    return { nullptr, FirstCharacterFilterPosition::AtStart, tryGetConstantRegExpTestMinimumSize(regExpObject) };
+}
+
 const WTF::BitSet<256>* Graph::regExpFirstCharacterBitmap(RegExp* regExp, FirstCharacterFilterPosition position)
 {
     const WTF::BitSet<256>* bitmap = regExp->firstCharacterBitmap(position);

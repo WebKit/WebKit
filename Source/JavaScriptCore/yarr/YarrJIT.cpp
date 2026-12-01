@@ -8292,6 +8292,22 @@ void jitCompileInlinedTest(StackCheck* m_compilationThreadStackChecker, StringVi
     yarrGenerator.compileInline(boyerMooreData, reservedFrameSizeInBytes);
 }
 
+void emitCallMatchOnly8BitCode(CCallHelpers& jit, VM& vm)
+{
+    GPRReg regExpGPR = GPRInfo::nonPreservedNonArgumentGPR0;
+    GPRReg codeGPR = GPRInfo::nonPreservedNonArgumentGPR1;
+    GPRReg stackLimitGPR = regExpGPR;
+
+    jit.storePtr(GPRInfo::callFrameRegister, &vm.topCallFrame);
+    jit.storePtr(regExpGPR, &vm.m_executingRegExp);
+    jit.loadPtr(vm.addressOfSoftStackLimit(), stackLimitGPR);
+    jit.storePtr(stackLimitGPR, CCallHelpers::Address(CCallHelpers::stackPointerRegister, MatchingContextHolder::offsetOfStackLimit()));
+    jit.move(CCallHelpers::stackPointerRegister, GPRInfo::argumentGPR4);
+    jit.move(CCallHelpers::TrustedImmPtr(nullptr), GPRInfo::argumentGPR3);
+    jit.call(codeGPR, YarrMatchOnly8BitPtrTag);
+    jit.store64(CCallHelpers::TrustedImm64(0), &vm.m_executingRegExp);
+}
+
 void YarrCodeBlock::dumpSimpleName(PrintStream& out) const
 {
     if (m_regExp)
