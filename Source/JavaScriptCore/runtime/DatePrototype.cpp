@@ -37,6 +37,7 @@
 #include "JSString.h"
 #include "TemporalInstant.h"
 #include <wtf/Assertions.h>
+#include <wtf/text/IntegerToStringConversion.h>
 #include <wtf/text/MakeString.h>
 
 namespace JSC {
@@ -368,15 +369,30 @@ JSC_DEFINE_HOST_FUNCTION(dateProtoFuncToISOString, (JSGlobalObject* globalObject
     int minute = gregorianDateTime.minute();
     int second = gregorianDateTime.second();
 
-    String prefix;
-    auto yearDigits = 4;
-    if (year < 0 || year > 9999) {
-        prefix = year < 0 ? "-"_s : "+"_s;
-        yearDigits = 6;
-        year = std::abs(year);
-    }
+    if (year < 0 || year > 9999) [[unlikely]]
+        return JSValue::encode(jsNontrivialString(vm, makeString(year < 0 ? '-' : '+', pad('0', 6, std::abs(year)), '-', pad('0', 2, month), '-', pad('0', 2, day), 'T', pad('0', 2, hour), ':', pad('0', 2, minute), ':', pad('0', 2, second), '.', pad('0', 3, ms), 'Z')));
 
-    return JSValue::encode(jsNontrivialString(vm, makeString(prefix, pad('0', yearDigits, year), '-', pad('0', 2, month), '-', pad('0', 2, day), 'T', pad('0', 2, hour), ':', pad('0', 2, minute), ':', pad('0', 2, second), '.', pad('0', 3, ms), 'Z')));
+    // Directly build a string in the form of "YYYY-MM-DDTHH:mm:ss.sssZ".
+    constexpr size_t length = 24;
+    std::span<Latin1Character> buffer;
+    auto impl = StringImpl::createUninitialized(length, buffer);
+    auto result = buffer.first<length>();
+    WTF::writeFourDecimalDigits(result.subspan<0, 4>(), year);
+    result[4] = '-';
+    WTF::writeDecimalDigitPair(result.subspan<5, 2>(), month);
+    result[7] = '-';
+    WTF::writeDecimalDigitPair(result.subspan<8, 2>(), day);
+    result[10] = 'T';
+    WTF::writeDecimalDigitPair(result.subspan<11, 2>(), hour);
+    result[13] = ':';
+    WTF::writeDecimalDigitPair(result.subspan<14, 2>(), minute);
+    result[16] = ':';
+    WTF::writeDecimalDigitPair(result.subspan<17, 2>(), second);
+    result[19] = '.';
+    result[20] = '0' + ms / 100;
+    WTF::writeDecimalDigitPair(result.subspan<21, 2>(), ms % 100);
+    result[23] = 'Z';
+    return JSValue::encode(jsNontrivialString(vm, String { WTF::move(impl) }));
 }
 
 JSC_DEFINE_HOST_FUNCTION(dateProtoFuncToDateString, (JSGlobalObject* globalObject, CallFrame* callFrame))
