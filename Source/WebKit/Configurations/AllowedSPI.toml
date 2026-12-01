@@ -382,3 +382,164 @@ symbols = [
     "$sScTss5NeverORs_rlE16startOnMainActor8priority_ScTyxABGScPSg_xyYaYbScMYccntFZ",
 ]
 requires = ["!HAVE_SWIFT_STDLIB_6_2"]
+
+# CFNetwork SPI used by WebKit's network stack implementation. Other browser engines
+# can, and often do, provide their own network stack implementation, and would
+# not need this SPI.
+[[not-web-essential]]
+request = "rdar://193957895"
+classes = [
+    "_NSHSTSStorage",
+    "_NSHTTPAlternativeServicesFilter",
+    "_NSHTTPAlternativeServicesStorage",
+]
+selectors = [
+    { name = "_allowsHSTSWithUntrustedRootCertificate", class = "?" },
+    { name = "_alternativeServicesStorage", class = "?" },
+    { name = "_cf2nsCookies:", class = "?" },
+    { name = "_CFURLResponse", class = "?" },
+    { name = "_connectionIdentifier", class = "?" },
+    { name = "_cookieStorage", class = "?" },
+    { name = "_countOfBytesReceivedEncoded", class = "?" },
+    { name = "_CTDataConnectionServiceType", class = "?" },
+    { name = "_disableAppSSO", class = "?" },
+    { name = "_establishmentReport", class = "?" },
+    { name = "_getCookiesForDomain:", class = "?" },
+    { name = "_hstsStorage", class = "?" },
+    { name = "_ignoreHSTS", class = "?" },
+    { name = "_incompleteTaskMetrics", class = "?" },
+    { name = "_initWithCFHTTPCookieStorage:", class = "?" },
+    { name = "_initWithIdentifier:private:", class = "?" },
+    { name = "_isUnlistedTracker", class = "?" },
+    { name = "_networkContext", class = "?" },
+    { name = "_preconnect", class = "?" },
+    { name = "_resolvedCNAMEChain", class = "?" },
+    { name = "_saveCookies:", class = "?" },
+    { name = "_schemeWasUpgradedDueToDynamicHSTS", class = "?" },
+    { name = "_sendCloseCode:reason:", class = "?" },
+    { name = "_setCookiesChangedHandler:onQueue:", class = "?" },
+    { name = "_setCookiesRemovedHandler:onQueue:", class = "?" },
+    { name = "_setExplicitCookieStorage:", class = "?" },
+    { name = "_setIgnoreHSTS:", class = "?" },
+    { name = "_setProperty:forKey:", class = "?" },
+    { name = "_setSubscribedDomainsForCookieChanges:", class = "?" },
+    { name = "_sourceApplicationAuditTokenData", class = "?" },
+    { name = "_sourceApplicationSecondaryIdentifier", class = "?" },
+    { name = "_strictTrustEvaluate:queue:completionHandler:", class = "?" },
+    { name = "emptyFilter", class = "?" },
+    { name = "getUnderlyingHTTPConnectionInfoWithCompletionHandler:", class = "?" },
+    { name = "HTTPServiceEntriesWithFilter:", class = "?" },
+    { name = "initPersistentStoreWithURL:", class = "?" },
+    { name = "nonPreloadedHosts", class = "?" },
+    { name = "removeHTTPAlternativeServiceEntriesCreatedAfterDate:", class = "?" },
+    { name = "removeHTTPAlternativeServiceEntriesWithRegistrableDomain:", class = "?" },
+    { name = "resetHSTSForHost:", class = "?" },
+    { name = "resetHSTSHostsSinceDate:", class = "?" },
+    { name = "resourceLoaderRunLoop", class = "?" },
+    { name = "sendPingWithReceiveHandler:", class = "?" },
+    { name = "set_allowsHSTSWithUntrustedRootCertificate:", class = "?" },
+    { name = "set_alternativeServicesStorage:", class = "?" },
+    { name = "set_connectionCacheMinimumFastLanePriority:", class = "?" },
+    { name = "set_connectionCacheNumFastLanes:", class = "?" },
+    { name = "set_connectionCacheNumPriorityLevels:", class = "?" },
+    { name = "set_cookieTransformCallback:", class = "?" },
+    { name = "set_CTDataConnectionServiceType:", class = "?" },
+    { name = "set_hostOverride:", class = "?" },
+    { name = "set_hstsStorage:", class = "?" },
+    { name = "set_isTopLevelNavigation:", class = "?" },
+    { name = "set_overrideSessionCookieAcceptPolicy:", class = "?" },
+    { name = "set_pathToDownloadTaskFile:", class = "?" },
+    { name = "set_preconnect:", class = "?" },
+    { name = "set_preventsAppSSO:", class = "?" },
+    { name = "set_preventsSystemHTTPProxyAuthentication:", class = "?" },
+    { name = "set_requiresSecureHTTPSProxyConnection:", class = "?" },
+    { name = "set_shouldSkipPreferredClientCertificateLookup:", class = "?" },
+    { name = "set_siteForCookies:", class = "?" },
+    { name = "set_skipsStackTraceCapture:", class = "?" },
+    { name = "set_socketStreamProperties:", class = "?" },
+    { name = "set_sourceApplicationAuditTokenData:", class = "?" },
+    { name = "set_sourceApplicationBundleIdentifier:", class = "?" },
+    { name = "set_sourceApplicationSecondaryIdentifier:", class = "?" },
+    { name = "set_suppressedAutoAddedHTTPHeaders:", class = "?" },
+    { name = "set_timingDataOptions:", class = "?" },
+    { name = "set_usesNWLoader:", class = "?" },
+    { name = "setCanSuspendLocked:", class = "?" },
+]
+symbols = [
+    "_CFNetworkCopyATSContext",
+    "_CFNetworkHTTPConnectionCacheSetLimit",
+    "_CFNetworkSetATSContext",
+    "_CFURLConnectionSetFrameworkStubs",
+    "_CFURLStorageSessionCopyCookieStorage",
+    "CFHTTPCookieStorageCopyCookies",
+    "CFHTTPCookieStorageCreateFromFile",
+    "CFHTTPCookieStorageCreateFromIdentifyingData",
+    "CFHTTPCookieStorageCreateIdentifyingData",
+    "CFHTTPCookieStorageGetCookieAcceptPolicy",
+    "CFHTTPCookieStorageScheduleWithRunLoop",
+    "CFHTTPCookieStorageSetCookieAcceptPolicy",
+]
+
+# CFNetwork SPI used by WebKit's network stack implementation. Other browser engines
+# can, and often do, provide their own network stack implementation, and would
+# not need this SPI.
+[[not-web-essential]]
+request = "rdar://193957895"
+selectors = [
+    { name = "_getCookiesForPartition:completionHandler:", class = "?" },
+]
+requires = ["HAVE_ALLOW_ONLY_PARTITIONED_COOKIES"]
+
+# CFNetwork SPI used by WebKit's network stack implementation. Other browser engines
+# can, and often do, provide their own network stack implementation, and would
+# not need this SPI.
+[[not-web-essential]]
+request = "rdar://193957895"
+selectors = [
+    { name = "set_attributedBundleIdentifier:", class = "?" },
+]
+requires = ["USE_APPLE_INTERNAL_SDK"]
+
+# Network SPI used by WebKit's network stack implementation. Other browser engines
+# can, and often do, provide their own network stack implementation, and would
+# not need this SPI.
+[[not-web-essential]]
+request = "rdar://193957895"
+symbols = [
+    "nw_connection_reset_traffic_class",
+    "nw_context_set_tracker_lookup_callback",
+    "nw_endpoint_create_host_with_numeric_port",
+    "nw_nat64_does_interface_index_support_nat64",
+    "nw_parameters_allow_sharing_port_with_listener",
+    "nw_parameters_set_account_id",
+    "nw_parameters_set_attributed_bundle_identifier",
+    "nw_parameters_set_is_known_tracker",
+    "nw_parameters_set_is_third_party_web_content",
+    "nw_parameters_set_source_application",
+    "nw_parameters_set_source_application_by_bundle_id",
+    "nw_parameters_set_traffic_class",
+    "nw_path_copy_interface",
+    "nw_proxy_config_copy_agent_data",
+    "nw_proxy_config_create_with_agent_data",
+    "nw_proxy_config_get_identifier",
+]
+
+# Network SPI used by WebKit's network stack implementation. Other browser engines
+# can, and often do, provide their own network stack implementation, and would
+# not need this SPI.
+[[not-web-essential]]
+request = "rdar://193957895"
+symbols = [
+    "nw_activity_activate",
+    "nw_activity_complete_with_reason",
+    "nw_activity_create",
+    "nw_activity_set_parent_activity",
+    "nw_resolution_report_get_dns_failure_reason",
+    "nw_resolution_report_get_extended_dns_error_extra_text",
+    "nw_resolution_report_get_provider_name",
+]
+requires = [
+    # The code checks HAVE_NW_ACTIVITY (not defined in <wtf/PlatformHave.h>) and
+    # NW_CONNECTION_HAS_FAILED_RESOLUTION_REPORT (from an internal SDK header).
+    "USE_APPLE_INTERNAL_SDK"
+]

@@ -5,14 +5,9 @@
 classes = [
     "LSAppLink",
     "NSCalendarDate",
-    "NSURLDownload",
     "_LSOpenConfiguration",
-    "NSURLFileTypeMappings",
 ]
 selectors = [
-    { name = "_CFURLCache", class = "?" },
-    { name = "_downloadWithLoadingConnection:request:response:delegate:proxy:", class = "?" },
-    { name = "_downloadWithRequest:delegate:directory:", class = "?" },
     { name = "_scrollTo:animate:", class = "?" },
     { name = "_web_hasCaseInsensitivePrefix:", class = "?" },
     { name = "_web_removeFileOnlyAtPath:", class = "?" },
@@ -89,13 +84,9 @@ selectors = [
     { name = "webView:updateHistoryTitle:forURL:", class = "?" },
     { name = "webView:updateHistoryTitle:forURL:inFrame:", class = "?" },
     { name = "webViewCanCheckGeolocationAuthorizationStatus:", class = "?" },
-    { name = "sharedMappings", class = "?" },
     { name = "valueWithRect:", class = "?" },
     ]
 symbols = [
-    "_CFHTTPMessageSetResponseURL",
-    "_CFNetworkIsKnownHSTSHostWithSession",
-    "_CFURLCacheCopyCacheDirectory",
     "_kCFStreamSocketSetNoDelay",
     "kCFStreamPropertyCONNECTAdditionalHeaders",
     "kCFStreamPropertyCONNECTProxy",
@@ -105,13 +96,10 @@ symbols = [
     "kCFStreamPropertySourceApplication",
     "kCFStreamSocketSecurityLevelTLSv1_2",
     "kGSEventHardwareKeyboardAvailabilityChangedNotification",
-    "CFHTTPCookieStorageSetCookieAcceptPolicy",
     "CFStringGetRangeOfCharacterClusterAtIndex",
-    "CFURLCacheSetMemoryCapacity",
     "CGContextGetType",
     "CGContextSetBaseCTM",
     "MGGetBoolAnswer",
-    "_CFURLStorageSessionCopyCookieStorage",
 ]
 
 # The public iOS build uses CGGeometry methods instead of internal only NSGeometry methods.

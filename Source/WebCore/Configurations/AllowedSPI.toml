@@ -250,3 +250,98 @@ symbols = [
     "WPDisabledSecurityFlagsChangedNotificationName",
 ]
 requires = ["ENABLE_ADVANCED_PRIVACY_PROTECTIONS"]
+
+# CFNetwork SPI used by WebKit's network stack implementation. Other browser engines
+# can, and often do, provide their own network stack implementation, and would
+# not need this SPI.
+[[not-web-essential]]
+request = "rdar://193957895"
+classes = [
+    "NSURLFileTypeMappings",
+]
+selectors = [
+    { name = "_CFCachedURLResponse", class = "?" },
+    { name = "_CFURLRequest", class = "?" },
+    { name = "_CFURLResponse", class = "?" },
+    { name = "_cookieForSetCookieString:forURL:partition:", class = "?" },
+    { name = "_cookieStorage", class = "?" },
+    { name = "_getCookiesForURL:mainDocumentURL:partition:policyProperties:completionHandler:", class = "?" },
+    { name = "_GetInternalCFHTTPCookie", class = "?" },
+    { name = "_initWithCFCachedURLResponse:", class = "?" },
+    { name = "_initWithCFHTTPCookieStorage:", class = "?" },
+    { name = "_initWithCFURLRequest:", class = "?" },
+    { name = "_initWithRequest:delegate:usesCache:maxContentLength:startImmediately:connectionProperties:", class = "?" },
+    { name = "_privacyProxyFailClosedForUnreachableNonMainHosts", class = "?" },
+    { name = "_propertyForKey:", class = "?" },
+    { name = "_protocolClassForRequest:skipAppSSO:", class = "?" },
+    { name = "_schemeWasUpgradedDueToDynamicHSTS", class = "?" },
+    { name = "_setCookies:forURL:mainDocumentURL:policyProperties:", class = "?" },
+    { name = "_setMIMEType:", class = "?" },
+    { name = "_setPrivacyProxyFailClosedForUnreachableNonMainHosts:", class = "?" },
+    { name = "_setProperty:forKey:", class = "?" },
+    { name = "_setUseEnhancedPrivacyMode:", class = "?" },
+    { name = "_storagePartition", class = "?" },
+    { name = "_useEnhancedPrivacyMode", class = "?" },
+    { name = "contentDispositionEncodingFallbackArray", class = "?" },
+    { name = "extensionsForMIMEType:", class = "?" },
+    { name = "MIMETypeForExtension:", class = "?" },
+    { name = "preferredExtensionForMIMEType:", class = "?" },
+    { name = "setContentDispositionEncodingFallbackArray:", class = "?" },
+    { name = "setDefersCallbacks:", class = "?" },
+    { name = "sharedMappings", class = "?" },
+]
+symbols = [
+    "_CFCachedURLResponseGetMemMappedData",
+    "_CFCachedURLResponseSetBecameFileBackedCallBackBlock",
+    "_CFHostIsDomainTopLevel",
+    "_CFHTTPCookieStorageGetDefault",
+    "_CFNetworkHTTPConnectionCacheGetLimit",
+    "_CFNetworkHTTPConnectionCacheSetLimit",
+    "_CFURLRequestSetProtocolProperty",
+    "_CFURLRequestSetStorageSession",
+    "_CFURLResponseGetSSLCertificateContext",
+    "_CFURLStorageSessionCopyCache",
+    "_CFURLStorageSessionCopyCookieStorage",
+    "_CFURLStorageSessionCreate",
+    "_CFURLStorageSessionDisableCache",
+    "CFHTTPCookieStorageDeleteAllCookies",
+    "CFHTTPCookieStorageDeleteCookie",
+    "CFHTTPCookieStorageGetCookieAcceptPolicy",
+    "CFHTTPCookieStorageSetCookieAcceptPolicy",
+    "CFReadStreamCreate",
+    "CFReadStreamSignalEvent",
+    "CFURLCacheCopyResponseForRequest",
+    "CFURLCacheCopySharedURLCache",
+    "CFURLCacheMemoryCapacity",
+    "CFURLCacheSetDiskCapacity",
+    "CFURLCacheSetMemoryCapacity",
+    "CFURLRequestCreateMutableCopy",
+    "CFURLRequestGetRequestPriority",
+    "CFURLRequestSetHTTPRequestBody",
+    "CFURLRequestSetHTTPRequestBodyStream",
+    "CFURLRequestSetRequestPriority",
+    "CFURLRequestSetShouldPipelineHTTP",
+    "CFURLRequestSetShouldStartSynchronously",
+    "CFURLResponseCopySuggestedFilename",
+    "CFURLResponseGetHTTPResponse",
+    "CFURLResponseGetMIMEType",
+    "CFURLResponseGetURL",
+    "CFURLResponseSetMIMEType",
+    "NSURLAuthenticationMethodOAuth",
+]
+
+# Network SPI used by WebKit's network stack implementation. Other browser engines
+# can, and often do, provide their own network stack implementation, and would
+# not need this SPI.
+[[not-web-essential]]
+request = "rdar://193957895"
+symbols = [
+    "nw_array_get_count",
+    "nw_array_get_object_at_index",
+    "nw_context_create",
+    "nw_context_set_privacy_level",
+    "nw_endpoint_get_known_tracker_name",
+    "nw_parameters_set_context",
+    "nw_resolver_cancel",
+    "nw_resolver_set_update_handler",
+]

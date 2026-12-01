@@ -1,3 +1,26 @@
 # SPI used by WebKit on iOS.
 # More info: https://github.com/WebKit/WebKit/wiki/Using-SPI-on-Apple-platforms
 
+# CFNetwork SPI used by WebKit's network stack implementation. Other browser engines
+# can, and often do, provide their own network stack implementation, and would
+# not need this SPI.
+[[not-web-essential]]
+request = "rdar://193957895"
+classes = [
+    "NSURLDownload",
+    "NSURLFileTypeMappings",
+]
+selectors = [
+    { name = "_CFURLCache", class = "?" },
+    { name = "_downloadWithLoadingConnection:request:response:delegate:proxy:", class = "?" },
+    { name = "_downloadWithRequest:delegate:directory:", class = "?" },
+    { name = "sharedMappings", class = "?" },
+]
+symbols = [
+    "_CFHTTPMessageSetResponseURL",
+    "_CFNetworkIsKnownHSTSHostWithSession",
+    "_CFURLCacheCopyCacheDirectory",
+    "_CFURLStorageSessionCopyCookieStorage",
+    "CFHTTPCookieStorageSetCookieAcceptPolicy",
+    "CFURLCacheSetMemoryCapacity",
+]
