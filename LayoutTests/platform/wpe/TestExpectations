@@ -527,9 +527,14 @@ webkit.org/b/330948 [ Debug ] editing/execCommand/delete-non-editable-range-cras
 webkit.org/b/323007 [ Debug ] media/video-seek-with-negative-playback.html [ Pass Timeout Failure ]
 [ Debug ] media/media-source/media-source-vttsimple.html [ Pass Failure ]
 [ Debug ] imported/w3c/web-platform-tests/css/css-contain/content-visibility/content-visibility-anchor-positioning-003.html [ Pass Failure ]
+webkit.org/b/333790 [ Debug ] imported/w3c/web-platform-tests/css/css-contain/content-visibility/content-visibility-anchor-positioning-004.html [ Failure Pass ]
+webkit.org/b/333790 [ Debug ] imported/w3c/web-platform-tests/css/css-contain/content-visibility/content-visibility-anchor-positioning-005.html [ Failure Pass ]
 webkit.org/b/330315 http/wpt/webrtc/video-rtpTimestamp-transform.html [ Pass Failure Crash ]
 webkit.org/b/312138 [ Release ] http/wpt/mediasession/setCaptureState.html [ Pass Failure ]
 webkit.org/b/309377 [ arm64 ] imported/w3c/web-platform-tests/html/canvas/element/manual/imagebitmap/canvas-createImageBitmap-video-resize.html [ Failure Pass ]
+
+webkit.org/b/333791 [ arm64 ] webgl/1.0.x/conformance/reading/read-pixels-test.html [ Pass Timeout ]
+webkit.org/b/333791 [ arm64 ] webgl/2.0.y/conformance/reading/read-pixels-test.html [ Pass Timeout ]
 
 webkit.org/b/119253 fast/workers/dedicated-worker-lifecycle.html [ Pass ]
 
