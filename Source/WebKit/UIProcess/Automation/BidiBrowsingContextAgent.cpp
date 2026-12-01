@@ -39,8 +39,8 @@
 #include "WebDriverBidiProtocolObjects.h"
 #include "WebFrameProxy.h"
 #include "WebPageProxy.h"
-#include "WebProcessPool.h"
 #include <JavaScriptCore/MathCommon.h>
+#include <algorithm>
 #include <limits>
 #include <wtf/Borrow.h>
 #include <wtf/JSONValues.h>
@@ -452,25 +452,20 @@ void BidiBrowsingContextAgent::getTree(const BrowsingContext& optionalRoot, std:
         return;
     }
 
-    Vector<Ref<WebPageProxy>> pagesToProcess;
-
-    RefPtr processPool = session->processPool();
-    for (Ref process : borrow(processPool->processes()).get()) {
-        for (Ref page : process->mainPages()) {
-            if (!page->isControlledByAutomation())
-                continue;
-
-            if (!optionalRoot.isEmpty()) {
-                if (session->handleForWebPageProxy(page) == optionalRoot) {
-                    pagesToProcess.append(page);
-                    break;
-                }
-            } else
-                pagesToProcess.append(page);
-        }
+    auto pagesToProcess = session->pagesControlledByAutomation();
+    if (optionalRoot.isEmpty()) {
+        // List them in the order of HTML's top-level traversable set, which is creation order. The process walk
+        // isn't: a page moves to a newer process when it navigates cross-site, and a process lists its pages in
+        // hash order. Page identifiers are generated in creation order and stay with the page.
+        std::ranges::sort(pagesToProcess, { }, [](auto& page) {
+            return page->identifier();
+        });
+    } else {
+        pagesToProcess.removeAllMatching([&](auto& page) {
+            return session->handleForWebPageProxy(page) != optionalRoot;
+        });
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(pagesToProcess.isEmpty(), FrameNotFound);
     }
-
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!optionalRoot.isEmpty() && pagesToProcess.isEmpty(), FrameNotFound);
 
     if (pagesToProcess.isEmpty()) {
         callback({ { JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>::create() } });
