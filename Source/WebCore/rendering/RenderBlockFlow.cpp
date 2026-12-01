@@ -1079,11 +1079,8 @@ void RenderBlockFlow::layoutBlockChildren(RelayoutChildren relayoutChildren, Lay
     auto resetBlockStartMarginTrimming = WTF::makeScopeExit([&] {
         layoutState->setMarginTrimBlockStart(marginTrimBlockStartFromContainingBlock);
     });
-    // The block keeps one PlacedFloats list for its children's float positions and offsets.
-    if (m_floatingObjects) {
+    if (m_floatingObjects)
         m_floatingObjects->clearFloatingContext();
-        m_floatingObjects->placedFloats();
-    }
 
 
     // Fieldsets need to find their legend and position it inside the border of the object.
@@ -3202,13 +3199,7 @@ std::pair<std::optional<LayoutUnit>, std::optional<LayoutUnit>> RenderBlockFlow:
 {
     auto candidateTop = Layout::AxisPosition<Layout::FormattingContextRoot> { logicalTop };
     auto candidateBottom = candidateTop + logicalHeight;
-    auto constraints = [&] {
-        if (m_floatingObjects->keptPlacedFloats())
-            return m_floatingObjects->floatingContext().constraints(candidateTop, candidateBottom, Layout::FloatingContext::MayBeAboveLastFloat::Yes);
-        // Outside of the block's child layout (e.g. when a child is laid out as a layout root), build a list just for this call.
-        auto placedFloats = m_floatingObjects->makePlacedFloats();
-        return Layout::FloatingContext { layoutBox(), *placedFloats, { }, logicalWidth() }.constraints(candidateTop, candidateBottom, Layout::FloatingContext::MayBeAboveLastFloat::Yes);
-    }();
+    auto constraints = m_floatingObjects->floatingContext().constraints(candidateTop, candidateBottom, Layout::FloatingContext::MayBeAboveLastFloat::Yes);
 
     // FloatingContext positions are relative to the inline start edge.
     auto isLeftToRight = writingMode().isLogicalLeftInlineStart();
@@ -3227,15 +3218,8 @@ LayoutUnit RenderBlockFlow::nextFloatLogicalBottomBelowForBlock(LayoutUnit logic
     if (!m_floatingObjects)
         return logicalHeight;
 
-    auto temporaryPlacedFloats = std::unique_ptr<Layout::PlacedFloats> { };
-    auto* placedFloats = m_floatingObjects->keptPlacedFloats();
-    if (!placedFloats) {
-        // Outside of the block's child layout (e.g. when a child is laid out as a layout root), build a list just for this call.
-        temporaryPlacedFloats = m_floatingObjects->makePlacedFloats();
-        placedFloats = temporaryPlacedFloats.get();
-    }
     auto nextFloatBottom = std::optional<LayoutUnit> { };
-    for (auto& floatItem : placedFloats->list()) {
+    for (auto& floatItem : m_floatingObjects->placedFloats().list()) {
         if (!floatItem.marginBoxSize().height())
             continue;
         auto floatBottom = floatItem.marginBoxBottom().value();
@@ -3380,8 +3364,9 @@ void RenderBlockFlow::markAllDescendantsWithFloatsForLayout(RenderBox* floatToRe
     if (floatToRemove) {
         if (isSkippedContentRootOrSkippedContent(*this)) {
             clearNeedsLayout(HadSkippedLayout::Yes);
-            // The float set of skipped content may refer to destroyed floats, so it is not searched for this one, and the placed
-            // float list goes as a whole, as when it is built from the set, it leaves out destroyed floats (see FloatingObjects::makePlacedFloats()).
+            // The float set of skipped content may refer to destroyed floats, so it is not searched for this one. The placed float list goes as a whole
+            // instead, which the next layout of the content starts over anyway (see rebuildFloatingObjectSetFromIntrudingFloats()), but the set stays,
+            // as RenderTreeBuilder::removeFloatingObjects() may be going through it.
             if (m_floatingObjects)
                 m_floatingObjects->clearPlacedFloats();
         } else

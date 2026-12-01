@@ -151,12 +151,11 @@ public:
     bool hasRightObjects() const { return m_rightObjectsCount > 0; }
     const FloatingObjectSet& set() const LIFETIME_BOUND { return m_set; }
     Layout::PlacedFloats& placedFloats() LIFETIME_BOUND;
-    const Layout::PlacedFloats* keptPlacedFloats() const LIFETIME_BOUND { return m_placedFloats.get(); }
-    std::unique_ptr<Layout::PlacedFloats> makePlacedFloats() const;
-    // Built on placedFloats() and dropped with it, so that FloatingContext::constraints() continues from its last position during the child layout.
+    const Layout::PlacedFloats& placedFloats() const LIFETIME_BOUND;
+    // Built on placedFloats(), so that FloatingContext::constraints() continues from its last position during the child layout.
     const Layout::FloatingContext& floatingContext() LIFETIME_BOUND;
     // A float leaving the tree is taken out of the list, except when the whole render tree is destroyed (see PlacedFloats::Item),
-    // or in skipped content, which drops the whole list instead (see RenderBlockFlow::markAllDescendantsWithFloatsForLayout()).
+    // or in skipped content, which empties the whole list instead (see RenderBlockFlow::markAllDescendantsWithFloatsForLayout()).
     void clearPlacedFloats();
     // The FloatingContext takes the block's width, which may change with the next layout.
     void clearFloatingContext();
@@ -173,7 +172,7 @@ private:
     NODELETE void decreaseObjectsCount(FloatingObjectType);
 
     FloatingObjectSet m_set;
-    std::unique_ptr<Layout::PlacedFloats> m_placedFloats;
+    const std::unique_ptr<Layout::PlacedFloats> m_placedFloats;
     std::unique_ptr<Layout::FloatingContext> m_floatingContext;
     unsigned m_leftObjectsCount { 0 };
     unsigned m_rightObjectsCount { 0 };

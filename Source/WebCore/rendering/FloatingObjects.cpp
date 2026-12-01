@@ -144,7 +144,8 @@ static Layout::PlacedFloats::Item placedFloatItem(const RenderBlockFlow& block, 
 }
 
 FloatingObjects::FloatingObjects(const RenderBlockFlow& renderer)
-    : m_horizontalWritingMode(renderer.isHorizontalWritingMode())
+    : m_placedFloats(makeUnique<Layout::PlacedFloats>(renderer.layoutBox()))
+    , m_horizontalWritingMode(renderer.isHorizontalWritingMode())
     , m_renderer(renderer)
 {
 }
@@ -155,7 +156,7 @@ void FloatingObjects::clear()
 {
     m_set.clear();
     m_floatingContext = nullptr;
-    m_placedFloats = nullptr;
+    m_placedFloats->clear();
     m_leftObjectsCount = 0;
     m_rightObjectsCount = 0;
 }
@@ -190,20 +191,16 @@ void FloatingObjects::decreaseObjectsCount(FloatingObject::Type type)
 
 void FloatingObjects::addPlacedObject(FloatingObject* floatingObject)
 {
-    if (m_placedFloats && floatingObject->renderer()) {
-        m_placedFloats->add(placedFloatItem(renderer(), *floatingObject));
-        // FloatingContext::constraints() skips the floats it found ending above its last position, and a float inserted among them would be skipped too.
-        if (m_floatingContext && &m_placedFloats->list().last().layoutBox() != &floatingObject->renderer()->layoutBox())
-            m_floatingContext = nullptr;
-    }
+    m_placedFloats->add(placedFloatItem(renderer(), *floatingObject));
+    // FloatingContext::constraints() skips the floats it found ending above its last position, and a float inserted among them would be skipped too.
+    if (m_floatingContext && &m_placedFloats->list().last().layoutBox() != &floatingObject->renderer()->layoutBox())
+        m_floatingContext = nullptr;
 }
 
 void FloatingObjects::removePlacedObject(FloatingObject* floatingObject)
 {
-    if (m_placedFloats && floatingObject->renderer()) {
-        m_placedFloats->remove(floatingObject->renderer()->layoutBox());
-        m_floatingContext = nullptr;
-    }
+    m_placedFloats->remove(floatingObject->renderer()->layoutBox());
+    m_floatingContext = nullptr;
 }
 
 void FloatingObjects::place(RenderBox& floatBox, const LayoutRect& frameRect, LayoutSize marginOffset)
@@ -235,20 +232,13 @@ void FloatingObjects::remove(FloatingObject* floatingObject)
     m_set.remove(floatingObject);
 }
 
-std::unique_ptr<Layout::PlacedFloats> FloatingObjects::makePlacedFloats() const
-{
-    auto placedFloats = makeUnique<Layout::PlacedFloats>(renderer().layoutBox());
-    for (auto& floatingObject : m_set) {
-        if (floatingObject->renderer())
-            placedFloats->add(placedFloatItem(renderer(), *floatingObject));
-    }
-    return placedFloats;
-}
-
 Layout::PlacedFloats& FloatingObjects::placedFloats()
 {
-    if (!m_placedFloats)
-        m_placedFloats = makePlacedFloats();
+    return *m_placedFloats;
+}
+
+const Layout::PlacedFloats& FloatingObjects::placedFloats() const
+{
     return *m_placedFloats;
 }
 
@@ -267,7 +257,7 @@ void FloatingObjects::clearFloatingContext()
 void FloatingObjects::clearPlacedFloats()
 {
     m_floatingContext = nullptr;
-    m_placedFloats = nullptr;
+    m_placedFloats->clear();
 }
 
 OffsetForPositioningFloat FloatingObjects::offsetForPositioningFloat(FloatingObject::Type type, LayoutUnit fixedOffset, LayoutUnit logicalTop)
