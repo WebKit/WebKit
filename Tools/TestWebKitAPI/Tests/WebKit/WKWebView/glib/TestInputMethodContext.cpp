@@ -3024,6 +3024,318 @@ static void testWebKitInputMethodContextTypeChange(InputMethodTest* test, gconst
     test->unfocusEditableAndWaitUntilInputMethodDisabled();
 }
 
+// Transcript replay: a recorded sequence of input method calls is played back against a field, as fast as an input
+// method sends them, and the text the field ends with is checked. Each transcript runs in a textarea, an input and a
+// contenteditable, and once more with a keydown handler slow enough that the key event queue fills up.
+//
+// One call per line, arguments parsed like a shell command line, so text can be quoted ("hello ").
+//   commit TEXT                committed
+//   preedit TEXT [CURSOR]      preedit-started (if none is showing) and preedit-changed; CURSOR in code points,
+//                              at the end by default
+//   preedit-end                preedit-changed with no preedit, then preedit-finished
+//   delete OFFSET COUNT        delete-surrounding, in WebKit's units (UTF-16 code units)
+//   key NAME                   a key press and release that goes through the input method: a single ASCII
+//                              character, BackSpace, Return, space, Left or Right
+//   click X Y                  a click at a point of the view (the field is at the top left, 300x60)
+//   wait MS                    let the main loop run, as an input method that waits for an answer would
+//   script JS                  run in the page after it loads, for example to make it rewrite the field
+//   fields NAME...             the fields to run in (textarea, input, contenteditable); all of them by default
+//   expect TEXT                the text the field ends with
+//   expect-composition EVENTS  the compositionstart and compositionend events the field got, with their data, for
+//                              example "start: end:日本"; "" for none. compositionupdate is left out
+//
+// Android InputConnection calls map onto these: commitText → commit; setComposingText → preedit;
+// finishComposingText → commit of the composing text, then preedit-end; deleteSurroundingText(before, after) →
+// delete -before before+after; sendKeyEvent → key.
+struct InputMethodTranscript {
+    const char* name;
+    const char* steps;
+};
+
+static const InputMethodTranscript inputMethodTranscripts[] = {
+    // Vietnamese Telex, as IBus Unikey types it without a preedit: a key that changes the previous letter deletes it
+    // and commits the new one. "viet" with "ee" → "ê" and "j" → dot below.
+    { "telex-without-preedit", R"T(
+        commit v
+        commit i
+        commit e
+        delete -1 1
+        commit ê
+        delete -1 1
+        commit ệ
+        commit t
+        expect việt
+        expect-composition ""
+    )T" },
+    // A longer Telex phrase, "Tiếng Việt", with the same pattern.
+    { "telex-without-preedit-phrase", R"T(
+        commit T
+        commit i
+        commit e
+        delete -1 1
+        commit ê
+        delete -1 1
+        commit ế
+        commit n
+        commit g
+        commit " "
+        commit V
+        commit i
+        commit e
+        delete -1 1
+        commit ê
+        delete -1 1
+        commit ệ
+        commit t
+        expect "Tiếng Việt"
+        expect-composition ""
+    )T" },
+    // Telex as preedit-based engines type it: the word is a preedit until it is committed.
+    { "telex-with-preedit", R"T(
+        preedit v
+        preedit vi
+        preedit vie
+        preedit viê
+        preedit việ
+        preedit việt
+        commit việt
+        preedit-end
+        commit " "
+        expect "việt "
+        expect-composition "start: end:việt"
+    )T" },
+    // Japanese with Mozc: kana, then conversion, then commit.
+    { "mozc-convert-and-commit", R"T(
+        preedit に
+        preedit にほ
+        preedit にほん
+        preedit 日本 0
+        commit 日本
+        preedit-end
+        expect 日本
+        expect-composition "start: end:日本"
+    )T" },
+    // A click ends the composition, and its text stays. The click is past the end of the text, and inside the view on
+    // both ports (the GTK test view is narrower than the field).
+    { "preedit-ended-by-click", R"T(
+        commit a
+        preedit ni
+        click 150 50
+        expect ani
+        expect-composition "start: end:ni"
+    )T" },
+    // Android LatinIME autocorrection: the word is composed, then replaced by the correction and a space.
+    { "latinime-autocorrect", R"T(
+        preedit h
+        preedit he
+        preedit hel
+        preedit helo
+        commit "hello "
+        preedit-end
+        expect "hello "
+        expect-composition "start: end:hello "
+    )T" },
+    // A correction made after the word was committed: delete the word and the space, commit the corrected word.
+    { "correction-after-commit", R"T(
+        commit helo
+        commit " "
+        delete -5 5
+        commit "hello "
+        expect "hello "
+        expect-composition ""
+    )T" },
+    // Deleting an emoji outside the BMP takes two UTF-16 code units.
+    { "delete-emoji", R"T(
+        commit a😀
+        delete -2 2
+        commit b
+        expect ab
+        expect-composition ""
+    )T" },
+    // Keys the input method lets through are applied in order with its commits.
+    { "keys-and-commits", R"T(
+        key a
+        commit b
+        key BackSpace
+        commit c
+        expect ac
+        expect-composition ""
+    )T" },
+    // A page that rewrites the field on every input, as an input mask does.
+    { "page-rewrites-field", R"T(
+        fields input textarea
+        script "editable.addEventListener('input', () => { editable.value = editable.value.toUpperCase(); })"
+        commit a
+        commit b
+        delete -1 1
+        commit c
+        expect AC
+        expect-composition ""
+    )T" },
+};
+
+static unsigned transcriptKeyval(const char* name)
+{
+    if (!g_strcmp0(name, "BackSpace"))
+        return KEY(BackSpace);
+    if (!g_strcmp0(name, "Return"))
+        return KEY(Return);
+    if (!g_strcmp0(name, "space"))
+        return KEY(space);
+    if (!g_strcmp0(name, "Left"))
+        return KEY(Left);
+    if (!g_strcmp0(name, "Right"))
+        return KEY(Right);
+    auto nameSpan = unsafeSpan(name);
+    g_assert_cmpuint(nameSpan.size(), ==, 1);
+    g_assert_true(g_ascii_isprint(nameSpan[0]));
+    // Printable ASCII keysyms are the characters themselves.
+    return nameSpan[0];
+}
+
+static GUniquePtr<char> transcriptFieldText(InputMethodTest* test, const char* field)
+{
+    const char* script = !g_strcmp0(field, "contenteditable")
+        ? "editable.textContent.replace(/\\u00a0/g, ' ')" : "editable.value";
+    return GUniquePtr<char>(WebViewTest::javascriptResultToCString(test->runJavaScriptAndWaitUntilFinished(script, nullptr)));
+}
+
+static void replayInputMethodTranscript(InputMethodTest* test, const InputMethodTranscript& transcript, const char* field, unsigned slowKeyDownMilliseconds)
+{
+    GUniquePtr<char> element;
+    if (!g_strcmp0(field, "contenteditable"))
+        element.reset(g_strdup("<div id='editable' contenteditable spellcheck='false'></div>"));
+    else
+        element.reset(g_strdup_printf("<%s id='editable' spellcheck='false'>%s", field, !g_strcmp0(field, "textarea") ? "</textarea>" : ""));
+    GUniquePtr<char> html(g_strdup_printf("<style>#editable{position:absolute;left:0;top:0;width:300px;height:60px;margin:0;padding:0;border:0;font:16px monospace}</style>%s"
+        "<script>var editable = document.getElementById('editable'); var log = [];"
+        "editable.addEventListener('keydown', () => { for (let end = performance.now() + %u; performance.now() < end;) { } });"
+        "for (let type of ['beforeinput', 'input']) editable.addEventListener(type, event => log.push(event.type + ':' + event.inputType + ':' + (event.data ?? '')));"
+        "var compositionLog = [];"
+        "for (let type of ['compositionstart', 'compositionend']) editable.addEventListener(type, event => { log.push(event.type + ':' + event.data); compositionLog.push(event.type.substring(11) + ':' + event.data); });"
+        "</script>", element.get(), slowKeyDownMilliseconds));
+    test->loadHtml(html.get(), nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+
+    GUniquePtr<char> expected;
+    GUniquePtr<char> expectedComposition;
+    GUniquePtr<char*> lines(g_strsplit(transcript.steps, "\n", -1));
+    for (unsigned i = 0; lines.get()[i]; ++i) {
+        GUniquePtr<char> line(g_strstrip(g_strdup(lines.get()[i])));
+        if (!*line || line.get()[0] == '#')
+            continue;
+        int argc;
+        char** argvPointer;
+        GUniqueOutPtr<GError> error;
+        g_assert_true(g_shell_parse_argv(line.get(), &argc, &argvPointer, &error.outPtr()));
+        GUniquePtr<char*> argv(argvPointer);
+        const char* command = argv.get()[0];
+        if (!g_strcmp0(command, "fields")) {
+        } else if (!g_strcmp0(command, "expect")) {
+            expected.reset(g_strdup(argv.get()[1]));
+        } else if (!g_strcmp0(command, "expect-composition")) {
+            expectedComposition.reset(g_strdup(argc > 1 ? argv.get()[1] : ""));
+        } else if (!g_strcmp0(command, "script")) {
+            test->runJavaScriptAndWaitUntilFinished(argv.get()[1], nullptr);
+        } else if (!g_strcmp0(command, "commit")) {
+            g_signal_emit_by_name(test->m_context.get(), "committed", argv.get()[1], nullptr);
+        } else if (!g_strcmp0(command, "preedit")) {
+            bool started = !test->m_context->preedit;
+            if (started)
+                test->m_context->preedit = g_string_new(argv.get()[1]);
+            else
+                g_string_assign(test->m_context->preedit, argv.get()[1]);
+            test->setPreeditCursorOffset(argc > 2 ? atoi(argv.get()[2]) : -1);
+            if (started)
+                g_signal_emit_by_name(test->m_context.get(), "preedit-started", nullptr);
+            g_signal_emit_by_name(test->m_context.get(), "preedit-changed", nullptr);
+        } else if (!g_strcmp0(command, "preedit-end")) {
+            if (test->m_context->preedit) {
+                g_string_free(test->m_context->preedit, TRUE);
+                test->m_context->preedit = nullptr;
+            }
+            test->setPreeditCursorOffset(-1);
+            g_signal_emit_by_name(test->m_context.get(), "preedit-changed", nullptr);
+            g_signal_emit_by_name(test->m_context.get(), "preedit-finished", nullptr);
+        } else if (!g_strcmp0(command, "delete")) {
+            test->deleteSurrounding(atoi(argv.get()[1]), atoi(argv.get()[2]));
+        } else if (!g_strcmp0(command, "key")) {
+            test->keyStroke(transcriptKeyval(argv.get()[1]));
+        } else if (!g_strcmp0(command, "click")) {
+            test->clickMouseButton(atoi(argv.get()[1]), atoi(argv.get()[2]));
+        } else if (!g_strcmp0(command, "wait")) {
+            test->runMainLoopWithTimeout(atoi(argv.get()[1]));
+        } else
+            g_error("Unknown transcript command '%s' in %s", command, transcript.name);
+    }
+    g_assert_nonnull(expected.get());
+
+    // Wait for the field to reach the expected text, then check that it stays there.
+    auto text = transcriptFieldText(test, field);
+    for (unsigned i = 0; i < 100 && g_strcmp0(text.get(), expected.get()); ++i) {
+        test->runMainLoopWithTimeout(20);
+        text = transcriptFieldText(test, field);
+    }
+    test->runMainLoopWithTimeout(200);
+    text = transcriptFieldText(test, field);
+    if (g_strcmp0(text.get(), expected.get())) {
+        GUniquePtr<char> log(WebViewTest::javascriptResultToCString(test->runJavaScriptAndWaitUntilFinished("log.join(' | ')", nullptr)));
+        g_message("Transcript %s in %s, keydown taking %u ms: got \"%s\", expected \"%s\". Events: %s",
+            transcript.name, field, slowKeyDownMilliseconds, text.get(), expected.get(), log.get());
+    }
+    g_assert_cmpstr(text.get(), ==, expected.get());
+
+    GUniquePtr<char> composition(WebViewTest::javascriptResultToCString(test->runJavaScriptAndWaitUntilFinished("compositionLog.join(' ')", nullptr)));
+    if (expectedComposition) {
+        if (g_strcmp0(composition.get(), expectedComposition.get()))
+            g_message("Transcript %s in %s, keydown taking %u ms: composition events \"%s\", expected \"%s\"",
+                transcript.name, field, slowKeyDownMilliseconds, composition.get(), expectedComposition.get());
+        g_assert_cmpstr(composition.get(), ==, expectedComposition.get());
+    }
+
+    if (test->m_context->preedit) {
+        g_string_free(test->m_context->preedit, TRUE);
+        test->m_context->preedit = nullptr;
+    }
+    test->setPreeditCursorOffset(-1);
+    // A click can already have reset the input method context (GTK does on a button press).
+    if (test->m_context->enabled)
+        test->unfocusEditableAndWaitUntilInputMethodDisabled();
+    else
+        test->runJavaScriptAndWaitUntilFinished("editable.blur()", nullptr);
+}
+
+static bool transcriptRunsInField(const InputMethodTranscript& transcript, const char* field)
+{
+    GUniquePtr<char*> lines(g_strsplit(transcript.steps, "\n", -1));
+    for (unsigned i = 0; lines.get()[i]; ++i) {
+        GUniquePtr<char> line(g_strstrip(g_strdup(lines.get()[i])));
+        GUniquePtr<char*> words(g_strsplit(line.get(), " ", -1));
+        if (g_strcmp0(words.get()[0], "fields"))
+            continue;
+        for (unsigned j = 1; words.get()[j]; ++j) {
+            if (!g_strcmp0(words.get()[j], field))
+                return true;
+        }
+        return false;
+    }
+    return true;
+}
+
+// One test per transcript and field, so that each stays within the time a test is given.
+struct InputMethodTranscriptRun {
+    const InputMethodTranscript& transcript;
+    const char* field;
+};
+
+static void testWebKitInputMethodContextTranscript(InputMethodTest* test, gconstpointer data)
+{
+    const auto& run = *static_cast<const InputMethodTranscriptRun*>(data);
+    for (unsigned slowKeyDownMilliseconds : { 0, 30 })
+        replayInputMethodTranscript(test, run.transcript, run.field, slowKeyDownMilliseconds);
+}
+
 void beforeAll()
 {
     kServer = new WebKitTestServer();
@@ -3053,6 +3365,16 @@ void beforeAll()
     InputMethodTest::add("WebKitInputMethodContext", "delete-surrounding-during-composition", testWebKitInputMethodContextDeleteSurroundingDuringComposition);
     InputMethodTest::add("WebKitInputMethodContext", "delete-surrounding-after-queued-commits", testWebKitInputMethodContextDeleteSurroundingAfterQueuedCommits);
     InputMethodTest::add("WebKitInputMethodContext", "cancel-keeps-queued-commits", testWebKitInputMethodContextCancelKeepsQueuedCommits);
+    for (const auto& transcript : inputMethodTranscripts) {
+        for (const char* field : { "textarea", "input", "contenteditable" }) {
+            if (!transcriptRunsInField(transcript, field))
+                continue;
+            GUniquePtr<char> testPath(g_strdup_printf("/webkit/WebKitInputMethodContextTranscript/%s/%s", transcript.name, field));
+            // Lives as long as the test program.
+            auto* run = new InputMethodTranscriptRun { transcript, field };
+            g_test_add(testPath.get(), InputMethodTest, run, InputMethodTest::setUp, testWebKitInputMethodContextTranscript, InputMethodTest::tearDown);
+        }
+    }
     InputMethodTest::add("WebKitInputMethodContext", "preedit-over-selection", testWebKitInputMethodContextPreeditOverSelection);
     InputMethodTest::add("WebKitInputMethodContext", "commit-without-preedit", testWebKitInputMethodContextCommitWithoutPreedit);
 #if ENABLE(WPE_PLATFORM)
