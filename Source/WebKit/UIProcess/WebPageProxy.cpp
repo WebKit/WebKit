@@ -2201,6 +2201,9 @@ void WebPageProxy::close()
     internals().keyEventQueue.clear();
     m_pendingCrossProcessFocusSearchCount = 0;
     m_isDeferringKeyEventsForCrossProcessFocusSearch = false;
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    internals().queuedInputMethodEdits.clear();
+#endif
     flushPendingKeyEventCallbacks();
 #if ENABLE(TOUCH_EVENTS) && !ENABLE(IOS_TOUCH_EVENTS)
     if (m_wheelEventCoalescer)
@@ -16817,6 +16820,10 @@ void WebPageProxy::keyEventHandlingCompleted(bool handled)
             Ref nextEvent = internals().keyEventQueue.first();
             LOG(KeyHandling, " UI process: sent keyEvent from keyEventHandlingCompleted");
             sendKeyEvent(WTF::move(nextEvent));
+#if PLATFORM(GTK) || PLATFORM(WPE)
+            // The input method edits that waited for this key event follow it.
+            queuedKeyEventWasSent();
+#endif
         }
     }
 
@@ -17173,6 +17180,10 @@ void WebPageProxy::crossProcessFocusSearchDidFinish(WebFrameProxy* frameToFocus)
 
     Ref nextEvent = internals().keyEventQueue.first();
     sendKeyEvent(WTF::move(nextEvent));
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    // The input method edits that waited for this key event follow it.
+    queuedKeyEventWasSent();
+#endif
 }
 
 void WebPageProxy::focusedFrameChanged(IPC::Connection& connection, std::optional<FrameIdentifier>&& frameID)
@@ -17875,6 +17886,9 @@ void WebPageProxy::resetStateAfterProcessExited(ProcessTerminationReason termina
     internals().keyEventQueue.clear();
     m_pendingCrossProcessFocusSearchCount = 0;
     m_isDeferringKeyEventsForCrossProcessFocusSearch = false;
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    internals().queuedInputMethodEdits.clear();
+#endif
     flushPendingKeyEventCallbacks();
     if (m_wheelEventCoalescer)
         m_wheelEventCoalescer->clear();
@@ -20185,15 +20199,11 @@ void WebPageProxy::cancelComposition(const String& compositionString)
     if (!hasRunningProcess())
         return;
 
-    // Remove any pending composition key event.
-    if (internals().keyEventQueue.size() > 1) {
-        auto event = internals().keyEventQueue.takeFirst();
-        internals().keyEventQueue.removeAllMatching([](const auto& event) {
-            return event->handledByInputMethod();
-        });
-        internals().keyEventQueue.prepend(WTF::move(event));
-    }
-    send(Messages::WebPage::CancelComposition(compositionString));
+    // The end of the composition goes after the commits and preedit updates queued before it, so none of them is lost
+    // and the page sees the composition start before it ends.
+    sendOrQueueInputMethodEdit([compositionString](WebPageProxy& page) {
+        page.sendToFocusedOrMainFrameProcess(Messages::WebPage::CancelComposition(compositionString));
+    });
 }
 
 void WebPageProxy::deleteSurrounding(int64_t offset, unsigned characterCount)
@@ -20201,7 +20211,41 @@ void WebPageProxy::deleteSurrounding(int64_t offset, unsigned characterCount)
     if (!hasRunningProcess())
         return;
 
-    send(Messages::WebPage::DeleteSurrounding(offset, characterCount));
+    sendOrQueueInputMethodEdit([offset, characterCount](WebPageProxy& page) {
+        page.sendToFocusedOrMainFrameProcess(Messages::WebPage::DeleteSurrounding(offset, characterCount));
+    });
+}
+
+// Input method commits and preedit updates are key events. Other input method edits go to the same process as key
+// events, right after the key events queued before them are sent, so that the web process applies them all in the
+// order the input method made them. The first queued key event has already been sent, unless it is deferred for a
+// cross-process focus search.
+void WebPageProxy::sendOrQueueInputMethodEdit(Function<void(WebPageProxy&)>&& send)
+{
+    auto& queue = internals().keyEventQueue;
+    size_t unsentKeyEventsAhead = queue.size();
+    if (unsentKeyEventsAhead && !m_isDeferringKeyEventsForCrossProcessFocusSearch)
+        --unsentKeyEventsAhead;
+    if (!unsentKeyEventsAhead) {
+        ASSERT(internals().queuedInputMethodEdits.isEmpty());
+        send(*this);
+        return;
+    }
+    internals().queuedInputMethodEdits.append({ unsentKeyEventsAhead, WTF::move(send) });
+}
+
+void WebPageProxy::queuedKeyEventWasSent()
+{
+    for (auto& edit : internals().queuedInputMethodEdits) {
+        if (edit.unsentKeyEventsAhead)
+            --edit.unsentKeyEventsAhead;
+    }
+    auto& edits = internals().queuedInputMethodEdits;
+    while (!edits.isEmpty() && !edits.first().unsentKeyEventsAhead) {
+        auto edit = edits.takeFirst();
+        if (hasRunningProcess())
+            edit.send(*this);
+    }
 }
 
 #endif // PLATFORM(GTK) || PLATFORM(WPE)
