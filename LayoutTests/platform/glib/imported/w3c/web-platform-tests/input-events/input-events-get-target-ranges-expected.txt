@@ -1,0 +1,20 @@
+To manually run this test, please follow the steps below:
+1. Place caret at the end of 'hello world'.
+2. Press Ctrl-Backspace (Alt-Backspace on macOS) to delete word backwards.
+3. Place caret at the end of 'test2' => Press 'a' key.
+4. Select 'test2a' => Press 'b' key.
+5. Select 'b' => Bold text through context menu or Command-b on macOS.
+6. Place caret at the end of 'test3' => Press 'a' key => Press Backspace key.
+
+If a "PASS" result appears the test passes, otherwise it fails
+
+hello 
+
+b
+
+
+
+FAIL getTargetRanges() returns correct range and cleared after dispatch. assert_equals: getTargetRanges() should be empty after the event has finished dispatching. expected 0 but got 1
+FAIL Actions other than deletion should have current selection as target ranges. assert_equals: expected 1 but got 0
+PASS Textarea should have empty target range.
+
