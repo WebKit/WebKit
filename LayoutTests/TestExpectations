@@ -2729,9 +2729,30 @@ imported/w3c/web-platform-tests/tools [ Skip ]
 webkit.org/b/187003 imported/w3c/web-platform-tests/infrastructure/wpt-metadata/ [ Skip ]
 
 # WPT infrastructure tests failing.
-webkit.org/b/197011 imported/w3c/web-platform-tests/infrastructure/testdriver [ Skip ] # largely supported; some actions need interactive window
-imported/w3c/web-platform-tests/infrastructure/testdriver/key-source-pause.html [ Pass ] # does not need an interactive window
 webkit.org/b/187093 [ Debug ] imported/w3c/web-platform-tests/infrastructure/assumptions/html-elements.html [ Skip ]
+
+# WPT testdriver: WebDriver BiDi is not implemented in testdriver-vendor.js.
+imported/w3c/web-platform-tests/infrastructure/testdriver/bidi [ Skip ]
+
+# WPT testdriver: these time out.
+imported/w3c/web-platform-tests/infrastructure/testdriver/minimize_restore_popup.html [ Skip Timeout ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/textEditCommands.html [ Skip Timeout ]
+
+# WPT testdriver: touch, pen and multi-touch actions need WebKitTestRunner's runUIScript, which is unavailable in
+# DumpRenderTree and on other ports, and pen input is currently reported as mouse.
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPoints.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPointsReleaseFirstPoint.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPointsReleaseSecondPoint.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPointsSimultaneousMove.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPointsTwoTouchStarts.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPointsWithPause.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/penPointerEventProperties.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/penPointerEvents.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/touchPointerEventProperties.html [ Skip ]
+
+# WPT testdriver: possibly unstable (error JSON in the file_upload baseline; timing-dependent pause).
+imported/w3c/web-platform-tests/infrastructure/testdriver/file_upload.sub.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/pause.html [ Skip ]
 
 # application-xml.xml doesn't dispatch load event
 imported/w3c/web-platform-tests/scroll-to-text-fragment/non-html-documents.html [ Skip ]
