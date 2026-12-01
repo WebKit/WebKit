@@ -460,6 +460,49 @@ function test()
     });
 
     suite.addTestCase({
+        name: "ProcessSampleTimeline.CPU.ExportTargetKeyedProcess",
+        description: "A record that combines a process keyed by its target should export and import.",
+        async test() {
+            let instruments = [WI.Instrument.createForTimelineType(WI.TimelineRecord.Type.CPU)];
+            let recording = new WI.TimelineRecording("process-sample-timeline-target-key", "Test", instruments);
+            let timeline = recording.timelineForRecordType(WI.TimelineRecord.Type.CPU);
+
+            // A real target has cycles, which JSON.stringify cannot write.
+            let targetWithoutIdentifier = {identifier: "page-1", type: WI.TargetType.Page, processIdentifier: null};
+            targetWithoutIdentifier.self = targetWithoutIdentifier;
+            let leaders = [targetWithoutIdentifier, targetB];
+            for (let [target, record] of [[targetWithoutIdentifier, cpuSample(10, [mainThread(40)])], [targetB, cpuSample(10.2, [mainThread(10)])], [targetWithoutIdentifier, cpuSample(10.5, [mainThread(40)])]]) {
+                for (let aggregateRecord of timeline.addProcessRecord(target, record, leaders))
+                    recording.addRecord(aggregateRecord);
+            }
+            for (let aggregateRecord of timeline.flushProcessRecords(leaders))
+                recording.addRecord(aggregateRecord);
+
+            let exportJSON = null;
+            await expectNoAssertionFailures(() => {
+                exportJSON = JSON.parse(JSON.stringify(recording.exportData()));
+            });
+
+            InspectorTest.expectEqual(exportJSON.records.length, 2, "Should write the combined records.");
+            let combinedRecord = exportJSON.records[1];
+            InspectorTest.expectEqual(combinedRecord.timestamp, 10.5, "The second record should combine both processes.");
+            InspectorTest.expectEqual(round(combinedRecord.usage), 44, "Should combine the usage of both processes.");
+            let mainThreads = combinedRecord.threads.filter((thread) => thread.type === MainThread);
+            InspectorTest.expectEqual(mainThreads.length, 2, "Should write one main thread per process.");
+            InspectorTest.expectThat(mainThreads.every((thread) => typeof thread.processKey === "string"), "Should name the process of every thread with a string.");
+            InspectorTest.expectShallowEqual(mainThreads.map((thread) => thread.processKey).sort(), ["B", "page-1"], "Should name a process without an identifier by its target's identifier.");
+
+            let importedRecording = null;
+            await expectNoAssertionFailures(async () => {
+                importedRecording = await WI.TimelineRecording.import("process-sample-timeline-target-key-import", exportJSON, "Test");
+            });
+            let importedTimeline = importedRecording.timelineForRecordType(WI.TimelineRecord.Type.CPU);
+            InspectorTest.expectEqual(importedTimeline.records.length, 2, "Should import every record.");
+            InspectorTest.expectEqual(round(importedTimeline.records[1].mainThreadUsage), 44, "Should keep one main thread per process.");
+        }
+    });
+
+    suite.addTestCase({
         name: "ProcessSampleTimeline.Memory.PhaseOffsetAndZeroCategories",
         description: "Memory records should add up the latest sample of each process, including categories that are 0 in one process.",
         async test() {

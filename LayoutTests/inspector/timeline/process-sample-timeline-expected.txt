@@ -284,6 +284,18 @@ PASS: Record at 11 should have usage 64.
 PASS: Record at 11 should have main thread usage 60.
 PASS: Record at 11 should have worker thread usage 4.
 
+-- Running test case: ProcessSampleTimeline.CPU.ExportTargetKeyedProcess
+PASS: Should not fail a frontend assertion.
+PASS: Should write the combined records.
+PASS: The second record should combine both processes.
+PASS: Should combine the usage of both processes.
+PASS: Should write one main thread per process.
+PASS: Should name the process of every thread with a string.
+PASS: Should name a process without an identifier by its target's identifier.
+PASS: Should not fail a frontend assertion.
+PASS: Should import every record.
+PASS: Should keep one main thread per process.
+
 -- Running test case: ProcessSampleTimeline.Memory.PhaseOffsetAndZeroCategories
 A sample at 10: 10 (total 310: javascript 100, images 0, layers 10, page 200)
 B sample at 10.2: no record

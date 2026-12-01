@@ -79,6 +79,8 @@ WI.CPUTimeline = class CPUTimeline extends WI.ProcessSampleTimeline
         let usage = 0;
         let threads = [];
         for (let [processKey, weightedRecords] of weightedRecordsForProcess) {
+            // A process keyed by its target object cannot go into a file.
+            let threadProcessKey = processKey?.identifier ?? processKey;
             let threadForKey = new Map;
             for (let {record, weight} of weightedRecords) {
                 usage += record.usage * weight;
@@ -90,7 +92,7 @@ WI.CPUTimeline = class CPUTimeline extends WI.ProcessSampleTimeline
                     let count = countForKey.get(key) || 0;
                     countForKey.set(key, count + 1);
 
-                    let aggregateThread = threadForKey.getOrInsertComputed(key + ":" + count, () => ({...thread, usage: 0, processKey}));
+                    let aggregateThread = threadForKey.getOrInsertComputed(key + ":" + count, () => ({...thread, usage: 0, processKey: threadProcessKey}));
                     aggregateThread.usage += thread.usage * weight;
                 }
             }
