@@ -80,6 +80,7 @@ class HTMLMediaElement;
 class HTMLSelectElement;
 class HTMLTableElement;
 class HTMLTextFormControlElement;
+class LocalFrameView;
 class Node;
 class Page;
 class RemoteFrame;
@@ -741,6 +742,11 @@ public:
 
     NODELETE RefPtr<Page> page() const;
     WEBCORE_EXPORT IntPoint mapScreenPointToPagePoint(const IntPoint&) const;
+    // Converts a screen point to the contents coordinates of a frame in this process.
+    static IntPoint mapScreenPointToContentsPoint(LocalFrameView&, const IntPoint&);
+#if PLATFORM(MAC)
+    static IntRect mapScreenRectToContentsRect(LocalFrameView&, const IntRect&);
+#endif
 #if ENABLE(ACCESSIBILITY_LOCAL_FRAME)
     std::optional<IntPoint> mapScreenPointToContentPointUsingFrameGeometry(const IntPoint&) const;
 #endif

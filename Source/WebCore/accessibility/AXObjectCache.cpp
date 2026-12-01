@@ -1056,6 +1056,35 @@ IntPoint AXObjectCache::mapScreenPointToPagePoint(const IntPoint& screenRelative
     return convertedPoint;
 }
 
+IntPoint AXObjectCache::mapScreenPointToContentsPoint(LocalFrameView& frameView, const IntPoint& screenPoint)
+{
+#if ENABLE(ACCESSIBILITY_LOCAL_FRAME)
+    Ref rootFrame = frameView.frame().rootFrame();
+    if (!rootFrame->isMainFrame()) {
+        // This process's root frame is a cross-site iframe, and frameView is it or a frame nested in it.
+        // The host window would map to the main frame's root view, which isn't in this process.
+        RefPtr rootView = rootFrame->view();
+        RefPtr rootDocument = rootFrame->document();
+        CheckedPtr rootCache = rootDocument ? rootDocument->existingAXObjectCache() : nullptr;
+        if (rootView && rootCache) {
+            if (auto rootContentsPoint = rootCache->mapScreenPointToContentPointUsingFrameGeometry(screenPoint))
+                return frameView.rootViewToContents(rootView->contentsToRootView(*rootContentsPoint));
+        }
+    }
+#endif
+    return frameView.screenToContents(screenPoint);
+}
+
+#if PLATFORM(MAC)
+IntRect AXObjectCache::mapScreenRectToContentsRect(LocalFrameView& frameView, const IntRect& screenRect)
+{
+    // macOS screen coordinates have a bottom-left origin, so the top-left corner in contents is minX, maxY.
+    IntPoint topLeft = mapScreenPointToContentsPoint(frameView, screenRect.minXMaxYCorner());
+    IntPoint bottomRight = mapScreenPointToContentsPoint(frameView, screenRect.maxXMinYCorner());
+    return IntRect(topLeft, bottomRight - topLeft);
+}
+#endif
+
 #if ENABLE(ACCESSIBILITY_LOCAL_FRAME)
 // The inverse of AccessibilityObject::convertFrameToSpace() for screen space.
 std::optional<IntPoint> AXObjectCache::mapScreenPointToContentPointUsingFrameGeometry(const IntPoint& screenPoint) const

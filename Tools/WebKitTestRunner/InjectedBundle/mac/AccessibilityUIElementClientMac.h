@@ -70,6 +70,16 @@ public:
     RefPtr<AccessibilityUIElement> elementAtPoint(int x, int y) override;
     bool isFrameGeometryInitialized() const override;
 
+    // Text markers. Markers and ranges hold the same AXTextMarkerRef and AXTextMarkerRangeRef values a client
+    // gets, which are copied to and from the UI process by their bytes.
+    RefPtr<AccessibilityTextMarker> startTextMarker() override;
+    RefPtr<AccessibilityTextMarker> endTextMarker() override;
+    RefPtr<AccessibilityTextMarker> textMarkerForPoint(int x, int y) override;
+    RefPtr<AccessibilityTextMarker> startTextMarkerForBounds(int x, int y, int width, int height) override;
+    RefPtr<AccessibilityTextMarker> endTextMarkerForBounds(int x, int y, int width, int height) override;
+    RefPtr<AccessibilityTextMarkerRange> textMarkerRangeForMarkers(AccessibilityTextMarker*, AccessibilityTextMarker*) override;
+    RefPtr<OpaqueJSString> stringForTextMarkerRange(AccessibilityTextMarkerRange*) override;
+
     // Actions.
     void showMenu() override;
     void press() override;

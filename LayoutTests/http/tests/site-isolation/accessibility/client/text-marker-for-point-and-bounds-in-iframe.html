@@ -1,0 +1,80 @@
+<html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<head>
+<script src="/js-test-resources/accessibility-helper.js"></script>
+<script src="/js-test-resources/js-test.js"></script>
+<style>
+body { margin: 0; }
+iframe { position: absolute; left: 150px; top: 120px; width: 400px; height: 200px; border: none; }
+</style>
+</head>
+<body>
+
+<iframe src="http://localhost:8000/site-isolation/accessibility/resources/iframe-with-two-paragraphs.html"></iframe>
+
+<script>
+var output = "Tests resolving text markers at a screen point and for screen bounds in a cross-site iframe via the client accessibility APIs. VoiceOver sends these to the web area of the iframe, which is served by the iframe's process.\n\n";
+
+function find(element, predicate, depth) {
+    if (!element || depth > 12)
+        return null;
+    if (predicate(element))
+        return element;
+    for (let i = 0; i < element.childrenCount; i++) {
+        const found = find(element.childAtIndex(i), predicate, depth + 1);
+        if (found)
+            return found;
+    }
+    return null;
+}
+
+function findStaticText(element, text) {
+    return find(element, (candidate) => candidate.role == "AXRole: AXStaticText" && candidate.stringValue.includes(text), 0);
+}
+
+// Whether the element's screen frame is inside the iframe's box. It isn't until the iframe's
+// frame geometry has arrived from the UI process.
+function isInsideIframe(element) {
+    const webArea = accessibilityController.rootElement.childAtIndex(0);
+    const box = document.querySelector("iframe").getBoundingClientRect();
+    const left = webArea.x + box.left;
+    const top = webArea.y + box.top;
+    return element.x >= left && element.y >= top && element.x + element.width <= left + box.width && element.y + element.height <= top + box.height;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    accessibilityController.setForceInitialFrameCaching(true);
+    accessibilityController.setClientAccessibilityMode(true);
+
+    setTimeout(async function() {
+        await waitForFrameGeometryReady();
+        let iframeWebArea, first, second;
+        await waitFor(() => {
+            const mainWebArea = accessibilityController.rootElement.childAtIndex(0);
+            iframeWebArea = find(mainWebArea, (candidate) => candidate.role == "AXRole: AXWebArea" && !candidate.isEqual(mainWebArea), 0);
+            first = iframeWebArea && findStaticText(iframeWebArea, "First");
+            second = iframeWebArea && findStaticText(iframeWebArea, "Second");
+            return first && second && isInsideIframe(first) && isInsideIframe(second) && second.y > first.y;
+        });
+
+        // Coordinates are screen coordinates with a top-left origin, like the element's x and y.
+        const all = iframeWebArea.textMarkerRangeForMarkers(iframeWebArea.startTextMarker, iframeWebArea.endTextMarker);
+        output += `Whole iframe: "${iframeWebArea.stringForTextMarkerRange(all)}"\n`;
+
+        const atPoint = iframeWebArea.textMarkerForPoint(Math.round(second.x + 2), Math.round(second.y + second.height / 2));
+        const fromPoint = iframeWebArea.textMarkerRangeForMarkers(atPoint, iframeWebArea.endTextMarker);
+        output += `From the point at the start of the second paragraph: "${iframeWebArea.stringForTextMarkerRange(fromPoint)}"\n`;
+
+        // Pad the right edge: the caret after the last character sits on the text's right edge, and a caret
+        // only counts as in the bounds when its center is strictly inside them.
+        const x = Math.round(second.x), y = Math.round(second.y), width = Math.round(second.width) + 2, height = Math.round(second.height);
+        const inBounds = iframeWebArea.textMarkerRangeForMarkers(iframeWebArea.startTextMarkerForBounds(x, y, width, height), iframeWebArea.endTextMarkerForBounds(x, y, width, height));
+        output += `In the bounds of the second paragraph: "${iframeWebArea.stringForTextMarkerRange(inBounds)}"\n`;
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
