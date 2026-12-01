@@ -55,6 +55,7 @@
 #include "NetworkStorageSession.h"
 #include "NetworkTransportSession.h"
 #include "NetworkTransportSessionMessages.h"
+#include "NetworkValidationProcedures.h"
 #include "NotificationManagerMessageHandlerMessages.h"
 #include "PreconnectRequest.h"
 #include "PreconnectTask.h"
@@ -141,6 +142,9 @@
 #define MESSAGE_CHECK(assertion) MESSAGE_CHECK_BASE(assertion, this->connection())
 #define MESSAGE_CHECK_COMPLETION(assertion, completion) MESSAGE_CHECK_COMPLETION_BASE(assertion, this->connection(), completion)
 #define MESSAGE_CHECK_WITH_RETURN_VALUE(assertion, returnValue) MESSAGE_CHECK_WITH_RETURN_VALUE_BASE(assertion, this->connection(), returnValue)
+
+#define EXTRACT_WITH_MESSAGE_CHECK(name, untrusted, ...) \
+    EXTRACT_WITH_MESSAGE_CHECK_BASE(this->connection(), name, untrusted, (void)0, __VA_ARGS__)
 
 namespace WebKit {
 using namespace WebCore;
@@ -1040,7 +1044,7 @@ bool NetworkConnectionToWebProcess::consumeDownloadAuthorization(DownloadID down
 
 void NetworkConnectionToWebProcess::startDownload(DownloadID downloadID, const ResourceRequest& request, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedTopOrigin, std::optional<NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain, OptionSet<WebCore::AdvancedPrivacyProtections> advancedPrivacyProtections, const String& suggestedName, FromDownloadAttribute fromDownloadAttribute, std::optional<WebCore::FrameIdentifier> frameID, std::optional<WebCore::PageIdentifier> pageID)
 {
-    auto topOrigin = WTF::move(untrustedTopOrigin).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
+    EXTRACT_WITH_MESSAGE_CHECK(topOrigin, untrustedTopOrigin, ProcessMayClaimFirstPartyForCookies { NetworkProcess::singleton(), m_webProcessIdentifier, ShouldCheckWithoutSiteIsolation::No });
 
     if (!consumeDownloadAuthorization(downloadID))
         return;
@@ -1058,7 +1062,7 @@ void NetworkConnectionToWebProcess::loadCancelledDownloadRedirectRequestInFrame(
 
 void NetworkConnectionToWebProcess::convertMainResourceLoadToDownload(std::optional<WebCore::ResourceLoaderIdentifier> mainResourceLoadIdentifier, DownloadID downloadID, const ResourceRequest& request, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedTopOrigin, const ResourceResponse& response, std::optional<NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain)
 {
-    auto topOrigin = WTF::move(untrustedTopOrigin).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
+    EXTRACT_WITH_MESSAGE_CHECK(topOrigin, untrustedTopOrigin, ProcessMayClaimFirstPartyForCookies { NetworkProcess::singleton(), m_webProcessIdentifier, ShouldCheckWithoutSiteIsolation::No });
 
     RELEASE_ASSERT(RunLoop::isMain());
 
@@ -1476,7 +1480,7 @@ void NetworkConnectionToWebProcess::registerInternalBlobURL(const URL& url, Vect
 void NetworkConnectionToWebProcess::registerBlobURL(const URL& url, const URL& srcURL, PolicyContainer&& policyContainer, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedTopOrigin)
 {
     MESSAGE_CHECK(!url.isEmpty());
-    auto topOrigin = WTF::move(untrustedTopOrigin).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
+    EXTRACT_WITH_MESSAGE_CHECK(topOrigin, untrustedTopOrigin, ProcessMayClaimFirstPartyForCookies { NetworkProcess::singleton(), m_webProcessIdentifier, ShouldCheckWithoutSiteIsolation::No });
 
     CheckedPtr session = networkSession();
     if (!session)
@@ -1519,7 +1523,7 @@ void NetworkConnectionToWebProcess::registerInternalBlobURLForSlice(const URL& u
 void NetworkConnectionToWebProcess::unregisterBlobURL(const URL& url, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedTopOrigin)
 {
     MESSAGE_CHECK(!url.isEmpty());
-    auto topOrigin = WTF::move(untrustedTopOrigin).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
+    EXTRACT_WITH_MESSAGE_CHECK(topOrigin, untrustedTopOrigin, ProcessMayClaimFirstPartyForCookies { NetworkProcess::singleton(), m_webProcessIdentifier, ShouldCheckWithoutSiteIsolation::No });
 
     CheckedPtr session = networkSession();
     if (!session)
@@ -1532,6 +1536,9 @@ void NetworkConnectionToWebProcess::unregisterBlobURL(const URL& url, IPC::Untru
 void NetworkConnectionToWebProcess::registerBlobURLHandle(const URL& url, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedTopOrigin)
 {
     MESSAGE_CHECK(!url.isEmpty());
+    // FIXME: Validate this. ProcessMayClaimFirstPartyForCookies cannot be used yet since it would break a legitimate scenario
+    // when a navigation to a blob URL ends up in a new process but the navigated frame's process names the initiator's top
+    // origin (from the old process). See PolicyChecker::extendBlobURLLifetimeIfNecessary.
     auto topOrigin = WTF::move(untrustedTopOrigin).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
 
     CheckedPtr session = networkSession();
@@ -1545,6 +1552,9 @@ void NetworkConnectionToWebProcess::registerBlobURLHandle(const URL& url, IPC::U
 void NetworkConnectionToWebProcess::unregisterBlobURLHandle(const URL& url, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedTopOrigin)
 {
     MESSAGE_CHECK(!url.isEmpty());
+    // FIXME: Validate this. ProcessMayClaimFirstPartyForCookies cannot be used yet since it would break a legitimate scenario
+    // when a navigation to a blob URL ends up in a new process but the navigated frame's process names the initiator's top
+    // origin (from the old process). See PolicyChecker::extendBlobURLLifetimeIfNecessary.
     auto topOrigin = WTF::move(untrustedTopOrigin).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
 
     CheckedPtr session = networkSession();
@@ -2468,3 +2478,4 @@ void NetworkConnectionToWebProcess::removeSyntheticParkedLoaderForTesting(Networ
 #undef MESSAGE_CHECK_COMPLETION
 #undef MESSAGE_CHECK
 #undef MESSAGE_CHECK_WITH_RETURN_VALUE
+#undef EXTRACT_WITH_MESSAGE_CHECK

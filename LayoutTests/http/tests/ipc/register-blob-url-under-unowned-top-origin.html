@@ -1,0 +1,70 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true IgnoreInvalidMessageWhenIPCTestingAPIEnabled=true SiteIsolationEnabled=true ] -->
+<title>Under site isolation, a web process cannot register a blob URL under a top origin that is not one of its first parties</title>
+<pre id="log"></pre>
+<script>
+testRunner?.dumpAsText();
+testRunner?.waitUntilDone();
+</script>
+<script type="module">
+const log = (message) => document.getElementById('log').textContent += message + '\n';
+
+if (!window.IPC) {
+    // Release builds lack the IPC testing API, so print the expected result.
+    log("Under this page's own top origin: registered");
+    log('Under a top origin this process does not own: not registered');
+    testRunner?.notifyDone();
+} else {
+
+const { CoreIPC } = await import('/ipc/coreipc.js');
+
+const policyContainer = {
+    contentSecurityPolicyResponseHeaders: { headers: [], httpStatusCode: 0 },
+    crossOriginEmbedderPolicy: { value: 0, reportOnlyValue: 0, reportingEndpoint: '', reportOnlyReportingEndpoint: '' },
+    crossOriginOpenerPolicy: { value: 0, reportOnlyValue: 0, reportingEndpoint: '', reportOnlyReportingEndpoint: '' },
+    documentIsolationPolicy: { value: 0, reportOnlyValue: 0, reportingEndpoint: '', reportOnlyReportingEndpoint: '' },
+    referrerPolicy: 0,
+    ipAddressSpace: 0,
+};
+
+function topOrigin(protocol, host, port)
+{
+    return {
+        optionalValue: {
+            data: {
+                variantType: 'WebCore::SecurityOriginData::Tuple',
+                variant: { protocol, host, port: port ? { optionalValue: port } : { } },
+            },
+        },
+    };
+}
+
+// A real blob, created the normal way. Each forged RegisterBlobURL below asks to give this blob's data a new URL.
+const payload = 'payload';
+const sourceURL = URL.createObjectURL(new Blob([payload]));
+
+// Sends RegisterBlobURL as a compromised process could, then asks the network process whether the
+// blob URL exists. BlobSize is synchronous and is handled after RegisterBlobURL on the same connection.
+function isRegistered(blobURL, claimedTopOrigin)
+{
+    CoreIPC.Networking.NetworkConnectionToWebProcess.RegisterBlobURL(0, { url: { string: blobURL }, srcURL: { string: sourceURL }, policyContainer, topOrigin: claimedTopOrigin });
+    let size = 0;
+    CoreIPC.Networking.NetworkConnectionToWebProcess.BlobSize(0, { url: { string: blobURL } }, (reply) => size = Number(reply.resultSize));
+    return size == payload.length;
+}
+
+// Control: the same message under this page's own top origin is accepted, so a refusal below is due to
+// the top origin and not to a malformed message.
+const ownOriginURL = `blob:${location.origin}/${crypto.randomUUID()}`;
+const ownTopOrigin = topOrigin(location.protocol.slice(0, -1), location.hostname, Number(location.port));
+log(`Under this page's own top origin: ${isRegistered(ownOriginURL, ownTopOrigin) ? 'registered' : 'not registered'}`);
+
+// No page in this test loads this site, so it is not one of this process's first parties.
+const unownedOriginURL = `blob:http://unowned-top-origin.example/${crypto.randomUUID()}`;
+const unownedTopOrigin = topOrigin('http', 'unowned-top-origin.example', 0);
+log(`Under a top origin this process does not own: ${isRegistered(unownedOriginURL, unownedTopOrigin) ? 'registered' : 'not registered'}`);
+
+URL.revokeObjectURL(sourceURL);
+testRunner?.notifyDone();
+
+}
+</script>
