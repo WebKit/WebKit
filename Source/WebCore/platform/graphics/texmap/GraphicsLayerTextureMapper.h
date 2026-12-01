@@ -29,6 +29,7 @@
 #include "TextureMapperLayer.h"
 #include "TextureMapperPlatformLayer.h"
 #include "TextureMapperTiledBackingStore.h"
+#include <wtf/UniqueRef.h>
 
 namespace WebCore {
 
@@ -155,7 +156,7 @@ private:
     };
     void notifyChange(ChangeMask);
 
-    TextureMapperLayer m_layer;
+    const UniqueRef<TextureMapperLayer> m_layer { makeUniqueRef<TextureMapperLayer>() };
     std::unique_ptr<TextureMapperLayer> m_backdropLayer;
     RefPtr<TextureMapperTiledBackingStore> m_compositedImage;
     RefPtr<NativeImage> m_compositedNativeImage;

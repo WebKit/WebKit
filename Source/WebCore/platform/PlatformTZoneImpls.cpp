@@ -25,11 +25,13 @@
 
 #include "config.h"
 
+#include "DeferrableTask.h"
 #include "OrientationNotifier.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
+WTF_MAKE_TZONE_ALLOCATED_IMPL(MainThreadDeferrableTask);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(OrientationNotifier);
 
 } // namespace WebCore

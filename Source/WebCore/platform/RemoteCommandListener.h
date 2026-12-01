@@ -28,6 +28,7 @@
 #include <WebCore/DeferrableTask.h>
 #include <WebCore/PlatformMediaSession.h>
 #include <wtf/AbstractRefCounted.h>
+#include <wtf/UniqueRef.h>
 
 namespace WebCore {
 
@@ -65,7 +66,7 @@ public:
 private:
     RemoteCommandListenerClient& m_client;
     RemoteCommandsSet m_supportedCommands;
-    MainThreadDeferrableTask m_updateCommandsTask;
+    const UniqueRef<MainThreadDeferrableTask> m_updateCommandsTask { makeUniqueRef<MainThreadDeferrableTask>() };
     bool m_supportsSeeking { false };
 };
 

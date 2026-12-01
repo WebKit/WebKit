@@ -25,22 +25,17 @@
 
 #pragma once
 
+#include <wtf/CheckedRef.h>
 #include <wtf/Function.h>
 #include <wtf/MainThread.h>
+#include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
-class MainThreadDeferrableTask;
-}
 
-namespace WTF {
-template<typename T> struct IsDeprecatedWeakRefSmartPointerException;
-template<> struct IsDeprecatedWeakRefSmartPointerException<WebCore::MainThreadDeferrableTask> : std::true_type { };
-}
-
-namespace WebCore {
-
-class MainThreadDeferrableTask : public CanMakeWeakPtr<MainThreadDeferrableTask> {
+class MainThreadDeferrableTask final : public CanMakeWeakPtr<MainThreadDeferrableTask>, public CanMakeCheckedPtr<MainThreadDeferrableTask> {
+    WTF_MAKE_TZONE_ALLOCATED(MainThreadDeferrableTask);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MainThreadDeferrableTask);
 public:
     MainThreadDeferrableTask() = default;
 

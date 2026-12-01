@@ -23,29 +23,22 @@
 #include "FilterOperations.h"
 #include "TextureMapperAnimation.h"
 #include "TextureMapperSolidColorLayer.h"
+#include <wtf/CheckedRef.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
+
 class CoordinatedAnimatedBackingStoreClient;
-class TextureMapperLayer;
-}
-
-namespace WTF {
-template<typename T> struct IsDeprecatedWeakRefSmartPointerException;
-template<> struct IsDeprecatedWeakRefSmartPointerException<WebCore::TextureMapperLayer> : std::true_type { };
-}
-
-namespace WebCore {
-
 class TextureMapper;
 class TextureMapperFlattenedLayer;
 class TextureMapperPaintOptions;
 class TextureMapperPlatformLayer;
 
-class TextureMapperLayer : public CanMakeWeakPtr<TextureMapperLayer> {
+class TextureMapperLayer : public CanMakeWeakPtr<TextureMapperLayer>, public CanMakeCheckedPtr<TextureMapperLayer> {
     WTF_MAKE_TZONE_ALLOCATED(TextureMapperLayer);
     WTF_MAKE_NONCOPYABLE(TextureMapperLayer);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(TextureMapperLayer);
 public:
     WEBCORE_EXPORT TextureMapperLayer();
     WEBCORE_EXPORT virtual ~TextureMapperLayer();

@@ -29,34 +29,28 @@
 #include <gst/app/gstappsink.h>
 #include <gst/audio/audio-info.h>
 #include <gst/gst.h>
+#include <wtf/CheckedPtr.h>
 #include <wtf/MainThread.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/PrintStream.h>
 #include <wtf/RunLoop.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/Threading.h>
+#include <wtf/UniqueRef.h>
 #include <wtf/WeakPtr.h>
 #include <wtf/glib/GLibExtras.h>
 #include <wtf/glib/GUniquePtr.h>
 #include <wtf/text/MakeString.h>
 
 namespace WebCore {
-class AudioFileReader;
-}
-
-namespace WTF {
-template<typename T> struct IsDeprecatedWeakRefSmartPointerException;
-template<> struct IsDeprecatedWeakRefSmartPointerException<WebCore::AudioFileReader> : std::true_type { };
-}
-
-namespace WebCore {
 
 GST_DEBUG_CATEGORY(webkit_audio_file_reader_debug);
 #define GST_CAT_DEFAULT webkit_audio_file_reader_debug
 
-class AudioFileReader : public CanMakeWeakPtr<AudioFileReader, WeakPtrFactoryInitialization::Eager> {
+class AudioFileReader final : public CanMakeWeakPtr<AudioFileReader, WeakPtrFactoryInitialization::Eager>, public CanMakeCheckedPtr<AudioFileReader> {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(AudioFileReader);
     WTF_MAKE_NONCOPYABLE(AudioFileReader);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(AudioFileReader);
 public:
     explicit AudioFileReader(std::span<const uint8_t>);
     ~AudioFileReader();
@@ -402,8 +396,8 @@ void AudioFileReader::decodeAudioForBusCreation()
             GRefPtr<GstMessage> protectMessage(message);
             WeakPtr weakThis { reader };
             reader.m_runLoop.dispatch([weakThis, protectMessage] {
-                if (weakThis)
-                    weakThis->handleMessage(protectMessage.get());
+                if (CheckedPtr checkedThis = weakThis)
+                    checkedThis->handleMessage(protectMessage.get());
             });
         }
         gst_message_unref(message);
@@ -474,7 +468,7 @@ RefPtr<AudioBus> createBusFromInMemoryAudioFile(std::span<const uint8_t> data, b
     GST_DEBUG("Creating bus from in-memory audio data (%zu bytes)", data.size());
     RefPtr<AudioBus> bus;
     auto thread = Thread::create("AudioFileReader"_s, [&bus, data, mixToMono, sampleRate] {
-        bus = AudioFileReader(data).createBus(sampleRate, mixToMono);
+        bus = makeUniqueRef<AudioFileReader>(data)->createBus(sampleRate, mixToMono);
     });
     thread->waitForCompletion();
     return bus;

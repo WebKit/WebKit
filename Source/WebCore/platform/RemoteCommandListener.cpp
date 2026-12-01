@@ -80,8 +80,8 @@ RemoteCommandListener::~RemoteCommandListener() = default;
 
 void RemoteCommandListener::scheduleSupportedCommandsUpdate()
 {
-    if (!m_updateCommandsTask.isPending()) {
-        m_updateCommandsTask.scheduleTask([this, protectedThis = Ref { *this }] ()  {
+    if (!m_updateCommandsTask->isPending()) {
+        m_updateCommandsTask->scheduleTask([this, protectedThis = Ref { *this }] {
             updateSupportedCommands();
         });
     }
