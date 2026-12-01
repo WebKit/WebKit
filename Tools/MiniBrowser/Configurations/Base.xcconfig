@@ -91,3 +91,7 @@ CODE_SIGN_IDENTITY_Production_YES = -;
 
 SWIFT_OBJC_BRIDGING_HEADER = MiniBrowser-Bridging-Header.h;
 ENABLE_DEBUG_DYLIB_OVERRIDE = YES;
+
+// Needed to resolve the SPI modules WebKit's Swift interface publicly imports on public SDKs.
+SWIFT_INCLUDE_PATHS = $(inherited) $(SWIFT_INCLUDE_PATHS_$(USE_INTERNAL_SDK));
+SWIFT_INCLUDE_PATHS_ = $(SRCROOT)/../../Source/WebKit/Platform/spi/Cocoa;
