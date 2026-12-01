@@ -789,6 +789,31 @@ void WebPageProxy::dropNetworkActivity()
     });
 }
 
+bool WebPageProxy::isActivityTarget(const WebProcessProxy& process) const
+{
+    return &process == &siteIsolatedProcess() || protect(browsingContextGroup())->remotePageInProcess(*this, process);
+}
+
+void WebPageProxy::processDidLoseActivities(WebProcessProxy& process)
+{
+    // Ignore processes that only host a back/forward-cached page for this WebPageProxy.
+    if (m_isClosed || !isActivityTarget(process))
+        return;
+
+    WEBPAGEPROXY_RELEASE_LOG(ProcessSuspension, "processDidLoseActivities: pid=%d", process.processID());
+    internals().processDidLoseActivities(process);
+    resetActivityState();
+    dropNetworkActivity();
+
+    updateThrottleState();
+}
+
+void WebPageProxy::processesCanTakeActivitiesAgain()
+{
+    if (!m_isClosed)
+        updateThrottleState();
+}
+
 bool WebPageProxy::hasValidVisibleActivity() const
 {
     bool hasValidVisibleActivity = hasValidMainFrameVisibleActivity();
@@ -11917,9 +11942,14 @@ void WebPageProxy::isNoLongerAssociatedWithRemotePage(RemotePageProxy&)
     internals().remotePageWasRemovedTimer.startOneShot(0_s);
 }
 
+static bool isValidActivityGroup(const RefPtr<ProcessActivityGroup>& activityGroup)
+{
+    return activityGroup && activityGroup->isValid();
+}
+
 bool WebPageProxy::hasAllowedToRunInTheBackgroundActivity() const
 {
-    return internals().pageAllowedToRunInTheBackgroundActivityDueToTitleChanges || internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications;
+    return isValidActivityGroup(internals().pageAllowedToRunInTheBackgroundActivityDueToTitleChanges) || isValidActivityGroup(internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications);
 }
 
 void WebPageProxy::didReceiveTitleForFrame(IPC::Connection&, FrameIdentifier frameID, String&& title, const UserData& userData)
@@ -11952,7 +11982,7 @@ void WebPageProxy::didReceiveTitleForFrame(IPC::Connection&, FrameIdentifier fra
                 return hasRecentUserActivation || hasRecentlyCommittedLoad;
             }();
 #endif
-            if (!isTitleChangeLikelyDueToUserAction && !internals().pageAllowedToRunInTheBackgroundActivityDueToTitleChanges && !frame->title().isNull() && frame->title() != title) {
+            if (!isTitleChangeLikelyDueToUserAction && !isValidActivityGroup(internals().pageAllowedToRunInTheBackgroundActivityDueToTitleChanges) && !frame->title().isNull() && frame->title() != title) {
                 WEBPAGEPROXY_RELEASE_LOG(ViewState, "didReceiveTitleForFrame: This page updates its title without user interaction and is allowed to run in the background");
                 internals().pageAllowedToRunInTheBackgroundActivityDueToTitleChanges = internals().backgroundProcessActivityGroup("Page updates its title"_s);
             }
@@ -18751,7 +18781,7 @@ void WebPageProxy::requestNotificationPermission(const String& originString, Com
 void WebPageProxy::pageWillLikelyUseNotifications()
 {
     WEBPAGEPROXY_RELEASE_LOG(ViewState, "pageWillLikelyUseNotifications: This page is likely to use notifications and is allowed to run in the background");
-    if (!internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications)
+    if (!isValidActivityGroup(internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications))
         internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications = internals().backgroundProcessActivityGroup("Page is likely to show notifications"_s);
 }
 
@@ -18759,7 +18789,7 @@ void WebPageProxy::showNotification(IPC::Connection& connection, const WebCore::
 {
     protect(protect(m_configuration->processPool())->supplement<WebNotificationManagerProxy>())->show(this, connection, notificationData, WTF::move(notificationResources));
     WEBPAGEPROXY_RELEASE_LOG(ViewState, "showNotification: This page shows notifications and is allowed to run in the background");
-    if (!internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications)
+    if (!isValidActivityGroup(internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications))
         internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications = internals().backgroundProcessActivityGroup("Page has shown notification"_s);
 }
 

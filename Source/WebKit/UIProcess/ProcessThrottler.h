@@ -168,7 +168,8 @@ private:
 
     bool addActivity(Activity&);
     void removeActivity(Activity&);
-    void invalidateAllActivities();
+    enum class ShouldNotifyProcess : bool { No, Yes };
+    void invalidateAllActivities(ShouldNotifyProcess = ShouldNotifyProcess::Yes);
     String assertionName(ProcessAssertionType) const;
     NODELETE ProcessAssertionType assertionTypeForState(ProcessThrottleState);
 

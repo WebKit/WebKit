@@ -3337,6 +3337,10 @@ public:
     void dropNetworkActivity();
     bool hasValidNetworkActivity() const;
 
+    void processDidLoseActivities(WebProcessProxy&);
+    bool isActivityTarget(const WebProcessProxy&) const;
+    void processesCanTakeActivitiesAgain();
+
     void takeActivitiesOnRemotePage(RemotePageProxy&);
 
     void didCreateRemotePage(RemotePageProxy&);
