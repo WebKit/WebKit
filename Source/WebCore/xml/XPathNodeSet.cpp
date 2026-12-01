@@ -33,6 +33,7 @@
 #include "ElementInlines.h"
 #include "NodeTraversal.h"
 #include "XPathUtil.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore::XPath {
 
@@ -168,7 +169,8 @@ void NodeSet::sortOneTree() const
 
     Vector<Vector<Ref<Node>>> parentMatrix(nodeCount);
     for (unsigned i = 0; i < nodeCount; ++i) {
-        auto& parentsVector = parentMatrix[i];
+        Borrow borrowedParentMatrix = parentMatrix;
+        auto& parentsVector = borrowedParentMatrix[i];
         RefPtr node = m_nodes[i].ptr();
         parentsVector.append(*node);
         if (RefPtr attr = dynamicDowncast<Attr>(*node)) {
@@ -186,7 +188,7 @@ void NodeSet::sortOneTree() const
     // It is not possible to just assign the result to m_nodes, because some nodes may get dereferenced and destroyed.
     Vector<Ref<Node>> sortedNodes(ReserveCapacityTag { }, nodeCount);
     for (unsigned i = 0; i < nodeCount; ++i)
-        sortedNodes.append(WTF::move(parentMatrix[i][0]));
+        sortedNodes.append(WTF::move(borrow(parentMatrix)[i][0]));
 
     m_nodes = WTF::move(sortedNodes);
 }
@@ -209,18 +211,18 @@ void NodeSet::sortEachTree() const
 #if ASSERT_ENABLED
     HashSet<Ref<Node>> shadowIncludingRoots;
 #endif
-    for (auto& node : m_nodes) {
+    for (auto& node : borrow(m_nodes)) {
         auto result = treeIndices.add(treeRoot(node), trees.size());
         if (result.isNewEntry) {
             // XPath doesn't cross shadow boundaries, so no two trees share a shadow-including root.
             ASSERT(shadowIncludingRoots.add(result.iterator->key->shadowIncludingRoot()).isNewEntry);
             trees.constructAndAppend();
         }
-        trees[result.iterator->value].append(node.copyRef());
+        borrow(trees)[result.iterator->value].append(node.copyRef());
     }
 
     Vector<Ref<Node>> sortedNodes(ReserveCapacityTag { }, m_nodes.size());
-    for (auto& tree : trees) {
+    for (auto& tree : borrow(trees)) {
         tree.sortOneTree();
         sortedNodes.appendVector(tree.m_nodes);
     }
@@ -235,7 +237,7 @@ void NodeSet::traversalSort() const
 
     unsigned nodeCount = m_nodes.size();
     ASSERT(nodeCount > 1);
-    for (auto& node : m_nodes) {
+    for (auto& node : borrow(m_nodes)) {
         nodes.add(node.copyRef());
         if (is<Attr>(node.get()))
             containsAttributeNodes = true;

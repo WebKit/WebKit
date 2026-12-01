@@ -54,6 +54,7 @@
 #include "StyleDocumentScope.h"
 #include "TextResourceDecoder.h"
 #include "XMLNSNames.h"
+#include <wtf/Borrow.h>
 #include <wtf/Ref.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/Threading.h>
@@ -162,12 +163,13 @@ bool XMLDocumentParser::updateLeafTextNode()
     if (!m_leafTextNode)
         return true;
 
+    auto text = String::fromUTF8(borrow(m_bufferedText)->span());
     if (isXHTMLDocument()) {
         StringBuilder buffer;
-        protect(m_leafTextNode)->parserAppendData(String::fromUTF8(m_bufferedText.span()), buffer);
+        protect(m_leafTextNode)->parserAppendData(text, buffer);
     } else {
         // This operation might fire mutation event, see below.
-        protect(m_leafTextNode)->appendData(String::fromUTF8(m_bufferedText.span()));
+        protect(m_leafTextNode)->appendData(text);
     }
     m_bufferedText = { };
 

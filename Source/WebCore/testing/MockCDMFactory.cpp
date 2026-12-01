@@ -33,6 +33,7 @@
 #include "SharedBuffer.h"
 #include <JavaScriptCore/ArrayBuffer.h>
 #include <algorithm>
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/UUID.h>
@@ -111,7 +112,7 @@ void MockCDMFactory::addKeysToSessionWithID(const String& id, Vector<Ref<SharedB
         return;
 
     auto& value = addResult.iterator->value;
-    for (auto& key : keys)
+    for (auto& key : borrow(keys))
         value.append(WTF::move(key));
 }
 
@@ -163,7 +164,7 @@ std::optional<CDMSessionType> MockCDMFactory::sessionType(const String& id) cons
 void MockCDMFactory::setSupportedDataTypes(Vector<String>&& types)
 {
     m_supportedDataTypes.clear();
-    for (auto& type : types)
+    for (auto& type : borrow(types))
         m_supportedDataTypes.append(type);
 }
 
@@ -224,7 +225,7 @@ bool MockCDM::supportsConfigurationWithRestrictions(const MediaKeySystemConfigur
     if (unsupportedVideoCodecs.isEmpty())
         return true;
 
-    for (const auto& capability : configuration.videoCapabilities) {
+    for (const auto& capability : borrow(configuration.videoCapabilities)) {
         auto contentType = ParsedContentType::create(capability.contentType);
         if (!contentType)
             continue;

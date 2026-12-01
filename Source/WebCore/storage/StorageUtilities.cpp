@@ -29,6 +29,7 @@
 #include "ClientOrigin.h"
 #include "WebCorePersistentCoders.h"
 #include <pal/crypto/CryptoDigest.h>
+#include <wtf/Borrow.h>
 #include <wtf/FileHandle.h>
 #include <wtf/FileSystem.h>
 #include <wtf/Scope.h>
@@ -52,7 +53,8 @@ std::optional<ClientOrigin> readOriginFromFile(const String& filePath)
     if (!originContent)
         return std::nullopt;
 
-    WTF::Persistence::Decoder decoder(originContent->span());
+    Borrow borrowedOriginContent = *originContent;
+    WTF::Persistence::Decoder decoder(borrowedOriginContent->span());
     std::optional<ClientOrigin> origin;
     decoder >> origin;
     return origin;

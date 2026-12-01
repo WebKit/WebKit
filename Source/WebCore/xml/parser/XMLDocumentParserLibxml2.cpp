@@ -77,6 +77,7 @@
 #include <libxml/parser.h>
 #include <libxml/parserInternals.h>
 #include <limits>
+#include <wtf/Borrow.h>
 #include <wtf/MallocSpan.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -441,7 +442,7 @@ static inline void setAttributes(Element* element, Vector<Attribute>& attributeV
 {
     if (!scriptingContentIsAllowed(parserContentPolicy))
         element->stripScriptingAttributes(attributeVector);
-    element->parserSetAttributes(attributeVector.span());
+    element->parserSetAttributes(borrow(attributeVector)->span());
 }
 
 static void switchToUTF16(xmlParserCtxtPtr ctxt)
@@ -1074,14 +1075,14 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
     va_end(preflightArgs);
 
     Vector<char, 1024> buffer(stringLength + 1);
-    vsnprintf(buffer.mutableSpan().data(), stringLength + 1, message, args);
+    vsnprintf(borrow(buffer)->mutableSpan().data(), stringLength + 1, message, args);
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 
     TextPosition position = textPosition();
     if (m_parserPaused)
-        m_pendingCallbacks->appendErrorCallback(type, reinterpret_cast<const xmlChar*>(buffer.span().data()), position.m_line, position.m_column);
+        m_pendingCallbacks->appendErrorCallback(type, reinterpret_cast<const xmlChar*>(borrow(buffer)->span().data()), position.m_line, position.m_column);
     else
-        handleError(type, buffer.span().data(), textPosition());
+        handleError(type, borrow(buffer)->span().data(), textPosition());
 }
 
 void XMLDocumentParser::processingInstruction(const xmlChar* target, const xmlChar* data)
@@ -1397,11 +1398,11 @@ void XMLDocumentParser::flushDeferredEntityDeclarations()
 
     // Build a map from entity name to content for transitive count computation.
     HashMap<AtomString, String> entityContents;
-    for (auto& decl : m_deferredEntityDeclarations)
+    for (auto& decl : borrow(m_deferredEntityDeclarations))
         entityContents.add(AtomString(decl.name), decl.content);
 
     // Compute transitive reference counts and register only safe entities.
-    for (auto& decl : m_deferredEntityDeclarations) {
+    for (auto& decl : borrow(m_deferredEntityDeclarations)) {
         auto entityName = AtomString(decl.name);
         HashSet<AtomString> visiting;
         if (computeTransitiveEntityReferenceCount(entityName, entityContents, visiting) > m_maxEntityExpansionCount) {

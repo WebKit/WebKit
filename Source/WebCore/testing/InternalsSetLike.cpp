@@ -28,6 +28,7 @@
 
 #include "IDLTypes.h"
 #include "JSDOMSetLike.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -38,7 +39,7 @@ InternalsSetLike::InternalsSetLike()
 
 void InternalsSetLike::initializeSetLike(DOMSetAdapter& set)
 {
-    set.add<IDLDOMString>(m_items[0]);
+    set.add<IDLDOMString>(borrow(m_items)[0]);
 }
 
 } // namespace WebCore

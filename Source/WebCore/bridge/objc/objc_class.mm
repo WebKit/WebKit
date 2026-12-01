@@ -30,6 +30,7 @@
 #import "WebScriptObjectProtocol.h"
 #import "objc_instance.h"
 #import <JavaScriptCore/JSGlobalObjectInlines.h>
+#import <wtf/Borrow.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/ObjCRuntimeExtras.h>
 #import <wtf/RetainPtr.h>
@@ -109,7 +110,7 @@ Method* ObjcClass::methodNamed(PropertyName propertyName, Instance*) const
     auto jsName = name.ascii();
     JSNameConversionBuffer buffer;
     convertJSMethodNameToObjc(jsName, buffer);
-    RetainPtr<NSString> methodName = adoptNS([[NSString alloc] initWithCString:buffer.span().data() encoding:NSASCIIStringEncoding]);
+    RetainPtr<NSString> methodName = adoptNS([[NSString alloc] initWithCString:borrow(buffer)->span().data() encoding:NSASCIIStringEncoding]);
 
     Method* methodPtr = 0;
     RetainPtr thisClass = _isa;
@@ -132,7 +133,7 @@ Method* ObjcClass::methodNamed(PropertyName propertyName, Instance*) const
             if ([thisClass.get() respondsToSelector:@selector(webScriptNameForSelector:)])
                 mappedName = [thisClass.get() webScriptNameForSelector:objcMethodSelector];
 
-            if ((mappedName && [mappedName isEqual:methodName.get()]) || equalSpans(objcMethodSelectorName, unsafeSpan(buffer.span().data()))) {
+            if ((mappedName && [mappedName isEqual:methodName.get()]) || equalSpans(objcMethodSelectorName, unsafeSpan(borrow(buffer)->span().data()))) {
                 auto method = makeUnique<ObjcMethod>(thisClass.get(), objcMethodSelector);
                 methodPtr = method.get();
                 m_methodCache.add(name.impl(), WTF::move(method));

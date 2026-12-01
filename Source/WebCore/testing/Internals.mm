@@ -45,6 +45,7 @@
 #import "UTIUtilities.h"
 #import <AVFoundation/AVPlayer.h>
 #import <wtf/BlockPtr.h>
+#import <wtf/Borrow.h>
 #import <wtf/darwin/DispatchExtras.h>
 
 #if PLATFORM(MAC) || PLATFORM(IOS)
@@ -330,8 +331,8 @@ RetainPtr<VKCImageAnalysis> Internals::fakeImageAnalysisResultForTesting(const V
         return { };
 
     StringBuilder fullText;
-    for (auto& line : lines) {
-        for (auto& text : line.children) {
+    for (auto& line : borrow(lines)) {
+        for (auto& text : borrow(line.children)) {
             if (text.hasLeadingWhitespace)
                 fullText.append(space);
             fullText.append(text.text);

@@ -66,6 +66,7 @@
 #include <JavaScriptCore/ArrayBufferView.h>
 #include <JavaScriptCore/JSCInlines.h>
 #include <JavaScriptCore/JSLock.h>
+#include <wtf/Borrow.h>
 #include <wtf/RuntimeApplicationChecks.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -848,7 +849,7 @@ String XMLHttpRequest::getAllResponseHeaders() const
         });
 
         StringBuilder stringBuilder;
-        for (auto& header : headers)
+        for (auto& header : borrow(headers))
             stringBuilder.append(asASCIILowercase(header.first), ": "_s, header.second, "\r\n"_s);
 
         m_allResponseHeaders = stringBuilder.toString();

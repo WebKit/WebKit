@@ -52,6 +52,7 @@
 #include "WebCoreOpaqueRoot.h"
 #include <JavaScriptCore/JSCJSValueInlines.h>
 #include <JavaScriptCore/Uint8Array.h>
+#include <wtf/Borrow.h>
 #include <wtf/Lock.h>
 #include <wtf/MainThread.h>
 #include <wtf/NeverDestroyed.h>
@@ -143,7 +144,7 @@ static size_t computeMemoryCost(const std::optional<Vector<BlobPartVariant>>& bl
 {
     size_t memoryCost = 0;
     if (blobPartVariants) {
-        for (auto& blobPartVariant : *blobPartVariants) {
+        for (auto& blobPartVariant : borrow(*blobPartVariants)) {
             WTF::switchOn(blobPartVariant,
                 [&](const Ref<Blob>& blob) {
                     memoryCost += blob->memoryCost();
@@ -167,7 +168,7 @@ static Vector<BlobPart> buildBlobData(std::optional<Vector<BlobPartVariant>>&& b
 {
     BlobBuilder builder(propertyBag.endings);
     if (blobPartVariants) {
-        for (auto& blobPartVariant : *blobPartVariants) {
+        for (auto& blobPartVariant : borrow(*blobPartVariants)) {
             WTF::switchOn(WTF::move(blobPartVariant),
                 [&](auto&& part) {
                     builder.append(WTF::move(part));

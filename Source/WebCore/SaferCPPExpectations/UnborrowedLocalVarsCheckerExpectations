@@ -145,10 +145,6 @@ dom/TextEncoderStreamEncoder.cpp
 dom/TreeScope.cpp
 dom/UserGestureIndicator.cpp
 dom/ViewTransition.cpp
-fileapi/Blob.cpp
-fileapi/ThreadableBlobRegistry.cpp
-history/CachedFrame.cpp
-history/CachedPage.cpp
 html/DOMFormData.cpp
 html/DirectoryFileListCreator.cpp
 html/FormController.cpp
@@ -391,7 +387,6 @@ platform/network/cocoa/WebCoreNSURLSession.mm
 platform/sql/SQLiteDatabase.cpp
 platform/text/TextFlags.cpp
 platform/video-codecs/cocoa/GPUVideoEncoderVTBH264.mm
-plugins/PluginData.cpp
 rendering/AutoTableLayout.cpp
 rendering/CSSFilterRenderer.cpp
 [ iOS ] rendering/EventRegion.cpp
@@ -446,7 +441,6 @@ rendering/updating/RenderTreeBuilder.cpp
 rendering/updating/RenderTreeBuilderMultiColumn.cpp
 rendering/updating/RenderTreeUpdater.cpp
 rendering/updating/RenderTreeUpdaterViewTransition.cpp
-storage/StorageEventDispatcher.cpp
 style/AnchorPositionEvaluator.cpp
 style/AttributeChangeInvalidation.cpp
 style/ChildChangeInvalidation.cpp
@@ -498,12 +492,6 @@ svg/graphics/filters/SVGFilterRenderer.cpp
 svg/properties/SVGAnimatedPropertyAnimator.h
 svg/properties/SVGAnimationAdditiveListFunctionImpl.h
 svg/properties/SVGPropertyList.h
-testing/Internals.cpp
-testing/Internals.mm
-testing/MockCDMFactory.cpp
-testing/MockLibWebRTCPeerConnection.cpp
-testing/MockParentalControlsURLFilter.mm
-[ iOS ] testing/cocoa/WebArchiveDumpSupport.mm
 workers/WorkerAnimationController.cpp
 workers/WorkerGlobalScope.cpp
 workers/WorkerMessagingProxy.cpp
@@ -517,9 +505,3 @@ workers/service/server/SWRegistrationDatabase.cpp
 workers/service/server/SWServer.cpp
 workers/service/server/SWServerRegistration.cpp
 workers/service/server/SWServerWorker.cpp
-xml/XMLHttpRequest.cpp
-xml/XPathNodeSet.cpp
-xml/XPathPath.cpp
-xml/XPathStep.cpp
-xml/XSLStyleSheetLibxslt.cpp
-xml/parser/XMLDocumentParserLibxml2.cpp

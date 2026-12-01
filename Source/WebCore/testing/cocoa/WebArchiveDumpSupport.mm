@@ -30,6 +30,7 @@
 #import <CFNetwork/CFHTTPMessage.h>
 #import <CFNetwork/CFNetwork.h>
 #import <pal/spi/cf/CFNetworkSPI.h>
+#import <wtf/Borrow.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/Vector.h>
@@ -267,7 +268,7 @@ RetainPtr<CFStringRef> createXMLStringFromWebArchiveData(CFDataRef webArchiveDat
     CFStringFindAndReplace(string.get(), CFSTR("-//Apple Computer//"), CFSTR("-//Apple//"), CFRangeMake(0, CFStringGetLength(string.get())), 0);
 
 #if USE(QUICK_LOOK)
-    for (auto& replacement : quickLookURLReplacements())
+    for (auto& replacement : borrow(quickLookURLReplacements()))
         CFStringFindAndReplace(string.get(), replacement.first.get(), replacement.second.get(), CFRangeMake(0, CFStringGetLength(string.get())), 0);
     quickLookURLReplacements().clear();
 #endif

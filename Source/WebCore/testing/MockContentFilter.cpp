@@ -26,6 +26,7 @@
 #include "config.h"
 #include "MockContentFilter.h"
 
+#include <wtf/Borrow.h>
 #include <wtf/text/TextStream.h>
 
 #if ENABLE(CONTENT_FILTERING)
@@ -126,7 +127,7 @@ void MockContentFilter::finishedAddingData()
 Ref<FragmentedSharedBuffer> MockContentFilter::replacementData() const
 {
     ASSERT(didBlockData());
-    return SharedBuffer::create(m_replacementData.span());
+    return SharedBuffer::create(borrow(m_replacementData)->span());
 }
 
 ContentFilterUnblockHandler MockContentFilter::unblockHandler() const

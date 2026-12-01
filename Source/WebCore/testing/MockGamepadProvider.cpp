@@ -30,6 +30,7 @@
 
 #include "GamepadProviderClient.h"
 #include "MockGamepad.h"
+#include <wtf/Borrow.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/MainThread.h>
 #include <wtf/NeverDestroyed.h>
@@ -72,7 +73,7 @@ void MockGamepadProvider::setMockGamepadDetails(unsigned index, const String& ga
     if (CheckedPtr gamepad = m_mockGamepadVector[index].get())
         gamepad->updateDetails(gamepadID, mapping, axisCount, buttonCount, supportsDualRumble, wasConnected);
     else
-        m_mockGamepadVector[index] = makeUnique<MockGamepad>(index, gamepadID, mapping, axisCount, buttonCount, supportsDualRumble, wasConnected);
+        borrow(m_mockGamepadVector)[index] = makeUnique<MockGamepad>(index, gamepadID, mapping, axisCount, buttonCount, supportsDualRumble, wasConnected);
 }
 
 bool MockGamepadProvider::connectMockGamepad(unsigned index)

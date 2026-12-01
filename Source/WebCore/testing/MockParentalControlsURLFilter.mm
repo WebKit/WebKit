@@ -28,6 +28,7 @@
 
 #if HAVE(WEBCONTENTRESTRICTIONS)
 
+#import <wtf/Borrow.h>
 #import <wtf/CompletionHandler.h>
 #import <wtf/MainThread.h>
 #import <wtf/URL.h>
@@ -44,7 +45,7 @@ Ref<MockParentalControlsURLFilter> MockParentalControlsURLFilter::create(Vector<
 MockParentalControlsURLFilter::MockParentalControlsURLFilter(Vector<URL>&& blockedURLs, std::span<const uint8_t> replacementData)
     : m_replacementData(WTF::toNSData(replacementData))
 {
-    for (auto& url : blockedURLs)
+    for (auto& url : borrow(blockedURLs))
         m_blockedURLs.add(WTF::move(url));
 }
 

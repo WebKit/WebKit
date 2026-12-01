@@ -31,6 +31,7 @@
 #include <sstream>
 #include <webrtc/api/webrtc_sdp.h>
 #include <webrtc/pc/media_stream.h>
+#include <wtf/Borrow.h>
 #include <wtf/Function.h>
 #include <wtf/MainThread.h>
 #include <wtf/NeverDestroyed.h>
@@ -80,7 +81,7 @@ std::vector<webrtc::scoped_refptr<webrtc::RtpTransceiverInterface>> MockLibWebRT
 {
     std::vector<webrtc::scoped_refptr<webrtc::RtpTransceiverInterface>> transceivers;
     transceivers.reserve(m_transceivers.size());
-    for (const auto& transceiver : m_transceivers)
+    for (const auto& transceiver : borrow(m_transceivers))
         transceivers.push_back(transceiver);
     return transceivers;
 }
@@ -407,7 +408,7 @@ void MockLibWebRTCPeerConnection::CreateOffer(webrtc::CreateSessionDescriptionOb
         if (m_transceivers.size()) {
             unsigned partCounter = 1;
             sdp << "a=msid-semantic:WMS " << m_streamLabel << "\r\n";
-            for (auto& transceiver : m_transceivers) {
+            for (auto& transceiver : borrow(m_transceivers)) {
                 auto track = transceiver->sender()->track();
                 if (track->kind() != "audio")
                     continue;
@@ -427,7 +428,7 @@ void MockLibWebRTCPeerConnection::CreateOffer(webrtc::CreateSessionDescriptionOb
                     "a=fingerprint:sha-256 8B:87:09:8A:5D:C2:F3:33:EF:C5:B1:F6:84:3A:3D:D6:A3:E2:9C:17:4C:E7:46:3B:1B:CE:84:98:DD:8E:AF:7B\r\n"
                     "a=setup:actpass\r\n";
             }
-            for (auto& transceiver : m_transceivers) {
+            for (auto& transceiver : borrow(m_transceivers)) {
                 auto track = transceiver->sender()->track();
                 if (track->kind() != "video")
                     continue;
@@ -470,7 +471,7 @@ void MockLibWebRTCPeerConnection::CreateOffer(webrtc::CreateSessionDescriptionOb
             "s=-\r\n"
             "t=0 0\r\n";
         if (m_transceivers.size()) {
-            for (auto& transceiver : m_transceivers) {
+            for (auto& transceiver : borrow(m_transceivers)) {
                 auto track = transceiver->sender()->track();
                 if (track->kind() != "audio")
                     continue;
@@ -489,7 +490,7 @@ void MockLibWebRTCPeerConnection::CreateOffer(webrtc::CreateSessionDescriptionOb
                     "a=fingerprint:sha-256 8B:87:09:8A:5D:C2:F3:33:EF:C5:B1:F6:84:3A:3D:D6:A3:E2:9C:17:4C:E7:46:3B:1B:CE:84:98:DD:8E:AF:7B\r\n"
                     "a=setup:active\r\n";
             }
-            for (auto& transceiver : m_transceivers) {
+            for (auto& transceiver : borrow(m_transceivers)) {
                 auto track = transceiver->sender()->track();
                 if (track->kind() != "video")
                     continue;

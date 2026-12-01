@@ -52,6 +52,7 @@
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleTreeResolver.h"
 #include "WindowEventLoop.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/TextStream.h>
@@ -152,7 +153,7 @@ void CachedFrameBase::restore()
     pruneDetachedChildFrames();
 
     // Reconstruct the FrameTree. And open the child CachedFrames in their respective FrameLoaders.
-    for (auto& childFrame : m_childFrames) {
+    for (auto& childFrame : borrow(m_childFrames)) {
         ASSERT(childFrame->view()->frame().page());
         frame->tree().appendChild(protect(protect(childFrame->view())->frame()));
         childFrame->open();
@@ -244,7 +245,7 @@ CachedFrame::CachedFrame(Frame& frame)
     Vector<Ref<Frame>> children;
     for (RefPtr child = frame.tree().firstChild(); child; child = child->tree().nextSibling())
         children.append(*child);
-    for (auto& child : children)
+    for (auto& child : borrow(children))
         frame.tree().removeChild(child);
 
 #ifndef NDEBUG
@@ -296,7 +297,7 @@ void CachedFrame::clear()
 {
     // Always clear children, even for RemoteFrame-backed CachedFrames.
     for (int i = m_childFrames.size() - 1; i >= 0; --i)
-        m_childFrames[i]->clear();
+        borrow(m_childFrames)[i]->clear();
 
     if (!m_document)
         return;
@@ -407,7 +408,7 @@ HasInsecureContent CachedFrame::hasInsecureContent() const
             return HasInsecureContent::Yes;
     }
 
-    for (const auto& cachedFrame : m_childFrames) {
+    for (const auto& cachedFrame : borrow(m_childFrames)) {
         if (cachedFrame->hasInsecureContent() == HasInsecureContent::Yes)
             return HasInsecureContent::Yes;
     }

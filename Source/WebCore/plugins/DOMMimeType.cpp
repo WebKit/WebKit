@@ -21,6 +21,7 @@
 
 #include "DOMPlugin.h"
 #include "Navigator.h"
+#include <wtf/Borrow.h>
 #include <wtf/text/StringBuilder.h>
 
 namespace WebCore {
@@ -50,7 +51,7 @@ String DOMMimeType::suffixes() const
     for (size_t i = 0; i < m_info.extensions.size(); ++i) {
         if (i)
             builder.append(',');
-        builder.append(m_info.extensions[i]);
+        builder.append(borrow(m_info.extensions)[i]);
     }
     return builder.toString();
 }

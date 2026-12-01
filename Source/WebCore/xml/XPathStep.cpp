@@ -37,6 +37,7 @@
 #include "XMLNSNames.h"
 #include "XPathParser.h"
 #include "XPathUtil.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore::XPath {
@@ -65,7 +66,7 @@ void Step::optimize()
     // E.g., there is no need to build a set of all "foo" nodes to evaluate "foo[@bar]", we can check the predicate while enumerating.
     // This optimization can be applied to predicates that are not context node list sensitive, or to first predicate that is only context position sensitive, e.g. foo[position() mod 2 = 0].
     Vector<std::unique_ptr<Expression>> remainingPredicates;
-    for (auto& predicate : m_predicates) {
+    for (auto& predicate : borrow(m_predicates)) {
         if ((!predicateIsContextPositionSensitive(*predicate) || m_nodeTest.m_mergedPredicates.isEmpty()) && !predicate->isContextSizeSensitive() && remainingPredicates.isEmpty())
             m_nodeTest.m_mergedPredicates.append(WTF::move(predicate));
         else
@@ -109,12 +110,12 @@ void optimizeStepPair(Step& first, Step& second, bool& dropSecondStep)
 
 bool Step::predicatesAreContextListInsensitive() const
 {
-    for (auto& predicate : m_predicates) {
+    for (auto& predicate : borrow(m_predicates)) {
         if (predicateIsContextPositionSensitive(*predicate) || predicate->isContextSizeSensitive())
             return false;
     }
 
-    for (auto& predicate : m_nodeTest.m_mergedPredicates) {
+    for (auto& predicate : borrow(m_nodeTest.m_mergedPredicates)) {
         if (predicateIsContextPositionSensitive(*predicate) || predicate->isContextSizeSensitive())
             return false;
     }
@@ -130,7 +131,7 @@ void Step::evaluate(Node& context, NodeSet& nodes) const
     nodesInAxis(context, nodes);
 
     // Check predicates that couldn't be merged into node test.
-    for (auto& predicate : m_predicates) {
+    for (auto& predicate : borrow(m_predicates)) {
         NodeSet newNodes;
         if (!nodes.isSorted())
             newNodes.markSorted(false);
@@ -235,7 +236,7 @@ inline bool nodeMatches(Node& node, Step::Axis axis, const Step::NodeTest& nodeT
     // Only the first merged predicate may depend on position.
     ++evaluationContext.position;
 
-    for (auto& predicate : nodeTest.m_mergedPredicates) {
+    for (auto& predicate : borrow(nodeTest.m_mergedPredicates)) {
         // No need to set context size - we only get here when evaluating predicates that do not depend on it.
         evaluationContext.node = &node;
         if (!evaluatePredicate(*predicate))

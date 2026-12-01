@@ -34,6 +34,7 @@
 #include "XPathPredicate.h"
 #include "XPathStep.h"
 #include "XPathUtil.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore::XPath {
@@ -59,7 +60,7 @@ Value Filter::evaluate() const
     nodes.sort();
 
     EvaluationContext& evaluationContext = Expression::evaluationContext();
-    for (auto& predicate : m_predicates) {
+    for (auto& predicate : borrow(m_predicates)) {
         NodeSet newNodes;
         evaluationContext.size = nodes.size();
         evaluationContext.position = 0;
@@ -110,7 +111,7 @@ void LocationPath::evaluate(NodeSet& nodes) const
 {
     bool resultIsSorted = nodes.isSorted();
 
-    for (auto& step : m_steps) {
+    for (auto& step : borrow(m_steps)) {
         NodeSet newNodes;
         HashSet<Ref<Node>> newNodesSet;
 
@@ -148,7 +149,7 @@ void LocationPath::appendStep(std::unique_ptr<Step> step)
     unsigned stepCount = m_steps.size();
     if (stepCount) {
         bool dropSecondStep;
-        optimizeStepPair(*m_steps[stepCount - 1], *step, dropSecondStep);
+        optimizeStepPair(*borrow(m_steps)[stepCount - 1], *step, dropSecondStep);
         if (dropSecondStep)
             return;
     }
@@ -160,9 +161,9 @@ void LocationPath::prependStep(std::unique_ptr<Step> step)
 {
     if (m_steps.size()) {
         bool dropSecondStep;
-        optimizeStepPair(*step, *m_steps[0], dropSecondStep);
+        optimizeStepPair(*step, *borrow(m_steps)[0], dropSecondStep);
         if (dropSecondStep) {
-            m_steps[0] = WTF::move(step);
+            borrow(m_steps)[0] = WTF::move(step);
             return;
         }
     }

@@ -38,6 +38,7 @@
 #include "Storage.h"
 #include "StorageEvent.h"
 #include "StorageType.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -60,7 +61,7 @@ static void dispatchStorageEvents(const String& key, const String& oldValue, con
         windows.append(window);
     });
 
-    for (auto& window : windows) {
+    for (auto& window : borrow(windows)) {
         RefPtr document = window->document();
         auto result = isLocalStorage(storageType) ? window->localStorage() : window->sessionStorage();
         if (!result.hasException())

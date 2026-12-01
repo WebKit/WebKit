@@ -2464,7 +2464,7 @@ ExceptionOr<String> Internals::dumpMarkerRects(const String& markerTypeString)
     // FIXME: Using fixed precision here for width because of test results that contain numbers with specific precision. Would be nice to update the test results and move to default formatting.
     StringBuilder rectString;
     rectString.append("marker rects: "_s);
-    for (const auto& rect : rects)
+    for (const auto& rect : borrow(rects))
         rectString.append('(', rect.x(), ", "_s, rect.y(), ", "_s, FormattedNumber::fixedPrecision(rect.width()), ", "_s, rect.height(), ") "_s);
     return String { rectString.toString() };
 }
@@ -3022,7 +3022,7 @@ String Internals::rangeAsText(const Range& liveRange)
 static String join(Vector<String>&& strings)
 {
     StringBuilder result;
-    for (auto& string : strings)
+    for (auto& string : borrow(strings))
         result.append(WTF::move(string));
     return result.toString();
 }
@@ -3601,7 +3601,7 @@ static ExceptionOr<FindOptions> parseFindOptions(const Vector<String>& optionLis
         { "DoNotTraverseFlatTree"_s, FindOption::DoNotTraverseFlatTree },
     });
     FindOptions result;
-    for (auto& option : optionList) {
+    for (auto& option : borrow(optionList)) {
         bool found = false;
         for (auto& flag : flagList) {
             if (flag.name == option) {
@@ -5329,7 +5329,7 @@ Vector<String> Internals::mediaResponseSources(HTMLMediaElement& media)
         return { };
     Vector<String> result;
     auto responses = resourceLoader->responsesForTesting();
-    for (auto& response : responses)
+    for (auto& response : borrow(responses))
         result.append(responseSourceToString(response));
     return result;
 }
@@ -5341,7 +5341,7 @@ Vector<String> Internals::mediaResponseContentRanges(HTMLMediaElement& media)
         return { };
     Vector<String> result;
     auto responses = resourceLoader->responsesForTesting();
-    for (auto& response : responses)
+    for (auto& response : borrow(responses))
         result.append(response.httpHeaderField(HTTPHeaderName::ContentRange));
     return result;
 }
@@ -9534,7 +9534,7 @@ ExceptionOr<void> Internals::setQuirkTableForTesting(JSDOMGlobalObject& globalOb
     auto result = parseQuirkTable(json);
     if (!result.errors.isEmpty()) {
         StringBuilder message;
-        for (auto& error : result.errors)
+        for (auto& error : borrow(result.errors))
             message.append(error.description(), '\n');
         return Exception { ExceptionCode::SyntaxError, message.toString() };
     }

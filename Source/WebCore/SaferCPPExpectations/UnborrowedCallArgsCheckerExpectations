@@ -19,7 +19,6 @@ bindings/js/IDBBindingUtilities.cpp
 bindings/js/JSCustomElementInterface.cpp
 bindings/js/JSIDBRequestCustom.cpp
 bindings/js/SerializedScriptValue.cpp
-bridge/objc/objc_class.mm
 contentextensions/CombinedURLFilters.cpp
 contentextensions/ContentExtensionsBackend.cpp
 contentextensions/DFABytecodeCompiler.cpp
@@ -68,8 +67,6 @@ dom/FragmentDirectiveGenerator.cpp
 dom/ImageOverlay.cpp
 dom/Node.cpp
 dom/TextEncoderStreamEncoder.cpp
-history/CachedFrame.cpp
-history/HistoryItem.cpp
 html/DOMFormData.cpp
 html/DOMTokenList.cpp
 html/FileInputType.cpp
@@ -232,7 +229,6 @@ platform/text/PlatformLocale.cpp
 platform/text/QuotedPrintable.cpp
 platform/video-codecs/cocoa/GPUVideoEncoderVTBH264.mm
 platform/video-codecs/cocoa/GPUVideoEncoderVTBH265.mm
-plugins/DOMMimeType.cpp
 rendering/AttachmentLayout.mm
 rendering/AutoTableLayout.cpp
 rendering/CSSFilterRenderer.cpp
@@ -258,7 +254,6 @@ rendering/paint/TextDecorationPainter.cpp
 rendering/shapes/BoxLayoutShape.cpp
 rendering/shapes/PathLayoutShape.cpp
 rendering/svg/SVGPathFromElement.cpp
-storage/StorageUtilities.cpp
 style/PropertyCascade.cpp
 style/RuleSetBuilder.cpp
 style/StyleDocumentScope.cpp
@@ -280,12 +275,5 @@ svg/animation/SVGSMILElement.cpp
 svg/graphics/filters/SVGFilterRenderer.cpp
 svg/properties/SVGAnimationAdditiveListFunctionImpl.h
 svg/properties/SVGPrimitiveList.h
-testing/InternalsSetLike.cpp
-testing/MockContentFilter.cpp
-testing/MockGamepadProvider.cpp
 workers/service/background-fetch/BackgroundFetchRegistration.cpp
 workers/service/server/SWRegistrationDatabase.cpp
-xml/XPathNodeSet.cpp
-xml/XPathPath.cpp
-xml/parser/XMLDocumentParser.cpp
-xml/parser/XMLDocumentParserLibxml2.cpp

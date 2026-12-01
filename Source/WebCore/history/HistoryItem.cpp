@@ -35,6 +35,7 @@
 #include "SerializedScriptValue.h"
 #include "SharedBuffer.h"
 #include <stdio.h>
+#include <wtf/Borrow.h>
 #include <wtf/DateMath.h>
 #include <wtf/DebugUtilities.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -316,7 +317,7 @@ void HistoryItem::setChildItem(Ref<HistoryItem>&& child)
     for (unsigned i = 0; i < size; ++i)  {
         if (m_children[i]->target() == child->target()) {
             child->setIsTargetItem(m_children[i]->isTargetItem());
-            m_children[i] = WTF::move(child);
+            borrow(m_children)[i] = WTF::move(child);
             return;
         }
     }

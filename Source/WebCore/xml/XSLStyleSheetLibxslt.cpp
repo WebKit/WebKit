@@ -37,6 +37,7 @@
 #include "XSLTProcessor.h"
 #include <libxml/uri.h>
 #include <libxslt/xsltutils.h>
+#include <wtf/Borrow.h>
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/HexNumber.h>
 #include <wtf/text/MakeString.h>
@@ -88,7 +89,7 @@ WebCoreOpaqueRoot XSLStyleSheet::opaqueRootForGCThread()
 
 bool XSLStyleSheet::isLoading() const
 {
-    for (auto& import : m_children) {
+    for (auto& import : borrow(m_children)) {
         if (import->isLoading())
             return true;
     }
@@ -116,7 +117,7 @@ void XSLStyleSheet::clearDocuments()
 {
     clearXSLStylesheetDocument();
 
-    for (auto& import : m_children) {
+    for (auto& import : borrow(m_children)) {
         if (RefPtr styleSheet = import->styleSheet())
             styleSheet->clearDocuments();
     }
@@ -290,7 +291,7 @@ Document* XSLStyleSheet::ownerDocument()
 xmlDocPtr XSLStyleSheet::locateStylesheetSubResource(xmlDocPtr parentDoc, const xmlChar* uri)
 {
     bool matchedParent = (parentDoc == document());
-    for (auto& import : m_children) {
+    for (auto& import : borrow(m_children)) {
         RefPtr child = import->styleSheet();
         if (!child)
             continue;
