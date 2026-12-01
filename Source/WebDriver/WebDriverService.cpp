@@ -1036,6 +1036,17 @@ bool WebDriverService::findSessionOrCompleteWithError(JSON::Object& parameters, 
     return true;
 }
 
+RefPtr<Session> WebDriverService::takeSession()
+{
+#if ENABLE(WEBDRIVER_BIDI)
+    // Close the session's BiDi connections first. Ending a session can take several round trips
+    // to the browser, and the connections mustn't outlive it.
+    if (m_session)
+        m_bidiServer->disconnectSession(m_session->id());
+#endif
+    return std::exchange(m_session, nullptr);
+}
+
 void WebDriverService::discardSessionIfDisconnected()
 {
     // The browser can go away without the session being deleted, for example when it crashes or
@@ -1043,11 +1054,7 @@ void WebDriverService::discardSessionIfDisconnected()
     if (!m_session || m_session->isConnected())
         return;
 
-#if ENABLE(WEBDRIVER_BIDI)
-    // onBrowserTerminated() checks the current session ID before disconnecting its BiDi connection.
-    onBrowserTerminated(m_session->id());
-#endif
-    m_session = nullptr;
+    takeSession();
 }
 
 RefPtr<JSON::Object> WebDriverService::validatedCapabilities(const JSON::Object& capabilities) const
@@ -1299,11 +1306,8 @@ void WebDriverService::newSession(RefPtr<JSON::Object>&& parameters, Function<vo
 
     if (m_replaceOnNewSession) {
         RELEASE_LOG(WebDriverClassic, "WebDriverService::newSession: Replacing existing session.");
-        auto session = std::exchange(m_session, nullptr);
+        auto session = takeSession();
         session->close([this, session, matchedCapabilitiesList, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-#if ENABLE(WEBDRIVER_BIDI)
-            m_bidiServer->disconnectSession(session->id());
-#endif
             // Ignore unknown errors when closing the session if the session has abeen actually closed.
             if ((!result.isError()) || (result.errorCode() == CommandResult::ErrorCode::UnknownError && !session->isConnected())) {
                 matchedCapabilitiesList.reverse();
@@ -1429,12 +1433,8 @@ void WebDriverService::deleteSession(RefPtr<JSON::Object>&& parameters, Function
         return;
     }
 
-    auto session = std::exchange(m_session, nullptr);
-    session->close([this, session, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-        UNUSED_VARIABLE(this); // Conditionally used in ENABLE(WEBDRIVER_BIDI) block.
-#if ENABLE(WEBDRIVER_BIDI)
-        m_bidiServer->disconnectSession(session->id());
-#endif
+    auto session = takeSession();
+    session->close([session, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
         // Ignore unknown errors when closing the session if the session has abeen actually closed.
         if (result.isError() && result.errorCode() == CommandResult::ErrorCode::UnknownError && !session->isConnected())
             completionHandler(CommandResult::success());
@@ -1692,7 +1692,7 @@ void WebDriverService::closeWindow(RefPtr<JSON::Object>&& parameters, Function<v
 
         auto handles = result.result()->asArray();
         if (handles && !handles->length() && m_session && protectedSession->id() == m_session->id())
-            m_session = nullptr;
+            takeSession();
 
         completionHandler(WTF::move(result));
     });
@@ -3069,12 +3069,7 @@ void WebDriverService::clientDisconnected(const WebSocketMessageHandler::Connect
 
 void WebDriverService::onBrowserTerminated(const String& sessionID)
 {
-    if (m_session && m_session->id() == sessionID) {
-        auto connection = m_bidiServer->connection(sessionID);
-        m_bidiServer->disconnectSession(sessionID);
-        if (connection)
-            clientDisconnected(*connection);
-    }
+    m_bidiServer->disconnectSession(sessionID);
 }
 
 #endif // ENABLE(WEBDRIVER_BIDI)
