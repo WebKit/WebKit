@@ -29,6 +29,7 @@
 #include "Document.h"
 #include "EventHandler.h"
 #include "EventNames.h"
+#include "FrameSetPainter.h"
 #include "GraphicsContext.h"
 #include "HTMLFrameSetElement.h"
 #include "HitTestRequest.h"
@@ -50,10 +51,6 @@
 
 namespace WebCore {
 
-static constexpr auto borderStartEdgeColor = SRGBA<uint8_t> { 170, 170, 170 };
-static constexpr auto borderEndEdgeColor = Color::black;
-static constexpr auto borderFillColor = SRGBA<uint8_t> { 208, 208, 208 };
-
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderFrameSet);
 
 RenderFrameSet::RenderFrameSet(HTMLFrameSetElement& frameSet, UniqueRef<Style::ComputedStyle>&& style)
@@ -70,79 +67,9 @@ NODELETE HTMLFrameSetElement& RenderFrameSet::frameSetElement() const
     return downcast<HTMLFrameSetElement>(nodeForNonAnonymous());
 }
 
-void RenderFrameSet::paintColumnBorder(const PaintInfo& paintInfo, const IntRect& borderRect)
-{
-    if (!paintInfo.rect.intersects(borderRect))
-        return;
-        
-    // FIXME: We should do something clever when borders from distinct framesets meet at a join.
-    
-    // Fill first.
-    GraphicsContext& context = paintInfo.context();
-    context.fillRect(borderRect, frameSetElement().hasBorderColor() ? protect(style())->visitedDependentBorderLeftColorApplyingColorFilter() : borderFillColor);
-    
-    // Now stroke the edges but only if we have enough room to paint both edges with a little
-    // bit of the fill color showing through.
-    if (borderRect.width() >= 3) {
-        context.fillRect(IntRect(borderRect.location(), IntSize(1, borderBoxHeight())), borderStartEdgeColor);
-        context.fillRect(IntRect(IntPoint(borderRect.maxX() - 1, borderRect.y()), IntSize(1, borderBoxHeight())), borderEndEdgeColor);
-    }
-}
-
-void RenderFrameSet::paintRowBorder(const PaintInfo& paintInfo, const IntRect& borderRect)
-{
-    if (!paintInfo.rect.intersects(borderRect))
-        return;
-
-    // FIXME: We should do something clever when borders from distinct framesets meet at a join.
-    
-    // Fill first.
-    GraphicsContext& context = paintInfo.context();
-    context.fillRect(borderRect, frameSetElement().hasBorderColor() ? protect(style())->visitedDependentBorderLeftColorApplyingColorFilter() : borderFillColor);
-
-    // Now stroke the edges but only if we have enough room to paint both edges with a little
-    // bit of the fill color showing through.
-    if (borderRect.height() >= 3) {
-        context.fillRect(IntRect(borderRect.location(), IntSize(borderBoxWidth(), 1)), borderStartEdgeColor);
-        context.fillRect(IntRect(IntPoint(borderRect.x(), borderRect.maxY() - 1), IntSize(borderBoxWidth(), 1)), borderEndEdgeColor);
-    }
-}
-
 void RenderFrameSet::paint(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
-    if (paintInfo.phase != PaintPhase::Foreground)
-        return;
-    
-    CheckedPtr child = firstChild();
-    if (!child)
-        return;
-
-    LayoutPoint adjustedPaintOffset = paintOffset + location();
-
-    size_t rows = m_rows.m_sizes.size();
-    size_t cols = m_cols.m_sizes.size();
-    LayoutUnit borderThickness = frameSetElement().border();
-    
-    LayoutUnit yPos;
-    for (size_t r = 0; r < rows; r++) {
-        LayoutUnit xPos;
-        for (size_t c = 0; c < cols; c++) {
-            downcast<RenderElement>(*child).paint(paintInfo, adjustedPaintOffset);
-            xPos += m_cols.m_sizes[c];
-            if (borderThickness && m_cols.m_allowBorder[c + 1]) {
-                paintColumnBorder(paintInfo, snappedIntRect(LayoutRect(adjustedPaintOffset.x() + xPos, adjustedPaintOffset.y() + yPos, borderThickness, borderBoxHeight())));
-                xPos += borderThickness;
-            }
-            child = child->nextSibling();
-            if (!child)
-                return;
-        }
-        yPos += m_rows.m_sizes[r];
-        if (borderThickness && m_rows.m_allowBorder[r + 1]) {
-            paintRowBorder(paintInfo, snappedIntRect(LayoutRect(adjustedPaintOffset.x(), adjustedPaintOffset.y() + yPos, borderBoxWidth(), borderThickness)));
-            yPos += borderThickness;
-        }
-    }
+    Paint::FrameSetPainter::paint(*this, paintInfo, paintOffset);
 }
 
 void RenderFrameSet::GridAxis::resize(int size)

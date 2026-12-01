@@ -6944,6 +6944,7 @@
 		9E73BBA26303CDD5AC0FC2BD /* BoxDecorationPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = E9EFE3E593EFEB8A7D082769 /* BoxDecorationPainter.h */; };
 		DED455D86AFC6F27CAED7FD0 /* MaskPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = 67DCCCAC39DA40C5774677AC /* MaskPainter.h */; };
 		EAFC07D2A3474D9770485DDB /* BlockHitTester.h in Headers */ = {isa = PBXBuildFile; fileRef = CFC04BA537D7C75DF1DE04B9 /* BlockHitTester.h */; };
+		BB6B9515802E572074D427CC /* FrameSetPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = 0C16B409A063F0A2A3F6547E /* FrameSetPainter.h */; };
 		EC42F74A536C7FEE09E6B949 /* ReplacedHitTester.h in Headers */ = {isa = PBXBuildFile; fileRef = F4B4DAE06A8C18CEE7481AB0 /* ReplacedHitTester.h */; };
 		A0024B0DD3F330C68FC44042 /* ReplacedPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = 7603D331D1EB4DF17C2E9985 /* ReplacedPainter.h */; };
 		F92E55C5C6AE375293694BC3 /* TableHitTester.h in Headers */ = {isa = PBXBuildFile; fileRef = EF0F861A4E49AEFC67F49ECD /* TableHitTester.h */; };
@@ -23009,6 +23010,8 @@
 		67DCCCAC39DA40C5774677AC /* MaskPainter.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MaskPainter.h; sourceTree = "<group>"; };
 		3AB22090812BA6BF98DEC93D /* BlockHitTester.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BlockHitTester.cpp; sourceTree = "<group>"; };
 		CFC04BA537D7C75DF1DE04B9 /* BlockHitTester.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BlockHitTester.h; sourceTree = "<group>"; };
+		34CE12D99B57D8C3AC6EF295 /* FrameSetPainter.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = FrameSetPainter.cpp; sourceTree = "<group>"; };
+		0C16B409A063F0A2A3F6547E /* FrameSetPainter.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FrameSetPainter.h; sourceTree = "<group>"; };
 		B479288EFE022CF815A14406 /* ReplacedHitTester.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ReplacedHitTester.cpp; sourceTree = "<group>"; };
 		F4B4DAE06A8C18CEE7481AB0 /* ReplacedHitTester.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ReplacedHitTester.h; sourceTree = "<group>"; };
 		9B8A7E9291E4945EB7378DBE /* ReplacedPainter.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ReplacedPainter.cpp; sourceTree = "<group>"; };
@@ -28288,6 +28291,8 @@
 				CA7E9B4724361DC5004E89F6 /* ContentfulPaintChecker.h */,
 				6FD1EBC128AEECDA00FFF5D2 /* EllipsisBoxPainter.cpp */,
 				6FD1EBBF28AEECC700FFF5D2 /* EllipsisBoxPainter.h */,
+				34CE12D99B57D8C3AC6EF295 /* FrameSetPainter.cpp */,
+				0C16B409A063F0A2A3F6547E /* FrameSetPainter.h */,
 				E4F819C226FB4EAF0094E162 /* InlineBoxPainter.cpp */,
 				E4F819C526FB4EBF0094E162 /* InlineBoxPainter.h */,
 				D14F6BB279C841B98039C41A /* MaskPainter.cpp */,
@@ -46345,6 +46350,7 @@
 				4190F3A524A0B4EE00531C57 /* FrameRateMonitor.h in Headers */,
 				5EAA0A2D2F47C803009CAB0D /* FrameRuntimeAgent.h in Headers */,
 				93309E0E099E64920056E581 /* FrameSelection.h in Headers */,
+				BB6B9515802E572074D427CC /* FrameSetPainter.h in Headers */,
 				C4CD629B18383766007EBAF1 /* FrameSnapshotting.h in Headers */,
 				27364142980DDF51C9B6328A /* FrameTimelineAgent.h in Headers */,
 				65A21485097A3F5300B9050A /* FrameTree.h in Headers */,

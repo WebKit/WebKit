@@ -70,7 +70,6 @@ public:
 
     void updateLogicalWidth() final;
 
-    bool nodeAtPoint(const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction) override;
 
     bool hasFragments() const { return !m_fragmentList.computeIsEmpty(); }
 

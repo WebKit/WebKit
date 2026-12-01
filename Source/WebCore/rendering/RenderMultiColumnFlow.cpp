@@ -415,18 +415,6 @@ bool RenderMultiColumnFlow::isPageLogicalHeightKnown() const
     return false;
 }
 
-bool RenderMultiColumnFlow::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
-{
-    // You cannot be inside an in-flow RenderFragmentedFlow without a corresponding DOM node. It's better to
-    // just let the ancestor figure out where we are instead.
-    if (hitTestAction == HitTestAction::BlockBackground)
-        return false;
-    bool inside = RenderFragmentedFlow::nodeAtPoint(request, result, locationInContainer, accumulatedOffset, hitTestAction);
-    if (inside && !result.innerNode())
-        return false;
-    return inside;
-}
-
 bool RenderMultiColumnFlow::shouldCheckColumnBreaks() const
 {
     if (!parent()->isRenderView())

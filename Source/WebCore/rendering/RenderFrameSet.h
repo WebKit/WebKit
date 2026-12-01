@@ -34,6 +34,10 @@ class RenderFrame;
 
 struct HTMLDimensionsListValue;
 
+namespace Paint {
+class FrameSetPainter;
+}
+
 enum class FrameEdge : uint8_t { Left, Right, Top, Bottom };
 
 struct FrameEdgeInfo {
@@ -57,6 +61,7 @@ private:
 class RenderFrameSet final : public RenderBox {
     WTF_MAKE_TZONE_ALLOCATED(RenderFrameSet);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderFrameSet);
+    friend class Paint::FrameSetPainter;
 public:
     RenderFrameSet(HTMLFrameSetElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderFrameSet();
@@ -112,9 +117,6 @@ private:
 
     NODELETE void startResizing(GridAxis&, int position);
     void continueResizing(GridAxis&, int position);
-
-    void paintRowBorder(const PaintInfo&, const IntRect&);
-    void paintColumnBorder(const PaintInfo&, const IntRect&);
 
     GridAxis m_rows;
     GridAxis m_cols;

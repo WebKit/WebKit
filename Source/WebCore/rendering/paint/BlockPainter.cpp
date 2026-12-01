@@ -329,6 +329,11 @@ void BlockPainter::paintSubtree()
 
 void BlockPainter::paint(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
+    if (CheckedPtr view = dynamicDowncast<RenderView>(block)) {
+        paintView(*view, paintInfo, paintOffset);
+        return;
+    }
+
     // Inline content is painted the same way with or without the walk, so it only pays off for blocks with block children.
     // List items paint their outside marker in the walk.
     bool hasChildrenToWalk = !block.childrenInline() || is<RenderListItem>(block);
@@ -350,6 +355,23 @@ void BlockPainter::paint(RenderBlock& block, PaintInfo& paintInfo, const LayoutP
     paintOverflowControls(block, paintInfo, phase, adjustedPaintOffset);
 }
 
+void BlockPainter::paintView(RenderView& view, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+{
+    // If we ever require layout but receive a paint anyway, something has gone horribly wrong.
+    ASSERT(!view.needsLayout());
+    // RenderViews should never be called to paint with an offset not on device pixels. Where the page scale joins
+    // the layer rather than the layout, the backing store grid is the device scale times the page scale, so
+    // snapping an integral position to it can land a fraction of a CSS pixel.
+    ASSERT(LayoutPoint(IntPoint(paintOffset.x(), paintOffset.y())) == paintOffset
+        || (view.document().pixelSnappingScaleFactor() != view.document().deviceScaleFactor() && paintOffset.x().abs() < 1 && paintOffset.y().abs() < 1));
+
+    // This avoids painting garbage between columns if there is a column gap.
+    Ref frameView = view.frameView();
+    if (frameView->pagination().mode != Pagination::Mode::Unpaginated && paintInfo.shouldPaintWithinRoot(view))
+        paintInfo.context().fillRect(paintInfo.rect, frameView->baseBackgroundColor());
+
+    view.paintObject(paintInfo, paintOffset);
+}
 
 PaintInfo BlockPainter::paintInfoForBlockChildren(const RenderBlock& block, const PaintInfo& paintInfo)
 {

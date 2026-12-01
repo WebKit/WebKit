@@ -176,13 +176,6 @@ void RenderFragmentedFlow::updateLogicalWidth()
     }
 }
 
-bool RenderFragmentedFlow::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
-{
-    if (hitTestAction == HitTestAction::BlockBackground)
-        return false;
-    return RenderBlockFlow::nodeAtPoint(request, result, locationInContainer, accumulatedOffset, hitTestAction);
-}
-
 bool RenderFragmentedFlow::shouldRepaint(const LayoutRect& r) const
 {
     if (view().printing() || r.isEmpty())

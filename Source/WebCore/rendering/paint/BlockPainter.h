@@ -36,6 +36,7 @@
 namespace WebCore {
 
 class RenderBox;
+class RenderView;
 struct PaintInfo;
 
 namespace LayoutIntegration {
@@ -79,6 +80,8 @@ private:
     BlockPainter(RenderBlock& root, PaintInfo&, const LayoutPoint& paintOffset);
 
     void paintSubtree();
+
+    static void paintView(RenderView&, PaintInfo&, const LayoutPoint& paintOffset);
 
     static LayoutPoint scrolledPaintOffset(const RenderBlock&, const LayoutPoint& paintOffset);
     static void paintContents(RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset);
