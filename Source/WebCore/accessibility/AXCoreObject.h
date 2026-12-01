@@ -1552,55 +1552,40 @@ inline Vector<AXID> axIDs(const AXCoreObject::AccessibilityChildrenVector& objec
 template<typename Visitor>
 void AXCoreObject::traverseDescendantsIncludingIgnored(NOESCAPE const Visitor& visitor, bool updateChildrenIfNeeded)
 {
-    const auto& children = childrenIncludingIgnored(updateChildrenIfNeeded);
-    if (children.isEmpty())
+    if (childrenIncludingIgnored(updateChildrenIfNeeded).isEmpty())
         return;
 
-    RefPtr descendant = children[0].ptr();
-    RefPtr<AXCoreObject> parent;
-    const AccessibilityChildrenVector* siblings = nullptr;
+    // Ascend via this stack, not parentObject(), which can disagree with a stale children list and cycle forever.
+    struct Ancestor {
+        Ref<AXCoreObject> object;
+        size_t nextChildIndex { 0 };
+    };
+    Vector<Ancestor, 16> ancestors;
+    ancestors.append({ *this });
 
-    while (descendant && descendant != this) {
-        AXTraversalResult result = visitor(*descendant);
+    while (!ancestors.isEmpty()) {
+        auto& ancestor = ancestors.last();
+        Ref ancestorObject = ancestor.object;
+        const auto& siblings = ancestorObject->childrenIncludingIgnored(/* updateChildrenIfNeeded */ false);
+        if (ancestor.nextChildIndex >= siblings.size()) {
+            ancestors.removeLast();
+            continue;
+        }
+
+        Ref descendant = siblings[ancestor.nextChildIndex++];
+        AXTraversalResult result = visitor(descendant.get());
         if (result == AXTraversalResult::Stop)
             return;
 
-        if (result == AXTraversalResult::Descend && descendant->shouldSetChildIndexInParent()) {
-            // Ignored or invalid descendant: descend into its subtree to look for unignored nested descendants.
-            // Skip descent into Column and TableHeaderContainer, as they add cells despite not being their "true"
-            // parent (the rows are), so descending would either recurse infinitely or walk the wrong sibling
-            // list. This matches the role check in nextInPreOrder().
-            const auto& descendantChildren = descendant->childrenIncludingIgnored(updateChildrenIfNeeded);
-            if (!descendantChildren.isEmpty()) {
-                descendant = descendantChildren[0].ptr();
-                parent = nullptr;
-                continue;
-            }
-        }
+        // Columns and TableHeaderContainers add cells despite not being their "true" parent (the rows are).
+        if (result != AXTraversalResult::Descend || !descendant->shouldSetChildIndexInParent())
+            continue;
 
-        // Either SkipSubtree, or descent wasn't possible. Advance to the next sibling,
-        // or ascend if there isn't one.
-        while (descendant && descendant != this) {
-            if (!parent) {
-                parent = descendant->parentObject();
-                if (!parent) {
-                    siblings = nullptr;
-                    descendant = nullptr;
-                    break;
-                }
-                siblings = &parent->childrenIncludingIgnored();
-            }
-
-            unsigned nextSiblingIndex = descendant->indexInParent() + 1;
-            if (RefPtr nextSibling = nextSiblingIndex < siblings->size() ? (*siblings)[nextSiblingIndex].ptr() : nullptr) {
-                descendant = WTF::move(nextSibling);
-                break;
-            }
-
-            // No next sibling, ascend to parent.
-            descendant = WTF::move(parent);
-            parent = nullptr;
-        }
+        bool isAncestor = ancestors.containsIf([&](const auto& entry) {
+            return entry.object.ptr() == descendant.ptr();
+        });
+        if (!isAncestor && !descendant->childrenIncludingIgnored(updateChildrenIfNeeded).isEmpty())
+            ancestors.append({ WTF::move(descendant) });
     }
 }
 

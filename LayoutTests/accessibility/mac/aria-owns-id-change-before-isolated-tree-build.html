@@ -1,0 +1,34 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="owner" role="group" aria-owns="later">Owner</div>
+<div id="parent" role="group"><span id="owned">Owned</span></div>
+<div role="status">Status</div>
+
+<script>
+var output = "This test ensures we don't hang building the isolated tree after an id change makes an element aria-owned.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    accessibilityController.setIsolatedTreeMode(false);
+    accessibilityController.accessibleElementById("owner").childrenCount;
+    accessibilityController.accessibleElementById("parent").childrenCount;
+
+    document.getElementById("owned").id = "later";
+    setTimeout(async function() {
+        accessibilityController.setIsolatedTreeMode(true);
+        output += await expectAsync("accessibilityController.accessibleElementById('owner').childrenCount", "2");
+        output += await expectAsync("accessibilityController.accessibleElementById('parent').childrenCount", "0");
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

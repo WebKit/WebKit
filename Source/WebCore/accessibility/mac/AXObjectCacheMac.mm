@@ -980,21 +980,17 @@ void AXObjectCache::addSortedObjects(Vector<Ref<AccessibilityObject>>&& objectsT
     sortedList.clear();
     sortedList.reserveCapacity(totalExpectedObjectCount);
 
-    RefPtr current = rootWebArea();
-    while ((current = current ? downcast<AccessibilityObject>(current->nextInPreOrder()) : nullptr)) {
-        bool shouldAppend = type == PreSortedObjectType::LiveRegion && current->supportsLiveRegion();
-        shouldAppend = shouldAppend || (type == PreSortedObjectType::WebArea && current->isWebArea());
+    webArea->traverseDescendantsIncludingIgnored([&](AXCoreObject& descendant) {
+        bool shouldAppend = type == PreSortedObjectType::LiveRegion && descendant.supportsLiveRegion();
+        shouldAppend = shouldAppend || (type == PreSortedObjectType::WebArea && descendant.isWebArea());
 
         if (shouldAppend) {
-            // There's no reason to ever add the same object twice, as that means we walked over it twice
-            // in our pre-order tree traversal.
-            AX_ASSERT(!sortedList.contains(current->objectID()));
-            sortedList.appendIfNotContains(current->objectID());
-
+            sortedList.appendIfNotContains(descendant.objectID());
             if (sortedList.size() >= totalExpectedObjectCount)
-                break;
+                return AXTraversalResult::Stop;
         }
-    }
+        return AXTraversalResult::Descend;
+    });
     sortedList.shrinkToFit();
 
 #if ASSERT_ENABLED
@@ -1025,17 +1021,14 @@ void AXObjectCache::initializeSortedIDLists()
         return;
     m_sortedIDListsInitialized = true;
 
-    RefPtr current = rootWebArea();
-    while ((current = current ? downcast<AccessibilityObject>(current->nextInPreOrder()) : nullptr)) {
-        if (current->supportsLiveRegion()) {
-            // There's no reason to ever add the same object twice, as that means we walked over it twice
-            // in our pre-order tree traversal.
-            AX_ASSERT(!m_sortedLiveRegionIDs.contains(current->objectID()));
-            m_sortedLiveRegionIDs.appendIfNotContains(current->objectID());
-        } else if (current->isWebArea()) {
-            AX_ASSERT(!m_sortedNonRootWebAreaIDs.contains(current->objectID()));
-            m_sortedNonRootWebAreaIDs.appendIfNotContains(current->objectID());
-        }
+    if (RefPtr webArea = rootWebArea()) {
+        webArea->traverseDescendantsIncludingIgnored([&](AXCoreObject& descendant) {
+            if (descendant.supportsLiveRegion())
+                m_sortedLiveRegionIDs.appendIfNotContains(descendant.objectID());
+            else if (descendant.isWebArea())
+                m_sortedNonRootWebAreaIDs.appendIfNotContains(descendant.objectID());
+            return AXTraversalResult::Descend;
+        });
     }
 
     if (RefPtr tree = AXIsolatedTree::treeForFrameID(m_frameID)) {

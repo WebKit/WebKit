@@ -1,0 +1,11 @@
+This test ensures we don't hang building the isolated tree right after an element becomes aria-owned.
+
+PASS: accessibilityController.accessibleElementById('owner').childrenCount === 2
+PASS: accessibilityController.accessibleElementById('parent').childrenCount === 0
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Owner
+Owned
+Status

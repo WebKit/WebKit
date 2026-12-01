@@ -2204,11 +2204,15 @@ void AXObjectCache::initializeLiveRegionManager()
     // ignored many times over, so cache the answers.
     AXAttributeCacheScope enableCache(this);
 
-    RefPtr current = rootWebArea();
-    while ((current = current ? downcast<AccessibilityObject>(current->nextInPreOrder()) : nullptr)) {
-        if (current->supportsLiveRegion())
-            m_liveRegionManager->registerLiveRegion(*current);
-    }
+    RefPtr webArea = rootWebArea();
+    if (!webArea)
+        return;
+
+    webArea->traverseDescendantsIncludingIgnored([&](AXCoreObject& descendant) {
+        if (descendant.supportsLiveRegion())
+            m_liveRegionManager->registerLiveRegion(downcast<AccessibilityObject>(descendant));
+        return AXTraversalResult::Descend;
+    });
 }
 #endif
 
