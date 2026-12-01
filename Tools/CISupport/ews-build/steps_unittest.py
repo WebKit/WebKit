@@ -9644,6 +9644,55 @@ class TestRunAPITestsParallelSafetyFailureSummary(BuildStepMixinAdditions, unitt
         self.assertEqual(self.getProperty('force_build_success'), False)
         self.assertEqual(self.build.results, FAILURE)
 
+    @defer.inlineCallbacks
+    def test_a_background_failure_warns_without_failing_the_build(self):
+        self.setup_step(RunAPITestsParallelSafety())
+        self.setProperty('fullPlatform', 'mac-sonoma')
+        self.setProperty('platform', 'mac')
+        self.setProperty('configuration', 'release')
+        self.setProperty('modified_api_tests', ['TestWebKitAPI.Suite.Checked'])
+        self.setProperty('build_summary', 'Passed API tests')
+        self.setProperty('force_build_success', True)
+        self.build.results = SUCCESS
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir', log_environ=False,
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-api-tests --timestamps --no-build --release --verbose --json-output=api_test_results.json --skip-failing-tests --skip-blocklisted --test-parallel-safety TestWebKitAPI.Suite.Checked 2>&1 | Tools/Scripts/filter-test-logs api'],
+                        logfiles={'json': 'api_test_results.json'}, timeout=20 * 60)
+            .log('stdio', stdout='worker/0 TestWebKitAPI.Suite.Checked Passed\nworker/1 TestWebKitAPI.Other.Background Failed\nRan 2 tests of 2 with 1 successful\n------------------------------\nTest suite failed\n')
+            .log('json', stdout='{"Failed": [{"name": "TestWebKitAPI.Other.Background"}]}')
+            .exit(1),
+        )
+        self.expect_outcome(result=WARNINGS, state_string='Passed parallel safety for 1 test(s), ignored 1 background failure(s)')
+        yield self.run_step()
+        self.assertEqual(self.get_nth_step(0).logs['background-failures'].stdout, 'Ignoring 1 failure(s) in tests that only ran as background load: TestWebKitAPI.Other.Background\n')
+        self.assertEqual(self.getProperty('build_summary'), 'Passed API tests')
+        self.assertEqual(self.getProperty('force_build_success'), True)
+        self.assertEqual(self.build.results, SUCCESS)
+
+    @defer.inlineCallbacks
+    def test_only_the_checked_test_is_blamed_when_background_tests_also_fail(self):
+        self.setup_step(RunAPITestsParallelSafety())
+        self.setProperty('fullPlatform', 'mac-sonoma')
+        self.setProperty('platform', 'mac')
+        self.setProperty('configuration', 'release')
+        self.setProperty('modified_api_tests', ['TestWebKitAPI.Suite.Unsafe'])
+        self.setProperty('build_summary', 'Passed API tests')
+        self.setProperty('force_build_success', True)
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir', log_environ=False,
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'python3 Tools/Scripts/run-api-tests --timestamps --no-build --release --verbose --json-output=api_test_results.json --skip-failing-tests --skip-blocklisted --test-parallel-safety TestWebKitAPI.Suite.Unsafe 2>&1 | Tools/Scripts/filter-test-logs api'],
+                        logfiles={'json': 'api_test_results.json'}, timeout=20 * 60)
+            .log('stdio', stdout='worker/0 TestWebKitAPI.Suite.Unsafe Failed\nworker/1 TestWebKitAPI.Other.Background Failed\nworker/2 TestWebKitAPI.Other.Crashes Crashed\nRan 3 tests of 3 with 0 successful\n------------------------------\nTest suite failed\n')
+            .log('json', stdout='{"Failed": [{"name": "TestWebKitAPI.Suite.Unsafe"}, {"name": "TestWebKitAPI.Other.Background"}], "Crashed": [{"name": "TestWebKitAPI.Other.Crashes"}]}')
+            .exit(1),
+        )
+        self.expect_outcome(result=FAILURE, state_string='1 parallel safety test failed')
+        yield self.run_step()
+        self.assertEqual(self.get_nth_step(0).logs['background-failures'].stdout, 'Ignoring 2 failure(s) in tests that only ran as background load: TestWebKitAPI.Other.Background, TestWebKitAPI.Other.Crashes\n')
+        self.assertEqual(self.getProperty('build_summary'), 'Found 1 API test that failed when run in parallel: TestWebKitAPI.Suite.Unsafe. Fix it or add it to Tools/Scripts/webkitpy/api_tests/blocklist.txt')
+        self.assertEqual(self.getProperty('force_build_success'), False)
+        self.assertEqual(self.build.results, FAILURE)
+
     def test_the_run_uses_the_queue_s_arguments(self):
         self.setup_step(RunAPITestsParallelSafety())
         self.setProperty('fullPlatform', 'ios-simulator-27')

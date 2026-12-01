@@ -7003,8 +7003,16 @@ class RunAPITestsParallelSafety(RunAPITests):
 
         if rc == FAILURE:
             failures = yield self.parse_and_set_failures()
-            if failures:
-                self.report_tests_unsafe_in_parallel(sorted(failures))
+            unsafe_tests = sorted(set(failures).intersection(modified_tests))
+            background_failures = sorted(set(failures).difference(modified_tests))
+            if background_failures:
+                yield self._addToLog('background-failures', f"Ignoring {len(background_failures)} failure(s) in tests that only ran as background load: {', '.join(background_failures)}\n")
+            if unsafe_tests:
+                self.failedTestCount = len(unsafe_tests)
+                self.report_tests_unsafe_in_parallel(unsafe_tests)
+            elif failures:
+                self.failedTestCount = len(background_failures)
+                rc = WARNINGS
 
         if SHOULD_FILTER_LOGS is True:
             self.steps_to_add += [
@@ -7051,6 +7059,8 @@ class RunAPITestsParallelSafety(RunAPITests):
         modified_tests = self.getProperty('modified_api_tests', [])
         if self.results == SUCCESS:
             return {'step': f'Passed parallel safety for {len(modified_tests)} test(s)'}
+        if self.results == WARNINGS:
+            return {'step': f'Passed parallel safety for {len(modified_tests)} test(s), ignored {self.failedTestCount} background failure(s)'}
 
         if self.failedTestCount:
             self.failedTestPluralSuffix = '' if self.failedTestCount == 1 else 's'
