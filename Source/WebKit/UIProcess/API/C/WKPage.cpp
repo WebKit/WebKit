@@ -3557,9 +3557,12 @@ bool WKPageIsEditingCommandEnabledForTesting(WKPageRef pageRef, WKStringRef comm
     return pageForTesting->isEditingCommandEnabled(protect(toImpl(command))->string());
 }
 
-void WKPageTakeCSSPageBoxesSnapshotForTesting(WKPageRef pageRef, WKSize defaultPageBoxSize, double defaultPageMargin, void* context, WKPageTakeCSSPageBoxesSnapshotForTestingFunction callback)
+void WKPageTakeCSSPageBoxesSnapshotForTesting(WKPageRef pageRef, WKSize defaultPageBoxSize, double defaultPageMargin, const WKPageRangeForTesting* pageRanges, size_t pageRangeCount, void* context, WKPageTakeCSSPageBoxesSnapshotForTestingFunction callback)
 {
-    protect(toImpl(pageRef))->cssPageBoxesSnapshotForTesting(toIntSize(defaultPageBoxSize), static_cast<int>(defaultPageMargin), [context, callback](std::optional<ShareableBitmap::Handle>&& handle) {
+    auto ranges = WTF::map(unsafeMakeSpan(pageRanges, pageRangeCount), [](const auto& range) {
+        return std::pair { range.first, range.last };
+    });
+    protect(toImpl(pageRef))->cssPageBoxesSnapshotForTesting(toIntSize(defaultPageBoxSize), static_cast<int>(defaultPageMargin), WTF::move(ranges), [context, callback](std::optional<ShareableBitmap::Handle>&& handle) {
         RefPtr bitmap = handle ? ShareableBitmap::create(WTF::move(*handle), SharedMemory::Protection::ReadOnly) : nullptr;
         if (!bitmap)
             return callback(nullptr, context);

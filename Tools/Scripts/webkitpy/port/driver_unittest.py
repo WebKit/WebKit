@@ -299,8 +299,8 @@ class DriverTest(unittest.TestCase):
     def test_command_does_not_mark_a_test_load_as_a_reference(self):
         self.assertNotIn('--reference', self._reference_arguments(self._make_port_for_cmd_line(disabled_keys=['TestKey']), is_reference=False))
 
-    def test_command_does_not_mark_a_reference_load_without_disabled_keys(self):
-        self.assertNotIn('--reference', self._reference_arguments(self._make_port_for_cmd_line(), is_reference=True))
+    def test_command_marks_a_reference_load_without_disabled_keys(self):
+        self.assertIn('--reference', self._reference_arguments(self._make_port_for_cmd_line(), is_reference=True))
 
     def test_check_for_driver_crash(self):
         port = TestWebKitPort()

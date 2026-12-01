@@ -40,6 +40,7 @@
 #include "StyleDocumentScope.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StyleResolver.h"
+#include <wtf/IndexedRange.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
 
@@ -532,13 +533,16 @@ static constexpr int pageBoxSeparatorHeight = 1;
 IntSize PrintContext::PrintBox::totalSize() const
 {
     auto pageSize = this->pageSize();
-    return { pageSize.width(), static_cast<int>(pageCount) * (pageSize.height() + pageBoxSeparatorHeight) - pageBoxSeparatorHeight };
+    // An empty snapshot would produce no image so draw one separator line. A match then fails and a mismatch passes as in wptrunner.
+    if (pageIndexes.isEmpty())
+        return { pageSize.width(), pageBoxSeparatorHeight };
+    return { pageSize.width(), static_cast<int>(pageIndexes.size()) * (pageSize.height() + pageBoxSeparatorHeight) - pageBoxSeparatorHeight };
 }
 
-IntRect PrintContext::PrintBox::pageRect(unsigned pageIndex) const
+IntRect PrintContext::PrintBox::pageRect(unsigned position) const
 {
     auto pageSize = this->pageSize();
-    return { { 0, static_cast<int>(pageIndex) * (pageSize.height() + pageBoxSeparatorHeight) }, pageSize };
+    return { { 0, static_cast<int>(position) * (pageSize.height() + pageBoxSeparatorHeight) }, pageSize };
 }
 
 auto PrintContext::beginWithPrintBox(const PrintBox& defaultPrintBox) -> std::optional<PrintBox>
@@ -581,15 +585,20 @@ auto PrintContext::beginWithPrintBox(const PrintBox& defaultPrintBox) -> std::op
     if (m_pageRects.isEmpty())
         m_pageRects.append({ { }, printBox.pageAreaSize });
 
-    printBox.pageCount = pageCount();
     return printBox;
 }
 
-IntSize PrintContext::beginCSSPageBoxes(const IntSize& defaultPageBoxSize, const IntBoxExtent& defaultPageMargin)
+IntSize PrintContext::beginCSSPageBoxes(const IntSize& defaultPageBoxSize, const IntBoxExtent& defaultPageMargin, const Vector<std::pair<unsigned, unsigned>>& pageRanges)
 {
     m_cssPrintBox = beginWithPrintBox({ defaultPageBoxSize - marginSize(defaultPageMargin), defaultPageMargin });
     if (!m_cssPrintBox)
         return { };
+
+    for (unsigned pageIndex = 0; pageIndex < pageCount(); ++pageIndex) {
+        unsigned pageNumber = pageIndex + 1;
+        if (pageRanges.isEmpty() || std::ranges::any_of(pageRanges, [&](auto& range) { return range.first <= pageNumber && pageNumber <= range.second; }))
+            m_cssPrintBox->pageIndexes.append(pageIndex);
+    }
 
     return m_cssPrintBox->totalSize();
 }
@@ -602,8 +611,8 @@ void PrintContext::spoolCSSPageBoxes(GraphicsContext& graphicsContext)
 
     graphicsContext.fillRect({ { }, m_cssPrintBox->totalSize() }, Color::blue);
 
-    for (unsigned pageIndex = 0; pageIndex < m_cssPrintBox->pageCount; ++pageIndex) {
-        auto pageBoxRect = m_cssPrintBox->pageRect(pageIndex);
+    for (auto [position, pageIndex] : indexedRange(m_cssPrintBox->pageIndexes)) {
+        auto pageBoxRect = m_cssPrintBox->pageRect(position);
         graphicsContext.fillRect(pageBoxRect, Color::white);
 
         GraphicsContextStateSaver stateSaver(graphicsContext);

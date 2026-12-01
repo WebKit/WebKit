@@ -231,9 +231,16 @@ WK_EXPORT void WKPageExecuteCommandForTesting(WKPageRef pageRef, WKStringRef com
 WK_EXPORT bool WKPageIsEditingCommandEnabledForTesting(WKPageRef page, WKStringRef command);
 WK_EXPORT bool WKPageIsDisplayCaptureCapabilityActiveForTesting(WKPageRef page);
 typedef void (*WKPageGetStorageAreaMapCountForTestingFunction)(uint64_t count, void* functionContext);
+// Page ranges count pages from 1 and include both ends.
+// With no ranges every page is drawn.
+typedef struct {
+    unsigned first;
+    unsigned last;
+} WKPageRangeForTesting;
+
 // Sizes are in whole CSS pixels.
 typedef void (*WKPageTakeCSSPageBoxesSnapshotForTestingFunction)(WKImageRef image, void* functionContext);
-WK_EXPORT void WKPageTakeCSSPageBoxesSnapshotForTesting(WKPageRef page, WKSize defaultPageBoxSize, double defaultPageMargin, void* context, WKPageTakeCSSPageBoxesSnapshotForTestingFunction callback);
+WK_EXPORT void WKPageTakeCSSPageBoxesSnapshotForTesting(WKPageRef page, WKSize defaultPageBoxSize, double defaultPageMargin, const WKPageRangeForTesting* pageRanges, size_t pageRangeCount, void* context, WKPageTakeCSSPageBoxesSnapshotForTestingFunction callback);
 WK_EXPORT void WKPageGetStorageAreaMapCountForTesting(WKPageRef page, void* context, WKPageGetStorageAreaMapCountForTestingFunction callback);
 WK_EXPORT void WKPageSetPermissionLevelForTesting(WKPageRef page, WKStringRef origin, bool allowed);
 WK_EXPORT void WKPageResetStateBetweenTests(WKPageRef pageRef);

@@ -7856,7 +7856,6 @@ webkit.org/b/328881 imported/w3c/web-platform-tests/css/css-page/pseudo-first-ma
 webkit.org/b/328881 imported/w3c/web-platform-tests/css/css-page/pseudo-first-margin-003-print.html [ ImageOnlyFailure ]
 webkit.org/b/328881 imported/w3c/web-platform-tests/css/css-page/pseudo-first-margin-004-print.html [ ImageOnlyFailure ]
 webkit.org/b/328881 imported/w3c/web-platform-tests/css/css-page/subpixel-page-size-001-print.html [ ImageOnlyFailure ]
-webkit.org/b/328881 imported/w3c/web-platform-tests/css/css-page/subpixel-page-size-002-print.html [ ImageOnlyFailure ]
 webkit.org/b/328881 imported/w3c/web-platform-tests/css/css-page/tentative/safe-printable-inset-001-print.html [ ImageOnlyFailure ]
 webkit.org/b/328881 imported/w3c/web-platform-tests/css/css-page/tentative/safe-printable-inset-002-print.html [ ImageOnlyFailure ]
 webkit.org/b/328881 imported/w3c/web-platform-tests/css/css-page/tentative/safe-printable-inset-003-print.html [ ImageOnlyFailure ]

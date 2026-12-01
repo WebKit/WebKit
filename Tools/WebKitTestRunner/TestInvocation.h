@@ -56,6 +56,7 @@ public:
 
     void setIsPixelTest(const std::string& expectedPixelHash);
     void setForceDumpPixels(bool forceDumpPixels) { m_forceDumpPixels = forceDumpPixels; }
+    void setIsReference(bool isReference) { m_isReference = isReference; }
 
     void setCustomTimeout(Seconds duration) { m_timeout = duration; }
     void setDumpJSConsoleLogInStdErr(bool value) { m_dumpJSConsoleLogInStdErr = value; }
@@ -162,6 +163,7 @@ private:
     bool m_globalFlag { false };
     bool m_dumpPixels { false };
     bool m_forceDumpPixels { false };
+    bool m_isReference { false };
     bool m_pixelResultIsPending { false };
     bool m_forceRepaint { true };
     bool m_shouldDumpResourceLoadStatistics { false };

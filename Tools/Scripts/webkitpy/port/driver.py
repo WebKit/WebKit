@@ -704,7 +704,7 @@ class Driver(object):
             command += "'--additional-header'%s" % driver_input.additional_header
         if driver_input.force_dump_pixels:
             command += "'--force-dump-pixels"
-        if driver_input.is_reference and self._port.disabled_keys():
+        if driver_input.is_reference:
             command += "'--reference"
 
         # --pixel-test must be the last argument, because the hash is optional,

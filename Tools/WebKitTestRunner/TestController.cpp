@@ -3434,6 +3434,8 @@ bool TestController::runTest(const char* inputLine)
     if (command.forceDumpPixels)
         currentInvocation->setForceDumpPixels(true);
 
+    currentInvocation->setIsReference(command.isReference);
+
     if (command.timeout > 0_s)
         currentInvocation->setCustomTimeout(command.timeout);
 

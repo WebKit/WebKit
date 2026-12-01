@@ -11728,7 +11728,7 @@ void WebPage::takeRemoteSnapshotForTargetedElement(NodeIdentifier nodeID, Script
 #endif
 }
 
-void WebPage::snapshotCSSPageBoxesForTesting(const IntSize& defaultPageBoxSize, int defaultPageMargin, CompletionHandler<void(std::optional<ShareableBitmapHandle>&&)>&& completionHandler)
+void WebPage::snapshotCSSPageBoxesForTesting(const IntSize& defaultPageBoxSize, int defaultPageMargin, Vector<std::pair<unsigned, unsigned>>&& pageRanges, CompletionHandler<void(std::optional<ShareableBitmapHandle>&&)>&& completionHandler)
 {
     RefPtr coreFrame = m_mainFrame->coreLocalFrame();
     if (!coreFrame)
@@ -11736,7 +11736,7 @@ void WebPage::snapshotCSSPageBoxesForTesting(const IntSize& defaultPageBoxSize, 
 
     // FIXME: Dispatch beforeprint and afterprint, as beginPrinting() does, and wait for loads that printing starts (rdar://191464243).
     Ref printContext = PrintContext::create(coreFrame.get());
-    auto snapshotSize = printContext->beginCSSPageBoxes(defaultPageBoxSize, defaultPageMargin);
+    auto snapshotSize = printContext->beginCSSPageBoxes(defaultPageBoxSize, defaultPageMargin, pageRanges);
     if (snapshotSize.isEmpty())
         return completionHandler({ });
 
@@ -11749,7 +11749,7 @@ void WebPage::snapshotCSSPageBoxesForTesting(const IntSize& defaultPageBoxSize, 
     completionHandler(snapshot->createHandle(SharedMemory::Protection::ReadOnly));
 }
 
-void WebPage::remoteSnapshotCSSPageBoxesForTesting(const IntSize& defaultPageBoxSize, int defaultPageMargin, RemoteSnapshotIdentifier snapshotIdentifier, CompletionHandler<void(bool)>&& completionHandler)
+void WebPage::remoteSnapshotCSSPageBoxesForTesting(const IntSize& defaultPageBoxSize, int defaultPageMargin, Vector<std::pair<unsigned, unsigned>>&& pageRanges, RemoteSnapshotIdentifier snapshotIdentifier, CompletionHandler<void(bool)>&& completionHandler)
 {
 #if ENABLE(GPU_PROCESS)
     ASSERT(m_page->settings().remoteSnapshottingEnabled());
@@ -11761,7 +11761,7 @@ void WebPage::remoteSnapshotCSSPageBoxesForTesting(const IntSize& defaultPageBox
 
     // FIXME: Dispatch beforeprint and afterprint, as beginPrinting() does, and wait for loads that printing starts (rdar://191464243).
     Ref printContext = PrintContext::create(coreFrame.get());
-    auto snapshotSize = printContext->beginCSSPageBoxes(defaultPageBoxSize, defaultPageMargin);
+    auto snapshotSize = printContext->beginCSSPageBoxes(defaultPageBoxSize, defaultPageMargin, pageRanges);
     if (snapshotSize.isEmpty())
         return completionHandler(false);
 
@@ -11773,6 +11773,7 @@ void WebPage::remoteSnapshotCSSPageBoxesForTesting(const IntSize& defaultPageBox
 #else
     UNUSED_PARAM(defaultPageBoxSize);
     UNUSED_PARAM(defaultPageMargin);
+    UNUSED_PARAM(pageRanges);
     UNUSED_PARAM(snapshotIdentifier);
     completionHandler(false);
 #endif
