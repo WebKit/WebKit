@@ -166,7 +166,7 @@ void RenderMenuList::updateFromElement()
 
 LayoutRect RenderMenuList::controlClipRect(const LayoutPoint& additionalOffset) const
 {
-    auto internalPadding = theme().popupInternalPaddingBox(protect(style()));
+    auto internalPadding = theme().popupInternalPaddingBox(protect(style()), document().deviceScaleFactor());
     auto zoom = style().usedZoomForLength();
 
     float paddingBoxTop = 0;
@@ -199,7 +199,7 @@ std::pair<LayoutUnit, LayoutUnit> RenderMenuList::computeIntrinsicLogicalWidths(
     auto minimumSize = LayoutUnit { theme().minimumMenuListSize(style) };
     auto maxLogicalWidth = std::max(LayoutUnit { shouldApplySizeContainment() ? m_widthWithoutOptions : m_optionsWidth }, minimumSize);
 
-    auto internalPadding = theme().popupInternalPaddingBox(style);
+    auto internalPadding = theme().popupInternalPaddingBox(style, document().deviceScaleFactor());
     if (auto start = internalPadding.start(writingMode()).tryFixed())
         maxLogicalWidth += LayoutUnit(start->resolveZoom(style->usedZoomForLength()));
     if (auto end = internalPadding.end(writingMode()).tryFixed())

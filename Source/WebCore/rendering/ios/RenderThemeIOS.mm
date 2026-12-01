@@ -394,13 +394,13 @@ static Style::PaddingEdge toTruncatedPaddingEdge(auto value)
     return Style::PaddingEdge::Fixed { static_cast<float>(std::trunc(value)) };
 }
 
-Style::PaddingBox RenderThemeIOS::platformPopupInternalPaddingBox(const Style::ComputedStyle& style) const
+Style::PaddingBox RenderThemeIOS::platformPopupInternalPaddingBox(const Style::ComputedStyle& style, float deviceScaleFactor) const
 {
     const auto padding = Style::emToPxZoomed<float>(1, style);
 
     if (style.usedAppearance() == StyleAppearance::MenulistButton) {
         // FIXME: Reduce code duplication with toTruncatedPaddingEdge.
-        auto value = Style::PaddingEdge::Fixed { static_cast<float>(std::trunc(padding + Style::evaluate<float>(Style::effectiveBorderWidths(style).top(), style.usedZoomForLength(), style.deviceScaleFactor()))) / style.usedZoom() };
+        auto value = Style::PaddingEdge::Fixed { static_cast<float>(std::trunc(padding + Style::evaluate<float>(Style::effectiveBorderWidths(style).top(), style.usedZoomForLength(), deviceScaleFactor))) / style.usedZoom() };
 
         // Return in horizontal-tb LTR; popupInternalPaddingBox() handles conversion.
         // The chevron is always on the logical end, so pad the end to prevent text from overlapping with it.
@@ -667,7 +667,7 @@ void RenderThemeIOS::paintMenuListButtonDecorations(const RenderBox& box, const 
     auto glyphBlockSize = isHorizontalWritingMode ? glyphSize.height() : glyphSize.width();
 
     auto zoom = style->usedZoomForLength();
-    auto deviceScaleFactor = style->deviceScaleFactor();
+    auto deviceScaleFactor = box.document().deviceScaleFactor();
 
     FloatPoint glyphOrigin;
     glyphOrigin.setY(logicalRect.center().y() - glyphBlockSize / 2.0f);

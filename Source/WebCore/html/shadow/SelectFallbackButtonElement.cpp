@@ -158,7 +158,7 @@ std::optional<Style::UnadjustedStyle> SelectFallbackButtonElement::resolveCustom
         style->setMarginAfter(CSS::Keyword::Auto { });
         style->setAlignSelf(CSS::Keyword::FlexStart { });
 
-        auto paddingBox = RenderTheme::singleton().popupInternalPaddingBox(*hostStyle);
+        auto paddingBox = RenderTheme::singleton().popupInternalPaddingBox(*hostStyle, document().deviceScaleFactor());
         style->setPaddingBox(WTF::move(paddingBox));
     }
 

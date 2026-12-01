@@ -862,7 +862,7 @@ ControlStyle RenderTheme::extractControlStyleForRenderer(const RenderElement& re
         style->usedZoom(),
         style->usedAccentColor(renderObject.styleColorOptions(StyleColorOptionsPurpose::Rendering)),
         style->visitedDependentColorApplyingColorFilter(),
-        Style::evaluate<FloatBoxExtent>(Style::effectiveBorderWidths(style.get()).to<Style::LineWidthBox>(), style->usedZoomForLength(), style->deviceScaleFactor())
+        Style::evaluate<FloatBoxExtent>(Style::effectiveBorderWidths(style.get()).to<Style::LineWidthBox>(), style->usedZoomForLength(), renderer->document().deviceScaleFactor())
     };
 }
 
@@ -1416,7 +1416,7 @@ void RenderTheme::adjustButtonOrCheckboxOrColorWellOrInnerSpinButtonOrRadioStyle
         borderBox.transpose();
 
     auto zoom = style.usedZoomForLength();
-    auto deviceScaleFactor = style.deviceScaleFactor();
+    auto deviceScaleFactor = element ? element->document().deviceScaleFactor() : 1.0f;
 
     if (Style::evaluate<float>(borderBox.top(), zoom, deviceScaleFactor) != Style::evaluate<int>(Style::effectiveBorderWidths(style).top(), zoom, deviceScaleFactor)) {
         if (!borderBox.top().isZero())
@@ -1733,9 +1733,9 @@ void RenderTheme::adjustSwitchStyle(Style::ComputedStyle& style, const Element*)
     style.setLogicalHeight(Style::PreferredSize { controlSize.height() });
 }
 
-Style::PaddingBox RenderTheme::popupInternalPaddingBox(const Style::ComputedStyle& style) const
+Style::PaddingBox RenderTheme::popupInternalPaddingBox(const Style::ComputedStyle& style, float deviceScaleFactor) const
 {
-    auto padding = platformPopupInternalPaddingBox(style);
+    auto padding = platformPopupInternalPaddingBox(style, deviceScaleFactor);
     auto mode = style.writingMode();
     // Platform returns padding in horizontal-tb LTR.
     Style::PaddingBox result { 0_css_px };
@@ -1751,7 +1751,7 @@ Style::PaddingBox RenderTheme::popupInternalPaddingBox(const Style::ComputedStyl
     return result;
 }
 
-Style::PaddingBox RenderTheme::platformPopupInternalPaddingBox(const Style::ComputedStyle&) const
+Style::PaddingBox RenderTheme::platformPopupInternalPaddingBox(const Style::ComputedStyle&, float) const
 {
     return Style::PaddingBox { 0_css_px };
 }

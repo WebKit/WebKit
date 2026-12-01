@@ -223,7 +223,7 @@ public:
 
     virtual void adjustSliderThumbSize(Style::ComputedStyle&, const Element*) const { }
 
-    Style::PaddingBox popupInternalPaddingBox(const Style::ComputedStyle&) const;
+    Style::PaddingBox popupInternalPaddingBox(const Style::ComputedStyle&, float deviceScaleFactor) const;
     virtual PopupMenuStyle::Size popupMenuSize(const Style::ComputedStyle&, IntRect&) const { return PopupMenuStyle::Size::Normal; }
 
     virtual ScrollbarWidth scrollbarWidthStyleForPart(StyleAppearance) { return ScrollbarWidth::Auto; }
@@ -422,7 +422,7 @@ protected:
     // The font description result should have a zoomed font size.
     virtual std::optional<FontCascadeDescription> controlFont(StyleAppearance, const FontCascade&, float) const;
 
-    virtual Style::PaddingBox platformPopupInternalPaddingBox(const Style::ComputedStyle&) const;
+    virtual Style::PaddingBox platformPopupInternalPaddingBox(const Style::ComputedStyle&, float deviceScaleFactor) const;
 
     virtual Style::PaddingBox controlPadding(StyleAppearance, const Style::PaddingBox&, float zoomFactor) const;
 

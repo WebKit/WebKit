@@ -352,7 +352,7 @@ void RenderThemeAdwaita::adjustMenuListButtonStyle(Style::ComputedStyle& style, 
     adjustMenuListStyle(style, element);
 }
 
-Style::PaddingBox RenderThemeAdwaita::platformPopupInternalPaddingBox(const Style::ComputedStyle& style) const
+Style::PaddingBox RenderThemeAdwaita::platformPopupInternalPaddingBox(const Style::ComputedStyle& style, float) const
 {
     if (style.usedAppearance() == StyleAppearance::None || style.usedAppearance() == StyleAppearance::Base)
         return { 0_css_px };

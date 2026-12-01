@@ -66,7 +66,7 @@ public:
 
     bool canCreateControlPartForRenderer(const RenderElement&) const final;
 
-    Style::PaddingBox platformPopupInternalPaddingBox(const Style::ComputedStyle&) const final;
+    Style::PaddingBox platformPopupInternalPaddingBox(const Style::ComputedStyle&, float deviceScaleFactor) const final;
 
     int baselinePosition(const RenderBox&) const final;
 

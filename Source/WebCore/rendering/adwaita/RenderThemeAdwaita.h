@@ -82,7 +82,7 @@ public:
     bool popsMenuBySpaceOrReturn() const final { return true; }
     void adjustMenuListStyle(Style::ComputedStyle&, const Element*) const final;
     void adjustMenuListButtonStyle(Style::ComputedStyle&, const Element*) const final;
-    Style::PaddingBox platformPopupInternalPaddingBox(const Style::ComputedStyle&) const final;
+    Style::PaddingBox platformPopupInternalPaddingBox(const Style::ComputedStyle&, float deviceScaleFactor) const final;
 
     Seconds animationRepeatIntervalForProgressBar(const RenderProgress&) const final;
     IntRect progressBarRectForBounds(const RenderProgress&, const IntRect&) const final;

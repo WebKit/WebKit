@@ -47,7 +47,7 @@ auto CSSValueConversion<OutlineOffset>::operator()(BuilderState& state, const CS
             return CSS::Keyword::Inset { };
     }
 
-    return snapSignedLengthAsBorderWidth(toStyleFromCSSValue<Length<>>(state, value), state.style().deviceScaleFactor());
+    return snapSignedLengthAsBorderWidth(toStyleFromCSSValue<Length<>>(state, value), state.document().deviceScaleFactor());
 }
 
 // MARK: - Blending

@@ -180,7 +180,7 @@ void BoxDecorationPainter::paintTableDecorations(RenderTable& table)
         // beginning the layer).
         stateSaver.save();
         auto borderShape = BorderShapePainter::shapeForBorderRect(table.usedStyle(), rect);
-        borderShape.clipToOuterShape(m_paintInfo.context(), table.style().deviceScaleFactor());
+        borderShape.clipToOuterShape(m_paintInfo.context(), table.document().deviceScaleFactor());
         m_paintInfo.context().beginTransparencyLayer(1);
     }
 

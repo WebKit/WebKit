@@ -115,7 +115,7 @@ static LayoutRect clipRectForNinePieceImageStrip(const InlineIterator::InlineBox
 {
     LayoutRect clipRect(paintRect);
     CheckedRef style = box.renderer().style();
-    LayoutBoxExtent outsets = style->imageOutsets(image, style->deviceScaleFactor());
+    LayoutBoxExtent outsets = style->imageOutsets(image, box.renderer().document().deviceScaleFactor());
     auto closedEdges = box.closedEdges();
     if (box.isHorizontal()) {
         clipRect.setY(paintRect.y() - outsets.top());

@@ -785,6 +785,8 @@ Document::Document(LocalFrame* frame, Document* contextDocument, RefPtr<Security
 
     if (!settings.mutationEventsEnabled())
         m_shouldNotFireMutationEvents = true;
+
+    updateDeviceScaleFactor();
 }
 
 void Document::populateDocumentSyncDataForNewlyConstructedDocument(DocumentSyncDataType dataType)
@@ -2757,6 +2759,8 @@ void Document::resolveStyle(ResolveStyleType type)
 {
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
 
+    ASSERT(m_deviceScaleFactor == (page() ? page()->deviceScaleFactor() : 1));
+
     ASSERT_WITH_SECURITY_IMPLICATION(!view() || !view()->isPainting());
 
     // NOTE: XSL code seems to be the only client stumbling in here without a RenderView.
@@ -3519,6 +3523,7 @@ void Document::frameDestroyed()
 void Document::willDetachPage()
 {
     FrameDestructionObserver::willDetachPage();
+    m_deviceScaleFactor = 1;
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
     contentChangeObserver().willDetachPage();
 #endif
@@ -3533,6 +3538,7 @@ void Document::attachToCachedFrame(CachedFrameBase& cachedFrame)
     ASSERT(m_backForwardCacheState == Document::InBackForwardCache);
     if (CheckedPtr localFrameView = dynamicDowncast<LocalFrameView>(cachedFrame.view()))
         observeFrame(protect(localFrameView->frame()).ptr());
+    updateDeviceScaleFactor();
 }
 
 void Document::detachFromCachedFrame(CachedFrameBase& cachedFrame)
@@ -10475,12 +10481,10 @@ EditingBehavior Document::editingBehavior() const
     return EditingBehavior { settings().editingBehaviorType() };
 }
 
-float Document::deviceScaleFactor() const
+void Document::updateDeviceScaleFactor()
 {
-    float deviceScaleFactor = 1.0;
-    if (auto* documentPage = page())
-        deviceScaleFactor = documentPage->deviceScaleFactor();
-    return deviceScaleFactor;
+    RefPtr page = this->page();
+    m_deviceScaleFactor = page ? page->deviceScaleFactor() : 1;
 }
 
 float Document::pixelSnappingScaleFactor() const
@@ -12186,6 +12190,7 @@ const FixedVector<CSSPropertyID>& Document::exposedComputedCSSPropertyIDs()
 void Document::detachFromFrame()
 {
     observeFrame(nullptr);
+    updateDeviceScaleFactor();
 }
 
 void Document::willBeDisconnectedFromFrame(Document& parentDocument)

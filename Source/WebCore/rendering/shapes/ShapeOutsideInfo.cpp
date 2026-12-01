@@ -260,7 +260,7 @@ Ref<const LayoutShape> makeShapeForShapeOutside(const RenderBox& renderer)
     auto shapeImageThreshold = style->shapeImageThreshold();
     auto& shapeOutside = style->shapeOutside();
     auto zoom = style->usedZoomForLength();
-    auto deviceScaleFactor = style->deviceScaleFactor();
+    auto deviceScaleFactor = renderer.document().deviceScaleFactor();
 
     auto boxSize = computeLogicalBoxSize(renderer, isHorizontalWritingMode);
     auto borderBoxLogicalWidth = isHorizontalWritingMode ? renderer.borderBoxWidth() : renderer.borderBoxHeight();

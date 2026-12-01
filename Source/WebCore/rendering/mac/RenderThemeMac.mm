@@ -1399,7 +1399,7 @@ NODELETE static Style::PaddingEdge toTruncatedPaddingEdge(auto value)
     return Style::PaddingEdge::Fixed { static_cast<float>(std::trunc(value)) };
 }
 
-Style::PaddingBox RenderThemeMac::platformPopupInternalPaddingBox(const Style::ComputedStyle& style) const
+Style::PaddingBox RenderThemeMac::platformPopupInternalPaddingBox(const Style::ComputedStyle& style, float) const
 {
     if (style.usedAppearance() == StyleAppearance::Menulist) {
         auto padding = popupButtonPadding(controlSizeForFont(style));

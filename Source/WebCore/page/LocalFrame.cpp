@@ -1237,6 +1237,9 @@ void LocalFrame::deviceOrPageScaleFactorChanged()
             localFrame->deviceOrPageScaleFactorChanged();
     }
 
+    if (RefPtr document = this->document())
+        document->updateDeviceScaleFactor();
+
     if (CheckedPtr root = contentRenderer())
         protect(root->compositor())->deviceOrPageScaleFactorChanged();
 }

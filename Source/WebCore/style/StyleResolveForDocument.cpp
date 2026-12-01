@@ -111,7 +111,6 @@ UniqueRef<Style::ComputedStyle> resolveForDocument(const Document& document)
     fontCascade.update(WTF::move(fontSelector));
     documentStyle->setFontCascade(WTF::move(fontCascade));
 
-    documentStyle->setDeviceScaleFactor(document.deviceScaleFactor());
 
     return documentStyle;
 }

@@ -144,7 +144,7 @@ static void drawFocusRingForPathForVectorBasedControls(const RenderObject& box, 
 
     // macOS controls have never honored outline offset.
 #if PLATFORM(IOS_FAMILY)
-    auto deviceScaleFactor = box.style().deviceScaleFactor();
+    auto deviceScaleFactor = box.document().deviceScaleFactor();
     auto outlineOffset = Style::evaluate<float>(Style::effectiveOutlineOffset(protect(box.style())), box.style().usedZoomForLength(), deviceScaleFactor);
 
     if (outlineOffset > 0) {
@@ -3499,7 +3499,7 @@ bool RenderThemeCocoa::paintMenuListButtonDecorationsForVectorBasedControls(cons
     glyphOrigin.setY(logicalRect.center().y() - glyphBlockSize / 2.0f);
 
     auto zoom = style->usedZoomForLength();
-    auto deviceScaleFactor = style->deviceScaleFactor();
+    auto deviceScaleFactor = box.document().deviceScaleFactor();
 
     auto glyphPaddingEnd = logicalRect.width();
     if (auto fixedPaddingEnd = style->paddingEnd().tryFixed())
@@ -3507,7 +3507,7 @@ bool RenderThemeCocoa::paintMenuListButtonDecorationsForVectorBasedControls(cons
 
     // Add popup internal start padding for symmetry.
     if (is<RenderMenuList>(box)) {
-        auto internalPadding = popupInternalPaddingBox(style.get());
+        auto internalPadding = popupInternalPaddingBox(style.get(), deviceScaleFactor);
         if (auto paddingStart = internalPadding.start(style->writingMode()).tryFixed())
             glyphPaddingEnd += Style::evaluate<float>(*paddingStart, style->usedZoomForLength());
     }

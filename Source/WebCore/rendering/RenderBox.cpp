@@ -1881,7 +1881,7 @@ bool RenderBox::hitTestBorderRadius(const HitTestLocation& hitTestLocation, cons
     borderRect.moveBy(adjustedLocation);
 
     auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(usedStyle(), borderRect);
-    return borderShape.shapeIntersectsHitTestLocation(hitTestLocation, style().deviceScaleFactor());
+    return borderShape.shapeIntersectsHitTestLocation(hitTestLocation, document().deviceScaleFactor());
 }
 
 bool RenderBox::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
@@ -2103,7 +2103,7 @@ LayoutRect RenderBox::maskClipRect(const LayoutPoint& paintOffset)
         LayoutRect borderImageRect = borderBoxRect();
         
         // Apply outsets to the border box.
-        borderImageRect.expand(style().maskBorderOutsets(style().deviceScaleFactor()));
+        borderImageRect.expand(style().maskBorderOutsets(document().deviceScaleFactor()));
         return borderImageRect;
     }
 
@@ -4751,7 +4751,7 @@ LayoutRect RenderBox::applyVisualEffectOverflow(const LayoutRect& borderBox, Enu
 
     // Now compute border-image-outset overflow.
     if (style().hasBorderImageOutsets()) {
-        auto borderOutsets = style().borderImageOutsets(style().deviceScaleFactor());
+        auto borderOutsets = style().borderImageOutsets(document().deviceScaleFactor());
         convertOutsetsToOverflowCoordinates(borderOutsets, writingMode());
 
         overflowMinX = std::min(overflowMinX, borderBox.x() - borderOutsets.left());

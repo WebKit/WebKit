@@ -50,6 +50,7 @@ struct UsedOutlineOffset {
     constexpr UsedOutlineOffset(CSS::ValueLiteral<CSS::LengthUnit::Px> literal) : value { literal } { }
 
     constexpr auto unresolvedValue() const { return value.unresolvedValue(); }
+    constexpr bool isZero() const { return value.isZero(); }
 
     constexpr bool operator==(const UsedOutlineOffset&) const = default;
 };

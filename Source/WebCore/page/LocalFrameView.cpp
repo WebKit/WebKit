@@ -2800,7 +2800,7 @@ std::pair<FixedContainerEdges, WeakElementEdges> LocalFrameView::fixedContainerE
         if (!border->isVisible())
             return samplingRect;
 
-        auto borderWidth = Style::evaluate<float>(border->width, style->usedZoomForLength(), style->deviceScaleFactor());
+        auto borderWidth = Style::evaluate<float>(border->width, style->usedZoomForLength(), page->deviceScaleFactor());
         if (borderWidth > thinBorderWidth)
             return samplingRect;
 

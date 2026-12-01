@@ -97,7 +97,7 @@ public:
                 auto aHasOutlineInVisualOverflow = a.hasOutlineInVisualOverflow();
                 auto bHasOutlineInVisualOverflow = b.hasOutlineInVisualOverflow();
                 if (aHasOutlineInVisualOverflow != bHasOutlineInVisualOverflow
-                    || (aHasOutlineInVisualOverflow && bHasOutlineInVisualOverflow && effectiveOutlineSize(a, a.usedZoomForLength(), a.deviceScaleFactor()) != effectiveOutlineSize(b, b.usedZoomForLength(), b.deviceScaleFactor())))
+                    || (aHasOutlineInVisualOverflow && bHasOutlineInVisualOverflow && (effectiveOutlineWidth(a) != effectiveOutlineWidth(b) || effectiveOutlineOffset(a) != effectiveOutlineOffset(b) || a.usedZoomForLength() != b.usedZoomForLength())))
                     return true;
             }
 
@@ -365,7 +365,6 @@ public:
             || a.lineFitEdge != b.lineFitEdge
             || a.usedZoom != b.usedZoom
             || a.textZoom != b.textZoom
-            || a.deviceScaleFactor != b.deviceScaleFactor
             || a.textSizeAdjust != b.textSizeAdjust
             || a.wordBreak != b.wordBreak
             || a.overflowWrap != b.overflowWrap

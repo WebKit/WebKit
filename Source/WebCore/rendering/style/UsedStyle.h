@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/LayoutRoundedRect.h>
+#include <WebCore/RenderObjectDocument.h>
 #include <WebCore/RenderObjectStyle.h>
 #include <WebCore/StyleComputedStyle+GettersInlines.h>
 #include <WebCore/StylePrimitiveNumericTypes+Evaluation.h>
@@ -86,8 +87,14 @@ public:
 private:
     friend class RenderObject;
 
-    float deviceScaleFactor() const { return computedStyle().deviceScaleFactor(); }
-    template<typename T, typename Value> T evaluateZoomed(const Value& value) const { return Style::evaluate<T>(value, computedStyle().usedZoomForLength(), deviceScaleFactor()); }
+    NODELETE float deviceScaleFactor() const { return m_renderer->document().deviceScaleFactor(); }
+    template<typename T, typename Value> T evaluateZoomed(const Value& value) const
+    {
+        // Zero snaps to zero, so skip fetching the device scale factor.
+        if (value.isZero())
+            return { };
+        return Style::evaluate<T>(value, computedStyle().usedZoomForLength(), deviceScaleFactor());
+    }
 
     LayoutSize borderRadiusReferenceSize(const LayoutSize& borderBoxSize) const
     {

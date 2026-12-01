@@ -242,7 +242,7 @@ void BorderPainter::paintBorder(const LayoutRect& rect, const UsedStyle& usedSty
             return false;
 
         auto rectWithOutsets = rect;
-        rectWithOutsets.expand(style.imageOutsets(borderImage, style.deviceScaleFactor()));
+        rectWithOutsets.expand(style.imageOutsets(borderImage, protect(document())->deviceScaleFactor()));
         return !rectWithOutsets.isEmpty();
     };
 

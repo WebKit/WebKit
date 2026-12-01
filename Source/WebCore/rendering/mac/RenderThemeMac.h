@@ -78,7 +78,7 @@ public:
     NODELETE IntSize sliderTickSize() const final;
     NODELETE int sliderTickOffsetFromTrackCenter() const final;
 
-    Style::PaddingBox platformPopupInternalPaddingBox(const Style::ComputedStyle&) const final;
+    Style::PaddingBox platformPopupInternalPaddingBox(const Style::ComputedStyle&, float deviceScaleFactor) const final;
     PopupMenuStyle::Size popupMenuSize(const Style::ComputedStyle&, IntRect&) const final;
 
     std::optional<FontCascadeDescription> controlFont(StyleAppearance, const FontCascade&, float zoomFactor) const final;
