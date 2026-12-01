@@ -35,6 +35,11 @@
 
 namespace WebCore {
 
+static bool isLineReaderSpecialCharacter(Latin1Character character)
+{
+    return character == newlineCharacter || character == carriageReturn || !character;
+}
+
 std::optional<String> BufferedLineReader::nextLine()
 {
     if (m_maybeSkipLF) {
@@ -53,6 +58,17 @@ std::optional<String> BufferedLineReader::nextLine()
     bool shouldReturnLine = false;
     bool checkForLF = false;
     while (!m_buffer.isEmpty()) {
+        // advancePastMultiple8() requires at least one character to remain in the current substring.
+        if (auto span = m_buffer.currentSubstringSpan8(); span.size() > 1) {
+            auto candidates = span.first(span.size() - 1);
+            size_t runLength = std::ranges::find_if(candidates, isLineReaderSpecialCharacter) - candidates.begin();
+            if (runLength) {
+                m_lineBuffer.append(candidates.first(runLength));
+                m_buffer.advancePastMultiple8(runLength);
+                continue;
+            }
+        }
+
         char16_t character = m_buffer.currentCharacter();
         m_buffer.advance();
 

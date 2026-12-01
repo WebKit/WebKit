@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../resources/runner.js"></script>
+<script>
+var sentence = "The quick brown fox jumps over the lazy dog while the line reader scans characters. ";
+var cueLine = sentence.repeat(4);
+var numberOfCues = 20000;
+
+function timestamp(seconds) {
+    var pad = function(value) { return String(value).padStart(2, "0"); };
+    return pad(Math.floor(seconds / 3600)) + ":" + pad(Math.floor(seconds / 60) % 60) + ":" + pad(seconds % 60) + ".000";
+}
+
+var vtt = ["WEBVTT", ""];
+for (var i = 0; i < numberOfCues; ++i) {
+    vtt.push(String(i + 1));
+    vtt.push(timestamp(i * 2) + " --> " + timestamp(i * 2 + 1));
+    vtt.push(cueLine, cueLine, cueLine, "");
+}
+var vttURL = URL.createObjectURL(new Blob([vtt.join("\n")], { type: "text/vtt" }));
+
+function runIteration() {
+    var video = document.createElement("video");
+    var track = document.createElement("track");
+    track.src = vttURL;
+    video.appendChild(track);
+
+    var startTime = PerfTestRunner.now();
+    track.onload = function() {
+        var elapsed = PerfTestRunner.now() - startTime;
+        if (track.track.cues.length !== numberOfCues)
+            PerfTestRunner.logInfo("Expected " + numberOfCues + " cues, got " + track.track.cues.length);
+        if (PerfTestRunner.measureValueAsync(elapsed))
+            setTimeout(runIteration, 0);
+    };
+    track.track.mode = "hidden";
+}
+
+PerfTestRunner.prepareToMeasureValuesAsync({
+    unit: "ms",
+    description: "This benchmark tests loading a WebVTT file whose cues are made of long text lines"
+});
+runIteration();
+</script>
+</body>
+</html>
