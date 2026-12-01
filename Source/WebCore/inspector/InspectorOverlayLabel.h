@@ -71,6 +71,8 @@ public:
         {
             ASSERT(alignment != Alignment::None || direction == Direction::None);
         }
+
+        friend bool operator==(const Arrow&, const Arrow&) = default;
     };
 
     struct Content {
@@ -84,11 +86,15 @@ public:
 
             Type type;
             Color color;
+
+            friend bool operator==(const Decoration&, const Decoration&) = default;
         };
 
         String text;
         Color textColor;
         Decoration decoration { Decoration::Type::None, Color::transparentBlack };
+
+        friend bool operator==(const Content&, const Content&) = default;
     };
 
     WEBCORE_EXPORT InspectorOverlayLabel(Vector<Content>&&, FloatPoint, Color backgroundColor, Arrow);
@@ -96,8 +102,13 @@ public:
 
     Path draw(GraphicsContext&, float maximumLineWidth = 0);
 
+    FloatPoint location() const { return m_location; }
+    void setLocation(FloatPoint location) { m_location = location; }
+
     static FloatSize expectedSize(const Vector<Content>&, Arrow::Direction);
     static FloatSize expectedSize(const String&, Arrow::Direction);
+
+    friend bool operator==(const InspectorOverlayLabel&, const InspectorOverlayLabel&) = default;
 
 private:
     friend struct IPC::ArgumentCoder<InspectorOverlayLabel>;

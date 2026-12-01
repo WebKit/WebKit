@@ -317,6 +317,36 @@ static void drawFragmentHighlight(GraphicsContext& context, Node& node, const In
     drawFragmentHighlight(context, highlight.quads, highlight, bounds);
 }
 
+template<typename MapPoint>
+static Path mapPathPoints(const Path& path, const MapPoint& mapPoint)
+{
+    Path newPath;
+    path.applyElements([&](const PathElement& pathElement) {
+        switch (pathElement.type) {
+        case PathElement::Type::MoveToPoint:
+            newPath.moveTo(mapPoint(pathElement.points[0]));
+            break;
+
+        case PathElement::Type::AddLineToPoint:
+            newPath.addLineTo(mapPoint(pathElement.points[0]));
+            break;
+
+        case PathElement::Type::AddCurveToPoint:
+            newPath.addBezierCurveTo(mapPoint(pathElement.points[0]), mapPoint(pathElement.points[1]), mapPoint(pathElement.points[2]));
+            break;
+
+        case PathElement::Type::AddQuadCurveToPoint:
+            newPath.addQuadCurveTo(mapPoint(pathElement.points[0]), mapPoint(pathElement.points[1]));
+            break;
+
+        case PathElement::Type::CloseSubpath:
+            newPath.closeSubpath();
+            break;
+        }
+    });
+    return newPath;
+}
+
 static std::optional<InspectorOverlay::Highlight::ShapeOutside> buildShapeOutsideHighlight(Node& node)
 {
     CheckedPtr renderer = node.renderer();
@@ -352,43 +382,14 @@ static std::optional<InspectorOverlay::Highlight::ShapeOutside> buildShapeOutsid
         return shapeOutside;
     }
 
-    const auto mapPoints = [&] (const Path& path) {
-        Path newPath;
-        path.applyElements([&] (const PathElement& pathElement) {
-            const auto localToRoot = [&] (size_t index) {
-                const FloatPoint& point = pathElement.points[index];
-                return containingView->contentsToRootView(renderer->localToAbsolute(shapeOutsideInfo->shapeToRendererPoint(point)));
-            };
-
-            switch (pathElement.type) {
-            case PathElement::Type::MoveToPoint:
-                newPath.moveTo(localToRoot(0));
-                break;
-
-            case PathElement::Type::AddLineToPoint:
-                newPath.addLineTo(localToRoot(0));
-                break;
-
-            case PathElement::Type::AddCurveToPoint:
-                newPath.addBezierCurveTo(localToRoot(0), localToRoot(1), localToRoot(2));
-                break;
-
-            case PathElement::Type::AddQuadCurveToPoint:
-                newPath.addQuadCurveTo(localToRoot(0), localToRoot(1));
-                break;
-
-            case PathElement::Type::CloseSubpath:
-                newPath.closeSubpath();
-                break;
-            }
-        });
-        return newPath;
+    const auto localToRoot = [&](const FloatPoint& point) {
+        return containingView->contentsToRootView(renderer->localToAbsolute(shapeOutsideInfo->shapeToRendererPoint(point)));
     };
 
     if (paths.marginShape.length())
-        shapeOutside.marginPath = mapPoints(paths.marginShape);
+        shapeOutside.marginPath = mapPathPoints(paths.marginShape, localToRoot);
 
-    shapeOutside.shapePath = mapPoints(paths.shape);
+    shapeOutside.shapePath = mapPathPoints(paths.shape, localToRoot);
     return shapeOutside;
 }
 
@@ -423,6 +424,77 @@ static void drawShapeHighlight(GraphicsContext& context, Node& node, InspectorOv
 {
     if (auto shapeOutside { buildShapeOutsideHighlight(node) })
         drawShapeHighlight(context, *shapeOutside, bounds);
+}
+
+static Vector<InspectorOverlayLabel::Content> elementTitleContents(Node&);
+
+// A highlighted quad is in its own frame's view, and everything else is in the local root's view.
+static void mapToMainFrameView(InspectorOverlay::Highlight& highlight, const LocalFrameView& view, const LocalFrameView& quadView)
+{
+    Ref localRootView { view };
+
+    const auto mapPoint = [&](const FloatPoint& point) {
+        return localRootView->convertToRootViewAcrossIsolatedFrames(point);
+    };
+
+    const auto mapQuad = [&](FloatQuad& quad) {
+        quad = localRootView->convertToRootViewAcrossIsolatedFrames(quad);
+    };
+
+    const auto mapQuads = [&](Vector<FloatQuad>& quads) {
+        for (auto& quad : quads)
+            mapQuad(quad);
+    };
+
+    const auto mapLabels = [&](Vector<InspectorOverlayLabel>& labels) {
+        for (auto& label : labels)
+            label.setLocation(mapPoint(label.location()));
+    };
+
+    const auto mapGridOverlay = [&](InspectorOverlay::Highlight::GridHighlightOverlay& gridOverlay) {
+        for (auto& gridLine : gridOverlay.gridLines)
+            gridLine = { mapPoint(gridLine.start()), mapPoint(gridLine.end()) };
+        mapQuads(gridOverlay.gaps);
+        for (auto& area : gridOverlay.areas)
+            mapQuad(area.quad);
+        mapLabels(gridOverlay.labels);
+    };
+
+    const auto mapFlexOverlay = [&](InspectorOverlay::Highlight::FlexHighlightOverlay& flexOverlay) {
+        mapQuad(flexOverlay.containerBounds);
+        mapQuads(flexOverlay.itemBounds);
+        mapQuads(flexOverlay.mainAxisGaps);
+        mapQuads(flexOverlay.mainAxisSpaceBetweenItemsAndGaps);
+        mapQuads(flexOverlay.spaceBetweenItemsAndCrossAxisSpace);
+        mapQuads(flexOverlay.crossAxisGaps);
+        mapLabels(flexOverlay.labels);
+    };
+
+    for (auto& quad : highlight.quads)
+        quad = quadView.convertToRootViewAcrossIsolatedFrames(quad);
+
+    for (auto& nodeInfo : highlight.nodeInfos) {
+        mapQuads(nodeInfo.quads);
+
+        if (auto& shapeOutside { nodeInfo.shapeOutside }) {
+            if (shapeOutside->boundingQuad)
+                mapQuad(*shapeOutside->boundingQuad);
+            if (shapeOutside->marginPath)
+                shapeOutside->marginPath = mapPathPoints(*shapeOutside->marginPath, mapPoint);
+            shapeOutside->shapePath = mapPathPoints(shapeOutside->shapePath, mapPoint);
+        }
+
+        if (nodeInfo.gridHighlightOverlay)
+            mapGridOverlay(*nodeInfo.gridHighlightOverlay);
+        if (nodeInfo.flexHighlightOverlay)
+            mapFlexOverlay(*nodeInfo.flexHighlightOverlay);
+    }
+
+    for (auto& gridOverlay : highlight.gridHighlightOverlays)
+        mapGridOverlay(gridOverlay);
+
+    for (auto& flexOverlay : highlight.flexHighlightOverlays)
+        mapFlexOverlay(flexOverlay);
 }
 
 InspectorOverlay::InspectorOverlay(InspectorOverlayOwner& owner)
@@ -571,17 +643,54 @@ void InspectorOverlay::paint(GraphicsContext& context)
         drawRulers(context, rulerExclusion);
 }
 
+auto InspectorOverlay::buildNodeInfo(Node& node) -> Highlight::NodeInfo
+{
+    Highlight nodeHighlight;
+    buildNodeHighlight(node, m_nodeHighlightConfig, nodeHighlight, CoordinateSystem::Document);
+
+    Highlight::NodeInfo nodeInfo;
+    nodeInfo.quads = WTF::move(nodeHighlight.quads);
+    if (m_nodeHighlightConfig.showInfo) {
+        nodeInfo.shapeOutside = buildShapeOutsideHighlight(node);
+        nodeInfo.titleContents = elementTitleContents(node);
+    }
+
+    // Kept with the node, since paint() draws them right after it.
+    if (m_nodeGridOverlayConfig)
+        nodeInfo.gridHighlightOverlay = buildGridOverlay({ node, *m_nodeGridOverlayConfig });
+    if (m_nodeFlexOverlayConfig)
+        nodeInfo.flexHighlightOverlay = buildFlexOverlay({ node, *m_nodeFlexOverlayConfig });
+
+    return nodeInfo;
+}
+
 void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, InspectorOverlay::CoordinateSystem coordinateSystem)
 {
     bool showRulers = shouldDrawRulers();
     if (!m_highlightNode && !m_highlightQuad && !m_highlightNodeList && !m_activeGridOverlays.size() && !m_activeFlexOverlays.size() && !showRulers)
         return;
 
+    bool isMainFrameView { coordinateSystem == CoordinateSystem::MainFrameView };
+    RefPtr<LocalFrameView> geometryView;
+    RefPtr<LocalFrameView> localRootView;
+    if (isMainFrameView) {
+        ASSERT(isFrameScoped());
+        RefPtr geometryFrame { frameForGeometry() };
+        geometryView = geometryFrame ? geometryFrame->view() : nullptr;
+        localRootView = geometryFrame ? geometryFrame->rootFrame().view() : nullptr;
+        if (!geometryView || !localRootView)
+            return;
+    }
+
     RefPtr highlightNodeList = m_highlightNodeList;
-    constexpr bool offsetBoundsByScroll = true;
+    bool offsetBoundsByScroll { !isMainFrameView };
 
     highlight.type = InspectorOverlay::Highlight::Type::None;
-    if (m_highlightNode) {
+    if (m_highlightNode && isMainFrameView) {
+        highlight.setDataFromConfig(m_nodeHighlightConfig);
+        highlight.type = InspectorOverlay::Highlight::Type::Node;
+        highlight.nodeInfos.append(buildNodeInfo(protect(*m_highlightNode)));
+    } else if (m_highlightNode) {
         buildNodeHighlight(protect(*m_highlightNode), m_nodeHighlightConfig, highlight, coordinateSystem);
 
         if (m_nodeGridOverlayConfig) {
@@ -597,6 +706,11 @@ void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, Insp
         highlight.setDataFromConfig(m_nodeHighlightConfig);
         for (unsigned i = 0; i < highlightNodeList->length(); ++i) {
             RefPtr node = highlightNodeList->item(i);
+
+            if (isMainFrameView) {
+                highlight.nodeInfos.append(buildNodeInfo(*node));
+                continue;
+            }
 
             InspectorOverlay::Highlight nodeHighlight;
             buildNodeHighlight(*node, m_nodeHighlightConfig, nodeHighlight, coordinateSystem);
@@ -667,6 +781,9 @@ void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, Insp
             highlight.rulerData = WTF::move(rulerData);
         }
     }
+
+    if (localRootView)
+        mapToMainFrameView(highlight, *localRootView, *geometryView);
 }
 
 void InspectorOverlay::hideHighlight()
@@ -1535,6 +1652,48 @@ Path InspectorOverlay::drawElementTitle(GraphicsContext& context, Node& node, co
 
     auto label { elementTitleLabel(WTF::move(labelContents), bounds, viewportSize, obscuredContentInsets) };
     return drawElementTitleLabel(context, label);
+}
+
+auto InspectorOverlay::drawFrameHighlight(GraphicsContext& context, const Highlight& highlight, const PageGeometry& pageGeometry) -> FrameHighlightGeometry
+{
+    FrameHighlightGeometry geometry;
+
+    if (highlight.type == Highlight::Type::Rects && !highlight.quads.isEmpty()) {
+        Highlight::Bounds bounds;
+        drawOutlinedQuad(context, highlight.quads[0], highlight.contentColor, highlight.contentOutlineColor, bounds);
+    }
+
+    for (auto& nodeInfo : highlight.nodeInfos) {
+        Highlight::Bounds bounds;
+        drawFragmentHighlight(context, nodeInfo.quads, highlight, bounds);
+
+        if (nodeInfo.shapeOutside)
+            drawShapeHighlight(context, *nodeInfo.shapeOutside, bounds);
+
+        FloatRect titleBounds;
+        if (!bounds.isEmpty() && !nodeInfo.titleContents.isEmpty()) {
+            auto titleContents { nodeInfo.titleContents };
+            auto label { elementTitleLabel(WTF::move(titleContents), bounds, pageGeometry.viewportSize, pageGeometry.obscuredContentInsets) };
+            titleBounds = drawElementTitleLabel(context, label).boundingRect();
+            titleBounds.moveBy(label.location());
+        }
+
+        if (nodeInfo.gridHighlightOverlay)
+            drawGridOverlay(context, *nodeInfo.gridHighlightOverlay);
+
+        if (nodeInfo.flexHighlightOverlay)
+            drawFlexOverlay(context, *nodeInfo.flexHighlightOverlay);
+
+        geometry.nodes.append({ bounds, titleBounds });
+    }
+
+    for (auto& gridHighlightOverlay : highlight.gridHighlightOverlays)
+        drawGridOverlay(context, gridHighlightOverlay);
+
+    for (auto& flexHighlightOverlay : highlight.flexHighlightOverlays)
+        drawFlexOverlay(context, flexHighlightOverlay);
+
+    return geometry;
 }
 
 static void drawLayoutPattern(GraphicsContext& context, const FloatQuad& quad, int hatchSpacing, const DashArray& dashes, float dashOffset, Flip flip)

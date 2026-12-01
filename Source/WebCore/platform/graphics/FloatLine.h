@@ -47,6 +47,8 @@ public:
     
     const FloatPoint& start() const LIFETIME_BOUND { return m_start; }
     const FloatPoint& end() const LIFETIME_BOUND { return m_end; }
+
+    friend bool operator==(const FloatLine&, const FloatLine&) = default;
     
     float length() const { return m_length; }
 

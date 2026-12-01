@@ -99,6 +99,8 @@ struct InspectorOverlayHighlight {
             WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(Area);
             String name;
             FloatQuad quad;
+
+            friend bool operator==(const Area&, const Area&) = default;
         };
 
         Color color;
@@ -106,6 +108,8 @@ struct InspectorOverlayHighlight {
         Vector<FloatQuad> gaps;
         Vector<Area> areas;
         Vector<InspectorOverlayLabel> labels;
+
+        friend bool operator==(const GridHighlightOverlay&, const GridHighlightOverlay&) = default;
     };
 
     struct FlexHighlightOverlay {
@@ -119,6 +123,8 @@ struct InspectorOverlayHighlight {
         Vector<FloatQuad> spaceBetweenItemsAndCrossAxisSpace;
         Vector<FloatQuad> crossAxisGaps;
         Vector<InspectorOverlayLabel> labels;
+
+        friend bool operator==(const FlexHighlightOverlay&, const FlexHighlightOverlay&) = default;
     };
 
     struct RulerData {
@@ -130,6 +136,8 @@ struct InspectorOverlayHighlight {
         Vector<FloatRect> boundsForGuides;
         float pageZoomFactor { 1 };
         String fontFamily;
+
+        friend bool operator==(const RulerData&, const RulerData&) = default;
     };
 
     struct ShapeOutside {
@@ -138,6 +146,26 @@ struct InspectorOverlayHighlight {
         std::optional<FloatQuad> boundingQuad;
         std::optional<Path> marginPath;
         Path shapePath;
+
+        friend bool operator==(const ShapeOutside& a, const ShapeOutside& b)
+        {
+            return a.boundingQuad == b.boundingQuad
+                && a.marginPath.has_value() == b.marginPath.has_value()
+                && (!a.marginPath || a.marginPath->definitelyEqual(*b.marginPath))
+                && a.shapePath.definitelyEqual(b.shapePath);
+        }
+    };
+
+    struct NodeInfo {
+        WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(NodeInfo);
+
+        Vector<FloatQuad> quads;
+        std::optional<ShapeOutside> shapeOutside;
+        Vector<InspectorOverlayLabel::Content> titleContents;
+        std::optional<GridHighlightOverlay> gridHighlightOverlay;
+        std::optional<FlexHighlightOverlay> flexHighlightOverlay;
+
+        friend bool operator==(const NodeInfo&, const NodeInfo&) = default;
     };
 
     void setDataFromConfig(const Config& config)
@@ -162,6 +190,9 @@ struct InspectorOverlayHighlight {
     Vector<GridHighlightOverlay> gridHighlightOverlays;
     Vector<FlexHighlightOverlay> flexHighlightOverlays;
     std::optional<RulerData> rulerData;
+    Vector<NodeInfo> nodeInfos;
+
+    friend bool operator==(const InspectorOverlayHighlight&, const InspectorOverlayHighlight&) = default;
 
     using Bounds = FloatRect;
 };
@@ -236,6 +267,20 @@ public:
     enum class CoordinateSystem {
         View, // Adjusts for the main frame's scroll offset.
         Document, // Does not adjust for the main frame's scroll offset.
+        MainFrameView, // Main frame view coordinates across isolated frames, with each node in nodeInfos.
+    };
+
+    struct PageGeometry {
+        FloatSize viewportSize;
+        FloatBoxExtent obscuredContentInsets;
+    };
+
+    struct FrameHighlightGeometry {
+        struct NodeGeometry {
+            FloatRect bounds;
+            FloatRect titleBounds;
+        };
+        Vector<NodeGeometry> nodes;
     };
 
     void update();
@@ -287,6 +332,8 @@ public:
     WEBCORE_EXPORT static void drawBounds(GraphicsContext&, std::span<const FloatRect>, const RulerViewport&);
     WEBCORE_EXPORT static void drawRulers(GraphicsContext&, const Highlight::RulerData&, const RulerViewport&, const Path& titlePath);
 
+    WEBCORE_EXPORT static FrameHighlightGeometry drawFrameHighlight(GraphicsContext&, const Highlight&, const PageGeometry&);
+
 private:
     using TimeRectPair = std::pair<MonotonicTime, FloatRect>;
 
@@ -306,6 +353,7 @@ private:
 
     Path drawElementTitle(GraphicsContext&, Node&, const Highlight::Bounds&);
     
+    Highlight::NodeInfo buildNodeInfo(Node&);
     std::optional<InspectorOverlayHighlight::GridHighlightOverlay> buildGridOverlay(const InspectorOverlay::Grid&, bool offsetBoundsByScroll = false);
     std::optional<InspectorOverlayHighlight::FlexHighlightOverlay> buildFlexOverlay(const InspectorOverlay::Flex&);
 
