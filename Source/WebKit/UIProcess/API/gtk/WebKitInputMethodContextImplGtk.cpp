@@ -124,6 +124,15 @@ static gboolean contextRetrieveSurrounding(WebKitInputMethodContextImplGtk* cont
     return TRUE;
 }
 
+static gboolean contextDeleteSurrounding(WebKitInputMethodContextImplGtk* context, int offset, int characterCount)
+{
+    if (characterCount < 0)
+        return FALSE;
+
+    g_signal_emit_by_name(context, "delete-surrounding", offset, static_cast<unsigned>(characterCount), nullptr);
+    return TRUE;
+}
+
 static void webkitInputMethodContextImplGtkConstructed(GObject* object)
 {
     G_OBJECT_CLASS(webkit_input_method_context_impl_gtk_parent_class)->constructed(object);
@@ -138,6 +147,7 @@ static void webkitInputMethodContextImplGtkConstructed(GObject* object)
     g_signal_connect_object(priv->context.get(), "preedit-end", G_CALLBACK(contextPreeditEndCallback), object, G_CONNECT_SWAPPED);
     g_signal_connect_object(priv->context.get(), "commit", G_CALLBACK(contextCommitCallback), object, G_CONNECT_SWAPPED);
     g_signal_connect_object(priv->context.get(), "retrieve-surrounding", G_CALLBACK(contextRetrieveSurrounding), object, G_CONNECT_SWAPPED);
+    g_signal_connect_object(priv->context.get(), "delete-surrounding", G_CALLBACK(contextDeleteSurrounding), object, G_CONNECT_SWAPPED);
 
     // Push the current hints so that the platform context starts with spell checking off.
     inputHintsChangedCallback(WEBKIT_INPUT_METHOD_CONTEXT_IMPL_GTK(object));
