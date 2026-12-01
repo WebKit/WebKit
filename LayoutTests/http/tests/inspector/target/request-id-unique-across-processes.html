@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("Target.PSON.RequestId");
+
+    suite.addTestCase({
+        name: "CrossSiteNavigation",
+        description: "Check that the requests of the process after a cross-site navigation do not reuse the requestIds of the process before it.",
+        async test() {
+            const requestCount = 40;
+            const crossSiteURL = "http://localhost:8000/inspector/target/request-id-unique-across-processes.html";
+
+            let requestIdentifiers = new Map;
+            let originalResourceRequestWillBeSent = WI.networkManager.resourceRequestWillBeSent;
+            WI.networkManager.resourceRequestWillBeSent = function(requestIdentifier, frameIdentifier, loaderIdentifier, request) {
+                let label = request?.url ? new URL(request.url).searchParams.get("process") : null;
+                if (label) {
+                    if (!requestIdentifiers.has(label))
+                        requestIdentifiers.set(label, new Set);
+                    requestIdentifiers.get(label).add(requestIdentifier);
+                }
+                return originalResourceRequestWillBeSent.apply(this, arguments);
+            };
+
+            async function sendRequests(label) {
+                requestIdentifiers.set(label, new Set);
+                WI.mainTarget.RuntimeAgent.evaluate(`for (let i = 0; i < ${requestCount}; ++i) fetch("/resources/dummy.js?process=${label}&i=" + i).catch(() => { })`);
+                while (requestIdentifiers.get(label).size < requestCount)
+                    await new Promise((resolve) => setTimeout(resolve, 20));
+                return requestIdentifiers.get(label);
+            }
+
+            let provisionalTargetCreated = false;
+            let targetAddedListener = WI.targetManager.addEventListener(WI.TargetManager.Event.TargetAdded, (event) => {
+                let {target} = event.data;
+                if (target instanceof WI.PageTarget && target.isProvisional)
+                    provisionalTargetCreated = true;
+            });
+
+            let identifiersBeforeNavigation = await sendRequests("before");
+
+            let pageLoadedPromise = InspectorTest.awaitEvent(FrontendTestHarness.Event.TestPageDidLoad);
+            WI.mainTarget.RuntimeAgent.evaluate(`location.href = ${JSON.stringify(crossSiteURL)}`);
+            await pageLoadedPromise;
+            while (WI.networkManager.mainFrame?.mainResource.url !== crossSiteURL)
+                await WI.networkManager.awaitEvent(WI.NetworkManager.Event.MainFrameDidChange);
+
+            let identifiersAfterNavigation = await sendRequests("after");
+
+            WI.targetManager.removeEventListener(WI.TargetManager.Event.TargetAdded, targetAddedListener);
+            WI.networkManager.resourceRequestWillBeSent = originalResourceRequestWillBeSent;
+
+            InspectorTest.expectThat(provisionalTargetCreated, "Should create a provisional page target for the cross-site navigation.");
+            InspectorTest.expectEqual(identifiersBeforeNavigation.size, requestCount, `Should have ${requestCount} requestIds from the process before the navigation.`);
+            InspectorTest.expectEqual(identifiersAfterNavigation.size, requestCount, `Should have ${requestCount} requestIds from the process after the navigation.`);
+
+            let reusedCount = 0;
+            for (let requestIdentifier of identifiersAfterNavigation) {
+                if (identifiersBeforeNavigation.has(requestIdentifier))
+                    ++reusedCount;
+            }
+            InspectorTest.expectEqual(reusedCount, 0, "The process after the navigation should not reuse a requestId of the process before it.");
+
+            // A process that served other pages before has larger identifiers, and then no requestId is reused by chance.
+            // So also check the part of the requestId that names the process.
+            function processPrefixes(identifiers) {
+                return new Set(Array.from(identifiers, (identifier) => identifier.substring(0, identifier.lastIndexOf("."))));
+            }
+            let prefixesBeforeNavigation = processPrefixes(identifiersBeforeNavigation);
+            let prefixesAfterNavigation = processPrefixes(identifiersAfterNavigation);
+            InspectorTest.expectThat(prefixesBeforeNavigation.size === 1 && prefixesAfterNavigation.size === 1, "All requestIds of one process should have the same prefix.");
+            InspectorTest.expectThat(prefixesBeforeNavigation.isDisjointFrom(prefixesAfterNavigation), "The requestIds of the two processes should have different prefixes.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Test that the requestIds of two processes of one page are different after a cross-site navigation.</p>
+</body>
+</html>

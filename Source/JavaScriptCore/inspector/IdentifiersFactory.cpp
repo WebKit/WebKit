@@ -27,6 +27,7 @@
 #include "config.h"
 #include "IdentifiersFactory.h"
 
+#include <wtf/NeverDestroyed.h>
 #include <wtf/text/MakeString.h>
 
 namespace Inspector {
@@ -35,9 +36,21 @@ namespace {
 static unsigned long s_lastUsedIdentifier = 0;
 }
 
+static String& identifierPrefix()
+{
+    static NeverDestroyed<String> prefix { "0"_s };
+    return prefix;
+}
+
 static String addPrefixToIdentifier(unsigned long identifier)
 {
-    return makeString("0."_s, identifier);
+    return makeString(identifierPrefix(), '.', identifier);
+}
+
+void IdentifiersFactory::setIdentifierPrefix(const String& prefix)
+{
+    ASSERT(!prefix.isEmpty());
+    identifierPrefix() = prefix;
 }
 
 String IdentifiersFactory::createIdentifier()

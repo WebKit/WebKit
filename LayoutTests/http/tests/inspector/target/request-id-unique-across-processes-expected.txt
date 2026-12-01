@@ -1,0 +1,12 @@
+Test that the requestIds of two processes of one page are different after a cross-site navigation.
+
+
+== Running test suite: Target.PSON.RequestId
+-- Running test case: CrossSiteNavigation
+PASS: Should create a provisional page target for the cross-site navigation.
+PASS: Should have 40 requestIds from the process before the navigation.
+PASS: Should have 40 requestIds from the process after the navigation.
+PASS: The process after the navigation should not reuse a requestId of the process before it.
+PASS: All requestIds of one process should have the same prefix.
+PASS: The requestIds of the two processes should have different prefixes.
+
