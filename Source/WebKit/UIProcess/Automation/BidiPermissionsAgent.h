@@ -28,6 +28,10 @@
 #if ENABLE(WEBDRIVER_BIDI)
 
 #include "WebDriverBidiBackendDispatchers.h"
+#include <WebCore/PermissionName.h>
+#include <WebCore/PermissionState.h>
+#include <WebCore/SecurityOriginData.h>
+#include <wtf/HashMap.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebKit {
@@ -40,10 +44,34 @@ public:
     BidiPermissionsAgent(WebAutomationSession&, Inspector::BackendDispatcher&);
     ~BidiPermissionsAgent() override;
 
-    void setPermission(Ref<JSON::Object>&& descriptor, const String& origin, Inspector::Protocol::BidiPermissions::PermissionState, const String& opt_userContext, Inspector::CommandCallback<void>&&) override;
+    // Returns the state set by permissions.setPermission for a page in the given user context whose top-level
+    // origin is topOrigin, or std::nullopt if the remote end has not set one.
+    std::optional<WebCore::PermissionState> permissionStateOverride(const String& userContextID, WebCore::PermissionName, const WebCore::SecurityOriginData& topOrigin) const;
+
+    // Inspector::BidiPermissionsBackendDispatcherHandler methods.
+    void setPermission(Ref<JSON::Object>&& descriptor, const String& origin, Inspector::Protocol::BidiPermissions::PermissionState, const String& opt_embeddedOrigin, const String& opt_userContext, Inspector::CommandCallback<void>&&) override;
 
 private:
+    void setStorageAccessPermission(const String& userContextID, const String& origin, const String& embeddedOrigin, bool granted, Inspector::CommandCallback<void>&&);
+
+    // The permission store entries set through WebDriver BiDi, for the permissions whose state WebKit
+    // answers in the UI process. Keyed by user context ID and then by the permission key, which is the
+    // top-level origin for these permissions.
+    // https://www.w3.org/TR/permissions/#dfn-permission-store
+    struct PermissionStoreEntries {
+        std::optional<WebCore::PermissionState> camera;
+        std::optional<WebCore::PermissionState> geolocation;
+        std::optional<WebCore::PermissionState> microphone;
+
+        static bool canHoldPermission(WebCore::PermissionName);
+        std::optional<WebCore::PermissionState> stateForPermission(WebCore::PermissionName) const;
+        std::optional<WebCore::PermissionState>* entryForPermission(WebCore::PermissionName);
+    };
+    using PermissionStore = HashMap<WebCore::SecurityOriginData, PermissionStoreEntries>;
+
     WeakPtr<WebAutomationSession> m_session;
+    const Ref<Inspector::BidiPermissionsBackendDispatcher> m_permissionsDomainDispatcher;
+    HashMap<String, PermissionStore> m_permissionStores;
 };
 
 } // namespace WebKit

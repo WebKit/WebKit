@@ -49,6 +49,7 @@ static bool didReceiveGeolocationRequest;
 static bool requestGeolocationPermissionDelegateResult;
 
 enum class RequestGeolocationSincePageLoad : bool { No, Yes };
+enum class ControlledByAutomation : bool { No, Yes };
 enum class GeolocationPermissionState {
     GrantedPermanently,
     DeniedPermanently,
@@ -207,7 +208,7 @@ TEST(PermissionsAPI, OnChange)
     EXPECT_STREQ(((NSString *)[scriptMessage body]).UTF8String, "prompt");
 }
 
-static void testPermissionsAPIForGeolocation(GeolocationPermissionState geolocationPermissionState, RequestGeolocationSincePageLoad requestGeolocationSincePageLoad, String expectedResult)
+static void testPermissionsAPIForGeolocation(GeolocationPermissionState geolocationPermissionState, RequestGeolocationSincePageLoad requestGeolocationSincePageLoad, String expectedResult, ControlledByAutomation controlledByAutomation = ControlledByAutomation::No)
 {
     RetainPtr pool = adoptNS([[WKProcessPool alloc] init]);
 
@@ -221,6 +222,8 @@ static void testPermissionsAPIForGeolocation(GeolocationPermissionState geolocat
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
     configuration.get().processPool = pool.get();
+    if (controlledByAutomation == ControlledByAutomation::Yes)
+        [configuration _setControlledByAutomation:YES];
 
     RetainPtr messageHandler = adoptNS([[PermissionsAPIMessageHandler alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"msg"];
@@ -232,9 +235,11 @@ static void testPermissionsAPIForGeolocation(GeolocationPermissionState geolocat
     switch (geolocationPermissionState) {
     case GeolocationPermissionState::GrantedPermanently:
         queryPermissionDelegateResult = WKPermissionDecisionGrant;
+        requestGeolocationPermissionDelegateResult = true;
         break;
     case GeolocationPermissionState::DeniedPermanently:
         queryPermissionDelegateResult = WKPermissionDecisionDeny;
+        requestGeolocationPermissionDelegateResult = false;
         break;
     case GeolocationPermissionState::GrantedFromPrompt:
         queryPermissionDelegateResult = WKPermissionDecisionPrompt;
@@ -322,6 +327,23 @@ TEST(PermissionsAPI, GeolocationPermissionDeniedPermanentlyAndGeolocationRequest
 TEST(PermissionsAPI, GeolocationPermissionDeniedPermanentlyAndGeolocationNotRequestedSinceLoad)
 {
     testPermissionsAPIForGeolocation(GeolocationPermissionState::DeniedPermanently, RequestGeolocationSincePageLoad::No, "prompt"_s);
+}
+
+// A page under automation reports a denied state that WebDriver BiDi's permissions.setPermission set before
+// it asks for its position. A denied state from the UI delegate must still be hidden until then.
+TEST(PermissionsAPI, GeolocationPermissionDeniedPermanentlyAndGeolocationNotRequestedSinceLoadUnderAutomation)
+{
+    testPermissionsAPIForGeolocation(GeolocationPermissionState::DeniedPermanently, RequestGeolocationSincePageLoad::No, "prompt"_s, ControlledByAutomation::Yes);
+}
+
+TEST(PermissionsAPI, GeolocationPermissionDeniedPermanentlyAndGeolocationRequestedSinceLoadUnderAutomation)
+{
+    testPermissionsAPIForGeolocation(GeolocationPermissionState::DeniedPermanently, RequestGeolocationSincePageLoad::Yes, "denied"_s, ControlledByAutomation::Yes);
+}
+
+TEST(PermissionsAPI, GeolocationPermissionGrantedPermanentlyAndGeolocationNotRequestedSinceLoadUnderAutomation)
+{
+    testPermissionsAPIForGeolocation(GeolocationPermissionState::GrantedPermanently, RequestGeolocationSincePageLoad::No, "granted"_s, ControlledByAutomation::Yes);
 }
 
 #if ENABLE(IPC_TESTING_API)

@@ -18730,6 +18730,20 @@ void WebPageProxy::queryPermission(const ClientOrigin& clientOrigin, const Permi
     }
 #endif
 
+#if ENABLE(WEBDRIVER_BIDI)
+    // A state set with WebDriver BiDi's permissions.setPermission is the permission store entry that
+    // navigator.permissions.query() reads, so it is reported as it was set. It is not subject to the checks
+    // below, which hide a decision the user made or stand in for one: whether capture can succeed on this
+    // device is not part of the permission's state, and "denied" is what the automation client asked for.
+    // FIXME: Requests for these features do not use this state yet.
+    if (RefPtr automationSession = activeAutomationSession()) {
+        if (auto state = automationSession->permissionStateOverride(*this, descriptor.name, clientOrigin.topOrigin)) {
+            completionHandler(*state);
+            return;
+        }
+    }
+#endif
+
     if (descriptor.name == PermissionName::Camera) {
 #if ENABLE(MEDIA_STREAM)
         Ref protectedUserMediaPermissionRequestManager = userMediaPermissionRequestManager();
@@ -18751,8 +18765,11 @@ void WebPageProxy::queryPermission(const ClientOrigin& clientOrigin, const Permi
         name = "geolocation"_s;
 
         // The decision to change denied to prompt is made directly in the WebProcess.
-        // (See the Permissions API code).
-        shouldChangeDeniedToPrompt = false;
+        // (See the Permissions API code). For a page under automation it is made here instead: the WebProcess
+        // reports denied as it is, so that a state set with WebDriver BiDi's permissions.setPermission (above)
+        // is visible before the page asks for its position, and any other denied state becomes prompt here.
+        // The WebProcess then reports the outcome of the page's own request, if it has made one.
+        shouldChangeDeniedToPrompt = isControlledByAutomation();
 #endif
     } else if (descriptor.name == PermissionName::Notifications || descriptor.name == PermissionName::Push) {
 #if ENABLE(NOTIFICATIONS)
