@@ -22,7 +22,7 @@
 #include "config.h"
 #include "RenderTheme.h"
 
-#include "BorderShape.h"
+#include "BorderShapePainter.h"
 #include "ButtonPart.h"
 #include "CSSContrastColorResolver.h"
 #include "CSSPropertyNames.h"
@@ -884,7 +884,7 @@ bool RenderTheme::paint(const RenderBox& box, ControlPart& part, const PaintInfo
 
     float deviceScaleFactor = box.document().deviceScaleFactor();
     auto zoomedRect = snapRectToDevicePixels(rect, deviceScaleFactor);
-    auto borderShape = BorderShape::shapeForBorderRect(box.usedStyle(), LayoutRect(zoomedRect));
+    auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(box.usedStyle(), LayoutRect(zoomedRect));
     auto controlStyle = extractControlStyleForRenderer(box);
     auto& context = paintInfo.context();
 

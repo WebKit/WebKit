@@ -50,38 +50,40 @@ class Path;
 
 class UsedStyle;
 
-// BorderShape is used to fill and clip to the shape formed by the border and padding boxes with border-radius.
+namespace Paint {
+
+// BorderShapePainter is used to fill and clip to the shape formed by the border and padding boxes with border-radius.
 // In future, this may be a more complex shape than a rounded rect, so accessors that return rounded rects
 // are deprecated.
-class BorderShape {
+class BorderShapePainter {
 public:
-    static BorderShape shapeForBorderRect(const UsedStyle&, const LayoutRect& borderRect, RectEdges<bool> closedEdges = { true });
+    static BorderShapePainter shapeForBorderRect(const UsedStyle&, const LayoutRect& borderRect, RectEdges<bool> closedEdges = { true });
     // overrideBorderWidths describe custom insets from the border box, used instead of the border widths from the style.
-    static BorderShape shapeForBorderRect(const UsedStyle&, const LayoutRect& borderRect, const RectEdges<LayoutUnit>& overrideBorderWidths, RectEdges<bool> closedEdges = { true });
+    static BorderShapePainter shapeForBorderRect(const UsedStyle&, const LayoutRect& borderRect, const RectEdges<LayoutUnit>& overrideBorderWidths, RectEdges<bool> closedEdges = { true });
 
-    // Create a BorderShape suitable for rendering an outline or shadow. borderRect is provided to
+    // Create a BorderShapePainter suitable for rendering an outline or shadow. borderRect is provided to
     // allow for scaling the corner radii; radii expand outward or shrink inward based on the offset
     // between borderRect and offsetRect.
-    static BorderShape shapeForOffsetRect(const UsedStyle&, const LayoutRect& borderRect, const LayoutRect& offsetRect, const RectEdges<LayoutUnit>& edgeWidths, RectEdges<bool> closedEdges = { true });
+    static BorderShapePainter shapeForOffsetRect(const UsedStyle&, const LayoutRect& borderRect, const LayoutRect& offsetRect, const RectEdges<LayoutUnit>& edgeWidths, RectEdges<bool> closedEdges = { true });
 
-    BorderShape(const LayoutRect& borderRect, const RectEdges<LayoutUnit>& borderWidths);
-    BorderShape(const LayoutRect& borderRect, const RectEdges<LayoutUnit>& borderWidths, const LayoutRoundedRectRadii&);
-    BorderShape(const LayoutRect& borderRect, const RectEdges<LayoutUnit>& borderWidths, const LayoutRoundedRectRadii&, const RectCorners<float>& cornerCurvatures);
+    BorderShapePainter(const LayoutRect& borderRect, const RectEdges<LayoutUnit>& borderWidths);
+    BorderShapePainter(const LayoutRect& borderRect, const RectEdges<LayoutUnit>& borderWidths, const LayoutRoundedRectRadii&);
+    BorderShapePainter(const LayoutRect& borderRect, const RectEdges<LayoutUnit>& borderWidths, const LayoutRoundedRectRadii&, const RectCorners<float>& cornerCurvatures);
 
-    BorderShape(const BorderShape&) = default;
+    BorderShapePainter(const BorderShapePainter&) = default;
 
     // Applies the `border-shape` property; subsequent painting and clipping uses its path(s) instead of the rounded rect.
     void setBorderShapePathOperations(RefPtr<PathOperation>&& outer, RefPtr<PathOperation>&& inner, Style::ZoomFactor);
 
     // Takes the border-shape (but not the radii or corner shapes) from `other`.
-    void copyBorderShapeFrom(const BorderShape& other) { m_outerPathOperation = other.m_outerPathOperation; m_innerPathOperation = other.m_innerPathOperation; m_zoom = other.m_zoom; }
+    void copyBorderShapeFrom(const BorderShapePainter& other) { m_outerPathOperation = other.m_outerPathOperation; m_innerPathOperation = other.m_innerPathOperation; m_zoom = other.m_zoom; }
 
     // True when `border-shape` is not `none`.
     bool requiresPathBasedRendering() const { return !!m_outerPathOperation; }
     // True for the single-shape ("stroke") form of `border-shape`.
     bool hasSingleBorderShape() const { return m_outerPathOperation && !m_innerPathOperation; }
 
-    BorderShape shapeWithBorderWidths(const RectEdges<LayoutUnit>&) const;
+    BorderShapePainter shapeWithBorderWidths(const RectEdges<LayoutUnit>&) const;
 
     LayoutRect borderRect() const { return m_borderRect.rect(); }
     LayoutRect innerEdgeRect() const { return m_innerEdgeRect.rect(); }
@@ -193,4 +195,5 @@ private:
     Style::ZoomFactor m_zoom { Style::ZoomFactor::none() };
 };
 
+} // namespace Paint
 } // namespace WebCore

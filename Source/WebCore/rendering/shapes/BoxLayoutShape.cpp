@@ -30,7 +30,7 @@
 #include "config.h"
 #include "BoxLayoutShape.h"
 
-#include "BorderShape.h"
+#include "BorderShapePainter.h"
 #include "PolygonLayoutShape.h"
 #include "RenderBoxInlines.h"
 #include "RenderElementInlines.h"
@@ -77,7 +77,7 @@ Vector<FloatPoint> BoxShapeGeometry::contour() const
 
 static BoxShapeGeometry computeHalfBorderBoxGeometry(const RenderBox& renderer)
 {
-    auto borderShape = BorderShape::shapeForBorderRect(renderer.usedStyle(), renderer.borderBoxRect());
+    auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(renderer.usedStyle(), renderer.borderBoxRect());
     auto& borderWidths = borderShape.borderWidths();
     auto halfTop = borderWidths.top() / 2;
     auto halfRight = borderWidths.right() / 2;
@@ -89,7 +89,7 @@ static BoxShapeGeometry computeHalfBorderBoxGeometry(const RenderBox& renderer)
     RectEdges<LayoutUnit> halfWidths { halfTop, halfRight, halfBottom, halfLeft };
 
     if (!borderShape.hasNonZeroRadii())
-        return { BorderShape { halfRect, halfWidths }, BoxShapeGeometry::Edge::Outer };
+        return { Paint::BorderShapePainter { halfRect, halfWidths }, BoxShapeGeometry::Edge::Outer };
 
     // The radius at the half-border-box edge is midway between the outer and inner (padding edge) radii.
     // FIXME: css-shapes-1 does not define the corner radii for half-border-box; this follows the
@@ -105,10 +105,10 @@ static BoxShapeGeometry computeHalfBorderBoxGeometry(const RenderBox& renderer)
         shrinkRadius(outerRadii.bottomRight(), halfRight, halfBottom)
     };
     auto cornerCurvatures = borderShape.cornerCurvatures();
-    radii.scale(BorderShape::constrainedRadiiScale(halfRect, radii, cornerCurvatures));
+    radii.scale(Paint::BorderShapePainter::constrainedRadiiScale(halfRect, radii, cornerCurvatures));
     if (!radii.areRenderableInRect(halfRect))
         radii.makeRenderableInRect(halfRect);
-    return { BorderShape { halfRect, halfWidths, radii, cornerCurvatures }, BoxShapeGeometry::Edge::Outer };
+    return { Paint::BorderShapePainter { halfRect, halfWidths, radii, cornerCurvatures }, BoxShapeGeometry::Edge::Outer };
 }
 
 BoxShapeGeometry computeGeometryForBoxShape(CSSBoxType box, const RenderBox& renderer)
@@ -118,22 +118,22 @@ BoxShapeGeometry computeGeometryForBoxShape(CSSBoxType box, const RenderBox& ren
     case CSSBoxType::MarginBox: {
         auto marginBox = renderer.marginBoxRect();
         if (!renderer.usedStyle().hasBorderRadius())
-            return { BorderShape { marginBox, { } }, BoxShapeGeometry::Edge::Outer };
+            return { Paint::BorderShapePainter { marginBox, { } }, BoxShapeGeometry::Edge::Outer };
 
-        auto borderShape = BorderShape::shapeForBorderRect(renderer.usedStyle(), renderer.borderBoxRect());
+        auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(renderer.usedStyle(), renderer.borderBoxRect());
         auto cornerCurvatures = borderShape.cornerCurvatures();
         auto radii = computeMarginBoxShapeRadii(borderShape.radii(), renderer);
         // Expanding the radii for the margins can push concave corners into each other, so re-run the
         // opposite-corner constraint rather than just the adjacent-corner one.
-        radii.scale(BorderShape::constrainedRadiiScale(marginBox, radii, cornerCurvatures));
+        radii.scale(Paint::BorderShapePainter::constrainedRadiiScale(marginBox, radii, cornerCurvatures));
         if (!radii.areRenderableInRect(marginBox))
             radii.makeRenderableInRect(marginBox);
-        return { BorderShape { marginBox, { }, radii, cornerCurvatures }, BoxShapeGeometry::Edge::Outer };
+        return { Paint::BorderShapePainter { marginBox, { }, radii, cornerCurvatures }, BoxShapeGeometry::Edge::Outer };
     }
     case CSSBoxType::HalfBorderBox:
         return computeHalfBorderBoxGeometry(renderer);
     case CSSBoxType::PaddingBox:
-        return { BorderShape::shapeForBorderRect(renderer.usedStyle(), renderer.borderBoxRect()), BoxShapeGeometry::Edge::Inner };
+        return { Paint::BorderShapePainter::shapeForBorderRect(renderer.usedStyle(), renderer.borderBoxRect()), BoxShapeGeometry::Edge::Inner };
     // fill-box compute to content-box for HTML elements.
     case CSSBoxType::FillBox:
     case CSSBoxType::ContentBox:
@@ -143,11 +143,11 @@ BoxShapeGeometry computeGeometryForBoxShape(CSSBoxType box, const RenderBox& ren
     case CSSBoxType::StrokeBox:
     case CSSBoxType::ViewBox:
     case CSSBoxType::BoxMissing:
-        return { BorderShape::shapeForBorderRect(renderer.usedStyle(), renderer.borderBoxRect()), BoxShapeGeometry::Edge::Outer };
+        return { Paint::BorderShapePainter::shapeForBorderRect(renderer.usedStyle(), renderer.borderBoxRect()), BoxShapeGeometry::Edge::Outer };
     }
 
     ASSERT_NOT_REACHED();
-    return { BorderShape::shapeForBorderRect(renderer.usedStyle(), renderer.borderBoxRect()), BoxShapeGeometry::Edge::Outer };
+    return { Paint::BorderShapePainter::shapeForBorderRect(renderer.usedStyle(), renderer.borderBoxRect()), BoxShapeGeometry::Edge::Outer };
 }
 
 LayoutRect BoxLayoutShape::shapeMarginLogicalBoundingBox() const

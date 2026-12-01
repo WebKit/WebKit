@@ -31,7 +31,7 @@
 
 #import "ARKitBadgeSystemImage.h"
 #import "AttachmentLayout.h"
-#import "BorderShape.h"
+#import "BorderShapePainter.h"
 #import "CSSToLengthConversionData.h"
 #import "CSSValueKey.h"
 #import "CSSValueKeywords.h"
@@ -346,7 +346,7 @@ void RenderThemeIOS::paintTextFieldDecorations(const RenderBox& box, const Paint
         shouldPaintFillAndInnerShadow = true;
 
     if (PAL::currentUserInterfaceIdiomIsVision() && shouldPaintFillAndInnerShadow) {
-        auto borderShape = BorderShape::shapeForBorderRect(box.usedStyle(), LayoutRect(rect));
+        auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(box.usedStyle(), LayoutRect(rect));
         auto path = borderShape.pathForOuterShape(protect(box.document())->deviceScaleFactor());
         context.setFillColor(Color::black.colorWithAlphaByte(10));
         context.drawPath(path);

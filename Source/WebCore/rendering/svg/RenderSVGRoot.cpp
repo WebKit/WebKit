@@ -25,7 +25,7 @@
 #include "config.h"
 #include "RenderSVGRoot.h"
 
-#include "BorderShape.h"
+#include "BorderShapePainter.h"
 #include "BoxDecorationPainter.h"
 #include "GraphicsContext.h"
 #include "HitTestResult.h"
@@ -394,7 +394,7 @@ void RenderSVGRoot::paintObject(PaintInfo& paintInfo, const LayoutPoint& paintOf
         // children should contribute to interaction regions.
         auto borderRect = LayoutRect(paintOffset, borderBoxSize());
         auto usedStyle = this->usedStyle();
-        auto borderShape = BorderShape::shapeForBorderRect(usedStyle, borderRect);
+        auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(usedStyle, borderRect);
         protect(paintInfo.eventRegionContext())->unite(borderShape.deprecatedPixelSnappedRoundedRect(document().deviceScaleFactor()), *this, usedStyle.computedStyle(), false, EventRegionContext::ContributeToInteractionRegions::No);
     }
 

@@ -134,7 +134,7 @@ public:
     FloatRect referenceBoxRect(CSSBoxType) const override;
 
 
-    // Don't use this; it doesn't make sense in a future world with corner-shape. Use BorderShape instead.
+    // Don't use this; it doesn't make sense in a future world with corner-shape. Use Paint::BorderShapePainter instead.
     WEBCORE_EXPORT LayoutRoundedRectRadii borderRadii() const;
 
     // IE extensions. Used to calculate offsetWidth/Height.  Overridden by inlines (RenderFlow)

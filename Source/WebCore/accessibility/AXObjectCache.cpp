@@ -60,7 +60,7 @@
 #include "AccessibilityTableColumn.h"
 #include "AccessibilityTableHeaderContainer.h"
 #include "AriaNotifyOptions.h"
-#include "BorderShape.h"
+#include "BorderShapePainter.h"
 #include "CaretRectComputation.h"
 #include "Chrome.h"
 #include "ChromeClient.h"
@@ -7268,7 +7268,7 @@ void AXObjectCache::onPaint(const RenderObject& renderer, IntRect&& paintRect, c
                 } else if (renderBox->usedStyle().hasBorderRadius()) {
                     auto borderRect = renderBox->borderBoxRect();
                     borderRect.inflate(shapePathInflationPx);
-                    auto borderShape = BorderShape::shapeForBorderRect(renderBox->usedStyle(), WTF::move(borderRect));
+                    auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(renderBox->usedStyle(), WTF::move(borderRect));
                     auto path = borderShape.pathForOuterShape(renderer.document().deviceScaleFactor());
                     mapPathToPaintRect(path);
                     m_geometryManager->cachePathForID(*axID, WTF::makeUnique<Path>(WTF::move(path)));

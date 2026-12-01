@@ -28,7 +28,7 @@
 
 #include "BorderData.h"
 #include "BorderEdge.h"
-#include "BorderShape.h"
+#include "BorderShapePainter.h"
 #include "CachedImage.h"
 #include "FloatRoundedRect.h"
 #include "GeometryUtilities.h"
@@ -152,7 +152,7 @@ std::optional<Path> BorderPainter::pathForBorderArea(const LayoutRect& rect, con
     if (!decorationHasAllSimpleEdges(edges))
         return std::nullopt;
 
-    auto borderShape = BorderShape::shapeForBorderRect(usedStyle, rect, closedEdges);
+    auto borderShape = BorderShapePainter::shapeForBorderRect(usedStyle, rect, closedEdges);
     return borderShape.pathForBorderArea(deviceScaleFactor);
 }
 
@@ -264,8 +264,8 @@ void BorderPainter::paintBorder(const LayoutRect& rect, const UsedStyle& usedSty
         case BleedAvoidance::None:
         case BleedAvoidance::ShrinkBackground:
         case BleedAvoidance::UseTransparencyLayer:
-            return std::tuple<BorderShape, BorderEdges> {
-                BorderShape::shapeForBorderRect(usedStyle, rect, closedEdges),
+            return std::tuple<BorderShapePainter, BorderEdges> {
+                BorderShapePainter::shapeForBorderRect(usedStyle, rect, closedEdges),
                 borderEdges(usedStyle, document().deviceScaleFactor(), closedEdges, { }, m_paintInfo.paintBehavior.contains(PaintBehavior::ForceBlackBorder))
             };
 
@@ -280,14 +280,14 @@ void BorderPainter::paintBorder(const LayoutRect& rect, const UsedStyle& usedSty
                 edges.left().width()
             };
 
-            return std::tuple<BorderShape, BorderEdges> {
-                BorderShape::shapeForBorderRect(usedStyle, rect, borderWidths, closedEdges),
+            return std::tuple<BorderShapePainter, BorderEdges> {
+                BorderShapePainter::shapeForBorderRect(usedStyle, rect, borderWidths, closedEdges),
                 WTF::move(edges)
             };
         }
         }
 
-        return std::tuple<BorderShape, BorderEdges> { BorderShape({ }, { 0_lu }), { } };
+        return std::tuple<BorderShapePainter, BorderEdges> { BorderShapePainter({ }, { 0_lu }), { } };
     }();
 
     bool haveAllSolidEdges = decorationHasAllSolidEdges(edges);
@@ -307,7 +307,7 @@ void BorderPainter::paintBorder(const LayoutRect& rect, const UsedStyle& usedSty
 }
 
 // https://drafts.csswg.org/css-borders-4/#border-shape-syntax
-void BorderPainter::paintBorderShape(const BorderShape& borderShape, const Sides& sides) const
+void BorderPainter::paintBorderShape(const BorderShapePainter& borderShape, const Sides& sides) const
 {
     auto& edge = sides.edges.at(sides.relevantSideForBorderShape);
     if (!edge.color().isVisible())
@@ -339,7 +339,7 @@ void BorderPainter::paintBorderShape(const BorderShape& borderShape, const Sides
     graphicsContext.fillPath(path);
 }
 
-void BorderPainter::paintSides(const BorderShape& borderShape, const Sides& sides) const
+void BorderPainter::paintSides(const BorderShapePainter& borderShape, const Sides& sides) const
 {
     GraphicsContext& graphicsContext = m_paintInfo.context();
 
@@ -533,7 +533,7 @@ bool BorderPainter::paintNinePieceImage(const LayoutRect& rect, const UsedStyle&
     return paintNinePieceImageImpl(rect, usedStyle, maskBorder, op);
 }
 
-void BorderPainter::paintTranslucentBorderSides(const BorderShape& borderShape, const Sides& sides, BoxSideSet edgesToDraw, bool antialias) const
+void BorderPainter::paintTranslucentBorderSides(const BorderShapePainter& borderShape, const Sides& sides, BoxSideSet edgesToDraw, bool antialias) const
 {
     // willBeOverdrawn assumes that we draw in order: top, bottom, left, right.
     // This is different from BoxSide enum order.
@@ -684,7 +684,7 @@ static bool joinRequiresMitre(BoxSide side, BoxSide adjacentSide, const BorderEd
     return false;
 }
 
-void BorderPainter::paintBorderSides(const BorderShape& borderShape, const Sides& sides, BoxSideSet edgeSet, bool antialias, const Color* overrideColor) const
+void BorderPainter::paintBorderSides(const BorderShapePainter& borderShape, const Sides& sides, BoxSideSet edgeSet, bool antialias, const Color* overrideColor) const
 {
     Path roundedPath;
     if (!sides.outerEdgeIsRectangular) {
@@ -745,7 +745,7 @@ void BorderPainter::paintBorderSides(const BorderShape& borderShape, const Sides
     paintOneSide(BoxSide::Right, BoxSide::Top, BoxSide::Bottom);
 }
 
-void BorderPainter::paintOneBorderSide(const BorderShape& borderShape, const Sides& sides, const LayoutRect& sideRect, BoxSide side, BoxSide adjacentSide1, BoxSide adjacentSide2, const Path* path, bool antialias, const Color* overrideColor) const
+void BorderPainter::paintOneBorderSide(const BorderShapePainter& borderShape, const Sides& sides, const LayoutRect& sideRect, BoxSide side, BoxSide adjacentSide1, BoxSide adjacentSide2, const Path* path, bool antialias, const Color* overrideColor) const
 {
     auto& edgeToRender = sides.edges.at(side);
     ASSERT(edgeToRender.widthForPainting());
@@ -788,7 +788,7 @@ void BorderPainter::paintOneBorderSide(const BorderShape& borderShape, const Sid
     }
 }
 
-void BorderPainter::drawBoxSideFromPath(const BorderShape& borderShape, const Path& borderPath, const BorderEdges& edges, float thickness, float drawThickness, BoxSide side, Color color, BorderStyle borderStyle, BleedAvoidance bleedAvoidance) const
+void BorderPainter::drawBoxSideFromPath(const BorderShapePainter& borderShape, const Path& borderPath, const BorderEdges& edges, float thickness, float drawThickness, BoxSide side, Color color, BorderStyle borderStyle, BleedAvoidance bleedAvoidance) const
 {
     if (thickness <= 0)
         return;
@@ -916,7 +916,7 @@ void BorderPainter::drawBoxSideFromPath(const BorderShape& borderShape, const Pa
     graphicsContext.drawRect(borderRect);
 }
 
-void BorderPainter::clipBorderSidePolygon(const BorderShape& borderShape, BoxSide side, bool firstEdgeMatches, bool secondEdgeMatches) const
+void BorderPainter::clipBorderSidePolygon(const BorderShapePainter& borderShape, BoxSide side, bool firstEdgeMatches, bool secondEdgeMatches) const
 {
     auto& graphicsContext = m_paintInfo.context();
 

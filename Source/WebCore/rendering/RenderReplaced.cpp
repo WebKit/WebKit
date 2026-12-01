@@ -26,7 +26,7 @@
 #include "RenderReplaced.h"
 
 #include "BackgroundPainter.h"
-#include "BorderShape.h"
+#include "BorderShapePainter.h"
 #include "BoxDecorationPainter.h"
 #include "DocumentMarkerController.h"
 #include "ElementRuleCollector.h"

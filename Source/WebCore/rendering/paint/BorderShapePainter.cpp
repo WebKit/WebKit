@@ -29,7 +29,7 @@
  */
 
 #include "config.h"
-#include "BorderShape.h"
+#include "BorderShapePainter.h"
 
 #include "AffineTransform.h"
 #include "BorderData.h"
@@ -48,6 +48,7 @@
 #include <cmath>
 
 namespace WebCore {
+namespace Paint {
 
 NODELETE static void zeroRadiiForOpenEdges(LayoutRoundedRectRadii& radii, RectEdges<bool> closedEdges)
 {
@@ -93,7 +94,7 @@ NODELETE static RectCorners<float> cornerCurvaturesFromStyle(const Style::Comput
 static void buildCornerInputs(const FloatRoundedRect&, const RectCorners<float>&,
     double leftWidth, double topWidth, double rightWidth, double bottomWidth, RectCorners<CornerInput>&);
 
-float BorderShape::constrainedRadiiScale(const LayoutRect& borderRect, const LayoutRoundedRectRadii& radii, const RectCorners<float>& cornerCurvatures)
+float BorderShapePainter::constrainedRadiiScale(const LayoutRect& borderRect, const LayoutRoundedRectRadii& radii, const RectCorners<float>& cornerCurvatures)
 {
     auto adjacent = calcBorderRadiiConstraintScaleFor(borderRect, radii);
 
@@ -104,12 +105,12 @@ float BorderShape::constrainedRadiiScale(const LayoutRect& borderRect, const Lay
     return std::min(adjacent, opposite);
 }
 
-BorderShape BorderShape::shapeForBorderRect(const UsedStyle& usedStyle, const LayoutRect& borderRect, RectEdges<bool> closedEdges)
+BorderShapePainter BorderShapePainter::shapeForBorderRect(const UsedStyle& usedStyle, const LayoutRect& borderRect, RectEdges<bool> closedEdges)
 {
     return shapeForBorderRect(usedStyle, borderRect, usedStyle.borderWidths(), closedEdges);
 }
 
-BorderShape BorderShape::shapeForBorderRect(const UsedStyle& usedStyle, const LayoutRect& borderRect, const RectEdges<LayoutUnit>& overrideBorderWidths, RectEdges<bool> closedEdges)
+BorderShapePainter BorderShapePainter::shapeForBorderRect(const UsedStyle& usedStyle, const LayoutRect& borderRect, const RectEdges<LayoutUnit>& overrideBorderWidths, RectEdges<bool> closedEdges)
 {
     auto usedBorderWidths = applyClosedEdges(overrideBorderWidths, closedEdges);
 
@@ -124,17 +125,17 @@ BorderShape BorderShape::shapeForBorderRect(const UsedStyle& usedStyle, const La
         if (!radii.areRenderableInRect(borderRect))
             radii.makeRenderableInRect(borderRect);
 
-        auto shape = BorderShape { borderRect, usedBorderWidths, radii, cornerCurvatures };
+        auto shape = BorderShapePainter { borderRect, usedBorderWidths, radii, cornerCurvatures };
         shape.applyBorderShapeStyle(usedStyle.computedStyle());
         return shape;
     }
 
-    auto shape = BorderShape { borderRect, usedBorderWidths };
+    auto shape = BorderShapePainter { borderRect, usedBorderWidths };
     shape.applyBorderShapeStyle(usedStyle.computedStyle());
     return shape;
 }
 
-BorderShape BorderShape::shapeForOffsetRect(const UsedStyle& usedStyle, const LayoutRect& borderRect, const LayoutRect& offsetRect, const RectEdges<LayoutUnit>& edgeWidths, RectEdges<bool> closedEdges)
+BorderShapePainter BorderShapePainter::shapeForOffsetRect(const UsedStyle& usedStyle, const LayoutRect& borderRect, const LayoutRect& offsetRect, const RectEdges<LayoutUnit>& edgeWidths, RectEdges<bool> closedEdges)
 {
     auto usedEdgeWidths = applyClosedEdges(edgeWidths, closedEdges);
 
@@ -156,7 +157,7 @@ BorderShape BorderShape::shapeForOffsetRect(const UsedStyle& usedStyle, const La
         if (!radii.areRenderableInRect(offsetRect))
             radii.makeRenderableInRect(offsetRect);
 
-        auto shape = BorderShape { offsetRect, usedEdgeWidths, radii, cornerCurvaturesFromStyle(usedStyle.computedStyle()) };
+        auto shape = BorderShapePainter { offsetRect, usedEdgeWidths, radii, cornerCurvaturesFromStyle(usedStyle.computedStyle()) };
 
         // Always record the border-box shape for offset shapes: corners with no radius to expand or inset (bevel,
         // notch, square) are rebuilt by offsetting this reference curve to the moved rect
@@ -169,17 +170,17 @@ BorderShape BorderShape::shapeForOffsetRect(const UsedStyle& usedStyle, const La
         return shape;
     }
 
-    return BorderShape { offsetRect, usedEdgeWidths };
+    return BorderShapePainter { offsetRect, usedEdgeWidths };
 }
 
-BorderShape::BorderShape(const LayoutRect& borderRect, const RectEdges<LayoutUnit>& borderWidths)
+BorderShapePainter::BorderShapePainter(const LayoutRect& borderRect, const RectEdges<LayoutUnit>& borderWidths)
     : m_borderRect(borderRect)
     , m_innerEdgeRect(computeInnerEdgeRoundedRect(m_borderRect, borderWidths))
     , m_borderWidths(borderWidths)
 {
 }
 
-BorderShape::BorderShape(const LayoutRect& borderRect, const RectEdges<LayoutUnit>& borderWidths, const LayoutRoundedRectRadii& radii)
+BorderShapePainter::BorderShapePainter(const LayoutRect& borderRect, const RectEdges<LayoutUnit>& borderWidths, const LayoutRoundedRectRadii& radii)
     : m_borderRect(borderRect, radii)
     , m_innerEdgeRect(computeInnerEdgeRoundedRect(m_borderRect, borderWidths))
     , m_borderWidths(borderWidths)
@@ -188,7 +189,7 @@ BorderShape::BorderShape(const LayoutRect& borderRect, const RectEdges<LayoutUni
     ASSERT(m_borderRect.isRenderable());
 }
 
-BorderShape::BorderShape(const LayoutRect& borderRect, const RectEdges<LayoutUnit>& borderWidths, const LayoutRoundedRectRadii& radii, const RectCorners<float>& cornerCurvatures)
+BorderShapePainter::BorderShapePainter(const LayoutRect& borderRect, const RectEdges<LayoutUnit>& borderWidths, const LayoutRoundedRectRadii& radii, const RectCorners<float>& cornerCurvatures)
     : m_borderRect(borderRect, radii)
     , m_innerEdgeRect(computeInnerEdgeRoundedRect(m_borderRect, borderWidths))
     , m_borderWidths(borderWidths)
@@ -198,14 +199,14 @@ BorderShape::BorderShape(const LayoutRect& borderRect, const RectEdges<LayoutUni
     ASSERT(m_borderRect.isRenderable());
 }
 
-void BorderShape::setBorderShapePathOperations(RefPtr<PathOperation>&& outer, RefPtr<PathOperation>&& inner, Style::ZoomFactor zoom)
+void BorderShapePainter::setBorderShapePathOperations(RefPtr<PathOperation>&& outer, RefPtr<PathOperation>&& inner, Style::ZoomFactor zoom)
 {
     m_outerPathOperation = WTF::move(outer);
     m_innerPathOperation = WTF::move(inner);
     m_zoom = zoom;
 }
 
-void BorderShape::applyBorderShapeStyle(const Style::ComputedStyle& style)
+void BorderShapePainter::applyBorderShapeStyle(const Style::ComputedStyle& style)
 {
     auto& borderShape = style.borderShape();
     if (borderShape.isNone())
@@ -214,9 +215,9 @@ void BorderShape::applyBorderShapeStyle(const Style::ComputedStyle& style)
     setBorderShapePathOperations(borderShape.outerOperation(), borderShape.innerOperation(), style.usedZoomForLength());
 }
 
-BorderShape BorderShape::shapeWithBorderWidths(const RectEdges<LayoutUnit>& borderWidths) const
+BorderShapePainter BorderShapePainter::shapeWithBorderWidths(const RectEdges<LayoutUnit>& borderWidths) const
 {
-    auto shape = BorderShape(m_borderRect.rect(), borderWidths, m_borderRect.radii(), m_cornerCurvatures);
+    auto shape = BorderShapePainter(m_borderRect.rect(), borderWidths, m_borderRect.radii(), m_cornerCurvatures);
     shape.m_offsetReferenceRect = m_offsetReferenceRect;
     shape.m_outerPathOperation = m_outerPathOperation;
     shape.m_innerPathOperation = m_innerPathOperation;
@@ -224,47 +225,47 @@ BorderShape BorderShape::shapeWithBorderWidths(const RectEdges<LayoutUnit>& bord
     return shape;
 }
 
-LayoutRoundedRect BorderShape::deprecatedRoundedRect() const
+LayoutRoundedRect BorderShapePainter::deprecatedRoundedRect() const
 {
     return m_borderRect;
 }
 
-LayoutRoundedRect BorderShape::deprecatedInnerRoundedRect() const
+LayoutRoundedRect BorderShapePainter::deprecatedInnerRoundedRect() const
 {
     return m_innerEdgeRect;
 }
 
-FloatRoundedRect BorderShape::deprecatedPixelSnappedRoundedRect(float deviceScaleFactor) const
+FloatRoundedRect BorderShapePainter::deprecatedPixelSnappedRoundedRect(float deviceScaleFactor) const
 {
     return m_borderRect.pixelSnappedRoundedRectForPainting(deviceScaleFactor);
 }
 
-FloatRoundedRect BorderShape::deprecatedPixelSnappedInnerRoundedRect(float deviceScaleFactor) const
+FloatRoundedRect BorderShapePainter::deprecatedPixelSnappedInnerRoundedRect(float deviceScaleFactor) const
 {
     return m_innerEdgeRect.pixelSnappedRoundedRectForPainting(deviceScaleFactor);
 }
 
-FloatRect BorderShape::snappedOuterRect(float deviceScaleFactor) const
+FloatRect BorderShapePainter::snappedOuterRect(float deviceScaleFactor) const
 {
     return snapRectToDevicePixels(m_borderRect.rect(), deviceScaleFactor);
 }
 
-FloatRect BorderShape::snappedInnerRect(float deviceScaleFactor) const
+FloatRect BorderShapePainter::snappedInnerRect(float deviceScaleFactor) const
 {
     return snapRectToDevicePixels(innerEdgeRect(), deviceScaleFactor);
 }
 
-bool BorderShape::innerShapeContains(const LayoutRect& rect) const
+bool BorderShapePainter::innerShapeContains(const LayoutRect& rect) const
 {
     return m_innerEdgeRect.contains(rect);
 }
 
-bool BorderShape::outerShapeContains(const LayoutRect& rect) const
+bool BorderShapePainter::outerShapeContains(const LayoutRect& rect) const
 {
     return m_borderRect.contains(rect);
 }
 
-bool BorderShape::shapeIntersectsHitTestLocation(const HitTestLocation& hitTestLocation, float deviceScaleFactor) const
+bool BorderShapePainter::shapeIntersectsHitTestLocation(const HitTestLocation& hitTestLocation, float deviceScaleFactor) const
 {
     // FIXME: This needs to handle area hit-testing
     if (!requiresPathBasedRendering() && !hasNonRoundCornerShape())
@@ -277,7 +278,7 @@ bool BorderShape::shapeIntersectsHitTestLocation(const HitTestLocation& hitTestL
     return pathForOuterShape(deviceScaleFactor).contains(hitTestLocation.point());
 }
 
-bool BorderShape::allCornersClippedOut(const LayoutRect& rect) const
+bool BorderShapePainter::allCornersClippedOut(const LayoutRect& rect) const
 {
     if (!hasNonZeroRadii())
         return true;
@@ -311,17 +312,17 @@ bool BorderShape::allCornersClippedOut(const LayoutRect& rect) const
     return true;
 }
 
-bool BorderShape::outerShapeIsRectangular() const
+bool BorderShapePainter::outerShapeIsRectangular() const
 {
     return !requiresPathBasedRendering() && !hasNonRoundCornerShape() && !m_borderRect.hasNonZeroRadii();
 }
 
-bool BorderShape::innerShapeIsRectangular() const
+bool BorderShapePainter::innerShapeIsRectangular() const
 {
     return !requiresPathBasedRendering() && !hasNonRoundCornerShape() && !m_innerEdgeRect.hasNonZeroRadii();
 }
 
-void BorderShape::move(LayoutSize offset)
+void BorderShapePainter::move(LayoutSize offset)
 {
     m_borderRect.move(offset);
     m_innerEdgeRect.move(offset);
@@ -329,7 +330,7 @@ void BorderShape::move(LayoutSize offset)
         m_offsetReferenceRect->move(offset);
 }
 
-void BorderShape::inflate(LayoutUnit amount)
+void BorderShapePainter::inflate(LayoutUnit amount)
 {
     m_borderRect.inflateWithRadii(amount);
     m_innerEdgeRect = computeInnerEdgeRoundedRect(m_borderRect, m_borderWidths);
@@ -406,7 +407,7 @@ NODELETE static bool isShaped(float curvature, const LayoutSize& radius, const L
     return !(cornerIsRebuiltFromReference(curvature) ? shapingRadius : radius).isEmpty();
 };
 
-bool BorderShape::hasNonRoundCornerShape() const
+bool BorderShapePainter::hasNonRoundCornerShape() const
 {
     const auto& radii = m_borderRect.radii();
     const auto& shapingRadii = m_offsetReferenceRect ? m_offsetReferenceRect->radii() : radii;
@@ -417,7 +418,7 @@ bool BorderShape::hasNonRoundCornerShape() const
         || isShaped(m_cornerCurvatures.bottomRight(), radii.bottomRight(), shapingRadii.bottomRight());
 }
 
-Vector<FloatPoint> BorderShape::outerShapeAsPolygon(float tolerance) const
+Vector<FloatPoint> BorderShapePainter::outerShapeAsPolygon(float tolerance) const
 {
     if (!hasNonRoundCornerShape())
         return { };
@@ -427,7 +428,7 @@ Vector<FloatPoint> BorderShape::outerShapeAsPolygon(float tolerance) const
     return PathUtilities::flattenPathToContour(path, tolerance);
 }
 
-Vector<FloatPoint> BorderShape::innerShapeAsPolygon(float tolerance) const
+Vector<FloatPoint> BorderShapePainter::innerShapeAsPolygon(float tolerance) const
 {
     if (!hasNonRoundCornerShape())
         return { };
@@ -437,14 +438,14 @@ Vector<FloatPoint> BorderShape::innerShapeAsPolygon(float tolerance) const
     return PathUtilities::flattenPathToContour(path, tolerance);
 }
 
-Path BorderShape::pathForOuterRoundedRect(const FloatRoundedRect& outerSnapped) const
+Path BorderShapePainter::pathForOuterRoundedRect(const FloatRoundedRect& outerSnapped) const
 {
     Path path;
     addRoundedRectToPath(outerSnapped, path);
     return path;
 }
 
-Path BorderShape::pathForInnerRoundedRect(const FloatRoundedRect& innerSnapped) const
+Path BorderShapePainter::pathForInnerRoundedRect(const FloatRoundedRect& innerSnapped) const
 {
     ASSERT(innerSnapped.isRenderable());
     Path path;
@@ -452,14 +453,14 @@ Path BorderShape::pathForInnerRoundedRect(const FloatRoundedRect& innerSnapped) 
     return path;
 }
 
-std::optional<FloatRoundedRect> BorderShape::snappedOffsetReferenceRect(float deviceScaleFactor) const
+std::optional<FloatRoundedRect> BorderShapePainter::snappedOffsetReferenceRect(float deviceScaleFactor) const
 {
     if (!m_offsetReferenceRect)
         return std::nullopt;
     return m_offsetReferenceRect->pixelSnappedRoundedRectForPainting(deviceScaleFactor);
 }
 
-std::optional<FloatRoundedRect> BorderShape::offsetReferenceRect() const
+std::optional<FloatRoundedRect> BorderShapePainter::offsetReferenceRect() const
 {
     if (!m_offsetReferenceRect)
         return std::nullopt;
@@ -512,7 +513,7 @@ static ContourResult addOuterCornerShapeToPath(Path& path, const FloatRoundedRec
     return borderContourPath(path, cornerRects, didRebuildCorners ? &outerRect : nullptr);
 }
 
-std::optional<Path> BorderShape::pathForShapedRect(const FloatRoundedRect& roundedRect, const RectCorners<float>& cornerCurvatures)
+std::optional<Path> BorderShapePainter::pathForShapedRect(const FloatRoundedRect& roundedRect, const RectCorners<float>& cornerCurvatures)
 {
     auto& radii = roundedRect.radii();
     auto isRound = [](float curvature, const FloatSize& radius) {
@@ -532,7 +533,7 @@ std::optional<Path> BorderShape::pathForShapedRect(const FloatRoundedRect& round
     return path;
 }
 
-Path BorderShape::pathForOuterCornerShape(const FloatRoundedRect& outerSnapped, const std::optional<FloatRoundedRect>& snappedOffsetReference) const
+Path BorderShapePainter::pathForOuterCornerShape(const FloatRoundedRect& outerSnapped, const std::optional<FloatRoundedRect>& snappedOffsetReference) const
 {
     Path path;
     bool useAlignedToCurve = snappedOffsetReference && (cornersUseAlignedToCurveOffset(m_cornerCurvatures) || cornersHaveConvexSuperellipse(m_cornerCurvatures));
@@ -569,7 +570,7 @@ static ContourResult addInnerCornerShapeToPath(Path& path, const FloatRoundedRec
     return borderContourPath(path, cornerRects, &innerRect);
 }
 
-Path BorderShape::pathForInnerCornerShape(const FloatRoundedRect& outerSnapped, const FloatRoundedRect& innerSnapped, const std::optional<FloatRoundedRect>& snappedOffsetReference) const
+Path BorderShapePainter::pathForInnerCornerShape(const FloatRoundedRect& outerSnapped, const FloatRoundedRect& innerSnapped, const std::optional<FloatRoundedRect>& snappedOffsetReference) const
 {
     Path path;
     bool useAlignedToCurve = snappedOffsetReference && (cornersUseAlignedToCurveOffset(m_cornerCurvatures) || cornersHaveConvexSuperellipse(m_cornerCurvatures));
@@ -591,7 +592,7 @@ Path BorderShape::pathForInnerCornerShape(const FloatRoundedRect& outerSnapped, 
 }
 
 // https://drafts.csswg.org/css-borders-4/#border-shape-geometry-box
-FloatRect BorderShape::borderShapeReferenceRect(const PathOperation& operation, bool isInnerShape, float deviceScaleFactor) const
+FloatRect BorderShapePainter::borderShapeReferenceRect(const PathOperation& operation, bool isInnerShape, float deviceScaleFactor) const
 {
     auto snappedHalfBorderBox = [&] {
         auto halfBorderBox = borderRect();
@@ -620,7 +621,7 @@ FloatRect BorderShape::borderShapeReferenceRect(const PathOperation& operation, 
     case CSSBoxType::FillBox:
     case CSSBoxType::StrokeBox:
     case CSSBoxType::ViewBox:
-        // FIXME: BorderShape doesn't know about the margin or content boxes yet.
+        // FIXME: BorderShapePainter doesn't know about the margin or content boxes yet.
         return snappedOuterRect(deviceScaleFactor);
     }
 
@@ -628,7 +629,7 @@ FloatRect BorderShape::borderShapeReferenceRect(const PathOperation& operation, 
     return snappedOuterRect(deviceScaleFactor);
 }
 
-Path BorderShape::pathForBorderShape(const PathOperation& operation, bool isInnerShape, float deviceScaleFactor) const
+Path BorderShapePainter::pathForBorderShape(const PathOperation& operation, bool isInnerShape, float deviceScaleFactor) const
 {
     if (auto* shapeOperation = dynamicDowncast<ShapePathOperation>(operation))
         return shapeOperation->pathForReferenceRect(borderShapeReferenceRect(operation, isInnerShape, deviceScaleFactor), m_zoom);
@@ -637,7 +638,7 @@ Path BorderShape::pathForBorderShape(const PathOperation& operation, bool isInne
     return { };
 }
 
-Path BorderShape::pathForOuterShape(float deviceScaleFactor) const
+Path BorderShapePainter::pathForOuterShape(float deviceScaleFactor) const
 {
     if (m_outerPathOperation)
         return pathForBorderShape(protect(*m_outerPathOperation), false, deviceScaleFactor);
@@ -648,7 +649,7 @@ Path BorderShape::pathForOuterShape(float deviceScaleFactor) const
     return pathForOuterRoundedRect(outerSnapped);
 }
 
-Path BorderShape::pathForInnerShape(float deviceScaleFactor) const
+Path BorderShapePainter::pathForInnerShape(float deviceScaleFactor) const
 {
     if (m_outerPathOperation) {
         // With a single shape, the inner edge of the stroke is approximated by evaluating the shape against the padding box.
@@ -666,7 +667,7 @@ Path BorderShape::pathForInnerShape(float deviceScaleFactor) const
     return pathForInnerRoundedRect(innerSnapped);
 }
 
-void BorderShape::addOuterShapeToPath(Path& path, float deviceScaleFactor) const
+void BorderShapePainter::addOuterShapeToPath(Path& path, float deviceScaleFactor) const
 {
     if (requiresPathBasedRendering()) {
         path.addPath(pathForOuterShape(deviceScaleFactor), AffineTransform());
@@ -681,7 +682,7 @@ void BorderShape::addOuterShapeToPath(Path& path, float deviceScaleFactor) const
     addRoundedRectToPath(outerSnapped, path);
 }
 
-void BorderShape::addInnerShapeToPath(Path& path, float deviceScaleFactor) const
+void BorderShapePainter::addInnerShapeToPath(Path& path, float deviceScaleFactor) const
 {
     if (requiresPathBasedRendering()) {
         path.addPath(pathForInnerShape(deviceScaleFactor), AffineTransform());
@@ -698,7 +699,7 @@ void BorderShape::addInnerShapeToPath(Path& path, float deviceScaleFactor) const
     addRoundedRectToPath(innerSnapped, path);
 }
 
-std::optional<Path> BorderShape::pathForBorderArea(float deviceScaleFactor) const
+std::optional<Path> BorderShapePainter::pathForBorderArea(float deviceScaleFactor) const
 {
     if (requiresPathBasedRendering()) {
         if (hasSingleBorderShape())
@@ -728,7 +729,7 @@ std::optional<Path> BorderShape::pathForBorderArea(float deviceScaleFactor) cons
     return path;
 }
 
-void BorderShape::clipToOuterShape(GraphicsContext& context, float deviceScaleFactor) const
+void BorderShapePainter::clipToOuterShape(GraphicsContext& context, float deviceScaleFactor) const
 {
     if (requiresPathBasedRendering()) {
         context.clipPath(pathForOuterShape(deviceScaleFactor));
@@ -747,7 +748,7 @@ void BorderShape::clipToOuterShape(GraphicsContext& context, float deviceScaleFa
         context.clip(outerSnapped.rect());
 }
 
-void BorderShape::clipToInnerShape(GraphicsContext& context, float deviceScaleFactor) const
+void BorderShapePainter::clipToInnerShape(GraphicsContext& context, float deviceScaleFactor) const
 {
     if (requiresPathBasedRendering()) {
         context.clipPath(pathForInnerShape(deviceScaleFactor));
@@ -768,7 +769,7 @@ void BorderShape::clipToInnerShape(GraphicsContext& context, float deviceScaleFa
         context.clip(innerSnapped.rect());
 }
 
-void BorderShape::clipOutOuterShape(GraphicsContext& context, float deviceScaleFactor) const
+void BorderShapePainter::clipOutOuterShape(GraphicsContext& context, float deviceScaleFactor) const
 {
     if (requiresPathBasedRendering()) {
         context.clipOut(pathForOuterShape(deviceScaleFactor));
@@ -790,7 +791,7 @@ void BorderShape::clipOutOuterShape(GraphicsContext& context, float deviceScaleF
         context.clipOut(outerSnapped.rect());
 }
 
-void BorderShape::clipOutInnerShape(GraphicsContext& context, float deviceScaleFactor) const
+void BorderShapePainter::clipOutInnerShape(GraphicsContext& context, float deviceScaleFactor) const
 {
     if (requiresPathBasedRendering()) {
         context.clipOut(pathForInnerShape(deviceScaleFactor));
@@ -813,7 +814,7 @@ void BorderShape::clipOutInnerShape(GraphicsContext& context, float deviceScaleF
         context.clipOut(innerSnapped.rect());
 }
 
-void BorderShape::fillOuterShape(GraphicsContext& context, const Color& color, float deviceScaleFactor) const
+void BorderShapePainter::fillOuterShape(GraphicsContext& context, const Color& color, float deviceScaleFactor) const
 {
     if (requiresPathBasedRendering()) {
         context.setFillColor(color);
@@ -834,7 +835,7 @@ void BorderShape::fillOuterShape(GraphicsContext& context, const Color& color, f
         context.fillRect(outerSnapped.rect(), color);
 }
 
-void BorderShape::fillInnerShape(GraphicsContext& context, const Color& color, float deviceScaleFactor) const
+void BorderShapePainter::fillInnerShape(GraphicsContext& context, const Color& color, float deviceScaleFactor) const
 {
     if (requiresPathBasedRendering()) {
         context.setFillColor(color);
@@ -857,7 +858,7 @@ void BorderShape::fillInnerShape(GraphicsContext& context, const Color& color, f
         context.fillRect(innerSnapped.rect(), color);
 }
 
-void BorderShape::fillRectWithInnerHoleShape(GraphicsContext& context, const LayoutRect& outerRect, const Color& color, float deviceScaleFactor) const
+void BorderShapePainter::fillRectWithInnerHoleShape(GraphicsContext& context, const LayoutRect& outerRect, const Color& color, float deviceScaleFactor) const
 {
     auto outerSnapped = snapRectToDevicePixels(outerRect, deviceScaleFactor);
 
@@ -876,7 +877,7 @@ void BorderShape::fillRectWithInnerHoleShape(GraphicsContext& context, const Lay
     context.fillRectWithRoundedHole(outerSnapped, innerSnapped, color);
 }
 
-FloatRoundedRect BorderShape::snappedInnerEdgeRectForPainting(float deviceScaleFactor) const
+FloatRoundedRect BorderShapePainter::snappedInnerEdgeRectForPainting(float deviceScaleFactor) const
 {
     // Derive the inner rect from the already-snapped outer rect, insetting each side by the width
     // rounded to whole device pixels, so the gap (border/spread thickness) is equal on every side
@@ -903,7 +904,7 @@ FloatRoundedRect BorderShape::snappedInnerEdgeRectForPainting(float deviceScaleF
     return innerSnapped;
 }
 
-LayoutRoundedRect BorderShape::computeInnerEdgeRoundedRect(const LayoutRoundedRect& borderRoundedRect, const RectEdges<LayoutUnit>& borderWidths)
+LayoutRoundedRect BorderShapePainter::computeInnerEdgeRoundedRect(const LayoutRoundedRect& borderRoundedRect, const RectEdges<LayoutUnit>& borderWidths)
 {
     auto borderRect = borderRoundedRect.rect();
     auto width = std::max(0_lu, borderRect.width() - borderWidths.left() - borderWidths.right());
@@ -928,4 +929,5 @@ LayoutRoundedRect BorderShape::computeInnerEdgeRoundedRect(const LayoutRoundedRe
     return innerEdgeRect;
 }
 
+} // namespace Paint
 } // namespace WebCore

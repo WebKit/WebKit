@@ -28,7 +28,7 @@
 #include "ReplacedPainter.h"
 
 #include "AccessibilityRegionContext.h"
-#include "BorderShape.h"
+#include "BorderShapePainter.h"
 #include "BoxDecorationPainter.h"
 #include "DocumentMarkerController.h"
 #include "ElementInlines.h"
@@ -126,7 +126,7 @@ void ReplacedPainter::paintBox(RenderReplaced& replaced, PaintInfo& paintInfo, c
         // shape. The children still register their precise bounds via paintReplaced.
         if (replaced.visibleToHitTesting()) {
             auto borderRect = LayoutRect(adjustedPaintOffset, replaced.borderBoxSize());
-            auto borderShape = BorderShape::shapeForBorderRect(replaced.usedStyle(), borderRect);
+            auto borderShape = BorderShapePainter::shapeForBorderRect(replaced.usedStyle(), borderRect);
             auto contributeToInteractionRegions = (svgRootHasChildrenOrFilters && !isSkippedContentRoot(replaced))
                 ? EventRegionContext::ContributeToInteractionRegions::No
                 : EventRegionContext::ContributeToInteractionRegions::Yes;

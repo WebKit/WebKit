@@ -28,7 +28,7 @@
 #include "AXObjectCache.h"
 #include "BlockHitTester.h"
 #include "BlockPainter.h"
-#include "BorderShape.h"
+#include "BorderShapePainter.h"
 #include "BoxDecorationPainter.h"
 #include "ContainerNodeInlines.h"
 #include "Editor.h"

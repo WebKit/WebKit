@@ -26,7 +26,7 @@
 #include "config.h"
 #include "MotionPath.h"
 
-#include "BorderShape.h"
+#include "BorderShapePainter.h"
 #include "GeometryUtilities.h"
 #include "PathOperation.h"
 #include "PathTraversalState.h"
@@ -51,7 +51,7 @@ static FloatRoundedRect containingBlockRectForRenderer(const RenderObject& rende
         [&](const Style::BoxPath& offsetPath) -> FloatRoundedRect {
             auto referenceBox = offsetPath.referenceBox();
             auto referenceRect = container.referenceBoxRect(referenceBox);
-            auto borderShape = BorderShape::shapeForBorderRect(container.usedStyle(), LayoutRect(referenceRect));
+            auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(container.usedStyle(), LayoutRect(referenceRect));
             return borderShape.deprecatedPixelSnappedRoundedRect(container.document().deviceScaleFactor());
         },
         [&](const auto& offsetPath) -> FloatRoundedRect {
@@ -114,7 +114,7 @@ std::optional<MotionPathData> MotionPath::motionPathDataForRenderer(const Render
 
     MotionPathData data;
     data.containingBlockBoundingRect = containingBlockRectForRenderer(renderer, *container, offsetPath);
-    data.cornerCurvatures = BorderShape::shapeForBorderRect(container->usedStyle(), LayoutRect { container->referenceBoxRect(CSSBoxType::BorderBox) }).cornerCurvatures();
+    data.cornerCurvatures = Paint::BorderShapePainter::shapeForBorderRect(container->usedStyle(), LayoutRect { container->referenceBoxRect(CSSBoxType::BorderBox) }).cornerCurvatures();
     data.offsetFromContainingBlock = offsetFromContainer(renderer, *container, data.containingBlockBoundingRect.rect());
 
     auto zoom = renderer.style().usedZoomForLength();

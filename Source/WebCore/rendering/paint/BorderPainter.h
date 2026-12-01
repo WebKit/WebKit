@@ -30,10 +30,11 @@
 
 namespace WebCore {
 
-class BorderShape;
 class UsedStyle;
 
 namespace Paint {
+
+class BorderShapePainter;
 
 class BorderPainter {
 public:
@@ -64,19 +65,19 @@ private:
         bool appliedClipAlready { false };
         BoxSide relevantSideForBorderShape { BoxSide::Top };
     };
-    void paintSides(const BorderShape&, const Sides&) const;
-    void paintBorderShape(const BorderShape&, const Sides&) const;
+    void paintSides(const BorderShapePainter&, const Sides&) const;
+    void paintBorderShape(const BorderShapePainter&, const Sides&) const;
 
     template<typename T>
     bool paintNinePieceImageImpl(const LayoutRect&, const UsedStyle&, const T&, CompositeOperator = CompositeOperator::SourceOver) const;
 
-    void paintTranslucentBorderSides(const BorderShape&, const Sides&, BoxSideSet edgesToDraw, bool antialias) const;
-    void paintBorderSides(const BorderShape&, const Sides&, BoxSideSet edgesToDraw, bool antialias, const Color* overrideColor = nullptr) const;
+    void paintTranslucentBorderSides(const BorderShapePainter&, const Sides&, BoxSideSet edgesToDraw, bool antialias) const;
+    void paintBorderSides(const BorderShapePainter&, const Sides&, BoxSideSet edgesToDraw, bool antialias, const Color* overrideColor = nullptr) const;
 
-    void paintOneBorderSide(const BorderShape&, const Sides&, const LayoutRect& sideRect, BoxSide, BoxSide adjacentSide1, BoxSide adjacentSide2, const Path*, bool antialias, const Color* overrideColor) const;
+    void paintOneBorderSide(const BorderShapePainter&, const Sides&, const LayoutRect& sideRect, BoxSide, BoxSide adjacentSide1, BoxSide adjacentSide2, const Path*, bool antialias, const Color* overrideColor) const;
 
-    void drawBoxSideFromPath(const BorderShape&, const Path& borderPath, const BorderEdges&, float thickness, float drawThickness, BoxSide, Color, BorderStyle, BleedAvoidance) const;
-    void clipBorderSidePolygon(const BorderShape&, BoxSide, bool firstEdgeMatches, bool secondEdgeMatches) const;
+    void drawBoxSideFromPath(const BorderShapePainter&, const Path& borderPath, const BorderEdges&, float thickness, float drawThickness, BoxSide, Color, BorderStyle, BleedAvoidance) const;
+    void clipBorderSidePolygon(const BorderShapePainter&, BoxSide, bool firstEdgeMatches, bool secondEdgeMatches) const;
 
     LayoutRect borderRectAdjustedForBleedAvoidance(const LayoutRect&, BleedAvoidance) const;
 

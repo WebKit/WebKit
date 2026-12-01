@@ -3045,7 +3045,6 @@ rendering/AutoTableLayout.cpp @header:RenderStyleGetters @cost:6
 rendering/BaselineAlignment.cpp @header:RenderStyleGetters @cost:4
 rendering/BlockStepSizing.cpp @header:RenderStyleGetters @cost:4
 rendering/BorderEdge.cpp @header:RenderStyleGetters @cost:4
-rendering/BorderShape.cpp @header:RenderStyleGetters @cost:5
 rendering/BreakablePositions.cpp
 rendering/CSSFilterRenderer.cpp @header:RenderStyleGetters @cost:6
 rendering/CaretRectComputation.cpp @header:RenderStyleGetters @cost:6
@@ -3187,6 +3186,7 @@ rendering/paint/BackgroundPainter.cpp @header:RenderStyleGetters @cost:7
 rendering/paint/BlockHitTester.cpp @header:RenderStyleGetters @cost:3
 rendering/paint/BlockPainter.cpp @header:RenderStyleGetters @cost:8
 rendering/paint/BorderPainter.cpp @header:RenderStyleGetters @cost:6
+rendering/paint/BorderShapePainter.cpp @header:RenderStyleGetters @cost:5
 rendering/paint/BoxDecorationPainter.cpp @header:RenderStyleGetters @cost:5
 rendering/paint/ContentfulPaintChecker.cpp
 rendering/paint/EllipsisBoxPainter.cpp @header:RenderStyleGetters @cost:5

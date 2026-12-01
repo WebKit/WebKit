@@ -41,7 +41,9 @@ enum class BleedAvoidance : uint8_t {
 enum class StretchingMode { Normal, Explicit };
 
 class BorderEdge;
-class BorderShape;
+namespace Paint {
+class BorderShapePainter;
+}
 class GraphicsContext;
 class Image;
 class ImageBuffer;
@@ -210,7 +212,7 @@ public:
     inline LayoutUnit marginLogicalHeight() const;
     inline LayoutUnit marginLogicalWidth() const;
 
-    BorderShape borderShapeForContentClipping(const LayoutRect& borderBoxRect, RectEdges<bool> closedEdges = { true }) const;
+    Paint::BorderShapePainter borderShapeForContentClipping(const LayoutRect& borderBoxRect, RectEdges<bool> closedEdges = { true }) const;
     bool borderObscuresBackgroundEdge(const FloatSize& contextScale) const;
     bool borderObscuresBackground() const;
 

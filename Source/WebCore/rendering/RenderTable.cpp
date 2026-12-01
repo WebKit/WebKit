@@ -28,7 +28,7 @@
 #include "RenderTable.h"
 
 #include "AutoTableLayout.h"
-#include "BorderShape.h"
+#include "BorderShapePainter.h"
 #include "CollapsedBorderValue.h"
 #include "Document.h"
 #include "FixedTableLayout.h"

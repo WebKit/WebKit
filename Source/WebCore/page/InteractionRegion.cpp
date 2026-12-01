@@ -30,7 +30,7 @@
 #include "AXObjectCache.h"
 #include "AccessibilityObject.h"
 #include "BitmapImage.h"
-#include "BorderShape.h"
+#include "BorderShapePainter.h"
 #include "ContainerNodeInlines.h"
 #include "Document.h"
 #include "ElementAncestorIteratorInlines.h"
@@ -808,7 +808,7 @@ std::optional<RenderedInteractionRegion> interactionRegionForRenderedRegion(cons
         clipPath = path;
     } else if ((regionRendererBox = dynamicDowncast<RenderBox>(regionRenderer))) {
         CheckedRef shapeBox = backgroundBox ? *backgroundBox : *regionRendererBox;
-        auto borderShape = BorderShape::shapeForBorderRect(shapeBox->usedStyle(), shapeBox->borderBoxRect());
+        auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(shapeBox->usedStyle(), shapeBox->borderBoxRect());
         auto borderRadii = borderShape.radii();
         auto minRadius = borderRadii.minimumRadius();
         auto maxRadius = borderRadii.maximumRadius();

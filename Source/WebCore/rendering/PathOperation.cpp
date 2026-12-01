@@ -27,7 +27,7 @@
 #include "PathOperation.h"
 
 #include "AnimationUtilities.h"
-#include "BorderShape.h"
+#include "BorderShapePainter.h"
 #include "CSSRayValue.h"
 #include "SVGElement.h"
 #include "SVGElementTypeHelpers.h"
@@ -139,7 +139,7 @@ Ref<PathOperation> BoxPathOperation::clone() const
 std::optional<Path> BoxPathOperation::getPath(const TransformOperationData& data, Style::ZoomFactor) const
 {
     if (auto motionPathData = data.motionPathData) {
-        if (auto shaped = BorderShape::pathForShapedRect(motionPathData->offsetRect(), motionPathData->cornerCurvatures))
+        if (auto shaped = Paint::BorderShapePainter::pathForShapedRect(motionPathData->offsetRect(), motionPathData->cornerCurvatures))
             return shaped;
 
         Path path;

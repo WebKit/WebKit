@@ -28,7 +28,7 @@
 
 #include "BorderEdge.h"
 #include "BorderPainter.h"
-#include "BorderShape.h"
+#include "BorderShapePainter.h"
 #include "ContainerNodeInlines.h"
 #include "FloatPointGraph.h"
 #include "FloatRoundedRect.h"
@@ -121,7 +121,7 @@ void OutlinePainter::paintOutline(const RenderElement& renderer, const LayoutRec
     auto closedEdges = RectEdges<bool> { true };
 
     auto outlineEdgeWidths = RectEdges<LayoutUnit> { outlineWidth };
-    auto outlineShape = BorderShape::shapeForOffsetRect(usedStyle, paintRect, outerRect, outlineEdgeWidths, closedEdges);
+    auto outlineShape = BorderShapePainter::shapeForOffsetRect(usedStyle, paintRect, outerRect, outlineEdgeWidths, closedEdges);
 
     auto bleedAvoidance = BleedAvoidance::ShrinkBackground;
     auto appliedClipAlready = false;
@@ -311,7 +311,7 @@ void OutlinePainter::paintFocusRing(const RenderElement& renderer, const Vector<
     }
 
     // When all focus ring rects are contained within the first rect (the
-    // element's own rect for block elements with children), use BorderShape
+    // element's own rect for block elements with children), use BorderShapePainter
     // for correct radii computation. pathWithShrinkWrappedRects resolves radii
     // against the already-inflated rect then further adjusts them via
     // adjustedRadiiForHuggingCurve, producing incorrect rounding.
@@ -329,7 +329,7 @@ void OutlinePainter::paintFocusRing(const RenderElement& renderer, const Vector<
         auto borderRect = focusRingRects[0];
         auto outlineRect = borderRect;
         outlineRect.inflate(LayoutUnit(outlineOffset));
-        auto outlineShape = BorderShape::shapeForOffsetRect(usedStyle, borderRect, outlineRect, RectEdges<LayoutUnit> { }, RectEdges<bool> { true });
+        auto outlineShape = BorderShapePainter::shapeForOffsetRect(usedStyle, borderRect, outlineRect, RectEdges<LayoutUnit> { }, RectEdges<bool> { true });
         auto path = outlineShape.pathForOuterShape(deviceScaleFactor);
         drawFocusRing(m_paintInfo.context(), path, usedStyle, focusRingColor);
         return;

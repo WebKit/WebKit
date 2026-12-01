@@ -27,7 +27,7 @@
 #include "BackgroundPainter.h"
 
 #include "BorderPainter.h"
-#include "BorderShape.h"
+#include "BorderShapePainter.h"
 #include "CachedImage.h"
 #include "ColorBlending.h"
 #include "ContainerNodeInlines.h"
@@ -317,7 +317,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
             borderRect = shrinkRectByOneDevicePixel(m_paintInfo.context(), borderRect, snappingScaleFactor);
         }
 
-        return BorderShape::shapeForBorderRect(m_renderer.usedStyle(), borderRect, closedEdges);
+        return BorderShapePainter::shapeForBorderRect(m_renderer.usedStyle(), borderRect, closedEdges);
     };
 
     // Fast path for drawing simple color backgrounds.
@@ -994,7 +994,7 @@ void BackgroundPainter::paintBoxShadow(const LayoutRect& paintRect, const UsedSt
     if (context.paintingDisabled() || style.boxShadow().isNone())
         return;
 
-    const auto borderShape = BorderShape::shapeForBorderRect(usedStyle, paintRect, closedEdges);
+    const auto borderShape = BorderShapePainter::shapeForBorderRect(usedStyle, paintRect, closedEdges);
 
     bool hasBorderRadius = usedStyle.hasBorderRadius() || style.hasBorderShape();
     float snappingScaleFactor = document().pixelSnappingScaleFactor();
@@ -1045,7 +1045,7 @@ void BackgroundPainter::paintBoxShadow(const LayoutRect& paintRect, const UsedSt
                     spreadRect.inflate(LayoutSize { inflateX, inflateY });
                 } else
                     spreadRect.inflate(shadowSpread);
-                return BorderShape::shapeForOffsetRect(usedStyle, paintRect, spreadRect, { }, closedEdges);
+                return BorderShapePainter::shapeForOffsetRect(usedStyle, paintRect, spreadRect, { }, closedEdges);
             }();
 
             if (shadowShape.isEmpty())
@@ -1097,7 +1097,7 @@ void BackgroundPainter::paintBoxShadow(const LayoutRect& paintRect, const UsedSt
             adjustedBorderShape.clipOutOuterShape(context, snappingScaleFactor);
 
             if (hasBorderRadius) {
-                auto influenceShape = BorderShape::shapeForBorderRect(usedStyle, shadowRect);
+                auto influenceShape = BorderShapePainter::shapeForBorderRect(usedStyle, shadowRect);
                 auto influenceRadii = influenceShape.radii();
                 influenceRadii.expand(2 * shadowPaintingExtent + shadowSpread);
                 influenceShape.setRadii(influenceRadii);
@@ -1124,7 +1124,7 @@ void BackgroundPainter::paintBoxShadow(const LayoutRect& paintRect, const UsedSt
             if (!closedEdges.bottom())
                 outerRectExpandedToObscureOpenEdges.setHeight(outerRectExpandedToObscureOpenEdges.height() - std::min<LayoutUnit>(shadowOffset.height(), 0) + shadowInfluence);
 
-            auto shapeForInnerHole = BorderShape(outerRectExpandedToObscureOpenEdges, borderWidthsWithSpread, borderShape.radii(), borderShape.cornerCurvatures());
+            auto shapeForInnerHole = BorderShapePainter(outerRectExpandedToObscureOpenEdges, borderWidthsWithSpread, borderShape.radii(), borderShape.cornerCurvatures());
             // The shadow is cast by everything outside the inner border-shape path.
             shapeForInnerHole.copyBorderShapeFrom(borderShape);
             if (shapeForInnerHole.snappedInnerRect(snappingScaleFactor).isEmpty()) {

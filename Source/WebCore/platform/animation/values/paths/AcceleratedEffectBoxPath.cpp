@@ -29,7 +29,7 @@
 #if ENABLE(THREADED_ANIMATIONS)
 
 #include "AnimationUtilities.h"
-#include "BorderShape.h"
+#include "BorderShapePainter.h"
 #include "Path.h"
 #include "TransformOperationData.h"
 
@@ -40,7 +40,7 @@ namespace WebCore {
 std::optional<WebCore::Path> tryPath(const AcceleratedEffectBoxPath&, const TransformOperationData& data)
 {
     if (auto motionPathData = data.motionPathData) {
-        if (auto shaped = BorderShape::pathForShapedRect(motionPathData->offsetRect(), motionPathData->cornerCurvatures))
+        if (auto shaped = Paint::BorderShapePainter::pathForShapedRect(motionPathData->offsetRect(), motionPathData->cornerCurvatures))
             return shaped;
 
         WebCore::Path result;
