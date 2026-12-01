@@ -1319,6 +1319,7 @@ public:
     void timelineControllerMaximumAnimationFrameRateDidChange(AnimationTimelinesController&);
 
     ContentSecurityPolicyModeForExtension contentSecurityPolicyModeForExtension() const { return m_contentSecurityPolicyModeForExtension; }
+    bool isWebExtensionPage() const;
 
     WEBCORE_EXPORT void forceRepaintAllFrames();
 

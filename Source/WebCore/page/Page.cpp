@@ -3052,6 +3052,11 @@ void Page::timelineControllerMaximumAnimationFrameRateDidChange(AnimationTimelin
     chrome().client().renderingUpdateFramesPerSecondChanged();
 }
 
+bool Page::isWebExtensionPage() const
+{
+    return m_contentSecurityPolicyModeForExtension != ContentSecurityPolicyModeForExtension::None;
+}
+
 std::optional<FramesPerSecond> Page::preferredRenderingUpdateFramesPerSecond(OptionSet<PreferredRenderingUpdateOption> flags) const
 {
     // Unless the call site specifies an explicit set of options, this method will account for both

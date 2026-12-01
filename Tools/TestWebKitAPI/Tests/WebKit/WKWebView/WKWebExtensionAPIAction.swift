@@ -217,6 +217,61 @@ struct WKWebExtensionAPIActionTests {
         try await manager.run()
     }
 
+    // The popup page loads and runs script before its web view is in a window, so the page isn't
+    // focused yet. Focus events should still be dispatched, as extensions rely on them while loading.
+    @Test
+    func popupDispatchesFocusEventsBeforeItIsShown() async throws {
+        let popupScript = """
+            const dialog = document.getElementById('dialog')
+
+            const events = []
+            for (const type of [ 'focus', 'focusin', 'blur', 'focusout' ])
+                dialog.addEventListener(type, () => events.push(type))
+
+            browser.test.assertFalse(document.hasFocus(), 'The popup page should not be focused while it loads')
+
+            dialog.showModal()
+            browser.test.assertTrue(document.activeElement === dialog, 'showModal() should focus the dialog')
+
+            dialog.close()
+            browser.test.assertTrue(document.activeElement === dialog, 'The closed dialog should stay focused until focus fixup runs')
+
+            function checkAfterFocusFixup() {
+                if (document.activeElement === dialog) {
+                    setTimeout(checkAfterFocusFixup, 10)
+                    return
+                }
+
+                browser.test.assertDeepEq(events, [ 'focus', 'focusin', 'blur', 'focusout' ], 'The dialog should get focus events while the popup page is not focused')
+
+                browser.test.notifyPass()
+            }
+
+            checkAfterFocusFixup()
+            """
+
+        let resources: [String: Any] = [
+            "background.js": "browser.test.sendMessage('Test Popup Action')",
+            "popup.html": "<dialog id='dialog'><p>Loading</p></dialog><script src='popup.js'></script>",
+            "popup.js": popupScript,
+            "toolbar-16.png": makePNGData(size: CGSize(width: 16, height: 16), color: .red),
+            "toolbar-32.png": makePNGData(size: CGSize(width: 32, height: 32), color: .blue),
+        ]
+
+        let manager = try loadWebExtension(manifest: actionPopupManifest, resources: resources)
+        let context = try #require(manager.context)
+
+        try await manager.waitForTestMessage("Test Popup Action")
+
+        let action = try await manager.nextPresentedAction {
+            context.performAction(for: manager.defaultTab)
+        }
+
+        try await manager.run()
+
+        action.closePopup()
+    }
+
     @Test
     func presentPopupForAction() async throws {
         let resources: [String: Any] = [

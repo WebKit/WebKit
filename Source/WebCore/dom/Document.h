@@ -2257,6 +2257,8 @@ private:
 
     bool shouldUseTextScaleFactor() const;
 
+    bool canDispatchFocusOrBlurEvents() const;
+
     void updateTitleElement(Element& changingTitleElement);
     void willDetachPage() final;
     void frameDestroyed() final;
