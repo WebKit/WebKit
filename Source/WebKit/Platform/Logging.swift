@@ -95,9 +95,19 @@ struct PortableLogMessage: ExpressibleByStringInterpolation {
             output += literal
         }
 
+        #if hasFeature(Embedded)
+        // Embedded Swift has no String(describing:) for an arbitrary value.
+        mutating func appendInterpolation<T: CustomStringConvertible>(
+            _ value: @autoclosure () -> T,
+            privacy: PortableLogPrivacy = .auto
+        ) {
+            output += value().description
+        }
+        #else
         mutating func appendInterpolation<T>(_ value: @autoclosure () -> T, privacy: PortableLogPrivacy = .auto) {
             output += String(describing: value())
         }
+        #endif
     }
 
     fileprivate let output: String

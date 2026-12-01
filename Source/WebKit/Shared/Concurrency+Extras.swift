@@ -29,6 +29,38 @@ import _Concurrency_SPI
 #endif
 #endif
 
+#if hasFeature(Embedded)
+import _Concurrency
+import WebKit_Internal
+import wtf
+
+// FIXME: Embedded Swift has no MainActor, and UnownedSerialExecutor has no public initializer from the runtime's main
+// executor. This stands in for it, so that @MainActor code keeps the compiler's isolation checking; entering it from
+// nonisolated code checks at run time that the caller is on the main thread.
+@globalActor
+final actor MainActor: GlobalActor {
+    static let shared = MainActor()
+
+    // The runtime's main executor, which the runtime takes as the current one on the main thread, so that a main-actor
+    // Task.immediate starts there synchronously, as in the standard build. With Embedded Swift's default executor it is
+    // also the global executor, so the runtime can't tell this actor from nonisolated code; that is sound only while
+    // installSwiftEmbeddedMainRunLoopHooks() runs every job of both on the main run loop, and tasks are created only on
+    // the main thread (SwiftEmbeddedTaskCreate.cpp).
+    nonisolated var unownedExecutor: UnownedSerialExecutor {
+        unsafe unsafeBitCast(WebKit.swiftEmbeddedMainExecutor(), to: UnownedSerialExecutor.self)
+    }
+
+    @_unavailableFromAsync
+    static func assumeIsolated<T: Sendable>(_ operation: @MainActor () throws -> T) rethrows -> T {
+        precondition(WTF.isMainThread(), "MainActor.assumeIsolated called off the main thread")
+        typealias Nonisolated = () throws -> T
+        return try withoutActuallyEscaping(operation) { (operation: @escaping @MainActor () throws -> T) in
+            try unsafe unsafeBitCast(operation, to: Nonisolated.self)()
+        }
+    }
+}
+#endif
+
 extension Task where Failure == Never {
     /// `Task.immediate` for a main-actor operation: it runs inline until its first suspension, so that
     /// generated dispatch handles a message in order with C++-handled messages. `Task.immediate` needs

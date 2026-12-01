@@ -596,6 +596,13 @@ macro(WEBKIT_OPTION_END)
     else ()
         set(SWIFT_REQUIRED OFF)
     endif ()
+
+    if (USE_SWIFT_EMBEDDED AND NOT SWIFT_REQUIRED)
+        message(FATAL_ERROR
+            "USE_SWIFT_EMBEDDED was requested, but no Swift feature is enabled. "
+            "Pass -DENABLE_BACK_FORWARD_LIST_SWIFT=ON or -DENABLE_IPC_TESTING_SWIFT=ON, "
+            "or -DUSE_SWIFT_EMBEDDED=OFF.")
+    endif ()
 endmacro()
 
 macro(PRINT_WEBKIT_OPTIONS)

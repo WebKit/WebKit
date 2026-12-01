@@ -23,6 +23,9 @@
 //
 
 import WebKit_Internal
+#if hasFeature(Embedded)
+import _Concurrency
+#endif
 
 // Safety: target is only written in init, assumeIsolated asserts the main thread, and weak loads are atomic in the Swift runtime
 @_expose(Cxx)
@@ -33,9 +36,20 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
     }
 
     @used
+#if hasFeature(Embedded)
+    @_expose(!Cxx)
+#endif
     func getMessageTarget() -> TestWithSwiftTypes? {
         target
     }
+#if hasFeature(Embedded)
+
+    // Safety: the reference is passed retained, and the generated C++ adopts it at once with makeRetained.
+    @used
+    func getRetainedMessageTarget() -> UnsafeMutableRawPointer? {
+        unsafe target.map { unsafe Unmanaged.passRetained($0).toOpaque() }
+    }
+#endif
 
     @used
     func dispatchMessageWithoutReply(

@@ -1744,14 +1744,18 @@ macro(WEBKIT_SETUP_SWIFT_AND_GENERATE_SWIFT_CPP_INTEROP_HEADER _target _module_n
         string(JSON _swift_target_paths GET "${WEBKIT_SWIFT_TARGET_INFO}" "paths")
         string(JSON _swift_runtime_resource_path GET ${_swift_target_paths} "runtimeResourcePath")
         target_include_directories(${_target} SYSTEM AFTER PRIVATE "${_swift_runtime_resource_path}")
-        # Swift C++-interop objects auto-link swiftCxx/swiftCxxStdlib; consumers
-        # linked by clang++ need this search path to satisfy those directives.
-        string(JSON _swift_runtime_library_path GET ${_swift_target_paths} "runtimeLibraryPaths" 0)
-        target_link_directories(${_target} INTERFACE "${_swift_runtime_library_path}")
-        # Expose the path as a compile definition so the bubblewrap sandbox
-        # (BubblewrapLauncher.cpp) can bind-mount it into the child process filesystem.
-        webkit_target_compile_definitions(${_target} PRIVATE
-            "WEBKIT_SWIFT_STDLIB_LIBRARY_PATH=\"${_swift_runtime_library_path}\"")
+        # Embedded Swift objects auto-link nothing and the target links no Swift runtime library, so neither
+        # the search path nor the sandbox's bind mount of the runtime is wanted then.
+        if (NOT USE_SWIFT_EMBEDDED)
+            # Swift C++-interop objects auto-link swiftCxx/swiftCxxStdlib; consumers
+            # linked by clang++ need this search path to satisfy those directives.
+            string(JSON _swift_runtime_library_path GET ${_swift_target_paths} "runtimeLibraryPaths" 0)
+            target_link_directories(${_target} INTERFACE "${_swift_runtime_library_path}")
+            # Expose the path as a compile definition so the bubblewrap sandbox
+            # (BubblewrapLauncher.cpp) can bind-mount it into the child process filesystem.
+            webkit_target_compile_definitions(${_target} PRIVATE
+                "WEBKIT_SWIFT_STDLIB_LIBRARY_PATH=\"${_swift_runtime_library_path}\"")
+        endif ()
 
         # Assemble arguments which need to be passed to swiftc.
         # The platform-derived feature flags (HAVE_/USE_/ENABLE_/WTF_PLATFORM_/
@@ -1957,9 +1961,17 @@ macro(WEBKIT_SETUP_SWIFT_AND_GENERATE_SWIFT_CPP_INTEROP_HEADER _target _module_n
             set(_swift_emit_header_flags
                 "$<$<COMPILE_LANGUAGE:Swift>:SHELL:-emit-clang-header-path ${_header_tmp_path}>")
             if (CAN_USE_EMIT_CLANG_HEADER_MIN_ACCESS)
+                # FIXME: In Embedded Swift the header's standard library bindings (String, Array, Optional) need type
+                # metadata, which Embedded Swift has no definition for (TypeMetadataTrait<uint8_t> is used, not defined),
+                # so they are left out and no declaration exposed to C++ may use those types.
+                if (USE_SWIFT_EMBEDDED)
+                    set(_swift_expose_decls has-expose-attr)
+                else ()
+                    set(_swift_expose_decls has-expose-attr-or-stdlib)
+                endif ()
                 list(APPEND _swift_emit_header_flags
                     "$<$<COMPILE_LANGUAGE:Swift>:SHELL:-Xfrontend -emit-clang-header-min-access -Xfrontend ${${_target}_SWIFT_EMIT_CLANG_HEADER_MIN_ACCESS}>"
-                    "$<$<COMPILE_LANGUAGE:Swift>:SHELL:-Xfrontend -clang-header-expose-decls=has-expose-attr-or-stdlib>"
+                    "$<$<COMPILE_LANGUAGE:Swift>:SHELL:-Xfrontend -clang-header-expose-decls=${_swift_expose_decls}>"
                 )
             endif ()
             if (POLICY CMP0157)

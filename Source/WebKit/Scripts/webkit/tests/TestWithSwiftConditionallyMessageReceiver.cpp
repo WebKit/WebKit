@@ -108,9 +108,14 @@ TestWithSwiftConditionallyMessageForwarder::TestWithSwiftConditionallyMessageFor
 
 std::unique_ptr<TestWithSwiftConditionally> TestWithSwiftConditionallyMessageForwarder::getMessageTarget()
 {
+#if USE(SWIFT_EMBEDDED)
+    if (void* target = m_handler->getRetainedMessageTarget())
+        return WTF::makeUniqueWithoutFastMallocCheck<TestWithSwiftConditionally>(_impl::_impl_TestWithSwiftConditionally::makeRetained(target));
+#else
     auto target = m_handler->getMessageTarget();
     if (target)
         return WTF::makeUniqueWithoutFastMallocCheck<TestWithSwiftConditionally>(target.get());
+#endif
     return nullptr;
 }
 

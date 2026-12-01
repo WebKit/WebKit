@@ -24,6 +24,9 @@
 
 #if ENABLE_SWIFT_TEST_CONDITION
 import WebKit_Internal
+#if hasFeature(Embedded)
+import _Concurrency
+#endif
 #endif
 
 #if ENABLE_SWIFT_TEST_CONDITION
@@ -36,9 +39,20 @@ final class TestWithSwiftTypesOptInWeakRef: @unchecked Sendable {
     }
 
     @used
+#if hasFeature(Embedded)
+    @_expose(!Cxx)
+#endif
     func getMessageTarget() -> TestWithSwiftTypesOptIn? {
         target
     }
+#if hasFeature(Embedded)
+
+    // Safety: the reference is passed retained, and the generated C++ adopts it at once with makeRetained.
+    @used
+    func getRetainedMessageTarget() -> UnsafeMutableRawPointer? {
+        unsafe target.map { unsafe Unmanaged.passRetained($0).toOpaque() }
+    }
+#endif
 
     @used
     func dispatchCxxTypedMessage(

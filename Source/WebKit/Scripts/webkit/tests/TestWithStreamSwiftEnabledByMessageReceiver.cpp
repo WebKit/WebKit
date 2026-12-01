@@ -72,9 +72,14 @@ TestWithStreamSwiftEnabledByMessageForwarder::TestWithStreamSwiftEnabledByMessag
 
 std::unique_ptr<TestWithStreamSwiftEnabledBy> TestWithStreamSwiftEnabledByMessageForwarder::getMessageTarget()
 {
+#if USE(SWIFT_EMBEDDED)
+    if (void* target = m_handler->getRetainedMessageTarget())
+        return WTF::makeUniqueWithoutFastMallocCheck<TestWithStreamSwiftEnabledBy>(_impl::_impl_TestWithStreamSwiftEnabledBy::makeRetained(target));
+#else
     auto target = m_handler->getMessageTarget();
     if (target)
         return WTF::makeUniqueWithoutFastMallocCheck<TestWithStreamSwiftEnabledBy>(target.get());
+#endif
     return nullptr;
 }
 

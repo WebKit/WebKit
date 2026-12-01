@@ -101,8 +101,8 @@ unsigned AccessibilityUIElementAtspi::childrenCount()
 RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::elementAtPoint(int x, int y)
 {
     m_element->updateBackingStore();
-    auto* element = m_element->hitTest({ x, y }, WebCore::Atspi::CoordinateType::WindowCoordinates);
-    return AccessibilityUIElementAtspi::create(element ? element : m_element.get());
+    RefPtr element = m_element->hitTest({ x, y }, WebCore::Atspi::CoordinateType::WindowCoordinates);
+    return AccessibilityUIElementAtspi::create(element ? element.get() : m_element.get());
 }
 
 unsigned AccessibilityUIElementAtspi::indexOfChild(AccessibilityUIElement* element)
@@ -234,8 +234,8 @@ RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::selectedChildAtIndex
         return nullptr;
 
     m_element->updateBackingStore();
-    if (auto* selectedChild = m_element->selectedChild(index))
-        return AccessibilityUIElementAtspi::create(selectedChild);
+    if (RefPtr selectedChild = m_element->selectedChild(index))
+        return AccessibilityUIElementAtspi::create(selectedChild.get());
     return nullptr;
 }
 
@@ -968,7 +968,7 @@ RefPtr<OpaqueJSString> AccessibilityUIElementAtspi::stringValue()
     if (m_element->role() == WebCore::Atspi::Role::ComboBox) {
         // Tests expect the combo box to expose the selected element name as the string value.
         if (auto menu = childAtIndex(0)) {
-            if (auto* selectedChild = static_cast<AccessibilityUIElementAtspi*>(menu.get())->m_element->selectedChild(0))
+            if (RefPtr selectedChild = static_cast<AccessibilityUIElementAtspi*>(menu.get())->m_element->selectedChild(0))
                 return OpaqueJSString::tryCreate(makeString("AXValue: "_s, selectedChild->name().span()));
         }
     }
@@ -1545,8 +1545,8 @@ void AccessibilityUIElementAtspi::clearSelectedChildren() const
 RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::activeElement() const
 {
     m_element->updateBackingStore();
-    if (auto* activeDescendant = m_element->activeDescendant())
-        return AccessibilityUIElementAtspi::create(activeDescendant);
+    if (RefPtr activeDescendant = m_element->activeDescendant())
+        return AccessibilityUIElementAtspi::create(activeDescendant.get());
     return nullptr;
 }
 
@@ -1913,8 +1913,8 @@ RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::editableAncestor()
 RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::highestEditableAncestor()
 {
     m_element->updateBackingStore();
-    if (auto ancestor = m_element->highestEditableAncestor())
-        return AccessibilityUIElementAtspi::create(ancestor);
+    if (RefPtr ancestor = m_element->highestEditableAncestor())
+        return AccessibilityUIElementAtspi::create(ancestor.get());
     return nullptr;
 }
 

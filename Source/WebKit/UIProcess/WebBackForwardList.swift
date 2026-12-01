@@ -82,14 +82,34 @@ func === (_ lhs: WebKit.WebBackForwardListItem, _ rhs: WebKit.WebBackForwardList
 
 @_expose(Cxx)
 final class WebBackForwardList {
+    /// The list's ObjectIdentifier, as log messages print it.
+    private var logIdentifier: Swift.String {
+        #if hasFeature(Embedded)
+        // Embedded Swift has no String(describing:); this spells ObjectIdentifier's description the same way.
+        let hex = Swift.String(UInt(bitPattern: ObjectIdentifier(self)), radix: 16)
+        return "ObjectIdentifier(0x" + Swift.String(repeating: "0", count: 2 * MemoryLayout<UInt>.size - hex.utf8.count) + hex + ")"
+        #else
+        return Swift.String(describing: ObjectIdentifier(self))
+        #endif
+    }
+
     private static let defaultCapacity = 100
 
     var page: WebKit.WeakPtrWebPageProxy
     // Optional just because of an initialization order issue.
     // Always occupied after initialization finished.
+    #if hasFeature(Embedded)
+    @_expose(!Cxx)
+    #endif
     var messageForwarder: RefWebBackForwardListMessageForwarder?
 
+    #if hasFeature(Embedded)
+    @_expose(!Cxx)
+    #endif
     var entries: [WebKit.WebBackForwardListItem] = []
+    #if hasFeature(Embedded)
+    @_expose(!Cxx)
+    #endif
     var currentIndex: Int?
 
     // Set while dispatching an IPC message coming from a provisional (process-swapped) process, where the
@@ -109,18 +129,21 @@ final class WebBackForwardList {
         #endif
     }()
 
+    #if hasFeature(Embedded)
+    @_expose(!Cxx)
+    #endif
     // @used ensures these are retained even under -O -wmo: rdar://179098545
     @used
     init(page: WebKit.WeakPtrWebPageProxy) {
         self.page = page
         self.messageForwarder = WebKit.WebBackForwardListMessageForwarder.create(target: self)
         WebKit.LogChannel.BackForward().debugLog
-            .log("(Back/Forward) Created WebBackForwardList \(String(describing: ObjectIdentifier(self)), privacy: .public)")
+            .log("(Back/Forward) Created WebBackForwardList \(logIdentifier, privacy: .public)")
     }
 
     deinit {
         WebKit.LogChannel.BackForward().debugLog
-            .log("(Back/Forward) Destroying WebBackForwardList \(String(describing: ObjectIdentifier(self)), privacy: .public)")
+            .log("(Back/Forward) Destroying WebBackForwardList \(logIdentifier, privacy: .public)")
         // A WebBackForwardList should never be destroyed unless it's associated page has been closed or is invalid.
         assert(page.get().map { !$0.hasRunningProcess() } ?? (currentIndex == nil))
     }
@@ -161,7 +184,7 @@ final class WebBackForwardList {
     func pageClosed() {
         WebKit.LogChannel.BackForward().debugLog
             .log(
-                "(Back/Forward) WebBackForwardList \(String(describing: ObjectIdentifier(self)), privacy: .public) had its page closed with current size \(self.entries.count)"
+                "(Back/Forward) WebBackForwardList \(logIdentifier, privacy: .public) had its page closed with current size \(self.entries.count)"
             )
 
         // We should have always started out with an m_page and we should never close the page twice
@@ -267,7 +290,7 @@ final class WebBackForwardList {
 
         WebKit.LogChannel.BackForward().debugLog
             .log(
-                "(Back/Forward) WebBackForwardList \(String(describing: ObjectIdentifier(self)), privacy: .public) added an item. Current size \(self.entries.count), current index \(unwrappedCurrentIndex), threw away \(removedItems.count) items"
+                "(Back/Forward) WebBackForwardList \(logIdentifier, privacy: .public) added an item. Current size \(self.entries.count), current index \(unwrappedCurrentIndex), threw away \(removedItems.count) items"
             )
         page.didChangeBackForwardList(newItem, consuming: WebKit.BackForwardListItemVector(array: removedItems))
     }
@@ -292,7 +315,7 @@ final class WebBackForwardList {
         guard var targetIndex else {
             WebKit.LogChannel.BackForward().debugLog
                 .log(
-                    "(Back/Forward) WebBackForwardList \(String(describing: ObjectIdentifier(self)), privacy: .public) could not go to item \(item.identifier().toString().description, privacy: .public) \(item.url.description) because it was not found"
+                    "(Back/Forward) WebBackForwardList \(logIdentifier, privacy: .public) could not go to item \(item.identifier().toString().description, privacy: .public) \(item.url.description) because it was not found"
                 )
             return
         }
@@ -328,7 +351,7 @@ final class WebBackForwardList {
 
         WebKit.LogChannel.BackForward().debugLog
             .log(
-                "(Back/Forward) WebBackForwardList \(String(describing: ObjectIdentifier(self)), privacy: .public) going to item \(item.identifier().toString().description, privacy: .public), is now at index \(targetIndex)"
+                "(Back/Forward) WebBackForwardList \(logIdentifier, privacy: .public) going to item \(item.identifier().toString().description, privacy: .public), is now at index \(targetIndex)"
             )
         page.didChangeBackForwardList(Optional.none, consuming: WebKit.BackForwardListItemVector(array: removedItems))
     }
@@ -672,7 +695,7 @@ final class WebBackForwardList {
 
         WebKit.LogChannel.BackForward().debugLog
             .log(
-                "(Back/Forward) WebBackForwardList \(String(describing: ObjectIdentifier(self)), privacy: .public) removeAllItems (has \(self.entries.count) of them)"
+                "(Back/Forward) WebBackForwardList \(logIdentifier, privacy: .public) removeAllItems (has \(self.entries.count) of them)"
             )
 
         guard let page = page.get() else {
@@ -695,7 +718,7 @@ final class WebBackForwardList {
 
         WebKit.LogChannel.BackForward().debugLog
             .log(
-                "(Back/Forward) WebBackForwardList \(String(describing: ObjectIdentifier(self)), privacy: .public) clear (has \(self.entries.count) of them)"
+                "(Back/Forward) WebBackForwardList \(logIdentifier, privacy: .public) clear (has \(self.entries.count) of them)"
             )
 
         let size = entries.count
@@ -796,7 +819,7 @@ final class WebBackForwardList {
         }
         WebKit.LogChannel.BackForward().debugLog
             .log(
-                "(Back/Forward) WebBackForwardList \(String(describing: ObjectIdentifier(self)), privacy: .public) restored from state (has \(self.entries.count) entries)"
+                "(Back/Forward) WebBackForwardList \(logIdentifier, privacy: .public) restored from state (has \(self.entries.count) entries)"
             )
     }
 
@@ -1013,6 +1036,9 @@ final class WebBackForwardList {
     }
 
     @used
+    #if hasFeature(Embedded)
+    @_expose(!Cxx)
+    #endif
     func loggingString() -> Swift.String {
         var result =
             "\nWebBackForwardList \(ObjectIdentifier(self)) - \(entries.count) entries, has current index \(currentIndex != nil ? "YES" : "NO") (\(currentIndex ?? 0))\n"
@@ -1024,6 +1050,14 @@ final class WebBackForwardList {
 
         return result
     }
+
+    #if hasFeature(Embedded)
+    // Embedded Swift's C++ header has no swift::String, so C++ logs the list through a WTF::String.
+    @used
+    func loggingWTFString() -> WTF.String {
+        WTF.String(loggingString())
+    }
+    #endif
 
     private func addChildItem(
         parentFrameID: WebCore.FrameIdentifier,
@@ -1458,5 +1492,15 @@ final class WebBackForwardList {
         rawCounts()
     }
 }
+
+#if hasFeature(Embedded)
+// The generated C++ header constructs a class by passing its metatype to the initializer, which in Embedded
+// Swift has no metadata accessor to come from, so C++ calls this free function instead.
+@_expose(Cxx)
+@used
+func makeWebBackForwardList(page: WebKit.WeakPtrWebPageProxy) -> WebBackForwardList {
+    WebBackForwardList(page: page)
+}
+#endif
 
 #endif // ENABLE_BACK_FORWARD_LIST_SWIFT

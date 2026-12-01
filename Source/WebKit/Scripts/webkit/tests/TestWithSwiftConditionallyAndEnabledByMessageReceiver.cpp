@@ -122,9 +122,14 @@ TestWithSwiftConditionallyAndEnabledByMessageForwarder::TestWithSwiftConditional
 
 std::unique_ptr<TestWithSwiftConditionallyAndEnabledBy> TestWithSwiftConditionallyAndEnabledByMessageForwarder::getMessageTarget()
 {
+#if USE(SWIFT_EMBEDDED)
+    if (void* target = m_handler->getRetainedMessageTarget())
+        return WTF::makeUniqueWithoutFastMallocCheck<TestWithSwiftConditionallyAndEnabledBy>(_impl::_impl_TestWithSwiftConditionallyAndEnabledBy::makeRetained(target));
+#else
     auto target = m_handler->getMessageTarget();
     if (target)
         return WTF::makeUniqueWithoutFastMallocCheck<TestWithSwiftConditionallyAndEnabledBy>(target.get());
+#endif
     return nullptr;
 }
 

@@ -194,6 +194,83 @@ webkit_add_swift_options(
     ${WEBKIT_SWIFT_DEBUG_INFO_FLAGS}
 )
 
+# Embedded Swift: every Swift compile, and with it the C++ header emission (the same swiftc job), compiles in
+# Embedded mode, which links no Swift runtime library (see the WebKit target's link in Source/WebKit/CMakeLists.txt).
+if (USE_SWIFT_EMBEDDED)
+    webkit_add_swift_options("-enable-experimental-feature Embedded")
+endif ()
+
+# Mounts the toolchain's glibc and libstdc++ module maps for Embedded Swift compiles, and gives them a module cache
+# of their own. It runs the Swift compiler, which CMakeLists.txt knows only after this file, so it calls this function
+# once it does.
+#
+# FIXME: In Embedded mode the Swift frontend does not mount the glibc and libstdc++ module maps it mounts in the
+# standard mode on Linux, so the Clang importer sees libstdc++ as textual headers of WTF's modules. This overlay
+# mounts the ones a standard-mode compile of an empty file reports. Remove it once Embedded Swift mounts them itself.
+function(webkit_add_swift_embedded_clang_overlay)
+    if (NOT USE_SWIFT_EMBEDDED)
+        return ()
+    endif ()
+
+    set(_dir "${CMAKE_BINARY_DIR}/SwiftEmbeddedModuleMaps")
+    file(MAKE_DIRECTORY "${_dir}")
+    file(WRITE "${_dir}/empty.swift" "")
+    string(JSON _swift_triple GET "${WEBKIT_SWIFT_TARGET_INFO}" "target" "triple")
+    set(_sdk_flags "")
+    if (CMAKE_SYSROOT)
+        set(_sdk_flags -sdk "${CMAKE_SYSROOT}")
+    endif ()
+    execute_process(
+        COMMAND "${ORIGINAL_Swift_COMPILER}" -typecheck -parse-as-library -target "${_swift_triple}" ${_sdk_flags}
+            -cxx-interoperability-mode=default -module-cache-path "${_dir}/ModuleCache"
+            -Xfrontend -dump-clang-diagnostics "${_dir}/empty.swift"
+        WORKING_DIRECTORY "${_dir}"
+        OUTPUT_VARIABLE _dump
+        ERROR_VARIABLE _dump
+        RESULT_VARIABLE _result
+    )
+    if (NOT _result EQUAL 0)
+        message(FATAL_ERROR "USE_SWIFT_EMBEDDED: could not read the Swift compiler's Clang importer setup:\n${_dump}")
+    endif ()
+
+    # The toolchain's own files: glibc's module map and umbrella header, and libstdc++'s umbrella header.
+    set(_roots "")
+    string(REGEX MATCHALL "mapping real file '[^']+' to virtual file '[^']+'" _mappings "${_dump}")
+    foreach (_mapping IN LISTS _mappings)
+        string(REGEX MATCH "^mapping real file '([^']+)' to virtual file '([^']+)'$" _ "${_mapping}")
+        string(APPEND _roots "    { \"name\": \"${CMAKE_MATCH_2}\", \"type\": \"file\", \"external-contents\": \"${CMAKE_MATCH_1}\" },\n")
+    endforeach ()
+
+    # libstdc++'s module map, which the frontend generates from the toolchain's libstdcxx.modulemap and the headers
+    # this libstdc++ has.
+    set(_libstdcxx_header_regex "clang importer overriding file '([^']+/module\\.modulemap)' with the following contents:\n")
+    string(REGEX MATCH "${_libstdcxx_header_regex}" _libstdcxx_header "${_dump}")
+    if (NOT _mappings OR NOT _libstdcxx_header)
+        message(FATAL_ERROR "USE_SWIFT_EMBEDDED: the Swift compiler reported no glibc or libstdc++ module map:\n${_dump}")
+    endif ()
+    set(_libstdcxx_virtual_path "${CMAKE_MATCH_1}")
+    string(FIND "${_dump}" "${_libstdcxx_header}" _start)
+    string(LENGTH "${_libstdcxx_header}" _length)
+    math(EXPR _start "${_start} + ${_length}")
+    string(SUBSTRING "${_dump}" ${_start} -1 _libstdcxx_modulemap)
+    string(FIND "${_libstdcxx_modulemap}" "\n}\n" _end)
+    math(EXPR _end "${_end} + 3")
+    string(SUBSTRING "${_libstdcxx_modulemap}" 0 ${_end} _libstdcxx_modulemap)
+    file(CONFIGURE OUTPUT "${_dir}/libstdcxx.modulemap" CONTENT "${_libstdcxx_modulemap}" @ONLY)
+    string(APPEND _roots "    { \"name\": \"${_libstdcxx_virtual_path}\", \"type\": \"file\", \"external-contents\": \"${_dir}/libstdcxx.modulemap\" }\n")
+
+    set(_overlay "${_dir}/vfs-overlay.yaml")
+    file(CONFIGURE OUTPUT "${_overlay}"
+        CONTENT "{\n  \"version\": 0,\n  \"use-external-names\": true,\n  \"roots\": [\n${_roots}  ]\n}\n" @ONLY)
+    webkit_add_swift_options("-Xcc -ivfsoverlay -Xcc ${_overlay}")
+
+    # FIXME: -ivfsoverlay is not part of the Clang module context hash, so modules built without these maps would be
+    # reused. Key the cache on the overlay's contents. Remove this with the overlay.
+    string(SHA256 _overlay_hash "${_roots}${_libstdcxx_modulemap}")
+    string(SUBSTRING "${_overlay_hash}" 0 16 _overlay_hash)
+    webkit_add_swift_options("-module-cache-path ${CMAKE_BINARY_DIR}/SwiftModuleCache/Embedded-${_overlay_hash}")
+endfunction()
+
 # Applies the flags that depend on the Swift compiler's version. CMake knows the version only after
 # enable_language(Swift), which CMakeLists.txt calls after including this file, so it calls this function right after.
 function(webkit_add_swift_compiler_version_options)
@@ -227,8 +304,10 @@ function(webkit_add_swift_compiler_version_options)
     endif ()
 endfunction()
 
+if (NOT USE_SWIFT_EMBEDDED)
+    webkit_add_swift_options("-module-cache-path ${CMAKE_BINARY_DIR}/SwiftModuleCache")
+endif ()
 webkit_add_swift_options(
-    "-module-cache-path ${CMAKE_BINARY_DIR}/SwiftModuleCache"
     # Needed because WebKit's modules are marked [system].
     -track-system-dependencies
 )
