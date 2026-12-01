@@ -340,6 +340,16 @@ WEBKITPY_TESTS = Relevance(include=[
     re.compile(rb'metadata/contributors.json', re.IGNORECASE),
 ])
 
+# test-webkitperl runs the tests under Tools/Scripts/webkitperl against the Perl modules (any .pl or .pm file), loads
+# prepare-ChangeLog, run-leaks and filter-build-webkit as modules, and runs generate-platform-args and cross-toolchain-helper.
+WEBKITPERL_TESTS = Relevance(include=[
+    re.compile(rb'\.(pl|pm)$', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/test-webkitperl$', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/webkitperl/', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/(prepare-ChangeLog|run-leaks|filter-build-webkit|cross-toolchain-helper)$', re.IGNORECASE),
+    re.compile(rb'^Source/WTF/Scripts/generate-platform-args$', re.IGNORECASE),
+])
+
 SAFER_CPP = Relevance(include=[
     re.compile(rb'Source/WebCore', re.IGNORECASE),
     re.compile(rb'Source/WebDriver', re.IGNORECASE),

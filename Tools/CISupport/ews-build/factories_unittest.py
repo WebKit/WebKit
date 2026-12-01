@@ -840,6 +840,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         ],
         'WebKitPerl-Tests-EWS': [
             'configure-build',
+            'check-change-relevance',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -1279,21 +1280,20 @@ class TestQueuesRunningForChanges(unittest.TestCase):
 
     def test_api_test_expectations(self):
         # run-api-tests reads them, and only the macOS and iOS simulator queues run it.
-        # Style and WebKitPerl run for every change.
-        expected = ['api-ios-cmake', 'api-mac', 'api-mac-cmake-debug', 'ios-sim-cmake', 'mac', 'mac-cmake-debug', 'style', 'webkitperl']
+        expected = ['api-ios-cmake', 'api-mac', 'api-mac-cmake-debug', 'ios-sim-cmake', 'mac', 'mac-cmake-debug', 'style']
         self.assertEqual(self.queues_running(self.API_TEST_EXPECTATIONS), expected)
         self.assertEqual(self.queues_running(self.API_TEST_EXPECTATIONS, '+++ docs/porting-webkit.md'), expected)
 
     def test_glib_api_test_expectations(self):
         # run-gtk-tests and run-wpe-tests read them. Bindings tests run for anything under Tools.
-        expected = ['api-gtk', 'api-wpe', 'bindings', 'gtk', 'style', 'webkitperl', 'wpe']
+        expected = ['api-gtk', 'api-wpe', 'bindings', 'gtk', 'style', 'wpe']
         self.assertEqual(self.queues_running(self.GLIB_API_TEST_EXPECTATIONS), expected)
         self.assertEqual(self.queues_running(self.GLIB_API_TEST_EXPECTATIONS, '+++ docs/porting-webkit.md'), expected)
 
     def test_both_api_test_expectations(self):
         self.assertEqual(self.queues_running(self.API_TEST_EXPECTATIONS, self.GLIB_API_TEST_EXPECTATIONS), [
             'api-gtk', 'api-ios-cmake', 'api-mac', 'api-mac-cmake-debug', 'api-wpe', 'bindings', 'gtk', 'ios-sim-cmake',
-            'mac', 'mac-cmake-debug', 'style', 'webkitperl', 'wpe',
+            'mac', 'mac-cmake-debug', 'style', 'wpe',
         ])
 
     def test_api_test_expectations_with_other_changes(self):

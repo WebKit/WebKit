@@ -20,6 +20,7 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import os
 import re
 import unittest
 
@@ -593,6 +594,71 @@ class TestServicesRelevance(RelevanceTestCase):
 
     def test_irrelevant(self):
         self.assertIrrelevant('+++ Source/WebCore/dom/Node.cpp', '+++ Tools/Scripts/webkitpy/common/foo.py')
+
+
+class TestWebKitPerlTestsRelevance(RelevanceTestCase):
+    rule = relevance.WEBKITPERL_TESTS
+
+    REPOSITORY_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
+    LOAD_AS_MODULE_RE = re.compile(r'^\s*use LoadAsModule qw\(\s*\w+\s+([\w-]+)\s*\)', re.MULTILINE)
+    REQUIRE_SCRIPT_RE = re.compile(r'^\s*require\s+"([\w-]+)"\s*;', re.MULTILINE)
+    CATFILE_RE = re.compile(r'catfile\([^;]*?"(Tools|Source)"((?:\s*,\s*"[^"]+")+)\s*\)')
+
+    def scripts_used_by_perl_tests(self):
+        # test-webkitperl itself, plus the repository scripts the tests under Tools/Scripts/webkitperl load or run.
+        scripts = {'Tools/Scripts/test-webkitperl'}
+        tests_directory = os.path.join(self.REPOSITORY_ROOT, 'Tools', 'Scripts', 'webkitperl')
+        self.assertTrue(os.path.isdir(tests_directory), tests_directory)
+        for directory, _, file_names in os.walk(tests_directory):
+            for file_name in file_names:
+                if not file_name.endswith(('.pl', '.pm')):
+                    continue
+                with open(os.path.join(directory, file_name), encoding='utf-8', errors='replace') as file:
+                    contents = file.read()
+                scripts.update(f'Tools/Scripts/{name}' for name in self.LOAD_AS_MODULE_RE.findall(contents))
+                scripts.update(f'Tools/Scripts/{name}' for name in self.REQUIRE_SCRIPT_RE.findall(contents))
+                for match in self.CATFILE_RE.finditer(contents):
+                    scripts.add('/'.join([match.group(1)] + re.findall(r'"([^"]+)"', match.group(2))))
+        return sorted(scripts)
+
+    def test_relevant(self):
+        for file_name in [
+            'Tools/Scripts/test-webkitperl', 'Tools/Scripts/webkitdirs.pm', 'Tools/Scripts/VCSUtils.pm',
+            'Tools/Scripts/webkitperl/FeatureList.pm', 'Tools/Scripts/webkitperl/LoadAsModule.pm',
+            'Tools/Scripts/webkitperl/webkitdirs_unittest/splitVersion.pl',
+            'Tools/Scripts/webkitperl/prepare-ChangeLog_unittest/resources/cpp_unittests.cpp',
+            'Tools/Scripts/webkitperl/prepare-ChangeLog_unittest/resources/cpp_unittests-expected.txt',
+            'Tools/Scripts/webkitperl/preprocessor_unittest/resources/platform/wtf/Platform.h',
+            'Tools/Scripts/prepare-ChangeLog', 'Tools/Scripts/run-leaks', 'Tools/Scripts/filter-build-webkit',
+            'Tools/Scripts/cross-toolchain-helper', 'Source/WTF/Scripts/generate-platform-args',
+            'Source/WebCore/bindings/scripts/preprocessor.pm', 'Source/WebCore/bindings/scripts/CodeGeneratorJS.pm',
+            'Tools/Scripts/NewModule.PM', 'Source/WebKit/Scripts/new-generator.pl',
+        ]:
+            self.assertRelevant('+++ Source/WebCore/dom/Node.cpp', f'+++ {file_name}')
+
+    def test_removed_files_are_relevant(self):
+        self.assertRelevant('--- Tools/Scripts/webkitperl/VCSUtils_unittest/parseDiff.pl')
+        self.assertRelevant('--- Tools/Scripts/VCSUtils.pm')
+        self.assertRelevant('--- Tools/Scripts/filter-build-webkit')
+
+    def test_irrelevant(self):
+        for file_name in [
+            'Source/WebCore/dom/Node.cpp', 'LayoutTests/fast/dom/foo.html', 'Tools/Scripts/run-webkit-tests',
+            'Tools/Scripts/build-webkit', 'Tools/Scripts/webkitpy/common/foo.py', 'Tools/Scripts/commit-log-editor',
+            'Tools/CISupport/ews-build/steps.py', 'Source/WTF/Scripts/generate-unified-source-bundles.py',
+            'Source/WTF/wtf/Vector.h', 'docs/porting-webkit.md',
+        ]:
+            self.assertIrrelevant(f'+++ {file_name}')
+        self.assertIrrelevant('+++ Source/WebCore/dom/Node.cpp', '+++ LayoutTests/fast/dom/foo.html', '--- docs/old.md')
+
+    def test_scripts_used_by_perl_tests_are_relevant(self):
+        # Fails when a test under Tools/Scripts/webkitperl starts loading or running a script this rule does not cover.
+        scripts = self.scripts_used_by_perl_tests()
+        self.assertGreater(len(scripts), 1, scripts)
+        for script in scripts:
+            self.assertTrue(os.path.isfile(os.path.join(self.REPOSITORY_ROOT, script)), script)
+            self.assertRelevant(f'+++ {script}')
+            self.assertRelevant(f'--- {script}')
 
 
 class TestSaferCPPRelevance(RelevanceTestCase):
