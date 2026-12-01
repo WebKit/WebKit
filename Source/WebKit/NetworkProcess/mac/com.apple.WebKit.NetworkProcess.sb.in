@@ -441,8 +441,7 @@
 (deny mach-lookup 
    (global-name "com.apple.ctkd.token-client")
    (global-name "com.apple.securityd.xpc")
-   (global-name "com.apple.CoreAuthentication.agent")
-   (global-name "com.apple.ocspd"))
+   (global-name "com.apple.CoreAuthentication.agent"))
 
 ;; Security framework
 (allow mach-lookup

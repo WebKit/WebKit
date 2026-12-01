@@ -159,8 +159,7 @@
     (literal "/usr/local/lib/log")) ; <rdar://problem/36629495>
 
 ;; Security framework
-(allow mach-lookup (global-name "com.apple.SecurityServer")
-    (global-name "com.apple.ocspd"))
+(allow mach-lookup (global-name "com.apple.SecurityServer"))
 (allow file-read*
     (literal "/dev/urandom")
     (literal "/private/etc/master.passwd")
