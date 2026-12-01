@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<title>CSS Test: White space next to display: contents should not be removed between elements for which a single anonymous table cell is generated</title>
+<link rel="author" title="Ahmad Saleem" href="mailto:ahmad.saleem792@gmail.com">
+<link rel="match" href="anonymous-table-ws-002-ref.html">
+<link rel="help" href="https://drafts.csswg.org/css-tables-3/#fixup-algorithm">
+<link rel="help" href="https://drafts.csswg.org/css-display/#valdef-display-contents">
+<style>
+.table { display: table; font: 16px monospace; }
+.contents { display: contents; }
+</style>
+<p>Test passes if there is a space between the "a" and "b", and between the "c" and "d".</p>
+<div class="table"><div class="contents"><span>a</span></div> <span>b</span></div>
+<div class="table"><span>c</span> <div class="contents"><span>d</span></div></div>
