@@ -1349,7 +1349,7 @@ private:
 
     using RareDataMap = SingleThreadWeakHashMap<const RenderObject, std::unique_ptr<RenderObjectRareData>>;
     NODELETE static RareDataMap& rareDataMap();
-};
+} SWIFT_SHARED_REFERENCE(incrementCheckedPtrCountOnRenderObject, decrementCheckedPtrCountOnRenderObject) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
 class RenderObject::SetLayoutNeededForbiddenScope {
 public:
@@ -1543,6 +1543,18 @@ void printGraphicsLayerTreeForLiveDocuments();
 #endif
 
 } // namespace WebCore
+
+// FIXME: (rdar://173210238) Use `SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount)` when possible.
+
+SWIFT_UNSAFE inline void incrementCheckedPtrCountOnRenderObject(WebCore::RenderObject* renderer)
+{
+    renderer->incrementCheckedPtrCount();
+}
+
+SWIFT_UNSAFE inline void decrementCheckedPtrCountOnRenderObject(WebCore::RenderObject* renderer)
+{
+    renderer->decrementCheckedPtrCount();
+}
 
 #define SPECIALIZE_TYPE_TRAITS_RENDER_OBJECT(ToValueTypeName, predicate) \
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::ToValueTypeName) \

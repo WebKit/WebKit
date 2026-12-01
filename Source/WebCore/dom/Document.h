@@ -319,7 +319,6 @@ struct FocusOptions;
 struct ImportNodeOptions;
 struct IntersectionObserverData;
 struct OwnerPermissionsPolicyData;
-struct QuerySelectorResults;
 struct SecurityPolicyViolationEventInit;
 struct StartViewTransitionOptions;
 struct ViewTransitionParams;
@@ -410,6 +409,23 @@ struct CachedSetInnerHTML {
     ElementName contextElementName;
 };
 
+struct QuerySelectorResults {
+    WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(QuerySelectorResults);
+public:
+    static constexpr unsigned maxSize = 8;
+
+    struct Entry {
+        String selector;
+        Variant<Ref<NodeList>, RefPtr<Element>> result;
+        AtomString classNameToMatch;
+    };
+
+    Entry* find(const String& selector);
+    void add(Entry&&);
+
+    Vector<Entry, maxSize> entries;
+};
+
 enum class DimensionsCheck : uint8_t {
     Left = 1 << 0,
     Top = 1 << 1,
@@ -479,8 +495,8 @@ public:
     virtual ~Document();
 
     // FrameDestructionObserver.
-    void ref() const final { ContainerNode::ref(); }
-    void deref() const final { ContainerNode::deref(); }
+    SWIFT_UNSAFE void ref() const final { ContainerNode::ref(); }
+    SWIFT_UNSAFE void deref() const final { ContainerNode::deref(); }
 
     // Nodes belonging to this document increase referencingNodeCount -
     // these are enough to keep the document from being destroyed, but
@@ -589,7 +605,10 @@ public:
     void whenVisible(Function<void()>&&);
 
     WEBCORE_EXPORT ExceptionOr<Ref<Element>> createElementForBindings(const AtomString& tagName);
+    // FIXME: Remove the #if once WebKit no longer builds Swift with Swift 6.3.
+#if !defined(__swift__) || __swift__ >= 60400
     ExceptionOr<Ref<Element>> createElementForBindings(const AtomString& tagName, Variant<String, ElementCreationOptions>&&);
+#endif
     WEBCORE_EXPORT Ref<DocumentFragment> createDocumentFragment();
     WEBCORE_EXPORT Ref<Text> createTextNode(String&& data);
     WEBCORE_EXPORT Ref<Comment> createComment(String&& data);
@@ -599,7 +618,10 @@ public:
     WEBCORE_EXPORT ExceptionOr<Ref<Attr>> createAttributeNS(const AtomString& namespaceURI, const AtomString& qualifiedName, bool shouldIgnoreNamespaceChecks = false);
     WEBCORE_EXPORT ExceptionOr<Ref<Node>> importNode(Node& nodeToImport, Variant<bool, ImportNodeOptions>&&);
     WEBCORE_EXPORT ExceptionOr<Ref<Element>> createElementNS(const AtomString& namespaceURI, const AtomString& qualifiedName);
+    // FIXME: Remove the #if once WebKit no longer builds Swift with Swift 6.3.
+#if !defined(__swift__) || __swift__ >= 60400
     ExceptionOr<Ref<Element>> createElementNS(const AtomString& namespaceURI, const AtomString& qualifiedName, Variant<String, ElementCreationOptions>&&);
+#endif
 
     WEBCORE_EXPORT Ref<Element> createElement(const QualifiedName&, bool createdByParser, CustomElementRegistry* = nullptr);
 
@@ -1894,8 +1916,11 @@ public:
     void unobserveForContainIntrinsicSize(Element&);
     void resetObservationSizeForContainIntrinsicSize(Element&);
 
+    // FIXME: Remove the #if once WebKit no longer builds Swift with Swift 6.3.
+#if !defined(__swift__) || __swift__ >= 60400
     using StartViewTransitionCallbackOptions = Variant<RefPtr<JSViewTransitionUpdateCallback>, StartViewTransitionOptions>;
     RefPtr<ViewTransition> startViewTransition(StartViewTransitionCallbackOptions&&);
+#endif
     NODELETE WEBCORE_EXPORT ViewTransition* activeViewTransition() const;
     bool activeViewTransitionCapturedDocumentElement() const;
     void setActiveViewTransition(RefPtr<ViewTransition>&&);

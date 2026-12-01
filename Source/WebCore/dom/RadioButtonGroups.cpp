@@ -34,31 +34,17 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RadioButtonGroups);
 
-class RadioButtonGroup {
-    WTF_MAKE_TZONE_ALLOCATED(RadioButtonGroup);
-public:
-    NODELETE bool isEmpty() const { return m_members.computeIsEmpty(); }
-    NODELETE bool isRequired() const { return m_requiredCount; }
-    NODELETE RefPtr<HTMLInputElement> checkedButton() const { return m_checkedButton; }
-    void add(HTMLInputElement&);
-    void updateCheckedState(HTMLInputElement&);
-    void requiredStateChanged(HTMLInputElement&);
-    void remove(HTMLInputElement&);
-    NODELETE bool contains(HTMLInputElement&) const;
-    Vector<Ref<HTMLInputElement>> members() const;
-
-private:
-    void setNeedsStyleRecalcForAllButtons();
-    void updateValidityForAllButtons();
-    NODELETE bool isValid() const;
-    void setCheckedButton(HTMLInputElement*);
-
-    WeakHashSet<HTMLInputElement, WeakPtrImplWithEventTargetData> m_members;
-    WeakPtr<HTMLInputElement, WeakPtrImplWithEventTargetData> m_checkedButton;
-    size_t m_requiredCount { 0 };
-};
-
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RadioButtonGroup);
+
+NODELETE inline bool RadioButtonGroup::isEmpty() const
+{
+    return m_members.computeIsEmpty();
+}
+
+NODELETE inline RefPtr<HTMLInputElement> RadioButtonGroup::checkedButton() const
+{
+    return m_checkedButton;
+}
 
 NODELETE inline bool RadioButtonGroup::isValid() const
 {
@@ -199,7 +185,8 @@ NODELETE bool RadioButtonGroup::contains(HTMLInputElement& button) const
 // ----------------------------------------------------------------
 
 // Explicitly define default constructor and destructor here outside the header
-// so we can compile the header without including the definition of RadioButtonGroup.
+// so we can compile the header without the definition of WeakPtrImplWithEventTargetData,
+// which destroying a RadioButtonGroup needs.
 RadioButtonGroups::RadioButtonGroups() = default;
 RadioButtonGroups::~RadioButtonGroups() = default;
 
