@@ -34,6 +34,8 @@
 
 namespace WebCore {
 
+class ScrollTimeline;
+
 namespace Style {
 class ComputedStyle;
 }
@@ -60,6 +62,8 @@ public:
     Style::ZoomFactor backingStyleZoomForLength() const { return m_backingStyleZoomForLength; }
 
     void setBackingStyleAnimation(const Style::Animation&, Style::ZoomFactor);
+
+    void scopedTimelineWasResolved(RefPtr<ScrollTimeline>&&);
 
 private:
     CSSAnimation(const Styleable&, Style::ScopedName&&, Style::Animation&&, Style::ZoomFactor);

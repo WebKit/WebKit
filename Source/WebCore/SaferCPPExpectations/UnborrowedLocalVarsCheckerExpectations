@@ -27,7 +27,7 @@ animation/BlendingKeyframes.cpp
 animation/DocumentTimeline.cpp
 animation/KeyframeEffect.cpp
 animation/KeyframeInterpolation.cpp
-animation/StyleOriginatedTimelinesController.cpp
+animation/ScopedTimelines.cpp
 animation/WebAnimation.cpp
 bindings/js/DOMPromiseProxy.h
 bindings/js/IDBBindingUtilities.cpp

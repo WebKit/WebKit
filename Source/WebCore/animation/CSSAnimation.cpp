@@ -221,7 +221,7 @@ void CSSAnimation::syncStyleOriginatedTimeline()
         },
         [&](const Style::ScopedName&) {
             CheckedRef styleOriginatedTimelinesController = document->ensureStyleOriginatedTimelinesController();
-            styleOriginatedTimelinesController->attachAnimation(*this);
+            styleOriginatedTimelinesController->resolveScopedTimelineForAnimation(*this);
         },
         [&](const Style::ScrollFunction& scrollFunction) {
             if (auto* existingScrollTimeline = dynamicDowncast<ScrollTimeline>(timeline())) {
@@ -251,6 +251,11 @@ void CSSAnimation::syncStyleOriginatedTimeline()
     }
 
     unsuspendEffectInvalidation();
+}
+
+void CSSAnimation::scopedTimelineWasResolved(RefPtr<ScrollTimeline>&& timeline)
+{
+    setTimeline(WTF::move(timeline));
 }
 
 AnimationTimeline* CSSAnimation::bindingsTimeline() const
