@@ -24,6 +24,7 @@
 #pragma once
 
 #include <WebCore/LayoutRect.h>
+#include <WebCore/PlacedFloats.h>
 #include <wtf/ListHashSet.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
@@ -32,7 +33,6 @@ namespace WebCore {
 
 namespace Layout {
 class FloatingContext;
-class PlacedFloats;
 }
 
 class RenderBlockFlow;
@@ -52,8 +52,6 @@ public:
     static constexpr FloatingObjectType FloatLeftRight = WebCore::FloatLeftRight;
 
     static std::unique_ptr<FloatingObject> create(RenderBox&);
-    std::unique_ptr<FloatingObject> copyToNewContainer(LayoutSize, bool isDescendant = false) const;
-    std::unique_ptr<FloatingObject> cloneForNewParent() const;
 
     explicit FloatingObject(RenderBox&);
     FloatingObject(RenderBox&, Type, const LayoutRect&, const LayoutSize&, bool isDescendant);
@@ -84,16 +82,13 @@ public:
     bool isDescendant() const { return m_isDescendant; }
     void setIsDescendant(bool isDescendant) { m_isDescendant = isDescendant; }
 
-    LayoutSize locationOffsetOfBorderBox() const
-    {
-        return LayoutSize(m_frameRect.location().x() + m_marginOffset.width(), m_frameRect.location().y() + m_marginOffset.height());
-    }
     LayoutSize marginOffset() const { return m_marginOffset; }
 
 private:
     friend FloatingObjects;
 
     SingleThreadWeakPtr<RenderBox> m_renderer;
+    // Only read while the block places the float. The block's list has the positions of its floats (see FloatingObjects::placedFloats()).
     LayoutRect m_frameRect;
     LayoutSize m_marginOffset;
     unsigned m_type : 2; // Type (left or right aligned)
@@ -142,6 +137,10 @@ public:
     void clear();
     static void clearInSkippedContent(RenderBlockFlow& skippedContentRoot);
     FloatingObject* add(std::unique_ptr<FloatingObject>);
+    // Takes a float from another block's list, at its position there minus the offset, whose width is on the horizontal axis in every writing mode.
+    void addCopy(const RenderBlockFlow& fromBlock, const Layout::PlacedFloats::Item&, LayoutSize offset, bool isDescendant);
+    // Whether the block has the float from itself or from a block in it, as opposed to from outside.
+    bool isDescendant(const RenderBox& floatBox) const;
     void remove(FloatingObject*);
     // For a float inline layout placed, which put it in placedFloats() already.
     void place(RenderBox&, const LayoutRect& frameRect, LayoutSize marginOffset);
@@ -167,6 +166,7 @@ public:
 private:
     const RenderBlockFlow& renderer() const { ASSERT(m_renderer); return *m_renderer; }
     void addPlacedObject(FloatingObject*);
+    void addPlacedFloatItem(Layout::PlacedFloats::Item&&);
     void removePlacedObject(FloatingObject*);
     NODELETE void increaseObjectsCount(FloatingObjectType);
     NODELETE void decreaseObjectsCount(FloatingObjectType);

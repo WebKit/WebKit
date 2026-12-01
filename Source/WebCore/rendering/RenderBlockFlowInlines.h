@@ -51,11 +51,6 @@ inline LayoutUnit RenderBlockFlow::logicalTopForFloat(const FloatingObject& floa
     return isHorizontalWritingMode() ? floatingObject.y() : floatingObject.x();
 }
 
-inline LayoutUnit RenderBlockFlow::logicalBottomForFloat(const FloatingObject& floatingObject) const
-{
-    return isHorizontalWritingMode() ? floatingObject.maxY() : floatingObject.maxX();
-}
-
 inline LayoutUnit RenderBlockFlow::logicalLeftForFloat(const FloatingObject& floatingObject) const
 {
     return isHorizontalWritingMode() ? floatingObject.x() : floatingObject.y();
