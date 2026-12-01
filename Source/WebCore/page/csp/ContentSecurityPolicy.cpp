@@ -68,6 +68,7 @@
 #include <algorithm>
 #include <pal/crypto/CryptoDigest.h>
 #include <pal/text/TextEncoding.h>
+#include <wtf/Borrow.h>
 #include <wtf/JSONValues.h>
 #include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -138,7 +139,7 @@ void ContentSecurityPolicy::copyStateFrom(const ContentSecurityPolicy* other, Sh
     ASSERT(m_policies.isEmpty());
     m_contentSecurityPolicyModeForExtension = other->m_contentSecurityPolicyModeForExtension;
     m_sandboxFlags = other->m_sandboxFlags;
-    for (auto& policy : other->m_policies)
+    for (auto& policy : borrow(other->m_policies))
         didReceiveHeader(policy->header(), policy->headerType(), ContentSecurityPolicy::PolicyFrom::Inherited, String { });
     m_referrer = shouldMakeIsolatedCopy == ShouldMakeIsolatedCopy::Yes ? other->m_referrer.isolatedCopy() : other->m_referrer;
     m_httpStatusCode = other->m_httpStatusCode;
@@ -149,7 +150,7 @@ void ContentSecurityPolicy::inheritHeadersFrom(const ContentSecurityPolicyRespon
     if (m_hasAPIPolicy)
         return;
     ASSERT(m_policies.isEmpty());
-    for (auto& [header, headerType] : headers.m_headers)
+    for (auto& [header, headerType] : borrow(headers.m_headers))
         didReceiveHeader(header, headerType, PolicyFrom::Inherited, String { });
 }
 
@@ -158,7 +159,7 @@ void ContentSecurityPolicy::createPolicyForPluginDocumentFrom(const ContentSecur
     if (m_hasAPIPolicy)
         return;
     ASSERT(m_policies.isEmpty());
-    for (auto& policy : other.m_policies)
+    for (auto& policy : borrow(other.m_policies))
         didReceiveHeader(policy->header(), policy->headerType(), ContentSecurityPolicy::PolicyFrom::InheritedForPluginDocument, String { });
     m_referrer = other.m_referrer;
     m_httpStatusCode = other.m_httpStatusCode;
@@ -223,7 +224,7 @@ ContentSecurityPolicyResponseHeaders ContentSecurityPolicy::responseHeaders() co
 void ContentSecurityPolicy::didReceiveHeaders(const ContentSecurityPolicyResponseHeaders& headers, String&& referrer, ReportParsingErrors reportParsingErrors)
 {
     SetForScope isReportingEnabled(m_isReportingEnabled, reportParsingErrors == ReportParsingErrors::Yes);
-    for (auto& header : headers.m_headers)
+    for (auto& header : borrow(headers.m_headers))
         didReceiveHeader(header.first, header.second, ContentSecurityPolicy::PolicyFrom::HTTPHeader, String { });
     m_referrer = WTF::move(referrer);
     m_httpStatusCode = headers.m_httpStatusCode;
@@ -232,7 +233,7 @@ void ContentSecurityPolicy::didReceiveHeaders(const ContentSecurityPolicyRespons
 void ContentSecurityPolicy::didReceiveHeaders(const ContentSecurityPolicy& other, ReportParsingErrors reportParsingErrors)
 {
     SetForScope isReportingEnabled(m_isReportingEnabled, reportParsingErrors == ReportParsingErrors::Yes);
-    for (auto& policy : other.m_policies)
+    for (auto& policy : borrow(other.m_policies))
         didReceiveHeader(policy->header(), policy->headerType(), ContentSecurityPolicy::PolicyFrom::HTTPHeader, String { });
     m_referrer = other.m_referrer;
     m_httpStatusCode = other.m_httpStatusCode;
@@ -308,7 +309,7 @@ void ContentSecurityPolicy::applyPolicyToScriptExecutionContext()
 
     bool requiresTrustedTypesForScript = false;
     bool requiresTrustedTypesForScriptEnforced = false;
-    for (auto& policy : m_policies) {
+    for (auto& policy : borrow(m_policies)) {
         const ContentSecurityPolicyDirective* violatedDirective = policy->violatedDirectiveForUnsafeEval();
         if (violatedDirective && !violatedDirective->directiveList().isReportOnly()) {
             m_lastPolicyEvalDisabledErrorMessage = policy->evalDisabledErrorMessage();
@@ -361,7 +362,7 @@ bool ContentSecurityPolicy::allPoliciesWithDispositionAllow(Disposition disposit
     requires (!std::is_convertible_v<Predicate, ContentSecurityPolicy::ViolatedDirectiveCallback>)
 {
     bool isReportOnly = disposition == ContentSecurityPolicy::Disposition::ReportOnly;
-    for (auto& policy : m_policies) {
+    for (auto& policy : borrow(m_policies)) {
         if (policy->isReportOnly() != isReportOnly)
             continue;
         if ((policy.get()->*predicate)(args...))
@@ -390,7 +391,7 @@ template<typename Predicate, typename... Args>
 bool ContentSecurityPolicy::allPoliciesAllow(NOESCAPE const ViolatedDirectiveCallback& callback, Predicate&& predicate, Args&&... args) const
 {
     bool isAllowed = true;
-    for (auto& policy : m_policies) {
+    for (auto& policy : borrow(m_policies)) {
         if (const ContentSecurityPolicyDirective* violatedDirective = (policy.get()->*predicate)(args...)) {
             if (!violatedDirective->directiveList().isReportOnly())
                 isAllowed = false;
@@ -483,7 +484,7 @@ bool ContentSecurityPolicy::shouldPerformEarlyCSPCheck() const
 {
     // We perform checks early if strict-dynamic is included in the CSP policy because
     // we have access to necessary information about the script that we do not have later on.
-    for (auto& policy : m_policies) {
+    for (auto& policy : borrow(m_policies)) {
         if (policy->strictDynamicIncluded())
             return true;
     }
@@ -621,7 +622,7 @@ bool ContentSecurityPolicy::allowPluginType(const String&, const String&, const 
 bool ContentSecurityPolicy::allowObjectFromSource(const URL& url, std::optional<TextPosition>&& sourcePosition, RedirectResponseReceived redirectResponseReceived, const URL& preRedirectURL) const
 {
     // Report deprecation of 'plugin-types' when an object/embed element is used
-    for (auto& policy : m_policies) {
+    for (auto& policy : borrow(m_policies)) {
         if (policy->hasPluginTypesDirective()) {
             reportDeprecatedDirective("plugin-types"_s);
             break;
@@ -786,7 +787,7 @@ AllowTrustedTypePolicy ContentSecurityPolicy::allowTrustedTypesPolicy(const Stri
     };
 
     auto isAllowed = true;
-    for (auto& policy : m_policies) {
+    for (auto& policy : borrow(m_policies)) {
         auto perPolicyDetails = AllowTrustedTypePolicy::Allowed;
         if (auto* violatedDirective = policy.get()->violatedDirectiveForTrustedTypesPolicy(value, isDuplicate, perPolicyDetails)) {
             if (!violatedDirective->directiveList().isReportOnly())
@@ -809,7 +810,7 @@ AllowTrustedTypePolicy ContentSecurityPolicy::allowTrustedTypesPolicy(const Stri
 // https://w3c.github.io/trusted-types/dist/spec/#does-sink-require-trusted-types
 bool ContentSecurityPolicy::requireTrustedTypesForSinkGroup(const String& sinkGroup, IncludeReportOnlyPolicies includeReportOnlyPolicies) const
 {
-    for (auto& policy : m_policies) {
+    for (auto& policy : borrow(m_policies)) {
         if (policy->requiresTrustedTypesForScript() && sinkGroup == "script"_s) {
             if (!policy->isReportOnly())
                 return true;
@@ -824,7 +825,7 @@ bool ContentSecurityPolicy::requireTrustedTypesForSinkGroup(const String& sinkGr
 bool ContentSecurityPolicy::allowMissingTrustedTypesForSinkGroup(const String& stringContext, const String& sink, const String& sinkGroup, StringView source) const
 {
     auto isAllowed = true;
-    for (auto& policy : m_policies) {
+    for (auto& policy : borrow(m_policies)) {
         if (policy->requiresTrustedTypesForScript() && sinkGroup == "script"_s) {
             if (!policy->isReportOnly())
                 isAllowed = false;
@@ -1027,7 +1028,7 @@ void ContentSecurityPolicy::reportViolation(const String& effectiveViolatedDirec
     auto reportURL = m_documentURL ? m_documentURL.value().strippedForUseAsReferrer().string : blockedURI;
 
     auto reportFormData = reportBody->createReportFormDataForViolation(usesReportTo, violatedDirectiveList.isReportOnly());
-    m_reportingClient->sendReportToEndpoints(m_protectedURL, endpointURIs, endpointTokens, WTF::move(reportFormData), ViolationReportType::ContentSecurityPolicy);
+    m_reportingClient->sendReportToEndpoints(m_protectedURL, borrow(endpointURIs)->span(), borrow(endpointTokens)->span(), WTF::move(reportFormData), ViolationReportType::ContentSecurityPolicy);
 }
 
 void ContentSecurityPolicy::reportUnsupportedDirective(const String& name) const
@@ -1267,7 +1268,7 @@ const HashAlgorithmSetCollection& ContentSecurityPolicy::hashesToReport()
 {
     if (m_hashesToReport.isEmpty()) {
         Vector<std::pair<HashAlgorithmSet, FixedVector<String>>> hashesToReport;
-        for (auto& policy : m_policies) {
+        for (auto& policy : borrow(m_policies)) {
             if (auto hash = policy->reportHash())
                 hashesToReport.append(std::make_pair(hash, policy->reportToTokens()));
         }

@@ -28,6 +28,7 @@
 
 #include "PublicSuffixStore.h"
 #include "RegistrableDomain.h"
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/URL.h>
@@ -94,7 +95,7 @@ UserContentURLPattern::UserContentURLPattern(StringView scheme, StringView host,
 std::optional<RegistrableDomain> UserContentURLPattern::siteMatchedByPatterns(const Vector<UserContentURLPattern>& patterns)
 {
     std::optional<RegistrableDomain> site;
-    for (auto& pattern : patterns) {
+    for (auto& pattern : borrow(patterns)) {
         if (!pattern.isValid())
             continue;
 
@@ -124,7 +125,7 @@ bool UserContentURLPattern::matchesPatterns(const URL& url, const Vector<String>
     // If there is no allowlist at all, then all URLs are assumed to be in the allowlist.
     bool matchesAllowlist = allowlist.isEmpty();
     if (!matchesAllowlist) {
-        for (auto& entry : allowlist) {
+        for (auto& entry : borrow(allowlist)) {
             UserContentURLPattern contentPattern(entry);
             if (contentPattern.matches(url)) {
                 matchesAllowlist = true;
@@ -135,7 +136,7 @@ bool UserContentURLPattern::matchesPatterns(const URL& url, const Vector<String>
 
     bool matchesBlocklist = false;
     if (!blocklist.isEmpty()) {
-        for (auto& entry : blocklist) {
+        for (auto& entry : borrow(blocklist)) {
             UserContentURLPattern contentPattern(entry);
             if (contentPattern.matches(url)) {
                 matchesBlocklist = true;

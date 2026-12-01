@@ -308,7 +308,7 @@ bool LocalDOMWindow::dispatchAllPendingBeforeUnloadEvents()
         return *entry.key;
     });
 
-    for (auto& window : windows) {
+    for (auto& window : borrow(windows)) {
         if (!set.contains(window.ptr()))
             continue;
 
@@ -347,7 +347,7 @@ void LocalDOMWindow::dispatchAllPendingUnloadEvents()
     });
 
     auto& eventNames = WebCore::eventNames();
-    for (auto& window : windows) {
+    for (auto& window : borrow(windows)) {
         if (!set.contains(window.ptr()))
             continue;
 
@@ -1827,7 +1827,7 @@ RefPtr<CSSRuleList> LocalDOMWindow::getMatchedCSSRules(Element* element, const S
     bool allowCrossOrigin = document->settings().crossOriginCheckInGetMatchedCSSRulesDisabled();
 
     auto ruleList = StaticCSSRuleList::create();
-    for (auto& rule : matchedRules) {
+    for (auto& rule : borrow(matchedRules)) {
         if (!allowCrossOrigin && !rule->hasDocumentSecurityOrigin())
             continue;
         ruleList->rules().append(rule->createCSSOMWrapper());

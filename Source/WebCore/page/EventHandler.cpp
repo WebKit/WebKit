@@ -152,6 +152,7 @@
 #include "WindowsKeyboardCodes.h"
 #include <ranges>
 #include <wtf/Assertions.h>
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/RuntimeApplicationChecks.h>
 #include <wtf/Scope.h>
@@ -3310,7 +3311,7 @@ void EventHandler::updateMouseEventTargetNode(const AtomString& eventType, Node*
             if (auto lastElementUnderMouse = m_lastElementUnderMouse)
                 lastElementUnderMouse->dispatchMouseEvent(platformMouseEvent, eventNames.mouseoutEvent, 0, m_elementUnderMouse);
 
-            for (auto& chain : leftElementsChain) {
+            for (auto& chain : borrow(leftElementsChain)) {
                 if (hasCapturingMouseLeaveListener || chain->hasEventListeners(eventNames.pointerleaveEvent) || chain->hasEventListeners(eventNames.mouseleaveEvent))
                     chain->dispatchMouseEvent(platformMouseEvent, eventNames.mouseleaveEvent, 0, m_elementUnderMouse);
             }
@@ -3318,7 +3319,7 @@ void EventHandler::updateMouseEventTargetNode(const AtomString& eventType, Node*
             if (auto elementUnderMouse = m_elementUnderMouse)
                 elementUnderMouse->dispatchMouseEvent(platformMouseEvent, eventNames.mouseoverEvent, 0, m_lastElementUnderMouse);
 
-            for (auto& weakChain : enteredElementsChain | std::views::reverse) {
+            for (auto& weakChain : borrow(enteredElementsChain).get() | std::views::reverse) {
                 RefPtr chain = weakChain;
                 if (!chain)
                     continue;

@@ -76,6 +76,7 @@
 #include "StyleImage.h"
 #include "StyleResolver.h"
 #include "TextIterator.h"
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/text/MakeString.h>
 #include "FrameDestructionObserverInlines.h"
@@ -128,7 +129,7 @@ std::optional<Path> InteractionRegionPathCache::get(const Image& image, const In
     if (iterator == m_imageCache.end())
         return std::nullopt;
 
-    for (auto& entry : iterator->value) {
+    for (auto& entry : borrow(iterator->value)) {
         if (entry.rect == rect && entry.orientation == orientation && entry.rendition == rendition)
             return entry.path;
     }
@@ -257,7 +258,7 @@ static bool elementMatchesHoverRules(Element& element)
         if (!invalidationRuleSets)
             continue;
 
-        for (auto& invalidationRuleSet : *invalidationRuleSets) {
+        for (auto& invalidationRuleSet : borrow(*invalidationRuleSets)) {
             element.document().userActionElements().setHovered(element, invalidationRuleSet.isNegation == Style::IsNegation::No);
             Ref ruleSet = *invalidationRuleSet.ruleSet;
             Style::ElementRuleCollector ruleCollector(element, ruleSet, nullptr, SelectorChecker::Mode::StyleInvalidation);

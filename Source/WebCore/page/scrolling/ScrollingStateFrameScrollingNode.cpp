@@ -30,6 +30,7 @@
 
 #include "ScrollingStateTree.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/TextStream.h>
 
@@ -506,7 +507,7 @@ void ScrollingStateFrameScrollingNode::dumpProperties(TextStream& ts, OptionSet<
     if (!synchronousDispatchRegionMap.isEmpty()) {
         auto eventRegionNames = copyToVector(synchronousDispatchRegionMap.keys());
         std::ranges::sort(eventRegionNames);
-        for (const auto& name : eventRegionNames) {
+        for (const auto& name : borrow(eventRegionNames)) {
             const auto& region = synchronousDispatchRegionMap.get(name);
             TextStream::GroupScope scope(ts);
             ts << "synchronous event dispatch region for event "_s << EventTrackingRegions::eventName(name);

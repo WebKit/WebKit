@@ -67,6 +67,7 @@
 #include "WorkerGlobalScope.h"
 #include "WorkerThread.h"
 #include <JavaScriptCore/VM.h>
+#include <wtf/Borrow.h>
 #include <wtf/ResourceUsage.h>
 #include <wtf/SystemTracing.h>
 #include <wtf/text/MakeString.h>
@@ -96,7 +97,7 @@ static void releaseNoncriticalMemory(MaintainMemoryCache maintainMemoryCache)
         return document.get();
     });
 
-    for (auto& document : protectedDocuments) {
+    for (auto& document : borrow(protectedDocuments)) {
         document->asyncNodeDeletionQueue().deleteNodesNow();
         if (CheckedPtr renderView = document->renderView()) {
             LayoutIntegration::LineLayout::releaseCaches(*renderView);
@@ -152,7 +153,7 @@ static void releaseCriticalMemory(Synchronous synchronous, MaintainBackForwardCa
         auto protectedDocuments = WTF::map(allDocuments, [](auto& document) -> Ref<Document> {
             return document.get();
         });
-        for (auto& document : protectedDocuments) {
+        for (auto& document : borrow(protectedDocuments)) {
             document->clearQuerySelectorResults();
             document->styleScope().releaseMemory();
             if (RefPtr fontSelector = document->fontSelectorIfExists())
@@ -259,7 +260,7 @@ void logMemoryStatistics(LogMemoryStatisticsReason reason)
     RELEASE_LOG(MemoryPressure, "WebKit memory usage statistics at time of %" PUBLIC_LOG_STRING ":", description.characters());
     RELEASE_LOG(MemoryPressure, "Websam state: %" PUBLIC_LOG_STRING, MemoryPressureHandler::processStateDescription().characters());
     auto stats = PerformanceLogging::memoryUsageStatistics(ShouldIncludeExpensiveComputations::Yes);
-    for (auto& [key, val] : stats)
+    for (auto& [key, val] : borrow(stats))
         RELEASE_LOG(MemoryPressure, "%" PUBLIC_LOG_STRING ": %zu", key.characters(), val);
 
 #if PLATFORM(COCOA)

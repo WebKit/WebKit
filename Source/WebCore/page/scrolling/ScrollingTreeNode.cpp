@@ -31,6 +31,7 @@
 #include "ScrollingStateTree.h"
 #include "ScrollingTree.h"
 #include "ScrollingTreeFrameScrollingNode.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/TextStream.h>
 
@@ -71,7 +72,7 @@ void ScrollingTreeNode::removeChild(ScrollingTreeNode& node)
         return;
     }
 
-    for (auto& child : m_children)
+    for (auto& child : borrow(m_children))
         child->removeChild(node);
 }
 
@@ -115,7 +116,7 @@ void ScrollingTreeNode::dump(TextStream& ts, OptionSet<ScrollingStateTreeAsTextB
 {
     dumpProperties(ts, behavior);
 
-    for (auto& child : m_children) {
+    for (auto& child : borrow(m_children)) {
         TextStream::GroupScope scope(ts);
         child->dump(ts, behavior);
     }

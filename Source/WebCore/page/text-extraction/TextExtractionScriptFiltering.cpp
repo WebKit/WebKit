@@ -45,6 +45,7 @@
 #include "markup.h"
 #include <JavaScriptCore/JSCInlines.h>
 #include <pal/SessionID.h>
+#include <wtf/Borrow.h>
 #include <wtf/Box.h>
 #include <wtf/CallbackAggregator.h>
 #include <wtf/MainThread.h>
@@ -95,7 +96,7 @@ void applyScriptFilteringRules(const String& input, const URL& documentURL, cons
     auto urlString = documentURL.string();
     Ref world = mainThreadNormalWorldSingleton();
 
-    for (auto& [name, urlPattern, source] : rules) {
+    for (auto& [name, urlPattern, source] : borrow(rules)) {
         bool shouldApplyRule = WTF::switchOn(urlPattern, [](FilterRulePattern pattern) {
             return pattern == FilterRulePattern::Global;
         }, [&](const Yarr::RegularExpression& regex) {

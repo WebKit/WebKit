@@ -49,6 +49,7 @@
 #include "SimpleRange.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "VisiblePosition.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -159,10 +160,10 @@ void ImageOverlayController::updateOverlays()
         if (!rootFramesNeedingOverlay.containsIf([&](auto& frame) { return frame.ptr() == overlay->associatedFrame(); }))
             overlaysToUninstall.append(overlay);
     }
-    for (auto& overlay : overlaysToUninstall)
+    for (auto& overlay : borrow(overlaysToUninstall))
         m_page->pageOverlayController().uninstallPageOverlay(overlay, PageOverlay::FadeMode::DoNotFade);
 
-    for (auto& rootFrame : rootFramesNeedingOverlay) {
+    for (auto& rootFrame : borrow(rootFramesNeedingOverlay)) {
         if (overlayForRootFrame(rootFrame.ptr()))
             continue;
         Ref overlay { PageOverlay::create(*this, PageOverlay::OverlayType::Document) };
@@ -214,7 +215,7 @@ void ImageOverlayController::drawRect(PageOverlay& pageOverlay, GraphicsContext&
         return;
 
     Path coalescedSelectionPath;
-    for (auto& quad : m_selectionQuads) {
+    for (auto& quad : borrow(m_selectionQuads)) {
         coalescedSelectionPath.moveTo(quad.p1());
         coalescedSelectionPath.addLineTo(quad.p2());
         coalescedSelectionPath.addLineTo(quad.p3());

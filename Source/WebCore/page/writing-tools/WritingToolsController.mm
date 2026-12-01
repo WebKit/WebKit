@@ -57,6 +57,7 @@
 #import "markup.h"
 #import <pal/spi/cocoa/NSAttributedStringSPI.h>
 #import <ranges>
+#import <wtf/Borrow.h>
 #import <wtf/Scope.h>
 #import <wtf/TZoneMallocInlines.h>
 
@@ -396,7 +397,7 @@ void WritingToolsController::proofreadingSessionDidReceiveSuggestions(const Writ
 
     RefPtr<WritingToolsCompositionCommand> groupedReplacements;
 
-    for (const auto& suggestion : suggestions) {
+    for (const auto& suggestion : borrow(suggestions)) {
         // When receiving the suggestions from a proofreading session, immediately replace all the corresponding
         // original text with the replacement text, and add a document marker to each to track them and to be able
         // to add an underline beneath them.
@@ -633,7 +634,7 @@ void WritingToolsController::intelligenceTextAnimationsDidComplete()
         return;
     }
 
-    auto selectionRange = state->reappliedCommands.last()->endingSelection().firstRange();
+    auto selectionRange = borrow(state->reappliedCommands)->last()->endingSelection().firstRange();
     if (!selectionRange)
         return;
 
@@ -711,7 +712,7 @@ void WritingToolsController::smartReplySessionDidReceiveTextWithReplacementRange
 
     replaceContentsOfRangeInSession(*state, resolvedRange, attributedText, WritingToolsCompositionCommand::State::Complete);
 
-    auto selectionRange = state->reappliedCommands.last()->endingSelection().firstRange();
+    auto selectionRange = borrow(state->reappliedCommands)->last()->endingSelection().firstRange();
     if (!selectionRange) {
         ASSERT_NOT_REACHED();
         return;
@@ -813,7 +814,7 @@ void WritingToolsController::compositionSessionDidReceiveTextWithReplacementRang
         return;
     }
 
-    auto selectionRange = state->reappliedCommands.last()->endingSelection().firstRange();
+    auto selectionRange = borrow(state->reappliedCommands)->last()->endingSelection().firstRange();
     if (!selectionRange) {
         compositionSessionDidFinishReplacement();
         ASSERT_NOT_REACHED();
@@ -935,7 +936,7 @@ void WritingToolsController::writingToolsSessionDidReceiveAction<WritingTools::S
 
     markers->removeMarkers(sessionRange, { DocumentMarkerType::WritingToolsTextSuggestion });
 
-    for (auto& [node, oldData, startOffset, endOffset] : markerData | std::views::reverse) {
+    for (auto& [node, oldData, startOffset, endOffset] : borrow(markerData).get() | std::views::reverse) {
         auto rangeToReplace = SimpleRange { { node.get(), startOffset }, { node.get(), endOffset } };
 
         auto currentText = plainText(rangeToReplace);
@@ -1251,7 +1252,8 @@ void WritingToolsController::showOriginalCompositionForSession()
         auto oldSize = stack.size();
 
         // Each call to `unapply` indirectly results in a call to `respondToUnappliedEditing`, which decrements the size of the stack.
-        protect(stack.last())->ensureComposition()->unapply();
+        Ref lastCommand = borrow(stack)->last();
+        lastCommand->ensureComposition()->unapply();
 
         RELEASE_ASSERT(oldSize > stack.size());
     }
@@ -1273,7 +1275,8 @@ void WritingToolsController::showRewrittenCompositionForSession()
         auto oldSize = stack.size();
 
         // Each call to `reapply` indirectly results in a call to `respondToReappliedEditing`, which decrements the size of the stack.
-        protect(stack.last())->ensureComposition()->reapply();
+        Ref lastCommand = borrow(stack)->last();
+        lastCommand->ensureComposition()->reapply();
 
         RELEASE_ASSERT(oldSize > stack.size());
     }
@@ -1499,14 +1502,16 @@ void WritingToolsController::replaceContentsOfRangeInSession(CompositionState& s
     auto matchStyle = hasAttributes ? WritingToolsCompositionCommand::MatchStyle::No : WritingToolsCompositionCommand::MatchStyle::Yes;
 
     EditingScope editingScope { *document() };
-    protect(state.reappliedCommands.last())->replaceContentsOfRangeWithFragment(WTF::move(fragment), range, matchStyle, commandState);
+    Ref lastCommand = borrow(state.reappliedCommands)->last();
+    lastCommand->replaceContentsOfRangeWithFragment(WTF::move(fragment), range, matchStyle, commandState);
 }
 
 void WritingToolsController::commitComposition(CompositionState& state, Document& document)
 {
     {
         EditingScope editingScope { document };
-        protect(state.reappliedCommands.last())->commit();
+        Ref lastCommand = borrow(state.reappliedCommands)->last();
+        lastCommand->commit();
     }
     compositionSessionDidFinishReplacement();
 }

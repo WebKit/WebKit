@@ -76,6 +76,7 @@
 #import "WAKWindow.h"
 #import <JavaScriptCore/JSLock.h>
 #import <wtf/BlockObjCExceptions.h>
+#import <wtf/Borrow.h>
 #import <wtf/cocoa/VectorCocoa.h>
 #import <wtf/text/TextStream.h>
 #import <wtf/unicode/CharacterNames.h>
@@ -497,7 +498,7 @@ NSArray *LocalFrame::interpretationsForCurrentRoot() const
     // The number of interpretations will be i1 * i2 * ... * iN, where iX is the number of interpretations for the Xth phrase with alternatives.
     size_t interpretationsCount = 1;
 
-    for (auto& marker : markersInRoot)
+    for (auto& marker : borrow(markersInRoot))
         interpretationsCount *= std::get<Vector<String>>(marker->data()).size() + 1;
 
     Vector<Vector<char16_t>> interpretations;
@@ -516,7 +517,7 @@ NSArray *LocalFrame::interpretationsForCurrentRoot() const
             if (auto precedingTextRange = makeSimpleRange(precedingTextStartPosition, rangeForMarker.start)) {
                 String precedingText = plainText(*precedingTextRange);
                 if (!precedingText.isEmpty()) {
-                    for (auto& interpretation : interpretations)
+                    for (auto& interpretation : borrow(interpretations))
                         append(interpretation, precedingText);
                 }
             }
@@ -526,9 +527,9 @@ NSArray *LocalFrame::interpretationsForCurrentRoot() const
             for (size_t i = 0; i < interpretationsCount; ++i) {
                 size_t indexOfInterpretationForCurrentMarker = (i / combinationsSoFar) % interpretationsCountForCurrentMarker;
                 if (!indexOfInterpretationForCurrentMarker)
-                    append(interpretations[i], visibleTextForMarker);
+                    append(borrow(interpretations)[i], visibleTextForMarker);
                 else
-                    append(interpretations[i], alternatives[i % alternatives.size()]);
+                    append(borrow(interpretations)[i], copy(alternatives[i % alternatives.size()]));
             }
 
             combinationsSoFar *= interpretationsCountForCurrentMarker;
@@ -541,13 +542,13 @@ NSArray *LocalFrame::interpretationsForCurrentRoot() const
     if (auto range = makeSimpleRange(precedingTextStartPosition, rangeOfRootContents.end)) {
         String textAfterLastMarker = plainText(*range);
         if (!textAfterLastMarker.isEmpty()) {
-            for (auto& interpretation : interpretations)
+            for (auto& interpretation : borrow(interpretations))
                 append(interpretation, textAfterLastMarker);
         }
     }
 
     return createNSArray(interpretations, [] (auto& interpretation) {
-        return adoptNS([[NSString alloc] initWithCharacters:reinterpret_cast<const unichar*>(interpretation.span().data()) length:interpretation.size()]);
+        return adoptNS([[NSString alloc] initWithCharacters:reinterpret_cast<const unichar*>(borrow(interpretation)->span().data()) length:interpretation.size()]);
     }).autorelease();
 }
 

@@ -47,6 +47,7 @@
 #include "TaskSource.h"
 #include <algorithm>
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -256,7 +257,7 @@ void PointerCaptureController::dispatchBoundaryEvents(Element* previousTarget, E
     if (previousTarget)
         dispatchEvent(createEvent(eventNames().pointeroutEvent), previousTarget);
 
-    for (auto& chain : leftElementsChain) {
+    for (auto& chain : borrow(leftElementsChain)) {
         if (hasCapturingPointerLeaveListener || chain->hasEventListeners(eventNames().pointerleaveEvent))
             dispatchEvent(createEvent(eventNames().pointerleaveEvent), chain.ptr());
     }
@@ -264,7 +265,7 @@ void PointerCaptureController::dispatchBoundaryEvents(Element* previousTarget, E
     if (currentTarget)
         dispatchEvent(createEvent(eventNames().pointeroverEvent), currentTarget);
 
-    for (auto& chain : enteredElementsChain | std::views::reverse) {
+    for (auto& chain : borrow(enteredElementsChain).get() | std::views::reverse) {
         if (hasCapturingPointerEnterListener || chain->hasEventListeners(eventNames().pointerenterEvent))
             dispatchEvent(createEvent(eventNames().pointerenterEvent), chain.ptr());
     }

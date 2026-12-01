@@ -50,6 +50,7 @@
 #import "Range.h"
 #import "TextIndicator.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <wtf/Borrow.h>
 
 #if PLATFORM(MAC)
 #import "ColorMac.h"
@@ -250,7 +251,7 @@ LinkImageLayout::LinkImageLayout(URL& url, const String& titleString)
         Vector<CGPoint> origins(lineCount);
         CGRect lineBounds;
         CGFloat height = 0;
-        CTFrameGetLineOrigins(textFrame.get(), CFRangeMake(0, 0), origins.mutableSpan().data());
+        CTFrameGetLineOrigins(textFrame.get(), CFRangeMake(0, 0), borrow(origins)->mutableSpan().data());
         for (CFIndex lineIndex = 0; lineIndex < lineCount; ++lineIndex) {
             RetainPtr line = (CTLineRef)CFArrayGetValueAtIndex(ctLines, lineIndex);
 
@@ -308,7 +309,7 @@ std::pair<DragImage, RefPtr<TextIndicator>> DragController::dragImageAndTextIndi
     CGContextFillPath(cgContext.get());
     CGContextSetTextMatrix(cgContext.get(), CGAffineTransformIdentity);
 
-    for (const auto& label : layout.labels) {
+    for (const auto& label : borrow(layout.labels)) {
         CGContextSaveGState(cgContext.get());
         CGContextTranslateCTM(cgContext.get(), label.origin.x(), layout.boundingRect.height() - label.origin.y() - linkImagePadding);
         CTFrameDraw(label.frame.get(), cgContext.get());

@@ -38,6 +38,7 @@
 #include "SerializedScriptValue.h"
 #include "WorkerOrWorkletGlobalScope.h"
 #include <JavaScriptCore/JSCJSValueInlines.h>
+#include <wtf/Borrow.h>
 #include <wtf/SortedArrayMap.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
@@ -148,7 +149,7 @@ ExceptionOr<double> PerformanceUserTiming::convertMarkToTimestamp(const String& 
 
     auto iterator = m_marksMap.find(mark);
     if (iterator != m_marksMap.end())
-        return protect(iterator->value.last())->startTime();
+        return protect(borrow(iterator->value)->last())->startTime();
 
     return Exception { ExceptionCode::SyntaxError, makeString("No mark named '"_s, mark, "' exists"_s) };
 }

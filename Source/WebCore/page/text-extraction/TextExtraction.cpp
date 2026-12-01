@@ -115,6 +115,7 @@
 #include <ranges>
 #include <unicode/ubrk.h>
 #include <unicode/uchar.h>
+#include <wtf/Borrow.h>
 #include <wtf/Box.h>
 #include <wtf/Scope.h>
 #include <wtf/text/MakeString.h>
@@ -424,11 +425,11 @@ static inline TextAndSelectedRangeMap collectText(Node& node, IncludeTextInAutoF
     }
 
     TextAndSelectedRangeMap result;
-    for (auto& [node, text] : textBeforeRangedSelection)
+    for (auto& [node, text] : borrow(textBeforeRangedSelection))
         result.add(node, TextAndSelectedRange { text, { } });
 
     bool isFirstSelectedNode = true;
-    for (auto& [node, text] : textInRangedSelection) {
+    for (auto& [node, text] : borrow(textInRangedSelection)) {
         if (std::exchange(isFirstSelectedNode, false)) {
             if (auto entry = result.find(node.ptr()); entry != result.end() && entry->key.ptr() == node.ptr()) {
                 entry->value = std::make_pair(
@@ -442,7 +443,7 @@ static inline TextAndSelectedRangeMap collectText(Node& node, IncludeTextInAutoF
     }
 
     bool isFirstNodeAfterSelection = true;
-    for (auto& [node, text] : textAfterRangedSelection) {
+    for (auto& [node, text] : borrow(textAfterRangedSelection)) {
         if (std::exchange(isFirstNodeAfterSelection, false)) {
             if (auto entry = result.find(node.ptr()); entry != result.end() && entry->key.ptr() == node.ptr()) {
                 entry->value.first = makeString(entry->value.first, text);
@@ -1763,7 +1764,8 @@ static inline void extractRecursive(Node& node, Item& parentItem, TraversalConte
     }
 
     if (!parentItem.children.isEmpty()) {
-        if (auto& lastChild = parentItem.children.last(); canMerge(context, lastChild, *item))
+        Borrow children = parentItem.children;
+        if (auto& lastChild = children->last(); canMerge(context, lastChild, *item))
             return merge(lastChild, WTF::move(*item));
     }
 
@@ -1780,7 +1782,7 @@ static void pruneWhitespaceRecursive(Item& item)
         return !text.editable && text.content.template containsOnly<isASCIIWhitespace>();
     });
 
-    for (auto& child : item.children)
+    for (auto& child : borrow(item.children))
         pruneWhitespaceRecursive(child);
 }
 
@@ -1836,7 +1838,8 @@ static bool isRedundantFormWrapper(const Item& item)
     if (item.children.size() != 1)
         return false;
 
-    auto& child = item.children.first();
+    Borrow children = item.children;
+    auto& child = children->first();
     if (!std::holds_alternative<ContainerType>(child.data))
         return false;
 
@@ -1845,12 +1848,12 @@ static bool isRedundantFormWrapper(const Item& item)
 
 static void collapseRedundantFormWrappersRecursive(Item& item)
 {
-    for (auto& child : item.children) {
+    for (auto& child : borrow(item.children)) {
         collapseRedundantFormWrappersRecursive(child);
         if (!isRedundantFormWrapper(child))
             continue;
 
-        auto button = WTF::move(child.children.first());
+        auto button = WTF::move(borrow(child.children)->first());
         child = WTF::move(button);
     }
 }
@@ -1863,7 +1866,8 @@ static bool isClickableWrapperAroundSingleButtonOrLink(const Item& item)
     if (auto containerType = item.dataAs<ContainerType>(); !containerType || *containerType == ContainerType::Button)
         return false;
 
-    auto& child = item.children.first();
+    Borrow children = item.children;
+    auto& child = children->first();
     if (!child.nodeIdentifier)
         return false;
 
@@ -1901,7 +1905,7 @@ static void elideImageIdentifiersInsideLinksOrButtonsRecursive(Item& item, bool 
     if (item.nodeIdentifier)
         closestIdentifiedAncestorIsLinkOrButton = isIdentifiedLinkOrButton(item);
 
-    for (auto& child : item.children)
+    for (auto& child : borrow(item.children))
         elideImageIdentifiersInsideLinksOrButtonsRecursive(child, closestIdentifiedAncestorIsLinkOrButton, contextMenuTargetNodeIdentifier);
 }
 
@@ -2290,8 +2294,8 @@ RenderedText extractRenderedText(Element& element)
         builder.append(string);
     };
 
-    for (auto& [tokens, offset] : allTokensAndOffsets) {
-        for (auto& token : tokens) {
+    for (auto& [tokens, offset] : borrow(allTokensAndOffsets)) {
+        for (auto& token : borrow(tokens)) {
             switchOn(token, [&](const String& text) {
                 appendText(textWithReplacedContent, text);
                 appendText(textWithoutReplacedContent, text);
@@ -2312,8 +2316,8 @@ Vector<IntSize> extractLargestReplacedContentSizes(ContainerNode& container)
     extractRenderedTokens(tokensAndOffsets, container, FlowDirection::TopToBottom);
 
     Vector<IntSize> sizes;
-    for (auto& [tokens, offset] : tokensAndOffsets) {
-        for (auto& token : tokens) {
+    for (auto& [tokens, offset] : borrow(tokensAndOffsets)) {
+        for (auto& token : borrow(tokens)) {
             if (auto* size = std::get_if<IntSize>(&token))
                 sizes.append(*size);
         }
@@ -2325,7 +2329,7 @@ Vector<IntSize> extractLargestReplacedContentSizes(ContainerNode& container)
     });
 
     Vector<IntSize> largestSizes;
-    for (auto& size : sizes) {
+    for (auto& size : borrow(sizes)) {
         if (largestSizes.isEmpty() || size.height() > largestSizes.last().height())
             largestSizes.append(size);
     }
@@ -2442,7 +2446,7 @@ static std::optional<SimpleRange> searchForClickTarget(Node& container, const St
     bool bestRangeIsClickable = false;
     std::optional<SimpleRange> bestRange;
 
-    for (auto& range : candidateRanges) {
+    for (auto& range : borrow(candidateRanges)) {
         RefPtr ancestor = commonInclusiveAncestor<ComposedTree>(range);
         if (!ancestor)
             continue;
@@ -3012,7 +3016,7 @@ static String adjacentRenderedTextLabel(const Element& element, AdjacentTextSear
     if (collected.isEmpty())
         return { };
 
-    auto joined = makeStringByJoining(collected, " "_s);
+    auto joined = makeStringByJoining(borrow(collected)->span(), " "_s);
     if (!containsLetterOrDigit(joined))
         return { };
 
@@ -3224,14 +3228,15 @@ static String textDescription(Element& element, Vector<String>& stringsToValidat
 
         if (!humanReadableClassNames.isEmpty()) {
             auto classOrClasses = humanReadableClassNames.size() > 1 ? " with classes "_s : " with class "_s;
-            description.append(makeString(classOrClasses, wrapWithDoubleQuotes(makeStringByJoining(humanReadableClassNames, " "_s))));
+            description.append(makeString(classOrClasses, wrapWithDoubleQuotes(makeStringByJoining(borrow(humanReadableClassNames)->span(), " "_s))));
             needsParentContext = false;
         }
     }
 
     if (needsParentContext && !hasAccessibleName && is<HTMLButtonElement>(element) && hasSingleUnlabeledIconChild(element) && hasNoRenderedTextOrLabeledChild(element)) {
         if (auto candidates = dataAttributeHintCandidates(element); !candidates.isEmpty()) {
-            auto& [name, value] = candidates.first();
+            Borrow borrowedCandidates = candidates;
+            auto& [name, value] = borrowedCandidates->first();
             description.append(makeString(" with "_s, name, ' ', wrapWithDoubleQuotes(value)));
             needsParentContext = false;
         }
@@ -4013,7 +4018,7 @@ RefPtr<Element> containerElementForSearchTexts(const LocalFrame& frame, Vector<S
     auto targetSearchRange = makeSimpleRange(makeBoundaryPointBeforeNodeContents(*target), makeBoundaryPointAfterNodeContents(*body));
     auto bodySearchRange = makeRangeSelectingNodeContents(*body);
     bool canFallBackToFullSearch = target != body;
-    for (auto& text : searchTexts) {
+    for (auto& text : borrow(searchTexts)) {
         auto matchRange = searchForText(targetSearchRange, text);
         if (!matchRange && canFallBackToFullSearch)
             matchRange = searchForText(bodySearchRange, text);

@@ -45,6 +45,7 @@
 #import "WebLayer.h"
 #import "WheelEventTestMonitor.h"
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
+#import <wtf/Borrow.h>
 #import <wtf/text/TextStream.h>
 
 namespace WebCore {
@@ -153,7 +154,7 @@ RefPtr<ScrollingTreeNode> ScrollingTreeMac::scrollingNodeForPoint(FloatPoint poi
     if (layersAtPoint.size()) {
         RetainPtr<CALayer> frontmostInteractiveLayer;
         for (size_t i = 0 ; i < layersAtPoint.size() ; i++) {
-            auto [layer, point] = layersAtPoint[i];
+            auto [layer, point] = borrow(layersAtPoint)[i];
 
             if (!layerEventRegionContainsPoint(layer.get(), point))
                 continue;
@@ -181,7 +182,7 @@ RefPtr<ScrollingTreeNode> ScrollingTreeMac::scrollingNodeForPoint(FloatPoint poi
             // This layer may be scrolled by some other layer further back which may itself be non-interactive.
             if (hasAnyNonInteractiveScrollingLayers) {
                 for (size_t j = i + 1; j < layersAtPoint.size() ; j++) {
-                    auto [behindLayer, behindPoint] = layersAtPoint[j];
+                    auto [behindLayer, behindPoint] = borrow(layersAtPoint)[j];
                     if (RefPtr scrollingNode = scrollingNodeForLayer(behindLayer, behindPoint))
                         return scrollingNode;
                 }
@@ -211,7 +212,7 @@ OptionSet<EventListenerRegionType> ScrollingTreeMac::eventListenerRegionTypesFor
     if (layersAtPoint.isEmpty())
         return { };
 
-    auto [hitLayer, localPoint] = layersAtPoint.last();
+    auto [hitLayer, localPoint] = borrow(layersAtPoint)->last();
     if (!hitLayer)
         return { };
 

@@ -68,6 +68,7 @@
 #include "WindowFeatures.h"
 #include "WorkerClient.h"
 #include <JavaScriptCore/VM.h>
+#include <wtf/Borrow.h>
 #include <wtf/NativePromise.h>
 #include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -641,7 +642,7 @@ void Chrome::unregisterPopupOpeningObserver(PopupOpeningObserver& observer)
 void Chrome::notifyPopupOpeningObservers() const
 {
     auto observers = m_popupOpeningObservers;
-    for (auto& weakObserver : observers) {
+    for (auto& weakObserver : borrow(observers)) {
         if (RefPtr observer = weakObserver.get())
             observer->willOpenPopup();
     }

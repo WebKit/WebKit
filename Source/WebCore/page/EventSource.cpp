@@ -54,6 +54,7 @@
 #include "TextResourceDecoder.h"
 #include "ThreadableLoader.h"
 #include <JavaScriptCore/ConsoleTypes.h>
+#include <wtf/Borrow.h>
 #include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
@@ -405,7 +406,8 @@ void EventSource::parseEventStreamLine(unsigned position, std::optional<unsigned
     if (fieldLength && !fieldLength.value())
         return;
 
-    StringView field { m_receiveBuffer.subspan(position, fieldLength ? fieldLength.value() : lineLength) };
+    Borrow receiveBuffer { m_receiveBuffer };
+    StringView field { receiveBuffer->subspan(position, fieldLength ? fieldLength.value() : lineLength) };
 
     unsigned step;
     if (!fieldLength)
@@ -418,12 +420,12 @@ void EventSource::parseEventStreamLine(unsigned position, std::optional<unsigned
     unsigned valueLength = lineLength - step;
 
     if (field == "data"_s) {
-        m_data.append(m_receiveBuffer.subspan(position, valueLength));
+        m_data.append(receiveBuffer->subspan(position, valueLength));
         m_data.append('\n');
     } else if (field == "event"_s)
         m_eventName = m_receiveBuffer.subspan(position, valueLength);
     else if (field == "id"_s) {
-        StringView parsedEventId = m_receiveBuffer.subspan(position, valueLength);
+        StringView parsedEventId = receiveBuffer->subspan(position, valueLength);
         constexpr char16_t nullCharacter = '\0';
         if (!parsedEventId.contains(nullCharacter))
             m_currentlyParsedEventId = parsedEventId.toString();
@@ -431,7 +433,7 @@ void EventSource::parseEventStreamLine(unsigned position, std::optional<unsigned
         if (!valueLength)
             m_reconnectDelay = defaultReconnectDelay;
         else {
-            if (auto reconnectDelay = parseInteger<uint64_t>(m_receiveBuffer.subspan(position, valueLength)))
+            if (auto reconnectDelay = parseInteger<uint64_t>(receiveBuffer->subspan(position, valueLength)))
                 m_reconnectDelay = *reconnectDelay;
         }
     }

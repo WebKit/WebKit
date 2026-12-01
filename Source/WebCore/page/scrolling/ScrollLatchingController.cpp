@@ -37,6 +37,7 @@
 #include "Page.h"
 #include "PlatformWheelEvent.h"
 #include "ScrollableArea.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/TextStream.h>
 
@@ -159,7 +160,7 @@ void ScrollLatchingController::updateAndFetchLatchingStateForFrame(LocalFrame& f
     if (!wheelEvent.useLatchedEventElement())
         return;
 
-    for (const auto& state : m_frameStateStack) {
+    for (const auto& state : borrow(m_frameStateStack)) {
         if (state.frame == &frame) {
             latchedElement = state.wheelEventElement.get();
             scrollableArea = state.scrollableArea;
@@ -283,7 +284,7 @@ void ScrollLatchingController::dump(WTF::TextStream& ts) const
     TextStream multilineStream;
     multilineStream.setIndent(ts.indent() + 2);
 
-    for (const auto& state : m_frameStateStack) {
+    for (const auto& state : borrow(m_frameStateStack)) {
         TextStream::GroupScope groupScope(multilineStream);
         multilineStream.dumpProperty("frame"_s, ValueOrNull(state.frame.get()));
         multilineStream.dumpProperty("element"_s, ValueOrNull(state.wheelEventElement.get()));

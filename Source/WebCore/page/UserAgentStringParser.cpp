@@ -29,6 +29,7 @@
 #include "UserAgentStringData.h"
 #include <optional>
 #include <wtf/ASCIICType.h>
+#include <wtf/Borrow.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/WeakPtr.h>
 #include <wtf/text/MakeString.h>
@@ -237,7 +238,7 @@ void UserAgentStringParser::populateUserAgentData()
     BrowsersSeen browsersSeen;
     auto weakThis = WeakPtr { *this };
     bool linuxSeen { false };
-    for (const auto& segment : segments) {
+    for (const auto& segment : borrow(segments)) {
         WTF::switchOn(segment, [&browsersSeen, weakThis](const Product& p) {
             if (p.name == "Mobile") {
                 weakThis->data->mobile = true;
@@ -273,7 +274,7 @@ void UserAgentStringParser::populateUserAgentData()
                 browsersSeen.edge = true;
                 return;
             } }, [weakThis, &linuxSeen](const Comment& c) {
-            for (const auto& part : c.parts) {
+            for (const auto& part : borrow(c.parts)) {
                 if (part.contains("Windows")) {
                     weakThis->data->platform = "Windows"_s;
                     return;

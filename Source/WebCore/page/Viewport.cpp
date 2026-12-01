@@ -33,6 +33,7 @@
 #include "LocalFrameView.h"
 #include "Page.h"
 #include "ViewportSegments.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -64,7 +65,7 @@ const Vector<Ref<DOMRect>>& Viewport::segments() const
 
     if (viewportSegments.columns > 1 || viewportSegments.rows > 1) {
         m_cachedSegments.reserveInitialCapacity(viewportSegments.segmentRects.size());
-        for (auto& rect : viewportSegments.segmentRects)
+        for (auto& rect : borrow(viewportSegments.segmentRects))
             m_cachedSegments.append(DOMRect::create(rect));
     } else {
         RefPtr view = frame->view();

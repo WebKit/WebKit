@@ -26,6 +26,7 @@
 #include "config.h"
 #include "TextExtractionTypes.h"
 
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore::TextExtraction {
@@ -46,7 +47,7 @@ static unsigned collateRecursive(Item& item, HashMap<FrameIdentifier, UniqueRef<
         }
     }
 
-    for (auto& child : item.children)
+    for (auto& child : borrow(item.children))
         additionalTextLength += collateRecursive(child, subFrameResults);
 
     return additionalTextLength;

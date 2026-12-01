@@ -27,6 +27,7 @@
 #include "OriginAccessPatterns.h"
 
 #include "UserContentURLPattern.h"
+#include <wtf/Borrow.h>
 #include <wtf/Lock.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/RuntimeApplicationChecks.h>
@@ -63,7 +64,7 @@ void OriginAccessPatternsForWebProcess::allowAccessTo(const UserContentURLPatter
 bool OriginAccessPatternsForWebProcess::anyPatternMatches(const URL& url) const
 {
     Locker locker { originAccessPatternLock };
-    for (const auto& pattern : originAccessPatterns()) {
+    for (const auto& pattern : borrow(originAccessPatterns())) {
         if (pattern.matches(url))
             return true;
     }

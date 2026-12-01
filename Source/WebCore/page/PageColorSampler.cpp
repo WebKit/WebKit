@@ -60,6 +60,7 @@
 #include "StyleComputedStyle+GettersInlines.h"
 #include "WebAnimation.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/HashCountedSet.h>
 #include <wtf/OptionSet.h>
 #include <wtf/Ref.h>
@@ -402,7 +403,7 @@ Variant<PredominantColorType, Color> PageColorSampler::predominantColor(LocalFra
     unsigned mostFrequentColorCount = 0;
 
     // FIXME: This doesn't account for the case where a predominant color is not similar to the color with the highest frequency.
-    for (auto& [color, count] : colorsByDescendingFrequency) {
+    for (auto& [color, count] : borrow(colorsByDescendingFrequency)) {
         if (!mostFrequentColor) {
             mostFrequentColor = color;
             mostFrequentColorCount = count;

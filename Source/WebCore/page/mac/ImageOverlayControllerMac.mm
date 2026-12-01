@@ -52,6 +52,7 @@
 #import "SimpleRange.h"
 #import "TypedElementDescendantIteratorInlines.h"
 #import <QuartzCore/QuartzCore.h>
+#import <wtf/Borrow.h>
 #import <wtf/HashSet.h>
 #import <wtf/OptionSet.h>
 #import <wtf/RefPtr.h>
@@ -75,7 +76,7 @@ void ImageOverlayController::updateDataDetectorHighlights(const HTMLElement& ove
     }
 
     HashSet<Ref<HTMLElement>> dataDetectorResultElementsWithHighlights;
-    for (auto& containerAndHighlight : m_dataDetectorContainersAndHighlights) {
+    for (auto& containerAndHighlight : borrow(m_dataDetectorContainersAndHighlights)) {
         if (containerAndHighlight.first)
             dataDetectorResultElementsWithHighlights.add(*containerAndHighlight.first);
     }
@@ -115,7 +116,7 @@ bool ImageOverlayController::platformHandleMouseEvent(const PageOverlay& overlay
     auto mousePositionInContents = rootView->windowToContents(event.position());
     bool mouseIsOverActiveDataDetectorHighlightButton = false;
 
-    for (auto& [element, highlight] : m_dataDetectorContainersAndHighlights) {
+    for (auto& [element, highlight] : borrow(m_dataDetectorContainersAndHighlights)) {
         if (!element)
             continue;
 

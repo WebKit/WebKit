@@ -29,6 +29,7 @@
 #include "Logging.h"
 #include "QuirkBehaviorDeclarations.h"
 #include <array>
+#include <wtf/Borrow.h>
 #include <wtf/EnumTraits.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
@@ -47,15 +48,15 @@ bool Quirk::appliesTo(const URLMatchContext& topContext, const URLMatchContext& 
 {
     bool isEmbedded = !embeddedMatches.isEmpty();
     if (isEmbedded) {
-        if (isTopDocument == IsTopDocument::Yes || !anyPatternMatches(embeddedMatches, documentContext))
+        if (isTopDocument == IsTopDocument::Yes || !anyPatternMatches(borrow(embeddedMatches)->span(), documentContext))
             return false;
-        if (!matches.isEmpty() && !anyPatternMatches(matches, topContext))
+        if (!matches.isEmpty() && !anyPatternMatches(borrow(matches)->span(), topContext))
             return false;
-    } else if (!anyPatternMatches(matches, topContext))
+    } else if (!anyPatternMatches(borrow(matches)->span(), topContext))
         return false;
 
     auto& subject = isEmbedded ? documentContext : topContext;
-    if (anyPatternMatches(excludeMatches, subject))
+    if (anyPatternMatches(borrow(excludeMatches)->span(), subject))
         return false;
 
     if (!queryContains.isNull() && !subject.url().query().contains(queryContains))
@@ -69,7 +70,7 @@ bool Quirk::appliesTo(const URLMatchContext& topContext, const URLMatchContext& 
 
 void Quirk::apply(QuirksData& quirksData) const
 {
-    for (auto& behavior : behaviors)
+    for (auto& behavior : borrow(behaviors))
         quirksData.addBehavior(behavior);
 }
 
@@ -311,7 +312,7 @@ public:
         }
 
         HashSet<String> seen;
-        for (auto& bug : *bugs) {
+        for (auto& bug : borrow(*bugs)) {
             if (!seen.add(bug).isNewEntry) {
                 m_parser.reject(m_location, Kind::DuplicateBug, "bugs"_s, bug);
                 return;
@@ -679,7 +680,7 @@ static QuirkTable loadQuirkTable()
     }
 
     auto result = parseQuirkTable(json);
-    for (auto& error : result.errors) {
+    for (auto& error : borrow(result.errors)) {
         UNUSED_VARIABLE(error); // RELEASE_LOG_ERROR compiles away on ports without logging.
         RELEASE_LOG_ERROR(Loading, "QuirkTable.json: %" PUBLIC_LOG_STRING, makeUTF8CString(error.description()));
     }

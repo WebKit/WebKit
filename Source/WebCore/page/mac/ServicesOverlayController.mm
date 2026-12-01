@@ -55,6 +55,7 @@
 #import "Settings.h"
 #import "TextIterator.h"
 #import <QuartzCore/QuartzCore.h>
+#import <wtf/Borrow.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <pal/mac/DataDetectorsSoftLink.h>
 
@@ -124,7 +125,7 @@ static inline void stitchRects(Vector<LayoutRect>& rects)
     // First stitch together all the rects on the first line of the selection.
     size_t indexFromStart = 0;
     LayoutUnit firstTop = rects[indexFromStart].y();
-    LayoutRect& currentRect = rects[indexFromStart];
+    LayoutRect currentRect = borrow(rects)[indexFromStart];
     while (indexFromStart < rects.size() && rects[indexFromStart].y() == firstTop)
         currentRect.unite(rects[indexFromStart++]);
     
@@ -146,7 +147,7 @@ static inline void stitchRects(Vector<LayoutRect>& rects)
     // indexFromEnd is the index of the last rectangle on the second to the last line.
     // if they are equal, there is one additional rectangle for the line in the middle.
     if (indexFromEnd == indexFromStart)
-        newRects.append(rects[indexFromStart]);
+        newRects.append(borrow(rects)[indexFromStart]);
     
     if (indexFromEnd <= indexFromStart) {
         // There are no more rects to stitch. Just append the last line.
@@ -364,7 +365,7 @@ void ServicesOverlayController::buildPhoneNumberHighlights()
 
     HashSet<Ref<DataDetectorHighlight>> newPotentialHighlights;
 
-    for (auto& range : phoneNumberRanges) {
+    for (auto& range : borrow(phoneNumberRanges)) {
         // FIXME: This makes a big rect if the range extends from the end of one line to the start of the next. Handle that case better?
         auto rect = enclosingIntRect(unitedBoundingBoxes(RenderObject::absoluteTextQuads(range)));
 
@@ -415,7 +416,7 @@ void ServicesOverlayController::buildSelectionHighlight()
         });
 
         if (!cgRects.isEmpty()) {
-            RetainPtr ddHighlight { adoptCF(PAL::softLink_DataDetectors_DDHighlightCreateWithRectsInVisibleRectWithStyleScaleAndDirection(nullptr, cgRects.begin(), cgRects.size(), DataDetection::visibleContentRectForHighlights(*rootView), static_cast<DDHighlightStyle>(DDHighlightStyleBubbleNone) | static_cast<DDHighlightStyle>(DDHighlightStyleStandardIconArrow) | static_cast<DDHighlightStyle>(DDHighlightStyleButtonShowAlways), YES, NSWritingDirectionNatural, NO, YES, 0)) };
+            RetainPtr ddHighlight { adoptCF(PAL::softLink_DataDetectors_DDHighlightCreateWithRectsInVisibleRectWithStyleScaleAndDirection(nullptr, borrow(cgRects)->begin(), cgRects.size(), DataDetection::visibleContentRectForHighlights(*rootView), static_cast<DDHighlightStyle>(DDHighlightStyleBubbleNone) | static_cast<DDHighlightStyle>(DDHighlightStyleStandardIconArrow) | static_cast<DDHighlightStyle>(DDHighlightStyleButtonShowAlways), YES, NSWritingDirectionNatural, NO, YES, 0)) };
             auto highlight = DataDetectorHighlight::createForSelection(*this, WTF::move(ddHighlight), WTF::move(*selectionRange));
             m_highlights.add(highlight.ptr());
             newPotentialHighlights.add(WTF::move(highlight));
@@ -506,7 +507,7 @@ void ServicesOverlayController::updateServicesOverlays()
         overlaysToUninstall.append(overlay);
     }
 
-    for (auto& overlay : overlaysToUninstall)
+    for (auto& overlay : borrow(overlaysToUninstall))
         page->pageOverlayController().uninstallPageOverlay(overlay, PageOverlay::FadeMode::DoNotFade);
 
     if (RefPtr activeHighlight { m_activeHighlight }; activeHighlight && !servicesOverlayForRootFrame(rootFrameForHighlight(*activeHighlight).get())) {
@@ -514,7 +515,7 @@ void ServicesOverlayController::updateServicesOverlays()
         activeHighlight->dismissImmediately();
     }
 
-    for (auto& rootFrame : rootFramesNeedingOverlay) {
+    for (auto& rootFrame : borrow(rootFramesNeedingOverlay)) {
         if (servicesOverlayForRootFrame(rootFrame.ptr()))
             continue;
 

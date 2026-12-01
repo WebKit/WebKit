@@ -32,6 +32,7 @@
 #include "HTTPParsers.h"
 #include "LocalFrameInlines.h"
 #include "SecurityContext.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/ParsingUtilities.h>
@@ -126,7 +127,7 @@ static inline bool checkFrameAncestors(ContentSecurityPolicySourceListDirective*
     if (!directive)
         return true;
     bool didReceiveRedirectResponse = false;
-    for (auto& origin : ancestorOrigins) {
+    for (auto& origin : borrow(ancestorOrigins)) {
         URL originURL = urlFromOrigin(origin);
         if (!originURL.isValid() || !directive->allows(originURL, didReceiveRedirectResponse))
             return false;

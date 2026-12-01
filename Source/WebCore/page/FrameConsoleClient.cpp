@@ -76,6 +76,7 @@
 #include <JavaScriptCore/ScriptCallStack.h>
 #include <JavaScriptCore/ScriptCallStackFactory.h>
 #include <JavaScriptCore/StrongInlines.h>
+#include <wtf/Borrow.h>
 #include <wtf/Stopwatch.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/WTFString.h>
@@ -158,7 +159,7 @@ void FrameConsoleClient::addMessage(std::unique_ptr<Inspector::ConsoleMessage>&&
         if (consoleMessage->type() == MessageType::Image) {
             messageArgumentsVector = RefPtr { consoleMessage->arguments() }->getArgumentsAsStrings();
             if (!messageArgumentsVector.isEmpty()) {
-                message = messageArgumentsVector.first();
+                message = borrow(messageArgumentsVector)->first();
                 additionalArguments = messageArgumentsVector.subspan(1);
             }
         } else

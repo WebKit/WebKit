@@ -55,6 +55,7 @@
 #include "RenderText.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "TextIterator.h"
+#include <wtf/Borrow.h>
 
 #if PLATFORM(IOS_FAMILY)
 #include "SelectionGeometry.h"
@@ -386,7 +387,7 @@ static bool initializeIndicator(TextIndicatorData& data, LocalFrame& frame, cons
     FloatRect textBoundingRectInDocumentCoordinates;
     Vector<FloatRect> clippedTextRectsInDocumentCoordinates;
     Vector<FloatRect> textRectsInRootViewCoordinates;
-    for (const FloatRect& textRect : textRects) {
+    for (const FloatRect& textRect : borrow(textRects)) {
         FloatRect clippedTextRect;
         if (data.options.contains(TextIndicatorOption::DoNotClipToVisibleRect))
             clippedTextRect = textRect;

@@ -49,6 +49,7 @@
 #include "RenderSVGImage.h"
 #include "RenderText.h"
 #include "RenderView.h"
+#include <wtf/Borrow.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/Ref.h>
 #include <wtf/text/TextStream.h>
@@ -242,7 +243,8 @@ RefPtr<LargestContentfulPaint> LargestContentfulPaintData::generateLargestConten
             if (findIndex == notFound)
                 continue;
 
-            auto& imageData = lcpData.imageData[findIndex];
+            Borrow borrowedImageData = lcpData.imageData;
+            auto& imageData = borrowedImageData[findIndex];
             if (imageData.rect.isEmpty())
                 continue;
 
@@ -368,7 +370,8 @@ void LargestContentfulPaintData::didPaintImage(Element& element, CachedImage* im
         lcpData.imageData.append(WTF::move(imageData));
     }
 
-    auto& imageData = lcpData.imageData[findIndex];
+    Borrow borrowedImageData = lcpData.imageData;
+    auto& imageData = borrowedImageData[findIndex];
     if (imageData.inContentSet)
         return;
 

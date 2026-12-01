@@ -39,6 +39,7 @@
 #include "SVGAElement.h"
 #include "SVGElementTypeHelpers.h"
 #include "TextIndicator.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(DRAG_SUPPORT)
 #include "BoundaryPointInlines.h"
@@ -1521,8 +1522,10 @@ bool DragController::tryToUpdateDroppedImagePlaceholders(const DragData& dragDat
     }
 
     for (size_t i = 0; i < imageElements.size(); ++i) {
-        auto& imageElement = imageElements[i];
-        auto& placeholder = m_droppedImagePlaceholders[i];
+        Borrow borrowedImageElements = imageElements;
+        Borrow borrowedPlaceholders = m_droppedImagePlaceholders;
+        auto& imageElement = borrowedImageElements[i];
+        auto& placeholder = borrowedPlaceholders[i];
         placeholder->setAttributeWithoutSynchronization(HTMLNames::srcAttr, imageElement->attributeWithoutSynchronization(HTMLNames::srcAttr));
 #if ENABLE(ATTACHMENT_ELEMENT)
         if (RefPtr attachment = imageElement->attachmentElement())
@@ -1553,7 +1556,7 @@ void DragController::insertDroppedImagePlaceholdersAtCaret(const Vector<IntSize>
     IgnoreSelectionChangeForScope selectionChange { *frame };
 
     Ref fragment = DocumentFragment::create(*document);
-    for (auto& size : imageSizes) {
+    for (auto& size : borrow(imageSizes)) {
         ASSERT(!size.isEmpty());
         Ref image = HTMLImageElement::create(*document);
         image->setAttributeWithoutSynchronization(HTMLNames::widthAttr, AtomString::number(size.width()));
@@ -1593,7 +1596,8 @@ void DragController::insertDroppedImagePlaceholdersAtCaret(const Vector<IntSize>
     }
 
     for (size_t i = 0; i < placeholders.size(); ++i) {
-        auto& placeholder = placeholders[i];
+        Borrow borrowedPlaceholders = placeholders;
+        auto& placeholder = borrowedPlaceholders[i];
         auto imageSize = imageSizes[i];
         double clientWidth = placeholder->clientWidth();
         double heightRespectingAspectRatio = (imageSize.height() * clientWidth) / imageSize.width();

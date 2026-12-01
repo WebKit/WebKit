@@ -131,27 +131,6 @@ layout/integration/grid/LayoutIntegrationGridLayout.cpp
 layout/integration/inline/InlineIteratorSVGTextBox.cpp
 layout/integration/inline/LayoutIntegrationInlineContent.h
 layout/integration/inline/LayoutIntegrationLineLayout.cpp
-page/DebugPageOverlays.cpp
-page/ElementTargetingController.cpp
-page/EventSource.cpp
-page/FrameConsoleClient.cpp
-page/LocalFrameViewLayoutContext.cpp
-page/Navigation.cpp
-page/Navigator.cpp
-page/Page.cpp
-page/PageSerializer.cpp
-page/PerformanceUserTiming.cpp
-page/QuirkBehaviors.h
-page/QuirkTable.cpp
-[ macOS ] page/cocoa/DragControllerCocoa.mm
-page/csp/ContentSecurityPolicy.cpp
-page/csp/ContentSecurityPolicySource.cpp
-[ iOS ] page/ios/FrameIOS.mm
-[ macOS ] page/mac/ServicesOverlayController.mm
-page/scrolling/ScrollSnapOffsetsInfo.cpp
-[ macOS ] page/scrolling/mac/ScrollingTreeMac.mm
-page/text-extraction/TextExtraction.cpp
-page/writing-tools/WritingToolsController.mm
 platform/MediaSamplesDecoder.cpp
 platform/PasteboardCustomData.cpp
 platform/ScrollSnapAnimatorState.cpp

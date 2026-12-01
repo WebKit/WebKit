@@ -32,6 +32,7 @@
 #include "PublicSuffixStore.h"
 #include <pal/text/TextEncoding.h>
 #include <wtf/ASCIICType.h>
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/URL.h>
 #include <wtf/text/Base64.h>
@@ -136,7 +137,7 @@ bool ContentSecurityPolicySourceList::matches(const URL& url, bool didReceiveRed
     if (m_allowSelf && m_policy->urlMatchesSelf(url))
         return true;
 
-    for (auto& entry : m_list) {
+    for (auto& entry : borrow(m_list)) {
         if (entry.matches(url, didReceiveRedirectResponse))
             return true;
     }
@@ -146,7 +147,7 @@ bool ContentSecurityPolicySourceList::matches(const URL& url, bool didReceiveRed
 
 bool ContentSecurityPolicySourceList::matches(const Vector<ContentSecurityPolicyHash>& hashes) const
 {
-    for (auto& hash : hashes) {
+    for (auto& hash : borrow(hashes)) {
         if (m_hashes.contains(hash))
             return true;
     }
@@ -159,7 +160,7 @@ bool ContentSecurityPolicySourceList::matchesAll(const Vector<ContentSecurityPol
     if (hashes.isEmpty())
         return false;
 
-    for (auto& hash : hashes) {
+    for (auto& hash : borrow(hashes)) {
         if (!m_hashes.contains(hash))
             return false;
     }

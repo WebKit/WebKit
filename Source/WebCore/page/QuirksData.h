@@ -29,6 +29,7 @@
 #include <WebCore/QuirkMatchPattern.h>
 #include <algorithm>
 #include <span>
+#include <wtf/Borrow.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/Vector.h>
 #include <wtf/text/WTFString.h>
@@ -100,7 +101,7 @@ public:
 
     void merge(const QuirksData& other)
     {
-        for (auto& behavior : other.m_behaviors)
+        for (auto& behavior : borrow(other.m_behaviors))
             addBehavior(behavior);
     }
 

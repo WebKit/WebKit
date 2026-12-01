@@ -76,6 +76,7 @@
 #include <JavaScriptCore/StrongInlines.h>
 #include <optional>
 #include <wtf/Assertions.h>
+#include <wtf/Borrow.h>
 #include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -241,7 +242,7 @@ void Navigation::initializeForNewWindow(std::optional<NavigationNavigationType> 
         }();
 
         if (shouldProcessPreviousNavigationEntries) {
-            for (auto& entry : previousNavigation->m_entries)
+            for (auto& entry : borrow(previousNavigation->m_entries))
                 m_entries.append(NavigationHistoryEntry::create(*this, entry.get()));
 
             RELEASE_ASSERT(m_entries.size() > previousNavigation->m_currentEntryIndex);
@@ -261,7 +262,7 @@ void Navigation::initializeForNewWindow(std::optional<NavigationNavigationType> 
                 auto previousEntry = m_entries[*previousNavigation->m_currentEntryIndex];
 
                 if (navigationType == NavigationNavigationType::Replace)
-                    m_entries[*previousNavigation->m_currentEntryIndex] = NavigationHistoryEntry::create(*this, *currentItem);
+                    borrow(m_entries)[*previousNavigation->m_currentEntryIndex] = NavigationHistoryEntry::create(*this, *currentItem);
 
                 m_currentEntryIndex = getEntryIndexOfHistoryItem(m_entries, *currentItem);
                 if (m_currentEntryIndex) {
@@ -711,7 +712,7 @@ void Navigation::updateNavigationEntry(Ref<HistoryItem>&& item, ShouldCopyStateO
     if (!m_currentEntryIndex)
         return;
 
-    m_entries[*m_currentEntryIndex] = NavigationHistoryEntry::create(*this, item.copyRef());
+    borrow(m_entries)[*m_currentEntryIndex] = NavigationHistoryEntry::create(*this, item.copyRef());
 
     if (!frame())
         return;
@@ -765,7 +766,7 @@ void Navigation::recursivelyDisposeOfForwardEntriesInParents(BackForwardItemIden
     m_currentEntryIndex = index;
     m_entries.resize(*m_currentEntryIndex + 1);
 
-    for (auto& disposedEntry : disposedEntries)
+    for (auto& disposedEntry : borrow(disposedEntries))
         disposedEntry->dispatchDisposeEvent();
 
     if (!frame())
@@ -806,7 +807,7 @@ void Navigation::updateForNavigation(Ref<HistoryItem>&& item, NavigationNavigati
         disposeOfForwardEntriesInParents(oldCurrentEntry->associatedHistoryItem().itemID());
         m_currentEntryIndex = *m_currentEntryIndex + 1;
         for (size_t i = *m_currentEntryIndex; i < m_entries.size(); i++)
-            disposedEntries.append(m_entries[i]);
+            disposedEntries.append(borrow(m_entries)[i]);
         m_entries.resize(*m_currentEntryIndex + 1);
         break;
     case NavigationNavigationType::Replace:
@@ -833,7 +834,7 @@ void Navigation::updateForNavigation(Ref<HistoryItem>&& item, NavigationNavigati
     });
     dispatchEvent(currentEntryChangeEvent);
 
-    for (auto& disposedEntry : disposedEntries)
+    for (auto& disposedEntry : borrow(disposedEntries))
         disposedEntry->dispatchDisposeEvent();
 }
 
@@ -849,13 +850,12 @@ void Navigation::updateForReactivation(Vector<Ref<HistoryItem>>&& newHistoryItem
     for (Ref item : newHistoryItems) {
         RefPtr<NavigationHistoryEntry> newEntry;
 
-        for (size_t entryIndex = 0; entryIndex < oldEntries.size(); entryIndex++) {
-            auto& entry = oldEntries.at(entryIndex);
-            if (entry->associatedHistoryItem().itemSequenceNumber() == item->itemSequenceNumber()) {
-                newEntry = entry.ptr();
-                oldEntries.removeAt(entryIndex);
-                break;
-            }
+        auto entryIndex = oldEntries.findIf([&](auto& entry) {
+            return entry->associatedHistoryItem().itemSequenceNumber() == item->itemSequenceNumber();
+        });
+        if (entryIndex != notFound) {
+            newEntry = borrow(oldEntries)[entryIndex].ptr();
+            oldEntries.removeAt(entryIndex);
         }
 
         if (!newEntry)
@@ -867,7 +867,7 @@ void Navigation::updateForReactivation(Vector<Ref<HistoryItem>>&& newHistoryItem
     m_entries = WTF::move(newEntries);
     m_currentEntryIndex = getEntryIndexOfHistoryItem(m_entries, reactivatedItem);
 
-    for (auto& disposedEntry : oldEntries)
+    for (auto& disposedEntry : borrow(oldEntries))
         disposedEntry->dispatchDisposeEvent();
 
     // Clear any existing activation before setting a new one for BFCache restore.
@@ -1165,7 +1165,7 @@ private:
         ASSERT(!m_totalPromises);
         ASSERT(!m_settled);
 
-        for (const auto& promise : promises) {
+        for (const auto& promise : borrow(promises)) {
             if (registerPromise(promise))
                 m_totalPromises++;
         }

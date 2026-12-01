@@ -34,6 +34,7 @@
 #import "WebActionDisablingCALayerDelegate.h"
 #import <pal/spi/cg/CoreGraphicsSPI.h>
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
+#import <wtf/Borrow.h>
 
 #if PLATFORM(MAC)
 #import <pal/spi/mac/NSColorSPI.h>
@@ -128,7 +129,7 @@ NODELETE static bool indicatorWantsFadeIn(const WebCore::TextIndicator& indicato
 
     auto paths = WebCore::PathUtilities::pathsWithShrinkWrappedRects(textRectsInBoundingRectCoordinates, cornerRadius);
 
-    for (const auto& path : paths) {
+    for (const auto& path : borrow(paths)) {
         WebCore::FloatRect pathBoundingRect = path.boundingRect();
 
         WebCore::Path translatedPath;

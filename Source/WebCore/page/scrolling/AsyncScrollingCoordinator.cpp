@@ -60,6 +60,7 @@
 #include "Settings.h"
 #include "WheelEventTestMonitor.h"
 #include "pal/HysteresisActivity.h"
+#include <wtf/Borrow.h>
 #include <wtf/ProcessID.h>
 #include <wtf/SystemTracing.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -651,7 +652,7 @@ void AsyncScrollingCoordinator::applyPendingScrollUpdates()
         return;
 
     auto scrollUpdates = protect(m_scrollingTree)->takePendingScrollUpdates();
-    for (auto& update : scrollUpdates) {
+    for (auto& update : borrow(scrollUpdates)) {
         LOG_WITH_STREAM(Scrolling, stream << "AsyncScrollingCoordinator::applyPendingScrollUpdates - node " << update.nodeID << " scroll position " << update.scrollPosition);
         applyScrollPositionUpdate(WTF::move(update), ScrollType::User, ViewportRectStability::Stable);
     }

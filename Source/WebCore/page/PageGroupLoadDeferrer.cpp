@@ -30,6 +30,7 @@
 #include "Page.h"
 #include "PageGroup.h"
 #include "ScriptRunner.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -55,7 +56,7 @@ PageGroupLoadDeferrer::PageGroupLoadDeferrer(Page& page, bool deferSelf)
         }
     }
 
-    for (auto& deferredFrame : m_deferredFrames) {
+    for (auto& deferredFrame : borrow(m_deferredFrames)) {
         if (RefPtr page = deferredFrame->page())
             page->setDefersLoading(true);
     }
@@ -63,7 +64,7 @@ PageGroupLoadDeferrer::PageGroupLoadDeferrer(Page& page, bool deferSelf)
 
 PageGroupLoadDeferrer::~PageGroupLoadDeferrer()
 {
-    for (auto& deferredFrame : m_deferredFrames) {
+    for (auto& deferredFrame : borrow(m_deferredFrames)) {
         RefPtr page = deferredFrame->page();
         if (!page)
             continue;

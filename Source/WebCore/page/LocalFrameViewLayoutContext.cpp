@@ -61,6 +61,7 @@
 #include "Settings.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleDocumentScope.h"
+#include <wtf/Borrow.h>
 #include <wtf/SetForScope.h>
 #include <wtf/SystemTracing.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -499,7 +500,7 @@ void LocalFrameViewLayoutContext::flushPendingSVGTransformAttributeUpdatesIfNeed
     auto pending = std::exchange(m_pendingSVGTransformAttributeUpdates, { });
     HashSet<const RenderObject*> pendingSet;
     pendingSet.reserveInitialCapacity(pending.size());
-    for (auto& weakRenderer : pending) {
+    for (auto& weakRenderer : borrow(pending)) {
         if (CheckedPtr renderer = weakRenderer.get()) {
             renderer->setIsInPendingSVGTransformAttributeUpdates(false);
             pendingSet.add(renderer.get());
@@ -534,7 +535,7 @@ void LocalFrameViewLayoutContext::flushPendingSVGTransformAttributeUpdatesIfNeed
     };
     Vector<FastRecord> fastRecords(ReserveCapacityTag { }, pending.size());
     Vector<SlowRecord> slowRecords;
-    for (auto& weakRenderer : pending) {
+    for (auto& weakRenderer : borrow(pending)) {
         CheckedPtr renderer = weakRenderer.get();
         if (!renderer || renderer->renderTreeBeingDestroyed())
             continue;
@@ -564,7 +565,7 @@ void LocalFrameViewLayoutContext::flushPendingSVGTransformAttributeUpdatesIfNeed
 
     // Pass 2: apply the queued transform change to each renderer.
     bool anyWorkDone = false;
-    for (auto& weakRenderer : pending) {
+    for (auto& weakRenderer : borrow(pending)) {
         CheckedPtr renderer = weakRenderer.get();
         if (!renderer || renderer->renderTreeBeingDestroyed())
             continue;
@@ -598,7 +599,7 @@ void LocalFrameViewLayoutContext::flushPendingSVGTransformAttributeUpdatesIfNeed
     // Fast path: union each moved child's old and new rect in its parent's space, grouped by parent,
     // then map each parent's single union to its repaint container once (the only walk on this path).
     HashMap<const RenderLayerModelObject*, std::pair<const RenderLayerModelObject*, LayoutRect>> unionByParent;
-    for (auto& record : fastRecords) {
+    for (auto& record : borrow(fastRecords)) {
         CheckedPtr renderer = record.renderer.get();
         if (!renderer || renderer->renderTreeBeingDestroyed())
             continue;
@@ -624,7 +625,7 @@ void LocalFrameViewLayoutContext::flushPendingSVGTransformAttributeUpdatesIfNeed
     }
 
     // Slow path: exact per-renderer mapping for the cases the fast path skipped.
-    for (auto& record : slowRecords) {
+    for (auto& record : borrow(slowRecords)) {
         CheckedPtr renderer = record.renderer.get();
         if (!renderer || renderer->renderTreeBeingDestroyed())
             continue;
@@ -1155,7 +1156,7 @@ AnchorScrollAdjuster::Diff LocalFrameViewLayoutContext::registerAnchorScrollAdju
     }
 
     recaptureDiffers = m_anchorScrollAdjusters[index].recaptureDiffers(scrollAdjuster);
-    m_anchorScrollAdjusters[index] = WTF::move(scrollAdjuster);
+    borrow(m_anchorScrollAdjusters)[index] = WTF::move(scrollAdjuster);
     return recaptureDiffers ? AnchorScrollAdjuster::SnapshotsDiffer : AnchorScrollAdjuster::SnapshotsMatch;
 }
 
@@ -1178,7 +1179,7 @@ void LocalFrameViewLayoutContext::unregisterAnchorScrollAdjusterFor(const Render
 
 void LocalFrameViewLayoutContext::invalidateAnchorDependenciesForScroller(const RenderBox& scroller)
 {
-    for (auto& adjuster : m_anchorScrollAdjusters)
+    for (auto& adjuster : borrow(m_anchorScrollAdjusters))
         adjuster.invalidateForScroller(scroller);
 }
 
@@ -1190,11 +1191,11 @@ void LocalFrameViewLayoutContext::removeScrollerFromAnchorScrollAdjusters(const 
         // Collect the anchored boxes to unregister first: unregisterAnchorScrollAdjusterFor()
         // mutates m_anchorScrollAdjusters, which would invalidate this iteration.
         Vector<CheckedPtr<RenderBox>> anchoredToUnregister;
-        for (auto& adjuster : m_anchorScrollAdjusters) {
+        for (auto& adjuster : borrow(m_anchorScrollAdjusters)) {
             if (adjuster.invalidateForScroller(scroller))
                 anchoredToUnregister.append(adjuster.anchored());
         }
-        for (auto& anchored : anchoredToUnregister)
+        for (auto& anchored : borrow(anchoredToUnregister))
             unregisterAnchorScrollAdjusterFor(*anchored);
     }
 }

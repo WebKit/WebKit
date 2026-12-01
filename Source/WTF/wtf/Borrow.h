@@ -161,7 +161,16 @@ inline Borrow<T> borrow(T& ref LIFETIME_BOUND)
     return Borrow<T>(ref);
 }
 
+// Alternative to borrow() for cheap-to-copy values (e.g. String, RefPtr, scalars):
+// copy(vector[i]) yields a temporary that does not depend on the container.
+template<typename T>
+inline T copy(const T& value)
+{
+    return value;
+}
+
 } // namespace WTF
 
 using WTF::Borrow;
 using WTF::borrow;
+using WTF::copy;

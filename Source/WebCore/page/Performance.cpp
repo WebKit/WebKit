@@ -61,6 +61,7 @@
 #include "dom/DOMHighResTimeStamp.h"
 #include <JavaScriptCore/ProfilerSupport.h>
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/ReducedResolutionSeconds.h>
 #include <wtf/SystemTracing.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -290,7 +291,7 @@ Vector<Ref<PerformanceEntry>> Performance::getEntriesByName(const String& name, 
     auto filterAndAppend = [&](const PerformanceEntryBuffer& tuple) {
         if (!tuple.availableFromTimeline)
             return;
-        for (auto& entry : tuple.buffer) {
+        for (auto& entry : borrow(tuple.buffer)) {
             if (entry->name() == name)
                 entries.append(entry);
         }
@@ -483,7 +484,7 @@ void Performance::resourceTimingBufferFullTimerFired()
         }
 
         if (m_resourceTimingBufferFullFlag) {
-            for (auto& entry : backupBuffer)
+            for (auto& entry : borrow(backupBuffer))
                 queueEntry(entry);
             // Dispatching resourcetimingbufferfull event may have inserted more entries.
             for (auto& entry : std::exchange(m_backupResourceTimingBuffer, { }))
@@ -494,7 +495,7 @@ void Performance::resourceTimingBufferFullTimerFired()
         // More entries may have added while dispatching resourcetimingbufferfull event.
         backupBuffer.appendVector(std::exchange(m_backupResourceTimingBuffer, { }));
 
-        for (auto& entry : backupBuffer) {
+        for (auto& entry : borrow(backupBuffer)) {
             if (!isResourceTimingBufferFull()) {
                 resourceBuffer.append(entry.copyRef());
                 queueEntry(entry);

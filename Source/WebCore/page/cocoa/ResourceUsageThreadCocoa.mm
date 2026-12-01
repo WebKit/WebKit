@@ -35,6 +35,7 @@
 #import <JavaScriptCore/VM.h>
 #import <mach/mach.h>
 #import <mach/vm_statistics.h>
+#import <wtf/Borrow.h>
 #import <wtf/MachSendRight.h>
 #import <wtf/ResourceUsage.h>
 #import <wtf/spi/cocoa/MachVMSPI.h>
@@ -202,7 +203,7 @@ void ResourceUsageThread::platformCollectCPUData(JSC::VM*, ResourceUsageData& da
         return false;
     };
 
-    for (auto& thread : threads) {
+    for (auto& thread : borrow(threads)) {
         data.cpu += thread.usage;
         if (isDebuggerThread(thread))
             continue;

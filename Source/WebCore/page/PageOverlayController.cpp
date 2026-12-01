@@ -88,7 +88,7 @@ void PageOverlayController::installedPageOverlaysChanged()
     // Frame-associated overlays are hosted in their own local root's compositing tree, which
     // localMainOrRootFrame() above doesn't cover; schedule an update for each so its
     // RenderLayerCompositor re-runs appendDocumentOverlayLayers and picks up its overlay container.
-    for (auto& overlay : m_pageOverlays) {
+    for (auto& overlay : borrow(m_pageOverlays)) {
         RefPtr associatedFrame = overlay->associatedFrame();
         if (!associatedFrame)
             continue;
@@ -477,8 +477,8 @@ Vector<String> PageOverlayController::copyAccessibilityAttributesNames(bool para
     if (m_pageOverlays.isEmpty())
         return { };
 
-    for (auto it = m_pageOverlays.rbegin(), end = m_pageOverlays.rend(); it != end; ++it) {
-        auto names = Ref { *it }->copyAccessibilityAttributeNames(parameterizedNames);
+    for (Ref overlay : borrow(m_pageOverlays).get() | std::views::reverse) {
+        auto names = overlay->copyAccessibilityAttributeNames(parameterizedNames);
         if (!names.isEmpty())
             return names;
     }

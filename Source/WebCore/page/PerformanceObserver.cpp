@@ -34,6 +34,7 @@
 #include "PerformanceEventTiming.h"
 #include "PerformanceObserverEntryList.h"
 #include "WorkerGlobalScope.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -68,7 +69,7 @@ ExceptionOr<void> PerformanceObserver::observe(Init&& init)
             return Exception { ExceptionCode::TypeError, "either entryTypes or type must be provided"_s };
         if (m_registered && m_isTypeObserver)
             return Exception { ExceptionCode::InvalidModificationError, "observer type can't be changed once registered"_s };
-        for (auto& entryType : *init.entryTypes) {
+        for (auto& entryType : borrow(*init.entryTypes)) {
             if (auto type = PerformanceEntry::parseEntryTypeString(entryType))
                 filter.add(*type);
         }
@@ -89,7 +90,8 @@ ExceptionOr<void> PerformanceObserver::observe(Init&& init)
             isBuffered = true;
             auto oldSize = m_entriesToDeliver.size();
             protect(m_performance)->appendBufferedEntriesByType(init.type, m_entriesToDeliver, *this);
-            auto entriesToDeliver = m_entriesToDeliver.mutableSpan();
+            Borrow borrowedEntriesToDeliver = m_entriesToDeliver;
+            auto entriesToDeliver = borrowedEntriesToDeliver->mutableSpan();
             auto begin = entriesToDeliver.begin();
             auto oldEnd = entriesToDeliver.subspan(oldSize).begin();
             auto end = entriesToDeliver.end();

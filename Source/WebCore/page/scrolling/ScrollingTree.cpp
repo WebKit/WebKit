@@ -43,6 +43,7 @@
 #include "ScrollingTreeOverflowScrollingNode.h"
 #include "ScrollingTreePositionedNode.h"
 #include "ScrollingTreeScrollingNode.h"
+#include <wtf/Borrow.h>
 #include <wtf/Scope.h>
 #include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -561,10 +562,10 @@ bool ScrollingTree::commitTreeStateInternal(std::unique_ptr<ScrollingStateTree>&
 
     // Recursively commit subtrees that can now be attatched
     auto subtrees = WTF::move(commitState.pendingSubtreesNeedingCommit);
-    for (auto& pair : subtrees) {
+    for (auto& pair : borrow(subtrees)) {
         auto hostingID = pair.first;
         LOG_WITH_STREAM(Scrolling, stream << "ScrollingTree::commitTreeState - committing unparented subtrees for hosting context ID: " << hostingID);
-        for (auto& subtree : pair.second)
+        for (auto& subtree : borrow(pair.second))
             succeeded &= commitTreeStateInternal(WTF::move(subtree), hostingID);
     }
 
@@ -1150,7 +1151,7 @@ RubberBandingBehavior ScrollingTree::clientAllowsMainFrameRubberBandingOnSide(Bo
 void ScrollingTree::addPendingScrollUpdateInternal(ScrollUpdate&& update)
 {
     Locker locker { m_pendingScrollUpdatesLock };
-    for (auto& existingUpdate : m_pendingScrollUpdates) {
+    for (auto& existingUpdate : borrow(m_pendingScrollUpdates)) {
         if (existingUpdate.canMerge(update)) {
             existingUpdate.merge(WTF::move(update));
             return;

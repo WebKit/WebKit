@@ -92,6 +92,7 @@
 #include "VisibleUnits.h"
 #include "WindowFeatures.h"
 #include "markup.h"
+#include <wtf/Borrow.h>
 #include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/unicode/CharacterNames.h>
@@ -1419,7 +1420,7 @@ void ContextMenuController::populate()
                             appendItem(*separatorItem(), m_contextMenu.get());
                         }
                     } else {
-                        for (const auto& guess : guesses) {
+                        for (const auto& guess : borrow(guesses)) {
                             if (!guess.isEmpty()) {
                                 ContextMenuItem item(ContextMenuItemType::Action, ContextMenuItemTagSpellingGuess, guess);
                                 appendItem(item, m_contextMenu.get());
@@ -1452,7 +1453,7 @@ void ContextMenuController::populate()
                 // Spelling and grammar checking is mutually exclusive with dictation alternatives.
                 Vector<String> dictationAlternatives = m_context.hitTestResult().dictationAlternatives();
                 if (!dictationAlternatives.isEmpty()) {
-                    for (auto& alternative : dictationAlternatives) {
+                    for (auto& alternative : borrow(dictationAlternatives)) {
                         ContextMenuItem item(ContextMenuItemType::Action, ContextMenuItemTagDictationAlternative, alternative);
                         appendItem(item, m_contextMenu.get());
                     }

@@ -27,6 +27,7 @@
 
 #include <WebCore/QuirkBehaviorID.h>
 #include <WebCore/QuirkMatchPattern.h>
+#include <wtf/Borrow.h>
 #include <wtf/OptionSet.h>
 #include <wtf/Vector.h>
 #include <wtf/text/TextStream.h>
@@ -59,7 +60,7 @@ struct QuirkBehaviorDeclaration {
 struct QuirkBehavior {
     bool secondaryURLConditionMatches(const URLMatchContext& context) const
     {
-        return secondaryURL.isEmpty() || anyPatternMatches(secondaryURL, context);
+        return secondaryURL.isEmpty() || anyPatternMatches(borrow(secondaryURL)->span(), context);
     }
 
     friend bool operator==(const QuirkBehavior&, const QuirkBehavior&) = default;

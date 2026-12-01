@@ -63,6 +63,7 @@
 #include "StyleSheetContents.h"
 #include "Text.h"
 #include <pal/text/TextEncoding.h>
+#include <wtf/Borrow.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringBuilder.h>
@@ -80,7 +81,7 @@ static bool isCharsetSpecifyingNode(const HTMLMetaElement& element)
             continue;
         attributes.append({ StringView { attribute.name().localName() }, StringView { attribute.value() } });
     }
-    return HTMLMetaCharsetParser::encodingFromMetaAttributes(attributes).isValid();
+    return HTMLMetaCharsetParser::encodingFromMetaAttributes(borrow(attributes)->span()).isValid();
 }
 
 template<typename NodeType> static bool isCharsetSpecifyingNode(const NodeType& node)
@@ -206,7 +207,7 @@ void PageSerializer::serializeFrame(LocalFrame* frame)
     m_resources.append({ url, document->suggestedMIMEType(), SharedBuffer::create(textEncoding.encode(text, PAL::UnencodableHandling::Entities)) });
     m_resourceURLs.add(url);
 
-    for (auto&& node : WTF::move(serializedNodes)) {
+    for (auto&& node : borrow(serializedNodes)) {
         RefPtr element = dynamicDowncast<Element>(WTF::move(node));
         if (!element)
             continue;

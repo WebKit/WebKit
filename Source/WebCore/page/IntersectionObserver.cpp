@@ -64,6 +64,7 @@
 #include "WebCoreOpaqueRootInlines.h"
 #include <JavaScriptCore/AbstractSlotVisitorInlines.h>
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/ScopedLambda.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/Vector.h>
@@ -633,7 +634,8 @@ auto IntersectionObserver::updateObservations(const Frame& hostFrame) -> NeedNot
             return registration.observer.get() == this;
         });
         ASSERT(index != notFound);
-        auto& registration = targetRegistrations[index];
+        Borrow borrowedRegistrations = targetRegistrations;
+        auto& registration = borrowedRegistrations[index];
 
         bool isSameOriginObservation = [&] () {
             if (RefPtr hostFrameSecurityOrigin = hostFrame.frameDocumentSecurityOrigin())
@@ -776,12 +778,14 @@ bool IntersectionObserver::isReachableFromOpaqueRoots(JSC::AbstractSlotVisitor& 
             return true;
     }
 
-    for (auto& target : m_pendingTargets) {
+    // Cannot borrow on the GC thread.
+    for (SUPPRESS_UNBORROWED_LOCAL auto& target : m_pendingTargets) {
         SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG if (containsWebCoreOpaqueRoot(visitor, target.get()))
             return true;
     }
 
-    for (auto& target : m_targetsWaitingForFirstObservation) {
+    // Cannot borrow on the GC thread.
+    for (SUPPRESS_UNBORROWED_LOCAL auto& target : m_targetsWaitingForFirstObservation) {
         SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG if (containsWebCoreOpaqueRoot(visitor, target.get()))
             return true;
     }

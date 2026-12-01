@@ -103,6 +103,7 @@
 #include <JavaScriptCore/StackVisitor.h>
 #include <array>
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
 
@@ -126,7 +127,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(Quirks);
 static QuirksData resolveSiteSpecificQuirks(const URLMatchContext& topContext, const URLMatchContext& documentContext, IsTopDocument documentIsTopDocument)
 {
     QuirksData quirksData;
-    for (auto& quirk : quirkTable().quirks) {
+    for (auto& quirk : borrow(quirkTable().quirks)) {
         if (quirk.appliesTo(topContext, documentContext, documentIsTopDocument))
             quirk.apply(quirksData);
     }
@@ -599,7 +600,7 @@ static HashSet<RegistrableDomain> singleOwnerLoginDomains(const QuirksData& quir
 {
     HashSet<RegistrableDomain> domains;
     for (const auto& behavior : quirksData.behaviorsMatching(QuirkBehaviorID::NeedsSingleOwnerLoginStorageAccessQuirk)) {
-        for (const auto& pattern : behavior.secondaryURL) {
+        for (const auto& pattern : borrow(behavior.secondaryURL)) {
             if (!pattern.host().isEmpty())
                 domains.add(RegistrableDomain { URL { makeString("https://"_s, pattern.host(), '/') } });
         }
@@ -901,7 +902,7 @@ Vector<String> Quirks::cnameCloakingCookieCapExemptTargetPatterns(const URL& fir
 {
     Vector<String> patterns;
     for (const auto& behavior : resolveTopURLQuirks(firstPartyURL).behaviorsMatching(QuirkBehaviorID::NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk)) {
-        for (const auto& pattern : behavior.secondaryURL)
+        for (const auto& pattern : borrow(behavior.secondaryURL))
             patterns.append(pattern.string().isolatedCopy());
     }
     return patterns;
@@ -1371,7 +1372,7 @@ void Quirks::clearLogoutSurvivingIdentityCookiesIfNeeded(const URL& fetchURL, in
         if (behavior.id != id || !behavior.secondaryURLConditionMatches(fetchURLContext))
             continue;
 
-        for (auto& cookieName : behavior.cookieNames)
+        for (auto& cookieName : borrow(behavior.cookieNames))
             page->cookieJar().deleteCookie(*document, documentURL, cookieName, [] { });
     }
 }

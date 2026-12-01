@@ -30,6 +30,7 @@
 #include "DeviceClient.h"
 #include "Document.h"
 #include "SecurityOrigin.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -95,7 +96,7 @@ void DeviceController::fireDeviceEvent()
     m_timer.stop();
     auto listenerVector = copyToVector(m_lastEventListeners.values());
     m_lastEventListeners.clear();
-    for (auto& listener : listenerVector) {
+    for (auto& listener : borrow(listenerVector)) {
         RefPtr document = listener->document();
         if (document && !document->activeDOMObjectsAreSuspended() && !document->activeDOMObjectsAreStopped()) {
             if (RefPtr lastEvent = getLastEvent())

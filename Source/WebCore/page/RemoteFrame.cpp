@@ -42,6 +42,7 @@
 #include "ResourceTiming.h"
 #include "SecurityOrigin.h"
 #include "WebsitePolicies.h"
+#include <wtf/Borrow.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/HexNumber.h>
 #include <wtf/text/StringBuilder.h>
@@ -186,7 +187,7 @@ void RemoteFrame::detachLocalDescendants()
     Vector<Ref<Frame>> children(ReserveCapacityTag { }, tree().childCount());
     for (RefPtr child = tree().lastChild(); child; child = child->tree().previousSibling())
         children.append(*child);
-    for (auto& child : children) {
+    for (auto& child : borrow(children)) {
         if (RefPtr localChild = dynamicDowncast<LocalFrame>(child.get()))
             localChild->loader().detachFromParent();
         else {

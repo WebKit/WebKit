@@ -34,6 +34,7 @@
 #include "SecurityOrigin.h"
 #include "UserContentURLPattern.h"
 #include <memory>
+#include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 #include <wtf/Lock.h>
 #include <wtf/MainThread.h>
@@ -213,7 +214,7 @@ bool SecurityPolicy::isAccessAllowed(const SecurityOrigin& activeOrigin, const S
     {
         Locker locker { originAccessMapLock };
         if (auto* list = originAccessMap().get(activeOrigin.data())) {
-            for (auto& entry : *list) {
+            for (auto& entry : borrow(*list)) {
                 if (entry.matchesOrigin(targetOrigin))
                     return true;
             }

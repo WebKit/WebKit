@@ -28,6 +28,7 @@
 
 #include "PerformanceEntry.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -65,7 +66,7 @@ Vector<Ref<PerformanceEntry>> PerformanceObserverEntryList::getEntriesByName(con
             return entries;
     }
 
-    for (auto& entry : m_entries) {
+    for (auto& entry : borrow(m_entries)) {
         if (!name.isNull() && entry->name() != name)
             continue;
         if (type && entry->performanceEntryType() != *type)
