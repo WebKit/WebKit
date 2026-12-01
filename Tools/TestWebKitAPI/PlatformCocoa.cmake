@@ -838,6 +838,7 @@ list(APPEND TestWebKit_SOURCES
     Tests/WebKit/WKWebView/ProcessSwapNavigationAPITests.swift
     Tests/WebKit/WKWebView/ProcessSwapStaleNavigationTests.swift
     Tests/WebKit/WKWebView/ProcessSwapWebInspectorTests.swift
+    Tests/WebKit/WKWebView/SessionStorageTests.swift
     Tests/WebKit/WKWebView/SiteIsolationAnimationControlTests.swift
     Tests/WebKit/WKWebView/SiteIsolationAutocorrectionTests.swift
     Tests/WebKit/WKWebView/SiteIsolationBackForwardTests.swift
