@@ -54,29 +54,15 @@ static_assert(sizeof(FloatingObject) == sizeof(SameSizeAsFloatingObject), "Float
 static_assert(sizeof(SingleThreadWeakPtr<RenderBox>) == sizeof(void*), "WeakPtr should be same size as raw pointer");
 #endif
 
-FloatingObject::FloatingObject(RenderBox& renderer)
+FloatingObject::FloatingObject(RenderBox& renderer, bool isDescendant)
     : m_renderer(renderer)
-{
-    UsedFloat type = renderer.usedStyle().floating();
-    ASSERT(type != UsedFloat::None);
-    if (type == UsedFloat::Left)
-        m_type = FloatLeft;
-    else if (type == UsedFloat::Right)
-        m_type = FloatRight;
-}
-
-FloatingObject::FloatingObject(RenderBox& renderer, Type type, bool isDescendant)
-    : m_renderer(renderer)
-    , m_type(type)
     , m_isDescendant(isDescendant)
 {
 }
 
 std::unique_ptr<FloatingObject> FloatingObject::create(RenderBox& renderer)
 {
-    auto object = makeUnique<FloatingObject>(renderer);
-    object->setIsDescendant(true);
-    return object;
+    return makeUnique<FloatingObject>(renderer, true);
 }
 
 #if ENABLE(TREE_DEBUGGING)
@@ -124,12 +110,6 @@ static Layout::PlacedFloats::Item placedFloatItem(const RenderBlockFlow& block, 
     return { floatBox.layoutBox(), position, marginBoxRect, boxGeometry, borderBoxTopLeft };
 }
 
-static bool isLeftFloat(const RenderBlockFlow& block, const Layout::PlacedFloats::Item& floatItem)
-{
-    // The list is in the block's inline direction (see placedFloatItem()).
-    return floatItem.isStartPositioned() == block.writingMode().isLogicalLeftInlineStart();
-}
-
 static Layout::PlacedFloats::Item copiedFloatItem(const RenderBlockFlow& block, const RenderBlockFlow& fromBlock, const Layout::PlacedFloats::Item& floatItem, LayoutSize offset)
 {
     auto isHorizontalWritingMode = block.isHorizontalWritingMode();
@@ -156,14 +136,12 @@ void FloatingObjects::clear()
     m_set.clear();
     m_floatingContext = nullptr;
     m_placedFloats->clear();
-    m_leftObjectsCount = 0;
-    m_rightObjectsCount = 0;
 }
 
 void FloatingObjects::clearInSkippedContent(RenderBlockFlow& skippedContentRoot)
 {
     auto* floatingObjects = skippedContentRoot.floatingObjects();
-    if (!floatingObjects || floatingObjects->set().isEmpty())
+    if (!floatingObjects || floatingObjects->placedFloats().isEmpty())
         return;
     floatingObjects->clear();
     for (CheckedRef descendant : descendantsOfType<RenderBlockFlow>(skippedContentRoot)) {
@@ -172,20 +150,15 @@ void FloatingObjects::clearInSkippedContent(RenderBlockFlow& skippedContentRoot)
     }
 }
 
-void FloatingObjects::increaseObjectsCount(FloatingObject::Type type)
+bool FloatingObjects::hasLeftObjects() const
 {
-    if (type == FloatingObject::FloatLeft)
-        m_leftObjectsCount++;
-    else
-        m_rightObjectsCount++;
+    // The list is in the block's inline direction (see placedFloatItem()).
+    return renderer().writingMode().isLogicalLeftInlineStart() ? m_placedFloats->hasStartPositioned() : m_placedFloats->hasEndPositioned();
 }
 
-void FloatingObjects::decreaseObjectsCount(FloatingObject::Type type)
+bool FloatingObjects::hasRightObjects() const
 {
-    if (type == FloatingObject::FloatLeft)
-        m_leftObjectsCount--;
-    else
-        m_rightObjectsCount--;
+    return renderer().writingMode().isLogicalLeftInlineStart() ? m_placedFloats->hasEndPositioned() : m_placedFloats->hasStartPositioned();
 }
 
 void FloatingObjects::addPlacedFloatItem(Layout::PlacedFloats::Item&& floatItem)
@@ -205,29 +178,22 @@ void FloatingObjects::removePlacedObject(FloatingObject* floatingObject)
 
 void FloatingObjects::place(RenderBox& floatBox)
 {
-    if (!m_set.contains<FloatingObjectHashTranslator>(floatBox)) {
-        auto floatingObject = FloatingObject::create(floatBox);
-        increaseObjectsCount(floatingObject->type());
-        m_set.add(WTF::move(floatingObject));
-    }
+    if (!m_set.contains<FloatingObjectHashTranslator>(floatBox))
+        m_set.add(FloatingObject::create(floatBox));
     // Inline layout may have put the float anywhere in the list (see PlacedFloats::add()), where FloatingContext::constraints() may skip it.
     m_floatingContext = nullptr;
 }
 
 void FloatingObjects::add(RenderBox& floatBox, const LayoutRect& marginBoxLogicalRect, LayoutUnit marginOnLogicalLeft, LayoutUnit marginBefore)
 {
-    auto floatingObject = FloatingObject::create(floatBox);
-    increaseObjectsCount(floatingObject->type());
     addPlacedFloatItem(placedFloatItem(renderer(), floatBox, marginBoxLogicalRect, marginOnLogicalLeft, marginBefore));
-    m_set.add(WTF::move(floatingObject));
+    m_set.add(FloatingObject::create(floatBox));
 }
 
 void FloatingObjects::addCopy(const RenderBlockFlow& fromBlock, const Layout::PlacedFloats::Item& floatItem, LayoutSize offset, bool isDescendant)
 {
-    auto type = isLeftFloat(fromBlock, floatItem) ? FloatingObject::FloatLeft : FloatingObject::FloatRight;
-    increaseObjectsCount(type);
     addPlacedFloatItem(copiedFloatItem(renderer(), fromBlock, floatItem, offset));
-    m_set.add(makeUnique<FloatingObject>(downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()), type, isDescendant));
+    m_set.add(makeUnique<FloatingObject>(downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()), isDescendant));
 }
 
 bool FloatingObjects::isDescendant(const RenderBox& floatBox) const
@@ -240,7 +206,6 @@ bool FloatingObjects::isDescendant(const RenderBox& floatBox) const
 void FloatingObjects::remove(FloatingObject* floatingObject)
 {
     ASSERT((m_set.contains(floatingObject)));
-    decreaseObjectsCount(floatingObject->type());
     removePlacedObject(floatingObject);
     m_set.remove(floatingObject);
 }

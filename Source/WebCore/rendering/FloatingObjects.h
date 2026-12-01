@@ -53,21 +53,17 @@ public:
 
     static std::unique_ptr<FloatingObject> create(RenderBox&);
 
-    explicit FloatingObject(RenderBox&);
-    FloatingObject(RenderBox&, Type, bool isDescendant);
+    FloatingObject(RenderBox&, bool isDescendant);
 
-    Type type() const { return static_cast<Type>(m_type); }
     RenderBox* renderer() const { ASSERT(m_renderer); return m_renderer.get(); }
 #if ENABLE(TREE_DEBUGGING)
     bool hasRenderer() const { return !!m_renderer; }
 #endif
 
     bool isDescendant() const { return m_isDescendant; }
-    void setIsDescendant(bool isDescendant) { m_isDescendant = isDescendant; }
 
 private:
     SingleThreadWeakPtr<RenderBox> m_renderer;
-    unsigned m_type : 2; // Type (left or right aligned)
     unsigned m_isDescendant : 1 { false };
 };
 
@@ -123,8 +119,8 @@ public:
     void place(RenderBox&);
     void setHorizontalWritingMode(bool b = true) { m_horizontalWritingMode = b; }
 
-    bool hasLeftObjects() const { return m_leftObjectsCount > 0; }
-    bool hasRightObjects() const { return m_rightObjectsCount > 0; }
+    bool hasLeftObjects() const;
+    bool hasRightObjects() const;
     const FloatingObjectSet& set() const LIFETIME_BOUND { return m_set; }
     Layout::PlacedFloats& placedFloats() LIFETIME_BOUND;
     const Layout::PlacedFloats& placedFloats() const LIFETIME_BOUND;
@@ -141,14 +137,10 @@ private:
     const RenderBlockFlow& renderer() const { ASSERT(m_renderer); return *m_renderer; }
     void addPlacedFloatItem(Layout::PlacedFloats::Item&&);
     void removePlacedObject(FloatingObject*);
-    NODELETE void increaseObjectsCount(FloatingObjectType);
-    NODELETE void decreaseObjectsCount(FloatingObjectType);
 
     FloatingObjectSet m_set;
     const std::unique_ptr<Layout::PlacedFloats> m_placedFloats;
     std::unique_ptr<Layout::FloatingContext> m_floatingContext;
-    unsigned m_leftObjectsCount { 0 };
-    unsigned m_rightObjectsCount { 0 };
     bool m_horizontalWritingMode { false };
     SingleThreadWeakPtr<const RenderBlockFlow> m_renderer;
 };

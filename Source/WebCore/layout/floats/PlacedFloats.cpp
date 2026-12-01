@@ -97,7 +97,6 @@ PlacedFloats::PlacedFloats(const ElementBox& blockFormattingContextRoot)
 void PlacedFloats::add(Item newFloatItem)
 {
     auto isStartPositioned = newFloatItem.isStartPositioned();
-    m_positionTypes.add(isStartPositioned ? PositionType::Start : PositionType::End);
     auto& lowestPositionOnBlockAxis = isStartPositioned ? m_lowestStartPositionOnBlockAxis : m_lowestEndPositionOnBlockAxis;
     auto mayShareBlockAxisPositionWithEarlierFloat = lowestPositionOnBlockAxis && *lowestPositionOnBlockAxis > newFloatItem.marginBoxTop();
     lowestPositionOnBlockAxis = std::max(lowestPositionOnBlockAxis.value_or(newFloatItem.marginBoxBottom()), newFloatItem.marginBoxBottom());
@@ -164,7 +163,6 @@ bool PlacedFloats::Item::isInFormattingContextOf(const ElementBox& formattingCon
 void PlacedFloats::clear()
 {
     m_list.clear();
-    m_positionTypes = { };
     m_lowestStartPositionOnBlockAxis = { };
     m_lowestEndPositionOnBlockAxis = { };
     m_lowestTopPositionOnBlockAxis = { };

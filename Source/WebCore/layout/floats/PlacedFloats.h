@@ -28,7 +28,6 @@
 #include <WebCore/LayoutBoxGeometry.h>
 #include <WebCore/LayoutElementBox.h>
 #include <WebCore/LayoutShape.h>
-#include <wtf/EnumSet.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
 
@@ -117,11 +116,6 @@ private:
 
     CheckedRef<const ElementBox> m_blockFormattingContextRoot;
     List m_list;
-    enum class PositionType : bool {
-        Start,
-        End
-    };
-    EnumSet<PositionType> m_positionTypes;
     // The lowest margin box bottom of the start and of the end positioned floats.
     std::optional<AxisPosition<ParentFormattingContextRoot>> m_lowestStartPositionOnBlockAxis;
     std::optional<AxisPosition<ParentFormattingContextRoot>> m_lowestEndPositionOnBlockAxis;
@@ -143,12 +137,12 @@ inline bool PlacedFloats::remove(const Box& floatBox)
 
 inline bool PlacedFloats::hasStartPositioned() const
 {
-    return m_positionTypes.contains(PositionType::Start);
+    return !!m_lowestStartPositionOnBlockAxis;
 }
 
 inline bool PlacedFloats::hasEndPositioned() const
 {
-    return m_positionTypes.contains(PositionType::End);
+    return !!m_lowestEndPositionOnBlockAxis;
 }
 
 }

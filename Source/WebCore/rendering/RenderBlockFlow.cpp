@@ -2691,7 +2691,7 @@ void RenderBlockFlow::adjustSizeContainmentChildForPagination(RenderBox& child, 
 
 bool RenderBlockFlow::containsFloats() const
 {
-    return m_floatingObjects && !m_floatingObjects->set().isEmpty();
+    return m_floatingObjects && !m_floatingObjects->placedFloats().isEmpty();
 }
 
 bool RenderBlockFlow::containsFloat(const RenderBox& renderer) const
