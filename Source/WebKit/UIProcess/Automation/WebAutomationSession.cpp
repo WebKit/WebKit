@@ -93,9 +93,13 @@
 #include "BidiEventNames.h"
 #include "BidiInputAgent.h"
 #include "BidiNetworkAgent.h"
+#include "BidiPermissionsAgent.h"
 #include "BidiScriptAgent.h"
 #include "IdentifierTypes.h"
 #include "WebDriverBidiProcessor.h"
+#include <WebCore/PermissionName.h>
+#include <WebCore/PermissionState.h>
+#include <WebCore/SecurityOriginData.h>
 #endif
 
 #if ENABLE(WK_WEB_EXTENSIONS_IN_WEBDRIVER)
@@ -635,6 +639,11 @@ std::expected<String, AutomationCommandError> WebAutomationSession::nodeHandleFo
         return makeUnexpected(AUTOMATION_COMMAND_ERROR_WITH_NAME_AND_MESSAGE(InvalidParameter, "The 'handle' parameter must be a string"_s));
 
     return sharedId->asString();
+}
+
+std::optional<WebCore::PermissionState> WebAutomationSession::permissionStateOverride(const WebPageProxy& page, WebCore::PermissionName name, const WebCore::SecurityOriginData& topOrigin) const
+{
+    return m_bidiProcessor->permissionsAgent().permissionStateOverride(m_bidiProcessor->browserAgent().userContextForPage(page), name, topOrigin);
 }
 #endif
 

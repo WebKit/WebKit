@@ -72,6 +72,7 @@ public:
     BidiEmulationAgent& emulationAgent() const LIFETIME_BOUND { return m_emulationAgent; }
     BidiInputAgent& inputAgent() const LIFETIME_BOUND { return m_inputAgent; }
     BidiNetworkAgent& networkAgent() const LIFETIME_BOUND { return m_networkAgent; }
+    BidiPermissionsAgent& permissionsAgent() const LIFETIME_BOUND { return m_permissionsAgent; }
     BidiScriptAgent& scriptAgent() const LIFETIME_BOUND { return m_scriptAgent; }
 
     // Inspector::FrontendChannel methods. Domain events sent via WebDriverBidi domain notifiers are packaged up
