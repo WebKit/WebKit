@@ -91,7 +91,7 @@ public:
 
     NODELETE FontFaceSet* fontFaceSetIfExists();
     FontFaceSet& fontFaceSet();
-    CSSFontFaceSet& cssFontFaceSet() { return m_cssFontFaceSet; }
+    CSSFontFaceSet& cssFontFaceSet() LIFETIME_BOUND { return m_cssFontFaceSet; }
 
     void loadPendingFonts();
 

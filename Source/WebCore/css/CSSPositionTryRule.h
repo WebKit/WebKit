@@ -43,7 +43,7 @@ public:
 
     AtomString name() const { return m_name; }
 
-    StyleProperties& properties() const { return m_properties; }
+    StyleProperties& properties() const LIFETIME_BOUND { return m_properties; }
     MutableStyleProperties& mutableProperties();
 
 private:
@@ -64,7 +64,7 @@ public:
     String cssText() const;
     void reattach(StyleRuleBase&);
 
-    StyleRulePositionTry& positionTryRule() const { return m_positionTryRule; }
+    StyleRulePositionTry& positionTryRule() const LIFETIME_BOUND { return m_positionTryRule; }
 
     WEBCORE_EXPORT String name() const;
     WEBCORE_EXPORT CSSPositionTryDescriptors& style();

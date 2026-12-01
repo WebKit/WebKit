@@ -77,7 +77,7 @@ public:
     ExceptionOr<void> configure(GPUCanvasConfiguration&&) override;
     void unconfigure() override;
     std::optional<GPUCanvasConfiguration> getConfiguration() const override;
-    GPUDevice* device() const override { return m_configuration ? m_configuration->device.ptr() : nullptr; }
+    GPUDevice* device() const LIFETIME_BOUND override { return m_configuration ? m_configuration->device.ptr() : nullptr; }
     ExceptionOr<Ref<GPUTexture>> getCurrentTexture() override;
     RefPtr<ImageBuffer> transferToImageBuffer() override;
 #if ENABLE(OFFSCREEN_CANVAS)

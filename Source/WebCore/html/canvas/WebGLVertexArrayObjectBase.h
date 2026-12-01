@@ -70,7 +70,7 @@ public:
 
     void didBind() { m_hasEverBeenBound = true; }
 
-    WebGLBuffer* getElementArrayBuffer() const { return m_boundElementArrayBuffer.get(); }
+    WebGLBuffer* getElementArrayBuffer() const LIFETIME_BOUND { return m_boundElementArrayBuffer.get(); }
     void setElementArrayBuffer(const AbstractLocker&, WebGLBuffer*);
 
     NODELETE void setVertexAttribEnabled(int index, bool flag);

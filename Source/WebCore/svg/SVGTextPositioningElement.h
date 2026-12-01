@@ -40,11 +40,11 @@ public:
     const SVGLengthList& dy() const LIFETIME_BOUND { return m_dy->currentValue(); }
     const SVGNumberList& rotate() const LIFETIME_BOUND { return m_rotate->currentValue(); }
 
-    SVGAnimatedLengthList& xAnimated() { return m_x; }
-    SVGAnimatedLengthList& yAnimated() { return m_y; }
-    SVGAnimatedLengthList& dxAnimated() { return m_dx; }
-    SVGAnimatedLengthList& dyAnimated() { return m_dy; }
-    SVGAnimatedNumberList& rotateAnimated() { return m_rotate; }
+    SVGAnimatedLengthList& xAnimated() LIFETIME_BOUND { return m_x; }
+    SVGAnimatedLengthList& yAnimated() LIFETIME_BOUND { return m_y; }
+    SVGAnimatedLengthList& dxAnimated() LIFETIME_BOUND { return m_dx; }
+    SVGAnimatedLengthList& dyAnimated() LIFETIME_BOUND { return m_dy; }
+    SVGAnimatedNumberList& rotateAnimated() LIFETIME_BOUND { return m_rotate; }
 
 protected:
     SVGTextPositioningElement(const QualifiedName&, Document&, const SVGPropertyRegistry&);

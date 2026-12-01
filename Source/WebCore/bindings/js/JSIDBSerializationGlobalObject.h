@@ -48,7 +48,7 @@ public:
     static JSC::Structure* createStructure(JSC::VM&, JSC::JSValue prototype);
     static void destroy(JSC::JSCell*);
 
-    ScriptExecutionContext& scriptExecutionContext() const { return m_scriptExecutionContext; }
+    ScriptExecutionContext& scriptExecutionContext() const LIFETIME_BOUND { return m_scriptExecutionContext; }
 
 private:
     JSIDBSerializationGlobalObject(JSC::VM&, JSC::Structure*, Ref<DOMWrapperWorld>&&);

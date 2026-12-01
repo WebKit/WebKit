@@ -56,7 +56,7 @@ public:
     NODELETE WEBCORE_EXPORT static bool hasInstances();
 
     NODELETE SharedWorkerIdentifier identifier() const;
-    SharedWorkerThread& thread() { return m_workerThread; }
+    SharedWorkerThread& thread() LIFETIME_BOUND { return m_workerThread; }
 
     bool isTerminatingOrTerminated() const { return m_isTerminatingOrTerminated; }
     void setAsTerminatingOrTerminated() { m_isTerminatingOrTerminated = true; }

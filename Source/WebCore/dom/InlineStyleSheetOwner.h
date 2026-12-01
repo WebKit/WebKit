@@ -38,7 +38,7 @@ public:
     void setContentType(const AtomString& contentType) { m_contentType = contentType; }
     void setMedia(const AtomString& media) { m_media = media; }
 
-    CSSStyleSheet* sheet() const { return m_sheet.get(); }
+    CSSStyleSheet* sheet() const LIFETIME_BOUND { return m_sheet.get(); }
 
     bool isLoading() const;
     bool sheetLoaded(Element&);

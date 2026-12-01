@@ -1861,9 +1861,9 @@ Document* AccessibilityObject::topDocument() const
 
 RenderView* AccessibilityObject::topRenderer() const
 {
-    if (RefPtr topDocument = this->topDocument())
-        return topDocument->renderView();
-    return nullptr;
+    if (!topDocument())
+        return nullptr;
+    return topDocument()->renderView();
 }
 
 unsigned AccessibilityObject::ariaLevel() const

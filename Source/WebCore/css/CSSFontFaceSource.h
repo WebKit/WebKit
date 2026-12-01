@@ -77,7 +77,7 @@ public:
     void load(DownloadableBinaryFontTrustedTypes, Document* = nullptr);
     RefPtr<Font> font(const FontDescription&, bool syntheticBold, bool syntheticItalic, const FontCreationContext&);
 
-    FontLoadRequest* fontLoadRequest() const { return m_fontRequest.get(); }
+    FontLoadRequest* fontLoadRequest() const LIFETIME_BOUND { return m_fontRequest.get(); }
     bool requiresExternalResource() const { return m_fontRequest.get(); }
 
     NODELETE bool isSVGFontFaceSource() const;

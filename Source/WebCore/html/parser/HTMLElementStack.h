@@ -54,8 +54,8 @@ public:
         ElementRecord(HTMLStackItem&&, std::unique_ptr<ElementRecord>);
         ~ElementRecord();
 
-        Element& element() const { return m_item.element(); }
-        ContainerNode& node() const { return m_item.node(); }
+        Element& element() const LIFETIME_BOUND { return m_item.element(); }
+        ContainerNode& node() const LIFETIME_BOUND { return m_item.node(); }
         ElementName elementName() const { return m_item.elementName(); }
         HTMLStackItem& stackItem() LIFETIME_BOUND { return m_item; }
         const HTMLStackItem& stackItem() const LIFETIME_BOUND { return m_item; }
@@ -80,8 +80,8 @@ public:
 
     // Inlining this function is a (small) performance win on the parsing
     // benchmark.
-    Element& top() const { return m_top->element(); }
-    ContainerNode& topNode() const { return m_top->node(); }
+    Element& top() const LIFETIME_BOUND { return m_top->element(); }
+    ContainerNode& topNode() const LIFETIME_BOUND { return m_top->node(); }
     ElementName topElementName() const { return m_top->elementName(); }
     HTMLStackItem& topStackItem() const LIFETIME_BOUND { return m_top->stackItem(); }
 

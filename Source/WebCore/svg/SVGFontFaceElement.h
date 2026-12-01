@@ -54,7 +54,7 @@ public:
     NODELETE SVGFontElement* associatedFontElement() const;
     void rebuildFontFace();
 
-    StyleRuleFontFace& fontFaceRule() const { return m_fontFaceRule.get(); }
+    StyleRuleFontFace& fontFaceRule() const LIFETIME_BOUND { return m_fontFaceRule.get(); }
 
 private:
     SVGFontFaceElement(const QualifiedName&, Document&);

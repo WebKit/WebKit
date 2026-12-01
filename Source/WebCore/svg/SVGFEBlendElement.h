@@ -58,9 +58,9 @@ public:
     String in2() const { return m_in2->currentValue(); }
     BlendMode mode() const { return m_mode->currentValue<BlendMode>(); }
 
-    SVGAnimatedString& in1Animated() { return m_in1; }
-    SVGAnimatedString& in2Animated() { return m_in2; }
-    SVGAnimatedEnumeration& modeAnimated() { return m_mode; }
+    SVGAnimatedString& in1Animated() LIFETIME_BOUND { return m_in1; }
+    SVGAnimatedString& in2Animated() LIFETIME_BOUND { return m_in2; }
+    SVGAnimatedEnumeration& modeAnimated() LIFETIME_BOUND { return m_mode; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGFEBlendElement, SVGFilterPrimitiveStandardAttributes>;
 

@@ -65,7 +65,7 @@ public:
 
     void didMoveToNewDocument(Document&);
 
-    TrackOpaqueRoot* trackOpaqueRoot() { return m_trackOpaqueRoot.get(); }
+    TrackOpaqueRoot* trackOpaqueRoot() LIFETIME_BOUND { return m_trackOpaqueRoot.get(); }
     virtual void setOpaqueRoot(TrackOpaqueRoot&);
 
     // Needs to be public so tracks can call it

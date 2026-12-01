@@ -43,8 +43,8 @@ class SVGConditionalProcessingAttributes {
 public:
     SVGConditionalProcessingAttributes(SVGElement& contextElement);
 
-    SVGStringList& requiredExtensions() { return m_requiredExtensions; }
-    SVGStringList& systemLanguage() { return m_systemLanguage; }
+    SVGStringList& requiredExtensions() LIFETIME_BOUND { return m_requiredExtensions; }
+    SVGStringList& systemLanguage() LIFETIME_BOUND { return m_systemLanguage; }
 
 private:
     const Ref<SVGStringList> m_requiredExtensions;

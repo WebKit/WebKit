@@ -40,7 +40,7 @@ public:
     }
 
     const FontTag& tag() const LIFETIME_BOUND { return m_tag; }
-    const CSSValue& value() const { return m_value; }
+    const CSSValue& value() const LIFETIME_BOUND { return m_value; }
     String customCSSText(const CSS::SerializationContext&) const;
 
     bool equals(const CSSFontVariationValue&) const;

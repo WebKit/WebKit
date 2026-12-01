@@ -47,16 +47,16 @@ public:
     float specularExponent() const { return m_specularExponent->currentValue(); }
     float limitingConeAngle() const { return m_limitingConeAngle->currentValue(); }
 
-    SVGAnimatedNumber& azimuthAnimated() { return m_azimuth; }
-    SVGAnimatedNumber& elevationAnimated() { return m_elevation; }
-    SVGAnimatedNumber& xAnimated() { return m_x; }
-    SVGAnimatedNumber& yAnimated() { return m_y; }
-    SVGAnimatedNumber& zAnimated() { return m_z; }
-    SVGAnimatedNumber& pointsAtXAnimated() { return m_pointsAtX; }
-    SVGAnimatedNumber& pointsAtYAnimated() { return m_pointsAtY; }
-    SVGAnimatedNumber& pointsAtZAnimated() { return m_pointsAtZ; }
-    SVGAnimatedNumber& specularExponentAnimated() { return m_specularExponent; }
-    SVGAnimatedNumber& limitingConeAngleAnimated() { return m_limitingConeAngle; }
+    SVGAnimatedNumber& azimuthAnimated() LIFETIME_BOUND { return m_azimuth; }
+    SVGAnimatedNumber& elevationAnimated() LIFETIME_BOUND { return m_elevation; }
+    SVGAnimatedNumber& xAnimated() LIFETIME_BOUND { return m_x; }
+    SVGAnimatedNumber& yAnimated() LIFETIME_BOUND { return m_y; }
+    SVGAnimatedNumber& zAnimated() LIFETIME_BOUND { return m_z; }
+    SVGAnimatedNumber& pointsAtXAnimated() LIFETIME_BOUND { return m_pointsAtX; }
+    SVGAnimatedNumber& pointsAtYAnimated() LIFETIME_BOUND { return m_pointsAtY; }
+    SVGAnimatedNumber& pointsAtZAnimated() LIFETIME_BOUND { return m_pointsAtZ; }
+    SVGAnimatedNumber& specularExponentAnimated() LIFETIME_BOUND { return m_specularExponent; }
+    SVGAnimatedNumber& limitingConeAngleAnimated() LIFETIME_BOUND { return m_limitingConeAngle; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGFELightElement, SVGElement>;
 

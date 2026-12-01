@@ -56,7 +56,7 @@ public:
 
     RefPtr<PaintRenderingContext2D> getContext();
 
-    CanvasRenderingContext* renderingContext() const final { return m_context.get(); }
+    CanvasRenderingContext* renderingContext() const LIFETIME_BOUND final { return m_context.get(); }
 
     void willUpdateContents(const std::optional<FloatRect>&, ShouldApplyPostProcessingToDirtyRect) final { }
     void setSizeForControllingContext(IntSize) { };

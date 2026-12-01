@@ -99,7 +99,7 @@ public:
     void queueTaskToFireUpdateFoundEvent();
 
     NavigationPreloadManager& navigationPreload();
-    ServiceWorkerContainer& container() { return m_container.get(); }
+    ServiceWorkerContainer& container() LIFETIME_BOUND { return m_container.get(); }
 
 #if ENABLE(NOTIFICATION_EVENT)
     struct GetNotificationOptions {

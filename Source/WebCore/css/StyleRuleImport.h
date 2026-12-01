@@ -55,7 +55,7 @@ public:
 
     String href() const { return m_url.specified; }
     const CSS::URLModifiers& modifiers() const LIFETIME_BOUND { return m_url.modifiers; }
-    StyleSheetContents* styleSheet() const { return m_styleSheet.get(); }
+    StyleSheetContents* styleSheet() const LIFETIME_BOUND { return m_styleSheet.get(); }
 
     NODELETE bool isLoading() const;
     
@@ -64,7 +64,7 @@ public:
     void setMediaQueries(MQ::MediaQueryList&& queries) { m_mediaQueries = MQ::makeShared(WTF::move(queries)); }
 
     void requestStyleSheet();
-    const CachedCSSStyleSheet* cachedCSSStyleSheet() const { return m_cachedSheet.get(); }
+    const CachedCSSStyleSheet* cachedCSSStyleSheet() const LIFETIME_BOUND { return m_cachedSheet.get(); }
 
     const std::optional<CascadeLayerName>& cascadeLayerName() const LIFETIME_BOUND { return m_cascadeLayerName; }
     const String& supportsText() const LIFETIME_BOUND { return m_supportsCondition.text; }

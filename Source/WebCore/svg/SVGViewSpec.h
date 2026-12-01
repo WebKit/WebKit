@@ -44,7 +44,7 @@ public:
     void resetContextElement() { m_contextElement = nullptr; }
 
     String transformString() const { return m_transform->valueAsString(); }
-    const Ref<SVGTransformList>& transform() { return m_transform; }
+    const Ref<SVGTransformList>& transform() LIFETIME_BOUND { return m_transform; }
 
     SVGElement* contextElementConcurrently() const { return m_contextElement; }
 

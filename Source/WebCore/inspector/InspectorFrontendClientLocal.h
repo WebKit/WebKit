@@ -106,7 +106,7 @@ public:
     WEBCORE_EXPORT unsigned inspectionLevel() const final;
     String backendCommandsURL() const final { return String(); };
 
-    InspectorFrontendAPIDispatcher& frontendAPIDispatcher() final { return m_frontendAPIDispatcher; }
+    InspectorFrontendAPIDispatcher& frontendAPIDispatcher() LIFETIME_BOUND final { return m_frontendAPIDispatcher; }
     NODELETE WEBCORE_EXPORT Page* frontendPage() final;
     
     WEBCORE_EXPORT bool canAttachWindow();

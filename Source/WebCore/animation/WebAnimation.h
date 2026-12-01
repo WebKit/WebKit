@@ -87,13 +87,13 @@ public:
 
     AnimationEffect* bindingsEffect() const { return effect(); }
     virtual void setBindingsEffect(RefPtr<AnimationEffect>&&);
-    AnimationEffect* effect() const { return m_effect.get(); }
+    AnimationEffect* effect() const LIFETIME_BOUND { return m_effect.get(); }
     void setEffect(RefPtr<AnimationEffect>&&);
     NODELETE KeyframeEffect* keyframeEffect() const;
 
     virtual AnimationTimeline* bindingsTimeline() const;
     virtual void setBindingsTimeline(RefPtr<AnimationTimeline>&&);
-    AnimationTimeline* timeline() const { return m_timeline.get(); }
+    AnimationTimeline* timeline() const LIFETIME_BOUND { return m_timeline.get(); }
     virtual void setTimeline(RefPtr<AnimationTimeline>&&);
 
     std::optional<WebAnimationTime> currentTime(UseCachedCurrentTime = UseCachedCurrentTime::Yes) const;

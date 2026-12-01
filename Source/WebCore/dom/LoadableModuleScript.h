@@ -55,7 +55,7 @@ public:
     void notifyLoadFailed(LoadableScript::Error&&);
     void notifyLoadWasCanceled();
 
-    UniquedStringImpl* moduleKey() const { return m_moduleKey.get(); }
+    UniquedStringImpl* moduleKey() const LIFETIME_BOUND { return m_moduleKey.get(); }
 
     ModuleFetchParameters& parameters() const LIFETIME_BOUND { return m_parameters.get(); }
 

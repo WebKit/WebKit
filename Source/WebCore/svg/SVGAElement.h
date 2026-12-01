@@ -43,7 +43,7 @@ public:
     ~SVGAElement();
 
     AtomString target() const final { return AtomString { m_target->currentValue() }; }
-    SVGAnimatedString& targetAnimated() { return m_target; }
+    SVGAnimatedString& targetAnimated() LIFETIME_BOUND { return m_target; }
 
     SharedStringHash visitedLinkHash() const;
 

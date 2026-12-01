@@ -41,7 +41,7 @@ public:
     NODELETE static Ref<PageRevealEvent> create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
     ~PageRevealEvent();
 
-    const RefPtr<ViewTransition>& viewTransition() const { return m_viewTransition; }
+    const RefPtr<ViewTransition>& viewTransition() const LIFETIME_BOUND { return m_viewTransition; }
 
 private:
     PageRevealEvent(const AtomString& type, Init&&, IsTrusted);

@@ -67,7 +67,7 @@ public:
     WEBCORE_EXPORT ~ServiceWorkerThreadProxy();
 
     ServiceWorkerIdentifier identifier() const { return m_serviceWorkerThread->identifier(); }
-    ServiceWorkerThread& thread() { return m_serviceWorkerThread.get(); }
+    ServiceWorkerThread& thread() LIFETIME_BOUND { return m_serviceWorkerThread.get(); }
     ServiceWorkerInspectorProxy& inspectorProxy() LIFETIME_BOUND { return m_inspectorProxy; }
 
     bool isTerminatingOrTerminated() const { return m_isTerminatingOrTerminated; }
@@ -103,7 +103,7 @@ public:
     WEBCORE_EXPORT void setInspectable(bool);
 
 #if ENABLE(REMOTE_INSPECTOR)
-    ServiceWorkerDebuggable& remoteDebuggable() { return m_remoteDebuggable; }
+    ServiceWorkerDebuggable& remoteDebuggable() LIFETIME_BOUND { return m_remoteDebuggable; }
 #endif
 
     uint32_t checkedPtrCount() const final { return CanMakeThreadSafeCheckedPtr<ServiceWorkerThreadProxy>::checkedPtrCount(); }

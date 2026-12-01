@@ -51,7 +51,7 @@ public:
     bool isElement() const { return m_node && is<Element>(*m_node); }
     bool isDocumentFragment() const { return m_node && is<DocumentFragment>(*m_node); }
 
-    ContainerNode& node() const { return *m_node; }
+    ContainerNode& node() const LIFETIME_BOUND { return *m_node; }
     Element& element() const { return downcast<Element>(node()); }
     Element* elementOrNull() const { return downcast<Element>(m_node.get()); }
 

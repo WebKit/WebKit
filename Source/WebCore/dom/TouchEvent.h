@@ -62,9 +62,9 @@ public:
         return adoptRef(*new TouchEvent(type, initializer, isTrusted));
     }
 
-    TouchList* touches() const { return m_touches.get(); }
-    TouchList* targetTouches() const { return m_targetTouches.get(); }
-    TouchList* changedTouches() const { return m_changedTouches.get(); }
+    TouchList* touches() const LIFETIME_BOUND { return m_touches.get(); }
+    TouchList* targetTouches() const LIFETIME_BOUND { return m_targetTouches.get(); }
+    TouchList* changedTouches() const LIFETIME_BOUND { return m_changedTouches.get(); }
 
     void setTouches(RefPtr<TouchList>&& touches) { m_touches = touches; }
     void setTargetTouches(RefPtr<TouchList>&& targetTouches) { m_targetTouches = targetTouches; }

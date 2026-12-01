@@ -34,7 +34,7 @@ public:
     static Ref<SVGFEMergeNodeElement> create(const QualifiedName&, Document&);
 
     String in1() const { return m_in1->currentValue(); }
-    SVGAnimatedString& in1Animated() { return m_in1; }
+    SVGAnimatedString& in1Animated() LIFETIME_BOUND { return m_in1; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGFEMergeNodeElement, SVGElement>;
 

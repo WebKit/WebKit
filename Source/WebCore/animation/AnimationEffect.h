@@ -99,7 +99,7 @@ public:
     PlaybackDirection direction() const { return m_timing.direction; }
     NODELETE void setDirection(PlaybackDirection);
 
-    TimingFunction* timingFunction() const { return m_timing.timingFunction.get(); }
+    TimingFunction* timingFunction() const LIFETIME_BOUND { return m_timing.timingFunction.get(); }
     void setTimingFunction(const RefPtr<TimingFunction>&);
 
     WebAnimationTime activeDuration();

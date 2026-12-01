@@ -76,7 +76,7 @@ private:
         void didReplaceNode(Node*, Node* newNode);
 
         NODELETE bool isEmpty() { return !m_firstNodeInserted; }
-        Node* firstNodeInserted() const { return m_firstNodeInserted.get(); }
+        Node* firstNodeInserted() const LIFETIME_BOUND { return m_firstNodeInserted.get(); }
         Node* lastLeafInserted() const
         {
             ASSERT(m_lastNodeInserted);

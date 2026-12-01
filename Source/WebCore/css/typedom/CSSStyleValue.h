@@ -218,7 +218,7 @@ IGNORE_GCC_WARNINGS_END
     virtual RefPtr<CSSValue> toCSSValue() const { return m_propertyValue; }
     virtual RefPtr<CSSValue> toCSSValueWithProperty(CSSPropertyID) const;
 
-    const std::optional<AssociatedProperty>& associatedProperty() const { return m_associatedProperty; }
+    const std::optional<AssociatedProperty>& associatedProperty() const LIFETIME_BOUND { return m_associatedProperty; }
 
 protected:
     CSSStyleValue(RefPtr<CSSValue>&&, std::optional<AssociatedProperty>&& = std::nullopt);

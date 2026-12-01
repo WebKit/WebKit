@@ -84,13 +84,13 @@ public:
     float exponent() const { return m_exponent->currentValue(); }
     float offset() const { return m_offset->currentValue(); }
 
-    SVGAnimatedEnumeration& typeAnimated() { return m_type; }
-    SVGAnimatedNumberList& tableValuesAnimated() { return m_tableValues; }
-    SVGAnimatedNumber& slopeAnimated() { return m_slope; }
-    SVGAnimatedNumber& interceptAnimated() { return m_intercept; }
-    SVGAnimatedNumber& amplitudeAnimated() { return m_amplitude; }
-    SVGAnimatedNumber& exponentAnimated() { return m_exponent; }
-    SVGAnimatedNumber& offsetAnimated() { return m_offset; }
+    SVGAnimatedEnumeration& typeAnimated() LIFETIME_BOUND { return m_type; }
+    SVGAnimatedNumberList& tableValuesAnimated() LIFETIME_BOUND { return m_tableValues; }
+    SVGAnimatedNumber& slopeAnimated() LIFETIME_BOUND { return m_slope; }
+    SVGAnimatedNumber& interceptAnimated() LIFETIME_BOUND { return m_intercept; }
+    SVGAnimatedNumber& amplitudeAnimated() LIFETIME_BOUND { return m_amplitude; }
+    SVGAnimatedNumber& exponentAnimated() LIFETIME_BOUND { return m_exponent; }
+    SVGAnimatedNumber& offsetAnimated() LIFETIME_BOUND { return m_offset; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGComponentTransferFunctionElement, SVGElement>;
 

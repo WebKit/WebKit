@@ -68,7 +68,7 @@ public:
     ReadyPromise& ready() LIFETIME_BOUND { return m_readyPromise.get(); }
     void documentDidFinishLoading();
 
-    CSSFontFaceSet& backing() { return m_backing; }
+    CSSFontFaceSet& backing() LIFETIME_BOUND { return m_backing; }
 
     class Iterator {
     public:

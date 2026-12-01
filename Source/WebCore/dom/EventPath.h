@@ -49,10 +49,10 @@ public:
 
     bool isEmpty() const { return m_path.isEmpty(); }
     size_t size() const { return m_path.size(); }
-    const EventContext& contextAt(size_t i) const { return m_path[i]; }
-    EventContext& contextAt(size_t i) { return m_path[i]; }
-    const EventContext& last() const { return m_path.last(); }
-    EventContext& last() { return m_path.last(); }
+    const EventContext& contextAt(size_t i) const LIFETIME_BOUND { return m_path[i]; }
+    EventContext& contextAt(size_t i) LIFETIME_BOUND { return m_path[i]; }
+    const EventContext& last() const LIFETIME_BOUND { return m_path.last(); }
+    EventContext& last() LIFETIME_BOUND { return m_path.last(); }
 
     void adjustForDisabledFormControl();
 

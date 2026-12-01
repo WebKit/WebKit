@@ -37,9 +37,9 @@ public:
     const SVGLengthValue& cy() const LIFETIME_BOUND { return m_cy->currentValue(); }
     const SVGLengthValue& r() const LIFETIME_BOUND { return m_r->currentValue(); }
 
-    SVGAnimatedLength& cxAnimated() { return m_cx; }
-    SVGAnimatedLength& cyAnimated() { return m_cy; }
-    SVGAnimatedLength& rAnimated() { return m_r; }
+    SVGAnimatedLength& cxAnimated() LIFETIME_BOUND { return m_cx; }
+    SVGAnimatedLength& cyAnimated() LIFETIME_BOUND { return m_cy; }
+    SVGAnimatedLength& rAnimated() LIFETIME_BOUND { return m_r; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGCircleElement, SVGGeometryElement>;
 

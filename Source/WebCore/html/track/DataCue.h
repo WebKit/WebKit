@@ -57,7 +57,7 @@ public:
     RefPtr<JSC::ArrayBuffer> data() const;
     ExceptionOr<void> setData(JSC::ArrayBuffer*);
 
-    const SerializedPlatformDataCue* platformValue() const { return m_platformValue.get(); }
+    const SerializedPlatformDataCue* platformValue() const LIFETIME_BOUND { return m_platformValue.get(); }
 
     JSC::JSValue value(JSC::JSGlobalObject&) const;
     void setValue(JSC::JSGlobalObject&, JSC::JSValue);

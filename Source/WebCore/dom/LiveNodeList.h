@@ -55,7 +55,7 @@ public:
     LiveNodeListType type() const { return m_type; }
 
     NodeListInvalidationType invalidationType() const { return m_invalidationType; }
-    ContainerNode& ownerNode() const { return m_ownerNode; }
+    ContainerNode& ownerNode() const LIFETIME_BOUND { return m_ownerNode; }
     ContainerNode& rootNode() const;
     void invalidateCacheForAttribute(const QualifiedName& attributeName) const;
     virtual void invalidateCacheForDocument(Document&) const = 0;

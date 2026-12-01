@@ -45,7 +45,7 @@ public:
     NODELETE static Ref<AbortController> create(ScriptExecutionContext&);
     ~AbortController();
 
-    AbortSignal& signal() { return m_signal; }
+    AbortSignal& signal() LIFETIME_BOUND { return m_signal; }
     void abort(JSC::JSValue reason);
 
     NODELETE WebCoreOpaqueRoot opaqueRoot();

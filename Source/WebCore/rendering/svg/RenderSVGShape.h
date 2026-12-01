@@ -150,7 +150,7 @@ private:
     void strokeShape(const Style::ComputedStyle&, GraphicsContext&);
     void fillStrokeMarkers(PaintInfo&);
 
-    SVGPaintServerCache* svgPaintServerCache() const final { return m_svgPaintServerCache.ptr(); }
+    SVGPaintServerCache* svgPaintServerCache() const LIFETIME_BOUND final { return m_svgPaintServerCache.ptr(); }
 
     virtual void drawMarkers(PaintInfo&) { }
 

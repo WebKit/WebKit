@@ -91,7 +91,7 @@ public:
 
     NODELETE GCGLenum getDrawBuffer(GCGLenum);
 
-    const Vector<GCGLenum>& getDrawBuffers() const { return m_drawBuffers; }
+    const Vector<GCGLenum>& getDrawBuffers() const LIFETIME_BOUND { return m_drawBuffers; }
 
     // Set the read buffer for this framebuffer. NONE or COLOR_ATTACHMENTi.
     void readBuffer(GCGLenum src);

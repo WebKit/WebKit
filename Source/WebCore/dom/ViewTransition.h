@@ -115,17 +115,17 @@ public:
         m_keys.remove(key);
     }
 
-    auto& keys() const
+    auto& keys() const LIFETIME_BOUND
     {
         return m_keys;
     }
 
-    auto& map() const
+    auto& map() const LIFETIME_BOUND
     {
         return m_map;
     }
 
-    auto& map()
+    auto& map() LIFETIME_BOUND
     {
         return m_map;
     }
@@ -207,13 +207,13 @@ public:
     NODELETE DOMPromise& finished();
 
     ViewTransitionPhase phase() const { return m_phase; }
-    const OrderedNamedElementsMap& namedElements() const { return m_namedElements; };
+    const OrderedNamedElementsMap& namedElements() const LIFETIME_BOUND { return m_namedElements; };
 
     NODELETE Document* document() const;
 
     NODELETE bool documentElementIsCaptured() const;
 
-    const ViewTransitionTypeSet& types() const { return m_types; }
+    const ViewTransitionTypeSet& types() const LIFETIME_BOUND { return m_types; }
     void setTypes(Ref<ViewTransitionTypeSet>&&);
 
     RenderViewTransitionCapture* viewTransitionNewPseudoForCapturedElement(RenderLayerModelObject&);

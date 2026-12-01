@@ -30,10 +30,10 @@ class DeprecatedCSSOMRGBColor final : public RefCounted<DeprecatedCSSOMRGBColor>
 public:
     NODELETE static Ref<DeprecatedCSSOMRGBColor> create(const WebCore::Color&, CSSStyleDeclaration&);
 
-    DeprecatedCSSOMPrimitiveValue& red() { return m_red; }
-    DeprecatedCSSOMPrimitiveValue& green() { return m_green; }
-    DeprecatedCSSOMPrimitiveValue& blue() { return m_blue; }
-    DeprecatedCSSOMPrimitiveValue& alpha() { return m_alpha; }
+    DeprecatedCSSOMPrimitiveValue& red() LIFETIME_BOUND { return m_red; }
+    DeprecatedCSSOMPrimitiveValue& green() LIFETIME_BOUND { return m_green; }
+    DeprecatedCSSOMPrimitiveValue& blue() LIFETIME_BOUND { return m_blue; }
+    DeprecatedCSSOMPrimitiveValue& alpha() LIFETIME_BOUND { return m_alpha; }
 
     ResolvedColorType<SRGBA<uint8_t>> color() const { return m_color; }
 

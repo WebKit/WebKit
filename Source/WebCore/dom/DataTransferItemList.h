@@ -71,7 +71,7 @@ public:
     void didClearStringData(const String& type);
     void didSetStringData(const String& type);
     bool hasItems() const { return m_items.has_value(); }
-    const Vector<Ref<DataTransferItem>>& items() const
+    const Vector<Ref<DataTransferItem>>& items() const LIFETIME_BOUND
     {
         ASSERT(m_items);
         return *m_items;

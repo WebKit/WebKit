@@ -44,11 +44,11 @@ public:
     float kernelUnitLengthX() const { return m_kernelUnitLengthX->currentValue(); }
     float kernelUnitLengthY() const { return m_kernelUnitLengthY->currentValue(); }
 
-    SVGAnimatedString& in1Animated() { return m_in1; }
-    SVGAnimatedNumber& diffuseConstantAnimated() { return m_diffuseConstant; }
-    SVGAnimatedNumber& surfaceScaleAnimated() { return m_surfaceScale; }
-    SVGAnimatedNumber& kernelUnitLengthXAnimated() { return m_kernelUnitLengthX; }
-    SVGAnimatedNumber& kernelUnitLengthYAnimated() { return m_kernelUnitLengthY; }
+    SVGAnimatedString& in1Animated() LIFETIME_BOUND { return m_in1; }
+    SVGAnimatedNumber& diffuseConstantAnimated() LIFETIME_BOUND { return m_diffuseConstant; }
+    SVGAnimatedNumber& surfaceScaleAnimated() LIFETIME_BOUND { return m_surfaceScale; }
+    SVGAnimatedNumber& kernelUnitLengthXAnimated() LIFETIME_BOUND { return m_kernelUnitLengthX; }
+    SVGAnimatedNumber& kernelUnitLengthYAnimated() LIFETIME_BOUND { return m_kernelUnitLengthY; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGFEDiffuseLightingElement, SVGFilterPrimitiveStandardAttributes>;
 

@@ -159,7 +159,7 @@ protected:
     {
     }
 
-    SVGSharedPrimitiveProperty<PropertyType>& ensureAnimVal()
+    SVGSharedPrimitiveProperty<PropertyType>& ensureAnimVal() LIFETIME_BOUND
     {
         if (!m_animVal)
             m_animVal = SVGSharedPrimitiveProperty<PropertyType>::create(m_baseVal->value());

@@ -112,7 +112,7 @@ protected:
     virtual CheckedPtr<RenderWidget> renderWidgetLoadingPlugin() const;
 
     bool isImageType();
-    HTMLImageLoader* imageLoader() { return m_imageLoader.get(); }
+    HTMLImageLoader* imageLoader() LIFETIME_BOUND { return m_imageLoader.get(); }
     void updateImageLoaderWithNewURLSoon();
 
     bool canLoadURL(const String& relativeURL) const;

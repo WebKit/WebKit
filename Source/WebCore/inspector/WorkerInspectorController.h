@@ -69,7 +69,7 @@ public:
 
     void dispatchMessageFromFrontend(const String&);
 
-    InstrumentingAgents& instrumentingAgents() const { return m_instrumentingAgents.get(); }
+    InstrumentingAgents& instrumentingAgents() const LIFETIME_BOUND { return m_instrumentingAgents.get(); }
 
     // InspectorEnvironment
     bool developerExtrasEnabled() const override { return true; }

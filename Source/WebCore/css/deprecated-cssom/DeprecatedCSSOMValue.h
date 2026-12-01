@@ -53,7 +53,7 @@ public:
     virtual bool isPrimitiveValue() const { return false; }
     virtual bool isValueList() const { return false; }
 
-    CSSStyleDeclaration& owner() const { return m_owner; }
+    CSSStyleDeclaration& owner() const LIFETIME_BOUND { return m_owner; }
 
 protected:
     DeprecatedCSSOMValue(CSSStyleDeclaration& owner)

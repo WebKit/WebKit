@@ -68,7 +68,7 @@ public:
 
     NODELETE std::optional<LinkIconType> iconType() const;
 
-    CSSStyleSheet* sheet() const { return m_sheet.get(); }
+    CSSStyleSheet* sheet() const LIFETIME_BOUND { return m_sheet.get(); }
 
     NODELETE bool styleSheetIsLoading() const;
 

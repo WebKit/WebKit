@@ -37,7 +37,7 @@ class AnimationEventBase : public Event {
 public:
     virtual ~AnimationEventBase();
 
-    WebAnimation* animation() const { return m_animation.get(); }
+    WebAnimation* animation() const LIFETIME_BOUND { return m_animation.get(); }
     std::optional<Seconds> scheduledTime() const { return m_scheduledTime; }
 
 protected:

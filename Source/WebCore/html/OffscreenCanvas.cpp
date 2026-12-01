@@ -428,8 +428,8 @@ void OffscreenCanvas::willUpdateContents(const std::optional<FloatRect>& rect, S
 SecurityOrigin* OffscreenCanvas::securityOrigin() const
 {
     Ref scriptExecutionContext = *canvasBaseScriptExecutionContext();
-    if (RefPtr globalScope = dynamicDowncast<WorkerGlobalScope>(scriptExecutionContext.get()))
-        return &globalScope->topOrigin();
+    if (is<WorkerGlobalScope>(scriptExecutionContext))
+        return &scriptExecutionContext->topOrigin();
 
     return &downcast<Document>(scriptExecutionContext).securityOrigin();
 }

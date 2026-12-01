@@ -107,7 +107,7 @@ Inspector::InjectedScriptManager& InspectorDOMDebuggerAgent::injectedScriptManag
     if (RefPtr document = dynamicDowncast<Document>(context)) {
         if (RefPtr frame = document->frame()) {
             if (frame->inspectorController().instrumentingAgents().enabledFrameDebuggerAgent())
-                return frame->inspectorController().injectedScriptManager();
+                return downcast<Document>(context).frame()->inspectorController().injectedScriptManager();
         }
     }
     return m_injectedScriptManager.get();

@@ -78,7 +78,7 @@ public:
     CSSPropertyID shorthandID() const { return m_metadata.shorthandID(); };
     bool isImportant() const { return m_metadata.m_important; }
 
-    CSSValue* value() const { return m_value.ptr(); }
+    CSSValue* value() const LIFETIME_BOUND { return m_value.ptr(); }
 
     static CSSPropertyID resolveDirectionAwareProperty(CSSPropertyID, WritingMode);
     static CSSPropertyID unresolvePhysicalProperty(CSSPropertyID, WritingMode);

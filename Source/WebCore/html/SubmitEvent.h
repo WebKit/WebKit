@@ -43,7 +43,7 @@ public:
     NODELETE static Ref<SubmitEvent> create(const AtomString& type, Init&&);
     NODELETE static Ref<SubmitEvent> create(RefPtr<HTMLElement>&& submitter);
 
-    HTMLElement* submitter() const { return m_submitter.get(); }
+    HTMLElement* submitter() const LIFETIME_BOUND { return m_submitter.get(); }
 
 private:
     SubmitEvent(const AtomString& type, Init&&);

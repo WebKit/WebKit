@@ -66,7 +66,7 @@ public:
     virtual RefPtr<StyleRuleWithNesting> prepareChildStyleRuleForNesting(StyleRule&);
     virtual void getChildStyleSheets(HashSet<Ref<CSSStyleSheet>>&) { }
 
-    Lock& opaqueRootLockForGC() const { return m_opaqueRootLockForGC; }
+    Lock& opaqueRootLockForGC() const LIFETIME_BOUND { return m_opaqueRootLockForGC; }
 
     // Computes the opaque root of this rule for the JS garbage collector. Called from the
     // parallel GC marker threads as well as from the mutator, so it walks the parent links

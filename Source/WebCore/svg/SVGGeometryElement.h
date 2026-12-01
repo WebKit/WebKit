@@ -45,7 +45,7 @@ public:
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGGeometryElement, SVGGraphicsElement>;
 
     float pathLength() const { return m_pathLength->currentValue(); }
-    SVGAnimatedNumber& pathLengthAnimated() { return m_pathLength; }
+    SVGAnimatedNumber& pathLengthAnimated() LIFETIME_BOUND { return m_pathLength; }
 
 protected:
     SVGGeometryElement(const QualifiedName&, Document&, const SVGPropertyRegistry&);

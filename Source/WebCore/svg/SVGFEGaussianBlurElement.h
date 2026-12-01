@@ -41,10 +41,10 @@ public:
     float stdDeviationY() const { return m_stdDeviationY->currentValue(); }
     EdgeModeType edgeMode() const { return m_edgeMode->currentValue<EdgeModeType>(); }
 
-    SVGAnimatedString& in1Animated() { return m_in1; }
-    SVGAnimatedNumber& stdDeviationXAnimated() { return m_stdDeviationX; }
-    SVGAnimatedNumber& stdDeviationYAnimated() { return m_stdDeviationY; }
-    SVGAnimatedEnumeration& edgeModeAnimated() { return m_edgeMode; }
+    SVGAnimatedString& in1Animated() LIFETIME_BOUND { return m_in1; }
+    SVGAnimatedNumber& stdDeviationXAnimated() LIFETIME_BOUND { return m_stdDeviationX; }
+    SVGAnimatedNumber& stdDeviationYAnimated() LIFETIME_BOUND { return m_stdDeviationY; }
+    SVGAnimatedEnumeration& edgeModeAnimated() LIFETIME_BOUND { return m_edgeMode; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGFEGaussianBlurElement, SVGFilterPrimitiveStandardAttributes>;
 

@@ -53,7 +53,7 @@ public:
     ~JSDOMWindowBase();
     void updateDocument();
 
-    DOMWindow& wrapped() const { return m_wrapped; }
+    DOMWindow& wrapped() const LIFETIME_BOUND { return m_wrapped; }
     NODELETE Document* scriptExecutionContext() const;
 
     // Called just before removing this window from the JSWindowProxy.

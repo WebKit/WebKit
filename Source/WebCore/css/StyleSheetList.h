@@ -45,7 +45,7 @@ public:
     WEBCORE_EXPORT unsigned length() const;
     WEBCORE_EXPORT RefPtr<StyleSheet> item(unsigned index) const;
 
-    CSSStyleSheet* namedItem(const AtomString&) const;
+    RefPtr<CSSStyleSheet> namedItem(const AtomString&) const;
     bool isSupportedPropertyName(const AtomString&) const;
     NODELETE Vector<AtomString> supportedPropertyNames();
 

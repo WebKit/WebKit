@@ -87,13 +87,13 @@ public:
     float k3() const { return m_k3->currentValue(); }
     float k4() const { return m_k4->currentValue(); }
 
-    SVGAnimatedString& in1Animated() { return m_in1; }
-    SVGAnimatedString& in2Animated() { return m_in2; }
-    SVGAnimatedEnumeration& svgOperatorAnimated() { return m_svgOperator; }
-    SVGAnimatedNumber& k1Animated() { return m_k1; }
-    SVGAnimatedNumber& k2Animated() { return m_k2; }
-    SVGAnimatedNumber& k3Animated() { return m_k3; }
-    SVGAnimatedNumber& k4Animated() { return m_k4; }
+    SVGAnimatedString& in1Animated() LIFETIME_BOUND { return m_in1; }
+    SVGAnimatedString& in2Animated() LIFETIME_BOUND { return m_in2; }
+    SVGAnimatedEnumeration& svgOperatorAnimated() LIFETIME_BOUND { return m_svgOperator; }
+    SVGAnimatedNumber& k1Animated() LIFETIME_BOUND { return m_k1; }
+    SVGAnimatedNumber& k2Animated() LIFETIME_BOUND { return m_k2; }
+    SVGAnimatedNumber& k3Animated() LIFETIME_BOUND { return m_k3; }
+    SVGAnimatedNumber& k4Animated() LIFETIME_BOUND { return m_k4; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGFECompositeElement, SVGFilterPrimitiveStandardAttributes>;
 

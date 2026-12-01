@@ -67,9 +67,9 @@ public:
 
     bool isServiceWorkerGlobalScope() const final { return true; }
 
-    ServiceWorkerClients& clients() { return m_clients.get(); }
-    ServiceWorkerRegistration& registration() { return m_registration.get(); }
-    ServiceWorker& serviceWorker() { return m_serviceWorker.get(); }
+    ServiceWorkerClients& clients() LIFETIME_BOUND { return m_clients.get(); }
+    ServiceWorkerRegistration& registration() LIFETIME_BOUND { return m_registration.get(); }
+    ServiceWorker& serviceWorker() LIFETIME_BOUND { return m_serviceWorker.get(); }
     
     void skipWaiting(Ref<DeferredPromise>&&);
 
@@ -92,11 +92,11 @@ public:
     NODELETE WEBCORE_EXPORT Page* serviceWorkerPage();
 
     void dispatchPushEvent(PushEvent&);
-    PushEvent* pushEvent() { return m_pushEvent.get(); }
+    PushEvent* pushEvent() LIFETIME_BOUND { return m_pushEvent.get(); }
 
 #if ENABLE(DECLARATIVE_WEB_PUSH)
     void dispatchDeclarativePushEvent(PushEvent&);
-    PushEvent* declarativePushEvent() { return m_declarativePushEvent.get(); }
+    PushEvent* declarativePushEvent() LIFETIME_BOUND { return m_declarativePushEvent.get(); }
     void clearDeclarativePushEvent();
 #endif
 

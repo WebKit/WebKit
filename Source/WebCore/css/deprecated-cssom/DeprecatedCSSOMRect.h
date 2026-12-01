@@ -38,10 +38,10 @@ class DeprecatedCSSOMRect final : public RefCounted<DeprecatedCSSOMRect> {
 public:
     NODELETE static Ref<DeprecatedCSSOMRect> create(const CSS::ClipRect&, CSSStyleDeclaration&);
 
-    DeprecatedCSSOMPrimitiveValue& top() const { return m_top; }
-    DeprecatedCSSOMPrimitiveValue& right() const { return m_right; }
-    DeprecatedCSSOMPrimitiveValue& bottom() const { return m_bottom; }
-    DeprecatedCSSOMPrimitiveValue& left() const { return m_left; }
+    DeprecatedCSSOMPrimitiveValue& top() const LIFETIME_BOUND { return m_top; }
+    DeprecatedCSSOMPrimitiveValue& right() const LIFETIME_BOUND { return m_right; }
+    DeprecatedCSSOMPrimitiveValue& bottom() const LIFETIME_BOUND { return m_bottom; }
+    DeprecatedCSSOMPrimitiveValue& left() const LIFETIME_BOUND { return m_left; }
 
 private:
     DeprecatedCSSOMRect(const CSS::ClipRect&, CSSStyleDeclaration&);

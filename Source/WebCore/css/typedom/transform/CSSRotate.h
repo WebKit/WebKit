@@ -45,7 +45,7 @@ public:
     CSSNumberish x() { return { m_x }; }
     CSSNumberish y() { return { m_y }; }
     CSSNumberish z() { return { m_z }; }
-    const CSSNumericValue& angle() { return m_angle.get(); }
+    const CSSNumericValue& angle() LIFETIME_BOUND { return m_angle.get(); }
 
     ExceptionOr<void> setX(CSSNumberish);
     ExceptionOr<void> setY(CSSNumberish);

@@ -61,7 +61,7 @@ public:
 
     NODELETE const CSSParserContext& context() const;
 
-    const CSSVariableData& data() const { return m_data.get(); }
+    const CSSVariableData& data() const LIFETIME_BOUND { return m_data.get(); }
 
     // https://drafts.csswg.org/css-values-5/#funcdef-inherit
     // inherit() reads a value from the parent that may be a property which does not itself inherit,

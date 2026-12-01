@@ -108,7 +108,7 @@ public:
     }
 
     SVGTransformType type() const { return m_type; }
-    SVGMatrix& matrix() const { return m_matrix; }
+    SVGMatrix& matrix() const LIFETIME_BOUND { return m_matrix; }
     float angle() const { return m_angle; }
     FloatPoint rotationCenter() const { return m_rotationCenter; }
 

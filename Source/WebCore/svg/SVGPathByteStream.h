@@ -82,7 +82,7 @@ public:
             m_bytes.appendVector(other);
         }
 
-        const Path& path() const { return m_path; }
+        const Path& path() const LIFETIME_BOUND { return m_path; }
 
         Ref<Data> copy() const
         {

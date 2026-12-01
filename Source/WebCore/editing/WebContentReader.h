@@ -72,7 +72,7 @@ public:
 
     void addFragment(Ref<DocumentFragment>&&);
     RefPtr<DocumentFragment> takeFragment() { return std::exchange(m_fragment, nullptr); }
-    DocumentFragment* fragment() const { return m_fragment.get(); }
+    DocumentFragment* fragment() const LIFETIME_BOUND { return m_fragment.get(); }
 
     bool madeFragmentFromPlainText() const { return m_madeFragmentFromPlainText; }
 

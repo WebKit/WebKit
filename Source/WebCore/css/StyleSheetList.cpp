@@ -90,7 +90,7 @@ RefPtr<StyleSheet> StyleSheetList::item(unsigned index) const
     });
 }
 
-CSSStyleSheet* StyleSheetList::namedItem(const AtomString& name) const
+RefPtr<CSSStyleSheet> StyleSheetList::namedItem(const AtomString& name) const
 {
     // Support the named getter on document for backwards compatibility.
     RefPtr document = m_document.get();
@@ -109,7 +109,7 @@ CSSStyleSheet* StyleSheetList::namedItem(const AtomString& name) const
 
 bool StyleSheetList::isSupportedPropertyName(const AtomString& name) const
 {
-    return namedItem(name);
+    return !!namedItem(name);
 }
 
 Vector<AtomString> StyleSheetList::supportedPropertyNames()

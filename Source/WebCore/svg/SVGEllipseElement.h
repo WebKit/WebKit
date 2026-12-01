@@ -38,10 +38,10 @@ public:
     const SVGLengthValue& rx() const LIFETIME_BOUND { return m_rx->currentValue(); }
     const SVGLengthValue& ry() const LIFETIME_BOUND { return m_ry->currentValue(); }
 
-    SVGAnimatedLength& cxAnimated() { return m_cx; }
-    SVGAnimatedLength& cyAnimated() { return m_cy; }
-    SVGAnimatedLength& rxAnimated() { return m_rx; }
-    SVGAnimatedLength& ryAnimated() { return m_ry; }
+    SVGAnimatedLength& cxAnimated() LIFETIME_BOUND { return m_cx; }
+    SVGAnimatedLength& cyAnimated() LIFETIME_BOUND { return m_cy; }
+    SVGAnimatedLength& rxAnimated() LIFETIME_BOUND { return m_rx; }
+    SVGAnimatedLength& ryAnimated() LIFETIME_BOUND { return m_ry; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGEllipseElement, SVGGeometryElement>;
 

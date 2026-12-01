@@ -74,7 +74,7 @@ public:
 
     void addConsoleMessage(std::unique_ptr<Inspector::ConsoleMessage>&&) final;
 
-    SecurityOrigin& topOrigin() const final { return m_topOrigin.get(); }
+    SecurityOrigin& topOrigin() const LIFETIME_BOUND final { return m_topOrigin.get(); }
 
     SocketProvider* socketProvider() final { return nullptr; }
 

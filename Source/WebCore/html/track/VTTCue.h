@@ -180,8 +180,8 @@ public:
 
     bool hasDisplayTree() const { return m_displayTree; }
     RefPtr<TextTrackCueBox> getDisplayTree() final;
-    HTMLSpanElement& element() const { return m_cueHighlightBox; }
-    HTMLDivElement& backdrop() const { return m_cueBackdropBox; }
+    HTMLSpanElement& element() const LIFETIME_BOUND { return m_cueHighlightBox; }
+    HTMLDivElement& backdrop() const LIFETIME_BOUND { return m_cueBackdropBox; }
 
     void updateDisplayTree(const MediaTime&) final;
     void removeDisplayTree() final;
@@ -213,7 +213,7 @@ public:
     NODELETE double calculateMaximumSize() const;
 
 #if ENABLE(SPEECH_SYNTHESIS)
-    SpeechSynthesisUtterance* speechUtterance() const { return m_speechUtterance.get(); }
+    SpeechSynthesisUtterance* speechUtterance() const LIFETIME_BOUND { return m_speechUtterance.get(); }
 #endif
 
     const LineAndPositionSetting& left() const LIFETIME_BOUND { return m_left; }
@@ -260,7 +260,7 @@ private:
     void cancelSpeaking() final;
 
 #if !RELEASE_LOG_DISABLED
-    const Logger& logger() const final { return *m_logger; }
+    const Logger& logger() const LIFETIME_BOUND final { return *m_logger; }
     uint64_t logIdentifier() const final;
     WTFLogChannel& logChannel() const final;
     ASCIILiteral logClassName() const final { return "VTTCue"_s; }

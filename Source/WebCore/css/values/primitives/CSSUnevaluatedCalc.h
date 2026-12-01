@@ -82,7 +82,7 @@ public:
 
     static std::optional<UnevaluatedCalcBase> parseBase(CSSParserTokenRange&, PropertyParserState&, Category, Range, CSSCalcSymbolsAllowed&&, const CSSPropertyParserOptions&);
 
-    CSSCalc::Value& calcValue() const { return m_calc; }
+    CSSCalc::Value& calcValue() const LIFETIME_BOUND { return m_calc; }
     NODELETE [[nodiscard]] CSSCalc::Value& leakRef();
 
     NODELETE Category runtimeCategory() const;

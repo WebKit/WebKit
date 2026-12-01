@@ -163,10 +163,10 @@ public:
     const SVGPathByteStream& byteStreamForPathAttribute() const LIFETIME_BOUND;
     Path pathForPathAttribute() const;
 
-    SVGAnimatedLength& startOffsetAnimated() { return m_startOffset; }
-    SVGAnimatedEnumeration& methodAnimated() { return m_method; }
-    SVGAnimatedEnumeration& spacingAnimated() { return m_spacing; }
-    SVGAnimatedEnumeration& sideAnimated() { return m_side; }
+    SVGAnimatedLength& startOffsetAnimated() LIFETIME_BOUND { return m_startOffset; }
+    SVGAnimatedEnumeration& methodAnimated() LIFETIME_BOUND { return m_method; }
+    SVGAnimatedEnumeration& spacingAnimated() LIFETIME_BOUND { return m_spacing; }
+    SVGAnimatedEnumeration& sideAnimated() LIFETIME_BOUND { return m_side; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGTextPathElement, SVGTextContentElement, SVGURIReference>;
 

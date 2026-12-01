@@ -44,8 +44,8 @@ public:
     double height() const { return size().height(); }
     NODELETE void close();
 
-    const CanvasElementSnapshot& snapshot() const { return m_snapshot; }
-    const DisplayList::DisplayList& displayList() const { return m_snapshot.displayList; }
+    const CanvasElementSnapshot& snapshot() const LIFETIME_BOUND { return m_snapshot; }
+    const DisplayList::DisplayList& displayList() const LIFETIME_BOUND { return m_snapshot.displayList; }
     FloatSize size() const { return m_snapshot.size; }
 
 private:

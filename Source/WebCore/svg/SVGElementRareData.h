@@ -65,8 +65,8 @@ public:
     SVGElement* correspondingElement() { return m_correspondingElement.get(); }
     void setCorrespondingElement(SVGElement* correspondingElement) { m_correspondingElement = correspondingElement; }
 
-    MutableStyleProperties* animatedSMILStyleProperties() const { return m_animatedSMILStyleProperties.get(); }
-    MutableStyleProperties& ensureAnimatedSMILStyleProperties()
+    MutableStyleProperties* animatedSMILStyleProperties() const LIFETIME_BOUND { return m_animatedSMILStyleProperties.get(); }
+    MutableStyleProperties& ensureAnimatedSMILStyleProperties() LIFETIME_BOUND
     {
         if (!m_animatedSMILStyleProperties)
             lazyInitialize(m_animatedSMILStyleProperties, MutableStyleProperties::create(SVGAttributeMode));

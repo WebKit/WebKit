@@ -44,7 +44,7 @@ public:
 
     ~WebInjectedScriptManager() final;
 
-    CommandLineAPIHost* commandLineAPIHost() const { return m_commandLineAPIHost.get(); }
+    CommandLineAPIHost* commandLineAPIHost() const LIFETIME_BOUND { return m_commandLineAPIHost.get(); }
 
     void addClient();
     void removeClient();

@@ -49,7 +49,7 @@ public:
 
     bool addDisplayNoneSelector(const String& selector, uint32_t selectorID);
 
-    CSSStyleSheet& styleSheet() { return m_styleSheet.get(); }
+    CSSStyleSheet& styleSheet() LIFETIME_BOUND { return m_styleSheet.get(); }
 
 private:
     ContentExtensionStyleSheet(Document&);

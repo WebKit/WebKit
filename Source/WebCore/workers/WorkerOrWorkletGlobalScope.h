@@ -59,12 +59,12 @@ public:
     bool isClosing() const { return m_isClosing; }
     NODELETE RefPtr<WorkerOrWorkletThread> workerOrWorkletThread() const;
 
-    WorkerOrWorkletScriptController* script() const { return m_script.get(); }
+    WorkerOrWorkletScriptController* script() const LIFETIME_BOUND { return m_script.get(); }
     void clearScript();
 
     JSC::VM& vm() final;
     JSC::VM* vmIfExists() const final;
-    WorkerInspectorController& inspectorController() const { return m_inspectorController; }
+    WorkerInspectorController& inspectorController() const LIFETIME_BOUND { return m_inspectorController; }
 
     ScriptModuleLoader& moduleLoader() LIFETIME_BOUND { return m_moduleLoader; }
 

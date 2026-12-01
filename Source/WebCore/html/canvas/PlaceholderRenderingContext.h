@@ -113,7 +113,7 @@ public:
     void setPlaceholderFrameWithoutBuffer(const IntSize&, PlaceholderFrameIdentifier, bool originClean, bool opaque);
 
     PlaceholderRenderingContextIdentifier identifier() const { return m_identifier; }
-    PlaceholderLayerContents& layerContents() const { return m_layerContents; }
+    PlaceholderLayerContents& layerContents() const LIFETIME_BOUND { return m_layerContents; }
 
     RefPtr<ImageBuffer> surfaceBufferToImageBuffer(SurfaceBuffer) final;
     RefPtr<NativeImage> surfaceBufferToNativeImage(SurfaceBuffer) final;

@@ -191,7 +191,7 @@ public:
 
     // These are needed for the RenderTree, animation and DOM.
     inline AtomString className() const; // Defined in SVGElementInlines.h
-    SVGAnimatedString& classNameAnimated() { return m_className; }
+    SVGAnimatedString& classNameAnimated() LIFETIME_BOUND { return m_className; }
 
     SVGConditionalProcessingAttributes& conditionalProcessingAttributes();
     NODELETE SVGConditionalProcessingAttributes* conditionalProcessingAttributesIfExists() const;

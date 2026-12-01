@@ -40,7 +40,7 @@ public:
     virtual ~XSLImportRule();
     
     const String& href() const LIFETIME_BOUND { return m_strHref; }
-    XSLStyleSheet* styleSheet() const { return m_styleSheet.get(); }
+    XSLStyleSheet* styleSheet() const LIFETIME_BOUND { return m_styleSheet.get(); }
 
     XSLStyleSheet* parentStyleSheet() const { return m_parentStyleSheet.get(); }
     void setParentStyleSheet(XSLStyleSheet* styleSheet) { m_parentStyleSheet = styleSheet; }

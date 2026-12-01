@@ -151,10 +151,10 @@ public:
     void setIsTargetItem(bool isTargetItem) { m_isTargetItem = isTargetItem; }
     
     WEBCORE_EXPORT void setStateObject(RefPtr<SerializedScriptValue>&&);
-    SerializedScriptValue* stateObject() const { return m_stateObject.get(); }
+    SerializedScriptValue* stateObject() const LIFETIME_BOUND { return m_stateObject.get(); }
 
     void setNavigationAPIStateObject(RefPtr<SerializedScriptValue>&&);
-    SerializedScriptValue* navigationAPIStateObject() const { return m_navigationAPIStateObject.get(); }
+    SerializedScriptValue* navigationAPIStateObject() const LIFETIME_BOUND { return m_navigationAPIStateObject.get(); }
 
     const WTF::UUID& navigationAPIKey() const LIFETIME_BOUND { return m_navigationAPIKey; }
     void setNavigationAPIKey(const WTF::UUID& navigationAPIKey) { m_navigationAPIKey = navigationAPIKey; }

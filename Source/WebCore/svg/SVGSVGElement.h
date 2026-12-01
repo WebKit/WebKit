@@ -49,7 +49,7 @@ public: // DOM
     float currentScale() const;
     void setCurrentScale(float);
 
-    SVGPoint& currentTranslate() { return m_currentTranslate; }
+    SVGPoint& currentTranslate() LIFETIME_BOUND { return m_currentTranslate; }
     FloatPoint currentTranslateValue() const { return m_currentTranslate->value(); }
 
     bool useCurrentView() const { return m_useCurrentView; }
@@ -97,8 +97,8 @@ public:
     using SVGGraphicsElement::ref;
     using SVGGraphicsElement::deref;
 
-    SMILTimeContainer& timeContainer() { return m_timeContainer.get(); }
-    const SMILTimeContainer& timeContainer() const { return m_timeContainer.get(); }
+    SMILTimeContainer& timeContainer() LIFETIME_BOUND { return m_timeContainer.get(); }
+    const SMILTimeContainer& timeContainer() const LIFETIME_BOUND { return m_timeContainer.get(); }
 
     void setCurrentTranslate(const FloatPoint&); // Used to pan.
     void updateCurrentTranslate();
@@ -135,10 +135,10 @@ public:
     const SVGLengthValue& width() const LIFETIME_BOUND { return m_width->currentValue(); }
     const SVGLengthValue& height() const LIFETIME_BOUND { return m_height->currentValue(); }
 
-    SVGAnimatedLength& xAnimated() { return m_x; }
-    SVGAnimatedLength& yAnimated() { return m_y; }
-    SVGAnimatedLength& widthAnimated() { return m_width; }
-    SVGAnimatedLength& heightAnimated() { return m_height; }
+    SVGAnimatedLength& xAnimated() LIFETIME_BOUND { return m_x; }
+    SVGAnimatedLength& yAnimated() LIFETIME_BOUND { return m_y; }
+    SVGAnimatedLength& widthAnimated() LIFETIME_BOUND { return m_width; }
+    SVGAnimatedLength& heightAnimated() LIFETIME_BOUND { return m_height; }
 
     void inheritViewAttributes(const SVGViewElement&);
     void invalidateCurrentView(RenderElement&);

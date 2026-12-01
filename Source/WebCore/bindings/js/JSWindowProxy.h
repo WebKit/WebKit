@@ -63,7 +63,7 @@ public:
     NODELETE DOMWindow& wrapped() const;
     NODELETE static WindowProxy* toWrapped(JSC::VM&, JSC::JSValue);
 
-    DOMWrapperWorld& world() { return m_world; }
+    DOMWrapperWorld& world() LIFETIME_BOUND { return m_world; }
 
     void attachDebugger(JSC::Debugger*);
 

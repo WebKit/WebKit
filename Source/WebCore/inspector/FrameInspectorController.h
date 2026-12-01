@@ -102,8 +102,8 @@ public:
     // The node that this frame's DOM agent gave this protocol id, if it still has one.
     WEBCORE_EXPORT RefPtr<Node> nodeForId(int nodeId) const;
 
-    InstrumentingAgents& instrumentingAgents() const { return m_instrumentingAgents.get(); }
-    WebInjectedScriptManager& injectedScriptManager() const { return m_injectedScriptManager.get(); }
+    InstrumentingAgents& instrumentingAgents() const LIFETIME_BOUND { return m_instrumentingAgents.get(); }
+    WebInjectedScriptManager& injectedScriptManager() const LIFETIME_BOUND { return m_injectedScriptManager.get(); }
 
     // Unlike debugger(), this is null while the frame's debugger exists but nothing is debugging
     // the frame yet. Callers that hand the debugger to a global object need this narrower answer.

@@ -69,7 +69,7 @@ public:
 
     void didBind() { m_hasEverBeenBound = true; }
 
-    WebGLProgram* program() const { return m_program.get(); }
+    WebGLProgram* program() const LIFETIME_BOUND { return m_program.get(); }
     void setProgram(const AbstractLocker&, WebGLProgram&);
 
     void unbindBuffer(const AbstractLocker&, WebGLBuffer&);

@@ -48,8 +48,8 @@ public:
     BackForwardController(Page&, Ref<BackForwardClient>&&);
     ~BackForwardController();
 
-    BackForwardClient& client() { return m_client.get(); }
-    const BackForwardClient& client() const { return m_client.get(); }
+    BackForwardClient& client() LIFETIME_BOUND { return m_client.get(); }
+    const BackForwardClient& client() const LIFETIME_BOUND { return m_client.get(); }
 
     WEBCORE_EXPORT bool canGoBackOrForward(int distance) const;
     void goBackOrForward(int distance);

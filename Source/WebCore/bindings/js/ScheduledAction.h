@@ -49,7 +49,7 @@ public:
     enum class Type { Code, Function };
     NODELETE Type type() const;
 
-    StringView code() const { return m_code; }
+    StringView code() const LIFETIME_BOUND { return m_code; }
 
     void execute(ScriptExecutionContext&);
 

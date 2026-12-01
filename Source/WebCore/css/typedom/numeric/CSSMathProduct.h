@@ -37,7 +37,7 @@ class CSSMathProduct final : public CSSMathValue {
 public:
     static ExceptionOr<Ref<CSSMathProduct>> create(FixedVector<CSSNumberish>);
     static ExceptionOr<Ref<CSSMathProduct>> create(Vector<Ref<CSSNumericValue>>);
-    const CSSNumericArray& values() const { return m_values.get(); }
+    const CSSNumericArray& values() const LIFETIME_BOUND { return m_values.get(); }
 
     std::optional<CSSCalc::Child> toCalcTreeNode() const final;
 

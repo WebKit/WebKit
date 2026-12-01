@@ -47,7 +47,7 @@ public:
     }
 
     // Used by the DOM.
-    const Ref<ListType>& baseVal() const { return m_baseVal; }
+    const Ref<ListType>& baseVal() const LIFETIME_BOUND { return m_baseVal; }
 
     // Used by the DOM.
     const ListType& animVal() const { return const_cast<SVGAnimatedPropertyList*>(this)->ensureAnimVal(); }
@@ -121,7 +121,7 @@ protected:
     {
     }
 
-    ListType& ensureAnimVal()
+    ListType& ensureAnimVal() LIFETIME_BOUND
     {
         if (!m_animVal)
             m_animVal = ListType::create(m_baseVal, SVGPropertyAccess::ReadOnly);

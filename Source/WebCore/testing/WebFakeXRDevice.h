@@ -183,7 +183,7 @@ public:
     void simulateResetPose();
     Ref<WebFakeXRInputController> simulateInputSourceConnection(const FakeXRInputSourceInit&);
     static ExceptionOr<Ref<FakeXRView>> parseView(const FakeXRViewInit&);
-    SimulatedXRDevice& simulatedXRDevice() { return m_device; }
+    SimulatedXRDevice& simulatedXRDevice() LIFETIME_BOUND { return m_device; }
     void setSupportsShutdownNotification();
     void simulateShutdown();
 #if ENABLE(WEBXR_HIT_TEST) || ENABLE(WEBXR_PLANE_DETECTION)

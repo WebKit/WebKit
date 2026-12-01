@@ -97,7 +97,7 @@ public:
     TextTrackCueList* cues();
     TextTrackCueList* activeCues() const LIFETIME_BOUND;
 
-    TextTrackCueList* cuesInternal() const { return m_cues.get(); }
+    TextTrackCueList* cuesInternal() const LIFETIME_BOUND { return m_cues.get(); }
 
     void addClient(TextTrackClient&);
     void clearClient(TextTrackClient&);

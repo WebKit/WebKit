@@ -107,7 +107,7 @@ public:
     String toString() const;
     AtomString toAtomString() const;
 
-    QualifiedNameImpl* impl() const { return m_impl.get(); }
+    QualifiedNameImpl* impl() const LIFETIME_BOUND { return m_impl.get(); }
 #if ENABLE(JIT)
     static constexpr ptrdiff_t implMemoryOffset() { return OBJECT_OFFSETOF(QualifiedName, m_impl); }
 #endif

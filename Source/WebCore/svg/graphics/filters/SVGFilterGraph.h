@@ -74,7 +74,7 @@ public:
         });
     }
 
-    NodeType* lastNode() const { return m_lastNode.get(); }
+    NodeType* lastNode() const LIFETIME_BOUND { return m_lastNode.get(); }
 
     template<typename Callback>
     bool visit(NOESCAPE const Callback& callback)

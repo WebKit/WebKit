@@ -63,12 +63,12 @@ public:
 
     size_t inbandTrackIndex() const;
 
-    const AudioTrackPrivate& privateTrack() const { return m_private; }
+    const AudioTrackPrivate& privateTrack() const LIFETIME_BOUND { return m_private; }
     void setPrivate(AudioTrackPrivate&);
 
     void setLanguage(const AtomString&) final;
 
-    AudioTrackConfiguration& configuration() const { return m_configuration; }
+    AudioTrackConfiguration& configuration() const LIFETIME_BOUND { return m_configuration; }
 
 #if !RELEASE_LOG_DISABLED
     void setLogger(const Logger&, uint64_t) final;

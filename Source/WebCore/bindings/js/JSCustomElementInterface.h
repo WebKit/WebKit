@@ -122,7 +122,7 @@ public:
     const QualifiedName& name() const LIFETIME_BOUND { return m_name; }
 
     bool isUpgradingElement() const { return !m_constructionStack.isEmpty(); }
-    Element* lastElementInConstructionStack() const { return m_constructionStack.last().get(); }
+    Element* lastElementInConstructionStack() const LIFETIME_BOUND { return m_constructionStack.last().get(); }
     void didUpgradeLastElementInConstructionStack();
 
     virtual ~JSCustomElementInterface();

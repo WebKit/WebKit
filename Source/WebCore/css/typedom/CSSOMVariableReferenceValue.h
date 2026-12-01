@@ -44,7 +44,7 @@ public:
     void serialize(StringBuilder&, OptionSet<SerializationArguments>) const;
 
     const String& variable() const LIFETIME_BOUND { return m_variable; }
-    CSSUnparsedValue* fallback() { return m_fallback.get(); }
+    CSSUnparsedValue* fallback() LIFETIME_BOUND { return m_fallback.get(); }
     
 private:
     CSSOMVariableReferenceValue(String&& variable, RefPtr<CSSUnparsedValue>&& fallback)

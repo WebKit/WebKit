@@ -41,8 +41,8 @@ public:
     static ExceptionOr<Ref<CSSSkew>> create(Ref<CSSNumericValue>, Ref<CSSNumericValue>);
     static ExceptionOr<Ref<CSSSkew>> create(Ref<const CSSFunctionValue>, Document&);
 
-    const CSSNumericValue& ax() const { return m_ax.get(); }
-    const CSSNumericValue& ay() const { return m_ay.get(); }
+    const CSSNumericValue& ax() const LIFETIME_BOUND { return m_ax.get(); }
+    const CSSNumericValue& ay() const LIFETIME_BOUND { return m_ay.get(); }
     
     ExceptionOr<void> setAx(Ref<CSSNumericValue>);
     ExceptionOr<void> setAy(Ref<CSSNumericValue>);

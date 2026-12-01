@@ -48,7 +48,7 @@ public:
 
     bool isUsable() const { return !m_name.isEmpty() && m_format && !m_src.isNone(); }
 
-    const AtomString& name() const { return m_name; }
+    const AtomString& name() const LIFETIME_BOUND { return m_name; }
     std::optional<EnvironmentMapFormat> format() const { return m_format; }
     const CSS::URL& src() const LIFETIME_BOUND { return m_src; }
 

@@ -74,9 +74,9 @@ public:
     ColorMatrixType type() const { return m_type->currentValue<ColorMatrixType>(); }
     const SVGNumberList& values() const LIFETIME_BOUND { return m_values->currentValue(); }
 
-    SVGAnimatedString& in1Animated() { return m_in1; }
-    SVGAnimatedEnumeration& typeAnimated() { return m_type; }
-    SVGAnimatedNumberList& valuesAnimated() { return m_values; }
+    SVGAnimatedString& in1Animated() LIFETIME_BOUND { return m_in1; }
+    SVGAnimatedEnumeration& typeAnimated() LIFETIME_BOUND { return m_type; }
+    SVGAnimatedNumberList& valuesAnimated() LIFETIME_BOUND { return m_values; }
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGFEColorMatrixElement, SVGFilterPrimitiveStandardAttributes>;
 

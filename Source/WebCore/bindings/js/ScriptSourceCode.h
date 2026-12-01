@@ -82,7 +82,7 @@ public:
 
     const JSC::SourceCode& jsSourceCode() const LIFETIME_BOUND { return m_code; }
 
-    JSC::SourceProvider& provider() const { return m_provider.get(); }
+    JSC::SourceProvider& provider() const LIFETIME_BOUND { return m_provider.get(); }
     StringView source() const { return m_provider->source(); }
 
     // Read on every script evaluation, so these go to the provider directly: deriving from m_code
@@ -90,7 +90,7 @@ public:
     int startLine() const { return m_provider->startPosition().m_line.oneBasedInt(); }
     int startColumn() const { return m_provider->startPosition().m_column.oneBasedInt(); }
 
-    CachedScript* cachedScript() const { return m_cachedScript.get(); }
+    CachedScript* cachedScript() const LIFETIME_BOUND { return m_cachedScript.get(); }
 
     const URL& url() const { return m_provider->sourceOrigin().url(); }
     

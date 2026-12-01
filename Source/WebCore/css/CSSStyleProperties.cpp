@@ -532,8 +532,9 @@ RefPtr<DeprecatedCSSOMValue> PropertySetCSSStyleProperties::wrapForDeprecatedCSS
 
 StyleSheetContents* PropertySetCSSStyleProperties::contextStyleSheet() const
 {
-    RefPtr cssStyleSheet = parentStyleSheet();
-    return cssStyleSheet ? &cssStyleSheet->contents() : nullptr;
+    if (!parentStyleSheet())
+        return nullptr;
+    return &parentStyleSheet()->contents();
 }
 
 OptionalOrReference<CSSParserContext> PropertySetCSSStyleProperties::cssParserContext() const

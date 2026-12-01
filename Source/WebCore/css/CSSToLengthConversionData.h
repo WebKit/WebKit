@@ -58,7 +58,7 @@ public:
     const Style::ComputedStyle* rootStyle() const { return m_rootStyle.get(); }
     const Style::ComputedStyle* parentStyle() const { return m_parentStyle.get(); }
     const RenderView* renderView() const { return m_renderView.get(); }
-    const Element* elementForContainerUnitResolution() const { return m_elementForContainerUnitResolution.get(); }
+    const Element* elementForContainerUnitResolution() const LIFETIME_BOUND { return m_elementForContainerUnitResolution.get(); }
     CSSPropertyID property() const { return m_property; }
     Style::BuilderState* styleBuilderState() const { return m_styleBuilderState.get(); }
 

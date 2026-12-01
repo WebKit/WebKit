@@ -48,10 +48,10 @@ public:
     EventContext(Type, Node*, EventTarget* currentTarget, EventTarget* origin, int closedShadowDepth);
     EventContext(Type, Node&, Node* currentTarget, EventTarget* origin, int closedShadowDepth);
 
-    Node* node() const { return m_node.get(); }
-    EventTarget* currentTarget() const { return m_currentTarget.get(); }
+    Node* node() const LIFETIME_BOUND { return m_node.get(); }
+    EventTarget* currentTarget() const LIFETIME_BOUND { return m_currentTarget.get(); }
     bool isCurrentTargetInShadowTree() const { return m_currentTargetIsInShadowTree; }
-    EventTarget* target() const { return m_target.get(); }
+    EventTarget* target() const LIFETIME_BOUND { return m_target.get(); }
     int closedShadowDepth() const { return m_closedShadowDepth; }
 
     void handleLocalEvents(Event&, EventInvokePhase) const;

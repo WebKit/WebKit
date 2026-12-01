@@ -94,7 +94,7 @@ public:
     NODELETE WEBCORE_EXPORT void forbidExecution();
     NODELETE bool isExecutionForbidden() const;
 
-    JSC::VM& vm() { return *m_vm; }
+    JSC::VM& vm() LIFETIME_BOUND { return *m_vm; }
 
     void setException(JSC::Exception*);
 

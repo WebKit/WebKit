@@ -33,11 +33,11 @@ namespace WebCore {
 
 class NodeIteratorBase {
 public:
-    Node& root() { return m_root.get(); }
-    const Node& root() const { return m_root.get(); }
+    Node& root() LIFETIME_BOUND { return m_root.get(); }
+    const Node& root() const LIFETIME_BOUND { return m_root.get(); }
 
     unsigned whatToShow() const { return m_whatToShow; }
-    NodeFilter* filter() const { return m_filter.get(); }
+    NodeFilter* filter() const LIFETIME_BOUND { return m_filter.get(); }
 
 protected:
     NodeIteratorBase(Node&, unsigned whatToShow, RefPtr<NodeFilter>&&);

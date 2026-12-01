@@ -57,7 +57,7 @@ public:
         return adoptRef(*new FocusEvent(type, WTF::move(initializer)));
     }
 
-    EventTarget* relatedTarget() const final { return m_relatedTarget.get(); }
+    EventTarget* relatedTarget() const LIFETIME_BOUND final { return m_relatedTarget.get(); }
     String debugDescription() const final;
 
 private:
