@@ -4265,7 +4265,24 @@ std::optional<float> WebPage::scaleFromUIProcess(const VisibleContentRectUpdateI
         scaleFromUIProcess = currentScale;
     }
 
-    scaleFromUIProcess = std::min<float>(maximumPageScaleFactorForUIProcessScale(), std::max<float>(minimumPageScaleFactorForUIProcessScale(), scaleFromUIProcess));
+    double minimumScale = minimumPageScaleFactorForUIProcessScale();
+    double maximumScale = maximumPageScaleFactorForUIProcessScale();
+
+#if PLATFORM(MAC)
+    if (m_page->delegatesScaling()) {
+        // Every update from the UI process carries the scale it is currently showing, even when only scrolling.
+        // That scale may be outside the clamp range below, for example when a link preview shrinks the page to fit.
+        // Clamping an unchanged scale would undo it, so only clamp a scale that actually changes.
+        if (scaleFromUIProcess == currentScale)
+            return std::nullopt;
+
+        // The scale from the UI process includes the view scale, but the clamp range is in page scale.
+        minimumScale *= viewScaleFactor();
+        maximumScale *= viewScaleFactor();
+    }
+#endif
+
+    scaleFromUIProcess = std::min<float>(maximumScale, std::max<float>(minimumScale, scaleFromUIProcess));
     if (scalesAreEssentiallyEqual(currentScale, scaleFromUIProcess)) {
         // The epsilon filter is what we want mid-gesture, but not at the hand-off, where dropping the final
         // scale would leave the visual transform and the tile rasterization permanently disagreeing.
@@ -4280,7 +4297,7 @@ std::optional<float> WebPage::scaleFromUIProcess(const VisibleContentRectUpdateI
 
     // The UI process terminates us for an invalid scale, which the clamp above does not rule out.
     if (!isValidScaleFactor(scaleFromUIProcess)) [[unlikely]] {
-        WEBPAGE_RELEASE_LOG_ERROR(ViewState, "scaleFromUIProcess: ignoring out-of-range scale factor %f (clamp range [%f, %f])", scaleFromUIProcess, minimumPageScaleFactorForUIProcessScale(), maximumPageScaleFactorForUIProcessScale());
+        WEBPAGE_RELEASE_LOG_ERROR(ViewState, "scaleFromUIProcess: ignoring out-of-range scale factor %f (clamp range [%f, %f])", scaleFromUIProcess, minimumScale, maximumScale);
         return std::nullopt;
     }
 
