@@ -30,10 +30,6 @@
 
 namespace WebCore {
 
-namespace Layout {
-class FloatingContext;
-}
-
 class RenderBlockFlow;
 class RenderBox;
 
@@ -67,10 +63,6 @@ public:
     bool hasRightObjects() const;
     Layout::PlacedFloats& placedFloats() LIFETIME_BOUND;
     const Layout::PlacedFloats& placedFloats() const LIFETIME_BOUND;
-    // Built on placedFloats(), so that FloatingContext::constraints() continues from its last position during the child layout.
-    const Layout::FloatingContext& floatingContext() LIFETIME_BOUND;
-    // The FloatingContext takes the block's width, which may change with the next layout.
-    void clearFloatingContext();
 
     OffsetForPositioningFloat offsetForPositioningFloat(FloatingObjectType, LayoutUnit fixedOffset, LayoutUnit logicalTop);
 
@@ -78,10 +70,8 @@ public:
 
 private:
     const RenderBlockFlow& renderer() const { ASSERT(m_renderer); return *m_renderer; }
-    void addPlacedFloatItem(Layout::PlacedFloats::Item&&);
 
     const std::unique_ptr<Layout::PlacedFloats> m_placedFloats;
-    std::unique_ptr<Layout::FloatingContext> m_floatingContext;
     bool m_horizontalWritingMode { false };
     SingleThreadWeakPtr<const RenderBlockFlow> m_renderer;
 };

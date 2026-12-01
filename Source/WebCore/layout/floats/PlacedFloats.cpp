@@ -131,15 +131,18 @@ void PlacedFloats::add(Item newFloatItem)
     if (innerMostIndex == notFound || !isFurtherInward(m_list[innerMostIndex]))
         return m_list.append(newFloatItem);
 
-    m_list.insert(m_list.findIf([&](auto& floatItem) {
+    auto index = m_list.findIf([&](auto& floatItem) {
         return isOnSameSideAndSharesBlockAxisPosition(floatItem) && isFurtherInward(floatItem);
-    }), newFloatItem);
+    });
+    m_list.insert(index, newFloatItem);
+    invalidateLastConstraintsPositionFrom(index);
 }
 
 void PlacedFloats::moveOnBlockAxis(size_t index, LayoutUnit offset)
 {
     auto& floatItem = m_list[index];
     floatItem.moveOnBlockAxis(offset);
+    invalidateLastConstraintsPositionFrom(index);
     if (offset < 0) {
         computeLowestPositionsOnBlockAxis();
         computeLowestTopPositionOnBlockAxis();
@@ -168,9 +171,11 @@ bool PlacedFloats::remove(const Box& floatBox)
 {
     if (!m_floatRenderers.remove(protect(floatRenderer(floatBox))))
         return false;
-    m_list.removeFirstMatching([&floatBox](auto& placedFloatItem) {
+    auto index = m_list.findIf([&floatBox](auto& placedFloatItem) {
         return &placedFloatItem.layoutBox() == &floatBox;
     });
+    m_list.removeAt(index);
+    invalidateLastConstraintsPositionFrom(index);
     computeLowestPositionsOnBlockAxis();
     computeLowestTopPositionOnBlockAxis();
     return true;
@@ -188,6 +193,26 @@ void PlacedFloats::clear()
     m_lowestStartPositionOnBlockAxis = { };
     m_lowestEndPositionOnBlockAxis = { };
     m_lowestTopPositionOnBlockAxis = { };
+    m_lastConstraintsPosition = { };
+}
+
+size_t PlacedFloats::firstFloatToCheckFromLastConstraintsPosition(AxisPosition<ParentFormattingContextRoot> blockAxisPosition) const
+{
+    // Floats that end above the last position end above a lower one too.
+    auto firstFloatToCheck = m_lastConstraintsPosition && m_lastConstraintsPosition->blockAxisPosition <= blockAxisPosition ? m_lastConstraintsPosition->firstFloatToCheck : 0;
+    while (firstFloatToCheck < m_list.size() && m_list[firstFloatToCheck].marginBoxBottom() < blockAxisPosition)
+        ++firstFloatToCheck;
+    ASSERT(std::ranges::none_of(m_list.span().first(firstFloatToCheck), [&](auto& floatItem) {
+        return floatItem.marginBoxBottom() >= blockAxisPosition;
+    }));
+    m_lastConstraintsPosition = LastConstraintsPosition { blockAxisPosition, firstFloatToCheck };
+    return firstFloatToCheck;
+}
+
+void PlacedFloats::invalidateLastConstraintsPositionFrom(size_t floatIndex)
+{
+    if (m_lastConstraintsPosition)
+        m_lastConstraintsPosition->firstFloatToCheck = std::min(m_lastConstraintsPosition->firstFloatToCheck, floatIndex);
 }
 
 void PlacedFloats::computeLowestTopPositionOnBlockAxis()

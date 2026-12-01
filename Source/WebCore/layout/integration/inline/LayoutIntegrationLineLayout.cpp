@@ -867,8 +867,6 @@ void LineLayout::updateRenderTreePositions(const Layout::BlockFormattingState& p
             continue;
         }
     }
-    if (hasFloats)
-        blockFlow->inlineLayoutDidPlaceFloats();
     if (m_inlineContent)
         m_inlineContent->setHasFloats(hasFloats);
 }

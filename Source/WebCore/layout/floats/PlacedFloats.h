@@ -105,6 +105,9 @@ public:
     bool hasStartPositioned() const;
     bool hasEndPositioned() const;
 
+    // Continues from m_lastConstraintsPosition (or starts over when blockAxisPosition is above it), then makes blockAxisPosition the last one.
+    size_t firstFloatToCheckFromLastConstraintsPosition(AxisPosition<ParentFormattingContextRoot> blockAxisPosition) const;
+
     NODELETE std::optional<AxisPosition<ParentFormattingContextRoot>> highestPositionOnBlockAxis() const;
     NODELETE std::optional<AxisPosition<ParentFormattingContextRoot>> lowestPositionOnBlockAxis(Clear = Clear::Both) const;
     // A new float cannot start above it. It is not necessarily the top of the last item in the list (see add()).
@@ -115,6 +118,8 @@ public:
 private:
     void computeLowestPositionsOnBlockAxis();
     void computeLowestTopPositionOnBlockAxis();
+    // A float was inserted, removed or moved at floatIndex, so the floats from there on may no longer end above the last constraints position.
+    void invalidateLastConstraintsPositionFrom(size_t floatIndex);
 
     CheckedRef<const ElementBox> m_blockFormattingContextRoot;
     List m_list;
@@ -124,6 +129,13 @@ private:
     std::optional<AxisPosition<ParentFormattingContextRoot>> m_lowestStartPositionOnBlockAxis;
     std::optional<AxisPosition<ParentFormattingContextRoot>> m_lowestEndPositionOnBlockAxis;
     std::optional<AxisPosition<ParentFormattingContextRoot>> m_lowestTopPositionOnBlockAxis;
+    // FloatingContext::constraints() is mostly asked about non-decreasing positions (line after line), so each call continues from the last one.
+    struct LastConstraintsPosition {
+        AxisPosition<ParentFormattingContextRoot> blockAxisPosition;
+        // m_list[0, firstFloatToCheck) all end above blockAxisPosition, so they can't constrain a line at or below it.
+        size_t firstFloatToCheck { 0 };
+    };
+    mutable std::optional<LastConstraintsPosition> m_lastConstraintsPosition;
     WritingMode m_writingMode;
 };
 

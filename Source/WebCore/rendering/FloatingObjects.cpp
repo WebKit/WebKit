@@ -24,8 +24,6 @@
 #include "config.h"
 #include "FloatingObjects.h"
 
-#include "FloatingContext.h"
-
 #include "PlacedFloats.h"
 #include "RenderBlockFlowInlines.h"
 #include "RenderBlockInlines.h"
@@ -98,7 +96,6 @@ FloatingObjects::~FloatingObjects() = default;
 
 void FloatingObjects::clear()
 {
-    m_floatingContext = nullptr;
     m_placedFloats->clear();
 }
 
@@ -125,29 +122,19 @@ bool FloatingObjects::hasRightObjects() const
     return renderer().writingMode().isLogicalLeftInlineStart() ? m_placedFloats->hasEndPositioned() : m_placedFloats->hasStartPositioned();
 }
 
-void FloatingObjects::addPlacedFloatItem(Layout::PlacedFloats::Item&& floatItem)
-{
-    CheckedRef<const Layout::Box> floatBox = floatItem.layoutBox();
-    m_placedFloats->add(WTF::move(floatItem));
-    // FloatingContext::constraints() skips the floats it found ending above its last position, and a float inserted among them would be skipped too.
-    if (m_floatingContext && &m_placedFloats->list().last().layoutBox() != floatBox.ptr())
-        m_floatingContext = nullptr;
-}
-
 void FloatingObjects::add(RenderBox& floatBox, const LayoutRect& marginBoxLogicalRect, LayoutUnit marginOnLogicalLeft, LayoutUnit marginBefore)
 {
-    addPlacedFloatItem(placedFloatItem(renderer(), floatBox, marginBoxLogicalRect, marginOnLogicalLeft, marginBefore));
+    m_placedFloats->add(placedFloatItem(renderer(), floatBox, marginBoxLogicalRect, marginOnLogicalLeft, marginBefore));
 }
 
 void FloatingObjects::addCopy(const RenderBlockFlow& fromBlock, const Layout::PlacedFloats::Item& floatItem, LayoutSize offset)
 {
-    addPlacedFloatItem(copiedFloatItem(renderer(), fromBlock, floatItem, offset));
+    m_placedFloats->add(copiedFloatItem(renderer(), fromBlock, floatItem, offset));
 }
 
 void FloatingObjects::remove(const RenderBox& floatBox)
 {
-    if (m_placedFloats->remove(floatBox.layoutBox()))
-        m_floatingContext = nullptr;
+    m_placedFloats->remove(floatBox.layoutBox());
 }
 
 Layout::PlacedFloats& FloatingObjects::placedFloats()
@@ -158,18 +145,6 @@ Layout::PlacedFloats& FloatingObjects::placedFloats()
 const Layout::PlacedFloats& FloatingObjects::placedFloats() const
 {
     return *m_placedFloats;
-}
-
-const Layout::FloatingContext& FloatingObjects::floatingContext()
-{
-    if (!m_floatingContext)
-        m_floatingContext = makeUnique<Layout::FloatingContext>(renderer().layoutBox(), placedFloats(), Layout::Point<Layout::ParentFormattingContextRoot> { }, renderer().logicalWidth());
-    return *m_floatingContext;
-}
-
-void FloatingObjects::clearFloatingContext()
-{
-    m_floatingContext = nullptr;
 }
 
 OffsetForPositioningFloat FloatingObjects::offsetForPositioningFloat(FloatingObjectType type, LayoutUnit fixedOffset, LayoutUnit logicalTop)
@@ -215,7 +190,6 @@ void FloatingObjects::shiftFloatsBy(LayoutUnit blockShift)
         if (floatBox->containingBlock() == &renderer())
             floatBox->move(shiftX, shiftY);
     }
-    m_floatingContext = nullptr;
 }
 
 } // namespace WebCore

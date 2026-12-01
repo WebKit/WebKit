@@ -308,8 +308,6 @@ public:
 
     FloatingObjects* floatingObjects() LIFETIME_BOUND { return m_floatingObjects.get(); }
 
-    // Inline layout may have put floats anywhere in placedFloats() (see PlacedFloats::add()), where FloatingContext::constraints() may skip them.
-    void inlineLayoutDidPlaceFloats();
     Layout::PlacedFloats& placedFloats();
 
     void setChildrenInline(bool) final;
