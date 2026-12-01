@@ -67,6 +67,9 @@ private:
     void addChangeListener(WebCore::PermissionName, const WebCore::RegistrableDomain& topFrameDomain, const WebCore::RegistrableDomain& subFrameDomain) final;
     void removeChangeListener(WebCore::PermissionName, const WebCore::RegistrableDomain& topFrameDomain, const WebCore::RegistrableDomain& subFrameDomain) final;
 
+    // Gives the observers that belong to the given page their new state, without a query to the UI process.
+    void setPermissionStateForPage(WebCore::PermissionName, const WebCore::SecurityOriginData& topOrigin, WebPageProxyIdentifier, WebCore::PermissionState);
+
     template<typename ObserverFilter>
     void notifyObserversIfNeeded(WebCore::PermissionName, NOESCAPE const ObserverFilter&);
 

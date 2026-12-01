@@ -36,6 +36,7 @@
                 { "name": "descriptor", "$ref": "BidiPermissions.PermissionDescriptor", "description": "Extensible object describing a permission and any associated metadata." },
                 { "name": "origin", "type": "string", "description": "The origin from which the permission is being requested." },
                 { "name": "state", "$ref": "BidiPermissions.PermissionState", "description": "The state of the permission." },
+                { "name": "embeddedOrigin", "type": "string", "optional": true, "description": "The origin of the embedded document the permission is set for. Defaults to origin." },
                 { "name": "userContext", "$ref": "BidiBrowser.UserContext", "optional": true }
             ],
             "async": true
