@@ -65,6 +65,14 @@ enum class FirstCharacterFilterPosition : uint8_t;
 
 namespace DFG {
 
+struct RegExpTestFilter {
+    const WTF::BitSet<256>* bitmap;
+    FirstCharacterFilterPosition position;
+    std::optional<unsigned> constantMinimumSize;
+
+    bool checksMinimumSize() const { return !bitmap && (!constantMinimumSize || *constantMinimumSize); }
+};
+
 class BackwardsCFG;
 class BackwardsDominators;
 class CFG;
@@ -1232,6 +1240,7 @@ public:
     const WTF::BitSet<256>* tryGetConstantRegExpFirstCharacterBitmap(Node*, FirstCharacterFilterPosition);
     const WTF::BitSet<256>* regExpFirstCharacterBitmap(RegExp*, FirstCharacterFilterPosition);
     std::optional<unsigned> tryGetConstantRegExpTestMinimumSize(Node*);
+    RegExpTestFilter regExpTestFilter(Node* regExpObject);
 
     // Returns false if the key is already invalid or unwatchable. If this is a Presence condition,
     // this also makes it cheap to query if the condition holds. Also makes sure that the GC knows
