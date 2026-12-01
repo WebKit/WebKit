@@ -277,10 +277,16 @@ LINUX_SDK = [
     re.compile(rb'^\.wkdev-sdk-version$'),
 ]
 
-# API test queues are triggered by builds, which also run for LayoutTests changes, but run-api-tests,
-# run-gtk-tests and run-wpe-tests never read LayoutTests/. Each also ignores the other port's expectations.
+# API test queues are triggered by builds, which also run for changes to other test suites, but run-api-tests,
+# run-gtk-tests and run-wpe-tests never read them. Each also ignores the other port's expectations.
 NO_API_TEST_INPUTS = NO_BUILD_INPUTS + [
-    re.compile(rb'^LayoutTests/', re.IGNORECASE),
+    # TestWebKitAPI/Resources/eme-clearkey-mse-video.html loads the scripts and media from these three directories.
+    re.compile(rb'^LayoutTests/(?!media/(content/encrypted/|encrypted-media/|media-source/))', re.IGNORECASE),
+    # Other test suites and the harnesses that only run them.
+    re.compile(rb'^(JSTests|WebDriverTests|PerformanceTests)/', re.IGNORECASE),
+    re.compile(rb'^Tools/(WebKitTestRunner|minidriver)/', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/(run-webkit-tests|run-javascriptcore-tests|run-webdriver-tests)$', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/webkitpy/(webdriver_tests|benchmark_runner)/', re.IGNORECASE),
 ]
 
 API_TESTS = Relevance(exclude=NO_API_TEST_INPUTS + GLIB_API_TEST_EXPECTATIONS)

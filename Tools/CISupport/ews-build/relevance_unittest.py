@@ -513,6 +513,14 @@ class TestAPITestsRelevance(RelevanceTestCase):
             ('+++ LayoutTests/fast/dom/foo.html', '+++ LayoutTests/fast/dom/foo-expected.txt'),
             ('+++ LayoutTests/platform/mac/TestExpectations',),
             ('+++ LayoutTests/imported/w3c/web-platform-tests/dom/foo.html', '+++ docs/bar.md'),
+            ('+++ LayoutTests/media/video-play.html', '+++ LayoutTests/media/content/test.mp4'),
+            ('+++ JSTests/stress/foo.js', '+++ JSTests/test262/test/foo.js'),
+            ('+++ WebDriverTests/TestExpectations.json', '+++ ManualTests/foo.html'),
+            ('+++ PerformanceTests/Speedometer/index.html',),
+            ('+++ Tools/WebKitTestRunner/TestController.cpp', '+++ Tools/minidriver/minidriver.xcodeproj/project.pbxproj'),
+            ('+++ Tools/Scripts/run-webkit-tests', '+++ Tools/Scripts/run-javascriptcore-tests', '+++ Tools/Scripts/run-webdriver-tests'),
+            ('+++ Tools/Scripts/webkitpy/webdriver_tests/webdriver_test_runner.py', '+++ Tools/Scripts/webkitpy/benchmark_runner/benchmark_runner.py'),
+            ('+++ LayoutTests/fast/dom/foo.html', '+++ JSTests/stress/foo.js', '+++ Tools/WebKitTestRunner/TestController.cpp', '+++ docs/bar.md'),
             ('+++ docs/porting-webkit.md',),
             ('+++ metadata/contributors.json',),
         ]:
@@ -523,15 +531,44 @@ class TestAPITestsRelevance(RelevanceTestCase):
             ('+++ Source/WebCore/dom/Node.cpp',),
             ('+++ LayoutTests/fast/dom/foo.html', '+++ Source/WebCore/dom/Node.cpp'),
             ('+++ LayoutTests/fast/dom/foo.html', '+++ Tools/TestWebKitAPI/Tests/WebKit/Foo.mm'),
+            ('+++ JSTests/stress/foo.js', '+++ Source/JavaScriptCore/runtime/JSObject.cpp'),
+            ('+++ Tools/TestWebKitAPI/Resources/eme-clearkey-mse-video.html',),
+            ('+++ Tools/TestRunnerShared/TestFeatures.cpp',),
+            ('+++ TestExpectations/apitests',),
+            ('+++ TestExpectations/platform/mac/apitests',),
+            ('+++ Tools/glib/api_test_runner.py',),
+            ('+++ Tools/Scripts/run-api-tests',),
+            ('+++ Tools/Scripts/run-gtk-tests',),
+            ('+++ Tools/Scripts/run-wpe-tests',),
             ('+++ Tools/Scripts/webkitpy/api_tests/runner.py',),
-            ('+++ JSTests/stress/foo.js',),
+            ('+++ Tools/Scripts/webkitpy/port/base.py',),
+            ('+++ Tools/DumpRenderTree/mac/LayoutTestHelper.m',),
+            ('+++ Tools/DumpRenderTree/Bindings/CodeGeneratorDumpRenderTree.pm',),
             ('+++ SomeNewTopLevelDir/LayoutTests/foo.html',),
+            ('+++ SomeNewTopLevelDir/JSTests/foo.js',),
         ]:
             self.assertRelevant(*files)
+
+    def test_layout_tests_loaded_by_api_tests_run_api_tests(self):
+        # TestWebKitAPI/Resources/eme-clearkey-mse-video.html loads these.
+        for file_name in [
+            'LayoutTests/media/media-source/media-source-loader-simple.js',
+            'LayoutTests/media/encrypted-media/clearKey/encrypted-media-clearKey-handler.js',
+            'LayoutTests/media/content/encrypted/segments/VideoClearKeyCenc-seg-0.mp4',
+            'LayoutTests/media/content/encrypted/segments/AudioClearKeyCenc-seg-3.mp4',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+            self.assertRelevant('+++ LayoutTests/fast/dom/foo.html', f'+++ {file_name}')
+
+    def test_webkitpy_used_by_api_test_runners_runs_api_tests(self):
+        # run-api-tests and the port classes import from webkitpy/layout_tests.
+        self.assertRelevant('+++ Tools/Scripts/webkitpy/layout_tests/views/metered_stream.py')
+        self.assertRelevant('+++ Tools/Scripts/webkitpy/layout_tests/models/test_expectations.py')
 
     def test_removed_or_renamed_files_run_api_tests(self):
         self.assertRelevant('--- LayoutTests/fast/dom/old.html')
         self.assertRelevant('+++ LayoutTests/fast/dom/new.html', '--- LayoutTests/fast/dom/moved.html')
+        self.assertRelevant('--- JSTests/stress/old.js')
 
 
 class TestJSCRelevance(RelevanceTestCase):
