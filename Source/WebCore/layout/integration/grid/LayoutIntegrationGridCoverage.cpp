@@ -69,7 +69,6 @@ enum class GridAvoidanceReason : uint8_t {
     GridHasUnsupportedMaxHeight,
     GridItemHasUnsupportedMaxWidth,
     GridItemHasUnsupportedMaxHeight,
-    GridItemHasUnsupportedMargin,
     GridItemHasUnsupportedWritingMode,
     GridItemHasRTLDirection,
     GridItemHasAspectRatio,
@@ -409,14 +408,6 @@ static EnumSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid& 
         if ((!maxHeight.isFixed() || maxHeight.isStretchFunction()) && !maxHeight.isNone())
             ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridItemHasUnsupportedMaxHeight, reasons, reasonCollectionMode);
 
-        auto gridItemHasUnsupportedMargins = [&] {
-            return gridItemStyle->marginBox().anyOf([](const Style::MarginEdge& marginEdge) {
-                return !marginEdge.isFixed() && !marginEdge.isKnownZero() && !marginEdge.isAuto();
-            });
-        };
-        if (gridItemHasUnsupportedMargins())
-            ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridItemHasUnsupportedMargin, reasons, reasonCollectionMode);
-
         auto& columnStart = gridItemStyle->gridItemColumnStart();
         auto columnPositioningAvoidanceReason = WTF::switchOn(columnStart,
             [&](const CSS::Keyword::Auto&) -> std::optional<GridAvoidanceReason> {
@@ -632,9 +623,6 @@ static void printReason(GridAvoidanceReason reason, TextStream& stream)
         break;
     case GridAvoidanceReason::GridItemHasUnsupportedMaxHeight:
         stream << "grid item has unsupported max-height";
-        break;
-    case GridAvoidanceReason::GridItemHasUnsupportedMargin:
-        stream << "grid item has unsupported margin";
         break;
     case GridAvoidanceReason::GridItemHasUnsupportedWritingMode:
         stream << "grid item has unsupported writing mode";
