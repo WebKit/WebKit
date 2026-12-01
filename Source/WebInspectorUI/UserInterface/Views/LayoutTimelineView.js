@@ -281,9 +281,6 @@ WI.LayoutTimelineView = class LayoutTimelineView extends WI.TimelineView
 
         this._showingHighlightForRecord = record;
 
-        // FIXME: <https://webkit.org/b/331841> Under Site Isolation, neither highlight below is drawn for a frame that
-        // is not its process's local root (e.g. a same-origin iframe).
-
         // A destroyed node can't be highlighted, so fall back to the record's quad.
         if (record.domNodeOrInfo instanceof WI.DOMNode && !record.domNodeOrInfo.destroyed) {
             record.domNodeOrInfo.highlight();
@@ -294,6 +291,8 @@ WI.LayoutTimelineView = class LayoutTimelineView extends WI.TimelineView
         const contentColor = {r: 111, g: 168, b: 220, a: 0.66};
         const outlineColor = {r: 255, g: 229, b: 153, a: 0.66};
 
+        // FIXME: <https://webkit.org/b/331841> Under Site Isolation, a frame that is not its process's local root
+        // draws its highlight on the local root's surface, but this quad is in the frame's own coordinates.
         var quad = record.quad;
         let target = record.target || WI.assumingMainTarget();
         // The record's frame target is gone if its frame navigated or was removed after recording.
