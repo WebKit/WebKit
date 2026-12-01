@@ -58,6 +58,7 @@
 #include <WebCore/UserAgent.h>
 #include <WebCore/VisiblePosition.h>
 #include <WebCore/VisibleUnits.h>
+#include <wtf/Scope.h>
 #include <wtf/text/MakeString.h>
 
 #if ENABLE(2022_GLIB_API)
@@ -151,10 +152,20 @@ static RefPtr<LocalFrame> targetFrameForEditing(WebPage& page)
     return targetFrame;
 }
 
-void WebPage::cancelComposition(const String& compositionString)
+void WebPage::cancelComposition(const String& compositionString, InputMethodEditIdentifier inputMethodEditID)
 {
     if (RefPtr targetFrame = targetFrameForEditing(*this))
         protect(targetFrame->editor())->confirmComposition(compositionString);
+    inputMethodEditWasApplied(inputMethodEditID);
+}
+
+// The UI process learns which input method edits an EditorState includes from its inputMethodEditID, so send one after
+// every edit, also when the edit changed nothing (a commit into a full field, for example).
+void WebPage::inputMethodEditWasApplied(InputMethodEditIdentifier inputMethodEditID)
+{
+    ASSERT(inputMethodEditID > m_lastAppliedInputMethodEditID);
+    m_lastAppliedInputMethodEditID = inputMethodEditID;
+    scheduleFullEditorStateUpdate();
 }
 
 enum class SurrogatePairDirection : bool { Backward, Forward };
@@ -171,8 +182,13 @@ static BoundaryPoint moveOutOfSurrogatePair(const BoundaryPoint& point, Surrogat
     return { point.container.copyRef(), direction == SurrogatePairDirection::Backward ? point.offset - 1 : point.offset + 1 };
 }
 
-void WebPage::deleteSurrounding(int64_t offset, unsigned characterCount)
+void WebPage::deleteSurrounding(int64_t offset, unsigned characterCount, InputMethodEditIdentifier inputMethodEditID)
 {
+    // Reported however the deletion ends, including when it deletes nothing.
+    auto reportEdit = makeScopeExit([this, inputMethodEditID] {
+        inputMethodEditWasApplied(inputMethodEditID);
+    });
+
     RefPtr targetFrame = targetFrameForEditing(*this);
     if (!targetFrame)
         return;
@@ -247,6 +263,8 @@ static BoundaryPoint surroundingTextEnd(const BoundaryPoint& position, const Bou
 
 void WebPage::getPlatformEditorState(LocalFrame& frame, EditorState& result) const
 {
+    result.inputMethodEditID = m_lastAppliedInputMethodEditID;
+
     if (!result.hasPostLayoutAndVisualData() || !frame.view() || frame.view()->needsLayout())
         return;
 

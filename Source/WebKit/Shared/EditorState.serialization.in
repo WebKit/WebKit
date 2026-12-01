@@ -55,6 +55,9 @@ struct WebKit::EditorState {
     bool triggeredBySelectionGeometryChange;
     bool isInPlugin;
     uint64_t selectionChangeIdentifier;
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    WebKit::InputMethodEditIdentifier inputMethodEditID;
+#endif
 #if PLATFORM(MAC)
     bool canEnableAutomaticSpellingCorrection;
     bool inputMethodUsesCorrectKeyEventOrder;

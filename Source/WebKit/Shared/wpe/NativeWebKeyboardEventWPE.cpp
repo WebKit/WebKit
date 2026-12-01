@@ -52,6 +52,7 @@ Ref<NativeWebKeyboardEvent> NativeWebKeyboardEvent::create(const String& text, s
             .handledByInputMethod = true,
             .preeditUnderlines = WTF::move(preeditUnderlines),
             .preeditSelectionRange = WTF::move(preeditSelectionRange),
+            .inputMethodEditID = std::nullopt,
             .isAutoRepeat = false,
             .isKeypad = false,
         }
