@@ -18903,7 +18903,7 @@ IGNORE_CLANG_WARNINGS_END
     {
         auto& loweredNodeValue = m_tupleValues.at(m_node->tupleIndex());
         if (!isValid(loweredNodeValue))
-            DFG_CRASH(m_graph, m_node, makeString("Tuple value not defined for slot "_s, m_node->tupleIndex()).utf8(), m_node->op(), m_node->tupleIndex(), m_graph.m_tupleData.at(m_node->tupleIndex()).resultFlags);
+            DFG_CRASH(m_graph, m_node, "Tuple value not defined for slot"_s, m_node->op(), m_node->tupleIndex(), m_graph.m_tupleData.at(m_node->tupleIndex()).resultFlags);
         LValue result = loweredNodeValue.value();
 
         switch (m_graph.m_tupleData.at(m_node->tupleIndex()).resultFlags) {
