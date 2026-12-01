@@ -27,10 +27,11 @@
 #include "GridLayout.h"
 
 #include "GridAreaLines.h"
+#include "GridAreaSizes.h"
 #include "GridItemRect.h"
+#include "GridItemSizer.h"
 #include "GridLayoutState.h"
 #include "GridLayoutUtils.h"
-#include "LayoutBoxGeometry.h"
 #include "LayoutElementBox.h"
 #include "PlacedGridItem.h"
 #include "StyleComputedStyle+GettersInlines.h"
@@ -40,16 +41,6 @@
 #include <wtf/Vector.h>
 
 namespace WebCore::Layout {
-
-struct UsedGridItemSizes {
-    LayoutUnit inlineAxisSize;
-    LayoutUnit blockAxisSize;
-};
-
-struct GridAreaSizes {
-    Vector<LayoutUnit> inlineSizes;
-    Vector<LayoutUnit> blockSizes;
-};
 
 GridLayout::GridLayout(const GridFormattingContext& gridFormattingContext)
     : m_gridFormattingContext(gridFormattingContext)
@@ -163,10 +154,9 @@ GridItemRects GridLayout::layout(const PlacedGridItems& placedGridItems, const T
 {
     auto& formattingContext = this->formattingContext();
 
-    CheckedRef formattingContextRootStyle = formattingContext.root().style();
     auto gridAreaSizes = computeGridAreaSizes(placedGridItems, gridLayoutState.usedColumnGap, gridLayoutState.usedRowGap, usedTrackSizes);
 
-    auto [ usedInlineSizes, usedBlockSizes ] = layoutGridItems(placedGridItems, gridAreaSizes, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
+    auto [ usedInlineSizes, usedBlockSizes ] = GridItemSizer { formattingContext }.sizeGridItems(placedGridItems, gridAreaSizes, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
 
     // https://drafts.csswg.org/css-grid-1/#alignment
     // After a grid container’s grid tracks have been sized, and the dimensions of all grid items
@@ -217,7 +207,7 @@ BorderBoxPositions GridLayout::performSelfAlignment(const PlacedGridItems& place
         // Sizes as either stretch (typical non-replaced elements) or start (typical replaced elements);
         // see Grid Item Sizing in [CSS-GRID-1]. The resulting box is then start-aligned.
         //
-        // Stretching should be handled by GridLayout::layoutGridItems.
+        // Stretching should be handled by GridItemSizer::sizeGridItems.
         auto& alignment = alignmentAxis == LogicalBoxAxis::Inline ? gridItem.inlineAxisAlignment() : gridItem.blockAxisAlignment();
         auto marginBoxPosition = [&] {
             if (auto baselineAlignedMarginBoxPosition = baselineAlignedMarginBoxPositions[gridItemIndex])
@@ -244,53 +234,6 @@ Vector<UsedMargins> GridLayout::computeMarginsForAlignment(const PlacedGridItems
         auto& axisSizes = alignmentAxis == LogicalBoxAxis::Inline ? placedGridItem.inlineAxisSizes() : placedGridItem.blockAxisSizes();
         return GridLayoutUtils::usedMarginsForAlignment(placedGridItem, axisSizes, borderBoxSizes[gridItemIndex], alignmentAxisGridAreaSizes[gridItemIndex], gridAreaSizes.inlineSizes[gridItemIndex]);
     });
-}
-
-// https://drafts.csswg.org/css-grid-1/#grid-item-sizing
-std::pair<UsedInlineSizes, UsedBlockSizes> GridLayout::layoutGridItems(const PlacedGridItems& placedGridItems, const GridAreaSizes& gridAreaSizes,
-    const TrackSizingFunctionsList& columnTrackSizingFunctions, const TrackSizingFunctionsList& rowTrackSizingFunctions) const
-{
-    auto gridItemsCount = placedGridItems.size();
-    UsedInlineSizes usedInlineSizes(ReserveCapacityTag { }, gridItemsCount);
-    UsedBlockSizes usedBlockSizes(ReserveCapacityTag { }, gridItemsCount);
-
-    auto& formattingContext = this->formattingContext();
-    auto& integrationUtils = formattingContext.integrationUtils();
-    for (auto [gridItemIndex, gridItem] : WTF::indexedRange(placedGridItems)) {
-        auto& gridAreaInlineSize = gridAreaSizes.inlineSizes[gridItemIndex];
-        auto& gridAreaBlockSize = gridAreaSizes.blockSizes[gridItemIndex];
-
-        auto [inlineBorderAndPadding, blockBorderAndPadding] = integrationUtils.borderAndPaddingForGridItem(gridItem.layoutBox(), gridAreaInlineSize);
-
-        // A preferred aspect ratio makes the size in one axis depend on the size in the other.
-        if (GridLayoutUtils::sizeDependsOnAspectRatio(gridItem)) {
-            auto [inlineUsedSize, blockUsedSize] = GridLayoutUtils::usedSizesForAspectRatioItem(gridItem, columnTrackSizingFunctions, rowTrackSizingFunctions, inlineBorderAndPadding, blockBorderAndPadding,
-                gridAreaInlineSize, gridAreaBlockSize, formattingContext);
-            usedInlineSizes.append(inlineUsedSize);
-            usedBlockSizes.append(blockUsedSize);
-            integrationUtils.layoutGridItem(gridItem.layoutBox(), inlineUsedSize, blockUsedSize, gridAreaInlineSize, gridAreaBlockSize);
-            continue;
-        }
-
-        auto inlineUsedSize = GridLayoutUtils::inlineUsedSize(gridItem, columnTrackSizingFunctions, inlineBorderAndPadding, gridAreaInlineSize, integrationUtils, gridAreaBlockSize);
-        usedInlineSizes.append(inlineUsedSize);
-
-        // When the grid item has a fit-content block height RenderGrid just calls layout on it, so
-        // we do the same to match behavior instead of running layout to compute the min-content and
-        // max-content sizes as well which is what blockUsedSize does.
-        bool hasFitContentBlockSize = GridLayoutUtils::hasFitContentBlockSize(gridItem);
-        if (!hasFitContentBlockSize) {
-            auto usedBlockSize = GridLayoutUtils::blockUsedSize(gridItem, rowTrackSizingFunctions, blockBorderAndPadding, gridAreaBlockSize, formattingContext, gridAreaInlineSize);
-            integrationUtils.layoutGridItem(gridItem.layoutBox(), inlineUsedSize, usedBlockSize, gridAreaInlineSize, gridAreaBlockSize);
-            usedBlockSizes.append(usedBlockSize);
-        } else {
-            integrationUtils.layoutGridItem(gridItem.layoutBox(), inlineUsedSize, { }, gridAreaInlineSize, gridAreaBlockSize);
-            // The item's padding in its box geometry is resolved against the grid container rather than
-            // the grid area, so only take the content box size from it.
-            usedBlockSizes.append(formattingContext.geometryForGridItem(gridItem.layoutBox()).contentBoxHeight() + blockBorderAndPadding);
-        }
-    }
-    return { WTF::move(usedInlineSizes), WTF::move(usedBlockSizes) };
 }
 
 } // namespace WebCore::Layout

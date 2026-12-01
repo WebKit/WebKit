@@ -70,9 +70,9 @@ static bool isContentfulOrHasDecoration(const InlineItem& inlineItem, const Inli
     }
 
     if (inlineItem.isInlineBoxStart())
-        return !!formattingContext.geometryForBox(inlineItem.layoutBox()).marginBorderAndPaddingStart();
+        return !!formattingContext.geometryForBox(protect(inlineItem.layoutBox())).marginBorderAndPaddingStart();
     if (inlineItem.isInlineBoxEnd())
-        return !!formattingContext.geometryForBox(inlineItem.layoutBox()).marginBorderAndPaddingEnd();
+        return !!formattingContext.geometryForBox(protect(inlineItem.layoutBox())).marginBorderAndPaddingEnd();
     return inlineItem.isAtomicInlineBox() || inlineItem.isLineBreak();
 }
 
@@ -859,7 +859,7 @@ Vector<std::pair<size_t, size_t>> LineBuilder::collectShapeRanges(const LineCand
         case InlineItem::Type::InlineBoxStart: {
             [[fallthrough]];
         case InlineItem::Type::InlineBoxEnd:
-            auto& boxGeometry = formattingContext().geometryForBox(inlineItem.layoutBox());
+            auto& boxGeometry = formattingContext().geometryForBox(protect(inlineItem.layoutBox()));
             CheckedRef style = isFirstFormattedLineCandidate ? inlineItem.firstLineStyle() : inlineItem.style();
             auto hasDecoration = [&] {
                 // Note that this depends on the content being RTL (inline-box-end vs. start decoration matching visual order -visual matching).
@@ -1287,7 +1287,7 @@ LineBuilder::RectAndFloatConstraints LineBuilder::adjustedLineRectWithCandidateI
             CheckedRef styleToUse = isFirstFormattedLineCandidate() ? inlineItem.firstLineStyle() : inlineItem.style();
             candidateContentHeight = std::max<InlineLayoutUnit>(candidateContentHeight, styleToUse->usedLineHeight());
         } else if (inlineItem.isAtomicInlineBox() && lineBoxContain.contains(Style::WebkitLineBoxContainValue::Replaced))
-            candidateContentHeight = std::max(candidateContentHeight, InlineLayoutUnit { formattingContext().geometryForBox(inlineItem.layoutBox()).marginBoxHeight() });
+            candidateContentHeight = std::max(candidateContentHeight, InlineLayoutUnit { formattingContext().geometryForBox(protect(inlineItem.layoutBox())).marginBoxHeight() });
     }
     if (candidateContentHeight <= m_lineLogicalRect.height())
         return { m_lineLogicalRect };
@@ -1589,7 +1589,7 @@ InlineLayoutUnit LineBuilder::placedClonedDecorationWidth(const InlineContentBre
     for (size_t index = 0; index < runs.size(); ++index) {
         auto& inlineItem = runs[index].inlineItem;
         if (inlineItem.isInlineBoxEnd() && clonedInlineBoxes.contains(&inlineItem.layoutBox()))
-            clonedDecorationEndWidth -= formattingContext.geometryForBox(inlineItem.layoutBox()).borderAndPaddingEnd();
+            clonedDecorationEndWidth -= formattingContext.geometryForBox(protect(inlineItem.layoutBox())).borderAndPaddingEnd();
     }
 
     return clonedDecorationEndWidth;
@@ -1609,7 +1609,7 @@ InlineLayoutUnit LineBuilder::clonedDecorationAtBreakingPosition(const InlineCon
     auto& formattingContext = this->formattingContext();
     auto clonedDecorationWidth = InlineLayoutUnit { };
 
-    for (auto* box : m_line.inlineBoxListWithClonedDecorationEnd())
+    for (CheckedPtr box : m_line.inlineBoxListWithClonedDecorationEnd())
         clonedDecorationWidth += formattingContext.geometryForBox(*box).borderAndPaddingEnd();
 
     for (size_t index = 0; index <= trailingContent.trailingRunIndex; ++index) {
@@ -1617,7 +1617,7 @@ InlineLayoutUnit LineBuilder::clonedDecorationAtBreakingPosition(const InlineCon
         if (!inlineItem.isInlineBoxStartOrEnd() || inlineItem.style().boxDecorationBreak() != BoxDecorationBreak::Clone)
             continue;
 
-        auto& inlineBoxGeometry = formattingContext.geometryForBox(inlineItem.layoutBox());
+        auto& inlineBoxGeometry = formattingContext.geometryForBox(protect(inlineItem.layoutBox()));
         if (inlineItem.isInlineBoxStart()) {
             clonedDecorationWidth += inlineBoxGeometry.borderAndPaddingEnd();
             continue;
