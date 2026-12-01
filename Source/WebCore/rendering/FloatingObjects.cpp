@@ -46,8 +46,6 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(FloatingObjects);
 
 struct SameSizeAsFloatingObject {
     SingleThreadWeakPtr<RenderBox> renderer;
-    LayoutRect rect;
-    LayoutSize size;
     uint32_t bitfields : 8;
 };
 
@@ -67,10 +65,8 @@ FloatingObject::FloatingObject(RenderBox& renderer)
         m_type = FloatRight;
 }
 
-FloatingObject::FloatingObject(RenderBox& renderer, Type type, const LayoutRect& frameRect, const LayoutSize& marginOffset, bool isDescendant)
+FloatingObject::FloatingObject(RenderBox& renderer, Type type, bool isDescendant)
     : m_renderer(renderer)
-    , m_frameRect(frameRect)
-    , m_marginOffset(marginOffset)
     , m_type(type)
     , m_isDescendant(isDescendant)
 {
@@ -90,7 +86,7 @@ TextStream& operator<<(TextStream& stream, const FloatingObject& object)
     stream << "(" << &object << ") renderer (";
     object.hasRenderer() ? stream  << object.renderer() << ")" : stream << "destroyed)";
 
-    return stream << " " << object.frameRect() << " isDescendant " << object.isDescendant();
+    return stream << " isDescendant " << object.isDescendant();
 }
 
 #endif
@@ -126,16 +122,6 @@ static Layout::PlacedFloats::Item placedFloatItem(const RenderBlockFlow& block, 
     auto position = (floatBox.usedStyle().floating() == UsedFloat::Left) == isLeftToRight ? Layout::PlacedFloats::Item::Position::Start : Layout::PlacedFloats::Item::Position::End;
     auto marginBoxRect = Layout::Rect { marginBoxLogicalTop, marginBoxInlineStart, marginBoxLogicalWidth, marginBoxLogicalHeight };
     return { floatBox.layoutBox(), position, marginBoxRect, boxGeometry, borderBoxTopLeft };
-}
-
-static Layout::PlacedFloats::Item placedFloatItem(const RenderBlockFlow& block, const FloatingObject& floatingObject)
-{
-    auto isHorizontalWritingMode = block.isHorizontalWritingMode();
-    auto marginBoxLogicalRect = LayoutRect { block.logicalLeftForFloat(floatingObject), block.logicalTopForFloat(floatingObject), block.logicalWidthForFloat(floatingObject), block.logicalHeightForFloat(floatingObject) };
-    auto marginOffset = floatingObject.marginOffset();
-    auto marginOnLogicalLeft = isHorizontalWritingMode ? marginOffset.width() : marginOffset.height();
-    auto marginBefore = isHorizontalWritingMode ? marginOffset.height() : marginOffset.width();
-    return placedFloatItem(block, *floatingObject.renderer(), marginBoxLogicalRect, marginOnLogicalLeft, marginBefore);
 }
 
 static bool isLeftFloat(const RenderBlockFlow& block, const Layout::PlacedFloats::Item& floatItem)
@@ -211,36 +197,29 @@ void FloatingObjects::addPlacedFloatItem(Layout::PlacedFloats::Item&& floatItem)
         m_floatingContext = nullptr;
 }
 
-void FloatingObjects::addPlacedObject(FloatingObject* floatingObject)
-{
-    addPlacedFloatItem(placedFloatItem(renderer(), *floatingObject));
-}
-
 void FloatingObjects::removePlacedObject(FloatingObject* floatingObject)
 {
     m_placedFloats->remove(floatingObject->renderer()->layoutBox());
     m_floatingContext = nullptr;
 }
 
-void FloatingObjects::place(RenderBox& floatBox, const LayoutRect& frameRect, LayoutSize marginOffset)
+void FloatingObjects::place(RenderBox& floatBox)
 {
-    auto it = m_set.find<FloatingObjectHashTranslator>(floatBox);
-    if (it == m_set.end()) {
+    if (!m_set.contains<FloatingObjectHashTranslator>(floatBox)) {
         auto floatingObject = FloatingObject::create(floatBox);
         increaseObjectsCount(floatingObject->type());
-        it = m_set.add(WTF::move(floatingObject)).iterator;
+        m_set.add(WTF::move(floatingObject));
     }
-    (*it)->setFrameRect(frameRect);
-    (*it)->setMarginOffset(marginOffset);
     // Inline layout may have put the float anywhere in the list (see PlacedFloats::add()), where FloatingContext::constraints() may skip it.
     m_floatingContext = nullptr;
 }
 
-FloatingObject* FloatingObjects::add(std::unique_ptr<FloatingObject> floatingObject)
+void FloatingObjects::add(RenderBox& floatBox, const LayoutRect& marginBoxLogicalRect, LayoutUnit marginOnLogicalLeft, LayoutUnit marginBefore)
 {
+    auto floatingObject = FloatingObject::create(floatBox);
     increaseObjectsCount(floatingObject->type());
-    addPlacedObject(floatingObject.get());
-    return m_set.add(WTF::move(floatingObject)).iterator->get();
+    addPlacedFloatItem(placedFloatItem(renderer(), floatBox, marginBoxLogicalRect, marginOnLogicalLeft, marginBefore));
+    m_set.add(WTF::move(floatingObject));
 }
 
 void FloatingObjects::addCopy(const RenderBlockFlow& fromBlock, const Layout::PlacedFloats::Item& floatItem, LayoutSize offset, bool isDescendant)
@@ -248,7 +227,7 @@ void FloatingObjects::addCopy(const RenderBlockFlow& fromBlock, const Layout::Pl
     auto type = isLeftFloat(fromBlock, floatItem) ? FloatingObject::FloatLeft : FloatingObject::FloatRight;
     increaseObjectsCount(type);
     addPlacedFloatItem(copiedFloatItem(renderer(), fromBlock, floatItem, offset));
-    m_set.add(makeUnique<FloatingObject>(downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()), type, LayoutRect { }, LayoutSize { }, isDescendant));
+    m_set.add(makeUnique<FloatingObject>(downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()), type, isDescendant));
 }
 
 bool FloatingObjects::isDescendant(const RenderBox& floatBox) const

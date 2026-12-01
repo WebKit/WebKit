@@ -54,7 +54,7 @@ public:
     static std::unique_ptr<FloatingObject> create(RenderBox&);
 
     explicit FloatingObject(RenderBox&);
-    FloatingObject(RenderBox&, Type, const LayoutRect&, const LayoutSize&, bool isDescendant);
+    FloatingObject(RenderBox&, Type, bool isDescendant);
 
     Type type() const { return static_cast<Type>(m_type); }
     RenderBox* renderer() const { ASSERT(m_renderer); return m_renderer.get(); }
@@ -62,35 +62,11 @@ public:
     bool hasRenderer() const { return !!m_renderer; }
 #endif
 
-    LayoutUnit x() const { return m_frameRect.x(); }
-    LayoutUnit maxX() const { return m_frameRect.maxX(); }
-    LayoutUnit y() const { return m_frameRect.y(); }
-    LayoutUnit maxY() const { return m_frameRect.maxY(); }
-    LayoutUnit width() const { return m_frameRect.width(); }
-    LayoutUnit height() const { return m_frameRect.height(); }
-
-    void setX(LayoutUnit x) { m_frameRect.setX(x); }
-    void setY(LayoutUnit y) { m_frameRect.setY(y); }
-    void setWidth(LayoutUnit width) { m_frameRect.setWidth(width); }
-    void setHeight(LayoutUnit height) { m_frameRect.setHeight(height); }
-
-    void setMarginOffset(LayoutSize offset) { m_marginOffset = offset; }
-
-    const LayoutRect& frameRect() const LIFETIME_BOUND { return m_frameRect; }
-    void setFrameRect(const LayoutRect& frameRect) { m_frameRect = frameRect; }
-
     bool isDescendant() const { return m_isDescendant; }
     void setIsDescendant(bool isDescendant) { m_isDescendant = isDescendant; }
 
-    LayoutSize marginOffset() const { return m_marginOffset; }
-
 private:
-    friend FloatingObjects;
-
     SingleThreadWeakPtr<RenderBox> m_renderer;
-    // Only read while the block places the float. The block's list has the positions of its floats (see FloatingObjects::placedFloats()).
-    LayoutRect m_frameRect;
-    LayoutSize m_marginOffset;
     unsigned m_type : 2; // Type (left or right aligned)
     unsigned m_isDescendant : 1 { false };
 };
@@ -136,14 +112,15 @@ public:
 
     void clear();
     static void clearInSkippedContent(RenderBlockFlow& skippedContentRoot);
-    FloatingObject* add(std::unique_ptr<FloatingObject>);
+    // For a float the block placed, with its margin box in the block's render tree logical coordinates.
+    void add(RenderBox&, const LayoutRect& marginBoxLogicalRect, LayoutUnit marginOnLogicalLeft, LayoutUnit marginBefore);
     // Takes a float from another block's list, at its position there minus the offset, whose width is on the horizontal axis in every writing mode.
     void addCopy(const RenderBlockFlow& fromBlock, const Layout::PlacedFloats::Item&, LayoutSize offset, bool isDescendant);
     // Whether the block has the float from itself or from a block in it, as opposed to from outside.
     bool isDescendant(const RenderBox& floatBox) const;
     void remove(FloatingObject*);
     // For a float inline layout placed, which put it in placedFloats() already.
-    void place(RenderBox&, const LayoutRect& frameRect, LayoutSize marginOffset);
+    void place(RenderBox&);
     void setHorizontalWritingMode(bool b = true) { m_horizontalWritingMode = b; }
 
     bool hasLeftObjects() const { return m_leftObjectsCount > 0; }
@@ -165,7 +142,6 @@ public:
 
 private:
     const RenderBlockFlow& renderer() const { ASSERT(m_renderer); return *m_renderer; }
-    void addPlacedObject(FloatingObject*);
     void addPlacedFloatItem(Layout::PlacedFloats::Item&&);
     void removePlacedObject(FloatingObject*);
     NODELETE void increaseObjectsCount(FloatingObjectType);

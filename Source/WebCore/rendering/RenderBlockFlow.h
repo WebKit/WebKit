@@ -262,7 +262,7 @@ public:
     std::optional<LayoutUnit> selfCollapsingMarginBeforeWithClear(RenderObject* candidate);
 
     void adjustOutOfFlowBlock(RenderBox& child, const MarginInfo&);
-    void adjustFloatingBlock(const MarginInfo&, std::unique_ptr<FloatingObject>);
+    void adjustFloatingBlock(const MarginInfo&, RenderBox& floatBox, LayoutUnit marginBoxLogicalWidth);
 
     void adjustBlockEndChildrenForMarginTrim();
 
@@ -314,20 +314,8 @@ public:
     FloatingObjects* floatingObjects() LIFETIME_BOUND { return m_floatingObjects.get(); }
 
     // For a float inline layout placed, which put it in placedFloats() already.
-    void placeFloatingBox(RenderBox&, const LayoutRect& frameRect, LayoutSize marginOffset);
+    void placeFloatingBox(RenderBox&);
     Layout::PlacedFloats& placedFloats();
-
-    inline LayoutUnit logicalTopForFloat(const FloatingObject&) const; // Defined in RenderBlockFlowInlines.h
-    inline LayoutUnit logicalLeftForFloat(const FloatingObject&) const; // Defined in RenderBlockFlowInlines.h
-    inline LayoutUnit logicalRightForFloat(const FloatingObject&) const; // Defined in RenderBlockFlowInlines.h
-    inline LayoutUnit logicalWidthForFloat(const FloatingObject&) const; // Defined in RenderBlockFlowInlines.h
-    inline LayoutUnit logicalHeightForFloat(const FloatingObject&) const; // Defined in RenderBlockFlowInlines.h
-
-    inline void setLogicalTopForFloat(FloatingObject&, LayoutUnit logicalTop); // Defined in RenderBlockFlowInlines.h
-    inline void setLogicalLeftForFloat(FloatingObject&, LayoutUnit logicalLeft); // Defined in RenderBlockFlowInlines.h
-    inline void setLogicalHeightForFloat(FloatingObject&, LayoutUnit logicalHeight); // Defined in RenderBlockFlowInlines.h
-    inline void setLogicalWidthForFloat(FloatingObject&, LayoutUnit logicalWidth); // Defined in RenderBlockFlowInlines.h
-    inline void setLogicalMarginsForFloat(FloatingObject&, LayoutUnit logicalLeftMargin, LayoutUnit logicalBeforeMargin); // Defined in RenderBlockFlowInlines.h
 
     void setChildrenInline(bool) final;
 
@@ -469,9 +457,14 @@ private:
 
     void insertFloatingBoxAndMarkForLayout(RenderBox&, const MarginInfo&);
     void removeFloatingBox(RenderBox&);
-    void computeLogicalLocationForFloat(FloatingObject&, LayoutUnit& logicalTopOffset);
+    struct FloatLogicalLocation {
+        LayoutUnit marginBoxLogicalLeft;
+        LayoutUnit marginOnLogicalLeft;
+        LayoutUnit marginBefore;
+    };
+    FloatLogicalLocation computeLogicalLocationForFloat(RenderBox& floatBox, LayoutUnit marginBoxLogicalWidth, LayoutUnit& logicalTopOffset);
 
-    void positionNewFloat(std::unique_ptr<FloatingObject>);
+    void positionNewFloat(RenderBox& floatBox, LayoutUnit marginBoxLogicalWidth);
 
     LayoutUnit logicalRightFloatOffsetForLine(LayoutUnit logicalTop, LayoutUnit fixedOffset, LayoutUnit logicalHeight) const override;
     LayoutUnit logicalLeftFloatOffsetForLine(LayoutUnit logicalTop, LayoutUnit fixedOffset, LayoutUnit logicalHeight) const override;

@@ -121,7 +121,6 @@ void layoutGridItemWithFormattingContext(const Layout::ElementBox& box, std::opt
 
 static inline void populateRootRendererWithFloatsFromIFC(auto& rootBlockContainer, auto& placedFloats)
 {
-    auto blockFormattingContextRootWritingMode = placedFloats.blockFormattingContextRoot().style().writingMode();
     for (auto& floatItem : placedFloats.list()) {
         CheckedRef layoutBox = floatItem.layoutBox();
         // A float with another containing block was placed by another block (it is inherited, or inside a block in the inline content).
@@ -132,9 +131,7 @@ static inline void populateRootRendererWithFloatsFromIFC(auto& rootBlockContaine
             // We have already inserted this float when laying out a previous middle-block.
             continue;
         }
-
-        auto [marginBoxVisualRect, borderBoxVisualRect] = Layout::IntegrationUtils::toMarginAndBorderBoxVisualRect(floatItem.boxGeometry(), rootBlockContainer.borderBoxSize(), blockFormattingContextRootWritingMode);
-        rootBlockContainer.placeFloatingBox(floatBox, marginBoxVisualRect, { borderBoxVisualRect.x() - marginBoxVisualRect.x(), borderBoxVisualRect.y() - marginBoxVisualRect.y() });
+        rootBlockContainer.placeFloatingBox(floatBox);
     }
 }
 
