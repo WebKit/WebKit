@@ -45,6 +45,7 @@ struct WebKit::InteractionInformationAtPosition {
     bool isRangeInput;
     bool isARIASlider;
     bool isCustomSlider;
+    bool isPointerDrivenCanvas;
     bool hasDirectionalResizeCursor;
     bool isInResizeControl;
     bool isHoverActivatedByClick;

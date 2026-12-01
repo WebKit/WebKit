@@ -75,6 +75,7 @@ struct InteractionInformationAtPosition {
         bool isRangeInput,
         bool isARIASlider,
         bool isCustomSlider,
+        bool isPointerDrivenCanvas,
         bool hasDirectionalResizeCursor,
         bool isInResizeControl,
         bool isHoverActivatedByClick,
@@ -157,6 +158,7 @@ struct InteractionInformationAtPosition {
     bool isRangeInput { false };
     bool isARIASlider { false };
     bool isCustomSlider { false };
+    bool isPointerDrivenCanvas { false };
 
     // `cursor` at the hit node is an axis-specific resize cursor (`ew-resize`, `ns-resize`, `col-resize`, `row-resize`).
     // Web content uses this to mark something that is manipulated by dragging along that axis -- a slider, for example.
