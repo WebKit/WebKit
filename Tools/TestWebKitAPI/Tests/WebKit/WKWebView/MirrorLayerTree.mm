@@ -463,7 +463,13 @@ TEST(MirrorLayerTree, SiteIsolatedIframe)
         return [[webView _caLayerTreeAsText] containsString:@"width: 137 height: 59"];
     }));
 
-    RetainPtr primaryTreeBefore = [webView _caLayerTreeAsTextWithOptions:mirrorComparisonOptions];
+    // The iframe process may still be repainting its tiles, so wait for the primary tree to settle.
+    RetainPtr<NSString> primaryTreeBefore;
+    EXPECT_TRUE(Util::waitFor([&] {
+        [webView waitForNextPresentationUpdate];
+        RetainPtr tree = [webView _caLayerTreeAsTextWithOptions:mirrorComparisonOptions];
+        return [std::exchange(primaryTreeBefore, tree) isEqualToString:tree];
+    }));
 
     LayerTreeMirror mirror(webView);
     ASSERT_NOT_NULL(mirror.layer());
