@@ -7575,7 +7575,8 @@ void WebPage::swipeAnimationDidEnd()
 
 static FloatBoxExtent computedPageMargin(PrintContext& printContext, const PrintInfo& printInfo)
 {
-    auto margin = printContext.computedPageMargin(printInfo.margin);
+    FloatSize paperSize { printInfo.availablePaperWidth + printInfo.margin.left() + printInfo.margin.right(), printInfo.availablePaperHeight + printInfo.margin.top() + printInfo.margin.bottom() };
+    auto margin = printContext.computedPageMargin(paperSize, printInfo.margin);
 #if PLATFORM(COCOA)
     // Auto sides keep the print margin which already leaves room for the header and footer.
     if (printInfo.minimumTopMargin > 0 && margin.top() != printInfo.margin.top())
@@ -7583,6 +7584,9 @@ static FloatBoxExtent computedPageMargin(PrintContext& printContext, const Print
     if (printInfo.minimumBottomMargin > 0 && margin.bottom() != printInfo.margin.bottom())
         margin.setBottom(std::max(margin.bottom(), printInfo.minimumBottomMargin));
 #endif
+    FloatSize pageAreaSize { paperSize.width() - margin.left() - margin.right(), paperSize.height() - margin.top() - margin.bottom() };
+    if (pageAreaSize.isEmpty())
+        return printInfo.margin;
     return margin;
 }
 

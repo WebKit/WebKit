@@ -444,6 +444,15 @@ TEST(WKWebView, PrintToPDFUsesPageMargins)
     }
 }
 
+TEST(WKWebView, PrintToPDFUsesPercentagePageMargins)
+{
+    for (bool onBackgroundThread : { false, true }) {
+        PrintOptions options { .onBackgroundThread = onBackgroundThread };
+        expectFirstCharacterOffset(@"@page { margin: 25% }", @"@page { margin: 0 }", letterPaperSize.width / 4, letterPaperSize.height / 4, options);
+        expectFirstCharacterOffset(@"@page { margin: 50% }", @"", 0, 0, options);
+    }
+}
+
 TEST(WKWebView, PrintToPDFUsesContentInsetsForAutoPageMargins)
 {
     PrintOptions withContentInsets { .contentInsets = UIEdgeInsetsMake(54, 54, 54, 54) };
