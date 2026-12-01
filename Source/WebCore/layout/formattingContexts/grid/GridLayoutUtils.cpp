@@ -324,8 +324,8 @@ bool hasFitContentBlockSize(const PlacedGridItem& placedGridItem)
 }
 
 // Whether the grid item's size in the axis is automatic for the purposes of its preferred aspect ratio,
-// once its grid area is definite. A stretched size fills the grid area, so it is not automatic.
-static bool hasAutomaticSizeDuringItemSizing(const PlacedGridItem& gridItem, LogicalBoxAxis axis)
+// assuming its grid area is definite. A stretched size fills the grid area, so it is not automatic.
+static bool hasAutomaticSizeAssumingDefiniteGridArea(const PlacedGridItem& gridItem, LogicalBoxAxis axis)
 {
     auto& axisSizes = axis == LogicalBoxAxis::Inline ? gridItem.inlineAxisSizes() : gridItem.blockAxisSizes();
     auto& axisAlignment = axis == LogicalBoxAxis::Inline ? gridItem.inlineAxisAlignment() : gridItem.blockAxisAlignment();
@@ -340,7 +340,7 @@ bool sizeDependsOnAspectRatio(const PlacedGridItem& gridItem)
     // A preferred aspect ratio only ever has an effect if at least one of the box's sizes is automatic.
     // When neither is, any transferred minimum or maximum is capped or floored by the definite
     // preferred size in its destination axis, so it cannot change the used size either.
-    return hasAutomaticSizeDuringItemSizing(gridItem, LogicalBoxAxis::Inline) || hasAutomaticSizeDuringItemSizing(gridItem, LogicalBoxAxis::Block);
+    return hasAutomaticSizeAssumingDefiniteGridArea(gridItem, LogicalBoxAxis::Inline) || hasAutomaticSizeAssumingDefiniteGridArea(gridItem, LogicalBoxAxis::Block);
 }
 
 bool inlineContributionMayRequireFullSizingAlgorithmForIntrinsicWidth(const ElementBox& gridItem, WritingMode containerWritingMode)
@@ -687,7 +687,8 @@ LayoutUnit inlinePreferredSize(const PlacedGridItem& placedGridItem, LayoutUnit 
             && placedGridItem.inlineAxisAlignment().position() == ItemPosition::Normal) {
             // Only when the block size is automatic too. Otherwise the inline size is transferred
             // from the block size instead; see usedSizesForAspectRatioItem().
-            ASSERT(hasAutomaticSizeDuringItemSizing(placedGridItem, LogicalBoxAxis::Block));
+            // This only runs during grid item sizing, when the grid area is definite.
+            ASSERT(hasAutomaticSizeAssumingDefiniteGridArea(placedGridItem, LogicalBoxAxis::Block));
             auto usedMarginsForStretchFit = GridLayoutUtils::usedMarginsForStretchFit(placedGridItem, inlineAxisSizes, columnsSize);
             return stretchFitSize(borderAndPadding, columnsSize, usedMarginsForStretchFit).value;
         }
@@ -1025,30 +1026,33 @@ NODELETE static bool isDefiniteMaximumSizeDuringItemSizing(const Style::MaximumS
 // destination axis). A transferred minimum is capped, and a transferred maximum floored, by any
 // definite preferred size in the destination axis, so a transferred limit can only change the used
 // size of an axis whose preferred size is automatic.
+// The block-axis transfers only run during grid item sizing, when the grid area is definite.
 static bool needsTransferredBlockMinimumSize(const PlacedGridItem& gridItem)
 {
-    return hasAutomaticSizeDuringItemSizing(gridItem, LogicalBoxAxis::Block)
+    return hasAutomaticSizeAssumingDefiniteGridArea(gridItem, LogicalBoxAxis::Block)
         && isDefiniteMinimumSizeDuringItemSizing(gridItem.inlineAxisSizes().minimumSize)
         && !isDefiniteMinimumSizeDuringItemSizing(gridItem.blockAxisSizes().minimumSize);
 }
 
 static bool needsTransferredBlockMaximumSize(const PlacedGridItem& gridItem)
 {
-    return hasAutomaticSizeDuringItemSizing(gridItem, LogicalBoxAxis::Block)
+    return hasAutomaticSizeAssumingDefiniteGridArea(gridItem, LogicalBoxAxis::Block)
         && isDefiniteMaximumSizeDuringItemSizing(gridItem.inlineAxisSizes().maximumSize)
         && !isDefiniteMaximumSizeDuringItemSizing(gridItem.blockAxisSizes().maximumSize);
 }
 
+// FIXME: hasAutomaticSizeAssumingDefiniteGridArea() assumes a definite grid area, but a stretched inline size is
+// automatic while the grid area's inline size is indefinite, so the inline transfers apply then too.
 static bool needsTransferredInlineMinimumSize(const PlacedGridItem& gridItem)
 {
-    return hasAutomaticSizeDuringItemSizing(gridItem, LogicalBoxAxis::Inline)
+    return hasAutomaticSizeAssumingDefiniteGridArea(gridItem, LogicalBoxAxis::Inline)
         && isDefiniteMinimumSizeDuringItemSizing(gridItem.blockAxisSizes().minimumSize)
         && !isDefiniteMinimumSizeDuringItemSizing(gridItem.inlineAxisSizes().minimumSize);
 }
 
 static bool needsTransferredInlineMaximumSize(const PlacedGridItem& gridItem)
 {
-    return hasAutomaticSizeDuringItemSizing(gridItem, LogicalBoxAxis::Inline)
+    return hasAutomaticSizeAssumingDefiniteGridArea(gridItem, LogicalBoxAxis::Inline)
         && isDefiniteMaximumSizeDuringItemSizing(gridItem.blockAxisSizes().maximumSize)
         && !isDefiniteMaximumSizeDuringItemSizing(gridItem.inlineAxisSizes().maximumSize);
 }
@@ -1114,9 +1118,11 @@ static LayoutUnit inlineMaximumSizeForAspectRatio(const PlacedGridItem& gridItem
 }
 
 // When both axes are automatic, the inline size is resolved first and the block size is transferred from it.
+// FIXME: hasAutomaticSizeAssumingDefiniteGridArea() assumes a definite grid area, but a stretched block size is
+// automatic while the grid area's block size is indefinite, so the inline axis determines the ratio then.
 static LogicalBoxAxis ratioDeterminingAxis(const PlacedGridItem& gridItem)
 {
-    return hasAutomaticSizeDuringItemSizing(gridItem, LogicalBoxAxis::Block) ? LogicalBoxAxis::Inline : LogicalBoxAxis::Block;
+    return hasAutomaticSizeAssumingDefiniteGridArea(gridItem, LogicalBoxAxis::Block) ? LogicalBoxAxis::Inline : LogicalBoxAxis::Block;
 }
 
 // The preferred inline and block sizes, before applying min/max. The resolved preferred size in the
@@ -1130,7 +1136,8 @@ static std::pair<LayoutUnit, LayoutUnit> preferredSizesForAspectRatio(const Plac
         return { inlinePreferred, blockPreferred };
     }
 
-    ASSERT(hasAutomaticSizeDuringItemSizing(gridItem, LogicalBoxAxis::Inline));
+    // This only runs during grid item sizing, when the grid area is definite.
+    ASSERT(hasAutomaticSizeAssumingDefiniteGridArea(gridItem, LogicalBoxAxis::Inline));
     auto blockPreferred = blockPreferredSize(gridItem, blockBorderAndPadding, gridAreaBlockSize, formattingContext, gridAreaInlineSize);
     auto inlinePreferred = inlineSizeFromAspectRatio(gridItem, aspectRatio, blockPreferred, inlineBorderAndPadding, blockBorderAndPadding).value;
     return { inlinePreferred, blockPreferred };
