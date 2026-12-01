@@ -18403,10 +18403,27 @@ void WebPageProxy::validateCaptureStateUpdate(IPC::Connection& connection, WebCo
 void WebPageProxy::setShouldListenToVoiceActivity(bool value)
 {
     m_shouldListenToVoiceActivity = value;
+    updateShouldListenToVoiceActivity();
+}
+
+bool WebPageProxy::shouldListenToVoiceActivity() const
+{
+    if (m_shouldListenToVoiceActivity)
+        return true;
+
+    bool remotePageShouldListen = false;
+    protect(browsingContextGroup())->forEachRemotePage(*this, [&remotePageShouldListen](auto& remotePage) {
+        remotePageShouldListen |= remotePage.shouldListenToVoiceActivity();
+    });
+    return remotePageShouldListen;
+}
+
+void WebPageProxy::updateShouldListenToVoiceActivity()
+{
 #if ENABLE(GPU_PROCESS)
     RefPtr gpuProcess = m_configuration->processPool().gpuProcess();
     if (gpuProcess && protect(preferences())->captureAudioInGPUProcessEnabled())
-        gpuProcess->setShouldListenToVoiceActivity(*this, m_shouldListenToVoiceActivity);
+        gpuProcess->setShouldListenToVoiceActivity(*this, shouldListenToVoiceActivity());
 #endif
 }
 
@@ -21910,8 +21927,8 @@ void WebPageProxy::gpuProcessExited(ProcessTerminationReason)
 #if PLATFORM(IOS_FAMILY)
         gpuProcess->setOrientationForMediaCapture(m_orientationForMediaCapture);
 #endif
-        if (m_shouldListenToVoiceActivity)
-            gpuProcess->setShouldListenToVoiceActivity(*this, m_shouldListenToVoiceActivity);
+        if (shouldListenToVoiceActivity())
+            gpuProcess->setShouldListenToVoiceActivity(*this, true);
     }
 #endif
 }

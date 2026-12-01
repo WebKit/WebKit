@@ -144,6 +144,10 @@ void RemotePageProxy::disconnect(ShouldSendCloseMessage shouldSendCloseMessage)
     RefPtr page = m_page;
     if (page)
         page->isNoLongerAssociatedWithRemotePage(*this);
+#if ENABLE(MEDIA_STREAM)
+    if (std::exchange(m_shouldListenToVoiceActivity, false) && page)
+        page->updateShouldListenToVoiceActivity();
+#endif
     if (m_drawingArea) {
         // The process's own stop messages would arrive after stopReceivingMessages() below, so stop its tasks here.
         if (page)
@@ -281,6 +285,12 @@ void RemotePageProxy::didReceiveMessage(IPC::Connection& connection, IPC::Decode
         IPC::handleMessage<Messages::WebPageProxy::SetCanShortCircuitHorizontalWheelEvents>(connection, decoder, this, &RemotePageProxy::setCanShortCircuitHorizontalWheelEvents);
         return;
     }
+#if ENABLE(MEDIA_STREAM)
+    if (decoder.messageName() == Messages::WebPageProxy::SetShouldListenToVoiceActivity::name()) {
+        IPC::handleMessage<Messages::WebPageProxy::SetShouldListenToVoiceActivity>(connection, decoder, this, &RemotePageProxy::setShouldListenToVoiceActivity);
+        return;
+    }
+#endif
 #if ENABLE(MODEL_PROCESS)
     if (decoder.messageName() == Messages::WebPageProxy::SetHasModelElement::name()) {
         IPC::handleMessage<Messages::WebPageProxy::SetHasModelElement>(connection, decoder, this, &RemotePageProxy::setHasModelElement);
@@ -372,6 +382,22 @@ void RemotePageProxy::setNetworkRequestsInProgress(bool hasNetworkRequestsInProg
 
     page->networkRequestsInProgressDidChange();
 }
+
+#if ENABLE(MEDIA_STREAM)
+void RemotePageProxy::setShouldListenToVoiceActivity(bool shouldListen)
+{
+    if (m_shouldListenToVoiceActivity == shouldListen)
+        return;
+
+    m_shouldListenToVoiceActivity = shouldListen;
+
+    RefPtr page { m_page };
+    if (!page || page->isClosed())
+        return;
+
+    page->updateShouldListenToVoiceActivity();
+}
+#endif
 
 void RemotePageProxy::setCanShortCircuitHorizontalWheelEvents(bool canShortCircuitHorizontalWheelEvents)
 {

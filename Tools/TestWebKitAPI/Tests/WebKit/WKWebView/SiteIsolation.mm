@@ -11679,6 +11679,70 @@ TEST(SiteIsolation, VoiceActivityDetectedInCrossOriginIframe)
         return [[webView objectByEvaluatingJavaScript:@"window.voiceActivityCount" inFrame:childFrame.get()] intValue] > 0;
     }));
 }
+
+TEST(SiteIsolation, VoiceActivityInCrossOriginIframeContinuesAfterMainFrameStopsListening)
+{
+    auto captureScript = "<script>"
+        "window.voiceActivityCount = 0;"
+        "async function startCaptureAndListen() {"
+        "    window.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });"
+        "    navigator.mediaSession.setActionHandler('voiceactivity', () => window.voiceActivityCount++);"
+        "}"
+        "</script>"_s;
+    auto mainFrameHTML = makeString(captureScript, "<iframe allow='microphone *' src='https://webkit.org/subframe'></iframe>"_s);
+
+    HTTPServer server({
+        { "/mainframe"_s, { { { "Content-Type"_s, "text/html"_s } }, mainFrameHTML } },
+        { "/subframe"_s, { { { "Content-Type"_s, "text/html"_s } }, captureScript } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    [configuration _setMediaCaptureEnabled:YES];
+
+    RetainPtr preferences = [configuration preferences];
+    [preferences _setMediaCaptureRequiresSecureConnection:NO];
+    [preferences _setMockCaptureDevicesEnabled:YES];
+    [preferences _setGetUserMediaRequiresFocus:NO];
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+    RetainPtr delegate = adoptNS([[UserMediaCaptureUIDelegate alloc] init]);
+    [webView setUIDelegate:delegate.get()];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    RetainPtr<WKFrameInfo> mainFrame = [webView mainFrame].info;
+    RetainPtr childFrame = [webView firstChildFrame];
+    auto callAsyncInFrame = [&](NSString *script, WKFrameInfo *frame) {
+        __block bool done = false;
+        [webView callAsyncJavaScript:script arguments:nil inFrame:frame inContentWorld:WKContentWorld.pageWorld completionHandler:^(id, NSError *error) {
+            EXPECT_NULL(error);
+            done = true;
+        }];
+        TestWebKitAPI::Util::run(&done);
+    };
+    auto childVoiceActivityCount = [&] {
+        return [[webView objectByEvaluatingJavaScript:@"window.voiceActivityCount" inFrame:childFrame.get()] intValue];
+    };
+
+    callAsyncInFrame(@"return startCaptureAndListen()", mainFrame.get());
+    callAsyncInFrame(@"return startCaptureAndListen()", childFrame.get());
+    callAsyncInFrame(@"return navigator.mediaSession.setMicrophoneActive(false)", mainFrame.get());
+    callAsyncInFrame(@"return navigator.mediaSession.setMicrophoneActive(false)", childFrame.get());
+
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return childVoiceActivityCount() > 0;
+    }));
+
+    // The main frame stops listening; the cross-site iframe still listens and should keep getting the action.
+    callAsyncInFrame(@"navigator.mediaSession.setActionHandler('voiceactivity', null)", mainFrame.get());
+    TestWebKitAPI::Util::runFor(0.5_s);
+    [webView objectByEvaluatingJavaScript:@"window.voiceActivityCount = 0" inFrame:childFrame.get()];
+
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return childVoiceActivityCount() > 0;
+    }));
+}
 #endif // ENABLE(MEDIA_SESSION)
 
 #endif // ENABLE(MEDIA_STREAM)

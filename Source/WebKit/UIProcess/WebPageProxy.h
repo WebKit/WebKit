@@ -2870,7 +2870,8 @@ public:
     NODELETE UserMediaPermissionRequestManagerProxy* userMediaPermissionRequestManagerIfExists();
     WebCore::CaptureSourceOrError createRealtimeMediaSourceForSpeechRecognition(WebProcessProxy&, WebCore::PageIdentifier, WebCore::SpeechRecognitionConnectionClientIdentifier);
     void clearUserMediaPermissionRequestHistory(WebCore::PermissionName);
-    bool shouldListenToVoiceActivity() const { return m_shouldListenToVoiceActivity; }
+    bool shouldListenToVoiceActivity() const;
+    void updateShouldListenToVoiceActivity();
     void voiceActivityDetected();
 #endif
 

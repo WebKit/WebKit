@@ -129,6 +129,9 @@ public:
 #if ENABLE(MODEL_PROCESS)
     bool hasModelElement() const { return m_hasModelElement; }
 #endif
+#if ENABLE(MEDIA_STREAM)
+    bool shouldListenToVoiceActivity() const { return m_shouldListenToVoiceActivity; }
+#endif
 
     void disconnect(ShouldSendCloseMessage = ShouldSendCloseMessage::Yes);
     bool isDisconnected() const { return m_disconnected; }
@@ -157,6 +160,9 @@ private:
     void setCanShortCircuitHorizontalWheelEvents(bool);
 #if ENABLE(MODEL_PROCESS)
     void setHasModelElement(bool hasModelElement) { m_hasModelElement = hasModelElement; }
+#endif
+#if ENABLE(MEDIA_STREAM)
+    void setShouldListenToVoiceActivity(bool);
 #endif
 
     const WebCore::PageIdentifier m_webPageID;
@@ -192,6 +198,9 @@ private:
     bool m_canShortCircuitHorizontalWheelEvents { true };
 #if ENABLE(MODEL_PROCESS)
     bool m_hasModelElement { false };
+#endif
+#if ENABLE(MEDIA_STREAM)
+    bool m_shouldListenToVoiceActivity { false };
 #endif
     bool m_disconnected { false };
 #if HAVE(VISIBILITY_PROPAGATION_VIEW)
