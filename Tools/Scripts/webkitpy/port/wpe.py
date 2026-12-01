@@ -83,7 +83,6 @@ class WPEPort(GLibPort):
             if 'WEBKIT_SKIA_ENABLE_CPU_RENDERING' in environment:
                 _log.warning('Ignoring "WEBKIT_SKIA_ENABLE_CPU_RENDERING" variable from environment. Defaulting to value "0".')
             environment['WEBKIT_SKIA_ENABLE_CPU_RENDERING'] = '0'
-        self._copy_value_from_environ_if_set(environment, 'XR_RUNTIME_JSON')
         self._copy_value_from_environ_if_set(environment, 'BREAKPAD_MINIDUMP_DIR')
         return environment
 

@@ -172,6 +172,8 @@ class TestRunner(object):
         # The python display-server driver may set WPE_PLATFORM, but we unset it here because it causes issues with
         # some WPE API tests like WPEPlatform/TestDisplayDefault that check the default behaviour of the APIs.
         test_env.pop("WPE_PLATFORM", None)
+        # The port environment disables the OpenXR runtime for the layout tests, but the API tests need the real one.
+        test_env.pop("XR_RUNTIME_JSON", None)
         return test_env
 
     def _tear_down_testing_environment(self):
