@@ -46,7 +46,6 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(FloatingObjects);
 
 struct SameSizeAsFloatingObject {
     SingleThreadWeakPtr<RenderBox> renderer;
-    uint32_t bitfields : 8;
 };
 
 static_assert(sizeof(FloatingObject) == sizeof(SameSizeAsFloatingObject), "FloatingObject should stay small");
@@ -54,15 +53,14 @@ static_assert(sizeof(FloatingObject) == sizeof(SameSizeAsFloatingObject), "Float
 static_assert(sizeof(SingleThreadWeakPtr<RenderBox>) == sizeof(void*), "WeakPtr should be same size as raw pointer");
 #endif
 
-FloatingObject::FloatingObject(RenderBox& renderer, bool isDescendant)
+FloatingObject::FloatingObject(RenderBox& renderer)
     : m_renderer(renderer)
-    , m_isDescendant(isDescendant)
 {
 }
 
 std::unique_ptr<FloatingObject> FloatingObject::create(RenderBox& renderer)
 {
-    return makeUnique<FloatingObject>(renderer, true);
+    return makeUnique<FloatingObject>(renderer);
 }
 
 #if ENABLE(TREE_DEBUGGING)
@@ -70,9 +68,7 @@ std::unique_ptr<FloatingObject> FloatingObject::create(RenderBox& renderer)
 TextStream& operator<<(TextStream& stream, const FloatingObject& object)
 {
     stream << "(" << &object << ") renderer (";
-    object.hasRenderer() ? stream  << object.renderer() << ")" : stream << "destroyed)";
-
-    return stream << " isDescendant " << object.isDescendant();
+    return object.hasRenderer() ? stream << object.renderer() << ")" : stream << "destroyed)";
 }
 
 #endif
@@ -190,17 +186,10 @@ void FloatingObjects::add(RenderBox& floatBox, const LayoutRect& marginBoxLogica
     m_set.add(FloatingObject::create(floatBox));
 }
 
-void FloatingObjects::addCopy(const RenderBlockFlow& fromBlock, const Layout::PlacedFloats::Item& floatItem, LayoutSize offset, bool isDescendant)
+void FloatingObjects::addCopy(const RenderBlockFlow& fromBlock, const Layout::PlacedFloats::Item& floatItem, LayoutSize offset)
 {
     addPlacedFloatItem(copiedFloatItem(renderer(), fromBlock, floatItem, offset));
-    m_set.add(makeUnique<FloatingObject>(downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()), isDescendant));
-}
-
-bool FloatingObjects::isDescendant(const RenderBox& floatBox) const
-{
-    auto it = m_set.find<FloatingObjectHashTranslator>(floatBox);
-    ASSERT(it != m_set.end());
-    return it != m_set.end() && (*it)->isDescendant();
+    m_set.add(makeUnique<FloatingObject>(downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration())));
 }
 
 void FloatingObjects::remove(FloatingObject* floatingObject)

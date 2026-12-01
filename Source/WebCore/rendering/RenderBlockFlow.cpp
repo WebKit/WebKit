@@ -261,11 +261,10 @@ void RenderBlockFlow::rebuildFloatingObjectSetFromIntrudingFloats()
     if (m_floatingObjects) {
         m_floatingObjects->setHorizontalWritingMode(isHorizontalWritingMode());
         if (!childrenInline()) {
-            for (auto& floatingObject : m_floatingObjects->set()) {
-                if (!floatingObject->renderer())
-                    continue;
-                if (!floatingObject->isDescendant())
-                    oldIntrudingFloatSet.add(floatingObject->renderer());
+            for (auto& floatItem : m_floatingObjects->placedFloats().list()) {
+                CheckedRef floatBox = downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration());
+                if (!floatBox->isDescendantOf(this))
+                    oldIntrudingFloatSet.add(floatBox.ptr());
             }
         }
         m_floatingObjects->clear();
@@ -311,13 +310,11 @@ void RenderBlockFlow::rebuildFloatingObjectSetFromIntrudingFloats()
     if (!childrenInline() && !oldIntrudingFloatSet.isEmpty()) {
         // If there are previously intruding floats that no longer intrude, then children with floats
         // should also get layout because they might need their floating object lists cleared.
-        if (m_floatingObjects->set().size() < oldIntrudingFloatSet.size())
+        if (m_floatingObjects->placedFloats().list().size() < oldIntrudingFloatSet.size())
             markAllDescendantsWithFloatsForLayout();
         else {
-            for (auto& floatingObject : m_floatingObjects->set()) {
-                if (!floatingObject->renderer())
-                    continue;
-                oldIntrudingFloatSet.remove(floatingObject->renderer());
+            for (auto& floatItem : m_floatingObjects->placedFloats().list()) {
+                oldIntrudingFloatSet.remove(&downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()));
                 if (oldIntrudingFloatSet.isEmpty())
                     break;
             }
@@ -2822,7 +2819,7 @@ void RenderBlockFlow::addFloatsToNewParent(RenderBlockFlow& toBlockFlow) const
         CheckedRef floatBox = downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration());
         if (toBlockFlow.containsFloat(floatBox))
             continue;
-        toBlockFlow.m_floatingObjects->addCopy(*this, floatItem, { }, m_floatingObjects->isDescendant(floatBox));
+        toBlockFlow.m_floatingObjects->addCopy(*this, floatItem, { });
     }
 }
 
@@ -3272,11 +3269,11 @@ LayoutUnit RenderBlockFlow::addOverhangingFloats(RenderBlockFlow& child)
                 if (!m_floatingObjects)
                     createFloatingObjects();
 
-                m_floatingObjects->addCopy(child, floatItem, offset, true);
+                m_floatingObjects->addCopy(child, floatItem, offset);
             }
         } else {
             // Since the float doesn't overhang, it didn't get put into our list. We need to add its overflow in to the child now.
-            if (child.m_floatingObjects->isDescendant(renderer)) {
+            if (renderer->isDescendantOf(&child)) {
                 // The positions in the list are relative to the child's inline start edge.
                 auto borderBoxLogicalLeft = childIsLeftToRight ? floatItem.borderBoxLeft().value() : child.logicalWidth() - floatItem.borderBoxLeft().value() - child.logicalWidthForChild(renderer);
                 auto borderBoxLogicalTop = floatItem.borderBoxTop().value();
@@ -3330,7 +3327,7 @@ void RenderBlockFlow::addIntrudingFloats(RenderBlockFlow* previousBlock, RenderB
                     ? LayoutSize(logicalLeftOffset - (previousBlock != container ? previousBlock->marginLeft() : 0_lu), logicalTopOffset)
                     : LayoutSize(logicalTopOffset, logicalLeftOffset - (previousBlock != container ? previousBlock->marginTop() : 0_lu));
 
-                m_floatingObjects->addCopy(*previousBlock, floatItem, offset, false);
+                m_floatingObjects->addCopy(*previousBlock, floatItem, offset);
             }
         }
     }

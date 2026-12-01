@@ -53,18 +53,15 @@ public:
 
     static std::unique_ptr<FloatingObject> create(RenderBox&);
 
-    FloatingObject(RenderBox&, bool isDescendant);
+    explicit FloatingObject(RenderBox&);
 
     RenderBox* renderer() const { ASSERT(m_renderer); return m_renderer.get(); }
 #if ENABLE(TREE_DEBUGGING)
     bool hasRenderer() const { return !!m_renderer; }
 #endif
 
-    bool isDescendant() const { return m_isDescendant; }
-
 private:
     SingleThreadWeakPtr<RenderBox> m_renderer;
-    unsigned m_isDescendant : 1 { false };
 };
 
 // FIXME: This could be simplified if we made it inherit from PtrHash<std::unique_ptr<FloatingObject>> and
@@ -111,9 +108,7 @@ public:
     // For a float the block placed, with its margin box in the block's render tree logical coordinates.
     void add(RenderBox&, const LayoutRect& marginBoxLogicalRect, LayoutUnit marginOnLogicalLeft, LayoutUnit marginBefore);
     // Takes a float from another block's list, at its position there minus the offset, whose width is on the horizontal axis in every writing mode.
-    void addCopy(const RenderBlockFlow& fromBlock, const Layout::PlacedFloats::Item&, LayoutSize offset, bool isDescendant);
-    // Whether the block has the float from itself or from a block in it, as opposed to from outside.
-    bool isDescendant(const RenderBox& floatBox) const;
+    void addCopy(const RenderBlockFlow& fromBlock, const Layout::PlacedFloats::Item&, LayoutSize offset);
     void remove(FloatingObject*);
     // For a float inline layout placed, which put it in placedFloats() already.
     void place(RenderBox&);
