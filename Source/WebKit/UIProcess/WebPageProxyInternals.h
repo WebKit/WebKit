@@ -301,6 +301,7 @@ public:
         Function<void(WebPageProxy&)> send;
     };
     Deque<QueuedInputMethodEdit> queuedInputMethodEdits;
+    InputMethodEditIdentifier lastInputMethodEditID;
 #endif
     WebCore::RectEdges<bool> mainFramePinnedState { true, true, true, true };
     WebCore::LayoutPoint maxStableLayoutViewportOrigin;

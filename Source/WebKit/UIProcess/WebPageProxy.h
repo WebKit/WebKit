@@ -28,6 +28,7 @@
 // Including more headers here slows down build times a lot.
 // Use forward declarations and WebPageProxyInternals.h instead.
 #include "APIObject.h"
+#include "IdentifierTypes.h"
 #include "MessageReceiver.h"
 #include "NavigationResponseProcessSwap.h"
 #include "RemoteSnapshotIdentifier.h"
@@ -1514,6 +1515,8 @@ public:
     void deleteSurrounding(int64_t offset, unsigned characterCount);
     void sendOrQueueInputMethodEdit(Function<void(WebPageProxy&)>&&);
     void queuedKeyEventWasSent();
+    InputMethodEditIdentifier nextInputMethodEditID();
+    InputMethodEditIdentifier lastInputMethodEditID() const;
 
     void setInputMethodState(std::optional<InputMethodState>&&);
 #endif

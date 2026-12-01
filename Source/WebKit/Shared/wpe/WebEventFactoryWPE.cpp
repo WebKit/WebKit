@@ -259,6 +259,7 @@ WebKeyboardEventInit WebEventFactory::createWebKeyboardEvent(WPEEvent* event, co
             .handledByInputMethod = false,
             .preeditUnderlines = std::nullopt,
             .preeditSelectionRange = std::nullopt,
+            .inputMethodEditID = std::nullopt,
             .isAutoRepeat = isAutoRepeat,
             .isKeypad = keyval >= WPE_KEY_KP_Space && keyval <= WPE_KEY_KP_9,
         }

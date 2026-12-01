@@ -27,6 +27,7 @@
 #pragma once
 
 #include "EditingRange.h"
+#include "IdentifierTypes.h"
 #include "WebEvent.h"
 #include <WebCore/CompositionUnderline.h>
 
@@ -59,6 +60,8 @@ struct WebKeyboardEventData {
 #if PLATFORM(GTK) || USE(LIBWPE) || ENABLE(WPE_PLATFORM)
     std::optional<Vector<WebCore::CompositionUnderline>> preeditUnderlines;
     std::optional<EditingRange> preeditSelectionRange;
+    // Set by WebPageProxy on the key events that carry an input method edit, see WebPageProxy::nextInputMethodEditID().
+    std::optional<InputMethodEditIdentifier> inputMethodEditID;
 #endif
 #if USE(APPKIT)
     Vector<WebCore::KeypressCommand> commands;
@@ -111,6 +114,8 @@ public:
 #if PLATFORM(GTK) || USE(LIBWPE) || ENABLE(WPE_PLATFORM)
     const std::optional<Vector<WebCore::CompositionUnderline>>& preeditUnderlines() const LIFETIME_BOUND { return m_data.preeditUnderlines; }
     const std::optional<EditingRange>& preeditSelectionRange() const LIFETIME_BOUND { return m_data.preeditSelectionRange; }
+    std::optional<InputMethodEditIdentifier> inputMethodEditID() const { return m_data.inputMethodEditID; }
+    void setInputMethodEditID(InputMethodEditIdentifier identifier) { m_data.inputMethodEditID = identifier; }
 #endif
 #if USE(APPKIT)
     const Vector<WebCore::KeypressCommand>& commands() const LIFETIME_BOUND { return m_data.commands; }

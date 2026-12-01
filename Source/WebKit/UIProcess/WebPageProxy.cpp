@@ -5971,6 +5971,11 @@ bool WebPageProxy::handleKeyboardEvent(Ref<NativeWebKeyboardEvent>&& event)
 
     LOG_WITH_STREAM(KeyHandling, stream << "WebPageProxy::handleKeyboardEvent: " << event->type());
 
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    if (event->handledByInputMethod())
+        event->setInputMethodEditID(nextInputMethodEditID());
+#endif
+
     internals().keyEventQueue.append(event.copyRef());
 
     // Otherwise, sent from DidReceiveEvent message handler.
@@ -20201,8 +20206,8 @@ void WebPageProxy::cancelComposition(const String& compositionString)
 
     // The end of the composition goes after the commits and preedit updates queued before it, so none of them is lost
     // and the page sees the composition start before it ends.
-    sendOrQueueInputMethodEdit([compositionString](WebPageProxy& page) {
-        page.sendToFocusedOrMainFrameProcess(Messages::WebPage::CancelComposition(compositionString));
+    sendOrQueueInputMethodEdit([compositionString, editID = nextInputMethodEditID()](WebPageProxy& page) {
+        page.sendToFocusedOrMainFrameProcess(Messages::WebPage::CancelComposition(compositionString, editID));
     });
 }
 
@@ -20211,9 +20216,22 @@ void WebPageProxy::deleteSurrounding(int64_t offset, unsigned characterCount)
     if (!hasRunningProcess())
         return;
 
-    sendOrQueueInputMethodEdit([offset, characterCount](WebPageProxy& page) {
-        page.sendToFocusedOrMainFrameProcess(Messages::WebPage::DeleteSurrounding(offset, characterCount));
+    sendOrQueueInputMethodEdit([offset, characterCount, editID = nextInputMethodEditID()](WebPageProxy& page) {
+        page.sendToFocusedOrMainFrameProcess(Messages::WebPage::DeleteSurrounding(offset, characterCount, editID));
     });
+}
+
+// Input method edits are numbered in the order the input method makes them, so that an EditorState can say which of
+// them it includes. The numbers come from this process, so they stay in one sequence when the edits go to different
+// web processes.
+InputMethodEditIdentifier WebPageProxy::nextInputMethodEditID()
+{
+    return internals().lastInputMethodEditID.increment();
+}
+
+InputMethodEditIdentifier WebPageProxy::lastInputMethodEditID() const
+{
+    return internals().lastInputMethodEditID;
 }
 
 // Input method commits and preedit updates are key events. Other input method edits go to the same process as key

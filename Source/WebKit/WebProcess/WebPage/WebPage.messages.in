@@ -580,8 +580,8 @@ messages -> WebPage WantsAsyncDispatchMessage {
     SetCanRunModal(bool canRunModal)
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
-    CancelComposition(String text)
-    DeleteSurrounding(int64_t offset, unsigned characterCount)
+    CancelComposition(String text, WebKit::InputMethodEditIdentifier inputMethodEditID)
+    DeleteSurrounding(int64_t offset, unsigned characterCount, WebKit::InputMethodEditIdentifier inputMethodEditID)
 #endif
 
 #if PLATFORM(GTK)

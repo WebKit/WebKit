@@ -86,6 +86,11 @@ struct EditorState {
     bool hasComposition { false };
     bool triggeredByAccessibilitySelectionChange { false };
     bool isInPlugin { false };
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    // The last input method edit applied by the process that sent this state. Input method edits are numbered by the UI
+    // process, in the order the input method makes them.
+    InputMethodEditIdentifier inputMethodEditID;
+#endif
 #if PLATFORM(MAC)
     bool canEnableAutomaticSpellingCorrection { true };
     bool inputMethodUsesCorrectKeyEventOrder { false };
