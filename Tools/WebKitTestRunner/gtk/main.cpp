@@ -46,6 +46,10 @@ void initializeGtkSettings()
 int main(int argc, char** argv)
 {
     g_setenv("WEBKIT_DISABLE_MEMORY_PRESSURE_MONITOR", "1", FALSE);
+#if USE(GTK4)
+    // Pixel results come from the web process, so default to drawing the test window with GTK's cheapest renderer.
+    g_setenv("GSK_RENDERER", "cairo", FALSE);
+#endif
 #if USE(ATSPI)
     g_setenv("WEBKIT_A11Y_BUS_ADDRESS", "", FALSE);
 #if USE(GTK4)
