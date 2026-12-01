@@ -205,7 +205,7 @@ static void addUniversalActionsToDFA(DFA& dfa, UniversalActionSet&& universalAct
 }
 
 template<typename Functor>
-static bool compileToBytecode(CombinedURLFilters&& filters, UniversalActionSet&& universalActions, Functor writeBytecodeToClient)
+static bool compileToBytecode(CombinedURLFilters&& filters, UniversalActionSet&& universalActions, NOESCAPE const Function<void(size_t)>& processedPatternsHandler, Functor writeBytecodeToClient)
 {
     // Smaller maxNFASizes risk high compiling and interpreting times from having too many DFAs,
     // larger maxNFASizes use too much memory when compiling.
@@ -236,7 +236,7 @@ static bool compileToBytecode(CombinedURLFilters&& filters, UniversalActionSet&&
 
     const unsigned smallDFASize = 100;
     DFACombiner smallDFACombiner;
-    bool processedSuccessfully = filters.processNFAs(maxNFASize, [&](NFA&& nfa) {
+    auto convertNFA = [&](NFA&& nfa) {
 #if CONTENT_EXTENSIONS_STATE_MACHINE_DEBUGGING
         dataLogF("NFA\n");
         nfa.debugPrintDot();
@@ -254,7 +254,8 @@ static bool compileToBytecode(CombinedURLFilters&& filters, UniversalActionSet&&
             lowerDFAToBytecode(WTF::move(*dfa));
         }
         return true;
-    });
+    };
+    bool processedSuccessfully = filters.processNFAs(maxNFASize, WTF::move(convertNFA), processedPatternsHandler);
     if (!processedSuccessfully)
         return false;
 
@@ -385,17 +386,28 @@ std::error_code compileRuleList(ContentExtensionCompilationClient& client, Strin
     MonotonicTime totalNFAToByteCodeBuildTimeStart = MonotonicTime::now();
 #endif
 
-    bool success = compileToBytecode(WTF::move(urlFilters), WTF::move(universalActions), [&](Vector<DFABytecode>&& bytecode) {
+    size_t urlPatternCount = urlFilters.patternCount();
+    size_t topURLPatternCount = topURLFilters.patternCount();
+    size_t patternCount = urlPatternCount + topURLPatternCount + frameURLFilters.patternCount();
+    size_t patternsInEarlierFilters = 0;
+    Function<void(size_t)> reportProgress = [&](size_t processedPatternCount) {
+        client.reportProgress(patternsInEarlierFilters + processedPatternCount, patternCount);
+    };
+    reportProgress(0);
+
+    bool success = compileToBytecode(WTF::move(urlFilters), WTF::move(universalActions), reportProgress, [&](Vector<DFABytecode>&& bytecode) {
         client.writeURLFiltersBytecode(WTF::move(bytecode));
     });
     if (!success)
         return ContentExtensionError::ErrorWritingSerializedNFA;
-    success = compileToBytecode(WTF::move(topURLFilters), WTF::move(topURLUniversalActions), [&](Vector<DFABytecode>&& bytecode) {
+    patternsInEarlierFilters += urlPatternCount;
+    success = compileToBytecode(WTF::move(topURLFilters), WTF::move(topURLUniversalActions), reportProgress, [&](Vector<DFABytecode>&& bytecode) {
         client.writeTopURLFiltersBytecode(WTF::move(bytecode));
     });
     if (!success)
         return ContentExtensionError::ErrorWritingSerializedNFA;
-    success = compileToBytecode(WTF::move(frameURLFilters), WTF::move(frameURLUniversalActions), [&](Vector<DFABytecode>&& bytecode) {
+    patternsInEarlierFilters += topURLPatternCount;
+    success = compileToBytecode(WTF::move(frameURLFilters), WTF::move(frameURLUniversalActions), reportProgress, [&](Vector<DFABytecode>&& bytecode) {
         client.writeFrameURLFiltersBytecode(WTF::move(bytecode));
     });
     if (!success)

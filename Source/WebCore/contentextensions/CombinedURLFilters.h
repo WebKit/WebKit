@@ -43,8 +43,9 @@ public:
     ~CombinedURLFilters();
 
     void addPattern(uint64_t actionId, const Vector<Term>& pattern);
-    bool processNFAs(size_t maxNFASize, NOESCAPE const Function<bool(NFA&&)>&);
+    bool processNFAs(size_t maxNFASize, NOESCAPE const Function<bool(NFA&&)>&, NOESCAPE const Function<void(size_t)>& processedPatternsHandler = nullptr);
     NODELETE bool isEmpty() const;
+    size_t patternCount() const;
 
 #if CONTENT_EXTENSIONS_PERFORMANCE_REPORTING
     size_t memoryUsed() const;
