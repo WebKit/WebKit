@@ -36,6 +36,7 @@
 #import "Helpers/Utilities.h"
 #import <WebKit/WKFrameInfoPrivate.h>
 #import <WebKit/WKUIDelegate.h>
+#import <WebKit/WKUIDelegatePrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
 #import <WebKit/WKWebpagePreferences.h>
 #import <WebKit/_WKFrameHandle.h>
@@ -245,6 +246,61 @@ TEST(Printing, PreviewPageDoesNotDependOnPreviousOrientation)
 
     EXPECT_EQ(portraitPage, NSMakeRect(72, 72, 468, 648));
     EXPECT_EQ(portraitPageAfterLandscape, portraitPage);
+}
+
+@interface PrintHeaderAndFooterUIDelegate : NSObject <WKUIDelegatePrivate>
+@end
+
+@implementation PrintHeaderAndFooterUIDelegate
+- (CGFloat)_webViewHeaderHeight:(WKWebView *)webView
+{
+    return 30;
+}
+
+- (CGFloat)_webViewFooterHeight:(WKWebView *)webView
+{
+    return 30;
+}
+@end
+
+struct HeaderAndFooterMargins {
+    const char* name;
+    NSString *styleSheet;
+    std::optional<CGFloat> topMargin;
+    std::optional<CGFloat> bottomMargin;
+};
+
+class PageMarginsLeaveRoomForHeaderAndFooter : public testing::TestWithParam<HeaderAndFooterMargins> { };
+
+INSTANTIATE_TEST_SUITE_P(Printing, PageMarginsLeaveRoomForHeaderAndFooter, testing::Values(
+    HeaderAndFooterMargins { "NoPageRule", @"", 66, 66 },
+    HeaderAndFooterMargins { "NarrowMargins", @"@page { margin: 0.25in }", std::nullopt, std::nullopt },
+    HeaderAndFooterMargins { "NarrowTopMargin", @"@page { margin-top: 0 }", std::nullopt, 66 },
+    HeaderAndFooterMargins { "WideMargins", @"@page { margin: 1.5in }", 108, 108 }
+), [](auto& info) {
+    return std::string { info.param.name };
+});
+
+TEST_P(PageMarginsLeaveRoomForHeaderAndFooter, PrintInfoMargins)
+{
+    auto [name, styleSheet, topMargin, bottomMargin] = GetParam();
+    RetainPtr delegate = adoptNS([PrintHeaderAndFooterUIDelegate new]);
+    RetainPtr printInfo = adoptNS([[NSPrintInfo alloc] init]);
+    [printInfo setPaperSize:TestWebKitAPI::usLetterPaperSizeInPoints];
+    [printInfo setTopMargin:36];
+    [printInfo setBottomMargin:36];
+    NSRect imageableBounds = [printInfo imageablePageBounds];
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
+    [webView setUIDelegate:delegate];
+    [webView synchronouslyLoadHTMLString:[NSString stringWithFormat:@"<style>%@</style>Hello", styleSheet]];
+    RetainPtr operation = [webView printOperationWithPrintInfo:printInfo];
+    [NSPrintOperation setCurrentOperation:operation];
+    firstPageInPreview(operation, NSPaperOrientationPortrait);
+    [NSPrintOperation setCurrentOperation:nil];
+
+    EXPECT_FLOAT_EQ([[operation printInfo] topMargin], topMargin.value_or(TestWebKitAPI::usLetterPaperSizeInPoints.height - NSMaxY(imageableBounds) + 30));
+    EXPECT_FLOAT_EQ([[operation printInfo] bottomMargin], bottomMargin.value_or(NSMinY(imageableBounds) + 30));
 }
 
 #if HAVE(PDFKIT)
