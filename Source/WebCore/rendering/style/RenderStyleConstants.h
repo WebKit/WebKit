@@ -1118,6 +1118,12 @@ enum class Scroller : uint8_t {
     Self
 };
 
+enum class PageOrientation : uint8_t {
+    Upright,
+    RotateLeft,
+    RotateRight
+};
+
 enum class TextAnchor : uint8_t {
     Start,
     Middle,
@@ -1270,6 +1276,7 @@ WTF::TextStream& operator<<(WTF::TextStream&, OutlineStyle);
 WTF::TextStream& operator<<(WTF::TextStream&, WebCore::Overflow);
 WTF::TextStream& operator<<(WTF::TextStream&, OverflowAlignment);
 WTF::TextStream& operator<<(WTF::TextStream&, OverflowWrap);
+WTF::TextStream& operator<<(WTF::TextStream&, PageOrientation);
 WTF::TextStream& operator<<(WTF::TextStream&, PointerEvents);
 WTF::TextStream& operator<<(WTF::TextStream&, PortalActionType);
 WTF::TextStream& operator<<(WTF::TextStream&, PositionContextType);

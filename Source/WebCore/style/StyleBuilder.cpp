@@ -56,6 +56,7 @@
 #include "StyleCustomPropertyData.h"
 #include "StyleCustomPropertyRegistry.h"
 #include "StyleFontSizeFunctions.h"
+#include "StyleKeyword+Mappings.h"
 #include "StyleLocalPropertyRegistry.h"
 #include "StylePropertyShorthand.h"
 #include "StyleSubstitutionResolver.h"
@@ -483,6 +484,11 @@ void Builder::applyProperty(CSSPropertyID id, CSSValue& value, SelectorChecker::
         return;
     }
 
+    if (id == CSSPropertyID::PageOrientation && valueType == ApplyValueType::Value) [[unlikely]] {
+        applyPageOrientationDescriptor(valueToApply.get());
+        return;
+    }
+
     auto apply = [&](ApplyValueType valueType) {
         if (m_state->isBuildingHighlightStyle()) {
             BuilderGenerated::applyHighlightProperty(id, m_state, valueToApply.get(), valueType);
@@ -844,6 +850,11 @@ void Builder::applyPageSizeDescriptor(CSSValue& value)
         return;
 
     m_state->style().setPageSize(WTF::move(convertedPageSize));
+}
+
+void Builder::applyPageOrientationDescriptor(CSSValue& value)
+{
+    m_state->style().setPageOrientation(fromCSSValue<PageOrientation>(value));
 }
 
 const PropertyCascade* Builder::ensureRollbackCascadeForRevert()

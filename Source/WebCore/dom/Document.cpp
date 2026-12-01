@@ -3360,6 +3360,13 @@ bool Document::isPageBoxVisible(int pageIndex)
     return pageStyle->visibility() != Visibility::Hidden; // display property doesn't apply to @page.
 }
 
+PageOrientation Document::pageOrientation(int pageIndex)
+{
+    updateStyleIfNeeded();
+    auto style = protect(styleScope().resolver())->styleForPage(pageIndex);
+    return style->pageOrientation();
+}
+
 // Percentages use the page box left and right its width, top and bottom its height.
 // https://drafts.csswg.org/css-page-3/#page-properties
 static RectEdges<std::optional<float>> pageMarginForStyle(const Style::ComputedStyle& pageStyle, FloatSize pageBoxSize)
