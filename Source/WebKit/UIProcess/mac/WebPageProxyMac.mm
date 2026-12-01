@@ -1487,24 +1487,29 @@ RetainPtr<NSDictionary> WebPageProxy::frameInspectorHighlightsForTesting() const
     };
 
     auto pageGeometry { m_inspectorController->frameHighlightPageGeometry() };
+    auto highlights { m_inspectorController->frameHighlightsForDrawing() };
     NullGraphicsContext context;
+    auto geometry { InspectorOverlay::drawFrameHighlights(context, highlights, pageGeometry) };
 
     RetainPtr frames { adoptNS([[NSMutableArray alloc] init]) };
-    for (auto& frameHighlight : m_inspectorController->frameHighlights().values()) {
-        auto& highlight { frameHighlight.highlight.get() };
-        auto geometry { InspectorOverlay::drawFrameHighlight(context, highlight, pageGeometry) };
+    for (size_t frameIndex = 0; frameIndex < highlights.size(); ++frameIndex) {
+        auto& highlight { highlights[frameIndex].get() };
+        auto& frameGeometry { geometry.frames[frameIndex] };
 
         RetainPtr nodes { adoptNS([[NSMutableArray alloc] init]) };
-        for (size_t i = 0; i < geometry.nodes.size(); ++i) {
+        for (size_t i = 0; i < frameGeometry.nodes.size(); ++i) {
+            auto& nodeGeometry { frameGeometry.nodes[i] };
             RetainPtr node { adoptNS([[NSMutableDictionary alloc] init]) };
-            [node setObject:dictionaryForRect(geometry.nodes[i].bounds).get() forKey:@"bounds"];
+            [node setObject:dictionaryForRect(nodeGeometry.bounds).get() forKey:@"bounds"];
+            if (!nodeGeometry.guidesBounds.isEmpty())
+                [node setObject:dictionaryForRect(nodeGeometry.guidesBounds).get() forKey:@"guides"];
 
-            if (!geometry.nodes[i].titleBounds.isEmpty()) {
+            if (!nodeGeometry.titleBounds.isEmpty()) {
                 StringBuilder titleText;
                 for (auto& content : highlight.nodeInfos[i].titleContents)
                     titleText.append(content.text);
 
-                RetainPtr title { dictionaryForRect(geometry.nodes[i].titleBounds) };
+                RetainPtr title { dictionaryForRect(nodeGeometry.titleBounds) };
                 [title setObject:titleText.toString().createNSString().get() forKey:@"text"];
                 [node setObject:title.get() forKey:@"title"];
             }
@@ -1519,10 +1524,24 @@ RetainPtr<NSDictionary> WebPageProxy::frameInspectorHighlightsForTesting() const
         [frames addObject:@{ @"nodes": nodes.get(), @"quads": quads.get() }];
     }
 
-    return @{
+    RetainPtr result { adoptNS([@{
         @"frames": frames.get(),
         @"viewport": @{ @"width": @(pageGeometry.viewportSize.width()), @"height": @(pageGeometry.viewportSize.height()) },
-    };
+    } mutableCopy]) };
+
+    if (auto& rulers { geometry.rulers }) {
+        [result setObject:@{
+            @"top": @(rulers->drawTopEdge),
+            @"left": @(rulers->drawLeftEdge),
+            @"viewportLabel": rulers->viewportSizeText.createNSString().get(),
+        } forKey:@"rulers"];
+    }
+
+    // What the view last drew against, rather than what this recomputes, so tests can check that it redraws.
+    if (auto& drawnPageGeometry { m_inspectorController->drawnFrameHighlightPageGeometry() })
+        [result setObject:@{ @"x": @(drawnPageGeometry->scrollOffset.x()), @"y": @(drawnPageGeometry->scrollOffset.y()) } forKey:@"drawnScrollOffset"];
+
+    return result;
 }
 
 } // namespace WebKit

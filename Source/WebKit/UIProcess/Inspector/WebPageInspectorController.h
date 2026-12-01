@@ -141,7 +141,12 @@ public:
     void setFrameHighlight(WebCore::FrameIdentifier, WebCore::ProcessIdentifier, WebCore::InspectorOverlayHighlight&&);
     void clearFrameHighlight(WebCore::FrameIdentifier);
     const FrameHighlights& frameHighlights() const LIFETIME_BOUND { return m_frameHighlights; }
+    Vector<std::reference_wrapper<const WebCore::InspectorOverlayHighlight>> frameHighlightsForDrawing() const LIFETIME_BOUND;
     WebCore::InspectorOverlay::PageGeometry frameHighlightPageGeometry() const;
+
+    // The page geometry the view last drew frame highlights against, so it can tell when to redraw, and tests can check it.
+    const std::optional<WebCore::InspectorOverlay::PageGeometry>& drawnFrameHighlightPageGeometry() const LIFETIME_BOUND { return m_drawnFrameHighlightPageGeometry; }
+    void setDrawnFrameHighlightPageGeometry(std::optional<WebCore::InspectorOverlay::PageGeometry>&& pageGeometry) { m_drawnFrameHighlightPageGeometry = WTF::move(pageGeometry); }
 #endif
 
 private:
@@ -187,6 +192,7 @@ private:
     CompletionHandler<void()> m_timelineScreenshotCompletionHandler;
 #if PLATFORM(MAC)
     FrameHighlights m_frameHighlights;
+    std::optional<WebCore::InspectorOverlay::PageGeometry> m_drawnFrameHighlightPageGeometry;
 #endif
 };
 

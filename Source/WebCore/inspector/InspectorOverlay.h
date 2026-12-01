@@ -191,6 +191,7 @@ struct InspectorOverlayHighlight {
     Vector<FlexHighlightOverlay> flexHighlightOverlays;
     std::optional<RulerData> rulerData;
     Vector<NodeInfo> nodeInfos;
+    bool showRulers { false };
 
     friend bool operator==(const InspectorOverlayHighlight&, const InspectorOverlayHighlight&) = default;
 
@@ -273,14 +274,33 @@ public:
     struct PageGeometry {
         FloatSize viewportSize;
         FloatBoxExtent obscuredContentInsets;
+        IntPoint scrollOffset;
+        FloatSize visualViewportSize;
+        float pageScaleFactor { 1 };
+        float pageZoomFactor { 1 };
+        String fontFamily;
+
+        friend bool operator==(const PageGeometry&, const PageGeometry&) = default;
     };
 
     struct FrameHighlightGeometry {
         struct NodeGeometry {
             FloatRect bounds;
             FloatRect titleBounds;
+            FloatRect guidesBounds;
         };
         Vector<NodeGeometry> nodes;
+    };
+
+    struct DrawnRulers {
+        bool drawTopEdge { true };
+        bool drawLeftEdge { true };
+        String viewportSizeText;
+    };
+
+    struct FrameHighlightsGeometry {
+        Vector<FrameHighlightGeometry> frames;
+        std::optional<DrawnRulers> rulers;
     };
 
     void update();
@@ -329,10 +349,12 @@ public:
         float pageScaleFactor { 1 };
     };
 
-    WEBCORE_EXPORT static void drawBounds(GraphicsContext&, std::span<const FloatRect>, const RulerViewport&);
-    WEBCORE_EXPORT static void drawRulers(GraphicsContext&, const Highlight::RulerData&, const RulerViewport&, const Path& titlePath);
+    // Return what they drew, for testing.
+    WEBCORE_EXPORT static FloatRect drawBounds(GraphicsContext&, std::span<const FloatRect>, const RulerViewport&);
+    WEBCORE_EXPORT static std::optional<DrawnRulers> drawRulers(GraphicsContext&, const Highlight::RulerData&, const RulerViewport&, const Path& titlePath);
 
-    WEBCORE_EXPORT static FrameHighlightGeometry drawFrameHighlight(GraphicsContext&, const Highlight&, const PageGeometry&);
+    // Draws the ruler bars once, after every highlight, so highlights of several frames do not stack their rulers.
+    WEBCORE_EXPORT static FrameHighlightsGeometry drawFrameHighlights(GraphicsContext&, const Vector<std::reference_wrapper<const Highlight>>&, const PageGeometry&);
 
 private:
     using TimeRectPair = std::pair<MonotonicTime, FloatRect>;
@@ -350,6 +372,7 @@ private:
 
     std::optional<Highlight::RulerData> buildRulerData(const Highlight::Bounds&) const;
     std::optional<RulerViewport> rulerViewport() const;
+    static FrameHighlightGeometry drawFrameHighlight(GraphicsContext&, const Highlight&, const PageGeometry&, std::optional<RulerExclusion>&);
 
     Path drawElementTitle(GraphicsContext&, Node&, const Highlight::Bounds&);
     

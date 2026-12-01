@@ -782,8 +782,10 @@ void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, Insp
         }
     }
 
-    if (localRootView)
+    if (localRootView) {
+        highlight.showRulers = m_showRulersForNodeHighlight;
         mapToMainFrameView(highlight, *localRootView, *geometryView);
+    }
 }
 
 void InspectorOverlay::hideHighlight()
@@ -861,6 +863,7 @@ void InspectorOverlay::setIndicating(bool indicating)
 bool InspectorOverlay::shouldDrawRulers() const
 {
     // Rulers are page-wide, so a frame overlay draws neither them nor their guide lines and insets.
+    // On macOS the UI process draws them for a frame highlight, see drawFrameHighlight().
     if (isFrameScoped())
         return false;
 
@@ -1144,7 +1147,7 @@ void InspectorOverlay::drawBounds(GraphicsContext& context, const InspectorOverl
         drawBounds(context, std::span { &bounds, 1 }, *viewport);
 }
 
-void InspectorOverlay::drawBounds(GraphicsContext& context, std::span<const FloatRect> boundsForGuides, const RulerViewport& viewport)
+FloatRect InspectorOverlay::drawBounds(GraphicsContext& context, std::span<const FloatRect> boundsForGuides, const RulerViewport& viewport)
 {
     auto& viewportSize = viewport.size;
     auto& obscuredContentInsets = viewport.obscuredContentInsets;
@@ -1185,7 +1188,7 @@ void InspectorOverlay::drawBounds(GraphicsContext& context, std::span<const Floa
     }
 
     if (path.isEmpty())
-        return;
+        return { };
 
     GraphicsContextStateSaver stateSaver(context);
 
@@ -1195,6 +1198,8 @@ void InspectorOverlay::drawBounds(GraphicsContext& context, std::span<const Floa
     context.setStrokeColor(boundsColor);
 
     context.strokePath(path);
+
+    return path.boundingRect();
 }
 
 void InspectorOverlay::drawRulers(GraphicsContext& context, const InspectorOverlay::RulerExclusion& rulerExclusion)
@@ -1207,7 +1212,7 @@ void InspectorOverlay::drawRulers(GraphicsContext& context, const InspectorOverl
     drawRulers(context, *rulerData, *viewport, rulerExclusion.titlePath);
 }
 
-void InspectorOverlay::drawRulers(GraphicsContext& context, const Highlight::RulerData& rulerData, const RulerViewport& viewport, const Path& titlePath)
+auto InspectorOverlay::drawRulers(GraphicsContext& context, const Highlight::RulerData& rulerData, const RulerViewport& viewport, const Path& titlePath) -> std::optional<DrawnRulers>
 {
     constexpr auto rulerBackgroundColor = Color::white.colorWithAlphaByte(153);
     constexpr auto lightRulerColor = Color::black.colorWithAlphaByte(51);
@@ -1215,7 +1220,7 @@ void InspectorOverlay::drawRulers(GraphicsContext& context, const Highlight::Rul
 
     float pageFactor = rulerData.pageZoomFactor * viewport.pageScaleFactor;
     if (!Highlight::RulerData::isValidPageZoomFactor(rulerData.pageZoomFactor) || !(pageFactor > 0) || !std::isfinite(pageFactor))
-        return;
+        return std::nullopt;
 
     auto& bounds = rulerData.bounds;
     auto& obscuredContentInsets = viewport.obscuredContentInsets;
@@ -1245,7 +1250,7 @@ void InspectorOverlay::drawRulers(GraphicsContext& context, const Highlight::Rul
     constexpr float maxTickCoordinate = 1 << 24;
     if (!(width > 0 && width <= maxRulerExtent && height > 0 && height <= maxRulerExtent)
         || !(minX >= -maxTickCoordinate && minY >= -maxTickCoordinate && maxX <= maxTickCoordinate && maxY <= maxTickCoordinate))
-        return;
+        return std::nullopt;
 
     bool drawTopEdge = true;
     bool drawLeftEdge = true;
@@ -1373,6 +1378,8 @@ void InspectorOverlay::drawRulers(GraphicsContext& context, const Highlight::Rul
         }
     }
 
+    DrawnRulers rulers { drawTopEdge, drawLeftEdge, { } };
+
     // Draw viewport size.
     {
         FontCascadeDescription fontDescription;
@@ -1382,7 +1389,8 @@ void InspectorOverlay::drawRulers(GraphicsContext& context, const Highlight::Rul
         FontCascade font(WTF::move(fontDescription));
         font.update(nullptr);
 
-        TextRun viewportTextRun(makeString(viewport.visualViewportSize.width() / rulerData.pageZoomFactor, "px"_s, ' ', multiplicationSign, ' ', viewport.visualViewportSize.height() / rulerData.pageZoomFactor, "px"_s));
+        rulers.viewportSizeText = makeString(viewport.visualViewportSize.width() / rulerData.pageZoomFactor, "px"_s, ' ', multiplicationSign, ' ', viewport.visualViewportSize.height() / rulerData.pageZoomFactor, "px"_s);
+        TextRun viewportTextRun(rulers.viewportSizeText);
 
         const float margin = 4;
         const float padding = 2;
@@ -1428,6 +1436,8 @@ void InspectorOverlay::drawRulers(GraphicsContext& context, const Highlight::Rul
         context.setFillColor(Color::black);
         context.drawText(font, viewportTextRun, { margin +  padding, margin + padding + fontHeight - font.metricsOfPrimaryFont().intDescent() });
     }
+
+    return rulers;
 }
 
 NODELETE static bool rendererIsFlexboxItem(RenderObject& renderer)
@@ -1653,13 +1663,47 @@ Path InspectorOverlay::drawElementTitle(GraphicsContext& context, Node& node, co
     return drawElementTitleLabel(context, label);
 }
 
-auto InspectorOverlay::drawFrameHighlight(GraphicsContext& context, const Highlight& highlight, const PageGeometry& pageGeometry) -> FrameHighlightGeometry
+static InspectorOverlay::RulerViewport rulerViewportForPageGeometry(const InspectorOverlay::PageGeometry& pageGeometry)
+{
+    return { pageGeometry.viewportSize, pageGeometry.visualViewportSize, pageGeometry.obscuredContentInsets, FloatPoint { pageGeometry.scrollOffset }, pageGeometry.pageScaleFactor };
+}
+
+auto InspectorOverlay::drawFrameHighlights(GraphicsContext& context, const Vector<std::reference_wrapper<const Highlight>>& highlights, const PageGeometry& pageGeometry) -> FrameHighlightsGeometry
+{
+    FrameHighlightsGeometry geometry;
+    std::optional<RulerExclusion> rulerExclusion;
+    for (auto& highlight : highlights)
+        geometry.frames.append(drawFrameHighlight(context, highlight.get(), pageGeometry, rulerExclusion));
+
+    if (rulerExclusion)
+        geometry.rulers = drawRulers(context, { rulerExclusion->bounds, { }, pageGeometry.pageZoomFactor, pageGeometry.fontFamily }, rulerViewportForPageGeometry(pageGeometry), rulerExclusion->titlePath);
+
+    return geometry;
+}
+
+// Adds to rulerExclusion when the highlight asks for rulers, which drawFrameHighlights() draws after every highlight.
+auto InspectorOverlay::drawFrameHighlight(GraphicsContext& context, const Highlight& highlight, const PageGeometry& pageGeometry, std::optional<RulerExclusion>& highlightsRulerExclusion) -> FrameHighlightGeometry
 {
     FrameHighlightGeometry geometry;
+
+    RulerExclusion* rulerExclusion { nullptr };
+    auto titleInsets { pageGeometry.obscuredContentInsets };
+    if (highlight.showRulers) {
+        if (!highlightsRulerExclusion)
+            highlightsRulerExclusion.emplace();
+        rulerExclusion = &*highlightsRulerExclusion;
+        titleInsets.setTop(titleInsets.top() + rulerSize);
+        titleInsets.setLeft(titleInsets.left() + rulerSize);
+    }
 
     if (highlight.type == Highlight::Type::Rects && !highlight.quads.isEmpty()) {
         Highlight::Bounds bounds;
         drawOutlinedQuad(context, highlight.quads[0], highlight.contentColor, highlight.contentOutlineColor, bounds);
+
+        if (rulerExclusion) {
+            drawBounds(context, std::span { &bounds, 1 }, rulerViewportForPageGeometry(pageGeometry));
+            rulerExclusion->bounds.unite(bounds);
+        }
     }
 
     for (auto& nodeInfo : highlight.nodeInfos) {
@@ -1669,12 +1713,25 @@ auto InspectorOverlay::drawFrameHighlight(GraphicsContext& context, const Highli
         if (nodeInfo.shapeOutside)
             drawShapeHighlight(context, *nodeInfo.shapeOutside, bounds);
 
+        FloatRect guidesBounds;
+        if (rulerExclusion)
+            guidesBounds = drawBounds(context, std::span { &bounds, 1 }, rulerViewportForPageGeometry(pageGeometry));
+
+        Path titlePath;
         FloatRect titleBounds;
         if (!bounds.isEmpty() && !nodeInfo.titleContents.isEmpty()) {
             auto titleContents { nodeInfo.titleContents };
-            auto label { elementTitleLabel(WTF::move(titleContents), bounds, pageGeometry.viewportSize, pageGeometry.obscuredContentInsets) };
-            titleBounds = drawElementTitleLabel(context, label).boundingRect();
-            titleBounds.moveBy(label.location());
+            auto label { elementTitleLabel(WTF::move(titleContents), bounds, pageGeometry.viewportSize, titleInsets) };
+            // InspectorOverlayLabel::draw() returns the path relative to the label's location.
+            titlePath = drawElementTitleLabel(context, label);
+            titlePath.translate(toFloatSize(label.location()));
+            titleBounds = titlePath.boundingRect();
+        }
+
+        if (rulerExclusion) {
+            rulerExclusion->bounds.unite(bounds);
+            if (highlight.type == Highlight::Type::Node)
+                rulerExclusion->titlePath = WTF::move(titlePath);
         }
 
         if (nodeInfo.gridHighlightOverlay)
@@ -1683,7 +1740,7 @@ auto InspectorOverlay::drawFrameHighlight(GraphicsContext& context, const Highli
         if (nodeInfo.flexHighlightOverlay)
             drawFlexOverlay(context, *nodeInfo.flexHighlightOverlay);
 
-        geometry.nodes.append({ bounds, titleBounds });
+        geometry.nodes.append({ bounds, titleBounds, guidesBounds });
     }
 
     for (auto& gridHighlightOverlay : highlight.gridHighlightOverlays)

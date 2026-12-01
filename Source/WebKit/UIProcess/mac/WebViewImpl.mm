@@ -695,6 +695,7 @@ static void* keyValueObservingContext = &keyValueObservingContext;
 
 @interface WKInspectorFrameHighlightView : NSView
 - (instancetype)initWithFrame:(NSRect)frame page:(WebKit::WebPageProxy&)page;
+- (void)pageGeometryMayHaveChanged;
 @end
 
 @implementation WKInspectorFrameHighlightView {
@@ -756,6 +757,7 @@ static void* keyValueObservingContext = &keyValueObservingContext;
 
     auto& inspectorController { page->inspectorController() };
     auto pageGeometry { inspectorController.frameHighlightPageGeometry() };
+    inspectorController.setDrawnFrameHighlightPageGeometry(pageGeometry);
 
     RetainPtr cgContext { surface->createPlatformContext() };
     {
@@ -765,8 +767,7 @@ static void* keyValueObservingContext = &keyValueObservingContext;
         context.scale({ static_cast<float>(scale), static_cast<float>(-scale) });
         context.clip({ { }, pageGeometry.viewportSize });
 
-        for (auto& frameHighlight : inspectorController.frameHighlights().values())
-            WebCore::InspectorOverlay::drawFrameHighlight(context, frameHighlight.highlight.get(), pageGeometry);
+        WebCore::InspectorOverlay::drawFrameHighlights(context, inspectorController.frameHighlightsForDrawing(), pageGeometry);
     }
     CGContextFlush(cgContext.get());
 
@@ -780,6 +781,13 @@ static void* keyValueObservingContext = &keyValueObservingContext;
     [super viewDidChangeBackingProperties];
     _spareSurface = nullptr;
     [self setNeedsDisplay:YES];
+}
+
+- (void)pageGeometryMayHaveChanged
+{
+    RefPtr page { _page };
+    if (page && page->inspectorController().frameHighlightPageGeometry() != page->inspectorController().drawnFrameHighlightPageGeometry())
+        [self setNeedsDisplay:YES];
 }
 
 @end
@@ -2011,6 +2019,7 @@ void WebViewImpl::removePDFHUD(PDFPluginIdentifier identifier)
 void WebViewImpl::frameInspectorHighlightsDidChange()
 {
     if (m_page->inspectorController().frameHighlights().isEmpty()) {
+        m_page->inspectorController().setDrawnFrameHighlightPageGeometry(std::nullopt);
         [std::exchange(m_inspectorFrameHighlightView, nil) removeFromSuperview];
         return;
     }
@@ -2021,6 +2030,11 @@ void WebViewImpl::frameInspectorHighlightsDidChange()
     }
 
     [m_inspectorFrameHighlightView setNeedsDisplay:YES];
+}
+
+void WebViewImpl::frameInspectorHighlightPageGeometryMayHaveChanged()
+{
+    [m_inspectorFrameHighlightView pageGeometryMayHaveChanged];
 }
 
 void WebViewImpl::removeAllPDFHUDs()

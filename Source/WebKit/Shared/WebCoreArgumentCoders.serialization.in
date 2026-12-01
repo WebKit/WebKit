@@ -5666,6 +5666,7 @@ header: <WebCore/InspectorOverlay.h>
     Vector<WebCore::InspectorOverlayHighlight::FlexHighlightOverlay> flexHighlightOverlays;
     std::optional<WebCore::InspectorOverlayHighlight::RulerData> rulerData;
     Vector<WebCore::InspectorOverlayHighlight::NodeInfo> nodeInfos;
+    bool showRulers;
 };
 
 #endif
