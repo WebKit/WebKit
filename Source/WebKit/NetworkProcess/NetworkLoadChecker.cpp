@@ -668,6 +668,14 @@ StoredCredentialsPolicy NetworkLoadChecker::storedCredentialsPolicy() const
     return crossOriginEmbedderPolicyAllowsCredentials() ? m_storedCredentialsPolicy : StoredCredentialsPolicy::DoNotUse;
 }
 
+void NetworkLoadChecker::applyCredentialsPolicy(ResourceRequest& request, StoredCredentialsPolicy& storedCredentialsPolicy) const
+{
+    if (storedCredentialsPolicy == StoredCredentialsPolicy::Use)
+        storedCredentialsPolicy = this->storedCredentialsPolicy();
+    if (!crossOriginEmbedderPolicyAllowsCredentials())
+        request.setAllowCookies(false);
+}
+
 bool NetworkLoadChecker::doesNotNeedCORSCheck(const URL& url) const
 {
     if (m_options.mode == FetchOptions::Mode::NoCors || m_options.mode == FetchOptions::Mode::Navigate)

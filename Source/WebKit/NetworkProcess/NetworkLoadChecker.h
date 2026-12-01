@@ -112,6 +112,7 @@ public:
 
     const URL& url() const LIFETIME_BOUND { return m_url; }
     NODELETE WebCore::StoredCredentialsPolicy storedCredentialsPolicy() const;
+    void applyCredentialsPolicy(WebCore::ResourceRequest&, WebCore::StoredCredentialsPolicy&) const;
 
     WebCore::NetworkLoadInformation takeNetworkLoadInformation() { return WTF::move(m_loadInformation); }
     void storeRedirectionIfNeeded(const WebCore::ResourceRequest&, const WebCore::ResourceResponse&);
