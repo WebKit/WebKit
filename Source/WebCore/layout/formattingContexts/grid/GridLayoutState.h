@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "BaselineSharingGroups.h"
 #include "GridLayoutConstraints.h"
 #include "StyleContentAlignmentData.h"
 
@@ -38,6 +39,7 @@ struct GridLayoutState {
     const LayoutUnit usedRowGap;
     const BitVector collapsedColumnTracksList;
     const BitVector collapsedRowTracksList;
+    const BaselineSharingGroups baselineSharingGroups;
 };
 
 } // namespace WebCore::Layout

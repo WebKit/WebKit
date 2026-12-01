@@ -26,6 +26,7 @@
 #include "config.h"
 #include "GridLayout.h"
 
+#include "BaselineSharingGroups.h"
 #include "GridAreaLines.h"
 #include "GridAreaSizes.h"
 #include "GridItemRect.h"
@@ -90,7 +91,7 @@ static GridAreaSizes computeGridAreaSizes(const PlacedGridItems& gridItems, cons
 }
 
 // https://drafts.csswg.org/css-align-3/#align-by-baseline
-static Vector<std::optional<LayoutUnit>> computeBaselineAlignedMarginBoxPositions(const PlacedGridItems& placedGridItems, LogicalBoxAxis alignmentAxis, const Vector<UsedMargins>& usedMargins,
+static Vector<std::optional<LayoutUnit>> computeBaselineAlignedMarginBoxPositions(const PlacedGridItems& placedGridItems, const AxisBaselineSharingGroups& baselineSharingGroups, LogicalBoxAxis alignmentAxis, const Vector<UsedMargins>& usedMargins,
     const Vector<LayoutUnit>& borderBoxSizes, const Vector<LayoutUnit>& gridAreaSizes, const TrackSizes& trackSizes, const BitVector& collapsedTracksList, LayoutUnit gap, const IntegrationUtils& integrationUtils)
 {
     auto gridAreaStartPosition = [&](size_t gridItemIndex) {
@@ -113,7 +114,7 @@ static Vector<std::optional<LayoutUnit>> computeBaselineAlignedMarginBoxPosition
     };
 
     Vector<std::optional<LayoutUnit>> baselineAlignedMarginBoxPositions(placedGridItems.size());
-    for (auto& baselineSharingGroup : GridLayoutUtils::baselineSharingGroups(placedGridItems, alignmentAxis)) {
+    for (auto& baselineSharingGroup : baselineSharingGroups) {
         auto& gridItemIndexes = baselineSharingGroup.gridItemIndexes;
 
         // 1. Find where each item's baseline would be, in the grid container's coordinates, if the
@@ -164,9 +165,10 @@ GridItemRects GridLayout::layout(const PlacedGridItems& placedGridItems, const T
     auto usedInlineMarginsForAlignment = computeMarginsForAlignment(placedGridItems, LogicalBoxAxis::Inline, usedInlineSizes, gridAreaSizes);
     auto usedBlockMarginsForAlignment = computeMarginsForAlignment(placedGridItems, LogicalBoxAxis::Block, usedBlockSizes, gridAreaSizes);
 
-    auto inlineAxisBaselineAlignedMarginBoxPositions = computeBaselineAlignedMarginBoxPositions(placedGridItems, LogicalBoxAxis::Inline, usedInlineMarginsForAlignment, usedInlineSizes,
+    auto& baselineSharingGroups = gridLayoutState.baselineSharingGroups;
+    auto inlineAxisBaselineAlignedMarginBoxPositions = computeBaselineAlignedMarginBoxPositions(placedGridItems, baselineSharingGroups.inlineAxis, LogicalBoxAxis::Inline, usedInlineMarginsForAlignment, usedInlineSizes,
         gridAreaSizes.inlineSizes, usedTrackSizes.columnSizes, gridLayoutState.collapsedColumnTracksList, gridLayoutState.usedColumnGap, formattingContext.integrationUtils());
-    auto blockAxisBaselineAlignedMarginBoxPositions = computeBaselineAlignedMarginBoxPositions(placedGridItems, LogicalBoxAxis::Block, usedBlockMarginsForAlignment, usedBlockSizes,
+    auto blockAxisBaselineAlignedMarginBoxPositions = computeBaselineAlignedMarginBoxPositions(placedGridItems, baselineSharingGroups.blockAxis, LogicalBoxAxis::Block, usedBlockMarginsForAlignment, usedBlockSizes,
         gridAreaSizes.blockSizes, usedTrackSizes.rowSizes, gridLayoutState.collapsedRowTracksList, gridLayoutState.usedRowGap, formattingContext.integrationUtils());
 
     auto inlineAxisPositions = performSelfAlignment(placedGridItems, LogicalBoxAxis::Inline, usedInlineMarginsForAlignment, usedInlineSizes, gridAreaSizes.inlineSizes, inlineAxisBaselineAlignedMarginBoxPositions);

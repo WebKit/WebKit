@@ -42,6 +42,7 @@ class ElementBox;
 class PlacedGridItem;
 class UnplacedGridItem;
 
+struct BaselineSharingGroup;
 struct FlowRelativeAreaLines;
 struct ComputedSizes;
 struct FlexTrack;
@@ -52,6 +53,7 @@ struct TrackSizingItem;
 struct UnsizedTrack;
 
 
+using AxisBaselineSharingGroups = Vector<BaselineSharingGroup>;
 using BorderBoxPositions = Vector<LayoutUnit>;
 using FlexTracks = Vector<FlexTrack>;
 using GridAreas = Vector<std::pair<UnplacedGridItem, GridAreaLines>>;
