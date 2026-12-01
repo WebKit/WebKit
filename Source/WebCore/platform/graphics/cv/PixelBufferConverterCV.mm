@@ -132,7 +132,7 @@ static bool canCopyPlanes(OSType sourceFormat, OSType destinationFormat)
 {
     auto source = PlanarImageConverter::pixelFormatDescription(sourceFormat);
     auto destination = PlanarImageConverter::pixelFormatDescription(destinationFormat);
-    return source && destination && source->subsampling == destination->subsampling && (source->alpha || !destination->alpha);
+    return source && destination && PlanarImageConverter::canCopyColorPlanes(source->subsampling, destination->subsampling);
 }
 
 RetainPtr<CVPixelBufferRef> PixelBufferConverter::createPixelBuffer(Pool& pool, OSType pixelFormat, CVPixelBufferRef source)
@@ -174,9 +174,17 @@ RetainPtr<CVPixelBufferRef> PixelBufferConverter::copyPlanes(CVPixelBufferRef so
         CVBufferRemoveAttachment(destination, kCVImageBufferAlphaChannelModeKey);
         return destination;
     }
-    if (!PlanarImageConverter::copyAlphaPlane(source, destination))
+    if (!writeAlphaPlane(source, destination))
         return nullptr;
     return destination;
+}
+
+// The destination has an alpha plane.
+bool PixelBufferConverter::writeAlphaPlane(CVPixelBufferRef source, CVPixelBufferRef destination)
+{
+    if (hasAlphaPlane(CVPixelBufferGetPixelFormatType(source)))
+        return PlanarImageConverter::copyAlphaPlane(source, destination);
+    return m_fillAddedAlpha == FillAddedAlpha::No || PlanarImageConverter::fillAlphaPlaneOpaque(destination);
 }
 
 RetainPtr<VTPixelTransferSessionRef> PixelBufferConverter::transferSession(const PlatformVideoColorSpace& colorSpace)
@@ -222,7 +230,7 @@ RetainPtr<CVPixelBufferRef> PixelBufferConverter::convertWithVideoToolbox(CVPixe
         return nullptr;
     }
 
-    if (sourceHasAlphaPlane && hasAlphaPlane(destinationFormat) && !PlanarImageConverter::copyAlphaPlane(source, destination))
+    if (hasAlphaPlane(destinationFormat) && !writeAlphaPlane(source, destination))
         return nullptr;
     return destination;
 }

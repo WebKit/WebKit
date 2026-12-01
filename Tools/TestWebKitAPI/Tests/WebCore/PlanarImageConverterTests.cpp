@@ -26,6 +26,7 @@
 #include "config.h"
 
 #include <WebCore/PlanarImageConverter.h>
+#include <cmath>
 #include <limits>
 #include <wtf/Vector.h>
 
@@ -270,7 +271,7 @@ TEST(PlanarImageConverter, CopyPlaneRejectsUnsupportedConversions)
     EXPECT_FALSE(copyPlane(asSource(tenBit), small));
 }
 
-TEST(PlanarImageConverter, CopyBackendOnlyCopies)
+TEST(PlanarImageConverter, CopyBackendDoesNotShiftSamples)
 {
     BackendScope scope { Backend::Copy };
     Vector<uint8_t> sourceStorage;
@@ -421,7 +422,164 @@ TEST(PlanarImageConverter, DownsampleWithBoxFilter)
     EXPECT_EQ(sampleAt(asSource(eightBitQuarter), 1, 0), 100);
 }
 
-#if USE(ACCELERATE)
+TEST(PlanarImageConverter, UpsampleVertically)
+{
+    // Rows that aren't 2-byte aligned, with a padded stride.
+    for (size_t destinationHeight : { 4u, 3u }) {
+        Vector<uint8_t> sourceStorage;
+        Vector<uint8_t> destinationStorage;
+        auto source = allocatePlane(sourceStorage, 3, 2, eightBit, 2, 1, 3);
+        auto destination = allocatePlane(destinationStorage, 3, destinationHeight, eightBit, 2, 1, 3);
+        for (size_t y = 0; y < 2; ++y) {
+            for (size_t x = 0; x < 3; ++x) {
+                setSampleAt(source, x, y, 10 * y + x, 0);
+                setSampleAt(source, x, y, 100 + 10 * y + x, 1);
+            }
+        }
+        ASSERT_TRUE(upsampleVertically(asSource(source), destination)) << "height " << destinationHeight;
+        for (size_t y = 0; y < destinationHeight; ++y) {
+            for (size_t x = 0; x < 3; ++x) {
+                EXPECT_EQ(sampleAt(asSource(destination), x, y, 0), 10 * (y / 2) + x) << "height " << destinationHeight << " at " << x << "," << y;
+                EXPECT_EQ(sampleAt(asSource(destination), x, y, 1), 100 + 10 * (y / 2) + x) << "height " << destinationHeight << " at " << x << "," << y;
+            }
+        }
+        EXPECT_EQ(countModifiedBytesOutsideRows(destinationStorage.span(), 1, asSource(destination)), 0u);
+    }
+
+    Vector<uint8_t> oneRowStorage;
+    Vector<uint8_t> oneRowDestinationStorage;
+    auto oneRow = allocatePlane(oneRowStorage, 2, 1, eightBit);
+    auto oneRowDestination = allocatePlane(oneRowDestinationStorage, 2, 1, eightBit);
+    fill(oneRow, 7);
+    ASSERT_TRUE(upsampleVertically(asSource(oneRow), oneRowDestination));
+    EXPECT_EQ(sampleAt(asSource(oneRowDestination), 1, 0), 7);
+
+    Vector<uint8_t> fullStorage;
+    Vector<uint8_t> videoStorage;
+    auto full = allocatePlane(fullStorage, 2, 2, eightBit, 2);
+    auto video = allocatePlane(videoStorage, 2, 3, tenBitMSB, 2);
+    setSampleAt(full, 0, 0, 0, 0);
+    setSampleAt(full, 0, 0, 255, 1);
+    setSampleAt(full, 1, 0, 128, 0);
+    setSampleAt(full, 1, 0, 128, 1);
+    setSampleAt(full, 0, 1, 64, 0);
+    setSampleAt(full, 0, 1, 192, 1);
+    setSampleAt(full, 1, 1, 255, 0);
+    setSampleAt(full, 1, 1, 0, 1);
+    ASSERT_TRUE(upsampleVertically(asSource(full), video, RangeConversion::FullToVideo, Component::Chroma));
+    for (size_t y = 0; y < 2; ++y) {
+        EXPECT_EQ(sampleAt(asSource(video), 0, y, 0), 62 << 6);
+        EXPECT_EQ(sampleAt(asSource(video), 0, y, 1), 958 << 6);
+        EXPECT_EQ(sampleAt(asSource(video), 1, y, 0), 512 << 6);
+        EXPECT_EQ(sampleAt(asSource(video), 1, y, 1), 512 << 6);
+    }
+    EXPECT_EQ(sampleAt(asSource(video), 0, 2, 0), 287 << 6);
+    EXPECT_EQ(sampleAt(asSource(video), 0, 2, 1), 737 << 6);
+    EXPECT_EQ(sampleAt(asSource(video), 1, 2, 0), 958 << 6);
+    EXPECT_EQ(sampleAt(asSource(video), 1, 2, 1), 62 << 6);
+
+    Vector<uint8_t> tallStorage;
+    Vector<uint8_t> sameHeightStorage;
+    Vector<uint8_t> narrowStorage;
+    auto tall = allocatePlane(tallStorage, 2, 5, tenBitMSB, 2);
+    auto sameHeight = allocatePlane(sameHeightStorage, 2, 2, tenBitMSB, 2);
+    auto narrow = allocatePlane(narrowStorage, 1, 4, tenBitMSB, 2);
+    EXPECT_FALSE(upsampleVertically(asSource(full), tall, RangeConversion::FullToVideo, Component::Chroma));
+    EXPECT_FALSE(upsampleVertically(asSource(full), sameHeight, RangeConversion::FullToVideo, Component::Chroma));
+    EXPECT_FALSE(upsampleVertically(asSource(full), narrow, RangeConversion::FullToVideo, Component::Chroma));
+
+    // A copy that changes the sample format.
+    if (!isBackendAvailable(Backend::PlatformFrameworks) && !isBackendAvailable(Backend::LibYUV))
+        return;
+    Vector<uint8_t> lsbStorage;
+    Vector<uint8_t> msbStorage;
+    auto lsb = allocatePlane(lsbStorage, 2, 2, tenBitLSB, 2);
+    auto msb = allocatePlane(msbStorage, 2, 3, tenBitMSB, 2);
+    for (size_t y = 0; y < 2; ++y) {
+        for (size_t x = 0; x < 2; ++x) {
+            setSampleAt(lsb, x, y, 100 * y + 10 * x, 0);
+            setSampleAt(lsb, x, y, 1000 - 100 * y - 10 * x, 1);
+        }
+    }
+    ASSERT_TRUE(upsampleVertically(asSource(lsb), msb));
+    for (size_t y = 0; y < 3; ++y) {
+        for (size_t x = 0; x < 2; ++x) {
+            EXPECT_EQ(sampleAt(asSource(msb), x, y, 0), (100 * (y / 2) + 10 * x) << 6) << "at " << x << "," << y;
+            EXPECT_EQ(sampleAt(asSource(msb), x, y, 1), (1000 - 100 * (y / 2) - 10 * x) << 6) << "at " << x << "," << y;
+        }
+    }
+}
+
+TEST(PlanarImageConverter, FillPlane)
+{
+    Vector<uint8_t> eightBitStorage;
+    auto eightBitPlane = allocatePlane(eightBitStorage, 3, 2, eightBit, 2, 1, 3);
+    fillPlane(eightBitPlane, 0x1FF);
+    for (size_t y = 0; y < 2; ++y) {
+        for (size_t x = 0; x < 3; ++x) {
+            EXPECT_EQ(sampleAt(asSource(eightBitPlane), x, y, 0), 0xFF);
+            EXPECT_EQ(sampleAt(asSource(eightBitPlane), x, y, 1), 0xFF);
+        }
+    }
+    EXPECT_EQ(countModifiedBytesOutsideRows(eightBitStorage.span(), 1, asSource(eightBitPlane)), 0u);
+
+    // Rows that aren't 2-byte aligned.
+    Vector<uint8_t> sixteenBitStorage;
+    auto sixteenBitPlane = allocatePlane(sixteenBitStorage, 3, 2, tenBitMSB, 1, 1, 3);
+    fillPlane(sixteenBitPlane, 0xFFC0);
+    for (size_t y = 0; y < 2; ++y) {
+        for (size_t x = 0; x < 3; ++x)
+            EXPECT_EQ(sampleAt(asSource(sixteenBitPlane), x, y), 0xFFC0);
+    }
+    EXPECT_EQ(countModifiedBytesOutsideRows(sixteenBitStorage.span(), 1, asSource(sixteenBitPlane)), 0u);
+}
+
+// Every 8-bit and 10-bit level, against ITU-T H.273's formulas evaluated in floating point.
+TEST(PlanarImageConverter, FullToVideoRangeMatchesH273)
+{
+    BackendScope scope { Backend::Copy };
+    auto expected = [](size_t value, size_t levels, Component component) {
+        double maximum = levels - 1;
+        long mapped;
+        if (component == Component::Chroma)
+            mapped = std::lround(4 * (224 * ((value - levels / 2.0) / maximum) + 128));
+        else
+            mapped = std::lround(4 * (219 * (value / maximum) + 16));
+        return static_cast<uint16_t>(mapped << 6);
+    };
+
+    for (auto component : { Component::Luma, Component::Chroma }) {
+        Vector<uint8_t> eightBitStorage;
+        Vector<uint8_t> fromEightBitStorage;
+        auto eightBitLevels = allocatePlane(eightBitStorage, 256, 1, eightBit);
+        auto fromEightBit = allocatePlane(fromEightBitStorage, 256, 1, tenBitMSB);
+        for (size_t x = 0; x < 256; ++x)
+            setSampleAt(eightBitLevels, x, 0, x);
+        ASSERT_TRUE(copyPlane(asSource(eightBitLevels), fromEightBit, RangeConversion::FullToVideo, component));
+        for (size_t x = 0; x < 256; ++x)
+            EXPECT_EQ(sampleAt(asSource(fromEightBit), x, 0), expected(x, 256, component)) << "8-bit level " << x;
+
+        // The unused low bits of MSB aligned samples are ignored.
+        Vector<uint8_t> msbStorage;
+        Vector<uint8_t> lsbStorage;
+        Vector<uint8_t> fromMSBStorage;
+        Vector<uint8_t> fromLSBStorage;
+        auto msb = allocatePlane(msbStorage, 1024, 1, tenBitMSB);
+        auto lsb = allocatePlane(lsbStorage, 1024, 1, tenBitLSB);
+        auto fromMSB = allocatePlane(fromMSBStorage, 1024, 1, tenBitMSB);
+        auto fromLSB = allocatePlane(fromLSBStorage, 1024, 1, tenBitMSB);
+        for (size_t x = 0; x < 1024; ++x) {
+            setSampleAt(msb, x, 0, x << 6 | 0x3F);
+            setSampleAt(lsb, x, 0, x);
+        }
+        ASSERT_TRUE(copyPlane(asSource(msb), fromMSB, RangeConversion::FullToVideo, component));
+        ASSERT_TRUE(copyPlane(asSource(lsb), fromLSB, RangeConversion::FullToVideo, component));
+        for (size_t x = 0; x < 1024; ++x) {
+            EXPECT_EQ(sampleAt(asSource(fromMSB), x, 0), expected(x, 1024, component)) << "10-bit MSB level " << x;
+            EXPECT_EQ(sampleAt(asSource(fromLSB), x, 0), expected(x, 1024, component)) << "10-bit LSB level " << x;
+        }
+    }
+}
 
 TEST(PlanarImageConverter, FullToVideoRange)
 {
@@ -452,6 +610,8 @@ TEST(PlanarImageConverter, FullToVideoRange)
     EXPECT_EQ(sampleAt(asSource(destination), 0, 0), 64 << 6);
     EXPECT_EQ(sampleAt(asSource(destination), 2, 0), 940 << 6);
 }
+
+#if USE(ACCELERATE)
 
 // Every 8-bit full range level survives widening to 10-bit video range and narrowing back.
 TEST(PlanarImageConverter, FullRangeRoundTripIsExact)
@@ -492,6 +652,8 @@ TEST(PlanarImageConverter, FullRangeRoundTripIsExact)
         EXPECT_EQ(sampleAt(asSource(v), x, 0), 255 - x);
     }
 }
+
+#endif // USE(ACCELERATE)
 
 // 10-bit LSB samples convert to the same values as their MSB aligned equivalents, and samples above 1023 as 1023.
 TEST(PlanarImageConverter, FullToVideoRangeFromTenBitLSB)
@@ -577,8 +739,6 @@ TEST(PlanarImageConverter, FullToVideoRangeFromTenBitLSB)
     }
     EXPECT_EQ(countModifiedBytesOutsideRows(uvStorage.span(), 1, asSource(uv)), 0u);
 }
-
-#endif // USE(ACCELERATE)
 
 TEST(PlanarImageConverter, CopyPlaneToChannel)
 {
@@ -685,7 +845,7 @@ TEST(PlanarImageConverter, PermuteChannels)
     EXPECT_FALSE(permuteChannels(asSource(source), smaller, { 0, 1, 2, 3 }));
 }
 
-TEST(PlanarImageConverter, RangeConversionsNeedPlatformFrameworks)
+TEST(PlanarImageConverter, LibYUVDoesNotConvertRange)
 {
     if (!isBackendAvailable(Backend::LibYUV))
         return;

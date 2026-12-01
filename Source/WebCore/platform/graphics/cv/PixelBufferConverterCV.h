@@ -41,9 +41,12 @@ class PixelBufferConverter final {
 public:
     enum class UsePixelBufferPool : bool { No, Yes };
     enum class UseIOSurface : bool { No, Yes };
-    explicit PixelBufferConverter(UseIOSurface useIOSurface, UsePixelBufferPool usePixelBufferPool = UsePixelBufferPool::Yes)
+    // Whether a destination alpha plane the source has no alpha for is filled opaque, or left for the caller to write.
+    enum class FillAddedAlpha : bool { No, Yes };
+    explicit PixelBufferConverter(UseIOSurface useIOSurface, UsePixelBufferPool usePixelBufferPool = UsePixelBufferPool::Yes, FillAddedAlpha fillAddedAlpha = FillAddedAlpha::No)
         : m_useIOSurface(useIOSurface)
         , m_usePixelBufferPool(usePixelBufferPool)
+        , m_fillAddedAlpha(fillAddedAlpha)
     {
     }
     WEBCORE_EXPORT ~PixelBufferConverter();
@@ -66,11 +69,13 @@ private:
     };
     RetainPtr<CVPixelBufferRef> createPixelBuffer(Pool&, OSType, CVPixelBufferRef source);
     RetainPtr<CVPixelBufferRef> copyPlanes(CVPixelBufferRef, OSType destinationFormat, Pool&);
+    bool writeAlphaPlane(CVPixelBufferRef source, CVPixelBufferRef destination);
     RetainPtr<CVPixelBufferRef> convertWithVideoToolbox(CVPixelBufferRef, OSType destinationFormat, const PlatformVideoColorSpace&);
     RetainPtr<VTPixelTransferSessionRef> transferSession(const PlatformVideoColorSpace&);
 
     const UseIOSurface m_useIOSurface;
     const UsePixelBufferPool m_usePixelBufferPool;
+    const FillAddedAlpha m_fillAddedAlpha;
     Pool m_outputPool;
     Pool m_colorPlanesPool;
     RetainPtr<VTPixelTransferSessionRef> m_transferSession;

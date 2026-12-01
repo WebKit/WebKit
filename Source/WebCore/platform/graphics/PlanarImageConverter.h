@@ -32,8 +32,9 @@
 #include <wtf/Assertions.h>
 
 // Plane conversions for planar and bi-planar Y'CbCr images. Operations use the platform frameworks
-// when they can, fall back to libyuv where it is available, and otherwise only copy planes unchanged.
-// Shifts between 16-bit sample formats use libyuv first, which needs no lookup table.
+// when they can, fall back to libyuv where it is available, and otherwise use plain loops, which copy planes
+// unchanged and convert them from full to video range. Shifts between 16-bit sample formats use libyuv first, which
+// needs no lookup table. Full to video range conversions use the plain loops only.
 namespace WebCore::PlanarImageConverter {
 
 // Samples above 8 bits are stored little endian in 16 bits, in the low (LSB) or high (MSB) bits.
@@ -122,6 +123,13 @@ WEBCORE_EXPORT bool deinterleave(const SourcePlane& uvPlane, const DestinationPl
 // The destination is half the source size, rounded up, in either or both directions. Even sizes average each pair of
 // samples; odd sizes are resampled bilinearly (libyuv's kFilterBox).
 WEBCORE_EXPORT bool downsample(const SourcePlane&, const DestinationPlane&);
+
+// The destination has the source's width and channel count and twice its height, or one row less. Source row n is
+// converted as copyPlane() does into destination rows 2n and 2n + 1.
+WEBCORE_EXPORT bool upsampleVertically(const SourcePlane&, const DestinationPlane&, RangeConversion = RangeConversion::None, Component = Component::Luma);
+
+// Sets every sample of every channel to sample, truncated to 8 bits for 8-bit planes.
+WEBCORE_EXPORT void fillPlane(const DestinationPlane&, uint16_t sample);
 
 // Writes a single channel 8-bit plane into one channel, 0 to 3 in memory order, of a 4-channel 8-bit plane of the same size.
 // The other channels are unchanged.

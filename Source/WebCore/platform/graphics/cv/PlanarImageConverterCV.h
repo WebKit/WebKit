@@ -173,12 +173,21 @@ WEBCORE_EXPORT bool copyFrame(CVPixelBufferRef source, size_t left, size_t top, 
 WEBCORE_EXPORT bool copyToPixelBuffer(const SourcePlane&, CVPixelBufferRef destination, std::array<uint8_t, 4> channelMap);
 WEBCORE_EXPORT bool copyFromPixelBuffer(CVPixelBufferRef source, size_t left, size_t top, const DestinationPlane&, std::array<uint8_t, 4> channelMap, std::optional<uint8_t> opaqueChannel = { });
 
-// The pixel buffers have the same size and chroma subsampling. Alpha planes are not copied.
+// copyColorPlanes() keeps the subsampling, or upsamples 4:2:0 chroma to 4:2:2 by repeating each row.
+constexpr bool canCopyColorPlanes(ChromaSubsampling source, ChromaSubsampling destination)
+{
+    return source == destination || (source == ChromaSubsampling::HorizontalAndVertical && destination == ChromaSubsampling::Horizontal);
+}
+
+// The pixel buffers have the same size, and chroma subsamplings for which canCopyColorPlanes() is true. Alpha planes are not copied.
 WEBCORE_EXPORT bool copyColorPlanes(CVPixelBufferRef source, CVPixelBufferRef destination);
 
 // The pixel buffers have the same size and an alpha plane each, of any sample format. The destination is tagged as
 // straight alpha.
 WEBCORE_EXPORT bool copyAlphaPlane(CVPixelBufferRef source, CVPixelBufferRef destination);
+
+// Sets every alpha sample to its largest value and tags the pixel buffer as opaque.
+WEBCORE_EXPORT bool fillAlphaPlaneOpaque(CVPixelBufferRef);
 
 // The luma of alphaSource becomes the alpha. Alpha spans the whole sample range whatever range the luma is tagged with.
 WEBCORE_EXPORT bool copyLumaToAlphaPlane(CVPixelBufferRef alphaSource, CVPixelBufferRef destination);

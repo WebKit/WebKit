@@ -370,12 +370,17 @@ bool copyColorPlanes(CVPixelBufferRef source, CVPixelBufferRef destination)
         return false;
     Borrow sourcePlanes = lockedSourcePlanes;
     Borrow destinationPlanes = lockedDestinationPlanes;
-    if (sourcePlanes->description().subsampling != destinationPlanes->description().subsampling)
+    auto sourceSubsampling = sourcePlanes->description().subsampling;
+    auto destinationSubsampling = destinationPlanes->description().subsampling;
+    if (!canCopyColorPlanes(sourceSubsampling, destinationSubsampling))
         return false;
 
     auto conversion = rangeConversion(sourcePlanes->description().isFullRange, destinationPlanes->description().isFullRange);
-    return copyPlane(sourcePlanes->y(), destinationPlanes->y(), conversion, Component::Luma)
-        && copyPlane(sourcePlanes->uv(), destinationPlanes->uv(), conversion, Component::Chroma);
+    if (!copyPlane(sourcePlanes->y(), destinationPlanes->y(), conversion, Component::Luma))
+        return false;
+    if (sourceSubsampling == destinationSubsampling)
+        return copyPlane(sourcePlanes->uv(), destinationPlanes->uv(), conversion, Component::Chroma);
+    return upsampleVertically(sourcePlanes->uv(), destinationPlanes->uv(), conversion, Component::Chroma);
 }
 
 bool copyAlphaPlane(CVPixelBufferRef source, CVPixelBufferRef destination)
@@ -392,6 +397,21 @@ bool copyAlphaPlane(CVPixelBufferRef source, CVPixelBufferRef destination)
         return false;
     CVBufferSetAttachment(destination, kCVImageBufferAlphaChannelModeKey, kCVImageBufferAlphaChannelMode_StraightAlpha, kCVAttachmentMode_ShouldPropagate);
     CVBufferRemoveAttachment(destination, kCVImageBufferAlphaChannelIsOpaque);
+    return true;
+}
+
+bool fillAlphaPlaneOpaque(CVPixelBufferRef pixelBuffer)
+{
+    WritableYUVPixelBufferPlanes lockedPlanes { pixelBuffer };
+    if (!lockedPlanes)
+        return false;
+    Borrow planes = lockedPlanes;
+    auto& alpha = planes->alpha();
+    if (!alpha)
+        return false;
+    fillPlane(*alpha, maximumSampleValue(alpha->format));
+    CVBufferRemoveAttachment(pixelBuffer, kCVImageBufferAlphaChannelModeKey);
+    CVBufferSetAttachment(pixelBuffer, kCVImageBufferAlphaChannelIsOpaque, kCFBooleanTrue, kCVAttachmentMode_ShouldPropagate);
     return true;
 }
 
