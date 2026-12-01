@@ -112,6 +112,7 @@ webkit_target_add_swift_options(SwiftBrowser
     -F${CMAKE_LIBRARY_OUTPUT_DIRECTORY}
     "-I${WEBKIT_DIR}/Platform/spi/Cocoa"
     "-I${WEBKIT_DIR}/Platform/spi/Cocoa/Modules"
+    "-driver-batch-count 4"
 )
 get_target_property(_webkit_binary_dir WebKit BINARY_DIR)
 webkit_target_add_swift_objc_importer_options(SwiftBrowser "${_webkit_binary_dir}/WebKit.platform-swift-args.resp")

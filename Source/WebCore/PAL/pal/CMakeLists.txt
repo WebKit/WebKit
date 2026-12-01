@@ -114,6 +114,7 @@ if (SWIFT_REQUIRED AND APPLE)
 
     webkit_target_add_swift_options(PAL
         "-library-level spi"
+        "-driver-batch-count 2"
         "-Xcc -I${PAL_FRAMEWORK_HEADERS_DIR}"
         "-Xcc -I${WTF_FRAMEWORK_HEADERS_DIR}"
         "-Xcc -I${bmalloc_FRAMEWORK_HEADERS_DIR}"

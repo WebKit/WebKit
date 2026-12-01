@@ -974,6 +974,7 @@ webkit_target_add_swift_options(WebKitSwift
     "-Xcc -I${CMAKE_BINARY_DIR}"
     "-Xcc -I${WTF_FRAMEWORK_HEADERS_DIR}"
     "-Xcc -I${bmalloc_FRAMEWORK_HEADERS_DIR}"
+    "-driver-batch-count 4"
 )
 webkit_target_add_swift_objc_importer_options(WebKitSwift "${CMAKE_CURRENT_BINARY_DIR}/WebKit.platform-swift-args.resp")
 

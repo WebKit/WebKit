@@ -171,6 +171,7 @@ if (SWIFT_REQUIRED)
         # WTF's Swift module, which shadows the wtf Clang module.
         "-I$<TARGET_PROPERTY:WTF,BINARY_DIR>"
         "-library-level spi"
+        "-driver-batch-count 2"
     )
 
     set(WebGPU_SWIFT_EMIT_CLANG_HEADER_MIN_ACCESS internal)

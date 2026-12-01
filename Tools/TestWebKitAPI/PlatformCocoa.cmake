@@ -796,6 +796,7 @@ target_include_directories(TestWebKitAPILibrary PRIVATE
 )
 webkit_target_add_swift_options(TestWebKitAPILibrary
     "-import-objc-header ${TESTWEBKITAPI_DIR}/Runner/TestWebKitAPI-Bridging-Header.h"
+    "-driver-batch-count 8"
 )
 
 foreach (_target IN ITEMS TestWTF TestWebKit TestWebKitAPILibrary)
@@ -805,6 +806,7 @@ endforeach ()
 WEBKIT_RAISE_CXX_NINJA_PRIORITY(TestWebKit 4)
 
 webkit_target_add_swift_options(TestWebKit "-Xcc -I${CMAKE_SOURCE_DIR}/Source")
+webkit_target_add_swift_options(TestWebKit "-driver-batch-count 8")
 
 list(APPEND TestWebKit_SOURCES
     Tests/Testing+Extras.swift
