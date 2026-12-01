@@ -10888,8 +10888,7 @@ static void enableDebuggingOnTarget(DebuggerPauseTestFixture& fixture, NSString 
 static DebuggerPauseTestFixture webViewWithAutomationSession(const HTTPServer& server, bool useSiteIsolation)
 {
     RetainPtr configuration = server.httpsProxyConfiguration();
-    if (useSiteIsolation)
-        enableSiteIsolation(configuration.get());
+    setFeatureEnabled(configuration.get(), @"SiteIsolationEnabled", useSiteIsolation);
 
     // Use a dedicated process pool: the automation session turns off process swapping, which would leak into
     // later tests through the shared default pool.

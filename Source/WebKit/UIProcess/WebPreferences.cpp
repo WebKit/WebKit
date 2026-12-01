@@ -89,9 +89,6 @@ WebPreferences::WebPreferences(const WebPreferences& other)
     , m_store(other.m_store)
 {
     platformInitializeStore();
-
-    if (WebKit::forceSiteIsolationAlwaysOnForTesting)
-        setSiteIsolationEnabled(true);
 }
 
 WebPreferences::~WebPreferences()
