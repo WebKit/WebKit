@@ -88,7 +88,7 @@ function CommitTable(commits, repositoryIds = [], oneLine = false) {
     return `<table class="table full-width commit-table">
         <thead>
             <th></th>
-            ${repositories_with_commits.map(id => `<th>${id}</th>`).join('')}
+            ${repositories_with_commits.map(id => `<th>${escapeHTML(id)}</th>`).join('')}
         </thead>
         <tbody>
             ${rows.map(row =>`<tr>
@@ -108,8 +108,8 @@ function CommitTable(commits, repositoryIds = [], oneLine = false) {
                         investigateArgs.branch = [cell.commit.branch];
 
                     return `<td rowspan="${cell.rowspan}">
-                        <a href="/commit?${commitArgs}">${cell.commit.label()}</a> <br>
-                        ${cell.commit.label().includes('@') ? '' : `Branch: ${cell.commit.branch} <br>`}
+                        <a href="/commit?${commitArgs}">${escapeHTML(cell.commit.label())}</a> <br>
+                        ${cell.commit.label().includes('@') ? '' : `Branch: ${escapeHTML(cell.commit.branch)} <br>`}
                         ${cell.commit.author ? `Author: ${escapeHTML(cell.commit.author.name)}
                             &#60<a href="mailto:${escapeHTML(cell.commit.author.emails[0])}">${escapeHTML(cell.commit.author.emails[0])}</a>&#62 <br>` : ''}
                         <a href="/commit/info?${commitArgs}">More Info</a><br>
@@ -154,7 +154,7 @@ class Commit {
         return this.uuid - commit.uuid;
     }
     label() {
-        const preference = CommitBank._representationCache ? CommitBank._representationCache[this.repository_id].representation : null;
+        const preference = CommitBank.representationPreference(this.repository_id);
 
         if (preference === 'identifier' && this.identifier)
             return this.identifier;
@@ -170,6 +170,34 @@ class Commit {
 };
 
 const COOKIE_NAME = 'commitRepresentation';
+
+function storedCommitRepresentations() {
+    const preferences = new Map();
+    const prefix = `${COOKIE_NAME}=`;
+    const cookie = document.cookie.split(';').map(entry => entry.trim()).find(entry => entry.startsWith(prefix));
+    if (!cookie)
+        return preferences;
+
+    let stored = null;
+    try {
+        stored = JSON.parse(decodeURIComponent(cookie.substring(prefix.length)));
+    } catch (error) {
+        return preferences;
+    }
+    if (!stored || typeof stored !== 'object')
+        return preferences;
+
+    Object.entries(stored).forEach(([repository, value]) => {
+        if (value && typeof value.representation === 'string')
+            preferences.set(repository, value.representation);
+    });
+    return preferences;
+}
+
+function saveCommitRepresentations(representations) {
+    document.cookie = `${COOKIE_NAME}=${encodeURIComponent(JSON.stringify(representations))}`;
+}
+
 let _banks = {};
 
 class _CommitBank {
@@ -194,47 +222,48 @@ class _CommitBank {
         this._endUuid = null;
         this.callbacks = [];
         this._representationCache = null;
+        this._storedRepresentations = new Map();
+    }
+    representationPreference(repository) {
+        if (!this._representationCache)
+            return this._storedRepresentations.get(repository) || null;
+        if (!Object.hasOwn(this._representationCache, repository))
+            return null;
+        return this._representationCache[repository].representation;
     }
     commitRepresentations(callback) {
         if (this._representationCache != null) {
             callback(this._representationCache)
             return;
         }
-        const cookies = decodeURIComponent(document.cookie).split(';')
-        for (let index = 0; index < cookies.length; ++index) {
-            if (cookies[index].indexOf(`${COOKIE_NAME}=`))
-                continue;
+        // Other pages on the same site can write this cookie, so it is only trusted for a choice the server also lists.
+        this._storedRepresentations = storedCommitRepresentations();
 
-            this._representationCache = JSON.parse(cookies[index].substring(COOKIE_NAME.length + 1));
-            if (!this._representationCache.error) {
-                callback(this._representationCache);
-                return;
-            }
-            this._representationCache = null;
-        }
-
-        fetch('api/commits/representations').then(response => {
-            response.json().then(json => {
-                this._representationCache = {};
-                Object.keys(json).forEach(repository => {
-                    if (!json[repository].length)
-                        return;
-                    this._representationCache[repository] = {
-                        'representation': json[repository][0],
-                        'candidates': json[repository],
-                    }
-                });
-                document.cookie = `${COOKIE_NAME}=${JSON.stringify(this._representationCache)}`;
-                callback(this._representationCache);
+        fetch('api/commits/representations').then(response => response.json()).then(json => {
+            this._representationCache = {};
+            Object.keys(json).forEach(repository => {
+                const candidates = json[repository];
+                if (!Array.isArray(candidates) || !candidates.length)
+                    return;
+                const stored = this._storedRepresentations.get(repository);
+                this._representationCache[repository] = {
+                    'representation': candidates.includes(stored) ? stored : candidates[0],
+                    'candidates': candidates,
+                }
             });
+            saveCommitRepresentations(this._representationCache);
+            callback(this._representationCache);
         }).catch(error => {
             // If the load fails, log the error and continue
             console.error(JSON.stringify(error, null, 4));
         });
     }
     setCommitRepresentation(repository, representation) {
-        this._representationCache[repository].representation = representation;
-        document.cookie = `${COOKIE_NAME}=${JSON.stringify(this._representationCache)}`;
+        const entry = this._representationCache ? this._representationCache[repository] : null;
+        if (!entry || !entry.candidates.includes(representation))
+            return;
+        entry.representation = representation;
+        saveCommitRepresentations(this._representationCache);
     }
     latest(params) {
         if (!this._branchOverride)

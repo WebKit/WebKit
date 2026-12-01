@@ -21,7 +21,7 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
-import {intersection, paramsToQuery, queryToParams, mergeQueries, ErrorDisplay} from '/assets/js/common.js';
+import {intersection, paramsToQuery, queryToParams, mergeQueries, ErrorDisplay, escapeHTML} from '/assets/js/common.js';
 import {CommitBank} from '/assets/js/commit.js'
 import {Configuration} from '/assets/js/configuration.js';
 import {Expectations} from '/assets/js/expectations.js';
@@ -141,7 +141,7 @@ class Dashboard {
                                                         <td></td>
                                                         <td>
                                                             <a class="text tiny clickable" href="suites?recent=False&${paramsToQuery(mergeQueries(queueParameters, {sdk: build.sdks}))}" target="_blank">
-                                                                ${build.sdks[0]} -> ${build.sdks[1]}
+                                                                ${escapeHTML(build.sdks[0])} -> ${escapeHTML(build.sdks[1])}
                                                             </a>
                                                         </td>
                                                     </tr>`;
@@ -176,8 +176,8 @@ class Dashboard {
                                                     <td>
                                                         ${(build.commits.length ? build.commits : ['?']).map(commit => {
                                                             if (typeof commit === 'string')
-                                                                return `<a class="clickable text tiny" href="commit?${paramsToQuery({branch: this.parameters.branch ? this.parameters.branch : [], uuid: [build.uuid]})}" target="_blank">${commit}</a>`;
-                                                            return `<a class="clickable text tiny" href="commit/info?${paramsToQuery({branch: this.parameters.branch ? this.parameters.branch : [], repository_id: [commit.repository_id], ref: [commit.label()]})}" target="_blank">${commit.label()}</a>`;
+                                                                return `<a class="clickable text tiny" href="commit?${paramsToQuery({branch: this.parameters.branch ? this.parameters.branch : [], uuid: [build.uuid]})}" target="_blank">${escapeHTML(commit)}</a>`;
+                                                            return `<a class="clickable text tiny" href="commit/info?${paramsToQuery({branch: this.parameters.branch ? this.parameters.branch : [], repository_id: [commit.repository_id], ref: [commit.label()]})}" target="_blank">${escapeHTML(commit.label())}</a>`;
                                                         }).join(', ')}
                                                     </td>
                                                 </tr>`;

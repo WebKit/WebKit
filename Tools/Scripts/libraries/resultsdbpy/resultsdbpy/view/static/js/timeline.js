@@ -1056,7 +1056,7 @@ class TimelineFromEndpoint {
                 if (!params.branch)
                     delete params.branch;
                 const query = paramsToQuery(params);
-                return `<a href="/commit/info?${query}" target="_blank">${commit.label()}</a>`;
+                return `<a href="/commit/info?${query}" target="_blank">${escapeHTML(commit.label())}</a>`;
             }).join(', ');
         }
 
@@ -1222,7 +1222,7 @@ class TimelineFromEndpoint {
                         const seriesResults = resultsByKey[sdkConfig.toKey()];
                         const uuidsInThisSDKRow = new Set(seriesResults.map(r => r.uuid));
                         timelinesBySDK.push(
-                            Timeline.SeriesWithHeaderComponent(`${Configuration.integerToVersion(sdkConfig.version)} (${sdkConfig.sdk})`,
+                            Timeline.SeriesWithHeaderComponent(`${Configuration.integerToVersion(sdkConfig.version)} (${escapeHTML(sdkConfig.sdk)})`,
                                 Timeline.CanvasSeriesComponent(seriesResults, this.scale, {
                                     getScaleFunc: options.getScaleFunc,
                                     compareFunc: options.compareFunc,

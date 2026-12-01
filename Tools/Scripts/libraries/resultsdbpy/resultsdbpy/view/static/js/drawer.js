@@ -250,9 +250,10 @@ function BranchSelector(callback) {
             element.innerHTML = state.map(branch => {
                 if (!branch)
                     return '';
+                const escapedBranch = escapeHTML(branch);
                 if (branch === branchQuery)
-                    return `<option selected value="${branch}">${branch}</option>`;
-                return `<option value="${branch}">${branch}</option>`;
+                    return `<option selected value="${escapedBranch}">${escapedBranch}</option>`;
+                return `<option value="${escapedBranch}">${escapedBranch}</option>`;
             }).join('');
             element.parentElement.parentElement.parentElement.style.display = state.length > 1 ? null : 'none';
         },
@@ -919,17 +920,18 @@ function CommitRepresentation(callback) {
                         },
                         onStateUpdate: (element, representation) => {
                             element.innerHTML = state[repository].candidates.map(candidate => {
+                                const escapedCandidate = escapeHTML(candidate);
                                 if (candidate === representation)
-                                    return `<option selected value="${candidate}">${candidate}</option>`;
-                                return `<option value="${candidate}">${candidate}</option>`;
+                                    return `<option selected value="${escapedCandidate}">${escapedCandidate}</option>`;
+                                return `<option value="${escapedCandidate}">${escapedCandidate}</option>`;
                             }).join('');
                         },
                     });
                     return `<div class="input">
                         <select required ref="${selector}">
-                           ${state[repository].candidates.map(repr => `<option value="${repr}">${repr}</option>`).join('')}
+                           ${state[repository].candidates.map(repr => `<option value="${escapeHTML(repr)}">${escapeHTML(repr)}</option>`).join('')}
                         </select>
-                        <label style="color:var(--inverseColor)">${repository.charAt(0).toUpperCase() + repository.slice(1)}</label>
+                        <label style="color:var(--inverseColor)">${escapeHTML(repository.charAt(0).toUpperCase() + repository.slice(1))}</label>
                     </div>`;
                 }).join(''));
         },

@@ -40,7 +40,7 @@ function commitsForUuid(uuid) {
             if (!params.branch)
                 delete params.branch;
             const query = paramsToQuery(params);
-            return `<a href="/commit/info?${query}" target="_blank">${commit.label()}</a>`;
+            return `<a href="/commit/info?${query}" target="_blank">${escapeHTML(commit.label())}</a>`;
         }).join(', ')}`
 }
 
