@@ -3347,11 +3347,10 @@ void RenderBlockFlow::markAllDescendantsWithFloatsForLayout(RenderBox* floatToRe
     if (floatToRemove) {
         if (isSkippedContentRootOrSkippedContent(*this)) {
             clearNeedsLayout(HadSkippedLayout::Yes);
-            // The float set of skipped content may refer to destroyed floats, so it is not searched for this one. The placed float list goes as a whole
-            // instead, which the next layout of the content starts over anyway (see rebuildFloatingObjectSetFromIntrudingFloats()), but the set stays,
-            // as RenderTreeBuilder::removeFloatingObjects() may be going through it.
+            // The float set of skipped content may refer to destroyed floats, so it is not searched for this one. The float state goes
+            // as a whole instead, which the next layout of the content starts over anyway (see rebuildFloatingObjectSetFromIntrudingFloats()).
             if (m_floatingObjects)
-                m_floatingObjects->clearPlacedFloats();
+                m_floatingObjects->clear();
         } else
             removeFloatingBox(*floatToRemove);
     } else if (childrenInline())

@@ -267,12 +267,6 @@ void FloatingObjects::clearFloatingContext()
     m_floatingContext = nullptr;
 }
 
-void FloatingObjects::clearPlacedFloats()
-{
-    m_floatingContext = nullptr;
-    m_placedFloats->clear();
-}
-
 OffsetForPositioningFloat FloatingObjects::offsetForPositioningFloat(FloatingObject::Type type, LayoutUnit fixedOffset, LayoutUnit logicalTop)
 {
     CheckedRef block = renderer();

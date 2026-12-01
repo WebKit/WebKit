@@ -130,9 +130,6 @@ public:
     const Layout::PlacedFloats& placedFloats() const LIFETIME_BOUND;
     // Built on placedFloats(), so that FloatingContext::constraints() continues from its last position during the child layout.
     const Layout::FloatingContext& floatingContext() LIFETIME_BOUND;
-    // A float leaving the tree is taken out of the list, except when the whole render tree is destroyed (see PlacedFloats::Item),
-    // or in skipped content, which empties the whole list instead (see RenderBlockFlow::markAllDescendantsWithFloatsForLayout()).
-    void clearPlacedFloats();
     // The FloatingContext takes the block's width, which may change with the next layout.
     void clearFloatingContext();
 

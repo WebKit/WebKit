@@ -1207,18 +1207,15 @@ void RenderTreeBuilder::removeFloatingObjects(RenderBlock& renderer)
     if (!blockFlow)
         return;
 
-    auto* floatingObjects = blockFlow->floatingObjectSet();
+    auto* floatingObjects = blockFlow->floatingObjects();
     if (!floatingObjects)
         return;
-    // Here we remove the floating objects from the descendants as well.
-    auto copyOfFloatingObjects = WTF::map(*floatingObjects, [](auto& floatingObject) {
-        return floatingObject.get();
+    // Here we remove the floating objects from the descendants as well, which changes the block's float list.
+    auto floatBoxes = WTF::map(floatingObjects->placedFloats().list(), [](auto& floatItem) {
+        return CheckedRef { downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()) };
     });
-    for (auto* floatingObject : copyOfFloatingObjects) {
-        if (!floatingObject->renderer())
-            continue;
-        protect(floatingObject->renderer())->removeFloatingOrOutOfFlowChildFromBlockLists();
-    }
+    for (auto& floatBox : floatBoxes)
+        floatBox->removeFloatingOrOutOfFlowChildFromBlockLists();
 }
 
 RenderPtr<RenderBox> RenderTreeBuilder::createAnonymousBoxWithSameTypeAndWithStyle(const RenderBox& renderer, const Style::ComputedStyle& style)
