@@ -1386,6 +1386,7 @@ set(JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     runtime/NativeCalleeRegistry.h
     runtime/NativeExecutable.h
     runtime/NativeFunction.h
+    runtime/NonLatin1SingleCharacterStringCache.h
     runtime/NullGetterFunction.h
     runtime/NullSetterFunction.h
     runtime/NumberObject.h

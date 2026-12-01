@@ -850,9 +850,12 @@ inline JSString* jsSubstringOfResolved(VM& vm, GCDeferralContext* deferralContex
         return s;
 
     if (length == 1) {
-        if (auto c = base.codeUnitAt(offset); c <= maxSingleCharacterString)
+        char16_t c = base.codeUnitAt(offset);
+        if (c <= maxSingleCharacterString)
             return vm.smallStrings.singleCharacterString(c);
-    } else if (length == 2) {
+        return vm.nonLatin1SingleCharacterStringCache.make(vm, deferralContext, c);
+    }
+    if (length == 2) {
         char16_t first = base.codeUnitAt(offset);
         char16_t second = base.codeUnitAt(offset + 1);
         if ((first | second) < 0x80) {

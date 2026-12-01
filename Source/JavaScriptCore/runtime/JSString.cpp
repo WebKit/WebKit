@@ -360,6 +360,17 @@ JSString* jsStringWithCacheSlowCase(VM& vm, StringImpl& stringImpl)
     return string;
 }
 
+JSString* NonLatin1SingleCharacterStringCache::make(VM& vm, GCDeferralContext* deferralContext, char16_t c)
+{
+    ASSERT(c > maxSingleCharacterString);
+    auto& entry = m_cache[c % capacity];
+    if (entry.character == c)
+        return entry.string;
+    JSString* string = JSString::create(vm, deferralContext, StringImpl::create(std::span { &c, 1 }));
+    entry = { string, c };
+    return string;
+}
+
 } // namespace JSC
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

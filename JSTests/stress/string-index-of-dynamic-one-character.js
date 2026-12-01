@@ -98,23 +98,23 @@ for (let i = 0; i < testLoopCount; ++i) {
     shouldBe(indexOfFrom(left.substring(1, 201), "a", 200), -1, "substring from");
 }
 
-let ropeSearch = ropeSubstring(wideRight, 200, 201);
+let substringSearch = ropeSubstring(wideRight, 200, 201);
 let substring = ropeSubstring(wideRight, 1, 201);
-shouldBe(ropeSearch.length, 1, "rope search length");
-shouldBe(isRope(ropeSearch), true, "rope search before");
+shouldBe(substringSearch.length, 1, "substring search length");
+shouldBe(isRope(substringSearch), false, "substring search before");
 shouldBe(isRope(substring), true, "substring before");
 
 let wideFlat = flat("a\u3044\u3042b\u3042");
 for (let i = 0; i < testLoopCount; ++i) {
-    shouldBe(indexOf(wideFlat, ropeSearch), 2, "flat, rope search");
-    shouldBe(indexOfFrom(wideFlat, ropeSearch, 3), 4, "flat, rope search from");
-    shouldBe(indexOfFrom(wideFlat, ropeSearch, 5), -1, "flat, rope search past the end");
-    shouldBe(indexOf("abc", ropeSearch), -1, "8-bit flat, rope search");
-    shouldBe(indexOf(left + wideRight, ropeSearch), 401, "rope, rope search");
-    shouldBe(indexOf(substring, ropeSearch), 199, "substring, rope search");
-    shouldBe(indexOf(ropeSearch, ropeSearch), 0, "rope search in itself");
-    shouldBe(indexOf(ropeSearch, "\u3042"), 0, "one-character rope, flat search");
+    shouldBe(indexOf(wideFlat, substringSearch), 2, "flat, substring search");
+    shouldBe(indexOfFrom(wideFlat, substringSearch, 3), 4, "flat, substring search from");
+    shouldBe(indexOfFrom(wideFlat, substringSearch, 5), -1, "flat, substring search past the end");
+    shouldBe(indexOf("abc", substringSearch), -1, "8-bit flat, substring search");
+    shouldBe(indexOf(left + wideRight, substringSearch), 401, "rope, substring search");
+    shouldBe(indexOf(substring, substringSearch), 199, "substring, substring search");
+    shouldBe(indexOf(substringSearch, substringSearch), 0, "substring search in itself");
+    shouldBe(indexOf(substringSearch, "\u3042"), 0, "one-character substring, flat search");
 }
 
-shouldBe(isRope(ropeSearch), true, "rope search after");
+shouldBe(isRope(substringSearch), false, "substring search after");
 shouldBe(isRope(substring), true, "substring after");
