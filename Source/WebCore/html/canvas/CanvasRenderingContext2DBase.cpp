@@ -1999,7 +1999,9 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(HTMLImageElement& imag
 
     auto orientation = imageElement.orientationForSourceImage();
 
-    auto result = drawImage(protect(imageElement.document()).get(), *sourceImage, concreteObjectSize, srcRect, dstRect, op, blendMode, orientation);
+    const auto& url = imageElement.currentURL();
+
+    auto result = drawImage(protect(imageElement.document()).get(), *sourceImage, url, concreteObjectSize, srcRect, dstRect, op, blendMode, orientation);
 
     if (!result.hasException())
         checkOrigin(&imageElement);
@@ -2028,7 +2030,10 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(SVGImageElement& image
 
     auto concreteObjectSize = size(imageElement, FloatSize { canvasBase().size() }, ApplyImageDevicePixelRatio::No);
 
-    auto result = drawImage(protect(imageElement.document()).get(), *sourceImage, concreteObjectSize, srcRect, dstRect, op, blendMode);
+    auto sourceURL = imageElement.imageSourceURL();
+    auto url = sourceURL.isEmpty() ? URL() : protect(imageElement.document())->encodingParseURL(sourceURL);
+
+    auto result = drawImage(protect(imageElement.document()).get(), *sourceImage, url, concreteObjectSize, srcRect, dstRect, op, blendMode);
 
     if (!result.hasException())
         checkOrigin(&imageElement);
@@ -2048,7 +2053,9 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(CSSStyleImageValue& im
         return { };
     auto concreteObjectSize = size(image, FloatSize { canvasBase().size() });
 
-    auto result = drawImage(*imageDocument, *sourceImage, concreteObjectSize, srcRect, dstRect, state().globalComposite, state().globalBlend);
+    const auto& url = image.url();
+
+    auto result = drawImage(*imageDocument, *sourceImage, url, concreteObjectSize, srcRect, dstRect, state().globalComposite, state().globalBlend);
 
     if (!result.hasException())
         checkOrigin(image);
@@ -2120,7 +2127,7 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(WebCodecsVideoFrame& f
 }
 #endif
 
-ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(Document& document, Image& sourceImage, ConcreteObjectSize concreteObjectSize, const FloatRect& srcRect, const FloatRect& dstRect, const CompositeOperator& op, const BlendMode& blendMode, ImageOrientation orientation)
+ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(Document& document, Image& sourceImage, const URL& url, ConcreteObjectSize concreteObjectSize, const FloatRect& srcRect, const FloatRect& dstRect, const CompositeOperator& op, const BlendMode& blendMode, ImageOrientation orientation)
 {
     if (!std::isfinite(dstRect.x()) || !std::isfinite(dstRect.y()) || !std::isfinite(dstRect.width()) || !std::isfinite(dstRect.height())
         || !std::isfinite(srcRect.x()) || !std::isfinite(srcRect.y()) || !std::isfinite(srcRect.width()) || !std::isfinite(srcRect.height()))
@@ -2170,9 +2177,15 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(Document& document, Im
         shouldPostProcess = false;
     }
 
+    auto renditionOptions = ImageRenditionOptions::forDocument(document);
+    if (url.hasFragmentIdentifier()) {
+        renditionOptions.fragmentURL = url;
+        renditionOptions.ignoreRootPreserveAspectRatio = IgnoreRootPreserveAspectRatio::Yes;
+    }
+
     ImageDrawDescriptor descriptor {
         concreteObjectSize,
-        ImageRenditionOptions::forDocument(document),
+        WTF::move(renditionOptions),
         op,
         blendMode,
         orientation,
