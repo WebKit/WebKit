@@ -34,7 +34,8 @@ public import Foundation
 @_transparent
 @_alwaysEmitIntoClient
 @unsafe
-public func softLinkedClass<T: NSObject>(named name: String, as type: T.Type) -> T.Type? {
+// FIXME: (rdar://69753002) Swift shows every file the Clang submodules that one file imports, so String would be WTF's.
+public func softLinkedClass<T: NSObject>(named name: Swift.String, as type: T.Type) -> T.Type? {
     guard let cls = NSClassFromString(name) else {
         return nil
     }

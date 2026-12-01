@@ -858,6 +858,7 @@ endif ()
 if (SWIFT_REQUIRED AND APPLE)
     target_sources(WTF PRIVATE
         ${WTF_DIR}/wtf/WTFCompletionHandler+Extras.swift
+        ${WTF_DIR}/wtf/WTFMainThread+Extras.swift
         ${WTF_DIR}/wtf/wtf.swift
         ${WTF_DIR}/wtf/cocoa/SoftLinking.swift
     )

@@ -23,6 +23,7 @@
 
 #if compiler(>=6.4)
 
+import Foundation
 import Testing
 import wtf
 public import TestWTFLibrary
@@ -782,6 +783,31 @@ struct SwiftCxxInteropTests {
         }
 
         #expect(Cxx.liveCopyCountingProbeCount() == baseline, "every probe should be destroyed")
+    }
+
+    // MARK: ensureOnMainRunLoop
+
+    @Test
+    func ensureOnMainRunLoopRunsAtOnceOnTheMainThread() async throws {
+        let recorder = Recorder()
+
+        ensureOnMainRunLoop {
+            recorder.values.append(1)
+        }
+
+        #expect(recorder.values == [1])
+    }
+
+    @Test
+    func ensureOnMainRunLoopRunsOnTheMainThreadWhenCalledFromAnotherThread() async throws {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            Thread.detachNewThread {
+                ensureOnMainRunLoop {
+                    #expect(Thread.isMainThread)
+                    continuation.resume()
+                }
+            }
+        }
     }
 }
 
