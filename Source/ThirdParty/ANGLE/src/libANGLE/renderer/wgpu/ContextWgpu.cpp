@@ -10,6 +10,9 @@
 #include "libANGLE/renderer/wgpu/ContextWgpu.h"
 #include "common/unsafe_buffers.h"
 
+#include <cmath>
+#include <limits>
+
 #include "common/PackedEnums.h"
 #include "common/debug.h"
 
@@ -244,6 +247,36 @@ void ContextWgpu::setDepthStencilFormat(WGPUTextureFormat format)
 void ContextWgpu::setSampleCount(uint32_t sampleCount)
 {
     if (mRenderPipelineDesc.setSampleCount(sampleCount))
+    {
+        invalidateCurrentRenderPipeline();
+        updatePipelineMultisampleCoverage();
+    }
+}
+
+void ContextWgpu::updatePipelineMultisampleCoverage()
+{
+    // The OpenGL ES 3.0 specification, section 4.1.3: alpha to coverage and sample coverage change
+    // the coverage only if the framebuffer is multisampled.
+    const uint32_t sampleCount  = mRenderPipelineDesc.getSampleCount();
+    const uint8_t allSamples    = std::numeric_limits<uint8_t>::max();
+    bool alphaToCoverageEnabled = false;
+    uint8_t coverageMask        = allSamples;
+    if (sampleCount > 1)
+    {
+        alphaToCoverageEnabled = mState.isSampleAlphaToCoverageEnabled();
+        if (mState.isSampleCoverageEnabled())
+        {
+            // The first samples are covered, as in the Metal backend.
+            const uint32_t coveredSampleCount =
+                static_cast<uint32_t>(std::round(mState.getSampleCoverageValue() * sampleCount));
+            coverageMask = static_cast<uint8_t>((1u << coveredSampleCount) - 1u);
+            if (mState.getSampleCoverageInvert())
+            {
+                coverageMask = static_cast<uint8_t>(~coverageMask);
+            }
+        }
+    }
+    if (mRenderPipelineDesc.setMultisampleCoverage(alphaToCoverageEnabled, coverageMask))
     {
         invalidateCurrentRenderPipeline();
     }
@@ -796,10 +829,11 @@ angle::Result ContextWgpu::syncState(const gl::Context *context,
             case gl::state::DIRTY_BIT_SAMPLE_ALPHA_TO_COVERAGE_ENABLED:
                 // Driver uniforms include the sample alpha to coverage state.
                 invalidateDriverUniforms();
+                updatePipelineMultisampleCoverage();
                 break;
             case gl::state::DIRTY_BIT_SAMPLE_COVERAGE_ENABLED:
-                break;
             case gl::state::DIRTY_BIT_SAMPLE_COVERAGE:
+                updatePipelineMultisampleCoverage();
                 break;
             case gl::state::DIRTY_BIT_SAMPLE_MASK_ENABLED:
                 break;

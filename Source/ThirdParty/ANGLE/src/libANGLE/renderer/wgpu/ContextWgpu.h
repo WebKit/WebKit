@@ -328,6 +328,7 @@ class ContextWgpu : public ContextImpl
     void setColorAttachmentFormats(const gl::DrawBuffersArray<WGPUTextureFormat> &formats);
     void setDepthStencilFormat(WGPUTextureFormat format);
     void setSampleCount(uint32_t sampleCount);
+    void updatePipelineMultisampleCoverage();
     void setVertexAttribute(size_t attribIndex, webgpu::PackedVertexAttribute newAttrib);
 
     void invalidateVertexBuffer(size_t slot);
