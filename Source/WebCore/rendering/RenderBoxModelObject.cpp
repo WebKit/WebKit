@@ -447,47 +447,34 @@ LayoutSize RenderBoxModelObject::relativePositionOffset() const
             containingBlock = containingBlock->containingBlock();
         return containingBlock;
     };
-    auto* containingBlock = containingBlockSkippingAnonymous();
+    CheckedPtr containingBlock = containingBlockSkippingAnonymous();
+    CheckedPtr renderBox = dynamicDowncast<RenderBox>(*this);
 
-    auto& style = this->style();
-    auto& left = style.left();
-    auto& right = style.right();
-    auto& top = style.top();
-    auto& bottom = style.bottom();
+    auto usedStyle = this->usedStyle();
 
     LayoutSize offset;
-    auto topFixed = top.tryFixed();
-    auto leftFixed = left.tryFixed();
-    if (topFixed && leftFixed && bottom.isAuto() && right.isAuto() && containingBlock->writingMode().isAnyLeftToRight()) {
-        offset.expand(leftFixed->resolveZoom(style.usedZoomForLength()), topFixed->resolveZoom(style.usedZoomForLength()));
-        return offset;
-    }
 
     // Objects that shrink to avoid floats normally use available line width when computing containing block width. However
     // in the case of relative positioning using percentages, we can't do this. The offset should always be resolved using the
     // available width of the containing block. Therefore we don't use containingBlockLogicalWidthForContent() here, but instead explicitly
     // call availableWidth on our containing block.
-    if (!left.isAuto() || !right.isAuto()) {
-        auto availableWidth = [&] {
-            auto* renderBox = dynamicDowncast<RenderBox>(*this);
-            if (!renderBox || !renderBox->isGridItem())
-                return containingBlock->contentBoxWidth();
-            // For grid items the containing block is the grid area, so offsets should be resolved against that.
-            auto containingBlockContentWidth = renderBox->gridAreaContentWidth(containingBlock->writingMode());
-            if (!containingBlockContentWidth || !*containingBlockContentWidth) {
-                ASSERT_NOT_REACHED();
-                return containingBlock->contentBoxWidth();
-            }
-            return **containingBlockContentWidth;
-        };
-        if (!left.isAuto()) {
-            if (!right.isAuto() && !containingBlock->writingMode().isAnyLeftToRight())
-                offset.setWidth(-Style::evaluate<LayoutUnit>(right, !right.isFixed() ? availableWidth() : 0_lu, style.usedZoomForLength()));
-            else
-                offset.expand(Style::evaluate<LayoutUnit>(left, !left.isFixed() ? availableWidth() : 0_lu, style.usedZoomForLength()), 0_lu);
-        } else if (!right.isAuto())
-            offset.expand(-Style::evaluate<LayoutUnit>(right, !right.isFixed() ? availableWidth() : 0_lu, style.usedZoomForLength()), 0_lu);
-    }
+    auto availableWidth = [&] {
+        if (!renderBox || !renderBox->isGridItem())
+            return containingBlock->contentBoxWidth();
+        // For grid items the containing block is the grid area, so offsets should be resolved against that.
+        auto containingBlockContentWidth = renderBox->gridAreaContentWidth(containingBlock->writingMode());
+        if (!containingBlockContentWidth || !*containingBlockContentWidth) {
+            ASSERT_NOT_REACHED();
+            return containingBlock->contentBoxWidth();
+        }
+        return **containingBlockContentWidth;
+    };
+    auto left = usedStyle.left(availableWidth);
+    auto right = usedStyle.right(availableWidth);
+    if (left && (!right || containingBlock->writingMode().isAnyLeftToRight()))
+        offset.setWidth(*left);
+    else if (right)
+        offset.setWidth(-*right);
 
     // If the containing block of a relatively positioned element does not
     // specify a height, a percentage top or bottom offset should be resolved as
@@ -497,15 +484,13 @@ LayoutSize RenderBoxModelObject::relativePositionOffset() const
     // See <https://bugs.webkit.org/show_bug.cgi?id=26396>.
     // Another exception is a grid item, as the containing block is the grid area:
     // https://drafts.csswg.org/css-grid/#grid-item-sizing
-    if (top.isAuto() && bottom.isAuto())
-        return offset;
-
-    auto containingBlockHasDefiniteHeight = containingBlock->hasDefiniteLogicalHeightForPercentageResolutionFromStyle();
+    auto availableHeight = [&] -> std::optional<LayoutUnit> {
+        auto containingBlockHasDefiniteHeight = containingBlock->hasDefiniteLogicalHeightForPercentageResolutionFromStyle();
 #if ASSERT_ENABLED
-    verifyDefiniteHeightConsistencyBetweenStyleAndContainingBlockChain(*containingBlock, containingBlockHasDefiniteHeight);
+        verifyDefiniteHeightConsistencyBetweenStyleAndContainingBlockChain(*containingBlock, containingBlockHasDefiniteHeight);
 #endif
-    auto availableHeight = [&] {
-        auto* renderBox = dynamicDowncast<RenderBox>(*this);
+        if (!containingBlockHasDefiniteHeight)
+            return { };
         if (!renderBox || !renderBox->isGridItem())
             return containingBlock->contentBoxHeight();
         // For grid items the containing block is the grid area, so offsets should be resolved against that.
@@ -516,15 +501,10 @@ LayoutSize RenderBoxModelObject::relativePositionOffset() const
         }
         return **containingBlockContentHeight;
     };
-    if (!top.isAuto() && (!top.isPercentOrCalculated() || containingBlockHasDefiniteHeight)) {
-        // FIXME: The computation of the available height is repeated later for "bottom".
-        // We could refactor this and move it to some common code for both ifs, however moving it outside of the ifs
-        // is not possible as it'd cause performance regressions.
-        offset.expand(0_lu, Style::evaluate<LayoutUnit>(top, !top.isFixed() ? availableHeight() : 0_lu, style.usedZoomForLength()));
-    } else if (!bottom.isAuto() && (!bottom.isPercentOrCalculated() || containingBlockHasDefiniteHeight)) {
-        // FIXME: Check comment above for "top", it applies here too.
-        offset.expand(0_lu, -Style::evaluate<LayoutUnit>(bottom, !bottom.isFixed() ? availableHeight() : 0_lu, style.usedZoomForLength()));
-    }
+    if (auto top = usedStyle.top(availableHeight))
+        offset.setHeight(*top);
+    else if (auto bottom = usedStyle.bottom(availableHeight))
+        offset.setHeight(-*bottom);
     return offset;
 }
 
@@ -677,23 +657,27 @@ void RenderBoxModelObject::computeStickyPositionConstraints(StickyPositionViewpo
     }
     constraints.setStickyBoxRect(stickyBoxRelativeToScrollingAncestor);
 
-    if (!style().left().isAuto()) {
-        constraints.setLeftOffset(Style::evaluate<float>(style().left(), constrainingRect.width(), style().usedZoomForLength()));
+    auto usedStyle = this->usedStyle();
+    auto constrainingWidth = LayoutUnit { constrainingRect.width() };
+    auto constrainingHeight = LayoutUnit { constrainingRect.height() };
+
+    if (auto left = usedStyle.left(constrainingWidth)) {
+        constraints.setLeftOffset(left->toFloat());
         constraints.addAnchorEdge(ViewportConstraints::AnchorEdgeLeft);
     }
 
-    if (!style().right().isAuto()) {
-        constraints.setRightOffset(Style::evaluate<float>(style().right(), constrainingRect.width(), style().usedZoomForLength()));
+    if (auto right = usedStyle.right(constrainingWidth)) {
+        constraints.setRightOffset(right->toFloat());
         constraints.addAnchorEdge(ViewportConstraints::AnchorEdgeRight);
     }
 
-    if (!style().top().isAuto()) {
-        constraints.setTopOffset(Style::evaluate<float>(style().top(), constrainingRect.height(), style().usedZoomForLength()));
+    if (auto top = usedStyle.top(constrainingHeight)) {
+        constraints.setTopOffset(top->toFloat());
         constraints.addAnchorEdge(ViewportConstraints::AnchorEdgeTop);
     }
 
-    if (!style().bottom().isAuto()) {
-        constraints.setBottomOffset(Style::evaluate<float>(style().bottom(), constrainingRect.height(), style().usedZoomForLength()));
+    if (auto bottom = usedStyle.bottom(constrainingHeight)) {
+        constraints.setBottomOffset(bottom->toFloat());
         constraints.addAnchorEdge(ViewportConstraints::AnchorEdgeBottom);
     }
 

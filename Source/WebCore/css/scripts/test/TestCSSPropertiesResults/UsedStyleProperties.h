@@ -4,7 +4,9 @@
 
 #include <WebCore/LayoutUnit.h>
 #include <WebCore/RenderElement.h>
+#include <WebCore/StyleComputedStyle+GettersInlines.h>
 #include <WebCore/StyleComputedStyle.h>
+#include <WebCore/StylePrimitiveNumericTypes+EvaluationMinimum.h>
 #include <WebCore/UsedStyleReferenceSize.h>
 #include <optional>
 #include <wtf/CheckedRef.h>

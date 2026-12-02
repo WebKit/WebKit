@@ -495,6 +495,7 @@ class JSONCSSPropertiesChecker(JSONChecker):
             'top-priority-reason': self.validate_string,
             'top-priority': self.validate_boolean,
             'used-style': self.validate_string,
+            'used-style-caller-provided-reference': self.validate_boolean,
             'visited-link-color-support': self.validate_boolean,
         }
 

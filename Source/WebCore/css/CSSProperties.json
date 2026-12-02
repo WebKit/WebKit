@@ -4121,6 +4121,8 @@
                 "computed-style-storage-container": "physical-group",
                 "computed-style-storage-kind": "reference",
                 "computed-style-type": "Style::InsetEdge",
+                "used-style": "evaluate-zoomed-or-auto",
+                "used-style-caller-provided-reference": true,
                 "parser-grammar": "auto | <length-percentage anchor=allowed anchor-size=allowed>"
             },
             "specification": {
@@ -5917,6 +5919,8 @@
                 "computed-style-storage-container": "physical-group",
                 "computed-style-storage-kind": "reference",
                 "computed-style-type": "Style::InsetEdge",
+                "used-style": "evaluate-zoomed-or-auto",
+                "used-style-caller-provided-reference": true,
                 "parser-grammar": "auto | <length-percentage anchor=allowed anchor-size=allowed>"
             },
             "specification": {
@@ -8609,6 +8613,8 @@
                 "computed-style-storage-container": "physical-group",
                 "computed-style-storage-kind": "reference",
                 "computed-style-type": "Style::InsetEdge",
+                "used-style": "evaluate-zoomed-or-auto",
+                "used-style-caller-provided-reference": true,
                 "parser-grammar": "auto | <length-percentage anchor=allowed anchor-size=allowed>"
             },
             "specification": {
@@ -9365,6 +9371,8 @@
                 "computed-style-storage-container": "physical-group",
                 "computed-style-storage-kind": "reference",
                 "computed-style-type": "Style::InsetEdge",
+                "used-style": "evaluate-zoomed-or-auto",
+                "used-style-caller-provided-reference": true,
                 "parser-grammar": "auto | <length-percentage anchor=allowed anchor-size=allowed>"
             },
             "specification": {
