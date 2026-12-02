@@ -89,11 +89,7 @@ function test() {
             ]);
             InspectorTest.pass("The reload started an auto-capture.");
 
-            // FIXME: <https://webkit.org/b/332030> Use an InspectorTest helper that waits for the main frame target,
-            // instead of matching this test's URL. InspectorTest.mainFrameTarget falls back to the page target while the
-            // frontend does not yet know the main frame target's frame.
-            let mainFrameTarget = await waitForFrameTargetForURLContaining("/auto-capture-reload-with-heap-allocations.html");
-            InspectorTest.assert(mainFrameTarget, "Should find the main frame's target.");
+            let mainFrameTarget = await InspectorTest.awaitMainFrameTarget();
             let iframeTarget = await waitForFrameTargetForURLContaining("timeline-frame.html");
             InspectorTest.expectThat(iframeTarget && iframeTarget !== iframeTargetBeforeReload, "The reload should create a new cross-origin iframe target.");
             let scriptInsertedIframeTarget = await waitForFrameTargetForURLContaining("delayed-frame.py");

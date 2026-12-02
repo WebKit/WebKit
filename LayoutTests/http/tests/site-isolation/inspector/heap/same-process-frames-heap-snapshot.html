@@ -27,11 +27,7 @@ function test()
         name: "SiteIsolation.Heap.SameProcessFramesSnapshot.Setup",
         description: "Find the same-origin iframe's target and create the markers.",
         async test() {
-            // FIXME: <https://webkit.org/b/332030> Use an InspectorTest helper that waits for the main frame target,
-            // instead of matching this test's URL. InspectorTest.mainFrameTarget falls back to the page target while the
-            // frontend does not yet know the main frame target's frame.
-            mainFrameTarget = await waitForFrameTargetForURLContaining("/same-process-frames-heap-snapshot.html");
-            InspectorTest.assert(mainFrameTarget, "Should find the main frame's target.");
+            mainFrameTarget = InspectorTest.mainFrameTarget;
             iframeTarget = await waitForFrameTargetForURLContaining("heap-frame.html");
             InspectorTest.assert(iframeTarget, "Should find the same-origin iframe's target.");
             await waitForExpressionInTarget(iframeTarget, "typeof createMarker === 'function'");

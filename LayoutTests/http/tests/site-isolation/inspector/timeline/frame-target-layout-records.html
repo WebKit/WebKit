@@ -65,14 +65,11 @@ function test() {
         async test() {
             WI.timelineManager.enabledTimelineTypes = [WI.TimelineRecord.Type.Layout];
 
-            // Not InspectorTest.mainFrameTarget, which falls back to the page target while the frontend does not yet
-            // know the main frame target's frame (webkit.org/b/330228).
-            // Each target is found by its document's URL, so it is already in its final process. No frame navigates
-            // afterward, so the targets are not replaced.
-            mainFrameTarget = await waitForFrameTargetForURLContaining("/frame-target-layout-records.html");
+            // Each iframe target is found by its document's URL, so it is already in its final process. No frame
+            // navigates afterward, so the targets are not replaced.
+            mainFrameTarget = InspectorTest.mainFrameTarget;
             sameOriginFrameTarget = await waitForFrameTargetForURLContaining("layout-frame.html?same-origin");
             crossOriginFrameTarget = await waitForFrameTargetForURLContaining("layout-frame.html?cross-origin");
-            InspectorTest.expectNotNull(mainFrameTarget, "Should find the main frame target.");
             InspectorTest.expectNotNull(sameOriginFrameTarget, "Should find the same-origin iframe target.");
             InspectorTest.expectNotNull(crossOriginFrameTarget, "Should find the cross-origin iframe target.");
 

@@ -131,6 +131,77 @@ FrontendTestHarness = class FrontendTestHarness extends TestHarness
         }
     }
 
+    get siteIsolationEnabled()
+    {
+        return this._siteIsolationEnabled;
+    }
+
+    get mainFrameTarget()
+    {
+        this.assert(this._siteIsolationEnabled !== undefined, "InspectorTest.mainFrameTarget was read before the test code arrived.");
+        if (!this._siteIsolationEnabled)
+            return WI.mainTarget;
+
+        // Don't fall back to the page target under Site Isolation, so that reading this too early fails visibly
+        // instead of testing the wrong target.
+        let target = this._knownMainFrameTarget();
+        this.assert(target, "InspectorTest.mainFrameTarget was read before the main frame target was known. Use InspectorTest.awaitMainFrameTarget() instead.");
+        return target;
+    }
+
+    // Called only by inspector-test.js. Returns null when test() can run synchronously, or else a promise that resolves
+    // once it can.
+    whenReadyToRunTest()
+    {
+        // The backend announces the frame targets that exist when the inspector connects in the same batch as the page
+        // target, before the test code arrives from the page target, and under Site Isolation the main frame target
+        // always exists by then. (WebKitLegacy also has frame targets.)
+        this._siteIsolationEnabled = WI.targets.some((target) => target instanceof WI.FrameTarget);
+        if (!this._siteIsolationEnabled || this._knownMainFrameTarget())
+            return null;
+
+        return this.awaitMainFrameTarget();
+    }
+
+    // Under Site Isolation, the main frame target is only known once its execution context arrives. After a
+    // cross-process navigation, call this only once the new page has loaded (e.g. after TestPageDidLoad): the page
+    // target and the main frame target are committed by separate messages, and in between, this finds the old one.
+    async awaitMainFrameTarget()
+    {
+        this.assert(this._siteIsolationEnabled !== undefined, "InspectorTest.awaitMainFrameTarget() was called before the test code arrived.");
+        if (!this._siteIsolationEnabled)
+            return WI.mainTarget;
+
+        let target = this._knownMainFrameTarget();
+        if (target)
+            return target;
+
+        if (this.dumpActivityToSystemConsole)
+            InspectorFrontendHost.unbufferedLog("awaitMainFrameTarget(): waiting for the main frame target to be known");
+
+        return new Promise((resolve) => {
+            // The target, the main WI.Frame, and the target's execution context can arrive in any order.
+            let listeners = [
+                [WI.targetManager, WI.TargetManager.Event.TargetAdded],
+                [WI.targetManager, WI.TargetManager.Event.DidCommitProvisionalTarget],
+                [WI.networkManager, WI.NetworkManager.Event.MainFrameDidChange],
+                [WI.networkManager, WI.NetworkManager.Event.FrameWasAdded],
+                [WI.FrameTarget, WI.FrameTarget.Event.ExecutionContextAdded],
+            ];
+            let check = () => {
+                let target = this._knownMainFrameTarget();
+                if (!target)
+                    return;
+
+                for (let [object, eventType] of listeners)
+                    object.removeEventListener(eventType, check, this);
+                resolve(target);
+            };
+            for (let [object, eventType] of listeners)
+                object.addEventListener(eventType, check, this);
+        });
+    }
+
     deferOutputUntilTestPageIsReloaded()
     {
         console.assert(!this._testPageIsReloading);
@@ -310,6 +381,14 @@ FrontendTestHarness = class FrontendTestHarness extends TestHarness
     }
 
     // Private
+
+    _knownMainFrameTarget()
+    {
+        let mainFrame = WI.networkManager.mainFrame;
+        if (!mainFrame)
+            return null;
+        return WI.targets.find((target) => target instanceof WI.FrameTarget && target.executionContext?.frame === mainFrame) || null;
+    }
 
     _resendResults()
     {

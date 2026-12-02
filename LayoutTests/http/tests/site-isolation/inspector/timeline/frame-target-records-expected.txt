@@ -4,7 +4,6 @@ Test that under Site Isolation, Timeline records are reported by the frame targe
 
 == Running test suite: SiteIsolation.Timeline.FrameTargetRecords
 -- Running test case: SiteIsolation.Timeline.FrameTargetRecords.Domain
-PASS: Should find the main frame target.
 PASS: Should find the cross-origin iframe target.
 PASS: The cross-origin iframe target should not be the main frame target.
 PASS: The main frame target should have the Timeline domain.

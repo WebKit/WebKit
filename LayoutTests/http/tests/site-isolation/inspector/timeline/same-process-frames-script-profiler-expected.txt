@@ -3,7 +3,6 @@ Test that under Site Isolation, two frames in one process each get their own Jav
 
 == Running test suite: SiteIsolation.Timeline.SameProcessFramesScriptProfiler
 -- Running test case: SiteIsolation.Timeline.SameProcessFramesScriptProfiler.Samples
-PASS: Should find the main frame target.
 PASS: Should find the same-origin iframe target.
 PASS: The same-origin iframe should be in the main frame's process.
 PASS: Both frame targets started tracking.

@@ -33,11 +33,7 @@ function test()
         name: "SiteIsolation.Heap.NavigatedFrameSnapshot.SameProcess",
         description: "The objects of a document that a same-process iframe navigated away from should stay in the iframe's snapshots only, and be previewable.",
         async test() {
-            // FIXME: <https://webkit.org/b/332030> Use an InspectorTest helper that waits for the main frame target,
-            // instead of matching this test's URL. InspectorTest.mainFrameTarget falls back to the page target while the
-            // frontend does not yet know the main frame target's frame.
-            mainFrameTarget = await waitForFrameTargetForURLContaining("/navigated-frame-heap-snapshot.html");
-            InspectorTest.assert(mainFrameTarget, "Should find the main frame's target.");
+            mainFrameTarget = InspectorTest.mainFrameTarget;
             iframeTarget = await waitForFrameTargetForURLContaining("?initial");
             InspectorTest.assert(iframeTarget, "Should find the same-origin iframe's target.");
             secondIFrameTarget = await waitForFrameTargetForURLContaining("?cross-origin-before");

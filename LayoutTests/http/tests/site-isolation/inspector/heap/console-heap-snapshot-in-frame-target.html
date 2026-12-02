@@ -2,7 +2,6 @@
 <html>
 <head>
 <script src="../../../inspector/resources/inspector-test.js"></script>
-<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
 <script src="resources/heap-test-utilities.js"></script>
 <script src="resources/heap-markers.js"></script>
 <script>
@@ -19,11 +18,7 @@ function test()
         name: "SiteIsolation.Heap.ConsoleHeapSnapshotInFrame.Snapshot",
         description: "console.takeHeapSnapshot() in the main frame should report the snapshot on the main frame's target.",
         async test() {
-            // FIXME: <https://webkit.org/b/332030> Use an InspectorTest helper that waits for the main frame target,
-            // instead of matching this test's URL. InspectorTest.mainFrameTarget falls back to the page target while the
-            // frontend does not yet know the main frame target's frame.
-            mainFrameTarget = await waitForFrameTargetForURLContaining("/console-heap-snapshot-in-frame-target.html");
-            InspectorTest.assert(mainFrameTarget, "Should find the main frame's target.");
+            mainFrameTarget = InspectorTest.mainFrameTarget;
             await HeapTest.evaluate(mainFrameTarget, `createMarker("${markerClassName}")`);
 
             let snapshotAddedPromise = HeapTest.awaitConsoleHeapSnapshot();

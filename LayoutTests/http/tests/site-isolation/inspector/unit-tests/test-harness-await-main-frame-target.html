@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("FrontendTestHarness.AwaitMainFrameTarget");
+
+    suite.addTestCase({
+        name: "FrontendTestHarness.AwaitMainFrameTarget.WaitsForExecutionContext",
+        description: "While the main frame target's execution context is unknown, InspectorTest.mainFrameTarget should fail visibly and InspectorTest.awaitMainFrameTarget() should wait for the context.",
+        async test() {
+            let target = InspectorTest.mainFrameTarget;
+            let context = target.executionContext;
+
+            // Make the main frame target unknown again, as it is before its execution context arrives.
+            target.clearExecutionContexts();
+
+            InspectorTest.expectNull(InspectorTest.mainFrameTarget, "InspectorTest.mainFrameTarget should be null while the main frame target is not known.");
+
+            let resolved = false;
+            let promise = InspectorTest.awaitMainFrameTarget().then((result) => {
+                resolved = true;
+                return result;
+            });
+            await new Promise((resolve) => setTimeout(resolve));
+            InspectorTest.expectFalse(resolved, "InspectorTest.awaitMainFrameTarget() should wait while the main frame target is not known.");
+
+            target.addExecutionContext(context);
+
+            InspectorTest.expectEqual(await promise, target, "InspectorTest.awaitMainFrameTarget() should resolve to the main frame target once its execution context arrives.");
+            InspectorTest.expectEqual(InspectorTest.mainFrameTarget, target, "InspectorTest.mainFrameTarget should be the main frame target again.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that the test harness waits for the main frame target while its execution context is unknown under Site Isolation.</p>
+</body>
+</html>

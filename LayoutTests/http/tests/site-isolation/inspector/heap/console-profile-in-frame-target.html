@@ -66,11 +66,7 @@ function test()
         name: "SiteIsolation.Heap.ConsoleProfileInFrameTarget.CrossOriginFrame",
         description: "console.profile() in a cross-origin iframe, with JavaScript Allocations enabled, should start Heap tracking on the iframe's target, and console.profileEnd() should stop it once.",
         async test() {
-            // FIXME: <https://webkit.org/b/332030> Use an InspectorTest helper that waits for the main frame target,
-            // instead of matching this test's URL. InspectorTest.mainFrameTarget falls back to the page target while the
-            // frontend does not yet know the main frame target's frame.
-            let mainFrameTarget = await waitForFrameTargetForURLContaining("/console-profile-in-frame-target.html");
-            InspectorTest.assert(mainFrameTarget, "Should find the main frame's target.");
+            let mainFrameTarget = InspectorTest.mainFrameTarget;
             let iframeTarget = await waitForFrameTargetForURLContaining("heap-frame.html");
             InspectorTest.assert(iframeTarget, "Should find the cross-origin iframe's target.");
             await waitForExpressionInTarget(iframeTarget, "typeof createMarker === 'function'");

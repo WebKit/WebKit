@@ -51,11 +51,7 @@ function test() {
         name: "SiteIsolation.Timeline.FrameTargetRecords.Domain",
         description: "Frame targets should have the Timeline domain, but not auto-capture.",
         async test() {
-            // FIXME: <https://webkit.org/b/332030> Use an InspectorTest helper that waits for the main frame target,
-            // instead of matching this test's URL. InspectorTest.mainFrameTarget falls back to the page target while the
-            // frontend does not yet know the main frame target's frame.
-            mainFrameTarget = await waitForFrameTargetForURLContaining("/frame-target-records.html");
-            InspectorTest.expectNotNull(mainFrameTarget, "Should find the main frame target.");
+            mainFrameTarget = InspectorTest.mainFrameTarget;
             iframeTarget = await waitForFrameTargetForURLContaining("timeline-frame.html");
             InspectorTest.expectNotNull(iframeTarget, "Should find the cross-origin iframe target.");
             InspectorTest.expectNotEqual(iframeTarget, mainFrameTarget, "The cross-origin iframe target should not be the main frame target.");

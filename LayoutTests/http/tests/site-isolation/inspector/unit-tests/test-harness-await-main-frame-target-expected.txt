@@ -1,0 +1,11 @@
+Tests that the test harness waits for the main frame target while its execution context is unknown under Site Isolation.
+
+
+== Running test suite: FrontendTestHarness.AwaitMainFrameTarget
+-- Running test case: FrontendTestHarness.AwaitMainFrameTarget.WaitsForExecutionContext
+ASSERT: InspectorTest.mainFrameTarget was read before the main frame target was known. Use InspectorTest.awaitMainFrameTarget() instead.
+PASS: InspectorTest.mainFrameTarget should be null while the main frame target is not known.
+PASS: InspectorTest.awaitMainFrameTarget() should wait while the main frame target is not known.
+PASS: InspectorTest.awaitMainFrameTarget() should resolve to the main frame target once its execution context arrives.
+PASS: InspectorTest.mainFrameTarget should be the main frame target again.
+

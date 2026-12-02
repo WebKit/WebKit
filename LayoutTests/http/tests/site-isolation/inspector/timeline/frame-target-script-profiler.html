@@ -16,11 +16,7 @@ function test() {
         name: "SiteIsolation.Timeline.FrameTargetScriptProfiler.Domain",
         description: "Frame targets should have the ScriptProfiler domain.",
         async test() {
-            // FIXME: <https://webkit.org/b/332030> Use an InspectorTest helper that waits for the main frame target,
-            // instead of matching this test's URL. InspectorTest.mainFrameTarget falls back to the page target while the
-            // frontend does not yet know the main frame target's frame.
-            mainFrameTarget = await waitForFrameTargetForURLContaining("/frame-target-script-profiler.html");
-            InspectorTest.expectNotNull(mainFrameTarget, "Should find the main frame target.");
+            mainFrameTarget = InspectorTest.mainFrameTarget;
             iframeTarget = await waitForFrameTargetForURLContaining("script-profiler-frame.html");
             InspectorTest.expectNotNull(iframeTarget, "Should find the cross-origin iframe target.");
             await waitForExpressionInTarget(iframeTarget, "typeof runInTimer === 'function'");

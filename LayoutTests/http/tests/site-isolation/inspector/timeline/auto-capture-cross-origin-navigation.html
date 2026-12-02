@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
 <script src="../../../inspector/resources/inspector-test.js"></script>
-<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
 <script src="resources/frame-timeline-test-utilities.js"></script>
 <script src="resources/timeline-events.js"></script>
 <script>
@@ -20,11 +19,7 @@ function test() {
             WI.settings.timelinesAutoStop.value = false;
 
             let previousPageTarget = WI.mainTarget;
-            // FIXME: <https://webkit.org/b/332030> Use an InspectorTest helper that waits for the main frame target,
-            // instead of matching this test's URL. InspectorTest.mainFrameTarget falls back to the page target while the
-            // frontend does not yet know the main frame target's frame.
-            let previousMainFrameTarget = await waitForFrameTargetForURLContaining("//127.0.0.1:8000/site-isolation/inspector/timeline/auto-capture-cross-origin-navigation.html");
-            InspectorTest.expectNotNull(previousMainFrameTarget, "Should find the main frame target.");
+            let previousMainFrameTarget = InspectorTest.mainFrameTarget;
 
             let autoCaptureTargets = [];
             let originalAutoCaptureStarted = WI.timelineManager.autoCaptureStarted;
@@ -47,9 +42,7 @@ function test() {
             InspectorTest.expectNotEqual(WI.mainTarget, previousPageTarget, "The navigation should create a new page target.");
             InspectorTest.expectThat(autoCaptureTargets.length === 1 && autoCaptureTargets[0] === WI.mainTarget, "The page target created by the navigation should start the auto-capture.");
 
-            // FIXME: <https://webkit.org/b/332030> Same as above.
-            let mainFrameTarget = await waitForFrameTargetForURLContaining("//localhost:8000/site-isolation/inspector/timeline/auto-capture-cross-origin-navigation.html");
-            InspectorTest.expectNotNull(mainFrameTarget, "Should find the new main frame target.");
+            let mainFrameTarget = await InspectorTest.awaitMainFrameTarget();
             InspectorTest.expectNotEqual(mainFrameTarget, previousMainFrameTarget, "The navigation should create a new main frame target.");
 
             // FIXME: <https://webkit.org/b/330403> The new main frame target starts only after the navigation commits,

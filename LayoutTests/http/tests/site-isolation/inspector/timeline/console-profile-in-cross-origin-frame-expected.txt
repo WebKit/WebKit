@@ -4,7 +4,6 @@ Test that under Site Isolation, console.profile() and console.profileEnd() in a 
 
 == Running test suite: SiteIsolation.Timeline.ConsoleProfileInCrossOriginFrame
 -- Running test case: SiteIsolation.Timeline.ConsoleProfileInCrossOriginFrame.StartsAndStopsEveryTarget
-PASS: Should find the main frame target.
 PASS: Should find the cross-origin iframe target.
 PASS: Capturing is active.
 PASS: The cross-origin iframe target started Timeline.

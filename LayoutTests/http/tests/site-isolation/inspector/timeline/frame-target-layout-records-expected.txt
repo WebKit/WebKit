@@ -4,7 +4,6 @@ Test that under Site Isolation, layout, style and paint records are reported by 
 
 == Running test suite: SiteIsolation.Timeline.FrameTargetLayoutRecords
 -- Running test case: SiteIsolation.Timeline.FrameTargetLayoutRecords.Setup
-PASS: Should find the main frame target.
 PASS: Should find the same-origin iframe target.
 PASS: Should find the cross-origin iframe target.
 PASS: The frame targets' documents are available.

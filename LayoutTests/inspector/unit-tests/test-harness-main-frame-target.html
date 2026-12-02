@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+
+<!-- This test is symlinked and run from a different location to test site isolated behaviors. Attempt to find the test driver from two possible places. -->
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script src="../../../../../inspector/resources/inspector-test.js"></script>
+
+<script>
+// Under Site Isolation, the iframe's frame target can get its execution context before the main frame target does.
+function addCrossOriginIframe() {
+    if (!location.protocol.startsWith("http"))
+        return;
+
+    let iframe = document.createElement("iframe");
+    iframe.src = "http://localhost:8000/site-isolation/inspector/unit-tests/resources/frame.html";
+    document.body.append(iframe);
+}
+
+function test()
+{
+    // Read first, since the main frame target has to be known when test() starts.
+    let mainFrameTargetAtTestStart = InspectorTest.mainFrameTarget;
+
+    // Evaluates in the target, so that this doesn't repeat the harness's own lookup.
+    async function isMainFrameTarget(target) {
+        if (!target)
+            return false;
+        if (InspectorTest.siteIsolationEnabled && !(target instanceof WI.FrameTarget))
+            return false;
+
+        let {result} = await target.RuntimeAgent.evaluate.invoke({expression: "window === top", returnByValue: true});
+        return result.value === true;
+    }
+
+    let suite = InspectorTest.createAsyncSuite("FrontendTestHarness.MainFrameTarget");
+
+    suite.addTestCase({
+        name: "FrontendTestHarness.MainFrameTarget.SiteIsolationEnabled",
+        description: "The harness should know whether Site Isolation is enabled when test() starts.",
+        async test() {
+            // Tests under site-isolation/inspector/ always run with Site Isolation, so this check doesn't rely on the frame targets.
+            if (WI.networkManager.mainFrame.url.includes("/site-isolation/inspector/"))
+                InspectorTest.expectTrue(InspectorTest.siteIsolationEnabled, "InspectorTest.siteIsolationEnabled should be true for a test under site-isolation/inspector/.");
+
+            InspectorTest.expectEqual(InspectorTest.siteIsolationEnabled, WI.targets.some((target) => target instanceof WI.FrameTarget), "InspectorTest.siteIsolationEnabled should match whether there are frame targets.");
+            InspectorTest.expectEqual(WI.isSiteIsolationEnabled(), InspectorTest.siteIsolationEnabled, "WI.isSiteIsolationEnabled() should match InspectorTest.siteIsolationEnabled.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "FrontendTestHarness.MainFrameTarget.AtTestStart",
+        description: "InspectorTest.mainFrameTarget should be the main frame's target at the first line of test().",
+        async test() {
+            InspectorTest.expectThat(await isMainFrameTarget(mainFrameTargetAtTestStart), "InspectorTest.mainFrameTarget should be the main frame's target when test() starts.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "FrontendTestHarness.MainFrameTarget.AwaitMainFrameTarget",
+        description: "InspectorTest.awaitMainFrameTarget() should resolve to the main frame's target.",
+        async test() {
+            let target = await InspectorTest.awaitMainFrameTarget();
+            InspectorTest.expectThat(await isMainFrameTarget(target), "InspectorTest.awaitMainFrameTarget() should resolve to the main frame's target.");
+            InspectorTest.expectEqual(target, InspectorTest.mainFrameTarget, "InspectorTest.awaitMainFrameTarget() should resolve to the same target as InspectorTest.mainFrameTarget.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="addCrossOriginIframe(); runTest()">
+<p>Tests that InspectorTest.mainFrameTarget and InspectorTest.awaitMainFrameTarget() return the main frame's target, with and without Site Isolation.</p>
+</body>
+</html>

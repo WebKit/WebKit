@@ -4,7 +4,6 @@ Test that under Site Isolation, script run in a cross-origin iframe is profiled 
 
 == Running test suite: SiteIsolation.Timeline.FrameTargetScriptProfiler
 -- Running test case: SiteIsolation.Timeline.FrameTargetScriptProfiler.Domain
-PASS: Should find the main frame target.
 PASS: Should find the cross-origin iframe target.
 PASS: The cross-origin iframe should be in another process than the main frame.
 PASS: The main frame target should have the ScriptProfiler domain.

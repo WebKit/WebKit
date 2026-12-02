@@ -1,0 +1,17 @@
+Tests that InspectorTest.mainFrameTarget and InspectorTest.awaitMainFrameTarget() return the main frame's target, with and without Site Isolation.
+
+
+
+== Running test suite: FrontendTestHarness.MainFrameTarget
+-- Running test case: FrontendTestHarness.MainFrameTarget.SiteIsolationEnabled
+PASS: InspectorTest.siteIsolationEnabled should be true for a test under site-isolation/inspector/.
+PASS: InspectorTest.siteIsolationEnabled should match whether there are frame targets.
+PASS: WI.isSiteIsolationEnabled() should match InspectorTest.siteIsolationEnabled.
+
+-- Running test case: FrontendTestHarness.MainFrameTarget.AtTestStart
+PASS: InspectorTest.mainFrameTarget should be the main frame's target when test() starts.
+
+-- Running test case: FrontendTestHarness.MainFrameTarget.AwaitMainFrameTarget
+PASS: InspectorTest.awaitMainFrameTarget() should resolve to the main frame's target.
+PASS: InspectorTest.awaitMainFrameTarget() should resolve to the same target as InspectorTest.mainFrameTarget.
+

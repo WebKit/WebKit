@@ -63,7 +63,7 @@ function test()
             InspectorTest.expectEqual(WI.timelineManager.capturingState, WI.TimelineManager.CapturingState.Active, "Capturing should still be active after the previous page target is removed.");
 
             // Under Site Isolation, records for the page's document come from its main frame target.
-            let mainFrameTarget = InspectorTest.mainFrameTarget;
+            let mainFrameTarget = await InspectorTest.awaitMainFrameTarget();
 
             let scriptTimeline = WI.timelineManager.activeRecording.timelines.get(WI.TimelineRecord.Type.Script);
             await Promise.all([

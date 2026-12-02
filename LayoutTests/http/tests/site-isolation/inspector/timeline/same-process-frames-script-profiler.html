@@ -33,11 +33,7 @@ function test() {
         name: "SiteIsolation.Timeline.SameProcessFramesScriptProfiler.Samples",
         description: "Two frames in one process share a sampling profiler, but each frame target should get only the samples of its own frame.",
         async test() {
-            // FIXME: <https://webkit.org/b/332030> Use an InspectorTest helper that waits for the main frame target,
-            // instead of matching this test's URL. InspectorTest.mainFrameTarget falls back to the page target while the
-            // frontend does not yet know the main frame target's frame.
-            mainFrameTarget = await waitForFrameTargetForURLContaining("/same-process-frames-script-profiler.html");
-            InspectorTest.expectNotNull(mainFrameTarget, "Should find the main frame target.");
+            mainFrameTarget = InspectorTest.mainFrameTarget;
             iframeTarget = await waitForFrameTargetForURLContaining("script-profiler-frame.html");
             InspectorTest.expectNotNull(iframeTarget, "Should find the same-origin iframe target.");
             await waitForExpressionInTarget(iframeTarget, "typeof runInTimer === 'function'");

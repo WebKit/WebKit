@@ -85,13 +85,21 @@ function runTest()
 
         InspectorTest.didInjectTestCode = true;
 
-        try {
-            testFunction();
-        } catch (e) {
-            // Using this instead of window.onerror will preserve the stack trace.
-            e.code = testFunction.toString();
-            InspectorTest.reportUncaughtException(e);
+        function runTestFunction() {
+            try {
+                testFunction();
+            } catch (e) {
+                // Using this instead of window.onerror will preserve the stack trace.
+                e.code = testFunction.toString();
+                InspectorTest.reportUncaughtException(e);
+            }
         }
+
+        let readyPromise = InspectorTest.whenReadyToRunTest();
+        if (readyPromise)
+            readyPromise.then(runTestFunction);
+        else
+            runTestFunction();
     }
 
     let initializationCodeString = `(${runInitializationMethodsInFrontend.toString()})([${TestPage._initializers}]);`;

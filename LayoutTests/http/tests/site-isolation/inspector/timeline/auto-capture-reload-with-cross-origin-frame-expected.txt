@@ -4,7 +4,6 @@ Test that under Site Isolation, an auto-capture started by a reload records from
 
 == Running test suite: SiteIsolation.Timeline.AutoCaptureWithCrossOriginFrame
 -- Running test case: SiteIsolation.Timeline.AutoCaptureWithCrossOriginFrame.Reload
-PASS: Should find the main frame target.
 PASS: Should find the cross-origin iframe target.
 PASS: TimelineManager should not be capturing.
 PASS: The reload started an auto-capture.
