@@ -1,0 +1,2 @@
+CONSOLE MESSAGE: Color chooser dialog can only be shown with a user activation.
+

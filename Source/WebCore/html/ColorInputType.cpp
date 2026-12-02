@@ -58,6 +58,7 @@
 #include "TypedElementDescendantIteratorInlines.h"
 #include "UserAgentParts.h"
 #include "UserGestureIndicator.h"
+#include <JavaScriptCore/ConsoleTypes.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -228,8 +229,10 @@ void ColorInputType::handleDOMActivateEvent(Event& event)
     if (element()->isDisabledFormControl())
         return;
 
-    if (!UserGestureIndicator::processingUserGesture())
+    if (!UserGestureIndicator::processingUserGesture()) {
+        protect(element()->document())->addConsoleMessage(MessageSource::Security, MessageLevel::Warning, "Color chooser dialog can only be shown with a user activation."_s);
         return;
+    }
 
     showPicker();
     event.setDefaultHandled();
