@@ -420,6 +420,7 @@ std::expected<bool, RefPtr<API::Error>> WebExtensionContext::unload()
 #endif
 
     m_pendingPermissionRequests = 0;
+    m_pendingRuntimeMessageReplyDispatchTimes.clear();
 
     return true;
 }
@@ -2987,6 +2988,29 @@ bool WebExtensionContext::isNotRunningInTestRunner()
     return applicationBundleIdentifier() != "com.apple.WebKit.TestWebKitAPI"_s;
 }
 
+uint64_t WebExtensionContext::beginPendingRuntimeMessageReply()
+{
+    auto identifier = ++m_lastRuntimeMessageReplyIdentifier;
+    m_pendingRuntimeMessageReplyDispatchTimes.add(identifier, MonotonicTime::now());
+    return identifier;
+}
+
+void WebExtensionContext::endPendingRuntimeMessageReply(uint64_t identifier)
+{
+    m_pendingRuntimeMessageReplyDispatchTimes.remove(identifier);
+}
+
+bool WebExtensionContext::hasUnexpiredPendingRuntimeMessageReply() const
+{
+    // This matches how long Chrome keeps an extension service worker alive for a single request.
+    static constexpr auto maximumDelayForReply = 5_min;
+
+    auto now = MonotonicTime::now();
+    return std::ranges::any_of(m_pendingRuntimeMessageReplyDispatchTimes.values(), [&](auto dispatchTime) {
+        return now - dispatchTime < maximumDelayForReply;
+    });
+}
+
 void WebExtensionContext::unloadBackgroundContentIfPossible()
 {
     if (!m_backgroundWebView || protect(extension())->backgroundContentIsPersistent())
@@ -3009,6 +3033,12 @@ void WebExtensionContext::unloadBackgroundContentIfPossible()
     Ref backgroundPage = *m_backgroundWebView.get()._page;
     if (pageHasOpenPorts(backgroundPage) && MonotonicTime::now() - m_lastBackgroundPortActivityTime < delayForInactivePorts) {
         RELEASE_LOG_DEBUG(Extensions, "Not unloading background content because it has open, active ports");
+        scheduleBackgroundContentToUnload();
+        return;
+    }
+
+    if (hasUnexpiredPendingRuntimeMessageReply()) {
+        RELEASE_LOG_DEBUG(Extensions, "Not unloading background content because it has pending message replies");
         scheduleBackgroundContentToUnload();
         return;
     }

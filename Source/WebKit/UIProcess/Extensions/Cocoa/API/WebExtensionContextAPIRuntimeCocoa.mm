@@ -208,7 +208,11 @@ void WebExtensionContext::runtimeSendMessage(const String& extensionID, const We
         auto callbackAggregator = EagerCallbackAggregator<void(std::expected<WebExtensionMessage, WebExtensionError>)>::create(WTF::move(completionHandler), { });
 
         for (auto& process : mainWorldProcesses) {
-            process->sendWithAsyncReply(Messages::WebExtensionContextProxy::DispatchRuntimeMessageEvent(targetContentWorldType, message, std::nullopt, completeSenderParameters, resolvedUserGesture), [callbackAggregator](std::optional<WebExtensionMessage>&& reply) {
+            auto replyIdentifier = beginPendingRuntimeMessageReply();
+
+            process->sendWithAsyncReply(Messages::WebExtensionContextProxy::DispatchRuntimeMessageEvent(targetContentWorldType, message, std::nullopt, completeSenderParameters, resolvedUserGesture), [this, protectedThis = Ref { *this }, replyIdentifier, callbackAggregator](std::optional<WebExtensionMessage>&& reply) {
+                endPendingRuntimeMessageReply(replyIdentifier);
+
                 // A missing reply means no listeners replied. Don't call the callbackAggregator
                 // to give other listeners in a different process a chance to reply.
                 if (!reply)
@@ -530,7 +534,11 @@ void WebExtensionContext::runtimeWebPageSendMessage(const String& extensionID, c
         auto callbackAggregator = EagerCallbackAggregator<void(std::expected<WebExtensionMessage, WebExtensionError>)>::create(WTF::move(completionHandler), { });
 
         for (auto& process : mainWorldProcesses) {
-            process->sendWithAsyncReply(Messages::WebExtensionContextProxy::DispatchRuntimeMessageEvent(WebExtensionContentWorldType::Main, message, std::nullopt, completeSenderParameters, resolvedUserGesture), [callbackAggregator](std::optional<WebExtensionMessage>&& reply) {
+            auto replyIdentifier = beginPendingRuntimeMessageReply();
+
+            process->sendWithAsyncReply(Messages::WebExtensionContextProxy::DispatchRuntimeMessageEvent(WebExtensionContentWorldType::Main, message, std::nullopt, completeSenderParameters, resolvedUserGesture), [this, protectedThis = Ref { *this }, replyIdentifier, callbackAggregator](std::optional<WebExtensionMessage>&& reply) {
+                endPendingRuntimeMessageReply(replyIdentifier);
+
                 // A missing reply means no listeners replied. Don't call the callbackAggregator
                 // to give other listeners in a different process a chance to reply.
                 if (!reply)

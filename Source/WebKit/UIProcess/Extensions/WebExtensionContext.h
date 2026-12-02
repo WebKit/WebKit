@@ -811,6 +811,10 @@ private:
     void scheduleBackgroundContentToUnload();
     void unloadBackgroundContentIfPossible();
 
+    uint64_t beginPendingRuntimeMessageReply();
+    void endPendingRuntimeMessageReply(uint64_t identifier);
+    bool hasUnexpiredPendingRuntimeMessageReply() const;
+
 #if ENABLE(WK_WEB_EXTENSIONS_OFFSCREEN)
     void unloadOffscreenWebView();
     void performTasksAfterOffscreenContentLoads();
@@ -1224,6 +1228,8 @@ private:
     HashMap<URL, PermissionState> m_cachedPermissionStates;
 
     size_t m_pendingPermissionRequests { 0 };
+    HashMap<uint64_t, MonotonicTime> m_pendingRuntimeMessageReplyDispatchTimes;
+    uint64_t m_lastRuntimeMessageReplyIdentifier { 0 };
 
     bool m_requestedOptionalAccessToAllHosts { false };
     bool m_hasAccessToPrivateData { false };

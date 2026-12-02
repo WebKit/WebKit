@@ -544,6 +544,90 @@ struct WKWebExtensionAPIScriptingTests {
     }
 
     @Test
+    func executeScriptWithFrameIdsFromLongRunningMessageListener() async throws {
+        // The listener replies after the idle unload timer, so the content must stay loaded until then.
+
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                "<iframe src='/frame.html'></iframe>"
+            }
+            Route("/frame.html", headerFields: ["Content-Type": "text/html"]) {
+                " "
+            }
+        }
+
+        let backgroundScript = """
+            browser.runtime.onMessage.addListener(async (message, sender) => {
+              browser.test.assertEq(message, 'Hello from frame')
+
+              await new Promise((resolve) => setTimeout(resolve, 7000))
+
+              const result = await browser.scripting.executeScript({
+                target: { tabId: sender.tab.id, frameIds: [sender.frameId] },
+                func: () => location.pathname
+              })
+
+              browser.test.assertEq(result[0].result, '/frame.html', 'Should execute in the iframe and return the correct path')
+
+              browser.test.notifyPass()
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let contentScript = """
+            browser.runtime.sendMessage('Hello from frame')
+            """
+
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+
+            "name": "Scripting API Test",
+            "description": "Scripting API Test",
+            "version": "1.0",
+
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+            ],
+
+            "content_scripts": [
+                [
+                    "js": ["content.js"],
+                    "matches": ["*://localhost/frame.html"],
+                    "all_frames": true,
+                ]
+            ],
+
+            "permissions": ["scripting"],
+        ]
+
+        let resources: [String: Any] = [
+            "background.js": backgroundScript,
+            "content.js": contentScript,
+        ]
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: manifest, resources: resources)
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress.appending(path: "frame.html"))
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: configuration.localhostAddress))
+
+            try await manager.run()
+
+            // Once the listener has replied, the idle background content should unload again.
+            try await waitForCondition("background web view to unload", timeout: .seconds(20)) {
+                context._backgroundWebView == nil
+            }
+        }
+    }
+
+    @Test
     func executeScriptWithDocumentIds() async throws {
         var server = try HTTPServer(protocol: .http) {
             Route("/", headerFields: ["Content-Type": "text/html"]) {
