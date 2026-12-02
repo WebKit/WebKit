@@ -1,0 +1,85 @@
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+    function test() {
+        let suite = InspectorTest.createAsyncSuite("SiteIsolation.CSS.ShadowSelectorMatching.FrameTarget");
+
+        let childFrameTarget;
+        let hostNode;
+        let slottedNode;
+
+        async function findNodeByIdAttribute(target, id) {
+            let frameDoc = WI.domManager.frameTargetDocumentForTarget(target);
+            if (!frameDoc) {
+                let event = await WI.domManager.awaitEvent(WI.DOMManager.Event.FrameDocumentAvailable);
+                frameDoc = event.data.document;
+            }
+            await target.DOMAgent.requestChildNodes(frameDoc.backendNodeId, -1);
+            let found = null;
+            function walk(node) {
+                if (found)
+                    return;
+                if (node.getAttribute("id") === id) {
+                    found = node;
+                    return;
+                }
+                for (let child of node.children || [])
+                    walk(child);
+            }
+            walk(frameDoc);
+            return found;
+        }
+
+        async function matchingSelectorsFor(target, node, selectorText) {
+            let { matchedCSSRules } = await target.CSSAgent.getMatchedStylesForNode(node.backendNodeId);
+            let match = matchedCSSRules.find((m) => m.rule.selectorList.text === selectorText);
+            return match ? match.matchingSelectors : null;
+        }
+
+        suite.addTestCase({
+            name: "SiteIsolation.CSS.ShadowSelectorMatching.FrameTarget.Setup",
+            description: "Find the child frame target, the shadow host and the slotted element inside it.",
+            async test() {
+                let frameTargets = WI.targets.filter((t) => t.type === WI.TargetType.Frame);
+                let urlTargetMap = await fetchDocumentURLsForTargets(frameTargets);
+                let mainFrameTarget = urlTargetMap.get(WI.networkManager.mainFrame.url);
+                childFrameTarget = frameTargets.find((t) => t !== mainFrameTarget);
+                InspectorTest.expectNotNull(childFrameTarget, "Should find a child frame target.");
+
+                hostNode = await findNodeByIdAttribute(childFrameTarget, "shadow-host");
+                InspectorTest.expectNotNull(hostNode, "Should find the #shadow-host element.");
+                slottedNode = await findNodeByIdAttribute(childFrameTarget, "slotted");
+                InspectorTest.expectNotNull(slottedNode, "Should find the #slotted element.");
+            }
+        });
+
+        suite.addTestCase({
+            name: "SiteIsolation.CSS.ShadowSelectorMatching.FrameTarget.HostSelector",
+            description: "A matching :host selector in a cross-origin frame should be reported as matching.",
+            async test() {
+                let matchingSelectors = await matchingSelectorsFor(childFrameTarget, hostNode, ":host");
+                InspectorTest.expectNotNull(matchingSelectors, "Should find the :host rule.");
+                InspectorTest.expectEqual(matchingSelectors.length, 1, "The matching :host selector should be reported as matching.");
+                InspectorTest.expectEqual(matchingSelectors[0], 0, "The matching :host selector should be index 0 in the rule's selector list.");
+            }
+        });
+
+        suite.addTestCase({
+            name: "SiteIsolation.CSS.ShadowSelectorMatching.FrameTarget.SlottedSelector",
+            description: "A matching ::slotted() selector in a cross-origin frame should be reported as matching.",
+            async test() {
+                let matchingSelectors = await matchingSelectorsFor(childFrameTarget, slottedNode, "::slotted(span)");
+                InspectorTest.expectNotNull(matchingSelectors, "Should find the ::slotted(span) rule.");
+                InspectorTest.expectEqual(matchingSelectors.length, 1, "The matching ::slotted() selector should be reported as matching.");
+                InspectorTest.expectEqual(matchingSelectors[0], 0, "The matching ::slotted() selector should be index 0 in the rule's selector list.");
+            }
+        });
+
+        suite.runTestCasesAndFinish();
+    }
+</script>
+
+<body onload="runTest()">
+    <p>Test that matching :host and ::slotted() selectors in a cross-origin iframe are reported as matching under site isolation.</p>
+    <iframe src="http://localhost:8000/site-isolation/inspector/css/resources/frame-with-shadow-selectors.html"></iframe>
+</body>
