@@ -9727,8 +9727,20 @@ void SpeculativeJIT::compileMultiPutByVal(Node* node)
 
     if (arrayModes & arrayModesForTypedArrays) {
         unsigned typedArrayPopCount = std::popcount(arrayModes & arrayModesForTypedArrays);
-        if (typedArrayPopCount > 1)
-            bailoutCases.append(branchIfNotType(baseGPR, JSTypeRange { static_cast<JSType>(FirstTypedArrayType), static_cast<JSType>(LastTypedArrayTypeExcludingDataView) }));
+        if (typedArrayPopCount > 1) {
+            // TypedArraySetElement converts before the bounds check. Only the profiled types may skip that.
+            load8(Address(baseGPR, JSCell::typeInfoTypeOffset()), scratch1GPR);
+            JumpList isProfiledType;
+            for (unsigned i = 0; i < sizeof(ArrayModes) * CHAR_BIT; ++i) {
+                ArrayModes oneArrayMode = 1ULL << i;
+                if (!((arrayModes & arrayModesForTypedArrays) & oneArrayMode))
+                    continue;
+                TypedArrayType type = arrayModeToTypedArrayType(oneArrayMode);
+                isProfiledType.append(branch32(Equal, scratch1GPR, TrustedImm32(typeForTypedArrayType(type))));
+            }
+            bailoutCases.append(jump());
+            isProfiledType.link(this);
+        }
 
         std::optional<TypedArrayType> singleTypedArrayType;
         if (typedArrayPopCount == 1)

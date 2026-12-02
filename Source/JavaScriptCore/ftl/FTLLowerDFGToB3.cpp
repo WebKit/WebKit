@@ -7892,7 +7892,17 @@ IGNORE_CLANG_WARNINGS_END
                 m_out.appendTo(next);
             } else {
                 LBasicBlock checkLength = m_out.newBlock();
-                m_out.branch(isTypedArrayView(base), unsure(checkLength), rarely(bailout));
+                // TypedArraySetElement converts before the bounds check. Only the profiled types may skip that.
+                LValue typeByte = m_out.load8ZeroExt32(base, m_heaps.JSCell_typeInfoType);
+                LValue isProfiledType = m_out.booleanFalse;
+                for (unsigned i = 0; i < sizeof(ArrayModes) * CHAR_BIT; ++i) {
+                    ArrayModes oneArrayMode = 1ULL << i;
+                    if (!((arrayModes & arrayModesForTypedArrays) & oneArrayMode))
+                        continue;
+                    auto typedArrayType = arrayModeToTypedArrayType(oneArrayMode);
+                    isProfiledType = m_out.bitOr(isProfiledType, m_out.equal(typeByte, m_out.constInt32(typeForTypedArrayType(typedArrayType))));
+                }
+                m_out.branch(isProfiledType, unsure(checkLength), rarely(bailout));
 
                 m_out.appendTo(checkLength);
                 LValue length = typedArrayLength(base, arrayMode.mayBeResizableOrGrowableSharedTypedArray(), std::nullopt, baseEdge);
