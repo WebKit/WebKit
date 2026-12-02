@@ -114,7 +114,9 @@ private:
     uint32_t m_displayID { 0 };
     unsigned long m_bufferRenderedID { 0 };
     Vector<CompletionHandler<void()>> m_nextPresentationUpdateCallbacks;
+#if ENABLE(TOUCH_EVENTS)
     HashMap<uint32_t, GRefPtr<WPEEvent>> m_touchEvents;
+#endif
 #if ENABLE(FULLSCREEN_API)
     bool m_viewWasAlreadyInFullScreen { false };
 #endif
