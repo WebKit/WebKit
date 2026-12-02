@@ -261,7 +261,8 @@ void WebPasteboardProxy::getPasteboardTypes(IPC::Connection& connection, const S
         return completionHandler({ });
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler({ }));
+    if (!dataOwner)
+        return completionHandler({ });
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         Vector<String> pasteboardTypes;
@@ -279,7 +280,8 @@ void WebPasteboardProxy::getPasteboardPathnamesForType(IPC::Connection& connecti
         return completionHandler({ }, { });
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler({ }, { }));
+    if (!dataOwner)
+        return completionHandler({ }, { });
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&, completionHandler = WTF::move(completionHandler)] mutable {
         Vector<String> pathnames;
@@ -372,7 +374,8 @@ void WebPasteboardProxy::getPasteboardStringForType(IPC::Connection& connection,
         return completionHandler({ });
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler({ }));
+    if (!dataOwner)
+        return completionHandler({ });
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         completionHandler(PlatformPasteboard(pasteboardName).stringForType(pasteboardType));
@@ -387,7 +390,8 @@ void WebPasteboardProxy::getPasteboardStringsForType(IPC::Connection& connection
         return completionHandler({ });
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler({ }));
+    if (!dataOwner)
+        return completionHandler({ });
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         completionHandler(PlatformPasteboard(pasteboardName).allStringsForType(pasteboardType));
@@ -402,7 +406,8 @@ void WebPasteboardProxy::getPasteboardBufferForType(IPC::Connection& connection,
         return completionHandler({ });
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler({ }));
+    if (!dataOwner)
+        return completionHandler({ });
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         auto pasteboardBuffer = PlatformPasteboard(pasteboardName).bufferForType(pasteboardType);
@@ -415,7 +420,8 @@ void WebPasteboardProxy::getPasteboardChangeCount(IPC::Connection& connection, c
     MESSAGE_CHECK_COMPLETION(!pasteboardName.isEmpty(), connection, completionHandler(0));
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler(0));
+    if (!dataOwner)
+        return completionHandler(0);
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         completionHandler(PlatformPasteboard(pasteboardName).changeCount());
@@ -428,7 +434,8 @@ void WebPasteboardProxy::getPasteboardColor(IPC::Connection& connection, const S
         return completionHandler({ });
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler({ }));
+    if (!dataOwner)
+        return completionHandler({ });
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         completionHandler(PlatformPasteboard(pasteboardName).color());
@@ -441,7 +448,8 @@ void WebPasteboardProxy::getPasteboardURL(IPC::Connection& connection, const Str
         return completionHandler({ });
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler({ }));
+    if (!dataOwner)
+        return completionHandler({ });
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         completionHandler(PlatformPasteboard(pasteboardName).url().string());
@@ -456,7 +464,8 @@ void WebPasteboardProxy::addPasteboardTypes(IPC::Connection& connection, const S
         MESSAGE_CHECK_COMPLETION(!type.isEmpty(), connection, completionHandler(0));
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Write);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler(0));
+    if (!dataOwner)
+        return completionHandler(0);
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         auto previousChangeCount = PlatformPasteboard(pasteboardName).changeCount();
@@ -474,7 +483,8 @@ void WebPasteboardProxy::setPasteboardTypes(IPC::Connection& connection, const S
         MESSAGE_CHECK_COMPLETION(!type.isEmpty(), connection, completionHandler(0));
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Write);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler(0));
+    if (!dataOwner)
+        return completionHandler(0);
 
     auto dataLifeTime = determineDataLifetime(pageID);
 
@@ -498,7 +508,8 @@ void WebPasteboardProxy::setPasteboardTypesForImageCopy(IPC::Connection& connect
     MESSAGE_CHECK_COMPLETION(process, connection, completionHandler(0));
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Write);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler(0));
+    if (!dataOwner)
+        return completionHandler(0);
 
     auto dataLifeTime = determineDataLifetime(pageID);
     auto types = pasteboardTypes;
@@ -539,7 +550,8 @@ void WebPasteboardProxy::setPasteboardURL(IPC::Connection& connection, const Pas
         return completionHandler(0);
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Write);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler(0));
+    if (!dataOwner)
+        return completionHandler(0);
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         auto previousChangeCount = PlatformPasteboard(pasteboardName).changeCount();
@@ -554,7 +566,8 @@ void WebPasteboardProxy::setPasteboardColor(IPC::Connection& connection, const S
     MESSAGE_CHECK_COMPLETION(!pasteboardName.isEmpty(), connection, completionHandler(0));
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Write);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler(0));
+    if (!dataOwner)
+        return completionHandler(0);
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         auto previousChangeCount = PlatformPasteboard(pasteboardName).changeCount();
@@ -570,7 +583,8 @@ void WebPasteboardProxy::setPasteboardStringForType(IPC::Connection& connection,
     MESSAGE_CHECK_COMPLETION(!pasteboardType.isEmpty(), connection, completionHandler(0));
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Write);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler(0));
+    if (!dataOwner)
+        return completionHandler(0);
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         auto previousChangeCount = PlatformPasteboard(pasteboardName).changeCount();
@@ -586,7 +600,8 @@ void WebPasteboardProxy::containsURLStringSuitableForLoading(IPC::Connection& co
         return completionHandler(false);
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler(false));
+    if (!dataOwner)
+        return completionHandler(false);
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         completionHandler(PlatformPasteboard(pasteboardName).containsURLStringSuitableForLoading());
@@ -599,7 +614,8 @@ void WebPasteboardProxy::urlStringSuitableForLoading(IPC::Connection& connection
         return completionHandler({ }, { });
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler({ }, { }));
+    if (!dataOwner)
+        return completionHandler({ }, { });
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         String title;
@@ -614,7 +630,8 @@ void WebPasteboardProxy::setPasteboardBufferForType(IPC::Connection& connection,
     MESSAGE_CHECK_COMPLETION(!pasteboardType.isEmpty(), connection, completionHandler(0));
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Write);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler(0));
+    if (!dataOwner)
+        return completionHandler(0);
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         auto previousChangeCount = PlatformPasteboard(pasteboardName).changeCount();
@@ -635,7 +652,8 @@ void WebPasteboardProxy::getNumberOfFiles(IPC::Connection& connection, const Str
         return completionHandler(0);
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler(0));
+    if (!dataOwner)
+        return completionHandler(0);
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         completionHandler(PlatformPasteboard(pasteboardName).numberOfFiles());
@@ -650,7 +668,8 @@ void WebPasteboardProxy::typesSafeForDOMToReadAndWrite(IPC::Connection& connecti
         return completionHandler({ });
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler({ }));
+    if (!dataOwner)
+        return completionHandler({ });
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         completionHandler(PlatformPasteboard(pasteboardName).typesSafeForDOMToReadAndWrite(origin));
@@ -662,7 +681,8 @@ void WebPasteboardProxy::writeCustomData(IPC::Connection& connection, const Vect
     MESSAGE_CHECK_COMPLETION(!pasteboardName.isEmpty(), connection, completionHandler(0));
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Write);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler(0));
+    if (!dataOwner)
+        return completionHandler(0);
 
     auto dataLifeTime = determineDataLifetime(pageID);
 
@@ -741,7 +761,8 @@ void WebPasteboardProxy::allPasteboardItemInfo(IPC::Connection& connection, cons
         return completionHandler({ });
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler({ }));
+    if (!dataOwner)
+        return completionHandler({ });
 
     RefPtr process = webProcessProxyForConnection(connection);
 
@@ -812,7 +833,8 @@ void WebPasteboardProxy::informationForItemAtIndex(IPC::Connection& connection, 
         return completionHandler(std::nullopt);
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler(std::nullopt));
+    if (!dataOwner)
+        return completionHandler(std::nullopt);
 
     RefPtr process = webProcessProxyForConnection(connection);
 
@@ -877,7 +899,8 @@ void WebPasteboardProxy::getPasteboardItemsCount(IPC::Connection& connection, co
         return completionHandler(0);
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler(0));
+    if (!dataOwner)
+        return completionHandler(0);
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         completionHandler(PlatformPasteboard(pasteboardName).count());
@@ -892,7 +915,8 @@ void WebPasteboardProxy::readStringFromPasteboard(IPC::Connection& connection, u
         return completionHandler({ });
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler({ }));
+    if (!dataOwner)
+        return completionHandler({ });
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         completionHandler(PlatformPasteboard(pasteboardName).readString(index, pasteboardType));
@@ -905,7 +929,8 @@ void WebPasteboardProxy::readURLFromPasteboard(IPC::Connection& connection, uint
         return completionHandler({ }, { });
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler({ }, { }));
+    if (!dataOwner)
+        return completionHandler({ }, { });
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         String title;
@@ -922,7 +947,8 @@ void WebPasteboardProxy::readBufferFromPasteboard(IPC::Connection& connection, s
         return completionHandler({ });
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler({ }));
+    if (!dataOwner)
+        return completionHandler({ });
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         completionHandler(PlatformPasteboard(pasteboardName).readBuffer(index, pasteboardType));
@@ -935,7 +961,8 @@ void WebPasteboardProxy::containsStringSafeForDOMToReadForType(IPC::Connection& 
         return completionHandler(false);
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Read);
-    MESSAGE_CHECK_COMPLETION(dataOwner, connection, completionHandler(false));
+    if (!dataOwner)
+        return completionHandler(false);
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         completionHandler(PlatformPasteboard(pasteboardName).containsStringSafeForDOMToReadForType(type));
@@ -987,7 +1014,8 @@ void WebPasteboardProxy::writeURLToPasteboard(IPC::Connection& connection, const
     MESSAGE_CHECK(!pasteboardName.isEmpty(), connection);
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Write);
-    MESSAGE_CHECK(dataOwner, connection);
+    if (!dataOwner)
+        return;
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         auto previousChangeCount = PlatformPasteboard(pasteboardName).changeCount();
@@ -1001,7 +1029,8 @@ void WebPasteboardProxy::writeURLToPasteboard(IPC::Connection& connection, const
 void WebPasteboardProxy::writeWebContentToPasteboardInternal(IPC::Connection& connection, const WebCore::PasteboardWebContent& content, const String& pasteboardName, std::optional<WebPageProxyIdentifier> pageID)
 {
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Write);
-    MESSAGE_CHECK(dataOwner, connection);
+    if (!dataOwner)
+        return;
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         auto previousChangeCount = PlatformPasteboard(pasteboardName).changeCount();
@@ -1047,7 +1076,8 @@ void WebPasteboardProxy::writeImageToPasteboard(IPC::Connection& connection, con
     MESSAGE_CHECK(!pasteboardName.isEmpty(), connection);
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Write);
-    MESSAGE_CHECK(dataOwner, connection);
+    if (!dataOwner)
+        return;
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         auto previousChangeCount = PlatformPasteboard(pasteboardName).changeCount();
@@ -1064,7 +1094,8 @@ void WebPasteboardProxy::writeStringToPasteboard(IPC::Connection& connection, co
     MESSAGE_CHECK(!pasteboardType.isEmpty() || text.isEmpty(), connection);
 
     auto dataOwner = determineDataOwner(connection, pasteboardName, pageID, PasteboardAccessIntent::Write);
-    MESSAGE_CHECK(dataOwner, connection);
+    if (!dataOwner)
+        return;
 
     PlatformPasteboard::performAsDataOwner(*dataOwner, [&] {
         auto previousChangeCount = PlatformPasteboard(pasteboardName).changeCount();
@@ -1092,14 +1123,11 @@ std::optional<DataOwnerType> WebPasteboardProxy::determineDataOwner(IPC::Connect
     if (!pageID)
         return DataOwnerType::Undefined;
 
-    std::optional<DataOwnerType> result;
     if (RefPtr page = WebProcessProxy::webPage(*pageID))
-        result = page->dataOwnerForPasteboard(intent);
+        return page->dataOwnerForPasteboard(intent);
 
-    // If this message check is hit, then the incoming web page ID doesn't correspond to any page
-    // currently known to the UI process.
-    MESSAGE_CHECK_WITH_RETURN_VALUE(result.has_value(), connection, std::nullopt);
-    return result;
+    MESSAGE_CHECK_WITH_RETURN_VALUE(process->isPagePendingClose(*pageID), connection, std::nullopt);
+    return std::nullopt;
 }
 
 void WebPasteboardProxy::PasteboardAccessInformation::grantAccess(WebProcessProxy& process, PasteboardAccessType type)

@@ -27,13 +27,18 @@
 
 #import "InstanceMethodSwizzler.h"
 #import "Helpers/PlatformUtilities.h"
+#import "Helpers/Test.h"
+#import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/cocoa/TestCocoa.h"
+#import "Helpers/cocoa/TestNavigationDelegate.h"
+#import "Helpers/cocoa/TestUIDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "UIKitSPIForTesting.h"
 #import <CoreServices/CoreServices.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <WebCore/LegacyNSPasteboardTypes.h>
 #import <WebKit/WKPreferencesPrivate.h>
+#import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/WKWebsiteDataStoreRef.h>
 #import <WebKit/_WKFeature.h>
 
@@ -246,6 +251,64 @@ TEST(ClipboardTests, EphemeralSessionClipboardHasExpirationWebView)
     [webView _synchronouslyExecuteEditCommand:@"Copy" argument:nil];
 
     EXPECT_TRUE(pasteboardHaveExpirationDate);
+}
+
+TEST(ClipboardTests, PasteboardQueryFromClosingPageDoesNotTerminateProcess)
+{
+    TestWebKitAPI::HTTPServer server({
+        { "/opener"_s, { "opener"_s } },
+        { "/popup"_s, { "<body contenteditable>popup</body>"_s } },
+    });
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    setClipboardConfigurationPreferences(configuration.get());
+    [configuration preferences].javaScriptCanOpenWindowsAutomatically = YES;
+    RetainPtr opener = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
+    RetainPtr openerNavigationDelegate = adoptNS([TestNavigationDelegate new]);
+    __block bool openerProcessTerminated = false;
+    openerNavigationDelegate.get().webContentProcessDidTerminate = ^(WKWebView *, _WKProcessTerminationReason) {
+        openerProcessTerminated = true;
+    };
+    [opener setNavigationDelegate:openerNavigationDelegate.get()];
+
+    __block RetainPtr<TestWKWebView> popup;
+    RetainPtr popupNavigationDelegate = adoptNS([TestNavigationDelegate new]);
+    RetainPtr uiDelegate = adoptNS([TestUIDelegate new]);
+    uiDelegate.get().createWebViewWithConfiguration = ^(WKWebViewConfiguration *popupConfiguration, WKNavigationAction *, WKWindowFeatures *) {
+        popup = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:popupConfiguration]);
+        [popup setNavigationDelegate:popupNavigationDelegate.get()];
+        return popup.get();
+    };
+    [opener setUIDelegate:uiDelegate.get()];
+
+    [opener loadRequest:server.request("/opener"_s)];
+    [openerNavigationDelegate waitForDidFinishNavigation];
+    [opener evaluateJavaScript:@"void window.open('/popup')" completionHandler:nil];
+    while (!popup)
+        TestWebKitAPI::Util::spinRunLoop();
+    [popupNavigationDelegate waitForDidFinishNavigation];
+
+    pid_t pid = [opener _webProcessIdentifier];
+    EXPECT_EQ([popup _webProcessIdentifier], pid);
+
+    EXPECT_TRUE([[popup objectByEvaluatingJavaScript:@"document.onbeforepaste = event => event.preventDefault(); getSelection().selectAllChildren(document.body); document.execCommand('paste')"] boolValue]);
+
+    // WebPage::Close for the popup is sent after this script, so the web process handles it only after the loop ends.
+    [popup evaluateJavaScript:@"const end = Date.now() + 1000; while (Date.now() < end) document.execCommand('paste');" completionHandler:nil];
+    [popup _close];
+
+    __block bool openerResponded = false;
+    __block RetainPtr<NSError> openerError;
+    [opener evaluateJavaScript:@"1" completionHandler:^(id, NSError *error) {
+        openerError = error;
+        openerResponded = true;
+    }];
+    while (!openerResponded && !openerProcessTerminated)
+        TestWebKitAPI::Util::spinRunLoop();
+
+    EXPECT_FALSE(openerProcessTerminated);
+    EXPECT_NULL(openerError.get());
+    EXPECT_EQ([opener _webProcessIdentifier], pid);
 }
 
 #endif // PLATFORM(MAC)
