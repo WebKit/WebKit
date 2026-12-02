@@ -15,7 +15,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -31,6 +30,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 DRAW_BUFFER0 and READ_BUFFER set to NONE and back:
@@ -55,7 +56,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -67,6 +67,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -78,7 +80,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -90,6 +91,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -101,7 +104,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -113,6 +115,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -124,7 +128,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -136,6 +139,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -149,7 +154,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -161,6 +165,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -172,7 +178,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -184,6 +189,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true, depth: true, stencil: true
 fresh:
@@ -197,7 +204,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -213,6 +219,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -238,7 +246,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -250,6 +257,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -261,7 +270,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -273,6 +281,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -284,7 +294,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -296,6 +305,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -307,7 +318,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -319,6 +329,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -332,7 +344,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -344,6 +355,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -355,7 +368,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -367,6 +379,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: false, depth: true, stencil: true
 fresh:
@@ -380,7 +394,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -396,6 +409,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -421,7 +436,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -433,6 +447,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -444,7 +460,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -456,6 +471,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -467,7 +484,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -479,6 +495,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -490,7 +508,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -502,6 +519,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -515,7 +534,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -527,6 +545,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -538,7 +558,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -550,6 +569,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true, depth: true, stencil: true
 fresh:
@@ -563,7 +584,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -579,6 +599,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -604,7 +626,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -616,6 +637,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -627,7 +650,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -639,6 +661,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -650,7 +674,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -662,6 +685,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -673,7 +698,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -685,6 +709,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -698,7 +724,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -710,6 +735,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -721,7 +748,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -733,6 +759,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: false, depth: true, stencil: false
 fresh:
@@ -746,7 +774,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -762,6 +789,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 DRAW_BUFFER0 and READ_BUFFER set to NONE and back:
@@ -786,7 +815,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -798,6 +826,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -809,7 +839,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -821,6 +850,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -832,7 +863,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -844,6 +874,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -855,7 +887,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -867,6 +898,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -880,7 +913,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -892,6 +924,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -903,7 +937,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -915,6 +948,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true, depth: true, stencil: false
 fresh:
@@ -928,7 +963,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -944,6 +978,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -969,7 +1005,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -981,6 +1016,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -992,7 +1029,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1004,6 +1040,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1015,7 +1053,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1027,6 +1064,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1038,7 +1077,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1050,6 +1088,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -1063,7 +1103,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1075,6 +1114,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1086,7 +1127,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1098,6 +1138,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: false, depth: true, stencil: false
 fresh:
@@ -1111,7 +1153,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -1127,6 +1168,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -1152,7 +1195,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1164,6 +1206,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1175,7 +1219,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1187,6 +1230,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1198,7 +1243,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1210,6 +1254,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1221,7 +1267,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1233,6 +1278,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -1246,7 +1293,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1258,6 +1304,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1269,7 +1317,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1281,6 +1328,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true, depth: true, stencil: false
 fresh:
@@ -1294,7 +1343,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -1310,6 +1358,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -1335,7 +1385,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1347,6 +1396,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1358,7 +1409,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1370,6 +1420,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1381,7 +1433,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1393,6 +1444,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1404,7 +1457,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1416,6 +1468,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -1429,7 +1483,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1441,6 +1494,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1452,7 +1507,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1464,6 +1518,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: false, depth: false, stencil: true
 fresh:
@@ -1477,7 +1533,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -1493,6 +1548,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 DRAW_BUFFER0 and READ_BUFFER set to NONE and back:
@@ -1517,7 +1574,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1529,6 +1585,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1540,7 +1598,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1552,6 +1609,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1563,7 +1622,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1575,6 +1633,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1586,7 +1646,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1598,6 +1657,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -1611,7 +1672,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1623,6 +1683,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1634,7 +1696,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1646,6 +1707,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true, depth: false, stencil: true
 fresh:
@@ -1659,7 +1722,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -1675,6 +1737,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -1700,7 +1764,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1712,6 +1775,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1723,7 +1788,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1735,6 +1799,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1746,7 +1812,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1758,6 +1823,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1769,7 +1836,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1781,6 +1847,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -1794,7 +1862,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1806,6 +1873,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1817,7 +1886,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1829,6 +1897,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: false, depth: false, stencil: true
 fresh:
@@ -1842,7 +1912,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -1858,6 +1927,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -1883,7 +1954,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1895,6 +1965,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1906,7 +1978,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1918,6 +1989,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1929,7 +2002,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1941,6 +2013,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -1952,7 +2026,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1964,6 +2037,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -1977,7 +2052,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -1989,6 +2063,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2000,7 +2076,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2012,6 +2087,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true, depth: false, stencil: true
 fresh:
@@ -2025,7 +2102,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -2041,6 +2117,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -2066,7 +2144,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2078,6 +2155,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2089,7 +2168,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2101,6 +2179,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2112,7 +2192,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2124,6 +2203,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2135,7 +2216,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2147,6 +2227,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -2160,7 +2242,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2172,6 +2253,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2183,7 +2266,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2195,6 +2277,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: false, depth: false, stencil: false
 fresh:
@@ -2208,7 +2292,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -2224,6 +2307,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 DRAW_BUFFER0 and READ_BUFFER set to NONE and back:
@@ -2248,7 +2333,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2260,6 +2344,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2271,7 +2357,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2283,6 +2368,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2294,7 +2381,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2306,6 +2392,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2317,7 +2405,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2329,6 +2416,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -2342,7 +2431,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2354,6 +2442,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2365,7 +2455,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2377,6 +2466,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true, depth: false, stencil: false
 fresh:
@@ -2390,7 +2481,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -2406,6 +2496,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -2431,7 +2523,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2443,6 +2534,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2454,7 +2547,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2466,6 +2558,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2477,7 +2571,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2489,6 +2582,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2500,7 +2595,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2512,6 +2606,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -2525,7 +2621,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2537,6 +2632,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2548,7 +2645,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2560,6 +2656,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: false, depth: false, stencil: false
 fresh:
@@ -2573,7 +2671,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -2589,6 +2686,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -2614,7 +2713,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2626,6 +2724,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2637,7 +2737,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2649,6 +2748,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2660,7 +2761,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2672,6 +2772,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2683,7 +2785,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2695,6 +2796,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -2708,7 +2811,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2720,6 +2822,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2731,7 +2835,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2743,6 +2846,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true, depth: false, stencil: false
 fresh:
@@ -2756,7 +2861,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -2772,6 +2876,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -2797,7 +2903,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2809,6 +2914,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2820,7 +2927,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2832,6 +2938,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2843,7 +2951,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2855,6 +2962,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2866,7 +2975,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2878,6 +2986,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -2891,7 +3001,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2903,6 +3012,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -2914,7 +3025,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2926,6 +3036,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: false, antialias: false, preserveDrawingBuffer: false, depth: true, stencil: true
 fresh:
@@ -2939,7 +3051,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -2955,6 +3066,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 DRAW_BUFFER0 and READ_BUFFER set to NONE and back:
@@ -2979,7 +3092,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -2991,6 +3103,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3002,7 +3116,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3014,6 +3127,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3025,7 +3140,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3037,6 +3151,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3048,7 +3164,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3060,6 +3175,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -3073,7 +3190,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3085,6 +3201,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3096,7 +3214,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3108,6 +3225,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: false, antialias: false, preserveDrawingBuffer: true, depth: true, stencil: true
 fresh:
@@ -3121,7 +3240,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -3137,6 +3255,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -3162,7 +3282,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3174,6 +3293,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3185,7 +3306,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3197,6 +3317,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3208,7 +3330,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3220,6 +3341,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3231,7 +3354,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3243,6 +3365,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -3256,7 +3380,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3268,6 +3391,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3279,7 +3404,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3291,6 +3415,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: false, antialias: true, preserveDrawingBuffer: false, depth: true, stencil: true
 fresh:
@@ -3304,7 +3430,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -3320,6 +3445,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -3345,7 +3472,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3357,6 +3483,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3368,7 +3496,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3380,6 +3507,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3391,7 +3520,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3403,6 +3531,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3414,7 +3544,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3426,6 +3555,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -3439,7 +3570,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3451,6 +3581,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3462,7 +3594,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3474,6 +3605,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: false, antialias: true, preserveDrawingBuffer: true, depth: true, stencil: true
 fresh:
@@ -3487,7 +3620,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -3503,6 +3635,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -3528,7 +3662,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3540,6 +3673,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3551,7 +3686,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3563,6 +3697,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3574,7 +3710,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3586,6 +3721,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3597,7 +3734,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3609,6 +3745,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -3622,7 +3760,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3634,6 +3771,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3645,7 +3784,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3657,6 +3795,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: false, antialias: false, preserveDrawingBuffer: false, depth: true, stencil: false
 fresh:
@@ -3670,7 +3810,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -3686,6 +3825,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 DRAW_BUFFER0 and READ_BUFFER set to NONE and back:
@@ -3710,7 +3851,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3722,6 +3862,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3733,7 +3875,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3745,6 +3886,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3756,7 +3899,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3768,6 +3910,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3779,7 +3923,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3791,6 +3934,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -3804,7 +3949,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3816,6 +3960,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3827,7 +3973,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3839,6 +3984,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: false, antialias: false, preserveDrawingBuffer: true, depth: true, stencil: false
 fresh:
@@ -3852,7 +3999,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -3868,6 +4014,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -3893,7 +4041,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3905,6 +4052,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3916,7 +4065,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3928,6 +4076,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3939,7 +4089,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3951,6 +4100,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -3962,7 +4113,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3974,6 +4124,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -3987,7 +4139,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -3999,6 +4150,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -4010,7 +4163,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 0
 PASS gl.getParameter(gl.SAMPLES) is 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -4022,6 +4174,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: false, antialias: true, preserveDrawingBuffer: false, depth: true, stencil: false
 fresh:
@@ -4035,7 +4189,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -4051,6 +4204,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -4076,7 +4231,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -4088,6 +4242,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -4099,7 +4255,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -4111,6 +4266,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -4122,7 +4279,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -4134,6 +4290,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -4145,7 +4303,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -4157,6 +4314,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -4170,7 +4329,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -4182,6 +4340,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -4193,7 +4353,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -4205,6 +4364,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 
 WebGL 1, alpha: true, premultipliedAlpha: false, antialias: true, preserveDrawingBuffer: true, depth: true, stencil: false
 fresh:
@@ -4218,7 +4379,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS getError was expected value: INVALID_OPERATION : after evaluating: queryResult = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
 PASS queryResult is null
@@ -4234,6 +4394,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 PASS sameAnswersAsOtherAntialiasAndPreserveDrawingBufferValues is true
@@ -4259,7 +4421,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -4271,6 +4432,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 presented:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -4282,7 +4445,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -4294,6 +4456,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 after internal reads:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -4305,7 +4469,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -4317,6 +4480,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 resized:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -4328,7 +4493,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -4340,6 +4504,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "2x2"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS Array.from(gl.getParameter(gl.VIEWPORT)) is [0, 0, 2, 2]
 PASS Array.from(gl.getParameter(gl.SCISSOR_BOX)) is [0, 0, 2, 2]
 restored:
@@ -4353,7 +4519,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -4365,6 +4530,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "0x0"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 zero size canvas:
 PASS gl.getParameter(gl.RED_BITS) is 8
 PASS gl.getParameter(gl.GREEN_BITS) is 8
@@ -4376,7 +4543,6 @@ PASS gl.getParameter(gl.SAMPLE_BUFFERS) is 1
 PASS gl.getParameter(gl.SAMPLES) is > 0
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) is gl.RGBA
 PASS gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) is gl.UNSIGNED_BYTE
-PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS checkFramebufferStatus was FRAMEBUFFER_COMPLETE: FRAMEBUFFER
 PASS gl.getParameter(drawBuffer0()) is gl.BACK
 PASS drawBuffersAfterTheFirstAreNone() is true
@@ -4388,6 +4554,8 @@ PASS getError was expected value: NO_ERROR : after the queries
 PASS gl.isContextLost() is false
 PASS contextLostEventCount is 0
 PASS collectStateIndependentQueries() is stateIndependentQueries
+PASS allocatedSize() is "1x1"
+PASS getError was expected value: NO_ERROR : after evaluating: gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
 PASS successfullyParsed is true
 
 TEST COMPLETE
