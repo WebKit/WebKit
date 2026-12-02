@@ -287,7 +287,7 @@ void RenderTreeBuilder::Block::removeLeftoverAnonymousBlock(RenderBlock& anonymo
     if (isAnyOf<RenderButton, RenderTextControl>(*parent))
         return;
 
-    m_builder.removeFloatingObjects(anonymousBlock);
+    m_builder.removePlacedFloats(anonymousBlock);
     // FIXME: This should really just be a moveAllChilrenTo (see webkit.org/b/182495)
     moveAllChildrenToInternal(anonymousBlock, *parent);
     auto toBeDestroyed = m_builder.detachFromRenderElement(*parent, anonymousBlock, WillBeDestroyed::Yes);

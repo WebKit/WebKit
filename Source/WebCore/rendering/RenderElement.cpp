@@ -1094,7 +1094,7 @@ void RenderElement::styleWillChange(Style::Difference diff, const Style::Compute
 
         if (isFloating() && style().floating() != newStyle.floating()) {
             // For changes in float styles, we need to conceivably remove ourselves
-            // from the floating objects list.
+            // from the float lists.
             downcast<RenderBox>(*this).removeFloatingOrOutOfFlowChildFromBlockLists();
         } else if (isOutOfFlowPositioned() && style().position() != newStyle.position()) {
             // For changes in positioning styles, we need to conceivably remove ourselves

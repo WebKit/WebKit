@@ -1615,7 +1615,7 @@ void RenderObject::outputRenderSubTreeAndMark(TextStream& stream, const RenderOb
     outputRenderObject(stream, markedObject == this, depth);
 
     if (auto* blockFlow = dynamicDowncast<RenderBlockFlow>(*this)) {
-        blockFlow->outputFloatingObjects(stream, depth + 1);
+        blockFlow->outputPlacedFloats(stream, depth + 1);
         blockFlow->outputLineTree(stream, depth + 1);
     }
 

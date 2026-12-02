@@ -193,7 +193,7 @@ void RenderSVGText::layout()
 
     ASSERT(childrenInline());
 
-    rebuildFloatingObjectSetFromIntrudingFloats();
+    rebuildPlacedFloatsFromIntrudingFloats();
     if (!layoutInlineChildrenWithoutLineLayout()) {
         LayoutUnit repaintLogicalTop;
         LayoutUnit repaintLogicalBottom;

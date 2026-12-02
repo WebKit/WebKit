@@ -258,7 +258,7 @@ bool RenderBox::hasFragmentRangeInFragmentedFlow() const
     return false;
 }
 
-static RenderBlockFlow* outermostBlockContainingFloatingObject(RenderBox& box)
+static RenderBlockFlow* outermostBlockContainingFloat(RenderBox& box)
 {
     ASSERT(box.isFloating());
     RenderBlockFlow* parentBlock = nullptr;
@@ -276,7 +276,7 @@ void RenderBox::removeFloatingAndInvalidateForLayout()
     if (renderTreeBeingDestroyed())
         return;
 
-    if (CheckedPtr ancestor = outermostBlockContainingFloatingObject(*this)) {
+    if (CheckedPtr ancestor = outermostBlockContainingFloat(*this)) {
         ancestor->markSiblingsWithFloatsForLayout(this);
         ancestor->markAllDescendantsWithFloatsForLayout(this, false);
     }

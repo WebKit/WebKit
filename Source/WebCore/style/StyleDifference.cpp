@@ -225,8 +225,8 @@ public:
             // FIXME: We would like to use SimplifiedLayout here, but we can't quite do that yet.
             // We need to make sure SimplifiedLayout can operate correctly on inline boxes (we will need
             // to add a selfNeedsSimplifiedLayout bit in order to not get confused and taint every line).
-            // In addition we need to solve the floating object issue when layers come and go. Right now
-            // a full layout is necessary to keep floating object lists sane.
+            // In addition we need to solve the float list issue when layers come and go. Right now
+            // a full layout is necessary to keep float lists sane.
             return true;
         }
 

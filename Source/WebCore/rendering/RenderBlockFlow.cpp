@@ -239,7 +239,7 @@ RenderBlockFlow* RenderBlockFlow::previousSiblingWithOverhangingFloats(bool& par
     return nullptr;
 }
 
-void RenderBlockFlow::rebuildFloatingObjectSetFromIntrudingFloats()
+void RenderBlockFlow::rebuildPlacedFloatsFromIntrudingFloats()
 {
     if (layoutContext().isSkippedContentRootForLayout(*this)) {
         if (containsFloats()) {
@@ -250,14 +250,14 @@ void RenderBlockFlow::rebuildFloatingObjectSetFromIntrudingFloats()
         return;
     }
 
-    auto mayHaveStaleFloatingObjects = [&] {
+    auto mayHaveStalePlacedFloats = [&] {
         if (style().isSkippedRootOrSkippedContent())
             return true;
         if (auto wasSkipped = wasSkippedDuringLastLayoutDueToContentVisibility())
             return *wasSkipped;
         return false;
     };
-    if (mayHaveStaleFloatingObjects())
+    if (mayHaveStalePlacedFloats())
         m_placedFloats = nullptr;
 
     HashSet<CheckedPtr<RenderBox>> oldIntrudingFloatSet;
@@ -312,7 +312,7 @@ void RenderBlockFlow::rebuildFloatingObjectSetFromIntrudingFloats()
 
     if (!childrenInline() && !oldIntrudingFloatSet.isEmpty()) {
         // If there are previously intruding floats that no longer intrude, then children with floats
-        // should also get layout because they might need their floating object lists cleared.
+        // should also get layout because they might need their float lists cleared.
         if (m_placedFloats->list().size() < oldIntrudingFloatSet.size())
             markAllDescendantsWithFloatsForLayout();
         else {
@@ -514,7 +514,7 @@ void RenderBlockFlow::layoutBlockWithNoChildren()
     auto repainter = LayoutRepainter { *this };
 
     // FIXME: Instead of taking floats from previous sibling and forwarding them to next unconditionally, we should completely skip these empty block containers.
-    rebuildFloatingObjectSetFromIntrudingFloats();
+    rebuildPlacedFloatsFromIntrudingFloats();
 
     auto computeInlineAxisSize =[&] {
         updateLogicalWidth();
@@ -583,7 +583,7 @@ void RenderBlockFlow::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit 
     if (auto* layoutState = view().frameView().layoutContext().layoutState(); layoutState && layoutState->legacyLineClamp() && !isFieldset())
         relayoutChildren = RelayoutChildren::Yes;
 
-    rebuildFloatingObjectSetFromIntrudingFloats();
+    rebuildPlacedFloatsFromIntrudingFloats();
 
     LayoutUnit previousHeight = logicalHeight();
     // FIXME: should this start out as borderAndPaddingLogicalHeight() + scrollbarLogicalHeight(),
@@ -1004,7 +1004,7 @@ void RenderBlockFlow::layoutInFlowChildren(RelayoutChildren relayoutChildren, La
         layoutChildren(hasLineClamp ? RelayoutChildren::Yes : relayoutChildren);
 
         auto relayoutContent = [&] {
-            rebuildFloatingObjectSetFromIntrudingFloats();
+            rebuildPlacedFloatsFromIntrudingFloats();
             for (CheckedRef descendant : descendantsOfType<RenderBox>(*this))
                 descendant->setNeedsLayout(MarkingBehavior::OnlyThis);
             layoutChildren(RelayoutChildren::Yes);
@@ -1704,7 +1704,7 @@ LayoutUnit RenderBlockFlow::collapseMargins(RenderBox& child, MarginInfo& margin
     auto logicalTopAfterMarginCollapse = collapseMarginsWithChildInfo(&child, marginInfo);
     auto marginCollapseMovedParentRendererUp = logicalTopAfterMarginCollapse < logicalTopBeforeMarginCollapse;
     // If margin collapsing with the child did not move the parent up, we don't have to recalculate intruding floats.
-    // This should be handled in `rebuildFloatingObjectSetFromIntrudingFloats`.
+    // This should be handled in `rebuildPlacedFloatsFromIntrudingFloats`.
     if (!marginCollapseMovedParentRendererUp)
         return logicalTopAfterMarginCollapse;
 
@@ -2738,7 +2738,7 @@ void RenderBlockFlow::styleDidChange(Style::Difference diff, const Style::Comput
     // After our style changed, if we lose our ability to propagate floats into next sibling
     // blocks, then we need to find the top most parent containing that overhanging float and
     // then mark its descendants with floats for layout and clear all floats from its next
-    // sibling blocks that exist in our floating objects list. See bug 56299 and 62875.
+    // sibling blocks that exist in our float list. See bug 56299 and 62875.
     bool canPropagateFloatIntoSibling = !isFloatingOrOutOfFlowPositioned() && !avoidsFloats();
     if (diff == Style::DifferenceResult::Layout && s_canPropagateFloatIntoSibling && !canPropagateFloatIntoSibling && hasOverhangingFloats()) {
         RenderBlockFlow* parentBlock = this;
@@ -2841,14 +2841,14 @@ void RenderBlockFlow::addFloatsToNewParent(RenderBlockFlow& toBlockFlow) const
     // anonymous block later in the tree is merged into the one preceeding it.
     // It can happen that the later block (this) contains floats that the
     // previous block (toBlockFlow) did not contain, and thus are not in the
-    // floating objects list for toBlockFlow. This can result in toBlockFlow
-    // containing floats that are not in its floating objects list, but are in
-    // the floating objects lists of siblings and parents. This can cause
+    // float list for toBlockFlow. This can result in toBlockFlow
+    // containing floats that are not in its float list, but are in
+    // the float lists of siblings and parents. This can cause
     // problems when the float itself is deleted, since the deletion code
-    // assumes that if a float is not in its containing block's floating
-    // objects list, it isn't in any floating objects list. In order to
+    // assumes that if a float is not in its containing block's float
+    // list, it isn't in any float list. In order to
     // preserve this condition (removing it has serious performance
-    // implications), we need to copy the floating objects from the old block
+    // implications), we need to copy the floats from the old block
     // (this) to the new block (toBlockFlow). The float's metrics will likely
     // all be wrong, but since toBlockFlow is already marked for layout, this
     // will get fixed before anything gets displayed.
@@ -3437,7 +3437,7 @@ void RenderBlockFlow::markAllDescendantsWithFloatsForLayout(RenderBox* floatToRe
         if (isSkippedContentRootOrSkippedContent(*this)) {
             clearNeedsLayout(HadSkippedLayout::Yes);
             // The float list of skipped content may refer to destroyed floats, so it is not searched for this one. The float state goes
-            // as a whole instead, which the next layout of the content starts over anyway (see rebuildFloatingObjectSetFromIntrudingFloats()).
+            // as a whole instead, which the next layout of the content starts over anyway (see rebuildPlacedFloatsFromIntrudingFloats()).
             clearPlacedFloats();
         } else
             removeFloatingBox(*floatToRemove);
@@ -4329,7 +4329,7 @@ bool RenderBlockFlow::layoutSimpleBlockContentInInline(MarginInfo& marginInfo)
     };
 
     if (!layoutBlockLevelBoxes()) {
-        rebuildFloatingObjectSetFromIntrudingFloats();
+        rebuildPlacedFloatsFromIntrudingFloats();
         return false;
     }
 
@@ -4625,7 +4625,7 @@ void RenderBlockFlow::setStaticPositionsForSimpleOutOfFlowContent()
 }
 
 #if ENABLE(TREE_DEBUGGING)
-void RenderBlockFlow::outputFloatingObjects(WTF::TextStream& stream, int depth) const
+void RenderBlockFlow::outputPlacedFloats(WTF::TextStream& stream, int depth) const
 {
     if (!m_placedFloats)
         return;

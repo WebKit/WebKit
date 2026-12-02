@@ -654,7 +654,7 @@ void RenderTreeBuilder::moveChildren(RenderBoxModelObject& from, RenderBoxModelO
         if (CheckedPtr blockFlow = dynamicDowncast<RenderBlock>(from)) {
             blockFlow->removeOutOfFlowBoxes(nullptr);
             RenderBlock::removePercentHeightDescendant(*blockFlow);
-            removeFloatingObjects(*blockFlow);
+            removePlacedFloats(*blockFlow);
         }
     }
 
@@ -779,7 +779,7 @@ void RenderTreeBuilder::normalizeTreeAfterStyleChange(RenderElement& renderer, S
                     }
                 };
                 clearDescendantFloats();
-                removeFloatingObjects(*blockFlow);
+                removePlacedFloats(*blockFlow);
                 // Fresh floats need to be reparented if they actually belong to the previous anonymous block.
                 // It copies the logic of RenderBlock::addChildIgnoringContinuation
                 if (CheckedPtr previousSibling = dynamicDowncast<RenderBoxModelObject>(blockFlow->previousSibling()); previousSibling && previousSibling->isAnonymousBlock())
@@ -1199,7 +1199,7 @@ void RenderTreeBuilder::markBoxForRelayoutAfterSplit(RenderBoxModelObject& box)
     box.setNeedsLayoutAndInvalidateContentLogicalWidths();
 }
 
-void RenderTreeBuilder::removeFloatingObjects(RenderBlock& renderer)
+void RenderTreeBuilder::removePlacedFloats(RenderBlock& renderer)
 {
     if (renderer.renderTreeBeingDestroyed())
         return;
@@ -1210,7 +1210,7 @@ void RenderTreeBuilder::removeFloatingObjects(RenderBlock& renderer)
 
     if (!blockFlow->containsFloats())
         return;
-    // Here we remove the floating objects from the descendants as well, which changes the block's float list.
+    // Here we remove the floats from the descendants as well, which changes the block's float list.
     auto floatBoxes = WTF::map(blockFlow->placedFloats().list(), [](auto& floatItem) {
         return CheckedRef { downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()) };
     });

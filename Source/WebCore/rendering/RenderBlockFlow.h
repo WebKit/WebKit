@@ -135,11 +135,11 @@ protected:
 
     void layoutBlockWithNoChildren();
 
-    // This method is called at the start of layout to wipe away all of the floats in our floating objects list. It also
+    // This method is called at the start of layout to wipe away all of the floats in our float list. It also
     // repopulates the list with any floats that intrude from previous siblings or parents. Floats that were added by
     // descendants are gone when this call completes and will get added back later on after the children have gotten
     // a relayout.
-    void rebuildFloatingObjectSetFromIntrudingFloats();
+    void rebuildPlacedFloatsFromIntrudingFloats();
 
     // RenderBlockFlow always contains either lines or paragraphs. When the children are all blocks (e.g. paragraphs), we call layoutBlockChildren.
     // When the children are all inline (e.g., lines), we call layoutInlineChildren.
@@ -337,7 +337,7 @@ public:
     LayoutIntegration::LineLayout* inlineLayout() { return m_lineLayout.get(); }
 
 #if ENABLE(TREE_DEBUGGING)
-    void outputFloatingObjects(WTF::TextStream&, int depth) const;
+    void outputPlacedFloats(WTF::TextStream&, int depth) const;
     void outputLineTree(WTF::TextStream&, int depth) const;
 #endif
 
