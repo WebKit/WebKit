@@ -39,6 +39,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/document-isolation-policy/cross-origin-isolated-permissions-policy-nested.tentative.https.html.headers
 /LayoutTests/imported/w3c/web-platform-tests/html/document-isolation-policy/cross-origin-isolated-permissions-policy.tentative.https.html
 /LayoutTests/imported/w3c/web-platform-tests/html/document-isolation-policy/cross-origin-isolated.tentative.https.html
+/LayoutTests/imported/w3c/web-platform-tests/html/document-isolation-policy/data-document-history-with-policy.tentative.https.html
+/LayoutTests/imported/w3c/web-platform-tests/html/document-isolation-policy/data-document-history-with-policy.tentative.https.html.headers
+/LayoutTests/imported/w3c/web-platform-tests/html/document-isolation-policy/data-document-history.tentative.https.html
 /LayoutTests/imported/w3c/web-platform-tests/html/document-isolation-policy/dedicated-worker.tentative.https.html
 /LayoutTests/imported/w3c/web-platform-tests/html/document-isolation-policy/header-parsing.tentative.https.html
 /LayoutTests/imported/w3c/web-platform-tests/html/document-isolation-policy/history-traversal-frames.tentative.https.html

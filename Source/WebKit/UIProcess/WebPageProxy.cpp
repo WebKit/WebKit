@@ -6599,10 +6599,10 @@ Ref<BrowsingContextGroup> WebPageProxy::browsingContextGroupForCommittingNavigat
     return m_browsingContextGroup;
 }
 
-static std::optional<Site> backForwardInheritedSiteForNavigation(const API::Navigation& navigation, const WebFrameProxy& frame)
+static std::optional<InheritedSite> backForwardInheritedSiteForNavigation(const API::Navigation& navigation, const WebFrameProxy& frame)
 {
     auto& url = navigation.currentRequest().url();
-    if (!navigation.backForwardFrameLoadType() || (!url.isAboutBlank() && !url.isAboutSrcDoc()))
+    if (!navigation.backForwardFrameLoadType() || (!url.isAboutBlank() && !url.isAboutSrcDoc() && !url.protocolIsData()))
         return std::nullopt;
 
     // A main frame traversal loads the whole target entry. Only a child frame's traversal gets its own state attached to
@@ -6948,7 +6948,7 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
             auto pendingNavigateEventID = navigationAction->data().pendingNavigateEventID;
 
             // BrowsingContextGroup holds FrameProcess weakly; keep it alive across the navigate-event wait below.
-            RefPtr frameProcessNavigatingTo = bcgForNavigation->processForSite(backForwardInheritedSite ? *backForwardInheritedSite : site);
+            RefPtr frameProcessNavigatingTo = backForwardInheritedSite ? bcgForNavigation->processForSite(backForwardInheritedSite->site, backForwardInheritedSite->crossOriginIsolation) : bcgForNavigation->processForSite(site);
 
             CompletionHandler<void(bool)> startSwap = [
                 weakThis = WeakPtr { *this },
@@ -7492,7 +7492,7 @@ void WebPageProxy::destroyProvisionalPage()
     m_provisionalPage = nullptr;
 }
 
-void WebPageProxy::continueNavigationInNewProcess(API::Navigation& navigation, WebFrameProxy& frame, RefPtr<SuspendedPageProxy>&& suspendedPage, BrowsingContextGroup& browsingContextGroup, Ref<WebProcessProxy>&& newProcess, ProcessSwapRequestedByClient processSwapRequestedByClient, ShouldTreatAsContinuingLoad shouldTreatAsContinuingLoad, std::optional<NetworkResourceLoadIdentifier> existingNetworkResourceLoadIdentifierToResume, LoadedWebArchive loadedWebArchive, NavigationUpgradeToHTTPSBehavior navigationUpgradeToHTTPSBehavior, WebsiteDataStore* replacedDataStoreForWebArchiveLoad, MonotonicTime originalNavigationStartTime, const std::optional<Site>& backForwardInheritedSite)
+void WebPageProxy::continueNavigationInNewProcess(API::Navigation& navigation, WebFrameProxy& frame, RefPtr<SuspendedPageProxy>&& suspendedPage, BrowsingContextGroup& browsingContextGroup, Ref<WebProcessProxy>&& newProcess, ProcessSwapRequestedByClient processSwapRequestedByClient, ShouldTreatAsContinuingLoad shouldTreatAsContinuingLoad, std::optional<NetworkResourceLoadIdentifier> existingNetworkResourceLoadIdentifierToResume, LoadedWebArchive loadedWebArchive, NavigationUpgradeToHTTPSBehavior navigationUpgradeToHTTPSBehavior, WebsiteDataStore* replacedDataStoreForWebArchiveLoad, MonotonicTime originalNavigationStartTime, const std::optional<InheritedSite>& backForwardInheritedSite)
 {
     WEBPAGEPROXY_RELEASE_LOG(Loading, "continueNavigationInNewProcess: newProcessPID=%i, hasSuspendedPage=%i", newProcess->processID(), !!suspendedPage);
     LOG_WITH_STREAM(Loading, stream << "Continuing navigation "_s << navigation.navigationID().object().toUInt64() << " '"_s << navigation.loggingString() << "' in a new web process"_s);
@@ -7559,9 +7559,9 @@ void WebPageProxy::continueNavigationInNewProcess(API::Navigation& navigation, W
     bool isServerSideRedirect = shouldTreatAsContinuingLoad == ShouldTreatAsContinuingLoad::YesAfterNavigationPolicyDecision && navigation.currentRequestIsRedirect();
     auto inheritedSite = [&] -> std::optional<Site> {
         if (backForwardInheritedSite) {
-            RefPtr frameProcess = browsingContextGroup.processForSite(*backForwardInheritedSite);
+            RefPtr frameProcess = browsingContextGroup.processForSite(backForwardInheritedSite->site, backForwardInheritedSite->crossOriginIsolation);
             if (frameProcess && &frameProcess->process() == newProcess.ptr())
-                return backForwardInheritedSite;
+                return backForwardInheritedSite->site;
         }
         if ((currentRequestURL.isAboutBlank() || currentRequestURL.isAboutSrcDoc()) && navigation.originatingFrameInfo())
             return Site { navigation.originatingFrameSecurityOrigin() };
@@ -10611,15 +10611,23 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
     if (protect(preferences())->siteIsolationEnabled() && !isBackForwardLoadType(frameLoadType) && !isReload(frameLoadType)) {
         RefPtr currentItem = backForwardList().currentItem();
         if (RefPtr frameItem = currentItem ? currentItem->mainFrameItem().childItemForFrameID(frameID) : nullptr) {
-            frameItem->frameState().inheritedSite = [&] -> std::optional<Site> {
-                if (!request.url().isAboutBlank() && !request.url().isAboutSrcDoc())
+            frameItem->frameState().inheritedSite = [&] -> std::optional<InheritedSite> {
+                if (!request.url().isAboutBlank() && !request.url().isAboutSrcDoc() && !request.url().protocolIsData())
                     return std::nullopt;
 
                 Ref frameProcess = frame->frameProcess();
+                auto crossOriginIsolation = frameProcess->process().crossOriginIsolation();
                 if (!frameProcess->isSharedProcess()) {
+                    // A data: URL document has no site, but it is in a process for the site of the document that created it.
+                    if (request.url().protocolIsData()) {
+                        auto& processSite = frameProcess->process().site();
+                        if (!processSite || processSite->isEmpty())
+                            return std::nullopt;
+                        return InheritedSite { *processSite, crossOriginIsolation };
+                    }
                     if (frameProcess->site()->isEmpty())
                         return std::nullopt;
-                    return frameProcess->site();
+                    return InheritedSite { *frameProcess->site(), crossOriginIsolation };
                 }
 
                 RefPtr committedNavigation = navigationID ? m_navigationState->navigation(*navigationID) : nullptr;
@@ -10632,7 +10640,7 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
                 RefPtr browsingContextGroup = frameProcess->browsingContextGroup();
                 if (initiatorSite.isEmpty() || !browsingContextGroup || browsingContextGroup->processForSite(initiatorSite) != frameProcess.ptr())
                     return std::nullopt;
-                return initiatorSite;
+                return InheritedSite { initiatorSite, crossOriginIsolation };
             }();
         }
     }
