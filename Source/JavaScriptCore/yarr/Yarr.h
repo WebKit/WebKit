@@ -82,6 +82,8 @@ enum class SpecificPattern : uint8_t {
     LeadingSpacesPlus,
     TrailingSpacesStar,
     TrailingSpacesPlus,
+    LeadingOrTrailingSpacesStar,
+    LeadingOrTrailingSpacesPlus,
     Newlines,
     OptionalCRThenLF,
 };

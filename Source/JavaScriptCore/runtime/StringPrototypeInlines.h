@@ -685,6 +685,26 @@ static ALWAYS_INLINE JSString* jsSpliceSubstrings(JSGlobalObject* globalObject, 
         return nullptr; \
     } while (false)
 
+// Records the last match the generic global loop would: the empty match at the end for \s*, and the
+// trailing (or else the leading) run for \s+, which leaves the RegExp statics untouched when nothing matches.
+static NEVER_INLINE JSString* removeLeadingOrTrailingSpaces(VM& vm, JSGlobalObject* globalObject, JSString* string, StringView source, RegExp* regExp)
+{
+    unsigned sourceLen = source.length();
+    auto [left, right] = extractTrimOffsets<TrimKind::TrimBoth>(source);
+    bool nothingToRemove = !left && right == sourceLen;
+
+    MatchResult lastMatch { sourceLen, sourceLen };
+    if (regExp->specificPattern() == Yarr::SpecificPattern::LeadingOrTrailingSpacesPlus) {
+        if (nothingToRemove)
+            return string;
+        lastMatch = right < sourceLen ? MatchResult { right, sourceLen } : MatchResult { 0, left };
+    }
+    globalObject->regExpGlobalData().resetResultFromCache(globalObject, regExp, string, lastMatch, { });
+    if (nothingToRemove)
+        return string;
+    return jsSubstringOfResolved(vm, string, left, right - left);
+}
+
 static ALWAYS_INLINE JSString* removeAllUsingRegExpSearch(VM& vm, JSGlobalObject* globalObject, JSString* string, StringView source, RegExp* regExp)
 {
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -750,6 +770,10 @@ static ALWAYS_INLINE JSString* removeAllUsingRegExpSearch(VM& vm, JSGlobalObject
         }
         return lastFound;
     };
+
+    auto specificPattern = regExp->specificPattern();
+    if (specificPattern == Yarr::SpecificPattern::LeadingOrTrailingSpacesStar || specificPattern == Yarr::SpecificPattern::LeadingOrTrailingSpacesPlus)
+        RELEASE_AND_RETURN(scope, removeLeadingOrTrailingSpaces(vm, globalObject, string, source, regExp));
 
     if (regExp->hasValidAtom()) {
         const String& pattern = regExp->atom();
@@ -1231,6 +1255,8 @@ static ALWAYS_INLINE JSString* tryTrimSpaces(VM& vm, JSGlobalObject* globalObjec
     }
     case Yarr::SpecificPattern::TrailingSpacesStar:
     case Yarr::SpecificPattern::LeadingSpacesStar:
+    case Yarr::SpecificPattern::LeadingOrTrailingSpacesStar:
+    case Yarr::SpecificPattern::LeadingOrTrailingSpacesPlus:
     case Yarr::SpecificPattern::Atom:
     case Yarr::SpecificPattern::Newlines:
     case Yarr::SpecificPattern::OptionalCRThenLF:

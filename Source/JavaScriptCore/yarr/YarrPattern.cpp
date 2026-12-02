@@ -2799,123 +2799,70 @@ public:
             return false;
         };
 
-        auto tryExtractSpaces = [&]() -> bool {
-            PatternDisjunction* disjunction = m_pattern.m_body;
-            auto& alternatives = disjunction->m_alternatives;
-            if (alternatives.size() != 1)
-                return false;
+        auto spacesPatternOf = [&](PatternAlternative* alternative) -> SpecificPattern {
+            auto& terms = alternative->m_terms;
+            if (terms.isEmpty())
+                return SpecificPattern::None;
 
-            auto* alternative = alternatives[0].get();
-            if (alternative->m_terms.isEmpty())
-                return false;
+            auto isSpaces = [&](const PatternTerm& term, unsigned inputPosition, QuantifierType quantityType, unsigned minCount, unsigned maxCount) {
+                return !term.invert()
+                    && term.type == PatternTerm::Type::CharacterClass
+                    && term.characterClass == m_pattern.spacesCharacterClass()
+                    && term.inputPosition == inputPosition
+                    && term.quantityType == quantityType
+                    && term.quantityMinCount == minCount
+                    && term.quantityMaxCount == maxCount;
+            };
 
-            if (m_pattern.m_containsBOL) {
-                auto& termFirst = alternative->m_terms.first();
-                if (termFirst.invert() || termFirst.type != PatternTerm::Type::AssertionBOL)
-                    return false;
-
-                if (alternative->m_terms.size() == 2) {
-                    // ^\s*
-                    auto& term1 = alternative->m_terms[1];
-                    if (term1.invert() || term1.type != PatternTerm::Type::CharacterClass || term1.characterClass != m_pattern.spacesCharacterClass())
-                        return false;
-                    if (term1.inputPosition)
-                        return false;
-                    if (term1.quantityType != QuantifierType::Greedy)
-                        return false;
-                    if (term1.quantityMinCount)
-                        return false;
-                    if (term1.quantityMaxCount != quantifyInfinite)
-                        return false;
-
-                    m_pattern.m_specificPattern = SpecificPattern::LeadingSpacesStar;
-                    return true;
-                }
-
-                if (alternative->m_terms.size() == 3) {
-                    // ^\s+
-                    auto& term1 = alternative->m_terms[1];
-                    if (term1.invert() || term1.type != PatternTerm::Type::CharacterClass || term1.characterClass != m_pattern.spacesCharacterClass())
-                        return false;
-                    if (term1.inputPosition)
-                        return false;
-                    if (term1.quantityType != QuantifierType::FixedCount)
-                        return false;
-                    if (term1.quantityMinCount != 1)
-                        return false;
-                    if (term1.quantityMaxCount != 1)
-                        return false;
-
-                    auto& term2 = alternative->m_terms[2];
-                    if (term2.invert() || term2.type != PatternTerm::Type::CharacterClass || term2.characterClass != m_pattern.spacesCharacterClass())
-                        return false;
-                    if (term2.inputPosition != 1)
-                        return false;
-                    if (term2.quantityType != QuantifierType::Greedy)
-                        return false;
-                    if (term2.quantityMinCount)
-                        return false;
-                    if (term2.quantityMaxCount != quantifyInfinite)
-                        return false;
-
-                    m_pattern.m_specificPattern = SpecificPattern::LeadingSpacesPlus;
-                    return true;
-                }
-                return false;
+            auto& termFirst = terms.first();
+            if (!termFirst.invert() && termFirst.type == PatternTerm::Type::AssertionBOL) {
+                // ^\s*
+                if (terms.size() == 2 && isSpaces(terms[1], 0, QuantifierType::Greedy, 0, quantifyInfinite))
+                    return SpecificPattern::LeadingSpacesStar;
+                // ^\s+
+                if (terms.size() == 3 && isSpaces(terms[1], 0, QuantifierType::FixedCount, 1, 1) && isSpaces(terms[2], 1, QuantifierType::Greedy, 0, quantifyInfinite))
+                    return SpecificPattern::LeadingSpacesPlus;
+                return SpecificPattern::None;
             }
 
-            auto& termLast = alternative->m_terms.last();
+            auto& termLast = terms.last();
             if (termLast.invert() || termLast.type != PatternTerm::Type::AssertionEOL)
+                return SpecificPattern::None;
+            // \s*$
+            if (terms.size() == 2 && isSpaces(terms[0], 0, QuantifierType::Greedy, 0, quantifyInfinite))
+                return SpecificPattern::TrailingSpacesStar;
+            // \s+$
+            if (terms.size() == 3 && isSpaces(terms[0], 0, QuantifierType::FixedCount, 1, 1) && isSpaces(terms[1], 1, QuantifierType::Greedy, 0, quantifyInfinite))
+                return SpecificPattern::TrailingSpacesPlus;
+            return SpecificPattern::None;
+        };
+
+        auto tryExtractSpaces = [&] -> bool {
+            auto& alternatives = m_pattern.m_body->m_alternatives;
+            if (alternatives.size() == 1) {
+                auto specificPattern = spacesPatternOf(alternatives[0].get());
+                if (specificPattern == SpecificPattern::None)
+                    return false;
+                m_pattern.m_specificPattern = specificPattern;
+                return true;
+            }
+
+            // optimizeBOL() appends a copy of every alternative that does not start with ^, so ^\s*|\s*$
+            // arrives here as the three alternatives ^\s*, \s*$, and \s*$.
+            if (alternatives.size() != 3)
                 return false;
-
-            if (alternative->m_terms.size() == 2) {
-                // \s*$
-                auto& term0 = alternative->m_terms[0];
-                if (term0.invert() || term0.type != PatternTerm::Type::CharacterClass || term0.characterClass != m_pattern.spacesCharacterClass())
-                    return false;
-                if (term0.inputPosition)
-                    return false;
-                if (term0.quantityType != QuantifierType::Greedy)
-                    return false;
-                if (term0.quantityMinCount)
-                    return false;
-                if (term0.quantityMaxCount != quantifyInfinite)
-                    return false;
-
-                m_pattern.m_specificPattern = SpecificPattern::TrailingSpacesStar;
+            auto leading = spacesPatternOf(alternatives[0].get());
+            auto trailing = spacesPatternOf(alternatives[1].get());
+            if (spacesPatternOf(alternatives[2].get()) != trailing)
+                return false;
+            if (leading == SpecificPattern::LeadingSpacesStar && trailing == SpecificPattern::TrailingSpacesStar) {
+                m_pattern.m_specificPattern = SpecificPattern::LeadingOrTrailingSpacesStar;
                 return true;
             }
-
-            if (alternative->m_terms.size() == 3) {
-                // \s+$
-                auto& term0 = alternative->m_terms[0];
-                if (term0.invert() || term0.type != PatternTerm::Type::CharacterClass || term0.characterClass != m_pattern.spacesCharacterClass())
-                    return false;
-                if (term0.inputPosition)
-                    return false;
-                if (term0.quantityType != QuantifierType::FixedCount)
-                    return false;
-                if (term0.quantityMinCount != 1)
-                    return false;
-                if (term0.quantityMaxCount != 1)
-                    return false;
-
-                auto& term1 = alternative->m_terms[1];
-                if (term1.invert() || term1.type != PatternTerm::Type::CharacterClass || term1.characterClass != m_pattern.spacesCharacterClass())
-                    return false;
-                if (term1.inputPosition != 1)
-                    return false;
-                if (term1.quantityType != QuantifierType::Greedy)
-                    return false;
-                if (term1.quantityMinCount)
-                    return false;
-                if (term1.quantityMaxCount != quantifyInfinite)
-                    return false;
-
-                m_pattern.m_specificPattern = SpecificPattern::TrailingSpacesPlus;
+            if (leading == SpecificPattern::LeadingSpacesPlus && trailing == SpecificPattern::TrailingSpacesPlus) {
+                m_pattern.m_specificPattern = SpecificPattern::LeadingOrTrailingSpacesPlus;
                 return true;
             }
-
             return false;
         };
 
