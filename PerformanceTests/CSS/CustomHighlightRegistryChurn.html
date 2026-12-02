@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/runner.js"></script>
+</head>
+<body>
+<script>
+const highlightCount = 5000;
+const highlights = [];
+const names = [];
+for (let i = 0; i < highlightCount; ++i) {
+    highlights.push(new Highlight());
+    names.push("h" + i);
+}
+
+PerfTestRunner.measureTime({
+    description: "Registering and deleting " + highlightCount + " highlights in CSS.highlights in reverse order.",
+    run: function () {
+        for (let i = 0; i < highlightCount; ++i)
+            CSS.highlights.set(names[i], highlights[i]);
+        for (let i = highlightCount - 1; i >= 0; --i)
+            CSS.highlights.delete(names[i]);
+    }
+});
+</script>
+</body>
+</html>
