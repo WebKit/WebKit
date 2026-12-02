@@ -28,4 +28,5 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/canvas/element/manual/wide-gamut-canvas/canvas-display-p3-pattern-image.html
 /LayoutTests/imported/w3c/web-platform-tests/html/canvas/element/manual/wide-gamut-canvas/canvas-display-p3.js
 /LayoutTests/imported/w3c/web-platform-tests/html/canvas/element/manual/wide-gamut-canvas/encode-hdr.html
+/LayoutTests/imported/w3c/web-platform-tests/html/canvas/element/manual/wide-gamut-canvas/imagebitmap-hdr.html
 /LayoutTests/imported/w3c/web-platform-tests/html/canvas/element/manual/wide-gamut-canvas/imagedata-no-color-settings-crash.html

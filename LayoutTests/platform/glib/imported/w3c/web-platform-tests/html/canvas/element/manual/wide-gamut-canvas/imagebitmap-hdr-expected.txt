@@ -1,0 +1,6 @@
+
+FAIL createImageBitmap(canvas) toneMapping=extended promise_test: Unhandled rejection with value: object "TypeError: Type error"
+FAIL createImageBitmap(OffscreenCanvas) toneMapping=extended promise_test: Unhandled rejection with value: object "TypeError: Type error"
+FAIL OffscreenCanvas.transferToImageBitmap toneMapping=extended promise_test: Unhandled rejection with value: object "TypeError: Type error"
+FAIL bitmaprenderer.transferFromImageBitmap toneMapping=extended promise_test: Unhandled rejection with value: object "TypeError: Type error"
+

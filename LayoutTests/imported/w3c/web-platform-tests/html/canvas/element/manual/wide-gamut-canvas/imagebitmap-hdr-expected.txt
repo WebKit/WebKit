@@ -1,0 +1,6 @@
+
+FAIL createImageBitmap(canvas) toneMapping=extended assert_approx_equals: channel=0 expected 16 +/- 0.05 but got 1
+FAIL createImageBitmap(OffscreenCanvas) toneMapping=extended assert_approx_equals: channel=0 expected 16 +/- 0.05 but got 1
+FAIL OffscreenCanvas.transferToImageBitmap toneMapping=extended assert_approx_equals: channel=0 expected 16 +/- 0.05 but got 1
+FAIL bitmaprenderer.transferFromImageBitmap toneMapping=extended assert_approx_equals: channel=0 expected 16 +/- 0.05 but got 1
+
