@@ -152,7 +152,7 @@ bool MachineThreads::tryCopyOtherThreadStacks(const AbstractLocker& locker, void
     *size = 0;
 
     auto& currentThread = Thread::currentSingleton();
-    const ListHashSet<Ref<Thread>>& threads = m_threadGroup->threads(locker);
+    const OrderedHashSet<Ref<Thread>>& threads = m_threadGroup->threads(locker);
     BitVector isSuspended(threads.size());
 
     {

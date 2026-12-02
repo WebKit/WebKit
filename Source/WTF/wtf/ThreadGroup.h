@@ -26,8 +26,8 @@
 #pragma once
 
 #include <memory>
-#include <wtf/ListHashSet.h>
 #include <wtf/Lock.h>
+#include <wtf/OrderedHashSet.h>
 #include <wtf/Threading.h>
 
 namespace WTF {
@@ -49,7 +49,7 @@ public:
     WTF_EXPORT_PRIVATE ThreadGroupAddResult add(const AbstractLocker&, Thread&);
     WTF_EXPORT_PRIVATE ThreadGroupAddResult addCurrentThread();
 
-    const ListHashSet<Ref<Thread>>& threads(const AbstractLocker&) const LIFETIME_BOUND { return m_threads; }
+    const OrderedHashSet<Ref<Thread>>& threads(const AbstractLocker&) const LIFETIME_BOUND { return m_threads; }
 
     WordLock& getLock() LIFETIME_BOUND { return m_lock; }
 
@@ -60,7 +60,7 @@ public:
 private:
     // We use WordLock since it can be used when deallocating TLS.
     WordLock m_lock;
-    ListHashSet<Ref<Thread>> m_threads;
+    OrderedHashSet<Ref<Thread>> m_threads;
 };
 
 }
