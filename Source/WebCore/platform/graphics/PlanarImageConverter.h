@@ -32,8 +32,10 @@
 #include <wtf/Assertions.h>
 
 // Plane conversions for planar and bi-planar Y'CbCr images. Operations use the platform frameworks
-// when they can, fall back to libyuv where it is available, and otherwise only copy planes unchanged.
-// Shifts between 16-bit sample formats use libyuv first, which needs no lookup table.
+// when they can, fall back to libyuv where it is available, and otherwise use plain loops, which copy planes
+// unchanged, and interleave and deinterleave them (shifting 10 and 12-bit samples between LSB and MSB alignment).
+// Shifts between 16-bit sample formats use libyuv first, which needs no lookup table. Interleaving and deinterleaving
+// also use libyuv first; the platform frameworks only deinterleave with a range conversion.
 namespace WebCore::PlanarImageConverter {
 
 // Samples above 8 bits are stored little endian in 16 bits, in the low (LSB) or high (MSB) bits.

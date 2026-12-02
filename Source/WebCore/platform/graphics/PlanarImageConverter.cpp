@@ -201,9 +201,14 @@ static bool haveSameSize(const auto& a, const auto& b)
     return a.width == b.width && a.height == b.height && a.channels == b.channels;
 }
 
+static bool isTwoByteAligned(const auto& plane)
+{
+    return !(reinterpret_cast<uintptr_t>(plane.rows.data()) % alignof(uint16_t)) && !(plane.stride % sizeof(uint16_t));
+}
+
 static bool isTwoByteAddressable(const auto& plane)
 {
-    return plane.format.sampleSize() == 1 || (!(reinterpret_cast<uintptr_t>(plane.rows.data()) % alignof(uint16_t)) && !(plane.stride % sizeof(uint16_t)));
+    return plane.format.sampleSize() == 1 || isTwoByteAligned(plane);
 }
 
 static DestinationPlane packedPlane(Vector<uint16_t>& storage, size_t width, size_t height, SampleFormat format, uint8_t channels)
@@ -277,6 +282,96 @@ static bool copyPlaneWithCopy(const SourcePlane& source, const DestinationPlane&
         return false;
     copyRows(source, destination);
     return true;
+}
+
+// The shifts are template arguments so that 16-bit samples are shifted in 16-bit vector lanes.
+template<typename Sample, unsigned shift>
+static void interleaveRows(const SourcePlane& u, const SourcePlane& v, const DestinationPlane& uv)
+{
+    size_t width = u.width;
+    for (size_t row = 0; row < u.height; ++row) {
+        auto uRow = spanReinterpretCast<const Sample>(u.row(row)).first(width);
+        auto vRow = spanReinterpretCast<const Sample>(v.row(row)).first(width);
+        auto uvRow = spanReinterpretCast<std::array<Sample, 2>>(uv.row(row)).first(width);
+        for (size_t x = 0; x < width; ++x)
+            uvRow[x] = { static_cast<Sample>(uRow[x] << shift), static_cast<Sample>(vRow[x] << shift) };
+    }
+}
+
+template<typename SourceSample, typename DestinationSample, unsigned shift>
+static void deinterleaveRows(const SourcePlane& uv, const DestinationPlane& u, const DestinationPlane& v)
+{
+    size_t width = u.width;
+    for (size_t row = 0; row < u.height; ++row) {
+        auto uvRow = spanReinterpretCast<const std::array<SourceSample, 2>>(uv.row(row)).first(width);
+        auto uRow = spanReinterpretCast<DestinationSample>(u.row(row)).first(width);
+        auto vRow = spanReinterpretCast<DestinationSample>(v.row(row)).first(width);
+        for (size_t x = 0; x < width; ++x) {
+            uRow[x] = static_cast<DestinationSample>(uvRow[x][0] >> shift);
+            vRow[x] = static_cast<DestinationSample>(uvRow[x][1] >> shift);
+        }
+    }
+}
+
+// Reading each pair as one 16-bit word lets the compiler split the pairs with vector shifts and shuffles.
+static void deinterleaveEightBitRows(const SourcePlane& uv, const DestinationPlane& u, const DestinationPlane& v)
+{
+    if (isTwoByteAligned(uv)) {
+        size_t width = u.width;
+        for (size_t row = 0; row < u.height; ++row) {
+            auto uvRow = spanReinterpretCast<const uint16_t>(uv.row(row)).first(width);
+            auto uRow = u.row(row).first(width);
+            auto vRow = v.row(row).first(width);
+            for (size_t x = 0; x < width; ++x) {
+                uRow[x] = static_cast<uint8_t>(uvRow[x]);
+                vRow[x] = static_cast<uint8_t>(uvRow[x] >> 8);
+            }
+        }
+        return;
+    }
+    deinterleaveRows<uint8_t, uint8_t, 0>(uv, u, v);
+}
+
+static bool interleaveWithCopy(const SourcePlane& u, const SourcePlane& v, const DestinationPlane& uv, RangeConversion conversion)
+{
+    if (conversion != RangeConversion::None)
+        return false;
+    if (u.format == eightBit && uv.format == eightBit) {
+        interleaveRows<uint8_t, 0>(u, v, uv);
+        return true;
+    }
+    if (u.format == tenBitLSB && uv.format.isMSBAligned) {
+        interleaveRows<uint16_t, 6>(u, v, uv);
+        return true;
+    }
+    if (u.format == twelveBitLSB && uv.format.isMSBAligned) {
+        interleaveRows<uint16_t, 4>(u, v, uv);
+        return true;
+    }
+    if (u.format.sampleSize() > 1 && haveSameRepresentation(u.format, uv.format)) {
+        interleaveRows<uint16_t, 0>(u, v, uv);
+        return true;
+    }
+    return false;
+}
+
+static bool deinterleaveWithCopy(const SourcePlane& uv, const DestinationPlane& u, const DestinationPlane& v, RangeConversion conversion)
+{
+    if (conversion != RangeConversion::None)
+        return false;
+    if (u.format == eightBit && uv.format == eightBit) {
+        deinterleaveEightBitRows(uv, u, v);
+        return true;
+    }
+    if (u.format == tenBitLSB && uv.format.isMSBAligned) {
+        deinterleaveRows<uint16_t, uint16_t, 6>(uv, u, v);
+        return true;
+    }
+    if (u.format == twelveBitLSB && uv.format.isMSBAligned) {
+        deinterleaveRows<uint16_t, uint16_t, 4>(uv, u, v);
+        return true;
+    }
+    return false;
 }
 
 #if USE(ACCELERATE)
@@ -509,46 +604,18 @@ static bool copyPlaneWithPlatformFrameworks(const SourcePlane& source, const Des
     return false;
 }
 
-static bool interleaveEightBit(const SourcePlane& u, const SourcePlane& v, const DestinationPlane& uv)
-{
-    auto uBuffer = vImageBuffer(u);
-    auto vBuffer = vImageBuffer(v);
-    std::array<const vImage_Buffer*, 2> sourceBuffers { &uBuffer, &vBuffer };
-    std::array<void*, 2> destinationChannels { uv.rows.data(), uv.rows.subspan(1).data() };
-    return vImageConvert_PlanarToChunky8(sourceBuffers.data(), destinationChannels.data(), 2, 2, uv.width, uv.height, uv.stride, kvImageNoFlags) == kvImageNoError;
-}
-
-static bool interleaveWithPlatformFrameworks(const SourcePlane& u, const SourcePlane& v, const DestinationPlane& uv, RangeConversion conversion)
-{
-    if (u.format != eightBit)
-        return false;
-    if (conversion == RangeConversion::None && uv.format == eightBit)
-        return interleaveEightBit(u, v, uv);
-    return false;
-}
-
-static bool deinterleaveEightBit(const SourcePlane& uv, size_t sampleSize, const DestinationPlane& u, const DestinationPlane& v)
-{
-    std::array<const void*, 2> sourceChannels { uv.rows.data(), uv.rows.subspan(sampleSize).data() };
-    auto uBuffer = vImageBuffer(u);
-    auto vBuffer = vImageBuffer(v);
-    std::array<const vImage_Buffer*, 2> destinationBuffers { &uBuffer, &vBuffer };
-    return vImageConvert_ChunkyToPlanar8(sourceChannels.data(), destinationBuffers.data(), 2, 2 * sampleSize, u.width, u.height, uv.stride, kvImageNoFlags) == kvImageNoError;
-}
-
 static bool deinterleaveWithPlatformFrameworks(const SourcePlane& uv, const DestinationPlane& u, const DestinationPlane& v, RangeConversion conversion)
 {
-    if (u.format != eightBit)
+    if (conversion != RangeConversion::VideoToFull || uv.format != tenBitMSB || u.format != eightBit)
         return false;
-    if (conversion == RangeConversion::None && uv.format == eightBit)
-        return deinterleaveEightBit(uv, 1, u, v);
-    if (conversion == RangeConversion::VideoToFull && uv.format == tenBitMSB) {
-        // The table leaves 8-bit values in the low byte of each sample.
-        Vector<uint16_t> storage;
-        auto scratch = packedPlane(storage, uv.width, uv.height, sixteenBit, 2);
-        return lookUp(uv, scratch, sixteenBitLookupTableSingleton<SixteenBitTable::VideoToFullChroma>().span()) && deinterleaveEightBit(asSource(scratch), sizeof(uint16_t), u, v);
-    }
-    return false;
+
+    // The table leaves 8-bit values in the low byte of each sample.
+    Vector<uint16_t> storage;
+    auto scratch = packedPlane(storage, uv.width, uv.height, sixteenBit, 2);
+    if (!lookUp(uv, scratch, sixteenBitLookupTableSingleton<SixteenBitTable::VideoToFullChroma>().span()))
+        return false;
+    deinterleaveRows<uint16_t, uint8_t, 0>(asSource(scratch), u, v);
+    return true;
 }
 
 static bool copyPlaneToChannelWithPlatformFrameworks(const SourcePlane& source, const DestinationPlane& destination, uint8_t channel)
@@ -576,11 +643,6 @@ static bool permuteChannelsWithPlatformFrameworks(const SourcePlane& source, con
 #else
 
 static bool copyPlaneWithPlatformFrameworks(const SourcePlane&, const DestinationPlane&, RangeConversion, Component)
-{
-    return false;
-}
-
-static bool interleaveWithPlatformFrameworks(const SourcePlane&, const SourcePlane&, const DestinationPlane&, RangeConversion)
 {
     return false;
 }
@@ -797,10 +859,13 @@ bool interleave(const SourcePlane& u, const SourcePlane& v, const DestinationPla
     AlignedSource alignedU { u };
     AlignedSource alignedV { v };
     AlignedDestination alignedUV { uv };
-    bool succeeded = perform([&] { return interleaveWithPlatformFrameworks(alignedU.plane(), alignedV.plane(), alignedUV.plane(), conversion); },
-        [&] { return interleaveWithLibYUV(alignedU.plane(), alignedV.plane(), alignedUV.plane(), conversion); },
-        unsupported);
-    if (!succeeded)
+    auto libYUV = [&] {
+        return interleaveWithLibYUV(alignedU.plane(), alignedV.plane(), alignedUV.plane(), conversion);
+    };
+    auto copy = [&] {
+        return interleaveWithCopy(alignedU.plane(), alignedV.plane(), alignedUV.plane(), conversion);
+    };
+    if (!perform(unsupported, libYUV, copy, PreferredBackend::LibYUV))
         return false;
     alignedUV.commit();
     return true;
@@ -814,10 +879,16 @@ bool deinterleave(const SourcePlane& uv, const DestinationPlane& u, const Destin
     AlignedSource alignedUV { uv };
     AlignedDestination alignedU { u };
     AlignedDestination alignedV { v };
-    bool succeeded = perform([&] { return deinterleaveWithPlatformFrameworks(alignedUV.plane(), alignedU.plane(), alignedV.plane(), conversion); },
-        [&] { return deinterleaveWithLibYUV(alignedUV.plane(), alignedU.plane(), alignedV.plane(), conversion); },
-        unsupported);
-    if (!succeeded)
+    auto platformFrameworks = [&] {
+        return deinterleaveWithPlatformFrameworks(alignedUV.plane(), alignedU.plane(), alignedV.plane(), conversion);
+    };
+    auto libYUV = [&] {
+        return deinterleaveWithLibYUV(alignedUV.plane(), alignedU.plane(), alignedV.plane(), conversion);
+    };
+    auto copy = [&] {
+        return deinterleaveWithCopy(alignedUV.plane(), alignedU.plane(), alignedV.plane(), conversion);
+    };
+    if (!perform(platformFrameworks, libYUV, copy, PreferredBackend::LibYUV))
         return false;
     alignedU.commit();
     alignedV.commit();
