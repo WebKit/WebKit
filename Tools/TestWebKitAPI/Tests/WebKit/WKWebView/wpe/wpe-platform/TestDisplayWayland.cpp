@@ -27,12 +27,15 @@
 
 #include "WPEWaylandPlatformTest.h"
 #include <sys/eventfd.h>
+#include <text-input-unstable-v3-server-protocol.h>
 #include <unistd.h>
 #include <wayland-server.h>
 #include <wpe/wayland/text-input-unstable-v1-client-protocol.h>
 #include <wpe/wayland/wpe-wayland.h>
 #include <wtf/Lock.h>
+#include <wtf/MonotonicTime.h>
 #include <wtf/Threading.h>
+#include <wtf/text/CString.h>
 
 namespace TestWebKitAPI {
 
@@ -202,6 +205,79 @@ public:
         });
     }
 
+    // text-input-v3: the compositor plays the input method. It records the requests the client sends and counts
+    // its commits, which is the serial a done event must carry to be applied.
+    void addTextInputManagerV3()
+    {
+        runInCompositorThread([this] {
+            wl_global_create(m_display, &zwp_text_input_manager_v3_interface, 1, this, [](struct wl_client* client, void* data, uint32_t version, uint32_t id) {
+                auto* resource = wl_resource_create(client, &zwp_text_input_manager_v3_interface, version, id);
+                wl_resource_set_dispatcher(resource, dispatchTextInputManagerV3, data, nullptr, nullptr);
+            });
+        });
+    }
+
+    Vector<UTF8CString> textInputV3Requests()
+    {
+        Locker locker { m_textInputV3Lock };
+        // A CString can be sent to another thread as is.
+        return m_textInputV3Requests;
+    }
+
+    void clearTextInputV3Requests()
+    {
+        Locker locker { m_textInputV3Lock };
+        m_textInputV3Requests.clear();
+    }
+
+    uint32_t textInputV3Serial()
+    {
+        Locker locker { m_textInputV3Lock };
+        return m_textInputV3Serial;
+    }
+
+    void sendTextInputV3Enter(uint32_t surfaceID)
+    {
+        runInCompositorThread([this, surfaceID] {
+            // The request that creates the surface may not have been handled yet: try again on the next pass.
+            auto* surface = wl_client_get_object(wl_resource_get_client(m_textInputV3), surfaceID);
+            if (!surface) {
+                sendTextInputV3Enter(surfaceID);
+                return;
+            }
+            zwp_text_input_v3_send_enter(m_textInputV3, surface);
+        });
+    }
+
+    void sendTextInputV3PreeditString(const char* text, int32_t cursorBegin, int32_t cursorEnd)
+    {
+        runInCompositorThread([this, text = UTF8CString::unsafeFromUTF8(text), cursorBegin, cursorEnd] {
+            zwp_text_input_v3_send_preedit_string(m_textInputV3, text.legacyCStringPointer(), cursorBegin, cursorEnd);
+        });
+    }
+
+    void sendTextInputV3CommitString(const char* text)
+    {
+        runInCompositorThread([this, text = UTF8CString::unsafeFromUTF8(text)] {
+            zwp_text_input_v3_send_commit_string(m_textInputV3, text.legacyCStringPointer());
+        });
+    }
+
+    void sendTextInputV3DeleteSurroundingText(uint32_t beforeLength, uint32_t afterLength)
+    {
+        runInCompositorThread([this, beforeLength, afterLength] {
+            zwp_text_input_v3_send_delete_surrounding_text(m_textInputV3, beforeLength, afterLength);
+        });
+    }
+
+    // Sends done with the serial of the last commit received when the event is sent, or with the given one.
+    void sendTextInputV3Done(std::optional<uint32_t> serial = std::nullopt)
+    {
+        runInCompositorThread([this, serial] {
+            zwp_text_input_v3_send_done(m_textInputV3, serial.value_or(textInputV3Serial()));
+        });
+    }
+
 private:
     void runInCompositorThread(Function<void()>&& task)
     {
@@ -245,6 +321,66 @@ private:
         return 0;
     }
 
+    static int dispatchTextInputManagerV3(const void* implementation, void* target, uint32_t, const struct wl_message* message, union wl_argument* arguments)
+    {
+        auto* resource = static_cast<struct wl_resource*>(target);
+        if (!g_strcmp0(message->name, "destroy")) {
+            wl_resource_destroy(resource);
+            return 0;
+        }
+
+        g_assert_cmpstr(message->name, ==, "get_text_input");
+        auto& compositor = *static_cast<TestCompositor*>(const_cast<void*>(implementation));
+        g_assert_null(compositor.m_textInputV3);
+        compositor.m_textInputV3 = wl_resource_create(wl_resource_get_client(resource), &zwp_text_input_v3_interface, wl_resource_get_version(resource), arguments[0].n);
+        wl_resource_set_dispatcher(compositor.m_textInputV3, dispatchTextInputV3, implementation, const_cast<void*>(implementation), [](struct wl_resource* resource) {
+            static_cast<TestCompositor*>(wl_resource_get_user_data(resource))->m_textInputV3 = nullptr;
+        });
+        return 0;
+    }
+
+    // Records each request as its name followed by its arguments, e.g. "set_surrounding_text(ab, 2, 2)".
+    static int dispatchTextInputV3(const void* implementation, void* target, uint32_t, const struct wl_message* message, union wl_argument* arguments)
+    {
+        auto* resource = static_cast<struct wl_resource*>(target);
+        if (!g_strcmp0(message->name, "destroy")) {
+            wl_resource_destroy(resource);
+            return 0;
+        }
+
+        GString* request = g_string_new(message->name);
+        unsigned argument = 0;
+        for (const char* signature = message->signature; *signature; ++signature) {
+            if (g_ascii_isdigit(*signature) || *signature == '?')
+                continue;
+            g_string_append(request, argument ? ", " : "(");
+            switch (*signature) {
+            case 's':
+                g_string_append(request, arguments[argument].s ? arguments[argument].s : "(null)");
+                break;
+            case 'i':
+                g_string_append_printf(request, "%d", arguments[argument].i);
+                break;
+            case 'u':
+                g_string_append_printf(request, "%u", arguments[argument].u);
+                break;
+            default:
+                g_assert_not_reached();
+            }
+            ++argument;
+        }
+        if (argument)
+            g_string_append_c(request, ')');
+
+        auto& compositor = *static_cast<TestCompositor*>(const_cast<void*>(implementation));
+        Locker locker { compositor.m_textInputV3Lock };
+        if (!g_strcmp0(message->name, "commit"))
+            ++compositor.m_textInputV3Serial;
+        compositor.m_textInputV3Requests.append(UTF8CString::unsafeFromUTF8(request->str));
+        g_string_free(request, TRUE);
+        return 0;
+    }
+
     struct wl_display* m_display { nullptr };
     Vector<struct wl_global*> m_seats;
     const char* m_socketName { nullptr };
@@ -252,6 +388,10 @@ private:
     RefPtr<Thread> m_thread;
     Lock m_tasksLock;
     Vector<Function<void()>> m_tasks WTF_GUARDED_BY_LOCK(m_tasksLock);
+    struct wl_resource* m_textInputV3 { nullptr };
+    Lock m_textInputV3Lock;
+    Vector<UTF8CString> m_textInputV3Requests WTF_GUARDED_BY_LOCK(m_textInputV3Lock);
+    uint32_t m_textInputV3Serial WTF_GUARDED_BY_LOCK(m_textInputV3Lock) { 0 };
 };
 
 static void waitForAvailableInputDevices(WPEDisplay* display, WPEAvailableInputDevices expected)
@@ -321,6 +461,95 @@ static void testDisplayWaylandInputMethodContextV1Reset(WPEWaylandPlatformTest* 
     wpe_input_method_context_reset(context.get());
 }
 
+// Spins the main loop, which sends the client's requests and handles the compositor's events, until the condition
+// holds. It polls because the compositor's state changes on its own thread.
+static void waitUntil(const Function<bool()>& condition)
+{
+    auto timeout = MonotonicTime::now() + 4_s;
+    while (!condition()) {
+        g_assert_true(MonotonicTime::now() < timeout);
+        g_main_context_iteration(nullptr, FALSE);
+        sleep(1_ms);
+    }
+}
+
+static void testDisplayWaylandInputMethodContextV3(WPEWaylandPlatformTest* test, gconstpointer)
+{
+    TestCompositor compositor;
+    if (!compositor.socketName()) {
+        g_test_skip("Could not create a Wayland socket");
+        return;
+    }
+    // The display only uses the text-input-v3 manager if a seat exists when it connects.
+    compositor.addSeat(0);
+    compositor.addTextInputManagerV3();
+
+    GUniqueOutPtr<GError> error;
+    g_assert_true(wpe_display_wayland_connect(WPE_DISPLAY_WAYLAND(test->display()), compositor.socketName(), &error.outPtr()));
+    g_assert_no_error(error.get());
+
+    auto* settings = wpe_display_get_settings(test->display());
+    wpe_settings_set_boolean(settings, WPE_SETTING_CREATE_VIEWS_WITH_A_TOPLEVEL, FALSE, WPE_SETTINGS_SOURCE_APPLICATION, &error.outPtr());
+    g_assert_no_error(error.get());
+    GRefPtr<WPEView> view = adoptGRef(wpe_view_new(test->display()));
+    GRefPtr<WPEInputMethodContext> context = adoptGRef(wpe_input_method_context_new(view.get()));
+    g_assert_nonnull(context.get());
+    g_assert_cmpstr(G_OBJECT_TYPE_NAME(context.get()), ==, "WPEIMContextWaylandV3");
+
+    unsigned preeditChangedCount = 0;
+    g_signal_connect(context.get(), "preedit-changed", G_CALLBACK(+[](WPEInputMethodContext*, unsigned* count) {
+        ++*count;
+    }), &preeditChangedCount);
+    GUniquePtr<char> committed;
+    g_signal_connect(context.get(), "committed", G_CALLBACK(+[](WPEInputMethodContext*, const char* text, GUniquePtr<char>* committed) {
+        committed->reset(g_strdup(text));
+    }), &committed);
+
+    // A view without a toplevel has no surface, and enter needs one.
+    auto* surface = wl_compositor_create_surface(wpe_display_wayland_get_wl_compositor(WPE_DISPLAY_WAYLAND(test->display())));
+    wpe_input_method_context_set_surrounding(context.get(), "ab", 2, 2, 2);
+    wpe_input_method_context_focus_in(context.get());
+    g_assert_cmpuint(compositor.textInputV3Serial(), ==, 0);
+
+    // Enabling commits twice: Mutter shows its on-screen keyboard only on a second enable.
+    compositor.sendTextInputV3Enter(wl_proxy_get_id(reinterpret_cast<struct wl_proxy*>(surface)));
+    waitUntil([&] {
+        return compositor.textInputV3Serial() == 2;
+    });
+    auto requests = compositor.textInputV3Requests();
+    g_assert_cmpuint(requests.size(), >=, 4);
+    g_assert_cmpstr(requests[0].legacyCStringPointer(), ==, "enable");
+    g_assert_cmpstr(requests[1].legacyCStringPointer(), ==, "set_surrounding_text(ab, 2, 2)");
+    g_assert_cmpstr(requests.last().legacyCStringPointer(), ==, "commit");
+    compositor.clearTextInputV3Requests();
+
+    compositor.sendTextInputV3PreeditString("ka", 2, 2);
+    compositor.sendTextInputV3Done();
+    // Applying the pre-edit makes the client send its state again, with a commit.
+    waitUntil([&] {
+        return preeditChangedCount == 1 && compositor.textInputV3Serial() == 3;
+    });
+    GUniqueOutPtr<char> preedit;
+    wpe_input_method_context_get_preedit_string(context.get(), &preedit.outPtr(), nullptr, nullptr);
+    g_assert_cmpstr(preedit.get(), ==, "ka");
+
+    compositor.sendTextInputV3CommitString("か");
+    compositor.sendTextInputV3Done();
+    waitUntil([&] {
+        return !!committed;
+    });
+    g_assert_cmpstr(committed.get(), ==, "か");
+
+    wpe_input_method_context_focus_out(context.get());
+    waitUntil([&] {
+        return compositor.textInputV3Requests().containsIf([](const UTF8CString& request) {
+            return !g_strcmp0(request.legacyCStringPointer(), "disable");
+        });
+    });
+
+    wl_surface_destroy(surface);
+}
+
 static void testDisplayWaylandCreateView(WPEWaylandPlatformTest* test, gconstpointer)
 {
     connectOrSkipIfNotUnderWayland();
@@ -355,6 +584,7 @@ void beforeAll()
     WPEWaylandPlatformTest::add("DisplayWayland", "create-view", testDisplayWaylandCreateView);
     WPEWaylandPlatformTest::add("DisplayWayland", "seat-added-and-removed", testDisplayWaylandSeatAddedAndRemoved);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v1-reset", testDisplayWaylandInputMethodContextV1Reset);
+    WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v3", testDisplayWaylandInputMethodContextV3);
 }
 
 void afterAll()
