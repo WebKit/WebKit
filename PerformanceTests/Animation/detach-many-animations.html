@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/runner.js"></script>
+</head>
+<body>
+<div id="container"></div>
+<script>
+
+// Create an iframe with many animations associated with its DocumentTimeline, then
+// measure detaching the iframe (which triggers AnimationTimeline::detachFromDocument()).
+
+const animationCount = 20000;
+const container = document.getElementById("container");
+let iframe = null;
+
+PerfTestRunner.measureTime({
+    description: "Detaching an iframe whose document timeline has " + animationCount + " animations.",
+    setup: function () {
+        container.innerHTML = "";
+        iframe = document.createElement("iframe");
+        container.appendChild(iframe);
+        const iframeWindow = iframe.contentWindow;
+        const timeline = iframe.contentDocument.timeline;
+        for (let i = 0; i < animationCount; ++i) {
+            const effect = new iframeWindow.KeyframeEffect(null, null, 100000);
+            const animation = new iframeWindow.Animation(effect, timeline);
+            animation.play();
+        }
+    },
+    run: function () {
+        iframe.remove();
+        iframe = null;
+    }
+});
+
+</script>
+</body>
+</html>

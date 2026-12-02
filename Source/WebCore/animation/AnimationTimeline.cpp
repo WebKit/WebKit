@@ -97,9 +97,10 @@ void AnimationTimeline::detachFromDocument()
     if (CheckedPtr controller = this->controller())
         controller->removeTimeline(*this);
 
-    auto& animationsToRemove = m_animations;
-    while (!animationsToRemove.isEmpty())
-        Ref { animationsToRemove.first() }->remove();
+    auto animationsToRemove = std::exchange(m_animations, { });
+    for (auto& animation : animationsToRemove)
+        Ref { animation }->remove();
+    ASSERT(m_animations.isEmpty());
 }
 
 void AnimationTimeline::suspendAnimations()
