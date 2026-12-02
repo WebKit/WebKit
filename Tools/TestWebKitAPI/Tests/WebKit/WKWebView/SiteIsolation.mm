@@ -18441,6 +18441,56 @@ TEST(SiteIsolation, ClearGeolocationWatchInCrossOriginIframe)
     EXPECT_WK_STREQ(uiDelegate.get().alertMessage, "CLEARED");
 }
 
+TEST(SiteIsolation, KeyboardAccessoryBarNextSkipsObscuredInputInCrossOriginIframe)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body style='margin: 0'><iframe style='width: 600px; height: 500px; border: none' src='https://webkit.org/iframe'></iframe></body>"_s } },
+        { "/iframe"_s, { "<body style='margin: 0'>"
+            "<input id='first'><br>"
+            "<div style='position: absolute; width: 500px; height: 100px; background-color: red'></div>"
+            "<input id='obscured'>"
+            "<input id='last' style='display: block; margin-top: 200px'>"
+            "</body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 800, 600));
+
+    __block unsigned inputSessionCount = 0;
+    RetainPtr inputDelegate = adoptNS([[TestInputDelegate alloc] init]);
+    [inputDelegate setFocusStartsInputSessionPolicyHandler:[](WKWebView *, id<_WKFocusedElementInfo>) {
+        return _WKFocusStartsInputSessionPolicyAllow;
+    }];
+    [inputDelegate setDidStartInputSessionHandler:^(WKWebView *, id<_WKFormInputSession>) {
+        ++inputSessionCount;
+    }];
+    [webView _setInputDelegate:inputDelegate.get()];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigationAndLoadInSubframe];
+    [webView waitForNextPresentationUpdate];
+
+    RetainPtr childFrame = [webView firstChildFrame];
+    EXPECT_NE([webView mainFrame].info._processIdentifier, [childFrame _processIdentifier]);
+    auto activeElementID = [&] {
+        return [webView stringByEvaluatingJavaScript:@"document.activeElement.id" inFrame:childFrame.get()];
+    };
+
+    [webView focusInWindow];
+    [webView evaluateJavaScript:@"document.getElementById('first').focus()" inFrame:childFrame.get() completionHandler:nil];
+    EXPECT_TRUE(Util::waitFor(^{
+        return inputSessionCount == 1;
+    }));
+    EXPECT_WK_STREQ("first", activeElementID());
+    [webView waitForNextPresentationUpdate];
+
+    // The overlay covers the second input, so the accessory bar moves focus past it.
+    [webView keyboardAccessoryBarNext];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![activeElementID() isEqualToString:@"first"];
+    }));
+    EXPECT_WK_STREQ("last", activeElementID());
+}
+
 TEST(SiteIsolation, ResetGeolocationPermissionInCrossOriginIframe)
 {
     HTTPServer server({
