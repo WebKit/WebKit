@@ -22,9 +22,12 @@
 #include "WebKitTestServer.h"
 #include "WebViewTest.h"
 #include <glib/gstdio.h>
+#include <wtf/HexNumber.h>
+#include <wtf/MonotonicTime.h>
 #include <wtf/glib/GLibExtras.h>
 #include <wtf/glib/GRefPtr.h>
 #include <wtf/glib/GSpanExtras.h>
+#include <wtf/text/MakeString.h>
 
 class IsPlayingAudioWebViewTest : public WebViewTest {
 public:
@@ -1362,6 +1365,191 @@ static void testWebViewRenderingAfterEmptySize(WebViewTest* test, gconstpointer)
     test->resizeView(800, 600);
     g_assert_true(waitForAnimationFrames(test));
 }
+
+#if USE(GTK4) || ENABLE(WPE_PLATFORM)
+// A page from 127.0.0.1 with a cross-site iframe from localhost, with site isolation on, so that the iframe
+// is in another web process. Reads back what the view presents, on the UI process side.
+class SiteIsolationWebViewTest : public WebViewTest {
+public:
+    MAKE_GLIB_TEST_FIXTURE(SiteIsolationWebViewTest);
+
+    static constexpr int mainFramePoint = 300; // Outside the 200x200 iframe at (0, 0).
+
+    SiteIsolationWebViewTest()
+    {
+        auto* allFeatures = webkit_settings_get_all_features();
+        auto* siteIsolation = webkit_feature_list_find(allFeatures, "SiteIsolation");
+        g_assert_nonnull(siteIsolation);
+        webkit_settings_set_feature_enabled(webkit_web_view_get_settings(webView()), siteIsolation, TRUE);
+        webkit_feature_list_unref(allFeatures);
+
+        showInWindow(400, 400);
+#if USE(GTK4)
+        m_paintable = adoptGRef(gtk_widget_paintable_new(GTK_WIDGET(webView())));
+#elif ENABLE(WPE_PLATFORM)
+        if (!m_display)
+            return;
+        g_signal_connect(webkit_web_view_get_wpe_view(webView()), "buffer-rendered", G_CALLBACK(+[](WPEView*, WPEBuffer* buffer, SiteIsolationWebViewTest* test) {
+            // The buffer goes back to the web process when released, so copy the pixels now.
+            GUniqueOutPtr<GError> error;
+            auto* pixels = wpe_buffer_import_to_pixels(buffer, &error.outPtr());
+            if (!pixels) {
+                g_printerr("SiteIsolationWebViewTest: import_to_pixels failed: %s\n", error->message);
+                return;
+            }
+            test->m_width = wpe_buffer_get_width(buffer);
+            test->m_height = wpe_buffer_get_height(buffer);
+            gsize size;
+            const auto* data = static_cast<const uint32_t*>(g_bytes_get_data(pixels, &size));
+            test->m_pixels = Vector<uint32_t>(std::span { data, size / sizeof(uint32_t) });
+        }), this);
+#endif
+    }
+
+    ~SiteIsolationWebViewTest()
+    {
+#if ENABLE(WPE_PLATFORM) && !USE(GTK4)
+        if (m_display)
+            g_signal_handlers_disconnect_by_data(webkit_web_view_get_wpe_view(webView()), this);
+#endif
+    }
+
+    std::optional<uint32_t> presentedPixel(int x, int y)
+    {
+#if USE(GTK4)
+        auto* widget = GTK_WIDGET(webView());
+        auto* snapshot = gtk_snapshot_new();
+        gdk_paintable_snapshot(m_paintable.get(), snapshot, gtk_widget_get_width(widget), gtk_widget_get_height(widget));
+        auto* node = gtk_snapshot_free_to_node(snapshot);
+        if (!node)
+            return std::nullopt;
+        uint32_t pixel = 0;
+        auto* surface = cairo_image_surface_create_for_data(reinterpret_cast<unsigned char*>(&pixel), CAIRO_FORMAT_ARGB32, 1, 1, sizeof(pixel));
+        auto* cr = cairo_create(surface);
+        cairo_translate(cr, -x, -y);
+        gsk_render_node_draw(node, cr);
+        cairo_destroy(cr);
+        cairo_surface_flush(surface);
+        cairo_surface_destroy(surface);
+        gsk_render_node_unref(node);
+        return pixel;
+#else
+        if (x >= m_width || y >= m_height || m_pixels.size() < static_cast<size_t>(m_width * m_height))
+            return std::nullopt;
+        return m_pixels[y * m_width + x];
+#endif
+    }
+
+    // Returns the last pixel seen at (x, y), which is the expected color unless the timeout expired.
+    std::optional<uint32_t> waitForPresentedColor(int x, int y, uint32_t expectedColor, Seconds timeout = 1_s)
+    {
+        auto deadline = MonotonicTime::now() + timeout;
+        std::optional<uint32_t> pixel;
+        while (true) {
+            pixel = presentedPixel(x, y);
+            if ((pixel && *pixel == expectedColor) || MonotonicTime::now() >= deadline)
+                return pixel;
+            wait(0.02);
+        }
+    }
+
+    // The pixels are read from the WPEView, which the legacy WPE API doesn't have.
+    bool canReadPresentedPixels() const
+    {
+#if ENABLE(WPE_PLATFORM) && !USE(GTK4)
+        return !!m_display;
+#else
+        return true;
+#endif
+    }
+
+    void loadPageWithCrossSiteFrame(const char* path = "/site-isolation-main")
+    {
+        loadURI(gServer->getURIForPath(path).legacyCStringPointer());
+        waitUntilLoadFinished();
+        waitForFrameLoaded();
+    }
+
+    void waitForFrameLoaded()
+    {
+        GUniqueOutPtr<GError> error;
+        auto* value = runAsyncJavaScriptFunctionInWorldAndWaitUntilFinished(
+            "return await Promise.race(["
+            "    window.frameLoaded,"
+            "    new Promise(resolve => setTimeout(() => resolve(false), 2000))"
+            "]);", nullptr, nullptr, &error.outPtr());
+        g_assert_no_error(error.get());
+        g_assert_true(WebViewTest::javascriptResultToBoolean(value));
+    }
+
+    // The main frame still runs rendering updates, and what it paints still reaches the view.
+    void assertMainFrameRendersAndIsPresented()
+    {
+        g_assert_true(waitForAnimationFrames(this));
+        GUniqueOutPtr<GError> error;
+        runJavaScriptAndWaitUntilFinished("document.documentElement.style.backgroundColor = '#00ff00';", &error.outPtr());
+        g_assert_no_error(error.get());
+        auto pixel = waitForPresentedColor(mainFramePoint, mainFramePoint, 0xff00ff00);
+        if (!pixel || *pixel != 0xff00ff00)
+            g_printerr("main frame pixel: %s (green is 0xff00ff00)\n", describe(pixel).legacyCStringPointer());
+        g_assert_true(pixel && *pixel == 0xff00ff00);
+    }
+
+    static UTF8CString describe(std::optional<uint32_t> pixel)
+    {
+        return makeUTF8CString(pixel ? makeString("0x"_s, hex(*pixel, 8)) : String("none"_s));
+    }
+
+#if USE(GTK4)
+    GRefPtr<GdkPaintable> m_paintable;
+#else
+    Vector<uint32_t> m_pixels;
+    int m_width { 0 };
+    int m_height { 0 };
+#endif
+};
+
+// As in the input method test that found the bug: the page removes its cross-site frame, then the same page is
+// loaded again in the view. The frame's process outlives the removal and gets the new frame, with a second surface.
+static void testWebViewSiteIsolationMainFrameRendersAfterFrameRemovalAndReload(SiteIsolationWebViewTest* test, gconstpointer)
+{
+    if (!test->canReadPresentedPixels()) {
+        g_test_skip("Needs a WPEView");
+        return;
+    }
+
+    test->loadPageWithCrossSiteFrame();
+    g_assert_true(waitForAnimationFrames(test));
+    GUniqueOutPtr<GError> error;
+    test->runJavaScriptAndWaitUntilFinished("document.querySelector('iframe').remove();", &error.outPtr());
+    g_assert_no_error(error.get());
+    g_assert_true(waitForAnimationFrames(test));
+
+    test->loadPageWithCrossSiteFrame();
+    test->assertMainFrameRendersAndIsPresented();
+}
+
+// Bug 320671's case: a same-site iframe navigates cross-site, so it moves to another process.
+static void testWebViewSiteIsolationFrameProcessSwap(SiteIsolationWebViewTest* test, gconstpointer)
+{
+    if (!test->canReadPresentedPixels()) {
+        g_test_skip("Needs a WPEView");
+        return;
+    }
+
+    test->loadPageWithCrossSiteFrame("/site-isolation-main-same-site");
+    g_assert_true(waitForAnimationFrames(test));
+
+    auto script = makeUTF8CString(makeString("window.frameLoaded = new Promise(resolve => { window.resolveFrameLoaded = resolve; });"
+        "document.querySelector('iframe').src = 'http://localhost:"_s, gServer->port(), "/site-isolation-frame';"_s));
+    GUniqueOutPtr<GError> error;
+    test->runJavaScriptAndWaitUntilFinished(script.legacyCStringPointer(), &error.outPtr());
+    g_assert_no_error(error.get());
+    test->waitForFrameLoaded();
+    test->assertMainFrameRendersAndIsPresented();
+}
+
+#endif
 
 #if PLATFORM(GTK) || ENABLE(2022_GLIB_API)
 class SnapshotWebViewTest: public WebViewTest {
@@ -2807,6 +2995,26 @@ static void serverCallback(SoupServer* server, SoupServerMessage* message, const
         };
         soup_server_message_set_status(message, SOUP_STATUS_OK, nullptr);
         soup_server_message_set_response(message, "image/png", SOUP_MEMORY_STATIC, reinterpret_cast<const char*>(icon), sizeof(icon));
+    } else if (g_str_equal(path, "/site-isolation-main")) {
+        // The iframe is cross-site: 127.0.0.1 and localhost are different sites.
+        auto html = makeUTF8CString(makeString("<!DOCTYPE html><html style='background: #0000ff; overflow: hidden'><body style='margin: 0'>"
+            "<script>window.frameLoaded = new Promise(resolve => { window.resolveFrameLoaded = resolve; });</script>"
+            "<iframe style='position: absolute; left: 0; top: 0; width: 200px; height: 200px; border: 0' onload='resolveFrameLoaded(true)'"
+            " src='http://localhost:"_s, gServer->port(), "/site-isolation-frame'></iframe></body></html>"_s));
+        auto htmlSpan = byteCast<char>(html.span());
+        soup_server_message_set_status(message, SOUP_STATUS_OK, nullptr);
+        soup_server_message_set_response(message, "text/html", SOUP_MEMORY_COPY, htmlSpan.data(), htmlSpan.size());
+    } else if (g_str_equal(path, "/site-isolation-main-same-site")) {
+        static const char html[] = "<!DOCTYPE html><html style='background: #0000ff; overflow: hidden'><body style='margin: 0'>"
+            "<script>window.frameLoaded = new Promise(resolve => { window.resolveFrameLoaded = resolve; });</script>"
+            "<iframe style='position: absolute; left: 0; top: 0; width: 200px; height: 200px; border: 0' onload='resolveFrameLoaded(true)'"
+            " src='/site-isolation-frame'></iframe></body></html>";
+        soup_server_message_set_status(message, SOUP_STATUS_OK, nullptr);
+        soup_server_message_set_response(message, "text/html", SOUP_MEMORY_STATIC, html, strlen(html));
+    } else if (g_str_equal(path, "/site-isolation-frame")) {
+        static const char html[] = "<!DOCTYPE html><html style='background: #ff0000'></html>";
+        soup_server_message_set_status(message, SOUP_STATUS_OK, nullptr);
+        soup_server_message_set_response(message, "text/html", SOUP_MEMORY_STATIC, html, strlen(html));
     } else if (g_str_equal(path, "/")) {
         soup_server_message_set_status(message, SOUP_STATUS_OK, nullptr);
         soup_message_body_complete(soup_server_message_get_response_body(message));
@@ -2865,6 +3073,10 @@ void beforeAll()
     WebViewTest::add("WebKitWebView", "page-visibility", testWebViewPageVisibility);
     WebViewTest::add("WebKitWebView", "document-focus", testWebViewDocumentFocus);
     WebViewTest::add("WebKitWebView", "rendering-after-empty-size", testWebViewRenderingAfterEmptySize);
+#if USE(GTK4) || ENABLE(WPE_PLATFORM)
+    SiteIsolationWebViewTest::add("WebKitWebView", "site-isolation-main-frame-renders-after-frame-removal-and-reload", testWebViewSiteIsolationMainFrameRendersAfterFrameRemovalAndReload);
+    SiteIsolationWebViewTest::add("WebKitWebView", "site-isolation-frame-process-swap", testWebViewSiteIsolationFrameProcessSwap);
+#endif
 #if ENABLE(NOTIFICATIONS)
     NotificationWebViewTest::add("WebKitWebView", "notification", testWebViewNotification);
     NotificationWebViewTest::add("WebKitWebView", "notification-initial-permission-allowed", testWebViewNotificationInitialPermissionAllowed);
