@@ -1140,7 +1140,7 @@ static bool executeSwapWithMark(LocalFrame& frame, Event*, EditorCommandSource, 
     Ref protectedFrame { frame };
     const VisibleSelection& mark = frame.editor().mark();
     CheckedRef frameSelection = frame.selection();
-    const VisibleSelection& selection = frameSelection->selection();
+    VisibleSelection selection = frameSelection->selection();
     if (mark.isNone() || selection.isNone()) {
         SystemSoundManager::singleton().systemBeep();
         return false;
