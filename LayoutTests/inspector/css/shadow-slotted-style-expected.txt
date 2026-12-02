@@ -1,6 +1,7 @@
 Test that a slotted light-DOM element shows the ::slotted() styles that target it from the shadow tree.
 
 Slotted
+Flat Slotted
 
 == Running test suite: CSS.ShadowSlottedStyle
 -- Running test case: CSS.ShadowSlottedStyle.SlottedElement
@@ -12,4 +13,10 @@ PASS: The `color` property should be `red`.
 PASS: Should find the ::slotted() rule.
 PASS: The ::slotted() selector should have one matched selector index.
 PASS: The ::slotted() selector should be marked as matching.
+
+-- Running test case: CSS.ShadowSlottedStyle.SlottedInheritedStyles
+PASS: Slotted element should have inherited styles.
+PASS: The first inherited entry should be the slot's shadow-tree parent, not the light-DOM parent.
+PASS: getMatchedStylesForNode should not fail.
+PASS: The first protocol inherited entry should be the slot.
 

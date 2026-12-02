@@ -36,6 +36,8 @@ div {
 }
 address, article, aside, div, footer, header, hgroup, main, nav, search, section {
 }
+html {
+}
 
 -- Running test case: CSS.ShadowScopedStyle.HostSelectorMatchedIndices
 PASS: Should find the :host rule.
@@ -48,4 +50,8 @@ PASS: First protocol occurrence should report only selector 0.
 PASS: Second protocol occurrence should report only selector 1.
 PASS: The sidebar should have a section for the :host rule list.
 PASS: Both :host selectors should be marked as matching.
+
+-- Running test case: CSS.ShadowScopedStyle.ElementInShadowTreeInheritedStyles
+PASS: Shadow tree element should have inherited styles.
+PASS: The first inherited entry should be the shadow host.
 
