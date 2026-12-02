@@ -358,18 +358,36 @@ WEBKITPY_TESTS = Relevance(include=[
     re.compile(rb'^Tools/Scripts/hooks/', re.IGNORECASE),  # prepare_commit_msg_unittest.py renders prepare-commit-msg
 ])
 
+# Safer CPP runs `make analyze` on WebKit.xcworkspace, which builds these projects, and compares what the
+# analyzer finds in them with their SaferCPPExpectations.
+SAFER_CPP_PROJECTS = rb'(?:bmalloc|JavaScriptCore|WebCore|WebGPU|WebKit|WebKitLegacy|WTF)'
+
+# Files in those projects that the workspace never compiles or turns into sources: documentation, images, fonts
+# and media, the extras that PDF.js is only copied with, and the parts of bmalloc that only the CMake build or
+# libpas's own Xcode project use. The .js, .css and .json files next to them stay, since some generate sources.
+#
+# Placed right after `^Source/`, the negative lookahead `(?!...)` fails the match if the rest of the path starts
+# with an excluded directory or ends with an excluded extension; otherwise matching continues at the same position
+# with `SAFER_CPP_PROJECTS`.
+SAFER_CPP_NON_INPUTS = rb'(?!WebCore/Modules/pdfjs-extras/|bmalloc/(?:libpas/(?:src/test|libpas\.xcodeproj)|mimalloc)/|.*\.(?:md|png|jpe?g|gif|svg|icns|ico|tiff?|woff2?|ttf|otf|mp4|m4a|webm|ogg|wav|pdf)$)'
+
 SAFER_CPP = Relevance(include=[
-    re.compile(rb'Source/WebCore', re.IGNORECASE),
-    re.compile(rb'Source/WebDriver', re.IGNORECASE),
-    re.compile(rb'Source/WebGPU', re.IGNORECASE),
-    re.compile(rb'Source/WebInspectorUI', re.IGNORECASE),
-    re.compile(rb'Source/WebKit', re.IGNORECASE),
-    re.compile(rb'Source/WebKitLegacy', re.IGNORECASE),
-    re.compile(rb'Source/WTF', re.IGNORECASE),
-    re.compile(rb'Source/JavaScriptCore', re.IGNORECASE),
+    re.compile(rb'^Source/' + SAFER_CPP_NON_INPUTS + SAFER_CPP_PROJECTS + rb'/', re.IGNORECASE),
+    # WebInspectorUI only compiles WebInspectorUI.cpp, the rest of it is scripts, styles and images.
+    # WebDriver has no Xcode project, so none of it is built.
+    re.compile(rb'^Source/WebInspectorUI/(?:WebInspectorUI\.(?:cpp|h)$|WebInspectorUI\.xcodeproj/|Configurations/)', re.IGNORECASE),
+    # Version.xcconfig only sets bundle versions and linker flags, which can't change what the analyzer finds.
+    re.compile(rb'^Configurations/(?!Version\.xcconfig$)', re.IGNORECASE),
+    # The makefiles and the workspace's schemes decide what `make analyze` builds.
+    re.compile(rb'^Makefile(?:\.shared)?$', re.IGNORECASE),
+    re.compile(rb'^WebKit\.xcworkspace/', re.IGNORECASE),
     re.compile(rb'Tools/Scripts/build-and-analyze', re.IGNORECASE),
+    re.compile(rb'Tools/Scripts/set-webkit-configuration', re.IGNORECASE),
     re.compile(rb'Tools/Scripts/generate-dirty-files', re.IGNORECASE),
     re.compile(rb'Tools/Scripts/compare-static-analysis-results', re.IGNORECASE),
+    re.compile(rb'Tools/Scripts/generate-static-analysis-archive', re.IGNORECASE),
+    # The packages those scripts import.
+    re.compile(rb'^Tools/Scripts/webkitpy/(?:safer_cpp|static_analysis)/', re.IGNORECASE),
     re.compile(rb'Tools/CISupport/Shared/download-and-install-build-tools', re.IGNORECASE),
     re.compile(rb'Tools/CISupport/safer-cpp-swift-version', re.IGNORECASE),
 ])

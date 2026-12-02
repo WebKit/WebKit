@@ -727,8 +727,124 @@ class TestSaferCPPRelevance(RelevanceTestCase):
         ]:
             self.assertRelevant(f'+++ {file_name}')
 
-    def test_irrelevant(self):
-        self.assertIrrelevant('+++ LayoutTests/fast/dom/foo.html', '+++ Tools/Scripts/run-webkit-tests')
+    def test_source_in_analyzed_projects_is_relevant(self):
+        for file_name in [
+            'Source/WebCore/dom/Node.cpp', 'Source/WebCore/platform/mac/ScrollbarThemeMac.mm', 'Source/WebCore/PAL/pal/spi/cocoa/FoundationSPI.h',
+            'Source/WebKit/UIProcess/WebPageProxy.cpp', 'Source/WebKitLegacy/mac/WebView/WebView.mm', 'Source/WebGPU/WebGPU/Device.mm',
+            'Source/JavaScriptCore/runtime/JSObject.cpp', 'Source/WTF/wtf/Vector.h',
+            'Source/bmalloc/bmalloc/TZoneHeap.h', 'Source/bmalloc/libpas/src/libpas/pas_heap.c', 'Source/bmalloc/bmalloc.xcodeproj/project.pbxproj',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_expectations_and_project_settings_are_relevant(self):
+        for file_name in [
+            'Source/WebCore/SaferCPPExpectations/ForwardDeclCheckerExpectations',
+            'Source/WebKit/SaferCPPExpectations/UncountedCallArgsCheckerExpectations',
+            'Source/WebCore/WebCore.xcodeproj/project.pbxproj', 'Source/WebKit/Configurations/WebKit.xcconfig',
+            'Source/WebCore/DerivedSources.make', 'Source/WebKit/DerivedSources-input.xcfilelist',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_files_that_generate_sources_are_relevant(self):
+        # Next to the documentation and images that are skipped, these generate headers and sources.
+        for file_name in [
+            'Source/JavaScriptCore/builtins/ArrayPrototype.js', 'Source/JavaScriptCore/inspector/protocol/DOM.json',
+            'Source/WebCore/css/html.css', 'Source/WebCore/dom/Node.idl', 'Source/WebCore/html/HTMLTagNames.in',
+            'Source/WebCore/Modules/modern-media-controls/controls/button.js', 'Source/WebCore/Modules/modern-media-controls/controls/button.css',
+            'Source/WebCore/Modules/mediacontrols/MediaControlsHost.idl', 'Source/WebKit/UIProcess/WebPageProxy.messages.in',
+            'Source/WebKit/Scripts/generate-message-receiver.py',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_build_configuration_is_relevant(self):
+        for file_name in [
+            'Configurations/CommonBase.xcconfig', 'Configurations/DeploymentTargets.xcconfig', 'Configurations/Scripts/foo.sh',
+            'Makefile', 'Makefile.shared',
+            'WebKit.xcworkspace/xcshareddata/xcschemes/Everything up to WebKit.xcscheme', 'WebKit.xcworkspace/contents.xcworkspacedata',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_analyzer_scripts_and_their_imports_are_relevant(self):
+        for file_name in [
+            'Tools/Scripts/build-and-analyze', 'Tools/Scripts/set-webkit-configuration', 'Tools/Scripts/generate-dirty-files',
+            'Tools/Scripts/compare-static-analysis-results', 'Tools/Scripts/generate-static-analysis-archive',
+            'Tools/Scripts/webkitpy/safer_cpp/checkers.py', 'Tools/Scripts/webkitpy/static_analysis/results.py',
+            'Tools/CISupport/Shared/download-and-install-build-tools', 'Tools/CISupport/safer-cpp-swift-version',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_webinspectorui_only_matters_for_what_is_compiled(self):
+        for file_name in [
+            'Source/WebInspectorUI/WebInspectorUI.cpp', 'Source/WebInspectorUI/WebInspectorUI.h',
+            'Source/WebInspectorUI/WebInspectorUI.xcodeproj/project.pbxproj', 'Source/WebInspectorUI/Configurations/Base.xcconfig',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+        for file_name in [
+            'Source/WebInspectorUI/UserInterface/Main.js', 'Source/WebInspectorUI/UserInterface/Views/Main.css', 'Source/WebInspectorUI/UserInterface/Main.html',
+            'Source/WebInspectorUI/UserInterface/Images/Close.svg', 'Source/WebInspectorUI/Localizations/en.lproj/localizedStrings.js',
+            'Source/WebInspectorUI/Scripts/combine-resources.pl', 'Source/WebInspectorUI/Versions/Inspector-iOS-13.0.json',
+            'Source/WebInspectorUI/Info.plist', 'Source/WebInspectorUI/CMakeLists.txt', 'Source/WebInspectorUI/PlatformGTK.cmake',
+        ]:
+            self.assertIrrelevant(f'+++ {file_name}')
+
+    def test_webdriver_is_not_built(self):
+        self.assertIrrelevant('+++ Source/WebDriver/Session.cpp', '+++ Source/WebDriver/cocoa/HTTPServerCocoa.cpp', '+++ Source/WebDriver/CMakeLists.txt')
+
+    def test_documentation_and_assets_are_irrelevant(self):
+        for file_name in [
+            'Source/WebCore/css/AGENTS.md', 'Source/WebCore/Modules/mediasource/README.md', 'Source/JavaScriptCore/docs/offlineasm-instruction-reference.md',
+            'Source/WebKit/gtk/overview.md', 'Source/WTF/wtf/dtoa/README.md', 'Source/bmalloc/libpas/Documentation.md',
+            'Source/WebCore/Modules/modern-media-controls/images/macOS/Play.svg', 'Source/WebCore/Modules/modern-media-controls/images/iOS/airplay-placard@2x.png',
+            'Source/WebCore/Modules/modern-media-controls/images/watchOS/PlayCircle.pdf', 'Source/WebCore/Resources/missingImage.png',
+            'Source/WebCore/Resources/deleteButtonPressed.tiff', 'Source/WebCore/platform/audio/resources/Composite.wav',
+            'Source/WebKit/Resources/WebKit.icns', 'Source/WebKit/Resources/ios/iOS.xcassets/Done.imageset/Done.pdf',
+            'Source/WebKitLegacy/mac/Resources/url_icon.tiff', 'Source/WebCore/Resources/Foo.PNG',
+            'Source/WebCore/Resources/foo.jpg', 'Source/WebCore/Resources/foo.gif', 'Source/WebCore/Resources/foo.ico',
+            'Source/WebCore/Resources/foo.woff2', 'Source/WebCore/Resources/foo.ttf', 'Source/WebCore/Resources/foo.otf',
+            'Source/WebCore/Resources/foo.mp4', 'Source/WebCore/Resources/foo.m4a', 'Source/WebCore/Resources/foo.webm', 'Source/WebCore/Resources/foo.ogg',
+        ]:
+            self.assertIrrelevant(f'+++ {file_name}')
+        self.assertIrrelevant('+++ Source/WebCore/css/AGENTS.md', '+++ Source/WebKit/Resources/WebKit.icns', '--- Source/WebCore/Resources/old.png')
+
+    def test_assets_do_not_hide_code_next_to_them(self):
+        self.assertRelevant('+++ Source/WebCore/css/AGENTS.md', '+++ Source/WebCore/css/CSSSelector.cpp')
+        self.assertRelevant('+++ Source/WebCore/Resources/missingImage.png', '+++ Source/WebCore/WebCore.xcodeproj/project.pbxproj')
+        self.assertRelevant('+++ Source/WebInspectorUI/UserInterface/Main.js', '+++ Source/JavaScriptCore/inspector/protocol/DOM.json')
+
+    def test_pdfjs_extras_are_only_copied(self):
+        for file_name in [
+            'Source/WebCore/Modules/pdfjs-extras/content-script.js', 'Source/WebCore/Modules/pdfjs-extras/cocoa/style.css',
+            'Source/WebCore/Modules/pdfjs-extras/PdfJSExtras.cmake',
+        ]:
+            self.assertIrrelevant(f'+++ {file_name}')
+
+    def test_bmalloc_only_matters_for_what_the_workspace_builds(self):
+        for file_name in [
+            'Source/bmalloc/libpas/src/test/MTETests.cpp', 'Source/bmalloc/libpas/libpas.xcodeproj/project.pbxproj',
+            'Source/bmalloc/mimalloc/mimalloc/src/alloc.c',
+        ]:
+            self.assertIrrelevant(f'+++ {file_name}')
+
+    def test_version_bumps_are_irrelevant(self):
+        self.assertIrrelevant('+++ Configurations/Version.xcconfig')
+        self.assertRelevant('+++ Configurations/Version.xcconfig', '+++ Configurations/CommonBase.xcconfig')
+
+    def test_removed_files_are_judged_by_their_path(self):
+        self.assertRelevant('--- Source/WebCore/dom/Node.cpp')
+        self.assertRelevant('--- Source/WebCore/SaferCPPExpectations/NoDeleteCheckerExpectations')
+        self.assertIrrelevant('--- Source/WebInspectorUI/UserInterface/Main.js', '--- Source/WebCore/css/AGENTS.md', '--- LayoutTests/fast/dom/foo.html')
+
+    def test_paths_outside_the_analyzed_projects_are_irrelevant(self):
+        for file_name in [
+            'LayoutTests/fast/dom/foo.html', 'JSTests/stress/foo.js', 'Tools/Scripts/run-webkit-tests', 'Tools/TestWebKitAPI/Tests/WebKit/Foo.mm',
+            'Source/ThirdParty/libwebrtc/Source/webrtc/foo.cc', 'Source/cmake/OptionsGTK.cmake', 'Source/CMakeLists.txt',
+            'docs/porting-webkit.md', 'Websites/webkit.org/foo.html', 'Tools/CISupport/ews-build/steps.py', 'ChangeLog',
+            # Developer CLI wrappers that the queues don't run.
+            'Tools/Scripts/analyze-safer-cpp', 'Tools/Scripts/update-safer-cpp-expectations',
+            # Other directories that happen to have the name of an analyzed project in their path.
+            'LayoutTests/imported/Source/WebCore/foo.cpp', 'Tools/Source/WebKit/foo.cpp', 'Source/WebKitX/foo.cpp',
+        ]:
+            self.assertIrrelevant(f'+++ {file_name}')
 
 
 class TestBindingsTestsRelevance(RelevanceTestCase):
