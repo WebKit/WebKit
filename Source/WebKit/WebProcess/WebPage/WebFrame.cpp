@@ -172,9 +172,7 @@ Ref<WebFrame> WebFrame::createSubframe(WebPage& page, WebFrame& parent, const At
     auto effectiveSandboxFlags = ownerElement.sandboxFlags();
     if (RefPtr parentLocalFrame = parent.coreLocalFrame())
         effectiveSandboxFlags.add(parentLocalFrame->effectiveSandboxFlags());
-    auto effectiveReferrerPolicy = ownerElement.referrerPolicy();
-    if (RefPtr localTopDocument = page.localTopDocument())
-        effectiveReferrerPolicy = resolveEmptyReferrerPolicy(effectiveReferrerPolicy, localTopDocument->referrerPolicy());
+    auto effectiveReferrerPolicy = resolveEmptyReferrerPolicy(ownerElement.referrerPolicy(), protect(ownerElement.document())->referrerPolicy());
 
     auto frameID = WebCore::generateFrameIdentifier();
     auto frame = create(page, frameID);
