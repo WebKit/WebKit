@@ -412,7 +412,7 @@ bool ObjcInstance::setValueOfUndefinedField(JSGlobalObject* lexicalGlobalObject,
 
         // Default implementation throws an exception.
         @try {
-            [targetObject setValue:protect((__bridge id)objcValue.objectValue) forUndefinedKey:[NSString stringWithCString:name.ascii().data() encoding:NSASCIIStringEncoding]];
+            [targetObject setValue:protect((__bridge id)objcValue.objectValue) forUndefinedKey:name.createNSString().get()];
         } @catch(NSException* localException) {
             // Do nothing.  Class did not override valueForUndefinedKey:.
         }
@@ -439,7 +439,7 @@ JSC::JSValue ObjcInstance::getValueOfUndefinedField(JSGlobalObject* lexicalGloba
         setGlobalException(nil);
         // Default implementaion throws an exception.
         @try {
-            RetainPtr<id> objcValue = [targetObject valueForUndefinedKey:[NSString stringWithCString:name.ascii().data() encoding:NSASCIIStringEncoding]];
+            RetainPtr<id> objcValue = [targetObject valueForUndefinedKey:name.createNSString().get()];
             result = convertObjcValueToValue(lexicalGlobalObject, objcValue, m_rootObject.get());
         } @catch(NSException* localException) {
             // Do nothing.  Class did not override valueForUndefinedKey:.

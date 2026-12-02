@@ -1287,6 +1287,7 @@
 				WebKit/WKWebView/mac/TypingStyleCrash.mm,
 				WebKit/WKWebView/mac/ViewportSizeForViewportUnits.mm,
 				WebKit/WKWebView/mac/WebScriptObjectDescription.mm,
+				WebKit/WKWebView/mac/WebScriptObjectNonASCIINames.mm,
 				WebKit/WKWebView/mac/WebViewCanPasteURL.mm,
 				WebKit/WKWebView/mac/WebViewCanPasteZeroPng.mm,
 				WebKit/WKWebView/mac/WebViewCloseInsideDidFinishLoadForFrame.mm,

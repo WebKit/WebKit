@@ -2445,7 +2445,7 @@ JSC_DEFINE_HOST_FUNCTION(functionOpenFile, (JSGlobalObject* globalObject, CallFr
     URL filePath = computeFilePath(vm, globalObject, callFrame);
     RETURN_IF_EXCEPTION(scope, encodedJSValue());
 
-    FILE* descriptor = fopen(filePath.fileSystemPath().ascii().data(), "r");
+    FILE* descriptor = posixFopen(FileSystem::fileSystemRepresentation(filePath.fileSystemPath()), "r"_s);
     if (!descriptor)
         return throwVMException(globalObject, scope, createURIError(globalObject, makeString("Could not open file at "_s, filePath.string(), " fopen had error: "_s, safeStrerror(errno))));
 

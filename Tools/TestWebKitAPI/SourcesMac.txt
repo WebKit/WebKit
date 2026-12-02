@@ -104,6 +104,7 @@ Tests/WebKit/WKWebView/mac/SubresourceErrorCrash.mm @nonARC
 Tests/WebKit/WKWebView/mac/TypingStyleCrash.mm @nonARC
 Tests/WebKit/WKWebView/mac/ViewportSizeForViewportUnits.mm @nonARC @no-unify
 Tests/WebKit/WKWebView/mac/WebScriptObjectDescription.mm @nonARC @no-unify
+Tests/WebKit/WKWebView/mac/WebScriptObjectNonASCIINames.mm @nonARC
 Tests/WebKit/WKWebView/mac/WebViewCanPasteURL.mm @nonARC
 Tests/WebKit/WKWebView/mac/WebViewCanPasteZeroPng.mm @nonARC
 Tests/WebKit/WKWebView/mac/WebViewCloseInsideDidFinishLoadForFrame.mm @nonARC @no-unify

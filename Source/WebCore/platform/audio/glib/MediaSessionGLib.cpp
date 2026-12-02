@@ -144,7 +144,7 @@ static GVariant* handleGetProperty(GDBusConnection*, const char* /* sender */, c
     case MprisProperty::GetPosition:
         return session.getPositionAsGVariant();
     case MprisProperty::Identity:
-        return g_variant_new_string(getApplicationName().ascii().data());
+        return gVariantNewString(makeUTF8CString(getApplicationName()));
     case MprisProperty::DesktopEntry:
         return g_variant_new_string("");
     case MprisProperty::CanSeek:

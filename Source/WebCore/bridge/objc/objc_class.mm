@@ -83,7 +83,7 @@ ObjcClass* ObjcClass::classForIsA(ClassStructPtr isa)
     @result Fills 'buffer' with the ObjectiveC method name that corresponds to 'JSName'.
 */
 typedef Vector<char, 256> JSNameConversionBuffer;
-static inline void convertJSMethodNameToObjc(const ASCIICString& jsName, JSNameConversionBuffer& buffer)
+static inline void convertJSMethodNameToObjc(const UTF8CString& jsName, JSNameConversionBuffer& buffer)
 {
     auto characters = jsName.spanIncludingNullTerminator();
     buffer.reserveInitialCapacity(characters.size());
@@ -107,10 +107,10 @@ Method* ObjcClass::methodNamed(PropertyName propertyName, Instance*) const
     if (Method* method = m_methodCache.get(name.impl()))
         return method;
 
-    auto jsName = name.ascii();
+    auto jsName = makeUTF8CString(name);
     JSNameConversionBuffer buffer;
     convertJSMethodNameToObjc(jsName, buffer);
-    RetainPtr<NSString> methodName = adoptNS([[NSString alloc] initWithCString:borrow(buffer)->span().data() encoding:NSASCIIStringEncoding]);
+    RetainPtr<NSString> methodName = adoptNS([[NSString alloc] initWithCString:borrow(buffer)->span().data() encoding:NSUTF8StringEncoding]);
 
     Method* methodPtr = 0;
     RetainPtr thisClass = _isa;
@@ -158,8 +158,8 @@ Field* ObjcClass::fieldNamed(PropertyName propertyName, Instance* instance) cons
 
     RetainPtr thisClass = _isa;
 
-    auto jsName = name.ascii();
-    RetainPtr<NSString> fieldName = adoptNS([[NSString alloc] initWithCString:jsName.data() encoding:NSASCIIStringEncoding]);
+    auto jsName = makeUTF8CString(name);
+    RetainPtr fieldName = name.createNSString();
     RetainPtr<id> targetObject = (downcast<ObjcInstance>(instance))->getObject();
 #if PLATFORM(IOS_FAMILY)
     IGNORE_WARNINGS_BEGIN("undeclared-selector")
@@ -213,7 +213,7 @@ Field* ObjcClass::fieldNamed(PropertyName propertyName, Instance* instance) cons
                 if ([thisClass.get() respondsToSelector:@selector(webScriptNameForKey:)])
                     mappedName = [thisClass.get() webScriptNameForKey:objcIvarName];
 
-                if ((mappedName && [mappedName isEqual:fieldName.get()]) || equalSpans(unsafeSpan(objcIvarName), jsName.span())) {
+                if ((mappedName && [mappedName isEqual:fieldName.get()]) || equalSpans(unsafeSpan(objcIvarName), byteCast<char>(jsName.span()))) {
                     auto newField = makeUnique<ObjcField>(objcIVar);
                     field = newField.get();
                     m_fieldCache.add(name.impl(), WTF::move(newField));
