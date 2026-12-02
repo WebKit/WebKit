@@ -528,6 +528,9 @@ static void* lib##Library(bool = false) \
 #define SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(functionNamespace, framework, className) \
     SOFT_LINK_CLASS_FOR_SOURCE_WITH_EXPORT_AND_IS_OPTIONAL(functionNamespace, framework, className, , SOFT_LINK_IS_OPTIONAL)
 
+#define SOFT_LINK_CLASS_FOR_SOURCE_WITH_IS_OPTIONAL(functionNamespace, framework, className, isOptional) \
+    SOFT_LINK_CLASS_FOR_SOURCE_WITH_EXPORT_AND_IS_OPTIONAL(functionNamespace, framework, className, , isOptional)
+
 #define SOFT_LINK_CLASS_ALLOC_FUNCTION(className, availability) \
     NS_RETURNS_RETAINED className *alloc##className##Instance() availability; \
     NS_RETURNS_RETAINED className *alloc##className##Instance() availability \
