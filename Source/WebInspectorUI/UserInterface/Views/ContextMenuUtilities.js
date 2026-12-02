@@ -307,7 +307,7 @@ WI.appendContextMenuItemsForDOMNode = function(contextMenu, domNode, options = {
 
     if (!options.usingLocalDOMNode) {
         if (domNode.isCustomElement()) {
-            contextMenu.appendItem(WI.UIString("Jump to Definition"), () => {
+            contextMenu.appendItem(WI.UIString("Jump to Definition"), async () => {
                 function didGetFunctionDetails(target, error, response) {
                     if (error)
                         return;
@@ -324,16 +324,16 @@ WI.appendContextMenuItemsForDOMNode = function(contextMenu, domNode, options = {
                     });
                 }
 
-                WI.RemoteObject.resolveNode(domNode).then((remoteObject) => {
+                using remoteObject = await WI.RemoteObject.resolveNode(domNode);
+                let constructorProperty = await new Promise((resolve) => {
                     remoteObject.getProperty("constructor", (error, result, wasThrown) => {
-                        if (error)
-                            return;
-                        if (result.type === "function")
-                            remoteObject.target.DebuggerAgent.getFunctionDetails(result.objectId, didGetFunctionDetails.bind(null, remoteObject.target));
-                        result.release();
+                        resolve({error, result, wasThrown});
                     });
-                    remoteObject.release();
                 });
+                using result = constructorProperty.result;
+                let target = remoteObject.target;
+                if (!constructorProperty.error && !constructorProperty.wasThrown && result?.type === "function")
+                    target.DebuggerAgent.getFunctionDetails(result.objectId, didGetFunctionDetails.bind(null, target));
             });
 
             contextMenu.appendSeparator();
