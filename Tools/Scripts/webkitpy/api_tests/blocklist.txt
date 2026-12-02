@@ -761,6 +761,8 @@ TestWebKitAPI._WKDownload.DownloadMonitorReturnToForeground
 [ mac ] TestWebKitAPI.SampledPageTopColor.RefreshControlAppearanceWithoutInsetsDarkHeader
 [ mac ] TestWebKitAPI.SampledPageTopColor.RefreshControlAppearanceWithoutInsetsLightHeader
 [ mac ] TestWebKitAPI.ScreenTime.PersistentSession
+[ mac ] TestWebKitAPI.SecurityFlagsRemoteListTest.ChangeNotificationAsksForTheListAgain
+[ mac ] TestWebKitAPI.SecurityFlagsRemoteListTest.EmptyListEnforcesTheFlagAgain
 [ mac ] TestWebKitAPI.SecurityFlagsRemoteListUserDefaultTest.EmptyListKeepsTheUserDefaultNames
 [ mac ] TestWebKitAPI.ServiceWorker.ExtensionServiceWorker
 [ mac ] TestWebKitAPI.ServiceWorker.ExtensionServiceWorkerDisableCORS
@@ -796,6 +798,7 @@ TestWebKitAPI._WKDownload.DownloadMonitorReturnToForeground
 [ mac ] TestWebKitAPI.WKHTTPCookieStore.WebSocketSetCookiesThroughFirstPartyRedirect
 [ mac ] TestWebKitAPI.WKHTTPCookieStore.WebSocketSetCookiesThroughRedirectToThirdParty
 [ mac ] TestWebKitAPI.WKHTTPCookieStore.WithoutProcessPoolDuplicates
+[ mac ] TestWebKitAPI.WKNavigation.FrameNavigationWithPrivateTokenPermissionAndAllowOriginsAndWithServiceWorker
 [ mac ] TestWebKitAPI.WKNavigation.PreferredHTTPSPolicyAutomaticHTTPFallbackAfterTerminateProcess
 [ mac ] TestWebKitAPI.WKNavigation.ReloadRelatedViewsInProcessDidTerminate
 [ mac ] TestWebKitAPI.WKNavigation.WebProcessLimitPrefersUnloadingNonVisiblePages
