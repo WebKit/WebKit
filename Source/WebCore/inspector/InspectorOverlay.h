@@ -29,10 +29,12 @@
 
 #pragma once
 
+#include <WebCore/BoxExtents.h>
 #include <WebCore/Color.h>
 #include <WebCore/FloatLine.h>
 #include <WebCore/FloatQuad.h>
 #include <WebCore/FloatRect.h>
+#include <WebCore/FloatSize.h>
 #include <WebCore/InspectorBackendClient.h>
 #include <WebCore/InspectorOverlayLabel.h>
 #include <WebCore/Path.h>
@@ -119,6 +121,17 @@ struct InspectorOverlayHighlight {
         Vector<InspectorOverlayLabel> labels;
     };
 
+    struct RulerData {
+        WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(RulerData);
+
+        static constexpr bool isValidPageZoomFactor(float zoom) { return zoom >= 0.01f && zoom <= 100; }
+
+        FloatRect bounds;
+        Vector<FloatRect> boundsForGuides;
+        float pageZoomFactor { 1 };
+        String fontFamily;
+    };
+
     void setDataFromConfig(const Config& config)
     {
         contentColor = config.content;
@@ -140,6 +153,7 @@ struct InspectorOverlayHighlight {
     Vector<FloatQuad> quads;
     Vector<GridHighlightOverlay> gridHighlightOverlays;
     Vector<FlexHighlightOverlay> flexHighlightOverlays;
+    std::optional<RulerData> rulerData;
 
     using Bounds = FloatRect;
 };
@@ -254,6 +268,17 @@ public:
     WEBCORE_EXPORT static void drawGridOverlay(GraphicsContext&, const InspectorOverlayHighlight::GridHighlightOverlay&);
     WEBCORE_EXPORT static void drawFlexOverlay(GraphicsContext&, const InspectorOverlayHighlight::FlexHighlightOverlay&);
 
+    struct RulerViewport {
+        FloatSize size;
+        FloatSize visualViewportSize;
+        FloatBoxExtent obscuredContentInsets;
+        FloatPoint scrollOffset;
+        float pageScaleFactor { 1 };
+    };
+
+    WEBCORE_EXPORT static void drawBounds(GraphicsContext&, std::span<const FloatRect>, const RulerViewport&);
+    WEBCORE_EXPORT static void drawRulers(GraphicsContext&, const Highlight::RulerData&, const RulerViewport&, const Path& titlePath);
+
 private:
     using TimeRectPair = std::pair<MonotonicTime, FloatRect>;
 
@@ -267,6 +292,9 @@ private:
     void drawPaintRects(GraphicsContext&, const Deque<TimeRectPair>&);
     void drawBounds(GraphicsContext&, const Highlight::Bounds&);
     void drawRulers(GraphicsContext&, const RulerExclusion&);
+
+    std::optional<Highlight::RulerData> buildRulerData(const Highlight::Bounds&) const;
+    std::optional<RulerViewport> rulerViewport() const;
 
     Path drawElementTitle(GraphicsContext&, Node&, const Highlight::Bounds&);
     

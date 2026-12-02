@@ -35,8 +35,10 @@ class FloatRect;
 @interface WKInspectorHighlightView : UIView {
     RetainPtr<NSMutableArray<CAShapeLayer *>> _layers;
     std::optional<WebCore::InspectorOverlay::Highlight> _highlight;
+    float _zoomScale;
 }
-- (void)update:(const WebCore::InspectorOverlay::Highlight&)highlight scale:(double)scale frame:(const WebCore::FloatRect&)frame;
+- (void)update:(const WebCore::InspectorOverlay::Highlight&)highlight deviceScale:(double)deviceScale zoomScale:(float)zoomScale frame:(const WebCore::FloatRect&)frame;
+- (void)updateDeviceScale:(double)deviceScale zoomScale:(float)zoomScale frame:(const WebCore::FloatRect&)frame;
 @end
 
 #endif

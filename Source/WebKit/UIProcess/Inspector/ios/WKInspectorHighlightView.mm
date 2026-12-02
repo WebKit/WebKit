@@ -28,10 +28,12 @@
 
 #if PLATFORM(IOS_FAMILY)
 
+#import <QuartzCore/CATransaction.h>
 #import <WebCore/FloatQuad.h>
 #import <WebCore/FloatRect.h>
 #import <WebCore/GeometryUtilities.h>
 #import <WebCore/GraphicsContextCG.h>
+#import <WebCore/GraphicsContextStateSaver.h>
 #import <wtf/Borrow.h>
 #import <wtf/cocoa/VectorCocoa.h>
 
@@ -284,23 +286,66 @@ static void layerPath(CAShapeLayer *layer, const WebCore::FloatQuad& outerQuad)
 
     for (auto flexHighlightOverlay : _highlight->flexHighlightOverlays)
         WebCore::InspectorOverlay::drawFlexOverlay(context, flexHighlightOverlay);
+
+    if (auto rulerData = _highlight->rulerData; rulerData && _zoomScale > 0 && std::isfinite(_zoomScale)) {
+        WebCore::FloatRect viewportRect { self.frame };
+        auto viewportSize = viewportRect.size();
+        viewportSize.scale(_zoomScale);
+        WebCore::InspectorOverlay::RulerViewport viewport { viewportSize, viewportRect.size(), { }, viewportRect.location(), _zoomScale };
+
+        auto toViewportCoordinates = [&](WebCore::FloatRect& bounds) {
+            bounds.move(-viewportRect.x(), -viewportRect.y());
+            bounds.scale(_zoomScale);
+        };
+        toViewportCoordinates(rulerData->bounds);
+        auto boundsForGuides = borrow(rulerData->boundsForGuides);
+        for (auto& bounds : boundsForGuides)
+            toViewportCoordinates(bounds);
+
+        // The scroll view scales the content view. Draw rulers in view units so the
+        // bands, labels, and guide strokes remain the same size as the page zooms.
+        WebCore::GraphicsContextStateSaver stateSaver(context);
+        context.translate(viewportRect.x(), viewportRect.y());
+        context.scale(1 / _zoomScale);
+        WebCore::InspectorOverlay::drawBounds(context, boundsForGuides->span(), viewport);
+        WebCore::InspectorOverlay::drawRulers(context, *rulerData, viewport, WebCore::Path { });
+    }
 }
 
-- (void)update:(const WebCore::InspectorOverlay::Highlight&)highlight scale:(double)scale frame:(const WebCore::FloatRect&)frame
+- (void)updateDeviceScale:(double)deviceScale zoomScale:(float)zoomScale frame:(const WebCore::FloatRect&)frame
+{
+    auto contentScale = deviceScale * zoomScale;
+    if (_zoomScale == zoomScale && self.contentScaleFactor == contentScale && CGRectEqualToRect(self.frame, frame))
+        return;
+
+    _zoomScale = zoomScale;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    self.contentScaleFactor = contentScale;
+    self.frame = frame;
+
+    CGPoint layerPosition = CGPointMake(-self.frame.origin.x, -self.frame.origin.y);
+    for (RetainPtr layer : makeVector<RetainPtr<CAShapeLayer>>(_layers.get()))
+        layer.get().position = layerPosition;
+    [CATransaction commit];
+
+    if (_highlight && (_highlight->rulerData || !_highlight->gridHighlightOverlays.isEmpty() || !_highlight->flexHighlightOverlays.isEmpty()))
+        [self setNeedsDisplay];
+}
+
+- (void)update:(const WebCore::InspectorOverlay::Highlight&)highlight deviceScale:(double)deviceScale zoomScale:(float)zoomScale frame:(const WebCore::FloatRect&)frame
 {
     [self _removeAllLayers];
 
     _highlight = highlight;
 
-    self.contentScaleFactor = scale;
-    self.frame = frame;
+    [self updateDeviceScale:deviceScale zoomScale:zoomScale frame:frame];
 
     if (highlight.type == WebCore::InspectorOverlay::Highlight::Type::Node || highlight.type == WebCore::InspectorOverlay::Highlight::Type::NodeList)
         [self _layoutForNodeListHighlight:highlight];
     else if (highlight.type == WebCore::InspectorOverlay::Highlight::Type::Rects)
         [self _layoutForRectsHighlight:highlight];
 
-    
     [self setNeedsDisplay];
 }
 

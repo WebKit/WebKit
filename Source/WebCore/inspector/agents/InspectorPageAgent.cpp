@@ -162,9 +162,7 @@ void InspectorPageAgent::disableInternal(DisableReason reason)
     Ref { m_instrumentingAgents.get() }->setEnabledPageAgent(nullptr);
 
     std::ignore = setShowPaintRects(false);
-#if !PLATFORM(IOS_FAMILY)
     std::ignore = setShowRulers(false);
-#endif
     std::ignore = overrideUserAgent(nullString());
     // Under Site Isolation a frontend teardown can be this process going away in a process swap while
     // the override is still live in the page's other processes, so clear it here only. An explicit
@@ -717,14 +715,12 @@ void InspectorPageAgent::searchInResources(const String& text, std::optional<boo
     callback->sendSuccess(WTF::move(result));
 }
 
-#if !PLATFORM(IOS_FAMILY)
 Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::setShowRulers(bool showRulers)
 {
     protect(overlay())->setShowRulers(showRulers);
 
     return { };
 }
-#endif
 
 Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::setShowPaintRects(bool show)
 {

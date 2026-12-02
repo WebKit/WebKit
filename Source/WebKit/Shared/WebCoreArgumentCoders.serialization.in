@@ -5624,6 +5624,13 @@ class WebCore::InspectorOverlayLabel {
     Vector<WebCore::InspectorOverlayLabel> labels;
 };
 
+[Nested] struct WebCore::InspectorOverlayHighlight::RulerData {
+    WebCore::FloatRect bounds;
+    Vector<WebCore::FloatRect> boundsForGuides;
+    [Validator='WebCore::InspectorOverlayHighlight::RulerData::isValidPageZoomFactor(*pageZoomFactor)'] float pageZoomFactor;
+    String fontFamily;
+};
+
 [Nested] enum class WebCore::InspectorOverlayHighlight::Type : uint8_t {
     None,
     Node,
@@ -5643,6 +5650,7 @@ header: <WebCore/InspectorOverlay.h>
     Vector<WebCore::FloatQuad> quads;
     Vector<WebCore::InspectorOverlayHighlight::GridHighlightOverlay> gridHighlightOverlays;
     Vector<WebCore::InspectorOverlayHighlight::FlexHighlightOverlay> flexHighlightOverlays;
+    std::optional<WebCore::InspectorOverlayHighlight::RulerData> rulerData;
 };
 
 #endif

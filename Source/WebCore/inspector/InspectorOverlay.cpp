@@ -549,7 +549,8 @@ void InspectorOverlay::paint(GraphicsContext& context)
 
 void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, InspectorOverlay::CoordinateSystem coordinateSystem)
 {
-    if (!m_highlightNode && !m_highlightQuad && !m_highlightNodeList && !m_activeGridOverlays.size() && !m_activeFlexOverlays.size())
+    bool showRulers = shouldDrawRulers();
+    if (!m_highlightNode && !m_highlightQuad && !m_highlightNodeList && !m_activeGridOverlays.size() && !m_activeFlexOverlays.size() && !showRulers)
         return;
 
     RefPtr highlightNodeList = m_highlightNodeList;
@@ -616,6 +617,31 @@ void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, Insp
 
         if (auto flexHighlightOverlay = buildFlexOverlay(flexOverlay))
             highlight.flexHighlightOverlays.append(*flexHighlightOverlay);
+    }
+
+    if (showRulers) {
+        Highlight::Bounds bounds;
+        Vector<Highlight::Bounds> boundsForGuides;
+
+        if (highlight.type == Highlight::Type::NodeList) {
+            ASSERT(!(highlight.quads.size() % 4));
+            for (size_t i = 0; i < highlight.quads.size(); i += 4) {
+                Highlight::Bounds boundsForNode;
+                for (size_t j = i; j < i + 4; ++j)
+                    boundsForNode.unite(highlight.quads[j].boundingBox());
+                bounds.unite(boundsForNode);
+                boundsForGuides.append(boundsForNode);
+            }
+        } else if (!highlight.quads.isEmpty()) {
+            for (auto& quad : highlight.quads)
+                bounds.unite(quad.boundingBox());
+            boundsForGuides.append(bounds);
+        }
+
+        if (auto rulerData = buildRulerData(bounds)) {
+            rulerData->boundsForGuides = WTF::move(boundsForGuides);
+            highlight.rulerData = WTF::move(rulerData);
+        }
     }
 }
 
@@ -936,49 +962,89 @@ void InspectorOverlay::drawPaintRects(GraphicsContext& context, const Deque<Time
         context.fillRect(pair.second);
 }
 
+std::optional<InspectorOverlay::Highlight::RulerData> InspectorOverlay::buildRulerData(const InspectorOverlay::Highlight::Bounds& bounds) const
+{
+    if (!shouldDrawRulers())
+        return std::nullopt;
+
+    RefPtr page = this->page();
+    RefPtr geometryFrame = frameForGeometry();
+    if (!page || !geometryFrame)
+        return std::nullopt;
+
+    auto pageZoomFactor = geometryFrame->pageZoomFactor();
+    if (!Highlight::RulerData::isValidPageZoomFactor(pageZoomFactor))
+        return std::nullopt;
+
+    return Highlight::RulerData { bounds, { }, pageZoomFactor, page->settings().sansSerifFontFamily() };
+}
+
+std::optional<InspectorOverlay::RulerViewport> InspectorOverlay::rulerViewport() const
+{
+    ASSERT(!isFrameScoped());
+    RefPtr page = this->page();
+    RefPtr geometryFrame = frameForGeometry();
+    RefPtr pageView = geometryFrame ? geometryFrame->view() : nullptr;
+    if (!page || !pageView)
+        return std::nullopt;
+
+    return RulerViewport {
+        pageView->sizeForVisibleContent(),
+        pageView->visualViewportRect().size(),
+        pageView->obscuredContentInsets(ScrollView::InsetType::WebCoreOrPlatformInset),
+        pageView->delegatesScrollingToNativeView() ? FloatPoint { } : FloatPoint { pageView->visibleContentRect().location() },
+        page->pageScaleFactor(),
+    };
+}
+
 void InspectorOverlay::drawBounds(GraphicsContext& context, const InspectorOverlay::Highlight::Bounds& bounds)
 {
-    RefPtr geometryFrame = frameForGeometry();
-    RefPtr pageView = geometryFrame ? geometryFrame->virtualView() : nullptr;
-    if (!pageView)
-        return;
+    if (auto viewport = rulerViewport())
+        drawBounds(context, std::span { &bounds, 1 }, *viewport);
+}
 
-    FloatSize viewportSize = pageView->sizeForVisibleContent();
-    auto obscuredContentInsets = pageView->obscuredContentInsets(ScrollView::InsetType::WebCoreOrPlatformInset);
-
+void InspectorOverlay::drawBounds(GraphicsContext& context, std::span<const FloatRect> boundsForGuides, const RulerViewport& viewport)
+{
+    auto& viewportSize = viewport.size;
+    auto& obscuredContentInsets = viewport.obscuredContentInsets;
     Path path;
 
-    if (bounds.y() > obscuredContentInsets.top()) {
-        path.moveTo({ bounds.x(), bounds.y() });
-        path.addLineTo({ bounds.x(), obscuredContentInsets.top() });
+    for (auto& bounds : boundsForGuides) {
+        if (bounds.y() > obscuredContentInsets.top()) {
+            path.moveTo({ bounds.x(), bounds.y() });
+            path.addLineTo({ bounds.x(), obscuredContentInsets.top() });
 
-        path.moveTo({ bounds.maxX(), bounds.y() });
-        path.addLineTo({ bounds.maxX(), obscuredContentInsets.top() });
+            path.moveTo({ bounds.maxX(), bounds.y() });
+            path.addLineTo({ bounds.maxX(), obscuredContentInsets.top() });
+        }
+
+        if (bounds.maxY() < viewportSize.height()) {
+            path.moveTo({ bounds.x(), viewportSize.height() });
+            path.addLineTo({ bounds.x(), bounds.maxY() });
+
+            path.moveTo({ bounds.maxX(), viewportSize.height() });
+            path.addLineTo({ bounds.maxX(), bounds.maxY() });
+        }
+
+        if (bounds.x() > obscuredContentInsets.left()) {
+            path.moveTo({ bounds.x(), bounds.y() });
+            path.addLineTo({ obscuredContentInsets.left(), bounds.y() });
+
+            path.moveTo({ bounds.x(), bounds.maxY() });
+            path.addLineTo({ obscuredContentInsets.left(), bounds.maxY() });
+        }
+
+        if (bounds.maxX() < viewportSize.width()) {
+            path.moveTo({ bounds.maxX(), bounds.y() });
+            path.addLineTo({ viewportSize.width(), bounds.y() });
+
+            path.moveTo({ bounds.maxX(), bounds.maxY() });
+            path.addLineTo({ viewportSize.width(), bounds.maxY() });
+        }
     }
 
-    if (bounds.maxY() < viewportSize.height()) {
-        path.moveTo({ bounds.x(), viewportSize.height() });
-        path.addLineTo({ bounds.x(), bounds.maxY() });
-
-        path.moveTo({ bounds.maxX(), viewportSize.height() });
-        path.addLineTo({ bounds.maxX(), bounds.maxY() });
-    }
-
-    if (bounds.x() > obscuredContentInsets.left()) {
-        path.moveTo({ bounds.x(), bounds.y() });
-        path.addLineTo({ obscuredContentInsets.left(), bounds.y() });
-
-        path.moveTo({ bounds.x(), bounds.maxY() });
-        path.addLineTo({ obscuredContentInsets.left(), bounds.maxY() });
-    }
-
-    if (bounds.maxX() < viewportSize.width()) {
-        path.moveTo({ bounds.maxX(), bounds.y() });
-        path.addLineTo({ viewportSize.width(), bounds.y() });
-
-        path.moveTo({ bounds.maxX(), bounds.maxY() });
-        path.addLineTo({ viewportSize.width(), bounds.maxY() });
-    }
+    if (path.isEmpty())
+        return;
 
     GraphicsContextStateSaver stateSaver(context);
 
@@ -992,34 +1058,28 @@ void InspectorOverlay::drawBounds(GraphicsContext& context, const InspectorOverl
 
 void InspectorOverlay::drawRulers(GraphicsContext& context, const InspectorOverlay::RulerExclusion& rulerExclusion)
 {
+    auto rulerData = buildRulerData(rulerExclusion.bounds);
+    auto viewport = rulerViewport();
+    if (!rulerData || !viewport)
+        return;
+
+    drawRulers(context, *rulerData, *viewport, rulerExclusion.titlePath);
+}
+
+void InspectorOverlay::drawRulers(GraphicsContext& context, const Highlight::RulerData& rulerData, const RulerViewport& viewport, const Path& titlePath)
+{
     constexpr auto rulerBackgroundColor = Color::white.colorWithAlphaByte(153);
     constexpr auto lightRulerColor = Color::black.colorWithAlphaByte(51);
     constexpr auto darkRulerColor = Color::black.colorWithAlphaByte(128);
 
-    // Rulers are page-wide. Every caller gates on shouldDrawRulers(), which is false when frame scoped.
-    ASSERT(!isFrameScoped());
-
-    IntPoint scrollOffset;
-    RefPtr page = this->page();
-    RefPtr localMainFrame = page ? page->localMainFrame() : nullptr;
-    if (!localMainFrame)
+    float pageFactor = rulerData.pageZoomFactor * viewport.pageScaleFactor;
+    if (!Highlight::RulerData::isValidPageZoomFactor(rulerData.pageZoomFactor) || !(pageFactor > 0) || !std::isfinite(pageFactor))
         return;
 
-    RefPtr pageView = localMainFrame->view();
-    if (!pageView)
-        return;
-
-    if (!pageView->delegatesScrollingToNativeView())
-        scrollOffset = pageView->visibleContentRect().location();
-
-    FloatSize viewportSize = pageView->sizeForVisibleContent();
-    auto obscuredContentInsets = pageView->obscuredContentInsets(ScrollView::InsetType::WebCoreOrPlatformInset);
-    float pageScaleFactor = page->pageScaleFactor();
-    float pageZoomFactor = localMainFrame->pageZoomFactor();
-
-    float pageFactor = pageZoomFactor * pageScaleFactor;
-    float scrollX = scrollOffset.x() * pageScaleFactor;
-    float scrollY = scrollOffset.y() * pageScaleFactor;
+    auto& bounds = rulerData.bounds;
+    auto& obscuredContentInsets = viewport.obscuredContentInsets;
+    float scrollX = viewport.scrollOffset.x() * viewport.pageScaleFactor;
+    float scrollY = viewport.scrollOffset.y() * viewport.pageScaleFactor;
 
     const auto zoom = [&] (float value) -> float {
         return value * pageFactor;
@@ -1033,12 +1093,18 @@ void InspectorOverlay::drawRulers(GraphicsContext& context, const InspectorOverl
         return value - std::fmod(value, step);
     };
 
-    float width = viewportSize.width() / pageFactor;
-    float height = viewportSize.height() / pageFactor;
+    float width = viewport.size.width() / pageFactor;
+    float height = viewport.size.height() / pageFactor;
     float minX = unzoom(scrollX);
     float minY = unzoom(scrollY);
     float maxX = minX + width;
     float maxY = minY + height;
+    // Bound the work and keep each tick representable at large scroll offsets.
+    constexpr float maxRulerExtent = 100'000;
+    constexpr float maxTickCoordinate = 1 << 24;
+    if (!(width > 0 && width <= maxRulerExtent && height > 0 && height <= maxRulerExtent)
+        || !(minX >= -maxTickCoordinate && minY >= -maxTickCoordinate && maxX <= maxTickCoordinate && maxY <= maxTickCoordinate))
+        return;
 
     bool drawTopEdge = true;
     bool drawLeftEdge = true;
@@ -1047,11 +1113,11 @@ void InspectorOverlay::drawRulers(GraphicsContext& context, const InspectorOverl
     {
         FloatRect topEdge(obscuredContentInsets.left(), obscuredContentInsets.top(), zoom(width) - obscuredContentInsets.left(), rulerSize);
         FloatRect bottomEdge(obscuredContentInsets.left(), zoom(height) - rulerSize, zoom(width) - obscuredContentInsets.left(), rulerSize);
-        drawTopEdge = !rulerExclusion.bounds.intersects(topEdge) || rulerExclusion.bounds.intersects(bottomEdge);
+        drawTopEdge = !bounds.intersects(topEdge) || bounds.intersects(bottomEdge);
 
         FloatRect rightEdge(zoom(width) - rulerSize, obscuredContentInsets.top(), rulerSize, zoom(height) - obscuredContentInsets.top());
         FloatRect leftEdge(obscuredContentInsets.left(), obscuredContentInsets.top(), rulerSize, zoom(height) - obscuredContentInsets.top());
-        drawLeftEdge = !rulerExclusion.bounds.intersects(leftEdge) || rulerExclusion.bounds.intersects(rightEdge);
+        drawLeftEdge = !bounds.intersects(leftEdge) || bounds.intersects(rightEdge);
     }
 
     float cornerX = drawLeftEdge ? obscuredContentInsets.left() : zoom(width) - rulerSize;
@@ -1079,7 +1145,7 @@ void InspectorOverlay::drawRulers(GraphicsContext& context, const InspectorOverl
     // Draw lines.
     {
         FontCascadeDescription fontDescription;
-        fontDescription.setOneFamily(AtomString { page->settings().sansSerifFontFamily() });
+        fontDescription.setOneFamily(AtomString { rulerData.fontFamily });
         fontDescription.setUsedSize(10);
 
         FontCascade font(WTF::move(fontDescription));
@@ -1169,14 +1235,13 @@ void InspectorOverlay::drawRulers(GraphicsContext& context, const InspectorOverl
     // Draw viewport size.
     {
         FontCascadeDescription fontDescription;
-        fontDescription.setOneFamily(AtomString { page->settings().sansSerifFontFamily() });
+        fontDescription.setOneFamily(AtomString { rulerData.fontFamily });
         fontDescription.setUsedSize(12);
 
         FontCascade font(WTF::move(fontDescription));
         font.update(nullptr);
 
-        auto viewportRect = pageView->visualViewportRect();
-        TextRun viewportTextRun(makeString(viewportRect.width() / pageZoomFactor, "px"_s, ' ', multiplicationSign, ' ', viewportRect.height() / pageZoomFactor, "px"_s));
+        TextRun viewportTextRun(makeString(viewport.visualViewportSize.width() / rulerData.pageZoomFactor, "px"_s, ' ', multiplicationSign, ' ', viewport.visualViewportSize.height() / rulerData.pageZoomFactor, "px"_s));
 
         const float margin = 4;
         const float padding = 2;
@@ -1197,19 +1262,19 @@ void InspectorOverlay::drawRulers(GraphicsContext& context, const InspectorOverl
         float translateY = cornerY + (drawTopEdge ? topTranslateY : bottomTranslateY);
 
         FloatPoint translate(translateX, translateY);
-        if (rulerExclusion.titlePath.contains(viewportTextRectCenter + translate)) {
+        if (titlePath.contains(viewportTextRectCenter + translate)) {
             // Try the opposite horizontal side.
             float oppositeTranslateX = drawLeftEdge ? zoom(width) + rightTranslateX : obscuredContentInsets.left() + leftTranslateX;
             translate.setX(oppositeTranslateX);
 
-            if (rulerExclusion.titlePath.contains(viewportTextRectCenter + translate)) {
+            if (titlePath.contains(viewportTextRectCenter + translate)) {
                 translate.setX(translateX);
 
                 // Try the opposite vertical side.
                 float oppositeTranslateY = drawTopEdge ? zoom(height) + bottomTranslateY : obscuredContentInsets.top() + topTranslateY;
                 translate.setY(oppositeTranslateY);
 
-                if (rulerExclusion.titlePath.contains(viewportTextRectCenter + translate)) {
+                if (titlePath.contains(viewportTextRectCenter + translate)) {
                     // Try the opposite corner.
                     translate.setX(oppositeTranslateX);
                 }
