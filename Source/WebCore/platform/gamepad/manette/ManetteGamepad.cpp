@@ -79,13 +79,13 @@ static void onAbsoluteAxisEvent(ManetteDevice* device, ManetteEvent* event, Mane
 static ManetteGamepad::StandardGamepadButton toStandardGamepadButton(uint16_t manetteButton)
 {
     switch (manetteButton) {
-    case BTN_A:
+    case BTN_SOUTH:
         return ManetteGamepad::StandardGamepadButton::A;
-    case BTN_B:
+    case BTN_EAST:
         return ManetteGamepad::StandardGamepadButton::B;
-    case BTN_X:
+    case BTN_WEST:
         return ManetteGamepad::StandardGamepadButton::X;
-    case BTN_Y:
+    case BTN_NORTH:
         return ManetteGamepad::StandardGamepadButton::Y;
     case BTN_TL:
         return ManetteGamepad::StandardGamepadButton::LeftShoulder;
