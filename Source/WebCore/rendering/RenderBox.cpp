@@ -1885,41 +1885,6 @@ bool RenderBox::hitTestBorderRadius(const HitTestLocation& hitTestLocation, cons
     return borderShape.shapeIntersectsHitTestLocation(hitTestLocation, document().deviceScaleFactor());
 }
 
-bool RenderBox::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
-{
-    ASSERT(!is<RenderBlock>(*this));
-    LayoutPoint adjustedLocation = accumulatedOffset + location();
-
-    // Check kids first.
-    for (CheckedPtr child = lastChild(); child; child = child->previousSibling()) {
-        if (!child->hasLayer() && Paint::hitTest(*child, request, result, locationInContainer, adjustedLocation, action)) {
-            updateHitTestResult(result, locationInContainer.point() - toLayoutSize(adjustedLocation));
-            return true;
-        }
-    }
-
-    // Check our bounds next. For this purpose always assume that we can only be hit in the
-    // foreground phase (which is true for replaced elements like images).
-    LayoutRect boundsRect = borderBoxRect();
-    boundsRect.moveBy(adjustedLocation);
-    if (visibleToHitTesting(request) && action == HitTestAction::Foreground && locationInContainer.intersects(boundsRect)) {
-        if (!hitTestVisualOverflow(locationInContainer, accumulatedOffset))
-            return false;
-
-        if (!hitTestClipPath(locationInContainer, accumulatedOffset))
-            return false;
-
-        if (!hitTestBorderRadius(locationInContainer, accumulatedOffset))
-            return false;
-
-        updateHitTestResult(result, locationInContainer.point() - toLayoutSize(adjustedLocation));
-        if (result.addNodeToListBasedTestResult(protect(nodeForHitTest()).get(), request, locationInContainer, boundsRect) == HitTestProgress::Stop)
-            return true;
-    }
-
-    return RenderBoxModelObject::nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
-}
-
 // --------------------- painting stuff -------------------------------
 
 ControlPart* RenderBox::ensureControlPart()

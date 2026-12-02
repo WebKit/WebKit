@@ -38,7 +38,7 @@ public:
 
     NODELETE SVGForeignObjectElement& foreignObjectElement() const;
 
-    void paint(PaintInfo&, const LayoutPoint&) override;
+    void paint(PaintInfo&, const LayoutPoint&);
 
     bool requiresLayer() const override { return false; }
     void layout() override;

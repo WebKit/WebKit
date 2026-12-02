@@ -50,6 +50,9 @@ class RenderSVGModelObject : public RenderLayerModelObject {
     WTF_MAKE_TZONE_ALLOCATED(RenderSVGModelObject);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderSVGModelObject);
 public:
+    virtual void paint(PaintInfo&, const LayoutPoint&) = 0;
+    virtual bool nodeAtPoint(const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction) = 0;
+
     virtual ~RenderSVGModelObject();
 
     bool requiresLayer() const override;

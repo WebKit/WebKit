@@ -88,6 +88,7 @@ class HitTestingTransformState;
 class Region;
 namespace Paint {
 class ClipPathScope;
+class ReplicaPainter;
 }
 class RegionContext;
 class RenderFragmentedFlow;
@@ -181,7 +182,7 @@ class RenderLayer final : public UniquelyOwned<RenderLayer> {
 #endif
 public:
     friend class WTF::RefCountedWithInlineWeakPtr<RenderLayer>;
-    friend class RenderReplica;
+    friend class Paint::ReplicaPainter;
     friend class RenderLayerFilters;
     friend class RenderLayerBacking;
     friend class RenderLayerCompositor;

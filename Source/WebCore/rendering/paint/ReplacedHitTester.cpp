@@ -27,6 +27,7 @@
 #include "config.h"
 #include "ReplacedHitTester.h"
 
+#include "BoxHitTester.h"
 #include "Document.h"
 #include "HTMLFrameOwnerElement.h"
 #include "HTMLMapElement.h"
@@ -65,7 +66,7 @@ bool ReplacedHitTester::hitTest(RenderReplaced& replaced, const HitTestRequest& 
 
 bool ReplacedHitTester::hitTestBox(RenderReplaced& replaced, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
 {
-    return replaced.RenderBox::nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
+    return BoxHitTester::hitTest(replaced, request, result, locationInContainer, accumulatedOffset, action);
 }
 
 bool ReplacedHitTester::hitTestImage(RenderImage& image, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)

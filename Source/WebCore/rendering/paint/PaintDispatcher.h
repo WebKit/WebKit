@@ -40,8 +40,7 @@ struct PaintInfo;
 namespace Paint {
 
 // Entry points for painting and hit testing a renderer. They pick the painter or hit tester by renderer type.
-// Renderers that still paint or hit test themselves (SVG, Replica and some non-block boxes) are reached
-// through their virtual functions.
+// SVG renderers still paint and hit test themselves.
 void paint(RenderElement&, PaintInfo&, const LayoutPoint& paintOffset);
 bool hitTest(RenderObject&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
 

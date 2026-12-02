@@ -811,8 +811,6 @@ public:
     virtual Node* nodeForHitTest() const;
     virtual void updateHitTestResult(HitTestResult&, const LayoutPoint&) const;
 
-    virtual bool nodeAtPoint(const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
-
     virtual Position positionForPoint(const LayoutPoint&, HitTestSource);
     virtual PositionWithAffinity positionForPoint(const LayoutPoint&, HitTestSource, const RenderFragmentContainer*);
     PositionWithAffinity createPositionWithAffinity(int offset, Affinity) const;

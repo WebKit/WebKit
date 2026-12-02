@@ -28,8 +28,12 @@
 
 #include "BlockHitTester.h"
 #include "BlockPainter.h"
+#include "BoxHitTester.h"
 #include "FormControlHitTester.h"
 #include "FrameSetPainter.h"
+#include "LegacyRenderSVGForeignObject.h"
+#include "LegacyRenderSVGModelObject.h"
+#include "LegacyRenderSVGRoot.h"
 #include "MathMLPainter.h"
 #include "PaintInfo.h"
 #include "RenderFrameSet.h"
@@ -39,6 +43,11 @@
 #include "RenderMathMLOperator.h"
 #include "RenderMathMLRoot.h"
 #include "RenderReplaced.h"
+#include "RenderReplica.h"
+#include "RenderSVGForeignObject.h"
+#include "RenderSVGModelObject.h"
+#include "RenderSVGRoot.h"
+#include "RenderSVGText.h"
 #include "RenderTable.h"
 #include "RenderTableRow.h"
 #include "RenderTableSection.h"
@@ -46,6 +55,7 @@
 #include "RenderTextControlSingleLine.h"
 #include "ReplacedHitTester.h"
 #include "ReplacedPainter.h"
+#include "ReplicaPainter.h"
 #include "TableHitTester.h"
 #include "TablePainter.h"
 
@@ -157,12 +167,11 @@ void paint(RenderElement& renderer, PaintInfo& paintInfo, const LayoutPoint& pai
         return;
 #endif
     case RenderObject::Type::Replica:
+        ReplicaPainter::paint(downcast<RenderReplica>(renderer), paintInfo, paintOffset);
+        return;
     case RenderObject::Type::SVGEllipse:
-    case RenderObject::Type::SVGForeignObject:
-    case RenderObject::Type::SVGGradientStop:
     case RenderObject::Type::SVGHiddenContainer:
     case RenderObject::Type::SVGImage:
-    case RenderObject::Type::SVGInline:
     case RenderObject::Type::SVGPath:
     case RenderObject::Type::SVGRect:
     case RenderObject::Type::SVGResourceClipper:
@@ -174,13 +183,11 @@ void paint(RenderElement& renderer, PaintInfo& paintInfo, const LayoutPoint& pai
     case RenderObject::Type::SVGResourceMasker:
     case RenderObject::Type::SVGResourcePattern:
     case RenderObject::Type::SVGResourceRadialGradient:
-    case RenderObject::Type::SVGRoot:
-    case RenderObject::Type::SVGText:
-    case RenderObject::Type::SVGTextPath:
     case RenderObject::Type::SVGTransformableContainer:
     case RenderObject::Type::SVGViewportContainer:
+        downcast<RenderSVGModelObject>(renderer).paint(paintInfo, paintOffset);
+        return;
     case RenderObject::Type::LegacySVGEllipse:
-    case RenderObject::Type::LegacySVGForeignObject:
     case RenderObject::Type::LegacySVGHiddenContainer:
     case RenderObject::Type::LegacySVGImage:
     case RenderObject::Type::LegacySVGPath:
@@ -196,7 +203,23 @@ void paint(RenderElement& renderer, PaintInfo& paintInfo, const LayoutPoint& pai
     case RenderObject::Type::LegacySVGResourceRadialGradient:
     case RenderObject::Type::LegacySVGTransformableContainer:
     case RenderObject::Type::LegacySVGViewportContainer:
-        renderer.paint(paintInfo, paintOffset);
+        downcast<LegacyRenderSVGModelObject>(renderer).paint(paintInfo, paintOffset);
+        return;
+    case RenderObject::Type::SVGRoot:
+        downcast<RenderSVGRoot>(renderer).paint(paintInfo, paintOffset);
+        return;
+    case RenderObject::Type::SVGText:
+        downcast<RenderSVGText>(renderer).paint(paintInfo, paintOffset);
+        return;
+    case RenderObject::Type::SVGForeignObject:
+        downcast<RenderSVGForeignObject>(renderer).paint(paintInfo, paintOffset);
+        return;
+    case RenderObject::Type::LegacySVGForeignObject:
+        downcast<LegacyRenderSVGForeignObject>(renderer).paint(paintInfo, paintOffset);
+        return;
+    case RenderObject::Type::SVGGradientStop:
+    case RenderObject::Type::SVGInline:
+    case RenderObject::Type::SVGTextPath:
         return;
     }
     ASSERT_NOT_REACHED();
@@ -284,14 +307,13 @@ bool hitTest(RenderObject& renderer, const HitTestRequest& request, HitTestResul
     case RenderObject::Type::MultiColumnSpannerPlaceholder:
     case RenderObject::Type::Replica:
     case RenderObject::Type::TableCol:
+        return BoxHitTester::hitTest(downcast<RenderBox>(renderer), request, result, locationInContainer, accumulatedOffset, action);
     case RenderObject::Type::Inline:
     case RenderObject::Type::LineBreak:
+        return false;
     case RenderObject::Type::SVGEllipse:
-    case RenderObject::Type::SVGForeignObject:
-    case RenderObject::Type::SVGGradientStop:
     case RenderObject::Type::SVGHiddenContainer:
     case RenderObject::Type::SVGImage:
-    case RenderObject::Type::SVGInline:
     case RenderObject::Type::SVGPath:
     case RenderObject::Type::SVGRect:
     case RenderObject::Type::SVGResourceClipper:
@@ -303,13 +325,24 @@ bool hitTest(RenderObject& renderer, const HitTestRequest& request, HitTestResul
     case RenderObject::Type::SVGResourceMasker:
     case RenderObject::Type::SVGResourcePattern:
     case RenderObject::Type::SVGResourceRadialGradient:
-    case RenderObject::Type::SVGRoot:
-    case RenderObject::Type::SVGText:
-    case RenderObject::Type::SVGTextPath:
     case RenderObject::Type::SVGTransformableContainer:
     case RenderObject::Type::SVGViewportContainer:
-    case RenderObject::Type::LegacySVGEllipse:
+        return downcast<RenderSVGModelObject>(renderer).nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
+    case RenderObject::Type::SVGRoot:
+        return downcast<RenderSVGRoot>(renderer).nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
+    case RenderObject::Type::SVGText:
+        return downcast<RenderSVGText>(renderer).nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
+    case RenderObject::Type::LegacySVGRoot:
+        return downcast<LegacyRenderSVGRoot>(renderer).nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
+    case RenderObject::Type::SVGForeignObject:
     case RenderObject::Type::LegacySVGForeignObject:
+        return BlockHitTester::hitTest(downcast<RenderBlock>(renderer), request, result, locationInContainer, accumulatedOffset, action);
+    case RenderObject::Type::SVGGradientStop:
+    case RenderObject::Type::SVGInline:
+    case RenderObject::Type::SVGTextPath:
+        return false;
+    // Legacy SVG hit tests its content through nodeAtFloatPoint().
+    case RenderObject::Type::LegacySVGEllipse:
     case RenderObject::Type::LegacySVGHiddenContainer:
     case RenderObject::Type::LegacySVGImage:
     case RenderObject::Type::LegacySVGPath:
@@ -323,10 +356,10 @@ bool hitTest(RenderObject& renderer, const HitTestRequest& request, HitTestResul
     case RenderObject::Type::LegacySVGResourceMasker:
     case RenderObject::Type::LegacySVGResourcePattern:
     case RenderObject::Type::LegacySVGResourceRadialGradient:
-    case RenderObject::Type::LegacySVGRoot:
     case RenderObject::Type::LegacySVGTransformableContainer:
     case RenderObject::Type::LegacySVGViewportContainer:
-        return renderer.nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
+        ASSERT_NOT_REACHED();
+        return false;
     }
     ASSERT_NOT_REACHED();
     return false;

@@ -59,14 +59,9 @@ class Image;
 struct Content;
 }
 
-namespace Paint {
-void paint(RenderElement&, PaintInfo&, const LayoutPoint&);
-}
-
 class RenderElement : public RenderObject, private Layout::ElementBox {
     WTF_MAKE_TZONE_ALLOCATED(RenderElement);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderElement);
-    friend void Paint::paint(RenderElement&, PaintInfo&, const LayoutPoint&);
 public:
     virtual ~RenderElement();
 
@@ -468,9 +463,6 @@ protected:
     inline bool shouldApplySizeOrStyleContainment(bool) const;
 
 private:
-    // Renderers that paint themselves override this. Paint::paint() is the only caller.
-    virtual void paint(PaintInfo&, const LayoutPoint&) { ASSERT_NOT_REACHED(); }
-
     RenderElement(Type, ContainerNode&, UniqueRef<Style::ComputedStyle>&&, OptionSet<TypeFlag>, TypeSpecificFlags);
     void node() const = delete;
     void nonPseudoNode() const = delete;
