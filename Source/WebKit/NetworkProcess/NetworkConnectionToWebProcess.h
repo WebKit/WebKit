@@ -254,10 +254,10 @@ public:
 
     void addNetworkLoadInformationMetrics(WebCore::ResourceLoaderIdentifier identifier, const WebCore::NetworkLoadMetrics& metrics)
     {
-        ASSERT(m_networkLoadInformationByID.contains(identifier));
-        m_networkLoadInformationByID.ensure(identifier, [] {
-            return makeUnique<WebCore::NetworkLoadInformation>();
-        }).iterator->value->metrics = metrics;
+        // The web process may already have taken the information, for instance when Web Inspector
+        // overrides the response and finishes the load before the network load completes.
+        if (auto* information = m_networkLoadInformationByID.get(identifier))
+            information->metrics = metrics;
     }
 
     void removeNetworkLoadInformation(WebCore::ResourceLoaderIdentifier identifier)
