@@ -602,6 +602,14 @@ void SVGElement::synchronizeAllAttributes()
         setSynchronizedLazyAttribute(entry.key, AtomString { entry.value });
 }
 
+void SVGElement::invalidateStyleForPresentationAttributeChangedWithoutNotification()
+{
+    // The attribute changes without Element::attributeChanged(), so nothing has invalidated selectors that depend on it.
+    // FIXME: This covers only this element, not siblings or descendants (`rect[x="50"] + circle`). https://bugs.webkit.org/show_bug.cgi?id=333596
+    if (elementData() && elementData()->presentationalHintStyleIsDirty())
+        invalidateStyle();
+}
+
 void SVGElement::commitPropertyChange(SVGProperty* property)
 {
     // We want to dirty the top-level property when a descendant changes. For example
@@ -610,7 +618,9 @@ void SVGElement::commitPropertyChange(SVGProperty* property)
     property->setDirty();
 
     setAnimatedSVGAttributesAreDirty();
-    svgAttributeChanged(propertyRegistry().propertyAttributeName(*this, *property));
+    auto attributeName = propertyRegistry().propertyAttributeName(*this, *property);
+    svgAttributeChanged(attributeName);
+    invalidateStyleForPresentationAttributeChangedWithoutNotification();
 }
 
 void SVGElement::commitPropertyChange(SVGAnimatedPropertyBase& animatedProperty)
@@ -632,6 +642,7 @@ void SVGElement::commitPropertyChange(SVGAnimatedPropertyBase& animatedProperty)
 
     setAnimatedSVGAttributesAreDirty();
     svgAttributeChanged(attributeName);
+    invalidateStyleForPresentationAttributeChangedWithoutNotification();
 }
 
 bool SVGElement::isAnimatedPropertyAttribute(const QualifiedName& attributeName) const
