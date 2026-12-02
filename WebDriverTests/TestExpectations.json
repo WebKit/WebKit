@@ -3559,11 +3559,7 @@
     "imported/w3c/webdriver/tests/bidi/input/file_dialog_opened/tentative/show_open_file_picker.py": {
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/281949"}}
     },
-    "imported/w3c/webdriver/tests/bidi/input/perform_actions/invalid.py": {
-        "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/281949"}}
-    },
     "imported/w3c/webdriver/tests/bidi/input/perform_actions/key_events.py": {
-        "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/281949"}},
         "subtests": {
             "test_key_special_key_sends_keydown[ENTER-expected11]": {
                 "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
@@ -3573,20 +3569,59 @@
             },
             "test_key_special_key_sends_keydown[ZENKAKUHANKAKU-expected69]": {
                 "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
+            },
+            "test_key_special_key_sends_keydown[CANCEL-expected3]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
+            },
+            "test_key_special_key_sends_keydown[EQUALS-expected12]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
+            },
+            "test_key_special_key_sends_keydown[META-expected30]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
+            },
+            "test_key_special_key_sends_keydown[R_META-expected58]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
+            },
+            "test_key_special_key_sends_keydown[SEMICOLON-expected62]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
+            },
+            "test_key_special_key_sends_keydown[SEPARATOR-expected63]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
+            },
+            "test_key_modifier_key[\\ue03d-META]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
+            },
+            "test_key_modifier_key[\\ue053-R_META]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
+            },
+            "test_non_printable_key_sends_events[\\ue00c-ESCAPE]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/281949", "note": "A stray mousemove is recorded before the key events"}}
             }
         }
     },
-    "imported/w3c/webdriver/tests/bidi/input/perform_actions/key_modifier.py": {
-        "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/281949"}}
-    },
     "imported/w3c/webdriver/tests/bidi/input/perform_actions/key_tentative.py": {
-        "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/281949"}}
+        "subtests": {
+            "test_grapheme_cluster[\\u0e01\\u0e33]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
+            },
+            "test_grapheme_cluster[\\U0001f937\\U0001f3fd\\u200d\\u2640\\ufe0f]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
+            }
+        }
     },
     "imported/w3c/webdriver/tests/bidi/input/perform_actions/key.py": {
-        "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/281949"}},
         "subtests": {
             "test_key_down_closes_browsing_context": {
-                "expected": {"mac-site-isolation": {"status": ["FAIL"], "bug": "webkit.org/b/331698"}, "mac": {"status": ["PASS"]}, "all": {"status": ["FAIL"], "bug": "webkit.org/b/328806"}}
+                "expected": {"mac-site-isolation": {"status": ["FAIL"], "bug": "webkit.org/b/331698"}, "mac": {"status": ["PASS"]}, "glib": {"status": ["TIMEOUT"], "bug": "webkit.org/b/184967"}, "all": {"status": ["FAIL"], "bug": "webkit.org/b/328806"}}
+            },
+            "test_key_grapheme[\\u0ba8\\u0bbf]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
+            },
+            "test_key_grapheme[\\u1100\\u1161\\u11a8]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
+            },
+            "test_key_grapheme[\\u2764\\ufe0f]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
             }
         }
     },
@@ -3779,7 +3814,11 @@
         }
     },
     "imported/w3c/webdriver/tests/bidi/input/perform_actions/queue.py": {
-        "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/281949"}}
+        "subtests": {
+            "test_parallel_key": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/281949", "note": "A stray mousemove is recorded before the key events"}}
+            }
+        }
     },
     "imported/w3c/webdriver/tests/bidi/input/perform_actions/wheel_origin.py": {
         "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/281949"}}
@@ -3798,31 +3837,31 @@
             }
         }
     },
-    "imported/w3c/webdriver/tests/bidi/input/release_actions/context.py": {
-        "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/287928"}}
-    },
-    "imported/w3c/webdriver/tests/bidi/input/release_actions/invalid.py": {
-        "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/287928"}}
-    },
     "imported/w3c/webdriver/tests/bidi/input/release_actions/queue.py": {
-        "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/287928"}}
+        "subtests": {
+            "test_parallel_key": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/281949", "note": "A stray mousemove is recorded before the key events"}}
+            }
+        }
     },
     "imported/w3c/webdriver/tests/bidi/input/release_actions/release.py": {
-        "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/287928"}}
+        "subtests": {
+            "test_release_no_actions_sends_no_events": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/281949", "note": "A stray mousemove is recorded before the key events"}}
+            }
+        }
     },
     "imported/w3c/webdriver/tests/bidi/input/release_actions/sequence.py": {
-        "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/287928"}},
         "subtests": {
             "test_release_char_sequence_with_modifier_sends_keyup_events_in_reverse": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "Simulated input fails on Mac"}}
+                "expected": {"mac": {"status": ["FAIL"], "note": "Simulated input fails on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
             }
         }
     },
     "imported/w3c/webdriver/tests/bidi/input/release_actions/sequence_tentative.py": {
-        "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/287928"}},
         "subtests": {
             "test_release_mouse_sequence_resets_dblclick_state": {
-                "expected": {"mac": {"status": ["PASS"]}, "all": {"status": ["FAIL"], "bug": "webkit.org/b/328806"}}
+                "expected": {"mac": {"status": ["PASS"]}, "glib": {"status": ["TIMEOUT"], "bug": "webkit.org/b/320961"}, "all": {"status": ["FAIL"], "bug": "webkit.org/b/328806"}}
             }
         }
     },
