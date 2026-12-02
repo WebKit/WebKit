@@ -103,5 +103,5 @@
     CacheStorageClearMemoryRepresentation(struct IPC::Untrusted<WebCore::ClientOrigin> origin) -> ()
     [EnabledBy=AllowTestOnlyIPC] CacheStorageRepresentation() -> (String representation)
 
-    ResetQuotaUpdatedBasedOnUsageForTesting(struct IPC::Untrusted<WebCore::ClientOrigin> origin)
+    [EnabledBy=AllowTestOnlyIPC] ResetQuotaUpdatedBasedOnUsageForTesting(struct IPC::Untrusted<WebCore::ClientOrigin> origin)
 }
