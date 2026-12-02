@@ -201,7 +201,6 @@ private:
     NSMutableOrderedSet<id<MTLCommandBuffer>> * _Nullable m_createdNotCommittedBuffers { nil };
     Lock m_inFlightCommandBuffersLock;
     NSMutableOrderedSet<id<MTLCommandBuffer>> * _Nullable m_committedNotCompletedBuffers WTF_GUARDED_BY_LOCK(m_inFlightCommandBuffersLock) { nil };
-    uint64_t m_inFlightCommandBufferCount WTF_GUARDED_BY_LOCK(m_inFlightCommandBuffersLock) { 0 };
     MonotonicTime m_activeCommandBufferStartTime WTF_GUARDED_BY_LOCK(m_inFlightCommandBuffersLock);
     bool m_commandBufferWatchdogActive WTF_GUARDED_BY_LOCK(m_inFlightCommandBuffersLock) { false };
     NSMapTable<id<MTLCommandBuffer>, id<MTLCommandEncoder>> * _Nullable m_openCommandEncoders;

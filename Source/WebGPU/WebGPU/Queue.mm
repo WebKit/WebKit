@@ -66,6 +66,7 @@ static bool isValidToUseWith(const T& object, const Queue& queue)
 Queue::Queue(id<MTLCommandQueue> commandQueue, Adapter& adapter, Device& device)
     : m_commandQueue(commandQueue)
     , m_device(device)
+    , m_committedNotCompletedBuffers([NSMutableOrderedSet orderedSet])
     , m_instance(adapter.weakInstance())
 {
     m_createdNotCommittedBuffers = [NSMutableOrderedSet orderedSet];
@@ -426,9 +427,11 @@ void Queue::scheduleCommandBufferWatchdog(Seconds delay)
         if (!protectedThis)
             return;
 
+        NSString *label = nil;
         {
             Locker locker { protectedThis->m_inFlightCommandBuffersLock };
-            if (!protectedThis->m_inFlightCommandBufferCount) {
+            id<MTLCommandBuffer> activeCommandBuffer = protectedThis->m_committedNotCompletedBuffers.firstObject;
+            if (!activeCommandBuffer) {
                 protectedThis->m_commandBufferWatchdogActive = false;
                 return;
             }
@@ -438,10 +441,12 @@ void Queue::scheduleCommandBufferWatchdog(Seconds delay)
                 protectedThis->scheduleCommandBufferWatchdog(remaining);
                 return;
             }
+
+            label = [activeCommandBuffer.label copy];
         }
 
         auto device = protectedThis->m_device.get();
-        crashGPUProcess(device, @"WebGPU: no command buffer completed within 3s timeout");
+        crashGPUProcess(device, [NSString stringWithFormat:@"WebGPU: command buffer %@ did not complete within 3s timeout", label]);
     });
 }
 
@@ -490,10 +495,12 @@ void Queue::commitMTLCommandBuffer(id<MTLCommandBuffer> commandBuffer)
 
         {
             Locker locker { protectedThis->m_inFlightCommandBuffersLock };
+            id<MTLCommandBuffer> previousActiveBuffer = protectedThis->m_committedNotCompletedBuffers.firstObject;
+            ASSERT([protectedThis->m_committedNotCompletedBuffers containsObject:mtlCommandBuffer]);
             [protectedThis->m_committedNotCompletedBuffers removeObject:mtlCommandBuffer];
-            ASSERT(protectedThis->m_inFlightCommandBufferCount);
-            // Give the next buffer a full timeout without counting time it spent in the queue.
-            if (--protectedThis->m_inFlightCommandBufferCount)
+            // Give the next buffer a full timeout without counting time it spent in the queue,
+            // unless a later buffer failed out-of-order while an earlier one is still running.
+            if (mtlCommandBuffer == previousActiveBuffer && protectedThis->m_committedNotCompletedBuffers.count)
                 protectedThis->m_activeCommandBufferStartTime = MonotonicTime::now();
         }
 
@@ -511,8 +518,11 @@ void Queue::commitMTLCommandBuffer(id<MTLCommandBuffer> commandBuffer)
 
     {
         Locker locker { m_inFlightCommandBuffersLock };
+        ASSERT(m_committedNotCompletedBuffers);
+        ASSERT(![m_committedNotCompletedBuffers containsObject:commandBuffer]);
+        bool wasEmpty = !m_committedNotCompletedBuffers.count;
         [m_committedNotCompletedBuffers addObject:commandBuffer];
-        if (++m_inFlightCommandBufferCount == 1) {
+        if (wasEmpty) {
             m_activeCommandBufferStartTime = MonotonicTime::now();
             if (!m_commandBufferWatchdogActive) {
                 m_commandBufferWatchdogActive = true;

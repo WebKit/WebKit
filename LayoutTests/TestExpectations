@@ -2866,6 +2866,7 @@ webkit.org/b/139639 [ Debug ] cssom/non-subpixel-scroll-top-left-values.html [ S
 # WebGPU
 
 fast/webgpu [ Pass ]
+fast/webgpu/queued-render-work.html [ Slow ]
 
 [ Debug ] fast/webgpu/present-without-compute-pipeline.html [ Slow ]
 [ Debug ] fast/webgpu/multidimensional-texture-bounds.html [ Slow ]

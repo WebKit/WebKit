@@ -36,7 +36,7 @@ promise_test(async () => {
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     }).createView();
 
-    for (let index = 0; index < 120; index++) {
+    const submitPass = () => {
         const encoder = device.createCommandEncoder();
         const pass = encoder.beginRenderPass({
             colorAttachments: [{ view, loadOp: "clear", storeOp: "store" }],
@@ -45,10 +45,25 @@ promise_test(async () => {
         pass.draw(3);
         pass.end();
         device.queue.submit([encoder.finish()]);
-    }
+    };
+
+    // Warm up pipeline state, then measure pass duration so the queued batch
+    // reliably exceeds the 3s watchdog window (~4s target) without timing out on slower GPUs.
+    submitPass();
+    await device.queue.onSubmittedWorkDone();
+
+    const calibrationStart = performance.now();
+    submitPass();
+    submitPass();
+    await device.queue.onSubmittedWorkDone();
+    const msPerPass = Math.max((performance.now() - calibrationStart) / 2, 1);
+    const passCount = Math.min(Math.max(Math.ceil(4000 / msPerPass), 8), 2000);
+
+    for (let index = 0; index < passCount; index++)
+        submitPass();
 
     await device.queue.onSubmittedWorkDone();
-    assert_false(deviceLost, "Queued render work must not lose the device");
     assert_equals(await device.popErrorScope(), null, "No validation error");
+    assert_false(deviceLost, "Queued render work must not lose the device");
 }, "A backlog of individually short render passes does not trigger the command-buffer watchdog");
 </script>
