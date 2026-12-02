@@ -33,6 +33,10 @@ typedef struct _TestInputMethod {
     char* surroundingText;
     int surroundingCursorIndex;
     bool hasFocus;
+    char* preedit;
+    // Like IBus: a reset drops the preedit at once. Otherwise, like GTK's Wayland context, it keeps it.
+    bool resetDropsPreedit;
+    GString* calls;
 } TestInputMethod;
 
 typedef struct _TestInputMethodClass {
@@ -49,6 +53,8 @@ static void testInputMethodFinalize(GObject* object)
 {
     auto* inputMethod = reinterpret_cast<TestInputMethod*>(object);
     g_free(inputMethod->surroundingText);
+    g_free(inputMethod->preedit);
+    g_string_free(inputMethod->calls, TRUE);
     if (s_inputMethod == inputMethod)
         s_inputMethod = nullptr;
     G_OBJECT_CLASS(test_input_method_parent_class)->finalize(object);
@@ -62,19 +68,66 @@ static void testInputMethodSetSurroundingWithSelection(GtkIMContext* context, co
     inputMethod->surroundingCursorIndex = cursorIndex;
 }
 
+static void testInputMethodLogCall(TestInputMethod* inputMethod, const char* call)
+{
+    if (inputMethod->calls->len)
+        g_string_append_c(inputMethod->calls, ' ');
+    g_string_append(inputMethod->calls, call);
+}
+
+static void testInputMethodSetPreedit(TestInputMethod* inputMethod, const char* preedit)
+{
+    bool started = !inputMethod->preedit && preedit;
+    bool ended = inputMethod->preedit && !preedit;
+    g_free(inputMethod->preedit);
+    inputMethod->preedit = g_strdup(preedit);
+    if (started)
+        g_signal_emit_by_name(inputMethod, "preedit-start");
+    g_signal_emit_by_name(inputMethod, "preedit-changed");
+    if (ended)
+        g_signal_emit_by_name(inputMethod, "preedit-end");
+}
+
 static void testInputMethodFocusIn(GtkIMContext* context)
 {
     s_inputMethod = reinterpret_cast<TestInputMethod*>(context);
     s_inputMethod->hasFocus = true;
+    testInputMethodLogCall(s_inputMethod, "focus-in");
 }
 
 static void testInputMethodFocusOut(GtkIMContext* context)
 {
-    reinterpret_cast<TestInputMethod*>(context)->hasFocus = false;
+    auto* inputMethod = reinterpret_cast<TestInputMethod*>(context);
+    inputMethod->hasFocus = false;
+    testInputMethodLogCall(inputMethod, "focus-out");
+    // GTK's Wayland context drops its preedit when it disables the text input, and says so.
+    if (inputMethod->preedit)
+        testInputMethodSetPreedit(inputMethod, nullptr);
 }
 
-static void test_input_method_init(TestInputMethod*)
+static void testInputMethodReset(GtkIMContext* context)
 {
+    auto* inputMethod = reinterpret_cast<TestInputMethod*>(context);
+    testInputMethodLogCall(inputMethod, "reset");
+    if (inputMethod->resetDropsPreedit && inputMethod->preedit)
+        testInputMethodSetPreedit(inputMethod, nullptr);
+}
+
+static void testInputMethodGetPreeditString(GtkIMContext* context, char** text, PangoAttrList** attributes, int* cursorPosition)
+{
+    auto* inputMethod = reinterpret_cast<TestInputMethod*>(context);
+    const char* preedit = inputMethod->preedit ? inputMethod->preedit : "";
+    if (text)
+        *text = g_strdup(preedit);
+    if (attributes)
+        *attributes = pango_attr_list_new();
+    if (cursorPosition)
+        *cursorPosition = g_utf8_strlen(preedit, -1);
+}
+
+static void test_input_method_init(TestInputMethod* inputMethod)
+{
+    inputMethod->calls = g_string_new(nullptr);
 }
 
 static void test_input_method_class_init(TestInputMethodClass* klass)
@@ -84,6 +137,8 @@ static void test_input_method_class_init(TestInputMethodClass* klass)
     contextClass->set_surrounding_with_selection = testInputMethodSetSurroundingWithSelection;
     contextClass->focus_in = testInputMethodFocusIn;
     contextClass->focus_out = testInputMethodFocusOut;
+    contextClass->reset = testInputMethodReset;
+    contextClass->get_preedit_string = testInputMethodGetPreeditString;
 }
 
 class InputMethodGtkTest : public WebViewTest {
@@ -153,6 +208,62 @@ static void testInputMethodContextGtkCommit(InputMethodGtkTest* test, gconstpoin
     test->waitUntilSurroundingIs("abc", 3);
 }
 
+static void startComposition(InputMethodGtkTest* test)
+{
+    test->loadHtml("<input id='editable'>", nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodFocused();
+
+    testInputMethodSetPreedit(s_inputMethod, "ka");
+    test->waitUntilFieldTextIs("ka");
+    g_string_truncate(s_inputMethod->calls, 0);
+}
+
+static void testInputMethodContextGtkResetWithPreedit(InputMethodGtkTest* test, gconstpointer)
+{
+    startComposition(test);
+
+    // A reset that leaves the preedit, like GTK's on Wayland, is followed by a focus out and in, which drops it.
+    webkit_input_method_context_reset(webkit_web_view_get_input_method_context(test->webView()));
+    g_assert_cmpstr(s_inputMethod->calls->str, ==, "reset focus-out focus-in");
+    g_assert_null(s_inputMethod->preedit);
+    g_assert_true(s_inputMethod->hasFocus);
+
+    // GNOME Shell commits the open preedit when the text input is disabled, after the reset returns. That text belongs
+    // to the composition the reset ended, so commits are ignored for a short time: commit before the time runs out.
+    g_signal_emit_by_name(s_inputMethod, "commit", "zz");
+
+    // Neither that commit nor what the input method emitted during the reset reached the page, or it would have ended
+    // the composition. The script runs after anything sent to the page before it.
+    auto text = test->fieldText();
+    g_assert_cmpstr(text.get(), ==, "ka");
+
+    test->wait(0.15);
+    g_signal_emit_by_name(s_inputMethod, "commit", "x");
+    test->waitUntilFieldTextIs("x");
+}
+
+static void testInputMethodContextGtkResetDropsPreedit(InputMethodGtkTest* test, gconstpointer)
+{
+    startComposition(test);
+
+    // A reset that drops the preedit by itself, like IBus's, needs no focus out.
+    s_inputMethod->resetDropsPreedit = true;
+    webkit_input_method_context_reset(webkit_web_view_get_input_method_context(test->webView()));
+    g_assert_cmpstr(s_inputMethod->calls->str, ==, "reset");
+}
+
+static void testInputMethodContextGtkResetWithoutPreedit(InputMethodGtkTest* test, gconstpointer)
+{
+    test->loadHtml("<input id='editable'>", nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodFocused();
+    g_string_truncate(s_inputMethod->calls, 0);
+
+    webkit_input_method_context_reset(webkit_web_view_get_input_method_context(test->webView()));
+    g_assert_cmpstr(s_inputMethod->calls->str, ==, "reset");
+}
+
 static void testInputMethodContextGtkDeleteSurrounding(InputMethodGtkTest* test, gconstpointer)
 {
     test->loadHtml("<input id='editable'>", nullptr);
@@ -177,6 +288,9 @@ void beforeAll()
 
     InputMethodGtkTest::add("WebKitInputMethodContextGtk", "commit", testInputMethodContextGtkCommit);
     InputMethodGtkTest::add("WebKitInputMethodContextGtk", "delete-surrounding", testInputMethodContextGtkDeleteSurrounding);
+    InputMethodGtkTest::add("WebKitInputMethodContextGtk", "reset-with-preedit", testInputMethodContextGtkResetWithPreedit);
+    InputMethodGtkTest::add("WebKitInputMethodContextGtk", "reset-drops-preedit", testInputMethodContextGtkResetDropsPreedit);
+    InputMethodGtkTest::add("WebKitInputMethodContextGtk", "reset-without-preedit", testInputMethodContextGtkResetWithoutPreedit);
 }
 
 void afterAll()

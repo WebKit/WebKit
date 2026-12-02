@@ -22,8 +22,11 @@
 
 #include <gtk/gtk.h>
 #include <wtf/MathExtras.h>
+#include <wtf/MonotonicTime.h>
+#include <wtf/SetForScope.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/glib/GRefPtr.h>
+#include <wtf/glib/GUniquePtr.h>
 #include <wtf/glib/WTFGType.h>
 #include <wtf/text/CString.h>
 
@@ -35,6 +38,11 @@ struct _WebKitInputMethodContextImplGtkPrivate {
     GRefPtr<GtkIMContext> context;
     UTF8CString surroundingText;
     unsigned surroundingCursorIndex;
+    bool hasFocus;
+    bool isCyclingFocus;
+    // After a reset drops a preedit, the input method may commit it (GNOME Shell does when the text input is disabled),
+    // and that text belongs to the composition the reset ended.
+    MonotonicTime ignoreCommitsUntil;
 };
 
 WEBKIT_DEFINE_TYPE(WebKitInputMethodContextImplGtk, webkit_input_method_context_impl_gtk, WEBKIT_TYPE_INPUT_METHOD_CONTEXT)
@@ -98,21 +106,29 @@ static void inputHintsChangedCallback(WebKitInputMethodContextImplGtk* context)
 
 static void contextPreeditStartCallback(WebKitInputMethodContextImplGtk* context)
 {
+    if (context->priv->isCyclingFocus)
+        return;
     g_signal_emit_by_name(context, "preedit-started", nullptr);
 }
 
 static void contextPreeditChangedCallback(WebKitInputMethodContextImplGtk* context)
 {
+    if (context->priv->isCyclingFocus)
+        return;
     g_signal_emit_by_name(context, "preedit-changed", nullptr);
 }
 
 static void contextPreeditEndCallback(WebKitInputMethodContextImplGtk* context)
 {
+    if (context->priv->isCyclingFocus)
+        return;
     g_signal_emit_by_name(context, "preedit-finished", nullptr);
 }
 
 static void contextCommitCallback(WebKitInputMethodContextImplGtk* context, const char* text)
 {
+    if (context->priv->isCyclingFocus || MonotonicTime::now() < context->priv->ignoreCommitsUntil)
+        return;
     g_signal_emit_by_name(context, "committed", text, nullptr);
 }
 
@@ -203,12 +219,14 @@ static gboolean webkitInputMethodContextImplGtkFilterKeyEvent(WebKitInputMethodC
 #endif
 {
     auto* priv = WEBKIT_INPUT_METHOD_CONTEXT_IMPL_GTK(context)->priv;
+    priv->ignoreCommitsUntil = { };
     return gtk_im_context_filter_keypress(priv->context.get(), keyEvent);
 }
 
 static void webkitInputMethodContextImplGtkNotifyFocusIn(WebKitInputMethodContext* context)
 {
     auto* priv = WEBKIT_INPUT_METHOD_CONTEXT_IMPL_GTK(context)->priv;
+    priv->hasFocus = true;
     gtk_im_context_focus_in(priv->context.get());
 
 #if USE(GTK4)
@@ -235,6 +253,7 @@ static void webkitInputMethodContextImplGtkNotifyFocusIn(WebKitInputMethodContex
 static void webkitInputMethodContextImplGtkNotifyFocusOut(WebKitInputMethodContext* context)
 {
     auto* priv = WEBKIT_INPUT_METHOD_CONTEXT_IMPL_GTK(context)->priv;
+    priv->hasFocus = false;
     gtk_im_context_focus_out(priv->context.get());
 }
 
@@ -256,6 +275,21 @@ static void webkitInputMethodContextImplGtkReset(WebKitInputMethodContext* conte
 {
     auto* priv = WEBKIT_INPUT_METHOD_CONTEXT_IMPL_GTK(context)->priv;
     gtk_im_context_reset(priv->context.get());
+    if (!priv->hasFocus)
+        return;
+
+    // With GTK 4 on Wayland a reset only sends the state again, and the input method keeps its preedit. Moving the
+    // focus out and back in makes it drop the preedit. The caller has already dropped its own, so what the input
+    // method context emits meanwhile is not forwarded. Don't ask for the onscreen keyboard again.
+    GUniqueOutPtr<char> preedit;
+    gtk_im_context_get_preedit_string(priv->context.get(), &preedit.outPtr(), nullptr, nullptr);
+    if (!preedit || !*preedit.get())
+        return;
+
+    SetForScope isCyclingFocus(priv->isCyclingFocus, true);
+    priv->ignoreCommitsUntil = MonotonicTime::now() + 100_ms;
+    gtk_im_context_focus_out(priv->context.get());
+    gtk_im_context_focus_in(priv->context.get());
 }
 
 static void webkit_input_method_context_impl_gtk_class_init(WebKitInputMethodContextImplGtkClass* klass)
