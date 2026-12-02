@@ -205,6 +205,12 @@ JSFormatter = class JSFormatter
 
         if (node.leadingComments)
             this._insertCommentsAndNewlines(node, node.leadingComments);
+
+        // Esprima puts comments before an empty block into that block's "innerComments".
+        if (node.innerComments) {
+            let previousTokenEnd = this._tokens[this._tokenIndex - 1]?.range[1] ?? 0;
+            this._insertCommentsAndNewlines(node, node.innerComments.filter((comment) => comment.range[0] >= previousTokenEnd && comment.range[0] < node.range[0]));
+        }
     }
 
     _after(node)
@@ -434,19 +440,21 @@ JSFormatter = class JSFormatter
             }
 
             // The last ')' in if(){}.
-            if (tokenValue === ")" && this._isRangeWhitespace(token.range[1], node.consequent.range[0])) {
-                if (node.consequent.type === "BlockStatement") {
+            if (tokenValue === ")") {
+                if (node.consequent.type === "BlockStatement" && this._tokens[this._tokenIndex]?.range[0] >= node.consequent.range[0]) {
                     // The block will handle indenting.
                     this._appendToken(tokenValue, tokenOffset);
                     builder.appendSpace();
                     return;
                 }
 
-                this._appendToken(tokenValue, tokenOffset);
-                this._appendNewline(node);
-                builder.indent();
-                node.__autoDedent = true;
-                return;
+                if (this._isRangeWhitespace(token.range[1], node.consequent.range[0])) {
+                    this._appendToken(tokenValue, tokenOffset);
+                    this._appendNewline(node);
+                    builder.indent();
+                    node.__autoDedent = true;
+                    return;
+                }
             }
 
             this._appendToken(tokenValue, tokenOffset);
