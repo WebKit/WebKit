@@ -34,6 +34,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <wayland-client-protocol.h>
+#include <wtf/MonotonicTime.h>
 #include <wtf/glib/GUniquePtr.h>
 #include <wtf/glib/WTFGType.h>
 #include <wtf/text/StringCommon.h>
@@ -75,6 +76,9 @@ struct _WPEIMContextWaylandV3Private {
     Preedit currentPreedit;
 
     GUniquePtr<char> pendingCommit;
+    // After a reset drops a preedit, the input method may commit it (GNOME Shell does when the text input is disabled),
+    // and that text belongs to the composition the reset ended.
+    MonotonicTime ignoreCommitsUntil;
 
     struct {
         int32_t x;
@@ -328,7 +332,7 @@ static void textInputV3CommitApply(TextInputV3Global* global, uint32_t serial)
     auto* priv = WPE_IM_CONTEXT_WAYLAND_V3(global->current)->priv;
 
     bool valid = global->serial == serial;
-    if (valid && priv->pendingCommit)
+    if (valid && priv->pendingCommit && MonotonicTime::now() >= priv->ignoreCommitsUntil)
         g_signal_emit_by_name(global->current, "committed", priv->pendingCommit.get());
     g_clear_pointer(&priv->pendingCommit, g_free);
 }
@@ -634,6 +638,7 @@ static void wpeIMContextWaylandV3Reset(WPEInputMethodContext *context)
     // Sending the state again doesn't make the input method drop its preedit. Only enabling the text input again
     // resets its state, so do that while there is a preedit. Enable only once, to not ask for the onscreen keyboard.
     if (global->focused && hasPreedit) {
+        self->priv->ignoreCommitsUntil = MonotonicTime::now() + 100_ms;
         textInputV3Disable(self, global);
         zwp_text_input_v3_enable(global->textInput);
     }
