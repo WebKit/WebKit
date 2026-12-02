@@ -3064,7 +3064,9 @@ static void testWebKitInputMethodContextTypeChange(InputMethodTest* test, gconst
 //                              character, BackSpace, Return, space, Left or Right
 //   click X Y                  a click at a point of the view (the field is at the top left, 300x60)
 //   wait MS                    let the main loop run, as an input method that waits for an answer would
-//   script JS                  run in the page after it loads, for example to make it rewrite the field
+//   script JS                  run in the page after it loads, for example to make it rewrite the field; in the frame
+//                              when the field is in a cross-site frame
+//   main-script JS             run in the main frame (the same as script unless the field is in a cross-site frame)
 //   fields NAME...             the fields to run in (textarea, input, contenteditable); all of them by default
 //   expect TEXT                the text the field ends with
 //   expect-composition EVENTS  the compositionstart and compositionend events the field got, with their data, for
@@ -3211,6 +3213,31 @@ static const InputMethodTranscript inputMethodTranscripts[] = {
         commit c
         expect AC
         expect-composition ""
+    )T" },
+};
+
+// Transcripts that only make sense with the field in a cross-site frame.
+static const InputMethodTranscript crossSiteFrameInputMethodTranscripts[] = {
+    // The page moves the focus from the frame's field to a field in the main frame during a composition (bug 330896
+    // across processes). The frame's process reports that its field lost the focus, and that resets the input method.
+    { "page-moves-focus-out-of-frame", R"T(
+        fields input
+        main-script "var second = document.createElement('input'); second.spellcheck = false; second.style.cssText = 'position:absolute;left:0;top:100px'; document.body.append(second); addEventListener('message', event => { if (event.data === 'focus-second') second.focus(); });"
+        script "editable.addEventListener('input', () => parent.postMessage('focus-second', '*'))"
+        preedit 1
+        wait 300
+        expect 1
+        expect-resets 1
+        expect-preedit ""
+    )T" },
+    { "page-removes-frame-during-composition", R"T(
+        fields input
+        main-script "var second = document.createElement('input'); second.spellcheck = false; second.style.cssText = 'position:absolute;left:0;top:100px'; document.body.append(second); addEventListener('message', event => { if (event.data === 'remove-frame') { frame.remove(); second.focus(); } });"
+        script "editable.addEventListener('input', () => parent.postMessage('remove-frame', '*'))"
+        preedit 1
+        wait 300
+        expect-resets 1
+        expect-preedit ""
     )T" },
 };
 
@@ -3373,6 +3400,8 @@ static void replayInputMethodTranscript(InputMethodTest* test, const InputMethod
                 transcriptEvaluate(test, inFrame, argv.get()[1]);
             else
                 test->runJavaScriptAndWaitUntilFinished(argv.get()[1], nullptr);
+        } else if (!g_strcmp0(command, "main-script")) {
+            test->runJavaScriptAndWaitUntilFinished(argv.get()[1], nullptr);
         } else if (!g_strcmp0(command, "commit")) {
             g_signal_emit_by_name(test->m_context.get(), "committed", argv.get()[1], nullptr);
         } else if (!g_strcmp0(command, "preedit")) {
@@ -3404,29 +3433,31 @@ static void replayInputMethodTranscript(InputMethodTest* test, const InputMethod
         } else
             g_error("Unknown transcript command '%s' in %s", command, transcript.name);
     }
-    g_assert_nonnull(expected.get());
-
-    // Wait for the field to reach the expected text, then check that it stays there.
-    auto text = transcriptFieldText(test, inFrame, field);
-    for (unsigned i = 0; i < 100 && g_strcmp0(text.get(), expected.get()); ++i) {
-        test->runMainLoopWithTimeout(20);
+    // Without an expected text, the page removed the field.
+    if (expected) {
+        // Wait for the field to reach the expected text, then check that it stays there.
+        auto text = transcriptFieldText(test, inFrame, field);
+        for (unsigned i = 0; i < 100 && g_strcmp0(text.get(), expected.get()); ++i) {
+            test->runMainLoopWithTimeout(20);
+            text = transcriptFieldText(test, inFrame, field);
+        }
+        test->runMainLoopWithTimeout(200);
         text = transcriptFieldText(test, inFrame, field);
-    }
-    test->runMainLoopWithTimeout(200);
-    text = transcriptFieldText(test, inFrame, field);
-    if (g_strcmp0(text.get(), expected.get())) {
-        auto log = transcriptEvaluate(test, inFrame, "log.join(' | ')");
-        g_message("Transcript %s in %s%s, keydown taking %u ms: got \"%s\", expected \"%s\". Events: %s",
-            transcript.name, field, inFrame ? " in a cross-site frame" : "", slowKeyDownMilliseconds, text.get(), expected.get(), log.get());
-    }
-    g_assert_cmpstr(text.get(), ==, expected.get());
+        if (g_strcmp0(text.get(), expected.get())) {
+            auto log = transcriptEvaluate(test, inFrame, "log.join(' | ')");
+            g_message("Transcript %s in %s%s, keydown taking %u ms: got \"%s\", expected \"%s\". Events: %s",
+                transcript.name, field, inFrame ? " in a cross-site frame" : "", slowKeyDownMilliseconds, text.get(), expected.get(), log.get());
+        }
+        g_assert_cmpstr(text.get(), ==, expected.get());
 
-    auto composition = transcriptEvaluate(test, inFrame, "compositionLog.join(' ')");
-    if (expectedComposition) {
-        if (g_strcmp0(composition.get(), expectedComposition.get()))
-            g_message("Transcript %s in %s, keydown taking %u ms: composition events \"%s\", expected \"%s\"",
-                transcript.name, field, slowKeyDownMilliseconds, composition.get(), expectedComposition.get());
-        g_assert_cmpstr(composition.get(), ==, expectedComposition.get());
+        auto composition = transcriptEvaluate(test, inFrame, "compositionLog.join(' ')");
+        if (expectedComposition) {
+            if (g_strcmp0(composition.get(), expectedComposition.get())) {
+                g_message("Transcript %s in %s, keydown taking %u ms: composition events \"%s\", expected \"%s\"",
+                    transcript.name, field, slowKeyDownMilliseconds, composition.get(), expectedComposition.get());
+            }
+            g_assert_cmpstr(composition.get(), ==, expectedComposition.get());
+        }
     }
     if (expectedResets) {
         auto resets = test->m_context->resetCount - resetCountAtStart;
@@ -3448,7 +3479,7 @@ static void replayInputMethodTranscript(InputMethodTest* test, const InputMethod
     test->setPreeditCursorOffset(-1);
     // The page may have moved the focus to another field, and a click can already have reset the input method context
     // (GTK does on a button press).
-    if (inFrame)
+    if (inFrame && expected)
         transcriptEvaluate(test, inFrame, "document.activeElement.blur()");
     test->runJavaScriptAndWaitUntilFinished("document.activeElement.blur()", nullptr);
     if (test->m_context->enabled)
@@ -3531,6 +3562,16 @@ void beforeAll()
         static constexpr std::array frameTranscripts { "telex-without-preedit", "correction-after-commit", "preedit-ended-by-click", "mozc-convert-and-commit", "keys-and-commits" };
         if (std::ranges::none_of(frameTranscripts, [&](const char* name) { return !g_strcmp0(name, transcript.name); }))
             continue;
+        for (const char* field : { "textarea", "input", "contenteditable" }) {
+            if (!transcriptRunsInField(transcript, field))
+                continue;
+            GUniquePtr<char> testPath(g_strdup_printf("/webkit/WebKitInputMethodContextTranscriptSiteIsolation/%s/%s", transcript.name, field));
+            // Lives as long as the test program.
+            auto* run = new InputMethodTranscriptRun { transcript, field, true };
+            g_test_add(testPath.get(), InputMethodTest, run, InputMethodTest::setUp, testWebKitInputMethodContextTranscript, InputMethodTest::tearDown);
+        }
+    }
+    for (const auto& transcript : crossSiteFrameInputMethodTranscripts) {
         for (const char* field : { "textarea", "input", "contenteditable" }) {
             if (!transcriptRunsInField(transcript, field))
                 continue;
