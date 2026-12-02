@@ -2155,6 +2155,170 @@ struct TextExtractionTests {
     }
 
     @Test
+    func uncertainVisibilityThresholdsDefaultsAndClamping() async throws {
+        let configuration = _WKTextExtractionConfiguration()
+        let defaults: _WKTextExtractionUncertainVisibilityThresholds = configuration.uncertainVisibilityThresholds
+        #expect(defaults.minimumLegibleFontSize == 4)
+        #expect(defaults.minimumContrastRatio == 1.5)
+        #expect(defaults.minimumUnclippedAreaRatio == 0.1)
+        #expect(defaults.maximumTextItemsToRecognizeIndividually == 10)
+        #expect(defaults.minimumCanvasAndImageCoverage == 0.25)
+
+        let thresholds = _WKTextExtractionUncertainVisibilityThresholds()
+        thresholds.minimumContrastRatio = 0
+        #expect(thresholds.minimumContrastRatio == 1)
+        thresholds.minimumContrastRatio = 30
+        #expect(thresholds.minimumContrastRatio == 21)
+        thresholds.minimumUnclippedAreaRatio = -1
+        #expect(thresholds.minimumUnclippedAreaRatio == 0)
+        thresholds.minimumCanvasAndImageCoverage = 2
+        #expect(thresholds.minimumCanvasAndImageCoverage == 1)
+        thresholds.minimumCanvasAndImageCoverage = .nan
+        #expect(thresholds.minimumCanvasAndImageCoverage == 0.25)
+        thresholds.minimumLegibleFontSize = -5
+        #expect(thresholds.minimumLegibleFontSize == 0)
+
+        configuration.uncertainVisibilityThresholds = thresholds
+        thresholds.minimumLegibleFontSize = 12
+        #expect(configuration.uncertainVisibilityThresholds.minimumLegibleFontSize == 0)
+
+        configuration.uncertainVisibilityThresholds = nil
+        #expect(configuration.uncertainVisibilityThresholds.minimumLegibleFontSize == 4)
+    }
+
+    @Test
+    func uncertainVisibilityThresholdsMinimumLegibleFontSize() async throws {
+        try await webView.load(
+            html: """
+                <head><meta name='viewport' content='width=device-width, initial-scale=1'></head>\
+                <body><p style='font-size: 20px'>Fresh sourdough loaves are baked every morning in our oven.</p></body>
+                """
+        )
+
+        let configuration = _WKTextExtractionConfiguration()
+        configuration.filterOptions = .textRecognition
+        configuration.textRecognitionPolicy = .textWithUncertainVisibility
+        _ = try #require(await webView._extractDebugText(with: configuration))
+        #expect(webView._textExtractionTextRecognitionCountForTesting == 0)
+
+        configuration.uncertainVisibilityThresholds.minimumLegibleFontSize = 1000
+        let result = try #require(await webView._extractDebugText(with: configuration))
+
+        #expect(result.textContent.contains("Fresh sourdough loaves are baked every morning"))
+        #if ENABLE_TEXT_EXTRACTION_FILTER
+        #expect(webView._textExtractionTextRecognitionCountForTesting >= 1)
+        #endif
+    }
+
+    @Test
+    func uncertainVisibilityThresholdsMinimumContrastRatio() async throws {
+        try await webView.load(
+            html: """
+                <head><meta name='viewport' content='width=device-width, initial-scale=1'></head>\
+                <body><p style='font-size: 20px; color: #888'>Fresh sourdough loaves are baked every morning in our oven.</p></body>
+                """
+        )
+
+        let configuration = _WKTextExtractionConfiguration()
+        configuration.filterOptions = .textRecognition
+        configuration.textRecognitionPolicy = .textWithUncertainVisibility
+        _ = try #require(await webView._extractDebugText(with: configuration))
+        #expect(webView._textExtractionTextRecognitionCountForTesting == 0)
+
+        configuration.uncertainVisibilityThresholds.minimumContrastRatio = 4.5
+        let result = try #require(await webView._extractDebugText(with: configuration))
+
+        #expect(result.textContent.contains("Fresh sourdough loaves are baked every morning"))
+        #if ENABLE_TEXT_EXTRACTION_FILTER
+        #expect(webView._textExtractionTextRecognitionCountForTesting >= 1)
+        #endif
+    }
+
+    @Test
+    func uncertainVisibilityThresholdsMinimumUnclippedAreaRatio() async throws {
+        try await webView.load(
+            html: """
+                <head><meta name='viewport' content='width=device-width, initial-scale=1'></head>\
+                <body><div style='width: 300px; height: 26px; overflow: hidden; font-size: 20px; line-height: 26px'>\
+                Fresh sourdough loaves are baked every morning in our wood-fired oven.</div></body>
+                """
+        )
+
+        let configuration = _WKTextExtractionConfiguration()
+        configuration.filterOptions = .textRecognition
+        configuration.textRecognitionPolicy = .textWithUncertainVisibility
+        _ = try #require(await webView._extractDebugText(with: configuration))
+        #expect(webView._textExtractionTextRecognitionCountForTesting == 0)
+
+        configuration.uncertainVisibilityThresholds.minimumUnclippedAreaRatio = 0.9
+        _ = try #require(await webView._extractDebugText(with: configuration))
+
+        #if ENABLE_TEXT_EXTRACTION_FILTER
+        #expect(webView._textExtractionTextRecognitionCountForTesting >= 1)
+        #endif
+    }
+
+    @Test
+    func uncertainVisibilityThresholdsMaximumTextItemsToRecognizeIndividually() async throws {
+        try await webView.load(
+            html: """
+                <head><meta name='viewport' content='width=device-width, initial-scale=1'></head>\
+                <body style='background-image: linear-gradient(white, white); color: black; font-size: 32px'>\
+                <p>Sourdough</p><p>Baguette</p><p>Ciabatta</p><p>Focaccia</p></body>
+                """
+        )
+
+        let configuration = _WKTextExtractionConfiguration()
+        configuration.filterOptions = .textRecognition
+        configuration.textRecognitionPolicy = .textWithUncertainVisibility
+        configuration.uncertainVisibilityThresholds.maximumTextItemsToRecognizeIndividually = 0
+        let result = try #require(await webView._extractDebugText(with: configuration))
+
+        #expect(result.textContent.contains("Ciabatta"))
+        #if ENABLE_TEXT_EXTRACTION_FILTER
+        #expect(webView._textExtractionTextRecognitionCountForTesting == 1)
+        #endif
+    }
+
+    @Test
+    func uncertainVisibilityThresholdsMinimumCanvasAndImageCoverage() async throws {
+        try await webView.load(
+            html: """
+                <head><meta name='viewport' content='width=device-width, initial-scale=1'></head>\
+                <body style='margin: 0; line-height: 0'>\
+                <canvas width='200' height='60' data-word='Sourdough'></canvas><canvas width='200' height='60' data-word='Baguette'></canvas>\
+                <script>\
+                for (const canvas of document.querySelectorAll('canvas')) {\
+                    const context = canvas.getContext('2d');\
+                    context.fillStyle = 'white';\
+                    context.fillRect(0, 0, 200, 60);\
+                    context.fillStyle = 'black';\
+                    context.font = '32px sans-serif';\
+                    context.fillText(canvas.dataset.word, 10, 42);\
+                }\
+                </script>\
+                </body>
+                """
+        )
+
+        let configuration = _WKTextExtractionConfiguration()
+        configuration.filterOptions = .textRecognition
+        configuration.textRecognitionPolicy = .textWithUncertainVisibility
+        let resultWithDefaultThresholds = try #require(await webView._extractDebugText(with: configuration))
+        #expect(!resultWithDefaultThresholds.textContent.contains("Sourdough"))
+        #expect(webView._textExtractionTextRecognitionCountForTesting == 0)
+
+        configuration.uncertainVisibilityThresholds.minimumCanvasAndImageCoverage = 0.01
+        let result = try #require(await webView._extractDebugText(with: configuration))
+
+        #if ENABLE_TEXT_EXTRACTION_FILTER
+        #expect(result.textContent.contains("Sourdough"))
+        #expect(result.textContent.contains("Baguette"))
+        #expect(webView._textExtractionTextRecognitionCountForTesting == 1)
+        #endif
+    }
+
+    @Test
     func filterRedundantTextInLinks() async throws {
         try await webView.load(
             html: """

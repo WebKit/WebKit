@@ -29,10 +29,70 @@
 #import "WKJSHandleInternal.h"
 #import "WKSecurityOriginInternal.h"
 #import "WKWebViewInternal.h"
+#import <WebCore/TextExtractionTypes.h>
 #import <WebKit/WKError.h>
 #import <wtf/Borrow.h>
 #import <wtf/HashSet.h>
 #import <wtf/RetainPtr.h>
+
+static constexpr NSUInteger defaultMaximumTextItemsToRecognizeIndividually = 10;
+static constexpr CGFloat defaultMinimumCanvasAndImageCoverage = 0.25;
+
+static CGFloat clampThreshold(CGFloat value, CGFloat minimum, CGFloat maximum, CGFloat defaultValue)
+{
+    if (std::isnan(value))
+        return defaultValue;
+    return std::clamp(value, minimum, maximum);
+}
+
+@implementation _WKTextExtractionUncertainVisibilityThresholds
+
+- (instancetype)init
+{
+    if (!(self = [super init]))
+        return nil;
+
+    WebCore::TextExtraction::UncertainVisibilityThresholds defaults;
+    _minimumLegibleFontSize = defaults.minimumLegibleFontSize;
+    _minimumContrastRatio = defaults.minimumContrastRatio;
+    _minimumUnclippedAreaRatio = defaults.minimumUnclippedAreaRatio;
+    _maximumTextItemsToRecognizeIndividually = defaultMaximumTextItemsToRecognizeIndividually;
+    _minimumCanvasAndImageCoverage = defaultMinimumCanvasAndImageCoverage;
+    return self;
+}
+
+- (id)copyWithZone:(NSZone *)zone
+{
+    RetainPtr thresholds = adoptNS([(_WKTextExtractionUncertainVisibilityThresholds *)[[self class] allocWithZone:zone] init]);
+    thresholds->_minimumLegibleFontSize = _minimumLegibleFontSize;
+    thresholds->_minimumContrastRatio = _minimumContrastRatio;
+    thresholds->_minimumUnclippedAreaRatio = _minimumUnclippedAreaRatio;
+    thresholds->_maximumTextItemsToRecognizeIndividually = _maximumTextItemsToRecognizeIndividually;
+    thresholds->_minimumCanvasAndImageCoverage = _minimumCanvasAndImageCoverage;
+    return thresholds.leakRef();
+}
+
+- (void)setMinimumLegibleFontSize:(CGFloat)fontSize
+{
+    _minimumLegibleFontSize = clampThreshold(fontSize, 0, CGFLOAT_MAX, WebCore::TextExtraction::UncertainVisibilityThresholds { }.minimumLegibleFontSize);
+}
+
+- (void)setMinimumContrastRatio:(CGFloat)ratio
+{
+    _minimumContrastRatio = clampThreshold(ratio, 1, 21, WebCore::TextExtraction::UncertainVisibilityThresholds { }.minimumContrastRatio);
+}
+
+- (void)setMinimumUnclippedAreaRatio:(CGFloat)ratio
+{
+    _minimumUnclippedAreaRatio = clampThreshold(ratio, 0, 1, WebCore::TextExtraction::UncertainVisibilityThresholds { }.minimumUnclippedAreaRatio);
+}
+
+- (void)setMinimumCanvasAndImageCoverage:(CGFloat)coverage
+{
+    _minimumCanvasAndImageCoverage = clampThreshold(coverage, 0, 1, defaultMinimumCanvasAndImageCoverage);
+}
+
+@end
 
 @implementation _WKTextExtractionConfiguration {
     RetainPtr<_WKJSHandle> _targetNode;
@@ -40,6 +100,7 @@
     RetainPtr<NSDictionary<NSString *, NSString *>> _replacementStrings;
     RetainPtr<NSArray<_WKJSHandle *>> _nodesToSkip;
     RetainPtr<NSArray<WKFrameInfo *>> _additionalFrames;
+    RetainPtr<_WKTextExtractionUncertainVisibilityThresholds> _uncertainVisibilityThresholds;
 }
 
 - (instancetype)init
@@ -88,6 +149,18 @@
     _includeTextInAutoFilledControls = NO;
     _includeOffscreenPasswordFields = NO;
     _includeSelectOptions = NO;
+}
+
+- (_WKTextExtractionUncertainVisibilityThresholds *)uncertainVisibilityThresholds
+{
+    if (!_uncertainVisibilityThresholds)
+        _uncertainVisibilityThresholds = adoptNS([[_WKTextExtractionUncertainVisibilityThresholds alloc] init]);
+    return _uncertainVisibilityThresholds.get();
+}
+
+- (void)setUncertainVisibilityThresholds:(_WKTextExtractionUncertainVisibilityThresholds *)thresholds
+{
+    _uncertainVisibilityThresholds = adoptNS([thresholds copy]);
 }
 
 - (_WKJSHandle *)targetNode

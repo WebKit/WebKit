@@ -5124,6 +5124,13 @@ header: <WebCore/TextExtractionTypes.h>
 [CustomHeader] enum class WebCore::TextExtraction::TextVisibility : bool;
 
 header: <WebCore/TextExtractionTypes.h>
+[CustomHeader] struct WebCore::TextExtraction::UncertainVisibilityThresholds {
+    double minimumLegibleFontSize;
+    double minimumContrastRatio;
+    double minimumUnclippedAreaRatio;
+};
+
+header: <WebCore/TextExtractionTypes.h>
 [CustomHeader] struct WebCore::TextExtraction::Interaction {
     WebCore::TextExtraction::Action action;
     String text;
@@ -5158,7 +5165,7 @@ header: <WebCore/TextExtractionTypes.h>
     std::optional<WebCore::NodeIdentifier> contextMenuTargetNodeIdentifier;
     bool mergeParagraphs;
     bool skipNearlyTransparentContent;
-    bool detectTextWithUncertainVisibility;
+    std::optional<WebCore::TextExtraction::UncertainVisibilityThresholds> uncertainVisibilityThresholds;
     WebCore::TextExtraction::NodeIdentifierInclusion nodeIdentifierInclusion;
     OptionSet<WebCore::TextExtraction::EventListenerCategory> eventListenerCategories;
     bool includeAccessibilityAttributes;

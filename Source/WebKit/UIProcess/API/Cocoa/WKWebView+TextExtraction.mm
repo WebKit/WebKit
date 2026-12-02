@@ -225,7 +225,7 @@ static std::optional<WebCore::NodeIdentifier> activeContextMenuTargetNodeIdentif
 - (Vector<String>)_activeNativeMenuItemTitles;
 - (BOOL)_hasActiveNativeMenu;
 #if ENABLE(TEXT_EXTRACTION_FILTER) && HAVE(VISION)
-- (void)_recognizeTextInCanvasesAndImagesInResult:(WebCore::TextExtraction::Result&&)result completionHandler:(CompletionHandler<void(std::optional<WebCore::TextExtraction::Result>&&)>&&)completionHandler;
+- (void)_recognizeTextInCanvasesAndImagesInResult:(WebCore::TextExtraction::Result&&)result minimumCoverage:(double)minimumCoverage completionHandler:(CompletionHandler<void(std::optional<WebCore::TextExtraction::Result>&&)>&&)completionHandler;
 #endif
 @end
 
@@ -960,6 +960,19 @@ static size_t countTextItemsWithUncertainVisibility(const WebCore::TextExtractio
     if (configuration.textRecognitionPolicy != _WKTextExtractionTextRecognitionPolicyAllText && !(configuration.filterOptions & _WKTextExtractionFilterTextRecognition))
         RELEASE_LOG_ERROR(TextExtraction, "<%@: %p> Ignoring textRecognitionPolicy, since filterOptions does not include _WKTextExtractionFilterTextRecognition", [self class], self);
     bool recognizeOnlyTextWithUncertainVisibility = shouldRecognizeOnlyTextWithUncertainVisibility(configuration, preferences->textExtractionFilterEnabled());
+    RetainPtr uncertainVisibilityThresholds = [configuration uncertainVisibilityThresholds];
+    std::optional<WebCore::TextExtraction::UncertainVisibilityThresholds> coreUncertainVisibilityThresholds;
+    if (recognizeOnlyTextWithUncertainVisibility) {
+        coreUncertainVisibilityThresholds = WebCore::TextExtraction::UncertainVisibilityThresholds {
+            .minimumLegibleFontSize = [uncertainVisibilityThresholds minimumLegibleFontSize],
+            .minimumContrastRatio = [uncertainVisibilityThresholds minimumContrastRatio],
+            .minimumUnclippedAreaRatio = [uncertainVisibilityThresholds minimumUnclippedAreaRatio],
+        };
+    }
+#if ENABLE(TEXT_EXTRACTION_FILTER) && HAVE(VISION)
+    size_t maximumTextItemsToRecognizeIndividually = [uncertainVisibilityThresholds maximumTextItemsToRecognizeIndividually];
+    double minimumCanvasAndImageCoverage = [uncertainVisibilityThresholds minimumCanvasAndImageCoverage];
+#endif
     auto rectInRootView = [&] -> std::optional<WebCore::FloatRect> {
         if (CGRectIsNull(rectInWebView))
             return std::nullopt;
@@ -996,7 +1009,7 @@ static size_t countTextItemsWithUncertainVisibility(const WebCore::TextExtractio
             .contextMenuTargetNodeIdentifier = contextMenuTargetNodeIdentifier,
             .mergeParagraphs = mergeParagraphs,
             .skipNearlyTransparentContent = skipNearlyTransparentContent,
-            .detectTextWithUncertainVisibility = recognizeOnlyTextWithUncertainVisibility,
+            .uncertainVisibilityThresholds = coreUncertainVisibilityThresholds,
             .nodeIdentifierInclusion = nodeIdentifierInclusion,
             .eventListenerCategories = coreEventListenerCategories(configuration.eventListenerCategories),
             .includeAccessibilityAttributes = !!configuration.includeAccessibilityAttributes,
@@ -1037,6 +1050,8 @@ static size_t countTextItemsWithUncertainVisibility(const WebCore::TextExtractio
         completion = WTF::move(completion)
 #if ENABLE(TEXT_EXTRACTION_FILTER) && HAVE(VISION)
         , recognizeOnlyTextWithUncertainVisibility
+        , maximumTextItemsToRecognizeIndividually
+        , minimumCanvasAndImageCoverage
         , rectInWebView
         , startTime
 #endif
@@ -1055,18 +1070,17 @@ static size_t countTextItemsWithUncertainVisibility(const WebCore::TextExtractio
 
 #if ENABLE(TEXT_EXTRACTION_FILTER) && HAVE(VISION)
         if (recognizeOnlyTextWithUncertainVisibility) {
-            static constexpr auto maximumTextItemsToValidateIndividually = 10;
-            if (!strongSelf->_textExtractionRecognizedWords && countTextItemsWithUncertainVisibility(result.rootItem) > maximumTextItemsToValidateIndividually) {
+            if (!strongSelf->_textExtractionRecognizedWords && countTextItemsWithUncertainVisibility(result.rootItem) > maximumTextItemsToRecognizeIndividually) {
                 auto results = Box<WebCore::TextExtraction::Result>::create(WTF::move(result));
-                Ref afterRecognizingWords = MainRunLoopCallbackAggregator::create([weakSelf = WeakObjCPtr<WKWebView>(strongSelf.get()), results, completion = WTF::move(completion)] mutable {
+                Ref afterRecognizingWords = MainRunLoopCallbackAggregator::create([weakSelf = WeakObjCPtr<WKWebView>(strongSelf.get()), results, minimumCanvasAndImageCoverage, completion = WTF::move(completion)] mutable {
                     if (RetainPtr strongSelf = weakSelf.get())
-                        [strongSelf _recognizeTextInCanvasesAndImagesInResult:WTF::move(*results) completionHandler:WTF::move(completion)];
+                        [strongSelf _recognizeTextInCanvasesAndImagesInResult:WTF::move(*results) minimumCoverage:minimumCanvasAndImageCoverage completionHandler:WTF::move(completion)];
                     else
                         completion(WTF::move(*results));
                 });
                 return [strongSelf _recognizeWordsInSnapshotOfRect:rectInWebView startTime:startTime aggregator:WTF::move(afterRecognizingWords)];
             }
-            return [strongSelf _recognizeTextInCanvasesAndImagesInResult:WTF::move(result) completionHandler:WTF::move(completion)];
+            return [strongSelf _recognizeTextInCanvasesAndImagesInResult:WTF::move(result) minimumCoverage:minimumCanvasAndImageCoverage completionHandler:WTF::move(completion)];
         }
 #endif
 
@@ -1364,11 +1378,9 @@ static void collectVisibleCanvasesAndImages(WebCore::TextExtraction::Item& item,
         collectVisibleCanvasesAndImages(child, visibleRect, regions);
 }
 
-- (void)_recognizeTextInCanvasesAndImagesInResult:(WebCore::TextExtraction::Result&&)result completionHandler:(CompletionHandler<void(std::optional<WebCore::TextExtraction::Result>&&)>&&)completionHandler
+- (void)_recognizeTextInCanvasesAndImagesInResult:(WebCore::TextExtraction::Result&&)result minimumCoverage:(double)minimumCoverage completionHandler:(CompletionHandler<void(std::optional<WebCore::TextExtraction::Result>&&)>&&)completionHandler
 {
     using namespace WebCore::TextExtraction;
-
-    static constexpr auto minimumCoveredFractionOfView = 0.25;
 
 #if PLATFORM(IOS_FAMILY)
     WebCore::FloatRect visibleRect { [self convertRect:self.bounds toView:_contentView.get()] };
@@ -1382,7 +1394,7 @@ static void collectVisibleCanvasesAndImages(WebCore::TextExtraction::Item& item,
     WebCore::Region coveredRegion;
     for (auto& [item, visiblePart] : borrow(regions))
         coveredRegion.unite(WebCore::enclosingIntRect(visiblePart));
-    if (coveredRegion.totalArea() < minimumCoveredFractionOfView * visibleRect.area())
+    if (coveredRegion.totalArea() < minimumCoverage * visibleRect.area())
         return completionHandler(WTF::move(*results));
 
     WebCore::FloatRect coveredBounds { coveredRegion.bounds() };

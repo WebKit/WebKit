@@ -329,7 +329,7 @@ struct TraversalContext {
     unsigned onlyCollectTextAndLinksCount { 0 };
     bool mergeParagraphs { false };
     bool skipNearlyTransparentContent { false };
-    bool detectTextWithUncertainVisibility { false };
+    std::optional<UncertainVisibilityThresholds> uncertainVisibilityThresholds;
     NodeIdentifierInclusion nodeIdentifierInclusion { NodeIdentifierInclusion::None };
     bool includeAccessibilityAttributes { false };
     unsigned visibleTextLength { 0 };
@@ -669,12 +669,11 @@ static float onScreenFontSize(const RenderText& renderer)
     return fontSize;
 }
 
-static bool hasUncertainVisibility(const RenderText& renderer)
+static bool hasUncertainVisibility(const RenderText& renderer, const UncertainVisibilityThresholds& thresholds)
 {
     CheckedRef style = renderer.style();
 
-    static constexpr auto minimumLegibleFontSize = 4.f;
-    if (onScreenFontSize(renderer) < minimumLegibleFontSize)
+    if (onScreenFontSize(renderer) < thresholds.minimumLegibleFontSize)
         return true;
 
     auto textColor = style->visitedDependentTextFillColorApplyingColorFilter();
@@ -714,17 +713,15 @@ static bool hasUncertainVisibility(const RenderText& renderer)
     for (size_t index = backgroundColors.size(); index--;)
         backdrop = blendSourceOver(backdrop, borrow(backgroundColors)[index]);
 
-    static constexpr auto minimumContrastRatioToConsiderVisible = 1.5;
-    if (contrastRatio(blendSourceOver(backdrop, textColor), backdrop) < minimumContrastRatioToConsiderVisible)
+    if (contrastRatio(blendSourceOver(backdrop, textColor), backdrop) < thresholds.minimumContrastRatio)
         return true;
 
     FloatRect boundingBox = renderer.absoluteBoundingBoxRect();
     if (boundingBox.isEmpty() || !boundingBox.intersects(protect(renderer.view())->documentRect()))
         return true;
 
-    static constexpr auto minimumUnclippedAreaRatio = 0.1;
     FloatRect clippedRect = renderer.pixelSnappedAbsoluteClippedOverflowRect();
-    return clippedRect.isEmpty() || clippedRect.area() < minimumUnclippedAreaRatio * boundingBox.area();
+    return clippedRect.isEmpty() || clippedRect.area() < thresholds.minimumUnclippedAreaRatio * boundingBox.area();
 }
 
 static inline RefPtr<Node> visualProxyForTransparentControl(const HTMLInputElement& input)
@@ -947,8 +944,8 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
             auto& [textContent, selectedRange] = iterator->value;
             context.visibleTextLength += textContent.length();
             TextItemData textData { { }, selectedRange, textContent, { } };
-            if (CheckedPtr textRenderer = dynamicDowncast<RenderText>(*renderer); textRenderer && context.detectTextWithUncertainVisibility)
-                textData.visibility = hasUncertainVisibility(*textRenderer) ? TextVisibility::Uncertain : TextVisibility::Evident;
+            if (CheckedPtr textRenderer = dynamicDowncast<RenderText>(*renderer); textRenderer && context.uncertainVisibilityThresholds)
+                textData.visibility = hasUncertainVisibility(*textRenderer, *context.uncertainVisibilityThresholds) ? TextVisibility::Uncertain : TextVisibility::Evident;
             return { WTF::move(textData) };
         }
         return { SkipExtraction::Self };
@@ -2212,7 +2209,7 @@ Result extractItem(Request&& request, LocalFrame& frame)
             .onlyCollectTextAndLinksCount = 0,
             .mergeParagraphs = request.mergeParagraphs,
             .skipNearlyTransparentContent = request.skipNearlyTransparentContent,
-            .detectTextWithUncertainVisibility = request.detectTextWithUncertainVisibility,
+            .uncertainVisibilityThresholds = request.uncertainVisibilityThresholds,
             .nodeIdentifierInclusion = request.nodeIdentifierInclusion,
             .includeAccessibilityAttributes = request.includeAccessibilityAttributes,
         };
