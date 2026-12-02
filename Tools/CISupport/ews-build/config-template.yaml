@@ -608,14 +608,6 @@ builders:
     configuration: release
     architectures: [arm64]
     workernames: {$map: {$eval: "range(0, 4)"}, each(i): {$eval: "pop(workers, \"tag == 'mac-golden-gate-aws'\").name"}}
-  - name: tvOS-27-Simulator-Build-EWS
-    shortname: tv-sim
-    icon: buildOnly
-    factory: tvOSBuildFactory
-    platform: tvos-simulator-27
-    configuration: release
-    architectures: [arm64]
-    workernames: {$map: {$eval: "range(0, 4)"}, each(i): {$eval: "pop(workers, \"tag == 'mac-golden-gate-aws'\").name"}}
   - name: visionOS-27-Build-EWS
     shortname: vision
     icon: buildOnly
@@ -788,7 +780,7 @@ unusedWorkers:
 schedulers:
   - type: AnyBranchScheduler
     name: pull_request
-    builderNames: [Bindings-Tests-EWS, GTK-Build-EWS, iOS-26-Build-EWS, iOS-27-Simulator-Build-EWS, JSC-Tests-O3-Debug-arm64-EWS, macOS-Golden-Gate-Debug-Build-EWS, macOS-Sequoia-Release-Build-EWS, macOS-Safer-CPP-Checks-EWS, Apple-iOS-26-Safer-CPP-Checks-EWS, Services-EWS, Style-EWS, Style-EWS, tvOS-27-Build-EWS, tvOS-27-Simulator-Build-EWS, visionOS-27-Build-EWS, visionOS-27-Simulator-Build-EWS, watchOS-27-Build-EWS, watchOS-27-Simulator-Build-EWS, WPE-Build-EWS, WebKitPerl-Tests-EWS, WebKitPy-Tests-EWS, PlayStation-Build-EWS, Win-Build-EWS, GTK-GTK3-GCC-Build-EWS]
+    builderNames: [Bindings-Tests-EWS, GTK-Build-EWS, iOS-26-Build-EWS, iOS-27-Simulator-Build-EWS, JSC-Tests-O3-Debug-arm64-EWS, macOS-Golden-Gate-Debug-Build-EWS, macOS-Sequoia-Release-Build-EWS, macOS-Safer-CPP-Checks-EWS, Apple-iOS-26-Safer-CPP-Checks-EWS, Services-EWS, Style-EWS, Style-EWS, tvOS-27-Build-EWS, visionOS-27-Build-EWS, visionOS-27-Simulator-Build-EWS, watchOS-27-Build-EWS, watchOS-27-Simulator-Build-EWS, WPE-Build-EWS, WebKitPerl-Tests-EWS, WebKitPy-Tests-EWS, PlayStation-Build-EWS, Win-Build-EWS, GTK-GTK3-GCC-Build-EWS]
   - type: AnyBranchScheduler
     name: merge_queue
     builderNames: [Merge-Queue]

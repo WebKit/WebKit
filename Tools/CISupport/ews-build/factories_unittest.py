@@ -588,25 +588,6 @@ class TestExpectedBuildSteps(unittest.TestCase):
             'validate-change',
             'compile-webkit'
         ],
-        'tvOS-27-Simulator-Build-EWS': [
-            'configure-build',
-            'check-change-relevance',
-            'validate-change',
-            'configuration',
-            'clean-up-git-repo',
-            'clean-webkitbuild-if-base-changed',
-            'set-credential-helper',
-            'checkout-source',
-            'fetch-branch-references',
-            'checkout-specific-revision',
-            'show-identifier',
-            'show-webkit-version',
-            'checkout-pull-request',
-            'validate-change-content',
-            'kill-old-processes',
-            'validate-change',
-            'compile-webkit'
-        ],
         'PlayStation-Build-EWS': [
             'configure-build',
             'check-change-relevance',
@@ -1334,7 +1315,6 @@ class TestBuildQueueChangeRelevance(unittest.TestCase):
         'watchOS-27-Build-EWS',
         'watchOS-27-Simulator-Build-EWS',
         'tvOS-27-Build-EWS',
-        'tvOS-27-Simulator-Build-EWS',
         'visionOS-27-Build-EWS',
         'PlayStation-Build-EWS',
         'GTK-GTK3-GCC-Build-EWS',
