@@ -2148,6 +2148,7 @@ TEST(WKUserContentController, MessageHandlerInjectsWebKitNamespace)
     EXPECT_FALSE([[webView objectByEvaluatingJavaScript:@"window.webkit.evaluateScript"] boolValue]);
     EXPECT_FALSE([[webView objectByEvaluatingJavaScript:@"window.webkit.createJSHandle"] boolValue]);
     EXPECT_FALSE([[webView objectByEvaluatingJavaScript:@"window.webkit.createNodeSnapshot"] boolValue]);
+    EXPECT_FALSE([[webView objectByEvaluatingJavaScript:@"window.webkit.resolvedFontsForNode"] boolValue]);
 }
 
 TEST(WKUserContentController, PostMessageDuringPageClose)
@@ -2171,4 +2172,93 @@ TEST(WKUserContentController, PostMessageDuringPageClose)
         if (!i)
             [webView _close];
     }
+}
+
+TEST(WKUserContentController, ResolvedFontsAccess)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
+    [webView synchronouslyLoadHTMLString:
+        @"<style>"
+        @"@font-face { font-family: 'TestWebFont'; src: url('Ahem.ttf') format('truetype'); }"
+        @"#webfont { font-family: 'TestWebFont'; }"
+        @"#installed { font-family: 'Helvetica'; }"
+        @"#system { font-family: system-ui; }"
+        @"</style>"
+        @"<h1 id='webfont'>Hello WebFont</h1>"
+        @"<p id='installed'>Hello Installed</p>"
+        @"<p id='system'>Hello System</p>"];
+
+    // Not exposed to the page world or to private worlds without autofillScriptingEnabled / allowAutofill.
+    EXPECT_FALSE([[webView objectByEvaluatingJavaScript:@"!!(window.webkit && window.webkit.resolvedFontsForNode)"] boolValue]);
+
+    RetainPtr disallowedConfig = adoptNS([WKContentWorldConfiguration new]);
+    RetainPtr<WKContentWorld> disallowedWorld = [WKContentWorld worldWithConfiguration:disallowedConfig.get()];
+    EXPECT_FALSE([[webView objectByEvaluatingJavaScript:@"!!(window.webkit && window.webkit.resolvedFontsForNode)" inFrame:nil inContentWorld:disallowedWorld.get()] boolValue]);
+
+    RetainPtr allowedConfig = adoptNS([WKContentWorldConfiguration new]);
+    allowedConfig.get().autofillScriptingEnabled = YES;
+    RetainPtr<WKContentWorld> allowedWorld = [WKContentWorld worldWithConfiguration:allowedConfig.get()];
+
+    __block bool done = false;
+    NSString *script =
+        @"await document.fonts.load('16px TestWebFont');"
+        @"await document.fonts.ready;"
+        @"const webInfo = window.webkit.resolvedFontsForNode(document.getElementById('webfont'));"
+        @"const installedInfo = window.webkit.resolvedFontsForNode(document.getElementById('installed'));"
+        @"const systemInfo = window.webkit.resolvedFontsForNode(document.getElementById('system'));"
+        @"const detachedInfo = window.webkit.resolvedFontsForNode(document.createElement('div'));"
+        @"let reloaded = false;"
+        @"if (webInfo[0]?.data instanceof ArrayBuffer && webInfo[0].data.byteLength > 0) {"
+        @"    const face = new FontFace('ReloadedWebFont', webInfo[0].data);"
+        @"    await face.load();"
+        @"    reloaded = face.status === 'loaded';"
+        @"}"
+        @"return {"
+        @"    webCount: webInfo.length,"
+        @"    webIsWebFont: webInfo[0]?.isWebFont,"
+        @"    webIsSystemFont: webInfo[0]?.isSystemFont,"
+        @"    webSourceURL: webInfo[0]?.sourceURL,"
+        @"    webHasData: webInfo[0]?.data instanceof ArrayBuffer && webInfo[0].data.byteLength > 0,"
+        @"    webReloaded: reloaded,"
+        @"    installedCount: installedInfo.length,"
+        @"    installedIsWebFont: installedInfo[0]?.isWebFont,"
+        @"    installedIsSystemFont: installedInfo[0]?.isSystemFont,"
+        @"    installedFamily: installedInfo[0]?.familyName,"
+        @"    installedHasPostScript: typeof installedInfo[0]?.postScriptName === 'string' && installedInfo[0].postScriptName.length > 0,"
+        @"    installedDataIsNull: installedInfo[0]?.data === null,"
+        @"    installedURLIsNull: installedInfo[0]?.sourceURL === null,"
+        @"    systemIsWebFont: systemInfo[0]?.isWebFont,"
+        @"    systemIsSystemFont: systemInfo[0]?.isSystemFont,"
+        @"    systemDataIsNull: systemInfo[0]?.data === null,"
+        @"    detachedCount: detachedInfo.length,"
+        @"};";
+
+    [webView callAsyncJavaScript:script arguments:nil inFrame:nil inContentWorld:allowedWorld.get() completionHandler:^(id result, NSError *error) {
+        EXPECT_NULL(error);
+        EXPECT_TRUE([result isKindOfClass:NSDictionary.class]);
+        NSDictionary *dict = (NSDictionary *)result;
+        EXPECT_EQ([dict[@"webCount"] integerValue], 1);
+        EXPECT_TRUE([dict[@"webIsWebFont"] boolValue]);
+        EXPECT_FALSE([dict[@"webIsSystemFont"] boolValue]);
+        EXPECT_TRUE([dict[@"webSourceURL"] isKindOfClass:NSString.class]);
+        EXPECT_TRUE([(NSString *)dict[@"webSourceURL"] hasSuffix:@"/Ahem.ttf"]);
+        EXPECT_TRUE([dict[@"webHasData"] boolValue]);
+        EXPECT_TRUE([dict[@"webReloaded"] boolValue]);
+
+        EXPECT_EQ([dict[@"installedCount"] integerValue], 1);
+        EXPECT_FALSE([dict[@"installedIsWebFont"] boolValue]);
+        EXPECT_FALSE([dict[@"installedIsSystemFont"] boolValue]);
+        EXPECT_WK_STREQ(dict[@"installedFamily"], "Helvetica");
+        EXPECT_TRUE([dict[@"installedHasPostScript"] boolValue]);
+        EXPECT_TRUE([dict[@"installedDataIsNull"] boolValue]);
+        EXPECT_TRUE([dict[@"installedURLIsNull"] boolValue]);
+
+        EXPECT_FALSE([dict[@"systemIsWebFont"] boolValue]);
+        EXPECT_TRUE([dict[@"systemIsSystemFont"] boolValue]);
+        EXPECT_TRUE([dict[@"systemDataIsNull"] boolValue]);
+
+        EXPECT_EQ([dict[@"detachedCount"] integerValue], 0);
+        done = true;
+    }];
+    TestWebKitAPI::Util::run(&done);
 }

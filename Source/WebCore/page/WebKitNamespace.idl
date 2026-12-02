@@ -35,8 +35,20 @@
     [EnabledForWorld=isNonNormal, CallWith=CurrentGlobalObject] any evaluateScript(DOMString source, optional USVString? url = null);
     [EnabledForGlobalObject=allowsJSHandleCreation] WebKitJSHandle createJSHandle(object object);
     [EnabledForWorld=allowNodeSnapshotCreation] WebKitNodeSnapshot createNodeSnapshot(Node node, optional WebKitNodeSnapshotInit init = {});
+    [EnabledForWorld=allowAutofill] sequence<WebKitResolvedFont> resolvedFontsForNode(Node node);
 };
 
 dictionary WebKitNodeSnapshotInit {
     boolean deep = false;
+};
+
+[
+    JSGenerateToJSObject
+] dictionary WebKitResolvedFont {
+    DOMString familyName = "";
+    DOMString? postScriptName = null;
+    boolean isWebFont = false;
+    boolean isSystemFont = false;
+    ArrayBuffer? data = null;
+    USVString? sourceURL = null;
 };
