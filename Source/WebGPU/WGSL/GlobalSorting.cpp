@@ -33,9 +33,8 @@
 #include "WGSLShaderModule.h"
 #include <wtf/Borrow.h>
 #include <wtf/DataLog.h>
-#include <wtf/Deque.h>
 #include <wtf/HashMap.h>
-#include <wtf/ListHashSet.h>
+#include <wtf/OrderedHashSet.h>
 #include <wtf/SetForScope.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringBuilder.h>
@@ -55,7 +54,7 @@ public:
     class Node;
     struct EdgeHash;
     struct EdgeHashTraits;
-    using EdgeSet = ListHashSet<Edge, EdgeHash>;
+    using EdgeSet = OrderedHashSet<Edge, EdgeHash, EdgeHashTraits>;
 
     class Edge {
         friend EdgeHash;
@@ -82,13 +81,19 @@ public:
         }
 
     private:
+        explicit Edge(WTF::HashTableDeletedValueType)
+            : m_source(std::bit_cast<Node*>(static_cast<intptr_t>(-1)))
+            , m_target(nullptr)
+        {
+        }
+
         Node* m_source;
         Node* m_target;
     };
 
     struct EdgeHashTraits : HashTraits<Edge> {
         static constexpr bool emptyValueIsZero = true;
-        NODELETE static void constructDeletedValue(Edge& slot) { slot.m_source = std::bit_cast<Node*>(static_cast<intptr_t>(-1)); }
+        NODELETE static void constructDeletedValue(Edge& slot) { new (NotNull, std::addressof(slot)) Edge(WTF::HashTableDeletedValue); }
         NODELETE static bool isDeletedValue(const Edge& edge) { return edge.m_source == std::bit_cast<Node*>(static_cast<intptr_t>(-1)); }
     };
 
@@ -162,7 +167,9 @@ public:
         if constexpr (shouldLogGlobalSorting)
             dataLogLn("addEdge: source: ", nameForDeclaration(source.astNode()), ", target: ", target.astNode().name());
         auto result = m_edges.add(Edge(source, target));
-        Edge& edge = *result.iterator;
+        if (!result.isNewEntry)
+            return;
+        const Edge& edge = *result.iterator;
         source.outgoingEdges().add(edge);
         target.incomingEdges().add(edge);
     }
@@ -283,7 +290,6 @@ static std::optional<FailedCheck> reorder(AST::Declaration::List& list)
     }
 
     list.clear();
-    Deque<Graph::Node> queue;
 
     std::function<void(Graph::Node&, unsigned)> processNode;
     processNode = [&](Graph::Node& node, unsigned currentIndex) {

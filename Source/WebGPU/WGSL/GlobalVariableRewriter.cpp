@@ -36,7 +36,7 @@
 #include <wtf/Borrow.h>
 #include <wtf/DataLog.h>
 #include <wtf/HashMap.h>
-#include <wtf/ListHashSet.h>
+#include <wtf/OrderedHashSet.h>
 #include <wtf/SetForScope.h>
 #include <wtf/text/MakeString.h>
 
@@ -155,9 +155,9 @@ private:
     IndexMap<Vector<std::pair<unsigned, String>>> m_groupBindingMap;
     IndexMap<const Type*> m_structTypes;
     HashMap<String, AST::Variable*> m_defs;
-    ListHashSet<String> m_reads;
-    HashMap<AST::Function*, ListHashSet<String>> m_lengthParameters;
-    HashMap<AST::Function*, ListHashSet<String>> m_visitedFunctions;
+    OrderedHashSet<String> m_reads;
+    HashMap<AST::Function*, OrderedHashSet<String>> m_lengthParameters;
+    HashMap<AST::Function*, OrderedHashSet<String>> m_visitedFunctions;
     Reflection::EntryPointInformation* m_entryPointInformation { nullptr };
     HashMap<uint32_t, uint32_t> m_generateLayoutGroupMapping;
     PipelineLayout* m_generatedLayout { nullptr };
@@ -317,7 +317,7 @@ void RewriteGlobalVariables::visitCallee(const CallGraph::Callee& callee)
             }
 
             for (auto&  [caller, lengthParameter] : borrow(pendingLengthParameters)) {
-                auto result = m_lengthParameters.add(caller, ListHashSet<String> { });
+                auto result = m_lengthParameters.add(caller, OrderedHashSet<String> { });
                 result.iterator->value.add(lengthParameter);
             }
         }
@@ -345,15 +345,14 @@ void RewriteGlobalVariables::visitCallee(const CallGraph::Callee& callee)
 
 void RewriteGlobalVariables::visit(AST::Function& function)
 {
-    ListHashSet<String> reads;
+    OrderedHashSet<String> reads;
     for (auto& callee : m_shaderModule.callGraph().callees(function)) {
         visitCallee(callee);
 
         if (hasError())
             return;
 
-        for (const auto& read : m_reads)
-            reads.add(read);
+        reads.addAll(m_reads);
     }
     m_reads = WTF::move(reads);
     m_defs.clear();
@@ -722,7 +721,7 @@ Packing RewriteGlobalVariables::getPacking(AST::CallExpression& call)
             auto& base = getBase(arrayPointer, arrayOffset);
             auto& identifier = base.identifier();
             if (!m_globals.contains(identifier)) {
-                auto result = m_lengthParameters.add(m_currentFunction, ListHashSet<String> { });
+                auto result = m_lengthParameters.add(m_currentFunction, OrderedHashSet<String> { });
                 result.iterator->value.add(identifier);
             }
             auto lengthName = makeString("__"_s, identifier, "_ArrayLength"_s);

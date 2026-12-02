@@ -32,7 +32,6 @@
 #import <WebGPU/WebGPUCpp.h>
 #import <wtf/FastMalloc.h>
 #import <wtf/Hasher.h>
-#import <wtf/ListHashSet.h>
 #import <wtf/Lock.h>
 #import <wtf/Ref.h>
 #import <wtf/TZoneMalloc.h>
