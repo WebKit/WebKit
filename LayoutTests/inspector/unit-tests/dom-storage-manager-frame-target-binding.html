@@ -12,7 +12,10 @@ function test()
     function createFrameTarget()
     {
         // Commands sent to the stub go nowhere, e.g. IndexedDBManager asking the frame target for databases.
-        let connection = {_sendCommandToBackendWithCallback() { }};
+        let connection = {
+            _sendCommandToBackendWithCallback() { },
+            close() { },
+        };
         let target = new WI.FrameTarget(null, `unit-test-frame-target-${++counter}`, "Frame", connection);
         WI.targetManager.addTarget(target);
         return target;

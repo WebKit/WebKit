@@ -1337,7 +1337,8 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
 
         function didSetBreakpoint(target, error, breakpointIdentifier, locations) {
             if (error) {
-                WI.reportInternalError(error);
+                if (!target.isDestroyed)
+                    WI.reportInternalError(error);
                 return;
             }
 
@@ -1388,7 +1389,8 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         function didRemoveBreakpoint(target, error)
         {
             if (error) {
-                WI.reportInternalError(error);
+                if (!target.isDestroyed)
+                    WI.reportInternalError(error);
                 return;
             }
 

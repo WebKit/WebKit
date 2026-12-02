@@ -71,12 +71,26 @@ InspectorBackend.Connection = class InspectorBackendConnection
 
     dispatch(message)
     {
+        if (this.target?.isDestroyed)
+            return;
+
         let messageObject = typeof message === "string" ? JSON.parse(message) : message;
 
         if ("id" in messageObject)
             this._dispatchResponse(messageObject);
         else
             this._dispatchEvent(messageObject);
+    }
+
+    close()
+    {
+        if (this._pendingResponses.size) {
+            let pendingSequenceIds = Array.from(this._pendingResponses.keys());
+            setTimeout(() => {
+                for (let sequenceId of pendingSequenceIds)
+                    this._dispatchTargetDestroyedResponse(sequenceId);
+            });
+        }
     }
 
     runAfterPendingDispatches(callback)
@@ -154,6 +168,21 @@ InspectorBackend.Connection = class InspectorBackendConnection
             reject(new Error(messageObject["error"].message));
         else
             resolve(messageObject["result"]);
+    }
+
+    _dispatchTargetDestroyedResponse(sequenceId)
+    {
+        // Commands may be sent without awaiting a response. Mark the rejection as handled
+        // without changing what callers awaiting the original promise receive.
+        this._pendingResponses.get(sequenceId)?.promise?.promise.catch(() => {});
+
+        this._dispatchResponse({
+            id: sequenceId,
+            error: {
+                code: -32_000,
+                message: "Target was destroyed.",
+            },
+        });
     }
 
     _dispatchEvent(messageObject)
@@ -237,21 +266,25 @@ InspectorBackend.Connection = class InspectorBackendConnection
         if (!isEmptyObject(parameters))
             messageObject["params"] = parameters;
 
-        let responseData = {command, request: messageObject};
-
-        let responsePromise = new Promise(function(resolve, reject) {
-            responseData.promise = {resolve, reject};
-        });
+        let response = Promise.withResolvers();
+        let responseData = {command, request: messageObject, promise: response};
 
         this._pendingResponses.set(sequenceId, responseData);
         this._sendMessageToBackend(messageObject);
 
-        return responsePromise;
+        return response.promise;
     }
 
     _sendMessageToBackend(messageObject)
     {
         InspectorBackend.logProtocolMessage(this, InspectorBackend.ProtocolMessageType.Request, messageObject);
+
+        if (this.target?.isDestroyed) {
+            setTimeout(() => {
+                this._dispatchTargetDestroyedResponse(messageObject.id);
+            });
+            return;
+        }
 
         this.sendMessageToBackend(JSON.stringify(messageObject));
     }

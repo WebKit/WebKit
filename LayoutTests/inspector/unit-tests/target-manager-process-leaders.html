@@ -250,7 +250,12 @@ function test()
 
     function addFrameTarget(processIdentifier, {isProvisional} = {}) {
         // Commands sent to the stub go nowhere.
-        let connection = {_sendCommandToBackendWithCallback() { }, _sendCommandToBackendExpectingPromise() { return Promise.resolve(); }, dispatchProvisionalMessages() { }};
+        let connection = {
+            _sendCommandToBackendWithCallback() { },
+            _sendCommandToBackendExpectingPromise() { return Promise.resolve(); },
+            dispatchProvisionalMessages() { },
+            close() { },
+        };
         let target = new WI.FrameTarget(null, `unit-test-frame-target-${++counter}`, "Frame", connection, {isProvisional, processIdentifier});
         WI.targetManager.addTarget(target);
         return target;

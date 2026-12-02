@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+let worker = new Worker("resources/worker-1.js");
+
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("Worker.TargetDestroyed");
+    suite.addTestCase({
+        name: "Worker.TargetDestroyed.PendingCommands",
+        async test() {
+            let target = WI.targets.find((target) => target.type === WI.TargetType.Worker);
+            InspectorTest.expectNotNull(target, "The page should have a worker target.");
+
+            let {result} = await target.RuntimeAgent.evaluate("new Promise(() => {})", "test");
+            let rejection = target.RuntimeAgent.awaitPromise(result.objectId).then(() => null, (error) => error.message);
+            // Fire-and-forget commands should not report an unhandled rejection.
+            target.RuntimeAgent.awaitPromise(result.objectId);
+
+            // Let the worker register both pending replies before terminating it.
+            await target.RuntimeAgent.evaluate("void 0");
+
+            let [rejectionMessage] = await Promise.all([
+                rejection,
+                WI.targetManager.awaitEvent(WI.TargetManager.Event.TargetRemoved),
+                InspectorTest.evaluateInPage("worker.terminate()"),
+            ]);
+            InspectorTest.expectEqual(rejectionMessage, "Target was destroyed.", "A pending command should reject when the worker is terminated.");
+
+            let didSendCommand = false;
+            let callbackError = await new Promise((resolve) => {
+                target.RuntimeAgent.evaluate("1", "test", (error) => {
+                    InspectorTest.expectTrue(didSendCommand, "The callback for a command to a destroyed target should be asynchronous.");
+                    resolve(error);
+                });
+                didSendCommand = true;
+            });
+            InspectorTest.expectEqual(callbackError, "Target was destroyed.", "A new command to a destroyed target should report the cancellation.");
+        },
+    });
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests protocol commands sent to a worker that is terminated.</p>
+</body>
+</html>

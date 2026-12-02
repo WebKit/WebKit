@@ -19,7 +19,10 @@ function test()
 
     function createFrameTarget()
     {
-        let connection = {_sendCommandToBackendWithCallback() { }};
+        let connection = {
+            _sendCommandToBackendWithCallback() { },
+            close() { },
+        };
         let target = new WI.FrameTarget(null, `unit-test-frame-target-${++counter}`, "Frame", connection);
         WI.targetManager.addTarget(target);
         target.addExecutionContext(new WI.ExecutionContext(target, ++counter, WI.ExecutionContext.Type.Normal, "", WI.networkManager.mainFrame.id));

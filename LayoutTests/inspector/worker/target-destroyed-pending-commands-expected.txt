@@ -1,0 +1,10 @@
+Tests protocol commands sent to a worker that is terminated.
+
+
+== Running test suite: Worker.TargetDestroyed
+-- Running test case: Worker.TargetDestroyed.PendingCommands
+PASS: The page should have a worker target.
+PASS: A pending command should reject when the worker is terminated.
+PASS: The callback for a command to a destroyed target should be asynchronous.
+PASS: A new command to a destroyed target should report the cancellation.
+
