@@ -185,6 +185,28 @@ void DrawingAreaCoordinatedGraphics::setDeviceScaleFactor(float deviceScaleFacto
     completionHandler();
 }
 
+void DrawingAreaCoordinatedGraphics::adoptLayersFromDrawingArea(DrawingArea& oldDrawingArea)
+{
+    // This is called when the page replaces its DrawingArea, e.g. when going back to a page suspended
+    // for a process swap. The layers are not adopted: the client of the layers, the renderer of the old
+    // DrawingArea, is destroyed here, while the page and its scrolling tree, whose nodes keep references
+    // to the layers, stay alive. The scrolling thread uses the client of the layers in
+    // applyLayerPositionsInternal() with the tree lock held, so hold it while the client is invalidated.
+    auto& oldCoordinatedDrawingArea = downcast<DrawingAreaCoordinatedGraphics>(oldDrawingArea);
+    Ref webPage = m_webPage;
+    RefPtr<ScrollingTree> scrollingTree;
+    if (RefPtr scrollingCoordinator = dynamicDowncast<AsyncScrollingCoordinator>(webPage->scrollingCoordinator()))
+        scrollingTree = scrollingCoordinator->scrollingTree();
+
+    if (!scrollingTree) {
+        oldCoordinatedDrawingArea.m_renderer = nullptr;
+        return;
+    }
+
+    Locker locker { scrollingTree->treeLock() };
+    oldCoordinatedDrawingArea.m_renderer = nullptr;
+}
+
 bool DrawingAreaCoordinatedGraphics::supportsAsyncScrolling() const
 {
     return m_supportsAsyncScrolling;
