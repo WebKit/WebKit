@@ -54,9 +54,12 @@
             transition:0.5s;
             margin-left:calc(50vw - 400px);
             background-color:var(--bg);
-            portal-transform:rotateX(30deg) auto translateZ(-3cm);
+            portal-transform:auto rotateX(30deg);
             portal-action:orbit;
             environment-map: "day";
+        }
+        :root.volumetric #world {
+            portal-transform:auto;
         }
 
         :root.dark #world {
@@ -83,13 +86,13 @@
 
         @keyframes flip-back {
             0% { transform:scale(100%)  rotateZ(180deg); }
-            50% { transform:translateY(4cm) rotateZ(90deg); }
+            50% { transform:translateY(1.5cm) rotateZ(90deg); }
             100% { transform:scale(100%) rotateZ(0deg); }
         }
 
         @keyframes flip-over {
             0% { transform:scale(100%)  rotateZ(0deg); }
-            50% { transform:translateY(4cm) rotateZ(90deg); }
+            50% { transform:translateY(1.5cm) rotateZ(90deg); }
             100% { transform:scale(100%) rotateZ(180deg); }
         }
 
