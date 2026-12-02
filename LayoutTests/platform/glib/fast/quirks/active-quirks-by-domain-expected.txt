@@ -149,6 +149,8 @@ https://www.goodreads.com/
     NeedsStyleSheetInjectedQuirk
         styleSheet: .TruncatedContent:focus-visible, .TruncatedContent__text:focus-visible { outline-offset: inset; }
 https://www.google.com/
+    NeedsSingleOwnerIPAddressCookieCapQuirk
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -156,6 +158,8 @@ https://www.google.com/
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
 https://www.google.com/search
+    NeedsSingleOwnerIPAddressCookieCapQuirk
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -163,6 +167,8 @@ https://www.google.com/search
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
 https://www.google.com/search/howsearchworks
+    NeedsSingleOwnerIPAddressCookieCapQuirk
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -170,11 +176,15 @@ https://www.google.com/search/howsearchworks
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
 https://www.google.co.jp/search
+    NeedsSingleOwnerIPAddressCookieCapQuirk
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
         secondaryURL: [*://myaccount.google.com/*?*startPath=profile-picture*]
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
 https://www.google.com/maps
+    NeedsSingleOwnerIPAddressCookieCapQuirk
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -184,6 +194,8 @@ https://www.google.com/maps
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
     ShouldDispatchSimulatedMouseEventsQuirk
 https://www.google.com/maps/
+    NeedsSingleOwnerIPAddressCookieCapQuirk
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -193,6 +205,8 @@ https://www.google.com/maps/
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
     ShouldDispatchSimulatedMouseEventsQuirk
 https://www.google.com/maps/@37.33,-122.01,15z
+    NeedsSingleOwnerIPAddressCookieCapQuirk
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -202,6 +216,8 @@ https://www.google.com/maps/@37.33,-122.01,15z
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
     ShouldDispatchSimulatedMouseEventsQuirk
 https://www.google.com/mapsearch
+    NeedsSingleOwnerIPAddressCookieCapQuirk
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -209,6 +225,8 @@ https://www.google.com/mapsearch
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
 https://maps.google.com/maps/
+    NeedsSingleOwnerIPAddressCookieCapQuirk
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -219,6 +237,8 @@ https://maps.google.com/maps/
     ShouldDispatchSimulatedMouseEventsQuirk
 https://docs.google.com/
     InputMethodUsesCorrectKeyEventOrder
+    NeedsSingleOwnerIPAddressCookieCapQuirk
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -226,6 +246,8 @@ https://docs.google.com/
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
 https://translate.google.com/
+    NeedsSingleOwnerIPAddressCookieCapQuirk
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -233,6 +255,8 @@ https://translate.google.com/
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
 https://mail.google.com/
+    NeedsSingleOwnerIPAddressCookieCapQuirk
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -240,6 +264,8 @@ https://mail.google.com/
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
 https://sites.google.com/
+    NeedsSingleOwnerIPAddressCookieCapQuirk
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -249,6 +275,8 @@ https://sites.google.com/
     ShouldPreventTouchEndDispatchQuirk
         elementSelector: .DPvwYc.sm8sCf
 https://meet.google.com/
+    NeedsSingleOwnerIPAddressCookieCapQuirk
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -257,6 +285,8 @@ https://meet.google.com/
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
     ShouldEnableCameraBackgroundPlayback
 https://www.google.co.uk/
+    NeedsSingleOwnerIPAddressCookieCapQuirk
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
         secondaryURL: [*://myaccount.google.com/*?*startPath=profile-picture*]
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
@@ -586,6 +616,8 @@ https://www.yelp.com/
 https://www.youtube.com/
     HasBrokenEncryptedMediaAPISupportQuirk
     NeedsScrollbarWidthThinDisabledQuirk
+    NeedsSingleOwnerIPAddressCookieCapQuirk
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSingleOwnerLoginStorageAccessQuirk
         secondaryURL: [*://*.google.com/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
