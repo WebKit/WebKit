@@ -648,6 +648,21 @@
             ]
         },
         {
+            "bugs": ["rdar://188122325"],
+            "comment": "youtube.com checks the Google session from an accounts.google.com/ServiceLogin iframe. Treating the pair as a login pair lets one Sign in click grant that iframe storage access on every youtube.com page.",
+            "matches": ["*://*.youtube.com/*"],
+            "behaviors": [
+                {
+                    "id": "NeedsSingleOwnerLoginStorageAccessQuirk",
+                    "secondaryURL": ["*://*.google.com/*"]
+                },
+                {
+                    "id": "NeedsStorageAccessOnLoginButtonClickQuirk",
+                    "elementSelector": "a[href^=\"https://accounts.google.com/ServiceLogin\"], a[href^=\"https://accounts.google.com/ServiceLogin\"] *"
+                }
+            ]
+        },
+        {
             "bugs": ["rdar://73582895"],
             "comment": "home.nest.com checks the Google session from an accounts.google.com iframe. Treating the pair as a login pair keeps the popup sign-in's storage access across tabs.",
             "matches": ["*://*.nest.com/*"],

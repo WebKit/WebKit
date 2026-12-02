@@ -592,8 +592,12 @@ https://www.yelp.com/
 https://www.youtube.com/
     HasBrokenEncryptedMediaAPISupportQuirk
     NeedsScrollbarWidthThinDisabledQuirk
+    NeedsSingleOwnerLoginStorageAccessQuirk
+        secondaryURL: [*://*.google.com/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
+    NeedsStorageAccessOnLoginButtonClickQuirk
+        elementSelector: a[href^="https://accounts.google.com/ServiceLogin"], a[href^="https://accounts.google.com/ServiceLogin"] *
     NeedsYouTubeCaptionQuirk
 https://www.youtube-nocookie.com/
     (none)

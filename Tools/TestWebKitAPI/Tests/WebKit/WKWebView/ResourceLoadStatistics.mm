@@ -2592,11 +2592,11 @@ TEST(ResourceLoadStatistics, CNAMECloakingCapStillAppliesToOtherSites)
 
 #if PLATFORM(MAC)
 
-// rdar://73582895: home.nest.com reads the Google session from an accounts.google.com iframe. Once the
-// user grants that iframe storage access, other nest.com pages should get it without asking again, and
-// so should pages loaded after a network process restart. On Mac the sign-in button quirk only runs in
-// Safari, so the iframe requests access itself here.
-TEST(ResourceLoadStatistics, NestGoogleStorageAccessReachesOtherPagesAndSurvivesRestart)
+// Some sites read the Google session from an accounts.google.com iframe. Once the user grants that
+// iframe storage access, other pages on the site should get it without asking again, and so should
+// pages loaded after a network process restart. On Mac the sign-in button quirk only runs in Safari,
+// so the iframe requests access itself here.
+static void checkGoogleStorageAccessReachesOtherPagesAndSurvivesRestart(NSString *loginPageURL, NSString *topFrameDomain, NSString *directoryPrefix)
 {
     using namespace TestWebKitAPI;
     // The iframe's own load is checked rather than document.cookie. On SDKs without cookie partitioning
@@ -2632,8 +2632,8 @@ TEST(ResourceLoadStatistics, NestGoogleStorageAccessReachesOtherPagesAndSurvives
         }
     }, HTTPServer::Protocol::HttpsProxy };
 
-    RetainPtr<NSURL> dataStoreRoot = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"NestGoogleStorageAccessDataStore"] isDirectory:YES];
-    RetainPtr<NSURL> itpRoot = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"NestGoogleStorageAccessITP"] isDirectory:YES];
+    RetainPtr<NSURL> dataStoreRoot = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[directoryPrefix stringByAppendingString:@"DataStore"]] isDirectory:YES];
+    RetainPtr<NSURL> itpRoot = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[directoryPrefix stringByAppendingString:@"ITP"]] isDirectory:YES];
     RetainPtr fileManager = [NSFileManager defaultManager];
     [fileManager removeItemAtURL:dataStoreRoot.get() error:nil];
     [fileManager removeItemAtURL:itpRoot.get() error:nil];
@@ -2652,10 +2652,11 @@ TEST(ResourceLoadStatistics, NestGoogleStorageAccessReachesOtherPagesAndSurvives
     [configuration setWebsiteDataStore:dataStore.get()];
 
     __block unsigned promptCount = 0;
+    __block RetainPtr expectedTopFrameDomain = topFrameDomain;
     RetainPtr uiDelegate = adoptNS([TestUIDelegate new]);
     uiDelegate.get().requestStorageAccessPanelForDomain = ^(WKWebView *, NSString *subFrameDomain, NSString *topFrameDomain, void (^completionHandler)(BOOL)) {
         EXPECT_WK_STREQ(@"google.com", subFrameDomain);
-        EXPECT_WK_STREQ(@"nest.com", topFrameDomain);
+        EXPECT_WK_STREQ(expectedTopFrameDomain.get(), topFrameDomain);
         ++promptCount;
         completionHandler(YES);
     };
@@ -2688,7 +2689,7 @@ TEST(ResourceLoadStatistics, NestGoogleStorageAccessReachesOtherPagesAndSurvives
         return webView;
     };
     auto loadLoginPage = [&] -> RetainPtr<TestWKWebView> {
-        RetainPtr webView = load(@"https://home.nest.com/login");
+        RetainPtr webView = load(loginPageURL);
         if (!webView)
             return nullptr;
         bool iframeLoaded = waitUntil(^BOOL {
@@ -2706,7 +2707,7 @@ TEST(ResourceLoadStatistics, NestGoogleStorageAccessReachesOtherPagesAndSurvives
     ASSERT_TRUE(googleView) << "load accounts.google.com/set-cookie";
 
     RetainPtr firstView = loadLoginPage();
-    ASSERT_TRUE(firstView) << "load home.nest.com/login and its iframe";
+    ASSERT_TRUE(firstView) << "load the login page and its iframe";
     EXPECT_WK_STREQ(iframeCookieHeader, "");
     EXPECT_WK_STREQ(iframeCookie(firstView.get()).get(), "");
 
@@ -2714,7 +2715,7 @@ TEST(ResourceLoadStatistics, NestGoogleStorageAccessReachesOtherPagesAndSurvives
     bool prompted = waitUntil(^BOOL {
         return promptCount == 1;
     });
-    ASSERT_TRUE(prompted) << "storage access prompt for google.com under nest.com";
+    ASSERT_TRUE(prompted) << "storage access prompt for google.com";
     bool firstPageHasCookie = waitUntil(^BOOL {
         return [iframeCookie(firstView.get()) isEqualToString:@"auth=signedin"];
     });
@@ -2740,6 +2741,19 @@ TEST(ResourceLoadStatistics, NestGoogleStorageAccessReachesOtherPagesAndSurvives
     }
     EXPECT_WK_STREQ(iframeCookieHeader, "auth=signedin");
     EXPECT_EQ(promptCount, 1u);
+}
+
+// rdar://73582895
+TEST(ResourceLoadStatistics, NestGoogleStorageAccessReachesOtherPagesAndSurvivesRestart)
+{
+    checkGoogleStorageAccessReachesOtherPagesAndSurvivesRestart(@"https://home.nest.com/login", @"nest.com", @"NestGoogleStorageAccess");
+}
+
+// rdar://188122325: YouTube's passive ServiceLogin check runs in an accounts.google.com iframe with no
+// user gesture, so it only gets Google's cookies from a grant that already covers every youtube.com page.
+TEST(ResourceLoadStatistics, YouTubeGoogleStorageAccessReachesOtherPagesAndSurvivesRestart)
+{
+    checkGoogleStorageAccessReachesOtherPagesAndSurvivesRestart(@"https://www.youtube.com/login", @"youtube.com", @"YouTubeGoogleStorageAccess");
 }
 
 #endif // PLATFORM(MAC)

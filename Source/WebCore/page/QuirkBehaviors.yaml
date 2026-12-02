@@ -312,6 +312,7 @@ NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk:
   implementation: custom
 
 # nest.com, google.com: rdar://73582895
+# youtube.com, google.com: rdar://188122325
 NeedsSingleOwnerLoginStorageAccessQuirk:
   conditions: [SecondaryURL]
   conditionsRequired: true
