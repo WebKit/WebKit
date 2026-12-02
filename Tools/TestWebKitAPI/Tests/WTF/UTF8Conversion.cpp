@@ -848,6 +848,120 @@ TEST(WTF_UTF8Conversion, BufferHoldsConversionOfSourceLength)
     };
     expectBufferHoldsConversionOfSourceLength<char8_t, char16_t>(convert, utf8Sources);
     expectBufferHoldsConversionOfSourceLength<char8_t, char16_t>(convertReplacingInvalidSequences, utf8Sources);
+    expectBufferHoldsConversionOfSourceLength<char8_t, Latin1Character>(convert, utf8Sources);
+}
+
+TEST(WTF_UTF8Conversion, UTF8ToUTF16AndLatin1MatchReference)
+{
+    using namespace WTF;
+    using namespace WTF::Unicode;
+
+    static constexpr std::array<std::span<const char8_t>, 7> validPieces { {
+        u8"\u00E9"_span, u8"\u00FF"_span, u8"\u0100"_span, u8"\u4E00"_span, u8"\U0001F600"_span, u8"\uFFFE"_span, u8"\0"_span,
+    } };
+    static constexpr auto invalid1 = char8Array(0x80);
+    static constexpr auto invalid2 = char8Array(0xFF);
+    static constexpr auto invalid3 = char8Array(0xC0, 0x80);
+    static constexpr auto invalid4 = char8Array(0xE4, 0xB8);
+    static constexpr auto invalid5 = char8Array(0xF0, 0x9F, 0x98);
+    static constexpr auto invalid6 = char8Array(0xED, 0xA0, 0x80);
+    static constexpr auto invalid7 = char8Array(0xF4, 0x90, 0x80, 0x80);
+    static constexpr std::array<std::span<const char8_t>, 7> invalidPieces { {
+        invalid1, invalid2, invalid3, invalid4, invalid5, invalid6, invalid7,
+    } };
+
+    auto check = [](std::span<const char8_t> source) {
+        Vector<char16_t> expected16;
+        Vector<Latin1Character> expectedLatin1;
+        size_t length16 = source.size();
+        size_t lengthLatin1 = source.size();
+        for (size_t offset = 0; offset < source.size(); ) {
+            size_t start = offset;
+            char32_t character;
+            U8_NEXT_SPAN(source, offset, character);
+            if (static_cast<int32_t>(character) < 0 || U_IS_SURROGATE(character)) {
+                length16 = std::min(length16, start);
+                lengthLatin1 = std::min(lengthLatin1, start);
+                break;
+            }
+            if (character > 0xFF)
+                lengthLatin1 = std::min(lengthLatin1, start);
+            else if (lengthLatin1 == source.size())
+                expectedLatin1.append(character);
+            if (U_IS_BMP(character))
+                expected16.append(character);
+            else {
+                expected16.append(U16_LEAD(character));
+                expected16.append(U16_TRAIL(character));
+            }
+        }
+
+        Vector<char16_t> buffer16(source.size());
+        auto result16 = convert(source, buffer16.mutableSpan());
+        EXPECT_EQ(length16 == source.size() ? ConversionResultCode::Success : ConversionResultCode::SourceInvalid, result16.code);
+        EXPECT_EQ(length16, result16.sourceLength);
+        EXPECT_TRUE(std::ranges::equal(expected16, result16.buffer));
+
+        Vector<Latin1Character> bufferLatin1(source.size());
+        auto resultLatin1 = convert(source, bufferLatin1.mutableSpan());
+        EXPECT_EQ(lengthLatin1 == source.size() ? ConversionResultCode::Success : ConversionResultCode::SourceInvalid, resultLatin1.code);
+        EXPECT_EQ(lengthLatin1, resultLatin1.sourceLength);
+        EXPECT_TRUE(std::ranges::equal(expectedLatin1, resultLatin1.buffer));
+    };
+
+    // Long enough for simdutf's vectorized paths, with the piece around their block boundaries.
+    for (size_t position : { 0, 15, 16, 17, 31, 32, 63, 64, 65, 95 }) {
+        for (auto pieces : { validPieces, invalidPieces }) {
+            for (auto piece : pieces) {
+                Vector<char8_t> source(FillWith { }, 100, u8'a');
+                memcpySpan(source.mutableSpan().subspan(position), piece);
+                check(source.span());
+                check(source.span().first(position + piece.size()));
+            }
+        }
+    }
+}
+
+TEST(WTF_UTF8Conversion, UTF16ToUTF8MatchesReference)
+{
+    using namespace WTF::Unicode;
+
+    auto check = [](std::span<const char16_t> source) {
+        Vector<char8_t> expected;
+        size_t expectedLength = source.size();
+        for (size_t offset = 0; offset < source.size(); ) {
+            size_t start = offset;
+            char32_t character;
+            U16_NEXT(source, offset, source.size(), character);
+            if (U_IS_SURROGATE(character)) {
+                expectedLength = start;
+                break;
+            }
+            std::array<char8_t, U8_MAX_LENGTH> encoded;
+            size_t encodedLength = 0;
+            U8_APPEND_UNSAFE(encoded, encodedLength, character);
+            expected.append(std::span { encoded }.first(encodedLength));
+        }
+
+        Vector<char8_t> buffer(source.size() * 3);
+        auto result = convert(source, buffer.mutableSpan());
+        EXPECT_EQ(expectedLength == source.size() ? ConversionResultCode::Success : ConversionResultCode::SourceInvalid, result.code);
+        EXPECT_EQ(expectedLength, result.sourceLength);
+        EXPECT_TRUE(std::ranges::equal(expected, result.buffer));
+    };
+
+    // Long enough for simdutf's vectorized paths, with the pieces around their block boundaries.
+    static constexpr std::array<std::array<char16_t, 2>, 6> pieces { {
+        { 0xE9, 'a' }, { 0x4E00, 'a' }, { 0xD83D, 0xDE00 }, { 0xD800, 'a' }, { 0xDC00, 'a' }, { 0xDC00, 0xD800 },
+    } };
+    for (size_t position : { 0, 7, 8, 15, 16, 17, 31, 32, 63, 64, 65, 98 }) {
+        for (auto& piece : pieces) {
+            Vector<char16_t> source(FillWith { }, 100, u'a');
+            memcpySpan(source.mutableSpan().subspan(position), std::span { piece });
+            check(source.span());
+            check(source.span().first(position + 1));
+        }
+    }
 }
 
 } // namespace

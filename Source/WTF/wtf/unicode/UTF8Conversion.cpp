@@ -28,6 +28,7 @@
 #include <wtf/unicode/UTF8Conversion.h>
 
 #include <unicode/uchar.h>
+#include <wtf/ASCIICType.h>
 #include <wtf/SIMDUTF.h>
 #include <wtf/text/icu/UnicodeExtras.h>
 #include <wtf/unicode/CharacterNames.h>
@@ -74,6 +75,12 @@ template<> NODELETE bool append<char8_t>(std::span<char8_t> characters, size_t& 
     return sawError;
 }
 
+template<> NODELETE bool append<Latin1Character>(std::span<Latin1Character> characters, size_t& offset, char32_t character)
+{
+    characters[offset++] = character;
+    return false;
+}
+
 template<> NODELETE bool append<char16_t>(std::span<char16_t> characters, size_t& offset, char32_t character)
 {
     UBool sawError = false;
@@ -93,6 +100,12 @@ template<Replacement replacement = Replacement::None, typename SourceCharacterTy
             resultCode = ConversionResultCode::SourceInvalid;
             break;
         }
+        if constexpr (std::is_same_v<BufferCharacterType, Latin1Character>) {
+            if (!isLatin1(character)) {
+                resultCode = ConversionResultCode::SourceInvalid;
+                break;
+            }
+        }
         if (bufferOffset == buffer.size()) {
             resultCode = ConversionResultCode::TargetExhausted;
             break;
@@ -107,6 +120,8 @@ template<Replacement replacement = Replacement::None, typename SourceCharacterTy
     return { resultCode, buffer.first(bufferOffset), sourceOffset };
 }
 
+// simdutf's _with_errors functions report where the first sequence they can't convert starts, but not
+// how much they wrote, so the conversions below convert the valid part before that again.
 ConversionResult<char8_t> convert(std::span<const char16_t> source, std::span<char8_t> buffer)
 {
     size_t requiredLength = simdutf::utf8_length_from_utf16le(source);
@@ -119,12 +134,35 @@ ConversionResult<char8_t> convert(std::span<const char16_t> source, std::span<ch
     if (result.error == simdutf::error_code::SUCCESS) [[likely]]
         return { ConversionResultCode::Success, buffer.first(result.count), source.size() };
 
-    return convertInternal(source, buffer);
+    size_t length = simdutf::convert_valid_utf16le_to_utf8(source.first(result.count), buffer);
+    return { ConversionResultCode::SourceInvalid, buffer.first(length), result.count };
 }
 
+// Each UTF-8 code unit becomes at most one UTF-16 code unit or Latin-1 character.
 ConversionResult<char16_t> convert(std::span<const char8_t> source, std::span<char16_t> buffer)
 {
-    return convertInternal(source, buffer);
+    if (buffer.size() < source.size())
+        return convertInternal(source, buffer);
+
+    auto result = simdutf::convert_utf8_to_utf16_with_errors(source, buffer);
+    if (result.error == simdutf::error_code::SUCCESS) [[likely]]
+        return { ConversionResultCode::Success, buffer.first(result.count), source.size() };
+
+    size_t length = simdutf::convert_valid_utf8_to_utf16(source.first(result.count), buffer);
+    return { ConversionResultCode::SourceInvalid, buffer.first(length), result.count };
+}
+
+ConversionResult<Latin1Character> convert(std::span<const char8_t> source, std::span<Latin1Character> buffer)
+{
+    if (buffer.size() < source.size())
+        return convertInternal(source, buffer);
+
+    auto result = simdutf::convert_utf8_to_latin1_with_errors(source, byteCast<char>(buffer));
+    if (result.error == simdutf::error_code::SUCCESS) [[likely]]
+        return { ConversionResultCode::Success, buffer.first(result.count), source.size() };
+
+    size_t length = simdutf::convert_valid_utf8_to_latin1(source.first(result.count), byteCast<char>(buffer));
+    return { ConversionResultCode::SourceInvalid, buffer.first(length), result.count };
 }
 
 SUPPRESS_NODELETE ConversionResult<char8_t> convert(std::span<const Latin1Character> source, std::span<char8_t> buffer)

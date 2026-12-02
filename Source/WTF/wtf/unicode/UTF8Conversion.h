@@ -39,7 +39,8 @@ enum class ConversionResultCode : uint8_t {
 };
 
 // These convert as many complete code points as fit in the buffer. Those that don't replace
-// invalid sequences stop at the first one. sourceLength is how much of the source they converted.
+// invalid sequences stop at the first one, and the Latin-1 one also at the first code point it
+// can't represent. sourceLength is how much of the source they converted.
 template<typename CharacterType> struct ConversionResult {
     ConversionResultCode code { };
     std::span<CharacterType> buffer { };
@@ -47,6 +48,7 @@ template<typename CharacterType> struct ConversionResult {
 };
 
 WTF_EXPORT_PRIVATE ConversionResult<char16_t> convert(std::span<const char8_t>, std::span<char16_t>);
+WTF_EXPORT_PRIVATE ConversionResult<Latin1Character> convert(std::span<const char8_t>, std::span<Latin1Character>);
 WTF_EXPORT_PRIVATE ConversionResult<char8_t> convert(std::span<const char16_t>, std::span<char8_t>);
 NODELETE WTF_EXPORT_PRIVATE ConversionResult<char8_t> convert(std::span<const Latin1Character>, std::span<char8_t>);
 

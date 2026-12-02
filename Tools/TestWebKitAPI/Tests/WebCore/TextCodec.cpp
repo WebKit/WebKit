@@ -254,6 +254,85 @@ static Vector<uint8_t> testEncodeUTF16(std::initializer_list<char16_t> character
     return testEncode(std::span<const char16_t> { characters });
 }
 
+static String decodeUTF8InChunks(std::span<const uint8_t> input, size_t chunkSize, bool stopOnError, bool& sawError)
+{
+    auto codec = newTextCodec(PAL::TextEncoding { "UTF-8"_s });
+    StringBuilder result;
+    sawError = false;
+    for (size_t offset = 0; ; offset += chunkSize) {
+        auto chunk = input.subspan(std::min(offset, input.size()));
+        bool flush = chunk.size() <= chunkSize;
+        result.append(codec->decode(chunk.first(std::min(chunk.size(), chunkSize)), flush, stopOnError, sawError));
+        if (flush || (stopOnError && sawError))
+            return result.toString();
+    }
+}
+
+TEST(TextCodec, UTF8LongInputs)
+{
+    static constexpr std::array<std::span<const char8_t>, 13> pieces { {
+        u8"\u00E9"_span, u8"\u00FF"_span, u8"\u0100"_span, u8"\u4E00"_span, u8"\U0001F600"_span, u8"\uFEFF"_span, u8"\0"_span,
+        u8"\x80"_span, u8"\xFF"_span, u8"\xC0\x80"_span, u8"\xE4\xB8"_span, u8"\xF0\x9F\x98"_span, u8"\xED\xA0\x80"_span,
+    } };
+
+    // Long enough for simdutf's vectorized paths, with the piece around their block boundaries, and split
+    // into chunks of various sizes.
+    for (size_t position : { 0, 15, 16, 17, 31, 32, 63, 64, 65, 95 }) {
+        for (auto piece : pieces) {
+            Vector<uint8_t> input(FillWith { }, 100, 'a');
+            memcpySpan(input.mutableSpan().subspan(position), byteCast<uint8_t>(piece));
+            auto expected = String::fromUTF8ReplacingInvalidSequences(input.span());
+            bool expectedError = String::fromUTF8(input.span()).isNull();
+            for (size_t chunkSize : { 1, 2, 3, 5, 16, 17, 64, 100 }) {
+                bool sawError;
+                EXPECT_EQ(expected, decodeUTF8InChunks(input.span(), chunkSize, false, sawError));
+                EXPECT_EQ(expectedError, sawError);
+            }
+
+            bool sawError = false;
+            auto codec = newTextCodec(PAL::TextEncoding { "UTF-8"_s });
+            auto decoded = codec->decode(input.span(), true, false, sawError);
+            EXPECT_EQ(!expectedError && expected.containsOnlyLatin1(), decoded.is8Bit());
+
+            size_t validLength = 0;
+            while (validLength < input.size() && !String::fromUTF8(input.span().first(validLength + 1)).isNull())
+                ++validLength;
+            for (size_t chunkSize : { 1, 3, 64, 100 }) {
+                bool sawErrorStopping;
+                auto decodedStopping = decodeUTF8InChunks(input.span(), chunkSize, true, sawErrorStopping);
+                EXPECT_EQ(expectedError, sawErrorStopping);
+                EXPECT_EQ(expectedError ? String::fromUTF8(input.span().first(validLength)) : expected, decodedStopping);
+            }
+        }
+    }
+}
+
+TEST(TextCodec, UTF8ByteOrderMark)
+{
+    auto decode = [](std::initializer_list<std::span<const char8_t>> chunks, bool stripByteOrderMark) {
+        auto codec = newTextCodec(PAL::TextEncoding { "UTF-8"_s });
+        if (stripByteOrderMark)
+            codec->stripByteOrderMark();
+        StringBuilder result;
+        bool is8Bit = true;
+        for (size_t i = 0; i < chunks.size(); ++i) {
+            bool sawError = false;
+            auto decoded = codec->decode(byteCast<uint8_t>(chunks.begin()[i]), i == chunks.size() - 1, false, sawError);
+            is8Bit &= decoded.is8Bit();
+            result.append(decoded);
+        }
+        return std::pair { result.toString(), is8Bit };
+    };
+
+    EXPECT_EQ(std::pair(String { "abc"_s }, true), decode({ u8"\uFEFFabc"_span }, true));
+    EXPECT_EQ(std::pair(String { u8"\u00E9"_span }, true), decode({ u8"\uFEFF\u00E9"_span }, true));
+    EXPECT_EQ(std::pair(String { u8"\uFEFFabc"_span }, false), decode({ u8"\uFEFFabc"_span }, false));
+    EXPECT_EQ(String { "a"_s }, decode({ u8"\xEF"_span, u8"\xBB\xBF"_span, u8"a"_span }, true).first);
+    EXPECT_EQ(String { "a"_s }, decode({ u8""_span, u8"\uFEFFa"_span }, true).first);
+    EXPECT_EQ(String { u8"\uFEFF"_span }, decode({ u8"\uFEFF\uFEFF"_span }, true).first);
+    EXPECT_EQ(String { u8"a\uFEFF"_span }, decode({ u8"a"_span, u8"\uFEFF"_span }, true).first);
+}
+
 TEST(TextCodec, UTF8Encode)
 {
     EXPECT_EQ(decodeHexTestBytes("61 62 63"), testEncode("abc"_s));

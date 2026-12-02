@@ -47,6 +47,7 @@ private:
 
     bool handlePartialSequence(std::span<Latin1Character>& destination, std::span<const uint8_t>& source, bool flush);
     void handlePartialSequence(std::span<char16_t>& destination, std::span<const uint8_t>& source, bool flush, bool stopOnError, bool& sawError);
+    void savePartialSequence(std::span<const uint8_t>&);
     NODELETE void consumePartialSequenceByte();
 
     int m_partialSequenceSize { 0 };

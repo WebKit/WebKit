@@ -26,7 +26,6 @@
 #include "config.h"
 #include "TextCodecUTF8.h"
 
-#include "TextCodecASCIIFastPath.h"
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/CString.h>
@@ -34,6 +33,7 @@
 #include <wtf/text/StringBuffer.h>
 #include <wtf/text/WTFString.h>
 #include <wtf/unicode/CharacterNames.h>
+#include <wtf/unicode/UTF8Conversion.h>
 
 namespace PAL {
 
@@ -167,6 +167,16 @@ NODELETE static inline int decodeNonASCIISequence(std::span<const uint8_t> seque
     return ((sequence[0] << 18) + (sequence[1] << 12) + (sequence[2] << 6) + sequence[3]) - 0x03C82080;
 }
 
+NODELETE static size_t lengthOfCompleteSequences(std::span<const uint8_t> source)
+{
+    for (size_t i = 1; i <= std::min<size_t>(source.size(), U8_MAX_LENGTH - 1); ++i) {
+        uint8_t byte = source[source.size() - i];
+        if (!U8_IS_TRAIL(byte))
+            return nonASCIISequenceLength(byte) > i ? source.size() - i : source.size();
+    }
+    return source.size();
+}
+
 NODELETE static inline std::span<char16_t> appendCharacter(std::span<char16_t> destination, int character)
 {
     ASSERT(character != nonCharacter);
@@ -179,6 +189,17 @@ NODELETE static inline std::span<char16_t> appendCharacter(std::span<char16_t> d
         skip(destination, 2);
     }
     return destination;
+}
+
+void TextCodecUTF8::savePartialSequence(std::span<const uint8_t>& source)
+{
+    if (source.empty())
+        return;
+    RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(source.size() < m_partialSequence.size());
+    ASSERT(!m_partialSequenceSize);
+    m_partialSequenceSize = source.size();
+    memcpySpan(std::span { m_partialSequence }, source);
+    source = { };
 }
 
 void TextCodecUTF8::consumePartialSequenceByte()
@@ -314,8 +335,13 @@ String TextCodecUTF8::decode(std::span<const uint8_t> bytes, bool flush, bool st
     StringBuffer<Latin1Character> buffer(bufferSize);
 
     auto source = bytes;
-    auto* alignedEnd = WTF::alignToMachineWord(std::to_address(source.end()));
     auto destination = buffer.span();
+
+    static constexpr std::array<uint8_t, 3> byteOrderMarkUTF8 { 0xEF, 0xBB, 0xBF };
+    if (m_shouldStripByteOrderMark && !m_partialSequenceSize && spanHasPrefix(source, std::span { byteOrderMarkUTF8 })) {
+        skip(source, byteOrderMarkUTF8.size());
+        m_shouldStripByteOrderMark = false;
+    }
 
     do {
         if (m_partialSequenceSize) {
@@ -331,54 +357,12 @@ String TextCodecUTF8::decode(std::span<const uint8_t> bytes, bool flush, bool st
                 break;
         }
 
-        while (!source.empty()) {
-            if (isASCII(source[0])) {
-                // Fast path for ASCII. Most UTF-8 text will be ASCII.
-                if (WTF::isAlignedToMachineWord(source.data())) {
-                    while (source.data() < alignedEnd) {
-                        auto chunk = reinterpretCastSpanStartTo<const WTF::MachineWord>(source);
-                        if (!WTF::containsOnlyASCII<Latin1Character>(chunk))
-                            break;
-                        copyASCIIMachineWord(destination, source);
-                        skip(source, sizeof(WTF::MachineWord));
-                        skip(destination, sizeof(WTF::MachineWord));
-                    }
-                    if (source.empty())
-                        break;
-                    if (!isASCII(source[0]))
-                        continue;
-                }
-                consume(destination) = consume(source);
-                continue;
-            }
-            auto count = nonASCIISequenceLength(source[0]);
-            int character;
-            if (!count)
-                character = nonCharacter;
-            else {
-                if (count > source.size()) {
-                    RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(source.size() < m_partialSequence.size());
-                    ASSERT(!m_partialSequenceSize);
-                    m_partialSequenceSize = source.size();
-                    memcpySpan(std::span { m_partialSequence }, source.first(m_partialSequenceSize));
-                    source = { };
-                    break;
-                }
-                character = decodeNonASCIISequence(source, count);
-            }
-            if (character == nonCharacter) {
-                sawError = true;
-                if (stopOnError)
-                    break;
-
-                goto upConvertTo16Bit;
-            }
-            if (!isLatin1(character))
-                goto upConvertTo16Bit;
-
-            skip(source, count);
-            consume(destination) = character;
-        }
+        auto result = convert(byteCast<char8_t>(source.first(lengthOfCompleteSequences(source))), destination);
+        skip(source, result.sourceLength);
+        skip(destination, result.buffer.size());
+        if (result.code != ConversionResultCode::Success)
+            goto upConvertTo16Bit;
+        savePartialSequence(source);
     } while (m_partialSequenceSize);
 
     buffer.shrink(destination.data() - buffer.characters());
@@ -417,24 +401,12 @@ upConvertTo16Bit:
         }
 
         while (!source.empty()) {
-            if (isASCII(source[0])) {
-                // Fast path for ASCII. Most UTF-8 text will be ASCII.
-                if (WTF::isAlignedToMachineWord(source.data())) {
-                    while (source.data() < alignedEnd) {
-                        auto chunk = reinterpretCastSpanStartTo<const WTF::MachineWord>(source);
-                        if (!WTF::containsOnlyASCII<Latin1Character>(chunk))
-                            break;
-                        copyASCIIMachineWord(destination16, source);
-                        skip(source, sizeof(WTF::MachineWord));
-                        skip(destination16, sizeof(WTF::MachineWord));
-                    }
-                    if (source.empty())
-                        break;
-                    if (!isASCII(source[0]))
-                        continue;
-                }
-                consume(destination16) = consume(source);
-                continue;
+            auto result = convert(byteCast<char8_t>(source.first(lengthOfCompleteSequences(source))), destination16);
+            skip(source, result.sourceLength);
+            skip(destination16, result.buffer.size());
+            if (result.code == ConversionResultCode::Success) {
+                savePartialSequence(source);
+                break;
             }
             auto count = nonASCIISequenceLength(source[0]);
             int character;
@@ -442,11 +414,7 @@ upConvertTo16Bit:
                 character = nonCharacter;
             else {
                 if (count > source.size()) {
-                    RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(source.size() < m_partialSequence.size());
-                    ASSERT(!m_partialSequenceSize);
-                    m_partialSequenceSize = source.size();
-                    memcpySpan(std::span { m_partialSequence }, source.first(m_partialSequenceSize));
-                    source = { };
+                    savePartialSequence(source);
                     break;
                 }
                 character = decodeNonASCIISequence(source, count);
@@ -460,8 +428,6 @@ upConvertTo16Bit:
                 continue;
             }
             skip(source, count);
-            if (character == byteOrderMark && destination16.data() == buffer16.characters() && std::exchange(m_shouldStripByteOrderMark, false))
-                continue;
             destination16 = appendCharacter(destination16, character);
         }
     } while (m_partialSequenceSize);
