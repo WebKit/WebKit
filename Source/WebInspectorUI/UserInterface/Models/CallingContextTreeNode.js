@@ -197,17 +197,11 @@ WI.CallingContextTreeNode = class CallingContextTreeNode
             children: children
         };
 
-        let timestamps = [];
-        let frameStartTime = Number.MAX_VALUE;
-        let frameEndTime = Number.MIN_VALUE;
-        for (let i = 0; i < this._timestamps.length; i++) {
-            let timestamp = this._timestamps[i];
-            if (startTime <= timestamp && timestamp <= endTime) {
-                timestamps.push(timestamp);
-                frameStartTime = Math.min(frameStartTime, timestamp);
-                frameEndTime = Math.max(frameEndTime, timestamp);
-            }
-        }
+        let lowerIndex = this._timestamps.lowerBound(startTime);
+        let upperIndex = this._timestamps.upperBound(endTime);
+        let timestamps = this._timestamps.slice(lowerIndex, upperIndex);
+        let frameStartTime = timestamps.firstValue ?? Number.MAX_VALUE;
+        let frameEndTime = timestamps.lastValue ?? Number.MIN_VALUE;
 
         cpuProfileNode.callInfo = {
             callCount: timestamps.length, // Totally not callCount, but oh well, this makes life easier because of field names.

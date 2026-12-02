@@ -1,0 +1,135 @@
+<!doctype html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createSyncSuite("WI.CallingContextTree.toCPUProfilePayload");
+
+    const stackA = [
+        {sourceID: 1, line: 10, column: 1, name: "aLeaf", url: "a.js"},
+        {sourceID: 1, line: 20, column: 1, name: "aOuter", url: "a.js"},
+    ];
+    const stackB = [
+        {sourceID: 2, line: 30, column: 1, name: "bLeaf", url: "b.js"},
+        {sourceID: 2, line: 40, column: 1, name: "bOuter", url: "b.js"},
+    ];
+
+    const aTimes = [1, 2, 3, 4, 5];
+    const bTimes = [2, 4];
+    const allTimes = [...aTimes, ...bTimes];
+
+    let tree = new WI.CallingContextTree(null);
+    for (let [timestamp, stackFrames] of [[1, stackA], [2, stackA], [2, stackB], [3, stackA], [4, stackA], [4, stackB], [5, stackA]])
+        tree.updateTreeWithStackTrace({timestamp, stackFrames}, 0.001);
+
+    function expectedCallInfo(timestamps, numSamples, startTime, endTime) {
+        let inRange = timestamps.filter((timestamp) => startTime <= timestamp && timestamp <= endTime);
+        return {
+            callCount: inRange.length,
+            startTime: inRange.firstValue ?? Number.MAX_VALUE,
+            endTime: inRange.lastValue ?? Number.MIN_VALUE,
+            totalTime: (inRange.length / numSamples) * (endTime - startTime),
+        };
+    }
+
+    function checkCallInfo(callInfo, expected, label) {
+        InspectorTest.expectEqual(callInfo.callCount, expected.callCount, `${label}: callCount should count the samples in the range.`);
+        InspectorTest.expectEqual(callInfo.startTime, expected.startTime, `${label}: startTime should be the first sample in the range.`);
+        InspectorTest.expectEqual(callInfo.endTime, expected.endTime, `${label}: endTime should be the last sample in the range.`);
+        InspectorTest.expectEqual(callInfo.totalTime, expected.totalTime, `${label}: totalTime should be the share of all samples in the range, times the range length.`);
+    }
+
+    function checkRange(startTime, endTime) {
+        let label = `range [${startTime}, ${endTime}]`;
+        let payload = tree.toCPUProfilePayload(startTime, endTime);
+
+        let numSamples = allTimes.filter((timestamp) => startTime <= timestamp && timestamp <= endTime).length;
+
+        let expectedStacks = [];
+        for (let [timestamps, outerName, leafName] of [[aTimes, "aOuter", "aLeaf"], [bTimes, "bOuter", "bLeaf"]]) {
+            if (timestamps.some((timestamp) => startTime <= timestamp && timestamp <= endTime))
+                expectedStacks.push({timestamps, outerName, leafName});
+        }
+
+        InspectorTest.expectEqual(payload.rootNodes.length, expectedStacks.length, `${label}: only stacks with a sample in the range should appear.`);
+
+        for (let i = 0; i < expectedStacks.length; ++i) {
+            let {timestamps, outerName, leafName} = expectedStacks[i];
+            let expected = expectedCallInfo(timestamps, numSamples, startTime, endTime);
+
+            let outerNode = payload.rootNodes[i];
+            InspectorTest.expectEqual(outerNode.functionName, outerName, `${label}: root node ${i} should be ${outerName}.`);
+            checkCallInfo(outerNode.callInfo, expected, `${label}: ${outerName}`);
+
+            InspectorTest.expectEqual(outerNode.children.length, 1, `${label}: ${outerName} should have its one child.`);
+            let leafNode = outerNode.children[0];
+            InspectorTest.expectEqual(leafNode.functionName, leafName, `${label}: the child of ${outerName} should be ${leafName}.`);
+            checkCallInfo(leafNode.callInfo, expected, `${label}: ${leafName}`);
+            InspectorTest.expectEqual(leafNode.children.length, 0, `${label}: ${leafName} should have no children.`);
+        }
+    }
+
+    suite.addTestCase({
+        name: "WI.CallingContextTree.toCPUProfilePayload.FullRange",
+        test() {
+            checkRange(1, 5);
+            return true;
+        }
+    });
+
+    suite.addTestCase({
+        name: "WI.CallingContextTree.toCPUProfilePayload.BoundsEqualToSamples",
+        test() {
+            // Both bounds are inclusive, so a bound equal to a sample timestamp includes the sample.
+            checkRange(2, 4);
+            checkRange(2, 2);
+            return true;
+        }
+    });
+
+    suite.addTestCase({
+        name: "WI.CallingContextTree.toCPUProfilePayload.BoundsBetweenSamples",
+        test() {
+            checkRange(2.5, 3.5);
+            checkRange(4.5, 10);
+            checkRange(0, 1);
+            return true;
+        }
+    });
+
+    suite.addTestCase({
+        name: "WI.CallingContextTree.toCPUProfilePayload.EmptyRanges",
+        test() {
+            checkRange(2.25, 2.75);
+            checkRange(0, 0.5);
+            checkRange(6, 10);
+            return true;
+        }
+    });
+
+    suite.addTestCase({
+        name: "WI.CallingContextTree.toCPUProfilePayload.SingleSample",
+        test() {
+            let singleTree = new WI.CallingContextTree(null);
+            singleTree.updateTreeWithStackTrace({timestamp: 7, stackFrames: stackA}, 0.001);
+
+            let payload = singleTree.toCPUProfilePayload(7, 7);
+            InspectorTest.expectEqual(payload.rootNodes.length, 1, "A range equal to the one sample should include its stack.");
+            checkCallInfo(payload.rootNodes[0].callInfo, {callCount: 1, startTime: 7, endTime: 7, totalTime: 0}, "single sample");
+
+            payload = singleTree.toCPUProfilePayload(6, 6.5);
+            InspectorTest.expectEqual(payload.rootNodes.length, 0, "A range before the one sample should be empty.");
+            return true;
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Testing that WI.CallingContextTree.prototype.toCPUProfilePayload includes exactly the samples inside the inclusive time range.</p>
+</body>
+</html>

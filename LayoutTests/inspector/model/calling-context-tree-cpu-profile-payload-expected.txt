@@ -1,0 +1,137 @@
+Testing that WI.CallingContextTree.prototype.toCPUProfilePayload includes exactly the samples inside the inclusive time range.
+
+
+== Running test suite: WI.CallingContextTree.toCPUProfilePayload
+-- Running test case: WI.CallingContextTree.toCPUProfilePayload.FullRange
+PASS: range [1, 5]: only stacks with a sample in the range should appear.
+PASS: range [1, 5]: root node 0 should be aOuter.
+PASS: range [1, 5]: aOuter: callCount should count the samples in the range.
+PASS: range [1, 5]: aOuter: startTime should be the first sample in the range.
+PASS: range [1, 5]: aOuter: endTime should be the last sample in the range.
+PASS: range [1, 5]: aOuter: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [1, 5]: aOuter should have its one child.
+PASS: range [1, 5]: the child of aOuter should be aLeaf.
+PASS: range [1, 5]: aLeaf: callCount should count the samples in the range.
+PASS: range [1, 5]: aLeaf: startTime should be the first sample in the range.
+PASS: range [1, 5]: aLeaf: endTime should be the last sample in the range.
+PASS: range [1, 5]: aLeaf: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [1, 5]: aLeaf should have no children.
+PASS: range [1, 5]: root node 1 should be bOuter.
+PASS: range [1, 5]: bOuter: callCount should count the samples in the range.
+PASS: range [1, 5]: bOuter: startTime should be the first sample in the range.
+PASS: range [1, 5]: bOuter: endTime should be the last sample in the range.
+PASS: range [1, 5]: bOuter: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [1, 5]: bOuter should have its one child.
+PASS: range [1, 5]: the child of bOuter should be bLeaf.
+PASS: range [1, 5]: bLeaf: callCount should count the samples in the range.
+PASS: range [1, 5]: bLeaf: startTime should be the first sample in the range.
+PASS: range [1, 5]: bLeaf: endTime should be the last sample in the range.
+PASS: range [1, 5]: bLeaf: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [1, 5]: bLeaf should have no children.
+
+-- Running test case: WI.CallingContextTree.toCPUProfilePayload.BoundsEqualToSamples
+PASS: range [2, 4]: only stacks with a sample in the range should appear.
+PASS: range [2, 4]: root node 0 should be aOuter.
+PASS: range [2, 4]: aOuter: callCount should count the samples in the range.
+PASS: range [2, 4]: aOuter: startTime should be the first sample in the range.
+PASS: range [2, 4]: aOuter: endTime should be the last sample in the range.
+PASS: range [2, 4]: aOuter: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [2, 4]: aOuter should have its one child.
+PASS: range [2, 4]: the child of aOuter should be aLeaf.
+PASS: range [2, 4]: aLeaf: callCount should count the samples in the range.
+PASS: range [2, 4]: aLeaf: startTime should be the first sample in the range.
+PASS: range [2, 4]: aLeaf: endTime should be the last sample in the range.
+PASS: range [2, 4]: aLeaf: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [2, 4]: aLeaf should have no children.
+PASS: range [2, 4]: root node 1 should be bOuter.
+PASS: range [2, 4]: bOuter: callCount should count the samples in the range.
+PASS: range [2, 4]: bOuter: startTime should be the first sample in the range.
+PASS: range [2, 4]: bOuter: endTime should be the last sample in the range.
+PASS: range [2, 4]: bOuter: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [2, 4]: bOuter should have its one child.
+PASS: range [2, 4]: the child of bOuter should be bLeaf.
+PASS: range [2, 4]: bLeaf: callCount should count the samples in the range.
+PASS: range [2, 4]: bLeaf: startTime should be the first sample in the range.
+PASS: range [2, 4]: bLeaf: endTime should be the last sample in the range.
+PASS: range [2, 4]: bLeaf: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [2, 4]: bLeaf should have no children.
+PASS: range [2, 2]: only stacks with a sample in the range should appear.
+PASS: range [2, 2]: root node 0 should be aOuter.
+PASS: range [2, 2]: aOuter: callCount should count the samples in the range.
+PASS: range [2, 2]: aOuter: startTime should be the first sample in the range.
+PASS: range [2, 2]: aOuter: endTime should be the last sample in the range.
+PASS: range [2, 2]: aOuter: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [2, 2]: aOuter should have its one child.
+PASS: range [2, 2]: the child of aOuter should be aLeaf.
+PASS: range [2, 2]: aLeaf: callCount should count the samples in the range.
+PASS: range [2, 2]: aLeaf: startTime should be the first sample in the range.
+PASS: range [2, 2]: aLeaf: endTime should be the last sample in the range.
+PASS: range [2, 2]: aLeaf: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [2, 2]: aLeaf should have no children.
+PASS: range [2, 2]: root node 1 should be bOuter.
+PASS: range [2, 2]: bOuter: callCount should count the samples in the range.
+PASS: range [2, 2]: bOuter: startTime should be the first sample in the range.
+PASS: range [2, 2]: bOuter: endTime should be the last sample in the range.
+PASS: range [2, 2]: bOuter: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [2, 2]: bOuter should have its one child.
+PASS: range [2, 2]: the child of bOuter should be bLeaf.
+PASS: range [2, 2]: bLeaf: callCount should count the samples in the range.
+PASS: range [2, 2]: bLeaf: startTime should be the first sample in the range.
+PASS: range [2, 2]: bLeaf: endTime should be the last sample in the range.
+PASS: range [2, 2]: bLeaf: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [2, 2]: bLeaf should have no children.
+
+-- Running test case: WI.CallingContextTree.toCPUProfilePayload.BoundsBetweenSamples
+PASS: range [2.5, 3.5]: only stacks with a sample in the range should appear.
+PASS: range [2.5, 3.5]: root node 0 should be aOuter.
+PASS: range [2.5, 3.5]: aOuter: callCount should count the samples in the range.
+PASS: range [2.5, 3.5]: aOuter: startTime should be the first sample in the range.
+PASS: range [2.5, 3.5]: aOuter: endTime should be the last sample in the range.
+PASS: range [2.5, 3.5]: aOuter: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [2.5, 3.5]: aOuter should have its one child.
+PASS: range [2.5, 3.5]: the child of aOuter should be aLeaf.
+PASS: range [2.5, 3.5]: aLeaf: callCount should count the samples in the range.
+PASS: range [2.5, 3.5]: aLeaf: startTime should be the first sample in the range.
+PASS: range [2.5, 3.5]: aLeaf: endTime should be the last sample in the range.
+PASS: range [2.5, 3.5]: aLeaf: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [2.5, 3.5]: aLeaf should have no children.
+PASS: range [4.5, 10]: only stacks with a sample in the range should appear.
+PASS: range [4.5, 10]: root node 0 should be aOuter.
+PASS: range [4.5, 10]: aOuter: callCount should count the samples in the range.
+PASS: range [4.5, 10]: aOuter: startTime should be the first sample in the range.
+PASS: range [4.5, 10]: aOuter: endTime should be the last sample in the range.
+PASS: range [4.5, 10]: aOuter: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [4.5, 10]: aOuter should have its one child.
+PASS: range [4.5, 10]: the child of aOuter should be aLeaf.
+PASS: range [4.5, 10]: aLeaf: callCount should count the samples in the range.
+PASS: range [4.5, 10]: aLeaf: startTime should be the first sample in the range.
+PASS: range [4.5, 10]: aLeaf: endTime should be the last sample in the range.
+PASS: range [4.5, 10]: aLeaf: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [4.5, 10]: aLeaf should have no children.
+PASS: range [0, 1]: only stacks with a sample in the range should appear.
+PASS: range [0, 1]: root node 0 should be aOuter.
+PASS: range [0, 1]: aOuter: callCount should count the samples in the range.
+PASS: range [0, 1]: aOuter: startTime should be the first sample in the range.
+PASS: range [0, 1]: aOuter: endTime should be the last sample in the range.
+PASS: range [0, 1]: aOuter: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [0, 1]: aOuter should have its one child.
+PASS: range [0, 1]: the child of aOuter should be aLeaf.
+PASS: range [0, 1]: aLeaf: callCount should count the samples in the range.
+PASS: range [0, 1]: aLeaf: startTime should be the first sample in the range.
+PASS: range [0, 1]: aLeaf: endTime should be the last sample in the range.
+PASS: range [0, 1]: aLeaf: totalTime should be the share of all samples in the range, times the range length.
+PASS: range [0, 1]: aLeaf should have no children.
+
+-- Running test case: WI.CallingContextTree.toCPUProfilePayload.EmptyRanges
+PASS: range [2.25, 2.75]: only stacks with a sample in the range should appear.
+PASS: range [0, 0.5]: only stacks with a sample in the range should appear.
+PASS: range [6, 10]: only stacks with a sample in the range should appear.
+
+-- Running test case: WI.CallingContextTree.toCPUProfilePayload.SingleSample
+PASS: A range equal to the one sample should include its stack.
+PASS: single sample: callCount should count the samples in the range.
+PASS: single sample: startTime should be the first sample in the range.
+PASS: single sample: endTime should be the last sample in the range.
+PASS: single sample: totalTime should be the share of all samples in the range, times the range length.
+PASS: A range before the one sample should be empty.
+
