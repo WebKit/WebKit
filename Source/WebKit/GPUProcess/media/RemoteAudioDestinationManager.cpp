@@ -137,6 +137,15 @@ public:
     void setPrefersSpatialAudioExperience(bool value) { m_prefersSpatialAudioExperience = value; }
 #endif
 
+#if PLATFORM(COCOA)
+    void setStartFrame(uint64_t startFrame)
+    {
+        // Samples before this frame were rendered before suspend and have not been played.
+        m_startFrame = startFrame;
+        m_lastRenderedSamples.fill(0.f);
+    }
+#endif
+
     void start()
     {
 #if PLATFORM(COCOA)
@@ -339,7 +348,7 @@ void RemoteAudioDestinationManager::deleteAudioDestination(RemoteAudioDestinatio
         connection->gpuProcess().tryExitIfUnusedAndUnderMemoryPressure();
 }
 
-void RemoteAudioDestinationManager::startAudioDestination(RemoteAudioDestinationIdentifier identifier, CompletionHandler<void(bool, uint64_t)>&& completionHandler)
+void RemoteAudioDestinationManager::startAudioDestination(RemoteAudioDestinationIdentifier identifier, uint64_t startFrame, CompletionHandler<void(bool, uint64_t)>&& completionHandler)
 {
     auto connection = m_gpuConnectionToWebProcess.get();
     if (!connection)
@@ -349,6 +358,11 @@ void RemoteAudioDestinationManager::startAudioDestination(RemoteAudioDestination
     bool isPlaying = false;
     size_t latency = 0;
     if (auto* item = m_audioDestinations.get(identifier)) {
+#if PLATFORM(COCOA)
+        item->setStartFrame(startFrame);
+#else
+        UNUSED_PARAM(startFrame);
+#endif
         item->start();
         isPlaying = item->isPlaying();
         latency = item->audioUnitLatency();
