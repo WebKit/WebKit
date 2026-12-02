@@ -33,6 +33,7 @@
 #include "SVGFitToViewBox.h"
 #include "SVGVisitedRendererTracking.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
+#include "StyleTransformResolver.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -47,6 +48,18 @@ RenderSVGResourcePattern::RenderSVGResourcePattern(SVGElement& element, UniqueRe
 }
 
 RenderSVGResourcePattern::~RenderSVGResourcePattern() = default;
+
+void RenderSVGResourcePattern::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
+{
+    RenderSVGResourcePaintServer::styleDidChange(diff, oldStyle);
+
+    if (!oldStyle)
+        return;
+
+    CheckedRef newStyle = style();
+    if (Style::TransformResolver::transformRelatedPropertyChanged(*oldStyle, newStyle))
+        invalidatePattern();
+}
 
 void RenderSVGResourcePattern::collectPatternAttributesIfNeeded()
 {
