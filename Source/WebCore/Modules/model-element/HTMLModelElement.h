@@ -331,6 +331,7 @@ private:
 #if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
     void didFinishEnvironmentMapLoading(ModelPlayer&, bool succeeded) final;
 #endif
+    Document* modelPlayerDocument() const final;
     RefPtr<GraphicsLayer> graphicsLayer() const final;
     bool isVisible() const final;
     void logWarning(ModelPlayer&, const String&) final;

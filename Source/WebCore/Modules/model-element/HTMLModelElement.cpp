@@ -804,6 +804,11 @@ void HTMLModelElement::didUpdateBoundingBox(ModelPlayer&, NodeIdentifier nodeID,
 
 #endif
 
+Document* HTMLModelElement::modelPlayerDocument() const
+{
+    return &document();
+}
+
 RefPtr<GraphicsLayer> HTMLModelElement::graphicsLayer() const
 {
     auto* page = document().page();

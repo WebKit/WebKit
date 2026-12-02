@@ -36,6 +36,7 @@
 
 namespace WebCore {
 
+class Document;
 class FloatPoint3D;
 class GraphicsLayer;
 class HTMLModelElement;
@@ -70,6 +71,7 @@ public:
     virtual void didUpdateBoundingBox(ModelPlayer&, NodeIdentifier, const FloatPoint3D&, const FloatPoint3D&) = 0;
 #endif
 
+    virtual Document* modelPlayerDocument() const = 0;
     virtual RefPtr<GraphicsLayer> graphicsLayer() const = 0;
 
     virtual bool isVisible() const = 0;

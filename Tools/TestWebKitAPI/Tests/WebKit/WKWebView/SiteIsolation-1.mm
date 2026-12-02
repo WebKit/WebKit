@@ -5433,4 +5433,52 @@ TEST(SiteIsolation, PageScaleReachesCrossOriginIframesAfterZooming)
 
 #endif // PLATFORM(IOS_FAMILY)
 
+#if ENABLE(GPU_PROCESS_MODEL)
+
+TEST(SiteIsolation, ModelElementLoadsInCrossOriginIframe)
+{
+    RetainPtr cube = [NSData dataWithContentsOfURL:[NSBundle.test_resourcesBundle URLForResource:@"cube" withExtension:@"usdz"]];
+    ASSERT_TRUE(cube);
+    HTTPResponse modelResponse { cube.get() };
+    modelResponse.setHeaderField("Content-Type"_s, "model/vnd.usdz+zip"_s);
+
+    HTTPServer server({
+        { "/mainframe"_s, { { { "Content-Type"_s, "text/html"_s } }, "<iframe width=400 height=400 src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { { { "Content-Type"_s, "text/html"_s } }, "<script>window.internals?.disableModelLoadDelaysForTesting();</script>"
+            "<model style='width: 300px; height: 300px'><source src='/cube.usdz'></model>"
+            "<script>"
+            "document.querySelector('model').ready.then(() => { window.modelState = 'ready'; }, (error) => { window.modelState = 'failed: ' + error; });"
+            "</script>"_s } },
+        { "/cube.usdz"_s, modelResponse },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = configurationWithInternals(server);
+    setFeatureEnabled(configuration.get(), @"ModelElementEnabled", true);
+    setFeatureEnabled(configuration.get(), @"WebGPUEnabled", true);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    RetainPtr childFrame = [webView firstChildFrame];
+    ASSERT_TRUE(childFrame);
+    EXPECT_NE([webView mainFrame].info._processIdentifier, [childFrame _processIdentifier]);
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView stringByEvaluatingJavaScript:@"window.modelState ?? ''" inFrame:childFrame.get()] length] > 0;
+    }));
+    EXPECT_WK_STREQ("ready", [webView stringByEvaluatingJavaScript:@"window.modelState ?? ''" inFrame:childFrame.get()]);
+
+    double initialScale = [[webView objectByEvaluatingJavaScript:@"document.querySelector('model').entityTransform.m11" inFrame:childFrame.get()] doubleValue];
+    EXPECT_GT(initialScale, 0);
+
+    [webView objectByEvaluatingJavaScript:@"const model = document.querySelector('model'); model.style.width = '150px'; model.style.height = '150px'; true" inFrame:childFrame.get()];
+    EXPECT_TRUE(Util::waitFor([&] {
+        double scale = [[webView objectByEvaluatingJavaScript:@"document.querySelector('model').entityTransform.m11" inFrame:childFrame.get()] doubleValue];
+        return std::abs(scale - initialScale * 0.5) < 0.001;
+    }));
+}
+
+#endif // ENABLE(GPU_PROCESS_MODEL)
+
 } // namespace TestWebKitAPI
