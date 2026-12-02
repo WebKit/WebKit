@@ -73,20 +73,16 @@ public:
         using reference = IteratorPeekType;
 
     protected:
+        WeakHashMapIteratorBase() = default;
+
         WeakHashMapIteratorBase(MapType& weakHashMap, IteratorType position)
-            : m_weakHashMap { weakHashMap }
+            : m_weakHashMap { &weakHashMap }
             , m_position { position }
             , m_endPosition { weakHashMap.m_map.end() }
         {
         }
     
         ~WeakHashMapIteratorBase() = default;
-
-        ALWAYS_INLINE IteratorPeekType makePeek()
-        {
-            auto* entry = m_position.get();
-            return IteratorPeekType { *entry->key.get(), entry->value };
-        }
 
         ALWAYS_INLINE IteratorPeekType makePeek() const
         {
@@ -98,10 +94,10 @@ public:
         {
             ASSERT(m_position != m_endPosition);
             ++m_position;
-            m_weakHashMap.increaseOperationCountSinceLastCleanup();
+            m_weakHashMap->increaseOperationCountSinceLastCleanup();
         }
 
-        const MapType& m_weakHashMap;
+        const MapType* m_weakHashMap { nullptr };
         IteratorType m_position;
         IteratorType m_endPosition;
     };
@@ -112,14 +108,23 @@ public:
 
         bool operator==(const WeakHashMapIterator& other) const { return Base::m_position == other.Base::m_position; }
 
-        PeekPtrType get() { return Base::makePeek(); }
-        PeekType operator*() { return Base::makePeek(); }
-        PeekPtrType operator->() { return Base::makePeek(); }
+        WeakHashMapIterator() = default;
+
+        PeekPtrType get() const { return Base::makePeek(); }
+        PeekType operator*() const { return Base::makePeek(); }
+        PeekPtrType operator->() const { return Base::makePeek(); }
 
         WeakHashMapIterator& operator++()
         {
             Base::advance();
             return *this;
+        }
+
+        WeakHashMapIterator operator++(int)
+        {
+            auto result = *this;
+            ++*this;
+            return result;
         }
 
     private:
@@ -136,6 +141,8 @@ public:
 
         bool operator==(const WeakHashMapConstIterator& other) const { return Base::m_position == other.Base::m_position; }
 
+        WeakHashMapConstIterator() = default;
+
         const PeekPtrType get() const { return Base::makePeek(); }
         const PeekType operator*() const { return Base::makePeek(); }
         const PeekPtrType operator->() const { return Base::makePeek(); }
@@ -144,6 +151,13 @@ public:
         {
             Base::advance();
             return *this;
+        }
+
+        WeakHashMapConstIterator operator++(int)
+        {
+            auto result = *this;
+            ++*this;
+            return result;
         }
 
     private:

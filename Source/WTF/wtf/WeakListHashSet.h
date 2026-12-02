@@ -50,8 +50,10 @@ public:
         using reference = T&;
 
     protected:
+        WeakListHashSetIteratorBase() = default;
+
         WeakListHashSetIteratorBase(ListHashSetType& set, IteratorType position)
-            : m_set { set }
+            : m_set { &set }
             , m_position { position }
             , m_beginPosition { set.m_set.begin() }
             , m_endPosition { set.m_set.end() }
@@ -59,7 +61,7 @@ public:
         }
 
         WeakListHashSetIteratorBase(const ListHashSetType& set, IteratorType position)
-            : m_set { set }
+            : m_set { &set }
             , m_position { position }
             , m_beginPosition { set.m_set.begin() }
             , m_endPosition { set.m_set.end() }
@@ -68,18 +70,15 @@ public:
 
         ~WeakListHashSetIteratorBase() = default;
 
-        T* get() { return m_position->get(); }
-        const T* get() const { return m_position->get(); }
-        T& operator*() { return *get(); }
-        const T& operator*() const { return *get(); }
-        T* operator->() { return get(); }
-        const T* operator->() const { return get(); }
+        T* get() const { return m_position->get(); }
+        T& operator*() const { return *get(); }
+        T* operator->() const { return get(); }
 
         void advance()
         {
             ASSERT(m_position != m_endPosition);
             ++m_position;
-            m_set.increaseOperationCountSinceLastCleanup();
+            m_set->increaseOperationCountSinceLastCleanup();
         }
 
         void advanceBackwards()
@@ -88,10 +87,10 @@ public:
             --m_position;
             while (m_position != m_beginPosition && !get())
                 --m_position;
-            m_set.increaseOperationCountSinceLastCleanup();
+            m_set->increaseOperationCountSinceLastCleanup();
         }
 
-        const ListHashSetType& m_set;
+        const ListHashSetType* m_set { nullptr };
         IteratorType m_position;
         IteratorType m_beginPosition;
         IteratorType m_endPosition;
@@ -103,6 +102,8 @@ public:
 
         bool operator==(const WeakListHashSetIterator& other) const { return Base::m_position == other.Base::m_position; }
 
+        WeakListHashSetIterator() = default;
+
         using Base::get;
         using Base::operator*;
         using Base::operator->;
@@ -111,6 +112,13 @@ public:
         {
             Base::advance();
             return *this;
+        }
+
+        WeakListHashSetIterator operator++(int)
+        {
+            auto result = *this;
+            ++*this;
+            return result;
         }
 
         WeakListHashSetIterator& operator--()
@@ -133,6 +141,8 @@ public:
 
         bool operator==(const WeakListHashSetConstIterator& other) const { return Base::m_position == other.Base::m_position; }
 
+        WeakListHashSetConstIterator() = default;
+
         using Base::get;
         using Base::operator*;
         using Base::operator->;
@@ -141,6 +151,13 @@ public:
         {
             Base::advance();
             return *this;
+        }
+
+        WeakListHashSetConstIterator operator++(int)
+        {
+            auto result = *this;
+            ++*this;
+            return result;
         }
 
         WeakListHashSetConstIterator& operator--()

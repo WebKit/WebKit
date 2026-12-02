@@ -26,6 +26,7 @@
 #include "config.h"
 #include "StyleImageClientSet.h"
 
+#include <algorithm>
 #include <wtf/Borrow.h>
 #include <wtf/Vector.h>
 
@@ -42,12 +43,9 @@ void ImageClientSet::forEach(NOESCAPE const auto& function) const
 
 bool ImageClientSet::anyOf(NOESCAPE const auto& predicate) const
 {
-    for (auto entry : m_clients) {
-        Ref client = entry.key;
-        if (predicate(client.get()))
-            return true;
-    }
-    return false;
+    return std::ranges::any_of(m_clients, predicate, [](const auto& entry) -> const ImageClient& {
+        return entry.key;
+    });
 }
 
 void ImageClientSet::imageChanged(const Image& image, const IntRect* changedRect) const

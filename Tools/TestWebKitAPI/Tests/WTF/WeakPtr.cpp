@@ -35,6 +35,7 @@
 #include <wtf/Lock.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/ThreadSafeWeakHashSet.h>
+#include <wtf/WeakHashCountedSet.h>
 #include <wtf/WeakHashMap.h>
 #include <wtf/WeakHashSet.h>
 #include <wtf/WeakListHashSet.h>
@@ -88,6 +89,7 @@ public:
 template<typename T> using CanMakeWeakPtr = WTF::CanMakeWeakPtr<T, WeakPtrFactoryInitialization::Lazy, WeakPtrImplWithCounter>;
 template<typename T, typename U> using WeakHashMap = WTF::WeakHashMap<T, U, WeakPtrImplWithCounter>;
 template<typename T> using WeakHashSet = WTF::WeakHashSet<T, WeakPtrImplWithCounter>;
+template<typename T> using WeakHashCountedSet = WTF::WeakHashCountedSet<T, WeakPtrImplWithCounter>;
 template<typename T> using WeakListHashSet = WTF::WeakListHashSet<T, WeakPtrImplWithCounter>;
 template<typename T> using WeakPtr = WTF::WeakPtr<T, WeakPtrImplWithCounter>;
 template<typename T> using WeakRef = WTF::WeakRef<T, WeakPtrImplWithCounter>;
@@ -1407,6 +1409,36 @@ TEST(WTF_WeakPtr, WeakHashMapRemoveIterator)
         weakHashMap.remove(it);
         weakHashMap.checkConsistency();
     }
+}
+
+static_assert(std::forward_iterator<WeakHashMap<Base, int>::iterator>);
+static_assert(std::forward_iterator<WeakHashMap<Base, int>::const_iterator>);
+static_assert(std::ranges::forward_range<WeakHashMap<Base, int>>);
+static_assert(std::ranges::forward_range<const WeakHashMap<Base, int>>);
+static_assert(std::ranges::forward_range<WeakHashCountedSet<Base>>);
+static_assert(std::ranges::forward_range<const WeakHashCountedSet<Base>>);
+
+TEST(WTF_WeakPtr, WeakHashMapRanges)
+{
+    WeakHashMap<Base, int> weakHashMap;
+    Base object1;
+    Base object2;
+    weakHashMap.add(object1, 1);
+    weakHashMap.add(object2, 2);
+
+    auto projectValue = [](const auto& entry) { return entry.value; };
+    EXPECT_TRUE(std::ranges::any_of(weakHashMap, [](int value) { return value == 2; }, projectValue));
+    EXPECT_FALSE(std::ranges::any_of(std::as_const(weakHashMap), [](int value) { return value == 3; }, projectValue));
+    EXPECT_EQ(std::ranges::distance(weakHashMap), 2);
+
+    WeakHashCountedSet<Base> weakHashCountedSet;
+    weakHashCountedSet.add(object1);
+    weakHashCountedSet.add(object1);
+    weakHashCountedSet.add(object2);
+
+    auto projectKey = [](const auto& entry) -> const Base& { return entry.key; };
+    EXPECT_TRUE(std::ranges::any_of(std::as_const(weakHashCountedSet), [&](const Base& base) { return &base == &object2; }, projectKey));
+    EXPECT_TRUE(std::ranges::all_of(std::as_const(weakHashCountedSet), [](unsigned count) { return count > 0; }, projectValue));
 }
 
 TEST(WTF_WeakPtr, WeakHashMapExpansion)
@@ -2842,6 +2874,24 @@ TEST(WTF_WeakPtr, WeakListHashSetConstIteratorAccess)
 
     const auto foundIt = constSet.find(object);
     EXPECT_EQ(&object, foundIt.get());
+}
+
+static_assert(std::forward_iterator<WeakListHashSet<Base>::iterator>);
+static_assert(std::forward_iterator<WeakListHashSet<Base>::const_iterator>);
+static_assert(std::ranges::forward_range<WeakListHashSet<Base>>);
+static_assert(std::ranges::forward_range<const WeakListHashSet<Base>>);
+static_assert(std::ranges::forward_range<const WeakHashSet<Base>>);
+
+TEST(WTF_WeakPtr, WeakListHashSetRanges)
+{
+    WeakListHashSet<Base> weakListHashSet;
+    Base object1;
+    Base object2;
+    weakListHashSet.add(object1);
+    weakListHashSet.add(object2);
+
+    EXPECT_EQ(std::ranges::find_if(weakListHashSet, [&](const Base& base) { return &base == &object2; }).get(), &object2);
+    EXPECT_EQ(std::ranges::distance(std::as_const(weakListHashSet)), 2);
 }
 
 TEST(WTF_WeakPtr, WeakListHashSetInsertBefore)
