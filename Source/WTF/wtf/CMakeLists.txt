@@ -855,7 +855,10 @@ if (NOT APPLE AND SWIFT_REQUIRED)
     file(WRITE "${WTF_HEADERS_DIR}/ios/WebCoreThread.h" "")
 endif ()
 
-if (SWIFT_REQUIRED)
+# FIXME: Build WTF's Swift on Windows too. Building the wtf Clang module for it fails there:
+# StdLibExtras.h can't see std::views::transform, which MSVC's non-modular STL declares in
+# whichever submodule includes <__msvc_ranges_to.hpp> first.
+if (SWIFT_REQUIRED AND NOT WIN32)
     target_sources(WTF PRIVATE
         ${WTF_DIR}/wtf/WTFCompletionHandler+Extras.swift
         ${WTF_DIR}/wtf/wtf.swift
