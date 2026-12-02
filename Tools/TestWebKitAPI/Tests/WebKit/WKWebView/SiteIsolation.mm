@@ -6818,6 +6818,81 @@ TEST(SiteIsolation, SubframeBackForwardAcrossDocumentIsolationPolicy)
     EXPECT_NE([webView firstChildFrame]._processIdentifier, mainProcess);
 }
 
+static void testFrameServerTrustAfterDocumentIsolationPolicyProcessSwap(ASCIILiteral frameURL)
+{
+    HTTPServer server({
+        { "/main"_s, { makeString("<iframe src='"_s, frameURL, "'></iframe>"_s) } },
+        { "/isolated"_s, documentIsolationPolicyResponse("<script>alert('isolated')</script>"_s) },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegateWithDocumentIsolationPolicy(server);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "isolated");
+    EXPECT_NE([webView firstChildFrame]._processIdentifier, [webView _webProcessIdentifier]);
+    EXPECT_TRUE([TestCertificates verifyCertificateAndPublicKeyOfTrust:[webView firstChildFrame]._serverTrust]);
+}
+
+TEST(SiteIsolation, SameOriginFrameServerTrustAfterDocumentIsolationPolicyProcessSwap)
+{
+    testFrameServerTrustAfterDocumentIsolationPolicyProcessSwap("https://example.com/isolated"_s);
+}
+
+TEST(SiteIsolation, CrossSiteFrameServerTrustAfterDocumentIsolationPolicyProcessSwap)
+{
+    testFrameServerTrustAfterDocumentIsolationPolicyProcessSwap("https://webkit.org/isolated"_s);
+}
+
+TEST(SiteIsolation, ServerTrustAfterDocumentIsolationPolicyProcessSwap)
+{
+    HTTPServer server({
+        { "/plain"_s, { "plain"_s } },
+        { "/isolated"_s, documentIsolationPolicyResponse("isolated"_s) },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegateWithDocumentIsolationPolicy(server);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/plain"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    pid_t plainProcess = [webView _webProcessIdentifier];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/isolated"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_NE([webView _webProcessIdentifier], plainProcess);
+    EXPECT_TRUE([TestCertificates verifyCertificateAndPublicKeyOfTrust:[webView serverTrust]]);
+}
+
+TEST(SiteIsolation, ServerTrustAfterDocumentIsolationPolicyProcessSwapOfOpener)
+{
+    HTTPServer server({
+        { "/opener"_s, { "<script>window.open('https://example.com/plain')</script>"_s } },
+        { "/plain"_s, { "plain"_s } },
+        { "/isolated"_s, documentIsolationPolicyResponse("isolated"_s) },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegateWithDocumentIsolationPolicy(server);
+    __block RetainPtr<TestWKWebView> openedWebView;
+    RetainPtr openedNavigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [openedNavigationDelegate allowAnyTLSCertificate];
+    RetainPtr uiDelegate = adoptNS([TestUIDelegate new]);
+    uiDelegate.get().createWebViewWithConfiguration = ^(WKWebViewConfiguration *configuration, WKNavigationAction *, WKWindowFeatures *) {
+        openedWebView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectZero configuration:configuration]);
+        openedWebView.get().navigationDelegate = openedNavigationDelegate.get();
+        return openedWebView.get();
+    };
+    webView.get().UIDelegate = uiDelegate.get();
+    webView.get().configuration.preferences.javaScriptCanOpenWindowsAutomatically = YES;
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/opener"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    while (!openedWebView)
+        Util::spinRunLoop();
+    [openedNavigationDelegate waitForDidFinishNavigation];
+    pid_t openerProcess = [webView _webProcessIdentifier];
+
+    [webView evaluateJavaScript:@"location = 'https://example.com/isolated'" completionHandler:nil];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_NE([webView _webProcessIdentifier], openerProcess);
+    EXPECT_TRUE([TestCertificates verifyCertificateAndPublicKeyOfTrust:[webView serverTrust]]);
+}
+
 static void testNavigationToPrefetchedDocument(bool destinationHasDocumentIsolationPolicy)
 {
     auto speculationRules = "<script type='speculationrules'>{\"prefetch\":[{\"source\":\"list\",\"urls\":[\"/destination\"]}]}</script>"_s;

@@ -1414,7 +1414,9 @@ WebCore::CertificateInfo WebFrameProxy::provisionalCertificateInfoFromNetworkPro
     if (!url.protocolIsSecure())
         return { };
 
-    if (CertificateInfo certificateInfo = protect(process())->certificateInfoForHostAndPort(hostAndPort); !certificateInfo.isEmpty())
+    RefPtr provisionalFrame = m_provisionalFrame;
+    Ref process = provisionalFrame ? provisionalFrame->process() : this->process();
+    if (auto certificateInfo = process->certificateInfoForHostAndPort(hostAndPort); !certificateInfo.isEmpty())
         return certificateInfo;
 
     RefPtr page = m_page.get();
@@ -1429,7 +1431,7 @@ WebCore::CertificateInfo WebFrameProxy::provisionalCertificateInfoFromNetworkPro
 
     connection->waitForAndDispatchImmediately<Messages::WebFrameProxyFromNetworkProcess::ReceivedMainResourceResponseWithCertificateInfo>(frameID(), 0_s);
 
-    CertificateInfo certificateInfo = protect(process())->certificateInfoForHostAndPort(hostAndPort);
+    auto certificateInfo = process->certificateInfoForHostAndPort(hostAndPort);
     if (certificateInfo.isEmpty())
         RELEASE_LOG_ERROR(Network, "Unexpectedly missing certificate info");
     return certificateInfo;
@@ -1445,14 +1447,6 @@ void WebFrameProxy::receivedMainResourceResponseWithCertificateInfo(String&& hos
     if (RefPtr provisionalFrame = m_provisionalFrame)
         return protect(provisionalFrame->process())->setCertificateInfoForHostAndPort(WTF::move(hostAndPort), WTF::move(certificateInfo));
     protect(process())->setCertificateInfoForHostAndPort(WTF::move(hostAndPort), WTF::move(certificateInfo));
-}
-
-void WebFrameProxy::setCertificateInfoForProcessSwapOnNavigationResponse(const URL& url, WebCore::CertificateInfo&& certificateInfo)
-{
-    ASSERT(isMainFrame());
-    ASSERT(!certificateInfo.isEmpty());
-
-    protect(process())->setCertificateInfoForHostAndPort(url.hostAndPort(), WTF::move(certificateInfo));
 }
 
 } // namespace WebKit
