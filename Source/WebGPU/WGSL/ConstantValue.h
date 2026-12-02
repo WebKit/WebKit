@@ -284,6 +284,8 @@ public:
         return m_box->value;
     }
 
+    // Tagging by raw Type* address is safe because constant conversion only runs during
+    // staticCheck() outside any CompilationScope, so converted types outlive the Box.
     bool isConvertedTo(const Type* type) const { return m_box && type && m_box->convertedTypeAddress == reinterpret_cast<uintptr_t>(type); }
     void setConvertedType(const Type* type)
     {

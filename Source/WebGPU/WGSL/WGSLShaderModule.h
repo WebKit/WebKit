@@ -348,7 +348,6 @@ public:
 
     const OverloadedDeclaration* lookupOverload(const String&) const;
     const Vector<OverloadCandidate>& overloadCandidates(const OverloadedDeclaration&) const;
-    void releaseOverloadCandidates() { }
 
     void addOverride(AST::Variable& variable) { m_overrides.append(&variable); }
     bool containsOverride(const String& key) const;

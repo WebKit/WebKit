@@ -84,8 +84,9 @@ void Builder::restore(State&& state)
 
 size_t Builder::memoryFootprint() const
 {
-    size_t total = m_slabs.size() * slabCapacity + m_nodes.capacity() * sizeof(Node*) + m_nodes.size() * 24;
-    if (m_slabs.capacity() > 4)
+    // Account for small out-of-slab heap allocations owned by AST nodes (e.g. StringImpl headers and Vector buffers).
+    size_t total = m_slabs.size() * slabCapacity + m_nodes.capacity() * sizeof(Node*) + m_nodes.size() * estimatedExtraBytesPerNode;
+    if (m_slabs.capacity() > inlineSlabCapacity)
         total += m_slabs.capacity() * sizeof(Slab*);
 
     HashSet<const void*> seenConstants;

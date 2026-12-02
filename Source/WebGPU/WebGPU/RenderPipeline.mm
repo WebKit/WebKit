@@ -1539,6 +1539,8 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
             return callback(returnInvalidRenderPipeline(*this, isAsync, error.localizedDescription ?: @"Vertex library failed creation"));
 
         const auto& entryPointInformation = preparedVertexLibrary->entryPointInformation;
+        if (!std::holds_alternative<WGSL::Reflection::Vertex>(entryPointInformation.typedEntryPoint))
+            return callback(returnInvalidRenderPipeline(*this, isAsync, "Vertex entry point is not a vertex shader"_s));
         vertexShaderBindingCount = std::min<uint32_t>(entryPointInformation.bindingCount, std::numeric_limits<uint32_t>::max());
         if (!pipelineLayout) {
             if (NSString* error = addPipelineLayouts(bindGroupEntries, entryPointInformation.defaultLayout))
@@ -1665,6 +1667,8 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
             return callback(returnInvalidRenderPipeline(*this, isAsync, error.localizedDescription ?: @"Fragment library could not be created"));
 
         const auto& entryPointInformation = preparedFragmentLibrary->entryPointInformation;
+        if (!std::holds_alternative<WGSL::Reflection::Fragment>(entryPointInformation.typedEntryPoint))
+            return callback(returnInvalidRenderPipeline(*this, isAsync, "Fragment entry point is not a fragment shader"_s));
         if (!pipelineLayout) {
             if (NSString* error = addPipelineLayouts(bindGroupEntries, entryPointInformation.defaultLayout))
                 return callback(returnInvalidRenderPipeline(*this, isAsync, error));

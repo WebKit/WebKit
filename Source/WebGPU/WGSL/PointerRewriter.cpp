@@ -101,13 +101,20 @@ void PointerRewriter::visit(AST::VariableStatement& statement)
         return;
     }
 
-    auto* pointerType = std::get_if<Types::Pointer>(initializer->inferredType());
-    if (!pointerType) {
+    auto* initType = initializer->inferredType();
+    bool isPointer = std::holds_alternative<Types::Pointer>(*initType);
+    bool isHandle = initType->isTexture() || initType->isSampler();
+    if (!isPointer && !isHandle) {
         introduceVariable(variable.name(), nullptr);
         return;
     }
 
     introduceVariable(variable.name(), initializer);
+    if (isHandle) {
+        auto& phony = m_shaderModule.astBuilder().construct<AST::PhonyAssignmentStatement>(statement.span(), *initializer);
+        m_shaderModule.replace(statement, phony);
+        return;
+    }
     m_indicesToDelete.append(m_currentStatementIndex);
 }
 

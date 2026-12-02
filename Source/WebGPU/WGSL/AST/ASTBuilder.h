@@ -87,13 +87,15 @@ public:
 
 private:
     static constexpr size_t slabCapacity = 16384;
+    static constexpr size_t inlineSlabCapacity = 4;
+    static constexpr size_t estimatedExtraBytesPerNode = 24;
     struct Slab {
         alignas(std::max_align_t) std::array<std::byte, slabCapacity> bytes;
     };
 
     void* allocate(size_t, size_t alignment);
 
-    Vector<Slab*, 4> m_slabs;
+    Vector<Slab*, inlineSlabCapacity> m_slabs;
     Vector<Node*> m_nodes;
     unsigned m_currentSlabOffset { slabCapacity };
 };

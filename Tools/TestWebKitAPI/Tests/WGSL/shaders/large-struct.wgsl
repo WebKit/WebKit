@@ -6,6 +6,6 @@ struct Data {
 
 @compute @workgroup_size(1)
 fn main() {
-    // CHECK-L:The combined byte size of all variables in this function exceeds 8192 bytes
+    // CHECK-L:The combined byte size of all variables in this function exceeds 32768 bytes
     var d : Data;
 }

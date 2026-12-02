@@ -365,7 +365,7 @@ void RewriteGlobalVariables::visit(AST::Function& function)
     m_currentFunction = nullptr;
 
     // https://www.w3.org/TR/WGSL/#limits
-    constexpr unsigned maximumCombinedFunctionVariablesSize = 8192;
+    constexpr unsigned maximumCombinedFunctionVariablesSize = 32768;
     if (m_combinedFunctionVariablesSize.hasOverflowed() || m_combinedFunctionVariablesSize.value() > maximumCombinedFunctionVariablesSize) [[unlikely]]
         setError(Error(makeString("The combined byte size of all variables in this function exceeds "_s, String::number(maximumCombinedFunctionVariablesSize), " bytes"_s), function.span()));
 }
@@ -1488,7 +1488,7 @@ auto RewriteGlobalVariables::determineUsedGlobals(const CallGraph::EntryPoint& e
     const auto& function = entryPoint.function;
 
     // https://www.w3.org/TR/WGSL/#limits
-    constexpr unsigned maximumCombinedPrivateVariablesSize = 8192;
+    constexpr unsigned maximumCombinedPrivateVariablesSize = 32768;
     unsigned maximumCombinedWorkgroupVariablesSize = m_shaderModule.configuration().maximumCombinedWorkgroupVariablesSize;
     Vector<const Type*, 16> workgroupVariables;
     Vector<const Type*, 16> privateVariables;

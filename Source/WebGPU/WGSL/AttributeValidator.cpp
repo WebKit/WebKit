@@ -67,7 +67,7 @@ private:
     void validateInvariant(const SourceSpan&, const std::optional<Builtin>&, bool);
     void validateBlendSrc(AST::Structure&);
 
-    void validateAlignment(const SourceSpan&, AddressSpace, const Type*);
+    void validateAlignment(const SourceSpan&, const Type*);
 
     template<typename T>
     void update(const SourceSpan&, std::optional<T>&, const T&);
@@ -344,30 +344,18 @@ void AttributeValidator::visit(AST::Variable& variable)
     }
 
     if (isResource)
-        validateAlignment(variable.span(), *variable.addressSpace(), variable.storeType());
+        validateAlignment(variable.span(), variable.storeType());
 }
 
-void AttributeValidator::validateAlignment(const SourceSpan& span, AddressSpace addressSpace, const Type* type)
+void AttributeValidator::validateAlignment(const SourceSpan& span, const Type* type)
 {
-    const auto& requiredAlignment = [&](const Type* type) {
-        auto alignment = type->alignment();
-        if (addressSpace == AddressSpace::Uniform && (std::holds_alternative<Types::Array>(*type) || std::holds_alternative<Types::Struct>(*type)))
-            alignment = WTF::roundUpToMultipleOf(16, alignment);
-        return alignment;
-    };
-
     if (auto* arrayType = std::get_if<Types::Array>(type)) {
-        if (arrayType->stride() % requiredAlignment(arrayType->element)) [[unlikely]] {
-            error(span, "array must have a stride multiple of "_s, String::number(requiredAlignment(arrayType->element)), " bytes, but has a stride of "_s, String::number(arrayType->stride()), " bytes"_s);
+        if (arrayType->stride() % arrayType->element->alignment()) [[unlikely]] {
+            error(span, "array must have a stride multiple of "_s, String::number(arrayType->element->alignment()), " bytes, but has a stride of "_s, String::number(arrayType->stride()), " bytes"_s);
             return;
         }
 
-        if (addressSpace == AddressSpace::Uniform && (arrayType->stride() % 16)) [[unlikely]] {
-            error(span, "arrays in the uniform address space must have a stride multiple of 16 bytes, but has a stride of "_s, String::number(arrayType->stride()), " bytes"_s);
-            return;
-        }
-
-        validateAlignment(span, addressSpace, arrayType->element);
+        validateAlignment(span, arrayType->element);
         if (hasError()) [[unlikely]]
             return;
     }
@@ -379,26 +367,15 @@ void AttributeValidator::validateAlignment(const SourceSpan& span, AddressSpace 
             auto& member = structure.members()[i];
             auto* type = member.type().inferredType();
 
-            validateAlignment(member.span(), addressSpace, type);
+            validateAlignment(member.span(), type);
             if (hasError()) [[unlikely]]
                 return;
 
-            if (member.offset() % requiredAlignment(type)) [[unlikely]] {
-                error(member.span(), "offset of struct member "_s, structure.name(), "::"_s, member.name(), " must be a multiple of "_s, String::number(requiredAlignment(type)), " bytes, but its offset is "_s, String::number(member.offset()), " bytes"_s);
+            if (member.offset() % type->alignment()) [[unlikely]] {
+                error(member.span(), "offset of struct member "_s, structure.name(), "::"_s, member.name(), " must be a multiple of "_s, String::number(type->alignment()), " bytes, but its offset is "_s, String::number(member.offset()), " bytes"_s);
                 return;
             }
-
-            if (addressSpace == AddressSpace::Uniform && std::holds_alternative<Types::Struct>(*type) && (i + 1) < memberCount) {
-                auto& nextMember = structure.members()[i + 1];
-                auto spaceBetweenMembers = nextMember.offset() - member.offset();
-                auto minimumNumberOfBytes = WTF::roundUpToMultipleOf(16, type->size());
-                if (spaceBetweenMembers < minimumNumberOfBytes) [[unlikely]] {
-                    error(member.span(), "uniform address space requires that the number of bytes between "_s, structure.name(), "::"_s, member.name(), " and "_s, structure.name(), "::"_s, nextMember.name(), " must be at least "_s, String::number(minimumNumberOfBytes), " bytes, but it is "_s, String::number(spaceBetweenMembers), " bytes"_s);
-                    return;
-                }
-            }
         }
-
     }
 }
 

@@ -1689,7 +1689,17 @@ void FunctionDefinitionWriter::visit(AST::BuiltinAttribute& builtin)
         m_body.append("[[clip_distance]]"_s);
         break;
     case Builtin::FragDepth:
-        m_body.append("[[depth(any)]]"_s);
+        switch (builtin.depthMode()) {
+        case AST::DepthMode::Any:
+            m_body.append("[[depth(any)]]"_s);
+            break;
+        case AST::DepthMode::Less:
+            m_body.append("[[depth(less)]]"_s);
+            break;
+        case AST::DepthMode::Greater:
+            m_body.append("[[depth(greater)]]"_s);
+            break;
+        }
         break;
     case Builtin::FrontFacing:
         m_body.append("[[front_facing]]"_s);

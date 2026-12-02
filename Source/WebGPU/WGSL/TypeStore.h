@@ -116,6 +116,8 @@ public:
     const Type* modfResultType(const Type*, const Type*);
     const Type* atomicCompareExchangeResultType(const Type*);
     std::pair<size_t, size_t> currentState() const { return { m_types.size(), m_cache.size() }; }
+    // Types created inside a CompilationScope are freed here, so a scope-created Type*
+    // may only be stored into a pre-existing node via ShaderModule::replace() (which is reverted first).
     void restoreState(size_t typesSize, size_t cacheSize)
     {
         m_cache.shrink(cacheSize);

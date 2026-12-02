@@ -32,19 +32,28 @@
 
 namespace WGSL::AST {
 
+enum class DepthMode : uint8_t {
+    Any,
+    Less,
+    Greater,
+};
+
 class BuiltinAttribute final : public Attribute {
     WGSL_AST_BUILDER_NODE(BuiltinAttribute);
 public:
     NodeKind kind() const override;
     Builtin builtin() const { return m_builtin; }
+    DepthMode depthMode() const { return m_depthMode; }
 
 private:
-    BuiltinAttribute(SourceSpan span, Builtin builtin)
+    BuiltinAttribute(SourceSpan span, Builtin builtin, DepthMode depthMode = DepthMode::Any)
         : Attribute(span)
         , m_builtin(builtin)
+        , m_depthMode(depthMode)
     { }
 
     Builtin m_builtin;
+    DepthMode m_depthMode { DepthMode::Any };
 };
 
 } // namespace WGSL::AST

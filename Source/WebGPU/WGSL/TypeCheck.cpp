@@ -662,7 +662,7 @@ Result<void> TypeChecker::visit(AST::Variable& variable)
             if (initializerType == m_types.voidType()) [[unlikely]]
                 TYPE_ERROR(variable.span(), "cannot initialize variable with expression of type 'void'"_s);
 
-            if (variable.flavor() == AST::VariableFlavor::Const)
+            if (variable.flavor() == AST::VariableFlavor::Const || (variable.flavor() == AST::VariableFlavor::Let && (initializerType->isTexture() || initializerType->isSampler())))
                 result = initializerType;
             else {
                 result = concretize(initializerType, m_types);
@@ -680,7 +680,7 @@ Result<void> TypeChecker::visit(AST::Variable& variable)
     case AST::VariableFlavor::Let:
         if (isModuleScope()) [[unlikely]]
             TYPE_ERROR(variable.span(), "module-scope 'let' is invalid, use 'const'"_s);
-        if (!result->isConstructible() && !std::holds_alternative<Types::Pointer>(*result)) [[unlikely]]
+        if (!result->isConstructible() && !std::holds_alternative<Types::Pointer>(*result) && !result->isTexture() && !result->isSampler()) [[unlikely]]
             TYPE_ERROR(variable.span(), '\'', *result, "' cannot be used as the type of a 'let'"_s);
         RELEASE_ASSERT(variable.maybeInitializer());
         break;
@@ -2777,9 +2777,7 @@ Result<void> TypeChecker::introduceFunction(const AST::Identifier& name, const T
 
 std::optional<FailedCheck> typeCheck(ShaderModule& shaderModule)
 {
-    auto result = TypeChecker(shaderModule).check();
-    shaderModule.releaseOverloadCandidates();
-    return result;
+    return TypeChecker(shaderModule).check();
 }
 
 Result<TexelFormat> TypeChecker::texelFormat(AST::Expression& expression)

@@ -738,10 +738,25 @@ Result<std::optional<AST::Attribute::Ref>> Parser<Lexer>::parseAttribute()
             break;
         }
 
-        if (current().type  == TokenType::Comma)
+        AST::DepthMode depthMode = AST::DepthMode::Any;
+        if (current().type == TokenType::Comma) {
             consume();
+            if (current().type != TokenType::ParenRight) {
+                if (*builtin != Builtin::FragDepth)
+                    FAIL("Unexpected parameter for @builtin attribute"_s);
+                PARSE(depthModeIdent, Identifier);
+                if (depthModeIdent == "less"_s)
+                    depthMode = AST::DepthMode::Less;
+                else if (depthModeIdent == "greater"_s)
+                    depthMode = AST::DepthMode::Greater;
+                else
+                    FAIL("Unknown frag_depth mode. Expected 'less' or 'greater'"_s);
+                if (current().type == TokenType::Comma)
+                    consume();
+            }
+        }
         CONSUME_TYPE(ParenRight);
-        RETURN_ARENA_NODE(BuiltinAttribute, *builtin);
+        RETURN_ARENA_NODE(BuiltinAttribute, *builtin, depthMode);
     }
 
     if (ident.ident == "workgroup_size"_s) {
