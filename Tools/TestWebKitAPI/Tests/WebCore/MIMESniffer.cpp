@@ -25,7 +25,7 @@
 
 #include "config.h"
 
-#import "Helpers/PlatformUtilities.h"
+#include "Helpers/PlatformUtilities.h"
 #include <WebCore/MIMESniffer.h>
 
 namespace TestWebKitAPI {
