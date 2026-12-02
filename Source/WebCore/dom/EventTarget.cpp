@@ -57,6 +57,7 @@
 #include <wtf/SetForScope.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/UniqueRef.h>
 
 template class mpark::variant<WebCore::AddEventListenerOptions, bool>;
 template class mpark::variant<WebCore::EventListenerOptions, bool>;
@@ -276,7 +277,7 @@ void EventTarget::dispatchEvent(Event& event)
     ASSERT(event.isInitialized());
     ASSERT(!event.isBeingDispatched());
 
-    EventPath eventPath { *this };
+    auto eventPath = makeUniqueRef<EventPath>(*this);
     event.setTarget(this);
     event.setCurrentTarget(this);
     event.setEventPhase(Event::AT_TARGET);

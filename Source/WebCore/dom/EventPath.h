@@ -24,24 +24,19 @@
 #include "PseudoElement.h"
 #include "SVGElement.h"
 #include "SVGUseElement.h"
+#include <wtf/CheckedRef.h>
 #include <wtf/Forward.h>
+#include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
 #include <wtf/WeakPtr.h>
-
-namespace WebCore {
-class EventPath;
-}
-
-namespace WTF {
-template<typename T> struct IsDeprecatedWeakRefSmartPointerException;
-template<> struct IsDeprecatedWeakRefSmartPointerException<WebCore::EventPath> : std::true_type { };
-}
 
 namespace WebCore {
 
 class Touch;
 
-class EventPath : public CanMakeSingleThreadWeakPtr<EventPath> {
+class EventPath final : public CanMakeSingleThreadWeakPtr<EventPath>, public CanMakeCheckedPtr<EventPath> {
+    WTF_MAKE_TZONE_ALLOCATED(EventPath);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(EventPath);
 public:
     EventPath(Node& origin, Event&);
     explicit EventPath(std::span<EventTarget* const>);

@@ -60,7 +60,25 @@ function doThirdOpen()
     evalAndLog("request = indexedDB.open(dbname, 2)");
     evalAndLog("sawUpgradeNeeded3 = false");
     request.onerror = unexpectedErrorCallback;
-    request.onblocked = unexpectedBlockedCallback;
+    // Conservative stack scanning may keep the second connection's wrapper alive past the
+    // first GC, in which case this open is blocked. A blocked open stays pending and proceeds
+    // once the old connection is closed, so keep running GC from a fresh stack until it does.
+    // A real leak would still cause the test to fail.
+    request.onblocked = function onBlocked3() {
+        let remainingGCAttempts = 20;
+        function retryGC() {
+            if (sawUpgradeNeeded3)
+                return;
+            if (!remainingGCAttempts--) {
+                testFailed("Connection was not closed after garbage collection");
+                finishJSTest();
+                return;
+            }
+            gc();
+            setTimeout(retryGC, 10);
+        }
+        setTimeout(retryGC, 0);
+    };
     request.onupgradeneeded = function onUpgradeNeeded2() {
         preamble();
         evalAndLog("sawUpgradeNeeded3 = true");

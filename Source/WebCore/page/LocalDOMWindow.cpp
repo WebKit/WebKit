@@ -179,6 +179,7 @@
 #include <wtf/SystemTracing.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/URL.h>
+#include <wtf/UniqueRef.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/WTFString.h>
 
@@ -2622,7 +2623,7 @@ void LocalDOMWindow::dispatchEventWithoutDebuggerDeferral(Event& event, EventTar
     else
         event.setTarget(Ref { *this });
 
-    EventPath eventPath { *this };
+    auto eventPath = makeUniqueRef<EventPath>(*this);
     event.setCurrentTarget(this);
     event.setEventPhase(Event::AT_TARGET);
     event.resetBeforeDispatch();

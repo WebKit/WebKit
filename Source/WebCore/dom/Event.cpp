@@ -37,6 +37,7 @@
 #include "UserGestureIndicator.h"
 #include "WebCoreOpaqueRootInlines.h"
 #include "WorkerGlobalScope.h"
+#include <wtf/CheckedPtr.h>
 #include <wtf/HexNumber.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
@@ -166,11 +167,12 @@ void Event::setEventPath(const EventPath& path)
 
 Vector<Ref<EventTarget>> Event::composedPath(JSC::JSGlobalObject& lexicalGlobalObject) const
 {
-    if (!m_eventPath)
+    CheckedPtr eventPath = m_eventPath;
+    if (!eventPath)
         return Vector<Ref<EventTarget>>();
     if (downcast<JSDOMGlobalObject>(&lexicalGlobalObject)->world().shadowRootIsAlwaysOpen())
-        return m_eventPath->computePathTreatingAllShadowRootsAsOpen();
-    return m_eventPath->computePathUnclosedToTarget(*protect(currentTarget()));
+        return eventPath->computePathTreatingAllShadowRootsAsOpen();
+    return eventPath->computePathUnclosedToTarget(*protect(currentTarget()));
 }
 
 void Event::setUnderlyingEvent(Event* underlyingEvent)
