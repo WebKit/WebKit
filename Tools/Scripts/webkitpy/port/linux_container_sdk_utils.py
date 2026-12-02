@@ -224,6 +224,22 @@ def _container_hostname():
     return hostname
 
 
+def _device_args(directory):
+    # In a user-namespaced pod, nodes are host nodes bind-mounted over regular
+    # files. podman --device <dir> skips them, lstat() does not.
+    args = []
+    for root, dirs, files in os.walk(directory):
+        dirs.sort()
+        for name in sorted(files):
+            path = os.path.join(root, name)
+            try:
+                if stat.S_ISCHR(os.lstat(path).st_mode):
+                    args += ['--device', path]
+            except FileNotFoundError:
+                pass
+    return args
+
+
 def _running_inside_container():
     """True if this process is itself already inside a container. Selects the
     device-passthrough strategy in `_build_podman_run_args`: a nested rootless
@@ -334,16 +350,20 @@ def _build_podman_run_args(pinned_version):
     # Devices: gamepads, GPU, NVIDIA via CDI when available. Binding the host's
     # entire /dev shadows the container's, so under --tty crun cannot create
     # /dev/console from the pty in a nested rootless pod (the pod's /dev has
-    # none). Inside a container, let crun own /dev; GPU is passed explicitly.
-    if not _running_inside_container():
+    # none). Inside a container, let crun own /dev and pass each node.
+    if _running_inside_container():
+        gpu_args = _device_args('/dev/dri')
+        if not gpu_args and os.path.isdir('/dev/dri'):
+            print("WARNING: No device node found in /dev/dri, or it cannot be read.", file=sys.stderr)
+        args += gpu_args + _device_args('/dev/input')
+    else:
         args += ['-v', '/dev:/dev:rslave']
+        for directory in ['/dev/dri', '/dev/input']:
+            if os.path.isdir(directory):
+                args += ['--device', directory]
     args += ['--mount', 'type=devpts,destination=/dev/pts']
     if os.path.isdir('/run/udev'):
         args += ['-v', '/run/udev:/run/udev']
-    if os.path.isdir('/dev/dri'):
-        args += ['--device', '/dev/dri']
-    if os.path.isdir('/dev/input'):
-        args += ['--device', '/dev/input']
     if os.path.exists('/etc/cdi/nvidia.yaml') or os.path.exists('/var/run/cdi/nvidia.yaml'):
         args += ['--device', 'nvidia.com/gpu=all']
 

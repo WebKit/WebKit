@@ -26,15 +26,80 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import io
 import os
 import shutil
 import socket
+import stat
 import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch, MagicMock
 
-from webkitpy.port.linux_container_sdk_utils import _strip_unix_path_prefix, _get_at_spi_bus_socket_or_dir_and_var
+from webkitpy.port.linux_container_sdk_utils import _build_podman_run_args, _device_args, _strip_unix_path_prefix, _get_at_spi_bus_socket_or_dir_and_var
+
+
+class DeviceArgsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmpdir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmpdir, ignore_errors=True)
+
+    def test_passes_each_character_device(self):
+        os.mkdir(os.path.join(self.tmpdir, 'sub'))
+        os.mkdir(os.path.join(self.tmpdir, 'by-path'))
+        os.symlink('/dev/null', os.path.join(self.tmpdir, 'by-path', 'link'))
+        nodes = [os.path.join(self.tmpdir, 'renderD128'), os.path.join(self.tmpdir, 'sub', 'event0')]
+        gone = os.path.join(self.tmpdir, 'event1')
+        for path in nodes + [gone, os.path.join(self.tmpdir, 'file')]:
+            open(path, 'w').close()
+        real_lstat = os.lstat
+
+        def lstat(path):
+            if path == gone:
+                raise FileNotFoundError(path)
+            return MagicMock(st_mode=stat.S_IFCHR) if path in nodes else real_lstat(path)
+
+        with patch('webkitpy.port.linux_container_sdk_utils.os.lstat', side_effect=lstat):
+            self.assertEqual(_device_args(self.tmpdir), ['--device', nodes[0], '--device', nodes[1]])
+
+    def test_missing_directory(self):
+        self.assertEqual(_device_args('/nonexistent-device-dir'), [])
+
+
+class BuildPodmanRunArgsTest(unittest.TestCase):
+    def _run_args_and_stderr(self, inside_container, device_args=lambda directory: []):
+        module = 'webkitpy.port.linux_container_sdk_utils'
+        with patch(f'{module}._device_args', side_effect=device_args), \
+                patch(f'{module}._running_inside_container', return_value=inside_container), \
+                patch(f'{module}.subprocess.run', side_effect=FileNotFoundError), \
+                patch(f'{module}.os.path.isdir', side_effect=lambda path: path in ('/dev/dri', '/dev/input')), \
+                patch(f'{module}.os.path.exists', return_value=False), \
+                patch.dict(os.environ, {'HOME': '/home/test', 'USER': 'test', 'XDG_RUNTIME_DIR': '/run/user/1000'}, clear=True), \
+                patch('sys.stderr', new_callable=io.StringIO) as stderr:
+            return _build_podman_run_args('1.0'), stderr.getvalue()
+
+    def test_passes_each_node_inside_container(self):
+        args, stderr = self._run_args_and_stderr(True, lambda directory: ['--device', directory + '/node'])
+        self.assertIn('/dev/dri/node', args)
+        self.assertIn('/dev/input/node', args)
+        self.assertNotIn('/dev/dri', args)
+        self.assertEqual(stderr, '')
+
+    def test_no_warning_with_gpu_but_no_input_device_inside_container(self):
+        args, stderr = self._run_args_and_stderr(True, lambda directory: ['--device', directory + '/node'] if directory == '/dev/dri' else [])
+        self.assertIn('/dev/dri/node', args)
+        self.assertEqual(stderr, '')
+
+    def test_warns_without_gpu_device_node_inside_container(self):
+        args, stderr = self._run_args_and_stderr(True)
+        self.assertIn('No device node found in /dev/dri', stderr)
+
+    def test_passes_device_directories_on_host(self):
+        args, stderr = self._run_args_and_stderr(False)
+        self.assertIn('/dev:/dev:rslave', args)
+        self.assertIn('/dev/dri', args)
+        self.assertIn('/dev/input', args)
+        self.assertEqual(stderr, '')
 
 
 class StripUnixPathPrefixTest(unittest.TestCase):
