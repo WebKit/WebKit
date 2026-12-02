@@ -124,6 +124,23 @@ static bool parentIsMathMLRowOrToken(const Element& element)
 }
 #endif
 
+NODELETE static bool hasUnsupportedMathDisplay(Display display, const Element* element, const Style::ComputedStyle& style, const Document& document)
+{
+    if (!display.isMathBox())
+        return false;
+
+    if (!document.settings().cssDisplayMathEnabled())
+        return true;
+
+#if ENABLE(MATHML)
+    return !element || style.pseudoElementType() || !is<MathMLElement>(*element);
+#else
+    UNUSED_PARAM(element);
+    UNUSED_PARAM(style);
+    return true;
+#endif
+}
+
 Adjuster::Adjuster(CheckedRef<const Document>&& document, const Style::ComputedStyle& parentStyle, const Style::ComputedStyle* parentBoxStyle, Element* element)
     : m_document(WTF::move(document))
     , m_parentStyle(parentStyle)
@@ -597,6 +614,10 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
 
         if (hasUnsupportedRubyDisplay(style.display(), m_element.get(), m_document))
             style.setDisplayMaintainingOriginalDisplay(style.display() == DisplayType::BlockRuby ? DisplayType::BlockFlow : DisplayType::InlineFlow);
+
+        // https://w3c.github.io/mathml-core/#new-display-math-value
+        if (hasUnsupportedMathDisplay(style.display(), m_element.get(), style, m_document))
+            style.setDisplayMaintainingOriginalDisplay(style.display() == DisplayType::BlockMath ? DisplayType::BlockFlow : DisplayType::InlineFlow);
 
         // Top layer elements are always position: absolute; unless the position is set to fixed.
         // https://fullscreen.spec.whatwg.org/#new-stacking-layer

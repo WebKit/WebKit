@@ -214,7 +214,7 @@ bool Box::isInlineBlockBox() const
     auto display = m_style.display();
     if (display == Style::DisplayType::InlineFlowRoot)
         return true;
-    return display == Style::DisplayType::InlineFlow && is<ElementBox>(*this) && !isInlineBox() && !isReplacedBox() && !isIFrame();
+    return (display == Style::DisplayType::InlineFlow || display == Style::DisplayType::InlineMath) && is<ElementBox>(*this) && !isInlineBox() && !isReplacedBox() && !isIFrame();
 }
 
 bool Box::isInlineTableBox() const
@@ -243,6 +243,7 @@ bool Box::isBlockLevelBox() const
         || display == Style::DisplayType::BlockFlex
         || display == Style::DisplayType::BlockGrid
         || display == Style::DisplayType::BlockGridLanes
+        || display == Style::DisplayType::BlockMath
         || display == Style::DisplayType::BlockDeprecatedFlex
         || display == Style::DisplayType::BlockFlowListItem;
 }
@@ -268,6 +269,7 @@ bool Box::isInlineLevelBox() const
         || display == Style::DisplayType::InlineGrid
         || display == Style::DisplayType::InlineGridLanes
         || display == Style::DisplayType::InlineRuby
+        || display == Style::DisplayType::InlineMath
         || display == Style::DisplayType::InlineDeprecatedFlex
         || display == Style::DisplayType::RubyBase
         || display == Style::DisplayType::RubyText);

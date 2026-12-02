@@ -642,6 +642,11 @@
                     "value": "ruby-base-container",
                     "status": "unimplemented"
                 },
+                {
+                    "value": "math",
+                    "settings-flag": "cssDisplayMathEnabled",
+                    "url": "https://w3c.github.io/mathml-core/#new-display-math-value"
+                },
                 "contents",
                 "none",
                 {

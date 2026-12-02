@@ -40,7 +40,7 @@ struct PropertyParserState;
 namespace CSSPropertyParserHelpers {
 
 enum class DisplayOutside : uint8_t { NoOutside, Block, Inline };
-enum class DisplayInside  : uint8_t { NoInside, Flow, FlowRoot, Table, Flex, Grid, GridLanes, Ruby };
+enum class DisplayInside  : uint8_t { NoInside, Flow, FlowRoot, Table, Flex, Grid, GridLanes, Ruby, Math };
 
 // MARK: <'display'> consuming
 // https://drafts.csswg.org/css-display/#propdef-display
@@ -70,7 +70,8 @@ template<> struct EnumTraits<WebCore::CSSPropertyParserHelpers::DisplayInside> {
         WebCore::CSSPropertyParserHelpers::DisplayInside::Flex,
         WebCore::CSSPropertyParserHelpers::DisplayInside::Grid,
         WebCore::CSSPropertyParserHelpers::DisplayInside::GridLanes,
-        WebCore::CSSPropertyParserHelpers::DisplayInside::Ruby
+        WebCore::CSSPropertyParserHelpers::DisplayInside::Ruby,
+        WebCore::CSSPropertyParserHelpers::DisplayInside::Math
     >;
 };
 

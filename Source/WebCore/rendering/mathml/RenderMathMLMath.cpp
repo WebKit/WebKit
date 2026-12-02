@@ -68,7 +68,7 @@ void RenderMathMLMath::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit
 {
     ASSERT(needsLayout());
 
-    if (style().display() != Style::DisplayType::BlockFlow) {
+    if (style().display() != Style::DisplayType::BlockFlow && style().display() != Style::DisplayType::BlockMath) {
         RenderMathMLRow::layoutBlock(relayoutChildren, pageLogicalHeight);
         return;
     }

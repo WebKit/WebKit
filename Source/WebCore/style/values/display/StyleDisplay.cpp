@@ -53,6 +53,7 @@ NODELETE consteval DisplayOutsideInsideToDisplayTypeMap makeDisplayOutsideInside
     result[Block][Grid]          = DisplayType::BlockGrid;
     result[Block][GridLanes]     = DisplayType::BlockGridLanes;
     result[Block][Ruby]          = DisplayType::BlockRuby;
+    result[Block][Math]          = DisplayType::BlockMath;
 
     result[Inline][NoInside]     = DisplayType::InlineFlow;
     result[Inline][Flow]         = DisplayType::InlineFlow;
@@ -62,6 +63,7 @@ NODELETE consteval DisplayOutsideInsideToDisplayTypeMap makeDisplayOutsideInside
     result[Inline][Grid]         = DisplayType::InlineGrid;
     result[Inline][GridLanes]    = DisplayType::InlineGridLanes;
     result[Inline][Ruby]         = DisplayType::InlineRuby;
+    result[Inline][Math]         = DisplayType::InlineMath;
 
     result[NoOutside][Flow]      = result[Block][Flow];
     result[NoOutside][FlowRoot]  = result[Block][FlowRoot];
@@ -70,6 +72,7 @@ NODELETE consteval DisplayOutsideInsideToDisplayTypeMap makeDisplayOutsideInside
     result[NoOutside][Grid]      = result[Block][Grid];
     result[NoOutside][GridLanes] = result[Block][GridLanes];
     result[NoOutside][Ruby]      = result[Inline][Ruby];
+    result[NoOutside][Math]      = result[Inline][Math];
 
     return result;
 }
@@ -119,6 +122,8 @@ auto CSSValueConversion<Display>::operator()(BuilderState& state, const CSSValue
             return DisplayType::InlineGridLanes;
         case CSSValueID::Ruby:
             return DisplayType::InlineRuby;
+        case CSSValueID::Math:
+            return DisplayType::InlineMath;
 
         // <display-listitem>
         case CSSValueID::ListItem:
@@ -190,6 +195,9 @@ auto CSSValueConversion<Display>::operator()(BuilderState& state, const CSSValue
 
         case CSSValueID::Ruby:
             return mappedDisplayType<outside, Ruby>();
+
+        case CSSValueID::Math:
+            return mappedDisplayType<outside, Math>();
 
         default:
             state.setCurrentPropertyInvalidAtComputedValueTime();

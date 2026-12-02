@@ -1,6 +1,6 @@
 
-FAIL Display value of children of the <semantics> element assert_equals: Child undefined has display: none expected "none" but got "block"
-FAIL Display value of children of the <maction> element assert_equals: Child undefined has display: none expected "none" but got "block"
+FAIL Display value of children of the <semantics> element assert_equals: Child undefined has display: none expected "none" but got "block math"
+FAIL Display value of children of the <maction> element assert_equals: Child undefined has display: none expected "none" but got "block math"
 1
 1
 

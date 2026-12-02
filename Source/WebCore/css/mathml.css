@@ -44,8 +44,7 @@
 /* Universal rules */
 * {
     writing-mode: horizontal-tb !important;
-    /* FIXME: It should be 'display: block math'. (webkit.org/b/278533) */
-    display: block;
+    display: block math;
 }
 
 /* The <math> element */
@@ -57,7 +56,7 @@ math {
     word-spacing: normal;
     font-style: normal;
     font-weight: normal;
-    display: inline;
+    display: inline math;
     math-shift: normal;
     math-style: compact;
     math-depth: 0;
@@ -83,15 +82,13 @@ math {
 }
 
 math[display="block" i] {
-    /* FIXME: It should be 'display: block math'. (webkit.org/b/278533) */
-    display: block;
+    display: block math;
     page-break-inside: avoid;
     math-style: normal;
 }
 
 math[display="inline" i] {
-    /* FIXME: It should be 'display: inline math'. (webkit.org/b/278533) */
-    display: inline;
+    display: inline math;
     math-style: compact;
 }
 
