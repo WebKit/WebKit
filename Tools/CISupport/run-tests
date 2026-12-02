@@ -50,7 +50,9 @@ if __name__ == '__main__':
         sys.stdout = StringIO()
         runner = testing.PythonTestRunner(
             description='Run Python unit tests for our various build masters.',
-            modules={os.path.join(os.path.dirname(__file__), ): ['build-webkit-org', 'ews-build', 'Shared']},
+            # '.' finds the tests in the build-webkit-org, ews-build and Shared packages, and the ones next to this
+            # script, like built_product_archive_unittest.
+            modules={os.path.dirname(__file__): ['.']},
             loggers=[logging.getLogger(), log],
         )
     finally:

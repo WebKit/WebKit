@@ -438,6 +438,7 @@ class ServicesFactory(Factory):
         self.addStep(RunEWSUnitTests())
         self.addStep(RunBuildbotCheckConfigForEWS())
         self.addStep(RunSharedUnitTests())
+        self.addStep(RunBuiltProductArchiveUnitTests())
         self.addStep(RunResultsdbpyTests())
 
 

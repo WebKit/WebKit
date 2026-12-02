@@ -967,6 +967,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
             'ews-unit-tests',
             'buildbot-check-config-for-ews',
             'shared-unit-tests',
+            'built-product-archive-unit-tests',
             'resultsdbpy-unit-tests'
         ],
         'Merge-Queue': [

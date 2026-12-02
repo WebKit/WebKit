@@ -3024,6 +3024,20 @@ class RunSharedUnitTests(shell.ShellCommand):
         return {'step': 'Failed Shared unit tests'}
 
 
+class RunBuiltProductArchiveUnitTests(shell.ShellCommand):
+    name = 'built-product-archive-unit-tests'
+    description = ['built-product-archive-unit-tests running']
+    command = ['python3', './run-tests', 'built_product_archive_unittest']
+
+    def __init__(self, **kwargs):
+        super().__init__(workdir='build/Tools/CISupport', timeout=2 * 60, logEnviron=False, **kwargs)
+
+    def getResultSummary(self):
+        if self.results == SUCCESS:
+            return {'step': 'Passed built-product-archive unit tests'}
+        return {'step': 'Failed built-product-archive unit tests'}
+
+
 class RunBuildbotCheckConfig(shell.ShellCommand):
     name = 'buildbot-check-config'
     description = ['buildbot-checkconfig running']

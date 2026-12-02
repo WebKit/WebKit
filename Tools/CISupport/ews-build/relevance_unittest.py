@@ -549,6 +549,53 @@ class TestJSCRelevance(RelevanceTestCase):
     def test_irrelevant(self):
         self.assertIrrelevant('+++ Source/WebCore/dom/Node.cpp', '+++ LayoutTests/fast/dom/foo.html')
 
+    def test_build_jsc_inputs_are_relevant(self):
+        for file_name in [
+            'CMakeLists.txt', 'Source/CMakeLists.txt', 'Tools/CMakeLists.txt', 'Source/WebGPU/CMakeLists.txt',
+            'Configurations/Version.xcconfig', 'Configurations/CommonBase.xcconfig',
+            'Configurations/Scripts/generate-deployment-target-xcconfig.py',
+            'Source/ThirdParty/unifdef/CMakeLists.txt', 'Source/ThirdParty/unifdef/unifdef.c',
+            'Tools/Scripts/webkitperl/BuildSubproject.pm', 'Tools/Scripts/webkitperl/FeatureList.pm',
+            'Tools/Scripts/VCSUtils.pm',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_suites_outside_jstests_are_relevant(self):
+        for file_name in [
+            'LayoutTests/fast/regex/script-tests/assertion.js',
+            'LayoutTests/fast/regex/assertion-expected.txt',
+            'LayoutTests/resources/standalone-pre.js', 'LayoutTests/resources/standalone-post.js',
+            'LayoutTests/imported/w3c/web-platform-tests/wasm/core/js/foo.any.js',
+            'LayoutTests/imported/w3c/web-platform-tests/wasm/jsapi/foo.any-expected.txt',
+            'LayoutTests/imported/w3c/web-platform-tests/resources/testharness.js',
+            'PerformanceTests/SunSpider/tests/sunspider-1.0/3d-cube.js', 'PerformanceTests/SunSpider/profiler-test.yaml',
+            'PerformanceTests/JetStream/cdjs/cdjs-tests.yaml', 'PerformanceTests/JetStream2/wasm-cli.js',
+            'PerformanceTests/ARES-6/Air/airjs-tests.yaml', 'PerformanceTests/ARES-6/Basic/basic-tests.yaml',
+            'Tools/Scripts/display-profiler-output',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_removed_inputs_are_relevant(self):
+        for file_name in ['CMakeLists.txt', 'Configurations/Version.xcconfig', 'LayoutTests/resources/standalone-pre.js']:
+            self.assertRelevant(f'--- {file_name}')
+
+    def test_files_next_to_the_inputs_are_irrelevant(self):
+        for file_name in [
+            'Source/WebCore/CMakeLists.txt', 'Source/WebKit/CMakeLists.txt', 'Source/ThirdParty/ANGLE/CMakeLists.txt',
+            'Source/WebGPU/WebGPU/CMakeLists.txt', 'Source/WebGPU/WGSL/CMakeLists.txt', 'Tools/TestWebKitAPI/CMakeLists.txt',
+            'Tools/Scripts/run-webkit-tests', 'Tools/Scripts/webkitpy/common/foo.py',
+            'Tools/Scripts/webkitperl/LoadAsModule.pm', 'Tools/Scripts/webkitperl/webkitdirs_unittest/foo.pl',
+            'Tools/Scripts/webkitperl/prepare-ChangeLog_unittest/resources/foo.txt',
+            'LayoutTests/fast/regex/assertion.html', 'LayoutTests/fast/regex/dom/foo.html',
+            'LayoutTests/platform/ios/fast/regex/assertion-expected.txt',
+            'LayoutTests/resources/js-test.js', 'LayoutTests/resources/testharness.js', 'LayoutTests/resources/standalone-extra.js',
+            'LayoutTests/imported/w3c/web-platform-tests/css/css-grid/foo.html',
+            'LayoutTests/imported/w3c/web-platform-tests/resources/testharnessreport.js',
+            'LayoutTests/imported/w3c/web-platform-tests/wasm-extra/foo.js',
+            'PerformanceTests/Speedometer/index.html', 'PerformanceTests/MotionMark/index.html', 'PerformanceTests/resources/runner.js',
+        ]:
+            self.assertIrrelevant(f'+++ {file_name}')
+
 
 class TestWK1TestsRelevance(RelevanceTestCase):
     rule = relevance.WK1_TESTS
@@ -579,6 +626,39 @@ class TestWebKitPyTestsRelevance(RelevanceTestCase):
     def test_irrelevant(self):
         self.assertIrrelevant('+++ Source/WebCore/dom/Node.cpp', '+++ Tools/CISupport/ews-build/steps.py')
 
+    def test_every_test_tree_is_relevant(self):
+        # The trees test-webkitpy registers in webkitpy/test/main.py.
+        for file_name in [
+            'Tools/Scripts/swift/rebuild_trigger.py',
+            'Tools/Scripts/webkitpy/common/foo.py',
+            'Tools/Scripts/test262/runner.py',
+            'Tools/Scripts/libraries/webkitcorepy/webkitcorepy/foo.py',
+            'Tools/Scripts/libraries/webkitbugspy/webkitbugspy/foo.py',
+            'Tools/Scripts/libraries/webkitscmpy/webkitscmpy/foo.py',
+            'Tools/Scripts/libraries/webkitflaskpy/webkitflaskpy/foo.py',
+            'Tools/Scripts/libraries/reporelaypy/reporelaypy/foo.py',
+            'Tools/Scripts/libraries/webkitapipy/webkitapipy/foo.py',
+            'Tools/Scripts/webkit-sysprof/webkitsysprof/foo.py',
+            'Source/WebKit/Scripts/generate-message-receiver.py',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_what_the_tests_run_or_read_is_relevant(self):
+        for file_name in [
+            'Tools/Scripts/test-webkitpy',
+            'Tools/Scripts/hooks/prepare-commit-msg', 'Tools/Scripts/hooks/pre-commit', 'Tools/Scripts/hooks/pre-push',
+            'Tools/Scripts/swift/__init__.py',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+            self.assertRelevant(f'--- {file_name}')
+
+    def test_files_next_to_the_inputs_are_irrelevant(self):
+        for file_name in [
+            'Tools/Scripts/test-webkitperl', 'Tools/Scripts/test-webkitpy-extra', 'Tools/Scripts/run-webkit-tests',
+            'Tools/Scripts/webkitperl/FeatureList.pm', 'Tools/Scripts/hooks-extra/foo', 'Tools/Scripts/swift-extra/foo',
+        ]:
+            self.assertIrrelevant(f'+++ {file_name}')
+
 
 class TestServicesRelevance(RelevanceTestCase):
     rule = relevance.SERVICES
@@ -588,11 +668,53 @@ class TestServicesRelevance(RelevanceTestCase):
             'Tools/CISupport/build-webkit-org/steps.py', 'Tools/CISupport/ews-build/steps.py', 'Tools/CISupport/Shared/steps.py',
             'Tools/Scripts/libraries/resultsdbpy/foo.py', 'Tools/Scripts/libraries/webkitcorepy/foo.py',
             'Tools/Scripts/libraries/webkitscmpy/foo.py', 'Tools/Scripts/webkitpy/autoinstalled/twisted.py',
+            'Tools/Scripts/webkitpy/__init__.py',
         ]:
             self.assertRelevant(f'+++ {file_name}')
 
     def test_irrelevant(self):
         self.assertIrrelevant('+++ Source/WebCore/dom/Node.cpp', '+++ Tools/Scripts/webkitpy/common/foo.py')
+
+    def test_web_servers_and_ews_app_are_relevant(self):
+        # The build queues skip ews-app, so Services-EWS is the queue that has to run for it.
+        for file_name in [
+            'Tools/CISupport/build-webkit-org-webserver/master.cfg', 'Tools/CISupport/build-webkit-org-webserver/buildbot.tac',
+            'Tools/CISupport/ews-build-webserver/master.cfg', 'Tools/CISupport/ews-build-webserver/buildbot.tac',
+            'Tools/CISupport/ews-app/manage.py', 'Tools/CISupport/ews-app/ews/views/status.py',
+            'Tools/CISupport/ews-app/ews-app/settings.py',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_scripts_the_unit_tests_run_or_load_are_relevant(self):
+        for file_name in [
+            'Tools/CISupport/run-tests', 'Tools/CISupport/buildbot-cmd', 'Tools/CISupport/ensure-free-disk-space',
+            'Tools/CISupport/built-product-archive', 'Tools/CISupport/built_product_archive_unittest.py',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+            self.assertRelevant(f'--- {file_name}')
+
+    def test_libraries_the_resultsdbpy_tests_import_are_relevant(self):
+        for file_name in [
+            'Tools/Scripts/libraries/webkitflaskpy/webkitflaskpy/util.py',
+            'Tools/Scripts/libraries/webkitbugspy/webkitbugspy/bugzilla.py',
+            'Tools/Scripts/libraries/webkitscmpy/webkitscmpy/commit.py',
+            'Tools/Scripts/libraries/webkitcorepy/webkitcorepy/autoinstall.py',
+            'Tools/Scripts/libraries/resultsdbpy/resultsdbpy/run-tests',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
+    def test_files_next_to_the_inputs_are_irrelevant(self):
+        for file_name in [
+            'Tools/CISupport/kill-old-processes', 'Tools/CISupport/download-built-product', 'Tools/CISupport/clean-build',
+            'Tools/CISupport/safer-cpp-swift-version', 'Tools/CISupport/run-tests-extra', 'Tools/CISupport/built-product-archive-extra',
+            'Tools/CISupport/ews-app-extra/foo.py', 'Tools/CISupport/Shared-extra/foo.py',
+            'Tools/Scripts/libraries/reporelaypy/reporelaypy/foo.py', 'Tools/Scripts/libraries/webkitapipy/webkitapipy/foo.py',
+            'Tools/Scripts/libraries/webkitexpectationspy/webkitexpectationspy/foo.py',
+            'Tools/Scripts/libraries/webkitcorepy-extra/foo.py',
+            'Tools/Scripts/webkitpy/__init__.pyc', 'Tools/Scripts/webkitpy/autoinstalled.py',
+            'docs/Tools/CISupport/ews-build/steps.py',
+        ]:
+            self.assertIrrelevant(f'+++ {file_name}')
 
 
 class TestSaferCPPRelevance(RelevanceTestCase):

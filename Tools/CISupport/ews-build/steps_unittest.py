@@ -967,6 +967,42 @@ class TestRunSharedUnitTests(BuildStepMixinAdditions, unittest.TestCase):
         return self.run_step()
 
 
+class TestRunBuiltProductArchiveUnitTests(BuildStepMixinAdditions, unittest.TestCase):
+    def setUp(self):
+        self.longMessage = True
+        return self.setup_test_build_step()
+
+    def tearDown(self):
+        return self.tear_down_test_build_step()
+
+    def test_success(self):
+        self.setup_step(RunBuiltProductArchiveUnitTests())
+        self.expectRemoteCommands(
+            ExpectShell(workdir='build/Tools/CISupport',
+                        timeout=120,
+                        log_environ=False,
+                        command=['python3', './run-tests', 'built_product_archive_unittest'],
+                        )
+            .exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='Passed built-product-archive unit tests')
+        return self.run_step()
+
+    def test_failure(self):
+        self.setup_step(RunBuiltProductArchiveUnitTests())
+        self.expectRemoteCommands(
+            ExpectShell(workdir='build/Tools/CISupport',
+                        timeout=120,
+                        log_environ=False,
+                        command=['python3', './run-tests', 'built_product_archive_unittest'],
+                        )
+            .log('stdio', stdout='FAIL: test_windows_archive_includes_swift_runtime_libraries (built_product_archive_unittest.ArchiveBuiltProductTest)')
+            .exit(1),
+        )
+        self.expect_outcome(result=FAILURE, state_string='Failed built-product-archive unit tests')
+        return self.run_step()
+
+
 class TestKillOldProcesses(BuildStepMixinAdditions, unittest.TestCase):
     def setUp(self):
         self.longMessage = True

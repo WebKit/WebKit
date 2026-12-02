@@ -66,7 +66,7 @@ class Events(service.BuildbotService):
         'jscore-test', 'jscore-test-without-change',
         'add-reviewer-to-commit-message', 'push-commit-to-webkit-repo', 'canonicalize-commit',
         'build-webkit-org-unit-tests', 'buildbot-check-config', 'buildbot-check-config-for-build-webkit', 'buildbot-check-config-for-ews',
-        'ews-unit-tests', 'resultsdbpy-unit-tests',
+        'ews-unit-tests', 'shared-unit-tests', 'built-product-archive-unit-tests', 'resultsdbpy-unit-tests',
         'upload-built-product', 'upload-test-results',
         'bindings-tests', 'check-webkit-style',
         'webkitperl-tests', 'webkitpy-tests'

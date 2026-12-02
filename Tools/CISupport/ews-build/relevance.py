@@ -293,15 +293,14 @@ BINDINGS_TESTS = Relevance(include=[
     re.compile(rb'Tools', re.IGNORECASE),
 ])
 
+# Services-EWS runs the build.webkit.org and EWS unit tests and checkconfig, the built-product-archive tests and the
+# resultsdbpy tests. resultsdbpy imports webkitflaskpy and webkitscmpy, and webkitscmpy imports webkitbugspy.
+# ews-app has no step here, but the build queues skip it (NO_BUILD_INPUTS), so a change to it still gets a Services-EWS run.
 SERVICES = Relevance(include=[
-    re.compile(rb'Tools/CISupport/build-webkit-org', re.IGNORECASE),
-    re.compile(rb'Tools/CISupport/ews-build', re.IGNORECASE),
-    re.compile(rb'Tools/CISupport/Shared', re.IGNORECASE),
-    re.compile(rb'Tools/Scripts/libraries/resultsdbpy', re.IGNORECASE),
-    re.compile(rb'Tools/Scripts/libraries/webkitcorepy', re.IGNORECASE),
-    re.compile(rb'Tools/Scripts/libraries/webkitscmpy', re.IGNORECASE),
-    re.compile(rb'Tools/Scripts/webkitpy/autoinstalled', re.IGNORECASE),
-    re.compile(rb'Tools/Scripts/webkitpy/__init__.py', re.IGNORECASE),
+    re.compile(rb'^Tools/CISupport/(build-webkit-org(-webserver)?|ews-build(-webserver)?|ews-app|Shared)/', re.IGNORECASE),
+    re.compile(rb'^Tools/CISupport/(run-tests|buildbot-cmd|ensure-free-disk-space|built-product-archive|built_product_archive_unittest\.py)$', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/libraries/(resultsdbpy|webkitbugspy|webkitcorepy|webkitflaskpy|webkitscmpy)/', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/webkitpy/(autoinstalled/|__init__\.py$)', re.IGNORECASE),
 ])
 
 JSC = Relevance(include=[
@@ -315,6 +314,22 @@ JSC = Relevance(include=[
     re.compile(rb'Tools/.*jsc.*', re.IGNORECASE),
     re.compile(rb'Tools/Scripts/build-webkit', re.IGNORECASE),
     re.compile(rb'Tools/Scripts/webkitdirs.pm', re.IGNORECASE),
+    # What build-jsc configures and builds: the CMake projects, the Xcode configuration, unifdef, and its Perl modules.
+    # Source/CMakeLists.txt adds Source/WebGPU unconditionally, and Tools/ is added whenever it exists.
+    re.compile(rb'^(Source/|Tools/)?CMakeLists\.txt$', re.IGNORECASE),
+    re.compile(rb'^Source/WebGPU/CMakeLists\.txt$', re.IGNORECASE),
+    re.compile(rb'^Configurations/', re.IGNORECASE),
+    re.compile(rb'^Source/ThirdParty/unifdef/', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/webkitperl/(BuildSubproject|FeatureList)\.pm$', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/VCSUtils\.pm$', re.IGNORECASE),
+    # What run-javascriptcore-tests runs outside of JSTests/ and LayoutTests/js/: the regex tests in jsc-layout-tests.yaml
+    # (compared against the -expected.txt next to their script-tests directory), the imported WebAssembly tests in wasm.yaml
+    # (run with the imported testharness.js) and the benchmark suites.
+    re.compile(rb'^LayoutTests/fast/regex/(script-tests/|[^/]+-expected\.txt$)', re.IGNORECASE),
+    re.compile(rb'^LayoutTests/resources/standalone-(pre|post)\.js$', re.IGNORECASE),
+    re.compile(rb'^LayoutTests/imported/w3c/web-platform-tests/(wasm/|resources/testharness\.js$)', re.IGNORECASE),
+    re.compile(rb'^PerformanceTests/(SunSpider|JetStream2?|ARES-6)/', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/display-profiler-output$', re.IGNORECASE),
 ])
 
 WK1_TESTS = Relevance(include=[
@@ -338,6 +353,9 @@ WEBKITPY_TESTS = Relevance(include=[
     re.compile(rb'Tools/Scripts/webkit-sysprof', re.IGNORECASE),
     re.compile(rb'Source/WebKit/Scripts', re.IGNORECASE),
     re.compile(rb'metadata/contributors.json', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/test-webkitpy$', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/swift/', re.IGNORECASE),  # webkitpy/test/main.py registers it as a test tree
+    re.compile(rb'^Tools/Scripts/hooks/', re.IGNORECASE),  # prepare_commit_msg_unittest.py renders prepare-commit-msg
 ])
 
 SAFER_CPP = Relevance(include=[
