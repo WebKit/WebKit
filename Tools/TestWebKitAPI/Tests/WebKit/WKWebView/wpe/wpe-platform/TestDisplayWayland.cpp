@@ -589,6 +589,10 @@ static void testDisplayWaylandInputMethodContextV3Reset(WPEWaylandPlatformTest* 
     g_signal_connect(context.get(), "preedit-changed", G_CALLBACK(+[](WPEInputMethodContext*, unsigned* count) {
         ++*count;
     }), &preeditChangedCount);
+    GUniquePtr<char> committed;
+    g_signal_connect(context.get(), "committed", G_CALLBACK(+[](WPEInputMethodContext*, const char* text, GUniquePtr<char>* committed) {
+        committed->reset(g_strdup(text));
+    }), &committed);
 
     auto* surface = wl_compositor_create_surface(wpe_display_wayland_get_wl_compositor(WPE_DISPLAY_WAYLAND(test->display())));
     wpe_input_method_context_set_surrounding(context.get(), "ab", 2, 2, 2);
@@ -638,6 +642,23 @@ static void testDisplayWaylandInputMethodContextV3Reset(WPEWaylandPlatformTest* 
     wpe_input_method_context_get_preedit_string(context.get(), &preedit.outPtr(), nullptr, nullptr);
     g_assert_cmpstr(preedit.get(), ==, "");
     g_assert_cmpuint(preeditChangedCount, ==, 1);
+
+    // GNOME Shell commits the open preedit when the text input is disabled. That text belongs to the composition the
+    // reset ended, so commits are ignored for a short time. Applying the commit makes the client send its state again.
+    compositor.sendTextInputV3CommitString("ka");
+    compositor.sendTextInputV3Done();
+    waitUntil([&] {
+        return compositor.textInputV3Serial() == 7;
+    });
+    g_assert_null(committed.get());
+
+    sleep(100_ms);
+    compositor.sendTextInputV3CommitString("か");
+    compositor.sendTextInputV3Done();
+    waitUntil([&] {
+        return !!committed;
+    });
+    g_assert_cmpstr(committed.get(), ==, "か");
 
     // The text input lost the focus before the reset, for example because the compositor's leave came before the
     // caller's focus out. The reset still drops the context's pre-edit.
