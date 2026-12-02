@@ -1544,6 +1544,13 @@ inline constexpr int64_t FloorDivide(int64_t numerator, int64_t denominator)
     return numerator / denominator - (numerator % denominator < 0 ? 1 : 0);
 }
 
+// The ceiling of numerator / denominator, for a positive denominator. It doesn't overflow.
+inline constexpr int64_t CeilDivide(int64_t numerator, int64_t denominator)
+{
+    ASSERT(denominator > 0);
+    return numerator / denominator + (numerator % denominator > 0 ? 1 : 0);
+}
+
 // numerator - FloorDivide(numerator, denominator) * denominator, which is in [0, denominator), for
 // a positive denominator. It doesn't overflow.
 inline constexpr int64_t FloorModulo(int64_t numerator, int64_t denominator)
@@ -1559,6 +1566,19 @@ inline constexpr int64_t FloorModulo(int64_t numerator, int64_t denominator)
 // specification, section 4.3.3). The functions below compute with this exactly, in integers.
 // Validation accepts any rectangles whose extents fit in a GLint, and KHR_no_error contexts skip
 // even that, so they check the arithmetic, in 64 bits, and return false if it overflows.
+
+// Computes [*beginOut, *endOut), the destination pixels in the destination rectangle and in
+// [0, dstSize) whose sample point is in [0, srcSize). These are the pixels whose GL_NEAREST source
+// pixel is inside the read framebuffer, which are those that a blit writes. The range is empty if
+// there are none.
+bool GetBlitWrittenRange(int srcStart,
+                         int srcExtent,
+                         int srcSize,
+                         int dstStart,
+                         int dstExtent,
+                         int dstSize,
+                         int *beginOut,
+                         int *endOut);
 
 // The GL_NEAREST source pixel, which contains the sample point, of destination pixel g0 + m * gStep
 // is q0 + m * a + floor((r0 + m * b) / denominator), with 0 <= r0, b < denominator.

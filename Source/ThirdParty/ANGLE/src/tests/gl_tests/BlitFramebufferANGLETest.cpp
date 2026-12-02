@@ -4643,6 +4643,96 @@ TEST_P(BlitFramebufferTest, NearestBlitsAtTexelEdges)
     }
 }
 
+// Test blits whose source is partly outside the read framebuffer, where the sample point of a
+// destination pixel is exactly on the edge of the read framebuffer: the pixel is written when the
+// sample point is on the first edge, and not when it is on the last edge.
+TEST_P(BlitFramebufferTest, BlitsWithHalfPixelClipEdges)
+{
+    constexpr GLsizei kSrcWidth        = 13;
+    constexpr GLsizei kSrcHeight       = 11;
+    constexpr GLsizei kDstWidth        = 40;
+    constexpr GLsizei kDstHeight       = 36;
+    const std::vector<GLColor> pattern = MakeBlitPattern(kSrcWidth, kSrcHeight);
+
+    GLFramebuffer srcFBO;
+    GLTexture srcTexture;
+    glBindFramebuffer(GL_FRAMEBUFFER, srcFBO);
+    AttachBlitPatternTexture(srcTexture, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, kSrcWidth, kSrcHeight,
+                             pattern.data());
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    GLFramebuffer dstFBO;
+    GLRenderbuffer dstRBO;
+    initColorFBO(&dstFBO, &dstRBO, GL_RGBA8, kDstWidth, kDstHeight);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    constexpr BlitCase kCases[] = {
+        // Minify by 2 in x: the sample point of the first pixel is the left edge.
+        {{-1, 0, 15, 8}, {0, 0, 8, 4}},
+        // Flipped in both, minify by 4/12 in x and 4/7 in y: a sample point is the top edge.
+        {{4, 13, 0, 9}, {7, 8, -5, 1}},
+        // Minify by 2 in x: the sample point of the last pixel is the right edge.
+        {{-2, -1, 14, 11}, {1, 2, 9, 7}},
+        // Magnify by 3/2, flipped in x: a sample point is the left edge.
+        {{-1, 1, 5, 5}, {9, 2, 0, 8}},
+        // Minify by 2 in y: the sample point of a pixel is the bottom edge.
+        {{0, -3, 4, 13}, {2, 0, 6, 8}},
+        // Minify by 2 in y: the sample point of a pixel is the top edge.
+        {{0, 0, 4, 14}, {2, 0, 4, 7}},
+    };
+
+    const GLColor clearColor(0x11, 0x22, 0x33, 0xFF);
+    glClearColor(clearColor.R / 255.0f, clearColor.G / 255.0f, clearColor.B / 255.0f, 1.0f);
+    for (GLenum filter : {GL_NEAREST, GL_LINEAR})
+    {
+        for (bool toDefaultFramebuffer : {false, true})
+        {
+            const GLuint dstFramebuffer = toDefaultFramebuffer ? 0 : dstFBO.get();
+            const GLsizei dstWidth      = toDefaultFramebuffer ? getWindowWidth() : kDstWidth;
+            const GLsizei dstHeight     = toDefaultFramebuffer ? getWindowHeight() : kDstHeight;
+            const std::vector<GLColor> cleared(dstWidth * dstHeight, clearColor);
+
+            for (const BlitCase &blit : kCases)
+            {
+                glBindFramebuffer(GL_FRAMEBUFFER, dstFramebuffer);
+                glClear(GL_COLOR_BUFFER_BIT);
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, srcFBO);
+                glBlitFramebuffer(blit.src.x0, blit.src.y0, blit.src.x1, blit.src.y1, blit.dst.x0,
+                                  blit.dst.y0, blit.dst.x1, blit.dst.y1, GL_COLOR_BUFFER_BIT,
+                                  filter);
+                ASSERT_GL_NO_ERROR();
+
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, dstFramebuffer);
+                const std::vector<GLColor> expected = ReferenceNearestBlit(
+                    pattern, kSrcWidth, kSrcHeight, cleared, dstWidth, dstHeight, blit, nullptr);
+                const std::vector<GLColor> actual = ReadBlitPixels(dstWidth, dstHeight);
+                std::stringstream label;
+                label << blit << (toDefaultFramebuffer ? " to the default framebuffer" : "")
+                      << (filter == GL_LINEAR ? " with GL_LINEAR" : "");
+                if (filter == GL_NEAREST)
+                {
+                    ExpectBlitPixelsEqual(expected, actual, dstWidth, label.str());
+                    continue;
+                }
+                // With GL_LINEAR, check only which pixels are written. The specification doesn't
+                // require them to be those of GL_NEAREST, but it is a reasonable choice.
+                size_t mismatches = 0;
+                for (size_t i = 0; i < expected.size(); ++i)
+                {
+                    if ((expected[i] == clearColor) != (actual[i] == clearColor) &&
+                        mismatches++ < 4)
+                    {
+                        ADD_FAILURE()
+                            << label.str() << ": pixel (" << i % dstWidth << ", " << i / dstWidth
+                            << ") is " << actual[i] << ", expected " << expected[i];
+                    }
+                }
+                EXPECT_EQ(0u, mismatches) << label.str();
+            }
+        }
+    }
+}
+
 // Test that glBlitFramebuffer works when the framebuffer attachment level is not zero.  At the same
 // time, the texture's base level is also non-zero.
 TEST_P(BlitFramebufferTestES31, BlitNonZeroLevelSource)

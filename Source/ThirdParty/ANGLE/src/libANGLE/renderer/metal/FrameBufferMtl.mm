@@ -401,102 +401,6 @@ namespace
 
 using FloatRectangle = gl::RectangleImpl<float>;
 
-float clamp0Max(float v, float max)
-{
-    return std::max(0.0f, std::min(max, v));
-}
-
-void ClampToBoundsAndAdjustCorrespondingValue(float a,
-                                              float originalASize,
-                                              float maxSize,
-                                              float b,
-                                              float originalBSize,
-                                              float *newA,
-                                              float *newB)
-{
-    float clippedA = clamp0Max(a, maxSize);
-    float delta    = clippedA - a;
-    *newA          = clippedA;
-    *newB          = b + delta * originalBSize / originalASize;
-}
-
-void ClipRectToBoundsAndAdjustCorrespondingRect(const FloatRectangle &a,
-                                                const gl::Rectangle &originalA,
-                                                const gl::Rectangle &clipDimensions,
-                                                const FloatRectangle &b,
-                                                const gl::Rectangle &originalB,
-                                                FloatRectangle *newA,
-                                                FloatRectangle *newB)
-{
-    float newAValues[4];
-    float newBValues[4];
-    ClampToBoundsAndAdjustCorrespondingValue(a.x0(), originalA.width, clipDimensions.width, b.x0(),
-                                             originalB.width, &newAValues[0], &newBValues[0]);
-    ClampToBoundsAndAdjustCorrespondingValue(a.y0(), originalA.height, clipDimensions.height,
-                                             b.y0(), originalB.height, &newAValues[1],
-                                             &newBValues[1]);
-    ClampToBoundsAndAdjustCorrespondingValue(a.x1(), originalA.width, clipDimensions.width, b.x1(),
-                                             originalB.width, &newAValues[2], &newBValues[2]);
-    ClampToBoundsAndAdjustCorrespondingValue(a.y1(), originalA.height, clipDimensions.height,
-                                             b.y1(), originalB.height, &newAValues[3],
-                                             &newBValues[3]);
-
-    *newA = FloatRectangle(newAValues);
-    *newB = FloatRectangle(newBValues);
-}
-
-void ClipRectsToBoundsAndAdjustCorrespondingRect(const FloatRectangle &a,
-                                                 const gl::Rectangle &originalA,
-                                                 const gl::Rectangle &aClipDimensions,
-                                                 const FloatRectangle &b,
-                                                 const gl::Rectangle &originalB,
-                                                 const gl::Rectangle &bClipDimensions,
-                                                 FloatRectangle *newA,
-                                                 FloatRectangle *newB)
-{
-    FloatRectangle tempA;
-    FloatRectangle tempB;
-    ClipRectToBoundsAndAdjustCorrespondingRect(a, originalA, aClipDimensions, b, originalB, &tempA,
-                                               &tempB);
-    ClipRectToBoundsAndAdjustCorrespondingRect(tempB, originalB, bClipDimensions, tempA, originalA,
-                                               newB, newA);
-}
-
-void RoundValueAndAdjustCorrespondingValue(float a,
-                                           float originalASize,
-                                           float b,
-                                           float originalBSize,
-                                           int *newA,
-                                           float *newB)
-{
-    float roundedA = std::round(a);
-    float delta    = roundedA - a;
-    *newA          = static_cast<int>(roundedA);
-    *newB          = b + delta * originalBSize / originalASize;
-}
-
-gl::Rectangle RoundRectToPixelsAndAdjustCorrespondingRectToMatch(const FloatRectangle &a,
-                                                                 const gl::Rectangle &originalA,
-                                                                 const FloatRectangle &b,
-                                                                 const gl::Rectangle &originalB,
-                                                                 FloatRectangle *newB)
-{
-    int newAValues[4];
-    float newBValues[4];
-    RoundValueAndAdjustCorrespondingValue(a.x0(), originalA.width, b.x0(), originalB.width,
-                                          &newAValues[0], &newBValues[0]);
-    RoundValueAndAdjustCorrespondingValue(a.y0(), originalA.height, b.y0(), originalB.height,
-                                          &newAValues[1], &newBValues[1]);
-    RoundValueAndAdjustCorrespondingValue(a.x1(), originalA.width, b.x1(), originalB.width,
-                                          &newAValues[2], &newBValues[2]);
-    RoundValueAndAdjustCorrespondingValue(a.y1(), originalA.height, b.y1(), originalB.height,
-                                          &newAValues[3], &newBValues[3]);
-
-    *newB = FloatRectangle(newBValues);
-    return gl::Rectangle(newAValues[0], newAValues[1], newAValues[2] - newAValues[0],
-                         newAValues[3] - newAValues[1]);
-}
-
 }  // namespace
 
 angle::Result FramebufferMtl::blit(const gl::Context *context,
@@ -534,18 +438,47 @@ angle::Result FramebufferMtl::blit(const gl::Context *context,
     const gl::Rectangle srcFramebufferDimensions = srcFrameBuffer->getCompleteRenderArea();
     const gl::Rectangle dstFramebufferDimensions = this->getCompleteRenderArea();
 
-    FloatRectangle srcRect(sourceAreaIn);
-    FloatRectangle dstRect(destAreaIn);
+    if (sourceAreaIn.width == 0 || sourceAreaIn.height == 0 || destAreaIn.width == 0 ||
+        destAreaIn.height == 0)
+    {
+        return angle::Result::Continue;
+    }
 
-    FloatRectangle clippedSrcRect;
-    FloatRectangle clippedDstRect;
-    ClipRectsToBoundsAndAdjustCorrespondingRect(srcRect, sourceAreaIn, srcFramebufferDimensions,
-                                                dstRect, destAreaIn, dstFramebufferDimensions,
-                                                &clippedSrcRect, &clippedDstRect);
+    // Destination pixels whose source pixel is outside the read framebuffer are not written: the
+    // OpenGL ES 3.0 specification, section 4.3.3, limits the region read to the read framebuffer
+    // without changing the scaling and offset. Find the written pixels exactly, in integers, so
+    // that a sample point exactly on the first edge of the read framebuffer is written and one on
+    // the last edge isn't. If the computation overflows, which needs rectangles with coordinates
+    // near the limits of GLint, nothing is written.
+    int dstX0, dstX1, dstY0, dstY1;
+    if (!GetBlitWrittenRange(sourceAreaIn.x, sourceAreaIn.width, srcFramebufferDimensions.width,
+                             destAreaIn.x, destAreaIn.width, dstFramebufferDimensions.width, &dstX0,
+                             &dstX1) ||
+        !GetBlitWrittenRange(sourceAreaIn.y, sourceAreaIn.height, srcFramebufferDimensions.height,
+                             destAreaIn.y, destAreaIn.height, dstFramebufferDimensions.height,
+                             &dstY0, &dstY1) ||
+        dstX0 == dstX1 || dstY0 == dstY1)
+    {
+        return angle::Result::Continue;
+    }
+    const gl::Rectangle srcClippedDestArea(dstX0, dstY0, dstX1 - dstX0, dstY1 - dstY0);
 
-    FloatRectangle adjustedSrcRect;
-    gl::Rectangle srcClippedDestArea = RoundRectToPixelsAndAdjustCorrespondingRectToMatch(
-        clippedDstRect, destAreaIn, clippedSrcRect, sourceAreaIn, &adjustedSrcRect);
+    // The source rectangle that maps to the written pixels, which is reversed where the blit
+    // flips, so that the destination isn't.
+    auto sourceEdge = [](int dstEdge, int srcStart, int srcExtent, int dstStart, int dstExtent) {
+        return srcStart + (static_cast<double>(dstEdge) - dstStart) * srcExtent / dstExtent;
+    };
+    const double srcX0 =
+        sourceEdge(dstX0, sourceAreaIn.x, sourceAreaIn.width, destAreaIn.x, destAreaIn.width);
+    const double srcX1 =
+        sourceEdge(dstX1, sourceAreaIn.x, sourceAreaIn.width, destAreaIn.x, destAreaIn.width);
+    const double srcY0 =
+        sourceEdge(dstY0, sourceAreaIn.y, sourceAreaIn.height, destAreaIn.y, destAreaIn.height);
+    const double srcY1 =
+        sourceEdge(dstY1, sourceAreaIn.y, sourceAreaIn.height, destAreaIn.y, destAreaIn.height);
+    FloatRectangle adjustedSrcRect(static_cast<float>(srcX0), static_cast<float>(srcY0),
+                                   static_cast<float>(srcX1 - srcX0),
+                                   static_cast<float>(srcY1 - srcY0));
 
     if (srcFrameBuffer->getFlipY())
     {
@@ -553,12 +486,6 @@ angle::Result FramebufferMtl::blit(const gl::Context *context,
             srcFramebufferDimensions.height - adjustedSrcRect.y - adjustedSrcRect.height;
         adjustedSrcRect = adjustedSrcRect.flip(false, true);
     }
-
-    // If the destination is flipped in either direction, we will flip the source instead so that
-    // the destination area is always unflipped.
-    adjustedSrcRect =
-        adjustedSrcRect.flip(srcClippedDestArea.isReversedX(), srcClippedDestArea.isReversedY());
-    srcClippedDestArea = srcClippedDestArea.removeReversal();
 
     // Clip the destination area to the framebuffer size and scissor.
     gl::Rectangle scissoredDestArea;

@@ -1210,6 +1210,41 @@ TEST(MathUtilTest, FloorDivide)
     EXPECT_EQ(-1, rx::FloorDivide(-1, kMax));
 }
 
+// Test CeilDivide with all the signs of the numerator and the limits of int64_t.
+TEST(MathUtilTest, CeilDivide)
+{
+    constexpr int64_t kMin = std::numeric_limits<int64_t>::min();
+    constexpr int64_t kMax = std::numeric_limits<int64_t>::max();
+    static_assert(rx::CeilDivide(7, 2) == 4);
+
+    EXPECT_EQ(4, rx::CeilDivide(7, 2));
+    EXPECT_EQ(3, rx::CeilDivide(6, 2));
+    EXPECT_EQ(0, rx::CeilDivide(0, 5));
+    EXPECT_EQ(1, rx::CeilDivide(1, 5));
+    EXPECT_EQ(0, rx::CeilDivide(-1, 5));
+    EXPECT_EQ(-3, rx::CeilDivide(-6, 2));
+    EXPECT_EQ(-3, rx::CeilDivide(-7, 2));
+
+    EXPECT_EQ(kMax, rx::CeilDivide(kMax, 1));
+    EXPECT_EQ(kMin, rx::CeilDivide(kMin, 1));
+    EXPECT_EQ(kMin / 2, rx::CeilDivide(kMin, 2));
+    EXPECT_EQ(3074457345618258603, rx::CeilDivide(kMax, 3));
+    EXPECT_EQ(-3074457345618258602, rx::CeilDivide(kMin, 3));
+    EXPECT_EQ(1, rx::CeilDivide(kMax, kMax));
+    EXPECT_EQ(-1, rx::CeilDivide(kMin, kMax));
+    EXPECT_EQ(1, rx::CeilDivide(1, kMax));
+    EXPECT_EQ(0, rx::CeilDivide(-1, kMax));
+
+    for (int64_t numerator = -20; numerator <= 20; ++numerator)
+    {
+        for (int64_t denominator = 1; denominator <= 7; ++denominator)
+        {
+            EXPECT_EQ(-rx::FloorDivide(-numerator, denominator),
+                      rx::CeilDivide(numerator, denominator));
+        }
+    }
+}
+
 // Test FloorModulo with all the signs of the numerator and the limits of int64_t.
 TEST(MathUtilTest, FloorModulo)
 {
@@ -1243,6 +1278,93 @@ TEST(MathUtilTest, FloorModulo)
                                      rx::FloorModulo(numerator, denominator));
         }
     }
+}
+
+// Test GetBlitWrittenRange against the sample points computed in floating point, which is exact
+// for small rectangles, and for rectangles with extents and coordinates near the limits of GLint.
+TEST(MathUtilTest, GetBlitWrittenRange)
+{
+    constexpr int kSrcSize = 5;
+    constexpr int kDstSize = 12;
+    for (int srcStart = -4; srcStart <= 8; ++srcStart)
+    {
+        for (int srcExtent = -7; srcExtent <= 7; ++srcExtent)
+        {
+            for (int dstStart = -4; dstStart <= 14; ++dstStart)
+            {
+                for (int dstExtent = -9; dstExtent <= 9; ++dstExtent)
+                {
+                    if (srcExtent == 0 || dstExtent == 0)
+                    {
+                        continue;
+                    }
+                    int expectedBegin = 0;
+                    int expectedEnd   = 0;
+                    for (int g = std::min(dstStart, dstStart + dstExtent);
+                         g < std::max(dstStart, dstStart + dstExtent); ++g)
+                    {
+                        const double samplePoint =
+                            srcStart + (g + 0.5 - dstStart) * srcExtent / dstExtent;
+                        if (g < 0 || g >= kDstSize || samplePoint < 0 || samplePoint >= kSrcSize)
+                        {
+                            continue;
+                        }
+                        if (expectedBegin == expectedEnd)
+                        {
+                            expectedBegin = g;
+                        }
+                        else
+                        {
+                            // The written pixels are contiguous.
+                            ASSERT_EQ(expectedEnd, g);
+                        }
+                        expectedEnd = g + 1;
+                    }
+                    int begin = -1;
+                    int end   = -1;
+                    ASSERT_TRUE(rx::GetBlitWrittenRange(srcStart, srcExtent, kSrcSize, dstStart,
+                                                        dstExtent, kDstSize, &begin, &end));
+                    EXPECT_EQ(expectedBegin, begin)
+                        << srcStart << " " << srcExtent << " " << dstStart << " " << dstExtent;
+                    EXPECT_EQ(expectedEnd, end)
+                        << srcStart << " " << srcExtent << " " << dstStart << " " << dstExtent;
+                }
+            }
+        }
+    }
+
+    constexpr int kMax = std::numeric_limits<int>::max();
+    constexpr int kMin = std::numeric_limits<int>::min();
+    int begin          = -1;
+    int end            = -1;
+
+    // Minify by 2: the sample point of pixel 0 is the first edge of the source, which is read, and
+    // that of pixel 6 is the last edge, which isn't.
+    ASSERT_TRUE(rx::GetBlitWrittenRange(-1, 16, 12, 0, 8, 40, &begin, &end));
+    EXPECT_EQ(0, begin);
+    EXPECT_EQ(6, end);
+    // Minify by 2: the sample point of pixel 1 is -1, and that of pixel 2 is 1.
+    ASSERT_TRUE(rx::GetBlitWrittenRange(-2, 16, 13, 1, 8, 40, &begin, &end));
+    EXPECT_EQ(2, begin);
+    EXPECT_EQ(8, end);
+
+    // Same size, with extents of kMax.
+    ASSERT_TRUE(rx::GetBlitWrittenRange(-kMax + 47, kMax, 12, -kMax + 47, kMax, 32, &begin, &end));
+    EXPECT_EQ(0, begin);
+    EXPECT_EQ(12, end);
+    // As above, with only the destination reversed, so that nothing is written.
+    ASSERT_TRUE(rx::GetBlitWrittenRange(-kMax + 47, kMax, 12, 47, -kMax, 32, &begin, &end));
+    EXPECT_EQ(begin, end);
+    // Minify kMax pixels to one, whose sample point is 5.5.
+    ASSERT_TRUE(rx::GetBlitWrittenRange(-1073741818, kMax, 12, 0, 1, 32, &begin, &end));
+    EXPECT_EQ(0, begin);
+    EXPECT_EQ(1, end);
+    // Minify kMax pixels to 24, whose sample points are all negative.
+    ASSERT_TRUE(rx::GetBlitWrittenRange(-2147483000, kMax, 9, 0, 24, 24, &begin, &end));
+    EXPECT_EQ(begin, end);
+
+    // 2 * srcStart * dstExtent is 2^63, which overflows.
+    EXPECT_FALSE(rx::GetBlitWrittenRange(kMin, 1, 12, kMax, kMin, 32, &begin, &end));
 }
 
 // Returns the GL_NEAREST source pixel of destination pixel g0 + m * gStep of the mapping.
