@@ -36,11 +36,9 @@
 #include "TypeStore.h"
 #include "Types.h"
 #include "WGSLShaderModule.h"
-#include <mutex>
 #include <wtf/Borrow.h>
 #include <wtf/DataLog.h>
 #include <wtf/HashSet.h>
-#include <wtf/NeverDestroyed.h>
 #include <wtf/OptionSet.h>
 #include <wtf/SetForScope.h>
 #include <wtf/SortedArrayMap.h>
@@ -92,7 +90,7 @@ struct Binding {
     Kind kind;
     const struct Type* type;
     Evaluation evaluation;
-    OptionalConstantValue constantValue;
+    std::optional<ConstantValue> constantValue;
     // Set for a declaration in a loop body that follows a continue statement targeting that loop.
     // A shadowing declaration is a separate binding, so it is left unmarked and stays usable.
     bool declaredAfterContinue { false };
@@ -217,7 +215,7 @@ public:
     [[nodiscard]] Result<void> visit(AST::Continuing&);
 
 private:
-    static const ContextMap& sharedBuiltinBindings();
+    [[nodiscard]] Result<void> declareBuiltins();
 
     [[nodiscard]] Result<const Type*> vectorFieldAccess(const Types::Vector&, AST::FieldAccessExpression&);
     [[nodiscard]] Result<void> visitAttributes(AST::Attribute::List&);
@@ -230,15 +228,19 @@ private:
     [[nodiscard]] Result<const Type*> lookupType(const AST::Identifier&);
     [[nodiscard]] Result<void> validateF16Usage(const SourceSpan&, const Type*);
     [[nodiscard]] Result<void> introduceType(const AST::Identifier&, const Type*);
-    [[nodiscard]] Result<void> introduceValue(const AST::Identifier&, const Type*, Evaluation = Evaluation::Runtime, OptionalConstantValue = std::nullopt);
+    [[nodiscard]] Result<void> introduceValue(const AST::Identifier&, const Type*, Evaluation = Evaluation::Runtime, std::optional<ConstantValue> = std::nullopt);
     [[nodiscard]] Result<void> introduceFunction(const AST::Identifier&, const Type*);
-    [[nodiscard]] Result<void> convertValue(const SourceSpan&, const Type*, OptionalConstantValue&);
+    [[nodiscard]] Result<void> convertValue(const SourceSpan&, const Type*, std::optional<ConstantValue>&);
 
     NODELETE void evaluated(Evaluation);
     NODELETE void inferred(const Type*);
     [[nodiscard]] bool unify(const Type*, const Type*);
 
     [[nodiscard]] Result<void> binaryExpression(const SourceSpan&, AST::Expression*, AST::BinaryOperation, AST::Expression&, AST::Expression&);
+
+    template<typename TargetConstructor, typename Validator, typename... Arguments>
+    [[nodiscard]] Result<void> allocateSimpleConstructor(ASCIILiteral, TargetConstructor, const Validator&, Arguments&&...);
+    [[nodiscard]] Result<void> allocateTextureStorageConstructor(ASCIILiteral, Types::TextureStorage::Kind);
 
     NODELETE bool isModuleScope() const;
 
@@ -249,10 +251,10 @@ private:
     template<typename CallArguments>
     [[nodiscard]] Result<const Type*> chooseOverload(ASCIILiteral, const SourceSpan&, AST::Expression*, const String&, CallArguments&& valueArguments, const Vector<const Type*>& typeArguments);
     template<typename CallArguments>
-    [[nodiscard]] Result<const Type*> chooseOverloadForInferredArguments(ASCIILiteral, const SourceSpan&, AST::Expression*, const String&, const OverloadedDeclaration*, CallArguments&& valueArguments, const Vector<const Type*>& typeArguments);
+    [[nodiscard]] Result<const Type*> chooseOverloadForInferredArguments(ASCIILiteral, const SourceSpan&, AST::Expression*, const String&, CallArguments&& valueArguments, const Vector<const Type*>& typeArguments);
 
     template<typename Node>
-    [[nodiscard]] Result<void> setConstantValue(Node&, const Type*, ConstantValue);
+    [[nodiscard]] Result<void> setConstantValue(Node&, const Type*, const ConstantValue&);
 
     [[nodiscard]] Result<Behaviors> analyze(AST::Statement&);
     [[nodiscard]] Result<Behaviors> analyze(AST::CompoundStatement&);
@@ -289,273 +291,221 @@ private:
 };
 
 TypeChecker::TypeChecker(ShaderModule& shaderModule)
-    : ContextProvider(&sharedBuiltinBindings())
-    , m_shaderModule(shaderModule)
+    : m_shaderModule(shaderModule)
     , m_types(shaderModule.types())
 {
 }
 
-const TypeChecker::ContextMap& TypeChecker::sharedBuiltinBindings()
+Result<void> TypeChecker::declareBuiltins()
 {
-    static LazyNeverDestroyed<Vector<std::unique_ptr<const Type>>> s_constructorTypes;
-    static LazyNeverDestroyed<ContextMap> s_bindings;
-    static std::once_flag onceFlag;
-    std::call_once(onceFlag, [] {
-        Vector<std::unique_ptr<const Type>> constructorTypes;
-        ContextMap bindings;
-        auto& types = TypeStore::sharedBuiltinTypes();
+    CHECK(introduceType(AST::Identifier::make("bool"_s), m_types.boolType()));
+    CHECK(introduceType(AST::Identifier::make("i32"_s), m_types.i32Type()));
+    CHECK(introduceType(AST::Identifier::make("u32"_s), m_types.u32Type()));
+    CHECK(introduceType(AST::Identifier::make("f32"_s), m_types.f32Type()));
+    CHECK(introduceType(AST::Identifier::make("f16"_s), m_types.f16Type()));
+    CHECK(introduceType(AST::Identifier::make("sampler"_s), m_types.samplerType()));
+    CHECK(introduceType(AST::Identifier::make("sampler_comparison"_s), m_types.samplerComparisonType()));
+    CHECK(introduceType(AST::Identifier::make("texture_external"_s), m_types.textureExternalType()));
 
-        const auto& makeTypeConstructor = [&](ASCIILiteral name, std::function<Result<const Type*>(TypeChecker&, AST::ElaboratedTypeExpression&)>&& fn) -> const Type* {
-            constructorTypes.append(std::unique_ptr<const Type>(new Type(Types::TypeConstructor { name, WTF::move(fn) })));
-            return constructorTypes.last().get();
-        };
+    CHECK(introduceType(AST::Identifier::make("texture_depth_2d"_s), m_types.textureDepth2dType()));
+    CHECK(introduceType(AST::Identifier::make("texture_depth_2d_array"_s), m_types.textureDepth2dArrayType()));
+    CHECK(introduceType(AST::Identifier::make("texture_depth_cube"_s), m_types.textureDepthCubeType()));
+    CHECK(introduceType(AST::Identifier::make("texture_depth_cube_array"_s), m_types.textureDepthCubeArrayType()));
+    CHECK(introduceType(AST::Identifier::make("texture_depth_multisampled_2d"_s), m_types.textureDepthMultisampled2dType()));
 
-        const auto& introduceType = [&](const AST::Identifier& name, const Type* type) -> Result<void> {
-            bindings.add(name.id(), Binding { Binding::Type, type, Evaluation::Runtime, std::nullopt });
-            return { };
-        };
+    CHECK(introduceType(AST::Identifier::make("ptr"_s), m_types.typeConstructorType(
+        "ptr"_s,
+        [this](AST::ElaboratedTypeExpression& type) -> Result<const Type*> {
+            auto argumentCount = type.arguments().size();
+            if (argumentCount < 2) [[unlikely]]
+                TYPE_ERROR(type.span(), "'ptr' requires at least 2 template arguments"_s);
 
-        const auto& introduceValue = [&](const AST::Identifier& name, const Type* type) -> Result<void> {
-            bindings.add(name.id(), Binding { Binding::Value, type, Evaluation::Runtime, std::nullopt });
-            return { };
-        };
+            if (argumentCount > 3) [[unlikely]]
+                TYPE_ERROR(type.span(), "'ptr' requires at most 3 template arguments"_s);
 
-        const auto& allocateSimpleConstructor = [&]<typename TargetConstructor, typename... Arguments>(ASCIILiteral name, TargetConstructor constructor, std::optional<String>(*validate)(const Type*), Arguments... arguments) -> Result<void> {
-            return introduceType(AST::Identifier::make(name), makeTypeConstructor(
-                name,
-                [constructor, validate, arguments...](TypeChecker& checker, AST::ElaboratedTypeExpression& type) -> Result<const Type*> {
-                    if (type.arguments().size() != 1) [[unlikely]]
-                        TYPE_ERROR(type.span(), '\'', type.base(), "' requires 1 template argument"_s);
+            UNWRAP(addressSpace, addressSpace(type.arguments()[0]));
+            UNWRAP(elementType, resolve(type.arguments()[1]));
 
-                    UNWRAP(elementType, checker.resolve(type.arguments().first()));
+            if (!elementType->isStorable()) [[unlikely]]
+                TYPE_ERROR(type.span(), '\'', *elementType, "' cannot be used as the store type of a pointer"_s);
 
-                    if (auto error = validate(elementType)) [[unlikely]]
-                        TYPE_ERROR(type.span(), *error);
+            // https://www.w3.org/TR/WGSL/#ref-ptr-types
+            // A pointer's address space has to permit its store type. Textures and samplers only ever
+            // live in the handle address space, and that address space cannot be spelled, so no
+            // pointer that can be written down may point at one.
+            if (elementType->isTexture() || elementType->isSampler()) [[unlikely]]
+                TYPE_ERROR(type.span(), '\'', *elementType, "' cannot be used as the store type of a pointer in the <"_s, toString(addressSpace), "> address space"_s);
 
-                    return { (checker.m_types.*constructor)(arguments..., elementType) };
+            if (std::holds_alternative<Types::Atomic>(*elementType) && addressSpace != AddressSpace::Storage && addressSpace != AddressSpace::Workgroup) [[unlikely]]
+                TYPE_ERROR(type.span(), '\'', *elementType, "' atomic variables must have <storage> or <workgroup> address space"_s);
+
+            if (elementType->containsRuntimeArray() && addressSpace != AddressSpace::Storage) [[unlikely]]
+                TYPE_ERROR(type.span(), "runtime-sized arrays can only be used in the <storage> address space"_s);
+
+            // https://www.w3.org/TR/WGSL/#array-types
+            // An override element count survives only where the array itself could live, and a
+            // 'var<workgroup>' store type is the one such place, so its pointers are the only
+            // pointers that may point at one.
+            if (elementType->containsOverrideArray() && addressSpace != AddressSpace::Workgroup) [[unlikely]]
+                TYPE_ERROR(type.span(), "array with an 'override' element count can only be pointed to in the <workgroup> address space"_s);
+
+            AccessMode accessMode;
+            if (argumentCount > 2) {
+                if (addressSpace != AddressSpace::Storage) [[unlikely]]
+                    TYPE_ERROR(type.arguments()[2].span(), "only pointers in <storage> address space may specify an access mode"_s);
+
+                UNWRAP_ASSIGN(accessMode, this->accessMode(type.arguments()[2]));
+
+                if (accessMode == AccessMode::Write) [[unlikely]]
+                    TYPE_ERROR(type.arguments()[2].span(), "access mode 'write' is not valid for the <storage> address space"_s);
+            } else {
+                switch (addressSpace) {
+                case AddressSpace::Function:
+                case AddressSpace::Private:
+                case AddressSpace::Workgroup:
+                    accessMode = AccessMode::ReadWrite;
+                    break;
+                case AddressSpace::Uniform:
+                case AddressSpace::Storage:
+                case AddressSpace::Handle:
+                    accessMode = AccessMode::Read;
+                    break;
                 }
-            ));
-        };
+            }
 
-        const auto& allocateTextureStorageConstructor = [&](ASCIILiteral name, Types::TextureStorage::Kind kind) -> Result<void> {
-            return introduceType(AST::Identifier::make(name), makeTypeConstructor(
-                name,
-                [kind](TypeChecker& checker, AST::ElaboratedTypeExpression& type) -> Result<const Type*> {
-                    if (type.arguments().size() != 2) [[unlikely]]
-                        TYPE_ERROR(type.span(), '\'', type.base(), "' requires 2 template argument"_s);
+            return { m_types.pointerType(addressSpace, elementType, accessMode) };
+        }
+    )));
 
-                    UNWRAP(format, checker.texelFormat(type.arguments()[0]));
-                    UNWRAP(access, checker.accessMode(type.arguments()[1]));
+    CHECK(introduceType(AST::Identifier::make("atomic"_s), m_types.typeConstructorType(
+        "atomic"_s,
+        [this](AST::ElaboratedTypeExpression& type) -> Result<const Type*> {
+            if (type.arguments().size() != 1) [[unlikely]]
+                TYPE_ERROR(type.span(), "'atomic' requires 1 template argument"_s);
 
-                    return { checker.m_types.textureStorageType(kind, format, access) };
-                }
-            ));
-        };
+            UNWRAP(elementType, resolve(type.arguments()[0]));
 
-        auto populateResult = [&] -> Result<void> {
-            CHECK(introduceType(AST::Identifier::make("bool"_s), types.boolType()));
-            CHECK(introduceType(AST::Identifier::make("i32"_s), types.i32Type()));
-            CHECK(introduceType(AST::Identifier::make("u32"_s), types.u32Type()));
-            CHECK(introduceType(AST::Identifier::make("f32"_s), types.f32Type()));
-            CHECK(introduceType(AST::Identifier::make("f16"_s), types.f16Type()));
-            CHECK(introduceType(AST::Identifier::make("sampler"_s), types.samplerType()));
-            CHECK(introduceType(AST::Identifier::make("sampler_comparison"_s), types.samplerComparisonType()));
-            CHECK(introduceType(AST::Identifier::make("texture_external"_s), types.textureExternalType()));
+            if (elementType != m_types.i32Type() && elementType != m_types.u32Type()) [[unlikely]]
+                TYPE_ERROR(type.arguments()[0].span(), "atomic only supports i32 or u32 types"_s);
 
-            CHECK(introduceType(AST::Identifier::make("texture_depth_2d"_s), types.textureDepth2dType()));
-            CHECK(introduceType(AST::Identifier::make("texture_depth_2d_array"_s), types.textureDepth2dArrayType()));
-            CHECK(introduceType(AST::Identifier::make("texture_depth_cube"_s), types.textureDepthCubeType()));
-            CHECK(introduceType(AST::Identifier::make("texture_depth_cube_array"_s), types.textureDepthCubeArrayType()));
-            CHECK(introduceType(AST::Identifier::make("texture_depth_multisampled_2d"_s), types.textureDepthMultisampled2dType()));
+            return { m_types.atomicType(elementType) };
+        }
+    )));
 
-            CHECK(introduceType(AST::Identifier::make("ptr"_s), makeTypeConstructor(
-                "ptr"_s,
-                [](TypeChecker& checker, AST::ElaboratedTypeExpression& type) -> Result<const Type*> {
-                    auto argumentCount = type.arguments().size();
-                    if (argumentCount < 2) [[unlikely]]
-                        TYPE_ERROR(type.span(), "'ptr' requires at least 2 template arguments"_s);
+    const auto& validateVector = [&](const Type* element) -> std::optional<String> {
+        if (!satisfies(element, Constraints::Scalar))
+            return { "vector element type must be a scalar type"_s };
+        return std::nullopt;
+    };
 
-                    if (argumentCount > 3) [[unlikely]]
-                        TYPE_ERROR(type.span(), "'ptr' requires at most 3 template arguments"_s);
+    CHECK(allocateSimpleConstructor("vec2"_s, &TypeStore::vectorType, validateVector, 2));
+    CHECK(allocateSimpleConstructor("vec3"_s, &TypeStore::vectorType, validateVector, 3));
+    CHECK(allocateSimpleConstructor("vec4"_s, &TypeStore::vectorType, validateVector, 4));
 
-                    UNWRAP(addressSpace, checker.addressSpace(type.arguments()[0]));
-                    UNWRAP(elementType, checker.resolve(type.arguments()[1]));
+    const auto& validateMatrix = [&](const Type* element) -> std::optional<String> {
+        if (!satisfies(element, Constraints::Float))
+            return { "matrix element type must be a floating point type"_s };
+        return std::nullopt;
+    };
+    CHECK(allocateSimpleConstructor("mat2x2"_s, &TypeStore::matrixType, validateMatrix, 2, 2));
+    CHECK(allocateSimpleConstructor("mat2x3"_s, &TypeStore::matrixType, validateMatrix, 2, 3));
+    CHECK(allocateSimpleConstructor("mat2x4"_s, &TypeStore::matrixType, validateMatrix, 2, 4));
+    CHECK(allocateSimpleConstructor("mat3x2"_s, &TypeStore::matrixType, validateMatrix, 3, 2));
+    CHECK(allocateSimpleConstructor("mat3x3"_s, &TypeStore::matrixType, validateMatrix, 3, 3));
+    CHECK(allocateSimpleConstructor("mat3x4"_s, &TypeStore::matrixType, validateMatrix, 3, 4));
+    CHECK(allocateSimpleConstructor("mat4x2"_s, &TypeStore::matrixType, validateMatrix, 4, 2));
+    CHECK(allocateSimpleConstructor("mat4x3"_s, &TypeStore::matrixType, validateMatrix, 4, 3));
+    CHECK(allocateSimpleConstructor("mat4x4"_s, &TypeStore::matrixType, validateMatrix, 4, 4));
 
-                    if (!elementType->isStorable()) [[unlikely]]
-                        TYPE_ERROR(type.span(), '\'', *elementType, "' cannot be used as the store type of a pointer"_s);
+    const auto& validateTexture = [&](const Type* element) -> std::optional<String> {
+        if (!satisfies(element, Constraints::Concrete32BitNumber))
+            return { "texture sampled type must be one 'i32', 'u32' or 'f32'"_s };
+        return std::nullopt;
+    };
+    CHECK(allocateSimpleConstructor("texture_1d"_s, &TypeStore::textureType, validateTexture, Types::Texture::Kind::Texture1d));
+    CHECK(allocateSimpleConstructor("texture_2d"_s, &TypeStore::textureType, validateTexture, Types::Texture::Kind::Texture2d));
+    CHECK(allocateSimpleConstructor("texture_2d_array"_s, &TypeStore::textureType, validateTexture, Types::Texture::Kind::Texture2dArray));
+    CHECK(allocateSimpleConstructor("texture_3d"_s, &TypeStore::textureType, validateTexture, Types::Texture::Kind::Texture3d));
+    CHECK(allocateSimpleConstructor("texture_cube"_s, &TypeStore::textureType, validateTexture, Types::Texture::Kind::TextureCube));
+    CHECK(allocateSimpleConstructor("texture_cube_array"_s, &TypeStore::textureType, validateTexture, Types::Texture::Kind::TextureCubeArray));
+    CHECK(allocateSimpleConstructor("texture_multisampled_2d"_s, &TypeStore::textureType, validateTexture, Types::Texture::Kind::TextureMultisampled2d));
 
-                    // https://www.w3.org/TR/WGSL/#ref-ptr-types
-                    if (elementType->isTexture() || elementType->isSampler()) [[unlikely]]
-                        TYPE_ERROR(type.span(), '\'', *elementType, "' cannot be used as the store type of a pointer in the <"_s, toString(addressSpace), "> address space"_s);
+    CHECK(allocateTextureStorageConstructor("texture_storage_1d"_s, Types::TextureStorage::Kind::TextureStorage1d));
+    CHECK(allocateTextureStorageConstructor("texture_storage_2d"_s, Types::TextureStorage::Kind::TextureStorage2d));
+    CHECK(allocateTextureStorageConstructor("texture_storage_2d_array"_s, Types::TextureStorage::Kind::TextureStorage2dArray));
+    CHECK(allocateTextureStorageConstructor("texture_storage_3d"_s, Types::TextureStorage::Kind::TextureStorage3d));
 
-                    if (std::holds_alternative<Types::Atomic>(*elementType) && addressSpace != AddressSpace::Storage && addressSpace != AddressSpace::Workgroup) [[unlikely]]
-                        TYPE_ERROR(type.span(), '\'', *elementType, "' atomic variables must have <storage> or <workgroup> address space"_s);
+    CHECK(introduceValue(AST::Identifier::make("read"_s), m_types.accessModeType()));
+    CHECK(introduceValue(AST::Identifier::make("write"_s), m_types.accessModeType()));
+    CHECK(introduceValue(AST::Identifier::make("read_write"_s), m_types.accessModeType()));
 
-                    if (elementType->containsRuntimeArray() && addressSpace != AddressSpace::Storage) [[unlikely]]
-                        TYPE_ERROR(type.span(), "runtime-sized arrays can only be used in the <storage> address space"_s);
+    CHECK(introduceValue(AST::Identifier::make("bgra8unorm"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("r32float"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("r32sint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("r32uint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rg32float"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rg32sint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rg32uint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rgba16float"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rgba16sint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rgba16uint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rgba32float"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rgba32sint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rgba32uint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rgba8sint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rgba8snorm"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rgba8uint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rgba8unorm"_s), m_types.texelFormatType()));
 
-                    // https://www.w3.org/TR/WGSL/#array-types
-                    if (elementType->containsOverrideArray() && addressSpace != AddressSpace::Workgroup) [[unlikely]]
-                        TYPE_ERROR(type.span(), "array with an 'override' element count can only be pointed to in the <workgroup> address space"_s);
+    CHECK(introduceValue(AST::Identifier::make("r16float"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("r16sint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("r16uint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("r8sint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("r8snorm"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("r8uint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("r8unorm"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rg16float"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rg8sint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rg8snorm"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rg8uint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rg8unorm"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rgb10a2uint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rgb10a2unorm"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rg16sint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rg16uint"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rg11b10ufloat"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("r16unorm"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("r16snorm"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rg16snorm"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rg16unorm"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rgba16snorm"_s), m_types.texelFormatType()));
+    CHECK(introduceValue(AST::Identifier::make("rgba16unorm"_s), m_types.texelFormatType()));
 
-                    AccessMode accessMode;
-                    if (argumentCount > 2) {
-                        if (addressSpace != AddressSpace::Storage) [[unlikely]]
-                            TYPE_ERROR(type.arguments()[2].span(), "only pointers in <storage> address space may specify an access mode"_s);
+    CHECK(introduceValue(AST::Identifier::make("function"_s), m_types.addressSpaceType()));
+    CHECK(introduceValue(AST::Identifier::make("private"_s), m_types.addressSpaceType()));
+    CHECK(introduceValue(AST::Identifier::make("workgroup"_s), m_types.addressSpaceType()));
+    CHECK(introduceValue(AST::Identifier::make("uniform"_s), m_types.addressSpaceType()));
+    CHECK(introduceValue(AST::Identifier::make("storage"_s), m_types.addressSpaceType()));
 
-                        UNWRAP_ASSIGN(accessMode, checker.accessMode(type.arguments()[2]));
-
-                        if (accessMode == AccessMode::Write) [[unlikely]]
-                            TYPE_ERROR(type.arguments()[2].span(), "access mode 'write' is not valid for the <storage> address space"_s);
-                    } else {
-                        switch (addressSpace) {
-                        case AddressSpace::Function:
-                        case AddressSpace::Private:
-                        case AddressSpace::Workgroup:
-                            accessMode = AccessMode::ReadWrite;
-                            break;
-                        case AddressSpace::Uniform:
-                        case AddressSpace::Storage:
-                        case AddressSpace::Handle:
-                            accessMode = AccessMode::Read;
-                            break;
-                        }
-                    }
-
-                    return { checker.m_types.pointerType(addressSpace, elementType, accessMode) };
-                }
-            )));
-
-            CHECK(introduceType(AST::Identifier::make("atomic"_s), makeTypeConstructor(
-                "atomic"_s,
-                [](TypeChecker& checker, AST::ElaboratedTypeExpression& type) -> Result<const Type*> {
-                    if (type.arguments().size() != 1) [[unlikely]]
-                        TYPE_ERROR(type.span(), "'atomic' requires 1 template argument"_s);
-
-                    UNWRAP(elementType, checker.resolve(type.arguments()[0]));
-
-                    if (elementType != checker.m_types.i32Type() && elementType != checker.m_types.u32Type()) [[unlikely]]
-                        TYPE_ERROR(type.arguments()[0].span(), "atomic only supports i32 or u32 types"_s);
-
-                    return { checker.m_types.atomicType(elementType) };
-                }
-            )));
-
-
-            constexpr auto validateVector = +[](const Type* element) -> std::optional<String> {
-                if (!satisfies(element, Constraints::Scalar))
-                    return { "vector element type must be a scalar type"_s };
-                return std::nullopt;
-            };
-
-            CHECK(allocateSimpleConstructor("vec2"_s, &TypeStore::vectorType, validateVector, 2));
-            CHECK(allocateSimpleConstructor("vec3"_s, &TypeStore::vectorType, validateVector, 3));
-            CHECK(allocateSimpleConstructor("vec4"_s, &TypeStore::vectorType, validateVector, 4));
-
-            constexpr auto validateMatrix = +[](const Type* element) -> std::optional<String> {
-                if (!satisfies(element, Constraints::Float))
-                    return { "matrix element type must be a floating point type"_s };
-                return std::nullopt;
-            };
-            CHECK(allocateSimpleConstructor("mat2x2"_s, &TypeStore::matrixType, validateMatrix, 2, 2));
-            CHECK(allocateSimpleConstructor("mat2x3"_s, &TypeStore::matrixType, validateMatrix, 2, 3));
-            CHECK(allocateSimpleConstructor("mat2x4"_s, &TypeStore::matrixType, validateMatrix, 2, 4));
-            CHECK(allocateSimpleConstructor("mat3x2"_s, &TypeStore::matrixType, validateMatrix, 3, 2));
-            CHECK(allocateSimpleConstructor("mat3x3"_s, &TypeStore::matrixType, validateMatrix, 3, 3));
-            CHECK(allocateSimpleConstructor("mat3x4"_s, &TypeStore::matrixType, validateMatrix, 3, 4));
-            CHECK(allocateSimpleConstructor("mat4x2"_s, &TypeStore::matrixType, validateMatrix, 4, 2));
-            CHECK(allocateSimpleConstructor("mat4x3"_s, &TypeStore::matrixType, validateMatrix, 4, 3));
-            CHECK(allocateSimpleConstructor("mat4x4"_s, &TypeStore::matrixType, validateMatrix, 4, 4));
-
-            constexpr auto validateTexture = +[](const Type* element) -> std::optional<String> {
-                if (!satisfies(element, Constraints::Concrete32BitNumber))
-                    return { "texture sampled type must be one 'i32', 'u32' or 'f32'"_s };
-                return std::nullopt;
-            };
-            CHECK(allocateSimpleConstructor("texture_1d"_s, &TypeStore::textureType, validateTexture, Types::Texture::Kind::Texture1d));
-            CHECK(allocateSimpleConstructor("texture_2d"_s, &TypeStore::textureType, validateTexture, Types::Texture::Kind::Texture2d));
-            CHECK(allocateSimpleConstructor("texture_2d_array"_s, &TypeStore::textureType, validateTexture, Types::Texture::Kind::Texture2dArray));
-            CHECK(allocateSimpleConstructor("texture_3d"_s, &TypeStore::textureType, validateTexture, Types::Texture::Kind::Texture3d));
-            CHECK(allocateSimpleConstructor("texture_cube"_s, &TypeStore::textureType, validateTexture, Types::Texture::Kind::TextureCube));
-            CHECK(allocateSimpleConstructor("texture_cube_array"_s, &TypeStore::textureType, validateTexture, Types::Texture::Kind::TextureCubeArray));
-            CHECK(allocateSimpleConstructor("texture_multisampled_2d"_s, &TypeStore::textureType, validateTexture, Types::Texture::Kind::TextureMultisampled2d));
-
-            CHECK(allocateTextureStorageConstructor("texture_storage_1d"_s, Types::TextureStorage::Kind::TextureStorage1d));
-            CHECK(allocateTextureStorageConstructor("texture_storage_2d"_s, Types::TextureStorage::Kind::TextureStorage2d));
-            CHECK(allocateTextureStorageConstructor("texture_storage_2d_array"_s, Types::TextureStorage::Kind::TextureStorage2dArray));
-            CHECK(allocateTextureStorageConstructor("texture_storage_3d"_s, Types::TextureStorage::Kind::TextureStorage3d));
-
-            CHECK(introduceValue(AST::Identifier::make("read"_s), types.accessModeType()));
-            CHECK(introduceValue(AST::Identifier::make("write"_s), types.accessModeType()));
-            CHECK(introduceValue(AST::Identifier::make("read_write"_s), types.accessModeType()));
-
-            CHECK(introduceValue(AST::Identifier::make("bgra8unorm"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("r32float"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("r32sint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("r32uint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rg32float"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rg32sint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rg32uint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rgba16float"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rgba16sint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rgba16uint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rgba32float"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rgba32sint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rgba32uint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rgba8sint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rgba8snorm"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rgba8uint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rgba8unorm"_s), types.texelFormatType()));
-
-            CHECK(introduceValue(AST::Identifier::make("r16float"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("r16sint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("r16uint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("r8sint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("r8snorm"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("r8uint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("r8unorm"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rg16float"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rg8sint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rg8snorm"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rg8uint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rg8unorm"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rgb10a2uint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rgb10a2unorm"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rg16sint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rg16uint"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rg11b10ufloat"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("r16unorm"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("r16snorm"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rg16snorm"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rg16unorm"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rgba16snorm"_s), types.texelFormatType()));
-            CHECK(introduceValue(AST::Identifier::make("rgba16unorm"_s), types.texelFormatType()));
-
-            CHECK(introduceValue(AST::Identifier::make("function"_s), types.addressSpaceType()));
-            CHECK(introduceValue(AST::Identifier::make("private"_s), types.addressSpaceType()));
-            CHECK(introduceValue(AST::Identifier::make("workgroup"_s), types.addressSpaceType()));
-            CHECK(introduceValue(AST::Identifier::make("uniform"_s), types.addressSpaceType()));
-            CHECK(introduceValue(AST::Identifier::make("storage"_s), types.addressSpaceType()));
-
-            // This file contains the declarations generated from `TypeDeclarations.rb`, which refer to the
-            // type store as `types`.
+    // This file contains the declarations generated from `TypeDeclarations.rb`, which refer to the
+    // type store as `types`.
+    auto& types = m_types;
 #include "TypeDeclarations.h" // NOLINT
 
-            return { };
-        }();
-        RELEASE_ASSERT(populateResult);
-
-        for (auto& entry : bindings)
-            (void)entry.key.hash();
-        s_constructorTypes.construct(WTF::move(constructorTypes));
-        s_bindings.construct(WTF::move(bindings));
-    });
-    return s_bindings.get();
+    return { };
 }
 
 std::optional<FailedCheck> TypeChecker::check()
 {
-    auto result = visit(m_shaderModule);
+
+    auto result = [&] [[nodiscard]] -> Result<void> {
+        CHECK(declareBuiltins());
+
+        ContextScope moduleScope(this);
+
+        CHECK(visit(m_shaderModule));
+        return { };
+    }();
 
     if (!!result) [[likely]]
         return std::nullopt;
@@ -633,7 +583,7 @@ Result<void> TypeChecker::visit(AST::Variable& variable)
     CHECK(visitAttributes(variable.attributes()));
 
     const Type* result = nullptr;
-    OptionalConstantValue* value = nullptr;
+    std::optional<ConstantValue>* value = nullptr;
 
     Evaluation evaluation { Evaluation::Runtime };
     if (variable.flavor() == AST::VariableFlavor::Const)
@@ -792,7 +742,7 @@ Result<void> TypeChecker::visit(AST::Variable& variable)
         variable.m_referenceType = &referenceType;
     }
 
-    CHECK(introduceValue(variable.name(), result, evaluation, value ? *value : OptionalConstantValue()));
+    CHECK(introduceValue(variable.name(), result, evaluation, value ? std::optional<ConstantValue>(*value) : std::nullopt));
     return { };
 }
 
@@ -1042,7 +992,6 @@ Result<void> TypeChecker::visit(AST::Statement& statement)
         RELEASE_ASSERT_NOT_REACHED();
     }
 }
-
 
 Result<void> TypeChecker::visit(AST::AssignmentStatement& statement)
 {
@@ -1410,8 +1359,8 @@ Result<void> TypeChecker::visit(AST::FieldAccessExpression& access)
 Result<void> TypeChecker::visit(AST::IndexAccessExpression& access)
 {
     const auto& constantAccess = [&]<typename T>(std::optional<unsigned> typeSize) -> Result<void> {
-        const auto& constantBase = access.base().constantValue();
-        const auto& constantIndex = access.index().constantValue();
+        auto constantBase = access.base().constantValue();
+        auto constantIndex = access.index().constantValue();
 
         if (!constantIndex)
             return { };
@@ -1523,8 +1472,7 @@ Result<void> TypeChecker::binaryExpression(const SourceSpan& span, AST::Expressi
         // The left operand has already been inferred above. Inferring it again in chooseOverload
         // would make checking a chain of N short-circuiting operators take O(2^N) time.
         CHECK(infer(rightExpression, m_maxEvaluation));
-        auto operationName = toASCIILiteral(operation);
-        CHECK(chooseOverloadForInferredArguments("operator"_s, span, expression, operationName, m_shaderModule.lookupOverload(operationName), ReferenceWrapperVector<AST::Expression, 2> { leftExpression, rightExpression }, { }));
+        CHECK(chooseOverloadForInferredArguments("operator"_s, span, expression, toASCIILiteral(operation), ReferenceWrapperVector<AST::Expression, 2> { leftExpression, rightExpression }, { }));
         return { };
     }
 
@@ -1544,8 +1492,8 @@ Result<void> TypeChecker::binaryExpression(const SourceSpan& span, AST::Expressi
                 m_shaderModule.setUsesDivision();
             else
                 m_shaderModule.setUsesModulo();
-            const auto& leftValue = leftExpression.constantValue();
-            const auto& rightValue = rightExpression.constantValue();
+            auto leftValue = leftExpression.constantValue();
+            auto rightValue = rightExpression.constantValue();
             if (!leftValue && rightValue && containsZero(*rightValue, rightExpression.inferredType())) [[unlikely]]
                 TYPE_ERROR(span, "invalid "_s, operationName, " by zero"_s);
         }
@@ -1572,10 +1520,8 @@ Result<void> TypeChecker::visit(AST::IdentifierExpression& identifier)
 
     evaluated(binding->evaluation);
     inferred(binding->type);
-    if (binding->constantValue.has_value()) {
-        identifier.setConstantValue(binding->constantValue);
-        CHECK(convertValue(identifier.span(), binding->type, identifier.m_constantValue));
-    }
+    if (binding->constantValue.has_value())
+        CHECK(setConstantValue(identifier, binding->type, *binding->constantValue));
 
     return { };
 }
@@ -1811,7 +1757,6 @@ Result<void> TypeChecker::visit(AST::CallExpression& call)
 
         // FIXME: <rdar://150366527> similarly to above: this shouldn't be a string check
         if (targetName == "bitcast"_s) {
-            call.m_resolvedTarget = targetName;
             CHECK(bitcast(call, typeArguments));
             return { };
         }
@@ -2170,7 +2115,7 @@ Result<void> TypeChecker::visit(AST::ElaboratedTypeExpression& type)
     if (!constructor) [[unlikely]]
         TYPE_ERROR(type.span(), "type '"_s, *base, "' does not take template arguments"_s);
 
-    UNWRAP(constructedType, constructor->construct(*this, type));
+    UNWRAP(constructedType, constructor->construct(type));
 
     inferred(constructedType);
     evaluated(Evaluation::Constant);
@@ -2306,28 +2251,27 @@ Result<const Type*> TypeChecker::vectorFieldAccess(const Types::Vector& vector, 
 template<typename CallArguments>
 Result<const Type*> TypeChecker::chooseOverload(ASCIILiteral kind, const SourceSpan& span, AST::Expression* expression, const String& target, CallArguments&& callArguments, const Vector<const Type*>& typeArguments)
 {
-    auto* overload = m_shaderModule.lookupOverload(target);
-    if (!overload)
+    if (!m_shaderModule.lookupOverload(target))
         return { nullptr };
 
     for (unsigned i = 0; i < callArguments.size(); ++i)
         CHECK(infer(callArguments[i], m_maxEvaluation));
 
-    return chooseOverloadForInferredArguments(kind, span, expression, target, overload, std::forward<CallArguments>(callArguments), typeArguments);
+    return chooseOverloadForInferredArguments(kind, span, expression, target, std::forward<CallArguments>(callArguments), typeArguments);
 }
 
 template<typename CallArguments>
-Result<const Type*> TypeChecker::chooseOverloadForInferredArguments(ASCIILiteral kind, const SourceSpan& span, AST::Expression* expression, const String& target, const OverloadedDeclaration* overload, CallArguments&& callArguments, const Vector<const Type*>& typeArguments)
+Result<const Type*> TypeChecker::chooseOverloadForInferredArguments(ASCIILiteral kind, const SourceSpan& span, AST::Expression* expression, const String& target, CallArguments&& callArguments, const Vector<const Type*>& typeArguments)
 {
+    auto* overload = m_shaderModule.lookupOverload(target);
     if (!overload)
         return { nullptr };
 
-    Vector<const Type*, 8> valueArguments;
-    valueArguments.reserveInitialCapacity(callArguments.size());
+    Vector<const Type*> valueArguments(ReserveCapacityTag { }, callArguments.size());
     for (unsigned i = 0; i < callArguments.size(); ++i)
         valueArguments.append(callArguments[i].inferredType());
 
-    auto selectedOverload = resolveOverloads(m_types, m_shaderModule.overloadCandidates(*overload), borrow(valueArguments)->span(), borrow(typeArguments)->span());
+    auto selectedOverload = resolveOverloads(m_types, m_shaderModule.overloadCandidates(*overload), valueArguments, typeArguments);
     if (selectedOverload.has_value()) {
         ASSERT(selectedOverload->parameters.size() == callArguments.size());
         if (m_discardResult == DiscardResult::Yes && overload->mustUse) [[unlikely]]
@@ -2353,6 +2297,8 @@ Result<const Type*> TypeChecker::chooseOverloadForInferredArguments(ASCIILiteral
         }
 
         unsigned argumentCount = callArguments.size();
+        FixedVector<ConstantValue> arguments(argumentCount);
+        FixedVector<std::optional<ConstantValue>> validationArguments(argumentCount);
         bool isConstant = true;
         Evaluation evaluation = Evaluation::Constant;
         for (unsigned i = 0; i < argumentCount; ++i) {
@@ -2361,8 +2307,11 @@ Result<const Type*> TypeChecker::chooseOverloadForInferredArguments(ASCIILiteral
             evaluation = std::max(evaluation, argument.evaluation());
             if (!value.has_value())
                 isConstant = false;
-            else
+            else {
                 CHECK(convertValue(argument.span(), argument.inferredType(), value));
+                arguments[i] = *value;
+                validationArguments[i] = { *value };
+            }
         }
 
         auto constantFunction = overload->constantFunction;
@@ -2376,9 +2325,6 @@ Result<const Type*> TypeChecker::chooseOverloadForInferredArguments(ASCIILiteral
         evaluated(evaluation);
 
         if (isConstant && constantFunction) {
-            FixedVector<ConstantValue> arguments(argumentCount);
-            for (unsigned i = 0; i < argumentCount; ++i)
-                arguments[i] = *callArguments[i].m_constantValue;
             auto result = constantFunction(selectedOverload->result, WTF::move(arguments));
             if (!result) [[unlikely]] {
                 if (!m_suppressConstantErrors)
@@ -2386,12 +2332,7 @@ Result<const Type*> TypeChecker::chooseOverloadForInferredArguments(ASCIILiteral
             } else if (expression)
                 CHECK(setConstantValue(*expression, selectedOverload->result, WTF::move(*result)));
         } else if (auto* validate = overload->validationFunction) {
-            FixedVector<std::optional<ConstantValue>> validationArguments(argumentCount);
-            for (unsigned i = 0; i < argumentCount; ++i) {
-                if (const auto& value = callArguments[i].m_constantValue; value.has_value())
-                    validationArguments[i] = *value;
-            }
-            if (auto error = validate(WTF::move(validationArguments), borrow(selectedOverload->parameters)->span()))
+            if (auto error = validate(WTF::move(validationArguments), selectedOverload->parameters))
                 TYPE_ERROR(span, *error);
         }
 
@@ -2731,9 +2672,9 @@ Result<void> TypeChecker::introduceType(const AST::Identifier& name, const Type*
     return { };
 }
 
-Result<void> TypeChecker::convertValue(const SourceSpan& span, const Type* type, OptionalConstantValue& value)
+Result<void> TypeChecker::convertValue(const SourceSpan& span, const Type* type, std::optional<ConstantValue>& value)
 {
-    if (!value || value.isConvertedTo(type))
+    if (!value)
         return { };
 
     if (shouldDumpConstantValues) [[unlikely]] {
@@ -2742,7 +2683,7 @@ Result<void> TypeChecker::convertValue(const SourceSpan& span, const Type* type,
         dataLogLn("converting value ", valueString.toString(), " to '", *type, "'");
     }
 
-    if (!convertValueImpl(span, type, value.mutableValue())) [[unlikely]] {
+    if (!convertValueImpl(span, type, *value)) [[unlikely]] {
         if (m_suppressConstantErrors) {
             value = std::nullopt;
             return { };
@@ -2752,17 +2693,16 @@ Result<void> TypeChecker::convertValue(const SourceSpan& span, const Type* type,
         TYPE_ERROR(span, "value "_s, valueString.toString(), " cannot be represented as '"_s, *type, '\'');
     }
 
-    value.setConvertedType(type);
     return { };
 }
 
 
-Result<void> TypeChecker::introduceValue(const AST::Identifier& name, const Type* type, Evaluation evaluation, OptionalConstantValue value)
+Result<void> TypeChecker::introduceValue(const AST::Identifier& name, const Type* type, Evaluation evaluation, std::optional<ConstantValue> value)
 {
     ASSERT(type);
     if (shouldDumpConstantValues && value.has_value()) [[unlikely]]
         dataLogLn("> Assigning value: ", name, " => ", value);
-    if (!introduceVariable(name, { Binding::Value, type, evaluation, WTF::move(value), m_declaringAfterContinue })) [[unlikely]]
+    if (!introduceVariable(name, { Binding::Value, type, evaluation, value, m_declaringAfterContinue })) [[unlikely]]
         TYPE_ERROR(name.span(), "redeclaration of '"_s, name, '\'');
     return { };
 }
@@ -2777,7 +2717,46 @@ Result<void> TypeChecker::introduceFunction(const AST::Identifier& name, const T
 
 std::optional<FailedCheck> typeCheck(ShaderModule& shaderModule)
 {
-    return TypeChecker(shaderModule).check();
+    auto result = TypeChecker(shaderModule).check();
+    // Every module builds its own copy of the candidates of the builtins it calls, and nothing
+    // resolves an overload after this. Free them now rather than when the page lets go of the module.
+    shaderModule.releaseOverloadCandidates();
+    return result;
+}
+
+template<typename TargetConstructor, typename Validator, typename... Arguments>
+Result<void> TypeChecker::allocateSimpleConstructor(ASCIILiteral name, TargetConstructor constructor, const Validator& validate, Arguments&&... arguments)
+{
+    return introduceType(AST::Identifier::make(name), m_types.typeConstructorType(
+        name,
+        [this, constructor, &validate, arguments...](AST::ElaboratedTypeExpression& type) -> Result<const Type*> {
+            if (type.arguments().size() != 1) [[unlikely]]
+                TYPE_ERROR(type.span(), '\'', type.base(), "' requires 1 template argument"_s);
+
+            UNWRAP(elementType, resolve(type.arguments().first()));
+
+            if (auto error = validate(elementType)) [[unlikely]]
+                TYPE_ERROR(type.span(), *error);
+
+            return { (m_types.*constructor)(arguments..., elementType) };
+        }
+    ));
+}
+
+Result<void> TypeChecker::allocateTextureStorageConstructor(ASCIILiteral name, Types::TextureStorage::Kind kind)
+{
+    return introduceType(AST::Identifier::make(name), m_types.typeConstructorType(
+        name,
+        [this, kind](AST::ElaboratedTypeExpression& type) -> Result<const Type*> {
+            if (type.arguments().size() != 2) [[unlikely]]
+                TYPE_ERROR(type.span(), '\'', type.base(), "' requires 2 template argument"_s);
+
+            UNWRAP(format, texelFormat(type.arguments()[0]));
+            UNWRAP(access, accessMode(type.arguments()[1]));
+
+            return { m_types.textureStorageType(kind, format, access) };
+        }
+    ));
 }
 
 Result<TexelFormat> TypeChecker::texelFormat(AST::Expression& expression)
@@ -2823,7 +2802,7 @@ Result<AddressSpace> TypeChecker::addressSpace(AST::Expression& expression)
 }
 
 template<typename Node>
-Result<void> TypeChecker::setConstantValue(Node& expression, const Type* type, ConstantValue value)
+Result<void> TypeChecker::setConstantValue(Node& expression, const Type* type, const ConstantValue& value)
 {
     using namespace Types;
 
@@ -2833,7 +2812,7 @@ Result<void> TypeChecker::setConstantValue(Node& expression, const Type* type, C
         dataLogLn(" = ", value);
     }
 
-    expression.setConstantValue(WTF::move(value));
+    expression.setConstantValue(value);
     CHECK(convertValue(expression.span(), type, expression.m_constantValue));
     return { };
 }

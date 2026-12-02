@@ -209,7 +209,7 @@ public:
         AtomicCompareExchangeResult::map,
     });
 
-    ASCIILiteral name;
+    String name;
     Kind kind;
     FixedVector<const Type*> values;
 };
@@ -241,7 +241,7 @@ struct Atomic {
 
 struct TypeConstructor {
     ASCIILiteral name;
-    std::function<Result<const Type*>(TypeChecker&, AST::ElaboratedTypeExpression&)> construct;
+    std::function<Result<const Type*>(AST::ElaboratedTypeExpression&)> construct;
 };
 
 } // namespace Types

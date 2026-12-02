@@ -116,11 +116,9 @@ Variant<SuccessfulCheck, FailedCheck> staticCheck(const String& wgsl, const std:
 
     // Validate that all enabled extensions are supported by the device
     for (auto extension : shaderModule->enabledExtensions()) {
-        bool isSupported = configuration.supportedExtensions ? configuration.supportedExtensions->contains(extension) : shaderModule->hasFeature(wgslExtensionToWebGPUFeatureName(extension));
-        if (!isSupported) {
-            auto featureName = wgslExtensionToWebGPUFeatureName(extension);
+        auto featureName = wgslExtensionToWebGPUFeatureName(extension);
+        if (!shaderModule->hasFeature(featureName))
             return Variant<SuccessfulCheck, FailedCheck>(WTF::InPlaceType<FailedCheck>, Vector<Error> { Error { makeString("Extension '"_s, toString(extension), "' requires feature '"_s, featureName, "' which is not enabled on this device"_s), SourceSpan::empty() } }, Vector<Warning> { });
-        }
     }
 
     return Variant<SuccessfulCheck, FailedCheck>(WTF::InPlaceType<SuccessfulCheck>, WTF::move(warnings), WTF::move(shaderModule));

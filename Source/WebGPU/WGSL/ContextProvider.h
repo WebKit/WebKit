@@ -26,8 +26,6 @@
 #pragma once
 
 #include <wtf/HashMap.h>
-#include <wtf/Noncopyable.h>
-#include <wtf/Nonmovable.h>
 
 namespace WGSL {
 
@@ -37,47 +35,42 @@ class Identifier;
 
 template<typename ContextValue>
 class ContextProvider {
+    class Context;
     friend class ContextScope;
 
 protected:
     using ContextMap = HashMap<String, ContextValue>;
 
+    class ContextScope {
+    public:
+        ContextScope(ContextProvider*);
+        ~ContextScope();
+
+    private:
+        ContextProvider& m_provider;
+        Context* m_previousContext;
+    };
+
+    ContextProvider();
+
+    const ContextValue* introduceVariable(const String&, const ContextValue&);
+    const ContextValue* readVariable(const String&) const;
+
 private:
     class Context {
     public:
-        Context(const Context* parent, const ContextMap* fallbackMap = nullptr);
+        Context(const Context *const parent);
 
         const ContextValue* lookup(const String&) const;
         const ContextValue* add(const String&, const ContextValue&);
 
     private:
         const Context* m_parent { nullptr };
-        const ContextMap* m_fallbackMap { nullptr };
         ContextMap m_map;
     };
 
-protected:
-    class ContextScope {
-        WTF_MAKE_NONCOPYABLE(ContextScope);
-        WTF_MAKE_NONMOVABLE(ContextScope);
-    public:
-        ContextScope(ContextProvider*);
-        ContextScope(ContextProvider*, const ContextMap* fallbackMap);
-        ~ContextScope();
-
-    private:
-        ContextProvider& m_provider;
-        Context* m_previousContext;
-        Context m_scopeContext;
-    };
-
-    ContextProvider(const ContextMap* fallbackMap = nullptr);
-
-    const ContextValue* introduceVariable(const String&, const ContextValue&);
-    const ContextValue* readVariable(const String&) const;
-
-private:
-    Context* m_context { nullptr };
+    Context* m_context;
+    Vector<std::unique_ptr<Context>> m_contexts;
     ContextScope m_globalScope;
 };
 

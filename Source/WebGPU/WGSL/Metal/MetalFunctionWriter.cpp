@@ -2140,7 +2140,7 @@ void FunctionDefinitionWriter::visit(AST::Expression& expression)
 
 bool FunctionDefinitionWriter::outlineConstant(const Type* type, AST::Expression& expression)
 {
-    const auto& constantValue = expression.constantValue();
+    auto constantValue = expression.constantValue();
     if (!constantValue)
         return false;
 
@@ -2169,7 +2169,7 @@ void FunctionDefinitionWriter::visit(const Type* type, AST::Expression& expressi
     if (outlineConstant(type, expression))
         return;
 
-    if (const auto& constantValue = expression.constantValue()) {
+    if (auto constantValue = expression.constantValue()) {
         serializeConstant(type, *constantValue);
         return;
     }
