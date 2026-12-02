@@ -42,6 +42,7 @@
 #include "FetchRequestCredentials.h"
 #include "FileSystemStorageConnection.h"
 #include "IDBConnectionProxy.h"
+#include "InspectorInstrumentation.h"
 #include "JSDOMGlobalObject.h"
 #include "LoaderStrategy.h"
 #include "LocalDOMWindow.h"
@@ -169,7 +170,7 @@ void WorkerMessagingProxy::startWorkerGlobalScope(const URL& scriptURL, PAL::Ses
 
     m_scriptURL = scriptURL;
 
-    WorkerParameters params { scriptURL, scriptExecutionContext->url(), name, identifier, WTF::move(initializationData.userAgent), WTF::move(initializationData.navigatorPlatform), isOnline, contentSecurityPolicyResponseHeaders, shouldBypassMainWorldContentSecurityPolicy, crossOriginEmbedderPolicy, timeOrigin, referrerPolicy, workerType, credentials, scriptExecutionContext->settingsValues(), WorkerThreadMode::CreateNewThread, sessionID,
+    WorkerParameters params { scriptURL, scriptExecutionContext->url(), name, identifier, InspectorInstrumentation::bootstrapScript(*scriptExecutionContext), WTF::move(initializationData.userAgent), WTF::move(initializationData.navigatorPlatform), isOnline, contentSecurityPolicyResponseHeaders, shouldBypassMainWorldContentSecurityPolicy, crossOriginEmbedderPolicy, timeOrigin, referrerPolicy, workerType, credentials, scriptExecutionContext->settingsValues(), WorkerThreadMode::CreateNewThread, sessionID,
         WTF::move(initializationData.serviceWorkerData),
         initializationData.clientIdentifier,
         scriptExecutionContext->advancedPrivacyProtections(),

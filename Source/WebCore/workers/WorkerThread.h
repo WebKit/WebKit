@@ -78,6 +78,7 @@ public:
     URL ownerURL;
     String name;
     String inspectorIdentifier;
+    String inspectorBootstrapScript { };
     String userAgent;
     String navigatorPlatform;
     bool isOnline;

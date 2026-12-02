@@ -35,10 +35,10 @@ function test() {
     })`;
 
     function bootstrapSource(value) {
-        return `window.bootstrapValue = "${value}"; window.bootstrapRunCount = (window.bootstrapRunCount || 0) + 1;`;
+        return `globalThis.bootstrapValue = "${value}"; globalThis.bootstrapRunCount = (globalThis.bootstrapRunCount || 0) + 1;`;
     }
 
-    async function addFrameAndGetState(expression) {
+    async function addFrameAndGetTarget(expression) {
         let [frameLoadedEvent] = await Promise.all([
             InspectorTest.awaitEvent("FrameLoaded"),
             InspectorTest.evaluateInPage(expression),
@@ -46,6 +46,11 @@ function test() {
         let url = frameLoadedEvent.data;
         let target = await waitForFrameTargetForURLContaining(url.substring(url.lastIndexOf("/") + 1));
         InspectorTest.assert(target instanceof WI.FrameTarget, "Should resolve the committed frame target.");
+        return target;
+    }
+
+    async function addFrameAndGetState(expression) {
+        let target = await addFrameAndGetTarget(expression);
         let response = await target.RuntimeAgent.evaluate.invoke({expression: frameStateExpression, objectGroup: "test", returnByValue: true});
         return JSON.parse(response.result.value);
     }
@@ -67,6 +72,29 @@ function test() {
             InspectorTest.expectEqual(state.value, "first", "Cross-origin iframe should have run the bootstrap script.");
             InspectorTest.expectEqual(state.seenByFirstScript, "first", "Bootstrap script should run before the cross-origin iframe's first script.");
             InspectorTest.expectEqual(state.runCount, 1, "Bootstrap script should run exactly once in the cross-origin iframe.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Page.SetBootstrapScript.WorkerInCrossOriginFrame",
+        async test() {
+            let target = await addFrameAndGetTarget(`addCrossOriginFrame("bootstrap-worker-frame.html")`);
+            let expression = `new Promise((resolve, reject) => {
+                let url = URL.createObjectURL(new Blob(['postMessage({value: self.bootstrapValue, count: self.bootstrapRunCount})'], {type: "text/javascript"}));
+                let worker = new Worker(url);
+                worker.onmessage = ({data}) => {
+                    worker.terminate();
+                    URL.revokeObjectURL(url);
+                    resolve(data);
+                };
+                worker.onerror = reject;
+            })`;
+            let {result: promise, wasThrown: evaluationThrew} = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test"});
+            InspectorTest.assert(!evaluationThrew && promise.objectId, "Starting the worker should return a promise.");
+            let {result, wasThrown} = await target.RuntimeAgent.awaitPromise.invoke({promiseObjectId: promise.objectId, returnByValue: true});
+            InspectorTest.expectFalse(wasThrown, "The worker created in the cross-origin frame should start.");
+            InspectorTest.expectEqual(result.value?.value, "first", "The worker should receive the frame's bootstrap script.");
+            InspectorTest.expectEqual(result.value?.count, 1, "The bootstrap script should run in the worker once.");
         },
     });
 

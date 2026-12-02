@@ -67,6 +67,7 @@ WorkerParameters WorkerParameters::isolatedCopy() const
         ownerURL.isolatedCopy(),
         name.isolatedCopy(),
         inspectorIdentifier.isolatedCopy(),
+        inspectorBootstrapScript.isolatedCopy(),
         userAgent.isolatedCopy(),
         navigatorPlatform.isolatedCopy(),
         isOnline,
@@ -177,6 +178,9 @@ void WorkerThread::evaluateScriptIfNecessary(String& exceptionMessage)
     // nothing clears its script. A callback that created the global object would keep the global scope alive.
     if (globalScopeCreatedCallbackForTesting && !protect(globalScope->script())->isExecutionForbidden())
         globalScopeCreatedCallbackForTesting(globalScope);
+
+    if (!m_startupData->params.inspectorBootstrapScript.isEmpty())
+        protect(globalScope->script())->evaluateInspectorBootstrapScript(m_startupData->params.inspectorBootstrapScript);
 
     WeakPtr<ScriptBufferSourceProvider> sourceProvider;
     if (m_startupData->params.workerType == WorkerType::Classic) {

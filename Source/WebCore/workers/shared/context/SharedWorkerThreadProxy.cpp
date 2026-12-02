@@ -74,6 +74,7 @@ static WorkerParameters generateWorkerParameters(const WorkerFetchResult& worker
         document.url(),
         workerOptions.name,
         makeString("sharedworker:"_s, generateInspectorObjectIdentifierString()),
+        { }, // inspectorBootstrapScript
         WTF::move(initializationData.userAgent),
         WTF::move(initializationData.navigatorPlatform),
         platformStrategies()->loaderStrategy()->isOnLine(),

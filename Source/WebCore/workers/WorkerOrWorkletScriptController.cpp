@@ -33,6 +33,7 @@
 #include "InspectorInstrumentation.h"
 #include "JSAudioWorkletGlobalScope.h"
 #include "JSDOMBinding.h"
+#include "JSDOMExceptionHandling.h"
 #include "JSDedicatedWorkerGlobalScope.h"
 #include "JSEventTarget.h"
 #include "JSExecState.h"
@@ -52,6 +53,7 @@
 #include <JavaScriptCore/BuiltinNames.h>
 #include <JavaScriptCore/CommonIdentifiers.h>
 #include <JavaScriptCore/Completion.h>
+#include <JavaScriptCore/ConsoleMessage.h>
 #include <JavaScriptCore/DeferTermination.h>
 #include <JavaScriptCore/DeferredWorkTimer.h>
 #include <JavaScriptCore/ErrorInstance.h>
@@ -64,6 +66,7 @@
 #include <JavaScriptCore/JSModuleRecord.h>
 #include <JavaScriptCore/JSNativeStdFunction.h>
 #include <JavaScriptCore/ScriptCallStack.h>
+#include <JavaScriptCore/ScriptCallStackFactory.h>
 #include <JavaScriptCore/StrongInlines.h>
 #include <JavaScriptCore/StructureInlines.h>
 #include <JavaScriptCore/Symbol.h>
@@ -272,7 +275,24 @@ void WorkerOrWorkletScriptController::evaluate(const ScriptSourceCode& sourceCod
     }
 }
 
-auto WorkerOrWorkletScriptController::evaluate(const ScriptSourceCode& sourceCode, NakedPtr<JSC::Exception>& returnedException, String* returnedExceptionMessage) -> ParseResult
+void WorkerOrWorkletScriptController::evaluateInspectorBootstrapScript(const String& source)
+{
+    JSC::VM& vm = this->vm();
+    JSC::JSLockHolder lock { vm };
+    NakedPtr<JSC::Exception> exception;
+    evaluate(ScriptSourceCode(source, JSC::SourceTaintedOrigin::Untainted, URL { "web-inspector://bootstrap.js"_str }), exception, nullptr, ExceptionVisibility::InspectorOnly);
+    if (!exception || isExecutionForbidden())
+        return;
+
+    auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
+    auto& globalObject = *m_globalScopeWrapper.get();
+    auto callStack = Inspector::createScriptCallStackFromException(&globalObject, exception);
+    auto message = retrieveErrorMessage(globalObject, vm, exception->value(), scope);
+    RefPtr globalScope = m_globalScope;
+    InspectorInstrumentation::addMessageToConsole(*globalScope, makeUnique<Inspector::ConsoleMessage>(MessageSource::JS, MessageType::Log, MessageLevel::Error, message, WTF::move(callStack)));
+}
+
+auto WorkerOrWorkletScriptController::evaluate(const ScriptSourceCode& sourceCode, NakedPtr<JSC::Exception>& returnedException, String* returnedExceptionMessage, ExceptionVisibility exceptionVisibility) -> ParseResult
 {
     if (isExecutionForbidden())
         return ParseResult::Failed;
@@ -307,6 +327,9 @@ auto WorkerOrWorkletScriptController::evaluate(const ScriptSourceCode& sourceCod
                     isParseErrorForThisSource = true;
             }
         }
+
+        if (exceptionVisibility == ExceptionVisibility::InspectorOnly)
+            return isParseErrorForThisSource ? ParseResult::Failed : ParseResult::Succeeded;
 
         if (globalScope->canIncludeErrorDetails(protect(sourceCode.cachedScript()), sourceCode.url().string())) {
             // FIXME: It's not great that this can run arbitrary code to string-ify the value of the exception.

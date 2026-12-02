@@ -9,6 +9,11 @@ PASS: Cross-origin iframe should have run the bootstrap script.
 PASS: Bootstrap script should run before the cross-origin iframe's first script.
 PASS: Bootstrap script should run exactly once in the cross-origin iframe.
 
+-- Running test case: SiteIsolation.Page.SetBootstrapScript.WorkerInCrossOriginFrame
+PASS: The worker created in the cross-origin frame should start.
+PASS: The worker should receive the frame's bootstrap script.
+PASS: The bootstrap script should run in the worker once.
+
 -- Running test case: SiteIsolation.Page.SetBootstrapScript.CrossOriginScriptlessFrame
 Adding script-less cross-origin iframe...
 PASS: Script-less cross-origin iframe should have run the bootstrap script.

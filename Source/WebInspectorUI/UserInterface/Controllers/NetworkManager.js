@@ -221,6 +221,10 @@ WI.NetworkManager = class NetworkManager extends WI.Object
                 target.PageAgent.setBootstrapScript(this._bootstrapScript.content);
         }
 
+        // COMPATIBILITY (macOS X.Y, iOS X.Y): Worker.setBootstrapScript did not exist yet.
+        if (target.hasCommand("Worker.setBootstrapScript") && this._bootstrapScript && this._bootstrapScriptEnabledSetting.value)
+            target.WorkerAgent.setBootstrapScript(this._bootstrapScript.content);
+
         if (target.hasDomain("ServiceWorker"))
             target.ServiceWorkerAgent.getInitializationInfo(this._processServiceWorkerConfiguration.bind(this));
 
@@ -465,10 +469,10 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         if (!source) {
             source = `
 /*
- * ${WI.UIString("The Inspector Bootstrap Script is guaranteed to be the first script evaluated in any page, as well as any sub-frames.")}
+ * ${WI.UIString("The Inspector Bootstrap Script is guaranteed to be the first script evaluated in any page, sub-frame, or dedicated worker.")}
  * ${WI.UIString("It is evaluated immediately after the global object is created, before any other content has loaded.")}
  * 
- * ${WI.UIString("Modifications made here will take effect on the next load of any page or sub-frame.")}
+ * ${WI.UIString("Modifications made here will take effect on the next load of any page or sub-frame, or the creation of any dedicated worker.")}
  * ${WI.UIString("The contents and enabled state will be preserved across Web Inspector sessions.")}
  * 
  * ${WI.UIString("Some examples of ways to use this script include (but are not limited to):")}
@@ -1985,6 +1989,12 @@ WI.NetworkManager = class NetworkManager extends WI.Object
             // COMPATIBILITY (iOS 13.0): Page.setBootstrapScript did not exist yet.
             if (target.hasCommand("Page.setBootstrapScript"))
                 target.PageAgent.setBootstrapScript(source);
+        }
+
+        for (let target of WI.targets) {
+            // COMPATIBILITY (macOS X.Y, iOS X.Y): Worker.setBootstrapScript did not exist yet.
+            if (target.hasCommand("Worker.setBootstrapScript"))
+                target.WorkerAgent.setBootstrapScript(source);
         }
     }
 

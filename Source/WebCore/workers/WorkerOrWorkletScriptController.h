@@ -103,9 +103,11 @@ public:
     void setTrustedTypesEnforcement(JSC::TrustedTypesEnforcement);
 
     enum class ParseResult : bool { Failed, Succeeded };
+    enum class ExceptionVisibility : bool { CheckOrigin, InspectorOnly };
 
     void evaluate(const ScriptSourceCode&, String* returnedExceptionMessage = nullptr);
-    ParseResult evaluate(const ScriptSourceCode&, NakedPtr<JSC::Exception>& returnedException, String* returnedExceptionMessage = nullptr);
+    ParseResult evaluate(const ScriptSourceCode&, NakedPtr<JSC::Exception>& returnedException, String* returnedExceptionMessage = nullptr, ExceptionVisibility = ExceptionVisibility::CheckOrigin);
+    void evaluateInspectorBootstrapScript(const String&);
 
     JSC::JSValue evaluateModule(const URL&, JSC::AbstractModuleRecord&, JSC::JSValue awaitedValue, JSC::JSValue resumeMode);
 
