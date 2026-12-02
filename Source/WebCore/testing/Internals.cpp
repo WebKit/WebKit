@@ -3949,9 +3949,11 @@ String Internals::viewTransitionOldCaptureState(Document& document, const AtomSt
     RefPtr viewTransition = document.activeViewTransition();
     if (!viewTransition)
         return "none"_s;
-    auto* capturedElement = viewTransition->namedElements().find(name);
-    if (!capturedElement)
+    const auto& namedElements = viewTransition->namedElements();
+    auto it = namedElements.find(name);
+    if (it == namedElements.end())
         return "none"_s;
+    const auto& capturedElement = it->value;
     if (capturedElement->oldDisplayOnlyImage)
         return "remote"_s;
     if (capturedElement->oldImage && *capturedElement->oldImage)

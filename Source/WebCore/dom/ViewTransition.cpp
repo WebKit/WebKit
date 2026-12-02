@@ -69,8 +69,8 @@
 #include "TransformState.h"
 #include "ViewTransitionTypeSet.h"
 #include "WebAnimation.h"
+#include <wtf/HashSet.h>
 #include <wtf/NativePromise.h>
-#include <wtf/OrderedHashSet.h>
 #include <wtf/RunLoop.h>
 #include <wtf/Scope.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -466,11 +466,10 @@ static AtomString effectiveViewTransitionName(RenderLayerModelObject& renderer, 
     );
 }
 
-static ExceptionOr<void> checkDuplicateViewTransitionName(const AtomString& name, OrderedHashSet<AtomString>& usedTransitionNames)
+static ExceptionOr<void> checkDuplicateViewTransitionName(const AtomString& name, HashSet<AtomString>& usedTransitionNames)
 {
-    if (usedTransitionNames.contains(name))
+    if (!usedTransitionNames.add(name).isNewEntry)
         return Exception { ExceptionCode::InvalidStateError, makeString("Multiple elements found with view-transition-name: "_s, name) };
-    usedTransitionNames.add(name);
     return { };
 }
 
@@ -686,7 +685,7 @@ ExceptionOr<void> ViewTransition::captureOldState()
     RefPtr document = this->document();
     if (!document)
         return { };
-    OrderedHashSet<AtomString> usedTransitionNames;
+    HashSet<AtomString> usedTransitionNames;
     Vector<CheckedRef<RenderLayerModelObject>> captureRenderers;
 
     // Ensure style & layout are up-to-date.
@@ -742,10 +741,10 @@ ExceptionOr<void> ViewTransition::captureOldState()
         capture.classList = effectiveViewTransitionClassList(renderer, element, styleScope);
 
         auto transitionName = effectiveViewTransitionName(renderer, element, styleScope, isCrossDocument());
-        m_namedElements.add(transitionName, capture);
+        m_namedElements.set(transitionName, makeUniqueRef<CapturedElement>(WTF::move(capture)));
     }
 
-    for (auto& [name, capturedElement] : m_namedElements.map()) {
+    for (auto& [name, capturedElement] : m_namedElements) {
         if (capturedElement->oldState.intersectsViewport && capturedElement->oldImage) {
             if (RefPtr oldImage = *capturedElement->oldImage)
                 oldImage->flushDrawingContextAsync();
@@ -780,7 +779,7 @@ ExceptionOr<void> ViewTransition::captureNewState()
     if (!document)
         return { };
     CheckedRef styleScope = document->styleScope();
-    OrderedHashSet<AtomString> usedTransitionNames;
+    HashSet<AtomString> usedTransitionNames;
     if (CheckedPtr view = document->renderView()) {
         auto result = forEachRendererInPaintOrder([&](RenderLayerModelObject& renderer) -> ExceptionOr<void> {
             auto styleable = Styleable::fromRenderer(renderer);
@@ -795,11 +794,9 @@ ExceptionOr<void> ViewTransition::captureNewState()
                 if (auto check = checkDuplicateViewTransitionName(name, usedTransitionNames); check.hasException())
                     return check.releaseException();
 
-                if (!m_namedElements.contains(name)) {
-                    CapturedElement capturedElement;
-                    m_namedElements.add(name, capturedElement);
-                }
-                auto namedElement = m_namedElements.find(name);
+                auto& namedElement = m_namedElements.ensure(name, [] {
+                    return makeUniqueRef<CapturedElement>();
+                }).iterator->value;
                 namedElement->classList = effectiveViewTransitionClassList(renderer, element, styleScope);
                 namedElement->newElement = *styleable;
 
@@ -894,7 +891,7 @@ void ViewTransition::setupTransitionPseudoElements()
 {
     document()->setHasViewTransitionPseudoElementTree(true);
 
-    for (auto& [name, capturedElement] : m_namedElements.map())
+    for (auto& [name, capturedElement] : m_namedElements)
         setupDynamicStyleSheet(name, capturedElement);
 }
 
@@ -919,7 +916,7 @@ void ViewTransition::whenPendingCapturesComplete(Function<void()>&& then)
         return;
     }
 
-    for (auto& [name, capturedElement] : m_namedElements.map()) {
+    for (auto& [name, capturedElement] : m_namedElements) {
         if (RefPtr pendingCapture = capturedElement->pendingCapture) {
             pendingCapture->whenSettled(RunLoop::mainSingleton(), [weakThis = WeakPtr { *this }, name](auto&& result) {
                 if (RefPtr protectedThis = weakThis)
@@ -947,8 +944,12 @@ void ViewTransition::whenPendingCapturesComplete(Function<void()>&& then)
 
 void ViewTransition::didCompletePendingCapture(const AtomString& name, RefPtr<NativeImage>&& image)
 {
-    auto* capturedElement = m_namedElements.find(name);
-    if (!capturedElement || !capturedElement->pendingCapture)
+    auto it = m_namedElements.find(name);
+    if (it == m_namedElements.end())
+        return;
+
+    auto& capturedElement = it->value;
+    if (!capturedElement->pendingCapture)
         return;
 
     capturedElement->pendingCapture = nullptr;
@@ -965,15 +966,17 @@ void ViewTransition::stopWaitingForPendingCaptures()
 {
     m_whenPendingCapturesComplete = nullptr;
     m_pendingCapturesTimeout = nullptr;
-    for (auto& capturedElement : m_namedElements.map().values())
+    for (auto& capturedElement : m_namedElements.values())
         capturedElement->pendingCapture = nullptr;
 }
 
 bool ViewTransition::hasPendingCaptures() const
 {
-    return std::ranges::any_of(m_namedElements.map().values(), [](auto& capturedElement) {
-        return !!capturedElement->pendingCapture;
-    });
+    for (auto& capturedElement : m_namedElements.values()) {
+        if (capturedElement->pendingCapture)
+            return true;
+    }
+    return false;
 }
 
 // https://drafts.csswg.org/css-view-transitions/#activate-view-transition
@@ -1001,7 +1004,7 @@ void ViewTransition::activateViewTransition()
 
     setupTransitionPseudoElements();
 
-    for (auto& [name, capturedElement] : m_namedElements.map()) {
+    for (auto& [name, capturedElement] : m_namedElements) {
         if (auto newStyleable = capturedElement->newElement.styleable())
             newStyleable->setCapturedInViewTransition(name);
     }
@@ -1091,7 +1094,7 @@ void ViewTransition::clearViewTransition()
     Ref document = *this->document();
     ASSERT(document->activeViewTransition() == this);
 
-    for (auto& [name, capturedElement] : m_namedElements.map()) {
+    for (auto& [name, capturedElement] : m_namedElements) {
         if (auto newStyleable = capturedElement->newElement.styleable())
             newStyleable->setCapturedInViewTransition(nullAtom());
     }
@@ -1220,7 +1223,7 @@ ExceptionOr<void> ViewTransition::updatePseudoElementStylesRead()
 
     document->updateLayoutIgnorePendingStylesheets();
 
-    for (auto& [name, capturedElement] : m_namedElements.map()) {
+    for (auto& [name, capturedElement] : m_namedElements) {
         if (auto newStyleable = capturedElement->newElement.styleable()) {
             CheckedPtr renderer = dynamicDowncast<RenderBoxModelObject>(newStyleable->renderer());
             if (!renderer || rendererIsFragmented(*renderer))
@@ -1241,7 +1244,7 @@ void ViewTransition::updatePseudoElementStylesWrite()
         return;
 
     bool changed = false;
-    for (auto& [name, capturedElement] : m_namedElements.map())
+    for (auto& [name, capturedElement] : m_namedElements)
         changed |= updatePropertiesForGroupPseudo(capturedElement, name);
 
     if (changed) {
@@ -1262,7 +1265,7 @@ ExceptionOr<void> ViewTransition::updatePseudoElementRenderers()
 
     document->updateStyleIfNeededIgnoringPendingStylesheets();
 
-    for (auto& [name, capturedElement] : m_namedElements.map()) {
+    for (auto& [name, capturedElement] : m_namedElements) {
         if (auto newStyleable = capturedElement->newElement.styleable()) {
             // FIXME: Also check fragmented content here.
             CheckedPtr renderer = dynamicDowncast<RenderBoxModelObject>(newStyleable->renderer());

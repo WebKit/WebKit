@@ -1954,25 +1954,28 @@ bool SelectorChecker::checkViewTransitionPseudoClass(const CheckingContext& chec
     case PseudoElementType::ViewTransition:
         return false;
     case PseudoElementType::ViewTransitionGroup: {
-        if (auto* activeViewTransition = element.document().activeViewTransition()) {
-            if (activeViewTransition->namedElements().find(pseudoIdentifier->nameOrPart))
-                return activeViewTransition->namedElements().size() == 1;
+        if (RefPtr activeViewTransition = element.document().activeViewTransition()) {
+            const auto& namedElements = activeViewTransition->namedElements();
+            if (namedElements.contains(pseudoIdentifier->nameOrPart))
+                return namedElements.size() == 1;
         }
         return false;
     }
     case PseudoElementType::ViewTransitionImagePair:
         return true;
     case PseudoElementType::ViewTransitionOld: {
-        if (auto* activeViewTransition = element.document().activeViewTransition()) {
-            if (auto* capturedElement = activeViewTransition->namedElements().find(pseudoIdentifier->nameOrPart))
-                return !capturedElement->newElement;
+        if (RefPtr activeViewTransition = element.document().activeViewTransition()) {
+            const auto& namedElements = activeViewTransition->namedElements();
+            if (auto it = namedElements.find(pseudoIdentifier->nameOrPart); it != namedElements.end())
+                return !it->value->newElement;
         }
         return false;
     }
     case PseudoElementType::ViewTransitionNew: {
-        if (auto* activeViewTransition = element.document().activeViewTransition()) {
-            if (auto* capturedElement = activeViewTransition->namedElements().find(pseudoIdentifier->nameOrPart))
-                return !capturedElement->oldImage;
+        if (RefPtr activeViewTransition = element.document().activeViewTransition()) {
+            const auto& namedElements = activeViewTransition->namedElements();
+            if (auto it = namedElements.find(pseudoIdentifier->nameOrPart); it != namedElements.end())
+                return !it->value->oldImage;
         }
         return false;
     }
