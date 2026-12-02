@@ -26,27 +26,47 @@
 #include <wtf/HashSet.h>
 
 #if CHECK_HASHTABLE_ITERATORS
-#include <wtf/WeakPtr.h>
+#include <wtf/Ref.h>
+#include <wtf/RefPtr.h>
+#include <wtf/ThreadSafeRefCounted.h>
 #endif
 
 namespace WTF {
-template<typename Value, typename HashFunctions> class ListHashSet;
-struct ListHashSetLink;
-template<typename ValueArg, typename HashArg> class ListHashSetConstIterator;
-}
 
-namespace WTF {
-template<typename T> struct IsDeprecatedWeakRefSmartPointerException;
-template<typename Value, typename HashFunctions> struct IsDeprecatedWeakRefSmartPointerException<WTF::ListHashSet<Value, HashFunctions>> : std::true_type { };
-template<> struct IsDeprecatedWeakRefSmartPointerException<WTF::ListHashSetLink> : std::true_type { };
-template<typename ValueArg, typename HashArg> struct IsDeprecatedWeakRefSmartPointerException<WTF::ListHashSetConstIterator<ValueArg, HashArg>> : std::true_type { };
-}
+#if CHECK_HASHTABLE_ITERATORS
+// Debug-only helpers used by ListHashSet iterators to detect that the set, or the
+// node they point to, has been destroyed. Unlike WeakPtr, the token never hands out
+// a pointer to its owner; it can only be queried for liveness.
+class ListHashSetLivenessToken final : public ThreadSafeRefCounted<ListHashSetLivenessToken> {
+public:
+    static Ref<ListHashSetLivenessToken> create() { return adoptRef(*new ListHashSetLivenessToken); }
 
-namespace WTF {
+    bool isAlive() const { return m_isAlive; }
+    void invalidate() { m_isAlive = false; }
+
+private:
+    ListHashSetLivenessToken() = default;
+
+    bool m_isAlive { true };
+};
+
+class ListHashSetLivenessTracker {
+public:
+    ListHashSetLivenessTracker() = default;
+    ListHashSetLivenessTracker(const ListHashSetLivenessTracker&) { }
+    ListHashSetLivenessTracker& operator=(const ListHashSetLivenessTracker&) { return *this; }
+    ~ListHashSetLivenessTracker() { m_livenessToken->invalidate(); }
+
+    ListHashSetLivenessToken& livenessToken() const LIFETIME_BOUND { return m_livenessToken.get(); }
+
+private:
+    const Ref<ListHashSetLivenessToken> m_livenessToken { ListHashSetLivenessToken::create() };
+};
+#endif
 
 struct ListHashSetLink
 #if CHECK_HASHTABLE_ITERATORS
-    : CanMakeWeakPtr<ListHashSetLink, WeakPtrFactoryInitialization::Eager>
+    : ListHashSetLivenessTracker
 #endif
 {
     ~ListHashSetLink();
@@ -80,7 +100,7 @@ template<typename HashArg> struct ListHashSetTranslator;
 
 template<typename ValueArg, typename HashArg> class ListHashSet final
 #if CHECK_HASHTABLE_ITERATORS
-    : public CanMakeWeakPtr<ListHashSet<ValueArg, HashArg>, WeakPtrFactoryInitialization::Eager>
+    : public ListHashSetLivenessTracker
 #endif
 {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(ListHashSet);
@@ -364,8 +384,8 @@ private:
         : m_position(position)
         , m_sentinel(sentinel)
 #if CHECK_HASHTABLE_ITERATORS
-        , m_weakSet(set, EnableWeakPtrThreadingAssertions::No)
-        , m_weakPosition(position, EnableWeakPtrThreadingAssertions::No)
+        , m_setLiveness(set ? &set->livenessToken() : nullptr)
+        , m_positionLiveness(&position->livenessToken())
 #endif
     {
         UNUSED_PARAM(set);
@@ -386,7 +406,7 @@ public:
     const ValueType* get() const
     {
 #if CHECK_HASHTABLE_ITERATORS
-        ASSERT(m_weakPosition);
+        ASSERT(isAlive(m_positionLiveness));
 #endif
         return std::addressof(node()->m_value);
     }
@@ -397,12 +417,12 @@ public:
     const_iterator& operator++()
     {
 #if CHECK_HASHTABLE_ITERATORS
-        ASSERT(m_weakSet);
-        ASSERT(m_weakPosition);
+        ASSERT(isAlive(m_setLiveness));
+        ASSERT(isAlive(m_positionLiveness));
 #endif
         m_position = m_position->m_next;
 #if CHECK_HASHTABLE_ITERATORS
-        m_weakPosition = m_position;
+        m_positionLiveness = &m_position->livenessToken();
 #endif
         skipEmptyBuckets();
         return *this;
@@ -418,12 +438,12 @@ public:
     const_iterator& operator--()
     {
 #if CHECK_HASHTABLE_ITERATORS
-        ASSERT(m_weakSet);
-        ASSERT(m_weakPosition);
+        ASSERT(isAlive(m_setLiveness));
+        ASSERT(isAlive(m_positionLiveness));
 #endif
         m_position = m_position->m_prev;
 #if CHECK_HASHTABLE_ITERATORS
-        m_weakPosition = m_position;
+        m_positionLiveness = &m_position->livenessToken();
 #endif
         skipEmptyBucketsBackwards();
         return *this;
@@ -448,7 +468,7 @@ private:
         while (m_position != m_sentinel && isHashTraitsWeakNullValue<ValueTraits>(node()->m_value)) {
             m_position = m_position->m_next;
 #if CHECK_HASHTABLE_ITERATORS
-            m_weakPosition = m_position;
+            m_positionLiveness = &m_position->livenessToken();
 #endif
         }
     }
@@ -458,7 +478,7 @@ private:
         while (m_position != m_sentinel && isHashTraitsWeakNullValue<ValueTraits>(node()->m_value)) {
             m_position = m_position->m_prev;
 #if CHECK_HASHTABLE_ITERATORS
-            m_weakPosition = m_position;
+            m_positionLiveness = &m_position->livenessToken();
 #endif
         }
     }
@@ -466,8 +486,8 @@ private:
     const Node* node() const
     {
 #if CHECK_HASHTABLE_ITERATORS
-        ASSERT(m_weakSet);
-        ASSERT(m_weakPosition);
+        ASSERT(isAlive(m_setLiveness));
+        ASSERT(isAlive(m_positionLiveness));
         ASSERT(m_position != m_sentinel);
 #endif
         return static_cast<const Node*>(m_position);
@@ -476,8 +496,8 @@ private:
     const Link* link() const
     {
 #if CHECK_HASHTABLE_ITERATORS
-        ASSERT(m_weakSet);
-        ASSERT(m_weakPosition);
+        ASSERT(isAlive(m_setLiveness));
+        ASSERT(isAlive(m_positionLiveness));
 #endif
         return m_position;
     }
@@ -485,8 +505,10 @@ private:
     const Link* m_position { nullptr };
     const Link* m_sentinel { nullptr };
 #if CHECK_HASHTABLE_ITERATORS
-    WeakPtr<const ListHashSetType> m_weakSet;
-    WeakPtr<Link> m_weakPosition;
+    static bool isAlive(const RefPtr<ListHashSetLivenessToken>& token) { return token && token->isAlive(); }
+
+    RefPtr<ListHashSetLivenessToken> m_setLiveness;
+    RefPtr<ListHashSetLivenessToken> m_positionLiveness;
 #endif
 };
 
