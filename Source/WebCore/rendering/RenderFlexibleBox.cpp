@@ -175,13 +175,13 @@ void RenderFlexibleBox::styleDidChange(Style::Difference diff, const Style::Comp
     auto oldAlignItems = oldStyle->alignItems().resolve().position();
     auto newAlignItems = style().alignItems().resolve().position();
     auto alignItemsStretchChanged = (oldAlignItems == ItemPosition::Normal || oldAlignItems == ItemPosition::Stretch) != (newAlignItems == ItemPosition::Normal || newAlignItems == ItemPosition::Stretch);
-    for (auto& flexItem : childrenOfType<RenderBox>(*this)) {
+    for (CheckedRef flexItem : childrenOfType<RenderBox>(*this)) {
         // Flex items that were previously stretching need to be relayed out so we
         // can compute new available cross axis space. This is only necessary for
         // stretching since other alignment values don't change the size of the
         // box.
-        if (alignItemsStretchChanged && flexItem.style().alignSelf().isAuto())
-            flexItem.setChildNeedsLayout(MarkingBehavior::OnlyThis);
+        if (alignItemsStretchChanged && flexItem->style().alignSelf().isAuto())
+            flexItem->setChildNeedsLayout(MarkingBehavior::OnlyThis);
     }
 }
 
@@ -203,9 +203,9 @@ bool RenderFlexibleBox::shouldInvalidateContentWidths() const
 RenderFlexibleBox::FlexItemBorderBoxRects RenderFlexibleBox::flexItemBorderBoxRects() const
 {
     FlexItemBorderBoxRects flexItemBorderBoxRects;
-    for (auto& flexItem : childrenOfType<RenderBox>(*this)) {
-        if (!flexItem.isOutOfFlowPositioned() && !flexItem.isExcludedFromNormalLayout())
-            flexItemBorderBoxRects.append(flexItem.borderBoxRectInContainer());
+    for (CheckedRef flexItem : childrenOfType<RenderBox>(*this)) {
+        if (!flexItem->isOutOfFlowPositioned() && !flexItem->isExcludedFromNormalLayout())
+            flexItemBorderBoxRects.append(flexItem->borderBoxRectInContainer());
     }
     return flexItemBorderBoxRects;
 }

@@ -336,9 +336,9 @@ std::optional<LayoutUnit> PositionedLayoutConstraints::remainingSpaceForStaticAl
     if (!m_useStaticPosition || m_containingAxis == LogicalBoxAxis::Inline)
         return { };
 
-    if (auto* parent = dynamicDowncast<RenderGrid>(m_renderer->parent())) {
-        auto& itemStyle = m_renderer->style();
-        auto itemResolvedAlignSelf = itemStyle.alignSelf().resolve(&parent->style());
+    if (CheckedPtr parent = dynamicDowncast<RenderGrid>(m_renderer->parent())) {
+        CheckedRef itemStyle = m_renderer->style();
+        auto itemResolvedAlignSelf = itemStyle->alignSelf().resolve(protect(parent->style()).ptr());
 
         switch (itemResolvedAlignSelf.position()) {
         case ItemPosition::Center:
@@ -350,24 +350,24 @@ std::optional<LayoutUnit> PositionedLayoutConstraints::remainingSpaceForStaticAl
 
             // FIXME: This is probably not the correct set of writing mode checks.
 
-            auto& containingBlockStyle = m_container->style();
-            if (!containingBlockStyle.writingMode().isHorizontal())
+            CheckedRef containingBlockStyle = m_container->style();
+            if (!containingBlockStyle->writingMode().isHorizontal())
                 return { };
 
-            if (!containingBlockStyle.writingMode().isBidiLTR())
+            if (!containingBlockStyle->writingMode().isBidiLTR())
                 return { };
 
-            auto& parentStyle = parent->style();
-            if (!parentStyle.writingMode().isHorizontal())
+            CheckedRef parentStyle = parent->style();
+            if (!parentStyle->writingMode().isHorizontal())
                 return { };
 
-            if (!parentStyle.writingMode().isBidiLTR())
+            if (!parentStyle->writingMode().isBidiLTR())
                 return { };
 
-            if (!itemStyle.writingMode().isHorizontal())
+            if (!itemStyle->writingMode().isHorizontal())
                 return { };
 
-            if (!itemStyle.writingMode().isBidiLTR())
+            if (!itemStyle->writingMode().isBidiLTR())
                 return { };
 
             if (itemResolvedAlignSelf.positionType() != ItemPositionType::NonLegacy)

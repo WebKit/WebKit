@@ -48,15 +48,15 @@ RenderLayoutState::RenderLayoutState(RenderElement& renderer)
     : m_renderer(&renderer)
 #endif
 {
-    if (RenderElement* container = renderer.container()) {
+    if (CheckedPtr container = renderer.container()) {
         FloatPoint absContentPoint = container->localToAbsolute(FloatPoint(), MapCoordinatesMode::UseTransforms);
         m_paintOffset = LayoutSize(absContentPoint.x(), absContentPoint.y());
 
         if (container->hasNonVisibleOverflow()) {
             m_clipped = true;
-            auto& containerBox = downcast<RenderBox>(*container);
-            m_clipRect = LayoutRect(toLayoutPoint(m_paintOffset), containerBox.cachedSizeForOverflowClip());
-            m_paintOffset -= toLayoutSize(containerBox.scrollPosition());
+            CheckedRef containerBox = downcast<RenderBox>(*container);
+            m_clipRect = LayoutRect(toLayoutPoint(m_paintOffset), containerBox->cachedSizeForOverflowClip());
+            m_paintOffset -= toLayoutSize(containerBox->scrollPosition());
         }
     }
     if (m_isPaginated) {
@@ -199,16 +199,17 @@ void RenderLayoutState::computeLineGridPaginationOrigin(const RenderMultiColumnF
     // as established by the line box.
     // FIXME: Need to handle crazy line-box-contain values that cause the root line box to not be considered. I assume
     // the grid should honor line-box-contain.
-    bool isHorizontalWritingMode = m_lineGrid->isHorizontalWritingMode();
+    CheckedPtr lineGrid = m_lineGrid;
+    bool isHorizontalWritingMode = lineGrid->isHorizontalWritingMode();
     LayoutUnit lineGridBlockOffset = isHorizontalWritingMode ? m_lineGridOffset.height() : m_lineGridOffset.width();
-    LayoutUnit firstLineTop = lineGridBlockOffset + m_lineGrid->borderAndPaddingBefore();
+    LayoutUnit firstLineTop = lineGridBlockOffset + lineGrid->borderAndPaddingBefore();
     LayoutUnit pageLogicalTop = isHorizontalWritingMode ? m_pageOffset.height() : m_pageOffset.width();
     if (pageLogicalTop <= firstLineTop)
         return;
 
     // Shift to the next highest line grid multiple past the page logical top. Cache the delta
     // between this new value and the page logical top as the pagination origin.
-    auto lineBoxHeight = LayoutUnit::fromFloatCeil(m_lineGrid->style().usedLineHeight());
+    auto lineBoxHeight = LayoutUnit::fromFloatCeil(protect(lineGrid->style())->usedLineHeight());
     if (!roundToInt(lineBoxHeight))
         return;
     LayoutUnit remainder = roundToInt(pageLogicalTop - firstLineTop) % roundToInt(lineBoxHeight);
@@ -292,15 +293,15 @@ LayoutStateMaintainer::~LayoutStateMaintainer()
         m_context.enablePaintOffsetCache();
 }
 
-LayoutStateDisabler::LayoutStateDisabler(LocalFrameViewLayoutContext& context)
-    : m_context(context)
+LayoutStateDisabler::LayoutStateDisabler(CheckedRef<LocalFrameViewLayoutContext>&& context)
+    : m_context(WTF::move(context))
 {
-    m_context.disablePaintOffsetCache();
+    m_context->disablePaintOffsetCache();
 }
 
 LayoutStateDisabler::~LayoutStateDisabler()
 {
-    m_context.enablePaintOffsetCache();
+    m_context->enablePaintOffsetCache();
 }
 
 static bool shouldDisablePaintOffsetCacheForSubtree(RenderElement& subtreeLayoutRoot)
@@ -313,9 +314,9 @@ static bool shouldDisablePaintOffsetCacheForSubtree(RenderElement& subtreeLayout
 }
 
 SubtreeLayoutStateMaintainer::SubtreeLayoutStateMaintainer(RenderElement* subtreeLayoutRoot)
+    : m_context(subtreeLayoutRoot ? &subtreeLayoutRoot->view().frameView().layoutContext() : nullptr)
 {
     if (subtreeLayoutRoot) {
-        m_context = &subtreeLayoutRoot->view().frameView().layoutContext();
         m_context->pushLayoutState(*subtreeLayoutRoot);
         if (shouldDisablePaintOffsetCacheForSubtree(*subtreeLayoutRoot)) {
             m_context->disablePaintOffsetCache();

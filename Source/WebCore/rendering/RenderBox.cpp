@@ -842,9 +842,9 @@ void RenderBox::constrainLogicalMinMaxSizesByAspectRatio(LayoutUnit& computedMin
     // TODO: Here we use isSpecified() to present the definite value. This is not quite correct, for the definite value should also include
     // a size of the initial containing block and the “stretch-fit” sizing of non-replaced blocks if they have definite values.
     // See https://www.w3.org/TR/css-sizing-3/#definite
-    const Style::ComputedStyle& styleToUse = style();
-    ASSERT(styleToUse.aspectRatio().hasRatio() || preferredAspectRatio().value_or(0.0));
-    auto logicalSize = dimension == ConstrainDimension::Width ? styleToUse.logicalWidth() : styleToUse.logicalHeight();
+    CheckedRef styleToUse = style();
+    ASSERT(styleToUse->aspectRatio().hasRatio() || preferredAspectRatio().value_or(0.0));
+    auto logicalSize = dimension == ConstrainDimension::Width ? styleToUse->logicalWidth() : styleToUse->logicalHeight();
     // https://www.w3.org/TR/css-sizing-4/#aspect-ratio-minimum
     if (minimumSizeType == MinimumSizeIsAutomaticContentBased::Yes) {
         // Only use Automatic Content-based Minimum Sizes in the ratio-dependent axis.
@@ -857,8 +857,8 @@ void RenderBox::constrainLogicalMinMaxSizesByAspectRatio(LayoutUnit& computedMin
         return;
 
     // Sizing constraints in either axis (the origin axis) should be transferred through the preferred aspect ratio. See https://www.w3.org/TR/css-sizing-4/#aspect-ratio-size-transfers
-    bool shouldCheckTransferredMinSize = dimension == ConstrainDimension::Width ? !styleToUse.logicalMinWidth().isSpecified() : !styleToUse.logicalMinHeight().isSpecified();
-    bool shouldCheckTransferredMaxSize = dimension == ConstrainDimension::Width ? !styleToUse.logicalMaxWidth().isSpecified() : !styleToUse.logicalMaxHeight().isSpecified();
+    bool shouldCheckTransferredMinSize = dimension == ConstrainDimension::Width ? !styleToUse->logicalMinWidth().isSpecified() : !styleToUse->logicalMinHeight().isSpecified();
+    bool shouldCheckTransferredMaxSize = dimension == ConstrainDimension::Width ? !styleToUse->logicalMaxWidth().isSpecified() : !styleToUse->logicalMaxHeight().isSpecified();
     if (!shouldCheckTransferredMaxSize && !shouldCheckTransferredMinSize)
         return;
 
@@ -2105,7 +2105,7 @@ LayoutRect RenderBox::maskClipRect(const LayoutPoint& paintOffset)
         LayoutRect borderImageRect = borderBoxRect();
         
         // Apply outsets to the border box.
-        borderImageRect.expand(style().maskBorderOutsets(document().deviceScaleFactor()));
+        borderImageRect.expand(protect(style())->maskBorderOutsets(document().deviceScaleFactor()));
         return borderImageRect;
     }
 
@@ -2155,7 +2155,7 @@ void RenderBox::imageChanged(const Style::Image& image, const IntRect*)
             didFullRepaint = repaintLayerRectsForImage(image, style.maskLayers(), style.usedZoomForLength(), false);
     };
 
-    repaintForBackgroundAndMask(style());
+    repaintForBackgroundAndMask(protect(style()));
 
     if (CheckedPtr firstLineStyle = style().pseudoElementStyle({ PseudoElementType::FirstLine }))
         repaintForBackgroundAndMask(*firstLineStyle);
@@ -2459,22 +2459,22 @@ LayoutUnit RenderBox::perpendicularContainingBlockLogicalHeight() const
             return gridAreaContentLogicalHeight->value();
     }
 
-    auto* containingBlock = this->containingBlock();
+    CheckedPtr containingBlock = this->containingBlock();
     if (auto overridingLogicalHeight = containingBlock->overridingBorderBoxLogicalHeight())
         return containingBlock->contentBoxLogicalHeight(*overridingLogicalHeight);
 
-    auto& containingBlockStyle = containingBlock->style();
-    auto& logicalHeight = containingBlockStyle.logicalHeight();
+    CheckedRef containingBlockStyle = containingBlock->style();
+    auto& logicalHeight = containingBlockStyle->logicalHeight();
 
     // FIXME: For now just support fixed heights.  Eventually should support percentage heights as well.
     if (auto fixedLogicalHeight = logicalHeight.tryFixed()) {
         // Use the content box logical height as specified by the style.
-        return containingBlock->adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, LayoutUnit { fixedLogicalHeight->resolveZoom(containingBlockStyle.usedZoomForLength()) }, containingBlock->containingBlockLogicalWidthForBoxSizing(logicalHeight));
+        return containingBlock->adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, LayoutUnit { fixedLogicalHeight->resolveZoom(containingBlockStyle->usedZoomForLength()) }, containingBlock->containingBlockLogicalWidthForBoxSizing(logicalHeight));
     }
 
-    LayoutUnit fillFallbackExtent = containingBlockStyle.writingMode().isHorizontal()
-        ? view().frameView().layoutSize().height()
-        : view().frameView().layoutSize().width();
+    LayoutUnit fillFallbackExtent = containingBlockStyle->writingMode().isHorizontal()
+        ? protect(view().frameView())->layoutSize().height()
+        : protect(view().frameView())->layoutSize().width();
     auto containingBlockHasIndefiniteHeight = [&] {
         // When the containing block's block size is indefinite, the orthogonal
         // child's available inline space is indefinite. Use the viewport fallback
@@ -2482,7 +2482,7 @@ LayoutUnit RenderBox::perpendicularContainingBlockLogicalHeight() const
         if (!logicalHeight.isAuto())
             return false;
         // max-height provides a constraint per the spec's fallback rules.
-        if (!containingBlockStyle.logicalMaxHeight().isNone() && !containingBlockStyle.logicalMaxHeight().isMaxContent())
+        if (!containingBlockStyle->logicalMaxHeight().isNone() && !containingBlockStyle->logicalMaxHeight().isMaxContent())
             return false;
         // Quirks mode percentage walk can make auto-height blocks effectively definite.
         if (document().inQuirksMode())
@@ -2496,11 +2496,11 @@ LayoutUnit RenderBox::perpendicularContainingBlockLogicalHeight() const
         return true;
     };
     if (containingBlockHasIndefiniteHeight()) {
-        view().addPercentHeightDescendant(const_cast<RenderBox&>(*this));
+        protect(view())->addPercentHeightDescendant(const_cast<RenderBox&>(*this));
         return fillFallbackExtent;
     }
     LayoutUnit fillAvailableExtent = containingBlock->availableLogicalHeight(AvailableLogicalHeightType::ExcludeMarginBorderPadding);
-    view().addPercentHeightDescendant(const_cast<RenderBox&>(*this));
+    protect(view())->addPercentHeightDescendant(const_cast<RenderBox&>(*this));
     // FIXME: https://bugs.webkit.org/show_bug.cgi?id=158286 We also need to perform the same percentHeightDescendant treatment to the element which dictates the return value for containingBlock()->availableLogicalHeight() above.
     return std::min(fillAvailableExtent, fillFallbackExtent);
 }
@@ -2976,7 +2976,7 @@ template<typename SizeType> LayoutUnit RenderBox::computeLogicalWidthUsingGeneri
     if (logicalWidth.isStretch())
         return computeSizingKeywordLogicalWidthUsing(logicalWidth, availableLogicalWidth, borderAndPaddingLogicalWidth());
     if (logicalWidth.isIntrinsic() || logicalWidth.isMinIntrinsic()) {
-        auto intrinsicWidthComputationScope = IntrinsicLogicalWidthComputationScope { view().frameView().layoutContext(), *this };
+        auto intrinsicWidthComputationScope = IntrinsicLogicalWidthComputationScope { protect(view().frameView().layoutContext()), *this };
         return computeSizingKeywordLogicalWidthUsing(logicalWidth, availableLogicalWidth, borderAndPaddingLogicalWidth());
     }
 
@@ -3687,7 +3687,7 @@ template<typename SizeType> std::optional<LayoutUnit> RenderBox::computeSizingKe
             // Legacy -webkit-fill-available preserves pre-stretch-keyword behavior:
             // resolve through the containing block chain unconditionally, without the
             // stretch keyword's "indefinite containing block falls back to initial value" rule.
-            return containingBlock()->availableLogicalHeight(AvailableLogicalHeightType::ExcludeMarginBorderPadding) - borderAndPadding;
+            return protect(containingBlock())->availableLogicalHeight(AvailableLogicalHeightType::ExcludeMarginBorderPadding) - borderAndPadding;
         },
         [&](const CSS::Keyword::Auto&) -> std::optional<LayoutUnit> {
             if constexpr (std::same_as<SizeType, Style::MinimumSize>) {
@@ -3847,7 +3847,7 @@ bool RenderBox::skipContainingBlockForPercentHeightCalculation(const RenderBox& 
             return false;
         if (!containingBlock.style().logicalHeight().isAuto())
             return false;
-        if (containingBlock.isFlexItem() && downcast<RenderFlexibleBox>(containingBlock.parent())->canUseFlexItemForPercentageResolution(containingBlock))
+        if (containingBlock.isFlexItem() && downcast<RenderFlexibleBox>(protect(containingBlock.parent()))->canUseFlexItemForPercentageResolution(containingBlock))
             return false;
         return true;
     };
@@ -3877,8 +3877,8 @@ NODELETE static bool tableCellShouldHaveZeroInitialSize(const RenderTableCell& t
 template<typename SizeType> std::optional<LayoutUnit> RenderBox::computePercentageLogicalHeightGeneric(const SizeType& logicalHeight, UpdatePercentageHeightDescendants updateDescendants) const
 {
     bool skippedAutoHeightContainingBlock = false;
-    auto* containingBlock = this->containingBlock();
-    const RenderBox* containingBlockChild = this;
+    CheckedPtr containingBlock = this->containingBlock();
+    CheckedPtr<const RenderBox> containingBlockChild = this;
     LayoutUnit rootMarginBorderPaddingHeight;
     bool isHorizontal = isHorizontalWritingMode();
     while (containingBlock && !is<RenderView>(*containingBlock) && skipContainingBlockForPercentHeightCalculation(*containingBlock, isHorizontal != containingBlock->isHorizontalWritingMode())) {
@@ -4049,7 +4049,7 @@ void RenderBox::constrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit& 
         SetLayoutNeededForbiddenScope layoutForbiddenScope(*this);
         std::optional<IntrinsicLogicalWidthComputationScope> intrinsicWidthComputationScope;
         if (!layoutContext().isComputingIntrinsicLogicalWidthFor(*this))
-            intrinsicWidthComputationScope.emplace(layoutContext(), *this);
+            intrinsicWidthComputationScope.emplace(protect(layoutContext()), *this);
         if (isMaxContent)
             return computeSizingKeywordLogicalWidthUsing(CSS::Keyword::MaxContent { }, contentBoxLogicalWidth(), { });
         return computeSizingKeywordLogicalWidthUsing(CSS::Keyword::MinContent { }, contentBoxLogicalWidth(), { });
@@ -4360,7 +4360,7 @@ void RenderBox::computeOutOfFlowPositionedLogicalWidth(LogicalExtentComputedValu
             ASSERT(canHaveBoxInfoInFragment(inlineConstraints.container()));
             LayoutUnit logicalLeftPos = computedValues.position;
             LayoutUnit cbPageOffset = container->offsetFromLogicalTopOfFirstPage();
-            RenderFragmentContainer* cbFragment = container->fragmentAtBlockOffset(cbPageOffset);
+            CheckedPtr cbFragment = container->fragmentAtBlockOffset(cbPageOffset);
             if (cbFragment) {
                 RenderBoxFragmentInfo* boxInfo = container->renderBoxFragmentInfo(cbFragment);
                 if (boxInfo) {
@@ -4388,7 +4388,7 @@ template<typename SizeType> LayoutUnit RenderBox::computeOutOfFlowPositionedLogi
         auto availableSpace = inlineConstraints.containingSize();
         availableSpace -= inlineConstraints.insetBeforeValue();
         availableSpace -= inlineConstraints.insetAfterValue();
-        auto intrinsicWidthComputationScope = IntrinsicLogicalWidthComputationScope { view().frameView().layoutContext(), *this };
+        auto intrinsicWidthComputationScope = IntrinsicLogicalWidthComputationScope { protect(view().frameView().layoutContext()), *this };
         return std::max(0_lu, computeSizingKeywordLogicalWidthUsing(keyword, availableSpace, inlineConstraints.bordersPlusPadding()) - inlineConstraints.bordersPlusPadding());
     };
 
@@ -4410,7 +4410,7 @@ template<typename SizeType> LayoutUnit RenderBox::computeOutOfFlowPositionedLogi
                 return intrinsic(keyword);
             // "The <length-percentage> argument is resolved exactly as for <length-percentage> values standing alone",
             // so against the containing block rather than the space the insets leave.
-            auto intrinsicWidthComputationScope = IntrinsicLogicalWidthComputationScope { view().frameView().layoutContext(), *this };
+            auto intrinsicWidthComputationScope = IntrinsicLogicalWidthComputationScope { protect(view().frameView().layoutContext()), *this };
             return std::max(0_lu, computeFitContentFunctionLogicalWidthUsing(logicalWidth.fitContentArgument(), inlineConstraints.containingSize(), inlineConstraints.bordersPlusPadding()) - inlineConstraints.bordersPlusPadding());
         },
         [&](const CSS::Keyword::Stretch&) -> LayoutUnit {
@@ -4438,14 +4438,14 @@ template<typename SizeType> LayoutUnit RenderBox::computeOutOfFlowPositionedLogi
         [&](const CSS::Keyword::Auto&) -> LayoutUnit {
             if constexpr (std::same_as<SizeType, Style::MinimumSize>) {
                 if (shouldComputeLogicalWidthFromAspectRatio()) {
-                    auto intrinsicWidthComputationScope = IntrinsicLogicalWidthComputationScope { view().frameView().layoutContext(), *this };
+                    auto intrinsicWidthComputationScope = IntrinsicLogicalWidthComputationScope { protect(view().frameView().layoutContext()), *this };
                     auto [minLogicalWidth, maxLogicalWidth] = computeIntrinsicLogicalWidths();
                     return minLogicalWidth;
                 }
                 return 0_lu;
             } else {
                 if (shouldComputeLogicalWidthFromAspectRatio()) {
-                    auto logicalWidth = constrainLogicalWidthByMinMax(computeLogicalWidthFromAspectRatio(), inlineConstraints.containingSize(), *containingBlock(), AllowIntrinsic::No);
+                    auto logicalWidth = constrainLogicalWidthByMinMax(computeLogicalWidthFromAspectRatio(), inlineConstraints.containingSize(), *protect(containingBlock()), AllowIntrinsic::No);
                     return style().boxSizingForAspectRatio() == BoxSizing::BorderBox ? logicalWidth : logicalWidth - inlineConstraints.bordersPlusPadding();
                 }
                 return fallback();
@@ -4516,7 +4516,7 @@ void RenderBox::computeOutOfFlowPositionedLogicalHeight(LogicalExtentComputedVal
             ASSERT(canHaveBoxInfoInFragment(blockConstraints.container()));
             LayoutUnit logicalTopPos = computedValues.position;
             LayoutUnit cbPageOffset = container->offsetFromLogicalTopOfFirstPage() - logicalLeft();
-            RenderFragmentContainer* cbFragment = container->fragmentAtBlockOffset(cbPageOffset);
+            CheckedPtr cbFragment = container->fragmentAtBlockOffset(cbPageOffset);
             if (cbFragment) {
                 RenderBoxFragmentInfo* boxInfo = container->renderBoxFragmentInfo(cbFragment);
                 if (boxInfo) {
@@ -5474,12 +5474,12 @@ std::pair<LayoutUnit, LayoutUnit> RenderBox::computeMinMaxLogicalHeightFromAspec
         return { transferredMinSize, transferredMaxSize };
 
     if (style().logicalMinWidth().isSpecified() || style().logicalMinWidth().isStretch()) {
-        if (LayoutUnit inlineMinSize = computeLogicalWidthUsing(style().logicalMinWidth(), containingBlockLogicalWidthForContent(), *containingBlock()); inlineMinSize > LayoutUnit())
+        if (LayoutUnit inlineMinSize = computeLogicalWidthUsing(style().logicalMinWidth(), containingBlockLogicalWidthForContent(), *protect(containingBlock())); inlineMinSize > LayoutUnit())
             transferredMinSize = blockSizeFromAspectRatio(borderAndPaddingLogicalWidth(), borderAndPaddingLogicalHeight(), *aspectRatio, style().boxSizingForAspectRatio(), inlineMinSize, style().aspectRatio(), isRenderReplaced());
     }
 
     if (style().logicalMaxWidth().isSpecified() || style().logicalMaxWidth().isStretch()) {
-        if (LayoutUnit inlineMaxSize = computeLogicalWidthUsing(style().logicalMaxWidth(), containingBlockLogicalWidthForContent(), *containingBlock()); inlineMaxSize != LayoutUnit::max())
+        if (LayoutUnit inlineMaxSize = computeLogicalWidthUsing(style().logicalMaxWidth(), containingBlockLogicalWidthForContent(), *protect(containingBlock())); inlineMaxSize != LayoutUnit::max())
             transferredMaxSize = blockSizeFromAspectRatio(borderAndPaddingLogicalWidth(), borderAndPaddingLogicalHeight(), *aspectRatio, style().boxSizingForAspectRatio(), inlineMaxSize, style().aspectRatio(), isRenderReplaced());
     }
     // Spec says the transferred max size should be floored by the transferred min size 
@@ -5654,19 +5654,19 @@ void RenderBox::removeShapeOutsideInfo()
     setRenderBoxHasShapeOutsideInfo(false);
     shapeOutsideInfoMap().remove(*this);
     if (layoutBox().shape())
-        layoutBox().setShape({ });
+        protect(layoutBox())->setShape({ });
 }
 
 bool RenderBox::hasAutoHeightOrContainingBlockWithAutoHeight(UpdatePercentageHeightDescendants updatePercentageDescendants) const
 {
     auto& logicalHeight = style().logicalHeight();
-    auto* containingBlock = containingBlockForAutoHeightDetection(logicalHeight);
+    CheckedPtr containingBlock = containingBlockForAutoHeightDetection(logicalHeight);
 
     if (updatePercentageDescendants == UpdatePercentageHeightDescendants::Yes && logicalHeight.isPercentOrCalculated() && containingBlock) {
         containingBlock->addPercentHeightDescendant(const_cast<RenderBox&>(*this));
     }
 
-    if (isFlexItem() && downcast<RenderFlexibleBox>(*parent()).canUseFlexItemForPercentageResolution(*this))
+    if (isFlexItem() && downcast<RenderFlexibleBox>(protect(*parent()))->canUseFlexItemForPercentageResolution(*this))
         return false;
 
     if (isGridItem()) {

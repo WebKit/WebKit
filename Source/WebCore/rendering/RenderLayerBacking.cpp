@@ -4510,7 +4510,7 @@ LayoutRect RenderLayerBacking::contentsBox() const
 
     LayoutRect contentsRect;
 #if ENABLE(VIDEO)
-    if (auto* renderVideo = dynamicDowncast<RenderVideo>(*renderBox))
+    if (CheckedPtr renderVideo = dynamicDowncast<RenderVideo>(*renderBox))
         contentsRect = renderVideo->videoBox();
     else
 #endif
@@ -5781,7 +5781,7 @@ bool RenderLayerBacking::setCompositedBounds(const LayoutRect& bounds)
 
 LayoutRect RenderLayerBacking::compositedBoundsIncludingMargin() const
 {
-    auto* tiledBacking = this->tiledBacking();
+    CheckedPtr tiledBacking = this->tiledBacking();
     if (!tiledBacking || !tiledBacking->hasMargins())
         return compositedBounds();
 
@@ -5858,11 +5858,12 @@ AnimatedProperty RenderLayerBacking::cssToGraphicsLayerProperty(CSSPropertyID cs
 
 CompositingLayerType RenderLayerBacking::compositingLayerType() const
 {
-    if (m_graphicsLayer->usesContentsLayer())
+    RefPtr graphicsLayer = m_graphicsLayer;
+    if (graphicsLayer->usesContentsLayer())
         return MediaCompositingLayer;
 
-    if (m_graphicsLayer->drawsContent())
-        return m_graphicsLayer->tiledBacking() ? TiledCompositingLayer : NormalCompositingLayer;
+    if (graphicsLayer->drawsContent())
+        return graphicsLayer->tiledBacking() ? TiledCompositingLayer : NormalCompositingLayer;
     
     return ContainerCompositingLayer;
 }

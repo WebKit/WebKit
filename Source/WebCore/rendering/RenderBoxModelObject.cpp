@@ -160,9 +160,9 @@ void RenderBoxModelObject::styleWillChange(Style::Difference diff, const Style::
         removeOutOfFlowBoxesIfNeededOnStyleChange(*oldStyle, newStyle);
 
     if (Style::AnchorPositionEvaluator::isAnchor(newStyle))
-        view().registerAnchor(*this);
+        protect(view())->registerAnchor(*this);
     else if (oldStyle && Style::AnchorPositionEvaluator::isAnchor(*oldStyle))
-        view().unregisterAnchor(*this);
+        protect(view())->unregisterAnchor(*this);
 
     RenderLayerModelObject::styleWillChange(diff, newStyle);
 }

@@ -141,9 +141,9 @@ void RenderReplaced::styleDidChange(Style::Difference diff, const Style::Compute
     // object-view-box affects the element's natural size, so layout is needed when
     // dimensions are auto. With explicit sizing, a repaint suffices (see StyleDifference.cpp).
     if (oldStyle && style().objectViewBox() != oldStyle->objectViewBox()) {
-        auto& s = style();
-        if (s.logicalWidth().isAuto() || s.logicalHeight().isAuto()
-            || s.logicalMinWidth().isAuto() || s.logicalMinHeight().isAuto())
+        CheckedRef s = style();
+        if (s->logicalWidth().isAuto() || s->logicalHeight().isAuto()
+            || s->logicalMinWidth().isAuto() || s->logicalMinHeight().isAuto())
             setNeedsLayout();
     }
 }

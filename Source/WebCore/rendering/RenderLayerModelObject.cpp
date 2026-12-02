@@ -194,7 +194,7 @@ void RenderLayerModelObject::styleWillChange(Style::Difference diff, const Style
 
     auto* oldStyle = hasInitializedStyle() ? &style() : nullptr;
     if (diff == Style::DifferenceResult::RepaintLayer && parent() && oldStyle && oldStyle->clip() != newStyle.clip())
-        layer()->clearClipRectsIncludingDescendants();
+        protect(layer())->clearClipRectsIncludingDescendants();
     RenderElement::styleWillChange(diff, newStyle);
 }
 
@@ -258,9 +258,9 @@ void RenderLayerModelObject::styleDidChange(Style::Difference diff, const Style:
     bool oldStyleIsViewportConstrained = oldStyle && oldStyle->hasViewportConstrainedPosition();
     if (newStyleIsViewportConstrained != oldStyleIsViewportConstrained) {
         if (newStyleIsViewportConstrained && layer())
-            view().frameView().addViewportConstrainedObject(*this);
+            protect(view().frameView())->addViewportConstrainedObject(*this);
         else
-            view().frameView().removeViewportConstrainedObject(*this);
+            protect(view().frameView())->removeViewportConstrainedObject(*this);
     }
 
     if (oldStyle && !oldStyle->scrollPaddingEqual(style())) {
@@ -272,7 +272,7 @@ void RenderLayerModelObject::styleDidChange(Style::Difference diff, const Style:
     }
 
     if (oldStyle && !oldStyle->scrollSnapDataEquivalent(style())) {
-        if (auto* scrollSnapBox = enclosingScrollableContainer())
+        if (CheckedPtr scrollSnapBox = enclosingScrollableContainer())
             scrollSnapBox->setNeedsLayout();
     }
 
@@ -355,8 +355,8 @@ void RenderLayerModelObject::updateTransform()
 void RenderLayerModelObject::updateLayerTransform()
 {
     if (auto* box = dynamicDowncast<RenderBox>(this); box && !box->isOutOfFlowPositioned() && MotionPath::needsUpdateAfterContainingBlockLayout(style().offsetPath())) {
-        if (auto* containingBlock = this->containingBlock()) {
-            view().frameView().layoutContext().setBoxNeedsTransformUpdateAfterContainerLayout(*box, *containingBlock);
+        if (CheckedPtr containingBlock = this->containingBlock()) {
+            protect(view().frameView().layoutContext())->setBoxNeedsTransformUpdateAfterContainerLayout(*box, *containingBlock);
             return;
         }
     }

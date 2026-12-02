@@ -1725,7 +1725,7 @@ void RenderObject::getTransformFromContainer(const LayoutSize& offsetInContainer
 
     // Perspective on the container affects us, so we have to factor it in here.
     ASSERT(perspectiveObject->hasLayer());
-    FloatPoint perspectiveOrigin = downcast<RenderLayerModelObject>(*perspectiveObject).layer()->perspectiveOrigin();
+    FloatPoint perspectiveOrigin = protect(downcast<RenderLayerModelObject>(*perspectiveObject).layer())->perspectiveOrigin();
 
     TransformationMatrix perspectiveMatrix;
     perspectiveMatrix.applyPerspective(Style::evaluate<float>(style->perspective(), style->usedZoomForLength()));
@@ -2524,14 +2524,14 @@ Vector<FloatRect> RenderObject::clientTextRects(const SimpleRange& range)
 ScrollAnchoringController* RenderObject::searchParentChainForScrollAnchoringController(const RenderObject& renderer)
 {
     if (renderer.hasLayer()) {
-        if (auto* scrollableArea = downcast<RenderLayerModelObject>(renderer).layer()->scrollableArea()) {
+        if (CheckedPtr scrollableArea = downcast<RenderLayerModelObject>(renderer).layer()->scrollableArea()) {
             auto* controller = scrollableArea->scrollAnchoringController();
             if (controller && controller->hasAnchorElement())
                 return controller;
         }
     }
     for (CheckedPtr enclosingLayer = renderer.enclosingLayer(); enclosingLayer; enclosingLayer = enclosingLayer->parent()) {
-        if (RenderLayerScrollableArea* scrollableArea = enclosingLayer->scrollableArea()) {
+        if (CheckedPtr scrollableArea = enclosingLayer->scrollableArea()) {
             auto* controller = scrollableArea->scrollAnchoringController();
             if (controller && controller->hasAnchorElement())
                 return controller;

@@ -604,7 +604,7 @@ void RenderListItem::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit p
         return RenderBlockFlow::layoutBlock(relayoutChildren, pageLogicalHeight);
     }
 
-    auto markerScope = ListItemOutsideMarkerScope { view().frameView().layoutContext(), *this };
+    auto markerScope = ListItemOutsideMarkerScope { protect(view().frameView().layoutContext()), *this };
     RenderBlockFlow::layoutBlock(relayoutChildren, pageLogicalHeight);
     placeOutsideMarker(*outsideMarker);
     addOverflowFromContainedBox(*outsideMarker);

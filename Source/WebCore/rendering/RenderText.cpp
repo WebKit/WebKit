@@ -1161,14 +1161,14 @@ NODELETE static inline bool isInlineFlowOrEmptyText(const RenderObject& renderer
 
 char32_t RenderText::previousCharacter() const
 {
-    const RenderObject* previousText = this;
+    CheckedPtr<const RenderObject> previousText = this;
     while ((previousText = previousText->previousInPreOrder())) {
         if (!previousText->isInFlow())
             continue;
         if (!isInlineFlowOrEmptyText(*previousText))
             break;
     }
-    auto* renderText = dynamicDowncast<RenderText>(previousText);
+    CheckedPtr renderText = dynamicDowncast<RenderText>(previousText);
     if (!renderText)
         return ' ';
     auto& previousString = renderText->text();
@@ -1322,13 +1322,13 @@ void RenderText::setRenderedText(const String& newText)
     if (m_useBackslashAsYenSymbol)
         m_text = makeStringByReplacingAll(m_text, '\\', yenSign);
     
-    const auto& style = this->style();
-    if (!style.textTransform().isNone())
+    CheckedRef style = this->style();
+    if (!style->textTransform().isNone())
         m_text = applyTextTransform(style, m_text, previousCharacter());
 
     // At rendering time, if certain fonts are used, these characters get swapped out with higher-quality PUA characters.
     // See RenderBlock::updateSecurityDiscCharacters().
-    switch (style.textSecurity()) {
+    switch (style->textSecurity()) {
     case TextSecurity::None:
         break;
 #if !PLATFORM(IOS_FAMILY)
@@ -1434,7 +1434,7 @@ void RenderText::setTextInternal(const String& text, bool force)
 
     updateRenderedText(text);
 
-    if (AXObjectCache* cache = document().existingAXObjectCache())
+    if (CheckedPtr cache = document().existingAXObjectCache())
         cache->deferTextChangedIfNeeded(protect(textNode()));
 }
 
@@ -1456,7 +1456,7 @@ void RenderText::updateRenderedText()
     invalidateLineLayoutIfNeeded();
 
     // Accessibility exposes the rendered text (e.g. the bullets of a password field), so it needs to hear about style driven changes too.
-    if (AXObjectCache* cache = document().existingAXObjectCache())
+    if (CheckedPtr cache = document().existingAXObjectCache())
         cache->deferTextChangedIfNeeded(protect(textNode()));
 }
 

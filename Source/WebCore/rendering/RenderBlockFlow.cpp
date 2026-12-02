@@ -788,7 +788,7 @@ static bool formattingContextRootIntrinsicLogicalWidthsDependOnOwnHeight(const R
 void RenderBlockFlow::dirtyForLayoutFromPercentageHeightDescendant(RenderBox& descendant)
 {
     // Let's not dirty the height percentage descendant when it has an absolutely positioned containing block ancestor. We should be able to dirty such boxes through the regular invalidation logic.
-    for (auto* ancestor = descendant.containingBlock(); ancestor && ancestor != this; ancestor = ancestor->containingBlock()) {
+    for (CheckedPtr ancestor = descendant.containingBlock(); ancestor && ancestor != this; ancestor = ancestor->containingBlock()) {
         if (ancestor->isOutOfFlowPositioned())
             return;
     }
@@ -824,7 +824,7 @@ void RenderBlockFlow::dirtyForLayoutFromPercentageHeightDescendants()
     if (!descendants)
         return;
 
-    for (auto& descendant : *descendants)
+    for (CheckedRef descendant : *descendants)
         dirtyForLayoutFromPercentageHeightDescendant(descendant);
 }
 
@@ -865,7 +865,7 @@ void RenderBlockFlow::dirtyForLayoutFromPercentageHeightDescendantsIfBasisChange
         return false;
     };
 
-    for (auto& descendant : *descendants) {
+    for (CheckedRef descendant : *descendants) {
         if (percentageBasisIsUnchanged && resolvesOnlyAgainstPercentageBasis(descendant))
             continue;
         dirtyForLayoutFromPercentageHeightDescendant(descendant);
@@ -2742,13 +2742,13 @@ void RenderBlockFlow::styleDidChange(Style::Difference diff, const Style::Comput
     bool canPropagateFloatIntoSibling = !isFloatingOrOutOfFlowPositioned() && !avoidsFloats();
     if (diff == Style::DifferenceResult::Layout && s_canPropagateFloatIntoSibling && !canPropagateFloatIntoSibling && hasOverhangingFloats()) {
         RenderBlockFlow* parentBlock = this;
-        for (auto& ancestor : ancestorsOfType<RenderBlockFlow>(*this)) {
-            if (ancestor.isRenderView())
+        for (CheckedRef ancestor : ancestorsOfType<RenderBlockFlow>(*this)) {
+            if (ancestor->isRenderView())
                 break;
-            if (ancestor.hasOverhangingFloats()) {
+            if (ancestor->hasOverhangingFloats()) {
                 for (auto& floatItem : m_placedFloats->list()) {
-                    if (ancestor.hasOverhangingFloat(downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()))) {
-                        parentBlock = &ancestor;
+                    if (ancestor->hasOverhangingFloat(downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()))) {
+                        parentBlock = ancestor.ptr();
                         break;
                     }
                 }
@@ -2761,7 +2761,7 @@ void RenderBlockFlow::styleDidChange(Style::Difference diff, const Style::Comput
 
     if (diff == Style::DifferenceResult::Layout && selfNeedsLayout() && childrenInline()) {
         for (auto walker = InlineWalker(*this); !walker.atEnd(); walker.advance())
-            walker.current()->invalidateContentLogicalWidths();
+            protect(walker.current())->invalidateContentLogicalWidths();
     }
 
     if (multiColumnFlow())
@@ -3071,7 +3071,7 @@ auto RenderBlockFlow::computeLogicalLocationForFloat(RenderBox& childBox, Layout
         boxGeometry.setVerticalMargin({ marginBefore, marginAfterForChild(childBox) });
 
         auto floatingContext = Layout::FloatingContext { layoutBox(), placedFloats(), { }, borderBoxInlineSize };
-        auto borderBoxTopLeft = floatingContext.positionForFloat(childBox.layoutBox(), boxGeometry, containingBlock);
+        auto borderBoxTopLeft = floatingContext.positionForFloat(protect(childBox.layoutBox()), boxGeometry, containingBlock);
 
         logicalTopOffset = borderBoxTopLeft.y() - marginBefore;
         auto borderBoxLogicalLeft = isLeftToRight ? borderBoxTopLeft.x() : borderBoxInlineSize - (borderBoxTopLeft.x() + borderBoxLogicalWidth);
@@ -3200,7 +3200,7 @@ void RenderBlockFlow::positionNewFloat(RenderBox& childBox, LayoutUnit marginBox
         // See if we have a pagination strut that is making us move down further.
         // Note that an unsplittable child can't also have a pagination strut, so this
         // is exclusive with the case above.
-        auto* childBlock = dynamicDowncast<RenderBlock>(childBox);
+        CheckedPtr childBlock = dynamicDowncast<RenderBlock>(childBox);
         if (childBlock && childBlock->paginationStrut()) {
             newLogicalTop += childBlock->paginationStrut();
             childBlock->setPaginationStrut(0);
@@ -3225,9 +3225,9 @@ void RenderBlockFlow::positionNewFloat(RenderBox& childBox, LayoutUnit marginBox
     // The placed float takes its shape from the float's layout box.
     if (ShapeOutsideInfo* shapeOutside = childBox.shapeOutsideInfo()) {
         shapeOutside->invalidateForSizeChangeIfNeeded();
-        childBox.layoutBox().setShape(&shapeOutside->computedShape());
+        protect(childBox.layoutBox())->setShape(&shapeOutside->computedShape());
     } else if (childBox.layoutBox().shape())
-        childBox.layoutBox().setShape({ });
+        protect(childBox.layoutBox())->setShape({ });
 
     auto isLeftToRight = writingMode().isLogicalLeftInlineStart();
     auto borderBoxLogicalWidth = logicalWidthForChild(childBox);
@@ -3277,7 +3277,7 @@ std::pair<std::optional<LayoutUnit>, std::optional<LayoutUnit>> RenderBlockFlow:
 {
     auto candidateTop = Layout::AxisPosition<Layout::FormattingContextRoot> { logicalTop };
     auto candidateBottom = candidateTop + logicalHeight;
-    auto floatingContext = Layout::FloatingContext { layoutBox(), *m_placedFloats, { }, logicalWidth() };
+    auto floatingContext = Layout::FloatingContext { protect(layoutBox()), *m_placedFloats, { }, logicalWidth() };
     auto constraints = floatingContext.constraints(candidateTop, candidateBottom, Layout::FloatingContext::MayBeAboveLastFloat::Yes);
 
     // FloatingContext positions are relative to the inline start edge.
@@ -3446,7 +3446,7 @@ void RenderBlockFlow::markAllDescendantsWithFloatsForLayout(RenderBox* floatToRe
 
     // Iterate over our block children and mark them as needed.
     for (auto walker = InlineWalker(*this); !walker.atEnd(); walker.advance()) {
-        auto* block = dynamicDowncast<RenderBlock>(walker.current());
+        CheckedPtr block = dynamicDowncast<RenderBlock>(walker.current());
         if (!block)
             continue;
 
@@ -3469,8 +3469,8 @@ void RenderBlockFlow::markSiblingsWithFloatsForLayout(RenderBox* floatToRemove)
 {
     ASSERT(!floatToRemove || floatToRemove->isFloating());
 
-    auto markSiblingsWithIntrusiveFloatForLayoutIfApplicable = [&](auto& floatBoxToRemove) {
-        for (auto* nextSibling = this->nextSibling(); nextSibling; nextSibling = nextSibling->nextSibling()) {
+    auto markSiblingsWithIntrusiveFloatForLayoutIfApplicable = [&](RenderBox& floatBoxToRemove) {
+        for (CheckedPtr nextSibling = this->nextSibling(); nextSibling; nextSibling = nextSibling->nextSibling()) {
             CheckedPtr nextSiblingBlockFlow = dynamicDowncast<RenderBlockFlow>(*nextSibling);
             if (!nextSiblingBlockFlow)
                 continue;

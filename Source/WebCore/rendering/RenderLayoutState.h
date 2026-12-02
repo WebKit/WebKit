@@ -182,18 +182,18 @@ public:
     ~SubtreeLayoutStateMaintainer();
 
 private:
-    LocalFrameViewLayoutContext* m_context { nullptr };
+    const CheckedPtr<LocalFrameViewLayoutContext> m_context;
     bool m_didDisablePaintOffsetCache { false };
 };
 
 class LayoutStateDisabler {
     WTF_MAKE_NONCOPYABLE(LayoutStateDisabler);
 public:
-    NODELETE LayoutStateDisabler(LocalFrameViewLayoutContext&);
+    LayoutStateDisabler(CheckedRef<LocalFrameViewLayoutContext>&&);
     NODELETE ~LayoutStateDisabler();
 
 private:
-    LocalFrameViewLayoutContext& m_context;
+    const CheckedRef<LocalFrameViewLayoutContext> m_context;
 };
 
 class FlexPercentResolveDisabler {

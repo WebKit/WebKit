@@ -366,11 +366,11 @@ public:
     WEBCORE_EXPORT String layerTreeAsText(OptionSet<LayerTreeAsTextOptions> = { }, uint32_t baseIndent = 0);
     WEBCORE_EXPORT std::optional<String> platformLayerTreeAsText(Element&, OptionSet<PlatformLayerTreeAsTextFlags>);
 
-    float deviceScaleFactor() const override;
+    NODELETE float deviceScaleFactor() const override;
     float contentsScaleMultiplierForNewTiles(const GraphicsLayer*) const override;
-    float pageScaleFactor() const override;
+    NODELETE float pageScaleFactor() const override;
     float zoomedOutPageScaleFactor() const override;
-    bool delegatesScaling() const override;
+    NODELETE bool delegatesScaling() const override;
     FloatSize enclosingFrameViewVisibleSize() const override;
     void didChangePlatformLayerForLayer(const GraphicsLayer*) override { }
 

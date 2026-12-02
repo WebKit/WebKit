@@ -117,8 +117,8 @@ private:
     void computeStaticPosition();
     LayoutUnit computedBlockStaticDistance() const;
 
-    CheckedRef<const RenderBox> m_renderer;
-    CheckedPtr<const RenderBoxModelObject> m_container;
+    const CheckedRef<const RenderBox> m_renderer;
+    const CheckedPtr<const RenderBoxModelObject> m_container;
     const WritingMode m_containingWritingMode;
     const WritingMode m_parentWritingMode;
     const WritingMode m_writingMode;

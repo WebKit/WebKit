@@ -270,7 +270,8 @@ void RenderBlock::styleDidChange(Style::Difference diff, const Style::ComputedSt
     // end up being the same. We keep track of this change so in layoutBlock, we can know to set relayoutChildren=true.
     if (oldStyle && diff == Style::DifferenceResult::Layout && needsLayout()) {
         // Out-of-flow boxes anchored to the padding box.
-        if (contentBoxLogicalWidthChanged(*oldStyle, style()) || (outOfFlowBoxes() && paddingBoxLogicalHeightChanged(*oldStyle, style())))
+        CheckedRef newStyle = style();
+        if (contentBoxLogicalWidthChanged(*oldStyle, newStyle) || (outOfFlowBoxes() && paddingBoxLogicalHeightChanged(*oldStyle, newStyle)))
             setShouldForceRelayoutChildren(true);
     }
 }
@@ -385,7 +386,7 @@ bool RenderBlock::isSelfCollapsingBlock() const
 
 void RenderBlock::beginUpdateScrollInfoAfterLayoutTransaction()
 {
-    ++view().frameView().layoutContext().updateScrollInfoAfterLayoutTransaction().nestedCount;
+    ++protect(view().frameView().layoutContext())->updateScrollInfoAfterLayoutTransaction().nestedCount;
 }
 
 void RenderBlock::endAndCommitUpdateScrollInfoAfterLayoutTransaction()
@@ -402,7 +403,7 @@ void RenderBlock::endAndCommitUpdateScrollInfoAfterLayoutTransaction()
     auto blocksToUpdate = copyToVector(transaction->blocks);
     transaction->blocks.clear();
 
-    for (auto block : blocksToUpdate) {
+    for (CheckedPtr block : blocksToUpdate) {
         if (block->hasControlClip() && block->hasRenderOverflow())
             block->clearLayoutOverflow();
         if (block->hasNonVisibleOverflow())
@@ -442,8 +443,10 @@ std::optional<ScrollbarUpdateScope> RenderBlock::updateScrollInfoAfterLayout()
         }
     }
 
-    if (hasNonVisibleOverflow && layer())
-        return layer()->updateScrollInfoAfterLayout();
+    if (hasNonVisibleOverflow) {
+        if (CheckedPtr layer = this->layer())
+            return layer->updateScrollInfoAfterLayout();
+    }
 
     return { };
 }
@@ -477,14 +480,14 @@ static EnumSet<LogicalBoxAxis> sizesAffectedByScrollbarsForSubtreeRoot(const Ren
 
     EnumSet<LogicalBoxAxis> sizesAffected;
 
-    auto& style = renderBlock.style();
-    auto& computedLogicalWidth = style.logicalWidth();
+    CheckedRef style = renderBlock.style();
+    auto& computedLogicalWidth = style->logicalWidth();
     if (!computedLogicalWidth.isFixed() && (computedLogicalWidth.isIntrinsic() || computedLogicalWidth.isMinIntrinsic() || renderBlock.sizesLogicalWidthToFitContent()))
         sizesAffected.add(LogicalBoxAxis::Inline);
 
-    auto& computedLogicalHeight = style.logicalHeight();
+    auto& computedLogicalHeight = style->logicalHeight();
 
-    if (style.display().isFlexibleBox() && renderBlock.isBlockLevelBox() && (computedLogicalHeight.isAuto() || computedLogicalHeight.isIntrinsic()))
+    if (style->display().isFlexibleBox() && renderBlock.isBlockLevelBox() && (computedLogicalHeight.isAuto() || computedLogicalHeight.isIntrinsic()))
         sizesAffected.add(LogicalBoxAxis::Block);
 
     if (renderBlock.isRenderGrid() && (computedLogicalHeight.isAuto() || computedLogicalHeight.isIntrinsic()))
@@ -512,13 +515,14 @@ static SingleThreadWeakHashMap<RenderBlock, QueryContainerSkippedByInterleavedLa
 
 void RenderBlock::restoreLayoutBitsAfterInterleavedLayout()
 {
-    for (auto [container, state] : queryContainersSkippedByInterleavedLayout()) {
+    for (auto [renderBlock, state] : queryContainersSkippedByInterleavedLayout()) {
         auto needsLayoutState = std::exchange(state.needsLayoutStateToRestore, std::nullopt);
         if (!needsLayoutState)
             continue;
-        container.restoreNeedsLayoutState(*needsLayoutState);
+        CheckedRef container = renderBlock;
+        container->restoreNeedsLayoutState(*needsLayoutState);
         // The ancestors were laid out during the interleaved layout.
-        container.scheduleLayout(container.markContainingBlocksForLayout());
+        container->scheduleLayout(protect(container->markContainingBlocksForLayout()));
     }
 }
 
@@ -821,7 +825,7 @@ static void markFixedPositionBoxForLayoutIfNeeded(RenderBox& positionedChild, co
     if (!hasStaticBlockPosition && !hasStaticInlinePosition)
         return;
 
-    auto* parent = positionedChild.parent();
+    CheckedPtr parent = positionedChild.parent();
     while (parent && !is<RenderView>(*parent) && parent->style().position() != PositionType::Absolute)
         parent = parent->parent();
     if (!parent || parent->style().position() != PositionType::Absolute)
@@ -1533,7 +1537,7 @@ LayoutUnit RenderBlock::adjustLogicalLeftOffsetForLine(LayoutUnit offsetFromFloa
     if (!layoutState)
         return left;
 
-    RenderBlock* lineGrid = layoutState->lineGrid();
+    CheckedPtr lineGrid = layoutState->lineGrid();
     if (!lineGrid || lineGrid->writingMode().computedWritingMode() != writingMode().computedWritingMode())
         return left;
 
@@ -1570,7 +1574,7 @@ LayoutUnit RenderBlock::adjustLogicalRightOffsetForLine(LayoutUnit offsetFromFlo
     if (!layoutState)
         return right;
 
-    RenderBlock* lineGrid = layoutState->lineGrid();
+    CheckedPtr lineGrid = layoutState->lineGrid();
     if (!lineGrid || lineGrid->writingMode().computedWritingMode() != writingMode().computedWritingMode())
         return right;
 

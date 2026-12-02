@@ -2517,7 +2517,7 @@ bool RenderLayerCompositor::updateBacking(RenderLayer& layer, RequiresCompositin
 #endif
                 updateRootContentLayerClipping();
 
-                if (auto* tiledBacking = layer.backing()->tiledBacking())
+                if (CheckedPtr tiledBacking = layer.backing()->tiledBacking())
                     tiledBacking->setObscuredContentInsets(frameView->obscuredContentInsets());
             }
 
@@ -2559,7 +2559,7 @@ bool RenderLayerCompositor::updateBacking(RenderLayer& layer, RequiresCompositin
 
     if (layerChanged) {
         if (RefPtr renderWidget = dynamicDowncast<RenderWidget>(layer.renderer())) {
-            auto* innerCompositor = frameContentsCompositor(*renderWidget);
+            CheckedPtr innerCompositor = frameContentsCompositor(*renderWidget);
             if (innerCompositor && innerCompositor->usesCompositing())
                 innerCompositor->updateRootLayerAttachment();
         }
@@ -2703,10 +2703,10 @@ void RenderLayerCompositor::computeExtent(const LayerOverlapMap& overlapMap, con
         // Use rectangle that represents union of all possible sticky element positions,
         // because it could be moved around without re-computing overlap.
         auto scrollInflated = m_renderView->frameView().fixedScrollableAreaBoundsInflatedForScrolling(extent.bounds);
-        auto& box = downcast<RenderBoxModelObject>(renderer);
+        CheckedRef box = downcast<RenderBoxModelObject>(renderer);
         StickyPositionViewportConstraints constraints;
-        auto constrainingRect = box.constrainingRectForStickyPosition();
-        box.computeStickyPositionConstraints(constraints, constrainingRect);
+        auto constrainingRect = box->constrainingRectForStickyPosition();
+        box->computeStickyPositionConstraints(constraints, constrainingRect);
         auto stickyBounds = LayoutRect(constraints.computeStickyExtent());
         // extent.bounds includes the current sticky offset, but the sticky extent is relative to the box without that offset,
         // so remove the offset when positioning the sticky extent.
@@ -4327,7 +4327,7 @@ bool RenderLayerCompositor::requiresCompositingForPosition(RenderLayerModelObjec
         return layer.isComposited();
     }
 
-    auto container = renderer.container();
+    CheckedPtr container = renderer.container();
     ASSERT(container);
 
     // Don't promote fixed position elements that are descendants of a non-view container, e.g. transformed elements.
