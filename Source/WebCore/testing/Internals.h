@@ -549,6 +549,7 @@ public:
     bool hasCorrectionIndicatorMarker(int from, int length);
 #if ENABLE(WRITING_TOOLS)
     bool hasWritingToolsTextSuggestionMarker(int from, int length);
+    bool writingToolsAvailable() const;
 #endif
     bool hasTransparentContentMarker(int from, int length);
     bool hasDictationStreamingOpacityMarker(int from, int length);

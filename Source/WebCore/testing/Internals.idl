@@ -802,6 +802,7 @@ enum LayerType {
     boolean hasCorrectionIndicatorMarker(long from, long length);
 #if defined(ENABLE_WRITING_TOOLS) && ENABLE_WRITING_TOOLS
     boolean hasWritingToolsTextSuggestionMarker(long from, long length);
+    boolean writingToolsAvailable();
 #endif
     boolean hasTransparentContentMarker(long from, long length);
     boolean hasDictationStreamingOpacityMarker(long from, long length);

@@ -3865,6 +3865,55 @@ TEST(SiteIsolation, ProofreadingDetailsPopoverInFrameNestedInScrolledCrossOrigin
     checkProofreadingDetailsPopoverInFrameNestedInCrossOriginIframe(100, 30);
 }
 
+TEST(SiteIsolation, WritingToolsAvailabilitySentToProcessCreatedAfterAvailabilityChange)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body><iframe src='https://webkit.org/textarea'></iframe></body>"_s } },
+        { "/textarea"_s, { "<body><textarea>Hello</textarea></body>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = configurationWithInternals(server);
+    setFeatureEnabled(configuration.get(), @"SiteIsolationSharedProcessEnabled", false);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView waitForNextPresentationUpdate];
+#if PLATFORM(IOS_FAMILY)
+    [webView focusInWindow];
+#endif
+
+    auto writingToolsAvailable = [&](WKFrameInfo *frame) {
+        return [[webView objectByEvaluatingJavaScript:@"internals.writingToolsAvailable()" inFrame:frame] boolValue];
+    };
+
+    RetainPtr focusedFrame = [webView firstChildFrame];
+    [webView objectByEvaluatingJavaScriptWithUserGesture:@"document.querySelector('textarea').focus()" inFrame:focusedFrame.get()];
+    ASSERT_TRUE(Util::waitFor([&] {
+        focusedFrame = [webView firstChildFrame];
+        return [focusedFrame _isFocused];
+    }));
+    ASSERT_TRUE(Util::waitFor([&] {
+        return writingToolsAvailable(focusedFrame.get());
+    }));
+
+    [webView objectByEvaluatingJavaScript:@"(() => {"
+        "const iframe = document.createElement('iframe');"
+        "iframe.src = 'https://apple.com/textarea';"
+        "document.body.appendChild(iframe);"
+        "})()"];
+
+    RetainPtr<WKFrameInfo> lateFrame;
+    ASSERT_TRUE(Util::waitFor([&] {
+        if ([webView mainFrame].childFrames.count < 2)
+            return false;
+        lateFrame = [webView secondChildFrame];
+        return [[lateFrame securityOrigin].host isEqualToString:@"apple.com"]
+            && [[webView stringByEvaluatingJavaScript:@"document.readyState" inFrame:lateFrame.get()] isEqualToString:@"complete"];
+    }));
+
+    EXPECT_TRUE(writingToolsAvailable(lateFrame.get()));
+}
+
 #endif // ENABLE(WRITING_TOOLS)
 
 TEST(SiteIsolation, HitTestResultAPI)

@@ -2527,6 +2527,7 @@ public:
     void dispatchDidUpdateEditorState();
 #if ENABLE(WRITING_TOOLS)
     void updateWritingToolsAvailability();
+    void sendWritingToolsAvailabilityToProcess(WebProcessProxy&, WebCore::PageIdentifier);
 #endif // ENABLE(WRITING_TOOLS)
 
     void requestStorageAccessConfirm(const WebCore::RegistrableDomain& subFrameDomain, const WebCore::RegistrableDomain& topFrameDomain, WebCore::FrameIdentifier, std::optional<WebCore::OrganizationStorageAccessPromptQuirk>&&, CompletionHandler<void(bool)>&&);

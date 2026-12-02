@@ -3438,6 +3438,15 @@ bool Internals::hasWritingToolsTextSuggestionMarker(int from, int length)
 {
     return hasMarkerFor(DocumentMarkerType::WritingToolsTextSuggestion, from, length);
 }
+
+bool Internals::writingToolsAvailable() const
+{
+    RefPtr document = contextDocument();
+    if (!document || !document->page())
+        return false;
+
+    return document->page()->chrome().client().writingToolsAvailable();
+}
 #endif
 
 bool Internals::hasTransparentContentMarker(int from, int length)

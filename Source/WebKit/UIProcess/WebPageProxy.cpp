@@ -16409,10 +16409,14 @@ void WebPageProxy::editorStateChanged(IPC::Connection& connection, EditorState&&
 
 void WebPageProxy::updateWritingToolsAvailability()
 {
-    bool writingToolsAvailable = writingToolsBehavior() != WritingTools::Behavior::None;
     forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::SetWritingToolsAvailable(writingToolsAvailable), pageID);
+        sendWritingToolsAvailabilityToProcess(process, pageID);
     });
+}
+
+void WebPageProxy::sendWritingToolsAvailabilityToProcess(WebProcessProxy& process, PageIdentifier pageID)
+{
+    process.send(Messages::WebPage::SetWritingToolsAvailable(writingToolsBehavior() != WritingTools::Behavior::None), pageID);
 }
 
 #endif // ENABLE(WRITING_TOOLS)
