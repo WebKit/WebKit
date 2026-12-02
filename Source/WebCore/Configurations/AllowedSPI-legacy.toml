@@ -426,7 +426,6 @@ symbols = [
     "AVURLAssetInheritURIQueryComponentFromReferencingURIKey",
     "AVURLAssetOutOfBandAlternateTracksKey",
     "AVURLAssetOutOfBandMIMETypeKey",
-    "AVURLAssetRequiresCustomURLLoadingKey",
     "AVURLAssetShouldEnableLegacyWebKitCompatibilityModeForContentKeyRequests",
     "AVURLAssetUseClientURLLoadingExclusively",
     "AVURLAssetUsesNoPersistentCacheKey",
