@@ -93,11 +93,11 @@ static RetainPtr<CFStringRef> computeHEVCVTProfileLevel(const Vector<std::pair<S
     }
 }
 
-bool GPUVideoEncoderVTBH265::isProfileLevelSupported(CFStringRef profileLevel, IntSize size)
+bool GPUVideoEncoderVTBH265::isProfileLevelSupported(CFStringRef profileLevel, IntSize size, CMVideoCodecType codecType)
 {
     CFStringRef encoderID = nullptr;
     CFDictionaryRef supportedProperties = nullptr;
-    if (PAL::VTCopySupportedPropertyDictionaryForEncoder(size.width(), size.height(), kCMVideoCodecType_HEVC, encoderSpecification(), &encoderID, &supportedProperties) != noErr)
+    if (PAL::VTCopySupportedPropertyDictionaryForEncoder(size.width(), size.height(), codecType, encoderSpecification(), &encoderID, &supportedProperties) != noErr)
         return false;
     RetainPtr adoptedEncoderID = adoptCF(encoderID);
     RetainPtr adoptedSupportedProperties = adoptCF(supportedProperties);
@@ -109,10 +109,24 @@ bool GPUVideoEncoderVTBH265::isProfileLevelSupported(CFStringRef profileLevel, I
     return supportedValues && CFArrayContainsValue(supportedValues, CFRangeMake(0, CFArrayGetCount(supportedValues)), profileLevel);
 }
 
+std::optional<OSType> GPUVideoEncoderVTBH265::pixelFormat(const Vector<std::pair<String, String>>& parameters, bool keepAlpha)
+{
+    auto subsampling = PlanarImageConverter::ChromaSubsampling::HorizontalAndVertical;
+    auto sampleFormat = PlanarImageConverter::eightBit;
+    if (auto hevcParameters = hevcParametersFromFormatParameters(parameters)) {
+        if (isHEVCMain42210Profile(*hevcParameters)) {
+            subsampling = PlanarImageConverter::ChromaSubsampling::Horizontal;
+            sampleFormat = PlanarImageConverter::tenBitMSB;
+        } else if (hevcParameters->generalProfileIDC == 2)
+            sampleFormat = PlanarImageConverter::tenBitMSB;
+    }
+    return GPUVideoEncoderVTB::pixelFormat(subsampling, sampleFormat, keepAlpha);
+}
+
 RefPtr<GPUVideoEncoderVTBH265> GPUVideoEncoderVTBH265::create(CreationInfo&& info, const Vector<std::pair<String, String>>& parameters, GPUVideoEncoderCallback&& callback, GPUVideoEncoderDescriptionCallback&& descriptionCallback, GPUVideoEncoderErrorCallback&& errorCallback)
 {
     RetainPtr profileLevel = computeHEVCVTProfileLevel(parameters);
-    if (profileLevel && !info.size.isEmpty() && !isProfileLevelSupported(profileLevel, info.size))
+    if (profileLevel && !info.size.isEmpty() && !isProfileLevelSupported(profileLevel, info.size, codecType(info.codecType, info.keepAlpha)))
         return nullptr;
     return adoptRef(*new GPUVideoEncoderVTBH265(WTF::move(info), WTF::move(profileLevel), WTF::move(callback), WTF::move(descriptionCallback), WTF::move(errorCallback)));
 }
@@ -131,10 +145,34 @@ void GPUVideoEncoderVTBH265::configureAdditionalProperties()
         setProperty(PAL::kVTCompressionPropertyKey_ProfileLevel, m_profileLevel);
 }
 
+bool GPUVideoEncoderVTBH265::updateLHVCParameterSets(CMFormatDescriptionRef description)
+{
+    if (m_lhvcFormatDescription && PAL::CMFormatDescriptionEqual(m_lhvcFormatDescription, description))
+        return true;
+
+    m_keyframeParameterSets.clear();
+    m_lhvcFormatDescription = description;
+    m_hvccWithLHVCParameterSets = hvccWithLHVCParameterSets(description);
+    if (!m_hvccWithLHVCParameterSets)
+        return true;
+
+    auto parameterSets = parseHVCCParameterSets(*m_hvccWithLHVCParameterSets);
+    if (!parameterSets) {
+        m_lhvcFormatDescription = nullptr;
+        return false;
+    }
+    m_keyframeParameterSets = parameterSets->paramSets.map([](auto& parameterSet) {
+        return parameterSet.data;
+    });
+    return true;
+}
+
 bool GPUVideoEncoderVTBH265::convertAndNotify(RetainPtr<CMSampleBufferRef>&& sampleBuffer, GPUVideoEncoderFrameInfo&& info, const PlatformVideoColorSpace& colorSpace)
 {
     if (useAnnexB()) {
-        auto annexBBuffer = convertHEVCCMSampleBufferToAnnexB(sampleBuffer, info.isKeyFrame);
+        if (info.isKeyFrame && !updateLHVCParameterSets(PAL::CMSampleBufferGetFormatDescription(sampleBuffer)))
+            return false;
+        auto annexBBuffer = convertHEVCCMSampleBufferToAnnexB(sampleBuffer, info.isKeyFrame, m_keyframeParameterSets);
         if (annexBBuffer.isEmpty())
             return false;
 
@@ -147,6 +185,11 @@ bool GPUVideoEncoderVTBH265::convertAndNotify(RetainPtr<CMSampleBufferRef>&& sam
     if (!buffer)
         return false;
 
+    if (needsToSendDescription()) {
+        updateLHVCParameterSets(PAL::CMSampleBufferGetFormatDescription(sampleBuffer));
+        if (m_hvccWithLHVCParameterSets)
+            notifyDescription(m_hvccWithLHVCParameterSets->span(), colorSpace);
+    }
     notifyDescriptionIfNeeded(sampleBuffer, CFSTR("hvcC"), colorSpace);
     notifyEncodedFrame(buffer->span(), info);
     return true;

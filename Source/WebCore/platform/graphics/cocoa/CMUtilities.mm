@@ -1607,7 +1607,7 @@ RetainPtr<CMBlockBufferRef> ensureContiguousBlockBuffer(CMBlockBufferRef rawBloc
     return adoptCF(contiguousBuffer);
 }
 
-Vector<uint8_t> convertParameterSetsCMSampleBufferToAnnexB(CMSampleBufferRef sampleBuffer, bool isKeyframe, CMVideoFormatDescriptionGetParameterSetAtIndexFunction getParameterSetAtIndex)
+Vector<uint8_t> convertParameterSetsCMSampleBufferToAnnexB(CMSampleBufferRef sampleBuffer, bool isKeyframe, CMVideoFormatDescriptionGetParameterSetAtIndexFunction getParameterSetAtIndex, std::span<const std::span<const uint8_t>> keyframeParameterSets)
 {
     static constexpr uint8_t annexBHeaderBytes[] = { 0, 0, 0, 1 };
     static constexpr size_t avccHeaderByteSize = sizeof(uint32_t);
@@ -1629,7 +1629,12 @@ Vector<uint8_t> convertParameterSetsCMSampleBufferToAnnexB(CMSampleBufferRef sam
         return annexBBuffer;
     }
 
-    if (isKeyframe) {
+    if (isKeyframe && !keyframeParameterSets.empty()) {
+        for (auto parameterSet : keyframeParameterSets) {
+            annexBBuffer.append(std::span { annexBHeaderBytes });
+            annexBBuffer.append(parameterSet);
+        }
+    } else if (isKeyframe) {
         for (size_t i = 0; i < paramSetCount; ++i) {
             const uint8_t* paramSet = nullptr;
             size_t paramSetSize = 0;

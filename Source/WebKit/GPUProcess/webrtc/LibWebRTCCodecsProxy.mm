@@ -42,7 +42,6 @@
 #import <WebCore/FrameRateMonitor.h>
 #import <WebCore/HEVCUtilitiesCocoa.h>
 #import <WebCore/LibWebRTCProvider.h>
-#import <WebCore/PixelBufferConformerCV.h>
 #import <WebCore/VideoFrameCV.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/MediaTime.h>
@@ -343,7 +342,7 @@ static bool validateEncoderSize(WebCore::IntSize size)
     return size.width() >= 0 && size.height() >= 0 && size.width() <= maximumEncoderDimension && size.height() <= maximumEncoderDimension;
 }
 
-void LibWebRTCCodecsProxy::createEncoder(VideoEncoderIdentifier identifier, WebCore::VideoCodecType codecType, const String& codecString, const Vector<std::pair<String, String>>& parameters, bool useLowLatency, bool useAnnexB, VideoEncoderScalabilityMode scalabilityMode, WebCore::IntSize size, CompletionHandler<void(bool)>&& callback)
+void LibWebRTCCodecsProxy::createEncoder(VideoEncoderIdentifier identifier, WebCore::VideoCodecType codecType, const String& codecString, const Vector<std::pair<String, String>>& parameters, bool useLowLatency, bool useAnnexB, bool keepAlpha, VideoEncoderScalabilityMode scalabilityMode, WebCore::IntSize size, CompletionHandler<void(bool)>&& callback)
 {
     assertIsCurrent(workQueue());
 
@@ -355,6 +354,12 @@ void LibWebRTCCodecsProxy::createEncoder(VideoEncoderIdentifier identifier, WebC
     }
 
     if (!validateEncoderConfiguration(codecType, codecString, useLowLatency, scalabilityMode) || !validateEncoderSize(size)) {
+        callback(false);
+        return;
+    }
+
+    auto rgbFramePixelFormat = WebCore::GPUVideoEncoder::pixelFormatForRGBFrames(codecType, parameters, keepAlpha);
+    if (!rgbFramePixelFormat) {
         callback(false);
         return;
     }
@@ -375,6 +380,7 @@ void LibWebRTCCodecsProxy::createEncoder(VideoEncoderIdentifier identifier, WebC
     auto encoder = WebCore::GPUVideoEncoder::create({
         .codecType = codecType,
         .useAnnexB = useAnnexB,
+        .keepAlpha = keepAlpha,
         .scalabilityMode = scalabilityMode,
         .isLowLatencyEnabled = useLowLatency,
         .size = size,
@@ -385,7 +391,7 @@ void LibWebRTCCodecsProxy::createEncoder(VideoEncoderIdentifier identifier, WebC
         return;
     }
 
-    auto result = m_encoders.add(identifier, makeUniqueRef<Encoder>(encoder.releaseNonNull(), makeUniqueRef<SharedVideoFrameReader>(Ref { m_videoFrameObjectHeap }, m_resourceOwner), Deque<CompletionHandler<void(bool)>> { }, codecType, useLowLatency));
+    auto result = m_encoders.add(identifier, makeUniqueRef<Encoder>(encoder.releaseNonNull(), makeUniqueRef<SharedVideoFrameReader>(Ref { m_videoFrameObjectHeap }, m_resourceOwner), Deque<CompletionHandler<void(bool)>> { }, codecType, useLowLatency, keepAlpha, *rgbFramePixelFormat));
     ASSERT_UNUSED(result, result.isNewEntry || IPC::isTestingIPC());
     m_hasEncodersOrDecoders = true;
     callback(true);
@@ -444,6 +450,13 @@ LibWebRTCCodecsProxy::Encoder* LibWebRTCCodecsProxy::findEncoder(VideoEncoderIde
     return iterator->value.ptr();
 }
 
+static std::optional<OSType> encoderInputPixelFormat(OSType pixelFormat, bool keepAlpha)
+{
+    if (keepAlpha)
+        return PixelBufferConverter::nearestCVPixelFormat(pixelFormat);
+    return PixelBufferConverter::pixelFormatWithoutAlpha(pixelFormat);
+}
+
 void LibWebRTCCodecsProxy::encodeFrame(VideoEncoderIdentifier identifier, SharedVideoFrame&& sharedVideoFrame, int64_t timeStamp, std::optional<uint64_t> duration, bool shouldEncodeAsKeyFrame, CompletionHandler<void(bool)>&& callback)
 {
     assertIsCurrent(workQueue());
@@ -462,16 +475,15 @@ void LibWebRTCCodecsProxy::encodeFrame(VideoEncoderIdentifier identifier, Shared
         return;
     }
 
-    if (CVPixelBufferGetPixelFormatType(pixelBuffer.get()) == kCVPixelFormatType_32BGRA) {
+    auto inputPixelFormat = CVPixelBufferGetPixelFormatType(pixelBuffer.get());
+    if (inputPixelFormat == kCVPixelFormatType_32BGRA || inputPixelFormat == kCVPixelFormatType_32ARGB) {
         sharedVideoFrame.colorSpace = srgbAsBT709YUVColorSpace();
-        if (!m_pixelBufferConformer)
-            lazyInitialize(m_pixelBufferConformer, makeUnique<WebCore::PixelBufferConformerCV>((__bridge CFDictionaryRef)@{ (__bridge NSString *)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange) }));
-        pixelBuffer = m_pixelBufferConformer->convert(pixelBuffer.get());
+        pixelBuffer = encoder->pixelBufferConverter.convert(pixelBuffer, encoder->rgbFramePixelFormat, sharedVideoFrame.colorSpace);
         if (!pixelBuffer) {
             callback(false);
             return;
         }
-    } else if (auto pixelFormat = PixelBufferConverter::pixelFormatWithoutAlpha(CVPixelBufferGetPixelFormatType(pixelBuffer))) {
+    } else if (auto pixelFormat = encoderInputPixelFormat(inputPixelFormat, encoder->keepAlpha)) {
         pixelBuffer = encoder->pixelBufferConverter.convert(pixelBuffer, *pixelFormat);
         if (!pixelBuffer) {
             callback(false);

@@ -37,6 +37,7 @@
 #include <bit>
 #include <cmath>
 #include <limits>
+#include <wtf/Borrow.h>
 #include <wtf/HexNumber.h>
 #include <wtf/MathExtras.h>
 #include <wtf/NeverDestroyed.h>
@@ -509,6 +510,40 @@ std::optional<uint8_t> findHEVCAnnexBMaxNumReorderPics(std::span<const uint8_t> 
     return HEVCBitstreamParser::parseVpsMaxNumReorderPics(data.subspan(index.payloadStartOffset, index.payloadSize));
 }
 
+struct HEVCParameterSetArray {
+    uint8_t header { 0 };
+    Vector<std::span<const uint8_t>> nalUnits;
+};
+
+static std::optional<Vector<HEVCParameterSetArray>> parseParameterSetArrays(std::span<const uint8_t> data)
+{
+    BitReader reader { data };
+    auto numOfArrays = reader.read<uint8_t>();
+    if (!numOfArrays)
+        return { };
+
+    Vector<HEVCParameterSetArray> arrays;
+    for (size_t i = 0; i < *numOfArrays; ++i) {
+        // array_completeness(1), reserved(1), NAL_unit_type(6).
+        auto header = reader.read<uint8_t>();
+        auto numNalus = reader.read<uint16_t>();
+        if (!header || !numNalus)
+            return { };
+        HEVCParameterSetArray array { *header, { } };
+        for (size_t j = 0; j < *numNalus; ++j) {
+            auto size = reader.read<uint16_t>();
+            if (!size || !*size)
+                return { };
+            auto nalUnit = reader.readSpan(*size);
+            if (nalUnit.empty())
+                return { };
+            array.nalUnits.constructAndAppend(nalUnit);
+        }
+        arrays.append(WTF::move(array));
+    }
+    return arrays;
+}
+
 std::optional<HVCCParameterSets> parseHVCCParameterSets(std::span<const uint8_t> hvcc)
 {
     // ISO/IEC 14496-15 8.3.3.1 HEVCDecoderConfigurationRecord is at a minimum 23 bytes long (fixed fields up to and including numOfArrays), before the NAL unit arrays begin.
@@ -544,32 +579,17 @@ std::optional<HVCCParameterSets> parseHVCCParameterSets(std::span<const uint8_t>
     if (!misc)
         return std::nullopt;
 
-    auto numOfArrays = reader.read<uint8_t>();
-    if (!numOfArrays)
+    auto arrays = parseParameterSetArrays(hvcc.subspan(reader.byteOffset()));
+    if (!arrays)
         return std::nullopt;
 
     HVCCParameterSets result;
     result.lengthFieldSize = (*misc & 0x3) + 1;
-
-    for (size_t i = 0; i < *numOfArrays; ++i) {
-        // array_completeness(1), reserved(1), NAL_unit_type(6).
-        auto arrayHeader = reader.read<uint8_t>();
-        if (!arrayHeader)
-            return std::nullopt;
-        auto type = static_cast<HEVCNaluType>(*arrayHeader & 0x3f);
-        auto numNalus = reader.read<uint16_t>();
-        if (!numNalus)
-            return std::nullopt;
-        for (size_t j = 0; j < *numNalus; ++j) {
-            auto size = reader.read<uint16_t>();
-            if (!size || !*size)
-                return std::nullopt;
-            if (!reader.skipBytes(*size))
-                return std::nullopt;
-            result.paramSets.append({ type, hvcc.subspan(reader.byteOffset() - *size, *size) });
-        }
+    for (auto& array : borrow(*arrays)) {
+        auto type = static_cast<HEVCNaluType>(array.header & 0x3f);
+        for (auto nalUnit : borrow(array.nalUnits))
+            result.paramSets.append({ type, nalUnit });
     }
-
     return result;
 }
 
@@ -580,6 +600,51 @@ std::optional<uint8_t> findHVCCMaxNumReorderPics(const HVCCParameterSets& parame
             return HEVCBitstreamParser::parseVpsMaxNumReorderPics(paramSet.data);
     }
     return std::nullopt;
+}
+
+std::optional<Vector<uint8_t>> addLHVCParameterSetsToHVCC(std::span<const uint8_t> hvcc, std::span<const uint8_t> lhvc)
+{
+    // numOfArrays follows the fixed fields of HEVCDecoderConfigurationRecord (8.3.3.1) and LHEVCDecoderConfigurationRecord (9.6.3.1).
+    constexpr size_t hvccNumOfArraysOffset = 22;
+    constexpr size_t lhvcNumOfArraysOffset = 5;
+    if (hvcc.size() <= hvccNumOfArraysOffset || lhvc.size() <= lhvcNumOfArraysOffset)
+        return { };
+
+    auto arrays = parseParameterSetArrays(hvcc.subspan(hvccNumOfArraysOffset));
+    auto lhvcArrays = parseParameterSetArrays(lhvc.subspan(lhvcNumOfArraysOffset));
+    if (!arrays || !lhvcArrays)
+        return { };
+
+    constexpr uint8_t nalUnitTypeMask = 0x3f;
+    for (auto& lhvcArray : borrow(*lhvcArrays)) {
+        auto index = arrays->findIf([&](auto& array) {
+            return (array.header & nalUnitTypeMask) == (lhvcArray.header & nalUnitTypeMask);
+        });
+        if (index == notFound)
+            arrays->append(WTF::move(lhvcArray));
+        else
+            arrays->at(index).nalUnits.appendVector(lhvcArray.nalUnits);
+    }
+    if (arrays->size() > std::numeric_limits<uint8_t>::max())
+        return { };
+
+    Vector<uint8_t> result { hvcc.first(hvccNumOfArraysOffset) };
+    auto appendUInt16 = [&result](size_t value) {
+        result.append(static_cast<uint8_t>(value >> 8));
+        result.append(static_cast<uint8_t>(value));
+    };
+    result.append(static_cast<uint8_t>(arrays->size()));
+    for (auto& array : borrow(*arrays)) {
+        if (array.nalUnits.size() > std::numeric_limits<uint16_t>::max())
+            return { };
+        result.append(array.header);
+        appendUInt16(array.nalUnits.size());
+        for (auto nalUnit : borrow(array.nalUnits)) {
+            appendUInt16(nalUnit.size());
+            result.append(nalUnit);
+        }
+    }
+    return result;
 }
 
 namespace {

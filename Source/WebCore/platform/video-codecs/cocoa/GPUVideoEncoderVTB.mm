@@ -29,6 +29,8 @@
 #if USE(AVFOUNDATION)
 
 #import "CMUtilities.h"
+#import "PixelBufferConverterCV.h"
+#import "PlanarImageConverterCV.h"
 #include "VideoEncoderVTBSession.h"
 #import <algorithm>
 #import <cmath>
@@ -38,6 +40,7 @@
 #import <wtf/StdLibExtras.h>
 #import <wtf/cf/TypeCastsCF.h>
 
+#import "CoreVideoSoftLink.h"
 #import <pal/cf/CoreMediaSoftLink.h>
 #import <pal/cf/VideoToolboxSoftLink.h>
 
@@ -183,13 +186,13 @@ void GPUVideoEncoderVTB::initialize(uint16_t width, uint16_t height, unsigned st
     // FIXME: We might want to check that m_encoder creation went fine, or error the encoder otherwise.
 }
 
-CMVideoCodecType GPUVideoEncoderVTB::codecType() const
+CMVideoCodecType GPUVideoEncoderVTB::codecType(VideoCodecType videoCodecType, bool encodesAlpha)
 {
-    switch (m_creationInfo.codecType) {
+    switch (videoCodecType) {
     case VideoCodecType::H264:
         return kCMVideoCodecType_H264;
     case VideoCodecType::H265:
-        return kCMVideoCodecType_HEVC;
+        return encodesAlpha ? kCMVideoCodecType_HEVCWithAlpha : kCMVideoCodecType_HEVC;
     case VideoCodecType::VP9:
         return kCMVideoCodecType_VP9;
     case VideoCodecType::AV1:
@@ -197,6 +200,21 @@ CMVideoCodecType GPUVideoEncoderVTB::codecType() const
     }
     ASSERT_NOT_REACHED();
     return kCMVideoCodecType_HEVC;
+}
+
+std::optional<OSType> GPUVideoEncoderVTB::pixelFormat(PlanarImageConverter::ChromaSubsampling subsampling, PlanarImageConverter::SampleFormat sampleFormat, bool keepAlpha)
+{
+    if (!keepAlpha)
+        return PlanarImageConverter::pixelFormat(subsampling, sampleFormat, true);
+
+    // CoreVideo's only 8-bit 4:2:0 format with alpha is video range.
+    auto colorFormat = PlanarImageConverter::pixelFormat(subsampling, sampleFormat, false);
+    if (!colorFormat)
+        return { };
+    auto pixelFormat = PixelBufferConverter::pixelFormatWithAlpha(*colorFormat);
+    if (!pixelFormat)
+        return { };
+    return PixelBufferConverter::nearestCVPixelFormat(*pixelFormat);
 }
 
 RetainPtr<CFDictionaryRef> GPUVideoEncoderVTB::encoderSpecification()
@@ -214,7 +232,7 @@ bool GPUVideoEncoderVTB::resetCompressionSession()
 
     m_encoder = nullptr;
 
-    m_encoder = VideoEncoderVTBSession::create(m_width, m_height, codecType(), encoderSpecification(), nullptr);
+    m_encoder = VideoEncoderVTBSession::create(m_width, m_height, codecType(m_creationInfo.codecType, m_encodesAlpha), encoderSpecification(), nullptr);
     if (!m_encoder)
         return false;
 
@@ -295,13 +313,21 @@ void GPUVideoEncoderVTB::setRates(uint32_t bitRateKbps, uint32_t frameRate)
     setEncoderBitrateBps(m_targetBitrateBps);
 }
 
+static bool hasAlphaPlane(CVPixelBufferRef pixelBuffer)
+{
+    auto description = PlanarImageConverter::pixelFormatDescription(CVPixelBufferGetPixelFormatType(pixelBuffer));
+    return description && description->alpha;
+}
+
 void GPUVideoEncoderVTB::encodeFrame(CVPixelBufferRef pixelBuffer, int64_t timeStampNs, int64_t timeStamp, std::optional<uint64_t> duration, VideoFrame::Rotation rotation, bool isMirrored, bool isKeyframeRequired)
 {
     assertIsCurrent(queue());
 
     PlatformVideoColorSpace colorSpace = computeVideoFrameColorSpace(pixelBuffer);
-    if (!m_encoder || colorSpace != m_colorSpace) {
+    bool encodesAlpha = m_creationInfo.keepAlpha && hasAlphaPlane(pixelBuffer);
+    if (!m_encoder || colorSpace != m_colorSpace || encodesAlpha != m_encodesAlpha) {
         m_colorSpace = colorSpace;
+        m_encodesAlpha = encodesAlpha;
         if (!resetCompressionSession()) {
             notifyError();
             return;
