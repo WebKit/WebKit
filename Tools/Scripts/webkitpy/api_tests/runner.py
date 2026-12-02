@@ -246,15 +246,15 @@ class Runner(object):
                 )
             setupkwargs = dict(port=self.port, devices=devices, log_limit=self.log_limit)
 
+            pool_groups = [group for group in mutually_exclusive_groups if group != 'system']
             if self.port.get_option('test_parallel_safety'):
-                self._run_parallel_safety(tests, parallel_tests, workers, setupkwargs)
+                self._run_parallel_safety(tests, parallel_tests, workers, pool_groups, setupkwargs)
                 return
 
             self.printer.write_update('Sharding tests ...')
             shards = Runner._shard_tests(parallel_tests, self.port.get_option('fully_parallel'))
             self._num_workers = min(workers, max(len(shards), 1))
 
-            pool_groups = [group for group in mutually_exclusive_groups if group != 'system']
             with TaskPool(
                 workers=self._num_workers,
                 mutually_exclusive_groups=pool_groups,
@@ -292,7 +292,7 @@ class Runner(object):
             server_process_logger.setLevel(original_level)
             Runner.instance = None
 
-    def _run_parallel_safety(self, tests, parallel_tests, workers, setupkwargs):
+    def _run_parallel_safety(self, tests, parallel_tests, workers, pool_groups, setupkwargs):
         supplied_tests = []
         for test_arg in self.port.get_option('test_parallel_safety'):
             supplied_tests.extend(test_arg.split())
@@ -306,14 +306,43 @@ class Runner(object):
             _log.info('Test-parallel-safety mode: no tests to check')
             return
 
+        pool_group_set = set(pool_groups)
+
+        def group_for_test(test):
+            group = self.port.group_for_shard(suite_name(test), suite='api-tests')
+            return group if group in pool_group_set else None
+
+        checked_groups = {test: group_for_test(test) for test in checked_tests}
+        active_checked_groups = sorted({group for group in checked_groups.values() if group})
+        ungrouped_checked_count = sum(1 for group in checked_groups.values() if not group)
+
         checked_suites = {suite_name(test) for test in checked_tests}
-        background_chunks = Runner._parallel_safety_background_chunks([test for test in parallel_tests if suite_name(test) not in checked_suites], checked_tests)
+        background_tests = [
+            test for test in parallel_tests
+            if suite_name(test) not in checked_suites and group_for_test(test) not in active_checked_groups
+        ]
+        background_chunks = Runner._parallel_safety_background_chunks(background_tests, checked_tests)
         iterations = self.port.get_option('parallel_safety_iterations') or 1
-        checked_workers = min(len(checked_tests), max(1, workers // 3))
+        max_concurrent_checked = ungrouped_checked_count + len(active_checked_groups)
+        checked_workers = min(workers, max(len(active_checked_groups), min(max_concurrent_checked, max(1, workers // 3))))
         background_workers = min(len(background_chunks), workers - checked_workers)
         if background_chunks and not background_workers:
             _log.warning('Test-parallel-safety mode: only one worker, so the tests are checked without background load')
         background_groups = [f'parallel-safety-background-{index}' for index in range(background_workers)]
+
+        chunks_by_background_worker = [[] for _ in range(background_workers)]
+        if background_workers:
+            ungrouped_index = 0
+            for chunk in background_chunks:
+                chunk_group = self.port.group_for_shard(chunk[0], suite='api-tests')
+                if chunk_group in pool_group_set:
+                    chunks_by_background_worker[0].append(chunk)
+                else:
+                    chunks_by_background_worker[ungrouped_index % background_workers].append(chunk)
+                    ungrouped_index += 1
+        active_background = [(group, chunks) for group, chunks in zip(background_groups, chunks_by_background_worker) if chunks]
+        background_groups = [group for group, _ in active_background]
+        background_workers = len(active_background)
 
         _log.info(f'Test-parallel-safety mode: running {len(checked_tests)} test(s) {iterations} time(s) each on {checked_workers} worker(s), '
                   f'with {len(background_chunks)} background chunk(s) on {background_workers} worker(s): {checked_tests}')
@@ -321,14 +350,17 @@ class Runner(object):
         self._num_workers = checked_workers + background_workers
         with TaskPool(
             workers=self._num_workers,
-            mutually_exclusive_groups=background_groups,
+            mutually_exclusive_groups=active_checked_groups + background_groups,
             setup=setup_shard, setupkwargs=setupkwargs, teardown=teardown_shard,
         ) as pool:
-            for index, group in enumerate(background_groups):
-                pool.do(run_background_load, background_chunks[index::background_workers], repeat=True, group=group)
+            for group, chunks in active_background:
+                pool.do(run_background_load, chunks, repeat=True, group=group)
             # One task per test, so a test never runs alongside another copy of itself.
             for test in checked_tests:
-                pool.do(run_parallel_safety_iterations, test, iterations)
+                if checked_groups[test]:
+                    pool.do(run_parallel_safety_iterations, test, iterations, group=checked_groups[test])
+                else:
+                    pool.do(run_parallel_safety_iterations, test, iterations)
             pool.wait()
 
     def result_map_by_status(self, status=None):

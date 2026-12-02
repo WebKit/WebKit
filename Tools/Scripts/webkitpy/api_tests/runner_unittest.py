@@ -193,6 +193,62 @@ class RunnerRunTest(unittest.TestCase):
         self.assertEqual(task_pool.call_args.kwargs['workers'], 2)
         self.assertEqual(len(self._calls(task_pool, run_background_load)), 1)
 
+    def test_parallel_safety_serializes_checked_grouped_tests_and_keeps_their_group_out_of_background(self):
+        parallel = [
+            'TestWebKitAPI.MediaSessionTest.MinimalCommands',
+            'TestWebKitAPI.VideoControlsManager.TogglePlaybackForControlledVideo',
+            'TestWebKitAPI.MediaLoading.Other',
+            'TestWebKitAPI.WebKit.A',
+            'TestWebKitAPI.SiteIsolation.Other',
+        ]
+        groups = {
+            'TestWebKitAPI.MediaSessionTest': 'media',
+            'TestWebKitAPI.VideoControlsManager': 'media',
+            'TestWebKitAPI.MediaLoading': 'media',
+        }
+        task_pool = self._run(
+            ['TestWebKitAPI.MediaSessionTest.MinimalCommands', 'TestWebKitAPI.VideoControlsManager.TogglePlaybackForControlledVideo'],
+            num_workers=6,
+            parallel=parallel,
+            groups=groups,
+        )
+
+        checked_calls = self._calls(task_pool, run_parallel_safety_iterations)
+        self.assertEqual(
+            [(call.args[1], call.kwargs.get('group')) for call in checked_calls],
+            [
+                ('TestWebKitAPI.MediaSessionTest.MinimalCommands', 'media'),
+                ('TestWebKitAPI.VideoControlsManager.TogglePlaybackForControlledVideo', 'media'),
+            ],
+        )
+        background_calls = self._calls(task_pool, run_background_load)
+        background_tests = sorted(test for call in background_calls for _, tests in call.args[1] for test in tests)
+        self.assertEqual(background_tests, ['TestWebKitAPI.SiteIsolation.Other', 'TestWebKitAPI.WebKit.A'])
+        self.assertIn('media', task_pool.call_args.kwargs['mutually_exclusive_groups'])
+        self.assertEqual(task_pool.call_args.kwargs['workers'], 1 + len(background_calls))
+
+    def test_parallel_safety_keeps_grouped_background_chunks_on_one_worker(self):
+        parallel = [
+            'TestWebKitAPI.SiteIsolation.Target',
+            'TestWebKitAPI.MediaLoading.A',
+            'TestWebKitAPI.WebAudio.A',
+            'TestWebKitAPI.WebKit.A',
+            'TestWebKitAPI.OtherSuite.A',
+        ]
+        groups = {
+            'TestWebKitAPI.MediaLoading': 'media',
+            'TestWebKitAPI.WebAudio': 'media',
+        }
+        task_pool = self._run(['TestWebKitAPI.SiteIsolation.Target'], num_workers=6, parallel=parallel, groups=groups)
+
+        background_calls = self._calls(task_pool, run_background_load)
+        workers_with_media = [
+            call.kwargs['group']
+            for call in background_calls
+            if any(name in groups for name, _ in call.args[1])
+        ]
+        self.assertEqual(workers_with_media, ['parallel-safety-background-0'])
+
     def test_without_parallel_safety_runs_shards_then_the_system_shard(self):
         task_pool = self._run(None)
 

@@ -129,8 +129,9 @@ class DarwinPort(ApplePort):
         return parallel, blocklisted
 
     def sharding_groups(self, suite=None):
+        names = ('media', 'audio', 'video', 'nowplaying') if suite == 'api-tests' else ('media', 'webaudio')
         return {
-            'media': lambda shard: any(name in (shard if isinstance(shard, str) else shard.name).lower() for name in ('media', 'webaudio')),
+            'media': lambda shard: any(name in (shard if isinstance(shard, str) else shard.name).lower() for name in names),
         }
 
     def default_timeout_ms(self):
