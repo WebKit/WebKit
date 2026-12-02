@@ -29,6 +29,7 @@
 #include "Helpers/Test.h"
 #include "MoveOnly.h"
 #include <string>
+#include <wtf/Function.h>
 #include <wtf/Ref.h>
 #include <wtf/RefCounted.h>
 #include <wtf/RefPtr.h>
@@ -37,6 +38,9 @@
 #include <wtf/text/WTFString.h>
 
 namespace TestWebKitAPI {
+
+static_assert(sizeof(OrderedHashMap<int, int>) == sizeof(void*));
+static_assert(sizeof(OrderedHashMap<String, String>) == sizeof(void*));
 
 TEST(WTF_OrderedHashMap, EmptyMap)
 {
@@ -258,6 +262,173 @@ TEST(WTF_OrderedHashMap, Clear)
     EXPECT_TRUE(map.isEmpty());
     EXPECT_EQ(0u, map.size());
     EXPECT_TRUE(map.begin() == map.end());
+}
+
+TEST(WTF_OrderedHashMap, TakeFirstDrainLinearity)
+{
+    // Draining from the front leaves a growing prefix of deleted entries. begin() used to
+    // rescan that prefix on every call, which made this loop quadratic.
+    constexpr int count = 50000;
+    OrderedHashMap<int, int> map;
+    for (int i = 1; i <= count; ++i)
+        map.add(i, i * 2);
+
+    bool drainedInOrder = true;
+    for (int i = 1; i <= count; ++i) {
+        if (map.begin()->key != i || map.takeFirst() != i * 2)
+            drainedInOrder = false;
+    }
+    EXPECT_TRUE(drainedInOrder);
+    EXPECT_TRUE(map.isEmpty());
+    EXPECT_TRUE(map.begin() == map.end());
+}
+
+TEST(WTF_OrderedHashMap, FirstAliveIndexAfterMiddleAndFrontRemovals)
+{
+    OrderedHashMap<int, int> map;
+    for (int i = 1; i <= 8; ++i)
+        map.add(i, i * 10);
+
+    map.remove(4);
+    map.remove(1);
+    EXPECT_EQ(2, map.begin()->key);
+
+    // Removing the front skips over the already-deleted 4.
+    map.remove(2);
+    map.remove(3);
+    EXPECT_EQ(5, map.begin()->key);
+
+    EXPECT_EQ(50, map.takeFirst());
+    EXPECT_EQ(6, map.begin()->key);
+
+    EXPECT_TRUE(map.removeIf([](auto& entry) {
+        return entry.key == 6;
+    }));
+    const auto& constMap = map;
+    EXPECT_EQ(7, constMap.begin()->key);
+
+    Vector<int> keys;
+    for (auto& entry : map)
+        keys.append(entry.key);
+    EXPECT_EQ(Vector<int>({ 7, 8 }), keys);
+
+    EXPECT_TRUE(map.removeIf([](auto&) {
+        return true;
+    }));
+    EXPECT_TRUE(map.isEmpty());
+    EXPECT_TRUE(map.begin() == map.end());
+    EXPECT_TRUE(constMap.begin() == constMap.end());
+
+    // Re-adding after the map became empty, without a reallocation in between.
+    map.add(100, 1);
+    EXPECT_EQ(100, map.begin()->key);
+    EXPECT_EQ(1u, map.size());
+
+    map.clear();
+    map.add(5, 5);
+    EXPECT_EQ(5, map.begin()->key);
+    EXPECT_EQ(5, map.takeFirst());
+    EXPECT_TRUE(map.begin() == map.end());
+}
+
+TEST(WTF_OrderedHashMap, SelfAliasingSetAcrossRehash)
+{
+    // The initial table holds 6 entries, so a 7th insertion either grows the table or
+    // compacts it. A value passed by reference into the table must be copied before the
+    // old entries are moved.
+    {
+        OrderedHashMap<int, String> map;
+        for (int i = 1; i <= 6; ++i)
+            map.add(i, makeString("value"_s, i));
+        EXPECT_EQ(6u, map.capacity());
+
+        auto it = map.find(1);
+        map.set(7, it->value);
+        EXPECT_GT(map.capacity(), 6u);
+        EXPECT_EQ("value1"_s, map.get(7));
+        EXPECT_EQ("value1"_s, map.get(1));
+        for (int i = 2; i <= 6; ++i)
+            EXPECT_EQ(makeString("value"_s, i), map.get(i));
+    }
+
+    {
+        // Few live entries, so the 7th insertion compacts in place and moves entry 6
+        // from index 5 to index 1.
+        OrderedHashMap<int, String> map;
+        for (int i = 1; i <= 6; ++i)
+            map.add(i, makeString("value"_s, i));
+        for (int i = 2; i <= 5; ++i)
+            map.remove(i);
+
+        auto it = map.find(6);
+        map.add(7, it->value);
+        EXPECT_EQ(6u, map.capacity());
+        EXPECT_EQ("value6"_s, map.get(7));
+        EXPECT_EQ("value6"_s, map.get(6));
+        EXPECT_EQ("value1"_s, map.get(1));
+    }
+
+    {
+        // ensure() whose functor reads the map while the insertion triggers a rehash.
+        OrderedHashMap<int, String> map;
+        for (int i = 1; i <= 6; ++i)
+            map.add(i, makeString("value"_s, i));
+        auto result = map.ensure(7, [&] {
+            return map.get(3);
+        });
+        EXPECT_TRUE(result.isNewEntry);
+        EXPECT_EQ("value3"_s, result.iterator->value);
+        EXPECT_EQ("value3"_s, map.get(7));
+        EXPECT_EQ(7u, map.size());
+    }
+}
+
+namespace {
+
+class DestructionCallback {
+public:
+    DestructionCallback() = default;
+    explicit DestructionCallback(Function<void()>&& callback)
+        : m_callback(WTF::move(callback))
+    {
+    }
+    DestructionCallback(DestructionCallback&&) = default;
+    DestructionCallback& operator=(DestructionCallback&&) = default;
+
+    ~DestructionCallback()
+    {
+        if (m_callback)
+            m_callback();
+    }
+
+private:
+    Function<void()> m_callback;
+};
+
+}
+
+TEST(WTF_OrderedHashMap, ClearReentrancy)
+{
+    // A value destructor that looks at the map during clear() should see it empty.
+    OrderedHashMap<int, DestructionCallback> map;
+    unsigned callbackCount = 0;
+    bool sawStaleState = false;
+    for (int i = 1; i <= 20; ++i) {
+        map.add(i, DestructionCallback([&] {
+            ++callbackCount;
+            if (!map.isEmpty() || map.size() || map.begin() != map.end() || map.contains(1))
+                sawStaleState = true;
+        }));
+    }
+    EXPECT_EQ(0u, callbackCount);
+
+    map.clear();
+    EXPECT_EQ(20u, callbackCount);
+    EXPECT_FALSE(sawStaleState);
+    EXPECT_TRUE(map.isEmpty());
+
+    map.add(1, DestructionCallback { });
+    EXPECT_EQ(1u, map.size());
 }
 
 TEST(WTF_OrderedHashMap, Swap)
