@@ -1,0 +1,20 @@
+Test that a frame target can track the CSS animations of its own frame.
+
+
+== Running test suite: SiteIsolation.Animation.FrameTargetTracking
+-- Running test case: SiteIsolation.Animation.FrameTargetTracking.CrossOriginIFrame
+PASS: The iframe's target should have the Animation.startTracking command.
+PASS: The page target and the iframe's target should send trackingStart.
+PASS: The active update should come from the iframe's target.
+PASS: The first update should name the CSS animation.
+PASS: The first update's node should resolve in the iframe's target to the animated element.
+PASS: The canceled update should be for the animation that was active.
+PASS: The canceled update should come from the iframe's target.
+PASS: The page target and the iframe's target should send trackingComplete.
+PASS: The page target should send no tracking updates.
+PASS: Only the iframe's target should send tracking updates.
+
+-- Running test case: SiteIsolation.Animation.FrameTargetTracking.IFrameRemovedWhileTracking
+PASS: The iframe's target should track the new animation.
+PASS: The iframe's target should be removed while it is tracking.
+

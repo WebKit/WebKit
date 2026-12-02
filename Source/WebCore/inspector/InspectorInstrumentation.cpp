@@ -90,6 +90,7 @@
 #include "SecurityOrigin.h"
 #include "ServiceWorkerGlobalScope.h"
 #include "Settings.h"
+#include "WebAnimation.h"
 #include "WebConsoleAgent.h"
 #include "WebDebuggerAgent.h"
 #include "WebGLRenderingContextBase.h"
@@ -2000,6 +2001,17 @@ InstrumentingAgents* InspectorInstrumentation::instrumentingAgentsForFrameOrPage
 InstrumentingAgents* InspectorInstrumentation::instrumentingAgentsForWebSocket(Document* document)
 {
     return document ? instrumentingAgentsForFrameOrPage(*document) : nullptr;
+}
+
+// Resolves through the animation's context, like the other animation hooks, rather than through the target
+// element's document, so that every tracking hook for an animation reaches the same agent even after the
+// element moves to another document.
+InstrumentingAgents* InspectorInstrumentation::instrumentingAgentsForAnimationOf(KeyframeEffect& effect)
+{
+    RefPtr animation = effect.animation();
+    if (!animation)
+        return nullptr;
+    return instrumentingAgents(protect(animation->scriptExecutionContext()));
 }
 
 InstrumentingAgents& InspectorInstrumentation::instrumentingAgents(Page& page)
