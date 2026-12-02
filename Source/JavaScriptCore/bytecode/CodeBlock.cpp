@@ -287,9 +287,6 @@ private:
 CodeBlock::CodeBlock(VM& vm, Structure* structure, CopyParsedBlockTag, CodeBlock& other)
     : JSCell(vm, structure)
     , m_globalObject(other.m_globalObject)
-#if ENABLE(JIT)
-    , m_capabilityLevelState(DFG::CapabilityLevelNotSet)
-#endif
     , m_didFailJITCompilation(false)
     , m_didFailFTLCompilation(false)
     , m_hasBeenCompiledWithFTL(false)
@@ -342,9 +339,6 @@ void CodeBlock::finishCreation(VM& vm, CopyParsedBlockTag, CodeBlock& other)
 CodeBlock::CodeBlock(VM& vm, Structure* structure, ScriptExecutable* ownerExecutable, UnlinkedCodeBlock* unlinkedCodeBlock, JSScope* scope)
     : JSCell(vm, structure)
     , m_globalObject(scope->realm(), WriteBarrierEarlyInit)
-#if ENABLE(JIT)
-    , m_capabilityLevelState(DFG::CapabilityLevelNotSet)
-#endif
     , m_didFailJITCompilation(false)
     , m_didFailFTLCompilation(false)
     , m_hasBeenCompiledWithFTL(false)
@@ -2411,9 +2405,30 @@ void CodeBlock::jettison(Profiler::JettisonReason reason, ReoptimizationMode mod
     if (mode == CountReoptimization) {
         // FIXME: Maybe this should call alternative().
         // https://bugs.webkit.org/show_bug.cgi?id=123677
-        baselineAlternative()->countReoptimization();
-        if (DFG::shouldDumpDisassembly())
-            dataLog("    Did count reoptimization for ", *this, "\n");
+        CodeBlock* baseline = baselineAlternative();
+
+        // An InadequateCoverage exit usually means the function reached code that had not run when it
+        // was compiled, not that a speculation failed. Some of these exits come back on every compile,
+        // so the budget is what keeps such a function from thrashing.
+        // Functions this large are the ones optimized once their profiles stop filling up, before
+        // all of their code has run (see shouldOptimizeNowFromBaseline), so they share the threshold.
+        auto isLargeNonGeneratorFunction = [&] {
+            return static_cast<int32_t>(baseline->bytecodeCost()) >= Options::valueProfileFillingRateMonitoringBytecodeCost()
+                && !isGeneratorOrAsyncFunctionBodyParseMode(baseline->unlinkedCodeBlock()->parseMode());
+        };
+
+        if ((reason == Profiler::JettisonDueToBaselineLoopReoptimizationTrigger || (reason == Profiler::JettisonDueToOSRExit && isLargeNonGeneratorFunction()))
+            && baseline->m_uncountedCoverageReoptimizations < maxUncountedReoptimizations
+            && hasOnlyExitedForInadequateCoverage()) {
+            baseline->m_uncountedCoverageReoptimizations++;
+            dataLogLnIf(Options::verboseOSR(), "Not counting reoptimization of ", *this, " because it only exited into code that had never run.");
+        } else if (reason == Profiler::JettisonDueToUnprofiledWatchpoint && baseline->m_uncountedWatchpointReoptimizations < maxUncountedReoptimizations) {
+            baseline->m_uncountedWatchpointReoptimizations++;
+            dataLogLnIf(Options::verboseOSR(), "Not counting reoptimization of ", *this, " because a watchpoint it relied on fired.");
+        } else {
+            baseline->countReoptimization();
+            dataLogLnIf(DFG::shouldDumpDisassembly(), "    Did count reoptimization for ", *this);
+        }
     }
 #endif // ENABLE(DFG_JIT)
 
@@ -2495,13 +2510,14 @@ void CodeBlock::countReoptimization()
 unsigned CodeBlock::numberOfDFGCompiles()
 {
     ASSERT(JITCode::isBaselineCode(jitType()));
+    unsigned reoptimizations = m_reoptimizationRetryCounter + m_uncountedCoverageReoptimizations + m_uncountedWatchpointReoptimizations;
     if (Options::testTheFTL()) {
         if (m_didFailFTLCompilation)
             return 1000000;
-        return (m_hasBeenCompiledWithFTL ? 1 : 0) + m_reoptimizationRetryCounter;
+        return (m_hasBeenCompiledWithFTL ? 1 : 0) + reoptimizations;
     }
     CodeBlock* replacement = this->replacement();
-    return ((replacement && JSC::JITCode::isOptimizingJIT(replacement->jitType())) ? 1 : 0) + m_reoptimizationRetryCounter;
+    return ((replacement && JSC::JITCode::isOptimizingJIT(replacement->jitType())) ? 1 : 0) + reoptimizations;
 }
 
 const BaselineExecutionCounter& CodeBlock::baselineExecuteCounter()
@@ -3131,6 +3147,44 @@ void CodeBlock::tallyFrequentExitSites()
         RELEASE_ASSERT_NOT_REACHED();
         break;
     }
+}
+
+bool CodeBlock::hasOnlyExitedForInadequateCoverage()
+{
+    // Exiting into an inlined callee does not necessarily refresh the predictions the next
+    // compile reads from that callee, so such an exit keeps the reoptimization counted.
+    bool sawExit = false;
+    auto considerExit = [&](const DFG::OSRExitBase& exit) {
+        if (!exitKindMayJettison(exit.m_kind))
+            return true;
+        sawExit = true;
+        return exit.m_kind == InadequateCoverage && !exit.m_codeOriginForExitProfile.inlineCallFrame();
+    };
+    switch (jitType()) {
+    case JITType::DFGJIT: {
+        auto* jitCode = m_jitCode->dfg();
+        if (auto* jitData = dfgJITData()) {
+            for (auto& stub : jitData->exitStubs()) {
+                if (!considerExit(jitCode->m_osrExits.at(stub.exitIndex)))
+                    return false;
+            }
+        }
+        break;
+    }
+#if ENABLE(FTL_JIT)
+    case JITType::FTLJIT: {
+        auto* jitCode = m_jitCode->ftl();
+        for (auto& stub : jitCode->m_osrExitStubs) {
+            if (!considerExit(jitCode->osrExit(stub.exitIndex)))
+                return false;
+        }
+        break;
+    }
+#endif
+    default:
+        break;
+    }
+    return sawExit;
 }
 #endif // ENABLE(DFG_JIT)
 
