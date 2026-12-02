@@ -928,6 +928,20 @@ class TestPortRelevance(unittest.TestCase):
             'Source/JavaScriptCore/API/glib/JSCContext.cpp',
             'Tools/wpe/backends/HeadlessViewBackend.cpp',
             'Tools/MiniBrowser/gtk/main.c',
+            'Source/WebCore/crypto/openssl/CryptoAlgorithmAESCBCOpenSSL.cpp',
+            'Source/WebCore/PAL/pal/crypto/openssl/CryptoDigestOpenSSL.cpp',
+            'Source/WebCore/crypto/gcrypt/CryptoAlgorithmAESCBCGCrypt.cpp',
+            'Source/WebCore/PAL/pal/crypto/tasn1/Utilities.cpp',
+            'Source/WebCore/platform/graphics/vulkan/VulkanHandle.h',
+            'Source/WebCore/platform/graphics/holepunch/MediaPlayerPrivateHolePunch.cpp',
+            'Source/WebCore/platform/text/hyphen/HyphenationLibHyphen.cpp',
+            'Source/WebCore/platform/text/enchant/TextCheckerEnchant.cpp',
+            'Source/WebCore/platform/spiel/PlatformSpeechSynthesizerSpiel.cpp',
+            'Source/WebCore/platform/xdg/MIMETypeRegistryXdg.cpp',
+            'Source/WebKit/UIProcess/geoclue/GeoclueGeolocationProvider.cpp',
+            'Source/WebKit/UIProcess/XR/openxr/OpenXRAnchorManager.cpp',
+            'Source/ThirdParty/libsysprof-capture/CMakeLists.txt',
+            'Tools/jhbuild/jhbuild-minimal-plus-gstreamer.modules',
         )
 
     def test_windows_and_playstation_directories(self):
@@ -965,6 +979,7 @@ class TestPortRelevance(unittest.TestCase):
             'Source/ThirdParty/ANGLE/src/libANGLE/renderer/gl/glx/DisplayGLX.cpp',
             'Source/ThirdParty/ANGLE/src/common/apple/foo.h',
             'Source/ThirdParty/libwebrtc/Source/webrtc/modules/audio_device/mac/audio_device_mac.cc',
+            'Source/ThirdParty/libwebrtc/Source/third_party/boringssl/src/include/openssl/aead.h',
         )
 
     def test_layout_tests_platform(self):

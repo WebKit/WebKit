@@ -108,7 +108,8 @@ DIRECTORY_PORTS = {
     **{name: NON_APPLE_PORTS for name in (
         b'gtk', b'wpe', b'WPEPlatform', b'glib', b'gstreamer', b'soup', b'atspi', b'linux', b'wayland', b'gbm',
         b'drm', b'manette', b'x11', b'skia', b'texmap', b'coordinated', b'CoordinatedGraphics', b'nicosia', b'cairo',
-        b'adwaita', b'curl', b'libwpe',
+        b'adwaita', b'curl', b'libwpe', b'openssl', b'gcrypt', b'tasn1', b'vulkan', b'holepunch', b'hyphen',
+        b'enchant', b'spiel', b'xdg', b'geoclue', b'openxr', b'libsysprof-capture', b'jhbuild',
     )},
     b'win': frozenset({WIN}),
     b'playstation': frozenset({PLAYSTATION}),
