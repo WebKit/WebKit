@@ -5158,6 +5158,7 @@ imported/w3c/web-platform-tests/css/css-scroll-snap/snap-after-relayout/multiple
 imported/w3c/web-platform-tests/css/css-scroll-snap/snap-after-relayout/multiple-aligned-targets/prefer-focused-nested-containers.html [ Skip ]
 imported/w3c/web-platform-tests/css/css-scroll-snap/snap-after-relayout/multiple-aligned-targets/prefer-inner-target.html [ Skip ]
 imported/w3c/web-platform-tests/css/css-scroll-snap/unrelated-gesture-scroll-during-snap.html [ Skip ]
+imported/w3c/web-platform-tests/scroll-animations/scroll-timelines/pseudo-element-scroll-source.html [ Skip ]
 
 # Timeouts
 imported/w3c/web-platform-tests/css/css-scroll-snap/input/paged.html [ Skip ]

@@ -167,6 +167,18 @@ RefPtr<Element> ScrollTimeline::source() const
     return nullptr;
 }
 
+const RenderElement* ScrollTimeline::sourceRenderer() const
+{
+    if (m_scroller == Scroller::Self) {
+        if (auto styleable = m_source.styleable())
+            return styleable->renderer();
+        return nullptr;
+    }
+    if (RefPtr source = this->source())
+        return source->renderer();
+    return nullptr;
+}
+
 void ScrollTimeline::setSource(Element* source)
 {
     if (source)
@@ -275,10 +287,8 @@ bool ScrollTimeline::isVerticalAxis(WritingMode writingMode) const
 ScrollTimeline::ResolvedScrollDirection ScrollTimeline::resolvedScrollDirection() const
 {
     auto writingMode = [&] -> WritingMode {
-        if (RefPtr source = this->source()) {
-            if (auto* renderer = source->renderer())
-                return renderer->style().writingMode();
-        }
+        if (CheckedPtr renderer = sourceRenderer())
+            return renderer->style().writingMode();
 
         return { Style::ComputedStyle::initialWritingMode(), Style::ComputedStyle::initialDirection(), Style::ComputedStyle::initialTextOrientation() };
     }();
@@ -296,10 +306,10 @@ ScrollTimeline::ResolvedScrollDirection ScrollTimeline::resolvedScrollDirection(
 
 auto ScrollTimeline::computeCurrentTimeData() const -> CurrentTimeData
 {
-    RefPtr source = this->source();
-    if (!source)
+    CheckedPtr renderer = sourceRenderer();
+    if (!renderer)
         return { };
-    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(protect(source->renderer()), protect(source->document()));
+    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(renderer, protect(renderer->document()));
     if (!sourceScrollableArea)
         return { };
     auto scrollDirection = resolvedScrollDirection();
@@ -379,7 +389,7 @@ ScrollableArea* ScrollTimeline::scrollableAreaForSourceRenderer(const RenderElem
     if (!renderBox)
         return nullptr;
 
-    if (renderer->element() == Ref { document }->scrollingElement())
+    if (RefPtr element = renderer->element(); element && element == Ref { document }->scrollingElement())
         return &renderer->view().frameView();
 
     return renderBox->hasLayer() ? renderBox->layer()->scrollableArea() : nullptr;
@@ -467,13 +477,13 @@ bool ScrollTimeline::matchesAnonymousScrollFunctionForSource(const Style::Scroll
 #if ENABLE(THREADED_ANIMATIONS)
 bool ScrollTimeline::canBeAccelerated() const
 {
-    RefPtr source = this->source();
-    if (!source)
+    CheckedPtr renderer = sourceRenderer();
+    if (!renderer)
         return false;
 
-    ASSERT(source->document().settings().threadedScrollDrivenAnimationsEnabled());
+    ASSERT(renderer->document().settings().threadedScrollDrivenAnimationsEnabled());
 
-    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(protect(source->renderer()), protect(source->document()));
+    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(renderer, protect(renderer->document()));
     return sourceScrollableArea && !!sourceScrollableArea->scrollingNodeID();
 }
 
@@ -489,10 +499,10 @@ void ScrollTimeline::scheduleAcceleratedRepresentationUpdate()
 
 ProgressResolutionData ScrollTimeline::computeProgressResolutionData() const
 {
-    ASSERT(this->source());
-    ASSERT(this->source()->document().settings().threadedScrollDrivenAnimationsEnabled());
-    Ref source = *this->source();
-    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(protect(source->renderer()), protect(source->document()));
+    CheckedPtr renderer = sourceRenderer();
+    ASSERT(renderer);
+    ASSERT(renderer->document().settings().threadedScrollDrivenAnimationsEnabled());
+    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(renderer, protect(renderer->document()));
     ASSERT(sourceScrollableArea);
     ASSERT(sourceScrollableArea->scrollingNodeID());
 
@@ -534,8 +544,8 @@ std::optional<ScrollingNodeID> ScrollTimeline::scrollingNodeIDForTesting() const
 
 ScrollableArea* ScrollTimeline::sourceScrollableArea() const
 {
-    if (RefPtr source = this->source())
-        return scrollableAreaForSourceRenderer(protect(source->renderer()), protect(source->document()));
+    if (CheckedPtr renderer = sourceRenderer())
+        return scrollableAreaForSourceRenderer(renderer.get(), protect(renderer->document()));
     return nullptr;
 }
 
