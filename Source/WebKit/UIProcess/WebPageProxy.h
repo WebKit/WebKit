@@ -2019,8 +2019,8 @@ public:
     void didChangeProcessIsResponsive();
 
 #if PLATFORM(IOS_FAMILY)
-    void processWillBecomeSuspended();
-    void processWillBecomeForeground();
+    void processWillBecomeSuspended(WebProcessProxy&);
+    void processWillBecomeForeground(WebProcessProxy&);
 #endif
 
     void processDidUpdateThrottleState();

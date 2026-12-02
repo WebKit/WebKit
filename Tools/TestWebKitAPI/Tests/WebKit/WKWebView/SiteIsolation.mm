@@ -25071,6 +25071,60 @@ TEST(SiteIsolation, AcceptsFirstMouseRedispatchToFrameInAnotherPageIsRejected)
 
 #endif // ENABLE(IPC_TESTING_API)
 
+#if USE(RUNNINGBOARD)
+TEST(SiteIsolation, IFrameProcessFollowsInactiveSchedulingPolicy)
+{
+    HTTPServer server({
+        { "/example"_s, { "<iframe src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "hi"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    configuration.get().preferences.inactiveSchedulingPolicy = WKInactiveSchedulingPolicyThrottle;
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+
+    [webView setHidden:YES];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    pid_t iframeProcess = [webView firstChildFrame]._processIdentifier;
+    EXPECT_NE(iframeProcess, [webView _webProcessIdentifier]);
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView _processAssertionTypeForTesting] isEqualToString:@"near-suspended"]
+            && [[webView _processAssertionTypeForTestingInProcess:iframeProcess] isEqualToString:@"near-suspended"];
+    }));
+}
+
+TEST(SiteIsolation, InactiveSchedulingPolicyChangeAfterLoadApplies)
+{
+    HTTPServer server({
+        { "/example"_s, { "<iframe src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "hi"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    configuration.get().preferences.inactiveSchedulingPolicy = WKInactiveSchedulingPolicySuspend;
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+
+    [webView setHidden:YES];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    pid_t iframeProcess = [webView firstChildFrame]._processIdentifier;
+    EXPECT_NE(iframeProcess, [webView _webProcessIdentifier]);
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![webView _processAssertionTypeForTesting] && ![webView _processAssertionTypeForTestingInProcess:iframeProcess];
+    }));
+
+    [webView configuration].preferences.inactiveSchedulingPolicy = WKInactiveSchedulingPolicyThrottle;
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView _processAssertionTypeForTesting] isEqualToString:@"near-suspended"]
+            && [[webView _processAssertionTypeForTestingInProcess:iframeProcess] isEqualToString:@"near-suspended"];
+    }));
+}
+#endif
+
 } // namespace TestWebKitAPI
 
 #endif // PLATFORM(MAC)

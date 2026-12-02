@@ -1783,22 +1783,25 @@ void WebPageProxy::willOpenAppLink()
     });
 }
 
-void WebPageProxy::processWillBecomeSuspended()
+void WebPageProxy::processWillBecomeSuspended(WebProcessProxy& process)
 {
     if (!hasRunningProcess())
         return;
 
-    m_hasNetworkRequestsOnSuspended = pageLoadState().networkRequestsInProgress();
-    if (m_hasNetworkRequestsOnSuspended)
-        setNetworkRequestsInProgress(false);
+    // m_hasNetworkRequestsInProgress only tracks the main frame process.
+    if (&process == &siteIsolatedProcess()) {
+        m_hasNetworkRequestsOnSuspended = m_hasNetworkRequestsInProgress;
+        if (m_hasNetworkRequestsOnSuspended)
+            setNetworkRequestsInProgress(false);
+    }
 }
 
-void WebPageProxy::processWillBecomeForeground()
+void WebPageProxy::processWillBecomeForeground(WebProcessProxy& process)
 {
     if (!hasRunningProcess())
         return;
 
-    if (m_hasNetworkRequestsOnSuspended) {
+    if (&process == &siteIsolatedProcess() && m_hasNetworkRequestsOnSuspended) {
         setNetworkRequestsInProgress(true);
         m_hasNetworkRequestsOnSuspended = false;
     }

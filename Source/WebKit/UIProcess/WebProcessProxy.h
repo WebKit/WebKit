@@ -545,6 +545,7 @@ public:
     static void resetAccessibilityModeForTesting();
 
     void updateAudibleMediaAssertions();
+    void updateNearSuspendedAssertionPolicy();
     void updateMediaStreamingActivity();
 
     void setRemoteWorkerUserAgent(const String&);

@@ -145,6 +145,7 @@ public:
     ProcessThrottleState currentState() const { return m_state; }
     bool isHoldingNearSuspendedAssertion() const { return m_assertion && m_assertion->type() == ProcessAssertionType::NearSuspended; }
     std::optional<ProcessAssertionType> assertionTypeForTesting() const { return m_assertion ? std::optional { m_assertion->type() } : std::nullopt; }
+    bool isDropNearSuspendedAssertionTimerActiveForTesting() const { return m_dropNearSuspendedAssertionTimer.isActive(); }
 
     void setShouldBackgroundActivitiesUseIdleJetsamBand(bool);
 
