@@ -66,6 +66,8 @@ public:
         using IteratorType = OrderedHashTableIterator<OrderedHashTable, ValueType>;
         IteratorType iterator;
         bool isNewEntry;
+
+        explicit operator bool() const { return isNewEntry; }
     };
 
     using iterator = OrderedHashTableIterator<OrderedHashTable, ValueType>;

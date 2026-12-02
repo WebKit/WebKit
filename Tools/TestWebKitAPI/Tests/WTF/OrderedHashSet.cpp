@@ -28,6 +28,8 @@
 
 #include "Helpers/Test.h"
 #include "MoveOnly.h"
+#include <ranges>
+#include <wtf/Vector.h>
 #include <wtf/text/StringHash.h>
 #include <wtf/text/WTFString.h>
 
@@ -906,6 +908,122 @@ TEST(WTF_OrderedHashSet, EqualIgnoringOrderEmpty)
 
     a.add("key"_s);
     EXPECT_FALSE(equalIgnoringOrder(a, b));
+}
+
+static_assert(std::ranges::bidirectional_range<OrderedHashSet<int>>);
+static_assert(std::ranges::bidirectional_range<const OrderedHashSet<int>>);
+
+static_assert(!std::is_convertible_v<OrderedHashSet<int>::AddResult, bool>);
+static_assert(std::is_constructible_v<bool, OrderedHashSet<int>::AddResult>);
+
+static_assert(!std::is_constructible_v<OrderedHashSet<int>, int>);
+static_assert(std::is_constructible_v<OrderedHashSet<int>, Vector<int>&>);
+static_assert(std::is_constructible_v<OrderedHashSet<int>, const Vector<int>&>);
+static_assert(!std::is_convertible_v<Vector<int>, OrderedHashSet<int>>);
+static_assert(std::is_constructible_v<OrderedHashSet<MoveOnly>, Vector<MoveOnly>&&>);
+
+TEST(WTF_OrderedHashSet, AddResultOperatorBool)
+{
+    OrderedHashSet<int> set;
+
+    if (auto result = set.add(1))
+        EXPECT_EQ(1, *result.iterator);
+    else
+        FAIL();
+
+    if (set.add(1))
+        FAIL();
+
+    EXPECT_TRUE(set.add(2));
+    EXPECT_FALSE(set.add(2));
+    EXPECT_EQ(2u, set.size());
+}
+
+TEST(WTF_OrderedHashSet, TakeFirstAndTakeLast)
+{
+    OrderedHashSet<String> set;
+    set.add("three"_s);
+    set.add("one"_s);
+    set.add("two"_s);
+    set.add("four"_s);
+
+    EXPECT_EQ("three"_s, set.takeFirst());
+    EXPECT_EQ("four"_s, set.takeLast());
+    EXPECT_EQ(2u, set.size());
+    EXPECT_EQ("one"_s, set.first());
+    EXPECT_EQ("two"_s, set.last());
+
+    EXPECT_EQ("two"_s, set.takeLast());
+    EXPECT_EQ("one"_s, set.takeLast());
+    EXPECT_TRUE(set.isEmpty());
+
+    EXPECT_TRUE(set.takeFirst().isNull());
+    EXPECT_TRUE(set.takeLast().isNull());
+}
+
+TEST(WTF_OrderedHashSet, OperatorEqual)
+{
+    OrderedHashSet<String> a;
+    OrderedHashSet<String> b;
+    EXPECT_TRUE(a == b);
+
+    a.add("one"_s);
+    a.add("two"_s);
+    EXPECT_FALSE(a == b);
+
+    b.add("one"_s);
+    b.add("two"_s);
+    EXPECT_TRUE(a == b);
+    EXPECT_TRUE(b == a);
+
+    // Same values in a different order are not equal, but are equal ignoring order.
+    OrderedHashSet<String> reversed;
+    reversed.add("two"_s);
+    reversed.add("one"_s);
+    EXPECT_FALSE(a == reversed);
+    EXPECT_TRUE(a != reversed);
+    EXPECT_TRUE(equalIgnoringOrder(a, reversed));
+
+    OrderedHashSet<String> differentValue;
+    differentValue.add("one"_s);
+    differentValue.add("deux"_s);
+    EXPECT_FALSE(a == differentValue);
+    EXPECT_FALSE(equalIgnoringOrder(a, differentValue));
+
+    // Deleted slots do not affect equality.
+    OrderedHashSet<String> withHoles;
+    withHoles.add("zero"_s);
+    withHoles.add("one"_s);
+    withHoles.add("three"_s);
+    withHoles.add("two"_s);
+    withHoles.remove("zero"_s);
+    withHoles.remove("three"_s);
+    EXPECT_TRUE(a == withHoles);
+}
+
+TEST(WTF_OrderedHashSet, ContainerConstructor)
+{
+    Vector<int> vector { 3, 1, 2, 1 };
+    OrderedHashSet<int> fromLvalue(vector);
+    EXPECT_EQ(3u, fromLvalue.size());
+    EXPECT_EQ(Vector<int>({ 3, 1, 2 }), copyToVector(fromLvalue));
+    EXPECT_EQ(4u, vector.size());
+
+    // A non-const lvalue OrderedHashSet must use the copy constructor rather than the container constructor.
+    OrderedHashSet<int> copy(fromLvalue);
+    EXPECT_TRUE(copy == fromLvalue);
+    EXPECT_EQ(3u, fromLvalue.size());
+
+    Vector<MoveOnly> moveOnlyVector;
+    moveOnlyVector.append(MoveOnly(2));
+    moveOnlyVector.append(MoveOnly(1));
+    moveOnlyVector.append(MoveOnly(3));
+    OrderedHashSet<MoveOnly> fromRvalue(WTF::move(moveOnlyVector));
+    EXPECT_EQ(3u, fromRvalue.size());
+    Vector<unsigned> values;
+    for (auto& value : fromRvalue)
+        values.append(value.value());
+    EXPECT_EQ(Vector<unsigned>({ 2, 1, 3 }), values);
 }
 
 } // namespace TestWebKitAPI
