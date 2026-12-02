@@ -101,17 +101,17 @@ public:
     CoordinatedPlatformLayerBuffer* showFirstCanvasFrame()
     {
         auto* frame = setCanvasFrame({ 40, 40 });
-        commitCanvasFrameSize();
+        commitCanvasBufferSize();
         compose({ CompositionReason::RenderingUpdate });
         paint();
         return frame;
     }
 
     // Like display() of the canvas delegate in the layer flush after the canvas took the size of the pending frame.
-    void commitCanvasFrameSize()
+    void commitCanvasBufferSize()
     {
         assertIsMainThread();
-        m_layer->commitOffscreenCanvasFrameSize();
+        m_layer->commitOffscreenCanvasBufferSize();
         m_layer->commitPendingRenderingUpdateProperties();
     }
 
@@ -234,7 +234,7 @@ TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameOfAnotherSizeWa
     EXPECT_TRUE(scene.paint().isEmpty());
     EXPECT_EQ(scene.shownBuffer(), firstFrame);
 
-    scene.commitCanvasFrameSize();
+    scene.commitCanvasBufferSize();
     scene.compose({ CompositionReason::RenderingUpdate });
     EXPECT_EQ(scene.paint(), IntRect(100, 100, 80, 80));
     EXPECT_EQ(scene.shownBuffer(), frame);

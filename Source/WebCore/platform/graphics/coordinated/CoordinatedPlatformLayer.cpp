@@ -576,18 +576,18 @@ void CoordinatedPlatformLayer::discardVideoContentsBuffer()
 void CoordinatedPlatformLayer::setOffscreenCanvasContentsBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer)
 {
     ASSERT(buffer);
-    bool waitsForRenderingUpdate;
+    bool needsComposition;
     {
         Locker locker { m_offscreenCanvasContents.lock };
         auto size = buffer->size();
-        m_offscreenCanvasContents.lastFrameSize = size;
+        m_offscreenCanvasContents.lastBufferSize = size;
         m_offscreenCanvasContents.buffer = WTF::move(buffer);
         // The rendering update that brings the new size requests the composition that shows the frame.
-        auto& frameSize = m_offscreenCanvasContents.frameSize;
-        waitsForRenderingUpdate = !frameSize.isEmpty() && size != frameSize;
+        auto& committedBufferSize = m_offscreenCanvasContents.committedBufferSize;
+        needsComposition = committedBufferSize.isEmpty() || size == committedBufferSize;
     }
 
-    if (!waitsForRenderingUpdate)
+    if (needsComposition)
         requestComposition(CompositionReason::OffscreenCanvas);
 }
 
@@ -597,21 +597,21 @@ void CoordinatedPlatformLayer::discardOffscreenCanvasContentsBuffer()
     m_offscreenCanvasContents.buffer = std::nullopt;
 }
 
-void CoordinatedPlatformLayer::commitOffscreenCanvasFrameSize()
+void CoordinatedPlatformLayer::commitOffscreenCanvasBufferSize()
 {
     assertIsMainThread();
     IntSize size;
     {
         Locker locker { m_offscreenCanvasContents.lock };
-        size = m_offscreenCanvasContents.lastFrameSize;
+        size = m_offscreenCanvasContents.lastBufferSize;
     }
     if (size.isEmpty())
         return;
-    if (m_offscreenCanvasFrameSize == size)
+    if (m_offscreenCanvasBufferSize == size)
         return;
 
-    m_offscreenCanvasFrameSize = size;
-    addPendingChange(Change::OffscreenCanvasFrameSize);
+    m_offscreenCanvasBufferSize = size;
+    addPendingChange(Change::OffscreenCanvasBufferSize);
 }
 
 #if ENABLE(VIDEO) && USE(GSTREAMER_GL)
@@ -1170,8 +1170,8 @@ bool CoordinatedPlatformLayer::commitPendingRenderingUpdateProperties()
         properties.imageBackingStore = m_imageBackingStore;
     if (changes.contains(Change::ContentsBuffer))
         properties.contentsBuffer = WTF::move(m_contentsBuffer);
-    if (changes.contains(Change::OffscreenCanvasFrameSize))
-        properties.offscreenCanvasFrameSize = m_offscreenCanvasFrameSize;
+    if (changes.contains(Change::OffscreenCanvasBufferSize))
+        properties.offscreenCanvasBufferSize = m_offscreenCanvasBufferSize;
     if (changes.contains(Change::BackingStore)) {
         properties.hasBackingStore = !!m_backingStoreProxy;
         if (properties.hasBackingStore)
@@ -1301,9 +1301,9 @@ void CoordinatedPlatformLayer::flushCompositingStateProperties(const OptionSet<C
         layer.setImageBackingStore(properties->imageBackingStore);
     if (changes.contains(Change::ContentsBuffer))
         layer.setContentsBuffer(WTF::move(properties->contentsBuffer));
-    if (changes.contains(Change::OffscreenCanvasFrameSize)) {
+    if (changes.contains(Change::OffscreenCanvasBufferSize)) {
         Locker locker { m_offscreenCanvasContents.lock };
-        m_offscreenCanvasContents.frameSize = properties->offscreenCanvasFrameSize;
+        m_offscreenCanvasContents.committedBufferSize = properties->offscreenCanvasBufferSize;
     }
     if (changes.contains(Change::BackingStore))
         layer.setUseBackingStore(properties->hasBackingStore, properties->animatedBackingStoreClient);
@@ -1402,8 +1402,8 @@ void CoordinatedPlatformLayer::flushCompositingStateOffscreenCanvasContents(cons
         return;
 
     // A frame of another size waits for the rendering update that brings the contents rect for that size.
-    auto& frameSize = m_offscreenCanvasContents.frameSize;
-    if (!frameSize.isEmpty() && (*m_offscreenCanvasContents.buffer)->size() != frameSize)
+    auto& committedBufferSize = m_offscreenCanvasContents.committedBufferSize;
+    if (!committedBufferSize.isEmpty() && (*m_offscreenCanvasContents.buffer)->size() != committedBufferSize)
         return;
 
     auto& layer = ensureTarget();

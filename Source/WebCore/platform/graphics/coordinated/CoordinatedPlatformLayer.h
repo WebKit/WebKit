@@ -189,7 +189,7 @@ public:
     void setOffscreenCanvasContentsBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&);
     void discardOffscreenCanvasContentsBuffer();
     // This must be used on the main thread, in the layer flush that brings the geometry for the last frame.
-    void commitOffscreenCanvasFrameSize();
+    void commitOffscreenCanvasBufferSize();
 #endif
 #if ENABLE(VIDEO) && USE(GSTREAMER_GL)
     void replaceCurrentContentsBufferWithCopy();
@@ -323,7 +323,7 @@ private:
         Mask,
         MasksToBounds,
 #if !USE(TEXTURE_MAPPER)
-        OffscreenCanvasFrameSize,
+        OffscreenCanvasBufferSize,
 #endif
         Opacity,
         Position,
@@ -369,7 +369,7 @@ private:
         RefPtr<CoordinatedImageBackingStore> imageBackingStore;
         std::unique_ptr<CoordinatedPlatformLayerBuffer> contentsBuffer;
 #if !USE(TEXTURE_MAPPER)
-        IntSize offscreenCanvasFrameSize;
+        IntSize offscreenCanvasBufferSize;
 #endif
         bool hasBackingStore { false };
         RefPtr<CoordinatedAnimatedBackingStoreClient> animatedBackingStoreClient;
@@ -543,14 +543,14 @@ private:
     Lock m_committedRenderingUpdatesLock;
     Deque<RenderingUpdateProperties> m_committedRenderingUpdates WTF_GUARDED_BY_LOCK(m_committedRenderingUpdatesLock);
 
-    IntSize m_offscreenCanvasFrameSize WTF_GUARDED_BY_CAPABILITY(mainThread);
+    IntSize m_offscreenCanvasBufferSize WTF_GUARDED_BY_CAPABILITY(mainThread);
     // Frames that an OffscreenCanvas commits on its own thread.
     struct {
         Lock lock;
         std::optional<std::unique_ptr<CoordinatedPlatformLayerBuffer>> buffer WTF_GUARDED_BY_LOCK(lock);
-        // The size of the last frame, and the one in the rendering update that the compositor applied last.
-        IntSize lastFrameSize WTF_GUARDED_BY_LOCK(lock);
-        IntSize frameSize WTF_GUARDED_BY_LOCK(lock);
+        // The size of the last buffer, and the one committed in the rendering update that the compositor applied last.
+        IntSize lastBufferSize WTF_GUARDED_BY_LOCK(lock);
+        IntSize committedBufferSize WTF_GUARDED_BY_LOCK(lock);
     } m_offscreenCanvasContents;
 #endif
 };

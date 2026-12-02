@@ -83,7 +83,7 @@ void GraphicsLayerAsyncContentsDisplayDelegateCoordinated::display(CoordinatedPl
 #else
     // Frames come through setOffscreenCanvasContentsBuffer(), so the layer flush only commits their size.
     UNUSED_PARAM(dirtyRegion);
-    layer.commitOffscreenCanvasFrameSize();
+    layer.commitOffscreenCanvasBufferSize();
 #endif
 }
 
