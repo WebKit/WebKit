@@ -85,8 +85,7 @@ void FrameTimelineAgent::internalStop()
 bool FrameTimelineAgent::shouldToggleInstrument(Inspector::Protocol::Timeline::Instrument instrument) const
 {
     // CPU and Memory stay off: their data covers the whole process, so the frontend picks which target in a
-    // process tracks them. Animation tracking stays on the page target, so the getters of that instrument would
-    // reach the page's agents.
+    // process tracks them. Animation stays off until the frontend handles tracking updates from frame targets.
     return instrument == Inspector::Protocol::Timeline::Instrument::Timeline
         || instrument == Inspector::Protocol::Timeline::Instrument::ScriptProfiler
         || instrument == Inspector::Protocol::Timeline::Instrument::Heap;

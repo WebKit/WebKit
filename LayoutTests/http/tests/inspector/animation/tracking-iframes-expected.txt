@@ -1,0 +1,13 @@
+Tests that Animation tracking on the page target reports the CSS animations of same-site and cross-origin iframes when Site Isolation is disabled.
+
+
+
+== Running test suite: Animation.Tracking.IFrames
+-- Running test case: Animation.Tracking.IFrames.SameSiteAndCrossOrigin
+PASS: The "same-site" animation should become active.
+PASS: The "same-site" animation's node should be the animated element.
+PASS: The "cross-origin" animation should become active.
+PASS: The "cross-origin" animation's node should be the animated element.
+PASS: The "same-site" animation should be reported once.
+PASS: The "cross-origin" animation should be reported once.
+

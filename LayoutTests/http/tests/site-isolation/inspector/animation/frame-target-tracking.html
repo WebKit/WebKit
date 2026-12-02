@@ -1,0 +1,157 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+let iframe;
+
+function addCrossOriginIFrame() {
+    let crossOriginHost = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
+    iframe = document.createElement("iframe");
+    iframe.src = `http://${crossOriginHost}:8000/site-isolation/inspector/animation/resources/iframe-with-css-animation.html`;
+    document.body.appendChild(iframe);
+}
+
+function removeIFrame() {
+    iframe.remove();
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Animation.FrameTargetTracking");
+
+    // Take the events at the observer, so they keep their target and don't start a timeline capture.
+    let trackingEvents = [];
+    let trackingEventWaiters = [];
+    for (let type of ["trackingStart", "trackingUpdate", "trackingComplete"]) {
+        WI.AnimationObserver.prototype[type] = function(timestamp, event) {
+            trackingEvents.push({type, target: this._target, event});
+            trackingEventWaiters = trackingEventWaiters.filter((check) => !check());
+        };
+    }
+
+    function awaitTrackingEvent(predicate) {
+        return new Promise((resolve) => {
+            let check = () => {
+                let trackingEvent = trackingEvents.find(predicate);
+                if (!trackingEvent)
+                    return false;
+                resolve(trackingEvent);
+                return true;
+            };
+            if (!check())
+                trackingEventWaiters.push(check);
+        });
+    }
+
+    function awaitTrackingEventOfType(type, target) {
+        return awaitTrackingEvent((trackingEvent) => trackingEvent.type === type && trackingEvent.target === target);
+    }
+
+    async function evaluateInTarget(target, expression) {
+        let response = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test"});
+        InspectorTest.assert(!response.wasThrown, `Should evaluate "${expression}" without an exception.`);
+    }
+
+    let iframeTarget = null;
+
+    suite.addTestCase({
+        name: "SiteIsolation.Animation.FrameTargetTracking.CrossOriginIFrame",
+        description: "A CSS animation in a cross-origin iframe should be tracked by that iframe's frame target from start to end, with a node in that target's DOM tree, while the page target reports nothing.",
+        async test() {
+            InspectorTest.evaluateInPage("addCrossOriginIFrame()");
+            iframeTarget = await waitForFrameTargetForURLContaining("iframe-with-css-animation.html");
+            InspectorTest.assert(iframeTarget, "Should have the cross-origin iframe's target.");
+
+            // The iframe's DOM agent only pushes nodes once the frontend has requested its document.
+            if (!WI.domManager.frameTargetDocumentForTarget(iframeTarget)) {
+                await new Promise((resolve) => {
+                    let listener = WI.domManager.addEventListener(WI.DOMManager.Event.FrameDocumentAvailable, (event) => {
+                        if (event.data.target !== iframeTarget)
+                            return;
+                        WI.domManager.removeEventListener(WI.DOMManager.Event.FrameDocumentAvailable, listener);
+                        resolve();
+                    });
+                });
+            }
+            await waitForExpressionInTarget(iframeTarget, "document.readyState === 'complete'");
+
+            InspectorTest.expectThat(iframeTarget.hasCommand("Animation.startTracking"), "The iframe's target should have the Animation.startTracking command.");
+
+            // The page target is in another process than the iframe, so it should not see the iframe's animation.
+            await Promise.all([
+                WI.pageTarget.AnimationAgent.startTracking(),
+                iframeTarget.AnimationAgent.startTracking(),
+                awaitTrackingEventOfType("trackingStart", WI.pageTarget),
+                awaitTrackingEventOfType("trackingStart", iframeTarget),
+            ]);
+            InspectorTest.pass("The page target and the iframe's target should send trackingStart.");
+
+            await evaluateInTarget(iframeTarget, "startCSSAnimation()");
+            let activeUpdate = await awaitTrackingEvent((trackingEvent) => trackingEvent.type === "trackingUpdate" && trackingEvent.event.animationState === "active");
+            let trackingAnimationId = activeUpdate.event.trackingAnimationId;
+            InspectorTest.expectEqual(activeUpdate.target, iframeTarget, "The active update should come from the iframe's target.");
+
+            let firstUpdate = trackingEvents.find((trackingEvent) => trackingEvent.type === "trackingUpdate" && trackingEvent.event.trackingAnimationId === trackingAnimationId);
+            InspectorTest.expectEqual(firstUpdate.event.animationName, "test", "The first update should name the CSS animation.");
+            let node = WI.domManager.nodeForIdInTarget(firstUpdate.event.nodeId, iframeTarget);
+            InspectorTest.expectEqual(node?.getAttribute("id"), "animating", "The first update's node should resolve in the iframe's target to the animated element.");
+
+            await evaluateInTarget(iframeTarget, "document.getAnimations()[0].cancel()");
+            let canceledUpdate = await awaitTrackingEvent((trackingEvent) => trackingEvent.type === "trackingUpdate" && trackingEvent.event.animationState === "canceled");
+            InspectorTest.expectEqual(canceledUpdate.event.trackingAnimationId, trackingAnimationId, "The canceled update should be for the animation that was active.");
+            InspectorTest.expectEqual(canceledUpdate.target, iframeTarget, "The canceled update should come from the iframe's target.");
+
+            await Promise.all([
+                WI.pageTarget.AnimationAgent.stopTracking(),
+                iframeTarget.AnimationAgent.stopTracking(),
+                awaitTrackingEventOfType("trackingComplete", WI.pageTarget),
+                awaitTrackingEventOfType("trackingComplete", iframeTarget),
+            ]);
+            InspectorTest.pass("The page target and the iframe's target should send trackingComplete.");
+
+            let updates = trackingEvents.filter((trackingEvent) => trackingEvent.type === "trackingUpdate");
+            InspectorTest.expectEqual(updates.filter((trackingEvent) => trackingEvent.target === WI.pageTarget).length, 0, "The page target should send no tracking updates.");
+            InspectorTest.expectThat(updates.every((trackingEvent) => trackingEvent.target === iframeTarget), "Only the iframe's target should send tracking updates.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Animation.FrameTargetTracking.IFrameRemovedWhileTracking",
+        description: "Removing a cross-origin iframe whose frame target is tracking an animation should remove the target cleanly.",
+        async test() {
+            InspectorTest.assert(iframeTarget, "Should have the cross-origin iframe's target from the previous test case.");
+            trackingEvents = [];
+
+            await Promise.all([
+                iframeTarget.AnimationAgent.startTracking(),
+                awaitTrackingEventOfType("trackingStart", iframeTarget),
+            ]);
+
+            await evaluateInTarget(iframeTarget, "startCSSAnimation()");
+            await awaitTrackingEvent((trackingEvent) => trackingEvent.type === "trackingUpdate" && trackingEvent.target === iframeTarget && trackingEvent.event.animationState === "active");
+            InspectorTest.pass("The iframe's target should track the new animation.");
+
+            let targetRemovedPromise = new Promise((resolve) => {
+                let listener = WI.targetManager.addEventListener(WI.TargetManager.Event.TargetRemoved, (event) => {
+                    if (event.data.target !== iframeTarget)
+                        return;
+                    WI.targetManager.removeEventListener(WI.TargetManager.Event.TargetRemoved, listener);
+                    resolve();
+                });
+            });
+            await InspectorTest.evaluateInPage("removeIFrame()");
+            await targetRemovedPromise;
+            InspectorTest.pass("The iframe's target should be removed while it is tracking.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Test that a frame target can track the CSS animations of its own frame.</p>
+</body>
+</html>
