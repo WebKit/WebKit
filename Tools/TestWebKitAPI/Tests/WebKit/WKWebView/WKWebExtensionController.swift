@@ -1074,6 +1074,96 @@ struct WKWebExtensionControllerTests {
     }
 
     @Test
+    func nonWebAccessibleResourceDeniedForSubframeNavigation() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                ""
+            }
+        }
+
+        let backgroundScript = """
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let extensionManifest: [String: Any] = [
+            "manifest_version": 3,
+
+            "name": "Test",
+            "description": "Test",
+            "version": "1.0",
+
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+
+            "content_scripts": [
+                [
+                    "js": ["content.js"],
+                    "matches": ["*://localhost/*"],
+                ]
+            ],
+
+            "web_accessible_resources": [
+                [
+                    "resources": ["public.html"],
+                    "matches": ["*://localhost/*"],
+                ]
+            ],
+        ]
+
+        let publicScript = """
+            setTimeout(() => browser.test.notifyPass(), 1000)
+            """
+
+        let secretScript = """
+            browser.test.notifyFail('secret.html is not a web accessible resource and should not have loaded')
+            """
+
+        // Navigate the already-committed extension frame to a resource that is not web
+        // accessible. The frame's committed URL is the extension origin at this point,
+        // but this URL should not be used to authorize the load.
+        let contentScript = """
+            const directFrame = document.createElement('iframe')
+            directFrame.src = browser.runtime.getURL('secret.html')
+            document.documentElement.appendChild(directFrame)
+
+            const primedFrame = document.createElement('iframe')
+
+            primedFrame.onload = () => {
+              primedFrame.src = browser.runtime.getURL('secret.html')
+            }
+
+            primedFrame.src = browser.runtime.getURL('public.html')
+            document.documentElement.appendChild(primedFrame)
+            """
+
+        let resources: [String: Any] = [
+            "background.js": backgroundScript,
+            "content.js": contentScript,
+            "public.js": publicScript,
+            "public.html": "<script type='module' src='public.js'></script>",
+            "secret.js": secretScript,
+            "secret.html": "<script type='module' src='secret.js'></script>",
+        ]
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: extensionManifest, resources: resources)
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: configuration.localhostAddress))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
     func webAccessibleResourcesV2() async throws {
         var server = try HTTPServer(protocol: .http) {
             Route("/", headerFields: ["Content-Type": "text/html"]) {
