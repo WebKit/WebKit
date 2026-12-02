@@ -532,7 +532,11 @@ void webkit_input_method_context_notify_surrounding(WebKitInputMethodContext* co
  *
  * Reset the @context.
  *
- * This will typically cause the input to clear the preedit state.
+ * This ends any composition in progress: the input method drops its preedit. The context may do
+ * this without emitting #WebKitInputMethodContext::preedit-changed or the other preedit signals, so the
+ * caller should drop its own copy of the preedit. Where the protocol's reset doesn't make the input
+ * method drop its preedit, as with text-input-v3, the context moves the input focus out and back
+ * in while a preedit is shown.
  *
  * Since: 2.28
  */
