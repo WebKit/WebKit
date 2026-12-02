@@ -385,7 +385,7 @@ void ProvisionalPageProxy::loadAlternateHTML(API::Navigation& navigation)
     if (!page)
         return;
 
-    if (RefPtr mainFrame = m_mainFrame)
+    if (RefPtr mainFrame = m_mainFrame; mainFrame && mainFrame != page->mainFrame())
         mainFrame->setUnreachableURL(navigation.unreachableURL());
 
     page->loadAlternateHTMLWithNavigationShared(protect(process()), m_webPageID, navigation, protect(browsingContextGroup()));

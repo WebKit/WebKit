@@ -2897,20 +2897,16 @@ void WebPageProxy::loadAlternateHTML(Ref<WebCore::DataSegment>&& htmlData, const
         RefPtr targetItem = failedNavigation->targetItem();
         auto loadType = failedNavigation->backForwardFrameLoadType();
         if (targetItem && loadType && WebCore::isBackForwardLoadType(*loadType) && targetItem == backForwardList().currentItem())
-            navigation->setFailedBackForwardLoad(*targetItem, *loadType);
+            navigation->setFailedBackForwardNavigation(*failedNavigation);
     }
 
-    Ref pageLoadState = internals().pageLoadState;
-    auto transaction = pageLoadState->transaction();
-
-    pageLoadState->setPendingAPIRequest(transaction, { navigation->navigationID(), unreachableURL });
-    pageLoadState->setUnreachableURL(transaction, unreachableURL);
-    pageLoadState->setBaseURL(transaction, baseURL);
+    {
+        Ref pageLoadState = internals().pageLoadState;
+        auto transaction = pageLoadState->transaction();
+        pageLoadState->setPendingAPIRequest(transaction, { navigation->navigationID(), unreachableURL });
+    }
 
     RefPtr mainFrame = m_mainFrame;
-    if (mainFrame)
-        mainFrame->setUnreachableURL(unreachableURL);
-
     // A load with an unreachable URL skips the navigation policy decision, which chooses the process for other navigations.
     if (mainFrame && !unreachableURL.isEmpty() && protect(preferences())->siteIsolationEnabled() && !Site { navigation->currentRequest().url() }.isEmpty()) {
         m_pendingAlternateHTMLNavigation = navigation.copyRef();
@@ -2931,11 +2927,17 @@ void WebPageProxy::cancelPendingAlternateHTMLLoad()
     if (!navigation->provisionalLoadErrorURL().isEmpty())
         m_isLoadingAlternateHTMLStringForFailingProvisionalLoad = false;
 
+    if (m_isClosed)
+        return;
+
     Ref pageLoadState = internals().pageLoadState;
     if (pageLoadState->pendingAPIRequest().navigationID == navigation->navigationID()) {
         auto transaction = pageLoadState->transaction();
         pageLoadState->clearPendingAPIRequest(transaction);
     }
+
+    if (RefPtr failedBackForwardNavigation = navigation->failedBackForwardNavigation())
+        restoreBackForwardListCurrentItemAfterCanceledTraversal(*failedBackForwardNavigation);
 }
 
 void WebPageProxy::loadAlternateHTMLWithNavigationShared(Ref<WebProcessProxy>&& process, WebCore::PageIdentifier webPageID, API::Navigation& navigation, BrowsingContextGroup& browsingContextGroup)
@@ -2944,6 +2946,16 @@ void WebPageProxy::loadAlternateHTMLWithNavigationShared(Ref<WebProcessProxy>&& 
     const auto& substituteData = *navigation.substituteData();
     URL baseURL { substituteData.baseURL };
     URL unreachableURL { navigation.unreachableURL() };
+
+    {
+        Ref pageLoadState = internals().pageLoadState;
+        auto transaction = pageLoadState->transaction();
+        pageLoadState->setUnreachableURL(transaction, unreachableURL);
+        pageLoadState->setBaseURL(transaction, baseURL);
+    }
+
+    if (RefPtr mainFrame = m_mainFrame)
+        mainFrame->setUnreachableURL(unreachableURL);
 
     LoadParameters loadParameters;
     loadParameters.navigationID = std::nullopt;
@@ -11669,6 +11681,9 @@ void WebPageProxy::didFinishLoadForFrame(IPC::Connection& connection, FrameIdent
     if (protect(preferences())->siteIsolationEnabled())
         frame->broadcastFrameTreeSyncData(frame->calculateFrameTreeSyncData());
 
+    if (isMainFrame)
+        m_isLoadingAlternateHTMLStringForFailingProvisionalLoad = false;
+
     Ref process = WebProcessProxy::fromConnection(connection);
     if (m_loaderClient)
         m_loaderClient->didFinishLoadForFrame(*this, *frame, navigation.get(), process->transformHandlesToObjects(protect(userData.object()).get()).get());
@@ -11697,8 +11712,6 @@ void WebPageProxy::didFinishLoadForFrame(IPC::Connection& connection, FrameIdent
 
     if (isMainFrame || protect(preferences())->siteIsolationEnabled())
         notifyProcessPoolToPrewarm();
-
-    m_isLoadingAlternateHTMLStringForFailingProvisionalLoad = false;
 }
 
 void WebPageProxy::didFailLoadForFrame(IPC::Connection& connection, FrameIdentifier frameID, FrameInfoData&& frameInfo, ResourceRequest&& request, std::optional<WebCore::NavigationIdentifier> navigationID, const ResourceError& error, const UserData& userData)
@@ -11733,6 +11746,7 @@ void WebPageProxy::didFailLoadForFrame(IPC::Connection& connection, FrameIdentif
     bool isMainFrame = frame->isMainFrame();
 
     if (isMainFrame) {
+        m_isLoadingAlternateHTMLStringForFailingProvisionalLoad = false;
         protectedPageLoadState->didFailLoad(transaction);
         internals().pageAllowedToRunInTheBackgroundActivityDueToTitleChanges = nullptr;
         internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications = nullptr;
@@ -17205,6 +17219,11 @@ void WebPageProxy::resetState(ResetStateReason resetStateReason)
 {
     m_mainFrame = nullptr;
     m_focusedFrame = nullptr;
+
+    if (resetStateReason != ResetStateReason::NavigationSwap) {
+        m_pendingAlternateHTMLNavigation = nullptr;
+        m_isLoadingAlternateHTMLStringForFailingProvisionalLoad = false;
+    }
 
 #if ENABLE(WEB_AUTHN) && ENABLE(WEBDRIVER_BIDI)
     abortPendingDigitalCredentialWaitHandlers("The page was reset."_s);
