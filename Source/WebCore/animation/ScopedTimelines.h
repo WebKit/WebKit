@@ -30,7 +30,7 @@
 #include "StyleNameScope.h"
 #include "Styleable.h"
 #include <wtf/CheckedRef.h>
-#include <wtf/ListHashSet.h>
+#include <wtf/OrderedHashSet.h>
 #include <wtf/text/AtomStringHash.h>
 
 namespace WebCore {
@@ -75,7 +75,7 @@ private:
     ScrollTimeline& inactiveTimeline(const AtomString&);
 
     using ScopeEntry = std::pair<Style::NameScope, WeakStyleable>;
-    ListHashSet<Ref<CSSAnimation>> m_cssAnimationsPendingAttachment;
+    OrderedHashSet<Ref<CSSAnimation>> m_cssAnimationsPendingAttachment;
     Vector<ScopeEntry> m_scopeEntries;
     HashMap<AtomString, Vector<Ref<ScrollTimeline>>> m_nameToTimelineMap;
     HashSet<Ref<ScrollTimeline>> m_removedTimelines;
