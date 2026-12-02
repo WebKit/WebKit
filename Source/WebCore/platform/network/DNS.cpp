@@ -120,7 +120,7 @@ bool IPAddress::isLoopback() const
 
 std::optional<IPAddress> IPAddress::fromString(const String& string)
 {
-#if OS(UNIX)
+#if OS(UNIX) || OS(WINDOWS)
     struct in6_addr addressV6;
     if (inet_pton(AF_INET6, makeUTF8CString(string).legacyCStringPointer(), &addressV6))
         return IPAddress { addressV6 };
@@ -129,7 +129,6 @@ std::optional<IPAddress> IPAddress::fromString(const String& string)
     if (inet_pton(AF_INET, makeUTF8CString(string).legacyCStringPointer(), &addressV4))
         return IPAddress { addressV4 };
 #else
-    // FIXME: Add support for this method on Windows.
     UNUSED_PARAM(string);
 #endif
     return std::nullopt;
