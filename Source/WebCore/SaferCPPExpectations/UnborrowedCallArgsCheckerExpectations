@@ -66,7 +66,6 @@ dom/EventPath.cpp
 dom/FragmentDirectiveGenerator.cpp
 dom/ImageOverlay.cpp
 dom/Node.cpp
-dom/TextEncoderStreamEncoder.cpp
 html/DOMFormData.cpp
 html/DOMTokenList.cpp
 html/FileInputType.cpp

@@ -1233,4 +1233,34 @@ TEST(WTF, StringViewUTF8Length)
     }
 }
 
+TEST(WTF, StringViewConvertToUTF8)
+{
+    auto expectSameAsUTF8CString = [](StringView view) {
+        Vector<char8_t> buffer(utf8Length(view));
+        convertToUTF8(view, buffer.mutableSpan());
+        EXPECT_EQ(Vector<char8_t> { makeUTF8CString(view).span() }, buffer);
+    };
+
+    expectSameAsUTF8CString({ });
+    expectSameAsUTF8CString("abc"_s);
+
+    std::array<Latin1Character, 4> latin1 { 'a', 0x80, 0xB6, 0xFF };
+    expectSameAsUTF8CString(std::span<const Latin1Character> { latin1 });
+
+    std::array<char16_t, 9> utf16 { u'a', 0xB6, 0x2603, 0xD83D, 0xDE00, 0xD800, u'b', 0xDC00, 0xD800 };
+    StringView utf16View { std::span<const char16_t> { utf16 } };
+    for (unsigned start = 0; start <= utf16View.length(); ++start) {
+        for (unsigned length = 0; start + length <= utf16View.length(); ++length)
+            expectSameAsUTF8CString(utf16View.substring(start, length));
+    }
+
+    for (size_t position : { 0, 15, 16, 17, 31, 32, 63, 64, 99 }) {
+        for (char16_t character : { 0xB6, 0x2603, 0xD800, 0xDC00 }) {
+            Vector<char16_t> characters(FillWith { }, 100, u'a');
+            characters[position] = character;
+            expectSameAsUTF8CString(characters.span());
+        }
+    }
+}
+
 } // namespace TestWebKitAPI

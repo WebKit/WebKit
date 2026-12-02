@@ -196,7 +196,7 @@ static std::expected<void, UTF8ConversionError> convertUTF16ToUTF8(std::span<con
     return { };
 }
 
-std::expected<void, UTF8ConversionError> convertToUTF8(std::span<const char16_t> characters, Vector<char8_t, 1024>& buffer, ConversionMode mode)
+std::expected<void, UTF8ConversionError> tryConvertToUTF8(std::span<const char16_t> characters, Vector<char8_t, 1024>& buffer, ConversionMode mode)
 {
     return convertUTF16ToUTF8(characters, buffer, mode);
 }
@@ -526,6 +526,14 @@ size_t utf8Length(StringView string)
     if (string.is8Bit())
         return Unicode::lengthUTF8(string.span8());
     return Unicode::lengthUTF8(string.span16());
+}
+
+void convertToUTF8(StringView string, std::span<char8_t> buffer)
+{
+    if (string.is8Bit())
+        Unicode::convertIntoBuffer(string.span8(), buffer);
+    else
+        Unicode::convertReplacingUnpairedSurrogatesIntoBuffer(string.span16(), buffer);
 }
 
 bool equalRespectingNullity(StringView a, StringView b)

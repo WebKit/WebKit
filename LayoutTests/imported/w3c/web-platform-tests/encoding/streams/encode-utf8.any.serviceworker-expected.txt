@@ -18,4 +18,7 @@ PASS a leading empty chunk should be ignored
 PASS a trailing empty chunk should be ignored
 PASS a plain ASCII chunk should be converted
 PASS characters in the ISO-8859-1 range should be encoded correctly
+PASS an unmatched surrogate in a long chunk should be replaced
+PASS characters split between long chunks should be correctly encoded
+PASS a leading surrogate followed by a long chunk in the ISO-8859-1 range should be replaced
 

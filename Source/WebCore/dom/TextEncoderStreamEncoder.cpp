@@ -34,42 +34,40 @@ namespace WebCore {
 
 RefPtr<Uint8Array> TextEncoderStreamEncoder::encode(const String& input)
 {
-    StringView view(input);
-
-    if (!view.length())
+    if (input.isEmpty())
         return nullptr;
 
-    Vector<uint8_t> bytes(WTF::checkedProduct<size_t>(view.length() + 1, 3));
-    auto bytesSpan = bytes.mutableSpan();
-    size_t bytesWritten = 0;
-
-    for (size_t cptr = 0; cptr < view.length(); cptr++) {
-        // https://encoding.spec.whatwg.org/#convert-code-unit-to-scalar-value
-        auto token = view[cptr];
-        if (m_pendingLeadSurrogate) {
-            auto leadSurrogate = *std::exchange(m_pendingLeadSurrogate, std::nullopt);
-            if (U16_IS_TRAIL(token)) {
-                auto codePoint = U16_GET_SUPPLEMENTARY(leadSurrogate, token);
-                U8_APPEND_UNSAFE(bytesSpan, bytesWritten, codePoint);
-                continue;
-            }
-            U8_APPEND_UNSAFE(bytesSpan, bytesWritten, replacementCharacter);
-        }
-        if (U16_IS_LEAD(token)) {
-            m_pendingLeadSurrogate = token;
-            continue;
-        }
-        if (U16_IS_TRAIL(token)) {
-            U8_APPEND_UNSAFE(bytesSpan, bytesWritten, replacementCharacter);
-            continue;
-        }
-        U8_APPEND_UNSAFE(bytesSpan, bytesWritten, token);
+    // https://encoding.spec.whatwg.org/#convert-code-unit-to-scalar-value
+    StringView view { input };
+    std::optional<char32_t> firstCodePoint;
+    if (auto leadSurrogate = std::exchange(m_pendingLeadSurrogate, std::nullopt)) {
+        if (U16_IS_TRAIL(view[0])) {
+            firstCodePoint = U16_GET_SUPPLEMENTARY(*leadSurrogate, view[0]);
+            view = view.substring(1);
+        } else
+            firstCodePoint = replacementCharacter;
+    }
+    if (!view.isEmpty() && U16_IS_LEAD(view[view.length() - 1])) {
+        m_pendingLeadSurrogate = view[view.length() - 1];
+        view = view.left(view.length() - 1);
     }
 
-    if (!bytesWritten)
+    size_t firstCodePointLength = firstCodePoint ? U8_LENGTH(*firstCodePoint) : 0;
+    size_t length = firstCodePointLength + utf8Length(view);
+    if (!length)
         return nullptr;
 
-    return Uint8Array::tryCreate(bytes.span().first(bytesWritten));
+    RefPtr result = Uint8Array::tryCreateUninitialized(length);
+    if (!result)
+        return nullptr;
+
+    auto bytes = result->mutableSpan();
+    if (firstCodePoint) {
+        size_t offset = 0;
+        U8_APPEND_UNSAFE(bytes, offset, *firstCodePoint);
+    }
+    convertToUTF8(view, byteCast<char8_t>(bytes.subspan(firstCodePointLength)));
+    return result;
 }
 
 RefPtr<Uint8Array> TextEncoderStreamEncoder::flush()

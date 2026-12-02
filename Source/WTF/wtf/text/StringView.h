@@ -315,6 +315,8 @@ NODELETE inline bool codePointCompareLessThan(StringView a, StringView b)
 }
 
 WTF_EXPORT_PRIVATE size_t utf8Length(StringView);
+// Needs a buffer of exactly utf8Length(). Unpaired surrogates become replacement characters.
+WTF_EXPORT_PRIVATE void convertToUTF8(StringView, std::span<char8_t>);
 
 WTF_EXPORT_PRIVATE std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CString(StringView, ConversionMode = ConversionMode::Lenient);
 WTF_EXPORT_PRIVATE std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CString(std::span<const Latin1Character>);
@@ -329,7 +331,7 @@ template<typename Func>
 std::expected<std::invoke_result_t<Func, std::span<const char8_t>>, UTF8ConversionError> tryGetUTF8(NOESCAPE const Func&, std::span<const Latin1Character>);
 template<typename Func>
 std::expected<std::invoke_result_t<Func, std::span<const char8_t>>, UTF8ConversionError> tryGetUTF8(NOESCAPE const Func&, std::span<const char16_t>, ConversionMode = ConversionMode::Lenient);
-WTF_EXPORT_PRIVATE std::expected<void, UTF8ConversionError> convertToUTF8(std::span<const char16_t>, Vector<char8_t, 1024>&, ConversionMode);
+WTF_EXPORT_PRIVATE std::expected<void, UTF8ConversionError> tryConvertToUTF8(std::span<const char16_t>, Vector<char8_t, 1024>&, ConversionMode);
 
 } // namespace WTF
 
@@ -1642,7 +1644,7 @@ inline std::expected<std::invoke_result_t<Func, std::span<const char8_t>>, UTF8C
         return function(nonNullEmptyUTF8Span());
 
     Vector<char8_t, 1024> bufferVector;
-    if (auto result = convertToUTF8(characters, bufferVector, mode); !result)
+    if (auto result = tryConvertToUTF8(characters, bufferVector, mode); !result)
         return makeUnexpected(result.error());
     return function(bufferVector.span());
 }
@@ -1682,6 +1684,7 @@ using WTF::StringView;
 using WTF::StringViewWithUnderlyingString;
 using WTF::hasUnpairedSurrogate;
 using WTF::utf8Length;
+using WTF::convertToUTF8;
 using WTF::tryGetUTF8;
 using WTF::makeUTF8CString;
 using WTF::tryMakeUTF8CString;

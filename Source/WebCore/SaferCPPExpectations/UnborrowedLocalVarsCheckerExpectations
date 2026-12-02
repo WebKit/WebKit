@@ -141,7 +141,6 @@ dom/SelectorQuery.cpp
 dom/SerializedNode.cpp
 dom/SlotAssignment.cpp
 dom/SpeculationRulesMatcher.cpp
-dom/TextEncoderStreamEncoder.cpp
 dom/TreeScope.cpp
 dom/UserGestureIndicator.cpp
 dom/ViewTransition.cpp
