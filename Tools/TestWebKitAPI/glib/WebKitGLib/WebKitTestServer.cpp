@@ -21,6 +21,7 @@
 #include "WebKitTestServer.h"
 
 #include "TestMain.h"
+#include <wtf/MainThread.h>
 #include <wtf/Threading.h>
 #include <wtf/glib/GLibExtras.h>
 #include <wtf/glib/GUniquePtr.h>
@@ -29,7 +30,8 @@
 WebKitTestServer::WebKitTestServer(ServerOptionsBitSet options)
 {
     if (options[ServerRunInThread]) {
-        WTF::initialize();
+        // Initialize the main thread before the server thread is created, so that the main thread gets uid 1.
+        WTF::initializeMainThread();
         m_queue = WorkQueue::create("WebKitTestServer"_s);
     }
 

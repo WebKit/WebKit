@@ -30,6 +30,8 @@
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
 #include <wtf/StringPrintStream.h>
+#include <wtf/Threading.h>
+#include <wtf/Vector.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringCommon.h>
@@ -154,6 +156,29 @@ TEST(WTF, CStringCopyOnWrite)
     ASSERT_TRUE(string != copy);
     ASSERT_STREQ(string.data(), "WebKit");
     ASSERT_STREQ(copy.data(), "Webkit");
+}
+
+TEST(WTF, CStringSharedAcrossThreads)
+{
+    ASCIICString string { "WebKit"_s };
+    const char* sharedData = string.data();
+
+    Vector<Ref<Thread>> threads;
+    for (unsigned i = 0; i < 4; ++i) {
+        threads.append(Thread::create("CString testing thread"_s, [string] {
+            for (unsigned j = 0; j < 10000; ++j) {
+                ASCIICString copy = string;
+                EXPECT_EQ(copy.length(), 6u);
+            }
+        }));
+    }
+    for (auto& thread : threads)
+        thread->waitForCompletion();
+
+    // Every copy made on the other threads is gone, so the buffer has a single owner again and is written in place.
+    string.mutableSpan()[0] = 'w';
+    EXPECT_EQ(string.data(), sharedData);
+    EXPECT_STREQ(string.data(), "webKit");
 }
 
 TEST(WTF, CStringComparison)

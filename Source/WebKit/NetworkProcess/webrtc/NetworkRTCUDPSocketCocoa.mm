@@ -232,9 +232,7 @@ NetworkRTCUDPSocketCocoaConnections::NetworkRTCUDPSocketCocoaConnections(WebCore
     , m_isKnownTracker(isKnownTracker(domain))
     , m_shouldBypassRelay(flags.isRelayDisabled)
     , m_enableServiceClass(flags.enableServiceClass)
-    // This object is destroyed on whichever thread drops the last reference, so it needs a
-    // CStringBuffer of its own: the provider's is not thread-safe to share.
-    , m_sourceApplicationBundleIdentifier(rtcProvider.applicationBundleIdentifier().isolatedCopy())
+    , m_sourceApplicationBundleIdentifier(rtcProvider.applicationBundleIdentifier())
     , m_sourceApplicationAuditToken(rtcProvider.sourceApplicationAuditToken())
     , m_attributedBundleIdentifier(WTF::move(attributedBundleIdentifier))
 {

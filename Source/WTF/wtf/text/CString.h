@@ -32,10 +32,10 @@
 #include <wtf/HashFunctions.h>
 #include <wtf/HashTraits.h>
 #include <wtf/Ref.h>
-#include <wtf/RefCounted.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/ThreadSafeRefCounted.h>
 #include <wtf/text/ASCIIFastPath.h>
 #include <wtf/text/Latin1Character.h>
 #include <wtf/unicode/UTF8Conversion.h>
@@ -51,7 +51,9 @@ DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(CStringBuffer);
 
 // CStringBuffer is the ref-counted storage class for the characters in a CStringBase.
 // The data is implicitly allocated 1 character longer than length(), as it is zero-terminated.
-class CStringBuffer final : public RefCounted<CStringBuffer> {
+// Its reference count is atomic and its characters are never modified once it is shared (CStringBase is
+// copy-on-write), so a buffer can be shared by CStringBases on different threads.
+class CStringBuffer final : public ThreadSafeRefCounted<CStringBuffer> {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(CStringBuffer, CStringBuffer);
 public:
     size_t length() const { return m_length; }
@@ -76,6 +78,10 @@ private:
 
 // A null-terminated, nullable, copy-on-write char array. Useful for interacting with C-style APIs.
 
+// A CStringBase can be copied and sent to another thread as is: its buffer is thread-safe ref-counted,
+// so there is no isolatedCopy(). As with any value type, a single CStringBase object still cannot be
+// modified on one thread while it is being accessed on another.
+
 // Like const char*, CStringBase does not know its encoding. The caller must apply the right encoding when extracting characters.
 // It only exists as the base of CString (UTF8CString / Latin1CString / ASCIICString) below, which carries the
 // encoding in the type. Its constructors, assignments and destructor are protected, so a const CStringBase& is the only
@@ -92,7 +98,6 @@ public:
 
     bool isNull() const { return !m_buffer; }
     bool isEmpty() const { return isNull() || !m_buffer->length(); }
-    NODELETE bool isSafeToSendToAnotherThread() const;
 
     bool isHashTableDeletedValue() const { return m_buffer.isHashTableDeletedValue(); }
 
@@ -241,7 +246,6 @@ public:
     std::span<CharacterType> mutableSpan() LIFETIME_BOUND { return byteCast<CharacterType>(CStringBase::mutableSpan()); }
     std::span<CharacterType> mutableSpanIncludingNullTerminator() LIFETIME_BOUND { return byteCast<CharacterType>(CStringBase::mutableSpanIncludingNullTerminator()); }
     using CStringBase::grow;
-    CString isolatedCopy() const { return CString { span() }; }
     // Swift does not see members inherited from CStringBase, which it cannot import now that its destructor is protected.
     std::string toStdString() const { return CStringBase::toStdString(); }
 

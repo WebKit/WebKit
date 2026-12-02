@@ -129,8 +129,7 @@ bool Database::save(const UTF8CString& filename) const
 
 void Database::registerToSaveAtExit(const UTF8CString& filename)
 {
-    // The atexit callback runs on whichever thread exits, so keep a CStringBuffer of our own.
-    m_atExitSaveFilename = filename.isolatedCopy();
+    m_atExitSaveFilename = filename;
     
     if (m_shouldSaveAtExit)
         return;

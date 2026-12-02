@@ -34,6 +34,25 @@
 
 namespace TestWebKitAPI {
 
+TEST(WTF_CrossThreadCopier, CopyCString)
+{
+    // CString's buffer is thread-safe ref-counted, so it is shared rather than copied.
+    UTF8CString original { u8"1234"_span };
+    auto copy = crossThreadCopy(original);
+    EXPECT_EQ(original.data(), copy.data());
+    EXPECT_EQ(original, copy);
+
+    auto moved = crossThreadCopy(WTF::move(copy));
+    EXPECT_EQ(original.data(), moved.data());
+
+    Vector<ASCIICString> vector { ASCIICString { "a"_s }, ASCIICString { "b"_s } };
+    auto vectorCopy = crossThreadCopy(vector);
+    ASSERT_EQ(vectorCopy.size(), 2u);
+    EXPECT_EQ(vector[0].data(), vectorCopy[0].data());
+    EXPECT_EQ(vector[1].data(), vectorCopy[1].data());
+    static_assert(!CrossThreadCopier<UTF8CString>::IsNeeded);
+}
+
 TEST(WTF_CrossThreadCopier, CopyLVString)
 {
     String original { "1234"_s };

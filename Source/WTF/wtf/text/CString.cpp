@@ -119,11 +119,6 @@ void CStringBase::copyBufferIfNeeded()
     memcpySpan(m_buffer->mutableSpanIncludingNullTerminator(), buffer->spanIncludingNullTerminator());
 }
 
-bool CStringBase::isSafeToSendToAnotherThread() const
-{
-    return !m_buffer || m_buffer->hasOneRef();
-}
-
 void CStringBase::grow(size_t newLength)
 {
     ASSERT(newLength > length());

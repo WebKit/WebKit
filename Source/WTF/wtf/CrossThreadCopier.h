@@ -200,6 +200,20 @@ template<> struct CrossThreadCopierBase<false, false, WTF::ASCIILiteral> {
     }
 };
 
+// CString's buffer is thread-safe ref-counted and copy-on-write, so it can be shared across threads as is.
+template<typename CharacterType> struct CrossThreadCopierBase<false, false, CString<CharacterType>> {
+    using Type = CString<CharacterType>;
+    static constexpr bool IsNeeded = false;
+    static Type copy(const Type& source)
+    {
+        return source;
+    }
+    static Type copy(Type&& source)
+    {
+        return WTF::move(source);
+    }
+};
+
 template<typename T, typename U> struct CrossThreadCopierBase<false, false, ObjectIdentifierGeneric<T, U>> {
     using Type = ObjectIdentifierGeneric<T, U>;
     static constexpr bool IsNeeded = false;

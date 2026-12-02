@@ -826,17 +826,16 @@ void configureForAdvancedPrivacyProtections(NSURLSession *session)
         // The networking stack reads *owner and *hostName after this block returns (it copies them
         // before the next lookup on this thread), so the strings must outlive the block without
         // being tied to the lookup lists, which are refreshed on the WebPrivacy thread. Hold them in
-        // per-thread UTF8CStrings populated via isolatedCopy(): each copy owns its own CStringBuffer,
-        // referenced only by this thread, so nothing races the refresh — CStringBuffer is not
-        // ThreadSafeRefCounted, so we must never share a buffer across threads. NeverDestroyed avoids
-        // an exit-time destructor; each assignment releases the previous copy's buffer.
+        // per-thread UTF8CStrings: each holds its own reference to the entry's CStringBuffer, which is
+        // thread-safe ref-counted, so the buffer stays alive when a refresh drops the entry. NeverDestroyed
+        // avoids an exit-time destructor; each assignment releases the previous reference.
         static thread_local NeverDestroyed<UTF8CString> lastOwner;
         static thread_local NeverDestroyed<UTF8CString> lastHost;
 
         if (auto address = ipAddress(endpoint)) {
             bool matched = TrackerAddressLookupInfo::find(*address, [&](auto& info) {
-                lastOwner.get() = info.owner().isolatedCopy();
-                lastHost.get() = info.host().isolatedCopy();
+                lastOwner.get() = info.owner();
+                lastHost.get() = info.host();
                 *owner = lastOwner.get().legacyCStringPointer();
                 *hostName = lastHost.get().legacyCStringPointer();
                 *canBlock = info.canBlock() != TrackerAddressLookupInfo::CanBlock::No;
@@ -848,7 +847,7 @@ void configureForAdvancedPrivacyProtections(NSURLSession *session)
         if (auto host = hostname(endpoint)) {
             auto domain = WebCore::RegistrableDomain { URL { makeString("http://"_s, String::fromLatin1(*host)) } };
             TrackerDomainLookupInfo::find(domain.string(), [&](auto& info) {
-                lastOwner.get() = info.owner().isolatedCopy();
+                lastOwner.get() = info.owner();
                 *owner = lastOwner.get().legacyCStringPointer();
                 *hostName = *host;
                 *canBlock = info.canBlock() != TrackerDomainLookupInfo::CanBlock::No;
