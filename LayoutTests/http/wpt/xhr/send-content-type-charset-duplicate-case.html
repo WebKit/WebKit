@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head>
+<title>XMLHttpRequest: send() - duplicate charset parameters differing only in case</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+function request(input, output, title)
+{
+    test(() => {
+        const client = new XMLHttpRequest();
+        client.open("POST", "/xhr/resources/content.py", false);
+        client.setRequestHeader("Content-Type", input);
+        client.send("TEST");
+        assert_equals(client.responseText, "TEST");
+        assert_equals(client.getResponseHeader("x-request-content-type"), output);
+    }, title);
+}
+
+request("text/plain;charset=utf-8;Charset=bogus", "text/plain;charset=utf-8;Charset=bogus", "First charset parameter is UTF-8, later case-variant duplicate is ignored");
+request("text/plain;charset=bogus;CHARSET=utf-8", "text/plain;charset=UTF-8", "First charset parameter is not UTF-8, case-variant duplicate is dropped on serialization");
+</script>
+</body>
+</html>

@@ -31,7 +31,7 @@
 
 #pragma once
 
-#include <wtf/HashMap.h>
+#include <wtf/OrderedHashMap.h>
 #include <wtf/text/StringHash.h>
 
 namespace WebCore {
@@ -45,10 +45,11 @@ public:
 
     String mimeType() const { return m_mimeType; }
     String contentType() const { return m_contentType; }
-    String charset() const;
-    void setCharset(String&&);
+    WEBCORE_EXPORT String charset() const;
+    WEBCORE_EXPORT void setCharset(String&&);
 
-    // Note that in the case of multiple values for the same name, the last value is returned.
+    // Parameter names are stored ASCII-lowercased. In the case of multiple values for the same name,
+    // the first valid value is kept.
     WEBCORE_EXPORT String parameterValueForName(const String&) const;
     NODELETE size_t parameterCount() const;
 
@@ -62,10 +63,8 @@ private:
     void setContentType(String&&);
     void setContentTypeParameter(const String&, const String&);
 
-    typedef HashMap<String, String> KeyValuePairs;
     String m_contentType;
-    KeyValuePairs m_parameterValues;
-    Vector<String> m_parameterNames;
+    OrderedHashMap<String, String> m_parameterValues;
     String m_mimeType;
 };
 

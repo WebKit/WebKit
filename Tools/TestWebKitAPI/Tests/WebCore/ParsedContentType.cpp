@@ -258,4 +258,34 @@ TEST(ParsedContentType, Serialize)
     EXPECT_STREQ(serializeIfValid("text/plain;test={value}"_s), "text/plain;test=\"{value}\"");
 }
 
+TEST(ParsedContentType, DuplicateParameters)
+{
+    EXPECT_STREQ(serializeIfValid("text/plain;charset=a;charset=b"_s), "text/plain;charset=a");
+    EXPECT_STREQ(serializeIfValid("text/plain;charset=a;Charset=b"_s), "text/plain;charset=a");
+    EXPECT_STREQ(serializeIfValid("text/plain;CHARSET=a;charset=b"_s), "text/plain;charset=a");
+    EXPECT_STREQ(serializeIfValid("text/plain;x=1;charset=a;X=2;CharSet=b"_s), "text/plain;x=1;charset=a");
+    EXPECT_STREQ(serializeIfValid("text/plain;charset=\ba;Charset=b"_s), "text/plain;charset=b");
+
+    auto parsedContentType = ParsedContentType::create("text/plain;charset=a;Charset=b"_s);
+    ASSERT_TRUE(parsedContentType);
+    EXPECT_STREQ(escapeNonASCIIPrintableCharacters(parsedContentType->charset()), "a");
+}
+
+static const char* serializeAfterSettingCharset(const String& input)
+{
+    auto parsedContentType = ParsedContentType::create(input);
+    if (!parsedContentType)
+        return "NOTVALID";
+    parsedContentType->setCharset("UTF-8"_s);
+    return escapeNonASCIIPrintableCharacters(parsedContentType->serialize());
+}
+
+TEST(ParsedContentType, SetCharset)
+{
+    EXPECT_STREQ(serializeAfterSettingCharset("text/plain"_s), "text/plain;charset=UTF-8");
+    EXPECT_STREQ(serializeAfterSettingCharset("text/plain;x=y"_s), "text/plain;x=y;charset=UTF-8");
+    EXPECT_STREQ(serializeAfterSettingCharset("text/plain;charset=a;x=y"_s), "text/plain;charset=UTF-8;x=y");
+    EXPECT_STREQ(serializeAfterSettingCharset("text/plain;Charset=a;x=y;CHARSET=b"_s), "text/plain;charset=UTF-8;x=y");
+}
+
 } // namespace TestWebKitAPI

@@ -1,0 +1,4 @@
+
+PASS First charset parameter is UTF-8, later case-variant duplicate is ignored
+PASS First charset parameter is not UTF-8, case-variant duplicate is dropped on serialization
+

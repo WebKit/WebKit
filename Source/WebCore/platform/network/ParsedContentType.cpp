@@ -249,25 +249,20 @@ NODELETE static bool containsNonQuoteStringTokenCharacters(const String& input)
 
 void ParsedContentType::setContentTypeParameter(const String& keyName, const String& keyValue)
 {
-    String name = keyName;
-    if (m_parameterValues.contains(name) || !isValidHTTPToken(name) || containsNonQuoteStringTokenCharacters(keyValue))
+    if (!isValidHTTPToken(keyName) || containsNonQuoteStringTokenCharacters(keyValue))
         return;
-    // FIXME: Lowercasing after a contains check is almost certainly wrong. It means we overwrite
-    // when the name is different in case.
-    name = name.convertToASCIILowercase();
-    m_parameterValues.set(name, keyValue);
-    m_parameterNames.append(name);
+    // https://mimesniff.spec.whatwg.org/#parse-a-mime-type: names are lowercased and the first valid value wins.
+    m_parameterValues.add(keyName.convertToASCIILowercase(), keyValue);
 }
 
 String ParsedContentType::serialize() const
 {
     StringBuilder builder;
     builder.append(m_mimeType);
-    for (auto& name : m_parameterNames) {
+    for (auto& [name, value] : m_parameterValues) {
         builder.append(';');
         builder.append(name);
         builder.append('=');
-        String value = m_parameterValues.get(name);
         if (value.isEmpty() || !isValidHTTPToken(value)) {
             builder.append('"');
             for (unsigned index = 0; index < value.length(); ++index) {
