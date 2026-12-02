@@ -387,6 +387,9 @@ RenderLayerBacking::~RenderLayerBacking()
     updateDescendantClippingLayer(false);
     clearOverflowControlsLayers();
     updateForegroundLayer(false);
+#if ENABLE(SPATIAL_PORTAL)
+    updatePortalSelectionLayers(false);
+#endif
     clearSVGSegmentLayers();
     updateBackgroundLayer(false);
     updateMaskingLayer(false, false);
@@ -782,6 +785,12 @@ void RenderLayerBacking::destroyGraphicsLayers()
     GraphicsLayer::unparentAndClear(m_viewportClippingLayer);
     GraphicsLayer::unparentAndClear(m_contentsContainmentLayer);
     GraphicsLayer::unparentAndClear(m_foregroundLayer);
+#if ENABLE(SPATIAL_PORTAL)
+    if (m_portalSelectionLayer)
+        m_portalSelectionLayer->setMaskLayer(nullptr);
+    GraphicsLayer::clear(m_portalSelectionMaskLayer);
+    GraphicsLayer::unparentAndClear(m_portalSelectionLayer);
+#endif
     clearSVGSegmentLayers();
     GraphicsLayer::unparentAndClear(m_backgroundLayer);
     GraphicsLayer::unparentAndClear(m_childContainmentLayer);
@@ -1448,6 +1457,16 @@ bool RenderLayerBacking::updateConfiguration(const RenderLayer* compositingAnces
     if (updateForegroundLayer(compositor->needsContentsCompositingLayer(owningLayer)))
         layerConfigChanged = true;
 
+#if ENABLE(SPATIAL_PORTAL)
+#if PLATFORM(IOS_FAMILY)
+    bool needsPortalSelectionLayers = RenderLayerCompositor::isSpatialPortal(renderer);
+#else
+    bool needsPortalSelectionLayers = false;
+#endif
+    if (updatePortalSelectionLayers(needsPortalSelectionLayers))
+        layerConfigChanged = true;
+#endif
+
     // SVG overlay segment layers depend on which children composited this pass, so recompute after
     // foreground (the two are mutually exclusive for SVG, see updatePaintingPhases).
     if (updateSVGSegmentLayers())
@@ -2087,6 +2106,31 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
         foregroundLayer->setOffsetFromRenderer(foregroundOffset, needsDisplayOnOffsetChange);
     }
 
+#if ENABLE(SPATIAL_PORTAL)
+    if (RefPtr portalSelectionLayer = m_portalSelectionLayer) {
+        FloatSize selectionSize;
+        FloatSize selectionOffset;
+        auto needsDisplayOnOffsetChange = GraphicsLayer::ShouldSetNeedsDisplay::DoNotSet;
+        computeForegroundLikeGeometry(selectionSize, selectionOffset, needsDisplayOnOffsetChange);
+
+        portalSelectionLayer->setPosition({ });
+        portalSelectionLayer->setSize(selectionSize);
+        portalSelectionLayer->setOffsetFromRenderer(selectionOffset, GraphicsLayer::ShouldSetNeedsDisplay::DoNotSet);
+
+        if (RefPtr portalSelectionMaskLayer = m_portalSelectionMaskLayer) {
+            portalSelectionMaskLayer->setPosition({ });
+            portalSelectionMaskLayer->setSize(selectionSize);
+            FloatRect maskContentsRect { { }, selectionSize };
+            if (CheckedPtr renderBox = dynamicDowncast<RenderBox>(renderer)) {
+                maskContentsRect = snapRectToDevicePixelsIfNeeded(renderBox->paddingBoxRect(), renderer);
+                maskContentsRect.move(-selectionOffset);
+            }
+            portalSelectionMaskLayer->setContentsRect(maskContentsRect);
+            portalSelectionMaskLayer->setContentsClippingRect(FloatRoundedRect(maskContentsRect));
+        }
+    }
+#endif
+
     if (!m_svgPaintOrderSegments.isEmpty()) {
         FloatSize foregroundLikeSize;
         FloatSize foregroundLikeOffset;
@@ -2246,7 +2290,7 @@ void RenderLayerBacking::configureSpatialPortalLayer(SpatialPortalController& co
     updateContentsRects();
     CheckedRef renderer = this->renderer();
     auto portalBackgroundColor = blendSourceOver(renderer->theme().systemColor(CSSValueID::Canvas, renderer->styleColorOptions(StyleColorOptionsPurpose::Rendering)), rendererBackgroundColor());
-    controller.configureGraphicsLayer(protect(*m_graphicsLayer), portalBackgroundColor);
+    controller.configureGraphicsLayer(protect(*m_graphicsLayer), portalBackgroundColor, m_portalSelectionLayer.get(), m_portalSelectionMaskLayer.get());
     controller.sizeMayHaveChanged();
 }
 
@@ -3434,6 +3478,45 @@ bool RenderLayerBacking::updateForegroundLayer(bool needsForegroundLayer)
 
     return layerChanged;
 }
+
+#if ENABLE(SPATIAL_PORTAL)
+bool RenderLayerBacking::updatePortalSelectionLayers(bool needsPortalSelectionLayers)
+{
+    bool layerChanged = false;
+    if (needsPortalSelectionLayers) {
+        if (!m_portalSelectionLayer) {
+            auto layerName = makeString(protect(m_owningLayer)->name(), " (portal selection)"_s);
+            m_portalSelectionLayer = createGraphicsLayer(layerName);
+            Ref selectionLayer = *m_portalSelectionLayer;
+            selectionLayer->setDrawsContent(false);
+            selectionLayer->setPaintingPhase({ });
+            layerChanged = true;
+        }
+        if (!m_portalSelectionMaskLayer) {
+            auto maskName = makeString(protect(m_owningLayer)->name(), " (portal selection mask)"_s);
+            m_portalSelectionMaskLayer = createGraphicsLayer(maskName);
+            Ref maskLayer = *m_portalSelectionMaskLayer;
+            maskLayer->setDrawsContent(false);
+            maskLayer->setPaintingPhase({ });
+            layerChanged = true;
+        }
+    } else {
+        if (m_portalSelectionLayer) {
+            m_portalSelectionLayer->setMaskLayer(nullptr);
+            willDestroyLayer(m_portalSelectionLayer.get());
+            GraphicsLayer::unparentAndClear(m_portalSelectionLayer);
+            layerChanged = true;
+        }
+        if (m_portalSelectionMaskLayer) {
+            willDestroyLayer(m_portalSelectionMaskLayer.get());
+            GraphicsLayer::clear(m_portalSelectionMaskLayer);
+            layerChanged = true;
+        }
+    }
+
+    return layerChanged;
+}
+#endif
 
 bool RenderLayerBacking::updateBackgroundLayer(bool needsBackgroundLayer)
 {

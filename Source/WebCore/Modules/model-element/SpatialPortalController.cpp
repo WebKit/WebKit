@@ -35,6 +35,8 @@
 #include "Document.h"
 #include "DocumentEventLoop.h"
 #include "DocumentPage.h"
+#include "Editor.h"
+#include "EditorClient.h"
 #include "Element.h"
 #include "ElementInlines.h"
 #include "EnvironmentMapLoader.h"
@@ -42,12 +44,15 @@
 #include "EventListener.h"
 #include "EventLoop.h"
 #include "EventNames.h"
+#include "FrameSelection.h"
 #include "GraphicsLayer.h"
 #include "HTMLModelElement.h"
 #include "IntersectionObserver.h"
 #include "IntersectionObserverCallback.h"
 #include "IntersectionObserverEntry.h"
 #include "KeyframeEffectStack.h"
+#include "LocalFrame.h"
+#include "LocalFrameInlines.h"
 #include "Logging.h"
 #include "Model.h"
 #include "ModelPlayer.h"
@@ -81,6 +86,10 @@
 #include <wtf/Vector.h>
 #include <wtf/text/MakeString.h>
 
+#if ENABLE(TOUCH_EVENTS)
+#include "TouchEvent.h"
+#endif
+
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
 #include "Chrome.h"
 #include "ChromeClient.h"
@@ -107,7 +116,7 @@ public:
 
 private:
     explicit SpatialPortalEventListener(SpatialPortalController& controller)
-        : EventListener(EventListener::CPPEventListenerType)
+        : EventListener(EventListener::SpatialPortalEventListenerType)
         , m_controller(controller)
     { }
 
@@ -343,6 +352,7 @@ void SpatialPortalController::unregisterChildModel(HTMLModelElement& model)
         player->unload(nodeID);
 
     scheduleAnchorUpdate();
+    updateSelectionOcclusionState();
 
     if (m_hostedModels.isEmpty()) {
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
@@ -365,6 +375,7 @@ void SpatialPortalController::registerChildModel(HTMLModelElement& model)
 
     observePortalVisibility();
     scheduleAnchorUpdate();
+    updateSelectionOcclusionState();
 
     model.visibilityStateChanged();
 }
@@ -603,6 +614,7 @@ void SpatialPortalController::updatePortalTransform(const RenderBox& box)
 
     if (RefPtr player = m_modelPlayer)
         player->setPortalTransform(m_portalTransform);
+    notifySelectionProjectionChanged();
 }
 
 void SpatialPortalController::setPortalAction(PortalActionKind kind)
@@ -634,6 +646,7 @@ void SpatialPortalController::updatePromotedChildren(Vector<PortalPromotedChild>
         if (!hadPromotedChildren)
             observePortalVisibility();
         pushPromotedChildrenToPlayer();
+        notifySelectionProjectionChanged();
         return;
     }
 
@@ -693,6 +706,51 @@ void SpatialPortalController::hostedPromotedChildrenDidChange()
 
     if (auto* backing = renderer->layer()->backing())
         backing->updateHostedPromotedChildren();
+
+    updateSelectionOcclusionState();
+    notifySelectionProjectionChanged();
+}
+
+void SpatialPortalController::notifySelectionProjectionChanged()
+{
+    RefPtr element = m_portalElement;
+    if (!element)
+        return;
+
+    RefPtr frame = element->document().frame();
+    if (!frame)
+        return;
+
+    const auto& selection = frame->selection().selection();
+    RefPtr anchorNode = selection.start().anchorNode();
+    if (!anchorNode)
+        anchorNode = selection.anchor().anchorNode();
+    if (!anchorNode || !element->isShadowIncludingInclusiveAncestorOf(anchorNode.get()))
+        return;
+
+    frame->selection().setCaretRectNeedsUpdate();
+    if (auto* client = frame->editor().client())
+        client->respondToChangedSelection(frame.get());
+}
+
+void SpatialPortalController::setSelectedPromotedChild(std::optional<NodeIdentifier> rootNodeID)
+{
+    if (m_selectedPromotedChild == rootNodeID)
+        return;
+
+    m_selectedPromotedChild = rootNodeID;
+    updateSelectionOcclusionState();
+}
+
+void SpatialPortalController::updateSelectionOcclusionState()
+{
+    RefPtr player = m_modelPlayer;
+    if (!player)
+        return;
+
+    bool hasHostedSelectedChild = m_selectedPromotedChild && hostsPromotedChild(*m_selectedPromotedChild);
+    bool hasPotentialOccluders = !m_hostedModels.isEmpty() || promotedChildRoots().size() > 1;
+    player->setSelectedPortalPromotedChild((hasHostedSelectedChild && hasPotentialOccluders) ? m_selectedPromotedChild : std::nullopt);
 }
 
 void SpatialPortalController::promotedChildDidPaint()
@@ -939,6 +997,7 @@ bool SpatialPortalController::refreshPromotedChildTransforms()
     if (didChange) {
         if (RefPtr player = m_modelPlayer)
             player->setPortalPromotedChildren(m_promotedChildren);
+        notifySelectionProjectionChanged();
     }
 
     return isAnimating;
@@ -1152,11 +1211,42 @@ void SpatialPortalController::handleGestureEvent(Event& event)
 
     m_interactionGesture.handleEvent(*element, *player, event, [&](FloatPoint) {
         RefPtr target = dynamicDowncast<Element>(event.target());
-        if (target == element)
-            return true;
+        if (target != element) {
+            RefPtr model = dynamicDowncast<HTMLModelElement>(target);
+            if (!model || model->lastRegisteredPortalController() != this)
+                return false;
+        }
 
-        RefPtr model = dynamicDowncast<HTMLModelElement>(target);
-        return model && model->lastRegisteredPortalController() == this;
+#if ENABLE(TOUCH_EVENTS)
+        if (RefPtr touchEvent = dynamicDowncast<TouchEvent>(event)) {
+            if (RefPtr frame = element->document().frame()) {
+                const auto& selection = frame->selection().selection();
+                if (RefPtr anchorNode = selection.start().anchorNode(); anchorNode && element->isShadowIncludingInclusiveAncestorOf(anchorNode.get())) {
+                    FloatPoint touchPoint(touchEvent->absoluteLocation());
+                    auto isTouchNearCaretBounds = [&](const IntRect& caretBounds, float padding) {
+                        if (caretBounds.isEmpty())
+                            return false;
+                        FloatRect hitArea(caretBounds);
+                        hitArea.inflate(padding);
+                        return hitArea.contains(touchPoint);
+                    };
+
+                    static constexpr float selectionHandleHitTestPadding = 44;
+                    static constexpr float caretHandleHitTestPadding = 32;
+                    if (selection.isRange()) {
+                        if (isTouchNearCaretBounds(selection.visibleStart().absoluteCaretBounds(), selectionHandleHitTestPadding)
+                            || isTouchNearCaretBounds(selection.visibleEnd().absoluteCaretBounds(), selectionHandleHitTestPadding))
+                            return false;
+                    } else if (selection.isCaret() && selection.isContentEditable()) {
+                        if (isTouchNearCaretBounds(frame->selection().absoluteCaretBounds(), caretHandleHitTestPadding))
+                            return false;
+                    }
+                }
+            }
+        }
+#endif
+
+        return true;
     });
 }
 
@@ -1321,9 +1411,11 @@ LayoutSize SpatialPortalController::portalContentSize() const
     return { };
 }
 
-void SpatialPortalController::configureGraphicsLayer(GraphicsLayer& graphicsLayer, const Color& backgroundColor)
+void SpatialPortalController::configureGraphicsLayer(GraphicsLayer& graphicsLayer, const Color& backgroundColor, GraphicsLayer* selectionLayer, GraphicsLayer* selectionMaskLayer)
 {
     if (!hasPortalContent()) {
+        if (selectionLayer)
+            selectionLayer->setMaskLayer(nullptr);
         graphicsLayer.removeModelContents();
         return;
     }
@@ -1345,6 +1437,8 @@ void SpatialPortalController::configureGraphicsLayer(GraphicsLayer& graphicsLaye
         .presentationMode = m_presentationMode,
 #endif
     });
+    player->configurePortalSelectionLayers(selectionLayer, selectionMaskLayer);
+    updateSelectionOcclusionState();
 }
 
 void SpatialPortalController::sizeMayHaveChanged()
@@ -1658,7 +1752,11 @@ void SpatialPortalController::modelDidUpdatePortalTransform(ModelPlayer& player,
     if (&player != m_modelPlayer)
         return;
 
+    if (m_resolvedPortalTransform == transform)
+        return;
+
     m_resolvedPortalTransform = transform;
+    notifySelectionProjectionChanged();
 }
 
 // Mirrors HTMLModelElement::logWarning().

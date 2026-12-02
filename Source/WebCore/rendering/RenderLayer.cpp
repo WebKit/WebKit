@@ -2891,8 +2891,12 @@ static LayoutRect transparencyClipBox(const RenderLayer& layer, const RenderLaye
     // paintDirtyRect, and that should cut down on the amount we have to paint.  Still it
     // would be better to respect clips.
     
-    if (rootLayer != &layer && ((transparencyBehavior == PaintingTransparencyClipBox && layer.paintsWithTransform(paintBehavior))
-        || (transparencyBehavior == HitTestingTransparencyClipBox && layer.isTransformed()))) {
+    bool hasTransform = (transparencyBehavior == PaintingTransparencyClipBox && layer.paintsWithTransform(paintBehavior))
+        || (transparencyBehavior == HitTestingTransparencyClipBox && layer.isTransformed());
+#if ENABLE(SPATIAL_PORTAL)
+    hasTransform = hasTransform || (transparencyBehavior == HitTestingTransparencyClipBox && layer.isHostedInSpatialPortalScene());
+#endif
+    if (rootLayer != &layer && hasTransform) {
         // The best we can do here is to use enclosed bounding boxes to establish a "fuzzy" enough clip to encompass
         // the transformed layer and all of its children.
         RenderLayer::PaginationInclusionMode mode = transparencyBehavior == HitTestingTransparencyClipBox ? RenderLayer::IncludeCompositedPaginatedLayers : RenderLayer::ExcludeCompositedPaginatedLayers;
@@ -2902,7 +2906,14 @@ static LayoutRect transparencyClipBox(const RenderLayer& layer, const RenderLaye
 
         TransformationMatrix transform;
         transform.translate(delta.width(), delta.height());
-        transform.multiply(*layer.transform());
+        if (auto* layerTransform = layer.transform())
+            transform.multiply(*layerTransform);
+#if ENABLE(SPATIAL_PORTAL)
+        if (rootLayerForTransform) {
+            if (auto projection = layer.hostedPortalContentProjection(*rootLayerForTransform))
+                transform = *projection * transform;
+        }
+#endif
 
         // We don't use fragment boxes when collecting a transformed layer's bounding box, since it always
         // paints unfragmented.
@@ -3615,10 +3626,18 @@ void RenderLayer::paintLayerWithEffects(GraphicsContext& context, const LayerPai
 
     // PaintLayerFlag::AppliedTransform is used in RenderReplica, to avoid applying the transform twice.
     if (paintsWithTransform(paintingInfo.paintBehavior) && !(paintFlags & PaintLayerFlag::AppliedTransform)) {
-        TransformationMatrix layerTransform = renderableTransform(paintingInfo.paintBehavior);
-        // If the transform can't be inverted, then don't paint anything.
-        if (!layerTransform.isInvertible())
-            return;
+#if ENABLE(SPATIAL_PORTAL)
+        if (isHostedInSpatialPortalScene()) {
+            if (!effectiveTransformForPainting(paintingInfo))
+                return;
+        } else
+#endif
+        {
+            TransformationMatrix layerTransform = renderableTransform(paintingInfo.paintBehavior);
+            // If the transform can't be inverted, then don't paint anything.
+            if (!layerTransform.isInvertible())
+                return;
+        }
 
         // If we have a transparency layer enclosing us and we are the root of a transform, then we need to establish the transparency
         // layer from the parent now, assuming there is a parent
@@ -4211,30 +4230,94 @@ void RenderLayer::paintLayerContents(GraphicsContext& context, const LayerPainti
         context.setShouldSubpixelQuantizeFonts(didQuantizeFonts);
 }
 
-void RenderLayer::paintLayerByApplyingTransform(GraphicsContext& context, const LayerPaintingInfo& paintingInfo, OptionSet<PaintLayerFlag> paintFlags, const LayoutSize& translationOffset)
+#if ENABLE(SPATIAL_PORTAL)
+static AffineTransform approximateAffineTransform(const TransformationMatrix& transform, const LayoutRect& paintDirtyRect, const FloatPoint& fallbackLocalPoint)
+{
+    if (transform.isAffine())
+        return transform.toAffineTransform();
+
+    FloatPoint referencePoint = fallbackLocalPoint;
+    if (!paintDirtyRect.isInfinite()) {
+        if (auto inverse = transform.inverse()) {
+            bool clamped = false;
+            auto projected = inverse->projectPoint(FloatRect(paintDirtyRect).center(), &clamped);
+            if (!clamped)
+                referencePoint = projected;
+        }
+    }
+
+    double x0 = referencePoint.x();
+    double y0 = referencePoint.y();
+    double w = transform.m44() + x0 * transform.m14() + y0 * transform.m24();
+    if (w <= 0)
+        return { 0, 0, 0, 0, 0, 0 };
+
+    double u0 = (transform.m41() + x0 * transform.m11() + y0 * transform.m21()) / w;
+    double v0 = (transform.m42() + x0 * transform.m12() + y0 * transform.m22()) / w;
+    double a = (transform.m11() - u0 * transform.m14()) / w;
+    double b = (transform.m12() - v0 * transform.m14()) / w;
+    double c = (transform.m21() - u0 * transform.m24()) / w;
+    double d = (transform.m22() - v0 * transform.m24()) / w;
+    double e = u0 - a * x0 - c * y0;
+    double f = v0 - b * x0 - d * y0;
+    return { a, b, c, d, e, f };
+}
+#endif
+
+std::optional<TransformationMatrix> RenderLayer::effectiveTransformForPainting(const LayerPaintingInfo& paintingInfo, const LayoutSize& translationOffset, LayoutSize* adjustedSubpixelOffset) const
 {
     // This involves subtracting out the position of the layer in our current coordinate space, but preserving
     // the accumulated error for sub-pixel layout.
     // Note: The pixel-snapping logic is disabled for the whole SVG render tree, except the outermost <svg>.
     float snappingScaleFactor = renderer().document().pixelSnappingScaleFactor();
-    LayoutSize offsetFromParent = offsetFromAncestor(paintingInfo.rootLayer);
-    offsetFromParent += translationOffset;
-    TransformationMatrix transform(renderableTransform(paintingInfo.paintBehavior));
+    LayoutSize offsetFromParent = offsetFromAncestor(paintingInfo.rootLayer) + translationOffset;
     // Add the subpixel accumulation to the current layer's offset so that we can always snap the translateRight value to where the renderer() is supposed to be painting.
     LayoutSize offsetForThisLayer = offsetFromParent + paintingInfo.subpixelOffset;
     FloatSize alignedOffsetForThisLayer = rendererNeedsPixelSnapping(renderer()) ? toFloatSize(roundPointToDevicePixels(toLayoutPoint(offsetForThisLayer), snappingScaleFactor)) : offsetForThisLayer;
+    // Only propagate the subpixel offsets to the descendant layers, if we're not the root
+    // of a SVG subtree, where no pixel snapping is applied -- only the outermost <svg> layer
+    // is pixel-snapped "as whole", if it's part of a compound document, e.g. inline SVG in HTML.
+    if (adjustedSubpixelOffset) {
+        *adjustedSubpixelOffset = { };
+        if (rendererNeedsPixelSnapping(renderer()) && !renderer().isRenderSVGRoot())
+            *adjustedSubpixelOffset = offsetForThisLayer - LayoutSize(alignedOffsetForThisLayer);
+    }
+
+#if ENABLE(SPATIAL_PORTAL)
+    if (CheckedPtr rootLayer = paintingInfo.rootLayer; rootLayer && rootLayer != this) {
+        if (auto projection = hostedPortalContentProjection(*rootLayer)) {
+            TransformationMatrix transform;
+            if (m_transform)
+                transform = (paintingInfo.paintBehavior & PaintBehavior::Snapshotting) ? currentTransform() : *m_transform;
+            transform.translateRight(alignedOffsetForThisLayer.width(), alignedOffsetForThisLayer.height());
+            transform = *projection * transform;
+            auto affine = approximateAffineTransform(transform, paintingInfo.paintDirtyRect, FloatRect(rendererBorderBoxRect()).center());
+            if (!affine.isInvertible())
+                return std::nullopt;
+            return affine.toTransformationMatrix();
+        }
+    }
+#endif
+
+    TransformationMatrix transform(renderableTransform(paintingInfo.paintBehavior));
+    if (!transform.isInvertible())
+        return std::nullopt;
     // We handle accumulated subpixels through nested layers here. Since the context gets translated to device pixels,
     // all we need to do is add the delta to the accumulated pixels coming from ancestor layers.
     // Translate the graphics context to the snapping position to avoid off-device-pixel positing.
     transform.translateRight(alignedOffsetForThisLayer.width(), alignedOffsetForThisLayer.height());
-    // Only propagate the subpixel offsets to the descendant layers, if we're not the root
-    // of a SVG subtree, where no pixel snapping is applied -- only the outermost <svg> layer
-    // is pixel-snapped "as whole", if it's part of a compound document, e.g. inline SVG in HTML.
-    LayoutSize adjustedSubpixelOffset;
-    if (rendererNeedsPixelSnapping(renderer()) && !renderer().isRenderSVGRoot())
-        adjustedSubpixelOffset = offsetForThisLayer - LayoutSize(alignedOffsetForThisLayer);
+    return transform;
+}
 
-    Paint::TransformScope scope(context, paintingInfo, transform, snappingScaleFactor, adjustedSubpixelOffset, this);
+void RenderLayer::paintLayerByApplyingTransform(GraphicsContext& context, const LayerPaintingInfo& paintingInfo, OptionSet<PaintLayerFlag> paintFlags, const LayoutSize& translationOffset)
+{
+    float snappingScaleFactor = renderer().document().pixelSnappingScaleFactor();
+    LayoutSize adjustedSubpixelOffset;
+    auto transform = effectiveTransformForPainting(paintingInfo, translationOffset, &adjustedSubpixelOffset);
+    if (!transform)
+        return;
+
+    Paint::TransformScope scope(context, paintingInfo, *transform, snappingScaleFactor, adjustedSubpixelOffset, this);
 
     paintFlags.remove(PaintLayerFlag::PaintingOverflowContents);
     paintLayerContentsAndReflection(context, scope.transformedPaintingInfo(), paintFlags);
@@ -4879,6 +4962,45 @@ bool RenderLayer::isHostedInSpatialPortalScene() const
     return m_backing && m_backing->hostingSpatialPortalController();
 }
 
+RenderLayer* RenderLayer::enclosingSpatialPortalLayerIfHosted() const
+{
+    auto* promotedChild = RenderLayerCompositor::promotedSpatialPortalChildForLayer(const_cast<RenderLayer&>(*this));
+    if (!promotedChild || !promotedChild->isHostedInSpatialPortalScene())
+        return nullptr;
+    return promotedChild->parent();
+}
+
+static LayoutSize rendererOffsetInAncestorContainer(const RenderElement& renderer, const RenderElement& ancestor)
+{
+    LayoutSize offset;
+    LayoutPoint referencePoint;
+    for (CheckedPtr<const RenderElement> current = &renderer; current && current != &ancestor; ) {
+        CheckedPtr next = current->container();
+        if (!next)
+            break;
+        LayoutSize currentOffset = current->offsetFromContainer(*next, referencePoint);
+        if (auto* boxModel = dynamicDowncast<RenderBoxModelObject>(*current); boxModel && boxModel->isInlineBox())
+            currentOffset += toLayoutSize(boxModel->borderBoxRectInContainer().location());
+        offset += currentOffset;
+        referencePoint.move(currentOffset);
+        current = WTF::move(next);
+    }
+    return offset;
+}
+
+static LayoutSize rendererOffsetInPortal(const RenderLayerModelObject& childRenderer, const RenderLayerModelObject& portalRenderer)
+{
+    CheckedPtr childContainer = childRenderer.container();
+    if (!childContainer)
+        return { };
+    LayoutSize offset = childRenderer.offsetFromContainer(*childContainer, LayoutPoint());
+    if (auto* boxModel = dynamicDowncast<RenderBoxModelObject>(childRenderer); boxModel && boxModel->isInlineBox())
+        offset += toLayoutSize(boxModel->borderBoxRectInContainer().location());
+    if (childContainer == &portalRenderer)
+        return offset;
+    return offset - rendererOffsetInAncestorContainer(portalRenderer, *childContainer);
+}
+
 std::optional<TransformationMatrix> RenderLayer::hostedPortalContentProjection(const RenderLayer& space) const
 {
     CheckedPtr controller = m_backing ? m_backing->hostingSpatialPortalController() : nullptr;
@@ -4886,14 +5008,14 @@ std::optional<TransformationMatrix> RenderLayer::hostedPortalContentProjection(c
     if (!controller || !portalLayer)
         return std::nullopt;
 
-    auto portalOffset = offsetFromAncestor(&space) - offsetFromAncestor(portalLayer.get());
+    auto portalOffset = &space == portalLayer ? LayoutSize { } : rendererOffsetInAncestorContainer(portalLayer->renderer(), space.renderer());
     TransformationMatrix projection;
     projection.translate(portalOffset.width(), portalOffset.height());
 
     RefPtr element = renderer().element();
     if (auto anchoredProjection = element ? controller->anchoredPromotedChildProjection(element->nodeIdentifier()) : std::nullopt) {
         projection.multiply(*anchoredProjection);
-        auto offsetInPortal = offsetFromAncestor(portalLayer.get());
+        auto offsetInPortal = rendererOffsetInPortal(renderer(), portalLayer->renderer());
         projection.translate(-offsetInPortal.width(), -offsetInPortal.height());
     } else
         projection.multiply(controller->hostedContentProjection());
@@ -6194,7 +6316,11 @@ bool RenderLayer::hasCompositedMask() const
 bool RenderLayer::paintsWithTransform(OptionSet<PaintBehavior> paintBehavior) const
 {
     bool paintsToWindow = !isComposited() || backing()->paintsIntoWindow();
-    return transform() && ((paintBehavior & PaintBehavior::FlattenCompositingLayers) || paintsToWindow);
+    bool hasTransform = transform();
+#if ENABLE(SPATIAL_PORTAL)
+    hasTransform = hasTransform || isHostedInSpatialPortalScene();
+#endif
+    return hasTransform && ((paintBehavior & PaintBehavior::FlattenCompositingLayers) || paintsToWindow);
 }
 
 bool RenderLayer::shouldPaintMask(OptionSet<PaintBehavior> paintBehavior, OptionSet<PaintLayerFlag> paintFlags) const

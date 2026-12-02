@@ -204,6 +204,14 @@ void ModelPlayer::setHasPortal(bool)
 
 #if ENABLE(SPATIAL_PORTAL)
 
+void ModelPlayer::configurePortalSelectionLayers(GraphicsLayer*, GraphicsLayer*)
+{
+}
+
+void ModelPlayer::setSelectedPortalPromotedChild(std::optional<NodeIdentifier>)
+{
+}
+
 void ModelPlayer::setPortalTransform(const UsedPortalTransform&)
 {
 }
