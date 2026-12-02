@@ -218,7 +218,7 @@ private:
             if (m_verbose) [[unlikely]] {
                 WTF::dataFile().atomically([&](auto&) {
                     dataLog("      ", Graph::opName(node->op()), " @", node->index(), ": ");
-                    if (!safeToExecute(m_state, m_graph, node))
+                    if (!safeToExecute(m_state, m_graph, node, false, false))
                         dataLog("(UNSAFE) ");
                     dataLog(m_state.variablesForDebugging(), " ", m_interpreter);
                     dataLogLn();

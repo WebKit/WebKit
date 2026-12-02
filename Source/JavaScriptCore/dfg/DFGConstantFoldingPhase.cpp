@@ -272,7 +272,7 @@ private:
                     }
                 }
 
-                if (value.m_structure.isSubsetOf(set)) {
+                if (value.m_structure.isSubsetOf(m_graph, set)) {
                     m_interpreter.execute(indexInBlock); // Catch the fact that we may filter on cell.
                     node->remove(m_graph);
                     eliminated = true;
@@ -320,7 +320,7 @@ private:
 
                 AbstractValue& value = m_state.forNode(node->child1());
 
-                if (value.m_structure.isSubClassOf(node->classInfo())) {
+                if (value.m_structure.isSubClassOf(m_graph, node->classInfo())) {
                     m_interpreter.execute(indexInBlock);
                     node->remove(m_graph);
                     eliminated = true;
@@ -342,7 +342,7 @@ private:
 
                 AbstractValue& value = m_state.forNode(node->child1());
 
-                if (value.m_structure.isNotSubClassOf(node->classInfo())) {
+                if (value.m_structure.isNotSubClassOf(m_graph, node->classInfo())) {
                     m_interpreter.execute(indexInBlock);
                     node->remove(m_graph);
                     eliminated = true;
@@ -439,9 +439,11 @@ private:
             }
                 
             case PutStructure: {
-                if (m_state.forNode(node->child1()).m_structure.onlyStructure() != node->transition()->next)
+                StructureAbstractValue& structure = m_state.forNode(node->child1()).m_structure;
+                if (structure.onlyStructureUnwatched() != node->transition()->next)
                     break;
                 
+                structure.watch(m_graph);
                 node->remove(m_graph);
                 eliminated = true;
                 break;
@@ -517,7 +519,7 @@ private:
                     if (abstractValue.m_type && abstractValue.isType(SpecObject) && abstractValue.m_structure.isFinite()) {
                         bool canFold = !abstractValue.m_structure.isClear();
                         JSGlobalObject* globalObject = m_graph.globalObjectFor(node->origin.semantic);
-                        abstractValue.m_structure.forEach([&](RegisteredStructure structure) {
+                        abstractValue.m_structure.forEachUnwatched([&](RegisteredStructure structure) {
                             if (!arrayMode.structureWouldPassArrayModeFiltering(structure.get())) {
                                 canFold = false;
                                 return;
@@ -531,6 +533,7 @@ private:
 
                         if (canFold) {
                             if (m_graph.isWatchingArrayBufferDetachWatchpoint(node)) {
+                                abstractValue.m_structure.watch(m_graph);
                                 node->setOp(GetUndetachedTypeArrayLength);
                                 node->setArrayMode(arrayMode.withArrayClass(Array::NonArray));
                                 changed = true;
@@ -547,7 +550,7 @@ private:
                 if (abstractValue.m_type && abstractValue.isType(SpecObject) && abstractValue.m_structure.isFinite()) {
                     bool canFold = !abstractValue.m_structure.isClear();
                     JSGlobalObject* globalObject = m_graph.globalObjectFor(node->origin.semantic);
-                    abstractValue.m_structure.forEach([&](RegisteredStructure structure) {
+                    abstractValue.m_structure.forEachUnwatched([&](RegisteredStructure structure) {
                         if (structure->realm() != globalObject) {
                             canFold = false;
                             return;
@@ -556,6 +559,7 @@ private:
 
                     if (canFold) {
                         if (m_graph.isWatchingArrayBufferDetachWatchpoint(node)) {
+                            abstractValue.m_structure.watch(m_graph);
                             m_interpreter.execute(indexInBlock); // Catch the fact that we may filter on cell.
                             node->remove(m_graph);
                             eliminated = true;
@@ -652,7 +656,7 @@ private:
                 
                 for (unsigned i = 0; i < data.cases.size(); ++i) {
                     MultiGetByOffsetCase& getCase = data.cases[i];
-                    getCase.set().filter(baseValue);
+                    getCase.set().filter(m_graph, baseValue);
                     if (getCase.set().isEmpty()) {
                         data.cases[i--] = data.cases.last();
                         data.cases.removeLast();
@@ -682,7 +686,7 @@ private:
                 for (unsigned i = 0; i < data.variants.size(); ++i) {
                     PutByVariant& variant = data.variants[i];
                     variant.oldStructure().genericFilter([&] (Structure* structure) -> bool {
-                        return baseValue.contains(m_graph.registerStructure(structure));
+                        return baseValue.contains(m_graph, m_graph.registerStructure(structure));
                     });
                     
                     if (variant.oldStructure().isEmpty()) {
@@ -721,7 +725,7 @@ private:
                 for (unsigned i = 0; i < data.variants.size(); ++i) {
                     DeleteByVariant& variant = data.variants[i];
 
-                    if (!baseValue.contains(m_graph.registerStructure(variant.oldStructure()))) {
+                    if (!baseValue.contains(m_graph, m_graph.registerStructure(variant.oldStructure()))) {
                         data.variants[i--] = data.variants.last();
                         data.variants.removeLast();
                         changed = true;
@@ -750,7 +754,7 @@ private:
                 
                 BooleanLattice result = BooleanLattice::Bottom;
                 for (unsigned i = 0; i < data.variants.size(); ++i) {
-                    if (!baseValue.contains(data.variants[i].structure)) {
+                    if (!baseValue.contains(m_graph, data.variants[i].structure)) {
                         data.variants[i--] = data.variants.last();
                         data.variants.removeLast();
                         changed = true;
@@ -796,7 +800,7 @@ private:
                     break;
 
                 GetByStatus::LookupMode lookupMode = node->propertyLookupMode();
-                GetByStatus status = GetByStatus::computeFor(m_graph.globalObjectFor(node->origin.semantic), baseValue.m_structure.toStructureSet(), identifier, lookupMode);
+                GetByStatus status = GetByStatus::computeFor(m_graph.globalObjectFor(node->origin.semantic), baseValue.m_structure.toStructureSetUnwatched(), identifier, lookupMode);
                 if (!status.isSimple())
                     break;
 
@@ -810,6 +814,7 @@ private:
 
                 // AI already concluded this was a constant so we're safe to do so as well.
                 if (AbstractValue constantResult = m_state.forNode(node); constantResult.value()) {
+                    baseValue.m_structure.watch(m_graph);
                     addFilterStatus();
                     m_graph.convertToConstant(node, constantResult.value());
                     changed = true;
@@ -828,6 +833,7 @@ private:
                 }
 
                 if (status.numVariants() == 1) {
+                    baseValue.m_structure.watch(m_graph);
                     unsigned identifierNumber = m_graph.identifiers().ensure(identifier.uid());
                     addFilterStatus();
                     emitGetByOffset(indexInBlock, node, baseValue, status[0], identifierNumber);
@@ -838,6 +844,7 @@ private:
                 if (!m_graph.m_plan.isFTL())
                     break;
                 
+                baseValue.m_structure.watch(m_graph);
                 unsigned identifierNumber = m_graph.identifiers().ensure(identifier.uid());
                 addFilterStatus();
                 MultiGetByOffsetData* data = m_graph.m_multiGetByOffsetData.add();
@@ -972,7 +979,7 @@ private:
             }
 
             case ToThis: {
-                ToThisResult result = isToThisAnIdentity(node->ecmaMode(), m_state.forNode(node->child1()));
+                ToThisResult result = isToThisAnIdentity(m_graph, node->ecmaMode(), m_state.forNode(node->child1()));
                 if (result == ToThisResult::Identity) {
                     node->convertToIdentity();
                     changed = true;
@@ -1119,10 +1126,11 @@ private:
                 if (node->child1().useKind() == ObjectUse) {
                     auto& structureSet = m_state.forNode(node->child1()).m_structure;
                     if (structureSet.isFinite() && structureSet.size() == 1) {
-                        RegisteredStructure structure = structureSet.onlyStructure();
+                        RegisteredStructure structure = structureSet.onlyStructureUnwatched();
                         if (auto* rareData = structure->rareDataConcurrently()) {
                             if (auto* immutableButterfly = rareData->cachedPropertyNamesConcurrently(node->cachedPropertyNamesKind())) {
                                 if (m_graph.isWatchingHavingABadTimeWatchpoint(node)) {
+                                    structureSet.watch(m_graph);
                                     node->convertToNewArrayBuffer(m_graph.freeze(immutableButterfly));
                                     changed = true;
                                     break;
@@ -1302,11 +1310,12 @@ private:
                 auto& structureSet = targetValue.m_structure;
                 if (!(targetValue.m_type & ~SpecFunction) && structureSet.isFinite() && structureSet.size() >= 1) {
                     bool allCanSkip = true;
-                    structureSet.forEach([&](RegisteredStructure structure) {
+                    structureSet.forEachUnwatched([&](RegisteredStructure structure) {
                         if (!JSBoundFunction::canSkipNameAndLengthMaterialization(globalObject, structure.get()))
                             allCanSkip = false;
                     });
                     if (allCanSkip) {
+                        structureSet.watch(m_graph);
                         node->convertToNewBoundFunction(m_graph.freeze(m_graph.m_vm.getBoundFunction(/* isJSFunction */ true, SourceTaintedOrigin::Untainted)));
                         changed = true;
                         break;
@@ -1359,7 +1368,7 @@ private:
                 VM& vm = m_graph.m_vm;
 
                 AbstractValue& descriptor = m_state.forNode(node->child3());
-                RegisteredStructure registered = descriptor.m_structure.onlyStructure();
+                RegisteredStructure registered = descriptor.m_structure.onlyStructureUnwatched();
                 if (!registered)
                     break;
 
@@ -1423,6 +1432,7 @@ private:
                     m_graph.watchpoints().addLazily(globalObject->objectPrototypeChainIsSaneWatchpointSet());
                 }
 
+                descriptor.m_structure.watch(m_graph);
                 m_interpreter.execute(indexInBlock);
                 alreadyHandled = true;
                 if (!m_state.isValid())
@@ -1740,10 +1750,11 @@ private:
 
                 if (abstractValue.m_structure.isFinite()) {
                     bool ok = true;
-                    abstractValue.m_structure.forEach([&] (RegisteredStructure structure) {
+                    abstractValue.m_structure.forEachUnwatched([&](RegisteredStructure structure) {
                         ok &= (structure->typeInfo().inlineTypeFlags() & bits) == bits;
                     });
                     if (ok) {
+                        abstractValue.m_structure.watch(m_graph);
                         eliminated = true;
                         node->remove(m_graph);
                         break;
@@ -1762,7 +1773,7 @@ private:
                     bool canFoldToTrue = true;
                     bool canFoldToFalse = true;
 
-                    child.m_structure.forEach([&] (RegisteredStructure structure) {
+                    child.m_structure.forEachUnwatched([&](RegisteredStructure structure) {
                         bool notDictionary = !structure->isDictionary();
                         bool hasAnyOfBitFieldFlags = structure->hasAnyOfBitFieldFlags(flags);
 
@@ -1771,9 +1782,11 @@ private:
                     });
 
                     if (canFoldToTrue) {
+                        child.m_structure.watch(m_graph);
                         m_graph.convertToConstant(node, jsBoolean(true));
                         changed = true;
                     } else if (canFoldToFalse) {
+                        child.m_structure.watch(m_graph);
                         m_graph.convertToConstant(node, jsBoolean(false));
                         changed = true;
                     }
@@ -2082,9 +2095,10 @@ private:
                 auto& structureSet = argument.m_structure;
                 if (argument.isType(~SpecPromiseObject) && structureSet.isFinite() && structureSet.size() == 1) {
                     JSGlobalObject* globalObject = m_graph.globalObjectFor(node->origin.semantic);
-                    auto conditionSet = m_graph.tryEnsureAbsence(globalObject, structureSet.toStructureSet(), CacheableIdentifier::createFromImmortalIdentifier(m_graph.m_vm.propertyNames->then.impl()));
+                    auto conditionSet = m_graph.tryEnsureAbsence(globalObject, structureSet.toStructureSetUnwatched(), CacheableIdentifier::createFromImmortalIdentifier(m_graph.m_vm.propertyNames->then.impl()));
                     if (conditionSet.isValid()) {
                         if (m_graph.watchConditions(conditionSet)) {
+                            structureSet.watch(m_graph);
                             node->setOpAndDefaultFlags(FulfillPromiseFirstResolving);
                             changed = true;
                             break;
@@ -2109,9 +2123,10 @@ private:
                 auto& structureSet = argument.m_structure;
                 if (structureSet.isFinite() && structureSet.size() == 1) {
                     JSGlobalObject* globalObject = m_graph.globalObjectFor(node->origin.semantic);
-                    auto conditionSet = m_graph.tryEnsureAbsence(globalObject, structureSet.toStructureSet(), CacheableIdentifier::createFromImmortalIdentifier(m_graph.m_vm.propertyNames->then.impl()));
+                    auto conditionSet = m_graph.tryEnsureAbsence(globalObject, structureSet.toStructureSetUnwatched(), CacheableIdentifier::createFromImmortalIdentifier(m_graph.m_vm.propertyNames->then.impl()));
                     if (conditionSet.isValid()) {
                         if (m_graph.watchConditions(conditionSet)) {
+                            structureSet.watch(m_graph);
                             node->setResolvedValueKnownNonThenable();
                             changed = true;
                             break;
@@ -2137,8 +2152,9 @@ private:
 
                         if (argument.isType(SpecPromiseObject)) {
                             if (m_graph.isWatchingPromiseSpeciesWatchpoint(node)) {
-                                if (auto structure = argument.m_structure.onlyStructure()) {
+                                if (auto structure = argument.m_structure.onlyStructureUnwatched()) {
                                     if (structure.get() == globalObject->promiseStructure()) {
+                                        argument.m_structure.watch(m_graph);
                                         m_interpreter.execute(indexInBlock); // Push CFA over this node after we get the state before.
                                         alreadyHandled = true; // Don't allow the default constant folder to do things to this.
                                         node->convertToIdentityOn(node->child2().node());
@@ -2155,9 +2171,10 @@ private:
                             auto& structureSet = argument.m_structure;
                             if (structureSet.isFinite() && structureSet.size() == 1) {
                                 JSGlobalObject* globalObject = m_graph.globalObjectFor(node->origin.semantic);
-                                auto conditionSet = m_graph.tryEnsureAbsence(globalObject, structureSet.toStructureSet(), CacheableIdentifier::createFromImmortalIdentifier(m_graph.m_vm.propertyNames->then.impl()));
+                                auto conditionSet = m_graph.tryEnsureAbsence(globalObject, structureSet.toStructureSetUnwatched(), CacheableIdentifier::createFromImmortalIdentifier(m_graph.m_vm.propertyNames->then.impl()));
                                 if (conditionSet.isValid()) {
                                     if (m_graph.watchConditions(conditionSet)) {
+                                        structureSet.watch(m_graph);
                                         m_interpreter.execute(indexInBlock); // Push CFA over this node after we get the state before.
                                         alreadyHandled = true; // Don't allow the default constant folder to do things to this.
                                         node->convertToNewResolvedPromise(node->child2(), /* isResolvedValueKnownNonThenable */ true);
@@ -2179,9 +2196,10 @@ private:
                 if (promise.isType(SpecPromiseObject)) {
                     auto& structureSet = promise.m_structure;
                     if (structureSet.isFinite()) {
-                        if (auto structure = structureSet.onlyStructure()) {
+                        if (auto structure = structureSet.onlyStructureUnwatched()) {
                             if (structure.get() == globalObject->promiseStructure()) {
                                 if (m_graph.isWatchingPromiseSpeciesWatchpoint(node)) {
+                                    structureSet.watch(m_graph);
                                     m_interpreter.execute(indexInBlock);
                                     alreadyHandled = true;
 
@@ -2538,7 +2556,7 @@ private:
     void addBaseCheck(
         unsigned indexInBlock, Node* node, const AbstractValue& baseValue, const RegisteredStructureSet& set)
     {
-        if (!baseValue.m_structure.isSubsetOf(set)) {
+        if (!baseValue.m_structure.isSubsetOf(m_graph, set)) {
             // Arises when we prune MultiGetByOffset. We could have a
             // MultiGetByOffset with a single variant that checks for structure S,
             // and the input has structures S and T, for example.
@@ -2617,7 +2635,7 @@ private:
             return false;
 
         bool ok = true;
-        SUPPRESS_UNCOUNTED_LAMBDA_CAPTURE baseValue.m_structure.forEach([&, uid](RegisteredStructure registered) {
+        SUPPRESS_UNCOUNTED_LAMBDA_CAPTURE baseValue.m_structure.forEachUnwatched([&, uid](RegisteredStructure registered) {
             Structure* structure = registered.get();
             if (structure->typeInfo().type() != FinalObjectType) {
                 ok = false;
@@ -2642,6 +2660,8 @@ private:
         });
         if (!ok)
             return false;
+
+        baseValue.m_structure.watch(m_graph);
 
         // Execute the original DefineDataProperty (clobbers world) before we mutate the node,
         // so the abstract state we propagate matches post-fold semantics — PutByIdDirect also
@@ -2701,7 +2721,7 @@ private:
 
         PutByStatus status = PutByStatus::computeFor(
             m_graph.globalObjectFor(origin.semantic),
-            baseValue.m_structure.toStructureSet(),
+            baseValue.m_structure.toStructureSetUnwatched(),
             node->cacheableIdentifier(),
             isDirect, privateFieldPutKind);
 
@@ -2713,6 +2733,7 @@ private:
         if (status.numVariants() > 1 && !m_graph.m_plan.isFTL())
             return;
 
+        baseValue.m_structure.watch(m_graph);
         changed = true;
 
         RegisteredStructureSet newSet;

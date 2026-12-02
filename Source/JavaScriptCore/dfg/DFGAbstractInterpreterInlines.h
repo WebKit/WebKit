@@ -145,7 +145,7 @@ TriState AbstractInterpreter<AbstractStateType>::booleanResult(Node* node, Abstr
     if (isCellSpeculation(value.m_type) && !value.m_structure.isTop()) {
         bool allTrue = true;
         for (unsigned i = value.m_structure.size(); i--;) {
-            RegisteredStructure structure = value.m_structure[i];
+            RegisteredStructure structure = value.m_structure.atUnwatched(i);
             if (structure->masqueradesAsUndefined(m_codeBlock->globalObjectFor(node->origin.semantic)) || structure->typeInfo().type() == StringType || structure->typeInfo().type() == HeapBigIntType) {
                 allTrue = false;
                 break;
@@ -239,7 +239,7 @@ enum class ToThisResult {
     GlobalThis,
     Dynamic,
 };
-inline ToThisResult isToThisAnIdentity(ECMAMode ecmaMode, AbstractValue& valueForNode)
+inline ToThisResult isToThisAnIdentity(Graph& graph, ECMAMode ecmaMode, AbstractValue& valueForNode)
 {
     // We look at the type first since that will cover most cases and does not require iterating all the structures.
     if (ecmaMode.isStrict()) {
@@ -267,7 +267,7 @@ inline ToThisResult isToThisAnIdentity(ECMAMode ecmaMode, AbstractValue& valueFo
     if ((ecmaMode.isStrict() || onlyObjects) && valueForNode.m_structure.isFinite()) {
         bool allStructuresAreJSScope = !valueForNode.m_structure.isClear();
         bool overridesToThis = false;
-        valueForNode.m_structure.forEach([&](RegisteredStructure structure) {
+        valueForNode.m_structure.forEachUnwatched([&](RegisteredStructure structure) {
             TypeInfo type = structure->typeInfo();
             ASSERT(type.isObject() || type.type() == StringType || type.type() == SymbolType || type.type() == HeapBigIntType);
             if (!ecmaMode.isStrict())
@@ -283,11 +283,14 @@ inline ToThisResult isToThisAnIdentity(ECMAMode ecmaMode, AbstractValue& valueFo
         });
 
         // This is correct for strict mode even if this can have non objects, since the right semantics is Identity.
-        if (!overridesToThis)
+        if (!overridesToThis) {
+            valueForNode.m_structure.watch(graph);
             return ToThisResult::Identity;
+        }
 
         // But this folding is available only if input is always an object.
         if (onlyObjects && allStructuresAreJSScope) {
+            valueForNode.m_structure.watch(graph);
             if (ecmaMode.isStrict())
                 return ToThisResult::Undefined;
             return ToThisResult::GlobalThis;
@@ -1838,7 +1841,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
                 case IsCellWithType: {
                     bool ok = true;
                     std::optional<bool> result;
-                    child.m_structure.forEach(
+                    child.m_structure.forEachUnwatched(
                         [&] (RegisteredStructure structure) {
                             bool matched = node->queriedType().contains(structure->typeInfo().type());
                             if (!result)
@@ -1849,6 +1852,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
                             }
                         });
                     if (ok && result) {
+                        child.m_structure.watch(m_graph);
                         setConstant(node, jsBoolean(result.value()));
                         constantWasSet = true;
                     }
@@ -2904,6 +2908,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
             case Array::ArrayStorage:
             case Array::SlowPutArrayStorage:
                 if (foldGetByValOnConstantProperty(m_graph.child(node, 0), m_graph.child(node, 1))) {
+                    forNode(m_graph.child(node, 0)).m_structure.watch(m_graph);
                     if (arrayMode.isEffectfulOutOfBounds())
                         didFoldClobberWorld();
                     didFold = true;
@@ -3276,7 +3281,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         AbstractValue& source = forNode(m_graph.varArgChild(node, 0));
         if (source.m_structure.isFinite()) {
             includesCopyOnWrite = false;
-            source.m_structure.forEach(
+            source.m_structure.forEachUnwatched(
                 [&](RegisteredStructure structure) {
                     if (isCopyOnWrite(structure->indexingMode()))
                         includesCopyOnWrite = true;
@@ -3686,8 +3691,9 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         AbstractValue& targetValue = forNode(target);
         auto& structureSet = targetValue.m_structure;
         if (!(targetValue.m_type & ~SpecFunction) && structureSet.isFinite() && structureSet.size() == 1) {
-            RegisteredStructure structure = structureSet.onlyStructure();
+            RegisteredStructure structure = structureSet.onlyStructureUnwatched();
             if (JSBoundFunction::canSkipNameAndLengthMaterialization(globalObject, structure.get())) {
+                structureSet.watch(m_graph);
                 didFoldClobberWorld();
                 setForNode(node, globalObject->boundFunctionStructure());
                 break;
@@ -3959,7 +3965,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         AbstractValue& destination = forNode(node);
         ECMAMode ecmaMode = node->ecmaMode();
 
-        ToThisResult result = isToThisAnIdentity(ecmaMode, source);
+        ToThisResult result = isToThisAnIdentity(m_graph, ecmaMode, source);
         switch (result) {
         case ToThisResult::Identity:
             destination = source;
@@ -4132,10 +4138,11 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         if (node->child1().useKind() == ObjectUse) {
             auto& structureSet = forNode(node->child1()).m_structure;
             if (structureSet.isFinite() && structureSet.size() == 1) {
-                RegisteredStructure structure = structureSet.onlyStructure();
+                RegisteredStructure structure = structureSet.onlyStructureUnwatched();
                 if (auto* rareData = structure->rareDataConcurrently()) {
                     if (!!rareData->cachedPropertyNamesConcurrently(node->cachedPropertyNamesKind())) {
                         if (m_graph.isWatchingHavingABadTimeWatchpoint(node)) {
+                            structureSet.watch(m_graph);
                             didFoldClobberWorld();
                             setTypeForNode(node, SpecArray);
                             break;
@@ -4368,7 +4375,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         if (forNode(node->child1()).m_structure.isFinite()) {
             JSGlobalObject* globalObject = nullptr;
             bool ok = true;
-            forNode(node->child1()).m_structure.forEach(
+            forNode(node->child1()).m_structure.forEachUnwatched(
                 [&] (RegisteredStructure structure) {
                     if (!globalObject) {
                         globalObject = structure->realm();
@@ -4378,6 +4385,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
                         ok = false;
                 });
             if (globalObject && ok) {
+                forNode(node->child1()).m_structure.watch(m_graph);
                 setConstant(node, *m_graph.freeze(JSValue(globalObject)));
                 break;
             }
@@ -4391,7 +4399,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         if (forNode(node->child1()).m_structure.isFinite()) {
             JSGlobalObject* globalObject = nullptr;
             bool ok = true;
-            forNode(node->child1()).m_structure.forEach(
+            forNode(node->child1()).m_structure.forEachUnwatched(
                 [&] (RegisteredStructure structure) {
                     if (!globalObject) {
                         globalObject = structure->realm();
@@ -4401,6 +4409,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
                         ok = false;
                 });
             if (globalObject && ok) {
+                forNode(node->child1()).m_structure.watch(m_graph);
                 setConstant(node, *m_graph.freeze(JSValue(globalObject)));
                 break;
             }
@@ -4495,7 +4504,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
             CacheableIdentifier identifier = node->cacheableIdentifier();
             GetByStatus::LookupMode lookupMode = node->propertyLookupMode();
 
-            GetByStatus status = GetByStatus::computeFor(m_graph.globalObjectFor(node->origin.semantic), value.m_structure.toStructureSet(), identifier, lookupMode);
+            GetByStatus status = GetByStatus::computeFor(m_graph.globalObjectFor(node->origin.semantic), value.m_structure.toStructureSetUnwatched(), identifier, lookupMode);
             if (status.isSimple()) {
                 if (status.numVariants() == 1) {
                     auto& variant = status[0];
@@ -4508,6 +4517,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
                                     ObjectPropertyCondition equivalenceCondition = condition.attemptToMakeEquivalenceWithoutBarrier();
                                     if (!m_graph.watchCondition(equivalenceCondition))
                                         return false;
+                                    value.m_structure.watch(m_graph);
                                     didFoldClobberWorld();
                                     setConstant(node, *m_graph.freeze(equivalenceCondition.requiredValue()));
                                     return true;
@@ -4545,6 +4555,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
                     result.merge(m_graph.inferredValueForProperty(value, *m_graph.addStructureSet(variant.structureSet()), variant.offset(), m_state.structureClobberState()));
                 }
             
+                value.m_structure.watch(m_graph);
                 didFoldClobberWorld();
                 forNode(node) = result;
                 break;
@@ -4693,7 +4704,8 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         
     case PutStructure:
         if (!forNode(node->child1()).m_structure.isClear()) {
-            if (forNode(node->child1()).m_structure.onlyStructure() == node->transition()->next) {
+            if (forNode(node->child1()).m_structure.onlyStructureUnwatched() == node->transition()->next) {
+                forNode(node->child1()).m_structure.watch(m_graph);
                 didFoldClobberStructures();
             } else {
                 observeTransition(
@@ -4930,7 +4942,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         if ((value.m_type && !(value.m_type & ~SpecObject)) && value.m_structure.isFinite()) {
             bool canFold = !value.m_structure.isClear();
             JSValue prototype;
-            value.m_structure.forEach([&] (RegisteredStructure structure) {
+            value.m_structure.forEachUnwatched([&](RegisteredStructure structure) {
                 if (structure->typeInfo().overridesGetPrototype()) {
                     canFold = false;
                     return;
@@ -4947,6 +4959,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
             });
 
             if (prototype && canFold) {
+                value.m_structure.watch(m_graph);
                 switch (node->child1().useKind()) {
                 case ArrayUse:
                 case FunctionUse:
@@ -5049,7 +5062,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         AbstractValue result;
         for (const MultiGetByOffsetCase& getCase : node->multiGetByOffsetData().cases) {
             RegisteredStructureSet set = getCase.set();
-            set.filter(base);
+            set.filter(m_graph, base);
             if (set.isEmpty())
                 continue;
             baseSet.merge(set);
@@ -5101,7 +5114,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         for (unsigned i = node->multiPutByOffsetData().variants.size(); i--;) {
             const PutByVariant& variant = node->multiPutByOffsetData().variants[i];
             RegisteredStructureSet thisSet = *m_graph.addStructureSet(variant.oldStructure());
-            thisSet.filter(base);
+            thisSet.filter(m_graph, base);
             if (thisSet.isEmpty())
                 continue;
 
@@ -5146,7 +5159,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         for (unsigned i = node->multiDeleteByOffsetData().variants.size(); i--;) {
             const DeleteByVariant& variant = node->multiDeleteByOffsetData().variants[i];
             RegisteredStructureSet thisSet = *m_graph.addStructureSet(variant.oldStructure());
-            thisSet.filter(base);
+            thisSet.filter(m_graph, base);
             if (thisSet.isEmpty())
                 continue;
 
@@ -5274,7 +5287,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
             auto privateFieldPutKind = node->op() == PutPrivateNameById ? node->privateFieldPutKind() : PrivateFieldPutKind::none();
             PutByStatus status = PutByStatus::computeFor(
                 m_graph.globalObjectFor(node->origin.semantic),
-                value.m_structure.toStructureSet(),
+                value.m_structure.toStructureSetUnwatched(),
                 node->cacheableIdentifier(),
                 isDirect, privateFieldPutKind);
 
@@ -5307,6 +5320,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
                 }
 
                 if (allGood) {
+                    value.m_structure.watch(m_graph);
                     didFoldClobberWorld();
                     observeTransitions(clobberLimit, transitions);
                     if (forNode(node->child1()).changeStructure(m_graph, newSet) == Contradiction)
@@ -5541,7 +5555,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         BooleanLattice result = BooleanLattice::Bottom;
         for (MatchStructureVariant& variant : node->matchStructureData().variants) {
             RegisteredStructure structure = variant.structure;
-            if (!base.contains(structure))
+            if (!base.contains(m_graph, structure))
                 continue;
             
             baseSet.add(structure);
@@ -5905,8 +5919,9 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
 
                 if (argument.isType(SpecPromiseObject)) {
                     if (m_graph.isWatchingPromiseSpeciesWatchpoint(node)) {
-                        if (auto structure = argument.m_structure.onlyStructure()) {
+                        if (auto structure = argument.m_structure.onlyStructureUnwatched()) {
                             if (structure.get() == globalObject->promiseStructure()) {
+                                argument.m_structure.watch(m_graph);
                                 didFoldClobberWorld();
                                 forNode(node) = argument;
                                 break;
@@ -5921,9 +5936,10 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
                     auto& structureSet = argument.m_structure;
                     if (structureSet.isFinite() && structureSet.size() == 1) {
                         JSGlobalObject* globalObject = m_graph.globalObjectFor(node->origin.semantic);
-                        auto conditionSet = m_graph.tryEnsureAbsence(globalObject, structureSet.toStructureSet(), CacheableIdentifier::createFromImmortalIdentifier(m_graph.m_vm.propertyNames->then.impl()));
+                        auto conditionSet = m_graph.tryEnsureAbsence(globalObject, structureSet.toStructureSetUnwatched(), CacheableIdentifier::createFromImmortalIdentifier(m_graph.m_vm.propertyNames->then.impl()));
                         if (conditionSet.isValid()) {
                             if (m_graph.watchConditions(conditionSet)) {
+                                structureSet.watch(m_graph);
                                 didFoldClobberWorld();
                                 setForNode(node, globalObject->promiseStructure());
                                 break;
@@ -5964,9 +5980,10 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         if (promise.isType(SpecPromiseObject)) {
             auto& structureSet = promise.m_structure;
             if (structureSet.isFinite()) {
-                if (auto structure = structureSet.onlyStructure()) {
+                if (auto structure = structureSet.onlyStructureUnwatched()) {
                     if (structure.get() == globalObject->promiseStructure()) {
                         if (m_graph.isWatchingPromiseSpeciesWatchpoint(node)) {
+                            structureSet.watch(m_graph);
                             clobberWorld();
                             setForNode(node, globalObject->promiseStructure());
                             break;
@@ -6017,42 +6034,42 @@ void AbstractInterpreter<AbstractStateType>::filterICStatus(Node* node)
     case FilterGetByStatus: {
         AbstractValue& value = forNode(node->child1());
         if (value.m_structure.isFinite())
-            node->getByStatus()->filter(value.m_structure.toStructureSet());
+            node->getByStatus()->filter(value.m_structure.toStructureSetUnwatched());
         break;
     }
         
     case FilterInByStatus: {
         AbstractValue& value = forNode(node->child1());
         if (value.m_structure.isFinite())
-            node->inByStatus()->filter(value.m_structure.toStructureSet());
+            node->inByStatus()->filter(value.m_structure.toStructureSetUnwatched());
         break;
     }
         
     case FilterPutByStatus: {
         AbstractValue& value = forNode(node->child1());
         if (value.m_structure.isFinite())
-            node->putByStatus()->filter(value.m_structure.toStructureSet());
+            node->putByStatus()->filter(value.m_structure.toStructureSetUnwatched());
         break;
     }
 
     case FilterDeleteByStatus: {
         AbstractValue& value = forNode(node->child1());
         if (value.m_structure.isFinite())
-            node->deleteByStatus()->filter(value.m_structure.toStructureSet());
+            node->deleteByStatus()->filter(value.m_structure.toStructureSetUnwatched());
         break;
     }
 
     case FilterCheckPrivateBrandStatus: {
         AbstractValue& value = forNode(node->child1());
         if (value.m_structure.isFinite())
-            node->checkPrivateBrandStatus()->filter(value.m_structure.toStructureSet());
+            node->checkPrivateBrandStatus()->filter(value.m_structure.toStructureSetUnwatched());
         break;
     }
 
     case FilterSetPrivateBrandStatus: {
         AbstractValue& value = forNode(node->child1());
         if (value.m_structure.isFinite())
-            node->setPrivateBrandStatus()->filter(value.m_structure.toStructureSet());
+            node->setPrivateBrandStatus()->filter(value.m_structure.toStructureSetUnwatched());
         break;
     }
 

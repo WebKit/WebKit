@@ -463,7 +463,7 @@ StructureSet ArrayMode::originalArrayStructures(Graph& graph, Node* node) const
     return originalArrayStructures(graph, node->origin.semantic);
 }
 
-bool ArrayMode::alreadyChecked(Graph& graph, Node* node, const AbstractValue& value, IndexingType shape) const
+bool ArrayMode::alreadyChecked(Graph& graph, Node* node, const AbstractValue& value, IndexingType shape, bool commitWatchpoints) const
 {
     ASSERT(isSpecific());
 
@@ -478,10 +478,12 @@ bool ArrayMode::alreadyChecked(Graph& graph, Node* node, const AbstractValue& va
         if (!value.m_structure.isFinite())
             return false;
         for (unsigned i = value.m_structure.size(); i--;) {
-            RegisteredStructure structure = value.m_structure[i];
+            RegisteredStructure structure = value.m_structure.atUnwatched(i);
             if ((structure->indexingMode() & indexingModeMask) != (shape | IsArray))
                 return false;
         }
+        if (commitWatchpoints)
+            value.m_structure.watch(graph);
         return true;
     }
 
@@ -494,10 +496,12 @@ bool ArrayMode::alreadyChecked(Graph& graph, Node* node, const AbstractValue& va
         if (!value.m_structure.isFinite())
             return false;
         for (unsigned i = value.m_structure.size(); i--;) {
-            RegisteredStructure structure = value.m_structure[i];
+            RegisteredStructure structure = value.m_structure.atUnwatched(i);
             if ((structure->indexingMode() & indexingModeMask) != shape)
                 return false;
         }
+        if (commitWatchpoints)
+            value.m_structure.watch(graph);
         return true;
     }
 
@@ -507,10 +511,12 @@ bool ArrayMode::alreadyChecked(Graph& graph, Node* node, const AbstractValue& va
         if (!value.m_structure.isFinite())
             return false;
         for (unsigned i = value.m_structure.size(); i--;) {
-            RegisteredStructure structure = value.m_structure[i];
+            RegisteredStructure structure = value.m_structure.atUnwatched(i);
             if ((structure->indexingMode() & (indexingModeMask & ~IsArray)) != shape)
                 return false;
         }
+        if (commitWatchpoints)
+            value.m_structure.watch(graph);
         return true;
     }
 
@@ -525,16 +531,18 @@ bool ArrayMode::alreadyChecked(Graph& graph, Node* node, const AbstractValue& va
             return false;
         auto originalStructures = originalArrayStructures(graph, node);
         bool pass = true;
-        value.m_structure.forEach([&](auto structure) {
+        value.m_structure.forEachUnwatched([&](auto structure) {
             pass &= originalStructures.contains(structure.get());
         });
+        if (pass && commitWatchpoints)
+            value.m_structure.watch(graph);
         return pass;
     }
     }
     return false;
 }
 
-bool ArrayMode::alreadyChecked(Graph& graph, Node* node, const AbstractValue& value) const
+bool ArrayMode::alreadyChecked(Graph& graph, Node* node, const AbstractValue& value, bool commitWatchpoints) const
 {
     switch (type()) {
     case Array::Generic:
@@ -547,19 +555,19 @@ bool ArrayMode::alreadyChecked(Graph& graph, Node* node, const AbstractValue& va
         return speculationChecked(value.m_type, SpecString);
         
     case Array::Int32:
-        return alreadyChecked(graph, node, value, Int32Shape);
+        return alreadyChecked(graph, node, value, Int32Shape, commitWatchpoints);
         
     case Array::Double:
-        return alreadyChecked(graph, node, value, DoubleShape);
+        return alreadyChecked(graph, node, value, DoubleShape, commitWatchpoints);
         
     case Array::Contiguous:
-        return alreadyChecked(graph, node, value, ContiguousShape);
+        return alreadyChecked(graph, node, value, ContiguousShape, commitWatchpoints);
         
     case Array::ArrayStorage:
-        return alreadyChecked(graph, node, value, ArrayStorageShape);
+        return alreadyChecked(graph, node, value, ArrayStorageShape, commitWatchpoints);
 
     case Array::Undecided:
-        return alreadyChecked(graph, node, value, UndecidedShape);
+        return alreadyChecked(graph, node, value, UndecidedShape, commitWatchpoints);
         
     case Array::SlowPutArrayStorage:
         switch (arrayClass()) {
@@ -576,12 +584,14 @@ bool ArrayMode::alreadyChecked(Graph& graph, Node* node, const AbstractValue& va
             if (value.m_structure.isTop())
                 return false;
             for (unsigned i = value.m_structure.size(); i--;) {
-                RegisteredStructure structure = value.m_structure[i];
+                RegisteredStructure structure = value.m_structure.atUnwatched(i);
                 if (!hasAnyArrayStorage(structure->indexingType()))
                     return false;
                 if (!(structure->indexingType() & IsArray))
                     return false;
             }
+            if (commitWatchpoints)
+                value.m_structure.watch(graph);
             return true;
         }
 
@@ -594,12 +604,14 @@ bool ArrayMode::alreadyChecked(Graph& graph, Node* node, const AbstractValue& va
             if (value.m_structure.isTop())
                 return false;
             for (unsigned i = value.m_structure.size(); i--;) {
-                RegisteredStructure structure = value.m_structure[i];
+                RegisteredStructure structure = value.m_structure.atUnwatched(i);
                 if (!hasAnyArrayStorage(structure->indexingType()))
                     return false;
                 if (structure->indexingType() & IsArray)
                     return false;
             }
+            if (commitWatchpoints)
+                value.m_structure.watch(graph);
             return true;
         }
 
@@ -609,10 +621,12 @@ bool ArrayMode::alreadyChecked(Graph& graph, Node* node, const AbstractValue& va
             if (value.m_structure.isTop())
                 return false;
             for (unsigned i = value.m_structure.size(); i--;) {
-                RegisteredStructure structure = value.m_structure[i];
+                RegisteredStructure structure = value.m_structure.atUnwatched(i);
                 if (!hasAnyArrayStorage(structure->indexingType()))
                     return false;
             }
+            if (commitWatchpoints)
+                value.m_structure.watch(graph);
             return true;
         }
         default:

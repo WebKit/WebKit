@@ -41,6 +41,7 @@ class TrackedReferences;
 
 namespace DFG {
 
+class Graph;
 struct AbstractValue;
 class StructureAbstractValue;
 
@@ -67,10 +68,11 @@ public:
         return result;
     }
 
-    void filter(const DFG::StructureAbstractValue&);
+    using TinyPtrSet<RegisteredStructure>::filter;
+    void filter(Graph&, const DFG::StructureAbstractValue&);
     void filter(SpeculatedType);
     void filterArrayModes(ArrayModes);
-    void filter(const DFG::AbstractValue&);
+    void filter(Graph&, const DFG::AbstractValue&);
     
     SpeculatedType speculationFromStructures() const;
     ArrayModes arrayModesFromStructures() const;

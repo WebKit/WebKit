@@ -42,15 +42,37 @@ void StructureAbstractValue::assertIsRegistered(Graph& graph) const
         return;
     
     for (unsigned i = size(); i--;)
-        graph.assertIsRegistered(at(i).get());
+        graph.assertIsRegistered(atUnwatched(i).get());
 }
 #endif // ASSERT_ENABLED
 
-void StructureAbstractValue::clobber(Graph& graph)
+void StructureAbstractValue::watchSlow(Graph& graph) const
 {
-    // The premise of this approach to clobbering is that anytime we introduce
-    // a watchable structure into an abstract value, we watchpoint it.
+    ASSERT(needsWatch());
+    ASSERT(!isTop());
+    m_set.forEach([&](RegisteredStructure structure) {
+        graph.watch(structure.get());
+    });
+}
 
+void StructureAbstractValue::clearWatchedOrMakeTopIfUnwatched(Graph& graph)
+{
+    if (!needsWatch())
+        return;
+
+    bool allWatched = true;
+    m_set.forEach([&](RegisteredStructure structure) {
+        if (!graph.isWatched(structure.get()))
+            allWatched = false;
+    });
+    if (allWatched)
+        setNeedsWatch(false);
+    else
+        makeTop();
+}
+
+void StructureAbstractValue::clobber()
+{
     if (isTop())
         return;
 
@@ -59,8 +81,11 @@ void StructureAbstractValue::clobber(Graph& graph)
     if (m_set.isThin()) {
         if (!m_set.singleEntry())
             return;
-        if (!graph.tryWatch(m_set.singleEntry().get()))
+        if (!m_set.singleEntry()->dfgMayWatch()) {
             makeTopWhenThin();
+            return;
+        }
+        setNeedsWatch(true);
         return;
     }
 
@@ -71,8 +96,7 @@ void StructureAbstractValue::clobber(Graph& graph)
         }
     }
 
-    for (auto& item : m_set.list()->lengthSpan())
-        graph.watch(item.get());
+    setNeedsWatch(true);
 }
 
 void StructureAbstractValue::observeTransition(RegisteredStructure from, RegisteredStructure to)
@@ -84,6 +108,11 @@ void StructureAbstractValue::observeTransition(RegisteredStructure from, Registe
     
     if (!m_set.contains(from))
         return;
+
+    if (needsWatch()) {
+        makeTop();
+        return;
+    }
     
     if (!m_set.add(to))
         return;
@@ -103,6 +132,11 @@ void StructureAbstractValue::observeTransitions(const TransitionVector& vector)
 
         if (!m_set.contains(vector[i].previous))
             continue;
+
+        if (needsWatch()) {
+            makeTop();
+            return;
+        }
         
         newStructures.add(vector[i].next);
     }
@@ -118,6 +152,11 @@ bool StructureAbstractValue::add(RegisteredStructure structure)
 {
     if (isTop())
         return false;
+
+    if (needsWatch() && !structure->dfgMayWatch()) {
+        makeTop();
+        return true;
+    }
     
     if (!m_set.add(structure))
         return false;
@@ -132,6 +171,18 @@ bool StructureAbstractValue::merge(const RegisteredStructureSet& other)
 {
     if (isTop())
         return false;
+
+    if (needsWatch()) {
+        bool allWatchable = true;
+        other.forEach([&](RegisteredStructure structure) {
+            if (!structure->dfgMayWatch())
+                allWatchable = false;
+        });
+        if (!allWatchable) {
+            makeTop();
+            return true;
+        }
+    }
     
     return mergeNotTop(other);
 }
@@ -173,6 +224,23 @@ bool StructureAbstractValue::mergeSlow(const StructureAbstractValue& other)
         setClobbered(true);
         changed = true;
     }
+
+    if (needsWatch() != other.needsWatch()) {
+        const RegisteredStructureSet& unwatchedSet = needsWatch() ? other.m_set : m_set;
+        bool allWatchable = true;
+        unwatchedSet.forEach([&](RegisteredStructure structure) {
+            if (!structure->dfgMayWatch())
+                allWatchable = false;
+        });
+        if (!allWatchable) {
+            makeTop();
+            return true;
+        }
+        if (!needsWatch()) {
+            setNeedsWatch(true);
+            changed = true;
+        }
+    }
     
     changed |= mergeNotTop(other.m_set);
     
@@ -190,37 +258,41 @@ bool StructureAbstractValue::mergeNotTop(const RegisteredStructureSet& other)
     return true;
 }
 
-void StructureAbstractValue::filter(const RegisteredStructureSet& other)
+void StructureAbstractValue::filter(Graph& graph, const RegisteredStructureSet& other)
 {
     if (isTop()) {
         m_set = other;
+        setNeedsWatch(false);
         return;
     }
     
     if (isClobbered()) {
-        // We have two choices here:
-        //
-        // Do nothing: It's legal to keep our set intact, which would essentially mean that for
-        // now, our set would behave like TOP but after the next invalidation point it wold be
-        // a finite set again. This may be a good choice if 'other' is much bigger than our
-        // m_set.
-        //
-        // Replace m_set with other and clear the clobber bit: This is also legal, and means that
-        // we're no longer clobbered. This is usually better because it immediately gives us a
-        // smaller set.
-        //
-        // This scenario should come up rarely. We usually don't do anything to an abstract value
-        // after it is clobbered. But we apply some heuristics.
-        
         if (other.size() > m_set.size() + clobberedSupremacyThreshold)
             return; // Keep the clobbered set.
         
         m_set = other;
         setClobbered(false);
+        setNeedsWatch(false);
         return;
     }
-    
+
+    if (!needsWatch()) {
+        m_set.filter(other);
+        return;
+    }
+
+    if (m_set.isSubsetOf(other))
+        return;
+
+    if (other.isSubsetOf(m_set)) {
+        m_set = other;
+        setNeedsWatch(false);
+        return;
+    }
+
+    watchSlow(graph);
     m_set.filter(other);
+    setNeedsWatch(false);
 }
 
 void StructureAbstractValue::filter(const StructureAbstractValue& other)
@@ -233,18 +305,35 @@ void StructureAbstractValue::filter(const StructureAbstractValue& other)
             return;
         
         if (!isClobbered()) {
-            // See justification in filter(const RegisteredStructureSet&), above. An unclobbered set is
-            // almost always better.
             if (m_set.size() > other.m_set.size() + clobberedSupremacyThreshold)
                 *this = other; // Keep the clobbered set.
             return;
         }
 
         m_set.filter(other.m_set);
+        if (other.needsWatch())
+            setNeedsWatch(true);
         return;
     }
-    
-    filter(other.m_set);
+
+    if (isTop()) {
+        *this = other;
+        return;
+    }
+
+    if (isClobbered()) {
+        if (other.m_set.size() > m_set.size() + clobberedSupremacyThreshold)
+            return;
+        *this = other;
+        return;
+    }
+
+    size_t oldSize = m_set.size();
+    m_set.filter(other.m_set);
+    if (m_set.size() == other.m_set.size())
+        setNeedsWatch(other.needsWatch());
+    else if (m_set.size() != oldSize && other.needsWatch())
+        setNeedsWatch(true);
 }
 
 void StructureAbstractValue::filterSlow(SpeculatedType type)
@@ -262,32 +351,57 @@ void StructureAbstractValue::filterSlow(SpeculatedType type)
         });
 }
 
-void StructureAbstractValue::filterClassInfoSlow(const ClassInfo* classInfo)
+void StructureAbstractValue::filterClassInfoSlow(Graph& graph, const ClassInfo* classInfo)
 {
     ASSERT(!isTop());
+    if (needsWatch()) {
+        bool allMatch = true;
+        m_set.forEach([&](RegisteredStructure structure) {
+            if (!structure->classInfoForCells()->isSubClassOf(classInfo))
+                allMatch = false;
+        });
+        if (allMatch)
+            return;
+        watchSlow(graph);
+        setNeedsWatch(false);
+    }
     m_set.genericFilter(
         [&] (RegisteredStructure structure) {
             return structure->classInfoForCells()->isSubClassOf(classInfo);
         });
 }
 
-bool StructureAbstractValue::contains(RegisteredStructure structure) const
+bool StructureAbstractValue::contains(Graph& graph, RegisteredStructure structure) const
 {
     if (isInfinite())
         return true;
     
-    return m_set.contains(structure);
+    if (m_set.contains(structure))
+        return true;
+
+    watch(graph);
+    return false;
 }
 
-bool StructureAbstractValue::contains(Structure* structure) const
+bool StructureAbstractValue::containsUnwatched(Structure* structure) const
 {
+    ASSERT(!needsWatch());
     if (isInfinite())
         return true;
     
     return m_set.toStructureSet().contains(structure);
 }
 
-bool StructureAbstractValue::isSubsetOf(const RegisteredStructureSet& other) const
+bool StructureAbstractValue::isSubsetOf(Graph& graph, const RegisteredStructureSet& other) const
+{
+    if (!isSubsetOfUnwatched(other))
+        return false;
+
+    watch(graph);
+    return true;
+}
+
+bool StructureAbstractValue::isSubsetOfUnwatched(const RegisteredStructureSet& other) const
 {
     if (isInfinite())
         return false;
@@ -295,52 +409,7 @@ bool StructureAbstractValue::isSubsetOf(const RegisteredStructureSet& other) con
     return m_set.isSubsetOf(other);
 }
 
-bool StructureAbstractValue::isSubsetOf(const StructureAbstractValue& other) const
-{
-    if (isTop())
-        return false;
-    
-    if (other.isTop())
-        return true;
-    
-    if (isClobbered() == other.isClobbered())
-        return m_set.isSubsetOf(other.m_set);
-    
-    // Here it gets tricky. If in doubt, return false!
-    
-    if (isClobbered())
-        return false; // A clobbered set is never a subset of an unclobbered set.
-    
-    // An unclobbered set is currently a subset of a clobbered set, but it may not be so after
-    // invalidation.
-    return m_set.isSubsetOf(other.m_set);
-}
-
-bool StructureAbstractValue::isSupersetOf(const RegisteredStructureSet& other) const
-{
-    if (isInfinite())
-        return true;
-    
-    return m_set.isSupersetOf(other);
-}
-
-bool StructureAbstractValue::overlaps(const RegisteredStructureSet& other) const
-{
-    if (isInfinite())
-        return true;
-    
-    return m_set.overlaps(other);
-}
-
-bool StructureAbstractValue::overlaps(const StructureAbstractValue& other) const
-{
-    if (other.isInfinite())
-        return true;
-    
-    return overlaps(other.m_set);
-}
-
-bool StructureAbstractValue::isSubClassOf(const ClassInfo* classInfo) const
+bool StructureAbstractValue::isSubClassOf(Graph& graph, const ClassInfo* classInfo) const
 {
     if (isInfinite())
         return false;
@@ -350,10 +419,11 @@ bool StructureAbstractValue::isSubClassOf(const ClassInfo* classInfo) const
         if (!structure->classInfoForCells()->isSubClassOf(classInfo))
             return false;
     }
+    watch(graph);
     return true;
 }
 
-bool StructureAbstractValue::isNotSubClassOf(const ClassInfo* classInfo) const
+bool StructureAbstractValue::isNotSubClassOf(Graph& graph, const ClassInfo* classInfo) const
 {
     if (isInfinite())
         return false;
@@ -363,6 +433,7 @@ bool StructureAbstractValue::isNotSubClassOf(const ClassInfo* classInfo) const
         if (structure->classInfoForCells()->isSubClassOf(classInfo))
             return false;
     }
+    watch(graph);
     return true;
 }
 
@@ -373,7 +444,7 @@ bool StructureAbstractValue::equalsSlow(const StructureAbstractValue& other) con
     ASSERT(!other.isTop());
     
     return m_set == other.m_set
-        && isClobbered() == other.isClobbered();
+        && m_set.getReservedFlags() == other.m_set.getReservedFlags();
 }
 
 void StructureAbstractValue::dumpInContext(PrintStream& out, DumpContext* context) const

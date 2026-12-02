@@ -162,7 +162,7 @@ private:
 // safely execute before that check, so long as that check continues to guard any
 // user-observable things done to the loaded value.
 template<typename AbstractStateType>
-bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool ignoreEmptyChildren = false)
+bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool ignoreEmptyChildren = false, bool commitWatchpoints = true)
 {
     SafeToExecuteEdge<AbstractStateType> safeToExecuteEdge(state);
     DFG_NODE_DO_TO_CHILDREN(graph, node, safeToExecuteEdge);
@@ -390,7 +390,11 @@ bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool igno
         if (value.isInfinite() || value.size() != 1)
             return false;
 
-        return value[0].get() == graph.m_vm.getterSetterStructure.get();
+        if (value.atUnwatched(0).get() != graph.m_vm.getterSetterStructure.get())
+            return false;
+        if (commitWatchpoints)
+            value.watch(graph);
+        return true;
     }
 
     case BottomValue:
@@ -435,7 +439,7 @@ bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool igno
     case StringCharAt:
     case StringCharCodeAt:
     case StringCodePointAt:
-        return node->arrayMode().alreadyChecked(graph, node, state.forNode(graph.child(node, 0)));
+        return node->arrayMode().alreadyChecked(graph, node, state.forNode(graph.child(node, 0)), commitWatchpoints);
 
     // We can make them non conservative by checking the condition safely.
     case MultiGetByVal:
@@ -444,7 +448,7 @@ bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool igno
 
     case ArrayPush:
     case ArrayUnshift:
-        return node->arrayMode().alreadyChecked(graph, node, state.forNode(graph.varArgChild(node, 1)));
+        return node->arrayMode().alreadyChecked(graph, node, state.forNode(graph.varArgChild(node, 1)), commitWatchpoints);
 
     case DataViewGetByteLength:
     case DataViewGetByteLengthAsInt52:
@@ -468,12 +472,14 @@ bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool igno
     case PutByValDirectResolved:
     case PutByValMegamorphic:
         return node->arrayMode().modeForPut().alreadyChecked(
-            graph, node, state.forNode(graph.varArgChild(node, 0)));
+            graph, node, state.forNode(graph.varArgChild(node, 0)), commitWatchpoints);
 
     case AllocatePropertyStorage:
-    case ReallocatePropertyStorage:
-        return state.forNode(node->child1()).m_structure.isSubsetOf(
-            RegisteredStructureSet(node->transition()->previous));
+    case ReallocatePropertyStorage: {
+        StructureAbstractValue& value = state.forNode(node->child1()).m_structure;
+        RegisteredStructureSet previous(node->transition()->previous);
+        return commitWatchpoints ? value.isSubsetOf(graph, previous) : value.isSubsetOfUnwatched(previous);
+    }
         
     case GetGetterSetterByOffset: {
         // If it's an inline property, we need to make sure it's a cell before trusting what the structure set tells us.
@@ -487,7 +493,7 @@ bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool igno
         if (value.isInfinite())
             return false;
         for (unsigned i = value.size(); i--;) {
-            Structure* thisStructure = value[i].get();
+            Structure* thisStructure = value.atUnwatched(i).get();
             if (thisStructure->isUncacheableDictionary())
                 return false;
             unsigned attributes = 0;
@@ -495,6 +501,8 @@ bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool igno
             if (checkOffset != desiredOffset || !(attributes & PropertyAttribute::Accessor))
                 return false;
         }
+        if (commitWatchpoints)
+            value.watch(graph);
         return true;
     }
 
@@ -506,11 +514,13 @@ bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool igno
         if (value.isInfinite())
             return false;
         for (unsigned i = value.size(); i--;) {
-            Structure* structure = value[i].get();
+            Structure* structure = value.atUnwatched(i).get();
             if (structure->typeInfo().type() != WebAssemblyInstanceType)
                 return false;
         }
 
+        if (commitWatchpoints)
+            value.watch(graph);
         return true;
     }
 
@@ -536,12 +546,14 @@ bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool igno
         if (value.isInfinite())
             return false;
         for (unsigned i = value.size(); i--;) {
-            Structure* thisStructure = value[i].get();
+            Structure* thisStructure = value.atUnwatched(i).get();
             if (thisStructure->isUncacheableDictionary())
                 return false;
             if (!thisStructure->isValidOffset(offset))
                 return false;
         }
+        if (commitWatchpoints)
+            value.watch(graph);
         return true;
     }
         
@@ -581,9 +593,11 @@ bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool igno
             return false;
         bool isSafe = true;
         const ClassInfo* classInfo = node->requiredDOMJITClassInfo();
-        structures.forEach([&] (RegisteredStructure structure) {
+        structures.forEachUnwatched([&](RegisteredStructure structure) {
             isSafe &= structure->classInfoForCells()->isSubClassOf(classInfo);
         });
+        if (isSafe && commitWatchpoints)
+            structures.watch(graph);
         return isSafe;
     }
 
