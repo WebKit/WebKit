@@ -655,7 +655,11 @@ void wpe_input_method_context_set_surrounding(WPEInputMethodContext* context, co
  *
  * Reset the @context.
  *
- * This will typically cause the input to clear the preedit state.
+ * This ends any composition in progress: the input method drops its preedit. The context may do
+ * this without emitting #WPEInputMethodContext::preedit-changed or the other preedit signals, so the
+ * caller should drop its own copy of the preedit. Where the protocol's reset doesn't make the input
+ * method drop its preedit, as with text-input-v3, the context moves the input focus out and back
+ * in while a preedit is shown.
  */
 void wpe_input_method_context_reset(WPEInputMethodContext* context)
 {

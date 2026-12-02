@@ -619,7 +619,26 @@ static void wpeIMContextWaylandV3SetSurrounding(WPEInputMethodContext* context, 
 
 static void wpeIMContextWaylandV3Reset(WPEInputMethodContext *context)
 {
-    textInputV3UpdateState(WPE_IM_CONTEXT_WAYLAND_V3(context), ZWP_TEXT_INPUT_V3_CHANGE_CAUSE_OTHER);
+    auto* self = WPE_IM_CONTEXT_WAYLAND_V3(context);
+    auto* global = textInputV3GetGlobalByContext(self);
+    if (!global)
+        return;
+
+    // The caller has already dropped its preedit, so drop this one without signals, focused or not.
+    bool hasPreedit = self->priv->currentPreedit.text || self->priv->pendingPreedit.text;
+    self->priv->currentPreedit.text.reset(nullptr);
+    self->priv->currentPreedit.cursorBegin = self->priv->currentPreedit.cursorEnd = 0;
+    self->priv->pendingPreedit.text.reset(nullptr);
+    self->priv->pendingPreedit.cursorBegin = self->priv->pendingPreedit.cursorEnd = 0;
+
+    // Sending the state again doesn't make the input method drop its preedit. Only enabling the text input again
+    // resets its state, so do that while there is a preedit. Enable only once, to not ask for the onscreen keyboard.
+    if (global->focused && hasPreedit) {
+        textInputV3Disable(self, global);
+        zwp_text_input_v3_enable(global->textInput);
+    }
+
+    textInputV3UpdateState(self, ZWP_TEXT_INPUT_V3_CHANGE_CAUSE_OTHER);
 }
 
 static void wpe_im_context_wayland_v3_class_init(WPEIMContextWaylandV3Class* klass)

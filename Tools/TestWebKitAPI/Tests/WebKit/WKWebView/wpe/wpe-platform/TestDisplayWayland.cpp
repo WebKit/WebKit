@@ -249,6 +249,13 @@ public:
         });
     }
 
+    void sendTextInputV3Leave(uint32_t surfaceID)
+    {
+        runInCompositorThread([this, surfaceID] {
+            zwp_text_input_v3_send_leave(m_textInputV3, wl_client_get_object(wl_resource_get_client(m_textInputV3), surfaceID));
+        });
+    }
+
     void sendTextInputV3PreeditString(const char* text, int32_t cursorBegin, int32_t cursorEnd)
     {
         runInCompositorThread([this, text = UTF8CString::unsafeFromUTF8(text), cursorBegin, cursorEnd] {
@@ -550,6 +557,110 @@ static void testDisplayWaylandInputMethodContextV3(WPEWaylandPlatformTest* test,
     wl_surface_destroy(surface);
 }
 
+static bool hasTextInputV3Request(const Vector<UTF8CString>& requests, const char* name)
+{
+    return requests.containsIf([&](const UTF8CString& request) {
+        return !g_strcmp0(request.legacyCStringPointer(), name);
+    });
+}
+
+static void testDisplayWaylandInputMethodContextV3Reset(WPEWaylandPlatformTest* test, gconstpointer)
+{
+    TestCompositor compositor;
+    if (!compositor.socketName()) {
+        g_test_skip("Could not create a Wayland socket");
+        return;
+    }
+    compositor.addSeat(0);
+    compositor.addTextInputManagerV3();
+
+    GUniqueOutPtr<GError> error;
+    g_assert_true(wpe_display_wayland_connect(WPE_DISPLAY_WAYLAND(test->display()), compositor.socketName(), &error.outPtr()));
+    g_assert_no_error(error.get());
+
+    auto* settings = wpe_display_get_settings(test->display());
+    wpe_settings_set_boolean(settings, WPE_SETTING_CREATE_VIEWS_WITH_A_TOPLEVEL, FALSE, WPE_SETTINGS_SOURCE_APPLICATION, &error.outPtr());
+    g_assert_no_error(error.get());
+    GRefPtr<WPEView> view = adoptGRef(wpe_view_new(test->display()));
+    GRefPtr<WPEInputMethodContext> context = adoptGRef(wpe_input_method_context_new(view.get()));
+    g_assert_cmpstr(G_OBJECT_TYPE_NAME(context.get()), ==, "WPEIMContextWaylandV3");
+
+    unsigned preeditChangedCount = 0;
+    g_signal_connect(context.get(), "preedit-changed", G_CALLBACK(+[](WPEInputMethodContext*, unsigned* count) {
+        ++*count;
+    }), &preeditChangedCount);
+
+    auto* surface = wl_compositor_create_surface(wpe_display_wayland_get_wl_compositor(WPE_DISPLAY_WAYLAND(test->display())));
+    wpe_input_method_context_set_surrounding(context.get(), "ab", 2, 2, 2);
+    wpe_input_method_context_focus_in(context.get());
+    compositor.sendTextInputV3Enter(wl_proxy_get_id(reinterpret_cast<struct wl_proxy*>(surface)));
+    waitUntil([&] {
+        return compositor.textInputV3Serial() == 2;
+    });
+    compositor.clearTextInputV3Requests();
+
+    // Without a pre-edit, a reset only sends the state again.
+    wpe_input_method_context_reset(context.get());
+    waitUntil([&] {
+        return compositor.textInputV3Serial() == 3;
+    });
+    auto requests = compositor.textInputV3Requests();
+    g_assert_false(hasTextInputV3Request(requests, "disable"));
+    g_assert_false(hasTextInputV3Request(requests, "enable"));
+    g_assert_cmpstr(requests.last().legacyCStringPointer(), ==, "commit");
+
+    compositor.sendTextInputV3PreeditString("ka", 2, 2);
+    compositor.sendTextInputV3Done();
+    waitUntil([&] {
+        return preeditChangedCount == 1 && compositor.textInputV3Serial() == 4;
+    });
+    compositor.clearTextInputV3Requests();
+
+    // With a pre-edit, sending the state again doesn't make the input method drop it. The reset disables and enables
+    // the text input, which resets the input method's state, and enables it only once, so it doesn't ask for the
+    // onscreen keyboard.
+    wpe_input_method_context_reset(context.get());
+    waitUntil([&] {
+        return compositor.textInputV3Serial() == 6;
+    });
+    requests = compositor.textInputV3Requests();
+    g_assert_cmpuint(requests.size(), >=, 4);
+    g_assert_cmpstr(requests[0].legacyCStringPointer(), ==, "disable");
+    g_assert_cmpstr(requests[1].legacyCStringPointer(), ==, "commit");
+    g_assert_cmpstr(requests[2].legacyCStringPointer(), ==, "enable");
+    g_assert_cmpstr(requests.last().legacyCStringPointer(), ==, "commit");
+    g_assert_cmpuint(std::ranges::count_if(requests, [](const UTF8CString& request) {
+        return !g_strcmp0(request.legacyCStringPointer(), "enable");
+    }), ==, 1);
+
+    // The caller has already dropped its pre-edit, so the context drops its own without signals.
+    GUniqueOutPtr<char> preedit;
+    wpe_input_method_context_get_preedit_string(context.get(), &preedit.outPtr(), nullptr, nullptr);
+    g_assert_cmpstr(preedit.get(), ==, "");
+    g_assert_cmpuint(preeditChangedCount, ==, 1);
+
+    // The text input lost the focus before the reset, for example because the compositor's leave came before the
+    // caller's focus out. The reset still drops the context's pre-edit.
+    compositor.sendTextInputV3PreeditString("ka", 2, 2);
+    compositor.sendTextInputV3Done();
+    waitUntil([&] {
+        return preeditChangedCount == 2;
+    });
+    compositor.clearTextInputV3Requests();
+    compositor.sendTextInputV3Leave(wl_proxy_get_id(reinterpret_cast<struct wl_proxy*>(surface)));
+    waitUntil([&] {
+        return hasTextInputV3Request(compositor.textInputV3Requests(), "disable");
+    });
+    wpe_input_method_context_reset(context.get());
+    GUniqueOutPtr<char> preeditAfterLeave;
+    wpe_input_method_context_get_preedit_string(context.get(), &preeditAfterLeave.outPtr(), nullptr, nullptr);
+    g_assert_cmpstr(preeditAfterLeave.get(), ==, "");
+    g_assert_cmpuint(preeditChangedCount, ==, 2);
+
+    wpe_input_method_context_focus_out(context.get());
+    wl_surface_destroy(surface);
+}
+
 static void testDisplayWaylandCreateView(WPEWaylandPlatformTest* test, gconstpointer)
 {
     connectOrSkipIfNotUnderWayland();
@@ -585,6 +696,7 @@ void beforeAll()
     WPEWaylandPlatformTest::add("DisplayWayland", "seat-added-and-removed", testDisplayWaylandSeatAddedAndRemoved);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v1-reset", testDisplayWaylandInputMethodContextV1Reset);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v3", testDisplayWaylandInputMethodContextV3);
+    WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v3-reset", testDisplayWaylandInputMethodContextV3Reset);
 }
 
 void afterAll()
