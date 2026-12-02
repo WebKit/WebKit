@@ -7309,6 +7309,7 @@ class PrintConfiguration(steps.ShellSequence, ShellMixin):
     command_list_generic = [['hostname']]
     command_list_apple = [['df', '-hl'], ['date'], ['sw_vers'], ['uname', '-m'], ['system_profiler', 'SPSoftwareDataType', 'SPHardwareDataType'], ['cat', '/usr/share/zoneinfo/+VERSION'], ['xcodebuild', '-sdk', '-version']]
     command_list_linux = [['df', '-hl', '--exclude-type=fuse.portal'], ['date'], ['uname', '-a'], ['uname', '-m'], ['uptime']]
+    command_list_win = [['cmd', '/c', 'ver']]
 
     def __init__(self, **kwargs):
         super().__init__(timeout=60, **kwargs)
@@ -7328,6 +7329,8 @@ class PrintConfiguration(steps.ShellSequence, ShellMixin):
             command_list.extend(self.command_list_linux)
             if platform in ('gtk', 'wpe'):
                 command_list.append(self.shell_command('if test -f /etc/build-info; then cat /etc/build-info; else cat /etc/os-release; fi'))
+        elif platform == 'win':
+            command_list.extend(self.command_list_win)
 
         for command in command_list:
             self.commands.append(util.ShellArg(command=command, logname='stdio'))
@@ -7363,6 +7366,12 @@ class PrintConfiguration(steps.ShellSequence, ShellMixin):
         if match:
             os_version = match.group(1).strip()
             os_name = self.convert_build_to_os_name(os_version)
+
+        # Windows post-commit testers report platform.win32_ver()'s major.minor.build ('10.0.26100'),
+        # which `ver` prints followed by the revision, and name it after the major version.
+        if match := re.search(r'Microsoft Windows \[Version (\d+)\.(\d+)\.(\d+)', logText):
+            os_version = '.'.join(match.groups())
+            os_name = f'Win{match.group(1)}'
 
         xcode_re = sdk_re = 'Xcode[ \t]+?([0-9.]+?)\n'
         match = re.search(xcode_re, logText)
@@ -7413,7 +7422,7 @@ class PrintConfiguration(steps.ShellSequence, ShellMixin):
         configuration = 'Printed configuration'
         os_version = self.getProperty('os_version', '')
         if os_version:
-            os_name = self.convert_build_to_os_name(os_version)
+            os_name = self.getProperty('os_name', '') or self.convert_build_to_os_name(os_version)
             configuration = 'OS: {} ({})'.format(os_name, os_version)
 
         xcode_version = self.getProperty('xcode_version', '')

@@ -10414,6 +10414,23 @@ BuildVersion:	23F79'''),
         self.expect_outcome(result=SUCCESS, state_string='Printed configuration')
         return self.run_step()
 
+    @defer.inlineCallbacks
+    def test_success_win(self):
+        # The resultsdb rejects a configuration without a version, and the Windows post-commit
+        # testers report the major.minor.build that `ver` prints before the revision.
+        self.setup_step(PrintConfiguration())
+        self.setProperty('platform', 'win')
+        self.expectRemoteCommands(
+            ExpectShell(command=['hostname'], workdir='wkdir', timeout=60, log_environ=False).exit(0)
+            .log('stdio', stdout='win-bot-004\r\n'),
+            ExpectShell(command=['cmd', '/c', 'ver'], workdir='wkdir', timeout=60, log_environ=False).exit(0)
+            .log('stdio', stdout='\r\nMicrosoft Windows [Version 10.0.26100.4652]\r\n'),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='OS: Win10 (10.0.26100)')
+        yield self.run_step()
+        self.assertEqual(self.getProperty('os_version'), '10.0.26100')
+        self.assertEqual(self.getProperty('os_name'), 'Win10')
+
     def test_failure(self):
         self.setup_step(PrintConfiguration())
         self.setProperty('platform', 'ios-12')
