@@ -7399,6 +7399,16 @@ header: <WebCore/PortalTransform.h>
 #endif
 };
 
+header: <WebCore/PortalTransform.h>
+[CustomHeader] struct WebCore::PortalHostedLayerSelection {
+    WebCore::NodeIdentifier nodeID;
+    Vector<WebCore::FloatRect> highlightRects;
+    std::optional<WebCore::FloatRect> caretRect;
+    std::optional<WebCore::FloatRect> startGrabberCaretRect;
+    std::optional<WebCore::FloatRect> endGrabberCaretRect;
+    WebCore::Color tintColor;
+};
+
 header: <WebCore/PortalAction.h>
 enum class WebCore::PortalActionKind : bool;
 #endif

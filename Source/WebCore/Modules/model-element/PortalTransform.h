@@ -27,14 +27,16 @@
 
 #if ENABLE(SPATIAL_PORTAL)
 
+#include <WebCore/Color.h>
 #include <WebCore/FloatRect.h>
 #include <WebCore/NodeIdentifier.h>
 #include <WebCore/TransformationMatrix.h>
+#include <optional>
+#include <wtf/Vector.h>
 #include <wtf/WeakPtr.h>
 
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
 #include <WebCore/InteractionRegion.h>
-#include <wtf/Vector.h>
 #endif
 
 namespace WebCore {
@@ -78,6 +80,18 @@ struct PortalHostedLayer {
 #endif
 
     bool operator==(const PortalHostedLayer&) const = default;
+};
+
+struct PortalHostedLayerSelection {
+    NodeIdentifier nodeID;
+    Vector<FloatRect> highlightRects;
+    std::optional<FloatRect> caretRect;
+    std::optional<FloatRect> startGrabberCaretRect;
+    std::optional<FloatRect> endGrabberCaretRect;
+    Color tintColor;
+
+    bool isEmpty() const { return highlightRects.isEmpty() && !caretRect; }
+    bool operator==(const PortalHostedLayerSelection&) const = default;
 };
 
 } // namespace WebCore

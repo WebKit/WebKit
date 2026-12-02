@@ -225,6 +225,7 @@ private:
     bool refreshPromotedChildTransforms();
     void hostedPromotedChildrenDidChange();
     void updateSelectionOcclusionState();
+    Vector<PortalHostedLayerSelection> computeHostedLayerSelections() const;
     void notifySelectionProjectionChanged();
     Vector<NodeIdentifier> promotedChildRoots() const;
 

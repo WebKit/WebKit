@@ -176,6 +176,7 @@ public:
 #if ENABLE(SPATIAL_PORTAL)
     virtual void configurePortalSelectionLayers(GraphicsLayer* selectionLayer, GraphicsLayer* selectionMaskLayer);
     virtual void setSelectedPortalPromotedChild(std::optional<NodeIdentifier>);
+    virtual void setPortalHostedLayerSelections(Vector<PortalHostedLayerSelection>&&);
     virtual void setPortalTransform(const UsedPortalTransform&);
     virtual void setPortalAction(PortalActionKind);
     virtual void setAnchor(NodeIdentifier, std::optional<NodeIdentifier> anchorNode, const String& placement);

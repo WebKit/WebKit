@@ -1,0 +1,139 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true ] -->
+<html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<style>
+    body {
+        margin: 0;
+        font: 16px/20px sans-serif;
+    }
+    .portal {
+        spatial: portal;
+        position: relative;
+        width: 400px;
+        height: 300px;
+    }
+    .content {
+        position: absolute;
+        inset: 0;
+        transform-style: preserve-3d;
+    }
+    a {
+        position: absolute;
+        left: 300px;
+        top: 210px;
+        width: 80px;
+        height: 40px;
+        display: block;
+    }
+</style>
+<body>
+<script>
+'use strict';
+
+// visionOS draws the portal scene for the viewer's own eyes, so projection assumes a viewer 1 m in front of the
+// portal, at the 1360 points per meter the model process lays the scene out with.
+const viewerDistance = 1360;
+const portalCenter = { x: 200, y: 150 };
+
+function projectPoint(matrix, x, y, z = 0) {
+    const point = matrix.transformPoint(new DOMPoint(x, y, z));
+    return { x: point.x / point.w, y: point.y / point.w };
+}
+
+function projectRectBounds(matrix, rect) {
+    const corners = [
+        projectPoint(matrix, rect.x, rect.y),
+        projectPoint(matrix, rect.x + rect.width, rect.y),
+        projectPoint(matrix, rect.x + rect.width, rect.y + rect.height),
+        projectPoint(matrix, rect.x, rect.y + rect.height),
+    ];
+    const xs = corners.map(corner => corner.x);
+    const ys = corners.map(corner => corner.y);
+    const left = Math.min(...xs);
+    const right = Math.max(...xs);
+    const top = Math.min(...ys);
+    const bottom = Math.max(...ys);
+    return { left, top, width: right - left, height: bottom - top };
+}
+
+function indicatorRectForElement(element) {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return internals.textIndicatorForRange(range, {
+        useBoundingRectAndPaintAllContentForComplexRanges: true,
+    }).textBoundingRectInRootViewCoordinates;
+}
+
+function assertRectInside(inner, outer, epsilon, description) {
+    assert_greater_than_equal(inner.left, outer.left - epsilon, `${description}: left`);
+    assert_greater_than_equal(inner.top, outer.top - epsilon, `${description}: top`);
+    assert_less_than_equal(inner.right, outer.left + outer.width + epsilon, `${description}: right`);
+    assert_less_than_equal(inner.bottom, outer.top + outer.height + epsilon, `${description}: bottom`);
+    assert_greater_than(inner.width, 0, `${description}: width`);
+    assert_greater_than(inner.height, 0, `${description}: height`);
+}
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<div class="content" style="transform: translateZ(${-viewerDistance}px)"><a href="https://example.com">Shop</a></div>`;
+    const link = portal.querySelector("a");
+    await waitForHostedPromotedChildren(portal, 1);
+
+    // As far behind the portal as the viewer is in front of it, the link is projected halfway to the portal's center at half size.
+    const rect = link.getBoundingClientRect();
+    assert_approx_equals(rect.left, 250, 1, "projected left");
+    assert_approx_equals(rect.top, 180, 1, "projected top");
+    assert_approx_equals(rect.width, 40, 1, "projected width");
+    assert_approx_equals(rect.height, 20, 1, "projected height");
+
+    const indicatorRect = indicatorRectForElement(link);
+    assertRectInside(indicatorRect, rect, 2, "text indicator is inside projected link");
+    assert_less_than(indicatorRect.right, 300, "text indicator is not at the unprojected x position");
+}, "A hosted child behind the portal projects its client rect and text indicator");
+
+promise_test(async test => {
+    const depth = -300;
+    const portal = createPortal(test);
+    portal.innerHTML = `<div class="content" style="transform: translateZ(${depth}px) rotateY(-45deg)"><a href="https://example.com">Shop</a></div>`;
+    const link = portal.querySelector("a");
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const perspective = new DOMMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1 / viewerDistance, 0, 0, 0, 1]);
+    const portalProjection = new DOMMatrix().translate(portalCenter.x, portalCenter.y).multiply(perspective).translate(-portalCenter.x, -portalCenter.y);
+    const childTransform = new DOMMatrix().translate(portalCenter.x, portalCenter.y).translate(0, 0, depth).rotateAxisAngle(0, 1, 0, -45).translate(-portalCenter.x, -portalCenter.y);
+    const expected = projectRectBounds(portalProjection.multiply(childTransform), { x: 300, y: 210, width: 80, height: 40 });
+
+    const rect = link.getBoundingClientRect();
+    assert_approx_equals(rect.left, expected.left, 1.5, "projected left");
+    assert_approx_equals(rect.top, expected.top, 1.5, "projected top");
+    assert_approx_equals(rect.width, expected.width, 1.5, "projected width");
+    assert_approx_equals(rect.height, expected.height, 1.5, "projected height");
+
+    const indicatorRect = indicatorRectForElement(link);
+    assertRectInside(indicatorRect, expected, 3, "text indicator is inside rotated projected link");
+}, "A hosted child rotated in 3D projects its client rect and text indicator");
+
+promise_test(async test => {
+    const portal = createPortal(test, { portalTransform: "auto rotate3d(0, 1, 0, 40deg)" });
+    portal.innerHTML = `<div class="content"><a href="https://example.com">Shop</a></div>`;
+    const link = portal.querySelector("a");
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const perspective = new DOMMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1 / viewerDistance, 0, 0, 0, 1]);
+    const projection = new DOMMatrix().translate(portalCenter.x, portalCenter.y).multiply(perspective).rotateAxisAngle(0, 1, 0, 40).translate(-portalCenter.x, -portalCenter.y);
+    const expected = projectRectBounds(projection, { x: 300, y: 210, width: 80, height: 40 });
+
+    const rect = link.getBoundingClientRect();
+    assert_approx_equals(rect.left, expected.left, 1.5, "projected left");
+    assert_approx_equals(rect.top, expected.top, 1.5, "projected top");
+    assert_approx_equals(rect.width, expected.width, 1.5, "projected width");
+    assert_approx_equals(rect.height, expected.height, 1.5, "projected height");
+
+    const indicatorRect = indicatorRectForElement(link);
+    assertRectInside(indicatorRect, expected, 3, "text indicator is inside portal-transformed link");
+}, "A hosted child without its own transform projects through portal-transform");
+</script>
+</body>
+</html>

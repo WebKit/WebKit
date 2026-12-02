@@ -1832,6 +1832,7 @@ static RetainPtr<CALayer> makePortalSceneLayer()
     [layer setValue:@YES forKeyPath:@"separatedOptions.updates.mesh"];
     [layer setValue:@YES forKeyPath:@"separatedOptions.updates.material"];
     [layer setValue:@YES forKeyPath:@"separatedOptions.updates.texture"];
+    [layer setValue:@YES forKeyPath:@"separatedOptions.isPortalCrossingEnabled"];
     return layer;
 }
 
@@ -1839,9 +1840,13 @@ static RetainPtr<CALayer> makePortalSceneLayer()
 // As in the UI process, the interaction regions of a hosted layer get glow layers, which light up where the user looks.
 static void updateInteractionRegionLayers(CALayer *sceneLayer, const WebCore::PortalHostedLayer& hostedLayer)
 {
-    // The regions are in the coordinates of the layer they come from, which are those of the scene layer, whose only
-    // sublayer holds their layers.
-    RetainPtr<CALayer> container = [[sceneLayer sublayers] firstObject];
+    RetainPtr<CALayer> container;
+    for (CALayer *sublayer in [sceneLayer sublayers]) {
+        if ([[sublayer name] isEqualToString:@"InteractionRegions Container"]) {
+            container = sublayer;
+            break;
+        }
+    }
     if (hostedLayer.interactionRegions.isEmpty()) {
         [container removeFromSuperlayer];
         return;
@@ -1855,6 +1860,35 @@ static void updateInteractionRegionLayers(CALayer *sceneLayer, const WebCore::Po
     }
 
     updateLayersForInteractionRegions(container.get(), hostedLayer.interactionRegions, WebCore::FloatRect { { }, hostedLayer.quadRectInChildSpace.size() });
+}
+#endif
+
+static bool isValidSelectionRect(const WebCore::FloatRect& rect)
+{
+    return std::isfinite(rect.x()) && std::isfinite(rect.y()) && std::isfinite(rect.width()) && std::isfinite(rect.height()) && !rect.isEmpty();
+}
+
+static CALayer *findPortalSelectionOverlayLayer(CALayer *sceneLayer)
+{
+    for (CALayer *sublayer in [sceneLayer sublayers]) {
+        if ([[sublayer name] isEqualToString:@"WebKit:PortalSelectionOverlay"])
+            return sublayer;
+    }
+    return nil;
+}
+
+#if HAVE(CORE_RE)
+static REEntityRef entityForCALayer(CALayer *layer)
+{
+    REPtr<REComponentRef> clientComponent = layer ? RECALayerGetCALayerClientComponent(layer) : nullptr;
+    return clientComponent ? REComponentGetEntity(clientComponent.get()) : nullptr;
+}
+
+static void setEntityNameForCALayer(CALayer *layer, ASCIILiteral name)
+{
+    REEntityRef entity = entityForCALayer(layer);
+    if (entity && !equalSpans(unsafeSpan(REEntityGetName(entity)), name.span()))
+        REEntitySetName(entity, name.characters());
 }
 #endif
 
@@ -1924,6 +1958,7 @@ void ModelProcessModelPlayerProxy::setPortalHostedLayers(Vector<WebCore::PortalH
 
     m_portalSceneLayers = WTF::move(sceneLayers);
 
+    updatePortalSelectionOverlayLayers();
     updatePortalChildAnchoring();
     updateDisplayedPortalChildren();
 }
@@ -1962,6 +1997,153 @@ void ModelProcessModelPlayerProxy::setPortalHostedLayerContents(WebCore::NodeIde
 
     sceneLayer.contents = std::unique_ptr<WebCore::IOSurface, PortalSceneLayerContentsDeleter> { surface.release() };
     updateDisplayedPortalChildren();
+}
+
+void ModelProcessModelPlayerProxy::setPortalHostedLayerSelections(Vector<WebCore::PortalHostedLayerSelection>&& selections)
+{
+    static constexpr size_t maximumSelectionHighlightRects = 4096;
+    MESSAGE_CHECK_BASE(selections.size() <= maximumPortalHostedLayers, m_webProcessConnection.get());
+    for (const auto& selection : selections)
+        MESSAGE_CHECK_BASE(selection.highlightRects.size() <= maximumSelectionHighlightRects, m_webProcessConnection.get());
+
+    m_portalLayerSelections.clear();
+    for (auto& selection : selections) {
+        if (!selection.isEmpty())
+            m_portalLayerSelections.set(selection.nodeID, WTF::move(selection));
+    }
+
+    updatePortalSelectionOverlayLayers();
+}
+
+void ModelProcessModelPlayerProxy::updatePortalSelectionOverlayLayers()
+{
+    static constexpr float grabberKnobDiameter = 9.0f;
+    static constexpr float grabberKnobRadius = grabberKnobDiameter / 2.0f;
+    static constexpr float grabberStemWidth = 2.0f;
+
+    for (auto& sceneLayer : m_portalSceneLayers) {
+        RetainPtr parentLayer = sceneLayer.layer;
+        if (!parentLayer)
+            continue;
+
+        RetainPtr<CALayer> overlay = findPortalSelectionOverlayLayer(parentLayer.get());
+        auto it = m_portalLayerSelections.find(sceneLayer.hostedLayer.nodeID);
+        if (it == m_portalLayerSelections.end() || it->value.isEmpty() || !it->value.tintColor.isValid()) {
+            [overlay removeFromSuperlayer];
+            continue;
+        }
+
+        const auto& selection = it->value;
+        WebCore::FloatRect overlayBounds;
+        for (const auto& rect : selection.highlightRects) {
+            if (isValidSelectionRect(rect))
+                overlayBounds.unite(rect);
+        }
+        if (selection.caretRect && isValidSelectionRect(*selection.caretRect))
+            overlayBounds.unite(*selection.caretRect);
+
+        auto uniteGrabberBounds = [&](const std::optional<WebCore::FloatRect>& caretRect, bool knobAtTop) {
+            if (!caretRect || !isValidSelectionRect(*caretRect))
+                return;
+            WebCore::FloatRect stemRect(caretRect->center().x() - grabberStemWidth / 2.0f, caretRect->y(), grabberStemWidth, caretRect->height());
+            float knobY = knobAtTop ? (caretRect->y() - grabberKnobDiameter) : caretRect->maxY();
+            WebCore::FloatRect knobRect(caretRect->center().x() - grabberKnobRadius, knobY, grabberKnobDiameter, grabberKnobDiameter);
+            overlayBounds.unite(stemRect);
+            overlayBounds.unite(knobRect);
+        };
+        uniteGrabberBounds(selection.startGrabberCaretRect, true);
+        uniteGrabberBounds(selection.endGrabberCaretRect, false);
+
+        if (overlayBounds.isEmpty()) {
+            [overlay removeFromSuperlayer];
+            continue;
+        }
+        overlayBounds.inflate(2.0f);
+
+        if (!overlay) {
+            overlay = adoptNS([[CALayer alloc] init]);
+            [overlay setName:@"WebKit:PortalSelectionOverlay"];
+            [overlay setDelegate:[WebActionDisablingCALayerDelegate shared]];
+            [overlay setAnchorPoint:CGPointZero];
+            [overlay setZPosition:0.5];
+            [overlay setSeparatedState:kCALayerSeparatedStateSeparated];
+            [overlay setValue:@0 forKeyPath:@"separatedOptions.separatedThickness"];
+            [overlay setValue:@YES forKeyPath:@"separatedOptions.updates.transform"];
+            [overlay setValue:@YES forKeyPath:@"separatedOptions.updates.mesh"];
+            [overlay setValue:@YES forKeyPath:@"separatedOptions.updates.material"];
+            [overlay setValue:@YES forKeyPath:@"separatedOptions.updates.texture"];
+            [overlay setValue:@YES forKeyPath:@"separatedOptions.isPortalCrossingEnabled"];
+            [parentLayer addSublayer:overlay.get()];
+        }
+
+        [overlay setPosition:CGPointMake(overlayBounds.x(), overlayBounds.y())];
+        [overlay setBounds:CGRectMake(0, 0, overlayBounds.width(), overlayBounds.height())];
+
+        auto toOverlayRect = [&](WebCore::FloatRect rect) -> CGRect {
+            rect.move(-overlayBounds.x(), -overlayBounds.y());
+            return rect;
+        };
+
+        auto solidColor = WebCore::cachedCGColor(selection.tintColor);
+        auto highlightColor = WebCore::cachedCGColor(selection.tintColor.colorWithAlphaMultipliedBy(0.22f));
+        RetainPtr sublayers = adoptNS([[NSMutableArray alloc] init]);
+
+        for (const auto& rect : selection.highlightRects) {
+            if (!isValidSelectionRect(rect))
+                continue;
+            RetainPtr highlight = adoptNS([[CALayer alloc] init]);
+            [highlight setDelegate:[WebActionDisablingCALayerDelegate shared]];
+            [highlight setFrame:toOverlayRect(rect)];
+            [highlight setCornerRadius:3.0];
+            [highlight setCornerCurve:kCACornerCurveContinuous];
+            [highlight setBackgroundColor:highlightColor.get()];
+            [sublayers addObject:highlight.get()];
+        }
+
+        if (selection.caretRect && isValidSelectionRect(*selection.caretRect)) {
+            RetainPtr caret = adoptNS([[CALayer alloc] init]);
+            [caret setDelegate:[WebActionDisablingCALayerDelegate shared]];
+            [caret setFrame:toOverlayRect(*selection.caretRect)];
+            [caret setCornerRadius:1.0];
+            [caret setBackgroundColor:solidColor.get()];
+
+            RetainPtr blink = [CAKeyframeAnimation animationWithKeyPath:@"opacity"];
+            [blink setValues:@[ @1.0, @1.0, @0.0, @0.0, @1.0 ]];
+            [blink setKeyTimes:@[ @0.0, @0.5, @0.55, @0.95, @1.0 ]];
+            [blink setDuration:1.0];
+            [blink setRepeatCount:HUGE_VALF];
+            [caret addAnimation:blink.get() forKey:@"caretBlink"];
+            [sublayers addObject:caret.get()];
+        }
+
+        auto appendGrabber = [&](const std::optional<WebCore::FloatRect>& caretRect, bool knobAtTop) {
+            if (!caretRect || !isValidSelectionRect(*caretRect))
+                return;
+            WebCore::FloatRect stemRect(caretRect->center().x() - grabberStemWidth / 2.0f, caretRect->y(), grabberStemWidth, caretRect->height());
+            RetainPtr stem = adoptNS([[CALayer alloc] init]);
+            [stem setDelegate:[WebActionDisablingCALayerDelegate shared]];
+            [stem setFrame:toOverlayRect(stemRect)];
+            [stem setCornerRadius:1.0];
+            [stem setBackgroundColor:solidColor.get()];
+            [sublayers addObject:stem.get()];
+
+            float knobY = knobAtTop ? (caretRect->y() - grabberKnobDiameter) : caretRect->maxY();
+            WebCore::FloatRect knobRect(caretRect->center().x() - grabberKnobRadius, knobY, grabberKnobDiameter, grabberKnobDiameter);
+            RetainPtr knob = adoptNS([[CALayer alloc] init]);
+            [knob setDelegate:[WebActionDisablingCALayerDelegate shared]];
+            [knob setFrame:toOverlayRect(knobRect)];
+            [knob setCornerRadius:grabberKnobRadius];
+            [knob setBackgroundColor:solidColor.get()];
+            [sublayers addObject:knob.get()];
+        };
+        appendGrabber(selection.startGrabberCaretRect, true);
+        appendGrabber(selection.endGrabberCaretRect, false);
+
+        [overlay setSublayers:sublayers.get()];
+#if HAVE(CORE_RE)
+        setEntityNameForCALayer(overlay.get(), "WebKit:PortalSelectionOverlay"_s);
+#endif
+    }
 }
 
 void ModelProcessModelPlayerProxy::updatePortalSceneLayerGeometry()
@@ -2040,21 +2222,6 @@ void ModelProcessModelPlayerProxy::updateDisplayedPortalChildren()
     m_displayedPortalChildren = displayedRoots;
     send(Messages::ModelProcessModelPlayer::DidUpdateDisplayedPortalChildren(WTF::move(displayedRoots)));
 }
-
-#if HAVE(CORE_RE)
-static REEntityRef entityForCALayer(CALayer *layer)
-{
-    REPtr<REComponentRef> clientComponent = layer ? RECALayerGetCALayerClientComponent(layer) : nullptr;
-    return clientComponent ? REComponentGetEntity(clientComponent.get()) : nullptr;
-}
-
-static void setEntityNameForCALayer(CALayer *layer, ASCIILiteral name)
-{
-    REEntityRef entity = entityForCALayer(layer);
-    if (entity && !equalSpans(unsafeSpan(REEntityGetName(entity)), name.span()))
-        REEntitySetName(entity, name.characters());
-}
-#endif
 
 static RetainPtr<CALayer> makeAnchoredPortalChildGroupLayer()
 {
@@ -2207,8 +2374,11 @@ void ModelProcessModelPlayerProxy::updatePortalSceneLayerHierarchy()
     // Named so that the scene graph dumps for testing find them.
     setEntityNameForCALayer(m_portalSceneLayerContainer.get(), "WebKit:PortalHostedLayerContainer"_s);
     for (auto& sceneLayer : m_portalSceneLayers) {
-        if (sceneLayer.layer)
+        if (sceneLayer.layer) {
             setEntityNameForCALayer(sceneLayer.layer.get(), "WebKit:PortalHostedLayer"_s);
+            if (CALayer *selectionOverlay = findPortalSelectionOverlayLayer(sceneLayer.layer.get()))
+                setEntityNameForCALayer(selectionOverlay, "WebKit:PortalSelectionOverlay"_s);
+        }
     }
 #endif
 }
