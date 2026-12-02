@@ -284,6 +284,7 @@ if (ENABLE_WEBCORE)
         Tests/WebCore/ColorTests.cpp
         Tests/WebCore/ComplexTextBuilder.cpp
         Tests/WebCore/ContextMenuAction.cpp
+        Tests/WebCore/Cookie.cpp
         Tests/WebCore/CookieJar.cpp
         Tests/WebCore/CredentialStorage.cpp
         Tests/WebCore/CryptoDigest.cpp
