@@ -296,6 +296,59 @@ struct CrossThreadCopierBase<false, false, HashMap<KeyArg, MappedArg, HashArg, K
     }
 };
 
+// Default specialization for OrderedHashSets of CrossThreadCopyable classes
+template<typename T, typename HashFunctions, typename Traits, typename Malloc>
+struct CrossThreadCopierBase<false, false, OrderedHashSet<T, HashFunctions, Traits, Malloc>> {
+    using Type = OrderedHashSet<T, HashFunctions, Traits, Malloc>;
+    static constexpr bool IsNeeded = CrossThreadCopier<T>::IsNeeded;
+    static Type copy(const Type& source)
+    {
+        Type destination;
+        destination.reserveInitialCapacity(source.size());
+        for (auto& object : source)
+            destination.add(CrossThreadCopier<T>::copy(object));
+        return destination;
+    }
+    static Type copy(Type&& source)
+    {
+        if constexpr (!IsNeeded)
+            return WTF::move(source);
+        Type destination;
+        destination.reserveInitialCapacity(source.size());
+        for (auto& object : source)
+            destination.add(CrossThreadCopier<T>::copy(WTF::move(const_cast<typename Type::ValueType&>(object))));
+        source.clear();
+        return destination;
+    }
+};
+
+// Default specialization for OrderedHashMaps of CrossThreadCopyable classes
+template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename Malloc>
+struct CrossThreadCopierBase<false, false, OrderedHashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, Malloc>> {
+    using Type = OrderedHashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, Malloc>;
+    static constexpr bool IsNeeded = CrossThreadCopier<KeyArg>::IsNeeded || CrossThreadCopier<MappedArg>::IsNeeded;
+    static Type copy(const Type& source)
+    {
+        Type destination;
+        destination.reserveInitialCapacity(source.size());
+        for (auto& [key, value] : source)
+            destination.add(CrossThreadCopier<KeyArg>::copy(key), CrossThreadCopier<MappedArg>::copy(value));
+        return destination;
+    }
+    static Type copy(Type&& source)
+    {
+        if constexpr (!IsNeeded)
+            return WTF::move(source);
+        for (auto& [key, value] : source) {
+            if constexpr (CrossThreadCopier<KeyArg>::IsNeeded)
+                key = CrossThreadCopier<KeyArg>::copy(WTF::move(key));
+            if constexpr (CrossThreadCopier<MappedArg>::IsNeeded)
+                value = CrossThreadCopier<MappedArg>::copy(WTF::move(value));
+        }
+        return WTF::move(source);
+    }
+};
+
 // Default specialization for pairs of CrossThreadCopyable classes
 template<typename F, typename S> struct CrossThreadCopierBase<false, false, std::pair<F, S> > {
     using Type = std::pair<F, S>;

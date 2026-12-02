@@ -458,19 +458,7 @@ public:
     template<typename HashTranslator, typename T, bool lifetimeBound = hasLifetimeBoundPeek>
     MappedPeekType get(const T& key) const requires (!lifetimeBound) { return peekEntry(m_impl.template lookup<HashTranslator>(key)); }
 
-    static bool isValidKey(const KeyType& key)
-    {
-        if (KeyTraits::isDeletedValue(key))
-            return false;
-        if constexpr (HashFunctions::safeToCompareToEmptyOrDeleted) {
-            if (key == KeyTraits::emptyValue())
-                return false;
-        } else {
-            if (isHashTraitsEmptyValue<KeyTraits>(key))
-                return false;
-        }
-        return true;
-    }
+    static bool isValidKey(const KeyType& key) { return HashTableType::isValidKey(key); }
 
 private:
     ALWAYS_INLINE static MappedPeekType peekEntry(const KeyValuePairType* entry)
