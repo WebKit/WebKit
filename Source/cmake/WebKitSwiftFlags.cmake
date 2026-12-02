@@ -232,6 +232,11 @@ webkit_add_swift_options(
 set_property(DIRECTORY "${CMAKE_BINARY_DIR}" APPEND PROPERTY
     ADDITIONAL_CLEAN_FILES "${CMAKE_BINARY_DIR}/SwiftModuleCache")
 
+# An object-library WTF has no libWTF to link, so keep importers of its Swift module from autolinking one.
+if (WTF_LIBRARY_TYPE STREQUAL "OBJECT")
+    webkit_add_swift_options("-Xfrontend -disable-autolink-library -Xfrontend WTF")
+endif ()
+
 # Ninja tricks compilers into turning off color support. See the matching clang
 # flags in WebKitCompilerFlags.cmake.
 if (CMAKE_GENERATOR STREQUAL "Ninja")

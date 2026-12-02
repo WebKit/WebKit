@@ -881,10 +881,6 @@ if (SWIFT_REQUIRED AND NOT WIN32)
         "-Xcc -I${CMAKE_BINARY_DIR}"
     )
 
-    # Work around rdar://193908091 by unsetting the module link name, since WTF
-    # is an object library and produces nothing to link against.
-    webkit_target_add_swift_options(WTF "-module-link-name ''")
-
     if (APPLE)
         # Match the Swift flags WTF.xcconfig sets.
         webkit_target_add_swift_options(WTF
