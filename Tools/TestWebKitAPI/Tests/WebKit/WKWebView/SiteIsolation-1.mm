@@ -2309,6 +2309,55 @@ TEST(SiteIsolation, SnapshotSequenceForApplicationSuspensionReachesCrossOriginIf
 
 #endif // PLATFORM(IOS_FAMILY)
 
+TEST(SiteIsolation, InjectedBundleElementBoundsInCrossOriginIframe)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body style='margin: 0'><iframe style='position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none;' src='https://webkit.org/iframe'></iframe></body>"_s } },
+        { "/iframe"_s, { "<body style='margin: 0'><div id='target' style='position: absolute; left: 20px; top: 30px; width: 50px; height: 40px;'></div></body>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    // _test_configurationWithTestPlugInClassName: doesn't set up the test HTTPS proxy, so point the data store at it.
+    RetainPtr configuration = [WKWebViewConfiguration _test_configurationWithTestPlugInClassName:@"InjectedBundleBoundsPlugIn"];
+    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]);
+    [storeConfiguration setHTTPSProxy:[NSURL URLWithString:[NSString stringWithFormat:@"https://127.0.0.1:%d/", server.port()]]];
+    [configuration setWebsiteDataStore:adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]).get()];
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    RetainPtr<NSArray> bounds = [webView objectByEvaluatingJavaScript:@"elementBoundsFromInjectedBundle(document.getElementById('target'))" inFrame:[webView firstChildFrame]];
+    ASSERT_EQ(4U, [bounds count]);
+    EXPECT_EQ(120, [bounds[0] doubleValue]);
+    EXPECT_EQ(180, [bounds[1] doubleValue]);
+    EXPECT_EQ(50, [bounds[2] doubleValue]);
+    EXPECT_EQ(40, [bounds[3] doubleValue]);
+}
+
+TEST(SiteIsolation, InjectedBundleRangeBoundingRectInCrossOriginIframe)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body style='margin: 0'><iframe style='position: absolute; left: 100px; top: 150px; width: 400px; height: 300px; border: none;' src='https://webkit.org/iframe'></iframe></body>"_s } },
+        { "/iframe"_s, { "<body style='margin: 0'><div id='target' style='position: absolute; left: 20px; top: 30px; width: 50px; height: 40px;'></div></body>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = [WKWebViewConfiguration _test_configurationWithTestPlugInClassName:@"InjectedBundleBoundsPlugIn"];
+    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]);
+    [storeConfiguration setHTTPSProxy:[NSURL URLWithString:[NSString stringWithFormat:@"https://127.0.0.1:%d/", server.port()]]];
+    [configuration setWebsiteDataStore:adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]).get()];
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    RetainPtr<NSArray> bounds = [webView objectByEvaluatingJavaScript:@"let range = document.createRange(); range.selectNode(document.getElementById('target')); rangeBoundingRectInWindowCoordinatesFromInjectedBundle(range)" inFrame:[webView firstChildFrame]];
+    ASSERT_EQ(4U, [bounds count]);
+    EXPECT_EQ(120, [bounds[0] doubleValue]);
+    EXPECT_EQ(180, [bounds[1] doubleValue]);
+    EXPECT_EQ(50, [bounds[2] doubleValue]);
+    EXPECT_EQ(40, [bounds[3] doubleValue]);
+}
+
 #if PLATFORM(IOS_FAMILY)
 
 // UIKit reads text and geometry around the insertion point to drive autocorrection, predictive text, and

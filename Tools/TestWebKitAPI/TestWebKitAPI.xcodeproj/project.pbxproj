@@ -1685,6 +1685,7 @@
 				WebKit/WKWebView/ContentFilteringPlugIn.mm,
 				WebKit/WKWebView/ContentWorldPlugIn.mm,
 				WebKit/WKWebView/GetComputedStyleAfterIframeRemovalPlugIn.mm,
+				WebKit/WKWebView/InjectedBundleBoundsPlugIn.mm,
 				WebKit/WKWebView/InjectedBundleHitTestPlugIn.mm,
 				WebKit/WKWebView/InjectedBundleNodeHandleIsSelectElement.mm,
 				WebKit/WKWebView/InjectedBundleNodeHandleIsTextField.mm,

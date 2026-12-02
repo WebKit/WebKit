@@ -113,7 +113,7 @@ WebCore::IntRect InjectedBundleRangeHandle::boundingRectInWindowCoordinates() co
     RefPtr view = frame->view();
     if (!view)
         return { };
-    return view->contentsToWindow(enclosingIntRect(unionRectIgnoringZeroRects(RenderObject::absoluteBorderAndTextRects(range))));
+    return view->contentsToMainFrameView(enclosingIntRect(unionRectIgnoringZeroRects(RenderObject::absoluteBorderAndTextRects(range))));
 }
 
 RefPtr<WebImage> InjectedBundleRangeHandle::renderedImage(SnapshotOptions options)
