@@ -36,4 +36,10 @@ div {
 }
 address, article, aside, div, footer, header, hgroup, main, nav, search, section {
 }
+html {
+}
+
+-- Running test case: CSS.ShadowScopedStyle.ElementInShadowTreeInheritedStyles
+PASS: Shadow tree element should have inherited styles.
+PASS: The first inherited entry should be the shadow host.
 

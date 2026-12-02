@@ -341,12 +341,14 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
 
     if (!includeInherited || *includeInherited) {
         inherited = JSON::ArrayOf<Inspector::Protocol::CSS::InheritedStyleEntry>::create();
-        for (RefPtr ancestor = originalElement->isPseudoElement() ? element.get() : element->parentElement(); ancestor; ancestor = ancestor->parentElement()) {
+        CheckedPtr domAgent = protect(m_instrumentingAgents)->persistentFrameDOMAgent();
+        for (RefPtr ancestor = originalElement->parentElementInComposedTree(); ancestor; ancestor = ancestor->parentElementInComposedTree()) {
             Ref parentStyleResolver = ancestor->styleResolver();
             auto parentMatchedRules = parentStyleResolver->styleRulesForElement(ancestor.get(), Style::Resolver::AllCSSRules);
             auto entry = Inspector::Protocol::CSS::InheritedStyleEntry::create()
                 .setMatchedCSSRules(buildArrayForMatchedRuleList(parentMatchedRules, styleResolver, *ancestor, { }))
                 .release();
+            entry->setNodeId(domAgent->pushNodePathToFrontend(ancestor.get()));
             if (RefPtr styledElement = dynamicDowncast<StyledElement>(*ancestor); styledElement && protect(styledElement->cssomStyle())->length()) {
                 Ref inlineStyleSheet = asInspectorStyleSheet(*styledElement);
                 entry->setInlineStyle(inlineStyleSheet->buildObjectForStyle(protect(inlineStyleSheet->styleForId(InspectorCSSId(inlineStyleSheet->id(), 0)))));

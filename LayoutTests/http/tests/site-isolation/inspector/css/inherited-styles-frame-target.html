@@ -49,6 +49,26 @@
             }
         });
 
+        suite.addTestCase({
+            name: "SiteIsolation.CSS.InheritedStyles.FrameTarget.ShadowTreeElementInheritsFromHost",
+            description: "An element in a shadow tree in a cross-origin frame should inherit from the shadow host.",
+            async test() {
+                let hostNodeId = await querySelector(frameDoc, "#shadow-host");
+                let hostNode = WI.domManager.nodeForId(hostNodeId);
+                InspectorTest.expectNotNull(hostNode, "Should find the #shadow-host element.");
+
+                let innerNodeId = await querySelector(hostNode.shadowRoots()[0], "#inner");
+                let innerNode = WI.domManager.nodeForId(innerNodeId);
+                InspectorTest.expectNotNull(innerNode, "Should find the #inner element inside the shadow tree.");
+
+                let nodeStyles = WI.cssManager.stylesForNode(innerNode);
+                await nodeStyles.refresh();
+
+                InspectorTest.expectGreaterThan(nodeStyles.inheritedRules.length, 0, "Shadow tree element should have inherited styles.");
+                InspectorTest.expectEqual(nodeStyles.inheritedRules[0].node, hostNode, "The first inherited entry should be the shadow host.");
+            }
+        });
+
         suite.runTestCasesAndFinish();
     }
 </script>

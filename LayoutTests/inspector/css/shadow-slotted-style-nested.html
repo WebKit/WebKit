@@ -43,6 +43,35 @@ function test()
         }
     });
 
+    suite.addTestCase({
+        name: "CSS.ShadowSlottedNestedStyle.DeeplySlottedInheritedStyles",
+        description: "A deeply slotted element should inherit through both slot chains in flat-tree order.",
+        test(resolve, reject) {
+            documentNode.querySelector("#slotted-deep", (nodeId) => {
+                let node = WI.domManager.nodeForId(nodeId);
+                documentNode.querySelector("#host-nested", (hostNodeId) => {
+                    let hostNode = WI.domManager.nodeForId(hostNodeId);
+                    let outerRoot = hostNode.shadowRoots()[0];
+                    outerRoot.querySelector("slot", (outerSlotId) => {
+                        let outerSlot = WI.domManager.nodeForId(outerSlotId);
+                        outerRoot.querySelector("#inner-host", (innerHostId) => {
+                            let innerHost = WI.domManager.nodeForId(innerHostId);
+                            innerHost.shadowRoots()[0].querySelector("slot", (innerSlotId) => {
+                                let innerSlot = WI.domManager.nodeForId(innerSlotId);
+                                let target = node.owningTarget || WI.assumingMainTarget();
+                                target.CSSAgent.getMatchedStylesForNode.invoke({nodeId: node.backendNodeId, includeInherited: true}, (error, matched, pseudo, inherited) => {
+                                    InspectorTest.expectThat(!error, "getMatchedStylesForNode should not fail.");
+                                    InspectorTest.expectShallowEqual(inherited.slice(0, 4).map((entry) => entry.nodeId), [outerSlot, innerSlot, innerHost, hostNode].map((node) => node.backendNodeId), "The first four inherited entries should be the outer slot, the inner slot, the inner host and the outer host.");
+                                    resolve();
+                                });
+                            });
+                        });
+                    });
+                });
+            });
+        }
+    });
+
     WI.domManager.requestDocument((node) => {
         documentNode = node;
         suite.runTestCasesAndFinish();

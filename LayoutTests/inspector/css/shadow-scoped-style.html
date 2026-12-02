@@ -87,6 +87,31 @@ function test()
         }
     });
 
+    suite.addTestCase({
+        name: "CSS.ShadowScopedStyle.ElementInShadowTreeInheritedStyles",
+        description: "An element in a shadow tree should inherit from the shadow host.",
+        test(resolve, reject) {
+            documentNode.querySelector("#shadow-host-inherited", (hostNodeId) => {
+                let hostNode = WI.domManager.nodeForId(hostNodeId);
+                hostNode.shadowRoots()[0].querySelector("#shadow-node-inherited", (nodeId) => {
+                    if (!nodeId) {
+                        InspectorTest.fail("DOM node #shadow-node-inherited not found in #shadow-host-inherited's shadowRoot.");
+                        reject();
+                        return;
+                    }
+
+                    let node = WI.domManager.nodeForId(nodeId);
+                    let nodeStyles = WI.cssManager.stylesForNode(node);
+                    nodeStyles.refresh().then(() => {
+                        InspectorTest.expectGreaterThan(nodeStyles.inheritedRules.length, 0, "Shadow tree element should have inherited styles.");
+                        InspectorTest.expectEqual(nodeStyles.inheritedRules[0].node, hostNode, "The first inherited entry should be the shadow host.");
+                        resolve();
+                    }).catch(reject);
+                });
+            });
+        }
+    });
+
     // Add Test: CSS.ShadowScopedStyle.SlottedElement
     // FIXME: <https://webkit.org/b/164249> Web Inspector: Ensure inspector shows :slotted() styles in sidebar
 
@@ -105,6 +130,8 @@ function test()
     After
 </div>
 <style>#shadow-host { padding: 10px; }</style>
+<style>#shadow-host-inherited { color: fuchsia; }</style>
+<div id="shadow-host-inherited"></div>
 <script>
 (function() {
     let shadowRoot = document.getElementById("shadow-host").attachShadow({mode: "open"});
@@ -115,6 +142,8 @@ function test()
         </style>
         <div id="shadow-node" style="color: green">Shadow Content</div>
     `;
+    let inheritedShadowRoot = document.getElementById("shadow-host-inherited").attachShadow({mode: "open"});
+    inheritedShadowRoot.innerHTML = `<span id="shadow-node-inherited">Inherited Shadow Content</span>`;
 })();
 </script>
 </body>
