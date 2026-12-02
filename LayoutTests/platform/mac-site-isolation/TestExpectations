@@ -99,10 +99,6 @@ webkit.org/b/329655 imported/w3c/web-platform-tests/html/browsers/windows/iframe
 imported/w3c/web-platform-tests/html/semantics/embedded-content/the-img-element/adopt-from-image-document.html [ Pass ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/path/closepath/segment-completing.svg [ ImageOnlyFailure ]
 
-# This test has different output with site isolation enabled. It is symlinked and run with site isolation
-# enabled at http/tests/site-isolation/inspector/unit-tests/target-manager.html.
-inspector/unit-tests/target-manager.html [ Failure ]
-
 # Checks the Print Styles toggle without frame targets; --site-isolation and --site-isolation-enabled-by-default
 # always create them. http/tests/site-isolation/inspector/page/set-emulated-media-print-styles-toggle.html covers them.
 inspector/css/setEmulatedMediaForPrintStyles.html [ Skip ]
