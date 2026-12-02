@@ -3055,7 +3055,6 @@ rendering/ClipRect.cpp
 rendering/CounterNode.cpp
 rendering/EventRegion.cpp @header:RenderStyleGetters @cost:5
 rendering/FixedTableLayout.cpp @header:RenderStyleGetters @cost:5
-rendering/FloatingObjects.cpp @header:RenderStyleGetters @cost:5
 rendering/GlyphDisplayListCache.cpp @header:RenderStyleGetters @cost:5
 rendering/GlyphDisplayListCacheRemoval.cpp
 rendering/Grid.cpp @header:RenderStyleGetters @cost:5

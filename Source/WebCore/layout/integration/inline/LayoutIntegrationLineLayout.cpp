@@ -30,7 +30,6 @@
 #include "BlockLayoutState.h"
 #include "BlockPainter.h"
 #include "EventRegion.h"
-#include "FloatingObjects.h"
 #include "FontCascadeInlines.h"
 #include "FormattingContextBoxIterator.h"
 #include "HitTestLocation.h"

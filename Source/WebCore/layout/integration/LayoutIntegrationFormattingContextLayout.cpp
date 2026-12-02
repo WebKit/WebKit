@@ -27,7 +27,6 @@
 #include "LayoutIntegrationFormattingContextLayout.h"
 
 #include "BlockLayoutState.h"
-#include "FloatingObjects.h"
 #include "InlineLayoutState.h"
 #include "LayoutContainingBlockChainIterator.h"
 #include "LayoutIntegrationBoxGeometryUpdater.h"

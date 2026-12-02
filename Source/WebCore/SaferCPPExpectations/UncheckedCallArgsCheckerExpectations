@@ -1,5 +1,4 @@
 StyleBuilderGenerated.cpp
-rendering/FloatingObjects.cpp
 rendering/GridTrackSizingAlgorithm.cpp
 rendering/PositionedLayoutConstraints.cpp
 rendering/RenderBlock.cpp

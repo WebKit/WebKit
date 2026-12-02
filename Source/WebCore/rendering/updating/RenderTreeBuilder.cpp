@@ -39,6 +39,7 @@
 #include "NodeInlines.h"
 #include "LocalFrameViewInlines.h"
 #include "LocalFrameViewLayoutContext.h"
+#include "PlacedFloats.h"
 #include "RenderBlockFlowInlines.h"
 #include "RenderBlockInlines.h"
 #include "RenderButton.h"
@@ -1207,11 +1208,10 @@ void RenderTreeBuilder::removeFloatingObjects(RenderBlock& renderer)
     if (!blockFlow)
         return;
 
-    auto* floatingObjects = blockFlow->floatingObjects();
-    if (!floatingObjects)
+    if (!blockFlow->containsFloats())
         return;
     // Here we remove the floating objects from the descendants as well, which changes the block's float list.
-    auto floatBoxes = WTF::map(floatingObjects->placedFloats().list(), [](auto& floatItem) {
+    auto floatBoxes = WTF::map(blockFlow->placedFloats().list(), [](auto& floatItem) {
         return CheckedRef { downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()) };
     });
     for (auto& floatBox : floatBoxes)

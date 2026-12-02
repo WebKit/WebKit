@@ -20,7 +20,6 @@
 #pragma once
 
 #include "CaretRectComputation.h"
-#include "FloatingObjects.h"
 #include "RenderBlockFlow.h"
 #include "RenderBoxInlines.h"
 
