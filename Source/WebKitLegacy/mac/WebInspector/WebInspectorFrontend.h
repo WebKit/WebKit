@@ -24,12 +24,13 @@
  */
 
 #import <wtf/NakedPtr.h>
+#import <wtf/WeakPtr.h>
 
 class WebInspectorFrontendClient;
 
 @interface WebInspectorFrontend : NSObject {
 @private
-    NakedPtr<WebInspectorFrontendClient> m_frontendClient;
+    WeakPtr<WebInspectorFrontendClient> m_frontendClient;
 }
 - (id)initWithFrontendClient:(NakedPtr<WebInspectorFrontendClient>)frontendClient;
 - (void)attach;

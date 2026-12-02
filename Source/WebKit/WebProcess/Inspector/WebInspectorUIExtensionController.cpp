@@ -65,6 +65,14 @@ WebInspectorUIExtensionController::~WebInspectorUIExtensionController()
     WebProcess::singleton().removeMessageReceiver(Messages::WebInspectorUIExtensionController::messageReceiverName(), m_inspectorPageIdentifier);
 }
 
+JSC::JSGlobalObject* WebInspectorUIExtensionController::frontendGlobalObject() const
+{
+    RefPtr frontendClient = m_frontendClient;
+    if (!frontendClient)
+        return nullptr;
+    return protect(frontendClient->frontendAPIDispatcher())->frontendGlobalObject();
+}
+
 std::optional<Inspector::ExtensionError> WebInspectorUIExtensionController::parseExtensionErrorFromEvaluationResult(WebCore::InspectorFrontendAPIDispatcher::EvaluationResult result) const
 {
     if (!result) {
@@ -78,8 +86,7 @@ std::optional<Inspector::ExtensionError> WebInspectorUIExtensionController::pars
         }
     }
 
-    ASSERT(m_frontendClient);
-    auto globalObject = protect(m_frontendClient->frontendAPIDispatcher())->frontendGlobalObject();
+    auto* globalObject = frontendGlobalObject();
     if (!globalObject)
         return Inspector::ExtensionError::ContextDestroyed;
 
@@ -117,7 +124,8 @@ std::optional<Inspector::ExtensionError> WebInspectorUIExtensionController::pars
 
 void WebInspectorUIExtensionController::registerExtension(const Inspector::ExtensionID& extensionID, const String& extensionBundleIdentifier, const String& displayName, CompletionHandler<void(std::expected<void, Inspector::ExtensionError>)>&& completionHandler)
 {
-    if (!m_frontendClient) {
+    RefPtr frontendClient = m_frontendClient;
+    if (!frontendClient) {
         completionHandler(makeUnexpected(Inspector::ExtensionError::InvalidRequest));
         return;
     }
@@ -127,7 +135,7 @@ void WebInspectorUIExtensionController::registerExtension(const Inspector::Exten
         JSON::Value::create(extensionBundleIdentifier),
         JSON::Value::create(displayName),
     };
-    protect(m_frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("registerExtension"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
+    protect(frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("registerExtension"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
         RefPtr protectedThis = weakThis;
         if (!protectedThis || !result) {
             completionHandler(makeUnexpected(Inspector::ExtensionError::ContextDestroyed));
@@ -145,13 +153,14 @@ void WebInspectorUIExtensionController::registerExtension(const Inspector::Exten
 
 void WebInspectorUIExtensionController::unregisterExtension(const Inspector::ExtensionID& extensionID, CompletionHandler<void(std::expected<void, Inspector::ExtensionError>)>&& completionHandler)
 {
-    if (!m_frontendClient) {
+    RefPtr frontendClient = m_frontendClient;
+    if (!frontendClient) {
         completionHandler(makeUnexpected(Inspector::ExtensionError::InvalidRequest));
         return;
     }
 
     Vector<Ref<JSON::Value>> arguments { JSON::Value::create(extensionID) };
-    protect(m_frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("unregisterExtension"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
+    protect(frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("unregisterExtension"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
         RefPtr protectedThis = weakThis;
         if (!protectedThis || !result) {
             completionHandler(makeUnexpected(Inspector::ExtensionError::ContextDestroyed));
@@ -181,7 +190,8 @@ JSC::JSObject* WebInspectorUIExtensionController::unwrapEvaluationResultAsObject
 
 void WebInspectorUIExtensionController::createTabForExtension(const Inspector::ExtensionID& extensionID, const String& tabName, const URL& tabIconURL, const URL& sourceURL, WTF::CompletionHandler<void(std::expected<Inspector::ExtensionTabID, Inspector::ExtensionError>)>&& completionHandler)
 {
-    if (!m_frontendClient) {
+    RefPtr frontendClient = m_frontendClient;
+    if (!frontendClient) {
         completionHandler(makeUnexpected(Inspector::ExtensionError::InvalidRequest));
         return;
     }
@@ -192,7 +202,7 @@ void WebInspectorUIExtensionController::createTabForExtension(const Inspector::E
         JSON::Value::create(tabIconURL.string()),
         JSON::Value::create(sourceURL.string()),
     };
-    protect(m_frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("createTabForExtension"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
+    protect(frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("createTabForExtension"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
         RefPtr protectedThis = weakThis;
         if (!protectedThis || !result) {
             completionHandler(makeUnexpected(Inspector::ExtensionError::ContextDestroyed));
@@ -212,7 +222,7 @@ void WebInspectorUIExtensionController::createTabForExtension(const Inspector::E
             return;
         }
 
-        auto* frontendGlobalObject = protect(protectedThis->m_frontendClient->frontendAPIDispatcher())->frontendGlobalObject();
+        auto* frontendGlobalObject = protectedThis->frontendGlobalObject();
         JSC::JSValue foundProperty = objectResult->get(frontendGlobalObject, JSC::Identifier::fromString(frontendGlobalObject->vm(), "result"_s));
         if (!foundProperty || !foundProperty.isString()) {
             completionHandler(makeUnexpected(Inspector::ExtensionError::InternalError));
@@ -225,7 +235,8 @@ void WebInspectorUIExtensionController::createTabForExtension(const Inspector::E
 
 void WebInspectorUIExtensionController::evaluateScriptForExtension(const Inspector::ExtensionID& extensionID, const String& scriptSource, const std::optional<URL>& frameURL, const std::optional<URL>& contextSecurityOrigin, const std::optional<bool>& useContentScriptContext, CompletionHandler<void(RunJavaScriptResult&&, const std::optional<Inspector::ExtensionError>&)>&& completionHandler)
 {
-    if (!m_frontendClient) {
+    RefPtr frontendClient = m_frontendClient;
+    if (!frontendClient) {
         completionHandler(makeUnexpected(std::nullopt), Inspector::ExtensionError::InvalidRequest);
         return;
     }
@@ -244,14 +255,14 @@ void WebInspectorUIExtensionController::evaluateScriptForExtension(const Inspect
         WTF::move(optionalArguments)
     };
 
-    protect(m_frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("evaluateScriptForExtension"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
+    protect(frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("evaluateScriptForExtension"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
         RefPtr protectedThis = weakThis;
         if (!protectedThis) {
             completionHandler(makeUnexpected(std::nullopt), Inspector::ExtensionError::ContextDestroyed);
             return;
         }
 
-        auto* frontendGlobalObject = protect(protectedThis->m_frontendClient->frontendAPIDispatcher())->frontendGlobalObject();
+        auto* frontendGlobalObject = protectedThis->frontendGlobalObject();
         if (!frontendGlobalObject) {
             completionHandler(makeUnexpected(std::nullopt), Inspector::ExtensionError::ContextDestroyed);
             return;
@@ -301,7 +312,8 @@ void WebInspectorUIExtensionController::evaluateScriptForExtension(const Inspect
 
 void WebInspectorUIExtensionController::reloadForExtension(const Inspector::ExtensionID& extensionID, const std::optional<bool>& ignoreCache, const std::optional<String>& userAgent, const std::optional<String>& injectedScript, CompletionHandler<void(const std::optional<Inspector::ExtensionError>&)>&& completionHandler)
 {
-    if (!m_frontendClient) {
+    RefPtr frontendClient = m_frontendClient;
+    if (!frontendClient) {
         completionHandler(Inspector::ExtensionError::InvalidRequest);
         return;
     }
@@ -319,14 +331,14 @@ void WebInspectorUIExtensionController::reloadForExtension(const Inspector::Exte
         WTF::move(optionalArguments)
     };
 
-    protect(m_frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("reloadForExtension"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
+    protect(frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("reloadForExtension"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
         RefPtr protectedThis = weakThis;
         if (!protectedThis) {
             completionHandler(Inspector::ExtensionError::ContextDestroyed);
             return;
         }
 
-        auto* frontendGlobalObject = protect(protectedThis->m_frontendClient->frontendAPIDispatcher())->frontendGlobalObject();
+        auto* frontendGlobalObject = protectedThis->frontendGlobalObject();
         if (!frontendGlobalObject) {
             completionHandler(Inspector::ExtensionError::ContextDestroyed);
             return;
@@ -344,7 +356,8 @@ void WebInspectorUIExtensionController::reloadForExtension(const Inspector::Exte
 
 void WebInspectorUIExtensionController::showExtensionTab(const Inspector::ExtensionTabID& extensionTabIdentifier, CompletionHandler<void(std::expected<void, Inspector::ExtensionError>)>&& completionHandler)
 {
-    if (!m_frontendClient) {
+    RefPtr frontendClient = m_frontendClient;
+    if (!frontendClient) {
         completionHandler(makeUnexpected(Inspector::ExtensionError::InvalidRequest));
         return;
     }
@@ -353,14 +366,14 @@ void WebInspectorUIExtensionController::showExtensionTab(const Inspector::Extens
         JSON::Value::create(extensionTabIdentifier),
     };
 
-    protect(m_frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("showExtensionTab"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
+    protect(frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("showExtensionTab"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
         RefPtr protectedThis = weakThis;
         if (!protectedThis) {
             completionHandler(makeUnexpected(Inspector::ExtensionError::ContextDestroyed));
             return;
         }
 
-        auto* frontendGlobalObject = protect(protectedThis->m_frontendClient->frontendAPIDispatcher())->frontendGlobalObject();
+        auto* frontendGlobalObject = protectedThis->frontendGlobalObject();
         if (!frontendGlobalObject) {
             completionHandler(makeUnexpected(Inspector::ExtensionError::ContextDestroyed));
             return;
@@ -386,7 +399,8 @@ void WebInspectorUIExtensionController::showExtensionTab(const Inspector::Extens
 
 void WebInspectorUIExtensionController::navigateTabForExtension(const Inspector::ExtensionTabID& extensionTabIdentifier, const URL& sourceURL, WTF::CompletionHandler<void(const std::optional<Inspector::ExtensionError>&)>&& completionHandler)
 {
-    if (!m_frontendClient) {
+    RefPtr frontendClient = m_frontendClient;
+    if (!frontendClient) {
         completionHandler(Inspector::ExtensionError::InvalidRequest);
         return;
     }
@@ -395,14 +409,14 @@ void WebInspectorUIExtensionController::navigateTabForExtension(const Inspector:
         JSON::Value::create(extensionTabIdentifier),
         JSON::Value::create(sourceURL.string()),
     };
-    protect(m_frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("navigateTabForExtension"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
+    protect(frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("navigateTabForExtension"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
         RefPtr protectedThis = weakThis;
         if (!protectedThis) {
             completionHandler(Inspector::ExtensionError::ContextDestroyed);
             return;
         }
 
-        auto* frontendGlobalObject = protect(protectedThis->m_frontendClient->frontendAPIDispatcher())->frontendGlobalObject();
+        auto* frontendGlobalObject = protectedThis->frontendGlobalObject();
         if (!frontendGlobalObject) {
             completionHandler(Inspector::ExtensionError::ContextDestroyed);
             return;
@@ -422,7 +436,8 @@ void WebInspectorUIExtensionController::navigateTabForExtension(const Inspector:
 
 void WebInspectorUIExtensionController::evaluateScriptInExtensionTab(const Inspector::ExtensionTabID& extensionTabID, const String& scriptSource, CompletionHandler<void(RunJavaScriptResult&&, const std::optional<Inspector::ExtensionError>&)>&& completionHandler)
 {
-    if (!m_frontendClient) {
+    RefPtr frontendClient = m_frontendClient;
+    if (!frontendClient) {
         completionHandler(makeUnexpected(std::nullopt), Inspector::ExtensionError::InvalidRequest);
         return;
     }
@@ -432,14 +447,14 @@ void WebInspectorUIExtensionController::evaluateScriptInExtensionTab(const Inspe
         JSON::Value::create(scriptSource),
     };
 
-    protect(m_frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("evaluateScriptInExtensionTab"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
+    protect(frontendClient->frontendAPIDispatcher())->dispatchCommandWithResultAsync("evaluateScriptInExtensionTab"_s, WTF::move(arguments), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](WebCore::InspectorFrontendAPIDispatcher::EvaluationResult&& result) mutable {
         RefPtr protectedThis = weakThis;
         if (!protectedThis) {
             completionHandler(makeUnexpected(std::nullopt), Inspector::ExtensionError::ContextDestroyed);
             return;
         }
 
-        auto* frontendGlobalObject = protect(protectedThis->m_frontendClient->frontendAPIDispatcher())->frontendGlobalObject();
+        auto* frontendGlobalObject = protectedThis->frontendGlobalObject();
         if (!frontendGlobalObject) {
             completionHandler(makeUnexpected(std::nullopt), Inspector::ExtensionError::ContextDestroyed);
             return;

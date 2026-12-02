@@ -206,8 +206,8 @@ void InspectorFrontendHost::addSelfToGlobalObjectInWorld(DOMWrapperWorld& world)
 
 void InspectorFrontendHost::loaded()
 {
-    if (m_client)
-        m_client->frontendLoaded();
+    if (RefPtr client = m_client)
+        client->frontendLoaded();
 }
 
 static std::optional<InspectorFrontendClient::DockSide> dockSideFromString(const String& dockSideString)
@@ -225,70 +225,73 @@ static std::optional<InspectorFrontendClient::DockSide> dockSideFromString(const
 
 bool InspectorFrontendHost::supportsDockSide(const String& dockSideString)
 {
-    if (!m_client)
+    RefPtr client = m_client;
+    if (!client)
         return false;
 
     auto dockSide = dockSideFromString(dockSideString);
     if (!dockSide)
         return false;
 
-    return m_client->supportsDockSide(dockSide.value());
+    return client->supportsDockSide(dockSide.value());
 }
 
 void InspectorFrontendHost::requestSetDockSide(const String& dockSideString)
 {
-    if (!m_client)
+    RefPtr client = m_client;
+    if (!client)
         return;
 
     auto dockSide = dockSideFromString(dockSideString);
     if (!dockSide)
         return;
 
-    m_client->requestSetDockSide(dockSide.value());
+    client->requestSetDockSide(dockSide.value());
 }
 
 void InspectorFrontendHost::closeWindow()
 {
-    if (m_client) {
-        m_client->closeWindow();
+    if (RefPtr client = m_client) {
+        client->closeWindow();
         disconnectClient(); // Disconnect from client.
     }
 }
 
 void InspectorFrontendHost::reopen()
 {
-    if (m_client)
-        m_client->reopen();
+    if (RefPtr client = m_client)
+        client->reopen();
 }
 
 void InspectorFrontendHost::reset()
 {
-    if (m_client)
-        m_client->resetState();
+    if (RefPtr client = m_client)
+        client->resetState();
     reopen();
 }
 
 void InspectorFrontendHost::bringToFront()
 {
-    if (m_client)
-        m_client->bringToFront();
+    if (RefPtr client = m_client)
+        client->bringToFront();
 }
 
 void InspectorFrontendHost::inspectedURLChanged(const String& newURL)
 {
-    if (m_client)
-        m_client->inspectedURLChanged(newURL);
+    if (RefPtr client = m_client)
+        client->inspectedURLChanged(newURL);
 }
 
 void InspectorFrontendHost::setZoomFactor(float zoom)
 {
-    if (m_client)
-        m_client->setPageAndTextZoomFactors(zoom, 1);
+    if (RefPtr client = m_client)
+        client->setPageAndTextZoomFactors(zoom, 1);
 }
 
 float InspectorFrontendHost::zoomFactor()
 {
-    return m_client ? m_client->pageZoomFactor() : 1.0;
+    RefPtr client = m_client;
+    return client ? client->pageZoomFactor() : 1.0;
 }
 
 void InspectorFrontendHost::setForcedAppearance(String appearance)
@@ -296,28 +299,29 @@ void InspectorFrontendHost::setForcedAppearance(String appearance)
     if (appearance == "light"_s) {
         if (m_frontendPage)
             protect(m_frontendPage)->setUseDarkAppearanceOverride(false);
-        if (m_client)
-            m_client->setForcedAppearance(InspectorFrontendClient::Appearance::Light);
+        if (RefPtr client = m_client)
+            client->setForcedAppearance(InspectorFrontendClient::Appearance::Light);
         return;
     }
 
     if (appearance == "dark"_s) {
         if (m_frontendPage)
             protect(m_frontendPage)->setUseDarkAppearanceOverride(true);
-        if (m_client)
-            m_client->setForcedAppearance(InspectorFrontendClient::Appearance::Dark);
+        if (RefPtr client = m_client)
+            client->setForcedAppearance(InspectorFrontendClient::Appearance::Dark);
         return;
     }
 
     if (m_frontendPage)
         protect(m_frontendPage)->setUseDarkAppearanceOverride(std::nullopt);
-    if (m_client)
-        m_client->setForcedAppearance(InspectorFrontendClient::Appearance::System);
+    if (RefPtr client = m_client)
+        client->setForcedAppearance(InspectorFrontendClient::Appearance::System);
 }
 
 String InspectorFrontendHost::userInterfaceLayoutDirection()
 {
-    if (m_client && m_client->userInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RTL)
+    RefPtr client = m_client;
+    if (client && client->userInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RTL)
         return "rtl"_s;
 
     return "ltr"_s;
@@ -325,47 +329,50 @@ String InspectorFrontendHost::userInterfaceLayoutDirection()
 
 void InspectorFrontendHost::setAttachedWindowHeight(unsigned height)
 {
-    if (m_client)
-        m_client->changeAttachedWindowHeight(height);
+    if (RefPtr client = m_client)
+        client->changeAttachedWindowHeight(height);
 }
 
 void InspectorFrontendHost::setAttachedWindowWidth(unsigned width)
 {
-    if (m_client)
-        m_client->changeAttachedWindowWidth(width);
+    if (RefPtr client = m_client)
+        client->changeAttachedWindowWidth(width);
 }
 
 void InspectorFrontendHost::setSheetRect(float x, float y, unsigned width, unsigned height)
 {
-    if (m_client)
-        m_client->changeSheetRect(FloatRect(x, y, width, height));
+    if (RefPtr client = m_client)
+        client->changeSheetRect(FloatRect(x, y, width, height));
 }
 
 void InspectorFrontendHost::startWindowDrag()
 {
-    if (m_client)
-        m_client->startWindowDrag();
+    if (RefPtr client = m_client)
+        client->startWindowDrag();
 }
 
 void InspectorFrontendHost::moveWindowBy(float x, float y) const
 {
-    if (m_client)
-        m_client->moveWindowBy(x, y);
+    if (RefPtr client = m_client)
+        client->moveWindowBy(x, y);
 }
 
 bool InspectorFrontendHost::isRemote() const
 {
-    return m_client && m_client->isRemote();
+    RefPtr client = m_client;
+    return client && client->isRemote();
 }
 
 String InspectorFrontendHost::localizedStringsURL() const
 {
-    return m_client ? m_client->localizedStringsURL() : String();
+    RefPtr client = m_client;
+    return client ? client->localizedStringsURL() : String();
 }
 
 String InspectorFrontendHost::backendCommandsURL() const
 {
-    return m_client ? m_client->backendCommandsURL() : String();
+    RefPtr client = m_client;
+    return client ? client->backendCommandsURL() : String();
 }
 
 static String debuggableTypeToString(DebuggableType debuggableType)
@@ -391,21 +398,23 @@ static String debuggableTypeToString(DebuggableType debuggableType)
 
 InspectorFrontendHost::DebuggableInfo InspectorFrontendHost::debuggableInfo() const
 {
-    if (!m_client)
+    RefPtr client = m_client;
+    if (!client)
         return {debuggableTypeToString(DebuggableType::JavaScript), "Unknown"_s, "Unknown"_s, "Unknown"_s, false};
 
     return {
-        debuggableTypeToString(m_client->debuggableType()),
-        m_client->targetPlatformName(),
-        m_client->targetBuildVersion(),
-        m_client->targetProductVersion(),
-        m_client->targetIsSimulator(),
+        debuggableTypeToString(client->debuggableType()),
+        client->targetPlatformName(),
+        client->targetBuildVersion(),
+        client->targetProductVersion(),
+        client->targetIsSimulator(),
     };
 }
 
 unsigned InspectorFrontendHost::inspectionLevel() const
 {
-    return m_client ? m_client->inspectionLevel() : 1;
+    RefPtr client = m_client;
+    return client ? client->inspectionLevel() : 1;
 }
 
 String InspectorFrontendHost::platform() const
@@ -460,8 +469,8 @@ void InspectorFrontendHost::openURLExternally(const String& url)
     if (WTF::isValidJavaScriptURL(url))
         return;
 
-    if (m_client)
-        m_client->openURLExternally(url);
+    if (RefPtr client = m_client)
+        client->openURLExternally(url);
 }
 
 void InspectorFrontendHost::revealFileExternally(const String& path)
@@ -469,44 +478,45 @@ void InspectorFrontendHost::revealFileExternally(const String& path)
     if (!WTF::protocolIs(path, "file"_s))
         return;
 
-    if (m_client)
-        m_client->revealFileExternally(path);
+    if (RefPtr client = m_client)
+        client->revealFileExternally(path);
 }
 
 void InspectorFrontendHost::requestDisableSiteIsolation()
 {
-    if (m_client)
-        m_client->requestDisableSiteIsolation();
+    if (RefPtr client = m_client)
+        client->requestDisableSiteIsolation();
 }
 
 bool InspectorFrontendHost::canSave(SaveMode saveMode)
 {
-    if (m_client)
-        return m_client->canSave(saveMode);
+    if (RefPtr client = m_client)
+        return client->canSave(saveMode);
     return false;
 }
 
 void InspectorFrontendHost::save(Vector<SaveData>&& saveDatas, bool forceSaveAs)
 {
-    if (m_client)
-        m_client->save(WTF::move(saveDatas), forceSaveAs);
+    if (RefPtr client = m_client)
+        client->save(WTF::move(saveDatas), forceSaveAs);
 }
 
 bool InspectorFrontendHost::canLoad()
 {
-    if (m_client)
-        return m_client->canLoad();
+    if (RefPtr client = m_client)
+        return client->canLoad();
     return false;
 }
 
 void InspectorFrontendHost::load(const String& path, Ref<DeferredPromise>&& promise)
 {
-    if (!m_client) {
+    RefPtr client = m_client;
+    if (!client) {
         promise->reject(ExceptionCode::InvalidStateError);
         return;
     }
 
-    m_client->load(path, [promise = WTF::move(promise)](const String& content) {
+    client->load(path, [promise = WTF::move(promise)](const String& content) {
         if (!content)
             promise->reject(ExceptionCode::NotFoundError);
         else
@@ -516,19 +526,20 @@ void InspectorFrontendHost::load(const String& path, Ref<DeferredPromise>&& prom
 
 bool InspectorFrontendHost::canPickColorFromScreen()
 {
-    if (m_client)
-        return m_client->canPickColorFromScreen();
+    if (RefPtr client = m_client)
+        return client->canPickColorFromScreen();
     return false;
 }
 
 void InspectorFrontendHost::pickColorFromScreen(Ref<DeferredPromise>&& promise)
 {
-    if (!m_client) {
+    RefPtr client = m_client;
+    if (!client) {
         promise->reject(ExceptionCode::InvalidStateError);
         return;
     }
 
-    m_client->pickColorFromScreen([promise = WTF::move(promise)](const std::optional<WebCore::Color>& color) {
+    client->pickColorFromScreen([promise = WTF::move(promise)](const std::optional<WebCore::Color>& color) {
         if (!color) {
             promise->resolve();
             return;
@@ -550,8 +561,8 @@ void InspectorFrontendHost::pickColorFromScreen(Ref<DeferredPromise>&& promise)
 
 void InspectorFrontendHost::sendMessageToBackend(const String& message)
 {
-    if (m_client)
-        m_client->sendMessageToBackend(message);
+    if (RefPtr client = m_client)
+        client->sendMessageToBackend(message);
 }
 
 #if ENABLE(CONTEXT_MENUS)
@@ -634,7 +645,8 @@ void InspectorFrontendHost::dispatchEventAsContextMenuEvent(Event& event)
 
 bool InspectorFrontendHost::isUnderTest()
 {
-    return m_client && m_client->isUnderTest();
+    RefPtr client = m_client;
+    return client && client->isUnderTest();
 }
 
 void InspectorFrontendHost::unbufferedLog(const String& message)
@@ -671,8 +683,8 @@ void InspectorFrontendHost::setAllowsInspectingInspector(bool allow)
         return;
 
     m_frontendPage->settings().setDeveloperExtrasEnabled(allow);
-    if (m_client)
-        m_client->setInspectorPageDeveloperExtrasEnabled(m_frontendPage->settings().developerExtrasEnabled());
+    if (RefPtr client = m_client)
+        client->setInspectorPageDeveloperExtrasEnabled(m_frontendPage->settings().developerExtrasEnabled());
 }
 
 bool InspectorFrontendHost::engineeringSettingsAllowed()
@@ -697,7 +709,8 @@ bool InspectorFrontendHost::supportsShowCertificate() const
 
 bool InspectorFrontendHost::showCertificate(const String& serializedCertificate)
 {
-    if (!m_client)
+    RefPtr client = m_client;
+    if (!client)
         return false;
 
     auto data = base64Decode(serializedCertificate);
@@ -713,14 +726,15 @@ bool InspectorFrontendHost::showCertificate(const String& serializedCertificate)
     if (certificateInfo->isEmpty())
         return false;
 
-    m_client->showCertificate(*certificateInfo);
+    client->showCertificate(*certificateInfo);
     return true;
 }
 
 bool InspectorFrontendHost::supportsDiagnosticLogging()
 {
 #if ENABLE(INSPECTOR_TELEMETRY)
-    return m_client && m_client->supportsDiagnosticLogging();
+    RefPtr client = m_client;
+    return client && client->supportsDiagnosticLogging();
 #else
     return false;
 #endif
@@ -729,7 +743,8 @@ bool InspectorFrontendHost::supportsDiagnosticLogging()
 #if ENABLE(INSPECTOR_TELEMETRY)
 bool InspectorFrontendHost::diagnosticLoggingAvailable()
 {
-    return m_client && m_client->diagnosticLoggingAvailable();
+    RefPtr client = m_client;
+    return client && client->diagnosticLoggingAvailable();
 }
 
 static std::optional<DiagnosticLoggingClient::ValuePayload> valuePayloadFromJSONValue(Ref<JSON::Value>&& value)
@@ -777,14 +792,16 @@ void InspectorFrontendHost::logDiagnosticEvent(const String& eventName, const St
             dictionary.set(key, WTF::move(valuePayload.value()));
     }
 
-    m_client->logDiagnosticEvent(makeString("WebInspector."_s, eventName), dictionary);
+    if (RefPtr client = m_client)
+        client->logDiagnosticEvent(makeString("WebInspector."_s, eventName), dictionary);
 }
 #endif // ENABLE(INSPECTOR_TELEMETRY)
 
 bool InspectorFrontendHost::supportsWebExtensions()
 {
 #if ENABLE(INSPECTOR_EXTENSIONS)
-    return m_client && m_client->supportsWebExtensions();
+    RefPtr client = m_client;
+    return client && client->supportsWebExtensions();
 #else
     return false;
 #endif
@@ -793,38 +810,42 @@ bool InspectorFrontendHost::supportsWebExtensions()
 #if ENABLE(INSPECTOR_EXTENSIONS)
 void InspectorFrontendHost::didShowExtensionTab(const String& extensionID, const String& extensionTabID, HTMLIFrameElement& extensionFrameElement)
 {
-    if (!m_client)
+    RefPtr client = m_client;
+    if (!client)
         return;
 
     RefPtr frame = extensionFrameElement.contentFrame();
     if (!frame)
         return;
 
-    m_client->didShowExtensionTab(extensionID, extensionTabID, frame->frameID());
+    client->didShowExtensionTab(extensionID, extensionTabID, frame->frameID());
 }
 
 void InspectorFrontendHost::didHideExtensionTab(const String& extensionID, const String& extensionTabID)
 {
-    if (!m_client)
+    RefPtr client = m_client;
+    if (!client)
         return;
     
-    m_client->didHideExtensionTab(extensionID, extensionTabID);
+    client->didHideExtensionTab(extensionID, extensionTabID);
 }
 
 void InspectorFrontendHost::didNavigateExtensionTab(const String& extensionID, const String& extensionTabID, const String& newURLString)
 {
-    if (!m_client)
+    RefPtr client = m_client;
+    if (!client)
         return;
     
-    m_client->didNavigateExtensionTab(extensionID, extensionTabID, URL { newURLString });
+    client->didNavigateExtensionTab(extensionID, extensionTabID, URL { newURLString });
 }
 
 void InspectorFrontendHost::inspectedPageDidNavigate(const String& newURLString)
 {
-    if (!m_client)
+    RefPtr client = m_client;
+    if (!client)
         return;
     
-    m_client->inspectedPageDidNavigate(URL { newURLString });
+    client->inspectedPageDidNavigate(URL { newURLString });
 }
 
 ExceptionOr<JSC::JSValue> InspectorFrontendHost::evaluateScriptInExtensionTab(HTMLIFrameElement& extensionFrameElement, const String& scriptSource)

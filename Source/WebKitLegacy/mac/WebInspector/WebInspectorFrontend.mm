@@ -36,63 +36,74 @@
     if (!(self = [super init]))
         return nil;
 
-    m_frontendClient = frontendClient;
+    m_frontendClient = frontendClient.get();
     return self;
 }
 
 - (void)attach
 {
-    m_frontendClient->attachWindow(WebCore::InspectorFrontendClient::DockSide::Bottom);
+    if (RefPtr frontendClient = m_frontendClient)
+        frontendClient->attachWindow(WebCore::InspectorFrontendClient::DockSide::Bottom);
 }
 
 - (void)detach
 {
-    m_frontendClient->detachWindow();
+    if (RefPtr frontendClient = m_frontendClient)
+        frontendClient->detachWindow();
 }
 
 - (void)close
 {
-    m_frontendClient->closeWindow();
+    if (RefPtr frontendClient = m_frontendClient)
+        frontendClient->closeWindow();
 }
 
 - (BOOL)isDebuggingEnabled
 {
-    return m_frontendClient->isDebuggingEnabled();
+    RefPtr frontendClient = m_frontendClient;
+    return frontendClient && frontendClient->isDebuggingEnabled();
 }
 
 - (void)setDebuggingEnabled:(BOOL)enabled
 {
-    m_frontendClient->setDebuggingEnabled(enabled);
+    if (RefPtr frontendClient = m_frontendClient)
+        frontendClient->setDebuggingEnabled(enabled);
 }
 
 - (BOOL)isProfilingJavaScript
 {
-    return m_frontendClient->isProfilingJavaScript();
+    RefPtr frontendClient = m_frontendClient;
+    return frontendClient && frontendClient->isProfilingJavaScript();
 }
 
 - (void)startProfilingJavaScript
 {
-    m_frontendClient->startProfilingJavaScript();
+    if (RefPtr frontendClient = m_frontendClient)
+        frontendClient->startProfilingJavaScript();
 }
 
 - (void)stopProfilingJavaScript
 {
-    m_frontendClient->stopProfilingJavaScript();
+    if (RefPtr frontendClient = m_frontendClient)
+        frontendClient->stopProfilingJavaScript();
 }
 
 - (BOOL)isTimelineProfilingEnabled
 {
-    return m_frontendClient->isTimelineProfilingEnabled();
+    RefPtr frontendClient = m_frontendClient;
+    return frontendClient && frontendClient->isTimelineProfilingEnabled();
 }
 
 - (void)setTimelineProfilingEnabled:(BOOL)enabled
 {
-    m_frontendClient->setTimelineProfilingEnabled(enabled);
+    if (RefPtr frontendClient = m_frontendClient)
+        frontendClient->setTimelineProfilingEnabled(enabled);
 }
 
 - (void)showConsole
 {
-    m_frontendClient->showConsole();
+    if (RefPtr frontendClient = m_frontendClient)
+        frontendClient->showConsole();
 }
 
 @end

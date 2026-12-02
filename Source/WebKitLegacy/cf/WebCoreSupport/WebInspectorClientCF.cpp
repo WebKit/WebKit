@@ -66,7 +66,7 @@ static void deleteSetting(const String& key)
 void WebInspectorClient::sendMessageToFrontend(const String& message)
 {
     ASSERT(m_frontendClient);
-    protect(m_frontendClient->frontendAPIDispatcher())->dispatchMessageAsync(message);
+    protect(protect(m_frontendClient)->frontendAPIDispatcher())->dispatchMessageAsync(message);
 }
 
 bool WebInspectorClient::inspectorAttachDisabled()

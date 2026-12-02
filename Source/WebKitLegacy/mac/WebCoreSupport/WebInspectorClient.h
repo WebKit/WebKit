@@ -34,6 +34,7 @@
 #import <WebCore/InspectorFrontendClientLocal.h>
 #import <wtf/Forward.h>
 #import <wtf/HashMap.h>
+#import <wtf/RefCounted.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/WeakObjCPtr.h>
@@ -106,13 +107,20 @@ private:
     WeakObjCPtr<WebView> m_inspectedWebView;
     const RetainPtr<WebNodeHighlighter> m_highlighter;
     WeakPtr<WebCore::Page> m_frontendPage;
-    std::unique_ptr<WebInspectorFrontendClient> m_frontendClient;
+    RefPtr<WebInspectorFrontendClient> m_frontendClient;
 };
 
 
-class WebInspectorFrontendClient : public WebCore::InspectorFrontendClientLocal {
+class WebInspectorFrontendClient final : public WebCore::InspectorFrontendClientLocal, public RefCounted<WebInspectorFrontendClient> {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(WebInspectorFrontendClient);
 public:
-    WebInspectorFrontendClient(WebView*, LegacyWebPageInspectorController&, WebInspectorWindowController*, WebCore::PageInspectorController*, WebCore::Page*, std::unique_ptr<Settings>);
+    static Ref<WebInspectorFrontendClient> create(WebView* inspectedWebView, LegacyWebPageInspectorController& webPageInspectorController, WebInspectorWindowController* frontendWindowController, WebCore::PageInspectorController* inspectedPageController, WebCore::Page* frontendPage, std::unique_ptr<Settings> settings)
+    {
+        return adoptRef(*new WebInspectorFrontendClient(inspectedWebView, webPageInspectorController, frontendWindowController, inspectedPageController, frontendPage, WTF::move(settings)));
+    }
+
+    void ref() const final { RefCounted::ref(); }
+    void deref() const final { RefCounted::deref(); }
 
     void attachAvailabilityChanged(bool);
     bool canAttach();
@@ -158,6 +166,8 @@ public:
     void sendMessageToBackend(const String& message) final;
 
 private:
+    WebInspectorFrontendClient(WebView*, LegacyWebPageInspectorController&, WebInspectorWindowController*, WebCore::PageInspectorController*, WebCore::Page*, std::unique_ptr<Settings>);
+
     void updateWindowTitle() const;
 
     bool canSave(WebCore::InspectorFrontendClient::SaveMode) override;

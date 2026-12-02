@@ -183,7 +183,7 @@ void PageDebugger::setJavaScriptPaused(const PageGroup& pageGroup, bool paused)
             setJavaScriptPaused(*localFrame, paused);
         }
 
-        if (auto* frontendClient = page->inspectorController().inspectorFrontendClient()) {
+        if (RefPtr frontendClient = page->inspectorController().inspectorFrontendClient()) {
             if (paused)
                 frontendClient->pagePaused();
             else

@@ -191,7 +191,7 @@ private:
 
     std::unique_ptr<InspectorBackendClient> m_inspectorBackendClient;
     Ref<Inspector::IdentifierRegistry> m_identifierRegistry;
-    InspectorFrontendClient* m_inspectorFrontendClient { nullptr };
+    WeakPtr<InspectorFrontendClient> m_inspectorFrontendClient;
 
     // Lazy, but also on-demand agents.
     CheckedPtr<Inspector::InspectorAgent> m_inspectorAgent;

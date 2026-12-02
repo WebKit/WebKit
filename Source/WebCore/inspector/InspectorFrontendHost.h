@@ -188,7 +188,7 @@ private:
 #endif
     WEBCORE_EXPORT InspectorFrontendHost(InspectorFrontendClient*, Page* frontendPage);
 
-    InspectorFrontendClient* m_client;
+    WeakPtr<InspectorFrontendClient> m_client;
     WeakPtr<Page> m_frontendPage;
 #if ENABLE(CONTEXT_MENUS)
     WeakPtr<FrontendMenuProvider> m_menuProvider;

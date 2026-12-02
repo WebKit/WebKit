@@ -52,7 +52,6 @@ class FrameDOMAgent;
 class GraphicsContext;
 class InspectorBackendClient;
 class InspectorController;
-class InspectorFrontendClient;
 class InspectorInstrumentation;
 class InstrumentingAgents;
 class LocalFrame;
@@ -145,7 +144,6 @@ private:
     bool m_didCreateConsoleAgent { false };
     bool m_didCreateLazyAgents { false };
     bool m_executionStopwatchIsShared { false };
-    WeakPtr<InspectorFrontendClient> m_inspectorFrontendClient;
 
     // Non-owning; the agent is owned by m_agents. Kept so the overlay can reach the flex line-start cache.
     CheckedPtr<FrameDOMAgent> m_domAgent;

@@ -298,7 +298,8 @@ bool PageInspectorController::hasRemoteFrontend() const
 
 unsigned PageInspectorController::inspectionLevel() const
 {
-    return m_inspectorFrontendClient ? m_inspectorFrontendClient->inspectionLevel() : 0;
+    RefPtr inspectorFrontendClient = m_inspectorFrontendClient;
+    return inspectorFrontendClient ? inspectorFrontendClient->inspectionLevel() : 0;
 }
 
 void PageInspectorController::didClearWindowObjectInWorld(LocalFrame& frame, DOMWrapperWorld& world)
@@ -311,8 +312,10 @@ void PageInspectorController::didClearWindowObjectInWorld(LocalFrame& frame, DOM
 
     // If the page is supposed to serve as InspectorFrontend notify inspector frontend
     // client that it's cleared so that the client can expose inspector bindings.
-    if (m_inspectorFrontendClient && frame.isMainFrame())
-        m_inspectorFrontendClient->windowObjectCleared();
+    if (!frame.isMainFrame())
+        return;
+    if (RefPtr inspectorFrontendClient = m_inspectorFrontendClient)
+        inspectorFrontendClient->windowObjectCleared();
 }
 
 void PageInspectorController::connectFrontend(Inspector::FrontendChannel& frontendChannel, bool isAutomaticInspection, bool immediatelyPause)
@@ -369,8 +372,8 @@ void PageInspectorController::disconnectFrontend(FrontendChannel& frontendChanne
 void PageInspectorController::disconnectAllFrontends()
 {
     // If the local frontend page was destroyed, close the window.
-    if (m_inspectorFrontendClient)
-        m_inspectorFrontendClient->closeWindow();
+    if (RefPtr inspectorFrontendClient = m_inspectorFrontendClient)
+        inspectorFrontendClient->closeWindow();
 
     // The frontend should call setInspectorFrontendClient(nullptr) under closeWindow().
     ASSERT(!m_inspectorFrontendClient);

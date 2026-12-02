@@ -95,6 +95,7 @@ private:
     WebInspectorUIExtensionController(WebCore::InspectorFrontendClient&, WebCore::PageIdentifier);
 
     JSC::JSObject* unwrapEvaluationResultAsObject(WebCore::InspectorFrontendAPIDispatcher::EvaluationResult) const;
+    JSC::JSGlobalObject* frontendGlobalObject() const;
     std::optional<Inspector::ExtensionError> parseExtensionErrorFromEvaluationResult(WebCore::InspectorFrontendAPIDispatcher::EvaluationResult) const;
 
     WeakPtr<WebCore::InspectorFrontendClient> m_frontendClient;

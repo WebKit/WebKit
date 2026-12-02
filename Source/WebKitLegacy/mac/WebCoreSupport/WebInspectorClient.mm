@@ -73,7 +73,7 @@ static const CGFloat initialWindowHeight = 650;
 @private
     RetainPtr<WebView> _inspectedWebView;
     RetainPtr<WebView> _frontendWebView;
-    NakedPtr<WebInspectorFrontendClient> _frontendClient;
+    WeakPtr<WebInspectorFrontendClient> _frontendClient;
     WebInspectorClient* _inspectorClient;
     BOOL _attachedToInspectedWebView;
     BOOL _shouldAttach;
@@ -115,15 +115,17 @@ FrontendChannel* WebInspectorClient::openLocalFrontend(WebCore::PageInspectorCon
     RetainPtr<WebInspectorWindowController> windowController = adoptNS([[WebInspectorWindowController alloc] initWithInspectedWebView:m_inspectedWebView.get().get() isUnderTest:inspectedPageController->isUnderTest()]);
     [windowController.get() setInspectorClient:this];
 
-    m_frontendPage = core([windowController.get() frontendWebView]);
+    RefPtr frontendPage = core([windowController.get() frontendWebView]);
+    m_frontendPage = frontendPage;
 
     RefPtr webPageInspectorController = [m_inspectedWebView.get() inspectorController];
-    m_frontendClient = makeUnique<WebInspectorFrontendClient>(m_inspectedWebView.get().get(), *webPageInspectorController, windowController.get(), inspectedPageController, m_frontendPage.get(), createFrontendSettings());
+    Ref frontendClient = WebInspectorFrontendClient::create(m_inspectedWebView.get().get(), *webPageInspectorController, windowController.get(), inspectedPageController, frontendPage, createFrontendSettings());
+    m_frontendClient = frontendClient.copyRef();
 
-    RetainPtr<WebInspectorFrontend> webInspectorFrontend = adoptNS([[WebInspectorFrontend alloc] initWithFrontendClient:m_frontendClient.get()]);
+    RetainPtr<WebInspectorFrontend> webInspectorFrontend = adoptNS([[WebInspectorFrontend alloc] initWithFrontendClient:frontendClient.ptr()]);
     [[m_inspectedWebView.get() inspector] setFrontend:webInspectorFrontend.get()];
 
-    m_frontendPage->inspectorController().setInspectorFrontendClient(m_frontendClient.get());
+    frontendPage->inspectorController().setInspectorFrontendClient(frontendClient.ptr());
 
     webPageInspectorController->connectFrontend(*this);
     return nullptr;
@@ -132,24 +134,24 @@ FrontendChannel* WebInspectorClient::openLocalFrontend(WebCore::PageInspectorCon
 void WebInspectorClient::bringFrontendToFront()
 {
     ASSERT(m_frontendClient);
-    m_frontendClient->bringToFront();
+    protect(m_frontendClient)->bringToFront();
 }
 
 void WebInspectorClient::didResizeMainFrame(WebCore::LocalFrame*)
 {
-    if (m_frontendClient)
-        m_frontendClient->attachAvailabilityChanged(canAttach());
+    if (RefPtr frontendClient = m_frontendClient)
+        frontendClient->attachAvailabilityChanged(canAttach());
 }
 
 void WebInspectorClient::windowFullScreenDidChange()
 {
-    if (m_frontendClient)
-        m_frontendClient->attachAvailabilityChanged(canAttach());
+    if (RefPtr frontendClient = m_frontendClient)
+        frontendClient->attachAvailabilityChanged(canAttach());
 }
 
 bool WebInspectorClient::canAttach()
 {
-    return m_frontendClient->canAttach() && !inspectorAttachDisabled();
+    return protect(m_frontendClient)->canAttach() && !inspectorAttachDisabled();
 }
 
 void WebInspectorClient::highlight()
@@ -581,8 +583,8 @@ void WebInspectorFrontendClient::sendMessageToBackend(const String& message)
 
 - (NSRect)window:(NSWindow *)window willPositionSheet:(NSWindow *)sheet usingRect:(NSRect)rect
 {
-    if (_frontendClient)
-        return NSMakeRect(0, _frontendClient->sheetRect().height(), _frontendClient->sheetRect().width(), 0);
+    if (RefPtr frontendClient = _frontendClient)
+        return NSMakeRect(0, frontendClient->sheetRect().height(), frontendClient->sheetRect().width(), 0);
 
     // AppKit doesn't know about our HTML toolbar, and places the sheet just a little bit too high.
     rect.origin.y -= 1;
@@ -637,7 +639,8 @@ void WebInspectorFrontendClient::sendMessageToBackend(const String& message)
 
 - (IBAction)attachWindow:(id)sender
 {
-    _frontendClient->attachWindow(WebCore::InspectorFrontendClient::DockSide::Bottom);
+    if (RefPtr frontendClient = _frontendClient)
+        frontendClient->attachWindow(WebCore::InspectorFrontendClient::DockSide::Bottom);
 }
 
 - (IBAction)showWindow:(id)sender
@@ -650,7 +653,8 @@ void WebInspectorFrontendClient::sendMessageToBackend(const String& message)
 
     _visible = YES;
 
-    _shouldAttach = _inspectorClient->inspectorStartsAttached() && _frontendClient->canAttach();
+    RefPtr frontendClient = _frontendClient;
+    _shouldAttach = _inspectorClient->inspectorStartsAttached() && frontendClient && frontendClient->canAttach();
 
     if (_shouldAttach) {
         WebFrameView *frameView = [[_inspectedWebView.get() mainFrame] frameView];
@@ -684,7 +688,8 @@ void WebInspectorFrontendClient::sendMessageToBackend(const String& message)
         return;
 
     _inspectorClient->setInspectorStartsAttached(true);
-    _frontendClient->setAttachedWindow(WebCore::InspectorFrontendClient::DockSide::Bottom);
+    if (RefPtr frontendClient = _frontendClient)
+        frontendClient->setAttachedWindow(WebCore::InspectorFrontendClient::DockSide::Bottom);
 
     [self close];
     [self showWindow:nil];
@@ -696,7 +701,8 @@ void WebInspectorFrontendClient::sendMessageToBackend(const String& message)
         return;
 
     _inspectorClient->setInspectorStartsAttached(false);
-    _frontendClient->setAttachedWindow(WebCore::InspectorFrontendClient::DockSide::Undocked);
+    if (RefPtr frontendClient = _frontendClient)
+        frontendClient->setAttachedWindow(WebCore::InspectorFrontendClient::DockSide::Undocked);
 
     [self close];
     [self showWindow:nil];
@@ -709,7 +715,7 @@ void WebInspectorFrontendClient::sendMessageToBackend(const String& message)
 
 - (void)setFrontendClient:(NakedPtr<WebInspectorFrontendClient>)frontendClient
 {
-    _frontendClient = frontendClient;
+    _frontendClient = frontendClient.get();
 }
 
 - (void)setInspectorClient:(NakedPtr<WebInspectorClient>)inspectorClient
@@ -749,8 +755,10 @@ void WebInspectorFrontendClient::sendMessageToBackend(const String& message)
 {
     RetainPtr<WebInspectorWindowController> protect(self);
 
-    if (WebCore::Page* frontendPage = _frontendClient->frontendPage())
-        frontendPage->inspectorController().setInspectorFrontendClient(nullptr);
+    if (RefPtr frontendClient = _frontendClient) {
+        if (RefPtr frontendPage = frontendClient->frontendPage())
+            frontendPage->inspectorController().setInspectorFrontendClient(nullptr);
+    }
     RefPtr { [_inspectedWebView.get() inspectorController] }->disconnectFrontend(*_inspectorClient);
 
     [[_inspectedWebView.get() inspector] releaseFrontend];
