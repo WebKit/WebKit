@@ -562,6 +562,7 @@ void NetworkConnectionToWebProcess::createSocketChannel(const ResourceRequest& r
     auto clientOrigin = WTF::move(untrustedClientOrigin).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
 
     MESSAGE_CHECK(request.url().isValid());
+    MESSAGE_CHECK(request.url().protocolIs("ws"_s) || request.url().protocolIs("wss"_s));
     MESSAGE_CHECK(NetworkProcess::singleton().allowsFirstPartyForCookies(m_webProcessIdentifier, request.firstPartyForCookies()));
     if (!NetworkProcess::singleton().allowsWebPageProxyIdentifier(m_webProcessIdentifier, webPageProxyID)) {
         RELEASE_LOG_ERROR(IPC, "createSocketChannel: dropping request from process %" PRIu64 " for pageID not in allow-list", m_webProcessIdentifier.toUInt64());
