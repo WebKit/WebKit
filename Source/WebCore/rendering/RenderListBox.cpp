@@ -984,30 +984,6 @@ void RenderListBox::setLogicalScrollTop(int newLogicalScrollTop)
     scrollToPosition(index);
 }
 
-bool RenderListBox::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
-{
-    if (!Paint::BlockHitTester::hitTest(*this, request, result, locationInContainer, accumulatedOffset, hitTestAction))
-        return false;
-    Ref element = selectElement();
-    const auto& listItems = element->listItems();
-    int size = numItems();
-    LayoutPoint adjustedLocation = accumulatedOffset + location();
-
-    for (int i = 0; i < size; ++i) {
-        if (!itemBoundingBoxRect(adjustedLocation, i).contains(locationInContainer.point()))
-            continue;
-        if (RefPtr node = listItems[i].get()) {
-            result.setInnerNode(node.get());
-            if (!result.innerNonSharedNode())
-                result.setInnerNonSharedNode(node.get());
-            result.setLocalPoint(locationInContainer.point() - toLayoutSize(adjustedLocation));
-            break;
-        }
-    }
-
-    return true;
-}
-
 LayoutRect RenderListBox::controlClipRect(const LayoutPoint& additionalOffset) const
 {
     // Clip against the padding box, to give <option>s and overlay scrollbar some extra space

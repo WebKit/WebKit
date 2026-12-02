@@ -28,10 +28,12 @@
 
 #include "BlockHitTester.h"
 #include "BlockPainter.h"
+#include "FormControlHitTester.h"
 #include "FrameSetPainter.h"
 #include "MathMLPainter.h"
 #include "PaintInfo.h"
 #include "RenderFrameSet.h"
+#include "RenderListBox.h"
 #include "RenderMathMLFraction.h"
 #include "RenderMathMLMenclose.h"
 #include "RenderMathMLOperator.h"
@@ -40,6 +42,8 @@
 #include "RenderTable.h"
 #include "RenderTableRow.h"
 #include "RenderTableSection.h"
+#include "RenderTextControlMultiLine.h"
+#include "RenderTextControlSingleLine.h"
 #include "ReplacedHitTester.h"
 #include "ReplacedPainter.h"
 #include "TableHitTester.h"
@@ -270,9 +274,12 @@ bool hitTest(RenderObject& renderer, const HitTestRequest& request, HitTestResul
         ASSERT_NOT_REACHED();
         return false;
     case RenderObject::Type::ListBox:
-    case RenderObject::Type::SearchField:
+        return FormControlHitTester::hitTestListBox(downcast<RenderListBox>(renderer), request, result, locationInContainer, accumulatedOffset, action);
     case RenderObject::Type::TextControlMultiLine:
+        return FormControlHitTester::hitTestTextControlMultiLine(downcast<RenderTextControlMultiLine>(renderer), request, result, locationInContainer, accumulatedOffset, action);
+    case RenderObject::Type::SearchField:
     case RenderObject::Type::TextControlSingleLine:
+        return FormControlHitTester::hitTestTextControlSingleLine(downcast<RenderTextControlSingleLine>(renderer), request, result, locationInContainer, accumulatedOffset, action);
     case RenderObject::Type::FrameSet:
     case RenderObject::Type::MultiColumnSpannerPlaceholder:
     case RenderObject::Type::Replica:

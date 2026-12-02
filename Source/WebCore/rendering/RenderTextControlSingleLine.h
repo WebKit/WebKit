@@ -28,9 +28,14 @@
 namespace WebCore {
 class RenderTextControlInnerBlock;
 
+namespace Paint {
+class FormControlHitTester;
+}
+
 class RenderTextControlSingleLine : public RenderTextControl {
     WTF_MAKE_TZONE_ALLOCATED(RenderTextControlSingleLine);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderTextControlSingleLine);
+    friend class Paint::FormControlHitTester;
 public:
     RenderTextControlSingleLine(Type, HTMLInputElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderTextControlSingleLine();
@@ -51,8 +56,6 @@ private:
     LayoutRect controlClipRect(const LayoutPoint&) const override;
 
     void layout() override;
-
-    bool nodeAtPoint(const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction) override;
 
     void autoscroll(const IntPoint&) override;
 
