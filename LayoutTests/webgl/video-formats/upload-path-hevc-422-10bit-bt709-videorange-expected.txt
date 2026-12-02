@@ -8,10 +8,10 @@ PASS hevc-422-10bit-bt709-videorange.mp4 <video> default path: hardware (convert
 PASS hevc-422-10bit-bt709-videorange.mp4 <video> software path: software (forced)
 PASS hevc-422-10bit-bt709-videorange.mp4 <video> hardware path: hardware (converted)
 PASS hevc-422-10bit-bt709-videorange.mp4 <video> hardware vs software: match
-PASS hevc-422-10bit-bt709-videorange.mp4 VideoFrame(video) (format null) default path: software (gate-videoframe-format)
-PASS hevc-422-10bit-bt709-videorange.mp4 VideoFrame(video) (format null) software path: software (forced)
-hevc-422-10bit-bt709-videorange.mp4 VideoFrame(video) (format null) hardware path: hardware not available (gate-videoframe-format)
-hevc-422-10bit-bt709-videorange.mp4 VideoFrame(video) (format null) hardware vs software: not compared, hardware not available (gate-videoframe-format)
+PASS hevc-422-10bit-bt709-videorange.mp4 VideoFrame(video) (format I422P10) default path: software (gate-videoframe-format)
+PASS hevc-422-10bit-bt709-videorange.mp4 VideoFrame(video) (format I422P10) software path: software (forced)
+hevc-422-10bit-bt709-videorange.mp4 VideoFrame(video) (format I422P10) hardware path: hardware not available (gate-videoframe-format)
+hevc-422-10bit-bt709-videorange.mp4 VideoFrame(video) (format I422P10) hardware vs software: not compared, hardware not available (gate-videoframe-format)
 
 PASS successfullyParsed is true
 

@@ -1,0 +1,116 @@
+<!-- webkit-test-runner [ WebCodecsHighBitDepthEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../../resources/js-test.js"></script>
+<script src="../../resources/video-formats/video-formats-manifest.js"></script>
+<script src="../../resources/video-formats/video-formats-test-utils.js"></script>
+</head>
+<body>
+<script>
+"use strict";
+
+description("Tests that a VideoFrame made from a video element reports its pixel format and that copyTo() reads its pixels, in that format and in RGBA, whether the decoder outputs a compressed pixel buffer or not.");
+window.jsTestIsAsync = true;
+
+const VF = VideoFormats;
+
+// The pixel format depends on the decoder: a hardware decoder outputs compressed pixel buffers, which
+// are reported as the format they compress.
+const names = [
+    "h264-420-bt709-videorange.mp4",
+    "h264-420-bt709-fullrange.mp4",
+    "hevc-420-10bit-bt709-videorange.mp4",
+    "hevc-420-10bit-bt709-fullrange.mp4",
+    "hevc-422-10bit-bt709-videorange.mp4",
+];
+
+function isYUVFormat(format)
+{
+    return format === "NV12" || format.startsWith("I4");
+}
+
+function formatBitDepth(format)
+{
+    if (format.includes("P12"))
+        return 12;
+    if (format.includes("P10"))
+        return 10;
+    return 8;
+}
+
+// The pattern spans black to white, so its luma plane does too; a black frame has a single value.
+function checkLumaRange(label, frame, buffer, layout, bitDepth)
+{
+    const width = frame.visibleRect.width;
+    const height = frame.visibleRect.height;
+    const bytesPerSample = bitDepth > 8 ? 2 : 1;
+    const view = new DataView(buffer.buffer);
+    let minimum = Infinity;
+    let maximum = -Infinity;
+    for (let y = 0; y < height; ++y) {
+        for (let x = 0; x < width; ++x) {
+            const offset = layout.offset + y * layout.stride + x * bytesPerSample;
+            const value = bytesPerSample === 2 ? view.getUint16(offset, true) : view.getUint8(offset);
+            minimum = Math.min(minimum, value);
+            maximum = Math.max(maximum, value);
+        }
+    }
+    const span = (maximum - minimum) / ((1 << bitDepth) - 1);
+    if (span > 0.6)
+        testPassed(`${label}: luma spans the pattern`);
+    else
+        testFailed(`${label}: luma ranges from ${minimum} to ${maximum}`);
+}
+
+async function runCase(name)
+{
+    const info = VF.videoInfo(name);
+    const video = await VF.loadVideo(name);
+    const frame = new VideoFrame(video, { timestamp: 0 });
+    try {
+        if (frame.format)
+            testPassed(`${name}: format is ${frame.format}`);
+        else
+            testFailed(`${name}: format is null`);
+
+        if (frame.format && isYUVFormat(frame.format)) {
+            const buffer = new Uint8Array(frame.allocationSize());
+            const layouts = await frame.copyTo(buffer);
+            checkLumaRange(`${name} copyTo()`, frame, buffer, layouts[0], formatBitDepth(frame.format));
+        }
+
+        const width = frame.visibleRect.width;
+        const height = frame.visibleRect.height;
+        const rgba = new Uint8Array(frame.allocationSize({ format: "RGBA" }));
+        const [layout] = await frame.copyTo(rgba, { format: "RGBA" });
+        const data = new Uint8Array(width * height * 4);
+        for (let y = 0; y < height; ++y)
+            data.set(rgba.subarray(layout.offset + y * layout.stride, layout.offset + y * layout.stride + width * 4), y * width * 4);
+        const readback = { width, height, data };
+        // copyTo() gives the frame's own R'G'B': the BT.709 transfer function is taken as sRGB's.
+        const failures = VF.comparePatches(readback, VF.expectedPatches(info), { tolerance: VF.defaultTolerance(info) });
+        if (failures.length)
+            testFailed(`${name} copyTo({ format: "RGBA" }): ${failures.join("; ")}`);
+        else
+            testPassed(`${name} copyTo({ format: "RGBA" }): colors match`);
+    } finally {
+        frame.close();
+        VF.releaseVideo(video);
+    }
+}
+
+(async () => {
+    for (const name of names) {
+        try {
+            await runCase(name);
+        } catch (e) {
+            testFailed(`${name}: ${e.name}: ${e.message}`);
+        }
+    }
+    finishJSTest();
+})();
+</script>
+</body>
+</html>

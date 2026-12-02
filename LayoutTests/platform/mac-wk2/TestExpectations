@@ -1233,9 +1233,6 @@ webkit.org/b/325612 [ x86_64 ] http/wpt/webcodecs/webgl-texImage2D-videoFrame-I4
 # Corner-shape box-shadow exceeds its fuzzy pixel count on Intel Mac Pro.
 webkit.org/b/332403 [ x86_64 ] compositing/corner-shape-box-shadow-composited.html [ ImageOnlyFailure ]
 
-# The expected results record the format null of the hardware decoder's compressed frames; the software decoder's are I420P10.
-webkit.org/b/332757 [ x86_64 ] webgl/video-formats/upload-path-vp9-p2-420-10bit-pq-videorange.html [ Failure ]
-
 # WebGPU render bundle replay with dynamic offsets and frag_depth produces wrong results on Intel GPUs.
 webkit.org/b/332407 [ x86_64 ] fast/webgpu/render-bundle-dynamic-offsets-persist-across-draws.html [ Failure ]
 webkit.org/b/332407 [ x86_64 ] fast/webgpu/render-bundle-fragment-depth-after-dynamic-offsets.html [ Failure ]
@@ -2712,10 +2709,3 @@ webkit.org/b/331276 [ Debug arm64 ] http/tests/security/contentSecurityPolicy/bl
 webkit.org/b/331277 [ Sequoia+ arm64 ] fast/forms/datetimelocal/datetimelocal-editable-components/datetimelocal-editable-components-focus-and-blur-events.html [ Pass Failure ]
 
 webkit.org/b/298476 [ GoldenGate Debug arm64 ] http/tests/canvas/color-fonts/ctm-sbix-2.html [ Pass Crash ]
-
-# webkit.org/b/332873 REGRESSION(327256@main): webgl/video-formats/upload-path-hevc--10bit- tests fail on Intel Macs
-[ x86_64 ] webgl/video-formats/upload-path-hevc-420-10bit-bt709-fullrange.html [ Failure ]
-[ x86_64 ] webgl/video-formats/upload-path-hevc-420-10bit-bt709-videorange.html [ Failure ]
-[ x86_64 ] webgl/video-formats/upload-path-hevc-420-10bit-hlg-videorange.html [ Failure ]
-[ x86_64 ] webgl/video-formats/upload-path-hevc-420-10bit-pq-videorange.html [ Failure ]
-[ x86_64 ] webgl/video-formats/upload-path-hevc-422-10bit-bt709-videorange.html [ Failure ]

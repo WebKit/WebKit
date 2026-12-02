@@ -208,6 +208,24 @@ bool isRegisteredPixelFormat(OSType pixelFormat)
     });
 }
 
+std::optional<OSType> uncompressedPixelFormat(OSType pixelFormat)
+{
+    switch (pixelFormat) {
+    case kCVPixelFormatType_Lossless_420YpCbCr8BiPlanarVideoRange:
+        return kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange;
+    case kCVPixelFormatType_Lossless_420YpCbCr8BiPlanarFullRange:
+        return kCVPixelFormatType_420YpCbCr8BiPlanarFullRange;
+    case kCVPixelFormatType_Lossless_420YpCbCr10PackedBiPlanarVideoRange:
+        return kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange;
+    case kCVPixelFormatType_Lossless_420YpCbCr10PackedBiPlanarFullRange:
+        return kCVPixelFormatType_420YpCbCr10BiPlanarFullRange;
+    case kCVPixelFormatType_Lossless_422YpCbCr10PackedBiPlanarVideoRange:
+        return kCVPixelFormatType_422YpCbCr10BiPlanarVideoRange;
+    default:
+        return { };
+    }
+}
+
 std::optional<SampleFormat> pixelBufferSampleFormat(SampleFormat format)
 {
     if (format.bitDepth == 8)

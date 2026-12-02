@@ -30,7 +30,6 @@
 #include "IPCSemaphore.h"
 #include "RemoteVideoFrameIdentifier.h"
 #include <WebCore/IntSize.h>
-#include <WebCore/PixelBufferConformerCV.h>
 #include <WebCore/PlatformVideoColorSpace.h>
 #include <WebCore/ProcessIdentity.h>
 #include <WebCore/SharedMemory.h>
@@ -50,6 +49,7 @@ class Connection;
 }
 
 namespace WebCore {
+class PixelBufferConverter;
 class SharedVideoFrameInfo;
 class VideoFrame;
 enum class VideoFrameRotation : uint16_t;
@@ -78,6 +78,8 @@ class SharedVideoFrameWriter {
     WTF_MAKE_TZONE_ALLOCATED(SharedVideoFrameWriter);
 public:
     SharedVideoFrameWriter();
+    ~SharedVideoFrameWriter();
+    SharedVideoFrameWriter& operator=(SharedVideoFrameWriter&&);
 
     // The IPC::Connection is the GPU process connection that the result is sent on, directly or through a stream
     // created on it. Writing a RemoteVideoFrameProxy of another connection fails.
@@ -105,7 +107,7 @@ private:
 
     UniqueRef<IPC::Semaphore> m_semaphore;
     RefPtr<WebCore::SharedMemory> m_storage;
-    std::unique_ptr<WebCore::PixelBufferConformerCV> m_compressedPixelBufferConformer;
+    std::unique_ptr<WebCore::PixelBufferConverter> m_compressedPixelBufferConverter;
     bool m_isSemaphoreInUse { false };
     // Written by disable() from another thread without holding any lock, so that a writer
     // blocked in wait() while holding m_encodersConnectionLock can be unblocked without deadlock.

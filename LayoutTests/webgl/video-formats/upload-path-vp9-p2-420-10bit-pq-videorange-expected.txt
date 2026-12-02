@@ -8,10 +8,10 @@ PASS vp9-p2-420-10bit-pq-videorange.webm <video> default path: hardware (convert
 PASS vp9-p2-420-10bit-pq-videorange.webm <video> software path: software (forced)
 PASS vp9-p2-420-10bit-pq-videorange.webm <video> hardware path: hardware (converted)
 PASS vp9-p2-420-10bit-pq-videorange.webm <video> hardware vs software: match
-PASS vp9-p2-420-10bit-pq-videorange.webm VideoFrame(video) (format null) default path: software (gate-videoframe-format)
-PASS vp9-p2-420-10bit-pq-videorange.webm VideoFrame(video) (format null) software path: software (forced)
-vp9-p2-420-10bit-pq-videorange.webm VideoFrame(video) (format null) hardware path: hardware not available (gate-videoframe-format)
-vp9-p2-420-10bit-pq-videorange.webm VideoFrame(video) (format null) hardware vs software: not compared, hardware not available (gate-videoframe-format)
+PASS vp9-p2-420-10bit-pq-videorange.webm VideoFrame(video) (format I420P10) default path: software (gate-videoframe-format)
+PASS vp9-p2-420-10bit-pq-videorange.webm VideoFrame(video) (format I420P10) software path: software (forced)
+vp9-p2-420-10bit-pq-videorange.webm VideoFrame(video) (format I420P10) hardware path: hardware not available (gate-videoframe-format)
+vp9-p2-420-10bit-pq-videorange.webm VideoFrame(video) (format I420P10) hardware vs software: not compared, hardware not available (gate-videoframe-format)
 
 PASS successfullyParsed is true
 

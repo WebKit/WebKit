@@ -8,10 +8,10 @@ PASS h264-420-bt709-fullrange.mp4 <video> default path: hardware (direct), pixel
 PASS h264-420-bt709-fullrange.mp4 <video> software path: software (forced)
 PASS h264-420-bt709-fullrange.mp4 <video> hardware path: hardware (direct)
 PASS h264-420-bt709-fullrange.mp4 <video> hardware vs software: match
-PASS h264-420-bt709-fullrange.mp4 VideoFrame(video) (format null) default path: software (gate-videoframe-format)
-PASS h264-420-bt709-fullrange.mp4 VideoFrame(video) (format null) software path: software (forced)
-h264-420-bt709-fullrange.mp4 VideoFrame(video) (format null) hardware path: hardware not available (gate-videoframe-format)
-h264-420-bt709-fullrange.mp4 VideoFrame(video) (format null) hardware vs software: not compared, hardware not available (gate-videoframe-format)
+PASS h264-420-bt709-fullrange.mp4 VideoFrame(video) (format NV12) default path: hardware (direct), pixel format 420f
+PASS h264-420-bt709-fullrange.mp4 VideoFrame(video) (format NV12) software path: software (forced)
+PASS h264-420-bt709-fullrange.mp4 VideoFrame(video) (format NV12) hardware path: hardware (direct)
+PASS h264-420-bt709-fullrange.mp4 VideoFrame(video) (format NV12) hardware vs software: match
 
 PASS successfullyParsed is true
 

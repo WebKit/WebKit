@@ -33,9 +33,12 @@
 #include "RemoteVideoFrameProxy.h"
 #include <WebCore/CVUtilities.h>
 #include <WebCore/IOSurface.h>
+#include <WebCore/PixelBufferConverterCV.h>
+#include <WebCore/PlanarImageConverterCV.h>
 #include <WebCore/SharedVideoFrameInfo.h>
 #include <WebCore/VideoFrameCV.h>
 #include <WebCore/VideoFrameLibWebRTC.h>
+#include <wtf/RuntimeApplicationChecks.h>
 #include <wtf/Scope.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -59,6 +62,9 @@ SharedVideoFrameWriter::SharedVideoFrameWriter()
     : m_semaphore(makeUniqueRef<IPC::Semaphore>())
 {
 }
+
+SharedVideoFrameWriter::~SharedVideoFrameWriter() = default;
+SharedVideoFrameWriter& SharedVideoFrameWriter::operator=(SharedVideoFrameWriter&&) = default;
 
 bool SharedVideoFrameWriter::wait(NOESCAPE const Function<void(IPC::Semaphore&)>& newSemaphoreCallback)
 {
@@ -150,10 +156,13 @@ std::optional<SharedVideoFrame::Buffer> SharedVideoFrameWriter::writeBuffer(CVPi
     auto scope = makeScopeExit([this] { signalInCaseOfError(); });
 
     RetainPtr pixelBufferToWrite = pixelBuffer;
-    if (CVPixelBufferGetPixelFormatType(pixelBuffer) == kCVPixelFormatType_Lossless_420YpCbCr8BiPlanarVideoRange) {
-        if (!m_compressedPixelBufferConformer)
-            m_compressedPixelBufferConformer = makeUnique<WebCore::PixelBufferConformerCV>(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange);
-        pixelBufferToWrite = m_compressedPixelBufferConformer->convert(pixelBuffer);
+    if (auto uncompressedFormat = PlanarImageConverter::uncompressedPixelFormat(CVPixelBufferGetPixelFormatType(pixelBuffer))) {
+        ASSERT(isInGPUProcess());
+        ASSERT(CVPixelBufferGetIOSurface(pixelBuffer));
+        // Decompressing into an IOSurface and then copying it into memory is faster than decompressing into memory.
+        if (!m_compressedPixelBufferConverter)
+            m_compressedPixelBufferConverter = makeUnique<PixelBufferConverter>(PixelBufferConverter::UseIOSurface::Yes);
+        pixelBufferToWrite = m_compressedPixelBufferConverter->convert(pixelBuffer, *uncompressedFormat);
         if (!pixelBufferToWrite) {
             RELEASE_LOG_ERROR(WebRTC, "SharedVideoFrameWriter::writeBuffer cannot convert pixel buffer");
             return { };

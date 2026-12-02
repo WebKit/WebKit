@@ -78,6 +78,9 @@ WEBCORE_EXPORT std::optional<OSType> pixelFormat(ChromaSubsampling, SampleFormat
 // One of the formats registered with CoreVideo above. VideoToolbox and AVFoundation don't support them.
 WEBCORE_EXPORT bool isRegisteredPixelFormat(OSType);
 
+// The bi-planar format a lossless-compressed Y'CbCr format compresses. Compressed pixel buffers can't be read outside the GPU process.
+WEBCORE_EXPORT std::optional<OSType> uncompressedPixelFormat(OSType);
+
 // The color sample format of the pixel buffer formats that hold samples of the given format without loss. 12-bit samples
 // use the 10-bit formats: stored MSB aligned, all 12 bits are kept.
 WEBCORE_EXPORT std::optional<SampleFormat> pixelBufferSampleFormat(SampleFormat);
