@@ -60,10 +60,10 @@ PositionedLayoutConstraints::PositionedLayoutConstraints(const RenderBox& render
     , m_style(style)
     , m_alignment(m_containingAxis == LogicalBoxAxis::Inline ? style.justifySelf().resolve() : style.alignSelf().resolve())
     , m_defaultAnchorBox(needsAnchor() ? Style::AnchorPositionEvaluator::defaultAnchorForBox(renderer) : nullptr)
-    , m_marginBefore { 0_css_px }
-    , m_marginAfter { 0_css_px }
-    , m_insetBefore { 0_css_px }
-    , m_insetAfter { 0_css_px }
+    , m_marginBefore { 0_lu }
+    , m_marginAfter { 0_lu }
+    , m_insetBefore { 0_lu }
+    , m_insetAfter { 0_lu }
 {
     ASSERT(m_container);
     ASSERT(renderer.parent());
@@ -174,17 +174,19 @@ void PositionedLayoutConstraints::captureInsets()
         m_useStaticPosition = m_style.top().isAuto() && m_style.bottom().isAuto() && !m_defaultAnchorBox;
     }
 
+    auto usedStyle = UsedStyle { m_renderer.get(), m_style };
+    auto containingSize = this->containingSize();
     if (LogicalBoxAxis::Inline == m_selfAxis) {
-        m_marginBefore = isHorizontal ? m_style.marginLeft() : m_style.marginTop();
-        m_marginAfter = isHorizontal ? m_style.marginRight() : m_style.marginBottom();
-        m_insetBefore = m_style.logicalLeft();
-        m_insetAfter = m_style.logicalRight();
+        m_marginBefore = isHorizontal ? usedStyle.marginLeft(m_containingInlineSize) : usedStyle.marginTop(m_containingInlineSize);
+        m_marginAfter = isHorizontal ? usedStyle.marginRight(m_containingInlineSize) : usedStyle.marginBottom(m_containingInlineSize);
+        m_insetBefore = usedStyle.insetLogicalLeft(containingSize);
+        m_insetAfter = usedStyle.insetLogicalRight(containingSize);
     } else {
         auto staticPositionIsFromFlippedParent = m_useStaticPosition && isOrthogonalToContainingBlockWithFlippedParent();
-        m_marginBefore = staticPositionIsFromFlippedParent ? m_style.marginAfter() : m_style.marginBefore();
-        m_marginAfter = staticPositionIsFromFlippedParent ? m_style.marginBefore() : m_style.marginAfter();
-        m_insetBefore = m_style.logicalTop();
-        m_insetAfter = m_style.logicalBottom();
+        m_marginBefore = staticPositionIsFromFlippedParent ? usedStyle.marginAfter(m_containingInlineSize) : usedStyle.marginBefore(m_containingInlineSize);
+        m_marginAfter = staticPositionIsFromFlippedParent ? usedStyle.marginBefore(m_containingInlineSize) : usedStyle.marginAfter(m_containingInlineSize);
+        m_insetBefore = usedStyle.insetBefore(containingSize);
+        m_insetAfter = usedStyle.insetAfter(containingSize);
     }
 
     if (m_defaultAnchorBox) {
@@ -452,9 +454,6 @@ void PositionedLayoutConstraints::resolveAutoInsetsFromAlignment(LayoutUnit stat
     auto distanceFromStartEdgeToRectangleStart = startIsLeftOrTop ? staticDistance : containingSize() - staticDistance;
     auto& startEdgeInset = startIsLeftOrTop ? m_insetBefore : m_insetAfter;
     auto& endEdgeInset = startIsLeftOrTop ? m_insetAfter : m_insetBefore;
-    auto fixedInset = [&](LayoutUnit inset) -> Style::InsetEdge {
-        return Style::InsetEdge::Fixed { inset / m_style.usedZoomForLength().value };
-    };
 
     // https://drafts.csswg.org/css-position-3/#resolving-inset-auto
     // "If both inset properties in a given axis are auto, then, depending on the box's self-alignment property in the relevant axis:"
@@ -463,21 +462,21 @@ void PositionedLayoutConstraints::resolveAutoInsetsFromAlignment(LayoutUnit stat
     switch (StyleSelfAlignmentData::resolvePositionalAlignment(resolveAlignmentValue(), LogicalBoxAxis::Inline, m_parentWritingMode, m_writingMode)) {
     case ItemPosition::Start:
         // "for self-start alignment or its equivalent: Set its start-edge inset property to the static position, and its end-edge inset property to zero."
-        startEdgeInset = fixedInset(distanceFromStartEdgeToRectangleStart);
+        startEdgeInset = distanceFromStartEdgeToRectangleStart;
         return;
     case ItemPosition::End:
         // "for self-end alignment or its equivalent: Set its end-edge inset property to the static position, and its start-edge inset property to zero."
-        endEdgeInset = fixedInset(containingSize() - distanceFromStartEdgeToRectangleStart - rectangleSize);
+        endEdgeInset = containingSize() - distanceFromStartEdgeToRectangleStart - rectangleSize;
         return;
     case ItemPosition::Center: {
         // "for center alignment: Let start distance be the distance from the center of its static-position rectangle to the start edge of its containing block, and end distance be the distance from the center of its static-position rectangle to the end edge of its containing block. If start distance is less than or equal to end distance, then set the start-edge inset property to zero, and set the end-edge inset property to (containing block size - 2 x |start distance|); otherwise, set the end-edge inset property to zero and the start-edge inset property to (containing block size - 2 x |end distance|)."
         auto startDistance = distanceFromStartEdgeToRectangleStart + rectangleSize / 2;
         auto endDistance = containingSize() - startDistance;
         if (startDistance <= endDistance) {
-            endEdgeInset = fixedInset(containingSize() - 2 * startDistance.abs());
+            endEdgeInset = containingSize() - 2 * startDistance.abs();
             return;
         }
-        startEdgeInset = fixedInset(containingSize() - 2 * endDistance.abs());
+        startEdgeInset = containingSize() - 2 * endDistance.abs();
         return;
     }
     default:
@@ -490,7 +489,7 @@ void PositionedLayoutConstraints::resolveAutoInsetsFromAlignment(LayoutUnit stat
 void PositionedLayoutConstraints::resolvePosition(RenderBox::LogicalExtentComputedValues& computedValues) const
 {
     // Static position should have resolved one of our insets by now.
-    ASSERT(!m_useStaticPosition || !(m_insetBefore.isAuto() && m_insetAfter.isAuto()));
+    ASSERT(!m_useStaticPosition || m_insetBefore || m_insetAfter);
 
     auto usedMarginBefore = marginBeforeValue();
     auto usedMarginAfter = marginAfterValue();
@@ -500,10 +499,10 @@ void PositionedLayoutConstraints::resolvePosition(RenderBox::LogicalExtentComput
     auto remainingSpace = insetModifiedContainingSize() - outerSize;
 
     bool honorAutoInsets = !m_defaultAnchorBox || m_alignment.isNormal();
-    bool hasAutoBeforeInset = m_insetBefore.isAuto() && honorAutoInsets;
-    bool hasAutoAfterInset = m_insetAfter.isAuto() && honorAutoInsets;
-    bool hasAutoBeforeMargin = m_marginBefore.isAuto() && !m_defaultAnchorBox;
-    bool hasAutoAfterMargin = m_marginAfter.isAuto() && !m_defaultAnchorBox;
+    bool hasAutoBeforeInset = !m_insetBefore && honorAutoInsets;
+    bool hasAutoAfterInset = !m_insetAfter && honorAutoInsets;
+    bool hasAutoBeforeMargin = !m_marginBefore && !m_defaultAnchorBox;
+    bool hasAutoAfterMargin = !m_marginAfter && !m_defaultAnchorBox;
 
     if ((hasAutoBeforeMargin || hasAutoAfterMargin) && !hasAutoBeforeInset && !hasAutoAfterInset) {
         // Distribute remainingSpace to auto margins.
@@ -693,7 +692,7 @@ bool PositionedLayoutConstraints::alignmentAppliesStretch(ItemPosition normalAli
 
 NODELETE bool PositionedLayoutConstraints::insetFitsContent() const
 {
-    return (m_insetBefore.isAuto() || m_insetAfter.isAuto())
+    return (!m_insetBefore || !m_insetAfter)
         && !m_defaultAnchorBox; // position-area and align-center zero out auto insets.
 }
 
@@ -725,8 +724,8 @@ void PositionedLayoutConstraints::computeStaticPosition()
         if (m_container.get() == m_renderer->parent()) {
             // Fake the static layout right here so it integrates with grid-area properly.
             m_useStaticPosition = false; // Avoid the static position code path.
-            m_insetBefore = 0_css_px;
-            m_insetAfter = 0_css_px;
+            m_insetBefore = 0_lu;
+            m_insetAfter = 0_lu;
 
             if (m_alignment.isNormal()) {
                 // This very likely was 'auto' before resolution, so re-resolve it against the static position containing block.
@@ -741,10 +740,10 @@ void PositionedLayoutConstraints::computeStaticPosition()
                 m_alignment.setOverflow(OverflowAlignment::Unsafe);
 
             // Unclear if this is spec-compliant, but it is the current interop behavior.
-            if (m_marginBefore.isAuto())
-                m_marginBefore = 0_css_px;
-            if (m_marginAfter.isAuto())
-                m_marginAfter = 0_css_px;
+            if (!m_marginBefore)
+                m_marginBefore = 0_lu;
+            if (!m_marginAfter)
+                m_marginAfter = 0_lu;
             return;
         }
         // Rewind grid-area adjustments and fall through to the existing static position code.
@@ -768,7 +767,7 @@ void PositionedLayoutConstraints::computeStaticPosition()
     if (shouldAlignStaticPositionInInlineAxis() && usesInitialContainingBlockAsStaticPositionRectangle(m_renderer)) {
         // A box in the top layer is laid out as if it were a sibling of the root element, so its containing block is the initial containing block,
         // or the viewport, which has the same size, when it's fixed positioned. Both insets are zero, so the box aligns within all of it.
-        m_insetBefore = 0_css_px;
+        m_insetBefore = 0_lu;
         return;
     }
     if (shouldAlignStaticPositionInInlineAxis() && !m_style.originalDisplay().isInlineType() && !m_parentWritingMode.isOrthogonal(m_writingMode)) {
@@ -776,13 +775,10 @@ void PositionedLayoutConstraints::computeStaticPosition()
         resolveAutoInsetsFromAlignment(staticDistance);
         return;
     }
-    // Since the static position is computed during in flow layout, the computed
-    // position should already have zoom computed in. We need to divide out the zoom
-    // so that we get the same position when evaluating the inset.
     if (shouldUseInsetBefore())
-        m_insetBefore = Style::InsetEdge::Fixed { staticDistance / m_style.usedZoomForLength().value };
+        m_insetBefore = staticDistance;
     else
-        m_insetAfter = Style::InsetEdge::Fixed { (containingSize() - staticDistance) / m_style.usedZoomForLength().value };
+        m_insetAfter = containingSize() - staticDistance;
 }
 
 static LayoutPoint positionInContainer(const RenderBoxModelObject& container, const RenderBox& child, LayoutPoint positionInChild)

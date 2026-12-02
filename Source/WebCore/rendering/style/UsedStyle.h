@@ -36,8 +36,7 @@ namespace WebCore {
 
 // A lightweight, non-owning view of a renderer's used values, as defined by CSS Cascade &
 // Inheritance: the computed value with any remaining layout-time calculations completed. It wraps
-// a renderer and either its style or the style of one of its non-box pseudo-elements, such as
-// ::first-line, available via computedStyle().
+// a renderer and a style the renderer has or would have, available via computedStyle().
 //
 // Getters mirror the Style::ComputedStyle getter names but return used values. Properties opt in
 // via the `used-style` codegen property in CSSProperties.json (see UsedStyleProperties). Used
@@ -46,6 +45,13 @@ class UsedStyle final : public UsedStyleProperties {
 public:
     explicit UsedStyle(const RenderObject& renderer LIFETIME_BOUND)
         : UsedStyleProperties(renderer, renderer.style())
+    {
+    }
+
+    // The style must be one the renderer has or would have: its own, one of its non-box pseudo-element
+    // styles, or a candidate style being evaluated for it, such as a position-try option.
+    UsedStyle(const RenderObject& renderer LIFETIME_BOUND, const Style::ComputedStyle& computedStyle LIFETIME_BOUND)
+        : UsedStyleProperties(renderer, computedStyle)
     {
     }
 
@@ -87,8 +93,6 @@ public:
     template<typename T = LayoutUnit> T columnRuleWidth() const { return evaluateZoomed<T>(Style::effectiveColumnRuleWidth(computedStyle())); }
 
 private:
-    friend class RenderObject;
-
     NODELETE float deviceScaleFactor() const { return m_renderer->document().deviceScaleFactor(); }
     template<typename T, typename Value> T evaluateZoomed(const Value& value) const
     {
@@ -104,11 +108,6 @@ private:
             return borderBoxSize;
         auto blockSize = computedStyle().writingMode().isHorizontal() ? borderBoxSize.height() : borderBoxSize.width();
         return { blockSize, blockSize };
-    }
-
-    UsedStyle(const RenderObject& renderer LIFETIME_BOUND, const Style::ComputedStyle& pseudoElementStyle LIFETIME_BOUND)
-        : UsedStyleProperties(renderer, pseudoElementStyle)
-    {
     }
 };
 
