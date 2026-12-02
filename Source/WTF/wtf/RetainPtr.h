@@ -403,6 +403,18 @@ inline CFHashCode safeCFHash(CFTypeRef a)
     return a ? CFHash(a) : 0;
 }
 
+inline void safeCFRetain(CFTypeRef object)
+{
+    if (object)
+        CFRetain(object);
+}
+
+inline void safeCFRelease(CFTypeRef object)
+{
+    if (object)
+        CFRelease(object);
+}
+
 template<typename T, typename U>
 NODELETE SUPPRESS_NODELETE ALWAYS_INLINE void lazyInitialize(const RetainPtr<T>& ptr, RetainPtr<U>&& obj)
 {
@@ -419,6 +431,8 @@ using WTF::protect;
 using WTF::retainPtr;
 using WTF::safeCFEqual;
 using WTF::safeCFHash;
+using WTF::safeCFRelease;
+using WTF::safeCFRetain;
 
 #ifdef __OBJC__
 using WTF::adoptNS;

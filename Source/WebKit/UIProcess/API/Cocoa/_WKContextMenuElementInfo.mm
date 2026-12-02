@@ -38,7 +38,7 @@
 
 - (id)copyWithZone:(NSZone *)zone
 {
-    return [self retain];
+    return retainPtr(self).leakRef();
 }
 
 WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKContextMenuElementInfo);

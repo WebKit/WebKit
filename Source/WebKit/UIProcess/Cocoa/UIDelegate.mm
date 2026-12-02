@@ -78,6 +78,7 @@
 #import <wtf/Borrow.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/URL.h>
+#import <wtf/cf/TypeCastsCF.h>
 #import <wtf/cocoa/VectorCocoa.h>
 
 #if PLATFORM(IOS_FAMILY)
@@ -105,12 +106,12 @@ UIDelegate::~UIDelegate() = default;
 
 void UIDelegate::ref() const
 {
-    SUPPRESS_UNRETAINED_ARG [m_webView retain];
+    safeCFRetain(bridgeCFCast(m_webView.get()));
 }
 
 void UIDelegate::deref() const
 {
-    SUPPRESS_UNRETAINED_ARG [m_webView release];
+    safeCFRelease(bridgeCFCast(m_webView.get()));
 }
 
 #if ENABLE(CONTEXT_MENUS)

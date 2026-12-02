@@ -152,7 +152,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKProcessPool);
     if ([coder decodeBoolForKey:@"isSharedProcessPool"]) {
         [self release];
 
-        return [[WKProcessPool _sharedProcessPool] retain];
+        SUPPRESS_RETAINPTR_CTOR_ADOPT return retainPtr([WKProcessPool _sharedProcessPool]).leakRef();
     }
 
     return self;

@@ -88,6 +88,7 @@
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/URL.h>
 #import <wtf/WeakHashMap.h>
+#import <wtf/cf/TypeCastsCF.h>
 #import <wtf/cocoa/VectorCocoa.h>
 #import <wtf/text/MakeString.h>
 
@@ -150,12 +151,12 @@ NavigationState::~NavigationState()
 
 void NavigationState::ref() const
 {
-    [m_webView.get() retain];
+    safeCFRetain(bridgeCFCast(m_webView.get()));
 }
 
 void NavigationState::deref() const
 {
-    [m_webView.get() release];
+    safeCFRelease(bridgeCFCast(m_webView.get()));
 }
 
 NavigationState* NavigationState::fromWebPage(WebPageProxy& webPageProxy)

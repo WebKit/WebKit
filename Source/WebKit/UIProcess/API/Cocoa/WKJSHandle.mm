@@ -88,7 +88,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKJSHandle);
 
 - (id)copyWithZone:(NSZone *)zone
 {
-    return [self retain];
+    return retainPtr(self).leakRef();
 }
 
 - (API::Object&)_apiObject
