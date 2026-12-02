@@ -34,21 +34,22 @@ import os
 import re
 
 
-# Types that name a web origin, site, or domain. A privileged process must not
-# trust one of these when it came from web content.
-UNTRUSTED_TYPES = {
-    "WebCore::ClientOrigin",
-    "WebCore::RegistrableDomain",
-    "WebCore::SecurityOrigin",
-    "WebCore::SecurityOriginData",
-    "WebCore::Site",
-}
-
 # Processes that hold privilege a web content process does not, and so must not take
 # a web-content-supplied origin on trust.
 PRIVILEGED_PROCESSES = {
     "UI",
     "Networking",
+}
+
+# Types a privileged process must not trust from web content, and the processes that enforce each.
+UNTRUSTED_TYPES = {
+    "WebCore::ClientOrigin": PRIVILEGED_PROCESSES,
+    "WebCore::RegistrableDomain": PRIVILEGED_PROCESSES,
+    "WebCore::SecurityOrigin": PRIVILEGED_PROCESSES,
+    "WebCore::SecurityOriginData": PRIVILEGED_PROCESSES,
+    "WebCore::Site": PRIVILEGED_PROCESSES,
+    "URL": {"UI"},
+    "WTF::URL": {"UI"},
 }
 
 
@@ -134,8 +135,18 @@ def unwrap_if_untrusted(type_str):
     return unwrap_untrusted(type_str) or type_str
 
 
-def conveys_untrusted_value(type_str, visited=None):
-    """Return the untrusted type conveyed by type_str, or None.
+def untrusted_types_for_processes(process_names):
+    """The types a receiver dispatched to these processes must take as IPC::Untrusted<T>."""
+    process_names = set(process_names)
+    types = set()
+    for type_name, processes in UNTRUSTED_TYPES.items():
+        if processes & process_names:
+            types.add(type_name)
+    return types
+
+
+def conveys_untrusted_value(type_str, untrusted_types, visited=None):
+    """Return the type from untrusted_types conveyed by type_str, or None.
 
     An IPC::Untrusted<T> wrapper is transparent here: what matters is whether the
     parameter names an origin or URL at all, not whether it is already wrapped.
@@ -150,14 +161,14 @@ def conveys_untrusted_value(type_str, visited=None):
     visited.add(type_str)
 
     clean_type = _strip_const_and_whitespace(type_str)
-    if clean_type in UNTRUSTED_TYPES:
+    if clean_type in untrusted_types:
         return clean_type
 
     container, parameters = _split_container(clean_type)
     if not container or not parameters:
         return None
     for parameter in parameters:
-        result = conveys_untrusted_value(parameter, visited.copy())
+        result = conveys_untrusted_value(parameter, untrusted_types, visited=visited.copy())
         if result is not None:
             return result
 
@@ -175,39 +186,69 @@ def is_privileged_receiver(receiver):
             and any(name in PRIVILEGED_PROCESSES for name in _process_names(receiver.receiver_dispatched_to)))
 
 
+def untrusted_types_for_receiver(receiver):
+    """The types a privileged receiver must take as IPC::Untrusted<T>."""
+    return untrusted_types_for_processes(_process_names(receiver.receiver_dispatched_to))
+
+
 if __name__ == '__main__':
     import unittest
+
+    # For the tests of type traversal, which do not depend on any one process.
+    ALL_TYPES = untrusted_types_for_processes(PRIVILEGED_PROCESSES)
 
     class TestUntrustedOrigins(unittest.TestCase):
 
         def test_direct_untrusted_types(self):
-            for type_string in UNTRUSTED_TYPES:
-                self.assertEqual(conveys_untrusted_value(type_string), type_string)
+            for type_string, processes in UNTRUSTED_TYPES.items():
+                self.assertEqual(conveys_untrusted_value(type_string, untrusted_types_for_processes(processes)), type_string)
 
         def test_non_untrusted_types(self):
             for type_string in ['String', 'int', 'bool', 'WTF::UUID', 'WebCore::PageIdentifier',
                                 'Vector<String>', 'std::optional<uint64_t>', 'HashMap<String, int>']:
-                self.assertIsNone(conveys_untrusted_value(type_string))
+                self.assertIsNone(conveys_untrusted_value(type_string, ALL_TYPES))
 
         def test_containers(self):
-            self.assertEqual(conveys_untrusted_value('std::optional<WebCore::Site>'), 'WebCore::Site')
-            self.assertEqual(conveys_untrusted_value('HashSet<WebCore::SecurityOriginData>'), 'WebCore::SecurityOriginData')
-            self.assertEqual(conveys_untrusted_value('Vector<std::pair<String, WebCore::RegistrableDomain>>'),
+            self.assertEqual(conveys_untrusted_value('std::optional<WebCore::Site>', ALL_TYPES), 'WebCore::Site')
+            self.assertEqual(conveys_untrusted_value('HashSet<WebCore::SecurityOriginData>', ALL_TYPES), 'WebCore::SecurityOriginData')
+            self.assertEqual(conveys_untrusted_value('Vector<std::pair<String, WebCore::RegistrableDomain>>', ALL_TYPES),
                              'WebCore::RegistrableDomain')
-            self.assertEqual(conveys_untrusted_value('HashMap<WebCore::ClientOrigin, uint64_t>'), 'WebCore::ClientOrigin')
-            self.assertEqual(conveys_untrusted_value('std::optional<const WebCore::Site>'), 'WebCore::Site')
+            self.assertEqual(conveys_untrusted_value('HashMap<WebCore::ClientOrigin, uint64_t>', ALL_TYPES), 'WebCore::ClientOrigin')
+            self.assertEqual(conveys_untrusted_value('std::optional<const WebCore::Site>', ALL_TYPES), 'WebCore::Site')
 
         def test_unknown_containers_are_traversed(self):
-            self.assertEqual(conveys_untrusted_value('SomeUnknownTemplate<WebCore::Site>'), 'WebCore::Site')
-            self.assertIsNone(conveys_untrusted_value('SomeUnknownTemplate<String>'))
+            self.assertEqual(conveys_untrusted_value('SomeUnknownTemplate<WebCore::Site>', ALL_TYPES), 'WebCore::Site')
+            self.assertIsNone(conveys_untrusted_value('SomeUnknownTemplate<String>', ALL_TYPES))
 
         def test_wrapper_is_transparent_to_detection(self):
-            self.assertEqual(conveys_untrusted_value('IPC::Untrusted<WebCore::Site>'), 'WebCore::Site')
-            self.assertEqual(conveys_untrusted_value('IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>'),
+            self.assertEqual(conveys_untrusted_value('IPC::Untrusted<WebCore::Site>', ALL_TYPES), 'WebCore::Site')
+            self.assertEqual(conveys_untrusted_value('IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>', ALL_TYPES),
                              'WebCore::SecurityOriginData')
+
+        def test_types_untrusted_in_some_processes(self):
+            ui_types = untrusted_types_for_processes(['UI'])
+            self.assertIsNone(conveys_untrusted_value('URL', untrusted_types_for_processes(['Networking'])))
+            self.assertEqual(conveys_untrusted_value('URL', ui_types), 'URL')
+            self.assertEqual(conveys_untrusted_value('std::optional<URL>', ui_types), 'URL')
+            self.assertEqual(conveys_untrusted_value('IPC::Untrusted<URL>', ui_types), 'URL')
+            self.assertEqual(conveys_untrusted_value('URL', untrusted_types_for_processes(['Networking', 'UI'])), 'URL')
+            self.assertEqual(conveys_untrusted_value('WebCore::Site', ui_types), 'WebCore::Site')
+            self.assertEqual(conveys_untrusted_value('WebCore::Site', untrusted_types_for_processes(['Networking'])), 'WebCore::Site')
+            for type_name, processes in UNTRUSTED_TYPES.items():
+                self.assertTrue(processes and processes <= PRIVILEGED_PROCESSES, type_name)
+
+        def test_new_privileged_process_gets_fully_swept_types(self):
+            PRIVILEGED_PROCESSES.add('NewProcess')
+            try:
+                new_process_types = untrusted_types_for_processes(['NewProcess'])
+                self.assertEqual(conveys_untrusted_value('WebCore::Site', new_process_types), 'WebCore::Site')
+                self.assertIsNone(conveys_untrusted_value('URL', new_process_types))
+            finally:
+                PRIVILEGED_PROCESSES.discard('NewProcess')
 
         def test_unwrap_untrusted(self):
             self.assertEqual(unwrap_untrusted('IPC::Untrusted<WebCore::Site>'), 'WebCore::Site')
+            self.assertEqual(unwrap_untrusted('IPC::Untrusted<URL>'), 'URL')
             self.assertEqual(unwrap_untrusted('IPC::Untrusted<HashSet<WebCore::SecurityOriginData>>'),
                              'HashSet<WebCore::SecurityOriginData>')
             self.assertIsNone(unwrap_untrusted('URL'))
@@ -222,7 +263,7 @@ if __name__ == '__main__':
 
         def test_bad_formatting(self):
             for type_string in ['', 'Vector<>', 'Vector', '<URL>', 'IPC::Untrusted<>']:
-                self.assertIsNone(conveys_untrusted_value(type_string))
+                self.assertIsNone(conveys_untrusted_value(type_string, ALL_TYPES))
                 self.assertIsNone(unwrap_untrusted(type_string))
 
         def test_split_template_parameters(self):

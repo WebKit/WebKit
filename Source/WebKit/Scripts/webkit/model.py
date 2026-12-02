@@ -26,7 +26,7 @@ import re
 from collections import Counter, defaultdict
 from .opaque_ipc_types import is_opaque_type, opaque_ipc_types
 from .swift_types import UnmappableSwiftType, strip_cpp_type_decorations, swift_type_and_coder
-from .untrusted_origins import conveys_untrusted_value, is_privileged_receiver, unwrap_if_untrusted, unwrap_untrusted
+from .untrusted_origins import conveys_untrusted_value, is_privileged_receiver, untrusted_types_for_receiver, unwrap_if_untrusted, unwrap_untrusted
 
 BUILTIN_ATTRIBUTE = "Builtin"
 MAINTHREADCALLBACK_ATTRIBUTE = "MainThreadCallback"
@@ -165,9 +165,10 @@ class MessageReceiver(object):
         """
         if not is_privileged_receiver(self):
             return
+        untrusted_types = untrusted_types_for_receiver(self)
         for message in self.messages:
             for parameter in message.parameters:
-                untrusted_type = conveys_untrusted_value(parameter.type)
+                untrusted_type = conveys_untrusted_value(parameter.type, untrusted_types)
                 if untrusted_type is None or unwrap_untrusted(parameter.type):
                     continue
                 raise Exception(
