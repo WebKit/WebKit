@@ -26,8 +26,8 @@
 #include "config.h"
 #include "TextCodecLatin1.h"
 
-#include "TextCodecASCIIFastPath.h"
 #include <array>
+#include <wtf/SIMDHelpers.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/ParsingUtilities.h>
 #include <wtf/text/WTFString.h>
@@ -98,9 +98,52 @@ void TextCodecLatin1::registerCodecs(TextCodecRegistrar registrar)
     });
 }
 
+// The bytes from 0x80 to 0x9F are the only ones that don't map to themselves. These hold the low and high
+// bytes of what they map to, for looking up 16 bytes at a time.
+static constexpr auto tableBytes(unsigned shift)
+{
+    std::array<uint8_t, 32> bytes { };
+    for (size_t i = 0; i < bytes.size(); ++i)
+        bytes[i] = latin1ConversionTable[0x80 + i] >> shift;
+    return bytes;
+}
+static constexpr auto tableLowBytes = tableBytes(0);
+static constexpr auto tableHighBytes = tableBytes(8);
+
+static constexpr auto tableStart = SIMD::splat<uint8_t>(0x80);
+static constexpr auto tableLength = SIMD::splat<uint8_t>(0x20);
+
+static size_t lengthBeforeNonLatin1Character(std::span<const uint8_t> bytes)
+{
+    auto highTable = simde_vld1q_u8_x2(tableHighBytes.data());
+    auto vectorMatch = [&](auto input) ALWAYS_INLINE_LAMBDA {
+        auto high = simde_vqtbl2q_u8(highTable, SIMD::sub(input, tableStart));
+        return SIMD::findFirstNonZeroIndex(simde_vtstq_u8(high, high));
+    };
+    auto scalarMatch = [&](uint8_t byte) ALWAYS_INLINE_LAMBDA {
+        return !isLatin1(latin1ConversionTable[byte]);
+    };
+    return SIMD::find(bytes, vectorMatch, scalarMatch) - bytes.data();
+}
+
+static void convertWithTable(std::span<const uint8_t> source, std::span<char16_t> destination)
+{
+    auto lowTable = simde_vld1q_u8_x2(tableLowBytes.data());
+    auto highTable = simde_vld1q_u8_x2(tableHighBytes.data());
+    for (; source.size() >= SIMD::stride<uint8_t>; skip(source, SIMD::stride<uint8_t>), skip(destination, SIMD::stride<uint8_t>)) {
+        auto input = SIMD::load(source.data());
+        auto index = SIMD::sub(input, tableStart);
+        auto low = simde_vbslq_u8(SIMD::lessThan(index, tableLength), simde_vqtbl2q_u8(lowTable, index), input);
+        auto high = simde_vqtbl2q_u8(highTable, index);
+        simde_vst1q_u16(std::bit_cast<uint16_t*>(destination.data()), simde_vorrq_u16(simde_vmovl_u8(simde_vget_low_u8(low)), simde_vshlq_n_u16(simde_vmovl_u8(simde_vget_low_u8(high)), 8)));
+        simde_vst1q_u16(std::bit_cast<uint16_t*>(destination.subspan(8).data()), simde_vorrq_u16(simde_vmovl_high_u8(low), simde_vshlq_n_u16(simde_vmovl_high_u8(high), 8)));
+    }
+    for (auto byte : source)
+        consume(destination) = latin1ConversionTable[byte];
+}
+
 String TextCodecLatin1::decode(std::span<const uint8_t> bytes, bool, bool, bool& sawException)
 {
-    std::span<Latin1Character> characters;
     if (bytes.empty())
         return emptyString();
     if (bytes.size() > std::numeric_limits<unsigned>::max()) [[unlikely]] {
@@ -108,96 +151,20 @@ String TextCodecLatin1::decode(std::span<const uint8_t> bytes, bool, bool, bool&
         sawException = true;
         return emptyString();
     }
-    String result = String::createUninitialized(bytes.size(), characters);
 
-    auto source = bytes;
-    const uint8_t* alignedEnd = WTF::alignToMachineWord(std::to_address(source.end()));
-    auto destination = characters;
-
-    while (!source.empty()) {
-        if (isASCII(source[0])) {
-            // Fast path for ASCII. Most Latin-1 text will be ASCII.
-            if (WTF::isAlignedToMachineWord(source.data())) {
-                while (source.data() < alignedEnd) {
-                    auto chunk = reinterpretCastSpanStartTo<WTF::MachineWord>(source);
-
-                    if (!WTF::containsOnlyASCII<Latin1Character>(chunk))
-                        goto useLookupTable;
-
-                    copyASCIIMachineWord(destination, source);
-                    skip(source, sizeof(WTF::MachineWord));
-                    skip(destination, sizeof(WTF::MachineWord));
-                }
-
-                if (source.empty())
-                    break;
-
-                // *source may not be ASCII anymore if source moves inside the loop of the fast code path
-                if (!isASCII(source[0]))
-                    goto useLookupTable;
-            }
-            destination[0] = source[0];
-        } else {
-useLookupTable:
-            auto sourceCharacter = source[0];
-            if (!isLatin1(latin1ConversionTable[sourceCharacter]))
-                goto upConvertTo16Bit;
-
-            destination[0] = latin1ConversionTable[sourceCharacter];
-        }
-
-        skip(source, 1);
-        skip(destination, 1);
+    size_t latin1Length = lengthBeforeNonLatin1Character(bytes);
+    if (latin1Length == bytes.size()) {
+        std::span<Latin1Character> characters;
+        auto result = String::createUninitialized(bytes.size(), characters);
+        memcpySpan(characters, bytes);
+        return result;
     }
 
+    std::span<char16_t> characters;
+    auto result = String::createUninitialized(bytes.size(), characters);
+    StringImpl::copyCharacters(characters, byteCast<Latin1Character>(bytes.first(latin1Length)));
+    convertWithTable(bytes.subspan(latin1Length), characters.subspan(latin1Length));
     return result;
-    
-upConvertTo16Bit:
-    std::span<char16_t> characters16;
-    String result16 = String::createUninitialized(bytes.size(), characters16);
-
-    auto destination16 = characters16;
-
-    // Zero extend and copy already processed 8 bit data
-    for (auto character : characters.first(destination.data() - characters.data()))
-        consume(destination16) = character;
-
-    // Handle the character that triggered the 16 bit path
-    consume(destination16) = latin1ConversionTable[consume(source)];
-
-    while (!source.empty()) {
-        if (isASCII(source[0])) {
-            // Fast path for ASCII. Most Latin-1 text will be ASCII.
-            if (WTF::isAlignedToMachineWord(source.data())) {
-                while (source.data() < alignedEnd) {
-                    auto chunk = reinterpretCastSpanStartTo<WTF::MachineWord>(source);
-                    
-                    if (!WTF::containsOnlyASCII<Latin1Character>(chunk))
-                        goto useLookupTable16;
-                    
-                    copyASCIIMachineWord(destination16, source);
-                    skip(source, sizeof(WTF::MachineWord));
-                    skip(destination16, sizeof(WTF::MachineWord));
-                }
-                
-                if (source.empty())
-                    break;
-
-                // *source may not be ASCII anymore if source moves inside the loop of the fast code path
-                if (!isASCII(source[0]))
-                    goto useLookupTable16;
-            }
-            destination16[0] = source[0];
-        } else {
-useLookupTable16:
-            destination16[0] = latin1ConversionTable[source[0]];
-        }
-        
-        skip(source, 1);
-        skip(destination16, 1);
-    }
-    
-    return result16;
 }
 
 static Vector<uint8_t> encodeComplexWindowsLatin1(StringView string, UnencodableHandling handling)

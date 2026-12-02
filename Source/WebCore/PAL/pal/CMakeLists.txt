@@ -19,7 +19,6 @@ set(PAL_PUBLIC_HEADERS
     text/EncodingTables.h
     text/KillRing.h
     text/TextCodec.h
-    text/TextCodecASCIIFastPath.h
     text/TextCodecCJK.h
     text/TextCodecICU.h
     text/TextCodecLatin1.h

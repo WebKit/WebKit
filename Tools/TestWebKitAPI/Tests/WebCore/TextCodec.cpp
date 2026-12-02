@@ -333,6 +333,45 @@ TEST(TextCodec, UTF8ByteOrderMark)
     EXPECT_EQ(String { u8"a\uFEFF"_span }, decode({ u8"a"_span, u8"\uFEFF"_span }, true).first);
 }
 
+TEST(TextCodec, Windows1252LongInputs)
+{
+    auto decode = [](std::span<const uint8_t> bytes) {
+        bool sawError = false;
+        return newTextCodec(PAL::TextEncoding { "windows-1252"_s })->decode(bytes, true, false, sawError);
+    };
+
+    // Long enough for the vectorized search, with the bytes around its block boundaries. Decoding one byte
+    // at a time gives the expected result.
+    for (size_t position : { 0, 15, 16, 17, 31, 32, 63, 64, 99 }) {
+        for (uint8_t byte : { 0x7F, 0x80, 0x81, 0x9F, 0xA0, 0xE9 }) {
+            for (bool withEarlierLatin1TableByte : { false, true }) {
+                Vector<uint8_t> input(FillWith { }, 100, 'a');
+                input[position] = byte;
+                if (withEarlierLatin1TableByte && position)
+                    input[position / 2] = 0x81;
+                StringBuilder expected;
+                for (auto inputByte : input)
+                    expected.append(decode(std::span { &inputByte, 1 }));
+                auto decoded = decode(input.span());
+                EXPECT_EQ(expected.toString(), decoded);
+                EXPECT_EQ(expected.toString().containsOnlyLatin1(), decoded.is8Bit());
+            }
+        }
+    }
+
+    // Every byte value at every lane position.
+    Vector<uint8_t> allBytes;
+    for (unsigned i = 0; i < 2 * 256 + 16; ++i)
+        allBytes.append(i);
+    for (size_t offset = 0; offset < 16; ++offset) {
+        auto input = allBytes.span().subspan(offset);
+        StringBuilder expected;
+        for (auto inputByte : input)
+            expected.append(decode(std::span { &inputByte, 1 }));
+        EXPECT_EQ(expected.toString(), decode(input));
+    }
+}
+
 TEST(TextCodec, UTF8Encode)
 {
     EXPECT_EQ(decodeHexTestBytes("61 62 63"), testEncode("abc"_s));

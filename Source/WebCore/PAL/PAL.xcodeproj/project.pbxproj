@@ -300,7 +300,6 @@
 		DD20DE4E27BC90D80093D175 /* EncodingTables.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5C57D327571625003B540D /* EncodingTables.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD20DE4F27BC90D80093D175 /* KillRing.h in Headers */ = {isa = PBXBuildFile; fileRef = A30D411E1F0DD0EA00B71954 /* KillRing.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD20DE5027BC90D80093D175 /* TextCodec.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5C57BA27571521003B540D /* TextCodec.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		DD20DE5127BC90D80093D175 /* TextCodecASCIIFastPath.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5C57C62757152E003B540D /* TextCodecASCIIFastPath.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD20DE5227BC90D80093D175 /* TextCodecCJK.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5C57BF27571526003B540D /* TextCodecCJK.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD20DE5327BC90D80093D175 /* TextCodecICU.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5C57B82757151F003B540D /* TextCodecICU.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD20DE5427BC90D80093D175 /* TextCodecLatin1.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5C57B927571520003B540D /* TextCodecLatin1.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -622,7 +621,6 @@
 		1C5C57C32757152A003B540D /* TextCodecUTF8.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = TextCodecUTF8.cpp; sourceTree = "<group>"; };
 		1C5C57C42757152C003B540D /* TextCodecUTF16.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = TextCodecUTF16.h; sourceTree = "<group>"; };
 		1C5C57C52757152D003B540D /* TextCodecUserDefined.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = TextCodecUserDefined.h; sourceTree = "<group>"; };
-		1C5C57C62757152E003B540D /* TextCodecASCIIFastPath.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TextCodecASCIIFastPath.h; sourceTree = "<group>"; };
 		1C5C57C72757152F003B540D /* TextCodecLatin1.cpp */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = TextCodecLatin1.cpp; sourceTree = "<group>"; };
 		1C5C57C827571531003B540D /* TextCodecUTF8.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TextCodecUTF8.h; sourceTree = "<group>"; };
 		1C5C57D227571622003B540D /* EncodingTables.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = EncodingTables.cpp; sourceTree = "<group>"; };
@@ -1383,7 +1381,6 @@
 				A30D411E1F0DD0EA00B71954 /* KillRing.h */,
 				1C5C57B52757151D003B540D /* TextCodec.cpp */,
 				1C5C57BA27571521003B540D /* TextCodec.h */,
-				1C5C57C62757152E003B540D /* TextCodecASCIIFastPath.h */,
 				1C5C57C027571527003B540D /* TextCodecCJK.cpp */,
 				1C5C57BF27571526003B540D /* TextCodecCJK.h */,
 				1C5C57BD27571524003B540D /* TextCodecICU.cpp */,
@@ -1690,7 +1687,6 @@
 				DD20DE0B27BC90D80093D175 /* TCCSPI.h in Headers */,
 				DD20DE4227BC90D80093D175 /* TelephonyUtilitiesSPI.h in Headers */,
 				DD20DE5027BC90D80093D175 /* TextCodec.h in Headers */,
-				DD20DE5127BC90D80093D175 /* TextCodecASCIIFastPath.h in Headers */,
 				DD20DE5227BC90D80093D175 /* TextCodecCJK.h in Headers */,
 				DD20DE5327BC90D80093D175 /* TextCodecICU.h in Headers */,
 				DD20DE5427BC90D80093D175 /* TextCodecLatin1.h in Headers */,

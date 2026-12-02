@@ -70,55 +70,6 @@ inline bool isAlignedTo(const void* pointer)
     return !(reinterpret_cast<uintptr_t>(pointer) & mask);
 }
 
-// Assuming that a pointer is the size of a "machine word", then
-// uintptr_t is an integer type that is also a machine word.
-typedef uintptr_t MachineWord;
-const uintptr_t machineWordAlignmentMask = sizeof(MachineWord) - 1;
-
-inline bool isAlignedToMachineWord(const void* pointer)
-{
-    return isAlignedTo<machineWordAlignmentMask>(pointer);
-}
-
-template<typename T> inline T* alignToMachineWord(T* pointer)
-{
-    return reinterpret_cast<T*>(reinterpret_cast<uintptr_t>(pointer) & ~machineWordAlignmentMask);
-}
-
-template<size_t size, typename CharacterType> struct NonASCIIMask;
-template<> struct NonASCIIMask<4, char16_t> {
-    static inline uint32_t value() { return 0xFF80FF80U; }
-};
-template<> struct NonASCIIMask<4, Latin1Character> {
-    static inline uint32_t value() { return 0x80808080U; }
-};
-template<> struct NonASCIIMask<4, char8_t> {
-    static inline uint32_t value() { return 0x80808080U; }
-};
-template<> struct NonASCIIMask<8, char16_t> {
-    static inline uint64_t value() { return 0xFF80FF80FF80FF80ULL; }
-};
-template<> struct NonASCIIMask<8, Latin1Character> {
-    static inline uint64_t value() { return 0x8080808080808080ULL; }
-};
-template<> struct NonASCIIMask<8, char8_t> {
-    static inline uint64_t value() { return 0x8080808080808080ULL; }
-};
-
-template<size_t size, typename CharacterType> struct NonLatin1Mask;
-template<> struct NonLatin1Mask<4, char16_t> {
-    static inline uint32_t value() { return 0xFF00FF00U; }
-};
-template<> struct NonLatin1Mask<8, char16_t> {
-    static inline uint64_t value() { return 0xFF00FF00FF00FF00ULL; }
-};
-
-template<typename CharacterType>
-inline bool containsOnlyASCII(MachineWord word)
-{
-    return !(word & NonASCIIMask<sizeof(MachineWord), CharacterType>::value());
-}
-
 template<typename CharacterType>
 NODELETE SUPPRESS_NODELETE inline bool charactersAreAllASCII(std::span<const CharacterType> span)
 {
