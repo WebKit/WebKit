@@ -482,11 +482,12 @@ std::optional<::WebGPU::VertexState> deserialize(ObjectHeap& objectHeap, const V
     // The attributes of each buffer are sized up front, so that the spans into them stay valid.
     Borrow buffers { vertexState.buffers };
     storage.vertexAttributes.resize(buffers->size());
+    Borrow vertexAttributes { storage.vertexAttributes };
     storage.vertexBuffers.reserveInitialCapacity(buffers->size());
     for (size_t i = 0; i < buffers->size(); ++i) {
         auto& backingBuffer = buffers[i];
         if (backingBuffer) {
-            auto buffer = deserialize(objectHeap, *backingBuffer, borrow(storage.vertexAttributes)[i]);
+            auto buffer = deserialize(objectHeap, *backingBuffer, vertexAttributes[i]);
             if (!buffer)
                 return std::nullopt;
             storage.vertexBuffers.append(WTF::move(*buffer));

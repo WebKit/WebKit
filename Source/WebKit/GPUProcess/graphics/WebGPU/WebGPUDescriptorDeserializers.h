@@ -101,13 +101,13 @@ using PixelBufferType = void*;
 
 // Deserializes the descriptors sent by the Web Process, looking up each object identifier in the ObjectHeap.
 // Returns std::nullopt if the descriptor cannot be deserialized.
-std::optional<::WebGPU::BindGroupDescriptor> deserialize(ObjectHeap&, const BindGroupDescriptor&, Vector<::WebGPU::BindGroupEntry>& entriesStorage);
+std::optional<::WebGPU::BindGroupDescriptor> deserialize(ObjectHeap&, const BindGroupDescriptor&, Vector<::WebGPU::BindGroupEntry>& entriesStorage LIFETIME_BOUND);
 std::optional<::WebGPU::BindGroupEntry> deserialize(ObjectHeap&, const BindGroupEntry&);
-std::optional<::WebGPU::BindGroupLayoutDescriptor> deserialize(ObjectHeap&, const BindGroupLayoutDescriptor&, Vector<::WebGPU::BindGroupLayoutEntry>& entriesStorage);
+std::optional<::WebGPU::BindGroupLayoutDescriptor> deserialize(ObjectHeap&, const BindGroupLayoutDescriptor&, Vector<::WebGPU::BindGroupLayoutEntry>& entriesStorage LIFETIME_BOUND);
 std::optional<::WebGPU::BufferBinding> deserialize(ObjectHeap&, const BufferBinding&);
 std::optional<::WebGPU::CanvasConfiguration> deserialize(ObjectHeap&, const CanvasConfiguration&);
 std::optional<::WebGPU::ComputePassDescriptor> deserialize(ObjectHeap&, const ComputePassDescriptor&);
-std::optional<::WebGPU::ComputePipelineDescriptor> deserialize(ObjectHeap&, const ComputePipelineDescriptor&, Vector<::WebGPU::ConstantEntry>& constantsStorage, bool allowMissingPipelineLayout = false);
+std::optional<::WebGPU::ComputePipelineDescriptor> deserialize(ObjectHeap&, const ComputePipelineDescriptor&, Vector<::WebGPU::ConstantEntry>& constantsStorage LIFETIME_BOUND, bool allowMissingPipelineLayout = false);
 std::optional<::WebGPU::DeviceDescriptor> deserialize(ObjectHeap&, const DeviceDescriptor&);
 std::optional<WebCore::WebGPUExternalTextureDescriptor> deserialize(ObjectHeap&, const ExternalTextureDescriptor&, PixelBufferType);
 std::optional<::WebGPU::FragmentState> deserialize(ObjectHeap&, const FragmentState&, RenderPipelineDescriptorStorage&);
@@ -119,18 +119,18 @@ std::optional<WebCore::WebGPUExternalImageSource> deserialize(ObjectHeap&, const
 std::optional<::WebGPU::TexelCopyTextureInfo> deserialize(ObjectHeap&, const ImageCopyTexture&);
 std::optional<WebCore::WebGPUImageCopyTextureTagged> deserialize(ObjectHeap&, const ImageCopyTextureTagged&);
 NODELETE std::optional<WebCore::WebGPUObjectDescriptorBase> deserialize(ObjectHeap&, const ObjectDescriptorBase&);
-std::optional<::WebGPU::PipelineLayoutDescriptor> deserialize(ObjectHeap&, const PipelineLayoutDescriptor&, Vector<Ref<::WebGPU::BindGroupLayout>>& bindGroupLayoutsStorage);
+std::optional<::WebGPU::PipelineLayoutDescriptor> deserialize(ObjectHeap&, const PipelineLayoutDescriptor&, Vector<Ref<::WebGPU::BindGroupLayout>>& bindGroupLayoutsStorage LIFETIME_BOUND);
 std::optional<WebCore::WebGPUPresentationContextDescriptor> deserialize(ObjectHeap&, const PresentationContextDescriptor&);
-std::optional<::WebGPU::ProgrammableStage> deserialize(ObjectHeap&, const ProgrammableStage&, Vector<::WebGPU::ConstantEntry>& constantsStorage);
+std::optional<::WebGPU::ProgrammableStage> deserialize(ObjectHeap&, const ProgrammableStage&, Vector<::WebGPU::ConstantEntry>& constantsStorage LIFETIME_BOUND);
 std::optional<::WebGPU::RenderBundleEncoderDescriptor> deserialize(ObjectHeap&, const RenderBundleEncoderDescriptor&);
 std::optional<::WebGPU::RenderPassColorAttachment> deserialize(ObjectHeap&, const RenderPassColorAttachment&);
 std::optional<::WebGPU::RenderPassDepthStencilAttachment> deserialize(ObjectHeap&, const RenderPassDepthStencilAttachment&);
-std::optional<::WebGPU::RenderPassDescriptor> deserialize(ObjectHeap&, const RenderPassDescriptor&, Vector<std::optional<::WebGPU::RenderPassColorAttachment>>& colorAttachmentsStorage);
+std::optional<::WebGPU::RenderPassDescriptor> deserialize(ObjectHeap&, const RenderPassDescriptor&, Vector<std::optional<::WebGPU::RenderPassColorAttachment>>& colorAttachmentsStorage LIFETIME_BOUND);
 std::optional<::WebGPU::PassTimestampWrites> deserialize(ObjectHeap&, const RenderPassTimestampWrites&);
 std::optional<::WebGPU::RenderPipelineDescriptor> deserialize(ObjectHeap&, const RenderPipelineDescriptor&, RenderPipelineDescriptorStorage&, bool allowMissingPipelineLayout = false);
-std::optional<::WebGPU::ShaderModuleDescriptor> deserialize(ObjectHeap&, const ShaderModuleDescriptor&, Vector<::WebGPU::ShaderModuleCompilationHint>& hintsStorage);
+std::optional<::WebGPU::ShaderModuleDescriptor> deserialize(ObjectHeap&, const ShaderModuleDescriptor&, Vector<::WebGPU::ShaderModuleCompilationHint>& hintsStorage LIFETIME_BOUND);
 std::optional<::WebGPU::TextureDescriptor> deserialize(ObjectHeap&, const TextureDescriptor&);
-std::optional<::WebGPU::VertexBufferLayout> deserialize(ObjectHeap&, const VertexBufferLayout&, Vector<::WebGPU::VertexAttribute>& attributesStorage);
+std::optional<::WebGPU::VertexBufferLayout> deserialize(ObjectHeap&, const VertexBufferLayout&, Vector<::WebGPU::VertexAttribute>& attributesStorage LIFETIME_BOUND);
 std::optional<::WebGPU::VertexState> deserialize(ObjectHeap&, const VertexState&, RenderPipelineDescriptorStorage&);
 
 } // namespace WebKit::WebGPU
