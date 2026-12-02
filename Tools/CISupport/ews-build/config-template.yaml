@@ -431,12 +431,13 @@ builders:
     triggered_by: [gtk-build-ews]
     workernames: {$map: {$eval: "range(0, 8)"}, each(i): {$eval: "pop(workers, \"tag == 'igalia-gtk-big'\").name"}}
   - name: iOS-26-Build-EWS
-    shortname: ios
+    shortname: ios-cmake
     icon: buildOnly
     factory: iOSEmbeddedBuildFactory
     platform: ios-26
     configuration: release
     architectures: [arm64]
+    additionalArguments: [--cmake]
     workernames: {$map: {$eval: "range(0, 5)"}, each(i): {$eval: "pop(workers, \"tag == 'mac-tahoe-aws'\").name"}}
   - name: iOS-27-Simulator-Build-EWS
     shortname: ios-sim-cmake
