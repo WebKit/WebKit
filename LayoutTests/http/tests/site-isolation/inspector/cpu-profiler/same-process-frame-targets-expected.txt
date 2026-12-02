@@ -24,5 +24,6 @@ PASS: The update should include the thread of the second iframe's worker, which 
 PASS: The first iframe target started Timeline.
 PASS: Capturing stopped.
 PASS: The first iframe target should report that Timeline stopped.
+PASS: The worker target of each iframe should report that Timeline stopped.
 PASS: No frame target should start CPUProfiler unless the frontend asked it to.
 

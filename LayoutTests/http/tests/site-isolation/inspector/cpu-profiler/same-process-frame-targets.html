@@ -87,6 +87,7 @@ function test() {
                 await inactivePromise;
                 InspectorTest.pass("Capturing stopped.");
                 InspectorTest.expectThat(FrameTimelineTest.didReportTrackingEvent("capturingStopped", firstFrameTarget, "Timeline"), "The first iframe target should report that Timeline stopped.");
+                InspectorTest.expectThat([firstWorkerTarget, secondWorkerTarget].every((target) => FrameTimelineTest.didReportTrackingEvent("capturingStopped", target, "Timeline")), "The worker target of each iframe should report that Timeline stopped.");
 
                 let frameTargets = WI.targets.filter((target) => target.type === WI.TargetType.Frame);
                 InspectorTest.expectThat(frameTargets.every((target) => !CPUProfilerTest.events(target, "trackingStart").length || targetsStartedByFrontend.has(target)), "No frame target should start CPUProfiler unless the frontend asked it to.");

@@ -2293,8 +2293,6 @@ webkit.org/b/314746 [ Release ] fast/images/decode-render-animated-image.html [ 
 
 webkit.org/b/315225 http/tests/site-isolation/inspector/network/cross-origin-iframe-request-id-uniqueness.html [ Skip ]
 
-webkit.org/b/332767 http/tests/site-isolation/inspector/cpu-profiler/same-process-frame-targets.html [ Failure ]
-
 webkit.org/b/332773 [ Release ] http/tests/site-isolation/inspector/page/resources-finish-loading-after-reload.html [ Failure ]
 
 # Skipped on mac-wk2-stress in site-isolation mode: stress parallelism races with
