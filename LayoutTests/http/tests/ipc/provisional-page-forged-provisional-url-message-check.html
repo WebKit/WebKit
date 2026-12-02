@@ -47,6 +47,7 @@ function resourceRequest(url) {
         B(0),               // m_isPrivateTokenUsageByThirdPartyAllowed
         B(0),               // m_wasSchemeOptimisticallyUpgraded
         B(0),               // m_targetAddressSpace
+        U8(0),              // m_latchedThirdPartyCookieBlockingDecision
         B(0),               // shouldBlockThirdPartyStorage
         B(0),               // hiddenFromInspector
     ];
@@ -92,7 +93,7 @@ function report() {
         log('FAIL: forged message never sent; no back/forward-cache restore happened' +
             ' (suspendedHits=' + suspendedHits + ')');
     } else if (!capturedError) {
-        log('FAIL: ProvisionalPageProxy::didStartProvisionalLoadForFrame accepted a WebContent-supplied provisional load URL');
+        log('FAIL: ProvisionalPageProxy::didStartProvisionalLoadForFrame was either not called or it was called and accepted a WebContent-supplied provisional load URL');
     } else if (capturedError.includes('Message check failed')) {
         log('PASS: ProvisionalPageProxy::didStartProvisionalLoadForFrame rejected the forged provisional load URL');
     } else {
