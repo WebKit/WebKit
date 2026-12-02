@@ -5831,12 +5831,18 @@ private:
         Edge edge = m_node->child1();
         LValue cell = lowCell(edge);
 
-        if (m_node->arrayMode().alreadyChecked(m_graph, m_node, abstractValue(edge)))
-            return;
+        if (!m_node->arrayMode().alreadyChecked(m_graph, m_node, abstractValue(edge))) {
+            speculate(
+                BadIndexingType, jsValueValue(cell), nullptr,
+                m_out.logicalNot(isArrayTypeForCheckArray(cell, m_node->arrayMode())));
+        }
 
-        speculate(
-            BadIndexingType, jsValueValue(cell), nullptr,
-            m_out.logicalNot(isArrayTypeForCheckArray(cell, m_node->arrayMode())));
+        // A fixed view cannot be out of bounds. The array mode records that assumption, but the type check does not.
+        if (m_node->arrayMode().isSomeTypedArrayView() && !m_node->arrayMode().mayBeResizableOrGrowableSharedTypedArray()
+            && !m_graph.isNeverResizableOrGrowableSharedTypedArrayIncludingDataView(m_state.forNode(edge))) {
+            speculate(UnexpectedResizableArrayBufferView, jsValueValue(cell), m_node,
+                m_out.testNonZero32(m_out.load8ZeroExt32(cell, m_heaps.JSArrayBufferView_mode), m_out.constInt32(isResizableOrGrowableSharedMode)));
+        }
     }
 
     void compileCheckArrayOrEmpty()
