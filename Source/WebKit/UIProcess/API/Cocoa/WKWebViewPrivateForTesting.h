@@ -163,6 +163,8 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA))
 
 @property (nonatomic, readonly) CGRect _lastVideoPresentationSetupRectForTesting;
 
+@property (nonatomic, readonly) NSUInteger _textExtractionTextRecognitionCountForTesting;
+
 - (void)_setIndexOfGetDisplayMediaDeviceSelectedForTesting:(nullable NSNumber *)index;
 - (void)_setSystemCanPromptForGetDisplayMediaForTesting:(BOOL)canPrompt;
 - (void)_setTabPickedForGetDisplayMediaForTesting:(nullable WKWebView *)capturedWebView;

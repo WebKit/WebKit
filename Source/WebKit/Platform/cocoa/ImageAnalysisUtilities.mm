@@ -36,6 +36,7 @@
 #import <WebCore/TextRecognitionResult.h>
 #import <pal/spi/cocoa/FeatureFlagsSPI.h>
 #import <wtf/BlockPtr.h>
+#import <wtf/Borrow.h>
 #import <wtf/MonotonicTime.h>
 #import <wtf/RobinHoodHashSet.h>
 #import <wtf/RunLoop.h>
@@ -421,10 +422,10 @@ static WorkQueue& textRecognitionQueueSingleton()
     return queue.get();
 }
 
-void recognizeText(CGImageRef image, std::optional<TextRecognitionLevel> level, CompletionHandler<void(NSString *, NSError *)>&& completion)
+void recognizeTextLines(CGImageRef image, std::optional<TextRecognitionLevel> level, CompletionHandler<void(Vector<RecognizedTextLine>&&, NSError *)>&& completion)
 {
     textRecognitionQueueSingleton().dispatch([level, image = retainPtr(image), completion = WTF::move(completion)] mutable {
-        __block RetainPtr<NSString> resultText;
+        __block Vector<RecognizedTextLine> lines;
         __block RetainPtr<NSError> error;
         RetainPtr request = adoptNS([PAL::allocVNRecognizeTextRequestInstance() initWithCompletionHandler:^(VNRequest *request, NSError *requestError) {
             if (requestError) {
@@ -433,24 +434,15 @@ void recognizeText(CGImageRef image, std::optional<TextRecognitionLevel> level, 
             }
 
             RetainPtr observations = dynamic_objc_cast<NSArray>(request.results);
-            if (![observations count]) {
-                resultText = @"";
-                return;
-            }
-
-            RetainPtr resultBuffer = adoptNS([NSMutableString new]);
             for (VNRecognizedTextObservation *observation in observations.get()) {
                 RetainPtr best = [[observation topCandidates:1] firstObject];
                 if (!best)
                     continue;
 
-                if ([resultBuffer length])
-                    [resultBuffer appendString:@" "];
-
-                [resultBuffer appendString:retainPtr([best string]).get()];
+                WebCore::FloatRect rect { observation.boundingBox };
+                rect.setY(1 - rect.maxY());
+                lines.append({ String { retainPtr([best string]).get() }, rect });
             }
-
-            resultText = resultBuffer;
         }]);
 
         if (level) {
@@ -478,12 +470,25 @@ void recognizeText(CGImageRef image, std::optional<TextRecognitionLevel> level, 
             }];
         }
 
-        RunLoop::mainSingleton().dispatch([resultText = WTF::move(resultText), error = WTF::move(error), completion = WTF::move(completion)] mutable {
-            if (error)
-                completion(nil, error.get());
-            else
-                completion(resultText.get(), nil);
+        RunLoop::mainSingleton().dispatch([lines = WTF::move(lines), error = WTF::move(error), completion = WTF::move(completion)] mutable {
+            completion(WTF::move(lines), error.get());
         });
+    });
+}
+
+void recognizeText(CGImageRef image, std::optional<TextRecognitionLevel> level, CompletionHandler<void(NSString *, NSError *)>&& completion)
+{
+    recognizeTextLines(image, level, [completion = WTF::move(completion)](auto&& lines, NSError *error) mutable {
+        if (error)
+            return completion(nil, error);
+
+        RetainPtr text = adoptNS([NSMutableString new]);
+        for (auto& line : borrow(lines)) {
+            if ([text length])
+                [text appendString:@" "];
+            [text appendString:line.text.createNSString().get()];
+        }
+        completion(text.get(), nil);
     });
 }
 
