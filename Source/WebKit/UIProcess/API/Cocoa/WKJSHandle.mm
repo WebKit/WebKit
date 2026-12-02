@@ -30,19 +30,19 @@
 #import "APIJSHandle.h"
 #import "WKContentWorldInternal.h"
 #import "WKFrameInfoInternal.h"
+#import "WKObject.h"
 #import "WKRemoteObjectCoder.h"
 #import "WebFrameProxy.h"
 #import "WebPageProxy.h"
-#import <WebCore/WebCoreObjCExtras.h>
 #import <WebCore/WebKitJSHandle.h>
 #import <wtf/BlockPtr.h>
 
 @implementation WKJSHandle
 
+WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKJSHandle);
+
 - (void)dealloc
 {
-    if (WebCoreObjCScheduleDeallocateOnMainRunLoop(WKJSHandle.class, self))
-        return;
     SUPPRESS_UNRETAINED_ARG _ref->API::JSHandle::~JSHandle();
     [super dealloc];
 }

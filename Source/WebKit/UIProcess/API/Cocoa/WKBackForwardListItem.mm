@@ -27,7 +27,6 @@
 #import "WKBackForwardListItemInternal.h"
 
 #import "WKNSURLExtras.h"
-#import <WebCore/WebCoreObjCExtras.h>
 #import <wtf/AlignedStorage.h>
 
 @implementation WKBackForwardListItem {
@@ -36,11 +35,10 @@
 
 WK_OBJECT_DISABLE_DISABLE_KVC_IVAR_ACCESS;
 
+WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKBackForwardListItem);
+
 - (void)dealloc
 {
-    if (WebCoreObjCScheduleDeallocateOnMainRunLoop(WKBackForwardListItem.class, self))
-        return;
-
     protect(*_item)->~WebBackForwardListItem();
 
     [super dealloc];

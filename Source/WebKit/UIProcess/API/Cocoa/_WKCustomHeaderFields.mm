@@ -27,7 +27,6 @@
 #import "_WKCustomHeaderFields.h"
 
 #import "_WKCustomHeaderFieldsInternal.h"
-#import <WebCore/WebCoreObjCExtras.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
 #import <wtf/cocoa/VectorCocoa.h>
@@ -43,10 +42,10 @@
     return self;
 }
 
+WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKCustomHeaderFields);
+
 - (void)dealloc
 {
-    if (WebCoreObjCScheduleDeallocateOnMainRunLoop(_WKCustomHeaderFields.class, self))
-        return;
     SUPPRESS_UNRETAINED_ARG _fields->API::CustomHeaderFields::~CustomHeaderFields();
     [super dealloc];
 }

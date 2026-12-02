@@ -30,7 +30,6 @@
 #import "APIString.h"
 #import "_WKContextMenuElementInfoInternal.h"
 #import "_WKHitTestResultInternal.h"
-#import <WebCore/WebCoreObjCExtras.h>
 #import <wtf/RetainPtr.h>
 
 #if !PLATFORM(IOS_FAMILY)
@@ -42,10 +41,10 @@
     return [self retain];
 }
 
+WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKContextMenuElementInfo);
+
 - (void)dealloc
 {
-    if (WebCoreObjCScheduleDeallocateOnMainRunLoop(_WKContextMenuElementInfo.class, self))
-        return;
     SUPPRESS_UNCOUNTED_ARG _contextMenuElementInfoMac->API::ContextMenuElementInfoMac::~ContextMenuElementInfoMac();
     [super dealloc];
 }

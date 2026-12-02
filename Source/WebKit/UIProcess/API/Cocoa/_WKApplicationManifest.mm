@@ -26,11 +26,11 @@
 #import "config.h"
 #import "_WKApplicationManifestInternal.h"
 
+#import "WKObject.h"
 #import <WebCore/ApplicationManifest.h>
 #import <WebCore/ApplicationManifestParser.h>
 #import <WebCore/Color.h>
 #import <WebCore/ColorCocoa.h>
-#import <WebCore/WebCoreObjCExtras.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/cocoa/VectorCocoa.h>
@@ -159,13 +159,7 @@ static std::optional<WebCore::ApplicationManifest::Shortcut> makeVectorElement(c
     return _purposes.get();
 }
 
-- (void)dealloc
-{
-    if (WebCoreObjCScheduleDeallocateOnMainRunLoop(_WKApplicationManifestIcon.class, self))
-        return;
-
-    [super dealloc];
-}
+WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKApplicationManifestIcon);
 
 @end
 
@@ -230,13 +224,7 @@ static std::optional<WebCore::ApplicationManifest::Shortcut> makeVectorElement(c
     [coder encodeObject:_icons.get() forKey:@"icons"];
 }
 
-- (void)dealloc
-{
-    if (WebCoreObjCScheduleDeallocateOnMainRunLoop(_WKApplicationManifestShortcut.class, self))
-        return;
-
-    [super dealloc];
-}
+WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKApplicationManifestShortcut);
 
 @end
 
@@ -321,11 +309,10 @@ static std::optional<WebCore::ApplicationManifest::Shortcut> makeVectorElement(c
     return self;
 }
 
+WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKApplicationManifest);
+
 - (void)dealloc
 {
-    if (WebCoreObjCScheduleDeallocateOnMainRunLoop(_WKApplicationManifest.class, self))
-        return;
-
     SUPPRESS_UNRETAINED_ARG _applicationManifest->~ApplicationManifest();
 
     [super dealloc];

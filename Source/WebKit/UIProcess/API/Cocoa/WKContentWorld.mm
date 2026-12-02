@@ -28,7 +28,6 @@
 
 #import "WKContentWorldConfigurationInternal.h"
 #import "_WKUserContentWorldInternal.h"
-#import <WebCore/WebCoreObjCExtras.h>
 
 static void checkContentWorldOptions(API::ContentWorld& world, _WKContentWorldConfiguration *configuration)
 {
@@ -80,11 +79,10 @@ WK_OBJECT_DISABLE_DISABLE_KVC_IVAR_ACCESS;
     return wrapper(WTF::move(apiWorld)).autorelease();
 }
 
+WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKContentWorld);
+
 - (void)dealloc
 {
-    if (WebCoreObjCScheduleDeallocateOnMainRunLoop(WKContentWorld.class, self))
-        return;
-
     SUPPRESS_UNCOUNTED_ARG _contentWorld->~ContentWorld();
 
     [super dealloc];

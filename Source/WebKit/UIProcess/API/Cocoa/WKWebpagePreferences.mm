@@ -36,7 +36,6 @@
 #import "_WKCustomHeaderFieldsInternal.h"
 #import <WebCore/DocumentLoader.h>
 #import <WebCore/ElementTargetingTypes.h>
-#import <WebCore/WebCoreObjCExtras.h>
 #import <wtf/Borrow.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/cocoa/VectorCocoa.h>
@@ -177,11 +176,10 @@ WK_OBJECT_DISABLE_DISABLE_KVC_IVAR_ACCESS;
     return adoptNS([[self alloc] init]).autorelease();
 }
 
+WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKWebpagePreferences);
+
 - (void)dealloc
 {
-    if (WebCoreObjCScheduleDeallocateOnMainRunLoop(WKWebpagePreferences.class, self))
-        return;
-
     SUPPRESS_UNRETAINED_ARG _websitePolicies->API::WebsitePolicies::~WebsitePolicies();
 
     [super dealloc];

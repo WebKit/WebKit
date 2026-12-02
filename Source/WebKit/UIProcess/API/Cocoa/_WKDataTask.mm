@@ -35,7 +35,6 @@
 #import <WebCore/AuthenticationCocoa.h>
 #import <WebCore/Credential.h>
 #import <WebCore/ResourceRequest.h>
-#import <WebCore/WebCoreObjCExtras.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/cocoa/SpanCocoa.h>
@@ -148,10 +147,10 @@ private:
     protect(*_dataTask)->setClient(WKDataTaskClient::create(delegate));
 }
 
+WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKDataTask);
+
 - (void)dealloc
 {
-    if (WebCoreObjCScheduleDeallocateOnMainRunLoop(_WKDataTask.class, self))
-        return;
     SUPPRESS_UNRETAINED_ARG _dataTask->~DataTask();
     [super dealloc];
 }

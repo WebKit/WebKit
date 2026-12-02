@@ -26,10 +26,10 @@
 #import "config.h"
 #import "_WKNotificationDataInternal.h"
 
+#import "WKObject.h"
 #import <WebCore/NotificationData.h>
 #import <WebCore/NotificationDirection.h>
 #import <WebCore/SecurityOriginData.h>
-#import <WebCore/WebCoreObjCExtras.h>
 #import <wtf/Borrow.h>
 #import <wtf/cocoa/SpanCocoa.h>
 #import <wtf/cocoa/VectorCocoa.h>
@@ -228,12 +228,7 @@
     return [self userInfo];
 }
 
-- (void)dealloc
-{
-    if (WebCoreObjCScheduleDeallocateOnMainRunLoop(_WKNotificationData.class, self))
-        return;
-    [super dealloc];
-}
+WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKNotificationData);
 
 @end
 
