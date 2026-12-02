@@ -1,0 +1,16 @@
+Tests that WKWebView.magnification is the committed scale while a magnification released below the minimum eases back into range.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS scaleAfterZoomingIn is > minimumScale + 0.5
+PASS scaleWhileHeld < minimumScale is true
+PASS visualViewport.scale > minimumScale is true
+PASS zoomOverride.includes('holding the web process update until the ease ends') is true
+PASS scaleWhileEasing is within 0.001 of 1
+PASS settledScale is within 0.001 of 1
+PASS visualViewport.scale is within 0.001 of 1
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

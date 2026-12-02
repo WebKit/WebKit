@@ -78,7 +78,7 @@ private:
 
     void adjustTransientZoom(double, WebCore::FloatPoint originInLayerForPageScale, WebCore::FloatPoint originInVisibleRect) override;
     void commitTransientZoom(double, WebCore::FloatPoint, std::optional<WebCore::FloatPoint>) override;
-    std::optional<double> committedTransientZoomScale() const override { return m_committedTransientZoomScale; }
+    std::optional<double> committedTransientZoomScale() const override { return usesDelegatedPageScaling() ? m_delegatedZoomCommittedScale : m_committedTransientZoomScale; }
     void pageScaleWillChangeOutsideOfZoomGesture() final;
 
     void sendCommitTransientZoom(double, WebCore::FloatPoint, std::optional<WebCore::ScrollingNodeID>);

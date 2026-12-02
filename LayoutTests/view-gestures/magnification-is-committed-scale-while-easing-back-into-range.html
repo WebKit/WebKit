@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+body {
+    margin: 0;
+    height: 3000px;
+}
+</style>
+<script src="../resources/js-test.js"></script>
+<script src="../resources/ui-helper.js"></script>
+</head>
+<body>
+<script>
+description("Tests that WKWebView.magnification is the committed scale while a magnification released below the minimum eases back into range.");
+jsTestIsAsync = true;
+
+addEventListener("load", async () => {
+    minimumScale = parseFloat(await UIHelper.minimumZoomScale());
+
+    await UIHelper.magnifyGestureAt(400, 300, 0.8);
+    scaleAfterZoomingIn = await UIHelper.zoomScale();
+    shouldBeGreaterThan("scaleAfterZoomingIn", "minimumScale + 0.5");
+
+    await UIHelper.beginMagnifyGestureAt(400, 300, -0.05);
+    for (let i = 0; i < 19; ++i)
+        await UIHelper.continueMagnifyGesture(-0.05);
+    scaleWhileHeld = await UIHelper.zoomScale();
+    shouldBeTrue("scaleWhileHeld < minimumScale");
+    shouldBeTrue("visualViewport.scale > minimumScale");
+
+    // Web process isn't given the committed scale until the ease ends.
+    eventSender.scaleGestureEnd(0);
+    scaleWhileEasing = await UIHelper.zoomScale();
+    zoomOverride = await UIHelper.delegatedZoomOverrideAsText();
+    shouldBeTrue("zoomOverride.includes('holding the web process update until the ease ends')");
+    shouldBeCloseTo("scaleWhileEasing", minimumScale, 0.001);
+
+    settledScale = await UIHelper.waitForZoomScaleToSettle();
+    shouldBeCloseTo("settledScale", minimumScale, 0.001);
+    shouldBeCloseTo("visualViewport.scale", minimumScale, 0.001);
+
+    finishJSTest();
+});
+</script>
+</body>
+</html>
