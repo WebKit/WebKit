@@ -273,6 +273,18 @@ void RenderWidget::styleDidChange(Style::Difference diff, const Style::ComputedS
         if (RefPtr frameView = dynamicDowncast<LocalFrameView>(m_widget))
             protect(frameView->frame())->frameOwnerZoomDidChange();
     }
+
+    // This is a subset of RenderElement::visibleToHitTesting(), only considering styles. Keep in sync.
+    auto isStyleVisibleToHitTesting = [](const Style::ComputedStyle& style) {
+        return style.visibility() == Visibility::Visible && !style.isForceHidden() && style.usedPointerEvents() != PointerEvents::None;
+    };
+
+    // If this is a frame and its own or an ancestor's visibility to hit testing changes, the
+    // iframe needs to check if it becomes scrollable.
+    if (oldStyle && isStyleVisibleToHitTesting(*oldStyle) != isStyleVisibleToHitTesting(style())) {
+        if (RefPtr frameView = dynamicDowncast<LocalFrameView>(m_widget))
+            frameView->frameOwnerVisibleToHitTestingDidChange();
+    }
 }
 
 void RenderWidget::paintContents(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
