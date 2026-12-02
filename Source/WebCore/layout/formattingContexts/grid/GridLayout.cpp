@@ -38,7 +38,6 @@
 #include "StyleComputedStyle+GettersInlines.h"
 #include "TrackSizingFunctions.h"
 #include "UnplacedGridItem.h"
-#include "UsedTrackSizes.h"
 #include <wtf/Vector.h>
 
 namespace WebCore::Layout {
@@ -74,7 +73,7 @@ auto computeGridItemRects = [](const PlacedGridItems& placedGridItems, const Bor
     return gridItemRects;
 };
 
-static GridAreaSizes computeGridAreaSizes(const PlacedGridItems& gridItems, const LayoutUnit usedColumnGap, const LayoutUnit usedRowGap, const UsedTrackSizes& usedTrackSizes)
+static GridAreaSizes computeGridAreaSizes(const PlacedGridItems& gridItems, const UsedTrackPositions& usedTrackPositions)
 {
     auto gridItemsCount = gridItems.size();
     GridAreaSizes gridAreaSizes;
@@ -82,22 +81,19 @@ static GridAreaSizes computeGridAreaSizes(const PlacedGridItems& gridItems, cons
     gridAreaSizes.blockSizes.reserveInitialCapacity(gridItemsCount);
 
     for (auto& gridItem : gridItems) {
-        auto columnsSize = GridLayoutUtils::gridAreaDimensionSize(gridItem.columnStartLine(), gridItem.columnEndLine(), usedTrackSizes.columnSizes, usedColumnGap);
-        auto rowsSize = GridLayoutUtils::gridAreaDimensionSize(gridItem.rowStartLine(), gridItem.rowEndLine(), usedTrackSizes.rowSizes, usedRowGap);
-        gridAreaSizes.inlineSizes.append(columnsSize);
-        gridAreaSizes.blockSizes.append(rowsSize);
+        gridAreaSizes.inlineSizes.append(usedTrackPositions.columns.gridAreaSize(gridItem.columnStartLine(), gridItem.columnEndLine()));
+        gridAreaSizes.blockSizes.append(usedTrackPositions.rows.gridAreaSize(gridItem.rowStartLine(), gridItem.rowEndLine()));
     }
     return gridAreaSizes;
 }
 
 // https://drafts.csswg.org/css-align-3/#align-by-baseline
 static Vector<std::optional<LayoutUnit>> computeBaselineAlignedMarginBoxPositions(const PlacedGridItems& placedGridItems, const AxisBaselineSharingGroups& baselineSharingGroups, LogicalBoxAxis alignmentAxis, const Vector<UsedMargins>& usedMargins,
-    const Vector<LayoutUnit>& borderBoxSizes, const Vector<LayoutUnit>& gridAreaSizes, const TrackSizes& trackSizes, const BitVector& collapsedTracksList, LayoutUnit gap, const IntegrationUtils& integrationUtils)
+    const Vector<LayoutUnit>& borderBoxSizes, const Vector<LayoutUnit>& gridAreaSizes, const TrackPositions& trackPositions, const IntegrationUtils& integrationUtils)
 {
     auto gridAreaStartPosition = [&](size_t gridItemIndex) {
         auto& gridItem = placedGridItems[gridItemIndex];
-        auto startLine = alignmentAxis == LogicalBoxAxis::Inline ? gridItem.columnStartLine() : gridItem.rowStartLine();
-        return GridLayoutUtils::computeGridLinePosition(startLine, trackSizes, collapsedTracksList, gap);
+        return trackPositions.gridLinePosition(alignmentAxis == LogicalBoxAxis::Inline ? gridItem.columnStartLine() : gridItem.rowStartLine());
     };
 
     // https://drafts.csswg.org/css-align-3/#synthesize-baseline
@@ -151,11 +147,11 @@ static Vector<std::optional<LayoutUnit>> computeBaselineAlignedMarginBoxPosition
 }
 
 GridItemRects GridLayout::layout(const PlacedGridItems& placedGridItems, const TrackSizingFunctionsList& columnTrackSizingFunctionsList,
-    const TrackSizingFunctionsList& rowTrackSizingFunctionsList, const UsedTrackSizes& usedTrackSizes, const GridLayoutState& gridLayoutState)
+    const TrackSizingFunctionsList& rowTrackSizingFunctionsList, const UsedTrackPositions& usedTrackPositions, const GridLayoutState& gridLayoutState)
 {
     auto& formattingContext = this->formattingContext();
 
-    auto gridAreaSizes = computeGridAreaSizes(placedGridItems, gridLayoutState.usedColumnGap, gridLayoutState.usedRowGap, usedTrackSizes);
+    auto gridAreaSizes = computeGridAreaSizes(placedGridItems, usedTrackPositions);
 
     auto [ usedInlineSizes, usedBlockSizes ] = GridItemSizer { formattingContext }.sizeGridItems(placedGridItems, gridAreaSizes, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
 
@@ -167,9 +163,9 @@ GridItemRects GridLayout::layout(const PlacedGridItems& placedGridItems, const T
 
     auto& baselineSharingGroups = gridLayoutState.baselineSharingGroups;
     auto inlineAxisBaselineAlignedMarginBoxPositions = computeBaselineAlignedMarginBoxPositions(placedGridItems, baselineSharingGroups.inlineAxis, LogicalBoxAxis::Inline, usedInlineMarginsForAlignment, usedInlineSizes,
-        gridAreaSizes.inlineSizes, usedTrackSizes.columnSizes, gridLayoutState.collapsedColumnTracksList, gridLayoutState.usedColumnGap, formattingContext.integrationUtils());
+        gridAreaSizes.inlineSizes, usedTrackPositions.columns, formattingContext.integrationUtils());
     auto blockAxisBaselineAlignedMarginBoxPositions = computeBaselineAlignedMarginBoxPositions(placedGridItems, baselineSharingGroups.blockAxis, LogicalBoxAxis::Block, usedBlockMarginsForAlignment, usedBlockSizes,
-        gridAreaSizes.blockSizes, usedTrackSizes.rowSizes, gridLayoutState.collapsedRowTracksList, gridLayoutState.usedRowGap, formattingContext.integrationUtils());
+        gridAreaSizes.blockSizes, usedTrackPositions.rows, formattingContext.integrationUtils());
 
     auto inlineAxisPositions = performSelfAlignment(placedGridItems, LogicalBoxAxis::Inline, usedInlineMarginsForAlignment, usedInlineSizes, gridAreaSizes.inlineSizes, inlineAxisBaselineAlignedMarginBoxPositions);
     auto blockAxisPositions = performSelfAlignment(placedGridItems, LogicalBoxAxis::Block, usedBlockMarginsForAlignment, usedBlockSizes, gridAreaSizes.blockSizes, blockAxisBaselineAlignedMarginBoxPositions);

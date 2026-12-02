@@ -41,6 +41,7 @@
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleGapGutter.h"
 #include "StylePrimitiveNumeric.h"
+#include "TrackPositions.h"
 #include "TrackSizingFunctions.h"
 #include "UnplacedGridItem.h"
 #include "UsedTrackSizes.h"
@@ -265,6 +266,30 @@ static BitVector collapsedRowTracksList(const ExplicitGridTrackSizes& explicitGr
     return collapsedTracksList(explicitGridTrackSizes.rowAutoRepeatTracksIndexes, leadingImplicitTracks.rowsCount, rowSpans);
 }
 
+static TrackPositions computeTrackPositions(TrackSizes&& trackSizes, const BitVector& collapsedTracksList, LayoutUnit gap)
+{
+    auto nonCollapsedTracksCount = trackSizes.size() - collapsedTracksList.bitCount();
+    Vector<LayoutUnit> trackStarts(ReserveCapacityTag { }, trackSizes.size());
+    LayoutUnit nextTrackStart;
+    size_t nonCollapsedTracksSoFar = 0;
+    for (auto [trackIndex, trackSize] : WTF::indexedRange(trackSizes)) {
+        trackStarts.append(nextTrackStart);
+        nextTrackStart += trackSize;
+        bool hasGutterAfterTrack = !collapsedTracksList.get(trackIndex) && ++nonCollapsedTracksSoFar < nonCollapsedTracksCount;
+        if (hasGutterAfterTrack)
+            nextTrackStart += gap;
+    }
+    return { WTF::move(trackSizes), WTF::move(trackStarts), { }, { } };
+}
+
+static UsedTrackPositions computeUsedTrackPositions(UsedTrackSizes&& usedTrackSizes, const GridLayoutState& layoutState)
+{
+    return {
+        computeTrackPositions(WTF::move(usedTrackSizes.columnSizes), layoutState.collapsedColumnTracksList, layoutState.usedColumnGap),
+        computeTrackPositions(WTF::move(usedTrackSizes.rowSizes), layoutState.collapsedRowTracksList, layoutState.usedRowGap)
+    };
+}
+
 GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConstraints)
 {
     auto logicalGridItems = constructLogicalGridItems(root());
@@ -354,18 +379,19 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
         rowTrackSizingFunctionsList = WTF::move(resolvedRowTrackSizingFunctionsList);
     }
 
+    auto usedTrackPositions = computeUsedTrackPositions(UsedTrackSizes { usedTrackSizes }, layoutState);
+
     // 4. Lay out the grid items into their respective containing blocks. Each grid area’s
     // width and height are considered definite for this purpose.
-    auto gridItemRects = GridLayout { *this }.layout(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList, usedTrackSizes, layoutState);
+    auto gridItemRects = GridLayout { *this }.layout(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList, usedTrackPositions, layoutState);
 
     // Grid layout positions each item within its containing block which is the grid area.
     // Here we translate it to the coordinate space of the grid.
     auto mapGridItemLocationsToGrid = [&] {
-
         for (auto& gridItemRect : gridItemRects) {
             auto& lineNumbersForGridArea = gridItemRect.lineNumbersForGridArea;
-            auto columnPosition = GridLayoutUtils::computeGridLinePosition(lineNumbersForGridArea.columnStartLine, usedTrackSizes.columnSizes, layoutState.collapsedColumnTracksList, layoutState.usedColumnGap);
-            auto rowPosition = GridLayoutUtils::computeGridLinePosition(lineNumbersForGridArea.rowStartLine, usedTrackSizes.rowSizes, layoutState.collapsedRowTracksList, layoutState.usedRowGap);
+            auto columnPosition = usedTrackPositions.columns.gridLinePosition(lineNumbersForGridArea.columnStartLine);
+            auto rowPosition = usedTrackPositions.rows.gridLinePosition(lineNumbersForGridArea.rowStartLine);
 
             gridItemRect.borderBoxRect.moveBy(LayoutPoint { columnPosition, rowPosition });
         }
@@ -500,10 +526,11 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
             return GridSizer { *this, layoutState }.sizeColumnsOnlyFastPath(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
 
         auto usedTrackSizes = GridSizer { *this, layoutState }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
+        auto usedTrackPositions = computeUsedTrackPositions(WTF::move(usedTrackSizes), layoutState);
         // FIXME: Laying out the grid items cannot change the column sizes, so this is only here to
         // preserve the side effects of laying them out during intrinsic sizing.
-        GridLayout { *this }.layout(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList, usedTrackSizes, layoutState);
-        return WTF::move(usedTrackSizes.columnSizes);
+        GridLayout { *this }.layout(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList, usedTrackPositions, layoutState);
+        return WTF::move(usedTrackPositions.columns).takeSizes();
     };
 
     TrackSizes minContentColumnSizes = columnSizesForConstraint(AxisConstraint::minContent());
