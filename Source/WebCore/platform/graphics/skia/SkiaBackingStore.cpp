@@ -108,10 +108,15 @@ static inline bool allTileEdgesExposed(const FloatRect& totalRect, const FloatRe
     return !tileRect.x() && !tileRect.y() && tileRect.width() + tileRect.x() >= totalRect.width() && tileRect.height() + tileRect.y() >= totalRect.height();
 }
 
-static bool clipTileToBounds(const SkRect& clipBounds, SkRect& tileRect, SkRect& sourceRect)
+static SkRect outsetClipBounds(const SkRect& clipBounds)
 {
     // One pixel wider than the clip, so the new edge falls outside the visible part.
-    auto clip = clipBounds.makeOutset(1, 1);
+    return clipBounds.makeOutset(1, 1);
+}
+
+static bool clipTileToBounds(const SkRect& clipBounds, SkRect& tileRect, SkRect& sourceRect)
+{
+    auto clip = outsetClipBounds(clipBounds);
     auto cropped = tileRect;
     if (!cropped.intersect(clip))
         return false;
@@ -127,6 +132,42 @@ static bool clipTileToBounds(const SkRect& clipBounds, SkRect& tileRect, SkRect&
         sourceRect.fTop + (cropped.fBottom - tileRect.fTop) * heightScale);
     tileRect = cropped;
     return true;
+}
+
+SkRegion SkiaBackingStore::uncoveredArea(SkCanvas& canvas, const SkMatrix& ctm) const
+{
+    if (m_tiles.isEmpty())
+        return { };
+
+    SkAutoCanvasRestore autoRestore(&canvas, true);
+    canvas.concat(ctm);
+    canvas.scale(1 / m_scale, 1 / m_scale);
+
+    FloatRect layerRect({ }, flooredIntSize(m_size));
+    layerRect.scale(m_scale);
+    SkRect visibleRect = SkRect::Make(enclosingIntRect(layerRect));
+    if (!visibleRect.intersect(outsetClipBounds(canvas.getLocalClipBounds())))
+        return { };
+
+    SkRegion uncovered(visibleRect.roundOut());
+
+    for (auto& tile : m_tiles.values()) {
+        if (!tile.isReadyToPaint())
+            continue;
+
+        FloatRect tileRect = tile.rect();
+        tileRect.scale(m_scale);
+
+        auto rect = SkIRect(roundedIntRect(tileRect));
+        if (!SkIRect::Intersects(rect, uncovered.getBounds()))
+            continue;
+
+        uncovered.op(rect, SkRegion::kDifference_Op);
+        if (uncovered.isEmpty())
+            break;
+    }
+
+    return uncovered;
 }
 
 SkSamplingOptions SkiaBackingStore::samplingOptionsForMatrix(const SkMatrix& deviceMatrix) const
@@ -401,6 +442,11 @@ sk_sp<SkImage> SkiaBackingStore::Tile::image() const
         }, m_texture.get());
     }
     return m_cachedImage;
+}
+
+bool SkiaBackingStore::Tile::isReadyToPaint() const
+{
+    return m_surface || m_cachedImage || m_texture;
 }
 
 SkRect SkiaBackingStore::Tile::imageSourceRect() const

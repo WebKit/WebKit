@@ -814,9 +814,22 @@ void SkiaCompositingLayer::paintContents(SkCanvas& canvas, PaintContext& context
         return paint;
     };
 
-    if (m_backingStore)
+    if (m_backingStore) {
+        if (m_backgroundColor.isValid() && m_backgroundColor.isVisible()) {
+            auto uncoveredArea = m_backingStore->uncoveredArea(canvas, SkM44(transform).asM33());
+            if (!uncoveredArea.isEmpty()) {
+                ScopedFlush autoFlush(canvas, context.imageSetBatch, ScopedFlush::Mode::FlushBefore);
+                canvas.concat(transform);
+                canvas.scale(1 / m_backingStore->scale(), 1 / m_backingStore->scale());
+                SkPaint paint = setupPaint();
+                paint.setColor(SkColor(m_backgroundColor.colorWithAlphaMultipliedBy(context.opacity)));
+                for (SkRegion::Iterator it(uncoveredArea); !it.done(); it.next())
+                    drawRectRestricted(canvas, context.damageRegionOrNull(), SkRect::Make(it.rect()), paint);
+            }
+        }
+
         context.imageSetBatch.addImageSet(canvas, *m_backingStore, transform, context.opacity, enableAntialias, context.damageRegionOrNull(), setupPaint());
-    else if (m_backgroundColor.isValid() && m_backgroundColor.isVisible()) {
+    } else if (m_backgroundColor.isValid() && m_backgroundColor.isVisible()) {
         ScopedFlush autoFlush(canvas, context.imageSetBatch, ScopedFlush::Mode::FlushBefore);
         canvas.concat(transform);
         SkPaint paint = setupPaint();

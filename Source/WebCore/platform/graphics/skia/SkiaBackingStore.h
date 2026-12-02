@@ -60,6 +60,7 @@ public:
     enum class ProcessHiddenTiles : bool { No, Yes };
     bool processPendingTileUpdates(ProcessHiddenTiles, std::optional<Damage>&, const Function<bool()>& shouldStopProcessingTiles = nullptr);
 
+    SkRegion uncoveredArea(SkCanvas&, const SkMatrix&) const;
     void paintToCanvas(SkCanvas&, const SkPaint&, const SkiaDamageRegion* = nullptr);
     void appendImageSetEntries(SkCanvas&, const SkMatrix& ctm, size_t matrixIndex, float opacity, bool enableAntialias, Vector<SkCanvas::ImageSetEntry>& images, const SkiaDamageRegion* = nullptr) const;
 
@@ -87,6 +88,7 @@ private:
 
         const FloatRect& rect() const LIFETIME_BOUND { return m_rect; }
         sk_sp<SkImage> image() const;
+        bool isReadyToPaint() const;
         bool isPadded() const;
         bool hasPendingUpdates() const;
 
