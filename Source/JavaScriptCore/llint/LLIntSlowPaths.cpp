@@ -404,7 +404,26 @@ static inline bool jitCompileAndSetHeuristics(VM& vm, CodeBlock* codeBlock, Coun
         return false;
     }
 
-    if (countedAt == CountedAt::CallOrReturn && codeBlock->bytecodeCost() >= Options::minimumBytecodeCostToScaleBaselineThresholdForCalls()) {
+    if (countedAt == CountedAt::LoopBackEdge && !codeBlock->didDeferBaselineJITForSize()
+        && codeBlock->instructionsSize() >= Options::minimumInstructionsSizeToScaleBaselineThresholdForLoops()) {
+        // A very large code block that reaches the threshold at a loop back edge is usually run-once code, for example the
+        // top-level function of a big script bundle running its module initializers. Its Baseline compile takes a very long
+        // time and megabytes of code, and finishes after the only call has returned. So the first time, we keep it in the
+        // LLInt and re-arm the counter with the size-scaled threshold that is used at calls and returns; a loop that keeps
+        // running past that still compiles.
+        JITWorklist* worklist = JITWorklist::existingGlobalWorklistOrNull();
+        bool isQueued = worklist && worklist->compilationState(vm, JITCompilationKey(codeBlock->unlinkedCodeBlock(), JITCompilationMode::Baseline)) != JITWorklist::NotKnown;
+        if (!isQueued) {
+            double threshold = codeBlock->unlinkedCodeBlock()->thresholdForJIT(Options::thresholdForJITAfterWarmUp()) * codeBlock->optimizationThresholdScalingFactor();
+            codeBlock->setDidDeferBaselineJITForSize();
+            codeBlock->unlinkedCodeBlock()->llintExecuteCounter().setNewThreshold(static_cast<int32_t>(std::min<double>(threshold, std::numeric_limits<int32_t>::max())), codeBlock);
+            dataLogLnIf(Options::verboseOSR(), "    Delaying JIT of a very large code block that reached the threshold at a loop back edge.");
+            return false;
+        }
+    }
+
+    // A code block whose loop tier-up was delayed above has already waited for the size-scaled count, and its counter was reset.
+    if (countedAt == CountedAt::CallOrReturn && !codeBlock->didDeferBaselineJITForSize() && codeBlock->bytecodeCost() >= Options::minimumBytecodeCostToScaleBaselineThresholdForCalls()) {
         // The counter crossed the threshold at a function entry or return, which for a huge function usually means it runs
         // straight through once per call. Its Baseline code is slow to compile and slow on its first runs, so it only pays off
         // after many more calls than a small function needs. A loop back edge reaching the threshold still compiles right away.

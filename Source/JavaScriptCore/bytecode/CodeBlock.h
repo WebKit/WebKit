@@ -246,6 +246,8 @@ public:
     DECLARE_VISIT_CHILDREN;
 
     static size_t estimatedSize(JSCell*, VM&);
+
+    size_t jitCodeSizeForGC() const;
     static void destroy(JSCell*);
     void reconcileWeakReferencesAtGCEnd(VM&, CollectionScope);
 
@@ -772,6 +774,10 @@ public:
 
     bool isJettisoned() const { return m_isJettisoned; }
 
+    // Set when a very large code block delayed its Baseline compile at a loop back edge (see jitCompileAndSetHeuristics() in LLIntSlowPaths.cpp).
+    void setDidDeferBaselineJITForSize() { m_didDeferBaselineJITForSize = true; }
+    bool didDeferBaselineJITForSize() const { return m_didDeferBaselineJITForSize; }
+
     enum SteppingMode {
         SteppingModeDisabled,
         SteppingModeEnabled
@@ -817,6 +823,7 @@ public:
     bool m_didFailFTLCompilation : 1;
     bool m_hasBeenCompiledWithFTL : 1;
     bool m_isJettisoned : 1;
+    bool m_didDeferBaselineJITForSize : 1;
 
     bool m_visitChildrenSkippedDueToOldAge { false };
 

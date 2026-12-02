@@ -291,6 +291,7 @@ CodeBlock::CodeBlock(VM& vm, Structure* structure, CopyParsedBlockTag, CodeBlock
     , m_didFailFTLCompilation(false)
     , m_hasBeenCompiledWithFTL(false)
     , m_isJettisoned(false)
+    , m_didDeferBaselineJITForSize(false)
     , m_numCalleeLocals(other.m_numCalleeLocals)
     , m_numVars(other.m_numVars)
     , m_numberOfArgumentsToSkipAndCouldBeTainted(other.m_numberOfArgumentsToSkipAndCouldBeTainted)
@@ -343,6 +344,7 @@ CodeBlock::CodeBlock(VM& vm, Structure* structure, ScriptExecutable* ownerExecut
     , m_didFailFTLCompilation(false)
     , m_hasBeenCompiledWithFTL(false)
     , m_isJettisoned(false)
+    , m_didDeferBaselineJITForSize(false)
     , m_numCalleeLocals(unlinkedCodeBlock->numCalleeLocals())
     , m_numVars(unlinkedCodeBlock->numVars())
     , m_hasDebuggerStatement(false)
@@ -1169,10 +1171,21 @@ size_t CodeBlock::estimatedSize(JSCell* cell, VM& vm)
     size_t extraMemoryAllocated = 0;
     if (thisObject->m_metadata)
         extraMemoryAllocated += thisObject->m_metadata->sizeInBytesForGC();
-    RefPtr<JSC::JITCode> jitCode = thisObject->m_jitCode;
-    if (jitCode && !jitCode->isShared())
-        extraMemoryAllocated += jitCode->size();
+    extraMemoryAllocated += thisObject->jitCodeSizeForGC();
     return Base::estimatedSize(cell, vm) + extraMemoryAllocated;
+}
+
+size_t CodeBlock::jitCodeSizeForGC() const
+{
+    RefPtr<JSC::JITCode> jitCode = m_jitCode;
+    if (jitCode && !jitCode->isShared())
+        return jitCode->size();
+    // A very large code block whose Baseline compile was delayed still reports the Baseline code it would
+    // have had. JIT code size counts toward the heap size that the GC uses to set its next limit and to decide when to escalate
+    // to a full collection, so dropping it would change GC behavior (more full collections) as a side effect of not compiling.
+    if (m_didDeferBaselineJITForSize)
+        return static_cast<size_t>(instructionsSize() * Options::estimatedBaselineJITCodeBytesPerBytecodeByte());
+    return 0;
 }
 
 template<typename Func>
@@ -1235,8 +1248,7 @@ void CodeBlock::visitChildren(Visitor& visitor)
         size_t extraMemory = 0;
         if (m_metadata)
             extraMemory += m_metadata->sizeInBytesForGC();
-        if (m_jitCode && !m_jitCode->isShared())
-            extraMemory += m_jitCode->size();
+        extraMemory += jitCodeSizeForGC();
         visitor.reportExtraMemoryVisited(extraMemory);
 
         stronglyVisitStrongReferences(locker, visitor);
