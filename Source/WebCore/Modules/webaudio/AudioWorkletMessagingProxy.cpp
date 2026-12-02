@@ -105,8 +105,15 @@ void AudioWorkletMessagingProxy::stopThread(StopThread option)
 
 AudioWorkletMessagingProxy::~AudioWorkletMessagingProxy()
 {
+    ASSERT(isMainThread());
+
     ASSERT(m_wasAskedToTerminate);
     stopThread(StopThread::ThreadOnly);
+}
+
+void AudioWorkletMessagingProxy::detachFromThread()
+{
+    ASSERT(isMainThread());
     m_workletThread->clearProxies();
 }
 
