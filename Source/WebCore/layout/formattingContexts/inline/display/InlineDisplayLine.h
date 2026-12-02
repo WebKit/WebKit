@@ -77,7 +77,7 @@ public:
     bool isLeftToRightInlineDirection() const { return m_isLeftToRightDirection; }
 
     float contentLogicalLeft() const { return m_contentLogicalLeft; }
-    // This is "visual" left in inline direction (it is still considered logical as there's no flip for writing mode).
+    // This is measured from the line-left edge of the line box, while contentLogicalLeft() is measured from its inline-start edge.
     float contentLogicalLeftIgnoringInlineDirection() const { return m_contentLogicalLeftIgnoringInlineDirection; }
     float contentLogicalWidth() const { return m_contentLogicalWidth; }
 

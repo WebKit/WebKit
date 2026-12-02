@@ -149,7 +149,7 @@ InlineDisplay::Line InlineDisplayLineBuilder::build(const LineLayoutResult& line
     InlineRect lineBoxLogicalRect = lineBox.logicalRect();
     auto lineBoxLineLeftEdge = isLeftToRightDirection
         ? lineBoxLogicalRect.left()
-        : InlineLayoutUnit { constraints.visualLeft() + constraints.horizontal().logicalRight()  } - lineBoxLogicalRect.right();
+        : InlineLayoutUnit { constraints.contentBoxLineLeftEdge() + constraints.horizontal().logicalRight()  } - lineBoxLogicalRect.right();
     lineBoxLogicalRect.setLeft(lineBoxLineLeftEdge);
     auto enclosingLineGeometry = collectEnclosingLineGeometry(lineLayoutResult, lineBox, lineBoxLogicalRect);
 

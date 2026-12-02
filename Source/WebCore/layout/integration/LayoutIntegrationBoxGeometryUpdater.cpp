@@ -715,11 +715,11 @@ Layout::ConstraintsForInlineContent BoxGeometryUpdater::formattingContextConstra
         contentBoxTop += shouldPlaceVerticalScrollbarOnLeft ? scrollbarSize.width() : 0_lu;
 
     auto horizontalConstraints = Layout::HorizontalConstraints { contentBoxLeft, contentBoxWidth };
-    auto visualLeft = writingMode.isBidiRTL() || shouldPlaceVerticalScrollbarOnLeft
+    auto contentBoxLineLeftEdge = writingMode.isBidiRTL() || shouldPlaceVerticalScrollbarOnLeft
         ? border.horizontal.end + scrollbarSize.width() + padding.horizontal.end
         : contentBoxLeft;
 
-    return { { horizontalConstraints, contentBoxTop }, visualLeft, rootRenderer->borderBoxSize() };
+    return { { horizontalConstraints, contentBoxTop }, contentBoxLineLeftEdge, rootRenderer->borderBoxSize() };
 }
 
 void BoxGeometryUpdater::updateBoxGeometryAfterIntegrationLayout(const Layout::ElementBox& layoutBox, LayoutUnit availableWidth)
