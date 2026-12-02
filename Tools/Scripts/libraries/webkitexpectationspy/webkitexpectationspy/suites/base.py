@@ -31,7 +31,7 @@ and override only the differing pieces.
 from typing import Dict, FrozenSet, Set, Optional, List, Type, Tuple
 
 from webkitexpectationspy.configuration import ConfigurationCategory
-from webkitexpectationspy.expectations import ResultStatus
+from webkitexpectationspy.expectations import Expectation, ResultStatus
 from webkitexpectationspy.modifiers import ModifiersBase
 
 
@@ -120,6 +120,13 @@ class TestSuiteFormat:
             if hasattr(actual_status, 'name') and actual_status.name == 'SKIP':
                 return True
         return False
+
+    @property
+    def flakeable_results(self) -> FrozenSet:
+        return frozenset({ResultStatus.FAIL, ResultStatus.CRASH, ResultStatus.TIMEOUT})
+
+    def flake_budget_for(self, actual_status, expectation: Expectation) -> Optional[float]:
+        return expectation.flake_budget(actual_status)
 
     def get_expectation_name(self, constant) -> str:
         return str(constant)

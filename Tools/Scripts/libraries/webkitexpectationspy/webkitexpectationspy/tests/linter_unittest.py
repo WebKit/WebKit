@@ -293,6 +293,49 @@ class ExplicitResultsRuleTest(unittest.TestCase):
         self.assertEqual(self.lint('TestWebKitAPI.A.b\n', APITestSuite())[1], [])
 
 
+class FlakeBudgetRuleTest(unittest.TestCase):
+
+    def lint(self, content, suite=None):
+        return [w.message for w in ExpectationsLinter(content, 'TestExpectations', suite).lint() if 'flake budget' in w.message]
+
+    def test_budget_without_bug_is_flagged(self):
+        self.assertEqual(self.lint('TestWebKitAPI.A.b [ Flaky:Failure:5% ]\n', APITestSuite()), [
+            'Test "TestWebKitAPI.A.b" declares a flake budget without a webkit.org/b/ or rdar:// bug',
+        ])
+
+    def test_bug_only_in_comment_is_flagged(self):
+        self.assertEqual(len(self.lint('TestWebKitAPI.A.b [ Flaky:Failure:5% ] # webkit.org/b/1\n', APITestSuite())), 1)
+
+    def test_bug_function_is_not_enough(self):
+        self.assertEqual(len(self.lint('Bug(user) TestWebKitAPI.A.b [ Flaky:Failure:5% ]\n', APITestSuite())), 1)
+
+    def test_webkit_bug_is_enough(self):
+        self.assertEqual(self.lint('webkit.org/b/1 [ mac ] TestWebKitAPI.A.b [ Flaky:Failure:5% ]\n', APITestSuite()), [])
+
+    def test_radar_is_enough(self):
+        self.assertEqual(self.lint('rdar://1 TestWebKitAPI.A.b [ Flaky:Failure:5% Flaky:Timeout:5% ]\n', APITestSuite()), [])
+
+    def test_result_also_expected_is_flagged(self):
+        self.assertEqual(self.lint('webkit.org/b/1 TestWebKitAPI.A.b [ Fail Flaky:Failure:5% Flaky:Timeout:5% ]\n', APITestSuite()), [
+            'Test "TestWebKitAPI.A.b" expects Failure and also declares a flake budget for it',
+        ])
+
+    def test_layout_result_also_expected_is_flagged(self):
+        self.assertEqual(len(self.lint('webkit.org/b/1 fast/a.html [ Image Flaky:ImageOnlyFailure:5% ]\n', LayoutTestSuite())), 1)
+
+    def test_skip_is_flagged(self):
+        self.assertEqual(self.lint('webkit.org/b/1 TestWebKitAPI.A.b [ Skip Flaky:Failure:5% ]\n', APITestSuite()), [
+            'Test "TestWebKitAPI.A.b" is skipped, so its flake budget never applies',
+        ])
+
+    def test_flagged_without_suite(self):
+        self.assertEqual(len(self.lint('TestWebKitAPI.A.b [ Flaky:Failure:5% ]\n')), 1)
+
+    def test_warnings_are_not_fixable(self):
+        warnings = ExpectationsLinter('TestWebKitAPI.A.b [ Skip Flaky:Failure:5% ]\n', 'TestExpectations', APITestSuite()).lint()
+        self.assertFalse(any(w.fixable for w in warnings if 'flake budget' in w.message))
+
+
 class CommentGroupsTest(unittest.TestCase):
 
     def test_groups_header_with_contiguous_entries(self):

@@ -115,6 +115,14 @@ class SetExpectationResultsTest(unittest.TestCase):
             'TestWebKitAPI.WebKit.Load [ Pass Slow:120s ]\n',
         )
 
+    def test_keeps_flake_budgets(self):
+        content = 'webkit.org/b/1 TestWebKitAPI.WebKit.Load [ Fail Flaky:Timeout:5% flaky:crash:1.5% ]\n'
+        expectation = parsed(content, APITestSuite())['TestWebKitAPI.WebKit.Load']
+        self.assertEqual(
+            set_expectation_results(content, expectation, ['Pass'], APITestSuite()),
+            'webkit.org/b/1 TestWebKitAPI.WebKit.Load [ Pass Flaky:Timeout:5% flaky:crash:1.5% ]\n',
+        )
+
     def test_without_suite_keeps_only_default_modifiers(self):
         content = 'fast/a.html [ Failure Slow DumpJSConsoleLogInStdErr ]\n'
         self.assertEqual(

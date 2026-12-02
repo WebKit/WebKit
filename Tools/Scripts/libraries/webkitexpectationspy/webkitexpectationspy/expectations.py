@@ -34,7 +34,7 @@ from typing import Dict, FrozenSet, Optional, Set, Tuple
 
 
 from webkitexpectationspy.configuration import ConfigurationSpecifier
-from webkitexpectationspy.modifiers import ModifiersBase
+from webkitexpectationspy.modifiers import FlakeBudget, ModifiersBase
 
 
 class ResultStatus(Flag):
@@ -108,6 +108,13 @@ class Expectation:
     @property
     def slow_timeout(self) -> Optional[float]:
         return self.modifiers.slow
+
+    @property
+    def flake_budgets(self) -> Tuple[FlakeBudget, ...]:
+        return self.modifiers.flake_budgets
+
+    def flake_budget(self, result: Flag) -> Optional[float]:
+        return next((budget.percent for budget in self.modifiers.flake_budgets if budget.result == result), None)
 
     def is_skip(self) -> bool:
         return self.modifiers.skip

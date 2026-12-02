@@ -30,10 +30,11 @@ import re
 from typing import List, Optional, Set
 
 from webkitexpectationspy.expectations import Expectation, ResultStatus
-from webkitexpectationspy.modifiers import ModifiersBase
+from webkitexpectationspy.modifiers import FlakeBudget, ModifiersBase
 from webkitexpectationspy.configuration import (
     ConfigurationCategory, canonical_token, get_token_category
 )
+from webkitexpectationspy.suites.base import TestSuiteFormat
 from webkitexpectationspy.version_specifier import VersionSpecifier
 
 
@@ -61,6 +62,7 @@ class ExpectationParser:
     BUG_PATTERN = re.compile(r'Bug\((\w+)\)$', re.IGNORECASE)
     RADAR_PATTERN = re.compile(r'^rdar://(?:problem/)?([\d/]+)$')
     SLOW_TIMEOUT_PATTERN = re.compile(r'^Slow:(\d+)s?$', re.IGNORECASE)
+    FLAKY_PATTERN = re.compile(r'^Flaky:([A-Za-z]+):(\d+(?:\.\d+)?)%$', re.IGNORECASE)
 
     def __init__(self, suite=None):
         self._suite = suite
@@ -82,6 +84,7 @@ class ExpectationParser:
 
         self._version_tokens = self._suite.version_tokens if self._suite else set()
         self._flavor_tokens = self._suite.flavor_tokens if self._suite else None
+        self._flakeable_results = (self._suite or TestSuiteFormat()).flakeable_results
 
     def parse(self, filename, content):
         results = []
@@ -196,6 +199,7 @@ class ExpectationParser:
                 token_lower = token.lower()
 
                 slow_match = self.SLOW_TIMEOUT_PATTERN.match(token)
+                flaky_match = self.FLAKY_PATTERN.match(token)
                 if slow_match:
                     if self._suite and not self._suite.supports_custom_timeout():
                         warnings.append(ParseWarning(
@@ -209,6 +213,27 @@ class ExpectationParser:
                             'Slow timeout must be between 1 and 3600 seconds, got {}'.format(slow_timeout)))
                         break
                     modifier_fields['slow'] = float(slow_timeout)
+
+                elif flaky_match:
+                    result = self._expectation_map.get(flaky_match.group(1).lower())
+                    percent = float(flaky_match.group(2))
+                    flake_budgets = modifier_fields.setdefault('flake_budgets', [])
+                    if result not in self._flakeable_results:
+                        warnings.append(ParseWarning(
+                            filename, line_number, line,
+                            '"{}" is not a result that can flake'.format(flaky_match.group(1))))
+                        break
+                    if not 0 < percent <= 100:
+                        warnings.append(ParseWarning(
+                            filename, line_number, line,
+                            'Flake budget must be more than 0% and at most 100%, got {}%'.format(flaky_match.group(2))))
+                        break
+                    if any(budget.result == result for budget in flake_budgets):
+                        warnings.append(ParseWarning(
+                            filename, line_number, line,
+                            'More than one flake budget for {}'.format(result)))
+                        break
+                    flake_budgets.append(FlakeBudget(result, percent))
 
                 elif self._is_modifier(token_lower):
                     if token_lower == 'skip':
@@ -303,6 +328,7 @@ class ExpectationParser:
         kwargs = {
             'skip': fields.get('skip', False),
             'slow': slow_val,
+            'flake_budgets': tuple(fields.get('flake_budgets', ())),
         }
         if hasattr(self._modifier_class, 'wontfix'):
             kwargs['wontfix'] = fields.get('wontfix', False)

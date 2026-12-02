@@ -25,6 +25,7 @@
 import unittest
 
 from webkitexpectationspy.manager import ExpectationsManager
+from webkitexpectationspy.parser import ExpectationParser
 from webkitexpectationspy.suites.api_tests import APITestSuite
 from webkitexpectationspy.expectations import ResultStatus
 
@@ -140,6 +141,25 @@ class APITestWildcardTest(unittest.TestCase):
     def test_wildcard_matching_a_test_is_not_stale(self):
         warnings = self.manager('TestWebKitAPI.WTF.* [ Skip ]\n').lint(all_tests=['TestWebKitAPI.WTF.StringTest'])
         self.assertFalse([warning for warning in warnings if 'matches no tests' in warning.message])
+
+
+class APITestFlakeBudgetTest(unittest.TestCase):
+
+    def parse(self, line):
+        return ExpectationParser(suite=APITestSuite()).parse('apitests', line)[0]
+
+    def test_flakeable_results(self):
+        self.assertEqual(APITestSuite().flakeable_results, {FAIL, CRASH, TIMEOUT})
+
+    def test_flake_budget_for_declared_result(self):
+        exp, _ = self.parse('TestWebKitAPI.WTF.Test [ Flaky:Crash:3% ]')
+        self.assertEqual(APITestSuite().flake_budget_for(CRASH, exp), 3.0)
+        self.assertIsNone(APITestSuite().flake_budget_for(FAIL, exp))
+
+    def test_image_only_failure_is_rejected(self):
+        exp, warnings = self.parse('TestWebKitAPI.WTF.Test [ Flaky:ImageOnlyFailure:5% ]')
+        self.assertIsNone(exp)
+        self.assertEqual([warning.error for warning in warnings], ['"ImageOnlyFailure" is not a result that can flake'])
 
 
 if __name__ == '__main__':
