@@ -2648,7 +2648,7 @@ static void emitTextureSampleBias(FunctionDefinitionWriter* writer, AST::CallExp
 
     // Passed as template parameters because sample() needs a compile-time constant offset, which is
     // what keeps a hardware fast path available. WGSL requires the offset to be a const-expression.
-    std::optional<ConstantValue> offset;
+    OptionalConstantValue offset;
     if (call.arguments().size() > biasIndex + 1)
         offset = call.arguments()[biasIndex + 1].constantValue();
     bool useHelper = offset && offset->isVector() && emitTextureSampleBiasWithOffsetHelper(writer, textureType.kind);

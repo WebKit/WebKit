@@ -942,4 +942,23 @@ TEST(WGSLTypeCheckingTests, While)
     expectTypeError(fn("var i = 0; while (i) { }"_s), "while condition must be bool, got ref<function, i32, read_write>"_s);
 }
 
+TEST(WGSLTypeCheckingTests, OptionalConstantValueConversion)
+{
+    WGSL::OptionalConstantValue empty;
+    std::optional<WGSL::ConstantValue> converted;
+    converted = empty;
+    EXPECT_FALSE(converted.has_value());
+
+    WGSL::OptionalConstantValue three { WGSL::ConstantValue(3) };
+    converted = three;
+    ASSERT_TRUE(converted.has_value());
+    EXPECT_EQ(converted->integerValue(), 3);
+
+    expectNoError(fn("var a = array<f32, 3>(1.0, 2.0, 3.0); _ = a[0];"_s));
+    expectTypeError(
+        "override N = 3u;\n"
+        "@compute @workgroup_size(1) fn test() { var a = array<f32, N>(); }"_s,
+        "array must have constant size in order to be constructed"_s);
+}
+
 }

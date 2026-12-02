@@ -1846,12 +1846,12 @@ Result<void> TypeChecker::visit(AST::CallExpression& call)
         if (!elementType->isConstructible()) [[unlikely]]
             TYPE_ERROR(array->span(), '\'', *elementType, "' cannot be used as an element type of an array"_s);
 
-        std::optional<ConstantValue> constantValue;
+        OptionalConstantValue constantValue;
         if (!arrayType)
             constantValue = array->maybeElementCount()->constantValue();
         else {
             auto* maybeConstant = std::get_if<unsigned>(&arrayType->size);
-            constantValue = maybeConstant ? std::optional(ConstantValue(*maybeConstant)) : std::nullopt;
+            constantValue = maybeConstant ? OptionalConstantValue(ConstantValue(*maybeConstant)) : std::nullopt;
         }
 
         if (!constantValue) [[unlikely]]
