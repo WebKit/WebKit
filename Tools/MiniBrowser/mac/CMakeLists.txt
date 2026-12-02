@@ -9,7 +9,7 @@ set(MiniBrowser_SOURCES
     ${MINIBROWSER_DIR}/AutomationConnection.m
     ${MINIBROWSER_DIR}/BrowserWindowController.m
     ${MINIBROWSER_DIR}/ExtensionManagerWindowController.m
-    ${MINIBROWSER_DIR}/HistoryButton.m
+    ${MINIBROWSER_DIR}/HistoryButton.swift
     ${MINIBROWSER_DIR}/MBToolbarItem.swift
     ${MINIBROWSER_DIR}/SettingsController.m
     ${MINIBROWSER_DIR}/WK1BrowserWindowController.m

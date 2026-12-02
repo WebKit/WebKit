@@ -24,3 +24,4 @@
  */
 
 #import "AppDelegate.h"
+#import "WK2BrowserWindowController.h"
