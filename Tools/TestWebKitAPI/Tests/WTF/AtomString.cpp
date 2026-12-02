@@ -25,10 +25,7 @@
 
 #include "config.h"
 
-#include <array>
-#include <atomic>
 #include <numbers>
-#include <wtf/Threading.h>
 #include <wtf/Vector.h>
 #include <wtf/text/AtomString.h>
 
@@ -187,105 +184,6 @@ TEST(WTF, ReplaceUnpairedSurrogatesWithReplacementCharacterAtomString)
     auto replaced = replaceUnpairedSurrogatesWithReplacementCharacter(AtomString { string16({ 'a', 0xD800 }) });
     EXPECT_TRUE(replaced.impl()->isAtom());
     EXPECT_EQ(AtomString { string16({ 'a', 0xFFFD }) }, replaced);
-}
-
-static Vector<char16_t> utf16Characters(ASCIILiteral literal)
-{
-    Vector<char16_t> characters;
-    for (auto character : literal.span8())
-        characters.append(character);
-    return characters;
-}
-
-TEST(WTF, AtomStringIsSameObjectOnAllThreads)
-{
-    constexpr auto characters = "AtomStringIsSameObjectOnAllThreads"_s;
-    AtomString mainThreadAtom { characters.span8() };
-
-    RefPtr<AtomStringImpl> otherThreadAtom;
-    RefPtr<AtomStringImpl> otherThreadLookUp;
-    Thread::create("AtomStringIsSameObjectOnAllThreads"_s, [&] {
-        otherThreadAtom = AtomString { String { characters.span8() } }.releaseImpl();
-        otherThreadLookUp = AtomStringImpl::lookUp(characters.span8());
-    })->waitForCompletion();
-
-    EXPECT_EQ(otherThreadAtom.get(), mainThreadAtom.impl());
-    EXPECT_EQ(otherThreadLookUp.get(), mainThreadAtom.impl());
-}
-
-TEST(WTF, AtomStringDestroyedOnAnotherThread)
-{
-    constexpr auto characters = "AtomStringDestroyedOnAnotherThread"_s;
-    AtomString atom { characters.span8() };
-    EXPECT_EQ(AtomStringImpl::lookUp(characters.span8()).get(), atom.impl());
-
-    // Dropping the only reference on another thread removes the atom from the table there.
-    Thread::create("AtomStringDestroyedOnAnotherThread"_s, [atom = WTF::move(atom)] mutable {
-        atom = nullAtom();
-    })->waitForCompletion();
-    EXPECT_FALSE(AtomStringImpl::lookUp(characters.span8()));
-
-    AtomString newAtom { characters.span8() };
-    EXPECT_EQ(AtomStringImpl::lookUp(characters.span8()).get(), newAtom.impl());
-}
-
-TEST(WTF, AtomStringConcurrentAddAndRemove)
-{
-    // Every thread keeps creating and dropping the same few atoms, so a thread often finds an atom in the table just as
-    // another thread drops its last reference, and has to replace it.
-    static constexpr std::array literals { "AtomStringConcurrent0"_s, "AtomStringConcurrent1"_s, "AtomStringConcurrent2"_s, "AtomStringConcurrent3"_s };
-    constexpr unsigned threadCount = 8;
-    constexpr unsigned iterationCount = 5000;
-
-    std::atomic<unsigned> failureCount { 0 };
-    Vector<Ref<Thread>> threads(ReserveCapacityTag { }, threadCount);
-    for (unsigned i = 0; i < threadCount; ++i) {
-        threads.append(Thread::create("AtomStringConcurrentAddAndRemove"_s, [&failureCount, i] {
-            for (unsigned j = 0; j < iterationCount; ++j) {
-                auto literal = literals[(i + j) % literals.size()];
-                auto characters16 = utf16Characters(literal);
-
-                // Vary which way into the table comes first, so that each of them sometimes adds the atom.
-                AtomString atom;
-                switch (j % 3) {
-                case 0:
-                    atom = AtomString { literal.span8() };
-                    break;
-                case 1:
-                    atom = AtomString { String { literal.span8() } };
-                    break;
-                default: {
-                    String string { literal.span8() };
-                    atom = AtomString { string };
-                    break;
-                }
-                }
-
-                // While a reference is held, every way into the table finds the same atom.
-                String string { literal.span8() };
-                AtomString fromString { string };
-                AtomString fromMovedString { String { literal.span8() } };
-                AtomString from8BitCharacters { literal.span8() };
-                AtomString from16BitCharacters { characters16.span() };
-                if (fromString.impl() != atom.impl() || fromMovedString.impl() != atom.impl() || from8BitCharacters.impl() != atom.impl() || from16BitCharacters.impl() != atom.impl())
-                    ++failureCount;
-
-                RefPtr lookedUp8Bit = AtomStringImpl::lookUp(literal.span8());
-                RefPtr lookedUp16Bit = AtomStringImpl::lookUp(characters16.span());
-                RefPtr lookedUpString = AtomStringImpl::lookUp(String { literal.span8() }.impl());
-                if (lookedUp8Bit != atom.impl() || lookedUp16Bit != atom.impl() || lookedUpString != atom.impl())
-                    ++failureCount;
-            }
-        }));
-    }
-    for (auto& thread : threads)
-        thread->waitForCompletion();
-
-    EXPECT_EQ(failureCount.load(), 0u);
-
-    // Every reference was dropped, so none of these atoms may be left in the table.
-    for (auto literal : literals)
-        EXPECT_FALSE(AtomStringImpl::lookUp(literal.span8()));
 }
 
 } // namespace TestWebKitAPI

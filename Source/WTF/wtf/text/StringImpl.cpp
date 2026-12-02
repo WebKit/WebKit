@@ -203,9 +203,6 @@ Ref<StringImpl> StringImpl::createUninitialized(size_t length, std::span<char16_
 template<typename CharacterType> inline std::expected<Ref<StringImpl>, UTF8ConversionError> StringImpl::reallocateInternal(Ref<StringImpl>&& originalString, unsigned length, CharacterType*& data)
 {
     RELEASE_ASSERT(originalString->hasOneRef());
-    // Even with a single reference, an atom is not exclusively owned: any thread can get a new reference to it through
-    // the atom string table, so it must not be reallocated in place.
-    RELEASE_ASSERT(!originalString->isAtom());
     RELEASE_ASSERT(originalString->bufferOwnership() == BufferInternal);
 
     if (!length) {

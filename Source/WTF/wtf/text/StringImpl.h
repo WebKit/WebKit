@@ -377,24 +377,17 @@ public:
 
     SUPPRESS_TSAN bool isStatic() const { return m_refCount.load(std::memory_order_relaxed) & s_refCountFlagIsStaticString; }
 
-    // Relaxed, so only suitable for heuristics. To decide whether the caller owns the string exclusively, use hasOneRef()
-    // (see there about atoms).
+    // Relaxed, so only suitable for heuristics. Use hasOneRef() to decide whether the caller owns the string exclusively.
     uint32_t refCount() const { return m_refCount.load(std::memory_order_relaxed) / s_refCountIncrement; }
 
     // Acquire, pairing with the release decrement in deref(): if other threads accessed the string and then dropped
     // their references, those accesses happen before whatever the caller does next with the string it now owns
     // exclusively, such as writing its flags, mutating it in place (StringBuilder) or reallocating it.
-    // An atom is never owned exclusively, even with a single reference: any thread can get a new reference to it by
-    // atomizing the same characters through the atom string table. Check isAtom() too before mutating or reallocating.
     bool hasOneRef() const { return m_refCount.load(std::memory_order_acquire) == s_refCountIncrement; }
     bool hasAtLeastOneRef() const { return m_refCount.load(std::memory_order_relaxed); } // For assertions.
 
     void ref();
     void deref();
-
-    // For the atom string table, which holds raw pointers to atoms and so can find one whose last reference was just
-    // dropped on another thread. Takes a reference unless that happened, in which case the string is being destroyed.
-    bool tryRef();
 
     class StaticStringImpl : private StringImplShape {
         WTF_MAKE_NONCOPYABLE(StaticStringImpl);
@@ -1170,10 +1163,6 @@ ALWAYS_INLINE unsigned StringImpl::setMutableFlags(unsigned bits) const
     // can be mutating m_hashAndFlags, so a plain load and store cannot lose an update. Threads that read
     // the string without holding a ref (GC marking, concurrent JIT) never write these bits.
     //
-    // An atom is the exception: another thread can get a new reference to it through the atom string table at
-    // any time. But the only bit that can still change on an atom is didReportCost, so at worst its cost is
-    // reported twice.
-    //
     // hasOneRef() is an acquire load, so a thread that wrote the flags and then dropped its reference has its
     // write visible to us before we read the flags. Otherwise our store could erase it.
     if (hasOneRef()) {
@@ -1224,23 +1213,6 @@ inline void StringImpl::ref()
 #endif
 
     m_refCount.fetch_add(s_refCountIncrement, std::memory_order_relaxed);
-}
-
-inline bool StringImpl::tryRef()
-{
-#if TSAN_ENABLED
-    if (isStatic())
-        return true;
-#endif
-
-    auto refCount = m_refCount.load(std::memory_order_relaxed);
-    do {
-        if (!refCount)
-            return false;
-    } while (!m_refCount.compare_exchange_weak(refCount, refCount + s_refCountIncrement, std::memory_order_relaxed));
-
-    STRING_STATS_REF_STRING(*this);
-    return true;
 }
 
 inline void StringImpl::deref()

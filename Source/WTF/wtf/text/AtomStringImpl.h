@@ -25,13 +25,14 @@
 
 namespace WTF {
 
+class AtomStringTable;
+
 class AtomStringImpl final : public UniquedStringImpl {
 public:
     WTF_EXPORT_PRIVATE static RefPtr<AtomStringImpl> lookUp(std::span<const Latin1Character>);
     WTF_EXPORT_PRIVATE static RefPtr<AtomStringImpl> lookUp(std::span<const char16_t>);
     static RefPtr<AtomStringImpl> lookUp(StringImpl*);
 
-    // Called by ~StringImpl().
     static void remove(AtomStringImpl*);
 
     WTF_EXPORT_PRIVATE static RefPtr<AtomStringImpl> add(std::span<const Latin1Character>);
@@ -54,11 +55,12 @@ public:
     WTF_EXPORT_PRIVATE static RefPtr<AtomStringImpl> add(CFStringRef);
 #endif
 
+    template<typename StringTableProvider>
+    ALWAYS_INLINE static RefPtr<AtomStringImpl> addWithStringTableProvider(StringTableProvider&, StringImpl*);
+
 #if ASSERT_ENABLED
     WTF_EXPORT_PRIVATE static bool isInAtomStringTable(StringImpl*);
 #endif
-
-    WTF_EXPORT_PRIVATE static void reserveTableCapacityIfEmpty(unsigned);
 
 private:
     AtomStringImpl() = delete;
@@ -68,8 +70,11 @@ private:
     ALWAYS_INLINE static Ref<AtomStringImpl> add(Ref<StringImpl>&&);
     WTF_EXPORT_PRIVATE static Ref<AtomStringImpl> addLiteral(std::span<const Latin1Character>);
 
+    ALWAYS_INLINE static Ref<AtomStringImpl> add(AtomStringTable&, StringImpl&);
+
     WTF_EXPORT_PRIVATE static Ref<AtomStringImpl> addSlowCase(StringImpl&);
     WTF_EXPORT_PRIVATE static Ref<AtomStringImpl> addSlowCase(Ref<StringImpl>&&);
+    WTF_EXPORT_PRIVATE static Ref<AtomStringImpl> addSlowCase(AtomStringTable&, StringImpl&);
 
     WTF_EXPORT_PRIVATE static RefPtr<AtomStringImpl> lookUpSlowCase(StringImpl&);
 };
@@ -107,10 +112,18 @@ ALWAYS_INLINE Ref<AtomStringImpl> AtomStringImpl::add(ASCIILiteral literal)
     return addLiteral(literal.span8());
 }
 
+template<typename StringTableProvider>
+ALWAYS_INLINE RefPtr<AtomStringImpl> AtomStringImpl::addWithStringTableProvider(StringTableProvider& stringTableProvider, StringImpl* string)
+{
+    if (!string)
+        return nullptr;
+    return add(*stringTableProvider.atomStringTable(), *string);
+}
+
 ALWAYS_INLINE Ref<AtomStringImpl> AtomStringImpl::add(StringImpl& string)
 {
     if (auto* atom = dynamicDowncast<AtomStringImpl>(string)) {
-        ASSERT_WITH_MESSAGE(!string.length() || isInAtomStringTable(&string), "The atom string is not in the atom string table!");
+        ASSERT_WITH_MESSAGE(!string.length() || isInAtomStringTable(&string), "The atom string comes from an other thread!");
         return *atom;
     }
     return addSlowCase(string);
@@ -119,10 +132,19 @@ ALWAYS_INLINE Ref<AtomStringImpl> AtomStringImpl::add(StringImpl& string)
 ALWAYS_INLINE Ref<AtomStringImpl> AtomStringImpl::add(Ref<StringImpl>&& string)
 {
     if (is<AtomStringImpl>(string)) {
-        ASSERT_WITH_MESSAGE(!string->length() || isInAtomStringTable(string.ptr()), "The atom string is not in the atom string table!");
+        ASSERT_WITH_MESSAGE(!string->length() || isInAtomStringTable(string.ptr()), "The atom string comes from an other thread!");
         return uncheckedDowncast<AtomStringImpl>(WTF::move(string));
     }
     return addSlowCase(WTF::move(string));
+}
+
+ALWAYS_INLINE Ref<AtomStringImpl> AtomStringImpl::add(AtomStringTable& stringTable, StringImpl& string)
+{
+    if (auto* atom = dynamicDowncast<AtomStringImpl>(string)) {
+        ASSERT_WITH_MESSAGE(!string.length() || isInAtomStringTable(&string), "The atom string comes from an other thread!");
+        return *atom;
+    }
+    return addSlowCase(stringTable, string);
 }
 
 #if ASSERT_ENABLED

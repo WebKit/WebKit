@@ -37,6 +37,7 @@
 #include <wtf/ThreadGroup.h>
 #include <wtf/ThreadingPrimitives.h>
 #include <wtf/WTFConfig.h>
+#include <wtf/text/AtomString.h>
 #include <wtf/threads/Signals.h>
 
 #if PLATFORM(COCOA)
@@ -211,6 +212,15 @@ void Thread::initializeInThread()
 #if !HAVE(STACK_BOUNDS_FOR_NEW_THREAD)
     if (!isMainThread())
         allThreads().add(*this); // Must have stack bounds before adding to allThreads()
+#endif
+
+    m_currentAtomStringTable = &m_defaultAtomStringTable;
+#if USE(WEB_THREAD)
+    // On iOS, one AtomStringTable is shared between the main UI thread and the WebThread.
+    if (isWebThread() || isUIThread()) {
+        static NeverDestroyed<AtomStringTable> sharedStringTable;
+        m_currentAtomStringTable = &sharedStringTable.get();
+    }
 #endif
 
 #if OS(LINUX)

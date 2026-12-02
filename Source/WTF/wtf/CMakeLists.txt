@@ -663,6 +663,7 @@ set(WTF_SOURCES
     text/ASCIILiteral.cpp
     text/AtomString.cpp
     text/AtomStringImpl.cpp
+    text/AtomStringTable.cpp
     text/Base64.cpp
     text/CString.cpp
     text/ExternalStringImpl.cpp
