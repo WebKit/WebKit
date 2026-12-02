@@ -361,7 +361,7 @@ WI.RuntimeManager = class RuntimeManager extends WI.Object
         let expressionText = wrappedExpression.substring(expressionNode.range[0], expressionNode.range[1]);
 
         let external = "";
-        let internal = "";
+        let internal;
         if (found.variable) {
             console.assert(found.declaration);
             external = `${found.declaration} ${found.variable}; `;

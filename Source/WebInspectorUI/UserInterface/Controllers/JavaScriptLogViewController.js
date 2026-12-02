@@ -80,7 +80,7 @@ WI.JavaScriptLogViewController = class JavaScriptLogViewController extends WI.Ob
         // Match WI.RuntimeManager.prototype.evaluateInInspectedWindow, which treats `{a: 1}` as an object literal.
         text = WI.RuntimeManager.wrapLiteralExpression(text);
 
-        let program = null;
+        let program;
         try {
             program = esprima.parse(text);
         } catch {

@@ -553,7 +553,7 @@ WI.TimelineRecordingContentView = class TimelineRecordingContentView extends WI.
 
     _handleTimelineCapturingStateChanged(event)
     {
-        let {startTime, endTime} = event.data;
+        let {startTime} = event.data;
 
         this._updateProgressView();
 
