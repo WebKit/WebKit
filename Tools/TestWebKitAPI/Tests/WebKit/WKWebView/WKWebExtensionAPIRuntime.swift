@@ -1651,6 +1651,57 @@ struct WKWebExtensionAPIRuntimeTests {
     }
 
     @Test
+    func sendMessageFromContentScriptWhileBackgroundIsSlowToLoad() async throws {
+        // The load outlasts the unload timer that granting a permission starts.
+
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                ""
+            }
+        }
+
+        let backgroundScript = """
+            const loadStartTime = Date.now()
+            while (Date.now() - loadStartTime < 7000) { }
+
+            browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+              browser.test.assertEq(message?.content, 'Hello', 'Should receive the message from the content script')
+              sendResponse({ content: 'Received' })
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let contentScript = """
+            (async () => {
+              const response = await browser.runtime.sendMessage({ content: 'Hello' })
+
+              browser.test.assertEq(response?.content, 'Received', 'Should get the response from the background script')
+
+              browser.test.notifyPass()
+            })()
+            """
+
+        try await server.run { configuration in
+            let url = configuration.localhostAddress
+
+            let manager = try loadWebExtension(
+                manifest: runtimeContentScriptManifest,
+                resources: ["background.js": backgroundScript, "content.js": contentScript]
+            )
+            let context = try #require(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: url)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            try #require(manager.defaultTab?.webView).load(URLRequest(url: url))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
     func sendMessageFromContentScriptWithAsyncReply() async throws {
         try await loadAndRunWithEmptyPage(manifest: runtimeContentScriptManifest) { url in
             let urlString = url.absoluteString

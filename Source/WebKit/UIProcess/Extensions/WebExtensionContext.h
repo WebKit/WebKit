@@ -800,6 +800,7 @@ private:
     bool isOffscreenPage(WebPageProxyIdentifier) const;
     bool isExtensionPage(WebPageProxyIdentifier) const;
     NODELETE bool backgroundContentIsLoaded() const;
+    bool backgroundContentIsStillLoading() const;
 
     bool isNotRunningInTestRunner();
 
@@ -1262,6 +1263,7 @@ private:
 
     std::unique_ptr<RunLoop::Timer> m_unloadBackgroundWebViewTimer;
     MonotonicTime m_lastBackgroundPortActivityTime;
+    MonotonicTime m_backgroundContentLoadStartTime;
     bool m_backgroundContentIsLoaded { false };
     bool m_backgroundContentHasLoadedOnce { false };
     bool m_safeToLoadBackgroundContent { false };

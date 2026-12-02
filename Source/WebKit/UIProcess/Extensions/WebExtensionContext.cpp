@@ -1959,6 +1959,14 @@ void WebExtensionContext::scheduleBackgroundContentToUnload()
     m_unloadBackgroundWebViewTimer->startOneShot(delayBeforeUnloading);
 }
 
+bool WebExtensionContext::backgroundContentIsStillLoading() const
+{
+    // Give up on a load that never finishes.
+    static constexpr auto maximumLoadDuration = 1_min;
+
+    return !m_backgroundContentIsLoaded && !m_backgroundContentLoadError && MonotonicTime::now() - m_backgroundContentLoadStartTime < maximumLoadDuration;
+}
+
 bool WebExtensionContext::isBackgroundPage(WebCore::FrameIdentifier frameIdentifier) const
 {
     RefPtr frame = WebFrameProxy::webFrame(frameIdentifier);

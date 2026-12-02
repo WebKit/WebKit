@@ -2920,6 +2920,7 @@ void WebExtensionContext::loadBackgroundWebView()
 
     ASSERT(!m_backgroundContentIsLoaded);
     m_backgroundContentIsLoaded = false;
+    m_backgroundContentLoadStartTime = MonotonicTime::now();
 
     ASSERT(!m_backgroundWebView);
     m_backgroundWebView = [[WKWebView alloc] initWithFrame:CGRectZero configuration:webViewConfiguration(WebViewPurpose::Background)];
@@ -2992,6 +2993,12 @@ void WebExtensionContext::unloadBackgroundContentIfPossible()
         return;
 
     static const auto delayForInactivePorts = isNotRunningInTestRunner() ? 2_min : 6_s;
+
+    if (backgroundContentIsStillLoading()) {
+        RELEASE_LOG_DEBUG(Extensions, "Not unloading background content because it is still loading");
+        scheduleBackgroundContentToUnload();
+        return;
+    }
 
     if (m_pendingPermissionRequests) {
         RELEASE_LOG_DEBUG(Extensions, "Not unloading background content because it has pending permission requests");

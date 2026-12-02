@@ -296,6 +296,7 @@ void WebExtensionContext::loadBackgroundWebView()
 
     ASSERT(!m_backgroundContentIsLoaded);
     m_backgroundContentIsLoaded = false;
+    m_backgroundContentLoadStartTime = MonotonicTime::now();
 
     ASSERT(!m_backgroundWebView);
 
@@ -363,6 +364,12 @@ void WebExtensionContext::unloadBackgroundContentIfPossible()
 {
     if (!m_backgroundWebView || protect(extension())->backgroundContentIsPersistent())
         return;
+
+    if (backgroundContentIsStillLoading()) {
+        RELEASE_LOG_DEBUG(Extensions, "Not unloading background content because it is still loading");
+        scheduleBackgroundContentToUnload();
+        return;
+    }
 
     if (m_pendingPermissionRequests) {
         RELEASE_LOG_DEBUG(Extensions, "Not unloading background content because it has pending permission requests");
