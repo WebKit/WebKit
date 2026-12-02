@@ -233,7 +233,7 @@ bool CoordinatedUnacceleratedTileBuffer::prepareForPainting()
     if (tryAllocateData()) {
         auto alphaType = supportsAlpha() ? kPremul_SkAlphaType : kOpaque_SkAlphaType;
         auto imageInfo = SkImageInfo::Make(m_size.width(), m_size.height(), kBGRA_8888_SkColorType, alphaType, SkColorSpace::MakeSRGB());
-        auto properties = FontRenderOptions::singleton().createSurfaceProps();
+        auto properties = FontRenderOptions::singleton().createSurfaceProps(0, imageInfo.isOpaque() ? std::nullopt : std::optional { kUnknown_SkPixelGeometry });
         m_surface = SkSurfaces::WrapPixels(imageInfo, m_data.mutableSpan().data(), imageInfo.minRowBytes64(), &properties);
     }
 
@@ -262,7 +262,7 @@ Ref<CoordinatedTileBuffer> CoordinatedAcceleratedTileBuffer::create(const sk_sp<
     auto imageInfo = SkImageInfo::Make(size.width(), size.height(), kRGBA_8888_SkColorType, alphaType, SkColorSpace::MakeSRGB());
     auto backendFormat = threadSafeGrContext->defaultBackendFormat(kRGBA_8888_SkColorType, GrRenderable::kYes);
     ASSERT(backendFormat.isValid());
-    auto properties = FontRenderOptions::singleton().createSurfaceProps();
+    auto properties = FontRenderOptions::singleton().createSurfaceProps(0, imageInfo.isOpaque() ? std::nullopt : std::optional { kUnknown_SkPixelGeometry });
     auto maxResourceCacheBytes = PlatformDisplay::sharedDisplay().maxSkiaResourceCacheBytes();
     auto characterization = threadSafeGrContext->createCharacterization(maxResourceCacheBytes, imageInfo, backendFormat, 0, kTopLeft_GrSurfaceOrigin, properties, skgpu::Mipmapped::kNo);
     return adoptRef(*new CoordinatedAcceleratedTileBuffer(WTF::move(characterization), flags, distance, isInScrollDirection, renderingUpdateID));

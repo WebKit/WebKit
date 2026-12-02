@@ -85,7 +85,10 @@ public:
     static constexpr SkScalar s_textContrast { 0 };
     static constexpr SkScalar s_textGamma { 1 };
 
-    SkSurfaceProps createSurfaceProps(uint32_t flags = 0) const { return { flags, subpixelOrder(), s_textContrast, s_textGamma }; }
+    SkSurfaceProps createSurfaceProps(uint32_t flags = 0, std::optional<SkPixelGeometry> pixelGeometry = std::nullopt) const
+    {
+        return { flags, pixelGeometry.value_or(subpixelOrder()), s_textContrast, s_textGamma };
+    }
 
     SkFontHinting hinting() const;
     SkFont::Edging antialias() const;
