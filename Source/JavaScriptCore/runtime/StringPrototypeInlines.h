@@ -701,17 +701,16 @@ static ALWAYS_INLINE JSString* removeAllUsingRegExpSearch(VM& vm, JSGlobalObject
         if (pattern.size() == 1) {
             size_t lastFound = notFound;
             auto patternCharacter = pattern[0];
-            for (size_t i = 0; i < input.size(); ++i) {
-                if (input[i] != patternCharacter)
-                    continue;
-                if (startIndex < i) {
-                    if (!sourceRanges.tryConstructAndAppend(startIndex, i)) [[unlikely]] {
+            size_t found;
+            while ((found = WTF::find(input, patternCharacter, startIndex)) != notFound) {
+                if (startIndex < found) {
+                    if (!sourceRanges.tryConstructAndAppend(startIndex, found)) [[unlikely]] {
                         throwOutOfMemoryError(globalObject, scope);
                         return notFound;
                     }
                 }
-                lastFound = i;
-                startIndex = i + 1;
+                lastFound = found;
+                startIndex = found + 1;
             }
             if (lastFound == notFound)
                 return lastFound;
