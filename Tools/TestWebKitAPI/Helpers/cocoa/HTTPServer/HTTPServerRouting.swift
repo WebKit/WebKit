@@ -87,13 +87,14 @@ struct HTTPRequestComponentParser: ~Copyable {
                 throw .invalidHTTPVersion
             }
 
-            let pathStart: Substring.Index
-            if requestLine.hasPrefix("GET ") {
-                pathStart = requestLine.index(requestLine.startIndex, offsetBy: 4)
-            } else if requestLine.hasPrefix("POST ") {
-                pathStart = requestLine.index(requestLine.startIndex, offsetBy: 5)
-            } else {
+            let supportedMethods = ["GET ", "POST ", "HEAD ", "PUT ", "DELETE ", "OPTIONS "]
+            guard let matchedPrefix = supportedMethods.first(where: { requestLine.hasPrefix($0) }) else {
                 throw .invalidHTTPMethod
+            }
+
+            let pathStart = requestLine.index(requestLine.startIndex, offsetBy: matchedPrefix.count)
+            guard pathStart <= pathEnd else {
+                throw .invalidHTTPVersion
             }
 
             return String(requestLine[pathStart..<pathEnd])
@@ -110,6 +111,19 @@ struct HTTPRequestComponentParser: ~Copyable {
 
     var body: String {
         String(decoding: request[bodyStart...], as: UTF8.self)
+    }
+
+    var headerFields: [(name: String, value: String)] {
+        let optionalWhitespace = CharacterSet(charactersIn: " \t")
+        return headerLines.dropFirst()
+            .compactMap { line in
+                guard let colon = line.firstIndex(of: ":") else {
+                    return nil
+                }
+
+                let value = line[line.index(after: colon)...].trimmingCharacters(in: optionalWhitespace)
+                return (name: String(line[..<colon]), value: value)
+            }
     }
 
     var isConditionalRequest: Bool {
@@ -131,16 +145,22 @@ private func statusText(code: UInt) -> String {
     switch code {
     case 101: "Switching Protocols"
     case 200: "OK"
+    case 201: "Created"
     case 204: "No Content"
     case 205: "Reset Content"
+    case 206: "Partial Content"
     case 301: "Moved Permanently"
     case 302: "Found"
     case 303: "See Other"
     case 304: "Not Modified"
+    case 307: "Temporary Redirect"
+    case 308: "Permanent Redirect"
+    case 400: "Bad Request"
     case 401: "Unauthorized"
     case 403: "Forbidden"
     case 404: "Not Found"
     case 418: "I'm a teapot"
+    case 500: "Internal Server Error"
     case 503: "Service Unavailable"
     default:
         fatalError("Unknown status code \(code)")

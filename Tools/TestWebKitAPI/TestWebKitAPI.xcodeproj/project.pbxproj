@@ -611,6 +611,7 @@
 				WebKit/WebPage/WebViewTests.swift,
 				WebKit/WKWebView/Challenge.swift,
 				WebKit/WKWebView/CodingTests.swift,
+				WebKit/WKWebView/CompressionDictionaryTests.swift,
 				WebKit/WKWebView/ContentAutoSizing.swift,
 				WebKit/WKWebView/CopyHTML.swift,
 				WebKit/WKWebView/CopyRTF.swift,
