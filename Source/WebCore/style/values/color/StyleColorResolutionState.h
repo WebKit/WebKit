@@ -45,6 +45,8 @@ struct ColorResolutionState {
     CSSToLengthConversionData conversionData;
     CSSPropertyID resolvingProperty;
     ForVisitedLink forVisitedLink;
+    WebCore::Color bodyTextColor;
+    WebCore::Color bodyTextRenderingColor;
 
     unsigned nestingLevel = 0;
 };

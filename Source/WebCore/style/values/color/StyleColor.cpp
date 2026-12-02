@@ -393,7 +393,9 @@ auto ToStyle<CSS::Color>::operator()(const CSS::Color& value, const BuilderState
         .parentStyle = builderState.parentStyleIfExists(),
         .conversionData = builderState.cssToLengthConversionData(),
         .resolvingProperty = builderState.cssPropertyID(),
-        .forVisitedLink = forVisitedLink
+        .forVisitedLink = forVisitedLink,
+        .bodyTextColor = builderState.bodyTextColor(),
+        .bodyTextRenderingColor = builderState.bodyTextRenderingColor()
     };
     return toStyleColor(value, resolutionState);
 }
