@@ -28,33 +28,33 @@
 #include "JSDateMath.h"
 #include <wtf/Assertions.h>
 #include <wtf/DateMath.h>
-#include <wtf/text/StringBuilder.h>
+#include <wtf/text/IntegerToStringConversion.h>
+#include <wtf/text/MakeString.h>
 #include <wtf/text/WTFString.h>
-
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
 namespace JSC {
 
-template<int width>
-static inline void appendNumber(StringBuilder& builder, int value)
+static ALWAYS_INLINE void writeTwoDigits(std::span<Latin1Character>& destination, int value)
 {
-    if (value < 0) {
-        builder.append('-');
-        value = -value;
-    }
-    String valueString = String::number(value);
-    int fillingZerosCount = width - valueString.length();
-    for (int i = 0; i < fillingZerosCount; ++i)
-        builder.append('0');
-    builder.append(valueString);
+    ASSERT(value >= 0 && value <= 99);
+    WTF::writeDecimalDigitPair(consumeSpan(destination, 2).first<2>(), value);
 }
 
-template<>
-void appendNumber<2>(StringBuilder& builder, int value)
+static ALWAYS_INLINE void writeCharacters(std::span<Latin1Character>& destination, std::span<const Latin1Character> characters)
 {
-    ASSERT(0 <= value && value <= 99);
-    builder.append(static_cast<char>('0' + value / 10));
-    builder.append(static_cast<char>('0' + value % 10));
+    memcpySpan(consumeSpan(destination, characters.size()), characters);
+}
+
+static ALWAYS_INLINE void writeYear(std::span<Latin1Character>& destination, int year)
+{
+    if (year < 0) {
+        consume(destination) = '-';
+        year = -year;
+    }
+    if (year <= 9999) [[likely]]
+        WTF::writeFourDecimalDigits(consumeSpan(destination, 4).first<4>(), year);
+    else
+        skip(destination, writeIntegerToBuffer(year, destination));
 }
 
 String formatDateTime(PlainGregorianDateTime t, DateTimeFormat format, bool asUTCVariant, DateCache& dateCache)
@@ -62,48 +62,55 @@ String formatDateTime(PlainGregorianDateTime t, DateTimeFormat format, bool asUT
     bool appendDate = static_cast<int>(format) & static_cast<int>(DateTimeFormat::Date);
     bool appendTime = static_cast<int>(format) & static_cast<int>(DateTimeFormat::Time);
 
-    StringBuilder builder;
+    constexpr size_t maxLength = "Tue Apr 20 -271821 00:00:00 GMT+0000"_s.length();
+    static_assert(PlainGregorianDateTime::minYear >= -999999 && PlainGregorianDateTime::maxYear <= 999999);
+    std::array<Latin1Character, maxLength> buffer;
+    std::span<Latin1Character> destination { buffer };
 
     if (appendDate) {
-        builder.append(WTF::weekdayName[(t.weekDay() + 6) % 7]);
+        auto month = WTF::monthName[t.month()].span8().first<3>();
 
+        writeCharacters(destination, WTF::weekdayName[(t.weekDay() + 6) % 7].span8().first<3>());
         if (asUTCVariant) {
-            builder.append(", "_s);
-            appendNumber<2>(builder, t.monthDay());
-            builder.append(' ', WTF::monthName[t.month()]);
+            writeCharacters(destination, ", "_span8);
+            writeTwoDigits(destination, t.monthDay());
+            consume(destination) = ' ';
+            writeCharacters(destination, month);
         } else {
-            builder.append(' ', WTF::monthName[t.month()], ' ');
-            appendNumber<2>(builder, t.monthDay());
+            consume(destination) = ' ';
+            writeCharacters(destination, month);
+            consume(destination) = ' ';
+            writeTwoDigits(destination, t.monthDay());
         }
-        builder.append(' ');
-        appendNumber<4>(builder, t.year());
+        consume(destination) = ' ';
+        writeYear(destination, t.year());
     }
 
     if (appendDate && appendTime)
-        builder.append(' ');
+        consume(destination) = ' ';
 
+    String timeZoneName;
     if (appendTime) {
-        appendNumber<2>(builder, t.hour());
-        builder.append(':');
-        appendNumber<2>(builder, t.minute());
-        builder.append(':');
-        appendNumber<2>(builder, t.second());
-        builder.append(" GMT"_s);
+        writeTwoDigits(destination, t.hour());
+        consume(destination) = ':';
+        writeTwoDigits(destination, t.minute());
+        consume(destination) = ':';
+        writeTwoDigits(destination, t.second());
+        writeCharacters(destination, " GMT"_span8);
 
         if (!asUTCVariant) {
             int offset = std::abs(t.utcOffsetInMinute());
-            builder.append(t.utcOffsetInMinute() < 0 ? '-' : '+');
-            appendNumber<2>(builder, offset / 60);
-            appendNumber<2>(builder, offset % 60);
-            String timeZoneName = dateCache.timeZoneDisplayName(t.isDST());
-            if (!timeZoneName.isEmpty())
-                builder.append(" ("_s, timeZoneName, ')');
+            consume(destination) = t.utcOffsetInMinute() < 0 ? '-' : '+';
+            writeTwoDigits(destination, offset / 60);
+            writeTwoDigits(destination, offset % 60);
+            timeZoneName = dateCache.timeZoneDisplayName(t.isDST());
         }
     }
 
-    return WTF::move(builder).toString();
+    auto result = std::span<const Latin1Character> { buffer }.first(buffer.size() - destination.size());
+    if (timeZoneName.isEmpty())
+        return result;
+    return makeString(result, " ("_s, timeZoneName, ')');
 }
 
 } // namespace JSC
-
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
