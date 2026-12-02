@@ -636,9 +636,6 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
         console.assert(breakpoint.domNode instanceof WI.DOMNode, breakpoint);
         console.assert(target.hasCommand("DOMDebugger.setDOMBreakpoint"), "Target does not support DOM breakpoints", target);
 
-        if (!this._restoringBreakpoints && !WI.debuggerManager.breakpointsDisabledTemporarily)
-            WI.debuggerManager.breakpointsEnabled = true;
-
         target.DOMDebuggerAgent.setDOMBreakpoint.invoke({
             nodeId: breakpoint.domNode.backendNodeId,
             type: breakpoint.type,
@@ -719,12 +716,7 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
             return;
 
         let commandArguments = this._commandArgumentsForEventBreakpoint(breakpoint);
-
-        if (!this._restoringBreakpoints && !WI.debuggerManager.breakpointsDisabledTemporarily)
-            WI.debuggerManager.breakpointsEnabled = true;
-
         commandArguments.options = breakpoint.optionsToProtocol();
-
         target.DOMDebuggerAgent.setEventBreakpoint.invoke(commandArguments);
     }
 
@@ -741,9 +733,6 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
     _setURLBreakpoint(breakpoint, target)
     {
         console.assert(!breakpoint.disabled, breakpoint);
-
-        if (!this._restoringBreakpoints && !WI.debuggerManager.breakpointsDisabledTemporarily)
-            WI.debuggerManager.breakpointsEnabled = true;
 
         target.DOMDebuggerAgent.setURLBreakpoint.invoke({
             url: breakpoint.url,

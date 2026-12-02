@@ -1944,9 +1944,6 @@ WI.DOMManager = class DOMManager extends WI.Object
         let eventListener = breakpoint.eventListener;
         console.assert(eventListener);
 
-            if (!WI.debuggerManager.breakpointsDisabledTemporarily)
-                WI.debuggerManager.breakpointsEnabled = true;
-
         target.DOMAgent.setBreakpointForEventListener.invoke({
             eventListenerId: eventListener.eventListenerId,
             options: breakpoint.optionsToProtocol(),

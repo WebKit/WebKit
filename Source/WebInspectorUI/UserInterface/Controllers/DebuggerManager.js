@@ -1420,9 +1420,6 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         console.assert(!breakpoint.disabled, breakpoint);
         console.assert(WI.SymbolicBreakpoint.supported(target), target);
 
-        if (!this._restoringBreakpoints && !this.breakpointsDisabledTemporarily)
-            this.breakpointsEnabled = true;
-
         target.DebuggerAgent.addSymbolicBreakpoint.invoke({
             symbol: breakpoint.symbol,
             caseSensitive: breakpoint.caseSensitive,
@@ -1481,9 +1478,6 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
     _updateSpecialBreakpoint(breakpoint, specificTarget)
     {
         console.assert(breakpoint.special, breakpoint);
-
-        if (!breakpoint.disabled && !this._restoringBreakpoints && !this.breakpointsDisabledTemporarily)
-            this.breakpointsEnabled = true;
 
         let targets = specificTarget ? [specificTarget] : this.#allSupportedTargets();
 
