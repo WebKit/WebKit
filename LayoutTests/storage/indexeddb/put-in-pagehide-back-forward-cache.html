@@ -1,0 +1,82 @@
+<!-- webkit-test-runner [ UsesBackForwardCache=true ] -->
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../resources/js-test.js"></script>
+<script>
+description("Tests that a write made to IndexedDB in a pagehide handler is committed when the page enters the back/forward cache.");
+jsTestIsAsync = true;
+
+let database;
+const transactionCompleted = Promise.withResolvers();
+
+window.addEventListener("load", () => {
+    indexedDB.deleteDatabase("put-in-pagehide-back-forward-cache").onsuccess = () => {
+        const openRequest = indexedDB.open("put-in-pagehide-back-forward-cache");
+        openRequest.onupgradeneeded = () => {
+            openRequest.result.createObjectStore("state");
+        };
+        openRequest.onerror = () => {
+            testFailed("Failed to open the database");
+            finishJSTest();
+        };
+        openRequest.onsuccess = () => {
+            database = openRequest.result;
+            setTimeout(() => {
+                window.location = "../../fast/history/resources/page-cache-helper.html";
+            }, 0);
+        };
+    };
+});
+
+window.addEventListener("pagehide", (event) => {
+    if (!event.persisted) {
+        debug("pagehide - not entering back/forward cache");
+        testFailed("Page failed to enter the back/forward cache");
+        testRunner.forceImmediateCompletion();
+        return;
+    }
+
+    debug("pagehide - entering back/forward cache");
+
+    const transaction = database.transaction("state", "readwrite");
+    const putRequest = transaction.objectStore("state").put("saved in pagehide", "key");
+    putRequest.onsuccess = () => {
+        debug("put request succeeded");
+    };
+    putRequest.onerror = () => {
+        testFailed("put request failed: " + putRequest.error.name + ": " + putRequest.error.message);
+    };
+    transaction.onabort = () => {
+        testFailed("transaction aborted");
+        finishJSTest();
+    };
+    transaction.oncomplete = transactionCompleted.resolve;
+    transaction.commit();
+});
+
+window.addEventListener("pageshow", async (event) => {
+    if (!event.persisted) {
+        debug("pageshow - not from back/forward cache");
+        return;
+    }
+
+    debug("pageshow - from back/forward cache");
+
+    await transactionCompleted.promise;
+    debug("transaction completed");
+
+    const getRequest = database.transaction("state").objectStore("state").get("key");
+    getRequest.onsuccess = () => {
+        storedValue = getRequest.result;
+        shouldBeEqualToString("storedValue", "saved in pagehide");
+        finishJSTest();
+    };
+    getRequest.onerror = () => {
+        testFailed("get request failed: " + getRequest.error.name + ": " + getRequest.error.message);
+        finishJSTest();
+    };
+});
+</script>
+</body>
+</html>
