@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2026 Apple Inc. All rights reserved.
+ * Copyright (C) 2026 Igalia S.L.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -91,6 +92,19 @@ void skipSuite(const char* name, const char* why)
     dataLogLn("SKIP: ", name, ": ", why);
 }
 
+bool linuxSkip(const char* name, const char* why)
+{
+#if OS(LINUX)
+    // FIXME: Implement the corpse functionality these suites need on Linux.
+    skipSuite(name, why);
+    return true;
+#else
+    UNUSED_PARAM(name);
+    UNUSED_PARAM(why);
+    return false;
+#endif
+}
+
 #if OS(DARWIN)
 
 unsigned machPortNameCount()
@@ -172,7 +186,11 @@ struct ParkedThreads::Thread {
 static void* parkThread(void* argument)
 {
     auto* thread = static_cast<ParkedThreads::Thread*>(argument);
+#if OS(DARWIN)
     pthread_setname_np(thread->name.c_str());
+#else
+    pthread_setname_np(pthread_self(), thread->name.c_str());
+#endif
 
     pthread_mutex_lock(&parkMutex);
     ++parkedCount;

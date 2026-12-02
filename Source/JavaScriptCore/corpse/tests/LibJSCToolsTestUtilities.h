@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2026 Apple Inc. All rights reserved.
+ * Copyright (C) 2026 Igalia S.L.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -61,6 +62,8 @@ extern const char* suiteFilter;
 extern bool verbose;
 
 void skipSuite(const char* name, const char* why);
+
+bool linuxSkip(const char* name, const char* why);
 
 // Announces a suite, times it, and reports on the way out. Destroyed on every path out
 // of a suite, including the early returns a suite takes when it cannot set itself up.
@@ -170,7 +173,11 @@ public:
 
     // pthread keeps a thread name in a fixed buffer, so a longer name arrives cut
     // to this length.
+#if OS(DARWIN)
     static constexpr size_t maximumNameLength = 63;
+#else
+    static constexpr size_t maximumNameLength = 15;
+#endif
 
     ~ParkedThreads();
 
