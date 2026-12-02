@@ -3059,7 +3059,8 @@ void RenderLayerBacking::updateClippingStackLayerGeometry(LayerAncestorClippingS
 
             auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(box->usedStyle(), box->borderBoxRect());
             auto shapePath = borderShape.pathForInnerShape(pixelSnappingScaleFactor);
-            auto clipOffsetInBox = box->overflowClipRect(LayoutPoint { }).location();
+            // Not overflowClipRect(): it is infinite in the unclipped axis of a single-axis clip.
+            auto clipOffsetInBox = protect(m_owningLayer)->convertToLayerCoords(entry.clipData.clippingLayer.get(), entry.clipData.clipRect.rect().location(), RenderLayer::AdjustForColumns);
             shapePath.translate(FloatSize { -clipOffsetInBox.x().toFloat(), -clipOffsetInBox.y().toFloat() });
 
             Ref shapeMaskLayer = *entry.shapeMaskLayer;
