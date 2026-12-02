@@ -447,7 +447,7 @@ void RenderTreeUpdater::updateElementRenderer(Element& element, const Style::Ele
         if (elementUpdateStyle->display() != Style::DisplayType::Contents || !element.hasDisplayContents())
             return false;
         CheckedPtr oldStyle = element.renderOrDisplayContentsStyle();
-        return oldStyle && Style::highlightPseudoElementStyleChangeRequiresRepaint(*oldStyle, *elementUpdateStyle);
+        return oldStyle && Style::highlightPseudoElementStyleChangeRequiresRepaint(*oldStyle, elementUpdateStyle.get());
     }();
 
     bool shouldTearDownRenderers = [&]() {
