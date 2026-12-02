@@ -2101,7 +2101,7 @@ RegisterID* BytecodeGenerator::emitLoad(RegisterID* dst, UniquedStringImpl* uid)
     ASSERT(!uid->isSymbol());
     JSString*& stringInMap = m_stringMap.add(uid, nullptr).iterator->value;
     if (!stringInMap)
-        stringInMap = jsOwnedString(vm(), *uid);
+        stringInMap = jsString(vm(), *uid);
 
     return emitLoad(dst, JSValue(stringInMap));
 }
@@ -3491,11 +3491,13 @@ JSString* BytecodeGenerator::addStringConstant(UniquedStringImpl* uid)
 // The JSCellButterfly holding the elements of a constant array literal keeps them alive, so they do not need constant registers.
 JSString* BytecodeGenerator::stringForArrayBufferElement(UniquedStringImpl* uid)
 {
-    return vm().atomStringToJSStringMap.ensureValue(uid, [&] -> JSString* {
+    JSString* string = vm().atomStringToJSStringMap.ensureValue(uid, [&] -> JSString* {
         if (JSString* string = m_stringMap.get(uid))
             return string;
         return jsString(vm(), *uid);
     });
+    ASSERT(string->tryGetValueImpl() == uid);
+    return string;
 }
 
 RegisterID* BytecodeGenerator::addTemplateObjectConstant(Ref<TemplateObjectDescriptor>&& descriptor, int endOffset)

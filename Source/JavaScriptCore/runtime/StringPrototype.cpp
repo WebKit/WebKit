@@ -1178,12 +1178,13 @@ JSCell* stringSplitFast(JSGlobalObject* globalObject, JSString* thisString, JSSt
                 char16_t character = input[i];
                 auto* string = jsSingleCharacterString(vm, character);
                 if (makeAtomStringsArray && character > maxSingleCharacterString) [[unlikely]] {
-                    Identifier identifier = string->toIdentifier(globalObject);
+                    auto atom = string->toAtomString(globalObject);
                     RETURN_IF_EXCEPTION(scope, { });
                     DeferGC defer(vm);
-                    string = vm.atomStringToJSStringMap.ensureValue(identifier.impl(), [&] {
-                        return string; // string was already atomized by toIdentifier()
+                    string = vm.atomStringToJSStringMap.ensureValue(atom.data, [&] {
+                        return string;
                     });
+                    ASSERT(string->tryGetValueImpl() == atom.data);
                 }
                 newButterfly->setIndex(vm, i, string);
             }
