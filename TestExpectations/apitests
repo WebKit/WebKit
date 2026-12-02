@@ -311,7 +311,6 @@ webkit.org/b/333869 [ ios ] TestWebKitAPI.SiteIsolation.PrintProcessDrawsPageWit
 webkit.org/b/325842 [ mac release ] TestWebKitAPI.SiteIsolation.ProcessReuse [ Pass Crash ]
 webkit.org/b/325842 [ mac release ] TestWebKitAPI.SiteIsolation.ProcessReuseWithBFCache [ Pass Crash ]
 webkit.org/b/332436 [ mac release ] TestWebKitAPI.SiteIsolationDragAndDropTests/dragMovingBetweenMainFrameAndCrossOriginIframeFiresDragleaveInFrameItLeaves(siteIsolationEnabled:) [ Pass Failure ]
-webkit.org/b/333864 [ ios ] TestWebKitAPI.SiteIsolationProvisionalPageTests/iframeRendersAfterCancelledNavigationInItsProcessForOpenedPage() [ Skip ]
 rdar://134545195 TestWebKitAPI.SleepDisabler.Basic [ Skip ]
 rdar://134545195 TestWebKitAPI.SleepDisabler.ChangeSrc [ Skip ]
 rdar://134545195 TestWebKitAPI.SleepDisabler.Close [ Skip ]
