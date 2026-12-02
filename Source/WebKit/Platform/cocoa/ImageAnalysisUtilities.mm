@@ -482,7 +482,7 @@ void recognizeText(CGImageRef image, std::optional<TextRecognitionLevel> level, 
         if (error)
             return completion(nil, error);
 
-        RetainPtr text = adoptNS([NSMutableString new]);
+        SUPPRESS_RETAINPTR_CTOR_ADOPT RetainPtr text = adoptNS([NSMutableString new]);
         for (auto& line : borrow(lines)) {
             if ([text length])
                 [text appendString:@" "];
