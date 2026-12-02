@@ -95,6 +95,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/xhr/content-type-unmodified.any.js
 /LayoutTests/imported/w3c/web-platform-tests/xhr/cookies.http.html
 /LayoutTests/imported/w3c/web-platform-tests/xhr/cors-expose-star.sub.any.js
+/LayoutTests/imported/w3c/web-platform-tests/xhr/cors-upload-listener-preflight.any.js
 /LayoutTests/imported/w3c/web-platform-tests/xhr/cors-upload.any.js
 /LayoutTests/imported/w3c/web-platform-tests/xhr/data-uri.htm
 /LayoutTests/imported/w3c/web-platform-tests/xhr/event-abort.any.js

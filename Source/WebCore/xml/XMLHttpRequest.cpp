@@ -598,7 +598,7 @@ ExceptionOr<void> XMLHttpRequest::createRequest()
 
     {
         Locker locker { m_gcLock };
-        if (m_async && m_upload && m_upload->hasEventListeners())
+        if (m_async && m_requestEntityBody && m_upload && m_upload->hasEventListeners())
             m_uploadListenerFlag = true;
     }
     ResourceRequest request(URL { m_url });

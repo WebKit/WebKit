@@ -48,6 +48,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/xhr/resources/chunked.py
 /LayoutTests/imported/w3c/web-platform-tests/xhr/resources/conditional.py
 /LayoutTests/imported/w3c/web-platform-tests/xhr/resources/content.py
+/LayoutTests/imported/w3c/web-platform-tests/xhr/resources/cors-upload-listener-timing.py
 /LayoutTests/imported/w3c/web-platform-tests/xhr/resources/corsenabled.py
 /LayoutTests/imported/w3c/web-platform-tests/xhr/resources/delay.py
 /LayoutTests/imported/w3c/web-platform-tests/xhr/resources/echo-content-cors.py

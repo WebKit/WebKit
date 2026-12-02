@@ -1,0 +1,8 @@
+
+PASS Asynchronous POST with a body and upload listeners forces a CORS-preflight request
+PASS Asynchronous POST with an empty body and upload listeners forces a CORS-preflight request
+PASS Asynchronous POST without a body and upload listeners does not force a CORS-preflight request
+PASS Asynchronous GET with upload listeners does not force a CORS-preflight request
+PASS Asynchronous GET with an ignored body and upload listeners does not force a CORS-preflight request
+PASS Synchronous POST with a body and upload listeners does not force a CORS-preflight request
+
