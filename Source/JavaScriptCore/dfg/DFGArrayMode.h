@@ -216,6 +216,7 @@ public:
     }
     
     static ArrayMode fromObserved(ArrayProfile, Array::Action, bool makeSafe);
+    static ArrayMode fromObservedForElementAccess(ArrayProfile, Array::Action, bool makeSafe);
 
     ArrayMode withType(Array::Type type) const
     {

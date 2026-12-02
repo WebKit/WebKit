@@ -189,6 +189,24 @@ ArrayMode ArrayMode::fromObserved(ArrayProfile profile, Array::Action action, bo
     }
 }
 
+ArrayMode ArrayMode::fromObservedForElementAccess(ArrayProfile profile, Array::Action action, bool makeSafe)
+{
+    ArrayMode result = fromObserved(profile, action, makeSafe);
+    if (!result.doesConversion() || (result.type() != Array::ArrayStorage && result.type() != Array::SlowPutArrayStorage))
+        return result;
+
+    // Converting to ArrayStorage is one-way, and each converted array carries the slower storage to every
+    // other site it reaches.
+    constexpr ArrayModes storageModes = asArrayModesIgnoringTypedArrays(NonArrayWithArrayStorage)
+        | asArrayModesIgnoringTypedArrays(ArrayWithArrayStorage)
+        | asArrayModesIgnoringTypedArrays(NonArrayWithSlowPutArrayStorage)
+        | asArrayModesIgnoringTypedArrays(ArrayWithSlowPutArrayStorage);
+    if (!(profile.observedArrayModes() & ~storageModes))
+        return result;
+    Array::Class nonArray = profile.usesOriginalArrayStructures() ? Array::OriginalNonArray : Array::NonArray;
+    return ArrayMode(Array::Generic, nonArray, Array::AsIs, action).withProfile(profile, makeSafe);
+}
+
 NODELETE static bool canBecomeGetArrayLength(Graph& graph, Node* node)
 {
     if (node->op() == GetArrayLength)

@@ -1376,6 +1376,13 @@ private:
         return ArrayMode::fromObserved(profile, action, profile.outOfBounds());
     }
 
+    ArrayMode getArrayModeForElementAccess(ArrayProfile& liveProfile, Array::Action action)
+    {
+        liveProfile.computeUpdatedPrediction(m_inlineStackTop->m_profiledBlock);
+        ArrayProfile profile = liveProfile;
+        return ArrayMode::fromObservedForElementAccess(profile, action, profile.outOfBounds());
+    }
+
     bool profiledArrayMayBeRegExpMatchesArray()
     {
         CodeBlock* codeBlock = m_inlineStackTop->m_profiledBlock;
@@ -9526,7 +9533,7 @@ void ByteCodeParser::parseBlock(unsigned limit)
                     NEXT_OPCODE(op_get_by_val);
                 }
             }
-            ArrayMode arrayMode = getArrayMode(bytecode.metadata(codeBlock).m_arrayProfile, Array::Read);
+            ArrayMode arrayMode = getArrayModeForElementAccess(bytecode.metadata(codeBlock).m_arrayProfile, Array::Read);
             // FIXME: We could consider making this not vararg, since it only uses three child
             // slots.
             // https://bugs.webkit.org/show_bug.cgi?id=184192
@@ -12032,7 +12039,7 @@ void ByteCodeParser::handlePutByVal(Bytecode bytecode, BytecodeIndex osrExitInde
             return;
     }
 
-    ArrayMode arrayMode = getArrayMode(bytecode.metadata(codeBlock).m_arrayProfile, Array::Write);
+    ArrayMode arrayMode = getArrayModeForElementAccess(bytecode.metadata(codeBlock).m_arrayProfile, Array::Write);
 
     addVarArgChild(base);
     addVarArgChild(property);
