@@ -29,7 +29,11 @@ if (ENABLE_FUZZILLI)
 endif ()
 
 if (ENABLE_JAVASCRIPTCORE_TOOLS)
-    set(mya_SOURCES ../mya/mya.cpp)
+    set(mya_SOURCES
+        ../mya/mya.cpp
+
+        ../mya/shell/MyaHistory.cpp
+    )
     set(mya_FRAMEWORKS
         JavaScriptCore
         WTF
@@ -38,6 +42,7 @@ if (ENABLE_JAVASCRIPTCORE_TOOLS)
 
     set(mya_PRIVATE_INCLUDE_DIRECTORIES
         $<TARGET_PROPERTY:JavaScriptCore,INCLUDE_DIRECTORIES>
+        ${JAVASCRIPTCORE_DIR}/mya/shell
     )
 
     set(mya_LIBRARIES JavaScriptCoreTools)

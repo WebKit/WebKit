@@ -27,6 +27,9 @@
 
 #if ENABLE(LIB_JSC_TOOLS)
 
+#include "MyaHistory.h"
+#include "MyaLexer.h"
+#include "MyaReadline.h"
 #include <JavaScriptCore/CorpseAddress.h>
 #include <JavaScriptCore/CorpseClient.h>
 #include <JavaScriptCore/CorpseProcess.h>
@@ -35,24 +38,17 @@
 #include <JavaScriptCore/CorpseThread.h>
 #include <algorithm>
 #include <ctype.h>
-#include <errno.h>
-#include <fcntl.h>
 #include <limits.h>
 #include <memory>
-#include <pwd.h>
 #include <span>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <string>
 #include <string_view>
-#include <sys/stat.h>
 #include <sys/types.h>
-#include <unistd.h>
-#include <vector>
 #include <wtf/ASCIICType.h>
 #include <wtf/Assertions.h>
-#include <wtf/CheckedArithmetic.h>
 #include <wtf/DoublyLinkedList.h>
 #include <wtf/HashMap.h>
 #include <wtf/Ref.h>
@@ -62,15 +58,6 @@
 #include <wtf/text/ASCIILiteral.h>
 #include <wtf/text/CString.h>
 
-#if HAVE(READLINE)
-// readline/history.h has a Function typedef that conflicts with WTF::Function;
-// rename it across these includes to avoid the clash.
-#define Function ReadlineFunction
-#include <readline/history.h>
-#include <readline/readline.h>
-#undef Function
-#endif
-
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
 using JSC::Corpse::Address;
@@ -79,91 +66,6 @@ using JSC::Corpse::Snapshot;
 using JSC::Corpse::Thread;
 
 namespace Mya {
-
-// A lexer over a null-terminated string. Parsing methods skip leading
-// whitespace and advance past whatever they consume; a failed parse leaves the
-// position where it was. A Lexer is essentially made up of a position in the
-// string. So copying one is how you look ahead without committing.
-class Lexer {
-public:
-    explicit Lexer(const char* text)
-        : m_at(text)
-    {
-    }
-
-    void skipWhitespace()
-    {
-        while (isTabOrSpace(*m_at))
-            ++m_at;
-    }
-
-    // True if only whitespace remains.
-    bool atEnd()
-    {
-        skipWhitespace();
-        return !*m_at;
-    }
-
-    // The next non-whitespace character, or '\0' at end of input.
-    char peek()
-    {
-        skipWhitespace();
-        return *m_at;
-    }
-
-    // Consumes and returns the next whitespace-delimited token, which is empty
-    // at end of input.
-    std::string_view nextToken()
-    {
-        skipWhitespace();
-        const char* start = m_at;
-        while (*m_at && !isTabOrSpace(*m_at))
-            ++m_at;
-        return std::string_view(start, static_cast<size_t>(m_at - start));
-    }
-
-    // Consumes the next token only if it matches word.
-    bool consumeToken(const char* word)
-    {
-        Lexer probe = *this;
-        if (probe.nextToken() != word)
-            return false;
-        *this = probe;
-        return true;
-    }
-
-    // Consumes the next non-whitespace character only if it matches c.
-    bool consumeChar(char c)
-    {
-        skipWhitespace();
-        if (*m_at != c)
-            return false;
-        ++m_at;
-        return true;
-    }
-
-    // Consumes a positive number from the specified `minimum` upwards, but capped at INT_MAX.
-    template<long minimum = 0, typename T>
-    bool consumeUint32(T& out)
-    {
-        skipWhitespace();
-        if (!isASCIIDigit(*m_at))
-            return false; // Rejects cases like -0, -1, +3, which strtol allows.
-        errno = 0;
-        char* end = nullptr;
-        long value = strtol(m_at, &end, 10);
-        if (end == m_at || errno || value < minimum || value > INT_MAX)
-            return false;
-        m_at = end;
-        out = static_cast<T>(value);
-        return true;
-    }
-
-    bool consumePID(pid_t& pid) { return consumeUint32<1>(pid); }
-
-private:
-    const char* m_at;
-};
 
 class Shell {
 public:
@@ -178,7 +80,7 @@ public:
         auto action = parseArguments(argc, argv);
         switch (action) {
         case ContinuationAction::Continue:
-            openHistory();
+            m_history.open();
             runInteractive();
             return 0;
         case ContinuationAction::Exit:
@@ -192,17 +94,6 @@ public:
 
 private:
     static constexpr const char* prompt = ">>> ";
-    static constexpr const char* historyDirName = ".mya";
-    static constexpr const char* historyFileName = "history";
-    static constexpr unsigned defaultMaxHistoryEntries = 50;
-    static constexpr unsigned minHistorySize = 5;
-
-    // The history file records the target max history entries in its first line, followed by
-    // historical commands. To avoid re-writing the file on every new command, we allow the file
-    // to exceed the max entries by maxOverflowEntries, before we do a re-write to purge
-    // the extra entries. We will keep appending to the same file until the re-write is needed.
-    static constexpr const char* maxEntriesHeaderPrefix = "max entries ";
-    static constexpr unsigned maxOverflowEntries = 100;
 
     static void printUsage(FILE* out)
     {
@@ -262,7 +153,7 @@ private:
         fputs("\n", out);
         fputs("  `history` may be abbreviated as `hi` or `hist`.\n", out);
         fprintf(out, "  Command history is kept (defaults up to %u entries) in ~/%s/%s.\n",
-            defaultMaxHistoryEntries, historyDirName, historyFileName);
+            History::defaultMaxEntries, History::directoryName, History::fileName);
 #if HAVE(READLINE)
         fputs("  It is navigable with the Up/Down arrows and Ctrl-R reverse search.\n", out);
 #endif
@@ -735,14 +626,7 @@ private:
         // Unlink the non-owning list before destroying the Snapshots it points at.
         m_snapshots.clear();
         m_snapshotsById.clear();
-        if (m_historyFile) {
-            fclose(m_historyFile);
-            m_historyFile = nullptr;
-        }
-        if (m_historyDirDescriptor >= 0) {
-            close(m_historyDirDescriptor);
-            m_historyDirDescriptor = -1;
-        }
+        m_history.close();
     }
 
     // Prompts for confirmation before quitting. Enter (empty) defaults to yes.
@@ -803,89 +687,12 @@ private:
             fputs("No snapshot in use.\n", stdout);
     }
 
-    void printHistory()
-    {
-        if (!m_history.size()) {
-            printf("History is empty.\n");
-            return;
-        }
-        for (size_t i = 0; i < m_history.size(); ++i)
-            printf("%5zu  %s\n", i + 1, m_history[i].c_str());
-    }
-
-    // Drops the `count` oldest entries.
-    void clearHistory(unsigned count)
-    {
-        if (!count) {
-            fputs("Nothing to do for clearing 0 history entries.\n", stdout);
-            return;
-        }
-        if (m_history.empty()) {
-            fputs("History is already empty.\n", stdout);
-            return;
-        }
-        unsigned removeCount = count >= m_history.size() ? safeCast<unsigned>(m_history.size()) : count;
-        m_history.erase(m_history.begin(), m_history.begin() + removeCount);
-#if HAVE(READLINE)
-        // readline has no way to drop individual entries, so rebuild its history
-        // from the cache to keep the arrow keys in sync.
-        clear_history();
-        for (const std::string& command : m_history)
-            add_history(command.c_str());
-#endif
-        if (m_historyFile && !rewriteHistoryFile()) {
-            fputs("mya: Failed to clear history file.\n", stderr);
-            return;
-        }
-        if (m_history.empty()) {
-            if (removeCount == 1)
-                printf("Cleared 1 history entry.\n");
-            else
-                printf("Cleared %u history entries.\n", removeCount);
-        } else if (removeCount == 1)
-            printf("Cleared the oldest history entry.\n");
-        else
-            printf("Cleared the %u oldest history entries.\n", removeCount);
-    }
-
-    void printHistorySize()
-    {
-        printf("History holds %zu of %u entries.\n", m_history.size(), m_maxHistoryEntries);
-    }
-
-    // Sets how many entries the history keeps, purging the oldest if the new
-    // capacity is smaller than what is currently stored.
-    void setMaxHistorySize(unsigned capacity)
-    {
-        if (capacity < minHistorySize) {
-            capacity = minHistorySize;
-            printf("Minimum history size is %u.\n", minHistorySize);
-        }
-        if (m_maxHistoryEntries == capacity) {
-            printf("Maximum history size is already %u.\n", m_maxHistoryEntries);
-            return;
-        }
-        m_maxHistoryEntries = capacity;
-        boundReadlineHistory();
-        if (m_history.size() > m_maxHistoryEntries) {
-            m_history.erase(m_history.begin(), m_history.end() - m_maxHistoryEntries);
-#if HAVE(READLINE)
-            clear_history();
-            for (const std::string& command : m_history)
-                add_history(command.c_str());
-#endif
-        }
-        if (!rewriteHistoryFile())
-            fputs("mya: The new size applies to this session only.\n", stderr);
-        printHistorySize();
-    }
-
     // Dispatches the `history ...` subcommands. `lex` is positioned after the
     // "history" command word.
     void handleHistory(Lexer lex)
     {
         if (lex.atEnd()) {
-            printHistory();
+            m_history.print();
             return;
         }
         if (lex.consumeToken("clear")) {
@@ -898,12 +705,12 @@ private:
                 }
                 count = parsed;
             }
-            clearHistory(count);
+            m_history.clear(count);
             return;
         }
         if (lex.consumeToken("size")) {
             if (lex.atEnd()) {
-                printHistorySize();
+                m_history.printSize();
                 return;
             }
             unsigned capacity = 0;
@@ -911,7 +718,7 @@ private:
                 fputs("Usage: history size [<n>]\n", stderr);
                 return;
             }
-            setMaxHistorySize(capacity);
+            m_history.setMaxSize(capacity);
             return;
         }
         std::string_view token = lex.nextToken();
@@ -926,14 +733,14 @@ private:
     {
         std::string command;
         if (lex.consumeChar('!') && lex.atEnd()) {
-            if (m_history.empty()) {
+            if (m_history.entries().empty()) {
                 fputs("mya: No commands in history\n", stderr);
                 return;
             }
-            command = m_history.back();
+            command = m_history.entries().back();
         } else {
             unsigned index = 0;
-            if (!lex.consumeUint32(index) || !lex.atEnd() || index > m_history.size()) {
+            if (!lex.consumeUint32(index) || !lex.atEnd() || index > m_history.entries().size()) {
                 fprintf(stderr, "mya: %s: event not found\n", line);
                 return;
             }
@@ -941,327 +748,12 @@ private:
                 fprintf(stderr, "mya: %s: invalid history entry\n", line);
                 return;
             }
-            command = m_history[index - 1];
+            command = m_history.entries()[index - 1];
         }
         // Echo the resolved command, then run it as if it had been typed. The
         // replayed command records itself; the "!" reference is not recorded.
         printf("%s\n", command.c_str());
         handleLine(command.c_str());
-    }
-
-    static bool isRunningAsRoot() { return !geteuid(); }
-
-    // The directory that holds the history file, empty if the user has no home
-    // directory to put it in.
-    //
-    // We deliberately keep root (when run with sudo)'s history file distinct from
-    // the non-root user's. This is better for security (root is not dependent on
-    // non-root user data), and does not block the non-root user from accessing
-    // their history if the last mya run was via sudo and the history file was
-    // updated by root (and ownership changed).
-    static std::string historyDirectory()
-    {
-        const char* home = nullptr;
-        if (isRunningAsRoot()) {
-            if (const struct passwd* entry = getpwuid(0))
-                home = entry->pw_dir;
-        } else {
-            home = getenv("HOME");
-            if (!home || !*home) {
-                if (const struct passwd* entry = getpwuid(getuid()))
-                    home = entry->pw_dir;
-            }
-        }
-        if (!home || !*home)
-            return { };
-
-        std::string directory = home;
-        if (directory.back() != '/')
-            directory += '/';
-        directory += historyDirName;
-        return directory;
-    }
-
-    void boundReadlineHistory()
-    {
-#if HAVE(READLINE)
-        // libedit only applies the bound when an entry is added, so lowering it does
-        // not shorten the existing list: callers that shrink the cache must rebuild
-        // readline's list as well for the change to take effect immediately.
-        stifle_history(safeCast<int>(m_maxHistoryEntries));
-#endif
-    }
-
-    // Opens the history file for read+write, creating it if absent, and loads any
-    // stored commands into the cache. If it cannot be opened, the cache stays in
-    // memory only for the session.
-    //
-    // The file lives under the user's home directory, not the working directory:
-    // mya carries a debugger entitlement and its own usage suggests running it as
-    // root, so it must not be steered into writing through a path controlled by
-    // whoever owns the directory it happens to be started in. Both path
-    // components are opened O_NOFOLLOW, so a symlink planted at either one is
-    // refused rather than followed, and the file is never opened with O_TRUNC.
-    void openHistory()
-    {
-        boundReadlineHistory();
-
-        std::string directory = historyDirectory();
-        if (directory.empty()) {
-            fputs("mya: No home directory, so command history will not be saved.\n", stderr);
-            return;
-        }
-
-        if (isRunningAsRoot()) {
-            fprintf(stderr, "mya: Running as root: using history file %s/%s.\n",
-                directory.c_str(), historyFileName);
-        }
-
-        if (mkdir(directory.c_str(), 0700) && errno != EEXIST) {
-            fprintf(stderr, "mya: Could not create %s: %s\n", directory.c_str(), strerror(errno));
-            return;
-        }
-
-        int directoryDescriptor = open(directory.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-        if (directoryDescriptor < 0) {
-            fprintf(stderr, "mya: Could not open %s: %s\n", directory.c_str(), strerror(errno));
-            return;
-        }
-
-        int fileDescriptor = openat(directoryDescriptor, historyFileName, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
-        if (fileDescriptor < 0) {
-            fprintf(stderr, "mya: Could not open %s/%s: %s\n", directory.c_str(), historyFileName, strerror(errno));
-            close(directoryDescriptor);
-            return;
-        }
-
-        // Anything other than a regular file is not something mya wrote: reading a
-        // FIFO here would block the shell before it ever prompted. So, we decline to open
-        // any non-regular files.
-        struct stat status;
-        if (fstat(fileDescriptor, &status) || !S_ISREG(status.st_mode)) {
-            fprintf(stderr, "mya: %s/%s is not a regular file, so command history will not be saved.\n",
-                directory.c_str(), historyFileName);
-            close(fileDescriptor);
-            close(directoryDescriptor);
-            return;
-        }
-
-        m_historyFile = fdopen(fileDescriptor, "r+");
-        if (!m_historyFile) {
-            close(fileDescriptor);
-            close(directoryDescriptor);
-            return;
-        }
-
-        // Held for the session: rewriting the file creates and renames through this
-        // descriptor, so the replacement lands in the directory that was checked
-        // here rather than wherever the path may point by then.
-        m_historyDirDescriptor = directoryDescriptor;
-
-        loadHistory();
-    }
-
-    // Reads the cap out of a "max entries <n>" header line. Returns 0 if `line` does not
-    // contain the header, which means the file is corrupted.
-    static unsigned parseMaxEntriesHeader(const char* line)
-    {
-        size_t prefixLength = strlen(maxEntriesHeaderPrefix);
-        if (!std::string_view(line).starts_with(maxEntriesHeaderPrefix))
-            return 0;
-        Lexer lex(line + prefixLength);
-        unsigned entries = 0;
-        if (!lex.consumeUint32<1>(entries) || !lex.atEnd())
-            return 0;
-        // We deliberately allow reading a capacity value below minHistorySize so that we can
-        // print a meaningful error message about it in the caller.
-        return entries;
-    }
-
-    void loadHistory()
-    {
-        if (!m_historyFile)
-            return;
-        rewind(m_historyFile);
-
-        char buffer[4096];
-        unsigned capacity = 0;
-        if (fgets(buffer, sizeof(buffer), m_historyFile)) {
-            buffer[strcspn(buffer, "\n")] = '\0';
-            capacity = parseMaxEntriesHeader(buffer);
-            if (!capacity) {
-                fprintf(stderr, "mya: Corrupted file: ~/%s/%s does not start with a valid header (\"%s<n>\"); starting a new one.\n",
-                    historyDirName, historyFileName, maxEntriesHeaderPrefix);
-            } else if (capacity < minHistorySize) {
-                fprintf(stderr, "mya: Corrupted file: ~/%s/%s header asks for fewer than the minimum %u entries;"
-                    " starting a new one.\n", historyDirName, historyFileName, minHistorySize);
-                capacity = 0; // Treat as error.
-            }
-        }
-        if (!capacity) {
-            rewriteHistoryFile(); // Invalid header. Reset the history file.
-            return;
-        }
-        m_maxHistoryEntries = capacity;
-        boundReadlineHistory();
-
-        Vector<std::string> entries;
-        while (fgets(buffer, sizeof(buffer), m_historyFile)) {
-            buffer[strcspn(buffer, "\n")] = '\0';
-            if (!buffer[0])
-                continue;
-            if (isReplayCommand(buffer))
-                continue; // A ! replay command in history is invalid and not allowed. Skip.
-            entries.append(buffer);
-        }
-        m_entriesInHistoryFile = safeCast<unsigned>(entries.size());
-
-        // The cache never holds more than the capacity, however much the file holds.
-        unsigned keep = std::min(m_entriesInHistoryFile, m_maxHistoryEntries);
-        for (size_t i = entries.size() - keep; i < entries.size(); ++i) {
-            m_history.push_back(entries[i]);
-#if HAVE(READLINE)
-            add_history(entries[i].c_str());
-#endif
-        }
-
-        // Seek to the end so later commands append, and to satisfy the C rule
-        // that a positioning call separates a read from a following write.
-        if (fseek(m_historyFile, 0, SEEK_END))
-            fallBackToMemoryOnly("Could not read the history file", errno);
-    }
-
-    // Report the failure condition and switch to in-memory cache only history.
-    // The history file itself is left exactly as it was, and whatever was already
-    // read from it stays in the cache.
-    void fallBackToMemoryOnly(const char* what, int error)
-    {
-        fprintf(stderr, "mya: %s: %s\n", what, strerror(error));
-        fputs("mya: Command history is kept in memory only from here, and the saved"
-            " history is left as it is.\n", stderr);
-        if (m_historyFile) {
-            fclose(m_historyFile);
-            m_historyFile = nullptr;
-        }
-        if (m_historyDirDescriptor >= 0) {
-            close(m_historyDirDescriptor);
-            m_historyDirDescriptor = -1;
-        }
-    }
-
-    // Replaces the history file as a transaction i.e. the file either has the new
-    // history or remains the old one if something went wrong. It is never left half
-    // modified. This is done by writing the new file completely before replacing the
-    // old history file with it.
-    //
-    // In the event something went wrong, the in-memory cache retains its state, and
-    // may become out of sync with the history file.
-    bool rewriteHistoryFile()
-    {
-        if (!m_historyFile || m_historyDirDescriptor < 0)
-            return false;
-
-        // Qualified by pid so two mya instances cannot land on the same temporary.
-        char temporaryName[64];
-        SAFE_SPRINTF(std::span { temporaryName }, "%s.%d.tmp", ASCIILiteral::fromLiteralUnsafe(historyFileName),
-            static_cast<int>(getpid()));
-
-        int descriptor = openat(m_historyDirDescriptor, temporaryName,
-            O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
-        if (descriptor < 0 && errno == EEXIST) {
-            // Left behind by a run that died between creating and renaming.
-            unlinkat(m_historyDirDescriptor, temporaryName, 0);
-            descriptor = openat(m_historyDirDescriptor, temporaryName,
-                O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
-        }
-        if (descriptor < 0) {
-            fallBackToMemoryOnly("Could not create a temporary history file", errno);
-            return false;
-        }
-
-        FILE* replacement = fdopen(descriptor, "w+");
-        if (!replacement) {
-            int error = errno;
-            close(descriptor);
-            unlinkat(m_historyDirDescriptor, temporaryName, 0);
-            fallBackToMemoryOnly("Could not rewrite the history file", error);
-            return false;
-        }
-
-        fprintf(replacement, "%s%u\n", maxEntriesHeaderPrefix, m_maxHistoryEntries);
-        for (const std::string& command : m_history)
-            fprintf(replacement, "%s\n", command.c_str());
-
-        // Commit the contents before publishing them, so a crash cannot leave the
-        // rename pointing at a file that was never written.
-        int error = 0;
-        if (fflush(replacement) || fsync(fileno(replacement)))
-            error = errno;
-        else if (ferror(replacement))
-            error = EIO;
-        if (!error && renameat(m_historyDirDescriptor, temporaryName, m_historyDirDescriptor, historyFileName))
-            error = errno;
-        if (error) {
-            fclose(replacement);
-            unlinkat(m_historyDirDescriptor, temporaryName, 0);
-            fallBackToMemoryOnly("Could not rewrite the history file", error);
-            return false;
-        }
-
-        // The rename published the temporary file, so it is the history file now.
-        fclose(m_historyFile);
-        m_historyFile = replacement;
-        m_entriesInHistoryFile = safeCast<unsigned>(m_history.size());
-        if (fseek(m_historyFile, 0, SEEK_END)) {
-            fallBackToMemoryOnly("Could not rewrite the history file", errno);
-            return false;
-        }
-        return true;
-    }
-
-    static bool isReplayCommand(const char* line)
-    {
-        Lexer lex(line);
-        return lex.peek() == '!';
-    }
-
-    void recordCommand(const char* line)
-    {
-        // Do not allow replay commands in the history. They just pollute the history, and
-        // add recursion complexities in the replay execution code, which we want to prevent.
-        if (isReplayCommand(line))
-            return;
-
-        // Only filter an immediate repeat of the previous command.
-        if (!m_history.empty() && m_history.back() == line)
-            return;
-
-        m_history.push_back(line);
-#if HAVE(READLINE)
-        add_history(line);
-#endif
-        if (m_history.size() > m_maxHistoryEntries)
-            m_history.erase(m_history.begin());
-
-        if (!m_historyFile)
-            return;
-
-        fprintf(m_historyFile, "%s\n", line);
-        int error = 0;
-        if (fflush(m_historyFile))
-            error = errno;
-        else if (ferror(m_historyFile))
-            error = EIO;
-        if (error) {
-            fallBackToMemoryOnly("Could not append to the history file", error);
-            return;
-        }
-        ++m_entriesInHistoryFile;
-        // The sum cannot overflow: the capacity only ever comes from Lexer::consumeUint32,
-        // which rejects anything above INT_MAX, leaving room for the overflow
-        // allowance on top.
-        if (m_entriesInHistoryFile >= m_maxHistoryEntries + maxOverflowEntries)
-            rewriteHistoryFile();
     }
 
     void handleLine(const char* line)
@@ -1297,7 +789,7 @@ private:
             return;
         }
         if (is("st") || is("status")) {
-            recordCommand(line);
+            m_history.record(line);
             printStatus();
             return;
         }
@@ -1305,17 +797,17 @@ private:
             // A bare `history` only lists the history. Recording it would make
             // the last entry of every listing be the command that asked for it.
             if (!lex.atEnd())
-                recordCommand(line);
+                m_history.record(line);
             handleHistory(lex);
             return;
         }
         if (is("detach")) {
-            recordCommand(line);
+            m_history.record(line);
             detach();
             return;
         }
         if (is("attach")) {
-            recordCommand(line);
+            m_history.record(line);
             // Optional "--pid"/"-p" before the number: "attach --pid 42" == "attach 42".
             if (!lex.consumeToken("--pid"))
                 lex.consumeToken("-p");
@@ -1328,22 +820,22 @@ private:
             return;
         }
         if (is("sn") || is("snap") || is("snapshot")) {
-            recordCommand(line);
+            m_history.record(line);
             handleSnapshot(lex);
             return;
         }
         if (is("th") || is("thread")) {
-            recordCommand(line);
+            m_history.record(line);
             handleThread(lex);
             return;
         }
         if (command == "p" || command == "print") {
-            recordCommand(line);
+            m_history.record(line);
             handlePrint(format, lex);
             return;
         }
 
-        recordCommand(line);
+        m_history.record(line);
         fprintf(stderr, "mya: Unknown command '%.*s'\n", static_cast<int>(word.length()), word.data());
     }
 
@@ -1378,11 +870,7 @@ private:
         cleanup(); // About to quit.
     }
 
-    std::vector<std::string> m_history;
-    unsigned m_maxHistoryEntries { defaultMaxHistoryEntries };
-    unsigned m_entriesInHistoryFile { 0 }; // Actual number of commands in the file (may exceed target capacity).
-    FILE* m_historyFile { nullptr };
-    int m_historyDirDescriptor { -1 };
+    History m_history;
     HashMap<pid_t, RefPtr<Process>> m_processes;
     // m_snapshotsById owns the Snapshots; m_snapshots only records capture order.
     HashMap<unsigned, std::unique_ptr<Snapshot>> m_snapshotsById;
