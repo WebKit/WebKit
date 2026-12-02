@@ -767,10 +767,15 @@ WI.RecordingActionTreeElement = class RecordingActionTreeElement extends WI.Gene
 
         case "direction":
         case "font":
+        case "fontKerning":
+        case "fontStretch":
+        case "fontVariantCaps":
+        case "lang":
         case "letterSpacing":
         case "measureText":
         case "textAlign":
         case "textBaseline":
+        case "textRendering":
         case "wordSpacing":
             return "text";
 

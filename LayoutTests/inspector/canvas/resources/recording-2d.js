@@ -425,7 +425,7 @@ function performSavePreActions() {
     ctx.restore();
     ctx.restore();
 
-    function saveAndSet(translateX, translateY, globalAlpha, globalCompositeOperation, lineWidth, lineCap, lineJoin, miterLimit, shadowOffsetX, shadowOffsetY, shadowBlur, shadowColor, lineDash, lineDashOffset, font, textAlign, textBaseline, direction, strokeStyle, fillStyle, imageSmoothingEnabled, imageSmoothingQuality) {
+    function saveAndSet(translateX, translateY, globalAlpha, globalCompositeOperation, lineWidth, lineCap, lineJoin, miterLimit, shadowOffsetX, shadowOffsetY, shadowBlur, shadowColor, lineDash, lineDashOffset, font, textAlign, textBaseline, direction, letterSpacing, fontKerning, fontStretch, fontVariantCaps, textRendering, wordSpacing, lang, strokeStyle, fillStyle, imageSmoothingEnabled, imageSmoothingQuality) {
         ctx.save()
 
         ctx.translate(translateX, translateY)
@@ -445,6 +445,13 @@ function performSavePreActions() {
         ctx.textAlign = textAlign
         ctx.textBaseline = textBaseline
         ctx.direction = direction
+        ctx.letterSpacing = letterSpacing
+        ctx.fontKerning = fontKerning
+        ctx.fontStretch = fontStretch
+        ctx.fontVariantCaps = fontVariantCaps
+        ctx.textRendering = textRendering
+        ctx.wordSpacing = wordSpacing
+        ctx.lang = lang
         ctx.strokeStyle = strokeStyle
         ctx.fillStyle = fillStyle
         ctx.imageSmoothingEnabled = imageSmoothingEnabled
@@ -452,9 +459,9 @@ function performSavePreActions() {
         // FIXME: Change the path, too.
     }
 
-    saveAndSet(1, 0, 0.5, "source-in", 0.5, "round", "bevel", 20, 2, 3, 4, "#100000", [1, 2], 10, "20px sans-serif", "left", "top", "ltr", pattern, linearGradient, false, "medium")
-    saveAndSet(0, 1, 0, "difference", 2, "square", "round", 30, 4, 5, 6, "#001000", [3, 4], 11, "30px cursive", "right", "hanging", "inherit", linearGradient, pattern, true, "high")
-    saveAndSet(-1, -2, 0.75, "source-over", 3, "round", "bevel", 40, 6, 7, 8, "#000010", [5, 6], 12, "40px fantasy", "center", "ideographic", "rtl", "#200000", "#300000", false, "medium")
+    saveAndSet(1, 0, 0.5, "source-in", 0.5, "round", "bevel", 20, 2, 3, 4, "#100000", [1, 2], 10, "20px sans-serif", "left", "top", "ltr", "1px", "none", "condensed", "petite-caps", "optimizeSpeed", "2px", "fr", pattern, linearGradient, false, "medium")
+    saveAndSet(0, 1, 0, "difference", 2, "square", "round", 30, 4, 5, 6, "#001000", [3, 4], 11, "30px cursive", "right", "hanging", "inherit", "3px", "normal", "expanded", "all-small-caps", "optimizeLegibility", "4px", "de", linearGradient, pattern, true, "high")
+    saveAndSet(-1, -2, 0.75, "source-over", 3, "round", "bevel", 40, 6, 7, 8, "#000010", [5, 6], 12, "40px fantasy", "center", "ideographic", "rtl", "5px", "none", "ultra-condensed", "unicase", "geometricPrecision", "6px", "ja", "#200000", "#300000", false, "medium")
 }
 
 function performSavePostActions() {

@@ -44,10 +44,15 @@ WI.RecordingState = class RecordingState
         data.direction = context.direction;
         data.fillStyle = context.fillStyle;
         data.font = context.font;
+        data.fontKerning = context.fontKerning;
+        data.fontStretch = context.fontStretch;
+        data.fontVariantCaps = context.fontVariantCaps;
         data.globalAlpha = context.globalAlpha;
         data.globalCompositeOperation = context.globalCompositeOperation;
         data.imageSmoothingEnabled = context.imageSmoothingEnabled;
         data.imageSmoothingQuality = context.imageSmoothingQuality;
+        data.lang = context.lang;
+        data.letterSpacing = context.letterSpacing;
         data.lineCap = context.lineCap;
         data.lineDash = context.getLineDash();
         data.lineDashOffset = context.lineDashOffset;
@@ -61,10 +66,12 @@ WI.RecordingState = class RecordingState
         data.strokeStyle = context.strokeStyle;
         data.textAlign = context.textAlign;
         data.textBaseline = context.textBaseline;
+        data.textRendering = context.textRendering;
         data.transform = [matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f];
         data.webkitImageSmoothingEnabled = context.webkitImageSmoothingEnabled;
         data.webkitLineDash = context.webkitLineDash;
         data.webkitLineDashOffset = context.webkitLineDashOffset;
+        data.wordSpacing = context.wordSpacing;
 
         data.currentX = context.currentX;
         data.currentY = context.currentY;
@@ -106,13 +113,20 @@ WI.RecordingState = class RecordingState
 
                 case "direction":
                 case "font":
+                case "fontKerning":
+                case "fontStretch":
+                case "fontVariantCaps":
                 case "globalCompositeOperation":
                 case "imageSmoothingQuality":
+                case "lang":
+                case "letterSpacing":
                 case "lineCap":
                 case "lineJoin":
                 case "shadowColor":
                 case "textAlign":
                 case "textBaseline":
+                case "textRendering":
+                case "wordSpacing":
                     value = await recording.swizzle(value, WI.Recording.Swizzle.String);
                     break;
 
