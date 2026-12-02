@@ -206,9 +206,13 @@ BorderBoxPositions GridLayout::performSelfAlignment(const PlacedGridItems& place
         // see Grid Item Sizing in [CSS-GRID-1]. The resulting box is then start-aligned.
         //
         // Stretching should be handled by GridItemSizer::sizeGridItems.
-        auto& alignment = alignmentAxis == LogicalBoxAxis::Inline ? gridItem.inlineAxisAlignment() : gridItem.blockAxisAlignment();
+        //
+        // Baseline-aligned items that do not participate in baseline alignment use their fallback alignment.
+        auto& specifiedAlignment = alignmentAxis == LogicalBoxAxis::Inline ? gridItem.inlineAxisAlignment() : gridItem.blockAxisAlignment();
+        auto baselineAlignedMarginBoxPosition = baselineAlignedMarginBoxPositions[gridItemIndex];
+        auto alignment = isBaselineSelfAlignment(specifiedAlignment) && !baselineAlignedMarginBoxPosition ? fallbackAlignment(specifiedAlignment) : specifiedAlignment;
         auto marginBoxPosition = [&] {
-            if (auto baselineAlignedMarginBoxPosition = baselineAlignedMarginBoxPositions[gridItemIndex])
+            if (baselineAlignedMarginBoxPosition)
                 return *baselineAlignedMarginBoxPosition;
             return StyleSelfAlignmentData::adjustmentFromStartEdge(remainingSpace, alignment.position(), alignmentAxis, formattingContextWritingMode, gridItem.writingMode());
         }();

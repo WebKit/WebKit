@@ -26,6 +26,7 @@
 #pragma once
 
 #include "GridTypeAliases.h"
+#include "StyleSelfAlignmentData.h"
 #include <optional>
 #include <wtf/Vector.h>
 
@@ -36,6 +37,18 @@ enum class BaselineAlignmentPreferenceKind : bool;
 }
 
 namespace Layout {
+
+inline bool isBaselineSelfAlignment(const StyleSelfAlignmentData& alignment)
+{
+    return alignment.position() == ItemPosition::Baseline || alignment.position() == ItemPosition::LastBaseline;
+}
+
+// https://drafts.csswg.org/css-align-3/#baseline-values
+inline StyleSelfAlignmentData fallbackAlignment(const StyleSelfAlignmentData& baselineAlignment)
+{
+    ASSERT(isBaselineSelfAlignment(baselineAlignment));
+    return { baselineAlignment.position() == ItemPosition::Baseline ? ItemPosition::SelfStart : ItemPosition::SelfEnd, OverflowAlignment::Safe };
+}
 
 // https://drafts.csswg.org/css-align-3/#baseline-sharing-group
 struct BaselineSharingGroup {

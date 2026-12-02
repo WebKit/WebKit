@@ -35,8 +35,7 @@ namespace Layout {
 
 static bool participatesInBaselineAlignment(const StyleSelfAlignmentData& alignment, const ComputedSizes& computedSizes)
 {
-    auto position = alignment.position();
-    if (position != ItemPosition::Baseline && position != ItemPosition::LastBaseline)
+    if (!isBaselineSelfAlignment(alignment))
         return false;
 
     if (GridLayoutUtils::hasAutoMarginsForAxis(computedSizes))
@@ -50,6 +49,7 @@ static bool participatesInBaselineAlignment(const StyleSelfAlignmentData& alignm
 
 static Style::BaselineAlignmentPreferenceKind baselineAlignmentPreference(const StyleSelfAlignmentData& baselineAlignment)
 {
+    ASSERT(isBaselineSelfAlignment(baselineAlignment));
     return baselineAlignment.position() == ItemPosition::Baseline ? Style::BaselineAlignmentPreferenceKind::First : Style::BaselineAlignmentPreferenceKind::Last;
 }
 
