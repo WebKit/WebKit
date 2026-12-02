@@ -307,6 +307,7 @@ webkit.org/b/333857 [ ios ] TestWebKitAPI.SiteIsolation.ConvertRectToMainFrameCo
 webkit.org/b/331351 TestWebKitAPI.SiteIsolation.DeferredCrashReloadHappensAfterFragmentNavigation [ Pass Timeout ]
 webkit.org/b/330802 [ ios ] TestWebKitAPI.SiteIsolation.DOMPasteAccessGrantedInCrossOriginFrame [ Pass Timeout ]
 webkit.org/b/320768 [ mac debug ] TestWebKitAPI.SiteIsolation.MultiProcessBFCacheSameSiteWithCrossSiteIframeMultipleCycles [ Pass Crash ]
+webkit.org/b/333869 [ ios ] TestWebKitAPI.SiteIsolation.PrintProcessDrawsPageWithEmbeddedPDFInLockdownMode [ Skip ]
 webkit.org/b/325842 [ mac release ] TestWebKitAPI.SiteIsolation.ProcessReuse [ Pass Crash ]
 webkit.org/b/325842 [ mac release ] TestWebKitAPI.SiteIsolation.ProcessReuseWithBFCache [ Pass Crash ]
 webkit.org/b/332436 [ mac release ] TestWebKitAPI.SiteIsolationDragAndDropTests/dragMovingBetweenMainFrameAndCrossOriginIframeFiresDragleaveInFrameItLeaves(siteIsolationEnabled:) [ Pass Failure ]
