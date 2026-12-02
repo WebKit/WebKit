@@ -1,0 +1,11 @@
+Tests that a cross-site window opened with window.open() keeps focus on an input it focuses while loading.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS result.hasFocus is true
+PASS result.activeElementId is "input"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

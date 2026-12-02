@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<body>
+<input id="input">
+<script>
+document.getElementById("input").focus();
+
+window.addEventListener("load", () => {
+    setTimeout(() => {
+        window.opener.postMessage({
+            hasFocus: document.hasFocus(),
+            activeElementId: document.activeElement ? document.activeElement.id : null,
+        }, "*");
+    }, 100);
+});
+</script>
+</body>
+</html>

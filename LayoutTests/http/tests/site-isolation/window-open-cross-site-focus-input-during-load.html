@@ -1,0 +1,23 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<html>
+<head>
+<script src="/js-test-resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("Tests that a cross-site window opened with window.open() keeps focus on an input it focuses while loading.");
+jsTestIsAsync = true;
+
+let popup;
+window.addEventListener("message", (event) => {
+    result = event.data;
+    shouldBeTrue("result.hasFocus");
+    shouldBeEqualToString("result.activeElementId", "input");
+    popup.close();
+    finishJSTest();
+});
+
+popup = window.open("http://localhost:8000/site-isolation/resources/focus-input-during-load-popup.html");
+</script>
+</body>
+</html>
