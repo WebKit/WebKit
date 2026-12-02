@@ -352,6 +352,7 @@
 
     [NotSentFromWebContent] MessageParamReply RemoteGPU.CreateModelBacking renderBuffers
     [NotSentFromWebContent] MessageParamReply RemoteMesh.UpdateRenderBuffers renderBuffers
+    [NotSentFromWebContent] MessageParamReply RemoteMesh.UpdateSelectionOcclusionMaskBuffers maskBuffers
 }
 
 [UnsafeWrapper] std::optional<MachSendRightAnnotated> {

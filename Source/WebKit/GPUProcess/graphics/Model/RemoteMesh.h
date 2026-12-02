@@ -104,6 +104,8 @@ private:
 #if ENABLE(SPATIAL_PORTAL)
     void updatePortalChildTransform(WebCore::NodeIdentifier, const WebModel::Float4x4&);
     void setPortalContentSources(Vector<WebModel::PortalContentSource>&&, CompletionHandler<void(bool)>&&);
+    void setSelectedPortalContentTextures(Vector<WebModel::TypedResourceId>&&, CompletionHandler<void(bool)>&&);
+    void updateSelectionOcclusionMaskBuffers(unsigned, unsigned, CompletionHandler<void(Vector<MachSendRight>&&)>&&);
 #endif
     void setFOV(float fovY);
     void play(bool);

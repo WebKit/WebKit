@@ -215,6 +215,9 @@ private:
 
     void setPortalTransform(const WebCore::UsedPortalTransform&) final;
     void setPortalAction(WebCore::PortalActionKind) final;
+    void configurePortalSelectionLayers(WebCore::GraphicsLayer* selectionLayer, WebCore::GraphicsLayer* selectionMaskLayer) final;
+    void setSelectedPortalPromotedChild(std::optional<WebCore::NodeIdentifier>) final;
+    void ensureSelectionOcclusionMaskBuffers();
     bool isSpatialPortal() const { return !!m_portalTransform; }
     void setPortalPromotedChildren(const Vector<WebCore::PortalPromotedChild>&) final;
     void portalPromotedChildDidPaint() final;
@@ -271,6 +274,14 @@ private:
     Vector<PortalChildQuad> m_portalChildQuads;
     Vector<WebCore::NodeIdentifier> m_displayedPortalChildren;
     Vector<WebCore::NodeIdentifier> m_inFlightPortalChildren;
+    WeakPtr<WebCore::GraphicsLayer> m_portalSelectionLayer;
+    WeakPtr<WebCore::GraphicsLayer> m_portalSelectionMaskLayer;
+    RefPtr<ModelDisplayBufferDisplayDelegate> m_selectionMaskDisplayDelegate;
+    Vector<MachSendRight> m_selectionMaskDisplayBuffers;
+    WebCore::IntSize m_selectionMaskBuffersSize;
+    std::optional<WebCore::NodeIdentifier> m_selectedPortalChildRootNodeID;
+    bool m_hasRenderedSelectionMask { false };
+    bool m_isAllocatingSelectionMaskBuffers { false };
     std::optional<WebCore::LayoutSize> m_portalLayoutSize;
     unsigned m_portalContentBufferFrames { 0 };
     unsigned m_portalRenderRetries { 0 };

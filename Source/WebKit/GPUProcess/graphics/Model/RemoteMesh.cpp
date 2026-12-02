@@ -36,6 +36,9 @@
 #include "RemoteMeshMessages.h"
 #include "RemoteSharedResourceCache.h"
 #include "StreamServerConnection.h"
+#if HAVE(IOSURFACE)
+#include <WebCore/IOSurface.h>
+#endif
 #include <WebCore/NativeImage.h>
 #include <limits>
 #include <tuple>
@@ -365,6 +368,36 @@ void RemoteMesh::setPortalContentSources(Vector<WebModel::PortalContentSource>&&
         return source.textureIdentifier;
     }));
     completionHandler(true);
+}
+
+void RemoteMesh::setSelectedPortalContentTextures(Vector<WebModel::TypedResourceId>&& textureIdentifiers, CompletionHandler<void(bool)>&& completionHandler)
+{
+    MESSAGE_CHECK_COMPLETION_BASE(textureIdentifiers.size() <= WebModel::maximumPortalContentSources, m_streamConnection, completionHandler(false));
+    m_backing->setSelectedPortalContentTextures(WTF::move(textureIdentifiers));
+    completionHandler(true);
+}
+
+void RemoteMesh::updateSelectionOcclusionMaskBuffers(unsigned width, unsigned height, CompletionHandler<void(Vector<MachSendRight>&&)>&& completionHandler)
+{
+#if HAVE(IOSURFACE)
+    auto maximumSize = WebCore::IOSurface::maximumSize();
+    MESSAGE_CHECK_COMPLETION_BASE(width > 0 && height > 0
+        && maximumSize.width() > 0 && maximumSize.height() > 0
+        && width <= static_cast<unsigned>(maximumSize.width())
+        && height <= static_cast<unsigned>(maximumSize.height()), m_streamConnection, completionHandler({ }));
+#else
+    MESSAGE_CHECK_COMPLETION_BASE(width > 0 && height > 0, m_streamConnection, completionHandler({ }));
+#endif
+
+    auto gpuProcessConnection = m_gpuConnectionToWebProcess.get();
+    if (!gpuProcessConnection) {
+        completionHandler({ });
+        return;
+    }
+
+    auto maskBuffers = RemoteGPU::createRenderBuffers(width, height, gpuProcessConnection->webProcessIdentity(), true);
+    WebModel::ResizeMeshDescriptor descriptor { width, height, WTF::move(maskBuffers) };
+    completionHandler(m_backing->updateSelectionOcclusionMaskBuffers(WTF::move(descriptor)));
 }
 
 #if HAVE(IOSURFACE)
