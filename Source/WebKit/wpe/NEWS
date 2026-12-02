@@ -1,4 +1,30 @@
 =================
+WPE WebKit 2.55.1
+=================
+
+What's new in WPE WebKit 2.55.1?
+
+  - Remove texture mapper support.
+  - Send OffscreenCanvas buffers to the compositor thread without going through the
+    main thread.
+  - Avoid LCD text on transparent tiles.
+  - Paint the areas of the layer not covered due to tiles not yet ready, with the layer
+    background color.
+  - Improve tile coverage computation taking into account the scroll direction.
+  - Improve scrolling by reducing locks held by layers.
+  - Improve clipboard handling.
+  - Improve text input using input methods.
+  - Pause CSS animations and throttle DOM timers for hidden views.
+  - Add support for the Pointer Lock API.
+  - Add support for the WebXR Layers and Anchors modules.
+  - Add support for triggering context menus using long taps on touch inputs.
+  - Add a setting to show the on-screen keyboard again when the view gets the focus back.
+  - Add API to support Global Privacy Control (GPC) signalling.
+  - Fix position of named cursors on displays with a scaling factor applied.
+  - Fix reddit.com videos when fullscreened.
+  - Fix several crashes and rendering issues.
+
+=================
 WPE WebKit 2.53.3
 =================
 
