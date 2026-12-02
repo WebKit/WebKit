@@ -750,7 +750,7 @@ void RenderGrid::layoutGridLanes(RelayoutChildren relayoutChildren)
         auto gridAxisTracksBeforeAutoPlacement = currentGrid().numTracks(orthogonalDirection(stackingAxisDirection));
 
         auto gridLanesLayout = GridLanesLayout { *this, gridAxisTracksBeforeAutoPlacement, stackingAxisDirection };
-        auto gridLanesResult = gridLanesLayout.performGridLanesPlacement(m_trackSizingAlgorithm, resolveFitTolerance(*this, hasStackingAxisRows() ? contentBoxLogicalWidth() : contentBoxLogicalHeight()), GridLanesLayout::Phase::Layout);
+        auto gridLanesResult = gridLanesLayout.performGridLanesPlacement(m_trackSizingAlgorithm, resolveFitTolerance(*this, hasStackingAxisRows() ? contentBoxLogicalWidth() : contentBoxLogicalHeight()), GridLanesLayout::Phase::Layout, style().gridAutoFlow().packing());
 
         // Only the layout phase records this. computeIntrinsicLogicalWidths() also performs
         // placement, but its min-content and max-content results are not what the overlay should
@@ -963,7 +963,7 @@ std::pair<LayoutUnit, LayoutUnit> RenderGrid::computeIntrinsicLogicalWidths() co
         auto fitTolerance = resolveFitTolerance(*this, gridLanesContentBoxLogicalHeightForMaxContent(algorithm));
 
         auto maxContentLayout = GridLanesLayout { const_cast<RenderGrid&>(*this), gridAxisTracksCountBeforeAutoPlacement, Style::GridTrackSizingDirection::Columns };
-        maxLogicalWidth = maxContentLayout.performGridLanesPlacement(algorithm, fitTolerance, GridLanesLayout::Phase::MaxContent).gridContentSize();
+        maxLogicalWidth = maxContentLayout.performGridLanesPlacement(algorithm, fitTolerance, GridLanesLayout::Phase::MaxContent, style().gridAutoFlow().packing()).gridContentSize();
         minLogicalWidth = maxLogicalWidth;
     }
 
