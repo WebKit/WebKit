@@ -42,6 +42,7 @@ WI.JavaScriptRuntimeCompletionProvider = class JavaScriptRuntimeCompletionProvid
         console.assert(!WI.JavaScriptRuntimeCompletionProvider._instance);
 
         this._ongoingCompletionRequests = 0;
+        this._targetsWithCompletionObjects = new Set;
 
         WI.debuggerManager.addEventListener(WI.DebuggerManager.Event.ActiveCallFrameDidChange, this.clearCachedPropertyNames, this);
         WI.runtimeManager.addEventListener(WI.RuntimeManager.Event.ActiveExecutionContextChanged, this.clearCachedPropertyNames, this);
@@ -144,6 +145,9 @@ WI.JavaScriptRuntimeCompletionProvider = class JavaScriptRuntimeCompletionProvid
                 bracketNotation = false;
         }
 
+        let activeCallFrame = WI.runtimeManager.useActiveCallFrame ? WI.debuggerManager.activeCallFrame : null;
+        let target = activeCallFrame?.target || WI.runtimeManager.activeExecutionContext.target;
+
         // Start an completion request. We must now decrement before calling completionController.updateCompletions.
         this._incrementOngoingCompletionRequests();
 
@@ -161,7 +165,6 @@ WI.JavaScriptRuntimeCompletionProvider = class JavaScriptRuntimeCompletionProvid
         this._lastBase = base;
         this._lastPropertyNames = null;
 
-        let activeCallFrame = WI.runtimeManager.useActiveCallFrame ? WI.debuggerManager.activeCallFrame : null;
         if (!base && activeCallFrame && !this._alwaysEvaluateInWindowContext)
             activeCallFrame.collectScopeChainVariableNames(receivedPropertyNames.bind(this));
         else {
@@ -174,6 +177,8 @@ WI.JavaScriptRuntimeCompletionProvider = class JavaScriptRuntimeCompletionProvid
                 saveResult: false,
                 disableAwaitConvenience: true,
             };
+            if (target.hasCommand("Runtime.releaseObjectGroup"))
+                this._targetsWithCompletionObjects.add(target);
             WI.runtimeManager.evaluateInInspectedWindow(base, options, evaluated.bind(this));
         }
 
@@ -302,7 +307,6 @@ WI.JavaScriptRuntimeCompletionProvider = class JavaScriptRuntimeCompletionProvid
                 if (savedResultAlias)
                     propertyNames.push(savedResultAlias + "_");
 
-                let target = WI.runtimeManager.activeExecutionContext.target;
                 let targetData = (WI.debuggerManager.paused && WI.debuggerManager.dataForTarget(target)) || {};
 
                 function shouldExposeEvent() {
@@ -434,7 +438,13 @@ WI.JavaScriptRuntimeCompletionProvider = class JavaScriptRuntimeCompletionProvid
 
         console.assert(this._ongoingCompletionRequests >= 0, "Unbalanced increments / decrements.");
 
-        if (this._ongoingCompletionRequests <= 0)
-            WI.runtimeManager.activeExecutionContext.target.RuntimeAgent.releaseObjectGroup("completion");
+        if (this._ongoingCompletionRequests > 0)
+            return;
+
+        for (let target of this._targetsWithCompletionObjects) {
+            if (!target.isDestroyed)
+                target.RuntimeAgent.releaseObjectGroup("completion");
+        }
+        this._targetsWithCompletionObjects.clear();
     }
 };
