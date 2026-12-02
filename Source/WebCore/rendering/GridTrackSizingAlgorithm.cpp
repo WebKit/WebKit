@@ -1465,6 +1465,8 @@ LayoutUnit GridTrackSizingAlgorithmStrategy::minLogicalSizeForGridItem(RenderBox
     return gridItem.computeLogicalHeightUsing(gridItemMinSize, std::nullopt).value_or(0) + GridLayoutFunctions::marginLogicalSizeForGridItem(*renderGrid(), gridItemBlockDirection, gridItem);
 }
 
+static std::optional<GridSpan> gridLanesPlacementRangeForGridItem(const RenderGrid&, Style::GridTrackSizingDirection, unsigned trackCount, const RenderBox&);
+
 class IndefiniteSizeStrategy final : public GridTrackSizingAlgorithmStrategy {
 public:
     IndefiniteSizeStrategy(GridTrackSizingAlgorithm& algorithm)
@@ -1480,6 +1482,9 @@ private:
     bool isComputingInlineSizeContainment() const override { return renderGrid()->shouldApplyInlineSizeContainment(); }
     bool isComputingSizeOrInlineSizeContainment() const override { return renderGrid()->shouldApplySizeOrInlineSizeContainment(); }
     void accumulateFlexFraction(double& flexFraction, GridIterator&, Style::GridTrackSizingDirection outermostDirection, SingleThreadWeakHashSet<RenderBox>& itemsSet, RenderGridLayoutState&) const;
+    void accumulateFlexFractionForGridItem(double& flexFraction, RenderBox&, Style::GridTrackSizingDirection outermostDirection, SingleThreadWeakHashSet<RenderBox>& itemsSet, RenderGridLayoutState&) const;
+    void accumulateFlexFractionForGridItemSpan(double& flexFraction, const GridSpan&, LayoutUnit maxContentContribution, Style::GridTrackSizingDirection outermostDirection) const;
+    void accumulateFlexFractionForEverySubgridItem(double& flexFraction, const RenderGrid& subgrid, Style::GridTrackSizingDirection, Style::GridTrackSizingDirection outermostDirection, SingleThreadWeakHashSet<RenderBox>& itemsSet, RenderGridLayoutState&) const;
     void accumulateFlexFractionGridLanes(double& flexFraction, GridIterator&, Style::GridTrackSizingDirection outermostDirection, unsigned flexTrackIndex, SingleThreadWeakHashSet<RenderBox>& itemsSet, const Vector<SingleThreadWeakPtr<RenderBox>>& indefiniteItems, RenderGridLayoutState&) const;
 };
 
@@ -1545,25 +1550,74 @@ void IndefiniteSizeStrategy::accumulateFlexFractionGridLanes(double& flexFractio
     }
 }
 
+// "For each grid item that crosses a flexible track, the result of finding the size of an fr using all the grid tracks that the
+// item crosses and a space to fill of the item's max-content contribution."
+void IndefiniteSizeStrategy::accumulateFlexFractionForGridItemSpan(double& flexFraction, const GridSpan& span, LayoutUnit maxContentContribution, Style::GridTrackSizingDirection outermostDirection) const
+{
+    if (!spanningItemCrossesFlexibleSizedTracks(span))
+        return;
+
+    // Removing gutters from the max-content contribution of the item, so they are not taken into account in FindFrUnitSize().
+    LayoutUnit leftOverSpace = maxContentContribution - renderGrid()->guttersSize(outermostDirection, span.startLine(), span.integerSpan(), availableSpace());
+    flexFraction = std::max(flexFraction, findFrUnitSize(span, leftOverSpace));
+}
+
+void IndefiniteSizeStrategy::accumulateFlexFractionForGridItem(double& flexFraction, RenderBox& gridItem, Style::GridTrackSizingDirection outermostDirection, SingleThreadWeakHashSet<RenderBox>& itemsSet, RenderGridLayoutState& gridLayoutState) const
+{
+    // Do not include already processed items.
+    if (!itemsSet.add(gridItem).isNewEntry)
+        return;
+
+    GridSpan span = protect(m_algorithm.renderGrid())->gridSpanForGridItem(gridItem, outermostDirection);
+    // A grid lanes subgrid places an auto-placed item "into every possible parent grid track that could be spanned by the grid lanes subgrid".
+    auto placementRange = gridLanesPlacementRangeForGridItem(*renderGrid(), outermostDirection, m_algorithm.tracks(outermostDirection).size(), gridItem);
+    if (!spanningItemCrossesFlexibleSizedTracks(placementRange.value_or(span)))
+        return;
+
+    auto maxContentContribution = maxContentContributionForGridItem(gridItem, gridLayoutState);
+    if (!placementRange) {
+        accumulateFlexFractionForGridItemSpan(flexFraction, span, maxContentContribution, outermostDirection);
+        return;
+    }
+    auto spanLength = std::min(span.integerSpan(), placementRange->integerSpan());
+    for (auto startLine = placementRange->startLine(); startLine + spanLength <= placementRange->endLine(); ++startLine)
+        accumulateFlexFractionForGridItemSpan(flexFraction, GridSpan::translatedDefiniteGridSpan(startLine, startLine + spanLength), maxContentContribution, outermostDirection);
+}
+
+// An auto-placed item of a grid lanes subgrid can end up in any of the subgrid's tracks, so every item in the subgrid is visited.
+void IndefiniteSizeStrategy::accumulateFlexFractionForEverySubgridItem(double& flexFraction, const RenderGrid& subgrid, Style::GridTrackSizingDirection direction, Style::GridTrackSizingDirection outermostDirection, SingleThreadWeakHashSet<RenderBox>& itemsSet, RenderGridLayoutState& gridLayoutState) const
+{
+    if (!itemsSet.add(subgrid).isNewEntry)
+        return;
+
+    CheckedRef parentGrid = downcast<RenderGrid>(*subgrid.parent());
+    auto innerDirection = GridLayoutFunctions::flowAwareDirection(parentGrid, subgrid, direction);
+    for (CheckedPtr gridItem = subgrid.firstInFlowChildBox(); gridItem; gridItem = gridItem->nextInFlowSiblingBox()) {
+        if (protect(m_algorithm.renderGrid())->currentGrid().orderIterator().shouldSkipChild(*gridItem))
+            continue;
+        if (CheckedPtr innerSubgrid = dynamicDowncast<RenderGrid>(*gridItem); innerSubgrid && innerSubgrid->isSubgridInParentDirection(innerDirection)) {
+            accumulateFlexFractionForEverySubgridItem(flexFraction, *innerSubgrid, innerDirection, outermostDirection, itemsSet, gridLayoutState);
+            continue;
+        }
+        accumulateFlexFractionForGridItem(flexFraction, *gridItem, outermostDirection, itemsSet, gridLayoutState);
+    }
+}
+
 void IndefiniteSizeStrategy::accumulateFlexFraction(double& flexFraction, GridIterator& iterator, Style::GridTrackSizingDirection outermostDirection, SingleThreadWeakHashSet<RenderBox>& itemsSet, RenderGridLayoutState& gridLayoutState) const
 {
     while (CheckedPtr gridItem = iterator.nextGridItem()) {
         if (CheckedPtr inner = dynamicDowncast<RenderGrid>(gridItem); inner && inner->isSubgridInParentDirection(iterator.direction())) {
             const RenderGrid& subgrid = *inner;
+            if (subgrid.isGridLanes()) {
+                accumulateFlexFractionForEverySubgridItem(flexFraction, subgrid, iterator.direction(), outermostDirection, itemsSet, gridLayoutState);
+                continue;
+            }
             GridSpan span = protect(downcast<RenderGrid>(subgrid.parent()))->gridSpanForGridItem(subgrid, iterator.direction());
             GridIterator subgridIterator = GridIterator::createForSubgrid(*inner, iterator, span);
             accumulateFlexFraction(flexFraction, subgridIterator, outermostDirection, itemsSet, gridLayoutState);
             continue;
         }
-        // Do not include already processed items.
-        if (!itemsSet.add(*gridItem).isNewEntry)
-            continue;
-
-        GridSpan span = protect(m_algorithm.renderGrid())->gridSpanForGridItem(*gridItem, outermostDirection);
-
-        // Removing gutters from the max-content contribution of the item, so they are not taken into account in FindFrUnitSize().
-        LayoutUnit leftOverSpace = maxContentContributionForGridItem(*gridItem, gridLayoutState) - renderGrid()->guttersSize(outermostDirection, span.startLine(), span.integerSpan(), availableSpace());
-        flexFraction = std::max(flexFraction, findFrUnitSize(span, leftOverSpace));
+        accumulateFlexFractionForGridItem(flexFraction, *gridItem, outermostDirection, itemsSet, gridLayoutState);
     }
 }
 
