@@ -3150,7 +3150,7 @@ template <class TreeBuilder> TreeClassExpression Parser<LexerType>::parseClass(T
         if (match(RESERVED_IF_STRICT) && m_token.m_data.ident == m_vm.propertyNames->staticKeyword.impl()) {
             SavePoint savePoint = createSavePoint(context);
             next();
-            if (match(OPENPAREN) || match(SEMICOLON) || match(EQUAL)) {
+            if (match(OPENPAREN) || match(SEMICOLON) || match(EQUAL) || match(CLOSEBRACE)) {
                 // Reparse "static()" as a method or "static" as a class field.
                 restoreSavePoint(context, savePoint);
             } else {
@@ -3188,8 +3188,8 @@ parseMethod:
             if (m_token.m_data.ident == m_vm.propertyNames->async.impl() && !m_token.m_data.escaped) [[unlikely]] {
                 if (!isGeneratorMethodParseMode(parseMode) && !isAsyncMethodParseMode(parseMode)) {
                     next();
-                    // We match SEMICOLON as a special case for a field called 'async' without initializer.
-                    if (match(OPENPAREN) || match(COLON) || match(SEMICOLON) || match(EQUAL) || m_lexer->hasLineTerminatorBeforeToken()) {
+                    // We match SEMICOLON and CLOSEBRACE as special cases for a field called 'async' without initializer.
+                    if (match(OPENPAREN) || match(COLON) || match(SEMICOLON) || match(EQUAL) || match(CLOSEBRACE) || m_lexer->hasLineTerminatorBeforeToken()) {
                         ident = m_vm.propertyNames->async.impl();
                         break;
                     }
