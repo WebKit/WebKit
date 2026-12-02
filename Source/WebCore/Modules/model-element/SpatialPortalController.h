@@ -231,6 +231,7 @@ private:
     void pushPromotedChildrenToPlayer();
     bool refreshPromotedChildTransforms();
     void updateSelectionOcclusionState();
+    std::optional<Vector<PortalHostedLayerSelection>> computeHostedLayerSelections() const;
     void notifySelectionProjectionChanged();
     Vector<NodeIdentifier> promotedChildRoots() const;
 
