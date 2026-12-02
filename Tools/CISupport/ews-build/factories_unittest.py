@@ -1078,13 +1078,19 @@ class TestExpectedBuildSteps(unittest.TestCase):
                                       'macOS-Golden-Gate-Debug-Build-EWS', 'iOS-27-Simulator-Build-EWS', 'visionOS-27-Build-EWS', 'macOS-Safer-CPP-Checks-EWS',
                                       'Bindings-Tests-EWS') if rules[name].is_relevant(changed_files)}
 
-        apple = {'macOS-Sequoia-Release-Build-EWS', 'macOS-Golden-Gate-Debug-Build-EWS', 'iOS-27-Simulator-Build-EWS', 'visionOS-27-Build-EWS'}
+        mac = {'macOS-Sequoia-Release-Build-EWS', 'macOS-Golden-Gate-Debug-Build-EWS'}
+        ios = {'iOS-27-Simulator-Build-EWS', 'visionOS-27-Build-EWS'}
+        apple = mac | ios
         non_apple = {'GTK-Build-EWS', 'WPE-Build-EWS', 'Win-Build-EWS', 'PlayStation-Build-EWS'}
         self.assertEqual(queues_running('Source/WebKit/UIProcess/ios/WKContentView.mm'), apple | {'macOS-Safer-CPP-Checks-EWS'})
         self.assertEqual(queues_running('Source/WebCore/platform/mac/ScrollbarThemeMac.mm'), apple | {'macOS-Safer-CPP-Checks-EWS', 'Bindings-Tests-EWS'})
         self.assertEqual(queues_running('Source/WebCore/platform/graphics/gstreamer/GStreamerCommon.cpp'), non_apple | {'Bindings-Tests-EWS'})
         # PlayStation-Build-EWS triggers no tests, so it skips changes to LayoutTests.
         self.assertEqual(queues_running('LayoutTests/platform/glib/TestExpectations'), non_apple - {'PlayStation-Build-EWS'})
+        # visionOS-27-Build-EWS triggers no tests, so it skips changes to LayoutTests.
+        ios_with_tests = ios - {'visionOS-27-Build-EWS'}
+        self.assertEqual(queues_running('LayoutTests/platform/ios/TestExpectations'), ios_with_tests)
+        self.assertEqual(queues_running('LayoutTests/platform/mac-wk2/TestExpectations'), mac)
         self.assertEqual(queues_running('Source/WebKit/UIProcess/win/WebView.cpp'), {'Win-Build-EWS'})
         self.assertEqual(queues_running('Source/WebKit/UIProcess/playstation/WebPageProxyPlayStation.cpp'), {'PlayStation-Build-EWS'})
         self.assertEqual(queues_running('Source/WebKit/UIProcess/gtk/WebPageProxyGtk.cpp', 'Source/WebKit/UIProcess/ios/WKContentView.mm'), apple | non_apple | {'macOS-Safer-CPP-Checks-EWS'})
@@ -1162,7 +1168,10 @@ class TestLayoutTestQueueRelevance(unittest.TestCase):
                 if issubclass(step.step_class, CheckChangeRelevance):
                     self.rules[builder['name']] = step.args[0]
 
-    apple_layout_test_queues = [name for name in layout_test_queues if not name.startswith(('GTK-', 'Win-', 'WPE-'))]
+    ios_layout_test_queues = [name for name in layout_test_queues if name.startswith(('iOS-', 'visionOS-'))]
+    mac_layout_test_queues = [name for name in layout_test_queues if name.startswith('macOS-')]
+    ios_wpt_queues = ['iOS-27-Simulator-WPT-WK2-Tests-EWS']
+    mac_wpt_queues = ['macOS-Sequoia-Release-Site-Isolation-Tests-EWS']
 
     def queues_that_run(self, *files):
         changed_files = '\n'.join(f'+++ {path}' for path in files)
@@ -1189,7 +1198,8 @@ class TestLayoutTestQueueRelevance(unittest.TestCase):
 
     def test_layout_test_changes_skip_wpt_queues(self):
         self.assertEqual(self.queues_that_run('LayoutTests/fast/dom/foo.html', 'LayoutTests/fast/dom/foo-expected.txt'), set(self.layout_test_queues))
-        self.assertEqual(self.queues_that_run('LayoutTests/platform/ios/fast/dom/foo-expected.txt'), set(self.apple_layout_test_queues))
+        self.assertEqual(self.queues_that_run('LayoutTests/platform/ios/fast/dom/foo-expected.txt'), set(self.ios_layout_test_queues))
+        self.assertEqual(self.queues_that_run('LayoutTests/platform/mac-wk2/fast/dom/foo-expected.txt'), set(self.mac_layout_test_queues))
         self.assertEqual(self.queues_that_run('LayoutTests/fast/dom/foo.html', 'Tools/TestWebKitAPI/Tests/WebKit/Foo.mm'), set(self.layout_test_queues))
 
     def test_wpt_changes_run_every_layout_test_queue(self):
@@ -1204,14 +1214,17 @@ class TestLayoutTestQueueRelevance(unittest.TestCase):
             'LayoutTests/tests-options.json',
         ]:
             self.assertEqual(self.queues_that_run(path), everything, path)
-        # Expectations and baselines for Apple platforms can't affect the other ports.
+        # Expectations and baselines for one Apple family can't affect the other ports.
         for path in [
             'LayoutTests/platform/ios-wk2/TestExpectations',
-            'LayoutTests/platform/mac-site-isolation/TestExpectations',
-            'LayoutTests/platform/mac/imported/w3c/web-platform-tests/dom/foo-expected.txt',
             'LayoutTests/platform/ios/http/wpt/foo-expected.txt',
         ]:
-            self.assertEqual(self.queues_that_run(path), set(self.apple_layout_test_queues + self.wpt_queues), path)
+            self.assertEqual(self.queues_that_run(path), set(self.ios_layout_test_queues + self.ios_wpt_queues), path)
+        for path in [
+            'LayoutTests/platform/mac-site-isolation/TestExpectations',
+            'LayoutTests/platform/mac/imported/w3c/web-platform-tests/dom/foo-expected.txt',
+        ]:
+            self.assertEqual(self.queues_that_run(path), set(self.mac_layout_test_queues + self.mac_wpt_queues), path)
         self.assertEqual(self.queues_that_run('LayoutTests/fast/dom/foo.html', 'LayoutTests/imported/w3c/web-platform-tests/dom/foo.html'), everything)
 
     def test_source_and_tooling_changes_run_every_layout_test_queue(self):

@@ -71,15 +71,17 @@ class Relevance(RelevanceRule):
         return Relevance(include=self.include + list(include), exclude=self.exclude)
 
 
-# Ports, as far as relevance goes. Apple platforms share too much code to be told apart by path.
-APPLE = 'apple'
+# Ports, as far as relevance goes. IOS is the whole iOS family.
+MAC = 'mac'
+IOS = 'ios'
 GTK = 'gtk'
 WPE = 'wpe'
 WIN = 'win'
 PLAYSTATION = 'playstation'
 
-ALL_PORTS = frozenset({APPLE, GTK, WPE, WIN, PLAYSTATION})
-NON_APPLE_PORTS = ALL_PORTS - {APPLE}
+APPLE_PORTS = frozenset({MAC, IOS})
+ALL_PORTS = APPLE_PORTS | {GTK, WPE, WIN, PLAYSTATION}
+NON_APPLE_PORTS = ALL_PORTS - APPLE_PORTS
 
 # Directory names only say which ports build a file under these roots. Elsewhere, like in
 # LayoutTests/ or JSTests/, a directory called mac/ or gtk/ may hold tests or data for every port.
@@ -104,7 +106,7 @@ ALL_PORTS_PATHS = (
 # posix/, unix/ and generic/ aren't listed: they hold portable code that Apple, Windows or PlayStation
 # also build.
 DIRECTORY_PORTS = {
-    **{name: frozenset({APPLE}) for name in (b'mac', b'ios', b'cocoa', b'Cocoa')},
+    **{name: APPLE_PORTS for name in (b'mac', b'ios', b'cocoa', b'Cocoa')},
     **{name: NON_APPLE_PORTS for name in (
         b'gtk', b'wpe', b'WPEPlatform', b'glib', b'gstreamer', b'soup', b'atspi', b'linux', b'wayland', b'gbm',
         b'drm', b'manette', b'x11', b'skia', b'texmap', b'coordinated', b'CoordinatedGraphics', b'nicosia', b'cairo',
@@ -115,17 +117,19 @@ DIRECTORY_PORTS = {
     b'playstation': frozenset({PLAYSTATION}),
 }
 
-# LayoutTests/platform/<name> is only read by the ports whose baseline search path includes it.
-# Anything not listed here, like wk2, is read by several port families.
+# LayoutTests/platform/<name> is only read by the ports whose baseline search path includes it, and the mac and
+# iOS ports don't read each other's. Anything not listed here, like wk2, is read by several port families.
 LAYOUT_TESTS_PLATFORM_PORTS = [
-    (re.compile(rb'^(mac|ios|ipad|iphone|visionos|watchos|tvos)(-|$)'), frozenset({APPLE})),
+    (re.compile(rb'^mac(-|$)'), frozenset({MAC})),
+    (re.compile(rb'^(ios|ipad|iphone|visionos|watchos|tvos)(-|$)'), frozenset({IOS})),
     (re.compile(rb'^(gtk\d*|wpe|glib)(-|$)'), NON_APPLE_PORTS),
     (re.compile(rb'^win(-|$)'), frozenset({WIN})),
 ]
 
 # The port of each EWS queue, from the queue's platform in config-template.yaml.
 PLATFORM_PORTS = [
-    (re.compile(r'^(mac|ios|watchos|tvos|visionos)(-|$)'), APPLE),
+    (re.compile(r'^mac(-|$)'), MAC),
+    (re.compile(r'^(ios|watchos|tvos|visionos)(-|$)'), IOS),
     (re.compile(r'^gtk$'), GTK),
     (re.compile(r'^wpe$'), WPE),
     (re.compile(r'^win$'), WIN),
