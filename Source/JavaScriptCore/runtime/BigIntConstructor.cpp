@@ -64,20 +64,28 @@ static JSC_DECLARE_HOST_FUNCTION(bigIntConstructorPow);
 static JSC_DECLARE_HOST_FUNCTION(bigIntConstructorSign);
 static JSC_DECLARE_HOST_FUNCTION(bigIntConstructorSqrt);
 
-BigIntConstructor::BigIntConstructor(VM& vm, Structure* structure)
-    : InternalFunction(vm, structure, callBigIntConstructor, constructBigIntConstructor)
+BigIntConstructor* BigIntConstructor::create(VM& vm, Structure* structure, BigIntPrototype* bigIntPrototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callBigIntConstructor, ImplementationVisibility::Public, constructBigIntConstructor, 1, vm.propertyNames->BigInt.string());
+    BigIntConstructor* constructor = new (NotNull, allocateCell<BigIntConstructor>(vm)) BigIntConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, globalObject, bigIntPrototype);
+    return constructor;
+}
+
+BigIntConstructor::BigIntConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
-void BigIntConstructor::finishCreation(VM& vm, BigIntPrototype* bigIntPrototype)
+void BigIntConstructor::finishCreation(VM& vm, JSGlobalObject* globalObject, BigIntPrototype* bigIntPrototype)
 {
-    Base::finishCreation(vm, 1, "BigInt"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, bigIntPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 
     if (Options::useBigIntMathMethods()) {
-        JSGlobalObject* globalObject = this->globalObject();
         JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("abs"_s, bigIntConstructorAbs, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
         JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("cbrt"_s, bigIntConstructorCbrt, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
         JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("max"_s, bigIntConstructorMax, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);

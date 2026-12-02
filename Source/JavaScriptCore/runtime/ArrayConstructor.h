@@ -20,7 +20,7 @@
 
 #pragma once
 
-#include <JavaScriptCore/InternalFunction.h>
+#include <JavaScriptCore/JSFunction.h>
 #include <JavaScriptCore/ProxyObject.h>
 
 namespace JSC {
@@ -32,27 +32,22 @@ class GetterSetter;
 
 inline constexpr ASCIILiteral ArrayInvalidLengthError { "Array length must be a positive integer of safe magnitude."_s };
 
-class ArrayConstructor final : public InternalFunction {
+class ArrayConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
-    static ArrayConstructor* create(VM& vm, JSGlobalObject* globalObject, Structure* structure, ArrayPrototype* arrayPrototype)
-    {
-        ArrayConstructor* constructor = new (NotNull, allocateCell<ArrayConstructor>(vm)) ArrayConstructor(vm, structure);
-        constructor->finishCreation(vm, globalObject, arrayPrototype);
-        return constructor;
-    }
+    static ArrayConstructor* create(VM&, JSGlobalObject*, Structure*, ArrayPrototype*);
 
     DECLARE_INFO;
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
 private:
-    ArrayConstructor(VM&, Structure*);
+    ArrayConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, JSGlobalObject*, ArrayPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(ArrayConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(ArrayConstructor, JSFunction);
 
 JSArray* constructArrayWithSizeQuirk(JSGlobalObject*, ArrayAllocationProfile*, JSValue length, JSValue prototype = JSValue());
 

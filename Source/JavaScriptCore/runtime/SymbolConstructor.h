@@ -26,33 +26,28 @@
 
 #pragma once
 
-#include <JavaScriptCore/InternalFunction.h>
+#include <JavaScriptCore/JSFunction.h>
 
 namespace JSC {
 
 class SymbolPrototype;
 class GetterSetter;
 
-class SymbolConstructor final : public InternalFunction {
+class SymbolConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
-    static SymbolConstructor* create(VM& vm, Structure* structure, SymbolPrototype* prototype)
-    {
-        SymbolConstructor* constructor = new (NotNull, allocateCell<SymbolConstructor>(vm)) SymbolConstructor(vm, structure);
-        constructor->finishCreation(vm, prototype);
-        return constructor;
-    }
+    static SymbolConstructor* create(VM&, Structure*, SymbolPrototype*);
 
     DECLARE_INFO;
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
 private:
-    SymbolConstructor(VM&, Structure*);
+    SymbolConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, SymbolPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(SymbolConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(SymbolConstructor, JSFunction);
 
 } // namespace JSC

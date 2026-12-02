@@ -27,15 +27,15 @@
 
 #if ENABLE(WEBASSEMBLY)
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 #include "WebAssemblySuspendingPrototype.h"
 
 namespace JSC {
 
 // The function behind the 'new WebAssembly.Suspending()' calls.
-class WebAssemblySuspendingConstructor final : public InternalFunction {
+class WebAssemblySuspendingConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags;
 
     static WebAssemblySuspendingConstructor* create(VM&, Structure*, WebAssemblySuspendingPrototype*);
@@ -44,11 +44,11 @@ public:
     DECLARE_INFO;
 
 private:
-    WebAssemblySuspendingConstructor(VM&, Structure*);
+    WebAssemblySuspendingConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, WebAssemblySuspendingPrototype*);
 };
 
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WebAssemblySuspendingConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WebAssemblySuspendingConstructor, JSFunction);
 
 }
 

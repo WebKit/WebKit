@@ -50,15 +50,18 @@ JSC_DEFINE_HOST_FUNCTION(callFunctionPrototype, (JSGlobalObject*, CallFrame*))
     return JSValue::encode(jsUndefined());
 }
 
-FunctionPrototype::FunctionPrototype(VM& vm, Structure* structure)
-    : InternalFunction(vm, structure, callFunctionPrototype, nullptr)
+FunctionPrototype* FunctionPrototype::create(VM& vm, Structure* structure)
 {
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callFunctionPrototype, ImplementationVisibility::Public, callHostFunctionAsConstructor, 0, emptyString());
+    FunctionPrototype* prototype = new (NotNull, allocateCell<FunctionPrototype>(vm)) FunctionPrototype(vm, executable, globalObject, structure);
+    prototype->finishCreation(vm);
+    return prototype;
 }
 
-void FunctionPrototype::finishCreation(VM& vm, const String& name)
+FunctionPrototype::FunctionPrototype(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
-    Base::finishCreation(vm, 0, name, PropertyAdditionMode::WithoutStructureTransition);
-    ASSERT(inherits(info()));
 }
 
 void FunctionPrototype::addFunctionProperties(VM& vm, JSGlobalObject* globalObject, JSFunction** callFunction, JSFunction** applyFunction, JSFunction** hasInstanceSymbolFunction)

@@ -25,32 +25,27 @@
 
 #pragma once
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class JSTypedArrayViewPrototype;
 class GetterSetter;
 
-class JSTypedArrayViewConstructor final : public InternalFunction {
+class JSTypedArrayViewConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
 
-    static JSTypedArrayViewConstructor* create(VM& vm, JSGlobalObject* globalObject, Structure* structure, JSTypedArrayViewPrototype* prototype)
-    {
-        JSTypedArrayViewConstructor* result = new (NotNull, allocateCell<JSTypedArrayViewConstructor>(vm)) JSTypedArrayViewConstructor(vm, structure);
-        result->finishCreation(vm, globalObject, prototype);
-        return result;
-    }
+    static JSTypedArrayViewConstructor* create(VM&, JSGlobalObject*, Structure*, JSTypedArrayViewPrototype*);
 
     DECLARE_INFO;
 
     static Structure* createStructure(VM&, JSGlobalObject*, JSValue prototype);
 
 private:
-    JSTypedArrayViewConstructor(VM&, Structure*);
+    JSTypedArrayViewConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, JSGlobalObject*, JSTypedArrayViewPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(JSTypedArrayViewConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(JSTypedArrayViewConstructor, JSFunction);
     
 } // namespace JSC

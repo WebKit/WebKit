@@ -37,29 +37,31 @@ STATIC_ASSERT_IS_TRIVIALLY_DESTRUCTIBLE(IntlLocaleConstructor);
 
 const ClassInfo IntlLocaleConstructor::s_info = { "Function"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(IntlLocaleConstructor) };
 
-IntlLocaleConstructor* IntlLocaleConstructor::create(VM& vm, Structure* structure, IntlLocalePrototype* localePrototype)
-{
-    auto* constructor = new (NotNull, allocateCell<IntlLocaleConstructor>(vm)) IntlLocaleConstructor(vm, structure);
-    constructor->finishCreation(vm, localePrototype);
-    return constructor;
-}
-
 Structure* IntlLocaleConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
 static JSC_DECLARE_HOST_FUNCTION(callIntlLocale);
 static JSC_DECLARE_HOST_FUNCTION(constructIntlLocale);
 
-IntlLocaleConstructor::IntlLocaleConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callIntlLocale, constructIntlLocale)
+IntlLocaleConstructor* IntlLocaleConstructor::create(VM& vm, Structure* structure, IntlLocalePrototype* localePrototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callIntlLocale, ImplementationVisibility::Public, constructIntlLocale, 1, vm.propertyNames->Locale.string());
+    auto* constructor = new (NotNull, allocateCell<IntlLocaleConstructor>(vm)) IntlLocaleConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, localePrototype);
+    return constructor;
+}
+
+IntlLocaleConstructor::IntlLocaleConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void IntlLocaleConstructor::finishCreation(VM& vm, IntlLocalePrototype* localePrototype)
 {
-    Base::finishCreation(vm, 1, "Locale"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, localePrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
     localePrototype->putDirectWithoutTransition(vm, vm.propertyNames->constructor, this, static_cast<unsigned>(PropertyAttribute::DontEnum));
 }

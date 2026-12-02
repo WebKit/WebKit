@@ -38,9 +38,26 @@ namespace JSC {
 
 const ClassInfo MapConstructor::s_info = { "Function"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(MapConstructor) };
 
+static JSC_DECLARE_HOST_FUNCTION(callMap);
+static JSC_DECLARE_HOST_FUNCTION(constructMap);
+
+MapConstructor* MapConstructor::create(VM& vm, Structure* structure, MapPrototype* mapPrototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callMap, ImplementationVisibility::Public, constructMap, 0, vm.propertyNames->Map.string());
+    MapConstructor* constructor = new (NotNull, allocateCell<MapConstructor>(vm)) MapConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, mapPrototype);
+    return constructor;
+}
+
+MapConstructor::MapConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
+{
+}
+
 void MapConstructor::finishCreation(VM& vm, MapPrototype* mapPrototype)
 {
-    Base::finishCreation(vm, 0, "Map"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, mapPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 
     JSGlobalObject* globalObject = mapPrototype->realm();
@@ -48,14 +65,6 @@ void MapConstructor::finishCreation(VM& vm, MapPrototype* mapPrototype)
     GetterSetter* speciesGetterSetter = GetterSetter::create(vm, globalObject, JSFunction::create(vm, globalObject, 0, "get [Symbol.species]"_s, globalFuncSpeciesGetter, ImplementationVisibility::Public, SpeciesGetterIntrinsic), nullptr);
     putDirectNonIndexAccessorWithoutTransition(vm, vm.propertyNames->speciesSymbol, speciesGetterSetter, PropertyAttribute::Accessor | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum);
     JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->builtinNames().groupByPublicName(), mapConstructorGroupByCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-}
-
-static JSC_DECLARE_HOST_FUNCTION(callMap);
-static JSC_DECLARE_HOST_FUNCTION(constructMap);
-
-MapConstructor::MapConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callMap, constructMap)
-{
 }
 
 JSC_DEFINE_HOST_FUNCTION(callMap, (JSGlobalObject* globalObject, CallFrame*))

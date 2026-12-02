@@ -36,21 +36,30 @@ namespace JSC {
 
 const ClassInfo SetConstructor::s_info = { "Function"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(SetConstructor) };
 
+static JSC_DECLARE_HOST_FUNCTION(callSet);
+static JSC_DECLARE_HOST_FUNCTION(constructSet);
+
+SetConstructor* SetConstructor::create(VM& vm, Structure* structure, SetPrototype* setPrototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callSet, ImplementationVisibility::Public, constructSet, 0, vm.propertyNames->Set.string());
+    SetConstructor* constructor = new (NotNull, allocateCell<SetConstructor>(vm)) SetConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, setPrototype);
+    return constructor;
+}
+
+SetConstructor::SetConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
+{
+}
+
 void SetConstructor::finishCreation(VM& vm, SetPrototype* setPrototype)
 {
-    Base::finishCreation(vm, 0, vm.propertyNames->Set.string(), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, setPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
     JSGlobalObject* globalObject = setPrototype->realm();
     GetterSetter* speciesGetterSetter = GetterSetter::create(vm, globalObject, JSFunction::create(vm, globalObject, 0, "get [Symbol.species]"_s, globalFuncSpeciesGetter, ImplementationVisibility::Public, SpeciesGetterIntrinsic), nullptr);
     putDirectNonIndexAccessorWithoutTransition(vm, vm.propertyNames->speciesSymbol, speciesGetterSetter, PropertyAttribute::Accessor | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum);
-}
-
-static JSC_DECLARE_HOST_FUNCTION(callSet);
-static JSC_DECLARE_HOST_FUNCTION(constructSet);
-
-SetConstructor::SetConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callSet, constructSet)
-{
 }
 
 JSC_DEFINE_HOST_FUNCTION(callSet, (JSGlobalObject* globalObject, CallFrame*))

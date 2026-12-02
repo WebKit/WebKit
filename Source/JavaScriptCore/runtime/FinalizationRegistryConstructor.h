@@ -25,32 +25,27 @@
 
 #pragma once
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class FinalizationRegistryPrototype;
 
-class FinalizationRegistryConstructor final : public InternalFunction {
+class FinalizationRegistryConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
 
-    static FinalizationRegistryConstructor* create(VM& vm, Structure* structure, FinalizationRegistryPrototype* prototype)
-    {
-        FinalizationRegistryConstructor* constructor = new (NotNull, allocateCell<FinalizationRegistryConstructor>(vm)) FinalizationRegistryConstructor(vm, structure);
-        constructor->finishCreation(vm, prototype);
-        return constructor;
-    }
+    static FinalizationRegistryConstructor* create(VM&, Structure*, FinalizationRegistryPrototype*);
 
     DECLARE_INFO;
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
 private:
-    FinalizationRegistryConstructor(VM&, Structure*);
+    FinalizationRegistryConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, FinalizationRegistryPrototype*);
 };
 
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(FinalizationRegistryConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(FinalizationRegistryConstructor, JSFunction);
 
 }

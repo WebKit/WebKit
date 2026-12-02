@@ -59,7 +59,7 @@ namespace JSC {
 
 STATIC_ASSERT_IS_TRIVIALLY_DESTRUCTIBLE(ObjectConstructor);
 
-const ClassInfo ObjectConstructor::s_info = { "Function"_s, &InternalFunction::s_info, &objectConstructorTable, nullptr, CREATE_METHOD_TABLE(ObjectConstructor) };
+const ClassInfo ObjectConstructor::s_info = { "Function"_s, &Base::s_info, &objectConstructorTable, nullptr, CREATE_METHOD_TABLE(ObjectConstructor) };
 
 /* Source for ObjectConstructor.lut.h
 @begin objectConstructorTable
@@ -91,14 +91,22 @@ const ClassInfo ObjectConstructor::s_info = { "Function"_s, &InternalFunction::s
 static JSC_DECLARE_HOST_FUNCTION(callObjectConstructor);
 static JSC_DECLARE_HOST_FUNCTION(constructWithObjectConstructor);
 
-ObjectConstructor::ObjectConstructor(VM& vm, Structure* structure)
-    : InternalFunction(vm, structure, callObjectConstructor, constructWithObjectConstructor)
+ObjectConstructor* ObjectConstructor::create(VM& vm, JSGlobalObject* globalObject, Structure* structure, ObjectPrototype* objectPrototype)
+{
+    NativeExecutable* executable = vm.getHostFunction(callObjectConstructor, ImplementationVisibility::Public, constructWithObjectConstructor, 1, vm.propertyNames->Object.string());
+    ObjectConstructor* constructor = new (NotNull, allocateCell<ObjectConstructor>(vm)) ObjectConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, globalObject, objectPrototype);
+    return constructor;
+}
+
+ObjectConstructor::ObjectConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void ObjectConstructor::finishCreation(VM& vm, JSGlobalObject* globalObject, ObjectPrototype* objectPrototype)
 {
-    Base::finishCreation(vm, 1, vm.propertyNames->Object.string(), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
 
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, objectPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 

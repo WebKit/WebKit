@@ -36,18 +36,27 @@ namespace JSC {
 
 const ClassInfo WeakSetConstructor::s_info = { "Function"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(WeakSetConstructor) };
 
-void WeakSetConstructor::finishCreation(VM& vm, WeakSetPrototype* prototype)
-{
-    Base::finishCreation(vm, 0, "WeakSet"_s, PropertyAdditionMode::WithoutStructureTransition);
-    putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
-}
-
 static JSC_DECLARE_HOST_FUNCTION(callWeakSet);
 static JSC_DECLARE_HOST_FUNCTION(constructWeakSet);
 
-WeakSetConstructor::WeakSetConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callWeakSet, constructWeakSet)
+WeakSetConstructor* WeakSetConstructor::create(VM& vm, Structure* structure, WeakSetPrototype* prototype)
 {
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callWeakSet, ImplementationVisibility::Public, constructWeakSet, 0, "WeakSet"_s);
+    WeakSetConstructor* constructor = new (NotNull, allocateCell<WeakSetConstructor>(vm)) WeakSetConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, prototype);
+    return constructor;
+}
+
+WeakSetConstructor::WeakSetConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
+{
+}
+
+void WeakSetConstructor::finishCreation(VM& vm, WeakSetPrototype* prototype)
+{
+    Base::finishCreation(vm);
+    putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 
 JSC_DEFINE_HOST_FUNCTION(callWeakSet, (JSGlobalObject* globalObject, CallFrame*))

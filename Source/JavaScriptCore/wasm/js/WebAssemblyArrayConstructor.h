@@ -27,16 +27,16 @@
 
 #if ENABLE(WEBASSEMBLY)
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 #include "JSObject.h"
 
 namespace JSC {
 
 class WebAssemblyArrayPrototype;
 
-class WebAssemblyArrayConstructor final : public InternalFunction {
+class WebAssemblyArrayConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags;
 
     static WebAssemblyArrayConstructor* create(VM&, Structure*, WebAssemblyArrayPrototype*);
@@ -45,10 +45,10 @@ public:
     DECLARE_INFO;
 
 private:
-    WebAssemblyArrayConstructor(VM&, Structure*);
+    WebAssemblyArrayConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, WebAssemblyArrayPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WebAssemblyArrayConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WebAssemblyArrayConstructor, JSFunction);
 
 } // namespace JSC
 

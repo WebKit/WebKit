@@ -26,7 +26,6 @@
 #include "GlobalObjectMethodTable.h"
 #include "JSAsyncFunction.h"
 #include "JSAsyncGeneratorFunction.h"
-#include "JSFunction.h"
 #include "JSGeneratorFunction.h"
 #include "JSGlobalObject.h"
 #include "JSCInlines.h"
@@ -56,14 +55,23 @@ JSC_DEFINE_HOST_FUNCTION(callFunctionConstructor, (JSGlobalObject* globalObject,
     return JSValue::encode(constructFunction(globalObject, callFrame, args));
 }
 
-FunctionConstructor::FunctionConstructor(VM& vm, Structure* structure)
-    : InternalFunction(vm, structure, callFunctionConstructor, constructWithFunctionConstructor)
+FunctionConstructor* FunctionConstructor::create(VM& vm, Structure* structure, FunctionPrototype* functionPrototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callFunctionConstructor, ImplementationVisibility::Public, constructWithFunctionConstructor, 1, vm.propertyNames->Function.string());
+    FunctionConstructor* constructor = new (NotNull, allocateCell<FunctionConstructor>(vm)) FunctionConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, functionPrototype);
+    return constructor;
+}
+
+FunctionConstructor::FunctionConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void FunctionConstructor::finishCreation(VM& vm, FunctionPrototype* functionPrototype)
 {
-    Base::finishCreation(vm, 1, vm.propertyNames->Function.string(), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, functionPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 

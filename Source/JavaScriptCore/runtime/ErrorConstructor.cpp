@@ -35,8 +35,17 @@ static JSC_DECLARE_HOST_FUNCTION(constructErrorConstructor);
 static JSC_DECLARE_HOST_FUNCTION(errorConstructorCaptureStackTrace);
 static JSC_DECLARE_HOST_FUNCTION(errorConstructorIsError);
 
-ErrorConstructor::ErrorConstructor(VM& vm, Structure* structure)
-    : InternalFunction(vm, structure, callErrorConstructor, constructErrorConstructor)
+ErrorConstructor* ErrorConstructor::create(VM& vm, Structure* structure, ErrorPrototype* errorPrototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callErrorConstructor, ImplementationVisibility::Public, constructErrorConstructor, 1, vm.propertyNames->Error.string());
+    ErrorConstructor* constructor = new (NotNull, allocateCell<ErrorConstructor>(vm)) ErrorConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, errorPrototype);
+    return constructor;
+}
+
+ErrorConstructor::ErrorConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
@@ -44,7 +53,7 @@ void ErrorConstructor::finishCreation(VM& vm, ErrorPrototype* errorPrototype)
 {
     JSGlobalObject* globalObject = errorPrototype->realm();
 
-    Base::finishCreation(vm, 1, vm.propertyNames->Error.string(), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     // ECMA 15.11.3.1 Error.prototype
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, errorPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
     putDirectWithoutTransition(vm, vm.propertyNames->stackTraceLimit, jsNumber(Options::defaultErrorStackTraceLimit()), static_cast<unsigned>(PropertyAttribute::None));

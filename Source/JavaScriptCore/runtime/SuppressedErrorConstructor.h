@@ -25,31 +25,27 @@
 
 #pragma once
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class SuppressedErrorPrototype;
 
-class SuppressedErrorConstructor final : public InternalFunction {
+class SuppressedErrorConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
 
     DECLARE_INFO;
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
-    static SuppressedErrorConstructor* create(VM& vm, Structure* structure, SuppressedErrorPrototype* prototype)
-    {
-        SuppressedErrorConstructor* constructor = new (NotNull, allocateCell<SuppressedErrorConstructor>(vm)) SuppressedErrorConstructor(vm, structure);
-        constructor->finishCreation(vm, prototype);
-        return constructor;
-    }
+    static SuppressedErrorConstructor* create(VM&, Structure*, SuppressedErrorPrototype*);
 
 private:
-    explicit SuppressedErrorConstructor(VM&, Structure*);
+    SuppressedErrorConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
 
     void finishCreation(VM&, SuppressedErrorPrototype*);
 };
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(SuppressedErrorConstructor, JSFunction);
 
 }

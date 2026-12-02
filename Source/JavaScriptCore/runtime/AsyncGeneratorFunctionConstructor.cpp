@@ -52,20 +52,29 @@ JSC_DEFINE_HOST_FUNCTION(constructAsyncGeneratorFunctionConstructor, (JSGlobalOb
     return JSValue::encode(constructFunction(globalObject, callFrame, args, FunctionConstructionMode::AsyncGenerator, callFrame->newTarget()));
 }
 
-AsyncGeneratorFunctionConstructor::AsyncGeneratorFunctionConstructor(VM& vm, Structure* structure)
-    : InternalFunction(vm, structure, callAsyncGeneratorFunctionConstructor, constructAsyncGeneratorFunctionConstructor)
+AsyncGeneratorFunctionConstructor* AsyncGeneratorFunctionConstructor::create(VM& vm, Structure* structure, AsyncGeneratorFunctionPrototype* asyncGeneratorFunctionPrototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callAsyncGeneratorFunctionConstructor, ImplementationVisibility::Public, constructAsyncGeneratorFunctionConstructor, 1, "AsyncGeneratorFunction"_s);
+    AsyncGeneratorFunctionConstructor* constructor = new (NotNull, allocateCell<AsyncGeneratorFunctionConstructor>(vm)) AsyncGeneratorFunctionConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, asyncGeneratorFunctionPrototype);
+    return constructor;
+}
+
+AsyncGeneratorFunctionConstructor::AsyncGeneratorFunctionConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void AsyncGeneratorFunctionConstructor::finishCreation(VM& vm, AsyncGeneratorFunctionPrototype* prototype)
 {
-    Base::finishCreation(vm, 1, "AsyncGeneratorFunction"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 
 Structure* AsyncGeneratorFunctionConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
 } // namespace JSC

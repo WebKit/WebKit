@@ -21,7 +21,7 @@
 #pragma once
 
 #include "CommonIdentifiers.h"
-#include "InternalFunction.h"
+#include "JSFunction.h"
 #include "RegExp.h"
 #include "RegExpCachedResult.h"
 #include "RegExpObject.h"
@@ -31,27 +31,22 @@ namespace JSC {
 class RegExpPrototype;
 class GetterSetter;
 
-class RegExpConstructor final : public InternalFunction {
+class RegExpConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
-    static RegExpConstructor* create(VM& vm, Structure* structure, RegExpPrototype* regExpPrototype)
-    {
-        RegExpConstructor* constructor = new (NotNull, allocateCell<RegExpConstructor>(vm)) RegExpConstructor(vm, structure);
-        constructor->finishCreation(vm, regExpPrototype);
-        return constructor;
-    }
+    static RegExpConstructor* create(VM&, Structure*, RegExpPrototype*);
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
     DECLARE_INFO;
 
 private:
-    RegExpConstructor(VM&, Structure*);
+    RegExpConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, RegExpPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(RegExpConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(RegExpConstructor, JSFunction);
 
 JSObject* constructRegExp(JSGlobalObject*, const ArgList&, JSObject* callee = nullptr, JSValue newTarget = JSValue());
 RegExpObject* regExpCreate(JSGlobalObject*, JSValue newTarget, JSValue patternArg, JSValue flagsArg);

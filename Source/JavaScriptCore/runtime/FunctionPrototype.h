@@ -20,20 +20,15 @@
 
 #pragma once
 
-#include <JavaScriptCore/InternalFunction.h>
+#include <JavaScriptCore/JSFunction.h>
 
 namespace JSC {
 
-class FunctionPrototype final : public InternalFunction {
+class FunctionPrototype final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
 
-    static FunctionPrototype* create(VM& vm, Structure* structure)
-    {
-        FunctionPrototype* prototype = new (NotNull, allocateCell<FunctionPrototype>(vm)) FunctionPrototype(vm, structure);
-        prototype->finishCreation(vm, String());
-        return prototype;
-    }
+    static FunctionPrototype* create(VM&, Structure*);
 
     void addFunctionProperties(VM&, JSGlobalObject*, JSFunction** callFunction, JSFunction** applyFunction, JSFunction** hasInstanceSymbolFunction);
 
@@ -42,9 +37,9 @@ public:
     DECLARE_INFO;
 
 private:
-    FunctionPrototype(VM&, Structure*);
-    void finishCreation(VM&, const String& name);
+    FunctionPrototype(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
+    DECLARE_DEFAULT_FINISH_CREATION;
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(FunctionPrototype, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(FunctionPrototype, JSFunction);
 
 } // namespace JSC

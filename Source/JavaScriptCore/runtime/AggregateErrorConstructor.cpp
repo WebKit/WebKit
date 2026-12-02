@@ -44,14 +44,23 @@ const ClassInfo AggregateErrorConstructor::s_info = { "Function"_s, &Base::s_inf
 static JSC_DECLARE_HOST_FUNCTION(callAggregateErrorConstructor);
 static JSC_DECLARE_HOST_FUNCTION(constructAggregateErrorConstructor);
 
-AggregateErrorConstructor::AggregateErrorConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callAggregateErrorConstructor, constructAggregateErrorConstructor)
+AggregateErrorConstructor* AggregateErrorConstructor::create(VM& vm, Structure* structure, AggregateErrorPrototype* prototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callAggregateErrorConstructor, ImplementationVisibility::Public, constructAggregateErrorConstructor, 2, errorTypeName(ErrorType::AggregateError));
+    AggregateErrorConstructor* constructor = new (NotNull, allocateCell<AggregateErrorConstructor>(vm)) AggregateErrorConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, prototype);
+    return constructor;
+}
+
+AggregateErrorConstructor::AggregateErrorConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void AggregateErrorConstructor::finishCreation(VM& vm, AggregateErrorPrototype* prototype)
 {
-    Base::finishCreation(vm, 2, errorTypeName(ErrorType::AggregateError), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum);

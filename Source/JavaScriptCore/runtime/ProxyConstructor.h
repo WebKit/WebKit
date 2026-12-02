@@ -25,13 +25,13 @@
 
 #pragma once
 
-#include <JavaScriptCore/InternalFunction.h>
+#include <JavaScriptCore/JSFunction.h>
 
 namespace JSC {
 
-class ProxyConstructor final : public InternalFunction {
+class ProxyConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags;
 
     static ProxyConstructor* create(VM&, Structure*);
@@ -43,11 +43,11 @@ public:
     void finishCreation(VM&, JSGlobalObject*);
 
 private:
-    ProxyConstructor(VM&, Structure*);
+    ProxyConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
 
     static EncodedJSValue getGetter(JSGlobalObject*, EncodedJSValue thisValue, PropertyName);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(ProxyConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(ProxyConstructor, JSFunction);
 
 JSC_DECLARE_HOST_FUNCTION(proxyRevoke);
 

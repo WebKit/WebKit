@@ -35,18 +35,27 @@ namespace JSC {
 
 const ClassInfo WeakObjectRefConstructor::s_info = { "Function"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(WeakObjectRefConstructor) };
 
-void WeakObjectRefConstructor::finishCreation(VM& vm, WeakObjectRefPrototype* prototype)
-{
-    Base::finishCreation(vm, 1, "WeakRef"_s, PropertyAdditionMode::WithoutStructureTransition);
-    putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
-}
-
 static JSC_DECLARE_HOST_FUNCTION(callWeakRef);
 static JSC_DECLARE_HOST_FUNCTION(constructWeakRef);
 
-WeakObjectRefConstructor::WeakObjectRefConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callWeakRef, constructWeakRef)
+WeakObjectRefConstructor* WeakObjectRefConstructor::create(VM& vm, Structure* structure, WeakObjectRefPrototype* prototype)
 {
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callWeakRef, ImplementationVisibility::Public, constructWeakRef, 1, "WeakRef"_s);
+    WeakObjectRefConstructor* constructor = new (NotNull, allocateCell<WeakObjectRefConstructor>(vm)) WeakObjectRefConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, prototype);
+    return constructor;
+}
+
+WeakObjectRefConstructor::WeakObjectRefConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
+{
+}
+
+void WeakObjectRefConstructor::finishCreation(VM& vm, WeakObjectRefPrototype* prototype)
+{
+    Base::finishCreation(vm);
+    putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 
 JSC_DEFINE_HOST_FUNCTION(callWeakRef, (JSGlobalObject* globalObject, CallFrame*))

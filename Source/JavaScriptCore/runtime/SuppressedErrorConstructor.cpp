@@ -43,14 +43,23 @@ const ClassInfo SuppressedErrorConstructor::s_info = { "Function"_s, &Base::s_in
 static JSC_DECLARE_HOST_FUNCTION(callSuppressedErrorConstructor);
 static JSC_DECLARE_HOST_FUNCTION(constructSuppressedErrorConstructor);
 
-SuppressedErrorConstructor::SuppressedErrorConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callSuppressedErrorConstructor, constructSuppressedErrorConstructor)
+SuppressedErrorConstructor* SuppressedErrorConstructor::create(VM& vm, Structure* structure, SuppressedErrorPrototype* prototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callSuppressedErrorConstructor, ImplementationVisibility::Public, constructSuppressedErrorConstructor, 3, vm.propertyNames->SuppressedError.string());
+    SuppressedErrorConstructor* constructor = new (NotNull, allocateCell<SuppressedErrorConstructor>(vm)) SuppressedErrorConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, prototype);
+    return constructor;
+}
+
+SuppressedErrorConstructor::SuppressedErrorConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void SuppressedErrorConstructor::finishCreation(VM& vm, SuppressedErrorPrototype* prototype)
 {
-    Base::finishCreation(vm, 3, errorTypeName(ErrorType::SuppressedError), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum);

@@ -35,18 +35,27 @@ namespace JSC {
 
 const ClassInfo WeakMapConstructor::s_info = { "Function"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(WeakMapConstructor) };
 
-void WeakMapConstructor::finishCreation(VM& vm, WeakMapPrototype* prototype)
-{
-    Base::finishCreation(vm, 0, "WeakMap"_s, PropertyAdditionMode::WithoutStructureTransition);
-    putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
-}
-
 static JSC_DECLARE_HOST_FUNCTION(callWeakMap);
 static JSC_DECLARE_HOST_FUNCTION(constructWeakMap);
 
-WeakMapConstructor::WeakMapConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callWeakMap, constructWeakMap)
+WeakMapConstructor* WeakMapConstructor::create(VM& vm, Structure* structure, WeakMapPrototype* prototype)
 {
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callWeakMap, ImplementationVisibility::Public, constructWeakMap, 0, "WeakMap"_s);
+    WeakMapConstructor* constructor = new (NotNull, allocateCell<WeakMapConstructor>(vm)) WeakMapConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, prototype);
+    return constructor;
+}
+
+WeakMapConstructor::WeakMapConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
+{
+}
+
+void WeakMapConstructor::finishCreation(VM& vm, WeakMapPrototype* prototype)
+{
+    Base::finishCreation(vm);
+    putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 
 JSC_DEFINE_HOST_FUNCTION(callWeakMap, (JSGlobalObject* globalObject, CallFrame*))

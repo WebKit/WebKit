@@ -25,33 +25,28 @@
 
 #pragma once
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class SetPrototype;
 class GetterSetter;
 
-class SetConstructor final : public InternalFunction {
+class SetConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
 
-    static SetConstructor* create(VM& vm, Structure* structure, SetPrototype* setPrototype)
-    {
-        SetConstructor* constructor = new (NotNull, allocateCell<SetConstructor>(vm)) SetConstructor(vm, structure);
-        constructor->finishCreation(vm, setPrototype);
-        return constructor;
-    }
+    static SetConstructor* create(VM&, Structure*, SetPrototype*);
 
     DECLARE_INFO;
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
 private:
-    SetConstructor(VM&, Structure*);
+    SetConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, SetPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(SetConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(SetConstructor, JSFunction);
 
 JSC_DECLARE_HOST_FUNCTION(setPrivateFuncSetStorage);
 JSC_DECLARE_HOST_FUNCTION(setPrivateFuncSetIterationNext);

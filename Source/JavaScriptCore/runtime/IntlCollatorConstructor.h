@@ -26,16 +26,16 @@
 
 #pragma once
 
-#include "InternalFunction.h"
 #include "IntlObject.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class IntlCollatorPrototype;
 
-class IntlCollatorConstructor final : public InternalFunction {
+class IntlCollatorConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
     static IntlCollatorConstructor* create(VM&, Structure*, IntlCollatorPrototype*);
@@ -44,9 +44,9 @@ public:
     DECLARE_INFO;
 
 private:
-    IntlCollatorConstructor(VM&, Structure*);
+    IntlCollatorConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, IntlCollatorPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(IntlCollatorConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(IntlCollatorConstructor, JSFunction);
 
 } // namespace JSC

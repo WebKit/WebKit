@@ -148,14 +148,24 @@ static constexpr auto constructFunction(ErrorType errorType) -> decltype(&constr
 }
 
 template<ErrorType errorType>
-NativeErrorConstructor<errorType>::NativeErrorConstructor(VM& vm, Structure* structure)
-    : NativeErrorConstructorBase(vm, structure, callFunction(errorType), constructFunction(errorType))
+NativeErrorConstructor<errorType>* NativeErrorConstructor<errorType>::create(VM& vm, Structure* structure, NativeErrorPrototype* prototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callFunction(errorType), ImplementationVisibility::Public, constructFunction(errorType), 1, errorTypeName(errorType));
+    NativeErrorConstructor* constructor = new (NotNull, allocateCell<NativeErrorConstructor>(vm)) NativeErrorConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, prototype);
+    return constructor;
+}
+
+template<ErrorType errorType>
+NativeErrorConstructor<errorType>::NativeErrorConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : NativeErrorConstructorBase(vm, executable, globalObject, structure)
 {
 }
 
-void NativeErrorConstructorBase::finishCreation(VM& vm, NativeErrorPrototype* prototype, ErrorType errorType)
+void NativeErrorConstructorBase::finishCreation(VM& vm, NativeErrorPrototype* prototype)
 {
-    Base::finishCreation(vm, 1, errorTypeName(errorType), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     ASSERT(inherits(info()));
     
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum);

@@ -26,16 +26,16 @@
 
 #pragma once
 
-#include "InternalFunction.h"
 #include "IntlObject.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class IntlDateTimeFormatPrototype;
 
-class IntlDateTimeFormatConstructor final : public InternalFunction {
+class IntlDateTimeFormatConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
     static IntlDateTimeFormatConstructor* create(VM&, Structure*, IntlDateTimeFormatPrototype*);
@@ -44,9 +44,9 @@ public:
     DECLARE_INFO;
 
 private:
-    IntlDateTimeFormatConstructor(VM&, Structure*);
+    IntlDateTimeFormatConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, IntlDateTimeFormatPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(IntlDateTimeFormatConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(IntlDateTimeFormatConstructor, JSFunction);
 
 } // namespace JSC

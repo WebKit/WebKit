@@ -26,16 +26,16 @@
 
 #pragma once
 
-#include "InternalFunction.h"
 #include "IntlObject.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class IntlPluralRulesPrototype;
 
-class IntlPluralRulesConstructor final : public InternalFunction {
+class IntlPluralRulesConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
     static IntlPluralRulesConstructor* create(VM&, Structure*, IntlPluralRulesPrototype*);
@@ -44,9 +44,9 @@ public:
     DECLARE_INFO;
 
 private:
-    IntlPluralRulesConstructor(VM&, Structure*);
+    IntlPluralRulesConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, IntlPluralRulesPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(IntlPluralRulesConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(IntlPluralRulesConstructor, JSFunction);
 
 } // namespace JSC

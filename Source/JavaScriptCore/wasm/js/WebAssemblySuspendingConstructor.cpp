@@ -76,25 +76,26 @@ JSC_DEFINE_HOST_FUNCTION(callWebAssemblySuspending, (JSGlobalObject* globalObjec
 
 WebAssemblySuspendingConstructor* WebAssemblySuspendingConstructor::create(VM& vm, Structure* structure, WebAssemblySuspendingPrototype* thisPrototype)
 {
-    auto* constructor = new (NotNull, allocateCell<WebAssemblySuspendingConstructor>(vm)) WebAssemblySuspendingConstructor(vm, structure);
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callWebAssemblySuspending, ImplementationVisibility::Public, constructWebAssemblySuspending, 1, "WebAssembly.Suspending"_s);
+    auto* constructor = new (NotNull, allocateCell<WebAssemblySuspendingConstructor>(vm)) WebAssemblySuspendingConstructor(vm, executable, globalObject, structure);
     constructor->finishCreation(vm, thisPrototype);
     return constructor;
 }
 
 Structure* WebAssemblySuspendingConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
 void WebAssemblySuspendingConstructor::finishCreation(VM& vm, WebAssemblySuspendingPrototype* prototype)
 {
-    constexpr unsigned length = 1;
-    Base::finishCreation(vm, length, "WebAssembly.Suspending"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum | PropertyAttribute::DontDelete);
 }
 
-WebAssemblySuspendingConstructor::WebAssemblySuspendingConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callWebAssemblySuspending, constructWebAssemblySuspending)
+WebAssemblySuspendingConstructor::WebAssemblySuspendingConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 

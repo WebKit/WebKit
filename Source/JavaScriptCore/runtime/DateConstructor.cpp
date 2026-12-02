@@ -42,7 +42,7 @@ static JSC_DECLARE_HOST_FUNCTION(dateNow);
 
 namespace JSC {
 
-const ClassInfo DateConstructor::s_info = { "Function"_s, &InternalFunction::s_info, &dateConstructorTable, nullptr, CREATE_METHOD_TABLE(DateConstructor) };
+const ClassInfo DateConstructor::s_info = { "Function"_s, &Base::s_info, &dateConstructorTable, nullptr, CREATE_METHOD_TABLE(DateConstructor) };
 
 /* Source for DateConstructor.lut.h
 @begin dateConstructorTable
@@ -57,14 +57,23 @@ STATIC_ASSERT_IS_TRIVIALLY_DESTRUCTIBLE(DateConstructor);
 static JSC_DECLARE_HOST_FUNCTION(callDate);
 static JSC_DECLARE_HOST_FUNCTION(constructWithDateConstructor);
 
-DateConstructor::DateConstructor(VM& vm, Structure* structure)
-    : InternalFunction(vm, structure, callDate, constructWithDateConstructor)
+DateConstructor* DateConstructor::create(VM& vm, Structure* structure, DatePrototype* datePrototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callDate, ImplementationVisibility::Public, constructWithDateConstructor, 7, vm.propertyNames->Date.string());
+    DateConstructor* constructor = new (NotNull, allocateCell<DateConstructor>(vm)) DateConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, datePrototype);
+    return constructor;
+}
+
+DateConstructor::DateConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void DateConstructor::finishCreation(VM& vm, DatePrototype* datePrototype)
 {
-    Base::finishCreation(vm, 7, vm.propertyNames->Date.string(), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, datePrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 

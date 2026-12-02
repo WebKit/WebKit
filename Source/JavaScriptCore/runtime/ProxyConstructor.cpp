@@ -38,19 +38,21 @@ STATIC_ASSERT_IS_TRIVIALLY_DESTRUCTIBLE(ProxyConstructor);
 
 const ClassInfo ProxyConstructor::s_info = { "Proxy"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(ProxyConstructor) };
 
-ProxyConstructor* ProxyConstructor::create(VM& vm, Structure* structure)
-{
-    ProxyConstructor* constructor = new (NotNull, allocateCell<ProxyConstructor>(vm)) ProxyConstructor(vm, structure);
-    constructor->finishCreation(vm, structure->realm());
-    return constructor;
-}
-
 static JSC_DECLARE_HOST_FUNCTION(callProxy);
 static JSC_DECLARE_HOST_FUNCTION(constructProxyObject);
 static JSC_DECLARE_HOST_FUNCTION(makeRevocableProxy);
 
-ProxyConstructor::ProxyConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callProxy, constructProxyObject)
+ProxyConstructor* ProxyConstructor::create(VM& vm, Structure* structure)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callProxy, ImplementationVisibility::Public, constructProxyObject, 2, "Proxy"_s);
+    ProxyConstructor* constructor = new (NotNull, allocateCell<ProxyConstructor>(vm)) ProxyConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, globalObject);
+    return constructor;
+}
+
+ProxyConstructor::ProxyConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
@@ -106,7 +108,7 @@ JSC_DEFINE_HOST_FUNCTION(makeRevocableProxy, (JSGlobalObject* globalObject, Call
 
 void ProxyConstructor::finishCreation(VM& vm, JSGlobalObject* globalObject)
 {
-    Base::finishCreation(vm, 2, "Proxy"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("revocable"_s, makeRevocableProxy, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
 }
 

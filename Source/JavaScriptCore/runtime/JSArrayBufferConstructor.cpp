@@ -51,18 +51,28 @@ const ClassInfo JSSharedArrayBufferConstructor::s_info = {
 };
 
 template<ArrayBufferSharingMode sharingMode>
-JSGenericArrayBufferConstructor<sharingMode>::JSGenericArrayBufferConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callArrayBuffer, sharingMode == ArrayBufferSharingMode::Default ? constructArrayBuffer : constructSharedArrayBuffer)
+JSGenericArrayBufferConstructor<sharingMode>* JSGenericArrayBufferConstructor<sharingMode>::create(VM& vm, Structure* structure, JSArrayBufferPrototype* prototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    const String& name = sharingMode == ArrayBufferSharingMode::Default ? vm.propertyNames->ArrayBuffer.string() : vm.propertyNames->SharedArrayBuffer.string();
+    NativeExecutable* executable = vm.getHostFunction(callArrayBuffer, ImplementationVisibility::Public, sharingMode == ArrayBufferSharingMode::Default ? constructArrayBuffer : constructSharedArrayBuffer, 1, name);
+    JSGenericArrayBufferConstructor* result = new (NotNull, allocateCell<JSGenericArrayBufferConstructor>(vm)) JSGenericArrayBufferConstructor(vm, executable, globalObject, structure);
+    result->finishCreation(vm, globalObject, prototype);
+    return result;
+}
+
+template<ArrayBufferSharingMode sharingMode>
+JSGenericArrayBufferConstructor<sharingMode>::JSGenericArrayBufferConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 template<ArrayBufferSharingMode sharingMode>
-void JSGenericArrayBufferConstructor<sharingMode>::finishCreation(VM& vm, JSArrayBufferPrototype* prototype)
+void JSGenericArrayBufferConstructor<sharingMode>::finishCreation(VM& vm, JSGlobalObject* globalObject, JSArrayBufferPrototype* prototype)
 {
-    Base::finishCreation(vm, 1, arrayBufferSharingModeName(sharingMode), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 
-    JSGlobalObject* globalObject = this->globalObject();
     putDirectNonIndexAccessorWithoutTransition(vm, vm.propertyNames->speciesSymbol, globalObject->arrayBufferSpeciesGetterSetter(sharingMode), PropertyAttribute::Accessor | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum);
 
     if (sharingMode == ArrayBufferSharingMode::Default)
@@ -135,7 +145,7 @@ EncodedJSValue JSGenericArrayBufferConstructor<sharingMode>::constructImpl(JSGlo
 template<ArrayBufferSharingMode sharingMode>
 Structure* JSGenericArrayBufferConstructor<sharingMode>::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
 template<ArrayBufferSharingMode sharingMode>

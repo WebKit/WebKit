@@ -27,7 +27,7 @@
 
 #if ENABLE(WEBASSEMBLY)
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 #include "WasmFormat.h"
 #include "WasmOps.h"
 
@@ -40,9 +40,9 @@ namespace Wasm {
 class Tag;
 }
 
-class WebAssemblyTagConstructor final : public InternalFunction {
+class WebAssemblyTagConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
 
     static WebAssemblyTagConstructor* create(VM&, Structure*, WebAssemblyTagPrototype*);
     static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
@@ -50,10 +50,10 @@ public:
     DECLARE_INFO;
 
 private:
-    WebAssemblyTagConstructor(VM&, Structure*);
+    WebAssemblyTagConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, WebAssemblyTagPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WebAssemblyTagConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WebAssemblyTagConstructor, JSFunction);
 
 } // namespace JSC
 

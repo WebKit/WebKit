@@ -446,7 +446,7 @@ Protocol::ErrorStringOr<std::tuple<String, RefPtr<Protocol::Debugger::FunctionDe
         return makeUnexpected("Unable to get object details - InjectedScript"_s);
 
     // Function preview.
-    if (cell->inherits<JSFunction>()) {
+    if (auto* function = dynamicDowncast<JSFunction>(cell); function && function->sourceCode()) {
         RefPtr<Protocol::Debugger::FunctionDetails> functionDetails;
         injectedScript.functionDetails(errorString, cell, functionDetails);
         if (!functionDetails)

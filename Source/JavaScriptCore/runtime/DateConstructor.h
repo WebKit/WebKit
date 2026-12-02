@@ -20,34 +20,29 @@
 
 #pragma once
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class DatePrototype;
 class GetterSetter;
 
-class DateConstructor final : public InternalFunction {
+class DateConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
-    static DateConstructor* create(VM& vm, Structure* structure, DatePrototype* datePrototype)
-    {
-        DateConstructor* constructor = new (NotNull, allocateCell<DateConstructor>(vm)) DateConstructor(vm, structure);
-        constructor->finishCreation(vm, datePrototype);
-        return constructor;
-    }
+    static DateConstructor* create(VM&, Structure*, DatePrototype*);
 
     DECLARE_INFO;
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
 private:
-    DateConstructor(VM&, Structure*);
+    DateConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, DatePrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(DateConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(DateConstructor, JSFunction);
 
 JSObject* constructDate(JSGlobalObject*, JSValue newTarget, const ArgList&);
 JSValue dateNowImpl();

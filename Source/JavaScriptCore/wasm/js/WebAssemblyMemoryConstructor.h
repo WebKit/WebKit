@@ -27,7 +27,7 @@
 
 #if ENABLE(WEBASSEMBLY)
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 #include "JSObject.h"
 #include "MemoryMode.h"
 
@@ -36,9 +36,9 @@ namespace JSC {
 class JSWebAssemblyMemory;
 class WebAssemblyMemoryPrototype;
 
-class WebAssemblyMemoryConstructor final : public InternalFunction {
+class WebAssemblyMemoryConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags;
 
     static WebAssemblyMemoryConstructor* create(VM&, Structure*, WebAssemblyMemoryPrototype*);
@@ -49,10 +49,10 @@ public:
     JS_EXPORT_PRIVATE static JSWebAssemblyMemory* createMemoryFromDescriptor(JSGlobalObject*, Structure* webAssemblyMemoryStructure, JSObject* memoryDescriptor, std::optional<MemoryMode> desiredMemoryMode = std::nullopt);
 
 private:
-    WebAssemblyMemoryConstructor(VM&, Structure*);
+    WebAssemblyMemoryConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, WebAssemblyMemoryPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WebAssemblyMemoryConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WebAssemblyMemoryConstructor, JSFunction);
 
 } // namespace JSC
 

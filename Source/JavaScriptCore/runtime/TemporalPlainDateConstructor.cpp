@@ -54,29 +54,31 @@ const ClassInfo TemporalPlainDateConstructor::s_info = { "Function"_s, &Base::s_
 @end
 */
 
+static JSC_DECLARE_HOST_FUNCTION(callTemporalPlainDate);
+static JSC_DECLARE_HOST_FUNCTION(constructTemporalPlainDate);
+
 TemporalPlainDateConstructor* TemporalPlainDateConstructor::create(VM& vm, Structure* structure, TemporalPlainDatePrototype* plainDatePrototype)
 {
-    auto* constructor = new (NotNull, allocateCell<TemporalPlainDateConstructor>(vm)) TemporalPlainDateConstructor(vm, structure);
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callTemporalPlainDate, ImplementationVisibility::Public, constructTemporalPlainDate, 3, "PlainDate"_s);
+    auto* constructor = new (NotNull, allocateCell<TemporalPlainDateConstructor>(vm)) TemporalPlainDateConstructor(vm, executable, globalObject, structure);
     constructor->finishCreation(vm, plainDatePrototype);
     return constructor;
 }
 
 Structure* TemporalPlainDateConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
-static JSC_DECLARE_HOST_FUNCTION(callTemporalPlainDate);
-static JSC_DECLARE_HOST_FUNCTION(constructTemporalPlainDate);
-
-TemporalPlainDateConstructor::TemporalPlainDateConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callTemporalPlainDate, constructTemporalPlainDate)
+TemporalPlainDateConstructor::TemporalPlainDateConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void TemporalPlainDateConstructor::finishCreation(VM& vm, TemporalPlainDatePrototype* plainDatePrototype)
 {
-    Base::finishCreation(vm, 3, "PlainDate"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, plainDatePrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 

@@ -25,16 +25,16 @@
 
 #pragma once
 
-#include "InternalFunction.h"
 #include "IntlObject.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class IntlDisplayNamesPrototype;
 
-class IntlDisplayNamesConstructor final : public InternalFunction {
+class IntlDisplayNamesConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
     static IntlDisplayNamesConstructor* create(VM&, Structure*, IntlDisplayNamesPrototype*);
@@ -43,9 +43,9 @@ public:
     DECLARE_INFO;
 
 private:
-    IntlDisplayNamesConstructor(VM&, Structure*);
+    IntlDisplayNamesConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, IntlDisplayNamesPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(IntlDisplayNamesConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(IntlDisplayNamesConstructor, JSFunction);
 
 } // namespace JSC

@@ -25,16 +25,16 @@
 
 #pragma once
 
-#include "InternalFunction.h"
 #include "IntlObject.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class IntlListFormatPrototype;
 
-class IntlListFormatConstructor final : public InternalFunction {
+class IntlListFormatConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
     static IntlListFormatConstructor* create(VM&, Structure*, IntlListFormatPrototype*);
@@ -43,9 +43,9 @@ public:
     DECLARE_INFO;
 
 private:
-    IntlListFormatConstructor(VM&, Structure*);
+    IntlListFormatConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, IntlListFormatPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(IntlListFormatConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(IntlListFormatConstructor, JSFunction);
 
 } // namespace JSC

@@ -20,34 +20,27 @@
 
 #pragma once
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class ErrorPrototype;
 class GetterSetter;
 
-class ErrorConstructor final : public InternalFunction {
+class ErrorConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
 
-    static ErrorConstructor* create(VM& vm, Structure* structure, ErrorPrototype* errorPrototype)
-    {
-        ErrorConstructor* constructor = new (NotNull, allocateCell<ErrorConstructor>(vm)) ErrorConstructor(vm, structure);
-        constructor->finishCreation(vm, errorPrototype);
-        return constructor;
-    }
+    static ErrorConstructor* create(VM&, Structure*, ErrorPrototype*);
 
     DECLARE_INFO;
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
 private:
-    ErrorConstructor(VM&, Structure*);
+    ErrorConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, ErrorPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(ErrorConstructor, InternalFunction);
-
-static_assert(sizeof(ErrorConstructor) == sizeof(InternalFunction));
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(ErrorConstructor, JSFunction);
 
 } // namespace JSC

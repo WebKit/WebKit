@@ -25,7 +25,7 @@
 
 #pragma once
 
-#include <JavaScriptCore/InternalFunction.h>
+#include <JavaScriptCore/JSFunction.h>
 #include <wtf/text/ASCIILiteral.h>
 
 namespace JSC {
@@ -59,9 +59,9 @@ JS_EXPORT_PRIVATE JSC_DECLARE_HOST_FUNCTION(constructBigUint64Array);
 JS_EXPORT_PRIVATE JSC_DECLARE_HOST_FUNCTION(constructDataView);
 
 template<typename ViewClass>
-class JSGenericTypedArrayViewConstructor final : public InternalFunction {
+class JSGenericTypedArrayViewConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
 
     static JSGenericTypedArrayViewConstructor* create(
         VM&, JSGlobalObject*, Structure*, JSObject* prototype, const String& name);
@@ -141,8 +141,8 @@ public:
     }
 
 private:
-    JSGenericTypedArrayViewConstructor(VM&, Structure*);
-    void finishCreation(VM&, JSGlobalObject*, JSObject* prototype, const String& name);
+    JSGenericTypedArrayViewConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
+    void finishCreation(VM&, JSGlobalObject*, JSObject* prototype);
 };
 
 JSC_DECLARE_HOST_FUNCTION(uint8ArrayConstructorFromBase64);

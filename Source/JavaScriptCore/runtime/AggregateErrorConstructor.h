@@ -25,31 +25,27 @@
 
 #pragma once
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class AggregateErrorPrototype;
 
-class AggregateErrorConstructor final : public InternalFunction {
+class AggregateErrorConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
 
     DECLARE_INFO;
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
-    static AggregateErrorConstructor* create(VM& vm, Structure* structure, AggregateErrorPrototype* prototype)
-    {
-        AggregateErrorConstructor* constructor = new (NotNull, allocateCell<AggregateErrorConstructor>(vm)) AggregateErrorConstructor(vm, structure);
-        constructor->finishCreation(vm, prototype);
-        return constructor;
-    }
+    static AggregateErrorConstructor* create(VM&, Structure*, AggregateErrorPrototype*);
 
 private:
-    explicit AggregateErrorConstructor(VM&, Structure*);
+    AggregateErrorConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
 
     void finishCreation(VM&, AggregateErrorPrototype*);
 };
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(AggregateErrorConstructor, JSFunction);
 
 } // namespace JSC
