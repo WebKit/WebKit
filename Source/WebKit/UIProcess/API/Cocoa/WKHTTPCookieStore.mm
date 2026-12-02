@@ -33,6 +33,7 @@
 #import <pal/spi/cf/CFNetworkSPI.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/HashMap.h>
+#import <wtf/MainThread.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/RunLoop.h>
@@ -143,11 +144,25 @@ WK_OBJECT_DISABLE_DISABLE_KVC_IVAR_ACCESS;
 
 - (void)getAllCookies:(void (^)(NSArray<NSHTTPCookie *> *))completionHandler
 {
+    if (!RunLoop::isMain()) {
+        callOnMainRunLoop([strongSelf = protect(self), completionHandler = makeBlockPtr(completionHandler)] {
+            [strongSelf getAllCookies:completionHandler.get()];
+        });
+        return;
+    }
+
     protect(*_cookieStore)->cookies(makeCookieConversionHandler(protect(*_cookieStore)->isOptInCookiePartitioningEnabled(), completionHandler), &cookieConversionQueueSingleton());
 }
 
 - (void)setCookie:(NSHTTPCookie *)cookie completionHandler:(void (^)(void))completionHandler
 {
+    if (!RunLoop::isMain()) {
+        callOnMainRunLoop([strongSelf = protect(self), cookie = protect(cookie), completionHandler = makeBlockPtr(completionHandler)] {
+            [strongSelf setCookie:cookie completionHandler:completionHandler.get()];
+        });
+        return;
+    }
+
     protect(*_cookieStore)->setCookies({ cookie }, [handler = adoptNS([completionHandler copy])]() {
         auto rawHandler = (void (^)())handler.get();
         if (rawHandler)
@@ -166,6 +181,13 @@ static std::optional<WebCore::Cookie> makeVectorElement(const WebCore::Cookie*, 
 
 - (void)setCookies:(NSArray<NSHTTPCookie *> *)cookies completionHandler:(void (^)(void))completionHandler
 {
+    if (!RunLoop::isMain()) {
+        callOnMainRunLoop([strongSelf = protect(self), cookies = protect(cookies), completionHandler = makeBlockPtr(completionHandler)] {
+            [strongSelf setCookies:cookies completionHandler:completionHandler.get()];
+        });
+        return;
+    }
+
     protect(*_cookieStore)->setCookies(makeVector<WebCore::Cookie>(cookies), [completionHandler = makeBlockPtr(completionHandler)]() {
         completionHandler();
     });
@@ -173,6 +195,13 @@ static std::optional<WebCore::Cookie> makeVectorElement(const WebCore::Cookie*, 
 
 - (void)deleteCookie:(NSHTTPCookie *)cookie completionHandler:(void (^)(void))completionHandler
 {
+    if (!RunLoop::isMain()) {
+        callOnMainRunLoop([strongSelf = protect(self), cookie = protect(cookie), completionHandler = makeBlockPtr(completionHandler)] {
+            [strongSelf deleteCookie:cookie completionHandler:completionHandler.get()];
+        });
+        return;
+    }
+
     protect(*_cookieStore)->deleteCookie(cookie, [handler = adoptNS([completionHandler copy])]() {
         auto rawHandler = (void (^)())handler.get();
         if (rawHandler)
@@ -182,6 +211,13 @@ static std::optional<WebCore::Cookie> makeVectorElement(const WebCore::Cookie*, 
 
 - (void)addObserver:(id<WKHTTPCookieStoreObserver>)observer
 {
+    if (!RunLoop::isMain()) {
+        callOnMainRunLoop([strongSelf = protect(self), observer = protect(observer)] {
+            [strongSelf addObserver:observer];
+        });
+        return;
+    }
+
     auto result = _observers.ensure((__bridge CFTypeRef)observer, [&] {
         return WKHTTPCookieStoreObserver::create(observer);
     });
@@ -193,6 +229,13 @@ static std::optional<WebCore::Cookie> makeVectorElement(const WebCore::Cookie*, 
 
 - (void)removeObserver:(id<WKHTTPCookieStoreObserver>)observer
 {
+    if (!RunLoop::isMain()) {
+        callOnMainRunLoop([strongSelf = protect(self), observer = protect(observer)] {
+            [strongSelf removeObserver:observer];
+        });
+        return;
+    }
+
     auto result = _observers.take((__bridge CFTypeRef)observer);
     if (!result)
         return;
@@ -226,6 +269,13 @@ NODELETE static WKCookiePolicy toWKCookiePolicy(WebCore::HTTPCookieAcceptPolicy 
 
 - (void)setCookiePolicy:(WKCookiePolicy)policy completionHandler:(void (^)(void))completionHandler
 {
+    if (!RunLoop::isMain()) {
+        callOnMainRunLoop([strongSelf = protect(self), policy, completionHandler = makeBlockPtr(completionHandler)] {
+            [strongSelf setCookiePolicy:policy completionHandler:completionHandler.get()];
+        });
+        return;
+    }
+
     protect(*_cookieStore)->setHTTPCookieAcceptPolicy(toHTTPCookieAcceptPolicy(policy), [completionHandler = makeBlockPtr(completionHandler)] {
         if (completionHandler)
             completionHandler.get()();
@@ -234,6 +284,13 @@ NODELETE static WKCookiePolicy toWKCookiePolicy(WebCore::HTTPCookieAcceptPolicy 
 
 - (void)getCookiePolicy:(void (^)(WKCookiePolicy))completionHandler
 {
+    if (!RunLoop::isMain()) {
+        callOnMainRunLoop([strongSelf = protect(self), completionHandler = makeBlockPtr(completionHandler)] {
+            [strongSelf getCookiePolicy:completionHandler.get()];
+        });
+        return;
+    }
+
     protect(*_cookieStore)->getHTTPCookieAcceptPolicy([completionHandler = makeBlockPtr(completionHandler)] (WebCore::HTTPCookieAcceptPolicy policy) {
         completionHandler(toWKCookiePolicy(policy));
     });
@@ -241,6 +298,13 @@ NODELETE static WKCookiePolicy toWKCookiePolicy(WebCore::HTTPCookieAcceptPolicy 
 
 - (void)getCookiesForURL:(NSURL *)url completionHandler:(void (^)(NSArray<NSHTTPCookie *> *))completionHandler
 {
+    if (!RunLoop::isMain()) {
+        callOnMainRunLoop([strongSelf = protect(self), url = protect(url), completionHandler = makeBlockPtr(completionHandler)] {
+            [strongSelf getCookiesForURL:url completionHandler:completionHandler.get()];
+        });
+        return;
+    }
+
     protect(*_cookieStore)->cookiesForURL(url, makeCookieConversionHandler(protect(*_cookieStore)->isOptInCookiePartitioningEnabled(), completionHandler), &cookieConversionQueueSingleton());
 }
 #pragma mark WKObject protocol implementation
@@ -261,6 +325,13 @@ NODELETE static WKCookiePolicy toWKCookiePolicy(WebCore::HTTPCookieAcceptPolicy 
 
 - (void)_setCookieAcceptPolicy:(NSHTTPCookieAcceptPolicy)policy completionHandler:(void (^)())completionHandler
 {
+    if (!RunLoop::isMain()) {
+        callOnMainRunLoop([strongSelf = protect(self), policy, completionHandler = makeBlockPtr(completionHandler)] {
+            [strongSelf _setCookieAcceptPolicy:policy completionHandler:completionHandler.get()];
+        });
+        return;
+    }
+
     protect(*_cookieStore)->setHTTPCookieAcceptPolicy(WebCore::toHTTPCookieAcceptPolicy(policy), [completionHandler = makeBlockPtr(completionHandler)] {
         completionHandler.get()();
     });
@@ -268,6 +339,13 @@ NODELETE static WKCookiePolicy toWKCookiePolicy(WebCore::HTTPCookieAcceptPolicy 
 
 - (void)_flushCookiesToDiskWithCompletionHandler:(void(^)(void))completionHandler
 {
+    if (!RunLoop::isMain()) {
+        callOnMainRunLoop([strongSelf = protect(self), completionHandler = makeBlockPtr(completionHandler)] {
+            [strongSelf _flushCookiesToDiskWithCompletionHandler:completionHandler.get()];
+        });
+        return;
+    }
+
     protect(*_cookieStore)->flushCookies([completionHandler = makeBlockPtr(completionHandler)]() {
         completionHandler();
     });
@@ -277,6 +355,13 @@ NODELETE static WKCookiePolicy toWKCookiePolicy(WebCore::HTTPCookieAcceptPolicy 
 
 - (void)_setCookies:(NSArray<NSHTTPCookie *> *)cookies completionHandler:(void (^)(void))completionHandler
 {
+    if (!RunLoop::isMain()) {
+        callOnMainRunLoop([strongSelf = protect(self), cookies = protect(cookies), completionHandler = makeBlockPtr(completionHandler)] {
+            [strongSelf _setCookies:cookies completionHandler:completionHandler.get()];
+        });
+        return;
+    }
+
     protect(*_cookieStore)->setCookies(makeVector<WebCore::Cookie>(cookies), [completionHandler = makeBlockPtr(completionHandler)]() {
         completionHandler();
     });
