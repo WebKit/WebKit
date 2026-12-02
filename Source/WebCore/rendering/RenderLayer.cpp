@@ -6630,6 +6630,9 @@ void RenderLayer::styleChanged(Style::Difference diff, const Style::ComputedStyl
         if (oldStyle->isOverflowVisible() != renderer().style().isOverflowVisible())
             setSelfAndDescendantsNeedPositionUpdate();
 
+        if (renderer().canContainFixedPositionObjects(oldStyle) != renderer().canContainFixedPositionObjects())
+            setSelfAndDescendantsNeedPositionUpdate();
+
         if (oldStyle->opacity().isTransparent() != renderer().style().opacity().isTransparent())
             setNeedsPositionUpdate();
 

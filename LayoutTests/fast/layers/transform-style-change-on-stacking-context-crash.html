@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+    .stacking-context {
+        position: relative;
+        z-index: 0;
+    }
+    .preserve-3d {
+        transform-style: preserve-3d;
+    }
+    .child {
+        width: 100px;
+        height: 50px;
+        transform: translateZ(10px);
+    }
+</style>
+<script src="../../resources/ui-helper.js"></script>
+<script>
+    if (window.testRunner) {
+        testRunner.dumpAsText();
+        testRunner.waitUntilDone();
+    }
+
+    window.onload = async () => {
+        await UIHelper.renderingUpdate();
+
+        document.getElementById("gains-preserve-3d").classList.add("preserve-3d");
+        document.getElementById("loses-preserve-3d").classList.remove("preserve-3d");
+        await UIHelper.renderingUpdate();
+
+        window.testRunner?.notifyDone();
+    };
+</script>
+</head>
+<body>
+<p>This test passes if it does not crash.</p>
+<div id="gains-preserve-3d" class="stacking-context">
+    <div class="child"></div>
+</div>
+<div id="loses-preserve-3d" class="stacking-context preserve-3d">
+    <div class="child"></div>
+</div>
+</body>
+</html>
