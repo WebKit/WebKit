@@ -3220,6 +3220,11 @@
 // exact edges between source texels, https://bugs.webkit.org/show_bug.cgi?id=333952.
 333952 WGPU : BlitFramebufferTest.BlitsWithHalfPixelClipEdges/* = SKIP
 
+// The WebGPU backend's blits with very large call rectangles write nothing or the wrong texels.
+// https://bugs.webkit.org/show_bug.cgi?id=333952
+333952 WGPU : BlitFramebufferTest.NearestBlitsWithLargeCallExtents/* = SKIP
+333952 WGPU : BlitFramebufferTest.BlitsWithCoordinatesNearTheLimits/* = SKIP
+
 // webkit.org/b/319849
 0 METAL : ClipDistanceAPPLETest.OneClipDistance/* = SKIP
 0 METAL : ClipDistanceAPPLETest.ToggleOneClipDistance/* = SKIP

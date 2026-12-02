@@ -4378,6 +4378,12 @@ struct BlitCase
     BlitCorners dst;
 };
 
+// The source of the blit cases below is 12x9 pixels and the destination is 32x24 pixels.
+constexpr GLsizei kBlitPatternWidth  = 12;
+constexpr GLsizei kBlitPatternHeight = 9;
+constexpr GLsizei kBlitTargetWidth   = 32;
+constexpr GLsizei kBlitTargetHeight  = 24;
+
 // Returns floor(src0 + (dst + 0.5 - dst0) * (src1 - src0) / (dst1 - dst0)), the source pixel of
 // destination pixel dst for GL_NEAREST, computed exactly. It doesn't overflow for destination
 // pixels in the destination rectangle, for rectangles whose extents fit in a GLint.
@@ -4461,6 +4467,59 @@ std::vector<T> ReferenceNearestBlit(const std::vector<T> &src,
     return result;
 }
 
+// Computes the result of a GL_LINEAR blit on the CPU, writing the pixels that ReferenceNearestBlit
+// writes. Sampling outside the source image is as with CLAMP_TO_EDGE, and in an axis in which the
+// blit doesn't scale, the sample point is a texel center, so that no filtering is applied (OpenGL
+// ES 3.0 specification, section 4.3.3).
+std::vector<GLColor> ReferenceLinearBlit(const std::vector<GLColor> &src,
+                                         GLsizei srcWidth,
+                                         GLsizei srcHeight,
+                                         const std::vector<GLColor> &dst,
+                                         GLsizei dstWidth,
+                                         GLsizei dstHeight,
+                                         const BlitCase &blit,
+                                         const BlitCorners *scissor = nullptr)
+{
+    const double scaleX = static_cast<double>(int64_t(blit.src.x1) - blit.src.x0) /
+                          (int64_t(blit.dst.x1) - blit.dst.x0);
+    const double scaleY = static_cast<double>(int64_t(blit.src.y1) - blit.src.y0) /
+                          (int64_t(blit.dst.y1) - blit.dst.y0);
+
+    auto texel = [&](int64_t x, int64_t y) {
+        return src[std::clamp<int64_t>(y, 0, srcHeight - 1) * srcWidth +
+                   std::clamp<int64_t>(x, 0, srcWidth - 1)];
+    };
+
+    std::vector<GLColor> result = dst;
+    for (GLint y = 0; y < dstHeight; ++y)
+    {
+        for (GLint x = 0; x < dstWidth; ++x)
+        {
+            GLint srcX, srcY;
+            if (!GetBlitSourcePixel(x, y, srcWidth, srcHeight, blit, scissor, &srcX, &srcY))
+            {
+                continue;
+            }
+            const double u   = blit.src.x0 + (x + 0.5 - blit.dst.x0) * scaleX - 0.5;
+            const double v   = blit.src.y0 + (y + 0.5 - blit.dst.y0) * scaleY - 0.5;
+            const int64_t u0 = static_cast<int64_t>(std::floor(u));
+            const int64_t v0 = static_cast<int64_t>(std::floor(v));
+            const double fu  = u - u0;
+            const double fv  = v - v0;
+            GLColor color;
+            for (size_t c = 0; c < 4; ++c)
+            {
+                const double top = texel(u0, v0)[c] * (1 - fu) + texel(u0 + 1, v0)[c] * fu;
+                const double bottom =
+                    texel(u0, v0 + 1)[c] * (1 - fu) + texel(u0 + 1, v0 + 1)[c] * fu;
+                color[c] = static_cast<GLubyte>(std::round(top * (1 - fv) + bottom * fv));
+            }
+            result[y * dstWidth + x] = color;
+        }
+    }
+    return result;
+}
+
 std::ostream &operator<<(std::ostream &ostream, const BlitCorners &corners)
 {
     return ostream << "(" << corners.x0 << ", " << corners.y0 << ")-(" << corners.x1 << ", "
@@ -4496,6 +4555,36 @@ void ExpectBlitPixelsEqual(const std::vector<T> &expected,
                 ADD_FAILURE() << label << ": pixel (" << i % width << ", " << i / width << ") is "
                               << BlitPixelToString(actual[i]) << ", expected "
                               << BlitPixelToString(expected[i]);
+            }
+            ++mismatches;
+        }
+    }
+    EXPECT_EQ(0u, mismatches) << label;
+}
+
+// Expects the channels of the pixels to differ by at most tolerance.
+void ExpectBlitPixelsNear(const std::vector<GLColor> &expected,
+                          const std::vector<GLColor> &actual,
+                          GLsizei width,
+                          int tolerance,
+                          const std::string &label)
+{
+    ASSERT_EQ(expected.size(), actual.size());
+    size_t mismatches = 0;
+    for (size_t i = 0; i < expected.size(); ++i)
+    {
+        bool near = true;
+        for (size_t c = 0; c < 4; ++c)
+        {
+            near = near && std::abs(int(expected[i][c]) - int(actual[i][c])) <= tolerance;
+        }
+        if (!near)
+        {
+            if (mismatches < 4)
+            {
+                ADD_FAILURE() << label << ": pixel (" << i % width << ", " << i / width << ") is "
+                              << actual[i] << ", expected " << expected[i] << " within "
+                              << tolerance;
             }
             ++mismatches;
         }
@@ -4541,6 +4630,61 @@ void AttachBlitPatternTexture(GLuint texture,
     glTexStorage2D(GL_TEXTURE_2D, 1, internalFormat, width, height);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, format, type, data);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+}
+
+constexpr GLColor kBlitClearColor(0x11, 0x22, 0x33, 0xFF);
+
+// Clears dstFramebuffer to kBlitClearColor, blits to it from srcFramebuffer, whose read buffer
+// holds src, and compares the result with the CPU reference. GL_LINEAR blits may differ from the
+// reference by one, except for blits that don't scale, which must be exact.
+void ExpectBlitMatchesReference(GLuint srcFramebuffer,
+                                const std::vector<GLColor> &src,
+                                GLsizei srcWidth,
+                                GLsizei srcHeight,
+                                GLuint dstFramebuffer,
+                                GLsizei dstWidth,
+                                GLsizei dstHeight,
+                                const BlitCase &blit,
+                                GLenum filter,
+                                const BlitCorners *scissor,
+                                const std::string &label)
+{
+    glBindFramebuffer(GL_FRAMEBUFFER, dstFramebuffer);
+    glDisable(GL_SCISSOR_TEST);
+    glClearColor(kBlitClearColor.R / 255.0f, kBlitClearColor.G / 255.0f, kBlitClearColor.B / 255.0f,
+                 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    if (scissor)
+    {
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(scissor->x0, scissor->y0, scissor->x1 - scissor->x0, scissor->y1 - scissor->y0);
+    }
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, srcFramebuffer);
+    glBlitFramebuffer(blit.src.x0, blit.src.y0, blit.src.x1, blit.src.y1, blit.dst.x0, blit.dst.y0,
+                      blit.dst.x1, blit.dst.y1, GL_COLOR_BUFFER_BIT, filter);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, dstFramebuffer);
+    const std::vector<GLColor> cleared(dstWidth * dstHeight, kBlitClearColor);
+    const std::vector<GLColor> actual = ReadBlitPixels(dstWidth, dstHeight);
+    std::stringstream fullLabel;
+    fullLabel << label << ": " << blit << (scissor ? " with scissor" : "")
+              << (filter == GL_LINEAR ? " with GL_LINEAR" : "");
+    if (filter == GL_NEAREST)
+    {
+        ExpectBlitPixelsEqual(ReferenceNearestBlit(src, srcWidth, srcHeight, cleared, dstWidth,
+                                                   dstHeight, blit, scissor),
+                              actual, dstWidth, fullLabel.str());
+        return;
+    }
+    const bool unscaled = std::abs(int64_t(blit.src.x1) - blit.src.x0) ==
+                              std::abs(int64_t(blit.dst.x1) - blit.dst.x0) &&
+                          std::abs(int64_t(blit.src.y1) - blit.src.y0) ==
+                              std::abs(int64_t(blit.dst.y1) - blit.dst.y0);
+    ExpectBlitPixelsNear(
+        ReferenceLinearBlit(src, srcWidth, srcHeight, cleared, dstWidth, dstHeight, blit, scissor),
+        actual, dstWidth, unscaled ? 0 : 1, fullLabel.str());
 }
 
 // Test GL_NEAREST blits whose destination pixel centers map exactly to edges between source
@@ -4720,6 +4864,150 @@ TEST_P(BlitFramebufferTest, BlitsWithHalfPixelClipEdges)
                 for (size_t i = 0; i < expected.size(); ++i)
                 {
                     if ((expected[i] == clearColor) != (actual[i] == clearColor) &&
+                        mismatches++ < 4)
+                    {
+                        ADD_FAILURE()
+                            << label.str() << ": pixel (" << i % dstWidth << ", " << i / dstWidth
+                            << ") is " << actual[i] << ", expected " << expected[i];
+                    }
+                }
+                EXPECT_EQ(0u, mismatches) << label.str();
+            }
+        }
+    }
+}
+
+// Test GL_NEAREST blits whose destination rectangle is much larger than the draw framebuffer,
+// which magnify a few texels so much that the source texel changes only once inside the draw
+// framebuffer. GL_NEAREST must take the texel exactly.
+TEST_P(BlitFramebufferTest, NearestBlitsWithLargeCallExtents)
+{
+    GLint maxTextureSize      = 0;
+    GLint maxRenderbufferSize = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTextureSize);
+    glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &maxRenderbufferSize);
+    const GLsizei dstWidth       = std::min({16384, maxTextureSize, maxRenderbufferSize});
+    constexpr GLsizei kDstHeight = 4;
+    constexpr GLsizei kSrcSize   = 16;
+
+    const std::vector<GLColor> pattern = MakeBlitPattern(kSrcSize, kSrcSize);
+    GLFramebuffer srcFBO;
+    GLTexture srcTexture;
+    glBindFramebuffer(GL_FRAMEBUFFER, srcFBO);
+    AttachBlitPatternTexture(srcTexture, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, kSrcSize, kSrcSize,
+                             pattern.data());
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    GLFramebuffer dstFBO;
+    GLRenderbuffer dstRBO;
+    initColorFBO(&dstFBO, &dstRBO, GL_RGBA8, dstWidth, kDstHeight);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // A destination 65537 pixels wide, in which 2 source texels change at the middle of the draw
+    // framebuffer.
+    const GLint x0          = dstWidth / 2 - 32768;
+    const GLint x1          = x0 + 65537;
+    const BlitCase kCases[] = {
+        {{0, 0, 2, 2}, {x0, 0, x1, kDstHeight}},
+        // Flipped in x.
+        {{0, 0, 2, 2}, {x1, 0, x0, kDstHeight}},
+        // Also in y, where the sample point of row 2 is the edge between the texels.
+        {{0, 0, 2, 2}, {x0, -32766, x1, 32771}},
+        // From an offset, flipped in y.
+        {{5, 3, 7, 5}, {x0, 32771, x1, -32766}},
+        // Nearly the same size, which needs more than 32 bits for the exact mapping.
+        {{-1073741823, 0, 1073741823, 4}, {-1073741820, 0, 1073741827, kDstHeight}},
+    };
+
+    for (const BlitCase &blit : kCases)
+    {
+        ExpectBlitMatchesReference(srcFBO, pattern, kSrcSize, kSrcSize, dstFBO, dstWidth,
+                                   kDstHeight, blit, GL_NEAREST, nullptr, "large extents");
+    }
+}
+
+// Test blits whose rectangles have coordinates near the limits of GLint, which validation accepts
+// as long as the extents fit in a GLint. They must write exactly what GL_NEAREST defines, or
+// nothing where no source pixel is inside the read framebuffer, and GL_LINEAR must write the same
+// pixels.
+TEST_P(BlitFramebufferTest, BlitsWithCoordinatesNearTheLimits)
+{
+    constexpr GLint kMax               = std::numeric_limits<GLint>::max();
+    const std::vector<GLColor> pattern = MakeBlitPattern(kBlitPatternWidth, kBlitPatternHeight);
+    glClearColor(kBlitClearColor.R / 255.0f, kBlitClearColor.G / 255.0f, kBlitClearColor.B / 255.0f,
+                 1.0f);
+
+    GLFramebuffer srcFBO;
+    GLTexture srcTexture;
+    glBindFramebuffer(GL_FRAMEBUFFER, srcFBO);
+    AttachBlitPatternTexture(srcTexture, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, kBlitPatternWidth,
+                             kBlitPatternHeight, pattern.data());
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    GLFramebuffer dstFBO;
+    GLRenderbuffer dstRBO;
+    initColorFBO(&dstFBO, &dstRBO, GL_RGBA8, kBlitTargetWidth, kBlitTargetHeight);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    constexpr BlitCase kCases[] = {
+        // Same size, with extents of kMax.
+        {{-kMax + 47, 0, 47, 9}, {-kMax + 47, 0, 47, 9}},
+        // As above, with both rectangles reversed.
+        {{47, 0, -kMax + 47, 9}, {47, 0, -kMax + 47, 9}},
+        // As above, with only the destination reversed, so that nothing is written.
+        {{-kMax + 47, 0, 47, 9}, {47, 0, -kMax + 47, 9}},
+        // Same size, flipped in x, from the largest coordinate.
+        {{kMax, 0, 0, 9}, {-kMax + 27, 0, 27, 9}},
+        // Magnify 2 pixels to kMax.
+        {{0, 0, 2, 9}, {-1073741800, 0, 1073741847, 9}},
+        // Magnify 2 pixels to kMax in both axes.
+        {{0, 0, 2, 2}, {-1073741800, -1073741810, 1073741847, 1073741837}},
+        // Minify kMax pixels to one.
+        {{-1073741818, 0, 1073741829, 9}, {0, 0, 1, 9}},
+        // As above, flipped.
+        {{-1073741818, 0, 1073741829, 9}, {1, 0, 0, 9}},
+        // Minify kMax pixels to 24 in y, so that nothing is written.
+        {{0, -2147483000, 12, 647}, {0, 0, 32, 24}},
+    };
+
+    for (GLenum filter : {GL_NEAREST, GL_LINEAR})
+    {
+        for (bool toDefaultFramebuffer : {false, true})
+        {
+            const GLuint dstFramebuffer = toDefaultFramebuffer ? 0 : dstFBO.get();
+            const GLsizei dstWidth  = toDefaultFramebuffer ? getWindowWidth() : kBlitTargetWidth;
+            const GLsizei dstHeight = toDefaultFramebuffer ? getWindowHeight() : kBlitTargetHeight;
+            const std::vector<GLColor> cleared(dstWidth * dstHeight, kBlitClearColor);
+            for (const BlitCase &blit : kCases)
+            {
+                std::stringstream label;
+                label << blit << (toDefaultFramebuffer ? " to the default framebuffer" : "")
+                      << (filter == GL_LINEAR ? " with GL_LINEAR" : "");
+                if (filter == GL_NEAREST)
+                {
+                    ExpectBlitMatchesReference(srcFBO, pattern, kBlitPatternWidth,
+                                               kBlitPatternHeight, dstFramebuffer, dstWidth,
+                                               dstHeight, blit, filter, nullptr, "near the limits");
+                    continue;
+                }
+
+                // With GL_LINEAR, check only which pixels are written.
+                glBindFramebuffer(GL_FRAMEBUFFER, dstFramebuffer);
+                glClear(GL_COLOR_BUFFER_BIT);
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, srcFBO);
+                glBlitFramebuffer(blit.src.x0, blit.src.y0, blit.src.x1, blit.src.y1, blit.dst.x0,
+                                  blit.dst.y0, blit.dst.x1, blit.dst.y1, GL_COLOR_BUFFER_BIT,
+                                  GL_LINEAR);
+                ASSERT_GL_NO_ERROR();
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, dstFramebuffer);
+                const std::vector<GLColor> expected =
+                    ReferenceNearestBlit(pattern, kBlitPatternWidth, kBlitPatternHeight, cleared,
+                                         dstWidth, dstHeight, blit, nullptr);
+                const std::vector<GLColor> actual = ReadBlitPixels(dstWidth, dstHeight);
+                size_t mismatches                 = 0;
+                for (size_t i = 0; i < expected.size(); ++i)
+                {
+                    if ((expected[i] == kBlitClearColor) != (actual[i] == kBlitClearColor) &&
                         mismatches++ < 4)
                     {
                         ADD_FAILURE()
