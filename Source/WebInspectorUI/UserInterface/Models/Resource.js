@@ -391,7 +391,7 @@ WI.Resource = class Resource extends WI.SourceCode
 
     get displayName()
     {
-        return this.scripts.find((script) => script.customName)?.customName || WI.displayNameForURL(this._url, this.urlComponents);
+        return this.scripts.find((script) => script.customName)?.customName || this.displayNameWithAffix();
     }
 
     get displayURL()
@@ -729,6 +729,7 @@ WI.Resource = class Resource extends WI.SourceCode
             // Delete the URL components so the URL is re-parsed the next time it is requested.
             this._urlComponents = null;
 
+            this.urlDidChange();
             this.dispatchEventToListeners(WI.Resource.Event.URLDidChange, {oldURL});
         }
 
@@ -778,6 +779,7 @@ WI.Resource = class Resource extends WI.SourceCode
             // Delete the URL components so the URL is re-parsed the next time it is requested.
             this._urlComponents = null;
 
+            this.urlDidChange();
             this.dispatchEventToListeners(WI.Resource.Event.URLDidChange, {oldURL});
         }
 
@@ -842,6 +844,7 @@ WI.Resource = class Resource extends WI.SourceCode
             // Delete the URL components so the URL is re-parsed the next time it is requested.
             this._urlComponents = null;
 
+            this.urlDidChange();
             this.dispatchEventToListeners(WI.Resource.Event.URLDidChange, {oldURL});
         }
 

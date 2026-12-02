@@ -154,6 +154,16 @@ Object.defineProperty(Map.prototype, "lastKey",
     }
 });
 
+Object.defineProperty(WeakMap.prototype, "take",
+{
+    value(key)
+    {
+        let deletedValue = this.get(key);
+        this.delete(key);
+        return deletedValue;
+    }
+});
+
 Object.defineProperty(Set.prototype, "find",
 {
     value(predicate)

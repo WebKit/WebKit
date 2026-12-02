@@ -167,6 +167,9 @@ WI.Frame = class Frame extends WI.Object
 
         this.removeAllResources();
 
+        for (let script of this._extraScriptCollection)
+            script.releaseDisplayName();
+
         this._resourceCollection = this._provisionalResourceCollection;
         this._provisionalResourceCollection = new WI.ResourceCollection;
         this._extraScriptCollection.clear();
@@ -191,6 +194,11 @@ WI.Frame = class Frame extends WI.Object
     {
         if (!this._provisionalLoaderIdentifier)
             return;
+
+        if (this._provisionalMainResource !== this._mainResource)
+            this._provisionalMainResource?.releaseDisplayName();
+        for (let resource of this._provisionalResourceCollection)
+            resource.releaseDisplayName();
 
         this._provisionalLoaderIdentifier = null;
         this._provisionalMainResource = null;
@@ -430,6 +438,7 @@ WI.Frame = class Frame extends WI.Object
     {
         for (let childFrame of this._childFrameCollection) {
             childFrame.removeAllChildFrames();
+            childFrame.releaseDisplayName();
             childFrame._detachFromParentFrame();
         }
 
@@ -472,7 +481,7 @@ WI.Frame = class Frame extends WI.Object
             return;
 
         if (resource.parentFrame)
-            resource.parentFrame.removeResource(resource);
+            resource.parentFrame._removeResource(resource, {preserveDisplayName: true});
 
         this._associateWithResource(resource);
 
@@ -489,11 +498,7 @@ WI.Frame = class Frame extends WI.Object
     {
         // This does not remove provisional resources.
 
-        this._resourceCollection.remove(resource);
-
-        this._disassociateWithResource(resource);
-
-        this.dispatchEventToListeners(WI.Frame.Event.ResourceWasRemoved, {resource});
+        this._removeResource(resource);
     }
 
     removeAllResources()
@@ -516,6 +521,20 @@ WI.Frame = class Frame extends WI.Object
         this._extraScriptCollection.add(script);
 
         this.dispatchEventToListeners(WI.Frame.Event.ExtraScriptAdded, {script});
+    }
+
+    releaseDisplayName()
+    {
+        this._mainResource?.releaseDisplayName();
+        this._provisionalMainResource?.releaseDisplayName();
+        for (let resource of this._resourceCollection)
+            resource.releaseDisplayName();
+        for (let resource of this._provisionalResourceCollection)
+            resource.releaseDisplayName();
+        for (let script of this._extraScriptCollection)
+            script.releaseDisplayName();
+        for (let childFrame of this._childFrameCollection)
+            childFrame.releaseDisplayName();
     }
 
     saveIdentityToCookie(cookie)
@@ -541,6 +560,15 @@ WI.Frame = class Frame extends WI.Object
         return resource.loaderIdentifier && this._provisionalLoaderIdentifier && resource.loaderIdentifier === this._provisionalLoaderIdentifier;
     }
 
+    _removeResource(resource, options = {})
+    {
+        this._resourceCollection.remove(resource);
+
+        this._disassociateWithResource(resource, options);
+
+        this.dispatchEventToListeners(WI.Frame.Event.ResourceWasRemoved, {resource});
+    }
+
     _associateWithResource(resource)
     {
         console.assert(!resource._parentFrame);
@@ -550,13 +578,16 @@ WI.Frame = class Frame extends WI.Object
         resource._parentFrame = this;
     }
 
-    _disassociateWithResource(resource)
+    _disassociateWithResource(resource, {preserveDisplayName} = {})
     {
         console.assert(resource.parentFrame === this);
         if (resource.parentFrame !== this)
             return;
 
         resource._parentFrame = null;
+
+        if (!preserveDisplayName)
+            resource.releaseDisplayName();
     }
 
     _dispatchMainResourceDidChangeEvent(oldMainResource)

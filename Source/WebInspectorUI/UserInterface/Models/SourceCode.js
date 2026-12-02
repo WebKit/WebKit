@@ -53,6 +53,126 @@ WI.SourceCode = class SourceCode extends WI.Object
         return null;
     }
 
+    static clearDisplayNameAffixes()
+    {
+        WI.SourceCode._sourceCodesForDisplayName.clear();
+        WI.SourceCode._urlDisplayNameForSourceCode = new WeakMap;
+    }
+
+    static _regenerateAffixesForDisplayName(displayName)
+    {
+        let entriesForURL = WI.SourceCode._sourceCodesForDisplayName.get(displayName);
+        if (!entriesForURL)
+            return;
+
+        let candidates = [];
+        for (let [url, entry] of entriesForURL) {
+            let sourceCode = entry.sources.firstValue;
+            if (!sourceCode) {
+                entriesForURL.delete(url);
+                continue;
+            }
+
+            let urlComponents = sourceCode.urlComponents;
+            let path = urlComponents.path || "";
+            if (path.endsWith("/"))
+                path = path.substring(0, path.length - 1);
+            let lastSlashIndex = path.lastIndexOf("/");
+            let directory = lastSlashIndex > 0 ? path.substring(0, lastSlashIndex) : "";
+            let prefixSegments = directory.split("/").filter((segment) => segment).map(tryDecodeURIComponent).reverse();
+
+            let origin = urlComponents.host ? urlComponents.host + (urlComponents.port ? ":" + urlComponents.port : "") : "";
+            if (origin)
+                prefixSegments.push(origin);
+            if (urlComponents.scheme)
+                prefixSegments.push(urlComponents.scheme + (origin ? ":/" : "://"));
+
+            candidates.push({
+                entry,
+                prefixSegments,
+                shownSegmentCount: 0,
+                suffix: urlComponents.queryString ? "?" + tryDecodeURIComponent(urlComponents.queryString) : "",
+            });
+        }
+
+        if (!entriesForURL.size)
+            WI.SourceCode._sourceCodesForDisplayName.delete(displayName);
+
+        function generatePrefix(candidate) {
+            if (!candidate.shownSegmentCount)
+                return "";
+            return candidate.prefixSegments.slice(0, candidate.shownSegmentCount).reverse().join("/") + "/";
+        }
+
+        function resolveCollisions(preferExistingPrefixes) {
+            while (candidates.length > 1) {
+                let collisionsForDisplayName = new Multimap;
+                for (let candidate of candidates)
+                    collisionsForDisplayName.add(generatePrefix(candidate) + displayName + candidate.suffix, candidate);
+
+                let didExtendPrefix = false;
+                for (let [, collisions] of collisionsForDisplayName.sets()) {
+                    if (collisions.size < 2)
+                        continue;
+
+                    let canExtendNewPrefix = false;
+                    if (preferExistingPrefixes) {
+                        for (let candidate of collisions) {
+                            if (candidate.shownSegmentCount === candidate.entry.minimumSegmentCount)
+                                continue;
+                            if (candidate.shownSegmentCount >= candidate.prefixSegments.length)
+                                continue;
+                            canExtendNewPrefix = true;
+                            break;
+                        }
+                    }
+
+                    for (let candidate of collisions) {
+                        if (canExtendNewPrefix && candidate.shownSegmentCount === candidate.entry.minimumSegmentCount)
+                            continue;
+
+                        if (candidate.shownSegmentCount < candidate.prefixSegments.length) {
+                            ++candidate.shownSegmentCount;
+                            didExtendPrefix = true;
+                        }
+                    }
+                }
+                if (!didExtendPrefix)
+                    break;
+            }
+        }
+
+        resolveCollisions(false);
+
+        // Keep previously shown prefixes without letting them hide collisions for newly registered URLs.
+        let didPreservePrefix = false;
+        for (let candidate of candidates) {
+            if (candidate.shownSegmentCount < candidate.entry.minimumSegmentCount) {
+                candidate.shownSegmentCount = candidate.entry.minimumSegmentCount;
+                didPreservePrefix = true;
+            }
+        }
+        if (didPreservePrefix)
+            resolveCollisions(true);
+
+        let changedSourceCodes = [];
+        for (let candidate of candidates) {
+            let prefix = generatePrefix(candidate);
+            let suffix = candidates.length > 1 ? candidate.suffix : candidate.entry.suffix;
+            if (candidate.entry.prefix === prefix && candidate.entry.suffix === suffix)
+                continue;
+
+            candidate.entry.prefix = prefix;
+            candidate.entry.suffix = suffix;
+            candidate.entry.minimumSegmentCount = candidate.shownSegmentCount;
+            for (let sourceCode of candidate.entry.sources)
+                changedSourceCodes.push(sourceCode);
+        }
+
+        for (let sourceCode of changedSourceCodes)
+            sourceCode.dispatchEventToListeners(WI.SourceCode.Event.DisplayNameChanged);
+    }
+
     // Public
 
     get displayName()
@@ -60,6 +180,40 @@ WI.SourceCode = class SourceCode extends WI.Object
         // Implemented by subclasses.
         console.error("Needs to be implemented by a subclass.");
         return "";
+    }
+
+    displayNameWithAffix(options = {})
+    {
+        this._updateDisplayNameRegistration();
+
+        let displayName = WI.displayNameForURL(this._releasedDisplayNameRegistration?.url || this._url, this._releasedDisplayNameRegistration?.urlComponents || this.urlComponents, options);
+        let affix = this._releasedDisplayNameRegistration || WI.SourceCode._urlDisplayNameForSourceCode.get(this)?.entry;
+        if (!affix)
+            return displayName;
+
+        return affix.prefix + (displayName === "/" && affix.prefix.endsWith("/") ? "" : displayName) + affix.suffix;
+    }
+
+    releaseDisplayName()
+    {
+        if (this._releasedDisplayNameRegistration !== undefined)
+            return;
+
+        let registration = this._unregisterDisplayName();
+        if (registration) {
+            this._releasedDisplayNameRegistration = {
+                url: this._url,
+                urlComponents: this.urlComponents,
+                prefix: registration.entry.prefix,
+                suffix: registration.entry.suffix,
+            };
+        } else
+            this._releasedDisplayNameRegistration = null;
+
+        for (let sourceMap of this.sourceMaps) {
+            for (let resource of sourceMap.resources)
+                resource.releaseDisplayName();
+        }
     }
 
     get originalRevision()
@@ -210,6 +364,13 @@ WI.SourceCode = class SourceCode extends WI.Object
 
     // Protected
 
+    urlDidChange()
+    {
+        if (WI.SourceCode._urlDisplayNameForSourceCode.has(this))
+            this._updateDisplayNameRegistration();
+        this.dispatchEventToListeners(WI.SourceCode.Event.DisplayNameChanged);
+    }
+
     revisionContentDidChange(revision)
     {
         if (this._ignoreRevisionContentDidChangeEvent)
@@ -257,6 +418,52 @@ WI.SourceCode = class SourceCode extends WI.Object
 
     // Private
 
+    _updateDisplayNameRegistration()
+    {
+        if (this._releasedDisplayNameRegistration !== undefined)
+            return;
+
+        if (WI.SourceCode._urlDisplayNameForSourceCode.get(this)?.url === this._url)
+            return;
+
+        this._unregisterDisplayName();
+
+        if (!this._url || !this.urlComponents.lastPathComponent || isWebKitInternalScript(this._url) || this._url.startsWith("data:"))
+            return;
+
+        let displayName = WI.displayNameForURL(this._url, this.urlComponents);
+        let entriesForURL = WI.SourceCode._sourceCodesForDisplayName.getOrInsertComputed(displayName, () => new Map);
+
+        let isNewURL = false;
+        let entry = entriesForURL.getOrInsertComputed(this._url, () => {
+            isNewURL = true;
+            return {sources: new IterableWeakSet, prefix: "", suffix: "", minimumSegmentCount: 0};
+        });
+        entry.sources.add(this);
+
+        WI.SourceCode._urlDisplayNameForSourceCode.set(this, {url: this._url, displayName, entry});
+
+        if (isNewURL)
+            WI.SourceCode._regenerateAffixesForDisplayName(displayName);
+    }
+
+    _unregisterDisplayName()
+    {
+        let registration = WI.SourceCode._urlDisplayNameForSourceCode.take(this);
+        if (!registration)
+            return null;
+
+        registration.entry.sources.delete(this);
+        if (registration.entry.sources.isEmpty()) {
+            let entriesForURL = WI.SourceCode._sourceCodesForDisplayName.get(registration.displayName);
+            entriesForURL.delete(registration.url);
+            if (!entriesForURL.size)
+                WI.SourceCode._sourceCodesForDisplayName.delete(registration.displayName);
+        }
+
+        return registration;
+    }
+
     _processContent(parameters)
     {
         // Different backend APIs return one of `content, `body`, `text`, or `scriptSource`.
@@ -301,5 +508,9 @@ WI.SourceCode.Event = {
     SourceMapAdded: "source-code-source-map-added",
     FormatterDidChange: "source-code-formatter-did-change",
     LoadingDidFinish: "source-code-loading-did-finish",
-    LoadingDidFail: "source-code-loading-did-fail"
+    LoadingDidFail: "source-code-loading-did-fail",
+    DisplayNameChanged: "source-code-display-name-changed",
 };
+
+WI.SourceCode._sourceCodesForDisplayName = new Map;
+WI.SourceCode._urlDisplayNameForSourceCode = new WeakMap;

@@ -752,6 +752,8 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         if (!frame)
             return;
 
+        frame.releaseDisplayName();
+
         if (frame.parentFrame)
             frame.parentFrame.removeChildFrame(frame);
 
@@ -1818,8 +1820,10 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
     _mainFrameDidChange(oldMainFrame)
     {
-        if (oldMainFrame)
+        if (oldMainFrame) {
+            oldMainFrame.releaseDisplayName();
             oldMainFrame.unmarkAsMainFrame();
+        }
         if (this._mainFrame)
             this._mainFrame.markAsMainFrame();
 

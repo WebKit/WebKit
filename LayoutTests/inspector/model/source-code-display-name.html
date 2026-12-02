@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createSyncSuite("SourceCode.DisplayName");
+
+    [
+        {
+            name: "SourceCode.DisplayName.UniqueNamesUnchanged",
+            urls: [
+                "http://example.com/only.js",
+                "http://example.com/other.js",
+                "http://example.com/api.php?token=secret",
+            ],
+        },
+        {
+            name: "SourceCode.DisplayName.SameNameDifferentFolders",
+            urls: [
+                "http://example.com/a/script.js",
+                "http://example.com/b/script.js",
+                "http://example.com/c/script.js",
+            ],
+        },
+        {
+            name: "SourceCode.DisplayName.SameGrandparentDirectory",
+            urls: [
+                "http://example.com/a/c/x.txt",
+                "http://example.com/b/c/x.txt",
+            ],
+        },
+        {
+            name: "SourceCode.DisplayName.ExtraDirectoryAfterSamePrefix",
+            urls: [
+                "http://example.com/a/x.txt",
+                "http://example.com/a/b/x.txt",
+                "http://example.com/a/c/x.txt",
+            ],
+        },
+        {
+            name: "SourceCode.DisplayName.DeeplyNestedCommonPathTrimmed",
+            urls: [
+                "http://example.com/common/deep/a/file.js",
+                "http://example.com/common/deep/b/file.js",
+            ],
+        },
+        {
+            name: "SourceCode.DisplayName.SameFolderDifferentQuery",
+            urls: [
+                "http://example.com/runner.html",
+                "http://example.com/runner.html?id=1",
+                "http://example.com/runner.html?id=2",
+            ],
+        },
+        {
+            name: "SourceCode.DisplayName.DifferentQueryNeedsNoFolder",
+            urls: [
+                "http://example.com/a/index.js?v=1",
+                "http://example.com/b/index.js?v=2",
+            ],
+        },
+        {
+            name: "SourceCode.DisplayName.DifferentHost",
+            urls: [
+                "https://a.example.com/x/app.js",
+                "https://b.example.com/x/app.js",
+            ],
+        },
+        {
+            name: "SourceCode.DisplayName.DifferentPort",
+            urls: [
+                "http://localhost:8000/app.js",
+                "http://localhost:9000/app.js",
+            ],
+        },
+        {
+            name: "SourceCode.DisplayName.DifferentScheme",
+            urls: [
+                "http://example.com/x/app.js",
+                "https://example.com/x/app.js",
+            ],
+        },
+        {
+            name: "SourceCode.DisplayName.DifferentSchemeWithoutHost",
+            urls: [
+                "file:///src/app.js",
+                "webpack:///src/app.js",
+            ],
+        },
+        {
+            name: "SourceCode.DisplayName.OnlyCollidingNamesChange",
+            urls: [
+                "http://example.com/a/shared.js",
+                "http://example.com/b/shared.js",
+                "http://example.com/unique.js",
+            ],
+        },
+        {
+            name: "SourceCode.DisplayName.IdenticalURLsShareName",
+            urls: [
+                "http://example.com/dir/dup.js",
+                "http://example.com/dir/dup.js",
+                "http://example.com/other/dup.js",
+            ],
+        },
+        {
+            name: "SourceCode.DisplayName.EncodedSegmentsDecoded",
+            urls: [
+                "http://example.com/a%20b/page.html",
+                "http://example.com/c/page.html",
+            ],
+        },
+        {
+            name: "SourceCode.DisplayName.TrailingSlashNotDuplicated",
+            urls: [
+                "http://example.com/a/b/",
+                "http://example.com/c/b/",
+            ],
+        },
+        {
+            name: "SourceCode.DisplayName.TrailingSlashWithQuery",
+            urls: [
+                "http://example.com/a/b/?1",
+                "http://example.com/c/b/?1",
+            ],
+        },
+    ].forEach(({name, urls}) => {
+        suite.addTestCase({
+            name,
+            test() {
+                WI.SourceCode.clearDisplayNameAffixes();
+
+                let resources = urls.map((url) => {
+                    let resource = new WI.Resource(url, {type: WI.Resource.Type.Script});
+                    resource.displayName; // Trigger algorithm.
+                    return resource;
+                });
+
+                let displayNames = resources.map((resource) => resource.displayName);
+
+                for (let i = 0; i < urls.length; ++i)
+                    InspectorTest.log(`${JSON.stringify(urls[i])} => ${JSON.stringify(displayNames[i])}`);
+            },
+        });
+    });
+
+    suite.addTestCase({
+        name: "SourceCode.DisplayName.DisplayNameChanged",
+        description: "An already-shown source code is updated (and fires an event) when a colliding one appears.",
+        test() {
+            WI.SourceCode.clearDisplayNameAffixes();
+
+            let first = new WI.Resource("http://example.com/x/event.js", {type: WI.Resource.Type.Script});
+            InspectorTest.expectEqual(first.displayName, "event.js", "Should start bare while unique.");
+
+            let second = new WI.Resource("http://example.com/y/event.js", {type: WI.Resource.Type.Script});
+
+            let firstEventCount = 0;
+            first.singleFireEventListener(WI.SourceCode.Event.DisplayNameChanged, function(event) {
+                ++firstEventCount;
+            });
+
+            let secondEventCount = 0;
+            second.singleFireEventListener(WI.SourceCode.Event.DisplayNameChanged, function(event) {
+                ++secondEventCount;
+            });
+
+            InspectorTest.expectEqual(second.displayName, "y/event.js", "The new source code should get an affix.");
+            InspectorTest.expectEqual(firstEventCount, 1, "DisplayNameChanged should fire on the existing source code when a colliding one appears.");
+            InspectorTest.expectEqual(secondEventCount, 1, "DisplayNameChanged should fire on the new source code when it collides with the existing source code.");
+            InspectorTest.expectEqual(first.displayName, "x/event.js", "The existing source code should get an affix.");
+            InspectorTest.expectEqual(firstEventCount, 1, "DisplayNameChanged should not fire on the existing source code without a new collision.");
+            InspectorTest.expectEqual(secondEventCount, 1, "DisplayNameChanged should not fire on the new source code without a new collision.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SourceCode.DisplayName.DirectoryAsName",
+        test() {
+            WI.SourceCode.clearDisplayNameAffixes();
+
+            let first = new WI.Resource("http://example.com/a/b/", {type: WI.Resource.Type.Document});
+            InspectorTest.expectEqual(first.displayNameWithAffix({allowDirectoryAsName: true}), "/", "A unique directory resource should keep its directory title.");
+            let second = new WI.Resource("http://example.com/c/b/", {type: WI.Resource.Type.Document});
+            InspectorTest.expectEqual(second.displayName, "c/b", "Directory title options should not change collision registration.");
+            InspectorTest.expectEqual(first.displayName, "a/b", "The first directory resource should still get an affix.");
+            InspectorTest.expectEqual(first.displayNameWithAffix({allowDirectoryAsName: true}), "a/", "An affixed directory title should not repeat its trailing slash.");
+            InspectorTest.expectEqual(second.displayNameWithAffix({allowDirectoryAsName: true}), "c/", "Both affixed directory titles should have one trailing slash.");
+
+            first.releaseDisplayName();
+            InspectorTest.expectEqual(first.displayNameWithAffix({allowDirectoryAsName: true}), "a/", "A removed directory resource should keep its directory title.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SourceCode.DisplayName.MappedLocation",
+        test() {
+            WI.SourceCode.clearDisplayNameAffixes();
+
+            let generated = new WI.Resource("http://example.com/bundle.js", {type: WI.Resource.Type.Script});
+            let mappedURL = "http://example.com/a/mapped.js";
+            let sourceMap = new WI.SourceMap(generated, "http://example.com/bundle.js.map", null, new Map([[mappedURL, {inlineContent: ""}]]), [[0, 0, mappedURL, 0, 0]]);
+            generated.addSourceMap(sourceMap);
+            let mapped = sourceMap.resources[0];
+
+            let location = generated.createSourceCodeLocation(0, 0);
+            let element = document.createElement("span");
+            location.populateLiveDisplayLocationString(element, "textContent", WI.SourceCodeLocation.ColumnStyle.Hidden);
+            InspectorTest.expectEqual(element.textContent, "mapped.js", "Mapped location should start with a bare name.");
+
+            let directLocation = mapped.createSourceCodeLocation(0, 0);
+            let directElement = document.createElement("span");
+            directLocation.populateLiveDisplayLocationString(directElement, "textContent", WI.SourceCodeLocation.ColumnStyle.Hidden);
+            InspectorTest.expectEqual(directElement.textContent, "mapped.js", "Direct mapped location should start with a bare name.");
+
+            let other = new WI.Resource("http://example.com/b/mapped.js", {type: WI.Resource.Type.Script});
+            InspectorTest.expectEqual(other.displayName, "b/mapped.js", "Colliding resource should get an affix.");
+            InspectorTest.expectEqual(element.textContent, "a/mapped.js", "Mapped location should update when the mapped resource name changes.");
+            InspectorTest.expectEqual(directElement.textContent, "a/mapped.js", "Direct mapped location should update when the mapped resource name changes.");
+
+            location.sourceCode = null;
+            directLocation.sourceCode = null;
+            InspectorTest.expectFalse(mapped.hasEventListeners(WI.SourceCode.Event.DisplayNameChanged), "Changing source code should remove mapped resource listeners.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SourceCode.DisplayName.RemovalAndURLChange",
+        test() {
+            WI.SourceCode.clearDisplayNameAffixes();
+
+            let first = new WI.Resource("http://example.com/a/app.js", {type: WI.Resource.Type.Script});
+            let duplicate = new WI.Resource(first.url, {type: WI.Resource.Type.Script});
+            let second = new WI.Resource("http://example.com/b/app.js", {type: WI.Resource.Type.Script});
+
+            first.displayName;
+            second.displayName;
+            InspectorTest.expectEqual(duplicate.displayName, "a/app.js", "A repeated request should share its URL's affix.");
+
+            first.releaseDisplayName();
+            InspectorTest.expectEqual(second.displayName, "b/app.js", "Removing one request should not remove a URL still in use.");
+            duplicate.releaseDisplayName();
+            InspectorTest.expectEqual(second.displayName, "b/app.js", "Removing the last request should not shorten the surviving source's name.");
+            InspectorTest.expectEqual(first.displayName, "a/app.js", "A removed source should keep its last registered name.");
+
+            let oldFrame = new WI.Frame("display-name-old", "old", "http://example.com", "loader-old", new WI.Resource("http://example.com/"));
+            let newFrame = new WI.Frame("display-name-new", "new", "http://example.com", "loader-new", new WI.Resource("http://example.com/"));
+            let movingResource = new WI.Resource(first.url, {type: WI.Resource.Type.Script});
+            oldFrame.addResource(movingResource);
+            InspectorTest.expectEqual(movingResource.displayName, "a/app.js", "A live resource should register before moving.");
+
+            let survivingDisplayNameDuringMove;
+            oldFrame.singleFireEventListener(WI.Frame.Event.ResourceWasRemoved, () => {
+                survivingDisplayNameDuringMove = second.displayName;
+            });
+            newFrame.addResource(movingResource);
+            InspectorTest.expectEqual(survivingDisplayNameDuringMove, "b/app.js", "Moving a resource should preserve its registration during removal.");
+            InspectorTest.expectEqual(movingResource.displayName, "a/app.js", "The moved resource should keep its affix.");
+
+            movingResource.updateForRedirectResponse({url: "http://example.com/a/other.js"}, {status: 302}, 0, 0);
+            InspectorTest.expectEqual(movingResource.displayName, "other.js", "A source whose URL changes should use its new name.");
+            InspectorTest.expectEqual(second.displayName, "b/app.js", "Changing a conflicting source's URL should not shorten the surviving source's name.");
+
+            let dataResource = new WI.Resource("data:text/javascript,app.js", {type: WI.Resource.Type.Script});
+            InspectorTest.expectEqual(dataResource.displayName, WI.displayNameForURL(dataResource.url), "Data URLs should keep their normal display name.");
+            InspectorTest.expectEqual(second.displayName, "b/app.js", "A data URL must not create a collision.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SourceCode.DisplayName.RemovedSourceLocations",
+        test() {
+            WI.SourceCode.clearDisplayNameAffixes();
+
+            let frame = new WI.Frame("display-name-frame", "old", "http://example.com", "loader-old", new WI.Resource("http://example.com/"));
+            let first = new WI.Resource("http://example.com/foo?a", {type: WI.Resource.Type.Script});
+            let second = new WI.Resource("http://example.com/foo?b", {type: WI.Resource.Type.Script});
+            frame.addResource(first);
+            frame.addResource(second);
+
+            let firstLocation = first.createSourceCodeLocation(0, 0);
+            let secondLocation = second.createSourceCodeLocation(0, 0);
+            firstLocation.originalLocationString();
+            InspectorTest.expectEqual(secondLocation.originalLocationString(), "foo?b:1", "A second query URL should get a suffix in its source location.");
+            InspectorTest.expectEqual(firstLocation.originalLocationString(), "foo?a:1", "The first query URL should also get a suffix in its source location.");
+
+            frame.removeAllResources();
+            InspectorTest.expectEqual(firstLocation.originalLocationString(), "foo?a:1", "The first retained location should keep its query suffix.");
+            InspectorTest.expectEqual(secondLocation.originalLocationString(), "foo?b:1", "The second retained location should keep its query suffix.");
+
+            let newResource = new WI.Resource("http://example.com/foo?c", {type: WI.Resource.Type.Script});
+            InspectorTest.expectEqual(newResource.displayName, "foo", "Reading retained locations should not cause collisions for new resources.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SourceCode.DisplayName.PreserveAffixes",
+        test() {
+            WI.SourceCode.clearDisplayNameAffixes();
+
+            let first = new WI.Resource("http://example.com/x/a/foo.js?v=1", {type: WI.Resource.Type.Script});
+            let second = new WI.Resource("http://example.com/y/a/foo.js?v=1", {type: WI.Resource.Type.Script});
+            InspectorTest.expectEqual(first.displayName, "foo.js", "A unique source should start with a bare name.");
+            InspectorTest.expectEqual(second.displayName, "y/a/foo.js?v=1", "A conflicting source should get a directory prefix and query suffix.");
+            InspectorTest.expectEqual(first.displayName, "x/a/foo.js?v=1", "The existing source should show both directories and the query.");
+
+            second.releaseDisplayName();
+            InspectorTest.expectEqual(first.displayName, "x/a/foo.js?v=1", "Removing a conflicting source should not remove any affixes.");
+
+            let third = new WI.Resource("http://example.com/z/b/foo.js?v=1", {type: WI.Resource.Type.Script});
+            InspectorTest.expectEqual(third.displayName, "b/foo.js?v=1", "A new source should only show the directories it needs.");
+            InspectorTest.expectEqual(first.displayName, "x/a/foo.js?v=1", "Recomputing the group should not shorten an existing name.");
+
+            let encoded = new WI.Resource("http://example.com/x%2Fa/foo.js?v=1", {type: WI.Resource.Type.Script});
+            InspectorTest.expectEqual(encoded.displayName, "example.com/x/a/foo.js?v=1", "A new prefix should not duplicate a preserved prefix after decoding.");
+            InspectorTest.expectEqual(first.displayName, "x/a/foo.js?v=1", "The preserved name should stay unchanged if the new prefix can be extended.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SourceCode.DisplayName.Clear",
+        description: "Clearing reverts every source code back to its bare name.",
+        test() {
+            WI.SourceCode.clearDisplayNameAffixes();
+
+            let first = new WI.Resource("http://example.com/a/clear.js", {type: WI.Resource.Type.Script});
+            InspectorTest.expectEqual(first.displayName, "clear.js", "First source code should not have an affix before second source code.");
+
+            let second = new WI.Resource("http://example.com/b/clear.js", {type: WI.Resource.Type.Script});
+            InspectorTest.expectEqual(second.displayName, "b/clear.js", "Second source code should have an affix after first source code.");
+            InspectorTest.expectEqual(first.displayName, "a/clear.js", "First source code should have an affix after second source code.");
+
+            WI.SourceCode.clearDisplayNameAffixes();
+            InspectorTest.expectEqual(first.displayName, "clear.js", "First source code should not have an affix after clearing.");
+            InspectorTest.expectEqual(second.displayName, "b/clear.js", "Second source code should have an affix after clearing.");
+            InspectorTest.expectEqual(first.displayName, "a/clear.js", "First source code should have an affix after second source code.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests for `WI.SourceCode.prototype.get displayName`.</p>
+</body>
+</html>

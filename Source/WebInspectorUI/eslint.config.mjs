@@ -187,6 +187,7 @@ export default [
                 "TestSuite": "writable",
                 "Throttler": "writable",
                 "timestamp": "writable",
+                "tryDecodeURIComponent": "readonly",
                 "WebInspectorAudit": "writable",
                 "WebKitAdditions": "writable",
                 "WI": "writable",

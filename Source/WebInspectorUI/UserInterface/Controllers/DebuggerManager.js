@@ -1033,6 +1033,9 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
 
         WI.Script.resetUniqueDisplayNameNumbers(target);
 
+        for (let script of this._targetDebuggerDataMap.get(target)?.scripts || [])
+            script.releaseDisplayName();
+
         // Only clear state belonging to the target that was cleared. The Debugger domain's
         // targetTypes includes "frame", so a subframe appearing emits this for its own target.
         this._internalWebKitScripts.delete(target);
@@ -1793,6 +1796,9 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
                     frame.extraScriptCollection.remove(script);
             }
         }
+
+        for (let script of this._targetDebuggerDataMap.get(target)?.scripts || [])
+            script.releaseDisplayName();
 
         this._targetDebuggerDataMap.delete(target);
 

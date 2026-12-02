@@ -647,6 +647,7 @@ WI.CSSManager = class CSSManager extends WI.Object
             return;
 
         this._styleSheetIdentifierMap.delete(key);
+        styleSheet.releaseDisplayName();
 
         this.dispatchEventToListeners(WI.CSSManager.Event.StyleSheetRemoved, {styleSheet});
     }
@@ -700,6 +701,7 @@ WI.CSSManager = class CSSManager extends WI.Object
         for (let key of removedKeys) {
             let styleSheet = this._styleSheetIdentifierMap.get(key);
             this._styleSheetIdentifierMap.delete(key);
+            styleSheet.releaseDisplayName();
             this.dispatchEventToListeners(WI.CSSManager.Event.StyleSheetRemoved, {styleSheet});
         }
     }
@@ -736,6 +738,9 @@ WI.CSSManager = class CSSManager extends WI.Object
             return;
 
         // Clear our maps when the main frame navigates.
+
+        for (let styleSheet of this._styleSheetIdentifierMap.values())
+            styleSheet.releaseDisplayName();
 
         this._styleSheetIdentifierMap.clear();
         this._styleSheetFrameURLMap.clear();

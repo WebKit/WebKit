@@ -171,6 +171,18 @@ WI.SourceCodeTreeElement = class SourceCodeTreeElement extends WI.FolderizedTree
             this.status = null;
     }
 
+    updateDisplayName()
+    {
+        // Overridden by subclasses if needed.
+
+        let oldMainTitle = this.mainTitle;
+
+        this.mainTitle = this._sourceCode.displayName;
+
+        if (oldMainTitle !== this.mainTitle)
+            this.callFirstAncestorFunction("descendantResourceTreeElementMainTitleDidChange", [this, oldMainTitle]);
+    }
+
     // Protected (ResourceTreeElement calls this when its Resource changes dynamically for Frames)
 
     _updateSourceCode(sourceCode)
@@ -186,10 +198,12 @@ WI.SourceCodeTreeElement = class SourceCodeTreeElement extends WI.FolderizedTree
             oldSupportsScriptBlackboxing = this._sourceCode.supportsScriptBlackboxing;
 
             this._sourceCode.removeEventListener(WI.SourceCode.Event.SourceMapAdded, this.updateSourceMapResources, this);
+            this._sourceCode.removeEventListener(WI.SourceCode.Event.DisplayNameChanged, this.updateDisplayName, this);
         }
 
         this._sourceCode = sourceCode;
         this._sourceCode.addEventListener(WI.SourceCode.Event.SourceMapAdded, this.updateSourceMapResources, this);
+        this._sourceCode.addEventListener(WI.SourceCode.Event.DisplayNameChanged, this.updateDisplayName, this);
 
         let newSupportsScriptBlackboxing = this._sourceCode.supportsScriptBlackboxing;
         if (oldSupportsScriptBlackboxing !== newSupportsScriptBlackboxing) {
