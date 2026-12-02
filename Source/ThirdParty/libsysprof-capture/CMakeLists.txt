@@ -44,10 +44,13 @@ target_link_libraries(SysProfCapture
     Threads::Threads
 )
 
+if (LD_SUPPORTS_NODELETE)
+    target_link_options(SysProfCapture INTERFACE "LINKER:-z,nodelete")
+endif ()
+
 WEBKIT_ADD_TARGET_C_FLAGS(SysProfCapture
     -Wno-implicit-function-declaration
     -Wno-sign-compare
-    -Wno-unused-parameter
     -Wno-vla
 )
 

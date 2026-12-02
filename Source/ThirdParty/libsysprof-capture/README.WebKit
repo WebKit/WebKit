@@ -2,7 +2,7 @@ This directory contains a copy of libsysprof-capture from the
 official Sysprof repository.
 
   - URL: https://gitlab.gnome.org/GNOME/sysprof
-  - Commit: d767849717e6c4832da38a932161488c99ee774c (tag: 48.1)
+  - Commit: fa5c3d0c8b23738bc379840839b2845f02738724 (tag: 51.0)
 
 The simplest way of updating its contents is to re-create the directory
 from scratch, and restoring the needed files with Git. Example commands:
@@ -13,7 +13,7 @@ from scratch, and restoring the needed files with Git. Example commands:
       Source/ThirdParty/libsysprof-capture/README.WebKit \
       Source/ThirdParty/libsysprof-capture/CMakeLists.txt \
       Source/ThirdParty/libsysprof-capture/include/config.h
-  git rm -r Source/ThirdParty/libsysprof-capture/tests
+  rm -r Source/ThirdParty/libsysprof-capture/tests
   git add -A Source/ThirdParty/libsysprof-capture
 
 The sysprof-version.h file has to be generated to be included in this

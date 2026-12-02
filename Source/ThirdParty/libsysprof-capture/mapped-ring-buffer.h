@@ -101,11 +101,18 @@ MappedRingBuffer *mapped_ring_buffer_new_writer         (int                    
 SYSPROF_INTERNAL
 int               mapped_ring_buffer_get_fd             (MappedRingBuffer         *self);
 SYSPROF_INTERNAL
+void              mapped_ring_buffer_close_fd           (MappedRingBuffer         *self);
+SYSPROF_INTERNAL
 MappedRingBuffer *mapped_ring_buffer_ref                (MappedRingBuffer         *self);
 SYSPROF_INTERNAL
 void              mapped_ring_buffer_unref              (MappedRingBuffer         *self);
 SYSPROF_INTERNAL
 void              mapped_ring_buffer_clear              (MappedRingBuffer         *self);
+SYSPROF_INTERNAL
+void             *mapped_ring_buffer_allocate_with_reserve
+                                                        (MappedRingBuffer         *self,
+                                                         size_t                    length,
+                                                         size_t                    reserve);
 SYSPROF_INTERNAL
 void             *mapped_ring_buffer_allocate           (MappedRingBuffer         *self,
                                                          size_t                    length);

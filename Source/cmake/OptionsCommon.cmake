@@ -106,6 +106,10 @@ set(LD_SUPPORTS_PACK_RELATIVE_RELOCS FALSE)
 if (LD_USAGE MATCHES "pack-relative-relocs" OR LD_USAGE MATCHES "--pack-dyn-relocs=[^ ]*relr")
     set(LD_SUPPORTS_PACK_RELATIVE_RELOCS TRUE)
 endif ()
+set(LD_SUPPORTS_NODELETE FALSE)
+if (LD_USAGE MATCHES "-z nodelete" OR LD_VARIANT STREQUAL LLD)
+    set(LD_SUPPORTS_NODELETE TRUE)
+endif ()
 unset(LD_USAGE)
 
 message(STATUS "Linker variant in use: ${LD_VARIANT} ")
@@ -115,6 +119,7 @@ message(STATUS "  Linker supports --gdb-index - ${LD_SUPPORTS_GDB_INDEX}")
 message(STATUS "  Linker supports --disable-new-dtags - ${LD_SUPPORTS_DISABLE_NEW_DTAGS}")
 message(STATUS "  Linker supports --gc-sections - ${LD_SUPPORTS_GC_SECTIONS}")
 message(STATUS "  Linker supports -z pack-relative-relocs - ${LD_SUPPORTS_PACK_RELATIVE_RELOCS}")
+message(STATUS "  Linker supports -z nodelete - ${LD_SUPPORTS_NODELETE}")
 
 # Determine whether the archiver in use supports thin archives.
 separate_arguments(AR_VERSION_COMMAND UNIX_COMMAND "${CMAKE_AR} -V")

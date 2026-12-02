@@ -111,8 +111,21 @@ static pthread_mutex_t control_fd_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_key_t collector_key;  /* initialised in sysprof_collector_init() */
 static pthread_key_t single_trace_key;  /* initialised in sysprof_collector_init() */
 static pthread_once_t collector_init = PTHREAD_ONCE_INIT;
+static int collector_disabled;
 static SysprofCollector *shared_collector;
 static SysprofCollector invalid;
+
+static inline bool
+collector_get_disabled (void)
+{
+  return __atomic_load_n (&collector_disabled, __ATOMIC_RELAXED) != 0;
+}
+
+static inline void
+collector_set_disabled (void)
+{
+  __atomic_store_n (&collector_disabled, 1, __ATOMIC_RELAXED);
+}
 
 static inline bool
 use_single_trace (void)
@@ -225,6 +238,15 @@ send_all_blocking (int            fd,
   if (bytes_written != NULL)
     *bytes_written = _bytes_written;
   return true;
+}
+
+static void *
+collector_allocate (MappedRingBuffer *ring,
+                    size_t            length)
+{
+  return mapped_ring_buffer_allocate_with_reserve (ring,
+                                                   length,
+                                                   realign (sizeof (SysprofCaptureFrame)));
 }
 
 static int
@@ -392,6 +414,9 @@ sysprof_collector_get (void)
 {
   const SysprofCollector *collector;
 
+  if SYSPROF_LIKELY (collector_get_disabled ())
+    return COLLECTOR_INVALID;
+
   sysprof_collector_init ();
   collector = pthread_getspecific (collector_key);
 
@@ -424,12 +449,20 @@ sysprof_collector_get (void)
 #else
     self->tid = self->pid;
 #endif
-    self->next_counter_id = ((unsigned)self->pid << 16);
+    self->next_counter_id = (((unsigned)self->pid << 16) >> 8);
 
     pthread_mutex_lock (&control_fd_lock);
 
+    if SYSPROF_UNLIKELY (collector_get_disabled ())
+      goto disabled;
+
     if (getenv ("SYSPROF_CONTROL_FD") != NULL)
       self->buffer = request_writer ();
+    else
+      {
+        collector_set_disabled ();
+        goto disabled;
+      }
 
     /* Update the stored collector */
     old_collector = pthread_getspecific (collector_key);
@@ -451,6 +484,12 @@ sysprof_collector_get (void)
     pthread_mutex_unlock (&control_fd_lock);
 
     return self;
+
+disabled:
+    pthread_mutex_unlock (&control_fd_lock);
+    sysprof_collector_free (self);
+
+    return COLLECTOR_INVALID;
 
 fail:
     pthread_mutex_unlock (&control_fd_lock);
@@ -508,7 +547,7 @@ sysprof_collector_allocate (SysprofCaptureAddress   alloc_addr,
 
     len = sizeof *ev + (sizeof (SysprofCaptureAllocation) * MAX_UNWIND_DEPTH);
 
-    if ((ev = mapped_ring_buffer_allocate (collector->buffer, len)))
+    if ((ev = collector_allocate (collector->buffer, len)))
       {
         int n_addrs;
 
@@ -555,7 +594,7 @@ sysprof_collector_sample (SysprofBacktraceFunc  backtrace_func,
 
     len = sizeof *ev + (sizeof (SysprofCaptureSample) * MAX_UNWIND_DEPTH);
 
-    if ((ev = mapped_ring_buffer_allocate (collector->buffer, len)))
+    if ((ev = collector_allocate (collector->buffer, len)))
       {
         int n_addrs;
 
@@ -591,7 +630,7 @@ sysprof_collector_trace (SysprofBacktraceFunc  backtrace_func,
 
     len = sizeof *ev + (sizeof (SysprofCaptureTrace) * MAX_UNWIND_DEPTH);
 
-    if ((ev = mapped_ring_buffer_allocate (collector->buffer, len)))
+    if ((ev = collector_allocate (collector->buffer, len)))
       {
         int n_addrs;
 
@@ -641,7 +680,7 @@ sysprof_collector_mark (int64_t     time,
     sl = strlen (message);
     len = realign (sizeof *ev + sl + 1);
 
-    if ((ev = mapped_ring_buffer_allocate (collector->buffer, len)))
+    if ((ev = collector_allocate (collector->buffer, len)))
       {
         ev->frame.len = len;
         ev->frame.type = SYSPROF_CAPTURE_FRAME_MARK;
@@ -707,7 +746,7 @@ sysprof_collector_mark_vprintf (int64_t     time,
 
     len = realign (sizeof *ev + sl + 1);
 
-    if ((ev = mapped_ring_buffer_allocate (collector->buffer, len)))
+    if ((ev = collector_allocate (collector->buffer, len)))
       {
         ev->frame.len = len;
         ev->frame.type = SYSPROF_CAPTURE_FRAME_MARK;
@@ -746,7 +785,7 @@ sysprof_collector_log (int             severity,
     sl = strlen (message);
     len = realign (sizeof *ev + sl + 1);
 
-    if ((ev = mapped_ring_buffer_allocate (collector->buffer, len)))
+    if ((ev = collector_allocate (collector->buffer, len)))
       {
         ev->frame.len = len;
         ev->frame.type = SYSPROF_CAPTURE_FRAME_LOG;
@@ -789,7 +828,7 @@ sysprof_collector_log_printf (int             severity,
     sl = strlen (formatted);
     len = realign (sizeof *ev + sl + 1);
 
-    if ((ev = mapped_ring_buffer_allocate (collector->buffer, len)))
+    if ((ev = collector_allocate (collector->buffer, len)))
       {
         ev->frame.len = len;
         ev->frame.type = SYSPROF_CAPTURE_FRAME_LOG;
@@ -821,7 +860,7 @@ sysprof_collector_define_counters (const SysprofCaptureCounter *counters,
 
     len = realign (sizeof *def + (sizeof *counters * n_counters));
 
-    if ((def = mapped_ring_buffer_allocate (collector->buffer, len)))
+    if ((def = collector_allocate (collector->buffer, len)))
       {
         def->frame.len = len;
         def->frame.type = SYSPROF_CAPTURE_FRAME_CTRDEF;
@@ -861,7 +900,7 @@ sysprof_collector_set_counters (const unsigned int               *counters_ids,
 
     len = realign (sizeof *set + (n_groups * sizeof (SysprofCaptureCounterValues)));
 
-    if ((set = mapped_ring_buffer_allocate (collector->buffer, len)))
+    if ((set = collector_allocate (collector->buffer, len)))
       {
         set->frame.len = len;
         set->frame.type = SYSPROF_CAPTURE_FRAME_CTRSET;
@@ -915,11 +954,30 @@ sysprof_collector_request_counters (unsigned int n_counters)
 bool
 sysprof_collector_is_active (void)
 {
-  bool ret = false;
+  const SysprofCollector *collector;
 
-  COLLECTOR_BEGIN {
-    ret = true;
-  } COLLECTOR_END;
+  if SYSPROF_LIKELY (collector_get_disabled ())
+    return false;
 
-  return ret;
+  sysprof_collector_init ();
+
+  collector = pthread_getspecific (collector_key);
+
+  if SYSPROF_UNLIKELY (collector == COLLECTOR_INVALID)
+    return false;
+
+  if (collector != NULL)
+    return collector->buffer != NULL;
+
+  if (use_single_trace () &&
+      shared_collector != NULL &&
+      shared_collector != COLLECTOR_INVALID)
+    return shared_collector->buffer != NULL;
+
+  if (getenv ("SYSPROF_CONTROL_FD") != NULL)
+    return true;
+
+  collector_set_disabled ();
+
+  return false;
 }
