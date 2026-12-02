@@ -1648,10 +1648,13 @@ void RenderLayer::recursiveUpdateLayerPositionsAfterScroll(OptionSet<UpdateLayer
     updateDescendantDependentFlags();
 
     // If we have no visible content and no visible descendants, there is no point recomputing
-    // our rectangles as they will be empty. If our visibility changes, we are expected to
-    // recompute all our positions anyway.
-    if (!m_hasVisibleDescendant && !m_hasVisibleContent)
+    // our rectangles as they will be empty. But a scroll can still move this subtree, such as
+    // a hidden sticky layer, so mark it for the next update rather than leave it stale.
+    if (!m_hasVisibleDescendant && !m_hasVisibleContent) {
+        if (flags.containsAny({ IsOverflowScroll, HasSeenViewportConstrainedAncestor }) || isViewportConstrained() || m_hasViewportConstrainedDescendant)
+            setSelfAndDescendantsNeedPositionUpdate();
         return;
+    }
 
     // A document scroll moves only fixed and sticky layers and their descendants, so skip subtrees
     // that contain none of these layers.
