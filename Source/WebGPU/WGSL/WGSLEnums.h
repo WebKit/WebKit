@@ -155,6 +155,7 @@ namespace WGSL {
     value(ReadonlyAndReadwriteStorageTextures, readonly_and_readwrite_storage_textures, 1 << 2) \
     value(SubgroupId, subgroup_id, 1 << 5) \
     value(SubgroupUniformity, subgroup_uniformity, 1 << 6) \
+    value(SwizzleAssignment, swizzle_assignment, 1 << 9) \
     value(TextureAndSamplerLet, texture_and_sampler_let, 1 << 10) \
     value(TextureFormatsTier1, texture_formats_tier1, 1 << 3) \
     value(UniformBufferStandardLayout, uniform_buffer_standard_layout, 1 << 11) \

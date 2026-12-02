@@ -56,6 +56,26 @@ private:
     Identifier m_originalFieldName;
 };
 
+constexpr std::optional<unsigned> vectorSwizzleComponentIndex(char16_t character)
+{
+    switch (character) {
+    case 'x':
+    case 'r':
+        return 0;
+    case 'y':
+    case 'g':
+        return 1;
+    case 'z':
+    case 'b':
+        return 2;
+    case 'w':
+    case 'a':
+        return 3;
+    default:
+        return std::nullopt;
+    }
+}
+
 } // namespace WGSL::AST
 
 SPECIALIZE_TYPE_TRAITS_WGSL_AST(FieldAccessExpression)

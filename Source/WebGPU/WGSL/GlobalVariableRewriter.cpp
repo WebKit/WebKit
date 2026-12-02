@@ -580,7 +580,10 @@ Packing RewriteGlobalVariables::getPacking(AST::FieldAccessExpression& expressio
     }
 
     if (std::holds_alternative<Types::Vector>(*baseType)) {
-        if (std::holds_alternative<Types::Vector>(*expression.inferredType())) {
+        auto* expressionType = expression.inferredType();
+        if (auto* referenceType = std::get_if<Types::Reference>(expressionType))
+            expressionType = referenceType->element;
+        if (std::holds_alternative<Types::Vector>(*expressionType)) {
             if (isPointer) {
                 auto& dereference = m_shaderModule.astBuilder().construct<AST::UnaryExpression>(
                     expression.base().span(),

@@ -168,8 +168,9 @@ TEST(WGSLTypeCheckingTests, AccessExpression)
     expectNoError(fn("let x: f32 = array(0)[0];"_s));
     expectTypeError(fn("let i = 0; let x: u32 = array(0)[i];"_s), "cannot initialize var of type 'u32' with value of type 'i32'"_s);
 
-    // Test cannot write to multiple vector locations
-    expectTypeError(fn("var v = vec2(0); v.xy = vec2(1);"_s), "cannot assign to a value of type 'vec2<i32>'"_s);
+    // Test swizzle assignment
+    expectNoError(fn("var v = vec2(0); v.xy = vec2(1);"_s));
+    expectTypeError(fn("var v = vec2(0); v.xx = vec2(1);"_s), "cannot assign to swizzle with duplicate components"_s);
 }
 
 TEST(WGSLTypeCheckingTests, Atomics)

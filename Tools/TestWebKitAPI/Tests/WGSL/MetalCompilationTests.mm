@@ -1138,4 +1138,39 @@ TEST_F(WGSLMetalCompilationTests, TextureAndSamplerLet)
         checkLiteral(".sample("_s));
 }
 
+TEST_F(WGSLMetalCompilationTests, SwizzleCompoundAssignment)
+{
+    testCompilation(
+        "requires swizzle_assignment;\n"
+        "struct StorageVec3 { v: vec3<i32> }\n"
+        "@group(0) @binding(0) var<storage, read_write> buf: StorageVec3;\n"
+        "@compute @workgroup_size(1)\n"
+        "fn main() {\n"
+        "    var v = vec4<i32>(1, 2, 3, 4);\n"
+        "    v.zx = vec2<i32>(9, 8);\n"
+        "    buf.v.zx = vec2<i32>(7, 6);\n"
+        "    let idx = u32(v.x) & 1u;\n"
+        "    v.zyx[idx] = 11;\n"
+        "    buf.v.zyx[idx] = 12;\n"
+        "    v.x += 1;\n"
+        "    v.yz += vec2<i32>(10, 20);\n"
+        "    v.xw -= vec2<i32>(3, 4);\n"
+        "    v.zy *= vec2<i32>(2, 3);\n"
+        "    v.xy /= vec2<i32>(2, 1);\n"
+        "    v.zw %= vec2<i32>(5, 3);\n"
+        "    var f = vec3<f32>(4.0, 5.0, 6.0);\n"
+        "    f.xz %= vec2<f32>(1.5, 2.5);\n"
+        "    buf.v.y *= 2;\n"
+        "    buf.v.xz += vec2<i32>(v.x, i32(f.x));\n"
+        "}\n"_s,
+        checkLiteral("__wgslSwizzleTarget"_s),
+        checkLiteral("array<unsigned, 3>"_s),
+        checkLiteral("__wgslAddInt"_s),
+        checkLiteral("__wgslSubInt"_s),
+        checkLiteral("__wgslMulInt"_s),
+        checkLiteral("__wgslDiv"_s),
+        checkLiteral("__wgslMod"_s),
+        checkLiteral("fmod"_s));
+}
+
 }

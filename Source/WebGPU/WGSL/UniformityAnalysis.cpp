@@ -1245,8 +1245,31 @@ UniformityGraph::LValue UniformityGraph::processLValueExpression(Node* cf, AST::
         return { cf2, lhsValue, rootIdent };
     }
 
-    if (auto* fieldExpr = dynamicDowncast<AST::FieldAccessExpression>(expr))
+    if (auto* fieldExpr = dynamicDowncast<AST::FieldAccessExpression>(expr)) {
+        if (!isPartialReference) {
+            AST::Expression* root = &expr;
+            while (auto* fa = dynamicDowncast<AST::FieldAccessExpression>(*root)) {
+                auto* baseType = fa->base().inferredType();
+                if (auto* ref = std::get_if<Types::Reference>(baseType))
+                    baseType = ref->element;
+                else if (auto* ptr = std::get_if<Types::Pointer>(baseType))
+                    baseType = ptr->element;
+                if (!baseType || !std::holds_alternative<Types::Vector>(*baseType))
+                    break;
+                root = &fa->base();
+            }
+            if (root != &expr) {
+                auto* rootType = root->inferredType();
+                if (auto* ref = std::get_if<Types::Reference>(rootType))
+                    rootType = ref->element;
+                else if (auto* ptr = std::get_if<Types::Pointer>(rootType))
+                    rootType = ptr->element;
+                if (auto* vecType = std::get_if<Types::Vector>(rootType); vecType && fieldExpr->fieldName().id().length() == vecType->size)
+                    return processLValueExpression(cf, *root, false);
+            }
+        }
         return processLValueExpression(cf, fieldExpr->base(), true);
+    }
 
     if (auto* identityExpr = dynamicDowncast<AST::IdentityExpression>(expr))
         return processLValueExpression(cf, identityExpr->expression(), isPartialReference);

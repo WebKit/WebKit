@@ -39,6 +39,7 @@ void WGSLLanguageFeatures::initializeSetLike(DOMSetAdapter& set) const
     set.add<IDLDOMString>("readonly_and_readwrite_storage_textures"_s);
     set.add<IDLDOMString>("subgroup_id"_s);
     set.add<IDLDOMString>("subgroup_uniformity"_s);
+    set.add<IDLDOMString>("swizzle_assignment"_s);
     set.add<IDLDOMString>("texture_and_sampler_let"_s);
     set.add<IDLDOMString>("texture_formats_tier1"_s);
     set.add<IDLDOMString>("uniform_buffer_standard_layout"_s);

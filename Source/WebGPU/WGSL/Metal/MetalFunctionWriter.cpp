@@ -473,6 +473,8 @@ private:
 
     bool outlineConstant(const Type*, AST::Expression&);
     void serializeConstant(const Type*, ConstantValue);
+    template<typename EmitLhs, typename EmitRhs>
+    void serializeBinaryOperation(const Type* lhsType, EmitLhs&&, AST::BinaryOperation, const Type* rhsType, EmitRhs&&);
     void serializeBinaryExpression(AST::Expression&, AST::BinaryOperation, AST::Expression&);
     void visitStatements(AST::Statement::List&);
     NODELETE bool shouldPackType() const;
@@ -1712,7 +1714,6 @@ void FunctionDefinitionWriter::visit(AST::BuiltinAttribute& builtin)
         break;
     case Builtin::InstanceIndex:
         m_body.append("[[instance_id]]"_s);
-        break;
         break;
     case Builtin::LocalInvocationId:
         m_body.append("[[thread_position_in_threadgroup]]"_s);
@@ -3262,13 +3263,16 @@ void FunctionDefinitionWriter::visit(AST::UnaryExpression& unary)
     m_body.append(')');
 }
 
-void FunctionDefinitionWriter::serializeBinaryExpression(AST::Expression& lhs, AST::BinaryOperation operation, AST::Expression& rhs)
+template<typename EmitLhs, typename EmitRhs>
+void FunctionDefinitionWriter::serializeBinaryOperation(const Type* lhsType, EmitLhs&& emitLhs, AST::BinaryOperation operation, const Type* rhsType, EmitRhs&& emitRhs)
 {
     bool isDiv = operation == AST::BinaryOperation::Divide;
     bool isMod = !isDiv && operation == AST::BinaryOperation::Modulo;
 
     if (isDiv || isMod) {
-        auto* rightType = rhs.inferredType();
+        auto* rightType = rhsType;
+        if (auto* reference = std::get_if<Types::Reference>(rightType))
+            rightType = reference->element;
         if (auto* vectorType = std::get_if<Types::Vector>(rightType))
             rightType = vectorType->element;
 
@@ -3283,9 +3287,9 @@ void FunctionDefinitionWriter::serializeBinaryExpression(AST::Expression& lhs, A
 
         if (!helperFunction.isNull()) {
             m_body.append(helperFunction, '(');
-            visit(lhs);
+            emitLhs();
             m_body.append(", "_s);
-            visit(rhs);
+            emitRhs();
             m_body.append(')');
             return;
         }
@@ -3295,7 +3299,7 @@ void FunctionDefinitionWriter::serializeBinaryExpression(AST::Expression& lhs, A
     // to overflow. Both operands are checked because WGSL only declares these
     // operators over matching element types, so a matrix operand (whose element
     // type is always floating point) never reaches the helpers.
-    if (isSignedIntegerArithmeticType(lhs.inferredType()) && isSignedIntegerArithmeticType(rhs.inferredType())) {
+    if (isSignedIntegerArithmeticType(lhsType) && isSignedIntegerArithmeticType(rhsType)) {
         ASCIILiteral helperFunction;
         switch (operation) {
         case AST::BinaryOperation::Add:
@@ -3319,16 +3323,16 @@ void FunctionDefinitionWriter::serializeBinaryExpression(AST::Expression& lhs, A
 
         if (!helperFunction.isNull()) {
             m_body.append(helperFunction, '(');
-            visit(lhs);
+            emitLhs();
             m_body.append(", "_s);
-            visit(rhs);
+            emitRhs();
             m_body.append(')');
             return;
         }
     }
 
     m_body.append('(');
-    visit(lhs);
+    emitLhs();
     switch (operation) {
     case AST::BinaryOperation::Add:
         m_body.append(" + "_s);
@@ -3388,8 +3392,22 @@ void FunctionDefinitionWriter::serializeBinaryExpression(AST::Expression& lhs, A
         m_body.append(" || "_s);
         break;
     }
-    visit(rhs);
+    emitRhs();
     m_body.append(')');
+}
+
+void FunctionDefinitionWriter::serializeBinaryExpression(AST::Expression& lhs, AST::BinaryOperation operation, AST::Expression& rhs)
+{
+    serializeBinaryOperation(
+        lhs.inferredType(),
+        [&] {
+            visit(lhs);
+        },
+        operation,
+        rhs.inferredType(),
+        [&] {
+            visit(rhs);
+        });
 }
 
 void FunctionDefinitionWriter::visit(AST::BinaryExpression& binary)
@@ -3403,8 +3421,104 @@ void FunctionDefinitionWriter::visit(AST::PointerDereferenceExpression& pointerD
     visit(pointerDereference.target());
     m_body.append(')');
 }
+
+static ASCIILiteral swizzleComponentName(unsigned index)
+{
+    switch (index) {
+    case 0:
+        return "x"_s;
+    case 1:
+        return "y"_s;
+    case 2:
+        return "z"_s;
+    case 3:
+        return "w"_s;
+    default:
+        RELEASE_ASSERT_NOT_REACHED();
+    }
+}
+
+static AST::Expression* unwrapSwizzleBase(AST::Expression& expr, bool unwrapUnpackCall)
+{
+    AST::Expression* current = &expr;
+    while (true) {
+        if (auto* identity = dynamicDowncast<AST::IdentityExpression>(*current)) {
+            current = &identity->expression();
+            continue;
+        }
+        if (unwrapUnpackCall) {
+            if (auto* call = dynamicDowncast<AST::CallExpression>(*current)) {
+                if (auto* target = dynamicDowncast<AST::IdentifierExpression>(call->target()); target && target->identifier() == "__unpack"_s) {
+                    current = &call->arguments()[0];
+                    continue;
+                }
+            }
+        }
+        break;
+    }
+    return current;
+}
+
+static AST::Expression* resolveVectorSwizzle(AST::Expression& expr, Vector<unsigned, 4>& outComponents, bool unwrapUnpackCall = false)
+{
+    AST::Expression* current = unwrapSwizzleBase(expr, unwrapUnpackCall);
+    auto* fieldAccess = dynamicDowncast<AST::FieldAccessExpression>(*current);
+    if (!fieldAccess)
+        return nullptr;
+
+    auto* baseType = fieldAccess->base().inferredType();
+    if (!baseType)
+        return nullptr;
+    if (auto* ref = std::get_if<Types::Reference>(baseType))
+        baseType = ref->element;
+    else if (auto* ptr = std::get_if<Types::Pointer>(baseType))
+        baseType = ptr->element;
+    if (!std::holds_alternative<Types::Vector>(*baseType))
+        return nullptr;
+
+    Vector<unsigned, 4> currentSwizzle;
+    for (unsigned i = 0; i < fieldAccess->fieldName().id().length(); ++i) {
+        auto idx = AST::vectorSwizzleComponentIndex(fieldAccess->fieldName().id()[i]);
+        if (!idx)
+            return nullptr;
+        currentSwizzle.append(*idx);
+    }
+
+    Vector<unsigned, 4> parentComponents;
+    if (auto* root = resolveVectorSwizzle(fieldAccess->base(), parentComponents, unwrapUnpackCall)) {
+        outComponents.clear();
+        for (auto idx : currentSwizzle)
+            outComponents.append(borrow(parentComponents)[idx]);
+        return root;
+    }
+
+    outComponents = WTF::move(currentSwizzle);
+    return unwrapSwizzleBase(fieldAccess->base(), unwrapUnpackCall);
+}
+
 void FunctionDefinitionWriter::visit(AST::IndexAccessExpression& access)
 {
+    Vector<unsigned, 4> swizzleComponents;
+    if (auto* swizzleRoot = resolveVectorSwizzle(access.base(), swizzleComponents, true)) {
+        auto* rootType = swizzleRoot->inferredType();
+        bool isPointer = rootType && std::holds_alternative<Types::Pointer>(*rootType);
+        if (isPointer)
+            m_body.append("(*("_s);
+        visit(*swizzleRoot);
+        if (isPointer)
+            m_body.append("))"_s);
+        m_body.append("[array<unsigned, "_s, swizzleComponents.size(), ">{ "_s);
+        for (size_t i = 0; i < swizzleComponents.size(); ++i) {
+            if (i)
+                m_body.append(", "_s);
+            m_body.append(borrow(swizzleComponents)[i], "u"_s);
+        }
+        m_body.append(" }["_s);
+        visit(access.index());
+        m_body.append("]]"_s);
+        return;
+    }
+
     auto* baseType = access.base().inferredType();
     bool isPointer = std::holds_alternative<Types::Pointer>(*baseType);
 
@@ -3450,6 +3564,19 @@ void FunctionDefinitionWriter::visit(AST::IdentifierExpression& identifier)
 
 void FunctionDefinitionWriter::visit(AST::FieldAccessExpression& access)
 {
+    Vector<unsigned, 4> swizzleComponents;
+    if (auto* swizzleRoot = resolveVectorSwizzle(access, swizzleComponents, false)) {
+        visit(*swizzleRoot);
+        auto* baseType = swizzleRoot->inferredType();
+        if (baseType && std::holds_alternative<Types::Pointer>(*baseType))
+            m_body.append("->"_s);
+        else
+            m_body.append('.');
+        for (auto comp : swizzleComponents)
+            m_body.append(swizzleComponentName(comp));
+        return;
+    }
+
     visit(access.base());
     auto* baseType = access.base().inferredType();
     if (baseType && std::holds_alternative<Types::Pointer>(*baseType))
@@ -3507,9 +3634,29 @@ void FunctionDefinitionWriter::visit(AST::Statement& statement)
 
 void FunctionDefinitionWriter::visit(AST::AssignmentStatement& assignment)
 {
+    Vector<unsigned, 4> swizzleComponents;
+    if (auto* swizzleRoot = resolveVectorSwizzle(assignment.lhs(), swizzleComponents, true); swizzleRoot && swizzleComponents.size() > 1) {
+        const auto* lhsElementType = assignment.lhs().inferredType();
+        if (auto* reference = std::get_if<Types::Reference>(lhsElementType))
+            lhsElementType = reference->element;
+        auto* rootType = swizzleRoot->inferredType();
+        bool isPointer = rootType && std::holds_alternative<Types::Pointer>(*rootType);
+
+        m_body.append(isPointer ? "{ auto __wgslSwizzleTarget = ("_s : "{ auto __wgslSwizzleTarget = &("_s);
+        visit(*swizzleRoot);
+        m_body.append("); "_s);
+        visit(lhsElementType);
+        m_body.append(" __wgslSwizzleRhs = "_s);
+        visit(lhsElementType, assignment.rhs());
+        for (size_t i = 0; i < swizzleComponents.size(); ++i)
+            m_body.append("; (*__wgslSwizzleTarget)."_s, swizzleComponentName(swizzleComponents[i]), " = __wgslSwizzleRhs["_s, i, "]"_s);
+        m_body.append("; }"_s);
+        return;
+    }
+
     visit(assignment.lhs());
-    m_body.append(" = "_s);
     const auto* assignmentType = assignment.lhs().inferredType();
+    m_body.append(" = "_s);
     if (!assignmentType) {
         visit(assignment.rhs());
         return;
@@ -3526,6 +3673,65 @@ void FunctionDefinitionWriter::visit(AST::CallStatement& statement)
 
 void FunctionDefinitionWriter::visit(AST::CompoundAssignmentStatement& statement)
 {
+    Vector<unsigned, 4> swizzleComponents;
+    AST::Expression* rawLhs = &statement.leftExpression();
+    while (auto* id = dynamicDowncast<AST::IdentityExpression>(*rawLhs))
+        rawLhs = &id->expression();
+    auto* directFieldAccess = dynamicDowncast<AST::FieldAccessExpression>(*rawLhs);
+    if (auto* swizzleRoot = resolveVectorSwizzle(statement.leftExpression(), swizzleComponents, true); swizzleRoot && (swizzleComponents.size() > 1 || !directFieldAccess || &directFieldAccess->base() != swizzleRoot)) {
+        const auto* leftElementType = statement.leftExpression().inferredType();
+        if (auto* reference = std::get_if<Types::Reference>(leftElementType))
+            leftElementType = reference->element;
+        const auto* rhsType = statement.rightExpression().inferredType();
+        if (auto* rhsRef = std::get_if<Types::Reference>(rhsType))
+            rhsType = rhsRef->element;
+        auto* rootType = swizzleRoot->inferredType();
+        bool isPointer = rootType && std::holds_alternative<Types::Pointer>(*rootType);
+
+        m_body.append(isPointer ? "{ auto __wgslSwizzleTarget = ("_s : "{ auto __wgslSwizzleTarget = &("_s);
+        visit(*swizzleRoot);
+        m_body.append("); "_s);
+        visit(leftElementType);
+        m_body.append(" __wgslSwizzleLhs = "_s);
+        if (swizzleComponents.size() == 1)
+            m_body.append("(*__wgslSwizzleTarget)."_s, swizzleComponentName(swizzleComponents[0]));
+        else {
+            visit(leftElementType);
+            m_body.append('(');
+            for (size_t i = 0; i < swizzleComponents.size(); ++i) {
+                if (i)
+                    m_body.append(", "_s);
+                m_body.append("(*__wgslSwizzleTarget)."_s, swizzleComponentName(swizzleComponents[i]));
+            }
+            m_body.append(')');
+        }
+        m_body.append("; "_s);
+        visit(rhsType);
+        m_body.append(" __wgslSwizzleRhs = "_s);
+        visit(rhsType, statement.rightExpression());
+        m_body.append("; "_s);
+        visit(leftElementType);
+        m_body.append(" __wgslSwizzleRes = "_s);
+        serializeBinaryOperation(
+            leftElementType,
+            [&] {
+                m_body.append("__wgslSwizzleLhs"_s);
+            },
+            statement.operation(),
+            rhsType,
+            [&] {
+                m_body.append("__wgslSwizzleRhs"_s);
+            });
+        if (swizzleComponents.size() == 1)
+            m_body.append("; (*__wgslSwizzleTarget)."_s, swizzleComponentName(swizzleComponents[0]), " = __wgslSwizzleRes"_s);
+        else {
+            for (size_t i = 0; i < swizzleComponents.size(); ++i)
+                m_body.append("; (*__wgslSwizzleTarget)."_s, swizzleComponentName(swizzleComponents[i]), " = __wgslSwizzleRes["_s, i, "]"_s);
+        }
+        m_body.append("; }"_s);
+        return;
+    }
+
     bool serialized = false;
     bool needsPack = false;
     auto* leftExpression = &statement.leftExpression();
