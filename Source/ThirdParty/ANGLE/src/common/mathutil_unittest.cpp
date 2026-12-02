@@ -1245,6 +1245,41 @@ TEST(MathUtilTest, CeilDivide)
     }
 }
 
+// Test FloorModulo with all the signs of the numerator and the limits of int64_t.
+TEST(MathUtilTest, FloorModulo)
+{
+    constexpr int64_t kMin = std::numeric_limits<int64_t>::min();
+    constexpr int64_t kMax = std::numeric_limits<int64_t>::max();
+    static_assert(rx::FloorModulo(-7, 2) == 1);
+
+    EXPECT_EQ(1, rx::FloorModulo(7, 2));
+    EXPECT_EQ(0, rx::FloorModulo(6, 2));
+    EXPECT_EQ(0, rx::FloorModulo(0, 5));
+    EXPECT_EQ(4, rx::FloorModulo(4, 5));
+    EXPECT_EQ(4, rx::FloorModulo(-1, 5));
+    EXPECT_EQ(0, rx::FloorModulo(-6, 2));
+    EXPECT_EQ(1, rx::FloorModulo(-7, 2));
+
+    EXPECT_EQ(0, rx::FloorModulo(kMax, 1));
+    EXPECT_EQ(0, rx::FloorModulo(kMin, 1));
+    EXPECT_EQ(0, rx::FloorModulo(kMin, 2));
+    EXPECT_EQ(1, rx::FloorModulo(kMax, 3));
+    EXPECT_EQ(1, rx::FloorModulo(kMin, 3));
+    EXPECT_EQ(0, rx::FloorModulo(kMax, kMax));
+    EXPECT_EQ(kMax - 1, rx::FloorModulo(kMin, kMax));
+    EXPECT_EQ(kMax - 1, rx::FloorModulo(-1, kMax));
+
+    // The quotient and the remainder make up the numerator.
+    for (int64_t numerator = -20; numerator <= 20; ++numerator)
+    {
+        for (int64_t denominator = 1; denominator <= 7; ++denominator)
+        {
+            EXPECT_EQ(numerator, rx::FloorDivide(numerator, denominator) * denominator +
+                                     rx::FloorModulo(numerator, denominator));
+        }
+    }
+}
+
 // Test GetBlitWrittenRange against the sample points computed in floating point, which is exact
 // for small rectangles, and for rectangles with extents and coordinates near the limits of GLint.
 TEST(MathUtilTest, GetBlitWrittenRange)
@@ -1330,6 +1365,92 @@ TEST(MathUtilTest, GetBlitWrittenRange)
 
     // 2 * srcStart * dstExtent is 2^63, which overflows.
     EXPECT_FALSE(rx::GetBlitWrittenRange(kMin, 1, 12, kMax, kMin, 32, &begin, &end));
+}
+
+// Returns the GL_NEAREST source pixel of destination pixel g0 + m * gStep of the mapping.
+int64_t BlitNearestPixel(const rx::BlitNearestMapping &mapping, int64_t m)
+{
+    return mapping.q0 + m * mapping.a +
+           rx::FloorDivide(mapping.r0 + m * mapping.b, mapping.denominator);
+}
+
+// Test GetBlitNearestMapping against the sample point computed in floating point, which is exact
+// for small rectangles, and for rectangles with extents and coordinates near the limits of GLint.
+TEST(MathUtilTest, GetBlitNearestMapping)
+{
+    for (int srcStart = -3; srcStart <= 3; ++srcStart)
+    {
+        for (int srcExtent = -7; srcExtent <= 7; ++srcExtent)
+        {
+            for (int dstStart = -3; dstStart <= 3; ++dstStart)
+            {
+                for (int dstExtent = -9; dstExtent <= 9; ++dstExtent)
+                {
+                    if (srcExtent == 0 || dstExtent == 0)
+                    {
+                        continue;
+                    }
+                    const int dstMin = std::min(dstStart, dstStart + dstExtent);
+                    const int dstMax = std::max(dstStart, dstStart + dstExtent);
+                    for (int gStep : {1, -1})
+                    {
+                        const int g0 = gStep == 1 ? dstMin : dstMax - 1;
+                        rx::BlitNearestMapping mapping;
+                        ASSERT_TRUE(rx::GetBlitNearestMapping(srcStart, srcExtent, dstStart,
+                                                              dstExtent, g0, gStep, &mapping));
+                        ASSERT_GT(mapping.denominator, 0);
+                        ASSERT_GE(mapping.r0, 0);
+                        ASSERT_LT(mapping.r0, mapping.denominator);
+                        ASSERT_GE(mapping.b, 0);
+                        ASSERT_LT(mapping.b, mapping.denominator);
+                        for (int m = 0; m < 2 * (dstMax - dstMin); ++m)
+                        {
+                            const int g = g0 + m * gStep;
+                            const double samplePoint =
+                                srcStart + (g + 0.5 - dstStart) * srcExtent / dstExtent;
+                            EXPECT_EQ(static_cast<int64_t>(std::floor(samplePoint)),
+                                      BlitNearestPixel(mapping, m))
+                                << srcStart << " " << srcExtent << " " << dstStart << " "
+                                << dstExtent << " " << g;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    constexpr int kMax = std::numeric_limits<int>::max();
+    constexpr int kMin = std::numeric_limits<int>::min();
+    rx::BlitNearestMapping mapping;
+
+    // Same size, with extents of kMax: pixel g reads pixel g.
+    ASSERT_TRUE(rx::GetBlitNearestMapping(-kMax + 47, kMax, -kMax + 47, kMax, 0, 1, &mapping));
+    EXPECT_EQ(0, mapping.q0);
+    EXPECT_EQ(1, mapping.a);
+    EXPECT_EQ(0, mapping.b);
+    EXPECT_EQ(46, BlitNearestPixel(mapping, 46));
+
+    // Magnify 2 pixels to 65537: the sample point of pixel 8 is the edge between them.
+    ASSERT_TRUE(rx::GetBlitNearestMapping(0, 2, -32760, 65537, 0, 1, &mapping));
+    EXPECT_EQ(0, BlitNearestPixel(mapping, 7));
+    EXPECT_EQ(1, BlitNearestPixel(mapping, 8));
+
+    // Minify kMax pixels to one, whose sample point is 5.5.
+    ASSERT_TRUE(rx::GetBlitNearestMapping(-1073741818, kMax, 0, 1, 0, 1, &mapping));
+    EXPECT_EQ(5, mapping.q0);
+    EXPECT_EQ(kMax, mapping.a);
+
+    // Extents of kMin, which need 2^32 as the denominator. The sample point of pixel -1 is
+    // -2^31 + 0.5.
+    ASSERT_TRUE(rx::GetBlitNearestMapping(0, kMin, kMax, kMin, -1, 1, &mapping));
+    EXPECT_EQ(int64_t(kMin), mapping.q0);
+    EXPECT_EQ(1, mapping.a);
+    EXPECT_EQ(int64_t(1) << 31, mapping.r0);
+    EXPECT_EQ(0, mapping.b);
+    EXPECT_EQ(int64_t(1) << 32, mapping.denominator);
+
+    // A first pixel far outside the destination rectangle overflows.
+    EXPECT_FALSE(rx::GetBlitNearestMapping(0, kMax, 0, 1, int64_t(1) << 40, 1, &mapping));
 }
 
 }  // anonymous namespace

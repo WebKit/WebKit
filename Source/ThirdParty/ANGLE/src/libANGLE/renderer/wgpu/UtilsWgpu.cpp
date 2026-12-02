@@ -50,6 +50,100 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 }
 )";
 
+constexpr char kBlitVertexMain[] = R"(
+struct VertexInput {
+    @location(0) pos: vec2<f32>,
+    @location(1) texScale: vec2<f32>,
+    @location(2) texOffset: vec2<f32>,
+    @location(3) nearest0: vec4<i32>,
+    @location(4) nearest1: vec4<i32>,
+    @location(5) nearest2: vec4<i32>,
+    @location(6) nearest3: vec4<i32>,
+};
+
+struct VertexOutput {
+    @builtin(position) position: vec4<f32>,
+    @location(0) @interpolate(flat) texScale: vec2<f32>,
+    @location(1) @interpolate(flat) texOffset: vec2<f32>,
+    @location(2) @interpolate(flat) nearest0: vec4<i32>,
+    @location(3) @interpolate(flat) nearest1: vec4<i32>,
+    @location(4) @interpolate(flat) nearest2: vec4<i32>,
+    @location(5) @interpolate(flat) nearest3: vec4<i32>,
+};
+
+@vertex
+fn vs_main(in: VertexInput) -> VertexOutput {
+    var out: VertexOutput;
+    out.position = vec4<f32>(in.pos, 0.0, 1.0);
+    out.texScale = in.texScale;
+    out.texOffset = in.texOffset;
+    out.nearest0 = in.nearest0;
+    out.nearest1 = in.nearest1;
+    out.nearest2 = in.nearest2;
+    out.nearest3 = in.nearest3;
+    return out;
+}
+
+// The source coordinate of the fragment's center, in texels.
+fn blitTexCoord(in: VertexOutput) -> vec2<f32> {
+    return in.texOffset + (floor(in.position.xy) - vec2<f32>(in.nearest3.zw)) * in.texScale;
+}
+
+// The low and high 32 bits of a * b, for a <= 2^16 + 1.
+fn blitMultiply(a: u32, b: u32) -> vec2<u32> {
+    let low = a * (b & 0xFFFFu);
+    let high = a * (b >> 16u);
+    let lo = low + (high << 16u);
+    return vec2<u32>(lo, (high >> 16u) + select(0u, 1u, lo < low));
+}
+
+fn blitLess(x: vec2<u32>, y: vec2<u32>) -> bool {
+    return x.y < y.y || (x.y == y.y && x.x < y.x);
+}
+
+// floor((r0 + m * b) / d) for m < 2^16, b < d and 0 < d, computed exactly. The quotient is at most
+// m. If r0 + m * b doesn't fit in 32 bits, the quotient is estimated in floats, which is off by at
+// most one, and corrected.
+fn blitDivide(r0: u32, m: u32, b: u32, d: u32) -> u32 {
+    let product = blitMultiply(m, b);
+    let lo = product.x + r0;
+    let x = vec2<u32>(lo, product.y + select(0u, 1u, lo < product.x));
+    if (x.y == 0u) {
+        return x.x / d;
+    }
+    var q = u32(clamp((f32(x.y) * 4294967296.0 + f32(x.x)) / f32(d), 0.0, 65536.0));
+    if (blitLess(x, blitMultiply(q, d))) {
+        q = q - 1u;
+    } else if (!blitLess(x, blitMultiply(q + 1u, d))) {
+        q = q + 1u;
+    }
+    return q;
+}
+
+// The GL_NEAREST source texel of the fragment, clamped to the source. It is computed exactly in
+// integers in the axes whose denominator isn't 0, and in floats in the others.
+fn nearestTexel(in: VertexOutput, maxCoord: vec2<i32>) -> vec2<i32> {
+    let m = vec2<i32>(floor(in.position.xy)) - in.nearest3.zw;
+    let um = bitcast<vec2<u32>>(clamp(m, vec2<i32>(0), vec2<i32>(65535)));
+    let r0 = bitcast<vec2<u32>>(in.nearest1.xy);
+    let b = bitcast<vec2<u32>>(in.nearest1.zw);
+    let d = bitcast<vec2<u32>>(in.nearest2.xy);
+    let f = vec2<u32>(blitDivide(r0.x, um.x, b.x, max(d.x, 1u)), blitDivide(r0.y, um.y, b.y, max(d.y, 1u)));
+    let t = in.nearest0.xy + m * in.nearest0.zw + bitcast<vec2<i32>>(f);
+    let exact = in.nearest2.zw + in.nearest3.xy * t;
+    let approximate = vec2<i32>(clamp(floor(blitTexCoord(in)), vec2<f32>(0.0), vec2<f32>(maxCoord)));
+    return clamp(select(approximate, exact, d != vec2<u32>(0u)), vec2<i32>(0), maxCoord);
+}
+
+// The source coordinate of the fragment's center for GL_LINEAR. The axes in which the blit doesn't
+// scale have an exact mapping, and no filtering is applied in them (OpenGL ES 3.0 specification,
+// section 4.3.3): it is the center of the GL_NEAREST texel.
+fn linearTexCoord(in: VertexOutput, maxCoord: vec2<i32>) -> vec2<f32> {
+    let exact = in.nearest2.xy != vec2<i32>(0);
+    return select(blitTexCoord(in), vec2<f32>(nearestTexel(in, maxCoord)) + vec2<f32>(0.5), exact);
+}
+)";
+
 struct ClearParamsUniforms
 {
     float clearColor[4];
@@ -147,7 +241,7 @@ webgpu::ShaderModuleHandle UtilsWgpu::getBlitShaderModule(ContextWgpu *context, 
 
     const angle::Format &dstFormat = angle::Format::Get(key.dstActualFormatID);
 
-    ss << kVertexMain;
+    ss << kBlitVertexMain;
     ss << "@group(0) @binding(0)\n var t_source: texture_2d<"
        << GetWgslTextureComponentTypeFromGlComponent(key.srcComponentType) << ">;\n";
     ss << "@group(0) @binding(1)\n var t_sampler: sampler;\n";
@@ -156,17 +250,18 @@ webgpu::ShaderModuleHandle UtilsWgpu::getBlitShaderModule(ContextWgpu *context, 
        << "(in: VertexOutput) -> @location(0) "
           "vec4<"
        << GetWgslTextureComponentTypeFromFormat(dstFormat) << "> {\n";
-    // The interpolated texture coordinates are in texels.
-    if (key.srcComponentType != GL_INT && key.srcComponentType != GL_UNSIGNED_INT)
+    ss << "    let maxCoord = vec2<i32>(textureDimensions(t_source)) - vec2<i32>(1);\n";
+    if (key.filter == GL_LINEAR && key.srcComponentType != GL_INT &&
+        key.srcComponentType != GL_UNSIGNED_INT)
     {
+        ss << "    let texCoord = linearTexCoord(in, maxCoord);\n";
         ss << "    let size = vec2<f32>(textureDimensions(t_source));\n";
-        ss << "    var srcValue = textureSample(t_source, t_sampler, in.texCoord / size);\n";
+        ss << "    var srcValue = textureSampleLevel(t_source, t_sampler, texCoord / size, "
+              "0.0);\n";
     }
     else
     {
-        ss << "    let maxCoord = vec2<i32>(textureDimensions(t_source)) - vec2<i32>(1);\n";
-        ss << "    let coord = clamp(vec2<i32>(floor(in.texCoord)), vec2<i32>(0), maxCoord);\n";
-        ss << "    var srcValue = textureLoad(t_source, coord, 0);\n";
+        ss << "    var srcValue = textureLoad(t_source, nearestTexel(in, maxCoord), 0);\n";
     }
 
     ss << "    var out_rgb = srcValue.rgb;\n";
@@ -205,6 +300,7 @@ angle::Result UtilsWgpu::createPipeline(ContextWgpu *context,
                                         angle::FormatID dstFormatID,
                                         const webgpu::ShaderModuleHandle &shader,
                                         webgpu::BindGroupLayoutHandle bindGroupLayout,
+                                        bool blitVertexLayout,
                                         CachedPipeline *cachedPipelineOut)
 {
     webgpu::ShaderModuleHandle shaderModule = shader;
@@ -213,18 +309,35 @@ angle::Result UtilsWgpu::createPipeline(ContextWgpu *context,
     pipelineDesc.primitive.topology           = WGPUPrimitiveTopology_TriangleStrip;
     pipelineDesc.multisample.count            = 1;
 
-    WGPUVertexAttribute attributes[2] = {WGPU_VERTEX_ATTRIBUTE_INIT, WGPU_VERTEX_ATTRIBUTE_INIT};
-    attributes[0].format              = WGPUVertexFormat_Float32x2;
-    attributes[0].offset              = offsetof(CopyVertex, position);
-    attributes[0].shaderLocation      = 0;
-    attributes[1].format              = WGPUVertexFormat_Float32x2;
-    attributes[1].offset              = offsetof(CopyVertex, texCoord);
-    attributes[1].shaderLocation      = 1;
+    WGPUVertexAttribute attributes[7];
+    for (uint32_t i = 0; i < 7; ++i)
+    {
+        attributes[i]        = WGPU_VERTEX_ATTRIBUTE_INIT;
+        attributes[i].format = i < 3 ? WGPUVertexFormat_Float32x2 : WGPUVertexFormat_Sint32x4;
+        attributes[i].shaderLocation = i;
+    }
 
     WGPUVertexBufferLayout vertexBufferLayout = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
-    vertexBufferLayout.arrayStride            = sizeof(CopyVertex);
-    vertexBufferLayout.attributeCount         = 2;
     vertexBufferLayout.attributes             = attributes;
+    if (blitVertexLayout)
+    {
+        attributes[0].offset = offsetof(BlitVertex, position);
+        attributes[1].offset = offsetof(BlitVertex, texScale);
+        attributes[2].offset = offsetof(BlitVertex, texOffset);
+        for (uint32_t i = 0; i < 4; ++i)
+        {
+            attributes[3 + i].offset = offsetof(BlitVertex, nearest) + i * sizeof(int32_t[4]);
+        }
+        vertexBufferLayout.arrayStride    = sizeof(BlitVertex);
+        vertexBufferLayout.attributeCount = 7;
+    }
+    else
+    {
+        attributes[0].offset              = offsetof(CopyVertex, position);
+        attributes[1].offset              = offsetof(CopyVertex, texCoord);
+        vertexBufferLayout.arrayStride    = sizeof(CopyVertex);
+        vertexBufferLayout.attributeCount = 2;
+    }
 
     pipelineDesc.vertex.bufferCount = 1;
     pipelineDesc.vertex.buffers     = &vertexBufferLayout;
@@ -284,7 +397,7 @@ angle::Result UtilsWgpu::getCopyPipeline(ContextWgpu *context,
         wgpu, wgpu->deviceCreateBindGroupLayout(device, &bglDesc));
 
     return createPipeline(context, dstFormatID, shader, std::move(bindGroupLayout),
-                          cachedPipelineOut);
+                          /*blitVertexLayout=*/false, cachedPipelineOut);
 }
 
 angle::Result UtilsWgpu::getBlitPipeline(ContextWgpu *context,
@@ -326,7 +439,8 @@ angle::Result UtilsWgpu::getBlitPipeline(ContextWgpu *context,
     webgpu::ShaderModuleHandle shaderModule = getBlitShaderModule(context, key);
     CachedPipeline newCachedPipeline;
     ANGLE_TRY(createPipeline(context, key.dstActualFormatID, shaderModule,
-                             std::move(bindGroupLayout), &newCachedPipeline));
+                             std::move(bindGroupLayout), /*blitVertexLayout=*/true,
+                             &newCachedPipeline));
     std::pair<BlitPipelineCache::iterator, bool> inserted =
         mBlitPipelineCache.emplace(key, std::move(newCachedPipeline));
     *cachedPipelineOut = &inserted.first->second;
@@ -966,23 +1080,33 @@ angle::Result UtilsWgpu::startBlitRenderPass(
     const float y1                 = 1.0f - dstScissor.y1() / dstHeight * 2.0f;
 
     // The source coordinate, in texels, of the center of destination texel dstBegin + m is
-    // texOffset + m * texScale, which the texture coordinates interpolate.
-    auto texCoord = [](const BlitAxis &axis, int dstEdge) {
-        return static_cast<float>(axis.texOffset + (dstEdge - axis.dstBegin - 0.5) * axis.texScale);
-    };
-    const BlitAxis &bx = params.geometry.x;
-    const BlitAxis &by = params.geometry.y;
-    const float u0     = texCoord(bx, bx.dstBegin);
-    const float u1     = texCoord(bx, bx.dstEnd);
-    const float v0     = texCoord(by, by.dstBegin);
-    const float v1     = texCoord(by, by.dstEnd);
+    // texOffset + m * texScale, relative to dstBegin to keep the floats small.
+    const BlitAxis &bx       = params.geometry.x;
+    const BlitAxis &by       = params.geometry.y;
+    const float texScale[2]  = {static_cast<float>(bx.texScale), static_cast<float>(by.texScale)};
+    const float texOffset[2] = {static_cast<float>(bx.texOffset), static_cast<float>(by.texOffset)};
+    auto asInt32             = [](uint32_t value) { return static_cast<int32_t>(value); };
+    const int32_t nearest[4][4] = {{bx.q0, by.q0, bx.a, by.a},
+                                   {asInt32(bx.r0), asInt32(by.r0), asInt32(bx.b), asInt32(by.b)},
+                                   {asInt32(bx.d), asInt32(by.d), bx.srcBase, by.srcBase},
+                                   {bx.srcSign, by.srcSign, bx.dstBegin, by.dstBegin}};
 
-    const CopyVertex vertices[4] = {
-        {{x0, y0}, {u0, v0}},
-        {{x1, y0}, {u1, v0}},
-        {{x0, y1}, {u0, v1}},
-        {{x1, y1}, {u1, v1}},
-    };
+    BlitVertex vertices[4];
+    const float positions[4][2] = {{x0, y0}, {x1, y0}, {x0, y1}, {x1, y1}};
+    for (size_t i = 0; i < 4; ++i)
+    {
+        vertices[i] = {{positions[i][0], positions[i][1]},
+                       {texScale[0], texScale[1]},
+                       {texOffset[0], texOffset[1]},
+                       {}};
+        for (size_t row = 0; row < 4; ++row)
+        {
+            for (size_t column = 0; column < 4; ++column)
+            {
+                vertices[i].nearest[row][column] = nearest[row][column];
+            }
+        }
+    }
 
     WGPUBufferDescriptor bufferDesc   = WGPU_BUFFER_DESCRIPTOR_INIT;
     bufferDesc.size                   = sizeof(vertices);

@@ -37,7 +37,10 @@ using BlitGeometry = webgpu::UtilsWgpu::BlitGeometry;
 
 // Computes one axis of a blit that writes the destination pixels [dstBegin, dstEnd) in GL window
 // coordinates, in texels of the subresources, with row 0 first. Texel j of a flipped framebuffer,
-// the default framebuffer, is GL's size - 1 - j, and its attachments have its size.
+// the default framebuffer, is GL's size - 1 - j, and its attachments have its size. The source
+// texel of each destination texel is computed exactly in integers from the rectangles of the blit
+// call if exact is set and the integers fit in the 32 bits that the shader computes them with,
+// and from a float mapping otherwise.
 BlitAxis GetBlitAxis(int srcStart,
                      int srcExtent,
                      int readFramebufferSize,
@@ -47,9 +50,12 @@ BlitAxis GetBlitAxis(int srcStart,
                      int drawFramebufferSize,
                      bool dstFlip,
                      int dstBegin,
-                     int dstEnd)
+                     int dstEnd,
+                     bool exact)
 {
     ASSERT(srcExtent != 0 && dstExtent != 0 && dstBegin < dstEnd);
+    // The shader computes the quotient of the exact mapping for m < 2^16.
+    constexpr int kMaxExactDstCount = 1 << 16;
 
     BlitAxis axis;
     axis.dstBegin = dstFlip ? drawFramebufferSize - dstEnd : dstBegin;
@@ -59,13 +65,43 @@ BlitAxis GetBlitAxis(int srcStart,
     const int g0    = dstFlip ? dstEnd - 1 : dstBegin;
     const int gStep = dstFlip ? -1 : 1;
 
-    // The source coordinate of the center of GL pixel g is
+    // The float mapping. The source coordinate of the center of GL pixel g is
     // srcStart + (g + 0.5 - dstStart) * srcExtent / dstExtent, and coordinate c of a flipped
     // framebuffer is readFramebufferSize - c in texels.
     const double scale         = static_cast<double>(srcExtent) / dstExtent;
     const double srcCoordinate = srcStart + (g0 + 0.5 - dstStart) * scale;
     axis.texOffset             = srcFlip ? readFramebufferSize - srcCoordinate : srcCoordinate;
     axis.texScale              = (srcFlip ? -scale : scale) * gStep;
+
+    // The exact mapping. g0 is in the destination rectangle, so GetBlitNearestMapping() doesn't
+    // overflow for rectangles that validation accepts. The source texel of g0 is in the read
+    // framebuffer, so q0 fits in 32 bits, and q0 + m * a doesn't overflow for the texels that the
+    // blit writes, which the shader computes in i32. d is twice the destination extent, so up to
+    // 2^32 - 2, and r0 and b are less than d. The shader computes r0 + m * b, which is less than
+    // 2^16 * d, in 64 bits, and the quotient exactly.
+    BlitNearestMapping mapping;
+    if (!exact || axis.dstEnd - axis.dstBegin > kMaxExactDstCount ||
+        !GetBlitNearestMapping(srcStart, srcExtent, dstStart, dstExtent, g0, gStep, &mapping))
+    {
+        return axis;
+    }
+    int32_t q0, a;
+    uint32_t r0, b, d;
+    if (!angle::CheckedNumeric<int64_t>(mapping.q0).AssignIfValid(&q0) ||
+        !angle::CheckedNumeric<int64_t>(mapping.a).AssignIfValid(&a) ||
+        !angle::CheckedNumeric<int64_t>(mapping.r0).AssignIfValid(&r0) ||
+        !angle::CheckedNumeric<int64_t>(mapping.b).AssignIfValid(&b) ||
+        !angle::CheckedNumeric<int64_t>(mapping.denominator).AssignIfValid(&d))
+    {
+        return axis;
+    }
+    axis.srcBase = srcFlip ? readFramebufferSize - 1 : 0;
+    axis.srcSign = srcFlip ? -1 : 1;
+    axis.q0      = q0;
+    axis.a       = a;
+    axis.r0      = r0;
+    axis.b       = b;
+    axis.d       = d;
     return axis;
 }
 
@@ -75,20 +111,16 @@ BlitAxis GetBlitAxis(int srcStart,
 bool IsBlitUnscaledAndUnflipped(const BlitGeometry &geometry, gl::Offset *srcOriginOut)
 {
     auto getSourceOrigin = [](const BlitAxis &axis, int *srcOriginOut) {
-        // The scale is exactly 1 only if the source and destination extents are the same, and then
-        // the source coordinates of the texel centers, which are computed in doubles from the
-        // integer rectangles, are exact, so that the source texel of destination texel
-        // dstBegin + m is texOffset - 0.5 + m.
-        if (axis.texScale != 1.0)
+        // The source texel of destination texel dstBegin + m is srcBase + srcSign * (q0 + m * a),
+        // since b is 0, which is srcOrigin + m if a is srcSign.
+        if (axis.d == 0 || axis.b != 0 || axis.a != axis.srcSign)
         {
             return false;
         }
         // The source texel of a texel that the blit writes is in the read framebuffer.
-        const double srcOrigin = axis.texOffset - 0.5;
-        ASSERT(srcOrigin >= 0 && srcOrigin <= std::numeric_limits<int>::max() &&
-               srcOrigin == std::floor(srcOrigin));
-        if (srcOrigin < 0 || srcOrigin > std::numeric_limits<int>::max() ||
-            srcOrigin != std::floor(srcOrigin))
+        const int64_t srcOrigin = int64_t(axis.srcBase) + int64_t(axis.srcSign) * axis.q0;
+        ASSERT(srcOrigin >= 0 && srcOrigin <= std::numeric_limits<int>::max());
+        if (srcOrigin < 0 || srcOrigin > std::numeric_limits<int>::max())
         {
             return false;
         }
@@ -527,19 +559,32 @@ angle::Result FramebufferWgpu::blit(const gl::Context *context,
         dstScissor = dstArea;
     }
 
-    BlitGeometry geometry;
-    geometry.x = GetBlitAxis(sourceArea.x, sourceArea.width, readFramebufferSize.width, false,
-                             destArea.x, destArea.width, drawFramebufferSize.width, false,
-                             dstScissor.x0(), dstScissor.x1());
-    geometry.y = GetBlitAxis(sourceArea.y, sourceArea.height, readFramebufferSize.height, srcFlipY,
-                             destArea.y, destArea.height, drawFramebufferSize.height, flipY(),
-                             dstScissor.y0(), dstScissor.y1());
+    // GL_NEAREST takes the source texel of each destination texel exactly. So does GL_LINEAR in an
+    // axis in which the blit doesn't scale, since section 4.3.3 says that no filtering is applied
+    // if the source and destination dimensions are identical.
+    auto getGeometry = [&](GLenum geometryFilter) {
+        auto isExact = [geometryFilter](int srcExtent, int dstExtent) {
+            return geometryFilter == GL_NEAREST ||
+                   std::abs(int64_t(srcExtent)) == std::abs(int64_t(dstExtent));
+        };
+        BlitGeometry geometry;
+        geometry.x = GetBlitAxis(sourceArea.x, sourceArea.width, readFramebufferSize.width, false,
+                                 destArea.x, destArea.width, drawFramebufferSize.width, false,
+                                 dstScissor.x0(), dstScissor.x1(),
+                                 isExact(sourceArea.width, destArea.width));
+        geometry.y = GetBlitAxis(sourceArea.y, sourceArea.height, readFramebufferSize.height,
+                                 srcFlipY, destArea.y, destArea.height, drawFramebufferSize.height,
+                                 flipY(), dstScissor.y0(), dstScissor.y1(),
+                                 isExact(sourceArea.height, destArea.height));
+        return geometry;
+    };
 
     if (blitColor)
     {
         RenderTargetWgpu *readRenderTarget = readFBOWgpu->getReadPixelsRenderTarget();
         ASSERT(readRenderTarget);
 
+        const BlitGeometry geometry              = getGeometry(filter);
         const gl::DrawBufferMask &drawBufferMask = mState.getEnabledDrawBuffers();
         for (size_t drawBufferIdx : drawBufferMask)
         {
@@ -562,8 +607,9 @@ angle::Result FramebufferWgpu::blit(const gl::Context *context,
 
         if (readRT && drawRT)
         {
-            ANGLE_TRY(blitDepthStencilAttachment(context, geometry, readRT, drawRT, blitDepth,
-                                                 blitStencil));
+            // Depth and stencil blits are GL_NEAREST.
+            ANGLE_TRY(blitDepthStencilAttachment(context, getGeometry(GL_NEAREST), readRT, drawRT,
+                                                 blitDepth, blitStencil));
         }
     }
 

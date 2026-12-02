@@ -3210,10 +3210,21 @@
 // webkit.org/b/317381
 0 METAL : HardenedContextTest.RenderingFeedbackLoopWithStencilOnlyANGLE/* = SKIP
 
+// The Metal backend's GL_NEAREST blits take the wrong texel at exact edges between source texels
+// from the default framebuffer, whose rows are stored flipped, and for scales that aren't
+// representable as floats, like 37/6. https://bugs.webkit.org/show_bug.cgi?id=329546
+329546 METAL : BlitFramebufferTest.NearestBlitsAtTexelEdges/* = SKIP
+
+// The Metal backend clips and maps blits with very large call rectangles in floats, so that they
+// write nothing or the wrong texels. https://bugs.webkit.org/show_bug.cgi?id=333761
+333761 METAL : BlitFramebufferTest.NearestBlitsWithLargeCallExtents/* = SKIP
+333761 METAL : BlitFramebufferTest.BlitsWithCoordinatesNearTheLimits/* = SKIP
+
 // The Metal backend clips blits in floats and rounds the clipped edges away from zero, so that it
 // writes the wrong pixels when a clip edge falls on a pixel center or the call rectangles are very
 // large. https://bugs.webkit.org/show_bug.cgi?id=329559
 329559 METAL : BlitFramebufferTest.BlitsWithCoordinatesNearTheLimitsWriteTheRightPixels/* = SKIP
+329559 METAL : BlitFramebufferTest.BlitsWithHalfPixelClipEdges/* = SKIP
 
 // webkit.org/b/319849
 0 METAL : ClipDistanceAPPLETest.OneClipDistance/* = SKIP

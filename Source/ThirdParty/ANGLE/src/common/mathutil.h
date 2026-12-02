@@ -1551,6 +1551,15 @@ inline constexpr int64_t CeilDivide(int64_t numerator, int64_t denominator)
     return numerator / denominator + (numerator % denominator > 0 ? 1 : 0);
 }
 
+// numerator - FloorDivide(numerator, denominator) * denominator, which is in [0, denominator), for
+// a positive denominator. It doesn't overflow.
+inline constexpr int64_t FloorModulo(int64_t numerator, int64_t denominator)
+{
+    ASSERT(denominator > 0);
+    const int64_t remainder = numerator % denominator;
+    return remainder < 0 ? remainder + denominator : remainder;
+}
+
 // In one axis, glBlitFramebuffer() samples the source of destination pixel g, whose center is
 // g + 0.5 in window coordinates, at srcStart + (g + 0.5 - dstStart) * srcExtent / dstExtent, where
 // the starts and the nonzero signed extents are those of the rectangles of the call (OpenGL ES 3.0
@@ -1570,6 +1579,27 @@ bool GetBlitWrittenRange(int srcStart,
                          int dstSize,
                          int *beginOut,
                          int *endOut);
+
+// The GL_NEAREST source pixel, which contains the sample point, of destination pixel g0 + m * gStep
+// is q0 + m * a + floor((r0 + m * b) / denominator), with 0 <= r0, b < denominator.
+struct BlitNearestMapping
+{
+    int64_t q0          = 0;
+    int64_t a           = 0;
+    int64_t r0          = 0;
+    int64_t b           = 0;
+    int64_t denominator = 1;
+};
+
+// Computes the mapping, for a gStep of 1 or -1. It doesn't overflow if g0 is in the destination
+// rectangle.
+bool GetBlitNearestMapping(int srcStart,
+                           int srcExtent,
+                           int dstStart,
+                           int dstExtent,
+                           int64_t g0,
+                           int gStep,
+                           BlitNearestMapping *mappingOut);
 
 #if defined(__has_builtin)
 #    define ANGLE_HAS_BUILTIN(x) __has_builtin(x)

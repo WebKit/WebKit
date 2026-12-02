@@ -38,6 +38,22 @@ struct CopyVertex
     float texCoord[2];
 };
 
+// The vertices of a blit carry the mapping from destination pixels to source texels, which the
+// fragment shader applies to its position, so that the source coordinate of each pixel center is
+// not interpolated. The source coordinate of the center of destination texel dstOrigin + m is
+// texOffset + m * texScale. The source texel is computed with the exact integer mapping in
+// |nearest| where it has one, see UtilsWgpu::BlitAxis.
+struct BlitVertex
+{
+    float position[2];
+    float texScale[2];
+    float texOffset[2];
+    // (q0.x, q0.y, a.x, a.y), (r0.x, r0.y, b.x, b.y), (d.x, d.y, srcBase.x, srcBase.y),
+    // (srcSign.x, srcSign.y, dstOrigin.x, dstOrigin.y), where dstOrigin is dstBegin. r0, b and d
+    // are unsigned.
+    int32_t nearest[4][4];
+};
+
 struct CopyKey
 {
     GLenum srcComponentType;
@@ -131,8 +147,18 @@ class UtilsWgpu : angle::NonCopyable
         // point is inside the read framebuffer, inside the scissor. It isn't empty.
         int dstBegin = 0;
         int dstEnd   = 0;
-        // The source coordinate of the center of destination texel dstBegin + m, in texels, is
-        // texOffset + m * texScale. GL_NEAREST takes the texel that contains it.
+        // The source texel of destination texel dstBegin + m. If d isn't 0, it is computed exactly
+        // in integers as srcBase + srcSign * (q0 + m * a + floor((r0 + m * b) / d)), with
+        // 0 <= r0, b < d and m < 2^16. If d is 0, it is the texel that contains the source
+        // coordinate of the center of the destination texel, texOffset + m * texScale, in texels,
+        // which GL_LINEAR also samples.
+        int32_t srcBase  = 0;
+        int32_t srcSign  = 1;
+        int32_t q0       = 0;
+        int32_t a        = 0;
+        uint32_t r0      = 0;
+        uint32_t b       = 0;
+        uint32_t d       = 0;
         double texOffset = 0;
         double texScale  = 0;
     };
@@ -210,10 +236,12 @@ class UtilsWgpu : angle::NonCopyable
                                    const ClearPipelineKey &key,
                                    const CachedPipeline **cachedPipelineOut);
 
+    // The vertices are CopyVertex, or BlitVertex with blitVertexLayout.
     angle::Result createPipeline(ContextWgpu *context,
                                  angle::FormatID dstFormatID,
                                  const webgpu::ShaderModuleHandle &shader,
                                  webgpu::BindGroupLayoutHandle bindGroupLayout,
+                                 bool blitVertexLayout,
                                  CachedPipeline *cachedPipelineOut);
 
     // This method is intended for copying and blitting operations that use a simple quad
