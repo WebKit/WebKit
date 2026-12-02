@@ -1,0 +1,53 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAriaLiveRegionManagementEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../resources/accessibility-helper.js"></script>
+</head>
+<body>
+
+<div id="removed" aria-live="polite" aria-label="Before">Removed region</div>
+<div id="kept" aria-live="polite" aria-label="Before">Kept region</div>
+
+<script>
+var output = "This tests that a live region removed after a change to it was queued, but before the change is processed, is not processed and re-registered.\n\n";
+
+var buildCount = -1;
+
+async function runTest() {
+    // Ensure the accessibility objects exist and the live regions are registered before we start.
+    accessibilityController.accessibleElementById("removed");
+    accessibilityController.accessibleElementById("kept");
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    // Start counting snapshot recomputations from a clean slate (ignore registration-time builds).
+    internals.resetLiveRegionSnapshotBuildCount();
+
+    // Both changes are queued as live region changes immediately, but they are only processed later.
+    // Remove the first region in the same run loop iteration, so its accessibility object is detached
+    // by the time its queued change would be processed.
+    document.getElementById("removed").setAttribute("aria-label", "After");
+    document.getElementById("removed").remove();
+    document.getElementById("kept").setAttribute("aria-label", "After");
+
+    // The region that was kept is the only one that should have its snapshot recomputed.
+    await waitFor(() => internals.liveRegionSnapshotBuildCount() > 0);
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    buildCount = internals.liveRegionSnapshotBuildCount();
+
+    debug(output);
+    debug(`Snapshot recomputations: ${buildCount}`);
+    debug("");
+    shouldBe("buildCount", "1");
+
+    finishJSTest();
+}
+
+if (window.accessibilityController && window.internals) {
+    window.jsTestIsAsync = true;
+    runTest();
+}
+</script>
+</body>
+</html>

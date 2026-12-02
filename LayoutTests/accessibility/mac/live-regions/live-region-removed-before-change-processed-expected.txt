@@ -1,0 +1,10 @@
+This tests that a live region removed after a change to it was queued, but before the change is processed, is not processed and re-registered.
+
+
+Snapshot recomputations: 1
+
+PASS buildCount is 1
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Kept region

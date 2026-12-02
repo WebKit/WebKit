@@ -4350,16 +4350,24 @@ void AXObjectCache::processChangedLiveRegions()
 
     auto changedLiveRegions = std::exchange(m_changedLiveRegions, { });
 
+    // An object can be removed from the cache (and thus detached and unregistered) after it was queued here,
+    // but before we process it. Skip those so a dead AXID isn't re-registered with the live region manager.
 #if PLATFORM(COCOA)
     if (m_liveRegionManager) {
-        for (auto& object : changedLiveRegions)
+        for (auto& object : changedLiveRegions) {
+            if (object->isDetached())
+                continue;
             m_liveRegionManager->handleLiveRegionChange(object.get());
+        }
         return;
     }
 #endif
 
-    for (auto& object : changedLiveRegions)
+    for (auto& object : changedLiveRegions) {
+        if (object->isDetached())
+            continue;
         postNotification(object.ptr(), protect(object->document()).get(), AXNotification::LiveRegionChanged);
+    }
 }
 
 void AXObjectCache::onScrollbarUpdate(ScrollView& view)
