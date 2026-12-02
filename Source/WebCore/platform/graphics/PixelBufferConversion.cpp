@@ -39,6 +39,7 @@
 #include <wtf/text/TextStream.h>
 
 #if USE(ACCELERATE) && USE(CG)
+#include "ColorSpaceCG.h"
 #include <Accelerate/Accelerate.h>
 #if CPU(ARM64)
 #include <arm_neon.h>
@@ -176,9 +177,19 @@ static bool convertImagePixelsAcceleratedAnyToAny(const ConstPixelBufferConversi
     auto destinationCGImageFormat = makeVImageCGImageFormat(destination.format);
 
     vImage_Error converterCreateError = kvImageNoError;
-    RetainPtr converter = adoptCF(vImageConverter_CreateWithCGImageFormat(&sourceCGImageFormat, &destinationCGImageFormat, nullptr, kvImageNoFlags, &converterCreateError));
+    RetainPtr<vImageConverterRef> converter;
+    // Let CoreGraphics build the color transform when there is one: it handles color spaces vImage's own transform
+    // does not (such as the ITU-R 2100 HLG and PQ ones), and it is much cheaper to create. CoreGraphics returns null
+    // when no color transform is needed, in which case vImage only converts the pixel format.
+    RetainPtr<CGColorConversionInfoRef> colorConversionInfo;
+    if (source.format.colorSpace != destination.format.colorSpace)
+        colorConversionInfo = adoptCF(CGColorConversionInfoCreate(protect(sourceCGImageFormat.colorSpace).get(), protect(destinationCGImageFormat.colorSpace).get()));
+    if (colorConversionInfo)
+        converter = adoptCF(vImageConverter_CreateWithCGColorConversionInfo(colorConversionInfo.get(), &sourceCGImageFormat, &destinationCGImageFormat, nullptr, kvImageNoFlags, &converterCreateError));
+    else
+        converter = adoptCF(vImageConverter_CreateWithCGImageFormat(&sourceCGImageFormat, &destinationCGImageFormat, nullptr, kvImageNoFlags, &converterCreateError));
     if (converterCreateError != kvImageNoError) {
-        RELEASE_LOG_ERROR(Images, "%s: vImageConverter_CreateWithCGImageFormat() failed with error: %zd", __FUNCTION__, converterCreateError);
+        RELEASE_LOG_ERROR(Images, "%s: creating the vImage converter failed with error: %zd", __FUNCTION__, converterCreateError);
         return false;
     }
 
