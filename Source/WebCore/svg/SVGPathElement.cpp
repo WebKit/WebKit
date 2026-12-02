@@ -152,7 +152,7 @@ void SVGPathElement::svgAttributeChanged(const QualifiedName& attrName)
             path->setNeedsShapeUpdate();
 
         if (document().settings().cssDPropertyEnabled())
-            invalidatePresentationalHintStyle();
+            invalidatePresentationalHintStyle(attrName);
         else
             updateSVGRendererForElementChange();
         invalidateResourceImageBuffersIfNeeded();
