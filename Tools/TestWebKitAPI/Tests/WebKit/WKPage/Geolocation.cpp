@@ -220,6 +220,7 @@ TEST(WebKit, GeolocationBasicWithHighAccuracy)
 struct GeolocationTransitionToHighAccuracyStateTracker : GeolocationStateTracker {
     bool finishedFirstStep { false };
     bool enabledHighAccuracy { false };
+    bool disabledHighAccuracy { false };
     bool finished { false };
 
     virtual void eventsChanged()
@@ -238,6 +239,7 @@ struct GeolocationTransitionToHighAccuracyStateTracker : GeolocationStateTracker
             break;
         case 4:
             EXPECT_EQ(GeolocationEvent::DisableHighAccuracy, events[3]);
+            disabledHighAccuracy = true;
             break;
         case 5:
             EXPECT_EQ(GeolocationEvent::StopUpdating, events[4]);
@@ -247,6 +249,7 @@ struct GeolocationTransitionToHighAccuracyStateTracker : GeolocationStateTracker
             EXPECT_TRUE(false);
             finishedFirstStep = true;
             enabledHighAccuracy = true;
+            disabledHighAccuracy = true;
             finished = true;
         }
     }
@@ -273,7 +276,7 @@ TEST(WebKit, GeolocationTransitionToHighAccuracy)
     
     WKRetainPtr<WKURLRef> resetUrl = adoptWK(WKURLCreateWithUTF8CString("about:blank"));
     WKPageLoadURL(highAccuracyWebView.page(), resetUrl.get());
-    Util::run(&stateTracker.enabledHighAccuracy);
+    Util::run(&stateTracker.disabledHighAccuracy);
     WKPageLoadURL(lowAccuracyWebView.page(), resetUrl.get());
     Util::run(&stateTracker.finished);
 
