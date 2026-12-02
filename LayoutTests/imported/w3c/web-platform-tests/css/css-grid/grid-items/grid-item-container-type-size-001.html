@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<title>CSS Grid Layout Test: Container query inside a grid item with container-type: size</title>
+<link rel="author" title="Yulun Wu" href="mailto:yulun_wu@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#container-type">
+<link rel="match" href="grid-item-container-type-size-001-ref.html">
+<meta name="assert" content="Checks that a grid item with container-type: size answers its descendants' container queries with the size of its grid area.">
+<style>
+.grid {
+  display: grid;
+  grid-template-columns: 100px;
+  grid-template-rows: 100px;
+}
+.item {
+  container-type: size;
+}
+.content {
+  height: 100px;
+  background-color: red;
+}
+@container (width: 100px) and (height: 100px) {
+  .content {
+    background-color: green;
+  }
+}
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div class="grid">
+  <div class="item"><div class="content"></div></div>
+</div>
