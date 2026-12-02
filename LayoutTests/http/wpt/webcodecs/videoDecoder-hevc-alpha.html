@@ -1,0 +1,209 @@
+<!DOCTYPE html><!-- webkit-test-runner [ WebCodecsHighBitDepthEnabled=true ] -->
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+// One key frame per profile, encoded by VideoToolbox with kCMVideoCodecType_HEVCWithAlpha from a flat BT.709 video-range
+// frame: Y'Cb'Cr' 403/507/516 on the 10-bit scale (101/127/129 on the 8-bit scale), alpha 0 on the left half and opaque
+// on the right half. At Main 10 and Main 4:2:2 10, VideoToolbox stores the alpha layer's SPS and PPS in an lhvC atom;
+// `hvcC` is the record as VideoToolbox reports it and `hvcCWithAlphaLayer` has the lhvC arrays merged in. Main10PQ is
+// tagged BT.2020 / PQ instead, and its RGB conversion isn't checked.
+const streams = [
+    {
+        name: "Main",
+        codec: "hvc1.1.6.L30.B0",
+        format: "I420A",
+        hvcCWithAlphaLayer: "AQFgAAAAsAAAAAAAHvAA/P34+AAACwSgAAEAKUABDBH//wFgAAADALAAAAMAAAMAHhXBvx4IAAgwKFOAUAAwUAwj8V6QoQACAB5CAQEBYAAAAwCwAAADAAADAB6gFCBhwj4gV7kWVEAAI0IJAQFgAAADALAAAAMAAAMAHkgFCBhwj4gV7kWVTcCAgJAgogACAAdEAcAsvRTZAAhECUgCixopsqcAAQAJTgGlBAAAf5CA",
+        frame: "AAAAO04BBTJHVkrcXExDP5TvxRE80UOoAQAAAwABAwAAAwABAgAAyoALAAADAAADAAAYnAwDkUsBDf////+AAAAAMigBrzMtF+prE3/9oqRD8xJLeiNcUbwAjC9voJANder2sIzyf9nIEAA9zQSpnnUl4Xs4AAAAO04JBTJHVkrcXExDP5TvxRE80UOoAQAAAwADAwAAAwABAgAAyoALAAADAAADAAAYpgwDkUsBDf////+AAAAALSgJk+y0TPn9//4dUXbcuL/JSQbS+v/DAK1GYQ2tjl8tPUVzB4ABdI8QDozRCw==",
+    },
+    {
+        name: "Main10",
+        codec: "hvc1.2.4.L30.B0",
+        format: "I420AP10",
+        formatWithoutAlpha: "I420P10",
+        hvcC: "AQIgAAAAsAAAAAAAHvAA/P36+gAACwSgAAEAKUABDBH//wIgAAADALAAAAMAAAMAHhXBvx4IAAgwKFOAUAAwQAwj8V6QoQABAB5CAQECIAAAAwCwAAADAAADAB6gFCBhwjtiBXuRZUSiAAEAB0QBwCy9FNknAAEACU4BpQQAAH+QgA==",
+        hvcCWithAlphaLayer: "AQIgAAAAsAAAAAAAHvAA/P36+gAACwSgAAEAKUABDBH//wIgAAADALAAAAMAAAMAHhXBvx4IAAgwKFOAUAAwQAwj8V6QoQACAB5CAQECIAAAAwCwAAADAAADAB6gFCBhwjtiBXuRZUQAIkIJAQQIAAADAL/IAAADAAAeUBQgYcEPiBXuRZVNwICAgCCiAAIAB0QBwCy9FNkACEQJSAKLGimypwABAAlOAaUEAAB/kIA=",
+        frame: "AAAAO04BBTJHVkrcXExDP5TvxRE80UOoAQAAAwABAwAAAwABAgAAyoALAAADAAADAAAYsAwDkUsBDf////+AAAAAKygBrxDLJEDqldx//gAF0dOFFIG2rMw1kQ4okTArU9f9mWKAAkMPn4/e9IAAAAA7TgkFMkdWStxcTEM/lO/FETzRQ6gBAAADAAMDAAADAAECAADKgAsAAAMAAAMAABi6DAORSwEN/////4AAAAAlKAmT2WJo8Q//w6oiDYv8lME9Y/8MDQlJen6s6kF1yAmrK15APw==",
+    },
+    {
+        name: "Main42210",
+        codec: "hvc1.4.10.L30.BD.08",
+        format: "I422AP10",
+        formatWithoutAlpha: "I422P10",
+        hvcC: "AQQIAAAAvQgAAAAAHvAA/P76+gAACwSgAAEAKEABDBH//wQIAAADAL0IAAADAAAeFcG/HggACDAoU4BQADBADCPxXpChAAEAHUIBAQQIAAADAL0IAAADAAAesBQgYcI7YgV7kWVEogABAAdEAcAsvRTZJwABAAlOAaUEAAB/kIA=",
+        hvcCWithAlphaLayer: "AQQIAAAAvQgAAAAAHvAA/P76+gAACwSgAAEAKEABDBH//wQIAAADAL0IAAADAAAeFcG/HggACDAoU4BQADBADCPxXpChAAIAHUIBAQQIAAADAL0IAAADAAAesBQgYcI7YgV7kWVEACJCCQEECAAAAwC/yAAAAwAAHlAUIGHBD4gV7kWVTcCAgIAgogACAAdEAcAsvRTZAAhECUgCixopsqcAAQAJTgGlBAAAf5CA",
+        frame: "AAAAO04BBTJHVkrcXExDP5TvxRE80UOoAQAAAwABAwAAAwABAgAAyoALAAADAAADAAAYxAwDkUsBDf////+AAAAALCgBrxDLREDqXNM//y6Hzb3L0SvaMKszDe0+HaCQx4KqYcBCS8ACNyBQp69iAAAAO04JBTJHVkrcXExDP5TvxRE80UOoAQAAAwADAwAAAwABAgAAyoALAAADAAADAAAYzgwDkUsBDf////+AAAAAJSgJk9liaPEP/8OqIg2L/JTBPWP/DA0JSXp+rOpBdcgJqyteQD8=",
+    },
+    {
+        name: "Main10PQ",
+        codec: "hvc1.2.4.L30.B0",
+        format: "I420AP10",
+        formatWithoutAlpha: "I420P10",
+        colorSpace: { primaries: "bt2020", transfer: "pq", matrix: "bt2020-ncl", fullRange: false },
+        hvcC: "AQIgAAAAsAAAAAAAHvAA/P36+gAACwSgAAEAKUABDBH//wIgAAADALAAAAMAAAMAHhXBvx4IAAgwKFOAUAAwQAwj8V6QoQABACNCAQECIAAAAwCwAAADAAADAB6gFCBhwjtiBXuRZVNQkQCQCKIAAQAIRAHALLjUU2QnAAEACU4BpQQAAH+QgA==",
+        hvcCWithAlphaLayer: "AQIgAAAAsAAAAAAAHvAA/P36+gAACwSgAAEAKUABDBH//wIgAAADALAAAAMAAAMAHhXBvx4IAAgwKFOAUAAwQAwj8V6QoQACACNCAQECIAAAAwCwAAADAAADAB6gFCBhwjtiBXuRZVNQkQCQCAAiQgkBBAgAAAMAv8gAAAMAAB5QFCBhwQ+IFe5FlU3CRAJAIKIAAgAIRAHALLjUU2QACEQJSAKLGimypwABAAlOAaUEAAB/kIA=",
+        frame: "AAAAO04BBTJHVkrcXExDP5TvxRE80UOoAQAAAwABAwAAAwABAgAAyoALAAADAAADAABhvAwDkUsBDf////+AAAAALCgBrxDLNEDqldx//gAF/PZCIE4baszEwW3cUJEwK1PX/ZligAJDD5+P3vSAAAAAO04JBTJHVkrcXExDP5TvxRE80UOoAQAAAwADAwAAAwABAgAAyoALAAADAAADAABhxgwDkUsBDf////+AAAAAJSgJk9liaPEP/8OqIg2L/JTBPWP/DA0JSXp+rOpBdcgJqyteQD8=",
+    },
+];
+const width = 128;
+const height = 96;
+const transparentPoint = [16, 48];
+const opaquePoint = [112, 48];
+
+function base64ToBytes(string)
+{
+    return Uint8Array.from(atob(string), character => character.charCodeAt(0));
+}
+
+function hvcCNalUnits(hvcC)
+{
+    const nalUnits = [];
+    let offset = 23;
+    for (let array = 0; array < hvcC[22]; ++array) {
+        const count = (hvcC[offset + 1] << 8) | hvcC[offset + 2];
+        offset += 3;
+        for (let i = 0; i < count; ++i) {
+            const length = (hvcC[offset] << 8) | hvcC[offset + 1];
+            offset += 2;
+            nalUnits.push(hvcC.subarray(offset, offset + length));
+            offset += length;
+        }
+    }
+    return nalUnits;
+}
+
+const isParameterSet = nalUnit => [32, 33, 34].includes((nalUnit[0] >> 1) & 0x3f);
+
+function lengthPrefixedNalUnits(data)
+{
+    const nalUnits = [];
+    for (let offset = 0; offset + 4 <= data.length;) {
+        const length = ((data[offset] << 24) | (data[offset + 1] << 16) | (data[offset + 2] << 8) | data[offset + 3]) >>> 0;
+        nalUnits.push(data.subarray(offset + 4, offset + 4 + length));
+        offset += 4 + length;
+    }
+    return nalUnits;
+}
+
+function annexB(nalUnits)
+{
+    const out = new Uint8Array(nalUnits.reduce((size, nalUnit) => size + 4 + nalUnit.length, 0));
+    let offset = 0;
+    for (const nalUnit of nalUnits) {
+        out.set([0, 0, 0, 1], offset);
+        out.set(nalUnit, offset + 4);
+        offset += 4 + nalUnit.length;
+    }
+    return out;
+}
+
+async function decode(t, config, data)
+{
+    const support = await VideoDecoder.isConfigSupported(config);
+    assert_implements_optional(support.supported, `${config.codec} decoding is not supported`);
+
+    const frames = [];
+    const decoder = new VideoDecoder({ output: frame => frames.push(frame), error: t.unreached_func("decoder error") });
+    decoder.configure(config);
+    decoder.decode(new EncodedVideoChunk({ type: "key", timestamp: 0, data }));
+    await decoder.flush();
+    decoder.close();
+    assert_equals(frames.length, 1, "decoded frame count");
+    t.add_cleanup(() => frames[0].close());
+    return frames[0];
+}
+
+async function checkSamples(frame, hasAlpha)
+{
+    const tenBit = frame.format.includes("P10");
+    const horizontalSubsampling = 2;
+    const verticalSubsampling = frame.format.startsWith("I420") ? 2 : 1;
+    const buffer = new Uint8Array(frame.allocationSize());
+    const layout = await frame.copyTo(buffer);
+    const view = new DataView(buffer.buffer);
+    const sample = (plane, [x, y]) => {
+        const { offset, stride } = layout[plane];
+        return tenBit ? view.getUint16(offset + y * stride + x * 2, true) : view.getUint8(offset + y * stride + x);
+    };
+    const chroma = ([x, y]) => [Math.floor(x / horizontalSubsampling), Math.floor(y / verticalSubsampling)];
+
+    const expected = tenBit ? [403, 507, 516] : [101, 127, 129];
+    assert_approx_equals(sample(0, opaquePoint), expected[0], 1, "Y");
+    assert_approx_equals(sample(1, chroma(opaquePoint)), expected[1], 1, "U");
+    assert_approx_equals(sample(2, chroma(opaquePoint)), expected[2], 1, "V");
+    if (!hasAlpha)
+        return;
+    const opaque = tenBit ? 1023 : 255;
+    assert_approx_equals(sample(3, transparentPoint), 0, opaque / 128, "transparent alpha");
+    assert_approx_equals(sample(3, opaquePoint), opaque, opaque / 128, "opaque alpha");
+}
+
+async function checkRGBA(frame, hasAlpha)
+{
+    const buffer = new Uint8Array(frame.allocationSize({ format: "RGBA" }));
+    const [layout] = await frame.copyTo(buffer, { format: "RGBA" });
+    const pixel = ([x, y]) => buffer.subarray(layout.offset + y * layout.stride + x * 4, layout.offset + y * layout.stride + x * 4 + 4);
+    const opaque = pixel(opaquePoint);
+    assert_approx_equals(opaque[0], 100, 3, "RGBA R");
+    assert_approx_equals(opaque[1], 99, 3, "RGBA G");
+    assert_approx_equals(opaque[2], 96, 3, "RGBA B");
+    assert_greater_than_equal(opaque[3], 253, "RGBA opaque alpha");
+    assert_equals(pixel(transparentPoint)[3], hasAlpha ? 0 : 255, "RGBA alpha on the transparent half");
+}
+
+function checkDrawImage(frame, hasAlpha)
+{
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext("2d");
+    context.drawImage(frame, 0, 0);
+    assert_greater_than_equal(context.getImageData(...opaquePoint, 1, 1).data[3], 253, "drawImage opaque alpha");
+    assert_equals(context.getImageData(...transparentPoint, 1, 1).data[3], hasAlpha ? 0 : 255, "drawImage alpha on the transparent half");
+}
+
+async function checkFrame(frame, format, hasAlpha, colorSpace)
+{
+    assert_equals(frame.format, format, "format");
+    assert_equals(frame.codedWidth, width, "codedWidth");
+    assert_equals(frame.codedHeight, height, "codedHeight");
+    await checkSamples(frame, hasAlpha);
+    if (colorSpace) {
+        for (const [key, value] of Object.entries(colorSpace))
+            assert_equals(frame.colorSpace[key], value, `colorSpace.${key}`);
+        return;
+    }
+    await checkRGBA(frame, hasAlpha);
+    checkDrawImage(frame, hasAlpha);
+}
+
+for (const stream of streams) {
+    const frame = base64ToBytes(stream.frame);
+    const hvcCWithAlphaLayer = base64ToBytes(stream.hvcCWithAlphaLayer);
+    const frameNalUnits = lengthPrefixedNalUnits(frame);
+
+    promise_test(async t => {
+        const decoded = await decode(t, { codec: stream.codec, codedWidth: width, codedHeight: height, description: hvcCWithAlphaLayer }, frame);
+        await checkFrame(decoded, stream.format, true, stream.colorSpace);
+    }, `${stream.name}: decodes alpha with an hvcC description`);
+
+    promise_test(async t => {
+        const parameterSets = hvcCNalUnits(hvcCWithAlphaLayer).filter(isParameterSet);
+        const decoded = await decode(t, { codec: stream.codec, codedWidth: width, codedHeight: height }, annexB([...parameterSets, ...frameNalUnits]));
+        await checkFrame(decoded, stream.format, true, stream.colorSpace);
+    }, `${stream.name}: decodes alpha in Annex B`);
+
+    if (!stream.hvcC)
+        continue;
+
+    const hvcC = base64ToBytes(stream.hvcC);
+
+    promise_test(async t => {
+        const decoded = await decode(t, { codec: stream.codec, codedWidth: width, codedHeight: height, description: hvcC }, frame);
+        await checkFrame(decoded, stream.formatWithoutAlpha, false, stream.colorSpace);
+    }, `${stream.name}: decodes the colour with an hvcC lacking the alpha layer's parameter sets`);
+
+    promise_test(async t => {
+        const parameterSets = hvcCNalUnits(hvcC).filter(isParameterSet);
+        const decoded = await decode(t, { codec: stream.codec, codedWidth: width, codedHeight: height }, annexB([...parameterSets, ...frameNalUnits]));
+        await checkFrame(decoded, stream.formatWithoutAlpha, false, stream.colorSpace);
+    }, `${stream.name}: decodes the colour in Annex B without the alpha layer's parameter sets`);
+}
+</script>

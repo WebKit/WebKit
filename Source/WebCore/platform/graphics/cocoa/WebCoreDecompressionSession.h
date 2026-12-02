@@ -85,7 +85,6 @@ public:
 private:
     enum class IsAlphaDecoder : bool { No, Yes };
     WEBCORE_EXPORT WebCoreDecompressionSession(NSDictionary *, GuaranteedSerialFunctionDispatcher*, IsAlphaDecoder = IsAlphaDecoder::No);
-    static NSDictionary *defaultPixelBufferAttributes();
 
     std::expected<RefPtr<VideoDecoderVTBSession>, OSStatus> ensureDecoderForSample(CMSampleBufferRef, DecodingFlags);
 

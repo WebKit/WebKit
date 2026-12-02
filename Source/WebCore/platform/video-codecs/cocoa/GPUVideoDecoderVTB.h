@@ -62,6 +62,7 @@ private:
     RefPtr<VideoDecoderVTBSession> m_decoder WTF_GUARDED_BY_CAPABILITY(queue());
     const RefPtr<GPUVideoDecoderVTBQueue> m_queue WTF_GUARDED_BY_CAPABILITY(queue());
     uint8_t m_reorderQueueMaxSize WTF_GUARDED_BY_CAPABILITY(queue()) { 0 };
+    bool m_restoresPQTransferFunction WTF_GUARDED_BY_CAPABILITY(queue()) { false };
 };
 
 }

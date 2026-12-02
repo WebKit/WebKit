@@ -5301,6 +5301,7 @@ webkit.org/b/297001 http/tests/local/blob/navigate-blob.html [ Crash Failure Pas
 webkit.org/b/332135 [ Debug ] inspector/layers/layerTreeDidChange.html [ Failure Pass ]
 
 webkit.org/b/332823 ipc/serialized-type-info.html [ Failure ]
+webkit.org/b/333698 http/wpt/webcodecs/videoDecoder-hevc-alpha.html [ Failure ]
 webkit.org/b/332824 http/wpt/webcodecs/videoEncoder-high-bit-depth.html [ Failure ]
 webkit.org/b/332825 imported/w3c/web-platform-tests/scroll-animations/crashtests/viewport-100vh.html [ Crash Pass ]
 

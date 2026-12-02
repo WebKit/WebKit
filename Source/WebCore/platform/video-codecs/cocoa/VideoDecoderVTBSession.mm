@@ -37,6 +37,15 @@
 
 namespace WebCore {
 
+NSDictionary *VideoDecoderVTBSession::defaultIOSurfacePixelBufferAttributes()
+{
+    return @{
+        (__bridge NSString *)kCVPixelBufferIOSurfaceCoreAnimationCompatibilityKey: (id)kCFBooleanTrue,
+        (__bridge NSString *)kCVPixelBufferPreferRealTimeCacheModeIfEveryoneDoesKey: (id)kCFBooleanTrue,
+        (__bridge NSString *)kCVPixelBufferIOSurfacePropertiesKey: @{ /* empty dictionary */ }
+    };
+}
+
 RefPtr<VideoDecoderVTBSession> VideoDecoderVTBSession::create(CMVideoFormatDescriptionRef videoFormatDescription, CFDictionaryRef pixelBufferAttributes, HardwareDecoder hardwareDecoder)
 {
     auto specificationKey = hardwareDecoder == HardwareDecoder::Required ? kVTVideoDecoderSpecification_RequireHardwareAcceleratedVideoDecoder : kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder;

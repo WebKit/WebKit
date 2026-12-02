@@ -249,17 +249,8 @@ static NSDictionary *colorDecoderPixelBufferAttributesWithAlpha(CMFormatDescript
     }));
 }
 
-NSDictionary *WebCoreDecompressionSession::defaultPixelBufferAttributes()
-{
-    return @{
-        (__bridge NSString *)kCVPixelBufferIOSurfaceCoreAnimationCompatibilityKey: (id)kCFBooleanTrue,
-        (__bridge NSString *)kCVPixelBufferPreferRealTimeCacheModeIfEveryoneDoesKey: (id)kCFBooleanTrue,
-        (__bridge NSString *)kCVPixelBufferIOSurfacePropertiesKey: @{ /* empty dictionary */ }
-    };
-}
-
 WebCoreDecompressionSession::WebCoreDecompressionSession(NSDictionary *pixelBufferAttributes, GuaranteedSerialFunctionDispatcher* dispatcher, IsAlphaDecoder isAlphaDecoder)
-    : m_pixelBufferAttributes(pixelBufferAttributes ? pixelBufferAttributes : defaultPixelBufferAttributes())
+    : m_pixelBufferAttributes(pixelBufferAttributes ? pixelBufferAttributes : VideoDecoderVTBSession::defaultIOSurfacePixelBufferAttributes())
     , m_isAlphaDecoder(isAlphaDecoder)
     , m_dispatcher(dispatcher ? *dispatcher : queueSingleton())
     , m_stereoSupported(VTIsStereoMVHEVCDecodeSupported())

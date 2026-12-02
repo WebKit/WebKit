@@ -7311,6 +7311,7 @@ header: <WebCore/TrackInfo.h>
     std::optional<uint8_t> reorderQueueMaxSize;
     std::optional<WebCore::VideoPixelFormat> pixelFormat;
     bool hasSeparateAlphaStream;
+    std::optional<WebCore::AlphaPremultiplication> alphaChannelMode;
 
 #if PLATFORM(VISION)
     std::optional<WebCore::ImmersiveVideoMetadata> immersiveVideoMetadata;

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/AlphaPremultiplication.h>
 #include <WebCore/AudioSampleFormat.h>
 #include <WebCore/FloatSize.h>
 #include <WebCore/FourCC.h>
@@ -172,6 +173,8 @@ struct VideoSpecificInfoData {
     std::optional<uint8_t> reorderQueueMaxSize { };
     std::optional<VideoPixelFormat> pixelFormat { };
     bool hasSeparateAlphaStream { false };
+    // Set when the compressed stream carries alpha in-band.
+    std::optional<AlphaPremultiplication> alphaChannelMode { };
 
 #if PLATFORM(VISION)
     std::optional<ImmersiveVideoMetadata> immersiveVideoMetadata { };
@@ -194,7 +197,8 @@ struct VideoSpecificInfoData {
             })
             && reorderQueueMaxSize == other.reorderQueueMaxSize
             && pixelFormat == other.pixelFormat
-            && hasSeparateAlphaStream == other.hasSeparateAlphaStream;
+            && hasSeparateAlphaStream == other.hasSeparateAlphaStream
+            && alphaChannelMode == other.alphaChannelMode;
     }
 };
 
@@ -216,6 +220,7 @@ public:
     std::optional<VideoPixelFormat> pixelFormat() const { return m_data.pixelFormat; }
     bool isDecoded() const { return !!m_data.pixelFormat; }
     bool hasSeparateAlphaStream() const { return m_data.hasSeparateAlphaStream; }
+    std::optional<AlphaPremultiplication> alphaChannelMode() const { return m_data.alphaChannelMode; }
 
     const Vector<AtomData>& extensionAtoms() const LIFETIME_BOUND { return m_data.extensionAtoms; }
 

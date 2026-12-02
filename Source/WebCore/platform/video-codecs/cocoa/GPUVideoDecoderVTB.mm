@@ -28,6 +28,7 @@
 
 #if USE(LIBWEBRTC)
 
+#import "Logging.h"
 #import "MediaReorderQueue.h"
 #import <WebCore/CMUtilities.h>
 #import <WebCore/PlanarImageConverterCV.h>
@@ -35,6 +36,7 @@
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/cf/TypeCastsCF.h>
 #import <wtf/cf/VectorCF.h>
+#import <wtf/cocoa/TypeCastsCocoa.h>
 
 #import "CoreVideoSoftLink.h"
 #import "VideoToolboxSoftLink.h"
@@ -81,8 +83,37 @@ static PlanarImageConverter::ChromaSubsampling chromaSubsamplingFromFormat(CMVid
     }
 }
 
+static bool containsAlphaChannel(CMVideoFormatDescriptionRef format)
+{
+    return PAL::CMFormatDescriptionGetExtension(format, PAL::kCMFormatDescriptionExtension_ContainsAlphaChannel) == kCFBooleanTrue;
+}
+
+static bool hasPQTransferFunction(CMVideoFormatDescriptionRef format)
+{
+    return safeCFEqual(PAL::CMFormatDescriptionGetExtension(format, kCVImageBufferTransferFunctionKey), PAL::kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ);
+}
+
+static RetainPtr<CMVideoFormatDescriptionRef> createFormatDescriptionWithoutExtensions(CMVideoFormatDescriptionRef format, std::initializer_list<RetainPtr<CFStringRef>> keys)
+{
+    RetainPtr originalExtensions = PAL::CMFormatDescriptionGetExtensions(format);
+    RetainPtr extensions = adoptCF(CFDictionaryCreateMutableCopy(kCFAllocatorDefault, 0, originalExtensions));
+    for (auto& key : keys)
+        CFDictionaryRemoveValue(extensions, key);
+
+    auto dimensions = PAL::CMVideoFormatDescriptionGetDimensions(format);
+    CMVideoFormatDescriptionRef newFormat = nullptr;
+    if (PAL::CMVideoFormatDescriptionCreate(kCFAllocatorDefault, PAL::CMFormatDescriptionGetMediaSubType(format), dimensions.width, dimensions.height, extensions, &newFormat) != noErr)
+        return nullptr;
+    return adoptCF(newFormat);
+}
+
 static RetainPtr<CFDictionaryRef> createPixelBufferAttributes(CMVideoFormatDescriptionRef format)
 {
+    // VideoToolbox mis-converts its 10-bit output with alpha to any other format (rdar://193950383).
+    if (containsAlphaChannel(format))
+        return bridge_cast(VideoDecoderVTBSession::defaultIOSurfacePixelBufferAttributes());
+
+    // FIXME: Use defaultIOSurfacePixelBufferAttributes() for every stream.
     auto sampleFormat = PlanarImageConverter::pixelBufferSampleFormat({ static_cast<uint8_t>(bitDepthFromFormat(format)), false });
     if (!sampleFormat)
         return nullptr;
@@ -145,14 +176,17 @@ GPUVideoDecoderVTB::GPUVideoDecoderVTB(GPUVideoDecoderCallback callback, Ref<Wor
 
 GPUVideoDecoderVTB::~GPUVideoDecoderVTB() = default;
 
-static VideoDecoderVTBSession::CallbackMultiImage createMultiImageCallback(GPUVideoDecoderCallback callback, RefPtr<GPUVideoDecoderVTBQueue>&& queue, uint8_t reorderQueueMaxSize)
+static VideoDecoderVTBSession::CallbackMultiImage createMultiImageCallback(GPUVideoDecoderCallback callback, RefPtr<GPUVideoDecoderVTBQueue>&& queue, uint8_t reorderQueueMaxSize, bool restoresPQTransferFunction)
 {
-    return makeBlockPtr([callback = makeBlockPtr(callback), queue = WTF::move(queue), reorderQueueMaxSize](OSStatus, VTDecodeInfoFlags, CVImageBufferRef pixelBuffer, CMTaggedBufferGroupRef, CMTime presentationTime, CMTime) mutable {
+    return makeBlockPtr([callback = makeBlockPtr(callback), queue = WTF::move(queue), reorderQueueMaxSize, restoresPQTransferFunction](OSStatus, VTDecodeInfoFlags, CVImageBufferRef pixelBuffer, CMTaggedBufferGroupRef, CMTime presentationTime, CMTime) mutable {
         UNUSED_PARAM(reorderQueueMaxSize);
         if (!pixelBuffer) {
             callback(nil, 0, 0, false);
             return;
         }
+
+        if (restoresPQTransferFunction)
+            CVBufferSetAttachment(pixelBuffer, kCVImageBufferTransferFunctionKey, PAL::kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ, kCVAttachmentMode_ShouldPropagate);
 
         if (!queue) {
             callback((CVPixelBufferRef)pixelBuffer, presentationTime.value, 0, false);
@@ -179,15 +213,38 @@ bool GPUVideoDecoderVTB::ensureDecoder()
     if (!m_format)
         return false;
 
-    if (m_decoder && protect(m_decoder)->canAccept(m_format.get()))
+    if (m_decoder && protect(m_decoder)->canAccept(m_format))
         return true;
 
     if (RefPtr decoder = std::exchange(m_decoder, { }))
         decoder->flush();
+    m_restoresPQTransferFunction = false;
     RetainPtr attributes = createPixelBufferAttributes(m_format);
     if (!attributes)
         return false;
     m_decoder = VideoDecoderVTBSession::create(m_format, attributes);
+    if (!m_decoder && containsAlphaChannel(m_format) && hasPQTransferFunction(m_format)) {
+        // Workaround for rdar://191600161: VideoToolbox can't create a PQ 4:2:0 10-bit alpha decoder.
+        RELEASE_LOG(Media, "GPUVideoDecoderVTB::ensureDecoder: can't create the PQ alpha decoder, retrying without the transfer function");
+        if (RetainPtr formatWithoutTransferFunction = createFormatDescriptionWithoutExtensions(m_format, { kCVImageBufferTransferFunctionKey })) {
+            if (RefPtr decoder = VideoDecoderVTBSession::create(formatWithoutTransferFunction, attributes)) {
+                m_format = WTF::move(formatWithoutTransferFunction);
+                m_decoder = WTF::move(decoder);
+                m_restoresPQTransferFunction = true;
+            }
+        }
+    }
+    if (!m_decoder && containsAlphaChannel(m_format)) {
+        RELEASE_LOG(Media, "GPUVideoDecoderVTB::ensureDecoder: can't create the alpha decoder, decoding the colour only");
+        RetainPtr formatWithoutAlpha = createFormatDescriptionWithoutExtensions(m_format, { PAL::kCMFormatDescriptionExtension_ContainsAlphaChannel, PAL::kCMFormatDescriptionExtension_AlphaChannelMode });
+        if (!formatWithoutAlpha)
+            return false;
+        attributes = createPixelBufferAttributes(formatWithoutAlpha);
+        if (!attributes)
+            return false;
+        m_format = WTF::move(formatWithoutAlpha);
+        m_decoder = VideoDecoderVTBSession::create(m_format, attributes);
+    }
     return !!m_decoder;
 }
 
@@ -198,16 +255,16 @@ int32_t GPUVideoDecoderVTB::decodeFrame(int64_t timeStamp, std::span<const uint8
     if (!m_format)
         return 0;
 
-    RetainPtr sample = sampleBufferFromVideoData(data, m_format.get());
-    if (!sample)
-        return -1;
-
     if (!ensureDecoder())
         return -1;
 
-    PAL::CMSampleBufferSetOutputPresentationTimeStamp(sample.get(), PAL::CMTimeMake(timeStamp, 1));
+    RetainPtr sample = sampleBufferFromVideoData(data, m_format);
+    if (!sample)
+        return -1;
+
+    PAL::CMSampleBufferSetOutputPresentationTimeStamp(sample, PAL::CMTimeMake(timeStamp, 1));
     VTDecodeInfoFlags decodeInfoFlags = kVTDecodeFrame_EnableAsynchronousDecompression;
-    protect(m_decoder)->decodeMultiImageFrame(sample.get(), decodeInfoFlags, createMultiImageCallback(m_callback.get(), m_queue.get(), m_reorderQueueMaxSize));
+    protect(m_decoder)->decodeMultiImageFrame(sample, decodeInfoFlags, createMultiImageCallback(m_callback.get(), m_queue.get(), m_reorderQueueMaxSize, m_restoresPQTransferFunction));
     return 0;
 }
 

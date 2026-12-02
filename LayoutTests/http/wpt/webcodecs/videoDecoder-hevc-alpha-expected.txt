@@ -1,0 +1,16 @@
+
+PASS Main: decodes alpha with an hvcC description
+PASS Main: decodes alpha in Annex B
+PASS Main10: decodes alpha with an hvcC description
+PASS Main10: decodes alpha in Annex B
+PASS Main10: decodes the colour with an hvcC lacking the alpha layer's parameter sets
+PASS Main10: decodes the colour in Annex B without the alpha layer's parameter sets
+PASS Main42210: decodes alpha with an hvcC description
+PASS Main42210: decodes alpha in Annex B
+PASS Main42210: decodes the colour with an hvcC lacking the alpha layer's parameter sets
+PASS Main42210: decodes the colour in Annex B without the alpha layer's parameter sets
+PASS Main10PQ: decodes alpha with an hvcC description
+PASS Main10PQ: decodes alpha in Annex B
+PASS Main10PQ: decodes the colour with an hvcC lacking the alpha layer's parameter sets
+PASS Main10PQ: decodes the colour in Annex B without the alpha layer's parameter sets
+
