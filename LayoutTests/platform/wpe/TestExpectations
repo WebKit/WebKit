@@ -1241,3 +1241,4 @@ imported/w3c/web-platform-tests/css/css-backgrounds/background-clip/clip-border-
 
 webkit.org/b/333079 [ Release x86_64 ] http/tests/media/media-source/media-source-video-fit-fill.html [ Crash Pass ]
 webkit.org/b/333080 [ arm64 ] imported/w3c/web-platform-tests/custom-elements/pseudo-class-defined-customized-builtins.html [ Pass Timeout ]
+webkit.org/b/333573 [ arm64 ] imported/w3c/web-platform-tests/custom-elements/perform-microtask-checkpoint-before-construction.html [ Failure Pass Timeout ]
