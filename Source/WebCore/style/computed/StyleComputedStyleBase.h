@@ -545,8 +545,14 @@ public:
     // No setter. Set via `ComputedStyleProperties::setBlendMode()`.
     inline bool isInSubtreeWithBlendMode() const;
 
+    // Hidden together with all descendants, regardless of their 'visibility'.
     inline bool isForceHidden() const;
-    inline void setIsForceHidden();
+    // 'position-visibility' makes 'visibility' compute to 'force-hidden'.
+    inline bool isForceHiddenByPositionVisibility() const;
+    inline void setIsForceHiddenByPositionVisibility();
+    // Hidden by the user. This must not be observable by the page.
+    inline bool isHiddenByVisibilityAdjustment() const;
+    inline void setIsHiddenByVisibilityAdjustment();
 
     inline bool autoRevealsWhenFound() const;
     inline void setAutoRevealsWhenFound();

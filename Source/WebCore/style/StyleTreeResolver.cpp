@@ -2020,7 +2020,7 @@ void TreeResolver::updateForPositionVisibility(Style::ComputedStyle& style, cons
 
     // FIXME: Implement via "visibility: force-hidden".
     if (shouldHideAnchorPositioned())
-        style.setIsForceHidden();
+        style.setIsForceHiddenByPositionVisibility();
 }
 
 const Style::ComputedStyle* TreeResolver::beforeResolutionStyle(const Element& element, std::optional<PseudoElementIdentifier> pseudo)

@@ -1,0 +1,102 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ useFlexibleViewport=true ] -->
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../../resources/ui-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+<style>
+body, html {
+    margin: 0;
+}
+
+#adjusted {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 300px;
+    height: 100px;
+    background: lightgray;
+    anchor-name: --adjusted;
+}
+
+#underlay {
+    position: absolute;
+    top: 200px;
+    left: 0;
+    width: 400px;
+    height: 200px;
+}
+
+.anchor {
+    position: absolute;
+    top: 200px;
+    left: 0;
+    width: 50px;
+    height: 50px;
+}
+
+#visible-anchor {
+    anchor-name: --visible;
+}
+
+#hidden-anchor {
+    anchor-name: --hidden;
+    visibility: hidden;
+    left: 200px;
+}
+
+.anchored {
+    position: absolute;
+    position-visibility: anchor-visible;
+    top: anchor(bottom);
+    left: anchor(left);
+    width: 100px;
+    height: 100px;
+}
+
+#hidden-anchored-child {
+    visibility: visible;
+    width: 50px;
+    height: 50px;
+}
+
+#description {
+    position: absolute;
+    top: 450px;
+}
+</style>
+</head>
+<body>
+<div id="adjusted"></div>
+<div id="underlay"></div>
+<div id="visible-anchor" class="anchor"></div>
+<div id="hidden-anchor" class="anchor"></div>
+<div id="visible-anchored" class="anchored" style="position-anchor: --visible"></div>
+<div id="adjusted-anchored" class="anchored" style="position-anchor: --adjusted"></div>
+<div id="hidden-anchored" class="anchored" style="position-anchor: --hidden">
+    <div id="hidden-anchored-child"></div>
+</div>
+<div id="description">This test requires WebKitTestRunner.</div>
+</body>
+<script>
+jsTestIsAsync = true;
+
+description("Script hit testing ignores the visibility adjustment but honors position-visibility.");
+
+addEventListener("load", async event => {
+    const adjusted = document.getElementById("adjusted");
+    targetSelector = await UIHelper.adjustVisibilityForFrontmostTarget(adjusted);
+    shouldBeEqualToString("targetSelector", "#adjusted");
+
+    shouldBe("document.elementFromPoint(150, 50)", "adjusted");
+    shouldBe("document.elementFromPoint(50, 150)", "document.getElementById('adjusted-anchored')");
+    shouldBe("document.elementFromPoint(75, 300)", "document.getElementById('visible-anchored')");
+    shouldBe("document.elementFromPoint(275, 300)", "document.getElementById('underlay')");
+    shouldBe("document.elementFromPoint(225, 275)", "document.getElementById('underlay')");
+    shouldBeFalse("document.elementsFromPoint(225, 275).includes(document.getElementById('hidden-anchored'))");
+    shouldBeFalse("document.elementsFromPoint(225, 275).includes(document.getElementById('hidden-anchored-child'))");
+
+    finishJSTest();
+});
+</script>
+</html>

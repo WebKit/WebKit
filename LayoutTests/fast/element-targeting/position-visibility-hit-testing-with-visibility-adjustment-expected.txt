@@ -1,0 +1,14 @@
+PASS targetSelector is "#adjusted"
+PASS document.elementFromPoint(150, 50) is adjusted
+PASS document.elementFromPoint(50, 150) is document.getElementById('adjusted-anchored')
+PASS document.elementFromPoint(75, 300) is document.getElementById('visible-anchored')
+PASS document.elementFromPoint(275, 300) is document.getElementById('underlay')
+PASS document.elementFromPoint(225, 275) is document.getElementById('underlay')
+PASS document.elementsFromPoint(225, 275).includes(document.getElementById('hidden-anchored')) is false
+PASS document.elementsFromPoint(225, 275).includes(document.getElementById('hidden-anchored-child')) is false
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Script hit testing ignores the visibility adjustment but honors position-visibility.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".

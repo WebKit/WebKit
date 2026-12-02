@@ -37,16 +37,15 @@ inline bool Box::isVisible() const
 {
     if (isFullyTruncated())
         return false;
-    // FIXME: Display boxes should carry the used values they paint and hit test with instead of asking the renderer.
-    if (CheckedPtr renderer = layoutBox().rendererForIntegration())
-        return renderer->usedStyle().visibility() == UsedVisibility::Visible;
-    ASSERT_NOT_REACHED();
-    return style().visibility() == Visibility::Visible && !style().isForceHidden();
+    // FIXME: Display boxes should carry the used values they paint and hit test with instead of asking the layout box.
+    return layoutBox().usedStyle().visibility() == UsedVisibility::Visible;
 }
 
-inline bool Box::isVisibleIgnoringUsedVisibility() const
+inline bool Box::isScriptObservablyVisible() const
 {
-    return !isFullyTruncated() && style().visibility() == Visibility::Visible;
+    if (isFullyTruncated())
+        return false;
+    return layoutBox().usedStyle().scriptObservableVisibility() == UsedVisibility::Visible;
 }
 
 }

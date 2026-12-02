@@ -118,7 +118,7 @@ struct Box {
     bool hasContent() const { return m_hasContent; }
     inline bool isVisible() const;
     // Inline boxes around blocks are visible to hit testing but don't paint.
-    inline bool isVisibleIgnoringUsedVisibility() const; // Defined in InlineDisplayBoxInlines.h
+    inline bool isScriptObservablyVisible() const; // Defined in InlineDisplayBoxInlines.h
     bool isFullyTruncated() const { return m_isFullyTruncated; } 
 
     const FloatRect& blockStartRelativePhysicalRect() const LIFETIME_BOUND { return m_blockStartRelativePhysicalRect; }

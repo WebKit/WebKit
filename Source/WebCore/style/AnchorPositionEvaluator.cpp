@@ -136,7 +136,7 @@ AnchorScrollAdjuster::AnchorScrollAdjuster(RenderBox& anchored, const RenderBoxM
             : style->justifySelf().isAnchorCenter();
     }
 
-    m_isHidden = style->isForceHidden();
+    m_isHidden = style->isForceHiddenByPositionVisibility();
 
     if (auto anchorBox = dynamicDowncast<RenderBox>(defaultAnchor)) {
         if (CheckedPtr chainedAnchor = Style::AnchorPositionEvaluator::defaultAnchorForBox(*anchorBox))
@@ -1677,7 +1677,7 @@ bool AnchorPositionEvaluator::isDefaultAnchorInvisibleOrClippedByInterveningBoxe
     if (!defaultAnchor)
         return false;
 
-    if (defaultAnchor->usedStyle().visibility() == UsedVisibility::Hidden)
+    if (defaultAnchor->usedStyle().scriptObservableVisibility() == UsedVisibility::Hidden)
         return true;
 
     CheckedPtr anchorBox = dynamicDowncast<RenderBox>(*defaultAnchor);

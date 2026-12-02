@@ -1690,7 +1690,7 @@ PositionWithAffinity RenderBlock::positionForPointWithInlineChildren(const Layou
 
 NODELETE static inline bool isChildHitTestCandidate(const RenderBox& box, HitTestSource source)
 {
-    auto isVisible = source == HitTestSource::Script ? box.style().visibility() == Visibility::Visible : box.usedStyle().visibility() == UsedVisibility::Visible;
+    auto isVisible = (source == HitTestSource::Script ? box.usedStyle().scriptObservableVisibility() : box.usedStyle().visibility()) == UsedVisibility::Visible;
     return box.borderBoxHeight() && isVisible && !box.isOutOfFlowPositioned() && !box.isRenderFragmentedFlow();
 }
 

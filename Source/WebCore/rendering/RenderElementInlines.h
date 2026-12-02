@@ -35,6 +35,8 @@ inline UsedStyle RenderObject::firstLineUsedStyle() const
 {
     return UsedStyle { *this, layoutBox().firstLineStyle() };
 }
+inline UsedStyle Layout::Box::usedStyle() const { return rendererForIntegration()->usedStyle(); }
+inline UsedStyle Layout::Box::firstLineUsedStyle() const { return rendererForIntegration()->firstLineUsedStyle(); }
 inline Overflow RenderElement::effectiveOverflowBlockDirection() const { return writingMode().isHorizontal() ? effectiveOverflowY() : effectiveOverflowX(); }
 inline Overflow RenderElement::effectiveOverflowInlineDirection() const { return writingMode().isHorizontal() ? effectiveOverflowX() : effectiveOverflowY(); }
 inline Element* RenderElement::element() const { return downcast<Element>(RenderObject::node()); }

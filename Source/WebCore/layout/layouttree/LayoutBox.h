@@ -219,8 +219,8 @@ public:
     // Null only for the initial containing block. Defined in RenderText.h.
     inline RenderObject* rendererForIntegration() const;
 
-    NODELETE UsedStyle usedStyle() const;
-    NODELETE UsedStyle firstLineUsedStyle() const;
+    NODELETE inline UsedStyle usedStyle() const; // Defined in RenderElementInlines.h.
+    NODELETE inline UsedStyle firstLineUsedStyle() const; // Defined in RenderElementInlines.h.
 
     // Clears what the formatting context stored on the box, when the box leaves it or the formatting context goes away.
     void clearFormattingContextData();

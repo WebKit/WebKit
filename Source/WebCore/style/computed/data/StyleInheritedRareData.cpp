@@ -129,7 +129,8 @@ InheritedRareData::InheritedRareData()
     , effectivelyTransparent(false)
     , effectiveWrapInsideAvoid(false)
     , isInSubtreeWithBlendMode(false)
-    , isForceHidden(false)
+    , isForceHiddenByPositionVisibility(false)
+    , isHiddenByVisibilityAdjustment(false)
     , usedContentVisibility(static_cast<unsigned>(ContentVisibility::Visible))
     , autoRevealsWhenFound(false)
     , insideDefaultButton(false)
@@ -245,7 +246,8 @@ inline InheritedRareData::InheritedRareData(const InheritedRareData& o)
     , effectivelyTransparent(o.effectivelyTransparent)
     , effectiveWrapInsideAvoid(o.effectiveWrapInsideAvoid)
     , isInSubtreeWithBlendMode(o.isInSubtreeWithBlendMode)
-    , isForceHidden(o.isForceHidden)
+    , isForceHiddenByPositionVisibility(o.isForceHiddenByPositionVisibility)
+    , isHiddenByVisibilityAdjustment(o.isHiddenByVisibilityAdjustment)
     , usedContentVisibility(o.usedContentVisibility)
     , autoRevealsWhenFound(o.autoRevealsWhenFound)
     , insideDefaultButton(o.insideDefaultButton)
@@ -356,7 +358,8 @@ bool InheritedRareData::operator==(const InheritedRareData& o) const
         && mathShift == o.mathShift
         && mathStyle == o.mathStyle
         && isInSubtreeWithBlendMode == o.isInSubtreeWithBlendMode
-        && isForceHidden == o.isForceHidden
+        && isForceHiddenByPositionVisibility == o.isForceHiddenByPositionVisibility
+        && isHiddenByVisibilityAdjustment == o.isHiddenByVisibilityAdjustment
         && autoRevealsWhenFound == o.autoRevealsWhenFound
         && usedTouchAction == o.usedTouchAction
         && eventListenerRegionTypes == o.eventListenerRegionTypes
@@ -494,7 +497,8 @@ void InheritedRareData::dumpDifferences(TextStream& ts, const InheritedRareData&
     LOG_IF_DIFFERENT_WITH_CAST(bool, effectiveWrapInsideAvoid);
 
     LOG_IF_DIFFERENT_WITH_CAST(bool, isInSubtreeWithBlendMode);
-    LOG_IF_DIFFERENT_WITH_CAST(bool, isForceHidden);
+    LOG_IF_DIFFERENT_WITH_CAST(bool, isForceHiddenByPositionVisibility);
+    LOG_IF_DIFFERENT_WITH_CAST(bool, isHiddenByVisibilityAdjustment);
     LOG_IF_DIFFERENT_WITH_CAST(bool, autoRevealsWhenFound);
 
     LOG_IF_DIFFERENT_WITH_CAST(ContentVisibility, usedContentVisibility);

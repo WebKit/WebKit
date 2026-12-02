@@ -622,14 +622,4 @@ const Style::ComputedStyle& Box::firstLineStyleSlowCase() const
     return &parentFirstLineStyle == &parent->style() ? m_style : parentFirstLineStyle;
 }
 
-UsedStyle Box::usedStyle() const
-{
-    return rendererForIntegration()->usedStyle();
-}
-
-UsedStyle Box::firstLineUsedStyle() const
-{
-    return rendererForIntegration()->firstLineUsedStyle();
-}
-
 }

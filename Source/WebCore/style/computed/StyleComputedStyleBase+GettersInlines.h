@@ -204,7 +204,17 @@ inline AppleColorFilterOverride ComputedStyleBase::appleColorFilterOverride() co
 
 inline bool ComputedStyleBase::isForceHidden() const
 {
-    return m_inheritedRareData->isForceHidden;
+    return isForceHiddenByPositionVisibility() || isHiddenByVisibilityAdjustment();
+}
+
+inline bool ComputedStyleBase::isForceHiddenByPositionVisibility() const
+{
+    return m_inheritedRareData->isForceHiddenByPositionVisibility;
+}
+
+inline bool ComputedStyleBase::isHiddenByVisibilityAdjustment() const
+{
+    return m_inheritedRareData->isHiddenByVisibilityAdjustment;
 }
 
 inline bool ComputedStyleBase::hasDisplayAffectedByAnimations() const

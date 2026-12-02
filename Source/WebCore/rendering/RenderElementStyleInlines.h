@@ -183,7 +183,7 @@ inline bool RenderElement::shouldApplyPaintContainment() const
 
 inline bool RenderElement::visibleToHitTesting(const std::optional<HitTestRequest>& request) const
 {
-    auto isVisible = !request || request->userTriggered() ? usedStyle().visibility() == UsedVisibility::Visible : style().visibility() == Visibility::Visible;
+    auto isVisible = (request && !request->userTriggered() ? usedStyle().scriptObservableVisibility() : usedStyle().visibility()) == UsedVisibility::Visible;
     return isVisible
         && !isSkippedContent()
         && ((request && request->ignoreCSSPointerEventsProperty()) || usedPointerEvents() != PointerEvents::None);

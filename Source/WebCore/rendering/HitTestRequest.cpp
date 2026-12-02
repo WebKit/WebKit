@@ -33,7 +33,7 @@ namespace WebCore {
 bool HitTestRequest::isVisibleForStyle(const UsedStyle& usedStyle) const
 {
     if (!userTriggered())
-        return usedStyle.computedStyle().visibility() == Visibility::Visible;
+        return usedStyle.scriptObservableVisibility() == UsedVisibility::Visible;
     return usedStyle.visibility() == UsedVisibility::Visible;
 }
 

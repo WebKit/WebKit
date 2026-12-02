@@ -4621,7 +4621,7 @@ PositionWithAffinity RenderBox::positionForPoint(const LayoutPoint& point, HitTe
         }
 
         if ((!renderer->firstChild() && !renderer->isInline() && !is<RenderBlockFlow>(renderer))
-            || (source == HitTestSource::Script ? renderer->style().visibility() != Visibility::Visible : renderer->usedStyle().visibility() != UsedVisibility::Visible))
+            || (source == HitTestSource::Script ? renderer->usedStyle().scriptObservableVisibility() : renderer->usedStyle().visibility()) != UsedVisibility::Visible)
             continue;
 
         LayoutUnit top = renderer->borderTop() + renderer->paddingTop() + renderer->y();

@@ -183,9 +183,14 @@ inline void ComputedStyleBase::setNativeAppearanceDisabled(bool value)
     SET_NESTED(m_nonInheritedData, rareData, nativeAppearanceDisabled, value);
 }
 
-inline void ComputedStyleBase::setIsForceHidden()
+inline void ComputedStyleBase::setIsForceHiddenByPositionVisibility()
 {
-    SET(m_inheritedRareData, isForceHidden, true);
+    SET(m_inheritedRareData, isForceHiddenByPositionVisibility, true);
+}
+
+inline void ComputedStyleBase::setIsHiddenByVisibilityAdjustment()
+{
+    SET(m_inheritedRareData, isHiddenByVisibilityAdjustment, true);
 }
 
 inline void ComputedStyleBase::setAutoRevealsWhenFound()

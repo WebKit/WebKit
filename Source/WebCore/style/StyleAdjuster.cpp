@@ -739,7 +739,7 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
         }
 
         if (m_element->visibilityAdjustment().contains(VisibilityAdjustment::Subtree)) [[unlikely]]
-            style.setIsForceHidden();
+            style.setIsHiddenByVisibilityAdjustment();
 
         if (m_element->invokedPopover())
             style.setIsPopoverInvoker();
@@ -1499,7 +1499,7 @@ void Adjuster::adjustVisibilityForPseudoElement(Style::ComputedStyle& style, con
 {
     if ((style.pseudoElementType() == PseudoElementType::After && host.visibilityAdjustment().contains(VisibilityAdjustment::AfterPseudo))
         || (style.pseudoElementType() == PseudoElementType::Before && host.visibilityAdjustment().contains(VisibilityAdjustment::BeforePseudo)))
-        style.setIsForceHidden();
+        style.setIsHiddenByVisibilityAdjustment();
 }
 
 void Adjuster::adjustAnimations(Style::ComputedStyle& style)
