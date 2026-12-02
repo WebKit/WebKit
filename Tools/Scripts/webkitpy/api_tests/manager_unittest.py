@@ -356,3 +356,54 @@ TestWebKitAPI.WKWebViewSwiftOverlayTests/evaluateJavaScriptYieldsExpectedRespons
         with patch.object(Runner, 'run', autospec=True) as run:
             self.assertEqual({}, manager._retry_failing_tests(runner, current_config=None))
         run.assert_not_called()
+
+    def _retry_and_upload(self, first_attempt, retry_results):
+        manager = self._manager_with_expectations()
+        runner = Runner(MagicMock(), MagicMock())
+        runner.results = first_attempt
+
+        def retry(retry_runner, tests, num_workers):
+            retry_runner.results = {test: retry_results[test] for test in tests}
+
+        with patch.object(Runner, 'run', autospec=True, side_effect=retry):
+            flakies = manager._retry_failing_tests(runner, current_config=None)
+        return manager._upload_results_from_first_attempt(first_attempt, flakies, current_config=None), manager._results_for_upload(runner.results, current_config=None)
+
+    def test_upload_has_the_first_attempt_of_a_test_that_passes_on_retry(self):
+        upload, final = self._retry_and_upload(
+            {'TestA': (Runner.STATUS_FAILED, 'first output', 1.0)},
+            {'TestA': (Runner.STATUS_PASSED, 'second output', 0.9)},
+        )
+        self.assertEqual({'TestA': {'actual': 'FAIL', 'time': 1000, 'log': 'first output'}}, upload)
+        self.assertEqual({'TestA': {'time': 900}}, final)
+
+    def test_upload_has_the_first_attempt_of_a_test_that_fails_twice(self):
+        upload, final = self._retry_and_upload(
+            {'TestA': (Runner.STATUS_FAILED, 'first output', 1.0)},
+            {'TestA': (Runner.STATUS_CRASHED, 'second output', 1.1)},
+        )
+        self.assertEqual({'TestA': {'actual': 'FAIL', 'time': 1000, 'log': 'first output'}}, upload)
+        self.assertEqual({'TestA': {'actual': 'CRASH', 'time': 1100}}, final)
+
+    def test_upload_keeps_logs_of_tests_that_fail_twice_ahead_of_flaky_tests(self):
+        flaky_tests = [f'TestWebKitAPI.Flaky.Test{index}' for index in range(32)]
+        first_attempt = {test: (Runner.STATUS_CRASHED, 'x' * 14610, 1.0) for test in flaky_tests + ['TestWebKitAPI.Crash.Test']}
+        retry_results = {test: (Runner.STATUS_PASSED, '', 1.0) for test in flaky_tests}
+        retry_results['TestWebKitAPI.Crash.Test'] = (Runner.STATUS_CRASHED, '', 1.0)
+        upload, _ = self._retry_and_upload(first_attempt, retry_results)
+        self.assertIn('log', upload['TestWebKitAPI.Crash.Test'])
+        self.assertEqual([8191] * 31 + [0], [len(upload[test].get('log', '')) for test in flaky_tests])
+
+    def test_upload_without_retry_is_the_run(self):
+        manager = self._manager_with_expectations({'ExpectedFailure': Expectation('ExpectedFailure', expected={FAIL})})
+        results = {
+            'Failure': (Runner.STATUS_FAILED, 'failure output', 1.0),
+            'ExpectedFailure': (Runner.STATUS_FAILED, 'expected failure output', 2.0),
+            'Pass': (Runner.STATUS_PASSED, '', 0.5),
+            'Disabled': (Runner.STATUS_DISABLED, '', 0.0),
+        }
+        self.assertEqual({
+            'Failure': {'actual': 'FAIL', 'time': 1000, 'log': 'failure output'},
+            'ExpectedFailure': {'expected': 'FAIL', 'actual': 'FAIL', 'time': 2000},
+            'Pass': {'time': 500},
+        }, manager._upload_results_from_first_attempt(results, {}, current_config=None))

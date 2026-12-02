@@ -169,6 +169,29 @@ class Manager(object):
             results[test] = dict(results[test], log=log)
         return results
 
+    def _results_for_upload(self, results: dict[str, tuple], current_config: set[str]) -> dict[str, dict]:
+        status_to_test_result = {
+            Runner.STATUS_PASSED: None,
+            Runner.STATUS_FAILED: Upload.Expectations.FAIL,
+            Runner.STATUS_CRASHED: Upload.Expectations.CRASH,
+            Runner.STATUS_TIMEOUT: Upload.Expectations.TIMEOUT,
+        }
+        upload_results = {}
+        for test, test_result in iteritems(results):
+            if test_result[0] not in status_to_test_result:
+                continue
+            upload_results[test] = Upload.create_test_result(
+                expected=self._expected_results_for_upload(self._expectations.get_expectation(test, current_config)),
+                actual=status_to_test_result[test_result[0]],
+                time=int(test_result[2] * 1000),
+            )
+        return upload_results
+
+    def _upload_results_from_first_attempt(self, first_attempt_results: dict[str, tuple], flakies: dict[str, tuple], current_config: set[str]) -> dict[str, dict]:
+        unexpected_failures, _, _ = self._classify_results(first_attempt_results, current_config)
+        still_failing_first = dict(sorted(unexpected_failures.items(), key=lambda item: item[0] in flakies))
+        return self._upload_results_with_logs(self._results_for_upload(first_attempt_results, current_config), still_failing_first)
+
     def _collect_tests(self, args):
         available_tests = []
         specified_binaries = self._binaries_for_arguments(args)
@@ -484,6 +507,7 @@ class Manager(object):
             _log.debug(f'Repeating each test {self._options.iterations} times')
 
         runner = None
+        first_attempt_results = None
         flakies = {}
         try:
             _log.info('Running tests')
@@ -494,6 +518,7 @@ class Manager(object):
                 runner.run(test_names, int(self._options.child_processes) if self._options.child_processes else None)
             # A retry would pass a test that only fails under load, which is what --test-parallel-safety checks for.
             if getattr(self._options, 'retry_failures', False) and not self._port.get_option('test_parallel_safety'):
+                first_attempt_results = runner.results
                 flakies = self._retry_failing_tests(runner, current_config)
         except EarlyExitException as e:
             self._stream.writeln(f'\nExiting early after {e.failure_count} failures.')
@@ -603,33 +628,13 @@ class Manager(object):
                 result_dictionary['UnexpectedPasses'].append({'name': test})
             self._stream.writeln('')
 
-        status_to_test_result = {
-            runner.STATUS_PASSED: None,
-            runner.STATUS_FAILED: Upload.Expectations.FAIL,
-            runner.STATUS_CRASHED: Upload.Expectations.CRASH,
-            runner.STATUS_TIMEOUT: Upload.Expectations.TIMEOUT,
-        }
-        upload_results = {}
-        for test, test_result in iteritems(runner.results):
-            if test_result[0] not in status_to_test_result:
-                continue
-            upload_results[test] = Upload.create_test_result(
-                expected=self._expected_results_for_upload(self._expectations.get_expectation(test, current_config)),
-                actual=status_to_test_result[test_result[0]],
-                time=int(test_result[2] * 1000),
-            )
+        final_results = self._results_for_upload(runner.results, current_config)
 
         # A passing test has no 'actual' and passing tests are not worth the size when reporting.
-        result_dictionary['results'] = {test: test_result for test, test_result in upload_results.items() if test_result.get('actual')}
+        result_dictionary['results'] = {test: test_result for test, test_result in final_results.items() if test_result.get('actual')}
 
         # A flaky test passed on retry, so `results` leaves it out; this keeps its first-run failure for EWS to report.
-        result_dictionary['flaky_results'] = {
-            test: Upload.create_test_result(
-                expected=self._expected_results_for_upload(self._expectations.get_expectation(test, current_config)),
-                actual=status_to_test_result[flaky_result[0]],
-                time=int(flaky_result[2] * 1000),
-            ) for test, flaky_result in iteritems(flakies)
-        }
+        result_dictionary['flaky_results'] = self._results_for_upload(flakies, current_config)
 
         if json_output:
             self.host.filesystem.write_text_file(json_output, json.dumps(result_dictionary, indent=4))
@@ -648,7 +653,7 @@ class Manager(object):
                     end_time=end_time,
                     tests_skipped=len(result_dictionary['Skipped']),
                 ),
-                results=self._upload_results_with_logs(upload_results, unexpected_failures),
+                results=self._upload_results_from_first_attempt(first_attempt_results or runner.results, flakies, current_config),
             )
             for url in self._options.report_urls:
                 self._write_update(f'Uploading to {url} ...')
