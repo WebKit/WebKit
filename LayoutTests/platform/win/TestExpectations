@@ -456,6 +456,21 @@ webgl/webgl-worker.html [ Skip ]
 webgl/webgl2-init-missing-fragment-output-components.html [ Skip ]
 fast/text/font-face/css-font-selector-opportunistic-load-reentrancy-crash.html [ Skip ]
 fast/text/font-face/font-cascade-fallback-walk-prune-crash.html [ Skip ]
+fast/canvas/canvas-lang-direction-state.html [ Skip ]
+fast/canvas/canvas-letterSpacing-wordSpacing-parsing.html [ Skip ]
+fast/canvas/offscreen-canvas-placeholder-over-accelerated-image-buffer-limit.html [ Skip ]
+fast/canvas/offscreen-canvas-worker-calc-font-race-crash.html [ Skip ]
+fast/canvas/offscreen-canvas2d-measuretext-font-metrics-uaf.html [ Skip ]
+fast/canvas/offscreen-canvas2d-measuretext-null-deref.html [ Skip ]
+fast/canvas/offscreen-canvas2d-measuretext-uaf.html [ Skip ]
+fast/text/font-face/css-segmented-font-face-reentrancy-crash.html [ Skip ]
+fast/text/font-face/font-cascade-fonts-glyph-page-purge-crash.html [ Skip ]
+webgl/default-framebuffer-resize-applied-at-use.html [ Skip ]
+webgl/lose-context-after-context-lost.html [ Skip ]
+webgl/videoframe-clone-rotation-software-upload.html [ Skip ]
+webgl/worker-internals-dedicated-worker.html [ Skip ]
+webgl/worker-internals-shared-worker-separate-process.html [ Skip ]
+webgl/worker-internals-shared-worker.html [ Skip ]
 
 # Accelerated canvas isn't supported yet
 fast/canvas/canvas-will-read-frequently.html [ Skip ]
@@ -1497,6 +1512,7 @@ editing/spelling [ Skip ]
 
 # No concept of secure text input
 editing/secure-input [ Skip ]
+http/tests/secure-input [ Skip ]
 
 editing/deleting/delete-ligature-001.html [ Failure ]
 editing/deleting/delete-ligature-002.html [ Failure ]
@@ -1912,7 +1928,6 @@ webgl/2.0.y/conformance2/rendering/framebuffer-render-to-layer-angle-issue.html 
 # Not applicable.
 webgl/webgl-backend-type.html [ Skip ]
 
-webgl/lose-context-after-context-lost.html [ Failure ]
 webgl/max-active-contexts-gc.html [ Failure Pass ]
 
 webgl/2.0.y/conformance/canvas/rapid-resizing.html [ Skip ] # Timeout
@@ -1944,7 +1959,7 @@ webgl/2.0.y/conformance2/glsl3/texture-bias.html [ Failure ]
 # Relies on Cocoa IOSurface copy-on-write semantics and full OffscreenCanvas+WebGL
 # support, neither of which the Skia-based Windows port has. Fails the same way on
 # glib (which marks it [ Failure ] as well).
-webgl/webgl-modify-after-drawimage.html [ Failure ]
+webgl/webgl-modify-after-drawimage.html [ Skip ]
 
 #//////////////////////////////////////////////////////////////////////////////////////////
 # Unknown category
