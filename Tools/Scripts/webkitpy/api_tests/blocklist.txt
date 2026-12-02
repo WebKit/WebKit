@@ -1071,7 +1071,6 @@ TestWebKitAPI._WKDownload.DownloadMonitorReturnToForeground
 [ mac ] TestWebKitAPI.WKWebExtensionAPIWindowsTests/getCurrentWindowAfterTabMove()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIWindowsTests/getLastFocusedWithPrivateAccess()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIWindowsTests/removedEvent()
-[ mac ] TestWebKitAPI.WKWebExtensionContextTests/cleanUpOldOriginDataAfterMigration()
 [ mac ] TestWebKitAPI.WKWebExtensionUnpartitionedStorageTests/aboutBlankChildOfHostPermittedFrameSeesItsCookies()
 [ mac ] TestWebKitAPI.WKWebExtensionUnpartitionedStorageTests/broadcastChannelIsUnpartitionedInHostPermittedFrame()
 [ mac ] TestWebKitAPI.WKWebExtensionUnpartitionedStorageTests/cacheStorageIsUnpartitionedInHostPermittedFrame()

@@ -1613,56 +1613,66 @@ struct WKWebExtensionContextTests {
             browser.test.sendMessage('Ready')
             """
 
-        let manager = parseWebExtension(manifest: manifest, resources: ["background.js": backgroundScript], configuration: ._temporary())
-        let context = try requireNonNil(manager.context)
-        context.uniqueIdentifier = "org.webkit.test.extension (76C788B8)"
+        // Other test processes remove unknown extension data from the default data store, so use a store of its own.
+        try await withTemporaryWebsiteDataStore { dataStore, _ in
+            let configuration = WKWebExtensionController.Configuration._temporary()
+            configuration.defaultWebsiteDataStore = dataStore
 
-        manager.load()
-        try await manager.waitForTestMessage("Ready")
+            let manager = parseWebExtension(
+                manifest: manifest,
+                resources: ["background.js": backgroundScript],
+                configuration: configuration
+            )
+            let context = try requireNonNil(manager.context)
+            context.uniqueIdentifier = "org.webkit.test.extension (76C788B8)"
 
-        let oldOriginURL = context.baseURL
-        let dataStore: WKWebsiteDataStore = manager.controller.configuration.defaultWebsiteDataStore
+            manager.load()
+            try await manager.waitForTestMessage("Ready")
 
-        let oldLocalStorageDirectoryPath = await dataStore._originDirectory(
-            forTesting: oldOriginURL,
-            topOrigin: oldOriginURL,
-            type: WKWebsiteDataTypeLocalStorage
-        )
-        expectTrue(FileManager.default.fileExists(atPath: oldLocalStorageDirectoryPath))
+            let oldOriginURL = context.baseURL
+            expectEqual(manager.controller.configuration.defaultWebsiteDataStore, dataStore)
 
-        let oldServiceWorkerDirectoryPath = await dataStore._originDirectory(
-            forTesting: oldOriginURL,
-            topOrigin: oldOriginURL,
-            type: WKWebsiteDataTypeServiceWorkerRegistrations
-        )
-        expectEqual(FileManager.default.fileExists(atPath: oldServiceWorkerDirectoryPath), false)
+            let oldLocalStorageDirectoryPath = await dataStore._originDirectory(
+                forTesting: oldOriginURL,
+                topOrigin: oldOriginURL,
+                type: WKWebsiteDataTypeLocalStorage
+            )
+            expectTrue(FileManager.default.fileExists(atPath: oldLocalStorageDirectoryPath))
 
-        // Leave the unloaded context on the manager until the new one replaces it, because the manager unloads its
-        // context when it is destroyed, which asserts if the context is nil, such as when a check below throws.
-        try manager.controller.unload(context)
+            let oldServiceWorkerDirectoryPath = await dataStore._originDirectory(
+                forTesting: oldOriginURL,
+                topOrigin: oldOriginURL,
+                type: WKWebsiteDataTypeServiceWorkerRegistrations
+            )
+            expectEqual(FileManager.default.fileExists(atPath: oldServiceWorkerDirectoryPath), false)
 
-        let readLocalStorageBackgroundScript = """
-            browser.test.assertEq(localStorage.getItem('testkey'), 'testvalue')
-            browser.test.sendMessage('Migrated')
-            """
+            // Leave the unloaded context on the manager until the new one replaces it, because the manager unloads its
+            // context when it is destroyed, which asserts if the context is nil, such as when a check below throws.
+            try manager.controller.unload(context)
 
-        let newExtension = try requireNonNil(
-            WKWebExtension(manifestDictionary: manifest, resources: ["background.js": readLocalStorageBackgroundScript])
-        )
-        let newContext = WKWebExtensionContext(for: newExtension)
-        newContext.uniqueIdentifier = "org.webkit.test.extension (76C788B8)"
-        expectNotEqual(newContext.baseURL, oldOriginURL)
+            let readLocalStorageBackgroundScript = """
+                browser.test.assertEq(localStorage.getItem('testkey'), 'testvalue')
+                browser.test.sendMessage('Migrated')
+                """
 
-        try manager.controller.load(newContext)
+            let newExtension = try requireNonNil(
+                WKWebExtension(manifestDictionary: manifest, resources: ["background.js": readLocalStorageBackgroundScript])
+            )
+            let newContext = WKWebExtensionContext(for: newExtension)
+            newContext.uniqueIdentifier = "org.webkit.test.extension (76C788B8)"
+            expectNotEqual(newContext.baseURL, oldOriginURL)
 
-        manager.context = newContext
-        try await manager.waitForTestMessage("Migrated")
+            try manager.controller.load(newContext)
 
-        expectEqual(FileManager.default.fileExists(atPath: oldLocalStorageDirectoryPath), false)
-        expectEqual(FileManager.default.fileExists(atPath: oldServiceWorkerDirectoryPath), false)
+            manager.context = newContext
+            try await manager.waitForTestMessage("Migrated")
 
-        let oldOriginDirectory = (oldLocalStorageDirectoryPath as NSString).deletingLastPathComponent
-        expectEqual(FileManager.default.fileExists(atPath: oldOriginDirectory), false)
+            expectEqual(FileManager.default.fileExists(atPath: oldLocalStorageDirectoryPath), false)
+            expectEqual(FileManager.default.fileExists(atPath: oldServiceWorkerDirectoryPath), false)
+
+            let oldOriginDirectory = (oldLocalStorageDirectoryPath as NSString).deletingLastPathComponent
+            expectEqual(FileManager.default.fileExists(atPath: oldOriginDirectory), false)
+        }
     }
 }
 
