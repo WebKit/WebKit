@@ -54,6 +54,10 @@ final class Renderer {
 
     private var portalContentConversionPipelineState: (any MTLComputePipelineState)?
 
+    private struct PortalQuadDepthStencilStateError: Error {}
+
+    private var cachedPortalQuadDepthStencilState: (any MTLDepthStencilState)?
+
     private static let portalContentConversionShaderSource = """
         #include <metal_stdlib>
         using namespace metal;
@@ -314,7 +318,9 @@ final class Renderer {
     func render(
         meshInstances: LowLevelMeshInstanceArray,
         texture: any MTLTexture,
-        commandBuffer: any MTLCommandBuffer
+        commandBuffer: any MTLCommandBuffer,
+        portalQuads: Set<Int>,
+        coplanarGroups: [[Int]]
     ) throws {
         guard let renderer else {
             commandBuffer.commit()
@@ -351,10 +357,21 @@ final class Renderer {
             indices: &span,
             configuration: .init(cameraPosition: renderer.cameras[0].position)
         )
+        Self.applyPaintOrder(of: coplanarGroups, to: &indices)
         let tilePipelineState: (any MTLRenderPipelineState)? =
             tonemapEnabled ? nil : try colorAdjustTilePipelineState(for: texture.pixelFormat, rasterSampleCount: rasterSampleCount)
+        let portalQuadDepthStencil = portalQuads.isEmpty ? nil : try portalQuadDepthStencilState()
         renderer.render(using: commandBuffer) { state in
+            var drawsPortalQuads = false
             for index in indices {
+                if let portalQuadDepthStencil, portalQuads.contains(index) != drawsPortalQuads {
+                    drawsPortalQuads.toggle()
+                    if drawsPortalQuads {
+                        state.encoder.setDepthStencilState(portalQuadDepthStencil)
+                    } else {
+                        state.reset()
+                    }
+                }
                 state.render(meshInstancesArrayIndex: 0, meshInstanceIndex: index)
             }
             if let tilePipelineState {
@@ -388,10 +405,52 @@ final class Renderer {
         return pipelineState
     }
 
+    private func portalQuadDepthStencilState() throws -> any MTLDepthStencilState {
+        if let cachedPortalQuadDepthStencilState {
+            return cachedPortalQuadDepthStencilState
+        }
+        let descriptor = MTLDepthStencilDescriptor()
+        descriptor.label = "Portal Quad Depth Stencil"
+        descriptor.depthCompareFunction = .greaterEqual
+        descriptor.isDepthWriteEnabled = false
+        guard let depthStencilState = device.makeDepthStencilState(descriptor: descriptor) else {
+            throw PortalQuadDepthStencilStateError()
+        }
+        cachedPortalQuadDepthStencilState = depthStencilState
+        return depthStencilState
+    }
+
     func setFOV(_ fovYRadians: Float) {
         fovY = fovYRadians
     }
 
+    private static func applyPaintOrder(of coplanarGroups: [[Int]], to indices: inout [Int]) {
+        guard !coplanarGroups.isEmpty else {
+            return
+        }
+
+        var groupForIndex: [Int: (group: Int, isDrawn: Bool)] = [:]
+        for (group, members) in coplanarGroups.enumerated() {
+            for member in members {
+                groupForIndex[member] = (group, false)
+            }
+        }
+
+        var positions = Array(repeating: [Int](), count: coplanarGroups.count)
+        for (position, index) in indices.enumerated() {
+            if let group = groupForIndex[index]?.group {
+                groupForIndex[index]?.isDrawn = true
+                positions[group].append(position)
+            }
+        }
+
+        for (group, members) in coplanarGroups.enumerated() where positions[group].count > 1 {
+            let ordered = members.filter { groupForIndex[$0]?.isDrawn == true }
+            for (position, member) in zip(positions[group], ordered) {
+                indices[position] = member
+            }
+        }
+    }
 }
 
 #endif
