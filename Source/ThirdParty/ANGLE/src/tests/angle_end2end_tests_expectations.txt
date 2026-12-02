@@ -2736,7 +2736,6 @@
 42266907 WGPU : BlitFramebufferTest.NonZeroBaseDestination* = SKIP
 42266907 WGPU : BlitFramebufferTest.NonZeroBaseSourceStencil/* = SKIP
 42266907 WGPU : BlitFramebufferTest.NonZeroBaseSource/* = SKIP
-42266907 WGPU : BlitFramebufferTest.BlitSRGBToRGBOversizedSourceArea/* = SKIP
 42266907 WGPU : BlitFramebufferTest.drawBlitAndDrawAgain/* = SKIP
 42266907 WGPU : BlitFramebufferTest.scissorDrawBlitAndDrawAgain/* = SKIP
 42266907 WGPU : BlitFramebufferTest.FlippedBlits/* = SKIP
@@ -3210,6 +3209,11 @@
 
 // webkit.org/b/317381
 0 METAL : HardenedContextTest.RenderingFeedbackLoopWithStencilOnlyANGLE/* = SKIP
+
+// The Metal backend clips blits in floats and rounds the clipped edges away from zero, so that it
+// writes the wrong pixels when a clip edge falls on a pixel center or the call rectangles are very
+// large. https://bugs.webkit.org/show_bug.cgi?id=329559
+329559 METAL : BlitFramebufferTest.BlitsWithCoordinatesNearTheLimitsWriteTheRightPixels/* = SKIP
 
 // webkit.org/b/319849
 0 METAL : ClipDistanceAPPLETest.OneClipDistance/* = SKIP
