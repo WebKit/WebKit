@@ -65,7 +65,7 @@ private:
     size_t processRubyBase(size_t rubyBaseStart, std::span<InlineDisplay::Box>, Vector<WTF::Range<size_t>>& interlinearRubyColumnRangeList, Vector<size_t>& rubyBaseStartIndexListWithAnnotation);
     Vector<size_t> processRubyContent(std::span<InlineDisplay::Box>, const LineLayoutResult&);
 
-    inline InlineRect mapInlineRectLogicalToVisual(const InlineRect& logicalRect, const InlineRect& containerLogicalRect, WritingMode);
+    inline InlineRect mapInlineRectLogicalToPhysical(const InlineRect& logicalRect, const InlineRect& containerLogicalRect, WritingMode);
 
     void setInlineBoxGeometry(const Box& inlineBox, Layout::BoxGeometry&, const InlineRect&, bool isFirstInlineBoxFragment);
     void adjustVisualGeometryForDisplayBox(size_t displayBoxNodeIndex, InlineLayoutUnit& accumulatedOffset, InlineLayoutUnit lineBoxLogicalTop, const DisplayBoxTree&, std::span<InlineDisplay::Box>, const HashMap<const Box*, IsFirstLastIndex>&);
@@ -101,42 +101,42 @@ private:
     bool m_hasSeenRubyBase { false };
 };
 
-inline InlineRect InlineDisplayContentBuilder::mapInlineRectLogicalToVisual(const InlineRect& logicalRect, const InlineRect& containerLogicalRect, WritingMode writingMode)
+inline InlineRect InlineDisplayContentBuilder::mapInlineRectLogicalToPhysical(const InlineRect& logicalRect, const InlineRect& containerLogicalRect, WritingMode writingMode)
 {
-    InlineRect visualRect = logicalRect;
+    InlineRect physicalRect = logicalRect;
     switch (writingMode.computedWritingMode()) {
     case StyleWritingMode::HorizontalTb:
-        return visualRect;
+        return physicalRect;
 
     case StyleWritingMode::HorizontalBt:
-        visualRect.setTop(containerLogicalRect.height() - logicalRect.bottom());
-        return visualRect;
+        physicalRect.setTop(containerLogicalRect.height() - logicalRect.bottom());
+        return physicalRect;
 
     case StyleWritingMode::VerticalRl:
     case StyleWritingMode::SidewaysRl:
-        visualRect.setLeft(logicalRect.top());
-        visualRect.setTop(logicalRect.left());
-        visualRect.setWidth(logicalRect.height());
-        visualRect.setHeight(logicalRect.width());
-        return visualRect;
+        physicalRect.setLeft(logicalRect.top());
+        physicalRect.setTop(logicalRect.left());
+        physicalRect.setWidth(logicalRect.height());
+        physicalRect.setHeight(logicalRect.width());
+        return physicalRect;
 
     case StyleWritingMode::VerticalLr:
-        visualRect.setLeft(containerLogicalRect.height() - logicalRect.bottom());
-        visualRect.setTop(logicalRect.left());
-        visualRect.setWidth(logicalRect.height());
-        visualRect.setHeight(logicalRect.width());
-        return visualRect;
+        physicalRect.setLeft(containerLogicalRect.height() - logicalRect.bottom());
+        physicalRect.setTop(logicalRect.left());
+        physicalRect.setWidth(logicalRect.height());
+        physicalRect.setHeight(logicalRect.width());
+        return physicalRect;
 
     case StyleWritingMode::SidewaysLr:
-        visualRect.setLeft(logicalRect.top());
-        visualRect.setTop(containerLogicalRect.width() - logicalRect.right());
-        visualRect.setWidth(logicalRect.height());
-        visualRect.setHeight(logicalRect.width());
-        return visualRect;
+        physicalRect.setLeft(logicalRect.top());
+        physicalRect.setTop(containerLogicalRect.width() - logicalRect.right());
+        physicalRect.setWidth(logicalRect.height());
+        physicalRect.setHeight(logicalRect.width());
+        return physicalRect;
 
     default:
         ASSERT_NOT_REACHED();
-        return visualRect;
+        return physicalRect;
     }
 }
 

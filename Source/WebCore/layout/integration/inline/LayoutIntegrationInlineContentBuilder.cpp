@@ -485,7 +485,7 @@ void InlineContentBuilder::computeOverflowFromBoxes(InlineContent& inlineContent
             if (auto ellipsis = inlineContent.displayContent().lineEllipsis(lineIndex); ellipsis && ellipsis->type == InlineDisplay::Line::Ellipsis::Type::Block) {
                 // Like text, the ellipsis overflows the line only in the inline direction: its rect is as tall as the root inline box, which
                 // can be taller than the line (e.g. with a small line-height).
-                auto ellipsisScrollableOverflowRect = ellipsis->visualRect;
+                auto ellipsisScrollableOverflowRect = ellipsis->blockStartRelativePhysicalRect;
                 if (line.isHorizontal()) {
                     ellipsisScrollableOverflowRect.setY(lineScrollableOverflowRect.y());
                     ellipsisScrollableOverflowRect.setHeight(lineScrollableOverflowRect.height());
@@ -494,7 +494,7 @@ void InlineContentBuilder::computeOverflowFromBoxes(InlineContent& inlineContent
                     ellipsisScrollableOverflowRect.setWidth(lineScrollableOverflowRect.width());
                 }
                 lineScrollableOverflowRect.unite(ellipsisScrollableOverflowRect);
-                lineInkOverflowRect.unite(ellipsis->visualRect);
+                lineInkOverflowRect.unite(ellipsis->blockStartRelativePhysicalRect);
             }
         }
 

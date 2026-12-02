@@ -125,21 +125,21 @@ bool InlineFormattingUtils::inlineLevelBoxAffectsLineBox(const InlineLevelBox& i
     return false;
 }
 
-InlineRect InlineFormattingUtils::flipVisualRectToLogicalForWritingMode(const InlineRect& visualRect, WritingMode writingMode)
+InlineRect InlineFormattingUtils::flipPhysicalRectToLogicalForWritingMode(const InlineRect& physicalRect, WritingMode writingMode)
 {
     switch (writingMode.blockDirection()) {
     case FlowDirection::TopToBottom:
     case FlowDirection::BottomToTop:
-        return visualRect;
+        return physicalRect;
     case FlowDirection::LeftToRight:
     case FlowDirection::RightToLeft:
         // FIXME: While vertical-lr and vertical-rl modes do differ in the ordering direction of line boxes
         // in a block container (see: https://drafts.csswg.org/css-writing-modes/#block-flow)
         // we ignore it for now as RenderBlock takes care of it for us.
-        return InlineRect { visualRect.left(), visualRect.top(), visualRect.height(), visualRect.width() };
+        return InlineRect { physicalRect.left(), physicalRect.top(), physicalRect.height(), physicalRect.width() };
     }
     ASSERT_NOT_REACHED();
-    return visualRect;
+    return physicalRect;
 }
 
 InlineLayoutUnit InlineFormattingUtils::computedTextIndentForFirstLine(const ElementBox& root, InlineLayoutUnit availableWidth)

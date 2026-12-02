@@ -1507,10 +1507,10 @@ NODELETE static FloatRect visibleLineRectIncludingEllipsis(const InlineDisplay::
     auto ellipsis = displayContent.lineEllipsis(lineIndex);
     auto rect = line.lineBoxRect();
     if (line.isLeftToRightInlineDirection()) {
-        auto visibleLineBoxRight = std::min(rect.maxX(), ellipsis->visualRect.maxX());
+        auto visibleLineBoxRight = std::min(rect.maxX(), ellipsis->blockStartRelativePhysicalRect.maxX());
         return { rect.location(), FloatPoint { visibleLineBoxRight, rect.maxY() } };
     }
-    auto visibleLineBoxLeft = std::max(rect.x(), ellipsis->visualRect.x());
+    auto visibleLineBoxLeft = std::max(rect.x(), ellipsis->blockStartRelativePhysicalRect.x());
     return { FloatPoint { visibleLineBoxLeft, rect.y() }, FloatPoint { rect.maxX(), rect.maxY() } };
 };
 

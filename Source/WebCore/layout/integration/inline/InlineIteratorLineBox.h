@@ -396,7 +396,7 @@ inline FloatRect LineBox::ellipsisVisualRect(AdjustedForSelection adjustedForSel
 {
     ASSERT(hasEllipsis());
 
-    auto visualRect = lineEllipsis().visualRect;
+    auto visualRect = lineEllipsis().blockStartRelativePhysicalRect;
 
     // FIXME: Add pixel snapping here.
     if (adjustedForSelection == AdjustedForSelection::No) {

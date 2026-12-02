@@ -132,7 +132,7 @@ void Content::moveLineInBlockDirection(size_t lineIndex, float offset)
     if (line.hasEllipsis()) {
         auto ellipsis = *lineEllipsis(lineIndex);
         auto physicalOffset = line.isHorizontal() ? FloatSize { { }, offset } : FloatSize { offset, { } };
-        ellipsis.visualRect.move(physicalOffset);
+        ellipsis.blockStartRelativePhysicalRect.move(physicalOffset);
         setLineEllipsis(lineIndex, WTF::move(ellipsis));
     }
 }
@@ -148,7 +148,7 @@ void Content::shrinkLineInBlockDirection(size_t lineIndex, float delta)
     if (line.hasEllipsis()) {
         auto ellipsis = *lineEllipsis(lineIndex);
         auto physicalDelta = line.isHorizontal() ? FloatSize { { }, delta } : FloatSize { delta, { } };
-        ellipsis.visualRect.contract(physicalDelta);
+        ellipsis.blockStartRelativePhysicalRect.contract(physicalDelta);
         setLineEllipsis(lineIndex, WTF::move(ellipsis));
     }
 }

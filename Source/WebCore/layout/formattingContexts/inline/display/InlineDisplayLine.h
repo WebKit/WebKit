@@ -89,8 +89,7 @@ public:
     struct Ellipsis {
         enum class Type : uint8_t { Inline, Block };
         Type type { Type::Inline };
-        // This is block-start relative, like Box::blockStartRelativePhysicalRect().
-        FloatRect visualRect;
+        FloatRect blockStartRelativePhysicalRect;
         AtomString text;
     };
     bool hasEllipsis() const { return m_hasEllipsis; }

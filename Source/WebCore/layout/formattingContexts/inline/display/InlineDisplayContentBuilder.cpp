@@ -296,14 +296,14 @@ void InlineDisplayContentBuilder::appendBlockLevelDisplayBox(const Line::Run& li
     });
 }
 
-void InlineDisplayContentBuilder::appendRootInlineBoxDisplayBox(const InlineRect& rootInlineBoxVisualRect, bool lineHasContent, InlineDisplay::Boxes& boxes) const
+void InlineDisplayContentBuilder::appendRootInlineBoxDisplayBox(const InlineRect& rootInlineBoxPhysicalRect, bool lineHasContent, InlineDisplay::Boxes& boxes) const
 {
     boxes.append({ lineIndex()
         , InlineDisplay::Box::Type::RootInlineBox
         , root()
         , UBIDI_DEFAULT_LTR
-        , rootInlineBoxVisualRect
-        , rootInlineBoxVisualRect
+        , rootInlineBoxPhysicalRect
+        , rootInlineBoxPhysicalRect
         , isFirstFormattedLine()
         , { }
         , { }
@@ -366,18 +366,18 @@ void InlineDisplayContentBuilder::insertRubyAnnotationBoxes(const Vector<size_t>
 
     for (auto baseIndex : rubyBaseStartIndexListWithAnnotation | std::views::reverse) {
         CheckedRef annotationBox = *boxes[baseIndex].layoutBox().associatedRubyAnnotationBox();
-        auto annotationBorderBoxVisualRect = [&] {
+        auto annotationBorderBoxPhysicalRect = [&] {
             // FIXME: We may wanna go back to full logical geometry on BoxGeometry (instead of this with visual left) and resolve it when
             // render tree needs it.
             auto borderBoxLogicalRect = InlineRect { BoxGeometry::borderBoxRect(formattingContext().geometryForBox(annotationBox)) };
             borderBoxLogicalRect.setTop(borderBoxLogicalRect.top() - lineBoxLogicalRect.top());
-            auto visualRect = mapInlineRectLogicalToVisual(borderBoxLogicalRect, lineBoxLogicalRect, writingMode);
+            auto physicalRect = mapInlineRectLogicalToPhysical(borderBoxLogicalRect, lineBoxLogicalRect, writingMode);
             if (writingMode.isLineOverLeft())
-                visualRect.setTop(borderBoxLogicalRect.left());
-            isHorizontalWritingMode ? visualRect.moveVertically(lineBoxLogicalRect.top()) : visualRect.moveHorizontally(lineBoxLogicalRect.top());
-            return visualRect;
+                physicalRect.setTop(borderBoxLogicalRect.left());
+            isHorizontalWritingMode ? physicalRect.moveVertically(lineBoxLogicalRect.top()) : physicalRect.moveHorizontally(lineBoxLogicalRect.top());
+            return physicalRect;
         };
-        auto borderBoxRect = annotationBorderBoxVisualRect();
+        auto borderBoxRect = annotationBorderBoxPhysicalRect();
         boxes.insert(baseIndex + 1, { lineIndex()
             , InlineDisplay::Box::Type::AtomicInlineBox
             , annotationBox
@@ -404,12 +404,12 @@ void InlineDisplayContentBuilder::processNonBidiContent(const LineLayoutResult& 
     auto& lineBox = this->lineBox();
     auto writingMode = root().style().writingMode();
     auto lineBoxLogicalRect = lineBox.logicalRect();
-    auto lineBoxVisualOffset = m_displayLine.topLeft();
+    auto lineBoxPhysicalOffset = m_displayLine.topLeft();
 
     auto rootLogicalRect = lineBox.logicalRectForRootInlineBox();
-    auto rootVisualRect = mapInlineRectLogicalToVisual(rootLogicalRect, lineBoxLogicalRect, writingMode);
-    rootVisualRect.moveBy(lineBoxVisualOffset);
-    appendRootInlineBoxDisplayBox(rootVisualRect, lineBox.rootInlineBox().hasContent(), boxes);
+    auto rootPhysicalRect = mapInlineRectLogicalToPhysical(rootLogicalRect, lineBoxLogicalRect, writingMode);
+    rootPhysicalRect.moveBy(lineBoxPhysicalOffset);
+    appendRootInlineBoxDisplayBox(rootPhysicalRect, lineBox.rootInlineBox().hasContent(), boxes);
 
     Vector<size_t> blockLevelOutOfFlowBoxList;
     auto textSpacingAdjustment = 0.f;
@@ -476,38 +476,38 @@ void InlineDisplayContentBuilder::processNonBidiContent(const LineLayoutResult& 
             return { };
         }();
 
-        auto visualRectRelativeToRoot = [&] {
-            auto visualRect = mapInlineRectLogicalToVisual(logicalRect, lineBoxLogicalRect, writingMode);
-            visualRect.moveBy(lineBoxVisualOffset);
-            return visualRect;
+        auto physicalRectRelativeToRoot = [&] {
+            auto physicalRect = mapInlineRectLogicalToPhysical(logicalRect, lineBoxLogicalRect, writingMode);
+            physicalRect.moveBy(lineBoxPhysicalOffset);
+            return physicalRect;
         }();
 
         auto createDisplayBoxForRun = [&] {
             if (lineRun.isText())
-                appendTextDisplayBox(lineRun, visualRectRelativeToRoot, boxes);
+                appendTextDisplayBox(lineRun, physicalRectRelativeToRoot, boxes);
             else if (lineRun.isSoftLineBreak())
-                appendSoftLineBreakDisplayBox(lineRun, visualRectRelativeToRoot, boxes);
+                appendSoftLineBreakDisplayBox(lineRun, physicalRectRelativeToRoot, boxes);
             else if (lineRun.isHardLineBreak())
-                appendHardLineBreakDisplayBox(lineRun, visualRectRelativeToRoot, boxes);
+                appendHardLineBreakDisplayBox(lineRun, physicalRectRelativeToRoot, boxes);
             else if (lineRun.isAtomicInlineBox())
-                appendAtomicInlineLevelDisplayBox(lineRun, visualRectRelativeToRoot, boxes);
+                appendAtomicInlineLevelDisplayBox(lineRun, physicalRectRelativeToRoot, boxes);
             else if (lineRun.isInlineBoxStart())
-                appendInlineBoxDisplayBox(lineRun, lineBox.inlineLevelBoxFor(lineRun), visualRectRelativeToRoot, boxes);
+                appendInlineBoxDisplayBox(lineRun, lineBox.inlineLevelBoxFor(lineRun), physicalRectRelativeToRoot, boxes);
             else if (lineRun.isLineSpanningInlineBoxStart()) {
                 // Line-spanning inline boxes show up as DOMRects via getClientRects().
                 // Empty rects are generally fine (e.g. <span><div></div></span>), but not when caused by intrusive floats preventing content from fitting on the line.
                 auto canHaveDisplayBoxEvenWhenEmpty = lineLayoutResult.hasContentfulInFlowContent() || !lineLayoutResult.floatContent.hasIntrusiveFloat;
                 if (canHaveDisplayBoxEvenWhenEmpty)
-                    appendInlineBoxDisplayBox(lineRun, lineBox.inlineLevelBoxFor(lineRun), visualRectRelativeToRoot, boxes);
+                    appendInlineBoxDisplayBox(lineRun, lineBox.inlineLevelBoxFor(lineRun), physicalRectRelativeToRoot, boxes);
             } else if (lineRun.isBlock()) {
                 // Block content should always be placed at the start of the content box even when floats shrink the line.
-                auto adjustedVisualRect = [&] {
+                auto adjustedPhysicalRect = [&] {
                     auto lineOffset = lineBoxLogicalRect.left() - lineLayoutResult.lineGeometry.initialLogicalTopLeft.x();
-                    auto rect = visualRectRelativeToRoot;
+                    auto rect = physicalRectRelativeToRoot;
                     writingMode.isHorizontal() ? rect.moveHorizontally(-lineOffset) : rect.moveVertically(-lineOffset);
                     return rect;
                 };
-                appendBlockLevelDisplayBox(lineRun, adjustedVisualRect(), boxes);
+                appendBlockLevelDisplayBox(lineRun, adjustedPhysicalRect(), boxes);
             } else
                 ASSERT_NOT_REACHED();
         };
@@ -693,12 +693,12 @@ void InlineDisplayContentBuilder::adjustVisualGeometryForDisplayBox(size_t displ
     };
     afterInlineBoxContent();
 
-    auto visualRect = [&] {
-        auto visualRect = mapInlineRectLogicalToVisual(logicalRect, lineBox().logicalRect(), rootWritingMode);
-        visualRect.moveBy(m_displayLine.topLeft());
-        return visualRect;
+    auto physicalRect = [&] {
+        auto physicalRect = mapInlineRectLogicalToPhysical(logicalRect, lineBox().logicalRect(), rootWritingMode);
+        physicalRect.moveBy(m_displayLine.topLeft());
+        return physicalRect;
     }();
-    displayBox.setRect(visualRect, visualRect);
+    displayBox.setRect(physicalRect, physicalRect);
 
     auto* inlineBox = lineBox().inlineLevelBoxFor(layoutBox);
     ASSERT(inlineBox);
@@ -760,12 +760,12 @@ void InlineDisplayContentBuilder::processBidiContent(const LineLayoutResult& lin
     auto hasInlineBox = false;
     auto createDisplayBoxesInVisualOrder = [&] {
         auto lineBoxLogicalRect = lineBox.logicalRect();
-        auto lineBoxVisualOffset = m_displayLine.topLeft();
+        auto lineBoxPhysicalOffset = m_displayLine.topLeft();
         auto rootLogicalRect = lineBox.logicalRectForRootInlineBox();
         rootLogicalRect.setLeft(m_displayLine.contentLogicalLeftIgnoringInlineDirection());
-        auto rootVisualRect = mapInlineRectLogicalToVisual(rootLogicalRect, lineBoxLogicalRect, writingMode);
-        rootVisualRect.moveBy(lineBoxVisualOffset);
-        appendRootInlineBoxDisplayBox(rootVisualRect, lineBox.rootInlineBox().hasContent(), boxes);
+        auto rootPhysicalRect = mapInlineRectLogicalToPhysical(rootLogicalRect, lineBoxLogicalRect, writingMode);
+        rootPhysicalRect.moveBy(lineBoxPhysicalOffset);
+        appendRootInlineBoxDisplayBox(rootPhysicalRect, lineBox.rootInlineBox().hasContent(), boxes);
 
         Vector<size_t> blockLevelOutOfFlowBoxList;
         auto contentLineRightEdge = contentLineLeftEdge;
@@ -814,29 +814,29 @@ void InlineDisplayContentBuilder::processBidiContent(const LineLayoutResult& lin
             }();
             logicalRect.setLeft(contentLineRightEdge);
 
-            auto visualRectRelativeToRoot = [&] {
-                auto visualRect = mapInlineRectLogicalToVisual(logicalRect, lineBoxLogicalRect, writingMode);
-                visualRect.moveBy(lineBoxVisualOffset);
-                return visualRect;
+            auto physicalRectRelativeToRoot = [&] {
+                auto physicalRect = mapInlineRectLogicalToPhysical(logicalRect, lineBoxLogicalRect, writingMode);
+                physicalRect.moveBy(lineBoxPhysicalOffset);
+                return physicalRect;
             }();
 
             if (lineRun.isText()) {
                 auto wordSpacingMargin = lineRun.isWordSeparator() ? layoutBox->style().fontCascade().wordSpacing() : 0.0f;
-                isHorizontalWritingMode ? visualRectRelativeToRoot.moveHorizontally(wordSpacingMargin) : visualRectRelativeToRoot.moveVertically(wordSpacingMargin);
-                appendTextDisplayBox(lineRun, visualRectRelativeToRoot, boxes);
+                isHorizontalWritingMode ? physicalRectRelativeToRoot.moveHorizontally(wordSpacingMargin) : physicalRectRelativeToRoot.moveVertically(wordSpacingMargin);
+                appendTextDisplayBox(lineRun, physicalRectRelativeToRoot, boxes);
                 contentLineRightEdge += logicalRect.width() + wordSpacingMargin;
                 displayBoxTree.append(parentDisplayBoxNodeIndex, boxes.size() - 1);
                 continue;
             }
             if (lineRun.isSoftLineBreak()) {
-                ASSERT((isHorizontalWritingMode && !visualRectRelativeToRoot.width()) || (!isHorizontalWritingMode && !visualRectRelativeToRoot.height()));
-                appendSoftLineBreakDisplayBox(lineRun, visualRectRelativeToRoot, boxes);
+                ASSERT((isHorizontalWritingMode && !physicalRectRelativeToRoot.width()) || (!isHorizontalWritingMode && !physicalRectRelativeToRoot.height()));
+                appendSoftLineBreakDisplayBox(lineRun, physicalRectRelativeToRoot, boxes);
                 displayBoxTree.append(parentDisplayBoxNodeIndex, boxes.size() - 1);
                 continue;
             }
             if (lineRun.isHardLineBreak()) {
-                ASSERT((isHorizontalWritingMode && !visualRectRelativeToRoot.width()) || (!isHorizontalWritingMode && !visualRectRelativeToRoot.height()));
-                appendHardLineBreakDisplayBox(lineRun, visualRectRelativeToRoot, boxes);
+                ASSERT((isHorizontalWritingMode && !physicalRectRelativeToRoot.width()) || (!isHorizontalWritingMode && !physicalRectRelativeToRoot.height()));
+                appendHardLineBreakDisplayBox(lineRun, physicalRectRelativeToRoot, boxes);
 
                 auto& boxGeometry = formattingContext().geometryForBox(layoutBox);
                 boxGeometry.setTopLeft({ lineLogicalLeft + contentLineRightEdge, lineLogicalTop + logicalRect.top() });
@@ -849,9 +849,9 @@ void InlineDisplayContentBuilder::processBidiContent(const LineLayoutResult& lin
                 auto parentWritingMode = layoutBox->parent().writingMode();
                 auto& boxGeometry = formattingContext().geometryForBox(layoutBox);
                 auto boxMarginLeft = marginLineLeft(boxGeometry, parentWritingMode);
-                isHorizontalWritingMode ? visualRectRelativeToRoot.moveHorizontally(boxMarginLeft) : visualRectRelativeToRoot.moveVertically(boxMarginLeft);
+                isHorizontalWritingMode ? physicalRectRelativeToRoot.moveHorizontally(boxMarginLeft) : physicalRectRelativeToRoot.moveVertically(boxMarginLeft);
 
-                appendAtomicInlineLevelDisplayBox(lineRun, visualRectRelativeToRoot, boxes);
+                appendAtomicInlineLevelDisplayBox(lineRun, physicalRectRelativeToRoot, boxes);
                 boxGeometry.setTopLeft({ lineLogicalLeft + contentLineRightEdge, lineLogicalTop + logicalRect.top() });
 
                 contentLineRightEdge += boxMarginLeft + logicalRect.width() + marginLineRight(boxGeometry, parentWritingMode);
@@ -894,14 +894,14 @@ void InlineDisplayContentBuilder::processBidiContent(const LineLayoutResult& lin
                 auto boxMarginLeft = marginLineLeft(boxGeometry, writingMode);
                 // Block content should always be placed at the start of the content box even when floats shrink the line.
                 auto lineOffset = lineBoxLogicalRect.left() - lineLayoutResult.lineGeometry.initialLogicalTopLeft.x();
-                isHorizontalWritingMode ? visualRectRelativeToRoot.moveHorizontally(lineOffset + boxMarginLeft) : visualRectRelativeToRoot.moveVertically(lineOffset + boxMarginLeft);
+                isHorizontalWritingMode ? physicalRectRelativeToRoot.moveHorizontally(lineOffset + boxMarginLeft) : physicalRectRelativeToRoot.moveVertically(lineOffset + boxMarginLeft);
 
                 auto updateEnclosingInlineBoxesGeometryWithBlock = [&] {
                     for (auto& displayBox : boxes) {
                         ASSERT(displayBox.isInlineBox());
                         if (!displayBox.isNonRootInlineBox())
                             continue;
-                        displayBox.setRect(visualRectRelativeToRoot, visualRectRelativeToRoot);
+                        displayBox.setRect(physicalRectRelativeToRoot, physicalRectRelativeToRoot);
                         displayBox.setHasContent();
                         CheckedRef inlineBox = displayBox.layoutBox();
                         setInlineBoxGeometry(inlineBox, formattingContext().geometryForBox(inlineBox), logicalRect, false);
@@ -909,7 +909,7 @@ void InlineDisplayContentBuilder::processBidiContent(const LineLayoutResult& lin
                 };
                 updateEnclosingInlineBoxesGeometryWithBlock();
 
-                appendBlockLevelDisplayBox(lineRun, visualRectRelativeToRoot, boxes);
+                appendBlockLevelDisplayBox(lineRun, physicalRectRelativeToRoot, boxes);
                 boxGeometry.setTopLeft({ lineLogicalLeft + contentLineRightEdge - lineOffset, lineLogicalTop + logicalRect.top() });
                 continue;
             }
