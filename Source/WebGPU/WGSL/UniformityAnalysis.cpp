@@ -384,6 +384,7 @@ std::optional<Error> UniformityGraph::processFunction(AST::Function& function)
                 switch (*builtin) {
                 case Builtin::NumWorkgroups:
                 case Builtin::WorkgroupId:
+                case Builtin::WorkgroupIndex:
                 case Builtin::NumSubgroups:
                     isNonUniform = false;
                     break;

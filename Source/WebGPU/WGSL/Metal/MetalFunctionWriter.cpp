@@ -1707,6 +1707,9 @@ void FunctionDefinitionWriter::visit(AST::BuiltinAttribute& builtin)
     case Builtin::GlobalInvocationId:
         m_body.append("[[thread_position_in_grid]]"_s);
         break;
+    case Builtin::GlobalInvocationIndex:
+        RELEASE_ASSERT_NOT_REACHED();
+        break;
     case Builtin::InstanceIndex:
         m_body.append("[[instance_id]]"_s);
         break;
@@ -1744,11 +1747,17 @@ void FunctionDefinitionWriter::visit(AST::BuiltinAttribute& builtin)
     case Builtin::NumSubgroups:
         m_body.append("[[simdgroups_per_threadgroup]]"_s);
         break;
+    case Builtin::ThreadsPerThreadgroup:
+        m_body.append("[[threads_per_threadgroup]]"_s);
+        break;
     case Builtin::VertexIndex:
         m_body.append("[[vertex_id]]"_s);
         break;
     case Builtin::WorkgroupId:
         m_body.append("[[threadgroup_position_in_grid]]"_s);
+        break;
+    case Builtin::WorkgroupIndex:
+        RELEASE_ASSERT_NOT_REACHED();
         break;
     }
 }

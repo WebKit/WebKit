@@ -122,6 +122,7 @@ namespace WGSL {
     value(FragDepth, frag_depth) \
     value(FrontFacing, front_facing) \
     value(GlobalInvocationId, global_invocation_id) \
+    value(GlobalInvocationIndex, global_invocation_index) \
     value(InstanceIndex, instance_index) \
     value(LocalInvocationId, local_invocation_id) \
     value(LocalInvocationIndex, local_invocation_index) \
@@ -134,8 +135,10 @@ namespace WGSL {
     value(SubgroupId, subgroup_id) \
     value(SubgroupInvocationId, subgroup_invocation_id) \
     value(SubgroupSize, subgroup_size) \
+    value(ThreadsPerThreadgroup, threads_per_threadgroup) \
     value(VertexIndex, vertex_index) \
     value(WorkgroupId, workgroup_id) \
+    value(WorkgroupIndex, workgroup_index) \
 
 #define ENUM_Extension(value) \
     value(ClipDistances, clip_distances, 1 << 0) \
@@ -146,6 +149,7 @@ namespace WGSL {
 
 #define ENUM_LanguageFeature(value) \
     value(FragmentDepth, fragment_depth, 1 << 7) \
+    value(LinearIndexing, linear_indexing, 1 << 8) \
     value(Packed4x8IntegerDotProduct, packed_4x8_integer_dot_product, 1 << 0) \
     value(PointerCompositeAccess, pointer_composite_access, 1 << 1) \
     value(ReadonlyAndReadwriteStorageTextures, readonly_and_readwrite_storage_textures, 1 << 2) \

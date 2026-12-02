@@ -65,6 +65,7 @@ public:
     TypeStore& types() LIFETIME_BOUND { return m_types; }
     AST::Builder& astBuilder() LIFETIME_BOUND { return m_astBuilder; }
 
+    CallGraph& callGraph() { return *m_callGraph; }
     const CallGraph& callGraph() const { return *m_callGraph; }
     void setCallGraph(CallGraph&& callGraph)
     {

@@ -80,8 +80,11 @@ public:
         String originalName;
         HashSet<const Global*> usedGlobals { };
         Vector<TextureSamplerPair> textureSamplerPairs { };
+        bool usesWorkgroupIndex { false };
+        bool usesGlobalInvocationIndex { false };
     };
 
+    Vector<EntryPoint>& entrypoints() LIFETIME_BOUND { return m_entrypoints; }
     const Vector<EntryPoint>& entrypoints() const LIFETIME_BOUND { return m_entrypoints; }
     const Vector<Callee>& callees(AST::Function& function) const LIFETIME_BOUND { return m_calleeMap.find(&function)->value; }
 

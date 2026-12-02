@@ -621,6 +621,7 @@ void ShaderModule::populateFragmentInputs(const WGSL::Type& type, ShaderModule::
                 populateShaderModuleState(entryPointName).usesFrontFacingInInput = true;
                 break;
             case GlobalInvocationId:
+            case GlobalInvocationIndex:
                 break;
             case InstanceIndex:
                 break;
@@ -650,10 +651,12 @@ void ShaderModule::populateFragmentInputs(const WGSL::Type& type, ShaderModule::
             case SubgroupId:
                 break;
             case NumSubgroups:
+            case ThreadsPerThreadgroup:
                 break;
             case VertexIndex:
                 break;
             case WorkgroupId:
+            case WorkgroupIndex:
                 break;
             }
         }

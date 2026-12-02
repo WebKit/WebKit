@@ -719,8 +719,8 @@ Result<std::optional<AST::Attribute::Ref>> Parser<Lexer>::parseAttribute()
         CONSUME_TYPE(ParenLeft);
         PARSE(name, Identifier);
         auto* builtin = parseBuiltin(name);
-        if (!builtin)
-            FAIL("Unknown builtin value. Expected 'clip_distances', 'vertex_index', 'instance_index', 'position', 'primitive_index', 'front_facing', 'frag_depth', 'sample_index', 'sample_mask', 'local_invocation_id', 'local_invocation_index', 'global_invocation_id', 'workgroup_id' or 'num_workgroups'"_s);
+        if (!builtin || *builtin == Builtin::ThreadsPerThreadgroup)
+            FAIL("Unknown builtin value. Expected 'clip_distances', 'vertex_index', 'instance_index', 'position', 'primitive_index', 'front_facing', 'frag_depth', 'sample_index', 'sample_mask', 'local_invocation_id', 'local_invocation_index', 'global_invocation_id', 'global_invocation_index', 'workgroup_id', 'workgroup_index' or 'num_workgroups'"_s);
         switch (*builtin) {
         case Builtin::FragDepth:
             m_shaderModule.setUsesFragDepth();

@@ -221,6 +221,8 @@ struct EntryPointInformation {
     size_t sizeForWorkgroupVariables { 0 };
     size_t bindingCount { 0 };
     bool usesInvariant { false };
+    bool usesWorkgroupIndex { false };
+    bool usesGlobalInvocationIndex { false };
 };
 
 } // namespace Reflection

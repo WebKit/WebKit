@@ -1159,6 +1159,8 @@ std::optional<Error> RewriteGlobalVariables::visitEntryPoint(const CallGraph::En
 
     switch (m_stage) {
     case ShaderStage::Compute: {
+        m_entryPointInformation->usesWorkgroupIndex = entryPoint.usesWorkgroupIndex;
+        m_entryPointInformation->usesGlobalInvocationIndex = entryPoint.usesGlobalInvocationIndex;
         for (auto& attribute : entryPoint.function.attributes()) {
             auto* workgroupSize = dynamicDowncast<AST::WorkgroupSizeAttribute>(attribute);
             if (!workgroupSize)
