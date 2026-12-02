@@ -35,9 +35,14 @@ namespace WebCore {
 
 class MathMLOperatorElement;
 
+namespace Paint {
+class MathMLPainter;
+}
+
 class RenderMathMLOperator : public RenderMathMLToken {
     WTF_MAKE_TZONE_ALLOCATED(RenderMathMLOperator);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderMathMLOperator);
+    friend class Paint::MathMLPainter;
 public:
     RenderMathMLOperator(Type, MathMLOperatorElement&, UniqueRef<Style::ComputedStyle>&&);
     RenderMathMLOperator(Type, Document&, UniqueRef<Style::ComputedStyle>&&);
@@ -80,7 +85,6 @@ private:
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() final;
     void constrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit& minContentLogicalWidthContribution, LayoutUnit& maxContentLogicalWidthContribution) const final;
     void layoutBlock(RelayoutChildren, LayoutUnit pageLogicalHeight = 0_lu) final;
-    void paint(PaintInfo&, const LayoutPoint&) final;
 
     ASCIILiteral renderName() const final { return isAnonymous() ? "RenderMathMLOperator (anonymous)"_s : "RenderMathMLOperator"_s; }
     bool isRenderMathMLOperator() const final { return true; }

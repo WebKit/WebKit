@@ -29,7 +29,6 @@
 
 #if ENABLE(MATHML)
 
-#include "BlockPainter.h"
 #include "GraphicsContext.h"
 #include "MathMLNames.h"
 #include "PaintInfo.h"
@@ -46,10 +45,6 @@ namespace WebCore {
 using namespace MathMLNames;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderMathMLMenclose);
-
-// The MathML in HTML5 implementation note suggests drawing the left part of longdiv with a parenthesis.
-// For now, we use a Bezier curve and this somewhat arbitrary value.
-const unsigned short longDivLeftSpace = 10;
 
 RenderMathMLMenclose::RenderMathMLMenclose(MathMLMencloseElement& element, UniqueRef<Style::ComputedStyle>&& style)
     : RenderMathMLRow(Type::MathMLMenclose, element, WTF::move(style))
@@ -209,156 +204,6 @@ void RenderMathMLMenclose::layoutBlock(RelayoutChildren relayoutChildren, Layout
     layoutOutOfFlowBoxes(relayoutChildren);
 }
 
-// GraphicsContext::drawLine does not seem appropriate to draw menclose lines.
-// To avoid unexpected behaviors and inconsistency with other notations, we just use strokePath.
-static void drawLine(PaintInfo& info, const LayoutUnit& xStart, const LayoutUnit& yStart, const LayoutUnit& xEnd, const LayoutUnit& yEnd)
-{
-    Path line;
-    line.moveTo(LayoutPoint(xStart, yStart));
-    line.addLineTo(LayoutPoint(xEnd, yEnd));
-    info.context().strokePath(line);
-}
-
-void RenderMathMLMenclose::paint(PaintInfo& info, const LayoutPoint& paintOffset)
-{
-    Paint::BlockPainter::paint(*this, info, paintOffset);
-
-    if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || usedStyle().visibility() != UsedVisibility::Visible)
-        return;
-
-    LayoutUnit thickness = ruleThickness();
-
-    // Make a copy of the PaintInfo because applyTransform will modify its rect.
-    PaintInfo paintInfo(info);
-    GraphicsContextStateSaver stateSaver(paintInfo.context());
-
-    paintInfo.context().setStrokeThickness(thickness);
-    paintInfo.context().setStrokeStyle(StrokeStyle::SolidStroke);
-    paintInfo.context().setStrokeColor(protect(style())->visitedDependentColorApplyingColorFilter());
-    paintInfo.context().setFillColor(Color::transparentBlack);
-    paintInfo.applyTransform(AffineTransform().translate(paintOffset + location()));
-
-    // In the MathML in HTML5 implementation note, the "left" notation is described as follows:
-    // - center of the left vertical bar is at 3\xi_8 padding + \xi_8 border/2 = 7\xi_8/2
-    // - top space is Overbar Vertical Gap + Overbar Rule Thickness = 3\xi_8 + \xi_8 = 4\xi_8
-    // - bottom space is Underbar Vertical Gap + Underbar Rule Thickness = 3\xi_8 + \xi_8 = 4\xi_8
-    if (hasNotation(MathMLMencloseElement::Left)) {
-        LayoutUnit x = m_contentRect.x() - 7 * thickness / 2;
-        LayoutUnit yStart = m_contentRect.y() - 4 * thickness;
-        LayoutUnit yEnd = m_contentRect.maxY() + 4 * thickness;
-        drawLine(info, x, yStart, x, yEnd);
-    }
-
-    // In the MathML in HTML5 implementation note, the "right" notation is described as follows:
-    // - center of the right vertical bar is at 3\xi_8 padding + \xi_8 border/2 = 7\xi_8/2
-    // - top space is Overbar Vertical Gap + Overbar Rule Thickness = 3\xi_8 + \xi_8 = 4\xi_8
-    // - bottom space is Underbar Vertical Gap + Underbar Rule Thickness = 3\xi_8 + \xi_8 = 4\xi_8
-    if (hasNotation(MathMLMencloseElement::Right)) {
-        LayoutUnit x = m_contentRect.maxX() + 7 * thickness / 2;
-        LayoutUnit yStart = m_contentRect.y() - 4 * thickness;
-        LayoutUnit yEnd = m_contentRect.maxY() + 4 * thickness;
-        drawLine(info, x, yStart, x, yEnd);
-    }
-
-    // In the MathML in HTML5 implementation note, the "vertical" notation is horizontally centered.
-    if (hasNotation(MathMLMencloseElement::VerticalStrike)) {
-        LayoutUnit x = m_contentRect.x() + (m_contentRect.width() - thickness) / 2;
-        LayoutUnit yStart = m_contentRect.y();
-        LayoutUnit yEnd = m_contentRect.maxY();
-        drawLine(info, x, yStart, x, yEnd);
-    }
-
-    // In the MathML in HTML5 implementation note, the "top" notation is described as follows:
-    // - middle of the top horizontal bar is at Vertical Gap + Rule Thickness / 2 = 7\xi_8/2
-    // - left and right spaces have size 4\xi_8
-    if (hasNotation(MathMLMencloseElement::Top)) {
-        LayoutUnit y = m_contentRect.y() - 7 * thickness / 2;
-        LayoutUnit xStart = m_contentRect.x() - 4 * thickness;
-        LayoutUnit xEnd = m_contentRect.maxX() + 4 * thickness;
-        drawLine(info, xStart, y, xEnd, y);
-    }
-
-    // In the MathML in HTML5 implementation note, the "bottom" notation is described as follows:
-    // - middle of the bottom horizontal bar is at Vertical Gap + Rule Thickness / 2 = 7\xi_8/2
-    // - left and right spaces have size 4\xi_8
-    if (hasNotation(MathMLMencloseElement::Bottom)) {
-        LayoutUnit y = m_contentRect.maxY() + 7 * thickness / 2;
-        LayoutUnit xStart = m_contentRect.x() - 4 * thickness;
-        LayoutUnit xEnd = m_contentRect.maxX() + 4 * thickness;
-        drawLine(info, xStart, y, xEnd, y);
-    }
-
-    // In the MathML in HTML5 implementation note, the "vertical" notation is vertically centered.
-    if (hasNotation(MathMLMencloseElement::HorizontalStrike)) {
-        LayoutUnit y = m_contentRect.y() + (m_contentRect.height() - thickness) / 2;
-        LayoutUnit xStart = m_contentRect.x();
-        LayoutUnit xEnd = m_contentRect.maxX();
-        drawLine(info, xStart, y, xEnd, y);
-    }
-
-    // In the MathML in HTML5 implementation note, the "updiagonalstrike" goes from the bottom left corner
-    // to the top right corner.
-    if (hasNotation(MathMLMencloseElement::UpDiagonalStrike))
-        drawLine(info, m_contentRect.x(), m_contentRect.maxY(), m_contentRect.maxX(), m_contentRect.y());
-
-    // In the MathML in HTML5 implementation note, the "downdiagonalstrike" goes from the top left corner
-    // to the bottom right corner.
-    if (hasNotation(MathMLMencloseElement::DownDiagonalStrike))
-        drawLine(info, m_contentRect.x(), m_contentRect.y(), m_contentRect.maxX(), m_contentRect.maxY());
-
-    // In the MathML in HTML5 implementation note, the "roundedbox" has radii size 3\xi_8 and is obtained
-    // by inflating the content box by 3\xi_8 + \xi_8/2 = 7\xi_8/2
-    if (hasNotation(MathMLMencloseElement::RoundedBox)) {
-        LayoutSize radiiSize(3 * thickness, 3 * thickness);
-        LayoutRoundedRect::Radii radii(radiiSize, radiiSize, radiiSize, radiiSize);
-        LayoutRoundedRect roundedRect(m_contentRect, radii);
-        roundedRect.inflate(7 * thickness / 2);
-        Path path;
-        path.addRoundedRect(roundedRect);
-        paintInfo.context().strokePath(path);
-    }
-
-    // For longdiv, we use our own rules for now:
-    // - top space is like "top" notation
-    // - bottom space is like "bottom" notation
-    // - right space is like "right" notation
-    // - left space is longDivLeftSpace * \xi_8
-    // - We subtract half of the thickness from these spaces to obtain "top", "bottom", "left"
-    //   and "right" coordinates.
-    // - The top bar is drawn from "right" to "left" and positioned at vertical offset "top".
-    // - The left part is draw as a quadratic Bezier curve with end points going from "top" to
-    //   "bottom" and positioned at horizontal offset "left".
-    // - In order to force the curvature of the left part, we use a middle point that is vertically
-    //   centered and shifted towards the right by longDivLeftSpace * \xi_8
-    if (hasNotation(MathMLMencloseElement::LongDiv)) {
-        LayoutUnit top = m_contentRect.y() - 7 * thickness / 2;
-        LayoutUnit bottom = m_contentRect.maxY() + 7 * thickness / 2;
-        LayoutUnit left = m_contentRect.x() - longDivLeftSpace * thickness + thickness / 2;
-        LayoutUnit right = m_contentRect.maxX() + 4 * thickness;
-        LayoutUnit midX = left + longDivLeftSpace * thickness;
-        LayoutUnit midY = (top + bottom) / 2;
-        Path path;
-        path.moveTo(LayoutPoint(right, top));
-        path.addLineTo(LayoutPoint(left, top));
-        path.addQuadCurveTo(LayoutPoint(midX, midY), FloatPoint(left, bottom));
-        paintInfo.context().strokePath(path);
-    }
-
-    // In the MathML in HTML5 implementation note, the "circle" notation is described as follows:
-    // - The center and axes are the same as the content bounding box.
-    // - The width of the bounding box is \xi_8/2 + contentWidth * \sqrt{2} + \xi_8/2
-    // - The height is \xi_8/2 + contentHeight * \sqrt{2} + \xi_8/2
-    if (hasNotation(MathMLMencloseElement::Circle)) {
-        LayoutRect ellipseRect;
-        ellipseRect.setWidth(m_contentRect.width() * std::numbers::sqrt2_v<float> + thickness);
-        ellipseRect.setHeight(m_contentRect.height() * std::numbers::sqrt2_v<float> + thickness);
-        ellipseRect.setX(m_contentRect.x() - (ellipseRect.width() - m_contentRect.width()) / 2);
-        ellipseRect.setY(m_contentRect.y() - (ellipseRect.height() - m_contentRect.height()) / 2);
-        Path path;
-        path.addEllipseInRect(ellipseRect);
-        paintInfo.context().strokePath(path);
-    }
-}
 
 }
 #endif // ENABLE(MATHML)

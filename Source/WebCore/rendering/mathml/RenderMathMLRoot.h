@@ -38,9 +38,14 @@ class MathMLRootElement;
 enum class RootType { SquareRoot, RootWithIndex };
 
 // Render base^(1/index), or sqrt(base) using radical notation.
+namespace Paint {
+class MathMLPainter;
+}
+
 class RenderMathMLRoot final : public RenderMathMLRow {
     WTF_MAKE_TZONE_ALLOCATED(RenderMathMLRoot);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderMathMLRoot);
+    friend class Paint::MathMLPainter;
 public:
     RenderMathMLRoot(MathMLRootElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderMathMLRoot();
@@ -60,7 +65,6 @@ private:
 
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() final;
     void layoutBlock(RelayoutChildren, LayoutUnit pageLogicalHeight = 0_lu) final;
-    void paint(PaintInfo&, const LayoutPoint&) final;
     std::optional<LayoutUnit> firstLineBaseline() const final;
 
     struct HorizontalParameters {

@@ -35,9 +35,14 @@ namespace WebCore {
 
 class MathMLTokenElement;
 
+namespace Paint {
+class MathMLPainter;
+}
+
 class RenderMathMLToken : public RenderMathMLBlock {
     WTF_MAKE_TZONE_ALLOCATED(RenderMathMLToken);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderMathMLToken);
+    friend class Paint::MathMLPainter;
 public:
     RenderMathMLToken(Type, MathMLTokenElement&, UniqueRef<Style::ComputedStyle>&&);
     RenderMathMLToken(Type, Document&, UniqueRef<Style::ComputedStyle>&&);
@@ -52,7 +57,6 @@ public:
     bool hasMathVariantGlyph() const;
 
 protected:
-    void paint(PaintInfo&, const LayoutPoint&) override;
     std::optional<LayoutUnit> firstLineBaseline() const override;
     void layoutBlock(RelayoutChildren, LayoutUnit pageLogicalHeight = 0_lu) override;
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() override;

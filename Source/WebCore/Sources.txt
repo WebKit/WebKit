@@ -3195,6 +3195,7 @@ rendering/paint/EllipsisBoxPainter.cpp @header:RenderStyleGetters @cost:5
 rendering/paint/FrameSetPainter.cpp
 rendering/paint/InlineBoxPainter.cpp @header:RenderStyleGetters @cost:6
 rendering/paint/MaskPainter.cpp @header:RenderStyleGetters @cost:4
+rendering/paint/MathMLPainter.cpp
 rendering/paint/NinePieceImagePainter.cpp @header:RenderStyleGetters @cost:5
 rendering/paint/OutlinePainter.cpp @header:RenderStyleGetters @cost:6
 rendering/paint/PaintClipPathScope.cpp

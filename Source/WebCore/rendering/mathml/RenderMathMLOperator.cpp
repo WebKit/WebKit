@@ -355,18 +355,6 @@ std::optional<LayoutUnit> RenderMathMLOperator::firstLineBaseline() const
     return RenderMathMLToken::firstLineBaseline();
 }
 
-void RenderMathMLOperator::paint(PaintInfo& info, const LayoutPoint& paintOffset)
-{
-    RenderMathMLToken::paint(info, paintOffset);
-    if (!useMathOperator())
-        return;
-
-    auto operatorTopLeft = paintOffset + location();
-    operatorTopLeft.move((writingMode().isBidiLTR() ? leadingSpace() : trailingSpace()) + borderLeft() + paddingLeft(), borderAndPaddingBefore());
-
-    m_mathOperator.paint(usedStyle(), info, operatorTopLeft, document().deviceScaleFactor());
-}
-
 }
 
 #endif

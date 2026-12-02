@@ -36,9 +36,14 @@ namespace WebCore {
 
 class MathMLFractionElement;
 
+namespace Paint {
+class MathMLPainter;
+}
+
 class RenderMathMLFraction final : public RenderMathMLRow {
     WTF_MAKE_TZONE_ALLOCATED(RenderMathMLFraction);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderMathMLFraction);
+    friend class Paint::MathMLPainter;
 public:
     RenderMathMLFraction(MathMLFractionElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderMathMLFraction();
@@ -53,7 +58,6 @@ private:
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() final;
     void layoutBlock(RelayoutChildren, LayoutUnit pageLogicalHeight = 0_lu) final;
     std::optional<LayoutUnit> firstLineBaseline() const final;
-    void paint(PaintInfo&, const LayoutPoint&) final;
     CheckedPtr<RenderMathMLOperator> unembellishedOperator() const final;
     bool isMathContentCentered() const final { return true; }
 

@@ -29,8 +29,13 @@
 #include "BlockHitTester.h"
 #include "BlockPainter.h"
 #include "FrameSetPainter.h"
+#include "MathMLPainter.h"
 #include "PaintInfo.h"
 #include "RenderFrameSet.h"
+#include "RenderMathMLFraction.h"
+#include "RenderMathMLMenclose.h"
+#include "RenderMathMLOperator.h"
+#include "RenderMathMLRoot.h"
 #include "RenderReplaced.h"
 #include "RenderTable.h"
 #include "RenderTableRow.h"
@@ -129,15 +134,25 @@ void paint(RenderElement& renderer, PaintInfo& paintInfo, const LayoutPoint& pai
     case RenderObject::Type::SVGInlineText:
         ASSERT_NOT_REACHED();
         return;
-    case RenderObject::Type::Replica:
 #if ENABLE(MATHML)
     case RenderObject::Type::MathMLFencedOperator:
-    case RenderObject::Type::MathMLFraction:
-    case RenderObject::Type::MathMLMenclose:
     case RenderObject::Type::MathMLOperator:
+        MathMLPainter::paintOperator(downcast<RenderMathMLOperator>(renderer), paintInfo, paintOffset);
+        return;
+    case RenderObject::Type::MathMLFraction:
+        MathMLPainter::paintFraction(downcast<RenderMathMLFraction>(renderer), paintInfo, paintOffset);
+        return;
+    case RenderObject::Type::MathMLMenclose:
+        MathMLPainter::paintMenclose(downcast<RenderMathMLMenclose>(renderer), paintInfo, paintOffset);
+        return;
     case RenderObject::Type::MathMLRoot:
+        MathMLPainter::paintRoot(downcast<RenderMathMLRoot>(renderer), paintInfo, paintOffset);
+        return;
     case RenderObject::Type::MathMLToken:
+        MathMLPainter::paintToken(downcast<RenderMathMLToken>(renderer), paintInfo, paintOffset);
+        return;
 #endif
+    case RenderObject::Type::Replica:
     case RenderObject::Type::SVGEllipse:
     case RenderObject::Type::SVGForeignObject:
     case RenderObject::Type::SVGGradientStop:

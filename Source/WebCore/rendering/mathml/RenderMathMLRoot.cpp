@@ -32,7 +32,6 @@
 
 #if ENABLE(MATHML)
 
-#include "BlockPainter.h"
 #include "FontCache.h"
 #include "FontCascadeInlines.h"
 #include "GraphicsContext.h"
@@ -302,43 +301,6 @@ std::optional<LayoutUnit> RenderMathMLRoot::firstLineBaseline() const
     }
 
     return RenderMathMLRow::firstLineBaseline();
-}
-
-void RenderMathMLRoot::paint(PaintInfo& info, const LayoutPoint& paintOffset)
-{
-    Paint::BlockPainter::paint(*this, info, paintOffset);
-
-    if (info.context().paintingDisabled() || usedStyle().visibility() != UsedVisibility::Visible || !isValid())
-        return;
-
-    // We draw the radical operator.
-    LayoutPoint radicalOperatorTopLeft = paintOffset + location();
-    LayoutUnit horizontalOffset = borderAndPaddingStart();
-    if (rootType() == RootType::RootWithIndex) {
-        CheckedRef index = getIndex();
-        LayoutUnit indexWidth = index->logicalWidth() + index->marginLogicalWidth();
-        auto horizontal = horizontalParameters(indexWidth);
-        horizontalOffset += horizontal.kernBeforeDegree + indexWidth + horizontal.kernAfterDegree;
-    }
-    radicalOperatorTopLeft.move(mirrorIfNeeded(horizontalOffset, m_radicalOperator.width()), m_radicalOperatorTop + borderAndPaddingBefore());
-    m_radicalOperator.paint(usedStyle(), info, radicalOperatorTopLeft, document().deviceScaleFactor());
-
-    // We draw the radical line.
-    LayoutUnit ruleThickness = verticalParameters().ruleThickness;
-    if (!ruleThickness)
-        return;
-    GraphicsContextStateSaver stateSaver(info.context());
-
-    info.context().setStrokeThickness(ruleThickness);
-    info.context().setStrokeStyle(StrokeStyle::SolidStroke);
-    info.context().setStrokeColor(protect(style())->visitedDependentColorApplyingColorFilter());
-    LayoutPoint ruleOffsetFrom = paintOffset + location() + LayoutPoint(0_lu, m_radicalOperatorTop + borderAndPaddingBefore() + ruleThickness / 2);
-    LayoutPoint ruleOffsetTo = ruleOffsetFrom;
-    horizontalOffset += m_radicalOperator.width();
-    ruleOffsetFrom.move(mirrorIfNeeded(horizontalOffset), 0_lu);
-    horizontalOffset += m_baseWidth;
-    ruleOffsetTo.move(mirrorIfNeeded(horizontalOffset), 0_lu);
-    info.context().drawLine(ruleOffsetFrom, ruleOffsetTo);
 }
 
 }
