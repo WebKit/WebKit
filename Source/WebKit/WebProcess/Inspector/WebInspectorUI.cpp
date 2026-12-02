@@ -304,9 +304,9 @@ void WebInspectorUI::setSiteIsolationDisablingAvailable(bool available)
     m_frontendAPIDispatcher->dispatchCommandWithResultAsync("setSiteIsolationDisablingAvailable"_s, { JSON::Value::create(available) });
 }
 
-void WebInspectorUI::save(Vector<InspectorFrontendClient::SaveData>&& saveDatas, bool forceSaveAs)
+void WebInspectorUI::save(SaveMode mode, Vector<InspectorFrontendClient::SaveData>&& saveDatas, bool forceSaveAs)
 {
-    sendToParentProcess(Messages::WebInspectorUIProxy::Save(WTF::move(saveDatas), forceSaveAs));
+    sendToParentProcess(Messages::WebInspectorUIProxy::Save(mode, WTF::move(saveDatas), forceSaveAs));
 }
 
 void WebInspectorUI::load(const WTF::String& path, CompletionHandler<void(const String&)>&& completionHandler)

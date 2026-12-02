@@ -798,9 +798,82 @@ RetainPtr<NSWindow> WebInspectorUIProxy::createFrontendWindow(NSRect savedWindow
     return window;
 }
 
-void WebInspectorUIProxy::showSavePanel(NSWindow *frontendWindow, NSURL *platformURL, Vector<InspectorFrontendClient::SaveData>&& saveDatas, bool forceSaveAs, CompletionHandler<void(NSURL *)>&& completionHandler)
+void WebInspectorUIProxy::showSavePanel(NSWindow *frontendWindow, NSURL *platformURL, InspectorFrontendClient::SaveMode mode, Vector<InspectorFrontendClient::SaveData>&& saveDatas, bool forceSaveAs, CompletionHandler<void(NSURL *)>&& completionHandler)
 {
     ASSERT(platformURL);
+
+    if (mode == InspectorFrontendClient::SaveMode::MultipleFiles) {
+        RetainPtr openPanel = [NSOpenPanel openPanel];
+        [openPanel setCanChooseFiles:NO];
+        [openPanel setCanChooseDirectories:YES];
+        [openPanel setCanCreateDirectories:YES];
+        [openPanel setPrompt:WEB_UI_STRING("Save", "Button label for the Web Inspector save-to-directory panel").createNSString().get()];
+
+        if (platformURL.isFileURL)
+            [openPanel setDirectoryURL:platformURL];
+
+        auto saveToDirectory = [saveDatas = WTF::move(saveDatas), completionHandler = WTF::move(completionHandler)](NSURL *directoryURL) mutable {
+            if (!directoryURL) {
+                completionHandler(nullptr);
+                return;
+            }
+
+            for (const auto& saveData : borrow(saveDatas)) {
+                RetainPtr fileURL = adoptNS([[NSURL alloc] initWithString:saveData.url.createNSString().get()]);
+                RetainPtr fileName = [fileURL lastPathComponent];
+                if (![fileName length] || [fileName hasPrefix:@"."] || [fileName containsString:@"/"]) {
+                    NSBeep();
+                    completionHandler(nullptr);
+                    return;
+                }
+
+                RetainPtr<NSData> dataContent;
+                if (saveData.base64Encoded) {
+                    const auto decodedData = base64Decode(saveData.content, { Base64DecodeOption::ValidatePadding });
+                    if (!decodedData) {
+                        NSBeep();
+                        completionHandler(nullptr);
+                        return;
+                    }
+                    dataContent = toNSData(decodedData->span());
+                } else
+                    dataContent = [saveData.content.createNSString() dataUsingEncoding:NSUTF8StringEncoding];
+
+                RetainPtr destinationURL = [directoryURL URLByAppendingPathComponent:fileName.get()];
+                RetainPtr baseName = [fileName stringByDeletingPathExtension];
+                RetainPtr extension = [fileName pathExtension];
+                for (size_t suffix = 2; ; ++suffix) {
+                    NSError *error = nil;
+                    if ([dataContent writeToURL:destinationURL.get() options:NSDataWritingWithoutOverwriting error:&error])
+                        break;
+                    if (![error.domain isEqualToString:NSCocoaErrorDomain] || error.code != NSFileWriteFileExistsError) {
+                        if (error)
+                            [NSApp presentError:error];
+                        else
+                            NSBeep();
+                        completionHandler(nullptr);
+                        return;
+                    }
+                    RetainPtr uniqueName = [NSString stringWithFormat:@"%@ (%zu)", baseName.get(), suffix];
+                    if ([extension length])
+                        uniqueName = [uniqueName stringByAppendingPathExtension:extension.get()];
+                    destinationURL = [directoryURL URLByAppendingPathComponent:uniqueName.get()];
+                }
+            }
+
+            completionHandler(directoryURL);
+        };
+
+        auto didShowModal = [openPanel, saveToDirectory = WTF::move(saveToDirectory)](NSInteger result) mutable {
+            saveToDirectory(result == NSModalResponseOK ? retainPtr([openPanel URL]).get() : nullptr);
+        };
+
+        if (RetainPtr window = frontendWindow ?: [NSApp keyWindow])
+            [openPanel beginSheetModalForWindow:window.get() completionHandler:makeBlockPtr(WTF::move(didShowModal)).get()];
+        else
+            didShowModal([openPanel runModal]);
+        return;
+    }
 
     RetainPtr savePanel = [NSSavePanel savePanel];
     [savePanel setExtensionHidden:NO];
@@ -808,13 +881,18 @@ void WebInspectorUIProxy::showSavePanel(NSWindow *frontendWindow, NSURL *platfor
     auto controller = adoptNS([[WKWebInspectorUISaveController alloc] initWithSaveDatas:WTF::move(saveDatas) savePanel:savePanel.get()]);
 
     auto saveToURL = [controller, completionHandler = WTF::move(completionHandler)] (NSURL *actualURL) mutable {
-        ASSERT(actualURL);
+        if (!actualURL) {
+            completionHandler(nullptr);
+            return;
+        }
 
         if ([controller base64Encoded]) {
             String contentString = [controller content];
             const auto decodedData = base64Decode(contentString, { Base64DecodeOption::ValidatePadding });
-            if (!decodedData)
+            if (!decodedData) {
+                completionHandler(nullptr);
                 return;
+            }
             RetainPtr dataContent = toNSData(decodedData->span());
             [dataContent writeToURL:actualURL atomically:YES];
         } else
@@ -837,8 +915,10 @@ void WebInspectorUIProxy::showSavePanel(NSWindow *frontendWindow, NSURL *platfor
         [savePanel setDirectoryURL:[platformURL URLByDeletingLastPathComponent]];
 
     auto didShowModal = [savePanel, saveToURL = WTF::move(saveToURL)] (NSInteger result) mutable {
-        if (result == NSModalResponseCancel)
+        if (result == NSModalResponseCancel) {
+            saveToURL(nullptr);
             return;
+        }
 
         ASSERT(result == NSModalResponseOK);
         saveToURL(retainPtr([savePanel URL]).get());
@@ -1076,7 +1156,7 @@ void WebInspectorUIProxy::platformRevealFileExternally(const String& path)
     [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ adoptNS([[NSURL alloc] initWithString:path.createNSString().get()]).get() ]];
 }
 
-void WebInspectorUIProxy::platformSave(Vector<InspectorFrontendClient::SaveData>&& saveDatas, bool forceSaveAs)
+void WebInspectorUIProxy::platformSave(InspectorFrontendClient::SaveMode mode, Vector<InspectorFrontendClient::SaveData>&& saveDatas, bool forceSaveAs)
 {
     RetainPtr<NSString> urlCommonPrefix;
     for (auto& item : borrow(saveDatas)) {
@@ -1095,8 +1175,9 @@ void WebInspectorUIProxy::platformSave(Vector<InspectorFrontendClient::SaveData>
         forceSaveAs = true;
     }
 
-    WebInspectorUIProxy::showSavePanel(m_inspectorWindow.get(), platformURL.get(), WTF::move(saveDatas), forceSaveAs, [urlCommonPrefix, protectedThis = Ref { *this }] (NSURL *actualURL) {
-        protectedThis->m_suggestedToActualURLMap.set(urlCommonPrefix.get(), actualURL);
+    WebInspectorUIProxy::showSavePanel(m_inspectorWindow.get(), platformURL.get(), mode, WTF::move(saveDatas), forceSaveAs, [urlCommonPrefix, protectedThis = Ref { *this }](NSURL *actualURL) {
+        if (actualURL)
+            protectedThis->m_suggestedToActualURLMap.set(urlCommonPrefix.get(), actualURL);
     });
 }
 

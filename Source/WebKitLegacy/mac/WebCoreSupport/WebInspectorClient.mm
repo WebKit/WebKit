@@ -396,6 +396,7 @@ bool WebInspectorFrontendClient::canSave(InspectorFrontendClient::SaveMode saveM
         return true;
 
     case InspectorFrontendClient::SaveMode::FileVariants:
+    case InspectorFrontendClient::SaveMode::MultipleFiles:
         return false;
     }
 
@@ -403,7 +404,7 @@ bool WebInspectorFrontendClient::canSave(InspectorFrontendClient::SaveMode saveM
     return false;
 }
 
-void WebInspectorFrontendClient::save(Vector<InspectorFrontendClient::SaveData>&& saveDatas, bool forceSaveAs)
+void WebInspectorFrontendClient::save(SaveMode, Vector<InspectorFrontendClient::SaveData>&& saveDatas, bool forceSaveAs)
 {
     // FIXME: Share with WebInspectorUIProxyMac.
 

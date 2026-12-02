@@ -491,7 +491,7 @@ void WebInspectorUIProxy::platformShowCertificate(const WebCore::CertificateInfo
     notImplemented();
 }
 
-void WebInspectorUIProxy::platformSave(Vector<WebCore::InspectorFrontendClient::SaveData>&& saveDatas, bool /* forceSaveAs */)
+void WebInspectorUIProxy::platformSave(WebCore::InspectorFrontendClient::SaveMode, Vector<WebCore::InspectorFrontendClient::SaveData>&& saveDatas, bool /* forceSaveAs */)
 {
     // Currently, file saving is only possible with SaveMode::SingleFile.
     // This is determined in WebInspectorUI::canSave().

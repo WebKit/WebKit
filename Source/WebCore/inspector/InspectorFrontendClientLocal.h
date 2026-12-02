@@ -87,7 +87,7 @@ public:
     WEBCORE_EXPORT void openURLExternally(const String& url) final;
     void revealFileExternally(const String&) override { }
     bool canSave(InspectorFrontendClient::SaveMode) override { return false; }
-    void save(Vector<InspectorFrontendClient::SaveData>&&, bool /* forceSaveAs */) override { }
+    void save(SaveMode, Vector<InspectorFrontendClient::SaveData>&&, bool /* forceSaveAs */) override { }
     bool canLoad()  override { return false; }
     void load(const String&, CompletionHandler<void(const String&)>&& completionHandler) override { completionHandler(nullString()); }
 

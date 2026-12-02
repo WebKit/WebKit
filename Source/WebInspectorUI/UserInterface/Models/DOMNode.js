@@ -820,6 +820,14 @@ WI.DOMNode = class DOMNode extends WI.Object
         await object.callFunction(inspectedPage_node_scrollIntoView);
     }
 
+    canSnapshot()
+    {
+        if (WI.networkManager.enabledPageForSiteIsolation && WI.backendTarget?.hasCommand("Page.snapshotNode", "targetId"))
+            return true;
+
+        return !this.owningTarget && WI.assumingMainTarget()?.hasCommand("Page.snapshotNode");
+    }
+
     async snapshot()
     {
         // Under Site Isolation only the backend target can draw frames that other processes host.

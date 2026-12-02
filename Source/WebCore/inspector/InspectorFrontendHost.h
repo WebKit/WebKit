@@ -120,7 +120,7 @@ public:
     using SaveMode = InspectorFrontendClient::SaveMode;
     using SaveData = InspectorFrontendClient::SaveData;
     bool canSave(SaveMode);
-    void save(Vector<SaveData>&&, bool forceSaveAs);
+    void save(SaveMode, Vector<SaveData>&&, bool forceSaveAs);
 
     bool canLoad();
     void load(const String& path, Ref<DeferredPromise>&&);

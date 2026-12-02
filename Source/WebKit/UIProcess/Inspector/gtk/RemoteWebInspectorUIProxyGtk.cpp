@@ -122,7 +122,7 @@ static void remoteFileReplaceContentsCallback(GObject* sourceObject, GAsyncResul
     g_file_replace_contents_finish(file, result, nullptr, nullptr);
 }
 
-void RemoteWebInspectorUIProxy::platformSave(Vector<InspectorFrontendClient::SaveData>&& saveDatas, bool forceSaveAs)
+void RemoteWebInspectorUIProxy::platformSave(InspectorFrontendClient::SaveMode, Vector<InspectorFrontendClient::SaveData>&& saveDatas, bool forceSaveAs)
 {
     ASSERT(saveDatas.size() == 1);
     UNUSED_PARAM(forceSaveAs);

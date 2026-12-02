@@ -77,7 +77,7 @@
     undefined requestDisableSiteIsolation();
 
     boolean canSave(SaveMode saveMode);
-    undefined save(sequence<SaveData> saveDatas, boolean forceSaveAs);
+    undefined save(SaveMode saveMode, sequence<SaveData> saveDatas, boolean forceSaveAs);
 
     boolean canLoad();
     [NewObject] Promise<DOMString> load(DOMString path);
@@ -130,7 +130,8 @@
 // Keep in sync with `WI.FileUtilities.SaveMode` and `InspectorFrontendClient::SaveMode`.
 enum SaveMode {
     "single-file",
-    "file-variants"
+    "file-variants",
+    "multiple-files"
 };
 
 dictionary SaveData {

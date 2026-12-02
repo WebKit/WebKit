@@ -32,7 +32,7 @@ messages -> RemoteWebInspectorUIProxy {
     ResetState()
     BringToFront()
 
-    Save(Vector<WebCore::InspectorFrontendClientSaveData> saveDatas, bool forceSaveAs)
+    Save(enum:uint8_t WebCore::InspectorFrontendClient::SaveMode mode, Vector<WebCore::InspectorFrontendClientSaveData> saveDatas, bool forceSaveAs)
     Load(String path) -> (String content)
     PickColorFromScreen() -> (std::optional<WebCore::Color> color)
 

@@ -250,7 +250,7 @@ static String computeContentHash(const String& content, bool base64Encoded)
     return String::fromUTF8(digest.span());
 }
 
-void WebInspectorUIProxy::platformSave(Vector<WebCore::InspectorFrontendClient::SaveData>&& saveDatas, bool forceSaveAs)
+void WebInspectorUIProxy::platformSave(WebCore::InspectorFrontendClient::SaveMode, Vector<WebCore::InspectorFrontendClient::SaveData>&& saveDatas, bool forceSaveAs)
 {
     ASSERT(saveDatas.size() == 1);
     UNUSED_PARAM(forceSaveAs);

@@ -171,7 +171,7 @@ private:
     void updateWindowTitle() const;
 
     bool canSave(WebCore::InspectorFrontendClient::SaveMode) override;
-    void save(Vector<WebCore::InspectorFrontendClient::SaveData>&&, bool base64Encoded) override;
+    void save(SaveMode, Vector<WebCore::InspectorFrontendClient::SaveData>&&, bool forceSaveAs) override;
 
 #if !PLATFORM(IOS_FAMILY)
     WeakObjCPtr<WebView> m_inspectedWebView;

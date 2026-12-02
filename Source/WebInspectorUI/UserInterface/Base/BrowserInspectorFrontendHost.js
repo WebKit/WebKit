@@ -230,7 +230,7 @@ if (!window.InspectorFrontendHost) {
             return saveMode === WI.FileUtilities.SaveMode.SingleFile;
         }
 
-        save(saveDatas, forceSaveAs)
+        save(saveMode, saveDatas, forceSaveAs)
         {
             console.assert(saveDatas.length === 1, saveDatas);
 

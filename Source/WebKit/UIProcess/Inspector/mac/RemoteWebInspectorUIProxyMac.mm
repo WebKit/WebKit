@@ -157,7 +157,7 @@ void RemoteWebInspectorUIProxy::platformBringToFront()
     [m_window makeFirstResponder:protect(webView()).get()];
 }
 
-void RemoteWebInspectorUIProxy::platformSave(Vector<InspectorFrontendClient::SaveData>&& saveDatas, bool forceSaveAs)
+void RemoteWebInspectorUIProxy::platformSave(InspectorFrontendClient::SaveMode mode, Vector<InspectorFrontendClient::SaveData>&& saveDatas, bool forceSaveAs)
 {
     RetainPtr<NSString> urlCommonPrefix;
     for (auto& item : borrow(saveDatas)) {
@@ -176,8 +176,9 @@ void RemoteWebInspectorUIProxy::platformSave(Vector<InspectorFrontendClient::Sav
         forceSaveAs = true;
     }
 
-    WebInspectorUIProxy::showSavePanel(m_window.get(), platformURL.get(), WTF::move(saveDatas), forceSaveAs, [urlCommonPrefix, protectedThis = Ref { *this }] (NSURL *actualURL) {
-        protectedThis->m_suggestedToActualURLMap.set(urlCommonPrefix.get(), actualURL);
+    WebInspectorUIProxy::showSavePanel(m_window.get(), platformURL.get(), mode, WTF::move(saveDatas), forceSaveAs, [urlCommonPrefix, protectedThis = Ref { *this }](NSURL *actualURL) {
+        if (actualURL)
+            protectedThis->m_suggestedToActualURLMap.set(urlCommonPrefix.get(), actualURL);
     });
 }
 

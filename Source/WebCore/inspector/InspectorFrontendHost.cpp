@@ -495,10 +495,10 @@ bool InspectorFrontendHost::canSave(SaveMode saveMode)
     return false;
 }
 
-void InspectorFrontendHost::save(Vector<SaveData>&& saveDatas, bool forceSaveAs)
+void InspectorFrontendHost::save(SaveMode mode, Vector<SaveData>&& saveDatas, bool forceSaveAs)
 {
     if (RefPtr client = m_client)
-        client->save(WTF::move(saveDatas), forceSaveAs);
+        client->save(mode, WTF::move(saveDatas), forceSaveAs);
 }
 
 bool InspectorFrontendHost::canLoad()

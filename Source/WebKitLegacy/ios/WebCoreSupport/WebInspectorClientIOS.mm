@@ -144,7 +144,7 @@ bool WebInspectorFrontendClient::supportsDiagnosticLogging() { return false; }
 void WebInspectorFrontendClient::logDiagnosticEvent(const String& eventName, const WebCore::DiagnosticLoggingClient::ValueDictionary&) { }
 void WebInspectorFrontendClient::updateWindowTitle() const { }
 bool WebInspectorFrontendClient::canSave(WebCore::InspectorFrontendClient::SaveMode) { return false; }
-void WebInspectorFrontendClient::save(Vector<InspectorFrontendClient::SaveData>&&, bool /* forceSaveAs */) { }
+void WebInspectorFrontendClient::save(SaveMode, Vector<InspectorFrontendClient::SaveData>&&, bool /* forceSaveAs */) { }
 
 void WebInspectorFrontendClient::sendMessageToBackend(const String&)
 {
