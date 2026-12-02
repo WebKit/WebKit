@@ -41,6 +41,8 @@
 #if ENABLE(MEDIA_STREAM) || ENABLE(WEB_CODECS)
 #include "VideoFrame.h"
 #if USE(GSTREAMER)
+#include "PixelBufferConversion.h"
+#include "TypedArrayPixelBuffer.h"
 #include "VideoFrameContentHint.h"
 #include "VideoFrameGStreamer.h"
 #endif
@@ -224,16 +226,38 @@ RefPtr<VideoFrame> GraphicsContextGLEGL::surfaceBufferToVideoFrame(SurfaceBuffer
 {
 #if USE(GSTREAMER)
     RefPtr pixelBuffer = buffer == SurfaceBuffer::DrawingBuffer ? readRenderingResultsForPainting() : readCompositedResults();
-    if (pixelBuffer) {
-        VideoFrameGStreamer::CreateOptions options;
-        options.rotation = VideoFrameGStreamer::Rotation::UpsideDown;
-        options.isMirrored = true;
-        return VideoFrameGStreamer::createFromPixelBuffer(pixelBuffer.releaseNonNull(), { }, 30, options);
+    if (!pixelBuffer)
+        return nullptr;
+    // GStreamer video frames have straight alpha, so the contents of a premultiplied context are
+    // unpremultiplied. The contents of a context without alpha are RGBX8, which has no alpha to undo.
+    auto format = pixelBuffer->format();
+    if (format.alphaFormat == AlphaPremultiplication::Premultiplied && format.pixelFormat == PixelFormat::RGBA8) {
+        PixelBufferFormat unpremultipliedFormat { AlphaPremultiplication::Unpremultiplied, format.pixelFormat, format.colorSpace };
+        RefPtr unpremultipliedPixelBuffer = ByteArrayPixelBuffer::tryCreate(unpremultipliedFormat, pixelBuffer->size());
+        if (!unpremultipliedPixelBuffer)
+            return nullptr;
+        unsigned bytesPerRow = static_cast<unsigned>(pixelBuffer->size().width()) * PixelBuffer::bytesPerPixel(format.pixelFormat);
+        ConstPixelBufferConversionView source {
+            .format = format,
+            .bytesPerRow = bytesPerRow,
+            .rows = pixelBuffer->bytes(),
+        };
+        PixelBufferConversionView destination {
+            .format = unpremultipliedFormat,
+            .bytesPerRow = bytesPerRow,
+            .rows = unpremultipliedPixelBuffer->bytes(),
+        };
+        convertImagePixels(source, destination, pixelBuffer->size());
+        pixelBuffer = WTF::move(unpremultipliedPixelBuffer);
     }
+    VideoFrameGStreamer::CreateOptions options;
+    options.rotation = VideoFrameGStreamer::Rotation::UpsideDown;
+    options.isMirrored = true;
+    return VideoFrameGStreamer::createFromPixelBuffer(pixelBuffer.releaseNonNull(), { }, 30, options);
 #else
     UNUSED_PARAM(buffer);
-#endif
     return nullptr;
+#endif
 }
 #endif
 

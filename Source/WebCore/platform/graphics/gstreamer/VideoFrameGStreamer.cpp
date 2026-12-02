@@ -545,8 +545,12 @@ RefPtr<VideoFrameGStreamer> VideoFrameGStreamer::createFromPixelBuffer(Ref<Pixel
     ensureVideoFrameDebugCategoryInitialized();
     auto size = pixelBuffer->size();
 
+    // GStreamer video frames have straight alpha. ImageGStreamer draws them as unpremultiplied.
+    auto pixelFormat = pixelBuffer->format().pixelFormat;
+    ASSERT(pixelBuffer->format().alphaFormat == AlphaPremultiplication::Unpremultiplied || pixelFormat == PixelFormat::RGBX8 || pixelFormat == PixelFormat::BGRX8);
+
     GstVideoFormat format;
-    switch (pixelBuffer->format().pixelFormat) {
+    switch (pixelFormat) {
     case PixelFormat::RGBX8:
         format = GST_VIDEO_FORMAT_RGBx;
         break;

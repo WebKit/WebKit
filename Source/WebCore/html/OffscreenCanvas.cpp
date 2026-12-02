@@ -363,10 +363,7 @@ RefPtr<VideoFrame> OffscreenCanvas::toVideoFrame()
 {
 #if PLATFORM(COCOA) || USE(GSTREAMER)
     if (!shouldInjectNoiseBeforeReadback()) {
-#if ENABLE(WEBGL) && PLATFORM(COCOA)
-        // The video frames of a WebGL context are made on the main run loop. The GStreamer frames of
-        // a premultiplied drawing buffer are drawn as if they had straight alpha, so the contents are
-        // read through the ImageBuffer on the other platforms.
+#if ENABLE(WEBGL)
         if (RefPtr context = dynamicDowncast<WebGLRenderingContextBase>(m_context); context && isMainRunLoop())
             return context->surfaceBufferToVideoFrame(CanvasRenderingContext::SurfaceBuffer::DrawingBuffer);
 #endif
