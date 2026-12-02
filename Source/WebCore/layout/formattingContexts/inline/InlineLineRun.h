@@ -106,7 +106,6 @@ struct LineRun {
     GlyphOverflow glyphOverflow() const { return m_glyphOverflow; }
 
     inline TextDirection inlineDirection() const;
-    NODELETE InlineLayoutUnit letterSpacing() const;
     NODELETE bool hasTextCombine() const;
     InlineLayoutUnit textSpacingAdjustment() const { return m_textSpacingAdjustment; }
 
@@ -118,19 +117,18 @@ struct LineRun {
     bool isShapingBoundary() const { return m_shapingBoundary != LineShapingBoundary::NotApplicable; }
 
     // FIXME: Maybe add create functions intead?
-    LineRun(const InlineItem&, const Style::ComputedStyle&, InlineLayoutUnit logicalLeft);
-    LineRun(const InlineItem& lineSpanningInlineBoxItem, InlineLayoutUnit logicalLeft, InlineLayoutUnit logicalWidth, InlineLayoutUnit textSpacingAdjustment = 0.f);
-    LineRun(const InlineTextItem&, const Style::ComputedStyle&, InlineLayoutUnit logicalLeft, InlineLayoutUnit logicalWidth, InlineLayoutUnit textSpacingAdjustment = 0.f, std::optional<LineShapingBoundary> = std::nullopt);
+    LineRun(const InlineItem&, InlineLayoutUnit logicalLeft);
+    static LineRun lineSpanningInlineBoxStart(const InlineItem&, InlineLayoutUnit logicalLeft, InlineLayoutUnit logicalWidth);
+    LineRun(const InlineTextItem&, InlineLayoutUnit logicalLeft, InlineLayoutUnit logicalWidth, InlineLayoutUnit textSpacingAdjustment = 0.f, std::optional<LineShapingBoundary> = std::nullopt);
 
 private:
     friend class Line;
     friend class InlineContentAligner;
     friend class RubyFormattingContext;
 
-    LineRun(const InlineSoftLineBreakItem&, const Style::ComputedStyle&, InlineLayoutUnit logicalLeft);
-    LineRun(const InlineItem&, const Style::ComputedStyle&, InlineLayoutUnit logicalLeft, InlineLayoutUnit logicalWidth, InlineLayoutUnit textSpacingAdjustment = 0.f);
+    LineRun(const InlineSoftLineBreakItem&, InlineLayoutUnit logicalLeft);
+    LineRun(const InlineItem&, InlineLayoutUnit logicalLeft, InlineLayoutUnit logicalWidth, InlineLayoutUnit textSpacingAdjustment = 0.f);
 
-    const Style::ComputedStyle& style() const LIFETIME_BOUND { return m_style; }
     NODELETE void expand(const InlineTextItem&, InlineLayoutUnit logicalWidth);
     void moveHorizontally(InlineLayoutUnit offset) { m_logicalLeft += offset; }
     void shrinkHorizontally(InlineLayoutUnit width) { m_logicalWidth -= width; }
@@ -152,20 +150,15 @@ private:
     bool hasCollapsibleTrailingWhitespace() const { return hasTrailingWhitespace() && (m_trailingWhitespace.type == TrailingWhitespace::Type::Collapsible || hasCollapsedTrailingWhitespace()); }
     bool hasCollapsedTrailingWhitespace() const { return hasTrailingWhitespace() && m_trailingWhitespace.type == TrailingWhitespace::Type::Collapsed; }
     NODELETE static std::optional<TrailingWhitespace::Type> trailingWhitespaceType(const InlineTextItem&);
-    InlineLayoutUnit removeTrailingWhitespace();
+    InlineLayoutUnit removeTrailingWhitespace(const Style::ComputedStyle&);
 
     NODELETE std::optional<LineRun> detachTrailingWhitespace();
-
-    NODELETE bool hasTrailingLetterSpacing() const;
-    NODELETE InlineLayoutUnit trailingLetterSpacing() const;
-    NODELETE InlineLayoutUnit removeTrailingLetterSpacing();
 
     // Members are ordered by descending alignment to minimize padding.
     // 8-byte aligned:
     TrailingWhitespace m_trailingWhitespace { };
     Markable<size_t> m_lastNonWhitespaceContentStart { };
     const CheckedPtr<const Box> m_layoutBox;
-    const CheckedRef<const Style::ComputedStyle> m_style;
     Text m_textContent;
     // 4-byte aligned:
     InlineLayoutUnit m_logicalLeft { 0 };
@@ -202,7 +195,8 @@ inline void LineRun::setNeedsHyphen(InlineLayoutUnit hyphenLogicalWidth)
 
 inline TextDirection LineRun::inlineDirection() const
 {
-    return m_style->writingMode().bidiDirection();
+    // 'direction' does not apply to ::first-line.
+    return m_layoutBox->style().writingMode().bidiDirection();
 }
 
 }

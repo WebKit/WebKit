@@ -59,14 +59,14 @@ void Line::initialize(const Vector<InlineItem, 1>& lineSpanningInlineBoxes, bool
     auto appendLineSpanningInlineBoxes = [&] {
         for (auto& inlineBoxStartItem : lineSpanningInlineBoxes) {
             if (inlineBoxStartItem.style().boxDecorationBreak() != BoxDecorationBreak::Clone)
-                m_runs.append({ inlineBoxStartItem, lastRunLogicalRight(), { } });
+                m_runs.append(LineRun::lineSpanningInlineBoxStart(inlineBoxStartItem, lastRunLogicalRight(), { }));
             else {
                 // https://drafts.csswg.org/css-break/#break-decoration
                 // clone: Each box fragment is independently wrapped with the border, padding, and margin.
                 auto& inlineBoxGeometry = formattingContext().geometryForBox(inlineBoxStartItem.layoutBox());
                 auto marginBorderAndPaddingStart = inlineBoxGeometry.marginBorderAndPaddingStart();
                 auto runLogicalLeft = lastRunLogicalRight();
-                m_runs.append({ inlineBoxStartItem, runLogicalLeft, marginBorderAndPaddingStart });
+                m_runs.append(LineRun::lineSpanningInlineBoxStart(inlineBoxStartItem, runLogicalLeft, marginBorderAndPaddingStart));
                 // Do not let negative margin make the content shorter than it already is.
                 m_contentLogicalWidth = std::max(m_contentLogicalWidth, runLogicalLeft + marginBorderAndPaddingStart);
                 m_inlineBoxListWithClonedDecorationEnd.append(&inlineBoxStartItem.layoutBox());
@@ -121,7 +121,7 @@ InlineLayoutUnit Line::handleTrailingTrimmableContent(TrailingContentAction trai
         return { };
     }
 
-    auto trimmedWidth = m_trimmableTrailingContent.remove();
+    auto trimmedWidth = m_trimmableTrailingContent.remove(isFirstFormattedLine());
     m_contentLogicalWidth -= trimmedWidth;
     return trimmedWidth;
 }
@@ -334,7 +334,7 @@ void Line::appendInlineBoxStart(const InlineItem& inlineItem, const Style::Compu
         m_inlineBoxLogicalLeftStack.append(logicalLeft);
 
     m_hasRubyContent = m_hasRubyContent || inlineItem.layoutBox().isRubyBase();
-    m_runs.append({ inlineItem, style, logicalLeft, logicalWidth, textSpacingAdjustment });
+    m_runs.append({ inlineItem, logicalLeft, logicalWidth, textSpacingAdjustment });
     if (style.boxDecorationBreak() == BoxDecorationBreak::Clone)
         m_inlineBoxListWithClonedDecorationEnd.append(&inlineItem.layoutBox());
 }
@@ -347,7 +347,7 @@ void Line::appendInlineBoxEnd(const InlineItem& inlineItem, const Style::Compute
     auto removeTrailingLetterSpacing = [&] {
         if (!m_trimmableTrailingContent.isTrailingRunPartiallyTrimmable())
             return;
-        m_contentLogicalWidth -= m_trimmableTrailingContent.removePartiallyTrimmableContent();
+        m_contentLogicalWidth -= m_trimmableTrailingContent.removePartiallyTrimmableContent(isFirstFormattedLine());
     };
     // Prevent trailing letter-spacing from spilling out of the inline box.
     // https://drafts.csswg.org/css-text-3/#letter-spacing-property See example 21.
@@ -359,7 +359,7 @@ void Line::appendInlineBoxEnd(const InlineItem& inlineItem, const Style::Compute
         // e.g. <span style="border-left: solid red; letter-spacing: -200px;">content</span>This should not be to the left of the red border)
         logicalLeft = std::max(logicalLeft, m_inlineBoxLogicalLeftStack.isEmpty() ? 0.f : m_inlineBoxLogicalLeftStack.takeLast());
     }
-    m_runs.append({ inlineItem, style, logicalLeft, logicalWidth });
+    m_runs.append({ inlineItem, logicalLeft, logicalWidth });
     // Do not let negative margin make the content shorter than it already is.
     m_contentLogicalWidth = std::max(m_contentLogicalWidth, logicalLeft + logicalWidth);
     if (style.boxDecorationBreak() == BoxDecorationBreak::Clone) {
@@ -438,7 +438,7 @@ void Line::appendText(const InlineTextItem& inlineTextItem, const Style::Compute
                 return -TextUtil::hangablePunctuationStartWidth(inlineTextItem, style);
             return lastRunLogicalRight() + (inlineTextItem.isWordSeparator() ? style.fontCascade().wordSpacing() : 0.0f);
         }();
-        m_runs.append({ inlineTextItem, style, runLogicalLeft, logicalWidth, { }, shapingBoundary });
+        m_runs.append({ inlineTextItem, runLogicalLeft, logicalWidth, { }, shapingBoundary });
         // Note that the _content_ logical right may be larger than the _run_ logical right.
         contentLogicalRight = runLogicalLeft + logicalWidth;
     } else {
@@ -486,7 +486,7 @@ void Line::appendText(const InlineTextItem& inlineTextItem, const Style::Compute
         if (runHasHangablePunctuationStart)
             m_hangingContent.setLeadingPunctuation(TextUtil::hangablePunctuationStartWidth(inlineTextItem, style));
 
-        auto runHasHangableWhitespaceEnd = !isTrimmable && inlineTextItem.isWhitespace() && TextUtil::shouldTrailingWhitespaceHang(m_runs[lastRunIndex].style());
+        auto runHasHangableWhitespaceEnd = !isTrimmable && inlineTextItem.isWhitespace() && TextUtil::shouldTrailingWhitespaceHang(style);
         if (runHasHangableWhitespaceEnd) {
             m_hangingContent.setTrailingWhitespace(inlineTextItem.length(), logicalWidth);
             return;
@@ -539,7 +539,7 @@ void Line::appendTextFast(const InlineTextItem& inlineTextItem, const Style::Com
     auto oldContentLogicalWidth = contentLogicalWidth();
     if (needsNewRun) {
         auto runLogicalLeft = lastRunLogicalRight();
-        m_runs.append({ inlineTextItem, style, runLogicalLeft, logicalWidth });
+        m_runs.append({ inlineTextItem, runLogicalLeft, logicalWidth });
         m_contentLogicalWidth = runLogicalLeft + logicalWidth;
     } else {
         auto& lastRun = m_runs.last();
@@ -583,7 +583,7 @@ void Line::appendTextFast(const InlineTextItem& inlineTextItem, const Style::Com
         m_trailingSoftHyphenWidth = TextUtil::hyphenWidth(style);
 }
 
-void Line::appendAtomicInlineBox(const InlineItem& inlineItem, const Style::ComputedStyle& style, InlineLayoutUnit marginBoxLogicalWidth)
+void Line::appendAtomicInlineBox(const InlineItem& inlineItem, InlineLayoutUnit marginBoxLogicalWidth)
 {
     resetTrailingContent();
     // Do not let negative margin make the content shorter than it already is.
@@ -591,14 +591,14 @@ void Line::appendAtomicInlineBox(const InlineItem& inlineItem, const Style::Comp
     ++m_nonSpanningInlineLevelBoxCount;
     auto marginStart = formattingContext().geometryForBox(inlineItem.layoutBox()).marginStart();
     if (marginStart >= 0) {
-        m_runs.append({ inlineItem, style, lastRunLogicalRight(), marginBoxLogicalWidth });
+        m_runs.append({ inlineItem, lastRunLogicalRight(), marginBoxLogicalWidth });
         return;
     }
     // Negative margin-start pulls the content to the logical left direction.
     // Negative margin also squeezes the margin box, we need to stretch it to make sure the subsequent content won't overlap.
     // e.g. <img style="width: 100px; margin-left: -100px;"> pulls the replaced box to -100px with the margin box width of 0px.
     // Instead we need to position it at -100px and size it to 100px so the subsequent content starts at 0px. 
-    m_runs.append({ inlineItem, style, lastRunLogicalRight() + marginStart, marginBoxLogicalWidth - marginStart });
+    m_runs.append({ inlineItem, lastRunLogicalRight() + marginStart, marginBoxLogicalWidth - marginStart });
 }
 
 void Line::appendBlock(const InlineItem& blockItem, InlineLayoutUnit marginBoxLogicalWidth)
@@ -610,28 +610,28 @@ void Line::appendBlock(const InlineItem& blockItem, InlineLayoutUnit marginBoxLo
 #endif
     // Cloned decoration should not show up on block lines. Make the line hug the block level element.
     m_contentLogicalWidth = marginBoxLogicalWidth;
-    m_runs.append({ blockItem, blockItem.style(), { }, marginBoxLogicalWidth });
+    m_runs.append({ blockItem, { }, marginBoxLogicalWidth });
 }
 
-void Line::appendLineBreak(const InlineItem& inlineItem, const Style::ComputedStyle& style)
+void Line::appendLineBreak(const InlineItem& inlineItem)
 {
     m_trailingSoftHyphenWidth = { };
     if (inlineItem.isHardLineBreak()) {
         ++m_nonSpanningInlineLevelBoxCount;
-        return m_runs.append({ inlineItem, style, lastRunLogicalRight() });
+        return m_runs.append({ inlineItem, lastRunLogicalRight() });
     }
     // Soft line breaks (preserved new line characters) require inline text boxes for compatibility reasons.
-    m_runs.append({ downcast<InlineSoftLineBreakItem>(inlineItem), inlineItem.style(), lastRunLogicalRight() });
+    m_runs.append({ downcast<InlineSoftLineBreakItem>(inlineItem), lastRunLogicalRight() });
 }
 
-void Line::appendWordBreakOpportunity(const InlineItem& inlineItem, const Style::ComputedStyle& style)
+void Line::appendWordBreakOpportunity(const InlineItem& inlineItem)
 {
-    m_runs.append({ inlineItem, style, lastRunLogicalRight() });
+    m_runs.append({ inlineItem, lastRunLogicalRight() });
 }
 
-void Line::appendOutOfFlow(const InlineItem& inlineItem, const Style::ComputedStyle& style)
+void Line::appendOutOfFlow(const InlineItem& inlineItem)
 {
-    m_runs.append({ inlineItem, style, lastRunLogicalRight() });
+    m_runs.append({ inlineItem, lastRunLogicalRight() });
 }
 
 void Line::addTrailingHyphen(InlineLayoutUnit hyphenLogicalWidth)
@@ -681,7 +681,7 @@ bool Line::appendTrailingInlineItemAsTrailingRun(RunList& runs, InlineLayoutUnit
         return false;
     }
 
-    runs.append({ *trailingInlineTextItem, trailingInlineTextItem->style(), runs.last().logicalRight(), trimmedTrailingWhitespaceWidth });
+    runs.append({ *trailingInlineTextItem, runs.last().logicalRight(), trimmedTrailingWhitespaceWidth });
     return true;
 }
 
@@ -774,7 +774,7 @@ void Line::TrimmableTrailingContent::addPartiallyTrimmableContent(size_t runInde
     m_firstTrimmableRunIndex = runIndex;
 }
 
-InlineLayoutUnit Line::TrimmableTrailingContent::remove()
+InlineLayoutUnit Line::TrimmableTrailingContent::remove(bool isFirstFormattedLine)
 {
     // Remove trimmable trailing content and move all the subsequent trailing runs.
     // <span> </span><span></span>
@@ -785,10 +785,15 @@ InlineLayoutUnit Line::TrimmableTrailingContent::remove()
     ASSERT(trimmableRun.isText());
 
     auto trimmedWidth = m_trimmableContentOffset;
-    if (m_hasFullyTrimmableContent)
-        trimmedWidth += trimmableRun.removeTrailingWhitespace();
-    if (m_partiallyTrimmableWidth)
-        trimmedWidth += trimmableRun.removeTrailingLetterSpacing();
+    if (m_hasFullyTrimmableContent) {
+        CheckedRef trimmableRunLayoutBox = trimmableRun.layoutBox();
+        CheckedRef style = isFirstFormattedLine ? trimmableRunLayoutBox->firstLineStyle() : trimmableRunLayoutBox->style();
+        trimmedWidth += trimmableRun.removeTrailingWhitespace(style);
+    }
+    if (m_partiallyTrimmableWidth) {
+        trimmableRun.shrinkHorizontally(m_partiallyTrimmableWidth);
+        trimmedWidth += m_partiallyTrimmableWidth;
+    }
 
     // When the trimmable run is followed by some non-content runs, we need to adjust their horizontal positions.
     // e.g. <div>text is followed by trimmable content    <span> </span></div>
@@ -809,12 +814,12 @@ InlineLayoutUnit Line::TrimmableTrailingContent::remove()
     return trimmedWidth;
 }
 
-InlineLayoutUnit Line::TrimmableTrailingContent::removePartiallyTrimmableContent()
+InlineLayoutUnit Line::TrimmableTrailingContent::removePartiallyTrimmableContent(bool isFirstFormattedLine)
 {
     // Partially trimmable content is always gated by a fully trimmable content.
     // We can't just trim spacing in the middle.
     ASSERT(!m_fullyTrimmableWidth);
-    return remove();
+    return remove(isFirstFormattedLine);
 }
 
 NODELETE inline static Line::Run::Type toLineRunType(const InlineItem& inlineItem)
@@ -851,9 +856,8 @@ std::optional<LineRun::TrailingWhitespace::Type> LineRun::trailingWhitespaceType
     return { TrailingWhitespace::Type::Collapsed };
 }
 
-LineRun::LineRun(const InlineItem& inlineItem, const Style::ComputedStyle& style, InlineLayoutUnit logicalLeft, InlineLayoutUnit logicalWidth, InlineLayoutUnit textSpacingAdjustment)
+LineRun::LineRun(const InlineItem& inlineItem, InlineLayoutUnit logicalLeft, InlineLayoutUnit logicalWidth, InlineLayoutUnit textSpacingAdjustment)
     : m_layoutBox(&inlineItem.layoutBox())
-    , m_style(style)
     , m_logicalLeft(logicalLeft)
     , m_logicalWidth(logicalWidth)
     , m_textSpacingAdjustment(textSpacingAdjustment)
@@ -862,30 +866,24 @@ LineRun::LineRun(const InlineItem& inlineItem, const Style::ComputedStyle& style
 {
 }
 
-LineRun::LineRun(const InlineItem& zeroWidthInlineItem, const Style::ComputedStyle& style, InlineLayoutUnit logicalLeft)
+LineRun::LineRun(const InlineItem& zeroWidthInlineItem, InlineLayoutUnit logicalLeft)
     : m_layoutBox(&zeroWidthInlineItem.layoutBox())
-    , m_style(style)
     , m_logicalLeft(logicalLeft)
     , m_type(toLineRunType(zeroWidthInlineItem))
     , m_bidiLevel(zeroWidthInlineItem.bidiLevel())
 {
 }
 
-LineRun::LineRun(const InlineItem& lineSpanningInlineBoxItem, InlineLayoutUnit logicalLeft, InlineLayoutUnit logicalWidth, InlineLayoutUnit textSpacingAdjustment)
-    : m_layoutBox(&lineSpanningInlineBoxItem.layoutBox())
-    , m_style(lineSpanningInlineBoxItem.style())
-    , m_logicalLeft(logicalLeft)
-    , m_logicalWidth(logicalWidth)
-    , m_textSpacingAdjustment(textSpacingAdjustment)
-    , m_type(Type::LineSpanningInlineBoxStart)
-    , m_bidiLevel(lineSpanningInlineBoxItem.bidiLevel())
+LineRun LineRun::lineSpanningInlineBoxStart(const InlineItem& lineSpanningInlineBoxItem, InlineLayoutUnit logicalLeft, InlineLayoutUnit logicalWidth)
 {
     ASSERT(lineSpanningInlineBoxItem.isInlineBoxStart());
+    auto run = LineRun { lineSpanningInlineBoxItem, logicalLeft, logicalWidth };
+    run.m_type = Type::LineSpanningInlineBoxStart;
+    return run;
 }
 
-LineRun::LineRun(const InlineSoftLineBreakItem& softLineBreakItem, const Style::ComputedStyle& style, InlineLayoutUnit logicalLeft)
+LineRun::LineRun(const InlineSoftLineBreakItem& softLineBreakItem, InlineLayoutUnit logicalLeft)
     : m_layoutBox(&softLineBreakItem.layoutBox())
-    , m_style(style)
     , m_textContent({ softLineBreakItem.position(), 1 })
     , m_logicalLeft(logicalLeft)
     , m_type(Type::SoftLineBreak)
@@ -893,9 +891,8 @@ LineRun::LineRun(const InlineSoftLineBreakItem& softLineBreakItem, const Style::
 {
 }
 
-LineRun::LineRun(const InlineTextItem& inlineTextItem, const Style::ComputedStyle& style, InlineLayoutUnit logicalLeft, InlineLayoutUnit logicalWidth, InlineLayoutUnit textSpacingAdjustment, std::optional<LineShapingBoundary> shapingBoundary)
+LineRun::LineRun(const InlineTextItem& inlineTextItem, InlineLayoutUnit logicalLeft, InlineLayoutUnit logicalWidth, InlineLayoutUnit textSpacingAdjustment, std::optional<LineShapingBoundary> shapingBoundary)
     : m_layoutBox(&inlineTextItem.layoutBox())
-    , m_style(style)
     , m_logicalLeft(logicalLeft)
     , m_logicalWidth(logicalWidth)
     , m_textSpacingAdjustment(textSpacingAdjustment)
@@ -969,28 +966,8 @@ std::optional<LineRun> LineRun::detachTrailingWhitespace()
     return trailingWhitespaceRun;
 }
 
-bool LineRun::hasTrailingLetterSpacing() const
-{
-    return !hasTrailingWhitespace() && letterSpacing() > 0;
-}
 
-InlineLayoutUnit LineRun::trailingLetterSpacing() const
-{
-    if (!hasTrailingLetterSpacing())
-        return { };
-    return InlineLayoutUnit { letterSpacing() };
-}
-
-InlineLayoutUnit LineRun::removeTrailingLetterSpacing()
-{
-    ASSERT(hasTrailingLetterSpacing());
-    auto trailingWidth = trailingLetterSpacing();
-    shrinkHorizontally(trailingWidth);
-    ASSERT(logicalWidth() > 0 || (!logicalWidth() && letterSpacing() >= static_cast<float>(intMaxForLayoutUnit)));
-    return trailingWidth;
-}
-
-InlineLayoutUnit LineRun::removeTrailingWhitespace()
+InlineLayoutUnit LineRun::removeTrailingWhitespace(const Style::ComputedStyle& style)
 {
     ASSERT(hasTrailingWhitespace());
     // According to https://www.w3.org/TR/css-text-3/#white-space-property matrix
@@ -1008,7 +985,7 @@ InlineLayoutUnit LineRun::removeTrailingWhitespace()
         auto endPosition = m_textContent.start + m_textContent.length;
         RELEASE_ASSERT(startPosition < endPosition - trailingTrimmableContentLength);
         if (inlineTextBox->content()[endPosition - 1] == space)
-            trimmedWidth = TextUtil::trailingWhitespaceWidth(inlineTextBox, m_style->fontCascade(), startPosition, endPosition);
+            trimmedWidth = TextUtil::trailingWhitespaceWidth(inlineTextBox, style.fontCascade(), startPosition, endPosition);
     }
     m_textContent.length -= trailingTrimmableContentLength;
     m_trailingWhitespace = { };
@@ -1042,12 +1019,8 @@ bool LineRun::isContentfulOrHasDecoration(const LineRun& run, const InlineFormat
 
 bool LineRun::hasTextCombine() const
 {
-    return m_style->textCombine() != TextCombine::None;
-}
-
-InlineLayoutUnit LineRun::letterSpacing() const
-{
-    return m_style->usedLetterSpacing();
+    // 'text-combine-upright' does not apply to ::first-line.
+    return m_layoutBox->style().textCombine() != TextCombine::None;
 }
 
 }

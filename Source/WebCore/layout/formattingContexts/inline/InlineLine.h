@@ -52,12 +52,12 @@ public:
     using ShapingBoundary = LineShapingBoundary;
     void appendText(const InlineTextItem&, const Style::ComputedStyle&, InlineLayoutUnit logicalWidth, std::optional<ShapingBoundary>);
     void appendTextFast(const InlineTextItem&, const Style::ComputedStyle&, InlineLayoutUnit logicalWidth); // Reserved for TextOnlySimpleLineBuilder
-    void appendAtomicInlineBox(const InlineItem&, const Style::ComputedStyle&, InlineLayoutUnit marginBoxLogicalWidth);
+    void appendAtomicInlineBox(const InlineItem&, InlineLayoutUnit marginBoxLogicalWidth);
     void appendInlineBoxStart(const InlineItem&, const Style::ComputedStyle&, InlineLayoutUnit logicalWidth, InlineLayoutUnit textSpacingAdjustment);
     void appendInlineBoxEnd(const InlineItem&, const Style::ComputedStyle&, InlineLayoutUnit logicalWidth);
-    void appendLineBreak(const InlineItem&, const Style::ComputedStyle&);
-    void appendWordBreakOpportunity(const InlineItem&, const Style::ComputedStyle&);
-    void appendOutOfFlow(const InlineItem&, const Style::ComputedStyle&);
+    void appendLineBreak(const InlineItem&);
+    void appendWordBreakOpportunity(const InlineItem&);
+    void appendOutOfFlow(const InlineItem&);
     void appendBlock(const InlineItem&, InlineLayoutUnit marginBoxLogicalWidth);
 
     void setContentNeedsBidiReordering() { m_hasNonDefaultBidiLevelRun = true; }
@@ -123,8 +123,8 @@ private:
 
         NODELETE void addFullyTrimmableContent(size_t runIndex, InlineLayoutUnit trimmableContentOffset, InlineLayoutUnit trimmableWidth);
         NODELETE void addPartiallyTrimmableContent(size_t runIndex, InlineLayoutUnit trimmableWidth);
-        InlineLayoutUnit remove();
-        InlineLayoutUnit removePartiallyTrimmableContent();
+        InlineLayoutUnit remove(bool isFirstFormattedLine);
+        InlineLayoutUnit removePartiallyTrimmableContent(bool isFirstFormattedLine);
 
         InlineLayoutUnit width() const { return m_fullyTrimmableWidth + m_partiallyTrimmableWidth; }
         bool isEmpty() const { return !m_firstTrimmableRunIndex.has_value(); }
