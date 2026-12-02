@@ -71,4 +71,5 @@ FAIL mime-type 44 : text/html;charset=";charset=GBK assert_equals: expected (str
 FAIL mime-type 46 : text/html;charset={gbk} assert_equals: expected (string) "text/html" but got (undefined) undefined
 FAIL mime-type 48 : text/html;0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789=x;charset=gbk assert_equals: expected (string) "text/html" but got (undefined) undefined
 FAIL mime-type 69 : text/html;test=ÿ;charset=gbk assert_equals: expected (string) "text/html" but got (undefined) undefined
+FAIL mime-type 94 : text/html;charset=gbk;CHARSET=windows-1255 assert_equals: expected (string) "text/html" but got (undefined) undefined
 

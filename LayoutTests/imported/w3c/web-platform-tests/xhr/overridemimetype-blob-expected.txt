@@ -81,4 +81,7 @@ PASS 71) MIME types need to be parsed and serialized: Ā/Ā
 PASS 72) MIME types need to be parsed and serialized: text /html
 PASS 73) MIME types need to be parsed and serialized: text/ html
 PASS 74) MIME types need to be parsed and serialized: "text/html"
+PASS 75) MIME types need to be parsed and serialized: text/html;charset=gbk;CHARSET=windows-1255
+PASS 76) MIME types need to be parsed and serialized: x/x;x= ;x=x
+PASS 77) MIME types need to be parsed and serialized: x/x;x=	;x=x
 

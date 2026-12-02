@@ -180,7 +180,7 @@ bool ParsedContentType::parseContentType()
             valueRange = parseToken(m_contentType, index, isNotSemicolon, true);
 
         if (parameterValue.isNull()) {
-            if (valueRange.isNull())
+            if (valueRange.isEmpty())
                 continue;
             parameterValue = valueRange.toString();
         }
@@ -249,12 +249,9 @@ NODELETE static bool containsNonQuoteStringTokenCharacters(const String& input)
 
 void ParsedContentType::setContentTypeParameter(const String& keyName, const String& keyValue)
 {
-    String name = keyName;
+    String name = keyName.convertToASCIILowercase();
     if (m_parameterValues.contains(name) || !isValidHTTPToken(name) || containsNonQuoteStringTokenCharacters(keyValue))
         return;
-    // FIXME: Lowercasing after a contains check is almost certainly wrong. It means we overwrite
-    // when the name is different in case.
-    name = name.convertToASCIILowercase();
     m_parameterValues.set(name, keyValue);
     m_parameterNames.append(name);
 }

@@ -16,6 +16,7 @@ None
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/fetch/content-type/README.md
 /LayoutTests/imported/w3c/web-platform-tests/fetch/content-type/WEB_FEATURES.yml
+/LayoutTests/imported/w3c/web-platform-tests/fetch/content-type/formdata.any.js
 /LayoutTests/imported/w3c/web-platform-tests/fetch/content-type/multipart-malformed.any.js
 /LayoutTests/imported/w3c/web-platform-tests/fetch/content-type/multipart.window.js
 /LayoutTests/imported/w3c/web-platform-tests/fetch/content-type/response.window.js

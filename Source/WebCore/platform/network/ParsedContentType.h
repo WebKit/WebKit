@@ -48,7 +48,6 @@ public:
     String charset() const;
     void setCharset(String&&);
 
-    // Note that in the case of multiple values for the same name, the last value is returned.
     WEBCORE_EXPORT String parameterValueForName(const String&) const;
     NODELETE size_t parameterCount() const;
 
