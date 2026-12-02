@@ -44,6 +44,10 @@
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 
+#if USE(COORDINATED_GRAPHICS)
+#include "CoordinatedPlatformLayerBuffer.h"
+#endif
+
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(PlaceholderLayerContents);
@@ -67,6 +71,29 @@ bool PlaceholderLayerContents::displaySurface(const MachSendRight& surface, Cont
         return false;
     m_frame = frame;
     return true;
+}
+#elif USE(COORDINATED_GRAPHICS)
+bool PlaceholderLayerContents::displayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer, PlaceholderFrameIdentifier frame)
+{
+    Locker locker { m_lock };
+    // While the page reads the placeholder back, frames take the copy path.
+    if (!m_delegate || m_frameBuffersRequested || frame <= m_frame)
+        return false;
+    if (!protect(m_delegate)->tryDisplayBuffer(WTF::move(buffer), frame))
+        return false;
+    m_frame = frame;
+    return true;
+}
+
+void PlaceholderLayerContents::prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate& delegate)
+{
+#if USE(SKIA)
+    Locker locker { m_lock };
+    if (m_delegate)
+        delegate.setThreadSafeGrContext(m_delegate->threadSafeGrContext());
+#else
+    UNUSED_PARAM(delegate);
+#endif
 }
 #endif
 
@@ -175,6 +202,25 @@ bool LocalPlaceholderRenderingContextSource::setPlaceholderSurface(const MachSen
     setPlaceholderFrameWithoutBuffer(size, frame, originClean, opaque);
     return true;
 }
+#elif USE(COORDINATED_GRAPHICS)
+void LocalPlaceholderRenderingContextSource::prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate& delegate)
+{
+    m_layerContents->prepareContentsDisplayDelegate(delegate);
+}
+
+bool LocalPlaceholderRenderingContextSource::acceptsDisplayBuffer() const
+{
+    return !m_layerContents->needsFrameBuffers();
+}
+
+bool LocalPlaceholderRenderingContextSource::setPlaceholderDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer, const IntSize& size, bool originClean, bool opaque)
+{
+    auto frame = m_lastFrame.increment();
+    if (!m_layerContents->displayBuffer(WTF::move(buffer), frame))
+        return false;
+    setPlaceholderFrameWithoutBuffer(size, frame, originClean, opaque);
+    return true;
+}
 #endif
 
 void LocalPlaceholderRenderingContextSource::setRecommitHandler(Function<void()>&& handler)
@@ -252,8 +298,11 @@ void PlaceholderRenderingContext::setContentsToLayer(GraphicsLayer& layer)
     auto layerID = m_layerContents->attach(layer, m_bufferIsStale ? nullptr : m_buffer.get(), m_opaque, m_frame);
     if (m_reportedLayerID.asOptional() == layerID)
         return;
+    // With the Skia compositor, attach() already asks the OffscreenCanvas to commit the frame again for the new layer.
+#if !USE(COORDINATED_GRAPHICS) || USE(TEXTURE_MAPPER)
     if (m_bufferIsStale)
         m_layerContents->requestFrameBuffers();
+#endif
     m_reportedLayerID = layerID;
     // Lets a frame committed from another process be applied to the layer on the way here.
     if (RefPtr page = canvas().document().page())

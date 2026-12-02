@@ -115,6 +115,9 @@ public:
 
 #if ENABLE(OFFSCREEN_CANVAS)
     virtual bool commitToPlaceholder(PlaceholderRenderingContextSource&) { return false; }
+#if USE(COORDINATED_GRAPHICS)
+    virtual bool hasDisplayBuffersForPlaceholder() const { return false; }
+#endif
 #endif
 
     bool hasActiveInspectorCanvasCallTracer() const { return m_hasActiveInspectorCanvasCallTracer; }

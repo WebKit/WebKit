@@ -1,0 +1,25 @@
+<!DOCTYPE html><!-- webkit-test-runner [ OffscreenCanvasEnabled=true ] -->
+<!-- With a device scale above 1, the scaled canvas blends the row where green meets blue. -->
+<meta name="fuzzy" content="maxDifference=0-64; totalPixels=0-150" />
+<body style="margin: 0">
+<canvas id="canvas" width="100" height="100"></canvas>
+<script src="resources/offscreen-webgl-frames.js"></script>
+<script>
+// The last WebGL frame shows again when the canvas gets a new layer, without drawing a new frame.
+runOffscreenWebGLFrames(canvas, [ fillTopGreenBottomBlue ], () => {
+    canvas.style.display = "none";
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        canvas.style.display = "inline";
+        // The frame is committed again for the new layer, which takes a few frames.
+        let frames = 0;
+        const wait = () => {
+            if (++frames < 4)
+                return requestAnimationFrame(wait);
+            if (window.testRunner)
+                testRunner.notifyDone();
+        };
+        requestAnimationFrame(wait);
+    }));
+});
+</script>
+</body>

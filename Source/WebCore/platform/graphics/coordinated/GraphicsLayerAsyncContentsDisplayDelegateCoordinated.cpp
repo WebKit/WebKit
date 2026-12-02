@@ -133,6 +133,12 @@ bool GraphicsLayerAsyncContentsDisplayDelegateCoordinated::tryCopyToLayer(ImageB
     return true;
 }
 
+bool GraphicsLayerAsyncContentsDisplayDelegateCoordinated::tryDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer, PlaceholderFrameIdentifier)
+{
+    setDisplayBuffer(WTF::move(buffer));
+    return true;
+}
+
 void GraphicsLayerAsyncContentsDisplayDelegateCoordinated::updateGraphicsLayer(GraphicsLayer& layer)
 {
     layer.setContentsDisplayDelegate(this, GraphicsLayer::ContentsLayerPurpose::Canvas);

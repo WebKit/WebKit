@@ -41,6 +41,11 @@ void GraphicsLayerContentsDisplayDelegateCoordinated::setDisplayBuffer(std::uniq
     m_displayBuffer = WTF::move(displayBuffer);
 }
 
+std::unique_ptr<CoordinatedPlatformLayerBuffer> GraphicsLayerContentsDisplayDelegateCoordinated::takeDisplayBuffer()
+{
+    return WTF::move(m_displayBuffer);
+}
+
 void GraphicsLayerContentsDisplayDelegateCoordinated::display(CoordinatedPlatformLayer& layer, std::optional<Damage>&& dirtyRegion)
 {
     assertIsMainThread();

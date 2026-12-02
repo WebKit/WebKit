@@ -1,0 +1,26 @@
+<!DOCTYPE html><!-- webkit-test-runner [ OffscreenCanvasEnabled=true ] -->
+<!-- With a device scale above 1, the scaled canvas blends the row where green meets blue. -->
+<meta name="fuzzy" content="maxDifference=0-64; totalPixels=0-150" />
+<body style="margin: 0">
+<canvas id="canvas" width="100" height="100"></canvas>
+<script src="resources/offscreen-webgl-frames.js"></script>
+<script>
+// WebGL frames keep reaching the placeholder after the canvas got a new layer.
+if (window.testRunner)
+    testRunner.waitUntilDone();
+(async () => {
+    const offscreen = canvas.transferControlToOffscreen();
+    const gl = offscreen.getContext("webgl", { antialias: false });
+    fillRed(offscreen, gl);
+    await waitForAnimationFrames(3);
+    canvas.style.display = "none";
+    await waitForAnimationFrames(2);
+    canvas.style.display = "inline";
+    await waitForAnimationFrames(2);
+    fillTopGreenBottomBlue(offscreen, gl);
+    await waitForAnimationFrames(4);
+    if (window.testRunner)
+        testRunner.notifyDone();
+})();
+</script>
+</body>

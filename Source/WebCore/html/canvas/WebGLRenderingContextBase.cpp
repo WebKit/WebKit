@@ -186,6 +186,11 @@
 #include "PlatformScreen.h"
 #endif
 
+#if ENABLE(OFFSCREEN_CANVAS) && USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
+#include "CoordinatedPlatformLayerBuffer.h"
+#include "PlaceholderRenderingContextSource.h"
+#endif
+
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(WebGLRenderingContextBase);
@@ -5153,6 +5158,22 @@ RefPtr<GraphicsLayerContentsDisplayDelegate> WebGLRenderingContextBase::layerCon
         return nullptr;
     return protect(graphicsContextGL())->layerContentsDisplayDelegate();
 }
+
+#if ENABLE(OFFSCREEN_CANVAS) && USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
+bool WebGLRenderingContextBase::commitToPlaceholder(PlaceholderRenderingContextSource& source)
+{
+    // Hand the display buffer from prepareForDisplay() to the placeholder layer as-is (zero-copy).
+    RefPtr delegate = layerContentsDisplayDelegate();
+    if (!delegate || !source.acceptsDisplayBuffer())
+        return false;
+    // Only a dma-buf stays valid when the context goes away while the compositor still shows the buffer.
+    auto buffer = delegate->takeDisplayBuffer();
+    if (!buffer || buffer->type() != CoordinatedPlatformLayerBuffer::Type::DMABuf)
+        return false;
+    Ref canvas = canvasBase();
+    return source.setPlaceholderDisplayBuffer(WTF::move(buffer), clampedCanvasSize(), canvas->originClean(), isOpaque());
+}
+#endif
 
 WeakPtr<WebGLRenderingContextBase> WebGLRenderingContextBase::createRefForContextObject()
 {

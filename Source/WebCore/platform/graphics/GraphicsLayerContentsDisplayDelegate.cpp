@@ -30,6 +30,8 @@
 #include "GraphicsLayerCA.h"
 #include "IOSurface.h"
 #include "PlatformCALayerDelegatedContents.h"
+#elif USE(COORDINATED_GRAPHICS)
+#include "CoordinatedPlatformLayerBuffer.h"
 #endif
 
 namespace WebCore {
@@ -59,6 +61,11 @@ void GraphicsLayerContentsDisplayDelegate::setTargetLayer(CoordinatedPlatformLay
 
 void GraphicsLayerContentsDisplayDelegate::clearTargetLayer(CoordinatedPlatformLayer&)
 {
+}
+
+std::unique_ptr<CoordinatedPlatformLayerBuffer> GraphicsLayerContentsDisplayDelegate::takeDisplayBuffer()
+{
+    return nullptr;
 }
 #endif
 

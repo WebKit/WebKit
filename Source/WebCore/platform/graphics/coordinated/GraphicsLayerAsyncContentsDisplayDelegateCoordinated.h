@@ -54,6 +54,7 @@ private:
 #endif
 
     bool tryCopyToLayer(ImageBuffer&, bool opaque, PlaceholderFrameIdentifier) override;
+    bool tryDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier) override;
     bool needsFrame() override;
 
     Lock m_displayBufferLock;

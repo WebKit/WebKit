@@ -29,6 +29,7 @@
 
 #include <WebCore/PlaceholderFrameIdentifier.h>
 #include <WebCore/PlaceholderRenderingContextIdentifier.h>
+#include <memory>
 #include <wtf/Forward.h>
 #include <wtf/Function.h>
 #include <wtf/Noncopyable.h>
@@ -38,6 +39,10 @@ namespace WebCore {
 
 class ImageBuffer;
 class IntSize;
+#if USE(COORDINATED_GRAPHICS)
+class CoordinatedPlatformLayerBuffer;
+class GraphicsLayerContentsDisplayDelegate;
+#endif
 struct ImageBufferTransferHandle;
 enum class ContentsFormat : uint8_t;
 
@@ -58,6 +63,10 @@ public:
 
 #if PLATFORM(COCOA)
     virtual bool setPlaceholderSurface(const MachSendRight&, ContentsFormat, const IntSize&, bool, bool) { return false; }
+#elif USE(COORDINATED_GRAPHICS)
+    virtual void prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate&) { }
+    virtual bool acceptsDisplayBuffer() const { return false; }
+    virtual bool setPlaceholderDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, const IntSize&, bool, bool) { return false; }
 #endif
 
     virtual void setRecommitHandler(Function<void()>&&) { }

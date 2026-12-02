@@ -39,6 +39,7 @@
 #include "GPU.h"
 #include "GPUCanvasContext.h"
 #include "GraphicsClient.h"
+#include "GraphicsLayerContentsDisplayDelegate.h"
 #include "HTMLCanvasElement.h"
 #include "ImageBitmap.h"
 #include "ImageBitmapRenderingContext.h"
@@ -501,6 +502,13 @@ void OffscreenCanvas::commitToPlaceholderCanvas()
         return;
     if (!context->hasFrameForPlaceholder())
         return;
+#if USE(COORDINATED_GRAPHICS)
+    // Let the context make its display buffers with the GrContext of the placeholder layer, so they can go to the compositor as-is.
+    if (context->hasDisplayBuffersForPlaceholder() && protect(m_placeholderSource)->acceptsDisplayBuffer()) {
+        if (RefPtr delegate = context->layerContentsDisplayDelegate())
+            protect(m_placeholderSource)->prepareContentsDisplayDelegate(*delegate);
+    }
+#endif
     if (context->compositingResultsNeedUpdating())
         context->prepareForDisplay();
     if (context->commitToPlaceholder(*protect(m_placeholderSource)))

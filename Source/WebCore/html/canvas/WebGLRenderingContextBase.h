@@ -477,6 +477,10 @@ public:
     GraphicsContextGL* graphicsContextGL() const LIFETIME_BOUND { return m_context; }
 
     RefPtr<GraphicsLayerContentsDisplayDelegate> layerContentsDisplayDelegate() override;
+#if ENABLE(OFFSCREEN_CANVAS) && USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
+    bool commitToPlaceholder(PlaceholderRenderingContextSource&) final;
+    bool hasDisplayBuffersForPlaceholder() const final { return true; }
+#endif
 
     void didUpdateCanvasSizeProperties(bool) override;
 
