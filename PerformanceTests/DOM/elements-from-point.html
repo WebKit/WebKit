@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+#container {
+    position: relative;
+    width: 200px;
+    height: 200px;
+}
+#container > div {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 200px;
+    height: 200px;
+}
+</style>
+<script src="../resources/runner.js"></script>
+<script>
+const elementCount = 1000;
+
+function setup() {
+    var container = document.getElementById("container");
+    for (var i = 0; i < elementCount; i++) {
+        var element = document.createElement("div");
+        element.style.zIndex = i;
+        container.appendChild(element);
+    }
+}
+
+function runTest() {
+    setup();
+
+    var rect = document.getElementById("container").getBoundingClientRect();
+    var points = [
+        [rect.left + 10, rect.top + 10],
+        [rect.left + rect.width / 2, rect.top + rect.height / 2],
+        [rect.left + rect.width - 10, rect.top + rect.height - 10]
+    ];
+
+    PerfTestRunner.measureRunsPerSecond({
+        description: "This benchmark covers 'elementsFromPoint' with a large stack of overlapping elements.",
+        run: function() {
+            for (var i = 0; i < 10; i++) {
+                for (var j = 0; j < points.length; j++) {
+                    var elements = document.elementsFromPoint(points[j][0], points[j][1]);
+                    if (elements.length < elementCount)
+                        throw "Expected at least " + elementCount + " elements but found " + elements.length;
+                }
+            }
+        }
+    });
+}
+</script>
+</head>
+<body onload="runTest()">
+<div id="container"></div>
+</body>
+</html>

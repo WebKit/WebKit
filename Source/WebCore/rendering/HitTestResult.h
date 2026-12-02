@@ -27,7 +27,7 @@
 #include <WebCore/HitTestRequest.h>
 #include <WebCore/PseudoElementIdentifier.h>
 #include <wtf/Forward.h>
-#include <wtf/ListHashSet.h>
+#include <wtf/OrderedHashSet.h>
 #include <wtf/TZoneMalloc.h>
 
 namespace WebCore {
@@ -49,7 +49,7 @@ enum class HitTestProgress { Stop, Continue };
 class HitTestResult {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(HitTestResult, WEBCORE_EXPORT);
 public:
-    using NodeSet = ListHashSet<Ref<Node>>;
+    using NodeSet = OrderedHashSet<Ref<Node>>;
 
     WEBCORE_EXPORT HitTestResult();
     WEBCORE_EXPORT explicit HitTestResult(const IntPoint&);
