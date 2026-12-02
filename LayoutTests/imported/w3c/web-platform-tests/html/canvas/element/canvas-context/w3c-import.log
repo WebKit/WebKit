@@ -24,3 +24,4 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/canvas/element/canvas-context/2d.canvas.context.type.replace.html
 /LayoutTests/imported/w3c/web-platform-tests/html/canvas/element/canvas-context/2d.canvas.context.unique.html
 /LayoutTests/imported/w3c/web-platform-tests/html/canvas/element/canvas-context/WEB_FEATURES.yml
+/LayoutTests/imported/w3c/web-platform-tests/html/canvas/element/canvas-context/getContext-options-reentrancy.window.js

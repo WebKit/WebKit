@@ -259,53 +259,42 @@ ExceptionOr<void> OffscreenCanvas::clearElementGeometry(const CanvasElementImage
 
 ExceptionOr<std::optional<OffscreenRenderingContext>> OffscreenCanvas::getContext(JSC::JSGlobalObject& state, RenderingContextType contextType, FixedVector<JSC::Strong<JSC::Unknown>>&& arguments)
 {
-    if (m_detached)
-        return Exception { ExceptionCode::InvalidStateError };
+    switch (contextType) {
+    case RenderingContextType::_2d: {
+        auto scope = DECLARE_THROW_SCOPE(state.vm());
 
-    // Dictionary conversion may run script, which may have detached this canvas.
-    auto shouldThrowForDetachedCanvas = [&]() -> ExceptionOr<void> {
-        if (m_detached) [[unlikely]]
+        auto settings = convert<IDLDictionary<CanvasRenderingContext2DSettings>>(state, arguments.isEmpty() ? JSC::jsUndefined() : (arguments[0].isObject() ? arguments[0].get() : JSC::jsNull()));
+        if (settings.hasException(scope)) [[unlikely]]
+            return Exception { ExceptionCode::ExistingExceptionError };
+
+        if (m_detached)
             return Exception { ExceptionCode::InvalidStateError };
-        return { };
-    };
-
-    if (contextType == RenderingContextType::_2d) {
-        if (!m_context) {
-            auto scope = DECLARE_THROW_SCOPE(state.vm());
-
-            auto settings = convert<IDLDictionary<CanvasRenderingContext2DSettings>>(state, arguments.isEmpty() ? JSC::jsUndefined() : (arguments[0].isObject() ? arguments[0].get() : JSC::jsNull()));
-            if (settings.hasException(scope)) [[unlikely]]
-                return Exception { ExceptionCode::ExistingExceptionError };
-
-            if (auto result = shouldThrowForDetachedCanvas(); result.hasException())
-                return result.releaseException();
-            if (!m_context)
-                m_context = OffscreenCanvasRenderingContext2D::create(*this, settings.releaseReturnValue());
-        }
+        if (!m_context)
+            m_context = OffscreenCanvasRenderingContext2D::create(*this, settings.releaseReturnValue());
         if (RefPtr context = dynamicDowncast<OffscreenCanvasRenderingContext2D>(m_context.get()))
             return { { context.releaseNonNull() } };
         return { { std::nullopt } };
     }
-    if (contextType == RenderingContextType::Bitmaprenderer) {
+    case RenderingContextType::Bitmaprenderer: {
+        auto scope = DECLARE_THROW_SCOPE(state.vm());
+
+        auto settings = convert<IDLDictionary<ImageBitmapRenderingContextSettings>>(state, arguments.isEmpty() ? JSC::jsUndefined() : (arguments[0].isObject() ? arguments[0].get() : JSC::jsNull()));
+        if (settings.hasException(scope)) [[unlikely]]
+            return Exception { ExceptionCode::ExistingExceptionError };
+
+        if (m_detached)
+            return Exception { ExceptionCode::InvalidStateError };
         if (!m_context) {
-            auto scope = DECLARE_THROW_SCOPE(state.vm());
-
-            auto settings = convert<IDLDictionary<ImageBitmapRenderingContextSettings>>(state, arguments.isEmpty() ? JSC::jsUndefined() : (arguments[0].isObject() ? arguments[0].get() : JSC::jsNull()));
-            if (settings.hasException(scope)) [[unlikely]]
-                return Exception { ExceptionCode::ExistingExceptionError };
-
-            if (auto result = shouldThrowForDetachedCanvas(); result.hasException())
-                return result.releaseException();
-            if (!m_context) {
-                m_context = ImageBitmapRenderingContext::create(*this, settings.releaseReturnValue());
-                protect(downcast<ImageBitmapRenderingContext>(m_context.get()))->transferFromImageBitmap(nullptr);
-            }
+            m_context = ImageBitmapRenderingContext::create(*this, settings.releaseReturnValue());
+            protect(downcast<ImageBitmapRenderingContext>(m_context))->transferFromImageBitmap(nullptr);
         }
         if (RefPtr context = dynamicDowncast<ImageBitmapRenderingContext>(m_context.get()))
             return { { context.releaseNonNull() } };
         return { { std::nullopt } };
     }
-    if (contextType == RenderingContextType::Webgpu) {
+    case RenderingContextType::Webgpu: {
+        if (m_detached)
+            return Exception { ExceptionCode::InvalidStateError };
 #if HAVE(WEBGPU_IMPLEMENTATION)
         if (!m_context) {
             auto scope = DECLARE_THROW_SCOPE(state.vm());
@@ -326,24 +315,23 @@ ExceptionOr<std::optional<OffscreenRenderingContext>> OffscreenCanvas::getContex
 #endif
         return { { std::nullopt } };
     }
+    case RenderingContextType::Webgl:
+    case RenderingContextType::Webgl2: {
 #if ENABLE(WEBGL)
-    if (contextType == RenderingContextType::Webgl || contextType == RenderingContextType::Webgl2) {
         auto webGLVersion = contextType == RenderingContextType::Webgl ? WebGLVersion::WebGL1 : WebGLVersion::WebGL2;
-        if (!m_context) {
-            auto scope = DECLARE_THROW_SCOPE(state.vm());
+        auto scope = DECLARE_THROW_SCOPE(state.vm());
 
-            auto attributes = convert<IDLDictionary<WebGLContextAttributes>>(state, arguments.isEmpty() ? JSC::jsUndefined() : (arguments[0].isObject() ? arguments[0].get() : JSC::jsNull()));
-            if (attributes.hasException(scope)) [[unlikely]]
-                return Exception { ExceptionCode::ExistingExceptionError };
+        auto attributes = convert<IDLDictionary<WebGLContextAttributes>>(state, arguments.isEmpty() ? JSC::jsUndefined() : (arguments[0].isObject() ? arguments[0].get() : JSC::jsNull()));
+        if (attributes.hasException(scope)) [[unlikely]]
+            return Exception { ExceptionCode::ExistingExceptionError };
 
-            if (auto result = shouldThrowForDetachedCanvas(); result.hasException())
-                return result.releaseException();
-            RefPtr scriptExecutionContext = this->scriptExecutionContext();
-            if (scriptExecutionContext) {
-                auto& settings = scriptExecutionContext->settingsValues();
-                if (!m_context && settings.webGLEnabled && (!is<WorkerGlobalScope>(scriptExecutionContext) || settings.allowWebGLInWorkers))
-                    m_context = WebGLRenderingContextBase::create(*this, attributes.releaseReturnValue(), webGLVersion);
-            }
+        if (m_detached)
+            return Exception { ExceptionCode::InvalidStateError };
+        RefPtr scriptExecutionContext = this->scriptExecutionContext();
+        if (scriptExecutionContext) {
+            auto& settings = scriptExecutionContext->settingsValues();
+            if (!m_context && settings.webGLEnabled && (!is<WorkerGlobalScope>(scriptExecutionContext) || settings.allowWebGLInWorkers))
+                m_context = WebGLRenderingContextBase::create(*this, attributes.releaseReturnValue(), webGLVersion);
         }
         if (webGLVersion == WebGLVersion::WebGL1) {
             if (RefPtr context = dynamicDowncast<WebGLRenderingContext>(m_context.get()))
@@ -353,10 +341,13 @@ ExceptionOr<std::optional<OffscreenRenderingContext>> OffscreenCanvas::getContex
                 return { { context.releaseNonNull() } };
         }
         return { { std::nullopt } };
-    }
+#else
+        return Exception { ExceptionCode::TypeError };
 #endif
+    }
+    }
 
-    return Exception { ExceptionCode::TypeError };
+    RELEASE_ASSERT_NOT_REACHED();
 }
 
 #if ENABLE(MEDIA_STREAM) || ENABLE(WEB_CODECS)

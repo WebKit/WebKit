@@ -3537,6 +3537,7 @@ accessibility/ax-object-destroyed-on-reload.html [ Skip ]
 webgl/webgl-fail-after-context-creation-no-crash.html [ Skip ]
 
 # WebGL Web Workers need GPU process WebGL.
+imported/w3c/web-platform-tests/html/canvas/offscreen/canvas-context/getContext-options-reentrancy.any.worker.html [ Skip ]
 imported/w3c/web-platform-tests/html/canvas/offscreen/manual/the-offscreen-canvas/offscreencanvas.getcontext.worker.html [ Failure ]
 imported/w3c/web-platform-tests/html/canvas/offscreen/manual/the-offscreen-canvas/offscreencanvas.transfer.to.imagebitmap.w.html [ Failure ]
 imported/w3c/web-platform-tests/html/canvas/offscreen/manual/the-offscreen-canvas/offscreencanvas.transferrable.w.html [ Failure ]
