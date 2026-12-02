@@ -513,7 +513,8 @@ void AnchorPositionEvaluator::addAnchorFunctionScrollCompensatedAxis(Style::Comp
 
     // - at least one anchor() function on abspos’s used inset properties in the axis refers to a target anchor element
     //   with the same nearest scroll container ancestor as abspos’s default anchor box.
-    if (defaultAnchor != &anchor && defaultAnchor->enclosingScrollableContainer() != anchor.enclosingScrollableContainer())
+    // A single-axis scroll container only counts in the axis it scrolls in (https://github.com/w3c/csswg-drafts/issues/12289).
+    if (defaultAnchor != &anchor && defaultAnchor->enclosingScrollableContainer(axis) != anchor.enclosingScrollableContainer(axis))
         return;
 
     auto axes = style.anchorFunctionScrollCompensatedAxes();
