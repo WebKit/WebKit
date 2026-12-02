@@ -10189,8 +10189,6 @@ imported/w3c/web-platform-tests/editing/run/insertparagraph.html?7001-last [ Pas
 
 imported/w3c/web-platform-tests/fetch/metadata/embed.https.sub.tentative.html [ Pass Timeout ] # rdar://178749213
 
-imported/w3c/web-platform-tests/navigation-api/navigate-event/defer/tentative/defer-restore-callback-abort.html [ Pass Timeout ] # rdar://178749041
-
 imported/w3c/web-platform-tests/dom/traversal/TreeWalker-previousNodeLastChildReject.html [ Pass Timeout ] # rdar://178749095
 
 imported/w3c/web-platform-tests/shadow-dom/untriaged/elements-and-dom-objects/extensions-to-element-interface/attributes/test-006.html [ Pass Failure ] # rdar://178749253
