@@ -66,12 +66,14 @@ public:
     struct CreationInfo {
         VideoCodecType codecType;
         bool useAnnexB;
+        bool keepAlpha { false };
         VideoEncoderScalabilityMode scalabilityMode;
         bool isLowLatencyEnabled;
         IntSize size;
         Ref<WorkQueue> queue;
     };
     WEBCORE_EXPORT static RefPtr<GPUVideoEncoder> create(CreationInfo&&, const Vector<std::pair<String, String>>& parameters, GPUVideoEncoderCallback&&, GPUVideoEncoderDescriptionCallback&&, GPUVideoEncoderErrorCallback&&);
+    WEBCORE_EXPORT static std::optional<OSType> pixelFormatForRGBFrames(VideoCodecType, const Vector<std::pair<String, String>>& parameters, bool keepAlpha);
 
     virtual void initialize(uint16_t width, uint16_t height, unsigned startBitrate, unsigned maxBitrate, unsigned minBitrate, uint32_t maxFramerate) = 0;
     virtual void encodeFrame(CVPixelBufferRef, int64_t timeStampNs, int64_t timeStamp, std::optional<uint64_t> duration, VideoFrame::Rotation, bool isMirrored, bool isKeyframeRequired) = 0;

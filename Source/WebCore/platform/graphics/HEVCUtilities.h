@@ -132,6 +132,8 @@ WEBCORE_EXPORT std::optional<HVCCParameterSets> parseHVCCParameterSets(std::span
 // Scans a parsed "hvcC" box for a VPS NAL unit to return its vps_max_num_reorder_pics or std::nullopt if no VPS or error.
 WEBCORE_EXPORT std::optional<uint8_t> findHVCCMaxNumReorderPics(const HVCCParameterSets&);
 
+WEBCORE_EXPORT std::optional<Vector<uint8_t>> addLHVCParameterSetsToHVCC(std::span<const uint8_t> hvcc, std::span<const uint8_t> lhvc);
+
 // Stateful H.265 Annex B bitstream parser used to recover the QP of the most recently parsed slice.
 class WEBCORE_EXPORT HEVCBitstreamParser {
     WTF_MAKE_TZONE_ALLOCATED(HEVCBitstreamParser);

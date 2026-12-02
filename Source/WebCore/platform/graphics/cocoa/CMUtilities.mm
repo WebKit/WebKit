@@ -1607,7 +1607,7 @@ RetainPtr<CMBlockBufferRef> ensureContiguousBlockBuffer(CMBlockBufferRef rawBloc
     return adoptCF(contiguousBuffer);
 }
 
-Vector<uint8_t> convertParameterSetsCMSampleBufferToAnnexB(CMSampleBufferRef sampleBuffer, bool isKeyframe, CMVideoFormatDescriptionGetParameterSetAtIndexFunction getParameterSetAtIndex)
+Vector<uint8_t> convertParameterSetsCMSampleBufferToAnnexB(CMSampleBufferRef sampleBuffer, bool isKeyframe, CMVideoFormatDescriptionGetParameterSetAtIndexFunction getParameterSetAtIndex, std::span<const std::span<const uint8_t>> keyframeParameterSetsOverride)
 {
     static constexpr uint8_t annexBHeaderBytes[] = { 0, 0, 0, 1 };
     static constexpr size_t avccHeaderByteSize = sizeof(uint32_t);
@@ -1630,13 +1630,20 @@ Vector<uint8_t> convertParameterSetsCMSampleBufferToAnnexB(CMSampleBufferRef sam
     }
 
     if (isKeyframe) {
-        for (size_t i = 0; i < paramSetCount; ++i) {
-            const uint8_t* paramSet = nullptr;
-            size_t paramSetSize = 0;
-            if (getParameterSetAtIndex(description, i, &paramSet, &paramSetSize, nullptr, nullptr) != noErr || !paramSet)
-                return { };
-            annexBBuffer.append(std::span { annexBHeaderBytes });
-            annexBBuffer.append(unsafeMakeSpan(paramSet, paramSetSize));
+        if (!keyframeParameterSetsOverride.empty()) {
+            for (auto parameterSet : keyframeParameterSetsOverride) {
+                annexBBuffer.append(std::span { annexBHeaderBytes });
+                annexBBuffer.append(parameterSet);
+            }
+        } else {
+            for (size_t i = 0; i < paramSetCount; ++i) {
+                const uint8_t* paramSet = nullptr;
+                size_t paramSetSize = 0;
+                if (getParameterSetAtIndex(description, i, &paramSet, &paramSetSize, nullptr, nullptr) != noErr || !paramSet)
+                    return { };
+                annexBBuffer.append(std::span { annexBHeaderBytes });
+                annexBBuffer.append(unsafeMakeSpan(paramSet, paramSetSize));
+            }
         }
     }
 

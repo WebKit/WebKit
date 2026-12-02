@@ -146,7 +146,8 @@ static bool isValidEncoderConfig(const WebCodecsVideoEncoderConfig& config)
 
 static ExceptionOr<VideoEncoder::Config> createVideoEncoderConfig(const WebCodecsVideoEncoderConfig& config)
 {
-    if (config.alpha == WebCodecsAlphaOption::Keep)
+    bool keepAlpha = config.alpha == WebCodecsAlphaOption::Keep;
+    if (keepAlpha && !config.codec.startsWith("hev1."_s) && !config.codec.startsWith("hvc1."_s))
         return Exception { ExceptionCode::NotSupportedError, "Alpha keep is not supported"_s };
 
     VideoEncoder::ScalabilityMode scalabilityMode = VideoEncoder::ScalabilityMode::L1T1;
@@ -163,7 +164,7 @@ static ExceptionOr<VideoEncoder::Config> createVideoEncoderConfig(const WebCodec
         return Exception { ExceptionCode::TypeError, "H264 only supports even sized frames"_s };
 
     bool useAnnexB = (config.avc && config.avc->format == AvcBitstreamFormat::AnnexB) || (config.hevc && config.hevc->format == HevcBitstreamFormat::AnnexB);
-    return VideoEncoder::Config { config.width, config.height, useAnnexB, config.bitrate.value_or(0), config.framerate.value_or(0), config.latencyMode == LatencyMode::Realtime, scalabilityMode };
+    return VideoEncoder::Config { config.width, config.height, useAnnexB, config.bitrate.value_or(0), config.framerate.value_or(0), config.latencyMode == LatencyMode::Realtime, scalabilityMode, keepAlpha };
 }
 
 void WebCodecsVideoEncoder::updateRates(const WebCodecsVideoEncoderConfig& config)

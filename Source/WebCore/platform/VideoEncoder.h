@@ -50,6 +50,7 @@ public:
         double frameRate { 0 };
         bool isRealtime { true };
         ScalabilityMode scalabilityMode { ScalabilityMode::L1T1 };
+        bool keepAlpha { false };
     };
     using ActiveConfiguration = VideoEncoderActiveConfiguration;
     struct EncodedFrame {

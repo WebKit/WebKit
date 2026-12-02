@@ -256,7 +256,7 @@ void GPUVideoEncoderVTBH264::configureAdditionalProperties()
     setProperty(PAL::kVTCompressionPropertyKey_ProfileLevel, m_profileLevel);
 }
 
-bool GPUVideoEncoderVTBH264::convertAndNotify(RetainPtr<CMSampleBufferRef>&& sampleBuffer, GPUVideoEncoderFrameInfo&& info, const PlatformVideoColorSpace& colorSpace)
+bool GPUVideoEncoderVTBH264::convertAndNotify(RetainPtr<CMSampleBufferRef>&& sampleBuffer, GPUVideoEncoderFrameInfo&& info, const PlatformVideoColorSpace& colorSpace, bool)
 {
     if (useAnnexB()) {
         auto annexBBuffer = convertAVCCMSampleBufferToAnnexB(sampleBuffer, info.isKeyFrame);

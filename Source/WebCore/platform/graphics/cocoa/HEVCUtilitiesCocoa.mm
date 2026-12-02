@@ -38,6 +38,7 @@
 #import <algorithm>
 #import <pal/cocoa/SPIConstants.h>
 #import <wtf/cf/TypeCastsCF.h>
+#import <wtf/cf/VectorCF.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/cocoa/VectorCocoa.h>
 #import <wtf/text/StringToIntegerConversion.h>
@@ -199,9 +200,21 @@ std::optional<PlatformMediaCapabilitiesInfo> validateDoViParameters(const DoViPa
     return { { true, true, isHardwareAccelerated } };
 }
 
-Vector<uint8_t> convertHEVCCMSampleBufferToAnnexB(CMSampleBufferRef hvccSampleBuffer, bool isKeyframe)
+Vector<uint8_t> convertHEVCCMSampleBufferToAnnexB(CMSampleBufferRef hvccSampleBuffer, bool isKeyframe, std::span<const std::span<const uint8_t>> keyframeParameterSetsOverride)
 {
-    return convertParameterSetsCMSampleBufferToAnnexB(hvccSampleBuffer, isKeyframe, PAL::CMVideoFormatDescriptionGetHEVCParameterSetAtIndex);
+    return convertParameterSetsCMSampleBufferToAnnexB(hvccSampleBuffer, isKeyframe, PAL::CMVideoFormatDescriptionGetHEVCParameterSetAtIndex, keyframeParameterSetsOverride);
+}
+
+std::optional<Vector<uint8_t>> hvccWithLHVCParameterSets(CMFormatDescriptionRef description)
+{
+    RetainPtr extensionAtoms = dynamic_cf_cast<CFDictionaryRef>(PAL::CMFormatDescriptionGetExtension(description, PAL::kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms));
+    if (!extensionAtoms)
+        return { };
+    RetainPtr hvcc = dynamic_cf_cast<CFDataRef>(CFDictionaryGetValue(extensionAtoms, CFSTR("hvcC")));
+    RetainPtr lhvc = dynamic_cf_cast<CFDataRef>(CFDictionaryGetValue(extensionAtoms, CFSTR("lhvC")));
+    if (!hvcc || !lhvc)
+        return { };
+    return addLHVCParameterSetsToHVCC(span(hvcc), span(lhvc));
 }
 
 static RetainPtr<CMFormatDescriptionRef> createHEVCFormatDescriptionFromParameterSets(std::span<const uint8_t* const> paramSetPointers, std::span<const size_t> paramSetSizes, size_t nalUnitHeaderLength)
