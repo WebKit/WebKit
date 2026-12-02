@@ -1,0 +1,167 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<meta charset="utf-8">
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="../cpu-profiler/resources/cpu-profiler-test-utilities.js"></script>
+<script src="resources/frame-timeline-test-utilities.js"></script>
+<script src="resources/cpu-timeline-test-utilities.js"></script>
+<script>
+function test()
+{
+    CPUProfilerTest.forwardEvents = true;
+
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Timeline.CPUCaptureStartPaths");
+
+    let mainFrameTarget;
+    let sameOriginFrameTarget;
+    let crossOriginFrameTarget;
+    let iframeProcessKey;
+
+    // Gives up after eight records of the main process, so that a missing sample fails the case fast.
+    function awaitFreshSamples(iframeLeader) {
+        return Promise.race([
+            Promise.all([
+                CPUProfilerTest.awaitEvent(iframeLeader, "trackingUpdate"),
+                CPUProfilerTest.awaitEvent(WI.mainTarget, "trackingUpdate"),
+            ]),
+            CPUTimelineTest.awaitMoreCPURecords(8),
+        ]);
+    }
+
+    async function checkConsoleProfileInFrame(target, description) {
+        CPUProfilerTest.clearEvents();
+
+        let iframeLeader = WI.targetManager.processLeaderForTarget(crossOriginFrameTarget);
+        let iframeSampleCount = CPUTimelineTest.cpuTimeline().processRecords.get(iframeProcessKey)?.length || 0;
+
+        let activePromise = FrameTimelineTest.awaitCapturingState(WI.TimelineManager.CapturingState.Active);
+        await FrameTimelineTest.evaluateInTarget(target, `console.profile("cpu-capture-start-paths")`);
+        await activePromise;
+        InspectorTest.pass(`console.profile() in the ${description} started capturing.`);
+
+        await awaitFreshSamples(iframeLeader);
+        InspectorTest.expectEqual(CPUProfilerTest.events(iframeLeader, "trackingStart").length, 1, "The leader of the cross-origin iframe's process should report once that CPUProfiler started.");
+        InspectorTest.expectEqual(CPUProfilerTest.events(WI.mainTarget, "trackingStart").length, 1, "The page target should report once that CPUProfiler started.");
+
+        let processRecords = CPUTimelineTest.cpuTimeline().processRecords;
+        InspectorTest.expectGreaterThan(processRecords.get(iframeProcessKey)?.length || 0, iframeSampleCount, "The CPU timeline should have fresh samples of the cross-origin iframe's process.");
+        InspectorTest.expectThat(processRecords.has(WI.TargetManager.processKeyForTarget(WI.mainTarget)), "The CPU timeline should have samples of the main process.");
+
+        let inactivePromise = FrameTimelineTest.awaitCapturingState(WI.TimelineManager.CapturingState.Inactive);
+        await FrameTimelineTest.evaluateInTarget(target, `console.profileEnd("cpu-capture-start-paths")`);
+        await inactivePromise;
+        InspectorTest.pass(`console.profileEnd() in the ${description} stopped capturing.`);
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.CPUCaptureStartPaths.Setup",
+        description: "Find the frame targets and the process of the cross-origin iframe.",
+        async test() {
+            // FIXME: <https://webkit.org/b/332030> Use an InspectorTest helper that waits for the main frame target,
+            // instead of matching this test's URL.
+            mainFrameTarget = await CPUTimelineTest.waitForCommittedFrameTargetForURLContaining("/cpu-capture-start-paths.html");
+            InspectorTest.expectNotNull(mainFrameTarget, "Should find the main frame target.");
+            sameOriginFrameTarget = await CPUTimelineTest.waitForCommittedFrameTargetForURLContaining("timeline-frame.html?cpu-capture-start-paths-same-origin");
+            InspectorTest.expectNotNull(sameOriginFrameTarget, "Should find the same-origin iframe target.");
+            crossOriginFrameTarget = await CPUTimelineTest.waitForCommittedFrameTargetForURLContaining("cpu-worker-frame.html?cpu-capture-start-paths");
+            InspectorTest.expectNotNull(crossOriginFrameTarget, "Should find the cross-origin iframe target.");
+            if (!mainFrameTarget || !sameOriginFrameTarget || !crossOriginFrameTarget)
+                throw new Error("Missing a frame target.");
+
+            InspectorTest.expectNotEqual(crossOriginFrameTarget.processIdentifier, WI.mainTarget.processIdentifier, "The cross-origin iframe should be in another process.");
+            iframeProcessKey = WI.TargetManager.processKeyForTarget(crossOriginFrameTarget);
+
+            CPUTimelineTest.ensureCPUInstrument();
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.CPUCaptureStartPaths.ConsoleProfileInCrossOriginIframe",
+        description: "console.profile() in a cross-origin iframe should record the CPU usage of every process.",
+        async test() {
+            await checkConsoleProfileInFrame(crossOriginFrameTarget, "cross-origin iframe");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.CPUCaptureStartPaths.ConsoleProfileInSameOriginIframe",
+        description: "console.profile() in a same-origin iframe should record the CPU usage of every process.",
+        async test() {
+            await checkConsoleProfileInFrame(sameOriginFrameTarget, "same-origin iframe");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.CPUCaptureStartPaths.ConsoleProfileInMainFrame",
+        description: "console.profile() in the main frame should record the CPU usage of every process.",
+        async test() {
+            await checkConsoleProfileInFrame(mainFrameTarget, "main frame");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.CPUCaptureStartPaths.AutoCaptureReload",
+        description: "An auto-capture on reload should record the CPU usage of every process. The page target starts itself, so the frontend should start only the frame leaders.",
+        async test() {
+            let cpuStarts = [];
+            let originalWillStartTrackingForTarget = WI.timelineManager.willStartTrackingForTarget;
+            WI.timelineManager.willStartTrackingForTarget = function(target, domain) {
+                if (domain === "CPUProfiler")
+                    cpuStarts.push(target);
+                return originalWillStartTrackingForTarget.call(this, target, domain);
+            };
+
+            // Keep the auto-capture going until this test stops it.
+            WI.settings.timelinesAutoStop.value = false;
+            WI.timelineManager.autoCaptureOnPageLoad = true;
+
+            CPUProfilerTest.clearEvents();
+
+            let activePromise = FrameTimelineTest.awaitCapturingState(WI.TimelineManager.CapturingState.Active);
+            await Promise.all([
+                InspectorTest.awaitEvent(FrontendTestHarness.Event.TestPageDidLoad),
+                activePromise,
+                InspectorTest.reloadPage(),
+            ]);
+            InspectorTest.pass("The reload started an auto-capture.");
+
+            let frameTarget = await CPUTimelineTest.waitForCommittedFrameTargetForURLContaining("cpu-worker-frame.html?cpu-capture-start-paths");
+            InspectorTest.expectNotNull(frameTarget, "Should find the frame target of the cross-origin iframe after the reload.");
+            if (!frameTarget)
+                throw new Error("The reload did not create a cross-origin iframe target.");
+
+            // The election runs in a microtask after the commit.
+            let iframeLeader = null;
+            while (!(iframeLeader = WI.targetManager.processLeaderForTarget(frameTarget)))
+                await WI.targetManager.awaitEvent(WI.TargetManager.Event.ProcessLeaderChanged);
+
+            await awaitFreshSamples(iframeLeader);
+            let processRecords = CPUTimelineTest.cpuTimeline().processRecords;
+            InspectorTest.expectThat(processRecords.has(WI.TargetManager.processKeyForTarget(WI.mainTarget)), "The CPU timeline should have samples of the main process.");
+            InspectorTest.expectThat(processRecords.has(WI.TargetManager.processKeyForTarget(frameTarget)), "The CPU timeline should have samples of the cross-origin iframe's process.");
+
+            InspectorTest.expectThat(cpuStarts.includes(iframeLeader), "The frontend should start CPUProfiler on the leader of the iframe's process.");
+            InspectorTest.expectFalse(cpuStarts.includes(WI.mainTarget), "The frontend should not start CPUProfiler on the page target, which auto-captures on its own.");
+            InspectorTest.expectEqual(CPUProfilerTest.events(WI.mainTarget, "trackingStart").length, 1, "The page target should report once that CPUProfiler started.");
+            InspectorTest.expectEqual(CPUProfilerTest.events(iframeLeader, "trackingStart").length, 1, "The leader of the iframe's process should report once that CPUProfiler started.");
+
+            let inactivePromise = FrameTimelineTest.awaitCapturingState(WI.TimelineManager.CapturingState.Inactive);
+            WI.timelineManager.stopCapturing();
+            await inactivePromise;
+            InspectorTest.pass("Capturing stopped.");
+
+            WI.timelineManager.autoCaptureOnPageLoad = false;
+            WI.settings.timelinesAutoStop.reset();
+            WI.timelineManager.willStartTrackingForTarget = originalWillStartTrackingForTarget;
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Tests that under Site Isolation, a capture started by console.profile() in any frame or by an auto-capture on reload records the CPU usage of the cross-origin iframe's process.</p>
+<iframe src="resources/timeline-frame.html?cpu-capture-start-paths-same-origin"></iframe>
+<iframe src="http://localhost:8000/site-isolation/inspector/timeline/resources/cpu-worker-frame.html?cpu-capture-start-paths"></iframe>
+</body>
