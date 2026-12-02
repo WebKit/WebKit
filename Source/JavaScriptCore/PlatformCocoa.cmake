@@ -360,3 +360,22 @@ add_custom_target(JavaScriptCore_CopyModules ALL DEPENDS
     "${_jsc_modules_dir}/module.modulemap"
     "${_jsc_modules_dir}/module.private.modulemap")
 add_dependencies(JavaScriptCore JavaScriptCore_CopyModules)
+
+if (SWIFT_REQUIRED)
+    target_sources(JavaScriptCore PRIVATE ${JAVASCRIPTCORE_DIR}/JavaScriptCore.swift)
+
+    # An empty list skips generating the Swift -> C++ interop header.
+    set(JavaScriptCore_SWIFT_TYPECHECK_SOURCES "")
+    WEBKIT_SETUP_SWIFT_AND_GENERATE_SWIFT_CPP_INTEROP_HEADER(JavaScriptCore JavaScriptCore
+        "${JavaScriptCore_HEADERS_DIR}"
+        "JavaScriptCoreSwift-Generated.h")
+
+    webkit_target_add_swift_options(JavaScriptCore
+        -enable-library-evolution
+        "-library-level api"
+        -DJSC_SUPPORTS_SWIFT
+    )
+
+    # Swift imports the underlying JavaScriptCore Clang module from the build directory.
+    add_dependencies(JavaScriptCore JavaScriptCore_CopyHeaders)
+endif ()

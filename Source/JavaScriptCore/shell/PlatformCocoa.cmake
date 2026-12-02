@@ -13,6 +13,25 @@ set_source_files_properties(${testapi_OBJC_SOURCES} PROPERTIES
     SKIP_PRECOMPILE_HEADERS ON
 )
 
+if (DEVELOPER_MODE AND SWIFT_REQUIRED)
+    target_sources(testapi PRIVATE
+        ../API/tests/SwiftTestingHarness.swift
+        ../API/tests/testapi.swift
+    )
+
+    webkit_target_compile_definitions(testapi PRIVATE JSC_SUPPORTS_SWIFT=1)
+
+    set(testapi_SWIFT_TYPECHECK_SOURCES "")
+    WEBKIT_SETUP_SWIFT_AND_GENERATE_SWIFT_CPP_INTEROP_HEADER(testapi testapi
+        "${JAVASCRIPTCORE_DIR}/API/tests/Modules"
+        "testapiSwift-Generated.h")
+
+    webkit_target_add_swift_options(testapi
+        -parse-as-library
+        -I$<TARGET_PROPERTY:JavaScriptCore,BINARY_DIR>
+    )
+endif ()
+
 WEBKIT_GENERATE_ENTITLEMENTS(jsc USING ../Scripts/process-entitlements.sh)
 if (ENABLE_JAVASCRIPTCORE_TOOLS)
     WEBKIT_GENERATE_ENTITLEMENTS(mya USING ../Scripts/process-entitlements.sh)
