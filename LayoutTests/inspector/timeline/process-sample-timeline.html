@@ -104,6 +104,80 @@ function test()
         InspectorTest.expectEqual(failures.length, 0, "Should not fail a frontend assertion.");
     }
 
+    function createRecording(timelineTypes = [WI.TimelineRecord.Type.CPU, WI.TimelineRecord.Type.Memory]) {
+        let instruments = timelineTypes.map((type) => WI.Instrument.createForTimelineType(type));
+        return new WI.TimelineRecording("process-sample-timeline-recording", "Test", instruments);
+    }
+
+    function addSampleToRecording(recording, processLeaders, target, record) {
+        let timeline = recording.timelineForRecordType(record.type);
+        for (let aggregateRecord of timeline.addProcessRecord(target, record, processLeaders))
+            recording.addRecord(aggregateRecord);
+    }
+
+    function flushRecording(recording, processLeaders) {
+        for (let timeline of recording.timelines.values()) {
+            if (!(timeline instanceof WI.ProcessSampleTimeline))
+                continue;
+
+            for (let aggregateRecord of timeline.flushProcessRecords(processLeaders))
+                recording.addRecord(aggregateRecord);
+        }
+    }
+
+    async function exportRecording(recording) {
+        let json = null;
+        await expectNoAssertionFailures(() => {
+            json = JSON.parse(JSON.stringify(recording.exportData()));
+        });
+        return json;
+    }
+
+    async function importRecording(json) {
+        let recording = null;
+        await expectNoAssertionFailures(async () => {
+            recording = await WI.TimelineRecording.import("process-sample-timeline-import", json, "Test");
+        });
+        return recording;
+    }
+
+    function recordingJSON(records, processSamples) {
+        return {
+            startTime: 9.5,
+            endTime: 10.5,
+            discontinuities: [],
+            instrumentTypes: [WI.TimelineRecord.Type.CPU, WI.TimelineRecord.Type.Memory],
+            records,
+            markers: [],
+            memoryPressureEvents: [],
+            processSamples,
+        };
+    }
+
+    function createTwoProcessRecording() {
+        let recording = createRecording();
+        let leaders = [targetA, targetB];
+
+        addSampleToRecording(recording, leaders, targetA, cpuSample(10, [mainThread(40)]));
+        addSampleToRecording(recording, leaders, targetB, cpuSample(10.2, [mainThread(10)]));
+        addSampleToRecording(recording, leaders, targetA, cpuSample(10.5, [mainThread(40)]));
+        addSampleToRecording(recording, leaders, targetB, cpuSample(10.7, [mainThread(20), workerThread("worker-b", 10)]));
+        addSampleToRecording(recording, leaders, targetA, memorySample(10, {javascript: 100}));
+        addSampleToRecording(recording, leaders, targetB, memorySample(10.5, {images: 200}));
+        flushRecording(recording, leaders);
+
+        // Stopping and resuming adds a discontinuity.
+        recording.capturingStopped(10.8);
+        recording.capturingStarted(20);
+
+        addSampleToRecording(recording, leaders, targetA, cpuSample(20, [mainThread(30)]));
+        addSampleToRecording(recording, leaders, targetB, cpuSample(20.5, [mainThread(15)]));
+        addSampleToRecording(recording, leaders, targetB, memorySample(20.5, {page: 50}));
+        flushRecording(recording, leaders);
+
+        return recording;
+    }
+
     // Two processes that sample 0.2s apart. B has a worker in its second sample.
     function phaseOffsetSamples() {
         return {
@@ -657,6 +731,166 @@ function test()
             let importedMemoryTimeline = recording.timelineForRecordType(WI.TimelineRecord.Type.Memory);
             InspectorTest.expectEqual(importedMemoryTimeline.records.length, 1, "Should import every Memory record.");
             expectMemoryRecord(importedMemoryTimeline.records[0], {timestamp: 10, javascript: 100, images: 0, layers: 0, page: 200});
+
+            InspectorTest.log("Import the same recording with the samples of each process.");
+            recording = await importRecording(recordingJSON([...timeline.records.map((record) => record.toJSON()), memoryRecord.toJSON()], [
+                {processKey: "A", cpu: [samples.a10.toJSON(), samples.a10_5.toJSON()]},
+                {processKey: "B", cpu: [samples.b10_2.toJSON(), samples.b10_7.toJSON()]},
+            ]));
+
+            importedTimeline = recording.timelineForRecordType(WI.TimelineRecord.Type.CPU);
+            InspectorTest.expectEqual(importedTimeline.records.length, 2, "Should import every combined CPU record.");
+            InspectorTest.expectEqual(importedTimeline.processRecords.size, 2, "Should keep the samples of every process.");
+            InspectorTest.expectShallowEqual(importedTimeline.processRecords.get("A").map((record) => record.timestamp), [10, 10.5], "Should keep the sample times of process A.");
+            InspectorTest.expectShallowEqual(importedTimeline.processRecords.get("A").map((record) => round(record.usage)), [40, 40], "Should keep the sample usage of process A.");
+            InspectorTest.expectShallowEqual(importedTimeline.processRecords.get("B").map((record) => record.timestamp), [10.2, 10.7], "Should keep the sample times of process B.");
+            InspectorTest.expectShallowEqual(importedTimeline.processRecords.get("B").map((record) => round(record.usage)), [10, 30], "Should keep the sample usage of process B.");
+            InspectorTest.expectEqual(importedTimeline.processRecords.get("B")[1].workerThreadUsage, 10, "Should keep the threads of a sample.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.ExportRoundTrip",
+        description: "Export should write the samples of each process, and import should keep them.",
+        async test() {
+            let recording = createTwoProcessRecording();
+
+            let exportJSON = await exportRecording(recording);
+            InspectorTest.expectEqual(exportJSON.records.length, 5, "Should still write the combined records.");
+            InspectorTest.expectEqual(exportJSON.discontinuities.length, 1, "Should still write the discontinuity.");
+            InspectorTest.expectThat(Array.isArray(exportJSON.processSamples), "Should write the samples of each process.");
+            InspectorTest.expectEqual(exportJSON.processSamples.length, 2, "Should write one entry per process.");
+            InspectorTest.expectShallowEqual(exportJSON.processSamples.map((entry) => entry.processKey), ["A", "B"], "Should write every process in order.");
+            InspectorTest.expectShallowEqual(exportJSON.processSamples[0].cpu.map((record) => record.timestamp), [10, 10.5, 20], "Should write A's CPU sample times.");
+            InspectorTest.expectShallowEqual(exportJSON.processSamples[0].cpu.map((record) => record.usage), [40, 40, 30], "Should write A's CPU sample usage.");
+            InspectorTest.expectShallowEqual(exportJSON.processSamples[0].memory.map((record) => record.timestamp), [10], "Should write A's Memory sample times.");
+            InspectorTest.expectShallowEqual(exportJSON.processSamples[1].cpu.map((record) => record.timestamp), [10.2, 10.7, 20.5], "Should write B's CPU sample times.");
+            InspectorTest.expectShallowEqual(exportJSON.processSamples[1].cpu.map((record) => record.usage), [10, 30, 15], "Should write B's CPU sample usage.");
+            InspectorTest.expectShallowEqual(exportJSON.processSamples[1].memory.map((record) => record.timestamp), [10.5, 20.5], "Should write B's Memory sample times.");
+
+            let importedRecording = await importRecording(exportJSON);
+            let importedCPUTimeline = importedRecording.timelineForRecordType(WI.TimelineRecord.Type.CPU);
+            let importedMemoryTimeline = importedRecording.timelineForRecordType(WI.TimelineRecord.Type.Memory);
+            InspectorTest.expectEqual(importedCPUTimeline.records.length, 3, "Should import every combined CPU record.");
+            InspectorTest.expectEqual(importedMemoryTimeline.records.length, 2, "Should import every combined Memory record.");
+            InspectorTest.expectEqual(importedRecording.discontinuitiesInTimeRange(0, 100).length, 1, "Should import the discontinuity.");
+            InspectorTest.expectEqual(importedCPUTimeline.processRecords.size, 2, "Should keep the CPU samples of every process.");
+            InspectorTest.expectEqual(importedMemoryTimeline.processRecords.size, 2, "Should keep the Memory samples of every process.");
+            InspectorTest.expectShallowEqual(importedCPUTimeline.processRecords.get("A").map((record) => record.timestamp), [10, 10.5, 20], "Should keep A's CPU sample times.");
+            InspectorTest.expectShallowEqual(importedCPUTimeline.processRecords.get("A").map((record) => round(record.usage)), [40, 40, 30], "Should keep A's CPU sample usage.");
+            InspectorTest.expectShallowEqual(importedCPUTimeline.processRecords.get("B").map((record) => record.timestamp), [10.2, 10.7, 20.5], "Should keep B's CPU sample times.");
+            InspectorTest.expectShallowEqual(importedCPUTimeline.processRecords.get("B").map((record) => round(record.usage)), [10, 30, 15], "Should keep B's CPU sample usage.");
+            InspectorTest.expectEqual(importedCPUTimeline.processRecords.get("B")[1].workerThreadUsage, 10, "Should keep the threads of a sample.");
+            InspectorTest.expectShallowEqual(importedMemoryTimeline.processRecords.get("A").map((record) => record.timestamp), [10], "Should keep A's Memory sample times.");
+            InspectorTest.expectShallowEqual(importedMemoryTimeline.processRecords.get("B").map((record) => record.timestamp), [10.5, 20.5], "Should keep B's Memory sample times.");
+            InspectorTest.expectEqual(importedMemoryTimeline.processRecords.get("B")[1].totalSize, 50, "Should keep the sizes of a sample.");
+
+            let reexportJSON = await exportRecording(importedRecording);
+            InspectorTest.expectEqual(reexportJSON.processSamples.length, 2, "Should export the samples of each process again.");
+            InspectorTest.expectShallowEqual(reexportJSON.processSamples.map((entry) => entry.processKey), ["A", "B"], "Should export the same processes again.");
+            InspectorTest.expectShallowEqual(reexportJSON.processSamples[0].cpu.map((record) => record.timestamp), [10, 10.5, 20], "Should export the same CPU samples again.");
+            InspectorTest.expectShallowEqual(reexportJSON.processSamples[1].memory.map((record) => record.timestamp), [10.5, 20.5], "Should export the same Memory samples again.");
+            InspectorTest.expectEqual(JSON.stringify(reexportJSON.records), JSON.stringify(exportJSON.records), "Should export the same combined records again.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.ExportOneProcess",
+        description: "A recording with one process should write no breakdown.",
+        async test() {
+            let recording = createRecording();
+            addSampleToRecording(recording, [targetA], targetA, cpuSample(10, [mainThread(40)]));
+            addSampleToRecording(recording, [targetA], targetA, memorySample(10, {javascript: 100}));
+
+            let exportJSON = await exportRecording(recording);
+            InspectorTest.expectEqual(exportJSON.records.length, 2, "Should still write the combined records.");
+            InspectorTest.expectThat(!("processSamples" in exportJSON), "A recording with one process should write no breakdown.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.ExportCpuTwoProcessesMemoryOne",
+        description: "Each process should write the series it reported, when the CPU and Memory timelines have different processes.",
+        async test() {
+            let recording = createRecording();
+            let leaders = [targetA, targetB];
+            addSampleToRecording(recording, leaders, targetA, cpuSample(10, [mainThread(40)]));
+            addSampleToRecording(recording, leaders, targetB, cpuSample(10.2, [mainThread(10)]));
+            addSampleToRecording(recording, leaders, targetA, cpuSample(10.5, [mainThread(40)]));
+            addSampleToRecording(recording, leaders, targetA, memorySample(10, {javascript: 100}));
+            flushRecording(recording, leaders);
+
+            let exportJSON = await exportRecording(recording);
+            InspectorTest.expectEqual(exportJSON.processSamples.length, 2, "Should write one entry per process.");
+            InspectorTest.expectShallowEqual(exportJSON.processSamples.map((entry) => entry.processKey), ["A", "B"], "Should write every process in order.");
+            InspectorTest.expectShallowEqual(exportJSON.processSamples[0].cpu.map((record) => record.timestamp), [10, 10.5], "Should write A's CPU sample times.");
+            InspectorTest.expectShallowEqual(exportJSON.processSamples[0].memory.map((record) => record.timestamp), [10], "Should write A's Memory sample times.");
+            InspectorTest.expectEqual(exportJSON.processSamples[1].cpu.length, 1, "Should write B's CPU samples.");
+            InspectorTest.expectThat(!("memory" in exportJSON.processSamples[1]), "B reported no Memory samples.");
+
+            let importedRecording = await importRecording(exportJSON);
+            let importedCPUTimeline = importedRecording.timelineForRecordType(WI.TimelineRecord.Type.CPU);
+            let importedMemoryTimeline = importedRecording.timelineForRecordType(WI.TimelineRecord.Type.Memory);
+            InspectorTest.expectEqual(importedCPUTimeline.processRecords.size, 2, "Should keep the CPU samples of every process.");
+            InspectorTest.expectEqual(importedMemoryTimeline.processRecords.size, 1, "Should keep A's Memory samples.");
+            InspectorTest.expectShallowEqual(importedMemoryTimeline.processRecords.get("A").map((record) => record.timestamp), [10], "Should keep A's Memory sample times.");
+
+            let reexportJSON = await exportRecording(importedRecording);
+            InspectorTest.expectEqual(JSON.stringify(reexportJSON.processSamples), JSON.stringify(exportJSON.processSamples), "An imported recording should export the same breakdown.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.ExportTargetKeyedProcess",
+        description: "A process keyed by its target cannot be written, and one writable process is no breakdown.",
+        async test() {
+            // Without a process identifier, the process is keyed by the target object.
+            let targetWithoutIdentifier = {identifier: "page-1", type: WI.TargetType.Page, processIdentifier: null};
+            let recording = createRecording([WI.TimelineRecord.Type.CPU]);
+            let leaders = [targetWithoutIdentifier, targetB];
+            addSampleToRecording(recording, leaders, targetWithoutIdentifier, cpuSample(10, [mainThread(40)]));
+            addSampleToRecording(recording, leaders, targetB, cpuSample(10.2, [mainThread(10)]));
+            addSampleToRecording(recording, leaders, targetWithoutIdentifier, cpuSample(10.5, [mainThread(40)]));
+            flushRecording(recording, leaders);
+
+            let exportJSON = await exportRecording(recording);
+            InspectorTest.expectThat(!("processSamples" in exportJSON), "A recording with one process that can be written should write no breakdown.");
+
+            let importedRecording = await importRecording(exportJSON);
+            InspectorTest.expectEqual(importedRecording.timelineForRecordType(WI.TimelineRecord.Type.CPU).processRecords.size, 0, "Should keep no samples per process.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.ImportFileWithoutBreakdown",
+        description: "A file written before this change should import as it always did.",
+        async test() {
+            let recording = await importRecording(recordingJSON([cpuSample(10, [mainThread(40)]).toJSON(), memorySample(10, {javascript: 100}).toJSON()]));
+
+            let importedCPUTimeline = recording.timelineForRecordType(WI.TimelineRecord.Type.CPU);
+            let importedMemoryTimeline = recording.timelineForRecordType(WI.TimelineRecord.Type.Memory);
+            InspectorTest.expectEqual(importedCPUTimeline.records.length, 1, "Should import every CPU record.");
+            InspectorTest.expectEqual(importedMemoryTimeline.records.length, 1, "Should import every Memory record.");
+            InspectorTest.expectEqual(importedCPUTimeline.processRecords.size, 0, "Should keep no CPU samples per process.");
+            InspectorTest.expectEqual(importedMemoryTimeline.processRecords.size, 0, "Should keep no Memory samples per process.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.ImportStrippedBreakdown",
+        description: "A file with the breakdown taken out should load the combined records as before.",
+        async test() {
+            let json = await exportRecording(createTwoProcessRecording());
+            delete json.processSamples;
+
+            let strippedRecording = await importRecording(json);
+            let importedCPUTimeline = strippedRecording.timelineForRecordType(WI.TimelineRecord.Type.CPU);
+            let importedMemoryTimeline = strippedRecording.timelineForRecordType(WI.TimelineRecord.Type.Memory);
+            InspectorTest.expectEqual(importedCPUTimeline.records.length, 3, "Should import every combined CPU record.");
+            InspectorTest.expectShallowEqual(importedCPUTimeline.records.map((record) => record.timestamp), [10, 10.5, 20], "Should import the combined records as before.");
+            InspectorTest.expectEqual(importedMemoryTimeline.records.length, 2, "Should import every combined Memory record.");
+            InspectorTest.expectEqual(importedCPUTimeline.processRecords.size, 0, "Should keep no CPU samples per process.");
+            InspectorTest.expectEqual(importedMemoryTimeline.processRecords.size, 0, "Should keep no Memory samples per process.");
         }
     });
 

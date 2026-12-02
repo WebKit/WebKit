@@ -71,7 +71,7 @@ WI.TimelineRecording = class TimelineRecording extends WI.Object
 
     static async import(identifier, json, displayName)
     {
-        let {startTime, endTime, discontinuities, instrumentTypes, records, markers, memoryPressureEvents, samples} = json;
+        let {startTime, endTime, discontinuities, instrumentTypes, records, markers, memoryPressureEvents, samples, processSamples} = json;
         let importedDisplayName = WI.UIString("Imported - %s").format(displayName);
         let instruments = instrumentTypes.map((type) => WI.Instrument.createForTimelineType(type));
         let recording = new WI.TimelineRecording(identifier, importedDisplayName, instruments);
@@ -111,6 +111,21 @@ WI.TimelineRecording = class TimelineRecording extends WI.Object
                 recording.addMemoryPressureEvent(memoryPressureEvent);
         }
 
+        if (processSamples) {
+            for (let timeline of recording.timelines.values()) {
+                if (!(timeline instanceof WI.ProcessSampleTimeline))
+                    continue;
+
+                let recordsKey = WI.TimelineRecording.ProcessSamplesKeyForType[timeline.type];
+                let processes = [];
+                for (let processJSON of processSamples) {
+                    if (processJSON[recordsKey])
+                        processes.push({processKey: processJSON.processKey, records: processJSON[recordsKey]});
+                }
+                await timeline.importProcessRecords(processes);
+            }
+        }
+
         // Add markers once we've transitioned the active recording.
         setTimeout(() => {
             recording.__importing = true;
@@ -144,6 +159,7 @@ WI.TimelineRecording = class TimelineRecording extends WI.Object
             markers: this._exportDataMarkers,
             memoryPressureEvents: this._exportDataMemoryPressureEvents,
             samples: Array.from(this._exportDataSamplesForTarget.values()),
+            processSamples: this._exportDataProcessSamples(),
         };
     }
 
@@ -544,6 +560,23 @@ WI.TimelineRecording = class TimelineRecording extends WI.Object
         if (changed)
             this.dispatchEventToListeners(WI.TimelineRecording.Event.TimesUpdated);
     }
+
+    _exportDataProcessSamples()
+    {
+        let exportedProcesses = new Map;
+        for (let timeline of this._timelines.values()) {
+            if (!(timeline instanceof WI.ProcessSampleTimeline))
+                continue;
+
+            let recordsKey = WI.TimelineRecording.ProcessSamplesKeyForType[timeline.type];
+            for (let {processKey, records} of timeline.exportProcessRecords()) {
+                let processJSON = exportedProcesses.getOrInsertComputed(processKey, () => ({processKey}));
+                processJSON[recordsKey] = records;
+            }
+        }
+        // With fewer than two writable processes, the combined records already are the samples.
+        return exportedProcesses.size > 1 ? Array.from(exportedProcesses.values()) : undefined;
+    }
 };
 
 WI.TimelineRecording.Event = {
@@ -558,3 +591,8 @@ WI.TimelineRecording.Event = {
 };
 
 WI.TimelineRecording.SerializationVersion = 1;
+
+WI.TimelineRecording.ProcessSamplesKeyForType = {
+    [WI.TimelineRecord.Type.CPU]: "cpu",
+    [WI.TimelineRecord.Type.Memory]: "memory",
+};

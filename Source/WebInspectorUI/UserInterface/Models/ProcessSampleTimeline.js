@@ -68,6 +68,34 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
         return aggregateRecords;
     }
 
+    // Import / Export
+
+    exportProcessRecords()
+    {
+        let exportedProcesses = [];
+        for (let [processKey, records] of this._processRecords) {
+            // A process keyed by its target object cannot go into a file.
+            // FIXME: <https://webkit.org/b/333707> Write the target's identifier instead.
+            if (typeof processKey !== "string")
+                continue;
+            exportedProcesses.push({processKey, records: records.map((record) => record.toJSON())});
+        }
+        return exportedProcesses;
+    }
+
+    async importProcessRecords(processes)
+    {
+        for (let {processKey, records} of processes) {
+            let importedRecords = [];
+            for (let recordJSON of records) {
+                let record = await WI.TimelineRecord.fromJSON(recordJSON);
+                if (record)
+                    importedRecords.push(record);
+            }
+            this._processRecords.set(processKey, importedRecords);
+        }
+    }
+
     // Protected
 
     reset(suppressEvents)

@@ -424,6 +424,91 @@ PASS: Record should end at 10.
 PASS: Record at 10 should have every category in order.
 PASS: Record at 10 should have sizes 100, 0, 0, 200.
 PASS: Record at 10 should have the sum as total size.
+Import the same recording with the samples of each process.
+PASS: Should not fail a frontend assertion.
+PASS: Should import every combined CPU record.
+PASS: Should keep the samples of every process.
+PASS: Should keep the sample times of process A.
+PASS: Should keep the sample usage of process A.
+PASS: Should keep the sample times of process B.
+PASS: Should keep the sample usage of process B.
+PASS: Should keep the threads of a sample.
+
+-- Running test case: ProcessSampleTimeline.ExportRoundTrip
+PASS: Should not fail a frontend assertion.
+PASS: Should still write the combined records.
+PASS: Should still write the discontinuity.
+PASS: Should write the samples of each process.
+PASS: Should write one entry per process.
+PASS: Should write every process in order.
+PASS: Should write A's CPU sample times.
+PASS: Should write A's CPU sample usage.
+PASS: Should write A's Memory sample times.
+PASS: Should write B's CPU sample times.
+PASS: Should write B's CPU sample usage.
+PASS: Should write B's Memory sample times.
+PASS: Should not fail a frontend assertion.
+PASS: Should import every combined CPU record.
+PASS: Should import every combined Memory record.
+PASS: Should import the discontinuity.
+PASS: Should keep the CPU samples of every process.
+PASS: Should keep the Memory samples of every process.
+PASS: Should keep A's CPU sample times.
+PASS: Should keep A's CPU sample usage.
+PASS: Should keep B's CPU sample times.
+PASS: Should keep B's CPU sample usage.
+PASS: Should keep the threads of a sample.
+PASS: Should keep A's Memory sample times.
+PASS: Should keep B's Memory sample times.
+PASS: Should keep the sizes of a sample.
+PASS: Should not fail a frontend assertion.
+PASS: Should export the samples of each process again.
+PASS: Should export the same processes again.
+PASS: Should export the same CPU samples again.
+PASS: Should export the same Memory samples again.
+PASS: Should export the same combined records again.
+
+-- Running test case: ProcessSampleTimeline.ExportOneProcess
+PASS: Should not fail a frontend assertion.
+PASS: Should still write the combined records.
+PASS: A recording with one process should write no breakdown.
+
+-- Running test case: ProcessSampleTimeline.ExportCpuTwoProcessesMemoryOne
+PASS: Should not fail a frontend assertion.
+PASS: Should write one entry per process.
+PASS: Should write every process in order.
+PASS: Should write A's CPU sample times.
+PASS: Should write A's Memory sample times.
+PASS: Should write B's CPU samples.
+PASS: B reported no Memory samples.
+PASS: Should not fail a frontend assertion.
+PASS: Should keep the CPU samples of every process.
+PASS: Should keep A's Memory samples.
+PASS: Should keep A's Memory sample times.
+PASS: Should not fail a frontend assertion.
+PASS: An imported recording should export the same breakdown.
+
+-- Running test case: ProcessSampleTimeline.ExportTargetKeyedProcess
+PASS: Should not fail a frontend assertion.
+PASS: A recording with one process that can be written should write no breakdown.
+PASS: Should not fail a frontend assertion.
+PASS: Should keep no samples per process.
+
+-- Running test case: ProcessSampleTimeline.ImportFileWithoutBreakdown
+PASS: Should not fail a frontend assertion.
+PASS: Should import every CPU record.
+PASS: Should import every Memory record.
+PASS: Should keep no CPU samples per process.
+PASS: Should keep no Memory samples per process.
+
+-- Running test case: ProcessSampleTimeline.ImportStrippedBreakdown
+PASS: Should not fail a frontend assertion.
+PASS: Should not fail a frontend assertion.
+PASS: Should import every combined CPU record.
+PASS: Should import the combined records as before.
+PASS: Should import every combined Memory record.
+PASS: Should keep no CPU samples per process.
+PASS: Should keep no Memory samples per process.
 
 -- Running test case: ProcessSampleTimeline.CaptureWithOneProcess
 timeline-record-type-cpu:
