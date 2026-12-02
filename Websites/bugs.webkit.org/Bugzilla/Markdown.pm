@@ -15,7 +15,6 @@ our $VERSION = '1.0';
 use Encode;
 use Mojo::DOM;
 use Mojo::Util qw(trim);
-use List::MoreUtils qw(any);
 
 has 'markdown_parser' => (is => 'lazy');
 has 'bugzilla_shorthand' => (
@@ -42,9 +41,6 @@ sub render_html {
   my ($self, $markdown, $bug) = @_;
   my $parser = $self->markdown_parser;
 
-  # This makes sure we never handle > foo text in the shortcuts code.
-  local $Bugzilla::Template::COLOR_QUOTES = 0;
-
   if ($markdown =~ /^\s*$MARKDOWN_OFF\n/s) {
     my $text = $self->bugzilla_shorthand->(trim($markdown), $bug);
     my $dom = Mojo::DOM->new($text);
@@ -61,12 +57,14 @@ sub render_html {
     return $html;
   }
 
+  # Markdown handles ">" quotes itself.
+  local $Bugzilla::Template::COLOR_QUOTES = 0;
+
   # Replace < with \x{FFFD} (special unicode replacement character),
   # and remove \x{FFFD} later.
   $markdown =~ tr/\x{FFFD}//d;
   $markdown =~ s{<(?!https?://)}{\x{FFFD}}gs;
 
-  my @valid_text_parent_tags = ('h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', 'td');
   my @bad_tags               = qw( img );
   my $bugzilla_shorthand     = $self->bugzilla_shorthand;
   # cmark works on raw UTF-8 bytes, so encode what goes in to match the decode
@@ -78,20 +76,12 @@ sub render_html {
   $dom->find(join(', ', @bad_tags))->map('remove');
 
   $dom->find("a[href]")->grep(\&_is_external_link)->map(attr => rel => 'nofollow');
-  $dom->find(join ', ', @valid_text_parent_tags)->map(sub {
-    my $node = shift;
-    $node->descendant_nodes->map(sub {
-      my $child = shift;
-      if ( $child->type eq 'text'
-        && $child->children->size == 0
-        && any { $child->parent->tag eq $_ } @valid_text_parent_tags)
-      {
-        my $text = $child->content;
-        $child->replace(Mojo::DOM->new($bugzilla_shorthand->($text, $bug)));
-      }
-      return $child;
-    });
-    return $node;
+
+  # Link shorthand in all text except existing links, which can't nest, and code, where it's part of the code.
+  $dom->descendant_nodes->each(sub {
+    if ($_->type eq 'text' && !$_->ancestors('a, code')->size) {
+      $_->replace(Mojo::DOM->new($bugzilla_shorthand->($_->content, $bug)));
+    }
   });
   return $dom->to_string;
 

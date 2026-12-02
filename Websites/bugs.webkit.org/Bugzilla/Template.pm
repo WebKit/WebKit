@@ -146,6 +146,9 @@ sub get_format {
 # This has been rewritten to be faster, mainly by substituting 'as we go'.
 # If you want to modify this routine, read the comments carefully
 
+# Whether to color lines starting with ">" as reply quotes.
+our $COLOR_QUOTES = 1;
+
 sub quoteUrls {
     my ($text, $bug, $comment, $user) = @_;
     return $text unless $text;
@@ -228,8 +231,10 @@ sub quoteUrls {
     $text = html_quote($text);
 
     # Color quoted text
-    $text =~ s~^(&gt;.+)$~<span class="quote">$1</span >~mg;
-    $text =~ s~</span >\n<span class="quote">~\n~g;
+    if ($COLOR_QUOTES) {
+        $text =~ s~^(&gt;.+)$~<span class="quote">$1</span >~mg;
+        $text =~ s~</span >\n<span class="quote">~\n~g;
+    }
 
     # mailto:
     # Use |<nothing> so that $1 is defined regardless
