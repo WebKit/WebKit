@@ -48,6 +48,8 @@ WI.Instrument = class Instrument
             return new WI.MediaInstrument;
         case WI.TimelineRecord.Type.Screenshots:
             return new WI.ScreenshotsInstrument;
+        case WI.TimelineRecord.Type.UserTiming:
+            return new WI.UserTimingInstrument;
         default:
             console.error("Unknown TimelineRecord.Type: " + type);
             return null;
@@ -110,7 +112,8 @@ WI.Instrument = class Instrument
         WI.Instrument._legacyTimelineAgentTargets.add(target);
 
         WI.timelineManager.willStartTrackingForTarget(target, "Timeline");
-        target.TimelineAgent.start();
+        let objectGroup = target.hasCommand("Timeline.start", "objectGroup") ? WI.timelineManager.activeRecording?.objectGroup : undefined;
+        target.TimelineAgent.start.invoke({objectGroup});
     }
 
     // Protected

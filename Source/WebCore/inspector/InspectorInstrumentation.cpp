@@ -1432,6 +1432,12 @@ void InspectorInstrumentation::performanceMarkImpl(InstrumentingAgents& instrume
         timelineAgent->didPerformanceMark(label, timestamp);
 }
 
+void InspectorInstrumentation::performanceMeasureImpl(InstrumentingAgents& instrumentingAgents, PerformanceMeasure& entry, MonotonicTime startTime, MonotonicTime endTime, JSC::JSGlobalObject& globalObject)
+{
+    if (CheckedPtr timelineAgent = instrumentingAgents.trackingTimelineAgent())
+        timelineAgent->performanceMeasure(entry, startTime, endTime, globalObject);
+}
+
 void InspectorInstrumentation::didEnqueueFirstContentfulPaintImpl(InstrumentingAgents& instrumentingAgents)
 {
     withTrackingPageOrFrameTimelineAgent(instrumentingAgents, [](auto& timelineAgent) {

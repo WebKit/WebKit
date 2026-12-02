@@ -39,6 +39,7 @@
 #include "InspectorMemoryAgent.h"
 #include "InstrumentingAgents.h"
 #include "JSExecState.h"
+#include "PerformanceMeasure.h"
 #include "TimelineRecordFactory.h"
 #include "WebConsoleAgent.h"
 #include "WebDebuggerAgent.h"
@@ -46,7 +47,10 @@
 #include <JavaScriptCore/Breakpoint.h>
 #include <JavaScriptCore/ConsoleMessage.h>
 #include <JavaScriptCore/Debugger.h>
+#include <JavaScriptCore/InjectedScript.h>
+#include <JavaScriptCore/InjectedScriptManager.h>
 #include <JavaScriptCore/InspectorScriptProfilerAgent.h>
+#include <JavaScriptCore/JSCInlines.h>
 #include <JavaScriptCore/ScriptArguments.h>
 #include <utility>
 #include <wtf/SetForScope.h>
@@ -64,6 +68,7 @@ InspectorTimelineAgent::InspectorTimelineAgent(WebAgentContext& context)
     : InspectorAgentBase("Timeline"_s, context)
     , m_frontendDispatcher(makeUniqueRef<Inspector::TimelineFrontendDispatcher>(context.frontendRouter))
     , m_backendDispatcher(Inspector::TimelineBackendDispatcher::create(protect(context.backendDispatcher), this))
+    , m_injectedScriptManager(context.injectedScriptManager)
 {
 }
 
@@ -98,9 +103,11 @@ Inspector::Protocol::ErrorStringOr<void> InspectorTimelineAgent::disable()
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorTimelineAgent::start(std::optional<int>&& maxCallStackDepth)
+Inspector::Protocol::ErrorStringOr<void> InspectorTimelineAgent::start(std::optional<int>&& maxCallStackDepth, const String& objectGroup)
 {
     m_trackingFromFrontend = true;
+
+    m_userTimingObjectGroup = objectGroup;
 
     if (!tracking())
         internalStart(WTF::move(maxCallStackDepth));
@@ -206,6 +213,7 @@ void InspectorTimelineAgent::internalStop()
         didCompleteCurrentRecord(m_recordStack.last().type);
 
     m_recordStack.clear();
+    m_userTimingObjectGroup = { };
 
     m_frontendDispatcher->recordingStopped(timestamp());
 }
@@ -357,7 +365,41 @@ void InspectorTimelineAgent::didPerformanceMark(const String& label, std::option
         if (!timestamp)
             return; // Stopwatch wasn't running at the time of timeInMonotonicTime.
     }
-    appendRecord(TimelineRecordFactory::createTimeStampData(label), TimelineRecordType::TimeStamp, true, timestamp);
+    appendRecord(TimelineRecordFactory::createTimeStampData(label), TimelineRecordType::PerformanceMark, true, timestamp);
+}
+
+void InspectorTimelineAgent::performanceMeasure(PerformanceMeasure& entry, MonotonicTime startTime, MonotonicTime endTime, JSC::JSGlobalObject& globalObject)
+{
+    if (endTime < startTime)
+        std::swap(startTime, endTime);
+
+    auto endTimestamp = timestampFromMonotonicTime(endTime);
+    if (!endTimestamp)
+        return;
+
+    double startTimestamp = timestampFromMonotonicTime(startTime).value_or(0.0);
+
+    auto data = TimelineRecordFactory::createTimeRangeData(entry.name(), startTimestamp, *endTimestamp);
+
+    auto detail = entry.detail(globalObject);
+    if (!detail.isUndefinedOrNull()) {
+        auto injectedScript = m_injectedScriptManager->injectedScriptFor(&globalObject);
+        ASSERT(!injectedScript.hasNoValue());
+        if (!injectedScript.hasNoValue()) {
+            // Backend-initiated captures have no frontend-owned object group.
+            if (m_userTimingObjectGroup.isEmpty() && detail.isObject()) {
+                if (auto preview = injectedScript.previewValue(detail)) {
+                    auto payload = JSON::Object::create();
+                    payload->setString("type"_s, "object"_s);
+                    payload->setValue("preview"_s, preview.releaseNonNull());
+                    data->setValue("detail"_s, WTF::move(payload));
+                }
+            } else if (auto wrappedDetail = injectedScript.wrapObject(detail, m_userTimingObjectGroup, true))
+                data->setValue("detail"_s, wrappedDetail.releaseNonNull());
+        }
+    }
+
+    appendRecord(WTF::move(data), TimelineRecordType::PerformanceMeasure, true, startTimestamp);
 }
 
 void InspectorTimelineAgent::startProgrammaticCapture()
@@ -595,6 +637,10 @@ NODELETE static Inspector::Protocol::Timeline::EventType toProtocol(TimelineReco
         return Inspector::Protocol::Timeline::EventType::Time;
     case TimelineRecordType::TimeEnd:
         return Inspector::Protocol::Timeline::EventType::TimeEnd;
+    case TimelineRecordType::PerformanceMark:
+        return Inspector::Protocol::Timeline::EventType::PerformanceMark;
+    case TimelineRecordType::PerformanceMeasure:
+        return Inspector::Protocol::Timeline::EventType::PerformanceMeasure;
 
     case TimelineRecordType::FunctionCall:
         return Inspector::Protocol::Timeline::EventType::FunctionCall;
@@ -653,6 +699,8 @@ bool InspectorTimelineAgent::shouldNestUnder(TimelineRecordType type, TimelineRe
         case TimelineRecordType::TimeStamp:
         case TimelineRecordType::Time:
         case TimelineRecordType::TimeEnd:
+        case TimelineRecordType::PerformanceMark:
+        case TimelineRecordType::PerformanceMeasure:
         case TimelineRecordType::ProbeSample:
         case TimelineRecordType::ConsoleProfile:
         case TimelineRecordType::RequestAnimationFrame:
@@ -687,6 +735,8 @@ bool InspectorTimelineAgent::shouldNestUnder(TimelineRecordType type, TimelineRe
     case TimelineRecordType::TimeStamp:
     case TimelineRecordType::Time:
     case TimelineRecordType::TimeEnd:
+    case TimelineRecordType::PerformanceMark:
+    case TimelineRecordType::PerformanceMeasure:
     case TimelineRecordType::ConsoleProfile:
     case TimelineRecordType::Screenshot:
         return false;

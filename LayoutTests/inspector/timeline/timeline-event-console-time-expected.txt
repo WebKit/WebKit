@@ -1,0 +1,25 @@
+Tests 'console.time'/'console.timeEnd' Timeline event records.
+
+
+== Running test suite: TimelineEvent.ConsoleTime
+-- Running test case: TimelineEvent.ConsoleTime.OpenAndClose
+Starting Capture...
+Evaluating...
+PASS: Should be a UserTimingTimelineRecord.
+PASS: Should be a ConsoleTime event.
+PASS: Should have the timer name.
+PASS: Should not have an end time.
+PASS: Should update dynamically.
+PASS: Should have a captured stack trace.
+PASS: Should have an initiator call frame.
+Finishing open record...
+PASS: Should have endTime after startTime.
+PASS: Should no longer update dynamically.
+Stopping Capture...
+
+-- Running test case: TimelineEvent.ConsoleTime.Reset
+PASS: A cleared timer name should create a new record.
+PASS: A cleared timer should not reuse the discarded record.
+PASS: TimeEnd should finish the new timer record.
+PASS: TimeEnd should not update the discarded timer record.
+

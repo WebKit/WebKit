@@ -1,0 +1,70 @@
+Tests that User Timing records (including the measure detail) survive export and re-import.
+
+
+== Running test suite: TimelineRecording.UserTiming.ExportImport
+-- Running test case: TimelineRecording.UserTiming.ExportImport
+Starting Capture...
+Evaluating...
+Stopping Capture...
+PASS: Recording should have one User Timing record.
+PASS: Original should be a UserTimingTimelineRecord.
+PASS: Original event type should be PerformanceMeasure.
+PASS: Original label should be "myMeasure".
+PASS: Original endTime should be greater than startTime.
+PASS: Original detail should be a live WI.RemoteObject.
+PASS: Original detail should be expandable.
+PASS: Original detail should be an object.
+PASS: Original detail should preview 3 properties.
+PASS: Original detail should preview a "map" property.
+PASS: Original the "map" property should preview as a Map.
+PASS: TimelineRecording should be able to export.
+PASS: Imported TimelineRecording should be marked imported.
+PASS: Imported recording should have a User Timing timeline.
+PASS: Imported recording should have one User Timing record.
+PASS: Imported should be a UserTimingTimelineRecord.
+PASS: Imported event type should be PerformanceMeasure.
+PASS: Imported label should be "myMeasure".
+PASS: Imported endTime should be greater than startTime.
+PASS: Imported detail should be a WI.ObjectPreview snapshot.
+PASS: Imported detail should be an object.
+PASS: Imported detail should preview 3 properties.
+PASS: Imported detail should preview a "map" property.
+PASS: Imported the "map" property should preview as a Map.
+PASS: Reimported should be a UserTimingTimelineRecord.
+PASS: Reimported event type should be PerformanceMeasure.
+PASS: Reimported label should be "myMeasure".
+PASS: Reimported endTime should be greater than startTime.
+PASS: Reimported detail should be a WI.ObjectPreview snapshot.
+PASS: Reimported detail should be an object.
+PASS: Reimported detail should preview 3 properties.
+PASS: Reimported detail should preview a "map" property.
+PASS: Reimported the "map" property should preview as a Map.
+
+-- Running test case: TimelineRecording.UserTiming.PrimitiveDetails
+PASS: empty string detail should survive export and import.
+PASS: empty string detail should survive repeated export.
+PASS: false detail should survive export and import.
+PASS: false detail should survive repeated export.
+PASS: zero detail should survive export and import.
+PASS: zero detail should survive repeated export.
+PASS: number detail should survive export and import.
+PASS: number detail should survive repeated export.
+PASS: string detail should survive export and import.
+PASS: string detail should survive repeated export.
+PASS: null detail should survive export and import.
+PASS: null detail should survive repeated export.
+PASS: bigint detail should survive export and import.
+PASS: bigint detail should survive repeated export.
+
+-- Running test case: TimelineRecording.UserTiming.CollectionDetails
+PASS: map detail should preserve collection entries.
+PASS: map detail should preserve empty string property values.
+PASS: map detail should preserve collection keys.
+PASS: map import should not mutate the saved payload.
+PASS: map detail should survive repeated export.
+PASS: set detail should preserve collection entries.
+PASS: set detail should preserve empty string property values.
+PASS: set detail should preserve collection keys.
+PASS: set import should not mutate the saved payload.
+PASS: set detail should survive repeated export.
+

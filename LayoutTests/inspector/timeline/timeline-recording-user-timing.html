@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script src="./resources/timeline-event-utilities.js"></script>
+<script>
+
+function testUserTiming() {
+    performance.mark("begin");
+    let startTime = performance.now();
+    while (startTime + 10 > performance.now());
+    let detail = {
+        map: new Map([["one", 1], ["two", 2]]),
+        tags: ["a", "b", "c"],
+        when: new Date(0),
+    };
+    performance.measure("myMeasure", {start: "begin", detail});
+    savePageData({});
+}
+
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("TimelineRecording.UserTiming.ExportImport");
+
+    function checkRecord(record, prefix, live) {
+        InspectorTest.expectTrue(record instanceof WI.UserTimingTimelineRecord, `${prefix} should be a UserTimingTimelineRecord.`);
+        InspectorTest.expectEqual(record.eventType, WI.UserTimingTimelineRecord.EventType.PerformanceMeasure, `${prefix} event type should be PerformanceMeasure.`);
+        InspectorTest.expectEqual(record.label, "myMeasure", `${prefix} label should be "myMeasure".`);
+        InspectorTest.expectTrue(record.endTime > record.startTime, `${prefix} endTime should be greater than startTime.`);
+
+        let preview;
+        if (live) {
+            InspectorTest.expectTrue(record.detail instanceof WI.RemoteObject, `${prefix} detail should be a live WI.RemoteObject.`);
+            InspectorTest.expectTrue(record.detail.hasChildren, `${prefix} detail should be expandable.`);
+            preview = record.detail.preview;
+        } else {
+            InspectorTest.expectTrue(record.detail instanceof WI.ObjectPreview, `${prefix} detail should be a WI.ObjectPreview snapshot.`);
+            preview = record.detail;
+        }
+        InspectorTest.expectEqual(preview.type, "object", `${prefix} detail should be an object.`);
+        InspectorTest.expectEqual(preview.propertyPreviews.length, 3, `${prefix} detail should preview 3 properties.`);
+        let mapProperty = preview.propertyPreviews.find((property) => property.name === "map");
+        InspectorTest.expectTrue(mapProperty, `${prefix} detail should preview a "map" property.`);
+        InspectorTest.expectEqual(mapProperty.subtype, "map", `${prefix} the "map" property should preview as a Map.`);
+    }
+
+    suite.addTestCase({
+        name: "TimelineRecording.UserTiming.ExportImport",
+        description: "User Timing records (including the measure detail) survive export and re-import.",
+        async test() {
+            await InspectorTest.TimelineEvent.captureTimelineWithScript({
+                expression: `testUserTiming()`,
+                timelineType: WI.TimelineRecord.Type.UserTiming,
+            });
+
+            let recording = WI.timelineManager.activeRecording;
+            let timeline = recording.timelines.get(WI.TimelineRecord.Type.UserTiming);
+            InspectorTest.expectEqual(timeline.records.length, 1, "Recording should have one User Timing record.");
+            checkRecord(timeline.records[0], "Original", true);
+
+            InspectorTest.expectTrue(recording.canExport(), "TimelineRecording should be able to export.");
+            let jsonData = JSON.parse(JSON.stringify(recording.exportData()));
+
+            let imported = await WI.TimelineRecording.import(123, jsonData, "TEST");
+            InspectorTest.expectTrue(imported.imported, "Imported TimelineRecording should be marked imported.");
+
+            let importedTimeline = imported.timelines.get(WI.TimelineRecord.Type.UserTiming);
+            InspectorTest.expectTrue(importedTimeline, "Imported recording should have a User Timing timeline.");
+            InspectorTest.expectEqual(importedTimeline.records.length, 1, "Imported recording should have one User Timing record.");
+            checkRecord(importedTimeline.records[0], "Imported", false);
+
+            let secondImport = await WI.TimelineRecording.import(124, JSON.parse(JSON.stringify(imported.exportData())), "TEST");
+            checkRecord(secondImport.timelines.get(WI.TimelineRecord.Type.UserTiming).records[0], "Reimported", false);
+        },
+    });
+
+    suite.addTestCase({
+        name: "TimelineRecording.UserTiming.PrimitiveDetails",
+        async test() {
+            for (let [name, value] of [["empty string", ""], ["false", false], ["zero", 0], ["number", 23], ["string", "text"], ["null", null], ["bigint", 42n]]) {
+                let detail = {type: value === null ? "object" : typeof value};
+                if (typeof value === "bigint")
+                    detail.description = `${value}n`;
+                else
+                    detail.value = value;
+                let record = new WI.UserTimingTimelineRecord(WI.UserTimingTimelineRecord.EventType.PerformanceMeasure, name, 1, null, null, {endTime: 2, detail});
+                let exported = JSON.parse(JSON.stringify(record));
+                let imported = WI.UserTimingTimelineRecord.fromJSON(exported);
+                InspectorTest.expectEqual(imported.detail.value, value, `${name} detail should survive export and import.`);
+                InspectorTest.expectEqual(JSON.stringify(imported), JSON.stringify(exported), `${name} detail should survive repeated export.`);
+            }
+        },
+    });
+
+    suite.addTestCase({
+        name: "TimelineRecording.UserTiming.CollectionDetails",
+        async test() {
+            for (let subtype of ["map", "set"]) {
+                let entry = {
+                    value: {type: "object", lossless: true, properties: [{name: "empty", type: "string", value: ""}]},
+                };
+                if (subtype === "map")
+                    entry.key = {type: "string", description: "key", lossless: true};
+                let detail = {
+                    type: "object",
+                    preview: {type: "object", subtype, lossless: true, size: 1, entries: [entry]},
+                };
+                let record = new WI.UserTimingTimelineRecord(WI.UserTimingTimelineRecord.EventType.PerformanceMeasure, subtype, 1, null, null, {endTime: 2, detail});
+                let exported = JSON.parse(JSON.stringify(record));
+                let savedJSON = JSON.stringify(exported);
+                let imported = WI.UserTimingTimelineRecord.fromJSON(exported);
+                InspectorTest.expectEqual(imported.detail.collectionEntryPreviews.length, 1, `${subtype} detail should preserve collection entries.`);
+                let importedEntry = imported.detail.collectionEntryPreviews[0];
+                InspectorTest.expectEqual(importedEntry.valuePreview.propertyPreviews[0].value, "", `${subtype} detail should preserve empty string property values.`);
+                InspectorTest.expectEqual(importedEntry.keyPreview?.description, subtype === "map" ? "key" : undefined, `${subtype} detail should preserve collection keys.`);
+                InspectorTest.expectEqual(JSON.stringify(exported), savedJSON, `${subtype} import should not mutate the saved payload.`);
+                InspectorTest.expectEqual(JSON.stringify(imported), savedJSON, `${subtype} detail should survive repeated export.`);
+            }
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+
+</script>
+</head>
+<body onload="runTest()">
+    <p>Tests that User Timing records (including the measure detail) survive export and re-import.</p>
+</body>
+</html>

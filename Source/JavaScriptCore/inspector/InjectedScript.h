@@ -81,7 +81,7 @@ public:
     JS_EXPORT_PRIVATE RefPtr<Protocol::Runtime::RemoteObject> wrapObject(JSC::JSValue, const String& groupName, bool generatePreview = false, const String& descriptionHint = { }) const;
     RefPtr<Protocol::Runtime::RemoteObject> wrapJSONString(const String& json, const String& groupName, bool generatePreview = false) const;
     RefPtr<Protocol::Runtime::RemoteObject> wrapTable(JSC::JSValue table, JSC::JSValue columns) const;
-    RefPtr<Protocol::Runtime::ObjectPreview> previewValue(JSC::JSValue) const;
+    JS_EXPORT_PRIVATE RefPtr<Protocol::Runtime::ObjectPreview> previewValue(JSC::JSValue) const;
 
     JS_EXPORT_PRIVATE void setEventValue(JSC::JSValue);
     JS_EXPORT_PRIVATE void clearEventValue();

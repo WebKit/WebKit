@@ -564,6 +564,15 @@ ExceptionOr<Ref<PerformanceMeasure>> Performance::measure(JSC::JSGlobalObject& g
     if (measure.hasException())
         return measure.releaseException();
 
+    if (InspectorInstrumentation::hasFrontends()) [[unlikely]] {
+        if (RefPtr context = scriptExecutionContext()) {
+            Ref entry = measure.returnValue();
+            auto startTime = monotonicTimeFromRelativeTime(entry->startTime());
+            auto endTime = monotonicTimeFromRelativeTime(entry->startTime() + entry->duration());
+            InspectorInstrumentation::performanceMeasure(*context, entry.get(), startTime, endTime, globalObject);
+        }
+    }
+
     if (isSignpostEnabled()) {
         Ref entry { measure.returnValue() };
         auto message = makeUTF8CString(measureName);

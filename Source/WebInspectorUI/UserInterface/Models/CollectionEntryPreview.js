@@ -36,15 +36,25 @@ WI.CollectionEntryPreview = class CollectionEntryPreview
 
     // Static
 
-    // Runtime.EntryPreview.
     static fromPayload(payload)
     {
-        if (payload.key)
-            payload.key = WI.ObjectPreview.fromPayload(payload.key);
-        if (payload.value)
-            payload.value = WI.ObjectPreview.fromPayload(payload.value);
+        let key = payload.key ? WI.ObjectPreview.fromPayload(payload.key) : undefined;
+        let value = payload.value ? WI.ObjectPreview.fromPayload(payload.value) : undefined;
 
-        return new WI.CollectionEntryPreview(payload.key, payload.value);
+        return new WI.CollectionEntryPreview(key, value);
+    }
+
+    // Import / Export
+
+    exportData()
+    {
+        // Only expected to be used by timeline recordings.
+        let json = {
+            value: this._value.exportData(),
+        };
+        if (this._key)
+            json.key = this._key.exportData();
+        return json;
     }
 
     // Public
