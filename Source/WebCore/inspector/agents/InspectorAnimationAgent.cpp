@@ -387,7 +387,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorAnimationAgent::startTracking(
 
     agents->setTrackingAnimationAgent(this);
 
-    ASSERT(m_trackedStyleOriginatedAnimationData.isEmpty());
+    ASSERT(m_trackedStyleOriginatedAnimationData.computeIsEmpty());
 
     m_frontendDispatcher->trackingStart(protect(protect(environment())->executionStopwatch())->elapsedTime().seconds());
 
