@@ -251,9 +251,6 @@
             "WebKit.DOMWindowExtensionCrashOnReload": {
                 "expected": {"gtk": {"status": ["TIMEOUT", "PASS"], "bug": "webkit.org/b/254002"}}
             },
-            "WebKit.GeolocationWatchMultiprocess": {
-                "expected": {"all": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/254002"}}
-            },
             "WebKit.LoadPageAfterCrash": {
                 "expected": {"wpe": {"slow": true}}
             },
@@ -449,13 +446,6 @@
         "subtests": {
             "/webkit/WebKitWebView/file-chooser-request": {
                 "expected": {"gtk": {"status": ["PASS", "TIMEOUT"], "bug": "webkit.org/b/279352"}}
-            }
-        }
-    },
-    "TestGeolocationManager": {
-        "subtests": {
-            "/webkit/WebKitGeolocationManager/current-position": {
-                "expected": {"all": {"status": ["PASS", "TIMEOUT"], "bug": "webkit.org/b/281988"}}
             }
         }
     },
