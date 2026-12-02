@@ -381,10 +381,17 @@ void RemoteMeshProxy::removeModel(WebCore::NodeIdentifier nodeID)
 #if ENABLE(GPU_PROCESS_MODEL)
     auto sendResult = send(Messages::RemoteMesh::RemoveModel(nodeID));
     UNUSED_VARIABLE(sendResult);
+#if ENABLE(SPATIAL_PORTAL)
+    m_modelChildTransforms.remove(nodeID);
+#endif
 #endif
 
-    if (!m_modelBounds.remove(nodeID))
+    if (!m_modelBounds.remove(nodeID)) {
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GPU_PROCESS_MODEL)
+        updatePortalChildQuads();
+#endif
         return;
+    }
 
 #if ENABLE(GPU_PROCESS_MODEL)
     computeTransform();
@@ -709,9 +716,12 @@ void RemoteMeshProxy::setPortalChildTransform(WebCore::NodeIdentifier nodeID, co
 #if ENABLE(GPU_PROCESS_MODEL)
     simd_float4x4 matrix = transform;
     matrix.columns[3] = simd_make_float4(simd_make_float3(matrix.columns[3]) / kCSSPixelsPerMeter, 1.f);
+    m_modelChildTransforms.set(nodeID, matrix);
 
     auto sendResult = send(Messages::RemoteMesh::UpdatePortalChildTransform(nodeID, matrix));
     UNUSED_VARIABLE(sendResult);
+
+    updatePortalChildQuads();
 #else
     UNUSED_PARAM(nodeID);
     UNUSED_PARAM(transform);
@@ -723,12 +733,59 @@ void RemoteMeshProxy::setPortalChildQuads(Vector<PortalChildQuad>&& quads)
 #if ENABLE(GPU_PROCESS_MODEL)
     m_portalChildQuads = WTF::move(quads);
     updatePortalChildQuads();
+    updateSelectedPortalContentTextures();
 #else
     UNUSED_PARAM(quads);
 #endif
 }
 
+void RemoteMeshProxy::setSelectedPortalChild(std::optional<WebCore::NodeIdentifier> rootNodeID)
+{
 #if ENABLE(GPU_PROCESS_MODEL)
+    if (m_selectedPortalChildRootNodeID == rootNodeID)
+        return;
+    m_selectedPortalChildRootNodeID = rootNodeID;
+    updateSelectedPortalContentTextures();
+#else
+    UNUSED_PARAM(rootNodeID);
+#endif
+}
+
+void RemoteMeshProxy::updateSelectionOcclusionMaskBuffers(unsigned width, unsigned height, CompletionHandler<void(Vector<MachSendRight>&&)>&& callback)
+{
+#if ENABLE(GPU_PROCESS_MODEL)
+    auto sendResult = sendWithAsyncReply(Messages::RemoteMesh::UpdateSelectionOcclusionMaskBuffers(width, height), WTF::move(callback));
+    UNUSED_PARAM(sendResult);
+#else
+    UNUSED_PARAM(width);
+    UNUSED_PARAM(height);
+    callback({ });
+#endif
+}
+
+#if ENABLE(GPU_PROCESS_MODEL)
+std::optional<WebCore::TransformationMatrix> RemoteMeshProxy::anchoredPortalChildWorldTransform(WebCore::NodeIdentifier anchorNode, const WebCore::TransformationMatrix& anchorPlacementTransform) const
+{
+    if (!m_portalTransform || !m_sentEntityTransform || m_viewportWidth <= 0 || m_viewportHeight <= 0)
+        return std::nullopt;
+
+    simd_float4x4 entityTransform = *m_sentEntityTransform;
+    simd_float4x4 modelTransform = matrix_identity_float4x4;
+    if (auto it = m_modelChildTransforms.find(anchorNode); it != m_modelChildTransforms.end())
+        modelTransform = it->value;
+
+    simd_float4x4 placement = static_cast<simd_float4x4>(anchorPlacementTransform);
+    WebCore::TransformationMatrix worldPlacement { simd_mul(entityTransform, simd_mul(modelTransform, placement)) };
+    WebCore::TransformationMatrix::Decomposed4Type decomposition;
+    if (!worldPlacement.decompose4(decomposition))
+        return std::nullopt;
+
+    WebCore::TransformationMatrix groupInWorld;
+    groupInWorld.translate3d(decomposition.translateX, decomposition.translateY, decomposition.translateZ);
+    groupInWorld.multiply(WebCore::TransformationMatrix::fromQuaternion(decomposition.quaternion));
+    return groupInWorld;
+}
+
 std::optional<WebModel::Float4x4> RemoteMeshProxy::portalChildQuadTransform(const PortalChildQuad& quad) const
 {
     if (!m_portalTransform || !m_sentEntityTransform || quad.quadRectInChildSpace.isEmpty() || m_viewportWidth <= 0 || m_viewportHeight <= 0)
@@ -747,11 +804,23 @@ std::optional<WebModel::Float4x4> RemoteMeshProxy::portalChildQuadTransform(cons
         simd_make_float4(quadCenter.x(), quadCenter.y(), 0.f, 1.f));
 
     simd_float4x4 childTransform = static_cast<simd_float4x4>(quad.transform);
+    constexpr float metersPerPixel = 1.f / kCSSPixelsPerMeter;
+
+    if (quad.anchorNode) {
+        auto groupInWorld = anchoredPortalChildWorldTransform(*quad.anchorNode, quad.anchorPlacementTransform);
+        if (!groupInWorld)
+            return std::nullopt;
+
+        simd_float4x4 centerChild = matrix_identity_float4x4;
+        centerChild.columns[3] = simd_make_float4(-quad.childSize.width() / 2.f, -quad.childSize.height() / 2.f, 0.f, 1.f);
+        simd_float4x4 cssToMeters = simd_diagonal_matrix(simd_make_float4(metersPerPixel, -metersPerPixel, metersPerPixel, 1.f));
+        simd_float4x4 quadToWorld = simd_mul(static_cast<simd_float4x4>(*groupInWorld), simd_mul(cssToMeters, simd_mul(centerChild, simd_mul(childTransform, quadToChild))));
+        return WebModel::Float4x4 { simd_mul(simd_inverse(entityTransform), quadToWorld) };
+    }
 
     simd_float4x4 childToPortalContent = matrix_identity_float4x4;
     childToPortalContent.columns[3] = simd_make_float4(quad.childOriginInPortal.x(), quad.childOriginInPortal.y(), 0.f, 1.f);
 
-    constexpr float metersPerPixel = 1.f / kCSSPixelsPerMeter;
     simd_float4x4 portalContentToWorld = simd_matrix(
         simd_make_float4(metersPerPixel, 0.f, 0.f, 0.f),
         simd_make_float4(0.f, -metersPerPixel, 0.f, 0.f),
@@ -852,6 +921,29 @@ void RemoteMeshProxy::updatePortalChildQuads()
     if (!meshRemovals.isEmpty())
         processRemovals(WTF::move(meshRemovals), WTF::move(materialRemovals), WTF::move(textureRemovals), [](bool) { });
 }
+
+void RemoteMeshProxy::updateSelectedPortalContentTextures()
+{
+    Vector<WebModel::TypedResourceId> selectedTextures;
+    if (m_selectedPortalChildRootNodeID) {
+        auto selectedRoot = *m_selectedPortalChildRootNodeID;
+        for (auto& quad : m_portalChildQuads) {
+            if (quad.rootNodeID == selectedRoot && quad.nodeID == selectedRoot && m_sentPortalChildTransforms.contains(quad.nodeID))
+                selectedTextures.append(portalChildQuadResourceID(quad.nodeID, PortalChildQuadResource::Texture));
+        }
+        for (auto& quad : m_portalChildQuads) {
+            if (quad.rootNodeID == selectedRoot && quad.nodeID != selectedRoot && m_sentPortalChildTransforms.contains(quad.nodeID))
+                selectedTextures.append(portalChildQuadResourceID(quad.nodeID, PortalChildQuadResource::Texture));
+        }
+    }
+
+    if (selectedTextures == m_sentSelectedPortalContentTextures)
+        return;
+
+    m_sentSelectedPortalContentTextures = selectedTextures;
+    auto sendResult = sendWithAsyncReply(Messages::RemoteMesh::SetSelectedPortalContentTextures(WTF::move(selectedTextures)), [](bool) { });
+    UNUSED_VARIABLE(sendResult);
+}
 #endif
 
 std::optional<WebModel::Float4x4> RemoteMeshProxy::resolvedPortalTransform() const
@@ -872,6 +964,41 @@ std::optional<WebModel::Float4x4> RemoteMeshProxy::resolvedPortalTransform() con
 
     return matrix;
 #else
+    return std::nullopt;
+#endif
+}
+
+std::optional<WebCore::TransformationMatrix> RemoteMeshProxy::anchoredPromotedChildTransform(WebCore::NodeIdentifier rootNodeID) const
+{
+#if ENABLE(GPU_PROCESS_MODEL)
+    auto index = m_portalChildQuads.findIf([&](auto& quad) {
+        return quad.rootNodeID == rootNodeID && quad.anchorNode;
+    });
+    if (index == notFound)
+        return std::nullopt;
+
+    auto& quad = m_portalChildQuads[index];
+    auto groupInWorld = anchoredPortalChildWorldTransform(*quad.anchorNode, quad.anchorPlacementTransform);
+    if (!groupInWorld)
+        return std::nullopt;
+
+    constexpr float metersPerPixel = 1.f / kCSSPixelsPerMeter;
+    auto translation = [](float x, float y) {
+        simd_float4x4 matrix = matrix_identity_float4x4;
+        matrix.columns[3] = simd_make_float4(x, y, 0.f, 1.f);
+        return matrix;
+    };
+    auto scale = [](float x, float y, float z) {
+        return simd_diagonal_matrix(simd_make_float4(x, y, z, 1.f));
+    };
+
+    simd_float4x4 transform = simd_mul(translation(m_viewportWidth / 2.f, m_viewportHeight / 2.f), scale(kCSSPixelsPerMeter, -kCSSPixelsPerMeter, kCSSPixelsPerMeter));
+    transform = simd_mul(transform, static_cast<simd_float4x4>(*groupInWorld));
+    transform = simd_mul(transform, scale(metersPerPixel, -metersPerPixel, metersPerPixel));
+    transform = simd_mul(transform, translation(-quad.childSize.width() / 2.f, -quad.childSize.height() / 2.f));
+    return WebCore::TransformationMatrix { transform };
+#else
+    UNUSED_PARAM(rootNodeID);
     return std::nullopt;
 #endif
 }

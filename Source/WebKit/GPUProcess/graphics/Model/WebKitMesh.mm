@@ -48,9 +48,9 @@ namespace WebModel {
 
 #if ENABLE(GPU_PROCESS_MODEL)
 
-static WKBridgeTypedResourceId *convert(const TypedResourceId& update)
+static RetainPtr<WKBridgeTypedResourceId> convert(const TypedResourceId& update)
 {
-    return [WebKit::allocWKBridgeTypedResourceIdInstance() initWithValue:[[NSUUID alloc] initWithUUIDString:update.value.createNSString().get()] path:update.path.createNSString().get() hashValue:update.hashValue];
+    return adoptNS([WebKit::allocWKBridgeTypedResourceIdInstance() initWithValue:adoptNS([[NSUUID alloc] initWithUUIDString:update.value.createNSString().get()]).get() path:update.path.createNSString().get() hashValue:update.hashValue]);
 }
 
 // Helper conversion functions from WebGPU types to Metal types
@@ -553,126 +553,114 @@ static WKBridgeConstant convert(const Constant constant)
 }
 
 
-static WKBridgeMeshPart *convert(const MeshPart& part)
+static RetainPtr<WKBridgeMeshPart> convert(const MeshPart& part)
 {
-    return [WebKit::allocWKBridgeMeshPartInstance() initWithIndexOffset:part.indexOffset indexCount:part.indexCount topology:toMetal(part.topology) materialIndex:part.materialIndex boundsMin:part.boundsMin boundsMax:part.boundsMax];
+    return adoptNS([WebKit::allocWKBridgeMeshPartInstance() initWithIndexOffset:part.indexOffset indexCount:part.indexCount topology:toMetal(part.topology) materialIndex:part.materialIndex boundsMin:part.boundsMin boundsMax:part.boundsMax]);
 }
 
-static NSArray<WKBridgeMeshPart *> *convert(const Vector<MeshPart>& parts)
-{
-    if (!parts.size())
-        return nil;
-
-    NSMutableArray<WKBridgeMeshPart *> *result = [NSMutableArray array];
-    for (const auto& p : parts)
-        [result addObject:convert(p)];
-
-    return result;
-}
-
-static NSArray<WKBridgeTypedResourceId *> *convert(const Vector<TypedResourceId>& parts)
+static RetainPtr<NSArray<WKBridgeMeshPart *>> convert(const Vector<MeshPart>& parts)
 {
     if (!parts.size())
         return nil;
 
-    NSMutableArray<WKBridgeTypedResourceId *> *result = [NSMutableArray array];
-    for (const auto& p : parts)
-        [result addObject:convert(p)];
+    return createNSArray(parts, [](const MeshPart& part) {
+        return convert(part);
+    });
+}
 
-    return result;
+static RetainPtr<NSArray<WKBridgeTypedResourceId *>> convert(const Vector<TypedResourceId>& parts)
+{
+    if (!parts.size())
+        return nil;
+
+    return createNSArray(parts, [](const TypedResourceId& part) {
+        return convert(part);
+    });
 }
 
 template<typename T>
-static NSData *convert(const Vector<T>& data)
+static RetainPtr<NSData> convert(const Vector<T>& data)
 {
     if (!data.size())
         return nil;
 
-    return [[NSData alloc] initWithBytes:data.span().data() length:data.sizeInBytes()];
+    return adoptNS([[NSData alloc] initWithBytes:data.span().data() length:data.sizeInBytes()]);
 }
 
 template<typename T>
-static NSArray<NSData*> *convert(const Vector<Vector<T>>& data)
+static RetainPtr<NSArray<NSData *>> convert(const Vector<Vector<T>>& data)
 {
     if (!data.size())
         return nil;
 
-    NSMutableArray<NSData*> *result = [NSMutableArray array];
-    for (const auto& v : data) {
-        if (NSData *d = convert(v))
-            [result addObject:d];
-    }
-
-    return result;
+    return createNSArray(data, [](const Vector<T>& v) {
+        return convert(v);
+    });
 }
 
-static NSArray<WKBridgeVertexAttributeFormat *> *convert(const Vector<VertexAttributeFormat>& formats)
+static RetainPtr<NSArray<WKBridgeVertexAttributeFormat *>> convert(const Vector<VertexAttributeFormat>& formats)
 {
     if (!formats.size())
         return nil;
 
-    NSMutableArray<WKBridgeVertexAttributeFormat *> *result = [NSMutableArray array];
-    for (const auto& format : formats)
-        [result addObject:[WebKit::allocWKBridgeVertexAttributeFormatInstance() initWithSemantic:toMetal(format.semantic) format:toMetal(format.format) layoutIndex:format.layoutIndex offset:format.offset]];
-
-    return result;
+    return createNSArray(formats, [](const VertexAttributeFormat& format) {
+        return adoptNS([WebKit::allocWKBridgeVertexAttributeFormatInstance() initWithSemantic:toMetal(format.semantic) format:toMetal(format.format) layoutIndex:format.layoutIndex offset:format.offset]);
+    });
 }
 
-static NSArray<WKBridgeVertexLayout *> *convert(const Vector<VertexLayout>& layouts)
+static RetainPtr<NSArray<WKBridgeVertexLayout *>> convert(const Vector<VertexLayout>& layouts)
 {
     if (!layouts.size())
         return nil;
 
-    NSMutableArray<WKBridgeVertexLayout *> *result = [NSMutableArray array];
-    for (const auto& layout : layouts)
-        [result addObject:[WebKit::allocWKBridgeVertexLayoutInstance() initWithBufferIndex:layout.bufferIndex bufferOffset:layout.bufferOffset bufferStride:layout.bufferStride stepFunction:toMetal(layout.stepFunction) stepRate:layout.stepRate]];
-
-    return result;
+    return createNSArray(layouts, [](const VertexLayout& layout) {
+        return adoptNS([WebKit::allocWKBridgeVertexLayoutInstance() initWithBufferIndex:layout.bufferIndex bufferOffset:layout.bufferOffset bufferStride:layout.bufferStride stepFunction:toMetal(layout.stepFunction) stepRate:layout.stepRate]);
+    });
 }
 
-static WKBridgeMeshDescriptor *convert(const MeshDescriptor& descriptor)
+static RetainPtr<WKBridgeMeshDescriptor> convert(const MeshDescriptor& descriptor)
 {
     if (!descriptor.vertexBufferCount)
         return nil;
 
-    return [WebKit::allocWKBridgeMeshDescriptorInstance() initWithVertexBufferCount:descriptor.vertexBufferCount
+    return adoptNS([WebKit::allocWKBridgeMeshDescriptorInstance() initWithVertexBufferCount:descriptor.vertexBufferCount
         vertexCapacity:descriptor.vertexCapacity
-        vertexAttributes:convert(descriptor.vertexAttributes)
-        vertexLayouts:convert(descriptor.vertexLayouts)
+        vertexAttributes:convert(descriptor.vertexAttributes).get()
+        vertexLayouts:convert(descriptor.vertexLayouts).get()
         indexCapacity:descriptor.indexCapacity
-        indexType:toMetal(descriptor.indexType)];
+        indexType:toMetal(descriptor.indexType)]);
 }
 
-static WKBridgeSkinningData *convert(const std::optional<SkinningData>& data)
+static RetainPtr<WKBridgeSkinningData> convert(const std::optional<SkinningData>& data)
 {
     if (!data)
         return nil;
 
-    return [WebKit::allocWKBridgeSkinningDataInstance() initWithInfluencePerVertexCount:data->influencePerVertexCount jointTransforms:convert(data->jointTransforms) inverseBindPoses:convert(data->inverseBindPoses) influenceJointIndices:convert(data->influenceJointIndices) influenceWeights:convert(data->influenceWeights) geometryBindTransform:data->geometryBindTransform rootJointIndices:convert(data->rootJointIndices)];
+    return adoptNS([WebKit::allocWKBridgeSkinningDataInstance() initWithInfluencePerVertexCount:data->influencePerVertexCount jointTransforms:convert(data->jointTransforms).get() inverseBindPoses:convert(data->inverseBindPoses).get() influenceJointIndices:convert(data->influenceJointIndices).get() influenceWeights:convert(data->influenceWeights).get() geometryBindTransform:data->geometryBindTransform rootJointIndices:convert(data->rootJointIndices).get()]);
 }
 
-static WKBridgeBlendShapeData *convert(const std::optional<BlendShapeData>& data)
+static RetainPtr<WKBridgeBlendShapeData> convert(const std::optional<BlendShapeData>& data)
 {
     if (!data)
         return nil;
 
-    return [WebKit::allocWKBridgeBlendShapeDataInstance() initWithWeights:convert(data->weights) positionOffsets:convert(data->positionOffsets) normalOffsets:convert(data->normalOffsets)];
+    return adoptNS([WebKit::allocWKBridgeBlendShapeDataInstance() initWithWeights:convert(data->weights).get() positionOffsets:convert(data->positionOffsets).get() normalOffsets:convert(data->normalOffsets).get()]);
 }
 
-static WKBridgeRenormalizationData *convert(const std::optional<RenormalizationData>& data)
+static RetainPtr<WKBridgeRenormalizationData> convert(const std::optional<RenormalizationData>& data)
 {
     if (!data)
         return nil;
 
-    return [WebKit::allocWKBridgeRenormalizationDataInstance() initWithVertexIndicesPerTriangle:convert(data->vertexIndicesPerTriangle) vertexAdjacencies:convert(data->vertexAdjacencies) vertexAdjacencyEndIndices:convert(data->vertexAdjacencyEndIndices)];
+    return adoptNS([WebKit::allocWKBridgeRenormalizationDataInstance() initWithVertexIndicesPerTriangle:convert(data->vertexIndicesPerTriangle).get() vertexAdjacencies:convert(data->vertexAdjacencies).get() vertexAdjacencyEndIndices:convert(data->vertexAdjacencyEndIndices).get()]);
 }
 
-static WKBridgeDeformationData *convert(const std::optional<DeformationData>& data)
+static RetainPtr<WKBridgeDeformationData> convert(const std::optional<DeformationData>& data)
 {
     if (!data)
         return nil;
 
-    return [WebKit::allocWKBridgeDeformationDataInstance() initWithSkinningData:convert(data->skinningData) blendShapeData:convert(data->blendShapeData) renormalizationData:convert(data->renormalizationData)];
+    return adoptNS([WebKit::allocWKBridgeDeformationDataInstance() initWithSkinningData:convert(data->skinningData).get() blendShapeData:convert(data->blendShapeData).get() renormalizationData:convert(data->renormalizationData).get()]);
 }
 
 static MTLTextureSwizzleChannels convert(ImageAssetSwizzle swizzle)
@@ -685,27 +673,27 @@ static MTLTextureSwizzleChannels convert(ImageAssetSwizzle swizzle)
     };
 }
 
-static WKBridgeImageAsset* convert(const ImageAsset& imageAsset)
+static RetainPtr<WKBridgeImageAsset> convert(const ImageAsset& imageAsset)
 {
     auto mtlPixelFormat = WebModel::toMetal(imageAsset.pixelFormat);
 
-    NSData *data = nil;
+    RetainPtr<NSData> data;
     if (imageAsset.dataHandle) {
         if (RefPtr sharedMemory = WebCore::SharedMemory::map(WebCore::SharedMemoryHandle(*imageAsset.dataHandle), WebCore::SharedMemoryProtection::ReadOnly)) {
             auto span = sharedMemory->span();
-            data = [[NSData alloc] initWithBytesNoCopy:const_cast<uint8_t *>(span.data()) length:span.size() deallocator:^(void *, NSUInteger) {
+            data = adoptNS([[NSData alloc] initWithBytesNoCopy:const_cast<uint8_t *>(span.data()) length:span.size() deallocator:^(void *, NSUInteger) {
                 // Capturing the RefPtr keeps the mapping alive for the lifetime of this NSData.
                 UNUSED_PARAM(sharedMemory);
-            }];
+            }]);
         }
     }
 
-    return [WebKit::allocWKBridgeImageAssetInstance() initWithData:data width:imageAsset.width height:imageAsset.height depth:imageAsset.depth textureType:toMetal(imageAsset.textureType) pixelFormat:mtlPixelFormat mipmapLevelCount:imageAsset.mipmapLevelCount arrayLength:imageAsset.arrayLength textureUsage:toMetal(imageAsset.textureUsage) swizzle:convert(imageAsset.swizzle)];
+    return adoptNS([WebKit::allocWKBridgeImageAssetInstance() initWithData:data.get() width:imageAsset.width height:imageAsset.height depth:imageAsset.depth textureType:toMetal(imageAsset.textureType) pixelFormat:mtlPixelFormat mipmapLevelCount:imageAsset.mipmapLevelCount arrayLength:imageAsset.arrayLength textureUsage:toMetal(imageAsset.textureUsage) swizzle:convert(imageAsset.swizzle)]);
 }
 
-static WKBridgeTextureLevelInfo* convert(const TextureLevelInfo& textureLevelInfo)
+static RetainPtr<WKBridgeTextureLevelInfo> convert(const TextureLevelInfo& textureLevelInfo)
 {
-    return [WebKit::allocWKBridgeTextureLevelInfoInstance() initWithDataOffset:textureLevelInfo.dataOffset byteCountPerRow:textureLevelInfo.byteCountPerRow byteCountPerImage:textureLevelInfo.byteCountPerImage];
+    return adoptNS([WebKit::allocWKBridgeTextureLevelInfoInstance() initWithDataOffset:textureLevelInfo.dataOffset byteCountPerRow:textureLevelInfo.byteCountPerRow byteCountPerImage:textureLevelInfo.byteCountPerImage]);
 }
 
 static WKBridgeDataType convert(DataType type)
@@ -780,56 +768,47 @@ static WKBridgeDataType convert(DataType type)
     }
 }
 
-static NSArray<WKBridgeValueString *> *convert(const Vector<Variant<String, double>>& constantValues)
+static RetainPtr<NSArray<WKBridgeValueString *>> convert(const Vector<Variant<String, double>>& constantValues)
 {
-    NSMutableArray<WKBridgeValueString *> *result = [NSMutableArray array];
-    for (const auto& c : constantValues) {
-        [result addObject:WTF::switchOn(c, [&](const String& s) -> WKBridgeValueString * {
-            return [WebKit::allocWKBridgeValueStringInstance() initWithString:s.createNSString().get()];
-        }, [&] (double d) -> WKBridgeValueString * {
-            return [WebKit::allocWKBridgeValueStringInstance() initWithNumber:[[NSNumber alloc] initWithDouble:d]];
-        })];
-    }
-
-    return result;
+    return createNSArray(constantValues, [](const Variant<String, double>& c) {
+        return WTF::switchOn(c, [&](const String& s) -> RetainPtr<WKBridgeValueString> {
+            return adoptNS([WebKit::allocWKBridgeValueStringInstance() initWithString:s.createNSString().get()]);
+        }, [&](double d) -> RetainPtr<WKBridgeValueString> {
+            return adoptNS([WebKit::allocWKBridgeValueStringInstance() initWithNumber:adoptNS([[NSNumber alloc] initWithDouble:d]).get()]);
+        });
+    });
 }
 
-static WKBridgeConstantContainer *convert(const ConstantContainer& constant)
+static RetainPtr<WKBridgeConstantContainer> convert(const ConstantContainer& constant)
 {
-    NSString *colorSpaceName = constant.colorSpaceName ? constant.colorSpaceName->createNSString().get() : nil;
-    return [WebKit::allocWKBridgeConstantContainerInstance() initWithConstant:convert(constant.constant) constantValues:convert(constant.constantValues) name:constant.name.createNSString().get() colorSpaceName:colorSpaceName];
+    RetainPtr<NSString> colorSpaceName = constant.colorSpaceName ? constant.colorSpaceName->createNSString() : nullptr;
+    return adoptNS([WebKit::allocWKBridgeConstantContainerInstance() initWithConstant:convert(constant.constant) constantValues:convert(constant.constantValues).get() name:constant.name.createNSString().get() colorSpaceName:colorSpaceName.get()]);
 }
 
-static NSArray<WKBridgeInputOutput *> *convert(const Vector<InputOutput>& inputOutputs)
+static RetainPtr<NSArray<WKBridgeInputOutput *>> convert(const Vector<InputOutput>& inputOutputs)
 {
-    NSMutableArray<WKBridgeInputOutput *> *result = [NSMutableArray array];
-    for (const auto& io : inputOutputs) {
-        NSString *semanticTypeName = io.semanticTypeName ? io.semanticTypeName->createNSString().get() : nil;
+    return createNSArray(inputOutputs, [](const InputOutput& io) {
+        RetainPtr<NSString> semanticTypeName = io.semanticTypeName ? io.semanticTypeName->createNSString() : nullptr;
 
-        WKBridgeConstantContainer *defaultValue = nil;
+        RetainPtr<WKBridgeConstantContainer> defaultValue;
         if (io.defaultValue)
             defaultValue = convert(*io.defaultValue);
 
-        [result addObject:[WebKit::allocWKBridgeInputOutputInstance() initWithType:convert(io.type)
+        return adoptNS([WebKit::allocWKBridgeInputOutputInstance() initWithType:convert(io.type)
             name:io.name.createNSString().get()
-            semanticTypeName:semanticTypeName
-            defaultValue:defaultValue]];
-    }
-
-    return result;
+            semanticTypeName:semanticTypeName.get()
+            defaultValue:defaultValue.get()]);
+    });
 }
 
-static NSArray<WKBridgeEdge *> *convert(const Vector<Edge>& edges)
+static RetainPtr<NSArray<WKBridgeEdge *>> convert(const Vector<Edge>& edges)
 {
-    NSMutableArray<WKBridgeEdge *> *result = [NSMutableArray array];
-    for (const auto& e : edges) {
-        [result addObject:[WebKit::allocWKBridgeEdgeInstance() initWithOutputNode:e.outputNode.createNSString().get()
+    return createNSArray(edges, [](const Edge& e) {
+        return adoptNS([WebKit::allocWKBridgeEdgeInstance() initWithOutputNode:e.outputNode.createNSString().get()
             outputPort:e.outputPort.createNSString().get()
             inputNode:e.inputNode.createNSString().get()
-            inputPort:e.inputPort.createNSString().get()]];
-    }
-
-    return result;
+            inputPort:e.inputPort.createNSString().get()]);
+    });
 }
 
 static WKBridgeNodeType convert(NodeType bridgeNodeType)
@@ -846,45 +825,43 @@ static WKBridgeNodeType convert(NodeType bridgeNodeType)
     }
 }
 
-static WKBridgeBuiltin *convert(const Builtin& builtin)
+static RetainPtr<WKBridgeBuiltin> convert(const Builtin& builtin)
 {
-    return [WebKit::allocWKBridgeBuiltinInstance() initWithDefinition:builtin.definition.createNSString().get() name:builtin.name.createNSString().get()];
+    return adoptNS([WebKit::allocWKBridgeBuiltinInstance() initWithDefinition:builtin.definition.createNSString().get() name:builtin.name.createNSString().get()]);
 }
 
-static WKBridgeNode *convert(const Node& node)
+static RetainPtr<WKBridgeNode> convert(const Node& node)
 {
-    return [WebKit::allocWKBridgeNodeInstance() initWithBridgeNodeType:convert(node.bridgeNodeType) builtin:convert(node.builtin) constant:convert(node.constant)];
+    return adoptNS([WebKit::allocWKBridgeNodeInstance() initWithBridgeNodeType:convert(node.bridgeNodeType) builtin:convert(node.builtin).get() constant:convert(node.constant).get()]);
 }
 
-static NSArray<WKBridgeNode *> *convert(const Vector<Node>& nodes)
+static RetainPtr<NSArray<WKBridgeNode *>> convert(const Vector<Node>& nodes)
 {
-    NSMutableArray<WKBridgeNode *> *result = [NSMutableArray array];
-    for (const auto& node : nodes)
-        [result addObject:convert(node)];
-    return result;
+    return createNSArray(nodes, [](const Node& node) {
+        return convert(node);
+    });
 }
 
-static NSArray<NSString *> *convertStrings(const Vector<String>& strings)
+static RetainPtr<NSArray<NSString *>> convertStrings(const Vector<String>& strings)
 {
-    NSMutableArray<NSString *> *result = [NSMutableArray arrayWithCapacity:strings.size()];
-    for (const auto& s : strings)
-        [result addObject:s.createNSString().get()];
-    return result;
+    return createNSArray(strings, [](const String& s) {
+        return s.createNSString();
+    });
 }
 
-static WKBridgeMaterialGraph *convert(const MaterialGraph& material)
+static RetainPtr<WKBridgeMaterialGraph> convert(const MaterialGraph& material)
 {
-    return [WebKit::allocWKBridgeMaterialGraphInstance()
+    return adoptNS([WebKit::allocWKBridgeMaterialGraphInstance()
         initWithGraphName:material.graphName.createNSString().get()
-        nodes:convert(material.nodes)
-        edges:convert(material.edges)
-        arguments:convert(material.arguments)
-        results:convert(material.results)
-        inputs:convert(material.inputs)
-        outputs:convert(material.outputs)
-        primvarMappingPrimvarNames:convertStrings(material.primvarMappingPrimvarNames)
-        primvarMappingTexcoordNames:convertStrings(material.primvarMappingTexcoordNames)
-        functionConstantInputNames:convertStrings(material.functionConstantInputNames)];
+        nodes:convert(material.nodes).get()
+        edges:convert(material.edges).get()
+        arguments:convert(material.arguments).get()
+        results:convert(material.results).get()
+        inputs:convert(material.inputs).get()
+        outputs:convert(material.outputs).get()
+        primvarMappingPrimvarNames:convertStrings(material.primvarMappingPrimvarNames).get()
+        primvarMappingTexcoordNames:convertStrings(material.primvarMappingTexcoordNames).get()
+        functionConstantInputNames:convertStrings(material.functionConstantInputNames).get()]);
 }
 
 #endif
@@ -893,12 +870,15 @@ static WKBridgeMaterialGraph *convert(const MaterialGraph& material)
 
 namespace WebKit {
 
-static RetainPtr<NSMutableArray> createMetalTextures(id<MTLDevice> device, const Vector<RetainPtr<IOSurfaceRef>>& ioSurfaces, unsigned width, unsigned height, MTLPixelFormat pixelFormat)
+static RetainPtr<NSMutableArray> createMetalTextures(id<MTLDevice> device, const Vector<RetainPtr<IOSurfaceRef>>& ioSurfaces, unsigned width, unsigned height, MTLPixelFormat pixelFormat, MTLTextureUsage usage = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget)
 {
     MTLTextureDescriptor *textureDescriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:pixelFormat width:width height:height mipmapped:NO];
+    textureDescriptor.usage = usage;
     RetainPtr textures = adoptNS([[NSMutableArray alloc] init]);
-    for (auto& ioSurface : borrow(ioSurfaces))
-        [textures addObject:[device newTextureWithDescriptor:textureDescriptor iosurface:ioSurface.get() plane:0]];
+    for (auto& ioSurface : borrow(ioSurfaces)) {
+        if (RetainPtr texture = [device newTextureWithDescriptor:textureDescriptor iosurface:ioSurface.get() plane:0])
+            [textures addObject:texture.get()];
+    }
     return textures;
 }
 
@@ -925,18 +905,18 @@ static MTLPixelFormat pixelFormatForDynamicRange(bool standardRange)
 WebMesh::WebMesh(const WebModelCreateMeshDescriptor& descriptor)
     : m_standardDynamicRange(descriptor.standardDynamicRange)
 {
-    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-    m_textures = createMetalTextures(device, descriptor.ioSurfaces, descriptor.width, descriptor.height, pixelFormatForDynamicRange(m_standardDynamicRange));
+    RetainPtr device = adoptNS(MTLCreateSystemDefaultDevice());
+    m_textures = createMetalTextures(device.get(), descriptor.ioSurfaces, descriptor.width, descriptor.height, pixelFormatForDynamicRange(m_standardDynamicRange));
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(GPU_PROCESS_MODEL)
     m_device = device;
 #endif
 
 #if ENABLE(GPU_PROCESS_MODEL)
-    WKBridgeUSDConfiguration *configuration = [WebKit::allocWKBridgeUSDConfigurationInstance() initWithDevice:device memoryOwner:descriptor.processIdentity ? descriptor.processIdentity->taskIdToken() : 0];
-    WKBridgeImageAsset *diffuseAsset = WebModel::convert(descriptor.diffuseTexture);
-    WKBridgeImageAsset *specularAsset = WebModel::convert(descriptor.specularTexture);
+    RetainPtr configuration = adoptNS([WebKit::allocWKBridgeUSDConfigurationInstance() initWithDevice:device.get() memoryOwner:descriptor.processIdentity ? descriptor.processIdentity->taskIdToken() : 0]);
+    RetainPtr diffuseAsset = WebModel::convert(descriptor.diffuseTexture);
+    RetainPtr specularAsset = WebModel::convert(descriptor.specularTexture);
     if (configuration) {
-        configuration.standardDynamicRange = m_standardDynamicRange;
+        [configuration setStandardDynamicRange:m_standardDynamicRange];
         BinarySemaphore standaloneResourcesCompletion;
         [configuration makeStandaloneResourcesWithCompletionHandler:[&standaloneResourcesCompletion] mutable {
             standaloneResourcesCompletion.signal();
@@ -951,8 +931,8 @@ WebMesh::WebMesh(const WebModelCreateMeshDescriptor& descriptor)
         [configuration createRenderer];
     }
 
-    NSError *error;
-    m_receiver = [WebKit::allocWKBridgeReceiverInstance() initWithConfiguration:configuration diffuseAsset:diffuseAsset specularAsset:specularAsset error:&error];
+    NSError *error = nil;
+    m_receiver = adoptNS([WebKit::allocWKBridgeReceiverInstance() initWithConfiguration:configuration.get() diffuseAsset:diffuseAsset.get() specularAsset:specularAsset.get() error:&error]);
     if (error)
         WTFLogAlways("Could not initialize USD renderer: %@", error); // NOLINT
 
@@ -980,29 +960,34 @@ void WebMesh::render(uint32_t textureIndex, Function<void(bool)>&& completionHan
     };
 
     if (id<MTLTexture> modelBacking = texture(textureIndex)) {
+        id<MTLTexture> selectionMaskBacking = nil;
+#if ENABLE(SPATIAL_PORTAL)
+        if (m_hasSelectedPortalContentTextures && [m_selectionMaskTextures count] > textureIndex)
+            selectionMaskBacking = [m_selectionMaskTextures objectAtIndex:textureIndex];
+#endif
         id<MTLCommandBuffer> commandBuffer = [m_receiver commandBuffer];
         [commandBuffer addCompletedHandler:makeBlockPtr([completionHandler = WTF::move(completionHandler)] (id<MTLCommandBuffer> mtlCommandBuffer) mutable {
             completionHandler(mtlCommandBuffer.status == MTLCommandBufferStatusCompleted);
         }).get()];
-        [m_receiver renderWithTexture:modelBacking commandBuffer:commandBuffer];
+        [m_receiver renderWithTexture:modelBacking selectionMaskTexture:selectionMaskBacking commandBuffer:commandBuffer];
     } else
         completionHandler(false);
 #endif
 }
 
 #if ENABLE(GPU_PROCESS_MODEL)
-static WKBridgeUpdateMesh *convert(const WebModel::UpdateMeshDescriptor& input)
+static RetainPtr<WKBridgeUpdateMesh> convert(const WebModel::UpdateMeshDescriptor& input)
 {
-    return [WebKit::allocWKBridgeUpdateMeshInstance() initWithIdentifier:convert(input.identifier)
+    return adoptNS([WebKit::allocWKBridgeUpdateMeshInstance() initWithIdentifier:convert(input.identifier).get()
         updateType:static_cast<WKBridgeDataUpdateType>(input.updateType)
-        descriptor:WebModel::convert(input.descriptor)
-        parts:WebModel::convert(input.parts)
-        indexData:WebModel::convert(input.indexData)
-        vertexData:WebModel::convert(input.vertexData)
-        instanceTransforms:WebModel::convert(input.instanceTransforms)
+        descriptor:WebModel::convert(input.descriptor).get()
+        parts:WebModel::convert(input.parts).get()
+        indexData:WebModel::convert(input.indexData).get()
+        vertexData:WebModel::convert(input.vertexData).get()
+        instanceTransforms:WebModel::convert(input.instanceTransforms).get()
         instanceTransformsCount:input.instanceTransforms.size()
-        assignedMaterials:WebModel::convert(input.assignedMaterials)
-        deformationData:WebModel::convert(input.deformationData)];
+        assignedMaterials:WebModel::convert(input.assignedMaterials).get()
+        deformationData:WebModel::convert(input.deformationData).get()]);
 }
 #endif
 
@@ -1015,7 +1000,7 @@ void WebMesh::updateMesh(WebCore::NodeIdentifier nodeIdentifier, Vector<WebModel
     RELEASE_ASSERT(m_receiver);
     [m_receiver updateMesh:createNSArray(inputArray, [](const WebModel::UpdateMeshDescriptor& desc) {
         return convert(desc);
-    }) forNode:nodeIdentifier.toUInt64()];
+    }).get() forNode:nodeIdentifier.toUInt64()];
     m_meshDataExists = true;
 #else
     UNUSED_PARAM(nodeIdentifier);
@@ -1033,11 +1018,11 @@ void WebMesh::removeNode(WebCore::NodeIdentifier nodeIdentifier)
 }
 
 #if ENABLE(GPU_PROCESS_MODEL)
-static WKBridgeUpdateTexture *convert(const WebModel::UpdateTextureDescriptor& input)
+static RetainPtr<WKBridgeUpdateTexture> convert(const WebModel::UpdateTextureDescriptor& input)
 {
-    return [WebKit::allocWKBridgeUpdateTextureInstance() initWithImageAsset:WebModel::convert(input.imageAsset) identifier:convert(input.identifier) hashString:input.hashString.createNSString().get() layout:createNSArray(input.layout, [](const WebModel::TextureLevelInfo& desc) {
+    return adoptNS([WebKit::allocWKBridgeUpdateTextureInstance() initWithImageAsset:WebModel::convert(input.imageAsset).get() identifier:convert(input.identifier).get() hashString:input.hashString.createNSString().get() layout:createNSArray(input.layout, [](const WebModel::TextureLevelInfo& desc) {
         return WebModel::convert(desc);
-    })];
+    }).get()]);
 }
 #endif
 
@@ -1047,21 +1032,21 @@ void WebMesh::updateTexture(Vector<WebModel::UpdateTextureDescriptor>&& inputArr
     RELEASE_ASSERT(m_receiver);
     [m_receiver updateTexture:createNSArray(inputArray, [](const WebModel::UpdateTextureDescriptor& desc) {
         return convert(desc);
-    })];
+    }).get()];
 #else
     UNUSED_PARAM(inputArray);
 #endif
 }
 
 #if ENABLE(GPU_PROCESS_MODEL)
-static WKBridgeUpdateMaterial *convert(const WebModel::UpdateMaterialDescriptor& input)
+static RetainPtr<WKBridgeUpdateMaterial> convert(const WebModel::UpdateMaterialDescriptor& input)
 {
-    WKBridgeTypedResourceId *portalContentTextureIdentifier = nil;
+    RetainPtr<WKBridgeTypedResourceId> portalContentTextureIdentifier;
 #if ENABLE(SPATIAL_PORTAL)
     if (input.portalContentTextureIdentifier)
         portalContentTextureIdentifier = convert(*input.portalContentTextureIdentifier);
 #endif
-    return [WebKit::allocWKBridgeUpdateMaterialInstance() initWithMaterialGraph:WebModel::convert(input.materialGraph) identifier:convert(input.identifier) portalContentTextureIdentifier:portalContentTextureIdentifier];
+    return adoptNS([WebKit::allocWKBridgeUpdateMaterialInstance() initWithMaterialGraph:WebModel::convert(input.materialGraph).get() identifier:convert(input.identifier).get() portalContentTextureIdentifier:portalContentTextureIdentifier.get()]);
 }
 #endif
 
@@ -1095,7 +1080,7 @@ bool WebMesh::updatePortalContentTexture(const WebModel::TypedResourceId& identi
         it = m_portalContentTextures.set(bufferIdentifier, WTF::move(texture)).iterator;
     }
 
-    return [m_receiver updatePortalContentTexture:convert(identifier) texture:it->value.get() forceOpaque:isOpaque];
+    return [m_receiver updatePortalContentTexture:convert(identifier).get() texture:it->value.get() forceOpaque:isOpaque];
 #else
     UNUSED_PARAM(identifier);
     UNUSED_PARAM(surface);
@@ -1133,6 +1118,35 @@ void WebMesh::setPortalContentOrder(Vector<WebModel::TypedResourceId>&& identifi
     UNUSED_PARAM(identifiers);
 #endif
 }
+
+void WebMesh::setSelectedPortalContentTextures(Vector<WebModel::TypedResourceId>&& identifiers)
+{
+    m_hasSelectedPortalContentTextures = !identifiers.isEmpty();
+#if ENABLE(GPU_PROCESS_MODEL)
+    if (!m_receiver)
+        return;
+    [m_receiver setSelectedPortalContentTextures:createNSArray(identifiers, [](const WebModel::TypedResourceId& identifier) {
+        return convert(identifier);
+    }).get()];
+#else
+    UNUSED_PARAM(identifiers);
+#endif
+}
+
+void WebMesh::updateSelectionOcclusionMaskBuffers(const WebModel::ResizeMeshDescriptor& descriptor)
+{
+#if ENABLE(GPU_PROCESS_MODEL)
+    auto ioSurfaces = descriptor.renderBuffers.map([](auto& buffer) -> RetainPtr<IOSurfaceRef> {
+        return buffer->surface();
+    });
+    RetainPtr<id<MTLDevice>> device = static_cast<id<MTLDevice>>(m_device.get());
+    if (!device)
+        device = adoptNS(MTLCreateSystemDefaultDevice());
+    m_selectionMaskTextures = createMetalTextures(device.get(), ioSurfaces, descriptor.width, descriptor.height, MTLPixelFormatBGRA8Unorm, MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite | MTLTextureUsageRenderTarget);
+#else
+    UNUSED_PARAM(descriptor);
+#endif
+}
 #endif
 
 void WebMesh::updateMaterial(Vector<WebModel::UpdateMaterialDescriptor>&& inputArray)
@@ -1141,7 +1155,7 @@ void WebMesh::updateMaterial(Vector<WebModel::UpdateMaterialDescriptor>&& inputA
     RELEASE_ASSERT(m_receiver);
     [m_receiver updateMaterial:createNSArray(inputArray, [](const WebModel::UpdateMaterialDescriptor& desc) {
         return convert(desc);
-    })];
+    }).get()];
 #else
     UNUSED_PARAM(inputArray);
 #endif
@@ -1179,7 +1193,7 @@ void WebMesh::setFOV(float fovY)
 void WebMesh::setEnvironmentMap(WebModel::UpdateTextureDescriptor&& imageAsset)
 {
 #if ENABLE(GPU_PROCESS_MODEL)
-    [m_receiver setEnvironmentMap:convert(imageAsset)];
+    [m_receiver setEnvironmentMap:convert(imageAsset).get()];
 #else
     UNUSED_PARAM(imageAsset);
 #endif
@@ -1189,6 +1203,7 @@ void WebMesh::setDefaultEnvironmentMap()
 {
 #if ENABLE(GPU_PROCESS_MODEL)
     [m_receiver setDefaultEnvironmentMap];
+#else
 #endif
 }
 
@@ -1214,7 +1229,8 @@ void WebMesh::updateRenderBuffers(const WebModel::ResizeMeshDescriptor& descript
     auto ioSurfaces = descriptor.renderBuffers.map([](auto& buffer) -> RetainPtr<IOSurfaceRef> {
         return buffer->surface();
     });
-    m_textures = createMetalTextures(MTLCreateSystemDefaultDevice(), ioSurfaces, descriptor.width, descriptor.height, pixelFormatForDynamicRange(m_standardDynamicRange));
+    RetainPtr device = adoptNS(MTLCreateSystemDefaultDevice());
+    m_textures = createMetalTextures(device.get(), ioSurfaces, descriptor.width, descriptor.height, pixelFormatForDynamicRange(m_standardDynamicRange));
 #else
     UNUSED_PARAM(descriptor);
 #endif
@@ -1223,7 +1239,7 @@ void WebMesh::updateRenderBuffers(const WebModel::ResizeMeshDescriptor& descript
 void WebMesh::processRemovals(Vector<WebModel::TypedResourceId>&& meshRemovals, Vector<WebModel::TypedResourceId>&& materialRemovals, Vector<WebModel::TypedResourceId>&& textureRemovals, CompletionHandler<void(bool)>&& completionHandler)
 {
 #if ENABLE(GPU_PROCESS_MODEL)
-    completionHandler(!![m_receiver processRemovals:WebModel::convert(meshRemovals) materialRemovals:WebModel::convert(materialRemovals) textureRemovals:WebModel::convert(textureRemovals)]);
+    completionHandler(!![m_receiver processRemovals:WebModel::convert(meshRemovals).get() materialRemovals:WebModel::convert(materialRemovals).get() textureRemovals:WebModel::convert(textureRemovals).get()]);
 #else
     UNUSED_PARAM(meshRemovals);
     UNUSED_PARAM(materialRemovals);

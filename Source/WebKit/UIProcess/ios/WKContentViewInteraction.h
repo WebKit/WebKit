@@ -298,6 +298,7 @@ struct WKAutoCorrectionData {
     RetainPtr<UIFont> font;
     CGRect textFirstRect;
     CGRect textLastRect;
+    Vector<WebCore::SelectionGeometry> textSelectionGeometries;
 };
 
 struct KeyEventAndCompletionBlock {

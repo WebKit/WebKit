@@ -5087,12 +5087,12 @@ static void selectionChangedWithTouch(WKTextInteractionWrapper *interaction, con
         return;
     }
 
-    [self _internalRequestTextRectsForString:input completion:[view = retainPtr(self), completionHandler = makeBlockPtr(completionHandler)](auto& rects) {
-        completionHandler(!rects.isEmpty() ? [WKAutocorrectionRects autocorrectionRectsWithFirstCGRect:rects.first() lastCGRect:rects.last()] : nil);
+    [self _internalRequestTextRectsForString:input completion:[view = retainPtr(self), completionHandler = makeBlockPtr(completionHandler)](auto& geometries) {
+        completionHandler(!geometries.isEmpty() ? [WKAutocorrectionRects autocorrectionRectsWithFirstCGRect:geometries.first().rect() lastCGRect:geometries.last().rect()] : nil);
     }];
 }
 
-- (void)_internalRequestTextRectsForString:(NSString *)input completion:(Function<void(const Vector<WebCore::FloatRect>&)>&&)completion
+- (void)_internalRequestTextRectsForString:(NSString *)input completion:(Function<void(const Vector<WebCore::SelectionGeometry>&)>&&)completion
 {
     if (!input.length)
         return completion({ });
@@ -5100,20 +5100,21 @@ static void selectionChangedWithTouch(WKTextInteractionWrapper *interaction, con
     protect(_page)->requestAutocorrectionData(input, [view = retainPtr(self), completion = WTF::move(completion)](const WebKit::WebAutocorrectionData& data) mutable {
         CGRect firstRect;
         CGRect lastRect;
-        auto& rects = data.textRects;
-        if (rects.isEmpty()) {
+        auto& geometries = data.textSelectionGeometries;
+        if (geometries.isEmpty()) {
             firstRect = CGRectZero;
             lastRect = CGRectZero;
         } else {
-            firstRect = rects.first();
-            lastRect = rects.last();
+            firstRect = geometries.first().rect();
+            lastRect = geometries.last().rect();
         }
 
         view->_autocorrectionData.font = data.font;
         view->_autocorrectionData.textFirstRect = firstRect;
         view->_autocorrectionData.textLastRect = lastRect;
+        view->_autocorrectionData.textSelectionGeometries = geometries;
 
-        completion(rects);
+        completion(geometries);
     });
 }
 
@@ -12883,22 +12884,21 @@ static BOOL shouldUseMachineReadableCodeMenuFromImageAnalysisResult(VKCImageAnal
         if (!wasReplaced)
             return completionHandler(@[ ]);
 
-        auto& data = view->_autocorrectionData;
-        RetainPtr firstSelectionRect = [WKUITextSelectionRect selectionRectWithCGRect:data.textFirstRect];
-        if (CGRectEqualToRect(data.textFirstRect, data.textLastRect))
-            return completionHandler(@[ firstSelectionRect.get() ]);
+        auto& geometries = view->_autocorrectionData.textSelectionGeometries;
+        if (geometries.isEmpty())
+            return completionHandler(@[ ]);
 
-        completionHandler(@[ firstSelectionRect.get(), [WKUITextSelectionRect selectionRectWithCGRect:data.textLastRect] ]);
+        if (geometries.size() == 1 || geometries.first().rect() == geometries.last().rect())
+            return completionHandler([view _textSelectionRects: { geometries.first() }]);
+
+        completionHandler([view _textSelectionRects: { geometries.first(), geometries.last() }]);
     }];
 }
 
 - (void)requestTextRectsForString:(NSString *)input withCompletionHandler:(void (^)(NSArray<UITextSelectionRect *> *rects))completionHandler
 {
-    [self _internalRequestTextRectsForString:input completion:[view = retainPtr(self), completionHandler = makeBlockPtr(completionHandler)](auto& rects) mutable {
-        auto selectionRects = createNSArray(rects, [](auto& rect) {
-            return [WKUITextSelectionRect selectionRectWithCGRect:rect];
-        });
-        completionHandler(selectionRects.get());
+    [self _internalRequestTextRectsForString:input completion:[view = retainPtr(self), completionHandler = makeBlockPtr(completionHandler)](auto& geometries) mutable {
+        completionHandler([view _textSelectionRects:geometries]);
     }];
 }
 

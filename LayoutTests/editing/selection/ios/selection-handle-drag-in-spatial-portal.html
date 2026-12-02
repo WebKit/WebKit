@@ -1,0 +1,140 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ useFlexibleViewport=true SelectionHonorsOverflowScrolling=true SpatialPortalEnabled=true ModelElementEnabled=true ] -->
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<script src="../../../resources/ui-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../spatial-css/resources/spatial-portal-utils.js"></script>
+<style>
+body {
+    margin: 0;
+    font-family: system-ui;
+}
+
+#portal {
+    spatial: portal;
+    portal-action: orbit;
+    position: relative;
+    width: 340px;
+    height: 300px;
+    background: #22343d;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+#card {
+    position: absolute;
+    left: 30px;
+    top: 30px;
+    width: 260px;
+    padding: 16px;
+    background: white;
+    transform-style: preserve-3d;
+    transform: translateZ(-120px) rotateY(18deg) rotateZ(-6deg);
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+#words {
+    font-size: 24px;
+    line-height: 1.4;
+    margin-bottom: 16px;
+}
+
+#notes {
+    display: block;
+    width: 220px;
+    height: 60px;
+    font-size: 20px;
+}
+</style>
+<script>
+jsTestIsAsync = true;
+
+function midPoint(rect) {
+    return {
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+    };
+}
+
+async function waitForGrabberRects() {
+    let startRect = { };
+    let endRect = { };
+    for (let i = 0; i < 60; ++i) {
+        startRect = await UIHelper.getSelectionStartGrabberViewRect();
+        endRect = await UIHelper.getSelectionEndGrabberViewRect();
+        if (startRect.width > 0 && endRect.width > 0)
+            break;
+        await UIHelper.renderingUpdate();
+    }
+    return { startRect, endRect };
+}
+
+addEventListener("load", async () => {
+    description("Verifies that dragging selection handles inside 3D-transformed promoted spatial portal children tracks text smoothly without triggering portal orbit");
+
+    const portal = document.getElementById("portal");
+    const firstWord = document.getElementById("first");
+    const lastWord = document.getElementById("last");
+    const notes = document.getElementById("notes");
+
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const initialWordRect = firstWord.getBoundingClientRect();
+    await UIHelper.longPressElement(firstWord);
+    await UIHelper.waitForSelectionToAppear();
+
+    let { endRect } = await waitForGrabberRects();
+    const endStart = midPoint(endRect);
+    const lastWordRect = lastWord.getBoundingClientRect();
+    const dragTargetX = lastWordRect.right + 20;
+    const dragTargetY = lastWordRect.top + lastWordRect.height / 2;
+
+    await UIHelper.sendEventStream(new UIHelper.EventStreamBuilder()
+        .begin(endStart.x, endStart.y)
+        .move(dragTargetX, dragTargetY, 0.35)
+        .end()
+        .takeResult());
+    await UIHelper.renderingUpdate();
+
+    selectedNonEditableText = getSelection().toString().trim();
+    shouldBeEqualToString("selectedNonEditableText", "Alpha Beta Gamma");
+
+    const afterDragWordRect = firstWord.getBoundingClientRect();
+    portalDidNotOrbit = Math.abs(afterDragWordRect.left - initialWordRect.left) < 2 && Math.abs(afterDragWordRect.top - initialWordRect.top) < 2;
+    shouldBeTrue("portalDidNotOrbit");
+
+    notes.focus();
+    notes.setSelectionRange(0, 5);
+    await UIHelper.renderingUpdate();
+
+    ({ endRect } = await waitForGrabberRects());
+    const notesEndGrabber = midPoint(endRect);
+    const notesRect = notes.getBoundingClientRect();
+    await UIHelper.sendEventStream(new UIHelper.EventStreamBuilder()
+        .begin(notesEndGrabber.x, notesEndGrabber.y)
+        .move(notesRect.right + 15, notesRect.top + notesRect.height / 2, 0.35)
+        .end()
+        .takeResult());
+    await UIHelper.renderingUpdate();
+
+    textareaSelectionExtended = notes.selectionStart === 0 && notes.selectionEnd > 5;
+    shouldBeTrue("textareaSelectionExtended");
+
+    finishJSTest();
+});
+</script>
+</head>
+<body>
+    <div id="portal">
+        <div id="card">
+            <div id="words"><span id="first">Alpha</span> Beta <span id="last">Gamma</span></div>
+            <textarea id="notes">First Second Third</textarea>
+        </div>
+    </div>
+    <div id="description"></div>
+    <div id="console"></div>
+</body>
+</html>

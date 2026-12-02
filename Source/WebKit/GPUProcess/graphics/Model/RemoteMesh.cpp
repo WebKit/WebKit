@@ -367,6 +367,26 @@ void RemoteMesh::setPortalContentSources(Vector<WebModel::PortalContentSource>&&
     completionHandler(true);
 }
 
+void RemoteMesh::setSelectedPortalContentTextures(Vector<WebModel::TypedResourceId>&& textureIdentifiers, CompletionHandler<void(bool)>&& completionHandler)
+{
+    MESSAGE_CHECK_COMPLETION_BASE(textureIdentifiers.size() <= WebModel::maximumPortalContentSources, m_streamConnection, completionHandler(false));
+    m_backing->setSelectedPortalContentTextures(WTF::move(textureIdentifiers));
+    completionHandler(true);
+}
+
+void RemoteMesh::updateSelectionOcclusionMaskBuffers(unsigned width, unsigned height, CompletionHandler<void(Vector<MachSendRight>&&)>&& completionHandler)
+{
+    auto gpuProcessConnection = m_gpuConnectionToWebProcess.get();
+    if (!gpuProcessConnection) {
+        completionHandler({ });
+        return;
+    }
+
+    auto maskBuffers = RemoteGPU::createRenderBuffers(width, height, gpuProcessConnection->webProcessIdentity(), true);
+    WebModel::ResizeMeshDescriptor descriptor { width, height, WTF::move(maskBuffers) };
+    completionHandler(m_backing->updateSelectionOcclusionMaskBuffers(WTF::move(descriptor)));
+}
+
 #if HAVE(IOSURFACE)
 bool RemoteMesh::updatePortalContentTextures()
 {
