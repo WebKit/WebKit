@@ -1,0 +1,19 @@
+-- texttree
+
+root
+    form autocomplete=on
+        input name=login
+        'Phone number or email'
+        button 'Next'
+
+-- html
+
+<body>
+    <form autocomplete='on'>
+        <input type='text' name='login'>
+        Phone number or email
+        <button>Next</button>
+    </form>
+</body>
+
+

@@ -321,6 +321,7 @@ struct TraversalContext {
     HashMap<Ref<Node>, unsigned> enclosingBlockNumberMap;
     HashSet<Ref<Node>> additionalContainersToCollect;
     HashSet<Ref<Node>> visualProxiesToSkip;
+    Vector<Ref<HTMLInputElement>> transparentControlsToExtract;
     unsigned inAdditionalContainerToCollectCount { 0 };
     unsigned depth { 0 };
     Vector<bool, 1> hasOverflowItemsStack;
@@ -584,9 +585,12 @@ static inline String labelText(std::span<const Ref<HTMLLabelElement>> labels)
     return builder.toString();
 }
 
-static inline std::optional<FloatRect> visibleAssociatedLabelBounds(HTMLElement& element, TraversalContext& context)
+static inline std::optional<FloatRect> visibleAssociatedLabelBounds(HTMLElement& element, TraversalContext& context, const Element* transparentAncestor = nullptr)
 {
     for (auto& label : context.labelsForControl(element)) {
+        if (transparentAncestor && label->isDescendantOf(*transparentAncestor))
+            continue;
+
         CheckedPtr renderer = label->renderer();
         if (!renderer)
             continue;
@@ -727,14 +731,14 @@ static bool hasUncertainVisibility(const RenderText& renderer)
     return clippedRect.isEmpty() || clippedRect.area() < minimumUnclippedAreaRatio * boundingBox.area();
 }
 
-static inline RefPtr<Node> visualProxyForTransparentControl(const HTMLInputElement& input)
+static inline RefPtr<Node> visualProxyForTransparentControl(const HTMLInputElement& input, const Element& transparentRoot)
 {
     bool isCheckboxOrRadio = input.isCheckbox() || input.isRadioButton();
     if (!isCheckboxOrRadio && !input.isTextField())
         return { };
 
-    CheckedPtr inputRenderer = input.renderer();
-    if (!inputRenderer)
+    CheckedPtr transparentRenderer = transparentRoot.renderer();
+    if (!transparentRenderer || !input.renderer())
         return { };
 
     static constexpr auto minTransparentControlLength = 8;
@@ -762,8 +766,11 @@ static inline RefPtr<Node> visualProxyForTransparentControl(const HTMLInputEleme
         if (mainFrameViewBounds(*ancestor).area() > maxProxyContainerAreaRatio * inputArea)
             break;
 
+        if (ancestor->isInclusiveDescendantOf(transparentRoot))
+            continue;
+
         for (CheckedRef descendant : descendantsOfType<RenderObject>(*ancestorRenderer)) {
-            if (descendant.ptr() == inputRenderer.get() || descendant->isDescendantOf(inputRenderer.get()))
+            if (descendant.ptr() == transparentRenderer.get() || descendant->isDescendantOf(transparentRenderer.get()))
                 continue;
 
             if (!paintsVisibleContent(descendant))
@@ -786,6 +793,31 @@ static inline RefPtr<Node> visualProxyForTransparentControl(const HTMLInputEleme
     }
 
     return { };
+}
+
+static bool shouldExtractTransparentControl(HTMLInputElement& input, const Element& transparentRoot, TraversalContext& context)
+{
+    if (visibleAssociatedLabelBounds(input, context, &transparentRoot))
+        return true;
+
+    RefPtr proxy = visualProxyForTransparentControl(input, transparentRoot);
+    if (!proxy)
+        return false;
+
+    if (!input.isTextField())
+        context.visualProxiesToSkip.add(proxy.releaseNonNull());
+
+    return true;
+}
+
+static Vector<Ref<HTMLInputElement>> collectTransparentControlsToExtract(Element& transparentContainer, TraversalContext& context)
+{
+    Vector<Ref<HTMLInputElement>> controls;
+    for (Ref input : descendantsOfType<HTMLInputElement>(transparentContainer)) {
+        if (input->renderer() && shouldExtractTransparentControl(input, transparentContainer, context))
+            controls.append(WTF::move(input));
+    }
+    return controls;
 }
 
 template<typename T>
@@ -921,19 +953,18 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
     if (renderer->isRenderOrLegacyRenderSVGHiddenContainer())
         return { SkipExtraction::SelfAndSubtree };
 
-    if ((context.skipNearlyTransparentContent && renderer->style().opacity() < minOpacityToConsiderVisible) || (!context.originalRequest.includeClippedContent && isClippedOutOfView(*renderer))) {
+    bool isNearlyTransparent = context.skipNearlyTransparentContent && renderer->style().opacity() < minOpacityToConsiderVisible;
+    bool isClipped = !context.originalRequest.includeClippedContent && isClippedOutOfView(*renderer);
+    if (isNearlyTransparent || isClipped) {
         RefPtr input = dynamicDowncast<HTMLInputElement>(node);
-        if (!input)
+        if (!input) {
+            if (element && isNearlyTransparent && !isClipped)
+                context.transparentControlsToExtract = collectTransparentControlsToExtract(*element, context);
             return { SkipExtraction::SelfAndSubtree };
-
-        if (!visibleAssociatedLabelBounds(*input, context)) {
-            RefPtr proxy = visualProxyForTransparentControl(*input);
-            if (!proxy)
-                return { SkipExtraction::SelfAndSubtree };
-
-            if (!input->isTextField())
-                context.visualProxiesToSkip.add(proxy.releaseNonNull());
         }
+
+        if (!shouldExtractTransparentControl(*input, *input, context))
+            return { SkipExtraction::SelfAndSubtree };
     }
 
     if (renderer->usedStyle().visibility() == UsedVisibility::Hidden)
@@ -1757,8 +1788,11 @@ static inline void extractRecursive(Node& node, Item& parentItem, TraversalConte
             } };
         });
 
-    if (shouldSkipSubtree)
+    if (shouldSkipSubtree) {
+        for (Ref control : std::exchange(context.transparentControlsToExtract, { }))
+            extractRecursive(control.get(), parentItem, context);
         return;
+    }
 
     bool onlyCollectTextAndLinks = linkURL || editable;
     if (onlyCollectTextAndLinks) {
@@ -2206,6 +2240,7 @@ Result extractItem(Request&& request, LocalFrame& frame)
             .enclosingBlockNumberMap = { },
             .additionalContainersToCollect = WTF::move(additionalContainersToCollect),
             .visualProxiesToSkip = { },
+            .transparentControlsToExtract = { },
             .inAdditionalContainerToCollectCount = 0,
             .depth = 0,
             .hasOverflowItemsStack = { false },

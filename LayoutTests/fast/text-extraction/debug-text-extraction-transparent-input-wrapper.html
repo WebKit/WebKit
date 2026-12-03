@@ -1,0 +1,95 @@
+<!-- webkit-test-runner [ useFlexibleViewport=true textExtractionEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<head>
+<style>
+.text-representation {
+    white-space: pre-wrap;
+}
+
+.field {
+    position: relative;
+    width: 304px;
+    height: 48px;
+    border: 1px solid #c0c4cc;
+    border-radius: 8px;
+}
+
+.input-wrapper {
+    position: absolute;
+    left: 12px;
+    top: 13px;
+    width: 280px;
+    height: 22px;
+    opacity: 0;
+}
+
+.input-wrapper > input {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.placeholder {
+    position: absolute;
+    left: 12px;
+    top: 13px;
+    line-height: 22px;
+    color: #9aa0a6;
+    pointer-events: none;
+}
+</style>
+<script src="../../resources/ui-helper.js"></script>
+</head>
+<body>
+<form>
+    <div class="field" aria-label="phone or email">
+        <div class="input-wrapper"><input name="login"></div>
+        <div class="placeholder">Phone number or email</div>
+    </div>
+    <button type="submit">Next</button>
+</form>
+<div style="opacity: 0"><input name="website"></div>
+<div style="opacity: 0">
+    <label for="hidden-label-field">Hidden label</label>
+    <input id="hidden-label-field" name="hidden-label-field">
+</div>
+<script>
+addEventListener("load", async () => {
+    if (!window.testRunner)
+        return;
+
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+
+    const results = [];
+    for (let outputFormat of ["texttree", "html"]) {
+        const heading = document.createElement("h1");
+        heading.textContent = `-- ${outputFormat}`;
+
+        const container = document.createElement("pre");
+        container.classList.add("text-representation");
+        let textContent = await UIHelper.requestDebugText({
+            normalize: true,
+            includeRects: false,
+            includeURLs: false,
+            skipNearlyTransparentContent: true,
+            outputFormat,
+        });
+
+        container.textContent = textContent;
+        results.push(heading);
+        results.push(container);
+        results.push(document.createElement("br"));
+    }
+
+    document.body.replaceChildren(...results);
+    testRunner.notifyDone();
+});
+</script>
+</body>
+</html>
