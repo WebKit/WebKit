@@ -17204,6 +17204,7 @@ void WebPageProxy::resetState(ResetStateReason resetStateReason)
     m_activePopupMenuFrameID = std::nullopt;
 
     internals().mainFrameMediaState = MediaProducer::IsNotPlaying;
+    updateMainFrameProcessMediaActivities();
     updatePlayingMediaDidChange();
 #if ENABLE(MEDIA_STREAM)
     if (RefPtr userMediaPermissionRequestManager = std::exchange(m_userMediaPermissionRequestManager, nullptr))
@@ -20079,14 +20080,27 @@ void WebPageProxy::isPlayingMediaDidChange(MediaProducerMediaStateFlags newState
     if (internals().mainFrameMediaState == newState)
         return;
     internals().mainFrameMediaState = newState;
+    updateMainFrameProcessMediaActivities();
 
     if (!m_isClosed)
         updatePlayingMediaDidChange(CanDelayNotification::Yes);
 }
 
+void WebPageProxy::updateMainFrameProcessMediaActivities()
+{
+    Ref process = m_legacyMainFrameProcess;
+    process->updateAudibleMediaAssertions();
+    process->updateMediaStreamingActivity();
+}
+
 bool WebPageProxy::isPlayingAudio() const
 {
     return internals().mediaState.contains(MediaProducerMediaState::IsPlayingAudio);
+}
+
+MediaProducerMediaStateFlags WebPageProxy::mainFrameMediaState() const
+{
+    return internals().mainFrameMediaState;
 }
 
 bool WebPageProxy::hasMediaStreaming() const
@@ -20202,17 +20216,6 @@ void WebPageProxy::updatePlayingMediaDidChange(CanDelayNotification canDelayNoti
 
     if ((oldState.containsAny(MediaProducerMediaState::HasAudioOrVideo)) != (internals().mediaState.containsAny(MediaProducerMediaState::HasAudioOrVideo)))
         videoControlsManagerDidChange();
-
-    forEachWebContentProcess([&] (auto& process, auto) {
-        process.updateAudibleMediaAssertions();
-    });
-
-    bool mediaStreamingChanges = oldState.contains(MediaProducerMediaState::HasStreamingActivity) != newState.contains(MediaProducerMediaState::HasStreamingActivity);
-    if (mediaStreamingChanges) {
-        forEachWebContentProcess([&] (auto& process, auto) {
-            process.updateMediaStreamingActivity();
-        });
-    }
 
 #if ENABLE(EXTENSION_CAPABILITIES)
     updateMediaCapability();

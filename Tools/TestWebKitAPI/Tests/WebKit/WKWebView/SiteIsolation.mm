@@ -11513,6 +11513,96 @@ TEST(SiteIsolation, PlayAudioInRemoteFrameThenRemove)
     expectPlayingAudio(webView.get(), false, "Should not be playing audio after removing iframe"_s);
 }
 
+TEST(SiteIsolation, AudibleRemoteFrameProcessReleasesMediaPlaybackWhenCached)
+{
+    auto mainFrameHTML = "<iframe src='https://webkit.org/subframe'></iframe>"_s;
+    auto subFrameHTML = "<video src='/video-with-audio.mp4' webkit-playsinline loop></video>"_s;
+
+    RetainPtr<NSData> videoData = [NSData dataWithContentsOfFile:[NSBundle.test_resourcesBundle pathForResource:@"video-with-audio" ofType:@"mp4"] options:0 error:NULL];
+
+    HTTPServer server({
+        { "/mainframe"_s, { { { "Content-Type"_s, "text/html"_s } }, mainFrameHTML } },
+        { "/subframe"_s, { { { "Content-Type"_s, "text/html"_s } }, subFrameHTML } },
+        { "/video-with-audio.mp4"_s, { videoData.get() } },
+        { "/other"_s, { "other"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr processPoolConfiguration = adoptNS([[_WKProcessPoolConfiguration alloc] init]);
+    processPoolConfiguration.get().usesWebProcessCache = YES;
+    RetainPtr processPool = adoptNS([[WKProcessPool alloc] _initWithConfiguration:processPoolConfiguration.get()]);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    [configuration setProcessPool:processPool.get()];
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration);
+
+    // Keep another view open so closing the first view does not evict the process cache.
+    auto [otherWebView, otherNavigationDelegate] = siteIsolatedViewAndDelegate(configuration);
+    [otherWebView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://apple.com/other"]]];
+    [otherNavigationDelegate waitForDidFinishNavigation];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    callMethodOnFirstVideoElementInFrame(webView.get(), @"play", [webView firstChildFrame]);
+    expectPlayingAudio(webView.get(), true, "Should be playing audio in remote frame"_s);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [processPool _hasAudibleMediaActivity];
+    }));
+    pid_t iframeProcess = [webView firstChildFrame]._processIdentifier;
+    EXPECT_NE(iframeProcess, [webView _webProcessIdentifier]);
+
+    [webView _close];
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [processPool _processCacheSize] == 2;
+    }));
+    EXPECT_EQ(kill(iframeProcess, 0), 0);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![processPool _hasAudibleMediaActivity];
+    }));
+}
+
+TEST(SiteIsolation, MediaPlaybackAssertionStaysWithProcessThatPlaysAudio)
+{
+    auto mainFrameHTML = "<video src='/video-with-audio.mp4' webkit-playsinline loop></video><iframe src='https://webkit.org/subframe'></iframe>"_s;
+    auto subFrameHTML = "<video src='/video-with-audio.mp4' webkit-playsinline loop></video>"_s;
+
+    RetainPtr<NSData> videoData = [NSData dataWithContentsOfFile:[NSBundle.test_resourcesBundle pathForResource:@"video-with-audio" ofType:@"mp4"] options:0 error:NULL];
+
+    HTTPServer server({
+        { "/mainframe"_s, { { { "Content-Type"_s, "text/html"_s } }, mainFrameHTML } },
+        { "/subframe"_s, { { { "Content-Type"_s, "text/html"_s } }, subFrameHTML } },
+        { "/video-with-audio.mp4"_s, { videoData.get() } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server.httpsProxyConfiguration());
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    pid_t mainFrameProcess = [webView _webProcessIdentifier];
+    pid_t iframeProcess = [webView firstChildFrame]._processIdentifier;
+    EXPECT_NE(iframeProcess, mainFrameProcess);
+
+    callMethodOnFirstVideoElementInFrame(webView.get(), @"play", [webView firstChildFrame]);
+    expectPlayingAudio(webView.get(), true, "Should be playing audio in remote frame"_s);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [webView _hasAudibleMediaActivityForTestingInProcess:iframeProcess];
+    }));
+    EXPECT_FALSE([webView _hasAudibleMediaActivityForTestingInProcess:mainFrameProcess]);
+
+    callMethodOnFirstVideoElementInFrame(webView.get(), @"play", nil);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [webView _hasAudibleMediaActivityForTestingInProcess:mainFrameProcess];
+    }));
+
+    callMethodOnFirstVideoElementInFrame(webView.get(), @"pause", nil);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![webView _hasAudibleMediaActivityForTestingInProcess:mainFrameProcess];
+    }));
+    EXPECT_TRUE([webView _isPlayingAudio]);
+    EXPECT_TRUE([webView _hasAudibleMediaActivityForTestingInProcess:iframeProcess]);
+}
+
 TEST(SiteIsolation, CrashedAudibleIFrameProcessStopsPagePlayingAudio)
 {
     auto mainFrameHTML = "<iframe src='https://webkit.org/subframe'></iframe>"_s;

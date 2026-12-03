@@ -678,6 +678,8 @@ void WebProcessProxy::setIsInProcessCache(bool value, WillShutDown willShutDown)
         RELEASE_ASSERT(m_provisionalPages.computeIsEmpty());
         m_previouslyApprovedFilePaths.clear();
         m_isCOOPCacheOriginUnconfirmed = false;
+        m_audibleMediaActivity = std::nullopt;
+        m_mediaStreamingActivity = std::nullopt;
     }
 
     ASSERT(m_isInProcessCache != value);
@@ -834,6 +836,8 @@ void WebProcessProxy::removeRemotePageProxy(RemotePageProxy& remotePage)
         page->processDidBecomeResponsive(*this);
     WEBPROCESSPROXY_RELEASE_LOG(Loading, "removeRemotePageProxy: remotePage=%p", &remotePage);
     m_remotePages.remove(remotePage);
+    updateAudibleMediaAssertions();
+    updateMediaStreamingActivity();
     updateRegistrationWithDataStore();
     updateNearSuspendedAssertionPolicy();
     if (m_remotePages.computeIsEmpty())
@@ -2692,12 +2696,12 @@ void WebProcessProxy::prepareToDropLastAssertion(CompletionHandler<void()>&& com
 
 void WebProcessProxy::updateAudibleMediaAssertions()
 {
-    bool hasAudibleMainPage = std::ranges::any_of(pages(), [](auto& page) {
+    bool hasAudibleMainPage = std::ranges::any_of(mainPages(), [](auto& page) {
 #if ENABLE(EXTENSION_CAPABILITIES)
         if (page->preferences().mediaCapabilityGrantsEnabled())
             return false;
 #endif
-        return page->isPlayingAudio();
+        return page->mainFrameMediaState().contains(MediaProducerMediaState::IsPlayingAudio);
     });
     bool hasAudibleRemotePage = std::ranges::any_of(remotePages(), [](auto& remotePage) {
 #if ENABLE(EXTENSION_CAPABILITIES)
@@ -2708,7 +2712,7 @@ void WebProcessProxy::updateAudibleMediaAssertions()
 #endif
         return remotePage ? remotePage->mediaState().contains(MediaProducerMediaState::IsPlayingAudio) : false;
     });
-    bool hasAudibleWebPage = hasAudibleMainPage || hasAudibleRemotePage;
+    bool hasAudibleWebPage = canSendMessage() && (hasAudibleMainPage || hasAudibleRemotePage);
 
     if (!!m_audibleMediaActivity == hasAudibleWebPage)
         return;
@@ -2727,13 +2731,13 @@ void WebProcessProxy::updateAudibleMediaAssertions()
 
 void WebProcessProxy::updateMediaStreamingActivity()
 {
-    bool hasMediaStreamingMainPage = std::ranges::any_of(pages(), [](auto& page) {
-        return page->hasMediaStreaming();
+    bool hasMediaStreamingMainPage = std::ranges::any_of(mainPages(), [](auto& page) {
+        return page->mainFrameMediaState().contains(MediaProducerMediaState::HasStreamingActivity);
     });
     bool hasMediaStreamingRemotePage = std::ranges::any_of(remotePages(), [](auto& remotePage) {
         return remotePage ? remotePage->mediaState().contains(MediaProducerMediaState::HasStreamingActivity) : false;
     });
-    bool hasMediaStreamingWebPage = hasMediaStreamingMainPage || hasMediaStreamingRemotePage;
+    bool hasMediaStreamingWebPage = canSendMessage() && (hasMediaStreamingMainPage || hasMediaStreamingRemotePage);
 
     if (isSuspended())
         hasMediaStreamingWebPage = false;

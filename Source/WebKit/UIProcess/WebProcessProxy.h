@@ -547,6 +547,7 @@ public:
     void updateAudibleMediaAssertions();
     void updateNearSuspendedAssertionPolicy();
     void updateMediaStreamingActivity();
+    bool hasAudibleMediaActivityForTesting() const { return !!m_audibleMediaActivity; }
 
     void setRemoteWorkerUserAgent(const String&);
     void updateRemoteWorkerPreferencesStore(const WebPreferencesStore&);

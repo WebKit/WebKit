@@ -1143,6 +1143,19 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
     _page->addActivityStateUpdateCompletionHandler(makeBlockPtr(completionHandler));
 }
 
+- (BOOL)_hasAudibleMediaActivityForTestingInProcess:(pid_t)processIdentifier
+{
+    if (!_page)
+        return NO;
+
+    bool hasAudibleMediaActivity = false;
+    _page->forEachWebContentProcess([&](auto& process, auto) {
+        if (process.processID() == processIdentifier)
+            hasAudibleMediaActivity = process.hasAudibleMediaActivityForTesting();
+    });
+    return hasAudibleMediaActivity;
+}
+
 - (NSNumber *)_suspendMediaPlaybackCounter
 {
     return @(_page->suspendMediaPlaybackCounter());

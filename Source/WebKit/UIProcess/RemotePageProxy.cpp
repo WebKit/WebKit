@@ -354,6 +354,9 @@ void RemotePageProxy::isPlayingMediaDidChange(WebCore::MediaProducerMediaStateFl
 
     m_mediaState = newState;
 
+    m_process->updateAudibleMediaAssertions();
+    m_process->updateMediaStreamingActivity();
+
     RefPtr page = m_page.get();
     if (!page || page->isClosed())
         return;

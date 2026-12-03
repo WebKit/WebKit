@@ -234,6 +234,7 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA))
 
 - (void)_doAfterActivityStateUpdate:(void (^)(void))completionHandler;
 
+- (BOOL)_hasAudibleMediaActivityForTestingInProcess:(pid_t)processIdentifier;
 - (NSNumber *)_suspendMediaPlaybackCounter WK_API_AVAILABLE(macos(12.0), ios(15.0));
 
 - (void)_setPrivateClickMeasurementOverrideTimerForTesting:(BOOL)overrideTimer completionHandler:(void(^)(void))completionHandler WK_API_AVAILABLE(macos(12.0), ios(15.0));

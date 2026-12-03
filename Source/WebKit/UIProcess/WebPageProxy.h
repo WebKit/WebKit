@@ -2358,6 +2358,7 @@ public:
     void didEndViewGesture();
 
     NODELETE bool isPlayingAudio() const;
+    NODELETE WebCore::MediaProducerMediaStateFlags mainFrameMediaState() const;
     NODELETE bool hasMediaStreaming() const;
     NODELETE bool hasProtectedMedia() const;
 
@@ -2368,6 +2369,7 @@ public:
     enum class CanDelayNotification : bool { No, Yes };
     void updatePlayingMediaDidChange(CanDelayNotification = CanDelayNotification::No);
     void remotePageWasRemovedTimerFired();
+    void updateMainFrameProcessMediaActivities();
     NODELETE bool isCapturingAudio() const;
     NODELETE bool isCapturingVideo() const;
     NODELETE bool hasActiveAudioStream() const;
