@@ -2636,11 +2636,11 @@ static uint64_t fastFlatIntoBuffer(JSGlobalObject* globalObject, T* resultBuffer
     case ArrayWithInt32: {
         auto* sourceBuffer = sourceArray->butterfly()->contiguous().data();
         for (uint64_t i = 0; i < sourceLength; ++i) {
-            if (resultIndex >= vectorLength) [[unlikely]]
-                return std::numeric_limits<uint64_t>::max();
             JSValue element = sourceBuffer[i].get();
             if (!element) [[unlikely]]
                 continue;
+            if (resultIndex >= vectorLength) [[unlikely]]
+                return std::numeric_limits<uint64_t>::max();
             if constexpr (std::is_same_v<T, double>)
                 resultBuffer[resultIndex] = element.asNumber();
             else
@@ -2652,8 +2652,6 @@ static uint64_t fastFlatIntoBuffer(JSGlobalObject* globalObject, T* resultBuffer
     case ArrayWithContiguous: {
         auto* sourceBuffer = sourceArray->butterfly()->contiguous().data();
         for (uint64_t i = 0; i < sourceLength; ++i) {
-            if (resultIndex >= vectorLength) [[unlikely]]
-                return std::numeric_limits<uint64_t>::max();
             JSValue element = sourceBuffer[i].get();
             if (!element) [[unlikely]]
                 continue;
@@ -2667,6 +2665,8 @@ static uint64_t fastFlatIntoBuffer(JSGlobalObject* globalObject, T* resultBuffer
                 if (resultIndex == std::numeric_limits<uint64_t>::max())
                     return std::numeric_limits<uint64_t>::max();
             } else {
+                if (resultIndex >= vectorLength) [[unlikely]]
+                    return std::numeric_limits<uint64_t>::max();
                 if constexpr (std::is_same_v<T, double>)
                     resultBuffer[resultIndex] = element.asNumber();
                 else
@@ -2679,11 +2679,11 @@ static uint64_t fastFlatIntoBuffer(JSGlobalObject* globalObject, T* resultBuffer
     case ArrayWithDouble: {
         auto* sourceBuffer = sourceArray->butterfly()->contiguousDouble().data();
         for (uint64_t i = 0; i < sourceLength; ++i) {
-            if (resultIndex >= vectorLength) [[unlikely]]
-                return std::numeric_limits<uint64_t>::max();
             double value = sourceBuffer[i];
             if (std::isnan(value)) [[unlikely]]
                 continue;
+            if (resultIndex >= vectorLength) [[unlikely]]
+                return std::numeric_limits<uint64_t>::max();
             if constexpr (std::is_same_v<T, double>)
                 resultBuffer[resultIndex] = value;
             else
