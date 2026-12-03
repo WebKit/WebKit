@@ -20,12 +20,15 @@
 #include "config.h"
 #include "InputMethodFilter.h"
 
+#include "EditorState.h"
 #include "NativeWebKeyboardEvent.h"
 #include "WebKitInputMethodContextPrivate.h"
 #include "WebKitWebViewPrivate.h"
 #include "WebPageProxy.h"
 #include <wtf/SetForScope.h>
+#include <unicode/utf16.h>
 #include <wtf/glib/GMallocString.h>
+#include <wtf/text/MakeString.h>
 
 #if PLATFORM(GTK)
 #include "Display.h"
@@ -73,6 +76,8 @@ void InputMethodFilter::setContext(WebKitInputMethodContext* context)
 
     m_context = context;
     m_cursorRect = { };
+    m_editorStateSurrounding = std::nullopt;
+    m_pendingEdits.clear();
     m_surrounding = { };
     if (!m_context)
         return;
@@ -141,13 +146,52 @@ InputMethodFilter::FilterResult InputMethodFilter::filterKeyEvent(PlatformEventK
     return { true, { } };
 }
 
+// The text a key press inserts unless the page stops it, or a null string when that can't be told here.
+static String textInsertedByKeyPress(const NativeWebKeyboardEvent& event)
+{
+    if (event.controlKey() || event.altKey() || event.metaKey())
+        return { };
+#if PLATFORM(GTK)
+    if (!event.commands().isEmpty())
+        return { };
+#endif
+    const auto& text = event.text();
+    if (text.isEmpty())
+        return { };
+    for (auto character : StringView(text).codeUnits()) {
+        if (character < 0x20 || character == 0x7f)
+            return { };
+    }
+    return text;
+}
+
+// Modifier keys, by their key value (UI Events KeyboardEvent key values, modifier keys): pressing one changes nothing in
+// the field.
+static bool isModifierKey(const NativeWebKeyboardEvent& event)
+{
+    static constexpr std::array modifierKeys { "Alt"_s, "AltGraph"_s, "CapsLock"_s, "Control"_s, "Fn"_s, "FnLock"_s, "Hyper"_s,
+        "Meta"_s, "NumLock"_s, "ScrollLock"_s, "Shift"_s, "Super"_s, "Symbol"_s, "SymbolLock"_s };
+    return std::ranges::find(modifierKeys, event.key()) != modifierKeys.end();
+}
+
 // Sends a key event that filterKeyEvent() didn't handle. A key press the input method let through goes in the same
 // sequence as the input method's own edits, so that an editor state can say whether it includes it.
 void InputMethodFilter::sendKeyEvent(WebPageProxy& page, Ref<NativeWebKeyboardEvent>&& event)
 {
-    if (std::exchange(m_keyPressPassedThrough, false))
-        event->setPassedThroughInputMethod();
+    if (!std::exchange(m_keyPressPassedThrough, false)) {
+        page.handleKeyboardEvent(WTF::move(event));
+        return;
+    }
+
+    event->setPassedThroughInputMethod();
+    // A modifier key is numbered like the other keys, but there is nothing to replay: the edits after it can be.
+    bool isModifier = isModifierKey(event);
+    auto text = textInsertedByKeyPress(event);
+    auto lastEditID = page.lastInputMethodEditID();
     page.handleKeyboardEvent(WTF::move(event));
+    if (isModifier)
+        return;
+    inputMethodEditWasMade(lastEditID, { text.isNull() ? PendingEdit::Type::Key : PendingEdit::Type::Commit, WTF::move(text) });
 }
 
 bool InputMethodFilter::isViewFocused() const
@@ -273,29 +317,139 @@ void InputMethodFilter::resetForFocusOut()
 
     cancelComposition();
     m_cursorRect = { };
+    m_editorStateSurrounding = std::nullopt;
+    m_pendingEdits.clear();
     m_surrounding = { };
+}
+
+WebPageProxy& InputMethodFilter::page() const
+{
+    auto* webView = webkitInputMethodContextGetWebView(m_context.get());
+    ASSERT(webView);
+    return webkitWebViewGetPage(webView);
 }
 
 // An editor state says which input method edits it includes. Once it includes all of them, it shows what the page did
 // with them.
-void InputMethodFilter::editorStateChanged(bool hasComposition)
+void InputMethodFilter::editorStateChanged(const EditorState& editorState)
 {
     if (!isEnabled() || !m_context)
         return;
 
+    bool includesAllEdits = page().editorStateIncludesAllInputMethodEdits();
+
     // The page ended the composition after the last edit, for example by moving the focus to another field, while the
     // input method still shows its preedit. Drop it, or the input method goes on composing on top of it.
-    if (hasComposition || m_preedit.text.isEmpty())
+    if (!editorState.hasComposition && !m_preedit.text.isEmpty() && includesAllEdits) {
+        m_preedit = { };
+        m_compositionResult = { };
+        webkit_input_method_context_reset(m_context.get());
+    }
+
+    if (!editorState.hasPostLayoutAndVisualData())
         return;
 
-    auto* webView = webkitInputMethodContextGetWebView(m_context.get());
-    ASSERT(webView);
-    if (!webkitWebViewGetPage(webView).editorStateIncludesAllInputMethodEdits())
+    notifyCursorRect(editorState.visualData->caretRectAtStart);
+
+    // The edits the state includes are now in its surrounding text. Once it includes all of them, it also shows what
+    // the page did with them, for example that it rejected a commit, and nothing is left to replay. A state made while
+    // an edit was being applied comes after the edit changed the text, unless the page changed it first, so the edit
+    // isn't replayed again.
+    if (includesAllEdits)
+        m_pendingEdits.clear();
+    else {
+        auto lastEditInText = editorState.inputMethodEditBeingApplied.value_or(editorState.inputMethodEditID);
+        m_pendingEdits.removeAllMatching([&](auto& edit) { return edit.id <= lastEditInText; });
+    }
+    const auto& postLayoutData = *editorState.postLayoutData;
+    m_editorStateSurrounding = Surrounding { postLayoutData.surroundingContext, postLayoutData.surroundingContextCursorPosition, postLayoutData.surroundingContextSelectionPosition };
+    notifyPredictedSurrounding();
+}
+
+// Called right after an edit was handed to the page, which numbers it unless it has no web process to send it to.
+void InputMethodFilter::inputMethodEditWasMade(InputMethodEditIdentifier lastEditIDBefore, PendingEdit&& edit)
+{
+    auto editID = page().lastInputMethodEditID();
+    if (editID == lastEditIDBefore)
         return;
 
-    m_preedit = { };
-    m_compositionResult = { };
-    webkit_input_method_context_reset(m_context.get());
+    ASSERT(m_pendingEdits.isEmpty() || editID > m_pendingEdits.last().id);
+    edit.id = editID;
+    m_pendingEdits.append(WTF::move(edit));
+    notifyPredictedSurrounding();
+}
+
+// Applies an edit to the surrounding text as WebPage applies it, in UTF-16 code units. The surrounding text leaves the
+// composition out, with the cursor at its start. Returns false when the edit's effect can't be told here.
+bool InputMethodFilter::applyPendingEdit(Surrounding& surrounding, const PendingEdit& edit)
+{
+    auto& text = surrounding.text;
+    uint64_t length = text.length();
+    uint64_t selectionStart = std::min({ surrounding.cursorPosition, surrounding.selectionPosition, length });
+    uint64_t selectionEnd = std::min(std::max(surrounding.cursorPosition, surrounding.selectionPosition), length);
+    auto replace = [&](uint64_t start, uint64_t end, StringView replacement) {
+        text = makeString(StringView(text).left(start), replacement, StringView(text).substring(end));
+        surrounding.cursorPosition = start + replacement.length();
+        surrounding.selectionPosition = surrounding.cursorPosition;
+    };
+    auto splitsSurrogatePair = [&](uint64_t position) {
+        return position && position < length && U16_IS_LEAD(text[position - 1]) && U16_IS_TRAIL(text[position]);
+    };
+
+    switch (edit.type) {
+    case PendingEdit::Type::Commit:
+        replace(selectionStart, selectionEnd, edit.text);
+        return true;
+    case PendingEdit::Type::Composition:
+        // The composition replaces the selection and isn't part of the surrounding text.
+        if (!edit.text.isEmpty())
+            replace(selectionStart, selectionEnd, { });
+        return true;
+    case PendingEdit::Type::Delete: {
+        // Counted from the start of the selection; an offset before the start of the field deletes nothing. A
+        // boundary inside a surrogate pair is moved out of it.
+        if (edit.offset < -static_cast<int64_t>(selectionStart))
+            return true;
+        uint64_t start = std::min<uint64_t>(static_cast<int64_t>(selectionStart) + edit.offset, length);
+        uint64_t end = std::min<uint64_t>(start + edit.count, length);
+        if (start == end) {
+            if (splitsSurrogatePair(start))
+                end = ++start;
+        } else {
+            if (splitsSurrogatePair(start))
+                --start;
+            if (splitsSurrogatePair(end))
+                ++end;
+        }
+        replace(start, end, { });
+        return true;
+    }
+    case PendingEdit::Type::Key:
+        return false;
+    }
+
+    RELEASE_ASSERT_NOT_REACHED();
+}
+
+// Tells the input method what the field will contain once the page applies the edits handed to it: the last editor
+// state's surrounding text with the edits it doesn't include replayed on top, up to the first one whose effect can't
+// be told here. The next state that includes all of them replaces it.
+void InputMethodFilter::notifyPredictedSurrounding()
+{
+    if (!m_editorStateSurrounding)
+        return;
+
+    if (m_isNotifyingSurrounding) {
+        m_surroundingChangedWhileNotifying = true;
+        return;
+    }
+
+    auto surrounding = *m_editorStateSurrounding;
+    for (const auto& edit : m_pendingEdits) {
+        if (!applyPendingEdit(surrounding, edit))
+            break;
+    }
+    notifySurrounding(surrounding);
 }
 
 void InputMethodFilter::notifyCursorRect(const IntRect& cursorRect)
@@ -315,25 +469,30 @@ void InputMethodFilter::notifyCursorRect(const IntRect& cursorRect)
     webkit_input_method_context_notify_cursor_area(m_context.get(), translatedRect.x(), translatedRect.y(), translatedRect.width(), translatedRect.height());
 }
 
-void InputMethodFilter::notifySurrounding(const String& text, uint64_t cursorPosition, uint64_t selectionPosition)
+void InputMethodFilter::notifySurrounding(const Surrounding& surrounding)
 {
-    if (!isEnabled() || !m_context)
+    if (surrounding == m_surrounding)
         return;
 
-    if (m_surrounding.text == text && m_surrounding.cursorPosition == cursorPosition && m_surrounding.selectionPosition == selectionPosition)
-        return;
+    m_surrounding = surrounding;
 
-    m_surrounding.text = text;
-    m_surrounding.cursorPosition = cursorPosition;
-    m_surrounding.selectionPosition = selectionPosition;
-
-    auto textUTF8 = makeUTF8CString(m_surrounding.text);
+    const auto& text = m_surrounding.text;
+    auto cursorPosition = m_surrounding.cursorPosition;
+    auto selectionPosition = m_surrounding.selectionPosition;
+    auto textUTF8 = makeUTF8CString(text);
     auto cursorPositionUTF8 = cursorPosition != text.length() ? utf8Length(StringView(text).left(cursorPosition)) : textUTF8.length();
     auto selectionPositionUTF8 = cursorPositionUTF8;
     if (cursorPosition != selectionPosition)
         selectionPositionUTF8 = selectionPosition != text.length() ? utf8Length(StringView(text).left(selectionPosition)) : textUTF8.length();
     auto textCharacters = byteCast<char>(textUTF8.span());
-    webkit_input_method_context_notify_surrounding(m_context.get(), textCharacters.data(), textCharacters.size(), cursorPositionUTF8, selectionPositionUTF8);
+    {
+        SetForScope isNotifyingSurrounding(m_isNotifyingSurrounding, true);
+        webkit_input_method_context_notify_surrounding(m_context.get(), textCharacters.data(), textCharacters.size(), cursorPositionUTF8, selectionPositionUTF8);
+    }
+
+    // The input method can edit from inside the notification, for example to replace what was just typed.
+    if (std::exchange(m_surroundingChangedWhileNotifying, false))
+        notifyPredictedSurrounding();
 }
 
 void InputMethodFilter::preeditStarted()
@@ -383,7 +542,9 @@ void InputMethodFilter::preeditChanged()
 
     auto* webView = webkitInputMethodContextGetWebView(m_context.get());
     ASSERT(webView);
+    auto lastEditID = page().lastInputMethodEditID();
     webkitWebViewSetComposition(webView, m_preedit.text, m_preedit.underlines, EditingRange(m_preedit.cursorOffset, 0));
+    inputMethodEditWasMade(lastEditID, { PendingEdit::Type::Composition, m_preedit.text });
 }
 
 void InputMethodFilter::preeditFinished()
@@ -420,8 +581,9 @@ void InputMethodFilter::committed(const char* compositionString)
         if (!m_filteringContext.preeditChanged && preeditWasEmpty && m_compositionResult.length() == 1)
             return;
     }
+    auto lastEditID = page().lastInputMethodEditID();
     webkitWebViewConfirmComposition(webView, m_compositionResult);
-    m_compositionResult = { };
+    inputMethodEditWasMade(lastEditID, { PendingEdit::Type::Commit, std::exchange(m_compositionResult, { }) });
 }
 
 void InputMethodFilter::deleteSurrounding(int offset, unsigned characterCount)
@@ -434,7 +596,9 @@ void InputMethodFilter::deleteSurrounding(int offset, unsigned characterCount)
 
     auto* webView = webkitInputMethodContextGetWebView(m_context.get());
     ASSERT(webView);
+    auto lastEditID = page().lastInputMethodEditID();
     webkitWebViewDeleteSurrounding(webView, offset, characterCount);
+    inputMethodEditWasMade(lastEditID, { PendingEdit::Type::Delete, { }, offset, characterCount });
 }
 
 void InputMethodFilter::cancelComposition()
