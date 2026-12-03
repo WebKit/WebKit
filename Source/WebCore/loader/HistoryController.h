@@ -110,7 +110,8 @@ private:
     void goToItemForNavigationAPI(HistoryItem&, FrameLoadType, LocalFrame& triggeringFrame, NavigationAPIMethodTracker*);
     void goToItemShared(HistoryItem&, CompletionHandler<void(ShouldGoToHistoryItem)>&&, ShouldTreatAsContinuingLoad = ShouldTreatAsContinuingLoad::No);
 
-    void initializeItem(HistoryItem&, RefPtr<DocumentLoader>);
+    enum class DocumentStateHandling : bool { CreateNew, Keep };
+    void initializeItem(HistoryItem&, RefPtr<DocumentLoader>, DocumentStateHandling = DocumentStateHandling::CreateNew);
     Ref<HistoryItem> createItem(HistoryItemClient&, BackForwardItemIdentifier);
     Ref<HistoryItem> createItemTree(HistoryItemClient&, LocalFrame& targetFrame, bool clipAtTarget, BackForwardItemIdentifier);
 

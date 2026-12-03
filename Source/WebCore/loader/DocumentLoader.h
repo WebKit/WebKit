@@ -148,6 +148,13 @@ enum class ModalContainerObservationPolicy : bool { Disabled, Prompt };
 enum class ContentExtensionDefaultEnablement : bool { Disabled, Enabled };
 using ContentExtensionEnablement = std::pair<ContentExtensionDefaultEnablement, HashSet<String>>;
 
+// The parts of the document state of the session history entry a load populates that sticky
+// activation carry-over reads. https://html.spec.whatwg.org/multipage/browsing-the-web.html#document-state-2
+struct HistoryEntryDocumentState {
+    std::optional<SecurityOriginData> initiatorOrigin;
+    bool wasEverPopulatedViaCrossOriginRedirects { false };
+};
+
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(DocumentLoader);
 
 class DocumentLoader
@@ -521,6 +528,9 @@ public:
     NODELETE bool hasCrossOriginRedirect() const;
     void setHasCrossOriginRedirect(bool hasCrossOriginRedirect) { m_hasCrossOriginRedirect = hasCrossOriginRedirect; }
 
+    const HistoryEntryDocumentState* historyEntryDocumentState() const LIFETIME_BOUND { return m_historyEntryDocumentState ? &*m_historyEntryDocumentState : nullptr; }
+    void setHistoryEntryDocumentState(HistoryEntryDocumentState&& state) { m_historyEntryDocumentState = WTF::move(state); }
+
     bool loadStartedDuringSwipeAnimation() const { return m_loadStartedDuringSwipeAnimation; }
     void setLoadStartedDuringSwipeAnimation() { m_loadStartedDuringSwipeAnimation = true; }
 
@@ -809,6 +819,7 @@ private:
     bool m_isCacheOnlyLoadRetry { false };
     bool m_isRequestFromClientOrUserInput { false };
     bool m_hasCrossOriginRedirect { false };
+    std::optional<HistoryEntryDocumentState> m_historyEntryDocumentState;
     bool m_loadStartedDuringSwipeAnimation { false };
     bool m_lastNavigationWasAppInitiated { true };
     bool m_allowPrivacyProxy { true };

@@ -152,6 +152,39 @@ Ref<Document> DocumentWriter::createDocument(const URL& url, std::optional<Scrip
     return DOMImplementation::createDocument(m_mimeType, frame.ptr(), frame->settings(), url, documentIdentifier);
 }
 
+static void carryOverStickyActivation(FrameLoader& frameLoader, Document& newDocument, const LocalDOMWindow& previousWindow, const Document& previousDocument, bool isJavaScriptURLResult)
+{
+    RefPtr documentLoader = frameLoader.documentLoader();
+    Ref previousOrigin = previousDocument.securityOrigin();
+
+    if (isJavaScriptURLResult) {
+        // The result of a javascript: URL gets a new document state in the entry the frame already
+        // shows, with no load of its own, so record it on the document loader that entry belongs to.
+        if (documentLoader && documentLoader->historyEntryDocumentState()) {
+            auto initiatorOrigin = previousOrigin->data();
+            if (auto& requester = documentLoader->triggeringAction().requester())
+                initiatorOrigin = requester->securityOrigin->data();
+            if (RefPtr currentItem = frameLoader.history().currentItem()) {
+                currentItem->setInitiatorOrigin(initiatorOrigin);
+                currentItem->setWasEverPopulatedViaCrossOriginRedirects(false);
+            }
+            documentLoader->setHistoryEntryDocumentState({ WTF::move(initiatorOrigin), false });
+        }
+        if (RefPtr newWindow = newDocument.window())
+            newWindow->carryOverStickyActivationFromPreviousWindow(previousWindow, previousOrigin, { });
+        return;
+    }
+
+    RefPtr newWindow = newDocument.window();
+    if (!newWindow || !previousWindow.hasStickyActivation() || !documentLoader)
+        return;
+
+    newWindow->carryOverStickyActivationFromPreviousWindow(previousWindow, previousOrigin, {
+        .documentWasCreatedViaCrossOriginRedirects = documentLoader->hasCrossOriginRedirect(),
+        .isReload = isReloadNavigation(frameLoader.loadType(), *documentLoader),
+    });
+}
+
 bool DocumentWriter::begin(const URL& urlReference, bool dispatch, Document* ownerDocument, std::optional<ScriptExecutionContextIdentifier> documentIdentifier, const NavigationAction* triggeringAction)
 {
     // We grab a local copy of the URL because it's easy for callers to supply
@@ -325,6 +358,9 @@ bool DocumentWriter::begin(const URL& urlReference, bool dispatch, Document* own
     }
 
     frame->setDocument(document.copyRef());
+
+    if (previousWindow && existingDocument)
+        carryOverStickyActivation(frameLoader, document, *previousWindow, *existingDocument, !!ownerDocument);
 
     frameLoader->didBeginDocument(dispatch, previousWindow);
 
