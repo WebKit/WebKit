@@ -37,6 +37,7 @@ struct WebPushDaemonConnectionConfiguration {
     String pushPartitionString;
     std::optional<WTF::UUID> dataStoreIdentifier;
     bool declarativeWebPushEnabled { false };
+    bool builtInNotificationsEnabled { false };
 };
 
 } // namespace WebKit::WebPushD

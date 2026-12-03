@@ -26,6 +26,7 @@
 #import "config.h"
 #import "_WKMockUserNotificationCenter.h"
 
+#import <WebCore/NotificationData.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/darwin/DispatchExtras.h>
@@ -157,5 +158,69 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 }
 
 @end
+
+#if PLATFORM(MAC)
+
+static RetainPtr<NSMutableDictionary<NSString *, _WKMockWebNotificationCenter *>> webNotificationCenters()
+{
+    static NeverDestroyed<RetainPtr<NSMutableDictionary<NSString *, _WKMockWebNotificationCenter *>>> centers = adoptNS([NSMutableDictionary new]);
+    return centers.get();
+}
+
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+static RetainPtr<NSString> descriptionForTesting(NSString *centerIdentifier, NSUserNotification *notification)
+{
+    RetainPtr<NSDictionary> userInfo = notification.userInfo;
+    bool headTruncatesSubtitle = [retainPtr([userInfo objectForKey:@"headTruncateSubtitle"]) isEqual:@YES];
+    bool hasNotificationData = !!WebCore::NotificationData::fromDictionary(userInfo.get());
+    return adoptNS([[NSString alloc] initWithFormat:@"%@|%@|%@|%@|%s|%s", centerIdentifier, retainPtr(notification.title).get(), retainPtr(notification.subtitle).get(), retainPtr(notification.informativeText).get(), headTruncatesSubtitle ? "headTruncateSubtitle" : "", hasNotificationData ? "notificationData" : ""]);
+}
+ALLOW_DEPRECATED_DECLARATIONS_END
+
+@implementation _WKMockWebNotificationCenter {
+    RetainPtr<NSMutableArray> m_notifications;
+}
+
++ (instancetype)_centerForIdentifier:(NSString *)identifier type:(_NSUserNotificationCenterType)centerType
+{
+    ASSERT_UNUSED(centerType, centerType == _NSUserNotificationCenterTypeWeb);
+
+    RetainPtr centers = webNotificationCenters();
+    RetainPtr<_WKMockWebNotificationCenter> center = [centers objectForKey:identifier];
+    if (!center) {
+        center = adoptNS([[_WKMockWebNotificationCenter alloc] init]);
+        center->m_notifications = adoptNS([NSMutableArray new]);
+        [centers setObject:center.get() forKey:identifier];
+    }
+    return center.autorelease();
+}
+
++ (NSArray<NSString *> *)deliveredNotificationDescriptionsForTesting
+{
+    RetainPtr centers = webNotificationCenters();
+    RetainPtr<NSArray<NSString *>> identifiers = [centers allKeys];
+    RetainPtr<NSArray<NSString *>> sortedIdentifiers = [identifiers sortedArrayUsingSelector:@selector(compare:)];
+    RetainPtr descriptions = adoptNS([NSMutableArray new]);
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    // FIXME: Remove the suppressions once https://github.com/llvm/llvm-project/pull/230818 is deployed (rdar://189710680).
+    for (SUPPRESS_UNRETAINED_LOCAL NSString *identifier in sortedIdentifiers.get()) {
+        RetainPtr<_WKMockWebNotificationCenter> center = [centers objectForKey:identifier];
+        for (SUPPRESS_UNRETAINED_LOCAL NSUserNotification *notification in center->m_notifications.get())
+            [descriptions addObject:descriptionForTesting(identifier, notification).get()];
+    }
+ALLOW_DEPRECATED_DECLARATIONS_END
+    return descriptions.autorelease();
+}
+
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+- (void)deliverNotification:(NSUserNotification *)notification
+{
+    [m_notifications addObject:notification];
+}
+ALLOW_DEPRECATED_DECLARATIONS_END
+
+@end
+
+#endif // PLATFORM(MAC)
 
 #endif // HAVE(FULL_FEATURED_USER_NOTIFICATIONS)

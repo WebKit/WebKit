@@ -97,6 +97,11 @@ public:
     bool isDeclarativeWebPushEnabled() const { return m_isDeclarativeWebPushEnabled; }
     void setIsDeclarativeWebPushEnabled(bool enabled) { m_isDeclarativeWebPushEnabled = enabled; }
 #endif
+
+#if ENABLE(WEB_PUSH_NOTIFICATIONS)
+    bool isBuiltInNotificationsEnabled() const { return m_isBuiltInNotificationsEnabled; }
+    void setIsBuiltInNotificationsEnabled(bool enabled) { m_isBuiltInNotificationsEnabled = enabled; }
+#endif
     
     const String& mediaCacheDirectory() const LIFETIME_BOUND { return m_directories.mediaCacheDirectory; }
     void setMediaCacheDirectory(String&& directory) { m_directories.mediaCacheDirectory = WTF::move(directory); }
@@ -376,6 +381,9 @@ private:
     bool m_trackingPreventionDebugModeEnabled { false };
 #if ENABLE(DECLARATIVE_WEB_PUSH)
     bool m_isDeclarativeWebPushEnabled { false };
+#endif
+#if ENABLE(WEB_PUSH_NOTIFICATIONS)
+    bool m_isBuiltInNotificationsEnabled { false };
 #endif
     String m_pcmMachServiceName;
     String m_webPushMachServiceName;

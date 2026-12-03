@@ -2480,6 +2480,9 @@ WebsiteDataStoreParameters WebsiteDataStore::parameters()
 #if ENABLE(DECLARATIVE_WEB_PUSH)
     networkSessionParameters.isDeclarativeWebPushEnabled = m_configuration->isDeclarativeWebPushEnabled();
 #endif
+#if ENABLE(WEB_PUSH_NOTIFICATIONS)
+    networkSessionParameters.isBuiltInNotificationsEnabled = m_configuration->isBuiltInNotificationsEnabled();
+#endif
 #if PLATFORM(COCOA)
     networkSessionParameters.proxyConfigData = m_proxyConfigData;
 #endif

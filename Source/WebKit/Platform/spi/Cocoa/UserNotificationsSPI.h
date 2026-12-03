@@ -75,3 +75,27 @@ DECLARE_SYSTEM_HEADER
 
 #endif // USE(APPLE_INTERNAL_SDK)
 
+#if PLATFORM(MAC)
+
+#if USE(APPLE_INTERNAL_SDK)
+
+#import <Foundation/NSUserNotification_Private.h>
+
+#else
+
+typedef NS_ENUM(NSUInteger, _NSUserNotificationCenterType) {
+    _NSUserNotificationCenterTypeApp = 0,
+    _NSUserNotificationCenterTypeAppDaemon = 1,
+    _NSUserNotificationCenterTypeSystem = 2,
+    _NSUserNotificationCenterTypeWeb = 3,
+};
+
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+@interface NSUserNotificationCenter ()
++ (NSUserNotificationCenter *)_centerForIdentifier:(NSString *)identifier type:(_NSUserNotificationCenterType)centerType;
+@end
+ALLOW_DEPRECATED_DECLARATIONS_END
+
+#endif // USE(APPLE_INTERNAL_SDK)
+
+#endif // PLATFORM(MAC)

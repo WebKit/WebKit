@@ -137,6 +137,9 @@ struct NetworkSessionCreationParameters {
 #if ENABLE(DECLARATIVE_WEB_PUSH)
     bool isDeclarativeWebPushEnabled { false };
 #endif
+#if ENABLE(WEB_PUSH_NOTIFICATIONS)
+    bool isBuiltInNotificationsEnabled { false };
+#endif
 #if PLATFORM(COCOA)
     std::optional<Vector<std::pair<Vector<uint8_t>, std::optional<WTF::UUID>>>> proxyConfigData;
 #endif

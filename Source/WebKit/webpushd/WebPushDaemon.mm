@@ -57,8 +57,10 @@
 #import <wtf/RunLoop.h>
 #import <wtf/URL.h>
 #import <wtf/WorkQueue.h>
+#import <wtf/cocoa/NSURLExtras.h>
 #import <wtf/cocoa/SpanCocoa.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
+#import <wtf/cocoa/VectorCocoa.h>
 #import <wtf/darwin/DispatchExtras.h>
 #import <wtf/darwin/XPCExtras.h>
 #import <wtf/text/MakeString.h>
@@ -147,6 +149,47 @@ static RetainPtr<NSString> platformNotificationCenterBundleIdentifier(const Stri
 {
     return adoptNS([[NSString alloc] initWithFormat:@"com.apple.WebKit.PushBundle.%@", pushPartition.createNSString().get()]);
 }
+
+#if PLATFORM(MAC)
+
+static String webCenterDisplayHost(const SecurityOriginData& origin)
+{
+    if (origin.protocol() != "https"_s && origin.protocol() != "http"_s)
+        return { };
+
+    return WTF::decodeHostName(origin.host().createNSString().get());
+}
+
+// Most clients have their app bundle identifier included in their web center identifier to prevent collisions.
+// Safari never did that, so it is special cased for backwards compatibility.
+static String webCenterIdentifier(const String& hostAppBundleIdentifier, const SecurityOriginData& origin)
+{
+    auto host = webCenterDisplayHost(origin);
+    if (host.isEmpty())
+        return { };
+
+    if (hostAppBundleIdentifier == "com.apple.Safari"_s)
+        return makeString("web."_s, host);
+    return makeString("web."_s, hostAppBundleIdentifier, '.', host);
+}
+
+static RetainPtr<NSDictionary> webCenterNotificationUserInfo(const WebCore::NotificationData& notificationData)
+{
+    // All browsers cap web provided notification data at 1MB
+    static constexpr NSUInteger maximumSerializedSize = 1024 * 1024;
+
+    RetainPtr<NSMutableDictionary> userInfo = adoptNS([retainPtr(notificationData.dictionaryRepresentation()) mutableCopy]);
+    RetainPtr serializedUserInfo = [NSPropertyListSerialization dataWithPropertyList:userInfo.get() format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
+    if (!serializedUserInfo || serializedUserInfo.get().length >= maximumSerializedSize) {
+        RELEASE_LOG_ERROR(Push, "Not attaching notification data to web center notification because it is too large to serialize");
+        userInfo = adoptNS([[NSMutableDictionary alloc] init]);
+    }
+
+    userInfo.get()[@"headTruncateSubtitle"] = @YES;
+    return userInfo;
+}
+
+#endif // PLATFORM(MAC)
 
 #endif // HAVE(FULL_FEATURED_USER_NOTIFICATIONS)
 
@@ -1012,8 +1055,59 @@ void WebPushDaemon::showNotification(PushClientConnection& connection, const Web
         return completionHandler();
     }
 
+#if PLATFORM(MAC)
+    if (connection.usesBuiltInWebCenters())
+        return showNotificationOnWebCenter(connection, *maybeIdentifier, notificationData, WTF::move(completionHandler));
+#endif
+
     showNotification(*maybeIdentifier, notificationData, resources, std::nullopt, WTF::move(completionHandler));
 }
+
+#if PLATFORM(MAC)
+
+void WebPushDaemon::showNotificationOnWebCenter(PushClientConnection& connection, const PushSubscriptionSetIdentifier& identifier, const WebCore::NotificationData& notificationData, CompletionHandler<void()>&& completionHandler)
+{
+    auto origin = SecurityOriginData::fromURL(URL { notificationData.originString });
+    auto host = webCenterDisplayHost(origin);
+    auto centerIdentifier = webCenterIdentifier(connection.hostAppCodeSigningIdentifier(), origin);
+    if (centerIdentifier.isEmpty()) {
+        WEBPUSHDAEMON_RELEASE_LOG_ERROR(Push, "No web center for origin %{sensitive}s", makeUTF8CString(origin.toString()));
+        return completionHandler();
+    }
+
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    RetainPtr<id> center;
+    if (m_usingMockPushService)
+        center = [_WKMockWebNotificationCenter _centerForIdentifier:centerIdentifier.createNSString().get() type:_NSUserNotificationCenterTypeWeb];
+    else
+        center = [NSUserNotificationCenter _centerForIdentifier:centerIdentifier.createNSString().get() type:_NSUserNotificationCenterTypeWeb];
+
+    RetainPtr notification = adoptNS([[NSUserNotification alloc] init]);
+    notification.get().identifier = notificationData.notificationID.toString().createNSString().get();
+    notification.get().title = notificationData.title.createNSString().get();
+    notification.get().subtitle = host.createNSString().get();
+    notification.get().informativeText = notificationData.body.createNSString().get();
+    notification.get().hasActionButton = NO;
+    if (platformShouldPlaySound(notificationData))
+        notification.get().soundName = NSUserNotificationDefaultSoundName;
+    notification.get().userInfo = webCenterNotificationUserInfo(notificationData).get();
+
+    [center deliverNotification:notification.get()];
+ALLOW_DEPRECATED_DECLARATIONS_END
+
+    didShowNotification(identifier, notificationData.serviceWorkerRegistrationURL.string());
+    completionHandler();
+}
+
+void WebPushDaemon::getWebCenterNotificationsForTesting(PushClientConnection&, CompletionHandler<void(Vector<String>&&)>&& completionHandler)
+{
+    if (!m_usingMockPushService)
+        return completionHandler({ });
+
+    completionHandler(makeVector<String>(retainPtr([_WKMockWebNotificationCenter deliveredNotificationDescriptionsForTesting]).get()));
+}
+
+#endif // PLATFORM(MAC)
 
 void WebPushDaemon::showNotification(const WebCore::PushSubscriptionSetIdentifier& identifier, const WebCore::NotificationData& notificationData, RefPtr<WebCore::NotificationResources> resources, std::optional<unsigned long long> appBadge, CompletionHandler<void()>&& completionHandler)
 {
