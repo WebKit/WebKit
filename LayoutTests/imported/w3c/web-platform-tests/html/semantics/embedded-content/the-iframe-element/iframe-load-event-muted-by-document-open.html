@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>document.open() during an iframe's load event mutes the iframe load event for the written document</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/iframe-embed-object.html#iframe-load-event-steps">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#document-open-steps">
+<link rel="help" href="https://github.com/whatwg/html/issues/4292">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+// The written document contains a slow parser-blocking script, so the document completes loading
+// after document.close() returns. It notifies us once its readyState becomes "complete"; the
+// iframe load event, if any, fires in the same task, before the message is delivered.
+function writtenMarkup(id) {
+  return `<!DOCTYPE html><body><script src="/common/utils.js?pipe=trickle(d0.2)&id=${id}"><\/script>`
+    + `<script>document.addEventListener("readystatechange", () => {`
+    + `  if (document.readyState === "complete") parent.postMessage("${id}", "*");`
+    + `});<\/script>`;
+}
+
+function messageReceived(id) {
+  return new Promise(resolve => {
+    addEventListener("message", function listener(event) {
+      if (event.data !== id)
+        return;
+      removeEventListener("message", listener);
+      resolve();
+    });
+  });
+}
+
+function iframeLoaded(t, iframe) {
+  return new Promise((resolve, reject) => {
+    iframe.addEventListener("load", resolve, { once: true });
+    t.step_timeout(() => reject(new Error("The iframe load event did not fire.")), 3000);
+  });
+}
+
+async function appendIframeThatOpensItsDocumentFromLoadHandler(t, id) {
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+  const state = { iframe, loadCount: 0, shouldReopen: true };
+  iframe.addEventListener("load", () => {
+    // Bound the number of re-opens so that a failing implementation does not loop forever.
+    if (++state.loadCount > 5 || !state.shouldReopen)
+      return;
+    const doc = iframe.contentDocument;
+    doc.open();
+    doc.write(writtenMarkup(id));
+    doc.close();
+  });
+  const writtenDocumentLoaded = messageReceived(id);
+  document.body.append(iframe);
+  await writtenDocumentLoaded;
+  await new Promise(resolve => t.step_timeout(resolve, 0));
+  return state;
+}
+
+promise_test(async t => {
+  const state = await appendIframeThatOpensItsDocumentFromLoadHandler(t, "muted");
+  assert_equals(state.loadCount, 1, "the iframe load event should not fire again for the re-opened document");
+}, "document.open() from the iframe's load event handler mutes the load event when the written document finishes loading");
+
+promise_test(async t => {
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+  await new Promise(resolve => {
+    iframe.addEventListener("load", resolve, { once: true });
+    document.body.append(iframe);
+  });
+  const loaded = iframeLoaded(t, iframe);
+  const doc = iframe.contentDocument;
+  doc.open();
+  doc.write(writtenMarkup("not-muted"));
+  doc.close();
+  await loaded;
+}, "document.open() outside of the iframe's load event does not mute the load event");
+
+// The spec never unsets the "mute iframe load" flag, but browsers only mute the load event of the
+// document written during the load event: https://github.com/whatwg/html/issues/4292
+promise_test(async t => {
+  const state = await appendIframeThatOpensItsDocumentFromLoadHandler(t, "muted-then-reopened");
+  assert_equals(state.loadCount, 1);
+  state.shouldReopen = false;
+  const loaded = iframeLoaded(t, state.iframe);
+  const doc = state.iframe.contentDocument;
+  doc.open();
+  doc.write(writtenMarkup("reopened"));
+  doc.close();
+  await loaded;
+  assert_equals(state.loadCount, 2);
+}, "document.open() outside of the iframe's load event, after a muted one, does not mute the load event");
+
+promise_test(async t => {
+  const state = await appendIframeThatOpensItsDocumentFromLoadHandler(t, "muted-then-navigated");
+  assert_equals(state.loadCount, 1);
+  state.shouldReopen = false;
+  const loaded = iframeLoaded(t, state.iframe);
+  state.iframe.src = "/common/blank.html";
+  await loaded;
+  assert_equals(state.loadCount, 2);
+  assert_equals(state.iframe.contentDocument.URL, new URL("/common/blank.html", location.href).href);
+}, "A navigation after the load event was muted creates a new document whose load event is not muted");
+</script>
+</body>
+</html>

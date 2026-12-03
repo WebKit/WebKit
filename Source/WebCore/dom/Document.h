@@ -2934,6 +2934,7 @@ private:
     // and should be merged.
     bool m_processingLoadEvent : 1 { false };
     bool m_loadEventFinished : 1 { false };
+    bool m_skipLoadEventAfterClose : 1 { false };
     bool m_visuallyOrdered : 1 { false };
     bool m_bParsing : 1 { false }; // FIXME: rename
     bool m_needsFullStyleRebuild : 1 { false };

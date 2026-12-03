@@ -1,0 +1,6 @@
+
+PASS document.open() from the iframe's load event handler mutes the load event when the written document finishes loading
+PASS document.open() outside of the iframe's load event does not mute the load event
+PASS document.open() outside of the iframe's load event, after a muted one, does not mute the load event
+PASS A navigation after the load event was muted creates a new document whose load event is not muted
+
