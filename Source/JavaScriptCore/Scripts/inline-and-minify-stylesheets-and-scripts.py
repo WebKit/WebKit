@@ -27,11 +27,13 @@
 #  - <link href="..." rel="stylesheet"> => <style>...</style>
 #  - <script src="...">                 => <script>...</script>
 
-import cssmin
-import jsmin
 import os.path
 import re
 import sys
+
+sys.dont_write_bytecode = True
+import cssmin  # noqa: E402
+import jsmin  # noqa: E402
 
 
 def main(argv):

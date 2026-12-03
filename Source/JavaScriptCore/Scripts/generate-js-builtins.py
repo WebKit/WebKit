@@ -33,6 +33,7 @@ import optparse
 import os
 import sys
 
+sys.dont_write_bytecode = True
 sys.path.append(os.path.join(os.path.dirname(__file__), 'wkbuiltins'))
 
 logging.basicConfig(format='%(levelname)s: %(message)s', level=logging.ERROR)

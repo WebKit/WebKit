@@ -24,7 +24,10 @@
 from __future__ import print_function
 import io
 import os
+import sys
 from optparse import OptionParser
+
+sys.dont_write_bytecode = True
 from jsmin import jsmin
 
 
