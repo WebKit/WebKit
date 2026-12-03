@@ -491,6 +491,7 @@ TestWebKitAPI._WKDownload.DownloadMonitorReturnToForeground
 [ ios ] TestWebKitAPI.PasteHTML.TransformColorsDependsOnUsedInlineStyle
 [ ios ] TestWebKitAPI.SampledPageTopColor.RefreshControlAppearanceWithInsetsDarkHeader
 [ ios ] TestWebKitAPI.SampledPageTopColor.RefreshControlAppearanceWithInsetsLightHeader
+[ ios ] TestWebKitAPI.SiteIsolation.BackForwardRestoreAfterCrossSiteNavigationHasNoFindHighlights
 [ ios ] TestWebKitAPI.SiteIsolation.CrossSiteIframeReplaceKeepsItemURLBeforeCommit
 [ ios ] TestWebKitAPI.WebViewTests/overrideViewportArgumentsAffectsPageViewport()
 

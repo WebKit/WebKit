@@ -27,11 +27,14 @@
 
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
+#import "Helpers/Utilities.h"
 #import "Helpers/cocoa/FindStateSnapshot.h"
 #import "Helpers/cocoa/FindTestFixtures.h"
 #import "Helpers/cocoa/PDFTestHelpers.h"
 #import "Helpers/cocoa/PrivateFindSPITester.h"
+#import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
+#import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
 #import <CoreGraphics/CGGeometry.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/_WKFrameTreeNode.h>
@@ -268,6 +271,56 @@ TEST_P(FindPrivateSPI, MatchAddedBetweenSteps)
     auto result = find.findString(@"hello", stepOptions);
     EXPECT_EQ(result.matchCount, 3u);
     EXPECT_EQ(result.matchIndex, 1);
+}
+
+static unsigned textMatchMarkerCount(TestWKWebView *webView, WKFrameInfo *frame)
+{
+    return [[webView objectByEvaluatingJavaScript:@"(() => {"
+        "    let count = 0;"
+        "    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);"
+        "    while (walker.nextNode())"
+        "        count += internals.markerCountForNode(walker.currentNode, 'textmatch');"
+        "    return count;"
+        "})()" inFrame:frame] unsignedIntValue];
+}
+
+static void expectNoFindHighlightsAfterBackForwardRestore(SiteIsolation siteIsolation, NSString *navigationURL)
+{
+    HTTPServer::ResponseMap resources;
+    resources.add("/next"_s, HTTPResponse { "<p>next</p>"_s });
+    FindTestPage page { FindTestFixtures::crossOriginChild(), siteIsolation, [WKWebViewConfiguration _test_configurationWithTestPlugInClassName:@"WebProcessPlugInWithInternals" configureJSCForTesting:YES], WTF::move(resources) };
+    TestWKWebView *webView { page.webView() };
+    ASSERT_TRUE([webView _isUsingBackForwardCache]);
+    PrivateFindSPITester find { webView };
+    [webView objectByEvaluatingJavaScript:@"window.loadedBeforeNavigation = true"];
+    [webView objectByEvaluatingJavaScript:@"window.loadedBeforeNavigation = true" inFrame:[webView firstChildFrame]];
+
+    find.findString(@"hello", static_cast<_WKFindOptions>(_WKFindOptionsCaseInsensitive | _WKFindOptionsWrapAround | _WKFindOptionsShowHighlight));
+    EXPECT_EQ(textMatchMarkerCount(webView, [webView mainFrame].info), 1u);
+    EXPECT_EQ(textMatchMarkerCount(webView, [webView firstChildFrame]), 1u);
+
+    [webView evaluateJavaScript:[NSString stringWithFormat:@"location.href = '%@'", navigationURL] completionHandler:nil];
+    [webView _test_waitForDidFinishNavigationWhileIgnoringSSLErrors];
+    [webView goBack];
+    [webView _test_waitForDidFinishNavigationWhileIgnoringSSLErrors];
+    ASSERT_TRUE(Util::waitFor([&] {
+        return [webView mainFrame].childFrames.count == 1;
+    }));
+    EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"window.loadedBeforeNavigation === true"] boolValue]);
+    EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"window.loadedBeforeNavigation === true" inFrame:[webView firstChildFrame]] boolValue]);
+
+    EXPECT_EQ(textMatchMarkerCount(webView, [webView mainFrame].info), 0u);
+    EXPECT_EQ(textMatchMarkerCount(webView, [webView firstChildFrame]), 0u);
+}
+
+TEST_P(FindPrivateSPI, BackForwardRestoreAfterSameSiteNavigationHasNoFindHighlights)
+{
+    expectNoFindHighlightsAfterBackForwardRestore(GetParam(), @"/next");
+}
+
+TEST(SiteIsolation, BackForwardRestoreAfterCrossSiteNavigationHasNoFindHighlights)
+{
+    expectNoFindHighlightsAfterBackForwardRestore(SiteIsolation::On, @"https://c.com/next");
 }
 
 #if ENABLE(UNIFIED_PDF)
