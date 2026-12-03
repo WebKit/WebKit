@@ -66,6 +66,10 @@ public:
     void setSystemCanPromptForTesting(bool canPrompt) { m_systemCanPromptForTesting = canPrompt ? PromptOverride::CanPrompt : PromptOverride::CanNotPrompt; }
     bool overrideCanRequestDisplayCapturePermissionForTesting() const { return useMockCaptureDevices() && m_systemCanPromptForTesting != PromptOverride::Default; }
 
+#if HAVE(SCREEN_CAPTURE_KIT)
+    Ref<TabCapturePicker> showTabPickerForTesting(WebPageProxy&, CompletionHandler<void(RefPtr<WebPageProxy>&&)>&&);
+#endif
+
 private:
 
 #if HAVE(SCREEN_CAPTURE_KIT)
@@ -73,6 +77,7 @@ private:
     void alertForGetDisplayMedia(WebPageProxy&, const WebCore::SecurityOriginData&, CompletionHandler<void(DisplayCaptureSessionManager::CaptureSessionType)>&&);
 #if HAVE(WINDOW_CAPTURE)
     void showTabPicker(WebPageProxy&, UserMediaPermissionRequestProxy&, const WebCore::SecurityOriginData&, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&&);
+    Ref<TabCapturePicker> startTabPicker(WebPageProxy&, const WebCore::SecurityOriginData&, CompletionHandler<void(RefPtr<WebPageProxy>&&)>&&);
     void startTabCapture(UserMediaPermissionRequestProxy&, WebPageProxy& capturedPage, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&&);
 #endif
     void showWindowOrScreenPicker(WebPageProxy&, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&&);

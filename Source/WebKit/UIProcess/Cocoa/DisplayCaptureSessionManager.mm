@@ -120,20 +120,33 @@ void DisplayCaptureSessionManager::alertForGetDisplayMedia(WebPageProxy& page, c
 #if HAVE(WINDOW_CAPTURE)
 void DisplayCaptureSessionManager::showTabPicker(WebPageProxy& requestingPage, UserMediaPermissionRequestProxy& request, const WebCore::SecurityOriginData& origin, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&& completionHandler)
 {
-    if (RefPtr previousPicker = m_tabCapturePicker)
-        previousPicker->cancel();
-    ASSERT(!m_tabCapturePicker);
-
-    m_tabCapturePicker = TabCapturePicker::create(requestingPage, origin, [request = Ref { request }, completionHandler = WTF::move(completionHandler)](auto&& pickedPage) mutable {
-        DisplayCaptureSessionManager::singleton().m_tabCapturePicker = nullptr;
+    startTabPicker(requestingPage, origin, [request = Ref { request }, completionHandler = WTF::move(completionHandler)](auto&& pickedPage) mutable {
         if (!pickedPage) {
             completionHandler(std::nullopt);
             return;
         }
         DisplayCaptureSessionManager::singleton().startTabCapture(request, *pickedPage, WTF::move(completionHandler));
     });
-    if (RefPtr picker = m_tabCapturePicker)
-        picker->start();
+}
+
+Ref<TabCapturePicker> DisplayCaptureSessionManager::startTabPicker(WebPageProxy& requestingPage, const WebCore::SecurityOriginData& origin, CompletionHandler<void(RefPtr<WebPageProxy>&&)>&& completionHandler)
+{
+    if (RefPtr previousPicker = m_tabCapturePicker)
+        previousPicker->cancel();
+    ASSERT(!m_tabCapturePicker);
+
+    Ref picker = TabCapturePicker::create(requestingPage, origin, [completionHandler = WTF::move(completionHandler)](auto&& pickedPage) mutable {
+        DisplayCaptureSessionManager::singleton().m_tabCapturePicker = nullptr;
+        completionHandler(WTF::move(pickedPage));
+    });
+    m_tabCapturePicker = picker.copyRef();
+    picker->start();
+    return picker;
+}
+
+Ref<TabCapturePicker> DisplayCaptureSessionManager::showTabPickerForTesting(WebPageProxy& requestingPage, CompletionHandler<void(RefPtr<WebPageProxy>&&)>&& callback)
+{
+    return startTabPicker(requestingPage, WebCore::SecurityOriginData::fromURL(URL { requestingPage.currentURL() }), WTF::move(callback));
 }
 
 void DisplayCaptureSessionManager::startTabCapture(UserMediaPermissionRequestProxy& request, WebPageProxy& capturedPage, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&& completionHandler)
