@@ -439,7 +439,7 @@ void AccessibilityAtspi::parentChanged(AccessibilityObjectAtspi& atspiObject)
         return;
 
     // Always emit parentChanged when there are clients because the atspi cache always consumes it.
-    if (!m_clients.isEmpty())
+    if (m_clients.isEmpty())
         return;
 
     // Do not emit parent-changed for pending objects, since AddAccessible will update the cache.
