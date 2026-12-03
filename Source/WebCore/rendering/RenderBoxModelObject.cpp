@@ -154,15 +154,15 @@ RenderObject* firstContentfulChild(RenderBoxModelObject& renderer)
 
 void RenderBoxModelObject::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
 {
-    const Style::ComputedStyle* oldStyle = hasInitializedStyle() ? &style() : nullptr;
+    CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
 
     if (oldStyle)
         removeOutOfFlowBoxesIfNeededOnStyleChange(*oldStyle, newStyle);
 
     if (Style::AnchorPositionEvaluator::isAnchor(newStyle))
-        view().registerAnchor(*this);
+        protect(view())->registerAnchor(*this);
     else if (oldStyle && Style::AnchorPositionEvaluator::isAnchor(*oldStyle))
-        view().unregisterAnchor(*this);
+        protect(view())->unregisterAnchor(*this);
 
     RenderLayerModelObject::styleWillChange(diff, newStyle);
 }
@@ -283,11 +283,11 @@ void RenderBoxModelObject::updateFromStyle()
 
     // Set the appropriate bits for a box model object.  Since all bits are cleared in styleWillChange,
     // we only check for bits that could possibly be set to true.
-    const auto& styleToUse = style();
+    CheckedRef styleToUse = style();
     setHasVisibleBoxDecorations(hasVisibleBoxDecorationStyle());
-    setInline(styleToUse.display().isInlineType());
-    setPositionState(styleToUse.position());
-    setHorizontalWritingMode(styleToUse.writingMode().isHorizontal());
+    setInline(styleToUse->display().isInlineType());
+    setPositionState(styleToUse->position());
+    setHorizontalWritingMode(styleToUse->writingMode().isHorizontal());
     setPaintContainmentApplies(shouldApplyPaintContainment());
     if (writingMode().isBlockFlipped())
         view().frameView().setHasFlippedBlockRenderers(true);
@@ -949,7 +949,7 @@ public:
     void addDescendant(const RenderBoxModelObject& containingBlock, RenderBox& outOfFlowDescendant)
     {
         // Protect against double insert where a descendant would end up with multiple containing blocks.
-        auto previousContainingBlock = m_containerMap.get(outOfFlowDescendant);
+        CheckedPtr previousContainingBlock = m_containerMap.get(outOfFlowDescendant);
         if (previousContainingBlock && previousContainingBlock != &containingBlock) {
             if (auto* descendants = m_descendantsMap.get(*previousContainingBlock))
                 descendants->remove(outOfFlowDescendant);
@@ -1013,7 +1013,7 @@ public:
         if (!descendants)
             return;
 
-        for (auto& renderer : *descendants)
+        for (CheckedRef renderer : *descendants)
             m_containerMap.remove(renderer);
     }
 
@@ -1069,7 +1069,7 @@ static inline void markRendererAndParentForLayout(RenderBox& renderer)
     renderer.setChildNeedsLayout(MarkingBehavior::OnlyThis);
     if (renderer.shouldInvalidateContentWidths())
         renderer.invalidateContentLogicalWidths(MarkingBehavior::OnlyThis);
-    auto* parentBlock = RenderObject::containingBlockForPositionType(PositionType::Static, renderer);
+    CheckedPtr parentBlock = RenderObject::containingBlockForPositionType(PositionType::Static, renderer);
     if (!parentBlock) {
         ASSERT_NOT_REACHED();
         return;

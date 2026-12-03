@@ -216,7 +216,7 @@ RenderBlock::~RenderBlock()
 
 void RenderBlock::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
 {
-    const Style::ComputedStyle* oldStyle = hasInitializedStyle() ? &style() : nullptr;
+    CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
     setBlockLevelReplacedOrAtomicInline(newStyle.display().isInlineType());
     if (oldStyle) {
         if (isLegend() && oldStyle->floating() == Float::None && newStyle.floating() != Float::None)
@@ -262,7 +262,7 @@ void RenderBlock::styleDidChange(Style::Difference diff, const Style::ComputedSt
     RenderBox::styleDidChange(diff, oldStyle);
 
     if (oldStyle)
-        adjustFragmentedFlowStateOnContainingBlockChangeIfNeeded(*oldStyle, style());
+        adjustFragmentedFlowStateOnContainingBlockChangeIfNeeded(*oldStyle, protect(style()));
 
     propagateStyleToAnonymousChildren(StylePropagationType::BlockAndRubyChildren);
 
@@ -270,7 +270,8 @@ void RenderBlock::styleDidChange(Style::Difference diff, const Style::ComputedSt
     // end up being the same. We keep track of this change so in layoutBlock, we can know to set relayoutChildren=true.
     if (oldStyle && diff == Style::DifferenceResult::Layout && needsLayout()) {
         // Out-of-flow boxes anchored to the padding box.
-        if (contentBoxLogicalWidthChanged(*oldStyle, style()) || (outOfFlowBoxes() && paddingBoxLogicalHeightChanged(*oldStyle, style())))
+        CheckedRef newStyle = style();
+        if (contentBoxLogicalWidthChanged(*oldStyle, newStyle) || (outOfFlowBoxes() && paddingBoxLogicalHeightChanged(*oldStyle, newStyle)))
             setShouldForceRelayoutChildren(true);
     }
 }
@@ -385,7 +386,7 @@ bool RenderBlock::isSelfCollapsingBlock() const
 
 void RenderBlock::beginUpdateScrollInfoAfterLayoutTransaction()
 {
-    ++view().frameView().layoutContext().updateScrollInfoAfterLayoutTransaction().nestedCount;
+    ++protect(view().frameView().layoutContext())->updateScrollInfoAfterLayoutTransaction().nestedCount;
 }
 
 void RenderBlock::endAndCommitUpdateScrollInfoAfterLayoutTransaction()
@@ -402,7 +403,7 @@ void RenderBlock::endAndCommitUpdateScrollInfoAfterLayoutTransaction()
     auto blocksToUpdate = copyToVector(transaction->blocks);
     transaction->blocks.clear();
 
-    for (auto block : blocksToUpdate) {
+    for (CheckedPtr block : blocksToUpdate) {
         if (block->hasControlClip() && block->hasRenderOverflow())
             block->clearLayoutOverflow();
         if (block->hasNonVisibleOverflow())
@@ -442,8 +443,10 @@ std::optional<ScrollbarUpdateScope> RenderBlock::updateScrollInfoAfterLayout()
         }
     }
 
-    if (hasNonVisibleOverflow && layer())
-        return layer()->updateScrollInfoAfterLayout();
+    if (hasNonVisibleOverflow) {
+        if (CheckedPtr layer = this->layer())
+            return layer->updateScrollInfoAfterLayout();
+    }
 
     return { };
 }
@@ -477,14 +480,14 @@ static EnumSet<LogicalBoxAxis> sizesAffectedByScrollbarsForSubtreeRoot(const Ren
 
     EnumSet<LogicalBoxAxis> sizesAffected;
 
-    auto& style = renderBlock.style();
-    auto& computedLogicalWidth = style.logicalWidth();
+    CheckedRef style = renderBlock.style();
+    auto& computedLogicalWidth = style->logicalWidth();
     if (!computedLogicalWidth.isFixed() && (computedLogicalWidth.isIntrinsic() || computedLogicalWidth.isMinIntrinsic() || renderBlock.sizesLogicalWidthToFitContent()))
         sizesAffected.add(LogicalBoxAxis::Inline);
 
-    auto& computedLogicalHeight = style.logicalHeight();
+    auto& computedLogicalHeight = style->logicalHeight();
 
-    if (style.display().isFlexibleBox() && renderBlock.isBlockLevelBox() && (computedLogicalHeight.isAuto() || computedLogicalHeight.isIntrinsic()))
+    if (style->display().isFlexibleBox() && renderBlock.isBlockLevelBox() && (computedLogicalHeight.isAuto() || computedLogicalHeight.isIntrinsic()))
         sizesAffected.add(LogicalBoxAxis::Block);
 
     if (renderBlock.isRenderGrid() && (computedLogicalHeight.isAuto() || computedLogicalHeight.isIntrinsic()))
@@ -512,13 +515,14 @@ static SingleThreadWeakHashMap<RenderBlock, QueryContainerSkippedByInterleavedLa
 
 void RenderBlock::restoreLayoutBitsAfterInterleavedLayout()
 {
-    for (auto [container, state] : queryContainersSkippedByInterleavedLayout()) {
+    for (auto [renderBlock, state] : queryContainersSkippedByInterleavedLayout()) {
         auto needsLayoutState = std::exchange(state.needsLayoutStateToRestore, std::nullopt);
         if (!needsLayoutState)
             continue;
-        container.restoreNeedsLayoutState(*needsLayoutState);
+        CheckedRef container = renderBlock;
+        container->restoreNeedsLayoutState(*needsLayoutState);
         // The ancestors were laid out during the interleaved layout.
-        container.scheduleLayout(container.markContainingBlocksForLayout());
+        container->scheduleLayout(protect(container->markContainingBlocksForLayout()));
     }
 }
 
@@ -821,7 +825,7 @@ static void markFixedPositionBoxForLayoutIfNeeded(RenderBox& positionedChild, co
     if (!hasStaticBlockPosition && !hasStaticInlinePosition)
         return;
 
-    auto* parent = positionedChild.parent();
+    CheckedPtr parent = positionedChild.parent();
     while (parent && !is<RenderView>(*parent) && parent->style().position() != PositionType::Absolute)
         parent = parent->parent();
     if (!parent || parent->style().position() != PositionType::Absolute)
@@ -855,7 +859,7 @@ static void layoutOutOfFlowBox(RenderBox& outOfFlowBox, RenderBoxModelObject& co
     ASSERT(outOfFlowBox.isOutOfFlowPositioned());
 
     // A box that skips its contents also contains its out-of-flow descendants (layout containment). An inline box can't skip its contents.
-    if (CheckedPtr box = dynamicDowncast<RenderBox>(containingBlock); box && box->layoutContext().isSkippedContentRootForLayout(*box)) {
+    if (CheckedPtr box = dynamicDowncast<RenderBox>(containingBlock); box && protect(box->layoutContext())->isSkippedContentRootForLayout(*box)) {
         outOfFlowBox.clearNeedsLayoutForSkippedContent();
         return;
     }
@@ -881,7 +885,7 @@ static void layoutOutOfFlowBox(RenderBox& outOfFlowBox, RenderBoxModelObject& co
         return;
     }
 
-    auto& outOfFlowBoxStyle = outOfFlowBox.style();
+    CheckedRef outOfFlowBoxStyle = outOfFlowBox.style();
     // When a non-positioned block element moves, it may have positioned children that are implicitly positioned relative to the
     // non-positioned block.  Rather than trying to detect all of these movement cases, we just always lay out positioned
     // objects that are positioned implicitly like this.  Such objects are rare, and so in typical DHTML menu usage (where everything is
@@ -891,9 +895,9 @@ static void layoutOutOfFlowBox(RenderBox& outOfFlowBox, RenderBoxModelObject& co
             return true;
         if (outOfFlowBox.parent() == &containingBlock)
             return false;
-        if (outOfFlowBoxStyle.hasStaticBlockPosition(containingBlock.isHorizontalWritingMode()))
+        if (outOfFlowBoxStyle->hasStaticBlockPosition(containingBlock.isHorizontalWritingMode()))
             return true;
-        if (outOfFlowBoxStyle.hasStaticInlinePosition(containingBlock.isHorizontalWritingMode())) {
+        if (outOfFlowBoxStyle->hasStaticInlinePosition(containingBlock.isHorizontalWritingMode())) {
             // FIXME: We could just set the logical left on this out-of-flow box since the box itself does not really need layout (we are just moving an out-of-flow renderer here).
             return outOfFlowBox.logicalLeft() != PositionedLayoutConstraints { outOfFlowBox, LogicalBoxAxis::Inline }.computedInlineStaticDistance();
         }
@@ -914,7 +918,7 @@ static void layoutOutOfFlowBox(RenderBox& outOfFlowBox, RenderBoxModelObject& co
         if (Style::AnchorPositionEvaluator::isAnchorPositioned(outOfFlowBoxStyle))
             Style::AnchorPositionEvaluator::captureScrollSnapshots(outOfFlowBox);
         // The motion path transform depends on the box's position within its containing block.
-        if (MotionPath::needsUpdateAfterContainingBlockLayout(outOfFlowBoxStyle.offsetPath()))
+        if (MotionPath::needsUpdateAfterContainingBlockLayout(outOfFlowBoxStyle->offsetPath()))
             outOfFlowBox.updateLayerTransform();
         outOfFlowBox.clearNeedsLayout();
     }
@@ -937,9 +941,9 @@ static void layoutOutOfFlowBox(RenderBox& outOfFlowBox, RenderBoxModelObject& co
 
     outOfFlowBox.layoutIfNeeded();
     
-    auto* parent = outOfFlowBox.parent();
+    CheckedPtr parent = outOfFlowBox.parent();
     bool layoutChanged = false;
-    if (auto* flexibleBox = dynamicDowncast<RenderFlexibleBox>(*parent); flexibleBox && flexibleBox->setStaticPositionForPositionedLayout(outOfFlowBox)) {
+    if (CheckedPtr flexibleBox = dynamicDowncast<RenderFlexibleBox>(*parent); flexibleBox && flexibleBox->setStaticPositionForPositionedLayout(outOfFlowBox)) {
         // The static position of an abspos child of a flexbox depends on its size
         // (for example, they can be centered). So we may have to reposition the
         // item after layout.
@@ -974,7 +978,7 @@ void RenderBlock::layoutOutOfFlowBoxes(RelayoutChildren relayoutChildren, FixedP
 
     // Do not cache outOfFlowDescendants->end() in a local variable, since |outOfFlowDescendants| can be mutated
     // as it is walked. We always need to fetch the new end() value dynamically.
-    for (auto& descendant : *outOfFlowDescendants)
+    for (CheckedRef descendant : *outOfFlowDescendants)
         layoutOutOfFlowBox(descendant, *this, relayoutChildren, fixedPositionObjectsOnly);
     setOutOfFlowChildNeedsLayoutBit(false);
 }
@@ -1153,8 +1157,8 @@ static void clipOutOutOfFlowBoxes(const PaintInfo& paintInfo, const RenderBlock&
     if (!outOfFlowBoxes)
         return;
 
-    for (auto& outOfFlowBox : *outOfFlowBoxes) {
-        LayoutRect borderBox { outOfFlowBox.location(), outOfFlowBox.borderBoxSize() };
+    for (CheckedRef outOfFlowBox : *outOfFlowBoxes) {
+        LayoutRect borderBox { outOfFlowBox->location(), outOfFlowBox->borderBoxSize() };
         containingBlock.blockStartRelativeToPhysical(borderBox);
         borderBox.moveBy(containingBlockPhysicalPosition);
         paintInfo.context().clipOut(snapRectToDevicePixels(borderBox, containingBlock.document().deviceScaleFactor()));
@@ -1528,12 +1532,12 @@ LayoutUnit RenderBlock::adjustLogicalLeftOffsetForLine(LayoutUnit offsetFromFloa
     if (!layoutState)
         return left;
 
-    RenderBlock* lineGrid = layoutState->lineGrid();
+    CheckedPtr lineGrid = layoutState->lineGrid();
     if (!lineGrid || lineGrid->writingMode().computedWritingMode() != writingMode().computedWritingMode())
         return left;
 
     // FIXME: Should letter-spacing apply? This is complicated since it doesn't apply at the edge?
-    float maxCharWidth = lineGrid->style().fontCascade().primaryFont().maxCharWidth();
+    float maxCharWidth = protect(lineGrid->style().fontCascade().primaryFont())->maxCharWidth();
     if (!maxCharWidth)
         return left;
 
@@ -1565,12 +1569,12 @@ LayoutUnit RenderBlock::adjustLogicalRightOffsetForLine(LayoutUnit offsetFromFlo
     if (!layoutState)
         return right;
 
-    RenderBlock* lineGrid = layoutState->lineGrid();
+    CheckedPtr lineGrid = layoutState->lineGrid();
     if (!lineGrid || lineGrid->writingMode().computedWritingMode() != writingMode().computedWritingMode())
         return right;
 
     // FIXME: Should letter-spacing apply? This is complicated since it doesn't apply at the edge?
-    float maxCharWidth = lineGrid->style().fontCascade().primaryFont().maxCharWidth();
+    float maxCharWidth = protect(lineGrid->style().fontCascade().primaryFont())->maxCharWidth();
     if (!maxCharWidth)
         return right;
 
@@ -3046,10 +3050,10 @@ LayoutUnit RenderBlock::layoutOverflowLogicalBottom(const RenderBlock& renderer)
 
 void RenderBlock::updateInFlowDescendantTransformsAfterLayout()
 {
-    auto boxes = view().frameView().layoutContext().takeBoxesNeedingTransformUpdateAfterContainerLayout(*this);
+    auto boxes = protect(view().frameView().layoutContext())->takeBoxesNeedingTransformUpdateAfterContainerLayout(*this);
     for (auto& box : boxes) {
         if (box && box->hasLayer() && !box->isOutOfFlowPositioned())
-            box->layer()->updateTransform();
+            protect(box->layer())->updateTransform();
     }
 }
 

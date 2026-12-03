@@ -106,18 +106,18 @@ static StyledMarkedText resolveStyleForMarkedText(const MarkedText& markedText, 
     case MarkedText::Type::Unmarked:
         break;
     case MarkedText::Type::GrammarError: {
-        auto* renderStyle = renderer.grammarErrorPseudoStyle();
-        computeStyleForPseudoElementStyle(style, renderStyle, viewportSize, paintInfo);
+        CheckedPtr renderStyle = renderer.grammarErrorPseudoStyle();
+        computeStyleForPseudoElementStyle(style, renderStyle.get(), viewportSize, paintInfo);
         break;
     }
     case MarkedText::Type::Highlight: {
-        auto* renderStyle = renderer.lazyPseudoElementStyle({ PseudoElementType::Highlight, markedText.highlightName });
-        computeStyleForPseudoElementStyle(style, renderStyle, viewportSize, paintInfo);
+        CheckedPtr renderStyle = renderer.lazyPseudoElementStyle({ PseudoElementType::Highlight, markedText.highlightName });
+        computeStyleForPseudoElementStyle(style, renderStyle.get(), viewportSize, paintInfo);
         break;
     }
     case MarkedText::Type::SpellingError: {
-        auto* renderStyle = renderer.spellingErrorPseudoStyle();
-        computeStyleForPseudoElementStyle(style, renderStyle, viewportSize, paintInfo);
+        CheckedPtr renderStyle = renderer.spellingErrorPseudoStyle();
+        computeStyleForPseudoElementStyle(style, renderStyle.get(), viewportSize, paintInfo);
         break;
     }
     case MarkedText::Type::FragmentHighlight: {
@@ -303,7 +303,7 @@ Vector<StyledMarkedText> StyledMarkedText::subdivideAndResolve(const Vector<Mark
             markedTextsNames.add(markedText.highlightName);
     }
 
-    auto& lineStyle = isFirstLine ? renderer.firstLineStyle() : renderer.style();
+    CheckedRef lineStyle = isFirstLine ? renderer.firstLineStyle() : renderer.style();
     auto baseStyle = computeStyleForUnmarkedMarkedText(renderer, lineStyle, isFirstLine, paintInfo);
 
     if (textsToSubdivide.size() == 1 && textsToSubdivide[0].type == MarkedText::Type::Unmarked) {

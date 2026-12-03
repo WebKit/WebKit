@@ -213,7 +213,7 @@ std::pair<LayoutUnit, LayoutUnit> RenderTableCell::computeIntrinsicLogicalWidthC
     // The child cells rely on the grids up in the sections to do their computeIntrinsicLogicalWidthContributions work.
     // Normally the sections are set up early, as table cells are added, but relayout can cause the cells to be freed, leaving stale pointers in the sections' grids.
     // We must refresh those grids before the child cells try to use them.
-    table()->recalcSectionsIfNeeded();
+    protect(table())->recalcSectionsIfNeeded();
 
     // We don't want the preferred width from children to be affected by any
     // notional height on the cell, such as can happen when a percent sized image
@@ -407,7 +407,7 @@ void RenderTableCell::layout()
     // for layout (the padding required to push the contents of the cell down to the row's baseline) is included in our new height and baseline and makes both
     // of them wrong. So if our content's intrinsic height has changed push the new content up into the intrinsic padding and relayout so that the rest of
     // table and row layout can use the correct baseline and height for this cell.
-    if (isBaselineAligned() && section()->rowBaseline(rowIndex()) && cellBaselinePosition() > section()->rowBaseline(rowIndex())) {
+    if (CheckedPtr section = isBaselineAligned() ? this->section() : nullptr; section && section->rowBaseline(rowIndex()) && cellBaselinePosition() > section->rowBaseline(rowIndex())) {
         LayoutUnit newIntrinsicPaddingBefore = std::max<LayoutUnit>(0, intrinsicPaddingBefore() - std::max<LayoutUnit>(0, cellBaselinePosition() - oldCellBaseline));
         setIntrinsicPaddingBefore(newIntrinsicPaddingBefore);
         setNeedsLayout(MarkingBehavior::OnlyThis);

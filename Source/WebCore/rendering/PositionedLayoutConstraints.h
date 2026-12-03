@@ -110,15 +110,15 @@ private:
     void computeStaticPosition();
     LayoutUnit computedBlockStaticDistance() const;
 
-    CheckedRef<const RenderBox> m_renderer;
-    CheckedPtr<const RenderBoxModelObject> m_container;
+    const CheckedRef<const RenderBox> m_renderer;
+    const CheckedPtr<const RenderBoxModelObject> m_container;
     const WritingMode m_containingWritingMode;
     const WritingMode m_parentWritingMode;
     const WritingMode m_writingMode;
     const LogicalBoxAxis m_selfAxis;
     const LogicalBoxAxis m_containingAxis;
     const BoxAxis m_physicalAxis;
-    const Style::ComputedStyle& m_style;
+    const CheckedRef<const Style::ComputedStyle> m_style;
     StyleSelfAlignmentData m_alignment;
     const CheckedPtr<const RenderBoxModelObject> m_defaultAnchorBox; // Only set if needed.
 

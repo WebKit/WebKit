@@ -701,7 +701,7 @@ bool RenderLayer::setIsNormalFlowOnly(bool isNormalFlowOnly)
 
     m_isNormalFlowOnly = isNormalFlowOnly;
 
-    if (auto* p = parent())
+    if (CheckedPtr p = parent())
         p->dirtyNormalFlowList();
     dirtyStackingContextZOrderLists();
     return true;
@@ -1119,7 +1119,7 @@ OptionSet<RenderLayer::UpdateLayerPositionsFlag> RenderLayer::flagsForUpdateLaye
 {
     OptionSet<UpdateLayerPositionsFlag> flags = { CheckForRepaint };
 
-    if (auto* parent = startingLayer.parent()) {
+    if (CheckedPtr parent = startingLayer.parent()) {
         if (parent->hasFixedContainingBlockAncestor() || (!parent->isRenderViewLayer() && parent->renderer().canContainFixedPositionObjects()))
             flags.add(SeenFixedContainingBlockLayer);
 
@@ -2438,8 +2438,8 @@ TransformationMatrix RenderLayer::perspectiveTransform() const
     if (!renderer().hasTransformRelatedProperty())
         return { };
 
-    const auto& style = renderer().style();
-    if (style.perspective().isNone())
+    CheckedRef style = renderer().style();
+    if (style->perspective().isNone())
         return { };
 
     auto transformReferenceBoxRect = snapRectToDevicePixelsIfNeeded(renderer().transformReferenceBoxRect(style), renderer());
@@ -2479,7 +2479,7 @@ FloatPoint3D RenderLayer::transformOriginPixelSnappedIfNeeded() const
     if (!renderer().hasTransformRelatedProperty())
         return { };
 
-    const auto& style = renderer().style();
+    CheckedRef style = renderer().style();
     auto referenceBoxRect = renderer().transformReferenceBoxRect(style);
 
     auto origin = Style::TransformResolver::computeTransformOrigin(style, referenceBoxRect);
@@ -2544,7 +2544,7 @@ RenderLayer* RenderLayer::enclosingAncestorForPosition(PositionType position) co
 
 RenderLayer* RenderLayer::enclosingLayerInContainingBlockOrder() const
 {
-    for (const auto* currentBlock = renderer().containingBlock(); currentBlock; currentBlock = currentBlock->containingBlock()) {
+    for (CheckedPtr currentBlock = renderer().containingBlock(); currentBlock; currentBlock = currentBlock->containingBlock()) {
         if (auto* layer = currentBlock->layer())
             return layer;
     }
@@ -2589,9 +2589,11 @@ RenderLayer* RenderLayer::enclosingScrollableLayer(IncludeSelfOrNot includeSelf,
         return const_cast<RenderLayer*>(this);
     }
     
-    for (auto* nextLayer = enclosingContainingBlockLayer(crossFrameBoundaries); nextLayer; nextLayer = nextLayer->enclosingContainingBlockLayer(crossFrameBoundaries)) {
+    CheckedPtr<const RenderLayer> layer = this;
+    while (CheckedPtr nextLayer = layer->enclosingContainingBlockLayer(crossFrameBoundaries)) {
         if (isConsideredScrollable(*nextLayer))
-            return nextLayer;
+            return layer->enclosingContainingBlockLayer(crossFrameBoundaries);
+        layer = WTF::move(nextLayer);
     }
 
     return nullptr;
@@ -4267,9 +4269,10 @@ RenderLayer* RenderLayer::enclosingPaginationLayerInSubtree(const RenderLayer* r
 {
     // If we don't have an enclosing layer, or if the root layer is the same as the enclosing layer,
     // then just return the enclosing pagination layer (it will be 0 in the former case and the rootLayer in the latter case).
-    RenderLayer* paginationLayer = enclosingPaginationLayer(mode);
-    if (!paginationLayer || rootLayer == paginationLayer)
-        return paginationLayer;
+    if (!enclosingPaginationLayer(mode))
+        return nullptr;
+    if (rootLayer == m_enclosingPaginationLayer.get())
+        return m_enclosingPaginationLayer.get();
     
     // Walk up the layer tree and see which layer we hit first. If it's the root, then the enclosing pagination
     // layer isn't in our subtree and we return nullptr. If we hit the enclosing pagination layer first, then
@@ -4277,8 +4280,8 @@ RenderLayer* RenderLayer::enclosingPaginationLayerInSubtree(const RenderLayer* r
     for (const RenderLayer* layer = this; layer; layer = layer->parent()) {
         if (layer == rootLayer)
             return nullptr;
-        if (layer == paginationLayer)
-            return paginationLayer;
+        if (layer == m_enclosingPaginationLayer.get())
+            return m_enclosingPaginationLayer.get();
     }
     
     // This should never be reached, since an enclosing layer should always either be the rootLayer or be
@@ -4291,7 +4294,7 @@ void RenderLayer::collectFragments(LayerFragments& fragments, const RenderLayer*
     ClipRectsType clipRectsType, OptionSet<ClipRectsOption> clipRectOptions, const LayoutSize& offsetFromRoot,
     const LayoutRect* layerBoundingBox, ShouldApplyRootOffsetToFragments applyRootOffsetToFragments)
 {
-    RenderLayer* paginationLayer = enclosingPaginationLayerInSubtree(rootLayer, inclusionMode);
+    CheckedPtr paginationLayer = enclosingPaginationLayerInSubtree(rootLayer, inclusionMode);
     if (!paginationLayer || isTransformed()) {
         // For unpaginated layers, there is only one fragment.
         ClipRectsContext clipRectsContext(rootLayer, clipRectsType, clipRectOptions);
@@ -4313,7 +4316,7 @@ void RenderLayer::collectFragments(LayerFragments& fragments, const RenderLayer*
     layerBoundingBoxInFragmentedFlow.intersect(rectsInFragmentedFlow.dirtyBackgroundRect().rect());
 
     auto& enclosingFragmentedFlow = downcast<RenderFragmentedFlow>(paginationLayer->renderer());
-    RenderLayer* parentPaginationLayer = paginationLayer->parent()->enclosingPaginationLayerInSubtree(rootLayer, inclusionMode);
+    CheckedPtr parentPaginationLayer = protect(paginationLayer->parent())->enclosingPaginationLayerInSubtree(rootLayer, inclusionMode);
     LayerFragments ancestorFragments;
     if (parentPaginationLayer) {
         // Compute a bounding box accounting for fragments.
@@ -4374,7 +4377,7 @@ void RenderLayer::collectFragments(LayerFragments& fragments, const RenderLayer*
     }
     
     // Shift the dirty rect into flow thread coordinates.
-    LayoutSize offsetOfPaginationLayerFromRoot = enclosingPaginationLayer(inclusionMode)->offsetFromAncestor(rootLayer);
+    LayoutSize offsetOfPaginationLayerFromRoot = paginationLayer->offsetFromAncestor(rootLayer);
     LayoutRect dirtyRectInFragmentedFlow(dirtyRect);
     dirtyRectInFragmentedFlow.move(-offsetOfPaginationLayerFromRoot);
 
@@ -6390,7 +6393,7 @@ void RenderLayer::updateSelfPaintingLayer()
     parent()->dirtyVisibleContentStatusIncludingAncestors();
 
     if (isSelfPaintingLayer)
-        parent()->setAncestorChainHasSelfPaintingLayerDescendant();
+        protect(parent())->setAncestorChainHasSelfPaintingLayerDescendant();
     else {
         parent()->dirtyAncestorChainHasSelfPaintingLayerDescendantStatus();
         clearRepaintRects();
@@ -6605,14 +6608,14 @@ void RenderLayer::styleChanged(Style::Difference diff, const Style::ComputedStyl
     // FIXME: RenderLayer already handles visibility changes through our visibility dirty bits. This logic could
     // likely be folded along with the rest.
     if (oldStyle) {
-        auto& newStyle = renderer().style();
-        bool visibilityChanged = (oldStyle->visibility() != newStyle.visibility() || oldStyle->isForceHidden() != newStyle.isForceHidden());
-        if (oldStyle->usedZIndex() != newStyle.usedZIndex() || oldStyle->usedContentVisibility() != newStyle.usedContentVisibility() || visibilityChanged) {
+        CheckedRef newStyle = renderer().style();
+        bool visibilityChanged = (oldStyle->visibility() != newStyle->visibility() || oldStyle->isForceHidden() != newStyle->isForceHidden());
+        if (oldStyle->usedZIndex() != newStyle->usedZIndex() || oldStyle->usedContentVisibility() != newStyle->usedContentVisibility() || visibilityChanged) {
             dirtyStackingContextZOrderLists();
             if (isStackingContext())
                 dirtyZOrderLists();
             // Also dirty the parent layer's SVG children list since z-index affects sort order.
-            if (auto* parentLayer = parent(); parentLayer && parentLayer->m_svgData)
+            if (CheckedPtr parentLayer = parent(); parentLayer && parentLayer->m_svgData)
                 parentLayer->dirtyChildrenInDOMOrderForSVG();
         }
 
@@ -6620,11 +6623,11 @@ void RenderLayer::styleChanged(Style::Difference diff, const Style::ComputedStyl
             updateAlwaysIncludedInZOrderLists();
 
         // Visibility and scrollability are input to canUseCompositedScrolling().
-        if (m_scrollableArea) {
+        if (CheckedPtr scrollableArea = m_scrollableArea) {
             if (oldStyle->writingMode() != renderer().style().writingMode())
-                m_scrollableArea->invalidateScrollCornerRect({ });
+                scrollableArea->invalidateScrollCornerRect({ });
             if (visibilityChanged || oldStyle->isOverflowVisible() != renderer().style().isOverflowVisible())
-                m_scrollableArea->computeHasCompositedScrollableOverflow(diff <= Style::DifferenceResult::RepaintLayer ? LayoutUpToDate::Yes : LayoutUpToDate::No);
+                scrollableArea->computeHasCompositedScrollableOverflow(diff <= Style::DifferenceResult::RepaintLayer ? LayoutUpToDate::Yes : LayoutUpToDate::No);
         }
 
         if (oldStyle->isOverflowVisible() != renderer().style().isOverflowVisible())
@@ -6642,9 +6645,9 @@ void RenderLayer::styleChanged(Style::Difference diff, const Style::ComputedStyl
         }
     }
 
-    if (m_scrollableArea) {
-        m_scrollableArea->createOrDestroyMarquee();
-        m_scrollableArea->updateScrollbarsAfterStyleChange(oldStyle);
+    if (CheckedPtr scrollableArea = m_scrollableArea) {
+        scrollableArea->createOrDestroyMarquee();
+        scrollableArea->updateScrollbarsAfterStyleChange(oldStyle);
     }
     // Overlay scrollbars can make this layer self-painting so we need
     // to recompute the bit once scrollbars have been updated.
@@ -6656,19 +6659,19 @@ void RenderLayer::styleChanged(Style::Difference diff, const Style::ComputedStyl
         if (!m_reflection)
             createReflection();
         else
-            m_reflection->setStyle(createReflectionStyle());
+            protect(m_reflection)->setStyle(createReflectionStyle());
     }
     
     // FIXME: Need to detect a swap from custom to native scrollbars (and vice versa).
-    if (m_scrollableArea)
-        m_scrollableArea->updateAllScrollbarRelatedStyle();
+    if (CheckedPtr scrollableArea = m_scrollableArea)
+        scrollableArea->updateAllScrollbarRelatedStyle();
 
     updateDescendantDependentFlags();
     updateBlendMode();
     updateFiltersAfterStyleChange(diff, oldStyle);
     clearClipRects();
 
-    compositor().layerStyleChanged(diff, *this, oldStyle);
+    protect(compositor())->layerStyleChanged(diff, *this, oldStyle);
 
     updateTransform();
     updateFilterPaintingStrategy();

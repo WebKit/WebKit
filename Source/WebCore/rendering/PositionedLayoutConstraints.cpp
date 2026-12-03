@@ -44,7 +44,7 @@ namespace WebCore {
 using namespace CSS::Literals;
 
 PositionedLayoutConstraints::PositionedLayoutConstraints(const RenderBox& renderer, LogicalBoxAxis selfAxis)
-    : PositionedLayoutConstraints(renderer, renderer.style(), selfAxis)
+    : PositionedLayoutConstraints(renderer, protect(renderer.style()), selfAxis)
 {
 }
 
@@ -103,7 +103,7 @@ void PositionedLayoutConstraints::computeInsets()
 
 bool PositionedLayoutConstraints::needsAnchor() const
 {
-    return !m_style.positionArea().isNone() || m_alignment.position() == ItemPosition::AnchorCenter;
+    return !m_style->positionArea().isNone() || m_alignment.position() == ItemPosition::AnchorCenter;
 }
 
 bool PositionedLayoutConstraints::containingCoordsAreFlipped() const
@@ -152,10 +152,10 @@ bool PositionedLayoutConstraints::usesStaticPosition(const Style::ComputedStyle&
 bool PositionedLayoutConstraints::alignmentDependsOnStaticPositionRectangleSize(const RenderBox& outOfFlowBox)
 {
     CheckedPtr parent = outOfFlowBox.parent();
-    auto& style = outOfFlowBox.style();
-    if (!parent || !style.hasStaticInlinePosition(parent->isHorizontalWritingMode()))
+    CheckedRef style = outOfFlowBox.style();
+    if (!parent || !style->hasStaticInlinePosition(parent->isHorizontalWritingMode()))
         return false;
-    auto justifySelf = style.justifySelf().resolve(&parent->style());
+    auto justifySelf = style->justifySelf().resolve(protect(parent->style()).ptr());
     if (justifySelf.positionType() == ItemPositionType::Legacy)
         return false;
     auto alignment = StyleSelfAlignmentData::resolvePositionalAlignment(justifySelf.position(), LogicalBoxAxis::Inline, parent->writingMode(), outOfFlowBox.writingMode());
@@ -168,10 +168,10 @@ void PositionedLayoutConstraints::captureInsets()
 
     if (isHorizontal) {
         m_bordersPlusPadding = m_renderer->borderLeft() + m_renderer->paddingLeft() + m_renderer->paddingRight() + m_renderer->borderRight();
-        m_useStaticPosition = m_style.left().isAuto() && m_style.right().isAuto() && !m_defaultAnchorBox;
+        m_useStaticPosition = m_style->left().isAuto() && m_style->right().isAuto() && !m_defaultAnchorBox;
     } else {
         m_bordersPlusPadding = m_renderer->borderTop() + m_renderer->paddingTop() + m_renderer->paddingBottom() + m_renderer->borderBottom();
-        m_useStaticPosition = m_style.top().isAuto() && m_style.bottom().isAuto() && !m_defaultAnchorBox;
+        m_useStaticPosition = m_style->top().isAuto() && m_style->bottom().isAuto() && !m_defaultAnchorBox;
     }
 
     auto usedStyle = UsedStyle { m_renderer.get(), m_style };
@@ -275,7 +275,7 @@ void PositionedLayoutConstraints::captureAnchorGeometry()
     m_anchorArea = extractRange(anchorRect);
 
     // Adjust containing block for position-area.
-    if (m_style.positionArea().isNone())
+    if (m_style->positionArea().isNone())
         return;
     m_containingRange = adjustForPositionArea(m_containingRange, m_anchorArea, m_physicalAxis);
 
@@ -295,13 +295,13 @@ void PositionedLayoutConstraints::captureAnchorGeometry()
 
 LayoutRange PositionedLayoutConstraints::adjustForPositionArea(const LayoutRange rangeToAdjust, const LayoutRange anchorArea, const BoxAxis containerAxis)
 {
-    ASSERT(!m_style.positionArea().isNone());
+    ASSERT(!m_style->positionArea().isNone());
     ASSERT(m_defaultAnchorBox);
     ASSERT(needsAnchor());
     ASSERT(anchorArea.size() >= 0);
 
     auto adjustedRange = rangeToAdjust;
-    switch (m_style.positionArea().tryValue()->coordMatchedTrackForAxis(containerAxis, m_containingWritingMode, m_writingMode)) {
+    switch (m_style->positionArea().tryValue()->coordMatchedTrackForAxis(containerAxis, m_containingWritingMode, m_writingMode)) {
     case Style::PositionAreaTrack::Start:
         adjustedRange.shiftMaxEdgeTo(anchorArea.min());
         adjustedRange.floorSizeFromMaxEdge();
@@ -338,9 +338,9 @@ std::optional<LayoutUnit> PositionedLayoutConstraints::remainingSpaceForStaticAl
     if (!m_useStaticPosition || m_containingAxis == LogicalBoxAxis::Inline)
         return { };
 
-    if (auto* parent = dynamicDowncast<RenderGrid>(m_renderer->parent())) {
-        auto& itemStyle = m_renderer->style();
-        auto itemResolvedAlignSelf = itemStyle.alignSelf().resolve(&parent->style());
+    if (CheckedPtr parent = dynamicDowncast<RenderGrid>(m_renderer->parent())) {
+        CheckedRef itemStyle = m_renderer->style();
+        auto itemResolvedAlignSelf = itemStyle->alignSelf().resolve(protect(parent->style()).ptr());
 
         switch (itemResolvedAlignSelf.position()) {
         case ItemPosition::Center:
@@ -352,24 +352,24 @@ std::optional<LayoutUnit> PositionedLayoutConstraints::remainingSpaceForStaticAl
 
             // FIXME: This is probably not the correct set of writing mode checks.
 
-            auto& containingBlockStyle = m_container->style();
-            if (!containingBlockStyle.writingMode().isHorizontal())
+            CheckedRef containingBlockStyle = m_container->style();
+            if (!containingBlockStyle->writingMode().isHorizontal())
                 return { };
 
-            if (!containingBlockStyle.writingMode().isBidiLTR())
+            if (!containingBlockStyle->writingMode().isBidiLTR())
                 return { };
 
-            auto& parentStyle = parent->style();
-            if (!parentStyle.writingMode().isHorizontal())
+            CheckedRef parentStyle = parent->style();
+            if (!parentStyle->writingMode().isHorizontal())
                 return { };
 
-            if (!parentStyle.writingMode().isBidiLTR())
+            if (!parentStyle->writingMode().isBidiLTR())
                 return { };
 
-            if (!itemStyle.writingMode().isHorizontal())
+            if (!itemStyle->writingMode().isHorizontal())
                 return { };
 
-            if (!itemStyle.writingMode().isBidiLTR())
+            if (!itemStyle->writingMode().isBidiLTR())
                 return { };
 
             if (itemResolvedAlignSelf.positionType() != ItemPositionType::NonLegacy)
@@ -416,7 +416,7 @@ bool PositionedLayoutConstraints::shouldAlignStaticPositionInInlineAxis() const
     // normal / stretch / legacy keeps the box at its static position, which the existing path
     // already computes correctly for every writing-mode / direction combination. Note that auto
     // resolves against the parent's justify-items, so it may still resolve to a real alignment here.
-    return !m_style.justifySelf().resolve(m_renderer->parentStyle()).isNormalStretchOrLegacy();
+    return !m_style->justifySelf().resolve(protect(m_renderer->parentStyle()).get()).isNormalStretchOrLegacy();
 }
 
 static bool usesInitialContainingBlockAsStaticPositionRectangle(const RenderBox& renderer)
@@ -595,7 +595,7 @@ LayoutUnit PositionedLayoutConstraints::resolveAlignmentShift(LayoutUnit unusedS
         // See https://www.w3.org/TR/css-align-3/#auto-safety-position
 
         auto containingRange = m_originalContainingRange;
-        if (m_defaultAnchorBox && PositionType::Fixed == m_style.position() && OverflowAlignment::Default == m_alignment.overflow()) {
+        if (m_defaultAnchorBox && PositionType::Fixed == m_style->position() && OverflowAlignment::Default == m_alignment.overflow()) {
             // We didn't modify the m_containingRange to include scrollable area for positioning,
             // but we should allow it for overflow management if we can scroll to reach that overflow.
             if (auto renderView = dynamicDowncast<RenderView>(m_container.get())) {
@@ -641,7 +641,7 @@ ItemPosition PositionedLayoutConstraints::resolveAlignmentValue() const
         // static-position rectangle, resolving against the parent (the static-position
         // containing block); auto resolves to the parent's justify-items.
         if (shouldAlignStaticPositionInInlineAxis()) {
-            auto alignmentPosition = m_style.justifySelf().resolve(m_renderer->parentStyle()).position();
+            auto alignmentPosition = m_style->justifySelf().resolve(protect(m_renderer->parentStyle()).get()).position();
             // https://drafts.csswg.org/css-anchor-position-1/#anchor-center
             // "If the box is not absolutely positioned, or does not have a default anchor box, this value behaves as center"
             // captureInsets() only uses the static position when there is no default anchor box.
@@ -651,7 +651,7 @@ ItemPosition PositionedLayoutConstraints::resolveAlignmentValue() const
 #if ASSERT_ENABLED
         ASSERT(m_isEligibleForStaticRangeAlignment);
 #endif
-        return m_style.alignSelf().resolve(m_renderer->parentStyle()).position();
+        return m_style->alignSelf().resolve(protect(m_renderer->parentStyle()).get()).position();
     }
 
     auto alignmentPosition = [&] {
@@ -659,7 +659,7 @@ ItemPosition PositionedLayoutConstraints::resolveAlignmentValue() const
         return (ItemPosition::Auto == itemPosition) ? ItemPosition::Normal : itemPosition;
     }();
 
-    if (auto positionAreaValue = m_style.positionArea().tryValue(); positionAreaValue && ItemPosition::Normal == alignmentPosition)
+    if (auto positionAreaValue = m_style->positionArea().tryValue(); positionAreaValue && ItemPosition::Normal == alignmentPosition)
         alignmentPosition = positionAreaValue->defaultAlignmentForAxis(m_physicalAxis, m_containingWritingMode, m_writingMode);
 
     if (!m_defaultAnchorBox && alignmentPosition == ItemPosition::AnchorCenter)
@@ -669,7 +669,7 @@ ItemPosition PositionedLayoutConstraints::resolveAlignmentValue() const
 
 std::pair<bool, bool> PositionedLayoutConstraints::containerAllowsInfiniteOverflow() const
 {
-    if (!(m_container->hasPotentiallyScrollableOverflow() || (is<RenderView>(m_container) && PositionType::Fixed != m_style.position())))
+    if (!(m_container->hasPotentiallyScrollableOverflow() || (is<RenderView>(m_container) && PositionType::Fixed != m_style->position())))
         return { false, false };
     auto* containerBox = dynamicDowncast<RenderBox>(m_container.get());
     ASSERT(containerBox);
@@ -685,7 +685,7 @@ std::pair<bool, bool> PositionedLayoutConstraints::containerAllowsInfiniteOverfl
 bool PositionedLayoutConstraints::alignmentAppliesStretch(ItemPosition normalAlignment) const
 {
     auto alignmentPosition = m_alignment.position();
-    if (m_style.positionArea().isNone() && (ItemPosition::Auto == alignmentPosition || ItemPosition::Normal == alignmentPosition))
+    if (m_style->positionArea().isNone() && (ItemPosition::Auto == alignmentPosition || ItemPosition::Normal == alignmentPosition))
         alignmentPosition = normalAlignment;
     return ItemPosition::Stretch == alignmentPosition;
 }
@@ -730,9 +730,9 @@ void PositionedLayoutConstraints::computeStaticPosition()
             if (m_alignment.isNormal()) {
                 // This very likely was 'auto' before resolution, so re-resolve it against the static position containing block.
                 if (LogicalBoxAxis::Inline == m_containingAxis) {
-                    m_alignment = m_style.justifySelf().resolve(&m_container->style());
+                    m_alignment = m_style->justifySelf().resolve(protect(m_container->style()).ptr());
                 } else
-                    m_alignment = m_style.alignSelf().resolve(&m_container->style());
+                    m_alignment = m_style->alignSelf().resolve(protect(m_container->style()).ptr());
             }
             if (m_alignment.isNormal())
                 m_alignment.setPosition(ItemPosition::Start);
@@ -770,7 +770,7 @@ void PositionedLayoutConstraints::computeStaticPosition()
         m_insetBefore = 0_lu;
         return;
     }
-    if (shouldAlignStaticPositionInInlineAxis() && !m_style.originalDisplay().isInlineType() && !m_parentWritingMode.isOrthogonal(m_writingMode)) {
+    if (shouldAlignStaticPositionInInlineAxis() && !m_style->originalDisplay().isInlineType() && !m_parentWritingMode.isOrthogonal(m_writingMode)) {
         // FIXME: Implement the static-position rectangle for originally inline-level boxes and for boxes orthogonal to their parent.
         resolveAutoInsetsFromAlignment(staticDistance);
         return;
@@ -822,7 +822,7 @@ static LayoutPoint staticDistance(const RenderBoxModelObject& container, const R
         // Static position is already in the coordinate system of the container (minus the flip in inline direction).
         auto staticPosition = LayoutPoint { outOfFlowBox.layer()->staticInlinePosition(), outOfFlowBox.layer()->staticBlockPosition() };
         // We are relative to a RenderBox ancestor (for inline-level content, the block that establishes the inline formatting context).
-        auto* staticPositionContainingBlock = outOfFlowBox.parent();
+        CheckedPtr staticPositionContainingBlock = outOfFlowBox.parent();
         for (; staticPositionContainingBlock && !is<RenderBox>(staticPositionContainingBlock); staticPositionContainingBlock = staticPositionContainingBlock->container()) { }
         if (auto* renderBox = dynamicDowncast<RenderBox>(staticPositionContainingBlock); renderBox && renderBox->writingMode().isInlineFlipped())
             staticPosition.setX(renderBox->logicalWidth() - staticPosition.x());
@@ -830,8 +830,8 @@ static LayoutPoint staticDistance(const RenderBoxModelObject& container, const R
     };
 
     auto staticPosition = LayoutPoint { };
-    auto* child = &outOfFlowBox;
-    for (auto* ancestorContainer = child->parent(); ancestorContainer && ancestorContainer != &container; ancestorContainer = ancestorContainer->container()) {
+    CheckedPtr child = &outOfFlowBox;
+    for (CheckedPtr ancestorContainer = child->parent(); ancestorContainer && ancestorContainer != &container; ancestorContainer = ancestorContainer->container()) {
         CheckedPtr containerBox = dynamicDowncast<RenderBox>(*ancestorContainer);
         if (!containerBox)
             continue;
@@ -845,7 +845,7 @@ static LayoutPoint staticDistance(const RenderBoxModelObject& container, const R
             return child == &outOfFlowBox ? initialStaticPosition() : positionInContainer(*containingBlock, *child, staticPosition);
         ASSERT(container.isInlineBox());
         // The inline box is in the coordinate space of its own containing block, so make the position relative to the border box of the inline box.
-        auto staticPositionInInlineBoxContainingBlock = child == &outOfFlowBox ? initialStaticPosition() : positionInContainer(*container.containingBlock(), *child, staticPosition);
+        auto staticPositionInInlineBoxContainingBlock = child == &outOfFlowBox ? initialStaticPosition() : positionInContainer(*protect(container.containingBlock()), *child, staticPosition);
         auto offset = toLayoutSize(container.blockStartRelativeFirstFragmentBorderBoxRect().location());
         return staticPositionInInlineBoxContainingBlock - (container.writingMode().isHorizontal() ? offset : offset.transposedSize());
     };

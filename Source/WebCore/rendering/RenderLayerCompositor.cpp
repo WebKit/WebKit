@@ -2266,7 +2266,7 @@ void RenderLayerCompositor::layerStyleChanged(Style::Difference diff, RenderLaye
     if (queryData.reevaluateAfterLayout)
         layer.setNeedsPostLayoutCompositingUpdate();
 
-    const auto& newStyle = layer.renderer().style();
+    CheckedRef newStyle = layer.renderer().style();
 
     if (hasContentCompositingLayers()) {
         if (diff >= Style::DifferenceResult::LayoutOutOfFlowMovementOnly) {
@@ -2315,7 +2315,7 @@ void RenderLayerCompositor::layerStyleChanged(Style::Difference diff, RenderLaye
     if (diff >= Style::DifferenceResult::Repaint && oldStyle) {
         // This ensures that we update border-radius clips on layers that are descendants in containing-block order but not paint order. This is necessary even when
         // the current layer is not composited.
-        bool changeAffectsClippingOfNonPaintOrderDescendants = !layer.isStackingContext() && layer.renderer().hasNonVisibleOverflow() && oldStyle->border() != newStyle.border();
+        bool changeAffectsClippingOfNonPaintOrderDescendants = !layer.isStackingContext() && layer.renderer().hasNonVisibleOverflow() && oldStyle->border() != newStyle->border();
         if (changeAffectsClippingOfNonPaintOrderDescendants) {
             if (auto* parent = layer.paintOrderParent())
                 parent->setChildrenNeedCompositingGeometryUpdate();
@@ -2345,7 +2345,7 @@ void RenderLayerCompositor::layerStyleChanged(Style::Difference diff, RenderLaye
 
     if (diff >= Style::DifferenceResult::Repaint) {
         // Visibility change may affect geometry of the enclosing composited layer.
-        if (oldStyle && (oldStyle->visibility() != newStyle.visibility() || oldStyle->isForceHidden() != newStyle.isForceHidden()))
+        if (oldStyle && (oldStyle->visibility() != newStyle->visibility() || oldStyle->isForceHidden() != newStyle->isForceHidden()))
             layer.setNeedsCompositingGeometryUpdate();
         
         // We'll get a diff of Repaint when things like clip-path change; these might affect layer or inner-layer geometry.
@@ -2355,26 +2355,26 @@ void RenderLayerCompositor::layerStyleChanged(Style::Difference diff, RenderLaye
         }
 
         // image rendering mode can determine whether we use device pixel ratio for the backing store.
-        if (oldStyle && oldStyle->imageRendering() != newStyle.imageRendering())
+        if (oldStyle && oldStyle->imageRendering() != newStyle->imageRendering())
             layer.setNeedsCompositingConfigurationUpdate();
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
         // A forced color filter has to be painted, so it decides whether an image can be composited directly.
-        if (oldStyle && oldStyle->appleColorFilterOverride() != newStyle.appleColorFilterOverride())
+        if (oldStyle && oldStyle->appleColorFilterOverride() != newStyle->appleColorFilterOverride())
             layer.setNeedsCompositingConfigurationUpdate();
 #endif
     }
 
     if (diff >= Style::DifferenceResult::RecompositeLayer) {
         if (layer.isComposited()) {
-            bool hitTestingStateChanged = oldStyle && (oldStyle->usedPointerEvents() != newStyle.usedPointerEvents());
+            bool hitTestingStateChanged = oldStyle && (oldStyle->usedPointerEvents() != newStyle->usedPointerEvents());
             if (is<RenderWidget>(layer.renderer()) || hitTestingStateChanged) {
                 // For RenderWidgets this is necessary to get iframe layers hooked up in response to scheduleInvalidateStyleAndLayerComposition().
                 layer.setNeedsCompositingConfigurationUpdate();
             }
             // If we're changing to/from 0 opacity, then we need to reconfigure the layer since we try to
             // skip backing store allocation for opacity:0.
-            if (oldStyle && oldStyle->opacity() != newStyle.opacity() && (oldStyle->opacity().isTransparent() || newStyle.opacity().isTransparent()))
+            if (oldStyle && oldStyle->opacity() != newStyle->opacity() && (oldStyle->opacity().isTransparent() || newStyle->opacity().isTransparent()))
                 layer.setNeedsCompositingConfigurationUpdate();
         }
         if (oldStyle && recompositeChangeRequiresGeometryUpdate(*oldStyle, newStyle)) {
@@ -2458,14 +2458,14 @@ bool RenderLayerCompositor::updateExplicitBacking(RenderLayer& layer, RequiresCo
         backingRequired = needsToBeComposited(layer, queryData) ? BackingRequired::Yes : BackingRequired::No;
     else {
         // Need to fetch viewportConstrainedNotCompositedReason, but without doing all the work that needsToBeComposited does.
-        requiresCompositingForPosition(rendererForCompositingTests(layer), layer, queryData);
+        requiresCompositingForPosition(protect(rendererForCompositingTests(layer)), layer, queryData);
     }
 
     bool hadBacking = layer.isComposited();
     if (backingRequired == BackingRequired::Yes) {
         // If we need to repaint, do so before making backing and disconnecting from the backing provider layer.
         if (!layer.backing())
-            repaintOnCompositingChange(layer, layer.repaintContainer());
+            repaintOnCompositingChange(layer, protect(layer.repaintContainer()));
     }
 
     updateBacking(layer, queryData, nullptr, backingRequired);
@@ -2474,7 +2474,7 @@ bool RenderLayerCompositor::updateExplicitBacking(RenderLayer& layer, RequiresCo
         layer.compositingStatusChanged(queryData.layoutUpToDate);
 
     if (backingRequired == BackingRequired::No && hadBacking)
-        repaintOnCompositingChange(layer, layer.repaintContainer());
+        repaintOnCompositingChange(layer, protect(layer.repaintContainer()));
 
     return hadBacking != layer.isComposited();
 }
@@ -2517,7 +2517,7 @@ bool RenderLayerCompositor::updateBacking(RenderLayer& layer, RequiresCompositin
 #endif
                 updateRootContentLayerClipping();
 
-                if (auto* tiledBacking = layer.backing()->tiledBacking())
+                if (CheckedPtr tiledBacking = layer.backing()->tiledBacking())
                     tiledBacking->setObscuredContentInsets(frameView->obscuredContentInsets());
             }
 
@@ -2559,7 +2559,7 @@ bool RenderLayerCompositor::updateBacking(RenderLayer& layer, RequiresCompositin
 
     if (layerChanged) {
         if (RefPtr renderWidget = dynamicDowncast<RenderWidget>(layer.renderer())) {
-            auto* innerCompositor = frameContentsCompositor(*renderWidget);
+            CheckedPtr innerCompositor = frameContentsCompositor(*renderWidget);
             if (innerCompositor && innerCompositor->usesCompositing())
                 innerCompositor->updateRootLayerAttachment();
         }
@@ -2703,10 +2703,10 @@ void RenderLayerCompositor::computeExtent(const LayerOverlapMap& overlapMap, con
         // Use rectangle that represents union of all possible sticky element positions,
         // because it could be moved around without re-computing overlap.
         auto scrollInflated = m_renderView->frameView().fixedScrollableAreaBoundsInflatedForScrolling(extent.bounds);
-        auto& box = downcast<RenderBoxModelObject>(renderer);
+        CheckedRef box = downcast<RenderBoxModelObject>(renderer);
         StickyPositionViewportConstraints constraints;
-        auto constrainingRect = box.constrainingRectForStickyPosition();
-        box.computeStickyPositionConstraints(constraints, constrainingRect);
+        auto constrainingRect = box->constrainingRectForStickyPosition();
+        box->computeStickyPositionConstraints(constraints, constrainingRect);
         auto stickyBounds = LayoutRect(constraints.computeStickyExtent());
         // extent.bounds includes the current sticky offset, but the sticky extent is relative to the box without that offset,
         // so remove the offset when positioning the sticky extent.
@@ -4327,7 +4327,7 @@ bool RenderLayerCompositor::requiresCompositingForPosition(RenderLayerModelObjec
         return layer.isComposited();
     }
 
-    auto container = renderer.container();
+    CheckedPtr container = renderer.container();
     ASSERT(container);
 
     // Don't promote fixed position elements that are descendants of a non-view container, e.g. transformed elements.

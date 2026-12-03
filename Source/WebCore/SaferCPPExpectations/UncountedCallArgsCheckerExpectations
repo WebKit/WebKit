@@ -1,7 +1,4 @@
 StyleChangedAnimatablePropertiesGenerated.cpp
-rendering/RenderBlock.cpp
-rendering/RenderBox.cpp
-rendering/RenderElement.cpp
 rendering/RenderGeometryMap.cpp
 rendering/RenderLayer.cpp
 rendering/RenderLayerBacking.cpp

@@ -139,7 +139,7 @@ bool RenderImageResource::currentFrameIsComplete() const
 {
     if (!m_styleImage)
         return false;
-    return protect(m_styleImage)->currentFrameIsComplete(m_renderer.get());
+    return protect(m_styleImage)->currentFrameIsComplete(protect(m_renderer));
 }
 
 bool RenderImageResource::hasDecodedImage() const
@@ -159,7 +159,7 @@ NaturalDimensions RenderImageResource::naturalDimensions() const
 
     if (!m_styleImage)
         return NaturalDimensions::none();
-    return protect(m_styleImage)->naturalDimensions(*m_renderer, ReplacedElementIntrinsicSizing { });
+    return protect(m_styleImage)->naturalDimensions(*protect(m_renderer), ReplacedElementIntrinsicSizing { });
 }
 
 std::optional<FloatSize> RenderImageResource::usedImageSize(FloatSize containerSize) const
