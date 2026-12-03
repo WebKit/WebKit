@@ -5334,4 +5334,6 @@ webkit.org/b/331822 webanimations/custom-effect/custom-effect.html [ Pass Failur
 imported/w3c/web-platform-tests/css/css-overscroll-behavior/overscroll-behavior-keyboard-scroll.html [ Skip ]
 imported/w3c/web-platform-tests/css/css-overscroll-behavior/overscroll-behavior-root.html [ Skip ]
 imported/w3c/web-platform-tests/css/css-overscroll-behavior/overscroll-behavior-single-axis-keyboard.html [ Skip ]
+# The test wheel scrolls the parent much further than the requested 50px, so the scroller of the second case ends up out of view.
+imported/w3c/web-platform-tests/css/css-overscroll-behavior/overscroll-behavior-single-axis.html [ Skip ]
 imported/w3c/web-platform-tests/css/css-overscroll-behavior/overscroll-behavior-without-overflow.html [ Skip ]

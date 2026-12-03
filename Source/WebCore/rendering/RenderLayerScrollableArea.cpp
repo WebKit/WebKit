@@ -1065,18 +1065,22 @@ int RenderLayerScrollableArea::horizontalScrollbarHeight(OverlayScrollbarSizeRel
     return hBar->height();
 }
 
+// overscroll-behavior only applies in an axis the box can scroll in, so a single-axis scroll container doesn't stop
+// scroll chaining in its overflow: clip axis (https://github.com/w3c/csswg-drafts/issues/12289).
 OverscrollBehavior RenderLayerScrollableArea::horizontalOverscrollBehavior() const
 {
-    if (m_layer.renderBox())
-        return m_layer.renderer().style().overscrollBehaviorX();
-    return OverscrollBehavior::Auto;
+    if (!m_layer.renderBox())
+        return OverscrollBehavior::Auto;
+    CheckedRef style = m_layer.renderer().style();
+    return isScrollableOverflow(style->overflowX()) ? style->overscrollBehaviorX() : OverscrollBehavior::Auto;
 }
 
 OverscrollBehavior RenderLayerScrollableArea::verticalOverscrollBehavior() const
 {
-    if (m_layer.renderBox())
-        return m_layer.renderer().style().overscrollBehaviorY();
-    return OverscrollBehavior::Auto;
+    if (!m_layer.renderBox())
+        return OverscrollBehavior::Auto;
+    CheckedRef style = m_layer.renderer().style();
+    return isScrollableOverflow(style->overflowY()) ? style->overscrollBehaviorY() : OverscrollBehavior::Auto;
 }
 
 Color RenderLayerScrollableArea::scrollbarThumbColorStyle() const
