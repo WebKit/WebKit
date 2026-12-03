@@ -1851,6 +1851,7 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
 #if ENABLE(SPATIAL_PORTAL)
     updateIsHostedInSpatialPortalScene();
 #endif
+    m_graphicsLayer->setEscapesClippingAncestor(renderer->isFixedPositioned() && m_owningLayer.behavesAsFixed() && m_owningLayer.hasCompositedScrollingAncestor());
     updateBlendMode(style);
     updateContentsScalingFilters(style);
 

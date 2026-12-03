@@ -1013,6 +1013,14 @@ void GraphicsLayerCA::setIsHostedInSpatialPortalScene(bool hosted)
     noteLayerPropertyChanged(HostedInSpatialPortalSceneChanged);
 }
 #endif
+void GraphicsLayerCA::setEscapesClippingAncestor(bool escapes)
+{
+    if (escapes == escapesClippingAncestor())
+        return;
+
+    GraphicsLayer::setEscapesClippingAncestor(escapes);
+    noteLayerPropertyChanged(EscapesClippingAncestorChanged);
+}
 
 void GraphicsLayerCA::setBackdropFiltersRect(const FloatRoundedRect& backdropFiltersRect)
 {
@@ -2475,6 +2483,8 @@ void GraphicsLayerCA::commitLayerChangesBeforeSublayers(CommitState& commitState
     if (m_uncommittedChanges & HostedInSpatialPortalSceneChanged)
         updatePrimaryLayerHidden();
 #endif
+    if (m_uncommittedChanges & EscapesClippingAncestorChanged)
+        updateEscapesClippingAncestor();
 
     if (m_uncommittedChanges & BackdropFiltersRectChanged)
         updateBackdropFiltersRect();
@@ -3034,6 +3044,11 @@ void GraphicsLayerCA::updateBackdropRoot()
 void GraphicsLayerCA::updateHidesFromScreenCapture()
 {
     protect(m_layer)->setHidesFromScreenCapture(hidesFromScreenCapture());
+}
+
+void GraphicsLayerCA::updateEscapesClippingAncestor()
+{
+    protect(m_layer)->setEscapesClippingAncestor(escapesClippingAncestor());
 }
 
 void GraphicsLayerCA::updateBlendMode()
@@ -5020,6 +5035,7 @@ ASCIILiteral GraphicsLayerCA::layerChangeAsString(LayerChange layerChange)
 #if ENABLE(SPATIAL_PORTAL)
     case LayerChange::HostedInSpatialPortalSceneChanged: return "HostedInSpatialPortalSceneChanged"_s;
 #endif
+    case LayerChange::EscapesClippingAncestorChanged: return "EscapesClippingAncestorChanged"_s;
     }
     ASSERT_NOT_REACHED();
     return ""_s;
@@ -5216,6 +5232,7 @@ void GraphicsLayerCA::changeLayerTypeTo(PlatformCALayer::LayerType newLayerType)
 #endif
         | ShadowPathChanged
         | HidesFromScreenCaptureChanged
+        | EscapesClippingAncestorChanged
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION) || HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
         | CoverageRectChanged);
 #else

@@ -312,6 +312,13 @@ bool RemoteLayerTreeHost::updateLayerTree(const IPC::Connection& connection, con
 
         RemoteLayerTreePropertyApplier::applyProperties(*node, this, properties, m_nodes);
 
+        if (properties.changedProperties.contains(LayerChange::EscapesClippingAncestorChanged)) {
+            if (properties.escapesClippingAncestor)
+                m_clipEscapingPortals.add(layerID, nullptr);
+            else if (auto portal = m_clipEscapingPortals.take(layerID))
+                [portal removeFromSuperlayer];
+        }
+
         if (properties.changedProperties.contains(LayerChange::DisplayOnlyImageChanged))
             applyDisplayOnlyImage(*node, processIdentifier, properties.displayOnlyImage);
 
@@ -328,6 +335,8 @@ bool RemoteLayerTreeHost::updateLayerTree(const IPC::Connection& connection, con
 
     for (auto& destroyedLayer : transaction.destroyedLayers())
         layerWillBeRemoved(processIdentifier, destroyedLayer);
+
+    updateClipEscapingPortals();
 
     // Drop the contents of any layers which were unparented; the Web process will re-send
     // the backing store in the commit that reparents them.
@@ -353,6 +362,49 @@ bool RemoteLayerTreeHost::updateLayerTree(const IPC::Connection& connection, con
 #endif
 
     return rootLayerChanged;
+}
+
+void RemoteLayerTreeHost::updateClipEscapingPortals()
+{
+    // Draw the layer through a portal placed last among its clipping ancestor's siblings, so the clip does not apply.
+    Vector<WebCore::PlatformLayerIdentifier> staleLayerIDs;
+    for (auto& entry : m_clipEscapingPortals) {
+        RefPtr node = nodeForID(entry.key);
+        if (!node) {
+            staleLayerIDs.append(entry.key);
+            continue;
+        }
+
+        RetainPtr sourceLayer = node->layer();
+        RetainPtr<CALayer> clippingLayer = [sourceLayer superlayer];
+        while (clippingLayer && ![clippingLayer masksToBounds])
+            clippingLayer = [clippingLayer superlayer];
+
+        RetainPtr hostLayer = [clippingLayer superlayer];
+        if (!hostLayer) {
+            [entry.value removeFromSuperlayer];
+            continue;
+        }
+
+        if (!entry.value) {
+            RetainPtr portal = adoptNS([[CAPortalLayer alloc] init]);
+            [portal setName:@"clip-escaping portal"];
+            [portal setSourceLayer:sourceLayer.get()];
+            [portal setHidesSourceLayer:YES];
+            [portal setMatchesPosition:YES];
+            [portal setMatchesTransform:YES];
+            [portal setMatchesOpacity:YES];
+            entry.value = WTF::move(portal);
+        }
+
+        if ([[hostLayer sublayers] lastObject] != entry.value.get())
+            [hostLayer addSublayer:entry.value.get()];
+    }
+
+    for (auto layerID : staleLayerIDs) {
+        if (auto portal = m_clipEscapingPortals.take(layerID))
+            [portal removeFromSuperlayer];
+    }
 }
 
 void RemoteLayerTreeHost::asyncSetLayerContents(PlatformLayerIdentifier layerID, WebKit::RemoteLayerBackingStoreProperties&& properties)

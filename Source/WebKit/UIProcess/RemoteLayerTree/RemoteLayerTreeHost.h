@@ -41,6 +41,7 @@
 #endif
 
 OBJC_CLASS CAAnimation;
+OBJC_CLASS CALayer;
 OBJC_CLASS WKAnimationDelegate;
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
 OBJC_CLASS UIScrollView;
@@ -140,6 +141,7 @@ private:
 
     void applyDisplayOnlyImage(RemoteLayerTreeNode&, WebCore::ProcessIdentifier sender, Markable<RemoteSnapshotIdentifier>);
     void layerWillBeRemoved(WebCore::ProcessIdentifier, WebCore::PlatformLayerIdentifier);
+    void updateClipEscapingPortals();
 
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
     void updateScrollViewsHidingInteractionRegions();
@@ -154,6 +156,7 @@ private:
     HashMap<WebCore::ProcessIdentifier, HashSet<WebCore::PlatformLayerIdentifier>> m_hostedLayersInProcess;
     HashMap<WebCore::PlatformLayerIdentifier, RetainPtr<WKAnimationDelegate>> m_animationDelegates;
     HashMap<RemoteSnapshotIdentifier, RetainPtr<id>> m_displayOnlyImages;
+    HashMap<WebCore::PlatformLayerIdentifier, RetainPtr<CALayer>> m_clipEscapingPortals;
 #if HAVE(AVKIT)
     HashMap<WebCore::PlatformLayerIdentifier, PlaybackSessionContextIdentifier> m_videoLayers;
 #endif

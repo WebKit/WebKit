@@ -69,6 +69,7 @@ enum class LayerChangeIndex : size_t {
 #if ENABLE(THREADED_ANIMATIONS)
     AnimationExtentChanged,
 #endif
+    EscapesClippingAncestorChanged,
 };
 
 enum class LayerChange : uint64_t {
@@ -135,6 +136,7 @@ enum class LayerChange : uint64_t {
 #if ENABLE(THREADED_ANIMATIONS)
     AnimationExtentChanged              = 1LLU << static_cast<size_t>(LayerChangeIndex::AnimationExtentChanged),
 #endif
+    EscapesClippingAncestorChanged      = 1LLU << static_cast<size_t>(LayerChangeIndex::EscapesClippingAncestorChanged),
 };
 
 struct RemoteLayerBackingStoreOrProperties {
@@ -244,6 +246,7 @@ struct LayerProperties {
 #if ENABLE(THREADED_ANIMATIONS)
     std::optional<WebCore::FloatRect> animationExtent;
 #endif
+    bool escapesClippingAncestor { false };
 };
 
 }

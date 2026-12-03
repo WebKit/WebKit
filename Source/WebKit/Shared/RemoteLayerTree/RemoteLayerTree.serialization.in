@@ -85,6 +85,7 @@ header: "RemoteLayerTreeTransaction.h"
 #if ENABLE(THREADED_ANIMATIONS)
     AnimationExtentChanged
 #endif
+    EscapesClippingAncestorChanged
 };
 
 header: "RemoteLayerBackingStore.h"
@@ -254,6 +255,7 @@ headers: "LayerProperties.h" "PlatformCALayerRemote.h"
 #if ENABLE(THREADED_ANIMATIONS)
     [OptionalTupleBit=WebKit::LayerChange::AnimationExtentChanged] std::optional<WebCore::FloatRect> animationExtent;
 #endif
+    [OptionalTupleBit=WebKit::LayerChange::EscapesClippingAncestorChanged] bool escapesClippingAncestor;
 };
 
 using WebKit::LayerHostingContextID = uint32_t;

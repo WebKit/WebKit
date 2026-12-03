@@ -167,6 +167,7 @@ public:
     void setShadowPath(const Path&) override;
 
     void setHidesFromScreenCapture(bool) override;
+    void setEscapesClippingAncestor(bool) override;
 
     void setAntialiasesEdges(bool) override;
 

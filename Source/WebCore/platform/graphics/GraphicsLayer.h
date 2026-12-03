@@ -571,6 +571,8 @@ public:
     virtual void setIsHostedInSpatialPortalScene(bool hosted) { m_isHostedInSpatialPortalScene = hosted; }
     bool isHostedInSpatialPortalScene() const { return m_isHostedInSpatialPortalScene; }
 #endif
+    virtual void setEscapesClippingAncestor(bool escapes) { m_escapesClippingAncestor = escapes; }
+    bool escapesClippingAncestor() const { return m_escapesClippingAncestor; }
 
 protected:
     WEBCORE_EXPORT explicit GraphicsLayer(Type, GraphicsLayerClient&);
@@ -682,6 +684,7 @@ protected:
     bool m_isMaskLayer : 1;
     bool m_isBackdropRoot : 1;
     bool m_hidesFromScreenCapture : 1;
+    bool m_escapesClippingAncestor : 1;
     bool m_isTrackingDisplayListReplay : 1;
     bool m_userInteractionEnabled : 1;
     bool m_canDetachBackingStore : 1;
