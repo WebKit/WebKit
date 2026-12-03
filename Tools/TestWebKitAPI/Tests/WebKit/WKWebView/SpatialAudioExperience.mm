@@ -28,9 +28,11 @@
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
+#import <WebCore/SpatialAudioExperienceHelper.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <wtf/RetainPtr.h>
+#import <wtf/text/WTFString.h>
 
 #if HAVE(SPATIAL_AUDIO_EXPERIENCE)
 
@@ -133,6 +135,70 @@ TEST(SpatialAudioExperience, AudioOnly)
 
     TestWebKitAPI::Util::run(&isDone);
 }
+
+static String anchoringStrategyForOptions(const WebCore::SpatialAudioExperienceOptions& options)
+{
+    RetainPtr experience = WebCore::createSpatialAudioExperienceWithOptions(options);
+    return WebCore::spatialAudioExperienceDescription(experience.get());
+}
+
+TEST(SpatialAudioExperience, AnchoringStrategyForInlinePlayback)
+{
+    EXPECT_EQ("{CAHeadTrackedSpatialAudio: soundStageSize(0), anchoringStrategy: {CAAutomaticAnchoringStrategy}}"_s, anchoringStrategyForOptions({
+        .hasLayer = true,
+        .isVisible = true,
+        .sceneIdentifier = "test-scene"_s,
+    }));
+
+    EXPECT_EQ("{CAHeadTrackedSpatialAudio: soundStageSize(0), anchoringStrategy: {CASceneAnchoringStrategy: sceneId: test-scene}}"_s, anchoringStrategyForOptions({
+        .hasLayer = true,
+        .isVisible = false,
+        .sceneIdentifier = "test-scene"_s,
+    }));
+
+    EXPECT_EQ("{CAHeadTrackedSpatialAudio: soundStageSize(0), anchoringStrategy: {CAAutomaticAnchoringStrategy}}"_s, anchoringStrategyForOptions({
+        .hasLayer = true,
+        .isVisible = false,
+    }));
+}
+
+#if HAVE(SPATIAL_TRACKING_LABEL)
+
+TEST(SpatialAudioExperience, AnchoringStrategyWhileEnteringTetheredPlayback)
+{
+    constexpr auto label = "11E69E7E-1234-4321-ABCD-0123456789AB"_s;
+
+    EXPECT_EQ("{CAHeadTrackedSpatialAudio: soundStageSize(0), anchoringStrategy: {CAAudioTetherAnchoringStrategy: identifier: 11E69E7E-1234-4321-ABCD-0123456789AB}}"_s, anchoringStrategyForOptions({
+        .hasLayer = true,
+        .hasTarget = true,
+        .isVisible = true,
+        .sceneIdentifier = "test-scene"_s,
+        .spatialTrackingLabel = label,
+    }));
+
+    EXPECT_EQ("{CAHeadTrackedSpatialAudio: soundStageSize(0), anchoringStrategy: {CASceneAnchoringStrategy: sceneId: test-scene}}"_s, anchoringStrategyForOptions({
+        .hasLayer = true,
+        .hasTarget = false,
+        .isVisible = true,
+        .sceneIdentifier = "test-scene"_s,
+        .spatialTrackingLabel = label,
+    }));
+
+    EXPECT_EQ("{CAHeadTrackedSpatialAudio: soundStageSize(0), anchoringStrategy: {CAAutomaticAnchoringStrategy}}"_s, anchoringStrategyForOptions({
+        .hasLayer = true,
+        .hasTarget = true,
+        .isVisible = true,
+    }));
+
+    EXPECT_EQ("{CAHeadTrackedSpatialAudio: soundStageSize(0), anchoringStrategy: {CAAutomaticAnchoringStrategy}}"_s, anchoringStrategyForOptions({
+        .hasLayer = true,
+        .hasTarget = false,
+        .isVisible = true,
+        .spatialTrackingLabel = label,
+    }));
+}
+
+#endif // HAVE(SPATIAL_TRACKING_LABEL)
 
 }
 

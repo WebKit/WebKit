@@ -992,7 +992,7 @@ void MediaPlayerPrivateMediaSourceAVFObjC::acceleratedRenderingStateChanged()
     bool canBeAccelerated = player && player->renderingCanBeAccelerated();
 
     // Don't create a layer if the player is not visible:
-    if (shouldTeardownOnVisibilityChange())
+    if (shouldTeardownOnVisibilityChange() && !m_isInFullscreenOrPictureInPicture)
         canBeAccelerated = canBeAccelerated && m_pageIsVisible && m_viewportVisibility != ViewportVisibility::NotVisible;
     m_renderer->renderingCanBeAcceleratedChanged(canBeAccelerated);
 }

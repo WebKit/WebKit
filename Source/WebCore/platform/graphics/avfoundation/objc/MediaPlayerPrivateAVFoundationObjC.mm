@@ -4324,6 +4324,9 @@ bool MediaPlayerPrivateAVFoundationObjC::shouldAttachLayerToPlayer()
     if (m_disableTeardownOnVisibilityChange)
         return true;
 
+    if (m_isInFullscreenOrPictureInPicture)
+        return true;
+
     if (!pageIsVisible())
         return false;
 
