@@ -139,24 +139,25 @@ struct SameSizeAsRenderBox : public RenderBoxModelObject {
     LayoutRect borderBoxRectInContainer;
     LayoutBoxExtent marginBox;
     LayoutUnit preferredLogicalWidths[2];
-    void* pointers[2];
+    void* pointers[1];
 };
 
 static_assert(sizeof(RenderBox) == sizeof(SameSizeAsRenderBox), "RenderBox should stay small");
 
 using namespace HTMLNames;
 
-struct RenderBoxOverridingSizes {
-    WTF_MAKE_TZONE_ALLOCATED_INLINE(RenderBoxOverridingSizes);
-public:
-    std::optional<LayoutUnit> borderBoxLogicalWidth;
-    std::optional<LayoutUnit> borderBoxLogicalHeight;
-    std::optional<Style::PreferredSize> logicalWidthForFlexBasisComputation;
-    std::optional<Style::PreferredSize> logicalHeightForFlexBasisComputation;
-    // FIXME: We should store these based on physical direction.
-    std::optional<RenderBox::GridAreaSize> gridAreaContentLogicalWidth;
-    std::optional<RenderBox::GridAreaSize> gridAreaContentLogicalHeight;
-};
+using OverrideSizeMap = SingleThreadWeakHashMap<const RenderBox, LayoutUnit>;
+static OverrideSizeMap* gOverridingLogicalHeightMap = nullptr;
+static OverrideSizeMap* gOverridingLogicalWidthMap = nullptr;
+
+using OverridingPreferredSizeMap = SingleThreadWeakHashMap<const RenderBox, Style::PreferredSize>;
+static OverridingPreferredSizeMap* gOverridingLogicalHeightMapForFlexBasisComputation = nullptr;
+static OverridingPreferredSizeMap* gOverridingLogicalWidthMapForFlexBasisComputation = nullptr;
+
+// FIXME: We should store these based on physical direction.
+using OverrideOptionalSizeMap = SingleThreadWeakHashMap<const RenderBox, RenderBox::GridAreaSize>;
+static OverrideOptionalSizeMap* gGridAreaContentLogicalHeightMap = nullptr;
+static OverrideOptionalSizeMap* gGridAreaContentLogicalWidthMap = nullptr;
 
 // Size of border belt for autoscroll. When mouse pointer in border belt,
 // autoscroll is started.
@@ -1591,33 +1592,30 @@ LayoutUnit RenderBox::maxContentLogicalWidthContribution() const
     return maxContentLogicalWidthContribution;
 }
 
-RenderBoxOverridingSizes& RenderBox::ensureOverridingSizes()
-{
-    if (!m_overridingSizes)
-        lazyInitialize(m_overridingSizes, makeUnique<RenderBoxOverridingSizes>());
-    return *m_overridingSizes;
-}
-
 void RenderBox::setOverridingBorderBoxLogicalHeight(LayoutUnit height)
 {
-    ensureOverridingSizes().borderBoxLogicalHeight = height;
+    if (!gOverridingLogicalHeightMap)
+        gOverridingLogicalHeightMap = new OverrideSizeMap();
+    gOverridingLogicalHeightMap->set(*this, height);
 }
 
 void RenderBox::setOverridingBorderBoxLogicalWidth(LayoutUnit width)
 {
-    ensureOverridingSizes().borderBoxLogicalWidth = width;
+    if (!gOverridingLogicalWidthMap)
+        gOverridingLogicalWidthMap = new OverrideSizeMap();
+    gOverridingLogicalWidthMap->set(*this, width);
 }
 
 void RenderBox::clearOverridingBorderBoxLogicalHeight()
 {
-    if (m_overridingSizes)
-        m_overridingSizes->borderBoxLogicalHeight = std::nullopt;
+    if (gOverridingLogicalHeightMap)
+        gOverridingLogicalHeightMap->remove(*this);
 }
 
 void RenderBox::clearOverridingBorderBoxLogicalWidth()
 {
-    if (m_overridingSizes)
-        m_overridingSizes->borderBoxLogicalWidth = std::nullopt;
+    if (gOverridingLogicalWidthMap)
+        gOverridingLogicalWidthMap->remove(*this);
 }
 
 void RenderBox::clearOverridingSize()
@@ -1628,12 +1626,20 @@ void RenderBox::clearOverridingSize()
 
 std::optional<LayoutUnit> RenderBox::overridingBorderBoxLogicalWidth() const
 {
-    return m_overridingSizes ? m_overridingSizes->borderBoxLogicalWidth : std::nullopt;
+    if (!gOverridingLogicalWidthMap)
+        return { };
+    if (auto result = gOverridingLogicalWidthMap->find(*this); result != gOverridingLogicalWidthMap->end())
+        return result->value;
+    return { };
 }
 
 std::optional<LayoutUnit> RenderBox::overridingBorderBoxLogicalHeight() const
 {
-    return m_overridingSizes ? m_overridingSizes->borderBoxLogicalHeight : std::nullopt;
+    if (!gOverridingLogicalHeightMap)
+        return { };
+    if (auto result = gOverridingLogicalHeightMap->find(*this); result != gOverridingLogicalHeightMap->end())
+        return result->value;
+    return { };
 }
 
 std::optional<RenderBox::GridAreaSize> RenderBox::gridAreaContentWidth(WritingMode writingMode) const
@@ -1652,68 +1658,91 @@ std::optional<RenderBox::GridAreaSize> RenderBox::gridAreaContentHeight(WritingM
 
 std::optional<RenderBox::GridAreaSize> RenderBox::gridAreaContentLogicalWidth() const
 {
-    return m_overridingSizes ? m_overridingSizes->gridAreaContentLogicalWidth : std::nullopt;
+    if (!gGridAreaContentLogicalWidthMap)
+        return { };
+    if (auto result = gGridAreaContentLogicalWidthMap->find(*this); result != gGridAreaContentLogicalWidthMap->end())
+        return result->value;
+    return { };
 }
 
 std::optional<RenderBox::GridAreaSize> RenderBox::gridAreaContentLogicalHeight() const
 {
-    return m_overridingSizes ? m_overridingSizes->gridAreaContentLogicalHeight : std::nullopt;
+    if (!gGridAreaContentLogicalHeightMap)
+        return { };
+    if (auto result = gGridAreaContentLogicalHeightMap->find(*this); result != gGridAreaContentLogicalHeightMap->end())
+        return result->value;
+    return { };
 }
 
 void RenderBox::setGridAreaContentLogicalWidth(GridAreaSize logicalWidth)
 {
-    ensureOverridingSizes().gridAreaContentLogicalWidth = logicalWidth;
+    if (!gGridAreaContentLogicalWidthMap)
+        gGridAreaContentLogicalWidthMap = new OverrideOptionalSizeMap;
+    gGridAreaContentLogicalWidthMap->set(*this, logicalWidth);
 }
 
 void RenderBox::setGridAreaContentLogicalHeight(GridAreaSize logicalHeight)
 {
-    ensureOverridingSizes().gridAreaContentLogicalHeight = logicalHeight;
+    if (!gGridAreaContentLogicalHeightMap)
+        gGridAreaContentLogicalHeightMap = new OverrideOptionalSizeMap;
+    gGridAreaContentLogicalHeightMap->set(*this, logicalHeight);
 }
 
 void RenderBox::clearGridAreaContentSize()
 {
-    if (!m_overridingSizes)
-        return;
-    m_overridingSizes->gridAreaContentLogicalWidth = std::nullopt;
-    m_overridingSizes->gridAreaContentLogicalHeight = std::nullopt;
+    if (gGridAreaContentLogicalWidthMap)
+        gGridAreaContentLogicalWidthMap->remove(*this);
+    clearGridAreaContentLogicalHeight();
 }
 
 void RenderBox::clearGridAreaContentLogicalHeight()
 {
-    if (m_overridingSizes)
-        m_overridingSizes->gridAreaContentLogicalHeight = std::nullopt;
+    if (gGridAreaContentLogicalHeightMap)
+        gGridAreaContentLogicalHeightMap->remove(*this);
 }
 
 std::optional<Style::PreferredSize> RenderBox::overridingLogicalHeightForFlexBasisComputation() const
 {
-    return m_overridingSizes ? m_overridingSizes->logicalHeightForFlexBasisComputation : std::nullopt;
+    if (!gOverridingLogicalHeightMapForFlexBasisComputation)
+        return { };
+    if (auto result = gOverridingLogicalHeightMapForFlexBasisComputation->find(*this); result != gOverridingLogicalHeightMapForFlexBasisComputation->end())
+        return result->value;
+    return { };
 }
 
 void RenderBox::setOverridingBorderBoxLogicalHeightForFlexBasisComputation(const Style::PreferredSize& logicalHeight)
 {
-    ensureOverridingSizes().logicalHeightForFlexBasisComputation = logicalHeight;
+    if (!gOverridingLogicalHeightMapForFlexBasisComputation)
+        gOverridingLogicalHeightMapForFlexBasisComputation = new OverridingPreferredSizeMap();
+    gOverridingLogicalHeightMapForFlexBasisComputation->set(*this, logicalHeight);
 }
 
 void RenderBox::clearOverridingLogicalHeightForFlexBasisComputation()
 {
-    if (m_overridingSizes)
-        m_overridingSizes->logicalHeightForFlexBasisComputation = std::nullopt;
+    if (gOverridingLogicalHeightMapForFlexBasisComputation)
+        gOverridingLogicalHeightMapForFlexBasisComputation->remove(*this);
 }
 
 std::optional<Style::PreferredSize> RenderBox::overridingLogicalWidthForFlexBasisComputation() const
 {
-    return m_overridingSizes ? m_overridingSizes->logicalWidthForFlexBasisComputation : std::nullopt;
+    if (!gOverridingLogicalWidthMapForFlexBasisComputation)
+        return { };
+    if (auto result = gOverridingLogicalWidthMapForFlexBasisComputation->find(*this); result != gOverridingLogicalWidthMapForFlexBasisComputation->end())
+        return result->value;
+    return { };
 }
 
 void RenderBox::setOverridingBorderBoxLogicalWidthForFlexBasisComputation(const Style::PreferredSize& logicalWidth)
 {
-    ensureOverridingSizes().logicalWidthForFlexBasisComputation = logicalWidth;
+    if (!gOverridingLogicalWidthMapForFlexBasisComputation)
+        gOverridingLogicalWidthMapForFlexBasisComputation = new OverridingPreferredSizeMap();
+    gOverridingLogicalWidthMapForFlexBasisComputation->set(*this, logicalWidth);
 }
 
 void RenderBox::clearOverridingLogicalWidthForFlexBasisComputation()
 {
-    if (m_overridingSizes)
-        m_overridingSizes->logicalWidthForFlexBasisComputation = std::nullopt;
+    if (gOverridingLogicalWidthMapForFlexBasisComputation)
+        gOverridingLogicalWidthMapForFlexBasisComputation->remove(*this);
 }
 
 LayoutUnit RenderBox::adjustBorderBoxLogicalWidthForBoxSizing(const Style::Length<CSS::NonnegativeLayoutUnitClamped, float>& logicalWidth) const

@@ -44,7 +44,6 @@ class RenderBoxFragmentInfo;
 class RenderFragmentContainer;
 class PositionedLayoutConstraints;
 struct PaintInfo;
-struct RenderBoxOverridingSizes;
 
 
 enum class IsComputingIntrinsicSize : bool { No, Yes };
@@ -426,9 +425,9 @@ public:
     NODELETE std::optional<LayoutUnit> overridingBorderBoxLogicalHeight() const;
     void setOverridingBorderBoxLogicalHeight(LayoutUnit);
     void setOverridingBorderBoxLogicalWidth(LayoutUnit);
-    NODELETE void clearOverridingBorderBoxLogicalHeight();
-    NODELETE void clearOverridingBorderBoxLogicalWidth();
-    NODELETE void clearOverridingSize();
+    void clearOverridingBorderBoxLogicalHeight();
+    void clearOverridingBorderBoxLogicalWidth();
+    void clearOverridingSize();
 
     // Grid item's containing block is not the grid container, but the grid area, for which we don't have a renderer.
     using GridAreaSize = std::optional<LayoutUnit>;
@@ -438,8 +437,8 @@ public:
     NODELETE std::optional<GridAreaSize> gridAreaContentLogicalHeight() const;
     void setGridAreaContentLogicalWidth(GridAreaSize);
     void setGridAreaContentLogicalHeight(GridAreaSize);
-    NODELETE void clearGridAreaContentSize();
-    NODELETE void clearGridAreaContentLogicalHeight();
+    void clearGridAreaContentSize();
+    void clearGridAreaContentLogicalHeight();
 
     // These are currently only used by Flexbox code. In some cases we must layout flex items with a different main size
     // (the size in the main direction) than the one specified by the item in order to compute the value of flex basis, i.e.,
@@ -448,8 +447,8 @@ public:
     NODELETE std::optional<Style::PreferredSize> overridingLogicalWidthForFlexBasisComputation() const;
     void setOverridingBorderBoxLogicalHeightForFlexBasisComputation(const Style::PreferredSize&);
     void setOverridingBorderBoxLogicalWidthForFlexBasisComputation(const Style::PreferredSize&);
-    NODELETE void clearOverridingLogicalHeightForFlexBasisComputation();
-    NODELETE void clearOverridingLogicalWidthForFlexBasisComputation();
+    void clearOverridingLogicalHeightForFlexBasisComputation();
+    void clearOverridingLogicalWidthForFlexBasisComputation();
 
     bool percentageLogicalHeightIsResolvable() const;
     bool logicalHeightBehavesAsAuto() const;
@@ -746,11 +745,7 @@ protected:
     // Our overflow information.
     std::unique_ptr<RenderOverflow> m_overflow;
 
-    const std::unique_ptr<RenderBoxOverridingSizes> m_overridingSizes;
-
 private:
-    RenderBoxOverridingSizes& ensureOverridingSizes();
-
     void computeIntrinsicLogicalWidthContributionsIfNeeded();
 
     // Used to store state between styleWillChange and styleDidChange
