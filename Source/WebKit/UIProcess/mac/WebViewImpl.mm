@@ -8259,6 +8259,11 @@ void WebViewImpl::updateAllowsSeparatorForScrollPocket()
         return;
 
     [m_topScrollPocket setAllowsSeparator:^{
+        // Disable the separator during automation testing so that it doesn't
+        // appear in screenshots.
+        if (m_page->isControlledByAutomation())
+            return NO;
+
         if ([view _hasVisibleColorExtensionView:BoxSide::Top])
             return NO;
 

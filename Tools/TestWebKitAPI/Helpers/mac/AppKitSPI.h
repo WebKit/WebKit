@@ -125,6 +125,9 @@ NSString * const NSInspectorBarTextAlignmentItemIdentifier = @"NSInspectorBarTex
 @property (readonly, strong) NSView *captureView;
 @property (copy, nullable) NSColor *captureColor;
 @property BOOL prefersSolidColorHardPocket;
+#if HAVE(LIQUID_GLASS_ADJUSTMENTS)
+@property BOOL allowsSeparator;
+#endif
 @end
 
 @interface NSImage (SPI)

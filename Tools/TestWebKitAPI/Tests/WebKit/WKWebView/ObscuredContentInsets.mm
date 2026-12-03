@@ -408,6 +408,51 @@ TEST(ObscuredContentInsets, PreferSolidColorHardPocket)
     EXPECT_FALSE([topScrollPocket prefersSolidColorHardPocket]);
 }
 
+#if HAVE(LIQUID_GLASS_ADJUSTMENTS)
+
+TEST(ObscuredContentInsets, ScrollPocketSeparatorHiddenWhenScrolledToTop)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 600, 400)]);
+    [webView setObscuredContentInsets:NSEdgeInsetsMake(100, 0, 0, 0)];
+    [webView waitForNextPresentationUpdate];
+    [webView synchronouslyLoadTestPageNamed:@"lots-of-text"];
+
+    RetainPtr topScrollPocket = [webView _topScrollPocket];
+    EXPECT_NOT_NULL(topScrollPocket);
+    EXPECT_FALSE([topScrollPocket allowsSeparator]);
+
+    [webView objectByEvaluatingJavaScript:@"scrollTo(0, 100)"];
+    Util::waitForConditionWithLogging([topScrollPocket] {
+        return [topScrollPocket allowsSeparator];
+    }, 3, @"Expected the scroll pocket separator after scrolling down");
+
+    [webView objectByEvaluatingJavaScript:@"scrollTo(0, 0)"];
+    Util::waitForConditionWithLogging([topScrollPocket] {
+        return ![topScrollPocket allowsSeparator];
+    }, 3, @"Expected no scroll pocket separator after scrolling back to the top");
+}
+
+TEST(ObscuredContentInsets, ScrollPocketSeparatorHiddenWhenControlledByAutomation)
+{
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration _setControlledByAutomation:YES];
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 600, 400) configuration:configuration]);
+    [webView setObscuredContentInsets:NSEdgeInsetsMake(100, 0, 0, 0)];
+    [webView waitForNextPresentationUpdate];
+    [webView synchronouslyLoadTestPageNamed:@"lots-of-text"];
+
+    RetainPtr topScrollPocket = [webView _topScrollPocket];
+    EXPECT_NOT_NULL(topScrollPocket);
+    EXPECT_FALSE([topScrollPocket allowsSeparator]);
+
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"scrollTo(0, 100); scrollY"] intValue], 100);
+    [webView waitForNextPresentationUpdate];
+    EXPECT_FALSE([topScrollPocket allowsSeparator]);
+}
+
+#endif // HAVE(LIQUID_GLASS_ADJUSTMENTS)
+
 TEST(ObscuredContentInsets, AdjustedColorForTopContentInsetColor)
 {
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 600, 400)]);
