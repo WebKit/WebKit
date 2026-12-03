@@ -1,0 +1,13 @@
+Test that removing the Web Inspector user agent override reaches a main frame that swapped into a new process under site isolation.
+
+
+== Running test suite: SiteIsolation.Page.OverrideUserAgentDeviceSettingsMainFrameProcessSwap
+-- Running test case: SiteIsolation.Page.OverrideUserAgentDeviceSettingsMainFrameProcessSwap.RemoveAfterSwap
+Overriding the user agent...
+Navigating the main frame cross-site...
+PASS: The new main frame process should send the overridden User-Agent header.
+Removing the user agent override...
+Reloading the main frame...
+PASS: The main frame process should send the default User-Agent header after the override is removed.
+PASS: The main frame document should have the default navigator.userAgent after the override is removed.
+

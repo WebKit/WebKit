@@ -31,11 +31,20 @@
 namespace Inspector {
 
 // The emulation overrides applied to a page, in WebCore-native representations (not BiDi wire
-// JSON). Only emulatedMedia exists today; the rest of the BiDi emulation vocabulary (locale,
-// timezone, geolocation, userAgent, screenOrientation, touch, scriptingEnabled) is added per
-// implementation. network_conditions is excluded (it belongs to the Network domain).
+// JSON). The emulated media type, the user agent and the three user preferences exist today; the
+// rest of the BiDi emulation vocabulary (locale, timezone, geolocation, screenOrientation, touch,
+// scriptingEnabled) is added per implementation. network_conditions is excluded (it belongs to the
+// Network domain). An absent value means no override.
 struct EmulationOverrides {
     std::optional<String> emulatedMedia;
+    // Never empty: an empty user agent is no override.
+    std::optional<String> userAgent;
+    // true is Reduce, false is NoPreference.
+    std::optional<bool> prefersReducedMotion;
+    // true is More, false is NoPreference.
+    std::optional<bool> prefersContrast;
+    // true is Dark, false is Light.
+    std::optional<bool> prefersDarkColorScheme;
 };
 
 } // namespace Inspector

@@ -31,9 +31,55 @@
 
 namespace Inspector {
 
-void InspectorBackendSyncState::sendTo(WebKit::WebProcessProxy& process, WebCore::PageIdentifier pageID) const
+bool InspectorBackendSyncState::setUserAgent(const String& userAgent)
 {
-    process.send(Messages::WebInspectorBackend::SetEmulationOverrides(m_overrides), pageID);
+    std::optional<String> newValue;
+    if (!userAgent.isEmpty())
+        newValue = userAgent;
+    if (m_overrides.userAgent == newValue)
+        return false;
+
+    m_overrides.userAgent = WTF::move(newValue);
+    return true;
+}
+
+bool InspectorBackendSyncState::setUserPreference(Protocol::Page::UserPreferenceName preference, std::optional<Protocol::Page::UserPreferenceValue> value)
+{
+    auto valueFor = [&](Protocol::Page::UserPreferenceValue on, Protocol::Page::UserPreferenceValue off) -> std::optional<bool> {
+        if (value == on)
+            return true;
+        if (value == off)
+            return false;
+        return std::nullopt;
+    };
+
+    std::optional<bool>* field = nullptr;
+    std::optional<bool> newValue;
+    switch (preference) {
+    case Protocol::Page::UserPreferenceName::PrefersReducedMotion:
+        field = &m_overrides.prefersReducedMotion;
+        newValue = valueFor(Protocol::Page::UserPreferenceValue::Reduce, Protocol::Page::UserPreferenceValue::NoPreference);
+        break;
+    case Protocol::Page::UserPreferenceName::PrefersContrast:
+        field = &m_overrides.prefersContrast;
+        newValue = valueFor(Protocol::Page::UserPreferenceValue::More, Protocol::Page::UserPreferenceValue::NoPreference);
+        break;
+    case Protocol::Page::UserPreferenceName::PrefersColorScheme:
+        field = &m_overrides.prefersDarkColorScheme;
+        newValue = valueFor(Protocol::Page::UserPreferenceValue::Dark, Protocol::Page::UserPreferenceValue::Light);
+        break;
+    }
+
+    if (!field || *field == newValue)
+        return false;
+
+    *field = newValue;
+    return true;
+}
+
+void InspectorBackendSyncState::sendTo(WebKit::WebProcessProxy& process, WebCore::PageIdentifier pageID, CompletionHandler<void()>&& completionHandler) const
+{
+    process.sendWithAsyncReply(Messages::WebInspectorBackend::SetEmulationOverrides(m_overrides), WTF::move(completionHandler), pageID);
 }
 
 } // namespace Inspector

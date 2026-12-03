@@ -1,0 +1,70 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script>
+function test() {
+    const testUserAgent = "TEST USER AGENT FOR SITE ISOLATION MAIN FRAME PROCESS SWAP";
+    const crossSiteURL = "http://localhost:8000/site-isolation/inspector/page/resources/user-agent-preference-main-frame.py";
+
+    async function evaluateValue(target, expression) {
+        let {result} = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test", returnByValue: true});
+        return result.value;
+    }
+
+    // Resolves with the main frame target once it shows a loaded document whose URL contains the substring.
+    async function waitForMainFrameLocation(substring) {
+        for (let attempt = 0; attempt < 200; ++attempt) {
+            try {
+                let target = await InspectorTest.awaitMainFrameTarget();
+                let href = await evaluateValue(target, `document.readyState === "complete" ? location.href : ""`);
+                if (typeof href === "string" && href.includes(substring))
+                    return target;
+            } catch (e) {
+                if (e instanceof TypeError || e instanceof SyntaxError || e instanceof ReferenceError)
+                    throw e;
+                // The target can be replaced while the navigation commits; look it up again.
+            }
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        return null;
+    }
+
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Page.OverrideUserAgentUserPreferenceMainFrameProcessSwap");
+
+    suite.addTestCase({
+        name: "SiteIsolation.Page.OverrideUserAgentUserPreferenceMainFrameProcessSwap.FirstRequestAndFirstStyle",
+        description: "A main frame that navigates cross-site into a new process should send the overridden User-Agent header with its first request and match the overridden preference at its first style resolution.",
+        async test() {
+            InspectorTest.log("Overriding the user agent and prefers-color-scheme...");
+            await WI.backendTarget.PageAgent.overrideUserAgent(testUserAgent);
+            await WI.backendTarget.PageAgent.overrideUserPreference(InspectorBackend.Enum.Page.UserPreferenceName.PrefersColorScheme, InspectorBackend.Enum.Page.UserPreferenceValue.Dark);
+
+            InspectorTest.log("Navigating the main frame cross-site...");
+            InspectorTest.deferOutputUntilTestPageIsReloaded();
+            let originalTarget = await InspectorTest.awaitMainFrameTarget();
+            await originalTarget.RuntimeAgent.evaluate.invoke({expression: `location.href = ${JSON.stringify(crossSiteURL)}`, objectGroup: "test"});
+
+            let target = await waitForMainFrameLocation("user-agent-preference-main-frame.py");
+            InspectorTest.assert(target, "The main frame should reach the cross-site document.");
+
+            // The document records its state while it parses, so this read is of what it saw first.
+            let state = target ? await evaluateValue(target, "window.firstState") : null;
+            InspectorTest.expectEqual(state?.requestUserAgent, testUserAgent, "The first request of the new main frame process should send the overridden User-Agent header.");
+            InspectorTest.expectEqual(state?.navigatorUserAgent, testUserAgent, "The new main frame document should have the overridden navigator.userAgent.");
+            InspectorTest.expectThat(state?.prefersDark, "The new main frame document should match prefers-color-scheme: dark at its first style resolution.");
+            InspectorTest.expectEqual(state?.color, "rgb(0, 128, 0)", "The new main frame document should have dark styles (green) at its first style resolution.");
+
+            if (target)
+                await target.RuntimeAgent.evaluate.invoke({expression: "history.back()", objectGroup: "test"});
+
+            await WI.backendTarget.PageAgent.overrideUserAgent();
+            await WI.backendTarget.PageAgent.overrideUserPreference(InspectorBackend.Enum.Page.UserPreferenceName.PrefersColorScheme);
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that the user agent and user preference overrides reach a main frame that navigates cross-site into a new process under site isolation.</p>
+</body>

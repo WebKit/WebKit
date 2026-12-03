@@ -98,9 +98,9 @@ public:
     CommandResult<void> enable() final;
     CommandResult<void> disable() final;
     CommandResult<void> reload(std::optional<bool>&& ignoreCache, std::optional<bool>&& revalidateAllResources) final;
-    CommandResult<void> overrideUserAgent(const String&) final;
+    void overrideUserAgent(const String&, Ref<OverrideUserAgentCallback>&&) final;
     CommandResult<void> overrideSetting(Protocol::Page::Setting, std::optional<bool>&& value) final;
-    CommandResult<void> overrideUserPreference(Protocol::Page::UserPreferenceName, std::optional<Protocol::Page::UserPreferenceValue>&&) final;
+    void overrideUserPreference(Protocol::Page::UserPreferenceName, std::optional<Protocol::Page::UserPreferenceValue>&&, Ref<OverrideUserPreferenceCallback>&&) final;
     CommandResult<Ref<JSON::ArrayOf<Protocol::Page::Cookie>>> getCookies() final;
     CommandResult<void> setCookie(Ref<JSON::Object>&&, std::optional<bool>&& shouldPartition) final;
     CommandResult<void> deleteCookie(const String& cookieName, const String& url) final;

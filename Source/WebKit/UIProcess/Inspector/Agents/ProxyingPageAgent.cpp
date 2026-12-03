@@ -585,15 +585,29 @@ void ProxyingPageAgent::getResourceTree(Ref<GetResourceTreeCallback>&& callbackM
     }
 }
 
-// FIXME: <https://webkit.org/b/308898> Forward emulation overrides to all WebContent processes.
 CommandResult<void> ProxyingPageAgent::reload(std::optional<bool>&&, std::optional<bool>&&)
 {
     return { };
 }
 
-CommandResult<void> ProxyingPageAgent::overrideUserAgent(const String&)
+// Only the frontend may set this, like overrideSetting: nothing relays it from a WebContent process.
+void ProxyingPageAgent::overrideUserAgent(const String& value, Ref<OverrideUserAgentCallback>&& callback)
 {
-    return { };
+    // A same-value set changes nothing, so it is not sent. While the Page domain is disabled the value is
+    // only stored; enable() sends the stored overrides to every process.
+    if (!m_syncState.setUserAgent(value) || !m_enabled) {
+        callback->sendSuccess();
+        return;
+    }
+
+    // Reply only once every process has applied the overrides, so that a frontend request sent after the
+    // reply (for example a style refresh) sees them.
+    Ref aggregator = CallbackAggregator::create([callback = WTF::move(callback)] {
+        callback->sendSuccess();
+    });
+    forEachInstrumentedProcess([&](WebProcessProxy& process, PageIdentifier pageID) {
+        m_syncState.sendTo(process, pageID, [aggregator] { });
+    });
 }
 
 // Only the frontend may set this: relaying settings from a WebContent process would let one site change another site's process.
@@ -615,9 +629,24 @@ CommandResult<void> ProxyingPageAgent::overrideSetting(Protocol::Page::Setting s
     return { };
 }
 
-CommandResult<void> ProxyingPageAgent::overrideUserPreference(Protocol::Page::UserPreferenceName, std::optional<Protocol::Page::UserPreferenceValue>&&)
+// Only the frontend may set this, like overrideSetting: nothing relays it from a WebContent process.
+void ProxyingPageAgent::overrideUserPreference(Protocol::Page::UserPreferenceName preference, std::optional<Protocol::Page::UserPreferenceValue>&& value, Ref<OverrideUserPreferenceCallback>&& callback)
 {
-    return { };
+    // A same-value set changes nothing, so it is not sent. While the Page domain is disabled the value is
+    // only stored; enable() sends the stored overrides to every process.
+    if (!m_syncState.setUserPreference(preference, WTF::move(value)) || !m_enabled) {
+        callback->sendSuccess();
+        return;
+    }
+
+    // Reply only once every process has applied the overrides, so that a frontend request sent after the
+    // reply (for example a style refresh) sees them.
+    Ref aggregator = CallbackAggregator::create([callback = WTF::move(callback)] {
+        callback->sendSuccess();
+    });
+    forEachInstrumentedProcess([&](WebProcessProxy& process, PageIdentifier pageID) {
+        m_syncState.sendTo(process, pageID, [aggregator] { });
+    });
 }
 
 // Required by PageBackendDispatcherHandler. These commands are targetTypes ["page"], so the frontend

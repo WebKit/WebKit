@@ -30,6 +30,7 @@
 #include "WebPage.h"
 #include <WebCore/Document.h>
 #include <WebCore/DocumentPage.h>
+#include <WebCore/InspectorPageAgent.h>
 #include <WebCore/LocalFrame.h>
 #include <WebCore/LocalFrameInlines.h>
 #include <WebCore/Page.h>
@@ -61,6 +62,35 @@ void EmulationManager::setEmulatedMedia(const String& media)
         // not be skipped as a no-op.
         m_mayHaveAppliedEmulatedMedia = true;
     }
+}
+
+void EmulationManager::setOverrides(const EmulationOverrides& overrides)
+{
+    setEmulatedMedia(overrides.emulatedMedia.value_or(emptyString()));
+    // An empty user agent is no override.
+    if (overrides.userAgent && !overrides.userAgent->isEmpty())
+        m_overrides.userAgent = overrides.userAgent;
+    else
+        m_overrides.userAgent = std::nullopt;
+    m_overrides.prefersReducedMotion = overrides.prefersReducedMotion;
+    m_overrides.prefersContrast = overrides.prefersContrast;
+    m_overrides.prefersDarkColorScheme = overrides.prefersDarkColorScheme;
+}
+
+void EmulationManager::applyUserPreferences()
+{
+    RefPtr page = m_backend->page();
+    if (!page)
+        return;
+
+    RefPtr corePage = page->corePage();
+    if (!corePage)
+        return;
+
+    using WebCore::InspectorBackendClient;
+    WebCore::InspectorPageAgent::applyUserPreferenceOverride(*corePage, InspectorBackendClient::UserPreference::PrefersReducedMotion, m_overrides.prefersReducedMotion);
+    WebCore::InspectorPageAgent::applyUserPreferenceOverride(*corePage, InspectorBackendClient::UserPreference::PrefersContrast, m_overrides.prefersContrast);
+    WebCore::InspectorPageAgent::applyUserPreferenceOverride(*corePage, InspectorBackendClient::UserPreference::PrefersDarkColorScheme, m_overrides.prefersDarkColorScheme);
 }
 
 void EmulationManager::applyLocally()

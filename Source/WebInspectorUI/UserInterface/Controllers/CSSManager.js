@@ -71,6 +71,15 @@ WI.CSSManager = class CSSManager extends WI.Object
         // A Print Styles toggle made before the first frame target was set on the page targets only.
         if (WI.printStylesEnabled && target.hasCommand("Page.setEmulatedMedia"))
             target.PageAgent.setEmulatedMedia("print");
+
+        // Likewise for user preference overrides.
+        // COMPATIBILITY (macOS 27.3, iOS 27.3): Page.overrideUserPreference did not support the WebPage target yet.
+        if (target.hasCommand("Page.overrideUserPreference")) {
+            for (let [preference, value] of this._overriddenUserPreferences) {
+                if (InspectorBackend.Enum.Page.UserPreferenceName[preference])
+                    target.PageAgent.overrideUserPreference(preference, value);
+            }
+        }
     }
 
     initializeCSSPropertyNameCompletions(target)
@@ -444,15 +453,25 @@ WI.CSSManager = class CSSManager extends WI.Object
 
     overrideUserPreference(preference, value)
     {
-        let promises = [];
-        for (let target of WI.targets) {
-            // COMPATIBILITY (macOS 13.0, iOS 16.0): `Page.overrideUserPreference()` did not exist yet.
-            if (target.hasCommand("Page.overrideUserPreference") && InspectorBackend.Enum.Page.UserPreferenceName[preference])
-                promises.push(target.PageAgent.overrideUserPreference(preference, value));
+        // An optional protocol argument is omitted only when it is undefined, so a removed (null) value must become undefined.
+        let protocolValue = value || undefined;
 
-            // COMPATIBILITY (macOS 13, iOS 16.0): `Page.setForcedAppearance()` was removed in favor of `Page.overrideUserPreference()`
-            if (preference === WI.CSSManager.ForcedAppearancePreference && target.hasCommand("Page.setForcedAppearance"))
-                promises.push(this.setForcedAppearance(value || null));
+        let promises = [];
+        // With frame targets, the WebPage target sends the user preference to every process hosting a frame of the page.
+        // COMPATIBILITY (macOS 27.3, iOS 27.3): Page.overrideUserPreference did not support the WebPage target yet.
+        if (WI.networkManager.enabledPageForSiteIsolation && WI.backendTarget?.hasCommand("Page.overrideUserPreference")) {
+            if (InspectorBackend.Enum.Page.UserPreferenceName[preference])
+                promises.push(WI.backendTarget.PageAgent.overrideUserPreference(preference, protocolValue));
+        } else {
+            for (let target of WI.targets) {
+                // COMPATIBILITY (macOS 13.0, iOS 16.0): `Page.overrideUserPreference()` did not exist yet.
+                if (target.hasCommand("Page.overrideUserPreference") && InspectorBackend.Enum.Page.UserPreferenceName[preference])
+                    promises.push(target.PageAgent.overrideUserPreference(preference, protocolValue));
+
+                // COMPATIBILITY (macOS 13, iOS 16.0): `Page.setForcedAppearance()` was removed in favor of `Page.overrideUserPreference()`
+                if (preference === WI.CSSManager.ForcedAppearancePreference && target.hasCommand("Page.setForcedAppearance"))
+                    promises.push(this.setForcedAppearance(value || null));
+            }
         }
 
         if (value)
