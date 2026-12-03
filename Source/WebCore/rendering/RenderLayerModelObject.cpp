@@ -78,7 +78,6 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderLayerModelObject);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPaintServerCache);
 
-bool RenderLayerModelObject::s_wasFloating = false;
 bool RenderLayerModelObject::s_hadLayer = false;
 bool RenderLayerModelObject::s_wasTransformed = false;
 bool RenderLayerModelObject::s_layerWasSelfPainting = false;
@@ -186,7 +185,6 @@ bool RenderLayerModelObject::hasSVGGroupingWillChangeProperty() const
 
 void RenderLayerModelObject::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
 {
-    s_wasFloating = isFloating();
     s_hadLayer = hasLayer();
     s_wasTransformed = isTransformed();
     if (s_hadLayer)
@@ -214,11 +212,8 @@ void RenderLayerModelObject::styleDidChange(Style::Difference diff, const Style:
 
     bool gainedOrLostLayer = false;
     if (requiresLayer()) {
-        if (createLayerIfAllowed()) {
+        if (createLayerIfAllowed())
             gainedOrLostLayer = true;
-            if (s_wasFloating && isFloating())
-                setChildNeedsLayout();
-        }
     } else if (layer() && layer()->parent()) {
         gainedOrLostLayer = true;
         if (oldStyle && oldStyle->usedBlendMode() != BlendMode::Normal)
@@ -236,8 +231,6 @@ void RenderLayerModelObject::styleDidChange(Style::Difference diff, const Style:
 
         removeOnlyThisLayerWithRepaint();
         updateCachedNominalTransform();
-        if (s_wasFloating && isFloating())
-            setChildNeedsLayout();
         if (s_wasTransformed)
             setNeedsLayoutAndInvalidateContentLogicalWidths();
     }
