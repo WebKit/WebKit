@@ -296,8 +296,10 @@ WI.SourceCodeTextEditor = class SourceCodeTextEditor extends WI.TextEditor
         let caseSensitive = WI.SearchUtilities.defaultSettings.caseSensitive.value;
         let isRegex = WI.SearchUtilities.defaultSettings.regularExpression.value;
 
+        // Worker resources have no page to search, so they keep the CodeMirror search. Frames of other processes are
+        // only reachable through the resource search target.
         if (this._sourceCode instanceof WI.Resource && target.hasCommand("Page.searchInResource")) {
-            target.PageAgent.searchInResource(this._sourceCode.parentFrame.id, this._sourceCode.url, query, caseSensitive, isRegex, searchResultCallback.bind(this));
+            WI.networkManager.resourceSearchTarget.PageAgent.searchInResource(this._sourceCode.parentFrame.id, this._sourceCode.url, query, caseSensitive, isRegex, searchResultCallback.bind(this));
             return true;
         }
 
