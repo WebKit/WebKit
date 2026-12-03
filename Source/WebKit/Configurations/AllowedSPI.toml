@@ -543,3 +543,9 @@ requires = [
     # NW_CONNECTION_HAS_FAILED_RESOLUTION_REPORT (from an internal SDK header).
     "USE_APPLE_INTERNAL_SDK"
 ]
+
+[[not-web-essential]]
+request = "rdar://194141060"
+selectors = [
+    { name = "addSubview:applyingMaterialStyle:tintEffectStyle:", class = "?" },
+]

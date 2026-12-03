@@ -280,7 +280,6 @@ selectors = [
     { name = "addInstallWebAttributionParamsWithConfig:completionHandler:", class = "?" },
     { name = "addLoginChoice:", class = "?" },
     { name = "addReadingListItemWithURL:title:previewText:error:", class = "?" },
-    { name = "addSubview:applyingMaterialStyle:tintEffectStyle:", class = "?" },
     { name = "allLines", class = "?" },
     { name = "analysisButton", class = "?" },
     { name = "annotationsForFieldName:", class = "?" },

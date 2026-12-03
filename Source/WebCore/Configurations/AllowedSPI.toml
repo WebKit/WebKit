@@ -422,3 +422,25 @@ symbols = [
     "AVVideoRangeHDR10",
     "MTEnableCaption2015Behavior",
 ]
+
+[[not-web-essential]]
+request = "rdar://194141060"
+classes = [
+    "AVBackgroundView",
+    "AVOutputDeviceMenuController",
+    "AVPlayerController",
+    "AVPlayerViewControllerContentSource",
+    "AVTouchBarMediaSelectionOption",
+    "__AVPlayerLayerView",
+]
+selectors = [
+    { name = "_setIgnoreAppSupportedOrientations:", class = "?" },
+    { name = "currentTimeStamp", class = "?" },
+    { name = "currentValue", class = "AVValueTiming" },
+    { name = "initWithPlayerLayerView:", class = "?" },
+    { name = "pictureInPicturePlayerLayerView", class = "?" },
+    { name = "startRoutingVideoToPictureInPicturePlayerLayerView", class = "?" },
+    { name = "stopRoutingVideoToPictureInPicturePlayerLayerView", class = "?" },
+    { name = "valueForTimeStamp:", class = "?" },
+    { name = "valueTimingWithAnchorValue:anchorTimeStamp:rate:", class = "?" },
+]
