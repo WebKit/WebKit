@@ -1,0 +1,3 @@
+
+PASS: button stays active after the hit target changes
+PASS: button is not active after mouseup

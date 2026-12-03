@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<title>A button stays active when layout changes the hit target</title>
+<style>
+button {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    width: 100px;
+    height: 100px;
+    padding: 0;
+    border: 0;
+    background: gray;
+}
+button > span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 100%;
+    background: green;
+}
+button:active > span {
+    width: 100%;
+}
+#result {
+    margin-top: 140px;
+}
+</style>
+<button><span></span></button>
+<pre id="result"></pre>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+
+    const button = document.querySelector("button");
+    const target = button.firstElementChild;
+    const result = document.getElementById("result");
+    target.addEventListener("mouseover", () => {
+        requestAnimationFrame(() => {
+            const activeAfterRetarget = button.matches(":active");
+            eventSender.mouseUp();
+            const inactiveAfterRelease = !button.matches(":active");
+            result.textContent = `${activeAfterRetarget ? "PASS" : "FAIL"}: button stays active after the hit target changes\n`
+                + `${inactiveAfterRelease ? "PASS" : "FAIL"}: button is not active after mouseup`;
+            testRunner.notifyDone();
+        });
+    }, { once: true });
+    eventSender.mouseMoveTo(button.offsetLeft + button.offsetWidth / 2, button.offsetTop + button.offsetHeight / 2);
+    eventSender.mouseDown();
+}
+</script>

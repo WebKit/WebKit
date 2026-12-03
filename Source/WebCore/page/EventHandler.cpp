@@ -3442,8 +3442,12 @@ void EventHandler::updateMouseEventTargetAfterLayoutIfNeeded()
         // mouse moving. In this case, the mouse did not move, but the element under the mouse still changed,
         // so we treat it internally as a mousemove event.
         updateMouseEventTargetNode(eventNames().mousemoveEvent, targetElement.get(), syntheticEvent, FireMouseOverOut::Yes);
-        if (document)
-            document->updateHoverActiveState(hoverTimerHitType, targetElement.get());
+        if (document) {
+            auto hitType = hoverTimerHitType;
+            if (m_mousePressed)
+                hitType.add(HitTestRequest::Type::Active);
+            document->updateHoverActiveState(hitType, targetElement.get());
+        }
     }
 }
 
