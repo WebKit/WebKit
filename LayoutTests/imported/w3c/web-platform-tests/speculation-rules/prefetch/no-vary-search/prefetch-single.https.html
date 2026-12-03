@@ -65,7 +65,7 @@
       nextUrl.searchParams.append(key, value);
     });
 
-    await remoteAgent.forceSinglePrefetchAndWaitForStatus(nextUrl);
+    await remoteAgent.forceSinglePrefetch(nextUrl);
 
     // Add new query params to navigateToUrl to match No-Vary-Search test case.
     const additionalNavigateToUrlSearchParams = new URLSearchParams(navigateQuery);
