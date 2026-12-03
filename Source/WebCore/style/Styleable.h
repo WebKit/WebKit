@@ -85,7 +85,7 @@ struct Styleable {
     bool hasRunningAcceleratedAnimations() const;
 
     NODELETE bool capturedInViewTransition() const;
-    void setCapturedInViewTransition(AtomString);
+    void setCapturedInViewTransition(const AtomString&);
 
     KeyframeEffectStack* keyframeEffectStack() const
     {

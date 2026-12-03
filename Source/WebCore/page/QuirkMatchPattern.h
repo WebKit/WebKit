@@ -60,8 +60,8 @@ WEBCORE_EXPORT bool evaluateURLEnvironment(URLEnvironment);
 
 class URLMatchContext {
 public:
-    URLMatchContext(URL url)
-        : m_url(WTF::move(url))
+    URLMatchContext(const URL& url)
+        : m_url(url)
     {
     }
 

@@ -191,7 +191,7 @@ void WebExtensionContextProxy::dispatchRuntimeMessageEventOnceBackgroundServiceW
 
         // A reply that can't be serialized or is too large is still a reply, just with no value.
         if (!reply || reply->length() > webExtensionMaxMessageLength)
-            reply = WebExtensionMessage { emptyString() };
+            reply = WebExtensionMessage { String { emptyString() } };
 
         completionHandler(WTF::move(reply));
     }, nil, IsDefaultReply::Yes);

@@ -156,7 +156,7 @@ RefPtr<JSON::Object> WebExtensionLocalization::localizedJSONforJSON(RefPtr<JSON:
     return newObject;
 }
 
-String WebExtensionLocalization::localizedStringForKey(String key, Vector<String> placeholders)
+String WebExtensionLocalization::localizedStringForKey(const String& keyString, const Vector<String>& placeholders)
 {
     if (placeholders.size() > 9)
         return emptyString();
@@ -164,9 +164,10 @@ String WebExtensionLocalization::localizedStringForKey(String key, Vector<String
     if (!m_localizationJSON || !m_localizationJSON->size())
         return emptyString();
 
+    StringView key = keyString;
     if (key.contains("__MSG_"_s)) {
-        key = key.substring(6, key.length());
-        key = key.substring(0, key.length() - 2);
+        key = key.substring(6);
+        key = key.left(key.length() - 2);
     }
 
     RefPtr localizationJSON = m_localizationJSON;
@@ -183,8 +184,8 @@ String WebExtensionLocalization::localizedStringForKey(String key, Vector<String
 
     RefPtr namedPlaceholders = jsonWithLowercaseKeys(stringJSON->getObject(placeholdersKey));
 
-    localizedString = stringByReplacingNamedPlaceholdersInString(localizedString, namedPlaceholders);
-    localizedString = stringByReplacingPositionalPlaceholdersInString(localizedString, placeholders);
+    localizedString = stringByReplacingNamedPlaceholdersInString(WTF::move(localizedString), namedPlaceholders);
+    localizedString = stringByReplacingPositionalPlaceholdersInString(WTF::move(localizedString), placeholders);
 
     localizedString = localizedString.impl()->replace("$$"_s, "$"_s);
 
@@ -214,7 +215,7 @@ RefPtr<JSON::Array> WebExtensionLocalization::localizedArrayForArray(RefPtr<JSON
     return newArray;
 }
 
-String WebExtensionLocalization::localizedStringForString(String sourceString)
+String WebExtensionLocalization::localizedStringForString(const String& sourceString)
 {
     String localizedString = sourceString;
 
@@ -261,7 +262,7 @@ Ref<JSON::Object> WebExtensionLocalization::predefinedMessages()
 {
     Ref predefinedMessages = JSON::Object::create();
 
-    auto createMessageKey = [](String messageValue) {
+    auto createMessageKey = [](const String& messageValue) {
         Ref object = JSON::Object::create();
         object->setString(messageKey, messageValue);
         return object;
@@ -290,9 +291,9 @@ Ref<JSON::Object> WebExtensionLocalization::predefinedMessages()
     return predefinedMessages;
 }
 
-String WebExtensionLocalization::stringByReplacingNamedPlaceholdersInString(String sourceString, RefPtr<JSON::Object> placeholders)
+String WebExtensionLocalization::stringByReplacingNamedPlaceholdersInString(String&& sourceString, RefPtr<JSON::Object> placeholders)
 {
-    String localizedString = sourceString;
+    String localizedString = WTF::move(sourceString);
 
     auto localizableStringRegularExpression = JSC::Yarr::RegularExpression("(?:[^$]|^)(\\$([A-Za-z0-9_@]+)\\$)"_s, { });
 
@@ -320,9 +321,9 @@ String WebExtensionLocalization::stringByReplacingNamedPlaceholdersInString(Stri
     return localizedString;
 }
 
-String WebExtensionLocalization::stringByReplacingPositionalPlaceholdersInString(String sourceString, Vector<String> placeholders)
+String WebExtensionLocalization::stringByReplacingPositionalPlaceholdersInString(String&& sourceString, const Vector<String>& placeholders)
 {
-    auto localizedString = sourceString;
+    auto localizedString = WTF::move(sourceString);
 
     auto localizableStringRegularExpression = JSC::Yarr::RegularExpression("(?:[^$]|^)(\\$([0-9]))"_s, { });
 

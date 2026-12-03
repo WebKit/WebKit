@@ -80,7 +80,7 @@ END
 
 FUNCTION(toStringForTesting)
 ARGUMENTS()
-REPLY(String)
+REPLY(String&&)
 END
 
 FUNCTION(setOverrideTimerForTesting)
@@ -155,7 +155,7 @@ static PCM::EncodedMessage encodeReplyImpl(T&& payload)
     return encoder.takeBuffer();
 }
 
-PCM::EncodedMessage toStringForTesting::encodeReply(String reply)
+PCM::EncodedMessage toStringForTesting::encodeReply(String&& reply)
 {
     return encodeReplyImpl(WTF::move(reply));
 }
@@ -279,7 +279,7 @@ void handlePCMMessageWithReply(std::span<const uint8_t> encodedMessage, Completi
         return;
 
     typename Info::Reply completionHandler { [replySender = WTF::move(replySender)] (auto&&... args) mutable {
-        replySender(Info::encodeReply(args...));
+        replySender(Info::encodeReply(std::forward<decltype(args)>(args)...));
     }};
 
     IPC::callMemberFunction(&daemonManagerSingleton(), Info::MemberFunction, WTF::move(*arguments), WTF::move(completionHandler));

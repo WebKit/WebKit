@@ -37,7 +37,7 @@ class AdTaggingListHandler final : public AboutSchemeHandler::OpaquePathHandler 
 public:
     static constexpr auto path = "ad-tagging-list"_s;
 
-    void loadContent(URL requestURL, CompletionHandler<void(WebCore::ResourceResponse&&, Ref<WebCore::SharedBuffer>&&)>&& handler) final
+    void loadContent(URL&& requestURL, CompletionHandler<void(WebCore::ResourceResponse&&, Ref<WebCore::SharedBuffer>&&)>&& handler) final
     {
         ResourceMonitorURLsController::singleton().getSource([requestURL = WTF::move(requestURL), handler = WTF::move(handler)](String&& source) mutable {
             auto data = WebCore::SharedBuffer::create(source.span8());

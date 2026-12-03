@@ -264,7 +264,7 @@ void StorageTracker::syncFileSystemAndTrackerDatabase()
         if (!originSetCopy.contains(originIdentifier))
             syncSetOriginDetails(originIdentifier, filePath);
 
-        foundOrigins.add(originIdentifier);
+        foundOrigins.add(WTF::move(originIdentifier));
     }
 
     // Delete stale StorageTracker records.

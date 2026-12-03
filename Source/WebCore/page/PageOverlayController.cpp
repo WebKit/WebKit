@@ -446,7 +446,7 @@ bool PageOverlayController::handleMouseEvent(const PlatformMouseEvent& mouseEven
     return false;
 }
 
-bool PageOverlayController::copyAccessibilityAttributeStringValueForPoint(String attribute, FloatPoint parameter, String& value)
+bool PageOverlayController::copyAccessibilityAttributeStringValueForPoint(const String& attribute, FloatPoint parameter, String& value)
 {
     if (m_pageOverlays.isEmpty())
         return false;
@@ -459,7 +459,7 @@ bool PageOverlayController::copyAccessibilityAttributeStringValueForPoint(String
     return false;
 }
 
-bool PageOverlayController::copyAccessibilityAttributeBoolValueForPoint(String attribute, FloatPoint parameter, bool& value)
+bool PageOverlayController::copyAccessibilityAttributeBoolValueForPoint(const String& attribute, FloatPoint parameter, bool& value)
 {
     if (m_pageOverlays.isEmpty())
         return false;

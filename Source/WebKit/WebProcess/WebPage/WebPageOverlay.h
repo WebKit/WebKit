@@ -72,8 +72,8 @@ public:
 
         virtual bool isPageOverlayClientImpl() const { return false; }
 
-        virtual bool copyAccessibilityAttributeStringValueForPoint(WebPageOverlay&, String /* attribute */, WebCore::FloatPoint /* parameter */, String& /* value */) { return false; }
-        virtual bool copyAccessibilityAttributeBoolValueForPoint(WebPageOverlay&, String /* attribute */, WebCore::FloatPoint /* parameter */, bool& /* value */) { return false; }
+        virtual bool copyAccessibilityAttributeStringValueForPoint(WebPageOverlay&, const String& /* attribute */, WebCore::FloatPoint /* parameter */, String& /* value */) { return false; }
+        virtual bool copyAccessibilityAttributeBoolValueForPoint(WebPageOverlay&, const String& /* attribute */, WebCore::FloatPoint /* parameter */, bool& /* value */) { return false; }
         virtual Vector<String> copyAccessibilityAttributeNames(WebPageOverlay&, bool /* parameterizedNames */) { return Vector<String>(); }
     };
 
@@ -110,8 +110,8 @@ private:
     bool mouseEvent(WebCore::PageOverlay&, const WebCore::PlatformMouseEvent&) override;
     void didScrollFrame(WebCore::PageOverlay&, WebCore::LocalFrame&) override;
 
-    bool copyAccessibilityAttributeStringValueForPoint(WebCore::PageOverlay&, String /* attribute */, WebCore::FloatPoint /* parameter */, String& value) override;
-    bool copyAccessibilityAttributeBoolValueForPoint(WebCore::PageOverlay&, String /* attribute */, WebCore::FloatPoint /* parameter */, bool& value) override;
+    bool copyAccessibilityAttributeStringValueForPoint(WebCore::PageOverlay&, const String& /* attribute */, WebCore::FloatPoint /* parameter */, String& value) override;
+    bool copyAccessibilityAttributeBoolValueForPoint(WebCore::PageOverlay&, const String& /* attribute */, WebCore::FloatPoint /* parameter */, bool& value) override;
     Vector<String> copyAccessibilityAttributeNames(WebCore::PageOverlay&, bool /* parameterizedNames */) override;
 
     RefPtr<WebCore::PageOverlay> m_overlay;

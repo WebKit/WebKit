@@ -350,7 +350,7 @@ static String formatList(Vector<String>& list)
     return makeString("'"_s, formattedInitialItems, "' and '"_s, list.last(), "'"_s);
 }
 
-bool validateDictionary(RefPtr<JSON::Value> dictionary, const String& sourceKey, Vector<String> requiredKeys, HashMap<String, JSON::Value::Type> keyTypes, String& outExceptionString)
+bool validateDictionary(RefPtr<JSON::Value> dictionary, const String& sourceKey, const Vector<String>& requiredKeys, HashMap<String, JSON::Value::Type> keyTypes, String& outExceptionString)
 {
     ASSERT(!keyTypes.isEmpty());
 

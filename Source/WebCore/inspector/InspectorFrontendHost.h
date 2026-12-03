@@ -77,7 +77,7 @@ public:
     void setZoomFactor(float);
     float zoomFactor();
 
-    void setForcedAppearance(String);
+    void setForcedAppearance(const String&);
 
     String userInterfaceLayoutDirection();
 

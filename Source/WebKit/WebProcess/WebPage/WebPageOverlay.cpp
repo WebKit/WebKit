@@ -136,12 +136,12 @@ void WebPageOverlay::dataDetectorsDidHideUI()
 }
 #endif // PLATFORM(MAC)
 
-bool WebPageOverlay::copyAccessibilityAttributeStringValueForPoint(PageOverlay&, String attribute, FloatPoint parameter, String& value)
+bool WebPageOverlay::copyAccessibilityAttributeStringValueForPoint(PageOverlay&, const String& attribute, FloatPoint parameter, String& value)
 {
     return m_client->copyAccessibilityAttributeStringValueForPoint(*this, attribute, parameter, value);
 }
 
-bool WebPageOverlay::copyAccessibilityAttributeBoolValueForPoint(PageOverlay&, String attribute, FloatPoint parameter, bool& value)
+bool WebPageOverlay::copyAccessibilityAttributeBoolValueForPoint(PageOverlay&, const String& attribute, FloatPoint parameter, bool& value)
 {
     return m_client->copyAccessibilityAttributeBoolValueForPoint(*this, attribute, parameter, value);
 }

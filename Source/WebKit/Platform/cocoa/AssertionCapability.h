@@ -36,7 +36,7 @@ namespace WebKit {
 
 class AssertionCapability final : public ExtensionCapability {
 public:
-    AssertionCapability(String environmentIdentifier, String domain, String name, Function<void()>&& willInvalidateFunction = nullptr, Function<void()>&& didInvalidateFunction = nullptr);
+    AssertionCapability(String&& environmentIdentifier, String&& domain, String&& name, Function<void()>&& willInvalidateFunction = nullptr, Function<void()>&& didInvalidateFunction = nullptr);
 
     const String& domain() const LIFETIME_BOUND { return m_domain; }
     const String& name() const LIFETIME_BOUND { return m_name; }

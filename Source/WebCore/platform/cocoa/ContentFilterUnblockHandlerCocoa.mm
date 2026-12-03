@@ -49,7 +49,7 @@
 
 namespace WebCore {
 
-ContentFilterUnblockHandler::ContentFilterUnblockHandler(String unblockURLHost, UnblockRequesterFunction&& unblockRequester)
+ContentFilterUnblockHandler::ContentFilterUnblockHandler(String&& unblockURLHost, UnblockRequesterFunction&& unblockRequester)
     : m_unblockURLHost { WTF::move(unblockURLHost) }
     , m_unblockRequester { WTF::move(unblockRequester) }
 {
@@ -62,7 +62,7 @@ ContentFilterUnblockHandler::ContentFilterUnblockHandler(const URL& evaluatedURL
 {
 }
 #elif HAVE(PARENTAL_CONTROLS_WITH_UNBLOCK_HANDLER)
-ContentFilterUnblockHandler::ContentFilterUnblockHandler(String unblockURLHost, RetainPtr<WebFilterEvaluator> evaluator)
+ContentFilterUnblockHandler::ContentFilterUnblockHandler(String&& unblockURLHost, RetainPtr<WebFilterEvaluator> evaluator)
     : m_unblockURLHost { WTF::move(unblockURLHost) }
     , m_webFilterEvaluator { WTF::move(evaluator) }
 {

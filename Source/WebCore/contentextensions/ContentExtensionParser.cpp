@@ -57,7 +57,7 @@ static std::expected<Vector<String>, std::error_code> getStringList(const JSON::
         String string = value->asString();
         if (string.isEmpty())
             return makeUnexpected(ContentExtensionError::JSONInvalidConditionList);
-        strings.append(string);
+        strings.append(WTF::move(string));
     }
     return strings;
 }
@@ -313,7 +313,7 @@ static std::optional<std::expected<ContentExtensionRule, std::error_code>> loadR
     if (!trigger.has_value())
         return makeUnexpected(trigger.error());
 
-    return { { { WTF::move(trigger.value()), Action { ReportIdentifierAction { rulesetIdentifier, identifier.value() } } } } };
+    return { { { WTF::move(trigger.value()), Action { ReportIdentifierAction { WTF::move(rulesetIdentifier), identifier.value() } } } } };
 }
 
 static std::expected<Vector<ContentExtensionRule>, std::error_code> loadEncodedRules(const String& ruleJSON, CSSSelectorsAllowed selectorsAllowed)

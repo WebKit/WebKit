@@ -125,7 +125,7 @@ struct AccessibilitySearchCriteriaIPC {
     { }
 
     // Constructor for IPC deserialization
-    AccessibilitySearchCriteriaIPC(AccessibilitySearchDirection direction, Vector<AccessibilitySearchKey> keys, String text, unsigned limit, bool visible, bool immediateDescendants, std::optional<MonotonicTime> deadline)
+    AccessibilitySearchCriteriaIPC(AccessibilitySearchDirection direction, Vector<AccessibilitySearchKey> keys, String&& text, unsigned limit, bool visible, bool immediateDescendants, std::optional<MonotonicTime> deadline)
         : searchDirection(direction)
         , searchKeys(WTF::move(keys))
         , searchText(WTF::move(text))

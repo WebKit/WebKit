@@ -51,8 +51,8 @@ public:
     RefPtr<JSON::Object> localizationJSON() { return m_localizationJSON; };
 
     RefPtr<JSON::Object> localizedJSONforJSON(RefPtr<JSON::Object>);
-    String localizedStringForKey(String key, Vector<String> placeholders = { });
-    String localizedStringForString(String);
+    String localizedStringForKey(const String& key, const Vector<String>& placeholders = { });
+    String localizedStringForString(const String&);
 
 private:
     explicit WebExtensionLocalization(WebKit::WebExtension&);
@@ -65,8 +65,8 @@ private:
     RefPtr<JSON::Array> localizedArrayForArray(RefPtr<JSON::Array>);
     Ref<JSON::Object> predefinedMessages();
 
-    String stringByReplacingNamedPlaceholdersInString(String sourceString, RefPtr<JSON::Object> placeholders);
-    String stringByReplacingPositionalPlaceholdersInString(String sourceString, Vector<String> placeholders = { });
+    String stringByReplacingNamedPlaceholdersInString(String&& sourceString, RefPtr<JSON::Object> placeholders);
+    String stringByReplacingPositionalPlaceholdersInString(String&& sourceString, const Vector<String>& placeholders = { });
 
     std::unique_ptr<WebCore::Locale> m_locale;
     String m_localeString;

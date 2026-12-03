@@ -56,11 +56,11 @@ public:
     using UnblockRequesterFunction = std::function<void(DecisionHandlerFunction)>;
 
     ContentFilterUnblockHandler() = default;
-    WEBCORE_EXPORT ContentFilterUnblockHandler(String unblockURLHost, UnblockRequesterFunction&&);
+    WEBCORE_EXPORT ContentFilterUnblockHandler(String&& unblockURLHost, UnblockRequesterFunction&&);
 #if HAVE(WEBCONTENTRESTRICTIONS)
     NODELETE ContentFilterUnblockHandler(const URL& evaluatedURL);
 #elif HAVE(PARENTAL_CONTROLS_WITH_UNBLOCK_HANDLER)
-    ContentFilterUnblockHandler(String unblockURLHost, RetainPtr<WebFilterEvaluator>);
+    ContentFilterUnblockHandler(String&& unblockURLHost, RetainPtr<WebFilterEvaluator>);
 #endif
 
     NODELETE WEBCORE_EXPORT ContentFilterUnblockHandler(

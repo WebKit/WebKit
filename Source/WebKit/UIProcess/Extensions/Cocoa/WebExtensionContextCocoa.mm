@@ -274,7 +274,7 @@ void WebExtensionContext::clearError(Error error)
     }).get());
 }
 
-std::expected<bool, RefPtr<API::Error>> WebExtensionContext::load(WebExtensionController& controller, String storageDirectory)
+std::expected<bool, RefPtr<API::Error>> WebExtensionContext::load(WebExtensionController& controller, String&& storageDirectory)
 {
     if (isLoaded()) {
         RELEASE_LOG_ERROR(Extensions, "Extension context already loaded");
@@ -289,7 +289,7 @@ std::expected<bool, RefPtr<API::Error>> WebExtensionContext::load(WebExtensionCo
     }
 #endif
 
-    m_storageDirectory = storageDirectory;
+    m_storageDirectory = WTF::move(storageDirectory);
     m_extensionController = controller;
     m_contentScriptWorld = API::ContentWorld::sharedWorldWithName(makeString("WebExtension-"_s, m_uniqueIdentifier));
 

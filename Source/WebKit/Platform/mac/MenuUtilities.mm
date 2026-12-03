@@ -164,7 +164,7 @@ struct SymbolNameWithType {
     String name;
 };
 
-static std::optional<SymbolNameWithType> symbolForTransformationItem(String symbolName)
+static std::optional<SymbolNameWithType> symbolForTransformationItem(String&& symbolName)
 {
     // The images used for the items in the transformation submenu are not all localized
     // for the same scripts, so we must ensure that the images are shown only when a
@@ -180,7 +180,7 @@ static std::optional<SymbolNameWithType> symbolForTransformationItem(String symb
     case USCRIPT_CYRILLIC:
     case USCRIPT_GREEK:
     case USCRIPT_LATIN:
-        return { { SymbolType::Public, symbolName } };
+        return { { SymbolType::Public, WTF::move(symbolName) } };
     default:
         return { };
     }

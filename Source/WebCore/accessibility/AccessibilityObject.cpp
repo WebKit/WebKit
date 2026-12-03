@@ -2298,7 +2298,7 @@ NODELETE static RenderListItem* renderListItemContainer(Node* node)
 }
 
 // Returns the text representing a list marker taking into account the position of the text in the line of text.
-static String lineStartListMarkerText(const RenderListItem* listItem, const VisiblePosition& startVisiblePosition, String markerText = { })
+static String lineStartListMarkerText(const RenderListItem* listItem, const VisiblePosition& startVisiblePosition, String&& markerText = { })
 {
     if (!listItem)
         return { };
@@ -2311,7 +2311,7 @@ static String lineStartListMarkerText(const RenderListItem* listItem, const Visi
     // Only include the list marker if the range includes the line start (where the marker would be), and is in the same line as the marker.
     if (!isStartOfLine(startVisiblePosition) || !inSameLine(startVisiblePosition, firstPositionInNode(protect(*listItem->element()))))
         return { };
-    return markerText;
+    return WTF::move(markerText);
 }
 
 String AccessibilityObject::listMarkerTextForNodeAndPosition(Node* node, Position&& startPosition)

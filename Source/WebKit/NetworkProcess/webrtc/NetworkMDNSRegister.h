@@ -93,7 +93,7 @@ public:
 
     struct PendingRegistrationRequest {
         WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(PendingRegistrationRequest);
-        PendingRegistrationRequest(Ref<NetworkConnectionToWebProcess> &&, String &&name, String address, PAL::SessionID, CompletionHandler<void(const String &, std::optional<WebCore::MDNSRegisterError>)> &&);
+        PendingRegistrationRequest(Ref<NetworkConnectionToWebProcess> &&, String &&name, String&& address, PAL::SessionID, CompletionHandler<void(const String &, std::optional<WebCore::MDNSRegisterError>)> &&);
 
         Ref<NetworkConnectionToWebProcess> connection;
         String name;

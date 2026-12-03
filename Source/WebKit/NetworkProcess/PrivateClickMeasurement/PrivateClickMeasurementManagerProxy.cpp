@@ -51,7 +51,7 @@ template<> struct ReplyCaller<> {
         completionHandler();
     }
 };
-template<> struct ReplyCaller<String> {
+template<> struct ReplyCaller<String&&> {
     static void callReply(Daemon::Decoder&& decoder, CompletionHandler<void(String&&)>&& completionHandler)
     {
         std::optional<String> string;
@@ -128,7 +128,7 @@ void ManagerProxy::migratePrivateClickMeasurementFromLegacyStorage(WebCore::Priv
     sendMessage<MessageType::MigratePrivateClickMeasurementFromLegacyStorage>(pcm, type);
 }
 
-void ManagerProxy::toStringForTesting(CompletionHandler<void(String)>&& completionHandler) const
+void ManagerProxy::toStringForTesting(CompletionHandler<void(String&&)>&& completionHandler) const
 {
     sendMessageWithReply<MessageType::ToStringForTesting>(WTF::move(completionHandler));
 }

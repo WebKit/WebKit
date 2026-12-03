@@ -5672,7 +5672,7 @@ String Internals::captionDisplayMode() const
 }
 
 #if ENABLE(VIDEO)
-RefPtr<TextTrackCueGeneric> Internals::createGenericCue(double startTime, double endTime, String text)
+RefPtr<TextTrackCueGeneric> Internals::createGenericCue(double startTime, double endTime, const String& text)
 {
     RefPtr document = contextDocument();
     if (!document || !document->page())
@@ -7880,7 +7880,7 @@ void Internals::storeRegistrationsOnDisk(DOMPromiseDeferred<void>&& promise)
     });
 }
 
-void Internals::sendH2Ping(String url, DOMPromiseDeferred<IDLDouble>&& promise)
+void Internals::sendH2Ping(const String& url, DOMPromiseDeferred<IDLDouble>&& promise)
 {
     RefPtr document = contextDocument();
     if (!document) {
@@ -9554,7 +9554,7 @@ ExceptionOr<void> Internals::setQuirkTableForTesting(JSDOMGlobalObject& globalOb
         StringBuilder message;
         for (auto& error : borrow(result.errors))
             message.append(error.description(), '\n');
-        return Exception { ExceptionCode::SyntaxError, message.toString() };
+        return Exception { ExceptionCode::SyntaxError, WTF::move(message).toString() };
     }
 
     QuirkTableOverride::install(WTF::move(result.table));

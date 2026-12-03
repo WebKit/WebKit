@@ -319,7 +319,7 @@ JSC::JSValue ScriptModuleLoader::evaluate(JSC::JSGlobalObject* jsGlobalObject, J
     return JSC::jsUndefined();
 }
 
-static JSC::JSPromise* rejectPromise(ScriptExecutionContext& context, JSDOMGlobalObject& globalObject, ExceptionCode ec, String message)
+static JSC::JSPromise* rejectPromise(ScriptExecutionContext& context, JSDOMGlobalObject& globalObject, ExceptionCode ec, String&& message)
 {
     auto* jsPromise = JSC::JSPromise::create(globalObject.vm(), globalObject.promiseStructure());
     RELEASE_ASSERT(jsPromise);
@@ -539,7 +539,7 @@ void ScriptModuleLoader::notifyFinished(ModuleScriptLoader& moduleScriptLoader, 
         return;
     moduleScriptLoader.clearClient();
 
-    auto canonicalizeAndRegisterResponseURL = [&] (URL responseURL, bool hasRedirections, ResourceResponse::Source source) {
+    auto canonicalizeAndRegisterResponseURL = [&](URL&& responseURL, bool hasRedirections, ResourceResponse::Source source) {
         // If we do not have redirection, we must reserve the source URL's fragment explicitly here since ResourceResponse::url() is the one when we first cache it to MemoryCache.
         // FIXME: We should track fragments through redirections.
         // https://bugs.webkit.org/show_bug.cgi?id=158420
@@ -548,7 +548,7 @@ void ScriptModuleLoader::notifyFinished(ModuleScriptLoader& moduleScriptLoader, 
             if (sourceURL.hasFragmentIdentifier())
                 responseURL.setFragmentIdentifier(sourceURL.fragmentIdentifier());
         }
-        return responseURL;
+        return WTF::move(responseURL);
     };
 
     Variant<JSC::SourceCode, CSSSourceCode> sourceCode;
@@ -636,7 +636,7 @@ void ScriptModuleLoader::notifyFinished(ModuleScriptLoader& moduleScriptLoader, 
         if (!integrity.isEmpty())
             reportHashesIfNeeded(cachedResource);
 
-        URL responseURL = canonicalizeAndRegisterResponseURL(cachedResource->response().url(), cachedResource->hasRedirections(), cachedResource->response().source());
+        URL responseURL = canonicalizeAndRegisterResponseURL(URL { cachedResource->response().url() }, cachedResource->hasRedirections(), cachedResource->response().source());
         m_requestURLToResponseURLMap.add(sourceURL.string(), WTF::move(responseURL));
         switch (type) {
         case ModuleType::JavaScript: {
@@ -749,7 +749,7 @@ void ScriptModuleLoader::notifyFinished(ModuleScriptLoader& moduleScriptLoader, 
                 if (parameters->isTopLevelModule())
                     downcast<WorkerScriptFetcher>(loader.scriptFetcher()).setReferrerPolicy(loader.referrerPolicy());
             }
-            responseURL = canonicalizeAndRegisterResponseURL(responseURL, workerScriptLoader.isRedirected(), workerScriptLoader.responseSource());
+            responseURL = canonicalizeAndRegisterResponseURL(WTF::move(responseURL), workerScriptLoader.isRedirected(), workerScriptLoader.responseSource());
             if (auto* globalScope = dynamicDowncast<ServiceWorkerGlobalScope>(m_context))
                 globalScope->setScriptResource(sourceURL, ServiceWorkerContextData::ImportedScript { loader.script(), responseURL, loader.responseMIMEType() });
         }

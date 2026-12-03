@@ -54,16 +54,16 @@ enum class WaitForServiceToExist : bool {
 class Connection final : public RefCountedAndCanMakeWeakPtr<Connection>, public IPC::MessageSender {
     WTF_MAKE_TZONE_ALLOCATED(Connection);
 public:
-    static Ref<Connection> create(PreferTestService, String bundleIdentifier, String pushPartition);
-    Connection(PreferTestService, String bundleIdentifier, String pushPartition);
+    static Ref<Connection> create(PreferTestService, String&& bundleIdentifier, String&& pushPartition);
+    Connection(PreferTestService, String&& bundleIdentifier, String&& pushPartition);
     ~Connection() final { }
 
     void connectToService(WaitForServiceToExist);
 
-    String bundleIdentifier() const { return m_bundleIdentifier; }
-    String pushPartition() const { return m_pushPartition; }
+    const String& bundleIdentifier() const LIFETIME_BOUND { return m_bundleIdentifier; }
+    const String& pushPartition() const LIFETIME_BOUND { return m_pushPartition; }
 
-    void sendPushMessage(PushMessageForTesting&&, CompletionHandler<void(String)>&&);
+    void sendPushMessage(PushMessageForTesting&&, CompletionHandler<void(String&&)>&&);
     void getPushPermissionState(const String& scope, CompletionHandler<void(WebCore::PushPermissionState)>&&);
     void requestPushPermission(const String& scope, CompletionHandler<void(bool)>&&);
 

@@ -753,7 +753,7 @@ void BidiScriptAgent::addPreloadScript(const String& functionDeclaration, RefPtr
             // Check if it's a top-level context (page handle format starts with "page-")
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!context.startsWith("page-"_s), InvalidParameter, "contexts must be top-level browsing contexts"_s);
 
-            contextList.append(context);
+            contextList.append(WTF::move(context));
         }
         contexts = WTF::move(contextList);
     }
@@ -772,7 +772,7 @@ void BidiScriptAgent::addPreloadScript(const String& functionDeclaration, RefPtr
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext), NoSuchUserContext);
 
-            userContextList.append(userContext);
+            userContextList.append(WTF::move(userContext));
         }
         userContexts = WTF::move(userContextList);
     }

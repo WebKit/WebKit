@@ -51,7 +51,7 @@ public:
         return adoptRef(*new WebExtensionMessagePort(std::forward<Args>(args)...));
     }
 
-    explicit WebExtensionMessagePort(WebExtensionContext&, String applicationIdentifier, WebExtensionPortChannelIdentifier);
+    explicit WebExtensionMessagePort(WebExtensionContext&, String&& applicationIdentifier, WebExtensionPortChannelIdentifier);
 
     ~WebExtensionMessagePort();
 

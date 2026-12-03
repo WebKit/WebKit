@@ -53,7 +53,7 @@ void AboutSchemeHandler::platformStartTask(WebPageProxy&, WebURLSchemeTask& task
     auto url = task.request().url();
 
     if (auto* handler = handlerForURL(url)) {
-        handler->loadContent(url, [task = Ref { task }](auto&& response, auto&& buffer) mutable {
+        handler->loadContent(WTF::move(url), [task = Ref { task }](auto&& response, auto&& buffer) mutable {
             task->didReceiveResponse(WTF::move(response));
             task->didReceiveData(WTF::move(buffer));
             task->didComplete({ });

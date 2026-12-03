@@ -103,7 +103,7 @@ private:
     String debugString(JSContextRef, JSValueRef);
     String combineMessages(const String& messageOne, const String& messageTwo);
 
-    JSValueRef addTest(JSContextRef, JSValueRef testFunction, String callingAPIName);
+    JSValueRef addTest(JSContextRef, JSValueRef testFunction, const String& callingAPIName);
     void assertEquals(JSContextRef, bool result, const String& expectedString, const String& actualString, const String& message, String& outExceptionString);
     void startNextTest();
     std::optional<unsigned> beginAsyncAssertion();

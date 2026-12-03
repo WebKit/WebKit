@@ -408,7 +408,7 @@ void WebExtensionContext::runtimeSendNativeMessage(const String& applicationID, 
     });
 }
 
-void WebExtensionContext::runtimeConnectNative(const String& applicationID, WebExtensionPortChannelIdentifier channelIdentifier, WebPageProxyIdentifier pageProxyIdentifier, CompletionHandler<void(std::expected<void, WebExtensionError>&&)>&& completionHandler)
+void WebExtensionContext::runtimeConnectNative(String&& applicationID, WebExtensionPortChannelIdentifier channelIdentifier, WebPageProxyIdentifier pageProxyIdentifier, CompletionHandler<void(std::expected<void, WebExtensionError>&&)>&& completionHandler)
 {
     static NSString * const apiName = @"runtime.connectNative()";
 
@@ -424,7 +424,7 @@ void WebExtensionContext::runtimeConnectNative(const String& applicationID, WebE
     // Add 1 for the starting port here so disconnect will balance with a decrement.
     addPorts(sourceContentWorldType, targetContentWorldType, channelIdentifier, { pageProxyIdentifier });
 
-    Ref nativePort = WebExtensionMessagePort::create(*this, applicationID, channelIdentifier);
+    Ref nativePort = WebExtensionMessagePort::create(*this, WTF::move(applicationID), channelIdentifier);
 
     auto delegate = extensionController->delegate();
     if (![delegate respondsToSelector:@selector(webExtensionController:connectUsingMessagePort:forExtensionContext:completionHandler:)]) {

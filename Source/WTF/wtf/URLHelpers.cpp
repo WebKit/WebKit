@@ -984,7 +984,7 @@ String userVisibleURL(std::span<const char8_t> url)
         // FIXME: Is it good to ignore the failure of mapHostNames and keep result intact?
         auto mappedResult = mapHostNames(result, nullptr);
         if (!!mappedResult)
-            result = mappedResult;
+            result = WTF::move(mappedResult);
     }
 
     return escapeUnsafeCharacters(normalizedNFC(result));

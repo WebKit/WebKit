@@ -30,7 +30,7 @@
 
 namespace WebCore::Style {
 
-ResolvedScopedName::ResolvedScopedName(AtomString name, ScopeIdentifier scopeIdentifier)
+ResolvedScopedName::ResolvedScopedName(const AtomString& name, ScopeIdentifier scopeIdentifier)
     : m_name(name)
     , m_scopeIdentifier(scopeIdentifier)
 {

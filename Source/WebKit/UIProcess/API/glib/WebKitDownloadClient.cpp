@@ -78,7 +78,7 @@ private:
         webkitDownloadNotifyProgress(m_download.get(), length);
     }
 
-    void decideDestinationWithSuggestedFilename(DownloadProxy& downloadProxy, const ResourceResponse& resourceResponse, const String& filename, CompletionHandler<void(AllowOverwrite, String)>&& completionHandler) override
+    void decideDestinationWithSuggestedFilename(DownloadProxy& downloadProxy, const ResourceResponse& resourceResponse, const String& filename, CompletionHandler<void(AllowOverwrite, String&&)>&& completionHandler) override
     {
         ASSERT(m_download);
         didReceiveResponse(downloadProxy, resourceResponse);

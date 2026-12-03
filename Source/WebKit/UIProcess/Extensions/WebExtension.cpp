@@ -397,7 +397,7 @@ RefPtr<WebExtensionLocalization> WebExtension::localization()
     return m_localization;
 }
 
-bool WebExtension::hasRequestedPermission(String permission)
+bool WebExtension::hasRequestedPermission(const String& permission)
 {
     populatePermissionsPropertiesIfNeeded();
     return m_permissions.contains(permission);

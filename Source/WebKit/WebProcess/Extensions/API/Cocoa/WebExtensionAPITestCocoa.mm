@@ -175,7 +175,7 @@ JSValueRef WebExtensionAPITest::assertResolves(JSContextRef context, JSValueRef 
     return resultPromise.JSValueRef;
 }
 
-JSValueRef WebExtensionAPITest::addTest(JSContextRef context, JSValueRef testFunctionRef, String callingAPIName)
+JSValueRef WebExtensionAPITest::addTest(JSContextRef context, JSValueRef testFunctionRef, const String& callingAPIName)
 {
     if (!JSValueIsObject(context, testFunctionRef))
         return [JSValue valueWithNewPromiseRejectedWithReason:toErrorString(callingAPIName, nullString(), "Error creating a new test."_s).createNSString().get() inContext:toJSContext(context)].JSValueRef;

@@ -39,7 +39,7 @@
 
 namespace WebKit {
 
-void WebExtensionController::testResult(bool result, String message, String sourceURL, unsigned lineNumber)
+void WebExtensionController::testResult(bool result, String&& message, const String& sourceURL, unsigned lineNumber)
 {
     auto delegate = this->delegate();
     if ([delegate respondsToSelector:@selector(_webExtensionController:recordTestAssertionResult:withMessage:andSourceURL:lineNumber:)]) {
@@ -58,7 +58,7 @@ void WebExtensionController::testResult(bool result, String message, String sour
     RELEASE_LOG_ERROR(Extensions, "Test assertion failed: %{public}@ (%{public}@:%{public}u)", message.createNSString().get(), sourceURL.createNSString().get(), lineNumber);
 }
 
-void WebExtensionController::testEqual(bool result, String expectedValue, String actualValue, String message, String sourceURL, unsigned lineNumber)
+void WebExtensionController::testEqual(bool result, const String& expectedValue, const String& actualValue, String&& message, const String& sourceURL, unsigned lineNumber)
 {
     auto delegate = this->delegate();
     if ([delegate respondsToSelector:@selector(_webExtensionController:recordTestEqualityResult:expectedValue:actualValue:withMessage:andSourceURL:lineNumber:)]) {
@@ -77,7 +77,7 @@ void WebExtensionController::testEqual(bool result, String expectedValue, String
     RELEASE_LOG_ERROR(Extensions, "Test equality failed: %{public}@: %{public}@ !== %{public}@ (%{public}@:%{public}u)", message.createNSString().get(), expectedValue.createNSString().get(), actualValue.createNSString().get(), sourceURL.createNSString().get(), lineNumber);
 }
 
-void WebExtensionController::testLogMessage(String message, String sourceURL, unsigned lineNumber)
+void WebExtensionController::testLogMessage(String&& message, const String& sourceURL, unsigned lineNumber)
 {
     auto delegate = this->delegate();
     if ([delegate respondsToSelector:@selector(_webExtensionController:logTestMessage:andSourceURL:lineNumber:)]) {
@@ -91,7 +91,7 @@ void WebExtensionController::testLogMessage(String message, String sourceURL, un
     RELEASE_LOG_INFO(Extensions, "Test log: %{public}@ (%{public}@:%{public}u)", message.createNSString().get(), sourceURL.createNSString().get(), lineNumber);
 }
 
-void WebExtensionController::testSentMessage(String message, String argument, String sourceURL, unsigned lineNumber)
+void WebExtensionController::testSentMessage(const String& message, const String& argument, const String& sourceURL, unsigned lineNumber)
 {
     auto delegate = this->delegate();
     if ([delegate respondsToSelector:@selector(_webExtensionController:receivedTestMessage:withArgument:andSourceURL:lineNumber:)]) {
@@ -102,7 +102,7 @@ void WebExtensionController::testSentMessage(String message, String argument, St
     RELEASE_LOG_INFO(Extensions, "Test sent message: %{public}@ %{public}@ (%{public}@:%{public}u)", message.createNSString().get(), argument.createNSString().get(), sourceURL.createNSString().get(), lineNumber);
 }
 
-void WebExtensionController::testAdded(String testName, String sourceURL, unsigned lineNumber)
+void WebExtensionController::testAdded(const String& testName, const String& sourceURL, unsigned lineNumber)
 {
     auto delegate = this->delegate();
     if ([delegate respondsToSelector:@selector(_webExtensionController:recordTestAddedWithName:andSourceURL:lineNumber:)]) {
@@ -113,7 +113,7 @@ void WebExtensionController::testAdded(String testName, String sourceURL, unsign
     RELEASE_LOG_INFO(Extensions, "Test added: %{public}@ (%{public}@:%{public}u)", testName.createNSString().get(), sourceURL.createNSString().get(), lineNumber);
 }
 
-void WebExtensionController::testStarted(String testName, String sourceURL, unsigned lineNumber)
+void WebExtensionController::testStarted(const String& testName, const String& sourceURL, unsigned lineNumber)
 {
     auto delegate = this->delegate();
     if ([delegate respondsToSelector:@selector(_webExtensionController:recordTestStartedWithName:andSourceURL:lineNumber:)]) {
@@ -124,7 +124,7 @@ void WebExtensionController::testStarted(String testName, String sourceURL, unsi
     RELEASE_LOG_INFO(Extensions, "Test started: %{public}@ (%{public}@:%{public}u)", testName.createNSString().get(), sourceURL.createNSString().get(), lineNumber);
 }
 
-void WebExtensionController::testFinished(String testName, bool result, String message, String sourceURL, unsigned lineNumber)
+void WebExtensionController::testFinished(String&& testName, bool result, String&& message, const String& sourceURL, unsigned lineNumber)
 {
     auto delegate = this->delegate();
     if ([delegate respondsToSelector:@selector(_webExtensionController:recordTestFinishedWithName:result:message:andSourceURL:lineNumber:)]) {

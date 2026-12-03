@@ -1463,9 +1463,9 @@ public:
         auto connection = createAndConfigureConnectionToService("org.webkit.webpushtestdaemon.service");
         auto sender = WebPushXPCConnectionMessageSender { connection.get() };
         bool webPushDaemonDone = false;
-        sender.sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::GetPushTopicsForTesting(), [&](Vector<String> enabled, Vector<String> ignored) {
-            enabledTopics = enabled;
-            ignoredTopics = ignored;
+        sender.sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::GetPushTopicsForTesting(), [&](Vector<String>&& enabled, Vector<String>&& ignored) {
+            enabledTopics = WTF::move(enabled);
+            ignoredTopics = WTF::move(ignored);
             webPushDaemonDone = true;
         });
         TestWebKitAPI::Util::run(&webPushDaemonDone);

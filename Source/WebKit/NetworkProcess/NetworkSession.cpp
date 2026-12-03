@@ -659,7 +659,7 @@ void NetworkSession::simulatePrivateClickMeasurementConversion(int priority, int
     handlePrivateClickMeasurementConversion(WTF::move(attributionTriggerData), sourceURL, request, { });
 }
 
-void NetworkSession::dumpPrivateClickMeasurement(CompletionHandler<void(String)>&& completionHandler)
+void NetworkSession::dumpPrivateClickMeasurement(CompletionHandler<void(String&&)>&& completionHandler)
 {
     m_privateClickMeasurement->toStringForTesting(WTF::move(completionHandler));
 }

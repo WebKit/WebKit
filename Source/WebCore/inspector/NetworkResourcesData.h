@@ -158,7 +158,7 @@ public:
     void responseReceived(const String& requestId, const String& frameId, const ResourceResponse&, Inspector::ResourceType, bool forceBufferData);
     void setResourceType(const String& requestId, Inspector::ResourceType);
     Inspector::ResourceType resourceType(const String& requestId);
-    void setResourceContent(const String& requestId, String content, bool base64Encoded = false);
+    void setResourceContent(const String& requestId, const String& content, bool base64Encoded = false);
     ResourceData const* maybeAddResourceData(const String& requestId, const SharedBuffer&);
     void loadingFinished(const String& requestId);
     void loadingFailed(const String& requestId);

@@ -722,7 +722,7 @@ void HTMLModelElement::didConvertModelData(ModelPlayer& modelPlayer, Ref<SharedB
 
     RELEASE_LOG(ModelElement, "%p - HTMLModelElement::didConvertModelData: Received converted model data, size=%zu mimeType=%s", this, convertedData->size(), makeUTF8CString(convertedMIMEType));
 
-    m_model = Model::create(WTF::move(convertedData), String { convertedMIMEType }, m_sourceURL, true /* isConverted */);
+    m_model = Model::create(WTF::move(convertedData), String { convertedMIMEType }, URL { m_sourceURL }, true /* isConverted */);
     m_dataMemoryCost.store(m_model->data()->size(), std::memory_order_relaxed);
     reportExtraMemoryCost();
 }
@@ -1883,7 +1883,7 @@ void HTMLModelElement::modelResourceFinished()
     m_dataComplete = true;
     m_dataMemoryCost.store(data->size(), std::memory_order_relaxed);
     m_originalMIMEType = resource->mimeType();
-    m_model = Model::create(WTF::move(data), WTF::move(mimeType), resource->url());
+    m_model = Model::create(WTF::move(data), WTF::move(mimeType), URL { resource->url() });
 
     ActiveDOMObject::queueTaskToDispatchEvent(*this, TaskSource::DOMManipulation, Event::create(eventNames().loadEvent, Event::CanBubble::No, Event::IsCancelable::No));
 

@@ -176,7 +176,7 @@ std::expected<bool, RefPtr<API::Error>> WebExtensionController::load(WebExtensio
     if (!!extensionDirectory && !FileSystem::makeAllDirectories(extensionDirectory))
         RELEASE_LOG_ERROR(Extensions, "Failed to create directory: %" PRIVATE_LOG_STRING, makeUTF8CString(extensionDirectory));
 
-    auto loadResult = extensionContext.load(*this, extensionDirectory);
+    auto loadResult = extensionContext.load(*this, WTF::move(extensionDirectory));
     if (!loadResult) {
         m_extensionContexts.remove(extensionContext);
         m_extensionContextBaseURLMap.remove(extensionContext.baseURL().protocolHostAndPort());

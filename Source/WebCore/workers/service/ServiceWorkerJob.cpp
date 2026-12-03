@@ -178,7 +178,7 @@ void ServiceWorkerJob::didReceiveResponse(ScriptExecutionContextIdentifier, std:
     m_scriptLoader = nullptr;
 
     if (RefPtr client = m_client.get()) {
-        Exception exception { ExceptionCode::SecurityError, error.localizedDescription() };
+        Exception exception { ExceptionCode::SecurityError, String { error.localizedDescription() } };
         client->jobFailedLoadingScript(*this, WTF::move(error), WTF::move(exception));
     }
 }

@@ -49,12 +49,12 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(NavigationHistoryEntry);
 
-NavigationHistoryEntry::NavigationHistoryEntry(Navigation& navigation, const DocumentState& originalDocumentState, Ref<HistoryItem>&& historyItem, String urlString, RefPtr<SerializedScriptValue>&& state, WTF::UUID id)
+NavigationHistoryEntry::NavigationHistoryEntry(Navigation& navigation, const DocumentState& originalDocumentState, Ref<HistoryItem>&& historyItem, const String& urlString, RefPtr<SerializedScriptValue>&& state, WTF::UUID id)
     : ActiveDOMObject(protect(navigation.scriptExecutionContext()).get())
     , m_navigation(navigation)
     , m_urlString(urlString)
     , m_id(id)
-    , m_state(state)
+    , m_state(WTF::move(state))
     , m_associatedHistoryItem(WTF::move(historyItem))
     , m_originalDocumentState(originalDocumentState)
 {

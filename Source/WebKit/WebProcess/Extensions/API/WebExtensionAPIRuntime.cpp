@@ -70,7 +70,7 @@ bool shouldSkipFrameForRuntimeEvent(const WebExtensionMessageSenderParameters& s
     return matchesFrame(*senderParameters.frameIdentifier, frame);
 }
 
-JSValueRef WebExtensionAPIRuntimeBase::reportError(String errorMessage, JSGlobalContextRef contextRef, NOESCAPE const Function<void()>& handler)
+JSValueRef WebExtensionAPIRuntimeBase::reportError(const String& errorMessage, JSGlobalContextRef contextRef, NOESCAPE const Function<void()>& handler)
 {
     ASSERT(!errorMessage.isEmpty());
     ASSERT(contextRef);
@@ -82,8 +82,9 @@ JSValueRef WebExtensionAPIRuntimeBase::reportError(String errorMessage, JSGlobal
     m_lastErrorAccessed = false;
     m_lastError = result;
 
+    String consoleErrorMessage = errorMessage;
     if (handler) {
-        errorMessage = makeString("Unchecked runtime.lastError: "_s, errorMessage);
+        consoleErrorMessage = makeString("Unchecked runtime.lastError: "_s, errorMessage);
         handler();
     }
 
@@ -96,7 +97,7 @@ JSValueRef WebExtensionAPIRuntimeBase::reportError(String errorMessage, JSGlobal
         if (consoleObject) {
             JSValueRef consoleErrorFunction = JSObjectGetProperty(contextRef, consoleObject, errorString.get(), nullptr);
 
-            callObjectWithArguments<1>(consoleErrorFunction, contextRef, { makeErrorValue(contextRef, errorMessage) });
+            callObjectWithArguments<1>(consoleErrorFunction, contextRef, { makeErrorValue(contextRef, consoleErrorMessage) });
 
             if (handler)
                 RELEASE_LOG_DEBUG(Extensions, "Unchecked runtime.lastError");
@@ -287,7 +288,7 @@ String WebExtensionAPIRuntime::getDocumentId(JSContextRef context, JSValueRef ta
     return documentIdentifier.value().toString();
 }
 
-void WebExtensionAPIRuntime::setUninstallURL(URL, Ref<WebExtensionCallbackHandler>&& callback)
+void WebExtensionAPIRuntime::setUninstallURL(const URL&, Ref<WebExtensionCallbackHandler>&& callback)
 {
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/API/runtime/setUninstallURL
 
@@ -814,7 +815,7 @@ inline String toWebAPI(WebExtensionContextInstallReason installReason)
     return nullString();
 }
 
-void WebExtensionContextProxy::dispatchRuntimeInstalledEvent(WebExtensionContextInstallReason installReason, String previousVersion)
+void WebExtensionContextProxy::dispatchRuntimeInstalledEvent(WebExtensionContextInstallReason installReason, const String& previousVersion)
 {
     Ref<JSON::Object> details = JSON::Object::create();
 

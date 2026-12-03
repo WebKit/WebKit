@@ -71,7 +71,7 @@ private:
     void keyRequestTimerFired();
     void addKeyTimerFired();
 
-    void sendMessage(Uint8Array*, String destinationURL) final;
+    void sendMessage(Uint8Array*, const String& destinationURL) final;
     void sendError(MediaKeyErrorCode, uint32_t systemCode) final;
     String mediaKeysStorageDirectory() const final;
     String mediaKeysHashSalt() const final { return m_mediaKeysHashSalt; }

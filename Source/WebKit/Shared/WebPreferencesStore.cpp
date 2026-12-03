@@ -128,9 +128,9 @@ double WebPreferencesStore::getDoubleValueForKey(const String& key) const
 
 // Overridden Defaults
 
-void WebPreferencesStore::setOverrideDefaultsStringValueForKey(const String& key, String value)
+void WebPreferencesStore::setOverrideDefaultsStringValueForKey(const String& key, String&& value)
 {
-    m_overriddenDefaults.set(key, Value(value));
+    m_overriddenDefaults.set(key, Value(WTF::move(value)));
 }
 
 void WebPreferencesStore::setOverrideDefaultsBoolValueForKey(const String& key, bool value)

@@ -89,11 +89,11 @@ void WebExtensionContext::storageGetKeys(WebPageProxyIdentifier webPageProxyIden
     auto callingAPIName = makeString("browser.storage."_s, toAPIString(dataType), ".getKeys()"_s);
 
     Ref storage = storageForType(dataType);
-    storage->getAllKeys([callingAPIName, completionHandler = WTF::move(completionHandler)](Vector<String> keys, const String& errorMessage) mutable {
+    storage->getAllKeys([callingAPIName, completionHandler = WTF::move(completionHandler)](Vector<String>&& keys, const String& errorMessage) mutable {
         if (!errorMessage.isEmpty())
             completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
         else
-            completionHandler(keys);
+            completionHandler(WTF::move(keys));
     });
 }
 
@@ -140,7 +140,7 @@ void WebExtensionContext::storageSet(WebPageProxyIdentifier webPageProxyIdentifi
         }
 
         Ref storage = storageForType(dataType);
-        storage->setKeyedData(data, [this, protectedThis = Ref { *this }, callingAPIName, data, dataType, existingKeysAndValues = WTF::move(existingKeysAndValues), completionHandler = WTF::move(completionHandler)](Vector<String> keysSuccessfullySet, const String& errorMessage) mutable {
+        storage->setKeyedData(data, [this, protectedThis = Ref { *this }, callingAPIName, data, dataType, existingKeysAndValues = WTF::move(existingKeysAndValues), completionHandler = WTF::move(completionHandler)](Vector<String>&& keysSuccessfullySet, const String& errorMessage) mutable {
             if (!errorMessage.isEmpty())
                 completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
             else

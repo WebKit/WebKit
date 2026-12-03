@@ -161,7 +161,7 @@ protected:
 private:
     void willSendRequest(ResourceLoaderIdentifier, DocumentLoader*, ResourceRequest&, const ResourceResponse& redirectResponse, Inspector::ResourceType, ResourceLoader*);
 
-    bool shouldIntercept(URL, Inspector::Protocol::Network::NetworkStage);
+    bool shouldIntercept(const URL&, Inspector::Protocol::Network::NetworkStage);
     void continuePendingRequests();
     void continuePendingResponses();
 

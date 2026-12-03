@@ -138,12 +138,12 @@ void MockPageOverlayClient::didScrollFrame(PageOverlay&, LocalFrame&)
 {
 }
 
-bool MockPageOverlayClient::copyAccessibilityAttributeStringValueForPoint(PageOverlay&, String /* attribute */, FloatPoint, String&)
+bool MockPageOverlayClient::copyAccessibilityAttributeStringValueForPoint(PageOverlay&, const String& /* attribute */, FloatPoint, String&)
 {
     return false;
 }
 
-bool MockPageOverlayClient::copyAccessibilityAttributeBoolValueForPoint(PageOverlay&, String /* attribute */, FloatPoint, bool&)
+bool MockPageOverlayClient::copyAccessibilityAttributeBoolValueForPoint(PageOverlay&, const String& /* attribute */, FloatPoint, bool&)
 {
     return false;
 }

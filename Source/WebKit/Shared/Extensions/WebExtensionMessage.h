@@ -42,7 +42,7 @@ inline constexpr auto apiMessageSerializationStructuredClone = "structured-clone
 // A message is either a JSON string or a structured clone.
 struct WebExtensionMessage {
     WebExtensionMessage() = default;
-    WebExtensionMessage(String json)
+    WebExtensionMessage(String&& json)
         : value(WTF::move(json))
     {
     }

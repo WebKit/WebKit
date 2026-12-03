@@ -1178,7 +1178,7 @@ void DatabaseTracker::removeDeletedOpenedDatabases() WTF_IGNORES_THREAD_SAFETY_A
 
                 // If the database no longer exists, we should remember to send that information to the client later.
                 if (m_client && foundDeletedDatabase && databaseFileName.isNull())
-                    deletedDatabaseNamesForThisOrigin.append(databaseName);
+                    deletedDatabaseNamesForThisOrigin.append(WTF::move(databaseName));
             }
 
             if (!deletedDatabaseNamesForThisOrigin.isEmpty())

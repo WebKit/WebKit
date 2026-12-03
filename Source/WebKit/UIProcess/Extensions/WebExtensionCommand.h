@@ -90,7 +90,7 @@ public:
     const String& description() const LIFETIME_BOUND { return m_description; }
 
     const String& activationKey() const LIFETIME_BOUND { return m_modifierFlags ? m_activationKey : nullString(); }
-    bool setActivationKey(String, SuppressEvents = SuppressEvents::No);
+    bool setActivationKey(const String&, SuppressEvents = SuppressEvents::No);
 
     OptionSet<ModifierFlags> modifierFlags() const { return !m_activationKey.isEmpty() ? m_modifierFlags : OptionSet<ModifierFlags> { }; }
     void setModifierFlags(OptionSet<ModifierFlags> modifierFlags) { dispatchChangedEventSoonIfNeeded(); m_modifierFlags = modifierFlags; }

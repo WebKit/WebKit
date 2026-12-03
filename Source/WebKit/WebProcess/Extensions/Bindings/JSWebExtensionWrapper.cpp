@@ -274,7 +274,7 @@ JSValueRef toJSValueRef(JSContextRef context, const String& string, NullOrEmptyS
     }
 }
 
-JSValueRef toJSValueRef(JSContextRef context, URL url, NullOrEmptyString nullOrEmptyString)
+JSValueRef toJSValueRef(JSContextRef context, const URL& url, NullOrEmptyString nullOrEmptyString)
 {
     ASSERT(context);
 

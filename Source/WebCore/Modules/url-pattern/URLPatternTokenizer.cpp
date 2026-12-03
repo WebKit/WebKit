@@ -87,10 +87,10 @@ void Tokenizer::addToken(TokenType currentType)
 }
 
 // https://urlpattern.spec.whatwg.org/#process-a-tokenizing-error
-ExceptionOr<void> Tokenizer::processTokenizingError(size_t nextPosition, size_t valuePosition, const String& callerErrorInfo)
+ExceptionOr<void> Tokenizer::processTokenizingError(size_t nextPosition, size_t valuePosition, String&& callerErrorInfo)
 {
     if (m_policy == TokenizePolicy::Strict)
-        return Exception { ExceptionCode::TypeError, callerErrorInfo };
+        return Exception { ExceptionCode::TypeError, WTF::move(callerErrorInfo) };
 
     ASSERT(m_policy == TokenizePolicy::Lenient);
 

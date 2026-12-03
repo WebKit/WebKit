@@ -132,7 +132,7 @@ static RetainPtr<CGColorRef> createColor(float r, float g, float b, float a)
 struct HistoricMemoryCategoryInfo {
     HistoricMemoryCategoryInfo() { } // Needed for std::array.
 
-    HistoricMemoryCategoryInfo(unsigned category, SRGBA<uint8_t> color, String name, bool subcategory = false)
+    HistoricMemoryCategoryInfo(unsigned category, SRGBA<uint8_t> color, String&& name, bool subcategory = false)
         : name(WTF::move(name))
         , color(cachedCGColor(color))
         , isSubcategory(subcategory)

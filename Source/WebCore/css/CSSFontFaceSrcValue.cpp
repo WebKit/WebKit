@@ -47,7 +47,7 @@ CSSFontFaceSrcLocalValue::CSSFontFaceSrcLocalValue(AtomString&& fontFaceName)
 {
 }
 
-Ref<CSSFontFaceSrcLocalValue> CSSFontFaceSrcLocalValue::create(AtomString fontFaceName)
+Ref<CSSFontFaceSrcLocalValue> CSSFontFaceSrcLocalValue::create(AtomString&& fontFaceName)
 {
     return adoptRef(*new CSSFontFaceSrcLocalValue { WTF::move(fontFaceName) });
 }
@@ -82,7 +82,7 @@ CSSFontFaceSrcResourceValue::CSSFontFaceSrcResourceValue(CSS::URL&& location, St
 {
 }
 
-Ref<CSSFontFaceSrcResourceValue> CSSFontFaceSrcResourceValue::create(CSS::URL location, String format, Vector<FontTechnology>&& technologies)
+Ref<CSSFontFaceSrcResourceValue> CSSFontFaceSrcResourceValue::create(CSS::URL&& location, String&& format, Vector<FontTechnology>&& technologies)
 {
     return adoptRef(*new CSSFontFaceSrcResourceValue { WTF::move(location), WTF::move(format), WTF::move(technologies) });
 }

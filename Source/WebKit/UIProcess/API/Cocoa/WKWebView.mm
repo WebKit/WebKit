@@ -5903,7 +5903,7 @@ static void convertAndAddHighlight(Vector<Ref<WebCore::SharedMemory>>& buffers, 
             case WebKit::ContinueUnsafeLoad::No:
                 return completionHandler(NO, nil);
             }
-        }, [&] (URL url) {
+        }, [&](const URL& url) {
             completionHandler(NO, url.createNSURL().get());
         });
     };
@@ -6264,7 +6264,7 @@ NODELETE static inline OptionSet<WebCore::LayoutMilestone> layoutMilestones(_WKR
 - (void)_getContentsAsStringWithCompletionHandler:(void (^)(NSString *, NSError *))completionHandler
 {
     THROW_IF_SUSPENDED;
-    _page->getContentsAsString(WebKit::ContentAsStringIncludesChildFrames::No, [handler = makeBlockPtr(completionHandler)](String string) {
+    _page->getContentsAsString(WebKit::ContentAsStringIncludesChildFrames::No, [handler = makeBlockPtr(completionHandler)](const String& string) {
         handler(string.createNSString().get(), nil);
     });
 }
@@ -6272,7 +6272,7 @@ NODELETE static inline OptionSet<WebCore::LayoutMilestone> layoutMilestones(_WKR
 - (void)_getContentsAsStringWithCompletionHandlerKeepIPCConnectionAliveForTesting:(void (^)(NSString *, NSError *))completionHandler
 {
     THROW_IF_SUSPENDED;
-    _page->getContentsAsString(WebKit::ContentAsStringIncludesChildFrames::No, [handler = makeBlockPtr(completionHandler), connection = protect(_page->legacyMainFrameProcess().connection())](String string) {
+    _page->getContentsAsString(WebKit::ContentAsStringIncludesChildFrames::No, [handler = makeBlockPtr(completionHandler), connection = protect(_page->legacyMainFrameProcess().connection())](const String& string) {
         handler(string.createNSString().get(), nil);
     });
 }
@@ -6280,7 +6280,7 @@ NODELETE static inline OptionSet<WebCore::LayoutMilestone> layoutMilestones(_WKR
 - (void)_getContentsOfAllFramesAsStringWithCompletionHandler:(void (^)(NSString *))completionHandler
 {
     THROW_IF_SUSPENDED;
-    _page->getContentsAsString(WebKit::ContentAsStringIncludesChildFrames::Yes, [handler = makeBlockPtr(completionHandler)](String string) {
+    _page->getContentsAsString(WebKit::ContentAsStringIncludesChildFrames::Yes, [handler = makeBlockPtr(completionHandler)](const String& string) {
         handler(string.createNSString().get());
     });
 }

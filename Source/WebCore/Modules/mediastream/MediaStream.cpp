@@ -171,7 +171,7 @@ void MediaStream::removeTrack(MediaStreamTrack& track)
     }
 }
 
-MediaStreamTrack* MediaStream::getTrackById(String id)
+MediaStreamTrack* MediaStream::getTrackById(const String& id)
 {
     auto position = m_tracks.findIf([&](auto& track) {
         return track->id() == id;

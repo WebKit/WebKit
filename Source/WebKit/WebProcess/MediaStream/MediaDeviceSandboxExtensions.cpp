@@ -32,8 +32,8 @@
 
 namespace WebKit {
 
-MediaDeviceSandboxExtensions::MediaDeviceSandboxExtensions(Vector<String> ids, Vector<SandboxExtension::Handle>&& handles, SandboxExtension::Handle&& machBootstrapHandle)
-    : m_ids(ids)
+MediaDeviceSandboxExtensions::MediaDeviceSandboxExtensions(Vector<String>&& ids, Vector<SandboxExtension::Handle>&& handles, SandboxExtension::Handle&& machBootstrapHandle)
+    : m_ids(WTF::move(ids))
     , m_handles(WTF::move(handles))
     , m_machBootstrapHandle(WTF::move(machBootstrapHandle))
 {

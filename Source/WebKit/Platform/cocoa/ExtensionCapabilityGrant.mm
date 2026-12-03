@@ -43,7 +43,7 @@ static void platformInvalidate(const PlatformGrant& platformGrant)
         RELEASE_LOG_ERROR(ProcessCapabilities, "Invalidating grant %{public}@ failed", platformGrant.get());
 }
 
-ExtensionCapabilityGrant::ExtensionCapabilityGrant(String environmentIdentifier)
+ExtensionCapabilityGrant::ExtensionCapabilityGrant(String&& environmentIdentifier)
     : m_environmentIdentifier { WTF::move(environmentIdentifier) }
 {
 }

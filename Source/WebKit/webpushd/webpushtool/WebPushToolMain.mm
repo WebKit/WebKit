@@ -187,7 +187,7 @@ public:
         pushMessage.targetAppCodeSigningIdentifier = connection.bundleIdentifier();
         pushMessage.pushPartitionString = connection.pushPartition();
 
-        connection.sendPushMessage(WTF::move(pushMessage), [this, bundleIdentifier = connection.bundleIdentifier(), webClipIdentifier = connection.pushPartition()](String error) mutable {
+        connection.sendPushMessage(WTF::move(pushMessage), [this, bundleIdentifier = connection.bundleIdentifier(), webClipIdentifier = connection.pushPartition()](String&& error) mutable {
             if (error.isEmpty())
                 SAFE_PRINTF("Successfully injected push message %s for [bundleID = %s, webClipIdentifier = %s, scope = %s]\n", makeUTF8CString(m_pushMessage.payload), makeUTF8CString(bundleIdentifier), makeUTF8CString(webClipIdentifier), makeUTF8CString(m_pushMessage.registrationURL.string()));
             else

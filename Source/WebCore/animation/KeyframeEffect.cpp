@@ -1051,7 +1051,7 @@ auto KeyframeEffect::getKeyframes() -> Vector<ComputedKeyframe>
             }
             if (styleString.isEmpty())
                 styleString = computedStyleExtractor.propertyValueSerializationInStyle(style, cssPropertyId, CSS::defaultSerializationContext(), CSSValuePool::singleton(), nullptr, Style::ExtractorState::PropertyValueType::Computed);
-            computedKeyframe.styleStrings.set(cssPropertyId, styleString);
+            computedKeyframe.styleStrings.set(cssPropertyId, WTF::move(styleString));
         };
 
         auto addCustomPropertyToKeyframe = [&](const AtomString& customProperty) {
@@ -1072,7 +1072,7 @@ auto KeyframeEffect::getKeyframes() -> Vector<ComputedKeyframe>
                 if (RefPtr cssValue = style->customPropertyValue(customProperty))
                     styleString = cssValue->propertyValueSerialization(CSS::defaultSerializationContext(), style);
             }
-            computedKeyframe.customStyleStrings.set(customProperty, styleString);
+            computedKeyframe.customStyleStrings.set(customProperty, WTF::move(styleString));
         };
 
         for (auto property : keyframe.properties()) {

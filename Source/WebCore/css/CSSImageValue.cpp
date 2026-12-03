@@ -63,12 +63,12 @@ Ref<CSSImageValue> CSSImageValue::create()
     return adoptRef(*new CSSImageValue);
 }
 
-Ref<CSSImageValue> CSSImageValue::create(CSS::URL location, AtomString initiatorType)
+Ref<CSSImageValue> CSSImageValue::create(CSS::URL&& location, AtomString&& initiatorType)
 {
     return adoptRef(*new CSSImageValue(WTF::move(location), WTF::move(initiatorType)));
 }
 
-Ref<CSSImageValue> CSSImageValue::create(WTF::URL imageURL, AtomString initiatorType)
+Ref<CSSImageValue> CSSImageValue::create(WTF::URL&& imageURL, AtomString&& initiatorType)
 {
     return create(CSS::URL { .specified = imageURL.string(), .resolved = WTF::move(imageURL), .modifiers = { } }, WTF::move(initiatorType));
 }
@@ -85,7 +85,7 @@ Ref<CSSImageValue> CSSImageValue::copyForComputedStyle(const CSS::URL& resolvedU
     if (resolvedURL == m_location)
         return const_cast<CSSImageValue&>(*this);
 
-    auto result = create(resolvedURL);
+    auto result = create(CSS::URL { resolvedURL });
     result->m_cachedImage = m_cachedImage;
     result->m_initiatorType = m_initiatorType;
     lazyInitialize(result->m_unresolvedValue, Ref { const_cast<CSSImageValue&>(*this) });

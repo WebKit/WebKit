@@ -99,10 +99,10 @@ public:
 #endif
 
     String label(FallbackWhenEmpty = FallbackWhenEmpty::Yes) const;
-    void setLabel(String);
+    void setLabel(const String&);
 
     String badgeText() const;
-    void setBadgeText(String);
+    void setBadgeText(const String&);
 
     bool hasUnreadBadgeText() const;
     void setHasUnreadBadgeText(bool);
@@ -116,7 +116,7 @@ public:
     bool canProgrammaticallyPresentPopup() const;
 
     String popupPath() const;
-    void setPopupPath(String);
+    void setPopupPath(const String&);
 
     NSString *popupWebViewInspectionName();
     void setPopupWebViewInspectionName(const String&);

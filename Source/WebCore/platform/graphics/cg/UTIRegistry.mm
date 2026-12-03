@@ -57,7 +57,7 @@ static MemoryCompactLookupOnlyRobinHoodHashSet<String> filterSupportedImageTypes
     HashSet<String> systemSupportedImageTypes;
     CFArrayApplyFunction(systemSupportedCFImageTypes.get(), CFRangeMake(0, count), [](const void *value, void *context) {
         String imageType = static_cast<CFStringRef>(value);
-        static_cast<HashSet<String>*>(context)->add(imageType);
+        static_cast<HashSet<String>*>(context)->add(WTF::move(imageType));
     }, &systemSupportedImageTypes);
 
     MemoryCompactLookupOnlyRobinHoodHashSet<String> filtered;

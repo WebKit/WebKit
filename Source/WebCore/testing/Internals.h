@@ -960,7 +960,7 @@ public:
     ExceptionOr<void> setCaptionDisplayMode(const String&);
     String captionDisplayMode() const;
 #if ENABLE(VIDEO)
-    RefPtr<TextTrackCueGeneric> createGenericCue(double startTime, double endTime, String text);
+    RefPtr<TextTrackCueGeneric> createGenericCue(double startTime, double endTime, const String& text);
     NODELETE ExceptionOr<String> textTrackBCP47Language(TextTrack&);
     Ref<TimeRanges> createTimeRanges(Float32Array& startTimes, Float32Array& endTimes);
     double closestTimeToTimeRanges(double time, TimeRanges&);
@@ -1245,7 +1245,7 @@ public:
     void setHistoryTotalStateObjectPayloadLimitOverride(uint32_t);
 
     void storeRegistrationsOnDisk(DOMPromiseDeferred<void>&&);
-    void sendH2Ping(String url, DOMPromiseDeferred<IDLDouble>&&);
+    void sendH2Ping(const String& url, DOMPromiseDeferred<IDLDouble>&&);
 
     void clearCacheStorageMemoryRepresentation(DOMPromiseDeferred<void>&&);
     void cacheStorageEngineRepresentation(DOMPromiseDeferred<IDLDOMString>&&);

@@ -101,7 +101,7 @@ void WKDownloadSetClient(WKDownloadRef download, WKDownloadClientBase* client)
 
         }
 
-        void decideDestinationWithSuggestedFilename(WebKit::DownloadProxy& download, const WebCore::ResourceResponse& response, const WTF::String& suggestedFilename, CompletionHandler<void(WebKit::AllowOverwrite, WTF::String)>&& completionHandler) override
+        void decideDestinationWithSuggestedFilename(WebKit::DownloadProxy& download, const WebCore::ResourceResponse& response, const WTF::String& suggestedFilename, CompletionHandler<void(WebKit::AllowOverwrite, WTF::String&&)>&& completionHandler) override
         {
             if (!m_client.decideDestinationWithResponse) {
                 completionHandler(WebKit::AllowOverwrite::No, { });

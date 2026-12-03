@@ -71,7 +71,7 @@ ParentalControlsURLFilter& ParentalControlsURLFilter::filterWithConfigurationPat
     if (iterator != map.end())
         return iterator->value;
 
-    return map.set(key, adoptRef(*new ParentalControlsURLFilter(path))).iterator->value.get();
+    return map.set(WTF::move(key), adoptRef(*new ParentalControlsURLFilter(path))).iterator->value.get();
 }
 
 ParentalControlsURLFilter::ParentalControlsURLFilter(const String& configurationPath)

@@ -96,7 +96,7 @@ public:
     static URLSchemeSet& validSchemes();
     static URLSchemeSet& supportedSchemes();
 
-    static void registerCustomURLScheme(String);
+    static void registerCustomURLScheme(const String&);
     static bool isWebExtensionURL(const URL&);
 
     NODELETE bool operator==(const WebExtensionMatchPattern&) const;
@@ -132,7 +132,7 @@ private:
 
     String stringWithScheme(const String& differentScheme) const;
 
-    static bool isValidScheme(String);
+    static bool isValidScheme(const String&);
 
     bool schemeMatches(const WebExtensionMatchPattern&, OptionSet<Options> = { }) const;
     NODELETE bool hostMatches(const WebExtensionMatchPattern&, OptionSet<Options> = { }) const;

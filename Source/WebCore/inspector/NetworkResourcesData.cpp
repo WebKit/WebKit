@@ -184,7 +184,7 @@ Inspector::ResourceType NetworkResourcesData::resourceType(const String& request
     return resourceData->type();
 }
 
-void NetworkResourcesData::setResourceContent(const String& requestId, String content, bool base64Encoded)
+void NetworkResourcesData::setResourceContent(const String& requestId, const String& content, bool base64Encoded)
 {
     if (content.isNull())
         return;

@@ -219,7 +219,7 @@ void WebKitMediaKeySession::addKeyTimerFired()
     }
 }
 
-void WebKitMediaKeySession::sendMessage(Uint8Array* message, String destinationURL)
+void WebKitMediaKeySession::sendMessage(Uint8Array* message, const String& destinationURL)
 {
     ALWAYS_LOG(LOGIDENTIFIER);
     auto event = WebKitMediaKeyMessageEvent::create(eventNames().webkitkeymessageEvent, message, destinationURL);

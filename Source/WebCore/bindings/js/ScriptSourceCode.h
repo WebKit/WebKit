@@ -54,7 +54,7 @@ public:
     }
 
     ScriptSourceCode(const ScriptBuffer& source, URL&& url = URL(), URL&& preRedirectURL = URL(), const TextPosition& startPosition = TextPosition(), JSC::SourceProviderSourceType sourceType = JSC::SourceProviderSourceType::Program)
-        : m_provider(ScriptBufferSourceProvider::create(source, JSC::SourceOrigin { url }, url.string(), preRedirectURL.string(), startPosition, sourceType))
+        : m_provider(ScriptBufferSourceProvider::create(source, JSC::SourceOrigin { url }, String { url.string() }, WTF::move(preRedirectURL).string(), startPosition, sourceType))
         , m_code(m_provider.copyRef())
     {
     }
@@ -73,7 +73,7 @@ public:
     }
 
     ScriptSourceCode(const ScriptBuffer& source, URL&& url, URL&& preRedirectURL, const TextPosition& startPosition, JSC::SourceProviderSourceType sourceType, Ref<JSC::ScriptFetcher>&& scriptFetcher)
-        : m_provider(ScriptBufferSourceProvider::create(source, JSC::SourceOrigin { url, WTF::move(scriptFetcher) }, url.string(), preRedirectURL.string(), startPosition, sourceType))
+        : m_provider(ScriptBufferSourceProvider::create(source, JSC::SourceOrigin { url, WTF::move(scriptFetcher) }, String { url.string() }, WTF::move(preRedirectURL).string(), startPosition, sourceType))
         , m_code(m_provider.copyRef())
     {
     }

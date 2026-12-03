@@ -104,7 +104,7 @@ private:
     Inspector::DebuggableType m_debuggableType;
 };
 
-RemoteInspectorClient::RemoteInspectorClient(URL url, RemoteInspectorObserver& observer)
+RemoteInspectorClient::RemoteInspectorClient(const URL& url, RemoteInspectorObserver& observer)
     : m_observer(observer)
 {
     if (!url.host() || !url.port()) {

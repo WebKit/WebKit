@@ -601,7 +601,7 @@ void ContentRuleListStore::lookupContentRuleListFile(WTF::String&& filePath, WTF
     });
 }
 
-void ContentRuleListStore::getAvailableContentRuleListIdentifiers(CompletionHandler<void(WTF::Vector<WTF::String>)> completionHandler)
+void ContentRuleListStore::getAvailableContentRuleListIdentifiers(CompletionHandler<void(WTF::Vector<WTF::String>&&)> completionHandler)
 {
     ASSERT(RunLoop::isMain());
 
@@ -776,14 +776,14 @@ void ContentRuleListStore::invalidateContentRuleListHeader(const WTF::String& id
     ASSERT_UNUSED(bytesWritten, bytesWritten == sizeof(invalidHeader));
 }
 
-void ContentRuleListStore::getContentRuleListSource(WTF::String&& identifier, CompletionHandler<void(WTF::String)> completionHandler)
+void ContentRuleListStore::getContentRuleListSource(WTF::String&& identifier, CompletionHandler<void(WTF::String&&)> completionHandler)
 {
     ASSERT(RunLoop::isMain());
 
     m_workQueue->dispatch([protectedThis = Ref { *this }, filePath = constructedPath(m_storePath, identifier).isolatedCopy(), completionHandler = WTF::move(completionHandler)]() mutable {
         auto complete = [protectedThis = WTF::move(protectedThis), completionHandler = WTF::move(completionHandler)](WTF::String&& source) mutable {
             RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), completionHandler = WTF::move(completionHandler), source = WTF::move(source).isolatedCopy()] () mutable {
-                completionHandler(source);
+                completionHandler(WTF::move(source));
             });
         };
 

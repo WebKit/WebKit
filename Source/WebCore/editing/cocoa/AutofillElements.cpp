@@ -123,7 +123,7 @@ std::optional<AutofillElements> AutofillElements::computeAutofillElements(Ref<HT
     return std::nullopt;
 }
 
-void AutofillElements::autofill(String username, String password)
+void AutofillElements::autofill(const String& username, const String& password)
 {
     if (m_username) {
         m_username->setValueForUser(username);

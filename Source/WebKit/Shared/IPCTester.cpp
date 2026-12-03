@@ -266,7 +266,7 @@ void IPCTester::syncPingEmptyReply(IPC::Connection&, uint32_t value, CompletionH
     completionHandler();
 }
 
-void IPCTester::asyncOptionalExceptionData(IPC::Connection&, bool sendEngaged, CompletionHandler<void(std::optional<WebCore::ExceptionData>, String)>&& completionHandler)
+void IPCTester::asyncOptionalExceptionData(IPC::Connection&, bool sendEngaged, CompletionHandler<void(std::optional<WebCore::ExceptionData>, String&&)>&& completionHandler)
 {
     if (sendEngaged) {
         completionHandler(WebCore::ExceptionData { WebCore::ExceptionCode::WrongDocumentError, "m"_s }, "a"_s);

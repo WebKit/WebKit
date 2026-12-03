@@ -665,11 +665,11 @@ void WorkerOrWorkletScriptController::loadAndEvaluateModule(const URL& moduleURL
                 switch (static_cast<ModuleFetchFailureKind>(failureKindValue.asInt32())) {
                 case ModuleFetchFailureKind::WasFetchError:
                 case ModuleFetchFailureKind::WasResolveError:
-                    task->run(Exception { ExceptionCode::TypeError, message });
+                    task->run(Exception { ExceptionCode::TypeError, WTF::move(message) });
                     break;
                 case ModuleFetchFailureKind::WasPropagatedError:
                 case ModuleFetchFailureKind::WasCanceled:
-                    task->run(Exception { ExceptionCode::AbortError, message });
+                    task->run(Exception { ExceptionCode::AbortError, WTF::move(message) });
                     break;
                 }
                 return JSValue::encode(jsUndefined());
@@ -680,13 +680,13 @@ void WorkerOrWorkletScriptController::loadAndEvaluateModule(const URL& moduleURL
                 case ErrorType::TypeError: {
                     auto catchScope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
                     String message = retrieveErrorMessageWithoutName(*globalObject, vm, error, catchScope);
-                    task->run(Exception { ExceptionCode::TypeError, message });
+                    task->run(Exception { ExceptionCode::TypeError, WTF::move(message) });
                     return JSValue::encode(jsUndefined());
                 }
                 case ErrorType::SyntaxError: {
                     auto catchScope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
                     String message = retrieveErrorMessageWithoutName(*globalObject, vm, error, catchScope);
-                    task->run(Exception { ExceptionCode::JSSyntaxError, message });
+                    task->run(Exception { ExceptionCode::JSSyntaxError, WTF::move(message) });
                     return JSValue::encode(jsUndefined());
                 }
                 default:
@@ -697,7 +697,7 @@ void WorkerOrWorkletScriptController::loadAndEvaluateModule(const URL& moduleURL
 
         auto catchScope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
         String message = retrieveErrorMessageWithoutName(*globalObject, vm, errorValue, catchScope);
-        task->run(Exception { ExceptionCode::AbortError, message });
+        task->run(Exception { ExceptionCode::AbortError, WTF::move(message) });
         return JSValue::encode(jsUndefined());
     });
 

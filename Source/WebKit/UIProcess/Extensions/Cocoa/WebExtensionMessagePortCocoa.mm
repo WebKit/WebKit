@@ -74,9 +74,9 @@ WebExtensionMessagePort::Error toWebExtensionMessagePortError(NSError *error)
     return { { WebExtensionMessagePort::ErrorType::Unknown, error.localizedDescription } };
 }
 
-WebExtensionMessagePort::WebExtensionMessagePort(WebExtensionContext& extensionContext, String applicationIdentifier, WebExtensionPortChannelIdentifier channelIdentifier)
+WebExtensionMessagePort::WebExtensionMessagePort(WebExtensionContext& extensionContext, String&& applicationIdentifier, WebExtensionPortChannelIdentifier channelIdentifier)
     : m_extensionContext(extensionContext)
-    , m_applicationIdentifier(applicationIdentifier)
+    , m_applicationIdentifier(WTF::move(applicationIdentifier))
     , m_channelIdentifier(channelIdentifier)
 {
 }

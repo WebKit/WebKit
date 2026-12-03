@@ -56,8 +56,8 @@ public:
     virtual bool mouseEvent(PageOverlay&, const PlatformMouseEvent&) = 0;
     virtual void didScrollFrame(PageOverlay&, LocalFrame&) { }
 
-    virtual bool copyAccessibilityAttributeStringValueForPoint(PageOverlay&, String /* attribute */, FloatPoint, String&) { return false; }
-    virtual bool copyAccessibilityAttributeBoolValueForPoint(PageOverlay&, String /* attribute */, FloatPoint, bool&)  { return false; }
+    virtual bool copyAccessibilityAttributeStringValueForPoint(PageOverlay&, const String& /* attribute */, FloatPoint, String&) { return false; }
+    virtual bool copyAccessibilityAttributeBoolValueForPoint(PageOverlay&, const String& /* attribute */, FloatPoint, bool&)  { return false; }
     virtual Vector<String> copyAccessibilityAttributeNames(PageOverlay&, bool /* parameterizedNames */)  { return { }; }
 };
 
@@ -101,8 +101,8 @@ public:
     bool mouseEvent(const PlatformMouseEvent&);
     void didScrollFrame(LocalFrame&);
 
-    bool copyAccessibilityAttributeStringValueForPoint(String attribute, FloatPoint parameter, String& value);
-    bool copyAccessibilityAttributeBoolValueForPoint(String attribute, FloatPoint parameter, bool& value);
+    bool copyAccessibilityAttributeStringValueForPoint(const String& attribute, FloatPoint parameter, String& value);
+    bool copyAccessibilityAttributeBoolValueForPoint(const String& attribute, FloatPoint parameter, bool& value);
     Vector<String> copyAccessibilityAttributeNames(bool parameterizedNames);
     
     void startFadeInAnimation();

@@ -59,7 +59,7 @@ struct AttributeTypeAndSink {
 };
 
 ASCIILiteral trustedTypeToString(TrustedType);
-TrustedType stringToTrustedType(String);
+TrustedType stringToTrustedType(const String&);
 ASCIILiteral trustedTypeToCallbackName(TrustedType);
 
 WEBCORE_EXPORT Variant<std::monostate, Exception, Ref<TrustedHTML>, Ref<TrustedScript>, Ref<TrustedScriptURL>> processValueWithDefaultPolicy(ScriptExecutionContext&, TrustedType, const String& input, const String& sink);
@@ -76,7 +76,7 @@ ExceptionOr<String> trustedTypeCompliantString(ScriptExecutionContext&, Variant<
 
 WEBCORE_EXPORT AttributeTypeAndSink trustedTypeForAttribute(const String& elementName, const String& attributeName, const String& elementNamespace, const String& attributeNamespace);
 
-ExceptionOr<bool> canCompile(ScriptExecutionContext&, JSC::CompilationType, String codeString, const JSC::ArgList& args);
+ExceptionOr<bool> canCompile(ScriptExecutionContext&, JSC::CompilationType, const String& codeString, const JSC::ArgList& args);
 
 bool isEventHandlerAttribute(const QualifiedName& attributeName);
 

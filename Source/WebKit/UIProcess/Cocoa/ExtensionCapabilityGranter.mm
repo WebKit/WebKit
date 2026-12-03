@@ -112,7 +112,7 @@ static Ref<ExtensionCapabilityGrantsPromise> grantCapabilityInternal(const Exten
 
 static bool prepareGrant(const String& environmentIdentifier, AuxiliaryProcessProxy& auxiliaryProcess)
 {
-    ExtensionCapabilityGrant grant { environmentIdentifier };
+    ExtensionCapabilityGrant grant { String { environmentIdentifier } };
     auto& existingGrants = auxiliaryProcess.extensionCapabilityGrants();
 
     auto result = existingGrants.add(environmentIdentifier, WTF::move(grant));

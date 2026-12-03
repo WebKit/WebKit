@@ -172,7 +172,7 @@ bool CachedFont::ensureCustomFontData(SharedBuffer* data)
             URL sourceURL = response().url();
             if (sourceURL.isEmpty())
                 sourceURL = url();
-            fontCustomPlatformData->setSourceURL(sourceURL.string());
+            fontCustomPlatformData->setSourceURL(WTF::move(sourceURL).string());
         }
 
         m_hasCreatedFontDataWrappingResource = m_fontCustomPlatformData && wrapping;

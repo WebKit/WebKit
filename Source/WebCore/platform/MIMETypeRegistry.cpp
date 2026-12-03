@@ -479,7 +479,7 @@ std::unique_ptr<MIMETypeRegistryThreadGlobalData> MIMETypeRegistry::createMIMETy
         String mimeType = MIMETypeForImageType(supportedType.get());
         if (mimeType.isEmpty())
             continue;
-        supportedImageMIMETypesForEncoding.add(mimeType);
+        supportedImageMIMETypesForEncoding.add(WTF::move(mimeType));
     }
 #else
     HashSet<String, ASCIICaseInsensitiveHash> supportedImageMIMETypesForEncoding = std::initializer_list<String> {

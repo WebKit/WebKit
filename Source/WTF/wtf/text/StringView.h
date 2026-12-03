@@ -345,8 +345,8 @@ struct StringViewWithUnderlyingString {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(StringViewWithUnderlyingString);
     StringViewWithUnderlyingString() = default;
 
-    StringViewWithUnderlyingString(StringView passedView, String passedUnderlyingString)
-        : underlyingString(WTF::move(passedUnderlyingString))
+    StringViewWithUnderlyingString(StringView passedView, const String& passedUnderlyingString)
+        : underlyingString(passedUnderlyingString)
         , view(WTF::move(passedView))
     { }
 

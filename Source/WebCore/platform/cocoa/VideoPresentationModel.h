@@ -101,7 +101,7 @@ public:
     virtual void requestHideCaptionDisplaySettingsPreview() { }
 #endif
 
-    virtual void requestRouteSharingPolicyAndContextUID(CompletionHandler<void(RouteSharingPolicy, String)>&& completionHandler) { completionHandler(RouteSharingPolicy::Default, emptyString()); }
+    virtual void requestRouteSharingPolicyAndContextUID(CompletionHandler<void(RouteSharingPolicy, String&&)>&& completionHandler) { completionHandler(RouteSharingPolicy::Default, String { emptyString() }); }
 
 #if PLATFORM(IOS_FAMILY)
     virtual UIViewController *presentingViewController() { return nullptr; }

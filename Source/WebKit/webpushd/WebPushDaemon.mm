@@ -143,7 +143,7 @@ static RetainPtr<NSString> platformDefaultActionBundleIdentifier(const WebCore::
 #endif
 }
 
-static RetainPtr<NSString> platformNotificationCenterBundleIdentifier(String pushPartition)
+static RetainPtr<NSString> platformNotificationCenterBundleIdentifier(const String& pushPartition)
 {
     return adoptNS([[NSString alloc] initWithFormat:@"com.apple.WebKit.PushBundle.%@", pushPartition.createNSString().get()]);
 }
@@ -811,7 +811,7 @@ void WebPushDaemon::getPendingPushMessages(PushClientConnection& connection, Com
         releaseIncomingPushTransaction();
 }
 
-void WebPushDaemon::getPushTopicsForTesting(PushClientConnection& connection, CompletionHandler<void(Vector<String>, Vector<String>)>&& completionHandler)
+void WebPushDaemon::getPushTopicsForTesting(PushClientConnection& connection, CompletionHandler<void(Vector<String>&&, Vector<String>&&)>&& completionHandler)
 {
     if (!connection.hostAppHasPushInjectEntitlement()) {
         WEBPUSHDAEMON_RELEASE_LOG_ERROR(Push, "Need entitlement to get push topics");

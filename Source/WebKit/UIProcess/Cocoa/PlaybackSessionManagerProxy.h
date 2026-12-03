@@ -315,12 +315,12 @@ private:
     void legibleMediaSelectionOptionsChanged(IPC::Connection&, WebCore::HTMLMediaElementIdentifier, Vector<WebCore::MediaSelectionOption> options, uint64_t selectedIndex);
     void audioMediaSelectionIndexChanged(IPC::Connection&, WebCore::HTMLMediaElementIdentifier, uint64_t selectedIndex);
     void legibleMediaSelectionIndexChanged(IPC::Connection&, WebCore::HTMLMediaElementIdentifier, uint64_t selectedIndex);
-    void externalPlaybackPropertiesChanged(IPC::Connection&, WebCore::HTMLMediaElementIdentifier, bool enabled, WebCore::PlaybackSessionModel::ExternalPlaybackTargetType, String localizedDeviceName, String localizedRouteName);
+    void externalPlaybackPropertiesChanged(IPC::Connection&, WebCore::HTMLMediaElementIdentifier, bool enabled, WebCore::PlaybackSessionModel::ExternalPlaybackTargetType, const String& localizedDeviceName, const String& localizedRouteName);
     void wirelessVideoPlaybackDisabledChanged(IPC::Connection&, WebCore::HTMLMediaElementIdentifier, bool);
     void durationChanged(IPC::Connection&, WebCore::HTMLMediaElementIdentifier, double duration);
     void playbackStartedTimeChanged(IPC::Connection&, WebCore::HTMLMediaElementIdentifier, double playbackStartedTime);
     void rateChanged(IPC::Connection&, WebCore::HTMLMediaElementIdentifier, OptionSet<WebCore::PlaybackSessionModel::PlaybackState>, double rate, double defaultPlaybackRate);
-    void handleControlledElementIDResponse(IPC::Connection&, WebCore::HTMLMediaElementIdentifier, String) const;
+    void handleControlledElementIDResponse(IPC::Connection&, WebCore::HTMLMediaElementIdentifier, const String&) const;
     void mutedChanged(IPC::Connection&, WebCore::HTMLMediaElementIdentifier, bool muted);
     void volumeChanged(IPC::Connection&, WebCore::HTMLMediaElementIdentifier, double volume);
     void pictureInPictureSupportedChanged(IPC::Connection&, WebCore::HTMLMediaElementIdentifier, bool pictureInPictureSupported);

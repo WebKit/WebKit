@@ -2991,7 +2991,7 @@ void WebAutomationSession::deleteSingleCookie(const Inspector::Protocol::Automat
     protect(page->legacyMainFrameProcess())->sendWithAsyncReply(Messages::WebAutomationSessionProxy::DeleteCookie(page->webPageIDInMainFrameProcess(), std::nullopt, cookieName), WTF::move(completionHandler));
 }
 
-static String domainByAddingDotPrefixIfNeeded(String domain)
+static String domainByAddingDotPrefixIfNeeded(const String& domain)
 {
     if (domain[0] != '.') {
         // RFC 2965: If an explicitly specified value does not start with a dot, the user agent supplies a leading dot.

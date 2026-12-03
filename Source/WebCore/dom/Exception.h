@@ -33,7 +33,7 @@ namespace WebCore {
 
 class Exception {
 public:
-    explicit Exception(ExceptionCode, String = { });
+    explicit Exception(ExceptionCode, String&& = { });
 
     ExceptionCode code() const { return m_code; }
     const String& message() const LIFETIME_BOUND { return m_message; }
@@ -47,7 +47,7 @@ private:
     String m_message;
 };
 
-inline Exception::Exception(ExceptionCode code, String message)
+inline Exception::Exception(ExceptionCode code, String&& message)
     : m_code { code }
     , m_message { WTF::move(message) }
 {

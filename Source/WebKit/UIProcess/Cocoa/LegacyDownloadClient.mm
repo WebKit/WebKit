@@ -137,7 +137,7 @@ void LegacyDownloadClient::processDidCrash(DownloadProxy& downloadProxy)
         [m_delegate.get() _downloadProcessDidCrash:[_WKDownload downloadWithDownload:RetainPtr { wrapper(downloadProxy) }.get()]];
 }
 
-void LegacyDownloadClient::decideDestinationWithSuggestedFilename(DownloadProxy& downloadProxy, const WebCore::ResourceResponse& response, const String& filename, CompletionHandler<void(AllowOverwrite, String)>&& completionHandler)
+void LegacyDownloadClient::decideDestinationWithSuggestedFilename(DownloadProxy& downloadProxy, const WebCore::ResourceResponse& response, const String& filename, CompletionHandler<void(AllowOverwrite, String&&)>&& completionHandler)
 {
     didReceiveResponse(downloadProxy, response);
 

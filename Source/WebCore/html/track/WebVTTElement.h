@@ -48,7 +48,7 @@ class WebVTTElement final : public Element {
     WTF_MAKE_TZONE_ALLOCATED(WebVTTElement);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(WebVTTElement);
 public:
-    static Ref<Element> create(const WebVTTNodeType, AtomString language, Document&);
+    static Ref<Element> create(const WebVTTNodeType, AtomString&& language, Document&);
     Ref<HTMLElement> createEquivalentHTMLElement(Document&);
 
     Ref<Element> cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const;
@@ -75,7 +75,7 @@ public:
     }
 
 protected:
-    WebVTTElement(WebVTTNodeType, AtomString language, Document&);
+    WebVTTElement(WebVTTNodeType, AtomString&& language, Document&);
 
     bool isWebVTTElement() const final { return true; }
 

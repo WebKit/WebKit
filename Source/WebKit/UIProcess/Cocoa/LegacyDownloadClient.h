@@ -49,7 +49,7 @@ private:
     void legacyDidStart(DownloadProxy&) final;
     void didReceiveResponse(DownloadProxy&, const WebCore::ResourceResponse&);
     void didReceiveData(DownloadProxy&, uint64_t, uint64_t, uint64_t) final;
-    void decideDestinationWithSuggestedFilename(DownloadProxy&, const WebCore::ResourceResponse&, const String& suggestedFilename, CompletionHandler<void(AllowOverwrite, String)>&&) final;
+    void decideDestinationWithSuggestedFilename(DownloadProxy&, const WebCore::ResourceResponse&, const String& suggestedFilename, CompletionHandler<void(AllowOverwrite, String&&)>&&) final;
     void didFinish(DownloadProxy&) final;
     void didFail(DownloadProxy&, const WebCore::ResourceError&, API::Data*) final;
     void legacyDidCancel(DownloadProxy&) final;

@@ -112,7 +112,7 @@ public:
     ElementAnimationRareData& ensureAnimationRareData(const std::optional<Style::PseudoElementIdentifier>&) LIFETIME_BOUND;
 
     AtomString viewTransitionCapturedName(const std::optional<Style::PseudoElementIdentifier>&) const;
-    void setViewTransitionCapturedName(const std::optional<Style::PseudoElementIdentifier>&, AtomString);
+    void setViewTransitionCapturedName(const std::optional<Style::PseudoElementIdentifier>&, const AtomString&);
 
     DOMTokenList* partList() const LIFETIME_BOUND { return m_partList.get(); }
     void setPartList(const std::unique_ptr<DOMTokenList>&& partList) { lazyInitialize(m_partList, std::move(partList)); }
@@ -363,7 +363,7 @@ inline AtomString ElementRareData::viewTransitionCapturedName(const std::optiona
     return m_viewTransitionCapturedName.get(pseudoElementIdentifier);
 }
 
-inline void ElementRareData::setViewTransitionCapturedName(const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier, AtomString captureName)
+inline void ElementRareData::setViewTransitionCapturedName(const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier, const AtomString& captureName)
 {
     m_viewTransitionCapturedName.set(pseudoElementIdentifier, captureName);
 }

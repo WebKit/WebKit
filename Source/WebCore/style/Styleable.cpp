@@ -994,7 +994,7 @@ bool Styleable::capturedInViewTransition() const
     return !element->viewTransitionCapturedName(pseudoElementIdentifier).isNull();
 }
 
-void Styleable::setCapturedInViewTransition(AtomString captureName)
+void Styleable::setCapturedInViewTransition(const AtomString& captureName)
 {
     protect(element)->setViewTransitionCapturedName(pseudoElementIdentifier, captureName);
     if (CheckedPtr renderer = this->renderer()) {

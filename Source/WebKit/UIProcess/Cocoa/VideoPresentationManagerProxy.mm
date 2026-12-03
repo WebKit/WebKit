@@ -515,13 +515,13 @@ void VideoPresentationModelContext::didExitExternalPlayback()
 }
 #endif
 
-void VideoPresentationModelContext::requestRouteSharingPolicyAndContextUID(CompletionHandler<void(WebCore::RouteSharingPolicy, String)>&& completionHandler)
+void VideoPresentationModelContext::requestRouteSharingPolicyAndContextUID(CompletionHandler<void(WebCore::RouteSharingPolicy, String&&)>&& completionHandler)
 {
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER);
     if (RefPtr manager = m_manager.get())
         manager->requestRouteSharingPolicyAndContextUID(m_contextId, WTF::move(completionHandler));
     else
-        completionHandler(WebCore::RouteSharingPolicy::Default, emptyString());
+        completionHandler(WebCore::RouteSharingPolicy::Default, String { emptyString() });
 }
 
 void VideoPresentationModelContext::didEnterPictureInPicture()
@@ -726,7 +726,7 @@ void VideoPresentationManagerProxy::applicationDidBecomeActive()
         interface->applicationDidBecomeActive();
 }
 
-void VideoPresentationManagerProxy::requestRouteSharingPolicyAndContextUID(PlaybackSessionContextIdentifier contextId, CompletionHandler<void(WebCore::RouteSharingPolicy, String)>&& callback)
+void VideoPresentationManagerProxy::requestRouteSharingPolicyAndContextUID(PlaybackSessionContextIdentifier contextId, CompletionHandler<void(WebCore::RouteSharingPolicy, String&&)>&& callback)
 {
     RefPtr page = m_page.get();
     if (!page)

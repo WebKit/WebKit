@@ -56,7 +56,7 @@ struct WebPreferencesStore {
     bool setDoubleValueForKey(const String& key, double value);
     NODELETE double getDoubleValueForKey(const String& key) const;
 
-    void setOverrideDefaultsStringValueForKey(const String& key, String value);
+    void setOverrideDefaultsStringValueForKey(const String& key, String&& value);
     void setOverrideDefaultsBoolValueForKey(const String& key, bool value);
     void setOverrideDefaultsUInt32ValueForKey(const String& key, uint32_t value);
     void setOverrideDefaultsDoubleValueForKey(const String& key, double value);

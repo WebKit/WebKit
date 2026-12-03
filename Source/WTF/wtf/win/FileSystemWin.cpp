@@ -49,7 +49,7 @@ namespace WTF::FileSystemImpl {
 
 static const ULONGLONG kSecondsFromFileTimeToTimet = 11644473600;
 
-static bool getFindData(String path, WIN32_FIND_DATAW& findData)
+static bool getFindData(const String& path, WIN32_FIND_DATAW& findData)
 {
     HANDLE handle = FindFirstFileW(path.wideCharacters().span().data(), &findData);
     if (handle == INVALID_HANDLE_VALUE)

@@ -246,13 +246,13 @@ struct WEBCORE_EXPORT RedirectAction {
 struct ReportIdentifierAction : public ActionWithStringMetadata<ReportIdentifierAction> {
     double identifier;
 
-    ReportIdentifierAction(String string)
+    ReportIdentifierAction(String&& string)
     : ActionWithStringMetadata<ReportIdentifierAction> { { WTF::move(string) } }
     , identifier(0)
     {
     }
 
-    ReportIdentifierAction(String string, double identifier)
+    ReportIdentifierAction(String&& string, double identifier)
     : ActionWithStringMetadata<ReportIdentifierAction> { { WTF::move(string) } }
     , identifier(identifier)
     {

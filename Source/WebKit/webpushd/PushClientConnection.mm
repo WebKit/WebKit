@@ -107,7 +107,7 @@ static String bundleIdentifierFromAuditToken(audit_token_t token)
     return WebKit::codeSigningIdentifier(token);
 }
 
-static bool isValidPushPartition(String partition)
+static bool isValidPushPartition(const String& partition)
 {
 #if PLATFORM(IOS)
     // We allow the client to not specify a partition at all at connection setup time. In this case,
@@ -223,7 +223,7 @@ void PushClientConnection::initializeConnection(WebPushDaemonConnectionConfigura
     RELEASE_LOG_ERROR(Push, "PushClientConnection::initializeConnection(%p): ignoring duplicate message", this);
 }
 
-void PushClientConnection::getPushTopicsForTesting(CompletionHandler<void(Vector<String>, Vector<String>)>&& completionHandler)
+void PushClientConnection::getPushTopicsForTesting(CompletionHandler<void(Vector<String>&&, Vector<String>&&)>&& completionHandler)
 {
     WebPushDaemon::singleton().getPushTopicsForTesting(*this, WTF::move(completionHandler));
 }

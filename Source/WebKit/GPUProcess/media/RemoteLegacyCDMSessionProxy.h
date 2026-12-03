@@ -73,7 +73,7 @@ private:
     void didReceiveSyncMessage(IPC::Connection&, IPC::Decoder&, UniqueRef<IPC::Encoder>&) final;
 
     // LegacyCDMSessionClient
-    void sendMessage(Uint8Array*, String destinationURL) final;
+    void sendMessage(Uint8Array*, const String& destinationURL) final;
     void sendError(MediaKeyErrorCode, uint32_t systemCode) final;
     String mediaKeysStorageDirectory() const final;
     String mediaKeysHashSalt() const final { return m_mediaKeysHashSalt; }
@@ -91,7 +91,7 @@ private:
     using UpdateCallback = CompletionHandler<void(bool, RefPtr<WebCore::SharedBuffer>&&, unsigned short, uint32_t)>;
     void update(RefPtr<WebCore::SharedBuffer>&& update, UpdateCallback&&);
     using CachedKeyForKeyIDCallback = CompletionHandler<void(RefPtr<WebCore::SharedBuffer>&&)>;
-    void cachedKeyForKeyID(String keyId, CachedKeyForKeyIDCallback&&);
+    void cachedKeyForKeyID(const String& keyId, CachedKeyForKeyIDCallback&&);
 
     WeakPtr<RemoteLegacyCDMFactoryProxy> m_factory;
 

@@ -919,7 +919,7 @@ void VideoPresentationManager::fullscreenMayReturnToInline(WebCore::MediaPlayerC
     RefPtr { m_page.get() }->send(Messages::VideoPresentationManagerProxy::PreparedToReturnToInline(contextId, true, inlineVideoFrame(*videoElement)));
 }
 
-void VideoPresentationManager::requestRouteSharingPolicyAndContextUID(WebCore::MediaPlayerClientIdentifier contextId, CompletionHandler<void(WebCore::RouteSharingPolicy, String)>&& reply)
+void VideoPresentationManager::requestRouteSharingPolicyAndContextUID(WebCore::MediaPlayerClientIdentifier contextId, CompletionHandler<void(WebCore::RouteSharingPolicy, String&&)>&& reply)
 {
     ensureModel(contextId)->requestRouteSharingPolicyAndContextUID(WTF::move(reply));
 }

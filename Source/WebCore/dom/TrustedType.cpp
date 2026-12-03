@@ -85,7 +85,7 @@ ASCIILiteral trustedTypeToString(TrustedType trustedType)
     return { };
 }
 
-TrustedType stringToTrustedType(String str)
+TrustedType stringToTrustedType(const String& str)
 {
     if (str == "TrustedHTML"_s)
         return TrustedType::TrustedHTML;
@@ -316,7 +316,7 @@ ExceptionOr<String> requireTrustedTypesForPreNavigationCheckPasses(ScriptExecuti
     return String(urlString);
 }
 
-ExceptionOr<bool> canCompile(ScriptExecutionContext& scriptExecutionContext, JSC::CompilationType compilationType, String codeString, const JSC::ArgList& args)
+ExceptionOr<bool> canCompile(ScriptExecutionContext& scriptExecutionContext, JSC::CompilationType compilationType, const String& codeString, const JSC::ArgList& args)
 {
     if (compilationType == CompilationType::Function) {
         VM& vm = scriptExecutionContext.vm();

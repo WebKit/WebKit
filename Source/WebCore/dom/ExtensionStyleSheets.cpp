@@ -63,7 +63,7 @@ ExtensionStyleSheets::ExtensionStyleSheets(Document& document)
 
 ExtensionStyleSheets::~ExtensionStyleSheets() = default;
 
-static Ref<CSSStyleSheet> createExtensionsStyleSheet(Document& document, URL url, const String& text, UserStyleLevel level)
+static Ref<CSSStyleSheet> createExtensionsStyleSheet(Document& document, const URL& url, const String& text, UserStyleLevel level)
 {
     auto contents = StyleSheetContents::create(url.string(), CSSParserContext(document, url));
     auto styleSheet = CSSStyleSheet::create(contents.get(), document, true);

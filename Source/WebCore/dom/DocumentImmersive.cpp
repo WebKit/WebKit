@@ -267,7 +267,7 @@ void DocumentImmersive::handleImmersiveError(ImmersiveElement* element, const St
         queueImmersiveEventForElement(EventType::Error, element->asHTMLElement());
         protect(document())->scheduleRenderingUpdate(RenderingUpdateStep::Immersive);
     }
-    completionHandler(Exception { code, message });
+    completionHandler(Exception { code, String { message } });
 }
 
 std::optional<Exception> DocumentImmersive::isRequestOutdated(ImmersiveElement* element, ActiveRequest::Stage expectedStage)

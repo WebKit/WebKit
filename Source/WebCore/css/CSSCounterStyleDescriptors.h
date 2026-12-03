@@ -103,7 +103,7 @@ struct CSSCounterStyleDescriptors {
     };
 
     // create() is prefered here rather than a custom constructor, so that the Struct still classifies as an aggregate.
-    static CSSCounterStyleDescriptors create(AtomString name, const StyleProperties&);
+    static CSSCounterStyleDescriptors create(AtomString&& name, const StyleProperties&);
     static CSSCounterStyleDescriptors createForSymbolsFunction(System, Vector<Symbol>&&);
 
     bool operator==(const CSSCounterStyleDescriptors& other) const

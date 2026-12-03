@@ -64,7 +64,7 @@ void EphemeralStore::attributePrivateClickMeasurement(WebCore::PCM::SourceSite&&
     completionHandler(m_clickMeasurement->attributeAndGetEarliestTimeToSend(WTF::move(attributionTriggerData), isLayoutTest), WTF::move(debugInfo));
 }
 
-void EphemeralStore::privateClickMeasurementToStringForTesting(CompletionHandler<void(String)>&& completionHandler) const
+void EphemeralStore::privateClickMeasurementToStringForTesting(CompletionHandler<void(String&&)>&& completionHandler) const
 {
     if (!m_clickMeasurement)
         return completionHandler("\nNo ephemeral Private Click Measurement data.\n"_s);
@@ -78,7 +78,7 @@ void EphemeralStore::privateClickMeasurementToStringForTesting(CompletionHandler
         builder.append("Trigger data: "_s, trigger->data, "\n"_s);
         builder.append("Trigger priority: "_s, trigger->priority, "\n"_s);
     }
-    return completionHandler(builder.toString());
+    return completionHandler(WTF::move(builder).toString());
 }
 
 void EphemeralStore::allAttributedPrivateClickMeasurement(CompletionHandler<void(Vector<WebCore::PrivateClickMeasurement>&&)>&& completionHandler)

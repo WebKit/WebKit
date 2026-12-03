@@ -72,21 +72,21 @@ static const QualifiedName& nodeTypeToTagName(WebVTTNodeType nodeType)
     return cTag; // Make the compiler happy.
 }
 
-WebVTTElement::WebVTTElement(WebVTTNodeType nodeType, AtomString language, Document& document)
+WebVTTElement::WebVTTElement(WebVTTNodeType nodeType, AtomString&& language, Document& document)
     : Element(nodeTypeToTagName(nodeType), document, { })
     , m_webVTTNodeType(nodeType)
-    , m_language(language)
+    , m_language(WTF::move(language))
 {
 }
 
-Ref<Element> WebVTTElement::create(WebVTTNodeType nodeType, AtomString language, Document& document)
+Ref<Element> WebVTTElement::create(WebVTTNodeType nodeType, AtomString&& language, Document& document)
 {
-    return adoptRef(*new WebVTTElement(nodeType, language, document));
+    return adoptRef(*new WebVTTElement(nodeType, WTF::move(language), document));
 }
 
 Ref<Element> WebVTTElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
 {
-    return create(m_webVTTNodeType, m_language, document);
+    return create(m_webVTTNodeType, AtomString { m_language }, document);
 }
 
 Ref<HTMLElement> WebVTTElement::createEquivalentHTMLElement(Document& document)

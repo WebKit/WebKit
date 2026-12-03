@@ -92,9 +92,9 @@ NODELETE static HashMap<String, RefPtr<WebExtensionMatchPattern>>& patternCache(
     return cache;
 }
 
-void WebExtensionMatchPattern::registerCustomURLScheme(String urlScheme)
+void WebExtensionMatchPattern::registerCustomURLScheme(const String& urlScheme)
 {
-    auto canonicalScheme = URLParser::maybeCanonicalizeScheme(String(urlScheme));
+    auto canonicalScheme = URLParser::maybeCanonicalizeScheme(urlScheme);
     ASSERT(canonicalScheme);
 
     extensionSchemes().addVoid(canonicalScheme.value());
@@ -363,7 +363,7 @@ bool WebExtensionMatchPattern::matchesAllHosts() const
     return isValid() && (m_matchesAllURLs || pattern().matchAllHosts());
 }
 
-bool WebExtensionMatchPattern::isValidScheme(String scheme)
+bool WebExtensionMatchPattern::isValidScheme(const String& scheme)
 {
     return !scheme.isEmpty() && validSchemes().contains(scheme);
 }

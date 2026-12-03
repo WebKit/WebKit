@@ -50,7 +50,7 @@ public:
         return adoptRef(*new WebExtensionAlarm(std::forward<Args>(args)...));
     }
 
-    explicit WebExtensionAlarm(String name, Seconds initialInterval, Seconds repeatInterval, Function<void(WebExtensionAlarm&)>&& handler = nullptr)
+    explicit WebExtensionAlarm(const String& name, Seconds initialInterval, Seconds repeatInterval, Function<void(WebExtensionAlarm&)>&& handler = nullptr)
         : m_parameters({ name, initialInterval, repeatInterval, MonotonicTime::nan() })
         , m_handler(WTF::move(handler))
     {

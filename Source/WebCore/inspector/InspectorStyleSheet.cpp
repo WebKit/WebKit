@@ -1127,7 +1127,7 @@ Vector<String> InspectorStyle::longhandProperties(const String& shorthandPropert
             continue;
 
         foundProperties.add(individualProperty);
-        properties.append(individualProperty);
+        properties.append(WTF::move(individualProperty));
     }
     return properties;
 }

@@ -46,12 +46,12 @@ public:
     }
     virtual ~WebExtensionStorageSQLiteStore() = default;
 
-    void getAllKeys(CompletionHandler<void(Vector<String> keys, const String& errorMessage)>&&);
-    void getValuesForKeys(Vector<String> keys, CompletionHandler<void(HashMap<String, String> results, const String& errorMessage)>&&);
-    void getStorageSizeForKeys(Vector<String> keys, CompletionHandler<void(size_t storageSize, const String& errorMessage)>&&);
+    void getAllKeys(CompletionHandler<void(Vector<String>&& keys, const String& errorMessage)>&&);
+    void getValuesForKeys(const Vector<String>& keys, CompletionHandler<void(HashMap<String, String> results, const String& errorMessage)>&&);
+    void getStorageSizeForKeys(const Vector<String>& keys, CompletionHandler<void(size_t storageSize, const String& errorMessage)>&&);
     void getStorageSizeForAllKeys(HashMap<String, String> additionalKeyedData, CompletionHandler<void(size_t storageSize, int numberOfKeysIncludingAdditionalKeyedData, HashMap<String, String> existingKeysAndValues, const String& errorMessage)>&&);
-    void setKeyedData(HashMap<String, String> keyedData, CompletionHandler<void(Vector<String> keysSuccessfullySet, const String& errorMessage)>&&);
-    void deleteValuesForKeys(Vector<String> keys, CompletionHandler<void(const String& errorMessage)>&&);
+    void setKeyedData(HashMap<String, String> keyedData, CompletionHandler<void(Vector<String>&& keysSuccessfullySet, const String& errorMessage)>&&);
+    void deleteValuesForKeys(const Vector<String>& keys, CompletionHandler<void(const String& errorMessage)>&&);
 
     enum class UsesInMemoryDatabase : bool {
         No = false,
@@ -72,7 +72,7 @@ private:
 
     String insertOrUpdateValue(const String& value, const String& key, Ref<WebExtensionSQLiteDatabase>);
     HashMap<String, String> getValuesForAllKeys(String& errorMessage);
-    HashMap<String, String> getValuesForKeysWithErrorMessage(Vector<String> keys, String& errorMessage);
+    HashMap<String, String> getValuesForKeysWithErrorMessage(const Vector<String>& keys, String& errorMessage);
     HashMap<String, String> getKeysAndValuesFromRowIterator(Ref<WebExtensionSQLiteRowEnumerator> rows);
     Vector<String> getAllKeysWithErrorMessage(String& errorMessage);
 

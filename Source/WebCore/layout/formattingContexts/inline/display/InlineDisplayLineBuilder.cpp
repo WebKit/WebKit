@@ -348,7 +348,7 @@ static float truncateOverflowingDisplayBoxes(std::span<InlineDisplay::Box> boxes
     return truncateLeft.value_or(left(boxes.front())) - ellipsisWidth;
 }
 
-static std::optional<FloatRect> trailingEllipsisPhysicalRectAfterTruncation(LineEndingTruncationPolicy lineEndingTruncationPolicy, String ellipsisText, const InlineDisplay::Line& displayLine, std::span<InlineDisplay::Box> displayBoxes)
+static std::optional<FloatRect> trailingEllipsisPhysicalRectAfterTruncation(LineEndingTruncationPolicy lineEndingTruncationPolicy, const String& ellipsisText, const InlineDisplay::Line& displayLine, std::span<InlineDisplay::Box> displayBoxes)
 {
     ASSERT(lineEndingTruncationPolicy != LineEndingTruncationPolicy::NoTruncation);
     if (displayBoxes.empty())

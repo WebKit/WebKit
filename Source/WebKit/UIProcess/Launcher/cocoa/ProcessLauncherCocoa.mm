@@ -195,7 +195,7 @@ Ref<LaunchGrant> LaunchGrant::create(ExtensionProcess& process)
 
 LaunchGrant::LaunchGrant(ExtensionProcess& process)
 {
-    AssertionCapability capability(emptyString(), "com.apple.webkit"_s, "Foreground"_s);
+    AssertionCapability capability(String { emptyString() }, "com.apple.webkit"_s, "Foreground"_s);
     auto grant = process.grantCapability(capability.platformCapability());
     m_grant.setPlatformGrant(WTF::move(grant));
 }

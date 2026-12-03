@@ -147,7 +147,7 @@ const HashMap<String, int>& WebGLProgram::attribLocations() LIFETIME_BOUND
         auto& locations = m_state.attribLocations.emplace();
         for (auto& activeAttrib : activeAttribs()) {
             String name = String::fromUTF8(activeAttrib.name.span());
-            locations.add(name, activeAttrib.location);
+            locations.add(WTF::move(name), activeAttrib.location);
         }
     }
     return *m_state.attribLocations;

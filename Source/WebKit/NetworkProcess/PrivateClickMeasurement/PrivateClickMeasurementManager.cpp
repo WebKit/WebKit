@@ -725,7 +725,7 @@ void PrivateClickMeasurementManager::clearExpired()
     protect(store())->clearExpiredPrivateClickMeasurement();
 }
 
-void PrivateClickMeasurementManager::toStringForTesting(CompletionHandler<void(String)>&& completionHandler) const
+void PrivateClickMeasurementManager::toStringForTesting(CompletionHandler<void(String&&)>&& completionHandler) const
 {
     if (!featureEnabled())
         return completionHandler("\nNo stored Private Click Measurement data.\n"_s);

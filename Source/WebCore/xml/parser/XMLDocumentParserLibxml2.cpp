@@ -1735,7 +1735,7 @@ static void attributesStartElementNsHandler(void* closure, const xmlChar* xmlLoc
         String attrPrefix = toString(attribute.prefix);
         String attrQName = attrPrefix.isEmpty() ? attrLocalName : makeString(attrPrefix, ':', attrLocalName);
 
-        state->set(attrQName, attrValue);
+        state->set(WTF::move(attrQName), WTF::move(attrValue));
     }
 }
 

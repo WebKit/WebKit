@@ -276,7 +276,7 @@ private:
     Vector<QuirkBehavior> parseBehaviors(const JSON::Object& row, const ErrorLocation& rowLocation);
     std::optional<QuirkBehavior> parseBehavior(JSON::Value&, const ErrorLocation& rowLocation, size_t index);
 
-    void reject(const ErrorLocation& location, QuirkTableParseErrorKind kind, String field = { }, String value = { })
+    void reject(const ErrorLocation& location, QuirkTableParseErrorKind kind, String&& field = { }, String&& value = { })
     {
         m_errors.append({
             .location = location,
@@ -305,7 +305,7 @@ public:
     {
         for (auto& key : m_object->keys()) {
             if (std::ranges::none_of(knownFields, [&](ASCIILiteral field) { return key == field; }))
-                m_parser.reject(m_location, Kind::UnknownField, key);
+                m_parser.reject(m_location, Kind::UnknownField, String { key });
         }
     }
 
@@ -327,7 +327,7 @@ public:
         HashSet<String> seen;
         for (auto& bug : borrow(*bugs)) {
             if (!seen.add(bug).isNewEntry) {
-                m_parser.reject(m_location, Kind::DuplicateBug, "bugs"_s, bug);
+                m_parser.reject(m_location, Kind::DuplicateBug, "bugs"_s, String { bug });
                 return;
             }
         }
@@ -394,7 +394,7 @@ public:
         for (auto& key : object->keys()) {
             QuirkStyleDeclaration declaration { key, nonEmptyString(*object->getValue(key)) };
             if (declaration.value.isNull() || !isValidStyleDeclaration(declaration)) {
-                m_parser.reject(m_location, Kind::InvalidStyleDeclarations, field, key);
+                m_parser.reject(m_location, Kind::InvalidStyleDeclarations, field, String { key });
                 continue;
             }
             declarations.append(WTF::move(declaration));
@@ -407,7 +407,7 @@ public:
         return WTF::compactMap(strings(field), [&](const String& string) {
             auto pattern = QuirkMatchPattern::parse(string);
             if (!pattern)
-                m_parser.reject(m_location, Kind::InvalidMatchPattern, field, string);
+                m_parser.reject(m_location, Kind::InvalidMatchPattern, field, String { string });
             return pattern;
         });
     }

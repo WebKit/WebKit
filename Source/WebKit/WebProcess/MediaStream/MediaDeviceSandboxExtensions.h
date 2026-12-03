@@ -40,7 +40,7 @@ public:
     MediaDeviceSandboxExtensions(MediaDeviceSandboxExtensions&&) = default;
     MediaDeviceSandboxExtensions& operator=(MediaDeviceSandboxExtensions&&) = default;
 
-    MediaDeviceSandboxExtensions(Vector<String> ids, Vector<SandboxExtension::Handle>&& handles, SandboxExtension::Handle&& machBootstrapHandle);
+    MediaDeviceSandboxExtensions(Vector<String>&& ids, Vector<SandboxExtension::Handle>&& handles, SandboxExtension::Handle&& machBootstrapHandle);
 
     std::pair<String, Ref<SandboxExtension>> operator[](size_t i);
     NODELETE size_t size() const;

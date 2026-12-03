@@ -69,7 +69,7 @@ public:
     void setButtonStyle(ApplePayButtonStyle buttonStyle) { m_buttonStyle = buttonStyle; }
 
     String locale() const { return m_locale; }
-    void setLocale(String locale) { m_locale = locale; }
+    void setLocale(String&& locale) { m_locale = WTF::move(locale); }
 
 private:
     ApplePayButtonPart(ApplePayButtonType, ApplePayButtonStyle, const String& locale);

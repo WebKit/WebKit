@@ -249,12 +249,12 @@ void PageOverlay::didScrollFrame(LocalFrame& frame)
     m_client.didScrollFrame(*this, frame);
 }
 
-bool PageOverlay::copyAccessibilityAttributeStringValueForPoint(String attribute, FloatPoint parameter, String& value)
+bool PageOverlay::copyAccessibilityAttributeStringValueForPoint(const String& attribute, FloatPoint parameter, String& value)
 {
     return m_client.copyAccessibilityAttributeStringValueForPoint(*this, attribute, parameter, value);
 }
 
-bool PageOverlay::copyAccessibilityAttributeBoolValueForPoint(String attribute, FloatPoint parameter, bool& value)
+bool PageOverlay::copyAccessibilityAttributeBoolValueForPoint(const String& attribute, FloatPoint parameter, bool& value)
 {
     return m_client.copyAccessibilityAttributeBoolValueForPoint(*this, attribute, parameter, value);
 }

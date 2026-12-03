@@ -46,12 +46,12 @@ auto VideoTrackConfiguration::updateState(const VideoTrackConfigurationInit& sta
     return StateChanged::Yes;
 }
 
-void VideoTrackConfiguration::setCodec(String codec)
+void VideoTrackConfiguration::setCodec(String&& codec)
 {
     if (m_state.codec == codec)
         return;
 
-    m_state.codec = codec;
+    m_state.codec = WTF::move(codec);
     notifyObservers();
 }
 

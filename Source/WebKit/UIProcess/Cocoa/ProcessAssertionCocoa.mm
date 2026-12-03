@@ -421,7 +421,7 @@ ProcessAssertion::ProcessAssertion(pid_t pid, const String& reason, ProcessAsser
                     strongThis->processAssertionWillBeInvalidated();
             });
         };
-        m_capability = AssertionCapability { environmentIdentifier, runningBoardDomain, runningBoardAssertionName, WTF::move(willInvalidateBlock), WTF::move(didInvalidateBlock) };
+        m_capability = AssertionCapability { String { environmentIdentifier }, runningBoardDomain, runningBoardAssertionName, WTF::move(willInvalidateBlock), WTF::move(didInvalidateBlock) };
         m_process = WTF::move(extensionProcess);
         if (m_capability && m_capability->hasPlatformCapability())
             return;

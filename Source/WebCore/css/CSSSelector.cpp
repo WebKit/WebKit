@@ -843,7 +843,7 @@ auto CSSSelector::RareData::deepCopy() const -> Ref<RareData>
 
 CSSSelector::RareData::~RareData() = default;
 
-auto CSSSelector::RareData::create(AtomString value) -> Ref<RareData>
+auto CSSSelector::RareData::create(AtomString&& value) -> Ref<RareData>
 {
     return adoptRef(*new RareData(WTF::move(value)));
 }

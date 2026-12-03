@@ -38,7 +38,7 @@ namespace WebCore {
 
 class Model final : public RefCounted<Model> {
 public:
-    WEBCORE_EXPORT static Ref<Model> create(Ref<SharedBuffer>&&, String&&, URL, bool isConverted = false);
+    WEBCORE_EXPORT static Ref<Model> create(Ref<SharedBuffer>&&, String&&, URL&&, bool isConverted = false);
     WEBCORE_EXPORT ~Model();
 
     // FIXME: data() should return SharedBuffer& and we should have a separate dataForSerialization() that returns a Ref.
@@ -49,7 +49,7 @@ public:
     WEBCORE_EXPORT String filename() const;
 
 private:
-    Model(Ref<SharedBuffer>&&, String&&, URL, bool isConverted);
+    Model(Ref<SharedBuffer>&&, String&&, URL&&, bool isConverted);
 
     const Ref<SharedBuffer> m_data;
     String m_mimeType;

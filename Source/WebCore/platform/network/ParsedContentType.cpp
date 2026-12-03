@@ -248,7 +248,7 @@ void ParsedContentType::setContentTypeParameter(const String& keyName, const Str
     if (m_parameterValues.contains(name) || !isValidHTTPToken(name) || containsNonQuoteStringTokenCharacters(keyValue))
         return;
     m_parameterValues.set(name, keyValue);
-    m_parameterNames.append(name);
+    m_parameterNames.append(WTF::move(name));
 }
 
 String ParsedContentType::serialize() const

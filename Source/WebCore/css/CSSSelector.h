@@ -255,7 +255,7 @@ private:
 
     struct RareData : public RefCounted<RareData> {
         WTF_MAKE_STRUCT_TZONE_ALLOCATED(RareData);
-        static Ref<RareData> create(AtomString);
+        static Ref<RareData> create(AtomString&&);
         WEBCORE_EXPORT ~RareData();
 
         bool equals(const RareData&) const;

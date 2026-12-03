@@ -103,7 +103,7 @@ void WebExtensionCommand::dispatchChangedEventSoonIfNeeded()
     }).get());
 }
 
-bool WebExtensionCommand::setActivationKey(String activationKey, SuppressEvents suppressEvents)
+bool WebExtensionCommand::setActivationKey(const String& activationKey, SuppressEvents suppressEvents)
 {
     if (activationKey.isEmpty()) {
         m_activationKey = nullString();

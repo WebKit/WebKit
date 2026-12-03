@@ -2233,7 +2233,7 @@ void WebPage::bindRemoteAccessibilityFrames(int, WebCore::FrameIdentifier, WebCo
     completionHandler({ }, { });
 }
 
-void WebPage::resolveAccessibilityHitTestForTesting(WebCore::FrameIdentifier, const WebCore::IntPoint&, CompletionHandler<void(String)>&& completionHandler)
+void WebPage::resolveAccessibilityHitTestForTesting(WebCore::FrameIdentifier, const WebCore::IntPoint&, CompletionHandler<void(String&&)>&& completionHandler)
 {
     completionHandler({ });
 }

@@ -49,8 +49,8 @@ DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(CSSFontFaceSource);
 class CSSFontFaceSource final : public FontLoadRequestClient {
     WTF_MAKE_TZONE_ALLOCATED(CSSFontFaceSource);
 public:
-    CSSFontFaceSource(CSSFontFace& owner, AtomString fontFaceName);
-    CSSFontFaceSource(CSSFontFace& owner, AtomString fontFaceName, SVGFontFaceElement&);
+    CSSFontFaceSource(CSSFontFace& owner, const AtomString& fontFaceName);
+    CSSFontFaceSource(CSSFontFace& owner, const AtomString& fontFaceName, SVGFontFaceElement&);
     CSSFontFaceSource(CSSFontFace& owner, CSSFontSelector&, Ref<FontLoadRequest>&&);
     CSSFontFaceSource(CSSFontFace& owner, Ref<JSC::ArrayBufferView>&&);
     virtual ~CSSFontFaceSource();

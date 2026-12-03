@@ -41,7 +41,7 @@ class ExtensionCapabilityGrant {
 public:
     ExtensionCapabilityGrant() = default;
     ExtensionCapabilityGrant(ExtensionCapabilityGrant&&) = default;
-    explicit ExtensionCapabilityGrant(String environmentIdentifier);
+    explicit ExtensionCapabilityGrant(String&& environmentIdentifier);
     ~ExtensionCapabilityGrant();
 
     ExtensionCapabilityGrant& operator=(ExtensionCapabilityGrant&&) = default;

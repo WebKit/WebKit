@@ -676,11 +676,9 @@ NODELETE static NetworkStage networkStageFromProtocol(Inspector::Protocol::Netwo
     }
 }
 
-bool InspectorNetworkAgent::shouldIntercept(URL url, Inspector::Protocol::Network::NetworkStage networkStage)
+bool InspectorNetworkAgent::shouldIntercept(const URL& url, Inspector::Protocol::Network::NetworkStage networkStage)
 {
-    url.removeFragmentIdentifier();
-
-    String urlString = url.string();
+    String urlString = url.stringWithoutFragmentIdentifier();
     if (urlString.isEmpty())
         return false;
 

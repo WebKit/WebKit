@@ -675,7 +675,7 @@ void registerActivePipeline(const GRefPtr<GstElement>& pipeline, const String& p
         key = name.span();
     }
     Locker locker { s_activePipelinesMapLock };
-    activePipelinesMap().add(key, GRefPtr<GstElement>(pipeline));
+    activePipelinesMap().add(WTF::move(key), GRefPtr<GstElement>(pipeline));
 }
 
 void unregisterPipeline(const GRefPtr<GstElement>& pipeline)

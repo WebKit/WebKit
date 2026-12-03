@@ -60,7 +60,7 @@ public:
     void setPrivateRelayEnforcementIsEnabled(bool) final;
     void firePendingAttributionRequests();
 
-    void toStringForTesting(CompletionHandler<void(String)>&&) const final;
+    void toStringForTesting(CompletionHandler<void(String&&)>&&) const final;
     void setOverrideTimerForTesting(bool value) final { m_isRunningTest = value; }
     void setTokenPublicKeyURLForTesting(URL&&) final;
     void setTokenSignatureURLForTesting(URL&&) final;

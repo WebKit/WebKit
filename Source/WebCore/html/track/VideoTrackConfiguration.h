@@ -49,7 +49,7 @@ public:
     StateChanged updateState(const VideoTrackConfigurationInit&);
 
     String codec() const { return m_state.codec; }
-    void setCodec(String);
+    void setCodec(String&&);
 
     uint32_t width() const { return m_state.width; }
     void setWidth(uint32_t);

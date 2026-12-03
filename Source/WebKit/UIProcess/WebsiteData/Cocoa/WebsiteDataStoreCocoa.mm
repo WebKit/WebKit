@@ -1051,7 +1051,7 @@ HashSet<WebCore::RegistrableDomain> WebsiteDataStore::platformAdditionalDomainsW
         return { };
 
     HashSet<WebCore::RegistrableDomain> result { };
-    auto addHost = [&result](String host) {
+    auto addHost = [&result](const String& host) {
         WebCore::SecurityOriginData origin { "https"_s, host, std::nullopt };
         WebCore::RegistrableDomain domain { origin };
         if (!domain.isEmpty())

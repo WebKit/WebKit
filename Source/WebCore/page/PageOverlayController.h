@@ -84,8 +84,8 @@ public:
 
     bool handleMouseEvent(const PlatformMouseEvent&, LocalFrame& handlingFrame);
 
-    WEBCORE_EXPORT bool copyAccessibilityAttributeStringValueForPoint(String attribute, FloatPoint, String& value);
-    WEBCORE_EXPORT bool copyAccessibilityAttributeBoolValueForPoint(String attribute, FloatPoint, bool& value);
+    WEBCORE_EXPORT bool copyAccessibilityAttributeStringValueForPoint(const String& attribute, FloatPoint, String& value);
+    WEBCORE_EXPORT bool copyAccessibilityAttributeBoolValueForPoint(const String& attribute, FloatPoint, bool& value);
     WEBCORE_EXPORT Vector<String> copyAccessibilityAttributesNames(bool parameterizedNames);
 
 private:

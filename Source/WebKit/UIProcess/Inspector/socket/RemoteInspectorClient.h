@@ -58,7 +58,7 @@ class RemoteInspectorClient final : public Inspector::RemoteInspectorConnectionC
     WTF_MAKE_TZONE_ALLOCATED(RemoteInspectorClient);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteInspectorClient);
 public:
-    RemoteInspectorClient(URL, RemoteInspectorObserver&);
+    RemoteInspectorClient(const URL&, RemoteInspectorObserver&);
     ~RemoteInspectorClient();
 
     // FIXME: We should update the messaging protocol to use DebuggableType instead of String for the target type.

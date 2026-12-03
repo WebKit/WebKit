@@ -41,7 +41,7 @@ class WebExtensionAPIRuntime;
 
 class WebExtensionAPIRuntimeBase : public JSWebExtensionWrappable {
 public:
-    JSValueRef reportError(String errorMessage, JSGlobalContextRef, NOESCAPE const Function<void()>& = nullptr);
+    JSValueRef reportError(const String& errorMessage, JSGlobalContextRef, NOESCAPE const Function<void()>& = nullptr);
     JSValueRef reportError(const String& errorMessage, WebExtensionCallbackHandler&);
 
     JSValueRef messageSerialization(JSContextRef);
@@ -70,7 +70,7 @@ public:
     double getFrameId(JSContextRef, JSValueRef);
     String getDocumentId(JSContextRef, JSValueRef, String& outExceptionString);
 
-    void setUninstallURL(URL, Ref<WebExtensionCallbackHandler>&&);
+    void setUninstallURL(const URL&, Ref<WebExtensionCallbackHandler>&&);
 
     void openOptionsPage(Ref<WebExtensionCallbackHandler>&&);
     void reload();

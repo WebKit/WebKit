@@ -1453,7 +1453,7 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
             return matchRecursively(checkingContext, subcontext, ignoredPseudoElements).match == Match::SelectorMatches;
         }
         case CSSSelector::PseudoElement::Part: {
-            auto appendTranslatedPartNameToRuleScope = [&](auto& translatedPartNames, AtomString partName) {
+            auto appendTranslatedPartNameToRuleScope = [&](auto& translatedPartNames, const AtomString& partName) {
                 if (checkingContext.styleScopeOrdinal == Style::ScopeOrdinal::Element) {
                     translatedPartNames.append(partName);
                     return;

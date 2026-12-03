@@ -45,7 +45,7 @@ static const SchemaVersion currentSchemaVersion = 2;
 static constexpr auto idKey = "id"_s;
 static constexpr auto persistAcrossSessionsKey = "persistAcrossSessions"_s;
 
-static String rowFilterStringFromRowKeys(Vector<String> keys)
+static String rowFilterStringFromRowKeys(const Vector<String>& keys)
 {
     const auto escapedAndQuotedKeys = [&] {
         Vector<String> escapedAndQuotedKeys;
@@ -88,7 +88,7 @@ void WebExtensionRegisteredScriptsSQLiteStore::updateScripts(Vector<Ref<JSON::Ob
     });
 }
 
-void WebExtensionRegisteredScriptsSQLiteStore::deleteScriptsWithIDs(Vector<String> ids, CompletionHandler<void(const String& errorMessage)>&& completionHandler)
+void WebExtensionRegisteredScriptsSQLiteStore::deleteScriptsWithIDs(const Vector<String>& ids, CompletionHandler<void(const String& errorMessage)>&& completionHandler)
 {
     if (ids.isEmpty()) {
         completionHandler({ });

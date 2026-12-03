@@ -31,8 +31,8 @@ namespace WebCore {
 
 class ChangeVersionData {
 public:
-    explicit ChangeVersionData(String oldVersion, String newVersion)
-        : m_oldVersion(oldVersion), m_newVersion(newVersion) { }
+    explicit ChangeVersionData(String&& oldVersion, String&& newVersion)
+        : m_oldVersion(WTF::move(oldVersion)), m_newVersion(WTF::move(newVersion)) { }
 
     String oldVersion() const { return m_oldVersion; }
     String newVersion() const { return m_newVersion; }

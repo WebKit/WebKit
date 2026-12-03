@@ -209,7 +209,7 @@ private:
     WeakPtr<REModelLoaderClient> m_client;
 };
 
-static ResourceError toResourceError(String payload, Model& model)
+static ResourceError toResourceError(const String& payload, Model& model)
 {
     return ResourceError { [NSError errorWithDomain:@"RKModelLoaderUSD" code:-1 userInfo:@{
         NSLocalizedDescriptionKey: payload.createNSString().get(),
@@ -434,7 +434,7 @@ void ModelProcessModelPlayerProxy::loadModel(WebCore::NodeIdentifier nodeID, Ref
                 // Send converted data back to WebContent for drag-and-drop
                 proxy.send(Messages::ModelProcessModelPlayer::DidConvertModelData(convertedBuffer.copyRef(), usdzMIMEType));
 
-                auto convertedModel = WebCore::Model::create(WTF::move(convertedBuffer), usdzMIMEType, model->url());
+                auto convertedModel = WebCore::Model::create(WTF::move(convertedBuffer), usdzMIMEType, URL { model->url() });
                 proxy.load(nodeID, convertedModel, layoutSize, isForImmersive);
                 return;
             }

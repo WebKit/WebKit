@@ -39,7 +39,7 @@ class LegacyCDMSessionClient : public AbstractRefCountedAndCanMakeWeakPtr<Legacy
     WTF_FORBID_HEAP_ALLOCATION_FOR_ABSTRACT_CLASS(LegacyCDMSessionClient);
 public:
     virtual ~LegacyCDMSessionClient() = default;
-    virtual void sendMessage(Uint8Array*, String destinationURL) = 0;
+    virtual void sendMessage(Uint8Array*, const String& destinationURL) = 0;
 
     enum : uint8_t {
         MediaKeyErrorUnknown = 1,

@@ -42,7 +42,7 @@ struct ScopedName;
 class ResolvedScopedName {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(ResolvedScopedName);
 public:
-    ResolvedScopedName(AtomString, ScopeIdentifier);
+    ResolvedScopedName(const AtomString&, ScopeIdentifier);
 
     // Creates a ResolvedScopedName from a ScopedName by resolving the scope ordinal
     // into the concrete Style::Scope object.

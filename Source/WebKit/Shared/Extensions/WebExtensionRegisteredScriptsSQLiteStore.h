@@ -44,7 +44,7 @@ public:
     virtual ~WebExtensionRegisteredScriptsSQLiteStore() = default;
 
     void addScripts(Vector<Ref<JSON::Object>> scripts, CompletionHandler<void(const String& errorMessage)>&&);
-    void deleteScriptsWithIDs(Vector<String> ids, CompletionHandler<void(const String& errorMessage)>&&);
+    void deleteScriptsWithIDs(const Vector<String>& ids, CompletionHandler<void(const String& errorMessage)>&&);
     void getScripts(CompletionHandler<void(Vector<Ref<JSON::Object>> scripts, const String& errorMessage)>&&);
     void updateScripts(Vector<Ref<JSON::Object>> scripts, CompletionHandler<void(const String& errorMessage)>&&);
 

@@ -112,14 +112,14 @@ void PersistentStore::attributePrivateClickMeasurement(WebCore::PCM::SourceSite&
     });
 }
 
-void PersistentStore::privateClickMeasurementToStringForTesting(CompletionHandler<void(String)>&& completionHandler) const
+void PersistentStore::privateClickMeasurementToStringForTesting(CompletionHandler<void(String&&)>&& completionHandler) const
 {
     postTask([this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)]() mutable {
         String result;
         if (RefPtr database = m_database)
             result = database->privateClickMeasurementToStringForTesting();
         postTaskReply([result = WTF::move(result).isolatedCopy(), completionHandler = WTF::move(completionHandler)]() mutable {
-            completionHandler(result);
+            completionHandler(WTF::move(result));
         });
     });
 }

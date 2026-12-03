@@ -88,10 +88,10 @@ NSString *NetworkTaskCocoa::lastRemoteIPAddress(NSURLSessionTask *task)
     return task._incompleteTaskMetrics.transactionMetrics.lastObject.remoteAddress;
 }
 
-WebCore::RegistrableDomain NetworkTaskCocoa::lastCNAMEDomain(String cname)
+WebCore::RegistrableDomain NetworkTaskCocoa::lastCNAMEDomain(const String& cname)
 {
     if (cname.endsWith('.'))
-        cname = cname.left(cname.length() - 1);
+        return WebCore::RegistrableDomain::uncheckedCreateFromHost(cname.left(cname.length() - 1));
     return WebCore::RegistrableDomain::uncheckedCreateFromHost(cname);
 }
 

@@ -280,7 +280,7 @@ void EnvironmentVariables::updateViewportSegmentVariables()
                 variable.values.append(CustomProperty::createForVariableData(name, variableDataForPositivePixelLength(length(rect))));
             }
         }
-        m_values->set(name, WTF::move(variable));
+        m_values->set(WTF::move(name), WTF::move(variable));
     }
 }
 

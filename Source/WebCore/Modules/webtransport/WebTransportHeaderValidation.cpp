@@ -55,7 +55,7 @@ static ExceptionOr<bool> validateWebTransportHeader(String& name, String& value)
 ExceptionOr<Vector<KeyValuePair<String, String>>> validateAndNormalizeWebTransportHeaders(const FetchHeaders::Init& init)
 {
     Vector<KeyValuePair<String, String>> headers;
-    auto validateAndAppend = [&](String name, String value) -> ExceptionOr<void> {
+    auto validateAndAppend = [&](String&& name, String&& value) -> ExceptionOr<void> {
         auto result = validateWebTransportHeader(name, value);
         if (result.hasException())
             return result.releaseException();
@@ -68,13 +68,13 @@ ExceptionOr<Vector<KeyValuePair<String, String>>> validateAndNormalizeWebTranspo
         for (auto& header : std::get<Vector<Vector<String>>>(init)) {
             if (header.size() != 2)
                 return Exception { ExceptionCode::TypeError, "Header sub-sequence must contain exactly two items"_s };
-            auto result = validateAndAppend(header[0], header[1]);
+            auto result = validateAndAppend(String { header[0] }, String { header[1] });
             if (result.hasException())
                 return result.releaseException();
         }
     } else {
         for (auto& header : std::get<Vector<KeyValuePair<String, String>>>(init)) {
-            auto result = validateAndAppend(header.key, header.value);
+            auto result = validateAndAppend(String { header.key }, String { header.value });
             if (result.hasException())
                 return result.releaseException();
         }

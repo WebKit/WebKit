@@ -49,9 +49,9 @@ namespace WebPushTool {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Connection);
 
-Ref<Connection> Connection::create(PreferTestService preferTestService, String bundleIdentifier, String pushPartition)
+Ref<Connection> Connection::create(PreferTestService preferTestService, String&& bundleIdentifier, String&& pushPartition)
 {
-    return adoptRef(*new Connection(preferTestService, bundleIdentifier, pushPartition));
+    return adoptRef(*new Connection(preferTestService, WTF::move(bundleIdentifier), WTF::move(pushPartition)));
 }
 
 static mach_port_t maybeConnectToService(const char* serviceName)
@@ -70,9 +70,9 @@ static mach_port_t maybeConnectToService(const char* serviceName)
     return MACH_PORT_NULL;
 }
 
-Connection::Connection(PreferTestService preferTestService, String bundleIdentifier, String pushPartition)
-    : m_bundleIdentifier(bundleIdentifier)
-    , m_pushPartition(pushPartition)
+Connection::Connection(PreferTestService preferTestService, String&& bundleIdentifier, String&& pushPartition)
+    : m_bundleIdentifier(WTF::move(bundleIdentifier))
+    , m_pushPartition(WTF::move(pushPartition))
 {
     if (preferTestService == PreferTestService::Yes)
         m_serviceName = "org.webkit.webpushtestdaemon.service"_s;
@@ -111,7 +111,7 @@ void Connection::connectToService(WaitForServiceToExist waitForServiceToExist)
     sendAuditToken();
 }
 
-void Connection::sendPushMessage(PushMessageForTesting&& message, CompletionHandler<void(String)>&& completionHandler)
+void Connection::sendPushMessage(PushMessageForTesting&& message, CompletionHandler<void(String&&)>&& completionHandler)
 {
     printf("Injecting push message\n");
 

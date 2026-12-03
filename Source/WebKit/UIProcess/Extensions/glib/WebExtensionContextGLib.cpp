@@ -593,7 +593,7 @@ void WebExtensionContext::loadDeclarativeNetRequestRules(CompletionHandler<void(
     completionHandler(false);
 }
 
-std::expected<bool, RefPtr<API::Error>> WebExtensionContext::load(WebExtensionController&, String)
+std::expected<bool, RefPtr<API::Error>> WebExtensionContext::load(WebExtensionController&, String&&)
 {
     notImplemented();
     return makeUnexpected(createError(Error::Unknown));

@@ -622,7 +622,7 @@ void ProxyingPageAgent::getResourceContent(const Protocol::Network::FrameId& fra
 
     targetProcess->sendWithAsyncReply(
         Messages::WebInspectorBackend::GetFrameResourceContent { frameID, url },
-        [callback = WTF::move(callback)](String content, bool base64Encoded, String errorString) mutable {
+        [callback = WTF::move(callback)](const String& content, bool base64Encoded, const String& errorString) mutable {
             if (!errorString.isEmpty())
                 callback->sendFailure(errorString);
             else
@@ -664,7 +664,7 @@ void ProxyingPageAgent::searchInResource(const Protocol::Network::FrameId& frame
 
     // The frontend may send an empty string when there is no requestId; treat that as the
     // frame+URL branch, matching the legacy InspectorPageAgent::searchInResource shape.
-    auto convertMatchesAndForward = [callback = callback.copyRef()](Vector<Inspector::SearchMatch>&& matches, String errorString) mutable {
+    auto convertMatchesAndForward = [callback = callback.copyRef()](Vector<Inspector::SearchMatch>&& matches, const String& errorString) mutable {
         if (!errorString.isEmpty()) {
             callback->sendFailure(errorString);
             return;

@@ -140,9 +140,9 @@ void VideoPresentationInterfaceIOS::setVideoPresentationModel(VideoPresentationM
 
     if (model) {
         model->addClient(*this);
-        model->requestRouteSharingPolicyAndContextUID([this, protectedThis = Ref { *this }] (RouteSharingPolicy policy, String contextUID) {
+        model->requestRouteSharingPolicyAndContextUID([this, protectedThis = Ref { *this }](RouteSharingPolicy policy, String&& contextUID) {
             m_routeSharingPolicy = policy;
-            m_routingContextUID = contextUID;
+            m_routingContextUID = WTF::move(contextUID);
 
             updateRouteSharingPolicy();
         });

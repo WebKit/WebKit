@@ -41,7 +41,7 @@ class WeakPtrImplWithEventTargetData;
 
 class CSSFontFaceSrcLocalValue final : public CSSValue {
 public:
-    static Ref<CSSFontFaceSrcLocalValue> create(AtomString fontFaceName);
+    static Ref<CSSFontFaceSrcLocalValue> create(AtomString&& fontFaceName);
     ~CSSFontFaceSrcLocalValue();
 
     bool isEmpty() const { return m_fontFaceName.isEmpty(); }
@@ -108,7 +108,7 @@ inline ASCIILiteral cssTextFromFontTech(FontTechnology tech)
 
 class CSSFontFaceSrcResourceValue final : public CSSValue {
 public:
-    static Ref<CSSFontFaceSrcResourceValue> create(CSS::URL, String format, Vector<FontTechnology>&&);
+    static Ref<CSSFontFaceSrcResourceValue> create(CSS::URL&&, String&& format, Vector<FontTechnology>&&);
 
     bool isEmpty() const { return m_location.specified.isEmpty(); }
     RefPtr<FontLoadRequest> fontLoadRequest(ScriptExecutionContext&, bool isInitiatingElementInUserAgentShadowTree);

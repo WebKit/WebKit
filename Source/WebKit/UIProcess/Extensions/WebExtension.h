@@ -335,7 +335,7 @@ public:
     const PermissionsSet& requestedPermissions() LIFETIME_BOUND;
     const PermissionsSet& optionalPermissions() LIFETIME_BOUND;
 
-    bool hasRequestedPermission(String);
+    bool hasRequestedPermission(const String&);
 
     // Match patterns requested by the extension in their manifest.
     // These are not the currently allowed permission patterns.

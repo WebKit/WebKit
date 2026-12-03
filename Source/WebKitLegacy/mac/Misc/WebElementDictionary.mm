@@ -182,7 +182,7 @@ static void cacheValueForKey(const void *key, const void *value, void *self)
 
 // String::createNSString() converts null Strings to empty NSStrings for compatibility
 // with AppKit. We need to work around that here.
-static NSString* NSStringOrNil(String coreString)
+static NSString* NSStringOrNil(const String& coreString)
 {
     if (coreString.isNull())
         return nil;

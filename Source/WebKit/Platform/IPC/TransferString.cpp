@@ -95,7 +95,7 @@ std::optional<TransferString> TransferString::createCopy(std::span<const char16_
 std::optional<String> TransferString::release(size_t maxCopySizeInBytes) && // NOLINT
 { // NOLINT
     return WTF::switchOn(WTF::move(m_storage),
-        [](String string) {
+        [](String&& string) {
             return std::optional<String> { std::in_place, WTF::move(string) };
         },
 #if USE(CF)

@@ -56,8 +56,8 @@ private:
     bool mouseEvent(PageOverlay&, const PlatformMouseEvent&) override;
     void didScrollFrame(PageOverlay&, LocalFrame&) override;
 
-    bool copyAccessibilityAttributeStringValueForPoint(PageOverlay&, String /* attribute */, FloatPoint, String&) override;
-    bool copyAccessibilityAttributeBoolValueForPoint(PageOverlay&, String /* attribute */, FloatPoint, bool&) override;
+    bool copyAccessibilityAttributeStringValueForPoint(PageOverlay&, const String& /* attribute */, FloatPoint, String&) override;
+    bool copyAccessibilityAttributeBoolValueForPoint(PageOverlay&, const String& /* attribute */, FloatPoint, bool&) override;
     NODELETE Vector<String> copyAccessibilityAttributeNames(PageOverlay&, bool /* parameterizedNames */) override;
 
     HashSet<Ref<MockPageOverlay>> m_overlays;

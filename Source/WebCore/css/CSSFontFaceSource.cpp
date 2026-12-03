@@ -69,8 +69,8 @@ inline void CSSFontFaceSource::setStatus(Status newStatus)
     m_status = newStatus;
 }
 
-CSSFontFaceSource::CSSFontFaceSource(CSSFontFace& owner, AtomString fontFaceName)
-    : m_fontFaceName(WTF::move(fontFaceName))
+CSSFontFaceSource::CSSFontFaceSource(CSSFontFace& owner, const AtomString& fontFaceName)
+    : m_fontFaceName(fontFaceName)
     , m_owningCSSFontFace(owner)
 {
 }
@@ -94,8 +94,8 @@ CSSFontFaceSource::CSSFontFaceSource(CSSFontFace& owner, CSSFontSelector& fontSe
     }
 }
 
-CSSFontFaceSource::CSSFontFaceSource(CSSFontFace& owner, AtomString fontFaceName, SVGFontFaceElement& fontFace)
-    : m_fontFaceName(WTF::move(fontFaceName))
+CSSFontFaceSource::CSSFontFaceSource(CSSFontFace& owner, const AtomString& fontFaceName, SVGFontFaceElement& fontFace)
+    : m_fontFaceName(fontFaceName)
     , m_owningCSSFontFace(owner)
     , m_svgFontFaceElement(fontFace)
     , m_hasSVGFontFaceElement(true)

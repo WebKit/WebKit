@@ -192,7 +192,7 @@ public:
     void captureVisibleWebpage(CompletionHandler<void(std::expected<CocoaImage *, WebExtensionError>&&)>&&);
 #endif
 
-    void loadURL(URL, CompletionHandler<void(std::expected<void, WebExtensionError>&&)>&&);
+    void loadURL(const URL&, CompletionHandler<void(std::expected<void, WebExtensionError>&&)>&&);
 
     void reload(ReloadFromOrigin, CompletionHandler<void(std::expected<void, WebExtensionError>&&)>&&);
 

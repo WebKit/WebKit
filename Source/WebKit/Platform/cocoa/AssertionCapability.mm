@@ -34,7 +34,7 @@
 
 namespace WebKit {
 
-AssertionCapability::AssertionCapability(String environmentIdentifier, String domain, String name, Function<void()>&& willInvalidateFunction, Function<void()>&& didInvalidateFunction)
+AssertionCapability::AssertionCapability(String&& environmentIdentifier, String&& domain, String&& name, Function<void()>&& willInvalidateFunction, Function<void()>&& didInvalidateFunction)
     : m_environmentIdentifier { WTF::move(environmentIdentifier) }
     , m_domain { WTF::move(domain) }
     , m_name { WTF::move(name) }

@@ -186,7 +186,7 @@ bool UserMediaProcessManager::willCreateMediaStream(UserMediaPermissionRequestMa
             process->grantAudioCaptureExtension();
         if (needsVideoSandboxExtension)
             process->grantVideoCaptureExtension();
-        process->send(Messages::WebProcess::GrantUserMediaDeviceSandboxExtensions(MediaDeviceSandboxExtensions(ids, WTF::move(handles), WTF::move(machBootstrapExtension))), 0);
+        process->send(Messages::WebProcess::GrantUserMediaDeviceSandboxExtensions(MediaDeviceSandboxExtensions(WTF::move(ids), WTF::move(handles), WTF::move(machBootstrapExtension))), 0);
     }
 #else
     UNUSED_PARAM(proxy);

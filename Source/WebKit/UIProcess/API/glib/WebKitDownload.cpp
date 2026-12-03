@@ -86,7 +86,7 @@ struct _WebKitDownloadPrivate {
 
     RefPtr<DownloadProxy> download;
 
-    CompletionHandler<void(AllowOverwrite, String)> decideDestinationCallback;
+    CompletionHandler<void(AllowOverwrite, String&&)> decideDestinationCallback;
     GRefPtr<WebKitURIRequest> request;
     GRefPtr<WebKitURIResponse> response;
     GWeakPtr<WebKitWebView> webView;
@@ -436,7 +436,7 @@ void webkitDownloadFinished(WebKitDownload* download)
     g_signal_emit(download, signals[FINISHED], 0, nullptr);
 }
 
-void webkitDownloadDecideDestinationWithSuggestedFilename(WebKitDownload* download, UTF8CString&& suggestedFilename, CompletionHandler<void(AllowOverwrite, String)>&& completionHandler)
+void webkitDownloadDecideDestinationWithSuggestedFilename(WebKitDownload* download, UTF8CString&& suggestedFilename, CompletionHandler<void(AllowOverwrite, String&&)>&& completionHandler)
 {
     if (download->priv->isCancelled) {
         completionHandler(AllowOverwrite::No, { });

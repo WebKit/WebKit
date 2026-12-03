@@ -195,7 +195,7 @@ Parser::Token Parser::lexString()
             if (value.isNull())
                 value = emptyString();
             ++m_nextPos; // Consume the char.
-            return Token(LITERAL, value);
+            return Token(LITERAL, WTF::move(value));
         }
     }
 
@@ -323,7 +323,7 @@ inline Parser::Token Parser::nextTokenInternal()
         String name;
         if (!lexQName(name))
             return Token(XPATH_ERROR);
-        return Token(VARIABLEREFERENCE, name);
+        return Token(VARIABLEREFERENCE, WTF::move(name));
     }
     }
 
@@ -390,11 +390,11 @@ inline Parser::Token Parser::nextTokenInternal()
         if (name == "comment"_s)
             return Token(COMMENT);
 
-        return Token(FUNCTIONNAME, name);
+        return Token(FUNCTIONNAME, WTF::move(name));
     }
 
     // At this point, it must be NAMETEST.
-    return Token(NAMETEST, name);
+    return Token(NAMETEST, WTF::move(name));
 }
 
 inline Parser::Token Parser::nextToken()

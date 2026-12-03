@@ -31,12 +31,12 @@
 
 namespace WebCore {
 
-Ref<Model> Model::create(Ref<SharedBuffer>&& data, String&& mimeType, URL url, bool isConverted)
+Ref<Model> Model::create(Ref<SharedBuffer>&& data, String&& mimeType, URL&& url, bool isConverted)
 {
     return adoptRef(*new Model(WTF::move(data), WTF::move(mimeType), WTF::move(url), isConverted));
 }
 
-Model::Model(Ref<SharedBuffer>&& data, String&& mimeType, URL url, bool isConverted)
+Model::Model(Ref<SharedBuffer>&& data, String&& mimeType, URL&& url, bool isConverted)
     : m_data(WTF::move(data))
     , m_mimeType(WTF::move(mimeType))
     , m_url(WTF::move(url))

@@ -45,7 +45,7 @@ struct Box {
     public:
         Text() = default;
         enum ShapingBoundary : uint8_t { Start, Inside, End, NotApplicable };
-        Text(size_t position, size_t length, const String& originalContent, String adjustedContentToRender = String(), bool hasHyphen = false, ShapingBoundary = ShapingBoundary::NotApplicable);
+        Text(size_t position, size_t length, const String& originalContent, String&& adjustedContentToRender = String(), bool hasHyphen = false, ShapingBoundary = ShapingBoundary::NotApplicable);
 
         size_t start() const { return m_start; }
         size_t end() const { return start() + length(); }
@@ -244,9 +244,9 @@ inline Box::~Box()
         removeBoxFromGlyphDisplayListCache(*this);
 }
 
-inline Box::Text::Text(size_t start, size_t length, const String& originalContent, String adjustedContentToRender, bool hasHyphen, ShapingBoundary shapingBoundary)
+inline Box::Text::Text(size_t start, size_t length, const String& originalContent, String&& adjustedContentToRender, bool hasHyphen, ShapingBoundary shapingBoundary)
     : m_originalContent(originalContent)
-    , m_adjustedContentToRender(adjustedContentToRender)
+    , m_adjustedContentToRender(WTF::move(adjustedContentToRender))
     , m_start(start)
     , m_length(length)
     , m_shapingBoundary(shapingBoundary)

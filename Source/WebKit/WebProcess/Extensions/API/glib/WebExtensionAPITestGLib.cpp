@@ -39,7 +39,7 @@ JSValueRef WebExtensionAPITest::assertResolves(JSContextRef context, JSValueRef,
     return toJSRejectedPromise(context, "test.assertResolves()"_s, nullString(), "it is not implemented"_s);
 }
 
-JSValueRef WebExtensionAPITest::addTest(JSContextRef context, JSValueRef, String callingAPIName)
+JSValueRef WebExtensionAPITest::addTest(JSContextRef context, JSValueRef, const String& callingAPIName)
 {
     notImplemented();
     return toJSRejectedPromise(context, callingAPIName, nullString(), "it is not implemented"_s);

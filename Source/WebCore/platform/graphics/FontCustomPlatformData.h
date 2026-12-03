@@ -97,7 +97,7 @@ public:
     WEBCORE_EXPORT static std::optional<Ref<FontCustomPlatformData>> tryMakeFromSerializationData(FontCustomPlatformSerializedData&&, bool);
 
     const String& sourceURL() const LIFETIME_BOUND { return m_sourceURL; }
-    void setSourceURL(String sourceURL)
+    void setSourceURL(String&& sourceURL)
     {
         ASSERT(m_sourceURL.isEmpty());
         m_sourceURL = WTF::move(sourceURL);

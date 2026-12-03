@@ -64,7 +64,7 @@ public:
     virtual void setDebugModeIsEnabled(bool) = 0;
     virtual void setPrivateRelayEnforcementIsEnabled(bool) = 0;
 
-    virtual void toStringForTesting(CompletionHandler<void(String)>&&) const = 0;
+    virtual void toStringForTesting(CompletionHandler<void(String&&)>&&) const = 0;
     virtual void setOverrideTimerForTesting(bool value) = 0;
     virtual void setTokenPublicKeyURLForTesting(URL&&) = 0;
     virtual void setTokenSignatureURLForTesting(URL&&) = 0;

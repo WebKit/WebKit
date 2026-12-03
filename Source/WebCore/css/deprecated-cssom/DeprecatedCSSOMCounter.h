@@ -32,9 +32,9 @@ namespace WebCore {
 
 class DeprecatedCSSOMCounter final : public RefCounted<DeprecatedCSSOMCounter> {
 public:
-    static Ref<DeprecatedCSSOMCounter> create(String identifier, String separator, String listStyleType)
+    static Ref<DeprecatedCSSOMCounter> create(const String& identifier, const String& separator, const String& listStyleType)
     {
-        return adoptRef(*new DeprecatedCSSOMCounter(WTF::move(identifier), WTF::move(separator), WTF::move(listStyleType)));
+        return adoptRef(*new DeprecatedCSSOMCounter(identifier, separator, listStyleType));
     }
 
     String identifier() const { return m_identifier; }
@@ -42,9 +42,9 @@ public:
     String listStyle() const { return m_listStyleType; }
 
 private:
-    DeprecatedCSSOMCounter(String identifier, String separator, String listStyleType)
-        : m_identifier(WTF::move(identifier))
-        , m_separator(WTF::move(separator))
+    DeprecatedCSSOMCounter(const String& identifier, const String& separator, const String& listStyleType)
+        : m_identifier(identifier)
+        , m_separator(separator)
         , m_listStyleType(listStyleType)
     {
     }

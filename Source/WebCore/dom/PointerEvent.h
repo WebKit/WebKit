@@ -76,7 +76,7 @@ public:
         return adoptRef(*new PointerEvent(type, WTF::move(initializer), IsTrusted::No));
     }
 
-    static Ref<PointerEvent> createForPointerCapture(const AtomString& type, PointerID pointerId, bool isPrimary, String pointerType)
+    static Ref<PointerEvent> createForPointerCapture(const AtomString& type, PointerID pointerId, bool isPrimary, const String& pointerType)
     {
         Init initializer;
         initializer.bubbles = true;

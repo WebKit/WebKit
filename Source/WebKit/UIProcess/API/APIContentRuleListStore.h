@@ -69,7 +69,7 @@ public:
     void lookupContentRuleListFile(WTF::String&& filePath, WTF::String&& identifier, CompletionHandler<void(RefPtr<API::ContentRuleList>, std::error_code)>);
     void removeContentRuleListFile(WTF::String&& filePath, CompletionHandler<void(std::error_code)>);
 
-    void getAvailableContentRuleListIdentifiers(CompletionHandler<void(WTF::Vector<WTF::String>)>);
+    void getAvailableContentRuleListIdentifiers(CompletionHandler<void(WTF::Vector<WTF::String>&&)>);
 
     // For testing only.
     void synchronousRemoveAllContentRuleLists();
@@ -77,7 +77,7 @@ public:
     void corruptContentRuleListHeader(const WTF::String& identifier, bool usingCurrentVersion);
     void corruptContentRuleListActionsMatchingEverything(const WTF::String& identifier);
     void invalidateContentRuleListHeader(const WTF::String& identifier);
-    void getContentRuleListSource(WTF::String&& identifier, CompletionHandler<void(WTF::String)>);
+    void getContentRuleListSource(WTF::String&& identifier, CompletionHandler<void(WTF::String&&)>);
 
 private:
     WTF::String defaultStorePath();

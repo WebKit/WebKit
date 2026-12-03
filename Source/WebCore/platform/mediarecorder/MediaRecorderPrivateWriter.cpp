@@ -43,7 +43,7 @@ namespace WebCore {
 MediaRecorderPrivateWriter::MediaRecorderPrivateWriter() = default;
 MediaRecorderPrivateWriter::~MediaRecorderPrivateWriter() = default;
 
-std::unique_ptr<MediaRecorderPrivateWriter> MediaRecorderPrivateWriter::create(String type, MediaRecorderPrivateWriterListener& listener)
+std::unique_ptr<MediaRecorderPrivateWriter> MediaRecorderPrivateWriter::create(const String& type, MediaRecorderPrivateWriterListener& listener)
 {
     auto containerType = [](const String& type) -> std::optional<MediaRecorderContainerType> {
         if (equalLettersIgnoringASCIICase(type, "video/mp4"_s) || equalLettersIgnoringASCIICase(type, "audio/mp4"_s))

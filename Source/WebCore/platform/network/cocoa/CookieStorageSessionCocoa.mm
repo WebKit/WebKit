@@ -363,16 +363,16 @@ static RetainPtr<NSHTTPCookie> adjustScriptWrittenCookie(NSHTTPCookie *initialCo
     return cookie;
 }
 
-static RetainPtr<NSHTTPCookie> parseDOMCookie(String cookieString, NSURL* cookieURL, std::optional<Seconds> cappedLifetime, const String& partition)
+static RetainPtr<NSHTTPCookie> parseDOMCookie(const String& passedCookieString, NSURL* cookieURL, std::optional<Seconds> cappedLifetime, const String& partition)
 {
     // <rdar://problem/5632883> On 10.5, NSHTTPCookieStorage would store an empty cookie,
     // which would be sent as "Cookie: =".
-    if (cookieString.isEmpty())
+    if (passedCookieString.isEmpty())
         return nil;
 
     // <http://bugs.webkit.org/show_bug.cgi?id=6531>, <rdar://4409034>
     // cookiesWithResponseHeaderFields doesn't parse cookies without a value
-    cookieString = cookieString.contains('=') ? cookieString : makeString(cookieString, '=');
+    String cookieString = passedCookieString.contains('=') ? passedCookieString : makeString(passedCookieString, '=');
 
     // FIXME: <rdar://185837942> Remove this once CFNetwork's cookie-date parser accepts a date that
     // writes the month before the day of the month. RFC 6265 section 5.1.1 accepts either ordering.

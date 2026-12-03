@@ -396,7 +396,7 @@ int CaptionUserPreferences::textTrackSelectionScore(TextTrack& track, CaptionDis
                 return 0;
         }
 
-        userPreferredCaptionLanguages = languageList;
+        userPreferredCaptionLanguages = WTF::move(languageList);
     }
 
     int trackScore = 0;

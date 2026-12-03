@@ -76,7 +76,7 @@ public:
 
     void addTrack(MediaStreamTrack&);
     void removeTrack(MediaStreamTrack&);
-    MediaStreamTrack* getTrackById(String);
+    MediaStreamTrack* getTrackById(const String&);
 
     NODELETE MediaStreamTrack* getFirstAudioTrack() const;
     NODELETE MediaStreamTrack* getFirstVideoTrack() const;

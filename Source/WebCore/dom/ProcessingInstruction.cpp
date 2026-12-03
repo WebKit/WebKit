@@ -53,18 +53,18 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ProcessingInstruction);
 
-inline ProcessingInstruction::ProcessingInstruction(Document& document, AtomString target, String data)
+inline ProcessingInstruction::ProcessingInstruction(Document& document, AtomString&& target, String&& data)
     : CharacterData(document, WTF::move(data), NodeType::ProcessingInstruction)
     , m_target(target.releaseString())
 {
 }
 
-Ref<ProcessingInstruction> ProcessingInstruction::createWithoutValidation(Document& document, AtomString target, String data)
+Ref<ProcessingInstruction> ProcessingInstruction::createWithoutValidation(Document& document, AtomString&& target, String&& data)
 {
     return adoptRef(*new ProcessingInstruction(document, WTF::move(target), WTF::move(data)));
 }
 
-ExceptionOr<Ref<ProcessingInstruction>> ProcessingInstruction::create(Document& document, AtomString target, String data)
+ExceptionOr<Ref<ProcessingInstruction>> ProcessingInstruction::create(Document& document, AtomString&& target, String&& data)
 {
     if (!NameValidation::isValidXMLName(target))
         return Exception { ExceptionCode::InvalidCharacterError, makeString("Invalid processing instruction target: '"_s, target, '\'') };

@@ -44,6 +44,7 @@
 #import "WebFrame.h"
 #import "WebProcess.h"
 #import <WebCore/LocalFrameInlines.h>
+#import <wtf/Borrow.h>
 #import <wtf/UUID.h>
 
 namespace WebKit {
@@ -165,9 +166,9 @@ void WebExtensionAPINotifications::getAll(Ref<WebExtensionCallbackHandler>&& cal
 {
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/API/notifications/getAll
 
-    WebProcess::singleton().sendWithAsyncReply(Messages::WebExtensionContext::NotificationsGetAll(), [protectedThis = Ref { *this }, callback = WTF::move(callback)](const Vector<String> identifiers) {
+    WebProcess::singleton().sendWithAsyncReply(Messages::WebExtensionContext::NotificationsGetAll(), [protectedThis = Ref { *this }, callback = WTF::move(callback)](const Vector<String>& identifiers) {
         NSMutableDictionary *result = [NSMutableDictionary dictionaryWithCapacity:identifiers.size()];
-        for (auto& identifier : identifiers)
+        for (auto& identifier : borrow(identifiers))
             result[identifier.createNSString().get()] = @YES;
 
         callback->call(toJSValueRef(callback->globalContext(), result));
