@@ -23042,6 +23042,7 @@
 		CFC04BA537D7C75DF1DE04B9 /* BlockHitTester.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BlockHitTester.h; sourceTree = "<group>"; };
 		FFC54A690F290C4B310F423B /* FormControlPainter.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = FormControlPainter.cpp; sourceTree = "<group>"; };
 		96DBBB8C353013AEC6CB0275 /* FormControlPainter.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FormControlPainter.h; sourceTree = "<group>"; };
+		C70B51FFA1E6A8C8EC774CE6 /* PaintContentsClip.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PaintContentsClip.cpp; sourceTree = "<group>"; };
 		933C05D47FCA082B3FD9ED86 /* PaintContentsClip.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PaintContentsClip.h; sourceTree = "<group>"; };
 		5C68B69D09CCBE32C8090C36 /* ReplicaPainter.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ReplicaPainter.cpp; sourceTree = "<group>"; };
 		FE85F11C16CA68C93EDC2039 /* ReplicaPainter.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ReplicaPainter.h; sourceTree = "<group>"; };
@@ -28352,6 +28353,7 @@
 				E48359552ED73A0D00F72EF6 /* OutlinePainter.h */,
 				C11FFA7E5C09E00000000001 /* PaintClipPathScope.cpp */,
 				C11FFA7E5C09E00000000002 /* PaintClipPathScope.h */,
+				C70B51FFA1E6A8C8EC774CE6 /* PaintContentsClip.cpp */,
 				933C05D47FCA082B3FD9ED86 /* PaintContentsClip.h */,
 				D66256CB5018CCEA63C472B3 /* PaintDispatcher.cpp */,
 				47EA99E3D191B8B56EE68AB0 /* PaintDispatcher.h */,

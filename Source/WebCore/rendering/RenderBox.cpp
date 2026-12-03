@@ -2228,52 +2228,10 @@ bool RenderBox::repaintLayerRectsForImage(const Style::Image& image, const Layer
     return false;
 }
 
-void RenderBox::clipToPaddingBoxShape(GraphicsContext& context, const LayoutPoint& accumulatedOffset, float deviceScaleFactor) const
-{
-    auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(usedStyle(), LayoutRect(accumulatedOffset, borderBoxSize()));
-    borderShape.clipToInnerShape(context, deviceScaleFactor);
-}
-
 void RenderBox::clipToContentBoxShape(GraphicsContext& context, const LayoutPoint& accumulatedOffset, float deviceScaleFactor) const
 {
     auto borderShape = borderShapeForContentClipping(LayoutRect { accumulatedOffset, borderBoxSize() });
     borderShape.clipToInnerShape(context, deviceScaleFactor);
-}
-
-bool RenderBox::hasContentsClip(PaintPhase phase) const
-{
-    if (phase == PaintPhase::BlockBackground || phase == PaintPhase::SelfOutline || phase == PaintPhase::Mask)
-        return false;
-    bool isControlClip = phase != PaintPhase::EventRegion && hasControlClip();
-    bool isOverflowClip = hasNonVisibleOverflow() && !layer()->isSelfPaintingLayer();
-    return isControlClip || isOverflowClip;
-}
-
-void RenderBox::pushContentsClip(PaintInfo& paintInfo, const LayoutPoint& accumulatedOffset)
-{
-    ASSERT(hasContentsClip(paintInfo.phase));
-
-    bool isControlClip = paintInfo.phase != PaintPhase::EventRegion && hasControlClip();
-    float snappingScaleFactor = document().pixelSnappingScaleFactor();
-    FloatRect clipRect = snapRectToDevicePixels((isControlClip ? controlClipRect(accumulatedOffset) : overflowClipRect(accumulatedOffset, OverlayScrollbarSizeRelevancy::IgnoreOverlayScrollbarSize, paintInfo.phase)), snappingScaleFactor);
-    paintInfo.context().save();
-    if (usedStyle().hasBorderRadius())
-        clipToPaddingBoxShape(paintInfo.context(), accumulatedOffset, snappingScaleFactor);
-
-    paintInfo.context().clip(clipRect);
-
-    if (paintInfo.phase == PaintPhase::EventRegion || paintInfo.phase == PaintPhase::Accessibility)
-        paintInfo.regionContext->pushClip(enclosingIntRect(clipRect));
-}
-
-void RenderBox::popContentsClip(PaintInfo& paintInfo)
-{
-    ASSERT(hasContentsClip(paintInfo.phase));
-
-    if (paintInfo.phase == PaintPhase::EventRegion || paintInfo.phase == PaintPhase::Accessibility)
-        paintInfo.regionContext->popClip();
-
-    paintInfo.context().restore();
 }
 
 LayoutRect RenderBox::overflowClipRect(const LayoutPoint& location, OverlayScrollbarSizeRelevancy relevancy, PaintPhase) const

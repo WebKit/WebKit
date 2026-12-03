@@ -26,10 +26,12 @@
 #pragma once
 
 #include "PaintInfo.h"
-#include "RenderBox.h"
 #include <optional>
 
 namespace WebCore {
+
+class RenderBox;
+
 namespace Paint {
 
 // A box's overflow or control clip applies to its contents, not to its own background and outline. When the box
@@ -52,12 +54,17 @@ constexpr ContentsClipPhases contentsClipPhases(PaintPhase phase)
     }
 }
 
+// Whether the box clips its contents in the phase.
+bool hasContentsClip(const RenderBox&, PaintPhase);
+void pushContentsClip(const RenderBox&, PaintInfo&, const LayoutPoint& paintOffset);
+void popContentsClip(const RenderBox&, PaintInfo&);
+
 // Calls paintPhase(paintInfo) for each part of the current phase, with the box's contents clip around the clipped part.
 template<typename PaintPhaseFunction>
-void paintWithContentsClip(RenderBox& box, PaintInfo& paintInfo, const LayoutPoint& paintOffset, NOESCAPE const PaintPhaseFunction& paintPhase)
+void paintWithContentsClip(const RenderBox& box, PaintInfo& paintInfo, const LayoutPoint& paintOffset, NOESCAPE const PaintPhaseFunction& paintPhase)
 {
     auto phase = paintInfo.phase;
-    if (!box.hasContentsClip(phase)) {
+    if (!hasContentsClip(box, phase)) {
         paintPhase(paintInfo);
         return;
     }
@@ -67,9 +74,9 @@ void paintWithContentsClip(RenderBox& box, PaintInfo& paintInfo, const LayoutPoi
         paintPhase(paintInfo);
     }
     paintInfo.phase = phases.clipped;
-    box.pushContentsClip(paintInfo, paintOffset);
+    pushContentsClip(box, paintInfo, paintOffset);
     paintPhase(paintInfo);
-    box.popContentsClip(paintInfo);
+    popContentsClip(box, paintInfo);
     if (phases.unclippedAfter) {
         paintInfo.phase = *phases.unclippedAfter;
         paintPhase(paintInfo);

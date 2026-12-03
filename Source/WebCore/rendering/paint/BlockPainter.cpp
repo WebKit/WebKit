@@ -274,14 +274,14 @@ void BlockPainter::paintSubtree()
                 iterator.skipBlock();
                 continue;
             }
-            if (block->hasContentsClip(paintInfo.phase)) {
+            if (hasContentsClip(block, paintInfo.phase)) {
                 auto phases = contentsClipPhases(paintInfo.phase);
                 if (phases.unclippedBefore) {
                     paintInfo.phase = *phases.unclippedBefore;
                     paintContentsAndDecorations(block, paintInfo, paintOffset);
                 }
                 paintInfo.phase = phases.clipped;
-                block->pushContentsClip(paintInfo, paintOffset);
+                pushContentsClip(block, paintInfo, paintOffset);
                 parent().pushedClip = true;
             }
             continue;
@@ -320,7 +320,7 @@ void BlockPainter::paintSubtree()
             break;
         case Event::LeaveBlock:
             if (parent().pushedClip) {
-                block->popContentsClip(paintInfo);
+                popContentsClip(block, paintInfo);
                 if (auto unclippedAfter = contentsClipPhases(parent().phase).unclippedAfter) {
                     paintInfo.phase = *unclippedAfter;
                     paintContentsAndDecorations(block, paintInfo, paintOffset);

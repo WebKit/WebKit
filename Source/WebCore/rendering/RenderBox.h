@@ -481,10 +481,6 @@ public:
     LayoutRect clipRect(const LayoutPoint& location) const;
     virtual bool hasControlClip() const { return false; }
     virtual LayoutRect controlClipRect(const LayoutPoint&) const { return LayoutRect(); }
-    // The phase decides whether the box clips its contents. See Paint::contentsClipPhases().
-    bool hasContentsClip(PaintPhase) const;
-    void pushContentsClip(PaintInfo&, const LayoutPoint& accumulatedOffset);
-    void popContentsClip(PaintInfo&);
     LayoutRect maskClipRect(const LayoutPoint& paintOffset);
 
     ControlPart* ensureControlPart();
@@ -632,7 +628,6 @@ protected:
     virtual bool foregroundIsKnownToBeOpaqueInRect(const LayoutRect& localRect, unsigned maxDepthToTest) const;
     virtual bool computeBackgroundIsKnownToBeObscured(const LayoutPoint& paintOffset);
 
-    void clipToPaddingBoxShape(GraphicsContext&, const LayoutPoint&, float deviceScaleFactor) const;
     void clipToContentBoxShape(GraphicsContext&, const LayoutPoint&, float deviceScaleFactor) const;
 
     void computeOutOfFlowPositionedLogicalWidth(LogicalExtentComputedValues&) const;
