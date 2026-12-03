@@ -112,9 +112,6 @@ MayNeedToIgnoreContentObservation:
   accessor: shouldIgnoreContentObservationForClick
   export: true
 
-# spotify.com rdar://138918575
-NeedsBodyScrollbarWidthNoneDisabledQuirk:
-
 # box.com rdar://187475153
 NeedsBoxAnnotationQuirk:
   available: mac
@@ -204,10 +201,6 @@ NeedsFormControlToBeMouseFocusableQuirk:
 
 # gizmodo.com rdar://102227302
 NeedsFullscreenDisplayNoneQuirk:
-  available: iOSFamily
-
-# cnn.com rdar://119640248
-NeedsFullscreenObjectFitQuirk:
   available: iOSFamily
 
 # FIXME: Remove after the site is fixed, <rdar://problem/50374200>
@@ -353,11 +346,6 @@ NeedsYouTubeEmbedAutoplayQuirk:
 NeedsYouTubeMouseOutQuirk:
   available: twoPhaseClicks
   implementation: custom
-
-# FIXME: Remove after the site is fixed, <rdar://problem/50374311>
-# youtube.com rdar://49582231
-NeedsYouTubeOverflowScrollQuirk:
-  available: iOSFamily
 
 # hbomax.com: rdar://138424489
 NeedsZeroMaxTouchPointsQuirk:
