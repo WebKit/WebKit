@@ -69,8 +69,7 @@
     bottom: calc(var(--tvos-controls-bottom-margin) + var(--tvos-controls-bar-height) + var(--tvos-metadata-container-bottom-margin));
 }
 
-.media-controls.fullscreen.tvos .slider.default.disabled > .appearance > .fill > .primary,
-.media-controls.fullscreen.tvos .slider.default.disabled > .appearance > .fill > .secondary {
+.media-controls.fullscreen.tvos .slider.default.disabled > .appearance > .fill > .primary {
     display: initial;
 }
 

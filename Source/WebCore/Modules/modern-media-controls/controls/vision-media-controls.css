@@ -40,11 +40,6 @@
     --center-controls-bar-button-zoom: 2;
 }
 
-.media-controls.vision.fullscreen .controls-bar .slider.volume,
-.media-controls.vision.fullscreen .controls-bar .slider.volume * {
-    --slider-height: 10px;
-}
-
 /* Size class 2 */
 
 @container (min-width: 262px) {
@@ -73,26 +68,10 @@
     }
 }
 
-/* Fullscreen */
-
-.media-controls.vision.fullscreen,
-.media-controls.vision.fullscreen * {
-    --inline-controls-inside-margin: 24px;
-    --inline-controls-bar-margin: 12px;
-}
-
 /* Captions */
 
 :host(video[controls]) .visible-controls-bar:has(+ .vision) {
     height: calc(100% - 9px - 48px - 2px);
-}
-
-:host(video[controls]) .visible-controls-bar:has(+ .vision.unconstrained) {
-    height: calc(100% - 16px - 48px - 2px);
-}
-
-:host(video[controls]) .visible-controls-bar:has(+ .vision.fullscreen) {
-    height: calc(100% - 24px - 48px - 2px);
 }
 
 /* Backdrop */
@@ -182,7 +161,6 @@
 }
 
 .media-controls.vision button.on > picture {
-    --primary-glyph-color: black;
     --secondary-glyph-color: black;
     background-color: var(--secondary-glyph-color) !important; /* overriding a !important in button.css */
 }
@@ -212,11 +190,6 @@
 .media-controls.vision button.small-center {
     padding: 10px;
     box-sizing: content-box;
-}
-
-.media-controls.vision button.large.center {
-    width: 100px !important;
-    height: 100px !important;
 }
 
 .media-controls.vision button.center > .background-tint,
@@ -264,11 +237,6 @@
 .media-controls.vision > .bottom.controls-bar,
 .media-controls.vision > .bottom.controls-bar * {
     --inline-controls-bar-height: var(--slider-height);
-}
-
-.media-controls.vision.fullscreen > .bottom.controls-bar,
-.media-controls.vision.fullscreen > .bottom.controls-bar * {
-    --inline-controls-bar-height: 56px;
 }
 
 .media-controls.vision.audio > .bottom.controls-bar,
@@ -367,16 +335,16 @@
     text-align: left;
 }
 
-.media-controls.vision:not(.fullscreen):not(.audio) > .bottom.controls-bar .time-label {
+.media-controls.vision:not(.audio) > .bottom.controls-bar .time-label {
     bottom: calc(var(--slider-height) + 7px);
     transition-property: bottom !important;
 }
 
-.media-controls.vision:not(.fullscreen):not(.audio) .time-label:first-of-type {
+.media-controls.vision:not(.audio) .time-label:first-of-type {
     left: 0 !important;
 }
 
-.media-controls.vision:not(.fullscreen):not(.audio) .time-label:last-of-type {
+.media-controls.vision:not(.audio) .time-label:last-of-type {
     left: auto !important;
     right: 0 !important;
 }
