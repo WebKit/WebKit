@@ -42,6 +42,8 @@ struct WebKit::RemoteMediaSessionState {
     std::optional<WebCore::NowPlayingInfo> nowPlayingInfo;
 
     bool shouldOverrideBackgroundLoadingRestriction;
+    bool shouldOverrideEnteringBackgroundInterruption;
+    bool shouldOverrideSuspendedUnderLockInterruption;
     bool isPlayingToWirelessPlaybackTarget;
     bool isPlayingOnSecondScreen;
     bool hasMediaStreamSource;

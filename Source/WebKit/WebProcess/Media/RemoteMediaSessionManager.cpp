@@ -179,6 +179,22 @@ void RemoteMediaSessionManager::sessionStateChanged(WebCore::PlatformMediaSessio
     REMOTE_MEDIA_SESSION_MANAGER_BASE_CLASS::sessionStateChanged(session);
 }
 
+void RemoteMediaSessionManager::clientCharacteristicsChanged(WebCore::PlatformMediaSessionInterface& session, bool positionChanged)
+{
+    REMOTE_MEDIA_SESSION_MANAGER_BASE_CLASS::clientCharacteristicsChanged(session, positionChanged);
+
+    auto iterator = m_cachedSessionState.find(session.mediaSessionIdentifier());
+    if (iterator == m_cachedSessionState.end())
+        return;
+
+    CheckedRef client = session.client();
+    if (iterator->value->shouldOverrideEnteringBackgroundInterruption == client->shouldOverrideBackgroundPlaybackRestriction(WebCore::PlatformMediaSessionInterruptionType::EnteringBackground)
+        && iterator->value->shouldOverrideSuspendedUnderLockInterruption == client->shouldOverrideBackgroundPlaybackRestriction(WebCore::PlatformMediaSessionInterruptionType::SuspendedUnderLock))
+        return;
+
+    send(Messages::RemoteMediaSessionManagerProxy::MediaSessionStateChanged(currentSessionState(session)));
+}
+
 RefPtr<WebCore::PlatformMediaSessionInterface> RemoteMediaSessionManager::sessionWithIdentifier(WebCore::MediaSessionIdentifier identifier)
 {
     return firstSessionMatching([identifier](auto& session) {
@@ -277,6 +293,8 @@ void RemoteMediaSessionManager::updateCachedSessionState(const WebCore::Platform
     state.duration = session.duration();
     state.nowPlayingInfo = session.nowPlayingInfo();
     state.shouldOverrideBackgroundLoadingRestriction = session.shouldOverrideBackgroundLoadingRestriction();
+    state.shouldOverrideEnteringBackgroundInterruption = protect(session.client())->shouldOverrideBackgroundPlaybackRestriction(WebCore::PlatformMediaSessionInterruptionType::EnteringBackground);
+    state.shouldOverrideSuspendedUnderLockInterruption = protect(session.client())->shouldOverrideBackgroundPlaybackRestriction(WebCore::PlatformMediaSessionInterruptionType::SuspendedUnderLock);
     state.isPlayingToWirelessPlaybackTarget = session.isPlayingToWirelessPlaybackTarget();
     state.isPlayingOnSecondScreen = session.isPlayingOnSecondScreen();
     state.hasMediaStreamSource = session.hasMediaStreamSource();
@@ -323,6 +341,8 @@ RemoteMediaSessionState RemoteMediaSessionManager::fullSessionState(const WebCor
         .nowPlayingInfo = session.nowPlayingInfo(),
 
         .shouldOverrideBackgroundLoadingRestriction = session.shouldOverrideBackgroundLoadingRestriction(),
+        .shouldOverrideEnteringBackgroundInterruption = protect(session.client())->shouldOverrideBackgroundPlaybackRestriction(WebCore::PlatformMediaSessionInterruptionType::EnteringBackground),
+        .shouldOverrideSuspendedUnderLockInterruption = protect(session.client())->shouldOverrideBackgroundPlaybackRestriction(WebCore::PlatformMediaSessionInterruptionType::SuspendedUnderLock),
         .isPlayingToWirelessPlaybackTarget = session.isPlayingToWirelessPlaybackTarget(),
         .isPlayingOnSecondScreen = session.isPlayingOnSecondScreen(),
         .hasMediaStreamSource = session.hasMediaStreamSource(),

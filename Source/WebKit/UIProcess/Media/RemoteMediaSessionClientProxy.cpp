@@ -33,7 +33,6 @@
 #include "RemoteMediaSessionManagerProxy.h"
 #include "RemoteMediaSessionProxy.h"
 #include "WebProcessProxy.h"
-#include <WebCore/NotImplemented.h>
 
 namespace WebKit {
 
@@ -79,11 +78,12 @@ void RemoteMediaSessionClientProxy::didReceiveRemoteControlCommand(WebCore::Plat
     ASSERT_NOT_REACHED();
 }
 
-bool RemoteMediaSessionClientProxy::shouldOverrideBackgroundPlaybackRestriction(WebCore::PlatformMediaSessionInterruptionType) const
+bool RemoteMediaSessionClientProxy::shouldOverrideBackgroundPlaybackRestriction(WebCore::PlatformMediaSessionInterruptionType type) const
 {
-    // FIXME: Sync XPC?
-    notImplemented();
-
+    if (type == WebCore::PlatformMediaSessionInterruptionType::EnteringBackground)
+        return m_state.shouldOverrideEnteringBackgroundInterruption;
+    if (type == WebCore::PlatformMediaSessionInterruptionType::SuspendedUnderLock)
+        return m_state.shouldOverrideSuspendedUnderLockInterruption;
     return false;
 }
 

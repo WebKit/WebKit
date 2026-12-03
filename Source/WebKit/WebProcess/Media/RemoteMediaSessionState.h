@@ -58,6 +58,8 @@ struct RemoteMediaSessionState {
     std::optional<WebCore::NowPlayingInfo> nowPlayingInfo;
 
     bool shouldOverrideBackgroundLoadingRestriction { false };
+    bool shouldOverrideEnteringBackgroundInterruption { false };
+    bool shouldOverrideSuspendedUnderLockInterruption { false };
     bool isPlayingToWirelessPlaybackTarget { false };
     bool isPlayingOnSecondScreen { false };
     bool hasMediaStreamSource { false };

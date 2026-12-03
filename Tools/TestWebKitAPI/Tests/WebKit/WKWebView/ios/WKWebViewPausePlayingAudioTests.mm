@@ -29,8 +29,11 @@
 
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
+#import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestWKWebView.h"
+#import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
+#import <wtf/RunLoop.h>
 
 namespace TestWebKitAPI {
 
@@ -102,6 +105,40 @@ TEST(WKWebViewPausePlayingAudioTests, OutOfWindow)
 
     Util::run(&isPlaying);
 }
+
+#if ENABLE(VIDEO_PRESENTATION_MODE)
+TEST(WKWebViewPausePlayingAudioTests, PictureInPictureWithSiteIsolation)
+{
+    RetainPtr configuration = autoplayingConfiguration();
+    [configuration preferences]._allowsPictureInPictureMediaPlayback = YES;
+    enableSiteIsolation(configuration.get());
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100) configuration:configuration.get() addToWindow:YES]);
+
+    bool isPlaying = false;
+    [webView performAfterReceivingMessage:@"playing" action:[&] { isPlaying = true; }];
+
+    [webView synchronouslyLoadTestPageNamed:@"video-with-audio"];
+    Util::run(&isPlaying);
+
+    [webView objectByEvaluatingJavaScript:@"window.enteredPictureInPicture = new Promise(resolve => { let video = document.querySelector('video'); video.addEventListener('webkitpresentationmodechanged', () => { if (video.webkitPresentationMode === 'picture-in-picture') resolve(); }); }); true"];
+    [webView objectByEvaluatingJavaScriptWithUserGesture:@"document.querySelector('video').webkitSetPresentationMode('picture-in-picture')"];
+    [webView objectByCallingAsyncFunction:@"await window.enteredPictureInPicture" withArguments:@{ }];
+
+    [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidEnterBackgroundNotification object:UIApplication.sharedApplication userInfo:@{ @"isSuspendedUnderLock": @NO }];
+    [NSNotificationCenter.defaultCenter postNotificationName:UISceneDidEnterBackgroundNotification object:webView.get().window.windowScene];
+
+    bool didHandleBackground = false;
+    RunLoop::mainSingleton().dispatch([&] {
+        didHandleBackground = true;
+    });
+    Util::run(&didHandleBackground);
+
+    EXPECT_FALSE([[webView objectByEvaluatingJavaScript:@"document.querySelector('video').paused"] boolValue]);
+
+    [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationWillEnterForegroundNotification object:UIApplication.sharedApplication userInfo:@{ @"isSuspendedUnderLock": @NO }];
+    [NSNotificationCenter.defaultCenter postNotificationName:UISceneWillEnterForegroundNotification object:webView.get().window.windowScene];
+}
+#endif
 
 }
 

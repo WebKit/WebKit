@@ -92,7 +92,7 @@ protected:
     void sessionDidCompleteAdmission(PlatformMediaSessionInterface&) override;
     void sessionWillEndPlayback(PlatformMediaSessionInterface&, DelayCallingUpdateNowPlaying) override;
     void sessionDidEndRemoteScrubbing(PlatformMediaSessionInterface&) final;
-    void clientCharacteristicsChanged(PlatformMediaSessionInterface&, bool) final;
+    void clientCharacteristicsChanged(PlatformMediaSessionInterface&, bool) override;
     void sessionCanProduceAudioChanged() final;
 
     WeakPtr<PlatformMediaSessionInterface> nowPlayingEligibleSession();

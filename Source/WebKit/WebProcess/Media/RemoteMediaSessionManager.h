@@ -99,6 +99,7 @@ private:
     void sessionCanProduceAudioChangedWhilePlaying(WebCore::PlatformMediaSessionInterface&) final;
     void updateSessionState() final;
     void sessionStateChanged(WebCore::PlatformMediaSessionInterface&) final;
+    void clientCharacteristicsChanged(WebCore::PlatformMediaSessionInterface&, bool positionChanged) final;
 
     void addRestriction(WebCore::PlatformMediaSessionMediaType, WebCore::MediaSessionRestrictions) final;
     void removeRestriction(WebCore::PlatformMediaSessionMediaType, WebCore::MediaSessionRestrictions) final;
