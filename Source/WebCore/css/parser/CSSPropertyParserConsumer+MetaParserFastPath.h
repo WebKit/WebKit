@@ -35,7 +35,6 @@
 #include <optional>
 #include <span>
 #include <wtf/ASCIICType.h>
-#include <wtf/Brigand.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/text/StringView.h>
 
@@ -44,46 +43,15 @@ namespace CSSPropertyParserHelpers {
 
 // MARK: - Meta Parser Fast Path
 
-// The `MetaParserFastPathUnroller` gives each type in the consumer list (`Ts...`)
-// a chance to interpret the token, in the same order as `MetaConsumerUnroller`. If a
-// consumer that supports the token type has no `interpret`, the unroller gives up
-// rather than skip it, so the result never differs from what the `MetaConsumerUnroller`
-// would produce.
-
-// Empty case, used to indicate no more types remain to try.
-template<typename... Ts>
-struct MetaParserFastPathUnroller {
-    template<CSSParserTokenType, typename ResultType, typename F>
-    static std::nullopt_t parse(const LexedNumericToken&, CSS::PropertyParserState&, CSSPropertyParserOptions, NOESCAPE const F&)
-    {
-        return std::nullopt;
-    }
-};
-
-// Actionable case, checks if the `Consumer` defined for type `T` supports the
-// token, trying to consume if it does, and otherwise falling back to recursively
-// trying the same on the remainder of the type list `Ts...`.
-template<typename T, typename... Ts>
-struct MetaParserFastPathUnroller<T, Ts...> {
-    template<CSSParserTokenType tokenType, typename ResultType, typename F>
-    static std::optional<ResultType> parse(const LexedNumericToken& token, CSS::PropertyParserState& state, CSSPropertyParserOptions options, NOESCAPE const F& functor)
-    {
-        using Consumer = MetaConsumerDispatcher<tokenType, ConsumerDefinition<T>>;
-        if constexpr (Consumer::supported) {
-            if constexpr (requires { Consumer::interpret(token, state, options); }) {
-                if (auto result = Consumer::interpret(token, state, options))
-                    return std::make_optional(functor(T { *result }));
-            } else
-                return std::nullopt;
-        }
-        return MetaParserFastPathUnroller<Ts...>::template parse<tokenType, ResultType>(token, state, options, functor);
-    }
-};
-
 // The `MetaParserFastPath` parses a whole string that is a single numeric token,
 // optionally surrounded by whitespace, without a `CSSTokenizer`. It returns no value
 // for anything else, including strings the tokenizer would accept, so it is for
 // callers with a full parser to fall back to. `MetaParser` is that pairing.
+//
+// Each type in the list (`T, Ts...`) is given a chance to interpret the token in the
+// same order as `MetaConsumer`. If a consumer that supports the token type has no
+// `interpret`, the fast path gives up rather than skip it, so the result never differs
+// from what `MetaConsumer` would produce.
 //
 //    auto result = MetaParserFastPath<CSS::Percentage<R>, CSS::Number<R>>::parse(string, ...);
 //
@@ -94,12 +62,8 @@ struct MetaParserFastPathUnroller<T, Ts...> {
 //        [](CSS::Percentage<R> percentage) { ... },
 //        [](CSS::Number<R> number) { ... }
 //    );
-template<typename T, typename... Ts>
+template<HasConsumerDefinition T, HasConsumerDefinition... Ts>
 struct MetaParserFastPath {
-    static_assert(WTF::all<HasConsumerDefinition::check<T>(), HasConsumerDefinition::check<Ts>()...>);
-
-    using Unroller = MetaParserFastPathUnroller<T, Ts...>;
-
     template<typename CharacterType, typename... F>
         requires (sizeof...(F) > 0)
     static decltype(auto) parse(std::span<const CharacterType> characters, CSS::PropertyParserState& state, CSSPropertyParserOptions options, NOESCAPE F&&... f)
@@ -121,13 +85,13 @@ struct MetaParserFastPath {
 
         switch (token->type()) {
         case NumberToken:
-            return Unroller::template parse<NumberToken, ResultType>(*token, state, options, visitor);
+            return interpretToken<NumberToken, ResultType>(*token, state, options, visitor);
 
         case PercentageToken:
-            return Unroller::template parse<PercentageToken, ResultType>(*token, state, options, visitor);
+            return interpretToken<PercentageToken, ResultType>(*token, state, options, visitor);
 
         case DimensionToken:
-            return Unroller::template parse<DimensionToken, ResultType>(*token, state, options, visitor);
+            return interpretToken<DimensionToken, ResultType>(*token, state, options, visitor);
 
         default:
             return std::optional<ResultType> { };
@@ -161,6 +125,33 @@ struct MetaParserFastPath {
                 return ResultType { WTF::move(value) };
             }
         );
+    }
+
+private:
+    template<CSSParserTokenType tokenType, typename ResultType, typename Visitor>
+    static std::optional<ResultType> interpretToken(const LexedNumericToken& token, CSS::PropertyParserState& state, CSSPropertyParserOptions options, NOESCAPE const Visitor& visitor)
+    {
+        std::optional<ResultType> result;
+        if ((interpretAs<tokenType, T>(token, state, options, visitor, result) || ... || interpretAs<tokenType, Ts>(token, state, options, visitor, result)))
+            return result;
+        return std::nullopt;
+    }
+
+    // Returns true once the token has been interpreted or if the fast path has to give up.
+    template<CSSParserTokenType tokenType, typename U, typename ResultType, typename Visitor>
+    static bool interpretAs(const LexedNumericToken& token, CSS::PropertyParserState& state, CSSPropertyParserOptions options, NOESCAPE const Visitor& visitor, std::optional<ResultType>& result)
+    {
+        using Consumer = MetaConsumerDispatcher<tokenType, ConsumerDefinition<U>>;
+        if constexpr (Consumer::supported) {
+            if constexpr (requires { Consumer::interpret(token, state, options); }) {
+                if (auto value = Consumer::interpret(token, state, options)) {
+                    result.emplace(visitor(U { *value }));
+                    return true;
+                }
+            } else
+                return true;
+        }
+        return false;
     }
 };
 

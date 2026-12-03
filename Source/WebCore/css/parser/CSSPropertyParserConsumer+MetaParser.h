@@ -31,6 +31,7 @@
 #include "CSSPropertyParserState.h"
 #include "CSSTokenizer.h"
 #include <optional>
+#include <span>
 #include <wtf/StdLibExtras.h>
 #include <wtf/text/StringView.h>
 
@@ -54,19 +55,19 @@ namespace CSSPropertyParserHelpers {
 //        [](CSS::Percentage<R> percentage) { ... },
 //        [](CSS::Number<R> number) { ... }
 //    );
-template<typename T, typename... Ts>
+template<HasConsumerDefinition T, HasConsumerDefinition... Ts>
 struct MetaParser {
-    template<typename... F>
+    template<typename CharacterType, typename... F>
         requires (sizeof...(F) > 0)
-    static decltype(auto) parse(StringView string, CSS::PropertyParserState& state, CSSCalcSymbolsAllowed symbolsAllowed, CSSPropertyParserOptions options, NOESCAPE F&&... f)
+    static decltype(auto) parse(std::span<const CharacterType> characters, CSS::PropertyParserState& state, CSSCalcSymbolsAllowed symbolsAllowed, CSSPropertyParserOptions options, NOESCAPE F&&... f)
     {
         auto visitor = WTF::makeVisitor(std::forward<F>(f)...);
         using ResultType = decltype(visitor(std::declval<T>()));
 
-        if (auto result = MetaParserFastPath<T, Ts...>::parse(string, state, options, visitor))
+        if (auto result = MetaParserFastPath<T, Ts...>::parse(characters, state, options, visitor))
             return result;
 
-        CSSTokenizer tokenizer(string);
+        CSSTokenizer tokenizer(StringView { characters });
         auto range = tokenizer.tokenRange();
         range.consumeWhitespace();
 
@@ -77,6 +78,15 @@ struct MetaParser {
             return std::make_optional(visitor(WTF::move(*result)));
         else
             return std::make_optional(WTF::visit(visitor, WTF::move(*result)));
+    }
+
+    template<typename... F>
+        requires (sizeof...(F) > 0)
+    static decltype(auto) parse(StringView string, CSS::PropertyParserState& state, CSSCalcSymbolsAllowed symbolsAllowed, CSSPropertyParserOptions options, NOESCAPE F&&... f)
+    {
+        if (string.is8Bit())
+            return parse(string.span8(), state, WTF::move(symbolsAllowed), options, std::forward<F>(f)...);
+        return parse(string.span16(), state, WTF::move(symbolsAllowed), options, std::forward<F>(f)...);
     }
 
     // Overloaded with the `CSSPropertyParserOptions` parameter removed so it can be defaulted when using the continuation functor parameters.

@@ -125,57 +125,9 @@ struct MetaConsumerDispatcher<IdentToken, Consumer, typename std::void_t<typenam
     }
 };
 
-// The `MetaConsumerUnroller` gives each type in the consumer list (`Ts...`)
-// a chance to consume the token. It recursively peels off types from the
-// type list, checks if the consumer supports this token type, and then calls
-// to the MetaConsumerDispatcher to actually call right `consume` function.
-
-// Empty case, used to indicate no more types remain to try.
-template<typename... Ts>
-struct MetaConsumerUnroller {
-    template<CSSParserTokenType, typename ResultType>
-    static std::nullopt_t consume(CSSParserTokenRange&, CSS::PropertyParserState&, CSSCalcSymbolsAllowed, CSSPropertyParserOptions)
-    {
-        return std::nullopt;
-    }
-
-    template<CSSParserTokenType, typename ResultType, typename F>
-    static std::nullopt_t consume(CSSParserTokenRange&, CSS::PropertyParserState&, CSSCalcSymbolsAllowed, CSSPropertyParserOptions, NOESCAPE const F&)
-    {
-        return std::nullopt;
-    }
-};
-
-// Actionable case, checks if the `Consumer` defined for type `T` supports the
-// current token, trying to consume if it does, and in either case, falling
-// back to recursively trying the same on the remainder of the type list `Ts...`.
-template<typename T, typename... Ts>
-struct MetaConsumerUnroller<T, Ts...> {
-    template<CSSParserTokenType tokenType, typename ResultType>
-    static std::optional<ResultType> consume(CSSParserTokenRange& range, CSS::PropertyParserState& state, CSSCalcSymbolsAllowed symbolsAllowed, CSSPropertyParserOptions options)
-    {
-        using Consumer = MetaConsumerDispatcher<tokenType, ConsumerDefinition<T>>;
-        if constexpr (Consumer::supported) {
-            if (auto result = Consumer::consume(range, state, symbolsAllowed, options))
-                return { T { *result } };
-        }
-        return MetaConsumerUnroller<Ts...>::template consume<tokenType, ResultType>(range, state, symbolsAllowed, options);
-    }
-
-    template<CSSParserTokenType tokenType, typename ResultType, typename F>
-    static std::optional<ResultType> consume(CSSParserTokenRange& range, CSS::PropertyParserState& state, CSSCalcSymbolsAllowed symbolsAllowed, CSSPropertyParserOptions options, NOESCAPE const F& functor)
-    {
-        using Consumer = MetaConsumerDispatcher<tokenType, ConsumerDefinition<T>>;
-        if constexpr (Consumer::supported) {
-            if (auto result = Consumer::consume(range, state, symbolsAllowed, options))
-                return std::make_optional(functor(T { *result }));
-        }
-        return MetaConsumerUnroller<Ts...>::template consume<tokenType, ResultType>(range, state, symbolsAllowed, options, functor);
-    }
-};
-
-// The `MetaConsumer` is the main driver of token consumption, dispatching
-// to a `MetaConsumerUnroller` based on token type. Callers use this directly.
+// The `MetaConsumer` is the main driver of token consumption, dispatching on
+// token type and giving each type in the list (`T, Ts...`) a chance to consume
+// the token, in order, stopping at the first that does. Callers use this directly.
 // An example use that attempts to consumer either a <number> or <percentage>
 // looks like (argument list elided for brevity):
 //
@@ -189,12 +141,8 @@ struct MetaConsumerUnroller<T, Ts...> {
 //        [](CSS::Percentage<R> percentage) { ... },
 //        [](CSS::Number<R> number) { ... }
 //    );
-template<typename T, typename... Ts>
+template<HasConsumerDefinition T, HasConsumerDefinition... Ts>
 struct MetaConsumer {
-    static_assert(WTF::all<HasConsumerDefinition::check<T>(), HasConsumerDefinition::check<Ts>()...>);
-
-    using Unroller = MetaConsumerUnroller<T, Ts...>;
-
     template<typename... F>
     static decltype(auto) consume(CSSParserTokenRange& range, CSS::PropertyParserState& state, CSSCalcSymbolsAllowed symbolsAllowed, CSSPropertyParserOptions options, NOESCAPE F&&... f)
     {
@@ -203,19 +151,19 @@ struct MetaConsumer {
 
         switch (range.peek().type()) {
         case FunctionToken:
-            return Unroller::template consume<FunctionToken, ResultType>(range, state, WTF::move(symbolsAllowed), options, visitor);
+            return consumeToken<FunctionToken, ResultType>(range, state, symbolsAllowed, options, visitor);
 
         case NumberToken:
-            return Unroller::template consume<NumberToken, ResultType>(range, state, WTF::move(symbolsAllowed), options, visitor);
+            return consumeToken<NumberToken, ResultType>(range, state, symbolsAllowed, options, visitor);
 
         case PercentageToken:
-            return Unroller::template consume<PercentageToken, ResultType>(range, state, WTF::move(symbolsAllowed), options, visitor);
+            return consumeToken<PercentageToken, ResultType>(range, state, symbolsAllowed, options, visitor);
 
         case DimensionToken:
-            return Unroller::template consume<DimensionToken, ResultType>(range, state, WTF::move(symbolsAllowed), options, visitor);
+            return consumeToken<DimensionToken, ResultType>(range, state, symbolsAllowed, options, visitor);
 
         case IdentToken:
-            return Unroller::template consume<IdentToken, ResultType>(range, state, WTF::move(symbolsAllowed), options, visitor);
+            return consumeToken<IdentToken, ResultType>(range, state, symbolsAllowed, options, visitor);
 
         default:
             return std::optional<ResultType> { };
@@ -253,6 +201,29 @@ struct MetaConsumer {
                 return ResultType { WTF::move(value) };
             }
         );
+    }
+
+private:
+    template<CSSParserTokenType tokenType, typename ResultType, typename Visitor>
+    static std::optional<ResultType> consumeToken(CSSParserTokenRange& range, CSS::PropertyParserState& state, const CSSCalcSymbolsAllowed& symbolsAllowed, CSSPropertyParserOptions options, NOESCAPE const Visitor& visitor)
+    {
+        std::optional<ResultType> result;
+        if ((consumeAs<tokenType, T>(range, state, symbolsAllowed, options, visitor, result) || ... || consumeAs<tokenType, Ts>(range, state, symbolsAllowed, options, visitor, result)))
+            return result;
+        return std::nullopt;
+    }
+
+    template<CSSParserTokenType tokenType, typename U, typename ResultType, typename Visitor>
+    static bool consumeAs(CSSParserTokenRange& range, CSS::PropertyParserState& state, const CSSCalcSymbolsAllowed& symbolsAllowed, CSSPropertyParserOptions options, NOESCAPE const Visitor& visitor, std::optional<ResultType>& result)
+    {
+        using Consumer = MetaConsumerDispatcher<tokenType, ConsumerDefinition<U>>;
+        if constexpr (Consumer::supported) {
+            if (auto value = Consumer::consume(range, state, symbolsAllowed, options)) {
+                result.emplace(visitor(U { *value }));
+                return true;
+            }
+        }
+        return false;
     }
 };
 
