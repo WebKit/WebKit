@@ -383,6 +383,7 @@ protected:
     bool m_needsRenderingModeChanged { false };
     ViewportVisibility m_viewportVisibility { ViewportVisibility::NotVisible };
     bool m_disableTeardownOnVisibilityChange { false };
+    bool m_isInFullscreenOrPictureInPicture { false };
 
 private:
     void seekInternal(const SeekTarget&);
