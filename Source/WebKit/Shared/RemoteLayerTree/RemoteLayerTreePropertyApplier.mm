@@ -42,6 +42,7 @@
 #import <WebCore/ScrollbarThemeMac.h>
 #import <WebCore/WebAVPlayerLayer.h>
 #import <WebCore/WebCoreCALayerExtras.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
 #import <wtf/BlockObjCExceptions.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
@@ -321,9 +322,9 @@ static void applyVisualStylingToLayer(CALayer *layer, const AppleVisualEffectDat
 
     NSArray *filters = nil;
     if (filterDescription) {
-        RetainPtr colorMatrix = dynamic_objc_cast<NSValue>([filterDescription objectForKey:kCAFilterInputColorMatrix]);
-        RetainPtr filter = [CAFilter filterWithType:kCAFilterVibrantColorMatrix];
-        [filter setValue:colorMatrix.get() forKey:kCAFilterInputColorMatrix];
+        RetainPtr colorMatrix = dynamic_objc_cast<NSValue>([filterDescription objectForKey:PAL::kCAFilterInputColorMatrix]);
+        RetainPtr filter = [CAFilter filterWithType:PAL::kCAFilterVibrantColorMatrix];
+        [filter setValue:colorMatrix.get() forKey:PAL::kCAFilterInputColorMatrix];
         filters = @[ filter.get() ];
     }
     [layer setFilters:filters];

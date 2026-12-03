@@ -134,17 +134,8 @@ WTF_EXTERN_C_BEGIN
 typedef const UniChar* (*CTUniCharProviderCallback)(CFIndex stringIndex, CFIndex* charCount, CFDictionaryRef* attributes, void* refCon);
 typedef void (*CTUniCharDisposeCallback)(const UniChar* chars, void* refCon);
 
-extern const CFStringRef kCTFontReferenceURLAttribute;
 extern const CFStringRef kCTFontOpticalSizeAttribute;
-extern const CFStringRef kCTFontPostScriptNameAttribute;
-extern const CFStringRef kCTFontUserInstalledAttribute;
-extern const CFStringRef kCTFontFallbackOptionAttribute;
 
-extern const CFStringRef kCTFontCSSFamilySerif;
-extern const CFStringRef kCTFontCSSFamilySansSerif;
-extern const CFStringRef kCTFontCSSFamilyCursive;
-extern const CFStringRef kCTFontCSSFamilyFantasy;
-extern const CFStringRef kCTFontCSSFamilyMonospace;
 extern const CFStringRef kCTFontCSSFamilySystemUI;
 
 bool CTFontTransformGlyphs(CTFontRef, CGGlyph glyphs[], CGSize advances[], CFIndex count, CTFontTransformOptions);
@@ -177,24 +168,7 @@ bool CTFontManagerEnableAllUserFonts(bool postFontChangeNotification);
 void CTParagraphStyleSetCompositionLanguage(CTParagraphStyleRef, CTCompositionLanguage);
 CGFloat CTFontGetAccessibilityBoldWeightOfWeight(CGFloat);
 
-extern const CFStringRef kCTFontCSSWeightAttribute;
-extern const CFStringRef kCTFontCSSWidthAttribute;
 extern const CFStringRef kCTFontDescriptorLanguageAttribute;
-extern const CFStringRef kCTFontDescriptorTextStyleAttribute;
-extern const CFStringRef kCTFontGradeTrait;
-extern const CFStringRef kCTFontIgnoreLegibilityWeightAttribute;
-extern const CFStringRef kCTFontSizeCategoryAttribute;
-extern const CFStringRef kCTFontTrackAttribute;
-extern const CFStringRef kCTFontUnscaledTrackingAttribute;
-
-extern const CFStringRef kCTFontUIFontDesignDefault;
-extern const CFStringRef kCTFontUIFontDesignMonospaced;
-extern const CFStringRef kCTFontUIFontDesignRounded;
-extern const CFStringRef kCTFontUIFontDesignSerif;
-extern const CFStringRef kCTFontUIFontDesignTrait;
-
-extern const CFStringRef kCTFontPaletteAttribute;
-extern const CFStringRef kCTFontPaletteColorsAttribute;
 
 extern const CFStringRef kCTFrameMaximumNumberOfLinesAttributeName;
 
@@ -207,51 +181,12 @@ CTFontRef CTFontCreateForCharactersWithLanguageAndOption(CTFontRef currentFont, 
 CTFontRef CTFontCopyPhysicalFont(CTFontRef);
 CTFontSymbolicTraits CTFontGetPhysicalSymbolicTraits(CTFontRef);
 
-extern const CFStringRef kCTUIFontTextStyleShortHeadline;
-extern const CFStringRef kCTUIFontTextStyleShortBody;
-extern const CFStringRef kCTUIFontTextStyleShortSubhead;
-extern const CFStringRef kCTUIFontTextStyleShortFootnote;
-extern const CFStringRef kCTUIFontTextStyleShortCaption1;
-extern const CFStringRef kCTUIFontTextStyleTallBody;
-
-extern const CFStringRef kCTUIFontTextStyleHeadline;
-extern const CFStringRef kCTUIFontTextStyleBody;
-extern const CFStringRef kCTUIFontTextStyleSubhead;
-extern const CFStringRef kCTUIFontTextStyleFootnote;
-extern const CFStringRef kCTUIFontTextStyleCaption1;
-extern const CFStringRef kCTUIFontTextStyleCaption2;
-
 extern const CFStringRef kCTFontDescriptorTextStyleEmphasized;
 
-extern const CFStringRef kCTFontContentSizeCategoryL;
 extern const CFStringRef kCTFontContentSizeCategoryXXXL;
 
-extern const CGFloat kCTFontWeightUltraLight;
-extern const CGFloat kCTFontWeightThin;
-extern const CGFloat kCTFontWeightLight;
-extern const CGFloat kCTFontWeightRegular;
-extern const CGFloat kCTFontWeightMedium;
-extern const CGFloat kCTFontWeightSemibold;
-extern const CGFloat kCTFontWeightBold;
-extern const CGFloat kCTFontWeightHeavy;
-extern const CGFloat kCTFontWeightBlack;
-
-extern const CGFloat kCTFontWidthUltraCompressed;
-extern const CGFloat kCTFontWidthExtraCompressed;
 extern const CGFloat kCTFontWidthCompressed;
-extern const CGFloat kCTFontWidthExtraCondensed;
-extern const CGFloat kCTFontWidthCondensed;
-extern const CGFloat kCTFontWidthSemiCondensed;
-extern const CGFloat kCTFontWidthStandard;
-extern const CGFloat kCTFontWidthSemiExpanded;
-extern const CGFloat kCTFontWidthExpanded;
-extern const CGFloat kCTFontWidthExtraExpanded;
 
-extern const CFStringRef kCTUIFontTextStyleTitle0;
-extern const CFStringRef kCTUIFontTextStyleTitle1;
-extern const CFStringRef kCTUIFontTextStyleTitle2;
-extern const CFStringRef kCTUIFontTextStyleTitle3;
-extern const CFStringRef kCTUIFontTextStyleTitle4;
 CTFontDescriptorRef CTFontCreatePhysicalFontDescriptorForCharactersWithLanguage(CTFontRef currentFont, const UTF16Char* characters, CFIndex length, CFStringRef language, CFIndex* coveredLength);
 
 bool CTFontIsAppleColorEmoji(CTFontRef);

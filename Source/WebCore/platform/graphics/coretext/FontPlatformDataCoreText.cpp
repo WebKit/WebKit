@@ -29,6 +29,7 @@
 #include "SharedBuffer.h"
 #include <CoreText/CoreText.h>
 #include <WebCore/Font.h>
+#include <pal/cocoa/SPIConstants.h>
 #include <pal/spi/cf/CoreTextSPI.h>
 #include <wtf/cf/TypeCastsCF.h>
 #include <wtf/text/MakeString.h>
@@ -124,7 +125,7 @@ RetainPtr<CTFontRef> createCTFont(CFDictionaryRef attributes, float size, CTFont
     if (fontDescriptor) {
         RetainPtr font = adoptCF(CTFontCreateWithFontDescriptor(fontDescriptor.get(), size, nullptr));
         RetainPtr actualPostScriptName = adoptCF(CTFontCopyPostScriptName(font.get()));
-        RetainPtr actualReferenceURL = adoptCF(CTFontCopyAttribute(font.get(), kCTFontReferenceURLAttribute));
+        RetainPtr actualReferenceURL = adoptCF(CTFontCopyAttribute(font.get(), PAL::kCTFontReferenceURLAttribute));
         if (safeCFEqual(actualPostScriptName.get(), desiredPostScriptName) && safeCFEqual(desiredReferenceURL.get(), actualReferenceURL.get()))
             return font;
     }
@@ -173,7 +174,7 @@ RetainPtr<CFTypeRef> FontPlatformData::objectForEqualityCheck(CTFontRef ctFont)
     auto fontDescriptor = adoptCF(CTFontCopyFontDescriptor(ctFont));
     // FIXME: https://bugs.webkit.org/show_bug.cgi?id=138683 This is a shallow pointer compare for web fonts
     // because the URL contains the address of the font. This means we might erroneously get false negatives.
-    auto object = adoptCF(CTFontDescriptorCopyAttribute(fontDescriptor.get(), kCTFontReferenceURLAttribute));
+    RetainPtr object = adoptCF(CTFontDescriptorCopyAttribute(fontDescriptor.get(), PAL::kCTFontReferenceURLAttribute));
     ASSERT(!object || CFGetTypeID(object.get()) == CFURLGetTypeID());
     return object;
 }
@@ -234,7 +235,7 @@ FontPlatformData::Attributes FontPlatformData::attributes() const
 
     if (!m_customPlatformData) {
         result.m_options = CTFontDescriptorGetOptions(fontDescriptor.get());
-        auto referenceURL = adoptCF(checked_cf_cast<CFURLRef>(CTFontCopyAttribute(m_font.get(), kCTFontReferenceURLAttribute)));
+        RetainPtr referenceURL = adoptCF(checked_cf_cast<CFURLRef>(CTFontCopyAttribute(m_font.get(), PAL::kCTFontReferenceURLAttribute)));
         result.m_url = CFURLGetString(referenceURL.get());
         result.m_psName = adoptCF(CTFontCopyPostScriptName(m_font.get()));
     }
@@ -266,20 +267,20 @@ std::optional<FontPlatformSerializedAttributes> FontPlatformSerializedAttributes
 
     EXTRACT_TYPED_VALUE(kCTFontNameAttribute, CFString, result.fontName);
     EXTRACT_TYPED_VALUE(kCTFontDescriptorLanguageAttribute, CFString, result.descriptorLanguage);
-    EXTRACT_TYPED_VALUE(kCTFontDescriptorTextStyleAttribute, CFString, result.descriptorTextStyle);
+    EXTRACT_TYPED_VALUE(PAL::kCTFontDescriptorTextStyleAttribute, CFString, result.descriptorTextStyle);
 
     EXTRACT_TYPED_VALUE(kCTFontMatrixAttribute, CFData, result.matrix);
-    EXTRACT_TYPED_VALUE(kCTFontIgnoreLegibilityWeightAttribute, CFBoolean, result.ignoreLegibilityWeight);
+    EXTRACT_TYPED_VALUE(PAL::kCTFontIgnoreLegibilityWeightAttribute, CFBoolean, result.ignoreLegibilityWeight);
 
     EXTRACT_TYPED_VALUE(kCTFontBaselineAdjustAttribute, CFNumber, result.baselineAdjust);
-    EXTRACT_TYPED_VALUE(kCTFontFallbackOptionAttribute, CFNumber, result.fallbackOption);
+    EXTRACT_TYPED_VALUE(PAL::kCTFontFallbackOptionAttribute, CFNumber, result.fallbackOption);
     EXTRACT_TYPED_VALUE(kCTFontFixedAdvanceAttribute, CFNumber, result.fixedAdvance);
     EXTRACT_TYPED_VALUE(kCTFontOrientationAttribute, CFNumber, result.orientation);
-    EXTRACT_TYPED_VALUE(kCTFontPaletteAttribute, CFNumber, result.palette);
+    EXTRACT_TYPED_VALUE(PAL::kCTFontPaletteAttribute, CFNumber, result.palette);
     EXTRACT_TYPED_VALUE(kCTFontSizeAttribute, CFNumber, result.size);
-    EXTRACT_TYPED_VALUE(kCTFontSizeCategoryAttribute, CFNumber, result.sizeCategory);
-    EXTRACT_TYPED_VALUE(kCTFontTrackAttribute, CFNumber, result.track);
-    EXTRACT_TYPED_VALUE(kCTFontUnscaledTrackingAttribute, CFNumber, result.unscaledTracking);
+    EXTRACT_TYPED_VALUE(PAL::kCTFontSizeCategoryAttribute, CFNumber, result.sizeCategory);
+    EXTRACT_TYPED_VALUE(PAL::kCTFontTrackAttribute, CFNumber, result.track);
+    EXTRACT_TYPED_VALUE(PAL::kCTFontUnscaledTrackingAttribute, CFNumber, result.unscaledTracking);
 
 #if HAVE(ADDITIONAL_FONT_PLATFORM_SERIALIZED_ATTRIBUTES)
     EXTRACT_TYPED_VALUE(additionalFontPlatformSerializedAttributesNumberDictionaryKey(), CFNumber, result.additionalNumber);
@@ -314,7 +315,7 @@ std::optional<FontPlatformSerializedAttributes> FontPlatformSerializedAttributes
         return WTF::move(vector);
     };
 
-    RetainPtr paletteColors = checked_cf_cast<CFDictionaryRef>(CFDictionaryGetValue(dictionary, kCTFontPaletteColorsAttribute));
+    RetainPtr paletteColors = checked_cf_cast<CFDictionaryRef>(CFDictionaryGetValue(dictionary, PAL::kCTFontPaletteColorsAttribute));
     result.paletteColors = pairExtractor.template operator()<CGColorRef>(paletteColors.get(), CGColorGetTypeID());
 
     RetainPtr variations = checked_cf_cast<CFDictionaryRef>(CFDictionaryGetValue(dictionary, kCTFontVariationAttribute));
@@ -401,20 +402,20 @@ RetainPtr<CFDictionaryRef> FontPlatformSerializedAttributes::toCFDictionary() co
 
     INJECT_STRING_VALUE(kCTFontNameAttribute, fontName);
     INJECT_STRING_VALUE(kCTFontDescriptorLanguageAttribute, descriptorLanguage);
-    INJECT_STRING_VALUE(kCTFontDescriptorTextStyleAttribute, descriptorTextStyle);
+    INJECT_STRING_VALUE(PAL::kCTFontDescriptorTextStyleAttribute, descriptorTextStyle);
 
     INJECT_CF_VALUE(kCTFontMatrixAttribute, matrix);
-    INJECT_CF_VALUE(kCTFontIgnoreLegibilityWeightAttribute, ignoreLegibilityWeight);
+    INJECT_CF_VALUE(PAL::kCTFontIgnoreLegibilityWeightAttribute, ignoreLegibilityWeight);
 
     INJECT_CF_VALUE(kCTFontBaselineAdjustAttribute, baselineAdjust);
-    INJECT_CF_VALUE(kCTFontFallbackOptionAttribute, fallbackOption);
+    INJECT_CF_VALUE(PAL::kCTFontFallbackOptionAttribute, fallbackOption);
     INJECT_CF_VALUE(kCTFontFixedAdvanceAttribute, fixedAdvance);
     INJECT_CF_VALUE(kCTFontOrientationAttribute, orientation);
-    INJECT_CF_VALUE(kCTFontPaletteAttribute, palette);
+    INJECT_CF_VALUE(PAL::kCTFontPaletteAttribute, palette);
     INJECT_CF_VALUE(kCTFontSizeAttribute, size);
-    INJECT_CF_VALUE(kCTFontSizeCategoryAttribute, sizeCategory);
-    INJECT_CF_VALUE(kCTFontTrackAttribute, track);
-    INJECT_CF_VALUE(kCTFontUnscaledTrackingAttribute, unscaledTracking);
+    INJECT_CF_VALUE(PAL::kCTFontSizeCategoryAttribute, sizeCategory);
+    INJECT_CF_VALUE(PAL::kCTFontTrackAttribute, track);
+    INJECT_CF_VALUE(PAL::kCTFontUnscaledTrackingAttribute, unscaledTracking);
 
 #if HAVE(ADDITIONAL_FONT_PLATFORM_SERIALIZED_ATTRIBUTES)
     INJECT_CF_VALUE(additionalFontPlatformSerializedAttributesNumberDictionaryKey(), additionalNumber);
@@ -442,7 +443,7 @@ RetainPtr<CFDictionaryRef> FontPlatformSerializedAttributes::toCFDictionary() co
             CFDictionaryAddValue(result.get(), kCTFontOpticalSizeAttribute, opticalSizeCF.get());
     }
 
-    PAIR_VECTOR_TO_DICTIONARY(kCTFontPaletteColorsAttribute, paletteColors);
+    PAIR_VECTOR_TO_DICTIONARY(PAL::kCTFontPaletteColorsAttribute, paletteColors);
     PAIR_VECTOR_TO_DICTIONARY(kCTFontVariationAttribute, variations);
 
     if (traits)
@@ -458,11 +459,11 @@ std::optional<FontPlatformSerializedTraits> FontPlatformSerializedTraits::fromCF
 
     FontPlatformSerializedTraits result;
 
-    EXTRACT_TYPED_VALUE(kCTFontUIFontDesignTrait, CFString, result.uiFontDesign);
+    EXTRACT_TYPED_VALUE(PAL::kCTFontUIFontDesignTrait, CFString, result.uiFontDesign);
     EXTRACT_TYPED_VALUE(kCTFontWeightTrait, CFNumber, result.weight);
     EXTRACT_TYPED_VALUE(kCTFontWidthTrait, CFNumber, result.width);
     EXTRACT_TYPED_VALUE(kCTFontSymbolicTrait, CFNumber, result.symbolic);
-    EXTRACT_TYPED_VALUE(kCTFontGradeTrait, CFNumber, result.grade);
+    EXTRACT_TYPED_VALUE(PAL::kCTFontGradeTrait, CFNumber, result.grade);
 
     return WTF::move(result);
 }
@@ -471,11 +472,11 @@ RetainPtr<CFDictionaryRef> FontPlatformSerializedTraits::toCFDictionary() const
 {
     RetainPtr<CFMutableDictionaryRef> result = adoptCF(CFDictionaryCreateMutable(kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
 
-    INJECT_STRING_VALUE(kCTFontUIFontDesignTrait, uiFontDesign);
+    INJECT_STRING_VALUE(PAL::kCTFontUIFontDesignTrait, uiFontDesign);
     INJECT_CF_VALUE(kCTFontWeightTrait, weight);
     INJECT_CF_VALUE(kCTFontWidthTrait, width);
     INJECT_CF_VALUE(kCTFontSymbolicTrait, symbolic);
-    INJECT_CF_VALUE(kCTFontGradeTrait, grade);
+    INJECT_CF_VALUE(PAL::kCTFontGradeTrait, grade);
 
     return WTF::move(result);
 }

@@ -30,6 +30,7 @@
 
 #import "AuthenticatorManager.h"
 #import "WKASCAuthorizationPresenterDelegate.h"
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
 #import <wtf/TZoneMallocInlines.h>
@@ -116,32 +117,32 @@ void AuthenticatorPresenterCoordinator::updatePresenter(WebAuthenticationStatus 
 #if HAVE(ASC_AUTH_UI)
     switch (status) {
     case WebAuthenticationStatus::PinBlocked: {
-        auto error = adoptNS([[NSError alloc] initWithDomain:ASCAuthorizationErrorDomain code:ASCAuthorizationErrorAuthenticatorPermanentlyLocked userInfo:nil]);
+        RetainPtr error = adoptNS([[NSError alloc] initWithDomain:PAL::ASCAuthorizationErrorDomain code:ASCAuthorizationErrorAuthenticatorPermanentlyLocked userInfo:nil]);
         [m_presenter updateInterfaceForUserVisibleError:error.get()];
         break;
     }
     case WebAuthenticationStatus::PinAuthBlocked: {
-        auto error = adoptNS([[NSError alloc] initWithDomain:ASCAuthorizationErrorDomain code:ASCAuthorizationErrorAuthenticatorTemporarilyLocked userInfo:nil]);
+        RetainPtr error = adoptNS([[NSError alloc] initWithDomain:PAL::ASCAuthorizationErrorDomain code:ASCAuthorizationErrorAuthenticatorTemporarilyLocked userInfo:nil]);
         [m_presenter updateInterfaceForUserVisibleError:error.get()];
         break;
     }
     case WebAuthenticationStatus::PinInvalid: {
-        auto error = adoptNS([[NSError alloc] initWithDomain:ASCAuthorizationErrorDomain code:ASCAuthorizationErrorPINInvalid userInfo:nil]);
+        RetainPtr error = adoptNS([[NSError alloc] initWithDomain:PAL::ASCAuthorizationErrorDomain code:ASCAuthorizationErrorPINInvalid userInfo:nil]);
         m_credentialRequestHandler(nil, error.get());
         break;
     }
     case WebAuthenticationStatus::PINTooShort: {
-        RetainPtr error = adoptNS([[NSError alloc] initWithDomain:ASCAuthorizationErrorDomain code:ASCAuthorizationErrorPINTooShort userInfo:nil]);
+        RetainPtr error = adoptNS([[NSError alloc] initWithDomain:PAL::ASCAuthorizationErrorDomain code:ASCAuthorizationErrorPINTooShort userInfo:nil]);
         m_credentialRequestHandler(nil, error.get());
         break;
     }
     case WebAuthenticationStatus::PINTooLong: {
-        RetainPtr error = adoptNS([[NSError alloc] initWithDomain:ASCAuthorizationErrorDomain code:ASCAuthorizationErrorPINTooLong userInfo:nil]);
+        RetainPtr error = adoptNS([[NSError alloc] initWithDomain:PAL::ASCAuthorizationErrorDomain code:ASCAuthorizationErrorPINTooLong userInfo:nil]);
         m_credentialRequestHandler(nil, error.get());
         break;
     }
     case WebAuthenticationStatus::MultipleNFCTagsPresent: {
-        auto error = adoptNS([[NSError alloc] initWithDomain:ASCAuthorizationErrorDomain code:ASCAuthorizationErrorMultipleNFCTagsPresent userInfo:nil]);
+        RetainPtr error = adoptNS([[NSError alloc] initWithDomain:PAL::ASCAuthorizationErrorDomain code:ASCAuthorizationErrorMultipleNFCTagsPresent userInfo:nil]);
         [m_presenter updateInterfaceForUserVisibleError:error.get()];
         break;
     }
@@ -153,7 +154,7 @@ void AuthenticatorPresenterCoordinator::updatePresenter(WebAuthenticationStatus 
             break;
         }
 
-        auto error = adoptNS([[NSError alloc] initWithDomain:ASCAuthorizationErrorDomain code:ASCAuthorizationErrorNoCredentialsFound userInfo:nil]);
+        RetainPtr error = adoptNS([[NSError alloc] initWithDomain:PAL::ASCAuthorizationErrorDomain code:ASCAuthorizationErrorNoCredentialsFound userInfo:nil]);
         [m_presenter presentError:error.get() forService:[m_context serviceName] completionHandler:makeBlockPtr([weakManager = m_manager] {
             RunLoop::mainSingleton().dispatch([weakManager] mutable {
                 if (RefPtr manager = weakManager)
@@ -163,17 +164,17 @@ void AuthenticatorPresenterCoordinator::updatePresenter(WebAuthenticationStatus 
         break;
     }
     case WebAuthenticationStatus::NoCredentialsFound: {
-        auto error = adoptNS([[NSError alloc] initWithDomain:ASCAuthorizationErrorDomain code:ASCAuthorizationErrorNoCredentialsFound userInfo:nil]);
+        RetainPtr error = adoptNS([[NSError alloc] initWithDomain:PAL::ASCAuthorizationErrorDomain code:ASCAuthorizationErrorNoCredentialsFound userInfo:nil]);
         [m_presenter updateInterfaceForUserVisibleError:error.get()];
         break;
     }
     case WebAuthenticationStatus::LAError: {
-        auto error = adoptNS([[NSError alloc] initWithDomain:ASCAuthorizationErrorDomain code:ASCAuthorizationErrorLAError userInfo:nil]);
+        RetainPtr error = adoptNS([[NSError alloc] initWithDomain:PAL::ASCAuthorizationErrorDomain code:ASCAuthorizationErrorLAError userInfo:nil]);
         [m_presenter updateInterfaceForUserVisibleError:error.get()];
         break;
     }
     case WebAuthenticationStatus::LAExcludeCredentialsMatched: {
-        auto error = adoptNS([[NSError alloc] initWithDomain:ASCAuthorizationErrorDomain code:ASCAuthorizationErrorLAExcludeCredentialsMatched userInfo:nil]);
+        RetainPtr error = adoptNS([[NSError alloc] initWithDomain:PAL::ASCAuthorizationErrorDomain code:ASCAuthorizationErrorLAExcludeCredentialsMatched userInfo:nil]);
         [m_presenter updateInterfaceForUserVisibleError:error.get()];
         break;
     }

@@ -36,7 +36,6 @@ DECLARE_SYSTEM_HEADER
 #else
 
 WTF_EXTERN_C_BEGIN
-extern const char* const kMobileKeyBagLockStatusNotifyToken;
 int MKBDeviceUnlockedSinceBoot(void);
 WTF_EXTERN_C_END
 

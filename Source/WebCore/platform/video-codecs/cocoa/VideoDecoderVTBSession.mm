@@ -30,6 +30,7 @@
 
 #import <CoreFoundation/CoreFoundation.h>
 #import <CoreMedia/CMFormatDescription.h>
+#import <pal/cocoa/SPIConstants.h>
 
 #import "CoreVideoSoftLink.h"
 #import "VideoToolboxSoftLink.h"
@@ -41,7 +42,7 @@ NSDictionary *VideoDecoderVTBSession::defaultIOSurfacePixelBufferAttributes()
 {
     return @{
         (__bridge NSString *)kCVPixelBufferIOSurfaceCoreAnimationCompatibilityKey: (id)kCFBooleanTrue,
-        (__bridge NSString *)kCVPixelBufferPreferRealTimeCacheModeIfEveryoneDoesKey: (id)kCFBooleanTrue,
+        (__bridge NSString *)PAL::kCVPixelBufferPreferRealTimeCacheModeIfEveryoneDoesKey: (id)kCFBooleanTrue,
         (__bridge NSString *)kCVPixelBufferIOSurfacePropertiesKey: @{ /* empty dictionary */ }
     };
 }

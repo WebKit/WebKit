@@ -91,6 +91,7 @@
 #import "WebCoreTextAttachment.h"
 #import "markup.h"
 #import <objc/runtime.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cocoa/NSAttributedStringSPI.h>
 #import <pal/spi/cocoa/UIFoundationSPI.h>
 #import <wtf/ASCIICType.h>
@@ -1587,12 +1588,12 @@ void HTMLConverter::_processMetaElementWithName(NSString *name, NSString *conten
         CGFloat versionNumber = [content doubleValue];
         if (versionNumber > 0.0) {
             // ??? this should be keyed off of version number in future
-            [_documentAttrs removeObjectForKey:NSConvertedDocumentAttribute];
+            [_documentAttrs removeObjectForKey:PAL::NSConvertedDocumentAttribute];
             [_documentAttrs setObject:@(versionNumber) forKey:NSCocoaVersionDocumentAttribute];
         }
 #if PLATFORM(IOS_FAMILY)
     } else if (NSOrderedSame == [@"Generator" compare:name options:NSCaseInsensitiveSearch]) {
-        key = NSGeneratorDocumentAttribute;
+        key = PAL::NSGeneratorDocumentAttribute;
 #endif
     } else if (NSOrderedSame == [@"Keywords" compare:name options:NSCaseInsensitiveSearch]) {
         if (content && [content length] > 0) {
@@ -1604,39 +1605,39 @@ void HTMLConverter::_processMetaElementWithName(NSString *name, NSString *conten
                 array = [content componentsSeparatedByString:@" "];
             else
                 array = [content componentsSeparatedByString:@", "];
-            [_documentAttrs setObject:array.get() forKey:NSKeywordsDocumentAttribute];
+            [_documentAttrs setObject:array.get() forKey:PAL::NSKeywordsDocumentAttribute];
         }
     } else if (NSOrderedSame == [@"Author" compare:name options:NSCaseInsensitiveSearch])
-        key = NSAuthorDocumentAttribute;
+        key = PAL::NSAuthorDocumentAttribute;
     else if (NSOrderedSame == [@"LastAuthor" compare:name options:NSCaseInsensitiveSearch])
-        key = NSEditorDocumentAttribute;
+        key = PAL::NSEditorDocumentAttribute;
     else if (NSOrderedSame == [@"Company" compare:name options:NSCaseInsensitiveSearch])
-        key = NSCompanyDocumentAttribute;
+        key = PAL::NSCompanyDocumentAttribute;
     else if (NSOrderedSame == [@"Copyright" compare:name options:NSCaseInsensitiveSearch])
-        key = NSCopyrightDocumentAttribute;
+        key = PAL::NSCopyrightDocumentAttribute;
     else if (NSOrderedSame == [@"Subject" compare:name options:NSCaseInsensitiveSearch])
-        key = NSSubjectDocumentAttribute;
+        key = PAL::NSSubjectDocumentAttribute;
     else if (NSOrderedSame == [@"Description" compare:name options:NSCaseInsensitiveSearch] || NSOrderedSame == [@"Comment" compare:name options:NSCaseInsensitiveSearch])
-        key = NSCommentDocumentAttribute;
+        key = PAL::NSCommentDocumentAttribute;
     else if (NSOrderedSame == [@"CreationTime" compare:name options:NSCaseInsensitiveSearch]) {
         if (content && [content length] > 0) {
             RetainPtr date = _dateForString(content);
             if (date)
-                [_documentAttrs setObject:date forKey:NSCreationTimeDocumentAttribute];
+                [_documentAttrs setObject:date forKey:PAL::NSCreationTimeDocumentAttribute];
         }
     } else if (NSOrderedSame == [@"ModificationTime" compare:name options:NSCaseInsensitiveSearch]) {
         if (content && [content length] > 0) {
             RetainPtr date = _dateForString(content);
             if (date)
-                [_documentAttrs setObject:date forKey:NSModificationTimeDocumentAttribute];
+                [_documentAttrs setObject:date forKey:PAL::NSModificationTimeDocumentAttribute];
         }
     }
 #if PLATFORM(IOS_FAMILY)
     else if (NSOrderedSame == [@"DisplayName" compare:name options:NSCaseInsensitiveSearch] || NSOrderedSame == [@"IndexTitle" compare:name options:NSCaseInsensitiveSearch])
-        key = NSDisplayNameDocumentAttribute;
+        key = PAL::NSDisplayNameDocumentAttribute;
     else if (NSOrderedSame == [@"robots" compare:name options:NSCaseInsensitiveSearch]) {
         if ([content rangeOfString:@"noindex" options:NSCaseInsensitiveSearch].length > 0)
-            [_documentAttrs setObject:[NSNumber numberWithInteger:1] forKey:NSNoIndexDocumentAttribute];
+            [_documentAttrs setObject:[NSNumber numberWithInteger:1] forKey:PAL::NSNoIndexDocumentAttribute];
     }
 #endif
     if (key && content && [content length] > 0)

@@ -906,6 +906,7 @@
 				WebCore/cocoa/ShareableSpatialImageTests.mm,
 				WebCore/cocoa/SharedBuffer.mm,
 				WebCore/cocoa/SharedVideoFrame.mm,
+				WebCore/cocoa/SPIConstants.mm,
 				WebCore/cocoa/TestGraphicsContextGLCocoa.mm,
 				WebCore/cocoa/TestUTIRegistry.cpp,
 				WebCore/cocoa/TestUTIUtilities.cpp,

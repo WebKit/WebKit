@@ -31,6 +31,7 @@
 #import "HTTPCookieAcceptPolicyCocoa.h"
 #import "SameSiteInfo.h"
 #import <optional>
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cf/CFNetworkSPI.h>
 #import <wtf/BlockObjCExceptions.h>
 #import <wtf/BlockPtr.h>
@@ -59,7 +60,7 @@ RetainPtr<NSHTTPCookieStorage> CookieStorageSession::nsCookieStorage() const
 
 RetainPtr<CFURLStorageSessionRef> createPrivateStorageSession(CFStringRef identifier, std::optional<HTTPCookieAcceptPolicy> cookieAcceptPolicy, CookieStorageSession::ShouldDisableCFURLCache shouldDisableCFURLCache)
 {
-    const void* sessionPropertyKeys[] = { _kCFURLStorageSessionIsPrivate };
+    const void* sessionPropertyKeys[] = { PAL::_kCFURLStorageSessionIsPrivate };
     const void* sessionPropertyValues[] = { kCFBooleanTrue };
     RetainPtr sessionProperties = adoptCF(CFDictionaryCreate(kCFAllocatorDefault, sessionPropertyKeys, sessionPropertyValues, sizeof(sessionPropertyKeys) / sizeof(*sessionPropertyKeys), &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
     RetainPtr storageSession = adoptCF(_CFURLStorageSessionCreate(kCFAllocatorDefault, identifier, sessionProperties.get()));

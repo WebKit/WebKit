@@ -35,27 +35,8 @@
 #import "WebAccessibilityObjectWrapperBase.h"
 #import "Widget.h"
 
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
-
-#if PLATFORM(IOS_FAMILY)
-#import <wtf/SoftLinking.h>
-
-SOFT_LINK_PRIVATE_FRAMEWORK(AXRuntime);
-
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenFontName, NSString *);
-#define AccessibilityTokenFontName getUIAccessibilityTokenFontNameSingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenFontFamily, NSString *);
-#define AccessibilityTokenFontFamily getUIAccessibilityTokenFontFamilySingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenFontSize, NSString *);
-#define AccessibilityTokenFontSize getUIAccessibilityTokenFontSizeSingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenBold, NSString *);
-#define AccessibilityTokenBold getUIAccessibilityTokenBoldSingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenItalic, NSString *);
-#define AccessibilityTokenItalic getUIAccessibilityTokenItalicSingleton()
-SOFT_LINK_CONSTANT(AXRuntime, UIAccessibilityTokenAttachment, NSString *);
-#define AccessibilityTokenAttachment getUIAccessibilityTokenAttachmentSingleton()
-
-#endif // PLATFORM(IOS_FAMILY)
 
 #if PLATFORM(MAC)
 #import "WebAccessibilityObjectWrapperMac.h"
@@ -145,16 +126,16 @@ void attributedStringSetFont(NSMutableAttributedString *attributedString, CTFont
 #if PLATFORM(IOS_FAMILY)
     auto fullName = adoptCF(CTFontCopyFullName(font));
     if (fullName)
-        [fontAttributes setValue:bridge_cast(fullName.get()) forKey:AccessibilityTokenFontName];
+        [fontAttributes setValue:bridge_cast(fullName.get()) forKey:PAL::UIAccessibilityTokenFontName];
     if (familyName)
-        [fontAttributes setValue:bridge_cast(familyName.get()) forKey:AccessibilityTokenFontFamily];
+        [fontAttributes setValue:bridge_cast(familyName.get()) forKey:PAL::UIAccessibilityTokenFontFamily];
     if ([size boolValue])
-        [fontAttributes setValue:size forKey:AccessibilityTokenFontSize];
+        [fontAttributes setValue:size forKey:PAL::UIAccessibilityTokenFontSize];
     auto traits = CTFontGetSymbolicTraits(font);
     if (traits & kCTFontTraitBold)
-        [fontAttributes setValue:@YES forKey:AccessibilityTokenBold];
+        [fontAttributes setValue:@YES forKey:PAL::UIAccessibilityTokenBold];
     if (traits & kCTFontTraitItalic)
-        [fontAttributes setValue:@YES forKey:AccessibilityTokenItalic];
+        [fontAttributes setValue:@YES forKey:PAL::UIAccessibilityTokenItalic];
 
     [attributedString addAttributes:fontAttributes.get() range:range];
 #endif // PLATFORM(IOS_FAMILY)
@@ -266,7 +247,7 @@ RetainPtr<NSMutableAttributedString> AXCoreObject::createAttributedString(String
 #if PLATFORM(MAC)
             [string.get() addAttribute:NSAccessibilityAttachmentTextAttribute value:(__bridge id)adoptCF(NSAccessibilityCreateAXUIElementRef(wrapper)).get() range:range];
 #else
-            [string.get() addAttribute:AccessibilityTokenAttachment value:wrapper range:range];
+            [string.get() addAttribute:PAL::UIAccessibilityTokenAttachment value:wrapper range:range];
 #endif // PLATFORM(MAC)
         }
         return string;

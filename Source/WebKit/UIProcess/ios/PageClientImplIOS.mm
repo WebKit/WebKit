@@ -95,6 +95,7 @@
 #import <WebCore/TextIndicator.h>
 #import <WebCore/UTIRegistry.h>
 #import <WebCore/ValidationBubble.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/cf/TypeCastsCF.h>
 #import <wtf/cocoa/Entitlements.h>
@@ -228,7 +229,7 @@ bool PageClientImpl::canTakeForegroundAssertions()
 
     // If there is no run time limitation, then it means that the process is allowed to run for an extended
     // period of time in the background (e.g. a daemon) and we let such processes take foreground assertions.
-    return [RBSProcessHandle currentProcess].activeLimitations.runTime == RBSProcessTimeLimitationNone;
+    return [RBSProcessHandle currentProcess].activeLimitations.runTime == PAL::RBSProcessTimeLimitationNone;
 }
 
 bool PageClientImpl::isViewInWindow()

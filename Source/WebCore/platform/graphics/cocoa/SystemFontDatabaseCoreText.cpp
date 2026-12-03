@@ -31,6 +31,7 @@
 #include "FontCascadeDescription.h"
 #include "FontMetricsNormalization.h"
 
+#include <pal/cocoa/SPIConstants.h>
 #include <pal/system/ios/UserInterfaceIdiom.h>
 #include <ranges>
 #include <wtf/cf/TypeCastsCF.h>
@@ -64,16 +65,16 @@ RetainPtr<CTFontRef> SystemFontDatabaseCoreText::createSystemUIFont(const Cascad
 
 RetainPtr<CTFontRef> SystemFontDatabaseCoreText::createSystemDesignFont(SystemFontKind systemFontKind, const CascadeListParameters& parameters)
 {
-    CFStringRef design = kCTFontUIFontDesignDefault;
+    CFStringRef design = PAL::kCTFontUIFontDesignDefault;
     switch (systemFontKind) {
     case SystemFontKind::UISerif:
-        design = kCTFontUIFontDesignSerif;
+        design = PAL::kCTFontUIFontDesignSerif;
         break;
     case SystemFontKind::UIMonospace:
-        design = kCTFontUIFontDesignMonospaced;
+        design = PAL::kCTFontUIFontDesignMonospaced;
         break;
     case SystemFontKind::UIRounded:
-        design = kCTFontUIFontDesignRounded;
+        design = PAL::kCTFontUIFontDesignRounded;
         break;
     default:
         ASSERT_NOT_REACHED();
@@ -86,9 +87,9 @@ RetainPtr<CTFontRef> SystemFontDatabaseCoreText::createTextStyleFont(const Casca
     RetainPtr<CFStringRef> localeString = parameters.locale.isEmpty() ? nullptr : parameters.locale.string().createCFString();
     auto descriptor = adoptCF(CTFontDescriptorCreateWithTextStyle(parameters.fontName.string().createCFString().get(), protect(contentSizeCategory()).get(), localeString.get()));
     // FIXME: Use createFontByApplyingWeightWidthItalicsAndFallbackBehavior().
-    CTFontSymbolicTraits traits = (parameters.weight >= kCTFontWeightSemibold ? kCTFontTraitBold : 0)
-        | (parameters.width >= kCTFontWidthSemiExpanded ? kCTFontTraitExpanded : 0)
-        | (parameters.width <= kCTFontWidthSemiCondensed ? kCTFontTraitCondensed : 0)
+    CTFontSymbolicTraits traits = (parameters.weight >= PAL::kCTFontWeightSemibold ? kCTFontTraitBold : 0)
+        | (parameters.width >= PAL::kCTFontWidthSemiExpanded ? kCTFontTraitExpanded : 0)
+        | (parameters.width <= PAL::kCTFontWidthSemiCondensed ? kCTFontTraitCondensed : 0)
         | (parameters.italic ? kCTFontTraitItalic : 0);
     if (traits)
         descriptor = adoptCF(CTFontDescriptorCreateCopyWithSymbolicTraits(descriptor.get(), traits, traits));
@@ -144,8 +145,8 @@ RetainPtr<CTFontRef> SystemFontDatabaseCoreText::createFontByApplyingWeightWidth
     const float systemFontItalicSlope = 0.07;
     float italicsRawNumber = italic ? systemFontItalicSlope : 0;
     auto italicsNumber = adoptCF(CFNumberCreate(kCFAllocatorDefault, kCFNumberFloatType, &italicsRawNumber));
-    CFTypeRef traitsKeys[] = { kCTFontWeightTrait, kCTFontWidthTrait, kCTFontSlantTrait, kCTFontUIFontDesignTrait };
-    CFTypeRef traitsValues[] = { weightNumber.get(), widthNumber.get(), italicsNumber.get(), design ? static_cast<CFTypeRef>(design) : static_cast<CFTypeRef>(kCTFontUIFontDesignDefault) };
+    CFTypeRef traitsKeys[] = { kCTFontWeightTrait, kCTFontWidthTrait, kCTFontSlantTrait, PAL::kCTFontUIFontDesignTrait };
+    CFTypeRef traitsValues[] = { weightNumber.get(), widthNumber.get(), italicsNumber.get(), design ? static_cast<CFTypeRef>(design) : static_cast<CFTypeRef>(PAL::kCTFontUIFontDesignDefault) };
     auto traitsDictionary = adoptCF(CFDictionaryCreate(kCFAllocatorDefault, traitsKeys, traitsValues, std::size(traitsKeys), &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
     auto attributes = adoptCF(CFDictionaryCreateMutable(kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
     CFDictionaryAddValue(attributes.get(), kCTFontTraitsAttribute, traitsDictionary.get());
@@ -185,22 +186,22 @@ Vector<RetainPtr<CTFontDescriptorRef>> SystemFontDatabaseCoreText::computeCascad
 NODELETE static CGFloat mapWeight(FontSelectionValue weight)
 {
     if (weight < FontSelectionValue(150))
-        return kCTFontWeightUltraLight;
+        return PAL::kCTFontWeightUltraLight;
     if (weight < FontSelectionValue(250))
-        return kCTFontWeightThin;
+        return PAL::kCTFontWeightThin;
     if (weight < FontSelectionValue(350))
-        return kCTFontWeightLight;
+        return PAL::kCTFontWeightLight;
     if (weight < FontSelectionValue(450))
-        return kCTFontWeightRegular;
+        return PAL::kCTFontWeightRegular;
     if (weight < FontSelectionValue(550))
-        return kCTFontWeightMedium;
+        return PAL::kCTFontWeightMedium;
     if (weight < FontSelectionValue(650))
-        return kCTFontWeightSemibold;
+        return PAL::kCTFontWeightSemibold;
     if (weight < FontSelectionValue(750))
-        return kCTFontWeightBold;
+        return PAL::kCTFontWeightBold;
     if (weight < FontSelectionValue(850))
-        return kCTFontWeightHeavy;
-    return kCTFontWeightBlack;
+        return PAL::kCTFontWeightHeavy;
+    return PAL::kCTFontWeightBlack;
 }
 
 NODELETE static CGFloat mapWidth(FontSelectionValue width)
@@ -210,15 +211,15 @@ NODELETE static CGFloat mapWidth(FontSelectionValue width)
         CGFloat output;
     };
     static const std::array piecewisePoints {
-        PiecewisePoint { FontSelectionValue(37.5f), kCTFontWidthUltraCompressed },
-        PiecewisePoint { FontSelectionValue(50), kCTFontWidthExtraCompressed }, // ultra condensed
-        PiecewisePoint { FontSelectionValue(62.5f), kCTFontWidthExtraCondensed },
-        PiecewisePoint { FontSelectionValue(75), kCTFontWidthCondensed },
-        PiecewisePoint { FontSelectionValue(87.5f), kCTFontWidthSemiCondensed },
-        PiecewisePoint { FontSelectionValue(100), kCTFontWidthStandard },
-        PiecewisePoint { FontSelectionValue(112.5f), kCTFontWidthSemiExpanded },
-        PiecewisePoint { FontSelectionValue(125), kCTFontWidthExpanded },
-        PiecewisePoint { FontSelectionValue(150), kCTFontWidthExtraExpanded },
+        PiecewisePoint { FontSelectionValue(37.5f), PAL::kCTFontWidthUltraCompressed },
+        PiecewisePoint { FontSelectionValue(50), PAL::kCTFontWidthExtraCompressed }, // ultra condensed
+        PiecewisePoint { FontSelectionValue(62.5f), PAL::kCTFontWidthExtraCondensed },
+        PiecewisePoint { FontSelectionValue(75), PAL::kCTFontWidthCondensed },
+        PiecewisePoint { FontSelectionValue(87.5f), PAL::kCTFontWidthSemiCondensed },
+        PiecewisePoint { FontSelectionValue(100), PAL::kCTFontWidthStandard },
+        PiecewisePoint { FontSelectionValue(112.5f), PAL::kCTFontWidthSemiExpanded },
+        PiecewisePoint { FontSelectionValue(125), PAL::kCTFontWidthExpanded },
+        PiecewisePoint { FontSelectionValue(150), PAL::kCTFontWidthExtraExpanded },
     };
     for (size_t i = 0; i < std::size(piecewisePoints) - 1; ++i) {
         auto& previous = piecewisePoints[i];
@@ -288,23 +289,23 @@ std::optional<SystemFontKind> SystemFontDatabaseCoreText::matchSystemFontUse(con
 
     if (m_textStyles.isEmpty()) {
         m_textStyles = {
-            kCTUIFontTextStyleHeadline,
-            kCTUIFontTextStyleBody,
-            kCTUIFontTextStyleTitle1,
-            kCTUIFontTextStyleTitle2,
-            kCTUIFontTextStyleTitle3,
-            kCTUIFontTextStyleSubhead,
-            kCTUIFontTextStyleFootnote,
-            kCTUIFontTextStyleCaption1,
-            kCTUIFontTextStyleCaption2,
-            kCTUIFontTextStyleShortHeadline,
-            kCTUIFontTextStyleShortBody,
-            kCTUIFontTextStyleShortSubhead,
-            kCTUIFontTextStyleShortFootnote,
-            kCTUIFontTextStyleShortCaption1,
-            kCTUIFontTextStyleTallBody,
-            kCTUIFontTextStyleTitle0,
-            kCTUIFontTextStyleTitle4,
+            PAL::kCTUIFontTextStyleHeadline,
+            PAL::kCTUIFontTextStyleBody,
+            PAL::kCTUIFontTextStyleTitle1,
+            PAL::kCTUIFontTextStyleTitle2,
+            PAL::kCTUIFontTextStyleTitle3,
+            PAL::kCTUIFontTextStyleSubhead,
+            PAL::kCTUIFontTextStyleFootnote,
+            PAL::kCTUIFontTextStyleCaption1,
+            PAL::kCTUIFontTextStyleCaption2,
+            PAL::kCTUIFontTextStyleShortHeadline,
+            PAL::kCTUIFontTextStyleShortBody,
+            PAL::kCTUIFontTextStyleShortSubhead,
+            PAL::kCTUIFontTextStyleShortFootnote,
+            PAL::kCTUIFontTextStyleShortCaption1,
+            PAL::kCTUIFontTextStyleTallBody,
+            PAL::kCTUIFontTextStyleTitle0,
+            PAL::kCTUIFontTextStyleTitle4,
         };
         std::ranges::sort(m_textStyles, compareAsPointer);
     }
@@ -331,27 +332,27 @@ static String genericFamily(const String& locale, MemoryCompactRobinHoodHashMap<
 
 String SystemFontDatabaseCoreText::serifFamily(const String& locale)
 {
-    return genericFamily(locale, m_serifFamilies, kCTFontCSSFamilySerif);
+    return genericFamily(locale, m_serifFamilies, PAL::kCTFontCSSFamilySerif);
 }
 
 String SystemFontDatabaseCoreText::sansSerifFamily(const String& locale)
 {
-    return genericFamily(locale, m_sansSeriferifFamilies, kCTFontCSSFamilySansSerif);
+    return genericFamily(locale, m_sansSeriferifFamilies, PAL::kCTFontCSSFamilySansSerif);
 }
 
 String SystemFontDatabaseCoreText::cursiveFamily(const String& locale)
 {
-    return genericFamily(locale, m_cursiveFamilies, kCTFontCSSFamilyCursive);
+    return genericFamily(locale, m_cursiveFamilies, PAL::kCTFontCSSFamilyCursive);
 }
 
 String SystemFontDatabaseCoreText::fantasyFamily(const String& locale)
 {
-    return genericFamily(locale, m_fantasyFamilies, kCTFontCSSFamilyFantasy);
+    return genericFamily(locale, m_fantasyFamilies, PAL::kCTFontCSSFamilyFantasy);
 }
 
 String SystemFontDatabaseCoreText::monospaceFamily(const String& locale)
 {
-    auto result = genericFamily(locale, m_monospaceFamilies, kCTFontCSSFamilyMonospace);
+    auto result = genericFamily(locale, m_monospaceFamilies, PAL::kCTFontCSSFamilyMonospace);
 #if PLATFORM(MAC) && ENABLE(MONOSPACE_FONT_EXCEPTION)
     // In general, CoreText uses Monaco for monospaced (see: Terminal.app and Xcode.app).
     // For now, we want to use Courier for web compatibility, until we have more time to do compatibility testing.
@@ -366,7 +367,7 @@ String SystemFontDatabaseCoreText::monospaceFamily(const String& locale)
 
 static inline FontSelectionValue cssWeightOfSystemFontDescriptor(CTFontDescriptorRef fontDescriptor)
 {
-    auto resultRef = adoptCF(static_cast<CFNumberRef>(CTFontDescriptorCopyAttribute(fontDescriptor, kCTFontCSSWeightAttribute)));
+    RetainPtr resultRef = adoptCF(static_cast<CFNumberRef>(CTFontDescriptorCopyAttribute(fontDescriptor, PAL::kCTFontCSSWeightAttribute)));
     float result = 0;
     if (resultRef && CFNumberGetValue(resultRef.get(), kCFNumberFloatType, &result))
         return FontSelectionValue(result);
@@ -421,39 +422,39 @@ auto SystemFontDatabase::platformSystemFontShorthandInfo(FontShorthand fontShort
     case FontShorthand::WebkitControl:
         return interrogateFontDescriptorShorthandItem(SystemFontDatabaseCoreText::controlFontDescriptor().get(), "system-ui"_s);
     case FontShorthand::AppleSystemHeadline:
-        return interrogateTextStyleShorthandItem(kCTUIFontTextStyleHeadline);
+        return interrogateTextStyleShorthandItem(PAL::kCTUIFontTextStyleHeadline);
     case FontShorthand::AppleSystemBody:
-        return interrogateTextStyleShorthandItem(kCTUIFontTextStyleBody);
+        return interrogateTextStyleShorthandItem(PAL::kCTUIFontTextStyleBody);
     case FontShorthand::AppleSystemSubheadline:
-        return interrogateTextStyleShorthandItem(kCTUIFontTextStyleSubhead);
+        return interrogateTextStyleShorthandItem(PAL::kCTUIFontTextStyleSubhead);
     case FontShorthand::AppleSystemFootnote:
-        return interrogateTextStyleShorthandItem(kCTUIFontTextStyleFootnote);
+        return interrogateTextStyleShorthandItem(PAL::kCTUIFontTextStyleFootnote);
     case FontShorthand::AppleSystemCaption1:
-        return interrogateTextStyleShorthandItem(kCTUIFontTextStyleCaption1);
+        return interrogateTextStyleShorthandItem(PAL::kCTUIFontTextStyleCaption1);
     case FontShorthand::AppleSystemCaption2:
-        return interrogateTextStyleShorthandItem(kCTUIFontTextStyleCaption2);
+        return interrogateTextStyleShorthandItem(PAL::kCTUIFontTextStyleCaption2);
     case FontShorthand::AppleSystemShortHeadline:
-        return interrogateTextStyleShorthandItem(kCTUIFontTextStyleShortHeadline);
+        return interrogateTextStyleShorthandItem(PAL::kCTUIFontTextStyleShortHeadline);
     case FontShorthand::AppleSystemShortBody:
-        return interrogateTextStyleShorthandItem(kCTUIFontTextStyleShortBody);
+        return interrogateTextStyleShorthandItem(PAL::kCTUIFontTextStyleShortBody);
     case FontShorthand::AppleSystemShortSubheadline:
-        return interrogateTextStyleShorthandItem(kCTUIFontTextStyleShortSubhead);
+        return interrogateTextStyleShorthandItem(PAL::kCTUIFontTextStyleShortSubhead);
     case FontShorthand::AppleSystemShortFootnote:
-        return interrogateTextStyleShorthandItem(kCTUIFontTextStyleShortFootnote);
+        return interrogateTextStyleShorthandItem(PAL::kCTUIFontTextStyleShortFootnote);
     case FontShorthand::AppleSystemShortCaption1:
-        return interrogateTextStyleShorthandItem(kCTUIFontTextStyleShortCaption1);
+        return interrogateTextStyleShorthandItem(PAL::kCTUIFontTextStyleShortCaption1);
     case FontShorthand::AppleSystemTallBody:
-        return interrogateTextStyleShorthandItem(kCTUIFontTextStyleTallBody);
+        return interrogateTextStyleShorthandItem(PAL::kCTUIFontTextStyleTallBody);
     case FontShorthand::AppleSystemTitle0:
-        return interrogateTextStyleShorthandItem(kCTUIFontTextStyleTitle0);
+        return interrogateTextStyleShorthandItem(PAL::kCTUIFontTextStyleTitle0);
     case FontShorthand::AppleSystemTitle1:
-        return interrogateTextStyleShorthandItem(kCTUIFontTextStyleTitle1);
+        return interrogateTextStyleShorthandItem(PAL::kCTUIFontTextStyleTitle1);
     case FontShorthand::AppleSystemTitle2:
-        return interrogateTextStyleShorthandItem(kCTUIFontTextStyleTitle2);
+        return interrogateTextStyleShorthandItem(PAL::kCTUIFontTextStyleTitle2);
     case FontShorthand::AppleSystemTitle3:
-        return interrogateTextStyleShorthandItem(kCTUIFontTextStyleTitle3);
+        return interrogateTextStyleShorthandItem(PAL::kCTUIFontTextStyleTitle3);
     case FontShorthand::AppleSystemTitle4:
-        return interrogateTextStyleShorthandItem(kCTUIFontTextStyleTitle4);
+        return interrogateTextStyleShorthandItem(PAL::kCTUIFontTextStyleTitle4);
     case FontShorthand::StatusBar:
         return interrogateFontDescriptorShorthandItem(SystemFontDatabaseCoreText::statusBarFontDescriptor().get(), "-apple-status-bar"_s);
     }

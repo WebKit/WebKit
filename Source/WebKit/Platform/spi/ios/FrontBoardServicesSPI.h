@@ -40,12 +40,8 @@ DECLARE_SYSTEM_HEADER
 @property (nonatomic, copy, readonly) NSString *name;
 @end
 
-extern NSString *const FBSActivateForEventOptionTypeBackgroundContentFetching;
 extern NSString *const FBSOpenApplicationOptionKeyActions;
-extern NSString *const FBSOpenApplicationOptionKeyActivateForEvent;
 extern NSString *const FBSOpenApplicationOptionKeyActivateSuspended;
-extern NSString *const FBSOpenApplicationOptionKeyPayloadOptions;
-extern NSString *const FBSOpenApplicationOptionKeyPayloadURL;
 
 @interface FBSOpenApplicationOptions : NSObject <NSCopying>
 + (instancetype)optionsWithDictionary:(NSDictionary *)dictionary;

@@ -34,8 +34,6 @@ DECLARE_SYSTEM_HEADER
 #import <RunningBoardServices/RBSProcessHandle_Private.h>
 #import <RunningBoardServices/RunningBoardServices.h>
 
-extern const NSTimeInterval RBSProcessTimeLimitationNone;
-
 #if __has_include(<RunningBoardServices/RBSProcessLimitations.h>)
 #import <RunningBoardServices/RBSProcessLimitations.h>
 #else
@@ -112,8 +110,6 @@ typedef NS_ENUM(uint8_t, RBSTaskState) {
 @property (nonatomic, readonly, copy) NSSet<NSString *> *endowmentNamespaces;
 @property (nonatomic, readonly, copy, nullable) NSSet<RBSProcessEndowmentInfo *> *endowmentInfos;
 @end
-
-extern const NSTimeInterval RBSProcessTimeLimitationNone;
 
 @interface RBSProcessLimitations : NSObject
 @property (nonatomic, readwrite, assign) NSTimeInterval runTime;

@@ -32,6 +32,7 @@
 #include "ColorSpaceCG.h"
 #include "GradientColorStops.h"
 #include "SampledGradientBuilder.h"
+#include <pal/cocoa/SPIConstants.h>
 #include <pal/spi/cg/CoreGraphicsSPI.h>
 #include <wtf/HashMap.h>
 #include <wtf/ThreadSpecific.h>
@@ -76,7 +77,7 @@ GradientRendererCG::GradientRendererCG(ColorInterpolationMethod colorInterpolati
 
 static CFDictionaryRef gradientInterpolatesPremultipliedOptionsDictionarySingleton()
 {
-    static CFTypeRef keys[] = { kCGGradientInterpolatesPremultiplied };
+    static CFTypeRef keys[] = { PAL::kCGGradientInterpolatesPremultiplied };
     static CFTypeRef values[] = { kCFBooleanTrue };
     static NeverDestroyed<RetainPtr<CFDictionaryRef>> options = adoptCF(CFDictionaryCreate(kCFAllocatorDefault, keys, values, std::size(keys), &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
     return options.get().get();

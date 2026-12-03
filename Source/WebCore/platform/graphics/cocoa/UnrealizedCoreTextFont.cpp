@@ -35,6 +35,7 @@
 #include "FontPaletteMix.h"
 #include <CoreFoundation/CoreFoundation.h>
 #include <optional>
+#include <pal/cocoa/SPIConstants.h>
 #include <pal/spi/cf/CoreTextSPI.h>
 #include <wtf/cf/VectorCF.h>
 
@@ -112,14 +113,14 @@ static void addLightPalette(CFMutableDictionaryRef attributes)
 {
     CFIndex light = kCTFontPaletteLight;
     auto number = adoptCF(CFNumberCreate(kCFAllocatorDefault, kCFNumberCFIndexType, &light));
-    CFDictionarySetValue(attributes, kCTFontPaletteAttribute, number.get());
+    CFDictionarySetValue(attributes, PAL::kCTFontPaletteAttribute, number.get());
 }
 
 static void addDarkPalette(CFMutableDictionaryRef attributes)
 {
     CFIndex dark = kCTFontPaletteDark;
     auto number = adoptCF(CFNumberCreate(kCFAllocatorDefault, kCFNumberCFIndexType, &dark));
-    CFDictionarySetValue(attributes, kCTFontPaletteAttribute, number.get());
+    CFDictionarySetValue(attributes, PAL::kCTFontPaletteAttribute, number.get());
 }
 
 static void addAttributesForCustomFontPalettes(CFMutableDictionaryRef attributes, std::optional<FontPaletteIndex> basePalette, const Vector<FontPaletteValues::OverriddenColor>& overrideColors)
@@ -135,7 +136,7 @@ static void addAttributesForCustomFontPalettes(CFMutableDictionaryRef attributes
         case FontPaletteIndex::Type::Integer: {
             int64_t rawIndex = basePalette->integer; // There is no kCFNumberUIntType.
             auto number = adoptCF(CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt64Type, &rawIndex));
-            CFDictionarySetValue(attributes, kCTFontPaletteAttribute, number.get());
+            CFDictionarySetValue(attributes, PAL::kCTFontPaletteAttribute, number.get());
             break;
         }
         }
@@ -151,7 +152,7 @@ static void addAttributesForCustomFontPalettes(CFMutableDictionaryRef attributes
             CFDictionarySetValue(overrideDictionary.get(), number.get(), colorObject.get());
         }
         if (CFDictionaryGetCount(overrideDictionary.get()))
-            CFDictionarySetValue(attributes, kCTFontPaletteColorsAttribute, overrideDictionary.get());
+            CFDictionarySetValue(attributes, PAL::kCTFontPaletteColorsAttribute, overrideDictionary.get());
     }
 }
 

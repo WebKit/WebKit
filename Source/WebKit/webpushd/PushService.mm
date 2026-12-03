@@ -34,6 +34,7 @@
 #import <WebCore/PushMessageCrypto.h>
 #import <WebCore/SecurityOrigin.h>
 #import <notify.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
@@ -110,7 +111,7 @@ static void performAfterFirstUnlock(Function<void()>&& function)
     RELEASE_LOG(Push, "Device is locked. Delaying init until it unlocks for the first time.");
 
     if (notifyToken == NOTIFY_TOKEN_INVALID) {
-        notify_register_dispatch(kMobileKeyBagLockStatusNotifyToken, &notifyToken, mainDispatchQueueSingleton(), ^(int token) {
+        notify_register_dispatch(PAL::kMobileKeyBagLockStatusNotifyToken, &notifyToken, mainDispatchQueueSingleton(), ^(int token) {
             if (!notify_is_valid_token(token) || !hasUnlockedAtLeastOnce())
                 return;
             runFunctions();

@@ -29,8 +29,6 @@ SOFT_LINK_PRIVATE_FRAMEWORK_FOR_SOURCE(TestWebKitAPI, MediaRemote)
 
 SOFT_LINK_CONSTANT_FOR_SOURCE(TestWebKitAPI, MediaRemote, kMRMediaRemoteNowPlayingApplicationDidChangeNotification, CFStringRef)
 SOFT_LINK_CONSTANT_FOR_SOURCE(TestWebKitAPI, MediaRemote, kMRMediaRemoteNowPlayingApplicationPIDUserInfoKey, CFStringRef)
-SOFT_LINK_CONSTANT_FOR_SOURCE(TestWebKitAPI, MediaRemote, kMRMediaRemoteOptionPlaybackPosition, CFStringRef)
-SOFT_LINK_CONSTANT_FOR_SOURCE(TestWebKitAPI, MediaRemote, kMRMediaRemoteOptionSkipInterval, CFStringRef)
 SOFT_LINK_FUNCTION_FOR_SOURCE(TestWebKitAPI, MediaRemote, MRMediaRemoteGetLocalOrigin, MROriginRef, (), ());
 SOFT_LINK_FUNCTION_FOR_SOURCE(TestWebKitAPI, MediaRemote, MRMediaRemoteGetNowPlayingClient, void, (dispatch_queue_t queue, void(^completion)(MRNowPlayingClientRef, CFErrorRef)), (queue, completion))
 SOFT_LINK_FUNCTION_FOR_SOURCE(TestWebKitAPI, MediaRemote, MRMediaRemoteGetSupportedCommandsForOrigin, void, (MROriginRef origin, dispatch_queue_t queue, void(^completion)(CFArrayRef commands)), (origin, queue, completion));

@@ -32,6 +32,7 @@
 #import "NetworkProcessMessages.h"
 #import "ProcessAssertion.h"
 #import "RunningBoardServicesSPI.h"
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
 #import <wtf/TZoneMallocInlines.h>
 
@@ -136,7 +137,7 @@ void ProcessStateMonitor::checkRemainingRunTime()
 #if !PLATFORM(IOS_FAMILY_SIMULATOR)
     // runTime is meaningful only on device.
     double remainingRunTime = [[[RBSProcessHandle currentProcess] activeLimitations] runTime];
-    if (remainingRunTime == RBSProcessTimeLimitationNone)
+    if (remainingRunTime == PAL::RBSProcessTimeLimitationNone)
         return processDidBecomeRunning();
 
     if (remainingRunTime <= maxPrepareForSuspensionDelayInSecond)

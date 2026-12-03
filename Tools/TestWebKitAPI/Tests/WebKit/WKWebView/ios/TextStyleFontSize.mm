@@ -35,6 +35,7 @@
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKPreferencesRef.h>
 #import <WebKit/WKWebViewPrivate.h>
+#import <pal/cocoa/SPIConstants.h>
 
 #if PLATFORM(IOS_FAMILY)
 
@@ -57,7 +58,7 @@ static auto contentSizeCategory = kCTFontContentSizeCategoryXXXL;
 
 TEST(TextStyleFontSize, Startup)
 {
-    RetainPtr descriptor = adoptCF(CTFontDescriptorCreateWithTextStyle(kCTUIFontTextStyleBody, contentSizeCategory, nullptr));
+    RetainPtr descriptor = adoptCF(CTFontDescriptorCreateWithTextStyle(PAL::kCTUIFontTextStyleBody, contentSizeCategory, nullptr));
     RetainPtr sizeNumber = adoptCF(CTFontDescriptorCopyAttribute(descriptor.get(), kCTFontSizeAttribute));
     auto expected = static_cast<NSNumber *>(sizeNumber.get()).integerValue;
 
@@ -78,7 +79,7 @@ TEST(TextStyleFontSize, AfterCrash)
 
     WebCore::setContentSizeCategory(contentSizeCategory);
 
-    RetainPtr descriptor = adoptCF(CTFontDescriptorCreateWithTextStyle(kCTUIFontTextStyleBody, contentSizeCategory, nullptr));
+    RetainPtr descriptor = adoptCF(CTFontDescriptorCreateWithTextStyle(PAL::kCTUIFontTextStyleBody, contentSizeCategory, nullptr));
     RetainPtr sizeNumber = adoptCF(CTFontDescriptorCopyAttribute(descriptor.get(), kCTFontSizeAttribute));
     auto expected = static_cast<NSNumber *>(sizeNumber.get()).integerValue;
 
@@ -106,9 +107,9 @@ TEST(TextStyleFontSize, ChangeDuringProvisionalNavigation)
     }, HTTPServer::Protocol::HttpsProxy);
 
     auto originalContentSizeCategory = contentSizeCategory;
-    contentSizeCategory = kCTFontContentSizeCategoryL;
+    contentSizeCategory = PAL::kCTFontContentSizeCategoryL;
 
-    RetainPtr descriptor = adoptCF(CTFontDescriptorCreateWithTextStyle(kCTUIFontTextStyleBody, kCTFontContentSizeCategoryXXXL, nullptr));
+    RetainPtr descriptor = adoptCF(CTFontDescriptorCreateWithTextStyle(PAL::kCTUIFontTextStyleBody, kCTFontContentSizeCategoryXXXL, nullptr));
     RetainPtr sizeNumber = adoptCF(CTFontDescriptorCopyAttribute(descriptor.get(), kCTFontSizeAttribute));
     auto expected = static_cast<NSNumber *>(sizeNumber.get()).integerValue;
 

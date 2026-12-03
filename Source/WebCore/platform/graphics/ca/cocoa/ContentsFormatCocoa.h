@@ -32,6 +32,7 @@
 #if HAVE(IOSURFACE)
 #import <WebCore/IOSurface.h>
 #endif
+#import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
 
 namespace WebCore {
@@ -61,7 +62,7 @@ constexpr NSString *contentsFormatString(ContentsFormat contentsFormat)
         return nil;
 #if ENABLE(PIXEL_FORMAT_RGB10)
     case ContentsFormat::RGBA10:
-        return kCAContentsFormatRGBA10XR;
+        return PAL::kCAContentsFormatRGBA10XR;
 #endif
 #if ENABLE(PIXEL_FORMAT_RGBA16F)
     case ContentsFormat::RGBA16F:

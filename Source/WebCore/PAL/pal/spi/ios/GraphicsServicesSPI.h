@@ -53,8 +53,6 @@ uint8_t GSEventGetHardwareKeyboardType(void);
 void GSEventSetHardwareKeyboardAttached(Boolean attached, uint8_t country);
 void GSEventSetHardwareKeyboardAttachedWithCountryCodeAndType(Boolean attached, uint8_t country, uint8_t type);
 
-extern const char *kGSEventHardwareKeyboardAvailabilityChangedNotification;
-
 WTF_EXTERN_C_END
 
 #endif

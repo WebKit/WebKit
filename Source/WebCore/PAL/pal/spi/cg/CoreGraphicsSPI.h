@@ -305,9 +305,6 @@ typedef CF_ENUM (int32_t, CGStyleType)
 #endif
 };
 
-extern const const CFStringRef kCGConstrainedDynamicRange;
-extern const const CFStringRef kCGContentEDRStrength;
-
 #if PLATFORM(MAC)
 
 typedef CF_ENUM(uint32_t, CGSNotificationType) {
@@ -355,9 +352,6 @@ WTF_EXTERN_C_END
 #if ENABLE(PDF_PLUGIN) && HAVE(INCREMENTAL_PDF_APIS)
 
 WTF_EXTERN_C_BEGIN
-
-extern const off_t kCGDataProviderIndeterminateSize;
-extern const CFStringRef kCGDataProviderHasHighLatency;
 
 typedef void (*CGDataProviderGetByteRangesCallback)(void *info,
     CFMutableArrayRef buffers, const CFRange *ranges, size_t count);
@@ -507,8 +501,6 @@ CGGradientRef CGGradientCreateWithColorsAndOptions(CGColorSpaceRef, CFArrayRef, 
 CGPatternRef CGPatternCreateWithImageTransformStep(CGImageRef, CGAffineTransform,
     CGFloat xStep, CGFloat yStep, CGPatternTiling);
 #endif
-
-extern const CFStringRef kCGGradientInterpolatesPremultiplied;
 
 CGStyleRef CGStyleCreateShadow2(CGSize offset, CGFloat radius, CGColorRef);
 #if HAVE(CGSTYLE_COLORMATRIX_BLUR)
