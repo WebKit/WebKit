@@ -907,20 +907,38 @@ void WebPageProxy::Internals::didResumeSpeaking(WebCore::PlatformSpeechSynthesis
 
 void WebPageProxy::Internals::speakingErrorOccurred(WebCore::PlatformSpeechSynthesisUtterance&)
 {
+    RefPtr process = speechSynthesisData().processSpeaking;
+    if (!process)
+        return;
+
     Ref protectedPage = page.get();
-    protect(protectedPage->legacyMainFrameProcess())->send(Messages::WebPage::SpeakingErrorOccurred(), protectedPage->webPageIDInMainFrameProcess());
+    auto webPageID = protectedPage->webPageIDInProcess(*process);
+    if (!protectedPage->hasWebPageInProcess(*process, webPageID))
+        return;
+
+    process->send(Messages::WebPage::SpeakingErrorOccurred(), webPageID);
 }
 
 void WebPageProxy::Internals::boundaryEventOccurred(WebCore::PlatformSpeechSynthesisUtterance&, WebCore::SpeechBoundary speechBoundary, unsigned charIndex, unsigned charLength)
 {
+    RefPtr process = speechSynthesisData().processSpeaking;
+    if (!process)
+        return;
+
     Ref protectedPage = page.get();
-    protect(protectedPage->legacyMainFrameProcess())->send(Messages::WebPage::BoundaryEventOccurred(speechBoundary == WebCore::SpeechBoundary::SpeechWordBoundary, charIndex, charLength), protectedPage->webPageIDInMainFrameProcess());
+    auto webPageID = protectedPage->webPageIDInProcess(*process);
+    if (!protectedPage->hasWebPageInProcess(*process, webPageID))
+        return;
+
+    process->send(Messages::WebPage::BoundaryEventOccurred(speechBoundary == WebCore::SpeechBoundary::SpeechWordBoundary, charIndex, charLength), webPageID);
 }
 
 void WebPageProxy::Internals::voicesDidChange()
 {
     Ref protectedPage = page.get();
-    protect(protectedPage->legacyMainFrameProcess())->send(Messages::WebPage::VoicesDidChange(), protectedPage->webPageIDInMainFrameProcess());
+    protectedPage->forEachWebContentProcess([](auto& process, auto pageID) {
+        process.send(Messages::WebPage::VoicesDidChange(), pageID);
+    });
 }
 
 #endif // ENABLE(SPEECH_SYNTHESIS)
