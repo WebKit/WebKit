@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<body>
+<form>
+<input id="file-input" type="file">
+</form>
+<script>
+const input = document.getElementById("file-input");
+onload = () => {
+    if (location.search == "?away") {
+        sessionStorage.wentBack = "1";
+        history.back();
+    } else if (sessionStorage.wentBack) {
+        delete sessionStorage.wentBack;
+        parent.postMessage({ type: "restored", count: input.files.length }, "*");
+    } else {
+        addEventListener("message", (event) => {
+            if (event.data.type != "file")
+                return;
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(event.data.file);
+            input.files = dataTransfer.files;
+            setTimeout(() => location = "?away", 0);
+        });
+        parent.postMessage({ type: "ready" }, "*");
+    }
+};
+</script>
+</body>
+</html>

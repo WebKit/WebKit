@@ -119,6 +119,11 @@ FormControlState FileInputType::saveFormControlState() const
 void FileInputType::restoreFormControlState(const FormControlState& state)
 {
     auto [files, displayString] = filesFromFormControlState(state);
+    bool canRestoreFiles = std::ranges::all_of(files, [](auto& file) {
+        return File::wasPathRegisteredByThisProcess(file.path);
+    });
+    if (!canRestoreFiles)
+        return;
     filesChosen(files, displayString);
 }
 

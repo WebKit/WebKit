@@ -1,0 +1,31 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<html>
+<head>
+<script src="/js-test-resources/js-test.js"></script>
+<script src="/js-test-resources/ui-helper.js"></script>
+</head>
+<body>
+<input id="file-input" type="file">
+<script>
+description("Tests that a cross-site iframe does not restore a file input holding a File it received from another process. The iframe's process never registered the file's path, so restoring it would get the process terminated.");
+jsTestIsAsync = true;
+
+window.addEventListener("message", (event) => {
+    if (event.data.type == "ready") {
+        input.addEventListener("change", () => iframe.contentWindow.postMessage({ type: "file", file: input.files[0] }, "*"));
+        testRunner.setOpenPanelFiles(["resources/restore-file-input-file.txt"]);
+        UIHelper.activateAt(input.offsetLeft + input.offsetWidth / 2, input.offsetTop + input.offsetHeight / 2);
+    } else if (event.data.type == "restored") {
+        restoredFileCount = event.data.count;
+        shouldBe("restoredFileCount", "0");
+        finishJSTest();
+    }
+});
+
+const input = document.getElementById("file-input");
+const iframe = document.createElement("iframe");
+iframe.src = "http://localhost:8000/site-isolation/resources/restore-file-input-iframe.html";
+document.body.appendChild(iframe);
+</script>
+</body>
+</html>

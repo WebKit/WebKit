@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<body onload="runTest()">
+<form>
+<input id="file-input" type="file">
+</form>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function runTest() {
+    if (location.search == "" && window.name == "") {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(new File(["hello"], "image.jpg"));
+        document.getElementById("file-input").files = dataTransfer.files;
+        setTimeout(() => location = "?away", 0);
+    } else if (location.search == "?away") {
+        const state = internals.formControlStateOfPreviousHistoryItem();
+        state[state.indexOf("image.jpg") - 1] = "/System/Library/CoreServices/SystemVersion.plist";
+        internals.setFormControlStateOfPreviousHistoryItem(state);
+        window.name = "wentback";
+        history.back();
+    } else {
+        window.name = "";
+        document.body.textContent = "PASS if no crash. Restored files: " + document.getElementById("file-input").files.length;
+        testRunner.notifyDone();
+    }
+}
+</script>
+</body>
+</html>

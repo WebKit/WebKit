@@ -1,0 +1,11 @@
+OPEN FILE PANEL
+Tests that a cross-site iframe does not restore a file input holding a File it received from another process. The iframe's process never registered the file's path, so restoring it would get the process terminated.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS restoredFileCount is 0
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
