@@ -39,7 +39,7 @@ namespace WebCore {
 // a renderer and a style the renderer has or would have, available via computedStyle().
 //
 // Getters mirror the Style::ComputedStyle getter names but return used values. Properties opt in
-// via the `used-style` codegen property in CSSProperties.json (see UsedStyleProperties). Used
+// via the `used` codegen property in CSSProperties.json (see UsedStyleProperties). Used
 // values needing bespoke logic (float/clear) are hand-written here.
 class UsedStyle final : public UsedStyleProperties {
 public:

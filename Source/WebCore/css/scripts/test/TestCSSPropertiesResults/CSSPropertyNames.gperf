@@ -27,12 +27,16 @@ namespace WebCore {
 
 static_assert(cssPropertyIDEnumValueCount <= (std::numeric_limits<uint16_t>::max() + 1), "CSSPropertyID should fit into uint16_t.");
 
-const std::array<CSSPropertyID, 23> computedPropertyIDs {
+const std::array<CSSPropertyID, 27> computedPropertyIDs {
     CSSPropertyID::BackgroundCoordinatedValueListPropertyTestDiscrete,
     CSSPropertyID::BackgroundCoordinatedValueListPropertyTestTwo,
     CSSPropertyID::TestAnimationWrapper,
     CSSPropertyID::TestAnimationWrapperAccelerationAlways,
     CSSPropertyID::TestAnimationWrapperAccelerationThreadedOnly,
+    CSSPropertyID::TestCodegenGroupVariantFirst,
+    CSSPropertyID::TestCodegenGroupVariantSecond,
+    CSSPropertyID::TestCodegenSubgroupVariantFirst,
+    CSSPropertyID::TestCodegenSubgroupVariantSecond,
     CSSPropertyID::TestColor,
     CSSPropertyID::TestColorAllowsTypesAbsolute,
     CSSPropertyID::TestColorPropertyWithVisitedLinkSupport,
@@ -53,7 +57,7 @@ const std::array<CSSPropertyID, 23> computedPropertyIDs {
     CSSPropertyID::TestSettingsOne,
 };
 
-static constexpr std::array<StringImpl::StaticStringImpl, 121> propertyNameData = {{
+static constexpr std::array<StringImpl::StaticStringImpl, 125> propertyNameData = {{
     StringImpl::StaticStringImpl("test-top-priority", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-high-priority", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-medium-priority", StringImpl::StringAtom),
@@ -76,6 +80,10 @@ static constexpr std::array<StringImpl::StaticStringImpl, 121> propertyNameData 
     StringImpl::StaticStringImpl("test-bounded-repetition-with-spaces-with-type-no-single-item-opt", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-bounded-repetition-with-spaces-with-type-with-default-previous", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-bounded-repetition-with-spaces-with-type-with-default-previous-two", StringImpl::StringAtom),
+    StringImpl::StaticStringImpl("test-codegen-group-variant-first", StringImpl::StringAtom),
+    StringImpl::StaticStringImpl("test-codegen-group-variant-second", StringImpl::StringAtom),
+    StringImpl::StaticStringImpl("test-codegen-subgroup-variant-first", StringImpl::StringAtom),
+    StringImpl::StaticStringImpl("test-codegen-subgroup-variant-second", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-color", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-color-allows-types-absolute", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-color-property-with-visited-link-support", StringImpl::StringAtom),
@@ -214,6 +222,10 @@ test-bounded-repetition-with-spaces-with-type, CSSPropertyID::TestBoundedRepetit
 test-bounded-repetition-with-spaces-with-type-no-single-item-opt, CSSPropertyID::TestBoundedRepetitionWithSpacesWithTypeNoSingleItemOpt
 test-bounded-repetition-with-spaces-with-type-with-default-previous, CSSPropertyID::TestBoundedRepetitionWithSpacesWithTypeWithDefaultPrevious
 test-bounded-repetition-with-spaces-with-type-with-default-previous-two, CSSPropertyID::TestBoundedRepetitionWithSpacesWithTypeWithDefaultPreviousTwo
+test-codegen-group-variant-first, CSSPropertyID::TestCodegenGroupVariantFirst
+test-codegen-group-variant-second, CSSPropertyID::TestCodegenGroupVariantSecond
+test-codegen-subgroup-variant-first, CSSPropertyID::TestCodegenSubgroupVariantFirst
+test-codegen-subgroup-variant-second, CSSPropertyID::TestCodegenSubgroupVariantSecond
 test-color, CSSPropertyID::TestColor
 test-color-allows-types-absolute, CSSPropertyID::TestColorAllowsTypesAbsolute
 test-color-property-with-visited-link-support, CSSPropertyID::TestColorPropertyWithVisitedLinkSupport
@@ -462,6 +474,10 @@ constexpr bool isInheritedPropertyTable[cssPropertyIDEnumValueCount] = {
     false, // CSSPropertyID::TestBoundedRepetitionWithSpacesWithTypeNoSingleItemOpt
     false, // CSSPropertyID::TestBoundedRepetitionWithSpacesWithTypeWithDefaultPrevious
     false, // CSSPropertyID::TestBoundedRepetitionWithSpacesWithTypeWithDefaultPreviousTwo
+    false, // CSSPropertyID::TestCodegenGroupVariantFirst
+    false, // CSSPropertyID::TestCodegenGroupVariantSecond
+    false, // CSSPropertyID::TestCodegenSubgroupVariantFirst
+    false, // CSSPropertyID::TestCodegenSubgroupVariantSecond
     false, // CSSPropertyID::TestColor
     false, // CSSPropertyID::TestColorAllowsTypesAbsolute
     false, // CSSPropertyID::TestColorPropertyWithVisitedLinkSupport

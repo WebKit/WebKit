@@ -45,10 +45,10 @@ static constexpr InitialValue initialValueForLonghand(CSSPropertyID longhand)
     case CSSPropertyID::TestUsingSharedRuleExported:
     case CSSPropertyID::TestUsingSharedRuleWithOverrideFunction:
         return CSSPrimitiveValue::Raw { CSSUnitType::Number, 0 };
-    case CSSPropertyID::TestColor:
-    case CSSPropertyID::TestColorAllowsTypesAbsolute:
-    case CSSPropertyID::TestColorPropertyWithVisitedLinkSupport:
-        return CSSValueID::CurrentColor;
+    case CSSPropertyID::TestCodegenGroupVariantFirst:
+    case CSSPropertyID::TestCodegenGroupVariantSecond:
+    case CSSPropertyID::TestCodegenSubgroupVariantFirst:
+    case CSSPropertyID::TestCodegenSubgroupVariantSecond:
     case CSSPropertyID::TestKeyword:
     case CSSPropertyID::TestKeywordWithAliasedTo:
     case CSSPropertyID::TestRenderStyleGetterNodeleteFalse:
@@ -57,6 +57,10 @@ static constexpr InitialValue initialValueForLonghand(CSSPropertyID longhand)
     case CSSPropertyID::TestRenderStyleStorageTwoLevelEnum:
     case CSSPropertyID::TestRenderStyleStorageTwoLevelRaw:
         return CSSValueID::Foo;
+    case CSSPropertyID::TestColor:
+    case CSSPropertyID::TestColorAllowsTypesAbsolute:
+    case CSSPropertyID::TestColorPropertyWithVisitedLinkSupport:
+        return CSSValueID::CurrentColor;
     case CSSPropertyID::TestMatchOneWithSettingsFlag:
     case CSSPropertyID::TestUrlWithModifiers:
     case CSSPropertyID::TestUrlWithNoModifiers:

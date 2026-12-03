@@ -77,6 +77,54 @@ public:
     {
         builderState.style().setTestAnimationWrapperAccelerationThreadedOnly(toStyleFromCSSValue<Style::Number<>>(builderState, value));
     }
+    static void applyInitialTestCodegenGroupVariantFirst(BuilderState& builderState)
+    {
+        builderState.style().setTestCodegenGroupVariantFirst(Style::ComputedStyle::initialTestCodegenGroupVariantFirst());
+    }
+    static void applyInheritTestCodegenGroupVariantFirst(BuilderState& builderState)
+    {
+        builderState.style().setTestCodegenGroupVariantFirst(forwardInheritedValue(builderState.parentStyle().testCodegenGroupVariantFirst()));
+    }
+    static void applyValueTestCodegenGroupVariantFirst(BuilderState& builderState, CSSValue& value)
+    {
+        builderState.style().setTestCodegenGroupVariantFirst(toStyleFromCSSValue<Style::TestEnumeration>(builderState, value));
+    }
+    static void applyInitialTestCodegenGroupVariantSecond(BuilderState& builderState)
+    {
+        builderState.style().setTestCodegenGroupVariantSecond(Style::ComputedStyle::initialTestCodegenGroupVariantSecond());
+    }
+    static void applyInheritTestCodegenGroupVariantSecond(BuilderState& builderState)
+    {
+        builderState.style().setTestCodegenGroupVariantSecond(forwardInheritedValue(builderState.parentStyle().testCodegenGroupVariantSecond()));
+    }
+    static void applyValueTestCodegenGroupVariantSecond(BuilderState& builderState, CSSValue& value)
+    {
+        builderState.style().setTestCodegenGroupVariantSecond(toStyleFromCSSValue<Style::TestEnumeration>(builderState, value));
+    }
+    static void applyInitialTestCodegenSubgroupVariantFirst(BuilderState& builderState)
+    {
+        builderState.style().setTestCodegenSubgroupVariantFirst(Style::ComputedStyle::initialTestCodegenSubgroupVariantFirst());
+    }
+    static void applyInheritTestCodegenSubgroupVariantFirst(BuilderState& builderState)
+    {
+        builderState.style().setTestCodegenSubgroupVariantFirst(forwardInheritedValue(builderState.parentStyle().testCodegenSubgroupVariantFirst()));
+    }
+    static void applyValueTestCodegenSubgroupVariantFirst(BuilderState& builderState, CSSValue& value)
+    {
+        builderState.style().setTestCodegenSubgroupVariantFirst(toStyleFromCSSValue<Style::TestEnumeration>(builderState, value));
+    }
+    static void applyInitialTestCodegenSubgroupVariantSecond(BuilderState& builderState)
+    {
+        builderState.style().setTestCodegenSubgroupVariantSecond(Style::ComputedStyle::initialTestCodegenSubgroupVariantSecond());
+    }
+    static void applyInheritTestCodegenSubgroupVariantSecond(BuilderState& builderState)
+    {
+        builderState.style().setTestCodegenSubgroupVariantSecond(forwardInheritedValue(builderState.parentStyle().testCodegenSubgroupVariantSecond()));
+    }
+    static void applyValueTestCodegenSubgroupVariantSecond(BuilderState& builderState, CSSValue& value)
+    {
+        builderState.style().setTestCodegenSubgroupVariantSecond(toStyleFromCSSValue<Style::TestEnumeration>(builderState, value));
+    }
     static void applyInitialTestColor(BuilderState& builderState)
     {
         builderState.style().setTestColor(Style::ComputedStyle::initialTestColor());
@@ -427,6 +475,58 @@ void BuilderGenerated::applyProperty(CSSPropertyID id, BuilderState& builderStat
     case CSSPropertyID::TestBoundedRepetitionWithSpacesWithTypeWithDefaultPrevious:
         break;
     case CSSPropertyID::TestBoundedRepetitionWithSpacesWithTypeWithDefaultPreviousTwo:
+        break;
+    case CSSPropertyID::TestCodegenGroupVariantFirst:
+        switch (valueType) {
+        case ApplyValueType::Initial:
+            BuilderFunctions::applyInitialTestCodegenGroupVariantFirst(builderState);
+            break;
+        case ApplyValueType::Inherit:
+            BuilderFunctions::applyInheritTestCodegenGroupVariantFirst(builderState);
+            break;
+        case ApplyValueType::Value:
+            BuilderFunctions::applyValueTestCodegenGroupVariantFirst(builderState, value);
+            break;
+        }
+        break;
+    case CSSPropertyID::TestCodegenGroupVariantSecond:
+        switch (valueType) {
+        case ApplyValueType::Initial:
+            BuilderFunctions::applyInitialTestCodegenGroupVariantSecond(builderState);
+            break;
+        case ApplyValueType::Inherit:
+            BuilderFunctions::applyInheritTestCodegenGroupVariantSecond(builderState);
+            break;
+        case ApplyValueType::Value:
+            BuilderFunctions::applyValueTestCodegenGroupVariantSecond(builderState, value);
+            break;
+        }
+        break;
+    case CSSPropertyID::TestCodegenSubgroupVariantFirst:
+        switch (valueType) {
+        case ApplyValueType::Initial:
+            BuilderFunctions::applyInitialTestCodegenSubgroupVariantFirst(builderState);
+            break;
+        case ApplyValueType::Inherit:
+            BuilderFunctions::applyInheritTestCodegenSubgroupVariantFirst(builderState);
+            break;
+        case ApplyValueType::Value:
+            BuilderFunctions::applyValueTestCodegenSubgroupVariantFirst(builderState, value);
+            break;
+        }
+        break;
+    case CSSPropertyID::TestCodegenSubgroupVariantSecond:
+        switch (valueType) {
+        case ApplyValueType::Initial:
+            BuilderFunctions::applyInitialTestCodegenSubgroupVariantSecond(builderState);
+            break;
+        case ApplyValueType::Inherit:
+            BuilderFunctions::applyInheritTestCodegenSubgroupVariantSecond(builderState);
+            break;
+        case ApplyValueType::Value:
+            BuilderFunctions::applyValueTestCodegenSubgroupVariantSecond(builderState, value);
+            break;
+        }
         break;
     case CSSPropertyID::TestColor:
         switch (valueType) {

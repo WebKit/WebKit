@@ -8,6 +8,26 @@
 namespace WebCore {
 namespace Style {
 
+Style::TestEnumeration ComputedStyleProperties::testCodegenGroupVariantFirstOutOfLine() const
+{
+    return testCodegenGroupVariantFirst();
+}
+
+Style::TestEnumeration ComputedStyleProperties::testCodegenGroupVariantSecondOutOfLine() const
+{
+    return testCodegenGroupVariantSecond();
+}
+
+Style::TestEnumeration ComputedStyleProperties::testCodegenSubgroupVariantFirstOutOfLine() const
+{
+    return testCodegenSubgroupVariantFirst();
+}
+
+Style::TestEnumeration ComputedStyleProperties::testCodegenSubgroupVariantSecondOutOfLine() const
+{
+    return testCodegenSubgroupVariantSecond();
+}
+
 const Style::Color& ComputedStyleProperties::testColorOutOfLine() const
 {
     return testColor();

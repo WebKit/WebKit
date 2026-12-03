@@ -199,6 +199,7 @@ class JSONCSSPropertiesChecker(JSONChecker):
         keys_and_validators = {
             'values': self.validate_array,
             'codegen-properties': self.validate_codegen_properties,
+            'longhands': self.validate_array,
             'status': self.validate_status,
             'specification': self.validate_specification,
         }
@@ -300,6 +301,236 @@ class JSONCSSPropertiesChecker(JSONChecker):
                 self._handle_style_error(0, 'json/syntax', 5, 'dictionary for "%s" of property "%s" has unexpected key "%s".' % (key, property_name, subKey))
                 return
 
+    # Returns whether `value` is a dictionary whose keys still need validating.
+    def validate_boolean_or_non_empty_dictionary(self, property_name, property_key, key, value):
+        if isinstance(value, bool):
+            return False
+        if isinstance(value, dict) and not value:
+            self._handle_style_error(0, 'json/syntax', 5, '"%s" for property "%s" must be either a boolean or a non-empty dictionary.' % (key, property_name))
+            return False
+        return True
+
+    # A nested codegen dictionary can also be a list of variants, each with an "enable-if" condition.
+    def validate_nested_codegen_properties(self, property_name, property_key, key, value, keys_and_validators):
+        if isinstance(value, list):
+            for variant in value:
+                if not isinstance(variant, dict) or 'enable-if' not in variant:
+                    self._handle_style_error(0, 'json/syntax', 5, 'each variant of "%s" for property "%s" must be a dictionary with an "enable-if".' % (key, property_name))
+                    return
+                self.validate_nested_codegen_properties_dictionary(property_name, property_key, key, variant, {'enable-if': self.validate_string, **keys_and_validators})
+            return
+
+        self.validate_nested_codegen_properties_dictionary(property_name, property_key, key, value, keys_and_validators)
+
+    def validate_nested_codegen_properties_dictionary(self, property_name, property_key, key, value, keys_and_validators):
+        self.validate_type(property_name, property_key, key, value, dict)
+        if not isinstance(value, dict):
+            return
+
+        for subKey, subValue in value.items():
+            if subKey not in keys_and_validators:
+                self._handle_style_error(0, 'json/syntax', 5, 'dictionary for "%s" of property "%s" has unexpected key "%s".' % (key, property_name, subKey))
+                return
+
+            keys_and_validators[subKey](property_name, key, subKey, subValue)
+
+    def validate_animation_wrapper(self, property_name, property_key, key, value):
+        self.validate_nested_codegen_properties(property_name, property_key, key, value, {
+            'acceleration': self.validate_string,
+            'requires-additional-parameters': self.validate_array,
+            'requires-getter': self.validate_string,
+            'requires-non-additive-or-cumulative-interpolation': self.validate_boolean,
+            'requires-non-normalized-discrete-interpolation': self.validate_boolean,
+            'requires-override-parameters': self.validate_array,
+            'requires-setter': self.validate_string,
+            'type': self.validate_string,
+            'type-comment': self.validate_comment,
+        })
+
+    def validate_builder(self, property_name, property_key, key, value):
+        self.validate_nested_codegen_properties(property_name, property_key, key, value, {
+            'custom': self.validate_string,
+            'fast-path-inherited': self.validate_boolean,
+            'priority': self.validate_builder_priority,
+            'requires-system-font-shorthand-check': self.validate_boolean,
+            'skip': self.validate_boolean,
+        })
+
+    def validate_builder_priority(self, property_name, property_key, key, value):
+        self.validate_nested_codegen_properties(property_name, property_key, key, value, {
+            'high': self.validate_boolean,
+            'medium': self.validate_boolean,
+            'sink': self.validate_boolean,
+            'top': self.validate_boolean,
+            'top-reason': self.validate_string,
+        })
+
+    def validate_color(self, property_name, property_key, key, value):
+        if not self.validate_boolean_or_non_empty_dictionary(property_name, property_key, key, value):
+            return
+        self.validate_nested_codegen_properties(property_name, property_key, key, value, {
+            'traits': self.validate_color_traits,
+            'visited-link-support': self.validate_boolean,
+        })
+
+    def validate_color_traits(self, property_name, property_key, key, value):
+        self.validate_nested_codegen_properties(property_name, property_key, key, value, {
+            'color-custom': self.validate_boolean,
+            'requires-excludes-visited-link-color': self.validate_boolean,
+            'requires-resolving-current-color': self.validate_boolean,
+            'visited-link-color-custom': self.validate_boolean,
+        })
+
+    def validate_coordinated_value_list(self, property_name, property_key, key, value):
+        if not self.validate_boolean_or_non_empty_dictionary(property_name, property_key, key, value):
+            return
+        self.validate_nested_codegen_properties(property_name, property_key, key, value, {
+            'getter': self.validate_string,
+            'initial': self.validate_string,
+            'item-type': self.validate_string,
+            'name-for-methods': self.validate_string,
+            'setter': self.validate_string,
+        })
+
+    def validate_font(self, property_name, property_key, key, value):
+        if not self.validate_boolean_or_non_empty_dictionary(property_name, property_key, key, value):
+            return
+        self.validate_nested_codegen_properties(property_name, property_key, key, value, {
+            'getter': self.validate_string,
+            'initial': self.validate_string,
+            'name-for-methods': self.validate_string,
+            'setter': self.validate_string,
+        })
+
+    def validate_computed(self, property_name, property_key, key, value):
+        self.validate_nested_codegen_properties(property_name, property_key, key, value, {
+            'changed-for-animation-custom': self.validate_boolean,
+            'getter': self.validate_computed_getter,
+            'has-explicitly-set': self.validate_computed_has_explicitly_set,
+            'initial': self.validate_computed_initial,
+            'name-for-methods': self.validate_string,
+            'resolving-current-color-applying-color-filter-exported': self.validate_boolean,
+            'resolving-current-color-exported': self.validate_boolean,
+            'setter': self.validate_computed_setter,
+            'skip': self.validate_boolean,
+            'value': self.validate_computed_value,
+            'visited-dependent-applying-color-filter-exported': self.validate_boolean,
+            'visited-dependent-exported': self.validate_boolean,
+            'visited-link': self.validate_computed_visited_link,
+        })
+
+    def validate_computed_getter(self, property_name, property_key, key, value):
+        self.validate_nested_codegen_properties(property_name, property_key, key, value, {
+            'constexpr': self.validate_boolean,
+            'custom': self.validate_boolean,
+            'exported': self.validate_boolean,
+            'inline': self.validate_boolean,
+            'name': self.validate_string,
+            'nodelete': self.validate_boolean,
+            'skip': self.validate_boolean,
+        })
+
+    def validate_computed_has_explicitly_set(self, property_name, property_key, key, value):
+        self.validate_nested_codegen_properties(property_name, property_key, key, value, {
+            'container': self.validate_string,
+            'getter-custom': self.validate_boolean,
+            'name': self.validate_string,
+            'path': self.validate_array,
+            'policy': self.validate_string,
+            'setter-custom': self.validate_boolean,
+        })
+
+    def validate_computed_initial(self, property_name, property_key, key, value):
+        self.validate_nested_codegen_properties(property_name, property_key, key, value, {
+            'constexpr': self.validate_boolean,
+            'custom': self.validate_boolean,
+            'exported': self.validate_boolean,
+            'inline': self.validate_boolean,
+            'name': self.validate_string,
+            'skip': self.validate_boolean,
+        })
+
+    def validate_computed_setter(self, property_name, property_key, key, value):
+        self.validate_nested_codegen_properties(property_name, property_key, key, value, {
+            'constexpr': self.validate_boolean,
+            'custom': self.validate_boolean,
+            'did-set-function': self.validate_string,
+            'exported': self.validate_boolean,
+            'inline': self.validate_boolean,
+            'name': self.validate_string,
+            'requires-did-set': self.validate_boolean,
+            'returns-if-changed': self.validate_boolean,
+            'skip': self.validate_boolean,
+        })
+
+    def validate_computed_value(self, property_name, property_key, key, value):
+        self.validate_nested_codegen_properties(property_name, property_key, key, value, {
+            'container': self.validate_string,
+            'kind': self.validate_string,
+            'name': self.validate_string,
+            'path': self.validate_array,
+            'type': self.validate_string,
+        })
+
+    def validate_computed_visited_link(self, property_name, property_key, key, value):
+        self.validate_nested_codegen_properties(property_name, property_key, key, value, {
+            'container': self.validate_string,
+            'getter-custom': self.validate_boolean,
+            'name': self.validate_string,
+            'path': self.validate_array,
+            'resolving-current-color-applying-color-filter-exported': self.validate_boolean,
+            'resolving-current-color-exported': self.validate_boolean,
+            'setter-custom': self.validate_boolean,
+        })
+
+    def validate_extractor(self, property_name, property_key, key, value):
+        self.validate_nested_codegen_properties(property_name, property_key, key, value, {
+            'custom': self.validate_boolean,
+            'initial-value-if': self.validate_string,
+            'shorthand-pattern': self.validate_string,
+            'skip-comment': self.validate_comment,
+            'skip': self.validate_boolean,
+        })
+
+    def validate_parser(self, property_name, property_key, key, value):
+        # A string is shorthand for a dictionary with only "grammar".
+        if isinstance(value, str):
+            return
+        self.validate_nested_codegen_properties(property_name, property_key, key, value, {
+            'accepts-quirky-angle': self.validate_boolean,
+            'accepts-quirky-color': self.validate_boolean,
+            'accepts-quirky-length': self.validate_boolean,
+            'exported': self.validate_boolean,
+            'function': self.validate_string,
+            'function-allows-number-or-integer-input': self.validate_boolean,
+            'function-comment': self.validate_comment,
+            'grammar': self.validate_string,
+            'grammar-comment': self.validate_comment,
+            'grammar-unused': self.validate_string,
+            'grammar-unused-comment': self.validate_comment,
+            'grammar-unused-reason': self.validate_string,
+            'shorthand': self.validate_string,
+            'shorthand-pattern': self.validate_string,
+            'skip': self.validate_boolean,
+        })
+
+    def validate_used(self, property_name, property_key, key, value):
+        # A string is shorthand for a dictionary with only "pattern".
+        if isinstance(value, str):
+            return
+        self.validate_nested_codegen_properties(property_name, property_key, key, value, {
+            'caller-provided-reference': self.validate_boolean,
+            'custom': self.validate_boolean,
+            'pattern': self.validate_string,
+        })
+        for variant in value if isinstance(value, list) else [value]:
+            if isinstance(variant, dict) and variant.get('custom', False) and 'pattern' in variant:
+                self._handle_style_error(0, 'json/syntax', 5, '"%s" for property "%s" can\'t specify "pattern" with "custom": true.' % (key, property_name))
+                return
+            if isinstance(variant, dict) and not variant.get('custom', False) and 'pattern' not in variant:
+                self._handle_style_error(0, 'json/syntax', 5, '"%s" for property "%s" must specify "pattern" or "custom": true.' % (key, property_name))
+                return
+
     def validate_status(self, property_name, property_key, key, value):
         if isinstance(value, dict):
             keys_and_validators = {
@@ -357,6 +588,8 @@ class JSONCSSPropertiesChecker(JSONChecker):
             'inherited': self.validate_boolean,
             'initial': self.validate_string,
             'initial-comment': self.validate_comment,
+            'logical-property-group': self.validate_logical_property_group,
+            'longhands': self.validate_array,
             'specification': self.validate_specification,
             'status': self.validate_status,
             'values': self.validate_array,
@@ -375,128 +608,28 @@ class JSONCSSPropertiesChecker(JSONChecker):
             return
 
         keys_and_validators = {
-            'accepts-quirky-angle': self.validate_boolean,
-            'accepts-quirky-color': self.validate_boolean,
-            'accepts-quirky-length': self.validate_boolean,
             'aliases': self.validate_array,
-            'animation-wrapper-acceleration': self.validate_string,
-            'animation-wrapper-comment': self.validate_comment,
-            'animation-wrapper-requires-additional-parameters': self.validate_array,
-            'animation-wrapper-requires-getter': self.validate_string,
-            'animation-wrapper-requires-non-additive-or-cumulative-interpolation': self.validate_boolean,
-            'animation-wrapper-requires-non-normalized-discrete-interpolation': self.validate_boolean,
-            'animation-wrapper-requires-override-parameters': self.validate_array,
-            'animation-wrapper-requires-setter': self.validate_string,
-            'animation-wrapper': self.validate_string,
+            'animation-wrapper': self.validate_animation_wrapper,
             'applies-to-highlight-pseudo-elements': self.validate_string,
+            'builder': self.validate_builder,
             'cascade-alias': self.validate_string,
-            'color-property-traits-color-custom': self.validate_boolean,
-            'color-property-traits-requires-excludes-visited-link-color': self.validate_boolean,
-            'color-property-traits-requires-resolving-current-color': self.validate_boolean,
-            'color-property-traits-visited-link-color-custom': self.validate_boolean,
-            'color-property': self.validate_boolean,
+            'color': self.validate_color,
             'comment': self.validate_string,
-            'computed-style-changed-for-animation-custom': self.validate_boolean,
-            'computed-style-getter-constexpr': self.validate_boolean,
-            'computed-style-getter-custom': self.validate_boolean,
-            'computed-style-getter-exported': self.validate_boolean,
-            'computed-style-getter-inline': self.validate_boolean,
-            'computed-style-getter-nodelete': self.validate_boolean,
-            'computed-style-getter': self.validate_string,
-            'computed-style-has-explicitly-set-getter-custom': self.validate_boolean,
-            'computed-style-has-explicitly-set-policy': self.validate_string,
-            'computed-style-has-explicitly-set-setter-custom': self.validate_boolean,
-            'computed-style-has-explicitly-set-storage-container': self.validate_string,
-            'computed-style-has-explicitly-set-storage-name': self.validate_string,
-            'computed-style-has-explicitly-set-storage-path': self.validate_array,
-            'computed-style-initial-constexpr': self.validate_boolean,
-            'computed-style-initial-custom': self.validate_boolean,
-            'computed-style-initial-exported': self.validate_boolean,
-            'computed-style-initial-inline': self.validate_boolean,
-            'computed-style-initial': self.validate_string,
-            'computed-style-name-for-methods': self.validate_string,
-            'computed-style-resolving-current-color-applying-color-filter-exported': self.validate_boolean,
-            'computed-style-resolving-current-color-exported': self.validate_boolean,
-            'computed-style-setter-constexpr': self.validate_boolean,
-            'computed-style-setter-custom': self.validate_boolean,
-            'computed-style-setter-did-set-function': self.validate_string,
-            'computed-style-setter-exported': self.validate_boolean,
-            'computed-style-setter-inline': self.validate_boolean,
-            'computed-style-setter-requires-did-set': self.validate_boolean,
-            'computed-style-setter-returns-if-changed': self.validate_boolean,
-            'computed-style-setter': self.validate_string,
-            'computed-style-storage-container': self.validate_string,
-            'computed-style-storage-kind': self.validate_string,
-            'computed-style-storage-name': self.validate_string,
-            'computed-style-storage-path': self.validate_array,
-            'computed-style-type': self.validate_string,
-            'computed-style-visited-dependent-applying-color-filter-exported': self.validate_boolean,
-            'computed-style-visited-dependent-exported': self.validate_boolean,
-            'computed-style-visited-link-getter-custom': self.validate_boolean,
-            'computed-style-visited-link-resolving-current-color-applying-color-filter-exported': self.validate_boolean,
-            'computed-style-visited-link-resolving-current-color-exported': self.validate_boolean,
-            'computed-style-visited-link-setter-custom': self.validate_boolean,
-            'computed-style-visited-link-storage-container': self.validate_string,
-            'computed-style-visited-link-storage-name': self.validate_string,
-            'computed-style-visited-link-storage-path': self.validate_array,
-            'coordinated-value-list-property-getter': self.validate_string,
-            'coordinated-value-list-property-initial': self.validate_string,
-            'coordinated-value-list-property-item-type': self.validate_string,
-            'coordinated-value-list-property-name-for-methods': self.validate_string,
-            'coordinated-value-list-property-setter': self.validate_string,
-            'coordinated-value-list-property': self.validate_boolean,
+            'computed': self.validate_computed,
+            'coordinated-value-list': self.validate_coordinated_value_list,
             'disables-native-appearance': self.validate_boolean,
             'enable-if': self.validate_string,
-            'fast-path-inherited': self.validate_boolean,
-            'font-description-getter': self.validate_string,
-            'font-description-initial': self.validate_string,
-            'font-description-name-for-methods': self.validate_string,
-            'font-description-setter': self.validate_string,
-            'font-property': self.validate_boolean,
-            'high-priority': self.validate_boolean,
+            'extractor': self.validate_extractor,
+            'font': self.validate_font,
             'internal-only': self.validate_boolean,
-            'logical-property-group': self.validate_logical_property_group,
-            'longhands': self.validate_array,
-            'medium-priority': self.validate_boolean,
-            'parser-exported': self.validate_boolean,
-            'parser-function-allows-number-or-integer-input': self.validate_boolean,
-            'parser-function-comment': self.validate_comment,
-            'parser-function': self.validate_string,
-            'parser-grammar-comment': self.validate_comment,
-            'parser-grammar-unused-comment': self.validate_comment,
-            'parser-grammar-unused-reason': self.validate_string,
-            'parser-grammar-unused': self.validate_string,
-            'parser-grammar': self.validate_string,
-            'parser-shorthand': self.validate_string,
+            'parser': self.validate_parser,
             'runtime-flag': self.validate_string,
             'separator': self.validate_string,
             'settings-flag': self.validate_string,
-            'shorthand-parser-pattern': self.validate_string,
             'shorthand-pattern-comment': self.validate_comment,
             'shorthand-pattern': self.validate_string,
-            'shorthand-style-extractor-pattern': self.validate_string,
-            'sink-priority': self.validate_boolean,
             'skip-codegen': self.validate_boolean,
-            'skip-computed-style-getter': self.validate_boolean,
-            'skip-computed-style-initial': self.validate_boolean,
-            'skip-computed-style-setter': self.validate_boolean,
-            'skip-computed-style': self.validate_boolean,
-            'skip-parser': self.validate_boolean,
-            'skip-render-style-getter': self.validate_boolean,
-            'skip-render-style-setter': self.validate_boolean,
-            'skip-render-style': self.validate_boolean,
-            'skip-style-builder': self.validate_boolean,
-            'skip-style-extractor-comment': self.validate_comment,
-            'skip-style-extractor': self.validate_boolean,
-            'style-builder-custom': self.validate_string,
-            'style-builder-requires-system-font-shorthand-check': self.validate_boolean,
-            'style-extractor-custom': self.validate_boolean,
-            'style-extractor-initial-value-if': self.validate_string,
-            'top-priority-reason': self.validate_string,
-            'top-priority': self.validate_boolean,
-            'used-style': self.validate_string,
-            'used-style-caller-provided-reference': self.validate_boolean,
-            'visited-link-color-support': self.validate_boolean,
+            'used': self.validate_used,
         }
 
         for key, value in codegen_properties.items():

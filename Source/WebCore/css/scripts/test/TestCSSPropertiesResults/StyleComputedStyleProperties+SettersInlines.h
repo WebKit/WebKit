@@ -11,6 +11,34 @@
 namespace WebCore {
 namespace Style {
 
+inline void ComputedStyleProperties::setTestCodegenGroupVariantFirst(Style::TestEnumeration value)
+{
+    if (value != static_cast<Style::TestEnumeration>(level1->testCodegenGroupVariantFirst)) {
+        level1.access().testCodegenGroupVariantFirst = static_cast<unsigned>(value);
+    }
+}
+
+inline void ComputedStyleProperties::setTestCodegenGroupVariantSecond(Style::TestEnumeration value)
+{
+    if (value != static_cast<Style::TestEnumeration>(level1->testCodegenGroupVariantSecond)) {
+        level1.access().testCodegenGroupVariantSecond = static_cast<unsigned>(value);
+    }
+}
+
+inline void ComputedStyleProperties::setTestCodegenSubgroupVariantFirst(Style::TestEnumeration value)
+{
+    if (value != static_cast<Style::TestEnumeration>(level1->testCodegenSubgroupVariantFirst)) {
+        level1.access().testCodegenSubgroupVariantFirst = static_cast<unsigned>(value);
+    }
+}
+
+inline void ComputedStyleProperties::setTestCodegenSubgroupVariantSecond(Style::TestEnumeration value)
+{
+    if (value != static_cast<Style::TestEnumeration>(level1->testCodegenSubgroupVariantSecond)) {
+        level1.access().testCodegenSubgroupVariantSecond = static_cast<unsigned>(value);
+    }
+}
+
 inline void ComputedStyleProperties::setTestColor(Style::Color&& value)
 {
     if (value != level1->testColor) {

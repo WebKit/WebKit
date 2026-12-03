@@ -30,6 +30,10 @@ StylePropertyShorthand allShorthand()
         CSSPropertyID::TestBoundedRepetitionWithSpacesWithTypeNoSingleItemOpt,
         CSSPropertyID::TestBoundedRepetitionWithSpacesWithTypeWithDefaultPrevious,
         CSSPropertyID::TestBoundedRepetitionWithSpacesWithTypeWithDefaultPreviousTwo,
+        CSSPropertyID::TestCodegenGroupVariantFirst,
+        CSSPropertyID::TestCodegenGroupVariantSecond,
+        CSSPropertyID::TestCodegenSubgroupVariantFirst,
+        CSSPropertyID::TestCodegenSubgroupVariantSecond,
         CSSPropertyID::TestColor,
         CSSPropertyID::TestColorAllowsTypesAbsolute,
         CSSPropertyID::TestColorPropertyWithVisitedLinkSupport,
@@ -202,6 +206,10 @@ StylePropertyShorthandVector matchingShorthandsForLonghand(CSSPropertyID id)
     case CSSPropertyID::TestBoundedRepetitionWithSpacesWithTypeNoSingleItemOpt:
     case CSSPropertyID::TestBoundedRepetitionWithSpacesWithTypeWithDefaultPrevious:
     case CSSPropertyID::TestBoundedRepetitionWithSpacesWithTypeWithDefaultPreviousTwo:
+    case CSSPropertyID::TestCodegenGroupVariantFirst:
+    case CSSPropertyID::TestCodegenGroupVariantSecond:
+    case CSSPropertyID::TestCodegenSubgroupVariantFirst:
+    case CSSPropertyID::TestCodegenSubgroupVariantSecond:
     case CSSPropertyID::TestColor:
     case CSSPropertyID::TestColorAllowsTypesAbsolute:
     case CSSPropertyID::TestColorPropertyWithVisitedLinkSupport:

@@ -14,6 +14,50 @@ namespace WebCore {
 
 using namespace CSSPropertyParserHelpers;
 
+static bool isKeywordValidForTestCodegenGroupVariantFirst(CSSValueID keyword)
+{
+    switch (keyword) {
+    case CSSValueID::Bar:
+    case CSSValueID::Foo:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static bool isKeywordValidForTestCodegenGroupVariantSecond(CSSValueID keyword)
+{
+    switch (keyword) {
+    case CSSValueID::Bar:
+    case CSSValueID::Foo:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static bool isKeywordValidForTestCodegenSubgroupVariantFirst(CSSValueID keyword)
+{
+    switch (keyword) {
+    case CSSValueID::Bar:
+    case CSSValueID::Foo:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static bool isKeywordValidForTestCodegenSubgroupVariantSecond(CSSValueID keyword)
+{
+    switch (keyword) {
+    case CSSValueID::Bar:
+    case CSSValueID::Foo:
+        return true;
+    default:
+        return false;
+    }
+}
+
 static bool isKeywordValidForTestKeyword(CSSValueID keyword)
 {
     switch (keyword) {
@@ -3383,6 +3427,14 @@ RefPtr<CSSValue> CSSPropertyParsing::parseStylePropertyLonghand(CSSParserTokenRa
         return consumeTestBoundedRepetitionWithSpacesWithTypeWithDefaultPrevious(range, state);
     case CSSPropertyID::TestBoundedRepetitionWithSpacesWithTypeWithDefaultPreviousTwo:
         return consumeTestBoundedRepetitionWithSpacesWithTypeWithDefaultPreviousTwo(range, state);
+    case CSSPropertyID::TestCodegenGroupVariantFirst:
+        return consumeIdent(range, isKeywordValidForTestCodegenGroupVariantFirst);
+    case CSSPropertyID::TestCodegenGroupVariantSecond:
+        return consumeIdent(range, isKeywordValidForTestCodegenGroupVariantSecond);
+    case CSSPropertyID::TestCodegenSubgroupVariantFirst:
+        return consumeIdent(range, isKeywordValidForTestCodegenSubgroupVariantFirst);
+    case CSSPropertyID::TestCodegenSubgroupVariantSecond:
+        return consumeIdent(range, isKeywordValidForTestCodegenSubgroupVariantSecond);
     case CSSPropertyID::TestColor:
     case CSSPropertyID::TestColorPropertyWithVisitedLinkSupport:
         return consumeColor(range, state, { .allowedColorTypes = { CSS::ColorType::Absolute, CSS::ColorType::Current, CSS::ColorType::System } });
@@ -3570,6 +3622,14 @@ bool CSSPropertyParsing::parseStylePropertyShorthand(CSSParserTokenRange& range,
 bool CSSPropertyParsing::isKeywordValidForStyleProperty(CSSPropertyID id, CSSValueID keyword, CSS::PropertyParserState& state)
 {
     switch (id) {
+    case CSSPropertyID::TestCodegenGroupVariantFirst:
+        return isKeywordValidForTestCodegenGroupVariantFirst(keyword);
+    case CSSPropertyID::TestCodegenGroupVariantSecond:
+        return isKeywordValidForTestCodegenGroupVariantSecond(keyword);
+    case CSSPropertyID::TestCodegenSubgroupVariantFirst:
+        return isKeywordValidForTestCodegenSubgroupVariantFirst(keyword);
+    case CSSPropertyID::TestCodegenSubgroupVariantSecond:
+        return isKeywordValidForTestCodegenSubgroupVariantSecond(keyword);
     case CSSPropertyID::TestKeyword:
         return isKeywordValidForTestKeyword(keyword);
     case CSSPropertyID::TestKeywordWithAliasedTo:
@@ -3610,6 +3670,10 @@ bool CSSPropertyParsing::isKeywordValidForStyleProperty(CSSPropertyID id, CSSVal
 bool CSSPropertyParsing::isKeywordFastPathEligibleStyleProperty(CSSPropertyID id)
 {
     switch (id) {
+    case CSSPropertyID::TestCodegenGroupVariantFirst:
+    case CSSPropertyID::TestCodegenGroupVariantSecond:
+    case CSSPropertyID::TestCodegenSubgroupVariantFirst:
+    case CSSPropertyID::TestCodegenSubgroupVariantSecond:
     case CSSPropertyID::TestKeyword:
     case CSSPropertyID::TestKeywordWithAliasedTo:
     case CSSPropertyID::TestMatchOneWithGroupWithSettingsFlag:

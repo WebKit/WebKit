@@ -5,10 +5,16 @@
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>"
             }
         },
         "test-using-shared-rule": {
@@ -16,10 +22,16 @@
             "initial": "0",
             "values": [ "auto" ],
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "auto | <shared-rule-one>"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "auto | <shared-rule-one>"
             }
         },
         "test-using-shared-rule-exported": {
@@ -27,10 +39,16 @@
             "initial": "0",
             "values": [ "auto" ],
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "auto | <shared-rule-exported>"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "auto | <shared-rule-exported>"
             }
         },
         "test-using-shared-rule-with-override-function": {
@@ -38,10 +56,16 @@
             "initial": "0",
             "values": [ "auto" ],
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "auto | <shared-rule-with-override-function>"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "auto | <shared-rule-with-override-function>"
             }
         },
         "test-prefixed-values": {
@@ -49,10 +73,16 @@
             "initial": "auto",
             "values": [ "auto", "none" ],
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "auto | none"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "auto | none"
             }
         },
         "-webkit-test-prefixed-values": {
@@ -60,98 +90,158 @@
             "initial": "auto",
             "values": [ "auto", "normal" ],
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "auto | normal"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "auto | normal"
             }
         },
         "test-sink-priority": {
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "sink-priority": true,
-                "parser-grammar": "<number>"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true,
+                    "priority": {
+                        "sink": true
+                    }
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>"
             }
         },
         "test-high-priority": {
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "high-priority": true,
-                "parser-grammar": "<number>"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true,
+                    "priority": {
+                        "high": true
+                    }
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>"
             }
         },
         "test-top-priority": {
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "top-priority": true,
-                "top-priority-reason": "justification string",
-                "parser-grammar": "<number>"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true,
+                    "priority": {
+                        "top": true,
+                        "top-reason": "justification string"
+                    }
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>"
             }
         },
         "test-medium-priority": {
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "medium-priority": true,
-                "parser-grammar": "<number>"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true,
+                    "priority": {
+                        "medium": true
+                    }
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>"
             }
         },
         "background-coordinated-value-list-property-test-discrete": {
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "animation-wrapper": "DiscreteCoordinatedValueListPropertyWrapper",
-                "coordinated-value-list-property": true,
-                "coordinated-value-list-property-item-type": "Style::Number<>",
-                "computed-style-storage-container": "opaque",
-                "computed-style-storage-path": ["coordinateValueList", "aggregates"],
-                "parser-grammar": "<number>#"
+                "animation-wrapper": {
+                    "type": "DiscreteCoordinatedValueListPropertyWrapper"
+                },
+                "coordinated-value-list": {
+                    "item-type": "Style::Number<>"
+                },
+                "computed": {
+                    "value": {
+                        "container": "opaque",
+                        "path": ["coordinateValueList", "aggregates"]
+                    }
+                },
+                "parser": "<number>#"
             }
         },
         "background-coordinated-value-list-property-test-two": {
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "coordinated-value-list-property": true,
-                "coordinated-value-list-property-item-type": "Style::Number<>",
-                "computed-style-storage-container": "opaque",
-                "computed-style-storage-path": ["coordinateValueList", "aggregates"],
-                "parser-grammar": "<number>#"
+                "coordinated-value-list": {
+                    "item-type": "Style::Number<>"
+                },
+                "computed": {
+                    "value": {
+                        "container": "opaque",
+                        "path": ["coordinateValueList", "aggregates"]
+                    }
+                },
+                "parser": "<number>#"
             }
         },
         "test-numeric-value-range": {
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number [-inf, -10]> | <length [0, inf]> | <angle [-90,90]> | <percentage [1,100]>"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number [-inf, -10]> | <length [0, inf]> | <angle [-90,90]> | <percentage [1,100]>"
             }
         },
         "test-settings-one": {
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "skip-computed-style": true,
+                "computed": {
+                    "skip": true,
+                    "value": {
+                        "type": "Style::Number<>"
+                    }
+                },
                 "settings-flag": "cssSettingsOneEnabled",
-                "computed-style-type": "Style::Number<>",
-                "parser-grammar": "<number>"
+                "parser": "<number>"
             }
         },
 
@@ -159,147 +249,223 @@
             "animation-type": "by computed value",
             "initial": "0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "animation-wrapper": "Wrapper<float>",
-                "computed-style-type": "Style::Number<>",
-                "parser-grammar": "<number>"
+                "computed": {
+                    "skip": true,
+                    "value": {
+                        "type": "Style::Number<>"
+                    }
+                },
+                "animation-wrapper": {
+                    "type": "Wrapper<float>"
+                },
+                "parser": "<number>"
             }
         },
         "test-animation-wrapper-acceleration-always": {
             "animation-type": "by computed value",
             "initial": "0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "animation-wrapper": "Wrapper<float>",
-                "animation-wrapper-acceleration": "always",
-                "computed-style-type": "Style::Number<>",
-                "parser-grammar": "<number>"
+                "computed": {
+                    "skip": true,
+                    "value": {
+                        "type": "Style::Number<>"
+                    }
+                },
+                "animation-wrapper": {
+                    "type": "Wrapper<float>",
+                    "acceleration": "always"
+                },
+                "parser": "<number>"
             }
         },
         "test-animation-wrapper-acceleration-threaded-only": {
             "animation-type": "by computed value",
             "initial": "0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "animation-wrapper": "Wrapper<float>",
-                "animation-wrapper-acceleration": "threaded-only",
-                "computed-style-type": "Style::Number<>",
-                "parser-grammar": "<number>"
+                "computed": {
+                    "skip": true,
+                    "value": {
+                        "type": "Style::Number<>"
+                    }
+                },
+                "animation-wrapper": {
+                    "type": "Wrapper<float>",
+                    "acceleration": "threaded-only"
+                },
+                "parser": "<number>"
             }
         },
 
         "test-logical-property-group-physical-horizontal": {
             "animation-type": "discrete",
             "initial": "0",
+            "logical-property-group": {
+                "name": "test-group",
+                "resolver": "horizontal"
+            },
             "codegen-properties": {
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "logical-property-group": {
-                    "name": "test-group",
-                    "resolver": "horizontal"
+                "builder": {
+                    "skip": true
                 },
-                "computed-style-storage-path": ["level1"],
-                "computed-style-storage-kind": "value",
-                "computed-style-type": "Style::Number<>",
-                "parser-grammar": "<number>"
+                "extractor": {
+                    "skip": true
+                },
+                "computed": {
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "value",
+                        "type": "Style::Number<>"
+                    }
+                },
+                "parser": "<number>"
             }
         },
         "test-logical-property-group-physical-vertical": {
             "animation-type": "discrete",
             "initial": "0",
+            "logical-property-group": {
+                "name": "test-group",
+                "resolver": "vertical"
+            },
             "codegen-properties": {
-                "logical-property-group": {
-                    "name": "test-group",
-                    "resolver": "vertical"
+                "computed": {
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "value",
+                        "type": "Style::Number<>"
+                    }
                 },
-                "computed-style-storage-path": ["level1"],
-                "computed-style-storage-kind": "value",
-                "computed-style-type": "Style::Number<>",
-                "parser-grammar": "<number>"
+                "parser": "<number>"
             }
         },
         "test-logical-property-group-logical-block": {
+            "logical-property-group": {
+                "name": "test-group",
+                "resolver": "block"
+            },
             "codegen-properties": {
-                "skip-style-builder": true,
-                "logical-property-group": {
-                    "name": "test-group",
-                    "resolver": "block"
+                "builder": {
+                    "skip": true
                 },
-                "computed-style-storage-path": ["level1"],
-                "computed-style-storage-kind": "value",
-                "computed-style-type": "Style::Number<>",
-                "parser-grammar": "<number>"
+                "computed": {
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "value",
+                        "type": "Style::Number<>"
+                    }
+                },
+                "parser": "<number>"
             }
         },
         "test-logical-property-group-logical-inline": {
+            "logical-property-group": {
+                "name": "test-group",
+                "resolver": "inline"
+            },
             "codegen-properties": {
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "logical-property-group": {
-                    "name": "test-group",
-                    "resolver": "inline"
+                "builder": {
+                    "skip": true
                 },
-                "computed-style-storage-path": ["level1"],
-                "computed-style-storage-kind": "value",
-                "computed-style-type": "Style::Number<>",
-                "parser-grammar": "<number>"
+                "extractor": {
+                    "skip": true
+                },
+                "computed": {
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "value",
+                        "type": "Style::Number<>"
+                    }
+                },
+                "parser": "<number>"
             }
         },
 
         "test-shorthand-one": {
+            "longhands": [
+                "test-logical-property-group-physical-horizontal",
+                "test-logical-property-group-physical-vertical"
+            ],
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "longhands": [
-                    "test-logical-property-group-physical-horizontal",
-                    "test-logical-property-group-physical-vertical"
-                ],
-                "shorthand-parser-pattern": "Values2",
-                "parser-shorthand": "testShorthandOneShorthandForParsing",
-                "parser-grammar-unused": "<'test-logical-property-group-physical-horizontal'> || <'test-logical-property-group-physical-vertical'>",
-                "parser-grammar-unused-reason": "Needs support for shorthand grammars."
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": {
+                    "shorthand-pattern": "Values2",
+                    "shorthand": "testShorthandOneShorthandForParsing",
+                    "grammar-unused": "<'test-logical-property-group-physical-horizontal'> || <'test-logical-property-group-physical-vertical'>",
+                    "grammar-unused-reason": "Needs support for shorthand grammars."
+                }
             }
         },
         "test-shorthand-two": {
+            "longhands": [
+                "test-logical-property-group-logical-block",
+                "test-logical-property-group-logical-inline"
+            ],
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "longhands": [
-                    "test-logical-property-group-logical-block",
-                    "test-logical-property-group-logical-inline"
-                ],
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
                 "settings-flag": "cssSettingsShorthandEnabled",
                 "shorthand-pattern": "CoalescingPair",
-                "parser-grammar-unused": "<'test-logical-property-group-logical-block'> || <'test-logical-property-group-logical-inline'>",
-                "parser-grammar-unused-reason": "Needs support for shorthand grammars."
+                "parser": {
+                    "grammar-unused": "<'test-logical-property-group-logical-block'> || <'test-logical-property-group-logical-inline'>",
+                    "grammar-unused-reason": "Needs support for shorthand grammars."
+                }
             }
         },
         "font": {
+            "longhands": [
+                "test-sink-priority",
+                "test-high-priority"
+            ],
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "longhands": [
-                    "test-sink-priority",
-                    "test-high-priority"
-                ],
-                "parser-function": "consumeFontShorthand",
-                "parser-grammar-unused": "<'test-sink-priority'> || <'test-high-priority'>",
-                "parser-grammar-unused-reason": "Needs support for shorthand grammars."
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": {
+                    "function": "consumeFontShorthand",
+                    "grammar-unused": "<'test-sink-priority'> || <'test-high-priority'>",
+                    "grammar-unused-reason": "Needs support for shorthand grammars."
+                }
             }
         },
         "all": {
+            "longhands": [
+                "all"
+            ],
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "longhands": [
-                    "all"
-                ],
-                "skip-style-extractor": true,
-                "skip-parser": true
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true,
+                    "skip": true
+                },
+                "parser": {
+                    "skip": true
+                }
             }
         },
 
@@ -307,50 +473,80 @@
             "animation-type": "discrete",
             "initial": "0 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>*"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>*"
             }
         },
         "test-unbounded-repetition-with-spaces-no-min-no-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>*@(no-single-item-opt)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>*@(no-single-item-opt)"
             }
         },
         "test-unbounded-repetition-with-spaces-with-min": {
             "animation-type": "discrete",
             "initial": "0 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>{2,}"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>{2,}"
             }
         },
         "test-unbounded-repetition-with-spaces-with-min-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>{1,}"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>{1,}"
             }
         },
         "test-unbounded-repetition-with-spaces-with-min-no-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>{1,}@(no-single-item-opt)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>{1,}@(no-single-item-opt)"
             }
         },
 
@@ -358,30 +554,48 @@
             "animation-type": "discrete",
             "initial": "0, 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>#{2,}"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>#{2,}"
             }
         },
         "test-unbounded-repetition-with-commas-with-min-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0, 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>#{1,}"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>#{1,}"
             }
         },
         "test-unbounded-repetition-with-commas-with-min-no-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0, 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>#{1,}@(no-single-item-opt)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>#{1,}@(no-single-item-opt)"
             }
         },
 
@@ -389,80 +603,128 @@
             "animation-type": "discrete",
             "initial": "0 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>{2,3}"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>{2,3}"
             }
         },
         "test-bounded-repetition-with-spaces-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>{1,3}"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>{1,3}"
             }
         },
         "test-bounded-repetition-with-spaces-no-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>{1,3}@(no-single-item-opt)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>{1,3}@(no-single-item-opt)"
             }
         },
         "test-bounded-repetition-with-spaces-fixed": {
             "animation-type": "discrete",
             "initial": "0 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>{2}"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>{2}"
             }
         },
         "test-bounded-repetition-with-spaces-with-type": {
             "animation-type": "discrete",
             "initial": "0 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>{1,2}@(type=CSSValuePair)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>{1,2}@(type=CSSValuePair)"
             }
         },
         "test-bounded-repetition-with-spaces-with-type-no-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>{1,2}@(type=CSSValuePair no-single-item-opt)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>{1,2}@(type=CSSValuePair no-single-item-opt)"
             }
         },
         "test-bounded-repetition-with-spaces-with-type-with-default-previous": {
             "animation-type": "discrete",
             "initial": "0 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>{1,2}@(type=CSSValuePair default=previous)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>{1,2}@(type=CSSValuePair default=previous)"
             }
         },
         "test-bounded-repetition-with-spaces-with-type-with-default-previous-two": {
             "animation-type": "discrete",
             "initial": "0 0 0 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>{1,4}@(type=CSSValuePair default=previous)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>{1,4}@(type=CSSValuePair default=previous)"
             }
         },
 
@@ -470,40 +732,64 @@
             "animation-type": "discrete",
             "initial": "0, 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>#{2,3}"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>#{2,3}"
             }
         },
         "test-bounded-repetition-with-commas-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0, 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>#{1,3}"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>#{1,3}"
             }
         },
         "test-bounded-repetition-with-commas-no-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0, 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>#{1,3}@(no-single-item-opt)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>#{1,3}@(no-single-item-opt)"
             }
         },
         "test-bounded-repetition-with-commas-fixed": {
             "animation-type": "discrete",
             "initial": "0, 0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<number>#{2}"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<number>#{2}"
             }
         },
 
@@ -511,390 +797,624 @@
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> | <custom-ident> | <length> ]"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> | <custom-ident> | <length> ]"
             }
         },
         "test-match-one-with-multiple-keywords": {
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> | foo | bar | baz | [ <custom-ident> && <dashed-ident> ] ]"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> | foo | bar | baz | [ <custom-ident> && <dashed-ident> ] ]"
             }
         },
         "test-match-one-with-keyword-with-settings-flag": {
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> | foo@(settings-flag=cssSettingsFooDisabled) | bar | baz | [ <custom-ident> && <dashed-ident> ] ]"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> | foo@(settings-flag=cssSettingsFooDisabled) | bar | baz | [ <custom-ident> && <dashed-ident> ] ]"
             }
         },
         "test-match-one-with-reference-with-settings-flag": {
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number>@(settings-flag=cssSettingsReferenceDisabled) | foo | bar | baz | [ <custom-ident> && <dashed-ident> ] ]"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number>@(settings-flag=cssSettingsReferenceDisabled) | foo | bar | baz | [ <custom-ident> && <dashed-ident> ] ]"
             }
         },
         "test-match-one-with-group-with-settings-flag": {
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> | foo | bar | baz | [ <custom-ident> && <dashed-ident> ]@(settings-flag=cssSettingsGroupDisabled) ]"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> | foo | bar | baz | [ <custom-ident> && <dashed-ident> ]@(settings-flag=cssSettingsGroupDisabled) ]"
             }
         },
         "test-match-one-with-settings-flag": {
             "animation-type": "discrete",
             "initial": "none",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "none || [ foo | bar ]@(settings-flag=cssSettingsGroupDisabled)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "none || [ foo | bar ]@(settings-flag=cssSettingsGroupDisabled)"
             }
         },
         "test-match-all-ordered": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> <custom-ident> <length> ]"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> <custom-ident> <length> ]"
             }
         },
         "test-match-all-ordered-with-optional": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> <custom-ident>? <length> ]"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> <custom-ident>? <length> ]"
             }
         },
         "test-match-all-ordered-with-optional-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> <custom-ident>? <length>? ]"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> <custom-ident>? <length>? ]"
             }
         },
         "test-match-all-ordered-with-optional-no-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> <custom-ident>? <length>? ]@(no-single-item-opt)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> <custom-ident>? <length>? ]@(no-single-item-opt)"
             }
         },
         "test-match-all-ordered-with-optional-and-multiple-required": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> <custom-ident> <length>? ]"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> <custom-ident> <length>? ]"
             }
         },
         "test-match-all-ordered-with-custom-type": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> <custom-ident> <length> ]@(type=CSSCustomType)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> <custom-ident> <length> ]@(type=CSSCustomType)"
             }
         },
         "test-match-all-ordered-with-optional-and-custom-type": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> <custom-ident>? <length>? ]@(type=CSSCustomType)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> <custom-ident>? <length>? ]@(type=CSSCustomType)"
             }
         },
         "test-match-all-ordered-with-optional-and-custom-type-and-no-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> <custom-ident>? <length>? ]@(type=CSSCustomType no-single-item-opt)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> <custom-ident>? <length>? ]@(type=CSSCustomType no-single-item-opt)"
             }
         },
         "test-match-all-ordered-with-optional-and-multiple-required-and-custom-type": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> <custom-ident> <length>? ]@(type=CSSCustomType)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> <custom-ident> <length>? ]@(type=CSSCustomType)"
             }
         },
         "test-match-all-any-order": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> && <custom-ident> && <length> ]"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> && <custom-ident> && <length> ]"
             }
         },
         "test-match-all-any-order-with-optional": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> && <custom-ident>? && <length> ]"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> && <custom-ident>? && <length> ]"
             }
         },
         "test-match-all-any-order-with-optional-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> && <custom-ident>? && <length>? ]"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> && <custom-ident>? && <length>? ]"
             }
         },
         "test-match-all-any-order-with-optional-no-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> && <custom-ident>? && <length>? ]@(no-single-item-opt)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> && <custom-ident>? && <length>? ]@(no-single-item-opt)"
             }
         },
         "test-match-all-any-order-with-preserve-order": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> && <custom-ident> && <length> ]@(preserve-order)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> && <custom-ident> && <length> ]@(preserve-order)"
             }
         },
         "test-match-all-any-order-with-preserve-order-no-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> && <custom-ident> && <length> ]@(preserve-order no-single-item-opt)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> && <custom-ident> && <length> ]@(preserve-order no-single-item-opt)"
             }
         },
         "test-match-all-any-order-with-optional-with-preserve-order": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> && <custom-ident>? && <length>? ]@(preserve-order)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> && <custom-ident>? && <length>? ]@(preserve-order)"
             }
         },
         "test-match-all-any-order-with-optional-with-preserve-order-no-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> && <custom-ident>? && <length>? ]@(preserve-order no-single-item-opt)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> && <custom-ident>? && <length>? ]@(preserve-order no-single-item-opt)"
             }
         },
         "test-match-all-any-order-with-custom-type": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> && <custom-ident> && <length> ]@(type=CSSCustomType)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> && <custom-ident> && <length> ]@(type=CSSCustomType)"
             }
         },
         "test-match-all-any-order-with-preserve-order-and-custom-type": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> && <custom-ident> && <length> ]@(preserve-order type=CSSCustomType)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> && <custom-ident> && <length> ]@(preserve-order type=CSSCustomType)"
             }
         },
         "test-match-all-any-order-with-optional-and-custom-type": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> && <custom-ident>? && <length>? ]@(type=CSSCustomType)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> && <custom-ident>? && <length>? ]@(type=CSSCustomType)"
             }
         },
         "test-match-all-any-order-with-optional-and-preserve-order-and-custom-type": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> && <custom-ident>? && <length>? ]@(preserve-order type=CSSCustomType)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> && <custom-ident>? && <length>? ]@(preserve-order type=CSSCustomType)"
             }
         },
         "test-match-all-any-order-with-optional-and-multiple-required-and-custom-type": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> && <custom-ident> && <length>? ]@(type=CSSCustomType)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> && <custom-ident> && <length>? ]@(type=CSSCustomType)"
             }
         },
         "test-match-all-any-order-with-optional-and-multiple-required-and-custom-type-no-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> && <custom-ident> && <length>? ]@(type=CSSCustomType no-single-item-opt)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> && <custom-ident> && <length>? ]@(type=CSSCustomType no-single-item-opt)"
             }
         },
         "test-match-all-any-order-with-optional-and-multiple-required-and-preserve-order-and-custom-type": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> && <custom-ident> && <length>? ]@(preserve-order type=CSSCustomType)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> && <custom-ident> && <length>? ]@(preserve-order type=CSSCustomType)"
             }
         },
         "test-match-all-any-order-with-optional-and-multiple-required-and-preserve-order-and-custom-type-no-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> && <custom-ident> && <length>? ]@(preserve-order type=CSSCustomType no-single-item-opt)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> && <custom-ident> && <length>? ]@(preserve-order type=CSSCustomType no-single-item-opt)"
             }
         },
         "test-match-one-or-more-any-order": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> || <custom-ident> || <length> ]"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> || <custom-ident> || <length> ]"
             }
         },
         "test-match-one-or-more-any-order-no-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> || <custom-ident> || <length> ]@(no-single-item-opt)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> || <custom-ident> || <length> ]@(no-single-item-opt)"
             }
         },
         "test-match-one-or-more-any-order-with-preserve-order": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> || <custom-ident> || <length> ]@(preserve-order)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> || <custom-ident> || <length> ]@(preserve-order)"
             }
         },
         "test-match-one-or-more-any-order-with-preserve-order-no-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> || <custom-ident> || <length> ]@(preserve-order no-single-item-opt)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> || <custom-ident> || <length> ]@(preserve-order no-single-item-opt)"
             }
         },
         "test-match-one-or-more-any-order-with-custom-type": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> || <custom-ident> || <length> ]@(type=CSSCustomType)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> || <custom-ident> || <length> ]@(type=CSSCustomType)"
             }
         },
         "test-match-one-or-more-any-order-with-custom-type-no-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> || <custom-ident> || <length> ]@(type=CSSCustomType no-single-item-opt)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> || <custom-ident> || <length> ]@(type=CSSCustomType no-single-item-opt)"
             }
         },
         "test-match-one-or-more-any-order-with-preserve-order-and-custom-type": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> || <custom-ident> || <length> ]@(preserve-order type=CSSCustomType)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> || <custom-ident> || <length> ]@(preserve-order type=CSSCustomType)"
             }
         },
         "test-match-one-or-more-any-order-with-preserve-order-and-custom-type-no-single-item-opt": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "[ <number> || <custom-ident> || <length> ]@(preserve-order type=CSSCustomType no-single-item-opt)"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> || <custom-ident> || <length> ]@(preserve-order type=CSSCustomType no-single-item-opt)"
             }
         },
         "test-function-no-parameters": {
@@ -902,10 +1422,16 @@
             "initial": "@invalid-for-test",
             "initial-comment": "Parsing initial values with functions is not yet supported",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "foo()"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "foo()"
             }
         },
         "test-function-single-parameter": {
@@ -913,10 +1439,16 @@
             "initial": "@invalid-for-test",
             "initial-comment": "Parsing initial values with functions is not yet supported",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "foo( <number> )"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "foo( <number> )"
             }
         },
         "test-function-single-parameter-match-one": {
@@ -924,10 +1456,16 @@
             "initial": "@invalid-for-test",
             "initial-comment": "Parsing initial values with functions is not yet supported",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "foo( <number> | <string> | bar | baz )"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "foo( <number> | <string> | bar | baz )"
             }
         },
         "test-function-single-parameter-optional": {
@@ -935,10 +1473,16 @@
             "initial": "@invalid-for-test",
             "initial-comment": "Parsing initial values with functions is not yet supported",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "foo( <number>? )"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "foo( <number>? )"
             }
         },
         "test-function-bounded-parameters": {
@@ -946,10 +1490,16 @@
             "initial": "@invalid-for-test",
             "initial-comment": "Parsing initial values with functions is not yet supported",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "foo( <number>#{1,4} )"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "foo( <number>#{1,4} )"
             }
         },
         "test-function-fixed-parameters": {
@@ -957,10 +1507,16 @@
             "initial": "@invalid-for-test",
             "initial-comment": "Parsing initial values with functions is not yet supported",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "foo( <number>#{3} )"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "foo( <number>#{3} )"
             }
         },
         "test-function-unbounded-parameters-no-min": {
@@ -968,10 +1524,16 @@
             "initial": "@invalid-for-test",
             "initial-comment": "Parsing initial values with functions is not yet supported",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "foo( <number># )"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "foo( <number># )"
             }
         },
         "test-function-unbounded-parameters-with-minimum": {
@@ -979,10 +1541,16 @@
             "initial": "@invalid-for-test",
             "initial-comment": "Parsing initial values with functions is not yet supported",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "foo( <number>#{2,} )"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "foo( <number>#{2,} )"
             }
         },
         "test-function-parameters-match-all-ordered": {
@@ -990,10 +1558,16 @@
             "initial": "@invalid-for-test",
             "initial-comment": "Parsing initial values with functions is not yet supported",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "foo( <number> <string> )"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "foo( <number> <string> )"
             }
         },
         "test-function-parameters-match-all-ordered-with-optional": {
@@ -1001,10 +1575,16 @@
             "initial": "@invalid-for-test",
             "initial-comment": "Parsing initial values with functions is not yet supported",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "foo( <number> <string>? )"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "foo( <number> <string>? )"
             }
         },
         "test-function-parameters-match-all-any-order": {
@@ -1012,10 +1592,16 @@
             "initial": "@invalid-for-test",
             "initial-comment": "Parsing initial values with functions is not yet supported",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "foo( <number> && <string> )"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "foo( <number> && <string> )"
             }
         },
         "test-function-parameters-match-all-any-order-with-optional": {
@@ -1023,10 +1609,16 @@
             "initial": "@invalid-for-test",
             "initial-comment": "Parsing initial values with functions is not yet supported",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "foo( <number> && <string>? )"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "foo( <number> && <string>? )"
             }
         },
         "test-function-parameters-match-one-or-more-any-order": {
@@ -1034,21 +1626,31 @@
             "initial": "@invalid-for-test",
             "initial-comment": "Parsing initial values with functions is not yet supported",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "foo( <number> || <string> )"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "foo( <number> || <string> )"
             }
         },
         "test-color": {
             "animation-type": "by computed value",
             "initial": "currentColor",
             "codegen-properties": {
-                "color-property": true,
-                "computed-style-storage-path": ["level1"],
-                "computed-style-storage-kind": "reference",
-                "computed-style-type": "Style::Color",
-                "parser-grammar": "<color>",
+                "color": true,
+                "computed": {
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "reference",
+                        "type": "Style::Color"
+                    }
+                },
+                "parser": "<color>",
                 "applies-to-highlight-pseudo-elements": "yes-without-inheritance"
             }
         },
@@ -1056,24 +1658,35 @@
             "animation-type": "by computed value",
             "initial": "currentColor",
             "codegen-properties": {
-                "color-property": true,
-                "computed-style-storage-path": ["level1"],
-                "computed-style-storage-kind": "reference",
-                "computed-style-type": "Style::Color",
-                "parser-grammar": "<color allowed-types=absolute>"
+                "color": true,
+                "computed": {
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "reference",
+                        "type": "Style::Color"
+                    }
+                },
+                "parser": "<color allowed-types=absolute>"
             }
         },
         "test-color-property-with-visited-link-support": {
             "animation-type": "by computed value",
             "initial": "currentColor",
             "codegen-properties": {
-                "visited-link-color-support": true,
-                "color-property": true,
-                "computed-style-storage-path": ["level1"],
-                "computed-style-storage-kind": "reference",
-                "computed-style-type": "Style::Color",
-                "computed-style-visited-link-storage-path": ["level1", "level2"],
-                "parser-grammar": "<color>",
+                "color": {
+                    "visited-link-support": true
+                },
+                "computed": {
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "reference",
+                        "type": "Style::Color"
+                    },
+                    "visited-link": {
+                        "path": ["level1", "level2"]
+                    }
+                },
+                "parser": "<color>",
                 "applies-to-highlight-pseudo-elements": "yes"
             }
         },
@@ -1082,10 +1695,16 @@
             "initial": "@invalid-for-test",
             "initial-comment": "Parsing initial values with functions is not yet supported",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<image>"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<image>"
             }
         },
         "test-image-no-image-set": {
@@ -1093,50 +1712,80 @@
             "initial": "@invalid-for-test",
             "initial-comment": "Parsing initial values with functions is not yet supported",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "<image allowed-types=url,generated>"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "<image allowed-types=url,generated>"
             }
         },
         "test-keyword": {
             "animation-type": "discrete",
             "initial": "foo",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "foo | bar"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "foo | bar"
             }
         },
         "test-keyword-with-aliased-to": {
             "animation-type": "discrete",
             "initial": "foo",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "foo@(aliased-to=baz) | bar"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "foo@(aliased-to=baz) | bar"
             }
         },
         "test-url-with-no-modifiers": {
             "animation-type": "discrete",
             "initial": "none",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "none | <url>"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "none | <url>"
             }
         },
         "test-url-with-modifiers": {
             "animation-type": "discrete",
             "initial": "none",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "skip-style-extractor": true,
-                "parser-grammar": "none | <url allowed-modifiers=crossorigin,integrity,referrerpolicy>"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "none | <url allowed-modifiers=crossorigin,integrity,referrerpolicy>"
             }
         },
 
@@ -1144,91 +1793,131 @@
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "skip-computed-style": true,
-                "skip-style-builder": true,
-                "style-extractor-custom": true,
-                "parser-grammar": "<number>"
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "custom": true
+                },
+                "parser": "<number>"
             }
         },
         "test-render-style-storage-one-level-reference": {
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "parser-grammar": "<number>",
-                "computed-style-storage-path": ["level1"],
-                "computed-style-storage-kind": "reference",
-                "computed-style-type": "Style::Number<>"
+                "parser": "<number>",
+                "computed": {
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "reference",
+                        "type": "Style::Number<>"
+                    }
+                }
             }
         },
         "test-render-style-storage-one-level-value": {
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "parser-grammar": "<number>",
-                "computed-style-getter-exported": true,
-                "computed-style-storage-path": ["level1"],
-                "computed-style-storage-kind": "value",
-                "computed-style-type": "Style::Number<>"
+                "parser": "<number>",
+                "computed": {
+                    "getter": {
+                        "exported": true
+                    },
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "value",
+                        "type": "Style::Number<>"
+                    }
+                }
             }
         },
         "test-render-style-storage-one-level-enum": {
             "animation-type": "discrete",
             "initial": "foo",
             "codegen-properties": {
-                "parser-grammar": "foo | bar",
-                "computed-style-storage-path": ["level1"],
-                "computed-style-storage-kind": "enum",
-                "computed-style-type": "Style::TestEnumeration"
+                "parser": "foo | bar",
+                "computed": {
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "enum",
+                        "type": "Style::TestEnumeration"
+                    }
+                }
             }
         },
         "test-render-style-storage-one-level-raw": {
             "animation-type": "discrete",
             "initial": "foo",
             "codegen-properties": {
-                "parser-grammar": "foo || bar",
-                "computed-style-storage-path": ["level1"],
-                "computed-style-storage-kind": "raw",
-                "computed-style-type": "Style::TestRaw"
+                "parser": "foo || bar",
+                "computed": {
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "raw",
+                        "type": "Style::TestRaw"
+                    }
+                }
             }
         },
         "test-render-style-storage-two-level-reference": {
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "parser-grammar": "<number>",
-                "computed-style-storage-path": ["level1", "level2"],
-                "computed-style-storage-kind": "reference",
-                "computed-style-type": "Style::Number<>"
+                "parser": "<number>",
+                "computed": {
+                    "value": {
+                        "path": ["level1", "level2"],
+                        "kind": "reference",
+                        "type": "Style::Number<>"
+                    }
+                }
             }
         },
         "test-render-style-storage-two-level-value": {
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "parser-grammar": "<number>",
-                "computed-style-storage-path": ["level1", "level2"],
-                "computed-style-storage-kind": "value",
-                "computed-style-type": "Style::Number<>"
+                "parser": "<number>",
+                "computed": {
+                    "value": {
+                        "path": ["level1", "level2"],
+                        "kind": "value",
+                        "type": "Style::Number<>"
+                    }
+                }
             }
         },
         "test-render-style-storage-two-level-enum": {
             "animation-type": "discrete",
             "initial": "foo",
             "codegen-properties": {
-                "parser-grammar": "foo | bar",
-                "computed-style-storage-path": ["level1", "level2"],
-                "computed-style-storage-kind": "enum",
-                "computed-style-type": "Style::TestEnumeration"
+                "parser": "foo | bar",
+                "computed": {
+                    "value": {
+                        "path": ["level1", "level2"],
+                        "kind": "enum",
+                        "type": "Style::TestEnumeration"
+                    }
+                }
             }
         },
         "test-render-style-storage-two-level-raw": {
             "animation-type": "discrete",
             "initial": "foo",
             "codegen-properties": {
-                "parser-grammar": "foo || bar",
-                "computed-style-storage-path": ["level1", "level2"],
-                "computed-style-storage-kind": "raw",
-                "computed-style-type": "Style::TestRaw"
+                "parser": "foo || bar",
+                "computed": {
+                    "value": {
+                        "path": ["level1", "level2"],
+                        "kind": "raw",
+                        "type": "Style::TestRaw"
+                    }
+                }
             }
         },
 
@@ -1236,12 +1925,18 @@
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "parser-grammar": "<number>",
-                "computed-style-has-explicitly-set-policy": "all-author-origin",
-                "computed-style-has-explicitly-set-storage-path": ["level1", "level2"],
-                "computed-style-storage-path": ["level1", "level2"],
-                "computed-style-storage-kind": "value",
-                "computed-style-type": "Style::Number<>",
+                "parser": "<number>",
+                "computed": {
+                    "has-explicitly-set": {
+                        "policy": "all-author-origin",
+                        "path": ["level1", "level2"]
+                    },
+                    "value": {
+                        "path": ["level1", "level2"],
+                        "kind": "value",
+                        "type": "Style::Number<>"
+                    }
+                },
                 "applies-to-highlight-pseudo-elements": "yes"
             }
         },
@@ -1249,35 +1944,147 @@
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "parser-grammar": "<number>",
-                "computed-style-has-explicitly-set-policy": "all-border-radius",
-                "computed-style-has-explicitly-set-storage-path": ["level1", "level2"],
-                "computed-style-storage-path": ["level1", "level2"],
-                "computed-style-storage-kind": "value",
-                "computed-style-type": "Style::Number<>"
+                "parser": "<number>",
+                "computed": {
+                    "has-explicitly-set": {
+                        "policy": "all-border-radius",
+                        "path": ["level1", "level2"]
+                    },
+                    "value": {
+                        "path": ["level1", "level2"],
+                        "kind": "value",
+                        "type": "Style::Number<>"
+                    }
+                }
             }
         },
         "test-render-style-has-explicitly-set-policy-value-only": {
             "animation-type": "discrete",
             "initial": "0",
             "codegen-properties": {
-                "parser-grammar": "<number>",
-                "computed-style-has-explicitly-set-policy": "value-only",
-                "computed-style-has-explicitly-set-storage-path": ["level1", "level2"],
-                "computed-style-storage-path": ["level1", "level2"],
-                "computed-style-storage-kind": "value",
-                "computed-style-type": "Style::Number<>"
+                "parser": "<number>",
+                "computed": {
+                    "has-explicitly-set": {
+                        "policy": "value-only",
+                        "path": ["level1", "level2"]
+                    },
+                    "value": {
+                        "path": ["level1", "level2"],
+                        "kind": "value",
+                        "type": "Style::Number<>"
+                    }
+                }
             }
         },
         "test-render-style-getter-nodelete-false": {
             "animation-type": "discrete",
             "initial": "foo",
             "codegen-properties": {
-                "parser-grammar": "foo | bar",
-                "computed-style-getter-nodelete": false,
-                "computed-style-storage-path": ["level1"],
-                "computed-style-storage-kind": "enum",
-                "computed-style-type": "Style::TestEnumeration"
+                "parser": "foo | bar",
+                "computed": {
+                    "getter": {
+                        "nodelete": false
+                    },
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "enum",
+                        "type": "Style::TestEnumeration"
+                    }
+                }
+            }
+        },
+        "test-codegen-subgroup-variant-first": {
+            "animation-type": "discrete",
+            "initial": "foo",
+            "codegen-properties": {
+                "parser": "foo | bar",
+                "computed": {
+                    "getter": [
+                        {
+                            "enable-if": "ENABLE_TEST_DEFINE",
+                            "nodelete": false
+                        },
+                        {
+                            "enable-if": "!ENABLE_TEST_DEFINE"
+                        }
+                    ],
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "enum",
+                        "type": "Style::TestEnumeration"
+                    }
+                }
+            }
+        },
+        "test-codegen-subgroup-variant-second": {
+            "animation-type": "discrete",
+            "initial": "foo",
+            "codegen-properties": {
+                "parser": "foo | bar",
+                "computed": {
+                    "getter": [
+                        {
+                            "enable-if": "ENABLE_UNDEFINED_TEST_DEFINE",
+                            "nodelete": false
+                        },
+                        {
+                            "enable-if": "!ENABLE_UNDEFINED_TEST_DEFINE"
+                        }
+                    ],
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "enum",
+                        "type": "Style::TestEnumeration"
+                    }
+                }
+            }
+        },
+        "test-codegen-group-variant-first": {
+            "animation-type": "discrete",
+            "initial": "foo",
+            "codegen-properties": {
+                "parser": "foo | bar",
+                "extractor": [
+                    {
+                        "enable-if": "ENABLE_TEST_DEFINE",
+                        "custom": true
+                    },
+                    {
+                        "enable-if": "!ENABLE_TEST_DEFINE",
+                        "custom": false
+                    }
+                ],
+                "computed": {
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "enum",
+                        "type": "Style::TestEnumeration"
+                    }
+                }
+            }
+        },
+        "test-codegen-group-variant-second": {
+            "animation-type": "discrete",
+            "initial": "foo",
+            "codegen-properties": {
+                "parser": "foo | bar",
+                "extractor": [
+                    {
+                        "enable-if": "ENABLE_UNDEFINED_TEST_DEFINE",
+                        "custom": true
+                    },
+                    {
+                        "enable-if": "!ENABLE_UNDEFINED_TEST_DEFINE",
+                        "custom": false
+                    }
+                ],
+                "computed": {
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "enum",
+                        "type": "Style::TestEnumeration"
+                    }
+                }
             }
         }
     },
@@ -1286,14 +2093,14 @@
             "first-test-descriptor-for-first-descriptor": {
                 "codegen-properties": {
                     "settings-flag": "cssDescriptorEnabled",
-                    "parser-grammar": "<number>"
+                    "parser": "<number>"
                 }
             }
         },
         "@second-at-rule": {
             "first-test-descriptor-for-second-descriptor": {
                 "codegen-properties": {
-                    "parser-grammar": "<number>"
+                    "parser": "<number>"
                 }
             }
         }

@@ -11,6 +11,26 @@
 namespace WebCore {
 namespace Style {
 
+constexpr Style::TestEnumeration ComputedStyleProperties::initialTestCodegenGroupVariantFirst()
+{
+    return Style::TestEnumeration::Foo;
+}
+
+constexpr Style::TestEnumeration ComputedStyleProperties::initialTestCodegenGroupVariantSecond()
+{
+    return Style::TestEnumeration::Foo;
+}
+
+constexpr Style::TestEnumeration ComputedStyleProperties::initialTestCodegenSubgroupVariantFirst()
+{
+    return Style::TestEnumeration::Foo;
+}
+
+constexpr Style::TestEnumeration ComputedStyleProperties::initialTestCodegenSubgroupVariantSecond()
+{
+    return Style::TestEnumeration::Foo;
+}
+
 inline Style::Color ComputedStyleProperties::initialTestColor()
 {
     return CSS::Keyword::CurrentColor { };

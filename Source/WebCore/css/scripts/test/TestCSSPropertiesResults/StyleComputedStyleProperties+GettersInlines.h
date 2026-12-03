@@ -11,6 +11,26 @@
 namespace WebCore {
 namespace Style {
 
+inline Style::TestEnumeration ComputedStyleProperties::testCodegenGroupVariantFirst() const
+{
+    return static_cast<Style::TestEnumeration>(level1->testCodegenGroupVariantFirst);
+}
+
+inline Style::TestEnumeration ComputedStyleProperties::testCodegenGroupVariantSecond() const
+{
+    return static_cast<Style::TestEnumeration>(level1->testCodegenGroupVariantSecond);
+}
+
+inline Style::TestEnumeration ComputedStyleProperties::testCodegenSubgroupVariantFirst() const
+{
+    return static_cast<Style::TestEnumeration>(level1->testCodegenSubgroupVariantFirst);
+}
+
+inline Style::TestEnumeration ComputedStyleProperties::testCodegenSubgroupVariantSecond() const
+{
+    return static_cast<Style::TestEnumeration>(level1->testCodegenSubgroupVariantSecond);
+}
+
 inline const Style::Color& ComputedStyleProperties::testColor() const
 {
     return level1->testColor;

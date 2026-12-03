@@ -48,6 +48,14 @@ public:
         if (a.level2.ptr() != b.level2.ptr())
             collect_level1_level2(*a.level2, *b.level2, changingProperties);
 
+        if (a.testCodegenGroupVariantFirst != b.testCodegenGroupVariantFirst)
+            changingProperties.m_properties.set(std::to_underlying(CSSPropertyID::TestCodegenGroupVariantFirst));
+        if (a.testCodegenGroupVariantSecond != b.testCodegenGroupVariantSecond)
+            changingProperties.m_properties.set(std::to_underlying(CSSPropertyID::TestCodegenGroupVariantSecond));
+        if (a.testCodegenSubgroupVariantFirst != b.testCodegenSubgroupVariantFirst)
+            changingProperties.m_properties.set(std::to_underlying(CSSPropertyID::TestCodegenSubgroupVariantFirst));
+        if (a.testCodegenSubgroupVariantSecond != b.testCodegenSubgroupVariantSecond)
+            changingProperties.m_properties.set(std::to_underlying(CSSPropertyID::TestCodegenSubgroupVariantSecond));
         if (a.testColor != b.testColor)
             changingProperties.m_properties.set(std::to_underlying(CSSPropertyID::TestColor));
         if (a.testColorAllowsTypesAbsolute != b.testColorAllowsTypesAbsolute)

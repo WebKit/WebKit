@@ -9,6 +9,30 @@ namespace Style {
 
 class ComputedStyleProperties : public ComputedStyleBase {
 public:
+    // 'test-codegen-group-variant-first'
+    NODELETE inline Style::TestEnumeration testCodegenGroupVariantFirst() const;
+    NODELETE Style::TestEnumeration testCodegenGroupVariantFirstOutOfLine() const;
+    inline void setTestCodegenGroupVariantFirst(Style::TestEnumeration);
+    static constexpr Style::TestEnumeration initialTestCodegenGroupVariantFirst();
+
+    // 'test-codegen-group-variant-second'
+    NODELETE inline Style::TestEnumeration testCodegenGroupVariantSecond() const;
+    NODELETE Style::TestEnumeration testCodegenGroupVariantSecondOutOfLine() const;
+    inline void setTestCodegenGroupVariantSecond(Style::TestEnumeration);
+    static constexpr Style::TestEnumeration initialTestCodegenGroupVariantSecond();
+
+    // 'test-codegen-subgroup-variant-first'
+    inline Style::TestEnumeration testCodegenSubgroupVariantFirst() const;
+    Style::TestEnumeration testCodegenSubgroupVariantFirstOutOfLine() const;
+    inline void setTestCodegenSubgroupVariantFirst(Style::TestEnumeration);
+    static constexpr Style::TestEnumeration initialTestCodegenSubgroupVariantFirst();
+
+    // 'test-codegen-subgroup-variant-second'
+    NODELETE inline Style::TestEnumeration testCodegenSubgroupVariantSecond() const;
+    NODELETE Style::TestEnumeration testCodegenSubgroupVariantSecondOutOfLine() const;
+    inline void setTestCodegenSubgroupVariantSecond(Style::TestEnumeration);
+    static constexpr Style::TestEnumeration initialTestCodegenSubgroupVariantSecond();
+
     // 'test-color'
     NODELETE inline const Style::Color& testColor() const;
     NODELETE const Style::Color& testColorOutOfLine() const;
