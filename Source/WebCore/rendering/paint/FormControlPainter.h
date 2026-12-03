@@ -27,11 +27,24 @@
 
 #pragma once
 
+#include <wtf/Function.h>
+
 namespace WebCore {
 
+class FontCascade;
 class LayoutPoint;
+class LayoutRect;
+class LayoutSize;
 class RenderBlock;
+class RenderFileUploadControl;
+class RenderListBox;
+class Scrollbar;
+class TextRun;
 struct PaintInfo;
+
+namespace Style {
+class ComputedStyle;
+}
 
 namespace Paint {
 
@@ -42,6 +55,16 @@ public:
     // Returns false when the control and its block paint nothing.
     static bool paintBeforeBlock(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
     static void paintAfterBlock(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
+
+private:
+    using ListBoxItemPainter = Function<void(PaintInfo&, const LayoutPoint&, int listItemIndex)>;
+    static void paintListBoxItems(RenderListBox&, PaintInfo&, const LayoutPoint& paintOffset, NOESCAPE const ListBoxItemPainter&);
+    static void paintListBoxItemForeground(RenderListBox&, PaintInfo&, const LayoutPoint& paintOffset, int listIndex);
+    static void paintListBoxItemBackground(RenderListBox&, PaintInfo&, const LayoutPoint& paintOffset, int listIndex);
+    static void paintListBoxScrollbar(RenderListBox&, PaintInfo&, const LayoutPoint& paintOffset, Scrollbar&);
+    static LayoutSize listBoxItemOffsetForAlignment(TextRun, const Style::ComputedStyle& elementStyle, const Style::ComputedStyle* itemStyle, FontCascade itemFont, LayoutRect itemBoundingBox);
+
+    static void paintFileUploadControl(RenderFileUploadControl&, PaintInfo&, const LayoutPoint& paintOffset);
 };
 
 } // namespace Paint

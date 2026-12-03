@@ -88,6 +88,8 @@ public:
     NODELETE bool isScrollableOrRubberbandable() final;
 
 private:
+    static constexpr int optionsSpacingInlineStart = 2;
+
     bool isVisibleToHitTesting() const final;
 
     void willBeDestroyed() override;
@@ -173,8 +175,6 @@ private:
 
     void scrollToPosition(int positionIndex);
 
-    using PaintFunction = Function<void(PaintInfo&, const LayoutPoint&, int listItemIndex)>;
-    void paintItem(PaintInfo&, const LayoutPoint&, NOESCAPE const PaintFunction&);
 
     void setHasScrollbar(ScrollbarOrientation);
     Ref<Scrollbar> createScrollbar(ScrollbarOrientation);
@@ -200,9 +200,6 @@ private:
 
     LayoutRect rectForScrollbar(const Scrollbar&) const;
 
-    void paintScrollbar(PaintInfo&, const LayoutPoint&, Scrollbar&);
-    void paintItemForeground(PaintInfo&, const LayoutPoint&, int listIndex);
-    void paintItemBackground(PaintInfo&, const LayoutPoint&, int listIndex);
     void scrollToRevealSelection();
 
     NODELETE ScrollbarOrientation scrollbarOrientationForWritingMode() const;

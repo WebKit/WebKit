@@ -48,6 +48,28 @@ public:
     NODELETE HTMLInputElement& inputElement() const;
     
 private:
+    static constexpr int afterButtonSpacing = 4;
+    static constexpr int buttonShadowHeight = 2;
+
+#if !PLATFORM(COCOA)
+    // On Cocoa platforms the icon height matches the button height, to maximize the icon size.
+    static constexpr int iconLogicalHeight = 16;
+    static constexpr int iconLogicalWidth = 16;
+#endif
+
+#if !PLATFORM(IOS_FAMILY)
+    static constexpr int iconFilenameSpacing = 2;
+    static constexpr int defaultWidthNumChars = 34;
+#else
+    static constexpr int iconFilenameSpacing = afterButtonSpacing;
+    static constexpr int defaultWidthNumChars = 38;
+#endif
+
+    NODELETE static int nodeLogicalWidth(Node*);
+#if PLATFORM(COCOA)
+    NODELETE static int nodeLogicalHeight(Node*);
+#endif
+
     void element() const = delete;
 
     ASCIILiteral renderName() const override { return "RenderFileUploadControl"_s; }
@@ -55,7 +77,6 @@ private:
     void updateFromElement() override;
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidths() const override;
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() override;
-    void paintControl(PaintInfo&, const LayoutPoint&);
 
     int maxFilenameLogicalWidth() const;
 
