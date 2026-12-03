@@ -372,7 +372,8 @@ class BindingsTests:
             if not self.run_tests(generator, input_directory, reference_directory, supplemental_dependency_file, idl_files_list):
                 all_tests_passed = False
 
-        if self.test_matches_patterns('extensions') and not self.run_extension_tests():
+        # The web extension tests run a shell script, and web extensions are not built on Windows.
+        if not sys.platform.startswith('win') and self.test_matches_patterns('extensions') and not self.run_extension_tests():
             all_tests_passed = False
 
         if not self.reset_results and self.test_matches_patterns('generate-bindings-all.pl'):
