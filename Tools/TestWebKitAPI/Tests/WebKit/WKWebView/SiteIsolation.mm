@@ -21887,8 +21887,9 @@ TEST(SiteIsolation, UserGesture)
 
 static bool waitForHistoryTraversalToFinish(WKWebView *webView, NSString *urlString)
 {
+    // Each of these can reach its final value while a split traversal's second load is still pending.
     return Util::waitFor([&] {
-        return ![webView isLoading] && [webView.backForwardList.currentItem.URL.absoluteString isEqualToString:urlString];
+        return ![webView isLoading] && [webView.URL.absoluteString isEqualToString:urlString] && [webView.backForwardList.currentItem.URL.absoluteString isEqualToString:urlString];
     });
 }
 
