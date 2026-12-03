@@ -26,8 +26,7 @@ function test() {
             let functionNames = resource.initiatorStackTrace.callFrames.map((frame) => frame.functionName);
             InspectorTest.expectThat(functionNames.includes("triggerScriptInitiatedFetch"), "Initiator stack should name the function that called fetch.");
 
-            // Script identifiers collide across processes, and Network events from every process are
-            // resolved against the page target, so no frame should resolve to another target's script.
+            // Script identifiers collide across processes, so no frame should resolve to a script owned by another target.
             let initiatorCallFrame = resource.initiatorStackTrace.callFrames.find((callFrame) => callFrame.functionName === "triggerScriptInitiatedFetch");
             InspectorTest.expectThat(initiatorCallFrame?.sourceCodeLocation?.sourceCode.url?.endsWith("script-initiated-fetch.js"), "Initiator frame should resolve to the iframe's own script.");
             let misresolvedCallFrames = resource.initiatorStackTrace.callFrames.filter((callFrame) => {
@@ -35,6 +34,49 @@ function test() {
                 return sourceCode instanceof WI.Script && sourceCode.target !== frameTarget;
             });
             InspectorTest.expectEmpty(misresolvedCallFrames, "No initiator frame should resolve to a script owned by another target.");
+        }
+    });
+
+    function expectEvalFrameResolvedToTarget(resource, sourceURL, target) {
+        InspectorTest.expectNotNull(resource.initiatorStackTrace, "Resource should have an initiator stack trace.");
+        if (!resource.initiatorStackTrace)
+            return;
+
+        let evalScripts = resource.initiatorStackTrace.callFrames
+            .map((callFrame) => callFrame.sourceCodeLocation?.sourceCode)
+            .filter((sourceCode) => sourceCode instanceof WI.Script && sourceCode.sourceURL === sourceURL);
+        InspectorTest.expectEqual(evalScripts.length, 1, "Initiator stack should resolve the eval code frame to its script.");
+        InspectorTest.expectEqual(evalScripts[0]?.target, target, "The eval script should belong to the target of the frame that sent the request.");
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.Initiator.CrossOriginIFrame.EvalScript",
+        description: "A fetch started by eval code with a sourceURL in a cross-origin iframe should resolve that frame to the script of the iframe's own target.",
+        async test() {
+            let frameTarget = await frameTargetForURLContaining("iframe-with-initiators.html");
+            InspectorTest.assert(frameTarget instanceof WI.FrameTarget, "Cross-origin iframe frame target should exist.");
+            await waitForExpressionInTarget(frameTarget, "typeof triggerEvalInitiatedFetch === 'function'");
+
+            let resourceAddedPromise = WI.Frame.awaitEvent(WI.Frame.Event.ResourceWasAdded);
+            await frameTarget.RuntimeAgent.evaluate.invoke({expression: "triggerEvalInitiatedFetch()", objectGroup: "test"});
+            let resource = (await resourceAddedPromise).data.resource;
+
+            expectEvalFrameResolvedToTarget(resource, "eval-initiated-fetch.js", frameTarget);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.Initiator.MainFrame.EvalScript",
+        description: "A fetch started by eval code with a sourceURL in the main frame should resolve that frame to the script of the main frame's own target.",
+        async test() {
+            let mainFrameTarget = WI.networkManager.mainFrame.pageExecutionContext.target;
+            InspectorTest.assert(mainFrameTarget instanceof WI.FrameTarget, "Main frame target should exist.");
+
+            let resourceAddedPromise = WI.Frame.awaitEvent(WI.Frame.Event.ResourceWasAdded);
+            InspectorTest.evaluateInPage("triggerMainFrameEvalFetch()");
+            let resource = (await resourceAddedPromise).data.resource;
+
+            expectEvalFrameResolvedToTarget(resource, "main-eval-initiated-fetch.js", mainFrameTarget);
         }
     });
 
@@ -92,6 +134,10 @@ function test() {
     });
 
     suite.runTestCasesAndFinish();
+}
+
+function triggerMainFrameEvalFetch() {
+    eval("fetch('resources/data.json?main-eval-initiated-' + Math.random()); //# sourceURL=main-eval-initiated-fetch.js");
 }
 
 function addParserStylesheetIFrame() {

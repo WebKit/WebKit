@@ -9,6 +9,16 @@ PASS: Initiator stack should name the function that called fetch.
 PASS: Initiator frame should resolve to the iframe's own script.
 PASS: No initiator frame should resolve to a script owned by another target.
 
+-- Running test case: SiteIsolation.Network.Initiator.CrossOriginIFrame.EvalScript
+PASS: Resource should have an initiator stack trace.
+PASS: Initiator stack should resolve the eval code frame to its script.
+PASS: The eval script should belong to the target of the frame that sent the request.
+
+-- Running test case: SiteIsolation.Network.Initiator.MainFrame.EvalScript
+PASS: Resource should have an initiator stack trace.
+PASS: Initiator stack should resolve the eval code frame to its script.
+PASS: The eval script should belong to the target of the frame that sent the request.
+
 -- Running test case: SiteIsolation.Network.Initiator.CrossOriginIFrame.AsyncScript
 PASS: Resource should have an initiator stack trace.
 PASS: Initiator stack should carry its async parent stack trace across IPC.

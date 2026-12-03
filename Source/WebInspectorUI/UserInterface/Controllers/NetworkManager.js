@@ -804,7 +804,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
             requestSentWalltime: walltime,
             referrerPolicy: request.referrerPolicy,
             integrity: request.integrity,
-            initiatorStackTrace: this._initiatorStackTraceFromPayload(initiator),
+            initiatorStackTrace: this._initiatorStackTraceFromPayload(initiator, frameIdentifier),
             initiatorSourceCodeLocation: this._initiatorSourceCodeLocationFromPayload(initiator),
             initiatorNode: this._initiatorNodeFromPayload(initiator),
         });
@@ -934,7 +934,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
             requestIdentifier,
             requestMethod: WI.HTTPUtilities.RequestMethod.GET,
             requestSentTimestamp: elapsedTime,
-            initiatorStackTrace: this._initiatorStackTraceFromPayload(initiator),
+            initiatorStackTrace: this._initiatorStackTraceFromPayload(initiator, frameIdentifier),
             initiatorSourceCodeLocation: this._initiatorSourceCodeLocationFromPayload(initiator),
             initiatorNode: this._initiatorNodeFromPayload(initiator),
         });
@@ -1420,7 +1420,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         target.addResource(resource);
     }
 
-    _initiatorStackTraceFromPayload(initiatorPayload)
+    _initiatorStackTraceFromPayload(initiatorPayload, frameIdentifier)
     {
         if (!initiatorPayload)
             return null;
@@ -1433,7 +1433,9 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         if (Array.isArray(stackTrace))
             stackTrace = {callFrames: stackTrace};
 
-        return WI.StackTrace.fromPayload(WI.assumingMainTarget(), stackTrace);
+        // FIXME: <https://webkit.org/b/333935> Some frames still resolve against the wrong target.
+        let target = this.frameForIdentifier(frameIdentifier)?.pageExecutionContext?.target || WI.assumingMainTarget();
+        return WI.StackTrace.fromPayload(target, stackTrace);
     }
 
     _initiatorSourceCodeLocationFromPayload(initiatorPayload)

@@ -12,3 +12,8 @@ function triggerAsyncScriptInitiatedFetch() {
         fetch("data.json?async-script-initiated-" + Math.random());
     }, 0);
 }
+
+// Eval code with a sourceURL has a script but no resource, so only the script lookup can resolve its frame.
+function triggerEvalInitiatedFetch() {
+    eval("fetch('data.json?eval-initiated-' + Math.random()); //# sourceURL=eval-initiated-fetch.js");
+}
