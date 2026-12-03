@@ -321,12 +321,13 @@ UnadjustedStyle Resolver::unadjustedStyleForElement(Element& element, const Reso
 
     auto elementStyleRelations = commitRelationsToRenderStyle(style, element, collector.styleRelations());
 
-    applyMatchedProperties(state, collector.matchResult());
+    Ref matchResult = collector.releaseMatchResult();
+    applyMatchedProperties(state, matchResult);
 
     return {
         .style = state.takeStyle(),
         .relations = WTF::move(elementStyleRelations),
-        .matchResult = collector.releaseMatchResult()
+        .matchResult = WTF::move(matchResult)
     };
 }
 
@@ -457,7 +458,7 @@ std::unique_ptr<Style::ComputedStyle> Resolver::styleForKeyframe(Element& elemen
         element.document().setHasStyleWithViewportUnits();
 
     CheckedRef parentStyle = *state.parentStyle();
-    Adjuster adjuster(protect(document()), parentStyle, nullptr, !pseudoElementIdentifier ? &element : nullptr);
+    Adjuster adjuster(document(), parentStyle, nullptr, !pseudoElementIdentifier ? &element : nullptr);
     adjuster.adjust(style);
 
     blendingKeyframe.setHasPropertiesWithRevertRuleOrLayer(builder.state().hasRevertRuleOrLayerInKeyframeStyle());
@@ -678,7 +679,7 @@ std::optional<ResolvedStyle> Resolver::styleForPseudoElement(Element& element, c
     applyMatchedProperties(state, protect(collector.matchResult()));
 
     CheckedPtr parentBoxStyle = context.parentBoxStyle;
-    Adjuster adjuster(protect(document()), parentStyle, parentBoxStyle.get(), nullptr);
+    Adjuster adjuster(document(), parentStyle, parentBoxStyle.get(), nullptr);
     adjuster.adjust(style);
 
     Adjuster::adjustVisibilityForPseudoElement(style, element);
@@ -836,7 +837,7 @@ void Resolver::applyMatchedProperties(State& state, const MatchResult& matchResu
 
     if (hasUsableEntry && !cacheResult->entry.isUsableAfterHighPriorityProperties(style)) {
         // High-priority properties may affect resolution of other properties. Kick out the existing cache entry and try again.
-        m_matchedDeclarationsCache.remove(cacheHash);
+        protect(m_matchedDeclarationsCache)->remove(cacheHash);
         applyMatchedProperties(state, matchResult);
         return;
     }

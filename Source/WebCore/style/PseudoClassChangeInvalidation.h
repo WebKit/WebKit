@@ -50,7 +50,7 @@ private:
     void invalidateAfterChange();
 
     const bool m_isEnabled;
-    Element& m_element;
+    const RefPtr<Element> m_element;
 
     Invalidator::MatchElementRuleSets m_beforeChangeRuleSets;
     Invalidator::MatchElementRuleSets m_afterChangeRuleSets;
@@ -65,7 +65,7 @@ inline void emplace(std::optional<PseudoClassChangeInvalidation>& invalidation, 
 
 inline PseudoClassChangeInvalidation::PseudoClassChangeInvalidation(Element& element, CSSSelector::PseudoClass pseudoClass, bool value, Style::InvalidationScope invalidationScope)
     : m_isEnabled(element.needsStyleInvalidation())
-    , m_element(element)
+    , m_element(m_isEnabled ? &element : nullptr)
 
 {
     if (!m_isEnabled)
@@ -76,7 +76,7 @@ inline PseudoClassChangeInvalidation::PseudoClassChangeInvalidation(Element& ele
 
 inline PseudoClassChangeInvalidation::PseudoClassChangeInvalidation(Element& element, CSSSelector::PseudoClass pseudoClass, AnyValueTag)
     : m_isEnabled(element.needsStyleInvalidation())
-    , m_element(element)
+    , m_element(m_isEnabled ? &element : nullptr)
 
 {
     if (!m_isEnabled)
@@ -87,7 +87,7 @@ inline PseudoClassChangeInvalidation::PseudoClassChangeInvalidation(Element& ele
 
 inline PseudoClassChangeInvalidation::PseudoClassChangeInvalidation(Element& element, std::initializer_list<std::pair<CSSSelector::PseudoClass, bool>> pseudoClasses)
     : m_isEnabled(element.needsStyleInvalidation())
-    , m_element(element)
+    , m_element(m_isEnabled ? &element : nullptr)
 {
     if (!m_isEnabled)
         return;
@@ -98,7 +98,7 @@ inline PseudoClassChangeInvalidation::PseudoClassChangeInvalidation(Element& ele
 
 inline PseudoClassChangeInvalidation::PseudoClassChangeInvalidation(Element& element, std::initializer_list<CSSSelector::PseudoClass> pseudoClasses, AnyValueTag)
     : m_isEnabled(element.needsStyleInvalidation())
-    , m_element(element)
+    , m_element(m_isEnabled ? &element : nullptr)
 {
     if (!m_isEnabled)
         return;

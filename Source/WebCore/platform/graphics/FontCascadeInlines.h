@@ -41,6 +41,11 @@
 
 namespace WebCore {
 
+inline const Font* FontCascade::cachedPrimaryFont() const
+{
+    return m_fonts->cachedPrimaryFont();
+}
+
 inline const Font& FontCascade::primaryFont() const
 {
     if (m_fonts->cachedPrimaryFont())

@@ -277,15 +277,10 @@ private:
     void updateFontForOrientationChange();
     void updateFontForSizeChange();
 
-    void setCurrentProperty(const PropertyCascade::Property* property)
+    static void setCurrentProperty(const PropertyCascade::Property*& currentProperty, CSSToLengthConversionData& cssToLengthConversionData, const PropertyCascade::Property* property)
     {
-        if (property) {
-            m_currentProperty = property;
-            m_cssToLengthConversionData.m_property = m_currentProperty->id;
-        } else {
-            m_currentProperty = nullptr;
-            m_cssToLengthConversionData.m_property = CSSPropertyID::Invalid;
-        }
+        currentProperty = property;
+        cssToLengthConversionData.m_property = property ? property->id : CSSPropertyID::Invalid;
     }
 
     const CheckedRef<Style::ComputedStyle> m_style;
@@ -312,21 +307,26 @@ private:
 class BuilderStatePropertyScope {
 public:
     BuilderStatePropertyScope(BuilderState& state, const PropertyCascade::Property* newProperty)
-        : m_state { state }
-        , m_propertyToRestore { m_state.m_currentProperty }
+        : m_currentProperty { state.m_currentProperty }
+        , m_cssToLengthConversionData { state.m_cssToLengthConversionData }
+        , m_propertyToRestore { state.m_currentProperty }
     {
-        m_state.setCurrentProperty(newProperty);
+        BuilderState::setCurrentProperty(m_currentProperty, m_cssToLengthConversionData, newProperty);
     }
 
     ~BuilderStatePropertyScope()
     {
-        m_state.setCurrentProperty(m_propertyToRestore);
+        BuilderState::setCurrentProperty(m_currentProperty, m_cssToLengthConversionData, m_propertyToRestore);
     }
 
 private:
-    BuilderState& m_state;
+    const PropertyCascade::Property*& m_currentProperty;
+    CSSToLengthConversionData& m_cssToLengthConversionData;
     const PropertyCascade::Property* m_propertyToRestore;
 };
 
 } // namespace Style
 } // namespace WebCore
+
+// Makes Builder a complete type wherever BuilderContext::callingContextBuilder is visible.
+#include "StyleBuilder.h"

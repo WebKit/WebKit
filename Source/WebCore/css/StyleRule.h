@@ -143,7 +143,9 @@ public:
 
     void adoptSelectorList(CSSSelectorList&&);
 #if ENABLE(CSS_SELECTOR_JIT)
-    CompiledSelector& compiledSelectorForListIndex(unsigned index) const;
+    bool hasCompiledSelectors() const { return !m_compiledSelectors.isEmpty(); }
+    void ensureCompiledSelectors() const;
+    NODELETE CompiledSelector& compiledSelectorForListIndex(unsigned index) const;
     void releaseCompiledSelectors() const { m_compiledSelectors = { }; }
 #endif
 
@@ -503,12 +505,14 @@ inline void StyleRule::adoptSelectorList(CSSSelectorList&& selectors)
 
 #if ENABLE(CSS_SELECTOR_JIT)
 
-inline CompiledSelector& StyleRule::compiledSelectorForListIndex(unsigned index) const
+inline void StyleRule::ensureCompiledSelectors() const
 {
-    ASSERT(index < m_selectorList.size());
-
     if (m_compiledSelectors.isEmpty())
         m_compiledSelectors = FixedVector<CompiledSelector>(m_selectorList.size());
+}
+
+inline CompiledSelector& StyleRule::compiledSelectorForListIndex(unsigned index) const
+{
     return m_compiledSelectors[index];
 }
 

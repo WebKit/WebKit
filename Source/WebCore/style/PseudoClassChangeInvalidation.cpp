@@ -64,22 +64,22 @@ void PseudoClassChangeInvalidation::computeInvalidation(CSSSelector::PseudoClass
     bool shouldInvalidateCurrent = false;
     bool mayAffectStyleInShadowTree = false;
 
-    traverseRuleFeatures(protect(m_element), [&] (const RuleFeatureSet& features, bool mayAffectShadowTree) {
+    traverseRuleFeatures(*m_element, [&] (const RuleFeatureSet& features, bool mayAffectShadowTree) {
         if (mayAffectShadowTree && features.pseudoClasses.contains(pseudoClass))
             mayAffectStyleInShadowTree = true;
-        if (m_element.shadowRoot() && features.pseudoClassesAffectingHost.contains(pseudoClass))
+        if (m_element->shadowRoot() && features.pseudoClassesAffectingHost.contains(pseudoClass))
             shouldInvalidateCurrent = true;
     });
 
     if (mayAffectStyleInShadowTree) {
         // FIXME: We should do fine-grained invalidation for shadow tree.
-        protect(m_element)->invalidateStyleForSubtree();
+        m_element->invalidateStyleForSubtree();
     }
 
     if (shouldInvalidateCurrent)
-        protect(m_element)->invalidateStyle();
+        m_element->invalidateStyle();
 
-    for (auto& key : makePseudoClassInvalidationKeys(pseudoClass, protect(m_element)))
+    for (auto& key : makePseudoClassInvalidationKeys(pseudoClass, *m_element))
         collectRuleSets(key, value, invalidationScope);
 }
 
@@ -125,20 +125,20 @@ void PseudoClassChangeInvalidation::collectRuleSets(const PseudoClassInvalidatio
         }
     };
 
-    collect(protect(m_element)->styleResolver().ruleSets());
+    collect(m_element->styleResolver().ruleSets());
 
-    if (RefPtr shadowRoot = m_element.shadowRoot())
+    if (RefPtr shadowRoot = m_element->shadowRoot())
         collect(protect(shadowRoot->styleScope())->resolver().ruleSets(), MatchElement::Relation::Host);
 }
 
 void PseudoClassChangeInvalidation::invalidateBeforeChange()
 {
-    Invalidator::invalidateWithMatchElementRuleSets(protect(m_element), m_beforeChangeRuleSets);
+    Invalidator::invalidateWithMatchElementRuleSets(*m_element, m_beforeChangeRuleSets);
 }
 
 void PseudoClassChangeInvalidation::invalidateAfterChange()
 {
-    Invalidator::invalidateWithMatchElementRuleSets(protect(m_element), m_afterChangeRuleSets);
+    Invalidator::invalidateWithMatchElementRuleSets(*m_element, m_afterChangeRuleSets);
 }
 
 }

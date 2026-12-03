@@ -211,7 +211,7 @@ ResolvedStyle TreeResolver::styleForStyleable(const Styleable& styleable, Resolu
 
     auto unadjustedStyle = [&] {
         if (element->hasCustomStyleResolveCallbacks()) {
-            Style::ComputedStyle* shadowHostStyle = scope().shadowRoot ? m_update->elementStyle(*scope().shadowRoot->host()) : nullptr;
+            CheckedPtr<Style::ComputedStyle> shadowHostStyle = scope().shadowRoot ? m_update->elementStyle(*protect(scope().shadowRoot)->host()) : nullptr;
             if (auto customStyle = element->resolveCustomStyle(resolutionContext, shadowHostStyle))
                 return WTF::move(*customStyle);
         }
@@ -987,7 +987,7 @@ ElementUpdate TreeResolver::createAnimatedElementUpdate(ResolvedStyle&& resolved
 
         CheckedRef parentStyle = *resolutionContext.parentStyle;
         CheckedPtr parentBoxStyle = resolutionContext.parentBoxStyle;
-        Adjuster adjuster(document, parentStyle, parentBoxStyle.get(), !styleable.pseudoElementIdentifier ? styleable.element.ptr() : nullptr);
+        Adjuster adjuster(document.get(), parentStyle, parentBoxStyle.get(), !styleable.pseudoElementIdentifier ? styleable.element.ptr() : nullptr);
         adjuster.adjustAnimatedStyle(*animatedStyle, animationImpact);
 
         return { WTF::move(animatedStyle), animationImpact };
@@ -1697,7 +1697,7 @@ std::unique_ptr<Update> TreeResolver::resolve()
     if (!m_changedAnchorNames.isEmpty() || m_allAnchorNamesInvalid) {
         // If there are changes to the anchor names then loop through the existing anchors and see if any of them references those names.
         for (auto [anchorPositionedRenderer, anchors] : m_document->styleScope().anchorPositionedToAnchorMap()) {
-            auto anchorPositioned = Styleable::fromRenderer(anchorPositionedRenderer);
+            auto anchorPositioned = Styleable::fromRenderer(protect(anchorPositionedRenderer));
             if (!anchorPositioned)
                 continue;
 

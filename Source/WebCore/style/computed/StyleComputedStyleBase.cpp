@@ -128,10 +128,10 @@ void ComputedStyleBase::setCustomPropertyValue(Ref<const CustomProperty>&& value
     auto& name = value->name();
     if (isInherited) {
         if (RefPtr existingValue = m_inheritedRareData->customProperties->get(name); !existingValue || *existingValue != value.get())
-            m_inheritedRareData.access().customProperties.access().set(name, WTF::move(value));
+            protect(m_inheritedRareData.access().customProperties.access())->set(name, WTF::move(value));
     } else {
         if (RefPtr existingValue = m_nonInheritedData->rareData->customProperties->get(name); !existingValue || *existingValue != value.get())
-            m_nonInheritedData.access().rareData.access().customProperties.access().set(name, WTF::move(value));
+            protect(m_nonInheritedData.access().rareData.access().customProperties.access())->set(name, WTF::move(value));
     }
 }
 
@@ -234,11 +234,15 @@ bool ComputedStyleBase::setFontDescriptionWithoutUpdate(FontCascadeDescription&&
 
 const Font& ComputedStyleBase::primaryFont() const
 {
+    if (m_inheritedData->fontData->fontCascade.cachedPrimaryFont()) [[likely]]
+        return *m_inheritedData->fontData->fontCascade.cachedPrimaryFont();
     return m_inheritedData->fontData->fontCascade.primaryFont();
 }
 
 const FontMetrics& ComputedStyleBase::metricsOfPrimaryFont() const
 {
+    if (m_inheritedData->fontData->fontCascade.cachedPrimaryFont()) [[likely]]
+        return m_inheritedData->fontData->fontCascade.cachedPrimaryFont()->fontMetrics();
     return m_inheritedData->fontData->fontCascade.metricsOfPrimaryFont();
 }
 

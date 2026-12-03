@@ -53,7 +53,7 @@ public:
 
     void dump(TextStream&, DumpStyleValues = DumpStyleValues::All) const;
 
-    Color usedBackgroundColor() const;
+    NODELETE const Color& usedBackgroundColor() const LIFETIME_BOUND;
     bool containsCurrentColor() const;
     bool backgroundContainsCurrentColor() const;
 

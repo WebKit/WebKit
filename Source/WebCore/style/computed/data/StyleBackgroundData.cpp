@@ -61,7 +61,7 @@ bool BackgroundData::operator==(const BackgroundData& other) const
         && outline == other.outline;
 }
 
-Color BackgroundData::usedBackgroundColor() const
+const Color& BackgroundData::usedBackgroundColor() const
 {
     if (overrideBackgroundColor) [[unlikely]]
         return *overrideBackgroundColor;

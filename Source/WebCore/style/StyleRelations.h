@@ -56,7 +56,8 @@ struct Relation {
         AffectedByHasWithForwardSiblingRelationship,
         AffectedByHasWithAdjacentSiblingRelationship,
     };
-    const Element* element;
+    // Raw because the CSS selector JIT stores into this field directly (see SelectorCompiler.cpp).
+    SUPPRESS_UNCHECKED_MEMBER SUPPRESS_UNCOUNTED_MEMBER const Element* element;
     Type type;
     unsigned value;
 

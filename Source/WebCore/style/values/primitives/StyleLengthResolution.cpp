@@ -362,12 +362,12 @@ struct CSSToLengthConversionDataAdaptor {
         return frame ? frame->textZoomFactor() : 1.0f;
     }
 
-    float textSizeAdjustMultiplier(const ComputedStyle& style) const
+    float textSizeAdjustMultiplier(TextSizeAdjust textSizeAdjust) const
     {
         RefPtr document = this->document();
         if (!document)
             return 1.0f;
-        return style.textSizeAdjust().usedFontSizeMultiplier(*document).value_or(1.0f);
+        return textSizeAdjust.usedFontSizeMultiplier(*document).value_or(1.0f);
     }
 
     // Text autosizing adjusts the used font size only. Font properties compute against the unadjusted size
@@ -376,7 +376,7 @@ struct CSSToLengthConversionDataAdaptor {
     {
         if (computingFontProperty())
             return 1.0f;
-        return textSizeAdjustMultiplier(conversionData.style());
+        return textSizeAdjustMultiplier(conversionData.style().textSizeAdjust());
     }
 
     float textSizeAdjustMultiplierForRootFontUnits() const
@@ -384,7 +384,7 @@ struct CSSToLengthConversionDataAdaptor {
         if (computingFontProperty())
             return 1.0f;
         if (CheckedPtr rootStyle = conversionData.rootStyle())
-            return textSizeAdjustMultiplier(*rootStyle);
+            return textSizeAdjustMultiplier(rootStyle->textSizeAdjust());
 
         // FIXME: This should fallback to the initial style, not the element style. To fix this, we will need to make the initial style (Document::initialStyle()) available to CSSToLengthConversionData.
         return textSizeAdjustMultiplierForFontUnits();

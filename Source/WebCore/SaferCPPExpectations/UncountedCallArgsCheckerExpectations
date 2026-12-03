@@ -10,9 +10,6 @@ rendering/RenderLayerCompositor.cpp
 rendering/RenderLayerModelObject.cpp
 rendering/RenderObject.cpp
 rendering/paint/BackgroundPainter.cpp
-style/ElementRuleCollector.cpp
-style/RuleData.h
 style/StyleResolver.cpp
 style/computed/StyleComputedStyle.cpp
-style/computed/StyleComputedStyleBase.cpp
 style/values/transforms/StyleTransformList.cpp

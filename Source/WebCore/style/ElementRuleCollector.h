@@ -80,7 +80,7 @@ public:
     void addAuthorKeyframeRules(const StyleRuleKeyframe&);
 
 private:
-    void addElementStyleProperties(const StyleProperties*, CascadeLayerPriority, IsCacheable = IsCacheable::Yes, FromStyleAttribute = FromStyleAttribute::No);
+    void addElementStyleProperties(RefPtr<const StyleProperties>&&, CascadeLayerPriority, IsCacheable = IsCacheable::Yes, FromStyleAttribute = FromStyleAttribute::No);
 
     void matchUARules(const RuleSet&);
 
@@ -93,16 +93,16 @@ private:
     void matchPartPseudoElementRules(DeclarationOrigin);
     void matchPartPseudoElementRulesForScope(const Element& partMatchingElement, DeclarationOrigin);
 
-    void collectMatchingUserAgentPartRules(const MatchRequest&);
+    void collectMatchingUserAgentPartRules(const RuleSet&, const MatchRequest&);
 #if ENABLE(VIDEO)
     void matchWebVTTEmbeddedStyleRules();
 #endif
 
     void collectMatchingRules(DeclarationOrigin);
-    void collectMatchingRules(const MatchRequest&);
-    void collectMatchingRulesForList(const RuleSet::RuleDataVector*, const MatchRequest&);
-    void collectMatchingRulesForList(const RuleSet::RuleDataVector&, const MatchRequest&);
-    void collectMatchingRulesForListSlow(const RuleSet::RuleDataVector&, const MatchRequest&);
+    void collectMatchingRules(const RuleSet&, const MatchRequest&);
+    void collectMatchingRulesForList(const RuleSet::RuleDataVector*, const RuleSet&, const MatchRequest&);
+    void collectMatchingRulesForList(const RuleSet::RuleDataVector&, const RuleSet&, const MatchRequest&);
+    void collectMatchingRulesForListSlow(const RuleSet::RuleDataVector&, const RuleSet&, const MatchRequest&);
     NODELETE bool isFirstMatchModeAndHasMatchedAnyRules() const;
     struct ScopingRootWithDistance {
         RefPtr<const ContainerNode> scopingRoot;
@@ -110,8 +110,8 @@ private:
         bool matchesVisited { false };
     };
     bool ruleMatches(const RuleData&, unsigned& specificity, ScopeOrdinal, const ScopingRootWithDistance* = nullptr);
-    bool containerQueriesMatch(const RuleData&, const MatchRequest&);
-    std::pair<bool, std::optional<Vector<ScopingRootWithDistance>>> scopeRulesMatch(const RuleData&, const MatchRequest&);
+    bool containerQueriesMatch(const RuleData&, const RuleSet&, const MatchRequest&);
+    std::pair<bool, std::optional<Vector<ScopingRootWithDistance>>> scopeRulesMatch(const RuleData&, const RuleSet&, const MatchRequest&);
 
     void sortMatchedRules();
 
@@ -119,7 +119,7 @@ private:
     void sortAndTransferMatchedRules(DeclarationOrigin);
     void transferMatchedRules(DeclarationOrigin, std::optional<ScopeOrdinal> forScope = { });
 
-    void addMatchedRule(const RuleData&, unsigned specificity, unsigned scopingRootDistance, const MatchRequest&);
+    void addMatchedRule(const RuleData&, unsigned specificity, unsigned scopingRootDistance, const RuleSet&, const MatchRequest&);
     void addMatchedProperties(MatchedProperties&&, DeclarationOrigin);
 
     const Element& element() const { return m_element.get(); }
@@ -148,18 +148,18 @@ private:
     PseudoElementBoxGeneration m_pseudoElementBoxGeneration { PseudoElementBoxGeneration::NoGeneratedContent };
 };
 
-ALWAYS_INLINE void ElementRuleCollector::collectMatchingRulesForList(const RuleSet::RuleDataVector* rules, const MatchRequest& matchRequest)
+ALWAYS_INLINE void ElementRuleCollector::collectMatchingRulesForList(const RuleSet::RuleDataVector* rules, const RuleSet& ruleSet, const MatchRequest& matchRequest)
 {
     if (!rules || rules->isEmpty())
         return;
-    collectMatchingRulesForListSlow(*rules, matchRequest);
+    collectMatchingRulesForListSlow(*rules, ruleSet, matchRequest);
 }
 
-ALWAYS_INLINE void ElementRuleCollector::collectMatchingRulesForList(const RuleSet::RuleDataVector& rules, const MatchRequest& matchRequest)
+ALWAYS_INLINE void ElementRuleCollector::collectMatchingRulesForList(const RuleSet::RuleDataVector& rules, const RuleSet& ruleSet, const MatchRequest& matchRequest)
 {
     if (rules.isEmpty())
         return;
-    collectMatchingRulesForListSlow(rules, matchRequest);
+    collectMatchingRulesForListSlow(rules, ruleSet, matchRequest);
 }
 
 }
