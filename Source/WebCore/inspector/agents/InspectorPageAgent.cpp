@@ -769,6 +769,14 @@ void InspectorPageAgent::frameDetached(LocalFrame& frame)
     m_frontendDispatcher->frameDetached(identifier);
 }
 
+void InspectorPageAgent::navigatedWithinDocument(LocalFrame& frame)
+{
+    RefPtr document = frame.document();
+    if (!document)
+        return;
+    m_frontendDispatcher->navigatedWithinDocument(frameId(&frame), document->url().string(), document->baseURL().string());
+}
+
 Frame* InspectorPageAgent::frameForId(const Inspector::Protocol::Network::FrameId& frameId)
 {
     return protect(m_inspectedPage->inspectorController().identifierRegistry())->frameForId(frameId);

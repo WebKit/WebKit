@@ -382,6 +382,15 @@
             ]
         },
         {
+            "name": "navigatedWithinDocument",
+            "description": "Fired when a frame has changed its URL without loading a new document, for example through the History API, the Navigation API or a fragment navigation.",
+            "parameters": [
+                { "name": "frameId", "$ref": "Network.FrameId", "description": "Id of the frame that has navigated." },
+                { "name": "url", "type": "string", "description": "The new URL of the frame." },
+                { "name": "baseURL", "type": "string", "optional": true, "description": "Base URL that the document of the frame uses for URL completion after the navigation." }
+            ]
+        },
+        {
             "name": "defaultUserPreferencesDidChange",
             "description": "Fired when the default value of a user preference changes at the system level.",
             "targetTypes": ["page"],

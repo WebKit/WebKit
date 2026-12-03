@@ -68,6 +68,15 @@ WI.CSSStyleSheet = class CSSStyleSheet extends WI.SourceCode
         return this._parentFrame;
     }
 
+    baseURLForNode(node)
+    {
+        if (this._url && !this._inlineStyleTag && !this._inlineStyleAttribute)
+            return this._url;
+
+        let frame = this._parentFrame || node?.frame;
+        return frame?.documentBaseURL || node?.ownerDocument?.baseURL || frame?.documentURL || this._url;
+    }
+
     get origin()
     {
         return this._origin;

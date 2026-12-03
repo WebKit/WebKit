@@ -76,6 +76,7 @@ public:
     void loadEventFired(WebCore::LocalFrame&) final;
     void frameNavigated(WebCore::LocalFrame&) final;
     void frameDetached(WebCore::LocalFrame&) final;
+    void navigatedWithinDocument(WebCore::LocalFrame&) final;
     void loaderDetachedFromFrame(WebCore::DocumentLoader&) final;
     void accessibilitySettingsDidChange() final;
     void defaultUserPreferencesDidChange() final;

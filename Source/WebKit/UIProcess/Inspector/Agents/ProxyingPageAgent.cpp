@@ -190,6 +190,21 @@ void ProxyingPageAgent::provisionalFrameCreated(WebFrameProxy& frame, ProcessIde
     m_frontendDispatcher->frameAttached(IdentifierRegistry::protocolFrameId(frame.frameID(), processID), protocolFrameIdForFrameID(parentFrame->frameID()));
 }
 
+void ProxyingPageAgent::navigatedWithinDocument(IPC::Connection& connection, FrameIdentifier frameID, IPC::Untrusted<URL>&& untrustedURL, IPC::Untrusted<URL>&& untrustedBaseURL)
+{
+    RefPtr frame = WebFrameProxy::webFrame(frameID);
+    if (!frame || !protect(frame->process())->hasConnection(connection))
+        return;
+
+    auto url = WTF::move(untrustedURL).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
+    auto baseURL = WTF::move(untrustedBaseURL).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
+
+    if (auto it = m_cachedFrameDocumentInfo.find(frameID); it != m_cachedFrameDocumentInfo.end())
+        it->value.url = url;
+
+    m_frontendDispatcher->navigatedWithinDocument(protocolFrameIdForFrameID(frameID), url.string(), baseURL.string());
+}
+
 void ProxyingPageAgent::frameDestroyed(FrameIdentifier frameID)
 {
     // Called from WebFrameProxy's destruction path (via WebPageInspectorController::willDestroyFrame).
