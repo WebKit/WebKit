@@ -560,6 +560,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
         HashTable();
         ~HashTable() 
         {
+            crashIfBorrowed();
             invalidateIterators(this); 
             if (auto* table = std::exchange(m_table, nullptr))
                 deallocateTable(table);
@@ -578,10 +579,10 @@ static_assert(std::is_trivial_v<StatusBytes>);
         // When the hash table is empty, just return the same iterator for end as for begin.
         // This is more efficient because we don't have to skip all the empty and deleted
         // buckets, and iterating an empty table is a common case that's worth optimizing.
-        iterator begin() LIFETIME_BOUND { return isEmpty() ? end() : makeIterator(m_table); }
-        iterator end() LIFETIME_BOUND { return makeKnownGoodIterator(m_table + tableSize()); }
-        const_iterator begin() const LIFETIME_BOUND { return isEmpty() ? end() : makeConstIterator(m_table); }
-        const_iterator end() const LIFETIME_BOUND { return makeKnownGoodConstIterator(m_table + tableSize()); }
+        iterator begin() LIFETIME_BOUND { return isEmpty() ? end() : makeIterator(allocatedTable()); }
+        iterator end() LIFETIME_BOUND { return makeKnownGoodIterator(tableEnd()); }
+        const_iterator begin() const LIFETIME_BOUND { return isEmpty() ? end() : makeConstIterator(allocatedTable()); }
+        const_iterator end() const LIFETIME_BOUND { return makeKnownGoodConstIterator(tableEnd()); }
 
         iterator random() LIFETIME_BOUND
         {
@@ -592,7 +593,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
             while (true) {
                 unsigned index = weakRandomNumber<uint32_t>() & (tableSize() - 1);
                 if (statusBytes[index].isFull())
-                    return makeKnownGoodIterator(m_table + index);
+                    return makeKnownGoodIterator(allocatedTable() + index);
             };
         }
 
@@ -600,20 +601,19 @@ static_assert(std::is_trivial_v<StatusBytes>);
 
         unsigned size() const { return keyCount(); }
         unsigned capacity() const { return tableSize(); }
-        size_t byteSize() const { return m_table ? allocationSize(tableSize()) : 0; }
+        size_t byteSize() const { return isAllocated() ? allocationSize(tableSize()) : 0; }
         bool isEmpty() const { return !keyCount(); }
 
         void reserveInitialCapacity(unsigned keyCount)
         {
-            ASSERT(!m_table);
+            crashIfBorrowed();
+            ASSERT(!isAllocated());
             ASSERT(!tableSize());
 
             unsigned newTableSize = computeBestTableSize(keyCount);
 
             m_table = allocateTable(newTableSize);
-            setTableSize(newTableSize);
             setHashShift(hashShiftForSize(newTableSize));
-            setDeletedCount(0);
             setKeyCount(0);
         }
 
@@ -672,7 +672,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
         template<typename HashTranslator, typename T> ValueType* lookup(const T&) LIFETIME_BOUND;
         template<typename HashTranslator, typename T> ValueType* inlineLookup(const T&) LIFETIME_BOUND;
 
-        ALWAYS_INLINE bool isNullStorage() const { return !m_table; }
+        ALWAYS_INLINE bool isNullStorage() const { return !isAllocated(); }
 
 #if ASSERT_ENABLED
         void checkTableConsistency() const;
@@ -689,6 +689,27 @@ static_assert(std::is_trivial_v<StatusBytes>);
 
     private:
         static_assert(hasOneBitSet(KeyTraits::minimumTableSize) && KeyTraits::minimumTableSize >= StatusBytes::wordSize);
+
+        bool isBorrowed() const
+        {
+            if (!isAllocated())
+                return m_table == borrowedEmptyTable();
+            return deletedCountAndBorrowedBitForTable(m_table) & borrowedBit;
+        }
+
+        bool setIsBorrowed(bool isBorrowed) const
+        {
+            bool old = this->isBorrowed();
+            if (!isAllocated())
+                m_table = isBorrowed ? borrowedEmptyTable() : nullptr;
+            else if (isBorrowed)
+                deletedCountAndBorrowedBitForTable(m_table) |= borrowedBit;
+            else
+                deletedCountAndBorrowedBitForTable(m_table) &= ~borrowedBit;
+            return old;
+        }
+
+        void crashIfBorrowed() const { RELEASE_ASSERT(!isBorrowed()); }
 
         static ValueType* allocateTable(unsigned size);
         static void deallocateTable(ValueType* table);
@@ -747,13 +768,13 @@ static_assert(std::is_trivial_v<StatusBytes>);
         ValueType* rehash(Checked<unsigned> newTableSize, ValueType* entry);
         ValueType* reinsert(const ReinsertTable&, ValueType&&);
 
-        const StatusByte* statusByteFor(const ValueType* pos) const { return m_table ? statusBytes().data() + (pos - m_table) : nullptr; }
+        const StatusByte* statusByteFor(const ValueType* pos) const { return isAllocated() ? statusBytes().data() + (pos - m_table) : nullptr; }
 
-        iterator makeIterator(ValueType* pos) { return iterator(this, pos, m_table + tableSize(), statusByteFor(pos)); }
-        const_iterator makeConstIterator(ValueType* pos) const { return const_iterator(this, pos, m_table + tableSize(), statusByteFor(pos)); }
-        iterator makeKnownGoodIterator(ValueType* pos) { return iterator(this, pos, m_table + tableSize(), statusByteFor(pos), HashItemKnownGood); }
+        iterator makeIterator(ValueType* pos) { return iterator(this, pos, tableEnd(), statusByteFor(pos)); }
+        const_iterator makeConstIterator(ValueType* pos) const { return const_iterator(this, pos, tableEnd(), statusByteFor(pos)); }
+        iterator makeKnownGoodIterator(ValueType* pos) { return iterator(this, pos, tableEnd(), statusByteFor(pos), HashItemKnownGood); }
         iterator makeKnownGoodIterator(const WriteLocation& location) { return iterator(this, location.entry(), location.table + location.statusBytes.size(), &location.statusBytes[location.index], HashItemKnownGood); }
-        const_iterator makeKnownGoodConstIterator(ValueType* pos) const { return const_iterator(this, pos, m_table + tableSize(), statusByteFor(pos), HashItemKnownGood); }
+        const_iterator makeKnownGoodConstIterator(ValueType* pos) const { return const_iterator(this, pos, tableEnd(), statusByteFor(pos), HashItemKnownGood); }
 
 #if ASSERT_ENABLED
         void checkTableConsistencyExceptSize() const;
@@ -776,25 +797,45 @@ static_assert(std::is_trivial_v<StatusBytes>);
         static constexpr int deletedCountOffset = -4;
         static constexpr unsigned metadataSize = std::max(4 * sizeof(unsigned), alignof(ValueType));
 
-        unsigned tableSize() const { return m_table ? reinterpret_cast_ptr<unsigned*>(m_table)[tableSizeOffset] : 0; }
-        void setTableSize(unsigned size) const { ASSERT(m_table); reinterpret_cast_ptr<unsigned*>(m_table)[tableSizeOffset] = size; }
-        void setHashShift(unsigned shift) { ASSERT(m_table); reinterpret_cast_ptr<unsigned*>(m_table)[hashShiftOffset] = shift; }
-        unsigned keyCount() const { return m_table ? reinterpret_cast_ptr<unsigned*>(m_table)[keyCountOffset] : 0; }
-        void setKeyCount(unsigned count) const { ASSERT(m_table); reinterpret_cast_ptr<unsigned*>(m_table)[keyCountOffset] = count; }
-        unsigned deletedCount() const { ASSERT(m_table); return reinterpret_cast_ptr<unsigned*>(m_table)[deletedCountOffset]; }
-        void setDeletedCount(unsigned count) const { ASSERT(m_table); reinterpret_cast_ptr<unsigned*>(m_table)[deletedCountOffset] = count; }
+        // The high bit of the unsigned at deletedCountOffset is the borrowed bit; lookups never read that word. An empty
+        // borrowed table has no header, so m_table holds borrowedEmptyTable(), which only isAllocated() and friends may interpret.
+        static constexpr unsigned borrowedBit = 1u << 31;
+        static constexpr uintptr_t borrowedEmptyTableValue = 1;
+        static ValueType* borrowedEmptyTable() { return reinterpret_cast<ValueType*>(borrowedEmptyTableValue); }
+        ALWAYS_INLINE bool isAllocated() const { return reinterpret_cast<uintptr_t>(m_table) > borrowedEmptyTableValue; }
+        ALWAYS_INLINE ValueType* tableIfAllocated() const { return isAllocated() ? m_table : nullptr; }
+        ALWAYS_INLINE ValueType* allocatedTable() const { ASSERT(isAllocated()); return m_table; }
+        ALWAYS_INLINE ValueType* tableEnd() const { return isAllocated() ? m_table + tableSizeForTable(m_table) : nullptr; }
+
+        unsigned tableSize() const { return isAllocated() ? tableSizeForTable(m_table) : 0; }
+        void setHashShift(unsigned shift) { reinterpret_cast_ptr<unsigned*>(allocatedTable())[hashShiftOffset] = shift; }
+        unsigned keyCount() const { return isAllocated() ? reinterpret_cast_ptr<unsigned*>(m_table)[keyCountOffset] : 0; }
+        void setKeyCount(unsigned count) const { reinterpret_cast_ptr<unsigned*>(allocatedTable())[keyCountOffset] = count; }
+        unsigned deletedCount() const { return deletedCountAndBorrowedBitForTable(allocatedTable()) & ~borrowedBit; }
+        // Every mutator calls crashIfBorrowed() before it changes the deleted count, so a plain store can't clear the bit.
+        void setDeletedCount(unsigned count) const
+        {
+            ASSERT(!isBorrowed());
+            ASSERT(count < borrowedBit);
+            deletedCountAndBorrowedBitForTable(allocatedTable()) = count;
+        }
 
         // An allocation is metadata, then tableSize slots, then tableSize status bytes; m_table points at the first slot.
         static size_t allocationSize(unsigned tableSize) { return tableSize + metadataSize + static_cast<size_t>(tableSize) * sizeof(ValueType); }
         static StatusBytes statusBytesForTable(ValueType* table, unsigned tableSize) { return { reinterpret_cast<StatusByte*>(table + tableSize), tableSize }; }
         static void* mallocPointerForTable(ValueType* table) { return reinterpret_cast<uint8_t*>(table) - metadataSize; }
+        static unsigned& deletedCountAndBorrowedBitForTable(ValueType* table) { return reinterpret_cast_ptr<unsigned*>(table)[deletedCountOffset]; }
         static unsigned tableSizeForTable(const ValueType* table) { return reinterpret_cast_ptr<const unsigned*>(table)[tableSizeOffset]; }
         static unsigned hashShiftForTable(const ValueType* table) { return reinterpret_cast_ptr<const unsigned*>(table)[hashShiftOffset]; }
         static unsigned& keyCountForTable(ValueType* table) { return reinterpret_cast_ptr<unsigned*>(table)[keyCountOffset]; }
         static constexpr unsigned hashShiftForSize(unsigned tableSize) { return std::countr_zero(tableSize); }
-        StatusBytes statusBytes() const { ASSERT(m_table); return statusBytesForTable(m_table, tableSize()); }
+        StatusBytes statusBytes() const
+        {
+            ValueType* table = allocatedTable();
+            return statusBytesForTable(table, tableSizeForTable(table));
+        }
 
-        ValueType* m_table { nullptr };
+        mutable ValueType* m_table { nullptr };
 
 #if CHECK_HASHTABLE_ITERATORS
     public:
@@ -836,9 +877,9 @@ static_assert(std::is_trivial_v<StatusBytes>);
     {
         static_assert(sizeof(Value) <= 150, "Your HashTable types are too big to efficiently move when rehashing.  Consider using UniqueRef instead");
 
-        ValueType* table = m_table;
-        if (!table)
+        if (!isAllocated())
             return nullptr;
+        ValueType* table = m_table;
 
         unsigned tableSize = tableSizeForTable(table);
         unsigned h = HashTranslator::hash(key);
@@ -920,7 +961,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename HashTranslator, typename T>
     ALWAYS_INLINE auto HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::fullLookupForWriting(const T& key) -> WriteLocation
     {
-        ASSERT(m_table);
+        ASSERT(isAllocated());
 
         ValueType* table = m_table;
         unsigned tableSize = tableSizeForTable(table);
@@ -988,9 +1029,10 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename HashTranslator, typename T>
     ALWAYS_INLINE auto HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::add(T&& key, NOESCAPE const std::invocable<> auto& functor) LIFETIME_BOUND -> AddResult
     {
+        crashIfBorrowed();
         invalidateIterators(this);
 
-        if (!m_table) [[unlikely]]
+        if (!isAllocated()) [[unlikely]]
             expand();
 
         internalCheckTableConsistency();
@@ -1020,9 +1062,10 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename HashTranslator, typename T>
     inline auto HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::addPassingHashCode(T&& key, NOESCAPE const std::invocable<> auto& functor) LIFETIME_BOUND -> AddResult
     {
+        crashIfBorrowed();
         invalidateIterators(this);
 
-        if (!m_table) [[unlikely]]
+        if (!isAllocated()) [[unlikely]]
             expand();
 
         internalCheckTableConsistency();
@@ -1067,7 +1110,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template <typename HashTranslator, typename T>
     auto HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::find(const T& key) LIFETIME_BOUND -> iterator
     {
-        if (!m_table)
+        if (!isAllocated())
             return end();
 
         ValueType* entry = lookup<HashTranslator>(key);
@@ -1081,7 +1124,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template <typename HashTranslator, typename T>
     auto HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::find(const T& key) const LIFETIME_BOUND -> const_iterator
     {
-        if (!m_table)
+        if (!isAllocated())
             return end();
 
         ValueType* entry = const_cast<HashTable*>(this)->lookup<HashTranslator>(key);
@@ -1095,7 +1138,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template <typename HashTranslator, typename T>
     bool HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::contains(const T& key) const
     {
-        if (!m_table)
+        if (!isAllocated())
             return false;
 
         return const_cast<HashTable*>(this)->lookup<HashTranslator>(key);
@@ -1119,7 +1162,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     void HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::removeWithoutShrinking(ValueType* pos)
     {
-        ValueType* table = m_table;
+        ValueType* table = allocatedTable();
         unsigned index = pos - table;
         StatusBytes statusBytes = statusBytesForTable(table, tableSizeForTable(table));
         ASSERT_WITH_SECURITY_IMPLICATION(statusBytes[index].isFull());
@@ -1152,6 +1195,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     inline void HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::remove(iterator it)
     {
+        crashIfBorrowed();
         if (it == end())
             return;
 
@@ -1161,6 +1205,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     inline void HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::removeWithoutEntryConsistencyCheck(iterator it)
     {
+        crashIfBorrowed();
         if (it == end())
             return;
 
@@ -1170,6 +1215,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     inline void HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::removeWithoutEntryConsistencyCheck(const_iterator it)
     {
+        crashIfBorrowed();
         if (it == end())
             return;
 
@@ -1194,6 +1240,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     inline size_t HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::computeSize() requires (KeyTraits::hasIsWeakNullValueFunction)
     {
+        crashIfBorrowed();
         removeWeakNullEntries();
         return size();
     }
@@ -1221,6 +1268,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     inline void HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::removeWeakNullEntries() requires (KeyTraits::hasIsWeakNullValueFunction)
     {
+        crashIfBorrowed();
         removeIf([](ValueType&) {
             return false;
         });
@@ -1229,7 +1277,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     inline void HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::deleteWeakNullEntries()
     {
-        if (!m_table)
+        if (!isAllocated())
             return;
 
         StatusBytes statusBytes = this->statusBytes();
@@ -1244,7 +1292,8 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     inline bool HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::removeIf(NOESCAPE const Invocable<bool(ValueType&)> auto& functor)
     {
-        if (!m_table)
+        crashIfBorrowed();
+        if (!isAllocated())
             return false;
 
         unsigned removedBucketCount = 0;
@@ -1293,8 +1342,12 @@ static_assert(std::is_trivial_v<StatusBytes>);
     auto HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::allocateTable(unsigned size) -> ValueType*
     {
         static_assert(!(metadataSize % alignof(ValueType)));
+        // The deleted count can't reach the borrowed bit, since it never exceeds the table size.
+        ASSERT(size < borrowedBit);
 
         ValueType* table = reinterpret_cast_ptr<ValueType*>(static_cast<uint8_t*>(Malloc::malloc(allocationSize(size))) + metadataSize);
+        reinterpret_cast_ptr<unsigned*>(table)[tableSizeOffset] = size;
+        deletedCountAndBorrowedBitForTable(table) = 0;
         statusBytesForTable(table, size).clear();
         return table;
     }
@@ -1372,9 +1425,10 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     auto HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::rehash(Checked<unsigned> newTableSize, ValueType* entry) -> ValueType*
     {
+        ASSERT(!isBorrowed());
         internalCheckTableConsistencyExceptSize();
 
-        ValueType* oldTable = m_table;
+        ValueType* oldTable = tableIfAllocated();
         StatusBytes oldStatusBytes = oldTable ? statusBytes() : StatusBytes { nullptr, 0 };
 
 #if DUMP_HASHTABLE_STATS
@@ -1390,9 +1444,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
         unsigned oldKeyCount = keyCount();
         ValueType* table = allocateTable(newTableSize);
         m_table = table;
-        setTableSize(newTableSize);
         setHashShift(hashShiftForSize(newTableSize));
-        setDeletedCount(0);
         setKeyCount(oldKeyCount);
 
         auto target = makeReinsertTable(table, newTableSize);
@@ -1423,8 +1475,9 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     void HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::clear()
     {
+        crashIfBorrowed();
         invalidateIterators(this);
-        if (!m_table)
+        if (!isAllocated())
             return;
 
         deallocateTable(std::exchange(m_table, nullptr));
@@ -1448,9 +1501,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
         unsigned bestTableSize = computeBestTableSize(otherKeyCount);
         ValueType* table = allocateTable(bestTableSize);
         m_table = table;
-        setTableSize(bestTableSize);
         setHashShift(hashShiftForSize(bestTableSize));
-        setDeletedCount(0);
 
         auto target = makeReinsertTable(table, bestTableSize);
         // Iterating other skips weak null entries, so other.size() can exceed what we copy.
@@ -1469,6 +1520,8 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     void HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::swap(HashTable& other)
     {
+        crashIfBorrowed();
+        other.crashIfBorrowed();
         invalidateIterators(this);
         invalidateIterators(&other);
 
@@ -1484,6 +1537,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
     {
         if (&other == this)
             return *this;
+        crashIfBorrowed();
 
         HashTable tmp(other);
         swap(tmp);
@@ -1497,6 +1551,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
         , m_mutex(makeUnique<Lock>())
 #endif
     {
+        other.crashIfBorrowed();
         invalidateIterators(&other);
 
         m_table = std::exchange(other.m_table, nullptr);
@@ -1510,6 +1565,8 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     inline auto HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::operator=(HashTable&& other) -> HashTable&
     {
+        crashIfBorrowed();
+        other.crashIfBorrowed();
         HashTable temp = WTF::move(other);
         swap(temp);
         return *this;
@@ -1521,14 +1578,14 @@ static_assert(std::is_trivial_v<StatusBytes>);
     void HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::checkTableConsistency() const
     {
         checkTableConsistencyExceptSize();
-        ASSERT(!m_table || !shouldExpand());
+        ASSERT(!isAllocated() || !shouldExpand());
         ASSERT(!shouldShrink());
     }
 
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     void HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::checkTableConsistencyExceptSize() const
     {
-        if (!m_table)
+        if (!isAllocated())
             return;
 
         unsigned count = 0;
