@@ -95,6 +95,7 @@ public:
 #endif
 
 private:
+    void paintContentsAndDecorations(PaintInfo&, const LayoutPoint&);
     void element() const = delete;
 
     ASCIILiteral renderName() const final { return "RenderSVGRoot"_s; }
@@ -113,7 +114,6 @@ private:
     LayoutUnit computeReplacedLogicalHeight(std::optional<LayoutUnit> estimatedUsedWidth = std::nullopt) const final;
     void layout() final;
     void layoutChildren();
-    void paintObject(PaintInfo&, const LayoutPoint&) final;
     void paintContents(PaintInfo&, const LayoutPoint&);
 
     void willBeDestroyed() final;

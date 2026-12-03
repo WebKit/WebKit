@@ -30,9 +30,14 @@ class HTMLInputElement;
 // sufficient space to draw a file icon and filename. The RenderButton has a shadow node
 // associated with it to receive click/hover events.
 
+namespace Paint {
+class FormControlPainter;
+}
+
 class RenderFileUploadControl final : public RenderBlockFlow {
     WTF_MAKE_TZONE_ALLOCATED(RenderFileUploadControl);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderFileUploadControl);
+    friend class Paint::FormControlPainter;
 public:
     RenderFileUploadControl(HTMLInputElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderFileUploadControl();
@@ -50,7 +55,6 @@ private:
     void updateFromElement() override;
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidths() const override;
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() override;
-    void paintObject(PaintInfo&, const LayoutPoint&) override;
     void paintControl(PaintInfo&, const LayoutPoint&);
 
     int maxFilenameLogicalWidth() const;

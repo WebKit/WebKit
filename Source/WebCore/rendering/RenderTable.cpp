@@ -845,11 +845,6 @@ void RenderTable::addOverflowFromInFlowChildren(OptionSet<ComputeOverflowOptions
         addOverflowFromContainedBox(*section);
 }
 
-void RenderTable::paintObject(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
-{
-    Paint::TablePainter::paintObject(*this, paintInfo, paintOffset);
-}
-
 void RenderTable::adjustBorderBoxRectForPainting(LayoutRect& rect)
 {
     for (auto& caption : m_captions) {

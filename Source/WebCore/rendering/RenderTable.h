@@ -226,8 +226,6 @@ protected:
 
     ASCIILiteral renderName() const override { return "RenderTable"_s; }
 
-    void paintObject(PaintInfo&, const LayoutPoint&) final;
-
     void layout() final;
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidths(TableIntrinsics) const;
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidths() const final;

@@ -41,7 +41,7 @@ enum class CollapsedBorderSide : uint8_t {
     End
 };
 
-// Helper class for paintObject.
+// Helper class for TablePainter.
 struct CellSpan {
 public:
     explicit CellSpan(unsigned start, unsigned end)
@@ -182,7 +182,6 @@ private:
 
     void layout() override;
 
-    void paintObject(PaintInfo&, const LayoutPoint&) override;
     Color rowGroupBorderColor(CSSPropertyID borderColor) const;
     NODELETE LayoutUnit offsetLeftForRowGroupBorder(RenderTableCell*, const LayoutRect& rowGroupRect, unsigned row);
 

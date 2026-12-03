@@ -50,10 +50,9 @@ namespace Paint {
 class BlockPainter {
 public:
     static void paint(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintObject(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
 
     enum class ContentsAction : uint8_t { Paint, Skip, Stop };
-    // The parts of paintObject() before and after the contents.
+    // The block's parts of a phase before and after its contents.
     static ContentsAction paintBeforeContents(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
     static void paintAfterContents(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
 
@@ -81,6 +80,9 @@ private:
 
     void paintSubtree();
 
+    // Paints the block's part of the current phase: before contents, contents, after contents.
+    static void paintContentsAndDecorations(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
+
     static void paintView(RenderView&, PaintInfo&, const LayoutPoint& paintOffset);
 
     static LayoutPoint scrolledPaintOffset(const RenderBlock&, const LayoutPoint& paintOffset);
@@ -101,7 +103,7 @@ private:
         // The paint info state before adjusting it for the enclosing block's children, restored by
         // popParent(). Unset for the root and for stacking containers, which save it themselves.
         std::optional<PaintInfoState> savedPaintInfoState;
-        // pushContentsClip() can change the phase, so remember the one the block started with.
+        // The phase the block started with. The contents clip can split it, see contentsClipPhases().
         PaintPhase phase;
         bool pushedClip { false };
     };

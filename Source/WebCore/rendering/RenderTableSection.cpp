@@ -1160,11 +1160,6 @@ LayoutUnit RenderTableSection::horizontalRowGroupBorderWidth(RenderTableCell* ce
     return m_rowPos[row + 1] - m_rowPos[row] + (isLastRow ? outerBorderLeft(table()->writingMode()) : !row ? outerBorderRight(table()->writingMode()) : 0_lu);
 }
 
-void RenderTableSection::paintObject(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
-{
-    Paint::TablePainter::paintObject(*this, paintInfo, paintOffset);
-}
-
 void RenderTableSection::imageChanged(const Style::Image&, const IntRect*)
 {
     // FIXME: Examine cells and repaint only the rect the image paints in.

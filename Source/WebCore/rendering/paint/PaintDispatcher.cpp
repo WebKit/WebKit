@@ -76,7 +76,6 @@ void paint(RenderElement& renderer, PaintInfo& paintInfo, const LayoutPoint& pai
     case RenderObject::Type::MenuList:
     case RenderObject::Type::Meter:
     case RenderObject::Type::MultiColumnFlow:
-    case RenderObject::Type::MultiColumnSet:
     case RenderObject::Type::Progress:
     case RenderObject::Type::ScrollbarPart:
     case RenderObject::Type::SearchField:
@@ -138,6 +137,7 @@ void paint(RenderElement& renderer, PaintInfo& paintInfo, const LayoutPoint& pai
         FrameSetPainter::paint(downcast<RenderFrameSet>(renderer), paintInfo, paintOffset);
         return;
     case RenderObject::Type::LineBreak:
+    case RenderObject::Type::MultiColumnSet:
     case RenderObject::Type::MultiColumnSpannerPlaceholder:
     case RenderObject::Type::TableCol:
         return;

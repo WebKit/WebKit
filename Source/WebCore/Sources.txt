@@ -3195,6 +3195,7 @@ rendering/paint/BoxHitTester.cpp
 rendering/paint/ContentfulPaintChecker.cpp
 rendering/paint/EllipsisBoxPainter.cpp @header:RenderStyleGetters @cost:5
 rendering/paint/FormControlHitTester.cpp
+rendering/paint/FormControlPainter.cpp @header:RenderStyleGetters
 rendering/paint/FrameSetPainter.cpp
 rendering/paint/InlineBoxPainter.cpp @header:RenderStyleGetters @cost:6
 rendering/paint/MaskPainter.cpp @header:RenderStyleGetters @cost:4

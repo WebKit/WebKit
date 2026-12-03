@@ -49,10 +49,8 @@ namespace Paint {
 class TablePainter {
 public:
     static void paint(RenderTable&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintObject(RenderTable&, PaintInfo&, const LayoutPoint& paintOffset);
 
     static void paint(RenderTableSection&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintObject(RenderTableSection&, PaintInfo&, const LayoutPoint& paintOffset);
 
     // Only called for rows with a self-painting layer. The section paints the other rows cell by cell.
     static void paint(RenderTableRow&, PaintInfo&, const LayoutPoint& paintOffset);
@@ -60,6 +58,9 @@ public:
     static void paintBackgroundsBehindCell(RenderTableCell&, PaintInfo&, LayoutPoint paintOffset, RenderBox& backgroundObject, LayoutPoint backgroundPaintOffset);
 
 private:
+    // Paints the table's part of the current phase: its decorations, then the sections and captions.
+    static void paintContentsAndDecorations(RenderTable&, PaintInfo&, const LayoutPoint& paintOffset);
+
     // The collapsed borders are painted in one pass per border style, in precedence order.
     template<typename Function> static void paintCollapsedBorderPasses(RenderTable&, const PaintInfo&, NOESCAPE const Function& paintPass);
     static void paintCollapsedBordersForRow(RenderTable&, PaintInfo&, RenderTableRow&, const LayoutPoint& paintOffset);

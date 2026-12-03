@@ -127,18 +127,6 @@ int RenderFileUploadControl::maxFilenameLogicalWidth() const
         - (inputElement().icon() ? iconLogicalWidth + iconFilenameSpacing : 0));
 }
 
-void RenderFileUploadControl::paintObject(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
-{
-    if (usedStyle().visibility() != UsedVisibility::Visible)
-        return;
-    
-    if (!paintInfo.context().paintingDisabled())
-        paintControl(paintInfo, paintOffset);
-
-    // Paint the children.
-    RenderBlockFlow::paintObject(paintInfo, paintOffset);
-}
-
 void RenderFileUploadControl::paintControl(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     // Push a clip.

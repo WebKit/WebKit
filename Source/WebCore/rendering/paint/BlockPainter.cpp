@@ -30,6 +30,7 @@
 #include "BorderShapePainter.h"
 #include "BoxDecorationPainter.h"
 #include "EventRegion.h"
+#include "FormControlPainter.h"
 #include "FrameSelection.h"
 #include "GraphicsContext.h"
 #include "HTMLTextFormControlElement.h"
@@ -42,6 +43,7 @@
 #include "Logging.h"
 #include "MaskPainter.h"
 #include "Page.h"
+#include "PaintContentsClip.h"
 #include "PaintDispatcher.h"
 #include "PaintInfo.h"
 #include "PaintInfoInlines.h"
@@ -242,6 +244,8 @@ void BlockPainter::paintSubtree()
 
         if (iterator.event() == Event::EnterBlock) {
             ASSERT(m_parentStack.size() == iterator.depth() - 1);
+            // Their parts around the block are painted by paintContentsAndDecorations(), which the walk doesn't use.
+            ASSERT(!FormControlPainter::paintsPartsAroundBlock(block));
             CheckedPtr enclosingBlock = iterator.enclosingBlock();
             if (enclosingBlock && isExcludedFromNormalFlowPainting(block)) {
                 iterator.skipBlock();
@@ -270,7 +274,16 @@ void BlockPainter::paintSubtree()
                 iterator.skipBlock();
                 continue;
             }
-            parent().pushedClip = block->pushContentsClip(paintInfo, paintOffset);
+            if (block->hasContentsClip(paintInfo.phase)) {
+                auto phases = contentsClipPhases(paintInfo.phase);
+                if (phases.unclippedBefore) {
+                    paintInfo.phase = *phases.unclippedBefore;
+                    paintContentsAndDecorations(block, paintInfo, paintOffset);
+                }
+                paintInfo.phase = phases.clipped;
+                block->pushContentsClip(paintInfo, paintOffset);
+                parent().pushedClip = true;
+            }
             continue;
         }
 
@@ -306,8 +319,14 @@ void BlockPainter::paintSubtree()
             paintAfterContents(block, paintInfo, paintOffset);
             break;
         case Event::LeaveBlock:
-            if (parent().pushedClip)
-                block->popContentsClip(paintInfo, parent().phase, paintOffset);
+            if (parent().pushedClip) {
+                block->popContentsClip(paintInfo);
+                if (auto unclippedAfter = contentsClipPhases(parent().phase).unclippedAfter) {
+                    paintInfo.phase = *unclippedAfter;
+                    paintContentsAndDecorations(block, paintInfo, paintOffset);
+                }
+                paintInfo.phase = parent().phase;
+            }
             paintOverflowControls(block, paintInfo, parent().phase, paintOffset);
             popParent();
             if (iterator.isStackingContainer()) {
@@ -347,13 +366,11 @@ void BlockPainter::paint(RenderBlock& block, PaintInfo& paintInfo, const LayoutP
     if (isVisualContentClippedOut(block, paintInfo, adjustedPaintOffset))
         return;
 
-    auto phase = paintInfo.phase;
-    bool pushedClip = block.pushContentsClip(paintInfo, adjustedPaintOffset);
-    block.paintObject(paintInfo, adjustedPaintOffset);
-    if (pushedClip)
-        block.popContentsClip(paintInfo, phase, adjustedPaintOffset);
+    paintWithContentsClip(block, paintInfo, adjustedPaintOffset, [&](PaintInfo& paintInfo) {
+        paintContentsAndDecorations(block, paintInfo, adjustedPaintOffset);
+    });
 
-    paintOverflowControls(block, paintInfo, phase, adjustedPaintOffset);
+    paintOverflowControls(block, paintInfo, paintInfo.phase, adjustedPaintOffset);
 }
 
 void BlockPainter::paintView(RenderView& view, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
@@ -371,7 +388,7 @@ void BlockPainter::paintView(RenderView& view, PaintInfo& paintInfo, const Layou
     if (frameView->pagination().mode != Pagination::Mode::Unpaginated && paintInfo.shouldPaintWithinRoot(view))
         paintInfo.context().fillRect(paintInfo.rect, frameView->baseBackgroundColor());
 
-    view.paintObject(paintInfo, paintOffset);
+    paintContentsAndDecorations(view, paintInfo, paintOffset);
 }
 
 PaintInfo BlockPainter::paintInfoForBlockChildren(const RenderBlock& block, const PaintInfo& paintInfo)
@@ -521,14 +538,21 @@ static void paintDebugBoxShadowIfApplicable(const RenderBlock& block, GraphicsCo
     context.fillRect(shadowRect, Color::black);
 }
 
-void BlockPainter::paintObject(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void BlockPainter::paintContentsAndDecorations(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
-    auto action = paintBeforeContents(block, paintInfo, paintOffset);
-    if (action == ContentsAction::Stop)
+    bool paintsFormControlParts = FormControlPainter::paintsPartsAroundBlock(block);
+    if (paintsFormControlParts && !FormControlPainter::paintBeforeBlock(block, paintInfo, paintOffset))
         return;
-    if (action == ContentsAction::Paint)
-        paintContents(block, paintInfo, scrolledPaintOffset(block, paintOffset));
-    paintAfterContents(block, paintInfo, paintOffset);
+
+    auto action = paintBeforeContents(block, paintInfo, paintOffset);
+    if (action != ContentsAction::Stop) {
+        if (action == ContentsAction::Paint)
+            paintContents(block, paintInfo, scrolledPaintOffset(block, paintOffset));
+        paintAfterContents(block, paintInfo, paintOffset);
+    }
+
+    if (paintsFormControlParts)
+        FormControlPainter::paintAfterBlock(block, paintInfo, paintOffset);
 }
 
 LayoutPoint BlockPainter::scrolledPaintOffset(const RenderBlock& block, const LayoutPoint& paintOffset)

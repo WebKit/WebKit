@@ -389,43 +389,6 @@ void RenderListBox::paintItem(PaintInfo& paintInfo, const LayoutPoint& paintOffs
         paintFunction(paintInfo, paintOffset, i);
 }
 
-void RenderListBox::paintObject(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
-{
-    if (usedStyle().visibility() != UsedVisibility::Visible)
-        return;
-    
-    if (paintInfo.phase == PaintPhase::Foreground) {
-        paintItem(paintInfo, paintOffset, [this](PaintInfo& paintInfo, const LayoutPoint& paintOffset, int listItemIndex) {
-            paintItemForeground(paintInfo, paintOffset, listItemIndex);
-        });
-    }
-
-    // Paint the children.
-    RenderBlockFlow::paintObject(paintInfo, paintOffset);
-
-    switch (paintInfo.phase) {
-    // Depending on whether we have overlay scrollbars they
-    // get rendered in the foreground or background phases
-    case PaintPhase::Foreground:
-        if (protect(m_scrollbar)->isOverlayScrollbar())
-            paintScrollbar(paintInfo, paintOffset, protect(*m_scrollbar));
-        break;
-    case PaintPhase::BlockBackground:
-        if (!protect(m_scrollbar)->isOverlayScrollbar())
-            paintScrollbar(paintInfo, paintOffset, protect(*m_scrollbar));
-        break;
-    case PaintPhase::ChildBlockBackground:
-    case PaintPhase::ChildBlockBackgrounds: {
-        paintItem(paintInfo, paintOffset, [this](PaintInfo& paintInfo, const LayoutPoint& paintOffset, int listItemIndex) {
-            paintItemBackground(paintInfo, paintOffset, listItemIndex);
-        });
-        break;
-    }
-    default:
-        break;
-    }
-}
-
 bool RenderListBox::useDarkAppearance() const
 {
     return RenderBlockFlow::useDarkAppearance();

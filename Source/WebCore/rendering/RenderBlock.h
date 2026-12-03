@@ -272,8 +272,6 @@ protected:
     std::pair<LayoutUnit, LayoutUnit> intrinsicLogicalMarginStartAndEnd(const RenderBox&) const;
     inline LayoutUnit marginIntrinsicLogicalWidthForChild(const RenderBox&) const;
 
-    void paintObject(PaintInfo&, const LayoutPoint&) override;
-
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidths() const override;
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() override;
     std::optional<LayoutUnit> fixedLogicalWidthContribution(const Style::PreferredSize&) const;

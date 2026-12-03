@@ -156,8 +156,6 @@ private:
 
     LogicalExtentComputedValues computeLogicalHeight(LayoutUnit logicalHeight, LayoutUnit logicalTop) const override;
 
-    void paintObject(PaintInfo&, const LayoutPoint&) override { }
-
     LayoutUnit pageLogicalWidth() const override { return m_computedColumnWidth; }
     LayoutUnit pageLogicalHeight() const override { return m_computedColumnHeight; }
 

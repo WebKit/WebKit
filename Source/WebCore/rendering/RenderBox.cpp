@@ -63,7 +63,6 @@
 #include "LocalFrame.h"
 #include "LocalFrameViewInlines.h"
 #include "Page.h"
-#include "PaintDispatcher.h"
 #include "PaintInfo.h"
 #include "PositionedLayoutConstraints.h"
 #include "RenderBlockFlowInlines.h"
@@ -2239,24 +2238,20 @@ void RenderBox::clipToContentBoxShape(GraphicsContext& context, const LayoutPoin
     borderShape.clipToInnerShape(context, deviceScaleFactor);
 }
 
-bool RenderBox::pushContentsClip(PaintInfo& paintInfo, const LayoutPoint& accumulatedOffset)
+bool RenderBox::hasContentsClip(PaintPhase phase) const
 {
-    if (paintInfo.phase == PaintPhase::BlockBackground || paintInfo.phase == PaintPhase::SelfOutline || paintInfo.phase == PaintPhase::Mask)
+    if (phase == PaintPhase::BlockBackground || phase == PaintPhase::SelfOutline || phase == PaintPhase::Mask)
         return false;
+    bool isControlClip = phase != PaintPhase::EventRegion && hasControlClip();
+    bool isOverflowClip = hasNonVisibleOverflow() && !layer()->isSelfPaintingLayer();
+    return isControlClip || isOverflowClip;
+}
+
+void RenderBox::pushContentsClip(PaintInfo& paintInfo, const LayoutPoint& accumulatedOffset)
+{
+    ASSERT(hasContentsClip(paintInfo.phase));
 
     bool isControlClip = paintInfo.phase != PaintPhase::EventRegion && hasControlClip();
-    bool isOverflowClip = hasNonVisibleOverflow() && !layer()->isSelfPaintingLayer();
-
-    if (!isControlClip && !isOverflowClip)
-        return false;
-
-    if (paintInfo.phase == PaintPhase::Outline)
-        paintInfo.phase = PaintPhase::ChildOutlines;
-    else if (paintInfo.phase == PaintPhase::ChildBlockBackground) {
-        paintInfo.phase = PaintPhase::BlockBackground;
-        paintObject(paintInfo, accumulatedOffset);
-        paintInfo.phase = PaintPhase::ChildBlockBackgrounds;
-    }
     float snappingScaleFactor = document().pixelSnappingScaleFactor();
     FloatRect clipRect = snapRectToDevicePixels((isControlClip ? controlClipRect(accumulatedOffset) : overflowClipRect(accumulatedOffset, OverlayScrollbarSizeRelevancy::IgnoreOverlayScrollbarSize, paintInfo.phase)), snappingScaleFactor);
     paintInfo.context().save();
@@ -2267,24 +2262,16 @@ bool RenderBox::pushContentsClip(PaintInfo& paintInfo, const LayoutPoint& accumu
 
     if (paintInfo.phase == PaintPhase::EventRegion || paintInfo.phase == PaintPhase::Accessibility)
         paintInfo.regionContext->pushClip(enclosingIntRect(clipRect));
-
-    return true;
 }
 
-void RenderBox::popContentsClip(PaintInfo& paintInfo, PaintPhase originalPhase, const LayoutPoint& accumulatedOffset)
+void RenderBox::popContentsClip(PaintInfo& paintInfo)
 {
-    ASSERT(hasControlClip() || (hasNonVisibleOverflow() && !layer()->isSelfPaintingLayer()));
+    ASSERT(hasContentsClip(paintInfo.phase));
 
     if (paintInfo.phase == PaintPhase::EventRegion || paintInfo.phase == PaintPhase::Accessibility)
         paintInfo.regionContext->popClip();
 
     paintInfo.context().restore();
-    if (originalPhase == PaintPhase::Outline) {
-        paintInfo.phase = PaintPhase::SelfOutline;
-        paintObject(paintInfo, accumulatedOffset);
-        paintInfo.phase = originalPhase;
-    } else if (originalPhase == PaintPhase::ChildBlockBackground)
-        paintInfo.phase = originalPhase;
 }
 
 LayoutRect RenderBox::overflowClipRect(const LayoutPoint& location, OverlayScrollbarSizeRelevancy relevancy, PaintPhase) const

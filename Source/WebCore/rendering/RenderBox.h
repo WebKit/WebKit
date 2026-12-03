@@ -481,8 +481,10 @@ public:
     LayoutRect clipRect(const LayoutPoint& location) const;
     virtual bool hasControlClip() const { return false; }
     virtual LayoutRect controlClipRect(const LayoutPoint&) const { return LayoutRect(); }
-    bool pushContentsClip(PaintInfo&, const LayoutPoint& accumulatedOffset);
-    void popContentsClip(PaintInfo&, PaintPhase originalPhase, const LayoutPoint& accumulatedOffset);
+    // The phase decides whether the box clips its contents. See Paint::contentsClipPhases().
+    bool hasContentsClip(PaintPhase) const;
+    void pushContentsClip(PaintInfo&, const LayoutPoint& accumulatedOffset);
+    void popContentsClip(PaintInfo&);
     LayoutRect maskClipRect(const LayoutPoint& paintOffset);
 
     ControlPart* ensureControlPart();
@@ -490,7 +492,6 @@ public:
     ControlPart* ensureControlPartForBorderOnly();
     ControlPart* ensureControlPartForDecorations();
 
-    virtual void paintObject(PaintInfo&, const LayoutPoint&) { ASSERT_NOT_REACHED(); }
     void imageChanged(const Style::Image&, const IntRect* = nullptr) override;
 
     virtual void adjustBorderBoxRectForPainting(LayoutRect&) { };
