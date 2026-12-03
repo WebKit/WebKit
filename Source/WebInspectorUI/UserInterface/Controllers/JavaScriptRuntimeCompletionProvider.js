@@ -41,11 +41,12 @@ WI.JavaScriptRuntimeCompletionProvider = class JavaScriptRuntimeCompletionProvid
 
         console.assert(!WI.JavaScriptRuntimeCompletionProvider._instance);
 
+        this._completionContextGeneration = 0;
         this._ongoingCompletionRequests = 0;
         this._targetsWithCompletionObjects = new Set;
 
-        WI.debuggerManager.addEventListener(WI.DebuggerManager.Event.ActiveCallFrameDidChange, this.clearCachedPropertyNames, this);
-        WI.runtimeManager.addEventListener(WI.RuntimeManager.Event.ActiveExecutionContextChanged, this.clearCachedPropertyNames, this);
+        WI.debuggerManager.addEventListener(WI.DebuggerManager.Event.ActiveCallFrameDidChange, this._handleActiveCallFrameDidChange, this);
+        WI.runtimeManager.addEventListener(WI.RuntimeManager.Event.ActiveExecutionContextChanged, this._handleCompletionContextChanged, this);
     }
 
     // Static
@@ -150,6 +151,7 @@ WI.JavaScriptRuntimeCompletionProvider = class JavaScriptRuntimeCompletionProvid
 
         // Start an completion request. We must now decrement before calling completionController.updateCompletions.
         this._incrementOngoingCompletionRequests();
+        let contextGeneration = this._completionContextGeneration;
 
         // If the base is the same as the last time, we can reuse the property names we have already gathered.
         // Doing this eliminates delay caused by the async nature of the code below and it only calls getters
@@ -195,6 +197,11 @@ WI.JavaScriptRuntimeCompletionProvider = class JavaScriptRuntimeCompletionProvid
 
         function evaluated(result, wasThrown)
         {
+            if (contextGeneration !== this._completionContextGeneration) {
+                this._decrementOngoingCompletionRequests();
+                return;
+            }
+
             if (wasThrown || !result || result.type === "undefined" || (result.type === "object" && result.subtype === "null")) {
                 this._decrementOngoingCompletionRequests();
 
@@ -298,6 +305,11 @@ WI.JavaScriptRuntimeCompletionProvider = class JavaScriptRuntimeCompletionProvid
 
         function receivedPropertyNames(propertyNames)
         {
+            if (contextGeneration !== this._completionContextGeneration) {
+                this._decrementOngoingCompletionRequests();
+                return;
+            }
+
             console.assert(!propertyNames || Array.isArray(propertyNames));
             propertyNames = propertyNames || [];
 
@@ -434,14 +446,14 @@ WI.JavaScriptRuntimeCompletionProvider = class JavaScriptRuntimeCompletionProvid
     {
         this._ongoingCompletionRequests++;
 
-        console.assert(this._ongoingCompletionRequests <= 50, "Ongoing requests probably should not get this high. We may be missing a balancing decrement.");
+        console.assert(this._ongoingCompletionRequests <= 50, this);
     }
 
     _decrementOngoingCompletionRequests()
     {
         this._ongoingCompletionRequests--;
 
-        console.assert(this._ongoingCompletionRequests >= 0, "Unbalanced increments / decrements.");
+        console.assert(this._ongoingCompletionRequests >= 0, this);
 
         if (this._ongoingCompletionRequests > 0)
             return;
@@ -451,5 +463,17 @@ WI.JavaScriptRuntimeCompletionProvider = class JavaScriptRuntimeCompletionProvid
                 target.RuntimeAgent.releaseObjectGroup("completion");
         }
         this._targetsWithCompletionObjects.clear();
+    }
+
+    _handleActiveCallFrameDidChange()
+    {
+        if (WI.runtimeManager.useActiveCallFrame)
+            this._handleCompletionContextChanged();
+    }
+
+    _handleCompletionContextChanged()
+    {
+        ++this._completionContextGeneration;
+        this.clearCachedPropertyNames();
     }
 };

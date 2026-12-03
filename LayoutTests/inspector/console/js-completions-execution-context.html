@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+var completionContextObject = {mainFrameProperty: true};
+
+function test()
+{
+    function requestCompletions(updateCompletions)
+    {
+        let completionController = {
+            mode: WI.CodeMirrorCompletionController.Mode.FullConsoleCommandLineAPI,
+            updateCompletions,
+        };
+
+        WI.javaScriptRuntimeCompletionProvider.completionControllerCompletionsNeeded(completionController, [], "completionContextObject.", "", "", true);
+    }
+
+    let suite = InspectorTest.createAsyncSuite("console.jsCompletions.ExecutionContext");
+
+    suite.addTestCase({
+        name: "console.jsCompletions.ExecutionContext.InFlight",
+        description: "A completion response received after changing contexts should not restore old completions.",
+        async test() {
+            let mainFrame = WI.networkManager.mainFrame;
+            let subframes = WI.networkManager.frames.filter((frame) => frame !== mainFrame);
+            InspectorTest.expectEqual(subframes.length, 1, "The test page should have one subframe.");
+
+            let runtimeManager = WI.runtimeManager;
+            let previousContext = runtimeManager.activeExecutionContext;
+            let mainContext = mainFrame.pageExecutionContext;
+            let staleUpdates = 0;
+
+            WI.javaScriptRuntimeCompletionProvider.clearCachedPropertyNames();
+            runtimeManager.activeExecutionContext = mainContext;
+            requestCompletions(() => ++staleUpdates);
+
+            // Switch in the same turn, before the main frame's protocol response can be dispatched.
+            runtimeManager.activeExecutionContext = subframes[0].pageExecutionContext;
+            let subframeCompletions = await new Promise(requestCompletions);
+            InspectorTest.expectTrue(subframeCompletions.includes("subframeProperty"), "Subframe completions should include the subframe property.");
+
+            await new Promise((resolve) => mainContext.target.connection.runAfterPendingDispatches(resolve));
+            InspectorTest.expectEqual(staleUpdates, 0, "The late response must not update completions.");
+
+            let cachedCompletions = await new Promise(requestCompletions);
+            InspectorTest.expectTrue(cachedCompletions.includes("subframeProperty"), "The late response must not replace the subframe cache.");
+            InspectorTest.expectFalse(cachedCompletions.includes("mainFrameProperty"), "The subframe cache must not contain the main frame property.");
+            runtimeManager.activeExecutionContext = previousContext;
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body>
+<iframe src="resources/js-completions-execution-context-subframe.html" onload="runTest()"></iframe>
+<p>Tests that JavaScript code completions are isolated by execution context.</p>
+</body>
+</html>
+
