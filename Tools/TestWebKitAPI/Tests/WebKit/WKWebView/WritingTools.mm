@@ -1883,6 +1883,51 @@ TEST(WritingTools, Composition)
     TestWebKitAPI::Util::run(&finished);
 }
 
+TEST(WritingTools, CompositionWithUserSelectAllElement)
+{
+    RetainPtr session = adoptNS([[WTSession alloc] initWithType:WTSessionTypeComposition textViewDelegate:nil]);
+
+    RetainPtr webView = adoptNS([[WritingToolsWKWebView alloc] initWithHTMLString:@"<html><head></head><body dir='auto' style='overflow-wrap: break-word; -webkit-nbsp-mode: space; line-break: after-white-space;'><div dir='auto' style='overflow-wrap: break-word; -webkit-nbsp-mode: space; line-break: after-white-space;'>Thanks &#x200B;<span style='display: inline-block; -webkit-user-select: all;' contenteditable='false'><b><font color='#0088ff' style='color: -apple-system-blue;'>Marked Preserved Text</font></b></span>&nbsp;for teh help, she sent teh file yesterday and it were great!</div></body></html>"]);
+    [webView _setEditable:YES];
+    [webView focusDocumentBodyAndSelectAll];
+
+    RetainPtr<NSString> originalText = [webView contentsAsStringWithoutNBSP];
+    NSString *rewrittenText = @"Marked Preserved Text was a big help; she sent the file yesterday, and it was great!";
+    RetainPtr expectedText = [[originalText substringToIndex:[originalText rangeOfString:@"Marked"].location] stringByAppendingString:rewrittenText];
+
+    __block bool finished = false;
+    [[webView writingToolsDelegate] willBeginWritingToolsSession:session.get() requestContexts:^(NSArray<WTContext *> *contexts) {
+        EXPECT_EQ(1UL, contexts.count);
+
+        [[webView writingToolsDelegate] writingToolsSession:session.get() didReceiveAction:WTActionCompositionRestart];
+
+        RetainPtr contextText = [[contexts.firstObject attributedText] string];
+        auto replacementStart = [contextText rangeOfString:@"Marked"].location;
+        auto replacementRange = NSMakeRange(replacementStart, [contextText length] - replacementStart);
+
+        RetainPtr attributedText = adoptNS([[NSAttributedString alloc] initWithString:rewrittenText]);
+        [[webView writingToolsDelegate] compositionSession:session.get() didReceiveText:attributedText.get() replacementRange:replacementRange inContext:contexts.firstObject finished:YES];
+        [webView waitForNextPresentationUpdate];
+
+        EXPECT_WK_STREQ(expectedText.get(), [webView contentsAsStringWithoutNBSP]);
+
+        [[webView writingToolsDelegate] writingToolsSession:session.get() didReceiveAction:WTActionShowOriginal];
+        EXPECT_WK_STREQ(originalText.get(), [webView contentsAsStringWithoutNBSP]);
+
+        [[webView writingToolsDelegate] writingToolsSession:session.get() didReceiveAction:WTActionShowRewritten];
+        EXPECT_WK_STREQ(expectedText.get(), [webView contentsAsStringWithoutNBSP]);
+
+        [[webView writingToolsDelegate] didEndWritingToolsSession:session.get() accepted:YES];
+        [webView waitForNextPresentationUpdate];
+
+        EXPECT_WK_STREQ(expectedText.get(), [webView contentsAsStringWithoutNBSP]);
+
+        finished = true;
+    }];
+
+    TestWebKitAPI::Util::run(&finished);
+}
+
 TEST(WritingTools, CompositionRevert)
 {
     RetainPtr session = adoptNS([[WTSession alloc] initWithType:WTSessionTypeComposition textViewDelegate:nil]);

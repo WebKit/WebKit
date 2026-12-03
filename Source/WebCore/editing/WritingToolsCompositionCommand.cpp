@@ -29,7 +29,6 @@
 #include "FrameSelection.h"
 #include "ReplaceSelectionCommand.h"
 #include "TextIterator.h"
-#include "VisibleUnits.h"
 
 namespace WebCore {
 
@@ -44,8 +43,13 @@ void WritingToolsCompositionCommand::replaceContentsOfRangeWithFragment(RefPtr<D
 {
     auto contextRange = m_currentContextRange;
 
-    auto contextRangeCount = characterCount(contextRange);
-    auto resolvedCharacterRange = characterRange(contextRange, range);
+    RefPtr<Node> scopeNode = contextRange.start.container->rootEditableElement();
+    if (!scopeNode)
+        scopeNode = document();
+
+    auto scope = makeRangeSelectingNodeContents(*scopeNode);
+    auto contextRangeInScope = characterRange(scope, contextRange);
+    auto charactersOutsideContextRange = characterCount(scope) - contextRangeInScope.length;
 
     OptionSet<ReplaceSelectionCommand::CommandOption> options { ReplaceSelectionCommand::PreventNesting, ReplaceSelectionCommand::SanitizeFragment, ReplaceSelectionCommand::SelectReplacement };
     if (matchStyle == MatchStyle::Yes)
@@ -59,14 +63,11 @@ void WritingToolsCompositionCommand::replaceContentsOfRangeWithFragment(RefPtr<D
     if (!isFirstReplacement)
         setStartingSelection(startingSelection);
 
-    // Restore the context range to what it previously was, while taking into account the newly replaced contents.
-    auto newContextRange = rangeExpandedAroundRangeByCharacters(endingSelection(), resolvedCharacterRange.location, contextRangeCount - (resolvedCharacterRange.location + resolvedCharacterRange.length));
-    if (!newContextRange) {
-        ASSERT_NOT_REACHED();
-        return;
-    }
-
-    m_currentContextRange = *newContextRange;
+    // The replacement only changes content inside the context range, so the text before and after it is unchanged.
+    auto newScope = makeRangeSelectingNodeContents(*scopeNode);
+    auto newScopeCount = characterCount(newScope);
+    auto newContextRangeLength = newScopeCount > charactersOutsideContextRange ? newScopeCount - charactersOutsideContextRange : 0;
+    m_currentContextRange = resolveCharacterRange(newScope, { contextRangeInScope.location, newContextRangeLength });
 
     if (state == State::Complete) {
         // When the command is signaled to be "complete", this commits the entire command as a whole to the undo/redo stack.
