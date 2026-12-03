@@ -55,6 +55,7 @@ private:
 
     bool createTablesIfNeeded();
     void populatePageURLToIconURLsMap();
+    void addIconURLForPageURL(const String& iconURL, const String& pageURL);
     void pruneTimerFired();
     void startPruneTimer();
     void clearStatements();
@@ -70,7 +71,7 @@ private:
     const Ref<WorkQueue> m_workQueue;
     AllowDatabaseWrite m_allowDatabaseWrite { AllowDatabaseWrite::Yes };
     const UniqueRef<WebCore::SQLiteDatabase> m_db;
-    HashMap<String, ListHashSet<String>> m_pageURLToIconURLMap;
+    HashMap<String, ListHashSet<String>> m_pageURLToIconURLMap WTF_GUARDED_BY_LOCK(m_pageURLToIconURLMapLock);
     Lock m_pageURLToIconURLMapLock;
     HashMap<String, std::pair<WebCore::PlatformImagePtr, MonotonicTime>> m_loadedIcons WTF_GUARDED_BY_LOCK(m_loadedIconsLock);
     Lock m_loadedIconsLock;

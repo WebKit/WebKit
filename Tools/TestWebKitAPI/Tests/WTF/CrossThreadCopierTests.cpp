@@ -27,6 +27,7 @@
 
 #include "Helpers/Test.h"
 #include <wtf/CrossThreadCopier.h>
+#include <wtf/ListHashSet.h>
 #include <wtf/URL.h>
 #include <wtf/Variant.h>
 #include <wtf/text/CString.h>
@@ -204,6 +205,39 @@ TEST(WTF_CrossThreadCopier, HashSet)
     EXPECT_TRUE(set.isEmpty());
     for (auto& item : copy2)
         EXPECT_EQ(item.impl(), impls.get(makeUTF8CString(item)));
+}
+
+TEST(WTF_CrossThreadCopier, ListHashSet)
+{
+    HashMap<UTF8CString, StringImpl*> impls;
+    Vector<String> expected { "foo"_str, "bar"_str, "baz"_str };
+
+    ListHashSet<String> set;
+    set.add("foo"_str);
+    set.add("bar"_str);
+    set.add("baz"_str);
+    for (auto& item : set)
+        impls.add(makeUTF8CString(item), item.impl());
+
+    auto copy = crossThreadCopy(set);
+    EXPECT_EQ(copyToVector(copy), expected);
+    for (auto& item : copy)
+        EXPECT_NE(item.impl(), impls.get(makeUTF8CString(item)));
+
+    auto copy2 = crossThreadCopy(WTF::move(set));
+    EXPECT_EQ(copyToVector(copy2), expected);
+    EXPECT_TRUE(set.isEmpty());
+    for (auto& item : copy2)
+        EXPECT_EQ(item.impl(), impls.get(makeUTF8CString(item)));
+
+    static_assert(!CrossThreadCopier<ListHashSet<int>>::IsNeeded);
+    ListHashSet<int> intSet { 3, 1, 2 };
+    Vector<int> expectedInts { 3, 1, 2 };
+    auto intCopy = crossThreadCopy(intSet);
+    EXPECT_EQ(copyToVector(intCopy), expectedInts);
+    auto intCopy2 = crossThreadCopy(WTF::move(intSet));
+    EXPECT_EQ(copyToVector(intCopy2), expectedInts);
+    EXPECT_TRUE(intSet.isEmpty());
 }
 
 TEST(WTF_CrossThreadCopier, Optional)

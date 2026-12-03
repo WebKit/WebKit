@@ -274,6 +274,34 @@ struct CrossThreadCopierBase<false, false, HashSet<ObjectIdentifierGeneric<T, U>
     static Type copy(Type&& identifiers) { return WTF::move(identifiers); }
 };
 
+// Default specialization for ListHashSets of CrossThreadCopyable classes.
+template<typename T, typename HashFunctions> struct CrossThreadCopierBase<false, false, ListHashSet<T, HashFunctions>> {
+    using Type = ListHashSet<T, HashFunctions>;
+    static constexpr bool IsNeeded = CrossThreadCopier<T>::IsNeeded;
+    static Type copy(const Type& source)
+    {
+        if constexpr (!IsNeeded)
+            return source;
+        else {
+            Type destination;
+            for (auto& object : source)
+                destination.add(CrossThreadCopier<T>::copy(object));
+            return destination;
+        }
+    }
+    static Type copy(Type&& source)
+    {
+        if constexpr (!IsNeeded)
+            return WTF::move(source);
+        else {
+            Type destination;
+            while (!source.isEmpty())
+                destination.add(CrossThreadCopier<T>::copy(source.takeFirst()));
+            return destination;
+        }
+    }
+};
+
 // Default specialization for HashMaps of CrossThreadCopyable classes
 template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename TableTraitsArg>
 struct CrossThreadCopierBase<false, false, HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg>> {
