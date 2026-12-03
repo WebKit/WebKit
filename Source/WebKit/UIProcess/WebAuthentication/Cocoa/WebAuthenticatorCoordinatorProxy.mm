@@ -580,6 +580,27 @@ void WebAuthenticatorCoordinatorProxy::makeActiveConditionalAssertion()
     unpauseConditionalAssertion();
 }
 
+void WebAuthenticatorCoordinatorProxy::cancelModalRequestIfViewLeftWindow()
+{
+    if (!m_controller || m_isConditionalMediation || m_paused)
+        return;
+
+    // Re-check on the next run loop turn so a view that is only transiently detached
+    // (e.g. while being reparented) doesn't cancel a request that should survive.
+    callOnMainRunLoop([weakThis = WeakPtr { *this }] {
+        RefPtr protectedThis = weakThis;
+        if (!protectedThis || !protectedThis->m_controller || protectedThis->m_isConditionalMediation || protectedThis->m_paused)
+            return;
+
+        RefPtr webPageProxy = protectedThis->m_webPageProxy;
+        if (webPageProxy && webPageProxy->isInWindow())
+            return;
+
+        RELEASE_LOG(WebAuthn, "Cancelling modal request because the view left its window.");
+        [protectedThis->m_controller cancel];
+    });
+}
+
 inline static Vector<AuthenticatorTransport> toTransports(NSArray<ASAuthorizationSecurityKeyPublicKeyCredentialDescriptorTransport> *asTransports)
 {
     Vector<AuthenticatorTransport> transports;
