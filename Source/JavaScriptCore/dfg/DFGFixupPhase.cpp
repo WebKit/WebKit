@@ -4242,16 +4242,19 @@ private:
 
         // If the prediction of the child is Number, we attempt to convert ToNumber to Identity.
         if (node->child1()->shouldSpeculateNumber()) {
-            if ((node->op() == CallNumberConstructor && isInt32Speculation(node->getHeapPrediction())) || (!node->mayHaveDoubleResult() && !node->mayHaveBigIntResult())) {
-                // If the both predictions of this node and the child is Int32, we just convert ToNumber to Identity, that's simple.
+            bool speculateInt32;
+            if (node->op() == CallNumberConstructor) {
+                speculateInt32 = isInt32Speculation(node->getHeapPrediction())
+                    && !m_graph.hasExitSite(node->origin.semantic, Overflow);
+            } else
+                speculateInt32 = !node->mayHaveDoubleResult() && !node->mayHaveBigIntResult();
+            if (speculateInt32) {
                 if (node->child1()->shouldSpeculateInt32()) {
                     fixEdge<Int32Use>(node->child1());
                     node->convertToIdentity();
                     return;
                 }
 
-                // The another case is that the predicted type of the child is Int32, but the heap prediction tell the users that this will produce non Int32 values.
-                // In that case, let's receive the child value as a Double value and convert it to Int32. This case happens in misc-bugs-847389-jpeg2000.
                 fixEdge<DoubleRepUse>(node->child1());
                 node->setOp(DoubleAsInt32);
                 node->setArithMode(Arith::CheckOverflowAndNegativeZero);
