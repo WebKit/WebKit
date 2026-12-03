@@ -713,6 +713,7 @@ def _all_categories():
     categories = categories.union(SwiftChecker.categories)
     categories = categories.union(SwiftAssociationChecker.categories)
     categories = categories.union(SwiftBuildRegistrationChecker.categories)
+    categories = categories.union(SPIAllowlistChecker.categories)
 
     # FIXME: Consider adding all of the pep8 categories.  Since they
     #        are not too meaningful for documentation purposes, for
