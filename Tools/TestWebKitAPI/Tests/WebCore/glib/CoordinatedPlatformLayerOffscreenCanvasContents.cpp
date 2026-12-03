@@ -86,21 +86,26 @@ public:
     }
 
     // Returns the buffer of the frame, to compare it with shownBuffer().
-    CoordinatedPlatformLayerBuffer* setCanvasFrame(const IntSize& size)
+    CoordinatedPlatformLayerBuffer* setCanvasFrame(const IntSize& size, std::optional<IntRect> dirtyRect)
     {
         CoordinatedPlatformLayerBuffer* frame = nullptr;
         m_producerQueue->dispatchSync([&] {
             auto buffer = makeBuffer(size);
             frame = buffer.get();
-            m_layer->setOffscreenCanvasContentsBuffer(WTF::move(buffer));
+            m_layer->setOffscreenCanvasContentsBuffer(WTF::move(buffer), m_lastFrame.increment(), dirtyRect);
         });
         return frame;
+    }
+
+    void skipCanvasFrame()
+    {
+        m_lastFrame.increment();
     }
 
     // Shows a first 40x40 canvas frame and paints it, so that later frames are compared with it.
     CoordinatedPlatformLayerBuffer* showFirstCanvasFrame()
     {
-        auto* frame = setCanvasFrame({ 40, 40 });
+        auto* frame = setCanvasFrame({ 40, 40 }, std::nullopt);
         commitCanvasBufferSize();
         compose({ CompositionReason::RenderingUpdate });
         paint();
@@ -113,6 +118,15 @@ public:
         assertIsMainThread();
         m_layer->commitOffscreenCanvasBufferSize();
         m_layer->commitPendingRenderingUpdateProperties();
+    }
+
+    void setContentsRect(const IntRect& rect)
+    {
+        assertIsMainThread();
+        m_layer->setContentsRect(rect);
+        m_layer->commitPendingRenderingUpdateProperties();
+        compose({ CompositionReason::RenderingUpdate });
+        paint();
     }
 
     void discardCanvasFrame()
@@ -163,12 +177,13 @@ private:
     Ref<CoordinatedPlatformLayer> m_layer;
     RefPtr<SkiaCompositingLayer> m_root;
     sk_sp<SkSurface> m_surface;
+    PlaceholderFrameIdentifier m_lastFrame;
 };
 
 TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameDamagesTheWholeLayer)
 {
     CanvasContentsScene scene;
-    auto* frame = scene.setCanvasFrame({ 40, 40 });
+    auto* frame = scene.setCanvasFrame({ 40, 40 }, std::nullopt);
     scene.compose({ CompositionReason::OffscreenCanvas });
     EXPECT_EQ(scene.paint(), IntRect(100, 100, 80, 80));
     EXPECT_EQ(scene.shownBuffer(), frame);
@@ -177,7 +192,7 @@ TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameDamagesTheWhole
 TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameComesWithARenderingUpdate)
 {
     CanvasContentsScene scene;
-    auto* frame = scene.setCanvasFrame({ 40, 40 });
+    auto* frame = scene.setCanvasFrame({ 40, 40 }, std::nullopt);
     scene.compose({ CompositionReason::RenderingUpdate });
     EXPECT_EQ(scene.paint(), IntRect(100, 100, 80, 80));
     EXPECT_EQ(scene.shownBuffer(), frame);
@@ -188,7 +203,7 @@ TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFramesAreNotTakenByO
     CanvasContentsScene scene;
     scene.showFirstCanvasFrame();
 
-    auto* frame = scene.setCanvasFrame({ 40, 40 });
+    auto* frame = scene.setCanvasFrame({ 40, 40 }, std::nullopt);
     scene.compose({ CompositionReason::Animation });
     EXPECT_TRUE(scene.paint().isEmpty());
     scene.compose({ CompositionReason::AsyncScrolling });
@@ -204,8 +219,8 @@ TEST(CoordinatedPlatformLayerOffscreenCanvasContents, LastCanvasFrameIsShown)
     CanvasContentsScene scene;
     scene.showFirstCanvasFrame();
 
-    scene.setCanvasFrame({ 40, 40 });
-    auto* lastFrame = scene.setCanvasFrame({ 40, 40 });
+    scene.setCanvasFrame({ 40, 40 }, std::nullopt);
+    auto* lastFrame = scene.setCanvasFrame({ 40, 40 }, std::nullopt);
     scene.compose({ CompositionReason::OffscreenCanvas });
     EXPECT_EQ(scene.paint(), IntRect(100, 100, 80, 80));
     EXPECT_EQ(scene.shownBuffer(), lastFrame);
@@ -216,7 +231,7 @@ TEST(CoordinatedPlatformLayerOffscreenCanvasContents, DiscardedCanvasFrameIsNotS
     CanvasContentsScene scene;
     auto* firstFrame = scene.showFirstCanvasFrame();
 
-    scene.setCanvasFrame({ 40, 40 });
+    scene.setCanvasFrame({ 40, 40 }, std::nullopt);
     scene.discardCanvasFrame();
     scene.compose({ CompositionReason::OffscreenCanvas });
     EXPECT_TRUE(scene.paint().isEmpty());
@@ -229,7 +244,7 @@ TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameOfAnotherSizeWa
     auto* firstFrame = scene.showFirstCanvasFrame();
 
     // With the contents rect of the previous size, the frame would show at the wrong scale.
-    auto* frame = scene.setCanvasFrame({ 20, 20 });
+    auto* frame = scene.setCanvasFrame({ 20, 20 }, std::nullopt);
     scene.compose({ CompositionReason::OffscreenCanvas });
     EXPECT_TRUE(scene.paint().isEmpty());
     EXPECT_EQ(scene.shownBuffer(), firstFrame);
@@ -240,10 +255,124 @@ TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameOfAnotherSizeWa
     EXPECT_EQ(scene.shownBuffer(), frame);
 
     // Then frames of that size come right away again.
-    frame = scene.setCanvasFrame({ 20, 20 });
+    frame = scene.setCanvasFrame({ 20, 20 }, std::nullopt);
     scene.compose({ CompositionReason::OffscreenCanvas });
     EXPECT_EQ(scene.paint(), IntRect(100, 100, 80, 80));
     EXPECT_EQ(scene.shownBuffer(), frame);
+}
+
+TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameDamagesItsDirtyRect)
+{
+    CanvasContentsScene scene;
+    scene.showFirstCanvasFrame();
+
+    // Inflated by a texel for the filtering, scaled by 2 into the contents rect, moved to the layer position.
+    scene.setCanvasFrame({ 40, 40 }, IntRect { 10, 10, 5, 5 });
+    scene.compose({ CompositionReason::OffscreenCanvas });
+    EXPECT_EQ(scene.paint(), IntRect(118, 118, 14, 14));
+}
+
+TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameDamageCoversTheFilteringOfLargeScales)
+{
+    CanvasContentsScene scene;
+    scene.setCanvasFrame({ 20, 20 }, std::nullopt);
+    scene.commitCanvasBufferSize();
+    scene.compose({ CompositionReason::RenderingUpdate });
+    scene.paint();
+
+    // Scaled by 4, so the texel around the rect covers 4 pixels on each side.
+    scene.setCanvasFrame({ 20, 20 }, IntRect { 5, 5, 2, 2 });
+    scene.compose({ CompositionReason::OffscreenCanvas });
+    EXPECT_EQ(scene.paint(), IntRect(116, 116, 16, 16));
+}
+
+TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameWithoutChangesDamagesNothing)
+{
+    CanvasContentsScene scene;
+    auto* firstFrame = scene.showFirstCanvasFrame();
+
+    auto* frame = scene.setCanvasFrame({ 40, 40 }, IntRect { });
+    scene.compose({ CompositionReason::OffscreenCanvas });
+    EXPECT_TRUE(scene.paint().isEmpty());
+    EXPECT_NE(scene.shownBuffer(), firstFrame);
+    EXPECT_EQ(scene.shownBuffer(), frame);
+}
+
+TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFramesNotComposedYetAccumulateDamage)
+{
+    CanvasContentsScene scene;
+    scene.showFirstCanvasFrame();
+
+    scene.setCanvasFrame({ 40, 40 }, IntRect { 0, 0, 5, 5 });
+    scene.setCanvasFrame({ 40, 40 }, IntRect { 10, 10, 5, 5 });
+    scene.compose({ CompositionReason::OffscreenCanvas });
+    EXPECT_EQ(scene.paint(), IntRect(100, 100, 32, 32));
+}
+
+TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameAfterADiscardedOneDamagesTheWholeLayer)
+{
+    CanvasContentsScene scene;
+    scene.showFirstCanvasFrame();
+
+    // The rect of the next frame only describes the change from the discarded one.
+    scene.setCanvasFrame({ 40, 40 }, IntRect { 0, 0, 5, 5 });
+    scene.discardCanvasFrame();
+    scene.setCanvasFrame({ 40, 40 }, IntRect { 10, 10, 5, 5 });
+    scene.compose({ CompositionReason::OffscreenCanvas });
+    EXPECT_EQ(scene.paint(), IntRect(100, 100, 80, 80));
+}
+
+TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameAfterAMissedOneDamagesTheWholeLayer)
+{
+    CanvasContentsScene scene;
+    scene.showFirstCanvasFrame();
+
+    // The rect of the next frame only describes the change from the missed one.
+    scene.skipCanvasFrame();
+    scene.setCanvasFrame({ 40, 40 }, IntRect { 10, 10, 5, 5 });
+    scene.compose({ CompositionReason::OffscreenCanvas });
+    EXPECT_EQ(scene.paint(), IntRect(100, 100, 80, 80));
+}
+
+TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameAfterADiscardWithoutPendingFrameDamagesTheWholeLayer)
+{
+    CanvasContentsScene scene;
+    scene.showFirstCanvasFrame();
+
+    // Like a new contents display delegate for the layer, whose canvas has no frame on it yet.
+    scene.discardCanvasFrame();
+    scene.setCanvasFrame({ 40, 40 }, IntRect { 10, 10, 5, 5 });
+    scene.compose({ CompositionReason::OffscreenCanvas });
+    EXPECT_EQ(scene.paint(), IntRect(100, 100, 80, 80));
+}
+
+TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameOfAnotherSizeDamagesTheWholeLayer)
+{
+    CanvasContentsScene scene;
+    scene.showFirstCanvasFrame();
+
+    scene.setCanvasFrame({ 20, 20 }, IntRect { 0, 0, 5, 5 });
+    scene.commitCanvasBufferSize();
+    scene.compose({ CompositionReason::RenderingUpdate });
+    EXPECT_EQ(scene.paint(), IntRect(100, 100, 80, 80));
+
+    // Pending frames of different sizes cannot combine their rects either.
+    scene.setCanvasFrame({ 40, 40 }, IntRect { 0, 0, 5, 5 });
+    scene.setCanvasFrame({ 20, 20 }, IntRect { 0, 0, 5, 5 });
+    scene.compose({ CompositionReason::OffscreenCanvas });
+    EXPECT_EQ(scene.paint(), IntRect(100, 100, 80, 80));
+}
+
+TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameDamageFollowsTheContentsRect)
+{
+    CanvasContentsScene scene;
+    scene.setContentsRect({ 10, 20, 40, 40 });
+    scene.showFirstCanvasFrame();
+
+    // Inflated by a texel, not scaled, moved by the contents rect and to the layer position.
+    scene.setCanvasFrame({ 40, 40 }, IntRect { 10, 10, 5, 5 });
+    scene.compose({ CompositionReason::OffscreenCanvas });
+    EXPECT_EQ(scene.paint(), IntRect(119, 129, 7, 7));
 }
 
 } // namespace TestWebKitAPI

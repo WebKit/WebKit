@@ -32,6 +32,7 @@
 #include "FloatPoint.h"
 #include "FloatPoint3D.h"
 #include "FloatSize.h"
+#include "PlaceholderFrameIdentifier.h"
 #include "PlatformLayerIdentifier.h"
 #include "TransformationMatrix.h"
 #include <wtf/Deque.h>
@@ -186,7 +187,7 @@ public:
     void discardVideoContentsBuffer();
 #if !USE(TEXTURE_MAPPER)
     // This can be used from any thread.
-    void setOffscreenCanvasContentsBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&);
+    void setOffscreenCanvasContentsBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier, const std::optional<IntRect>& dirtyRect);
     void discardOffscreenCanvasContentsBuffer();
     // This must be used on the main thread, in the layer flush that brings the geometry for the last frame.
     void commitOffscreenCanvasBufferSize();
@@ -548,6 +549,8 @@ private:
     struct {
         Lock lock;
         std::optional<std::unique_ptr<CoordinatedPlatformLayerBuffer>> buffer WTF_GUARDED_BY_LOCK(lock);
+        std::optional<IntRect> dirtyRect WTF_GUARDED_BY_LOCK(lock);
+        PlaceholderFrameIdentifier lastFrameID WTF_GUARDED_BY_LOCK(lock);
         // The size of the last buffer, and the one committed in the rendering update that the compositor applied last.
         IntSize lastBufferSize WTF_GUARDED_BY_LOCK(lock);
         IntSize committedBufferSize WTF_GUARDED_BY_LOCK(lock);

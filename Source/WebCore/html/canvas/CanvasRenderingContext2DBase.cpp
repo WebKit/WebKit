@@ -355,6 +355,7 @@ void CanvasRenderingContext2DBase::reset()
     // CanvasRenderingContext2D.reset() behaves exactly like width/height self-assignment,
     // `ctx.width = ctx.width`.
     didUpdateCanvasSizeProperties(false);
+    notifyCanvasEntireContentsWillChange(ShouldApplyPostProcessingToDirtyRect::No);
 }
 
 void CanvasRenderingContext2DBase::clearContentsFromLayer()

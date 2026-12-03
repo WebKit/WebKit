@@ -45,7 +45,7 @@ public:
 private:
     explicit RemotePlaceholderRenderingContextSource(const WebCore::RemotePlaceholderRenderingContextIdentifier&);
 
-    void setPlaceholderBuffer(WebCore::ImageBuffer&, bool originClean, bool opaque) final;
+    void setPlaceholderBuffer(WebCore::ImageBuffer&, bool originClean, bool opaque, const std::optional<WebCore::IntRect>&) final;
 
     std::atomic<bool> m_placeholderDestroyed { false };
 };

@@ -47,13 +47,14 @@ private:
 
     // Can be used from any thread. Hands the buffer to the target layer, or keeps it for display().
     void setDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&) override;
+    void setOffscreenCanvasBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier, const std::optional<IntRect>& dirtyRect);
     void display(CoordinatedPlatformLayer&, std::optional<Damage>&&) override;
 #if !USE(TEXTURE_MAPPER)
     void setTargetLayer(CoordinatedPlatformLayer&) override;
     void clearTargetLayer(CoordinatedPlatformLayer&) override;
 #endif
 
-    bool tryCopyToLayer(ImageBuffer&, bool opaque, PlaceholderFrameIdentifier) override;
+    bool tryCopyToLayer(ImageBuffer&, bool opaque, PlaceholderFrameIdentifier, const std::optional<IntRect>& dirtyRect) override;
     bool tryDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier) override;
     bool needsFrame() override;
 

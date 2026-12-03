@@ -55,14 +55,22 @@ GraphicsLayerAsyncContentsDisplayDelegateCoordinated::~GraphicsLayerAsyncContent
 
 void GraphicsLayerAsyncContentsDisplayDelegateCoordinated::setDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& displayBuffer)
 {
+    setOffscreenCanvasBuffer(WTF::move(displayBuffer), { }, std::nullopt);
+}
+
+void GraphicsLayerAsyncContentsDisplayDelegateCoordinated::setOffscreenCanvasBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& displayBuffer, PlaceholderFrameIdentifier frame, const std::optional<IntRect>& dirtyRect)
+{
     // Hold the lock while handing the buffer over, so it cannot reach a layer after clearTargetLayer().
     Locker locker { m_displayBufferLock };
 #if !USE(TEXTURE_MAPPER)
     if (RefPtr targetLayer = m_targetLayer) {
-        targetLayer->setOffscreenCanvasContentsBuffer(WTF::move(displayBuffer));
+        targetLayer->setOffscreenCanvasContentsBuffer(WTF::move(displayBuffer), frame, dirtyRect);
         m_targetLayerHasBuffer = true;
         return;
     }
+#else
+    UNUSED_PARAM(frame);
+    UNUSED_PARAM(dirtyRect);
 #endif
     m_displayBuffer = WTF::move(displayBuffer);
 }
@@ -96,7 +104,7 @@ void GraphicsLayerAsyncContentsDisplayDelegateCoordinated::setTargetLayer(Coordi
     m_targetLayer = &layer;
     m_targetLayerHasBuffer = !!m_displayBuffer;
     if (m_displayBuffer)
-        layer.setOffscreenCanvasContentsBuffer(WTF::move(m_displayBuffer));
+        layer.setOffscreenCanvasContentsBuffer(WTF::move(m_displayBuffer), { }, std::nullopt);
 }
 
 void GraphicsLayerAsyncContentsDisplayDelegateCoordinated::clearTargetLayer(CoordinatedPlatformLayer& layer)
@@ -115,27 +123,27 @@ bool GraphicsLayerAsyncContentsDisplayDelegateCoordinated::needsFrame()
     return m_targetLayer && !m_targetLayerHasBuffer;
 }
 
-bool GraphicsLayerAsyncContentsDisplayDelegateCoordinated::tryCopyToLayer(ImageBuffer& imageBuffer, bool, PlaceholderFrameIdentifier)
+bool GraphicsLayerAsyncContentsDisplayDelegateCoordinated::tryCopyToLayer(ImageBuffer& imageBuffer, bool, PlaceholderFrameIdentifier frame, const std::optional<IntRect>& dirtyRect)
 {
     RefPtr image = ImageBuffer::sinkIntoNativeImage(imageBuffer.clone());
     if (!image)
         return false;
 
 #if USE(TEXTURE_MAPPER)
-    setDisplayBuffer(CoordinatedPlatformLayerBufferNativeImage::create(image.releaseNonNull(), nullptr));
+    setOffscreenCanvasBuffer(CoordinatedPlatformLayerBufferNativeImage::create(image.releaseNonNull(), nullptr), frame, dirtyRect);
 #else
     auto buffer = CoordinatedPlatformLayerBufferSkiaImage::create(image->platformImage(), m_threadSafeGrContext);
     if (!buffer)
         return false;
-    setDisplayBuffer(WTF::move(buffer));
+    setOffscreenCanvasBuffer(WTF::move(buffer), frame, dirtyRect);
 #endif
 
     return true;
 }
 
-bool GraphicsLayerAsyncContentsDisplayDelegateCoordinated::tryDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer, PlaceholderFrameIdentifier)
+bool GraphicsLayerAsyncContentsDisplayDelegateCoordinated::tryDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer, PlaceholderFrameIdentifier frame)
 {
-    setDisplayBuffer(WTF::move(buffer));
+    setOffscreenCanvasBuffer(WTF::move(buffer), frame, std::nullopt);
     return true;
 }
 

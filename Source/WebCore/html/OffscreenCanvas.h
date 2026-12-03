@@ -210,6 +210,9 @@ private:
     TextDirection m_inheritedDirection { TextDirection::LTR };
     bool m_detached { false };
     bool m_hasScheduledCommit { false };
+#if USE(COORDINATED_GRAPHICS)
+    std::optional<IntRect> m_dirtyRectSinceCommit;
+#endif
 #if ENABLE(WEBGL)
     bool m_hasRelevantWebGLEventListener { false };
 #endif

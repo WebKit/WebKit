@@ -146,7 +146,7 @@ public:
         , m_drawingArea(identifier)
     { }
 
-    bool tryCopyToLayer(ImageBuffer& buffer, bool opaque, PlaceholderFrameIdentifier frame) final
+    bool tryCopyToLayer(ImageBuffer& buffer, bool opaque, PlaceholderFrameIdentifier frame, const std::optional<IntRect>&) final
     {
         auto clone = buffer.clone();
         if (!clone)

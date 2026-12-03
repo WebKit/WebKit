@@ -38,6 +38,7 @@
 namespace WebCore {
 
 class ImageBuffer;
+class IntRect;
 class IntSize;
 #if USE(COORDINATED_GRAPHICS)
 class CoordinatedPlatformLayerBuffer;
@@ -58,8 +59,8 @@ public:
     // How another process names this source's placeholder, should the OffscreenCanvas be transferred on.
     const RemotePlaceholderRenderingContextIdentifier& remoteIdentifier() const LIFETIME_BOUND { return m_identifier; }
 
-    // Called by the offscreen context to submit the frame.
-    virtual void setPlaceholderBuffer(ImageBuffer&, bool originClean, bool opaque) = 0;
+    // Called by the offscreen context to submit the frame. A null dirty rect means everything changed.
+    virtual void setPlaceholderBuffer(ImageBuffer&, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect) = 0;
 
 #if PLATFORM(COCOA)
     virtual bool setPlaceholderSurface(const MachSendRight&, ContentsFormat, const IntSize&, bool, bool) { return false; }

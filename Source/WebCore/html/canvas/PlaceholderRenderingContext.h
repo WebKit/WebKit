@@ -49,7 +49,7 @@ public:
     static Ref<PlaceholderLayerContents> create() { return adoptRef(*new PlaceholderLayerContents); }
 
     // Shows the frame unless a newer one is already shown. On any thread.
-    void copyFrame(ImageBuffer&, bool opaque, PlaceholderFrameIdentifier);
+    void copyFrame(ImageBuffer&, bool opaque, PlaceholderFrameIdentifier, const std::optional<IntRect>& dirtyRect);
 #if PLATFORM(COCOA)
     bool displaySurface(const MachSendRight&, ContentsFormat, bool opaque, PlaceholderFrameIdentifier);
 #elif USE(COORDINATED_GRAPHICS)
@@ -84,7 +84,7 @@ class LocalPlaceholderRenderingContextSource final : public PlaceholderRendering
 public:
     NODELETE static Ref<LocalPlaceholderRenderingContextSource> create(PlaceholderRenderingContext&);
 
-    void setPlaceholderBuffer(ImageBuffer&, bool originClean, bool opaque) final;
+    void setPlaceholderBuffer(ImageBuffer&, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect) final;
 #if PLATFORM(COCOA)
     bool setPlaceholderSurface(const MachSendRight&, ContentsFormat, const IntSize&, bool originClean, bool opaque) final;
 #elif USE(COORDINATED_GRAPHICS)

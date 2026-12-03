@@ -49,7 +49,7 @@ RemotePlaceholderRenderingContextSource::RemotePlaceholderRenderingContextSource
 {
 }
 
-void RemotePlaceholderRenderingContextSource::setPlaceholderBuffer(ImageBuffer& buffer, bool originClean, bool opaque)
+void RemotePlaceholderRenderingContextSource::setPlaceholderBuffer(ImageBuffer& buffer, bool originClean, bool opaque, const std::optional<IntRect>&)
 {
     if (m_placeholderDestroyed)
         return;

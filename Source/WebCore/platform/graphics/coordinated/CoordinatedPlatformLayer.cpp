@@ -573,13 +573,20 @@ void CoordinatedPlatformLayer::discardVideoContentsBuffer()
     m_videoContents.buffer = std::nullopt;
 }
 
-void CoordinatedPlatformLayer::setOffscreenCanvasContentsBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer)
+void CoordinatedPlatformLayer::setOffscreenCanvasContentsBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer, PlaceholderFrameIdentifier frame, const std::optional<IntRect>& dirtyRect)
 {
     ASSERT(buffer);
     bool needsComposition;
     {
         Locker locker { m_offscreenCanvasContents.lock };
         auto size = buffer->size();
+        // The dirty rect only applies on top of the previous frame and a replaced pending frame keeps its damage.
+        auto& pendingDirtyRect = m_offscreenCanvasContents.dirtyRect;
+        if (dirtyRect && pendingDirtyRect && m_offscreenCanvasContents.lastFrameID && frame == m_offscreenCanvasContents.lastFrameID.next() && size == m_offscreenCanvasContents.lastBufferSize)
+            pendingDirtyRect->unite(*dirtyRect);
+        else
+            pendingDirtyRect = std::nullopt;
+        m_offscreenCanvasContents.lastFrameID = frame;
         m_offscreenCanvasContents.lastBufferSize = size;
         m_offscreenCanvasContents.buffer = WTF::move(buffer);
         // The rendering update that brings the new size requests the composition that shows the frame.
@@ -595,6 +602,7 @@ void CoordinatedPlatformLayer::discardOffscreenCanvasContentsBuffer()
 {
     Locker locker { m_offscreenCanvasContents.lock };
     m_offscreenCanvasContents.buffer = std::nullopt;
+    m_offscreenCanvasContents.dirtyRect = std::nullopt;
 }
 
 void CoordinatedPlatformLayer::commitOffscreenCanvasBufferSize()
@@ -1407,9 +1415,14 @@ void CoordinatedPlatformLayer::flushCompositingStateOffscreenCanvasContents(cons
         return;
 
     auto& layer = ensureTarget();
-    auto buffer = std::exchange(m_offscreenCanvasContents.buffer, std::nullopt);
-    layer.setContentsBuffer(WTF::move(*buffer));
-    layer.damageWholeLayer();
+    auto buffer = *std::exchange(m_offscreenCanvasContents.buffer, std::nullopt);
+    auto dirtyRect = std::exchange(m_offscreenCanvasContents.dirtyRect, IntRect { });
+    auto* currentBuffer = layer.contentsBuffer();
+    if (dirtyRect && currentBuffer && currentBuffer->size() == buffer->size())
+        layer.addContentsDamage(*dirtyRect, buffer->size());
+    else
+        layer.damageWholeLayer();
+    layer.setContentsBuffer(WTF::move(buffer));
 }
 
 bool CoordinatedPlatformLayer::hasPendingBackingStoreTileUpdates() const

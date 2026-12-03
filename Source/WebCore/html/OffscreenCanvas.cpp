@@ -241,6 +241,9 @@ void OffscreenCanvas::setSizeForControllingContext(IntSize newSize)
 
 void OffscreenCanvas::didUpdateSizeProperties(bool sizeChanged)
 {
+#if USE(COORDINATED_GRAPHICS)
+    m_dirtyRectSinceCommit = std::nullopt;
+#endif
     if (m_context)
         protect(m_context.get())->didUpdateCanvasSizeProperties(sizeChanged);
     notifyObserversCanvasResized();
@@ -455,6 +458,12 @@ void OffscreenCanvas::convertToBlob(ImageEncodeOptions&& options, Ref<DeferredPr
 
 void OffscreenCanvas::willUpdateContents(const std::optional<FloatRect>& rect, ShouldApplyPostProcessingToDirtyRect shouldApplyPostProcessingToDirtyRect)
 {
+#if USE(COORDINATED_GRAPHICS)
+    if (!rect)
+        m_dirtyRectSinceCommit = std::nullopt;
+    else if (m_dirtyRectSinceCommit)
+        m_dirtyRectSinceCommit->unite(intersection(enclosingIntRect(*rect), IntRect { { }, size() }));
+#endif
     scheduleCommitToPlaceholderCanvas();
     CanvasBase::willUpdateContents(rect, shouldApplyPostProcessingToDirtyRect);
 }
@@ -505,12 +514,26 @@ void OffscreenCanvas::commitToPlaceholderCanvas()
 #endif
     if (context->compositingResultsNeedUpdating())
         context->prepareForDisplay();
+#if USE(COORDINATED_GRAPHICS)
+    auto dirtyRect = std::exchange(m_dirtyRectSinceCommit, IntRect { });
+#else
+    std::optional<IntRect> dirtyRect;
+#endif
     if (context->commitToPlaceholder(*protect(m_placeholderSource)))
         return;
     RefPtr imageBuffer = context->surfaceBufferToImageBuffer(CanvasRenderingContext::SurfaceBuffer::DisplayBuffer);
-    if (!imageBuffer)
+    if (!imageBuffer) {
+#if USE(COORDINATED_GRAPHICS)
+        m_dirtyRectSinceCommit = std::nullopt;
+#endif
         return;
-    protect(m_placeholderSource)->setPlaceholderBuffer(*imageBuffer, protect(context->canvasBase())->originClean(), context->isOpaque());
+    }
+#if USE(COORDINATED_GRAPHICS)
+    // Canvas pixels match buffer pixels only at scale 1.
+    if (imageBuffer->resolutionScale() != 1)
+        dirtyRect = std::nullopt;
+#endif
+    protect(m_placeholderSource)->setPlaceholderBuffer(*imageBuffer, protect(context->canvasBase())->originClean(), context->isOpaque(), dirtyRect);
 }
 
 void OffscreenCanvas::scheduleCommitToPlaceholderCanvas()

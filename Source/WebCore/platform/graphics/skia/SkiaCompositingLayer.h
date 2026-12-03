@@ -108,6 +108,7 @@ public:
 
     void setDamagePropagationEnabled(bool enabled) { m_damagePropagationEnabled = enabled; }
     void addDamage(Damage&&);
+    void addContentsDamage(const IntRect&, const IntSize& bufferSize);
 
     bool damageWholeLayer()
     {

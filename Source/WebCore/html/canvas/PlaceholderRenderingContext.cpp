@@ -52,12 +52,12 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(PlaceholderLayerContents);
 
-void PlaceholderLayerContents::copyFrame(ImageBuffer& imageBuffer, bool opaque, PlaceholderFrameIdentifier frame)
+void PlaceholderLayerContents::copyFrame(ImageBuffer& imageBuffer, bool opaque, PlaceholderFrameIdentifier frame, const std::optional<IntRect>& dirtyRect)
 {
     Locker locker { m_lock };
     if (!m_delegate || frame <= m_frame)
         return;
-    protect(m_delegate)->tryCopyToLayer(imageBuffer, opaque, frame);
+    protect(m_delegate)->tryCopyToLayer(imageBuffer, opaque, frame, dirtyRect);
     m_frame = frame;
 }
 
@@ -136,7 +136,7 @@ std::optional<PlatformLayerIdentifier> PlaceholderLayerContents::attach(Graphics
     if (!(m_delegate = layer.createAsyncContentsDisplayDelegate(m_delegate.get())))
         return std::nullopt;
     if (buffer) {
-        protect(m_delegate)->tryCopyToLayer(*buffer, opaque, frame);
+        protect(m_delegate)->tryCopyToLayer(*buffer, opaque, frame, std::nullopt);
         m_frame = frame;
     }
 #if USE(COORDINATED_GRAPHICS)
@@ -160,10 +160,10 @@ LocalPlaceholderRenderingContextSource::LocalPlaceholderRenderingContextSource(P
 {
 }
 
-void LocalPlaceholderRenderingContextSource::setPlaceholderBuffer(ImageBuffer& imageBuffer, bool originClean, bool opaque)
+void LocalPlaceholderRenderingContextSource::setPlaceholderBuffer(ImageBuffer& imageBuffer, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect)
 {
     auto frame = m_lastFrame.increment();
-    m_layerContents->copyFrame(imageBuffer, opaque, frame);
+    m_layerContents->copyFrame(imageBuffer, opaque, frame, dirtyRect);
 
     if (!m_layerContents->needsFrameBuffers()) {
         setPlaceholderFrameWithoutBuffer(imageBuffer.truncatedLogicalSize(), frame, originClean, opaque);
@@ -186,7 +186,7 @@ void LocalPlaceholderRenderingContextSource::setPlaceholderBuffer(ImageBuffer& i
             return;
         // Compares the frames, so that a possibly already historical buffer in this main thread
         // task does not override the newest buffer that the worker thread already set.
-        protect(placeholder->layerContents())->copyFrame(*imageBuffer, opaque, frame);
+        protect(placeholder->layerContents())->copyFrame(*imageBuffer, opaque, frame, std::nullopt);
         placeholder->setPlaceholderBuffer(imageBuffer.releaseNonNull(), frame, originClean, opaque);
     });
 }

@@ -35,6 +35,7 @@
 #include "CoordinatedTileBuffer.h"
 #include "FilterOperations.h"
 #include "FontCache.h"
+#include "GeometryUtilities.h"
 #include "PlatformDisplay.h"
 #include "Region.h"
 #include "SkiaBackingStore.h"
@@ -318,6 +319,25 @@ void SkiaCompositingLayer::addDamage(Damage&& damage)
         m_layerDamage->add(damage);
     else
         m_layerDamage = WTF::move(damage);
+}
+
+void SkiaCompositingLayer::addContentsDamage(const IntRect& rect, const IntSize& bufferSize)
+{
+    if (!damagePropagationEnabled() || m_rect.isEmpty() || rect.isEmpty())
+        return;
+
+    // When the buffer is scaled, bilinear filtering lets a changed texel affect the pixels up to one texel away therefore damage one more texel around the rect.
+    IntRect bufferRect { { }, bufferSize };
+    auto rectInBuffer = rect;
+    rectInBuffer.inflate(1);
+    rectInBuffer.intersect(bufferRect);
+    if (rectInBuffer.isEmpty())
+        return;
+    auto rectInLayer = mapRect(rectInBuffer, bufferRect, m_contentsRect);
+
+    if (!m_layerDamage)
+        m_layerDamage.emplace(m_rect.size(), Damage::Mode::Rectangles, Damage::MaxRectanglesForHighResolution);
+    m_layerDamage->add(rectInLayer);
 }
 
 void SkiaCompositingLayer::LayerRectTracker::recordVisit(uint64_t id, const FloatRect& rectInFrame, Coverage coverage, FullyDamaged fullyDamaged)
