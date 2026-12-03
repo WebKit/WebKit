@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include <WebCore/RenderedDocumentMarker.h>
+#include <wtf/CheckedPtr.h>
 #include <wtf/Hasher.h>
 #include <wtf/Platform.h>
 #include <wtf/Vector.h>
@@ -34,7 +36,6 @@ namespace WebCore {
 
 class RenderBoxModelObject;
 class RenderText;
-class RenderedDocumentMarker;
 struct TextBoxSelectableRange;
 enum class DocumentMarkerType : uint32_t;
 
@@ -99,7 +100,7 @@ struct MarkedText {
     unsigned startOffset { 0 };
     unsigned endOffset { 0 };
     Type type { Type::Unmarked };
-    const RenderedDocumentMarker* marker { nullptr };
+    CheckedPtr<const RenderedDocumentMarker> marker;
     AtomString highlightName;
     int priority { 0 };
 };

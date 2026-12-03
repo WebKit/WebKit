@@ -1703,7 +1703,7 @@ void TextBoxPainter::paintPlatformDocumentMarker(const MarkedText& markedText)
     }();
 
     auto lineStyleColor = RenderTheme::singleton().documentMarkerLineColor(m_renderer, lineStyleMode);
-    if (auto* marker = markedText.marker)
+    if (CheckedPtr marker = markedText.marker)
         lineStyleColor = lineStyleColor.colorWithAlphaMultipliedBy(marker->opacity());
 
     m_paintInfo.context().drawDotsForDocumentMarker(bounds, { lineStyleMode, lineStyleColor });

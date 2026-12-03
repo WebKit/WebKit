@@ -151,7 +151,7 @@ static StyledMarkedText resolveStyleForMarkedText(const MarkedText& markedText, 
         style.alpha = 0.0;
         break;
     case MarkedText::Type::DictationStreamingOpacity:
-        if (auto* marker = markedText.marker)
+        if (CheckedPtr marker = markedText.marker)
             style.alpha = std::get<DocumentMarker::DictationStreamingOpacityData>(marker->data()).opacity;
         break;
     case MarkedText::Type::Selection: {

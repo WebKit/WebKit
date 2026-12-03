@@ -2420,7 +2420,7 @@ ExceptionOr<unsigned> Internals::markerCountForNode(Node& node, const String& ma
     return protect(document->markers())->markersFor(node, markerTypes).size();
 }
 
-ExceptionOr<RenderedDocumentMarker*> Internals::markerAt(Node& node, const String& markerType, unsigned index)
+ExceptionOr<CheckedPtr<RenderedDocumentMarker>> Internals::markerAt(Node& node, const String& markerType, unsigned index)
 {
     Ref document = node.document();
     document->updateLayout(LayoutOptions::IgnorePendingStylesheets);
@@ -2433,8 +2433,8 @@ ExceptionOr<RenderedDocumentMarker*> Internals::markerAt(Node& node, const Strin
 
     auto markers = protect(document->markers())->markersFor(node, markerTypes);
     if (markers.size() <= index)
-        return nullptr;
-    return markers[index].get();
+        return CheckedPtr<RenderedDocumentMarker> { };
+    return CheckedPtr { markers[index].get() };
 }
 
 ExceptionOr<RefPtr<Range>> Internals::markerRangeForNode(Node& node, const String& markerType, unsigned index)

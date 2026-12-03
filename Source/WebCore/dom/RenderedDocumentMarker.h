@@ -28,23 +28,18 @@
 
 #include <WebCore/DocumentMarker.h>
 #include <WebCore/FloatRect.h>
+#include <wtf/CheckedRef.h>
 #include <wtf/Markable.h>
+#include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
 #include <wtf/WallTime.h>
-
-namespace WebCore {
-class RenderedDocumentMarker;
-class FloatRect;
-}
-
-namespace WTF {
-template<typename T> struct IsDeprecatedWeakRefSmartPointerException;
-template<> struct IsDeprecatedWeakRefSmartPointerException<WebCore::RenderedDocumentMarker> : std::true_type { };
-}
+#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
-class RenderedDocumentMarker : public DocumentMarker {
+class RenderedDocumentMarker final : public DocumentMarker, public CanMakeWeakPtr<RenderedDocumentMarker>, public CanMakeCheckedPtr<RenderedDocumentMarker> {
+    WTF_MAKE_TZONE_ALLOCATED_EXPORT(RenderedDocumentMarker, WEBCORE_EXPORT);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderedDocumentMarker);
 public:
     explicit RenderedDocumentMarker(DocumentMarker&& marker)
         : DocumentMarker(WTF::move(marker))

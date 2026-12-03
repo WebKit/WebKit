@@ -449,7 +449,7 @@ void AlternativeTextController::respondToChangedSelection(const VisibleSelection
     if (!markers)
         return;
 
-    for (auto& marker : markers->markersFor(*node, DocumentMarkerType::Grammar)) {
+    for (CheckedPtr marker : markers->markersFor(*node, DocumentMarkerType::Grammar)) {
         // Grammar markers take precedence.
         ASSERT(marker);
         if (respondToMarkerAtEndOfWord(*marker, position)) {
@@ -465,7 +465,7 @@ void AlternativeTextController::respondToChangedSelection(const VisibleSelection
     if (!handled) {
         Position selectionDeepPosition = selectionPosition.deepEquivalent();
         if (selectionDeepPosition.anchorType() == Position::PositionIsOffsetInAnchor && selectionDeepPosition.containerNode() == node.get()) {
-            for (auto& marker : markers->markersFor(*node, DocumentMarkerType::Grammar)) {
+            for (CheckedPtr marker : markers->markersFor(*node, DocumentMarkerType::Grammar)) {
                 if (static_cast<int>(marker->startOffset()) < selectionDeepPosition.offsetInContainerNode()
                     && selectionDeepPosition.offsetInContainerNode() < static_cast<int>(marker->endOffset())) {
                     if (respondToMarkerAtEndOfWord(*marker, makeContainerOffsetPosition(node.copyRef(), marker->endOffset())))
@@ -477,7 +477,7 @@ void AlternativeTextController::respondToChangedSelection(const VisibleSelection
     }
 
     if (!handled) {
-        for (auto& marker : markers->markersFor(*node, DocumentMarker::allMarkers() - DocumentMarkerType::Grammar)) {
+        for (CheckedPtr marker : markers->markersFor(*node, DocumentMarker::allMarkers() - DocumentMarkerType::Grammar)) {
             // Now handle all other markers.
             ASSERT(marker);
             if (respondToMarkerAtEndOfWord(*marker, position)) {
@@ -629,7 +629,7 @@ bool AlternativeTextController::shouldStartTimerFor(const WebCore::DocumentMarke
     }
 }
 
-bool AlternativeTextController::respondToMarkerAtEndOfWord(DocumentMarker& marker, const Position& endOfWordPosition)
+bool AlternativeTextController::respondToMarkerAtEndOfWord(RenderedDocumentMarker& marker, const Position& endOfWordPosition)
 {
     if (!shouldStartTimerFor(marker, endOfWordPosition.offsetInContainerNode()))
         return false;

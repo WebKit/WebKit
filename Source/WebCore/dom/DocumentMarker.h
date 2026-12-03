@@ -45,10 +45,6 @@ using SessionID = WTF::UUID;
 
 } // namespace WebCore
 
-namespace WTF {
-template<typename T> struct IsDeprecatedWeakRefSmartPointerException;
-template<> struct IsDeprecatedWeakRefSmartPointerException<WebCore::DocumentMarker> : std::true_type { };
-}
 
 namespace WebCore {
 
@@ -107,7 +103,7 @@ enum class DocumentMarkerType : uint32_t {
 
 // A range of a node within a document that is "marked", such as the range of a misspelled word.
 // It optionally includes a description that could be displayed in the user interface.
-class DocumentMarker : public CanMakeWeakPtr<DocumentMarker> {
+class DocumentMarker {
 public:
     static constexpr OptionSet<DocumentMarkerType> allMarkers();
 

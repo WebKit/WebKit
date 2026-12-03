@@ -85,7 +85,7 @@ std::ostream& operator<<(std::ostream& os, const MarkedText& markedText)
 {
     os << "(" << markedText.startOffset << ", " << markedText.endOffset << ", " << markedText.type;
     if (markedText.marker)
-        os << static_cast<const void*>(markedText.marker);
+        os << static_cast<const void*>(markedText.marker.get());
     return os << ")";
 }
 
@@ -109,9 +109,9 @@ TEST(MarkedText, SubdivideSimple)
 
 TEST(MarkedText, SubdivideSpellingAndGrammarSimple)
 {
-    RenderedDocumentMarker grammarErrorMarker { DocumentMarker { DocumentMarkerType::Grammar, { 7, 8 } } };
+    auto grammarErrorMarker = makeUniqueRef<RenderedDocumentMarker>(DocumentMarker { DocumentMarkerType::Grammar, { 7, 8 } });
     Vector<MarkedText> expectedMarkedTexts {
-        MarkedText { grammarErrorMarker.startOffset(), grammarErrorMarker.endOffset(), MarkedText::Type::GrammarError, &grammarErrorMarker },
+        MarkedText { grammarErrorMarker->startOffset(), grammarErrorMarker->endOffset(), MarkedText::Type::GrammarError, grammarErrorMarker.ptr() },
         MarkedText { 22, 32, MarkedText::Type::SpellingError },
     };
     auto results = MarkedText::subdivide(expectedMarkedTexts);

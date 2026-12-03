@@ -42,6 +42,7 @@ class EditCommand;
 class EditCommandComposition;
 class EditorClient;
 class Event;
+class RenderedDocumentMarker;
 class TextCheckerClient;
 class VisibleSelection;
 
@@ -115,7 +116,7 @@ private:
     void recordSpellcheckerResponseForModifiedCorrection(const SimpleRange& rangeOfCorrection, const String& corrected, const String& correction);
 
     bool shouldStartTimerFor(const DocumentMarker&, int endOffset) const;
-    bool respondToMarkerAtEndOfWord(DocumentMarker&, const Position& endOfWordPosition);
+    bool respondToMarkerAtEndOfWord(RenderedDocumentMarker&, const Position& endOfWordPosition);
 
     NODELETE EditorClient* editorClient();
     
@@ -125,7 +126,7 @@ private:
 
     EventLoopTimerHandle m_timer;
     std::optional<SimpleRange> m_rangeWithAlternative;
-    WeakPtr<DocumentMarker> m_markerForLastResponse;
+    WeakPtr<RenderedDocumentMarker> m_markerForLastResponse;
     bool m_isActive { };
     bool m_isDismissedByEditing { };
     AlternativeTextType m_type;

@@ -53,6 +53,7 @@
 #include "RenderBlockFlow.h"
 #include "RenderImage.h"
 #include "RenderObjectStyle.h"
+#include "RenderedDocumentMarker.h"
 #include "SVGAElement.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGImageElement.h"

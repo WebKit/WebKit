@@ -25,11 +25,13 @@
 
 #include "config.h"
 
+#include "RenderedDocumentMarker.h"
 #include "WritingSuggestionData.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
+WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderedDocumentMarker);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(WritingSuggestionData);
 
 } // namespace WebCore

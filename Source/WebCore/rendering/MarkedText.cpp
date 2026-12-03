@@ -89,7 +89,7 @@ Vector<MarkedText> MarkedText::subdivide(const Vector<MarkedText>& markedTexts, 
                 }
                 if (frontmost) {
                     auto& frontmostMarkedText = markedTexts[offsets[*frontmost].markedTextIndex];
-                    result.append({ offsetSoFar, offsets[i].value, frontmostMarkedText.type, frontmostMarkedText.marker, frontmostMarkedText.highlightName });
+                    result.append({ offsetSoFar, offsets[i].value, frontmostMarkedText.type, frontmostMarkedText.marker.get(), frontmostMarkedText.highlightName });
                 }
             } else {
                 // The appended marked texts may not be in paint order. We will fix this up at the end of this function.
@@ -97,7 +97,7 @@ Vector<MarkedText> MarkedText::subdivide(const Vector<MarkedText>& markedTexts, 
                     auto index = offsets[j].markedTextIndex;
                     if (!processedMarkedTexts[index]) {
                         auto& markedText = markedTexts[index];
-                        result.append({ offsetSoFar, offsets[i].value, markedText.type, markedText.marker, markedText.highlightName, markedText.priority });
+                        result.append({ offsetSoFar, offsets[i].value, markedText.type, markedText.marker.get(), markedText.highlightName, markedText.priority });
                     }
                 }
             }

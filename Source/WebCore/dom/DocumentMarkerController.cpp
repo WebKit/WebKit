@@ -211,7 +211,7 @@ void DocumentMarkerController::invalidateRectsForAllMarkers()
 
     for (auto& nodeMarkers : m_markers.values()) {
         for (auto& marker : *nodeMarkers)
-            marker.invalidate();
+            protect(marker.get())->invalidate();
     }
 
     if (RefPtr page = m_document->page())
@@ -227,7 +227,7 @@ void DocumentMarkerController::invalidateRectsForMarkersInNode(Node& node)
     ASSERT(markers);
 
     for (auto& marker : *markers)
-        marker.invalidate();
+        protect(marker.get())->invalidate();
 
     if (RefPtr page = m_document->page())
         page->chrome().client().didInvalidateDocumentMarkerRects();
@@ -252,8 +252,9 @@ void DocumentMarkerController::updateRectsForInvalidatedMarkersOfType(DocumentMa
 
     bool updatedLayout = false;
     for (auto& nodeMarkers : m_markers) {
-        for (auto& marker : *nodeMarkers.value) {
-            if (marker.type() != type || marker.isValid())
+        for (auto& uniqueMarker : *nodeMarkers.value) {
+            CheckedRef marker = uniqueMarker.get();
+            if (marker->type() != type || marker->isValid())
                 continue;
             if (!updatedLayout) {
                 updateMainFrameLayoutIfNeeded(protect(m_document));
@@ -291,11 +292,12 @@ Vector<FloatRect> DocumentMarkerController::renderedRectsForMarkers(DocumentMark
         FloatRect overflowClipRect;
         if (renderer)
             overflowClipRect = renderer->absoluteClippedOverflowRectForRepaint();
-        for (auto& marker : *nodeMarkers.value) {
-            if (marker.type() != type)
+        for (auto& uniqueMarker : *nodeMarkers.value) {
+            CheckedRef marker = uniqueMarker.get();
+            if (marker->type() != type)
                 continue;
 
-            auto renderedRects = marker.unclippedAbsoluteRects();
+            auto renderedRects = marker->unclippedAbsoluteRects();
 
             // Clip document markers by their overflow clip.
             if (renderer) {
@@ -376,27 +378,27 @@ bool DocumentMarkerController::addMarker(Node& node, DocumentMarker&& newMarker)
     auto& list = m_markers.add(node, nullptr).iterator->value;
 
     if (!list) {
-        list = makeUnique<Vector<RenderedDocumentMarker>>();
-        list->append(RenderedDocumentMarker(WTF::move(newMarker)));
+        list = makeUnique<MarkerList>();
+        list->append(makeUniqueRef<RenderedDocumentMarker>(WTF::move(newMarker)));
     } else if (shouldInsertAsSeparateMarker(newMarker)) {
         // We don't merge dictation markers.
         size_t i;
         size_t numberOfMarkers = list->size();
         for (i = 0; i < numberOfMarkers; ++i) {
-            DocumentMarker marker = list->at(i);
+            DocumentMarker marker = list->at(i).get();
             if (marker.startOffset() > newMarker.startOffset())
                 break;
         }
-        list->insert(i, RenderedDocumentMarker(WTF::move(newMarker)));
+        list->insert(i, makeUniqueRef<RenderedDocumentMarker>(WTF::move(newMarker)));
     } else {
-        RenderedDocumentMarker toInsert(WTF::move(newMarker));
+        DocumentMarker toInsert(WTF::move(newMarker));
         size_t numMarkers = list->size();
         size_t i;
         // Iterate over all markers whose start offset is less than or equal to the new marker's.
         // If one of them is of the same type as the new marker and touches it or intersects with it
         // (there is at most one), remove it and adjust the new marker's start offset to encompass it.
         for (i = 0; i < numMarkers; ++i) {
-            DocumentMarker marker = list->at(i);
+            DocumentMarker marker = list->at(i).get();
             if (marker.startOffset() > toInsert.startOffset())
                 break;
             if (canMergeMarkers(marker, toInsert) && marker.endOffset() >= toInsert.startOffset()) {
@@ -411,7 +413,7 @@ bool DocumentMarkerController::addMarker(Node& node, DocumentMarker&& newMarker)
         // removing markers of the same type as the new marker which touch it or intersect with it,
         // adjusting the new marker's end offset to cover them if necessary.
         while (j < numMarkers) {
-            DocumentMarker marker = list->at(j);
+            DocumentMarker marker = list->at(j).get();
             if (marker.startOffset() > toInsert.endOffset())
                 break;
             if (canMergeMarkers(marker, toInsert)) {
@@ -425,7 +427,7 @@ bool DocumentMarkerController::addMarker(Node& node, DocumentMarker&& newMarker)
                 j++;
         }
         // At this point i points to the node before which we want to insert.
-        list->insert(i, RenderedDocumentMarker(toInsert));
+        list->insert(i, makeUniqueRef<RenderedDocumentMarker>(WTF::move(toInsert)));
     }
 
     if (CheckedPtr renderer = node.renderer())
@@ -458,17 +460,18 @@ void DocumentMarkerController::copyMarkers(Node& source, OffsetRange range, Node
         return;
 
     bool needRepaint = false;
-    for (auto& marker : *list) {
+    for (auto& uniqueMarker : *list) {
+        CheckedRef marker = uniqueMarker.get();
         // Stop if we are now past the specified range.
-        if (marker.startOffset() >= range.end)
+        if (marker->startOffset() >= range.end)
             break;
 
         // Skip marker that is before the specified range.
-        if (marker.endOffset() < range.start)
+        if (marker->endOffset() < range.start)
             continue;
 
         // Pin the marker to the specified range and apply the shift delta.
-        auto copiedMarker = marker;
+        DocumentMarker copiedMarker = marker.get();
         if (copiedMarker.startOffset() < range.start)
             copiedMarker.setStartOffset(range.start);
         if (copiedMarker.endOffset() >= range.end)
@@ -499,19 +502,19 @@ void DocumentMarkerController::removeMarkers(Node& node, OffsetRange range, Opti
 
     bool needRepaint = false;
     for (size_t i = 0; i < list->size(); ) {
-        auto& marker = list->at(i);
+        CheckedPtr marker = list->at(i).ptr();
 
         // markers are returned in order, so stop if we are now past the specified range
-        if (marker.startOffset() >= range.end)
+        if (marker->startOffset() >= range.end)
             break;
 
         // skip marker that is wrong type or before target
-        if (marker.endOffset() <= range.start || !types.contains(marker.type())) {
+        if (marker->endOffset() <= range.start || !types.contains(marker->type())) {
             i++;
             continue;
         }
 
-        if (filter && filter(marker) == FilterMarkerResult::Keep) {
+        if (filter && filter(*marker) == FilterMarkerResult::Keep) {
             i++;
             continue;
         }
@@ -519,7 +522,8 @@ void DocumentMarkerController::removeMarkers(Node& node, OffsetRange range, Opti
         // At this point we know that marker and target intersect in some way.
         needRepaint = true;
 
-        DocumentMarker copiedMarker = marker;
+        DocumentMarker copiedMarker = *marker;
+        marker = nullptr;
         list->removeAt(i);
         if (overlapRule == RemovePartiallyOverlappingMarker::Yes)
             continue;
@@ -528,12 +532,12 @@ void DocumentMarkerController::removeMarkers(Node& node, OffsetRange range, Opti
         if (range.start > copiedMarker.startOffset()) {
             auto newLeft = copiedMarker;
             newLeft.setEndOffset(range.start);
-            list->insert(i, RenderedDocumentMarker(WTF::move(newLeft)));
+            list->insert(i, makeUniqueRef<RenderedDocumentMarker>(WTF::move(newLeft)));
             i++;
         }
         if (copiedMarker.endOffset() > range.end) {
             copiedMarker.setStartOffset(range.end);
-            list->insert(i, RenderedDocumentMarker(WTF::move(copiedMarker)));
+            list->insert(i, makeUniqueRef<RenderedDocumentMarker>(WTF::move(copiedMarker)));
             i++;
         }
     }
@@ -550,7 +554,7 @@ void DocumentMarkerController::removeMarkers(Node& node, OffsetRange range, Opti
     }
 }
 
-WeakPtr<DocumentMarker> DocumentMarkerController::markerContainingPoint(const LayoutPoint& point, DocumentMarkerType type)
+WeakPtr<RenderedDocumentMarker> DocumentMarkerController::markerContainingPoint(const LayoutPoint& point, DocumentMarkerType type)
 {
     if (!possiblyHasMarkers(type))
         return nullptr;
@@ -558,9 +562,10 @@ WeakPtr<DocumentMarker> DocumentMarkerController::markerContainingPoint(const La
 
     updateRectsForInvalidatedMarkersOfType(type);
     for (auto& nodeMarkers : m_markers.values()) {
-        for (auto& marker : *nodeMarkers) {
-            if (marker.type() == type && marker.contains(point))
-                return marker;
+        for (auto& uniqueMarker : *nodeMarkers) {
+            CheckedRef marker = uniqueMarker.get();
+            if (marker->type() == type && marker->contains(point))
+                return marker.get();
         }
     }
     return nullptr;
@@ -576,9 +581,10 @@ Vector<WeakPtr<RenderedDocumentMarker>> DocumentMarkerController::markersFor(Nod
     if (!list)
         return result;
 
-    for (auto& marker : *list) {
-        if (types.contains(marker.type()))
-            result.append(marker);
+    for (auto& uniqueMarker : *list) {
+        CheckedRef marker = uniqueMarker.get();
+        if (types.contains(marker->type()))
+            result.append(marker.get());
     }
 
     return result;
@@ -600,8 +606,9 @@ void DocumentMarkerController::applyToCollapsedRangeMarker(const SimpleRange& ra
     Ref node = range.startContainer();
     if (auto list = m_markers.get(node.ptr())) {
         auto offsetRange = characterDataOffsetRange(range, node.get());
-        for (auto& marker : *list) {
-            if (marker.startOffset() != marker.endOffset() || marker.endOffset() != offsetRange.end || !types.contains(marker.type()))
+        for (auto& uniqueMarker : *list) {
+            CheckedRef marker = uniqueMarker.get();
+            if (marker->startOffset() != marker->endOffset() || marker->endOffset() != offsetRange.end || !types.contains(marker->type()))
                 break;
 
             if (function(node.get(), marker))
@@ -620,11 +627,12 @@ void DocumentMarkerController::forEach<DocumentMarkerController::IterationDirect
     for (Ref node : intersectingNodes(range)) {
         if (auto list = m_markers.get(node.ptr())) {
             auto offsetRange = characterDataOffsetRange(range, node.get());
-            for (auto& marker : *list) {
+            for (auto& uniqueMarker : *list) {
+                CheckedRef marker = uniqueMarker.get();
                 // Markers are stored in order, so stop if we are now past the specified range.
-                if (marker.startOffset() >= offsetRange.end)
+                if (marker->startOffset() >= offsetRange.end)
                     break;
-                if (marker.endOffset() > offsetRange.start && types.contains(marker.type())) {
+                if (marker->endOffset() > offsetRange.start && types.contains(marker->type())) {
                     if (function(node, marker))
                         return;
                 }
@@ -652,7 +660,7 @@ void DocumentMarkerController::forEach<DocumentMarkerController::IterationDirect
         auto markers = markersFor(node, types);
 
         for (auto markerIterator = markers.rbegin(); markerIterator != markers.rend(); ++markerIterator) {
-            auto marker = *markerIterator;
+            CheckedPtr marker = markerIterator->get();
             if (!marker)
                 continue;
 
@@ -672,8 +680,9 @@ void DocumentMarkerController::forEachOfTypes(OptionSet<DocumentMarkerType> type
     ASSERT(!m_markers.isEmpty());
 
     for (auto& nodeMarkers : m_markers) {
-        for (auto& marker : *nodeMarkers.value) {
-            if (!types.contains(marker.type()))
+        for (auto& uniqueMarker : *nodeMarkers.value) {
+            CheckedRef marker = uniqueMarker.get();
+            if (!types.contains(marker->type()))
                 continue;
 
             Ref node = nodeMarkers.key;
@@ -750,22 +759,23 @@ OptionSet<DocumentMarkerType> DocumentMarkerController::removeMarkersFromList(Ma
         auto list = iterator->value.get();
 
         for (size_t i = 0; i != list->size(); ) {
-            auto& marker = list->at(i);
+            CheckedPtr marker = list->at(i).ptr();
 
             // skip nodes that are not of the specified type
-            auto markerType = marker.type();
+            auto markerType = marker->type();
             if (!types.contains(markerType)) {
                 ++i;
                 continue;
             }
 
-            if (filter && filter(marker) == FilterMarkerResult::Keep) {
+            if (filter && filter(*marker) == FilterMarkerResult::Keep) {
                 ++i;
                 removedMarkerTypes.remove(markerType);
                 continue;
             }
 
             // pitch the old marker
+            marker = nullptr;
             list->removeAt(i);
             needsRepainting = true;
             // i now is the index of the next marker
@@ -796,7 +806,7 @@ void DocumentMarkerController::repaintMarkers(OptionSet<DocumentMarkerType> type
 
     for (auto& nodeMarkers : m_markers) {
         for (auto& marker : *nodeMarkers.value) {
-            if (types.contains(marker.type())) {
+            if (types.contains(protect(marker.get())->type())) {
                 if (CheckedPtr renderer = nodeMarkers.key->renderer())
                     renderer->repaint();
                 break;
@@ -817,37 +827,39 @@ void DocumentMarkerController::shiftMarkers(Node& node, unsigned startOffset, in
 
     bool didShiftMarker = false;
     for (size_t i = 0; i != list->size(); ) {
-        auto& marker = list->at(i);
+        CheckedPtr marker = list->at(i).ptr();
 
 #if PLATFORM(IOS_FAMILY)
         // FIXME: No obvious reason this should be iOS-specific. Remove the #if at some point.
-        auto targetStartOffset = clampTo<unsigned>(static_cast<int>(marker.startOffset()) + delta);
-        auto targetEndOffset = clampTo<unsigned>(static_cast<int>(marker.endOffset()) + delta);
+        auto targetStartOffset = clampTo<unsigned>(static_cast<int>(marker->startOffset()) + delta);
+        auto targetEndOffset = clampTo<unsigned>(static_cast<int>(marker->endOffset()) + delta);
 #endif
 
-        if (marker.startOffset() >= startOffset) {
+        if (marker->startOffset() >= startOffset) {
             // There is no need to adjust or remove the marker if it's before the start of the
             // text being removed.
 
 #if PLATFORM(IOS_FAMILY)
             if (targetStartOffset >= node.length() || targetEndOffset <= 0) {
+                marker = nullptr;
                 list->removeAt(i);
                 continue;
             }
 #endif
 
-            ASSERT((int)marker.startOffset() + delta >= 0);
-            marker.shiftOffsets(delta);
+            ASSERT((int)marker->startOffset() + delta >= 0);
+            marker->shiftOffsets(delta);
             didShiftMarker = true;
         }
 #if PLATFORM(IOS_FAMILY)
         // FIXME: No obvious reason this should be iOS-specific. Remove the #if at some point.
-        else if (marker.endOffset() > startOffset) {
-            if (targetEndOffset <= marker.startOffset()) {
+        else if (marker->endOffset() > startOffset) {
+            if (targetEndOffset <= marker->startOffset()) {
+                marker = nullptr;
                 list->removeAt(i);
                 continue;
             }
-            marker.setEndOffset(std::min(targetEndOffset, node.length()));
+            marker->setEndOffset(std::min(targetEndOffset, node.length()));
             didShiftMarker = true;
         }
 #endif
@@ -1000,7 +1012,7 @@ void DocumentMarkerController::showMarkers() const
     fprintf(stderr, "%d nodes have markers:\n", m_markers.size());
     for (auto& nodeMarkers : m_markers) {
         fprintf(stderr, "%p", nodeMarkers.key.ptr());
-        for (auto& marker : *nodeMarkers.value)
+        for (RenderedDocumentMarker& marker : *nodeMarkers.value)
             fprintf(stderr, " %u:[%d:%d]", std::to_underlying(marker.type()), marker.startOffset(), marker.endOffset());
         fputc('\n', stderr);
     }

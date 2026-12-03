@@ -1862,7 +1862,7 @@ private:
 
     void updatePageActivityState(OptionSet<ActivityState> statesToChange, bool newValue);
 
-    ExceptionOr<RenderedDocumentMarker*> markerAt(Node&, const String& markerType, unsigned index);
+    ExceptionOr<CheckedPtr<RenderedDocumentMarker>> markerAt(Node&, const String& markerType, unsigned index);
     ExceptionOr<ScrollableArea*> scrollableAreaForNode(Node*) const;
 
 #if ENABLE(IMAGE_ANALYSIS)

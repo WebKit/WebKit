@@ -823,9 +823,9 @@ Position CompositeEditCommand::replaceSelectedTextInNode(const String& text)
     return Position(textNode.get(), start.offsetInContainerNode() + text.length());
 }
 
-static Vector<RenderedDocumentMarker> copyMarkers(const Vector<WeakPtr<RenderedDocumentMarker>>& markerPointers)
+static Vector<DocumentMarker> copyMarkers(const Vector<WeakPtr<RenderedDocumentMarker>>& markerPointers)
 {
-    return markerPointers.map([](auto& markerPointer) {
+    return markerPointers.map([](auto& markerPointer) -> DocumentMarker {
         return *markerPointer;
     });
 }
