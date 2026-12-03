@@ -217,10 +217,10 @@ bool JSGenericTypedArrayView<Adaptor>::setWithSpecificType(
     ASSERT(static_cast<JSCell*>(this) != static_cast<JSCell*>(other));
 
     // 1) If the two arrays are non-overlapping, we can copy in any order we like
-    //    and we don't need an intermediate buffer. Arrays are definitely
-    //    non-overlapping if either one of them has no backing buffer (that means
-    //    that it *owns* its philosophical backing buffer) or if they have
-    //    different backing buffers.
+    //    and we don't need an intermediate buffer. Arrays are non-overlapping
+    //    when either has no backing buffer, when their data blocks differ, or
+    //    when the byte ranges do not meet. Two shared buffers can be different
+    //    objects and still share one data block.
     // 2) If the two arrays overlap but have the same element size, we can do a
     //    memmove-like copy where we flip-flop direction based on which vector
     //    starts before the other:
@@ -228,7 +228,7 @@ bool JSGenericTypedArrayView<Adaptor>::setWithSpecificType(
     //       copy is in order.
     //    B) If the destination vector is after the source vector, then a backward
     //       copy is in order.
-    // 3) If we have different element sizes and there is a chance of overlap then
+    // 3) If we have different element sizes and the ranges overlap then
     //    we need an intermediate vector.
 
     // NB. Comparisons involving elementSize will be constant-folded by template
@@ -236,10 +236,20 @@ bool JSGenericTypedArrayView<Adaptor>::setWithSpecificType(
 
     unsigned otherElementSize = sizeof(typename OtherAdaptor::Type);
 
+    RefPtr<ArrayBuffer> buffer = hasArrayBuffer() ? existingBuffer() : nullptr;
+    RefPtr<ArrayBuffer> otherBuffer = other->hasArrayBuffer() ? other->existingBuffer() : nullptr;
+    bool sameBlock = buffer && otherBuffer
+        && (buffer == otherBuffer || (buffer->data() == otherBuffer->data() && buffer->isShared() && otherBuffer->isShared()));
+
+    auto* destination = std::bit_cast<uint8_t*>(typedVector() + offset);
+    auto* source = std::bit_cast<uint8_t*>(other->typedVector() + otherOffset);
+    size_t destinationBytes = length * elementSize;
+    size_t sourceBytes = length * otherElementSize;
+    bool overlapping = sameBlock && length && destination < source + sourceBytes && source < destination + destinationBytes;
+
     // Handle cases (1) and (2A).
-    if (!hasArrayBuffer() || !other->hasArrayBuffer()
-        || existingBuffer() != other->existingBuffer()
-        || (elementSize == otherElementSize && (static_cast<void*>(typedVector() + offset) <= static_cast<void*>(other->typedVector() + otherOffset)))
+    if (!overlapping
+        || (elementSize == otherElementSize && destination <= source)
         || type == CopyType::LeftToRight) {
         for (size_t i = 0; i < length; ++i) {
             setIndexQuicklyToNativeValue(
