@@ -1286,7 +1286,7 @@ class TestQueuesRunningForChanges(unittest.TestCase):
     def test_api_test_expectations(self):
         # run-api-tests reads them, and only the macOS and iOS simulator queues run it.
         # Style and WebKitPerl run for every change.
-        expected = ['api-ios-cmake', 'api-mac', 'api-mac-cmake-debug', 'ios-sim-cmake', 'mac', 'mac-cmake-debug', 'mac-swift-experiments', 'style', 'webkitperl']
+        expected = ['api-ios-cmake', 'api-mac', 'api-mac-cmake-debug', 'ios-sim-cmake', 'mac', 'mac-cmake-debug', 'mac-swift', 'style', 'webkitperl']
         self.assertEqual(self.queues_running(self.API_TEST_EXPECTATIONS), expected)
         self.assertEqual(self.queues_running(self.API_TEST_EXPECTATIONS, '+++ docs/porting-webkit.md'), expected)
 
@@ -1299,7 +1299,7 @@ class TestQueuesRunningForChanges(unittest.TestCase):
     def test_both_api_test_expectations(self):
         self.assertEqual(self.queues_running(self.API_TEST_EXPECTATIONS, self.GLIB_API_TEST_EXPECTATIONS), [
             'api-gtk', 'api-ios-cmake', 'api-mac', 'api-mac-cmake-debug', 'api-wpe', 'bindings', 'gtk', 'ios-sim-cmake',
-            'mac', 'mac-cmake-debug', 'mac-swift-experiments', 'style', 'webkitperl', 'wpe',
+            'mac', 'mac-cmake-debug', 'mac-swift', 'style', 'webkitperl', 'wpe',
         ])
 
     def test_api_test_expectations_with_other_changes(self):

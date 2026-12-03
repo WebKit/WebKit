@@ -505,7 +505,7 @@ builders:
     additionalArguments: ['-2', '-1']
     workernames: {$map: {$eval: "range(0, 19)"}, each(i): {$eval: "pop(workers, \"tag == 'golden-gate-m4pro'\").name"}}
   - name: macOS-Golden-Gate-Debug-SwiftExperiments-Build-EWS
-    shortname: mac-swift-experiments
+    shortname: mac-swift
     icon: buildOnly
     factory: macOSSwiftExperimentsBuildFactory
     platform: mac-golden-gate
@@ -516,7 +516,7 @@ builders:
     triggers: [macos-golden-gate-debug-swiftexperiments-wk2-tests-ews]
     workernames: {$map: {$eval: "range(0, 2)"}, each(i): {$eval: "pop(workers, \"tag == 'mac-golden-gate-aws'\").name"}}
   - name: macOS-Golden-Gate-Debug-SwiftExperiments-WK2-Tests-EWS
-    shortname: mac-swift-experiments-wk2
+    shortname: mac-swift-wk2
     icon: testOnly
     factory: macOSSwiftExperimentsWK2Factory
     platform: mac-golden-gate
