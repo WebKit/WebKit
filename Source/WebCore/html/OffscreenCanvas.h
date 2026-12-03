@@ -40,7 +40,6 @@
 #include <WebCore/PlaceholderRenderingContextIdentifier.h>
 #include <WebCore/ScriptWrappable.h>
 #include <WebCore/WritingMode.h>
-#include <wtf/FixedVector.h>
 #include <wtf/Forward.h>
 #include <wtf/RefCounted.h>
 #include <wtf/TZoneMalloc.h>
@@ -157,7 +156,7 @@ public:
 
     std::unique_ptr<CSSParserContext> createCSSParserContext() const final;
 
-    ExceptionOr<std::optional<OffscreenRenderingContext>> getContext(JSC::JSGlobalObject&, RenderingContextType, FixedVector<JSC::Strong<JSC::Unknown>>&& arguments);
+    ExceptionOr<std::optional<OffscreenRenderingContext>> getContext(JSC::JSGlobalObject&, RenderingContextType, JSC::JSValue options);
     ExceptionOr<Ref<ImageBitmap>> transferToImageBitmap();
     void convertToBlob(ImageEncodeOptions&&, Ref<DeferredPromise>&&);
 #if ENABLE(MEDIA_STREAM) || ENABLE(WEB_CODECS)

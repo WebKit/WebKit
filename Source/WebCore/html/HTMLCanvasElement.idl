@@ -55,7 +55,7 @@ typedef (Element or CanvasElementImage) CanvasElementImageSource;
     [EnabledBySetting=HTMLInCanvasEnabled, RaisesException] undefined clearElementGeometry(CanvasElementImageSource source);
     [EnabledBySetting=HTMLInCanvasEnabled, RaisesException, NewObject] DOMMatrix getElementTransform(Element element);
 
-    [CallWith=CurrentGlobalObject] RenderingContext? getContext(DOMString contextId, any... arguments);
+    [CallWith=CurrentGlobalObject] RenderingContext? getContext(DOMString contextId, optional any options = null);
 
     USVString toDataURL(optional DOMString type = "image/png", optional any quality);
     undefined toBlob(BlobCallback callback, optional DOMString type = "image/png", optional any quality);

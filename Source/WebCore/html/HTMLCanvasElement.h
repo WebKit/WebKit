@@ -100,7 +100,7 @@ public:
     ExceptionOr<Ref<DOMMatrix>> getElementTransform(const Element&);
 
     NODELETE CanvasRenderingContext* renderingContext() const LIFETIME_BOUND final { return m_context.get(); }
-    ExceptionOr<std::optional<RenderingContext>> getContext(JSC::JSGlobalObject&, const String& contextId, FixedVector<JSC::Strong<JSC::Unknown>>&& arguments);
+    ExceptionOr<std::optional<RenderingContext>> getContext(JSC::JSGlobalObject&, const String& contextId, JSC::JSValue options);
 
     RefPtr<CanvasRenderingContext> getContext(const String&);
 

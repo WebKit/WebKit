@@ -257,13 +257,16 @@ ExceptionOr<void> OffscreenCanvas::clearElementGeometry(const CanvasElementImage
     return Exception { ExceptionCode::NotSupportedError };
 }
 
-ExceptionOr<std::optional<OffscreenRenderingContext>> OffscreenCanvas::getContext(JSC::JSGlobalObject& state, RenderingContextType contextType, FixedVector<JSC::Strong<JSC::Unknown>>&& arguments)
+ExceptionOr<std::optional<OffscreenRenderingContext>> OffscreenCanvas::getContext(JSC::JSGlobalObject& state, RenderingContextType contextType, JSC::JSValue options)
 {
+    if (!options.isObject())
+        options = JSC::jsNull();
+
     switch (contextType) {
     case RenderingContextType::_2d: {
         auto scope = DECLARE_THROW_SCOPE(state.vm());
 
-        auto settings = convert<IDLDictionary<CanvasRenderingContext2DSettings>>(state, arguments.isEmpty() ? JSC::jsUndefined() : (arguments[0].isObject() ? arguments[0].get() : JSC::jsNull()));
+        auto settings = convert<IDLDictionary<CanvasRenderingContext2DSettings>>(state, options);
         if (settings.hasException(scope)) [[unlikely]]
             return Exception { ExceptionCode::ExistingExceptionError };
 
@@ -278,7 +281,7 @@ ExceptionOr<std::optional<OffscreenRenderingContext>> OffscreenCanvas::getContex
     case RenderingContextType::Bitmaprenderer: {
         auto scope = DECLARE_THROW_SCOPE(state.vm());
 
-        auto settings = convert<IDLDictionary<ImageBitmapRenderingContextSettings>>(state, arguments.isEmpty() ? JSC::jsUndefined() : (arguments[0].isObject() ? arguments[0].get() : JSC::jsNull()));
+        auto settings = convert<IDLDictionary<ImageBitmapRenderingContextSettings>>(state, options);
         if (settings.hasException(scope)) [[unlikely]]
             return Exception { ExceptionCode::ExistingExceptionError };
 
@@ -321,7 +324,7 @@ ExceptionOr<std::optional<OffscreenRenderingContext>> OffscreenCanvas::getContex
         auto webGLVersion = contextType == RenderingContextType::Webgl ? WebGLVersion::WebGL1 : WebGLVersion::WebGL2;
         auto scope = DECLARE_THROW_SCOPE(state.vm());
 
-        auto attributes = convert<IDLDictionary<WebGLContextAttributes>>(state, arguments.isEmpty() ? JSC::jsUndefined() : (arguments[0].isObject() ? arguments[0].get() : JSC::jsNull()));
+        auto attributes = convert<IDLDictionary<WebGLContextAttributes>>(state, options);
         if (attributes.hasException(scope)) [[unlikely]]
             return Exception { ExceptionCode::ExistingExceptionError };
 

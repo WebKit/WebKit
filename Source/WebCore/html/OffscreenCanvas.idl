@@ -70,7 +70,7 @@ typedef (Element or CanvasElementImage) CanvasElementImageSource;
     [EnabledBySetting=HTMLInCanvasEnabled, RaisesException] undefined updateElementGeometry(CanvasElementImageSource source, optional UpdateElementGeometryOptions options = {});
     [EnabledBySetting=HTMLInCanvasEnabled, RaisesException] undefined clearElementGeometry(CanvasElementImageSource source);
 
-    [CallWith=CurrentGlobalObject] OffscreenRenderingContext? getContext(OffscreenRenderingContextType contextType, any... arguments);
+    [CallWith=CurrentGlobalObject] OffscreenRenderingContext? getContext(OffscreenRenderingContextType contextType, optional any options = null);
     ImageBitmap transferToImageBitmap();
     Promise<Blob> convertToBlob(optional ImageEncodeOptions options = {});
 
