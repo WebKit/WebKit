@@ -1288,7 +1288,7 @@ private:
             if (opcodeID == op_call_ignore_result)
                 return SpecFullTop;
 
-            JSValue* specFailValue = inlineStackEntry->m_specFailValueProfileBuckets.get(bytecodeIndex);
+            JSValue* specFailValue = inlineStackEntry->m_specFailValueProfileBuckets.get(codeOrigin.bytecodeIndex());
             SpeculatedType prediction = codeBlock->valueProfilePredictionForBytecodeIndex(codeOrigin.bytecodeIndex(), specFailValue);
             return fuzzPrediction(codeBlock, codeOrigin, prediction);
         };
@@ -1318,9 +1318,20 @@ private:
             if (!inlineCallFrame())
                 return SpecFullTop;
 
-            CodeOrigin* codeOrigin = inlineCallFrame()->getCallerSkippingTailCalls();
+            InlineCallFrame::Kind callerCallKind;
+            CodeOrigin* codeOrigin = inlineCallFrame()->getCallerSkippingTailCalls(&callerCallKind);
             if (!codeOrigin)
                 return SpecFullTop;
+
+            switch (callerCallKind) {
+            case InlineCallFrame::SetterCall:
+            case InlineCallFrame::ProxyObjectStoreCall:
+            case InlineCallFrame::ProxyObjectInCall:
+            case InlineCallFrame::ArraySortComparatorCall:
+                return SpecFullTop;
+            default:
+                break;
+            }
 
             InlineStackEntry* stack = m_inlineStackTop;
             while (stack->m_inlineCallFrame != codeOrigin->inlineCallFrame())

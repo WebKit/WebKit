@@ -1971,9 +1971,20 @@ MethodOfGettingAValueProfile Graph::methodOfGettingAValueProfileFor(Node* curren
                     if (!inlineCallFrame)
                         return { }; // TailCall in the outermost function.
 
-                    CodeOrigin* codeOrigin = inlineCallFrame->getCallerSkippingTailCalls();
+                    InlineCallFrame::Kind callerCallKind;
+                    CodeOrigin* codeOrigin = inlineCallFrame->getCallerSkippingTailCalls(&callerCallKind);
                     if (!codeOrigin)
                         return { };
+
+                    switch (callerCallKind) {
+                    case InlineCallFrame::SetterCall:
+                    case InlineCallFrame::ProxyObjectStoreCall:
+                    case InlineCallFrame::ProxyObjectInCall:
+                    case InlineCallFrame::ArraySortComparatorCall:
+                        return { };
+                    default:
+                        break;
+                    }
 
                     CodeBlock* callerBlock = baselineCodeBlockFor(*codeOrigin);
                     auto* valueProfile = callerBlock->tryGetValueProfileForBytecodeIndex(codeOrigin->bytecodeIndex());
