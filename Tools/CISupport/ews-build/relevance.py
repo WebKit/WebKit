@@ -106,7 +106,10 @@ ALL_PORTS_PATHS = (
 # posix/, unix/ and generic/ aren't listed: they hold portable code that Apple, Windows or PlayStation
 # also build.
 DIRECTORY_PORTS = {
-    **{name: APPLE_PORTS for name in (b'mac', b'ios', b'cocoa', b'Cocoa')},
+    **{name: APPLE_PORTS for name in (
+        b'mac', b'ios', b'cocoa', b'Cocoa', b'watchos', b'visionos', b'darwin', b'cf', b'cg', b'ca', b'cv', b'coretext',
+        b'coreimage', b'avfoundation', b'commoncrypto',
+    )},
     **{name: NON_APPLE_PORTS for name in (
         b'gtk', b'wpe', b'WPEPlatform', b'glib', b'gstreamer', b'soup', b'atspi', b'linux', b'wayland', b'gbm',
         b'drm', b'manette', b'x11', b'skia', b'texmap', b'coordinated', b'CoordinatedGraphics', b'nicosia', b'cairo',

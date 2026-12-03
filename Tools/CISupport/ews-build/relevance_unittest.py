@@ -920,6 +920,17 @@ class TestPortRelevance(unittest.TestCase):
             'Source/WebKit/UIProcess/API/Cocoa/WKWebView.mm',
             'Source/WebKitLegacy/mac/WebView/WebView.mm',
             'Tools/TestWebKitAPI/Tests/WebKitCocoa/cocoa/Foo.mm',
+            'Source/WebKit/Platform/spi/watchos/ClockKitSPI.h',
+            'Source/WebKit/Platform/spi/visionos/CoreRESPI.h',
+            'Source/WTF/wtf/darwin/DarwinExtras.h',
+            'Source/WTF/wtf/cf/CFTypeTraits.h',
+            'Source/WebCore/platform/graphics/cg/CGContextStateSaver.h',
+            'Source/WebCore/platform/graphics/ca/FrameProcessIndicators.cpp',
+            'Source/WebCore/platform/graphics/cv/CVUtilities.h',
+            'Source/WebCore/platform/graphics/coretext/ComplexTextControllerCoreText.mm',
+            'Source/WebCore/platform/graphics/coreimage/FEBlendCoreImageApplier.h',
+            'Source/WebCore/platform/graphics/avfoundation/AVTrackPrivateAVFObjCImpl.h',
+            'Source/WebCore/PAL/pal/crypto/commoncrypto/CryptoDigestCommonCrypto.cpp',
         )
 
     def test_non_apple_directories(self):
