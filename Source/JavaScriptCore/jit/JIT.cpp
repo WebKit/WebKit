@@ -843,6 +843,14 @@ RefPtr<BaselineJITCode> JIT::compileAndLinkWithoutFinalizing(JITCompilationEffor
         break;
     }
 
+    if (size_t predictedCodeSize = m_plan.predictedCodeSize()) {
+        m_assembler.buffer().reserveCapacity(predictedCodeSize);
+#if ENABLE(BRANCH_COMPACTION)
+        static constexpr size_t codeBytesPerJumpToLink = 28;
+        m_assembler.reserveJumpsToLink(predictedCodeSize / codeBytesPerJumpToLink);
+#endif
+    }
+
     if (m_unlinkedCodeBlock->numberOfUnlinkedSwitchJumpTables() || m_unlinkedCodeBlock->numberOfUnlinkedStringSwitchJumpTables()) {
         if (m_unlinkedCodeBlock->numberOfUnlinkedSwitchJumpTables())
             m_switchJumpTables = FixedVector<SimpleJumpTable>(m_unlinkedCodeBlock->numberOfUnlinkedSwitchJumpTables());
@@ -1167,6 +1175,24 @@ void JIT::doMainThreadPreparationBeforeCompile(VM& vm)
     // This ensures that we have the most up to date type information when performing typecheck optimizations for op_profile_type.
     if (vm.typeProfiler())
         vm.typeProfilerLog()->processLogEntries(vm, "Preparing for JIT compilation."_s);
+}
+
+size_t JIT::predictedCodeSizeToReserve(CodeBlock* codeBlock)
+{
+    // Small code blocks fit in the thread's cached assembler buffer, and growing it costs little.
+    static constexpr size_t minimumBytecodeSize = 64 * KB;
+    static constexpr double defaultCodeBytesPerBytecodeByte = 8;
+    static constexpr double maximumCodeSize = 256 * MB;
+
+    size_t bytecodeSize = codeBlock->instructionsSize();
+    if (bytecodeSize < minimumBytecodeSize)
+        return 0;
+    auto& stats = *codeBlock->vm().machineCodeBytesPerBytecodeWordForBaselineJIT;
+    double codeBytesPerBytecodeByte = stats ? stats.mean() + stats.standardDeviation() : defaultCodeBytesPerBytecodeByte;
+    double predicted = codeBytesPerBytecodeByte * bytecodeSize;
+    if (!(predicted > 0))
+        return 0;
+    return static_cast<size_t>(std::min(predicted, maximumCodeSize));
 }
 
 unsigned JIT::frameRegisterCountFor(UnlinkedCodeBlock* codeBlock)

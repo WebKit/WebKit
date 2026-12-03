@@ -35,6 +35,7 @@ namespace JSC {
 
 BaselineJITPlan::BaselineJITPlan(CodeBlock* codeBlock)
     : JITPlan(JITCompilationMode::Baseline, codeBlock)
+    , m_predictedCodeSize(JIT::predictedCodeSizeToReserve(codeBlock))
 {
     JIT::doMainThreadPreparationBeforeCompile(codeBlock->vm());
 }

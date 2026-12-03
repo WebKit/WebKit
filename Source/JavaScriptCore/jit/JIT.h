@@ -181,6 +181,7 @@ namespace JSC {
         static CompilationResult finalizeOnMainThread(CodeBlock*, BaselineJITPlan&, RefPtr<BaselineJITCode>);
 
         static void doMainThreadPreparationBeforeCompile(VM&);
+        static size_t predictedCodeSizeToReserve(CodeBlock*);
         
         static CompilationResult compileSync(VM&, CodeBlock*, JITCompilationEffort);
 

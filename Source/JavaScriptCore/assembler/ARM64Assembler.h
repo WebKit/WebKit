@@ -4198,6 +4198,8 @@ public:
         return linkType;
     }
 
+    void reserveJumpsToLink(size_t count) { m_jumpsToLink.reserveCapacity(count); }
+
     Vector<LinkRecord, 0, UnsafeVectorOverflow>& jumpsToLink()
     {
         auto byFrom = [](const LinkRecord& a, const LinkRecord& b) {

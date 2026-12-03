@@ -217,8 +217,14 @@ namespace JSC {
 
         void grow(unsigned extraCapacity = 0)
         {
-            auto capacity = Checked<unsigned>(m_capacity) + m_capacity / 2 + extraCapacity;
-            m_capacity = capacity.value();
+            reserveCapacity((Checked<unsigned>(m_capacity) + m_capacity / 2 + extraCapacity).value());
+        }
+
+        void reserveCapacity(unsigned capacity)
+        {
+            if (capacity <= m_capacity)
+                return;
+            m_capacity = capacity;
             if (isInlineBuffer()) {
                 m_buffer = static_cast<char*>(AssemblerDataMalloc::malloc(m_capacity));
                 memcpy(m_buffer, m_inlineBuffer, InlineCapacity);
@@ -358,6 +364,14 @@ namespace JSC {
         {
             while (!isAvailable(space))
                 outOfLineGrow();
+        }
+
+        void reserveCapacity(unsigned capacity)
+        {
+            m_storage.reserveCapacity(capacity);
+#if ENABLE(JIT_SIGN_ASSEMBLER_BUFFER)
+            m_hashes.reserveCapacity(capacity);
+#endif
         }
 
         bool isAligned(int alignment) const
