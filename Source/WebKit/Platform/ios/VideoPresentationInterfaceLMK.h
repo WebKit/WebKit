@@ -82,6 +82,7 @@ private:
     AVPlayerViewController *avPlayerViewController() const final { return nullptr; }
     CALayer *captionsLayer() final;
     void setupCaptionsLayer(CALayer *parent, const WebCore::FloatSize&) final;
+    bool captionsLayerIsLaidOutExternally() const final { return true; }
     WKSPlayableViewControllerHost *playableViewController() final;
     void setSpatialImmersive(bool) final;
     void swapFullscreenModesWith(VideoPresentationInterfaceIOS&) final;

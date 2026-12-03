@@ -949,7 +949,7 @@ void VideoPresentationManager::setCurrentVideoFullscreenMode(VideoPresentationIn
     m_currentVideoFullscreenMode = mode;
 }
 
-void VideoPresentationManager::setVideoLayerFrameFenced(WebCore::MediaPlayerClientIdentifier contextId, WebCore::FloatRect bounds, WTF::MachSendRightAnnotated&& sendRightAnnotated)
+void VideoPresentationManager::setVideoLayerFrameFenced(WebCore::MediaPlayerClientIdentifier contextId, WebCore::FloatRect bounds, bool captionsLayerIsLaidOutExternally, WTF::MachSendRightAnnotated&& sendRightAnnotated)
 {
     RELEASE_LOG_FORWARDABLE(Media, VideoPresentationManagerSetVideoLayerFrameFenced, contextId.toUInt64(), sendRightAnnotated.sendRight.sendRight(), static_cast<uint64_t>(sendRightAnnotated.data.size()));
 
@@ -967,7 +967,8 @@ void VideoPresentationManager::setVideoLayerFrameFenced(WebCore::MediaPlayerClie
     } else
         model->setVideoSizeFenced(bounds.size(), WTF::move(sendRightAnnotated));
 
-    model->setTextTrackRepresentationBounds(enclosingIntRect(bounds));
+    if (!captionsLayerIsLaidOutExternally)
+        model->setTextTrackRepresentationBounds(enclosingIntRect(bounds));
 }
 
 void VideoPresentationManager::setVideoFullscreenFrame(WebCore::MediaPlayerClientIdentifier contextId, WebCore::FloatRect frame)

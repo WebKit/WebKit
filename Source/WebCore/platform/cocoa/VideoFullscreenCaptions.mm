@@ -82,6 +82,8 @@ CALayer *VideoFullscreenCaptions::captionsLayer()
 
 void VideoFullscreenCaptions::setCaptionsFrame(const CGRect& frame)
 {
+    if (captionsLayerIsLaidOutExternally())
+        return;
     [protect(captionsLayer()) setFrame:frame];
 }
 
