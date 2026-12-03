@@ -857,7 +857,16 @@ WebPaymentCoordinator* WebPage::paymentCoordinator()
 void WebPage::getContentsAsAttributedString(CompletionHandler<void(const WebCore::AttributedString&)>&& completionHandler)
 {
     RefPtr localFrame = corePage()->localMainFrame();
-    completionHandler(localFrame ? attributedString(makeRangeSelectingNodeContents(*protect(localFrame->document())), IgnoreUserSelectNone::No) : AttributedString { });
+    if (!localFrame)
+        return completionHandler({ });
+
+    auto range = makeRangeSelectingNodeContents(*protect(localFrame->document()));
+    if (!localFrame->tree().containsRemoteFrame())
+        return completionHandler(attributedString(range, IgnoreUserSelectNone::No));
+
+    auto string = attributedString(range, IgnoreUserSelectNone::No, MarkRemoteFrameContentPositions::Yes);
+    auto remoteFrameContent = attributedStringsForRemoteFrames(localFrame->frameID(), { localFrame->frameID() });
+    completionHandler(AttributedString::fromNSAttributedString(attributedStringByReplacingRemoteFrameMarkers(string.nsAttributedString(), remoteFrameContent)));
 }
 
 void WebPage::getSelectionAsAttributedStringForTesting(CompletionHandler<void(const WebCore::AttributedString&)>&& completionHandler)

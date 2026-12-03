@@ -626,6 +626,37 @@ TEST(SiteIsolation, SelectionAsAttributedStringInCrossOriginIframe)
     EXPECT_WK_STREQ("subframe text", [result string]);
 }
 
+TEST(SiteIsolation, ContentsAsAttributedStringIncludesCrossOriginIframe)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body><p>before iframe</p><iframe src='https://webkit.org/iframe'></iframe><p>after iframe</p></body>"_s } },
+        { "/iframe"_s, { "<body>subframe text</body>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigationAndLoadInSubframe];
+    EXPECT_NE([webView mainFrame].info._processIdentifier, [webView firstChildFrame]._processIdentifier);
+
+    __block RetainPtr<NSString> result;
+    __block bool done = false;
+    [webView _getContentsAsAttributedStringWithCompletionHandler:^(NSAttributedString *attributedString, NSDictionary<NSAttributedStringDocumentAttributeKey, id> *, NSError *) {
+        result = attributedString.string;
+        done = true;
+    }];
+    Util::run(&done);
+
+    // The iframe's text is in place of the iframe, between the main frame's paragraphs.
+    NSRange beforeRange = [result rangeOfString:@"before iframe"];
+    NSRange subframeRange = [result rangeOfString:@"subframe text"];
+    NSRange afterRange = [result rangeOfString:@"after iframe"];
+    EXPECT_NE(beforeRange.location, static_cast<NSUInteger>(NSNotFound));
+    EXPECT_NE(subframeRange.location, static_cast<NSUInteger>(NSNotFound));
+    EXPECT_NE(afterRange.location, static_cast<NSUInteger>(NSNotFound));
+    EXPECT_LT(beforeRange.location, subframeRange.location);
+    EXPECT_LT(subframeRange.location, afterRange.location);
+}
+
 // Page-wide state set on the web view after load must reach every web content process, not just the
 // main frame's. A cross-origin iframe's process that already exists never hears about the change, even
 // though a process created later would get it from the page's creation parameters.

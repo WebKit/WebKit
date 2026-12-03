@@ -2717,6 +2717,41 @@ NSString *remoteFrameIdentifierAttributeName()
     return @"WebKitRemoteFrameIdentifier";
 }
 
+RetainPtr<NSAttributedString> attributedStringByReplacingRemoteFrameMarkers(RetainPtr<NSAttributedString>&& string, const HashMap<FrameIdentifier, AttributedString>& remoteFrameContent)
+{
+    HashMap<String, AttributedString> contentByFrameIdentifier;
+    for (auto& [frameIdentifier, content] : remoteFrameContent)
+        contentByFrameIdentifier.set(makeString(frameIdentifier.toUInt64()), content);
+
+    RetainPtr result = adoptNS([[NSMutableAttributedString alloc] initWithAttributedString:string]);
+    HashSet<String> replacedFrameIdentifiers;
+    while (true) {
+        Vector<std::pair<NSRange, String>> markers;
+        [result enumerateAttribute:protect(remoteFrameIdentifierAttributeName()) inRange:NSMakeRange(0, [result length]) options:0 usingBlock:[&](id value, NSRange range, BOOL *) {
+            if (RetainPtr identifier = dynamic_objc_cast<NSString>(value))
+                markers.append({ range, identifier.get() });
+        }];
+
+        if (markers.isEmpty())
+            break;
+
+        // Replace back to front so that each range stays valid as earlier ones are substituted.
+        for (auto& [range, frameIdentifier] : markers | std::views::reverse) {
+            RetainPtr<NSAttributedString> content;
+            if (replacedFrameIdentifiers.add(frameIdentifier).isNewEntry) {
+                if (auto it = contentByFrameIdentifier.find(frameIdentifier); it != contentByFrameIdentifier.end())
+                    content = it->value.nsAttributedString();
+            }
+
+            if (content)
+                [result replaceCharactersInRange:range withAttributedString:content];
+            else
+                [result deleteCharactersInRange:range];
+        }
+    }
+    return result;
+}
+
 #if ASSERT_ENABLED
 
 bool containsRemoteFrameContentMarkers(NSAttributedString *string)
