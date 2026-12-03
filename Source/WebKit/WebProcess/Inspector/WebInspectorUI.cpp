@@ -149,6 +149,13 @@ void WebInspectorUI::closeWindow()
 {
     sendToParentProcess(Messages::WebInspectorUIProxy::DidClose());
 
+    closeConnection();
+}
+
+void WebInspectorUI::closeConnection()
+{
+    // The UI process may reuse this page for the next frontend, and this document can run script until the next one
+    // replaces it. Cut it off so that its messages are not taken as coming from the next frontend.
     if (RefPtr backendConnection = std::exchange(m_backendConnection, nullptr))
         backendConnection->invalidate();
 

@@ -606,6 +606,7 @@ void WebInspectorUIProxy::closeFrontendPageAndWindow()
 
     Ref inspectorPageProcess = inspectorPage->legacyMainFrameProcess();
     inspectorPageProcess->send(Messages::WebInspectorUI::SetIsVisible(m_isVisible), inspectorPage->webPageIDInMainFrameProcess());
+    inspectorPageProcess->send(Messages::WebInspectorUI::CloseConnection(), inspectorPage->webPageIDInMainFrameProcess());
     inspectorPageProcess->removeMessageReceiver(Messages::WebInspectorUIProxy::messageReceiverName(), m_inspectedPageIdentifier);
 
     if (RefPtr inspectedPage = m_inspectedPage.get(); inspectedPage && m_isActiveFrontend)

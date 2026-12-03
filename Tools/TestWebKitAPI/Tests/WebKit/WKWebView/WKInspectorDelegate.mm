@@ -442,4 +442,60 @@ TEST(WKInspectorDelegate, NoSiteIsolationBannerWithoutSiteIsolation)
     EXPECT_FALSE(frontendHasElement(webView.get(), siteIsolationBannerSelector));
 }
 
+@interface ReopeningInspectorUIDelegate : NSObject <WKUIDelegate>
+@property (nonatomic, copy) void (^didAttachLocalInspectorHandler)(void);
+@end
+
+@implementation ReopeningInspectorUIDelegate
+
+- (void)_webView:(WKWebView *)webView didAttachLocalInspector:(_WKInspector *)inspector
+{
+    if (_didAttachLocalInspectorHandler)
+        _didAttachLocalInspectorHandler();
+}
+
+@end
+
+TEST(WKInspectorDelegate, ReopenedInspectorIgnoresPreviousFrontend)
+{
+    resetInspectorGlobalState();
+
+    RetainPtr webViewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    webViewConfiguration.get().preferences._developerExtrasEnabled = YES;
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:webViewConfiguration.get()]);
+    RetainPtr uiDelegate = adoptNS([ReopeningInspectorUIDelegate new]);
+    [webView setUIDelegate:uiDelegate.get()];
+    [webView synchronouslyLoadHTMLString:@"<body>Inspected page</body>" baseURL:[NSURL URLWithString:@"http://example.com/"]];
+
+    RetainPtr inspectorDelegate = adoptNS([InspectorDelegate new]);
+    [webView _inspector].delegate = inspectorDelegate.get();
+    [[webView _inspector] show];
+    TestWebKitAPI::Util::run(&inspectorFrontendLoadedCalled);
+
+    // Closing the inspector keeps its page, and opening it again loads a new frontend into that page.
+    RetainPtr previousFrontendWebView = [[webView _inspector] inspectorWebView];
+    [[webView _inspector] close];
+
+    // didAttachLocalInspector is called after the backend is connected to the new session but before the new frontend
+    // is loaded, so this script runs in the previous frontend.
+    __block bool didEvaluateInPreviousFrontend = false;
+    [uiDelegate setDidAttachLocalInspectorHandler:^{
+        [previousFrontendWebView evaluateJavaScript:@"WI.mainTarget.RuntimeAgent.evaluate.invoke({expression: 'window.evaluatedByPreviousFrontend = true'}); true" completionHandler:^(id result, NSError *error) {
+            EXPECT_NULL(error);
+            EXPECT_TRUE([result boolValue]);
+            didEvaluateInPreviousFrontend = true;
+        }];
+    }];
+
+    inspectorFrontendLoadedCalled = false;
+    [[webView _inspector] show];
+    TestWebKitAPI::Util::run(&didEvaluateInPreviousFrontend);
+    TestWebKitAPI::Util::run(&inspectorFrontendLoadedCalled);
+
+    // A command from the previous frontend would have been sent before the new frontend finished loading.
+    EXPECT_FALSE([[webView objectByEvaluatingJavaScript:@"!!window.evaluatedByPreviousFrontend"] boolValue]);
+
+    [uiDelegate setDidAttachLocalInspectorHandler:nil];
+}
+
 #endif // PLATFORM(MAC)
