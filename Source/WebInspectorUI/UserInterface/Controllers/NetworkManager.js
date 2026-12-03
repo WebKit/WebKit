@@ -188,6 +188,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         message = WI.UIString("HAR Import Error: %s").format(message);
 
         if (window.InspectorTest) {
+            // eslint-disable-next-line no-console
             console.error(message);
             return;
         }
@@ -529,10 +530,10 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
     removeLocalResourceOverride(localResourceOverride)
     {
-        console.assert(localResourceOverride instanceof WI.LocalResourceOverride);
+        console.assert(localResourceOverride instanceof WI.LocalResourceOverride, localResourceOverride);
 
         if (!this._localResourceOverrides.remove(localResourceOverride)) {
-            console.assert(false, "Attempted to remove a local resource override that was not known.");
+            console.assert(false, localResourceOverride);
             return;
         }
 
@@ -602,7 +603,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
             return false;
         case WI.Resource.Type.WebSocket:
             // Non-HTTP traffic.
-            console.assert(false, "Scheme check above should have been sufficient.");
+            console.assert(false, resource);
             return false;
         }
 
@@ -1491,7 +1492,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         this._waitingForMainFrameResourceTreePayload = false;
 
         if (error) {
-            console.error(JSON.stringify(error));
+            WI.reportInternalError(error);
             return;
         }
 
@@ -1521,7 +1522,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         this._waitingForMainFrameResourceTreePayload = false;
 
         if (error) {
-            console.error(JSON.stringify(error));
+            WI.reportInternalError(error);
             return;
         }
 
@@ -1641,7 +1642,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
     _mergeAggregatedResourceTreePayload(error, mainFramePayload)
     {
         if (error) {
-            console.error(JSON.stringify(error));
+            WI.reportInternalError(error);
             return;
         }
 
@@ -1902,6 +1903,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         this.dispatchEventToListeners(WI.NetworkManager.Event.SourceMapParseFailed, {sourceMapURL});
 
         if (window.InspectorTest) {
+            // eslint-disable-next-line no-console
             console.warn(message);
             return;
         }

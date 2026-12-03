@@ -107,7 +107,7 @@ WI.AnimationManager = class AnimationManager
     animationCreated(target, animationPayload)
     {
         let animationForIdentifierMap = this._animationForIdentifiersByTargetMap.getOrInsert(target, new Map);
-        console.assert(!animationForIdentifierMap.has(animationPayload.animationId), `Animation already exists with id ${animationPayload.animationId}.`);
+        console.assert(!animationForIdentifierMap.has(animationPayload.animationId), animationPayload);
 
         let animation = WI.Animation.fromPayload(target, animationPayload);
         animationForIdentifierMap.set(animation.animationId, animation);

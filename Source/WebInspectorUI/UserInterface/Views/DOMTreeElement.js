@@ -95,7 +95,7 @@ WI.DOMTreeElement = class DOMTreeElement extends WI.TreeElement
             return null;
         }
 
-        console.assert(false, "not reached", layoutFlag);
+        console.assert(false, layoutFlag);
     }
 
     // Public
@@ -2450,7 +2450,7 @@ WI.DOMTreeElement = class DOMTreeElement extends WI.TreeElement
             return;
         }
 
-        console.assert(false, "not reached");
+        console.assert(false, popover);
     }
 };
 

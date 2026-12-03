@@ -412,7 +412,7 @@ WI.ConsoleMessageView = class ConsoleMessageView extends WI.Object
                     return;
                 }
 
-                console.assert();
+                console.assert(false, this._message);
                 break;
             }
             }

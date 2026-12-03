@@ -336,6 +336,7 @@ WI.LocalResource = class LocalResource extends WI.Resource
             let message = WI.UIString("Local Override: could not load \u201C%s\u201D").format(path);
 
             if (window.InspectorTest)
+                // eslint-disable-next-line no-console
                 console.warn(message);
             else {
                 let consoleMessage = new WI.ConsoleMessage(WI.mainTarget, WI.ConsoleMessage.MessageSource.Other, WI.ConsoleMessage.MessageLevel.Warning, message);

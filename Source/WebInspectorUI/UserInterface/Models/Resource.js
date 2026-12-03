@@ -182,7 +182,7 @@ WI.Resource = class Resource extends WI.SourceCode
         case WI.Resource.Type.Other:
             return WI.UIString("Other");
         default:
-            console.error("Unknown resource type", type);
+            console.assert(false, type);
             return null;
         }
     }
@@ -285,7 +285,7 @@ WI.Resource = class Resource extends WI.SourceCode
         case InspectorBackend.Enum.Network.ResponseSource.InspectorOverride:
             return WI.Resource.ResponseSource.InspectorOverride;
         default:
-            console.error("Unknown response source type", source);
+            console.assert(false, source);
             return WI.Resource.ResponseSource.Unknown;
         }
     }
@@ -300,7 +300,7 @@ WI.Resource = class Resource extends WI.SourceCode
         case InspectorBackend.Enum.Network.MetricsPriority.High:
             return WI.Resource.NetworkPriority.High;
         default:
-            console.error("Unknown metrics priority", priority);
+            console.assert(false, priority);
             return WI.Resource.NetworkPriority.Unknown;
         }
     }
@@ -1248,7 +1248,7 @@ WI.Resource = class Resource extends WI.SourceCode
             if (InspectorFrontendHost.showCertificate(serializedCertificate))
                 return;
         } catch (e) {
-            console.error(e);
+            WI.reportInternalError(e);
             throw errorString;
         }
 

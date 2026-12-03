@@ -180,7 +180,7 @@ WI.Recording = class Recording extends WI.Object
             return WI.UIString("WebGPU", "Recording Type Canvas WebGPU", "A type of canvas recording in the Graphics Tab.");
         }
 
-        console.assert(false, "Unknown recording type", recordingType);
+        console.assert(false, recordingType);
         return null;
     }
 
@@ -653,7 +653,7 @@ WI.Recording = class Recording extends WI.Object
         case WI.Recording.Swizzle.GPUTextureView:
             return WI.unlocalizedString("GPUTextureView");
         default:
-            console.error("Unknown swizzle type", swizzleType);
+            console.assert(false, swizzleType);
             return null;
         }
     }
@@ -663,6 +663,7 @@ WI.Recording = class Recording extends WI.Object
         message = WI.UIString("Recording Warning: %s").format(message);
 
         if (window.InspectorTest) {
+            // eslint-disable-next-line no-console
             console.warn(message);
             return;
         }
@@ -678,6 +679,7 @@ WI.Recording = class Recording extends WI.Object
         message = WI.UIString("Recording Error: %s").format(message);
 
         if (window.InspectorTest) {
+            // eslint-disable-next-line no-console
             console.error(message);
             return;
         }
@@ -1053,7 +1055,7 @@ WI.Recording = class Recording extends WI.Object
             return {context: null, element: null};
         }
 
-        console.error("Unknown recording type", this._type);
+        console.assert(false, this._type);
         return null;
     }
 

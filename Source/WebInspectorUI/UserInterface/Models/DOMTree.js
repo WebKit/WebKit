@@ -132,7 +132,7 @@ WI.DOMTree = class DOMTree extends WI.Object
                 return;
 
             if (error) {
-                console.error(JSON.stringify(error));
+                WI.reportInternalError(error);
 
                 this._setRootDOMNode(null);
                 dispatchCallbacks.call(this);

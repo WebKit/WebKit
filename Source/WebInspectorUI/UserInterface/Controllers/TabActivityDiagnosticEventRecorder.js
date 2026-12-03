@@ -150,6 +150,7 @@ WI.TabActivityDiagnosticEventRecorder = class TabActivityDiagnosticEventRecorder
         let intervalSinceLastUserInteraction = performance.now() - this._lastUserInteractionTimestamp;
         if (intervalSinceLastUserInteraction > TabActivityDiagnosticEventRecorder.eventSamplingInterval) {
             if (WI.settings.debugAutoLogDiagnosticEvents.valueRespectingDebugUIAvailability)
+                // eslint-disable-next-line no-console
                 console.log("TabActivity: sample not reported, last user interaction was %.1f seconds ago.".format(intervalSinceLastUserInteraction / 1000));
             return;
         }

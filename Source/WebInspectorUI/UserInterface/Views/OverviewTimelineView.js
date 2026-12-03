@@ -257,7 +257,7 @@ WI.OverviewTimelineView = class OverviewTimelineView extends WI.TimelineView
             if (record)
                 return record.startTime;
 
-            console.error("Unknown data grid node.", dataGridNode);
+            console.assert(false, dataGridNode);
             return 0;
         }
 
@@ -355,17 +355,22 @@ WI.OverviewTimelineView = class OverviewTimelineView extends WI.TimelineView
 
         for (var representedObject of this._pendingRepresentedObjects) {
             if (this._shouldGroupBySourceCode) {
-                if (representedObject instanceof WI.Resource)
+                if (representedObject instanceof WI.Resource) {
                     this._addResourceToDataGridIfNeeded(representedObject);
-                else if (representedObject instanceof WI.SourceCodeTimeline)
+                    continue;
+                }
+                if (representedObject instanceof WI.SourceCodeTimeline) {
                     this._addSourceCodeTimeline(representedObject);
-                else if (representedObject instanceof WI.UserTimingTimelineRecord) {
+                    continue;
+                }
+                if (representedObject instanceof WI.UserTimingTimelineRecord) {
                     this._insertDataGridNode(new WI.UserTimingTimelineDataGridNode(representedObject, {
                         graphDataSource: this,
                         shouldShowPopover: true,
                     }));
-                } else
-                    console.error("Unknown represented object", representedObject);
+                    continue;
+                }
+                console.assert(false, representedObject);
             } else {
                 const options = {
                     graphDataSource: this,

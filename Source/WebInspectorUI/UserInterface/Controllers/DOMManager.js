@@ -113,8 +113,7 @@ WI.DOMManager = class DOMManager extends WI.Object
                 return;
 
             if (error) {
-                if (!target.isDestroyed)
-                    console.warn("FrameDOMAgent.getDocument failed:", error);
+                console.assert(target.isDestroyed, error);
                 return;
             }
 
@@ -582,7 +581,7 @@ WI.DOMManager = class DOMManager extends WI.Object
         try {
             return (await this._pageTreeNodeForFrameTargetNode(node)) || node;
         } catch (error) {
-            console.error(error);
+            WI.reportInternalError(error);
             return node;
         }
     }
@@ -901,7 +900,7 @@ WI.DOMManager = class DOMManager extends WI.Object
 
         return function(error, result) {
             if (error)
-                console.error("Error during DOMAgent operation: " + error);
+                WI.reportInternalError(error);
             callback(error ? null : result);
         };
     }
@@ -1427,7 +1426,7 @@ WI.DOMManager = class DOMManager extends WI.Object
         function callback(nodeId, error, attributes)
         {
             if (error) {
-                console.error("Error during DOMAgent operation: " + error);
+                WI.reportInternalError(error);
                 return;
             }
             var node = this._idToDOMNode[nodeId];

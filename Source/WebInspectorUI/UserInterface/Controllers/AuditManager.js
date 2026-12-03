@@ -47,6 +47,7 @@ WI.AuditManager = class AuditManager extends WI.Object
         message = WI.UIString("Audit Warning: %s").format(message);
 
         if (window.InspectorTest) {
+            // eslint-disable-next-line no-console
             console.warn(message);
             return;
         }
@@ -62,6 +63,7 @@ WI.AuditManager = class AuditManager extends WI.Object
         message = WI.UIString("Audit Error: %s").format(message);
 
         if (window.InspectorTest) {
+            // eslint-disable-next-line no-console
             console.error(message);
             return;
         }

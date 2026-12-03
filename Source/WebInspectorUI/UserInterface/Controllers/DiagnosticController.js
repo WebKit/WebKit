@@ -31,6 +31,7 @@ WI.DiagnosticController = class DiagnosticController
         this._recorders = new Set;
 
         this._autoLogDiagnosticEventsToConsole = WI.settings.debugAutoLogDiagnosticEvents.value;
+        // eslint-disable-next-line no-console
         this._logToConsoleMethod = window.InspectorTest ? InspectorTest.log.bind(InspectorTest) : console.log;
 
         WI.settings.debugEnableDiagnosticLogging.addEventListener(WI.Setting.Event.Changed, this._debugEnableDiagnosticLoggingSettingDidChange, this);

@@ -112,6 +112,7 @@ WI.TimelineDataGridNode = class TimelineDataGridNode extends WI.DataGridNode
         };
 
         if (value instanceof WI.SourceCodeLocation) {
+            console.assert(value.sourceCode instanceof WI.Resource || value.sourceCode instanceof WI.Script, value.sourceCode);
             if (value.sourceCode instanceof WI.Resource) {
                 cell.classList.add(WI.ResourceTreeElement.ResourceIconStyleClassName, ...WI.Resource.classNamesForResource(value.sourceCode));
             } else if (value.sourceCode instanceof WI.Script) {
@@ -120,8 +121,7 @@ WI.TimelineDataGridNode = class TimelineDataGridNode extends WI.DataGridNode
                     cell.classList.add(WI.Resource.Type.Script);
                 } else
                     cell.classList.add(WI.ScriptTreeElement.AnonymousScriptIconStyleClassName);
-            } else
-                console.error("Unknown SourceCode subclass.");
+            }
 
             // Give the whole cell a tooltip and keep it up to date.
             value.populateLiveDisplayLocationTooltip(cell);
@@ -162,6 +162,7 @@ WI.TimelineDataGridNode = class TimelineDataGridNode extends WI.DataGridNode
 
                 if (isAnonymousFunction) {
                     // For anonymous functions we show the resource or script icon and name.
+                    console.assert(sourceCode instanceof WI.Resource || sourceCode instanceof WI.Script, sourceCode);
                     if (sourceCode instanceof WI.Resource) {
                         cell.classList.add(WI.ResourceTreeElement.ResourceIconStyleClassName, ...WI.Resource.classNamesForResource(sourceCode));
                         if (sourceCode.responseSource === WI.Resource.ResponseSource.InspectorOverride)
@@ -172,8 +173,7 @@ WI.TimelineDataGridNode = class TimelineDataGridNode extends WI.DataGridNode
                             cell.classList.add(WI.Resource.Type.Script);
                         } else
                             cell.classList.add(WI.ScriptTreeElement.AnonymousScriptIconStyleClassName);
-                    } else
-                        console.error("Unknown SourceCode subclass.");
+                    }
 
                     var titleElement = document.createElement("span");
                     callFrame.sourceCodeLocation.populateLiveDisplayLocationString(titleElement, "textContent");

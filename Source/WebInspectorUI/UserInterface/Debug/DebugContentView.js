@@ -40,17 +40,20 @@ WI.DebugContentView = class DebugContentView extends WI.ContentView
     attached()
     {
         super.attached();
+        // eslint-disable-next-line no-console
         console.debug(`attached: ${this._string}`);
     }
 
     detached()
     {
+        // eslint-disable-next-line no-console
         console.debug(`detached: ${this._string}`);
         super.detached();
     }
 
     closed()
     {
+        // eslint-disable-next-line no-console
         console.debug(`closed: ${this._string}`);
         super.closed();
     }

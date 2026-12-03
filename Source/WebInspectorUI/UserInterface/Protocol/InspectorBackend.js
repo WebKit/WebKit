@@ -36,6 +36,7 @@ InspectorBackendClass = class InspectorBackendClass
     {
         this._registeredDomains = {};
         this._activeDomains = {};
+        // eslint-disable-next-line no-console
         this._logToConsole = window.InspectorTest ? InspectorFrontendHost.unbufferedLog.bind(InspectorFrontendHost) : console.log;
 
         // FIXME: <https://webkit.org/b/213632> Web Inspector: release unused backend domains/events/commands once the debuggable type is known
@@ -251,6 +252,7 @@ InspectorBackendClass = class InspectorBackendClass
             switch (type) {
             case InspectorBackend.ProtocolMessageType.Request:
             case InspectorBackend.ProtocolMessageType.Exception:
+                // eslint-disable-next-line no-console
                 console.trace(prefix, message);
                 break;
 
@@ -346,7 +348,7 @@ InspectorBackend.Domain = class InspectorBackendDomain
                 return command._makeCallable(connection).invoke(commandArguments, callback);
         }
 
-        console.assert();
+        console.assert(false, commandName, targetType);
     }
 };
 
@@ -456,6 +458,7 @@ InspectorBackend.Callable.prototype = {
         let connection = this._instance._connection;
 
         function deliverFailure(message) {
+            // eslint-disable-next-line no-console
             console.error(`Protocol Error: ${message}`);
             if (callback)
                 setTimeout(callback.bind(null, message), 0);
@@ -498,6 +501,7 @@ InspectorBackend.Callable.prototype = {
         let callback = typeof commandArguments.lastValue === "function" ? commandArguments.pop() : null;
 
         function deliverFailure(message) {
+            // eslint-disable-next-line no-console
             console.error(`Protocol Error: ${message}`);
             if (callback)
                 setTimeout(callback.bind(null, message), 0);

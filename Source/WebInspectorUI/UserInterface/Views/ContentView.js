@@ -152,13 +152,12 @@ WI.ContentView = class ContentView extends WI.View
         }
 
         if (representedObject instanceof WI.SourceCodeSearchMatchObject) {
-            var resultView;
+            let resultView = null;
             if (representedObject.sourceCode instanceof WI.Resource)
                 resultView = new WI.ResourceClusterContentView(representedObject.sourceCode, extraArguments);
             else if (representedObject.sourceCode instanceof WI.Script)
                 resultView = new WI.ScriptContentView(representedObject.sourceCode, extraArguments);
-            else
-                console.error("Unknown SourceCode", representedObject.sourceCode);
+            console.assert(resultView, representedObject.sourceCode);
 
             var textRangeToSelect = representedObject.sourceCodeTextRange.formattedTextRange;
             var startPosition = textRangeToSelect.startPosition();

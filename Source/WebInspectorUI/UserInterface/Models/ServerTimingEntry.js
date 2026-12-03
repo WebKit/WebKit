@@ -153,10 +153,9 @@ WI.ServerTimingEntry = class ServerTimingEntry
                     consumeExtraneous();
                 }
 
+                console.assert(parseParameter, paramName, paramValue);
                 if (parseParameter)
                     parseParameter(paramValue, entry);
-                else
-                    console.warn("Unknown Server-Timing parameter:", paramName, paramValue);
             }
 
             entries.push(entry);
@@ -175,20 +174,18 @@ WI.ServerTimingEntry = class ServerTimingEntry
 
     set duration(duration)
     {
-        if (this._duration !== undefined) {
-            console.warn("Ignoring redundant duration.");
+        console.assert(this._duration === undefined, this);
+        if (this._duration !== undefined)
             return;
-        }
 
         this._duration = duration;
     }
 
     set description(description)
     {
-        if (this._description !== undefined) {
-            console.warn("Ignoring redundant description.");
+        console.assert(this._description === undefined, this);
+        if (this._description !== undefined)
             return;
-        }
 
         this._description = description;
     }

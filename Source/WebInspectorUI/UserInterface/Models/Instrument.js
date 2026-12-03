@@ -51,7 +51,7 @@ WI.Instrument = class Instrument
         case WI.TimelineRecord.Type.UserTiming:
             return new WI.UserTimingInstrument;
         default:
-            console.error("Unknown TimelineRecord.Type: " + type);
+            console.assert(false, type);
             return null;
         }
     }

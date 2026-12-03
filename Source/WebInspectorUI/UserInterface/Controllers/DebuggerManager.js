@@ -378,7 +378,7 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
 
     dataForTarget(target)
     {
-        console.assert(target.hasDomain("Debugger"), `Target of type "${target.type}" does not have "Debugger" domain.`);
+        console.assert(target.hasDomain("Debugger"), target);
 
         if (!target.hasDomain("Debugger"))
             return this.dataForTarget(WI.assumingMainTarget());
@@ -1317,7 +1317,7 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
             type = WI.ScopeChainNode.Type.GlobalLexicalEnvironment;
             break;
         default:
-            console.error("Unknown type: " + payload.type);
+            console.assert(false, payload.type);
             break;
         }
 
@@ -1327,7 +1327,7 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
 
     _setBreakpoint(breakpoint, specificTarget)
     {
-        console.assert(!breakpoint.disabled);
+        console.assert(!breakpoint.disabled, breakpoint);
 
         if (breakpoint.disabled)
             return;

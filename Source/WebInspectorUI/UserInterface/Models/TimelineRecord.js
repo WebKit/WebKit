@@ -68,7 +68,7 @@ WI.TimelineRecord = class TimelineRecord extends WI.Object
         case WI.TimelineRecord.Type.UserTiming:
             return WI.UserTimingTimelineRecord.fromJSON(json);
         default:
-            console.error("Unknown TimelineRecord.Type: " + json.type, json);
+            console.assert(false, json);
             return null;
         }
     }
