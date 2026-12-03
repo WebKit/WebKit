@@ -2046,6 +2046,57 @@ static std::pair<String, String> getClientWindowAndUserContext(const WebPageProx
     return { clientWindow, userContext };
 }
 
+static Inspector::Nullable<String> nullableProtocolString(const String& string)
+{
+    if (string.isNull())
+        return Inspector::NullTag { };
+    return string;
+}
+
+void WebAutomationSession::downloadWillBegin(WebPageProxy& page, DownloadID downloadID, std::optional<WebCore::FrameIdentifier> frameID, std::optional<WebCore::NavigationIdentifier> navigationID, const URL& url, const String& suggestedFilename)
+{
+    RefPtr<WebFrameProxy> frame;
+    if (frameID)
+        frame = WebFrameProxy::webFrame(*frameID);
+    if (!frame || frame->page() != &page)
+        frame = page.mainFrame();
+    if (!frame)
+        return;
+
+    // The download is recorded even when nobody is subscribed to downloadWillBegin: a downloadEnd subscriber, who may
+    // subscribe while the download is running, is told the same download id, context and URL.
+    BidiDownload download {
+        createVersion4UUIDString(),
+        effectiveHandleForWebFrameProxy(*frame),
+        bidiSubscriptionScopeForFrame(*frame),
+        navigationIDToProtocolString(navigationID),
+        url.string(),
+        getClientWindowAndUserContext(page).second
+    };
+
+    m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::DownloadWillBegin, download.subscriptionScope, [&] {
+        m_bidiProcessor->browsingContextDomainNotifier().downloadWillBegin(download.context, nullableProtocolString(download.navigation), bidiTimestampNow(), download.url, download.userContext, download.download, suggestedFilename);
+    });
+
+    m_bidiDownloads.set(downloadID, WTF::move(download));
+}
+
+void WebAutomationSession::downloadDidEnd(DownloadID downloadID, DownloadEndStatus status, const String& destinationPath)
+{
+    auto download = m_bidiDownloads.takeOptional(downloadID);
+    if (!download)
+        return;
+
+    m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::DownloadEnd, download->subscriptionScope, [&] {
+        // Only a finished download has a `filepath`, which is null when the file's path is not known.
+        std::optional<Inspector::Nullable<String>> filepath;
+        if (status == DownloadEndStatus::Complete)
+            filepath = nullableProtocolString(destinationPath);
+        auto protocolStatus = status == DownloadEndStatus::Complete ? Inspector::Protocol::BidiBrowsingContext::DownloadEndStatus::Complete : Inspector::Protocol::BidiBrowsingContext::DownloadEndStatus::Canceled;
+        m_bidiProcessor->browsingContextDomainNotifier().downloadEnd(download->context, nullableProtocolString(download->navigation), bidiTimestampNow(), download->url, download->userContext, download->download, protocolStatus, WTF::move(filepath));
+    });
+}
+
 WebPageProxy* WebAutomationSession::getOpenerPage(const WebPageProxy& page)
 {
     if (auto openerFrameID = page.openerFrameIdentifier()) {

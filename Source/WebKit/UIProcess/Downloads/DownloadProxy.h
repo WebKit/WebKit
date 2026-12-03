@@ -32,6 +32,7 @@
 #include "SandboxExtension.h"
 #include "UseDownloadPlaceholder.h"
 #include "WebsiteDataStore.h"
+#include <WebCore/NavigationIdentifier.h>
 #include <WebCore/ResourceRequest.h>
 #include <wtf/Forward.h>
 #include <wtf/Ref.h>
@@ -57,6 +58,7 @@ namespace WebKit {
 
 class DownloadProxyMap;
 class ProcessAssertion;
+class WebAutomationSession;
 class WebPageProxy;
 
 enum class AllowOverwrite : bool;
@@ -115,6 +117,11 @@ public:
     void setDidStartCallback(CompletionHandler<void(DownloadProxy*)>&& callback) { m_didStartCallback = WTF::move(callback); }
     void setSuggestedFilename(const String& suggestedFilename) { m_suggestedFilename = suggestedFilename; }
 
+#if ENABLE(WEBDRIVER_BIDI)
+    // The navigation whose response became this download, for WebDriver BiDi's download events.
+    void setNavigationID(WebCore::NavigationIdentifier navigationID) { m_navigationID = navigationID; }
+#endif
+
     // Message handlers.
     void didStart(const WebCore::ResourceRequest&, const String& suggestedFilename);
     void didReceiveAuthenticationChallenge(WebCore::AuthenticationChallenge&&, AuthenticationChallengeIdentifier);
@@ -142,6 +149,12 @@ private:
     // IPC::MessageReceiver
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&) override;
 
+#if ENABLE(WEBDRIVER_BIDI)
+    void notifyAutomationSessionOfDownloadStart(const URL&, const String& suggestedFilename);
+    enum class DidComplete : bool { No, Yes };
+    void notifyAutomationSessionOfDownloadEnd(DidComplete);
+#endif
+
 #if HAVE(MODERN_DOWNLOADPROGRESS)
     static Vector<uint8_t> bookmarkDataForURL(const URL&);
 #endif
@@ -167,6 +180,10 @@ private:
 #endif
 #if HAVE(MODERN_DOWNLOADPROGRESS)
     RefPtr<ProcessAssertion> m_assertion;
+#endif
+#if ENABLE(WEBDRIVER_BIDI)
+    std::optional<WebCore::NavigationIdentifier> m_navigationID;
+    WeakPtr<WebAutomationSession> m_automationSession;
 #endif
 };
 

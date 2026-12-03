@@ -29,6 +29,7 @@
 #include "AutomationBackendDispatchers.h"
 #include "AutomationFrontendDispatchers.h"
 #include "Connection.h"
+#include "DownloadID.h"
 #include "FrameTreeNodeData.h"
 #include "MessageReceiver.h"
 #include "MessageSender.h"
@@ -212,6 +213,12 @@ public:
     void navigationAbortedForFrame(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
     void fragmentNavigatedForFrame(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
     void historyUpdatedForFrame(const WebFrameProxy&);
+    // browsingContext.downloadWillBegin and downloadEnd. A download is reported in the frame that started it, or in the page's
+    // main frame when that frame is not known or is gone. downloadDidEnd does nothing for a download that was not reported by
+    // downloadWillBegin. `destinationPath` is the downloaded file for a finished download, and null for a canceled one.
+    void downloadWillBegin(WebPageProxy&, DownloadID, std::optional<WebCore::FrameIdentifier>, std::optional<WebCore::NavigationIdentifier>, const URL&, const String& suggestedFilename);
+    enum class DownloadEndStatus : bool { Canceled, Complete };
+    void downloadDidEnd(DownloadID, DownloadEndStatus, const String& destinationPath);
     // Returns false for a same-document navigation that is not reported because another report follows it, which
     // should then be the one to complete pending navigation commands.
     bool sameDocumentNavigationOccurredForFrame(const WebFrameProxy&, SameDocumentNavigationType, std::optional<WebCore::NavigationIdentifier>, const URL& previousURL);
@@ -576,6 +583,18 @@ private:
             , frameID(frameID)
         { }
     };
+    // What downloadWillBegin reported for a download that has not ended yet, so that downloadEnd can repeat it after the
+    // download's page or navigation is gone.
+    struct BidiDownload {
+        String download;
+        String context;
+        HashSet<String> subscriptionScope;
+        String navigation;
+        String url;
+        String userContext;
+    };
+    HashMap<DownloadID, BidiDownload> m_bidiDownloads;
+
     Vector<Ref<BidiPendingNavigation>> m_bidiPendingNavigations;
     void recordNavigationIDForPendingBidiNavigation(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
 

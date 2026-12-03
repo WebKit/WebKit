@@ -2563,13 +2563,34 @@
         "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/281943"}}
     },
     "imported/w3c/webdriver/tests/bidi/browsing_context/download_end/download_end.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/303211"}}
+        "subtests": {
+            "test_content_disposition_header[in the other page]": {
+                "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/334315"}}
+            },
+            "test_download_attribute[http]": {
+                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/334316"}}
+            },
+            "test_download_id[http]": {
+                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/334316"}}
+            }
+        }
     },
     "imported/w3c/webdriver/tests/bidi/browsing_context/download_end/status.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/303211"}}
+        "subtests": {
+            "test_status_complete": {
+                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/334316"}}
+            },
+            "test_status_canceled": {
+                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/334316"}}
+            }
+        }
     },
     "imported/w3c/webdriver/tests/bidi/browsing_context/download_will_begin/download_will_begin.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288338"}}
+        "subtests": {
+            "test_content_disposition_header[in the other page]": {
+                "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/334315"}}
+            }
+        }
     },
     "imported/w3c/webdriver/tests/bidi/browsing_context/fragment_navigated/fragment_navigated.py": {
         "subtests": {
@@ -5788,22 +5809,16 @@
 
     "imported/w3c/webdriver/tests/bidi/browsing_context/download_end/user_context_tentative.py": {
         "subtests": {
-            "test_user_context[default]": {
-                "expected": {"mac": {"status": ["TIMEOUT"], "bug": "webkit.org/b/303211"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/303211"}}
-            },
             "test_user_context[new]": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/303211"}}
+                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/321603"}}
             }
         }
     },
 
     "imported/w3c/webdriver/tests/bidi/browsing_context/download_will_begin/user_context_tentative.py": {
         "subtests": {
-            "test_user_context[default]": {
-                "expected": {"mac": {"status": ["TIMEOUT"], "bug": "webkit.org/b/288338"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/288338"}}
-            },
             "test_user_context[new]": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/288338"}}
+                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/321603"}}
             }
         }
     },
