@@ -147,14 +147,14 @@ let AutomationSessionProxy = class AutomationSessionProxy
             });
     }
 
-    evaluateBidiScript(expression, awaitPromise, maxObjectDepth, maxDomDepth, includeShadowTree, resultOwnershipRoot, frameID, callbackID, resultCallback, callbackTimeout)
+    evaluateBidiScript(expression, awaitPromise, maxObjectDepth, maxDomDepth, includeShadowTree, resultOwnershipRoot, userActivation, frameID, callbackID, resultCallback, callbackTimeout)
     {
         // FIXME: <https://webkit.org/b/328581> The handle table needs a Map constructor that page script cannot replace.
         // A page-defined constructor can make handle storage throw before the result callback runs.
         if (resultOwnershipRoot)
             this._bidiHandleState ??= { __proto__: null, generation: {}, handles: new Map };
         let handleGeneration = this._bidiHandleState?.generation;
-        this._executeBidiScript(expression, awaitPromise, maxObjectDepth, maxDomDepth, includeShadowTree, callbackTimeout).then(({ result, value }) => {
+        this._executeBidiScript(expression, awaitPromise, maxObjectDepth, maxDomDepth, includeShadowTree, userActivation, callbackTimeout).then(({ result, value }) => {
             let handle;
             let serializedResult;
             let serializationError;
@@ -355,7 +355,7 @@ let AutomationSessionProxy = class AutomationSessionProxy
             });
     }
 
-    _executeBidiScript(expression, awaitPromise, maxObjectDepth, maxDomDepth, includeShadowTree, callbackTimeout)
+    _executeBidiScript(expression, awaitPromise, maxObjectDepth, maxDomDepth, includeShadowTree, userActivation, callbackTimeout)
     {
         let timeoutPromise;
         let timeoutIdentifier = 0;
@@ -385,8 +385,11 @@ let AutomationSessionProxy = class AutomationSessionProxy
 
             let result;
             try {
-                // Evaluate the expression in the target global scope.
-                result = globalThis.eval(expression);
+                // Evaluate the expression in the target global scope. Passing an arrow function rather than eval itself means
+                // that a page that replaced eval with a non-function gets an exception, as before, not an assertion failure.
+                // FIXME: <https://webkit.org/b/331287> Run the expression as a classic script. A page can block eval with its
+                // Content Security Policy, or replace it, and the replacement then runs with the user activation.
+                result = callFunctionWithUserActivation(userActivation, () => globalThis.eval(expression), null);
             } catch (error) {
                 resolveWithExceptionResult(error);
                 return;
