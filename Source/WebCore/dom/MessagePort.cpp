@@ -80,7 +80,6 @@ bool MessagePort::isMessagePortAliveForTesting(const MessagePortIdentifier& iden
 
 void MessagePort::notifyMessageAvailable(const MessagePortIdentifier& identifier)
 {
-    ASSERT(isMainThread());
     std::optional<ScriptExecutionContextIdentifier> scriptExecutionContextIdentifier;
     ThreadSafeWeakPtr<MessagePort> weakPort;
     {

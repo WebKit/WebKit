@@ -83,9 +83,7 @@ void WorkerMessagePortChannelProvider::messagePortClosed(const MessagePortIdenti
 
 void WorkerMessagePortChannelProvider::postMessageToRemote(MessageWithMessagePorts&& message, const MessagePortIdentifier& remoteTarget)
 {
-    callOnMainThread([message = WTF::move(message), remoteTarget]() mutable {
-        MessagePortChannelProvider::singleton().postMessageToRemote(WTF::move(message), remoteTarget);
-    });
+    MessagePortChannelProvider::singleton().postMessageToRemote(WTF::move(message), remoteTarget);
 }
 
 class MainThreadCompletionHandler {
@@ -121,17 +119,23 @@ void WorkerMessagePortChannelProvider::takeAllMessagesForPort(const MessagePortI
     uint64_t callbackIdentifier = ++m_lastCallbackIdentifier;
     m_takeAllMessagesCallbacks.add(callbackIdentifier, WTF::move(callback));
 
-    callOnMainThread([weakThis = WeakPtr { *this }, workerThread = scope->workerOrWorkletThread(), callbackIdentifier, identifier]() mutable {
-        MessagePortChannelProvider::singleton().takeAllMessagesForPort(identifier, [weakThis = WTF::move(weakThis), workerThread = WTF::move(workerThread), callbackIdentifier](Vector<MessageWithMessagePorts>&& messages, Function<void()>&& completionHandler) mutable {
+    RefPtr workerThread = scope->workerOrWorkletThread();
+    MessagePortChannelProvider::singleton().takeAllMessagesForPort(identifier, {
+        [weakThis = WeakPtr { *this }, workerThread = WTF::move(workerThread), callbackIdentifier](Vector<MessageWithMessagePorts>&& messages, CompletionHandler<void()>&& completionHandler) mutable {
+            if (!workerThread) {
+                callOnMainThread(WTF::move(completionHandler));
+                return;
+            }
             workerThread->runLoop().postTaskForMode([weakThis = WTF::move(weakThis), callbackIdentifier, messages = WTF::move(messages), completionHandler = MainThreadCompletionHandler(WTF::move(completionHandler))](auto&) mutable {
-                RefPtr protectedThis = weakThis.get();
+                RefPtr protectedThis = weakThis;
                 if (!protectedThis)
                     return;
-                protectedThis->m_takeAllMessagesCallbacks.take(callbackIdentifier)(WTF::move(messages), [completionHandler = WTF::move(completionHandler)]() mutable {
+                protectedThis->m_takeAllMessagesCallbacks.take(callbackIdentifier)(WTF::move(messages), [completionHandler = WTF::move(completionHandler)] mutable {
                     completionHandler.complete();
                 });
             }, WorkerRunLoop::defaultMode());
-        });
+        },
+        CompletionHandlerCallThread::AnyThread
     });
 }
 
