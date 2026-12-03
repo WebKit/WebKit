@@ -1,0 +1,55 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ AsyncOverflowScrollingEnabled=true ] -->
+<html>
+<head>
+    <style>
+        #scroller {
+            width: 300px;
+            height: 300px;
+            overflow: auto;
+        }
+        #content {
+            height: 5000px;
+            background-image: repeating-linear-gradient(transparent, silver 500px);
+        }
+    </style>
+    <script src="../../resources/js-test.js"></script>
+    <script>
+        jsTestIsAsync = true;
+
+        description('Interrupting a smooth scroll of a scroll container with a new smooth scrollTo() should retarget the running animation, so the scrollend event fires once, at the final destination. AsyncOverflowScrollingEnabled=true runs the animation in the scrolling tree.');
+
+        const firstTarget = 2000;
+        const finalTarget = 4000;
+
+        var scrollendCount = 0;
+        var scrollTopAtScrollend = -1;
+
+        window.addEventListener('load', () => {
+            const scroller = document.getElementById('scroller');
+
+            scroller.addEventListener('scrollend', () => {
+                scrollendCount++;
+                scrollTopAtScrollend = scroller.scrollTop;
+                shouldBe('scrollendCount', '1');
+                shouldBe('scrollTopAtScrollend', 'finalTarget');
+                finishJSTest();
+            });
+
+            // Once the animation towards the first target is in flight, retarget it.
+            scroller.addEventListener('scroll', function onScroll() {
+                if (scroller.scrollTop <= 0 || scroller.scrollTop >= firstTarget)
+                    return;
+                scroller.removeEventListener('scroll', onScroll);
+                scroller.scrollTo({ top: finalTarget, behavior: 'smooth' });
+            });
+
+            // Wait for the scrolling tree to have a node for the scroller.
+            requestAnimationFrame(() => requestAnimationFrame(() => scroller.scrollTo({ top: firstTarget, behavior: 'smooth' })));
+        });
+    </script>
+</head>
+<body>
+    <div id="scroller"><div id="content"></div></div>
+    <div id="console"></div>
+</body>
+</html>

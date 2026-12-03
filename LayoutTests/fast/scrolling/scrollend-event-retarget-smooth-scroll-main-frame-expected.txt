@@ -1,0 +1,11 @@
+Interrupting a smooth scroll of the main frame with a new smooth scrollTo() should retarget the running animation, so the scrollend event fires once, at the final destination. With threaded scrolling, the animation runs in the scrolling tree.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS scrollendCount is 1
+PASS scrollYAtScrollend is finalTarget
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

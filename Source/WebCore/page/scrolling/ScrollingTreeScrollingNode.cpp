@@ -446,7 +446,9 @@ void ScrollingTreeScrollingNode::handleScrollPositionRequest(const RequestedScro
     }
 #endif
 
-    if (requestedScrollData.requestType != ScrollRequestType::ImplicitDeltaUpdate)
+    // An animated scroll takes over a running one when it starts (see startAnimatedScrollToPosition()). Stopping the running
+    // one here would report the end of the scroll and fire scrollend at the intermediate position.
+    if (requestedScrollData.requestType != ScrollRequestType::ImplicitDeltaUpdate && !isAnimatedUpdate(requestedScrollData.requestType))
         stopAnimatedScroll(AnimatedScrollType::Programmatic);
 
     if (requestedScrollData.requestType == ScrollRequestType::CancelAnimatedScroll) {
