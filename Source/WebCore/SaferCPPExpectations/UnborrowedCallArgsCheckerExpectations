@@ -7,7 +7,6 @@ accessibility/AccessibilityMenuList.cpp
 accessibility/AccessibilityNodeObject.cpp
 accessibility/AccessibilityObject.cpp
 accessibility/AccessibilityScrollView.cpp
-[ macOS ] accessibility/isolatedtree/AXIsolatedObject.cpp
 [ macOS ] accessibility/mac/AXObjectCacheMac.mm
 [ macOS ] accessibility/mac/AccessibilityObjectMac.mm
 [ macOS ] accessibility/mac/WebAccessibilityObjectWrapperMac.mm
@@ -27,7 +26,6 @@ contentextensions/DFACombiner.cpp
 contentextensions/MutableRangeList.h
 contentextensions/NFAToDFA.cpp
 contentextensions/Term.h
-contentextensions/URLFilterParser.cpp
 css/CSSCounterStyleDescriptors.cpp
 css/CSSCustomPropertyValue.cpp
 css/CSSFontFace.cpp
@@ -52,7 +50,6 @@ css/query/GenericMediaQueryEvaluator.h
 css/query/GenericMediaQuerySerialization.cpp
 css/typedom/CSSUnparsedValue.cpp
 css/typedom/StylePropertyMap.cpp
-css/typedom/StylePropertyMapReadOnly.cpp
 css/typedom/numeric/CSSMathMax.cpp
 css/typedom/numeric/CSSMathMin.cpp
 css/typedom/numeric/CSSNumericType.cpp
@@ -68,7 +65,6 @@ dom/ImageOverlay.cpp
 dom/Node.cpp
 html/DOMFormData.cpp
 html/DOMTokenList.cpp
-html/FileInputType.cpp
 html/FormAssociatedCustomElement.cpp
 html/HTMLMediaElement.cpp
 html/HTMLObjectElement.cpp
@@ -88,7 +84,6 @@ html/parser/AtomHTMLToken.h
 html/parser/CSSPreloadScanner.cpp
 html/parser/HTMLConstructionSite.cpp
 html/parser/HTMLDocumentParserFastPath.cpp
-html/parser/HTMLFormattingElementList.cpp
 html/parser/HTMLMetaCharsetParser.cpp
 html/parser/HTMLPreloadScanner.cpp
 html/parser/HTMLTokenizer.cpp

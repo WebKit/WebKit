@@ -17,7 +17,6 @@ b3/air/AirCode.cpp
 b3/air/AirCode.h
 b3/air/AirEmitShuffle.cpp
 b3/air/AirInsertionSet.cpp
-b3/air/AirInst.h
 b3/air/AirLivenessAdapter.h
 b3/air/AirLogRegisterPressure.cpp
 b3/air/AirOptimizeBlockOrder.cpp
@@ -60,7 +59,6 @@ dfg/DFGSpeculativeJIT.cpp
 dfg/DFGSpeculativeJIT.h
 dfg/DFGStrengthReductionPhase.cpp
 dfg/DFGValidate.cpp
-ftl/FTLCompile.cpp
 ftl/FTLLink.cpp
 ftl/FTLLowerDFGToB3.cpp
 ftl/FTLOSRExit.cpp

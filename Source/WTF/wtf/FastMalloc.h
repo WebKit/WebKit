@@ -158,16 +158,16 @@ WTF_EXPORT_PRIVATE void fastSetMaxSingleAllocationSize(size_t);
 WTF_EXPORT_PRIVATE bool isFastMallocEnabled();
 
 // These functions call CRASH() if an allocation fails.
-WTF_EXPORT_PRIVATE PRESERVE_MOST void* fastMalloc(size_t) RETURNS_NONNULL;
-WTF_EXPORT_PRIVATE void* fastZeroedMalloc(size_t) RETURNS_NONNULL;
-WTF_EXPORT_PRIVATE void* fastCalloc(size_t numElements, size_t elementSize) RETURNS_NONNULL;
+NODELETE WTF_EXPORT_PRIVATE PRESERVE_MOST void* fastMalloc(size_t) RETURNS_NONNULL;
+NODELETE WTF_EXPORT_PRIVATE void* fastZeroedMalloc(size_t) RETURNS_NONNULL;
+NODELETE WTF_EXPORT_PRIVATE void* fastCalloc(size_t numElements, size_t elementSize) RETURNS_NONNULL;
 WTF_EXPORT_PRIVATE void* fastRealloc(void*, size_t) RETURNS_NONNULL;
-WTF_EXPORT_PRIVATE char* fastStrDup(const char*) RETURNS_NONNULL;
-WTF_EXPORT_PRIVATE void* fastMemDup(const void*, size_t);
+NODELETE WTF_EXPORT_PRIVATE char* fastStrDup(const char*) RETURNS_NONNULL;
+NODELETE WTF_EXPORT_PRIVATE void* fastMemDup(const void*, size_t);
 
-WTF_EXPORT_PRIVATE PRESERVE_MOST TryMallocReturnValue tryFastMalloc(size_t);
-WTF_EXPORT_PRIVATE TryMallocReturnValue tryFastZeroedMalloc(size_t);
-WTF_EXPORT_PRIVATE TryMallocReturnValue tryFastCalloc(size_t numElements, size_t elementSize);
+NODELETE WTF_EXPORT_PRIVATE PRESERVE_MOST TryMallocReturnValue tryFastMalloc(size_t);
+NODELETE WTF_EXPORT_PRIVATE TryMallocReturnValue tryFastZeroedMalloc(size_t);
+NODELETE WTF_EXPORT_PRIVATE TryMallocReturnValue tryFastCalloc(size_t numElements, size_t elementSize);
 WTF_EXPORT_PRIVATE TryMallocReturnValue tryFastRealloc(void*, size_t);
 
 WTF_EXPORT_PRIVATE PRESERVE_MOST void fastFree(void*);
@@ -179,27 +179,27 @@ WTF_EXPORT_PRIVATE void fastFreeCallback(void*);
 
 // Like fastMalloc and tryFastMalloc, or their compact counterparts, for memory the caller writes from
 // start to end: a helper thread faults a large result in ahead of the writes.
-WTF_EXPORT_PRIVATE PRESERVE_MOST void* fastMallocWithBackgroundPrefault(size_t, bmalloc::CompactAllocationMode) RETURNS_NONNULL;
-WTF_EXPORT_PRIVATE PRESERVE_MOST TryMallocReturnValue tryFastMallocWithBackgroundPrefault(size_t, bmalloc::CompactAllocationMode);
+NODELETE WTF_EXPORT_PRIVATE PRESERVE_MOST void* fastMallocWithBackgroundPrefault(size_t, bmalloc::CompactAllocationMode) RETURNS_NONNULL;
+NODELETE WTF_EXPORT_PRIVATE PRESERVE_MOST TryMallocReturnValue tryFastMallocWithBackgroundPrefault(size_t, bmalloc::CompactAllocationMode);
 
-WTF_EXPORT_PRIVATE PRESERVE_MOST void* fastAlignedMalloc(size_t alignment, size_t) RETURNS_NONNULL;
-WTF_EXPORT_PRIVATE PRESERVE_MOST void* tryFastAlignedMalloc(size_t alignment, size_t);
+NODELETE WTF_EXPORT_PRIVATE PRESERVE_MOST void* fastAlignedMalloc(size_t alignment, size_t) RETURNS_NONNULL;
+NODELETE WTF_EXPORT_PRIVATE PRESERVE_MOST void* tryFastAlignedMalloc(size_t alignment, size_t);
 
 // These functions behave like their non-compact counterparts, but guarantee
 // that the pointer returned can be stored as a CompactPtr or PackedPtr.
 
-WTF_EXPORT_PRIVATE PRESERVE_MOST void* fastCompactMalloc(size_t) RETURNS_NONNULL;
-WTF_EXPORT_PRIVATE void* fastCompactZeroedMalloc(size_t) RETURNS_NONNULL;
-WTF_EXPORT_PRIVATE void* fastCompactCalloc(size_t numElements, size_t elementSize) RETURNS_NONNULL;
+NODELETE WTF_EXPORT_PRIVATE PRESERVE_MOST void* fastCompactMalloc(size_t) RETURNS_NONNULL;
+NODELETE WTF_EXPORT_PRIVATE void* fastCompactZeroedMalloc(size_t) RETURNS_NONNULL;
+NODELETE WTF_EXPORT_PRIVATE void* fastCompactCalloc(size_t numElements, size_t elementSize) RETURNS_NONNULL;
 WTF_EXPORT_PRIVATE void* fastCompactRealloc(void*, size_t) RETURNS_NONNULL;
-WTF_EXPORT_PRIVATE PRESERVE_MOST TryMallocReturnValue tryFastCompactMalloc(size_t);
-WTF_EXPORT_PRIVATE TryMallocReturnValue tryFastCompactZeroedMalloc(size_t);
-WTF_EXPORT_PRIVATE TryMallocReturnValue tryFastCompactCalloc(size_t numElements, size_t elementSize);
+NODELETE WTF_EXPORT_PRIVATE PRESERVE_MOST TryMallocReturnValue tryFastCompactMalloc(size_t);
+NODELETE WTF_EXPORT_PRIVATE TryMallocReturnValue tryFastCompactZeroedMalloc(size_t);
+NODELETE WTF_EXPORT_PRIVATE TryMallocReturnValue tryFastCompactCalloc(size_t numElements, size_t elementSize);
 WTF_EXPORT_PRIVATE TryMallocReturnValue tryFastCompactRealloc(void*, size_t);
-WTF_EXPORT_PRIVATE char* fastCompactStrDup(const char*) RETURNS_NONNULL;
-WTF_EXPORT_PRIVATE void* fastCompactMemDup(const void*, size_t);
-WTF_EXPORT_PRIVATE PRESERVE_MOST void* fastCompactAlignedMalloc(size_t alignment, size_t) RETURNS_NONNULL;
-WTF_EXPORT_PRIVATE PRESERVE_MOST void* tryFastCompactAlignedMalloc(size_t alignment, size_t);
+NODELETE WTF_EXPORT_PRIVATE char* fastCompactStrDup(const char*) RETURNS_NONNULL;
+NODELETE WTF_EXPORT_PRIVATE void* fastCompactMemDup(const void*, size_t);
+NODELETE WTF_EXPORT_PRIVATE PRESERVE_MOST void* fastCompactAlignedMalloc(size_t alignment, size_t) RETURNS_NONNULL;
+NODELETE WTF_EXPORT_PRIVATE PRESERVE_MOST void* tryFastCompactAlignedMalloc(size_t alignment, size_t);
 
 WTF_EXPORT_PRIVATE size_t fastMallocSize(const void*);
 
