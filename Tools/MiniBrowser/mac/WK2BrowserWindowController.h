@@ -34,6 +34,9 @@
 - (instancetype)initWithConfiguration:(WKWebViewConfiguration *)configuration;
 - (instancetype)initWithConfiguration:(WKWebViewConfiguration *)configuration windowFeatures:(WKWindowFeatures *)windowFeatures;
 
+// Under automation, once the window is in its tab group.
+- (void)hideWebViewWhenTabIsInBackground;
+
 // The JavaScript dialog that's showing, for WebDriver. WebDriver answers it through its sheet.
 @property (readonly) _WKAutomationSessionJavaScriptDialogType automationDialogType;
 @property (readonly) NSString *automationDialogMessage;

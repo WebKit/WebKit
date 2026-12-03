@@ -63,6 +63,7 @@
 #import <objc/runtime.h>
 
 static void* keyValueObservingContext = &keyValueObservingContext;
+static void* tabSelectionObservingContext = &tabSelectionObservingContext;
 static const int testHeaderBannerHeight = 42;
 static const int testFooterBannerHeight = 58;
 
@@ -166,6 +167,9 @@ static const int testFooterBannerHeight = 58;
     // The window whose page opened this one with an opener, i.e. this page has JavaScript access back to it.
     __weak WK2BrowserWindowController *_openerController;
 
+    NSWindowTabGroup *_observedTabGroup;
+    BOOL _webViewHadFocusWhenHidden;
+
 #if __MAC_OS_X_VERSION_MIN_REQUIRED >= 270000
     NSRefreshController *_refreshController;
 #endif
@@ -180,6 +184,12 @@ static const int testFooterBannerHeight = 58;
     _webView.allowsMagnification = YES;
     _webView.allowsBackForwardNavigationGestures = YES;
     _webView._editable = self.isEditable;
+    // Under automation, a page counts as hidden when its window is minimized or closed, or its tab isn't selected (see
+    // -hideWebViewWhenTabIsInBackground), but not when other windows cover it. Several MiniBrowsers can run tests side
+    // by side, and a test bot's screen has room for few of their windows, so they cover each other. A hidden page would
+    // stop updating its rendering and throttle its timers.
+    if (_configuration._controlledByAutomation)
+        _webView._windowOcclusionDetectionEnabled = NO;
 
     [_webView setAutoresizingMask:(NSViewWidthSizable | NSViewHeightSizable)];
     [containerView addSubview:_webView];
@@ -272,6 +282,7 @@ static const int testFooterBannerHeight = 58;
         [NSEvent removeMonitor:_findBarClickMonitor];
     _textFinder.client = nil;
     _textFinder.findBarContainer = nil;
+    [self _stopObservingTabGroup];
     [_webView removeObserver:self forKeyPath:@"title"];
     [_webView removeObserver:self forKeyPath:@"URL"];
     [_webView removeObserver:self forKeyPath:@"hasOnlySecureContent"];
@@ -701,6 +712,7 @@ static BOOL areEssentiallyEqual(double a, double b)
 
 - (void)windowWillClose:(NSNotification *)notification
 {
+    [self _stopObservingTabGroup];
     [self _completeAllJavaScriptDialogs];
     [[[NSApplication sharedApplication] browserAppDelegate] browserWindowWillClose:self.window];
 }
@@ -891,8 +903,41 @@ static BOOL areEssentiallyEqual(double a, double b)
     self.window.subtitle = subtitle;
 }
 
+- (void)hideWebViewWhenTabIsInBackground
+{
+    // AppKit hides a tab that isn't selected only from the window server, so its window still counts as visible, and so
+    // would its page without occlusion detection. Safari's tabs in the background aren't in a window at all.
+    [self _stopObservingTabGroup];
+    _observedTabGroup = self.window.tabGroup;
+    [_observedTabGroup addObserver:self forKeyPath:@"selectedWindow" options:NSKeyValueObservingOptionInitial context:tabSelectionObservingContext];
+}
+
+- (void)_stopObservingTabGroup
+{
+    [_observedTabGroup removeObserver:self forKeyPath:@"selectedWindow" context:tabSelectionObservingContext];
+    _observedTabGroup = nil;
+}
+
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
 {
+    if (context == tabSelectionObservingContext) {
+        NSWindow *selectedWindow = _observedTabGroup.selectedWindow;
+        BOOL hidden = selectedWindow && selectedWindow != self.window;
+        if (hidden == _webView.hidden)
+            return;
+        // AppKit moves focus out of a view that it hides, to the next view that takes it, and doesn't move it back.
+        if (hidden) {
+            NSResponder *firstResponder = self.window.firstResponder;
+            _webViewHadFocusWhenHidden = [firstResponder isKindOfClass:NSView.class] && [(NSView *)firstResponder isDescendantOf:_webView];
+            _webView.hidden = YES;
+        } else {
+            _webView.hidden = NO;
+            if (_webViewHadFocusWhenHidden)
+                [self.window makeFirstResponder:_webView];
+        }
+        return;
+    }
+
     if (context != keyValueObservingContext || object != _webView)
         return;
 
@@ -912,6 +957,8 @@ static BOOL areEssentiallyEqual(double a, double b)
     if (navigationAction._hasOpener)
         controller->_openerController = self;
     [controller.window makeKeyAndOrderFront:self];
+    if (_configuration._controlledByAutomation)
+        [controller hideWebViewWhenTabIsInBackground];
 
     [[[NSApplication sharedApplication] browserAppDelegate] didCreateBrowserWindowController:controller];
 
