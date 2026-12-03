@@ -183,9 +183,11 @@ bool operator!=(const PackedRenderPassDescriptor &a, const PackedRenderPassDescr
 
 RenderPassEncoderHandle CreateRenderPass(const DawnProcTable *wgpu,
                                          webgpu::CommandEncoderHandle commandEncoder,
-                                         const webgpu::PackedRenderPassDescriptor &packedDesc)
+                                         const webgpu::PackedRenderPassDescriptor &packedDesc,
+                                         const webgpu::QuerySetHandle &occlusionQuerySet)
 {
     WGPURenderPassDescriptor renderPassDesc = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
+    renderPassDesc.occlusionQuerySet        = occlusionQuerySet.get();
 
     angle::FixedVector<WGPURenderPassColorAttachment, gl::IMPLEMENTATION_MAX_DRAW_BUFFERS>
         colorAttachments;
@@ -268,6 +270,9 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     // Blit extensions
     glExtensions->framebufferBlitANGLE = true;
     glExtensions->framebufferBlitNV    = true;
+
+    // Occlusion queries use WebGPU occlusion query sets.
+    glExtensions->occlusionQueryBooleanEXT = true;
 
     // Explicit context entry points are supported.
     glExtensions->explicitContextANGLE = true;

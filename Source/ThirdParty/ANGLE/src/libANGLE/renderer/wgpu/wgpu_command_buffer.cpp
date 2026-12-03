@@ -40,6 +40,11 @@ const CommandType &GetCommandAndIterate(const uint8_t **commandData)
     return *command;
 }
 
+std::ostream &operator<<(std::ostream &os, const BeginOcclusionQueryCommand &cmd)
+{
+    return os << "{BeginOcclusionQuery: queryIndex=" << cmd.queryIndex << "}";
+}
+
 std::ostream &operator<<(std::ostream &os, const DrawCommand &cmd)
 {
     return os << "{Draw: vertexCount=" << cmd.vertexCount << ", instanceCount=" << cmd.instanceCount
@@ -112,6 +117,13 @@ std::ostream &operator<<(std::ostream &os, const SetViewportCommand &cmd)
 
 CommandBuffer::CommandBuffer() {}
 
+void CommandBuffer::beginOcclusionQuery(uint32_t queryIndex)
+{
+    BeginOcclusionQueryCommand *beginOcclusionQueryCommand =
+        initCommand<CommandID::BeginOcclusionQuery>();
+    beginOcclusionQueryCommand->queryIndex = queryIndex;
+}
+
 void CommandBuffer::draw(uint32_t vertexCount,
                          uint32_t instanceCount,
                          uint32_t firstVertex,
@@ -136,6 +148,11 @@ void CommandBuffer::drawIndexed(uint32_t indexCount,
     drawIndexedCommand->firstIndex         = firstIndex;
     drawIndexedCommand->baseVertex         = baseVertex;
     drawIndexedCommand->firstInstance      = firstInstance;
+}
+
+void CommandBuffer::endOcclusionQuery()
+{
+    initCommand<CommandID::EndOcclusionQuery>();
 }
 
 void CommandBuffer::setBindGroup(uint32_t groupIndex, BindGroupHandle bindGroup)
@@ -258,6 +275,20 @@ void CommandBuffer::recordCommands(const DawnProcTable *wgpu, RenderPassEncoderH
                     UNREACHABLE();
                     return;
 
+                case CommandID::BeginOcclusionQuery:
+                {
+                    const BeginOcclusionQueryCommand &beginOcclusionQueryCommand =
+                        GetCommandAndIterate<CommandID::BeginOcclusionQuery>(&currentCommand);
+                    if (kLogCommandRecording)
+                    {
+                        ANGLE_LOG(INFO)
+                            << "Recording BeginOcclusionQuery: " << beginOcclusionQueryCommand;
+                    }
+                    wgpu->renderPassEncoderBeginOcclusionQuery(
+                        encoder.get(), beginOcclusionQueryCommand.queryIndex);
+                    break;
+                }
+
                 case CommandID::Draw:
                 {
                     const DrawCommand &drawCommand =
@@ -284,6 +315,17 @@ void CommandBuffer::recordCommands(const DawnProcTable *wgpu, RenderPassEncoderH
                         encoder.get(), drawIndexedCommand.indexCount,
                         drawIndexedCommand.instanceCount, drawIndexedCommand.firstIndex,
                         drawIndexedCommand.baseVertex, drawIndexedCommand.firstInstance);
+                    break;
+                }
+
+                case CommandID::EndOcclusionQuery:
+                {
+                    GetCommandAndIterate<CommandID::EndOcclusionQuery>(&currentCommand);
+                    if (kLogCommandRecording)
+                    {
+                        ANGLE_LOG(INFO) << "Recording EndOcclusionQuery";
+                    }
+                    wgpu->renderPassEncoderEndOcclusionQuery(encoder.get());
                     break;
                 }
 

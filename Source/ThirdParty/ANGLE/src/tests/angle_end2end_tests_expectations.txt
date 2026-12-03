@@ -2716,6 +2716,11 @@
 383356846 WGPU : LineLoopTest.LineLoopUShortIndexBuffer* = SKIP
 // The WebGPU backend does not support depth ranges with near > far yet.
 0 WGPU : ViewportTest.ReversedDepthRangeAfterViewportAndFramebufferChanges/* = SKIP
+// The WebGPU backend cannot draw when a vertex shader input has a disabled vertex attribute array:
+// "Vertex descriptor passed zero buffers for stage_in but shader requires buffers for stage_in".
+42266907 WGPU : OcclusionQueriesTest.ExcessiveNumberOfQueries/* = SKIP
+42266907 WGPU : OcclusionQueriesTestES3.OcclusionQueryDeleteAfterFailedBeginNoUAF/* = SKIP
+42266907 WGPU : OcclusionQueriesTestES3.QuerySpansRenderPassBreak/* = SKIP
 
 42266907 WGPU : AttributeLayoutBufferIndexed.Test/* = SKIP
 42266907 WGPU : AttributeLayoutMemoryIndexed.Test/* = SKIP

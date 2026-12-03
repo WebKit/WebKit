@@ -15,6 +15,7 @@
 #include "image_util/loadimage.h"
 #include "libANGLE/renderer/ContextImpl.h"
 #include "libANGLE/renderer/wgpu/DisplayWgpu.h"
+#include "libANGLE/renderer/wgpu/QueryWgpu.h"
 #include "libANGLE/renderer/wgpu/UtilsWgpu.h"
 #include "libANGLE/renderer/wgpu/wgpu_command_buffer.h"
 #include "libANGLE/renderer/wgpu/wgpu_format_utils.h"
@@ -226,6 +227,7 @@ class ContextWgpu : public ContextImpl
 
     // Context switching
     angle::Result onMakeCurrent(const gl::Context *context) override;
+    angle::Result onUnMakeCurrent(const gl::Context *context) override;
 
     // Native capabilities, unmodified by gl::Context.
     gl::Caps getNativeCaps() const override;
@@ -350,6 +352,16 @@ class ContextWgpu : public ContextImpl
     webgpu::UtilsWgpu *getUtils() { return &mUtils; }
     webgpu::CommandBuffer &getCommandBuffer() { return mCommandBuffer; }
 
+    // The number of command buffers that have been submitted to the queue. The commands that are
+    // recorded now are submitted with the next one, getSubmitSerial() + 1.
+    uint64_t getSubmitSerial() const { return mSubmitSerial; }
+
+    // Occlusion queries. The GL occlusion query that is active counts the samples of the draw calls
+    // of the context. It is begun in each render pass that has such a draw call, and ended at the
+    // end of the render pass, so a GL query may have one WebGPU occlusion query per render pass.
+    angle::Result onOcclusionQueryBegin();
+    void onOcclusionQueryEnd();
+
   private:
     // Dirty bits.
     enum DirtyBitType : size_t
@@ -423,6 +435,14 @@ class ContextWgpu : public ContextImpl
 
     angle::Result handleDirtyRenderPass(DirtyBits::Iterator *dirtyBitsIterator);
 
+    // Whether the active GL occlusion query can be begun in the current render pass.
+    bool canBeginOcclusionQueryInRenderPass() const;
+    // Begins the active GL occlusion query in the current render pass.
+    angle::Result beginOcclusionQueryInRenderPass();
+    // Resolves the occlusion queries of the render pass that just ended, and copies their results
+    // for the GL queries.
+    void resolveRenderPassOcclusionQueries();
+
     angle::ImageLoadContext mImageLoadContext;
 
     DisplayWgpu *mDisplay;
@@ -448,6 +468,22 @@ class ContextWgpu : public ContextImpl
     webgpu::BindGroupHandle mDriverUniformsBindGroup;
 
     webgpu::UtilsWgpu mUtils;
+
+    uint64_t mSubmitSerial = 0;
+
+    // The occlusion query set of the render passes, created at the first GL occlusion query. The
+    // render passes that begin after that have it, so that a GL occlusion query can begin in a
+    // render pass without ending it. The GPU runs the commands in order, so each render pass reuses
+    // the slots after the previous render pass resolves them into mOcclusionQueryResolveBuffer.
+    webgpu::QuerySetHandle mOcclusionQuerySet;
+    webgpu::BufferHandle mOcclusionQueryResolveBuffer;
+    bool mRenderPassHasOcclusionQuerySet = false;
+    // Whether a GL occlusion query is active, and whether it is begun in the current render pass.
+    bool mOcclusionQueryActive             = false;
+    bool mOcclusionQueryActiveInRenderPass = false;
+    // The occlusion queries of the current render pass.
+    uint32_t mRenderPassOcclusionQueryCount = 0;
+    std::shared_ptr<webgpu::OcclusionQueryResults> mRenderPassOcclusionQueryResults;
 };
 
 }  // namespace rx

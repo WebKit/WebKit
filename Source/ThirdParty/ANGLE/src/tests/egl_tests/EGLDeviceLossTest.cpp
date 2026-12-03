@@ -223,6 +223,24 @@ TEST_P(EGLDeviceLossTest, LossBetweenDrawsIsSeenAtFlush)
     expectLost();
 }
 
+// A device that is lost before draws that are not flushed is seen when the context stops being
+// current, which still releases the context.
+TEST_P(EGLDeviceLossTest, LossBeforeUnflushedDrawsIsSeenAtMakeCurrent)
+{
+    clearAndFinish();
+    ASSERT_NO_FATAL_FAILURE(loseDevice());
+    glClearColor(0, 1, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    EXPECT_EGL_TRUE(eglMakeCurrent(mDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
+    expectDisplayCreatesNothing();
+    if (eglMakeCurrent(mDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, mContext))
+    {
+        // Whether a lost context can be made current again is up to the implementation. If it
+        // can, it reports the loss.
+        EXPECT_GLENUM_EQ(lostStatus(), glGetGraphicsResetStatusKHR());
+    }
+}
+
 // A device that is lost before glReadPixels() is seen by glReadPixels().
 TEST_P(EGLDeviceLossTest, LossIsSeenAtReadPixels)
 {
