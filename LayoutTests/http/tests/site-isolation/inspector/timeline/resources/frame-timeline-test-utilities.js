@@ -62,6 +62,10 @@ TestPage.registerInitializer(() => {
         return trackingEvents.some((event) => event.functionName === functionName && event.target === target && event.domain === domain);
     };
 
+    FrameTimelineTest.trackingEventCount = function(functionName, target, domain = "Timeline") {
+        return trackingEvents.filter((event) => event.functionName === functionName && event.target === target && event.domain === domain).length;
+    };
+
     // Resolves when the target sends a record payload of the given type.
     FrameTimelineTest.awaitRecordPayload = function(target, type) {
         return new Promise((resolve) => {
@@ -90,8 +94,24 @@ TestPage.registerInitializer(() => {
         });
     };
 
-    // Starts a new recording, and resolves once each of the given targets has started its Timeline domain.
-    FrameTimelineTest.startCapturing = async function(targets) {
+    // Sets the enabled timeline types. The first capture reuses the empty recording that the frontend creates when it
+    // loads, and that recording keeps the instruments it was created with, so also add the missing ones to it. Unlike
+    // the Timelines tab, this doesn't remove the other instruments, so that recording also runs the default ones.
+    FrameTimelineTest.enableTimelineTypes = function(timelineTypes) {
+        WI.timelineManager.enabledTimelineTypes = timelineTypes;
+
+        let recording = WI.timelineManager.activeRecording;
+        if (!recording?.isEmpty())
+            return;
+
+        for (let timelineType of timelineTypes) {
+            if (!recording.instruments.some((instrument) => instrument.timelineRecordType === timelineType))
+                recording.addInstrument(WI.Instrument.createForTimelineType(timelineType));
+        }
+    };
+
+    // Starts a new recording, and resolves once each of the given targets has started each of the given domains.
+    FrameTimelineTest.startCapturing = async function(targets, {domains = ["Timeline"]} = {}) {
         FrameTimelineTest.clearTrackingEvents();
         FrameTimelineTest.clearRecordPayloads();
 
@@ -100,7 +120,7 @@ TestPage.registerInitializer(() => {
         WI.timelineManager.startCapturing(newRecording);
         await activePromise;
 
-        await Promise.all(targets.map((target) => FrameTimelineTest.awaitTrackingEvent("capturingStarted", target)));
+        await Promise.all(targets.flatMap((target) => domains.map((domain) => FrameTimelineTest.awaitTrackingEvent("capturingStarted", target, domain))));
     };
 
     // Resolves with the recording's end time once capturing is inactive.
@@ -135,6 +155,26 @@ TestPage.registerInitializer(() => {
                     return;
 
                 layoutTimeline.removeEventListener(WI.Timeline.Event.RecordAdded, listener);
+                resolve(record);
+            });
+        });
+    };
+
+    // Resolves with the first record in the active recording's Media timeline that came from the target and matches
+    // the predicate, including one that is already there.
+    FrameTimelineTest.awaitMediaRecord = function(target, predicate = () => true) {
+        let mediaTimeline = WI.timelineManager.activeRecording.timelines.get(WI.TimelineRecord.Type.Media);
+        let existingRecord = mediaTimeline.records.find((record) => record.target === target && predicate(record));
+        if (existingRecord)
+            return Promise.resolve(existingRecord);
+
+        return new Promise((resolve) => {
+            let listener = mediaTimeline.addEventListener(WI.Timeline.Event.RecordAdded, (event) => {
+                let {record} = event.data;
+                if (record.target !== target || !predicate(record))
+                    return;
+
+                mediaTimeline.removeEventListener(WI.Timeline.Event.RecordAdded, listener);
                 resolve(record);
             });
         });

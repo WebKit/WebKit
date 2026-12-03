@@ -4,8 +4,30 @@
 <meta charset="utf-8">
 <script src="../../../inspector/resources/inspector-test.js"></script>
 <script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<style>
+/* Not an accelerated property, so that the animation is applied, and reported, on every frame. */
+@keyframes main-frame {
+    to { width: 20px; }
+}
+.main-frame-animation {
+    width: 10px;
+    height: 10px;
+    animation: main-frame 10s linear;
+}
+</style>
 <script>
 let iframe;
+
+// Resolves once the animation has been applied at least once.
+function startMainFrameCSSAnimation() {
+    let element = document.createElement("div");
+    element.id = "main-frame-animating";
+    element.className = "main-frame-animation";
+    document.body.appendChild(element);
+    return new Promise((resolve) => {
+        element.addEventListener("animationstart", () => requestAnimationFrame(() => resolve()), {once: true});
+    });
+}
 
 function addCrossOriginIFrame() {
     let crossOriginHost = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
@@ -52,6 +74,13 @@ function test() {
     async function evaluateInTarget(target, expression) {
         let response = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test"});
         InspectorTest.assert(!response.wasThrown, `Should evaluate "${expression}" without an exception.`);
+    }
+
+    // Resolves once the promise that the expression returns has settled.
+    async function evaluateAndAwaitInTarget(target, expression) {
+        let {result, wasThrown} = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test"});
+        InspectorTest.assert(!wasThrown, `Should evaluate "${expression}" without an exception.`);
+        await target.RuntimeAgent.awaitPromise.invoke({promiseObjectId: result.objectId});
     }
 
     let iframeTarget = null;
@@ -144,6 +173,42 @@ function test() {
             await InspectorTest.evaluateInPage("removeIFrame()");
             await targetRemovedPromise;
             InspectorTest.pass("The iframe's target should be removed while it is tracking.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Animation.FrameTargetTracking.PageTargetDoesNotTrackFrames",
+        description: "A page target that tracks should not report the main frame's animations, even while the main frame's target is not tracking, and the main frame's target should report them once it tracks.",
+        async test() {
+            trackingEvents = [];
+
+            await Promise.all([
+                WI.pageTarget.AnimationAgent.startTracking(),
+                awaitTrackingEventOfType("trackingStart", WI.pageTarget),
+            ]);
+
+            // The page target sends any update for the animation before the reply to this evaluation.
+            await evaluateAndAwaitInTarget(WI.pageTarget, "startMainFrameCSSAnimation()");
+            let updates = trackingEvents.filter((trackingEvent) => trackingEvent.type === "trackingUpdate");
+            InspectorTest.expectEqual(updates.length, 0, "The page target should send no tracking updates for the main frame's animation.");
+
+            let mainFrameTarget = InspectorTest.mainFrameTarget;
+            await Promise.all([
+                mainFrameTarget.AnimationAgent.startTracking(),
+                awaitTrackingEventOfType("trackingStart", mainFrameTarget),
+            ]);
+            let update = await awaitTrackingEvent((trackingEvent) => trackingEvent.type === "trackingUpdate" && trackingEvent.event.animationName === "main-frame");
+            InspectorTest.expectEqual(update.target, mainFrameTarget, "The main frame's animation should be reported by the main frame's target.");
+
+            await Promise.all([
+                WI.pageTarget.AnimationAgent.stopTracking(),
+                mainFrameTarget.AnimationAgent.stopTracking(),
+                awaitTrackingEventOfType("trackingComplete", WI.pageTarget),
+                awaitTrackingEventOfType("trackingComplete", mainFrameTarget),
+            ]);
+
+            updates = trackingEvents.filter((trackingEvent) => trackingEvent.type === "trackingUpdate");
+            InspectorTest.expectEqual(updates.filter((trackingEvent) => trackingEvent.target === WI.pageTarget).length, 0, "The page target should send no tracking updates.");
         },
     });
 

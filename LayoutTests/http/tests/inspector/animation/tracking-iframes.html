@@ -45,7 +45,8 @@ function test()
             let didTrackingStart = new Promise((resolve) => {
                 WI.timelineManager.animationTrackingStarted = resolve;
             });
-            WI.timelineManager.animationTrackingUpdated = (timestamp, event) => {
+            WI.timelineManager.animationTrackingUpdated = (target, timestamp, event) => {
+                InspectorTest.assert(target === WI.mainTarget, "Updates should come from the page target.");
                 updates.push(event);
                 updateWaiters = updateWaiters.filter((check) => !check());
             };

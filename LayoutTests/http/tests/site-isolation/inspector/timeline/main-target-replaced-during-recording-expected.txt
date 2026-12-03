@@ -1,4 +1,4 @@
-Tests that, under Site Isolation, the CPU, Memory and Media instruments record from the page target that a cross-origin navigation creates during a capture, and that capturing still stops.
+Tests that, under Site Isolation, the CPU and Memory instruments record from the page target that a cross-origin navigation creates during a capture, the Media instrument records from the new main frame target, and capturing still stops.
 
 
 == Running test suite: Timeline.CrossOriginNavigation.CPUMemoryMedia
@@ -7,7 +7,7 @@ PASS: Capturing is active.
 PASS: The page target created by the navigation should be the main target.
 PASS: Site Isolation should be detected before the page target created by the navigation leads its process.
 PASS: Recorded CPU and Memory from the page target created by the navigation.
-PASS: Recorded a CSS animation from the page target created by the navigation.
+PASS: Recorded a CSS animation from the main frame target created by the navigation.
 PASS: Capturing stopped.
 PASS: The page target created by the navigation should be started once for CPUProfiler.
 PASS: The page target created by the navigation should be started for CPUProfiler after it commits and the previous page target is removed.
@@ -17,11 +17,9 @@ PASS: The page target created by the navigation should be started once for Memor
 PASS: The page target created by the navigation should be started for Memory after it commits and the previous page target is removed.
 PASS: The page target created by the navigation should report once that Memory started.
 PASS: The page target created by the navigation should report once that Memory stopped.
-PASS: The page target created by the navigation should be started once for Animation.
-PASS: The page target created by the navigation should be started for Animation after it commits and the previous page target is removed.
-PASS: The page target created by the navigation should report once that Animation started.
-PASS: The page target created by the navigation should report once that Animation stopped.
+PASS: The page target created by the navigation should not be started for Animation.
 PASS: There should be no unhandled promise rejections.
+PASS: The main frame target created by the navigation should report once that Animation stopped.
 
 -- Running test case: Timeline.CrossOriginNavigation.CPUMemoryMedia.StopWhileStarting
 PASS: Capturing is active.
@@ -37,10 +35,7 @@ PASS: The page target created by the navigation should be started once for Memor
 PASS: The page target created by the navigation should be started for Memory after it commits and the previous page target is removed.
 PASS: The page target created by the navigation should report once that Memory started.
 PASS: The page target created by the navigation should report once that Memory stopped.
-PASS: The page target created by the navigation should be started once for Animation.
-PASS: The page target created by the navigation should be started for Animation after it commits and the previous page target is removed.
-PASS: The page target created by the navigation should report once that Animation started.
-PASS: The page target created by the navigation should report once that Animation stopped.
+PASS: The page target created by the navigation should not be started for Animation.
 PASS: There should be no unhandled promise rejections.
 
 -- Running test case: Timeline.CrossOriginNavigation.CPUMemoryMedia.AutoCapture
@@ -57,9 +52,6 @@ PASS: The page target created by the navigation should be started at most once f
 PASS: The page target created by the navigation should be started for Memory after it commits and the previous page target is removed.
 PASS: The page target created by the navigation should report once that Memory started.
 PASS: The page target created by the navigation should report once that Memory stopped.
-PASS: The page target created by the navigation should be started at most once for Animation.
-PASS: The page target created by the navigation should be started for Animation after it commits and the previous page target is removed.
-PASS: The page target created by the navigation should report once that Animation started.
-PASS: The page target created by the navigation should report once that Animation stopped.
+PASS: The page target created by the navigation should not be started for Animation.
 PASS: There should be no unhandled promise rejections.
 

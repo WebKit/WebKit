@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="resources/frame-timeline-test-utilities.js"></script>
+<script src="resources/media-events.js"></script>
+<script>
+let addedIFrame;
+
+function addCrossOriginIFrameWithAnimation()
+{
+    addedIFrame = document.createElement("iframe");
+    addedIFrame.src = "http://localhost:8000/site-isolation/inspector/timeline/resources/media-frame.html?added&animate-at-load";
+    document.body.appendChild(addedIFrame);
+}
+
+function removeAddedIFrame()
+{
+    addedIFrame.remove();
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Timeline.FrameTargetMediaRecords");
+
+    let mainFrameTarget;
+    let sameSiteFrameTarget;
+    let crossOriginFrameTarget;
+    let addedFrameTarget;
+
+    function targetDescription(target) {
+        if (target === mainFrameTarget)
+            return "main frame target";
+        if (target === sameSiteFrameTarget)
+            return "same-site iframe target";
+        if (target === crossOriginFrameTarget)
+            return "cross-origin iframe target";
+        if (target === addedFrameTarget)
+            return "added iframe target";
+        if (target === WI.pageTarget)
+            return "page target";
+        return "unknown target";
+    }
+
+    // Counts every update, including those that do not create a record.
+    let updateCountForTarget = new Map;
+    let originalAnimationTrackingUpdated = WI.timelineManager.animationTrackingUpdated;
+    WI.timelineManager.animationTrackingUpdated = function(target, ...rest) {
+        updateCountForTarget.set(target, (updateCountForTarget.get(target) || 0) + 1);
+        return originalAnimationTrackingUpdated.call(this, target, ...rest);
+    };
+
+    function mediaRecords(recording) {
+        return recording.timelines.get(WI.TimelineRecord.Type.Media).records;
+    }
+
+    function recordsForElement(recording, id) {
+        return mediaRecords(recording).filter((record) => record.domNode instanceof WI.DOMNode && record.domNode.getAttribute("id") === id);
+    }
+
+    function lastStateType(record) {
+        return record.timestamps.at(-1)?.type;
+    }
+
+    // Resolves once the promise that the expression returns has settled.
+    async function evaluateAndAwait(target, expression) {
+        let {result} = await FrameTimelineTest.evaluateInTarget(target, expression);
+        let response = await target.RuntimeAgent.awaitPromise.invoke({promiseObjectId: result.objectId});
+        if (response.wasThrown)
+            throw new Error(`The promise of "${expression}" was rejected: ${response.result.description}`);
+    }
+
+    // Updates are sent by each target in order, so a round trip on a target means its earlier updates have arrived.
+    async function roundTrip(target) {
+        await target.RuntimeAgent.evaluate("0");
+        await target.RuntimeAgent.evaluate("0");
+    }
+
+    function expectOneRecordForElement(recording, id, target, {eventType, lastState}) {
+        let records = recordsForElement(recording, id);
+        InspectorTest.expectEqual(records.length, 1, `#${id} should have one record.`);
+        let record = records[0];
+        if (!record)
+            return;
+
+        InspectorTest.expectEqual(record.eventType, eventType, `The record for #${id} should be a ${eventType} record.`);
+        InspectorTest.expectEqual(record.target, target, `The record for #${id} should come from the ${targetDescription(target)}.`);
+        InspectorTest.expectEqual(record.domNode.owningTarget, target, `The node of the record for #${id} should belong to the ${targetDescription(target)}.`);
+        InspectorTest.expectEqual(lastStateType(record), lastState, `The record for #${id} should end with "${lastState}".`);
+    }
+
+    function expectNoRecordsOrUpdatesFromPageTarget(recording) {
+        InspectorTest.expectEqual(mediaRecords(recording).filter((record) => record.target === WI.pageTarget).length, 0, "No Media record should come from the page target.");
+        InspectorTest.expectEqual(updateCountForTarget.get(WI.pageTarget) || 0, 0, "The page target should send no tracking updates.");
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.FrameTargetMediaRecords.Setup",
+        description: "Find the frame targets and wait for their documents.",
+        async test() {
+            FrameTimelineTest.enableTimelineTypes([WI.TimelineRecord.Type.Media]);
+
+            mainFrameTarget = InspectorTest.mainFrameTarget;
+            sameSiteFrameTarget = await waitForFrameTargetForURLContaining("media-frame.html?same-site");
+            crossOriginFrameTarget = await waitForFrameTargetForURLContaining("media-frame.html?cross-origin");
+            InspectorTest.expectNotNull(sameSiteFrameTarget, "Should find the same-site iframe target.");
+            InspectorTest.expectNotNull(crossOriginFrameTarget, "Should find the cross-origin iframe target.");
+
+            for (let target of [sameSiteFrameTarget, crossOriginFrameTarget]) {
+                let hasScript = await FrameTimelineTest.failIfTargetRemoved(target, waitForExpressionInTarget(target, "typeof runShortCSSAnimation === 'function'"), "its script");
+                InspectorTest.assert(hasScript, `The ${targetDescription(target)} should have loaded its script.`);
+            }
+            for (let target of [mainFrameTarget, sameSiteFrameTarget, crossOriginFrameTarget])
+                await FrameTimelineTest.awaitFrameDocument(target);
+            InspectorTest.pass("The frame targets' documents are available.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.FrameTargetMediaRecords.CrossOriginFrame",
+        description: "A CSS animation and a CSS transition in a cross-origin iframe should be recorded from that iframe's frame target, with nodes in that target, within the recording.",
+        async test() {
+            await FrameTimelineTest.startCapturing([crossOriginFrameTarget], {domains: ["Animation"]});
+            let recording = WI.timelineManager.activeRecording;
+
+            await evaluateAndAwait(crossOriginFrameTarget, `Promise.all([runShortCSSAnimation("cross-origin-animation"), runCSSTransition("cross-origin-transition")])`);
+            await roundTrip(crossOriginFrameTarget);
+
+            let endTime = await FrameTimelineTest.stopCapturing();
+            InspectorTest.pass("Capturing stopped.");
+
+            const lastState = WI.MediaTimelineRecord.TimestampType.CSSAnimationDone;
+            expectOneRecordForElement(recording, "cross-origin-animation", crossOriginFrameTarget, {eventType: WI.MediaTimelineRecord.EventType.CSSAnimation, lastState});
+            expectOneRecordForElement(recording, "cross-origin-transition", crossOriginFrameTarget, {eventType: WI.MediaTimelineRecord.EventType.CSSTransition, lastState});
+
+            let records = [...recordsForElement(recording, "cross-origin-animation"), ...recordsForElement(recording, "cross-origin-transition")];
+            InspectorTest.expectThat(records.every((record) => recording.startTime <= record.startTime && record.endTime <= endTime), "The records should be within the recording.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.FrameTargetMediaRecords.MainFrameAndSameSiteFrame",
+        description: "CSS animations in the main frame and in a same-site iframe should each be recorded once, from their own frame target, and a page target that is tracking should report nothing.",
+        async test() {
+            await FrameTimelineTest.startCapturing([mainFrameTarget, sameSiteFrameTarget], {domains: ["Animation"]});
+            let recording = WI.timelineManager.activeRecording;
+
+            // The frontend does not start the page target. Start it here, so that an update from it would show up.
+            updateCountForTarget.clear();
+            await WI.pageTarget.AnimationAgent.startTracking();
+
+            await evaluateAndAwait(mainFrameTarget, `runShortCSSAnimation("main-frame-animation")`);
+            await evaluateAndAwait(sameSiteFrameTarget, `runShortCSSAnimation("same-site-animation")`);
+            await Promise.all([roundTrip(mainFrameTarget), roundTrip(sameSiteFrameTarget), roundTrip(WI.pageTarget)]);
+
+            await FrameTimelineTest.stopCapturing();
+            InspectorTest.pass("Capturing stopped.");
+
+            const lastState = WI.MediaTimelineRecord.TimestampType.CSSAnimationDone;
+            expectOneRecordForElement(recording, "main-frame-animation", mainFrameTarget, {eventType: WI.MediaTimelineRecord.EventType.CSSAnimation, lastState});
+            expectOneRecordForElement(recording, "same-site-animation", sameSiteFrameTarget, {eventType: WI.MediaTimelineRecord.EventType.CSSAnimation, lastState});
+            expectNoRecordsOrUpdatesFromPageTarget(recording);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.FrameTargetMediaRecords.CrossOriginFrameAddedDuringRecording",
+        description: "A CSS animation that starts when a cross-origin iframe added during a recording loads should be recorded from that iframe's frame target.",
+        async test() {
+            await FrameTimelineTest.startCapturing([mainFrameTarget], {domains: ["Animation"]});
+            let recording = WI.timelineManager.activeRecording;
+
+            await FrameTimelineTest.evaluateInTarget(mainFrameTarget, "addCrossOriginIFrameWithAnimation()");
+            addedFrameTarget = await waitForFrameTargetForURLContaining("media-frame.html?added");
+            InspectorTest.expectNotNull(addedFrameTarget, "Should find the frame target of the iframe added during the recording.");
+
+            await FrameTimelineTest.failIfTargetRemoved(addedFrameTarget, FrameTimelineTest.awaitTrackingEvent("capturingStarted", addedFrameTarget, "Animation"), "Animation to start");
+            InspectorTest.pass("The frame target of the added iframe started Animation.");
+
+            let record = await FrameTimelineTest.failIfTargetRemoved(addedFrameTarget, FrameTimelineTest.awaitMediaRecord(addedFrameTarget), "a Media record");
+            InspectorTest.expectEqual(record.eventType, WI.MediaTimelineRecord.EventType.CSSAnimation, "The record should be a CSS animation record.");
+            InspectorTest.expectEqual(record.displayName, "slide", "The record should name the CSS animation.");
+
+            // The update can arrive before the frontend has the frame's document, and then the record has no node.
+            let node = record.domNode;
+            InspectorTest.expectThat(!node || (node instanceof WI.DOMNode && node.owningTarget === addedFrameTarget && node.getAttribute("id") === "animated-at-load"), "The record should have no node, or the animated element in the added iframe's target.");
+
+            let targetRemovedPromise = WI.targetManager.awaitEvent(WI.TargetManager.Event.TargetRemoved);
+            await FrameTimelineTest.evaluateInTarget(mainFrameTarget, "removeAddedIFrame()");
+            while ((await targetRemovedPromise).data.target !== addedFrameTarget)
+                targetRemovedPromise = WI.targetManager.awaitEvent(WI.TargetManager.Event.TargetRemoved);
+            InspectorTest.pass("The added iframe's target was removed.");
+
+            await FrameTimelineTest.stopCapturing();
+            InspectorTest.pass("Capturing stopped.");
+
+            expectNoRecordsOrUpdatesFromPageTarget(recording);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.FrameTargetMediaRecords.ConsoleProfileInCrossOriginFrame",
+        description: "console.profile() in a cross-origin iframe should start Animation tracking in that iframe once, record its CSS animation, and console.profileEnd() should stop capturing.",
+        async test() {
+            FrameTimelineTest.clearTrackingEvents();
+
+            let activePromise = FrameTimelineTest.awaitCapturingState(WI.TimelineManager.CapturingState.Active);
+            await FrameTimelineTest.evaluateInTarget(crossOriginFrameTarget, `console.profile("media-profile")`);
+            await activePromise;
+            InspectorTest.pass("Capturing is active.");
+
+            await FrameTimelineTest.awaitTrackingEvent("capturingStarted", crossOriginFrameTarget, "Animation");
+            InspectorTest.pass("The cross-origin iframe target started Animation.");
+
+            let recording = WI.timelineManager.activeRecording;
+            await evaluateAndAwait(crossOriginFrameTarget, `runShortCSSAnimation("profile-animation")`);
+            await roundTrip(crossOriginFrameTarget);
+
+            let inactivePromise = FrameTimelineTest.awaitCapturingState(WI.TimelineManager.CapturingState.Inactive);
+            await FrameTimelineTest.evaluateInTarget(crossOriginFrameTarget, `console.profileEnd("media-profile")`);
+            await inactivePromise;
+            InspectorTest.pass("Capturing stopped.");
+
+            expectOneRecordForElement(recording, "profile-animation", crossOriginFrameTarget, {eventType: WI.MediaTimelineRecord.EventType.CSSAnimation, lastState: WI.MediaTimelineRecord.TimestampType.CSSAnimationDone});
+            InspectorTest.expectEqual(FrameTimelineTest.trackingEventCount("capturingStarted", crossOriginFrameTarget, "Animation"), 1, "The cross-origin iframe target should report once that Animation started.");
+            InspectorTest.expectEqual(FrameTimelineTest.trackingEventCount("capturingStopped", crossOriginFrameTarget, "Animation"), 1, "The cross-origin iframe target should report once that Animation stopped.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that under Site Isolation, the Media timeline records CSS animations and transitions from the frame target of the frame that runs them, with node IDs from that frame target.</p>
+<iframe src="resources/media-frame.html?same-site"></iframe>
+<iframe src="http://localhost:8000/site-isolation/inspector/timeline/resources/media-frame.html?cross-origin"></iframe>
+</body>
