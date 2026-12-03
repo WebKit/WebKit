@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include "IdentifierTypes.h"
 #include "InputMethodState.h"
 #include <WebCore/CompositionUnderline.h>
 #include <WebCore/IntRect.h>
@@ -42,6 +43,7 @@ namespace WebKit {
 
 class NativeWebKeyboardEvent;
 class WebPageProxy;
+struct EditorState;
 
 class InputMethodFilter {
     WTF_MAKE_NONCOPYABLE(InputMethodFilter);
@@ -78,9 +80,7 @@ public:
     void notifyFocusedIn();
     void notifyFocusedOut();
     void notifyMouseButtonPress();
-    void notifyCursorRect(const WebCore::IntRect&);
-    void notifySurrounding(const String&, uint64_t, uint64_t);
-    void editorStateChanged(bool hasComposition);
+    void editorStateChanged(const EditorState&);
 
     void cancelComposition();
 
@@ -96,6 +96,32 @@ private:
     void preeditFinished();
     void committed(const char*);
     void deleteSurrounding(int offset, unsigned characterCount);
+
+    struct Surrounding {
+        String text;
+        uint64_t cursorPosition { 0 };
+        uint64_t selectionPosition { 0 };
+
+        bool operator==(const Surrounding&) const = default;
+    };
+
+    // An edit handed to the page that the last editor state doesn't include yet.
+    struct PendingEdit {
+        // Key is a key press whose effect can't be told here.
+        enum class Type : uint8_t { Commit, Delete, Composition, Key };
+        Type type;
+        String text;
+        int64_t offset { 0 };
+        unsigned count { 0 };
+        InputMethodEditIdentifier id { };
+    };
+
+    WebPageProxy& page() const;
+    void inputMethodEditWasMade(InputMethodEditIdentifier lastEditIDBefore, PendingEdit&&);
+    static bool applyPendingEdit(Surrounding&, const PendingEdit&);
+    void notifyPredictedSurrounding();
+    void notifySurrounding(const Surrounding&);
+    void notifyCursorRect(const WebCore::IntRect&);
 
     bool isEnabled() const { return !!m_state; }
     bool isViewFocused() const;
@@ -127,11 +153,13 @@ private:
     bool m_keyPressPassedThrough { false };
     WebCore::IntRect m_cursorRect;
 
-    struct {
-        String text;
-        uint64_t cursorPosition;
-        uint64_t selectionPosition;
-    } m_surrounding;
+    // The surrounding text of the last editor state, the edits it doesn't include, and what the input method was last
+    // told.
+    std::optional<Surrounding> m_editorStateSurrounding;
+    Vector<PendingEdit> m_pendingEdits;
+    Surrounding m_surrounding;
+    bool m_isNotifyingSurrounding { false };
+    bool m_surroundingChangedWhileNotifying { false };
 
 #if ENABLE(WPE_PLATFORM)
     bool m_useWPEPlatformEvents { false };

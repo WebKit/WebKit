@@ -2950,13 +2950,7 @@ void webkitWebViewBaseSetInputMethodState(WebKitWebViewBase* webkitWebViewBase, 
 
 void webkitWebViewBaseUpdateTextInputState(WebKitWebViewBase* webkitWebViewBase)
 {
-    const auto& editorState = webkitWebViewBase->priv->pageProxy->editorState();
-    webkitWebViewBase->priv->inputMethodFilter.editorStateChanged(editorState.hasComposition);
-    if (editorState.hasPostLayoutAndVisualData()) {
-        webkitWebViewBase->priv->inputMethodFilter.notifyCursorRect(editorState.visualData->caretRectAtStart);
-        webkitWebViewBase->priv->inputMethodFilter.notifySurrounding(editorState.postLayoutData->surroundingContext, editorState.postLayoutData->surroundingContextCursorPosition,
-            editorState.postLayoutData->surroundingContextSelectionPosition);
-    }
+    webkitWebViewBase->priv->inputMethodFilter.editorStateChanged(webkitWebViewBase->priv->pageProxy->editorState());
 }
 
 void webkitWebViewBaseSetContentsSize(WebKitWebViewBase* webkitWebViewBase, const IntSize& contentsSize)

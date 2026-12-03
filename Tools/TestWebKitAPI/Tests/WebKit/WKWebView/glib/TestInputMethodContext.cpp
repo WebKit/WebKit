@@ -3061,7 +3061,7 @@ static void testWebKitInputMethodContextTypeChange(InputMethodTest* test, gconst
 //   preedit-end                preedit-changed with no preedit, then preedit-finished
 //   delete OFFSET COUNT        delete-surrounding, in WebKit's units (UTF-16 code units)
 //   key NAME                   a key press and release that goes through the input method: a single ASCII
-//                              character, BackSpace, Return, space, Left or Right
+//                              character, BackSpace, Return, space, Left, Right or Shift
 //   click X Y                  a click at a point of the view (the field is at the top left, 300x60)
 //   wait MS                    let the main loop run, as an input method that waits for an answer would
 //   script JS                  run in the page after it loads, for example to make it rewrite the field; in the frame
@@ -3073,6 +3073,9 @@ static void testWebKitInputMethodContextTypeChange(InputMethodTest* test, gconst
 //                              example "start: end:日本"; "" for none. compositionupdate is left out
 //   expect-resets N            the times WebKit reset the input method
 //   expect-preedit TEXT        the preedit the input method is left with, "" for none
+//   expect-surrounding TEXT N  the surrounding text the input method has right now, with the cursor at byte N, without
+//                              letting the main loop run
+//   wait-surrounding TEXT N    the same, once the input method gets it, waiting up to 2 seconds
 //
 // Android InputConnection calls map onto these: commitText → commit; setComposingText → preedit;
 // finishComposingText → commit of the composing text, then preedit-end; deleteSurroundingText(before, after) →
@@ -3203,6 +3206,56 @@ static const InputMethodTranscript inputMethodTranscripts[] = {
         expect ac
         expect-composition ""
     )T" },
+    // A modifier key changes nothing in the field: the edits made after it are in the surrounding text at once too.
+    { "modifier-key-then-letter", R"T(
+        fields input textarea
+        script "editable.value = 'xy'"
+        wait-surrounding xy 2
+        key Shift
+        key H
+        expect-surrounding xyH 3
+        commit i
+        expect-surrounding xyHi 4
+        expect xyHi
+        expect-composition ""
+        expect-resets 1
+    )T" },
+    // The input method sees its own edits in the surrounding text at once, before the page reports them.
+    { "surrounding-follows-edits", R"T(
+        fields input textarea
+        script "editable.value = 'xy'"
+        wait-surrounding xy 2
+        commit ab
+        expect-surrounding xyab 4
+        delete -1 1
+        expect-surrounding xya 3
+        commit c
+        expect-surrounding xyac 4
+        expect xyac
+        expect-composition ""
+    )T" },
+    // Keys the input method lets through are in the surrounding text before its next edit.
+    { "surrounding-follows-keys", R"T(
+        fields input textarea
+        script "editable.value = 'xy'"
+        wait-surrounding xy 2
+        key a
+        commit b
+        expect-surrounding xyab 4
+        expect xyab
+        expect-composition ""
+    )T" },
+    // A commit the page rejects is in the surrounding text until the page reports it, then it's taken out again.
+    { "rejected-commit-is-reported", R"T(
+        fields input textarea
+        script "editable.maxLength = 2; editable.value = 'xy'"
+        wait-surrounding xy 2
+        commit a
+        expect-surrounding xya 3
+        wait-surrounding xy 2
+        expect xy
+        expect-composition ""
+    )T" },
     // A page that rewrites the field on every input, as an input mask does.
     { "page-rewrites-field", R"T(
         fields input textarea
@@ -3253,6 +3306,8 @@ static unsigned transcriptKeyval(const char* name)
         return KEY(Left);
     if (!g_strcmp0(name, "Right"))
         return KEY(Right);
+    if (!g_strcmp0(name, "Shift"))
+        return KEY(Shift_L);
     auto nameSpan = unsafeSpan(name);
     g_assert_cmpuint(nameSpan.size(), ==, 1);
     g_assert_true(g_ascii_isprint(nameSpan[0]));
@@ -3350,8 +3405,19 @@ static void enableSiteIsolation(WebKitWebView* webView)
     webkit_feature_list_unref(features);
 }
 
+static bool transcriptSurroundingIs(InputMethodTest* test, const char* text, unsigned cursorIndex)
+{
+    const char* surroundingText = test->m_context->surroundingText ? test->m_context->surroundingText : "";
+    return !g_strcmp0(surroundingText, text) && test->m_context->surroundingCursorIndex == cursorIndex;
+}
+
 static void replayInputMethodTranscript(InputMethodTest* test, const InputMethodTranscript& transcript, const char* field, unsigned slowKeyDownMilliseconds, bool inFrame)
 {
+    // The input method keeps the surrounding text it was last told; forget the previous replay's.
+    g_clear_pointer(&test->m_context->surroundingText, g_free);
+    test->m_context->surroundingCursorIndex = 0;
+    test->m_context->surroundingSelectionIndex = 0;
+
     if (inFrame) {
         enableSiteIsolation(test->webView());
         GUniquePtr<char> path(g_strdup_printf("/transcript-main?field=%s&slow=%u", field, slowKeyDownMilliseconds));
@@ -3395,6 +3461,18 @@ static void replayInputMethodTranscript(InputMethodTest* test, const InputMethod
             expectedResets = atoi(argv.get()[1]);
         } else if (!g_strcmp0(command, "expect-preedit")) {
             expectedPreedit.reset(g_strdup(argc > 1 ? argv.get()[1] : ""));
+        } else if (!g_strcmp0(command, "expect-surrounding") || !g_strcmp0(command, "wait-surrounding")) {
+            const char* text = argv.get()[1];
+            auto cursorIndex = static_cast<unsigned>(g_ascii_strtoull(argv.get()[2], nullptr, 10));
+            if (!g_strcmp0(command, "wait-surrounding")) {
+                for (unsigned j = 0; j < 100 && !transcriptSurroundingIs(test, text, cursorIndex); ++j)
+                    test->runMainLoopWithTimeout(20);
+            }
+            if (!transcriptSurroundingIs(test, text, cursorIndex)) {
+                g_message("Transcript %s in %s, keydown taking %u ms, line \"%s\": the input method has the surrounding text \"%s\" with the cursor at %u",
+                    transcript.name, field, slowKeyDownMilliseconds, line.get(), test->m_context->surroundingText, test->m_context->surroundingCursorIndex);
+            }
+            g_assert_true(transcriptSurroundingIs(test, text, cursorIndex));
         } else if (!g_strcmp0(command, "script")) {
             if (inFrame)
                 transcriptEvaluate(test, inFrame, argv.get()[1]);
