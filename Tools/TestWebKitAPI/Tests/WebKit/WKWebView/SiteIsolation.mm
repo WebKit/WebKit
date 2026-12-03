@@ -24239,8 +24239,8 @@ TEST(SiteIsolation, PrintProcessDrawsEmbeddedPDFAsVectors)
     EXPECT_EQ(counts.second, drawnAfterPrintProcessFailed);
 }
 
-// Lockdown Mode stops CoreGraphics from parsing PDFs, so the page can't show the PDF and prints the
-// page without it, like it does without Site Isolation.
+// Where Lockdown Mode stops CoreGraphics from parsing PDFs, the page can't show the PDF and prints the
+// page without it, like it does without Site Isolation. Elsewhere (iOS simulator), the PDF prints as vectors.
 TEST(SiteIsolation, PrintProcessDrawsPageWithEmbeddedPDFInLockdownMode)
 {
     HTTPServer server({
@@ -24257,7 +24257,11 @@ TEST(SiteIsolation, PrintProcessDrawsPageWithEmbeddedPDFInLockdownMode)
     RetainPtr data = createPDF(webView.get());
     ASSERT_NOT_NULL(data.get());
     expectPDFText(data.get(), @[ @"Mainframe", @"Subframe" ]);
+#if HAVE(LOCKDOWN_MODE_PDF_ADDITIONS)
     EXPECT_FALSE(pdfHasText(data.get(), embeddedPDFText));
+#else
+    EXPECT_TRUE(pdfHasText(data.get(), embeddedPDFText));
+#endif
     EXPECT_TRUE(imageBitsPerComponentOnFirstPage(data.get()).isEmpty());
 
     auto counts = printProcessDrawingCounts(webView.get());
