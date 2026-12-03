@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/ui-helper.js"></script>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+window.addEventListener('load', async () => {
+    await UIHelper.magnifyGestureAt(0, 0, 2);
+
+    if (window.internals)
+        internals.setViewExposedRect(400, 300, 400, 300);
+    await UIHelper.renderingUpdate();
+
+    if (window.internals)
+        document.getElementById('layers').innerText = internals.layerTreeAsText(document, internals.LAYER_TREE_INCLUDES_VISIBLE_RECTS | internals.LAYER_TREE_INCLUDES_TILE_CACHES);
+
+    if (window.testRunner)
+        testRunner.notifyDone();
+}, false);
+</script>
+</head>
+<body>
+<pre id="layers"></pre>
+<div style='height: 5000px;'></div>
+</body>
+</html>

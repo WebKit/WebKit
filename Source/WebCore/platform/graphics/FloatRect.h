@@ -229,6 +229,8 @@ public:
     void scale(float s) { scale(s, s); }
     NODELETE WEBCORE_EXPORT void scale(float sx, float sy);
     void scale(FloatSize size) { scale(size.width(), size.height()); }
+    constexpr FloatRect scaled(float s) const { return scaled(s, s); }
+    constexpr FloatRect scaled(float sx, float sy) const { return { m_location.scaled(sx, sy), m_size.scaled(sx, sy) }; }
 
     constexpr FloatRect transposedRect() const { return FloatRect(m_location.transposedPoint(), m_size.transposedSize()); }
 
