@@ -68,6 +68,23 @@ class WPEPortTest(port_testcase.PortTestCase):
                           '/mock-checkout/LayoutTests/platform/wpe/TestExpectations',
                           '/mock-checkout/LayoutTests/platform/wpe-legacy-api/TestExpectations'])
 
+    def test_gpu_baseline_search_path(self):
+        port = self.make_port(options=MockOptions(configuration='Release', gl_rendering_backend='gpu'))
+        self.assertEqual(port.default_baseline_search_path(),
+                         ['/mock-checkout/LayoutTests/platform/wpe-gpu',
+                          '/mock-checkout/LayoutTests/platform/wpe',
+                          '/mock-checkout/LayoutTests/platform/glib',
+                          '/mock-checkout/LayoutTests/platform/wk2'])
+
+    def test_port_gpu_specific_expectations_files(self):
+        port = self.make_port(options=MockOptions(configuration='Release', gl_rendering_backend='gpu'))
+        self.assertEqual(port.expectations_files(),
+                         ['/mock-checkout/LayoutTests/TestExpectations',
+                          '/mock-checkout/LayoutTests/platform/wk2/TestExpectations',
+                          '/mock-checkout/LayoutTests/platform/glib/TestExpectations',
+                          '/mock-checkout/LayoutTests/platform/wpe/TestExpectations',
+                          '/mock-checkout/LayoutTests/platform/wpe-gpu/TestExpectations'])
+
     def test_default_timeout_ms(self):
         self.assertEqual(self.make_port(options=MockOptions(configuration='Release')).default_timeout_ms(), 30000)
         self.assertEqual(self.make_port(options=MockOptions(configuration='Debug')).default_timeout_ms(), 60000)

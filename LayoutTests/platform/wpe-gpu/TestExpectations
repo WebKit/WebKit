@@ -1,0 +1,49 @@
+# These are the layout test expectations for the WPE port of WebKit when running
+# with native GL (run-webkit-tests --gl-rendering-backend=gpu).
+#
+# See http://trac.webkit.org/wiki/TestExpectations for more information on this file.
+#
+# Never add any tests to this file without opening a bug on bugzilla.webkit.org.
+
+#////////////////////////////////////////////////////////////////////////////////////////
+# TESTS PASSING
+#
+# These tests pass with native GL but fail with software GL, the default.
+# Note: Passing tests should be on the top of the file to ensure that
+#       expected failures below are not overriden by a folder that is
+#       set to Pass to unskip it from the main expectations file and
+#       declared after the expected failure.
+#       The layout test runner evaluates the rules from top to bottom and
+#       it picks as the valid rule the last one matching.
+#////////////////////////////////////////////////////////////////////////////////////////
+
+fast/canvas/canvas-strokePath-gradient-shadow.html [ Pass ]
+fast/canvas/canvas-strokeRect-alpha-shadow.html [ Pass ]
+fast/canvas/canvas-strokeRect-gradient-shadow.html [ Pass ]
+
+webgl/1.0.x/conformance/textures/misc/texture-size-limit.html [ Pass ]
+webgl/2.0.y/conformance/textures/misc/texture-size-limit.html [ Pass ]
+webgl/2.0.y/conformance2/query/occlusion-query-scissor.html [ Pass ]
+webgl/2.0.y/conformance2/rendering/blitframebuffer-filter-outofbounds.html [ Pass ]
+
+#////////////////////////////////////////////////////////////////////////////////////////
+# End of PASSING tests. See top of file for more information.
+#////////////////////////////////////////////////////////////////////////////////////////
+
+#////////////////////////////////////////////////////////////////////////////////////////
+# Expected failures.
+#////////////////////////////////////////////////////////////////////////////////////////
+
+# Attachments 1 to 7 read back the colour of attachment 0.
+webkit.org/b/334196 webgl/1.0.x/conformance/extensions/webgl-draw-buffers.html [ Failure ]
+
+# Playback never finishes, the test does not call notifyDone.
+webkit.org/b/334196 media/video-with-alpha-10bit.html [ Timeout ]
+webkit.org/b/334196 media/video-with-alpha-10bit-full-range.html [ Timeout ]
+
+# The video plays but the alpha is lost, every stripe reads 255.
+webkit.org/b/334196 media/video-with-alpha-422.html [ Failure ]
+
+# Same alpha loss as above. Sometimes crashes in the Mesa driver while GStreamer
+# creates a 16-bit single-channel texture (gstglmemory.c _new_texture).
+webkit.org/b/334196 media/video-with-alpha-422-10bit.html [ Failure Crash ]
