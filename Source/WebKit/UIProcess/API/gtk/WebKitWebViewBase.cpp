@@ -473,7 +473,11 @@ static void webkitWebViewBaseUpdateDisplayID(WebKitWebViewBase* webViewBase, Gdk
     if (!monitor)
         return;
 
-    auto displayID = ScreenManager::singleton().displayID(monitor);
+    RefPtr screen = ScreenManager::singleton().screen(monitor);
+    if (!screen)
+        return;
+
+    auto displayID = screen->id();
     if (displayID == webViewBase->priv->displayID)
         return;
 

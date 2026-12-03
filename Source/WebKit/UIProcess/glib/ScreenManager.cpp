@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023 Igalia S.L.
+ * Copyright (C) 2023, 2026 Igalia S.L.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -29,8 +29,11 @@
 #if PLATFORM(GTK) || (PLATFORM(WPE) && ENABLE(WPE_PLATFORM))
 #include "WebProcessMessages.h"
 #include "WebProcessPool.h"
+#include <WebCore/PlatformScreen.h>
+#include <cmath>
 
 namespace WebKit {
+using namespace WebCore;
 
 ScreenManager& ScreenManager::singleton()
 {
@@ -38,36 +41,72 @@ ScreenManager& ScreenManager::singleton()
     return manager;
 }
 
-PlatformDisplayID ScreenManager::displayID(PlatformScreen* screen) const
+RefPtr<Screen> ScreenManager::screen(PlatformScreen* platformScreen) const
 {
-    return m_screenToDisplayIDMap.get(screen);
+    if (!platformScreen)
+        return nullptr;
+
+    auto index = m_screens.findIf([platformScreen](const auto& item) {
+        return item->platformScreen() == platformScreen;
+    });
+    return index != notFound ? m_screens[index].ptr() : nullptr;
 }
 
-PlatformScreen* ScreenManager::screen(PlatformDisplayID displayID) const
+RefPtr<Screen> ScreenManager::screen(PlatformDisplayID displayID) const
 {
-    for (const auto& iter : m_screenToDisplayIDMap) {
-        if (iter.value == displayID)
-            return iter.key;
-    }
-    return nullptr;
+    auto index = m_screens.findIf([displayID](const auto& item) {
+        return item->id() == displayID;
+    });
+    return index != notFound ? m_screens[index].ptr() : nullptr;
 }
 
-void ScreenManager::addScreen(PlatformScreen* screen)
+void ScreenManager::addScreen(PlatformScreen* platformScreen)
 {
-    m_screens.append(screen);
-    m_screenToDisplayIDMap.add(screen, generatePlatformDisplayID(screen));
+    ASSERT(platformScreen);
+    m_screens.append(Screen::create(GRefPtr<PlatformScreen> { platformScreen }));
 }
 
-void ScreenManager::removeScreen(PlatformScreen* screen)
+void ScreenManager::removeScreen(PlatformScreen* platformScreen)
 {
-    m_screenToDisplayIDMap.remove(screen);
-    m_screens.removeFirstMatching([screen](const auto& item) {
-        return item.get() == screen;
+    ASSERT(platformScreen);
+    m_screens.removeFirstMatching([platformScreen](const auto& item) {
+        return item->platformScreen() == platformScreen;
     });
 }
 
-void ScreenManager::propertiesDidChange() const
+ScreenProperties ScreenManager::collectScreenProperties() const
 {
+    ScreenProperties properties;
+    properties.primaryDisplayID = m_primaryDisplayID;
+
+#if ENABLE(TOUCH_EVENTS) && PLATFORM(GTK)
+    properties.screenHasTouchDevice = hasTouchDevice();
+#endif
+
+    for (const auto& screen : m_screens) {
+        ScreenData data;
+        data.screenRect = screen->rect();
+        data.screenAvailableRect = screen->availableRect();
+        data.screenSize = screen->physicalSize();
+        data.screenDepth = screen->depth();
+        data.screenDepthPerComponent = screen->depthPerComponent();
+        static constexpr double millimetresPerInch = 25.4;
+        double diagonalInPixels = std::hypot(data.screenRect.width(), data.screenRect.height());
+        double diagonalInInches = std::hypot(data.screenSize.width(), data.screenSize.height()) / millimetresPerInch;
+        data.dpi = diagonalInPixels / diagonalInInches;
+        properties.screenDataMap.add(screen->id(), WTF::move(data));
+    }
+
+    // FIXME: don't use PlatformScreen from the UI process, better use ScreenManager directly.
+    WebCore::PlatformScreen::updateSingletonProperties(ScreenProperties { properties });
+
+    return properties;
+}
+
+void ScreenManager::propertiesDidChange()
+{
+    updatePrimaryDisplayID();
+
     auto properties = collectScreenProperties();
     for (auto& pool : WebProcessPool::allProcessPools())
         pool->sendToAllProcesses(Messages::WebProcess::SetScreenProperties(properties));

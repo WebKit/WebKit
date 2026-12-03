@@ -35,19 +35,19 @@ namespace WebKit {
 
 std::unique_ptr<DisplayVBlankMonitor> DisplayVBlankMonitorWPE::create(PlatformDisplayID displayID)
 {
-    auto* screen = ScreenManager::singleton().screen(displayID);
+    RefPtr screen = ScreenManager::singleton().screen(displayID);
     if (!screen) {
         RELEASE_LOG_FAULT(DisplayLink, "Could not create a vblank monitor for display %u: no screen found", displayID);
         return nullptr;
     }
 
-    GRefPtr<WPEScreenSyncObserver> observer = wpe_screen_get_sync_observer(screen);
+    GRefPtr<WPEScreenSyncObserver> observer = wpe_screen_get_sync_observer(screen->platformScreen());
     if (!observer) {
         RELEASE_LOG_FAULT(DisplayLink, "Could not create a vblank monitor for display %u: screen sync not supported by WPE platform", displayID);
         return nullptr;
     }
 
-    return makeUnique<DisplayVBlankMonitorWPE>(wpe_screen_get_refresh_rate(screen) / 1000, WTF::move(observer));
+    return makeUnique<DisplayVBlankMonitorWPE>(screen->refreshRate(), WTF::move(observer));
 }
 
 DisplayVBlankMonitorWPE::DisplayVBlankMonitorWPE(unsigned refreshRate, GRefPtr<WPEScreenSyncObserver>&& observer)

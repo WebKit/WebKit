@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023,2024 Igalia S.L.
+ * Copyright (C) 2023, 2024, 2026 Igalia S.L.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -26,12 +26,16 @@
 #pragma once
 
 #if PLATFORM(GTK) || (PLATFORM(WPE) && ENABLE(WPE_PLATFORM))
-
+#include <WebCore/FloatRect.h>
+#include <WebCore/IntSize.h>
 #include <WebCore/ScreenProperties.h>
-#include <wtf/HashMap.h>
 #include <wtf/NeverDestroyed.h>
+#include <wtf/RefCounted.h>
+#include <wtf/TZoneMallocInlines.h>
 #include <wtf/Vector.h>
 #include <wtf/glib/GRefPtr.h>
+#include <wtf/glib/GUniquePtr.h>
+#include <wtf/text/UTF8CStringView.h>
 
 #if PLATFORM(GTK)
 typedef struct _GdkMonitor GdkMonitor;
@@ -49,14 +53,47 @@ using PlatformScreen = WPEScreen;
 
 using PlatformDisplayID = uint32_t;
 
+class Screen final : public RefCounted<Screen> {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(Screen);
+public:
+    static Ref<Screen> create(GRefPtr<PlatformScreen>&& screen)
+    {
+        return adoptRef(*new Screen(WTF::move(screen)));
+    }
+    ~Screen();
+
+    PlatformScreen* platformScreen() const { return m_screen.get(); }
+
+    PlatformDisplayID id() const { return m_id; }
+    WebCore::FloatRect rect() const;
+    WebCore::FloatRect availableRect() const;
+    WebCore::IntSize physicalSize() const;
+    int depth() const;
+    int depthPerComponent() const;
+    unsigned refreshRate() const;
+
+#if PLATFORM(GTK)
+    UTF8CStringView connector() const;
+#endif
+
+private:
+    explicit Screen(GRefPtr<PlatformScreen>&&);
+
+    GRefPtr<PlatformScreen> m_screen;
+    PlatformDisplayID m_id;
+#if PLATFORM(GTK) && !USE(GTK4)
+    mutable GUniquePtr<char> m_connector;
+#endif
+};
+
 class ScreenManager {
     WTF_MAKE_NONCOPYABLE(ScreenManager);
     friend NeverDestroyed<ScreenManager>;
 public:
     static ScreenManager& singleton();
 
-    PlatformDisplayID displayID(PlatformScreen*) const;
-    PlatformScreen* screen(PlatformDisplayID) const;
+    RefPtr<Screen> screen(PlatformScreen*) const;
+    RefPtr<Screen> screen(PlatformDisplayID) const;
     PlatformDisplayID primaryDisplayID() const { return m_primaryDisplayID; }
 
     WebCore::ScreenProperties collectScreenProperties() const;
@@ -64,15 +101,16 @@ public:
 private:
     ScreenManager();
 
-    static PlatformDisplayID generatePlatformDisplayID(PlatformScreen*);
-
     void addScreen(PlatformScreen*);
     void removeScreen(PlatformScreen*);
     void updatePrimaryDisplayID();
-    void propertiesDidChange() const;
+    void propertiesDidChange();
 
-    Vector<GRefPtr<PlatformScreen>, 1> m_screens;
-    HashMap<PlatformScreen*, PlatformDisplayID> m_screenToDisplayIDMap;
+#if ENABLE(TOUCH_EVENTS) && PLATFORM(GTK)
+    static bool hasTouchDevice();
+#endif
+
+    Vector<Ref<Screen>, 1> m_screens;
     PlatformDisplayID m_primaryDisplayID { 0 };
 };
 

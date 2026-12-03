@@ -27,16 +27,106 @@
 #include "ScreenManager.h"
 
 #include "GtkUtilities.h"
+#include <WebCore/AnimationFrameRate.h>
 #include <WebCore/PlatformScreen.h>
-#include <cmath>
 
 namespace WebKit {
 using namespace WebCore;
 
-PlatformDisplayID ScreenManager::generatePlatformDisplayID(GdkMonitor*)
+static PlatformDisplayID generatePlatformDisplayID()
 {
     static PlatformDisplayID id;
     return ++id;
+}
+
+Screen::Screen(GRefPtr<PlatformScreen>&& platformScreen)
+    : m_screen(WTF::move(platformScreen))
+    , m_id(generatePlatformDisplayID())
+{
+}
+
+Screen::~Screen() = default;
+
+FloatRect Screen::rect() const
+{
+    GdkRectangle geometry;
+    gdk_monitor_get_geometry(m_screen.get(), &geometry);
+    return FloatRect(geometry.x, geometry.y, geometry.width, geometry.height);
+}
+
+FloatRect Screen::availableRect() const
+{
+    GdkRectangle workArea;
+    monitorWorkArea(m_screen.get(), &workArea);
+    return FloatRect(workArea.x, workArea.y, workArea.width, workArea.height);
+}
+
+IntSize Screen::physicalSize() const
+{
+    return { gdk_monitor_get_width_mm(m_screen.get()), gdk_monitor_get_height_mm(m_screen.get()) };
+}
+
+#if !USE(GTK4)
+static GdkVisual* systemVisual()
+{
+    if (auto* screen = gdk_display_get_default_screen(gdk_display_get_default()))
+        return gdk_screen_get_system_visual(screen);
+    return nullptr;
+}
+#endif
+
+int Screen::depth() const
+{
+#if !USE(GTK4)
+    if (auto* visual = systemVisual())
+        return gdk_visual_get_depth(visual);
+#endif
+    return 24;
+}
+
+int Screen::depthPerComponent() const
+{
+#if !USE(GTK4)
+    if (auto* visual = systemVisual()) {
+        int redDepth;
+        gdk_visual_get_red_pixel_details(visual, nullptr, nullptr, &redDepth);
+        return redDepth;
+    }
+#endif
+    return 8;
+}
+
+unsigned Screen::refreshRate() const
+{
+    if (auto rate = gdk_monitor_get_refresh_rate(m_screen.get()))
+        return rate / 1000;
+    return WebCore::FullSpeedFramesPerSecond;
+}
+
+UTF8CStringView Screen::connector() const
+{
+#if USE(GTK4)
+    return UTF8CStringView::unsafeFromUTF8(gdk_monitor_get_connector(m_screen.get()));
+#else
+    if (!m_connector) {
+        auto* display = gdk_monitor_get_display(m_screen.get());
+        auto* gdkScreen = gdk_display_get_default_screen(display);
+        if (!gdkScreen)
+            return { };
+
+        const int monitorCount = gdk_display_get_n_monitors(display);
+        for (int i = 0; i < monitorCount; ++i) {
+            if (gdk_display_get_monitor(display, i) != m_screen.get())
+                continue;
+            ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+            m_connector.reset(gdk_screen_get_monitor_plug_name(gdkScreen, i));
+            ALLOW_DEPRECATED_DECLARATIONS_END
+            break;
+        }
+    }
+
+    return UTF8CStringView::unsafeFromUTF8(m_connector.get());
+#endif
 }
 
 ScreenManager::ScreenManager()
@@ -46,17 +136,16 @@ ScreenManager::ScreenManager()
     auto* monitors = gdk_display_get_monitors(display);
     auto monitorsCount = g_list_model_get_n_items(monitors);
     for (unsigned i = 0; i < monitorsCount; ++i) {
-        auto monitor = adoptGRef(GDK_MONITOR(g_list_model_get_item(monitors, i)));
-        addScreen(monitor.get());
+        GRefPtr monitor = adoptGRef(GDK_MONITOR(g_list_model_get_item(monitors, i)));
+        m_screens.append(Screen::create(WTF::move(monitor)));
     }
     g_signal_connect(monitors, "items-changed", G_CALLBACK(+[](GListModel* monitors, guint index, guint removedCount, guint addedCount, ScreenManager* manager) {
-        for (unsigned i = 0; i < removedCount; ++i)
-            manager->removeScreen(manager->m_screens[index].get());
+        manager->m_screens.removeAt(index, removedCount);
+
         for (unsigned i = 0; i < addedCount; ++i) {
-            auto monitor = adoptGRef(GDK_MONITOR(g_list_model_get_item(monitors, index + i)));
-            manager->addScreen(monitor.get());
+            GRefPtr monitor = adoptGRef(GDK_MONITOR(g_list_model_get_item(monitors, index + i)));
+            manager->m_screens.insert(index + i, Screen::create(WTF::move(monitor)));
         }
-        manager->updatePrimaryDisplayID();
         manager->propertiesDidChange();
     }), this);
 #else
@@ -67,12 +156,10 @@ ScreenManager::ScreenManager()
     }
     g_signal_connect(display, "monitor-added", G_CALLBACK(+[](GdkDisplay*, GdkMonitor* monitor, ScreenManager* manager) {
         manager->addScreen(monitor);
-        manager->updatePrimaryDisplayID();
         manager->propertiesDidChange();
     }), this);
     g_signal_connect(display, "monitor-removed", G_CALLBACK(+[](GdkDisplay*, GdkMonitor* monitor, ScreenManager* manager) {
         manager->removeScreen(monitor);
-        manager->updatePrimaryDisplayID();
         manager->propertiesDidChange();
     }), this);
 #endif
@@ -81,7 +168,9 @@ ScreenManager::ScreenManager()
 
 void ScreenManager::updatePrimaryDisplayID()
 {
+    RefPtr<Screen> screen;
     auto* display = gdk_display_get_default();
+
 #if USE(GTK4)
     // GTK4 doesn't have the concept of primary monitor, so we always use the first one.
     auto* monitors = gdk_display_get_monitors(display);
@@ -91,72 +180,26 @@ void ScreenManager::updatePrimaryDisplayID()
     }
 
     auto monitor = adoptGRef(GDK_MONITOR(g_list_model_get_item(monitors, 0)));
-    m_primaryDisplayID = displayID(monitor.get());
+    screen = this->screen(monitor.get());
 #else
     auto* primaryMonitor = gdk_display_get_primary_monitor(display);
     if (!primaryMonitor) {
         if (gdk_display_get_n_monitors(display))
             primaryMonitor = gdk_display_get_monitor(display, 0);
     }
-    m_primaryDisplayID = primaryMonitor ? displayID(primaryMonitor) : 0;
+    screen = this->screen(primaryMonitor);
 #endif
+
+    m_primaryDisplayID = screen ? screen->id() : 0;
 }
-
-ScreenProperties ScreenManager::collectScreenProperties() const
-{
-#if !USE(GTK4)
-    auto systemVisual = [](GdkDisplay* display) -> GdkVisual* {
-        if (auto* screen = gdk_display_get_default_screen(display))
-            return gdk_screen_get_system_visual(screen);
-
-        return nullptr;
-    };
-
-    auto* display = gdk_display_get_default();
-#endif
-
-    ScreenProperties properties;
-    properties.primaryDisplayID = m_primaryDisplayID;
 
 #if ENABLE(TOUCH_EVENTS)
+bool ScreenManager::hasTouchDevice()
+{
     if (auto* seat = gdk_display_get_default_seat(gdk_display_get_default()))
-        properties.screenHasTouchDevice = gdk_seat_get_capabilities(seat) & GDK_SEAT_CAPABILITY_TOUCH;
-#endif
-
-    for (const auto& iter : m_screenToDisplayIDMap) {
-        GdkMonitor* monitor = iter.key;
-        ScreenData data;
-        GdkRectangle workArea;
-        monitorWorkArea(monitor, &workArea);
-        data.screenAvailableRect = FloatRect(workArea.x, workArea.y, workArea.width, workArea.height);
-        GdkRectangle geometry;
-        gdk_monitor_get_geometry(monitor, &geometry);
-        data.screenRect = FloatRect(geometry.x, geometry.y, geometry.width, geometry.height);
-#if USE(GTK4)
-        data.screenDepth = 24;
-        data.screenDepthPerComponent = 8;
-#else
-        auto* visual = systemVisual(display);
-        data.screenDepth = visual ? gdk_visual_get_depth(visual) : 24;
-        if (visual) {
-            int redDepth;
-            gdk_visual_get_red_pixel_details(visual, nullptr, nullptr, &redDepth);
-            data.screenDepthPerComponent = redDepth;
-        } else
-            data.screenDepthPerComponent = 8;
-#endif
-        data.screenSize = { gdk_monitor_get_width_mm(monitor), gdk_monitor_get_height_mm(monitor) };
-        static const double millimetresPerInch = 25.4;
-        double diagonalInPixels = std::hypot(geometry.width, geometry.height);
-        double diagonalInInches = std::hypot(data.screenSize.width(), data.screenSize.height()) / millimetresPerInch;
-        data.dpi = diagonalInPixels / diagonalInInches;
-        properties.screenDataMap.add(iter.value, WTF::move(data));
-    }
-
-    // FIXME: don't use PlatformScreen from the UI process, better use ScreenManager directly.
-    WebCore::PlatformScreen::updateSingletonProperties(ScreenProperties { properties });
-
-    return properties;
+        return gdk_seat_get_capabilities(seat) & GDK_SEAT_CAPABILITY_TOUCH;
+    return true;
 }
+#endif
 
 } // namespace WebKit

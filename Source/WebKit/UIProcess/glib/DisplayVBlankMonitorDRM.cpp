@@ -42,55 +42,23 @@
 
 #if PLATFORM(GTK)
 #include "ScreenManager.h"
-#include <gtk/gtk.h>
-#include <wtf/glib/GUniquePtr.h>
 #include <wtf/text/StringCommon.h>
 #include <wtf/text/StringToIntegerConversion.h>
-#include <wtf/text/UTF8CStringView.h>
 #endif
 
 namespace WebKit {
 
 #if PLATFORM(GTK)
-#if USE(GTK4)
-static UTF8CStringView monitorConnectorName(GdkMonitor* monitor)
-{
-    return UTF8CStringView::unsafeFromUTF8(gdk_monitor_get_connector(monitor));
-}
-#else
-static GUniquePtr<char> monitorConnectorName(GdkMonitor* monitor)
-{
-    auto* display = gdk_monitor_get_display(monitor);
-    auto* screen = gdk_display_get_default_screen(display);
-    if (!screen)
-        return { };
-
-    const int monitorCount = gdk_display_get_n_monitors(display);
-    for (int i = 0; i < monitorCount; ++i) {
-        if (gdk_display_get_monitor(display, i) != monitor)
-            continue;
-        ALLOW_DEPRECATED_DECLARATIONS_BEGIN
-        return GUniquePtr<char>(gdk_screen_get_monitor_plug_name(screen, i));
-        ALLOW_DEPRECATED_DECLARATIONS_END
-    }
-    return { };
-}
-#endif
-
-static std::optional<std::pair<uint32_t, uint32_t>> findCrtc(int fd, GdkMonitor* monitor)
+static std::optional<std::pair<uint32_t, uint32_t>> findCrtc(int fd, const Screen& screen)
 {
     drmModeRes* resources = drmModeGetResources(fd);
     if (!resources)
         return std::nullopt;
 
-    uint32_t widthMM = gdk_monitor_get_width_mm(monitor);
-    uint32_t heightMM = gdk_monitor_get_height_mm(monitor);
-#if USE(GTK4)
-    auto connectorName = monitorConnectorName(monitor);
-#else
-    auto name = monitorConnectorName(monitor);
-    auto connectorName = UTF8CStringView::unsafeFromUTF8(name.get());
-#endif
+    const auto sizeMM = screen.physicalSize();
+    uint32_t widthMM = sizeMM.width();
+    uint32_t heightMM = sizeMM.height();
+    const auto connectorName = screen.connector();
     const auto connectorNameSpan = connectorName.span();
     const auto dash = reverseFind(connectorNameSpan, u8'-');
     const auto connectorTypeID = dash != notFound ? parseInteger<uint32_t>(connectorNameSpan.subspan(dash + 1)) : std::nullopt;
@@ -132,7 +100,7 @@ static std::optional<std::pair<uint32_t, uint32_t>> findCrtc(int fd, GdkMonitor*
         const auto crtcIds = unsafeMakeSpan(resources->crtcs, resources->count_crtcs);
         for (unsigned i = 0; i < crtcIds.size(); ++i) {
             if (crtcIds[i] == encoder->crtc_id) {
-                returnValue = { i, gdk_monitor_get_refresh_rate(monitor) };
+                returnValue = { i, screen.refreshRate() };
                 break;
             }
         }
@@ -189,7 +157,7 @@ static std::optional<std::pair<uint32_t, uint32_t>> findCrtc(int fd)
         for (unsigned i = 0; i < crtcIds.size(); ++i) {
             if (crtcIds[i] == encoder->crtc_id) {
                 if (drmModeCrtc* crtc = drmModeGetCrtc(fd, crtcIds[i])) {
-                    returnValue = { i, modeRefreshRate(&crtc->mode) };
+                    returnValue = { i, modeRefreshRate(&crtc->mode) / 1000 };
                     drmModeFreeCrtc(crtc);
                     break;
                 }
@@ -209,8 +177,9 @@ struct DrmNodeWithCrtc {
     UnixFileDescriptor drmNodeFd;
     std::pair<uint32_t, uint32_t> crtcInfo;
 };
+
 #if PLATFORM(GTK)
-static std::optional<DrmNodeWithCrtc> findDrmNodeWithCrtc(GdkMonitor* monitor)
+static std::optional<DrmNodeWithCrtc> findDrmNodeWithCrtc(const Screen& screen)
 #else
 static std::optional<DrmNodeWithCrtc> findDrmNodeWithCrtc()
 #endif
@@ -227,7 +196,7 @@ static std::optional<DrmNodeWithCrtc> findDrmNodeWithCrtc()
             continue;
         std::optional<std::pair<uint32_t, uint32_t>> crtcInfo;
 #if PLATFORM(GTK)
-        crtcInfo = findCrtc(fd.value(), monitor);
+        crtcInfo = findCrtc(fd.value(), screen);
 #else
         crtcInfo = findCrtc(fd.value());
 #endif
@@ -252,7 +221,7 @@ static int crtcBitmaskForIndex(uint32_t crtcIndex)
 std::unique_ptr<DisplayVBlankMonitor> DisplayVBlankMonitorDRM::create(PlatformDisplayID displayID)
 {
 #if PLATFORM(GTK)
-    auto* screen = ScreenManager::singleton().screen(displayID);
+    RefPtr screen = ScreenManager::singleton().screen(displayID);
     if (!screen) {
         RELEASE_LOG_FAULT(DisplayLink, "Could not create a vblank monitor for display %u: no screen found", displayID);
         return nullptr;
@@ -261,7 +230,7 @@ std::unique_ptr<DisplayVBlankMonitor> DisplayVBlankMonitorDRM::create(PlatformDi
 
     std::optional<DrmNodeWithCrtc> drmNodeWithCrtcInfo;
 #if PLATFORM(GTK)
-    drmNodeWithCrtcInfo = findDrmNodeWithCrtc(screen);
+    drmNodeWithCrtcInfo = findDrmNodeWithCrtc(*screen);
 #elif PLATFORM(WPE)
     drmNodeWithCrtcInfo = findDrmNodeWithCrtc();
 #endif
@@ -282,7 +251,7 @@ std::unique_ptr<DisplayVBlankMonitor> DisplayVBlankMonitorDRM::create(PlatformDi
         return nullptr;
     }
 
-    return makeUnique<DisplayVBlankMonitorDRM>(drmNodeWithCrtcInfo->crtcInfo.second / 1000, WTF::move(drmNodeWithCrtcInfo->drmNodeFd), crtcBitmask);
+    return makeUnique<DisplayVBlankMonitorDRM>(drmNodeWithCrtcInfo->crtcInfo.second, WTF::move(drmNodeWithCrtcInfo->drmNodeFd), crtcBitmask);
 }
 
 DisplayVBlankMonitorDRM::DisplayVBlankMonitorDRM(unsigned refreshRate, UnixFileDescriptor&& fd, int crtcBitmask)
