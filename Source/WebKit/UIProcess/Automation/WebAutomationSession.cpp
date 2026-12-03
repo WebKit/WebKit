@@ -2471,8 +2471,38 @@ static bool fileCanBeAcceptedForUpload(const String& filename, const HashSet<Str
     return false;
 }
 
-void WebAutomationSession::handleRunOpenPanel(const WebPageProxy& page, const WebFrameProxy&, const API::OpenPanelParameters& parameters, WebOpenPanelResultListenerProxy& resultListener)
+void WebAutomationSession::handleRunOpenPanel(const WebPageProxy& page, const WebFrameProxy& frame, const API::OpenPanelParameters& parameters, WebOpenPanelResultListenerProxy& resultListener)
 {
+#if ENABLE(WEBDRIVER_BIDI)
+    // https://w3c.github.io/webdriver-bidi/#event-input-fileDialogOpened
+    // No file chooser is ever shown to an automated page, so there is nothing more for the "file" prompt handler to dismiss.
+    auto subscriptionScope = bidiSubscriptionScopeForFrame(frame);
+    if (m_bidiProcessor->eventIsEnabled(BidiEventNames::Input::FileDialogOpened, subscriptionScope)) {
+        CompletionHandler<void(std::optional<String>&&)> completionHandler = [weakThis = WeakPtr { *this }, subscriptionScope = WTF::move(subscriptionScope), context = effectiveHandleForWebFrameProxy(frame), userContext = m_bidiProcessor->browserAgent().userContextForPage(page), multiple = parameters.allowMultipleFiles()](std::optional<String>&& nodeHandle) {
+            // Only a file input asks for a file chooser, so there is always an element to report. No handle means
+            // the web process is gone, or the document that asked is no longer the one its frame shows.
+            RefPtr protectedThis = weakThis;
+            if (!protectedThis || !nodeHandle)
+                return;
+
+            protectedThis->m_bidiProcessor->emitEventIfEnabled(BidiEventNames::Input::FileDialogOpened, subscriptionScope, [&] {
+                Ref element = JSON::Object::create();
+                element->setString("sharedId"_s, *nodeHandle);
+                protectedThis->m_bidiProcessor->inputDomainNotifier().fileDialogOpened(context, userContext, WTF::move(element), multiple);
+            });
+        };
+
+        // Only the web process can make a shared ID for the element. Ask the process that is waiting for the answer
+        // to the request, before that answer is sent below, so that it still knows which element is waiting for it.
+        if (RefPtr process = resultListener.process())
+            process->sendWithAsyncReply(Messages::WebAutomationSessionProxy::NodeHandleForActiveFileChooser { page.webPageIDInProcess(*process), frame.frameID() }, WTF::move(completionHandler));
+        else
+            completionHandler(std::nullopt);
+    }
+#else
+    UNUSED_PARAM(frame);
+#endif
+
     String browsingContextHandle = handleForWebPageProxy(page);
     if (!m_filesToSelectForFileUpload.size()) {
         resultListener.cancel();

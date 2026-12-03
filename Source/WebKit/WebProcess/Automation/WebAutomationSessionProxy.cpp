@@ -35,6 +35,7 @@
 #include "WebAutomationSessionProxyScriptSource.h"
 #include "WebFrame.h"
 #include "WebImage.h"
+#include "WebOpenPanelResultListener.h"
 #include "WebPage.h"
 #include "WebProcess.h"
 #include <JavaScriptCore/APICast.h>
@@ -61,6 +62,7 @@
 #include <WebCore/DocumentView.h>
 #include <WebCore/ElementAncestorIteratorInlines.h>
 #include <WebCore/File.h>
+#include <WebCore/FileChooser.h>
 #include <WebCore/FileList.h>
 #include <WebCore/FocusController.h>
 #include <WebCore/FrameDestructionObserverInlines.h>
@@ -822,6 +824,38 @@ RefPtr<WebCore::Node> WebAutomationSessionProxy::nodeForNodeHandle(WebFrame& fra
         return nullptr;
 
     return &nodeWrapper->wrapped();
+}
+
+String WebAutomationSessionProxy::nodeHandleForNode(WebFrame& frame, WebCore::Node& node)
+{
+    JSGlobalContextRef context = frame.jsContext();
+    if (!context)
+        return { };
+
+    // The node may not have a handle yet, so this makes a script object if the frame has none.
+    JSObjectRef scriptObject = scriptObjectForFrame(frame);
+    if (!scriptObject)
+        return { };
+
+    auto* globalObject = dynamicDowncast<WebCore::JSDOMGlobalObject>(toJS(context));
+    if (!globalObject)
+        return { };
+
+    JSValueRef nodeValue;
+    {
+        SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = globalObject->vm();
+        JSC::JSLockHolder locker(vm);
+        nodeValue = toRef(globalObject, WebCore::toJS(globalObject, globalObject, node));
+    }
+
+    JSValueRef functionArguments[] = { nodeValue };
+    JSValueRef exception = nullptr;
+    JSValueRef result = callPropertyFunction(context, scriptObject, "sharedIdForNode"_s, std::size(functionArguments), functionArguments, &exception);
+    if (exception || !result || !JSValueIsString(context, result))
+        return { };
+
+    RefPtr handle = adoptRef(JSValueToStringCopy(context, result, nullptr));
+    return handle ? handle->string() : String();
 }
 
 WebCore::AccessibilityObject* WebAutomationSessionProxy::getAccessibilityObjectForNode(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, const String& nodeHandle, String& errorType)
@@ -1685,6 +1719,27 @@ void WebAutomationSessionProxy::consumeUserActivation(WebCore::PageIdentifier pa
 
     completionHandler(std::nullopt, window->consumeTransientActivation());
 }
+
+#if ENABLE(WEBDRIVER_BIDI)
+void WebAutomationSessionProxy::nodeHandleForActiveFileChooser(WebCore::PageIdentifier pageID, WebCore::FrameIdentifier frameID, CompletionHandler<void(std::optional<String>&&)>&& completionHandler)
+{
+    RefPtr page = WebProcess::singleton().webPage(pageID);
+    RefPtr listener = page ? page->activeOpenPanelResultListener() : nullptr;
+    RefPtr element = listener ? protect(listener->fileChooser())->element() : nullptr;
+    RefPtr coreFrame = element ? element->document().frame() : nullptr;
+
+    // A document in the back/forward cache keeps its frame, so also check that the frame still shows the element's document.
+    if (!coreFrame || coreFrame->frameID() != frameID || coreFrame->document() != &element->document())
+        return completionHandler(std::nullopt);
+
+    RefPtr frame = WebFrame::fromCoreFrame(*coreFrame);
+    if (!frame)
+        return completionHandler(std::nullopt);
+
+    auto nodeHandle = nodeHandleForNode(*frame, *element);
+    completionHandler(nodeHandle.isNull() ? std::nullopt : std::optional { WTF::move(nodeHandle) });
+}
+#endif
 
 void WebAutomationSessionProxy::selectOptionElement(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, const String& nodeHandle, CompletionHandler<void(std::optional<String>)>&& completionHandler)
 {
