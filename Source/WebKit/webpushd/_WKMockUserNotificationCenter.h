@@ -44,7 +44,9 @@
 
 // Stands in for the legacy NSUserNotificationCenter web center SPI that webpushd uses for browsers.
 @interface _WKMockWebNotificationCenter : NSObject
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
 + (instancetype)_centerForIdentifier:(NSString *)identifier type:(_NSUserNotificationCenterType)centerType;
+ALLOW_DEPRECATED_DECLARATIONS_END
 + (NSArray<NSString *> *)deliveredNotificationDescriptionsForTesting;
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
 - (void)deliverNotification:(NSUserNotification *)notification;

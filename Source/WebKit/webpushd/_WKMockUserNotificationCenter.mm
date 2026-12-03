@@ -181,6 +181,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     RetainPtr<NSMutableArray> m_notifications;
 }
 
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
 + (instancetype)_centerForIdentifier:(NSString *)identifier type:(_NSUserNotificationCenterType)centerType
 {
     ASSERT_UNUSED(centerType, centerType == _NSUserNotificationCenterTypeWeb);
@@ -194,6 +195,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     }
     return center.autorelease();
 }
+ALLOW_DEPRECATED_DECLARATIONS_END
 
 + (NSArray<NSString *> *)deliveredNotificationDescriptionsForTesting
 {
