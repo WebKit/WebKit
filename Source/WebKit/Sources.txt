@@ -422,7 +422,6 @@ UIProcess/WebPageProxyTesting.cpp @cost:4
 UIProcess/WebPasteboardProxy.cpp
 UIProcess/WebPermissionControllerProxy.cpp
 UIProcess/WebPreferences.cpp
-UIProcess/WebProcessActivityState.cpp
 UIProcess/WebProcessCache.cpp
 UIProcess/WebProcessPool.cpp @cost:8
 UIProcess/WebProcessProxy.cpp @cost:8

@@ -281,12 +281,6 @@ module WebKit_Internal [system] {
         export *
     }
 
-    module WebProcessActivityState {
-        requires cplusplus20
-        header "../../UIProcess/WebProcessActivityState.h"
-        export *
-    }
-
     module WebPushMessage {
         requires cplusplus20
         header "../../Shared/WebPushMessage.h"
