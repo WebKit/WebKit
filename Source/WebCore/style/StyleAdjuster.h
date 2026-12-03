@@ -81,7 +81,7 @@ private:
     NODELETE void adjustDisplayContentsStyle(Style::ComputedStyle&) const;
     void adjustForSiteSpecificQuirks(Style::ComputedStyle&) const;
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     void adjustForAXCustomColorMode(Style::ComputedStyle&) const;
 #endif
 

@@ -134,7 +134,7 @@ AXCustomColorModeEnabled:
   getter: axCustomColorModeEnabled
   webcoreName: axCustomColorModeEnabled
   webcoreOnChange: axCustomColorModeStateChanged
-  condition: ENABLE(AX_CUSTOM_COLOR_MODE)
+  condition: ENABLE(ADAPTIVE_DARK_MODE)
   defaultValue: false
 
 AcceleratedCompositingEnabled:

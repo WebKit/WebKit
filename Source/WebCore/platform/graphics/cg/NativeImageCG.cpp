@@ -47,7 +47,7 @@
 
 #include "CoreVideoSoftLink.h"
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/ImageInversionClassifier.h>
 #endif
 
@@ -327,7 +327,7 @@ size_t NativeImage::sizeInBytes() const
     return sizeInBytes;
 }
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 ImagePaintTimeTransformation NativeImage::paintTimeTransformation(std::optional<FloatRect> sourceRect) const
 {
     static constexpr unsigned maximumSubimagePaintTimeTransformations = 64;

@@ -195,7 +195,7 @@ inline bool ComputedStyleBase::isAffectedBySmartImageResizer() const
 }
 #endif
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 inline AppleColorFilterOverride ComputedStyleBase::appleColorFilterOverride() const
 {
     return static_cast<AppleColorFilterOverride>(m_inheritedRareData->appleColorFilterOverride);

@@ -37,7 +37,7 @@
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "UsedStyle.h"
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorModeController.h>
 #endif
 
@@ -233,7 +233,7 @@ static void paintNinePieceImage(const T& ninePieceImage, GraphicsContext& graphi
 
     InterpolationQualityMaintainer interpolationMaintainer(graphicsContext, ImageQualityController::interpolationQualityFromStyle(style));
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     auto invertContent = [&] {
         if (styleImage->drawsSVGImage())
             return AXCustomColorModeController::shouldInvertSVGImage(renderer, *styleImage) ? InvertContent::Yes : InvertContent::No;

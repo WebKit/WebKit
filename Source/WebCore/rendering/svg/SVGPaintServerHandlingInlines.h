@@ -31,7 +31,7 @@
 #include "StyleComputedStyle+InitialInlines.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorModeController.h>
 #endif
 
@@ -139,7 +139,7 @@ inline void SVGPaintServerHandling::prepareFillOperation(const RenderLayerModelO
 
     Style::ColorResolver colorResolver { style };
     auto paintColor = colorResolver.colorApplyingColorFilter(fillColor);
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     paintColor = AXCustomColorModeController::adjustedSVGPaintColor(renderer, style, AXCustomColorModeController::SVGPaintTarget::Fill, paintColor, fillColor);
 #endif
     m_context.setFillColor(paintColor);
@@ -151,7 +151,7 @@ inline void SVGPaintServerHandling::prepareStrokeOperation(const RenderLayerMode
 
     Style::ColorResolver colorResolver { style };
     auto paintColor = colorResolver.colorApplyingColorFilter(strokeColor);
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     paintColor = AXCustomColorModeController::adjustedSVGPaintColor(renderer, style, AXCustomColorModeController::SVGPaintTarget::Stroke, paintColor, strokeColor);
 #endif
     m_context.setStrokeColor(paintColor);

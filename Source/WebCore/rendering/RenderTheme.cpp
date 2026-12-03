@@ -770,7 +770,7 @@ OptionSet<ControlStyle::State> RenderTheme::extractControlStyleStatesForRenderer
     auto useDarkAppearance = [](const RenderElement& renderer) {
         if (renderer.useDarkAppearance())
             return true;
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         auto options = renderer.styleColorOptions(StyleColorOptionsPurpose::Rendering);
         if (options.contains(StyleColorOptions::UseDarkAppearance))
             return true;

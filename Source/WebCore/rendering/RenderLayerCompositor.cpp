@@ -2358,7 +2358,7 @@ void RenderLayerCompositor::layerStyleChanged(Style::Difference diff, RenderLaye
         if (oldStyle && oldStyle->imageRendering() != newStyle.imageRendering())
             layer.setNeedsCompositingConfigurationUpdate();
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         // A forced color filter has to be painted, so it decides whether an image can be composited directly.
         if (oldStyle && oldStyle->appleColorFilterOverride() != newStyle.appleColorFilterOverride())
             layer.setNeedsCompositingConfigurationUpdate();

@@ -34,7 +34,7 @@
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleImage.h"
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorModeController.h>
 #endif
 
@@ -138,7 +138,7 @@ SVGImagePlacement calculateSVGImagePlacement(const Style::Image& styleImage, con
 
 ImageDrawDescriptor calculateSVGImageDrawDescriptor(const Style::Image& styleImage, RenderElement& renderer, GraphicsContext& context, const FloatSize& imageRenderingSize, const FloatSize& destinationSize, OptionSet<PaintBehavior> paintBehavior)
 {
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     auto invertContent = [&] {
         if (styleImage.drawsSVGImage())
             return AXCustomColorModeController::shouldInvertSVGImage(renderer, styleImage) ? InvertContent::Yes : InvertContent::No;
@@ -160,7 +160,7 @@ ImageDrawDescriptor calculateSVGImageDrawDescriptor(const Style::Image& styleIma
         settings->hdrAcceleratedApplyGainMapEnabled() ? AllowAcceleratedApplyGainMap::Yes : AllowAcceleratedApplyGainMap::No,
         paintBehavior.contains(PaintBehavior::DrawsHDRContent) ? DrawsHDRContent::Yes : DrawsHDRContent::No,
         renderer.style().dynamicRangeLimit().toPlatformDynamicRangeLimit(),
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         invertContent(),
 #endif
     };

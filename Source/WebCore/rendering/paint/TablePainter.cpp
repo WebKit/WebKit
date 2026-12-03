@@ -119,7 +119,7 @@ void TablePainter::paintObject(RenderTable& table, PaintInfo& paintInfo, const L
     if (paintPhase == PaintPhase::Accessibility)
         protect(paintInfo.accessibilityRegionContext())->takeBounds(table, paintOffset);
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     if (paintPhase == PaintPhase::AXCustomColorCollectBackgrounds) {
         LayoutRect rect(paintOffset, table.borderBoxSize());
         table.adjustBorderBoxRectForPainting(rect);
@@ -428,7 +428,7 @@ void TablePainter::paintContents(RenderTableSection& section, PaintInfo& paintIn
             paintRowShadow(*row, paintInfo, paintOffset);
     };
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     auto recordRowBackdrop = [&](unsigned rowIndex, PaintPhase phase) {
         if (phase != PaintPhase::AXCustomColorCollectBackgrounds)
             return;
@@ -448,7 +448,7 @@ void TablePainter::paintContents(RenderTableSection& section, PaintInfo& paintIn
         for (unsigned r = dirtiedRows.start; r < dirtiedRows.end; r++) {
             paintShadowForRow(r, paintInfo.phase);
             paintOutlineForRow(r, paintInfo.phase);
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
             recordRowBackdrop(r, paintInfo.phase);
 #endif
 
@@ -521,7 +521,7 @@ void TablePainter::paintContents(RenderTableSection& section, PaintInfo& paintIn
 
         for (unsigned r = dirtiedRows.start; r < dirtiedRows.end; r++) {
             paintOutlineForRow(r, paintInfo.phase);
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
             recordRowBackdrop(r, paintInfo.phase);
 #endif
 

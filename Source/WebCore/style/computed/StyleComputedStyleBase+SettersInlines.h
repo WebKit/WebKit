@@ -126,7 +126,7 @@ inline void ComputedStyleBase::setIsAffectedBySmartImageResizer(bool isAffectedB
 }
 #endif
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 inline void ComputedStyleBase::setAppleColorFilterOverride(AppleColorFilterOverride colorFilterOverride)
 {
     SET(m_inheritedRareData, appleColorFilterOverride, static_cast<unsigned>(colorFilterOverride));

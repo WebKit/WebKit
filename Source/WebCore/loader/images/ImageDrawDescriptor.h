@@ -52,7 +52,7 @@ struct ImageDrawDescriptor {
         || std::is_same_v<Type, InterpolationQuality>
         || std::is_same_v<Type, AllowImageSubsampling>
         || std::is_same_v<Type, DrawLuminanceMask>
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         || std::is_same_v<Type, InvertContent>
 #endif
 #if USE(SKIA)
@@ -120,7 +120,7 @@ private:
     void setOption(InterpolationQuality option) { rendition.interpolationQuality = option; }
     void setOption(AllowImageSubsampling option) { allowImageSubsampling = option; }
     void setOption(DrawLuminanceMask option) { drawLuminanceMask = option; }
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     void setOption(InvertContent option) { rendition.invertContent = option; }
 #endif
 #if USE(SKIA)

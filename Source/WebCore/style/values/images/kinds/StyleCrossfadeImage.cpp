@@ -46,7 +46,7 @@
 #include <wtf/PointerComparison.h>
 #include <wtf/ZippedRange.h>
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorModeController.h>
 #endif
 
@@ -367,7 +367,7 @@ void CrossfadeImage::drawCrossfade(GraphicsContext& context, const RenderElement
         auto operation = CompositeOperator::SourceOver;
         for (auto [input, percentage] : zippedRange(inputs, m_normalizedPercentages.percentages)) {
             Ref image = *input.image;
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
             auto invertContent = [&] {
                 if (AXCustomColorModeController::shouldForceInvertBitmapImage(renderer, image))
                     return InvertContent::Forced;
@@ -376,7 +376,7 @@ void CrossfadeImage::drawCrossfade(GraphicsContext& context, const RenderElement
 #endif
             ImageDrawDescriptor inputDescriptor {
                 concreteObjectSize,
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
                 invertContent(),
 #endif
             };

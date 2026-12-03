@@ -1008,7 +1008,7 @@ public:
     const FixedContainerEdges& fixedContainerEdges() const LIFETIME_BOUND { return m_fixedContainerEdgesAndElements.first; }
     NODELETE Element* lastFixedContainer(BoxSide) const;
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     void invalidateColorsSampledFromPaintedContent();
 #endif
 

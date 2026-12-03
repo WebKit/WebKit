@@ -110,7 +110,7 @@ class TextEncoding;
 namespace WebCore {
 
 class AXObjectCache;
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 class AXCustomColorModeController;
 #endif
 class AppHighlightStorage;
@@ -1495,7 +1495,7 @@ public:
 
     void updateAccessibilityObjectRegions();
     void updateEventRegions();
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     void updateAXCustomColorModeTextBackdrops();
 #endif
 
@@ -1756,7 +1756,7 @@ public:
 
     void didAssociateFormControl(Element&);
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     AXCustomColorModeController* axCustomColorModeControllerIfExists() LIFETIME_BOUND { return m_axCustomColorModeController.get(); }
     const AXCustomColorModeController* axCustomColorModeControllerIfExists() const LIFETIME_BOUND { return m_axCustomColorModeController.get(); }
     AXCustomColorModeController& axCustomColorModeController();
@@ -2763,7 +2763,7 @@ private:
     Markable<WallTime> m_overrideLastModified;
 
     WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_associatedFormControls;
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     std::unique_ptr<AXCustomColorModeController> m_axCustomColorModeController;
 #endif
 

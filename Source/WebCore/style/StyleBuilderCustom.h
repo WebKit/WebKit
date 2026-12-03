@@ -658,14 +658,14 @@ inline void BuilderCustom::applyValueFontSize(BuilderState& builderState, CSSVal
 inline void BuilderCustom::applyInitialColor(BuilderState& builderState)
 {
     const CSS::Color initialColor { CSS::KeywordColor { CSSValueID::Canvastext } };
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     bool axCustomColorModeActive = protect(builderState.document())->isAXCustomColorModeActive();
 #endif
 
     if (builderState.applyPropertyToRegularStyle()) {
         auto styleColor = toStyle(initialColor, builderState, ForVisitedLink::No);
         builderState.style().setColor(styleColor.resolveColor(ResolvedColors::fromStyle(protect(builderState.parentStyle()), StyleColorOptionsPurpose::ComputedStyle)));
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         if (axCustomColorModeActive)
             builderState.style().setOverrideColor(styleColor.resolveColor(ResolvedColors::fromStyle(builderState.parentStyle(), StyleColorOptionsPurpose::Rendering)));
 #endif
@@ -674,7 +674,7 @@ inline void BuilderCustom::applyInitialColor(BuilderState& builderState)
     if (builderState.applyPropertyToVisitedLinkStyle()) {
         auto styleColor = toStyle(initialColor, builderState, ForVisitedLink::Yes);
         builderState.style().setVisitedLinkColor(styleColor.resolveColor(ResolvedColors::fromVisitedLinkStyle(protect(builderState.parentStyle()), StyleColorOptionsPurpose::ComputedStyle)));
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         if (axCustomColorModeActive)
             builderState.style().setOverrideVisitedLinkColor(styleColor.resolveColor(ResolvedColors::fromVisitedLinkStyle(builderState.parentStyle(), StyleColorOptionsPurpose::Rendering)));
 #endif
@@ -687,7 +687,7 @@ inline void BuilderCustom::applyInitialColor(BuilderState& builderState)
 // For the color property, "currentcolor" is actually the inherited computed color.
 inline void BuilderCustom::applyValueColor(BuilderState& builderState, CSSValue& value)
 {
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     bool axCustomColorModeActive = protect(builderState.document())->isAXCustomColorModeActive();
 #endif
 
@@ -696,7 +696,7 @@ inline void BuilderCustom::applyValueColor(BuilderState& builderState, CSSValue&
     if (builderState.applyPropertyToRegularStyle()) {
         auto color = toStyleFromCSSValue<Color>(builderState, value, ForVisitedLink::No);
         builderState.style().setColor(color.resolveColor(ResolvedColors::fromStyle(parentStyle, StyleColorOptionsPurpose::ComputedStyle)));
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         if (axCustomColorModeActive)
             builderState.style().setOverrideColor(color.resolveColor(ResolvedColors::fromStyle(parentStyle, StyleColorOptionsPurpose::Rendering)));
 #endif
@@ -705,7 +705,7 @@ inline void BuilderCustom::applyValueColor(BuilderState& builderState, CSSValue&
     if (builderState.applyPropertyToVisitedLinkStyle()) {
         auto color = toStyleFromCSSValue<Color>(builderState, value, ForVisitedLink::Yes);
         builderState.style().setVisitedLinkColor(color.resolveColor(ResolvedColors::fromVisitedLinkStyle(parentStyle, StyleColorOptionsPurpose::ComputedStyle)));
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         if (axCustomColorModeActive)
             builderState.style().setOverrideVisitedLinkColor(color.resolveColor(ResolvedColors::fromVisitedLinkStyle(parentStyle, StyleColorOptionsPurpose::Rendering)));
 #endif
@@ -729,7 +729,7 @@ inline void BuilderCustom::applyHighlightInitialColor(BuilderState& builderState
 // https://drafts.csswg.org/css-pseudo-4/#highlight-cascade
 inline void BuilderCustom::applyHighlightInheritColor(BuilderState& builderState)
 {
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     bool axCustomColorModeActive = protect(builderState.document())->isAXCustomColorModeActive();
 #endif
 
@@ -738,7 +738,7 @@ inline void BuilderCustom::applyHighlightInheritColor(BuilderState& builderState
 
     if (builderState.applyPropertyToRegularStyle()) {
         builderState.style().setColor(inheritedColor.resolveColor(ResolvedColors::fromStyle(protect(builderState.parentStyle()), StyleColorOptionsPurpose::ComputedStyle)));
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         if (axCustomColorModeActive)
             builderState.style().setOverrideColor(inheritedColor.resolveColor(ResolvedColors::fromStyle(builderState.parentStyle(), StyleColorOptionsPurpose::Rendering)));
 #endif
@@ -747,7 +747,7 @@ inline void BuilderCustom::applyHighlightInheritColor(BuilderState& builderState
     // FIXME: visitedLinkColor needs its own unresolved value for this.
     if (builderState.applyPropertyToVisitedLinkStyle()) {
         builderState.style().setVisitedLinkColor(inheritedColor.resolveColor(ResolvedColors::fromVisitedLinkStyle(protect(builderState.parentStyle()), StyleColorOptionsPurpose::ComputedStyle)));
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         if (axCustomColorModeActive)
             builderState.style().setOverrideVisitedLinkColor(inheritedColor.resolveColor(ResolvedColors::fromVisitedLinkStyle(builderState.parentStyle(), StyleColorOptionsPurpose::Rendering)));
 #endif

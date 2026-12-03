@@ -98,7 +98,7 @@ TextStream& operator<<(TextStream& ts, AnimationPlayState playState)
     return ts;
 }
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 TextStream& operator<<(TextStream& ts, AppleColorFilterOverride colorFilterOverride)
 {
     switch (colorFilterOverride) {

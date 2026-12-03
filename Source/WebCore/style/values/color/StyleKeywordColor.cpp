@@ -52,7 +52,7 @@ static Color resolveAccentColorKeyword(const ColorResolutionState& state)
         // accent-color: AccentColor should resolve to the _computed_ value of the parent's accent-color.
         auto renderingColor = state.parentStyle->accentColorResolvingCurrentColorApplyingColorFilter();
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         auto computedStyleColor = state.parentStyle->accentColorResolvingCurrentColor();
         if (computedStyleColor != renderingColor)
             return KeywordColor { WTF::move(computedStyleColor), WTF::move(renderingColor) };
@@ -101,7 +101,7 @@ Color toStyleColor(const CSS::KeywordColor& unresolved, ColorResolutionState& st
         }
     };
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     if (state.document->isAXCustomColorModeActive()) {
         auto computedStyleColor = resolveColor(StyleColorOptionsPurpose::ComputedStyle);
         auto renderColor = resolveColor(StyleColorOptionsPurpose::Rendering);

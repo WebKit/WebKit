@@ -55,7 +55,7 @@
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorModeController.h>
 #endif
 
@@ -74,7 +74,7 @@ static float deviceScaleFactor(const RenderElement& renderer)
 
 static Color outlineColor(const RenderElement& renderer, const Style::ComputedStyle& style)
 {
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     return AXCustomColorModeController::adjustedOutlineColor(renderer, style);
 #else
     UNUSED_PARAM(renderer);

@@ -822,7 +822,7 @@ public:
             || a.insideDefaultButton != b.insideDefaultButton
             || a.insideSubmitButton != b.insideSubmitButton
             || a.paintOrder != b.paintOrder
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
             || a.appleColorFilterOverride != b.appleColorFilterOverride
 #endif
     #if ENABLE(DARK_MODE_CSS)

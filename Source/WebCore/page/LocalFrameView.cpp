@@ -161,7 +161,7 @@
 #include "LegacyTileCache.h"
 #endif
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorBackdropContext.h>
 #endif
 
@@ -5110,7 +5110,7 @@ void LocalFrameView::performPostLayoutTasks()
     if (!layoutContext().isLayoutNested() && m_frame->document()->documentElement())
         fireLayoutRelatedMilestonesIfNeeded();
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     if (CheckedPtr renderView = this->renderView())
         renderView->adjustAXCustomColorModeAfterLayout();
 #endif
@@ -6114,7 +6114,7 @@ void LocalFrameView::willPaintContents(GraphicsContext& context, const IntRect&,
     if (is<AccessibilityRegionContext>(regionContext))
         m_paintBehavior.add(PaintBehavior::FlattenCompositingLayers);
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     if (is<AXCustomColorBackdropContext>(regionContext))
         m_paintBehavior.add(PaintBehavior::FlattenCompositingLayers);
 #endif
@@ -6494,7 +6494,7 @@ void LocalFrameView::checkAndDispatchDidReachVisuallyNonEmptyState()
 
     m_contentQualifiesAsVisuallyNonEmpty = true;
     if (m_frame->isRootFrame()) {
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         if (RefPtr page = m_frame->page())
             page->didReachVisuallyNonEmptyState();
 #endif

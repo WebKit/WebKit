@@ -139,7 +139,7 @@ InheritedRareData::InheritedRareData()
 #if ENABLE(SMART_IMAGE_RESIZER)
     , isAffectedBySmartImageResizer(false)
 #endif
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     , appleColorFilterOverride(static_cast<unsigned>(AppleColorFilterOverride::None))
 #endif
 #if HAVE(CORE_MATERIAL)
@@ -256,7 +256,7 @@ inline InheritedRareData::InheritedRareData(const InheritedRareData& o)
 #if ENABLE(SMART_IMAGE_RESIZER)
     , isAffectedBySmartImageResizer(o.isAffectedBySmartImageResizer)
 #endif
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     , appleColorFilterOverride(o.appleColorFilterOverride)
 #endif
 #if HAVE(CORE_MATERIAL)
@@ -373,7 +373,7 @@ bool InheritedRareData::operator==(const InheritedRareData& o) const
 #if ENABLE(SMART_IMAGE_RESIZER)
         && isAffectedBySmartImageResizer == o.isAffectedBySmartImageResizer
 #endif
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         && appleColorFilterOverride == o.appleColorFilterOverride
 #endif
 #if HAVE(CORE_MATERIAL)
@@ -509,7 +509,7 @@ void InheritedRareData::dumpDifferences(TextStream& ts, const InheritedRareData&
 #if ENABLE(SMART_IMAGE_RESIZER)
     LOG_IF_DIFFERENT_WITH_CAST(bool, isAffectedBySmartImageResizer);
 #endif
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     LOG_IF_DIFFERENT_WITH_CAST(AppleColorFilterOverride, appleColorFilterOverride);
 #endif
 

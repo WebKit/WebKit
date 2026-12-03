@@ -41,7 +41,7 @@ struct RasterDrawingOptions {
         || std::is_same_v<Type, ImageOrientation>
         || std::is_same_v<Type, ImageOrientation::Orientation>
         || std::is_same_v<Type, InterpolationQuality>
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         || std::is_same_v<Type, InvertContent>
 #endif
 #if USE(SKIA)
@@ -92,7 +92,7 @@ struct RasterDrawingOptions {
     BlendMode blendMode() const { return m_blendMode; }
     ImageOrientation orientation() const { return m_orientation; }
     InterpolationQuality interpolationQuality() const { return m_interpolationQuality; }
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     InvertContent invertContent() const { return m_invertContent; }
 #endif
 #if USE(SKIA)
@@ -108,7 +108,7 @@ private:
     void setOption(ImageOrientation orientation) { m_orientation = orientation.orientation(); }
     void setOption(ImageOrientation::Orientation orientation) { m_orientation = orientation; }
     void setOption(InterpolationQuality interpolationQuality) { m_interpolationQuality = interpolationQuality; }
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     void setOption(InvertContent invertContent) { m_invertContent = invertContent; }
 #endif
 #if USE(SKIA)
@@ -122,7 +122,7 @@ private:
     BlendMode m_blendMode : 5 { BlendMode::Normal };
     ImageOrientation::Orientation m_orientation : 4 { ImageOrientation::Orientation::None };
     InterpolationQuality m_interpolationQuality : 4 { InterpolationQuality::Default };
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     InvertContent m_invertContent : 2 { InvertContent::FromResource };
 #endif
 #if USE(SKIA)

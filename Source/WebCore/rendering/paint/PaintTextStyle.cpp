@@ -200,7 +200,7 @@ TextStyle computeTextStyle(const RenderText& renderer, const Style::ComputedStyl
     if (forceBackgroundToWhite)
         paintStyle.emphasisMarkColor = adjustColorForVisibilityOnBackground(paintStyle.emphasisMarkColor, Color::white);
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     if (!forceBackgroundToWhite && frame->settings().axCustomColorModeEnabled())
         AXCustomColorModeController::adjustTextPaintStyle(renderer, paintStyle, lineStyle, paintInfo.paintBehavior);
 #endif

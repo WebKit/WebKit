@@ -147,7 +147,7 @@
 #include "SpatialPortalController.h"
 #endif
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorModeController.h>
 #endif
 
@@ -4322,7 +4322,7 @@ bool RenderLayerBacking::isDirectlyCompositedImage() const
         return false;
 #endif
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     // A directly composited image is never painted, so it could not be inverted.
     if (RefPtr styleImage = imageRenderer->imageResource().styleImage(); styleImage && AXCustomColorModeController::shouldForceInvertBitmapImage(*imageRenderer, *styleImage))
         return false;
@@ -4687,7 +4687,7 @@ void RenderLayerBacking::setContentsNeedDisplay(GraphicsLayer::ShouldClipToLayer
 
     m_owningLayer.invalidateEventRegion(RenderLayer::EventRegionInvalidationReason::Paint);
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     // Without a controller no pass has run yet, and the first one will cover this repaint anyway.
     if (CheckedPtr controller = renderer().document().axCustomColorModeControllerIfExists())
         controller->setNeedsTextBackdropUpdate();
@@ -4737,7 +4737,7 @@ void RenderLayerBacking::setContentsNeedDisplayInRect(const LayoutRect& r, Graph
 
     m_owningLayer.invalidateEventRegion(RenderLayer::EventRegionInvalidationReason::Paint);
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     // Without a controller no pass has run yet, and the first one will cover this repaint anyway.
     if (CheckedPtr controller = renderer().document().axCustomColorModeControllerIfExists())
         controller->setNeedsTextBackdropUpdate();

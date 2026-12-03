@@ -149,7 +149,7 @@ TEST(WKWebViewContentInversion, EffectivePageAppearance)
     [webView removeObserver:observer.get() forKeyPath:@"_effectivePageAppearance"];
 }
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 
 TEST(WKWebViewContentInversion, EffectivePageAppearanceWithAXCustomColorMode)
 {
@@ -174,7 +174,7 @@ TEST(WKWebViewContentInversion, EffectivePageAppearanceWithAXCustomColorMode)
     [webView removeObserver:observer.get() forKeyPath:@"_effectivePageAppearance"];
 }
 
-#endif // ENABLE(AX_CUSTOM_COLOR_MODE)
+#endif // ENABLE(ADAPTIVE_DARK_MODE)
 
 } // namespace TestWebKitAPI
 

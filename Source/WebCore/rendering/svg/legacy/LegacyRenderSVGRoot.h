@@ -27,7 +27,7 @@
 #include "SVGRenderSupport.h"
 #include <wtf/WeakHashSet.h>
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorSVGClassifier.h>
 #endif
 
@@ -79,7 +79,7 @@ public:
         m_nonScalingStrokeDescendantCount += delta;
     }
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     AXCustomColorSVGClassifier::Characteristics axCustomColorModeCharacteristics() const { return m_axCustomColorModeCharacteristics; }
     void setAXCustomColorModeCharacteristics(const AXCustomColorSVGClassifier::Characteristics& characteristics) { m_axCustomColorModeCharacteristics = characteristics; }
 #endif
@@ -144,7 +144,7 @@ private:
     bool m_needsBoundariesOrTransformUpdate : 1 { true };
     bool m_hasBoxDecorations : 1 { false };
     unsigned m_nonScalingStrokeDescendantCount { 0 };
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     AXCustomColorSVGClassifier::Characteristics m_axCustomColorModeCharacteristics;
 #endif
 };

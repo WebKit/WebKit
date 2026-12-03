@@ -1882,7 +1882,7 @@ Color WebPageProxy::platformUnderPageBackgroundColor() const
     if (!pageClient)
         return WebCore::Color::white;
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     if (auto color = axCustomColorModeUnderPageBackgroundColor(); color.isValid())
         return color;
 #endif

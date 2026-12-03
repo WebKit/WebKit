@@ -69,7 +69,7 @@
 #include "VisibleRectContext.h"
 #include <numbers>
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorSVGClassifier.h>
 #endif
 
@@ -633,7 +633,7 @@ void SVGRenderSupport::styleChanged(RenderElement& renderer, const Style::Comput
     if (hadNonScalingStroke != hasNonScalingStroke)
         updateAncestorNonScalingStrokeCounts(renderer, hasNonScalingStroke ? 1 : -1);
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     AXCustomColorSVGClassifier::styleDidChange(renderer, oldStyle);
 #endif
 }

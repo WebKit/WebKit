@@ -902,7 +902,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
     return WKSecurityRestrictionModeNone;
 }
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 
 - (BOOL)_forceDisableAXCustomColorMode
 {

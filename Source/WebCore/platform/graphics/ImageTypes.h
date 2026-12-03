@@ -94,7 +94,7 @@ enum class ImageDrawResult {
     DidDraw
 };
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 enum class InvertContent : uint8_t {
     FromResource,
     No,

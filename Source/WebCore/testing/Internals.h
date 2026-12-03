@@ -322,7 +322,7 @@ public:
     float usedOutlineOffset(Element&);
 
     String computedAppleColorFilter(Element&);
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     void setAXCustomColorModeElementQuirksForTesting(const String& forceFilterSelector, const String& preserveAuthoredColorsSelector);
 #endif
     String usedBackgroundColor(Element&);
@@ -1822,7 +1822,7 @@ public:
     NODELETE String effectiveEnvironmentMap(Element&);
 #endif
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     bool isAXCustomColorModeActive(const Document&);
 #endif
 

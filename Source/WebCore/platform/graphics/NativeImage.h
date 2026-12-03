@@ -39,7 +39,7 @@
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE) && USE(CG)
+#if ENABLE(ADAPTIVE_DARK_MODE) && USE(CG)
 #include <WebCore/IntRectHash.h>
 #include <wtf/HashMap.h>
 #endif
@@ -119,7 +119,7 @@ public:
 
     RefPtr<NativeImage> rotatedImage(ImageOrientation);
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE) && USE(CG)
+#if ENABLE(ADAPTIVE_DARK_MODE) && USE(CG)
     ImagePaintTimeTransformation paintTimeTransformation(std::optional<FloatRect> sourceRect = std::nullopt) const;
 #endif
 
@@ -161,7 +161,7 @@ protected:
     mutable Headroom m_baseImageHeadroom { Headroom::None };
     mutable Headroom m_headroom { Headroom::None };
     mutable WeakHashSet<RenderingResourceObserver> m_observers;
-#if ENABLE(AX_CUSTOM_COLOR_MODE) && USE(CG)
+#if ENABLE(ADAPTIVE_DARK_MODE) && USE(CG)
     mutable std::optional<ImagePaintTimeTransformation> m_paintTimeTransformation WTF_GUARDED_BY_LOCK(m_lock);
     mutable HashMap<IntRect, ImagePaintTimeTransformation> m_subimagePaintTimeTransformations WTF_GUARDED_BY_LOCK(m_lock);
 #endif

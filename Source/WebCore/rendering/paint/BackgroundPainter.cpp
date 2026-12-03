@@ -56,7 +56,7 @@
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "TextBoxPainter.h"
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorModeController.h>
 #include <WebKitAdditions/BackgroundPainterAdditions.cpp>
 #endif
@@ -109,7 +109,7 @@ void BackgroundPainter::paintBackground(const LayoutRect& paintRect, BleedAvoida
 
     paintFillLayers(backgroundColor, m_renderer.style().backgroundLayers(), m_renderer.style().usedZoomForLength(), paintRect, bleedAvoidance, compositeOp);
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     AXCustomColorModeController::paintSurfaceHairlineIfNecessary(m_paintInfo.context(), document(), m_renderer, paintRect);
 #endif
 }
@@ -214,7 +214,7 @@ static void applyBoxShadowForBackground(GraphicsContext& context, const Style::C
                 shadow.location.y().resolveZoom(zoomFactor),
             },
             shadow.blur.resolveZoom(zoomFactor),
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
             AXCustomColorModeController::shadowColor(colorResolver, style, shadow),
 #else
             colorResolver.colorResolvingCurrentColorApplyingColorFilter(shadow.color),
@@ -589,7 +589,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
 
             auto concreteObjectSize = ConcreteObjectSize::fixed(geometry.tileSizeWithoutPixelSnapping);
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
             auto invertContent = [&] {
                 if (bgImage->drawsSVGImage())
                     return AXCustomColorModeController::shouldInvertSVGImage(clientForBackgroundImage, *bgImage) ? InvertContent::Yes : InvertContent::No;
@@ -610,7 +610,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
                 bgImage->interpolationQualityForImageDraw(context, m_renderer, concreteObjectSize, &layer.layer, geometry.tileSize),
                 layer.layer.maskMode() == Style::MaskMode::Luminance ? DrawLuminanceMask::Yes : DrawLuminanceMask::No,
                 document().settings().imageSubsamplingEnabled() ? AllowImageSubsampling::Yes : AllowImageSubsampling::No,
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
                 invertContent(),
 #endif
                 document().settings().showDebugBorders() ? ShowDebugBackground::Yes : ShowDebugBackground::No,
@@ -1014,7 +1014,7 @@ void BackgroundPainter::paintBoxShadow(const LayoutRect& paintRect, const UsedSt
             continue;
 
         Style::ColorResolver colorResolver { style };
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         auto shadowColor = AXCustomColorModeController::shadowColor(colorResolver, style, shadow);
 #else
         auto shadowColor = colorResolver.colorResolvingCurrentColorApplyingColorFilter(shadow.color);

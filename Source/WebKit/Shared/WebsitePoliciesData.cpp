@@ -235,7 +235,7 @@ void WebsitePoliciesData::applyToDocumentLoader(WebsitePoliciesData&& websitePol
         websitePolicies.overrideReferrerForAllRequests,
     });
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     documentLoader.setForceDisableAXCustomColorMode(websitePolicies.forceDisableAXCustomColorMode);
 #endif
 

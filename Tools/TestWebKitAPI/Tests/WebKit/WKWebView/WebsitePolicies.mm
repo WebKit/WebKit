@@ -2495,7 +2495,7 @@ TEST(WebpagePreferences, GlobalPrivacyControlRequestHeaderInSubframe)
     EXPECT_TRUE(sawSubframeMainResourceRequest);
 }
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 
 @interface ForceDisableAXCustomColorModeDelegate : TestNavigationDelegate <WKNavigationDelegate, WKUIDelegatePrivate>
 @property BOOL forceDisable;

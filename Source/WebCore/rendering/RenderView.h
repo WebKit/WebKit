@@ -99,7 +99,7 @@ public:
     void repaintViewRectangle(const LayoutRect&);
     void repaintViewAndCompositedLayers();
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     void adjustAXCustomColorModeAfterLayout();
 #endif
 

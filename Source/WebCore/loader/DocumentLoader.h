@@ -550,7 +550,7 @@ public:
     const std::optional<NavigationRequester>& crossSiteRequester() const LIFETIME_BOUND { return m_crossSiteRequester; }
     void setCrossSiteRequester(NavigationRequester&& crossSiteRequester) { m_crossSiteRequester = WTF::move(crossSiteRequester); }
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     void setForceDisableAXCustomColorMode(bool value) { m_forceDisableAXCustomColorMode = value; }
     bool forceDisableAXCustomColorMode() const { return m_forceDisableAXCustomColorMode; }
 #endif
@@ -800,7 +800,7 @@ private:
 
     Function<void(Document*)> m_whenDocumentIsCreatedCallback;
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     bool m_forceDisableAXCustomColorMode { false };
 #endif
 

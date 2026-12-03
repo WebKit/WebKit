@@ -564,7 +564,7 @@ Page::Page(PageConfiguration&& pageConfiguration)
 
     settingsDidChange();
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     resetAXCustomColorModeActive();
 #endif
 
@@ -2765,7 +2765,7 @@ void Page::doAfterUpdateRendering()
         document.updateEventRegions();
     });
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     if (settings().axCustomColorModeEnabled()) {
         forEachRenderableDocument([] (Document& document) {
             document.updateAXCustomColorModeTextBackdrops();
@@ -4081,7 +4081,7 @@ void Page::clearSampledPageTopColor()
         chrome().client().sampledPageTopColorChanged();
 }
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 void Page::invalidateColorsSampledFromPaintedContent()
 {
     clearSampledPageTopColor();
@@ -4950,7 +4950,7 @@ void Page::didChangeMainDocument(Document* newDocument)
 
     clearSampledPageTopColor();
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     resetAXCustomColorModeState(newDocument);
 #endif
 

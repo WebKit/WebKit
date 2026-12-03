@@ -206,7 +206,7 @@
 #include "MediaSessionCoordinatorProxyPrivate.h"
 #endif
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #import <WebKitAdditions/AXCustomColorModePreferencesController.h>
 #endif
 
@@ -2582,7 +2582,7 @@ void WebViewImpl::viewDidMoveToWindow()
 
         accessibilityRegisterUIProcessTokens();
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         // The preference may already be set at launch (before the web process is running, so
         // preferencesDidChange won't have fired), so evaluate visibility now that we're in a window.
         updateAXCustomColorModeControlsVisibility();
@@ -3996,12 +3996,12 @@ void WebViewImpl::preferencesDidChange()
         [appKitGestureController preferencesDidChange];
 #endif
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     updateAXCustomColorModeControlsVisibility();
 #endif
 }
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 void WebViewImpl::updateAXCustomColorModeControlsVisibility()
 {
     if (!m_page->preferences().showAXCustomColorModeControls()) {

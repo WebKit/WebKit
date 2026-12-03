@@ -715,7 +715,7 @@ void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutio
             options.resolvedImageOrientation(orientation),
             drawsHDRContent,
             scriptExecutionContext.settingsValues().hdrAcceleratedApplyGainMapEnabled ? AllowAcceleratedApplyGainMap::Yes : AllowAcceleratedApplyGainMap::No,
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
             InvertContent::No,
 #endif
         };

@@ -1055,7 +1055,7 @@ enum class ContentVisibility : uint8_t {
     Hidden,
 };
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 enum class AppleColorFilterOverride : uint8_t {
     None,
     Preserve,
@@ -1200,7 +1200,7 @@ enum class UsesSVGZoomRulesForLength : bool { No, Yes };
 WTF::TextStream& operator<<(WTF::TextStream&, AnimationDirection);
 WTF::TextStream& operator<<(WTF::TextStream&, AnimationFillMode);
 WTF::TextStream& operator<<(WTF::TextStream&, AnimationPlayState);
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 WTF::TextStream& operator<<(WTF::TextStream&, AppleColorFilterOverride);
 #endif
 WTF::TextStream& operator<<(WTF::TextStream&, AspectRatioType);

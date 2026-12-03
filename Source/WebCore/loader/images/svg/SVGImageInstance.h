@@ -83,7 +83,7 @@ public:
 
     bool hasHDRContent() const;
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     // Used by draws with InvertContent::FromResource. The page's settings are only changed by
     // create() and applyDocumentState(), so they stay in sync with m_appliedDocumentState.
     void setFallbackInvertContent(bool invertContent) { m_fallbackInvertContent = invertContent; }
@@ -110,7 +110,7 @@ private:
     RefPtr<Page> m_page;
     SVGImageParseSettings m_parseSettings;
     DocumentState m_appliedDocumentState;
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     bool m_fallbackInvertContent { false };
 #endif
 };

@@ -104,7 +104,7 @@ public:
     std::optional<UserContentControllerParameters> userContentControllerParameters;
     String overrideReferrerForAllRequests;
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     bool forceDisableAXCustomColorMode { false };
 #endif
 };

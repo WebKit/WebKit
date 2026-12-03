@@ -1562,7 +1562,7 @@ void RenderElement::paintAsInlineBlock(PaintInfo& paintInfo, const LayoutPoint& 
         || paintInfo.phase == PaintPhase::TextClip
         || paintInfo.phase == PaintPhase::EventRegion
         || paintInfo.phase == PaintPhase::Accessibility
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         || paintInfo.phase == PaintPhase::AXCustomColorComputeBackdrops
         || paintInfo.phase == PaintPhase::AXCustomColorCollectBackgrounds
 #endif

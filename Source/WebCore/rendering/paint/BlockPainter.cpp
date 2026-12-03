@@ -85,7 +85,7 @@ bool BlockPainter::isNonPaintingTraversalPhase(PaintPhase phase)
     return phase == PaintPhase::Selection
         || phase == PaintPhase::TextClip
         || phase == PaintPhase::EventRegion
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         || phase == PaintPhase::AXCustomColorComputeBackdrops
         || phase == PaintPhase::AXCustomColorCollectBackgrounds
 #endif
@@ -584,7 +584,7 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(RenderBlock& bloc
     if (paintPhase == PaintPhase::Accessibility)
         protect(paintInfo.accessibilityRegionContext())->takeBounds(block, paintOffset);
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     if (paintPhase == PaintPhase::AXCustomColorCollectBackgrounds)
         protect(paintInfo.axCustomColorBackdropContext())->recordBackdrop(block, FloatRect { LayoutRect(paintOffset, block.borderBoxSize()) }, paintInfo.paintBehavior);
 #endif

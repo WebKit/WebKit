@@ -71,7 +71,7 @@ public:
     void resetAnimation() final;
     bool isAnimating() const final;
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     void setFallbackInvertContent(bool);
 #endif
 

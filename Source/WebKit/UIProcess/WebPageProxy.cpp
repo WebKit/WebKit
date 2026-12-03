@@ -9513,7 +9513,7 @@ void WebPageProxy::tabCaptureWindowStateDidChange()
 
 void WebPageProxy::preferencesDidChange()
 {
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     // AX custom color mode is toggled through a preference.
     effectivePageAppearanceMightHaveChanged();
 #endif
@@ -18851,7 +18851,7 @@ WebPageProxy::EffectivePageAppearance WebPageProxy::effectivePageAppearance() co
 
 WebPageProxy::EffectivePageAppearance WebPageProxy::computeEffectivePageAppearance() const
 {
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     // AX custom color mode knows when the page is displayed dark, including pages that paint no background color.
     if (axCustomColorModePageIsEffectivelyDark())
         return EffectivePageAppearance::Dark;

@@ -143,7 +143,7 @@ void ReplacedPainter::paintBox(RenderReplaced& replaced, PaintInfo& paintInfo, c
         return;
     }
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     if (paintInfo.phase == PaintPhase::AXCustomColorCollectBackgrounds) {
         protect(paintInfo.axCustomColorBackdropContext())->recordBackdrop(replaced, FloatRect { LayoutRect(adjustedPaintOffset, replaced.borderBoxSize()) }, paintInfo.paintBehavior);
         return;
@@ -321,7 +321,7 @@ bool ReplacedPainter::shouldPaint(RenderReplaced& replaced, PaintInfo& paintInfo
         && paintInfo.phase != PaintPhase::Mask
         && paintInfo.phase != PaintPhase::ClippingMask
         && paintInfo.phase != PaintPhase::EventRegion
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         && paintInfo.phase != PaintPhase::AXCustomColorCollectBackgrounds
         && paintInfo.phase != PaintPhase::AXCustomColorComputeBackdrops
 #endif

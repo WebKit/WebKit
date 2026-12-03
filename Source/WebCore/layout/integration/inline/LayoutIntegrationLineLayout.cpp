@@ -1460,7 +1460,7 @@ void LineLayout::paint(PaintInfo& paintInfo, const LayoutPoint& paintOffset, con
         case PaintPhase::Accessibility:
         case PaintPhase::Foreground:
         case PaintPhase::EventRegion:
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     case PaintPhase::AXCustomColorComputeBackdrops:
     case PaintPhase::AXCustomColorCollectBackgrounds:
 #endif

@@ -28,7 +28,7 @@
 #include "AccessibilityRegionContext.h"
 #include "PaintInfo.h"
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorBackdropContext.h>
 #endif
 
@@ -39,7 +39,7 @@ inline AccessibilityRegionContext* PaintInfo::accessibilityRegionContext()
     return dynamicDowncast<AccessibilityRegionContext>(regionContext);
 }
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 
 inline AXCustomColorBackdropContext* PaintInfo::axCustomColorBackdropContext()
 {

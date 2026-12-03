@@ -84,7 +84,7 @@ void InlineBoxPainter::paint()
         return;
     }
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     if (m_paintInfo.phase == PaintPhase::AXCustomColorCollectBackgrounds) {
         if (!m_isRootInlineBox && renderer().hasVisibleBoxDecorations()) {
             auto localRect = LayoutRect { m_inlineBox.physicalRect() };

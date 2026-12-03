@@ -605,7 +605,7 @@ enum LayerType {
     float usedOutlineOffset(Element element);
 
     DOMString computedAppleColorFilter(Element element);
-    [Conditional=AX_CUSTOM_COLOR_MODE] undefined setAXCustomColorModeElementQuirksForTesting(DOMString forceFilterSelector, DOMString preserveAuthoredColorsSelector);
+    [Conditional=ADAPTIVE_DARK_MODE] undefined setAXCustomColorModeElementQuirksForTesting(DOMString forceFilterSelector, DOMString preserveAuthoredColorsSelector);
     DOMString usedBackgroundColor(Element element);
     undefined setOverrideBackgroundColor(Element element, DOMString? color);
 
@@ -1698,7 +1698,7 @@ enum LayerType {
     [Conditional=SPATIAL_PORTAL] sequence<unrestricted double>? spatialPortalResolvedTransform(Element element);
     [Conditional=SPATIAL_PORTAL] DOMString effectiveEnvironmentMap(Element element);
 
-    [Conditional=AX_CUSTOM_COLOR_MODE, CallWith=CurrentDocument] boolean isAXCustomColorModeActive();
+    [Conditional=ADAPTIVE_DARK_MODE, CallWith=CurrentDocument] boolean isAXCustomColorModeActive();
 
     [Conditional=CONNECTED_VOLUMETRIC_SCENE] DOMString volumetricScenePresentationMode(Element element);
 

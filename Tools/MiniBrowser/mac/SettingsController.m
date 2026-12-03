@@ -228,7 +228,7 @@ static NSMenu *addSubmenuToMenu(NSMenu *menu, NSString *title)
     addItem(@"Allow JavaScript from web content to run", @selector(toggleAllowsContentJavascript:));
     addItem(@"Use Find Delegate", @selector(toggleUseFindDelegate:));
 
-    // Only operational when ENABLE(AX_CUSTOM_COLOR_MODE)
+    // Only operational when ENABLE(ADAPTIVE_DARK_MODE)
     addItem(@"Enable Adaptive Dark Mode", @selector(toggleAXCustomColorModeEnabled:));
     addItem(@"Show Adaptive Dark Mode Controls", @selector(toggleShowAXCustomColorModeControls:));
 

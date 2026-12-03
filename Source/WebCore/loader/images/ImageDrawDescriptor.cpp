@@ -37,7 +37,7 @@ RasterDrawingOptions ImageDrawDescriptor::rasterDrawingOptions() const
         blendMode,
         orientation,
         rendition.interpolationQuality,
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         rendition.invertContent,
 #endif
 #if USE(SKIA)

@@ -32,7 +32,7 @@
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include <wtf/TZoneMallocInlines.h>
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorModeController.h>
 #endif
 
@@ -59,7 +59,7 @@ auto LegacyRenderSVGResourceSolidColor::applyResource(RenderElement& renderer, c
         else
             context->setAlpha(1);
         auto fillColor = colorResolver.colorApplyingColorFilter(m_color);
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         fillColor = AXCustomColorModeController::adjustedSVGPaintColor(renderer, style, AXCustomColorModeController::SVGPaintTarget::Fill, fillColor, m_color);
 #endif
         context->setFillColor(fillColor);
@@ -75,7 +75,7 @@ auto LegacyRenderSVGResourceSolidColor::applyResource(RenderElement& renderer, c
         ASSERT(!isRenderingMask);
         context->setAlpha(Style::evaluate<float>(style.strokeOpacity()));
         auto strokeColor = colorResolver.colorApplyingColorFilter(m_color);
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         strokeColor = AXCustomColorModeController::adjustedSVGPaintColor(renderer, style, AXCustomColorModeController::SVGPaintTarget::Stroke, strokeColor, m_color);
 #endif
         context->setStrokeColor(strokeColor);

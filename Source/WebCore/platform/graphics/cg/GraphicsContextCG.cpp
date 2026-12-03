@@ -52,7 +52,7 @@
 #include <wtf/ZippedRange.h>
 #include <wtf/text/TextStream.h>
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorModeController.h>
 #endif
 
@@ -403,7 +403,7 @@ void GraphicsContextCG::drawNativeImage(const NativeImage& nativeImage, const Fl
     if (!image)
         return;
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE) && HAVE(CGSTYLE_COLORMATRIX_BLUR)
+#if ENABLE(ADAPTIVE_DARK_MODE) && HAVE(CGSTYLE_COLORMATRIX_BLUR)
     if (auto invertContent = options.invertContent(); invertContent == InvertContent::Yes || invertContent == InvertContent::Forced) {
         auto colorMatrix = [&] -> std::optional<GraphicsColorMatrix> {
             if (invertContent == InvertContent::Forced)
@@ -610,7 +610,7 @@ void GraphicsContextCG::drawPattern(const NativeImage& nativeImage, const FloatR
     if (!patternTransform.isInvertible())
         return;
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE) && HAVE(CGSTYLE_COLORMATRIX_BLUR)
+#if ENABLE(ADAPTIVE_DARK_MODE) && HAVE(CGSTYLE_COLORMATRIX_BLUR)
     // Tiles are never classified, so only an unconditional inversion applies to them.
     if (options.invertContent() == InvertContent::Forced) {
         GraphicsContextStateSaver stateSaver(*this);

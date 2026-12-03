@@ -35,7 +35,7 @@
 #include "RenderElement.h"
 #include "Theme.h"
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorModeController.h>
 #endif
 
@@ -81,7 +81,7 @@ void NamedImage::load(CachedResourceLoader&, const ResourceLoaderOptions&)
 
 NODELETE static WTF::String adjustNamedImage(const RenderElement& renderer, const AtomString& name)
 {
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     return AXCustomColorModeController::adjustNamedImage(renderer, name);
 #else
     UNUSED_PARAM(renderer);

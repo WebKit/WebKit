@@ -26,7 +26,7 @@
 #include "config.h"
 #include "TestPageHarness.h"
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 
 #include <WebCore/Color.h>
 #include <WebCore/DocumentView.h>
@@ -89,4 +89,4 @@ TEST(AdaptiveDarkMode, EstimatedBackgroundColorUnchangedWhenAdaptiveDarkModeIsOf
 
 } // namespace TestWebKitAPI
 
-#endif // ENABLE(AX_CUSTOM_COLOR_MODE)
+#endif // ENABLE(ADAPTIVE_DARK_MODE)

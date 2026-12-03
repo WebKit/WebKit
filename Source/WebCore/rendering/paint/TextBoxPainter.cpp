@@ -200,7 +200,7 @@ TextBoxPainter::TextBoxPainter(const LayoutIntegration::InlineContent& inlineCon
     , m_haveSelection(computeHaveSelection())
 {
     ASSERT(paintInfo.phase == PaintPhase::Foreground || paintInfo.phase == PaintPhase::Selection || paintInfo.phase == PaintPhase::TextClip || paintInfo.phase == PaintPhase::EventRegion || paintInfo.phase == PaintPhase::Accessibility
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         || paintInfo.phase == PaintPhase::AXCustomColorComputeBackdrops
         || paintInfo.phase == PaintPhase::AXCustomColorCollectBackgrounds
 #endif
@@ -233,7 +233,7 @@ void TextBoxPainter::paint()
         return;
     }
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     if (m_paintInfo.phase == PaintPhase::AXCustomColorCollectBackgrounds)
         return;
 

@@ -51,7 +51,7 @@ struct ImageRenditionOptions {
     UseDarkAppearance useDarkAppearance { UseDarkAppearance::No };
     UseElevatedUserInterfaceLevel useElevatedUserInterfaceLevel { UseElevatedUserInterfaceLevel::No };
     std::optional<ImageContentSettings> contentSettings { };
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     InvertContent invertContent { InvertContent::FromResource };
 #endif
 

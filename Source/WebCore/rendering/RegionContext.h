@@ -50,7 +50,7 @@ public:
 
     virtual bool isEventRegionContext() const { return false; }
     virtual bool isAccessibilityRegionContext() const { return false; }
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     virtual bool isAXCustomColorBackdropContext() const { return false; }
 #endif
 

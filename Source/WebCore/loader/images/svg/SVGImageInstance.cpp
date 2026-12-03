@@ -60,7 +60,7 @@
 #include "LocalDefaultSystemAppearance.h"
 #endif
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorModeController.h>
 #endif
 
@@ -123,7 +123,7 @@ Ref<SVGImageInstance> SVGImageInstance::create(SVGImage& image, const std::optio
 
     protect(localMainFrame->document())->updateLayoutIgnorePendingStylesheets();
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     instance->m_fallbackInvertContent = AXCustomColorModeController::shouldAdjustSVGImages(protect(*localMainFrame->document()));
     instance->m_appliedDocumentState.rendition.invertContent = instance->m_fallbackInvertContent ? InvertContent::Yes : InvertContent::No;
     settings->setAxCustomColorModeEnabled(instance->m_fallbackInvertContent);
@@ -141,7 +141,7 @@ SVGImageInstance::SVGImageInstance(Ref<Page>&& page)
             .fragmentURL = URL { },
             .linkParameters = CSS::Keyword::None { },
             .ignoreRootPreserveAspectRatio = IgnoreRootPreserveAspectRatio::No,
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
             .invertContent = InvertContent::No,
 #endif
         },
@@ -305,7 +305,7 @@ auto SVGImageInstance::documentStateForDraw(const ImageDrawDescriptor& descripto
     if (!state.rendition.contentSettings)
         state.rendition.contentSettings = m_appliedDocumentState.rendition.contentSettings;
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     if (state.rendition.invertContent == InvertContent::FromResource)
         state.rendition.invertContent = m_fallbackInvertContent ? InvertContent::Yes : InvertContent::No;
     else if (state.rendition.invertContent == InvertContent::Forced)
@@ -355,7 +355,7 @@ void SVGImageInstance::applyDocumentState(const DocumentState& state)
         updateStyle = true;
     }
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     if (state.rendition.invertContent != m_appliedDocumentState.rendition.invertContent) {
         page->settings().setAxCustomColorModeEnabled(state.rendition.invertContent == InvertContent::Yes);
         updateStyle = true;

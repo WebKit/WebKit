@@ -6770,7 +6770,7 @@ void Document::elementInActiveChainDidDetach(Element& element)
         m_activeElement = m_activeElement->parentElementInComposedTree();
 }
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 
 void Document::updateAXCustomColorModeTextBackdrops()
 {
@@ -6781,7 +6781,7 @@ void Document::updateAXCustomColorModeTextBackdrops()
         axCustomColorModeController().updateTextBackdrops(view->frameView());
 }
 
-#endif // ENABLE(AX_CUSTOM_COLOR_MODE)
+#endif // ENABLE(ADAPTIVE_DARK_MODE)
 
 void Document::updateEventRegions()
 {
@@ -10589,13 +10589,13 @@ bool Document::useElevatedUserInterfaceLevel() const
     return false;
 }
 
-#if !ENABLE(AX_CUSTOM_COLOR_MODE)
+#if !ENABLE(ADAPTIVE_DARK_MODE)
 void Document::adjustStyleColorOptionsIfNeeded(OptionSet<StyleColorOptions>&) const
 {
 }
 #endif
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 
 bool Document::isAXCustomColorModeActive() const
 {
@@ -10614,7 +10614,7 @@ bool Document::isAXCustomColorModeActive() const
     return true;
 }
 
-#endif // ENABLE(AX_CUSTOM_COLOR_MODE)
+#endif // ENABLE(ADAPTIVE_DARK_MODE)
 
 OptionSet<StyleColorOptions> Document::styleColorOptions(const Style::ComputedStyle* style, StyleColorOptionsPurpose purpose) const
 {

@@ -110,7 +110,7 @@
 #include <wtf/WeakRandomNumber.h>
 #include <wtf/text/TextStream.h>
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorSVGClassifier.h>
 #endif
 
@@ -1968,7 +1968,7 @@ void RenderObject::willBeDestroyed()
 
 void RenderObject::insertedIntoTree()
 {
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     AXCustomColorSVGClassifier::invalidateCharacteristics(*this);
 #endif
 }
@@ -1979,7 +1979,7 @@ void RenderObject::willBeRemovedFromTree()
     // Update cached boundaries in SVG renderers, if a child is removed.
     parent()->invalidateCachedBoundaries();
 
-#if ENABLE(AX_CUSTOM_COLOR_MODE)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     AXCustomColorSVGClassifier::invalidateCharacteristics(*this);
 #endif
 }
