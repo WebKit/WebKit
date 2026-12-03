@@ -402,6 +402,9 @@ messages -> WebPage WantsAsyncDispatchMessage {
     SelectFindMatch(uint32_t matchIndex)
     IndicateFindMatch(uint32_t matchIndex)
     HideFindUI()
+#if PLATFORM(IOS_FAMILY)
+    HideFindIndicator()
+#endif
     UpdateFindUIAfterFindingAllMatches(bool found, String string, OptionSet<WebKit::FindOptions> findOptions, unsigned maxMatchCount, bool shouldUpdateFindIndicator)
     CountStringMatches(String string, OptionSet<WebKit::FindOptions> findOptions, unsigned maxMatchCount) -> (uint32_t matchCount)
     ReplaceMatches(Vector<uint32_t> matchIndices, String replacementText, bool selectionOnly) -> (uint64_t numberOfReplacements)
@@ -411,7 +414,7 @@ messages -> WebPage WantsAsyncDispatchMessage {
     DecorateTextRangeWithStyle(struct WebKit::WebFoundTextRange range, enum:uint8_t WebKit::FindDecorationStyle style)
     ScrollTextRangeToVisible(struct WebKit::WebFoundTextRange range)
     ClearAllDecoratedFoundText();
-    DidBeginTextSearchOperation();
+    SetTextSearchOperationIsActive(bool textSearchOperationIsActive)
 
     RequestRectForFoundTextRange(struct WebKit::WebFoundTextRange range) -> (WebCore::FloatRect rect)
     AddLayerForFindOverlay() -> (std::optional<WebCore::PlatformLayerIdentifier> findLayerID)

@@ -327,4 +327,5 @@ enum class WebCore::UserInterfaceLayoutDirection : bool;
     std::optional<WebKit::WebsitePoliciesData> websitePoliciesData;
     Ref<WebCore::DocumentSyncData> topDocumentSyncData;
     double pageScaleFactor;
+    bool textSearchOperationIsActive;
 }

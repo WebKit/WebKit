@@ -28,13 +28,16 @@
 #ifdef __cplusplus
 
 #import <CoreGraphics/CoreGraphics.h>
+#import <wtf/RetainPtr.h>
 #import <wtf/Vector.h>
 #import <wtf/text/WTFString.h>
 
 @class CALayer;
 @class CAMediaTimingFunction;
+@class NSString;
 @class TestWKWebView;
 @class WKFrameInfo;
+@class WKWebViewConfiguration;
 
 namespace TestWebKitAPI {
 
@@ -90,6 +93,30 @@ CGRect installedTextIndicatorRect(TestWKWebView *);
 
 // The web view needs the WebProcessPlugInWithInternals bundle.
 unsigned textMatchMarkerCountInFrame(TestWKWebView *, WKFrameInfo *);
+
+#if PLATFORM(IOS_FAMILY)
+
+// Window snapshots are blank in the iOS simulator.
+struct LayerTreeComposite {
+    struct MeanColor {
+        double red { 0 };
+        double green { 0 };
+        double blue { 0 };
+    };
+
+    Vector<uint8_t> pixels;
+    size_t width { 0 };
+    size_t height { 0 };
+    CGFloat scale { 1 };
+
+    MeanColor meanColorInRect(CGRect rectInWebView) const;
+};
+
+LayerTreeComposite compositeLayerTree(TestWKWebView *);
+RetainPtr<WKWebViewConfiguration> configurationForLayerTreeComposite();
+Vector<CGRect> matchRectsInWebView(TestWKWebView *, const Vector<unsigned>& framePath, NSString *text, unsigned occurrence = 0);
+
+#endif // PLATFORM(IOS_FAMILY)
 
 } // namespace TestWebKitAPI
 

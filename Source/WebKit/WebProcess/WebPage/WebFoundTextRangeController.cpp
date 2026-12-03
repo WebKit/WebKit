@@ -26,6 +26,7 @@
 #include "config.h"
 #include "WebFoundTextRangeController.h"
 
+#include "FindOverlayPainter.h"
 #include "PluginView.h"
 #include "WebFrame.h"
 #include "WebPage.h"
@@ -276,7 +277,7 @@ void WebFoundTextRangeController::decorateTextRangeWithStyle(const WebFoundTextR
 
             if (m_findPageOverlay)
                 setTextIndicatorWithRange(*simpleRange);
-            else
+            else if (!m_textSearchOperationIsActive)
                 flashTextIndicatorAndUpdateSelectionWithRange(*simpleRange);
 
             if (ancestorsRevealed) {
@@ -297,7 +298,7 @@ void WebFoundTextRangeController::decorateTextRangeWithStyle(const WebFoundTextR
         m_highlightedRange = range;
         if (m_findPageOverlay)
             setTextIndicatorWithPDFRange(m_highlightedRange);
-        else
+        else if (!m_textSearchOperationIsActive)
             flashTextIndicatorAndUpdateSelectionWithPDFRange(m_highlightedRange);
     }
 #endif
@@ -380,19 +381,6 @@ void WebFoundTextRangeController::clearAllDecoratedFoundText()
 
     if (RefPtr findPageOverlay = m_findPageOverlay)
         findPageOverlay->setNeedsDisplay();
-}
-
-void WebFoundTextRangeController::didBeginTextSearchOperation()
-{
-    if (RefPtr existingFindPageOverlay = m_findPageOverlay)
-        existingFindPageOverlay->stopFadeOutAnimation();
-    else {
-        Ref findPageOverlay = WebCore::PageOverlay::create(*this, WebCore::PageOverlay::OverlayType::Document);
-        m_webPage->corePage()->pageOverlayController().installPageOverlay(findPageOverlay, WebCore::PageOverlay::FadeMode::Fade);
-        m_findPageOverlay = WTF::move(findPageOverlay);
-    }
-
-    protect(m_findPageOverlay)->setNeedsDisplay();
 }
 
 void WebFoundTextRangeController::addLayerForFindOverlay(CompletionHandler<void(std::optional<WebCore::PlatformLayerIdentifier>)>&& completionHandler)
@@ -489,38 +477,9 @@ bool WebFoundTextRangeController::mouseEvent(WebCore::PageOverlay&, const WebCor
 void WebFoundTextRangeController::drawRect(WebCore::PageOverlay&, WebCore::GraphicsContext& graphicsContext, const WebCore::IntRect& dirtyRect)
 {
     constexpr int indicatorRadius = 3;
-    constexpr int indicatorBorderWidth = 1;
-
     constexpr auto highlightColor = WebCore::SRGBA<uint8_t> { 255, 228, 56 };
-    constexpr auto foundColor = WebCore::Color::white;
-    constexpr auto overlayBackgroundColor = WebCore::SRGBA<uint8_t> { 26, 26, 26, 64 };
-    constexpr auto shadowColor = WebCore::Color::black.colorWithAlphaByte(128);
 
-    constexpr float shadowOffsetX = 0;
-    constexpr float shadowOffsetY = 0;
-    constexpr float shadowBlurRadius = 1;
-
-    WebCore::IntRect borderInflatedDirtyRect = dirtyRect;
-    borderInflatedDirtyRect.inflate(indicatorBorderWidth);
-    Vector<WebCore::FloatRect> rects = rectsForTextMatchesInRect(borderInflatedDirtyRect);
-
-    graphicsContext.fillRect(dirtyRect, overlayBackgroundColor);
-
-    const Vector foundFramePaths = WebCore::PathUtilities::pathsWithShrinkWrappedRects(rects, indicatorRadius);
-
-    WebCore::GraphicsContextStateSaver stateSaver(graphicsContext);
-
-    graphicsContext.setDropShadow({ { shadowOffsetX, shadowOffsetY }, shadowBlurRadius, shadowColor, ShadowRadiusMode::Default });
-    graphicsContext.setStrokeColor(foundColor);
-    graphicsContext.setStrokeThickness(indicatorBorderWidth * 2);
-    for (auto& path : foundFramePaths)
-        graphicsContext.strokePath(path);
-
-    graphicsContext.clearDropShadow();
-
-    graphicsContext.setCompositeOperation(WebCore::CompositeOperator::Clear);
-    for (auto& path : foundFramePaths)
-        graphicsContext.fillPath(path);
+    paintFindOverlay(graphicsContext, dirtyRect, rectsForTextMatchesInRect(findOverlayMatchSearchRect(dirtyRect)));
 
     if (m_textIndicator) {
         RefPtr indicatorImage = m_textIndicator->contentImage();
@@ -537,7 +496,7 @@ void WebFoundTextRangeController::drawRect(WebCore::PageOverlay&, WebCore::Graph
 
         const Vector paths = WebCore::PathUtilities::pathsWithShrinkWrappedRects(textRectsInRootViewCoordinates, indicatorRadius);
 
-        graphicsContext.setCompositeOperation(WebCore::CompositeOperator::SourceOver);
+        WebCore::GraphicsContextStateSaver stateSaver { graphicsContext };
         graphicsContext.setFillColor(highlightColor);
         for (const auto& path : paths)
             graphicsContext.fillPath(path);

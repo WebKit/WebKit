@@ -36,6 +36,8 @@
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
 #import <CoreGraphics/CGGeometry.h>
+#import <WebKit/WKContentWorld.h>
+#import <WebKit/WKFrameInfoPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/_WKFrameTreeNode.h>
 
@@ -311,6 +313,321 @@ TEST(SiteIsolation, BackForwardRestoreAfterCrossSiteNavigationHasNoFindHighlight
 {
     expectNoFindHighlightsAfterBackForwardRestore(SiteIsolation::On, @"https://c.com/next");
 }
+
+#if PLATFORM(IOS_FAMILY)
+
+static constexpr auto findIndicatorPageHead { "<meta name='viewport' content='width=device-width, initial-scale=1'><style>body { margin: 0; font: 24px/32px Helvetica; background: white; color: black; -webkit-text-size-adjust: none } p { margin: 0; padding: 8px 16px }</style>"_s };
+
+static String findIndicatorPage(ASCIILiteral body)
+{
+    return makeString(findIndicatorPageHead, body);
+}
+
+// The cover dims the ActiveTextMatch marker at the match but not the find indicator above the cover.
+static String findIndicatorPageUnderTranslucentCover(ASCIILiteral body)
+{
+    return makeString(findIndicatorPageHead, body, "<div style='position: fixed; inset: 0; background: rgba(0, 0, 255, 0.5)'></div>"_s);
+}
+
+static Vector<CGRect> insetMatchRects(const Vector<CGRect>& matchRects)
+{
+    return matchRects.map([](auto& rect) {
+        return CGRectInset(rect, 2, 2);
+    });
+}
+
+static bool isColorNear(const LayerTreeComposite::MeanColor& color, const LayerTreeComposite::MeanColor& expectedColor, double tolerance)
+{
+    return std::abs(color.red - expectedColor.red) <= tolerance && std::abs(color.green - expectedColor.green) <= tolerance && std::abs(color.blue - expectedColor.blue) <= tolerance;
+}
+
+enum class FrameSite : bool { SameSite, CrossSite };
+enum class FindIndicatorAtMatch : bool { Absent, Present };
+
+class FindIndicatorComparison {
+public:
+    FindIndicatorComparison(const FrameSpec& root, SiteIsolation siteIsolation)
+        : m_siteIsolation { siteIsolation }
+        , m_testedPage { root, siteIsolation, configurationForLayerTreeComposite() }
+        , m_referencePage { root, SiteIsolation::Off, configurationForLayerTreeComposite() }
+        , m_testedFind { m_testedPage.webView() }
+        , m_referenceFind { m_referencePage.webView() }
+    {
+    }
+
+    TestWKWebView *testedWebView() const { return m_testedPage.webView(); }
+    TestWKWebView *referenceWebView() const { return m_referencePage.webView(); }
+
+    void expectFrameProcess(const Vector<unsigned>& path, FrameSite site) const
+    {
+        EXPECT_EQ(processIdentifier(referenceWebView(), path), processIdentifier(referenceWebView(), { }));
+        bool frameHasOwnProcess { processIdentifier(testedWebView(), path) != processIdentifier(testedWebView(), { }) };
+        EXPECT_EQ(frameHasOwnProcess, site == FrameSite::CrossSite && m_siteIsolation == SiteIsolation::On);
+    }
+
+    void findString(NSString *text, _WKFindOptions options)
+    {
+        auto optionsWithFindIndicator { static_cast<_WKFindOptions>(options | _WKFindOptionsShowFindIndicator) };
+        EXPECT_TRUE(m_referenceFind.findString(text, optionsWithFindIndicator).found);
+        EXPECT_TRUE(m_testedFind.findString(text, optionsWithFindIndicator).found);
+
+        auto testedState { FindStateSnapshot::capture(testedWebView()) };
+        auto referenceState { FindStateSnapshot::capture(referenceWebView()) };
+        EXPECT_EQ(testedState.framesWithSelection(), referenceState.framesWithSelection());
+        EXPECT_DOUBLE_EQ(testedState.contentOffset.x, referenceState.contentOffset.x);
+        EXPECT_DOUBLE_EQ(testedState.contentOffset.y, referenceState.contentOffset.y);
+        ASSERT_EQ(testedState.frames.size(), referenceState.frames.size());
+        for (size_t index = 0; index < testedState.frames.size(); ++index) {
+            EXPECT_DOUBLE_EQ(testedState.frames[index].scrollPosition.x, referenceState.frames[index].scrollPosition.x) << "frame " << index;
+            EXPECT_DOUBLE_EQ(testedState.frames[index].scrollPosition.y, referenceState.frames[index].scrollPosition.y) << "frame " << index;
+        }
+    }
+
+    void hideFindUI()
+    {
+        m_referenceFind.hideFindUI();
+        m_testedFind.hideFindUI();
+    }
+
+    void expectFindIndicatorAsInReference(const Vector<unsigned>& framePath, NSString *text, Vector<CGRect> (*regionsForMatchRects)(const Vector<CGRect>&) = insetMatchRects)
+    {
+        expectMatchAsInReference(framePath, text, 0, FindIndicatorAtMatch::Present, regionsForMatchRects);
+    }
+
+    void expectMatchAsInReference(const Vector<unsigned>& framePath, NSString *text, unsigned occurrence, FindIndicatorAtMatch findIndicatorAtMatch, Vector<CGRect> (*regionsForMatchRects)(const Vector<CGRect>&) = insetMatchRects)
+    {
+        auto testedMatchRects { matchRectsInWebView(testedWebView(), framePath, text, occurrence) };
+        auto referenceMatchRects { matchRectsInWebView(referenceWebView(), framePath, text, occurrence) };
+        ASSERT_FALSE(referenceMatchRects.isEmpty());
+        ASSERT_EQ(testedMatchRects.size(), referenceMatchRects.size());
+        for (size_t index = 0; index < testedMatchRects.size(); ++index) {
+            EXPECT_NEAR(CGRectGetMinX(testedMatchRects[index]), CGRectGetMinX(referenceMatchRects[index]), 1) << "match rect " << index;
+            EXPECT_NEAR(CGRectGetMinY(testedMatchRects[index]), CGRectGetMinY(referenceMatchRects[index]), 1) << "match rect " << index;
+            EXPECT_NEAR(CGRectGetWidth(testedMatchRects[index]), CGRectGetWidth(referenceMatchRects[index]), 1) << "match rect " << index;
+            EXPECT_NEAR(CGRectGetHeight(testedMatchRects[index]), CGRectGetHeight(referenceMatchRects[index]), 1) << "match rect " << index;
+        }
+
+        auto testedRegions { regionsForMatchRects(testedMatchRects) };
+        auto referenceRegions { regionsForMatchRects(referenceMatchRects) };
+        ASSERT_FALSE(referenceRegions.isEmpty());
+        ASSERT_EQ(testedRegions.size(), referenceRegions.size());
+
+        // The find indicator is yellow and the cover is blue, so red exceeds blue at the match only while the find indicator draws.
+        static constexpr double minimumRedAndBlueDifference { 30 };
+        Vector<LayerTreeComposite::MeanColor> referenceColors;
+        bool didReferenceReachExpectedState { Util::waitFor([this, &referenceColors, &referenceRegions, findIndicatorAtMatch] {
+            auto composite { compositeLayerTree(referenceWebView()) };
+            referenceColors = referenceRegions.map([&composite](auto& region) {
+                return composite.meanColorInRect(region);
+            });
+            auto& matchColor { referenceColors.first() };
+            if (findIndicatorAtMatch == FindIndicatorAtMatch::Present)
+                return matchColor.red - matchColor.blue > minimumRedAndBlueDifference;
+            return matchColor.blue - matchColor.red > minimumRedAndBlueDifference;
+        }) };
+        ASSERT_TRUE(didReferenceReachExpectedState);
+
+        static constexpr double colorTolerance { 3 };
+        Vector<LayerTreeComposite::MeanColor> testedColors;
+        Util::waitFor([this, &testedColors, &testedRegions, &referenceColors] {
+            auto composite { compositeLayerTree(testedWebView()) };
+            testedColors = testedRegions.map([&composite](auto& region) {
+                return composite.meanColorInRect(region);
+            });
+            for (size_t index = 0; index < testedColors.size(); ++index) {
+                if (!isColorNear(testedColors[index], referenceColors[index], colorTolerance))
+                    return false;
+            }
+            return true;
+        });
+        for (size_t index = 0; index < testedColors.size(); ++index) {
+            EXPECT_NEAR(testedColors[index].red, referenceColors[index].red, colorTolerance) << "region " << index;
+            EXPECT_NEAR(testedColors[index].green, referenceColors[index].green, colorTolerance) << "region " << index;
+            EXPECT_NEAR(testedColors[index].blue, referenceColors[index].blue, colorTolerance) << "region " << index;
+        }
+    }
+
+private:
+    static pid_t processIdentifier(TestWKWebView *webView, const Vector<unsigned>& path)
+    {
+        RetainPtr<_WKFrameTreeNode> node { [webView mainFrame] };
+        for (auto index : path)
+            node = [node childFrames][index];
+        return [[node info] _processIdentifier];
+    }
+
+    SiteIsolation m_siteIsolation;
+    FindTestPage m_testedPage;
+    FindTestPage m_referencePage;
+    PrivateFindSPITester m_testedFind;
+    PrivateFindSPITester m_referenceFind;
+};
+
+// The reference runs without site isolation, so a comparison without site isolation would compare two identical web views.
+class FindPrivateSPIWithSiteIsolation : public FindPrivateSPI { };
+
+INSTANTIATE_TEST_SUITE_P(FindInPage, FindPrivateSPIWithSiteIsolation, testing::Values(SiteIsolation::On), [](auto&) {
+    return std::string { "SiteIsolation" };
+});
+
+TEST_P(FindPrivateSPIWithSiteIsolation, FindIndicatorShowsForMatchInScrolledCrossSiteFrame)
+{
+    FindIndicatorComparison comparison { {
+        .body = findIndicatorPage("<p>nothing here</p>"_s),
+        .children = { {
+            .host = "b.com"_s,
+            // The spacer keeps the scroll of the find under half the frame's height. With site isolation, a layer in a cross-site
+            // frame scrolled further gets no backing store, a compositing coverage bug outside the find indicator.
+            .body = findIndicatorPageUnderTranslucentCover("<div style='height: 276px'></div><p>hello</p><div style='height: 1000px'></div>"_s),
+            .iframeAttributes = "style='width: 300px; height: 400px'"_s,
+        } },
+    }, GetParam() };
+    comparison.expectFrameProcess({ 0 }, FrameSite::CrossSite);
+
+    comparison.findString(@"hello", stepOptions);
+    auto childFrame { FindStateSnapshot::capture(comparison.referenceWebView()).frame({ 0 }) };
+    ASSERT_TRUE(childFrame);
+    EXPECT_GT(childFrame->scrollPosition.y, 50);
+    comparison.expectFindIndicatorAsInReference({ 0 }, @"hello");
+}
+
+static Vector<CGRect> secondLineAndNotchRegions(const Vector<CGRect>& matchRects)
+{
+    EXPECT_EQ(matchRects.size(), 2u);
+    if (matchRects.size() != 2)
+        return { };
+    CGRect firstLine { matchRects[0] };
+    CGRect secondLine { matchRects[1] };
+    CGRect rightOfFirstLine { CGRectMake(CGRectGetMaxX(firstLine), CGRectGetMinY(firstLine), CGRectGetMaxX(secondLine) - CGRectGetMaxX(firstLine), CGRectGetHeight(firstLine)) };
+    // Leaves out the find indicator's margin and rounded corners.
+    static constexpr CGFloat notchInset { 8 };
+    return { CGRectInset(secondLine, 2, 2), CGRectInset(rightOfFirstLine, notchInset, notchInset) };
+}
+
+TEST_P(FindPrivateSPIWithSiteIsolation, FindIndicatorShowsForMatchInScaledCrossSiteFrame)
+{
+    FindIndicatorComparison comparison { {
+        .body = findIndicatorPage("<p>nothing here</p>"_s),
+        .children = { {
+            .host = "b.com"_s,
+            .body = findIndicatorPageUnderTranslucentCover("<p style='width: 9ch; font: 20px/30px monospace'>hello wonderful</p>"_s),
+            .iframeAttributes = "style='border: 0; transform: scale(1.5); transform-origin: 0 0'"_s,
+        } },
+    }, GetParam() };
+    comparison.expectFrameProcess({ 0 }, FrameSite::CrossSite);
+
+    comparison.findString(@"hello wonderful", stepOptions);
+    comparison.expectFindIndicatorAsInReference({ 0 }, @"hello wonderful", secondLineAndNotchRegions);
+}
+
+TEST_P(FindPrivateSPIWithSiteIsolation, FindIndicatorShowsForMatchInSameSiteFrameNestedInCrossSiteFrame)
+{
+    FindIndicatorComparison comparison { {
+        .body = findIndicatorPage("<p>nothing here</p>"_s),
+        .children = { {
+            .host = "b.com"_s,
+            .body = findIndicatorPage("<p>nothing here</p>"_s),
+            .iframeAttributes = "style='width: 400px; height: 300px'"_s,
+            .children = { { .body = findIndicatorPageUnderTranslucentCover("<p>hello</p>"_s) } },
+        } },
+    }, GetParam() };
+    comparison.expectFrameProcess({ 0 }, FrameSite::CrossSite);
+    comparison.expectFrameProcess({ 0, 0 }, FrameSite::SameSite);
+
+    comparison.findString(@"hello", stepOptions);
+    comparison.expectFindIndicatorAsInReference({ 0, 0 }, @"hello");
+}
+
+TEST_P(FindPrivateSPIWithSiteIsolation, FindIndicatorShowsForMatchInChildOfCrossSiteFrame)
+{
+    FindIndicatorComparison comparison { {
+        .body = findIndicatorPage("<p>nothing here</p>"_s),
+        .children = { {
+            .host = "b.com"_s,
+            .body = findIndicatorPage("<p>nothing here</p>"_s),
+            .iframeAttributes = "style='width: 400px; height: 300px'"_s,
+            .children = { { .host = "b.com"_s, .body = findIndicatorPageUnderTranslucentCover("<p>hello</p>"_s) } },
+        } },
+    }, GetParam() };
+    comparison.expectFrameProcess({ 0 }, FrameSite::CrossSite);
+    comparison.expectFrameProcess({ 0, 0 }, FrameSite::CrossSite);
+
+    comparison.findString(@"hello", stepOptions);
+    comparison.expectFindIndicatorAsInReference({ 0, 0 }, @"hello");
+}
+
+TEST_P(FindPrivateSPIWithSiteIsolation, FindIndicatorMovesToMatchInAnotherProcess)
+{
+    FindIndicatorComparison comparison { {
+        .body = findIndicatorPageUnderTranslucentCover("<p>hello</p>"_s),
+        .children = { {
+            .host = "b.com"_s,
+            .body = findIndicatorPageUnderTranslucentCover("<p>hello</p><p>hello</p>"_s),
+            .iframeAttributes = "style='position: relative; z-index: 1'"_s,
+        } },
+    }, GetParam() };
+    comparison.expectFrameProcess({ 0 }, FrameSite::CrossSite);
+
+    struct Match {
+        Vector<unsigned> framePath;
+        unsigned occurrence;
+    };
+    Vector<Match> matchesInFindOrder { { { }, 0 }, { { 0 }, 0 }, { { 0 }, 1 } };
+    for (size_t step = 0; step <= matchesInFindOrder.size(); ++step) {
+        comparison.findString(@"hello", stepOptions);
+        size_t currentMatchIndex { step % matchesInFindOrder.size() };
+        for (size_t index = 0; index < matchesInFindOrder.size(); ++index) {
+            SCOPED_TRACE(testing::Message() << "step " << step << ", match " << index);
+            auto findIndicatorAtMatch { index == currentMatchIndex ? FindIndicatorAtMatch::Present : FindIndicatorAtMatch::Absent };
+            comparison.expectMatchAsInReference(matchesInFindOrder[index].framePath, @"hello", matchesInFindOrder[index].occurrence, findIndicatorAtMatch);
+            if (HasFailure())
+                return;
+        }
+    }
+}
+
+TEST_P(FindPrivateSPIWithSiteIsolation, HideFindUIHidesFindIndicatorInCrossSiteFrame)
+{
+    FindIndicatorComparison comparison { {
+        .body = findIndicatorPage("<p>nothing here</p>"_s),
+        .children = { { .host = "b.com"_s, .body = findIndicatorPageUnderTranslucentCover("<p>hello</p>"_s) } },
+    }, GetParam() };
+    comparison.expectFrameProcess({ 0 }, FrameSite::CrossSite);
+
+    comparison.findString(@"hello", stepOptions);
+    comparison.expectFindIndicatorAsInReference({ 0 }, @"hello");
+
+    comparison.hideFindUI();
+    comparison.expectMatchAsInReference({ 0 }, @"hello", 0, FindIndicatorAtMatch::Absent);
+}
+
+TEST_P(FindPrivateSPI, RemovingFrameWithMatchWhileFindIndicatorShowsDoesNotCrash)
+{
+    FindTestPage page { {
+        .body = findIndicatorPage("<p>nothing here</p>"_s),
+        .children = { {
+            .host = "b.com"_s,
+            .body = findIndicatorPage("<p>nothing here</p><div style='position: absolute; top: 0; width: 1px; height: 2000px'></div>"_s),
+            .iframeAttributes = "style='width: 400px; height: 300px'"_s,
+            .children = { { .host = "b.com"_s, .body = findIndicatorPage("<p>hello</p>"_s) } },
+        } },
+    }, GetParam() };
+    RetainPtr webView { page.webView() };
+    PrivateFindSPITester find { webView };
+    EXPECT_TRUE(find.findString(@"hello", static_cast<_WKFindOptions>(stepOptions | _WKFindOptionsShowFindIndicator)).found);
+    ASSERT_EQ(FindStateSnapshot::capture(webView).framesWithSelection(), (Vector<Vector<unsigned>> { { 0, 0 } }));
+
+    RetainPtr childFrame { [webView firstChildFrame] };
+    pid_t childFrameProcessIdentifier { [childFrame _processIdentifier] };
+    [webView objectByEvaluatingJavaScript:@"document.querySelector('iframe').remove()" inFrame:childFrame];
+    // A longer scroll would move the find indicator out of the coverage rect of the scrolled cross-site iframe.
+    [webView objectByEvaluatingJavaScript:@"scrollTo(0, 10)" inFrame:childFrame];
+    RetainPtr<id> renderingUpdateResult { [webView objectByCallingAsyncFunction:@"await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); return scrollY;" withArguments:nil inFrame:childFrame inContentWorld:WKContentWorld.pageWorld] };
+    EXPECT_EQ([renderingUpdateResult intValue], 10);
+    EXPECT_EQ([[webView firstChildFrame] _processIdentifier], childFrameProcessIdentifier);
+}
+
+#endif // PLATFORM(IOS_FAMILY)
 
 #if ENABLE(UNIFIED_PDF)
 

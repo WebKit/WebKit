@@ -197,6 +197,7 @@
 #include "Page.h"
 #include "PageInspectorController.h"
 #include "PageOverlay.h"
+#include "PageOverlayController.h"
 #include "PathUtilities.h"
 #include "PhoneNumberPossessionCoordinator.h"
 #include "PictureInPictureSupport.h"
@@ -6660,6 +6661,15 @@ ExceptionOr<String> Internals::pageOverlayLayerTreeAsText(unsigned short flags) 
     document->updateLayout(LayoutOptions::IgnorePendingStylesheets);
 
     return MockPageOverlayClient::singleton().layerTreeAsText(protect(*document->page()), protect(frame->rootFrame()), toLayerTreeAsTextOptions(flags));
+}
+
+ExceptionOr<unsigned> Internals::pageOverlayCount() const
+{
+    RefPtr document { contextDocument() };
+    if (!document || !document->page())
+        return Exception { ExceptionCode::InvalidAccessError };
+
+    return document->page()->pageOverlayController().pageOverlays().size();
 }
 
 void Internals::setPageMuted(StringView statesString)

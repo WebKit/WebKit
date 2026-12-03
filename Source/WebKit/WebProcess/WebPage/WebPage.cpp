@@ -1237,6 +1237,9 @@ WebPage::WebPage(PageIdentifier pageID, WebPageCreationParameters&& parameters)
     if (parameters.remotePageParameters && parameters.remotePageParameters->pageScaleFactor != 1)
         didScalePage(parameters.remotePageParameters->pageScaleFactor, { });
 
+    if (parameters.remotePageParameters)
+        foundTextRangeController().setTextSearchOperationIsActive(parameters.remotePageParameters->textSearchOperationIsActive);
+
     page->addLayoutMilestones(parameters.observedLayoutMilestones);
 
 #if PLATFORM(COCOA)
@@ -2822,6 +2825,9 @@ void WebPage::loadDidCommitInAnotherProcess(WebCore::FrameIdentifier frameID, We
     RefPtr frame = WebProcess::singleton().webFrame(frameID);
     if (!frame || frame->page() != this)
         return completionHandler(DidCacheOutgoingDocument::No);
+
+    if (frame->isMainFrame())
+        foundTextRangeController().removeLayerForFindOverlay();
 
     auto didCache = frame->loadDidCommitInAnotherProcess(hostingProcessID, layerHostingContextIdentifier, WTF::move(cacheIdentifiers));
 
@@ -6902,9 +6908,9 @@ void WebPage::clearAllDecoratedFoundText()
     foundTextRangeController().clearAllDecoratedFoundText();
 }
 
-void WebPage::didBeginTextSearchOperation()
+void WebPage::setTextSearchOperationIsActive(bool textSearchOperationIsActive)
 {
-    foundTextRangeController().didBeginTextSearchOperation();
+    foundTextRangeController().setTextSearchOperationIsActive(textSearchOperationIsActive);
 }
 
 void WebPage::requestRectForFoundTextRange(const WebFoundTextRange& range, CompletionHandler<void(WebCore::FloatRect)>&& completionHandler)
@@ -6942,6 +6948,13 @@ void WebPage::hideFindUI()
 {
     findController().hideFindUI();
 }
+
+#if PLATFORM(IOS_FAMILY)
+void WebPage::hideFindIndicator()
+{
+    findController().hideFindIndicator();
+}
+#endif
 
 void WebPage::updateFindUIAfterFindingAllMatches(bool found, const String& string, OptionSet<FindOptions> options, uint32_t maxMatchCount, bool shouldUpdateFindIndicator)
 {

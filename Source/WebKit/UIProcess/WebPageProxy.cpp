@@ -1517,6 +1517,8 @@ void WebPageProxy::launchProcess(const Site& site, ProcessLaunchReason reason)
     // page has closed.
     m_inspector->reset();
 
+    setTextSearchOperationIsActive(false);
+
     protect(legacyMainFrameProcess())->removeWebPage(*this, WebProcessProxy::EndsUsingDataStore::Yes);
     removeAllMessageReceivers();
 
@@ -1851,6 +1853,8 @@ void WebPageProxy::swapToProvisionalPage(Ref<ProvisionalPageProxy>&& provisional
         webProcess.send(Messages::WebPage::WindowScreenDidChange(*m_displayID, nominalFramesPerSecond), pageID);
     });
 #endif
+
+    setTextSearchOperationIsActive(false);
 
 #if PLATFORM(COCOA)
     const Vector accessibilityToken = provisionalPage->takeAccessibilityToken();
@@ -9249,8 +9253,22 @@ void WebPageProxy::clearAllDecoratedFoundText()
 
 void WebPageProxy::didBeginTextSearchOperation()
 {
+    setTextSearchOperationIsActive(true);
+}
+
+void WebPageProxy::didEndTextSearchOperation()
+{
+    setTextSearchOperationIsActive(false);
+}
+
+void WebPageProxy::setTextSearchOperationIsActive(bool textSearchOperationIsActive)
+{
+    if (m_textSearchOperationIsActive == textSearchOperationIsActive)
+        return;
+
+    m_textSearchOperationIsActive = textSearchOperationIsActive;
     forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::DidBeginTextSearchOperation(), pageID);
+        process.send(Messages::WebPage::SetTextSearchOperationIsActive(textSearchOperationIsActive), pageID);
     });
 }
 
@@ -18690,6 +18708,7 @@ WebPageCreationParameters WebPageProxy::creationParametersForRemotePage(WebProce
 {
     constexpr bool isProcessSwap = true;
     remotePageParameters.pageScaleFactor = m_pageScaleFactor;
+    remotePageParameters.textSearchOperationIsActive = m_textSearchOperationIsActive;
     return creationParameters(process, drawingArea, m_mainFrame->frameID(), WTF::move(remotePageParameters), isProcessSwap);
 }
 

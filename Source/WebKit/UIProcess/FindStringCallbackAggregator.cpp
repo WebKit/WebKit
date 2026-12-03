@@ -166,6 +166,12 @@ FindStringCallbackAggregator::~FindStringCallbackAggregator()
     protect(targetFrame->process())->sendWithAsyncReply(WTF::move(message), WTF::move(completionHandler), protectedPage->webPageIDInProcess(protect(targetFrame->process())));
     if (frameContainingMatch && focusedFrame && focusedFrame->process() != frameContainingMatch->process())
         protectedPage->clearSelection(focusedFrame->frameID());
+#if PLATFORM(IOS_FAMILY)
+    protectedPage->forEachWebContentProcess([&](auto& process, auto pageID) {
+        if (process != targetFrame->process())
+            process.send(Messages::WebPage::HideFindIndicator(), pageID);
+    });
+#endif
     protectedPage->didSendFindSelection(m_findRequestID);
 }
 

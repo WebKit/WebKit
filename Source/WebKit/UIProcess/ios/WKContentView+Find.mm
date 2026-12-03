@@ -135,6 +135,7 @@
 - (void)didEndTextSearchOperation
 {
     [self.webView _hideFindOverlay];
+    protect(_page)->didEndTextSearchOperation();
 }
 
 - (BOOL)supportsTextReplacement
