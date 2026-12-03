@@ -86,6 +86,7 @@ public:
 
     enum class CacheResult : bool { No, Yes };
     enum class SuppressNotFoundErrors : bool { No, Yes };
+    enum class AllowInlineResourceURLs : bool { No, Yes };
 
     enum class Error : uint8_t {
         Unknown = 1,
@@ -251,7 +252,7 @@ public:
     String resourceMIMETypeForPath(const String&);
 
     std::expected<String, RefPtr<API::Error>> resourceStringForPath(const String&, CacheResult = CacheResult::No, SuppressNotFoundErrors = SuppressNotFoundErrors::No);
-    std::expected<Ref<API::Data>, RefPtr<API::Error>> resourceDataForPath(const String&, CacheResult = CacheResult::No, SuppressNotFoundErrors = SuppressNotFoundErrors::No);
+    std::expected<Ref<API::Data>, RefPtr<API::Error>> resourceDataForPath(const String&, CacheResult = CacheResult::No, SuppressNotFoundErrors = SuppressNotFoundErrors::No, AllowInlineResourceURLs = AllowInlineResourceURLs::Yes);
 
     RefPtr<WebExtensionLocalization> localization();
 

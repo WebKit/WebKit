@@ -1000,6 +1000,63 @@ struct WKWebExtensionControllerTests {
     }
 
     @Test
+    func dataURLResourcePathsAreNotServed() async throws {
+        // A "data:" resource path resolves as a missing lookup rather than being served.
+        let backgroundScript = """
+            (async () => {
+              // A bundled resource loads normally.
+              try {
+                const bundledResponse = await fetch(browser.runtime.getURL('resource.txt'))
+                if (!bundledResponse.ok) {
+                  browser.test.notifyFail('The bundled resource should be served, but got HTTP ' + bundledResponse.status)
+                  return
+                }
+
+                const bundledText = await bundledResponse.text()
+                if (bundledText !== 'Bundled Resource') {
+                  browser.test.notifyFail('The bundled resource should have its real contents, but got: ' + bundledText)
+                  return
+                }
+              } catch (error) {
+                browser.test.notifyFail('The bundled resource should load, but fetch threw: ' + error)
+                return
+              }
+
+              // A "data:" path is not served as a resource.
+              const dataURL = browser.runtime.getURL('') + 'data:,Hello'
+              try {
+                const dataResponse = await fetch(dataURL)
+                browser.test.notifyFail('A data: resource path should not be served, but got HTTP ' + dataResponse.status)
+              } catch (error) {
+                browser.test.notifyPass()
+              }
+            })()
+            """
+
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+
+            "name": "Test",
+            "description": "Test",
+            "version": "1.0",
+
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+        ]
+
+        let resources: [String: Any] = [
+            "background.js": backgroundScript,
+            "resource.txt": "Bundled Resource",
+        ]
+
+        let manager = try loadWebExtension(manifest: manifest, resources: resources)
+        try await manager.run()
+    }
+
+    @Test
     func webAccessibleResourceInSubframeFromAboutBlank() async throws {
         var server = try HTTPServer(protocol: .http) {
             Route("/", headerFields: ["Content-Type": "text/html"]) {

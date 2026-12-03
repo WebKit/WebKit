@@ -64,7 +64,7 @@ WebExtension::WebExtension(GFile* resourcesFile, RefPtr<API::Error>& outError)
     }
 }
 
-std::expected<Ref<API::Data>, RefPtr<API::Error>> WebExtension::resourceDataForPath(const String& originalPath, CacheResult cacheResult, SuppressNotFoundErrors suppressErrors)
+std::expected<Ref<API::Data>, RefPtr<API::Error>> WebExtension::resourceDataForPath(const String& originalPath, CacheResult cacheResult, SuppressNotFoundErrors suppressErrors, AllowInlineResourceURLs allowInlineResourceURLs)
 {
     ASSERT(originalPath);
 
@@ -74,11 +74,13 @@ std::expected<Ref<API::Data>, RefPtr<API::Error>> WebExtension::resourceDataForP
     if (path.startsWith('/'))
         path = path.substring(1);
 
-    if (path.startsWith("data:"_s)) {
-        if (auto decodedURL = WebCore::DataURLDecoder::decode(URL { path }))
-            return API::Data::create(decodedURL.value().data);
-        ASSERT(path == "data:"_s);
-        return API::Data::create(std::span<const uint8_t> { });
+    if (allowInlineResourceURLs == AllowInlineResourceURLs::Yes) {
+        if (path.startsWith("data:"_s)) {
+            if (auto decodedURL = WebCore::DataURLDecoder::decode(URL { path }))
+                return API::Data::create(decodedURL.value().data);
+            ASSERT(path == "data:"_s);
+            return API::Data::create(std::span<const uint8_t> { });
+        }
     }
 
     if (path == generatedBackgroundPageFilename || path  == generatedBackgroundServiceWorkerFilename)
