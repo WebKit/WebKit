@@ -282,6 +282,9 @@ struct WKWebExtensionAPIScriptingTests {
 
                 await browser.test.assertRejects(browser.scripting.registerContentScripts([{ id: '1', matches: ['*://*/*'], js: ['invalidFile.js'] }]), /Invalid resource 'invalidFile.js'/i)
 
+                await browser.test.assertRejects(browser.scripting.registerContentScripts([{ id: '2', matches: ['*://*/*'], js: ['data:text/javascript;base64,d2luZG93Ll9fcHduZWRfXyA9IHRydWU7'] }]), /Invalid resource/i)
+                await browser.test.assertRejects(browser.scripting.registerContentScripts([{ id: '3', matches: ['*://*/*'], css: ['data:text/css;base64,Ym9keSB7IGNvbG9yOiByZWQgfQ=='] }]), /Invalid resource/i)
+
                 browser.test.notifyPass()
                 """
         )
@@ -410,6 +413,61 @@ struct WKWebExtensionAPIScriptingTests {
 
         try await server.run { configuration in
             let manager = try loadWebExtension(manifest: scriptingManifest, resources: resources)
+            let context = try requireNonNil(manager.context)
+
+            let url = configuration.localhostAddress
+
+            let matchPattern = try requireNonNil(WKWebExtension.MatchPattern.cachedPattern(matchingAllPathsOf: url))
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webNavigation)
+            context.setPermissionStatus(.grantedExplicitly, for: matchPattern)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: url))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func executeScriptRejectsDataURLFileMainWorldInjection() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                ""
+            }
+        }
+
+        let backgroundScript = """
+            browser.webNavigation.onCompleted.addListener(async (details) => {
+              const tabId = details.tabId
+
+              const injectResults = await browser.scripting.executeScript({
+                target: { tabId },
+                files: ['data:text/javascript;base64,d2luZG93Ll9fcHduZWRfXyA9IHRydWU7'],
+                world: 'MAIN',
+              })
+              browser.test.assertEq(injectResults.length, 0, 'The data: URL file should not produce any injection results')
+
+              const checkResults = await browser.scripting.executeScript({ target: { tabId }, func: () => window.__pwned__ })
+              browser.test.assertEq(checkResults?.[0]?.result, null, 'The data: URL payload should never have been injected into the page')
+
+              await browser.test.assertSafeResolve(() => browser.scripting.insertCSS({
+                target: { tabId },
+                files: ['data:text/css;base64,Ym9keSB7IGNvbG9yOiByZWQgfQ=='],
+              }))
+
+              const colorResults = await browser.scripting.executeScript({ target: { tabId }, func: () => getComputedStyle(document.body).color })
+              browser.test.assertFalse(colorResults?.[0]?.result === 'rgb(255, 0, 0)', 'The data: URL stylesheet should never have been injected into the page')
+
+              browser.test.notifyPass()
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: scriptingManifest, resources: ["background.js": backgroundScript])
             let context = try requireNonNil(manager.context)
 
             let url = configuration.localhostAddress
@@ -1367,6 +1425,56 @@ struct WKWebExtensionAPIScriptingTests {
     }
 
     @Test
+    func registerContentScriptsRejectsDataURLMainWorldInjection() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                ""
+            }
+        }
+
+        let backgroundScript = """
+            browser.webNavigation.onCompleted.addListener(async (details) => {
+              const tabId = details.tabId
+
+              await browser.test.assertRejects(browser.scripting.registerContentScripts([{
+                id: 'malicious',
+                matches: ['*://localhost/*'],
+                js: ['data:text/javascript;base64,d2luZG93Ll9fcHduZWRfXyA9IHRydWU7'],
+                world: 'MAIN',
+              }]), /Invalid resource/i)
+
+              const registered = await browser.scripting.getRegisteredContentScripts()
+              browser.test.assertEq(registered.length, 0, 'The rejected data: URL script should not be registered')
+
+              const results = await browser.scripting.executeScript({ target: { tabId }, func: () => window.__pwned__ })
+              browser.test.assertEq(results?.[0]?.result, null, 'The data: URL payload should never have been injected into the page')
+
+              browser.test.notifyPass()
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: scriptingManifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+
+            let url = configuration.localhostAddress
+
+            let matchPattern = try requireNonNil(WKWebExtension.MatchPattern.cachedPattern(matchingAllPathsOf: url))
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webNavigation)
+            context.setPermissionStatus(.grantedExplicitly, for: matchPattern)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: url))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
     func registerContentScriptsWithCSSUserOrigin() async throws {
         var server = try HTTPServer(protocol: .http) {
             Route("/", headerFields: ["Content-Type": "text/html"]) {
@@ -1564,6 +1672,8 @@ struct WKWebExtensionAPIScriptingTests {
               var results
 
               await browser.scripting.registerContentScripts([{ id: '1', matches: ['*://localhost/*'], js: ['changeBackgroundColorScript.js'] }])
+
+              await browser.test.assertRejects(browser.scripting.updateContentScripts([{ id: '1', matches: ['*://*/*'], js: ['data:text/javascript;base64,d2luZG93Ll9fcHduZWRfXyA9IHRydWU7'] }]), /Invalid resource/i)
 
               await browser.scripting.updateContentScripts([{ id: '1', allFrames: true, persistAcrossSessions: false, runAt: 'document_start', world: 'MAIN' }])
               results = await browser.scripting.getRegisteredContentScripts()

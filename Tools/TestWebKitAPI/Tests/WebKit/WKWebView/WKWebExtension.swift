@@ -496,6 +496,33 @@ struct WKWebExtensionTests {
     }
 
     @Test
+    func pdfIconLoadsAsDataURL() throws {
+        let iconPDFData = makePDFData(size: CGSize(width: 128, height: 128), color: .black)
+        let iconPDFDataURL = "data:application/pdf;base64," + iconPDFData.base64EncodedString()
+
+        let testManifestDictionary: [String: Any] = [
+            "manifest_version": 3,
+            "name": "Test",
+            "version": "1.0",
+            "description": "Test",
+            "icons": ["128": iconPDFDataURL],
+            "action": ["default_icon": ["128": iconPDFDataURL]],
+        ]
+
+        let testExtension = try requireNonNil(WKWebExtension(manifestDictionary: testManifestDictionary, resources: [:]))
+
+        let icon = testExtension.icon(for: CGSize(width: 128, height: 128))
+        expectNotNil(icon)
+        if let icon {
+            expectTrue(compareColors(pixelColor(of: icon), .black))
+        }
+
+        expectNotNil(testExtension.actionIcon(for: CGSize(width: 128, height: 128)))
+
+        expectNil(matchingError(testExtension.errors, code: .invalidManifestEntry))
+    }
+
+    @Test
     func mixedBitmapAndPDFIconsBothResolve() throws {
         // A manifest mixing a vector format with a bitmap one, where neither may be handed back in place of
         // the other. bestIconSize() picks the smallest size at or above the ideal pixel size, falling back to

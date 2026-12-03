@@ -324,7 +324,7 @@ std::expected<Ref<WebCore::Icon>, RefPtr<API::Error>> WebExtension::iconForPath(
         return makeUnexpected(nullptr);
     }
 
-    auto dataResult = resourceDataForPath(imagePath);
+    auto dataResult = resourceDataForPath(imagePath, CacheResult::No, SuppressNotFoundErrors::No, AllowInlineResourceURLs::Yes);
     if (!dataResult)
         return makeUnexpected(dataResult.error());
 
