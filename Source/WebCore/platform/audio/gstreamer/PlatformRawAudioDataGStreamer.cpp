@@ -198,30 +198,6 @@ size_t PlatformRawAudioDataGStreamer::memoryCost() const
     return gst_buffer_get_size(gst_sample_get_buffer(m_sample.get()));
 }
 
-std::optional<Variant<Vector<std::span<uint8_t>>, Vector<std::span<int16_t>>, Vector<std::span<int32_t>>, Vector<std::span<float>>>> PlatformRawAudioDataGStreamer::planesOfSamples(size_t samplesOffset)
-{
-    GstMappedAudioBuffer mappedBuffer(m_sample, GST_MAP_READ);
-    if (!mappedBuffer)
-        return std::nullopt;
-
-    switch (format()) {
-    case AudioSampleFormat::U8:
-    case AudioSampleFormat::U8Planar:
-        return mappedBuffer.samples<uint8_t>(samplesOffset);
-    case AudioSampleFormat::S16:
-    case AudioSampleFormat::S16Planar:
-        return mappedBuffer.samples<int16_t>(samplesOffset);
-    case AudioSampleFormat::S32:
-    case AudioSampleFormat::S32Planar:
-        return mappedBuffer.samples<int32_t>(samplesOffset);
-    case AudioSampleFormat::F32:
-    case AudioSampleFormat::F32Planar:
-        return mappedBuffer.samples<float>(samplesOffset);
-    }
-    RELEASE_ASSERT_NOT_REACHED();
-    return std::nullopt;
-}
-
 #ifndef GST_DISABLE_GST_DEBUG
 static ASCIILiteral layoutToString(GstAudioLayout layout)
 {
@@ -273,31 +249,67 @@ void PlatformRawAudioData::copyTo(std::span<uint8_t> destination, AudioSampleFor
         return;
     }
 
-    auto source = audioData.planesOfSamples(sourceOffset);
-    if (!source)
+    GstMappedAudioBuffer mappedBuffer(sourceSample, GST_MAP_READ);
+    if (!mappedBuffer)
         return;
 
-    if (isDestinationInterleaved) {
-        // Copy of all channels of the source into the destination buffer and deinterleave.
-        ASSERT(!planeIndex);
-        copyToInterleaved(*source, destination, format, copyElementCount);
+    size_t channelCount = numberOfChannels();
+    size_t frameCount = mappedBuffer.get()->n_samples;
+    size_t copyFrameCount = isDestinationInterleaved ? copyElementCount / channelCount : copyElementCount;
+    if (!copyFrameCount || sourceOffset > frameCount || copyFrameCount > frameCount - sourceOffset)
         return;
-    }
 
-    auto copyElements = []<typename T>(std::span<T> destination, const auto& sourcePlane, size_t samples)
-    {
-        RELEASE_ASSERT(destination.size() >= samples);
-        for (size_t sample = 0; sample < samples; sample++)
-            destination[sample] = convertAudioSample<T>(sourcePlane[sample]);
+    auto convertSamples = [&]<typename S> {
+        RELEASE_ASSERT(static_cast<size_t>(GST_AUDIO_INFO_BPS(&mappedBuffer.get()->info)) == sizeof(S));
+
+        // The samples of one channel, and the distance between two consecutive frames of that channel.
+        auto channelSamples = [&](size_t channel) -> std::pair<std::span<const S>, size_t> {
+            auto& buffer = *mappedBuffer.get();
+            auto planes = unsafeMakeSpan(buffer.planes, GST_AUDIO_BUFFER_N_PLANES(&buffer));
+            if (GST_AUDIO_INFO_LAYOUT(&buffer.info) == GST_AUDIO_LAYOUT_INTERLEAVED)
+                return { unsafeMakeSpan(static_cast<const S*>(planes[0]), frameCount * channelCount).subspan(channel), channelCount };
+            return { unsafeMakeSpan(static_cast<const S*>(planes[channel]), frameCount), 1 };
+        };
+
+        WTF::switchOn(audioElementSpan(format, destination), [&]<typename D>(std::span<D> destinationSamples) {
+            if (isDestinationInterleaved) {
+                ASSERT(!planeIndex);
+                RELEASE_ASSERT(destinationSamples.size() >= copyFrameCount * channelCount);
+                for (size_t channel = 0; channel < channelCount; channel++) {
+                    auto [samples, stride] = channelSamples(channel);
+                    for (size_t frame = 0; frame < copyFrameCount; frame++)
+                        destinationSamples[frame * channelCount + channel] = convertAudioSample<D>(samples[(sourceOffset + frame) * stride]);
+                }
+                return;
+            }
+
+            RELEASE_ASSERT(destinationSamples.size() >= copyFrameCount);
+            auto [samples, stride] = channelSamples(planeIndex);
+            for (size_t frame = 0; frame < copyFrameCount; frame++)
+                destinationSamples[frame] = convertAudioSample<D>(samples[(sourceOffset + frame) * stride]);
+        });
     };
 
-    WTF::switchOn(audioElementSpan(format, destination), [&](auto dst) {
-        switchOn(*source, [&](auto& src) {
-            if (src[planeIndex].size() < copyElementCount)
-                return;
-            copyElements(dst, src[planeIndex], copyElementCount);
-        });
-    });
+    switch (audioSampleElementFormat(sourceFormat)) {
+    case AudioSampleFormat::U8:
+        convertSamples.template operator()<uint8_t>();
+        return;
+    case AudioSampleFormat::S16:
+        convertSamples.template operator()<int16_t>();
+        return;
+    case AudioSampleFormat::S32:
+        convertSamples.template operator()<int32_t>();
+        return;
+    case AudioSampleFormat::F32:
+        convertSamples.template operator()<float>();
+        return;
+    case AudioSampleFormat::U8Planar:
+    case AudioSampleFormat::S16Planar:
+    case AudioSampleFormat::S32Planar:
+    case AudioSampleFormat::F32Planar:
+        break;
+    }
+    RELEASE_ASSERT_NOT_REACHED();
 }
 
 } // namespace WebCore
