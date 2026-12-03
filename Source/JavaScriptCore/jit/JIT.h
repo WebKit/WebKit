@@ -199,7 +199,13 @@ namespace JSC {
         RefPtr<BaselineJITCode> link(LinkBuffer&);
 
         // Add a call out from JIT code, without an exception check.
-        Call appendCall(const CodePtr<CFunctionPtrTag> function)
+        void appendCall(const CodePtr<CFunctionPtrTag> function)
+        {
+            MacroAssembler::callOperation(function.retagged<OperationPtrTag>());
+        }
+
+        // Same, but the callee pointer is emitted in the fixed-width form so that the call can be repatched later.
+        Call appendRepatchableCall(const CodePtr<CFunctionPtrTag> function)
         {
             Call functionCall = call(OperationPtrTag);
             m_farCalls.append(FarCallRecord(functionCall, function.retagged<OperationPtrTag>()));
@@ -695,25 +701,27 @@ namespace JSC {
         }
 
         template<typename OperationType>
-        MacroAssembler::Call appendCallWithExceptionCheck(const CodePtr<CFunctionPtrTag>);
+        void exceptionCheckAfterCall();
+        template<typename OperationType>
+        void appendCallWithExceptionCheck(const CodePtr<CFunctionPtrTag>);
         template<typename OperationType>
         void appendCallWithExceptionCheck(Address);
         template<typename OperationType>
-        MacroAssembler::Call appendCallWithExceptionCheckSetJSValueResult(const CodePtr<CFunctionPtrTag>, VirtualRegister result);
+        void appendCallWithExceptionCheckSetJSValueResult(const CodePtr<CFunctionPtrTag>, VirtualRegister result);
         template<typename OperationType>
         void appendCallWithExceptionCheckSetJSValueResult(Address, VirtualRegister result);
         template<typename OperationType>
-        MacroAssembler::Call appendCallSetJSValueResult(const CodePtr<CFunctionPtrTag>, VirtualRegister result);
+        void appendCallSetJSValueResult(const CodePtr<CFunctionPtrTag>, VirtualRegister result);
         template<typename OperationType>
         void appendCallSetJSValueResult(Address, VirtualRegister result);
         template<typename OperationType, typename Bytecode>
-        MacroAssembler::Call appendCallWithExceptionCheckSetJSValueResultWithProfile(const Bytecode&, const CodePtr<CFunctionPtrTag>, VirtualRegister result);
+        void appendCallWithExceptionCheckSetJSValueResultWithProfile(const Bytecode&, const CodePtr<CFunctionPtrTag>, VirtualRegister result);
         template<typename OperationType, typename Bytecode>
         void appendCallWithExceptionCheckSetJSValueResultWithProfile(const Bytecode&, Address, VirtualRegister result);
         
         template<typename OperationType, typename... Args>
         requires OperationHasResult<OperationType>
-        MacroAssembler::Call callOperation(OperationType operation, VirtualRegister result, Args... args)
+        void callOperation(OperationType operation, VirtualRegister result, Args... args)
         {
             setupArguments<OperationType>(args...);
             return appendCallWithExceptionCheckSetJSValueResult<OperationType>(operation, result);
@@ -729,7 +737,7 @@ namespace JSC {
 
         template<typename OperationType, typename... Args>
         requires OperationHasResult<OperationType>
-        MacroAssembler::Call callOperationNoExceptionCheck(OperationType operation, VirtualRegister result, Args... args)
+        void callOperationNoExceptionCheck(OperationType operation, VirtualRegister result, Args... args)
         {
             setupArguments<OperationType>(args...);
             return appendCallSetJSValueResult<OperationType>(operation, result);
@@ -744,7 +752,7 @@ namespace JSC {
         }
 
         template<typename OperationType, typename... Args>
-        MacroAssembler::Call callOperation(OperationType operation, Args... args)
+        void callOperation(OperationType operation, Args... args)
         {
             setupArguments<OperationType>(args...);
             return appendCallWithExceptionCheck<OperationType>(operation);
@@ -759,7 +767,7 @@ namespace JSC {
 
         template<typename Bytecode, typename OperationType, typename... Args>
         requires OperationHasResult<OperationType>
-        MacroAssembler::Call callOperationWithProfile(const Bytecode& bytecode, OperationType operation, VirtualRegister result, Args... args)
+        void callOperationWithProfile(const Bytecode& bytecode, OperationType operation, VirtualRegister result, Args... args)
         {
             setupArguments<OperationType>(args...);
             return appendCallWithExceptionCheckSetJSValueResultWithProfile<OperationType>(bytecode, operation, result);
@@ -778,13 +786,15 @@ namespace JSC {
         MacroAssembler::Call callOperationWithResult(OperationType operation, GPRReg resultGPR, Args... args)
         {
             setupArguments<OperationType>(args...);
-            auto result = appendCallWithExceptionCheck<OperationType>(operation);
+            updateTopCallFrame();
+            auto result = appendRepatchableCall(operation);
+            exceptionCheckAfterCall<OperationType>();
             setupResults(resultGPR);
             return result;
         }
 
         template<typename OperationType, typename... Args>
-        MacroAssembler::Call callOperationNoExceptionCheck(OperationType operation, Args... args)
+        void callOperationNoExceptionCheck(OperationType operation, Args... args)
         {
             setupArguments<OperationType>(args...);
             updateTopCallFrame();
