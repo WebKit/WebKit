@@ -101,6 +101,7 @@
 #include "StyleLengthResolution.h"
 #include "StyleProperties.h"
 #include "StyleResolver.h"
+#include "StyleShadow.h"
 #include "TextMetrics.h"
 #include "TextRun.h"
 #include "TextShapingResultAndDisplayList.h"
@@ -3011,10 +3012,10 @@ void CanvasRenderingContext2DBase::willUpdateContents(GraphicsContext& context, 
     }
 
     if (options.contains(WillUpdateContentsOption::ApplyShadow) && state().shadowColor.isVisible()) {
-        // The shadow gets applied after transformation
+        // The shadow gets applied after transformation.
         auto shadowRect = dirtyRect;
         shadowRect.move(state().shadowOffset);
-        shadowRect.inflate(state().shadowBlur);
+        shadowRect.inflate(Style::paintingExtent(state().shadowBlur));
         dirtyRect.unite(shadowRect);
     }
 
@@ -3331,14 +3332,8 @@ FloatRect CanvasRenderingContext2DBase::inflatedStrokeRect(const FloatRect& rect
     // Fast approximation of the stroke's bounding rect.
     // This yields a slightly oversized rect but is very fast
     // compared to Path::strokeBoundingRect().
-    static constexpr float root2 = std::numbers::sqrt2_v<float>;
-    float delta = state().lineWidth / 2;
-    if (state().lineJoin == LineJoin::Miter)
-        delta *= state().miterLimit;
-    else if (state().lineCap == LineCap::Square)
-        delta *= root2;
     auto inflatedStrokeRect = rect;
-    inflatedStrokeRect.inflate(delta);
+    inflatedStrokeRect.inflate(strokeOutsetScale(state().lineCap, state().lineJoin, state().miterLimit) * state().lineWidth / 2);
     return inflatedStrokeRect;
 }
 

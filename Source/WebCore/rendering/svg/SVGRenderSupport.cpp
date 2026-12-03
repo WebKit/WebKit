@@ -728,14 +728,9 @@ FloatRect SVGRenderSupport::calculateApproximateStrokeBoundingBox(const RenderEl
         case Renderer::ShapeType::Path:
         case Renderer::ShapeType::Line: {
             auto& style = renderer.style();
-            if (renderer.shapeType() == Renderer::ShapeType::Path && style.joinStyle() == LineJoin::Miter) {
-                auto miter = style.strokeMiterLimit().value.value;
-                if (miter < std::numbers::sqrt2 && style.capStyle() == LineCap::Square)
-                    delta *= std::numbers::sqrt2;
-                else
-                    delta *= std::max(miter, 1.0f);
-            } else if (style.capStyle() == LineCap::Square)
-                delta *= std::numbers::sqrt2;
+            // Lines have no joins.
+            auto joinStyle = renderer.shapeType() == Renderer::ShapeType::Path ? style.joinStyle() : LineJoin::Round;
+            delta *= strokeOutsetScale(style.capStyle(), joinStyle, style.strokeMiterLimit().value.value);
             break;
         }
         }

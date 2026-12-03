@@ -28,6 +28,8 @@
 #include <WebCore/Color.h>
 #include <WebCore/FloatSize.h>
 #include <WebCore/WindRule.h>
+#include <algorithm>
+#include <numbers>
 #include <optional>
 #include <wtf/Forward.h>
 
@@ -132,6 +134,18 @@ enum class LineJoin : uint8_t {
     Round,
     Bevel
 };
+
+// Miter joins reach miterLimit and square caps sqrt(2) times half the line width.
+inline float strokeOutsetScale(LineCap lineCap, LineJoin lineJoin, float miterLimit)
+{
+    static constexpr float root2 = std::numbers::sqrt2_v<float>;
+    float scale = 1;
+    if (lineJoin == LineJoin::Miter)
+        scale = std::max(scale, miterLimit);
+    if (lineCap == LineCap::Square)
+        scale = std::max(scale, root2);
+    return scale;
+}
 
 enum HorizontalAlignment {
     AlignLeft,

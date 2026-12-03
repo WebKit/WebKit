@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<body style="margin: 0">
+<canvas id="canvas" width="100" height="100" style="display: block"></canvas>
+<pre id="result"></pre>
+<script src="resources/canvas-2d-repaint-rects.js"></script>
+<script>
+// The corners of square caps reach sqrt(2) half line widths past the ends of the line, even with a small miterLimit.
+checkCanvasRepaintCovers(ctx => {
+    ctx.lineWidth = 20;
+    ctx.lineJoin = "miter";
+    ctx.miterLimit = 1;
+    ctx.lineCap = "square";
+    ctx.beginPath();
+    ctx.moveTo(40, 40);
+    ctx.lineTo(60, 60);
+    ctx.stroke();
+}, [25, 25, 50, 50]);
+</script>
+</body>

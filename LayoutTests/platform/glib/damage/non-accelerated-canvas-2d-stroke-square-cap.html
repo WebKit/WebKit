@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <link rel="stylesheet" href="./common.css">
+  </head>
+  <body>
+    <canvas width="100" height="100" />
+    <script src="./common.js"></script>
+    <script>
+      setupTestCase({disableConsoleLog: true});
+
+      var canvas = document.getElementsByTagName("canvas")[0];
+      var ctx = canvas.getContext("2d");
+
+      processAnimationFrameSequence({skipFirstFrameToEnsureInitialPaintingDone: true}, [
+          () => {
+              // A diagonal line, whose square caps reach past the half line width.
+              ctx.lineWidth = 20;
+              ctx.lineJoin = "miter";
+              ctx.miterLimit = 1;
+              ctx.lineCap = "square";
+              ctx.beginPath();
+              ctx.moveTo(40, 40);
+              ctx.lineTo(60, 60);
+              ctx.stroke();
+          },
+          () => {
+              var damage = latestFrameDamage();
+              // The corners of the caps reach sqrt(2) half line widths past the ends of the line.
+              assert(damage.rects.some(rect => contains(rect, [25, 25, 50, 50])), `the damage, ${JSON.stringify(damage.rects)}, does not cover the whole stroke`);
+          },
+      ], 0);
+    </script>
+  </body>
+</html>
