@@ -1161,25 +1161,20 @@ PlatformXR::FrameData OpenXRCoordinator::populateFrameData(Box<RenderState> rend
     if (!frameData.shouldRender)
         return frameData;
 
-    // First locate the views in the local space. These will be used only by OpenXR later to render the layers.
+    // Locate the views in the viewer space as this is what WebXR code expects. WebXR will compute the pose of each view in the local space by multiplying this with frameData.origin.
     XrViewLocateInfo viewLocateInfo = createOpenXRStruct<XrViewLocateInfo, XR_TYPE_VIEW_LOCATE_INFO>();
     viewLocateInfo.viewConfigurationType = m_currentViewConfiguration;
     viewLocateInfo.displayTime = renderState->frameState.predictedDisplayTime;
-    viewLocateInfo.space = m_localSpace;
+    viewLocateInfo.space = m_viewerSpace;
 
     uint32_t viewCapacityInput = static_cast<uint32_t>(m_views.size());
-    m_views.fill(createOpenXRStruct<XrView, XR_TYPE_VIEW>(), viewCapacityInput);
+    Vector<XrView> viewerViews(viewCapacityInput);
+    viewerViews.fill(createOpenXRStruct<XrView, XR_TYPE_VIEW>(), viewCapacityInput);
 
     XrViewState viewState = createOpenXRStruct<XrViewState, XR_TYPE_VIEW_STATE>();
     uint32_t viewCountOutput;
-    CHECK_XRCMD(xrLocateViews(m_session, &viewLocateInfo, &viewState, viewCapacityInput, &viewCountOutput, m_views.mutableSpan().data()));
-    ASSERT(viewCountOutput == viewCapacityInput);
-
-    // Then get the pose of each view in the viewer space as this is what WebXR code expects. WebXR will compute the pose of each view in the local space by multiplying this with frameData.origin.
-    Vector<XrView> viewerViews(viewCountOutput);
-    viewerViews.fill(createOpenXRStruct<XrView, XR_TYPE_VIEW>(), viewCountOutput);
-    viewLocateInfo.space = m_viewerSpace;
     CHECK_XRCMD(xrLocateViews(m_session, &viewLocateInfo, &viewState, viewCapacityInput, &viewCountOutput, viewerViews.mutableSpan().data()));
+    ASSERT(viewCountOutput == viewCapacityInput);
 
     frameData.views = viewerViews.map([](auto& xrView) {
         return XrViewToView(xrView);
@@ -1195,6 +1190,12 @@ PlatformXR::FrameData OpenXRCoordinator::populateFrameData(Box<RenderState> rend
     XrSpaceLocation originLocation = createOpenXRStruct<XrSpaceLocation, XR_TYPE_SPACE_LOCATION>();
     CHECK_XRCMD(xrLocateSpace(m_viewerSpace, m_localSpace, renderState->frameState.predictedDisplayTime, &originLocation));
     frameData.origin = XrPosefToPose(originLocation.pose);
+
+    // We need to translate the poses from the viewer space to local space which is the one used by OpenXR later to render the layers.
+    // We do the space relocation ourselves as two consecutive xrLocateViews calls are not guaranteed to return the same result even with the same time.
+    m_views = WTF::move(viewerViews);
+    for (auto& view : m_views)
+        view.pose = XrPosefMultiply(originLocation.pose, view.pose);
 
     if (m_floorSpace != XR_NULL_HANDLE) {
         XrSpaceLocation floorLocation = createOpenXRStruct<XrSpaceLocation, XR_TYPE_SPACE_LOCATION>();
