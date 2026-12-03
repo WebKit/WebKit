@@ -1227,6 +1227,37 @@ TEST(SiteIsolation, UserInterfaceLayoutDirectionInCrossOriginIframe)
     }));
 }
 
+TEST(SiteIsolation, FrameAncestorsBlocksServiceWorkerResponseInCrossOriginIframe)
+{
+    static constexpr auto serviceWorkerScript = "self.addEventListener('install', () => self.skipWaiting());"
+        "self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));"
+        "self.addEventListener('fetch', (event) => {"
+        "    if (event.request.url.endsWith('/framed'))"
+        "        event.respondWith(new Response('<body>served by service worker</body>', { headers: { 'Content-Type': 'text/html', 'Content-Security-Policy': \"frame-ancestors 'self'\" } }));"
+        "});"_s;
+    HTTPServer server({
+        { "/mainframe"_s, { "<body><iframe src='https://webkit.org/register'></iframe></body>"_s } },
+        { "/register"_s, { "<script>navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(() => alert('ready'))</script>"_s } },
+        { "/sw.js"_s, { { { "Content-Type"_s, "application/javascript"_s } }, serviceWorkerScript } },
+        { "/framed"_s, { "<body>served by network</body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "ready");
+
+    [webView objectByEvaluatingJavaScript:@"window.iframeLoadCount = 0; document.querySelector('iframe').onload = () => { window.iframeLoadCount++ }; true"];
+    RetainPtr childFrame = [webView firstChildFrame];
+    [webView evaluateJavaScript:@"location.href = '/framed'" inFrame:childFrame.get() completionHandler:nil];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView objectByEvaluatingJavaScript:@"window.iframeLoadCount"] intValue] == 1;
+    }));
+
+    NSString *bodyText = [webView stringByEvaluatingJavaScript:@"document.body ? document.body.innerText : ''" inFrame:[webView firstChildFrame]];
+    EXPECT_FALSE([bodyText containsString:@"served by network"]);
+    EXPECT_FALSE([bodyText containsString:@"served by service worker"]);
+}
+
 TEST(SiteIsolation, BackgroundExtendsBeyondPageInCrossOriginIframe)
 {
     HTTPServer server({
