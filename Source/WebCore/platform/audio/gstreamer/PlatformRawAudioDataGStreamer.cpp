@@ -158,7 +158,10 @@ size_t PlatformRawAudioDataGStreamer::numberOfChannels() const
 
 size_t PlatformRawAudioDataGStreamer::numberOfFrames() const
 {
-    return gst_buffer_get_size(gst_sample_get_buffer(m_sample.get())) / GST_AUDIO_INFO_BPF(&m_info);
+    auto buffer = gst_sample_get_buffer(m_sample.get());
+    if (auto meta = gst_buffer_get_audio_meta(buffer))
+        return meta->samples;
+    return gst_buffer_get_size(buffer) / GST_AUDIO_INFO_BPF(&m_info);
 }
 
 std::optional<uint64_t> PlatformRawAudioDataGStreamer::duration() const
