@@ -185,12 +185,41 @@ static void testViewToplevelState(WPEMockViewTest* test, gconstpointer)
     g_signal_handler_disconnect(test->view(), viewResizedID);
 }
 
+static void assertColor(const WPEColor* color, const WPEColor& expected)
+{
+    g_assert_cmpfloat(color->red, ==, expected.red);
+    g_assert_cmpfloat(color->green, ==, expected.green);
+    g_assert_cmpfloat(color->blue, ==, expected.blue);
+    g_assert_cmpfloat(color->alpha, ==, expected.alpha);
+}
+
+static void testViewInputMethodUnderlineColor(WPEMockViewTest*, gconstpointer)
+{
+    auto* underline = wpe_input_method_underline_new(2, 5);
+    WPEColor color = { 0.25, 0.5, 0.75, 0.125 };
+    wpe_input_method_underline_set_color(underline, &color);
+    assertColor(wpe_input_method_underline_get_color(underline), color);
+
+    // nullptr is documented as valid and must leave the colour unchanged.
+    wpe_input_method_underline_set_color(underline, nullptr);
+    assertColor(wpe_input_method_underline_get_color(underline), color);
+
+    auto* copy = wpe_input_method_underline_copy(underline);
+    g_assert_cmpuint(wpe_input_method_underline_get_start_offset(copy), ==, 2);
+    g_assert_cmpuint(wpe_input_method_underline_get_end_offset(copy), ==, 5);
+    assertColor(wpe_input_method_underline_get_color(copy), color);
+
+    wpe_input_method_underline_free(copy);
+    wpe_input_method_underline_free(underline);
+}
+
 void beforeAll()
 {
     WPEMockViewTest::add("View", "toplevel", testViewToplevel);
     WPEMockViewTest::add("View", "size", testViewSize);
     WPEMockViewTest::add("View", "scale", testViewScale);
     WPEMockViewTest::add("View", "toplevel-state", testViewToplevelState);
+    WPEMockViewTest::add("View", "input-method-underline-color", testViewInputMethodUnderlineColor);
 }
 
 void afterAll()
