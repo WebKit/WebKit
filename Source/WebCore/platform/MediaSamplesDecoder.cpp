@@ -739,7 +739,7 @@ void MediaSamplesDecoder::didDecodeAudio(Ref<PlatformRawAudioData>&& data)
         size_t sampleCount = frameCount * channels;
         size_t byteSize = sampleCount * sizeof(float);
         RefPtr<SharedBuffer> buffer;
-        if (m_filters.contains(Filter::UseSharedMemory)) {
+        if (m_filters.contains(Filter::UseSharedMemory) && byteSize >= FragmentedSharedBuffer::minimumSharedMemoryIPCSize) {
             RefPtr memory = SharedMemory::allocate(byteSize);
             if (!memory) {
                 if (!m_error)
@@ -816,7 +816,7 @@ void MediaSamplesDecoder::emitDecodedVideo(int64_t firstSequence, int64_t endSeq
         if (alpha && alpha->presentationSize() != size)
             alpha = nullptr;
         RefPtr<SharedBuffer> buffer;
-        if (m_filters.contains(Filter::UseSharedMemory)) {
+        if (m_filters.contains(Filter::UseSharedMemory) && *byteSize >= FragmentedSharedBuffer::minimumSharedMemoryIPCSize) {
             RefPtr memory = SharedMemory::allocate(*byteSize);
             if (!memory) {
                 if (!m_error)

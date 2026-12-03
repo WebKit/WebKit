@@ -521,6 +521,128 @@ TEST(SharedMemoryTransfer, FromIPCDataCopiesVolatileMemory)
     Ref contiguous = (*buffer)->makeContiguous();
     EXPECT_FALSE(isInReadOnlyMapping(contiguous->span()));
 }
+
+static Ref<SharedMemory> allocateTestPattern(uint8_t seed, size_t size = transferSize)
+{
+    RefPtr memory = SharedMemory::allocate(size);
+    RELEASE_ASSERT(memory);
+    fillTestPattern(memory->mutableSpan(), seed);
+    return memory.releaseNonNull();
+}
+
+static std::optional<unsigned> vmObjectIdentifier(std::span<const uint8_t> data)
+{
+    mach_vm_address_t address = reinterpret_cast<mach_vm_address_t>(data.data());
+    mach_vm_size_t size = 0;
+    uint32_t depth = 0;
+    vm_region_submap_short_info_data_64_t info { };
+    mach_msg_type_number_t count = VM_REGION_SUBMAP_SHORT_INFO_COUNT_64;
+    if (mach_vm_region_recurse(mach_task_self(), &address, &size, &depth, reinterpret_cast<vm_region_recurse_info_t>(&info), &count) != KERN_SUCCESS)
+        return { };
+    return info.object_id;
+}
+
+struct SharedMemoryBackedBuffer {
+    RefPtr<FragmentedSharedBuffer> buffer;
+    std::optional<unsigned> sourceObject;
+};
+
+static SharedMemoryBackedBuffer createSharedMemoryBuffer(uint8_t seed, size_t size, std::optional<MemoryLedger> ledger = { })
+{
+    Ref memory = allocateTestPattern(seed);
+    return { memory->createSharedBuffer(size, ledger), vmObjectIdentifier(memory->span()) };
+}
+
+TEST(SharedMemoryTransfer, DonateMakesReceiverExclusive)
+{
+    auto handle = SharedMemory::donate(allocateTestPattern(11), { });
+    ASSERT_TRUE(handle.has_value());
+
+    RefPtr received = SharedMemory::mapTransfer(WTF::move(*handle));
+    ASSERT_NOT_NULL(received);
+    EXPECT_TRUE(received->isExclusive());
+    expectTestPattern(received->span(), 11);
+}
+
+TEST(SharedMemoryTransfer, DonateFailsWhenMemoryRetained)
+{
+    Ref memory = allocateTestPattern(12);
+    EXPECT_FALSE(SharedMemory::donate(Ref { memory }, { }).has_value());
+    expectTestPattern(memory->span(), 12);
+}
+
+TEST(SharedMemoryTransfer, DonateWithLedgerStaysExclusive)
+{
+    auto handle = SharedMemory::donate(allocateTestPattern(13), MemoryLedger::Media);
+    ASSERT_TRUE(handle.has_value());
+
+    RefPtr received = SharedMemory::mapTransfer(WTF::move(*handle));
+    ASSERT_NOT_NULL(received);
+    EXPECT_TRUE(received->isExclusive());
+    expectTestPattern(received->span(), 13);
+}
+
+TEST(SharedMemoryTransfer, TakeIPCDataDonatesSharedMemoryBuffer)
+{
+    auto [buffer, sourceObject] = createSharedMemoryBuffer(14, transferSize, MemoryLedger::Media);
+    ASSERT_TRUE(sourceObject.has_value());
+
+    auto data = FragmentedSharedBuffer::takeIPCData(buffer);
+    ASSERT_TRUE(data.has_value());
+    EXPECT_NULL(buffer);
+
+    auto received = FragmentedSharedBuffer::fromIPCData(WTF::move(*data));
+    ASSERT_TRUE(received.has_value());
+    Ref contiguous = (*received)->makeContiguous();
+    EXPECT_TRUE(isInReadOnlyMapping(contiguous->span()));
+    EXPECT_EQ(vmObjectIdentifier(contiguous->span()), sourceObject);
+    expectTestPattern(contiguous->span(), 14);
+}
+
+TEST(SharedMemoryTransfer, TakeIPCDataDeclinesWhenBufferRetained)
+{
+    RefPtr buffer = createSharedMemoryBuffer(15, transferSize).buffer;
+    Ref retained = *buffer;
+
+    EXPECT_FALSE(FragmentedSharedBuffer::takeIPCData(buffer).has_value());
+    EXPECT_TRUE(buffer == retained.ptr());
+    expectTestPattern(retained->makeContiguous()->span(), 15);
+}
+
+TEST(SharedMemoryTransfer, TakeIPCDataDeclinesWhenMemoryRetained)
+{
+    Ref memory = allocateTestPattern(16);
+    RefPtr<FragmentedSharedBuffer> buffer = memory->createSharedBuffer(transferSize);
+
+    EXPECT_FALSE(FragmentedSharedBuffer::takeIPCData(buffer).has_value());
+    ASSERT_NOT_NULL(buffer);
+    expectTestPattern(buffer->makeContiguous()->span(), 16);
+    expectTestPattern(memory->span(), 16);
+}
+
+TEST(SharedMemoryTransfer, TakeIPCDataDeclinesPartialSharedMemoryBuffer)
+{
+    RefPtr buffer = createSharedMemoryBuffer(17, transferSize - 1).buffer;
+
+    EXPECT_FALSE(FragmentedSharedBuffer::takeIPCData(buffer).has_value());
+    ASSERT_NOT_NULL(buffer);
+    EXPECT_EQ(buffer->size(), transferSize - 1);
+}
+
+TEST(SharedMemoryTransfer, TakeIPCDataDeclinesBufferSmallerThanAPage)
+{
+    static constexpr size_t smallSize = 1024;
+    RefPtr<FragmentedSharedBuffer> buffer = allocateTestPattern(18, smallSize)->createSharedBuffer(smallSize);
+
+    EXPECT_FALSE(FragmentedSharedBuffer::takeIPCData(buffer).has_value());
+    ASSERT_NOT_NULL(buffer);
+
+    auto received = FragmentedSharedBuffer::fromIPCData(buffer->toIPCData());
+    ASSERT_TRUE(received.has_value());
+    Ref contiguous = (*received)->makeContiguous();
+    EXPECT_EQ(contiguous->size(), smallSize);
+    expectTestPattern(contiguous->span(), 18);
+}
 #endif // HAVE(SAFE_MEMORY_TRANSFER)
 
 #if PLATFORM(COCOA)
