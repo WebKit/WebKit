@@ -148,11 +148,23 @@ TEST_F(SecurityFlagsTest, UnknownFlagNameIsIgnored)
 
 static NSString * const disabledSecurityFlagsDefaultsKey = @"WebKitDebugDisabledSecurityFlags";
 
+// In the argument domain because the persistent one is shared with every TestWebKitAPI process, including those
+// running other tests in parallel.
+static void setDisabledSecurityFlagsUserDefault(NSArray<NSString *> *names)
+{
+    RetainPtr argumentDomain = adoptNS([[NSUserDefaults.standardUserDefaults volatileDomainForName:NSArgumentDomain] mutableCopy]);
+    if (names)
+        [argumentDomain setObject:names forKey:disabledSecurityFlagsDefaultsKey];
+    else
+        [argumentDomain removeObjectForKey:disabledSecurityFlagsDefaultsKey];
+    [NSUserDefaults.standardUserDefaults setVolatileDomain:argumentDomain.get() forName:NSArgumentDomain];
+}
+
 class SecurityFlagsUserDefaultTest : public testing::Test {
 public:
-    void SetUp() final { [NSUserDefaults.standardUserDefaults setObject:@[testSecurityFlagName] forKey:disabledSecurityFlagsDefaultsKey]; }
+    void SetUp() final { setDisabledSecurityFlagsUserDefault(@[testSecurityFlagName]); }
 
-    void TearDown() final { [NSUserDefaults.standardUserDefaults removeObjectForKey:disabledSecurityFlagsDefaultsKey]; }
+    void TearDown() final { setDisabledSecurityFlagsUserDefault(nil); }
 };
 
 TEST_F(SecurityFlagsUserDefaultTest, UIProcessAppliesTheUserDefault)
@@ -428,10 +440,10 @@ public:
         if (canMockDisabledSecurityFlagsRequests())
             installMockDisabledSecurityFlagsService();
 
-        [NSUserDefaults.standardUserDefaults setObject:@[testSecurityFlagName] forKey:disabledSecurityFlagsDefaultsKey];
+        setDisabledSecurityFlagsUserDefault(@[testSecurityFlagName]);
     }
 
-    void TearDown() final { [NSUserDefaults.standardUserDefaults removeObjectForKey:disabledSecurityFlagsDefaultsKey]; }
+    void TearDown() final { setDisabledSecurityFlagsUserDefault(nil); }
 };
 
 TEST_F(SecurityFlagsRemoteListUserDefaultTest, EmptyListKeepsTheUserDefaultNames)
