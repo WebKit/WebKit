@@ -62,11 +62,8 @@ public:
     virtual CommandResult<void> disable() = 0;
 
     // Frame lifecycle events
-    // FIXME: domContentEventFired/loadEventFired are not yet dispatched to enabledPageProxy()
-    // from InspectorInstrumentation; only the in-process InspectorPageAgent receives them.
-    // Wire dispatch in a follow-up: https://bugs.webkit.org/show_bug.cgi?id=308898
-    virtual void domContentEventFired() = 0;
-    virtual void loadEventFired() = 0;
+    virtual void domContentEventFired(WebCore::LocalFrame&) = 0;
+    virtual void loadEventFired(WebCore::LocalFrame&) = 0;
     virtual void frameNavigated(WebCore::LocalFrame&) = 0;
     virtual void frameDetached(WebCore::LocalFrame&) = 0;
     virtual void loaderDetachedFromFrame(WebCore::DocumentLoader&) = 0;

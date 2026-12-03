@@ -27,13 +27,21 @@ WI.PageObserver = class PageObserver extends InspectorBackend.Dispatcher
 {
     // Events defined by the "Page" domain.
 
-    domContentEventFired(timestamp)
+    domContentEventFired(timestamp, frameId)
     {
+        let mainFrame = WI.networkManager.mainFrame;
+        if (frameId && mainFrame && frameId !== mainFrame.id)
+            return;
+
         WI.timelineManager.pageDOMContentLoadedEventFired(timestamp);
     }
 
-    loadEventFired(timestamp)
+    loadEventFired(timestamp, frameId)
     {
+        let mainFrame = WI.networkManager.mainFrame;
+        if (frameId && mainFrame && frameId !== mainFrame.id)
+            return;
+
         WI.timelineManager.pageLoadEventFired(timestamp);
     }
 

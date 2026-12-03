@@ -144,14 +144,14 @@ void ProxyingPageAgent::frameNavigated(IPC::Connection& connection, FrameIdentif
     m_frontendDispatcher->frameNavigated(WTF::move(frameObject));
 }
 
-void ProxyingPageAgent::domContentEventFired(double timestamp)
+void ProxyingPageAgent::domContentEventFired(double timestamp, FrameIdentifier frameID)
 {
-    m_frontendDispatcher->domContentEventFired(timestamp);
+    m_frontendDispatcher->domContentEventFired(timestamp, protocolFrameIdForFrameID(frameID));
 }
 
-void ProxyingPageAgent::loadEventFired(double timestamp)
+void ProxyingPageAgent::loadEventFired(double timestamp, FrameIdentifier frameID)
 {
-    m_frontendDispatcher->loadEventFired(timestamp);
+    m_frontendDispatcher->loadEventFired(timestamp, protocolFrameIdForFrameID(frameID));
 }
 
 void ProxyingPageAgent::frameDetached(FrameIdentifier)

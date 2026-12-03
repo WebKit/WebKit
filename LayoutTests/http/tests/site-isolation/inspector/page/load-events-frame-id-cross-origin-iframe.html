@@ -1,0 +1,125 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script>
+function addCrossOriginIFrame() {
+    let crossOriginHost = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
+    let iframe = document.createElement("iframe");
+    iframe.name = "child-frame";
+    iframe.src = `http://${crossOriginHost}:8000/site-isolation/inspector/page/resources/resource-tree-frame.html`;
+    document.body.appendChild(iframe);
+}
+
+function addSameOriginIFrame() {
+    let iframe = document.createElement("iframe");
+    iframe.name = "child-frame";
+    iframe.src = "resources/same-origin-src-frame.html";
+    document.body.appendChild(iframe);
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Page.LoadEvents.FrameId");
+
+    // The frontend does not keep the frameId of these events, so capture the raw payloads at the observer.
+    let reportedFrameIds = {domContentEventFired: [], loadEventFired: []};
+    for (let eventName in reportedFrameIds) {
+        let original = WI.PageObserver.prototype[eventName];
+        WI.PageObserver.prototype[eventName] = function(timestamp, frameId) {
+            reportedFrameIds[eventName].push(frameId);
+            return original.apply(this, arguments);
+        };
+    }
+
+    // Count what reaches the timeline, which shows these events as the markers of the page.
+    let pageMarkerCounts = {pageDOMContentLoadedEventFired: 0, pageLoadEventFired: 0};
+    for (let methodName in pageMarkerCounts) {
+        let original = WI.timelineManager[methodName];
+        WI.timelineManager[methodName] = function() {
+            ++pageMarkerCounts[methodName];
+            return original.apply(this, arguments);
+        };
+    }
+
+    function reset() {
+        for (let eventName in reportedFrameIds)
+            reportedFrameIds[eventName] = [];
+        for (let methodName in pageMarkerCounts)
+            pageMarkerCounts[methodName] = 0;
+    }
+
+    async function waitUntil(predicate) {
+        for (let attempt = 0; attempt < 100; ++attempt) {
+            let result = predicate();
+            if (result)
+                return result;
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        return null;
+    }
+
+    function addSubFrameTestCase({name, description, expression, urlSuffix}) {
+        suite.addTestCase({
+            name,
+            description,
+            async test() {
+                reset();
+                InspectorTest.evaluateInPage(expression);
+
+                let child = await waitUntil(() => WI.networkManager.frames.find((frame) => frame.parentFrame && frame.url && frame.url.endsWith(urlSuffix)));
+                InspectorTest.expectThat(!!child, "Subframe should appear in WI.networkManager.frames.");
+                if (!child)
+                    return;
+
+                InspectorTest.expectThat(await waitUntil(() => reportedFrameIds.domContentEventFired.includes(child.id)), "Page.domContentEventFired should be reported with the frameId of the subframe.");
+                InspectorTest.expectThat(await waitUntil(() => reportedFrameIds.loadEventFired.includes(child.id)), "Page.loadEventFired should be reported with the frameId of the subframe.");
+
+                // Let a second report for the same load arrive before the count is examined.
+                await new Promise((resolve) => setTimeout(resolve, 250));
+
+                // Page.domContentEventFired is not counted: the initial empty document of a frame also dispatches DOMContentLoaded.
+                InspectorTest.expectEqual(reportedFrameIds.loadEventFired.filter((frameId) => frameId === child.id).length, 1, "Page.loadEventFired should be reported once for the subframe.");
+                InspectorTest.expectEqual(pageMarkerCounts.pageDOMContentLoadedEventFired, 0, "The subframe should not mark DOMContentLoaded of the page.");
+                InspectorTest.expectEqual(pageMarkerCounts.pageLoadEventFired, 0, "The subframe should not mark load of the page.");
+            }
+        });
+    }
+
+    addSubFrameTestCase({
+        name: "SiteIsolation.Page.LoadEvents.FrameId.CrossOriginIFrame",
+        description: "The load events of a frame in a different process should be reported with the id of that frame.",
+        expression: "addCrossOriginIFrame()",
+        urlSuffix: "/resource-tree-frame.html",
+    });
+
+    addSubFrameTestCase({
+        name: "SiteIsolation.Page.LoadEvents.FrameId.SameOriginIFrame",
+        description: "The load events of a frame in the process of the main frame should be reported once, with the id of that frame.",
+        expression: "addSameOriginIFrame()",
+        urlSuffix: "/same-origin-src-frame.html",
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Page.LoadEvents.FrameId.MainFrame",
+        description: "The load events of the main frame should be reported once, with the id of the main frame, and should be treated as the load events of the page.",
+        async test() {
+            reset();
+            await InspectorTest.reloadPage();
+
+            InspectorTest.expectThat(await waitUntil(() => reportedFrameIds.domContentEventFired.includes(WI.networkManager.mainFrame.id)), "Page.domContentEventFired should be reported with the frameId of the main frame.");
+            InspectorTest.expectThat(await waitUntil(() => reportedFrameIds.loadEventFired.includes(WI.networkManager.mainFrame.id)), "Page.loadEventFired should be reported with the frameId of the main frame.");
+
+            await new Promise((resolve) => setTimeout(resolve, 250));
+
+            InspectorTest.expectEqual(reportedFrameIds.domContentEventFired.length, 1, "Page.domContentEventFired should be reported once.");
+            InspectorTest.expectEqual(reportedFrameIds.loadEventFired.length, 1, "Page.loadEventFired should be reported once.");
+            InspectorTest.expectEqual(pageMarkerCounts.pageDOMContentLoadedEventFired, 1, "The main frame should mark DOMContentLoaded of the page.");
+            InspectorTest.expectEqual(pageMarkerCounts.pageLoadEventFired, 1, "The main frame should mark load of the page.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<body onload="runTest()">
+<p>Test that Page.domContentEventFired and Page.loadEventFired are reported once for every frame with its frameId under Site Isolation, including a frame in a different process.</p>
+</body>

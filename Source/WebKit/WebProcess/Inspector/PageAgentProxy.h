@@ -72,8 +72,8 @@ public:
     void setShowPaintRects(bool show) { m_showPaintRects = show; }
     void setBootstrapScript(const String& source) { m_bootstrapScript = source; }
 
-    void domContentEventFired() final;
-    void loadEventFired() final;
+    void domContentEventFired(WebCore::LocalFrame&) final;
+    void loadEventFired(WebCore::LocalFrame&) final;
     void frameNavigated(WebCore::LocalFrame&) final;
     void frameDetached(WebCore::LocalFrame&) final;
     void loaderDetachedFromFrame(WebCore::DocumentLoader&) final;

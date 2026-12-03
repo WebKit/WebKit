@@ -340,16 +340,20 @@
     "events": [
         {
             "name": "domContentEventFired",
-            "targetTypes": ["page"],
+            "description": "Fired when a frame has dispatched its DOMContentLoaded event.",
+            "targetTypes": ["page", "web-page"],
             "parameters": [
-                { "name": "timestamp", "type": "number" }
+                { "name": "timestamp", "type": "number" },
+                { "name": "frameId", "$ref": "Network.FrameId", "description": "Id of the frame that has dispatched the DOMContentLoaded event." }
             ]
         },
         {
             "name": "loadEventFired",
-            "targetTypes": ["page"],
+            "description": "Fired when a frame has dispatched its load event.",
+            "targetTypes": ["page", "web-page"],
             "parameters": [
-                { "name": "timestamp", "type": "number" }
+                { "name": "timestamp", "type": "number" },
+                { "name": "frameId", "$ref": "Network.FrameId", "description": "Id of the frame that has dispatched the load event." }
             ]
         },
         {

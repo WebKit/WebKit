@@ -1,0 +1,28 @@
+Test that Page.domContentEventFired and Page.loadEventFired are reported once for every frame with its frameId under Site Isolation, including a frame in a different process.
+
+
+== Running test suite: SiteIsolation.Page.LoadEvents.FrameId
+-- Running test case: SiteIsolation.Page.LoadEvents.FrameId.CrossOriginIFrame
+PASS: Subframe should appear in WI.networkManager.frames.
+PASS: Page.domContentEventFired should be reported with the frameId of the subframe.
+PASS: Page.loadEventFired should be reported with the frameId of the subframe.
+PASS: Page.loadEventFired should be reported once for the subframe.
+PASS: The subframe should not mark DOMContentLoaded of the page.
+PASS: The subframe should not mark load of the page.
+
+-- Running test case: SiteIsolation.Page.LoadEvents.FrameId.SameOriginIFrame
+PASS: Subframe should appear in WI.networkManager.frames.
+PASS: Page.domContentEventFired should be reported with the frameId of the subframe.
+PASS: Page.loadEventFired should be reported with the frameId of the subframe.
+PASS: Page.loadEventFired should be reported once for the subframe.
+PASS: The subframe should not mark DOMContentLoaded of the page.
+PASS: The subframe should not mark load of the page.
+
+-- Running test case: SiteIsolation.Page.LoadEvents.FrameId.MainFrame
+PASS: Page.domContentEventFired should be reported with the frameId of the main frame.
+PASS: Page.loadEventFired should be reported with the frameId of the main frame.
+PASS: Page.domContentEventFired should be reported once.
+PASS: Page.loadEventFired should be reported once.
+PASS: The main frame should mark DOMContentLoaded of the page.
+PASS: The main frame should mark load of the page.
+

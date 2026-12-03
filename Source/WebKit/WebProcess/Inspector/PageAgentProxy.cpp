@@ -114,7 +114,7 @@ CommandResult<void> PageAgentProxy::disable()
     return { };
 }
 
-void PageAgentProxy::domContentEventFired()
+void PageAgentProxy::domContentEventFired(LocalFrame& frame)
 {
     Ref inspectedPage = m_inspectedPage.get();
 
@@ -122,11 +122,11 @@ void PageAgentProxy::domContentEventFired()
     double timestamp = stopwatch->elapsedTime().seconds();
 
     protect(WebProcess::singleton().parentProcessConnection())->send(
-        Messages::ProxyingPageAgent::DomContentEventFired(timestamp),
+        Messages::ProxyingPageAgent::DomContentEventFired(timestamp, frame.frameID()),
         m_page->identifier());
 }
 
-void PageAgentProxy::loadEventFired()
+void PageAgentProxy::loadEventFired(LocalFrame& frame)
 {
     Ref inspectedPage = m_inspectedPage.get();
 
@@ -134,7 +134,7 @@ void PageAgentProxy::loadEventFired()
     double timestamp = stopwatch->elapsedTime().seconds();
 
     protect(WebProcess::singleton().parentProcessConnection())->send(
-        Messages::ProxyingPageAgent::LoadEventFired(timestamp),
+        Messages::ProxyingPageAgent::LoadEventFired(timestamp, frame.frameID()),
         m_page->identifier());
 }
 

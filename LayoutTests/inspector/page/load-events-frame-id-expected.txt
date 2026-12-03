@@ -1,0 +1,21 @@
+Test that Page.domContentEventFired and Page.loadEventFired are reported for every frame with its frameId, and that only those of the main frame mark the load of the page.
+
+
+== Running test suite: Page.LoadEvents.FrameId
+-- Running test case: Page.LoadEvents.FrameId.SubFrame
+PASS: Subframe should appear in WI.networkManager.frames.
+PASS: Page.domContentEventFired should be reported with the frameId of the subframe.
+PASS: Page.loadEventFired should be reported with the frameId of the subframe.
+PASS: Page.domContentEventFired should not be reported for the main frame.
+PASS: Page.loadEventFired should not be reported for the main frame.
+PASS: The subframe should not mark DOMContentLoaded of the page.
+PASS: The subframe should not mark load of the page.
+
+-- Running test case: Page.LoadEvents.FrameId.MainFrame
+PASS: Page.domContentEventFired should be reported with the frameId of the main frame.
+PASS: Page.loadEventFired should be reported with the frameId of the main frame.
+PASS: Page.domContentEventFired should be reported once.
+PASS: Page.loadEventFired should be reported once.
+PASS: The main frame should mark DOMContentLoaded of the page.
+PASS: The main frame should mark load of the page.
+

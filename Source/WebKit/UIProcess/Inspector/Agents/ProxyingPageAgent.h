@@ -123,8 +123,8 @@ private:
 
     // IPC message handlers from WebProcess PageAgentProxy
     void frameNavigated(IPC::Connection&, WebCore::FrameIdentifier, IPC::Untrusted<URL>&&, const String& mimeType, IPC::Untrusted<WebCore::SecurityOriginData>&&, std::optional<WebCore::FrameIdentifier> parentFrameID, const String& name, const String& loaderId);
-    void domContentEventFired(double timestamp);
-    void loadEventFired(double timestamp);
+    void domContentEventFired(double timestamp, WebCore::FrameIdentifier);
+    void loadEventFired(double timestamp, WebCore::FrameIdentifier);
     void frameDetached(WebCore::FrameIdentifier);
 
     void removeAllRegisteredReceivers();
