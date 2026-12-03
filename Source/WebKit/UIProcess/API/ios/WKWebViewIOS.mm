@@ -108,7 +108,6 @@
 #if ENABLE(LOCKDOWN_MODE_API)
 #import "_WKSystemPreferencesInternal.h"
 #import <WebCore/LocalizedStrings.h>
-#import <wtf/spi/cf/CFBundleSPI.h>
 #endif
 
 #if HAVE(UI_EVENT_ATTRIBUTION)
@@ -831,7 +830,7 @@ static UIRectEdge edgesWithinSafeArea(const WebCore::ViewportFitEdges& edges)
     if (_haveSetObscuredInsets)
         return _obscuredInsets;
 
-    return UIEdgeInsetsAdd(UIEdgeInsetsZero, self._scrollViewSystemContentInset, self._effectiveObscuredInsetEdgesAffectedBySafeArea);
+    return WebKit::addEdgeInsets(UIEdgeInsetsZero, self._scrollViewSystemContentInset, self._effectiveObscuredInsetEdgesAffectedBySafeArea);
 }
 
 - (UIEdgeInsets)_contentInsetsFromSystemMinimumLayoutMargins
@@ -872,7 +871,7 @@ static UIRectEdge edgesWithinSafeArea(const WebCore::ViewportFitEdges& edges)
         return _obscuredInsets;
 
     if (auto edges = self._effectiveObscuredInsetEdgesAffectedBySafeArea & self._edgesWithinSafeArea)
-        return UIEdgeInsetsAdd(UIEdgeInsetsZero, self._scrollViewSystemContentInset, edges);
+        return WebKit::addEdgeInsets(UIEdgeInsetsZero, self._scrollViewSystemContentInset, edges);
 
     return UIEdgeInsetsZero;
 }
@@ -891,7 +890,7 @@ static UIRectEdge edgesWithinSafeArea(const WebCore::ViewportFitEdges& edges)
 #else
         auto additionalScrollViewContentInset = self._scrollViewSystemContentInset;
 #endif
-        insets = UIEdgeInsetsAdd(insets, additionalScrollViewContentInset, edges);
+        insets = WebKit::addEdgeInsets(insets, additionalScrollViewContentInset, edges);
     }
 
     return insets;
@@ -908,7 +907,7 @@ static UIRectEdge edgesWithinSafeArea(const WebCore::ViewportFitEdges& edges)
 
     auto safeAreaInsets = self.safeAreaInsets;
 #if PLATFORM(WATCHOS)
-    safeAreaInsets = UIEdgeInsetsAdd(safeAreaInsets, self._contentInsetsFromSystemMinimumLayoutMargins, self._effectiveObscuredInsetEdgesAffectedBySafeArea);
+    safeAreaInsets = WebKit::addEdgeInsets(safeAreaInsets, self._contentInsetsFromSystemMinimumLayoutMargins, self._effectiveObscuredInsetEdgesAffectedBySafeArea);
 #endif
     if (_haveSetObscuredInsets) {
         safeAreaInsets.top = std::max<CGFloat>(0., safeAreaInsets.top - _obscuredInsets.top);
@@ -916,7 +915,7 @@ static UIRectEdge edgesWithinSafeArea(const WebCore::ViewportFitEdges& edges)
         safeAreaInsets.bottom = std::max<CGFloat>(0., safeAreaInsets.bottom - _obscuredInsets.bottom);
         safeAreaInsets.right = std::max<CGFloat>(0., safeAreaInsets.right - _obscuredInsets.right);
     }
-    return UIEdgeInsetsAdd(UIEdgeInsetsZero, safeAreaInsets, edgesBeyondSafeArea);
+    return WebKit::addEdgeInsets(UIEdgeInsetsZero, safeAreaInsets, edgesBeyondSafeArea);
 }
 
 #if ENABLE(UNIFIED_PDF) && HAVE(UIVIEW_RESERVED_REGION)
@@ -2689,7 +2688,7 @@ static WebCore::FloatPoint constrainContentOffset(WebCore::FloatPoint contentOff
     // inside our layoutSubviews implementation, because they aren't updated until afterwards.
     // Instead, depend on the fact that the UIScrollView and WKWebView are in the same coordinate
     // space, and map the WKWebView's own insets into the scroll view manually.
-    return UIEdgeInsetsAdd([_scrollView _contentScrollInset], self.safeAreaInsets, [_scrollView _edgesApplyingSafeAreaInsetsToContentInset]);
+    return WebKit::addEdgeInsets([_scrollView _contentScrollInset], self.safeAreaInsets, [_scrollView _edgesApplyingSafeAreaInsetsToContentInset]);
 }
 
 - (WebCore::FloatSize)activeViewLayoutSize:(const CGRect&)bounds
@@ -2801,14 +2800,14 @@ static WebCore::FloatPoint constrainContentOffset(WebCore::FloatPoint contentOff
 - (BOOL)_updateScrollViewContentInsetsIfNecessary
 {
 #if PLATFORM(WATCHOS)
-    return [_scrollView _setContentScrollInsetInternal:UIEdgeInsetsAdd(UIEdgeInsetsZero, self._contentInsetsFromSystemMinimumLayoutMargins, self._edgesWithinSafeArea)];
+    return [_scrollView _setContentScrollInsetInternal:WebKit::addEdgeInsets(UIEdgeInsetsZero, self._contentInsetsFromSystemMinimumLayoutMargins, self._edgesWithinSafeArea)];
 #else
     // The scroll view can only apply the safe area to all of its edges or to none of them, so when only some of the
     // edges are within the safe area, apply it to those edges here instead.
     auto edges = self._edgesWithinSafeArea;
     if (edges == UIRectEdgeAll || [_scrollView _contentInsetAdjustmentBehaviorWasExternallyOverridden])
         edges = UIRectEdgeNone;
-    return [_scrollView _setContentScrollInsetInternal:UIEdgeInsetsAdd(UIEdgeInsetsZero, self.safeAreaInsets, edges)];
+    return [_scrollView _setContentScrollInsetInternal:WebKit::addEdgeInsets(UIEdgeInsetsZero, self.safeAreaInsets, edges)];
 #endif
 }
 
@@ -4451,7 +4450,7 @@ static bool isLockdownModeWarningNeeded()
         }
 
         RunLoop::mainSingleton().dispatch([message = WTF::move(message), protectedSelf = WTF::move(protectedSelf)] {
-            NSString *appDisplayName = [[NSBundle mainBundle] objectForInfoDictionaryKey:(__bridge NSString *)_kCFBundleDisplayNameKey];
+            NSString *appDisplayName = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleDisplayName"];
             if (!appDisplayName)
                 appDisplayName = [[NSBundle mainBundle] objectForInfoDictionaryKey:(__bridge NSString *)kCFBundleNameKey];
 

@@ -131,6 +131,7 @@
 #import <wtf/BlockObjCExceptions.h>
 #import <wtf/Borrow.h>
 #import <wtf/EnumTraits.h>
+#import <wtf/FileSystem.h>
 #import <wtf/MainThread.h>
 #import <wtf/NakedPtr.h>
 #import <wtf/Ref.h>
@@ -152,7 +153,6 @@
 #if USE(QUICK_LOOK)
 #import <WebCore/LegacyPreviewLoaderClient.h>
 #import <WebCore/QuickLook.h>
-#import <pal/spi/cocoa/NSFileManagerSPI.h>
 #endif
 
 #if HAVE(APP_LINKS)
@@ -1941,7 +1941,7 @@ RefPtr<WebCore::LegacyPreviewLoaderClient> WebFrameLoaderClient::createPreviewLo
 
         ~QuickLookDocumentWriter()
         {
-            [[NSFileManager defaultManager] _web_removeFileOnlyAtPath:m_filePath.get()];
+            FileSystem::deleteFile(m_filePath.get());
         }
 
     private:

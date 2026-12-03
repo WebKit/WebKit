@@ -739,7 +739,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
     // Otherwise, provide what is effectively a constant safeAreaInset.top by adding
     // an additional safeAreaInset at the top equal to the status bar height.
-    return UIEdgeInsetsAdd([self _additionalBottomInsets], UIEdgeInsetsMake(_nonZeroStatusBarHeight, 0, 0, 0), UIRectEdgeAll);
+    return WebKit::addEdgeInsets([self _additionalBottomInsets], UIEdgeInsetsMake(_nonZeroStatusBarHeight, 0, 0, 0), UIRectEdgeAll);
 }
 
 - (void)setPrefersStatusBarHidden:(BOOL)value

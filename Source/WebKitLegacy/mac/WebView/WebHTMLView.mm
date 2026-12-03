@@ -1551,7 +1551,7 @@ NODELETE static NSControlStateValue kit(TriState state)
     WebDynamicScrollBarsView *scrollView = [[[webView mainFrame] frameView] _scrollView];
 
     NSPoint origin = [[self superview] bounds].origin;
-    if (!NSEqualPoints(_private->lastScrollPosition, origin) && ![scrollView inProgrammaticScroll]) {
+    if (!CGPointEqualToPoint(_private->lastScrollPosition, origin) && ![scrollView inProgrammaticScroll]) {
         if (RefPtr coreFrame = core([self _frame])) {
             if (RefPtr coreView = coreFrame->view()) {
                 _private->inScrollPositionChanged = YES;
@@ -3093,7 +3093,7 @@ IGNORE_WARNINGS_END
 #endif
     if (event && event.type == WebEventMouseDown
             && !_private->handlingMouseDownEvent
-            && NSPointInRect([event locationInWindow], [self convertRect:[self visibleRect] toView:nil]))
+            && CGRectContainsPoint([self convertRect:[self visibleRect] toView:nil], [event locationInWindow]))
         return NO;
     return YES;
 }
@@ -3250,7 +3250,7 @@ IGNORE_WARNINGS_END
         // WebView. It would be nice to have a single mechanism instead of two.
         [[self _pluginController] startAllPlugins];
 
-        _private->lastScrollPosition = NSZeroPoint;
+        _private->lastScrollPosition = CGPointZero;
 
 #if PLATFORM(MAC)
         if (!_private->flagsChangedEventMonitor) {
@@ -6323,7 +6323,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
     WebFrame *frame = [self _frame];
 
     if (window) {
-        NSRect screenRect = { thePoint, NSZeroSize };
+        NSRect screenRect = { thePoint, CGSizeZero };
         thePoint = [window convertRectFromScreen:screenRect].origin;
     }
     thePoint = [self convertPoint:thePoint fromView:nil];
@@ -6356,7 +6356,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
     DOMRange *range = [frame _convertNSRangeToDOMRange:theRange];
     if (!range) {
         LOG(TextInput, "firstRectForCharacterRange:(%zu, %zu) -> (0, 0, 0, 0)", theRange.location, theRange.length);
-        return NSZeroRect;
+        return CGRectZero;
     }
     
     ASSERT([range startContainer]);
@@ -6850,7 +6850,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 - (NSRect)selectionRect
 {
     if (![self _hasSelection])
-        return NSZeroRect;
+        return CGRectZero;
     return protect(core([self _frame])->selection())->selectionBounds();
 }
 
@@ -6971,7 +6971,7 @@ static CGImageRef selectionImage(WebCore::LocalFrame* frame, bool forceBlackText
 - (NSRect)selectionImageRect
 {
     if (![self _hasSelection])
-        return NSZeroRect;
+        return CGRectZero;
     return protect(core([self _frame])->selection())->selectionBounds();
 }
 

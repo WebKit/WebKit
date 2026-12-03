@@ -562,12 +562,12 @@ enum {
     if (![[self webFrame] _getVisibleRect:&rendererVisibleRect])
         return [super visibleRect];
 
-    if (NSIsEmptyRect(rendererVisibleRect))
-        return NSZeroRect;
+    if (CGRectIsEmpty(rendererVisibleRect))
+        return CGRectZero;
 
     NSRect viewVisibleRect = [super visibleRect];
-    if (NSIsEmptyRect(viewVisibleRect))
-        return NSZeroRect;
+    if (CGRectIsEmpty(viewVisibleRect))
+        return CGRectZero;
 
     NSRect frame = [self frame];
     // rendererVisibleRect is in the parent's coordinate space, and frame is in the superview's coordinate space.
@@ -575,12 +575,13 @@ enum {
     // the origins (and correcting for flipping), but when we support transforms, we will need to do better than this.
     rendererVisibleRect.origin.x -= frame.origin.x;
     rendererVisibleRect.origin.y = NSMaxY(frame) - NSMaxY(rendererVisibleRect);
-    return NSIntersectionRect(rendererVisibleRect, viewVisibleRect);
+    CGRect visibleRect = CGRectIntersection(rendererVisibleRect, viewVisibleRect);
+    return CGRectIsNull(visibleRect) ? CGRectZero : visibleRect;
 }
 
 - (void)setFrameSize:(NSSize)size
 {
-    if (!NSEqualSizes(size, [self frame].size))
+    if (!CGSizeEqualToSize(size, [self frame].size))
         [self _frameSizeChanged];
 
     [super setFrameSize:size];

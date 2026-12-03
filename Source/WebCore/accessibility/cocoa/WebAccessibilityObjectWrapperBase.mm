@@ -716,7 +716,7 @@ std::optional<SimpleRange> makeDOMRange(Document* document, NSRange range)
         return nil;
     return createNSArray(lines, [self] (const auto& line) {
         return @{
-            @"rect": [NSValue valueWithRect:[self convertRectToSpace:FloatRect(line.first) space:AccessibilityConversionSpace::Screen]],
+            @"rect": makeNSValue<CGRect>([self convertRectToSpace:FloatRect(line.first) space:AccessibilityConversionSpace::Screen]),
             @"text": line.second.get()
         };
     }).autorelease();

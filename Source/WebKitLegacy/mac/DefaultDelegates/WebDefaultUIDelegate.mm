@@ -177,7 +177,7 @@
 - (NSRect)webViewFrame: (WebView *)wv
 {
     NSWindow *window = [wv window];
-    return window == nil ? NSZeroRect : [window frame];
+    return window == nil ? CGRectZero : [window frame];
 }
 
 - (void)webView: (WebView *)wv runJavaScriptAlertPanelWithMessage:(NSString *)message initiatedByFrame:(WebFrame *)frame

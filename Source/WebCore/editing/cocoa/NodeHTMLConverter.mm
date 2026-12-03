@@ -881,7 +881,7 @@ RetainPtr<PlatformColor> HTMLConverter::_colorForElement(Element& element, CSSPr
     if (!result.isValid())
         return nil;
     auto platformResult = cocoaColor(result);
-    if ([[PlatformColorClass clearColor] isEqual:platformResult.get()] || ([platformResult alphaComponent] == 0.0))
+    if ([[PlatformColorClass clearColor] isEqual:platformResult.get()] || !result.isVisible())
         return nil;
     return platformResult;
 }

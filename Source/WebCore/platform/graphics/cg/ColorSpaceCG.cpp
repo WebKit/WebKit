@@ -140,49 +140,49 @@ std::optional<ColorSpaceName> colorSpaceForCGColorSpace(CGColorSpaceRef colorSpa
     // the reset in alphabetical order.
     // FIXME: Consider using a HashMap (with CFHash based keys) rather than the linear set of tests.
 
-    if (CGColorSpaceEqualToColorSpace(colorSpace, sRGBColorSpaceSingleton()))
+    if (safeCFEqual(colorSpace, sRGBColorSpaceSingleton()))
         return ColorSpaceName::SRGB;
 
-    if (CGColorSpaceEqualToColorSpace(colorSpace, extendedSRGBColorSpaceSingleton()))
+    if (safeCFEqual(colorSpace, extendedSRGBColorSpaceSingleton()))
         return ColorSpaceName::ExtendedSRGB;
 
-    if (CGColorSpaceEqualToColorSpace(colorSpace, displayP3ColorSpaceSingleton()))
+    if (safeCFEqual(colorSpace, displayP3ColorSpaceSingleton()))
         return ColorSpaceName::DisplayP3;
 
-    if (CGColorSpaceEqualToColorSpace(colorSpace, linearSRGBColorSpaceSingleton()))
+    if (safeCFEqual(colorSpace, linearSRGBColorSpaceSingleton()))
         return ColorSpaceName::LinearSRGB;
 
-    if (CGColorSpaceEqualToColorSpace(colorSpace, adobeRGB1998ColorSpaceSingleton()))
+    if (safeCFEqual(colorSpace, adobeRGB1998ColorSpaceSingleton()))
         return ColorSpaceName::A98RGB;
 
-    if (CGColorSpaceEqualToColorSpace(colorSpace, extendedAdobeRGB1998ColorSpaceSingleton()))
+    if (safeCFEqual(colorSpace, extendedAdobeRGB1998ColorSpaceSingleton()))
         return ColorSpaceName::ExtendedA98RGB;
 
-    if (CGColorSpaceEqualToColorSpace(colorSpace, extendedDisplayP3ColorSpaceSingleton()))
+    if (safeCFEqual(colorSpace, extendedDisplayP3ColorSpaceSingleton()))
         return ColorSpaceName::ExtendedDisplayP3;
 
-    if (CGColorSpaceEqualToColorSpace(colorSpace, extendedLinearDisplayP3ColorSpaceSingleton()))
+    if (safeCFEqual(colorSpace, extendedLinearDisplayP3ColorSpaceSingleton()))
         return ColorSpaceName::ExtendedLinearDisplayP3;
 
-    if (CGColorSpaceEqualToColorSpace(colorSpace, extendedLinearSRGBColorSpaceSingleton()))
+    if (safeCFEqual(colorSpace, extendedLinearSRGBColorSpaceSingleton()))
         return ColorSpaceName::ExtendedLinearSRGB;
 
-    if (CGColorSpaceEqualToColorSpace(colorSpace, extendedITUR_2020ColorSpaceSingleton()))
+    if (safeCFEqual(colorSpace, extendedITUR_2020ColorSpaceSingleton()))
         return ColorSpaceName::ExtendedRec2020;
 
-    if (CGColorSpaceEqualToColorSpace(colorSpace, extendedROMMRGBColorSpaceSingleton()))
+    if (safeCFEqual(colorSpace, extendedROMMRGBColorSpaceSingleton()))
         return ColorSpaceName::ExtendedProPhotoRGB;
 
-    if (CGColorSpaceEqualToColorSpace(colorSpace, ITUR_2020ColorSpaceSingleton()))
+    if (safeCFEqual(colorSpace, ITUR_2020ColorSpaceSingleton()))
         return ColorSpaceName::Rec2020;
 
-    if (CGColorSpaceEqualToColorSpace(colorSpace, linearDisplayP3ColorSpaceSingleton()))
+    if (safeCFEqual(colorSpace, linearDisplayP3ColorSpaceSingleton()))
         return ColorSpaceName::LinearDisplayP3;
 
-    if (CGColorSpaceEqualToColorSpace(colorSpace, ROMMRGBColorSpaceSingleton()))
+    if (safeCFEqual(colorSpace, ROMMRGBColorSpaceSingleton()))
         return ColorSpaceName::ProPhotoRGB;
 
-    if (CGColorSpaceEqualToColorSpace(colorSpace, xyzD50ColorSpaceSingleton()))
+    if (safeCFEqual(colorSpace, xyzD50ColorSpaceSingleton()))
         return ColorSpaceName::XYZ_D50;
 
     // FIXME: Add support for remaining color spaces to support more direct conversions.

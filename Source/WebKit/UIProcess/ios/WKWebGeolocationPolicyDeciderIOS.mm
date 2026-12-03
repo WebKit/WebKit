@@ -36,15 +36,14 @@
 #import <CoreLocation/CoreLocation.h>
 #import <WebCore/LocalizedStrings.h>
 #import <WebCore/SecurityOrigin.h>
-#import <pal/spi/cocoa/NSFileManagerSPI.h>
 #import <wtf/Deque.h>
+#import <wtf/FileSystem.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/SoftLinking.h>
 #import <wtf/WeakObjCPtr.h>
 #import <wtf/cf/NotificationCenterCF.h>
 #import <wtf/darwin/DispatchExtras.h>
 #import <wtf/darwin/DispatchOSObject.h>
-#import <wtf/spi/cf/CFBundleSPI.h>
 
 SOFT_LINK_FRAMEWORK(CoreLocation)
 
@@ -73,7 +72,7 @@ static bool appHasPreciseLocationPermission()
 static NSString *appDisplayName()
 {
     auto *bundle = [NSBundle mainBundle];
-    NSString *displayName = [bundle objectForInfoDictionaryKey:(__bridge NSString *)_kCFBundleDisplayNameKey];
+    NSString *displayName = [bundle objectForInfoDictionaryKey:@"CFBundleDisplayName"];
     if (!displayName)
         displayName = [bundle objectForInfoDictionaryKey:(__bridge NSString *)kCFBundleNameKey];
     if (!displayName)
@@ -228,7 +227,7 @@ struct PermissionRequest {
     _sites = nil;
 
     dispatch_async(_diskDispatchQueue.get(), ^{
-        [[NSFileManager defaultManager] _web_removeFileOnlyAtPath:[self _siteFile]];
+        FileSystem::deleteFile([self _siteFile]);
     });
 }
 
@@ -236,7 +235,7 @@ struct PermissionRequest {
 {
     NSString *webKitDirectory = [containerDirectory stringByAppendingPathComponent:@"Library/WebKit"];
     if (createIntermediateDirectories)
-        [[NSFileManager defaultManager] _web_createDirectoryAtPathWithIntermediateDirectories:webKitDirectory attributes:nil];
+        [[NSFileManager defaultManager] createDirectoryAtPath:webKitDirectory withIntermediateDirectories:YES attributes:nil error:nil];
     return [webKitDirectory stringByAppendingPathComponent:@"GeolocationSitesV2.plist"];
 }
 

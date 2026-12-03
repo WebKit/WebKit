@@ -110,6 +110,7 @@
 #import <wtf/ListHashSet.h>
 #import <wtf/NativePromise.h>
 #import <wtf/NeverDestroyed.h>
+#import <wtf/ObjCRuntimeExtras.h>
 #import <wtf/RuntimeApplicationChecks.h>
 #import <wtf/darwin/DispatchOSObject.h>
 #import <wtf/TZoneMallocInlines.h>
@@ -4533,7 +4534,7 @@ NSArray* playerKVOPropertiesSingleton()
             else if ([keyPath isEqualToString:@"hasEnabledVideo"])
                 player.hasEnabledVideoDidChange([newValue boolValue]);
             else if ([keyPath isEqualToString:@"presentationSize"])
-                player.presentationSizeDidChange(FloatSize([newValue sizeValue]));
+                player.presentationSizeDidChange(FloatSize(nsValueAs<CGSize>(dynamic_objc_cast<NSValue>(newValue))));
             else if ([keyPath isEqualToString:@"duration"])
                 player.durationDidChange(PAL::toMediaTime([newValue CMTimeValue]));
             else if ([keyPath isEqualToString:@"canPlayFastReverse"])

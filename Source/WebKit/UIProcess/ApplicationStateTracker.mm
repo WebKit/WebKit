@@ -40,6 +40,7 @@
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/cocoa/Entitlements.h>
 #import <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
+#import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/spi/cocoa/SecuritySPI.h>
 #import <wtf/text/TextStream.h>
 
@@ -147,9 +148,32 @@ static void updateApplicationBackgroundState()
     ProcessAndUIAssertion::setProcessStateMonitorEnabled(isApplicationInBackground);
 }
 
+// Matches _UIApplicationIsExtension().
+static bool isApplicationExtension()
+{
+    static bool isExtension = [] {
+        RetainPtr bundle = [NSBundle mainBundle];
+        if ([[bundle bundleURL].pathExtension isEqualToString:@"appex"])
+            return true;
+
+        RetainPtr<NSDictionary> infoDictionary = [bundle infoDictionary];
+        RetainPtr<id> extensionDictionary = [infoDictionary objectForKey:@"NSExtension"];
+        if (!extensionDictionary)
+            return !![infoDictionary objectForKey:@"PlugInKit"];
+
+#if PLATFORM(WATCHOS)
+        // WatchKit apps may have an NSExtension dictionary but are not app extensions.
+        if (RetainPtr extensionInfo = dynamic_objc_cast<NSDictionary>(extensionDictionary.get()); [[extensionInfo objectForKey:@"NSExtensionPointIdentifier"] isEqual:@"com.apple.watchkit"])
+            return false;
+#endif
+        return true;
+    }();
+    return isExtension;
+}
+
 ApplicationType applicationType(UIWindow *window)
 {
-    if (_UIApplicationIsExtension())
+    if (isApplicationExtension())
         return ApplicationType::Extension;
 
     if (WTF::processHasEntitlement("com.apple.UIKit.vends-view-services"_s) && window._isHostedInAnotherProcess)
@@ -352,21 +376,21 @@ void ApplicationStateTracker::setViewController(UIViewController *serviceViewCon
 
     setIsInBackground(isInBackground);
 
-    RELEASE_LOG(ProcessSuspension, "%{public}s has PID %d, host application PID=%d, isInBackground=%d", _UIApplicationIsExtension() ? "Extension" : "ViewService", getpid(), applicationPID, m_isInBackground);
+    RELEASE_LOG(ProcessSuspension, "%{public}s has PID %d, host application PID=%d, isInBackground=%d", isApplicationExtension() ? "Extension" : "ViewService", getpid(), applicationPID, m_isInBackground);
 
     NSNotificationCenter *notificationCenter = [NSNotificationCenter defaultCenter];
     m_didEnterBackgroundObserver = [notificationCenter addObserverForName:viewServiceBackgroundNotificationName object:serviceViewController queue:nil usingBlock:[weakThis = WeakPtr { *this }, applicationPID](NSNotification *) {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
-        RELEASE_LOG(ProcessSuspension, "%{public}s has PID %d, host application PID=%d, didEnterBackground", _UIApplicationIsExtension() ? "Extension" : "ViewService", getpid(), applicationPID);
+        RELEASE_LOG(ProcessSuspension, "%{public}s has PID %d, host application PID=%d, didEnterBackground", isApplicationExtension() ? "Extension" : "ViewService", getpid(), applicationPID);
         protectedThis->applicationDidEnterBackground();
     }];
     m_willEnterForegroundObserver = [notificationCenter addObserverForName:viewServiceForegroundNotificationName object:serviceViewController queue:nil usingBlock:[weakThis = WeakPtr { *this }, applicationPID](NSNotification *) {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
-        RELEASE_LOG(ProcessSuspension, "%{public}s has PID %d, host application PID=%d, willEnterForeground", _UIApplicationIsExtension() ? "Extension" : "ViewService", getpid(), applicationPID);
+        RELEASE_LOG(ProcessSuspension, "%{public}s has PID %d, host application PID=%d, willEnterForeground", isApplicationExtension() ? "Extension" : "ViewService", getpid(), applicationPID);
         protectedThis->applicationWillEnterForeground();
     }];
 }

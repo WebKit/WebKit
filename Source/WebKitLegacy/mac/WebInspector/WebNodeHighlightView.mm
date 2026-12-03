@@ -55,7 +55,7 @@
 
 - (id)initWithWebNodeHighlight:(WebNodeHighlight *)webNodeHighlight
 {
-    self = [self initWithFrame:NSZeroRect];
+    self = [self initWithFrame:CGRectZero];
     if (!self)
         return nil;
 

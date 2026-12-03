@@ -66,6 +66,7 @@
 #import <WebCore/WAKWindow.h>
 #import <WebCore/WebCoreThreadMessage.h>
 #import <wtf/HashMap.h>
+#import <wtf/ObjCRuntimeExtras.h>
 #import <wtf/RefPtr.h>
 #import <wtf/RuntimeApplicationChecks.h>
 #import <wtf/TZoneMallocInlines.h>
@@ -358,7 +359,7 @@ void WebChromeClientIOS::addOrUpdateScrollingLayer(Node* node, PlatformLayer* sc
     RetainPtr domNode = kit(node);
 
     RetainPtr webView = this->webView();
-    [[[webView _UIKitDelegateForwarder] asyncForwarder] webView:webView didCreateOrUpdateScrollingLayer:scrollingLayer withContentsLayer:contentsLayer scrollSize:[NSValue valueWithSize:scrollSize] forNode:domNode
+    [[[webView _UIKitDelegateForwarder] asyncForwarder] webView:webView didCreateOrUpdateScrollingLayer:scrollingLayer withContentsLayer:contentsLayer scrollSize:protect(makeNSValue<CGSize>(scrollSize)) forNode:domNode
         allowHorizontalScrollbar:allowHorizontalScrollbar allowVerticalScrollbar:allowVerticalScrollbar];
 }
 

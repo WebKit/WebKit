@@ -24,16 +24,40 @@
 
 #import "config.h"
 #import "SystemVersion.h"
-#import <pal/spi/cf/CFUtilitiesSPI.h>
+#import <wtf/NeverDestroyed.h>
+#import <wtf/cocoa/TypeCastsCocoa.h>
 
 namespace WebCore {
+
+// Reads the same file as _CFCopySystemVersionDictionary(), which reports the macOS version even in Mac Catalyst processes.
+static RetainPtr<NSDictionary> createSystemVersionDictionary()
+{
+    NSString *path = @"/System/Library/CoreServices/SystemVersion.plist";
+#if PLATFORM(IOS_FAMILY_SIMULATOR)
+    const char* simulatorRoot = getenv("IPHONE_SIMULATOR_ROOT");
+    if (!simulatorRoot)
+        simulatorRoot = getenv("CFFIXED_USER_HOME");
+    if (!simulatorRoot)
+        simulatorRoot = "/";
+    path = [@(simulatorRoot) stringByAppendingString:path];
+#endif
+
+    RetainPtr dictionary = adoptNS([[NSMutableDictionary alloc] initWithContentsOfFile:path]);
+    if (RetainPtr buildVersionOverride = [dictionary objectForKey:@"ProductBuildVersionOverride"])
+        [dictionary setObject:buildVersionOverride.get() forKey:@"ProductBuildVersion"];
+    return dictionary;
+}
+
+NSDictionary *systemVersionDictionarySingleton()
+{
+    static NeverDestroyed<RetainPtr<NSDictionary>> dictionary = createSystemVersionDictionary();
+    return dictionary.get().get();
+}
 
 static RetainPtr<NSString> createSystemMarketingVersion()
 {
     // Can't use -[NSProcessInfo operatingSystemVersionString] because it has too much stuff we don't want.
-    auto systemVersionDictionary = adoptCF(_CFCopySystemVersionDictionary());
-    RetainPtr productVersion = static_cast<CFStringRef>(CFDictionaryGetValue(systemVersionDictionary.get(), _kCFSystemVersionProductVersionKey));
-    return adoptNS([(__bridge NSString *)productVersion.get() copy]);
+    return adoptNS([dynamic_objc_cast<NSString>([systemVersionDictionarySingleton() objectForKey:@"ProductVersion"]) copy]);
 }
 
 NSString *systemMarketingVersionSingleton()

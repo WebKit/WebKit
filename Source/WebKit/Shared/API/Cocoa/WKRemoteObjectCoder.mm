@@ -89,10 +89,6 @@ bool methodSignaturesAreCompatible(NSString *wire, NSString *local)
 - (NSString *)_typeString;
 @end
 
-@interface NSCoder ()
-- (BOOL)validateClassSupportsSecureCoding:(Class)objectClass;
-@end
-
 @implementation WKRemoteObjectEncoder {
     const RefPtr<API::Dictionary> _rootDictionary;
     RefPtr<API::Array> _objectStream;
@@ -861,6 +857,37 @@ static void checkIfClassIsAllowed(WKRemoteObjectDecoder *decoder, Class objectCl
     crashWithClassName(objectClass);
 }
 
+static bool classOverridesSelector(Class objectClass, SEL selector)
+{
+    IMP implementation = class_getMethodImplementation(objectClass, selector);
+    if (!implementation)
+        return false;
+
+    RetainPtr<Class> superclass = class_getSuperclass(objectClass);
+    if (!superclass)
+        return true;
+
+    if (implementation != class_getMethodImplementation(superclass, selector))
+        return true;
+
+    return class_getInstanceMethod(objectClass, selector) != class_getInstanceMethod(superclass, selector);
+}
+
+// Matches -[NSCoder validateClassSupportsSecureCoding:].
+static bool classSupportsSecureCoding(Class objectClass)
+{
+    if (![objectClass conformsToProtocol:@protocol(NSSecureCoding)] || ![objectClass respondsToSelector:@selector(supportsSecureCoding)] || ![objectClass supportsSecureCoding])
+        return false;
+
+    // The first class in the hierarchy that implements -initWithCoder: must also implement +supportsSecureCoding.
+    for (RetainPtr<Class> currentClass = objectClass; currentClass; currentClass = class_getSuperclass(currentClass)) {
+        if (classOverridesSelector(currentClass, @selector(initWithCoder:)))
+            return classOverridesSelector(protect(object_getClass(currentClass)), @selector(supportsSecureCoding));
+    }
+
+    return true;
+}
+
 static void validateClass(WKRemoteObjectDecoder *decoder, Class objectClass)
 {
     ASSERT(objectClass);
@@ -872,7 +899,7 @@ static void validateClass(WKRemoteObjectDecoder *decoder, Class objectClass)
         return;
 
     @try {
-        if (![decoder validateClassSupportsSecureCoding:objectClass])
+        if (!classSupportsSecureCoding(objectClass))
             [NSException raise:NSInvalidUnarchiveOperationException format:@"Object of class \"%@\" does not support NSSecureCoding.", objectClass];
     } @catch(NSException *exception) {
         crashWithClassName(objectClass);

@@ -43,13 +43,10 @@
 #import <stdio.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/cocoa/SpanCocoa.h>
+#import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/darwin/DarwinExtras.h>
 #import <wtf/text/CString.h>
 #import <wtf/text/WTFString.h>
-
-@interface NSBundle (WKAppDetails)
-- (CFBundleRef)_cfBundle;
-@end
 
 namespace WebKit {
 using namespace WebCore;
@@ -141,6 +138,8 @@ bool InjectedBundle::initialize(const WebProcessCreationParameters& parameters, 
         }
     }
 
+    RetainPtr cfBundle = adoptCF(CFBundleCreate(kCFAllocatorDefault, bridge_cast([m_platformBundle bundleURL])));
+
     if (!initializeFunction) {
         NSError *error = nil;
         if (![m_platformBundle preflightAndReturnError:&error]) {
@@ -151,11 +150,11 @@ bool InjectedBundle::initialize(const WebProcessCreationParameters& parameters, 
             RELEASE_LOG_ERROR(Process, "InjectedBundle::initialize failed - loadAndReturnError failed for [%{public}s]: %{public}@", makeUTF8CString(m_path), error);
             return false;
         }
-        initializeFunction = std::bit_cast<WKBundleInitializeFunctionPtr>(CFBundleGetFunctionPointerForName(RetainPtr { [m_platformBundle _cfBundle] }.get(), CFSTR("WKBundleInitialize")));
+        initializeFunction = std::bit_cast<WKBundleInitializeFunctionPtr>(CFBundleGetFunctionPointerForName(cfBundle.get(), CFSTR("WKBundleInitialize")));
     }
 
     if (!additionalClassesForParameterCoderFunction)
-        additionalClassesForParameterCoderFunction = std::bit_cast<WKBundleAdditionalClassesForParameterCoderFunctionPtr>(CFBundleGetFunctionPointerForName(RetainPtr { [m_platformBundle _cfBundle] }.get(), CFSTR("WKBundleAdditionalClassesForParameterCoder")));
+        additionalClassesForParameterCoderFunction = std::bit_cast<WKBundleAdditionalClassesForParameterCoderFunctionPtr>(CFBundleGetFunctionPointerForName(cfBundle.get(), CFSTR("WKBundleAdditionalClassesForParameterCoder")));
 
     // Update list of valid classes for the parameter coder
     if (additionalClassesForParameterCoderFunction)

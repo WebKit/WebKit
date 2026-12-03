@@ -66,13 +66,6 @@ symbols = [
 
 [[legacy]]
 selectors = [
-    { name = "rectValue", class = "?" },
-    { name = "valueWithRect:", class = "?" },
-]
-requires = [ "!HAVE_WK_SECURE_CODING_PKPAYMENT" ]
-
-[[legacy]]
-selectors = [
     { name = "paymentServicesMerchantURLForAPIType:completion:", class = "?" },
 ]
 requires = [ "!HAVE_PASSKIT_PAYMENT_SERVICES_MERCHANT_URL_IS_DELEGATED" ]
@@ -176,7 +169,6 @@ selectors = [
     { name = "_backlightLevel", class = "?" },
     { name = "_beginPinningInputViews", class = "?" },
     { name = "_cancelAllTouches", class = "?" },
-    { name = "_cfBundle", class = "?" },
     { name = "_checkmarkOffset", class = "?" },
     { name = "_classForObjectAtArgumentIndex:", class = "?" },
     { name = "_completeStoppedInteractiveTransition", class = "?" },
@@ -262,8 +254,6 @@ selectors = [
     { name = "_typeString", class = "?" },
     { name = "_uikitTextSuggestion", class = "?" },
     { name = "_unmodifiedInput", class = "?" },
-    { name = "_web_createDirectoryAtPathWithIntermediateDirectories:attributes:", class = "?" },
-    { name = "_webkit_URLByRemovingFragment", class = "?" },
     { name = "accessibilityConvertPointFromSceneReferenceCoordinates:", class = "?" },
     { name = "accessibilityConvertRectToSceneReferenceCoordinates:", class = "?" },
     { name = "accessibilityRelayNotification:notificationData:", class = "?" },
@@ -473,7 +463,6 @@ selectors = [
     { name = "resultForURL:identifier:selectedText:results:context:extendedContext:", class = "?" },
     { name = "rotationState", class = "?" },
     { name = "runTime", class = "?" },
-    { name = "safeValueForKey:", class = "?" },
     { name = "serviceLookupResults", class = "?" },
     { name = "setAPIType:", class = "?" },
     { name = "setActionInfoLiveTextButtonDisabled:", class = "?" },
@@ -502,7 +491,6 @@ selectors = [
     { name = "setContextAfterSelection:", class = "?" },
     { name = "setContextBefore:", class = "?" },
     { name = "setContextBeforeSelection:", class = "?" },
-    { name = "setContinuousCorners:", class = "?" },
     { name = "setCurrentAttributionStringWithFormat:auditToken:", class = "?" },
     { name = "setCurrentAttributionWebsiteString:auditToken:", class = "?" },
     { name = "setDelay:", class = "?" },
@@ -619,7 +607,6 @@ selectors = [
     { name = "updateToPosition:", class = "?" },
     { name = "userAgentString", class = "?" },
     { name = "usesInputSystemUI", class = "?" },
-    { name = "validateClassSupportsSecureCoding:", class = "?" },
     { name = "visibleFrame", class = "?" },
     { name = "visiblePeripheralFrame", class = "?" },
     { name = "webProcessPlugInBrowserContextController:didSameDocumentNavigationForFrame:", class = "?" },
@@ -627,7 +614,6 @@ selectors = [
     { name = "_performAsDataOwner:block:", class = "?" },
     { name = "_referenceBounds", class = "?" },
     { name = "_strictlyUnarchivedObjectOfClasses:fromData:error:", class = "?" },
-    { name = "_web_removeFileOnlyAtPath:", class = "?" },
     { name = "addCommitHandler:forPhase:", class = "?" },
     { name = "bundleProxyWithAuditToken:error:", class = "?" },
     { name = "coreResult", class = "?" },
@@ -706,7 +692,6 @@ symbols = [
     "SecTrustCopyInfo",
     "TCCAccessPreflight",
     "UIBacklightLevelChangedNotification",
-    "UIEdgeInsetsAdd",
     "UIImageDataWriteToSavedPhotosAlbum",
     "UIKeyboardEnabledInputModesAllowChineseTransliterationForText",
     "UIKeyboardEnabledInputModesAllowOneToManyShortcuts",
@@ -744,14 +729,11 @@ symbols = [
     "_CFPrefsSetDirectModeEnabled",
     "_CFPrefsSetReadOnly",
     "_MGCacheValid",
-    "_UIApplicationIsExtension",
     "_UIDragInteractionDefaultLiftDelay",
     "_UISceneDidCompleteSystemSnapshotSequence",
     "_UISceneWillBeginSystemSnapshotSequence",
     "_UIWindowSceneEnhancedWindowingModeChanged",
     "__NSMakeSpecialForwardingCaptureBlock",
-    "_kCFBundleDisplayNameKey",
-    "_kCFBundleShortVersionStringKey",
     "bootstrap_look_up",
     "kAXSAccessibilityPreferenceDomain",
     "kAXSApplicationAccessibilityEnabledNotification",
@@ -888,15 +870,6 @@ requires = [
     # <wtf/PlatformHave.h>.
     "USE_APPLE_INTERNAL_SDK"
 ]
-
-# The public iOS build uses CGGeometry methods instead of internal only
-# NSGeometry methods. Clean up in rdar://6669434.
-[[legacy]]
-symbols = [
-    "NSIntersectionRect",
-    "NSIsEmptyRect",
-]
-requires = ["USE_APPLE_INTERNAL_SDK"]
 
 [[legacy]]
 selectors = [

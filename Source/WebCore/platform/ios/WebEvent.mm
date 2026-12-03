@@ -30,6 +30,7 @@
 
 #import "KeyEventCocoa.h"
 #import <wtf/Assertions.h>
+#import <wtf/ObjCRuntimeExtras.h>
 #import <wtf/RetainPtr.h>
 
 #if PLATFORM(IOS_FAMILY)
@@ -294,7 +295,7 @@ static NSString *normalizedStringWithAppKitCompatibilityMapping(NSString *charac
     BOOL shouldAddComma = NO;
     NSMutableString *description = [NSMutableString string];
     for (NSValue *value in locations) {
-        CGPoint point = [value pointValue];
+        CGPoint point = nsValueAs<CGPoint>(value);
         [description appendFormat:@"%@(%f, %f)", (shouldAddComma ? @", " : @""), point.x, point.y];
         shouldAddComma = YES;
     }

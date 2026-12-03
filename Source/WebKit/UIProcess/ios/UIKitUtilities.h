@@ -91,6 +91,7 @@ RetainPtr<UIAlertController> createUIAlertController(NSString *title, NSString *
 UIScrollView *scrollViewForTouches(NSSet<UITouch *> *);
 UIRectEdge uiRectEdgeForSide(WebCore::BoxSide);
 UIEdgeInsets maxEdgeInsets(const UIEdgeInsets&, const UIEdgeInsets&);
+UIEdgeInsets addEdgeInsets(const UIEdgeInsets&, const UIEdgeInsets&, UIRectEdge);
 WebCore::FloatBoxExtent floatBoxExtent(const UIEdgeInsets&);
 UIEdgeInsets uiEdgeInsets(const WebCore::FloatBoxExtent&);
 

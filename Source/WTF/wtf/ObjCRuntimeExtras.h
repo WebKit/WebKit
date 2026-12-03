@@ -70,6 +70,20 @@ bool nsValueHasObjCType(NSValue *value)
     return equalSpans(unsafeSpan([value objCType]), objcEncode<Type>());
 }
 
+template<typename Type>
+NSValue *makeNSValue(const Type& value)
+{
+    return [NSValue valueWithBytes:&value objCType:@encode(Type)];
+}
+
+template<typename Type>
+Type nsValueAs(NSValue *value)
+{
+    Type result { };
+    [value getValue:&result size:sizeof(result)];
+    return result;
+}
+
 template<typename ReturnType>
 bool methodHasReturnType(NSMethodSignature *signature)
 {
@@ -82,7 +96,9 @@ using WTF::class_copyIvarListSpan;
 using WTF::class_copyMethodListSpan;
 using WTF::class_copyPropertyListSpan;
 using WTF::class_copyProtocolListSpan;
+using WTF::makeNSValue;
 using WTF::methodHasReturnType;
+using WTF::nsValueAs;
 using WTF::nsValueHasObjCType;
 using WTF::objcEncode;
 using WTF::property_copyAttributeListSpan;

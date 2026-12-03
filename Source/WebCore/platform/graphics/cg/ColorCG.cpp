@@ -249,7 +249,7 @@ ColorComponents<float, 4> platformConvertColorComponents(ColorSpaceName inputCol
     static NeverDestroyed<ThreadSpecific<std::pair<RetainPtr<CGColorSpaceRef>, RetainPtr<CGColorTransformRef>>>> cachedTransform;
     auto& [cachedSpace, transform] = *cachedTransform.get();
     RetainPtr outputColorSpacePlatform = outputColorSpace.platformColorSpace();
-    if (!transform || !CGColorSpaceEqualToColorSpace(cachedSpace.get(), outputColorSpacePlatform.get())) {
+    if (!transform || !safeCFEqual(cachedSpace.get(), outputColorSpacePlatform.get())) {
         cachedSpace = WTF::move(outputColorSpacePlatform);
         transform = adoptCF(CGColorTransformCreate(cachedSpace.get(), nullptr));
     }

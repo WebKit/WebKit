@@ -47,14 +47,6 @@ classes = [
 ]
 requires = ["HAVE_LOCKDOWN_MODE_FRAMEWORK"]
 
-# The public iOS build uses CGGeometry methods instead of internal only
-# NSGeometry methods. Clean up in rdar://6669434.
-[[legacy]]
-symbols = [
-    "NSEqualRects",
-]
-requires = ["USE_APPLE_INTERNAL_SDK"]
-
 [[legacy]]
 selectors = [
     { name = "_setTitle:", class = "?" },
@@ -188,8 +180,6 @@ classes = [
     "__AVPlayerLayerView",
 ]
 selectors = [
-    { name = "RTFDFromRange:documentAttributes:", class = "?" },
-    { name = "RTFFromRange:documentAttributes:", class = "?" },
     { name = "__openXPC_and_CBApplicationDidBecomeActive__", class = "?" },
     { name = "_accessibilityUnregister", class = "?" },
     { name = "_attributedStringForRange:", class = "?" },
@@ -210,7 +200,6 @@ selectors = [
     { name = "_setMaximumRecognitionDuration:", class = "?" },
     { name = "_standardMarkerAttributesForAttributes:", class = "?" },
     { name = "_web_URLWithString:relativeToURL:", class = "?" },
-    { name = "_web_createFileAtPath:contents:attributes:", class = "?" },
     { name = "_web_localizedDescription", class = "?" },
     { name = "_webcore_releaseOnWebThread", class = "?" },
     { name = "_webcore_releaseWithWebThreadLock", class = "?" },
@@ -218,7 +207,6 @@ selectors = [
     { name = "acquireWithHandler:invalidationHandler:", class = "?" },
     { name = "activateTokenWithServerResponse:error:", class = "?" },
     { name = "addNetworkReachableObserver:selector:", class = "?" },
-    { name = "alphaComponent", class = "?" },
     { name = "alphaThreshold", class = "?" },
     { name = "applicationMetadata", class = "?" },
     { name = "apr", class = "?" },
@@ -254,8 +242,6 @@ selectors = [
     { name = "initWithMediaEnvironment:", class = "?" },
     { name = "initWithPlayerLayerView:", class = "?" },
     { name = "initWithPublicKey:error:", class = "?" },
-    { name = "initWithRTF:documentAttributes:", class = "?" },
-    { name = "initWithRTFD:documentAttributes:", class = "?" },
     { name = "initWithStorageDirectoryAtURL:", class = "?" },
     { name = "initWithText:selectedRange:", class = "?" },
     { name = "initWithType:location:", class = "?" },
@@ -275,7 +261,6 @@ selectors = [
     { name = "openToBuyThresholdAmount", class = "?" },
     { name = "optionID", class = "?" },
     { name = "pictureInPicturePlayerLayerView", class = "?" },
-    { name = "pointValue", class = "?" },
     { name = "previewFileName", class = "?" },
     { name = "previewRequest", class = "?" },
     { name = "previewResponse", class = "?" },
@@ -329,7 +314,6 @@ selectors = [
     { name = "sharedNetworkObserver", class = "?" },
     { name = "sharedTextEffectsWindowForWindowScene:", class = "?" },
     { name = "signature", class = "RSABSSATokenReady" },
-    { name = "sizeValue", class = "?" },
     { name = "startRoutingVideoToPictureInPicturePlayerLayerView", class = "?" },
     { name = "stopRoutingVideoToPictureInPicturePlayerLayerView", class = "?" },
     { name = "supportedOptions", class = "?" },
@@ -339,7 +323,6 @@ selectors = [
     { name = "valueForTimeStamp:", class = "?" },
     { name = "valueTimingWithAnchorValue:anchorTimeStamp:rate:", class = "?" },
     { name = "valueWithCAColorMatrix:", class = "?" },
-    { name = "valueWithRect:", class = "?" },
     { name = "videoView", class = "?" },
     { name = "viewControllerForView:", class = "?" },
     { name = "webScriptNameForKey:", class = "?" },
@@ -383,7 +366,6 @@ symbols = [
     "CCRSAGetKeyComponents",
     "CCRSAGetKeyType",
     "CGColorSpaceCopyICCProfileDescription",
-    "CGColorSpaceEqualToColorSpace",
     "CGColorTransformConvertColorComponents",
     "CGColorTransformCreate",
     "CGContextCreateWithDelegate",
@@ -549,7 +531,6 @@ symbols = [
     "NSEditorDocumentAttribute",
     "NSGeneratorDocumentAttribute",
     "NSKeywordsDocumentAttribute",
-    "NSLocalizedFileSizeDescription",
     "NSModificationTimeDocumentAttribute",
     "NSNoIndexDocumentAttribute",
     "NSSubjectDocumentAttribute",
@@ -599,9 +580,7 @@ symbols = [
     "WPNotificationUserInfoResourceTypeKey",
     "WPResourceDataChangedNotificationName",
     "_AXSEnhanceTextLegibilityEnabled",
-    "_CFCopySystemVersionDictionary",
     "_CFRunLoopSetPerCalloutAutoreleasepoolEnabled",
-    "_kCFSystemVersionProductVersionKey",
     "_kCFURLCachePartitionKey",
     "_kCFURLConnectionPropertyShouldSniff",
     "_kCFURLStorageSessionIsPrivate",

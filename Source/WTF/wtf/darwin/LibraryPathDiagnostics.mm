@@ -30,6 +30,7 @@
 #include "config.h"
 #include <wtf/darwin/LibraryPathDiagnostics.h>
 
+#include <Foundation/NSBundle.h>
 #include <dlfcn.h>
 #include <notify.h>
 #include <os/log.h>
@@ -41,7 +42,6 @@
 #include <wtf/cf/TypeCastsCF.h>
 #include <wtf/darwin/DispatchExtras.h>
 #include <wtf/posix/POSIXExtras.h>
-#include <wtf/spi/cf/CFPrivSPI.h>
 #include <wtf/spi/darwin/dyldSPI.h>
 
 #if HAVE(CHIRP_SPI)
@@ -150,7 +150,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 
 void LibraryPathDiagnosticsLogger::logExecutablePath(void)
 {
-    logString(std::initializer_list<String> { "Path"_s }, FileSystem::realPath(String::fromUTF8(_CFProcessPath())));
+    logString(std::initializer_list<String> { "Path"_s }, FileSystem::realPath(NSBundle.mainBundle.executablePath));
 }
 
 void LibraryPathDiagnosticsLogger::logDYLDSharedCacheInfo(void)

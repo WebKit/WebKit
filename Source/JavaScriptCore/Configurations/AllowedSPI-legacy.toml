@@ -3,7 +3,6 @@
 
 [[legacy]]
 selectors = [
-    { name = "_web_looksLikeIPAddress", class = "?" },
     { name = "matchedLanguagesFromAvailableLanguages:forPreferredLanguages:", class = "?" },
     { name = "minimizedLanguagesFromLanguages:", class = "?" },
 ]
@@ -17,7 +16,6 @@ symbols = [
     "SecTaskCopyValueForEntitlement",
     "SecTaskCreateFromSelf",
     "SecTaskCreateWithAuditToken",
-    "_CFProcessPath",
     "_CFXPCCreateCFObjectFromXPCMessage",
     "_CFXPCCreateXPCMessageWithCFObject",
     "_dyld_get_image_uuid",

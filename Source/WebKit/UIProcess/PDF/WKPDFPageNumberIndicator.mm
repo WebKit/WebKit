@@ -29,6 +29,7 @@
 #if ENABLE(PDF_PAGE_NUMBER_INDICATOR)
 
 #import "UIKitSPI.h"
+#import "UIKitUtilities.h"
 #import "WKWebViewIOS.h"
 #import <WebCore/LocalizedStrings.h>
 #import <pal/system/ios/UserInterfaceIdiom.h>
@@ -115,7 +116,7 @@ static constexpr Seconds indicatorMoveDuration { 0.3_s };
     if (!webView)
         return;
 
-    UIEdgeInsets insets = UIEdgeInsetsAdd([webView _computedUnobscuredSafeAreaInset], [webView _computedObscuredInset], UIRectEdgeAll);
+    UIEdgeInsets insets = WebKit::addEdgeInsets([webView _computedUnobscuredSafeAreaInset], [webView _computedObscuredInset], UIRectEdgeAll);
     [self _moveToPoint:UIEdgeInsetsInsetRect(frame, insets).origin animated:NO completionHandler:[view = retainPtr(self)](bool originMoved, bool finished) {
         if (!originMoved || !finished)
             return;

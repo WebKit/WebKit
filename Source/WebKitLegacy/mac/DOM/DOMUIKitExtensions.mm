@@ -65,6 +65,7 @@
 #import <WebCore/VisiblePosition.h>
 #import <WebCore/VisibleUnits.h>
 #import <WebCore/WAKAppKitStubs.h>
+#import <wtf/ObjCRuntimeExtras.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
 using WebCore::Node;
@@ -153,7 +154,7 @@ static WebCore::Node* firstNodeAfter(const WebCore::BoundaryPoint& point)
 {
     NSArray *rects = nil;
     NSRect bounds = [self boundingBox];
-    if (!NSIsEmptyRect(bounds)) {
+    if (!CGRectIsEmpty(bounds)) {
         if ([self isKindOfClass:[DOMElement class]]) {
             DOMDocument *document = [self ownerDocument];
             DOMCSSStyleDeclaration *style = [document getComputedStyle:checked_objc_cast<DOMElement>(self) pseudoElement:@""];
@@ -164,7 +165,7 @@ static WebCore::Node* firstNodeAfter(const WebCore::BoundaryPoint& point)
     }
 
     if (![rects count])
-        rects = @[[NSValue valueWithRect:bounds]];
+        rects = @[makeNSValue<CGRect>(bounds)];
 
     return rects;
 }
@@ -173,7 +174,7 @@ static WebCore::Node* firstNodeAfter(const WebCore::BoundaryPoint& point)
 {
     NSArray *quads = nil;
     NSRect bounds = [self boundingBox];
-    if (!NSIsEmptyRect(bounds)) {
+    if (!CGRectIsEmpty(bounds)) {
         if ([self isKindOfClass:[DOMElement class]]) {
             DOMDocument *document = [self ownerDocument];
             DOMCSSStyleDeclaration *style = [document getComputedStyle:checked_objc_cast<DOMElement>(self) pseudoElement:@""];
@@ -195,13 +196,13 @@ static WebCore::Node* firstNodeAfter(const WebCore::BoundaryPoint& point)
     
     if (is<RenderBox>(renderer)) {
         WebCore::LayoutRoundedRect::Radii radii = downcast<RenderBox>(*renderer).borderRadii();
-        return @[[NSValue valueWithSize:(WebCore::FloatSize)radii.topLeft()],
-            [NSValue valueWithSize:(WebCore::FloatSize)radii.topRight()],
-            [NSValue valueWithSize:(WebCore::FloatSize)radii.bottomLeft()],
-            [NSValue valueWithSize:(WebCore::FloatSize)radii.bottomRight()]];
+        return @[makeNSValue<CGSize>((WebCore::FloatSize)radii.topLeft()),
+            makeNSValue<CGSize>((WebCore::FloatSize)radii.topRight()),
+            makeNSValue<CGSize>((WebCore::FloatSize)radii.bottomLeft()),
+            makeNSValue<CGSize>((WebCore::FloatSize)radii.bottomRight())];
     }
-    NSValue *emptyValue = [NSValue valueWithSize:CGSizeZero];
-    return @[emptyValue, emptyValue, emptyValue, emptyValue];
+    RetainPtr emptyValue = makeNSValue(CGSizeZero);
+    return @[emptyValue.get(), emptyValue.get(), emptyValue.get(), emptyValue.get()];
 }
 
 - (BOOL)containsOnlyInlineObjects
@@ -350,7 +351,7 @@ static WebCore::Node* firstNodeAfter(const WebCore::BoundaryPoint& point)
 
 - (NSArray *)boundingBoxesWithOwner:(DOMNode *)owner
 {
-    return @[[NSValue valueWithRect:[self boundingBoxWithOwner:owner]]];
+    return @[makeNSValue<CGRect>([self boundingBoxWithOwner:owner])];
 }
 
 - (NSArray *)absoluteQuadsWithOwner:(DOMNode *)owner

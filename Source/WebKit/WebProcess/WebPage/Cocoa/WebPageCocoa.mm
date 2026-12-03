@@ -1686,10 +1686,13 @@ static void drawPDFPage(PDFDocument *pdfDocument, CFIndex pageIndex, CGContextRe
 
     RetainPtr<PDFPage> pdfPage = [pdfDocument pageAtIndex:pageIndex];
     NSRect cropBox = [pdfPage boundsForBox:kPDFDisplayBoxCropBox];
-    if (NSIsEmptyRect(cropBox))
+    if (CGRectIsEmpty(cropBox))
         cropBox = [pdfPage boundsForBox:kPDFDisplayBoxMediaBox];
-    else
-        cropBox = NSIntersectionRect(cropBox, [pdfPage boundsForBox:kPDFDisplayBoxMediaBox]);
+    else {
+        cropBox = CGRectIntersection(cropBox, [pdfPage boundsForBox:kPDFDisplayBoxMediaBox]);
+        if (CGRectIsNull(cropBox))
+            cropBox = CGRectZero;
+    }
 
     // Always auto-rotate PDF content regardless of the paper orientation.
     NSInteger rotation = [pdfPage rotation];

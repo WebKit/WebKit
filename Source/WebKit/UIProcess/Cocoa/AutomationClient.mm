@@ -35,7 +35,6 @@
 #import <wtf/RunLoop.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
-#import <wtf/spi/cf/CFBundleSPI.h>
 #import <wtf/text/WTFString.h>
 
 namespace WebKit {
@@ -115,7 +114,7 @@ String AutomationClient::browserName() const
 
     // Fall back to using the unlocalized app name (i.e., 'Safari').
     RetainPtr appBundle = [NSBundle mainBundle];
-    if (RetainPtr displayName = dynamic_objc_cast<NSString>(appBundle.get().infoDictionary[bridge_cast(_kCFBundleDisplayNameKey)]))
+    if (RetainPtr displayName = dynamic_objc_cast<NSString>(appBundle.get().infoDictionary[@"CFBundleDisplayName"]))
         return displayName.get();
     return dynamic_objc_cast<NSString>(appBundle.get().infoDictionary[bridge_cast(kCFBundleNameKey)]);
 }
@@ -127,7 +126,7 @@ String AutomationClient::browserVersion() const
 
     // Fall back to using the app short version (i.e., '11.1.1').
     RetainPtr appBundle = [NSBundle mainBundle];
-    return dynamic_objc_cast<NSString>(appBundle.get().infoDictionary[bridge_cast(_kCFBundleShortVersionStringKey)]);
+    return dynamic_objc_cast<NSString>(appBundle.get().infoDictionary[@"CFBundleShortVersionString"]);
 }
 
 } // namespace WebKit

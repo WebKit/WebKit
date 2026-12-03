@@ -409,6 +409,16 @@ UIEdgeInsets maxEdgeInsets(const UIEdgeInsets& a, const UIEdgeInsets& b)
     );
 }
 
+UIEdgeInsets addEdgeInsets(const UIEdgeInsets& a, const UIEdgeInsets& b, UIRectEdge edges)
+{
+    return UIEdgeInsetsMake(
+        (edges & UIRectEdgeTop) ? a.top + b.top : a.top,
+        (edges & UIRectEdgeLeft) ? a.left + b.left : a.left,
+        (edges & UIRectEdgeBottom) ? a.bottom + b.bottom : a.bottom,
+        (edges & UIRectEdgeRight) ? a.right + b.right : a.right
+    );
+}
+
 WebCore::FloatBoxExtent floatBoxExtent(const UIEdgeInsets& insets)
 {
     return {

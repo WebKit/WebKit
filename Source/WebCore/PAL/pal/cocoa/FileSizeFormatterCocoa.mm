@@ -26,13 +26,13 @@
 #import "config.h"
 #import "FileSizeFormatter.h"
 
-#import "NSFileSizeFormatterSPI.h"
+#import <Foundation/NSByteCountFormatter.h>
 
 namespace PAL {
 
 AtomString fileSizeDescription(uint64_t size)
 {
-    return NSLocalizedFileSizeDescription(size, 0, 0);
+    return [NSByteCountFormatter stringFromByteCount:static_cast<long long>(size) countStyle:NSByteCountFormatterCountStyleFile];
 }
 
 } // namespace PAL

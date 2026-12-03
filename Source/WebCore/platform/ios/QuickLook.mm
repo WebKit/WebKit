@@ -134,7 +134,7 @@ NSString *createTemporaryFileForQuickLook(NSString *fileName)
     }
 
     NSString *contentPath = [downloadDirectory stringByAppendingPathComponent:fileName.lastPathComponent];
-    if (![fileManager _web_createFileAtPath:contentPath contents:nil attributes:temporaryFileAttributesSingleton()]) {
+    if (![fileManager createFileAtPath:contentPath contents:nil attributes:temporaryFileAttributesSingleton()]) {
         LOG_ERROR("Failed to create QuickLook temporary file at path %@.", contentPath);
         return nil;
     }

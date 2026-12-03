@@ -53,7 +53,7 @@
 #import <WebCore/Color.h>
 #import <WebCore/InspectorFrontendClientLocal.h>
 #import <WebCore/LocalizedStrings.h>
-#import <pal/spi/cf/CFUtilitiesSPI.h>
+#import <WebCore/SystemVersion.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
 #import <wtf/CompletionHandler.h>
@@ -1436,13 +1436,13 @@ String WebInspectorUIProxy::inspectorTestPageURL()
 
 DebuggableInfoData WebInspectorUIProxy::infoForLocalDebuggable()
 {
-    RetainPtr plist = bridge_cast(adoptCF(_CFCopySystemVersionDictionary()));
+    RetainPtr plist = WebCore::systemVersionDictionarySingleton();
 
     DebuggableInfoData result;
     result.debuggableType = Inspector::DebuggableType::WebPage;
     result.targetPlatformName = "macOS"_s;
-    result.targetBuildVersion = checked_objc_cast<NSString>(plist.get()[static_cast<NSString *>(_kCFSystemVersionBuildVersionKey)]);
-    result.targetProductVersion = checked_objc_cast<NSString>(plist.get()[static_cast<NSString *>(_kCFSystemVersionProductUserVisibleVersionKey)]);
+    result.targetBuildVersion = checked_objc_cast<NSString>([plist objectForKey:@"ProductBuildVersion"]);
+    result.targetProductVersion = checked_objc_cast<NSString>([plist objectForKey:@"ProductUserVisibleVersion"]);
     result.targetIsSimulator = false;
 
     return result;

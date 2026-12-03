@@ -197,7 +197,7 @@ bool WebExtension::validateResourceData(NSURL *resourceURL, NSData *resourceData
     if (!staticCode)
         return false;
 
-    RetainPtr<__CFBundle> bundle = m_bundle.get()._cfBundle;
+    RetainPtr bundle = adoptCF(CFBundleCreate(kCFAllocatorDefault, bridge_cast(m_bundle.get().bundleURL)));
     NSURL *bundleSupportFilesURL = CFBridgingRelease(CFBundleCopySupportFilesDirectoryURL(bundle.get()));
     NSString *bundleSupportFilesURLString = bundleSupportFilesURL.absoluteString;
     NSString *resourceURLString = resourceURL.absoluteString;

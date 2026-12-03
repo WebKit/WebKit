@@ -151,7 +151,7 @@ bool operator==(const ColorSpace& a, const ColorSpace& b)
 #if USE(CG)
     // Do not protect the platformColorSpace here as it is not strictly required for safety and
     // this code is performance sensitive.
-    SUPPRESS_UNRETAINED_ARG return CGColorSpaceEqualToColorSpace(a.platformColorSpace(), b.platformColorSpace());
+    SUPPRESS_UNRETAINED_ARG return safeCFEqual(a.platformColorSpace(), b.platformColorSpace());
 #elif USE(SKIA)
     return SkColorSpace::Equals(a.platformColorSpace().get(), b.platformColorSpace().get());
 #else

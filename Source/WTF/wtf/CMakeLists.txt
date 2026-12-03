@@ -744,7 +744,6 @@ elseif (APPLE)
         darwin/XPCObjectPtr.h
 
         spi/cf/CFBundleSPI.h
-        spi/cf/CFPrivSPI.h
         spi/cf/CFRunLoopSPI.h
         spi/cf/CFStringSPI.h
 

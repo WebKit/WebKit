@@ -157,7 +157,6 @@ typedef NS_OPTIONS(unsigned int, CADisableUpdateMask) {
 @property BOOL inheritsTiming;
 @property BOOL needsLayoutOnGeometryChange;
 @property BOOL shadowPathIsBounds;
-@property BOOL continuousCorners;
 @property CGFloat contentsEDRStrength;
 #if HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
 @property (getter=isSeparated) BOOL separated;

@@ -41,10 +41,6 @@ DECLARE_SYSTEM_HEADER
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface NSBundle ()
-- (null_unspecified CFBundleRef)_cfBundle;
-@end
-
 #if PLATFORM(IOS_FAMILY)
 @interface NSDistributedNotificationCenter : NSNotificationCenter
 + (NSDistributedNotificationCenter *)defaultCenter;

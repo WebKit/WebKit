@@ -331,7 +331,7 @@ RefPtr<SharedBuffer> Editor::dataInRTFDFormat(NSAttributedString *string)
     ASSERT(!containsRemoteFrameContentMarkers(string));
 
     BEGIN_BLOCK_OBJC_EXCEPTIONS
-    return SharedBuffer::create(retainPtr([string RTFDFromRange:NSMakeRange(0, length) documentAttributes:@{ }]).get());
+    return SharedBuffer::create(retainPtr([string dataFromRange:NSMakeRange(0, length) documentAttributes:@{ NSDocumentTypeDocumentAttribute: NSRTFDTextDocumentType } error:nil]).get());
     END_BLOCK_OBJC_EXCEPTIONS
 
     return nullptr;
@@ -346,7 +346,7 @@ RefPtr<SharedBuffer> Editor::dataInRTFFormat(NSAttributedString *string)
     ASSERT(!containsRemoteFrameContentMarkers(string));
 
     BEGIN_BLOCK_OBJC_EXCEPTIONS
-    return SharedBuffer::create(retainPtr([string RTFFromRange:NSMakeRange(0, length) documentAttributes:@{ }]).get());
+    return SharedBuffer::create(retainPtr([string dataFromRange:NSMakeRange(0, length) documentAttributes:@{ NSDocumentTypeDocumentAttribute: NSRTFTextDocumentType } error:nil]).get());
     END_BLOCK_OBJC_EXCEPTIONS
 
     return nullptr;

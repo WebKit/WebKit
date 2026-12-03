@@ -9,9 +9,6 @@ classes = [
 ]
 selectors = [
     { name = "_scrollTo:animate:", class = "?" },
-    { name = "_web_hasCaseInsensitivePrefix:", class = "?" },
-    { name = "_web_removeFileOnlyAtPath:", class = "?" },
-    { name = "_web_stringByExpandingTildeInPath", class = "?" },
     { name = "_webthread_webView:didFinishDocumentLoadForFrame:", class = "?" },
     { name = "_webthread_webView:didFinishLoadForFrame:", class = "?" },
     { name = "_webthread_webView:tileDidDraw:", class = "?" },
@@ -31,11 +28,9 @@ selectors = [
     { name = "pluginViewWithArguments:", class = "?" },
     { name = "policyForOrigin:", class = "?" },
     { name = "populateVisitedLinksForWebView:", class = "?" },
-    { name = "rectValue", class = "?" },
     { name = "setCanDrawConcurrently:", class = "?" },
     { name = "setContainingWindow:", class = "?" },
     { name = "showNotification:fromWebView:", class = "?" },
-    { name = "valueWithSize:", class = "?" },
     { name = "viewWillClose", class = "?" },
     { name = "webCryptoMasterKeyForWebView:", class = "?" },
     { name = "webFrame:didFinishLoadWithError:", class = "?" },
@@ -84,7 +79,6 @@ selectors = [
     { name = "webView:updateHistoryTitle:forURL:", class = "?" },
     { name = "webView:updateHistoryTitle:forURL:inFrame:", class = "?" },
     { name = "webViewCanCheckGeolocationAuthorizationStatus:", class = "?" },
-    { name = "valueWithRect:", class = "?" },
     ]
 symbols = [
     "_kCFStreamSocketSetNoDelay",
@@ -101,19 +95,3 @@ symbols = [
     "CGContextSetBaseCTM",
     "MGGetBoolAnswer",
 ]
-
-# The public iOS build uses CGGeometry methods instead of internal only NSGeometry methods.
-# Clean up in rdar://6669434.
-[[legacy]]
-symbols = [
-    "NSEqualPoints",
-    "NSEqualSizes",
-    "NSInsetRect",
-    "NSIntersectionRect",
-    "NSIsEmptyRect",
-    "NSPointInRect",
-    "NSZeroPoint",
-    "NSZeroRect",
-    "NSZeroSize",
-]
-requires = ["USE_APPLE_INTERNAL_SDK"]

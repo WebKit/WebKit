@@ -285,6 +285,7 @@
 #import <wtf/LogInitialization.h>
 #import <wtf/MainThread.h>
 #import <wtf/MathExtras.h>
+#import <wtf/ObjCRuntimeExtras.h>
 #import <wtf/ProcessPrivilege.h>
 #import <wtf/RAMSize.h>
 #import <wtf/RefPtr.h>
@@ -4270,7 +4271,7 @@ IGNORE_WARNINGS_END
     if (!view || !view->isTrackingRepaints())
         return nil;
     return createNSArray(view->trackedRepaintRects(), [] (auto& rect) {
-        return [NSValue valueWithRect:snappedIntRect(WebCore::LayoutRect { rect })];
+        return makeNSValue<CGRect>(snappedIntRect(WebCore::LayoutRect { rect }));
     }).autorelease();
 }
 
@@ -5332,7 +5333,7 @@ IGNORE_WARNINGS_END
 #endif
         ASSERT([arguments objectForKey:@"frame"]);
         NSValue *frameValue = [arguments objectForKey:@"frame"];
-        NSRect frame = (frameValue ? [frameValue rectValue] : NSZeroRect);
+        NSRect frame = (frameValue ? nsValueAs<CGRect>(frameValue) : CGRectZero);
         NSString *frameName = [arguments objectForKey:@"frameName"];
         NSString *groupName = [arguments objectForKey:@"groupName"];
         self = [self initWithFrame:frame frameName:frameName groupName:groupName];
@@ -7162,7 +7163,7 @@ static WebFrameView *containingFrameView(NSView *view)
 
         WebFrameView *mainFrameView = [frame frameView];
         float scale = [[mainFrameView documentView] scale];
-        auto plainWhiteView = adoptNS([[WebPlainWhiteView alloc] initWithFrame:NSZeroRect]);
+        RetainPtr plainWhiteView = adoptNS([[WebPlainWhiteView alloc] initWithFrame:CGRectZero]);
         [plainWhiteView setScale:scale];
         [plainWhiteView setFrame:[mainFrameView bounds]];
         [mainFrameView _setDocumentView:plainWhiteView.get()];
@@ -7637,16 +7638,16 @@ static NSAppleEventDescriptor* aeDescFromJSValue(JSC::JSGlobalObject* lexicalGlo
             RetainPtr<NSView<WebMultipleTextMatches>> documentView = (NSView <WebMultipleTextMatches> *)view;
             NSRect documentViewVisibleRect = [documentView.get() visibleRect];
             for (NSValue *rect in [documentView.get() rectsForTextMatches]) {
-                NSRect r = [rect rectValue];
+                NSRect r = nsValueAs<CGRect>(rect);
                 // Clip rect to document view's visible rect so rect is confined to subframe
-                r = NSIntersectionRect(r, documentViewVisibleRect);
-                if (NSIsEmptyRect(r))
+                r = CGRectIntersection(r, documentViewVisibleRect);
+                if (CGRectIsEmpty(r))
                     continue;
 
                 @autoreleasepool {
                     // Convert rect to our coordinate system
                     r = [documentView.get() convertRect:r toView:self];
-                    [result addObject:[NSValue valueWithRect:r]];
+                    [result addObject:protect(makeNSValue(r))];
                 }
             }
         }

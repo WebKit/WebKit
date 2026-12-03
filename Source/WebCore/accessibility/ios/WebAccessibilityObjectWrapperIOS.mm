@@ -2954,7 +2954,7 @@ static RenderObject* rendererForView(WAKView* view)
     });
 
     return createNSArray(rects, [self] (const auto& rect) {
-        return [NSValue valueWithRect:[self convertRectToSpace:FloatRect(rect) space:AccessibilityConversionSpace::Screen]];
+        return [NSValue valueWithCGRect:[self convertRectToSpace:FloatRect(rect) space:AccessibilityConversionSpace::Screen]];
     }).autorelease();
 }
 
@@ -2971,7 +2971,7 @@ static RenderObject* rendererForView(WAKView* view)
     if (geometries.isEmpty())
         return nil;
     return createNSArray(geometries, [&] (auto& geometry) {
-        return [NSValue valueWithRect:[self convertRectToSpace:FloatRect(geometry.rect()) space:AccessibilityConversionSpace::Screen]];
+        return [NSValue valueWithCGRect:[self convertRectToSpace:FloatRect(geometry.rect()) space:AccessibilityConversionSpace::Screen]];
     }).autorelease();
 }
 

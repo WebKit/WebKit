@@ -725,7 +725,7 @@ bool WebContentReader::readRTFD(SharedBuffer& buffer)
     if (frame->settings().preferMIMETypeForImages() || !frame->document())
         return false;
 
-    auto string = adoptNS([[NSAttributedString alloc] initWithRTFD:buffer.createNSData().get() documentAttributes:nullptr]);
+    RetainPtr string = adoptNS([[NSAttributedString alloc] initWithData:buffer.createNSData().get() options:@{ NSDocumentTypeDocumentOption: NSRTFDTextDocumentType } documentAttributes:nil error:nil]);
     auto fragment = createFragment(frame, string.get());
     if (!fragment)
         return false;
@@ -739,7 +739,7 @@ bool WebContentMarkupReader::readRTFD(SharedBuffer& buffer)
     Ref frame = this->frame();
     if (!frame->document())
         return false;
-    auto string = adoptNS([[NSAttributedString alloc] initWithRTFD:buffer.createNSData().get() documentAttributes:nullptr]);
+    RetainPtr string = adoptNS([[NSAttributedString alloc] initWithData:buffer.createNSData().get() options:@{ NSDocumentTypeDocumentOption: NSRTFDTextDocumentType } documentAttributes:nil error:nil]);
     auto fragment = createFragment(frame, string.get());
     if (!fragment)
         return false;
@@ -754,7 +754,7 @@ bool WebContentReader::readRTF(SharedBuffer& buffer)
     if (frame->settings().preferMIMETypeForImages())
         return false;
 
-    auto string = adoptNS([[NSAttributedString alloc] initWithRTF:buffer.createNSData().get() documentAttributes:nullptr]);
+    RetainPtr string = adoptNS([[NSAttributedString alloc] initWithData:buffer.createNSData().get() options:@{ NSDocumentTypeDocumentOption: NSRTFTextDocumentType } documentAttributes:nil error:nil]);
     auto fragment = createFragment(frame, string.get());
     if (!fragment)
         return false;
@@ -768,7 +768,7 @@ bool WebContentMarkupReader::readRTF(SharedBuffer& buffer)
     Ref frame = this->frame();
     if (!frame->document())
         return false;
-    auto string = adoptNS([[NSAttributedString alloc] initWithRTF:buffer.createNSData().get() documentAttributes:nullptr]);
+    RetainPtr string = adoptNS([[NSAttributedString alloc] initWithData:buffer.createNSData().get() options:@{ NSDocumentTypeDocumentOption: NSRTFTextDocumentType } documentAttributes:nil error:nil]);
     auto fragment = createFragment(frame, string.get());
     if (!fragment)
         return false;

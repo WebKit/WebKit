@@ -22,10 +22,12 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+@class NSDictionary;
 @class NSString;
 
 namespace WebCore {
 
+WEBCORE_EXPORT NSDictionary *systemVersionDictionarySingleton();
 WEBCORE_EXPORT NSString *systemMarketingVersionSingleton();
 
 }

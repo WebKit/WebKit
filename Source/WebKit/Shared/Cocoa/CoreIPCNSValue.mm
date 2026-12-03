@@ -51,7 +51,7 @@ auto CoreIPCNSValue::valueFromNSValue(NSValue *nsValue) -> Value
         return IPCRange { nsValue.rangeValue.location, nsValue.rangeValue.length };
 
     if (nsValueHasObjCType<CGRect>(nsValue))
-        return nsValue.rectValue;
+        return nsValueAs<CGRect>(nsValue);
 
     return makeUniqueRef<CoreIPCNSCFObject>(nsValue);
 }
@@ -71,7 +71,7 @@ RetainPtr<id> CoreIPCNSValue::toID() const
         WTF::switchOn(wrappedValue, [&](const IPCRange& range) {
             result = [NSValue valueWithRange:NSMakeRange(range.location, range.length)];
         }, [&](const WebCore::DoubleRect& rect) {
-            result = [NSValue valueWithRect:rect.toCG()];
+            result = makeNSValue(rect.toCG());
         }, [&](const UniqueRef<CoreIPCNSCFObject>& object) {
             result = object->toID();
         });

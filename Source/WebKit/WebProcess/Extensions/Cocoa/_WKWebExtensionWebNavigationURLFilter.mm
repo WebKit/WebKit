@@ -33,8 +33,8 @@
 #if ENABLE(WK_WEB_EXTENSIONS)
 
 #import "WebExtensionUtilities.h"
-#import <WebKit/WebNSURLExtras.h>
 #import <wtf/RetainPtr.h>
+#import <wtf/cocoa/NSURLExtras.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/text/MakeString.h>
 
@@ -218,6 +218,11 @@ static NSString * const portsKey = @"ports";
     return self;
 }
 
+static NSString *absoluteStringWithoutFragment(NSURL *url)
+{
+    return WTF::URLByTruncatingOneCharacterBeforeComponent(url, kCFURLComponentFragment).absoluteString;
+}
+
 - (BOOL)matchesURL:(NSURL *)url
 {
     NSString *stringValue = _value;
@@ -252,11 +257,11 @@ static NSString * const portsKey = @"ports";
     case PredicateTypeQuerySuffix:
         return [url.query hasSuffix:stringValue];
     case PredicateTypeURLContains:
-        return [url._webkit_URLByRemovingFragment.absoluteString containsString:stringValue];
+        return [absoluteStringWithoutFragment(url) containsString:stringValue];
     case PredicateTypeURLEquals:
-        return [url._webkit_URLByRemovingFragment.absoluteString isEqualToString:stringValue];
+        return [absoluteStringWithoutFragment(url) isEqualToString:stringValue];
     case PredicateTypeURLMatches: {
-        NSString *stringForMatching = url._webkit_URLByRemovingFragment.absoluteString;
+        NSString *stringForMatching = absoluteStringWithoutFragment(url);
         return [regexValue rangeOfFirstMatchInString:stringForMatching options:0 range:NSMakeRange(0, stringForMatching.length)].location != NSNotFound;
     }
     case PredicateTypeOriginAndPathMatches: {
@@ -267,9 +272,9 @@ static NSString * const portsKey = @"ports";
         return [regexValue rangeOfFirstMatchInString:stringForMatching options:0 range:NSMakeRange(0, stringForMatching.length)].location != NSNotFound;
     }
     case PredicateTypeURLPrefix:
-        return [url._webkit_URLByRemovingFragment.absoluteString hasPrefix:stringValue];
+        return [absoluteStringWithoutFragment(url) hasPrefix:stringValue];
     case PredicateTypeURLSuffix:
-        return [url._webkit_URLByRemovingFragment.absoluteString hasSuffix:stringValue];
+        return [absoluteStringWithoutFragment(url) hasSuffix:stringValue];
     case PredicateTypeSchemes:
         return [stringArrayValue containsObject:url.scheme];
     case PredicateTypePorts:
