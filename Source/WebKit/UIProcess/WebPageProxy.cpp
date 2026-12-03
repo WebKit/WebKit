@@ -18172,6 +18172,19 @@ void WebPageProxy::queryPermission(const ClientOrigin& clientOrigin, const Permi
         return;
     }
 
+#if ENABLE(MEDIA_STREAM)
+    // The automation session decides getUserMedia for the pages it controls without asking the UI client
+    // (see UserMediaPermissionRequestManagerProxy), so the UI client's per-site decisions don't apply to them.
+    // The callback reports "prompt" until the page has been granted or refused the device, which is what
+    // WPT's permissions.setPermission tests expect from a new automation session.
+    if ((descriptor.name == PermissionName::Camera || descriptor.name == PermissionName::Microphone) && m_controlledByAutomation) {
+        if (RefPtr automationSession = configuration().processPool().automationSession()) {
+            callback(automationSession->shouldAllowGetUserMediaForPage(*this) ? PermissionState::Prompt : PermissionState::Denied);
+            return;
+        }
+    }
+#endif
+
     Ref origin = API::SecurityOrigin::create(clientOrigin.topOrigin);
     m_uiClient->queryPermission(name, origin, WTF::move(callback));
 }
