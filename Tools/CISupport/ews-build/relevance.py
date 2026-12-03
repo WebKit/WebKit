@@ -403,6 +403,11 @@ WEBDRIVER_TESTS = Relevance(include=[
     re.compile(rb'Source/WebKit/UIProcess/Automation/', re.IGNORECASE),
     re.compile(rb'Source/WebKit/WebProcess/Automation/', re.IGNORECASE),
     re.compile(rb'Source/WebKit/Shared/Automation/', re.IGNORECASE),
+    # Automation code outside those directories: the Cocoa API that MiniBrowser drives, the clients behind
+    # it, and the script that turns the atoms into sources.
+    re.compile(rb'^Source/WebKit/(.*/)?[^/]*automation[^/]*$', re.IGNORECASE),
+    # The protocol generator writes the Automation and WebDriver BiDi dispatchers and protocol objects.
+    re.compile(rb'^Source/JavaScriptCore/inspector/scripts/(codegen/|generate-inspector-protocol-bindings\.py$)', re.IGNORECASE),
     re.compile(rb'Source/WebCore/automation/', re.IGNORECASE),
     re.compile(rb'Source/WebCore/Modules/webdriver/', re.IGNORECASE),
     re.compile(rb'Tools/MiniBrowser/mac/', re.IGNORECASE),
