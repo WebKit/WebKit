@@ -2190,6 +2190,8 @@ void WebPageProxy::close()
     internals().processAwaitingMouseEventReply = std::nullopt;
     flushPendingMouseEventCallbacks();
     internals().keyEventQueue.clear();
+    m_pendingCrossProcessFocusSearchCount = 0;
+    m_isDeferringKeyEventsForCrossProcessFocusSearch = false;
     flushPendingKeyEventCallbacks();
 #if ENABLE(TOUCH_EVENTS) && !ENABLE(IOS_TOUCH_EVENTS)
     if (m_wheelEventCoalescer)
@@ -5823,6 +5825,10 @@ bool WebPageProxy::handleKeyboardEvent(Ref<NativeWebKeyboardEvent>&& event)
 
     // Otherwise, sent from DidReceiveEvent message handler.
     if (internals().keyEventQueue.size() == 1) {
+        if (m_pendingCrossProcessFocusSearchCount) {
+            m_isDeferringKeyEventsForCrossProcessFocusSearch = true;
+            return true;
+        }
         LOG(KeyHandling, " UI process: sent keyEvent from handleKeyboardEvent");
         sendKeyEvent(WTF::move(event));
     }
@@ -16400,9 +16406,13 @@ void WebPageProxy::keyEventHandlingCompleted(bool handled)
 
     bool canProcessMoreKeyEvents = !internals().keyEventQueue.isEmpty();
     if (canProcessMoreKeyEvents && m_mainFrame) {
-        Ref nextEvent = internals().keyEventQueue.first();
-        LOG(KeyHandling, " UI process: sent keyEvent from keyEventHandlingCompleted");
-        sendKeyEvent(WTF::move(nextEvent));
+        if (m_pendingCrossProcessFocusSearchCount)
+            m_isDeferringKeyEventsForCrossProcessFocusSearch = true;
+        else {
+            Ref nextEvent = internals().keyEventQueue.first();
+            LOG(KeyHandling, " UI process: sent keyEvent from keyEventHandlingCompleted");
+            sendKeyEvent(WTF::move(nextEvent));
+        }
     }
 
     // The call to doneWithKeyEvent may close this WebPage.
@@ -16655,6 +16665,32 @@ void WebPageProxy::resetFocusedFrameIfInProcess(const WebProcessProxy& process)
             return;
         webProcess.send(Messages::WebPage::FocusedFrameProcessDidTerminate(frameID), pageID);
     });
+}
+
+void WebPageProxy::crossProcessFocusSearchWillStart()
+{
+    ++m_pendingCrossProcessFocusSearchCount;
+}
+
+void WebPageProxy::crossProcessFocusSearchDidFinish(WebFrameProxy* frameToFocus)
+{
+    if (frameToFocus && frameToFocus->page() == this) {
+        m_focusedFrame = frameToFocus;
+        if (RefPtr parentFrame = frameToFocus->parentFrame()) {
+            Ref parentProcess = parentFrame->process();
+            if (parentProcess->hasConnection())
+                broadcastFocusedFrameToOtherProcesses(protect(parentProcess->connection()), frameToFocus->frameID());
+        }
+    }
+
+    if (!m_pendingCrossProcessFocusSearchCount || --m_pendingCrossProcessFocusSearchCount)
+        return;
+
+    if (!std::exchange(m_isDeferringKeyEventsForCrossProcessFocusSearch, false) || internals().keyEventQueue.isEmpty() || !m_mainFrame)
+        return;
+
+    Ref nextEvent = internals().keyEventQueue.first();
+    sendKeyEvent(WTF::move(nextEvent));
 }
 
 void WebPageProxy::focusedFrameChanged(IPC::Connection& connection, std::optional<FrameIdentifier>&& frameID)
@@ -17345,6 +17381,8 @@ void WebPageProxy::resetStateAfterProcessExited(ProcessTerminationReason termina
     internals().lastFrameHandlingMouseMove = std::nullopt;
     flushPendingMouseEventCallbacks();
     internals().keyEventQueue.clear();
+    m_pendingCrossProcessFocusSearchCount = 0;
+    m_isDeferringKeyEventsForCrossProcessFocusSearch = false;
     flushPendingKeyEventCallbacks();
     if (m_wheelEventCoalescer)
         m_wheelEventCoalescer->clear();

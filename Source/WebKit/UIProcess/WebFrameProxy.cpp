@@ -1255,12 +1255,25 @@ void WebFrameProxy::findFocusableElementDescendingIntoRemoteFrame(WebCore::Focus
         return;
     }
 
-    sendWithAsyncReply(Messages::WebFrame::FindFocusableElementDescendingIntoRemoteFrame(direction, focusEventData, shouldFocusElement), WTF::move(completionHandler));
+    page->crossProcessFocusSearchWillStart();
+    sendWithAsyncReply(Messages::WebFrame::FindFocusableElementDescendingIntoRemoteFrame(direction, focusEventData, shouldFocusElement), [protectedThis = Ref { *this }, shouldFocusElement, completionHandler = WTF::move(completionHandler)](WebCore::FoundElementInRemoteFrame foundElement) mutable {
+        completionHandler(foundElement);
+        RefPtr page = protectedThis->page();
+        if (!page)
+            return;
+        bool frameWillBeFocused = foundElement == WebCore::FoundElementInRemoteFrame::No && shouldFocusElement == WebCore::ShouldFocusElement::Yes;
+        page->crossProcessFocusSearchDidFinish(frameWillBeFocused ? protectedThis.ptr() : nullptr);
+    });
 }
 
 void WebFrameProxy::findFocusableElementContinuingFromFrame(WebCore::FocusDirection direction, WebCore::FrameIdentifier frameID, const WebCore::FocusEventData& focusEventData, WebCore::ShouldFocusElement shouldFocusElement)
 {
-    send(Messages::WebFrame::FindFocusableElementContinuingFromFrame(direction, frameID, focusEventData, shouldFocusElement));
+    if (RefPtr page = m_page)
+        page->crossProcessFocusSearchWillStart();
+    sendWithAsyncReply(Messages::WebFrame::FindFocusableElementContinuingFromFrame(direction, frameID, focusEventData, shouldFocusElement), [weakPage = m_page] {
+        if (RefPtr page = weakPage)
+            page->crossProcessFocusSearchDidFinish(nullptr);
+    });
 }
 
 void WebFrameProxy::scrollRectToVisibleContinuingFromFrame(WebCore::FrameIdentifier childFrameID, const WebCore::IntRect& rectInChildFrameView, const WebCore::ScrollRectToVisibleOptions& options)

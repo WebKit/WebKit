@@ -1855,7 +1855,7 @@ void WebFrame::findFocusableElementDescendingIntoRemoteFrame(WebCore::FocusDirec
         if (RefPtr localFrame = dynamicDowncast<LocalFrame>(m_coreFrame.get())) {
             if (RefPtr page = localFrame->page()) {
                 auto result = page->focusController().findFocusableElementStartingWithLocalFrame(direction, focusEventData, *localFrame, shouldFocusElement);
-                if (result.element)
+                if (result.element || result.continuedSearchInRemoteFrame == WebCore::ContinuedSearchInRemoteFrame::Yes)
                     foundElementInRemoteFrame = WebCore::FoundElementInRemoteFrame::Yes;
             }
         }
@@ -1864,15 +1864,13 @@ void WebFrame::findFocusableElementDescendingIntoRemoteFrame(WebCore::FocusDirec
     completionHandler(foundElementInRemoteFrame);
 }
 
-void WebFrame::findFocusableElementContinuingFromFrame(WebCore::FocusDirection direction, WebCore::FrameIdentifier frameID, const WebCore::FocusEventData& focusEventData, WebCore::ShouldFocusElement shouldFocusElement)
+void WebFrame::findFocusableElementContinuingFromFrame(WebCore::FocusDirection direction, WebCore::FrameIdentifier frameID, const WebCore::FocusEventData& focusEventData, WebCore::ShouldFocusElement shouldFocusElement, CompletionHandler<void()>&& completionHandler)
 {
-    if (!m_coreFrame)
-        return;
-
     if (RefPtr localFrame = dynamicDowncast<LocalFrame>(m_coreFrame.get())) {
         if (RefPtr page = localFrame->page())
             page->focusController().findFocusableElementContinuingFromFrame(direction, frameID, focusEventData, *localFrame, shouldFocusElement);
     }
+    completionHandler();
 }
 
 void WebFrame::scrollRectToVisibleContinuingFromFrame(WebCore::FrameIdentifier childFrameID, const WebCore::IntRect& rectInChildFrameView, const WebCore::ScrollRectToVisibleOptions& options)

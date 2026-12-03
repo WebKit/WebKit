@@ -803,7 +803,8 @@ FocusableElementSearchResult FocusController::findFocusableElementInDocumentOrde
     if (continuingRemoteSearch == ContinuingRemoteSearch::No)
         document->updateLayoutIgnorePendingStylesheets();
 
-    auto findResult = findFocusableElementAcrossFocusScope(direction, FocusNavigationScope::scopeOf(scopeNode ? *scopeNode : *document), startingNode.get(), focusEventData, shouldFocusElement);
+    auto scope = FocusNavigationScope::scopeOf(scopeNode ? *scopeNode : *document);
+    auto findResult = continuingRemoteSearch == ContinuingRemoteSearch::Yes ? findFocusableElementWithinScope(direction, scope, startingNode.get(), focusEventData, shouldFocusElement) : findFocusableElementAcrossFocusScope(direction, scope, startingNode.get(), focusEventData, shouldFocusElement);
     if (findResult.continuedSearchInRemoteFrame == ContinuedSearchInRemoteFrame::Yes) {
         // In currently supported cases (e.g. descendant-frame-only search), the following steps occurs in the remote frame's WebContent process
         // FIXME: Make sure they happen in all cases (e.g. searching sibling frames)
