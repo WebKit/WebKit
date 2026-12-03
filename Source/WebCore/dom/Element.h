@@ -908,7 +908,10 @@ public:
     RefPtr<Element> findAnchorElementForLink(String& outAnchorName);
 
     ExceptionOr<Ref<WebAnimation>> animate(JSC::JSGlobalObject&, JSC::Strong<JSC::JSObject>&&, Variant<double, KeyframeAnimationOptions>&&);
+    // FIXME: Remove the #if once WebKit no longer builds Swift with Swift 6.3.
+#if !defined(__swift__) || __swift__ >= 60400
     Vector<Ref<WebAnimation>> getAnimations(std::optional<GetAnimationsOptions>);
+#endif
 
     String description() const override;
     String debugDescription() const override;
