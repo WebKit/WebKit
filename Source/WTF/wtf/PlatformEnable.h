@@ -1212,3 +1212,7 @@
 #define RELEASE_LOG_DISABLED 1
 #endif
 #endif
+
+#if !defined(ENABLE_PARKABLE_STRINGS)
+#define ENABLE_PARKABLE_STRINGS 0
+#endif
