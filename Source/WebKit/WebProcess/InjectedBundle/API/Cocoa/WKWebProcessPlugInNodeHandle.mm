@@ -33,17 +33,16 @@
 #import <WebCore/HTMLTextFormControlElement.h>
 #import <WebCore/IntRect.h>
 #import <WebCore/NativeImage.h>
-#import <WebCore/WebCoreObjCExtras.h>
 #import <wtf/AlignedStorage.h>
 
 @implementation WKWebProcessPlugInNodeHandle {
     AlignedStorage<WebKit::InjectedBundleNodeHandle> _nodeHandle;
 }
 
+WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKWebProcessPlugInNodeHandle);
+
 - (void)dealloc
 {
-    if (WebCoreObjCScheduleDeallocateOnMainRunLoop(WKWebProcessPlugInNodeHandle.class, self))
-        return;
     SUPPRESS_UNCOUNTED_ARG _nodeHandle->~InjectedBundleNodeHandle();
     [super dealloc];
 }

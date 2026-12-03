@@ -31,6 +31,7 @@
 #import "Logging.h"
 #import "WKContentViewInteraction.h"
 #import <wtf/TZoneMallocInlines.h>
+#import <wtf/cf/TypeCastsCF.h>
 #import <wtf/cocoa/VectorCocoa.h>
 
 namespace WebKit {
@@ -91,14 +92,12 @@ void GestureRecognizerConsistencyEnforcer::timerFired()
 
 void GestureRecognizerConsistencyEnforcer::ref() const
 {
-    auto strongView = m_view.get();
-    [strongView retain];
+    safeCFRetain(bridgeCFCast(m_view.get()));
 }
 
 void GestureRecognizerConsistencyEnforcer::deref() const
 {
-    auto strongView = m_view.get();
-    [strongView release];
+    safeCFRelease(bridgeCFCast(m_view.get()));
 }
 
 } // namespace WebKit

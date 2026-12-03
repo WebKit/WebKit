@@ -30,12 +30,12 @@
 
 #import "LayerHostingContext.h"
 #import "VideoLayerRemote.h"
+#import "WKObject.h"
 #import <WebCore/FloatRect.h>
 #import <WebCore/GeometryUtilities.h>
 #import <WebCore/IntSize.h>
 #import <WebCore/MediaPlayer.h>
 #import <WebCore/Timer.h>
-#import <WebCore/WebCoreObjCExtras.h>
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
 #import <wtf/MachSendRight.h>
 #import <wtf/MachSendRightAnnotated.h>
@@ -75,13 +75,7 @@ static const Seconds PostAnimationDelay { 100_ms };
     return self;
 }
 
-- (void)dealloc
-{
-    if (WebCoreObjCScheduleDeallocateOnMainThread(WKVideoLayerRemote.class, self))
-        return;
-
-    [super dealloc];
-}
+WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKVideoLayerRemote);
 
 - (RefPtr<WebKit::VideoLayerRemoteParent>)parent
 {

@@ -32,7 +32,6 @@
 #import "_WKFrameTreeNodeInternal.h"
 #import "_WKTargetedElementInfoInternal.h"
 #import <WebCore/ShareableBitmap.h>
-#import <WebCore/WebCoreObjCExtras.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
 #import <wtf/cocoa/VectorCocoa.h>
@@ -40,10 +39,10 @@
 
 @implementation _WKTargetedElementInfo
 
+WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKTargetedElementInfo);
+
 - (void)dealloc
 {
-    if (WebCoreObjCScheduleDeallocateOnMainRunLoop(_WKTargetedElementInfo.class, self))
-        return;
     SUPPRESS_UNRETAINED_ARG _info->API::TargetedElementInfo::~TargetedElementInfo();
     [super dealloc];
 }

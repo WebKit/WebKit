@@ -31,17 +31,16 @@
 #import "WKWebProcessPlugInFrameInternal.h"
 #import <WebCore/DataDetection.h>
 #import <WebCore/Range.h>
-#import <WebCore/WebCoreObjCExtras.h>
 #import <wtf/AlignedStorage.h>
 
 @implementation WKWebProcessPlugInRangeHandle {
     AlignedStorage<WebKit::InjectedBundleRangeHandle> _rangeHandle;
 }
 
+WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKWebProcessPlugInRangeHandle);
+
 - (void)dealloc
 {
-    if (WebCoreObjCScheduleDeallocateOnMainRunLoop(WKWebProcessPlugInRangeHandle.class, self))
-        return;
     SUPPRESS_UNCOUNTED_ARG _rangeHandle->~InjectedBundleRangeHandle();
     [super dealloc];
 }
