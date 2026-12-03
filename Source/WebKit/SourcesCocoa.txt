@@ -622,6 +622,7 @@ UIProcess/ios/WKCapturePreviewViewController.mm @nonARC
 UIProcess/ios/WKContentView+Find.mm @nonARC
 UIProcess/ios/WKContentView.mm @nonARC @no-unify
 UIProcess/ios/WKContentViewInteraction.mm @nonARC @no-unify
+UIProcess/ios/WKDragDropController.mm @nonARC
 UIProcess/ios/WKExtendedTextInputTraits.mm @nonARC
 UIProcess/ios/WKExtrinsicButton.mm @nonARC
 UIProcess/ios/WKFormInputSession.mm @nonARC
@@ -637,6 +638,7 @@ UIProcess/ios/WKPasswordView.mm @nonARC
 UIProcess/ios/WKPickerPresenter.mm @nonARC
 UIProcess/ios/WKPointerInteractionController.mm @nonARC
 UIProcess/ios/WKPortalVolumetricSceneController.mm @nonARC
+UIProcess/ios/WKQuickboardPresenter.mm @nonARC
 UIProcess/ios/WKScribbleController.mm @nonARC
 UIProcess/ios/WKScrollView.mm @nonARC
 UIProcess/ios/WKScrollViewTrackingTapGestureRecognizer.mm @nonARC

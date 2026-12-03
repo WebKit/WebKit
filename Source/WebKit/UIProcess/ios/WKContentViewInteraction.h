@@ -47,8 +47,10 @@
 #import "UIKitSPI.h"
 #import "WKBrowserEngineDefinitions.h"
 #import "WKClickHighlightController.h"
+#import "WKDragDropController.h"
 #import "WKMouseInteraction.h"
 #import "WKPointerInteractionController.h"
+#import "WKQuickboardPresenter.h"
 #import "WKScribbleController.h"
 #import "WKTextAnimationManagerIOS.h"
 #import "WKTextSelectionRect.h"
@@ -145,7 +147,6 @@ enum class PickerDismissalReason : uint8_t;
 @class WKActionSheetAssistant;
 @class WKContextMenuElementInfo;
 @class WKDataListSuggestionsControl;
-@class WKFocusedFormControlView;
 @class WKFormInputSession;
 @class WKFormSelectControl;
 @class WKHighlightLongPressGestureRecognizer;
@@ -172,13 +173,6 @@ enum class PickerDismissalReason : uint8_t;
 @protocol BEDragInteractionDelegate;
 @protocol BETextInteractionDelegate;
 @protocol BETextInputDelegate;
-
-#if HAVE(PEPPER_UI_CORE)
-@class PUICQuickboardViewController;
-#if HAVE(QUICKBOARD_CONTROLLER)
-@class PUICQuickboardController;
-#endif
-#endif
 
 typedef BlockPtr<void(WebKit::InteractionInformationAtPosition)> InteractionInformationCallback;
 typedef std::pair<WebKit::InteractionInformationRequest, InteractionInformationCallback> InteractionInformationRequestAndCallback;
@@ -312,8 +306,6 @@ struct RemoveBackgroundData {
     RetainPtr<CGImageRef> image;
     String preferredMIMEType;
 };
-
-enum class ProceedWithTextSelectionInImage : bool { No, Yes };
 
 enum class DynamicImageAnalysisContextMenuState : uint8_t {
     NotWaiting,
@@ -576,9 +568,7 @@ struct ImageAnalysisContextMenuActionData {
     BOOL _doubleTapGesturesAreDisabledTemporarilyForFastTap;
 
     BOOL _focusRequiresStrongPasswordAssistance;
-    BOOL _waitingForEditDragSnapshot;
     std::optional<BOOL> _cachedRequiresLegacyTextInputTraits;
-    NSInteger _dropAnimationCount;
 
     BOOL _waitingForEditorStateAfterScrollingSelectionContainer;
     BOOL _hasPendingSiteIsolatedSelectionRefreshDuringScrolling;
@@ -601,37 +591,17 @@ struct ImageAnalysisContextMenuActionData {
     unsigned _selectionChangeNestingLevel;
 
 #if ENABLE(DRAG_SUPPORT)
-    WebKit::DragDropInteractionState _dragDropInteractionState;
-    RetainPtr<UIDragInteraction> _dragInteraction;
-    RetainPtr<UIDropInteraction> _dropInteraction;
-    BOOL _isAnimatingDragCancel;
-    BOOL _shouldRestoreEditMenuAfterDrop;
-    RetainPtr<UIView> _visibleContentViewSnapshot;
-    RetainPtr<UIView> _unselectedContentSnapshot;
-    RetainPtr<_UITextDragCaretView> _editDropCaretView;
-    BlockPtr<void()> _actionToPerformAfterReceivingEditDragSnapshot;
+    RetainPtr<WKDragDropController> _dragDropController;
 #endif
 
 #if ENABLE(MODEL_PROCESS)
     std::optional<WebKit::StageModeSession> _stageModeSession;
 #endif
 
-#if HAVE(UI_TEXT_CURSOR_DROP_POSITION_ANIMATOR)
-    RetainPtr<UIView<UITextCursorView>> _editDropTextCursorView;
-    RetainPtr<UITextCursorDropPositionAnimator> _editDropCaretAnimator;
-#endif
     RetainPtr<NSMutableDictionary<NSUUID *, NSUUID *>> _sourceAnimationIDtoDestinationAnimationID;
 
 #if HAVE(PEPPER_UI_CORE)
-    RetainPtr<WKFocusedFormControlView> _focusedFormControlView;
-#if HAVE(QUICKBOARD_CONTROLLER)
-    RetainPtr<PUICQuickboardController> _presentedQuickboardController;
-#endif // HAVE(QUICKBOARD_CONTROLLER)
-    RetainPtr<PUICQuickboardViewController> _presentedFullScreenInputViewController;
-    RetainPtr<UINavigationController> _inputNavigationViewControllerForFullScreenInputs;
-
-    BOOL _shouldRestoreFirstResponderStatusAfterLosingFocus;
-    BlockPtr<void()> _activeFocusedStateRetainBlock;
+    RetainPtr<WKQuickboardPresenter> _quickboardPresenter;
 #endif // HAVE(PEPPER_UI_CORE)
 
 #if ENABLE(PLATFORM_DRIVEN_TEXT_CHECKING)
@@ -675,6 +645,12 @@ struct ImageAnalysisContextMenuActionData {
 #endif
 #if HAVE(PENCILKIT_TEXT_INPUT)
     , WKScribbleControllerDelegate
+#endif
+#if ENABLE(DRAG_SUPPORT)
+    , WKDragDropControllerDelegate
+#endif
+#if HAVE(PEPPER_UI_CORE)
+    , WKQuickboardPresenterDelegate
 #endif
 #if HAVE(UIKIT_WITH_MOUSE_SUPPORT)
     , WKMouseInteractionDelegate

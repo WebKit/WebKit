@@ -59,7 +59,6 @@
 #import "WKClickHighlightView.h"
 #import "WKContextMenuElementInfoInternal.h"
 #import "WKContextMenuElementInfoPrivate.h"
-#import "WKDatePickerViewController.h"
 #import "WKDateTimeInputControl.h"
 #import "WKError.h"
 #import "WKExtendedTextInputTraits.h"
@@ -79,7 +78,6 @@
 #import "WKPreviewActionItemIdentifiers.h"
 #import "WKPreviewActionItemInternal.h"
 #import "WKPreviewElementInfoInternal.h"
-#import "WKQuickboardViewControllerDelegate.h"
 #import "WKScrollView.h"
 #import "WKSelectMenuListViewController.h"
 #import "WKSyntheticFlagsChangedWebEvent.h"
@@ -111,7 +109,6 @@
 #import "WebProcessPool.h"
 #import "WebProcessProxy.h"
 #import "_WKActivatedElementInfoInternal.h"
-#import "_WKDragActionsInternal.h"
 #import "_WKElementAction.h"
 #import "_WKElementActionInternal.h"
 #import "_WKFocusedElementInfo.h"
@@ -137,7 +134,6 @@
 #import <WebCore/KeyEventCodesIOS.h>
 #import <WebCore/KeyboardScroll.h>
 #import <WebCore/LocalizedStrings.h>
-#import <WebCore/MIMETypeRegistry.h>
 #import <WebCore/NodeIdentifier.h>
 #import <WebCore/NotImplemented.h>
 #import <WebCore/Pasteboard.h>
@@ -155,7 +151,6 @@
 #import <WebCore/TextRecognitionResult.h>
 #import <WebCore/TouchAction.h>
 #import <WebCore/UTIRegistry.h>
-#import <WebCore/UTIUtilities.h>
 #import <WebCore/VisibleSelection.h>
 #import <WebCore/WebCoreCALayerExtras.h>
 #import <WebCore/WebEventPrivate.h>
@@ -190,13 +185,8 @@
 #import <wtf/text/TextStream.h>
 
 #if ENABLE(DRAG_SUPPORT)
-#import <WebCore/DragData.h>
 #import <WebCore/DragItem.h>
 #import <WebCore/PlatformPasteboard.h>
-#import <WebCore/WebItemProviderPasteboard.h>
-#if ENABLE(MODEL_PROCESS)
-#import "PortalPresentationManagerProxy.h"
-#endif
 #endif
 
 #if HAVE(LOOKUP_GESTURE_RECOGNIZER)
@@ -243,16 +233,6 @@ static NSString * const WKUITextContentTypeCellularIMEI1 = @"esim-imei1";
 static NSString * const WKUITextContentTypeCellularIMEI2 = @"esim-imei2";
 static NSString * const WKUITextContentTypeCellularNAL = @"esim-nal";
 #endif
-
-#if HAVE(PEPPER_UI_CORE)
-#if HAVE(QUICKBOARD_CONTROLLER)
-@interface WKContentView (QuickboardControllerSupport) <PUICQuickboardControllerDelegate>
-@end
-#endif // HAVE(QUICKBOARD_CONTROLLER)
-
-@interface WKContentView (WatchSupport) <WKFocusedFormControlViewDelegate, WKSelectMenuListViewControllerDelegate, WKTextInputListViewControllerDelegate>
-@end
-#endif // HAVE(PEPPER_UI_CORE)
 
 static void *WKContentViewKVOTransformContext = &WKContentViewKVOTransformContext;
 
@@ -525,57 +505,6 @@ inline static RetainPtr<NSString> textRelativeToSelectionStart(WKRelativeTextRan
 @interface UIView (UIViewInternalHack)
 + (BOOL)_addCompletion:(void(^)(BOOL))completion;
 @end
-
-#if ENABLE(DRAG_SUPPORT)
-
-@interface WKDragSessionContext : NSObject
-- (void)addTemporaryDirectory:(NSString *)temporaryDirectory;
-- (void)cleanUpTemporaryDirectories;
-@end
-
-@implementation WKDragSessionContext {
-    RetainPtr<NSMutableArray> _temporaryDirectories;
-}
-
-- (void)addTemporaryDirectory:(NSString *)temporaryDirectory
-{
-    if (!_temporaryDirectories)
-        _temporaryDirectories = adoptNS([NSMutableArray new]);
-    [_temporaryDirectories addObject:temporaryDirectory];
-}
-
-- (void)cleanUpTemporaryDirectories
-{
-    for (RetainPtr directory : makeVector<RetainPtr<NSString>>(_temporaryDirectories.get())) {
-        NSError *error = nil;
-        [[NSFileManager defaultManager] removeItemAtPath:directory error:&error];
-        RELEASE_LOG(DragAndDrop, "Removed temporary download directory: %@ with error: %@", directory.get(), error);
-    }
-    _temporaryDirectories = nil;
-}
-
-@end
-
-static WKDragSessionContext *existingLocalDragSessionContext(id <UIDragSession> session)
-{
-    return dynamic_objc_cast<WKDragSessionContext>(session.localContext);
-}
-
-static WKDragSessionContext *ensureLocalDragSessionContext(id <UIDragSession> session)
-{
-    if (WKDragSessionContext *existingContext = existingLocalDragSessionContext(session))
-        return existingContext;
-
-    if (session.localContext) {
-        RELEASE_LOG(DragAndDrop, "Overriding existing local context: %@ on session: %@", session.localContext, session);
-        ASSERT_NOT_REACHED();
-    }
-
-    session.localContext = adoptNS([[WKDragSessionContext alloc] init]).get();
-    return existingLocalDragSessionContext(session);
-}
-
-#endif // ENABLE(DRAG_SUPPORT)
 
 @implementation UIGestureRecognizer (WKContentViewHelpers)
 
@@ -1064,7 +993,6 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
     _focusRequiresStrongPasswordAssistance = NO;
     _additionalContextForStrongPasswordAssistance = nil;
-    _waitingForEditDragSnapshot = NO;
 
     _autocorrectionContextNeedsUpdate = YES;
     _lastAutocorrectionContext = { };
@@ -1163,7 +1091,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     _layerTreeTransactionIdAtLastInteractionStart = { };
 
 #if ENABLE(DRAG_SUPPORT)
-    [protect(existingLocalDragSessionContext(protect(_dragDropInteractionState.dragSession()))) cleanUpTemporaryDirectories];
+    [_dragDropController cleanUp];
     [self teardownDragAndDropInteractions];
 #endif
 
@@ -2482,14 +2410,15 @@ static BOOL isBuiltInScrollViewGestureRecognizer(UIGestureRecognizer *recognizer
 
 - (BOOL)_isDragInitiationGestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
 {
-    if (!_dragInteraction)
+    RetainPtr dragInteraction = [_dragDropController dragInteraction];
+    if (!dragInteraction)
         return NO;
 
     id gestureDelegate = gestureRecognizer.delegate;
     if (![gestureDelegate respondsToSelector:@selector(delegate)])
         return NO;
 
-    return _dragInteraction == [gestureDelegate delegate];
+    return dragInteraction == [gestureDelegate delegate];
 }
 
 #endif // ENABLE(DRAG_SUPPORT)
@@ -3660,7 +3589,7 @@ static void cancelPotentialTapIfNecessary(WKContentView* contentView)
     protect(_page)->setIsScrollingOrZooming(true);
 
 #if HAVE(PEPPER_UI_CORE)
-    [protect(_focusedFormControlView) disengageFocusedFormControlNavigation];
+    [protect([_quickboardPresenter focusedFormControlView]) disengageFocusedFormControlNavigation];
 #endif
 }
 
@@ -3684,7 +3613,7 @@ static void cancelPotentialTapIfNecessary(WKContentView* contentView)
     [self _resetPanningPreventionFlags];
 
 #if HAVE(PEPPER_UI_CORE)
-    [protect(_focusedFormControlView) engageFocusedFormControlNavigation];
+    [protect([_quickboardPresenter focusedFormControlView]) engageFocusedFormControlNavigation];
 #endif
 }
 
@@ -8012,7 +7941,7 @@ static RetainPtr<NSObject <WKFormPeripheral>> createInputPeripheralWithView(WebK
                     return YES;
 
 #if HAVE(PEPPER_UI_CORE)
-                if (_isChangingFocus && ![protect(_focusedFormControlView) isHidden])
+                if (_isChangingFocus && ![protect([_quickboardPresenter focusedFormControlView]) isHidden])
                     return YES;
 #else
                 if (_isChangingFocus)
@@ -8205,9 +8134,9 @@ static RetainPtr<NSObject <WKFormPeripheral>> createInputPeripheralWithView(WebK
     _waitingForKeyboardAppearanceAnimationToStart = requiresKeyboard && !_isChangingFocus;
 
 #if HAVE(PEPPER_UI_CORE)
-    [self addFocusedFormControlOverlay];
+    [_quickboardPresenter addFocusedFormControlOverlay];
     if (!_isChangingFocus)
-        [self presentViewControllerForCurrentFocusedElement];
+        [_quickboardPresenter presentViewControllerForCurrentFocusedElement];
 #else
     if (requiresKeyboard) {
         [self _showKeyboard];
@@ -8237,7 +8166,7 @@ static RetainPtr<NSObject <WKFormPeripheral>> createInputPeripheralWithView(WebK
 
 #if HAVE(PEPPER_UI_CORE)
     if (_isChangingFocus)
-        [protect(_focusedFormControlView) reloadData:YES];
+        [protect([_quickboardPresenter focusedFormControlView]) reloadData:YES];
 #endif
 
     // _inputPeripheral has been initialized in inputView called by reloadInputViews.
@@ -8295,9 +8224,9 @@ static RetainPtr<NSObject <WKFormPeripheral>> createInputPeripheralWithView(WebK
     [self _hideKeyboard:editableChanged];
 
 #if HAVE(PEPPER_UI_CORE)
-    [self dismissAllInputViewControllers:YES];
+    [_quickboardPresenter dismissAllInputViewControllers:YES];
     if (!_isChangingFocus)
-        [self removeFocusedFormControlOverlay];
+        [_quickboardPresenter removeFocusedFormControlOverlay];
 #endif
 
     if (editableChanged) {
@@ -8529,394 +8458,14 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 - (void)reloadContextViewForPresentedListViewController
 {
 #if HAVE(PEPPER_UI_CORE)
-    if ([_presentedFullScreenInputViewController isKindOfClass:[WKTextInputListViewController class]])
-        [(WKTextInputListViewController *)_presentedFullScreenInputViewController.get() reloadContextView];
+    [_quickboardPresenter reloadContextViewForPresentedListViewController];
 #endif
 }
-
-#if HAVE(PEPPER_UI_CORE)
-
-- (void)addFocusedFormControlOverlay
-{
-    if (_focusedFormControlView)
-        return;
-
-    _activeFocusedStateRetainBlock = makeBlockPtr(self.webView._retainActiveFocusedState);
-
-    _focusedFormControlView = adoptNS([[WKFocusedFormControlView alloc] initWithFrame:self.webView.bounds delegate:self]);
-    [protect(_focusedFormControlView) hide:NO];
-    [_webView.get() addSubview:_focusedFormControlView.get()];
-    [self setInputDelegate:static_cast<id<UITextInputDelegate>>(_focusedFormControlView.get())];
-}
-
-- (void)removeFocusedFormControlOverlay
-{
-    if (!_focusedFormControlView)
-        return;
-
-    if (auto releaseActiveFocusState = WTF::move(_activeFocusedStateRetainBlock))
-        releaseActiveFocusState();
-
-    [protect(_focusedFormControlView) removeFromSuperview];
-    _focusedFormControlView = nil;
-    [self setInputDelegate:nil];
-}
-
-- (RetainPtr<PUICTextInputContext>)createQuickboardTextInputContext
-{
-    auto context = adoptNS([[PUICTextInputContext alloc] init]);
-    [self _updateTextInputTraits:context.get()];
-    [context setInitialText:_focusedElementInformation.value.createNSString().get()];
-#if HAVE(QUICKBOARD_CONTROLLER)
-    [context setAcceptsEmoji:YES];
-    [context setShouldPresentModernTextInputUI:YES];
-    [context setPlaceholder:self.inputLabelText];
-#endif
-    return context;
-}
-
-#if HAVE(QUICKBOARD_CONTROLLER)
-
-- (RetainPtr<PUICQuickboardController>)_createQuickboardController:(UIViewController *)presentingViewController
-{
-    auto quickboardController = adoptNS([[PUICQuickboardController alloc] init]);
-    auto context = self.createQuickboardTextInputContext;
-    [quickboardController setQuickboardPresentingViewController:presentingViewController];
-    [quickboardController setExcludedFromScreenCapture:[context isSecureTextEntry]];
-    [quickboardController setTextInputContext:context.get()];
-    [quickboardController setDelegate:self];
-
-    return quickboardController;
-}
-
-static bool canUseQuickboardControllerFor(UITextContentType type)
-{
-    return [type isEqualToString:UITextContentTypePassword];
-}
-
-#endif // HAVE(QUICKBOARD_CONTROLLER)
-
-- (void)presentViewControllerForCurrentFocusedElement
-{
-    [self dismissAllInputViewControllers:NO];
-
-    _shouldRestoreFirstResponderStatusAfterLosingFocus = self.isFirstResponder;
-    auto presentingViewController = self._wk_viewControllerForFullScreenPresentation;
-
-    ASSERT(!_presentedFullScreenInputViewController);
-
-    BOOL prefersModalPresentation = NO;
-
-    switch (_focusedElementInformation.elementType) {
-    case WebKit::InputType::Select:
-        _presentedFullScreenInputViewController = adoptNS([[WKSelectMenuListViewController alloc] initWithDelegate:self]);
-        break;
-    case WebKit::InputType::Time:
-        // Time inputs are special, in that the only UI affordances for dismissal are push buttons rather than status bar chevrons.
-        // As such, modal presentation and dismissal is preferred even if a navigation stack exists.
-        prefersModalPresentation = YES;
-        _presentedFullScreenInputViewController = adoptNS([[WKTimePickerViewController alloc] initWithDelegate:self]);
-        break;
-    case WebKit::InputType::Date:
-        _presentedFullScreenInputViewController = adoptNS([[WKDatePickerViewController alloc] initWithDelegate:self]);
-        break;
-    case WebKit::InputType::None:
-        break;
-    default: {
-#if HAVE(QUICKBOARD_CONTROLLER)
-        if (canUseQuickboardControllerFor(self.textContentTypeForQuickboard)) {
-            _presentedQuickboardController = [self _createQuickboardController:presentingViewController];
-            break;
-        }
-#endif
-        _presentedFullScreenInputViewController = adoptNS([[WKTextInputListViewController alloc] initWithDelegate:self]);
-        break;
-    }
-    }
-
-#if HAVE(QUICKBOARD_CONTROLLER)
-    ASSERT_IMPLIES(_presentedQuickboardController, !_presentedFullScreenInputViewController);
-    ASSERT_IMPLIES(_presentedFullScreenInputViewController, !_presentedQuickboardController);
-#endif // HAVE(QUICKBOARD_CONTROLLER)
-    ASSERT(self._isPresentingFullScreenInputView);
-    ASSERT(presentingViewController);
-
-    if (!prefersModalPresentation && [presentingViewController isKindOfClass:[UINavigationController class]])
-        _inputNavigationViewControllerForFullScreenInputs = (UINavigationController *)presentingViewController;
-    else
-        _inputNavigationViewControllerForFullScreenInputs = nil;
-
-    RetainPtr<UIViewController> controller;
-    if (_presentedFullScreenInputViewController) {
-        // Present the input view controller on an existing navigation stack, if possible. If there is no navigation stack we can use, fall back to presenting modally.
-        // This is because the HI specification (for certain scenarios) calls for navigation-style view controller presentation, but WKWebView can't make any guarantees
-        // about clients' view controller hierarchies, so we can only try our best to avoid presenting modally. Clients can implicitly opt in to specced behavior by using
-        // UINavigationController to present the web view.
-        if (_inputNavigationViewControllerForFullScreenInputs)
-            [_inputNavigationViewControllerForFullScreenInputs pushViewController:_presentedFullScreenInputViewController.get() animated:YES];
-        else
-            [presentingViewController presentViewController:_presentedFullScreenInputViewController.get() animated:YES completion:nil];
-        controller = _presentedFullScreenInputViewController.get();
-    }
-
-#if HAVE(QUICKBOARD_CONTROLLER)
-    if (_presentedQuickboardController) {
-        [_presentedQuickboardController present];
-        controller = [presentingViewController presentedViewController];
-    }
-#endif // HAVE(QUICKBOARD_CONTROLLER)
-
-    // Presenting a fullscreen input view controller fully obscures the web view. Without taking this token, the web content process will get backgrounded.
-    _page->legacyMainFrameProcess().startBackgroundActivityForFullscreenInput();
-
-    // FIXME: PUICQuickboardController does not present its view controller immediately, since it asynchronously
-    // establishes a connection to QuickboardViewService before presenting the remote view controller.
-    // Fixing this requires a version of `-[PUICQuickboardController present]` that takes a completion handler.
-    [presentingViewController.transitionCoordinator animateAlongsideTransition:nil completion:[weakWebView = WeakObjCPtr<WKWebView>(_webView), controller] (id <UIViewControllerTransitionCoordinatorContext>) {
-        auto strongWebView = weakWebView.get();
-        id <WKUIDelegatePrivate> uiDelegate = static_cast<id <WKUIDelegatePrivate>>([strongWebView UIDelegate]);
-        if ([uiDelegate respondsToSelector:@selector(_webView:didPresentFocusedElementViewController:)])
-            [uiDelegate _webView:strongWebView.get() didPresentFocusedElementViewController:controller.get()];
-    }];
-}
-
-- (BOOL)_isPresentingFullScreenInputView
-{
-#if HAVE(QUICKBOARD_CONTROLLER)
-    if (_presentedQuickboardController)
-        return YES;
-#endif // HAVE(QUICKBOARD_CONTROLLER)
-    return !!_presentedFullScreenInputViewController;
-}
-
-- (void)dismissAllInputViewControllers:(BOOL)animated
-{
-    auto navigationController = std::exchange(_inputNavigationViewControllerForFullScreenInputs, nil);
-
-    if (!self._isPresentingFullScreenInputView) {
-        ASSERT(!navigationController);
-        return;
-    }
-
-    if (auto controller = std::exchange(_presentedFullScreenInputViewController, nil)) {
-        auto dispatchDidDismiss = makeBlockPtr([weakWebView = WeakObjCPtr<WKWebView>(_webView), controller] {
-            auto strongWebView = weakWebView.get();
-            id <WKUIDelegatePrivate> uiDelegate = static_cast<id <WKUIDelegatePrivate>>([strongWebView UIDelegate]);
-            if ([uiDelegate respondsToSelector:@selector(_webView:didDismissFocusedElementViewController:)])
-                [uiDelegate _webView:strongWebView.get() didDismissFocusedElementViewController:controller.get()];
-        });
-
-        if ([navigationController viewControllers].lastObject == controller.get()) {
-            [navigationController popViewControllerAnimated:animated];
-            [[controller transitionCoordinator] animateAlongsideTransition:nil completion:[dispatchDidDismiss = WTF::move(dispatchDidDismiss)] (id <UIViewControllerTransitionCoordinatorContext>) {
-                dispatchDidDismiss();
-            }];
-        } else if (auto presentedViewController = retainPtr([controller presentedViewController])) {
-            [presentedViewController dismissViewControllerAnimated:animated completion:[controller, animated, dispatchDidDismiss = WTF::move(dispatchDidDismiss)] {
-                [controller dismissViewControllerAnimated:animated completion:dispatchDidDismiss.get()];
-            }];
-        } else
-            [controller dismissViewControllerAnimated:animated completion:dispatchDidDismiss.get()];
-    }
-
-#if HAVE(QUICKBOARD_CONTROLLER)
-    if (auto controller = std::exchange(_presentedQuickboardController, nil)) {
-        auto presentedViewController = retainPtr([controller quickboardPresentingViewController].presentedViewController);
-        [controller dismissWithCompletion:[weakWebView = WeakObjCPtr<WKWebView>(_webView), presentedViewController] {
-            auto strongWebView = weakWebView.get();
-            id <WKUIDelegatePrivate> uiDelegate = static_cast<id <WKUIDelegatePrivate>>([strongWebView UIDelegate]);
-            if ([uiDelegate respondsToSelector:@selector(_webView:didDismissFocusedElementViewController:)])
-                [uiDelegate _webView:strongWebView.get() didDismissFocusedElementViewController:presentedViewController.get()];
-        }];
-    }
-#endif // HAVE(QUICKBOARD_CONTROLLER)
-
-    if (_shouldRestoreFirstResponderStatusAfterLosingFocus) {
-        _shouldRestoreFirstResponderStatusAfterLosingFocus = NO;
-        if (!self.isFirstResponder)
-            [self becomeFirstResponder];
-    }
-
-    _page->legacyMainFrameProcess().endBackgroundActivityForFullscreenInput();
-}
-
-- (void)focusedFormControlViewDidSubmit:(WKFocusedFormControlView *)view
-{
-    [self insertText:@"\n"];
-    _page->blurFocusedElement(_focusedElementInformation.frameID());
-}
-
-- (void)focusedFormControlViewDidCancel:(WKFocusedFormControlView *)view
-{
-    _page->blurFocusedElement(_focusedElementInformation.frameID());
-}
-
-- (void)focusedFormControlViewDidBeginEditing:(WKFocusedFormControlView *)view
-{
-    [self updateCurrentFocusedElementInformation:[weakSelf = WeakObjCPtr<WKContentView>(self)] (bool didUpdate) {
-        if (!didUpdate)
-            return;
-
-        auto strongSelf = weakSelf.get();
-        [strongSelf presentViewControllerForCurrentFocusedElement];
-        [strongSelf->_focusedFormControlView hide:YES];
-    }];
-}
-
-- (CGRect)rectForFocusedFormControlView:(WKFocusedFormControlView *)view
-{
-    return [self convertRect:_focusedElementInformation.interactionRect toView:view];
-}
-
-- (CGRect)nextRectForFocusedFormControlView:(WKFocusedFormControlView *)view
-{
-    if (!_focusedElementInformation.hasNextNode)
-        return CGRectNull;
-
-    return [self convertRect:_focusedElementInformation.nextNodeRect toView:view];
-}
-
-- (CGRect)previousRectForFocusedFormControlView:(WKFocusedFormControlView *)view
-{
-    if (!_focusedElementInformation.hasPreviousNode)
-        return CGRectNull;
-
-    return [self convertRect:_focusedElementInformation.previousNodeRect toView:view];
-}
-
-- (UIScrollView *)scrollViewForFocusedFormControlView:(WKFocusedFormControlView *)view
-{
-    return self._scroller;
-}
-
-- (NSString *)actionNameForFocusedFormControlView:(WKFocusedFormControlView *)view
-{
-    if (_focusedElementInformation.formAction.isEmpty())
-        return nil;
-
-    switch (_focusedElementInformation.elementType) {
-    case WebKit::InputType::Select:
-    case WebKit::InputType::Time:
-    case WebKit::InputType::Date:
-    case WebKit::InputType::Color:
-        return nil;
-    case WebKit::InputType::Search:
-        return WebCore::formControlSearchButtonTitle().createNSString().autorelease();
-    default:
-        return WebCore::formControlGoButtonTitle().createNSString().autorelease();
-    }
-}
-
-- (void)focusedFormControlViewDidRequestNextNode:(WKFocusedFormControlView *)view
-{
-    if (_focusedElementInformation.hasNextNode)
-        _page->focusNextFocusedElement(_focusedElementInformation.frameID(), true, [] { });
-}
-
-- (void)focusedFormControlViewDidRequestPreviousNode:(WKFocusedFormControlView *)view
-{
-    if (_focusedElementInformation.hasPreviousNode)
-        _page->focusNextFocusedElement(_focusedElementInformation.frameID(), false, [] { });
-}
-
-- (BOOL)hasNextNodeForFocusedFormControlView:(WKFocusedFormControlView *)view
-{
-    return _focusedElementInformation.hasNextNode;
-}
-
-- (BOOL)hasPreviousNodeForFocusedFormControlView:(WKFocusedFormControlView *)view
-{
-    return _focusedElementInformation.hasPreviousNode;
-}
-
-- (void)focusedFormControllerDidUpdateSuggestions:(WKFocusedFormControlView *)view
-{
-    if (_isBlurringFocusedElement || ![_presentedFullScreenInputViewController isKindOfClass:[WKTextInputListViewController class]])
-        return;
-
-    [(WKTextInputListViewController *)_presentedFullScreenInputViewController updateTextSuggestions:[protect(_focusedFormControlView) suggestions]];
-}
-
-#pragma mark - WKSelectMenuListViewControllerDelegate
-
-- (void)selectMenu:(WKSelectMenuListViewController *)selectMenu didSelectItemAtIndex:(NSUInteger)index
-{
-    ASSERT(!_focusedElementInformation.isMultiSelect);
-    [self updateFocusedElementSelectedIndex:index allowsMultipleSelection:false];
-}
-
-- (NSUInteger)numberOfItemsInSelectMenu:(WKSelectMenuListViewController *)selectMenu
-{
-    return self.focusedSelectElementOptions.size();
-}
-
-- (NSString *)selectMenu:(WKSelectMenuListViewController *)selectMenu displayTextForItemAtIndex:(NSUInteger)index
-{
-    auto& options = self.focusedSelectElementOptions;
-    if (index >= options.size()) {
-        ASSERT_NOT_REACHED();
-        return @"";
-    }
-
-    return options[index].text.createNSString().autorelease();
-}
-
-- (void)selectMenu:(WKSelectMenuListViewController *)selectMenu didCheckItemAtIndex:(NSUInteger)index checked:(BOOL)checked
-{
-    ASSERT(_focusedElementInformation.isMultiSelect);
-    if (index >= self.focusedSelectElementOptions.size()) {
-        ASSERT_NOT_REACHED();
-        return;
-    }
-
-    auto& option = self.focusedSelectElementOptions[index];
-    if (option.isSelected == checked) {
-        ASSERT_NOT_REACHED();
-        return;
-    }
-
-    [self updateFocusedElementSelectedIndex:index allowsMultipleSelection:true];
-    option.isSelected = checked;
-}
-
-- (BOOL)selectMenuUsesMultipleSelection:(WKSelectMenuListViewController *)selectMenu
-{
-    return _focusedElementInformation.isMultiSelect;
-}
-
-- (BOOL)selectMenu:(WKSelectMenuListViewController *)selectMenu hasSelectedOptionAtIndex:(NSUInteger)index
-{
-    if (index >= self.focusedSelectElementOptions.size()) {
-        ASSERT_NOT_REACHED();
-        return NO;
-    }
-
-    return self.focusedSelectElementOptions[index].isSelected;
-}
-
-#if HAVE(QUICKBOARD_CONTROLLER)
-
-#pragma mark - PUICQuickboardControllerDelegate
-
-- (void)quickboardController:(PUICQuickboardController *)controller textInputValueDidChange:(NSAttributedString *)attributedText
-{
-    _page->setTextAsync(attributedText.string);
-    [self dismissQuickboardViewControllerAndRevealFocusedFormOverlayIfNecessary:controller];
-}
-
-- (void)quickboardControllerTextInputValueCancelled:(PUICQuickboardController *)controller
-{
-    [self dismissQuickboardViewControllerAndRevealFocusedFormOverlayIfNecessary:controller];
-}
-
-#endif // HAVE(QUICKBOARD_CONTROLLER)
-
-#endif // HAVE(PEPPER_UI_CORE)
 
 - (void)_wheelChangedWithEvent:(UIEvent *)event
 {
 #if HAVE(PEPPER_UI_CORE)
-    if ([protect(_focusedFormControlView) handleWheelEvent:event])
+    if ([protect([_quickboardPresenter focusedFormControlView]) handleWheelEvent:event])
         return;
 #endif
     [super _wheelChangedWithEvent:event];
@@ -9600,7 +9149,7 @@ static String fallbackLabelTextForUnlabeledInputFieldInZoomedFormControls(WebCor
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
         if ([uiDelegate _webView:self.webView showCustomSheetForElement:element]) {
 #if ENABLE(DRAG_SUPPORT)
-            BOOL shouldCancelAllTouches = !_dragDropInteractionState.dragSession();
+            BOOL shouldCancelAllTouches = ![_dragDropController dragSession];
 #else
             BOOL shouldCancelAllTouches = YES;
 #endif
@@ -10096,506 +9645,85 @@ static WebCore::DataOwnerType coreDataOwnerType(_UIDataOwner platformType)
 
 #if ENABLE(DRAG_SUPPORT)
 
-static BOOL shouldEnableDragInteractionForPolicy(_WKDragInteractionPolicy policy)
-{
-    switch (policy) {
-    case _WKDragInteractionPolicyAlwaysEnable:
-        return YES;
-    case _WKDragInteractionPolicyAlwaysDisable:
-        return NO;
-    default:
-        return [UIDragInteraction isEnabledByDefault];
-    }
-}
-
 - (void)_didChangeDragInteractionPolicy
 {
-    [_dragInteraction setEnabled:shouldEnableDragInteractionForPolicy(self.webView._dragInteractionPolicy)];
+    [_dragDropController _didChangeDragInteractionPolicy];
 }
 
-- (NSTimeInterval)dragLiftDelay
+- (id<WKUIDelegatePrivate>)webViewUIDelegate
 {
-    static const NSTimeInterval mediumDragLiftDelay = 0.5;
-    static const NSTimeInterval longDragLiftDelay = 0.65;
-    auto dragLiftDelay = self.webView.configuration._dragLiftDelay;
-    if (dragLiftDelay == _WKDragLiftDelayMedium)
-        return mediumDragLiftDelay;
-    if (dragLiftDelay == _WKDragLiftDelayLong)
-        return longDragLiftDelay;
-    return _UIDragInteractionDefaultLiftDelay();
+    return (id<WKUIDelegatePrivate>)[_webView.get() UIDelegate];
 }
 
-- (id <WKUIDelegatePrivate>)webViewUIDelegate
+- (WKTextInteractionWrapper *)textInteractionWrapper
 {
-    return (id <WKUIDelegatePrivate>)[_webView.get() UIDelegate];
+    return _textInteractionWrapper.get();
 }
 
-- (Class)_dragInteractionClass
+- (WKActionSheetAssistant *)actionSheetAssistant
 {
-#if USE(BROWSERENGINEKIT)
-    if (self.shouldUseAsyncInteractions)
-        return [BEDragInteraction class];
-#endif
-    return UIDragInteraction.class;
+    return _actionSheetAssistant.get();
+}
+
+- (RefPtr<WebCore::TextIndicator>)takePositionInformationLinkIndicator
+{
+    return std::exchange(_positionInformationLinkIndicator, nullptr);
 }
 
 - (void)setUpDragAndDropInteractions
 {
-    _dragInteraction = adoptNS([[self._dragInteractionClass alloc] initWithDelegate:self]);
-    _dropInteraction = adoptNS([[UIDropInteraction alloc] initWithDelegate:self]);
-    [_dragInteraction setEnabled:shouldEnableDragInteractionForPolicy(self.webView._dragInteractionPolicy)];
-#if HAVE(UIKIT_WITH_MOUSE_SUPPORT)
-    if (!self.shouldUseAsyncInteractions) {
-        [_dragInteraction _setLiftDelay:self.dragLiftDelay];
-ALLOW_DEPRECATED_DECLARATIONS_BEGIN
-        // FIXME: rdar://174059449 ('_setAllowsPointerDragBeforeLiftDelay:' is deprecated)
-        [_dragInteraction _setAllowsPointerDragBeforeLiftDelay:NO];
-ALLOW_DEPRECATED_DECLARATIONS_END
-    }
-#endif
+    if (!_dragDropController)
+        _dragDropController = adoptNS([[WKDragDropController alloc] initWithContentView:self]);
+    [_dragDropController setUpDragAndDropInteractions];
 
-    [self addInteraction:_dragInteraction.get()];
-    [self addInteraction:_dropInteraction.get()];
+    [self addInteraction:[_dragDropController dragInteraction]];
+    [self addInteraction:[_dragDropController dropInteraction]];
 }
 
 - (void)teardownDragAndDropInteractions
 {
-    if (_dragInteraction)
-        [self removeInteraction:_dragInteraction.get()];
+    if (RetainPtr dragInteraction = [_dragDropController dragInteraction])
+        [self removeInteraction:dragInteraction.get()];
 
-    if (_dropInteraction)
-        [self removeInteraction:_dropInteraction.get()];
+    if (RetainPtr dropInteraction = [_dragDropController dropInteraction])
+        [self removeInteraction:dropInteraction.get()];
 
-    _dragInteraction = nil;
-    _dropInteraction = nil;
-
-    [self cleanUpDragSourceSessionState];
+    [_dragDropController teardownDragAndDropInteractions];
 }
 
 - (void)_startDrag:(RetainPtr<CGImageRef>)image item:(const WebCore::DragItem&)item nodeID:(std::optional<WebCore::NodeIdentifier>)nodeID frameID:(std::optional<WebCore::FrameIdentifier>)frameID
 {
-    ASSERT(item.sourceAction);
-
-#if ENABLE(MODEL_PROCESS)
-    _dragDropInteractionState.setElementIdentifier(nodeID);
-    if (item.modelLayerID && _page) {
-        if (RefPtr portalPresentationManager = _page->portalPresentationManagerProxy()) {
-            if (RetainPtr viewForDragPreview = portalPresentationManager->startDragForModel(*item.modelLayerID)) {
-                _dragDropInteractionState.stageDragItem(item, viewForDragPreview, frameID);
-                return;
-            }
-        }
-    }
-#endif
-
-    if (item.promisedAttachmentInfo)
-        [self _prepareToDragPromisedAttachment:item.promisedAttachmentInfo];
-
-    auto dragImage = adoptNS([[UIImage alloc] initWithCGImage:image.get() scale:protect(_page)->deviceScaleFactor() orientation:UIImageOrientationUp]);
-    _dragDropInteractionState.stageDragItem(item, dragImage.get(), frameID);
+    [_dragDropController _startDrag:WTF::move(image) item:item nodeID:nodeID frameID:frameID];
 }
 
 - (void)_didHandleAdditionalDragItemsRequest:(BOOL)added
 {
-    auto completion = _dragDropInteractionState.takeAddDragItemCompletionBlock();
-    if (!completion)
-        return;
-
-    auto *registrationLists = [[WebItemProviderPasteboard sharedInstance] takeRegistrationLists];
-    if (!added || ![registrationLists count] || !_dragDropInteractionState.hasStagedDragSource()) {
-        _dragDropInteractionState.clearStagedDragSource();
-        completion(@[ ]);
-        return;
-    }
-
-    auto stagedDragSource = _dragDropInteractionState.stagedDragSource();
-    NSArray *dragItemsToAdd = [self _itemsForBeginningOrAddingToSessionWithRegistrationLists:registrationLists stagedDragSource:stagedDragSource];
-
-    RELEASE_LOG(DragAndDrop, "Drag session: %p adding %tu items", _dragDropInteractionState.dragSession(), dragItemsToAdd.count);
-    _dragDropInteractionState.clearStagedDragSource(dragItemsToAdd.count ? WebKit::DragDropInteractionState::DidBecomeActive::Yes : WebKit::DragDropInteractionState::DidBecomeActive::No);
-
-    completion(dragItemsToAdd);
-
-    if (dragItemsToAdd.count)
-        protect(_page)->didStartDrag(stagedDragSource.frameID);
+    [_dragDropController _didHandleAdditionalDragItemsRequest:added];
 }
 
 - (void)_didHandleDragStartRequest:(BOOL)started
 {
-    BlockPtr<void()> savedCompletionBlock = _dragDropInteractionState.takeDragStartCompletionBlock();
-    ASSERT(savedCompletionBlock);
-
-    RELEASE_LOG(DragAndDrop, "Handling drag start request (started: %d, completion block: %p)", started, savedCompletionBlock.get());
-    if (savedCompletionBlock)
-        savedCompletionBlock();
-
-    if (!protect(_dragDropInteractionState.dragSession()).get().items.count) {
-        auto positionForDragEnd = WebCore::roundedIntPoint(_dragDropInteractionState.adjustedPositionForDragEnd());
-        [self cleanUpDragSourceSessionState];
-        if (started) {
-            // A client of the Objective C SPI or UIKit might have prevented the drag from beginning entirely in the UI process, in which case
-            // we need to balance the `dragstart` event with a `dragend`.
-            protect(_page)->dragEnded(positionForDragEnd, positionForDragEnd, { });
-        }
-    }
-}
-
-- (void)computeClientAndGlobalPointsForDropSession:(id <UIDropSession>)session outClientPoint:(CGPoint *)outClientPoint outGlobalPoint:(CGPoint *)outGlobalPoint
-{
-    // FIXME: This makes the behavior of drag events on iOS consistent with other synthetic mouse events on iOS (see WebPage::completeSyntheticClick).
-    // However, we should experiment with making the client position relative to the window and the global position in document coordinates. See
-    // https://bugs.webkit.org/show_bug.cgi?id=173855 for more details.
-    auto locationInContentView = [session locationInView:self];
-    if (outClientPoint)
-        *outClientPoint = locationInContentView;
-
-    if (outGlobalPoint)
-        *outGlobalPoint = locationInContentView;
-}
-
-static UIDropOperation dropOperationForWebCoreDragOperation(std::optional<WebCore::DragOperation> operation)
-{
-    if (operation) {
-        if (*operation == WebCore::DragOperation::Move)
-            return UIDropOperationMove;
-        if (*operation == WebCore::DragOperation::Copy)
-            return UIDropOperationCopy;
-    }
-    return UIDropOperationCancel;
-}
-
-static std::optional<WebCore::DragOperation> coreDragOperationForUIDropOperation(UIDropOperation dropOperation)
-{
-    switch (dropOperation) {
-    case UIDropOperationCancel:
-        return std::nullopt;
-    case UIDropOperationForbidden:
-        return WebCore::DragOperation::Private;
-    case UIDropOperationCopy:
-        return WebCore::DragOperation::Copy;
-    case UIDropOperationMove:
-        return WebCore::DragOperation::Move;
-    }
-    ASSERT_NOT_REACHED();
-    return std::nullopt;
-}
-
-- (WebCore::DragData)dragDataForDropSession:(id <UIDropSession>)session dragDestinationAction:(WKDragDestinationAction)dragDestinationAction
-{
-    CGPoint global;
-    CGPoint client;
-    [self computeClientAndGlobalPointsForDropSession:session outClientPoint:&client outGlobalPoint:&global];
-
-    auto dragOperationMask = WebCore::anyDragOperation();
-    if (!session.allowsMoveOperation)
-        dragOperationMask.remove(WebCore::DragOperation::Move);
-
-    OptionSet<WebCore::DragApplicationFlags> flags;
-    if (session.localDragSession && session.localDragSession == _dragDropInteractionState.dragSession())
-        flags.add(WebCore::DragApplicationFlags::IsSource);
-
-    return {
-        session,
-        WebCore::roundedIntPoint(client),
-        WebCore::roundedIntPoint(global),
-        dragOperationMask,
-        flags,
-        WebKit::coreDragDestinationActionMask(dragDestinationAction),
-        _page->webPageIDInMainFrameProcess()
-    };
-}
-
-- (void)cleanUpDragSourceSessionState
-{
-    if (_waitingForEditDragSnapshot)
-        return;
-
-    if (_dragDropInteractionState.dragSession() || _dragDropInteractionState.isPerformingDrop())
-        RELEASE_LOG(DragAndDrop, "Cleaning up dragging state (has pending operation: %d)", [[WebItemProviderPasteboard sharedInstance] hasPendingOperation]);
-
-    if (![[WebItemProviderPasteboard sharedInstance] hasPendingOperation]) {
-        // If we're performing a drag operation, don't clear out the pasteboard yet, since another web view may still require access to it.
-        // The pasteboard will be cleared after the last client is finished performing a drag operation using the item providers.
-        [[WebItemProviderPasteboard sharedInstance] setItemProviders:nil];
-    }
-
-    [[WebItemProviderPasteboard sharedInstance] clearRegistrationLists];
-    [self _restoreEditMenuIfNeeded];
-
-#if ENABLE(MODEL_PROCESS)
-    if (_page) {
-        if (RefPtr portalPresentationManager = _page->portalPresentationManagerProxy())
-            portalPresentationManager->doneWithCurrentDragSession();
-
-        if (_dragDropInteractionState.nodeIdentifier())
-            _page->modelDragEnded(_dragDropInteractionState.nodeIdentifier().value());
-    }
-#endif
-
-    [self _removeContainerForDragPreviews];
-    [std::exchange(_visibleContentViewSnapshot, nil) removeFromSuperview];
-    [self _removeDropCaret];
-    _shouldRestoreEditMenuAfterDrop = NO;
-
-    _dragDropInteractionState.dragAndDropSessionsDidBecomeInactive();
-    _dragDropInteractionState = { };
-}
-
-- (void)_insertDropCaret:(CGRect)rect
-{
-#if HAVE(UI_TEXT_CURSOR_DROP_POSITION_ANIMATOR)
-    if (self._shouldUseTextCursorDragAnimator) {
-        _editDropTextCursorView = [adoptNS([[UITextSelectionDisplayInteraction alloc] initWithTextInput:self delegate:self]) cursorView];
-        [self addSubview:_editDropTextCursorView.get()];
-        [_editDropTextCursorView setFrame:rect];
-        _editDropCaretAnimator = adoptNS([[UITextCursorDropPositionAnimator alloc] initWithTextCursorView:_editDropTextCursorView.get() textInput:self]);
-        [_editDropCaretAnimator setCursorVisible:YES animated:YES];
-        [_editDropCaretAnimator placeCursorAtPosition:[WKTextPosition textPositionWithRect:rect] animated:NO];
-        return;
-    }
-#endif // HAVE(UI_TEXT_CURSOR_DROP_POSITION_ANIMATOR)
-    _editDropCaretView = adoptNS([[_UITextDragCaretView alloc] initWithTextInputView:self]);
-    [_editDropCaretView insertAtPosition:[WKTextPosition textPositionWithRect:rect]];
-}
-
-- (void)_removeDropCaret
-{
-    [std::exchange(_editDropCaretView, nil) remove];
-#if HAVE(UI_TEXT_CURSOR_DROP_POSITION_ANIMATOR)
-    [std::exchange(_editDropCaretAnimator, nil) setCursorVisible:NO animated:NO];
-    [std::exchange(_editDropTextCursorView, nil) removeFromSuperview];
-#endif
-}
-
-static NSArray<NSItemProvider *> *extractItemProvidersFromDragItems(NSArray<UIDragItem *> *dragItems)
-{
-    NSMutableArray<NSItemProvider *> *providers = [NSMutableArray array];
-    for (UIDragItem *item in dragItems) {
-        if (NSItemProvider *provider = item.itemProvider)
-            [providers addObject:provider];
-    }
-    return providers;
-}
-
-static NSArray<NSItemProvider *> *extractItemProvidersFromDropSession(id <UIDropSession> session)
-{
-    return extractItemProvidersFromDragItems(session.items);
+    [_dragDropController _didHandleDragStartRequest:started];
 }
 
 - (void)_willReceiveEditDragSnapshot
 {
-    _waitingForEditDragSnapshot = YES;
+    [_dragDropController _willReceiveEditDragSnapshot];
 }
 
 - (void)_didReceiveEditDragSnapshot:(RefPtr<WebCore::TextIndicator>&&)textIndicator
 {
-    _waitingForEditDragSnapshot = NO;
-
-    [self _deliverDelayedDropPreviewIfPossible:WTF::move(textIndicator)];
-    [self cleanUpDragSourceSessionState];
-
-    if (auto action = WTF::move(_actionToPerformAfterReceivingEditDragSnapshot))
-        action();
-}
-
-- (void)_deliverDelayedDropPreviewIfPossible:(RefPtr<WebCore::TextIndicator>&&)textIndicator
-{
-    if (!_visibleContentViewSnapshot)
-        return;
-
-    if (!textIndicator)
-        return;
-
-    if (!textIndicator->contentImage())
-        return;
-
-    RefPtr unselectedSnapshotImage = textIndicator->contentImageWithoutSelection();
-    if (!unselectedSnapshotImage)
-        return;
-
-    if (!_dropAnimationCount)
-        return;
-
-    auto unselectedContentImageForEditDrag = adoptNS([[UIImage alloc] initWithCGImage:unselectedSnapshotImage->platformImage().get() scale:protect(_page)->deviceScaleFactor() orientation:UIImageOrientationUp]);
-    _unselectedContentSnapshot = adoptNS([[UIImageView alloc] initWithImage:unselectedContentImageForEditDrag.get()]);
-    [_unselectedContentSnapshot setFrame:textIndicator->contentImageWithoutSelectionRectInRootViewCoordinates()];
-
-    [self insertSubview:_unselectedContentSnapshot.get() belowSubview:_visibleContentViewSnapshot.get()];
-    _dragDropInteractionState.deliverDelayedDropPreview(self, self.containerForDropPreviews, WTF::move(textIndicator));
+    [_dragDropController _didReceiveEditDragSnapshot:WTF::move(textIndicator)];
 }
 
 - (void)_didPerformDragOperation:(BOOL)handled
 {
-    RELEASE_LOG(DragAndDrop, "Finished performing drag controller operation (handled: %d)", handled);
-    [[WebItemProviderPasteboard sharedInstance] decrementPendingOperationCount];
-    RetainPtr dropSession = _dragDropInteractionState.dropSession();
-    if ([self.webViewUIDelegate respondsToSelector:@selector(_webView:dataInteractionOperationWasHandled:forSession:itemProviders:)])
-        [self.webViewUIDelegate _webView:self.webView dataInteractionOperationWasHandled:handled forSession:dropSession.get() itemProviders:[WebItemProviderPasteboard sharedInstance].itemProviders];
-
-    CGPoint global;
-    CGPoint client;
-    [self computeClientAndGlobalPointsForDropSession:dropSession.get() outClientPoint:&client outGlobalPoint:&global];
-    [self cleanUpDragSourceSessionState];
-    auto currentDragOperation = _page->currentDragOperation();
-    protect(_page)->dragEnded(WebCore::roundedIntPoint(client), WebCore::roundedIntPoint(global), currentDragOperation ? *currentDragOperation : OptionSet<WebCore::DragOperation>({ }));
+    [_dragDropController _didPerformDragOperation:handled];
 }
 
 - (void)_didChangeDragCaretRect:(CGRect)previousRect currentRect:(CGRect)rect
 {
-    BOOL previousRectIsEmpty = CGRectIsEmpty(previousRect);
-    BOOL currentRectIsEmpty = CGRectIsEmpty(rect);
-    if (previousRectIsEmpty && currentRectIsEmpty)
-        return;
-
-    if (previousRectIsEmpty) {
-        [self _insertDropCaret:rect];
-        return;
-    }
-
-    if (currentRectIsEmpty) {
-        [self _removeDropCaret];
-        return;
-    }
-
-    RetainPtr caretPosition = [WKTextPosition textPositionWithRect:rect];
-#if HAVE(UI_TEXT_CURSOR_DROP_POSITION_ANIMATOR)
-    [_editDropCaretAnimator placeCursorAtPosition:caretPosition.get() animated:YES];
-#endif
-    [_editDropCaretView updateToPosition:caretPosition.get()];
-}
-
-- (void)_prepareToDragPromisedAttachment:(const WebCore::PromisedAttachmentInfo&)info
-{
-    auto session = retainPtr(_dragDropInteractionState.dragSession());
-    if (!session) {
-        ASSERT_NOT_REACHED();
-        return;
-    }
-
-    RELEASE_LOG(DragAndDrop, "Drag session: %p preparing to drag with attachment identifier: %s", session.get(), makeUTF8CString(info.attachmentIdentifier));
-
-    RetainPtr<NSString> utiType;
-    RetainPtr<NSString> fileName;
-    if (auto attachment = protect(_page)->attachmentForIdentifier(info.attachmentIdentifier)) {
-        utiType = attachment->utiType().createNSString();
-        fileName = attachment->fileName().createNSString();
-    }
-
-    auto registrationList = adoptNS([[WebItemProviderRegistrationInfoList alloc] init]);
-    [registrationList setPreferredPresentationStyle:WebPreferredPresentationStyleAttachment];
-    if ([fileName length])
-        [registrationList setSuggestedName:fileName.get()];
-    for (size_t index = 0; index < info.additionalTypesAndData.size(); ++index) {
-        auto nsData = protect(info.additionalTypesAndData[index].second)->createNSData();
-        [registrationList addData:nsData.get() forType:info.additionalTypesAndData[index].first.createNSString().get()];
-    }
-
-    [registrationList addPromisedType:utiType.get() fileCallback:[session = WTF::move(session), weakSelf = WeakObjCPtr<WKContentView>(self), info] (WebItemProviderFileCallback callback) {
-        auto strongSelf = weakSelf.get();
-        if (!strongSelf) {
-            callback(nil, [NSError errorWithDomain:WKErrorDomain code:WKErrorWebViewInvalidated userInfo:nil]);
-            return;
-        }
-
-        RetainPtr temporaryBlobDirectory = FileSystem::createTemporaryDirectory(@"blobs");
-        RetainPtr destinationURL = [NSURL fileURLWithPath:[temporaryBlobDirectory.get() stringByAppendingPathComponent:[NSUUID UUID].UUIDString] isDirectory:NO];
-
-        if (auto attachment = protect(strongSelf->_page)->attachmentForIdentifier(info.attachmentIdentifier); attachment && !attachment->isEmpty()) {
-            attachment->doWithFileWrapper([&](NSFileWrapper *fileWrapper) {
-                RELEASE_LOG(DragAndDrop, "Drag session: %p delivering promised attachment: %s at path: %@", session.get(), makeUTF8CString(info.attachmentIdentifier), destinationURL.get().path);
-                NSError *fileWrapperError = nil;
-                if ([fileWrapper writeToURL:destinationURL.get() options:0 originalContentsURL:nil error:&fileWrapperError])
-                    callback(destinationURL.get(), nil);
-                else
-                    callback(nil, fileWrapperError);
-            });
-        } else
-            callback(nil, [NSError errorWithDomain:WKErrorDomain code:WKErrorWebViewInvalidated userInfo:nil]);
-
-        [protect(ensureLocalDragSessionContext(session.get())) addTemporaryDirectory:temporaryBlobDirectory.get()];
-    }];
-
-    WebItemProviderPasteboard *pasteboard = [WebItemProviderPasteboard sharedInstance];
-    pasteboard.itemProviders = @[ [registrationList itemProvider] ];
-    [pasteboard stageRegistrationLists:@[ registrationList.get() ]];
-}
-
-- (WKDragDestinationAction)_dragDestinationActionForDropSession:(id <UIDropSession>)session
-{
-    id <WKUIDelegatePrivate> uiDelegate = self.webViewUIDelegate;
-    if ([uiDelegate respondsToSelector:@selector(_webView:dragDestinationActionMaskForDraggingInfo:)])
-        return [uiDelegate _webView:self.webView dragDestinationActionMaskForDraggingInfo:session];
-
-    return WKDragDestinationActionAny & ~WKDragDestinationActionLoad;
-}
-
-- (OptionSet<WebCore::DragSourceAction>)_allowedDragSourceActions
-{
-    auto allowedActions = WebCore::anyDragSourceAction();
-    if (!self.isFirstResponder || !_suppressSelectionAssistantReasons.isEmpty()) {
-        // Don't allow starting a drag on a selection when selection views are not visible.
-        allowedActions.remove(WebCore::DragSourceAction::Selection);
-    }
-    return allowedActions;
-}
-
-- (id <UIDragDropSession>)currentDragOrDropSession
-{
-    if (_dragDropInteractionState.dropSession())
-        return _dragDropInteractionState.dropSession();
-    return _dragDropInteractionState.dragSession();
-}
-
-- (void)_restoreEditMenuIfNeeded
-{
-    if (!_shouldRestoreEditMenuAfterDrop)
-        return;
-
-    [_textInteractionWrapper didConcludeDrop];
-    _shouldRestoreEditMenuAfterDrop = NO;
-}
-
-- (NSArray<UIDragItem *> *)_itemsForBeginningOrAddingToSessionWithRegistrationLists:(NSArray<WebItemProviderRegistrationInfoList *> *)registrationLists stagedDragSource:(const WebKit::DragSourceState&)stagedDragSource
-{
-    if (!registrationLists.count)
-        return @[ ];
-
-    NSMutableArray *adjustedItemProviders = [NSMutableArray array];
-    id <WKUIDelegatePrivate> uiDelegate = self.webViewUIDelegate;
-    if ([uiDelegate respondsToSelector:@selector(_webView:adjustedDataInteractionItemProvidersForItemProvider:representingObjects:additionalData:)]) {
-        // FIXME: We should consider a new UI delegate hook that accepts a list of item providers, so we don't need to invoke this delegate method repeatedly for multiple items.
-        for (WebItemProviderRegistrationInfoList *list in registrationLists) {
-            NSItemProvider *defaultItemProvider = list.itemProvider;
-            if (!defaultItemProvider)
-                continue;
-
-            auto representingObjects = adoptNS([[NSMutableArray alloc] init]);
-            auto additionalData = adoptNS([[NSMutableDictionary alloc] init]);
-            [list enumerateItems:[representingObjects, additionalData] (id <WebItemProviderRegistrar> item, NSUInteger) {
-                if ([item respondsToSelector:@selector(representingObjectForClient)])
-                    [representingObjects addObject:item.representingObjectForClient];
-                if ([item respondsToSelector:@selector(typeIdentifierForClient)] && [item respondsToSelector:@selector(dataForClient)])
-                    [additionalData setObject:item.dataForClient forKey:item.typeIdentifierForClient];
-            }];
-            NSArray *adjustedItems = [uiDelegate _webView:self.webView adjustedDataInteractionItemProvidersForItemProvider:defaultItemProvider representingObjects:representingObjects.get() additionalData:additionalData.get()];
-            if (adjustedItems.count)
-                [adjustedItemProviders addObjectsFromArray:adjustedItems];
-        }
-    } else {
-        for (WebItemProviderRegistrationInfoList *list in registrationLists) {
-            if (auto *defaultItemProvider = list.itemProvider)
-                [adjustedItemProviders addObject:defaultItemProvider];
-        }
-    }
-
-    NSMutableArray *dragItems = [NSMutableArray arrayWithCapacity:adjustedItemProviders.count];
-    for (RetainPtr itemProvider : makeVector<RetainPtr<NSItemProvider>>(adjustedItemProviders)) {
-        RetainPtr item = adoptNS([[UIDragItem alloc] initWithItemProvider:itemProvider.get()]);
-        [item _setPrivateLocalContext:@(stagedDragSource.itemIdentifier)];
-        [dragItems addObject:item.get()];
-    }
-
-    return dragItems;
+    [_dragDropController _didChangeDragCaretRect:previousRect currentRect:rect];
 }
 
 - (void)insertTextPlaceholderWithSize:(CGSize)size completionHandler:(void (^)(UITextPlaceholder *))completionHandler
@@ -10621,63 +9749,6 @@ static NSArray<NSItemProvider *> *extractItemProvidersFromDropSession(id <UIDrop
         completionHandler();
 }
 
-static Vector<WebCore::IntSize> sizesOfPlaceholderElementsToInsertWhenDroppingItems(NSArray<NSItemProvider *> *itemProviders)
-{
-    Vector<WebCore::IntSize> sizes;
-    for (NSItemProvider *item in itemProviders) {
-        if (!WebCore::MIMETypeRegistry::isSupportedImageMIMEType(WebCore::MIMETypeFromUTI(item.web_fileUploadContentTypes.firstObject)))
-            return { };
-
-        WebCore::IntSize presentationSize(item.preferredPresentationSize);
-        if (presentationSize.isEmpty())
-            return { };
-
-        sizes.append(WTF::move(presentationSize));
-    }
-    return sizes;
-}
-
-- (BOOL)_handleDropByInsertingImagePlaceholders:(NSArray<NSItemProvider *> *)itemProviders session:(id<UIDropSession>)session
-{
-    if (!self.webView._editable)
-        return NO;
-
-    if (_dragDropInteractionState.dragSession())
-        return NO;
-
-    if (session.items.count != itemProviders.count)
-        return NO;
-
-    auto imagePlaceholderSizes = sizesOfPlaceholderElementsToInsertWhenDroppingItems(itemProviders);
-    if (imagePlaceholderSizes.isEmpty())
-        return NO;
-
-    RELEASE_LOG(DragAndDrop, "Inserting dropped image placeholders for session: %p", session);
-
-    protect(_page)->insertDroppedImagePlaceholders(imagePlaceholderSizes, [protectedSelf = retainPtr(self), dragItems = retainPtr(session.items)] (auto& placeholderRects, auto&& textIndicator) {
-        auto& state = protectedSelf->_dragDropInteractionState;
-        if (!textIndicator || !protectedSelf->_dropAnimationCount) {
-            RELEASE_LOG(DragAndDrop, "Failed to animate image placeholders: missing text indicator data.");
-            return;
-        }
-
-        RefPtr unselectedSnapshotImage = textIndicator->contentImageWithoutSelection();
-        if (!unselectedSnapshotImage) {
-            RELEASE_LOG(DragAndDrop, "Failed to animate image placeholders: missing unselected content image.");
-            return;
-        }
-
-        auto unselectedContentImageForEditDrag = adoptNS([[UIImage alloc] initWithCGImage:unselectedSnapshotImage->platformImage().get() scale:protect(protectedSelf->_page)->deviceScaleFactor() orientation:UIImageOrientationUp]);
-        auto snapshotView = adoptNS([[UIImageView alloc] initWithImage:unselectedContentImageForEditDrag.get()]);
-        [snapshotView setFrame:textIndicator->contentImageWithoutSelectionRectInRootViewCoordinates()];
-        [protectedSelf addSubview:snapshotView.get()];
-        protectedSelf->_unselectedContentSnapshot = WTF::move(snapshotView);
-        state.deliverDelayedDropPreview(protectedSelf.get(), [protectedSelf unobscuredContentRect], dragItems.get(), placeholderRects);
-    });
-
-    return YES;
-}
-
 #pragma mark - UIDragInteractionDelegate
 
 - (BOOL)_dragInteraction:(UIDragInteraction *)interaction shouldDelayCompetingGestureRecognizer:(UIGestureRecognizer *)competingGestureRecognizer
@@ -10694,197 +9765,57 @@ static Vector<WebCore::IntSize> sizesOfPlaceholderElementsToInsertWhenDroppingIt
 
 - (NSInteger)_dragInteraction:(UIDragInteraction *)interaction dataOwnerForSession:(id<UIDragSession>)session
 {
-    id<WKUIDelegatePrivate> uiDelegate = self.webViewUIDelegate;
-    NSInteger dataOwner = 0;
-    if ([uiDelegate respondsToSelector:@selector(_webView:dataOwnerForDragSession:)])
-        dataOwner = [uiDelegate _webView:self.webView dataOwnerForDragSession:session];
-    return dataOwner;
+    return [_dragDropController _dragInteraction:interaction dataOwnerForSession:session];
 }
 
 - (void)_dragInteraction:(UIDragInteraction *)interaction itemsForAddingToSession:(id<UIDragSession>)session withTouchAtPoint:(CGPoint)point completion:(void(^)(NSArray<UIDragItem *> *))completion
 {
-    if (!_dragDropInteractionState.shouldRequestAdditionalItemForDragSession(session)) {
-        completion(@[ ]);
-        return;
-    }
-
-    _dragDropInteractionState.dragSessionWillRequestAdditionalItem(completion);
-    protect(_page)->requestAdditionalItemsForDragSession(std::nullopt, WebCore::roundedIntPoint(point), WebCore::roundedIntPoint(point), self._allowedDragSourceActions, [weakSelf = WeakObjCPtr { self }] (bool handled) {
-        [weakSelf.get() _didHandleAdditionalDragItemsRequest:handled];
-    });
+    [_dragDropController _dragInteraction:interaction itemsForAddingToSession:session withTouchAtPoint:point completion:completion];
 }
 
 - (void)_dragInteraction:(UIDragInteraction *)interaction prepareForSession:(id<UIDragSession>)session completion:(dispatch_block_t)completion
 {
-    RELEASE_LOG(DragAndDrop, "Preparing for drag session: %p", session);
-    if (self.currentDragOrDropSession) {
-        // FIXME: Support multiple simultaneous drag sessions in the future.
-        RELEASE_LOG(DragAndDrop, "Drag session failed: %p (a current drag session already exists)", session);
-        completion();
-        return;
-    }
-
-    [self cleanUpDragSourceSessionState];
-
-    auto prepareForSession = [weakSelf = WeakObjCPtr<WKContentView>(self), session = retainPtr(session), completion = makeBlockPtr(completion)] (WebKit::ProceedWithTextSelectionInImage proceedWithTextSelectionInImage) {
-        auto strongSelf = weakSelf.get();
-        if (!strongSelf || proceedWithTextSelectionInImage == WebKit::ProceedWithTextSelectionInImage::Yes) {
-            completion();
-            return;
-        }
-
-        auto dragOrigin = [session locationInView:strongSelf.get()];
-        strongSelf->_dragDropInteractionState.prepareForDragSession(session.get(), completion.get());
-        protect(strongSelf->_page)->requestDragStart(std::nullopt, WebCore::roundedIntPoint(dragOrigin), WebCore::roundedIntPoint([strongSelf convertPoint:dragOrigin toView:[strongSelf window]]), [strongSelf _allowedDragSourceActions], [weakSelf = WeakObjCPtr { strongSelf.get() }] (bool started) {
-            [weakSelf.get() _didHandleDragStartRequest:started];
-        });
-        RELEASE_LOG(DragAndDrop, "Drag session requested: %p at origin: {%.0f, %.0f}", session.get(), dragOrigin.x, dragOrigin.y);
-    };
-
-#if ENABLE(IMAGE_ANALYSIS)
-    [self _doAfterPendingImageAnalysis:prepareForSession];
-#else
-    prepareForSession(WebKit::ProceedWithTextSelectionInImage::No);
-#endif
+    [_dragDropController _dragInteraction:interaction prepareForSession:session completion:completion];
 }
 
 - (NSArray<UIDragItem *> *)dragInteraction:(UIDragInteraction *)interaction itemsForBeginningSession:(id<UIDragSession>)session
 {
-    ASSERT(interaction == _dragInteraction);
-    RELEASE_LOG(DragAndDrop, "Drag items requested for session: %p", session);
-    if (_dragDropInteractionState.dragSession() != session) {
-        RELEASE_LOG(DragAndDrop, "Drag session failed: %p (delegate session does not match %p)", session, _dragDropInteractionState.dragSession());
-        return @[ ];
-    }
-
-    if (!_dragDropInteractionState.hasStagedDragSource()) {
-        RELEASE_LOG(DragAndDrop, "Drag session failed: %p (missing staged drag source)", session);
-        return @[ ];
-    }
-
-    auto stagedDragSource = _dragDropInteractionState.stagedDragSource();
-    auto *registrationLists = [[WebItemProviderPasteboard sharedInstance] takeRegistrationLists];
-    NSArray *dragItems = [self _itemsForBeginningOrAddingToSessionWithRegistrationLists:registrationLists stagedDragSource:stagedDragSource];
-    if (![dragItems count])
-        protect(_page)->dragCancelled(stagedDragSource.frameID);
-    else
-        [self _cancelLongPressGestureRecognizer];
-
-    RELEASE_LOG(DragAndDrop, "Drag session: %p starting with %tu items", session, [dragItems count]);
-    _dragDropInteractionState.clearStagedDragSource([dragItems count] ? WebKit::DragDropInteractionState::DidBecomeActive::Yes : WebKit::DragDropInteractionState::DidBecomeActive::No);
-
-    return dragItems;
+    return [_dragDropController dragInteraction:interaction itemsForBeginningSession:session];
 }
 
 - (UITargetedDragPreview *)dragInteraction:(UIDragInteraction *)interaction previewForLiftingItem:(UIDragItem *)item session:(id<UIDragSession>)session
 {
-    id<WKUIDelegatePrivate> uiDelegate = self.webViewUIDelegate;
-    if ([uiDelegate respondsToSelector:@selector(_webView:previewForLiftingItem:session:)]) {
-        UITargetedDragPreview *overriddenPreview = [uiDelegate _webView:self.webView previewForLiftingItem:item session:session];
-        if (overriddenPreview)
-            return overriddenPreview;
-    }
-    return _dragDropInteractionState.previewForLifting(item, self, self.containerForDragPreviews, self._scroller, std::exchange(_positionInformationLinkIndicator, nullptr));
+    return [_dragDropController dragInteraction:interaction previewForLiftingItem:item session:session];
 }
 
 - (void)dragInteraction:(UIDragInteraction *)interaction willAnimateLiftWithAnimator:(id<UIDragAnimating>)animator session:(id<UIDragSession>)session
 {
-    RELEASE_LOG(DragAndDrop, "Drag session willAnimateLiftWithAnimator: %p", session);
-    if (_dragDropInteractionState.anyActiveDragSourceContainsSelection()) {
-        [self cancelActiveTextInteractionGestures];
-        if (!_shouldRestoreEditMenuAfterDrop) {
-            [protect(_textInteractionWrapper) willBeginDragLift];
-            _shouldRestoreEditMenuAfterDrop = YES;
-        }
-    }
-
-    auto positionForDragEnd = WebCore::roundedIntPoint(_dragDropInteractionState.adjustedPositionForDragEnd());
-    RetainPtr<WKContentView> protectedSelf(self);
-    [animator addCompletion:[session = RetainPtr { session }, positionForDragEnd, protectedSelf, page = _page] (UIViewAnimatingPosition finalPosition) {
-#if RELEASE_LOG_DISABLED
-        UNUSED_PARAM(session);
-#endif
-        if (finalPosition == UIViewAnimatingPositionStart) {
-            RELEASE_LOG(DragAndDrop, "Drag session ended at start: %p", session.get());
-            // The lift was canceled, so -dropInteraction:sessionDidEnd: will never be invoked. This is the last chance to clean up.
-            [protectedSelf cleanUpDragSourceSessionState];
-            page->dragEnded(positionForDragEnd, positionForDragEnd, { });
-        }
-#if !RELEASE_LOG_DISABLED
-        else
-            RELEASE_LOG(DragAndDrop, "Drag session did not end at start: %p", session.get());
-#endif
-    }];
+    [_dragDropController dragInteraction:interaction willAnimateLiftWithAnimator:animator session:session];
 }
 
 - (void)dragInteraction:(UIDragInteraction *)interaction sessionWillBegin:(id<UIDragSession>)session
 {
-    RELEASE_LOG(DragAndDrop, "Drag session beginning: %p", session);
-    id<WKUIDelegatePrivate> uiDelegate = self.webViewUIDelegate;
-    if ([uiDelegate respondsToSelector:@selector(_webView:dataInteraction:sessionWillBegin:)])
-        [uiDelegate _webView:self.webView dataInteraction:interaction sessionWillBegin:session];
-
-    [protect(_actionSheetAssistant) cleanupSheet];
-    _dragDropInteractionState.dragSessionWillBegin();
-    protect(_page)->didStartDrag(_dragDropInteractionState.initialDragSourceFrameID());
+    [_dragDropController dragInteraction:interaction sessionWillBegin:session];
 }
 
 - (void)dragInteraction:(UIDragInteraction *)interaction session:(id<UIDragSession>)session didEndWithOperation:(UIDropOperation)operation
 {
-    RELEASE_LOG(DragAndDrop, "Drag session ended: %p (with operation: %tu, performing operation: %d, began dragging: %d)", session, operation, _dragDropInteractionState.isPerformingDrop(), _dragDropInteractionState.didBeginDragging());
-
-    [self _restoreEditMenuIfNeeded];
-
-    id<WKUIDelegatePrivate> uiDelegate = self.webViewUIDelegate;
-    if ([uiDelegate respondsToSelector:@selector(_webView:dataInteraction:session:didEndWithOperation:)])
-        [uiDelegate _webView:self.webView dataInteraction:interaction session:session didEndWithOperation:operation];
-
-    if (_dragDropInteractionState.isPerformingDrop())
-        return;
-
-    [self cleanUpDragSourceSessionState];
-    protect(_page)->dragEnded(WebCore::roundedIntPoint(_dragDropInteractionState.adjustedPositionForDragEnd()), WebCore::roundedIntPoint(_dragDropInteractionState.adjustedPositionForDragEnd()), coreDragOperationForUIDropOperation(operation));
+    [_dragDropController dragInteraction:interaction session:session didEndWithOperation:operation];
 }
 
 - (UITargetedDragPreview *)dragInteraction:(UIDragInteraction *)interaction previewForCancellingItem:(UIDragItem *)item withDefault:(UITargetedDragPreview *)defaultPreview
 {
-    id<WKUIDelegatePrivate> uiDelegate = self.webViewUIDelegate;
-    if ([uiDelegate respondsToSelector:@selector(_webView:previewForCancellingItem:withDefault:)]) {
-        UITargetedDragPreview *overriddenPreview = [uiDelegate _webView:self.webView previewForCancellingItem:item withDefault:defaultPreview];
-        if (overriddenPreview)
-            return overriddenPreview;
-    }
-    return _dragDropInteractionState.previewForCancelling(item, self, self.unscaledView, self._scroller);
+    return [_dragDropController dragInteraction:interaction previewForCancellingItem:item withDefault:defaultPreview];
 }
 
 - (void)dragInteraction:(UIDragInteraction *)interaction item:(UIDragItem *)item willAnimateCancelWithAnimator:(id<UIDragAnimating>)animator
 {
-    _isAnimatingDragCancel = YES;
-    RELEASE_LOG(DragAndDrop, "Drag interaction willAnimateCancelWithAnimator");
-    auto previewViews = _dragDropInteractionState.takePreviewViewsForDragCancel();
-    for (auto& previewView : borrow(previewViews))
-        [previewView setAlpha:0];
-
-    auto frameID = _dragDropInteractionState.dragSourceFrameIDForItem(item);
-    [animator addCompletion:[protectedSelf = retainPtr(self), previewViews = WTF::move(previewViews), page = _page, frameID] (UIViewAnimatingPosition finalPosition) mutable {
-        RELEASE_LOG(DragAndDrop, "Drag interaction willAnimateCancelWithAnimator (animation completion block fired)");
-        for (auto& previewView : borrow(previewViews))
-            [previewView setAlpha:1];
-
-        page->dragCancelled(frameID);
-
-        page->callAfterNextPresentationUpdate([previewViews = WTF::move(previewViews), protectedSelf = WTF::move(protectedSelf)] {
-            for (auto& previewView : borrow(previewViews))
-                [previewView removeFromSuperview];
-
-            protectedSelf->_isAnimatingDragCancel = NO;
-        });
-    }];
+    [_dragDropController dragInteraction:interaction item:item willAnimateCancelWithAnimator:animator];
 }
 
 - (void)dragInteraction:(UIDragInteraction *)interaction sessionDidTransferItems:(id<UIDragSession>)session
 {
-    [protect(existingLocalDragSessionContext(session)) cleanUpTemporaryDirectories];
+    [_dragDropController dragInteraction:interaction sessionDidTransferItems:session];
 }
 
 #if USE(BROWSERENGINEKIT)
@@ -10893,16 +9824,12 @@ static Vector<WebCore::IntSize> sizesOfPlaceholderElementsToInsertWhenDroppingIt
 
 - (void)dragInteraction:(BEDragInteraction *)interaction prepareDragSession:(id<UIDragSession>)session completion:(BOOL(^)(void))completion
 {
-    [self _dragInteraction:interaction prepareForSession:session completion:[completion = makeBlockPtr(completion)] {
-        completion();
-    }];
+    [_dragDropController dragInteraction:interaction prepareDragSession:session completion:completion];
 }
 
 - (void)dragInteraction:(BEDragInteraction *)interaction itemsForAddingToSession:(id<UIDragSession>)session forTouchAtPoint:(CGPoint)point completion:(BOOL(^)(NSArray<UIDragItem *> *))completion
 {
-    [self _dragInteraction:interaction itemsForAddingToSession:session withTouchAtPoint:point completion:[completion = makeBlockPtr(completion)](NSArray<UIDragItem *> *items) {
-        completion(items);
-    }];
+    [_dragDropController dragInteraction:interaction itemsForAddingToSession:session forTouchAtPoint:point completion:completion];
 }
 
 #endif // USE(BROWSERENGINEKIT)
@@ -10911,187 +9838,52 @@ static Vector<WebCore::IntSize> sizesOfPlaceholderElementsToInsertWhenDroppingIt
 
 - (NSInteger)_dropInteraction:(UIDropInteraction *)interaction dataOwnerForSession:(id<UIDropSession>)session
 {
-    id<WKUIDelegatePrivate> uiDelegate = self.webViewUIDelegate;
-    NSInteger dataOwner = 0;
-    if ([uiDelegate respondsToSelector:@selector(_webView:dataOwnerForDropSession:)])
-        dataOwner = [uiDelegate _webView:self.webView dataOwnerForDropSession:session];
-    return dataOwner;
+    return [_dragDropController _dropInteraction:interaction dataOwnerForSession:session];
 }
 
 - (BOOL)dropInteraction:(UIDropInteraction *)interaction canHandleSession:(id<UIDropSession>)session
 {
-    // FIXME: Support multiple simultaneous drop sessions in the future.
-    id<UIDragDropSession> dragOrDropSession = self.currentDragOrDropSession;
-    RELEASE_LOG(DragAndDrop, "Can handle drag session: %p with local session: %p existing session: %p?", session, session.localDragSession, dragOrDropSession);
-
-    return !dragOrDropSession || session.localDragSession == dragOrDropSession;
+    return [_dragDropController dropInteraction:interaction canHandleSession:session];
 }
 
 - (void)dropInteraction:(UIDropInteraction *)interaction sessionDidEnter:(id<UIDropSession>)session
 {
-    RELEASE_LOG(DragAndDrop, "Drop session entered: %p with %tu items", session, session.items.count);
-    auto dragData = [self dragDataForDropSession:session dragDestinationAction:[self _dragDestinationActionForDropSession:session]];
-
-    _dragDropInteractionState.dropSessionDidEnterOrUpdate(session, dragData);
-
-    [[WebItemProviderPasteboard sharedInstance] setItemProviders:protect(extractItemProvidersFromDropSession(session)) dropSession:session];
-    protect(_page)->dragEntered(dragData, WebCore::Pasteboard::nameOfDragPasteboard());
+    [_dragDropController dropInteraction:interaction sessionDidEnter:session];
 }
 
 - (UIDropProposal *)dropInteraction:(UIDropInteraction *)interaction sessionDidUpdate:(id<UIDropSession>)session
 {
-    [[WebItemProviderPasteboard sharedInstance] setItemProviders:protect(extractItemProvidersFromDropSession(session)) dropSession:session];
-
-    Ref page = *_page;
-    auto dragData = [self dragDataForDropSession:session dragDestinationAction:[self _dragDestinationActionForDropSession:session]];
-    page->dragUpdated(dragData, WebCore::Pasteboard::nameOfDragPasteboard());
-    _dragDropInteractionState.dropSessionDidEnterOrUpdate(session, dragData);
-
-    auto delegate = self.webViewUIDelegate;
-    auto operation = dropOperationForWebCoreDragOperation(page->currentDragOperation());
-    if ([delegate respondsToSelector:@selector(_webView:willUpdateDataInteractionOperationToOperation:forSession:)])
-        operation = static_cast<UIDropOperation>([delegate _webView:self.webView willUpdateDataInteractionOperationToOperation:operation forSession:session]);
-
-    auto proposal = adoptNS([[UIDropProposal alloc] initWithDropOperation:static_cast<UIDropOperation>(operation)]);
-    auto dragHandlingMethod = page->currentDragHandlingMethod();
-    if (dragHandlingMethod == WebCore::DragHandlingMethod::EditPlainText || dragHandlingMethod == WebCore::DragHandlingMethod::EditRichText) {
-        // When dragging near the top or bottom edges of an editable element, enabling precision drop mode may result in the drag session hit-testing outside of the editable
-        // element, causing the drag to no longer be accepted. This in turn disables precision drop mode, which causes the drag session to hit-test inside of the editable
-        // element again, which enables precision mode, thus continuing the cycle. To avoid precision mode thrashing, we forbid precision mode when dragging near the top or
-        // bottom of the editable element.
-        auto minimumDistanceFromVerticalEdgeForPreciseDrop = 25 / self.webView.scrollView.zoomScale;
-        [proposal setPrecise:CGRectContainsPoint(CGRectInset(page->currentDragCaretEditableElementRect(), 0, minimumDistanceFromVerticalEdgeForPreciseDrop), [session locationInView:self])];
-    } else
-        [proposal setPrecise:NO];
-
-    if ([delegate respondsToSelector:@selector(_webView:willUpdateDropProposalToProposal:forSession:)])
-        proposal = [delegate _webView:self.webView willUpdateDropProposalToProposal:proposal.get() forSession:session];
-
-    return proposal.autorelease();
+    return [_dragDropController dropInteraction:interaction sessionDidUpdate:session];
 }
 
 - (void)dropInteraction:(UIDropInteraction *)interaction sessionDidExit:(id<UIDropSession>)session
 {
-    RELEASE_LOG(DragAndDrop, "Drop session exited: %p with %tu items", session, session.items.count);
-    [[WebItemProviderPasteboard sharedInstance] setItemProviders:protect(extractItemProvidersFromDropSession(session)) dropSession:session];
-
-    Ref page = *_page;
-    auto dragData = [self dragDataForDropSession:session dragDestinationAction:WKDragDestinationActionAny];
-    page->dragExited(dragData);
-    page->resetCurrentDragInformation();
-
-    _dragDropInteractionState.dropSessionDidExit();
+    [_dragDropController dropInteraction:interaction sessionDidExit:session];
 }
 
 - (void)dropInteraction:(UIDropInteraction *)interaction performDrop:(id<UIDropSession>)session
 {
-    RetainPtr itemProviders = extractItemProvidersFromDropSession(session);
-    id<WKUIDelegatePrivate> uiDelegate = self.webViewUIDelegate;
-    if ([uiDelegate respondsToSelector:@selector(_webView:performDataInteractionOperationWithItemProviders:)]) {
-        if ([uiDelegate _webView:self.webView performDataInteractionOperationWithItemProviders:itemProviders.get()])
-            return;
-    }
-
-    if ([uiDelegate respondsToSelector:@selector(_webView:willPerformDropWithSession:)]) {
-        itemProviders = extractItemProvidersFromDragItems([uiDelegate _webView:self.webView willPerformDropWithSession:session]);
-        if (!itemProviders.get().count)
-            return;
-    }
-
-    _dragDropInteractionState.dropSessionWillPerformDrop();
-
-    [[WebItemProviderPasteboard sharedInstance] setItemProviders:itemProviders.get() dropSession:session];
-    [[WebItemProviderPasteboard sharedInstance] incrementPendingOperationCount];
-    auto dragData = [self dragDataForDropSession:session dragDestinationAction:WKDragDestinationActionAny];
-    BOOL shouldSnapshotView = ![self _handleDropByInsertingImagePlaceholders:itemProviders.get() session:session];
-
-    RELEASE_LOG(DragAndDrop, "Loading data from %tu item providers for session: %p", itemProviders.get().count, session);
-    // Always loading content from the item provider ensures that the web process will be allowed to call back in to the UI
-    // process to access pasteboard contents at a later time. Ideally, we only need to do this work if we're over a file input
-    // or the page prevented default on `dragover`, but without this, dropping into a normal editable areas will fail due to
-    // item providers not loading any data.
-    RetainPtr<WKContentView> retainedSelf(self);
-    [[WebItemProviderPasteboard sharedInstance] doAfterLoadingProvidedContentIntoFileURLs:[retainedSelf, capturedDragData = WTF::move(dragData), shouldSnapshotView] (NSArray *fileURLs) mutable {
-        RELEASE_LOG(DragAndDrop, "Loaded data into %tu files", fileURLs.count);
-        Vector<String> filenames;
-        for (NSURL *fileURL in fileURLs)
-            filenames.append([fileURL path]);
-        capturedDragData.setFileNames(filenames);
-
-        Ref page = *retainedSelf->_page;
-        if (!page->hasRunningProcess()) {
-            if (RefPtr pageClient = page->pageClient())
-                pageClient->didPerformDragOperation(false);
-            return;
-        }
-
-        WebKit::SandboxExtensionHandle sandboxExtensionHandle;
-        Vector<WebKit::SandboxExtensionHandle> sandboxExtensionForUpload;
-        auto dragPasteboardName = WebCore::Pasteboard::nameOfDragPasteboard();
-        page->createSandboxExtensionsIfNeeded(filenames, sandboxExtensionHandle, sandboxExtensionForUpload);
-        page->performDragOperation(capturedDragData, dragPasteboardName, WTF::move(sandboxExtensionHandle), WTF::move(sandboxExtensionForUpload));
-        if (shouldSnapshotView) {
-            retainedSelf->_visibleContentViewSnapshot = [retainedSelf snapshotViewAfterScreenUpdates:NO];
-            [retainedSelf->_visibleContentViewSnapshot setFrame:[retainedSelf bounds]];
-            [retainedSelf addSubview:retainedSelf->_visibleContentViewSnapshot.get()];
-        }
-    }];
+    [_dragDropController dropInteraction:interaction performDrop:session];
 }
 
 - (void)dropInteraction:(UIDropInteraction *)interaction item:(UIDragItem *)item willAnimateDropWithAnimator:(id<UIDragAnimating>)animator
 {
-    _dropAnimationCount++;
-    [animator addCompletion:[strongSelf = retainPtr(self)] (UIViewAnimatingPosition) {
-        if (!--strongSelf->_dropAnimationCount)
-            [std::exchange(strongSelf->_unselectedContentSnapshot, nil) removeFromSuperview];
-    }];
+    [_dragDropController dropInteraction:interaction item:item willAnimateDropWithAnimator:animator];
 }
 
 - (void)dropInteraction:(UIDropInteraction *)interaction concludeDrop:(id<UIDropSession>)session
 {
-    [self _removeContainerForDropPreviews];
-    [std::exchange(_visibleContentViewSnapshot, nil) removeFromSuperview];
-    [std::exchange(_unselectedContentSnapshot, nil) removeFromSuperview];
-    protect(_page)->didConcludeDrop();
+    [_dragDropController dropInteraction:interaction concludeDrop:session];
 }
 
 - (UITargetedDragPreview *)dropInteraction:(UIDropInteraction *)interaction previewForDroppingItem:(UIDragItem *)item withDefault:(UITargetedDragPreview *)defaultPreview
 {
-    if (auto preview = _dragDropInteractionState.finalDropPreview(item))
-        return preview;
-
-    _dragDropInteractionState.addDefaultDropPreview(item, defaultPreview);
-
-    CGRect caretRect = protect(_page)->currentDragCaretRect();
-    if (CGRectIsEmpty(caretRect))
-        return nil;
-
-    UIView *textEffectsWindow = self.textEffectsWindow;
-    auto caretRectInWindowCoordinates = [self convertRect:caretRect toCoordinateSpace:textEffectsWindow];
-    auto caretCenterInWindowCoordinates = CGPointMake(CGRectGetMidX(caretRectInWindowCoordinates), CGRectGetMidY(caretRectInWindowCoordinates));
-    auto targetPreviewCenterInWindowCoordinates = CGPointMake(caretCenterInWindowCoordinates.x + defaultPreview.size.width / 2, caretCenterInWindowCoordinates.y + defaultPreview.size.height / 2);
-    auto target = adoptNS([[UIDragPreviewTarget alloc] initWithContainer:textEffectsWindow center:targetPreviewCenterInWindowCoordinates transform:CGAffineTransformIdentity]);
-    return [defaultPreview retargetedPreviewWithTarget:target.get()];
+    return [_dragDropController dropInteraction:interaction previewForDroppingItem:item withDefault:defaultPreview];
 }
 
 - (void)dropInteraction:(UIDropInteraction *)interaction sessionDidEnd:(id<UIDropSession>)session
 {
-    RELEASE_LOG(DragAndDrop, "Drop session ended: %p (performing operation: %d, began dragging: %d)", session, _dragDropInteractionState.isPerformingDrop(), _dragDropInteractionState.didBeginDragging());
-    if (_dragDropInteractionState.isPerformingDrop()) {
-        // In the case where we are performing a drop, wait until after the drop is handled in the web process to reset drag and drop interaction state.
-        return;
-    }
-
-    if (_dragDropInteractionState.didBeginDragging()) {
-        // In the case where the content view is a source of drag items, wait until -dragInteraction:session:didEndWithOperation: to reset drag and drop interaction state.
-        return;
-    }
-
-    CGPoint global;
-    CGPoint client;
-    [self computeClientAndGlobalPointsForDropSession:session outClientPoint:&client outGlobalPoint:&global];
-    [self cleanUpDragSourceSessionState];
-    protect(_page)->dragEnded(WebCore::roundedIntPoint(client), WebCore::roundedIntPoint(global), { });
+    [_dragDropController dropInteraction:interaction sessionDidEnd:session];
 }
 
 #endif // ENABLE(DRAG_SUPPORT)
@@ -11538,38 +10330,9 @@ static WebKit::DocumentEditingContextRequest toWebRequest(id request)
 
 #if HAVE(PEPPER_UI_CORE)
 
-- (void)dismissQuickboardViewControllerAndRevealFocusedFormOverlayIfNecessary:(id)controller
+- (BOOL)isBlurringFocusedElement
 {
-    BOOL shouldRevealFocusOverlay = NO;
-    // In the case where there's nothing the user could potentially do besides dismiss the overlay, we can just automatically without asking the delegate.
-    if ([self.webView._inputDelegate respondsToSelector:@selector(_webView:shouldRevealFocusOverlayForInputSession:)]
-        && ([self actionNameForFocusedFormControlView:_focusedFormControlView.get()] || _focusedElementInformation.hasNextNode || _focusedElementInformation.hasPreviousNode))
-        shouldRevealFocusOverlay = [self.webView._inputDelegate _webView:self.webView shouldRevealFocusOverlayForInputSession:_formInputSession.get()];
-
-    if (shouldRevealFocusOverlay) {
-        [protect(_focusedFormControlView) show:NO];
-        [self updateCurrentFocusedElementInformation:[weakSelf = WeakObjCPtr<WKContentView>(self)] (bool didUpdate) {
-            if (!didUpdate)
-                return;
-
-            auto focusedFormController = weakSelf.get()->_focusedFormControlView;
-            [focusedFormController reloadData:YES];
-            [focusedFormController engageFocusedFormControlNavigation];
-        }];
-    } else
-        _page->blurFocusedElement(_focusedElementInformation.frameID());
-
-    bool shouldDismissViewController = [controller isKindOfClass:UIViewController.class]
-#if HAVE(QUICKBOARD_CONTROLLER)
-        && !_presentedQuickboardController
-#endif
-        && controller != _presentedFullScreenInputViewController;
-    // The Quickboard view controller passed into this delegate method is not necessarily the view controller we originally presented;
-    // this happens in the case when the user chooses an input method (e.g. scribble) and a new Quickboard view controller is presented.
-    if (shouldDismissViewController)
-        [(UIViewController *)controller dismissViewControllerAnimated:YES completion:nil];
-
-    [self dismissAllInputViewControllers:controller == _presentedFullScreenInputViewController];
+    return _isBlurringFocusedElement;
 }
 
 - (UITextContentType)textContentTypeForQuickboard
@@ -11593,100 +10356,6 @@ static WebKit::DocumentEditingContextRequest toWebRequest(id request)
 
         return nil;
     }
-}
-
-#pragma mark - PUICQuickboardViewControllerDelegate
-
-- (void)quickboard:(PUICQuickboardViewController *)quickboard textEntered:(NSAttributedString *)attributedText
-{
-    if (attributedText)
-        _page->setTextAsync(attributedText.string);
-
-    [self dismissQuickboardViewControllerAndRevealFocusedFormOverlayIfNecessary:quickboard];
-}
-
-- (void)quickboardInputCancelled:(PUICQuickboardViewController *)quickboard
-{
-    [self dismissQuickboardViewControllerAndRevealFocusedFormOverlayIfNecessary:quickboard];
-}
-
-#pragma mark - WKQuickboardViewControllerDelegate
-
-- (BOOL)allowsLanguageSelectionForListViewController:(PUICQuickboardViewController *)controller
-{
-    switch (_focusedElementInformation.elementType) {
-    case WebKit::InputType::ContentEditable:
-    case WebKit::InputType::Text:
-    case WebKit::InputType::TextArea:
-    case WebKit::InputType::Search:
-    case WebKit::InputType::Email:
-    case WebKit::InputType::URL:
-        return YES;
-    default:
-        return NO;
-    }
-}
-
-- (UIView *)inputContextViewForViewController:(PUICQuickboardViewController *)controller
-{
-    id <_WKInputDelegate> delegate = self.webView._inputDelegate;
-    if (![delegate respondsToSelector:@selector(_webView:focusedElementContextViewForInputSession:)])
-        return nil;
-
-    return [delegate _webView:self.webView focusedElementContextViewForInputSession:_formInputSession.get()];
-}
-
-- (NSString *)inputLabelTextForViewController:(PUICQuickboardViewController *)controller
-{
-    return [self inputLabelText];
-}
-
-- (NSString *)initialValueForViewController:(PUICQuickboardViewController *)controller
-{
-    return _focusedElementInformation.value.createNSString().autorelease();
-}
-
-- (BOOL)shouldDisplayInputContextViewForListViewController:(PUICQuickboardViewController *)controller
-{
-    switch (_focusedElementInformation.elementType) {
-    case WebKit::InputType::ContentEditable:
-    case WebKit::InputType::Text:
-    case WebKit::InputType::Password:
-    case WebKit::InputType::TextArea:
-    case WebKit::InputType::Search:
-    case WebKit::InputType::Email:
-    case WebKit::InputType::URL:
-    case WebKit::InputType::Phone:
-        return YES;
-    default:
-        return NO;
-    }
-}
-
-#pragma mark - WKTextInputListViewControllerDelegate
-
-- (WKNumberPadInputMode)numericInputModeForListViewController:(WKTextInputListViewController *)controller
-{
-    switch (_focusedElementInformation.elementType) {
-    case WebKit::InputType::Phone:
-        return WKNumberPadInputModeTelephone;
-    case WebKit::InputType::Number:
-        return WKNumberPadInputModeNumbersAndSymbols;
-    case WebKit::InputType::NumberPad:
-        return WKNumberPadInputModeNumbersOnly;
-    default:
-        return WKNumberPadInputModeNone;
-    }
-}
-
-- (PUICTextInputContext *)textInputContextForListViewController:(WKTextInputListViewController *)controller
-{
-    return self.createQuickboardTextInputContext.autorelease();
-}
-
-- (BOOL)allowsDictationInputForListViewController:(PUICQuickboardViewController *)controller
-{
-    return _focusedElementInformation.elementType != WebKit::InputType::Password;
 }
 
 #endif // HAVE(PEPPER_UI_CORE)
@@ -13635,9 +12304,8 @@ static inline WKTextAnimationType toWKTextAnimationType(WebCore::TextAnimationTy
 - (void)_doAfterReceivingEditDragSnapshotForTesting:(dispatch_block_t)action
 {
 #if ENABLE(DRAG_SUPPORT)
-    ASSERT(!_actionToPerformAfterReceivingEditDragSnapshot);
-    if (_waitingForEditDragSnapshot) {
-        _actionToPerformAfterReceivingEditDragSnapshot = action;
+    if (_dragDropController) {
+        [_dragDropController _doAfterReceivingEditDragSnapshotForTesting:action];
         return;
     }
 #endif
@@ -13664,7 +12332,7 @@ static inline WKTextAnimationType toWKTextAnimationType(WebCore::TextAnimationTy
 
 - (BOOL)isAnimatingDragCancel
 {
-    return _isAnimatingDragCancel;
+    return [_dragDropController isAnimatingDragCancel];
 }
 
 #endif // ENABLE(DRAG_SUPPORT)
@@ -13672,17 +12340,18 @@ static inline WKTextAnimationType toWKTextAnimationType(WebCore::TextAnimationTy
 - (void)_simulateTextEntered:(NSString *)text
 {
 #if HAVE(PEPPER_UI_CORE)
-    if ([_presentedFullScreenInputViewController isKindOfClass:[WKTextInputListViewController class]]) {
-        [(WKTextInputListViewController *)_presentedFullScreenInputViewController.get() enterText:text];
+    RetainPtr presentedFullScreenInputViewController = [_quickboardPresenter presentedFullScreenInputViewController];
+    if ([presentedFullScreenInputViewController isKindOfClass:[WKTextInputListViewController class]]) {
+        [(WKTextInputListViewController *)presentedFullScreenInputViewController.get() enterText:text];
         return;
     }
 
 #if HAVE(QUICKBOARD_CONTROLLER)
-    if (_presentedQuickboardController) {
-        id <PUICQuickboardControllerDelegate> delegate = [_presentedQuickboardController delegate];
-        ASSERT(delegate == self);
+    if (RetainPtr presentedQuickboardController = [_quickboardPresenter presentedQuickboardController]) {
+        id<PUICQuickboardControllerDelegate> delegate = [presentedQuickboardController delegate];
+        ASSERT(delegate == static_cast<id>(_quickboardPresenter.get()));
         auto string = adoptNS([[NSAttributedString alloc] initWithString:text]);
-        [delegate quickboardController:_presentedQuickboardController.get() textInputValueDidChange:string.get()];
+        [delegate quickboardController:presentedQuickboardController.get() textInputValueDidChange:string.get()];
         return;
     }
 #endif // HAVE(QUICKBOARD_CONTROLLER)
@@ -13719,8 +12388,9 @@ static inline WKTextAnimationType toWKTextAnimationType(WebCore::TextAnimationTy
 - (void)selectFormAccessoryPickerRow:(NSInteger)rowIndex
 {
 #if HAVE(PEPPER_UI_CORE)
-    if ([_presentedFullScreenInputViewController isKindOfClass:[WKSelectMenuListViewController class]])
-        [(WKSelectMenuListViewController *)_presentedFullScreenInputViewController.get() selectItemAtIndex:rowIndex];
+    RetainPtr presentedFullScreenInputViewController = [_quickboardPresenter presentedFullScreenInputViewController];
+    if ([presentedFullScreenInputViewController isKindOfClass:[WKSelectMenuListViewController class]])
+        [(WKSelectMenuListViewController *)presentedFullScreenInputViewController.get() selectItemAtIndex:rowIndex];
 #else
     if ([_inputPeripheral isKindOfClass:[WKFormSelectControl class]])
         [(WKFormSelectControl *)_inputPeripheral selectRow:rowIndex inComponent:0 extendingSelection:NO];
@@ -13745,11 +12415,12 @@ static inline WKTextAnimationType toWKTextAnimationType(WebCore::TextAnimationTy
 - (NSString *)textContentTypeForTesting
 {
 #if HAVE(PEPPER_UI_CORE)
-    if ([_presentedFullScreenInputViewController isKindOfClass:[WKTextInputListViewController class]])
-        return [(WKTextInputListViewController *)_presentedFullScreenInputViewController textInputContext].textContentType;
+    RetainPtr presentedFullScreenInputViewController = [_quickboardPresenter presentedFullScreenInputViewController];
+    if ([presentedFullScreenInputViewController isKindOfClass:[WKTextInputListViewController class]])
+        return [(WKTextInputListViewController *)presentedFullScreenInputViewController.get() textInputContext].textContentType;
 #if HAVE(QUICKBOARD_CONTROLLER)
-    if (_presentedQuickboardController)
-        return [_presentedQuickboardController textInputContext].textContentType;
+    if (RetainPtr presentedQuickboardController = [_quickboardPresenter presentedQuickboardController])
+        return [presentedQuickboardController textInputContext].textContentType;
 #endif // HAVE(QUICKBOARD_CONTROLLER)
 #endif // HAVE(PEPPER_UI_CORE)
 #if USE(BROWSERENGINEKIT)
@@ -13770,7 +12441,7 @@ static inline WKTextAnimationType toWKTextAnimationType(WebCore::TextAnimationTy
 - (NSString *)formInputLabel
 {
 #if HAVE(PEPPER_UI_CORE)
-    return [self inputLabelTextForViewController:_presentedFullScreenInputViewController.get()];
+    return [_quickboardPresenter inputLabelTextForViewController:[_quickboardPresenter presentedFullScreenInputViewController]];
 #else
     return nil;
 #endif
@@ -13779,8 +12450,9 @@ static inline WKTextAnimationType toWKTextAnimationType(WebCore::TextAnimationTy
 - (void)setTimePickerValueToHour:(NSInteger)hour minute:(NSInteger)minute
 {
 #if HAVE(PEPPER_UI_CORE)
-    if ([_presentedFullScreenInputViewController isKindOfClass:[WKTimePickerViewController class]])
-        [(WKTimePickerViewController *)_presentedFullScreenInputViewController.get() setHour:hour minute:minute];
+    RetainPtr presentedFullScreenInputViewController = [_quickboardPresenter presentedFullScreenInputViewController];
+    if ([presentedFullScreenInputViewController isKindOfClass:[WKTimePickerViewController class]])
+        [(WKTimePickerViewController *)presentedFullScreenInputViewController.get() setHour:hour minute:minute];
 #else
     if ([_inputPeripheral isKindOfClass:[WKDateTimeInputControl class]])
         [(WKDateTimeInputControl *)_inputPeripheral.get() setTimePickerHour:hour minute:minute];
