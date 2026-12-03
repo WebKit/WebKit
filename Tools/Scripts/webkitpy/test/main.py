@@ -100,6 +100,7 @@ def main():
         'webkitpy.port.watch_simulator_unittest',
     )
     linux_only_tests = (
+        'webkitpy.api_tests.glib_api_test_runner_unittest',
         'webkitpy.port.gtk_unittest',
         'webkitpy.port.headlessdriver_unittest',
         'webkitpy.port.linux_get_crash_log_unittest',
