@@ -3486,6 +3486,7 @@ private:
 #if PLATFORM(GTK) || PLATFORM(WPE)
     std::optional<InputMethodState> m_inputMethodState;
     InputMethodEditIdentifier m_lastAppliedInputMethodEditID;
+    std::optional<InputMethodEditIdentifier> m_inputMethodEditBeingApplied;
     WeakPtr<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_focusedElementBeforePageBlur;
 #endif
 

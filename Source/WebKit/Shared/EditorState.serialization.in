@@ -55,6 +55,7 @@ struct WebKit::EditorState {
     bool isInPlugin;
 #if PLATFORM(GTK) || PLATFORM(WPE)
     WebKit::InputMethodEditIdentifier inputMethodEditID;
+    std::optional<WebKit::InputMethodEditIdentifier> inputMethodEditBeingApplied;
 #endif
 #if PLATFORM(MAC)
     bool canEnableAutomaticSpellingCorrection;

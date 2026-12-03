@@ -90,6 +90,9 @@ struct EditorState {
     // The last input method edit applied by the process that sent this state. Input method edits are numbered by the UI
     // process, in the order the input method makes them.
     InputMethodEditIdentifier inputMethodEditID;
+    // The input method edit being applied when the state was made, if any. The state can include part of it or all of
+    // it, so it doesn't count as applied.
+    std::optional<InputMethodEditIdentifier> inputMethodEditBeingApplied;
 #endif
 #if PLATFORM(MAC)
     bool canEnableAutomaticSpellingCorrection { true };

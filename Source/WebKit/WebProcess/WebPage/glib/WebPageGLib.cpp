@@ -59,6 +59,7 @@
 #include <WebCore/VisiblePosition.h>
 #include <WebCore/VisibleUnits.h>
 #include <wtf/Scope.h>
+#include <wtf/SetForScope.h>
 #include <wtf/text/MakeString.h>
 
 #if ENABLE(2022_GLIB_API)
@@ -154,8 +155,10 @@ static RefPtr<LocalFrame> targetFrameForEditing(WebPage& page)
 
 void WebPage::cancelComposition(const String& compositionString, InputMethodEditIdentifier inputMethodEditID)
 {
-    if (RefPtr targetFrame = targetFrameForEditing(*this))
+    if (RefPtr targetFrame = targetFrameForEditing(*this)) {
+        SetForScope inputMethodEditBeingApplied(m_inputMethodEditBeingApplied, inputMethodEditID);
         protect(targetFrame->editor())->confirmComposition(compositionString);
+    }
     inputMethodEditWasApplied(inputMethodEditID);
 }
 
@@ -188,6 +191,7 @@ void WebPage::deleteSurrounding(int64_t offset, unsigned characterCount, InputMe
     auto reportEdit = makeScopeExit([this, inputMethodEditID] {
         inputMethodEditWasApplied(inputMethodEditID);
     });
+    SetForScope inputMethodEditBeingApplied(m_inputMethodEditBeingApplied, inputMethodEditID);
 
     RefPtr targetFrame = targetFrameForEditing(*this);
     if (!targetFrame)
@@ -264,6 +268,7 @@ static BoundaryPoint surroundingTextEnd(const BoundaryPoint& position, const Bou
 void WebPage::getPlatformEditorState(LocalFrame& frame, EditorState& result) const
 {
     result.inputMethodEditID = m_lastAppliedInputMethodEditID;
+    result.inputMethodEditBeingApplied = m_inputMethodEditBeingApplied;
 
     if (!result.hasPostLayoutAndVisualData() || !frame.view() || frame.view()->needsLayout())
         return;

@@ -4702,8 +4702,12 @@ void WebPage::keyEvent(FrameIdentifier frameID, Ref<WebKeyboardEvent>&& keyboard
     CurrentEvent currentEvent(keyboardEvent);
 
     bool handled = false;
-    if (RefPtr frame = WebProcess::singleton().webFrame(frameID))
+    if (RefPtr frame = WebProcess::singleton().webFrame(frameID)) {
+#if PLATFORM(GTK) || PLATFORM(WPE)
+        SetForScope inputMethodEditBeingApplied(m_inputMethodEditBeingApplied, keyboardEvent.inputMethodEditID());
+#endif
         handled = frame->handleKeyEvent(keyboardEvent);
+    }
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
     if (auto inputMethodEditID = keyboardEvent.inputMethodEditID())
