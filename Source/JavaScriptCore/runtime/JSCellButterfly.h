@@ -78,6 +78,27 @@ public:
         return tryCreate(vm, vm.cellButterflyStructure(indexingType), length);
     }
 
+    ALWAYS_INLINE static JSCellButterfly* tryCreateFilled(VM& vm, Structure* structure, unsigned length, JSValue value)
+    {
+        ASSERT(hasContiguous(structure->indexingType()));
+        if (length > IndexingHeader::maximumLength) [[unlikely]]
+            return nullptr;
+
+        // Because of the above maximumLength requirement, allocationSize can never overflow.
+        void* buffer = tryAllocateCell<JSCellButterfly>(vm, allocationSize(length));
+        if (!buffer) [[unlikely]]
+            return nullptr;
+        JSCellButterfly* result = new (NotNull, buffer) JSCellButterfly(vm, structure, length, value);
+        result->finishCreation(vm);
+        ensureStillAliveHere(value);
+        return result;
+    }
+
+    ALWAYS_INLINE static JSCellButterfly* tryCreateFilled(VM& vm, IndexingType indexingType, unsigned length, JSValue value)
+    {
+        return tryCreateFilled(vm, vm.cellButterflyStructure(indexingType), length, value);
+    }
+
     static JSCellButterfly* create(VM& vm, IndexingType indexingType, unsigned length)
     {
         auto* array = tryCreate(vm, indexingType, length);
@@ -218,6 +239,23 @@ private:
         if (hasContiguous(indexingType())) {
             for (unsigned index = 0; index < length; ++index)
                 toButterfly()->contiguous().at(this, index).setStartingValue(JSValue());
+        }
+    }
+
+    JSCellButterfly(VM& vm, Structure* structure, unsigned length, JSValue value)
+        : Base(vm, structure)
+    {
+        m_header.setVectorLength(length);
+        m_header.setPublicLength(length);
+        ASSERT(hasContiguous(indexingType()));
+        if (length) {
+#if OS(DARWIN)
+            EncodedJSValue encoded = JSValue::encode(value);
+            memset_pattern8(static_cast<void*>(toButterfly()->contiguous().data()), &encoded, sizeof(EncodedJSValue) * length);
+#else
+            for (unsigned index = 0; index < length; ++index)
+                toButterfly()->contiguous().at(this, index).setStartingValue(value);
+#endif
         }
     }
 

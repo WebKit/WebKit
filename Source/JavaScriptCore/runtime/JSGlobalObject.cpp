@@ -2721,6 +2721,7 @@ void JSGlobalObject::fireWatchpointAndMakeAllArrayStructuresSlowPut(VM& vm)
     // isHavingABadTime() returns true. The concurrent JIT relies on this.
     m_havingABadTimeWatchpointSet->fireAll(vm, "Having a bad time");
     ASSERT(isHavingABadTime()); // The watchpoint is what tells us that we're having a bad time.
+    m_regExpGlobalData.substringGlobalAtomCache().clearMatchesButterfly();
 };
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

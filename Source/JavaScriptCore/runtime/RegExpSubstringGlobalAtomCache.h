@@ -31,6 +31,7 @@
 
 namespace JSC {
 
+class JSCellButterfly;
 class JSString;
 class JSRopeString;
 class RegExp;
@@ -44,18 +45,23 @@ class RegExp;
 class RegExpSubstringGlobalAtomCache {
 public:
     JSValue collectMatches(JSGlobalObject*, JSRopeString* substring, RegExp*);
+    void clearMatchesButterfly() { m_lastMatchesButterfly.clear(); }
 
     DECLARE_VISIT_AGGREGATE;
 
 private:
     WriteBarrier<JSString> m_lastSubstringBase;
-    unsigned m_lastSubstringOffset;
-    unsigned m_lastSubstringLength;
+    unsigned m_lastSubstringOffset { 0 };
+    unsigned m_lastSubstringLength { 0 };
 
     WriteBarrier<RegExp> m_lastRegExp;
     size_t m_lastNumberOfMatches { 0 };
     size_t m_lastMatchEnd { 0 };
     MatchResult m_lastResult { };
+
+    // Every element of a result is the same atom string, so results with equal counts can share one
+    // copy-on-write butterfly. Valid only for m_lastRegExp.
+    WriteBarrier<JSCellButterfly> m_lastMatchesButterfly;
 };
 
 } // namespace JSC

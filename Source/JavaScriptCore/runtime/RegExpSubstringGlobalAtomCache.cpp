@@ -26,16 +26,28 @@
 #include "config.h"
 #include "RegExpSubstringGlobalAtomCache.h"
 
+#include "JSCellButterfly.h"
 #include "JSGlobalObjectInlines.h"
 #include "RegExpObjectInlines.h"
 
 namespace JSC {
+
+static ALWAYS_INLINE size_t countSingleCharacterMatches(StringView view, char16_t character)
+{
+    if (view.is8Bit()) {
+        if (!isLatin1(character))
+            return 0;
+        return WTF::countMatchedCharacters(view.span8(), static_cast<Latin1Character>(character));
+    }
+    return WTF::countMatchedCharacters(view.span16(), character);
+}
 
 template<typename Visitor>
 void RegExpSubstringGlobalAtomCache::visitAggregateImpl(Visitor& visitor)
 {
     visitor.append(m_lastSubstringBase);
     visitor.append(m_lastRegExp);
+    visitor.append(m_lastMatchesButterfly);
 }
 
 DEFINE_VISIT_AGGREGATE(RegExpSubstringGlobalAtomCache);
@@ -51,39 +63,56 @@ JSValue RegExpSubstringGlobalAtomCache::collectMatches(JSGlobalObject* globalObj
     JSString* substringBase = substring->substringBase();
     unsigned substringOffset = substring->substringOffset();
     unsigned substringLength = substring->length();
+    ASSERT(!substringBase->isRope());
+    auto baseView = substringBase->view(globalObject);
+    RETURN_IF_EXCEPTION(scope, { });
 
-    // Try to get the last cache if possible
     size_t numberOfMatches = 0;
     size_t startIndex = 0;
     MatchResult lastResult { 0, pattern.length() };
-    ([&]() ALWAYS_INLINE_LAMBDA {
+    ([&] ALWAYS_INLINE_LAMBDA {
         if (regExp != m_lastRegExp.get())
             return;
         if (substringBase != m_lastSubstringBase.get())
             return;
         if (substringOffset != m_lastSubstringOffset)
             return;
-        if (substringLength < m_lastSubstringLength)
+        if (substringLength < m_lastSubstringLength) {
+            // A one-character atom cannot match across the cut, so drop the matches in the removed tail
+            // when that is cheaper than recounting the prefix.
+            if (pattern.length() != 1)
+                return;
+            unsigned removedLength = m_lastSubstringLength - substringLength;
+            if (removedLength > substringLength)
+                return;
+            StringView removed = baseView->substring(substringOffset + substringLength, removedLength);
+            size_t removedMatches = countSingleCharacterMatches(removed, pattern.codeUnitAt(0));
+            ASSERT(removedMatches <= m_lastNumberOfMatches);
+            numberOfMatches = m_lastNumberOfMatches - removedMatches;
+            startIndex = substringLength;
             return;
+        }
         numberOfMatches = m_lastNumberOfMatches;
         startIndex = m_lastMatchEnd;
         lastResult = m_lastResult;
     })();
 
-    // Keep the substring info above since the following may resolve the substring to a non-rope.
-    auto input = substring->view(globalObject);
-    RETURN_IF_EXCEPTION(scope, { });
-
-    auto regExpMatch = [&]() ALWAYS_INLINE_LAMBDA {
+    bool oneCharacterMatch = pattern.length() == 1;
+    if (oneCharacterMatch) {
+        if (startIndex < substringLength) {
+            numberOfMatches += countSingleCharacterMatches(baseView->substring(substringOffset + startIndex, substringLength - startIndex), pattern.codeUnitAt(0));
+            startIndex = substringLength;
+        }
+    } else {
+        StringView input = baseView->substring(substringOffset, substringLength);
         MatchResult result = globalObject->regExpGlobalData().performMatch(globalObject, regExp, substring, input, startIndex);
-        if (scope.exception()) [[unlikely]]
-            return;
+        RETURN_IF_EXCEPTION(scope, { });
 
         while (result) {
             lastResult = result;
             if (numberOfMatches > MAX_STORAGE_VECTOR_LENGTH) [[unlikely]] {
                 throwOutOfMemoryError(globalObject, scope);
-                return;
+                return { };
             }
 
             numberOfMatches++;
@@ -92,55 +121,7 @@ JSValue RegExpSubstringGlobalAtomCache::collectMatches(JSGlobalObject* globalObj
                 startIndex++;
 
             result = globalObject->regExpGlobalData().performMatch(globalObject, regExp, substring, input, startIndex);
-            if (scope.exception()) [[unlikely]]
-                return;
-        }
-    };
-
-    bool oneCharacterMatch = false;
-    if (pattern.is8Bit()) {
-        if (input->is8Bit()) {
-            if (pattern.length() == 1) {
-                if (input->length() >= startIndex) {
-                    oneCharacterMatch = true;
-                    numberOfMatches += WTF::countMatchedCharacters(input->span8().subspan(startIndex), pattern.span8()[0]);
-                    startIndex = input->length(); // Because the pattern atom is one character, it is ensured that we no longer find anything until this input string's end.
-                }
-            } else {
-                regExpMatch();
-                if (scope.exception()) [[unlikely]]
-                    return { };
-            }
-        } else {
-            if (pattern.length() == 1) {
-                if (input->length() >= startIndex) {
-                    oneCharacterMatch = true;
-                    numberOfMatches += WTF::countMatchedCharacters(input->span16().subspan(startIndex), pattern.codeUnitAt(0));
-                    startIndex = input->length(); // Because the pattern atom is one character, it is ensured that we no longer find anything until this input string's end.
-                }
-            } else {
-                regExpMatch();
-                if (scope.exception()) [[unlikely]]
-                    return { };
-            }
-        }
-    } else {
-        if (input->is8Bit()) {
-            regExpMatch();
-            if (scope.exception()) [[unlikely]]
-                return { };
-        } else {
-            if (pattern.length() == 1) {
-                if (input->length() >= startIndex) {
-                    oneCharacterMatch = true;
-                    numberOfMatches += WTF::countMatchedCharacters(input->span16().subspan(startIndex), pattern.codeUnitAt(0));
-                    startIndex = input->length(); // Because the pattern atom is one character, it is ensured that we no longer find anything until this input string's end.
-                }
-            } else {
-                regExpMatch();
-                if (scope.exception()) [[unlikely]]
-                    return { };
-            }
+            RETURN_IF_EXCEPTION(scope, { });
         }
     }
 
@@ -149,27 +130,55 @@ JSValue RegExpSubstringGlobalAtomCache::collectMatches(JSGlobalObject* globalObj
         return { };
     }
 
-    if (!numberOfMatches)
-        return jsNull();
-
-    // Construct the array
-    JSArray* array = createPatternFilledArray(globalObject, jsString(vm, pattern), numberOfMatches);
-    RETURN_IF_EXCEPTION(scope, { });
-
-    globalObject->regExpGlobalData().recordMatch(vm, globalObject, regExp, substring, lastResult, oneCharacterMatch);
-    RETURN_IF_EXCEPTION(scope, { });
-
-    // Cache
-    {
+    auto updateCache = [&] ALWAYS_INLINE_LAMBDA {
         m_lastSubstringBase.set(vm, globalObject, substringBase);
         m_lastSubstringOffset = substringOffset;
         m_lastSubstringLength = substringLength;
 
-        m_lastRegExp.set(vm, globalObject, regExp);
+        if (m_lastRegExp.get() != regExp) {
+            m_lastMatchesButterfly.clear();
+            m_lastRegExp.set(vm, globalObject, regExp);
+        }
         m_lastNumberOfMatches = numberOfMatches;
         m_lastMatchEnd = startIndex;
         m_lastResult = lastResult;
+    };
+
+    if (!numberOfMatches) {
+        updateCache();
+        return jsNull();
     }
+
+    JSCellButterfly* cachedButterfly = nullptr;
+    JSArray* array = nullptr;
+    if (numberOfMatches < MIN_SPARSE_ARRAY_INDEX && !globalObject->isHavingABadTime()) {
+        JSCellButterfly* butterfly = m_lastMatchesButterfly.get();
+        if (!butterfly || butterfly->length() != numberOfMatches || m_lastRegExp.get() != regExp) {
+            JSString* patternString = (butterfly && m_lastRegExp.get() == regExp)
+                ? asString(butterfly->get(0))
+                : (oneCharacterMatch ? jsSingleCharacterString(vm, pattern.codeUnitAt(0)) : jsString(vm, pattern));
+            butterfly = JSCellButterfly::tryCreateFilled(vm, CopyOnWriteArrayWithContiguous, static_cast<unsigned>(numberOfMatches), patternString);
+            if (!butterfly) [[unlikely]] {
+                throwOutOfMemoryError(globalObject, scope);
+                return { };
+            }
+        }
+        cachedButterfly = butterfly;
+        array = JSArray::createWithButterfly(vm, nullptr, globalObject->originalArrayStructureForIndexingType(CopyOnWriteArrayWithContiguous), butterfly->toButterfly());
+    } else {
+        array = createPatternFilledArray(globalObject, jsString(vm, pattern), numberOfMatches);
+        RETURN_IF_EXCEPTION(scope, { });
+    }
+
+    globalObject->regExpGlobalData().recordMatch(vm, globalObject, regExp, substring, lastResult, oneCharacterMatch);
+    RETURN_IF_EXCEPTION(scope, { });
+
+    updateCache();
+    if (cachedButterfly) {
+        if (cachedButterfly != m_lastMatchesButterfly.get())
+            m_lastMatchesButterfly.set(vm, globalObject, cachedButterfly);
+    } else
+        m_lastMatchesButterfly.clear();
     return array;
 }
 
