@@ -1541,6 +1541,8 @@ class CheckOutPullRequest(steps.ShellSequence, ShellMixin):
 
     def __init__(self, **kwargs):
         super().__init__(timeout=10 * 60, logEnviron=False, **kwargs)
+        self.verify_unlanded_commits_command = None
+        self.summary = ''
 
     def doStepIf(self, step):
         return self.getProperty('github.number', False)
@@ -1562,6 +1564,15 @@ class CheckOutPullRequest(steps.ShellSequence, ShellMixin):
             remote = f"{remote}-{repo_name.split('-', 1)[-1]}"
         project = self.getProperty('github.head.repo.full_name', self.getProperty('project'))
         pr_branch = self.getProperty('github.head.ref', DEFAULT_BRANCH)
+        base_ref = f"remotes/{self.getProperty('remote', DEFAULT_REMOTE)}/{self.getProperty('github.base.ref', DEFAULT_BRANCH)}"
+        pr_commits = quote(f'HEAD..remotes/{remote}/{pr_branch}')
+        cherry_pick = 'git cherry-pick --allow-empty "$commit"'
+        stopped_mid_cherry_pick = 'git rev-parse -q --verify CHERRY_PICK_HEAD'
+        nothing_left_to_commit = 'git diff-index --quiet HEAD --'
+        skip_cherry_pick = 'git cherry-pick --abort'
+        skip_if_already_landed = f'{{ {stopped_mid_cherry_pick} && {nothing_left_to_commit} && {skip_cherry_pick}; }}'
+        cherry_pick_or_skip = f'{cherry_pick} || {skip_if_already_landed} || exit 1'
+        self.verify_unlanded_commits_command = self.shell_command(f'test "$(git rev-parse HEAD)" != "$(git rev-parse {quote(base_ref)})"')
 
         return [
             ['git', 'config', 'credential.helper', '!echo_credentials() { sleep 1; echo "username=${GIT_USER}"; echo "password=${GIT_PASSWORD}"; }; echo_credentials'],
@@ -1569,9 +1580,11 @@ class CheckOutPullRequest(steps.ShellSequence, ShellMixin):
             ['git', 'remote', 'set-url', remote, f'{GITHUB_URL}{project}.git'],
             ['git', 'fetch', remote, pr_branch],
             ['git', 'checkout', '--progress', '-B', pr_branch],
-            ['git', 'cherry-pick', '--allow-empty', f'HEAD..remotes/{remote}/{pr_branch}'],
+            self.shell_command(f'commits=$(git rev-list --reverse {pr_commits}) && for commit in $commits; do {cherry_pick_or_skip}; done'),
+            self.verify_unlanded_commits_command,
         ]
 
+    @defer.inlineCallbacks
     def run(self):
         self.commands = []
         for command in self.getCommandList():
@@ -1585,11 +1598,23 @@ class CheckOutPullRequest(steps.ShellSequence, ShellMixin):
             GIT_PASSWORD=access_token,
         )
 
-        return super().run()
+        rc = yield super().run()
+        if rc == FAILURE and self.last_command == self.verify_unlanded_commits_command:
+            pr_number = self.getProperty('github.number')
+            base = self.getProperty('github.base.ref', DEFAULT_BRANCH)
+            self.summary = f'Changes in PR {pr_number} have already landed on {base}'
+            if self.getProperty('buildername', '').lower() in QUEUES_WITH_PUSH_ACCESS:
+                self.setProperty('build_finish_summary', self.summary)
+                self.setProperty('comment_text', f'Changes in PR #{pr_number} have already landed on {base}, blocking PR #{pr_number}. Update the pull request to contain only unlanded changes or close it.')
+                self.haltOnFailure = False
+                self.build.addStepsAfterCurrentStep([LeaveComment(), BlockPullRequest()])
+        defer.returnValue(rc)
 
     def getResultSummary(self):
         if self.results == SKIPPED:
             return {'step': 'No pull request to checkout'}
+        if self.summary:
+            return {'step': self.summary}
         if self.results != SUCCESS:
             return {'step': 'Failed to checkout and rebase branch from PR {}'.format(self.getProperty('github.number'))}
         return super().getResultSummary()

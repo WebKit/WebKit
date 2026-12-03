@@ -7745,7 +7745,14 @@ class TestCheckOutPullRequest(BuildStepMixinAdditions, unittest.TestCase):
                 timeout=600,
                 log_environ=False,
                 env=self.ENV,
-                command=['git', 'cherry-pick', '--allow-empty', 'HEAD..remotes/Contributor/eng/pull-request-branch'],
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'commits=$(git rev-list --reverse HEAD..remotes/Contributor/eng/pull-request-branch) && for commit in $commits; do git cherry-pick --allow-empty "$commit" || { git rev-parse -q --verify CHERRY_PICK_HEAD && git diff-index --quiet HEAD -- && git cherry-pick --abort; } || exit 1; done'],
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=600,
+                log_environ=False,
+                env=self.ENV,
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'test "$(git rev-parse HEAD)" != "$(git rev-parse remotes/origin/main)"'],
             ).exit(0)
         )
         self.expect_outcome(result=SUCCESS, state_string='Checked out pull request')
@@ -7802,7 +7809,14 @@ class TestCheckOutPullRequest(BuildStepMixinAdditions, unittest.TestCase):
                 timeout=600,
                 log_environ=False,
                 env=self.ENV,
-                command=['git', 'cherry-pick', '--allow-empty', 'HEAD..remotes/Contributor-apple/eng/pull-request-branch']
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'commits=$(git rev-list --reverse HEAD..remotes/Contributor-apple/eng/pull-request-branch) && for commit in $commits; do git cherry-pick --allow-empty "$commit" || { git rev-parse -q --verify CHERRY_PICK_HEAD && git diff-index --quiet HEAD -- && git cherry-pick --abort; } || exit 1; done'],
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=600,
+                log_environ=False,
+                env=self.ENV,
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'test "$(git rev-parse HEAD)" != "$(git rev-parse remotes/apple/main)"'],
             ).exit(0)
         )
         self.expect_outcome(result=SUCCESS, state_string='Checked out pull request')
@@ -7859,7 +7873,14 @@ class TestCheckOutPullRequest(BuildStepMixinAdditions, unittest.TestCase):
                 timeout=600,
                 log_environ=False,
                 env=self.ENV,
-                command=['git', 'cherry-pick', '--allow-empty', 'HEAD..remotes/WebKit-integration/integration/ci/1234'],
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'commits=$(git rev-list --reverse HEAD..remotes/WebKit-integration/integration/ci/1234) && for commit in $commits; do git cherry-pick --allow-empty "$commit" || { git rev-parse -q --verify CHERRY_PICK_HEAD && git diff-index --quiet HEAD -- && git cherry-pick --abort; } || exit 1; done'],
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=600,
+                log_environ=False,
+                env=self.ENV,
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'test "$(git rev-parse HEAD)" != "$(git rev-parse remotes/origin/main)"'],
             ).exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Checked out pull request')
@@ -7916,7 +7937,14 @@ class TestCheckOutPullRequest(BuildStepMixinAdditions, unittest.TestCase):
                 timeout=600,
                 log_environ=False,
                 env=self.ENV,
-                command=['git', 'cherry-pick', '--allow-empty', 'HEAD..remotes/Contributor/eng/pull-request-branch'],
+                command=['bash', '--posix', '-o', 'pipefail', '-c', 'commits=$(git rev-list --reverse HEAD..remotes/Contributor/eng/pull-request-branch) && for commit in $commits; do git cherry-pick --allow-empty "$commit" || { git rev-parse -q --verify CHERRY_PICK_HEAD && git diff-index --quiet HEAD -- && git cherry-pick --abort; } || exit 1; done'],
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=600,
+                log_environ=False,
+                env=self.ENV,
+                command=['bash', '--posix', '-o', 'pipefail', '-c', 'test "$(git rev-parse HEAD)" != "$(git rev-parse remotes/origin/main)"'],
             ).exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Checked out pull request')
@@ -7956,6 +7984,75 @@ class TestCheckOutPullRequest(BuildStepMixinAdditions, unittest.TestCase):
         )
         self.expect_outcome(result=FAILURE, state_string='Failed to checkout and rebase branch from PR 1234')
         return self.run_step()
+
+    @defer.inlineCallbacks
+    def test_changes_already_landed_merge_queue(self):
+        steps_added = []
+        self.setup_step(CheckOutPullRequest())
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: steps_added.extend(steps))
+        self.setProperty('buildername', 'Merge-Queue')
+        self.setProperty('github.number', '1234')
+        self.setProperty('github.head.repo.full_name', 'Contributor/WebKit')
+        self.setProperty('github.head.ref', 'eng/pull-request-branch')
+        self.setProperty('github.base.ref', 'main')
+        self.setProperty('github.base.sha', 'aaebef7312238f3ad1d25e8894916a1aaea45ba1')
+        self.setProperty('got_revision', '59dab0396721db221c264aad3c0cea37ef0d297b')
+        self.expectRemoteCommands(
+            ExpectShell(
+                workdir='wkdir',
+                timeout=600,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'config', 'credential.helper', '!echo_credentials() { sleep 1; echo "username=${GIT_USER}"; echo "password=${GIT_PASSWORD}"; }; echo_credentials'],
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=600,
+                log_environ=False,
+                env=self.ENV,
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'git remote add Contributor https://github.com/Contributor/WebKit.git || true'],
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=600,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'remote', 'set-url', 'Contributor', 'https://github.com/Contributor/WebKit.git'],
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=600,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'fetch', 'Contributor', 'eng/pull-request-branch'],
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=600,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'checkout', '--progress', '-B', 'eng/pull-request-branch'],
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=600,
+                log_environ=False,
+                env=self.ENV,
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'commits=$(git rev-list --reverse HEAD..remotes/Contributor/eng/pull-request-branch) && for commit in $commits; do git cherry-pick --allow-empty "$commit" || { git rev-parse -q --verify CHERRY_PICK_HEAD && git diff-index --quiet HEAD -- && git cherry-pick --abort; } || exit 1; done'],
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=600,
+                log_environ=False,
+                env=self.ENV,
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'test "$(git rev-parse HEAD)" != "$(git rev-parse remotes/origin/main)"'],
+            ).exit(1),
+        )
+        self.expect_outcome(result=FAILURE, state_string='Changes in PR 1234 have already landed on main')
+        yield self.run_step()
+        self.expect_property('comment_text', 'Changes in PR #1234 have already landed on main, blocking PR #1234. Update the pull request to contain only unlanded changes, or close it.')
+        self.expect_property('build_finish_summary', 'Changes in PR 1234 have already landed on main')
+        self.assertEqual([step.name for step in steps_added], ['leave-comment', 'block-pull-request'])
 
     def test_skipped(self):
         self.setup_step(CheckOutPullRequest())
