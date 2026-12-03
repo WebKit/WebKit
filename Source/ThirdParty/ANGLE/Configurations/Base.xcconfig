@@ -33,6 +33,9 @@ CLANG_WARN_UNREACHABLE_CODE = YES;
 
 ENABLE_BITCODE = NO;
 
+// Build the wgpu backend and the WGSL translator. LocalOverrides.xcconfig can set this to NO.
+ENABLE_WEBGL_WEBGPU = YES;
+
 GCC_C_LANGUAGE_STANDARD = gnu99;
 GCC_DEBUGGING_SYMBOLS = default;
 GCC_ENABLE_CPP_EXCEPTIONS = NO;
