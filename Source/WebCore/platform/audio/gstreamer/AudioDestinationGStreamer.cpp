@@ -27,6 +27,7 @@
 #include "AudioUtilities.h"
 #include "GStreamerCommon.h"
 #include "GStreamerQuirks.h"
+#include "WebKitAudioSinkGStreamer.h"
 #include "WebKitWebAudioSourceGStreamer.h"
 #include <gst/audio/gstaudiobasesink.h>
 #include <gst/gst.h>
@@ -132,6 +133,11 @@ unsigned long AudioDestination::maxChannelCount()
 AudioDestinationGStreamer::AudioDestinationGStreamer(const CreationOptions& options)
     : AudioDestination(options)
     , m_renderBus(AudioBus::create(options.numberOfOutputChannels, AudioUtilities::renderQuantumSize, false))
+#if ENABLE(WPE_PLATFORM)
+    , m_audioSinkSocketPath(options.audioSinkSocketPath)
+    , m_audioSinkStartedCallback(WTF::move(options.audioSinkStarted))
+    , m_audioSinkStoppedCallback(WTF::move(options.audioSinkStopped))
+#endif
 {
 }
 
@@ -204,6 +210,24 @@ void AudioDestinationGStreamer::initializePipeline()
         GST_ERROR("Failed to create GStreamer audio sink element");
         return;
     }
+
+    GRefPtr<GstElement> audioSink;
+#if ENABLE(WPE_PLATFORM)
+    if (!m_audioSinkSocketPath.isEmpty())
+        audioSink = createPlatformAudioSink("music"_s, { }, nullptr, String { m_audioSinkSocketPath });
+    if (WEBKIT_IS_AUDIO_SINK(audioSink.get()) && !m_audioSinkSocketPath.isEmpty()) {
+        webkitAudioSinkSetStartedCallback(WEBKIT_AUDIO_SINK(audioSink.get()), [&](const auto& path) {
+            m_audioSinkStartedCallback(path);
+        });
+        webkitAudioSinkSetStoppedCallback(WEBKIT_AUDIO_SINK(audioSink.get()), [&](const auto& path) {
+            m_audioSinkStoppedCallback(path);
+        });
+    }
+#endif
+    if (!audioSink)
+        audioSink = quirksManager.createWebAudioSink();
+    if (!audioSink)
+        audioSink = createPlatformAudioSink("music"_s);
 
     if (GST_IS_AUDIO_BASE_SINK(m_audioSink.get()))
         g_object_set(m_audioSink.get(), "buffer-time", audioSinkBufferTime, "slave-method", GST_AUDIO_BASE_SINK_SLAVE_NONE, nullptr);
