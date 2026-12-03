@@ -130,8 +130,9 @@ class TestResultWriter(object):
 
     def _output_testname(self, modifier):
         fs = self._filesystem
-        file_name = self._modified_filename(self._test_name, fs, modifier)
-        return fs.splitext(fs.basename(file_name))[0] + modifier
+        # _modified_filename() already strips the test's extension; don't strip again, or
+        # names like "foo.tentative.html" would lose ".tentative".
+        return fs.basename(self._modified_filename(self._test_name, fs, modifier))
 
     def write_output_files(self, file_type, output, expected):
         """Writes the test output, the expected output in the results directory.

@@ -91,6 +91,9 @@ class TestResultWriterTest(unittest.TestCase):
         writer = test_result_writer.TestResultWriter(fs, port, port.results_directory(), '/fast/dom/foo.html')
         self.assertEqual(writer._output_testname(''), 'foo')
 
+        writer = test_result_writer.TestResultWriter(fs, port, port.results_directory(), '/fast/dom/foo.tentative.html')
+        self.assertEqual(writer._output_testname(''), 'foo.tentative')
+
         writer = test_result_writer.TestResultWriter(fs, port, port.results_directory(), '/fast/backgrounds/box-shadow-radius-generated.html?width=50&height=50&spread=50&radius=1px')
         self.assertEqual(writer._output_testname(''), 'box-shadow-radius-generated_width=50&height=50&spread=50&radius=1px')
 
