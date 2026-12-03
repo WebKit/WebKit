@@ -28,6 +28,7 @@
 
 #include "DrawingArea.h"
 #include "FindIndicator.h"
+#include "FindOverlayPainter.h"
 #include "MessageSenderInlines.h"
 #include "PluginView.h"
 #include "WKPage.h"
@@ -46,7 +47,6 @@
 #include <WebCore/FrameDestructionObserverInlines.h>
 #include <WebCore/FrameSelection.h>
 #include <WebCore/GeometryUtilities.h>
-#include <WebCore/GraphicsContext.h>
 #include <WebCore/HTMLMediaElement.h>
 #include <WebCore/ImageAnalysisQueue.h>
 #include <WebCore/ImageBuffer.h>
@@ -55,7 +55,6 @@
 #include <WebCore/LocalFrameView.h>
 #include <WebCore/Page.h>
 #include <WebCore/PageOverlayController.h>
-#include <WebCore/PathUtilities.h>
 #include <WebCore/PlatformMouseEvent.h>
 #include <WebCore/PluginDocument.h>
 #include <WebCore/Range.h>
@@ -891,42 +890,9 @@ void FindController::didMoveToPage(PageOverlay&, Page*)
 {
 }
 
-constexpr float shadowOffsetX = 0;
-constexpr float shadowOffsetY = 0;
-constexpr float shadowBlurRadius = 1;
-constexpr unsigned findIndicatorRadius = 3;
 void FindController::drawRect(PageOverlay&, GraphicsContext& graphicsContext, const IntRect& dirtyRect)
 {
-    constexpr int borderWidth = 1;
-
-    constexpr auto overlayBackgroundColor = SRGBA<uint8_t> { 26, 26, 26, 64 };
-    constexpr auto shadowColor = Color::black.colorWithAlphaByte(128);
-
-    IntRect borderInflatedDirtyRect = dirtyRect;
-    borderInflatedDirtyRect.inflate(borderWidth);
-    Vector<FloatRect> rects = rectsForTextMatchesInRect(borderInflatedDirtyRect);
-
-    // Draw the background.
-    graphicsContext.fillRect(dirtyRect, overlayBackgroundColor);
-
-    const Vector whiteFramePaths = PathUtilities::pathsWithShrinkWrappedRects(rects, findIndicatorRadius);
-
-    GraphicsContextStateSaver stateSaver(graphicsContext);
-
-    // Draw white frames around the holes.
-    // We double the thickness because half of the stroke will be erased when we clear the holes.
-    graphicsContext.setDropShadow({ { shadowOffsetX, shadowOffsetY }, shadowBlurRadius, shadowColor, ShadowRadiusMode::Default });
-    graphicsContext.setStrokeColor(Color::white);
-    graphicsContext.setStrokeThickness(borderWidth * 2);
-    for (auto& path : whiteFramePaths)
-        graphicsContext.strokePath(path);
-
-    graphicsContext.clearDropShadow();
-
-    // Clear out the holes.
-    graphicsContext.setCompositeOperation(CompositeOperator::Clear);
-    for (auto& path : whiteFramePaths)
-        graphicsContext.fillPath(path);
+    paintFindOverlay(graphicsContext, dirtyRect, rectsForTextMatchesInRect(findOverlayMatchSearchRect(dirtyRect)));
 
     if (!m_findIndicator->isShowing())
         return;

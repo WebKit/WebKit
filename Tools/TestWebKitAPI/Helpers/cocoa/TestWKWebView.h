@@ -275,6 +275,7 @@ NS_SWIFT_UI_ACTOR
 - (BOOL)acceptsFirstMouseAtPoint:(NSPoint)pointInWindow;
 - (void)magnifyAtPoint:(NSPoint)pointInWindow phase:(NSEventPhase)phase magnification:(CGFloat)magnification NS_SWIFT_UNAVAILABLE("Spins the run loop");
 - (nullable NSWindow *)hostWindow;
+- (void)waitForWindowRendering;
 - (nullable NSEvent *)_mouseEventWithType:(NSEventType)type atLocation:(NSPoint)pointInWindow;
 - (void)typeCharacter:(char)character modifiers:(NSEventModifierFlags)modifiers;
 - (void)sendKey:(NSString *)characters code:(unsigned short)keyCode isDown:(BOOL)isDown modifiers:(NSEventModifierFlags)modifiers;

@@ -63,9 +63,11 @@
 #endif
 
 #if PLATFORM(MAC)
+#import "Helpers/mac/AppKitSPI.h"
 #import "SyntheticNSEvent.h"
 #import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h>
+#import <pal/spi/cocoa/QuartzCoreSPI.h>
 #else
 #import <WebKitLegacy/WebEvent.h>
 #endif
@@ -1775,6 +1777,13 @@ static WKContentView *recursiveFindWKContentView(UIView *view)
 - (NSWindow *)hostWindow
 {
     return _hostWindow.getAutoreleased();
+}
+
+- (void)waitForWindowRendering
+{
+    constexpr Seconds renderingTimeout { 250_ms };
+    if (![[self.window _windowLayerContext] waitForRenderingWithTimeout:renderingTimeout.seconds()])
+        NSLog(@"Timed out waiting for rendering of window.");
 }
 
 - (void)sendKey:(NSString *)characters code:(unsigned short)keyCode isDown:(BOOL)isDown modifiers:(NSEventModifierFlags)modifiers

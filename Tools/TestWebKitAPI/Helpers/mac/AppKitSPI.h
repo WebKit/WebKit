@@ -57,6 +57,7 @@ DECLARE_SYSTEM_HEADER
 
 #else
 
+@class CAContext;
 @class NSTextPlaceholder;
 
 @protocol NSTextInputClient_Async
@@ -110,6 +111,10 @@ NSString * const NSInspectorBarTextAlignmentItemIdentifier = @"NSInspectorBarTex
 @interface NSWindow (NSInspectorBarSupport)
 - (NSInspectorBar *)inspectorBar;
 - (void)setInspectorBar:(NSInspectorBar *)bar;
+@end
+
+@interface NSWindow ()
+@property (readonly, nullable) CAContext *_windowLayerContext;
 @end
 
 @protocol NSScrollViewSeparatorTrackingAdapter

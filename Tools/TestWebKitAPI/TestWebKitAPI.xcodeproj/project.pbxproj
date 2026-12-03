@@ -1233,6 +1233,7 @@
 				WebKit/WKWebView/mac/DynamicDeviceScaleFactor.mm,
 				WebKit/WKWebView/mac/EditableLegacyWebView.mm,
 				WebKit/WKWebView/mac/ElementAtPointInWebFrame.mm,
+				WebKit/WKWebView/mac/FindOverlay.mm,
 				WebKit/WKWebView/mac/FirstResponderScrollingPosition.mm,
 				WebKit/WKWebView/mac/FirstResponderSuppression.mm,
 				WebKit/WKWebView/mac/FontManagerTests.mm,
