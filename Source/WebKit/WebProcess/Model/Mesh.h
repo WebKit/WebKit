@@ -47,6 +47,10 @@
 #include <IOSurface/IOSurfaceRef.h>
 #include <WebCore/FloatRect.h>
 #include <WebCore/FloatSize.h>
+#if ENABLE(VIDEO)
+#include <WebCore/MediaPlayerIdentifier.h>
+#endif
+#include <WebCore/PortalTransform.h>
 #include <WebCore/TransformationMatrix.h>
 #endif
 
@@ -79,7 +83,11 @@ namespace WebKit {
 struct PortalChildQuad {
     WebCore::NodeIdentifier nodeID;
     WebCore::NodeIdentifier rootNodeID;
-    ImageBufferSetIdentifier bufferSet;
+    WebCore::PortalHostedLayerKind kind { WebCore::PortalHostedLayerKind::Content };
+    std::optional<ImageBufferSetIdentifier> bufferSet;
+#if ENABLE(VIDEO)
+    std::optional<WebCore::MediaPlayerIdentifier> mediaPlayerIdentifier;
+#endif
     bool isOpaque { false };
     WebCore::FloatRect quadRectInChildSpace;
     WebCore::FloatPoint childOriginInPortal;

@@ -74,6 +74,11 @@
 #import "PlatformCALayerRemote.h"
 #import "RemoteLayerBackingStore.h"
 #import <WebCore/CSSUnits.h>
+#if ENABLE(VIDEO)
+#import <WebCore/HTMLVideoElement.h>
+#import <WebCore/MediaPlayer.h>
+#import <WebCore/Node.h>
+#endif
 #endif
 
 #import "WebKitSwiftSoftLink.h"
@@ -1463,11 +1468,39 @@ void WebModelPlayer::resolvePortalPromotedChildren()
     quads.reserveInitialCapacity(m_portalPromotedChildren.size());
     Vector<WebCore::NodeIdentifier> unresolvedRoots;
     for (auto& child : m_portalPromotedChildren) {
-        auto backing = portalLayerBacking(child.layer.get());
-        if (!backing) {
-            if (!unresolvedRoots.contains(child.rootNodeID))
-                unresolvedRoots.append(child.rootNodeID);
-            continue;
+        std::optional<ImageBufferSetIdentifier> bufferSet;
+#if ENABLE(VIDEO)
+        std::optional<WebCore::MediaPlayerIdentifier> mediaPlayerIdentifier;
+#endif
+        bool isOpaque = false;
+
+#if ENABLE(VIDEO)
+        if (child.kind == WebCore::PortalHostedLayerKind::Video) {
+            mediaPlayerIdentifier = child.videoMediaPlayerIdentifier;
+            if (!mediaPlayerIdentifier) {
+                if (RefPtr video = dynamicDowncast<WebCore::HTMLVideoElement>(WebCore::Node::fromIdentifier(child.nodeID))) {
+                    if (RefPtr player = video->player())
+                        mediaPlayerIdentifier = player->identifier();
+                }
+            }
+            if (!mediaPlayerIdentifier) {
+                if (!unresolvedRoots.contains(child.rootNodeID))
+                    unresolvedRoots.append(child.rootNodeID);
+                continue;
+            }
+            isOpaque = true;
+        } else
+#endif
+        {
+            RefPtr childLayer = child.layer;
+            auto backing = portalLayerBacking(childLayer.get());
+            if (!backing) {
+                if (!unresolvedRoots.contains(child.rootNodeID))
+                    unresolvedRoots.append(child.rootNodeID);
+                continue;
+            }
+            bufferSet = backing->bufferSet;
+            isOpaque = backing->isOpaque;
         }
 
         std::optional<WebCore::NodeIdentifier> resolvedAnchorNode;
@@ -1487,8 +1520,12 @@ void WebModelPlayer::resolvePortalPromotedChildren()
         quads.append(PortalChildQuad {
             .nodeID = child.nodeID,
             .rootNodeID = child.rootNodeID,
-            .bufferSet = backing->bufferSet,
-            .isOpaque = backing->isOpaque,
+            .kind = child.kind,
+            .bufferSet = bufferSet,
+#if ENABLE(VIDEO)
+            .mediaPlayerIdentifier = mediaPlayerIdentifier,
+#endif
+            .isOpaque = isOpaque,
             .quadRectInChildSpace = child.quadRectInChildSpace,
             .childOriginInPortal = child.childOriginInPortal,
             .childSize = child.childSize,

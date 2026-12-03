@@ -30,6 +30,9 @@
 
 #ifdef __cplusplus
 #include "ImageBufferSetIdentifier.h"
+#if ENABLE(VIDEO)
+#include <WebCore/MediaPlayerIdentifier.h>
+#endif
 #include <WebCore/SharedMemory.h>
 #include <WebCore/WebGPUCppAPI.h>
 #include <WebKit/Float3.h>
@@ -789,7 +792,10 @@ struct TypedResourceId {
 inline constexpr size_t maximumPortalContentSources = 256;
 
 struct PortalContentSource {
-    WebKit::ImageBufferSetIdentifier bufferSet;
+    std::optional<WebKit::ImageBufferSetIdentifier> bufferSet;
+#if ENABLE(VIDEO)
+    std::optional<WebCore::MediaPlayerIdentifier> mediaPlayerIdentifier;
+#endif
     TypedResourceId textureIdentifier;
     bool isOpaque { false };
 

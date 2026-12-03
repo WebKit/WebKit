@@ -29,6 +29,9 @@
 
 #include <WebCore/Color.h>
 #include <WebCore/FloatRect.h>
+#if ENABLE(VIDEO)
+#include <WebCore/MediaPlayerIdentifier.h>
+#endif
 #include <WebCore/NodeIdentifier.h>
 #include <WebCore/TransformationMatrix.h>
 #include <optional>
@@ -42,6 +45,12 @@
 namespace WebCore {
 
 class GraphicsLayer;
+
+enum class PortalHostedLayerKind : uint8_t {
+    Content,
+    Video,
+    Foreground,
+};
 
 struct UsedPortalTransform {
     bool fitsContent { true };
@@ -57,23 +66,34 @@ struct UsedPortalTransform {
 struct PortalPromotedChild {
     NodeIdentifier nodeID;
     NodeIdentifier rootNodeID;
+    PortalHostedLayerKind kind { PortalHostedLayerKind::Content };
     WeakPtr<GraphicsLayer> layer;
     FloatRect quadRectInChildSpace;
     FloatPoint childOriginInPortal;
     // The border box of the promoted child, whose center goes on the anchor when the child is anchored to a model.
     FloatSize childSize;
     TransformationMatrix transform;
+#if ENABLE(VIDEO)
+    std::optional<MediaPlayerIdentifier> videoMediaPlayerIdentifier;
+    std::optional<uint32_t> videoLayerHostingContextID;
+#endif
+    float cornerRadius { 0 };
 };
 
 // A PortalPromotedChild as a portal scene in another process places it; its contents are shared separately.
 struct PortalHostedLayer {
     NodeIdentifier nodeID;
     NodeIdentifier rootNodeID;
+    PortalHostedLayerKind kind { PortalHostedLayerKind::Content };
     FloatRect quadRectInChildSpace;
     FloatPoint childOriginInPortal;
     FloatSize childSize;
     TransformationMatrix transform;
     bool isOpaque { false };
+#if ENABLE(VIDEO)
+    std::optional<uint32_t> videoLayerHostingContextID;
+#endif
+    float cornerRadius { 0 };
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
     // In the coordinates of the layer, for the scene to light up where the user looks.
     Vector<InteractionRegion> interactionRegions;

@@ -1,0 +1,61 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true allowTestOnlyIPC=true ] -->
+<html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../../model-element/resources/model-utils.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<style>
+    body {
+        margin: 0;
+    }
+    .portal {
+        spatial: portal;
+        position: relative;
+        width: 400px;
+        height: 300px;
+        background: #22343d;
+    }
+    .card {
+        position: absolute;
+        left: 80px;
+        top: 40px;
+        width: 240px;
+        padding: 12px;
+        border-radius: 14px;
+        background: white;
+        transform-style: preserve-3d;
+        transform: translateZ(-120px) rotateY(-15deg);
+    }
+    .card video {
+        display: block;
+        width: 100%;
+        border-radius: 10px;
+        background: black;
+    }
+</style>
+<body>
+<script>
+"use strict";
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<figure id="media-card" class="card"><video id="video" src="../../media/content/test.mp4" autoplay muted loop playsinline controls></video><figcaption>Video</figcaption></figure>`;
+    const video = portal.querySelector("#video");
+    await new Promise((resolve, reject) => {
+        if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+            resolve();
+            return;
+        }
+        video.addEventListener("loadeddata", resolve, { once: true });
+        video.addEventListener("error", () => reject(new Error("video failed to load")), { once: true });
+    });
+
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const hostedCard = entities => entities.find(entity => entity.element === "#media-card" && entity.parent?.name === "WebKit:PortalHostedLayerContainer");
+    const entities = await waitForSceneGraph(portal, entities => hostedCard(entities), "the video card is hosted in the portal scene");
+    assert_equals(hostedCard(entities).name, "WebKit:PortalHostedLayer");
+}, "A promoted spatial portal child containing a video with controls is hosted in the ModelProcess portal scene");
+</script>
+</body>
+</html>

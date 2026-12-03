@@ -1935,24 +1935,48 @@ void ModelProcessModelPlayerProxy::setPortalHostedLayers(Vector<WebCore::PortalH
     for (auto& hostedLayer : hostedLayers) {
         // A layer that can't be placed is never drawn, which keeps the child it belongs to flat.
         if (!isValidHostedLayer(hostedLayer)) {
-            sceneLayers.append({ hostedLayer, nullptr, nullptr });
+            sceneLayers.append({ hostedLayer, nullptr, nullptr, nullptr });
             continue;
         }
 
         // A layer the scene already draws keeps its contents until the next ones arrive.
         auto existingIndex = m_portalSceneLayers.findIf([&](auto& sceneLayer) {
-            return sceneLayer.layer && sceneLayer.hostedLayer.nodeID == hostedLayer.nodeID;
+            return sceneLayer.layer && sceneLayer.hostedLayer.nodeID == hostedLayer.nodeID && sceneLayer.hostedLayer.kind == hostedLayer.kind;
         });
 
         bool isNewSceneLayer = existingIndex == notFound;
-        auto sceneLayer = isNewSceneLayer ? PortalSceneLayer { hostedLayer, makePortalSceneLayer(), nullptr } : WTF::move(m_portalSceneLayers[existingIndex]);
+        auto sceneLayer = isNewSceneLayer ? PortalSceneLayer { hostedLayer, makePortalSceneLayer(), nullptr, nullptr } : WTF::move(m_portalSceneLayers[existingIndex]);
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
         if (isNewSceneLayer || sceneLayer.hostedLayer.interactionRegions != hostedLayer.interactionRegions)
             updateInteractionRegionLayers(sceneLayer.layer.get(), hostedLayer);
 #endif
+#if ENABLE(VIDEO)
+        if (hostedLayer.kind == WebCore::PortalHostedLayerKind::Video && hostedLayer.videoLayerHostingContextID) {
+            if (!sceneLayer.videoHostLayer || sceneLayer.hostedLayer.videoLayerHostingContextID != hostedLayer.videoLayerHostingContextID) {
+                [sceneLayer.videoHostLayer removeFromSuperlayer];
+                RetainPtr hostLayer = LayerHostingContext::createPlatformLayerForHostingContext(*hostedLayer.videoLayerHostingContextID);
+                [hostLayer setName:@"WebKit:PortalHostedVideoLayer"];
+                [hostLayer setDelegate:[WebActionDisablingCALayerDelegate shared]];
+                [hostLayer setAnchorPoint:CGPointZero];
+                [hostLayer setPosition:CGPointZero];
+                [sceneLayer.layer addSublayer:hostLayer.get()];
+                sceneLayer.videoHostLayer = WTF::move(hostLayer);
+            }
+        } else if (sceneLayer.videoHostLayer) {
+            [sceneLayer.videoHostLayer removeFromSuperlayer];
+            sceneLayer.videoHostLayer = nullptr;
+        }
+#endif
         sceneLayer.hostedLayer = hostedLayer;
 
         [sceneLayer.layer setContentsOpaque:hostedLayer.isOpaque];
+        if (hostedLayer.cornerRadius > 0 && std::isfinite(hostedLayer.cornerRadius)) {
+            [sceneLayer.layer setCornerRadius:hostedLayer.cornerRadius];
+            [sceneLayer.layer setMasksToBounds:YES];
+        } else {
+            [sceneLayer.layer setCornerRadius:0];
+            [sceneLayer.layer setMasksToBounds:NO];
+        }
         sceneLayers.append(WTF::move(sceneLayer));
     }
 
@@ -1963,10 +1987,10 @@ void ModelProcessModelPlayerProxy::setPortalHostedLayers(Vector<WebCore::PortalH
     updateDisplayedPortalChildren();
 }
 
-void ModelProcessModelPlayerProxy::setPortalHostedLayerContents(WebCore::NodeIdentifier nodeID, MachSendRight&& sendRight)
+void ModelProcessModelPlayerProxy::setPortalHostedLayerContents(WebCore::NodeIdentifier nodeID, WebCore::PortalHostedLayerKind kind, MachSendRight&& sendRight)
 {
     auto index = m_portalSceneLayers.findIf([&](auto& sceneLayer) {
-        return sceneLayer.layer && sceneLayer.hostedLayer.nodeID == nodeID;
+        return sceneLayer.layer && sceneLayer.hostedLayer.nodeID == nodeID && sceneLayer.hostedLayer.kind == kind;
     });
     if (index == notFound)
         return;
@@ -2027,6 +2051,10 @@ void ModelProcessModelPlayerProxy::updatePortalSelectionOverlayLayers()
             continue;
 
         RetainPtr<CALayer> overlay = findPortalSelectionOverlayLayer(parentLayer.get());
+        if (sceneLayer.hostedLayer.kind != WebCore::PortalHostedLayerKind::Content) {
+            [overlay removeFromSuperlayer];
+            continue;
+        }
         auto it = m_portalLayerSelections.find(sceneLayer.hostedLayer.nodeID);
         if (it == m_portalLayerSelections.end() || it->value.isEmpty() || !it->value.tintColor.isValid()) {
             [overlay removeFromSuperlayer];
@@ -2187,6 +2215,8 @@ void ModelProcessModelPlayerProxy::updatePortalSceneLayerGeometry()
         RetainPtr layer = sceneLayer.layer;
         [layer setBounds:CGRectMake(0, 0, quadRect.width(), quadRect.height())];
         [layer setTransform:transform];
+        if (RetainPtr videoHostLayer = sceneLayer.videoHostLayer)
+            [videoHostLayer setBounds:CGRectMake(0, 0, quadRect.width(), quadRect.height())];
     }
 }
 
@@ -2204,7 +2234,8 @@ void ModelProcessModelPlayerProxy::updateDisplayedPortalChildren()
         Vector<WebCore::NodeIdentifier> incompleteRoots;
         for (auto& sceneLayer : m_portalSceneLayers) {
             auto rootNodeID = sceneLayer.hostedLayer.rootNodeID;
-            auto& roots = sceneLayer.contents ? displayedRoots : incompleteRoots;
+            bool hasContents = sceneLayer.contents || sceneLayer.videoHostLayer;
+            auto& roots = hasContents ? displayedRoots : incompleteRoots;
             if (!roots.contains(rootNodeID))
                 roots.append(rootNodeID);
         }

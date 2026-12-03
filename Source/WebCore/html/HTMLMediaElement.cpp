@@ -125,6 +125,10 @@
 #include "PseudoClassChangeInvalidation.h"
 #include "RegistrableDomain.h"
 #include "RenderBoxInlines.h"
+#if ENABLE(SPATIAL_PORTAL)
+#include "RenderLayer.h"
+#include "RenderLayerBacking.h"
+#endif
 #include "RenderMediaInlines.h"
 #include "RenderTheme.h"
 #include "RenderVideo.h"
@@ -141,6 +145,9 @@
 #include "Settings.h"
 #include "ShadowRoot.h"
 #include "SleepDisabler.h"
+#if ENABLE(SPATIAL_PORTAL)
+#include "SpatialPortalController.h"
+#endif
 #include "SpeechSynthesis.h"
 #include "TextIterator.h"
 #include "TextTrackCueList.h"
@@ -6408,11 +6415,32 @@ void HTMLMediaElement::sourceWasRemoved(HTMLSourceElement& source)
     }
 }
 
+#if ENABLE(SPATIAL_PORTAL)
+static void notifySpatialPortalVideoDidUpdate(HTMLMediaElement& mediaElement)
+{
+    if (!mediaElement.isVideo())
+        return;
+
+    CheckedPtr renderer = mediaElement.renderer();
+    if (!renderer || !renderer->hasLayer())
+        return;
+
+    CheckedPtr layer = renderer->layer();
+    if (auto* backing = layer->backing()) {
+        if (CheckedPtr controller = backing->promotedChildPortalController())
+            controller->promotedChildDidPaint();
+    }
+}
+#endif
+
 void HTMLMediaElement::mediaPlayerTimeChanged()
 {
     HTMLMEDIAELEMENT_RELEASE_LOG(MediaPlayerTimeChanged);
 
     updateActiveTextTrackCues(currentMediaTime());
+#if ENABLE(SPATIAL_PORTAL)
+    notifySpatialPortalVideoDidUpdate(*this);
+#endif
 
     if (seeking())
         return;
@@ -7085,6 +7113,9 @@ void HTMLMediaElement::updatePlayState()
 
             playPlayer();
             resumeSpeakingCueText();
+#if ENABLE(SPATIAL_PORTAL)
+            notifySpatialPortalVideoDidUpdate(*this);
+#endif
         }
 
         startPlaybackProgressTimer();

@@ -187,6 +187,8 @@ private:
     std::optional<WebModel::Float4x4> m_sentEntityTransform;
     Vector<PortalChildQuad> m_portalChildQuads;
     HashMap<WebCore::NodeIdentifier, simd_float4x4> m_modelChildTransforms;
+    using PortalQuadKey = std::pair<WebCore::NodeIdentifier, uint8_t>;
+    HashMap<PortalQuadKey, WebCore::NodeIdentifier> m_portalQuadNodeIDs;
     HashMap<WebCore::NodeIdentifier, WebModel::Float4x4> m_sentPortalChildTransforms;
     std::optional<WebCore::NodeIdentifier> m_selectedPortalChildRootNodeID;
     Vector<WebModel::TypedResourceId> m_sentSelectedPortalContentTextures;

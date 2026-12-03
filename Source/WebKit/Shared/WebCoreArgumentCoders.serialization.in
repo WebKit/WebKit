@@ -7386,14 +7386,26 @@ header: <WebCore/PortalTransform.h>
 };
 
 header: <WebCore/PortalTransform.h>
+enum class WebCore::PortalHostedLayerKind : uint8_t {
+    Content,
+    Video,
+    Foreground,
+};
+
+header: <WebCore/PortalTransform.h>
 [CustomHeader] struct WebCore::PortalHostedLayer {
     WebCore::NodeIdentifier nodeID;
     WebCore::NodeIdentifier rootNodeID;
+    WebCore::PortalHostedLayerKind kind;
     WebCore::FloatRect quadRectInChildSpace;
     WebCore::FloatPoint childOriginInPortal;
     WebCore::FloatSize childSize;
     WebCore::TransformationMatrix transform;
     bool isOpaque;
+#if ENABLE(VIDEO)
+    std::optional<uint32_t> videoLayerHostingContextID;
+#endif
+    float cornerRadius;
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
     Vector<WebCore::InteractionRegion> interactionRegions;
 #endif

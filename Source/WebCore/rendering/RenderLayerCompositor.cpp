@@ -43,6 +43,9 @@
 #include "HTMLIFrameElement.h"
 #include "HTMLModelElement.h"
 #include "HTMLNames.h"
+#if ENABLE(VIDEO)
+#include "HTMLVideoElement.h"
+#endif
 #include "HitTestResult.h"
 #include "InspectorInstrumentation.h"
 #include "KeyframeEffectStack.h"
@@ -1840,6 +1843,10 @@ void RenderLayerCompositor::updateBackingAndHierarchy(RenderLayer& layer, Vector
 #if ENABLE(SPATIAL_PORTAL)
         // Same thing for `spatial: portal` elements.
         needsForegroundLayer = needsForegroundLayer || isSpatialPortal(layer.renderer());
+#if ENABLE(VIDEO)
+        if (!needsForegroundLayer && layerBacking && layerBacking->foregroundLayer() && is<RenderVideo>(layer.renderer()) && promotedSpatialPortalChildForLayer(layer))
+            needsForegroundLayer = true;
+#endif
         if (layerBacking && layerBacking->portalSelectionLayer())
             childList.append(Ref { *layerBacking->portalSelectionLayer() });
 #endif
@@ -3378,11 +3385,39 @@ bool RenderLayerCompositor::requiresCompositingLayer(const RenderLayer& layer, R
     return false;
 }
 
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(VIDEO)
+static bool isInsideMediaControlsInPromotedSpatialPortalChild(const RenderLayer& layer)
+{
+    if (!layer.renderer().settings().spatialPortalEnabled())
+        return false;
+
+    RefPtr element = layer.renderer().element();
+    if (!element || !element->isInUserAgentShadowTree())
+        return false;
+
+    RefPtr shadowHost = element->shadowHost();
+    if (!is<HTMLVideoElement>(shadowHost))
+        return false;
+
+    CheckedPtr videoRenderer = dynamicDowncast<RenderLayerModelObject>(shadowHost->renderer());
+    CheckedPtr videoLayer = videoRenderer ? videoRenderer->layer() : nullptr;
+    if (!videoLayer)
+        return false;
+
+    return !!RenderLayerCompositor::promotedSpatialPortalChildForLayer(*videoLayer);
+}
+#endif
+
 bool RenderLayerCompositor::canBeComposited(const RenderLayer& layer) const
 {
     if (m_hasAcceleratedCompositing && layer.isSelfPaintingLayer()) {
         if (layer.renderer().isSkippedContent())
             return false;
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(VIDEO)
+        if (isInsideMediaControlsInPromotedSpatialPortalChild(layer))
+            return false;
+#endif
 
         // Drawable canvas descendants can only be recorded.
         if (layer.isInsideDrawableCanvas())
@@ -4780,6 +4815,13 @@ bool RenderLayerCompositor::needsContentsCompositingLayer(const RenderLayer& lay
     // DOM content goes in the foreground layer by default, the content layer will be a StereoLayer for models.
     if (isSpatialPortal(layer.renderer()))
         return true;
+
+#if ENABLE(VIDEO)
+    if (CheckedPtr renderVideo = dynamicDowncast<RenderVideo>(layer.renderer()); renderVideo && renderVideo->shouldDisplayVideo() && promotedSpatialPortalChildForLayer(const_cast<RenderLayer&>(layer))) {
+        if (layer.hasVisibleDescendant() || renderVideo->firstChild())
+            return true;
+    }
+#endif
 #endif
 
     return false;

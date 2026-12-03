@@ -305,6 +305,7 @@ public:
 
 #if ENABLE(SPATIAL_PORTAL)
     SpatialPortalController* hostingSpatialPortalController() const;
+    SpatialPortalController* promotedChildPortalController() const;
     void updateHostedPromotedChildren();
 #endif
 
@@ -450,7 +451,6 @@ private:
     void configureSpatialPortalLayer(SpatialPortalController&);
     void updatePortalPromotedChildren(SpatialPortalController&);
     void updateIsHostedInSpatialPortalScene();
-    SpatialPortalController* promotedChildPortalController() const;
 #endif
     void updateTransform(const Style::ComputedStyle&);
     void updateChildrenTransformAndAnchorPoint(const LayoutRect& primaryGraphicsLayerRect, LayoutSize offsetFromParentGraphicsLayer);
