@@ -338,6 +338,7 @@ WEBKIT_RESOLVE_TOOL(CMAKE_INSTALL_NAME_TOOL "install_name_tool")
 WEBKIT_RESOLVE_TOOL(CMAKE_LINKER "ld")
 # FIXME: Move these to proper find modules, as they are not part of any CMake
 # language.
+WEBKIT_RESOLVE_TOOL(DWARFDUMP_EXECUTABLE "dwarfdump")
 WEBKIT_RESOLVE_TOOL(GPERF_EXECUTABLE "gperf")
 WEBKIT_RESOLVE_TOOL(Mig_EXECUTABLE "mig")
 

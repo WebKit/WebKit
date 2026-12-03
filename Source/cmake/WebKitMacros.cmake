@@ -921,10 +921,10 @@ function(_WEBKIT_ADD_CODE_SIGN _target)
         return ()
     endif ()
 
-    set(_stamp "${CMAKE_CURRENT_BINARY_DIR}/${_target}-codesign.stamp")
+    set(_codesign_stamp "${CMAKE_CURRENT_BINARY_DIR}/${_target}-codesign.stamp")
 
     add_custom_command(
-        OUTPUT ${_stamp}
+        OUTPUT ${_codesign_stamp}
         DEPENDS $<TARGET_FILE:${_target}> ${_arg_DEPENDS}
         # Work around rdar://145010536 when a previous codesign task was interrupted.
         COMMAND rm -f ${_cstemp_path}
@@ -932,12 +932,26 @@ function(_WEBKIT_ADD_CODE_SIGN _target)
             ${WEBKITADDITIONS_CODESIGN_PRELUDE}
             /usr/bin/codesign --force --sign ${_identity} ${_extra_flags} ${_entitlements} ${_sign_path} 2>&1 |
             sed "/replacing existing signature/d"
-        COMMAND ${CMAKE_COMMAND} -E touch ${_stamp}
+        COMMAND ${CMAKE_COMMAND} -E touch ${_codesign_stamp}
         VERBATIM
         COMMENT "Code signing ${_target}")
-    add_custom_target(${_target}_CodeSign ALL DEPENDS ${_stamp})
+
+    # Consumers link-depend on this stamp so a re-sign alone does not relink them.
+    set(_uuid_file "${CMAKE_CURRENT_BINARY_DIR}/${_target}-uuid.txt")
+    set(_link_stamp "${CMAKE_CURRENT_BINARY_DIR}/${_target}-link.stamp")
+    add_custom_command(
+        TARGET ${_target} POST_BUILD
+        BYPRODUCTS ${_uuid_file}
+        COMMAND ${DWARFDUMP_EXECUTABLE} --uuid $<TARGET_FILE:${_target}> > ${_uuid_file}
+        VERBATIM)
+    add_custom_command(
+        OUTPUT ${_link_stamp}
+        DEPENDS ${_codesign_stamp} ${_uuid_file}
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${_uuid_file} ${_link_stamp}
+        VERBATIM)
+    add_custom_target(${_target}_CodeSign ALL DEPENDS ${_codesign_stamp} ${_link_stamp})
     add_dependencies(${_target}_CodeSign ${_target})
-    set_target_properties(${_target} PROPERTIES CODESIGN_STAMP ${_stamp})
+    set_target_properties(${_target} PROPERTIES LINK_STAMP ${_link_stamp})
 endfunction()
 
 macro(_WEBKIT_TARGET_INTERFACE _target)
@@ -955,12 +969,12 @@ macro(_WEBKIT_TARGET_INTERFACE _target)
         target_compile_definitions(${_target}_PostBuild INTERFACE "STATICALLY_LINKED_WITH_${_target}")
     endif ()
     if (TARGET ${_target}_CodeSign)
-        get_target_property(_codesign_stamp ${_target} CODESIGN_STAMP)
-        if (_codesign_stamp)
+        get_target_property(_link_stamp ${_target} LINK_STAMP)
+        if (_link_stamp)
             # add_dependencies() on a utility target would order every consumer's
             # objects behind signing; only linking reads the signed binary.
             set_property(TARGET ${_target}_PostBuild APPEND PROPERTY
-                INTERFACE_LINK_DEPENDS ${_codesign_stamp})
+                INTERFACE_LINK_DEPENDS ${_link_stamp})
         else ()
             # Executables sign in POST_BUILD and have no stamp.
             add_dependencies(${_target}_PostBuild ${_target}_CodeSign)
