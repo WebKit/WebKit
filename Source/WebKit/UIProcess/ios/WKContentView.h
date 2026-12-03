@@ -55,6 +55,8 @@ struct MainFrameData;
 struct PageData;
 enum class ViewStabilityFlag : uint8_t;
 using LayerHostingContextID = uint32_t;
+
+enum class ProceedWithTextSelectionInImage : bool { No, Yes };
 }
 
 @interface WKContentView : WKApplicationStateTrackingView {

@@ -682,6 +682,7 @@ set(_webkit_ios_headers
     UIProcess/ios/WKCapturePreviewViewController.h
     UIProcess/ios/WKContentView.h
     UIProcess/ios/WKContentViewInteraction.h
+    UIProcess/ios/WKDragDropController.h
     UIProcess/ios/WKExtendedTextInputTraits.h
     UIProcess/ios/WKExtrinsicButton.h
     UIProcess/ios/WKFormInputSession.h
