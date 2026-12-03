@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Memory.MemoryManagerCrossOriginFramePressure");
+
+    let mainFrameTarget;
+    let firstFrameTarget;
+    let secondFrameTarget;
+
+    const simulateMemoryPressure = `internals.beginSimulatedMemoryPressure(); internals.endSimulatedMemoryPressure(); document.URL`;
+
+    async function evaluateInTarget(target, expression) {
+        let response = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test", returnByValue: true});
+        if (response.wasThrown)
+            throw new Error(`Evaluating "${expression}" threw: ${response.result.description}`);
+        return response.result.value;
+    }
+
+    function awaitRoundTrip(targets) {
+        return Promise.all(targets.map((target) => evaluateInTarget(target, "0")));
+    }
+
+    async function expectSingleMemoryPressureEvent(target, expectedURLSubstring, simulatedMessage, countMessage) {
+        let events = [];
+        let firstEvent = Promise.withResolvers();
+        let listener = WI.memoryManager.addEventListener(WI.MemoryManager.Event.MemoryPressure, (event) => {
+            let {memoryPressureEvent} = event.data;
+            events.push(memoryPressureEvent);
+            if (events.length === 1)
+                firstEvent.resolve(memoryPressureEvent);
+        });
+
+        try {
+            let url = await evaluateInTarget(target, simulateMemoryPressure);
+            InspectorTest.expectThat(url.includes(expectedURLSubstring), simulatedMessage);
+
+            let memoryPressureEvent = await firstEvent.promise;
+            InspectorTest.expectThat(memoryPressureEvent instanceof WI.MemoryPressureEvent, "The event should carry a WI.MemoryPressureEvent.");
+            InspectorTest.expectEqual(typeof memoryPressureEvent.timestamp, "number", "The memory pressure event should have a timestamp.");
+            InspectorTest.expectEqual(memoryPressureEvent.severity, WI.MemoryPressureEvent.Severity.Critical, "The memory pressure should be critical.");
+
+            await awaitRoundTrip([WI.mainTarget, mainFrameTarget, firstFrameTarget, secondFrameTarget]);
+            InspectorTest.expectEqual(events.length, 1, countMessage);
+        } finally {
+            WI.memoryManager.removeEventListener(WI.MemoryManager.Event.MemoryPressure, listener);
+        }
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Memory.MemoryManagerCrossOriginFramePressure.Setup",
+        description: "Find the frame targets and confirm WI.targetManager elected one process leader per process.",
+        async test() {
+            mainFrameTarget = InspectorTest.mainFrameTarget;
+            firstFrameTarget = await waitForFrameTargetForURLContaining("frame.html?memory-manager-pressure-first");
+            secondFrameTarget = await waitForFrameTargetForURLContaining("frame.html?memory-manager-pressure-second");
+            InspectorTest.expectNotNull(firstFrameTarget, "Should find the first iframe target.");
+            InspectorTest.expectNotNull(secondFrameTarget, "Should find the second iframe target.");
+            if (!firstFrameTarget || !secondFrameTarget)
+                throw new Error("Missing a frame target.");
+
+            InspectorTest.expectEqual(mainFrameTarget.processIdentifier, WI.mainTarget.processIdentifier, "The main frame target should be in the page target's process.");
+            InspectorTest.expectEqual(firstFrameTarget.processIdentifier, secondFrameTarget.processIdentifier, "Both iframe targets should be in one process.");
+            InspectorTest.expectNotEqual(firstFrameTarget.processIdentifier, WI.mainTarget.processIdentifier, "The iframe targets should not be in the page target's process.");
+
+            await Promise.resolve();
+            let iframeProcessLeader = WI.targetManager.processLeaderForTarget(firstFrameTarget);
+            InspectorTest.expectThat(iframeProcessLeader === firstFrameTarget || iframeProcessLeader === secondFrameTarget, "One of the iframe targets should lead the iframes' process.");
+            InspectorTest.expectEqual(WI.targetManager.processLeaderForTarget(secondFrameTarget), iframeProcessLeader, "Both iframe targets should have the same process leader.");
+            InspectorTest.expectEqual(WI.targetManager.processLeaderForTarget(mainFrameTarget), WI.mainTarget, "The page target should lead the page's process.");
+
+            // Wait for the Memory.enable commands sent by WI.memoryManager to reach the backend.
+            await awaitRoundTrip([WI.mainTarget, mainFrameTarget, firstFrameTarget, secondFrameTarget]);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Memory.MemoryManagerCrossOriginFramePressure.IframeProcess",
+        description: "Memory pressure in the iframes' process should reach WI.memoryManager once.",
+        async test() {
+            await expectSingleMemoryPressureEvent(
+                firstFrameTarget,
+                "frame.html?memory-manager-pressure-first",
+                "The memory pressure should be simulated in the first iframe.",
+                "WI.memoryManager should dispatch one MemoryPressure event for the iframes' process."
+            );
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Memory.MemoryManagerCrossOriginFramePressure.PageProcess",
+        description: "Memory pressure in the page's process should reach WI.memoryManager once.",
+        async test() {
+            await expectSingleMemoryPressureEvent(
+                WI.mainTarget,
+                "memory-manager-cross-origin-frame-pressure.html",
+                "The memory pressure should be simulated in the page.",
+                "WI.memoryManager should dispatch one MemoryPressure event for the page's process."
+            );
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that under Site Isolation, WI.memoryManager dispatches one MemoryPressure event when memory pressure occurs in a cross-origin iframe's process or in the page's process.</p>
+<iframe src="http://localhost:8000/site-isolation/inspector/memory/resources/frame.html?memory-manager-pressure-first"></iframe>
+<iframe src="http://localhost:8000/site-isolation/inspector/memory/resources/frame.html?memory-manager-pressure-second"></iframe>
+</body>
