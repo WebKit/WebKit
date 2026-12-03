@@ -774,7 +774,7 @@ void RenderBoxModelObject::paintMaskForTextFillBox(GraphicsContext& context, con
         for (auto& box : inlineBox->leafDescendants()) {
             if (!box.isText())
                 continue;
-            Paint::TextBoxPainter { box.inlineContent(), box.displayBox(), protect(box.displayBox().style()), maskInfo, paintOffset }.paint();
+            Paint::TextBoxPainter { protect(box.inlineContent()), box.displayBox(), protect(box.displayBox().style()), maskInfo, paintOffset }.paint();
         }
         return;
     }

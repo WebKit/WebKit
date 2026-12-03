@@ -67,7 +67,7 @@ private:
     const LayoutPoint m_paintOffset;
     LayoutRect m_damageRect;
     const CheckedPtr<const RenderBoxModelObject> m_inlineBoxWithLayer;
-    const InlineContent& m_inlineContent;
+    const CheckedRef<const InlineContent> m_inlineContent;
     const CheckedRef<const RenderBlockFlow> m_root;
     SingleThreadWeakListHashSet<RenderBoxModelObject> m_outlineObjects;
 };
