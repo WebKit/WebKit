@@ -467,8 +467,6 @@
 
 [UnsafeWrapper] WebCore::SharedMemory::Handle {
     [Legacy] MessageParam WebPageProxy.SaveImageToLibrary handle
-    [Legacy] MessageParam WebPageProxy.SetPromisedDataForImage imageHandle
-    [Legacy] MessageParam WebPageProxy.SetPromisedDataForImage archiveHandle
     [Legacy] MessageParam LibWebRTCCodecsProxy.SetSharedVideoFrameMemory storageHandle
     [Legacy] MessageParam RemoteGraphicsContext.SetSharedVideoFrameMemory storageHandle
     [Legacy] MessageParam RemoteGraphicsContextGL.SetSharedVideoFrameMemory storageHandle

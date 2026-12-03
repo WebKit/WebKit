@@ -1991,7 +1991,7 @@ void WebPageProxy::setInitialPDFDisplayMode(PDFPluginDisplayMode mode)
 
 #if ENABLE(DRAG_SUPPORT)
 
-void WebPageProxy::setPromisedDataForImage(IPC::Connection&, const String&, SharedMemory::Handle&&, const String&, const String&, const String&, const String&, const String&, SharedMemory::Handle&&, const String&)
+void WebPageProxy::setPromisedDataForImage(IPC::Connection&, const String&, Ref<WebCore::SharedBuffer>&&, const String&, RefPtr<WebCore::SharedBuffer>&&, const String&, const String&, const String&, const String&, const String&, RefPtr<WebCore::SharedBuffer>&&, const String&)
 {
     notImplemented();
 }

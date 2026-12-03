@@ -325,27 +325,18 @@ static bool isPromisedImageDragExtension(const String& extension)
     return [type conformsToType:UTTypeImage] || [type conformsToType:UTTypePDF];
 }
 
-void WebPageProxy::setPromisedDataForImage(IPC::Connection& connection, const String& pasteboardName, SharedMemory::Handle&& imageHandle, const String& filename, const String& extension,
-    const String& title, const String& url, const String& visibleURL, SharedMemory::Handle&& archiveHandle, const String& originIdentifier)
+void WebPageProxy::setPromisedDataForImage(IPC::Connection& connection, const String& pasteboardName, Ref<SharedBuffer>&& imageData, const String& imageUTI, RefPtr<SharedBuffer>&& tiffData, const String& filename, const String& extension,
+    const String& title, const String& url, const String& visibleURL, RefPtr<SharedBuffer>&& archiveData, const String& originIdentifier)
 {
     Ref process = WebProcessProxy::fromConnection(connection);
     MESSAGE_CHECK_URL(url);
     MESSAGE_CHECK_URL(visibleURL);
     MESSAGE_CHECK(extension == FileSystem::lastComponentOfPathIgnoringTrailingSlash(extension), connection);
     MESSAGE_CHECK(isPromisedImageDragExtension(extension), connection);
+    MESSAGE_CHECK(imageUTI.isEmpty() || [[UTType typeWithIdentifier:imageUTI.createNSString().get()] conformsToType:UTTypeImage], connection);
 
-    auto sharedMemoryImage = SharedMemory::map(WTF::move(imageHandle), SharedMemory::Protection::ReadOnly);
-    if (!sharedMemoryImage)
-        return;
-    auto imageBuffer = sharedMemoryImage->createSharedBuffer(sharedMemoryImage->size());
-
-    RefPtr<FragmentedSharedBuffer> archiveBuffer;
-    auto sharedMemoryArchive = SharedMemory::map(WTF::move(archiveHandle), SharedMemory::Protection::ReadOnly);
-    if (!sharedMemoryArchive)
-        return;
-    archiveBuffer = sharedMemoryArchive->createSharedBuffer(sharedMemoryArchive->size());
     if (RefPtr pageClient = this->pageClient())
-        pageClient->setPromisedDataForImage(pasteboardName, WTF::move(imageBuffer), ResourceResponseBase::sanitizeSuggestedFilename(filename), extension, title, url, visibleURL, WTF::move(archiveBuffer), originIdentifier);
+        pageClient->setPromisedDataForImage(pasteboardName, WTF::move(imageData), imageUTI, WTF::move(tiffData), ResourceResponseBase::sanitizeSuggestedFilename(filename), extension, title, url, visibleURL, WTF::move(archiveData), originIdentifier);
 }
 
 #endif

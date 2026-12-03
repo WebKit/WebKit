@@ -894,20 +894,23 @@ TEST(DragAndDropTests, PromisedImageFileNameFromWebContentIsSanitized)
         {
             try {
                 const png = Uint8Array.from(atob(imageBase64), c => c.charCodeAt(0));
-                const image = IPC.createSharedMemory(png.length);
+                const image = IPC.createSharedMemory(Math.max(png.length, 16384));
                 image.writeBytes(png);
-                const archive = IPC.createSharedMemory(16);
-                archive.writeBytes(new Uint8Array(16));
 
                 IPC.sendMessage('UI', IPC.webPageProxyID, IPC.messages.WebPageProxy_SetPromisedDataForImage.name, [
                     { type: 'String', value: pasteboardName },
+                    // A Ref<SharedBuffer> sent as shared memory, which must be at least a page.
+                    { type: 'uint8_t', value: 0 },
+                    { type: 'bool', value: 1 },
                     { type: 'SharedMemory', value: image, protection: 'ReadOnly' },
+                    { type: 'String', value: 'public.png' },
+                    { type: 'bool', value: 0 },
                     { type: 'String', value: '' },
                     { type: 'String', value: 'zshrc' },
                     { type: 'String', value: 'title' },
                     { type: 'String', value: 'https://webkit.org/' },
                     { type: 'String', value: 'https://webkit.org/' },
-                    { type: 'SharedMemory', value: archive, protection: 'ReadOnly' },
+                    { type: 'bool', value: 0 },
                     { type: 'String', value: '' }
                 ]);
                 sendResult = "sent";
@@ -947,19 +950,22 @@ TEST(DragAndDropTests, MidDragPromisedImageSubstitutionWithInvalidExtensionIsIgn
     <script>
     window.substitute = function() {
         const payload = Uint8Array.from('substituted', character => character.charCodeAt(0));
-        const image = IPC.createSharedMemory(payload.length);
+        const image = IPC.createSharedMemory(Math.max(payload.length, 16384));
         image.writeBytes(payload);
-        const archive = IPC.createSharedMemory(1);
-        archive.writeBytes(new Uint8Array([0]));
         IPC.sendMessage('UI', IPC.webPageProxyID, IPC.messages.WebPageProxy_SetPromisedDataForImage.name, [
             { type: 'String', value: window.pasteboardName },
+            // A Ref<SharedBuffer> sent as shared memory, which must be at least a page.
+            { type: 'uint8_t', value: 0 },
+            { type: 'bool', value: 1 },
             { type: 'SharedMemory', value: image, protection: 'ReadOnly' },
+            { type: 'String', value: 'public.png' },
+            { type: 'bool', value: 0 },
             { type: 'String', value: 'photo' },
             { type: 'String', value: 'command' },
             { type: 'String', value: 'substituted title' },
             { type: 'String', value: 'https://substituted.invalid/x.png' },
             { type: 'String', value: 'https://substituted.invalid/x.png' },
-            { type: 'SharedMemory', value: archive, protection: 'ReadOnly' },
+            { type: 'bool', value: 0 },
             { type: 'String', value: '' },
         ]);
         return 'sent';
@@ -1010,19 +1016,22 @@ TEST(DragAndDropTests, MidDragPromisedImageSubstitutionWithImageExtensionIsIgnor
     <script>
     window.substitute = function() {
         const payload = Uint8Array.from('substituted', character => character.charCodeAt(0));
-        const image = IPC.createSharedMemory(payload.length);
+        const image = IPC.createSharedMemory(Math.max(payload.length, 16384));
         image.writeBytes(payload);
-        const archive = IPC.createSharedMemory(1);
-        archive.writeBytes(new Uint8Array([0]));
         IPC.sendMessage('UI', IPC.webPageProxyID, IPC.messages.WebPageProxy_SetPromisedDataForImage.name, [
             { type: 'String', value: window.pasteboardName },
+            // A Ref<SharedBuffer> sent as shared memory, which must be at least a page.
+            { type: 'uint8_t', value: 0 },
+            { type: 'bool', value: 1 },
             { type: 'SharedMemory', value: image, protection: 'ReadOnly' },
+            { type: 'String', value: 'public.png' },
+            { type: 'bool', value: 0 },
             { type: 'String', value: 'substituted' },
             { type: 'String', value: 'png' },
             { type: 'String', value: 'substituted title' },
             { type: 'String', value: 'https://substituted.invalid/x.png' },
             { type: 'String', value: 'https://substituted.invalid/x.png' },
-            { type: 'SharedMemory', value: archive, protection: 'ReadOnly' },
+            { type: 'bool', value: 0 },
             { type: 'String', value: '' },
         ]);
         return 'sent';
@@ -1094,19 +1103,22 @@ TEST(DragAndDropTests, PromisedImageWithNonImageExtensionIsIgnored)
 
     RetainPtr script = @R"JS(
         const bytes = new Uint8Array(await (await fetch('/icon.png')).arrayBuffer());
-        const image = IPC.createSharedMemory(bytes.length);
+        const image = IPC.createSharedMemory(Math.max(bytes.length, 16384));
         image.writeBytes(bytes);
-        const archive = IPC.createSharedMemory(1);
-        archive.writeBytes(new Uint8Array([0]));
         IPC.sendMessage('UI', IPC.webPageProxyID, IPC.messages.WebPageProxy_SetPromisedDataForImage.name, [
             { type: 'String', value: pasteboardName },
+            // A Ref<SharedBuffer> sent as shared memory, which must be at least a page.
+            { type: 'uint8_t', value: 0 },
+            { type: 'bool', value: 1 },
             { type: 'SharedMemory', value: image, protection: 'ReadOnly' },
+            { type: 'String', value: 'public.png' },
+            { type: 'bool', value: 0 },
             { type: 'String', value: 'photo' },
             { type: 'String', value: 'command' },
             { type: 'String', value: 'fabricated title' },
             { type: 'String', value: 'https://fabricated.invalid/x.png' },
             { type: 'String', value: 'https://fabricated.invalid/x.png' },
-            { type: 'SharedMemory', value: archive, protection: 'ReadOnly' },
+            { type: 'bool', value: 0 },
             { type: 'String', value: '' },
         ]);
     )JS";

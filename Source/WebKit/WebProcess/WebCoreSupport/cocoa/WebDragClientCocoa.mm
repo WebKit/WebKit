@@ -43,6 +43,7 @@
 #import <WebCore/FrameIdentifier.h>
 #import <WebCore/FrameView.h>
 #import <WebCore/GraphicsContextCG.h>
+#import <WebCore/ImageAdapter.h>
 #import <WebCore/LegacyWebArchive.h>
 #import <WebCore/LocalCurrentGraphicsContext.h>
 #import <WebCore/LocalFrame.h>
@@ -153,28 +154,21 @@ void WebDragClient::declareAndWriteDragImage(const String& pasteboardName, Eleme
 
     RetainPtr response = image->response().nsURLResponse();
 
-    RefPtr imageBuffer = image->image()->data();
+    Ref platformImage = *image->image();
+    RefPtr imageData = platformImage->data();
+    if (!imageData)
+        return;
 
-    std::optional<SharedMemory::Handle> imageHandle;
-    {
-        auto sharedMemoryBuffer = SharedMemory::copyBuffer(imageBuffer.releaseNonNull());
-        if (!sharedMemoryBuffer)
-            return;
-        imageHandle = sharedMemoryBuffer->createHandle(SharedMemory::Protection::ReadOnly);
-        if (!imageHandle)
-            return;
+    auto imageUTI = platformImage->uti();
+    RefPtr<SharedBuffer> tiffData;
+    if (CheckedPtr renderImage = dynamicDowncast<WebCore::RenderImage>(element.renderer())) {
+        if (RetainPtr tiff = platformImage->adapter().tiffRepresentation(ImageDrawDescriptor { renderImage->concreteObjectSizeForPasteboard() }))
+            tiffData = SharedBuffer::create(tiff.get());
     }
-    RetainPtr<CFDataRef> data = archive ? archive->rawDataRepresentation() : 0;
-    std::optional<SharedMemory::Handle> archiveHandle;
-    if (data) {
-        auto archiveBuffer = SharedBuffer::create((__bridge NSData *)data.get());
-        auto archiveSharedMemoryBuffer = SharedMemory::copyBuffer(archiveBuffer.get());
-        if (!archiveSharedMemoryBuffer)
-            return;
-        archiveHandle = archiveSharedMemoryBuffer->createHandle(SharedMemory::Protection::ReadOnly);
-        if (!archiveHandle)
-            return;
-    }
+
+    RefPtr<SharedBuffer> archiveData;
+    if (RetainPtr data = archive ? archive->rawDataRepresentation() : nullptr)
+        archiveData = SharedBuffer::create((__bridge NSData *)data.get());
 
     String filename = String([response suggestedFilename]);
     if (m_page->isInspectorPage()) {
@@ -183,7 +177,7 @@ void WebDragClient::declareAndWriteDragImage(const String& pasteboardName, Eleme
             filename = downloadFilename;
     }
 
-    m_page->send(Messages::WebPageProxy::SetPromisedDataForImage(pasteboardName, WTF::move(*imageHandle), filename, extension, title, String([[response URL] absoluteString]), WTF::userVisibleString(url.createNSURL().get()), WTF::move(*archiveHandle), protect(element.document())->originIdentifierForPasteboard()));
+    m_page->send(Messages::WebPageProxy::SetPromisedDataForImage(pasteboardName, imageData->makeContiguous(), imageUTI, WTF::move(tiffData), filename, extension, title, String([[response URL] absoluteString]), WTF::userVisibleString(url.createNSURL().get()), WTF::move(archiveData), protect(element.document())->originIdentifierForPasteboard()));
 }
 
 #else

@@ -109,7 +109,6 @@
 #import <WebCore/AXObjectTypes.h>
 #import <WebCore/ActivityState.h>
 #import <WebCore/AttributedString.h>
-#import <WebCore/BitmapImage.h>
 #import <WebCore/CGWindowUtilities.h>
 #import <WebCore/CaretRectComputation.h>
 #import <WebCore/CharacterRange.h>
@@ -5135,9 +5134,8 @@ void WebViewImpl::startDrag(const WebCore::DragItem& item, ShareableBitmap::Hand
             RetainPtr imageUTI = promisedImageDragData.imageUTI.createNSString();
             RetainPtr provider = adoptNS([[NSFilePromiseProvider alloc] initWithFileType:imageUTI.get() delegate:(id<NSFilePromiseProviderDelegate>)view.get()]);
             RetainPtr<NSData> imageData;
-            Ref image = promisedImageDragData.image;
-            if (image->data() && !image->data()->isEmpty())
-                imageData = protect(image->data())->makeContiguous()->createNSData();
+            if (!promisedImageDragData.imageData->isEmpty())
+                imageData = protect(promisedImageDragData.imageData)->makeContiguous()->createNSData();
             RetainPtr context = adoptNS([[WKPromisedImageContext alloc] initWithFileName:promisedImageDragData.filename.createNSString() data:imageData url:promisedImageDragData.url.createNSString()]);
             [provider setUserInfo:context];
             RetainPtr defaultDraggingItem = adoptNS([[NSDraggingItem alloc] initWithPasteboardWriter:provider.get()]);
@@ -5229,22 +5227,21 @@ static bool matchesExtensionOrEquivalent(const String& filename, const String& e
         || (equalLettersIgnoringASCIICase(extension, "jpeg"_s) && filename.endsWithIgnoringASCIICase(".jpg"_s));
 }
 
-void WebViewImpl::setPromisedDataForImage(Ref<WebCore::BitmapImage>&& image, const String& filename, const String& extension, const String& title, const String& url, const String& visibleURL, RefPtr<WebCore::FragmentedSharedBuffer>&& archiveBuffer, const String&, const String& originIdentifier)
+void WebViewImpl::setPromisedDataForImage(Ref<WebCore::FragmentedSharedBuffer>&& imageData, const String& imageUTI, RefPtr<WebCore::SharedBuffer>&& tiffData, const String& filename, const String& extension, const String& title, const String& url, const String& visibleURL, RefPtr<WebCore::FragmentedSharedBuffer>&& archiveBuffer, const String&, const String& originIdentifier)
 {
     String filenameWithExtension = filename;
     if (!matchesExtensionOrEquivalent(filename, extension))
         filenameWithExtension = makeString(filename, '.', extension);
 
-    String uti = image->uti();
-
     m_promisedImageDragData = {
-        .image = WTF::move(image),
+        .imageData = WTF::move(imageData),
+        .tiffData = WTF::move(tiffData),
         .filename = WTF::move(filenameWithExtension),
         .extension = extension,
         .title = title,
         .url = url,
         .visibleURL = visibleURL,
-        .imageUTI = WTF::move(uti),
+        .imageUTI = imageUTI,
         .archiveBuffer = WTF::move(archiveBuffer),
         .originIdentifier = originIdentifier,
     };
@@ -5272,14 +5269,13 @@ void WebViewImpl::writePromisedImageDragDataToPasteboard(NSPasteboard *pasteboar
     else
         [pasteboard setPropertyList:@[@"", @""] forType:WebCore::legacyURLPasteboardTypeSingleton()];
 
-    Ref image = data.image;
-    if (!data.imageUTI.isEmpty() && image->data() && !image->data()->isEmpty()) {
-        if (RetainPtr imageData = protect(image->data())->makeContiguous()->createNSData())
+    if (!data.imageUTI.isEmpty() && !data.imageData->isEmpty()) {
+        if (RetainPtr imageData = protect(data.imageData)->makeContiguous()->createNSData())
             [pasteboard setData:imageData.get() forType:data.imageUTI.createNSString().get()];
     }
 
-    if (RetainPtr tiffData = image->adapter().tiffRepresentation(WebCore::ImageDrawDescriptor { WebCore::ConcreteObjectSize::fixed(image->size()) }))
-        [pasteboard setData:bridge_cast(WTF::move(tiffData)) forType:WebCore::legacyTIFFPasteboardTypeSingleton()];
+    if (RefPtr tiffData = data.tiffData)
+        [pasteboard setData:tiffData->createNSData().get() forType:WebCore::legacyTIFFPasteboardTypeSingleton()];
 
     if (RefPtr archiveBuffer = data.archiveBuffer) {
         RetainPtr nsData = archiveBuffer->makeContiguous()->createNSData();
@@ -5304,14 +5300,16 @@ void WebViewImpl::provideDataForPasteboard(NSPasteboard *pasteboard, NSString *t
     if (!m_promisedImageDragData)
         return;
 
-    Ref promisedImage = m_promisedImageDragData->image;
-    if ([type isEqual:promisedImage->uti().createNSString().get()] && promisedImage->data()) {
-        if (auto platformData = protect(promisedImage->data())->makeContiguous()->createNSData())
+    auto& data = *m_promisedImageDragData;
+    if ([type isEqual:data.imageUTI.createNSString().get()]) {
+        if (auto platformData = protect(data.imageData)->makeContiguous()->createNSData())
             [pasteboard setData:(__bridge NSData *)platformData.get() forType:type];
     }
 
-    if ([type isEqual:WebCore::legacyTIFFPasteboardTypeSingleton()])
-        [pasteboard setData:(__bridge NSData *)RetainPtr { promisedImage->adapter().tiffRepresentation(WebCore::ImageDrawDescriptor { WebCore::ConcreteObjectSize::fixed(promisedImage->size()) }) }.get() forType:WebCore::legacyTIFFPasteboardTypeSingleton()];
+    if ([type isEqual:WebCore::legacyTIFFPasteboardTypeSingleton()]) {
+        if (RefPtr tiffData = data.tiffData)
+            [pasteboard setData:tiffData->createNSData().get() forType:WebCore::legacyTIFFPasteboardTypeSingleton()];
+    }
 }
 
 static BOOL fileExists(NSString *path)
@@ -5358,8 +5356,8 @@ NSArray *WebViewImpl::namesOfPromisedFilesDroppedAtDestination(NSURL *dropDestin
     RetainPtr<NSData> nsData;
 
     if (m_promisedImageDragData) {
-        if (RefPtr data = m_promisedImageDragData->image->data()) {
-            nsData = data->makeContiguous()->createNSData();
+        if (!m_promisedImageDragData->imageData->isEmpty()) {
+            nsData = protect(m_promisedImageDragData->imageData)->makeContiguous()->createNSData();
             wrapper = adoptNS([[NSFileWrapper alloc] initRegularFileWithContents:nsData.get()]);
         } else if (!m_promisedImageDragData->url.isEmpty())
             wrapper = adoptNS([[NSFileWrapper alloc] initWithURL:adoptNS([[NSURL alloc] initWithString:m_promisedImageDragData->url.createNSString().get()]).get() options:NSFileWrapperReadingImmediate error:nil]);
