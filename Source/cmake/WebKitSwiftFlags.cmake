@@ -146,6 +146,7 @@ set(WEBKIT_SWIFT_MEMORY_SAFETY_ERROR_FLAGS
 
 set(WEBKIT_SWIFT_FATAL_DIAGNOSTIC_FLAGS
     "-Werror ExistentialAny"
+    "-Werror InconsistentImportAccess"
     "-Werror NoUsage"
     "-Werror NoUseUnstructuredThrowingTask"
     "-Werror UnnecessaryEffectMarker"
