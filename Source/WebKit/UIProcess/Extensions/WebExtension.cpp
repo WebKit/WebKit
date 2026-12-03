@@ -557,6 +557,11 @@ String WebExtension::resourceKeyForPath(const String& originalPath)
 {
     // Read the path as a URL, like resourceFileURLForPath(), so a query or fragment is dropped and percent-encoding is decoded.
     auto path = URL { URL { "file:///"_s }, originalPath }.fileSystemPath();
+
+    // A path such as "data:" or "javascript:" has no file system path.
+    if (path.isNull())
+        path = originalPath;
+
     if (path.startsWith('/'))
         path = path.substring(1);
 

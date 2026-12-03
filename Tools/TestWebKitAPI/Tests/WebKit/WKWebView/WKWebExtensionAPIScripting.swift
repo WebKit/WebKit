@@ -288,6 +288,63 @@ struct WKWebExtensionAPIScriptingTests {
     }
 
     @Test
+    func registerContentScriptsRejectsPathsWithoutFileSystemPath() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                await browser.test.assertRejects(browser.scripting.registerContentScripts([{ id: '1', matches: ['*://*/*'], js: ['javascript:void(0)'] }]), /Invalid resource/i)
+                await browser.test.assertRejects(browser.scripting.registerContentScripts([{ id: '2', matches: ['*://*/*'], css: ['mailto:person@example.com'] }]), /Invalid resource/i)
+
+                const registeredScripts = await browser.scripting.getRegisteredContentScripts()
+                browser.test.assertEq(registeredScripts.length, 0, 'The rejected scripts should not be registered')
+
+                browser.test.notifyPass()
+                """
+        )
+    }
+
+    @Test
+    func executeScriptIgnoresPathsWithoutFileSystemPath() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                ""
+            }
+        }
+
+        let backgroundScript = """
+            browser.webNavigation.onCompleted.addListener(async (details) => {
+              const tabId = details.tabId
+
+              const scriptResults = await browser.scripting.executeScript({ target: { tabId }, files: ['javascript:void(0)'] })
+              browser.test.assertEq(scriptResults.length, 0, 'A path without a file system path should not produce results')
+
+              await browser.test.assertSafeResolve(() => browser.scripting.insertCSS({ target: { tabId }, files: ['mailto:person@example.com'] }))
+
+              browser.test.notifyPass()
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: scriptingManifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+
+            let url = configuration.localhostAddress
+
+            let matchPattern = try requireNonNil(WKWebExtension.MatchPattern.cachedPattern(matchingAllPathsOf: url))
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webNavigation)
+            context.setPermissionStatus(.grantedExplicitly, for: matchPattern)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: url))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
     func executeScript() async throws {
         var server = try HTTPServer(protocol: .http) {
             Route("/", headerFields: ["Content-Type": "text/html"]) {
