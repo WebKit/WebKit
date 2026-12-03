@@ -19,6 +19,12 @@
                 { "name": "width", "type": "number" },
                 { "name": "height", "type": "number" }
             ]
+        },
+        {
+            "id": "ImageFormat",
+            "type": "string",
+            "enum": ["png", "jpeg", "webp"],
+            "description": "Format of an encoded image."
         }
     ]
 }

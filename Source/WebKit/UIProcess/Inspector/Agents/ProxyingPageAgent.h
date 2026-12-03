@@ -110,7 +110,7 @@ public:
     CommandResult<void> setShowPaintRects(bool) final;
     CommandResult<void> setEmulatedMedia(const String&) final;
     void snapshotNode(Protocol::DOM::NodeId, const String& targetId, Ref<SnapshotNodeCallback>&&) final;
-    void snapshotRect(int x, int y, int width, int height, Protocol::Page::CoordinateSystem, Ref<SnapshotRectCallback>&&) final;
+    void snapshotRect(int x, int y, int width, int height, Protocol::Page::CoordinateSystem, std::optional<double>&& scale, std::optional<Protocol::GenericTypes::ImageFormat>&&, std::optional<int>&& quality, Ref<SnapshotRectCallback>&&) final;
 #if ENABLE(WEB_ARCHIVE) && USE(CF)
     void archive(Ref<ArchiveCallback>&&) final;
 #endif

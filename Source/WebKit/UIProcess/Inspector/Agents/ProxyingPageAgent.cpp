@@ -41,8 +41,10 @@
 #include "WebPageProxy.h"
 #include "WebProcessProxy.h"
 #include <JavaScriptCore/InspectorProtocolObjects.h>
+#include <WebCore/FloatSize.h>
 #include <WebCore/ImageUtilities.h>
 #include <WebCore/InspectorIdentifierRegistry.h>
+#include <WebCore/InspectorPageAgent.h>
 #include <WebCore/SecurityOriginData.h>
 #include <WebCore/ShareableBitmap.h>
 #include <wtf/Borrow.h>
@@ -988,19 +990,33 @@ void ProxyingPageAgent::snapshotNode(Protocol::DOM::NodeId nodeId, const String&
 
 // WebPageProxy::takeSnapshot() draws the frames of every process (remote snapshotting), so cross-origin
 // iframes are included. Only the UI process receives the image, not a WebContent process.
-void ProxyingPageAgent::snapshotRect(int x, int y, int width, int height, Protocol::Page::CoordinateSystem coordinateSystem, Ref<SnapshotRectCallback>&& callback)
+void ProxyingPageAgent::snapshotRect(int x, int y, int width, int height, Protocol::Page::CoordinateSystem coordinateSystem, std::optional<double>&& scale, std::optional<Protocol::GenericTypes::ImageFormat>&& format, std::optional<int>&& quality, Ref<SnapshotRectCallback>&& callback)
 {
 #if PLATFORM(COCOA)
+    auto parameters = WebCore::InspectorPageAgent::snapshotParameters(WTF::move(scale), WTF::move(format), WTF::move(quality));
+    if (!parameters) {
+        callback->sendFailure(parameters.error());
+        return;
+    }
+
     SnapshotOptions options;
     if (coordinateSystem == Protocol::Page::CoordinateSystem::Viewport)
         options.add(SnapshotOption::InViewCoordinates);
 
-    protect(m_inspectedPage.get())->takeSnapshot({ x, y, width, height }, { }, options, [callback = WTF::move(callback)](CGImageRef image) {
+    // With an empty bitmap size the snapshot has the device scale factor. Otherwise the bitmap size gives the scale.
+    IntSize bitmapSize;
+    if (parameters->scale) {
+        FloatSize scaledSize { static_cast<float>(width), static_cast<float>(height) };
+        scaledSize.scale(*parameters->scale);
+        bitmapSize = expandedIntSize(scaledSize);
+    }
+
+    protect(m_inspectedPage.get())->takeSnapshot({ x, y, width, height }, bitmapSize, options, [callback = WTF::move(callback), parameters = WTF::move(*parameters)](CGImageRef image) {
         if (!image) {
             callback->sendFailure("Could not capture snapshot"_s);
             return;
         }
-        callback->sendSuccess(encodeDataURL(image, "image/png"_s));
+        callback->sendSuccess(encodeDataURL(image, parameters.mimeType, parameters.quality));
     });
 #else
     UNUSED_PARAM(x);
@@ -1008,6 +1024,9 @@ void ProxyingPageAgent::snapshotRect(int x, int y, int width, int height, Protoc
     UNUSED_PARAM(width);
     UNUSED_PARAM(height);
     UNUSED_PARAM(coordinateSystem);
+    UNUSED_PARAM(scale);
+    UNUSED_PARAM(format);
+    UNUSED_PARAM(quality);
     callback->sendFailure("Not yet implemented under Site Isolation"_s);
 #endif
 }

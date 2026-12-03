@@ -1,0 +1,67 @@
+Tests for the scale, format and quality parameters of Page.snapshotRect.
+
+
+== Running test suite: Page.snapshotRect.Options
+-- Running test case: Page.snapshotRect.Options.Scale
+PASS: The page should have a devicePixelRatio of 2.
+PASS: Default snapshot should be (CSS pixel width) * devicePixelRatio pixels wide.
+PASS: Default snapshot should be (CSS pixel height) * devicePixelRatio pixels tall.
+PASS: Snapshot with scale 1 should be (CSS pixel width) * 1 pixels wide.
+PASS: Snapshot with scale 1 should be (CSS pixel height) * 1 pixels tall.
+PASS: Scale 1 snapshot should contain the blue box.
+PASS: Scale 1 snapshot should contain the green box.
+PASS: Snapshot with scale 2 should be (CSS pixel width) * 2 pixels wide.
+PASS: Snapshot with scale 2 should be (CSS pixel height) * 2 pixels tall.
+PASS: Scale 2 snapshot should contain the blue box.
+PASS: Scale 2 snapshot should contain the green box.
+PASS: Snapshot with scale 3 should be (CSS pixel width) * 3 pixels wide.
+PASS: Snapshot with scale 3 should be (CSS pixel height) * 3 pixels tall.
+PASS: Scale 3 snapshot should contain the blue box.
+PASS: Scale 3 snapshot should contain the green box.
+PASS: Snapshot with scale 1.5 should be (CSS pixel width) * 1.5 pixels wide.
+PASS: Snapshot with scale 1.5 should be (CSS pixel height) * 1.5 pixels tall.
+PASS: Scale 1.5 snapshot should contain the blue box.
+PASS: Scale 1.5 snapshot should contain the green box.
+PASS: Snapshot with scale 0.5 should be (CSS pixel width) * 0.5 pixels wide.
+PASS: Snapshot with scale 0.5 should be (CSS pixel height) * 0.5 pixels tall.
+PASS: Scale 0.5 snapshot should contain the blue box.
+PASS: Scale 0.5 snapshot should contain the green box.
+
+-- Running test case: Page.snapshotRect.Options.InvalidScale
+PASS: Scale 0 should be an error.
+PASS: Scale -1 should be an error.
+
+-- Running test case: Page.snapshotRect.Options.FormatPNG
+PASS: Default snapshot should have the image/png MIME type.
+PASS: Default snapshot data should have the png signature.
+PASS: PNG snapshot should have the image/png MIME type.
+PASS: PNG snapshot data should have the png signature.
+PASS: PNG snapshot should contain the blue box.
+PASS: PNG snapshot should contain the green box.
+PASS: PNG with quality snapshot should have the image/png MIME type.
+PASS: PNG with quality snapshot data should have the png signature.
+PASS: Quality should not change the size of the PNG data.
+
+-- Running test case: Page.snapshotRect.Options.FormatJPEG
+PASS: JPEG snapshot should have the image/jpeg MIME type.
+PASS: JPEG snapshot data should have the jpeg signature.
+PASS: JPEG snapshot should contain the blue box.
+PASS: JPEG snapshot should contain the green box.
+PASS: JPEG snapshot should be (CSS pixel width) * devicePixelRatio pixels wide.
+PASS: Unscaled JPEG snapshot should have the image/jpeg MIME type.
+PASS: Unscaled JPEG snapshot data should have the jpeg signature.
+PASS: JPEG snapshot with scale 1 should be (CSS pixel width) pixels wide.
+PASS: Low quality JPEG snapshot should have the image/jpeg MIME type.
+PASS: Low quality JPEG snapshot data should have the jpeg signature.
+PASS: JPEG data with quality 10 should be smaller than with the default quality.
+PASS: JPEG data with the default quality should be smaller than with quality 100.
+
+-- Running test case: Page.snapshotRect.Options.FormatWebP
+PASS: WebP snapshot should match the WebP encoding support of the port.
+
+-- Running test case: Page.snapshotRect.Options.InvalidQuality
+PASS: Quality -1 should be an error.
+PASS: Quality 101 should be an error.
+PASS: Quality 0 should give a JPEG image.
+PASS: Quality 100 should give a JPEG image.
+

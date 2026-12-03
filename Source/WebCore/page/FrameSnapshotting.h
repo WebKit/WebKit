@@ -67,6 +67,7 @@ struct SnapshotOptions {
     OptionSet<SnapshotFlags> flags;
     PixelFormat pixelFormat;
     ColorSpace colorSpace;
+    std::optional<float> scaleFactor { };
 };
 
 WEBCORE_EXPORT RefPtr<ImageBuffer> snapshotFrameRect(LocalFrame&, const IntRect&, SnapshotOptions&&, Node* nodeToDraw = nullptr);

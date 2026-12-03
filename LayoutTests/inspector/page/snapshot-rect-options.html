@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+body {
+    margin: 0;
+    height: 2000px;
+}
+.box {
+    position: absolute;
+    top: 0;
+    height: 50px;
+}
+#box-1 {
+    left: 0;
+    width: 50px;
+    background-color: rgb(0, 0, 255);
+}
+#box-2 {
+    left: 50px;
+    width: 50px;
+    background-color: rgb(0, 128, 0);
+}
+#gradient {
+    left: 100px;
+    width: 100px;
+    background: linear-gradient(135deg, red, yellow, blue, white, black);
+}
+</style>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    const Viewport = InspectorBackend.Enum.Page.CoordinateSystem.Viewport;
+    const boxesRect = {x: 0, y: 0, width: 100, height: 50};
+    const boxesAndGradientRect = {x: 0, y: 0, width: 200, height: 50};
+
+    // See the comment about targets in snapshot-rect.html.
+    const target = WI.pageTarget || WI.assumingMainTarget();
+
+    function colorName([r, g, b]) {
+        // The tolerance is for lossy formats.
+        const near = (value, expected) => Math.abs(value - expected) <= 16;
+        if (near(r, 0) && near(g, 0) && near(b, 255))
+            return "blue";
+        if (near(r, 0) && near(g, 128) && near(b, 0))
+            return "green";
+        return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    function signature(bytes) {
+        const startsWith = (offset, ...expected) => expected.every((byte, i) => bytes[offset + i] === byte);
+        if (startsWith(0, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
+            return "png";
+        if (startsWith(0, 0xFF, 0xD8, 0xFF))
+            return "jpeg";
+        if (startsWith(0, 0x52, 0x49, 0x46, 0x46) && startsWith(8, 0x57, 0x45, 0x42, 0x50))
+            return "webp";
+        return "unknown";
+    }
+
+    // The names of the chunks of a WebP file. The image data is in a "VP8L" chunk only if it is lossless.
+    function webPChunks(bytes) {
+        let chunks = [];
+        let view = new DataView(bytes.buffer);
+        for (let offset = 12; offset + 8 <= bytes.length;) {
+            chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 4)));
+            let size = view.getUint32(offset + 4, true);
+            offset += 8 + size + (size % 2);
+        }
+        return chunks;
+    }
+
+    async function snapshot(rect, {scale, format, quality} = {}) {
+        let {dataURL} = await target.PageAgent.snapshotRect(rect.x, rect.y, rect.width, rect.height, Viewport, scale, format, quality);
+        let comma = dataURL.indexOf(",");
+        let bytes = Uint8Array.from(atob(dataURL.substring(comma + 1)), (c) => c.charCodeAt(0));
+        let mimeType = dataURL.substring("data:".length, dataURL.indexOf(";"));
+        let bitmap = await createImageBitmap(new Blob([bytes], {type: mimeType}));
+        let canvas = document.createElement("canvas");
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        let context = canvas.getContext("2d");
+        context.drawImage(bitmap, 0, 0);
+
+        let pixelsPerCSSPixel = bitmap.width / rect.width;
+        let colorAt = (x, y) => colorName(context.getImageData(Math.floor(x * pixelsPerCSSPixel), Math.floor(y * pixelsPerCSSPixel), 1, 1).data);
+        return {
+            mimeType,
+            signature: signature(bytes),
+            isLosslessWebP: webPChunks(bytes).includes("VP8L"),
+            byteLength: bytes.length,
+            firstBox: colorAt(25, 25),
+            secondBox: colorAt(75, 25),
+            width: bitmap.width,
+            height: bitmap.height,
+        };
+    }
+
+    async function errorMessage(promise) {
+        try {
+            await promise;
+        } catch (error) {
+            return error.message;
+        }
+        return "no error";
+    }
+
+    function expectBoxes(result, name) {
+        InspectorTest.expectEqual(result.firstBox, "blue", `${name} snapshot should contain the blue box.`);
+        InspectorTest.expectEqual(result.secondBox, "green", `${name} snapshot should contain the green box.`);
+    }
+
+    function expectFormat(result, name, format) {
+        InspectorTest.expectEqual(result.mimeType, `image/${format}`, `${name} snapshot should have the image/${format} MIME type.`);
+        InspectorTest.expectEqual(result.signature, format, `${name} snapshot data should have the ${format} signature.`);
+    }
+
+    let suite = InspectorTest.createAsyncSuite("Page.snapshotRect.Options");
+
+    suite.addTestCase({
+        name: "Page.snapshotRect.Options.Scale",
+        description: "scale should set the number of image pixels for each CSS pixel on a HiDPI page.",
+        async test() {
+            let devicePixelRatio = await InspectorTest.evaluateInPage(`window.devicePixelRatio`);
+            InspectorTest.expectEqual(devicePixelRatio, 2, "The page should have a devicePixelRatio of 2.");
+
+            let result = await snapshot(boxesRect);
+            InspectorTest.expectEqual(result.width, boxesRect.width * 2, "Default snapshot should be (CSS pixel width) * devicePixelRatio pixels wide.");
+            InspectorTest.expectEqual(result.height, boxesRect.height * 2, "Default snapshot should be (CSS pixel height) * devicePixelRatio pixels tall.");
+
+            for (let scale of [1, 2, 3, 1.5, 0.5]) {
+                result = await snapshot(boxesRect, {scale});
+                InspectorTest.expectEqual(result.width, boxesRect.width * scale, `Snapshot with scale ${scale} should be (CSS pixel width) * ${scale} pixels wide.`);
+                InspectorTest.expectEqual(result.height, boxesRect.height * scale, `Snapshot with scale ${scale} should be (CSS pixel height) * ${scale} pixels tall.`);
+                expectBoxes(result, `Scale ${scale}`);
+            }
+        }
+    });
+
+    suite.addTestCase({
+        name: "Page.snapshotRect.Options.InvalidScale",
+        description: "A scale that is not greater than 0 should be an error.",
+        async test() {
+            for (let scale of [0, -1]) {
+                let message = await errorMessage(target.PageAgent.snapshotRect(0, 0, 100, 50, Viewport, scale));
+                InspectorTest.expectEqual(message, "Scale must be greater than 0", `Scale ${scale} should be an error.`);
+            }
+        }
+    });
+
+    suite.addTestCase({
+        name: "Page.snapshotRect.Options.FormatPNG",
+        description: "The format should be PNG by default and when it is requested, and quality should have no effect on it.",
+        async test() {
+            expectFormat(await snapshot(boxesRect), "Default", "png");
+
+            let result = await snapshot(boxesRect, {format: "png"});
+            expectFormat(result, "PNG", "png");
+            expectBoxes(result, "PNG");
+
+            let lowQuality = await snapshot(boxesAndGradientRect, {format: "png", quality: 10});
+            let highQuality = await snapshot(boxesAndGradientRect, {format: "png", quality: 100});
+            expectFormat(lowQuality, "PNG with quality", "png");
+            InspectorTest.expectEqual(lowQuality.byteLength, highQuality.byteLength, "Quality should not change the size of the PNG data.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Page.snapshotRect.Options.FormatJPEG",
+        description: "The jpeg format should give a JPEG image, and quality should change its size.",
+        async test() {
+            let result = await snapshot(boxesRect, {format: "jpeg"});
+            expectFormat(result, "JPEG", "jpeg");
+            expectBoxes(result, "JPEG");
+            InspectorTest.expectEqual(result.width, boxesRect.width * 2, "JPEG snapshot should be (CSS pixel width) * devicePixelRatio pixels wide.");
+
+            let unscaled = await snapshot(boxesRect, {format: "jpeg", scale: 1});
+            expectFormat(unscaled, "Unscaled JPEG", "jpeg");
+            InspectorTest.expectEqual(unscaled.width, boxesRect.width, "JPEG snapshot with scale 1 should be (CSS pixel width) pixels wide.");
+
+            let lowQuality = await snapshot(boxesAndGradientRect, {format: "jpeg", quality: 10});
+            let defaultQuality = await snapshot(boxesAndGradientRect, {format: "jpeg"});
+            let highQuality = await snapshot(boxesAndGradientRect, {format: "jpeg", quality: 100});
+            expectFormat(lowQuality, "Low quality JPEG", "jpeg");
+            InspectorTest.expectLessThan(lowQuality.byteLength, defaultQuality.byteLength, "JPEG data with quality 10 should be smaller than with the default quality.");
+            InspectorTest.expectLessThan(defaultQuality.byteLength, highQuality.byteLength, "JPEG data with the default quality should be smaller than with quality 100.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Page.snapshotRect.Options.FormatWebP",
+        description: "The webp format should give a WebP image (lossless by default) if the port can encode WebP, and an error if not.",
+        async test() {
+            // CoreGraphics has no WebP encoder. HTMLCanvasElement.toDataURL() shows what the port can encode.
+            let canEncodeWebP = await InspectorTest.evaluateInPage(`document.createElement("canvas").toDataURL("image/webp").startsWith("data:image/webp")`);
+            if (!canEncodeWebP) {
+                let message = await errorMessage(target.PageAgent.snapshotRect(0, 0, 100, 50, Viewport, undefined, "webp"));
+                InspectorTest.expectEqual(message, "Image format is not supported", "WebP snapshot should match the WebP encoding support of the port.");
+                return;
+            }
+
+            let lossless = await snapshot(boxesAndGradientRect, {format: "webp"});
+            let lossy = await snapshot(boxesAndGradientRect, {format: "webp", quality: 10});
+            let passed = lossless.mimeType === "image/webp" && lossless.signature === "webp"
+                && lossless.firstBox === "blue" && lossless.secondBox === "green"
+                && lossless.isLosslessWebP && lossy.signature === "webp" && !lossy.isLosslessWebP && lossy.byteLength !== lossless.byteLength;
+            if (!passed)
+                InspectorTest.log(`Lossless: ${JSON.stringify(lossless)}, lossy: ${JSON.stringify(lossy)}`);
+            InspectorTest.expectThat(passed, "WebP snapshot should match the WebP encoding support of the port.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Page.snapshotRect.Options.InvalidQuality",
+        description: "A quality outside of the 0 to 100 range should be an error.",
+        async test() {
+            for (let quality of [-1, 101]) {
+                let message = await errorMessage(target.PageAgent.snapshotRect(0, 0, 100, 50, Viewport, undefined, "jpeg", quality));
+                InspectorTest.expectEqual(message, "Quality must be between 0 and 100", `Quality ${quality} should be an error.`);
+            }
+
+            for (let quality of [0, 100]) {
+                let result = await snapshot(boxesRect, {format: "jpeg", quality});
+                InspectorTest.expectEqual(result.signature, "jpeg", `Quality ${quality} should give a JPEG image.`);
+            }
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+
+window.addEventListener("load", () => {
+    // With a device scale factor of 1, a scale of 1 has no effect.
+    if (!window.testRunner) {
+        runTest();
+        return;
+    }
+    // runTest() calls these too, but the test must not finish before the scale factor is set.
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+    testRunner.setBackingScaleFactor(2, runTest);
+});
+</script>
+</head>
+<body>
+<p>Tests for the scale, format and quality parameters of Page.snapshotRect.</p>
+<div id="box-1" class="box"></div>
+<div id="box-2" class="box"></div>
+<div id="gradient" class="box"></div>
+</body>
+</html>

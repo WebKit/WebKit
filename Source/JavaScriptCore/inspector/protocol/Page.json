@@ -310,10 +310,13 @@
                 { "name": "y", "type": "integer", "description": "Y coordinate" },
                 { "name": "width", "type": "integer", "description": "Rectangle width" },
                 { "name": "height", "type": "integer", "description": "Rectangle height" },
-                { "name": "coordinateSystem", "$ref": "CoordinateSystem", "description": "Indicates the coordinate system of the supplied rectangle." }
+                { "name": "coordinateSystem", "$ref": "CoordinateSystem", "description": "Indicates the coordinate system of the supplied rectangle." },
+                { "name": "scale", "type": "number", "optional": true, "description": "Number of image pixels for each CSS pixel. Must be greater than 0. Defaults to the device scale factor." },
+                { "name": "format", "$ref": "GenericTypes.ImageFormat", "optional": true, "description": "Image format of the snapshot. Defaults to <code>png</code>. It is an error if the port cannot encode the format." },
+                { "name": "quality", "type": "integer", "optional": true, "description": "Compression quality from 0 to 100. Ignored for <code>png</code>. Defaults to 80 for <code>jpeg</code>. For <code>webp</code>, 100 (the default) gives a lossless image and any other value gives a lossy image." }
             ],
             "returns": [
-                { "name": "dataURL", "type": "string", "description": "Base64-encoded image data (PNG)." }
+                { "name": "dataURL", "type": "string", "description": "Base64-encoded image data in the requested format." }
             ]
         },
         {
