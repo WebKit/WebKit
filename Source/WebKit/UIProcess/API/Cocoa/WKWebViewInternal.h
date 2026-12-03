@@ -270,6 +270,7 @@ struct PerWebProcessState {
 
     BOOL waitingForEndAnimatedResize { NO };
     BOOL waitingForCommitAfterAnimatedResize { NO };
+    std::unique_ptr<RunLoop::Timer> animatedResizeRemoteFramePresentationTimeoutTimer;
 
     CGFloat animatedResizeOriginalContentWidth { 0 };
 

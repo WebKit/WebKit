@@ -74,6 +74,7 @@
 #import <wtf/BlockPtr.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
+#import <wtf/darwin/DispatchExtras.h>
 #import <wtf/text/MakeString.h>
 
 #if PLATFORM(IOS_FAMILY)
@@ -145,6 +146,25 @@
 - (void)changeSelectionWithGestureAt:(CGPoint)point withGesture:(UIWKGestureType)gestureType withState:(UIGestureRecognizerState)state;
 - (void)changeSelectionWithTouchesFrom:(CGPoint)from to:(CGPoint)to withGesture:(UIWKGestureType)gestureType withState:(UIGestureRecognizerState)gestureState;
 - (void)selectPositionAtBoundary:(UITextGranularity)granularity inDirection:(UITextDirection)direction fromPoint:(CGPoint)point completionHandler:(void (^)(void))completionHandler;
+@end
+
+@interface WKWebView (SiteIsolationAnimatedResizeCompletion)
+- (void)_didCompleteAnimatedResize;
+@end
+
+@interface SiteIsolationAnimatedResizeWebView : TestWKWebView
+@property (nonatomic, readonly) double animatedResizeCompletionTime;
+@end
+
+@implementation SiteIsolationAnimatedResizeWebView
+
+- (void)_didCompleteAnimatedResize
+{
+    if (!_animatedResizeCompletionTime)
+        _animatedResizeCompletionTime = NSDate.date.timeIntervalSince1970 * 1000;
+    [super _didCompleteAnimatedResize];
+}
+
 @end
 #endif
 
@@ -5429,6 +5449,220 @@ TEST(SiteIsolation, PageScaleReachesCrossOriginIframesAfterZooming)
     EXPECT_TRUE(Util::waitFor([&] {
         return std::abs(pageScale(navigatedChildFrame.get()) - 2) < 0.01;
     }));
+}
+
+static UIView *findSiteIsolationContentView(WKWebView *webView)
+{
+    for (UIView *subview in webView.scrollView.subviews) {
+        if ([subview isKindOfClass:NSClassFromString(@"WKContentView")])
+            return subview;
+    }
+    return nil;
+}
+
+TEST(SiteIsolation, AnimatedResizeWaitsForCrossSiteIframeToPresent)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body style='margin: 0'><iframe style='width: 50vw; height: 50vh; border: none' src='https://webkit.org/iframe'></iframe></body>"_s } },
+        { "/iframe"_s, { "<script>addEventListener('resize', () => { if (!window.resizeTime) window.resizeTime = Date.now(); })</script><body>iframe</body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    enableSiteIsolation(configuration.get());
+    RetainPtr webView = adoptNS([[SiteIsolationAnimatedResizeWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:navigationDelegate.get()];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView waitForNextPresentationUpdate];
+    RetainPtr childFrame = [webView firstChildFrame];
+    EXPECT_NE(childFrame.get()._processIdentifier, [webView _webProcessIdentifier]);
+
+    // Keep the iframe's process busy long enough to finish well after the main frame's commit,
+    // but within the remote frame presentation timeout.
+    [webView evaluateJavaScript:@"let end = Date.now() + 200; while (Date.now() < end) { }" inFrame:childFrame.get() inContentWorld:WKContentWorld.pageWorld completionHandler:nil];
+
+    [webView _beginAnimatedResizeWithUpdates:^{
+        [webView setFrame:CGRectMake(0, 0, 600, 800)];
+    }];
+    dispatch_async(mainDispatchQueueSingleton(), ^{
+        [webView _endAnimatedResize];
+    });
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [webView animatedResizeCompletionTime];
+    }));
+
+    double iframeResizeTime = 0;
+    EXPECT_TRUE(Util::waitFor([&] {
+        iframeResizeTime = [[webView objectByEvaluatingJavaScript:@"window.resizeTime ?? 0" inFrame:childFrame.get()] doubleValue];
+        return iframeResizeTime;
+    }));
+
+    EXPECT_LE(iframeResizeTime, [webView animatedResizeCompletionTime]);
+}
+
+TEST(SiteIsolation, ResizeWhileHidingContentWaitsForCrossSiteIframeToPresent)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body style='margin: 0'><iframe style='width: 50vw; height: 50vh; border: none' src='https://webkit.org/iframe'></iframe></body>"_s } },
+        { "/iframe"_s, { "<script>addEventListener('resize', () => { if (!window.resizeTime) window.resizeTime = Date.now(); })</script><body>iframe</body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    enableSiteIsolation(configuration.get());
+    RetainPtr webView = adoptNS([[SiteIsolationAnimatedResizeWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:navigationDelegate.get()];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView waitForNextPresentationUpdate];
+    RetainPtr childFrame = [webView firstChildFrame];
+    EXPECT_NE(childFrame.get()._processIdentifier, [webView _webProcessIdentifier]);
+
+    [webView evaluateJavaScript:@"let end = Date.now() + 200; while (Date.now() < end) { }" inFrame:childFrame.get() inContentWorld:WKContentWorld.pageWorld completionHandler:nil];
+
+    [webView _resizeWhileHidingContentWithUpdates:^{
+        [webView setFrame:CGRectMake(0, 0, 600, 800)];
+    }];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [webView animatedResizeCompletionTime];
+    }));
+
+    double iframeResizeTime = 0;
+    EXPECT_TRUE(Util::waitFor([&] {
+        iframeResizeTime = [[webView objectByEvaluatingJavaScript:@"window.resizeTime ?? 0" inFrame:childFrame.get()] doubleValue];
+        return iframeResizeTime;
+    }));
+
+    EXPECT_LE(iframeResizeTime, [webView animatedResizeCompletionTime]);
+    UIView *contentView = findSiteIsolationContentView(webView.get());
+    EXPECT_NOT_NULL(contentView);
+    EXPECT_FALSE(contentView.hidden);
+}
+
+TEST(SiteIsolation, AnimatedResizeCompletesWhenCrossSiteIframeProcessTerminates)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body style='margin: 0'><iframe style='width: 50vw; height: 50vh; border: none' src='https://webkit.org/iframe'></iframe></body>"_s } },
+        { "/iframe"_s, { "<body>iframe</body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    enableSiteIsolation(configuration.get());
+    RetainPtr webView = adoptNS([[SiteIsolationAnimatedResizeWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:navigationDelegate.get()];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView waitForNextPresentationUpdate];
+    RetainPtr childFrame = [webView firstChildFrame];
+    pid_t childFramePID = childFrame.get()._processIdentifier;
+    EXPECT_NE(childFramePID, [webView _webProcessIdentifier]);
+
+    [webView evaluateJavaScript:@"let end = Date.now() + 2000; while (Date.now() < end) { }" inFrame:childFrame.get() inContentWorld:WKContentWorld.pageWorld completionHandler:nil];
+
+    [webView _beginAnimatedResizeWithUpdates:^{
+        [webView setFrame:CGRectMake(0, 0, 600, 800)];
+    }];
+    kill(childFramePID, SIGKILL);
+    dispatch_async(mainDispatchQueueSingleton(), ^{
+        [webView _endAnimatedResize];
+    });
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [webView animatedResizeCompletionTime];
+    }));
+}
+
+TEST(SiteIsolation, AnimatedResizeCompletesWhenCrossSiteIframeNavigatesCrossSite)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<meta name='viewport' content='width=device-width, initial-scale=1'><body style='margin: 0'><iframe style='width: 50vw; height: 50vh; border: none' src='https://webkit.org/iframe'></iframe></body>"_s } },
+        { "/iframe"_s, { "<body>iframe</body>"_s } },
+        { "/iframe2"_s, { "<body>iframe2</body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    enableSiteIsolation(configuration.get());
+    setFeatureEnabled(configuration.get(), @"SiteIsolationSharedProcessEnabled", false);
+    RetainPtr webView = adoptNS([[SiteIsolationAnimatedResizeWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:navigationDelegate.get()];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView waitForNextPresentationUpdate];
+    RetainPtr childFrame = [webView firstChildFrame];
+    EXPECT_NE(childFrame.get()._processIdentifier, [webView _webProcessIdentifier]);
+
+    [webView _beginAnimatedResizeWithUpdates:^{
+        [webView setFrame:CGRectMake(0, 0, 600, 800)];
+    }];
+    [webView evaluateJavaScript:@"document.querySelector('iframe').src = 'https://apple.com/iframe2'" completionHandler:nil];
+    dispatch_async(mainDispatchQueueSingleton(), ^{
+        [webView _endAnimatedResize];
+    });
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [webView animatedResizeCompletionTime];
+    }));
+
+    RetainPtr<WKFrameInfo> newChildFrame;
+    EXPECT_TRUE(Util::waitFor([&] {
+        newChildFrame = [webView firstChildFrame];
+        return [newChildFrame.get().request.URL.host isEqualToString:@"apple.com"]
+            && newChildFrame.get()._processIdentifier != childFrame.get()._processIdentifier
+            && newChildFrame.get()._processIdentifier != [webView _webProcessIdentifier];
+    }));
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        NSArray<NSNumber *> *dimensions = [webView objectByEvaluatingJavaScript:@"[innerWidth, innerHeight]" inFrame:newChildFrame.get()];
+        return dimensions.count == 2 && dimensions[0].intValue == 300 && dimensions[1].intValue == 400;
+    }));
+}
+
+TEST(SiteIsolation, AnimatedResizeTimesOutWaitingForHungCrossSiteIframe)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body style='margin: 0'><iframe style='width: 50vw; height: 50vh; border: none' src='https://webkit.org/iframe'></iframe></body>"_s } },
+        { "/iframe"_s, { "<script>addEventListener('resize', () => { if (!window.resizeTime) window.resizeTime = Date.now(); })</script><body>iframe</body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    enableSiteIsolation(configuration.get());
+    RetainPtr webView = adoptNS([[SiteIsolationAnimatedResizeWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:navigationDelegate.get()];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView waitForNextPresentationUpdate];
+    RetainPtr childFrame = [webView firstChildFrame];
+    EXPECT_NE(childFrame.get()._processIdentifier, [webView _webProcessIdentifier]);
+
+    // Keep the iframe's process busy longer than the remote frame presentation timeout so the
+    // resize reveals the view rather than staying hidden indefinitely.
+    [webView evaluateJavaScript:@"let end = Date.now() + 1500; while (Date.now() < end) { }" inFrame:childFrame.get() inContentWorld:WKContentWorld.pageWorld completionHandler:nil];
+
+    [webView _resizeWhileHidingContentWithUpdates:^{
+        [webView setFrame:CGRectMake(0, 0, 600, 800)];
+    }];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [webView animatedResizeCompletionTime];
+    }));
+
+    UIView *contentView = findSiteIsolationContentView(webView.get());
+    EXPECT_NOT_NULL(contentView);
+    EXPECT_FALSE(contentView.hidden);
+
+    double iframeResizeTime = 0;
+    EXPECT_TRUE(Util::waitFor([&] {
+        iframeResizeTime = [[webView objectByEvaluatingJavaScript:@"window.resizeTime ?? 0" inFrame:childFrame.get()] doubleValue];
+        return iframeResizeTime;
+    }));
+
+    EXPECT_LT([webView animatedResizeCompletionTime], iframeResizeTime);
 }
 
 #endif // PLATFORM(IOS_FAMILY)
