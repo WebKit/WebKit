@@ -5307,6 +5307,14 @@ webkit.org/b/332825 imported/w3c/web-platform-tests/scroll-animations/crashtests
 
 webkit.org/b/329970 [ Debug ] media/video-orientation.html [ Failure Pass ]
 
+webkit.org/b/329532 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/moved-nested-content-drawable-canvas.tentative.html [ Crash Pass ]
+webkit.org/b/329532 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/moved-webgl-canvas.tentative.html [ Crash Pass ]
+webkit.org/b/333729 webaudio/audioworklet-bad-array-type.html [ Pass Crash ]
+webkit.org/b/334135 [ x86_64 ] webaudio/crashtest/audioworklet-register-processor-after-gc-crash.html [ Crash Pass ]
+webkit.org/b/334136 webrtc/h264-baseline.html [ Failure Pass Slow ]
+webkit.org/b/334136 webrtc/h264-high.html [ Failure Pass Slow ]
+webkit.org/b/334137 webrtc/disable-encryption.html [ Pass Timeout ]
+
 # End: Common failures between GTK and WPE.
 
 #////////////////////////////////////////////////////////////////////////////////////////

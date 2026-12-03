@@ -1241,3 +1241,9 @@ imported/w3c/web-platform-tests/css/css-backgrounds/background-clip/clip-border-
 
 webkit.org/b/333079 [ Release x86_64 ] http/tests/media/media-source/media-source-video-fit-fill.html [ Crash Pass ]
 webkit.org/b/333080 [ arm64 ] imported/w3c/web-platform-tests/custom-elements/pseudo-class-defined-customized-builtins.html [ Pass Timeout ]
+webkit.org/b/334134 [ arm64 ] fast/visual-viewport/client-rects-relative-to-layout-viewport-zoomed.html [ Failure ]
+webkit.org/b/334134 [ arm64 ] http/wpt/webcodecs/webgl-texImage2D-videoFrame-I420.html [ Failure ]
+webkit.org/b/334134 [ arm64 ] imported/w3c/web-platform-tests/webaudio/the-audio-api/the-audioparam-interface/k-rate-audiobuffersource-connections.html [ Failure ]
+webkit.org/b/334134 [ arm64 ] imported/w3c/web-platform-tests/webaudio/the-audio-api/the-audioparam-interface/k-rate-dynamics-compressor-connections.html [ Failure ]
+webkit.org/b/334134 [ arm64 ] fast/scrolling/scroll-anchoring/heuristic-disabled-above-threshold.html [ Failure Pass ]
+webkit.org/b/334139 [ arm64 ] imported/w3c/web-platform-tests/custom-elements/perform-microtask-checkpoint-before-construction.html [ Failure Pass Timeout ]
