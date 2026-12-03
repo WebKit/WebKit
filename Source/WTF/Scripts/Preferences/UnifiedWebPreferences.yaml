@@ -7417,12 +7417,12 @@ WebCodecsHEVCEnabled:
 
 WebCodecsHighBitDepthEnabled:
   type: bool
-  status: testable
+  status: stable
   category: media
   humanReadableName: "WebCodecs high bit depth video"
   humanReadableDescription: "Enable WebCodecs 10 and 12 bit video pixel formats"
   condition: ENABLE(WEB_CODECS)
-  defaultValue: false
+  defaultValue: true
 
 WebCodecsImageEnabled:
   type: bool
