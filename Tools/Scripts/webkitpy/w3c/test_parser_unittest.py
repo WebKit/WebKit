@@ -57,6 +57,21 @@ class TestParserTest(unittest.TestCase):
         self.assertFalse('refsupport' in test_info.keys(), 'there should be no refsupport files for this test')
         self.assertFalse('jstest' in test_info.keys(), 'test should not have been analyzed as a jstest')
 
+    def test_analyze_test_reftest_with_variants(self):
+        test_html = b"""<head>
+<link rel="match" href="green-box-ref.html" />
+<meta name="variant" content="?a">
+<meta name="variant" content="?b">
+</head>
+"""
+        test_path = os.path.join(os.path.sep, 'some', 'madeup', 'path')
+        parser = TestParser(options, os.path.join(test_path, 'somefile.html'))
+        test_info = parser.analyze_test(test_contents=test_html)
+
+        self.assertNotEqual(test_info, None, 'did not find a test')
+        self.assertEqual(test_info['match_reference'], os.path.join(test_path, 'green-box-ref.html'))
+        self.assertFalse('mismatch_reference' in test_info.keys(), 'there should be no mismatch reference for this test')
+
     def test_analyze_print_reftest(self):
         test_html = b"""<head>
 <link rel="match" href="somefile-print-ref.html" />

@@ -70,17 +70,14 @@ class TestParser(object):
             contents=test_contents,
         )
 
-        test_type, test_items = wpt_sourcefile.manifest_items()
+        test_type, _ = wpt_sourcefile.manifest_items()
 
         if test_type == "manual":
             test_info = {'test': self.filename, 'manualtest': True}
 
         elif test_type in ("reftest", "print-reftest"):
-            assert len(test_items) == 1
-            test_item = test_items[0]
-
-            matches = [ref for ref in test_item.references if ref[1] == "=="]
-            mismatches = [ref for ref in test_item.references if ref[1] == "!="]
+            matches = [ref for ref in wpt_sourcefile.references if ref[1] == "=="]
+            mismatches = [ref for ref in wpt_sourcefile.references if ref[1] == "!="]
             if len(matches) > 1 or len(mismatches) > 1:
                 # FIXME: Is this actually true? We should fix this.
                 _log.warning('Multiple references of the same type are not supported. Importing the first ref defined in %s',
