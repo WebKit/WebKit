@@ -42,17 +42,6 @@ static bool isWithinFitTolerance(LayoutUnit position, LayoutUnit highestPosition
     return WTF::holdsAlternative<CSS::Keyword::Infinite>(fitTolerance) || position <= highestPosition + std::get<LayoutUnit>(fitTolerance);
 }
 
-// The index of the first skipped space in the track that has room for the item at marginBoxStart.
-static std::optional<size_t> firstSkippedSpaceWithRoom(const Vector<GridLanesLayout::SkippedSpace>& skippedSpacesWithinTrack, LayoutUnit marginBoxStart, LayoutUnit spaceNeeded)
-{
-    for (size_t skippedSpaceIndex = 0; skippedSpaceIndex < skippedSpacesWithinTrack.size(); ++skippedSpaceIndex) {
-        auto skippedSpace = skippedSpacesWithinTrack[skippedSpaceIndex];
-        if (skippedSpace.start <= marginBoxStart && marginBoxStart + spaceNeeded <= skippedSpace.end)
-            return skippedSpaceIndex;
-    }
-    return std::nullopt;
-}
-
 // The highest margin box start at or below candidateMarginBoxStart where the track has a skipped space with room for the item.
 static std::optional<LayoutUnit> highestPositionWithRoomInTrack(const Vector<GridLanesLayout::SkippedSpace>& skippedSpacesWithinTrack, LayoutUnit candidateMarginBoxStart, LayoutUnit spaceNeeded)
 {
@@ -68,40 +57,45 @@ static std::optional<LayoutUnit> highestPositionWithRoomInTrack(const Vector<Gri
 // The highest space is nearest the start of the stacking axis, and the start-most one is nearest the start of the grid axis.
 static std::optional<unsigned> startMostLineWithinTieThreshold(const Vector<std::optional<LayoutUnit>>& skippedSpacePositions, GridLanesLayout::ResolvedFitTolerance fitTolerance)
 {
-    std::optional<LayoutUnit> highestPosition;
-    for (auto position : skippedSpacePositions) {
+    std::optional<unsigned> lineWithHighestSpace;
+    LayoutUnit highestPosition;
+    for (unsigned startLine = 0; startLine < skippedSpacePositions.size(); ++startLine) {
+        auto position = skippedSpacePositions[startLine];
         if (!position)
             continue;
 
-        if (!highestPosition || *position < *highestPosition)
-            highestPosition = position;
+        if (!lineWithHighestSpace || *position < highestPosition) {
+            lineWithHighestSpace = startLine;
+            highestPosition = *position;
+        }
     }
-    if (!highestPosition)
+    if (!lineWithHighestSpace)
         return std::nullopt;
 
-    for (unsigned startLine = 0; startLine < skippedSpacePositions.size(); ++startLine) {
+    // The highest space is within the tie threshold of itself, so no line after it can be chosen.
+    for (unsigned startLine = 0; startLine < *lineWithHighestSpace; ++startLine) {
         auto position = skippedSpacePositions[startLine];
-        if (position && isWithinFitTolerance(*position, *highestPosition, fitTolerance))
+        if (position && isWithinFitTolerance(*position, highestPosition, fitTolerance))
             return startLine;
     }
-    ASSERT_NOT_REACHED();
-    return std::nullopt;
+    return lineWithHighestSpace;
 }
 
 // The item fills part of the skipped space, and the parts above and below it stay skipped.
 static void fillSkippedSpace(Vector<GridLanesLayout::SkippedSpace>& skippedSpacesWithinTrack, LayoutUnit marginBoxStart, LayoutUnit spaceNeeded)
 {
-    auto skippedSpaceIndex = firstSkippedSpaceWithRoom(skippedSpacesWithinTrack, marginBoxStart, spaceNeeded);
-    if (!skippedSpaceIndex) {
-        ASSERT_NOT_REACHED();
-        return;
+    for (size_t skippedSpaceIndex = 0; skippedSpaceIndex < skippedSpacesWithinTrack.size(); ++skippedSpaceIndex) {
+        auto skippedSpace = skippedSpacesWithinTrack[skippedSpaceIndex];
+        if (skippedSpace.start <= marginBoxStart && marginBoxStart + spaceNeeded <= skippedSpace.end) {
+            skippedSpacesWithinTrack.removeAt(skippedSpaceIndex);
+            if (marginBoxStart + spaceNeeded < skippedSpace.end)
+                skippedSpacesWithinTrack.insert(skippedSpaceIndex, { marginBoxStart + spaceNeeded, skippedSpace.end });
+            if (skippedSpace.start < marginBoxStart)
+                skippedSpacesWithinTrack.insert(skippedSpaceIndex, { skippedSpace.start, marginBoxStart });
+            return;
+        }
     }
-    auto skippedSpace = skippedSpacesWithinTrack[*skippedSpaceIndex];
-    skippedSpacesWithinTrack.removeAt(*skippedSpaceIndex);
-    if (marginBoxStart + spaceNeeded < skippedSpace.end)
-        skippedSpacesWithinTrack.insert(*skippedSpaceIndex, { marginBoxStart + spaceNeeded, skippedSpace.end });
-    if (skippedSpace.start < marginBoxStart)
-        skippedSpacesWithinTrack.insert(*skippedSpaceIndex, { skippedSpace.start, marginBoxStart });
+    ASSERT_NOT_REACHED();
 }
 
 GridLanesLayout::GridLanesLayout(RenderGrid& renderGrid, unsigned gridAxisTracksCount, Style::GridTrackSizingDirection stackingAxisDirection)
