@@ -310,7 +310,6 @@ void RenderTextControlSingleLine::styleDidChange(Style::Difference diff, const S
                 placeholderRenderer->setNeedsLayout(MarkingBehavior::ContainingBlockChain);
         }
     }
-    setHasNonVisibleOverflow(false);
 }
 
 bool RenderTextControlSingleLine::hasControlClip() const
