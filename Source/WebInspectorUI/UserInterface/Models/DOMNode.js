@@ -70,18 +70,12 @@ WI.DOMNode = class DOMNode extends WI.Object
         else
             this.ownerDocument = doc;
 
-        this._frame = null;
-
         this._frameIdentifier = payload.frameId || null;
         this._contentFrameIdentifier = payload.contentFrameId || null;
         if (this._contentFrameIdentifier)
             this._domManager._registerFrameOwnerElement(this);
 
-        if (payload.frameId)
-            this._frame = WI.networkManager.frameForIdentifier(payload.frameId);
-
-        if (!this._frame && this.ownerDocument)
-            this._frame = WI.networkManager.frameForIdentifier(this.ownerDocument.frameIdentifier);
+        this._frame = this._lookUpFrame();
 
         this._attributes = [];
         this._attributesMap = new Map;
@@ -225,7 +219,14 @@ WI.DOMNode = class DOMNode extends WI.Object
     // Public
 
     get destroyed() { return this._destroyed; }
-    get frame() { return this._frame || this.parentNode?.frame || null; }
+    get frame()
+    {
+        // A frame target can send its document before NetworkManager knows about the frame, so retry until it's found.
+        if (!this._frame)
+            this._frame = this._lookUpFrame();
+        return this._frame || this.parentNode?.frame || null;
+    }
+
     get owningTarget() { return this._owningTarget || this.parentNode?.owningTarget || null; }
     get frameIdentifier() { return this._frameIdentifier; }
     get contentFrameIdentifier() { return this._contentFrameIdentifier; }
@@ -1186,6 +1187,12 @@ WI.DOMNode = class DOMNode extends WI.Object
     canEnterPowerEfficientPlaybackState()
     {
         return this.localName() === "video" || this.nodeName().toLowerCase() === "video";
+    }
+
+    _lookUpFrame()
+    {
+        let frameIdentifier = this._frameIdentifier || this.ownerDocument?.frameIdentifier;
+        return frameIdentifier ? WI.networkManager.frameForIdentifier(frameIdentifier) : null;
     }
 
     _handleDOMNodeDidFireEvent(event)
