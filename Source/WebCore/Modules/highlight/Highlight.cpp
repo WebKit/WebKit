@@ -104,10 +104,9 @@ bool Highlight::addToSetLike(AbstractRange& range)
         m_highlightRanges.append(HighlightRange::create(range));
         return true;
     }
-    // Move to last since SetLike is an ordered set.
-    Ref highlightRangeToMove = WTF::move(borrow(m_highlightRanges)[index]);
-    m_highlightRanges.append(WTF::move(highlightRangeToMove));
-    m_highlightRanges.removeAt(index);
+    // A re-added range moves to the end. Use moveTo() rather than moving the Ref out and
+    // appending it, since append() may grow the vector and copy the moved-from slot.
+    m_highlightRanges.moveTo(index, m_highlightRanges.size() - 1);
     return false;
 }
 
