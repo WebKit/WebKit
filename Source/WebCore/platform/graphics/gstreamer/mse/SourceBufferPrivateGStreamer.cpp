@@ -349,7 +349,10 @@ void SourceBufferPrivateGStreamer::unregisterTrack(TrackID trackId)
     ASSERT(isMainThread());
 
     RefPtr mediaSource = m_mediaSource.get();
-    ASSERT(mediaSource);
+
+    // MediaSource::stop() might have destroyed the MediaSourcePrivate/MediaSourcePrivateGStreamer. In that case, do nothing.
+    if (!mediaSource)
+        return;
 
     downcast<MediaSourcePrivateGStreamer>(mediaSource)->unregisterTrack(trackId);
 }
