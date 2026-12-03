@@ -894,6 +894,77 @@ struct TextExtractionTests {
     }
 
     @Test
+    func selectMenuItemChoosesOptionByText() async throws {
+        try await webView.load(
+            html: """
+                <select id='country'>\
+                <option value=''>Choose a country</option>\
+                <option value='us'>United States</option>\
+                <option value='ca'>Canada</option>\
+                <option value='mx'>Mexico</option>\
+                <option value='ch' disabled>Switzerland</option>\
+                <optgroup label='Europe' disabled><option value='fr'>France</option></optgroup>\
+                </select>\
+                <script>window.events = [];\
+                for (const type of ['input', 'change'])\
+                    country.addEventListener(type, event => events.push(`${type}:${country.value}:${event.isTrusted}`));</script>
+                """
+        )
+
+        let debugText = try await webView.debugText(extractionConfigurationWithFilteringDisabled())
+        let selectID = try #require(extractNodeIdentifier(debugText, "select"))
+
+        func perform(_ action: _WKTextExtractionAction, _ text: String) async throws -> _WKTextExtractionInteractionResult {
+            let interaction = _WKTextExtractionInteraction(action: action)
+            interaction.nodeIdentifier = selectID
+            interaction.text = text
+            return try #require(await webView._performInteraction(interaction))
+        }
+
+        func errorDescription(_ result: _WKTextExtractionInteractionResult) -> String? {
+            (result.error as NSError?)?.userInfo[NSDebugDescriptionErrorKey] as? String
+        }
+
+        func selectedValue() async throws -> String {
+            try await webView.callJavaScript(returning: String.self) { "return country.value" }
+        }
+
+        func events() async throws -> String {
+            try await webView.callJavaScript(returning: String.self) { "return events.join(' ')" }
+        }
+
+        var result = try await perform(.selectMenuItem, "Canada")
+        #expect(result.error == nil)
+        #expect(try await selectedValue() == "ca")
+        #expect(try await events() == "input:ca:true change:ca:true")
+
+        result = try await perform(.selectMenuItem, "  united   STATES ")
+        #expect(result.error == nil)
+        #expect(try await selectedValue() == "us")
+
+        result = try await perform(.selectMenuItem, "mx")
+        #expect(result.error == nil)
+        #expect(try await selectedValue() == "mx")
+
+        let eventsAfterChoosingMexico = try await events()
+        result = try await perform(.selectMenuItem, "Mexico")
+        #expect(result.error == nil)
+        #expect(try await events() == eventsAfterChoosingMexico)
+
+        for unavailableOption in ["Switzerland", "France", "Durian"] {
+            result = try await perform(.selectMenuItem, unavailableOption)
+            #expect(result.error != nil)
+            #expect(try await selectedValue() == "mx")
+            #expect(try await events() == eventsAfterChoosingMexico)
+        }
+        #expect(errorDescription(result)?.contains("No option matching “Durian”") == true)
+
+        result = try await perform(.textInput, "Canada")
+        #expect(errorDescription(result)?.contains("select element") == true)
+        #expect(try await selectedValue() == "mx")
+    }
+
+    @Test
     func interactionWithSearchTextSpanningBlockBoundary() async throws {
         try await webView.load(
             html: """
