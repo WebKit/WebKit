@@ -859,7 +859,7 @@ static inline void verifyVTable(TestConditionalIncludes* ptr)
         // TestConditionalIncludes has subclasses. If TestConditionalIncludes has subclasses that get passed
         // to toJS() we currently require TestConditionalIncludes you to opt out of binding hardening
         // by adding the SkipVTableValidation attribute to the interface IDL definition
-        RELEASE_ASSERT_WITH_UNQUALIFIED_FUNCTION_NAME(actualVTablePointer == expectedVTablePointer);
+        RELEASE_ASSERT(actualVTablePointer == expectedVTablePointer);
     }
 }
 #endif

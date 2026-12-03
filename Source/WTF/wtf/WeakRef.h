@@ -238,7 +238,7 @@ inline WeakRef<match_constness_t<Source, Target>, WeakPtrImpl> downcast(WeakRef<
     static_assert(!std::same_as<Source, Target>, "Unnecessary cast to same type");
     static_assert(std::derived_from<Target, Source>, "Should be a downcast");
     static_assert(std::same_as<typename Target::WeakValueType, typename Source::WeakValueType>, "Invalid weak pointer cast");
-    RELEASE_ASSERT_WITH_UNQUALIFIED_FUNCTION_NAME(is<Target>(source));
+    RELEASE_ASSERT(is<Target>(source));
     return WeakRef<match_constness_t<Source, Target>, WeakPtrImpl> { source.releaseImpl(), source.enableWeakPtrThreadingAssertions() };
 }
 

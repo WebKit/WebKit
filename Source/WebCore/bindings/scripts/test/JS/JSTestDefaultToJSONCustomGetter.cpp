@@ -351,7 +351,7 @@ static inline void verifyVTable(TestDefaultToJSONCustomGetter* ptr)
         // TestDefaultToJSONCustomGetter has subclasses. If TestDefaultToJSONCustomGetter has subclasses that get passed
         // to toJS() we currently require TestDefaultToJSONCustomGetter you to opt out of binding hardening
         // by adding the SkipVTableValidation attribute to the interface IDL definition
-        RELEASE_ASSERT_WITH_UNQUALIFIED_FUNCTION_NAME(actualVTablePointer == expectedVTablePointer);
+        RELEASE_ASSERT(actualVTablePointer == expectedVTablePointer);
     }
 }
 #endif

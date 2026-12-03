@@ -407,7 +407,7 @@ static inline void verifyVTable(TestNamedGetterCallWith* ptr)
         // TestNamedGetterCallWith has subclasses. If TestNamedGetterCallWith has subclasses that get passed
         // to toJS() we currently require TestNamedGetterCallWith you to opt out of binding hardening
         // by adding the SkipVTableValidation attribute to the interface IDL definition
-        RELEASE_ASSERT_WITH_UNQUALIFIED_FUNCTION_NAME(actualVTablePointer == expectedVTablePointer);
+        RELEASE_ASSERT(actualVTablePointer == expectedVTablePointer);
     }
 }
 #endif
