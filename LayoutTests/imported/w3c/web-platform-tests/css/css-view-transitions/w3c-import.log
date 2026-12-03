@@ -9,9 +9,7 @@ Do NOT modify or remove this file.
 
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
-user-select
-Property values requiring vendor prefixes:
-box
+None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/3d-transform-incoming-expected.html
@@ -50,6 +48,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/backdrop-filter-captured-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/backdrop-filter-captured-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/backdrop-filter-captured.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/backdrop-filter-in-root-old-snapshot-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/backdrop-filter-in-root-old-snapshot-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/backdrop-filter-in-root-old-snapshot.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/backdrop-filter-while-promise-pending-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/backdrop-filter-while-promise-pending-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/backdrop-filter-while-promise-pending.html
@@ -75,9 +76,11 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/capture-with-visibility-mixed-descendants-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/capture-with-visibility-mixed-descendants-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/capture-with-visibility-mixed-descendants.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/caret-position-from-point-pseudo-element.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/class-specificity-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/class-specificity-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/class-specificity.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/clear-pseudo-elements-nested-style-update.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/clip-path-larger-than-border-box-on-child-of-named-element-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/clip-path-larger-than-border-box-on-child-of-named-element-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/clip-path-larger-than-border-box-on-child-of-named-element.html
@@ -92,6 +95,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/content-smaller-than-box-size-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/content-smaller-than-box-size-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/content-smaller-than-box-size.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/content-visibility-auto-ancestor-skipped-after-finish.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/content-visibility-auto-relock-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/content-visibility-auto-shared-element-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/content-visibility-auto-shared-element-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/content-visibility-auto-shared-element.html
@@ -116,6 +121,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/content-with-transform-old-image-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/content-with-transform-old-image.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/content-with-transform-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/content-with-transformed-child-old-image-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/content-with-transformed-child-old-image.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/content-with-transformed-child-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/content-with-transparent-background-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/content-with-transparent-background-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/content-with-transparent-background.html
@@ -166,7 +174,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/far-away-capture-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/far-away-capture-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/far-away-capture.html
-/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/finished-promise-defers-cleanup.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/finished-promise-defers-cleanup.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/first-line-reparent-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/fractional-box-new-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/fractional-box-new.html
@@ -187,6 +195,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/fractional-translation-from-position-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/fractional-translation-from-position.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/fractional-translation-from-transform-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/fractional-translation-from-transform-old-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/fractional-translation-from-transform-old.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/fractional-translation-from-transform-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/fractional-translation-from-transform.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/fragmented-at-start-ignored-expected.html
@@ -228,14 +238,22 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-and-main-frame-transition-with-name-on-iframe-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-and-main-frame-transition-with-name-on-iframe-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-and-main-frame-transition-with-name-on-iframe.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-and-main-frame-transition-with-scrollbar-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-cross-origin-svg-filter-dynamic.tentative.sub.https-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-cross-origin-svg-filter-dynamic.tentative.sub.https.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-cross-origin-svg-filter-ref.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-cross-origin-svg-filter.tentative.sub.https-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-cross-origin-svg-filter.tentative.sub.https.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-new-has-scrollbar-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-new-has-scrollbar-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-new-has-scrollbar.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-old-has-scrollbar-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-old-has-scrollbar-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-old-has-scrollbar.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-overflow-scroll-no-overflow-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-transition-destroyed-document-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-transition-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-transition-with-compositor-animation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-transition.sub-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/iframe-transition.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/inline-child-with-composited-filter-expected.html
@@ -250,6 +268,12 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/inline-element-size-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/inline-element-size-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/inline-element-size.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/inline-fragmented-in-stacking-context-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/inline-with-block-child-new-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/inline-with-block-child-new.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/inline-with-block-child-old-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/inline-with-block-child-old.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/inline-with-block-child-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/inline-with-offset-from-containing-block-clipped-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/inline-with-offset-from-containing-block-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/inline-with-offset-from-containing-block-ref.html
@@ -318,6 +342,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/modify-style-via-cssom-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/modify-style-via-cssom-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/modify-style-via-cssom.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/move-element-on-skip-during-start.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/multiline-span-with-overflowing-text-and-box-decorations-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/multiline-span-with-overflowing-text-and-box-decorations-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/multiline-span-with-overflowing-text-and-box-decorations.html
@@ -416,6 +441,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/new-content-scaling-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/new-content-scaling-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/new-content-scaling.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/new-content-subpixel-last-frame-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/new-content-subpixel-last-frame-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/new-content-subpixel-last-frame.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/new-content-transform-change-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/new-content-transform-change-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/new-content-transform-change-001.html
@@ -428,6 +456,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/new-content-with-overflow-zoomed-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/new-content-with-overflow-zoomed.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/new-content-with-overflow.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/new-element-hidden-during-animation-skips-transition.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/new-element-on-start-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/new-element-on-start-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/new-element-on-start.html
@@ -528,8 +557,31 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/outer-padding-inner-background-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/outer-padding-inner-background-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/outer-padding-inner-background.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-ancestor-opacity-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-ancestor-opacity-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-ancestor-opacity.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-named-element-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-named-element-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-named-element.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-no-captured-elements-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-no-captured-elements.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-overlap-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-overlap-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-overlap.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-scrolled-into-view-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-scrolled-into-view-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-scrolled-into-view.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-skipped-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-skipped-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-skipped.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-transformed-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-transformed-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-transformed.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-transparent-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-transparent-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-transparent.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/paused-animation-at-end.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-computed-style-stays-in-sync-with-new-element.html
@@ -544,8 +596,17 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-element-preserve-3d-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-element-preserve-3d-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-element-preserve-3d.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-escaped-star-specificity-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-escaped-star-specificity.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-escaped-star-view-transition-group-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-escaped-star-view-transition-group.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-get-computed-style-clean-style.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-get-computed-style-escaped-star.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-get-computed-style.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-match-escaped-star-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-match-escaped-star.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-mismatch-escaped-star-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-mismatch-escaped-star.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-rendering-invalidation-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-rendering-invalidation-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-rendering-invalidation.html
@@ -581,7 +642,11 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-with-classes-view-transition-image-pair-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/pseudo-with-classes-view-transition-image-pair.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/ready_resolves_after_dom_before_raf.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/remove-document-element-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/remove-root-element-firefox-bug-1982469-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/render-pass-backing-logical-bounds-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/render-pass-backing-logical-bounds-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/render-pass-backing-logical-bounds.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/reset-state-after-scrolled-view-transition-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/reset-state-after-scrolled-view-transition-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/reset-state-after-scrolled-view-transition.html
@@ -649,6 +714,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/sibling-frames-transition-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/sibling-frames-transition-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/sibling-frames-transition.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/skip-after-update-callback-done.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/small-scale-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/small-scale-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/small-scale.html
@@ -701,6 +767,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/update-callback-called-once-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/update-callback-called-once.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/update-callback-timeout.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/view-transition-class-non-existing-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/view-transition-name-is-backdrop-filter-root-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/view-transition-name-is-backdrop-filter-root-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/view-transition-name-is-backdrop-filter-root.html

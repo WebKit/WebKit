@@ -1,0 +1,7 @@
+x
+c
+אבג
+
+PASS Display-locked ::view-transition-group with pointer-events: none
+FAIL Bidi adjustment next to inline-block ::view-transition-group promise_test: Unhandled rejection with value: object "TypeError: host.startViewTransition is not a function. (In 'host.startViewTransition(() => {})', 'host.startViewTransition' is undefined)"
+
