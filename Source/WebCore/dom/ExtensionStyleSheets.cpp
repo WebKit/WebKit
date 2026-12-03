@@ -34,6 +34,7 @@
 #include "FrameDestructionObserverInlines.h"
 #include "HTMLLinkElement.h"
 #include "HTMLStyleElement.h"
+#include "LocalFrame.h"
 #include "ProcessingInstruction.h"
 #include "SVGStyleElement.h"
 #include "Settings.h"
@@ -146,7 +147,8 @@ void ExtensionStyleSheets::updateInjectedStyleSheetCache() const
     };
 
     auto shouldInjectStyleSheet = [&](const UserStyleSheet& userStyleSheet) {
-        if (userStyleSheet.injectedFrames() == UserContentInjectedFrames::InjectInTopFrameOnly && document->ownerElement())
+        RefPtr frame = document->frame();
+        if (userStyleSheet.injectedFrames() == UserContentInjectedFrames::InjectInTopFrameOnly && frame && !frame->isMainFrame())
             return false;
 
         auto url = document->url();

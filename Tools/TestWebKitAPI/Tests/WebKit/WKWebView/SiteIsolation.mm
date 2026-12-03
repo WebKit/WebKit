@@ -93,6 +93,7 @@
 #import <WebKit/_WKTextManipulationItem.h>
 #import <WebKit/_WKTextManipulationToken.h>
 #import <WebKit/_WKUserInitiatedAction.h>
+#import <WebKit/_WKUserStyleSheet.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/HashSet.h>
@@ -13092,6 +13093,24 @@ TEST(SiteIsolation, UserScript)
     RetainPtr script = adoptNS([[WKUserScript alloc] initWithSource:js injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:NO]);
     [[webView configuration].userContentController _addUserScriptImmediately:script.get()];
     EXPECT_WK_STREQ([webView _test_waitForAlert], "script ran in iframe");
+}
+
+TEST(SiteIsolation, MainFrameOnlyUserStyleSheetNotAppliedToCrossOriginIframe)
+{
+    HTTPServer server({
+        { "/example"_s, { "<iframe src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "hi"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+    RetainPtr styleSheet = adoptNS([[_WKUserStyleSheet alloc] initWithSource:@"body { background-color: rgb(0, 128, 0) }" forMainFrameOnly:YES]);
+    [[webView configuration].userContentController _addUserStyleSheet:styleSheet.get()];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    NSString *backgroundColorScript = @"getComputedStyle(document.body).backgroundColor";
+    EXPECT_WK_STREQ([webView stringByEvaluatingJavaScript:backgroundColorScript], "rgb(0, 128, 0)");
+    EXPECT_WK_STREQ([webView stringByEvaluatingJavaScript:backgroundColorScript inFrame:[webView firstChildFrame]], "rgba(0, 0, 0, 0)");
 }
 
 // A window opened with no URL has an about:blank main frame that inherits the opener frame's origin.
