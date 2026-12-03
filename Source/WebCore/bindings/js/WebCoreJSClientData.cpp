@@ -148,9 +148,22 @@ void JSHeapData::reconcileWeakReferencesAtGCEnd(VM& vm, CollectionScope collecti
 
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(JSVMClientData);
 
+static const WebCoreBuiltinNames& sharedBuiltinNames(VM& vm)
+{
+    // Like JSC's CommonIdentifiers, intern these names once per process, rather than once per VM:
+    // otherwise, VMs that start at the same time, like a page's workers, would all look up the same
+    // names in the atom string table, under its lock, at the same time.
+    static LazyNeverDestroyed<WebCoreBuiltinNames> builtinNames;
+    static std::once_flag onceFlag;
+    std::call_once(onceFlag, [&] {
+        builtinNames.construct(vm);
+    });
+    return builtinNames;
+}
+
 JSVMClientData::JSVMClientData(VM& vm)
     : m_builtinFunctions(vm)
-    , m_builtinNames(vm)
+    , m_builtinNames(sharedBuiltinNames(vm))
     , m_heapData(makeUniqueRef<JSHeapData>(vm.heap))
     , CLIENT_ISO_SUBSPACE_INIT(m_domBuiltinConstructorSpace)
     , CLIENT_ISO_SUBSPACE_INIT(m_domConstructorSpace)
@@ -168,6 +181,7 @@ JSVMClientData::JSVMClientData(VM& vm)
     , m_clientSubspaces(makeUniqueRef<ExtendedDOMClientIsoSubspaces>())
     , m_jsHandleGlobalObjects(vm)
 {
+    m_builtinNames.exportNames(vm);
 }
 
 #undef CLIENT_ISO_SUBSPACE_INIT

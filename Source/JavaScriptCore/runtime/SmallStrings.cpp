@@ -27,6 +27,8 @@
 #include "SmallStrings.h"
 
 #include "JSCJSValueInlines.h"
+#include <mutex>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/text/StringImpl.h>
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
@@ -47,36 +49,63 @@ void SmallStrings::initializeCommonStrings(VM& vm)
     m_emptyString = JSString::createEmptyString(vm);
     ASSERT(m_needsToBeVisited);
 
+    static constexpr std::array namedStrings {
+#define JSC_COMMON_STRINGS_ENTRY(name) std::pair { &SmallStrings::m_##name, #name ## _s },
+        JSC_COMMON_STRINGS_EACH_NAME(JSC_COMMON_STRINGS_ENTRY)
+#undef JSC_COMMON_STRINGS_ENTRY
+        std::pair { &SmallStrings::m_objectStringStart, "[object "_s },
+        std::pair { &SmallStrings::m_objectNullString, "[object Null]"_s },
+        std::pair { &SmallStrings::m_objectUndefinedString, "[object Undefined]"_s },
+        std::pair { &SmallStrings::m_objectObjectString, "[object Object]"_s },
+        std::pair { &SmallStrings::m_objectArrayString, "[object Array]"_s },
+        std::pair { &SmallStrings::m_objectFunctionString, "[object Function]"_s },
+        std::pair { &SmallStrings::m_objectArgumentsString, "[object Arguments]"_s },
+        std::pair { &SmallStrings::m_objectDateString, "[object Date]"_s },
+        std::pair { &SmallStrings::m_objectRegExpString, "[object RegExp]"_s },
+        std::pair { &SmallStrings::m_objectErrorString, "[object Error]"_s },
+        std::pair { &SmallStrings::m_objectBooleanString, "[object Boolean]"_s },
+        std::pair { &SmallStrings::m_objectNumberString, "[object Number]"_s },
+        std::pair { &SmallStrings::m_objectStringString, "[object String]"_s },
+        std::pair { &SmallStrings::m_boundPrefixString, "bound "_s },
+        std::pair { &SmallStrings::m_notEqualString, "not-equal"_s },
+        std::pair { &SmallStrings::m_timedOutString, "timed-out"_s },
+        std::pair { &SmallStrings::m_okString, "ok"_s },
+        std::pair { &SmallStrings::m_sentinelString, "$"_s },
+        std::pair { &SmallStrings::m_fulfilledString, "fulfilled"_s },
+        std::pair { &SmallStrings::m_rejectedString, "rejected"_s },
+    };
+
+    // The atoms behind these strings are the same for every VM since all threads share one atom
+    // string table, so look them up once per process. Otherwise, every new VM would look all of them
+    // up again, under the atom string table's lock, and VMs that start at the same time, like a
+    // page's workers, would contend on it.
+    struct Atoms {
+        std::array<RefPtr<AtomStringImpl>, singleCharacterStringCount> singleCharacters;
+        std::array<RefPtr<AtomStringImpl>, namedStrings.size()> named;
+    };
+    static LazyNeverDestroyed<Atoms> atoms;
+    static std::once_flag onceFlag;
+    std::call_once(onceFlag, [] {
+        atoms.construct();
+        for (unsigned i = 0; i < singleCharacterStringCount; ++i) {
+            std::array<const Latin1Character, 1> string = { static_cast<Latin1Character>(i) };
+            atoms->singleCharacters[i] = AtomStringImpl::add(string);
+        }
+        for (size_t i = 0; i < namedStrings.size(); ++i)
+            atoms->named[i] = AtomStringImpl::add(namedStrings[i].second);
+    });
+
     for (unsigned i = 0; i < singleCharacterStringCount; ++i) {
         ASSERT(!m_singleCharacterStrings[i]);
-        std::array<const Latin1Character, 1> string = { static_cast<Latin1Character>(i) };
-        m_singleCharacterStrings[i] = JSString::createHasOtherOwner(vm, AtomStringImpl::add(string).releaseNonNull());
+        m_singleCharacterStrings[i] = JSString::createHasOtherOwner(vm, Ref { *atoms->singleCharacters[i] });
         ASSERT(m_needsToBeVisited);
     }
 
-#define JSC_COMMON_STRINGS_ATTRIBUTE_INITIALIZE(name) initialize(&vm, m_##name, #name ## _s);
-    JSC_COMMON_STRINGS_EACH_NAME(JSC_COMMON_STRINGS_ATTRIBUTE_INITIALIZE)
-#undef JSC_COMMON_STRINGS_ATTRIBUTE_INITIALIZE
-    initialize(&vm, m_objectStringStart, "[object "_s);
-    initialize(&vm, m_objectNullString, "[object Null]"_s);
-    initialize(&vm, m_objectUndefinedString, "[object Undefined]"_s);
-    initialize(&vm, m_objectObjectString, "[object Object]"_s);
-    initialize(&vm, m_objectArrayString, "[object Array]"_s);
-    initialize(&vm, m_objectFunctionString, "[object Function]"_s);
-    initialize(&vm, m_objectArgumentsString, "[object Arguments]"_s);
-    initialize(&vm, m_objectDateString, "[object Date]"_s);
-    initialize(&vm, m_objectRegExpString, "[object RegExp]"_s);
-    initialize(&vm, m_objectErrorString, "[object Error]"_s);
-    initialize(&vm, m_objectBooleanString, "[object Boolean]"_s);
-    initialize(&vm, m_objectNumberString, "[object Number]"_s);
-    initialize(&vm, m_objectStringString, "[object String]"_s);
-    initialize(&vm, m_boundPrefixString, "bound "_s);
-    initialize(&vm, m_notEqualString, "not-equal"_s);
-    initialize(&vm, m_timedOutString, "timed-out"_s);
-    initialize(&vm, m_okString, "ok"_s);
-    initialize(&vm, m_sentinelString, "$"_s);
-    initialize(&vm, m_fulfilledString, "fulfilled"_s);
-    initialize(&vm, m_rejectedString, "rejected"_s);
+    for (size_t i = 0; i < namedStrings.size(); ++i) {
+        ASSERT(!(this->*namedStrings[i].first));
+        this->*namedStrings[i].first = JSString::create(vm, Ref { *atoms->named[i] });
+        ASSERT(m_needsToBeVisited);
+    }
 
     setIsInitialized(true);
 }
@@ -131,12 +160,6 @@ AtomStringImpl* SmallStrings::existingSingleCharacterStringRep(unsigned char cha
     if (!m_isInitialized) [[unlikely]]
         return nullptr;
     return static_cast<AtomStringImpl*>(const_cast<StringImpl*>(m_singleCharacterStrings[character]->tryGetValueImpl()));
-}
-
-void SmallStrings::initialize(VM* vm, JSString*& string, ASCIILiteral value)
-{
-    string = JSString::create(*vm, AtomStringImpl::add(value));
-    ASSERT(m_needsToBeVisited);
 }
 
 } // namespace JSC

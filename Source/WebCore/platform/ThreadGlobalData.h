@@ -43,7 +43,6 @@ class QualifiedNameCache;
 class ThreadTimers;
 
 struct CachedResourceRequestInitiatorTypes;
-struct EventNames;
 struct MIMETypeRegistryThreadGlobalData;
 
 class ThreadGlobalData : public PAL::ThreadGlobalData {
@@ -60,13 +59,6 @@ public:
         if (!m_cachedResourceRequestInitiatorTypes) [[unlikely]]
             initializeCachedResourceRequestInitiatorTypes();
         return *m_cachedResourceRequestInitiatorTypes;
-    }
-    EventNames& eventNames() LIFETIME_BOUND
-    {
-        ASSERT(!m_destroyed);
-        if (!m_eventNames) [[unlikely]]
-            initializeEventNames();
-        return *m_eventNames;
     }
     QualifiedNameCache& qualifiedNameCache() LIFETIME_BOUND
     {
@@ -110,13 +102,11 @@ private:
     bool m_destroyed { false };
 
     WEBCORE_EXPORT void initializeCachedResourceRequestInitiatorTypes();
-    WEBCORE_EXPORT void initializeEventNames();
     WEBCORE_EXPORT void initializeQualifiedNameCache();
     WEBCORE_EXPORT void initializeMimeTypeRegistryThreadGlobalData();
     WEBCORE_EXPORT void initializeFontCache();
 
     const std::unique_ptr<CachedResourceRequestInitiatorTypes> m_cachedResourceRequestInitiatorTypes;
-    const std::unique_ptr<EventNames> m_eventNames;
     const UniqueRef<ThreadTimers> m_threadTimers;
     const std::unique_ptr<QualifiedNameCache> m_qualifiedNameCache;
     JSC::JSGlobalObject* m_currentState { nullptr };

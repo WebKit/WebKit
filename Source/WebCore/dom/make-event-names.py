@@ -71,6 +71,7 @@ def main():
 
 #include <WebCore/ThreadGlobalData.h>
 #include <array>
+#include <atomic>
 #include <functional>
 #include <wtf/HashSet.h>
 #include <wtf/OptionSet.h>
@@ -148,10 +149,11 @@ public:''')
         writeln('''
     EventTypeInfo typeInfoForEvent(const AtomString&) const;
 
-    template<class... Args>
-    static std::unique_ptr<EventNames> create(Args&&... args)
+    static const EventNames& singleton()
     {
-        return std::unique_ptr<EventNames>(new EventNames(std::forward<Args>(args)...));
+        if (auto* eventNames = s_singleton.load(std::memory_order_acquire)) [[likely]]
+            return *eventNames;
+        return createSingleton();
     }
 ''')
         writeln(f'    std::array<const AtomString, {len(event_names_input)}> allEventNames() const;')
@@ -170,6 +172,10 @@ public:''')
 private:
     EventNames();
 
+    WEBCORE_EXPORT static const EventNames& createSingleton();
+
+    WEBCORE_EXPORT static std::atomic<const EventNames*> s_singleton;
+
     MemoryCompactLookupOnlyRobinHoodHashMap<AtomString, EventTypeInfo> m_typeInfoMap;
 };
 
@@ -180,7 +186,7 @@ bool isEventHandlerAttributeName(StringView);
 
 inline const EventNames& eventNames()
 {
-    return threadGlobalDataSingleton().eventNames();
+    return EventNames::singleton();
 }
 
 inline EventTypeInfo EventNames::typeInfoForEvent(const AtomString& eventType) const
@@ -216,6 +222,7 @@ inline EventTypeInfo EventNames::typeInfoForEvent(const AtomString& eventType) c
 #include "config.h"
 #include "EventNames.h"
 
+#include <mutex>
 #include <wtf/SortedArrayMap.h>
 
 namespace WebCore {
@@ -308,6 +315,20 @@ namespace WebCore {
             writeln(f'#endif') if conditional else None
         writeln('};')
         writeln('''
+std::atomic<const EventNames*> EventNames::s_singleton;
+
+const EventNames& EventNames::createSingleton()
+{
+    // EventNames only holds atoms, which are the same on every thread since all threads share one
+    // atom string table. So all threads share one EventNames: otherwise, every new thread, like a
+    // worker's, would look up all the event names in the atom string table again, under its lock.
+    static std::once_flag onceFlag;
+    std::call_once(onceFlag, [] {
+        s_singleton.store(new EventNames, std::memory_order_release);
+    });
+    return *s_singleton.load(std::memory_order_acquire);
+}
+
 const AtomString& EventNames::eventNameFromEventType(EventType type) const {
     auto typeAsIndex = static_cast<size_t>(type) - 1;
     return this->*(eventStringInEventNames[typeAsIndex]);

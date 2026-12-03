@@ -233,9 +233,9 @@ ExceptionOr<String> trustedTypeCompliantString(ScriptExecutionContext& scriptExe
 AttributeTypeAndSink trustedTypeForAttribute(const String& elementName, const String& attributeName, const String& elementNamespace, const String& attributeNamespace)
 {
     // TrustedTypePolicyFactory is Exposed=(Window,Worker), so this runs on worker threads too. It
-    // must therefore not use AtomStrings, QualifiedNames or the HTMLNames / SVGNames / MathMLNames
-    // globals: atom string tables and qualified name caches are per-thread and compare by pointer
-    // identity, and the generated name globals are main-thread-only. Compare by content instead.
+    // must therefore not use QualifiedNames or the HTMLNames / SVGNames / MathMLNames globals:
+    // qualified name caches are per-thread and compare by pointer identity, and the generated name
+    // globals are main-thread-only. Compare by content instead.
     static constexpr auto xhtmlNamespace = "http://www.w3.org/1999/xhtml"_s;
     static constexpr auto svgNamespace = "http://www.w3.org/2000/svg"_s;
     static constexpr auto mathmlNamespace = "http://www.w3.org/1998/Math/MathML"_s;

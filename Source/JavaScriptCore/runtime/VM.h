@@ -86,6 +86,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #endif
 
 namespace WTF {
+class PrivateSymbolImpl;
 class RunLoop;
 class SimpleStats;
 class StackTrace;
@@ -93,6 +94,7 @@ class Stopwatch;
 class SymbolImpl;
 class UniquedStringImpl;
 } // namespace WTF
+using WTF::PrivateSymbolImpl;
 using WTF::SimpleStats;
 using WTF::StackTrace;
 
@@ -115,6 +117,7 @@ class ControlFlowProfiler;
 class CrossTaskToken;
 class Exception;
 class ExceptionScope;
+class ExternalBuiltinNames;
 class FuzzerAgent;
 class HasOwnPropertyCache;
 class HeapAnalyzer;
@@ -627,10 +630,9 @@ public:
     JSCell* currentlyDestructingCallbackObject { nullptr };
     const ClassInfo* currentlyDestructingCallbackObjectClassInfo { nullptr };
 
-    AtomStringTable* m_atomStringTable;
     const UniqueRef<WTF::SymbolRegistry> m_symbolRegistry;
     const UniqueRef<WTF::SymbolRegistry> m_privateSymbolRegistry;
-    CommonIdentifiers* propertyNames { nullptr };
+    const CommonIdentifiers* propertyNames { nullptr };
     const ArgList* emptyList;
     SmallStrings smallStrings;
     NumericStrings numericStrings;
@@ -651,9 +653,16 @@ public:
     bool mightHavePrevalentDomainTaintedCode() const { return m_mightHavePrevalentDomainTaintedCode; }
     void setMightHavePrevalentDomainTaintedCode() { m_mightHavePrevalentDomainTaintedCode = true; }
 
-    AtomStringTable* atomStringTable() const { return m_atomStringTable; }
     WTF::SymbolRegistry& symbolRegistry() { return m_symbolRegistry.get(); }
     WTF::SymbolRegistry& privateSymbolRegistry() { return m_privateSymbolRegistry.get(); }
+
+    // Builtins refer to private symbols by name, as @name. The private names of JSC's own builtins are
+    // in BuiltinNames, which all VMs share. An embedder with builtins of its own registers their
+    // private names with each VM it creates.
+    JS_EXPORT_PRIVATE void appendExternalBuiltinName(const Identifier& publicName, const Identifier& privateName);
+    PrivateSymbolImpl* lookUpBuiltinPrivateName(const String&) const;
+    PrivateSymbolImpl* lookUpBuiltinPrivateName(std::span<const Latin1Character>) const;
+    PrivateSymbolImpl* lookUpBuiltinPrivateName(std::span<const char16_t>) const;
 
     WriteBarrier<JSBigInt> heapBigIntConstantOne;
     WriteBarrier<JSBigInt> heapBigIntConstantZero;
@@ -1286,6 +1295,7 @@ private:
     std::unique_ptr<FuzzerAgent> m_fuzzerAgent;
     LazyUniqueRef<VM, ShadowChicken> m_shadowChicken;
     std::unique_ptr<BytecodeIntrinsicRegistry> m_bytecodeIntrinsicRegistry;
+    std::unique_ptr<ExternalBuiltinNames> m_externalBuiltinNames;
     uint64_t m_drainMicrotaskDelayScopeCount { 0 };
     uint64_t m_recentLatin1JSONStringifyLengths { 0 };
     uint64_t m_recentUTF16JSONStringifyLengths { 0 };

@@ -435,9 +435,11 @@ namespace JSC {
     private:
         CommonIdentifiers(VM&);
         ~CommonIdentifiers();
-        friend class VM;
-        
+
     public:
+        // All VMs in the process share one CommonIdentifiers, which the first VM creates.
+        static const CommonIdentifiers& singleton(VM&);
+
         const BuiltinNames& builtinNames() const { return *m_builtinNames; }
         const Identifier nullIdentifier;
         const Identifier emptyIdentifier;
@@ -470,10 +472,6 @@ namespace JSC {
 #define JSC_IDENTIFIER_DECLARE_PRIVATE_FIELD_GLOBAL(name) const Identifier name##PrivateField;
         JSC_COMMON_IDENTIFIERS_EACH_PRIVATE_FIELD(JSC_IDENTIFIER_DECLARE_PRIVATE_FIELD_GLOBAL)
 #undef JSC_IDENTIFIER_DECLARE_PRIVATE_FIELD_GLOBAL
-
-        // Callers of this method should make sure that identifiers given to this method 
-        // survive the lifetime of CommonIdentifiers and related VM.
-        JS_EXPORT_PRIVATE void appendExternalName(const Identifier& publicName, const Identifier& privateName);
     };
 
 } // namespace JSC

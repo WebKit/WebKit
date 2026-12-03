@@ -82,11 +82,6 @@ BuiltinNames::BuiltinNames(VM& vm, CommonIdentifiers* commonIdentifiers)
     , m_polyProtoPrivateName(Identifier::fromUid(vm, &static_cast<SymbolImpl&>(Symbols::polyProtoPrivateName)))
     , m_stackPrivateName(Identifier::fromUid(vm, &static_cast<SymbolImpl&>(Symbols::stackPrivateName)))
 {
-    // Pre-size so the set does not rehash repeatedly while it fills. It holds JSC's own private
-    // names and well-known symbols, plus whatever the embedder appends through appendExternalName -
-    // WebCore adds about 750 of them, which is what dominates the final size.
-    m_privateNameSet.reserveInitialCapacity(1024);
-
     JSC_FOREACH_BUILTIN_FUNCTION_NAME(INITIALIZE_PUBLIC_TO_PRIVATE_ENTRY)
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(INITIALIZE_PUBLIC_TO_PRIVATE_ENTRY)
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_WELL_KNOWN_SYMBOL(INITIALIZE_WELL_KNOWN_SYMBOL_PUBLIC_TO_PRIVATE_ENTRY)
@@ -151,14 +146,19 @@ PrivateSymbolImpl* BuiltinNames::lookUpPrivateName(std::span<const char16_t> cha
     return lookUpPrivateNameImpl(m_privateNameSet, buffer);
 }
 
-PrivateSymbolImpl* BuiltinNames::lookUpPrivateName(const String& string) const
+static PrivateSymbolImpl* lookUpPrivateNameImpl(const BuiltinNames::PrivateNameSet& set, const String& string)
 {
     if (string.is8Bit()) {
         Latin1Buffer buffer { string.span8(), string.hash() };
-        return lookUpPrivateNameImpl(m_privateNameSet, buffer);
+        return lookUpPrivateNameImpl(set, buffer);
     }
     UTF16Buffer buffer { string.span16(), string.hash() };
-    return lookUpPrivateNameImpl(m_privateNameSet, buffer);
+    return lookUpPrivateNameImpl(set, buffer);
+}
+
+PrivateSymbolImpl* BuiltinNames::lookUpPrivateName(const String& string) const
+{
+    return lookUpPrivateNameImpl(m_privateNameSet, string);
 }
 
 SymbolImpl* BuiltinNames::lookUpWellKnownSymbol(std::span<const Latin1Character> characters) const
@@ -181,6 +181,31 @@ SymbolImpl* BuiltinNames::lookUpWellKnownSymbol(const String& string) const
     }
     UTF16Buffer buffer { string.span16(), string.hash() };
     return lookUpWellKnownSymbolImpl(m_wellKnownSymbolsMap, buffer);
+}
+
+WTF_MAKE_TZONE_ALLOCATED_IMPL(ExternalBuiltinNames);
+
+ExternalBuiltinNames::ExternalBuiltinNames()
+{
+    // Pre-size so the set does not rehash repeatedly while it fills. WebCore registers about 900 names.
+    m_privateNameSet.reserveInitialCapacity(1024);
+}
+
+PrivateSymbolImpl* ExternalBuiltinNames::lookUpPrivateName(std::span<const Latin1Character> characters) const
+{
+    Latin1Buffer buffer { characters };
+    return lookUpPrivateNameImpl(m_privateNameSet, buffer);
+}
+
+PrivateSymbolImpl* ExternalBuiltinNames::lookUpPrivateName(std::span<const char16_t> characters) const
+{
+    UTF16Buffer buffer { characters };
+    return lookUpPrivateNameImpl(m_privateNameSet, buffer);
+}
+
+PrivateSymbolImpl* ExternalBuiltinNames::lookUpPrivateName(const String& string) const
+{
+    return lookUpPrivateNameImpl(m_privateNameSet, string);
 }
 
 } // namespace JSC

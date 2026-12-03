@@ -805,17 +805,28 @@ namespace WebCore {
     macro(writeRequests) \
     WEBCORE_ADDITIONAL_PRIVATE_IDENTIFIERS(macro) \
 
+// Like JSC's CommonIdentifiers, this only holds atoms and private symbols, so all VMs in the process
+// share one. See JSVMClientData.
 class WebCoreBuiltinNames {
+    WTF_MAKE_NONCOPYABLE(WebCoreBuiltinNames);
 public:
     // FIXME: Remove the __attribute__((nodebug)) when <rdar://68246686> is fixed.
 #if COMPILER(CLANG)
     __attribute__((nodebug))
 #endif
     explicit WebCoreBuiltinNames(JSC::VM& vm)
-        : m_vm(vm)
+        : m_beforeNames()
         WEBCORE_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(INITIALIZE_BUILTIN_NAMES)
     {
-#define EXPORT_NAME(name) m_vm.propertyNames->appendExternalName(name##PublicName(), name##PrivateName());
+    }
+
+    // Lets the builtins that run in this VM refer to these private names.
+#if COMPILER(CLANG)
+    __attribute__((nodebug))
+#endif
+    void exportNames(JSC::VM& vm) const
+    {
+#define EXPORT_NAME(name) vm.appendExternalBuiltinName(name##PublicName(), name##PrivateName());
         WEBCORE_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(EXPORT_NAME)
 #undef EXPORT_NAME
     }
@@ -823,7 +834,8 @@ public:
     WEBCORE_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(DECLARE_BUILTIN_IDENTIFIER_ACCESSOR)
 
 private:
-    JSC::VM& m_vm;
+    // Each INITIALIZE_BUILTIN_NAMES initializer starts with a comma, so something has to come first.
+    [[maybe_unused]] NO_UNIQUE_ADDRESS struct { } m_beforeNames;
     WEBCORE_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(DECLARE_BUILTIN_NAMES)
 };
 

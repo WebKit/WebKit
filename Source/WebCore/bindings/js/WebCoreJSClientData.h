@@ -170,7 +170,7 @@ public:
 
     JSHeapData& heapData() LIFETIME_BOUND { return m_heapData.get(); }
 
-    WebCoreBuiltinNames& builtinNames() LIFETIME_BOUND { return m_builtinNames; }
+    const WebCoreBuiltinNames& builtinNames() const LIFETIME_BOUND { return m_builtinNames; }
     JSBuiltinFunctions& builtinFunctions() LIFETIME_BOUND { return m_builtinFunctions; }
 
     JSC::GCClient::IsoSubspace& domBuiltinConstructorSpace() LIFETIME_BOUND { return m_domBuiltinConstructorSpace; }
@@ -205,7 +205,7 @@ private:
     RefPtr<DOMWrapperWorld> m_normalWorld;
 
     JSBuiltinFunctions m_builtinFunctions;
-    WebCoreBuiltinNames m_builtinNames;
+    const WebCoreBuiltinNames& m_builtinNames;
 
     // Declared before the client subspaces, which point into its subspaces, so that it outlives them.
     const UniqueRef<JSHeapData> m_heapData;
@@ -296,7 +296,7 @@ IGNORE_WARNINGS_END
     return clientSpace;
 }
 
-ALWAYS_INLINE WebCoreBuiltinNames& builtinNames(JSC::VM& vm)
+ALWAYS_INLINE const WebCoreBuiltinNames& builtinNames(JSC::VM& vm)
 {
     return downcast<JSVMClientData>(vm.clientData)->builtinNames();
 }

@@ -34,6 +34,7 @@
 #include "AggregateError.h"
 #include "ArgList.h"
 #include "BuiltinExecutables.h"
+#include "BuiltinNames.h"
 #include "BytecodeIntrinsicRegistry.h"
 #include "CallMode.h"
 #include "CheckpointOSRExitSideState.h"
@@ -165,7 +166,6 @@
 #include <wtf/StringPrintStream.h>
 #include <wtf/SystemTracing.h>
 #include <wtf/Threading.h>
-#include <wtf/text/AtomStringTable.h>
 #include <wtf/text/StringToIntegerConversion.h>
 
 #if ENABLE(DFG_JIT) || ENABLE(WEBASSEMBLY)
@@ -265,7 +265,6 @@ VM::VM(VMType vmType, HeapType heapType, WTF::RunLoop* runLoop, bool* success)
     , clientHeap(heap)
     , vmType(vmType)
     , deferredWorkTimer(DeferredWorkTimer::create(*this))
-    , m_atomStringTable(vmType == VMType::Default ? Thread::currentSingleton().atomStringTable() : new AtomStringTable)
     , m_symbolRegistry(makeUniqueRef<SymbolRegistry>())
     , m_privateSymbolRegistry(makeUniqueRef<SymbolRegistry>(SymbolRegistry::Type::PrivateSymbol))
     , emptyList(new ArgList)
@@ -330,16 +329,12 @@ VM::VM(VMType vmType, HeapType heapType, WTF::RunLoop* runLoop, bool* success)
     // Need to be careful to keep everything consistent here
     JSLockHolder lock(this);
 
-    // A VM interns on the order of two thousand identifiers while starting up: CommonIdentifiers,
-    // BuiltinNames, SmallStrings, and whatever the embedder adds on top. On a fresh thread the table
-    // starts empty and rehashes its way up to that size, so size it once up front instead. Only when
-    // it is still empty, so a thread that already has atoms keeps whatever it has grown to.
-    if (m_atomStringTable->table().isEmpty()) {
-        m_atomStringTable->table().clear();
-        m_atomStringTable->table().reserveInitialCapacity(2048);
-    }
+    // The first VM in a process interns on the order of two thousand identifiers while starting up:
+    // CommonIdentifiers and BuiltinNames (which later VMs share), SmallStrings, and whatever the
+    // embedder adds on top. In a process that has no atoms yet, the shared atom string table would
+    // rehash its way up to that size, so size it once up front instead.
+    AtomStringImpl::reserveTableCapacityIfEmpty(2048);
 
-    AtomStringTable* existingEntryAtomStringTable = Thread::currentSingleton().setCurrentAtomStringTable(m_atomStringTable);
     structureStructure.setWithoutWriteBarrier(Structure::createStructure(*this));
     structureRareDataStructure.setWithoutWriteBarrier(StructureRareData::createStructure(*this, nullptr, jsNull()));
     stringStructure.setWithoutWriteBarrier(JSString::createStructure(*this, nullptr, jsNull()));
@@ -347,7 +342,7 @@ VM::VM(VMType vmType, HeapType heapType, WTF::RunLoop* runLoop, bool* success)
     smallStrings.initializeCommonStrings(*this);
     numericStrings.initializeSmallIntCache(*this);
 
-    propertyNames = new CommonIdentifiers(*this);
+    propertyNames = &CommonIdentifiers::singleton(*this);
     propertyNameEnumeratorStructure.setWithoutWriteBarrier(JSPropertyNameEnumerator::createStructure(*this, nullptr, jsNull()));
     getterSetterStructure.setWithoutWriteBarrier(GetterSetter::createStructure(*this, nullptr, jsNull()));
     customGetterSetterStructure.setWithoutWriteBarrier(CustomGetterSetter::createStructure(*this, nullptr, jsNull()));
@@ -452,8 +447,6 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
         }
     }
 
-    Thread::currentSingleton().setCurrentAtomStringTable(existingEntryAtomStringTable);
-    
     Gigacage::addPrimitiveDisableCallback(primitiveGigacageDisabledCallback, this);
 
     heap.notifyIsSafeToCollect();
@@ -651,10 +644,6 @@ VM::~VM()
 
     delete emptyList;
 
-    delete propertyNames;
-    if (vmType != VMType::Default)
-        delete m_atomStringTable;
-
     delete clientData;
     m_regExpCache.reset();
 
@@ -674,6 +663,40 @@ VM::~VM()
             debugServer.execution().notifyVMDestruction(this);
     }
 #endif
+}
+
+void VM::appendExternalBuiltinName(const Identifier& publicName, const Identifier& privateName)
+{
+    ASSERT_UNUSED(publicName, String(publicName.impl()) == String(privateName.impl()));
+    ASSERT(privateName.isPrivateName());
+    // Two private names with the same name would make lookUpBuiltinPrivateName() ambiguous.
+    ASSERT(!lookUpBuiltinPrivateName(String(privateName.impl())));
+    if (!m_externalBuiltinNames)
+        m_externalBuiltinNames = makeUnique<ExternalBuiltinNames>();
+    m_externalBuiltinNames->append(privateName);
+}
+
+template<typename Name>
+static PrivateSymbolImpl* lookUpBuiltinPrivateNameImpl(const VM& vm, const ExternalBuiltinNames* externalBuiltinNames, const Name& name)
+{
+    if (auto* privateName = vm.propertyNames->builtinNames().lookUpPrivateName(name))
+        return privateName;
+    return externalBuiltinNames ? externalBuiltinNames->lookUpPrivateName(name) : nullptr;
+}
+
+PrivateSymbolImpl* VM::lookUpBuiltinPrivateName(const String& name) const
+{
+    return lookUpBuiltinPrivateNameImpl(*this, m_externalBuiltinNames.get(), name);
+}
+
+PrivateSymbolImpl* VM::lookUpBuiltinPrivateName(std::span<const Latin1Character> name) const
+{
+    return lookUpBuiltinPrivateNameImpl(*this, m_externalBuiltinNames.get(), name);
+}
+
+PrivateSymbolImpl* VM::lookUpBuiltinPrivateName(std::span<const char16_t> name) const
+{
+    return lookUpBuiltinPrivateNameImpl(*this, m_externalBuiltinNames.get(), name);
 }
 
 void VM::primitiveGigacageDisabledCallback(void* argument)

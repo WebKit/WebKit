@@ -23,6 +23,7 @@
 
 #include "BuiltinNames.h"
 #include "IdentifierInlines.h"
+#include <mutex>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace JSC {
@@ -54,9 +55,19 @@ CommonIdentifiers::CommonIdentifiers(VM& vm)
 
 CommonIdentifiers::~CommonIdentifiers() = default;
 
-void CommonIdentifiers::appendExternalName(const Identifier& publicName, const Identifier& privateName)
+const CommonIdentifiers& CommonIdentifiers::singleton(VM& vm)
 {
-    m_builtinNames->appendExternalName(publicName, privateName);
+    // Everything in here is an atom or a private symbol, and those are the same for every VM since
+    // all threads share one atom string table. So intern these names once per process: otherwise,
+    // every new VM would look up each of them in the atom string table again, under its lock, and
+    // take a reference to each one. VMs that start at the same time, like a page's workers, would
+    // contend on that lock and on the atoms' reference counts.
+    static const CommonIdentifiers* commonIdentifiers;
+    static std::once_flag onceFlag;
+    std::call_once(onceFlag, [&] {
+        commonIdentifiers = new CommonIdentifiers(vm);
+    });
+    return *commonIdentifiers;
 }
 
 } // namespace JSC

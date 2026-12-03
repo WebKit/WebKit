@@ -235,6 +235,7 @@ extern JS_EXPORT_PRIVATE SymbolImpl::StaticSymbolImpl polyProtoPrivateName;
 extern JS_EXPORT_PRIVATE SymbolImpl::StaticSymbolImpl stackPrivateName;
 }
 
+// Like CommonIdentifiers, which owns it, BuiltinNames is shared by all VMs in the process.
 class BuiltinNames {
     WTF_MAKE_NONCOPYABLE(BuiltinNames);
     WTF_MAKE_TZONE_ALLOCATED(BuiltinNames);
@@ -245,6 +246,8 @@ public:
 
     BuiltinNames(VM&, CommonIdentifiers*);
 
+    // These only find the private names of JSC's own builtins. VM::lookUpBuiltinPrivateName() also finds the
+    // embedder's.
     PrivateSymbolImpl* lookUpPrivateName(const Identifier&) const;
     PrivateSymbolImpl* lookUpPrivateName(const String&) const;
     PrivateSymbolImpl* lookUpPrivateName(std::span<const Latin1Character>) const;
@@ -254,8 +257,6 @@ public:
     SymbolImpl* lookUpWellKnownSymbol(const String&) const;
     SymbolImpl* lookUpWellKnownSymbol(std::span<const Latin1Character>) const;
     SymbolImpl* lookUpWellKnownSymbol(std::span<const char16_t>) const;
-    
-    void appendExternalName(const Identifier& publicName, const Identifier& privateName);
 
     JSC_FOREACH_BUILTIN_FUNCTION_NAME(DECLARE_BUILTIN_IDENTIFIER_ACCESSOR_IN_JSC)
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(DECLARE_BUILTIN_IDENTIFIER_ACCESSOR_IN_JSC)
@@ -304,11 +305,23 @@ inline void BuiltinNames::checkPublicToPrivateMapConsistency(UniquedStringImpl* 
 #endif
 }
 
-inline void BuiltinNames::appendExternalName(const Identifier& publicName, const Identifier& privateName)
-{
-    ASSERT_UNUSED(publicName, String(publicName.impl()) == String(privateName.impl()));
-    checkPublicToPrivateMapConsistency(privateName.impl());
-    m_privateNameSet.add(privateName.impl());
-}
+// The private names of an embedder's builtins, which it registers with each VM it creates, using
+// VM::appendExternalBuiltinName().
+class ExternalBuiltinNames {
+    WTF_MAKE_NONCOPYABLE(ExternalBuiltinNames);
+    WTF_MAKE_TZONE_ALLOCATED(ExternalBuiltinNames);
+
+public:
+    ExternalBuiltinNames();
+
+    void append(const Identifier& privateName) { m_privateNameSet.add(privateName.impl()); }
+
+    PrivateSymbolImpl* lookUpPrivateName(const String&) const;
+    PrivateSymbolImpl* lookUpPrivateName(std::span<const Latin1Character>) const;
+    PrivateSymbolImpl* lookUpPrivateName(std::span<const char16_t>) const;
+
+private:
+    BuiltinNames::PrivateNameSet m_privateNameSet;
+};
 
 } // namespace JSC

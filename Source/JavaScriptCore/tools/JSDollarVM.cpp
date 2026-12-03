@@ -3677,7 +3677,7 @@ JSC_DEFINE_HOST_FUNCTION(functionGetPrivateProperty, (JSGlobalObject* globalObje
     auto str = asString(callFrame->argument(1))->value(globalObject);
     RETURN_IF_EXCEPTION(scope, encodedJSValue());
 
-    SymbolImpl* symbol = vm.propertyNames->builtinNames().lookUpPrivateName(str);
+    SymbolImpl* symbol = vm.lookUpBuiltinPrivateName(str);
     if (!symbol)
         return throwVMError(globalObject, scope, "Unknown private name."_s);
 

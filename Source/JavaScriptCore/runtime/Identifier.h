@@ -177,12 +177,6 @@ private:
 
     static Ref<AtomStringImpl> add(VM&, StringImpl*);
     inline static Ref<AtomStringImpl> add(VM&, ASCIILiteral); // Defined in IdentifierInlines.h
-
-#ifndef NDEBUG
-    JS_EXPORT_PRIVATE static void checkCurrentAtomStringTable(VM&);
-#else
-    JS_EXPORT_PRIVATE NO_RETURN_DUE_TO_CRASH static void checkCurrentAtomStringTable(VM&);
-#endif
 };
 
 template <> ALWAYS_INLINE constexpr bool Identifier::canUseSingleCharacterString(Latin1Character)
