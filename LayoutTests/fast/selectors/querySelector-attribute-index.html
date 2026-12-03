@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The document [attr="value"] querySelector index</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<body>
+<script>
+// document.querySelector('[name="value"]') builds an index of the first element per value after a few queries. Every
+// check below compares against a tree walk in script that does not use the index.
+
+function walk(root, predicate) {
+    const result = [];
+    const walker = (root.ownerDocument || root).createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (predicate(node))
+            result.push(node);
+    }
+    return result;
+}
+
+function byClass(root, className) { return walk(root, (element) => element.classList.contains(className)); }
+
+function assertSameElements(actual, expected, description) {
+    assert_equals(actual.length, expected.length, description + ": length");
+    for (let i = 0; i < expected.length; ++i)
+        assert_equals(actual[i], expected[i], description + ": item " + i);
+}
+
+function checkClass(root, className, description) {
+    const expected = byClass(root, className);
+    for (let i = 0; i < 2; ++i) {
+        assertSameElements(root.querySelectorAll("." + className), expected, description + " querySelectorAll ." + className);
+        assert_equals(root.querySelector("." + className), expected.length ? expected[0] : null, description + " querySelector ." + className);
+    }
+}
+
+function firstWithAttribute(doc, name, value) {
+    return walk(doc, (element) => element.getAttributeNS(null, name) === value)[0] || null;
+}
+
+// Queries five times: the third query for an attribute since the last change builds the index.
+function checkValue(doc, value, description, name) {
+    name = name || "data-id";
+    const expected = firstWithAttribute(doc, name, value);
+    for (let i = 0; i < 5; ++i)
+        assert_equals(doc.querySelector("[" + name + "=\"" + value + "\"]"), expected, description + ": [" + name + "=\"" + value + "\"] query " + i);
+}
+
+function warmIndex(doc, name) {
+    name = name || "data-id";
+    for (let i = 0; i < 5; ++i)
+        doc.querySelector("[" + name + "=\"warm" + i + "\"]");
+}
+
+function makeItems(doc, parent, values, tagName) {
+    const items = [];
+    for (const value of values) {
+        const item = doc.createElementNS("http://www.w3.org/1999/xhtml", tagName || "li");
+        item.setAttribute("data-id", value);
+        const child = doc.createElementNS("http://www.w3.org/1999/xhtml", "input");
+        item.appendChild(child);
+        parent.appendChild(item);
+        items.push(item);
+    }
+    return items;
+}
+
+function withConnectedItems(values, callback) {
+    const container = document.createElement("ul");
+    document.body.appendChild(container);
+    try {
+        callback(container, makeItems(document, container, values));
+    } finally {
+        container.remove();
+    }
+}
+
+test(() => {
+    withConnectedItems(["1", "2", "3", "2", ""], (container, items) => {
+        warmIndex(document);
+        for (const value of ["1", "2", "3", "", "4", "missing"])
+            checkValue(document, value, "initial");
+        assert_equals(document.querySelector("[data-id=\"2\"]"), items[1]);
+        assert_equals(document.querySelector("[data-id=\"\"]"), items[4]);
+        assert_equals(document.querySelector("[data-id=\"missing\"]"), null);
+        for (let i = 0; i < 50; ++i) {
+            items[i % 3].className = i % 2 ? "completed" : "";
+            items[i % 3].firstChild.checked = !!(i % 2);
+            assert_equals(document.querySelector("[data-id=\"" + ((i % 3) + 1) + "\"]"), items[i % 3], "repeated query " + i);
+        }
+    });
+}, "document.querySelector with [data-id=value]: basic lookups and unrelated changes");
+
+test(() => {
+    withConnectedItems(["1", "2", "3", "4"], (container, items) => {
+        warmIndex(document);
+        checkValue(document, "3", "before");
+        items[0].setAttribute("data-id", "3");
+        checkValue(document, "3", "after changing the value of an earlier element");
+        checkValue(document, "1", "after changing the value of an earlier element");
+        warmIndex(document);
+        items[0].setAttribute("data-id", "1");
+        checkValue(document, "3", "after changing the value back");
+        checkValue(document, "1", "after changing the value back");
+        warmIndex(document);
+        items[3].setAttribute("data-id", "2");
+        checkValue(document, "2", "after changing the value of a later element");
+        checkValue(document, "4", "after changing the value of a later element");
+        warmIndex(document);
+        items[1].setAttribute("data-id", "x");
+        checkValue(document, "2", "after changing the value of the indexed element");
+        checkValue(document, "x", "after changing the value of the indexed element");
+    });
+}, "setAttribute changes the value on an earlier element, a later element and the indexed element");
+
+test(() => {
+    withConnectedItems(["1", "2", "2"], (container, items) => {
+        const extra = document.createElement("li");
+        container.insertBefore(extra, container.firstChild);
+        warmIndex(document);
+        checkValue(document, "2", "before");
+        extra.setAttribute("data-id", "2");
+        checkValue(document, "2", "after adding the attribute to an earlier element");
+        warmIndex(document);
+        extra.removeAttribute("data-id");
+        checkValue(document, "2", "after removeAttribute on the indexed element");
+        warmIndex(document);
+        items[1].removeAttribute("data-id");
+        checkValue(document, "2", "after removeAttribute on the first match");
+        warmIndex(document);
+        extra.toggleAttribute("data-id");
+        checkValue(document, "", "after toggleAttribute adds an empty value");
+        warmIndex(document);
+        extra.toggleAttribute("data-id");
+        checkValue(document, "", "after toggleAttribute removes it");
+    });
+}, "Adding and removing the attribute (setAttribute, removeAttribute, toggleAttribute)");
+
+test(() => {
+    withConnectedItems(["1", "2", "3"], (container, items) => {
+        warmIndex(document);
+        items[0].getAttributeNode("data-id").value = "3";
+        checkValue(document, "3", "after Attr.value");
+        checkValue(document, "1", "after Attr.value");
+        warmIndex(document);
+        items[1].dataset.id = "3";
+        checkValue(document, "3", "after dataset.id on a later element");
+        warmIndex(document);
+        items[0].dataset.id = "1";
+        checkValue(document, "3", "after dataset.id on the indexed element");
+        warmIndex(document);
+        delete items[1].dataset.id;
+        checkValue(document, "3", "after delete dataset.id");
+        warmIndex(document);
+        const attr = document.createAttribute("data-id");
+        attr.value = "1";
+        items[2].removeAttribute("data-id");
+        container.insertBefore(items[2], items[0]);
+        warmIndex(document);
+        items[2].setAttributeNode(attr);
+        checkValue(document, "1", "after setAttributeNode on an earlier element");
+        warmIndex(document);
+        items[2].removeAttributeNode(attr);
+        checkValue(document, "1", "after removeAttributeNode");
+    });
+}, "Attr.value, dataset and Attr nodes");
+
+test(() => {
+    withConnectedItems(["1", "2", "3"], (container, items) => {
+        warmIndex(document);
+        const earlier = document.createElement("li");
+        earlier.setAttribute("data-id", "3");
+        container.insertBefore(earlier, container.firstChild);
+        checkValue(document, "3", "after inserting an earlier element with the same value");
+        warmIndex(document);
+        const wrapped = document.createElement("div");
+        const deep = document.createElement("span");
+        deep.setAttribute("data-id", "2");
+        wrapped.appendChild(deep);
+        document.body.insertBefore(wrapped, document.body.firstChild);
+        try {
+            checkValue(document, "2", "after inserting a subtree with an earlier match");
+            warmIndex(document);
+            wrapped.remove();
+            checkValue(document, "2", "after removing that subtree");
+        } finally {
+            wrapped.remove();
+        }
+        warmIndex(document);
+        const clone = items[0].cloneNode(true);
+        container.insertBefore(clone, container.firstChild);
+        checkValue(document, "1", "after cloneNode and insert");
+        assert_equals(document.querySelector("[data-id=\"1\"]"), clone);
+        warmIndex(document);
+        container.insertAdjacentHTML("afterbegin", "<li data-id='2'></li>");
+        checkValue(document, "2", "after insertAdjacentHTML");
+        warmIndex(document);
+        container.removeChild(container.firstChild);
+        checkValue(document, "2", "after removing the first match");
+        checkValue(document, "1", "after removing the first match");
+    });
+}, "Inserting and removing elements that carry the attribute");
+
+test(() => {
+    withConnectedItems(["1", "2", "3", "2", "1", "4", "5"], (container, items) => {
+        const nested = document.createElement("li");
+        nested.setAttribute("data-id", "6");
+        const nestedChild = document.createElement("span");
+        nestedChild.setAttribute("data-id", "7");
+        nested.appendChild(nestedChild);
+        const nestedDuplicate = document.createElement("span");
+        nestedDuplicate.setAttribute("data-id", "3");
+        nested.appendChild(nestedDuplicate);
+        container.insertBefore(nested, items[2]);
+        warmIndex(document);
+        for (const value of ["1", "2", "3", "4", "5", "6", "7"])
+            checkValue(document, value, "before removals");
+
+        // Disconnections keep the index: only the values whose first element was removed have to be looked up again.
+        container.removeChild(items[1]);
+        checkValue(document, "2", "after removing the first of two elements with a value");
+        assert_equals(document.querySelector("[data-id=\"2\"]"), items[3]);
+        container.removeChild(items[4]);
+        checkValue(document, "1", "after removing the second of two elements with a value");
+        assert_equals(document.querySelector("[data-id=\"1\"]"), items[0]);
+        container.removeChild(items[5]);
+        checkValue(document, "4", "after removing the only element with a value");
+        container.removeChild(nested);
+        checkValue(document, "6", "after removing a subtree");
+        checkValue(document, "7", "after removing a subtree");
+        checkValue(document, "3", "after removing a subtree that had the first element with a value");
+        assert_equals(document.querySelector("[data-id=\"3\"]"), items[2]);
+        checkValue(document, "5", "after the removals");
+
+        container.removeChild(items[3]);
+        container.appendChild(items[3]);
+        checkValue(document, "2", "after removing an element and appending it again");
+        assert_equals(document.querySelector("[data-id=\"2\"]"), items[3]);
+
+        // An element that was removed and then destroyed.
+        let removed = document.createElement("li");
+        removed.setAttribute("data-id", "8");
+        container.insertBefore(removed, container.firstChild);
+        warmIndex(document);
+        checkValue(document, "8", "before removing and destroying");
+        removed.remove();
+        removed = null;
+        if (window.GCController)
+            GCController.collect();
+        checkValue(document, "8", "after removing and destroying");
+        assert_equals(document.querySelector("[data-id=\"8\"]"), null);
+        nested.removeChild(nestedChild);
+        container.appendChild(nestedChild);
+        checkValue(document, "7", "after inserting a removed descendant again");
+        assert_equals(document.querySelector("[data-id=\"7\"]"), nestedChild);
+    });
+}, "Removing elements that carry the attribute");
+
+test(() => {
+    withConnectedItems(["1", "2", "3", "1"], (container, items) => {
+        warmIndex(document);
+        container.insertBefore(items[3], items[0]);
+        checkValue(document, "1", "after insertBefore of a connected element");
+        assert_equals(document.querySelector("[data-id=\"1\"]"), items[3]);
+        warmIndex(document);
+        container.appendChild(items[3]);
+        checkValue(document, "1", "after appendChild of a connected element");
+        assert_equals(document.querySelector("[data-id=\"1\"]"), items[0]);
+        if (Element.prototype.moveBefore) {
+            warmIndex(document);
+            container.moveBefore(items[3], items[0]);
+            checkValue(document, "1", "after moveBefore");
+            assert_equals(document.querySelector("[data-id=\"1\"]"), items[3]);
+            const holder = document.createElement("div");
+            const span = document.createElement("span");
+            span.setAttribute("data-id", "2");
+            holder.appendChild(span);
+            document.body.insertBefore(holder, document.body.firstChild);
+            try {
+                warmIndex(document);
+                checkValue(document, "2", "before moveBefore of an ancestor");
+                assert_equals(document.querySelector("[data-id=\"2\"]"), span);
+                warmIndex(document);
+                holder.moveBefore(container, span);
+                checkValue(document, "1", "after moveBefore of an ancestor");
+                checkValue(document, "2", "after moveBefore of an ancestor");
+                assert_equals(document.querySelector("[data-id=\"2\"]"), items[1]);
+                warmIndex(document);
+                document.body.moveBefore(container, null);
+                checkValue(document, "2", "after moving the ancestor back");
+                assert_equals(document.querySelector("[data-id=\"2\"]"), span);
+            } finally {
+                holder.remove();
+            }
+        }
+    });
+}, "Moves of elements that carry the attribute");
+
+test(() => {
+    if (!Element.prototype.moveBefore)
+        return;
+    withConnectedItems(["a", "1", "2", "1"], (container, items) => {
+        warmIndex(document);
+        checkValue(document, "1", "before moveBefore");
+        assert_equals(document.querySelector("[data-id=\"1\"]"), items[1]);
+        container.moveBefore(items[3], items[1]);
+        checkValue(document, "1", "after moving an element between the first element with the attribute and the first element with the value");
+        assert_equals(document.querySelector("[data-id=\"1\"]"), items[3]);
+    });
+}, "moveBefore of an element after the first element with the attribute");
+
+test(() => {
+    withConnectedItems(["1", "2", "3"], (container, items) => {
+        warmIndex(document);
+        container.replaceChildren(items[2], items[0]);
+        checkValue(document, "3", "after replaceChildren");
+        checkValue(document, "2", "after replaceChildren");
+        warmIndex(document);
+        container.innerHTML = "<li data-id='2'><input></li><li data-id='1'></li>";
+        checkValue(document, "1", "after innerHTML");
+        checkValue(document, "2", "after innerHTML");
+        checkValue(document, "3", "after innerHTML");
+        warmIndex(document);
+        container.textContent = "";
+        checkValue(document, "1", "after textContent");
+    });
+}, "[data-id=value] after replaceChildren, innerHTML and textContent");
+
+test(() => {
+    withConnectedItems(["1", "2"], (container, items) => {
+        const detached = document.createElement("div");
+        makeItems(document, detached, ["1", "2", "3"]);
+        warmIndex(document);
+        detached.firstChild.setAttribute("data-id", "2");
+        detached.lastChild.setAttribute("data-id", "1");
+        checkValue(document, "1", "after changes in a disconnected tree");
+        checkValue(document, "3", "after changes in a disconnected tree");
+        warmIndex(document);
+        container.removeChild(items[0]);
+        items[0].setAttribute("data-id", "2");
+        checkValue(document, "2", "after removing an element and changing its value");
+        warmIndex(document);
+        container.insertBefore(items[0], container.firstChild);
+        checkValue(document, "2", "after inserting it again");
+        assert_equals(document.querySelector("[data-id=\"2\"]"), items[0]);
+        warmIndex(document);
+        document.body.insertBefore(detached, document.body.firstChild);
+        try {
+            checkValue(document, "1", "after connecting the detached tree");
+            checkValue(document, "3", "after connecting the detached tree");
+        } finally {
+            detached.remove();
+        }
+        checkValue(document, "3", "after disconnecting it");
+    });
+}, "Elements in a disconnected tree");
+
+test(() => {
+    withConnectedItems(["1", "2"], (container, items) => {
+        const host = document.createElement("div");
+        document.body.insertBefore(host, document.body.firstChild);
+        try {
+            const shadowRoot = host.attachShadow({ mode: "open" });
+            warmIndex(document);
+            const inShadow = document.createElement("span");
+            inShadow.setAttribute("data-id", "shadow");
+            shadowRoot.appendChild(inShadow);
+            const inShadow2 = document.createElement("span");
+            inShadow2.setAttribute("data-id", "1");
+            shadowRoot.appendChild(inShadow2);
+            checkValue(document, "shadow", "element in a shadow tree");
+            assert_equals(document.querySelector("[data-id=\"shadow\"]"), null);
+            checkValue(document, "1", "element in a shadow tree");
+            assert_equals(document.querySelector("[data-id=\"1\"]"), items[0]);
+            warmIndex(document);
+            inShadow2.setAttribute("data-id", "2");
+            checkValue(document, "2", "after changing a value in a shadow tree");
+            assert_equals(shadowRoot.querySelector("[data-id=\"2\"]"), inShadow2);
+        } finally {
+            host.remove();
+        }
+    });
+}, "Elements in a shadow tree are not found by document.querySelector");
+
+test(() => {
+    withConnectedItems(["1", "2", "1"], (container, items) => {
+        const otherDocument = document.implementation.createHTMLDocument("other");
+        warmIndex(document);
+        warmIndex(otherDocument);
+        otherDocument.body.appendChild(otherDocument.adoptNode(items[0]));
+        checkValue(document, "1", "after adoptNode to another document");
+        assert_equals(document.querySelector("[data-id=\"1\"]"), items[2]);
+        checkValue(otherDocument, "1", "the other document after adoptNode");
+        assert_equals(otherDocument.querySelector("[data-id=\"1\"]"), items[0]);
+        warmIndex(document);
+        warmIndex(otherDocument);
+        container.insertBefore(document.adoptNode(items[0]), container.firstChild);
+        checkValue(document, "1", "after adopting it back");
+        assert_equals(document.querySelector("[data-id=\"1\"]"), items[0]);
+        checkValue(otherDocument, "1", "the other document after adopting it back");
+    });
+}, "adoptNode to another document and back");
+
+test(() => {
+    withConnectedItems(["1", "2", "3"], (container, items) => {
+        const otherDocument = document.implementation.createHTMLDocument("other");
+        warmIndex(document);
+        checkValue(document, "2", "before");
+        // items[1] is not the first element with the attribute, so nothing resets the document's first-element cache.
+        otherDocument.body.appendChild(items[1]);
+        assert_true(items[1].isConnected, "connected to the other document");
+        checkValue(document, "2", "after an element that is not the first one moved to another connected document");
+        assert_equals(document.querySelector("[data-id=\"2\"]"), null);
+        checkValue(document, "3", "other values after the move");
+        checkValue(otherDocument, "2", "the other document");
+
+        warmIndex(document);
+        const host = document.createElement("div");
+        document.body.appendChild(host);
+        try {
+            const shadowRoot = host.attachShadow({ mode: "open" });
+            shadowRoot.appendChild(items[2]);
+            checkValue(document, "3", "after an element that is not the first one moved into a shadow tree");
+            assert_equals(document.querySelector("[data-id=\"3\"]"), null);
+        } finally {
+            host.remove();
+        }
+    });
+}, "Non-first elements that carry the attribute moved to another document or into a shadow tree");
+
+test(() => {
+    withConnectedItems(["1"], (container, items) => {
+        const template = document.createElement("template");
+        template.innerHTML = "<li data-id='template'></li><li data-id='1'></li>";
+        document.body.insertBefore(template, document.body.firstChild);
+        try {
+            warmIndex(document);
+            checkValue(document, "template", "template content");
+            assert_equals(document.querySelector("[data-id=\"template\"]"), null);
+            assert_equals(document.querySelector("[data-id=\"1\"]"), items[0]);
+            warmIndex(document);
+            container.appendChild(template.content.cloneNode(true));
+            checkValue(document, "template", "after inserting a clone of the template content");
+            assert_not_equals(document.querySelector("[data-id=\"template\"]"), null);
+        } finally {
+            template.remove();
+        }
+    });
+}, "Template content");
+
+test(() => {
+    withConnectedItems(["1", "2"], (container, items) => {
+        warmIndex(document);
+        assert_equals(document.querySelector("[DATA-ID=\"2\"]"), items[1], "uppercase name in an HTML document");
+        assert_equals(document.querySelector("[Data-Id=\"1\"]"), items[0], "mixed case name in an HTML document");
+        assert_equals(document.querySelector("[data-id=\"2\"]"), items[1]);
+        warmIndex(document);
+        items[0].setAttribute("DATA-ID", "2");
+        assert_equals(document.querySelector("[data-id=\"2\"]"), items[0], "setAttribute lowercases the name on an HTML element");
+        for (let i = 0; i < 5; ++i)
+            assert_equals(document.querySelector("[DATA-ID=\"2\"]"), items[0], "uppercase name after the change, query " + i);
+        checkValue(document, "2", "after setAttribute with an uppercase name");
+
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        svg.appendChild(rect);
+        container.insertBefore(svg, container.firstChild);
+        warmIndex(document);
+        rect.setAttribute("data-id", "2");
+        checkValue(document, "2", "after setAttribute on an SVG element");
+        assert_equals(document.querySelector("[data-id=\"2\"]"), rect);
+        warmIndex(document);
+        rect.removeAttribute("data-id");
+        rect.setAttribute("DATA-ID", "1");
+        checkValue(document, "1", "SVG attribute names keep their case");
+        assert_equals(document.querySelector("[data-id=\"1\"]"), null);
+        assert_equals(document.querySelector("[DATA-ID=\"1\"]"), rect, "uppercase selector matches the SVG attribute");
+    });
+}, "Attribute name case in an HTML document");
+
+test(() => {
+    const xhtml = "http://www.w3.org/1999/xhtml";
+    const doc = document.implementation.createDocument(xhtml, "html", null);
+    const body = doc.createElementNS(xhtml, "body");
+    doc.documentElement.appendChild(body);
+    const items = makeItems(doc, body, ["1", "2", "1"]);
+    warmIndex(doc);
+    checkValue(doc, "1", "XHTML document");
+    assert_equals(doc.querySelector("[data-id=\"1\"]"), items[0]);
+    warmIndex(doc);
+    items[0].setAttribute("data-id", "3");
+    checkValue(doc, "1", "XHTML document after a value change");
+    checkValue(doc, "3", "XHTML document after a value change");
+    warmIndex(doc);
+    items[1].setAttribute("DATA-ID", "1");
+    checkValue(doc, "1", "XHTML document after adding an uppercase attribute");
+    assert_equals(doc.querySelector("[DATA-ID=\"1\"]"), items[1]);
+    warmIndex(doc);
+    body.removeChild(items[2]);
+    checkValue(doc, "1", "XHTML document after a removal");
+}, "XHTML document");
+
+test(() => {
+    withConnectedItems(["1", "2"], (container, items) => {
+        items[0].setAttribute("data-other", "a");
+        items[1].setAttribute("data-other", "b");
+        warmIndex(document);
+        warmIndex(document, "data-other");
+        checkValue(document, "b", "other attribute", "data-other");
+        items[0].setAttribute("data-id", "2");
+        checkValue(document, "2", "after switching attributes");
+        warmIndex(document, "data-other");
+        items[0].setAttribute("data-other", "b");
+        checkValue(document, "b", "change of the other attribute", "data-other");
+        warmIndex(document);
+        items[1].setAttribute("data-other", "a");
+        checkValue(document, "2", "a change of another attribute keeps the index valid");
+        checkValue(document, "a", "after that change", "data-other");
+    });
+}, "Queries that alternate between attributes");
+
+test(() => {
+    // The pattern of the TodoMVC vanilla apps: delegated qsa() on the list, then qs('[data-id=...]') on the document.
+    withConnectedItems([], (container) => {
+        const counter = document.createElement("span");
+        document.body.appendChild(counter);
+        try {
+            for (let i = 0; i < 30; ++i) {
+                container.insertAdjacentHTML("beforeend", "<li data-id='" + i + "'><div class='view'><input class='toggle' type='checkbox'><label>" + i + "</label><button class='destroy'></button></div></li>");
+            }
+            for (let i = 0; i < 30; ++i) {
+                checkClass(container, "toggle", "completing " + i);
+                checkClass(container, "destroy", "completing " + i);
+                const item = document.querySelector("[data-id=\"" + i + "\"]");
+                assert_equals(item, firstWithAttribute(document, "data-id", String(i)), "completing " + i);
+                item.className = "completed";
+                item.querySelector("input").checked = true;
+                counter.innerHTML = "<strong>" + (30 - i) + "</strong> items left";
+            }
+            for (let i = 29; i >= 0; --i) {
+                checkClass(container, "destroy", "deleting " + i);
+                checkClass(container, "toggle", "deleting " + i);
+                const item = document.querySelector("[data-id=\"" + i + "\"]");
+                assert_equals(item, firstWithAttribute(document, "data-id", String(i)), "deleting " + i);
+                container.removeChild(item);
+                counter.innerHTML = "<strong>" + i + "</strong> items left";
+            }
+            checkClass(container, "destroy", "after deleting all");
+            checkValue(document, "0", "after deleting all");
+        } finally {
+            counter.remove();
+        }
+    });
+}, "TodoMVC-like completing and deleting");
+</script>
+</body>

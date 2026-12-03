@@ -277,6 +277,7 @@
 #include "ResourceMonitor.h"
 #include "SVGDocument.h"
 #include "SVGDocumentExtensions.h"
+#include "SVGElement.h"
 #include "SVGElementFactory.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGNames.h"
@@ -498,6 +499,7 @@
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Document);
+WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(Document::AttributeValueIndex);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(DocumentParserYieldToken);
 
 using namespace HTMLNames;
@@ -12884,6 +12886,8 @@ Element* Document::cachedFirstElementWithAttribute(const QualifiedName& attribut
 
 void Document::setCachedFirstElementWithAttribute(const QualifiedName& attribute, Element& element)
 {
+    if (m_attributeValueIndex && !(m_cachedFirstElementWithAttribute && m_cachedFirstElementWithAttribute->first == attribute && m_cachedFirstElementWithAttribute->second == &element))
+        invalidateAttributeValueIndex();
     m_cachedFirstElementWithAttribute = std::make_pair(attribute, &element);
 }
 
@@ -12897,6 +12901,100 @@ void Document::elementDisconnectedFromDocument(const Element& element)
 {
     if (m_cachedFirstElementWithAttribute && m_cachedFirstElementWithAttribute->second == &element)
         m_cachedFirstElementWithAttribute = std::nullopt;
+}
+
+void Document::invalidateAttributeValueIndex()
+{
+    ASSERT(m_attributeValueIndex);
+    m_attributeValueIndex->firstElementByValue = { };
+    m_attributeValueIndex->isBuilt = false;
+    m_attributeValueIndex->queriesWithoutChange = 0;
+}
+
+void Document::attributeValueChangedForAttributeValueIndex(const Element& element, const QualifiedName& attribute)
+{
+    ASSERT(m_attributeValueIndex);
+    if (element.isConnected() && attribute.localName() == m_attributeValueIndex->attribute.localName())
+        invalidateAttributeValueIndex();
+}
+
+RefPtr<Element> Document::firstElementWithAttributeValueByScan(const QualifiedName& attributeName, const AtomString& value, Element* startingElement)
+{
+    auto descendants = descendantsOfType<Element>(*this);
+    for (auto it = startingElement ? descendants.beginAt(*startingElement) : descendants.begin(); it; ++it) {
+        Ref element = *it;
+        if (!element->hasAttributesWithoutUpdate())
+            continue;
+        bool hasValue = std::ranges::any_of(element->attributes(), [&](auto& attribute) {
+            return attribute.matches(attributeName.prefix(), attributeName.localName(), attributeName.namespaceURI()) && attribute.value() == value;
+        });
+        if (hasValue)
+            return element;
+    }
+
+    return nullptr;
+}
+
+std::optional<Element*> Document::firstElementWithAttributeValueFromIndex(const QualifiedName& attributeName, const AtomString& value)
+{
+    ASSERT(attributeName.localName() == attributeName.localNameLowercase());
+    ASSERT(!value.isNull());
+
+    if (!m_attributeValueIndex || m_attributeValueIndex->attribute != attributeName) {
+        if (attributeName.localName() == HTMLNames::styleAttr->localName() || SVGElement::animatableAttributeForName(attributeName.localName()) != nullQName())
+            return std::nullopt;
+        if (!m_attributeValueIndex)
+            m_attributeValueIndex = makeUnique<AttributeValueIndex>(attributeName);
+        else {
+            invalidateAttributeValueIndex();
+            m_attributeValueIndex->attribute = attributeName;
+        }
+    }
+
+    auto& index = *m_attributeValueIndex;
+    RefPtr firstElementWithAttribute = cachedFirstElementWithAttribute(attributeName);
+    if (!firstElementWithAttribute) {
+        if (index.isBuilt)
+            invalidateAttributeValueIndex();
+        index.queriesWithoutChange = 0;
+        return std::nullopt;
+    }
+
+    if (!index.isBuilt) {
+        static constexpr uint8_t queriesBeforeBuild = 2;
+        if (index.queriesWithoutChange < queriesBeforeBuild) {
+            ++index.queriesWithoutChange;
+            return std::nullopt;
+        }
+
+        auto descendants = descendantsOfType<Element>(*this);
+        for (auto it = descendants.beginAt(*firstElementWithAttribute); it; ++it) {
+            Ref element = *it;
+            if (!element->hasAttributesWithoutUpdate())
+                continue;
+            for (auto& attribute : element->attributes()) {
+                if (attribute.matches(attributeName.prefix(), attributeName.localName(), attributeName.namespaceURI()))
+                    index.firstElementByValue.add(attribute.value(), element.get());
+            }
+        }
+
+        index.isBuilt = true;
+    }
+
+    auto it = index.firstElementByValue.find(value);
+    if (it == index.firstElementByValue.end())
+        return nullptr;
+
+    if (RefPtr element = it->value; element && element->isInDocumentTree() && &element->document() == this)
+        return element.get();
+
+    RefPtr element = firstElementWithAttributeValueByScan(attributeName, value, firstElementWithAttribute.get());
+    if (element)
+        it->value = *element;
+    else
+        index.firstElementByValue.remove(it);
+
+    return element.get();
 }
 
 FrameMemoryMonitor& Document::frameMemoryMonitor()

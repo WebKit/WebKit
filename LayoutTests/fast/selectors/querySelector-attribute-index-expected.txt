@@ -1,0 +1,20 @@
+
+PASS document.querySelector with [data-id=value]: basic lookups and unrelated changes
+PASS setAttribute changes the value on an earlier element, a later element and the indexed element
+PASS Adding and removing the attribute (setAttribute, removeAttribute, toggleAttribute)
+PASS Attr.value, dataset and Attr nodes
+PASS Inserting and removing elements that carry the attribute
+PASS Removing elements that carry the attribute
+PASS Moves of elements that carry the attribute
+PASS moveBefore of an element after the first element with the attribute
+PASS [data-id=value] after replaceChildren, innerHTML and textContent
+PASS Elements in a disconnected tree
+PASS Elements in a shadow tree are not found by document.querySelector
+PASS adoptNode to another document and back
+PASS Non-first elements that carry the attribute moved to another document or into a shadow tree
+PASS Template content
+PASS Attribute name case in an HTML document
+PASS XHTML document
+PASS Queries that alternate between attributes
+PASS TodoMVC-like completing and deleting
+

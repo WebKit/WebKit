@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The document [attr="value"] querySelector index after attribute changes through every API that can make them</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<body>
+<script>
+// document.querySelector('[name="value"]') builds an index of the first element per value after a few queries. Every
+// check compares against a tree walk in script that does not use the index. Each test changes attributes of connected
+// elements through a different API and queries again after every change.
+
+function walk(root, predicate) {
+    const result = [];
+    const walker = (root.ownerDocument || root).createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (predicate(node))
+            result.push(node);
+    }
+    return result;
+}
+
+function firstWithAttribute(doc, name, value) {
+    return walk(doc, (element) => element.getAttributeNS(null, name) === value)[0] || null;
+}
+
+// Queries five times: the third query for an attribute since the last change builds the index.
+function checkValue(doc, value, description, name) {
+    name = name || "data-id";
+    const expected = firstWithAttribute(doc, name, value);
+    for (let i = 0; i < 5; ++i)
+        assert_equals(doc.querySelector("[" + name + "=\"" + value + "\"]"), expected, description + ": [" + name + "=\"" + value + "\"] query " + i);
+}
+
+function warmIndex(doc, name) {
+    name = name || "data-id";
+    for (let i = 0; i < 5; ++i)
+        doc.querySelector("[" + name + "=\"warm" + i + "\"]");
+}
+
+// For attributes that are synchronized lazily, where a tree walk that calls getAttribute would synchronize them first:
+// querySelectorAll never uses the index, so querySelector has to agree with its first result.
+function checkAgainstQuerySelectorAll(selector, description) {
+    for (let i = 0; i < 5; ++i) {
+        const actual = document.querySelector(selector);
+        assert_equals(actual, document.querySelectorAll(selector)[0] || null, description + ": " + selector + " query " + i);
+    }
+}
+
+function withContainer(callback) {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    try {
+        callback(container);
+    } finally {
+        container.remove();
+    }
+}
+
+function withItems(values, callback, tagName) {
+    withContainer((container) => {
+        const items = values.map((value) => {
+            const item = document.createElement(tagName || "span");
+            item.setAttribute("data-id", value);
+            container.appendChild(item);
+            return item;
+        });
+        callback(container, items);
+    });
+}
+
+test(() => {
+    withItems(["1", "2", "3", "4"], (container, items) => {
+        warmIndex(document);
+        for (const value of ["1", "2", "3", "4"])
+            checkValue(document, value, "initial");
+
+        items[2].getAttributeNode("data-id").value = "1";
+        checkValue(document, "1", "Attr.value, a later element takes an earlier value");
+        checkValue(document, "3", "Attr.value, a later element takes an earlier value");
+
+        warmIndex(document);
+        items[0].getAttributeNode("data-id").nodeValue = "4";
+        checkValue(document, "1", "Attr.nodeValue, the indexed element");
+        checkValue(document, "4", "Attr.nodeValue, the indexed element");
+
+        warmIndex(document);
+        items[1].getAttributeNode("data-id").textContent = "1";
+        checkValue(document, "1", "Attr.textContent");
+        checkValue(document, "2", "Attr.textContent");
+
+        warmIndex(document);
+        items[3].attributes[0].value = "2";
+        checkValue(document, "2", "attributes[0].value");
+        checkValue(document, "4", "attributes[0].value");
+
+        warmIndex(document);
+        items[3].attributes.getNamedItem("data-id").value = "3";
+        checkValue(document, "3", "NamedNodeMap.getNamedItem().value");
+    });
+}, "Attr node value setters");
+
+test(() => {
+    withItems(["1", "2", "3"], (container, items) => {
+        warmIndex(document);
+        const replacement = document.createAttribute("data-id");
+        replacement.value = "3";
+        const old = items[0].setAttributeNode(replacement);
+        assert_equals(old.value, "1");
+        checkValue(document, "1", "setAttributeNode replacing the attribute of the indexed element");
+        checkValue(document, "3", "setAttributeNode replacing the attribute of the indexed element");
+
+        warmIndex(document);
+        const removed = items[0].removeAttributeNode(items[0].getAttributeNode("data-id"));
+        assert_equals(removed.value, "3");
+        checkValue(document, "3", "removeAttributeNode");
+
+        warmIndex(document);
+        items[0].setAttributeNode(removed);
+        checkValue(document, "3", "setAttributeNode of a removed Attr, adding it back on an earlier element");
+
+        warmIndex(document);
+        const other = document.createAttribute("data-id");
+        other.value = "2";
+        items[2].attributes.setNamedItem(other);
+        checkValue(document, "2", "NamedNodeMap.setNamedItem on a later element");
+        checkValue(document, "3", "NamedNodeMap.setNamedItem on a later element");
+
+        warmIndex(document);
+        items[1].attributes.removeNamedItem("data-id");
+        checkValue(document, "2", "NamedNodeMap.removeNamedItem on the indexed element");
+
+        warmIndex(document);
+        assert_throws_dom("InUseAttributeError", () => items[1].setAttributeNode(items[2].getAttributeNode("data-id")));
+        checkValue(document, "2", "after a failed setAttributeNode");
+        checkValue(document, "3", "after a failed setAttributeNode");
+
+        warmIndex(document);
+        items[0].setAttributeNodeNS(items[0].getAttributeNode("data-id").cloneNode());
+        checkValue(document, "3", "setAttributeNodeNS with a clone of the attribute");
+    });
+}, "setAttributeNode, removeAttributeNode, setNamedItem and removeNamedItem");
+
+test(() => {
+    const ns = "urn:test";
+    withItems(["1", "2", "3"], (container, items) => {
+        warmIndex(document);
+        items[0].setAttributeNS(ns, "p:data-id", "3");
+        checkValue(document, "3", "namespaced attribute with the same local name on an earlier element");
+        assert_equals(document.querySelector("[data-id=\"3\"]"), items[2]);
+
+        warmIndex(document);
+        items[0].setAttributeNS(null, "data-id", "3");
+        checkValue(document, "3", "attribute in no namespace next to a namespaced one");
+        assert_equals(document.querySelector("[data-id=\"3\"]"), items[0]);
+
+        warmIndex(document);
+        items[0].removeAttributeNS(ns, "data-id");
+        checkValue(document, "3", "removeAttributeNS of the namespaced attribute");
+        assert_equals(document.querySelector("[data-id=\"3\"]"), items[0]);
+
+        warmIndex(document);
+        items[0].removeAttributeNS(null, "data-id");
+        checkValue(document, "1", "removeAttributeNS in no namespace");
+        checkValue(document, "3", "removeAttributeNS in no namespace");
+
+        warmIndex(document);
+        items[1].setAttributeNS(ns, "data-id", "1");
+        checkValue(document, "2", "setAttributeNS changing the value of a namespaced attribute only");
+        assert_equals(document.querySelector("[data-id=\"2\"]"), items[1]);
+
+        warmIndex(document);
+        items[1].getAttributeNodeNS(null, "data-id").value = "9";
+        checkValue(document, "9", "Attr.value through getAttributeNodeNS");
+        checkValue(document, "2", "Attr.value through getAttributeNodeNS");
+    });
+}, "Namespaced attributes with the same local name");
+
+test(() => {
+    withItems(["1", "2", "3"], (container, items) => {
+        warmIndex(document);
+        items[0].setAttribute("data-id", "1");
+        checkValue(document, "1", "setAttribute with the value it already has");
+        items[0].toggleAttribute("data-id", true);
+        checkValue(document, "1", "toggleAttribute(force=true) of an existing attribute");
+        warmIndex(document);
+        items[0].toggleAttribute("data-id", false);
+        checkValue(document, "1", "toggleAttribute(force=false) removes it");
+        checkValue(document, "2", "toggleAttribute(force=false) removes it");
+        warmIndex(document);
+        items[0].toggleAttribute("data-id", true);
+        checkValue(document, "", "toggleAttribute(force=true) adds an empty value");
+        checkValue(document, "2", "toggleAttribute(force=true) adds an empty value");
+        warmIndex(document);
+        items[0].toggleAttribute("data-id");
+        checkValue(document, "", "toggleAttribute removes the empty value");
+        checkValue(document, "2", "toggleAttribute removes the empty value");
+        warmIndex(document);
+        items[1].removeAttribute("DATA-ID");
+        checkValue(document, "2", "removeAttribute with an uppercase name");
+        checkValue(document, "3", "removeAttribute with an uppercase name");
+    });
+}, "Attribute changes that do not change the value, toggleAttribute and removeAttribute case");
+
+// Reflecting properties: the attribute that an IDL attribute setter changes.
+const reflectionCases = [
+    { attribute: "id", tag: "div", set: (el, v) => { el.id = v; }, remove: (el) => { el.removeAttribute("id"); } },
+    { attribute: "title", tag: "div", set: (el, v) => { el.title = v; } },
+    { attribute: "lang", tag: "div", set: (el, v) => { el.lang = v; } },
+    { attribute: "slot", tag: "div", set: (el, v) => { el.slot = v; } },
+    { attribute: "name", tag: "input", set: (el, v) => { el.name = v; } },
+    { attribute: "value", tag: "input", set: (el, v) => { el.defaultValue = v; } },
+    { attribute: "for", tag: "label", set: (el, v) => { el.htmlFor = v; } },
+    { attribute: "href", tag: "a", set: (el, v) => { el.href = v; } },
+    { attribute: "data-id", tag: "div", set: (el, v) => { el.dataset.id = v; }, remove: (el) => { delete el.dataset.id; } },
+    { attribute: "class", tag: "div", set: (el, v) => { el.className = v; } },
+    { attribute: "class", tag: "div", set: (el, v) => { el.classList.value = v; } },
+    { attribute: "part", tag: "div", set: (el, v) => { el.part.value = v; } },
+    { attribute: "aria-label", tag: "div", set: (el, v) => { el.ariaLabel = v; }, skip: () => !("ariaLabel" in Element.prototype) },
+    { attribute: "role", tag: "div", set: (el, v) => { el.role = v; }, skip: () => !("role" in Element.prototype) },
+];
+
+for (const reflection of reflectionCases) {
+    test(() => {
+        if (reflection.skip && reflection.skip())
+            return;
+        const { attribute, tag, set } = reflection;
+        const remove = reflection.remove || ((el) => { el.removeAttribute(attribute); });
+        withContainer((container) => {
+            const items = [0, 1, 2, 3].map(() => container.appendChild(document.createElement(tag)));
+            set(items[1], "a");
+            set(items[2], "b");
+            set(items[3], "c");
+            warmIndex(document, attribute);
+            for (const value of ["a", "b", "c", "d"])
+                checkValue(document, value, "initial", attribute);
+
+            set(items[0], "c");
+            checkValue(document, "c", "an earlier element takes the value of a later one", attribute);
+            checkValue(document, "a", "an earlier element takes the value of a later one", attribute);
+
+            warmIndex(document, attribute);
+            set(items[0], "d");
+            checkValue(document, "c", "the indexed element changes its value", attribute);
+            checkValue(document, "d", "the indexed element changes its value", attribute);
+
+            warmIndex(document, attribute);
+            set(items[1], "z");
+            checkValue(document, "a", "the first element of a value changes it", attribute);
+            checkValue(document, "z", "the first element of a value changes it", attribute);
+
+            warmIndex(document, attribute);
+            remove(items[0]);
+            checkValue(document, "d", "the attribute is removed from the first element with it", attribute);
+            checkValue(document, "z", "the attribute is removed from the first element with it", attribute);
+
+            warmIndex(document, attribute);
+            set(items[0], "b");
+            checkValue(document, "b", "the attribute is added back to the first element", attribute);
+            checkValue(document, "z", "the attribute is added back to the first element", attribute);
+        });
+    }, "Reflecting property: " + reflection.attribute + " on <" + reflection.tag + ">" + (reflection.set.toString().includes("classList") ? " via classList" : ""));
+}
+
+test(() => {
+    withContainer((container) => {
+        const inputs = [0, 1, 2].map(() => container.appendChild(document.createElement("input")));
+        inputs[1].setAttribute("value", "a");
+        inputs[2].setAttribute("value", "b");
+        warmIndex(document, "value");
+        checkValue(document, "a", "initial", "value");
+
+        inputs[0].value = "b";
+        checkValue(document, "b", "the value property does not change the attribute", "value");
+        assert_equals(document.querySelector("[value=\"b\"]"), inputs[2]);
+
+        warmIndex(document, "value");
+        inputs[1].value = "typed";
+        checkValue(document, "a", "the value property of an input with the attribute", "value");
+        checkValue(document, "typed", "the value property of an input with the attribute", "value");
+
+        warmIndex(document, "value");
+        inputs[0].setAttribute("value", "b");
+        checkValue(document, "b", "setAttribute after the value property was set", "value");
+        assert_equals(document.querySelector("[value=\"b\"]"), inputs[0]);
+
+        warmIndex(document, "value");
+        inputs[2].checked = true;
+        inputs[2].form;
+        inputs[0].defaultValue = "q";
+        checkValue(document, "q", "defaultValue after the value property was set", "value");
+        checkValue(document, "b", "defaultValue after the value property was set", "value");
+    });
+}, "Form control properties that do and do not change the attribute");
+
+test(() => {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    const rects = [0, 1, 2].map((i) => {
+        const rect = document.createElementNS(ns, "rect");
+        svg.appendChild(rect);
+        return rect;
+    });
+    document.body.appendChild(svg);
+    try {
+        rects[1].setAttribute("x", "1");
+        rects[2].setAttribute("x", "2");
+        for (let i = 0; i < 5; ++i)
+            document.querySelector("[x=\"warm" + i + "\"]");
+        checkAgainstQuerySelectorAll("[x=\"1\"]", "initial");
+
+        rects[0].x.baseVal.value = 2;
+        checkAgainstQuerySelectorAll("[x=\"2\"]", "x set through the SVG DOM on an earlier element");
+        assert_equals(rects[0].getAttribute("x"), "2");
+        checkAgainstQuerySelectorAll("[x=\"2\"]", "after the attribute was synchronized by getAttribute");
+        assert_equals(document.querySelector("[x=\"2\"]"), rects[0]);
+
+        rects[1].x.baseVal.value = 7;
+        checkAgainstQuerySelectorAll("[x=\"1\"]", "x set through the SVG DOM on the first element with that value");
+        assert_equals(document.querySelector("[x=\"1\"]"), null);
+        checkAgainstQuerySelectorAll("[x=\"7\"]", "x set through the SVG DOM on the first element with that value");
+
+        rects[0].className.baseVal = "c1";
+        rects[1].className.baseVal = "c2";
+        for (let i = 0; i < 5; ++i)
+            document.querySelector("[class=\"warm" + i + "\"]");
+        checkAgainstQuerySelectorAll("[class=\"c1\"]", "class set through SVGAnimatedString");
+        rects[2].className.baseVal = "c1";
+        rects[0].className.baseVal = "c3";
+        checkAgainstQuerySelectorAll("[class=\"c1\"]", "class changed through SVGAnimatedString");
+        assert_equals(document.querySelector("[class=\"c1\"]"), rects[2]);
+    } finally {
+        svg.remove();
+    }
+}, "SVG attributes that are synchronized lazily");
+
+test(() => {
+    withItems(["1", "2", "3"], (container, items) => {
+        items[1].style.color = "red";
+        items[2].style.color = "blue";
+        for (let i = 0; i < 5; ++i)
+            document.querySelector("[style=\"warm" + i + "\"]");
+        checkAgainstQuerySelectorAll("[style=\"color: red;\"]", "initial");
+        items[0].style.color = "blue";
+        checkAgainstQuerySelectorAll("[style=\"color: blue;\"]", "style set through CSSOM on an earlier element");
+        checkAgainstQuerySelectorAll("[style=\"color: red;\"]", "style set through CSSOM on an earlier element");
+        items[0].getAttribute("style");
+        checkAgainstQuerySelectorAll("[style=\"color: blue;\"]", "after the style attribute was synchronized");
+        assert_equals(document.querySelector("[style=\"color: blue;\"]"), items[0]);
+        items[1].style.cssText = "color: green;";
+        checkAgainstQuerySelectorAll("[style=\"color: red;\"]", "cssText on the first element with the value");
+        checkAgainstQuerySelectorAll("[style=\"color: green;\"]", "cssText on the first element with the value");
+        items[1].setAttribute("style", "color: blue;");
+        checkAgainstQuerySelectorAll("[style=\"color: blue;\"]", "setAttribute after CSSOM changes");
+        items[1].removeAttribute("style");
+        checkAgainstQuerySelectorAll("[style=\"color: green;\"]", "removeAttribute after CSSOM changes");
+    });
+}, "The style attribute is synchronized lazily");
+
+test(() => {
+    class TestItem extends HTMLElement {
+        static observedAttributes = ["data-id"];
+        attributeChangedCallback(name, oldValue, newValue) {
+            if (newValue && newValue !== newValue.toLowerCase())
+                this.setAttribute("data-id", newValue.toLowerCase());
+        }
+    }
+    customElements.define("x-attribute-index-item", TestItem);
+    withContainer((container) => {
+        const items = ["a", "b", "c"].map((value) => {
+            const item = document.createElement("x-attribute-index-item");
+            item.setAttribute("data-id", value);
+            container.appendChild(item);
+            return item;
+        });
+        warmIndex(document);
+        checkValue(document, "c", "initial");
+        items[0].setAttribute("data-id", "C");
+        assert_equals(items[0].getAttribute("data-id"), "c");
+        checkValue(document, "c", "attributeChangedCallback rewrites the value of an earlier element");
+        checkValue(document, "C", "attributeChangedCallback rewrites the value of an earlier element");
+        assert_equals(document.querySelector("[data-id=\"c\"]"), items[0]);
+        warmIndex(document);
+        items[0].setAttribute("data-id", "B");
+        checkValue(document, "b", "attributeChangedCallback rewrites the value of the indexed element");
+        checkValue(document, "c", "attributeChangedCallback rewrites the value of the indexed element");
+    });
+}, "A custom element's attributeChangedCallback changes the attribute again");
+
+test(() => {
+    withContainer((container) => {
+        const items = [];
+        for (const value of ["a", "b"]) {
+            const item = document.createElement("x-attribute-index-late");
+            item.setAttribute("data-id", value);
+            container.appendChild(item);
+            items.push(item);
+        }
+        warmIndex(document);
+        checkValue(document, "a", "before the definition");
+        checkValue(document, "late", "before the definition");
+        // Upgrading changes the attribute of connected elements while the index is built.
+        customElements.define("x-attribute-index-late", class extends HTMLElement {
+            constructor() {
+                super();
+                if (this.getAttribute("data-id") === "b")
+                    this.setAttribute("data-id", "late");
+            }
+            connectedCallback() {
+                if (this.getAttribute("data-id") === "a")
+                    this.setAttribute("data-id", "b");
+            }
+        });
+        assert_equals(items[0].getAttribute("data-id"), "b");
+        assert_equals(items[1].getAttribute("data-id"), "late");
+        checkValue(document, "a", "after the upgrade");
+        checkValue(document, "b", "after the upgrade");
+        checkValue(document, "late", "after the upgrade");
+    });
+}, "Upgrading custom elements changes attributes of connected elements");
+
+test(() => {
+    withItems(["1", "2", "3"], (container, items) => {
+        const make = (value) => {
+            const element = document.createElement("span");
+            element.setAttribute("data-id", value);
+            return element;
+        };
+        const operations = [
+            ["before", () => items[0].before(make("3"))],
+            ["after on the container's previous sibling", () => container.previousSibling ? container.before(make("3")) : document.body.prepend(make("3"))],
+            ["prepend", () => container.prepend(make("3"))],
+            ["append of a fragment", () => { const fragment = document.createDocumentFragment(); fragment.append(make("3"), make("1")); container.insertBefore(fragment, items[0]); }],
+            ["replaceWith", () => items[0].replaceWith(make("3"))],
+            ["insertAdjacentElement", () => items[0].insertAdjacentElement("beforebegin", make("3"))],
+            ["Range.insertNode", () => { const range = document.createRange(); range.setStartBefore(items[0]); range.insertNode(make("3")); }],
+            ["importNode of a clone from another document", () => container.insertBefore(document.importNode(document.implementation.createHTMLDocument("").body.appendChild(make("3")), true), items[0])],
+            ["cloneNode of a connected element", () => container.insertBefore(items[2].cloneNode(true), items[0])],
+            ["outerHTML", () => { items[0].outerHTML = "<span data-id='3'></span><span data-id='1'></span>"; }],
+            ["insertAdjacentHTML", () => items[0].insertAdjacentHTML("beforebegin", "<b data-id='3'></b>")],
+            ["setHTMLUnsafe", () => { if (container.setHTMLUnsafe) container.setHTMLUnsafe("<i data-id='3'></i><i data-id='2'></i>"); }],
+            ["Range.surroundContents", () => { const range = document.createRange(); range.selectNodeContents(container); range.surroundContents(make("3")); }],
+            ["Range.deleteContents", () => { const range = document.createRange(); range.setStartBefore(items[0]); range.setEndAfter(items[1]); range.deleteContents(); }],
+            ["Range.extractContents", () => { const range = document.createRange(); range.setStartBefore(items[0]); range.setEndAfter(items[0]); range.extractContents(); }],
+        ];
+        for (const [description, operation] of operations) {
+            container.replaceChildren(...items);
+            items.forEach((item, index) => item.setAttribute("data-id", String(index + 1)));
+            warmIndex(document);
+            for (const value of ["1", "2", "3"])
+                checkValue(document, value, "before " + description);
+            operation();
+            for (const value of ["1", "2", "3"])
+                checkValue(document, value, "after " + description);
+        }
+    });
+}, "Elements with the attribute that enter the tree through other APIs");
+
+test(() => {
+    const iframe = document.createElement("iframe");
+    document.body.appendChild(iframe);
+    try {
+        const doc = iframe.contentDocument;
+        doc.open();
+        doc.write("<!DOCTYPE html><html><body><p data-id='a'></p><p data-id='b'></p>");
+        warmIndex(doc);
+        for (const value of ["a", "b", "c"])
+            checkValue(doc, value, "before the parser merges attributes");
+        // A repeated <body> or <html> start tag merges its attributes into the existing, connected element.
+        doc.write("<body data-id='b'>");
+        for (const value of ["a", "b", "c"])
+            checkValue(doc, value, "after a body start tag");
+        assert_equals(doc.querySelector("[data-id=\"b\"]"), doc.body);
+        warmIndex(doc);
+        doc.write("<html data-id='c'><p data-id='c'>");
+        for (const value of ["a", "b", "c"])
+            checkValue(doc, value, "after an html start tag");
+        assert_equals(doc.querySelector("[data-id=\"c\"]"), doc.documentElement);
+        doc.write("<body data-id='a'>");
+        for (const value of ["a", "b", "c"])
+            checkValue(doc, value, "after another body start tag that doesn't overwrite");
+        doc.close();
+        for (const value of ["a", "b", "c"])
+            checkValue(doc, value, "after the document was closed");
+    } finally {
+        iframe.remove();
+    }
+}, "The parser merges attributes into an existing html or body element");
+
+test(() => {
+    withItems(["1", "2", "3"], (container, items) => {
+        const observed = [];
+        const observer = new MutationObserver((records) => observed.push(...records));
+        observer.observe(container, { attributes: true, subtree: true });
+        warmIndex(document);
+        items[0].setAttribute("data-id", "3");
+        checkValue(document, "3", "with a MutationObserver observing the change");
+        checkValue(document, "1", "with a MutationObserver observing the change");
+        assert_equals(observer.takeRecords().length, 1);
+        observer.disconnect();
+    });
+}, "Attribute changes observed by a MutationObserver");
+</script>
+</body>
