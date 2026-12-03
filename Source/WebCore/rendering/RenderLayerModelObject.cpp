@@ -78,7 +78,6 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderLayerModelObject);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPaintServerCache);
 
-bool RenderLayerModelObject::s_hadLayer = false;
 bool RenderLayerModelObject::s_wasTransformed = false;
 bool RenderLayerModelObject::s_layerWasSelfPainting = false;
 
@@ -185,9 +184,8 @@ bool RenderLayerModelObject::hasSVGGroupingWillChangeProperty() const
 
 void RenderLayerModelObject::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
 {
-    s_hadLayer = hasLayer();
     s_wasTransformed = isTransformed();
-    if (s_hadLayer)
+    if (hasLayer())
         s_layerWasSelfPainting = layer()->isSelfPaintingLayer();
 
     CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
@@ -198,6 +196,8 @@ void RenderLayerModelObject::styleWillChange(Style::Difference diff, const Style
 
 void RenderLayerModelObject::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
+    auto hadLayer = hasLayer();
+
     // Read before updateFromStyle() and RenderLayer::styleChanged() refresh the transform.
     auto previousSVGTransform = oldStyle ? nominalTransformBeforeStyleChange(*oldStyle) : std::nullopt;
 
@@ -240,7 +240,7 @@ void RenderLayerModelObject::styleDidChange(Style::Difference diff, const Style:
 
     if (layer()) {
         protect(layer())->styleChanged(diff, oldStyle);
-        if (s_hadLayer && layer()->isSelfPaintingLayer() != s_layerWasSelfPainting)
+        if (hadLayer && layer()->isSelfPaintingLayer() != s_layerWasSelfPainting)
             setChildNeedsLayout();
     }
 
