@@ -2777,16 +2777,11 @@
 42267100 WGPU : GLSLTest.AliasingFunctionOutParams/* = SKIP
 42267100 WGPU : GLSLTest.AliasingFunctionOutParamsMultiple/* = SKIP
 42267100 WGPU : GLSLTest.AliasingFunctionInOutParams/* = SKIP
-42267100 WGPU : GLSLTest.MatrixScalarOps/* = SKIP
-42267100 WGPU : GLSLTest.MatrixNegate/* = SKIP
 42267100 WGPU : GLSLTest.AliasingFunctionInOutParamsMultiple/* = SKIP
 42267100 WGPU : GLSLTest.AliasingFunctionOutParamAndGlobal/* = SKIP
 42267100 WGPU : GLSLTest.ConstSamplerParameter/* = SKIP
 42267100 WGPU : GLSLTest.ConstInSamplerParameter/* = SKIP
 42267100 WGPU : GLSLTest.ConstSamplerParameterAsArgument/* = SKIP
-42267100 WGPU : GLSLTest.MatEquality/* = SKIP
-42267100 WGPU : GLSLTest.StructEquality/* = SKIP
-42267100 WGPU : GLSLTest.NestedStructEquality/* = SKIP
 42267100 WGPU : GLSLTest.FragDataPassedToFunctionNoDrawBuffers/* = SKIP
 42267100 WGPU : GLSLTest.FragDataPassedToFunctionOutNoDrawBuffers/* = SKIP
 42267100 AST WGPU : GLSLTestNoValidation.DepthRangeUniforms/* = SKIP

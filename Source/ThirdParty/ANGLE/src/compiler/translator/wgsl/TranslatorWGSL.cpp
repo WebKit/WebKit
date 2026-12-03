@@ -566,7 +566,8 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
         case TOperator::EOpVectorTimesMatrixAssign:
         case TOperator::EOpMatrixTimesScalarAssign:
         case TOperator::EOpMatrixTimesMatrixAssign:
-            if (isStatement(current))
+            // WGSL defines / and /= for scalars and vectors only, so a matrix /= is a function.
+            if (isStatement(current) && !(op == TOperator::EOpDivAssign && argType0->isMatrix()))
             {
                 return {GetOperatorString(op)};
             }
@@ -584,6 +585,11 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
         case TOperator::EOpMul:
             return {"*"};
         case TOperator::EOpDiv:
+            ASSERT(argType0->isMatrix() == argType1->isMatrix());
+            if (argType0->isMatrix() && argType1->isMatrix())
+            {
+                return OperatorInfo{nullptr, mPrelude->matrixDivide(*argType0)};
+            }
             return {"/"};
         // TODO(anglebug.com/42267100): Works different from GLSL for negative numbers.
         // https://github.com/gpuweb/gpuweb/discussions/2204#:~:text=not%20WGSL%3B%20etc.-,Inconsistent%20mod/%25%20operator,-At%20first%20glance
@@ -630,6 +636,12 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
         case TOperator::EOpLogicalAnd:
             return {"&&"};
         case TOperator::EOpNegative:
+            if (argType0->isMatrix())
+            {
+                // WGSL defines unary - for scalars and vectors only, so scale by -1.
+                return OperatorInfo{
+                    "", WGSLWrapperFunction{ImmutableString("(-1.0f * "), ImmutableString(")")}};
+            }
             return {"-"};
         case TOperator::EOpPositive:
             return {""};
@@ -704,8 +716,8 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
         case TOperator::EOpNotEqualComponentWise:
             return {"!="};
 
-        // TODO(anglebug.com/42267100): structs, matrices, and arrays are not comparable with WGSL's
-        // == or !=. Comparing vectors results in a component-wise comparison returning a boolean
+        // TODO(anglebug.com/42267100): arrays and structs containing arrays are not compared yet.
+        // Comparing vectors results in a component-wise comparison returning a boolean
         // vector, which is different from GLSL (which use equal(vec, vec) for component-wise
         // comparison)
         case TOperator::EOpEqual:
@@ -719,8 +731,12 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
                 (argType0->isMatrix() && argType1->isMatrix()))
 
             {
-                UNIMPLEMENTED();
-                return {"TODO_operator"};
+                if (argType0->isArray() || argType0->isStructureContainingArrays())
+                {
+                    UNIMPLEMENTED();
+                    return {"TODO_operator"};
+                }
+                return OperatorInfo{nullptr, mPrelude->equal(*argType0)};
             }
 
             return {"=="};
@@ -735,8 +751,12 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
                 (argType0->isArray() && argType1->isArray()) ||
                 (argType0->isMatrix() && argType1->isMatrix()))
             {
-                UNIMPLEMENTED();
-                return {"TODO_operator"};
+                if (argType0->isArray() || argType0->isStructureContainingArrays())
+                {
+                    UNIMPLEMENTED();
+                    return {"TODO_operator"};
+                }
+                return OperatorInfo{nullptr, mPrelude->notEqual(*argType0)};
             }
 
             return {"!="};

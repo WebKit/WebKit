@@ -24014,6 +24014,99 @@ void main()
     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
 }
 
+// Test that mat inequality works.
+TEST_P(GLSLTest, MatInequality)
+{
+    const char kFragmentShader[] = R"(precision mediump float;
+uniform vec4 u;
+void main()
+{
+    gl_FragColor = vec4(0, 0, 0, 1);
+    mat4 a = mat4(1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4);
+    if (a != mat4(u, u, u, u))
+        gl_FragColor.r = 1.0;
+    mat4 b = mat4(1.0);
+    if (b != mat4(u, u, u, u))
+        gl_FragColor.g = 1.0;
+}
+)";
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), kFragmentShader);
+    glUseProgram(program);
+    GLint u = glGetUniformLocation(program, "u");
+    glUniform4f(u, 1, 2, 3, 4);
+
+    drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f, 1.0f, true);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+}
+
+// Test that struct inequality works with vector, float, bool and matrix members.
+TEST_P(GLSLTest, StructInequality)
+{
+    const char kFragmentShader[] = R"(precision mediump float;
+uniform vec4 u;
+struct A {
+    vec4 i;
+    float f;
+    bool b;
+    mat2 m;
+};
+void main()
+{
+    gl_FragColor = vec4(0);
+    A a, c;
+    a.i = vec4(1,2,3,4);
+    a.f = 1.0;
+    a.b = true;
+    a.m = mat2(1.0, 2.0, 3.0, 4.0);
+    c.i = u;
+    c.f = 1.0;
+    c.b = true;
+    c.m = mat2(u.x, u.y, u.z, u.w);
+    if (a != c)
+        gl_FragColor.r = 1.0;
+    c.f = 2.0;
+    if (a != c)
+        gl_FragColor.g = 1.0;
+    c.f = 1.0;
+    c.b = false;
+    if (a != c)
+        gl_FragColor.b = 1.0;
+    c.b = true;
+    c.m[1][1] = 9.0;
+    if (a != c)
+        gl_FragColor.a = 1.0;
+}
+)";
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), kFragmentShader);
+    glUseProgram(program);
+    GLint u = glGetUniformLocation(program, "u");
+    glUniform4f(u, 1, 2, 3, 4);
+
+    drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f, 1.0f, true);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::cyan);
+}
+
+// Test that matrix division assignment works, as a statement and as an expression.
+TEST_P(GLSLTest, MatrixDivAssign)
+{
+    constexpr char kFS[] = R"(precision highp float;
+void main()
+{
+    gl_FragColor = vec4(0, 0, 0, 1);
+    mat2 m = mat2(2.0, 4.0, 6.0, 8.0);
+    m /= 2.0;
+    if (m[0][0] == 1.0 && m[0][1] == 2.0 && m[1][0] == 3.0 && m[1][1] == 4.0)
+        gl_FragColor.r = 1.0;
+    mat2 n = (m /= mat2(1.0, 2.0, 2.0, 4.0));
+    if (n[1][0] == 1.5 && m[1][0] == 1.5)
+        gl_FragColor.g = 1.0;
+}
+)";
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), kFS);
+    drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::yellow);
+}
+
 // Test that double underscores user defined name is allowed
 TEST_P(GLSLTest_ES3, DoubleUnderscoresName)
 {

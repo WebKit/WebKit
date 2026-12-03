@@ -10,6 +10,7 @@
 #include "compiler/translator/ImmutableString.h"
 #include "compiler/translator/ImmutableStringBuilder.h"
 #include "compiler/translator/Operator_autogen.h"
+#include "compiler/translator/Symbol.h"
 #include "compiler/translator/util.h"
 #include "compiler/translator/wgsl/Utils.h"
 
@@ -58,6 +59,11 @@ uint64_t InsertIntoMapWithUniqueId(uint64_t &idCounter, TMap<T, uint64_t> &map, 
     }
 
     return iterator->second;
+}
+
+bool NeedsEqualHelper(const TType &type)
+{
+    return !type.isArray() && (type.getStruct() || type.isMatrix());
 }
 }  // namespace
 
@@ -136,6 +142,12 @@ WGSLWrapperFunction WGSLProgramPrelude::assign(const TType &dest,
                                                TOperator op,
                                                WgslPointerAddressSpace addressSpace)
 {
+    if (op == EOpDivAssign && dest.isMatrix())
+    {
+        ASSERT(src.isMatrix());
+        // Register the matrix division function that the assignment function calls.
+        registerMatrixDivide(dest);
+    }
     uint64_t uniqueId = InsertIntoMapWithUniqueId(mUniqueFuncId, mAssigned, {dest, src, op});
 
     switch (addressSpace)
@@ -147,6 +159,56 @@ WGSLWrapperFunction WGSLProgramPrelude::assign(const TType &dest,
             return {BuildConcatenatedImmutableString(ConcatId("assignPriv", uniqueId), "(&"),
                     kEndParanthesis};
     }
+}
+
+WGSLProgramPrelude::FuncId WGSLProgramPrelude::registerMatrixDivide(const TType &matrixType)
+{
+    ASSERT(matrixType.isMatrix());
+
+    return InsertIntoMapWithUniqueId(mUniqueFuncId, mMatrixDivided, matrixType);
+}
+
+WGSLWrapperFunction WGSLProgramPrelude::matrixDivide(const TType &matrixType)
+{
+    return {BuildConcatenatedImmutableString(
+                ConcatId("matrixDiv", registerMatrixDivide(matrixType)), "("),
+            kEndParanthesis};
+}
+
+WGSLProgramPrelude::FuncId WGSLProgramPrelude::registerEqual(const TType &type)
+{
+    ASSERT(NeedsEqualHelper(type));
+
+    if (auto iterator = mEqualTypes.find(type); iterator != mEqualTypes.end())
+    {
+        return iterator->second;
+    }
+    const FuncId id = mUniqueFuncId++;
+    mEqualTypes.emplace(type, id);
+
+    if (const TStructure *structure = type.getStruct())
+    {
+        for (const TField *field : structure->fields())
+        {
+            if (NeedsEqualHelper(*field->type()))
+            {
+                registerEqual(*field->type());
+            }
+        }
+    }
+    return id;
+}
+
+WGSLWrapperFunction WGSLProgramPrelude::equal(const TType &type)
+{
+    return {BuildConcatenatedImmutableString(ConcatId("equal", registerEqual(type)), "("),
+            kEndParanthesis};
+}
+
+WGSLWrapperFunction WGSLProgramPrelude::notEqual(const TType &type)
+{
+    return {BuildConcatenatedImmutableString("!", ConcatId("equal", registerEqual(type)), "("),
+            kEndParanthesis};
 }
 
 void WGSLProgramPrelude::outputPrelude(TInfoSinkBase &sink)
@@ -236,12 +298,100 @@ void WGSLProgramPrelude::outputPrelude(TInfoSinkBase &sink)
 
             sink << "fn " << funcName << "(dest : ptr<" << addressSpace << ", " << destTypeStr.str()
                  << ">, src : " << srcTypeStr.str() << ") -> " << destTypeStr.str() << "  {\n";
-            sink << "  *dest " << GetOperatorString(assigned.first.op) << " src;\n";
+            if (assigned.first.op == EOpDivAssign && assigned.first.dest.isMatrix())
+            {
+                sink << "  *dest = "
+                     << ConcatId("matrixDiv", mMatrixDivided.at(assigned.first.dest))
+                     << "(*dest, src);\n";
+            }
+            else
+            {
+                sink << "  *dest " << GetOperatorString(assigned.first.op) << " src;\n";
+            }
             sink << "  return *dest;\n";
             sink << "}\n";
         };
         genAssignment(ImmutableString("private"), ConcatId("assignPriv", assigned.second));
         genAssignment(ImmutableString("function"), ConcatId("assignFunc", assigned.second));
+    }
+
+    for (const std::pair<const TType, FuncId> &elem : mMatrixDivided)
+    {
+        TStringStream typeStr;
+        WriteWgslType(typeStr, elem.first, {});
+
+        sink << "fn " << ConcatId("matrixDiv", elem.second) << "(a : " << typeStr.str()
+             << ", b : " << typeStr.str() << ") -> " << typeStr.str() << " {\n";
+        sink << "  return " << typeStr.str() << "(";
+        for (int i = 0; i < elem.first.getCols(); i++)
+        {
+            if (i != 0)
+            {
+                sink << ", ";
+            }
+            sink << "a[" << i << "] / b[" << i << "]";
+        }
+        sink << ");\n";
+        sink << "}\n";
+    }
+
+    auto writeEqual = [&](const TType &type, const TString &lhs, const TString &rhs) {
+        if (NeedsEqualHelper(type))
+        {
+            sink << ConcatId("equal", mEqualTypes.at(type)) << "(" << lhs << ", " << rhs << ")";
+        }
+        else if (type.isVector())
+        {
+            sink << "all(" << lhs << " == " << rhs << ")";
+        }
+        else
+        {
+            sink << lhs << " == " << rhs;
+        }
+    };
+    for (const std::pair<const TType, FuncId> &elem : mEqualTypes)
+    {
+        const TType &type = elem.first;
+        TStringStream typeStr;
+        WriteWgslType(typeStr, type, {});
+
+        sink << "fn " << ConcatId("equal", elem.second) << "(a : " << typeStr.str()
+             << ", b : " << typeStr.str() << ") -> bool {\n";
+        if (const TStructure *structure = type.getStruct())
+        {
+            sink << "  return ";
+            bool isFirstField = true;
+            for (const TField *field : structure->fields())
+            {
+                ASSERT(!field->type()->isArray());
+                TStringStream fieldName;
+                WriteNameOf(fieldName, field->symbolType(), field->name(), kUserVariableNamePrefix);
+
+                if (!isFirstField)
+                {
+                    sink << " && ";
+                }
+                isFirstField = false;
+                writeEqual(*field->type(), TString("a.") + fieldName.str(),
+                           TString("b.") + fieldName.str());
+            }
+            sink << ";\n";
+        }
+        else
+        {
+            ASSERT(type.isMatrix());
+            sink << "  return ";
+            for (int i = 0; i < type.getCols(); i++)
+            {
+                if (i != 0)
+                {
+                    sink << " && ";
+                }
+                sink << "all(a[" << i << "] == b[" << i << "])";
+            }
+            sink << ";\n";
+        }
+        sink << "}\n";
     }
 }
 

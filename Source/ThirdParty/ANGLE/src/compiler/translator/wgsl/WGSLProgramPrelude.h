@@ -40,10 +40,17 @@ class WGSLProgramPrelude
                                TOperator op,
                                WgslPointerAddressSpace addressSpace);
 
+    WGSLWrapperFunction matrixDivide(const TType &matrixType);
+    WGSLWrapperFunction equal(const TType &type);
+    WGSLWrapperFunction notEqual(const TType &type);
+
     void outputPrelude(TInfoSinkBase &sink);
 
   private:
     using FuncId = uint64_t;
+
+    FuncId registerMatrixDivide(const TType &matrixType);
+    FuncId registerEqual(const TType &type);
 
     FuncId mUniqueFuncId = 0;
 
@@ -51,6 +58,8 @@ class WGSLProgramPrelude
     TMap<TType, FuncId> mPreDecrementedTypes;
     TMap<TType, FuncId> mPostIncrementedTypes;
     TMap<TType, FuncId> mPostDecrementedTypes;
+    TMap<TType, FuncId> mMatrixDivided;
+    TMap<TType, FuncId> mEqualTypes;
 
     struct Assignment
     {

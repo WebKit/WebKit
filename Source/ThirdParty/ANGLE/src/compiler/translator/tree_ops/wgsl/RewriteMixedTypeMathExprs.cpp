@@ -191,13 +191,6 @@ bool MixedTypeMathExprTraverser::visitBinary(Visit visit, TIntermBinary *binNode
                 break;
             }
 
-            // TODO(anglebug.com/42267100): WGSL does not support component-wise matrix division.
-            if (nonScalarNode->isMatrix() &&
-                (binNode->getOp() == EOpDiv || binNode->getOp() == EOpDivAssign))
-            {
-                UNIMPLEMENTED();
-            }
-
             TIntermNode *nonScalarConstructor =
                 convertScalarToNonScalar(nonScalarNode->getType(), scalarNode);
             queueReplacementWithParent(binNode, scalarNode, nonScalarConstructor,
