@@ -51,6 +51,7 @@ namespace WebCore {
 class AnimationEffect;
 class AnimationEventBase;
 class AnimationTimeline;
+class AnimationTrigger;
 class Document;
 class KeyframeEffect;
 
@@ -157,6 +158,9 @@ public:
     void setRangeStart(Style::SingleAnimationRangeStart&&, Style::ZoomFactor);
     void setRangeEnd(Style::SingleAnimationRangeEnd&&, Style::ZoomFactor);
     const ResolvableTimelineRange& range() LIFETIME_BOUND { return m_timelineRange; }
+
+    AnimationTrigger* trigger() const { return m_trigger.get(); }
+    void setTrigger(RefPtr<AnimationTrigger>&&);
 
     bool needsTick() const;
     enum class ShouldDispatchProgressEvent : bool { No, Yes };
@@ -272,6 +276,7 @@ private:
     uint64_t m_globalPosition { 0 };
 
     ResolvableTimelineRange m_timelineRange;
+    RefPtr<AnimationTrigger> m_trigger;
 };
 
 } // namespace WebCore

@@ -2914,6 +2914,9 @@
 		71A57DF2154BE25C0009D120 /* SVGPathUtilities.h in Headers */ = {isa = PBXBuildFile; fileRef = 71A57DF0154BE25C0009D120 /* SVGPathUtilities.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		71A58196236F467600D81A24 /* KeyframeEffectStack.h in Headers */ = {isa = PBXBuildFile; fileRef = 71A58193236F466400D81A24 /* KeyframeEffectStack.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		71B28427203CEC4C0036AA5D /* JSCSSAnimation.h in Headers */ = {isa = PBXBuildFile; fileRef = 71B28426203CEC0D0036AA5D /* JSCSSAnimation.h */; };
+		71B362FA30BEBBB000D2B2D6 /* AnimationTriggerOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = 71B362F630BEBB9D00D2B2D6 /* AnimationTriggerOptions.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		71B362F930BEBBB000D2B2D6 /* AnimationTriggerBehavior.h in Headers */ = {isa = PBXBuildFile; fileRef = 71B362F430BEBB9D00D2B2D6 /* AnimationTriggerBehavior.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		71B362F830BEBBB000D2B2D6 /* AnimationTrigger.h in Headers */ = {isa = PBXBuildFile; fileRef = 71B362F130BEBB9D00D2B2D6 /* AnimationTrigger.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		71B5AB2621F1D9F400376E5C /* PointerCaptureController.h in Headers */ = {isa = PBXBuildFile; fileRef = 71B5AB2421F1D9E200376E5C /* PointerCaptureController.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		71B7EE0D21B5C6870031C1EF /* TouchAction.h in Headers */ = {isa = PBXBuildFile; fileRef = 71AEE4EB21B5A49C00DDB036 /* TouchAction.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		71BF4C3229B098A8008344FC /* AcceleratedEffectStack.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 71BF4C2E29B098A7008344FC /* AcceleratedEffectStack.cpp */; };
@@ -14398,6 +14401,13 @@
 		71B0460A1DD3C2EE00EE19CF /* status-support.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; path = "status-support.js"; sourceTree = "<group>"; };
 		71B28424203CEC0B0036AA5D /* JSCSSAnimation.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSCSSAnimation.cpp; sourceTree = "<group>"; };
 		71B28426203CEC0D0036AA5D /* JSCSSAnimation.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSCSSAnimation.h; sourceTree = "<group>"; };
+		71B362F730BEBB9D00D2B2D6 /* AnimationTriggerOptions.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = AnimationTriggerOptions.idl; sourceTree = "<group>"; };
+		71B362F630BEBB9D00D2B2D6 /* AnimationTriggerOptions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AnimationTriggerOptions.h; sourceTree = "<group>"; };
+		71B362F530BEBB9D00D2B2D6 /* AnimationTriggerBehavior.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = AnimationTriggerBehavior.idl; sourceTree = "<group>"; };
+		71B362F430BEBB9D00D2B2D6 /* AnimationTriggerBehavior.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AnimationTriggerBehavior.h; sourceTree = "<group>"; };
+		71B362F330BEBB9D00D2B2D6 /* AnimationTrigger.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = AnimationTrigger.idl; sourceTree = "<group>"; };
+		71B362F230BEBB9D00D2B2D6 /* AnimationTrigger.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AnimationTrigger.cpp; sourceTree = "<group>"; };
+		71B362F130BEBB9D00D2B2D6 /* AnimationTrigger.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AnimationTrigger.h; sourceTree = "<group>"; };
 		71B5AB2421F1D9E200376E5C /* PointerCaptureController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PointerCaptureController.h; sourceTree = "<group>"; };
 		71B5AB2521F1D9E300376E5C /* PointerCaptureController.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PointerCaptureController.cpp; sourceTree = "<group>"; };
 		71BDCDEC2C98061200D7F253 /* EffectTiming.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = EffectTiming.cpp; sourceTree = "<group>"; };
@@ -32089,6 +32099,13 @@
 				71025EC91F99F096004A250C /* AnimationTimeline.idl */,
 				7181A16B244F0F2D007D8A24 /* AnimationTimelinesController.cpp */,
 				7181A169244F0F2C007D8A24 /* AnimationTimelinesController.h */,
+				71B362F230BEBB9D00D2B2D6 /* AnimationTrigger.cpp */,
+				71B362F130BEBB9D00D2B2D6 /* AnimationTrigger.h */,
+				71B362F330BEBB9D00D2B2D6 /* AnimationTrigger.idl */,
+				71B362F430BEBB9D00D2B2D6 /* AnimationTriggerBehavior.h */,
+				71B362F530BEBB9D00D2B2D6 /* AnimationTriggerBehavior.idl */,
+				71B362F630BEBB9D00D2B2D6 /* AnimationTriggerOptions.h */,
+				71B362F730BEBB9D00D2B2D6 /* AnimationTriggerOptions.idl */,
 				7156BC9F21CA350600534397 /* BasicEffectTiming.h */,
 				BC5EBA0E0E823E4700B25965 /* BlendingKeyframes.cpp */,
 				BC5EBA0F0E823E4700B25965 /* BlendingKeyframes.h */,
@@ -44749,6 +44766,9 @@
 				714C7C671FDAD2A900F2BEE1 /* AnimationPlaybackEventInit.h in Headers */,
 				71025ECD1F99F0CE004A250C /* AnimationTimeline.h in Headers */,
 				7181A16C244F0F40007D8A24 /* AnimationTimelinesController.h in Headers */,
+				71B362F830BEBBB000D2B2D6 /* AnimationTrigger.h in Headers */,
+				71B362F930BEBBB000D2B2D6 /* AnimationTriggerBehavior.h in Headers */,
+				71B362FA30BEBBB000D2B2D6 /* AnimationTriggerOptions.h in Headers */,
 				0F580FAF149800D400FB5BD8 /* AnimationUtilities.h in Headers */,
 				A4C123B1612DD272D1371C17 /* AnnexBUtilities.h in Headers */,
 				57152B5A21CB3E88000C37CA /* ApduCommand.h in Headers */,

@@ -29,6 +29,7 @@
 #include "AnimationEffect.h"
 #include "AnimationPlaybackEvent.h"
 #include "AnimationTimeline.h"
+#include "AnimationTrigger.h"
 #include "CSSAnimationEvent.h"
 #include "CSSSerializationContext.h"
 #include "CSSStyleProperties.h"
@@ -2078,6 +2079,11 @@ void WebAnimation::progressBasedTimelineSourceDidChangeMetrics()
     ASSERT(m_timeline && m_timeline->isProgressBased());
     if (RefPtr effect = m_effect)
         effect->animationProgressBasedTimelineSourceDidChangeMetrics(range());
+}
+
+void WebAnimation::setTrigger(RefPtr<AnimationTrigger>&& trigger)
+{
+    m_trigger = WTF::move(trigger);
 }
 
 } // namespace WebCore
