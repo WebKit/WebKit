@@ -43,10 +43,10 @@ class PlacedGridItem;
 class UnplacedGridItem;
 
 struct BaselineSharingGroup;
-struct FlowRelativeAreaLines;
 struct ComputedSizes;
 struct FlexTrack;
 struct GridAreaLines;
+struct GridAutoFlowRelativeAreaLines;
 struct GridItemRect;
 struct TrackSizingFunctions;
 struct TrackSizingItem;

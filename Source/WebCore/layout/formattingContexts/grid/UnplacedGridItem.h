@@ -38,11 +38,10 @@ class GridLayout;
 // https://drafts.csswg.org/css-grid-1/#grid-auto-flow-property:
 // "row: The auto-placement algorithm places items by filling each row in turn, adding new rows as necessary."
 // The auto-flow tracks are the tracks that grid-auto-flow names (rows for row, columns for column): the implicit
-// grid grows by adding them. The non-auto-flow tracks are the others. GridItemPlacer is the only place that maps
-// between these and the columns and rows of the style and of GridAreaLines.
+// grid grows by adding them. The non-auto-flow tracks are the others.
 //
 // A grid area in the flow-relative terms: the lines of the non-auto-flow tracks and of the auto-flow tracks it spans.
-struct FlowRelativeAreaLines {
+struct GridAutoFlowRelativeAreaLines {
     size_t nonAutoFlowStartLine { 0 };
     size_t nonAutoFlowEndLine { 0 };
     size_t autoFlowStartLine { 0 };

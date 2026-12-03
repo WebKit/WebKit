@@ -32,7 +32,7 @@
 
 namespace WebCore::Layout {
 
-struct GridAutoFlowOptions;
+enum class PackingStrategy : bool;
 
 // https://drafts.csswg.org/css-grid-1/#implicit-grids
 class ImplicitGrid {
@@ -47,24 +47,24 @@ public:
     size_t autoFlowTracksCount() const { return m_gridMatrix.size(); }
     size_t nonAutoFlowTracksCount() const { return m_nonAutoFlowTracksCount; }
 
-    FlowRelativeAreaLines insertUnplacedGridItem(const UnplacedGridItem&);
-    FlowRelativeAreaLines insertDefiniteAutoFlowItem(const UnplacedGridItem&, GridAutoFlowOptions);
+    GridAutoFlowRelativeAreaLines insertUnplacedGridItem(const UnplacedGridItem&);
+    GridAutoFlowRelativeAreaLines insertDefiniteAutoFlowItem(const UnplacedGridItem&, PackingStrategy);
     void determineImplicitGridNonAutoFlowTracks(const UnplacedGridItems&);
-    FlowRelativeAreaLines insertAutoPositionedItem(const UnplacedGridItem&, GridAutoFlowOptions);
+    GridAutoFlowRelativeAreaLines insertAutoPositionedItem(const UnplacedGridItem&, PackingStrategy);
 
 private:
     using AutoFlowTrackCursors = HashMap<size_t, size_t>;
     NODELETE std::optional<size_t> findFirstAvailableNonAutoFlowPosition(WTF::Range<size_t> autoFlowRange, size_t nonAutoFlowSpan, size_t startSearchPosition) const;
-    std::optional<size_t> findNonAutoFlowPositionForDefiniteAutoFlowItem(WTF::Range<size_t> autoFlowRange, size_t nonAutoFlowSpan, GridAutoFlowOptions) const;
+    std::optional<size_t> findNonAutoFlowPositionForDefiniteAutoFlowItem(WTF::Range<size_t> autoFlowRange, size_t nonAutoFlowSpan, PackingStrategy) const;
     void growNonAutoFlowTracksForDefiniteAutoFlowItem(size_t nonAutoFlowSpan, WTF::Range<size_t> autoFlowRange);
     NODELETE bool isCellRangeEmpty(WTF::Range<size_t> nonAutoFlowRange, WTF::Range<size_t> autoFlowRange) const;
-    NODELETE FlowRelativeAreaLines markAreaAsOccupied(WTF::Range<size_t> nonAutoFlowRange, WTF::Range<size_t> autoFlowRange);
+    NODELETE GridAutoFlowRelativeAreaLines markAreaAsOccupied(WTF::Range<size_t> nonAutoFlowRange, WTF::Range<size_t> autoFlowRange);
 
     // Helper functions for auto-positioned items
     void growNonAutoFlowTracksToFit(size_t requiredCount);
     void growAutoFlowTracksToFit(size_t requiredAutoFlowIndex);
-    FlowRelativeAreaLines placeAutoPositionedItemWithDefiniteNonAutoFlowPosition(const UnplacedGridItem&, GridAutoFlowOptions);
-    FlowRelativeAreaLines placeAutoPositionedItemWithAutoPositionInBothAxes(const UnplacedGridItem&, GridAutoFlowOptions);
+    GridAutoFlowRelativeAreaLines placeAutoPositionedItemWithDefiniteNonAutoFlowPosition(const UnplacedGridItem&, PackingStrategy);
+    GridAutoFlowRelativeAreaLines placeAutoPositionedItemWithAutoPositionInBothAxes(const UnplacedGridItem&, PackingStrategy);
 
     GridMatrix m_gridMatrix;
 
