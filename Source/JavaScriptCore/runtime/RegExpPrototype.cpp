@@ -831,13 +831,22 @@ static NEVER_INLINE JSArray* tryAddToRegExpSplitCache(JSGlobalObject* globalObje
         JSString* string = nullptr;
         const bool isPotentiallyIdentifier = length && isASCIIIdentifierStart(input.codeUnitAt(start));
         if (makeAtomStringsArray && isPotentiallyIdentifier) {
-            auto subView = input.substring(start, length);
-            auto identifier = subView.is8Bit() ? Identifier::fromString(vm, subView.span8()) : Identifier::fromString(vm, subView.span16());
+            if (length == input.length()) {
+                ASSERT(!start);
+                if (!inputString->isDefinitelyAtom()) [[unlikely]]
+                    inputString->markAsAtom();
+                string = vm.atomStringToJSStringMap.ensureValue(subject->impl(), [&] {
+                    return inputString;
+                });
+            } else {
+                auto subView = input.substring(start, length);
+                auto identifier = subView.is8Bit() ? Identifier::fromString(vm, subView.span8()) : Identifier::fromString(vm, subView.span16());
 
-            DeferGC defer(vm);
-            string = vm.atomStringToJSStringMap.ensureValue(identifier.impl(), [&] {
-                return jsString(vm, identifier.string());
-            });
+                DeferGC defer(vm);
+                string = vm.atomStringToJSStringMap.ensureValue(identifier.impl(), [&] {
+                    return jsString(vm, identifier.string());
+                });
+            }
         } else {
             string = jsSubstringOfResolved(vm, inputString, start, length);
             encounteredNonAtoms = true;
