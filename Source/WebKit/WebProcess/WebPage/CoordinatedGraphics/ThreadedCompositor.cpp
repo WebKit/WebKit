@@ -715,7 +715,7 @@ void ThreadedCompositor::updateFPSCounterGeometry()
         return;
 
     m_fpsCounter.displayedFPS = m_fpsCounter.lastFPS;
-    m_fpsCounter.fpsString = String::number(m_fpsCounter.lastFPS).ascii();
+    m_fpsCounter.fpsString = makeLossyASCIICString(String::number(m_fpsCounter.lastFPS));
 
     const auto& font = fpsCounterFont();
     SkRect textBounds;

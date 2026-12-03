@@ -189,7 +189,7 @@ GStreamerInternalVideoDecoder::GStreamerInternalVideoDecoder(const String& codec
     , m_rotation(config.rotation)
     , m_isMirrored(config.isMirrored)
 {
-    GST_DEBUG_OBJECT(element.get(), "Configuring decoder for codec %s", codecName.ascii().data());
+    GST_DEBUG_OBJECT(element.get(), "Configuring decoder for codec %s", makeLossyASCIICString(codecName).data());
     configureVideoDecoderForHarnessing(element);
 
 #if USE(GSTREAMER_GL)
@@ -230,7 +230,7 @@ GStreamerInternalVideoDecoder::GStreamerInternalVideoDecoder(const String& codec
         if (!gst_element_factory_can_sink_all_caps(factory, m_inputCaps.get()))
             parser = "h265parse"_s;
     } else {
-        GST_ERROR("Codec %s not wired in yet", codecName.ascii().data());
+        GST_ERROR("Codec %s not wired in yet", makeLossyASCIICString(codecName).data());
         return;
     }
 

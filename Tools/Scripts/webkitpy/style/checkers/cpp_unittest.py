@@ -7254,8 +7254,8 @@ class WebKitStyleTest(CppStyleTestBase):
             'foo.cpp')
 
         self.assert_lint(
-            'LOG(Network, "Loading %s", url.string().ascii().data());',
-            "Pass 'makeUTF8CString(string)' instead of 'string.ascii().data()' to 'LOG()'. It converts typed strings itself, and ASCII conversion loses non-ASCII characters."
+            'LOG(Network, "Loading %s", makeLossyASCIICString(url.string()).data());',
+            "Pass 'makeUTF8CString(string)' instead of 'makeLossyASCIICString(string).data()' to 'LOG()'. It converts typed strings itself, and ASCII conversion loses non-ASCII characters."
             "  [runtime/log_string_conversion] [4]",
             'foo.cpp')
 
@@ -7267,6 +7267,11 @@ class WebKitStyleTest(CppStyleTestBase):
 
         self.assert_lint(
             'RELEASE_LOG(Network, "Loading %s", makeUTF8CString(url.string()));',
+            '',
+            'foo.cpp')
+
+        self.assert_lint(
+            'RELEASE_LOG(Network, "Loading %s", makeLossyASCIICString(url.string()));',
             '',
             'foo.cpp')
 

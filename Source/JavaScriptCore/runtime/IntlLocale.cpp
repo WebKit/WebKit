@@ -94,7 +94,7 @@ bool LocaleIDBuilder::initialize(const String& tag)
     if (!isStructurallyValidLanguageTag(tag))
         return false;
     ASSERT(tag.containsOnlyASCII());
-    m_buffer = localeIDBufferForLanguageTagWithNullTerminator(tag.ascii());
+    m_buffer = localeIDBufferForLanguageTagWithNullTerminator(makeLossyASCIICString(tag));
     return m_buffer.size();
 }
 
@@ -973,7 +973,7 @@ JSValue IntlLocale::timeZones(JSGlobalObject* globalObject)
         return jsUndefined();
 
     UErrorCode status = U_ZERO_ERROR;
-    auto enumeration = std::unique_ptr<UEnumeration, ICUDeleter<uenum_close>>(ucal_openTimeZoneIDEnumeration(UCAL_ZONE_TYPE_CANONICAL, region.ascii().data(), nullptr, &status));
+    auto enumeration = std::unique_ptr<UEnumeration, ICUDeleter<uenum_close>>(ucal_openTimeZoneIDEnumeration(UCAL_ZONE_TYPE_CANONICAL, makeLossyASCIICString(region).data(), nullptr, &status));
     if (!U_SUCCESS(status)) {
         throwTypeError(globalObject, scope, "invalid locale"_s);
         return { };

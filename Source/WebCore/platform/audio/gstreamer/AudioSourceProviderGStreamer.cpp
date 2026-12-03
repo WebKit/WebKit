@@ -105,7 +105,7 @@ void AudioSourceProviderGStreamer::initialize()
     initializeAudioSourceProviderDebugCategory();
 
     static Atomic<uint64_t> nProvider = 0;
-    m_providerId = makeString("webkit-audio-source-provider-"_s, nProvider.exchangeAdd(1)).ascii();
+    m_providerId = makeLossyASCIICString(makeString("webkit-audio-source-provider-"_s, nProvider.exchangeAdd(1)));
 }
 
 #if ENABLE(MEDIA_STREAM)

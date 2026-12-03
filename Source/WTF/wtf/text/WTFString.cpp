@@ -384,11 +384,6 @@ Vector<String> String::splitAllowingEmptyEntries(StringView separator) const
     return splitInternal<true>(separator);
 }
 
-ASCIICString String::ascii() const
-{
-    return StringView { *this }.ascii();
-}
-
 Latin1CString String::latin1() const
 {
     // Basic Latin1 (ISO) encoding - Unicode characters 0..255 are
@@ -590,7 +585,7 @@ Vector<char> asciiDebug(StringImpl* impl)
             buffer.append('\\', 'u', hex(ch, 4));
         }
     }
-    return { buffer.toString().ascii().spanIncludingNullTerminator() };
+    return { makeLossyASCIICString(buffer.toString()).spanIncludingNullTerminator() };
 }
 
 Vector<char> asciiDebug(String& string)

@@ -128,7 +128,7 @@ std::expected<Ref<GStreamerVideoEncoder>, String> GStreamerVideoEncoder::create(
     Ref internalEncoder = encoder->m_internalEncoder;
     auto error = internalEncoder->initialize(codecName);
     if (!error.isEmpty()) {
-        GST_WARNING("Error creating encoder: %s", error.ascii().data());
+        GST_WARNING("Error creating encoder: %s", makeLossyASCIICString(error).data());
         return makeUnexpected(makeString("GStreamer encoding initialization failed with error: "_s, error));
     }
 
@@ -306,7 +306,7 @@ GStreamerInternalVideoEncoder::~GStreamerInternalVideoEncoder()
 
 String GStreamerInternalVideoEncoder::initialize(const String& codecName)
 {
-    GST_DEBUG_OBJECT(m_harness->element(), "Initializing encoder for codec %s", codecName.ascii().data());
+    GST_DEBUG_OBJECT(m_harness->element(), "Initializing encoder for codec %s", makeLossyASCIICString(codecName).data());
     IntSize size { static_cast<int>(m_config.width), static_cast<int>(m_config.height) };
 
     if ((codecName == "vp8"_s || codecName == "vp08"_s) && (size.width() >= 30000 || size.height() >= 30000)) {

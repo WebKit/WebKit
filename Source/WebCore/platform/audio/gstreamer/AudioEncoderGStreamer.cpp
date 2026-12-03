@@ -109,7 +109,7 @@ Ref<AudioEncoder::CreatePromise> GStreamerAudioEncoder::create(const String& cod
     auto internalEncoder = GStreamerInternalAudioEncoder::create(WTF::move(descriptionCallback), WTF::move(outputCallback), WTF::move(element));
     auto error = internalEncoder->initialize(codecName, config);
     if (!error.isEmpty()) {
-        GST_WARNING("Error creating encoder: %s", error.ascii().data());
+        GST_WARNING("Error creating encoder: %s", makeLossyASCIICString(error).data());
         return CreatePromise::createAndReject(makeString("GStreamer encoding initialization failed with error: "_s, codecName));
     }
     auto encoder = adoptRef(*new GStreamerAudioEncoder(WTF::move(internalEncoder)));
@@ -166,7 +166,7 @@ GStreamerInternalAudioEncoder::GStreamerInternalAudioEncoder(AudioEncoder::Descr
     static Atomic<uint64_t> counter = 0;
     auto binName = makeString("audio-encoder-"_s, unsafeSpan(GST_OBJECT_NAME(m_encoder.get())), '-', counter.exchangeAdd(1));
 
-    GRefPtr<GstElement> harnessedElement = gst_bin_new(binName.ascii().data());
+    GRefPtr<GstElement> harnessedElement = gst_bin_new(makeLossyASCIICString(binName).data());
     auto audioconvert = gst_element_factory_make("audioconvert", nullptr);
     auto audioresample = gst_element_factory_make("audioresample", nullptr);
     m_inputCapsFilter = gst_element_factory_make("capsfilter", nullptr);
@@ -253,7 +253,7 @@ GStreamerInternalAudioEncoder::~GStreamerInternalAudioEncoder()
 
 String GStreamerInternalAudioEncoder::initialize(const String& codecName, const AudioEncoder::Config& config)
 {
-    GST_DEBUG_OBJECT(m_harness->element(), "Initializing encoder for codec %s", codecName.ascii().data());
+    GST_DEBUG_OBJECT(m_harness->element(), "Initializing encoder for codec %s", makeLossyASCIICString(codecName).data());
 
     auto name = GMallocString::unsafeAdoptFromUTF8(gst_element_get_name(m_encoder.get()));
     if (codecName.startsWith("mp4a"_s)) {
@@ -302,7 +302,7 @@ String GStreamerInternalAudioEncoder::initialize(const String& codecName, const 
             // The frame-size property is expressed in milli-seconds, the value in parameters is
             // expressed in micro-seconds.
             auto frameSize = makeString(parameters->frameDuration / 1000);
-            gst_util_set_object_arg(G_OBJECT(m_encoder.get()), "frame-size", frameSize.ascii().data());
+            gst_util_set_object_arg(G_OBJECT(m_encoder.get()), "frame-size", makeLossyASCIICString(frameSize).data());
         }
         m_outputCaps = adoptGRef(gst_caps_new_empty_simple("audio/x-opus"));
     } else if (codecName == "alaw"_s)

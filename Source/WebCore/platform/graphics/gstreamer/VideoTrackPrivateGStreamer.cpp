@@ -88,7 +88,7 @@ void VideoTrackPrivateGStreamer::capsChanged(TrackID streamId, GRefPtr<GstCaps>&
         return;
 
     auto configuration = this->configuration();
-    GST_DEBUG_OBJECT(m_data->objectForLogging(), "Setting codec to %s", codec.ascii().data());
+    GST_DEBUG_OBJECT(m_data->objectForLogging(), "Setting codec to %s", makeLossyASCIICString(codec).data());
     configuration.codec = WTF::move(codec);
     setConfiguration(WTF::move(configuration));
 }

@@ -86,7 +86,7 @@ void AudioTrackPrivateGStreamer::capsChanged(TrackID streamId, GRefPtr<GstCaps>&
     if (codec.isEmpty())
         return;
 
-    GST_DEBUG_OBJECT(m_data->objectForLogging(), "Setting codec to %s", codec.ascii().data());
+    GST_DEBUG_OBJECT(m_data->objectForLogging(), "Setting codec to %s", makeLossyASCIICString(codec).data());
     auto configuration = this->configuration();
     configuration.codec = WTF::move(codec);
     setConfiguration(WTF::move(configuration));

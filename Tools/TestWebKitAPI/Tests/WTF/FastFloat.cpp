@@ -62,7 +62,7 @@ static void expectSameAsParseJSONDouble(const String& text)
     EXPECT_EQ(parsedLength, characters.size());
 
     double actual = WTF::parseDoubleFromDecimalDigits(mantissa, exponent, digitCount);
-    EXPECT_EQ(std::bit_cast<uint64_t>(actual), std::bit_cast<uint64_t>(*expected)) << text.ascii().data();
+    EXPECT_EQ(std::bit_cast<uint64_t>(actual), std::bit_cast<uint64_t>(*expected)) << makeLossyASCIICString(text).data();
 }
 
 TEST(WTF_FastFloat, ParseDoubleFromDecimalDigits)

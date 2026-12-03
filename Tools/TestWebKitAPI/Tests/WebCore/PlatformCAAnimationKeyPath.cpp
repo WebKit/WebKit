@@ -32,28 +32,28 @@ namespace TestWebKitAPI {
 TEST(PlatformCAAnimation, makeKeyPath)
 {
     auto translate = WebCore::PlatformCAAnimation::makeKeyPath(WebCore::AnimatedProperty::Translate);
-    EXPECT_STREQ(translate.ascii().data(), "transform");
+    EXPECT_STREQ(makeLossyASCIICString(translate).data(), "transform");
 
     auto scale = WebCore::PlatformCAAnimation::makeKeyPath(WebCore::AnimatedProperty::Scale);
-    EXPECT_STREQ(scale.ascii().data(), "transform");
+    EXPECT_STREQ(makeLossyASCIICString(scale).data(), "transform");
 
     auto rotate = WebCore::PlatformCAAnimation::makeKeyPath(WebCore::AnimatedProperty::Rotate);
-    EXPECT_STREQ(rotate.ascii().data(), "transform");
+    EXPECT_STREQ(makeLossyASCIICString(rotate).data(), "transform");
 
     auto transform = WebCore::PlatformCAAnimation::makeKeyPath(WebCore::AnimatedProperty::Transform);
-    EXPECT_STREQ(transform.ascii().data(), "transform");
+    EXPECT_STREQ(makeLossyASCIICString(transform).data(), "transform");
 
     auto opacity = WebCore::PlatformCAAnimation::makeKeyPath(WebCore::AnimatedProperty::Opacity);
-    EXPECT_STREQ(opacity.ascii().data(), "opacity");
+    EXPECT_STREQ(makeLossyASCIICString(opacity).data(), "opacity");
 
     auto backgroundColor = WebCore::PlatformCAAnimation::makeKeyPath(WebCore::AnimatedProperty::BackgroundColor);
-    EXPECT_STREQ(backgroundColor.ascii().data(), "backgroundColor");
+    EXPECT_STREQ(makeLossyASCIICString(backgroundColor).data(), "backgroundColor");
 
     auto filter = WebCore::PlatformCAAnimation::makeKeyPath(WebCore::AnimatedProperty::Filter, WebCore::FilterOperation::Type::Grayscale, 2);
-    EXPECT_STREQ(filter.ascii().data(), "filters.filter_2.inputAmount");
+    EXPECT_STREQ(makeLossyASCIICString(filter).data(), "filters.filter_2.inputAmount");
 
     auto backdropFilter = WebCore::PlatformCAAnimation::makeKeyPath(WebCore::AnimatedProperty::WebkitBackdropFilter);
-    EXPECT_STREQ(backdropFilter.ascii().data(), "backdropFilters");
+    EXPECT_STREQ(makeLossyASCIICString(backdropFilter).data(), "backdropFilters");
 }
 
 static void validateGeneratedKeyPath(WebCore::AnimatedProperty animatedProperty, WebCore::FilterOperation::Type filterOperationType = WebCore::FilterOperation::Type::None, int index = 0)

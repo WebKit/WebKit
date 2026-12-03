@@ -108,7 +108,7 @@ String WebSocketHandshake::getExpectedWebSocketAccept(const String& secWebSocket
 {
     const auto webSocketKeyGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"_span;
     SHA1 sha1;
-    auto keyData = secWebSocketKey.ascii();
+    auto keyData = makeLossyASCIICString(secWebSocketKey);
     sha1.addBytes(std::as_bytes(keyData.span()));
     sha1.addBytes(std::as_bytes(webSocketKeyGUID));
     SHA1::Digest hash;

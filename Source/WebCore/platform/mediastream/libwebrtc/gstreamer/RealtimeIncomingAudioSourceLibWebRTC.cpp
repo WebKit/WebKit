@@ -60,7 +60,7 @@ RealtimeIncomingAudioSourceLibWebRTC::RealtimeIncomingAudioSourceLibWebRTC(Ref<w
         GST_DEBUG_CATEGORY_INIT(webkit_libwebrtc_incoming_audio_debug, "webkitlibwebrtcaudioincoming", 0, "WebKit LibWebRTC incoming audio source");
     });
 #if GST_CHECK_VERSION(1, 22, 0)
-    m_id = persistentID().ascii();
+    m_id = makeLossyASCIICString(persistentID());
     GST_DEBUG("Created incoming audio source with ID: %s", m_id);
 #endif
 #endif

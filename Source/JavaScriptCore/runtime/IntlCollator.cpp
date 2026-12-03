@@ -83,7 +83,7 @@ Vector<String> IntlCollator::sortLocaleData(const String& locale, RelevantExtens
         keyLocaleData.append({ });
 
         UErrorCode status = U_ZERO_ERROR;
-        auto enumeration = std::unique_ptr<UEnumeration, ICUDeleter<uenum_close>>(ucol_getKeywordValuesForLocale("collation", locale.ascii().data(), false, &status));
+        auto enumeration = std::unique_ptr<UEnumeration, ICUDeleter<uenum_close>>(ucol_getKeywordValuesForLocale("collation", makeLossyASCIICString(locale).data(), false, &status));
         if (U_SUCCESS(status)) {
             const char* pointer;
             int32_t length = 0;
@@ -210,16 +210,16 @@ void IntlCollator::initializeCollator(JSGlobalObject* globalObject, JSValue loca
     switch (m_usage) {
     case Usage::Sort:
         if (collation.isNull())
-            dataLocaleWithExtensions = resolved.dataLocale.ascii();
+            dataLocaleWithExtensions = makeLossyASCIICString(resolved.dataLocale);
         else
-            dataLocaleWithExtensions = makeString(resolved.dataLocale, "-u-co-"_s, m_collation).ascii();
+            dataLocaleWithExtensions = makeLossyASCIICString(makeString(resolved.dataLocale, "-u-co-"_s, m_collation));
         break;
     case Usage::Search:
         // searchLocaleData filters out "co" unicode extension. However, we need to pass "co" to ICU when Usage::Search is specified.
         // So we need to pass "co" unicode extension through locale. Since the other relevant extensions are handled via ucol_setAttribute,
         // we can just use dataLocale
         // Since searchLocaleData filters out "co" unicode extension, "collation" option is just ignored.
-        dataLocaleWithExtensions = makeString(resolved.dataLocale, "-u-co-search"_s).ascii();
+        dataLocaleWithExtensions = makeLossyASCIICString(makeString(resolved.dataLocale, "-u-co-search"_s));
         break;
     }
     dataLogLnIf(IntlCollatorInternal::verbose, "locale:(", resolved.locale, "),dataLocaleWithExtensions:(", dataLocaleWithExtensions, ")");
@@ -462,7 +462,7 @@ void IntlCollator::checkICULocaleInvariants(const LocaleSet& locales)
         };
 
         UErrorCode status = U_ZERO_ERROR;
-        auto collator = std::unique_ptr<UCollator, ICUDeleter<ucol_close>>(ucol_open(locale.ascii().data(), &status));
+        auto collator = std::unique_ptr<UCollator, ICUDeleter<ucol_close>>(ucol_open(makeLossyASCIICString(locale).data(), &status));
 
         ASSERT(U_SUCCESS(status));
         ucol_setAttribute(collator.get(), UCOL_STRENGTH, UCOL_TERTIARY, &status);

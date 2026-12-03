@@ -1165,7 +1165,7 @@ void MediaPlayerPrivateGStreamer::sourceSetup(GstElement* sourceElement)
             // "source", which doesn't ease debugging involving multiple players.
             static Atomic<unsigned> id = 0;
             auto newName = makeString("http-src-"_s, id.exchangeAdd(1));
-            gst_object_set_name(GST_OBJECT_CAST(m_source.get()), newName.ascii().data());
+            gst_object_set_name(GST_OBJECT_CAST(m_source.get()), makeLossyASCIICString(newName).data());
         }
 
         auto* source = WEBKIT_WEB_SRC_CAST(m_source.get());
@@ -1328,7 +1328,7 @@ void MediaPlayerPrivateGStreamer::notifyPlayerOfTrack()
 
     unsigned numberOfTracks = 0;
     auto numberOfTracksProperty = makeString("n-"_s, typeName);
-    g_object_get(m_pipeline.get(), numberOfTracksProperty.ascii().data(), &numberOfTracks, nullptr);
+    g_object_get(m_pipeline.get(), makeLossyASCIICString(numberOfTracksProperty).data(), &numberOfTracks, nullptr);
 
     GST_INFO_OBJECT(pipeline(), "Media has %d %s tracks", numberOfTracks, typeName.characters());
 
@@ -1348,7 +1348,7 @@ void MediaPlayerPrivateGStreamer::notifyPlayerOfTrack()
     bool changed = false;
     for (unsigned i = 0; i < numberOfTracks; ++i) {
         GRefPtr<GstPad> pad;
-        g_signal_emit_by_name(m_pipeline.get(), getPadProperty.ascii().data(), i, &pad.outPtr(), nullptr);
+        g_signal_emit_by_name(m_pipeline.get(), makeLossyASCIICString(getPadProperty).data(), i, &pad.outPtr(), nullptr);
         ASSERT(pad);
         if (!pad)
             continue;
@@ -1733,13 +1733,13 @@ MediaTime MediaPlayerPrivateGStreamer::playbackPosition() const
 #endif
 
     if (m_isSeeking) {
-        GST_TRACE_OBJECT(pipeline(), "Seek in progress, returning target time %s", m_seekTarget.toString().ascii().data());
+        GST_TRACE_OBJECT(pipeline(), "Seek in progress, returning target time %s", makeLossyASCIICString(m_seekTarget.toString()).data());
         return m_seekTarget.time;
     }
 
     if (m_isEndReached) {
         auto position = m_playbackRate > 0 ? this->duration() : MediaTime::zeroTime();
-        GST_TRACE_OBJECT(pipeline(), "End reached at rate %f, returning %s", m_playbackRate, position.toString().ascii().data());
+        GST_TRACE_OBJECT(pipeline(), "End reached at rate %f, returning %s", m_playbackRate, makeLossyASCIICString(position.toString()).data());
         return position;
     }
 
@@ -2053,7 +2053,7 @@ bool MediaPlayerPrivateGStreamer::handleNeedContextMessage(GstMessage* message)
         if (isCDMAttached && !isPlayerShuttingDown() && !m_cdmInstance->keySystem().isEmpty()) {
             ASCIILiteral preferredKeySystemUuid = GStreamerEMEUtilities::keySystemToUuid(m_cdmInstance->keySystem());
             GST_INFO_OBJECT(pipeline(), "working with key system %s, continuing with key system %s on %s",
-                m_cdmInstance->keySystem().ascii().data(), preferredKeySystemUuid.characters(), GST_MESSAGE_SRC_NAME(message));
+                makeLossyASCIICString(m_cdmInstance->keySystem()).data(), preferredKeySystemUuid.characters(), GST_MESSAGE_SRC_NAME(message));
 
             GRefPtr<GstContext> context = adoptGRef(gst_context_new("drm-preferred-decryption-system-id", FALSE));
             GstStructure* contextStructure = gst_context_writable_structure(context.get());
@@ -3694,7 +3694,7 @@ void MediaPlayerPrivateGStreamer::createGSTPlayBin(const URL& url)
 
 #if !RELEASE_LOG_DISABLED && !defined(GST_DISABLE_GST_DEBUG)
     auto identifier = makeString(LOGIDENTIFIER.objectIdentifier);
-    GST_INFO_OBJECT(m_pipeline.get(), "WebCore logs identifier for this pipeline is: %s", identifier.convertToASCIIUppercase().ascii().data());
+    GST_INFO_OBJECT(m_pipeline.get(), "WebCore logs identifier for this pipeline is: %s", makeLossyASCIICString(identifier.convertToASCIIUppercase()).data());
 #endif
     registerActivePipeline(m_pipeline, m_originalPipelineName);
 

@@ -459,7 +459,7 @@ bool videoEncoderSetCodec(WebKitVideoEncoder* self, const CodecConfig& config, c
     GST_DEBUG_OBJECT(self, "Output caps: %" GST_PTR_FORMAT, outputCaps.get());
     auto encoderId = videoEncoderFindForFormat(self, outputCaps);
     if (encoderId == None) {
-        GST_ERROR_OBJECT(self, "No encoder found for codec %s", config.name.ascii().data());
+        GST_ERROR_OBJECT(self, "No encoder found for codec %s", makeLossyASCIICString(config.name).data());
         return false;
     }
 
@@ -966,7 +966,7 @@ static void webkit_video_encoder_class_init(WebKitVideoEncoderClass* klass)
                 options = "vbv-maxrate=0:vbv-bufsize=0"_s;
                 break;
             };
-            g_object_set(object, "option-string", options.ascii().data(), nullptr);
+            g_object_set(object, "option-string", makeLossyASCIICString(options).data(), nullptr);
         }, "key-int-max"_s, [](GstElement* encoder, BitrateMode mode) {
             g_object_set_qdata(G_OBJECT(encoder), x265BitrateQuark, GINT_TO_POINTER(mode));
         }, [](GstElement* encoder, LatencyMode mode) {

@@ -919,9 +919,9 @@ MediaPlayerEnums::SupportsType GStreamerRegistryScanner::isContentTypeSupported(
                 else if (mimeCodec == "av1"_s)
                     mimeCodec = "av01"_s;
             }
-            GRefPtr codecCaps = adoptGRef(gst_codec_utils_caps_from_mime_codec(mimeCodec.ascii().data()));
+            GRefPtr codecCaps = adoptGRef(gst_codec_utils_caps_from_mime_codec(makeLossyASCIICString(mimeCodec).data()));
             if (!codecCaps) {
-                GST_WARNING("Unable to convert codec %s to caps", mimeCodec.ascii().data());
+                GST_WARNING("Unable to convert codec %s to caps", makeLossyASCIICString(mimeCodec).data());
                 continue;
             }
             auto structure = gst_caps_get_structure(codecCaps.get(), 0);
@@ -1010,7 +1010,7 @@ GStreamerRegistryScanner::CodecLookupResult GStreamerRegistryScanner::isAVC1Code
         return { false, nullptr };
     }
 
-    auto levelAsCString = level.ascii();
+    auto levelAsCString = makeLossyASCIICString(level);
     if (auto maxVideoResolution = UTF8CStringView::unsafeFromUTF8(g_getenv("WEBKIT_GST_MAX_AVC1_RESOLUTION"))) {
         uint8_t levelAsInteger = gst_codec_utils_h264_get_level_idc(levelAsCString.data());
         GST_DEBUG("Maximum video resolution requested: %s, supplied codec level IDC: %u", maxVideoResolution.utf8(), levelAsInteger);

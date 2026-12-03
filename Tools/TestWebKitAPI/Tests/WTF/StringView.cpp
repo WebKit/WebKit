@@ -44,24 +44,28 @@ StringView stringViewFromUTF8(String& ref, const char* characters)
 TEST(WTF, StringViewASCII)
 {
     // Null StringView.
-    EXPECT_STREQ("", StringView().ascii().data());
+    EXPECT_STREQ("", makeLossyASCIICString(StringView()).data());
 
     // Empty StringView.
-    EXPECT_STREQ("", emptyStringView().ascii().data());
+    EXPECT_STREQ("", makeLossyASCIICString(emptyStringView()).data());
 
     // 8-bit StringView.
     String eightBit("foobar"_s);
-    EXPECT_STREQ("foobar", StringView(eightBit).ascii().data());
+    EXPECT_STREQ("foobar", makeLossyASCIICString(StringView(eightBit)).data());
 
     // Substring, to check the view's own length is used rather than the underlying string's.
-    EXPECT_STREQ("oob", StringView(eightBit).substring(1, 3).ascii().data());
+    EXPECT_STREQ("oob", makeLossyASCIICString(StringView(eightBit).substring(1, 3)).data());
 
-    // Characters outside 32..127 become '?', in both 8-bit and 16-bit views.
+    // Characters outside 0x20..0x7E become '?', in both 8-bit and 16-bit views.
     String backingStore;
-    EXPECT_STREQ("caf?", stringViewFromUTF8(backingStore, "caf\xC3\xA9").ascii().data());
-    EXPECT_STREQ("caf?", stringViewFromUTF8(backingStore, "caf\xE6\xBC\xA2").ascii().data());
+    EXPECT_STREQ("caf?", makeLossyASCIICString(stringViewFromUTF8(backingStore, "caf\xC3\xA9")).data());
+    EXPECT_STREQ("caf?", makeLossyASCIICString(stringViewFromUTF8(backingStore, "caf\xE6\xBC\xA2")).data());
     String withTab("a\tb"_s);
-    EXPECT_STREQ("a?b", StringView(withTab).ascii().data());
+    EXPECT_STREQ("a?b", makeLossyASCIICString(StringView(withTab)).data());
+    constexpr std::array<Latin1Character, 6> edges8 { 0, ' ', '~', 0x7F, 0x80, 0xFF };
+    EXPECT_EQ("? ~???"_s, makeLossyASCIICString(StringView(std::span { edges8 })));
+    constexpr std::array<char16_t, 6> edges16 { 0, ' ', '~', 0x7F, 0xFF, 0xD800 };
+    EXPECT_EQ("? ~???"_s, makeLossyASCIICString(StringView(std::span { edges16 })));
 }
 
 TEST(WTF, StringViewStartsWithEmptyVsNull)

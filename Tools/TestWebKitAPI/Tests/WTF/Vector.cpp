@@ -1486,9 +1486,9 @@ TEST(WTF_Vector, CompactMapLambdaReturnOptional)
     auto mapped = WTF::compactMap(vector, function);
 
     EXPECT_EQ(3U, mapped.size());
-    EXPECT_STREQ("HELLO", mapped[0].ascii().data());
-    EXPECT_STREQ("WORLD", mapped[1].ascii().data());
-    EXPECT_STREQ("WEBKIT", mapped[2].ascii().data());
+    EXPECT_STREQ("HELLO", makeLossyASCIICString(mapped[0]).data());
+    EXPECT_STREQ("WORLD", makeLossyASCIICString(mapped[1]).data());
+    EXPECT_STREQ("WEBKIT", makeLossyASCIICString(mapped[2]).data());
 }
 
 class CountedObject {

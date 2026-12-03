@@ -261,7 +261,7 @@ class CppProtocolTypesImplementationGenerator(CppGenerator):
             lines.append('    }')
 
         lines.append('    if (foundPropertiesCount %s object->size())' % ('!=' if should_count_properties else '>='))
-        lines.append('        FATAL("Unexpected properties in object: %s\\n", object->toJSONString().ascii().data());')
+        lines.append('        FATAL("Unexpected properties in object: %s\\n", makeLossyASCIICString(object->toJSONString()).data());')
         lines.append('#endif')
         lines.append('}')
         return '\n'.join(lines)

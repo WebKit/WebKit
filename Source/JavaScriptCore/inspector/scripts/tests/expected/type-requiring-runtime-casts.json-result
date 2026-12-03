@@ -811,7 +811,7 @@ void BindingTraits<Protocol::Test::TypeNeedingCast>::assertValueHasExpectedType(
 
     size_t foundPropertiesCount = 5;
     if (foundPropertiesCount != object->size())
-        FATAL("Unexpected properties in object: %s\n", object->toJSONString().ascii().data());
+        FATAL("Unexpected properties in object: %s\n", makeLossyASCIICString(object->toJSONString()).data());
 #endif
 }
 
@@ -840,7 +840,7 @@ void BindingTraits<Protocol::Test::RecursiveObject1>::assertValueHasExpectedType
         }
     }
     if (foundPropertiesCount != object->size())
-        FATAL("Unexpected properties in object: %s\n", object->toJSONString().ascii().data());
+        FATAL("Unexpected properties in object: %s\n", makeLossyASCIICString(object->toJSONString()).data());
 #endif
 }
 
@@ -860,7 +860,7 @@ void BindingTraits<Protocol::Test::RecursiveObject2>::assertValueHasExpectedType
         }
     }
     if (foundPropertiesCount != object->size())
-        FATAL("Unexpected properties in object: %s\n", object->toJSONString().ascii().data());
+        FATAL("Unexpected properties in object: %s\n", makeLossyASCIICString(object->toJSONString()).data());
 #endif
 }
 

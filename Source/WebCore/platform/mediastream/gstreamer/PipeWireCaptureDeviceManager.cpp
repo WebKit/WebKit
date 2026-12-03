@@ -130,7 +130,7 @@ void PipeWireCaptureDeviceManager::computeCaptureDevices(CompletionHandler<void(
 
 CaptureSourceOrError PipeWireCaptureDeviceManager::createCaptureSource(const CaptureDevice& device, MediaDeviceHashSalts&& hashSalts, const MediaConstraints* constraints)
 {
-    GST_DEBUG("Creating capture source for device %s", device.persistentId().ascii().data());
+    GST_DEBUG("Creating capture source for device %s", makeLossyASCIICString(device.persistentId()).data());
     if (MockRealtimeMediaSourceCenter::mockRealtimeMediaSourceCenterEnabled())
         return GStreamerVideoCaptureSource::create(String { device.persistentId() }, WTF::move(hashSalts), constraints);
 

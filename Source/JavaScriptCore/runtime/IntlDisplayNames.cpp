@@ -126,7 +126,7 @@ void IntlDisplayNames::initializeDisplayNames(JSGlobalObject* globalObject, JSVa
         // https://github.com/unicode-org/icu/commit/53dd621e3a5cff3b78b557c405f1b1d6f125b468
         UDISPCTX_NO_SUBSTITUTE,
     };
-    m_localeCString = m_locale.ascii();
+    m_localeCString = makeLossyASCIICString(m_locale);
     m_displayNames = std::unique_ptr<ULocaleDisplayNames, ULocaleDisplayNamesDeleter>(uldn_openForContext(m_localeCString.data(), contexts, std::size(contexts), &status));
     if (U_FAILURE(status)) {
         throwTypeError(globalObject, scope, "failed to initialize DisplayNames"_s);
@@ -150,18 +150,18 @@ JSValue IntlDisplayNames::of(JSGlobalObject* globalObject, JSValue codeValue) co
         ASSERT(code.containsOnlyASCII());
         switch (type) {
         case Type::Language: {
-            return canonicalizeUnicodeLocaleID(code.ascii()).ascii();
+            return makeLossyASCIICString(canonicalizeUnicodeLocaleID(makeLossyASCIICString(code)));
         }
         case Type::Region: {
             // Let code be the result of mapping code to upper case as described in 6.1.
-            auto result = code.ascii();
+            auto result = makeLossyASCIICString(code);
             for (auto& character : result.mutableSpan())
                 character = toASCIIUpper(character);
             return result;
         }
         case Type::Script: {
             // Let code be the result of mapping the first character in code to upper case, and mapping the second, third and fourth character in code to lower case, as described in 6.1.
-            auto result = code.ascii();
+            auto result = makeLossyASCIICString(code);
             auto mutableData = result.mutableSpan();
             if (mutableData.size() >= 1) {
                 mutableData[0] = toASCIIUpper(mutableData[0]);
@@ -178,7 +178,7 @@ JSValue IntlDisplayNames::of(JSGlobalObject* globalObject, JSValue codeValue) co
             String lowered = code.convertToASCIILowercase();
             if (auto mapped = mapBCP47ToICUCalendarKeyword(lowered))
                 lowered = WTF::move(mapped.value());
-            return lowered.ascii();
+            return makeLossyASCIICString(lowered);
         }
         case Type::DateTimeField: {
             ASSERT_NOT_REACHED();

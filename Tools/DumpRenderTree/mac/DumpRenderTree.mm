@@ -1735,7 +1735,7 @@ static void setJSCOptions(const WTR::TestOptions& options)
     static WTF::StringBuilder savedOptions;
 
     if (!savedOptions.isEmpty()) {
-        JSC::Options::setOptions(savedOptions.toString().ascii().data());
+        JSC::Options::setOptions(makeLossyASCIICString(savedOptions.toString()).data());
         savedOptions.clear();
     }
 

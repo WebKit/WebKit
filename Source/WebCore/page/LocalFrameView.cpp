@@ -6574,7 +6574,7 @@ void LocalFrameView::forceLayoutForPagination(const FloatSize& pageSize, const F
     Ref<LocalFrameView> protectedThis(*this);
     CheckedRef renderView = *this->renderView();
 
-    // Dumping externalRepresentation(m_frame->renderer()).ascii() is a good trick to see
+    // Dumping makeLossyASCIICString(externalRepresentation(m_frame->renderer())) is a good trick to see
     // the state of things before and after the layout
     // FIXME: This is the writing mode from before print styles apply, so print styles that change writing-mode swap the page's logical width and height.
     bool isHorizontalWritingMode = renderView->writingMode().isHorizontal();

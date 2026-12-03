@@ -103,13 +103,13 @@ String IntlCache::canonicalizeUnicodeLocaleID(const String& languageTag)
         return { };
 
     if (languageTag.isEmpty() || languageTag.length() > maxCachedTagLength)
-        return JSC::canonicalizeUnicodeLocaleID(languageTag.ascii());
+        return JSC::canonicalizeUnicodeLocaleID(makeLossyASCIICString(languageTag));
 
     auto cached = m_cachedCanonicalizedLocaleIDs.find(languageTag);
     if (cached != m_cachedCanonicalizedLocaleIDs.end())
         return cached->value;
 
-    String canonicalized = JSC::canonicalizeUnicodeLocaleID(languageTag.ascii());
+    String canonicalized = JSC::canonicalizeUnicodeLocaleID(makeLossyASCIICString(languageTag));
     if (canonicalized.isNull())
         return canonicalized;
 

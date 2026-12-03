@@ -142,13 +142,13 @@ void GStreamerCaptureDeviceManager::deviceWillBeRemoved(const String& persistent
 
 void GStreamerCaptureDeviceManager::registerCapturer(RefPtr<GStreamerCapturer>&& capturer)
 {
-    GST_DEBUG("Registering capturer for device %s", capturer->devicePersistentId().ascii().data());
+    GST_DEBUG("Registering capturer for device %s", makeLossyASCIICString(capturer->devicePersistentId()).data());
     m_capturers.append(WTF::move(capturer));
 }
 
 void GStreamerCaptureDeviceManager::unregisterCapturer(const GStreamerCapturer& capturer)
 {
-    GST_DEBUG("Un-registering capturer for device %s", capturer.devicePersistentId().ascii().data());
+    GST_DEBUG("Un-registering capturer for device %s", makeLossyASCIICString(capturer.devicePersistentId()).data());
     m_capturers.removeAllMatching([&](auto& item) -> bool {
         return item.get() == &capturer;
     });
@@ -156,9 +156,9 @@ void GStreamerCaptureDeviceManager::unregisterCapturer(const GStreamerCapturer& 
 
 void GStreamerCaptureDeviceManager::stopCapturing(const String& persistentId)
 {
-    GST_DEBUG("Stopping capturer for device with persistent ID: %s", persistentId.ascii().data());
+    GST_DEBUG("Stopping capturer for device with persistent ID: %s", makeLossyASCIICString(persistentId).data());
     for (auto& capturer : m_capturers) {
-        GST_DEBUG("Checking capturer with device persistent ID: %s", capturer->devicePersistentId().ascii().data());
+        GST_DEBUG("Checking capturer with device persistent ID: %s", makeLossyASCIICString(capturer->devicePersistentId()).data());
         if (capturer->devicePersistentId() != persistentId)
             continue;
         capturer->stopDevice(false);
@@ -170,9 +170,9 @@ std::optional<GStreamerCaptureDevice> GStreamerCaptureDeviceManager::gstreamerDe
 {
     captureDevices();
 
-    GST_DEBUG("Looking for device with UID %s", deviceID.ascii().data());
+    GST_DEBUG("Looking for device with UID %s", makeLossyASCIICString(deviceID).data());
     for (auto& device : m_gstreamerDevices) {
-        GST_LOG("Checking device with persistent ID: %s", device.persistentId().ascii().data());
+        GST_LOG("Checking device with persistent ID: %s", makeLossyASCIICString(device.persistentId()).data());
         if (device.persistentId() == deviceID)
             return device;
     }

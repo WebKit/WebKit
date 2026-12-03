@@ -90,7 +90,7 @@ void IntlListFormat::initializeListFormat(JSGlobalObject* globalObject, JSValue 
     m_style = intlOption<Style>(globalObject, options, vm.propertyNames->style, { { "long"_s, Style::Long }, { "short"_s, Style::Short }, { "narrow"_s, Style::Narrow } }, "style must be either \"long\", \"short\", or \"narrow\""_s, Style::Long);
     RETURN_IF_EXCEPTION(scope, void());
 
-    m_listFormat = ListFormatter { m_locale.ascii(), m_type, m_style };
+    m_listFormat = ListFormatter { makeLossyASCIICString(m_locale), m_type, m_style };
     if (!m_listFormat) {
         throwTypeError(globalObject, scope, "failed to initialize ListFormat"_s);
         return;

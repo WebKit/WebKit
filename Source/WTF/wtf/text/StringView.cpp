@@ -106,26 +106,23 @@ bool StringView::endsWithIgnoringASCIICase(StringView suffix) const
     return ::WTF::endsWithIgnoringASCIICase(*this, suffix);
 }
 
-template<typename CharacterType> static ASCIICString asciiForCharacters(std::span<const CharacterType> characters)
+template<typename CharacterType> ASCIICString makeLossyASCIICString(std::span<const CharacterType> characters)
 {
-    // Printable ASCII characters 32..127 and the null character are
-    // preserved, characters outside of this range are converted to '?'.
-
     std::span<char> characterBuffer;
     auto result = ASCIICString::newUninitialized(characters.size(), characterBuffer);
 
     size_t characterBufferIndex = 0;
     for (auto character : characters)
-        characterBuffer[characterBufferIndex++] = character && (character < 0x20 || character > 0x7f) ? '?' : static_cast<char>(character);
+        characterBuffer[characterBufferIndex++] = isASCIIPrintable(character) ? static_cast<char>(character) : '?';
 
     return result;
 }
 
-ASCIICString StringView::ascii() const
+ASCIICString makeLossyASCIICString(StringView string)
 {
-    if (is8Bit())
-        return asciiForCharacters(span8());
-    return asciiForCharacters(span16());
+    if (string.is8Bit())
+        return makeLossyASCIICString(string.span8());
+    return makeLossyASCIICString(string.span16());
 }
 
 std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CString(StringView string, ConversionMode mode)

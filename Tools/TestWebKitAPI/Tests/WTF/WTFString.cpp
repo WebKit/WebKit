@@ -57,15 +57,15 @@ TEST(WTF, StringASCII)
     ASCIICString output;
 
     // Null String.
-    output = String().ascii();
+    output = makeLossyASCIICString(String());
     EXPECT_STREQ("", output.data());
 
     // Empty String.
-    output = emptyString().ascii();
+    output = makeLossyASCIICString(emptyString());
     EXPECT_STREQ("", output.data());
 
     // Regular String.
-    output = String("foobar"_s).ascii();
+    output = makeLossyASCIICString(String("foobar"_s));
     EXPECT_STREQ("foobar", output.data());
 }
 

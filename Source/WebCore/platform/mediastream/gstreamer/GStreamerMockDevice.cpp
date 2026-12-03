@@ -80,7 +80,7 @@ GstDevice* webkitMockDeviceCreate(const CaptureDevice& captureDevice)
     }
 
     auto displayName = captureDevice.label();
-    GUniquePtr<GstStructure> properties(gst_structure_new("webkit-mock-device", "persistent-id", G_TYPE_STRING, captureDevice.persistentId().ascii().data(), "is-default", G_TYPE_BOOLEAN, captureDevice.isDefault(), nullptr));
+    GUniquePtr<GstStructure> properties(gst_structure_new("webkit-mock-device", "persistent-id", G_TYPE_STRING, makeLossyASCIICString(captureDevice.persistentId()).data(), "is-default", G_TYPE_BOOLEAN, captureDevice.isDefault(), nullptr));
     GST_DEBUG("Creating mock device with name %s and properties %" GST_PTR_FORMAT, makeUTF8CString(displayName), properties.get());
     auto* device = WEBKIT_MOCK_DEVICE_CAST(gObjectNew(GST_TYPE_MOCK_DEVICE, "display-name", makeUTF8CString(displayName),
         "device-class", deviceClass.characters(), "caps", caps.get(), "properties", properties.get()));
