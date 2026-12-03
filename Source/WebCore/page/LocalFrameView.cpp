@@ -2872,7 +2872,7 @@ std::pair<FixedContainerEdges, WeakElementEdges> LocalFrameView::fixedContainerE
     return { WTF::move(edges), WTF::move(containers) };
 }
 
-FloatRect LocalFrameView::insetClipLayerRect(const FloatPoint& scrollPosition, const FloatSize& totalContentsSize, const FloatBoxExtent& obscuredContentInset, const FloatSize& sizeForVisibleContent)
+FloatRect LocalFrameView::insetClipLayerRect(const FloatPoint& scrollPosition, const FloatSize& totalContentsSize, const FloatBoxExtent& obscuredContentInset, const FloatSize& sizeForVisibleContent, float delegatedPageScaleFactor, float headerAndFooterHeight)
 {
     auto computeOffset = [](float scrollAmount, float insetAmount) {
         if (!insetAmount)
@@ -2886,17 +2886,23 @@ FloatRect LocalFrameView::insetClipLayerRect(const FloatPoint& scrollPosition, c
         return insetAmount - clampedScrollPosition;
     };
 
-    FloatPoint position { computeOffset(scrollPosition.x(), obscuredContentInset.left()), computeOffset(scrollPosition.y(), obscuredContentInset.top()) };
+    // Header and footer banners do not zoom; they are not part of the web content.
+    auto scaledScrollPosition = scrollPosition.scaled(delegatedPageScaleFactor);
+    FloatSize scaledTotalContentsSize {
+        totalContentsSize.width() * delegatedPageScaleFactor,
+        (totalContentsSize.height() - headerAndFooterHeight) * delegatedPageScaleFactor + headerAndFooterHeight
+    };
+
+    FloatPoint position { computeOffset(scaledScrollPosition.x(), obscuredContentInset.left()), computeOffset(scaledScrollPosition.y(), obscuredContentInset.top()) };
 
     auto adjustedSize = sizeForVisibleContent;
     if (obscuredContentInset.top())
         adjustedSize.setHeight(std::max(0.f, adjustedSize.height() - position.y()));
 
     if (obscuredContentInset.bottom()) {
-        float visibleContentTop = std::max(0.f, scrollPosition.y());
-        float visibleContentBottom = visibleContentTop + sizeForVisibleContent.height();
+        auto visibleContentBottom = scaledScrollPosition.y() + sizeForVisibleContent.height();
         // How much of the visible content rect eats into the bottom obscured content inset area.
-        float obscuredInsetOverlap = std::max(0.f, visibleContentBottom - (obscuredContentInset.top() + totalContentsSize.height()));
+        auto obscuredInsetOverlap = std::max(0.f, visibleContentBottom - (obscuredContentInset.top() + scaledTotalContentsSize.height()));
 
         adjustedSize.setHeight(std::max(0.f, adjustedSize.height() - obscuredInsetOverlap));
     }
@@ -2905,15 +2911,21 @@ FloatRect LocalFrameView::insetClipLayerRect(const FloatPoint& scrollPosition, c
         adjustedSize.setWidth(std::max(0.f, adjustedSize.width() - position.x()));
 
     if (obscuredContentInset.right()) {
-        float visibleContentLeft = std::max(0.f, scrollPosition.x());
-        float visibleContentRight = visibleContentLeft + sizeForVisibleContent.width();
+        auto visibleContentRight = scaledScrollPosition.x() + sizeForVisibleContent.width();
         // How much of the visible content rect eats into the right obscured content inset area.
-        float obscureInsetOverlap = std::max(0.f, visibleContentRight - (obscuredContentInset.left() + totalContentsSize.width()));
+        auto obscureInsetOverlap = std::max(0.f, visibleContentRight - (obscuredContentInset.left() + scaledTotalContentsSize.width()));
 
         adjustedSize.setWidth(std::max(0.f, adjustedSize.width() - obscureInsetOverlap));
     }
 
     return { position, adjustedSize };
+}
+
+FloatRect LocalFrameView::insetClipLayerRectForScrollPosition(const FloatPoint& scrollPosition) const
+{
+    auto rect = insetClipLayerRect(scrollPosition, totalContentsSize(), obscuredContentInsets(), sizeForVisibleContent(), std::max(1.f, visibleContentScaleFactor()), headerHeight() + footerHeight());
+    rect.move(insetForLeftScrollbarSpace(), 0);
+    return rect;
 }
 
 float LocalFrameView::yPositionForHeaderLayer(const FloatPoint& scrollPosition, float topInset)
@@ -2934,8 +2946,12 @@ float LocalFrameView::yPositionForFooterLayer(const FloatPoint& scrollPosition, 
     return yPositionForHeaderLayer(scrollPosition, topInset) + totalContentsHeight - footerHeight;
 }
 
-FloatPoint LocalFrameView::positionForRootContentLayer(const FloatPoint& scrollPosition, const FloatPoint& scrollOrigin, const FloatBoxExtent& obscuredContentInsets, float headerHeight)
+FloatPoint LocalFrameView::positionForRootContentLayer(const FloatPoint& unscaledScrollPosition, const FloatPoint& scrollOrigin, const FloatBoxExtent& obscuredContentInsets, float headerHeight, float delegatedPageScaleFactor)
 {
+    // The insets are in view coordinates, and so is this offset since it isn't zoomed with the page (see
+    // scrolledContentsLayerPositionForDelegatedPageScale()). Scale the scroll position to match before comparing.
+    // insetClipLayerRect() has to do the same, since its position and this offset split each inset between them.
+    auto scrollPosition = unscaledScrollPosition.scaled(delegatedPageScaleFactor);
     return {
         (scrollPosition.x() >= obscuredContentInsets.left() ? obscuredContentInsets.left() : std::max<float>(0, scrollPosition.x())) - scrollOrigin.x(),
         yPositionForHeaderLayer(scrollPosition, obscuredContentInsets.top()) + headerHeight - scrollOrigin.y()
@@ -2944,7 +2960,7 @@ FloatPoint LocalFrameView::positionForRootContentLayer(const FloatPoint& scrollP
 
 FloatPoint LocalFrameView::positionForRootContentLayer() const
 {
-    return positionForRootContentLayer(scrollPosition(), scrollOrigin(), obscuredContentInsets(), headerHeight());
+    return positionForRootContentLayer(scrollPosition(), scrollOrigin(), obscuredContentInsets(), headerHeight(), std::max(1.f, visibleContentScaleFactor()));
 }
 
 FloatPoint LocalFrameView::scrolledContentsLayerPositionForDelegatedPageScale(const FloatPoint& scrollPosition, float delegatedPageScaleFactor, const FloatPoint& rootContentsLayerPosition)

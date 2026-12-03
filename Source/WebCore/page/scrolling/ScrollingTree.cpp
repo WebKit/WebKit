@@ -389,12 +389,13 @@ void ScrollingTree::mainFrameViewportChangedViaDelegatedScrolling(const FloatPoi
         assertIsHeld(rootNode->scrollingTree()->treeLock());
 
         // wasScrolledByDelegatedScrolling() bails out when the position is unchanged, but the scrolled contents
-        // layer's position is scaled by this, so a scale change on its own still needs a reposition.
+        // layer's position, the inset clip, and the content root's offset all depend on this, so a scale change on
+        // its own still needs a reposition.
         bool scaleChanged = rootNode->delegatedPageScaleFactor() != static_cast<float>(scale);
         rootNode->setDelegatedPageScaleFactor(scale);
         rootNode->wasScrolledByDelegatedScrolling(scrollPosition, layoutViewport);
         if (scaleChanged)
-            rootNode->repositionScrollingLayersForDelegatedScaleChange();
+            rootNode->repositionLayersForDelegatedScaleChange();
         if (wasDeferring && !m_deferMainFrameViewportConstrainedLayerRepositioning)
             notifyRelatedNodesAfterScrollPositionChange(*rootNode);
     }
@@ -890,7 +891,7 @@ void ScrollingTree::setMainFrameDelegatedPageScaleFactor(float scale)
     assertIsHeld(rootNode->scrollingTree()->treeLock());
 
     rootNode->setDelegatedPageScaleFactor(scale);
-    rootNode->repositionScrollingLayersForDelegatedScaleChange();
+    rootNode->repositionLayersForDelegatedScaleChange();
 }
 
 FloatSize ScrollingTree::totalContentsSize() const

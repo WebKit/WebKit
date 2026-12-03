@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        html, body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            background: white;
+        }
+
+        #page {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background-color: rgb(0, 90, 180);
+            will-change: transform;
+        }
+
+        #bottomRightCorner {
+            position: absolute;
+            right: 0;
+            bottom: 0;
+            width: 20px;
+            height: 20px;
+            background-color: rgb(220, 40, 40);
+        }
+
+        /* The page has to fill the view and be the only thing in the snapshots, so the results stay hidden until the
+           test is done, and then replace the page. */
+        #description, #console, .done #page {
+            display: none;
+        }
+
+        .done #description, .done #console {
+            display: block;
+        }
+    </style>
+    <script src="../resources/js-test.js"></script>
+    <script src="../resources/ui-helper.js"></script>
+    <script>
+        var jsTestIsAsync = true;
+
+        const topInset = 50;
+        const rightInset = 200;
+        const bottomInset = 60;
+        const leftInset = 150;
+
+        const colors = {
+            page: [0, 90, 180],
+            corner: [220, 40, 40],
+            background: [255, 255, 255],
+        };
+
+        const contentRight = () => leftInset + document.documentElement.clientWidth;
+        const contentBottom = () => topInset + document.documentElement.clientHeight;
+
+        let snapshot;
+
+        async function takeSnapshot()
+        {
+            const dataURL = await new Promise(resolve => testRunner.takeViewPortSnapshot(resolve));
+            const image = new Image;
+            await new Promise((resolve, reject) => {
+                image.onload = resolve;
+                image.onerror = reject;
+                image.src = dataURL;
+            });
+
+            const canvas = document.createElement('canvas');
+            canvas.width = image.width;
+            canvas.height = image.height;
+            const context = canvas.getContext('2d');
+            context.drawImage(image, 0, 0);
+            snapshot = context.getImageData(0, 0, canvas.width, canvas.height);
+        }
+
+        function pixelMatches(index, color)
+        {
+            return color.every((component, offset) => Math.abs(snapshot.data[index + offset] - component) <= 16);
+        }
+
+        function colorNameOfPixel(x, y)
+        {
+            const index = (y * snapshot.width + x) * 4;
+            return Object.keys(colors).find(name => pixelMatches(index, colors[name]))
+                ?? `rgb(${snapshot.data[index]}, ${snapshot.data[index + 1]}, ${snapshot.data[index + 2]})`;
+        }
+
+        // The name of the color at a point in view coordinates, or its RGB value if it's none of the above.
+        function colorNameAt(viewX, viewY)
+        {
+            const scale = snapshot.width / 800;
+            return colorNameOfPixel(Math.floor(viewX * scale), Math.floor(viewY * scale));
+        }
+
+        // The first pixel inside the unobscured content area (excluding non-overlay scrollbars) that isn't the page,
+        // meaning the page was clipped there, or null if there's none.
+        function clippedPixelInUnobscuredArea()
+        {
+            const scale = snapshot.width / 800;
+            const minX = Math.ceil((leftInset + 2) * scale);
+            const maxX = Math.floor((contentRight() - 2) * scale);
+            const minY = Math.ceil((topInset + 2) * scale);
+            const maxY = Math.floor((contentBottom() - 2) * scale);
+
+            for (let y = minY; y < maxY; ++y) {
+                for (let x = minX; x < maxX; ++x) {
+                    const index = (y * snapshot.width + x) * 4;
+                    if (!pixelMatches(index, colors.page) && !pixelMatches(index, colors.corner))
+                        return `${colorNameOfPixel(x, y)} at (${Math.round(x / scale)}, ${Math.round(y / scale)})`;
+                }
+            }
+            return null;
+        }
+
+        async function runTest()
+        {
+            description('Delegated zoom with obscured content insets keeps zoomed content unclipped across the unobscured viewport.');
+
+            await testRunner.setObscuredContentInsets(topInset, rightInset, bottomInset, leftInset);
+            await UIHelper.ensurePresentationUpdate();
+            await UIHelper.ensurePresentationUpdate();
+
+            debug('Before zooming:');
+            await takeSnapshot();
+            shouldBeNull('clippedPixelInUnobscuredArea()');
+
+            debug('After a 2x pinch zoom in the middle of the unobscured area:');
+            await UIHelper.magnifyGestureAt(375, 295, 1.0);
+            await UIHelper.ensurePresentationUpdate();
+            await takeSnapshot();
+            shouldBeNull('clippedPixelInUnobscuredArea()');
+            // Before scrolling to the right/bottom limits, the zoomed document extends past the unobscured area and
+            // remains visible underneath the right and bottom obscured insets.
+            shouldBeEqualToString('colorNameAt(800 - rightInset + 20, 295)', 'page');
+            shouldBeEqualToString('colorNameAt(375, 600 - bottomInset + 20)', 'page');
+
+            // Scroll near the top-left so 0 < scrollPosition * scale < obscuredContentInsets.{left,top}; this exercises
+            // the partial-inset regime where insetClipLayer and rootContentsLayer split the offset between them.
+            debug('Scrolled partway into the top and left insets:');
+            window.scrollTo(40, 15);
+            await UIHelper.ensurePresentationUpdate();
+            await UIHelper.ensurePresentationUpdate();
+            await takeSnapshot();
+            shouldBeNull('clippedPixelInUnobscuredArea()');
+            // At scroll (40, 15) and scale 2, the document's top-left (0, 0) sits at view (150 - 80, 50 - 30) = (70, 20),
+            // so view (90, 30) is inside the partially-revealed inset region and view (50, 10) is still clipped outside it.
+            shouldBeEqualToString('colorNameAt(90, 30)', 'page');
+            shouldBeEqualToString('colorNameAt(50, 10)', 'background');
+
+            // Scroll all the way to the bottom-right corner via wheel events (exercising ScrollingTreeFrameScrollingNodeMac).
+            // Separate horizontal and vertical gestures so macOS wheel axis-locking doesn't drop the horizontal delta.
+            debug('Scrolled to the bottom-right limit:');
+            await UIHelper.mouseWheelScrollAt(375, 295, -10, 0, -300, 0);
+            await UIHelper.mouseWheelScrollAt(375, 295, 0, -10, 0, -300);
+            await UIHelper.ensurePresentationUpdate();
+            await UIHelper.ensurePresentationUpdate();
+            await takeSnapshot();
+            shouldBeNull('clippedPixelInUnobscuredArea()');
+            // The 20x20 red marker at the document's bottom-right becomes 40x40 in view coordinates, flush against
+            // (contentRight(), contentBottom()), while pixels inside the right/bottom obscured insets stay clipped.
+            shouldBeEqualToString('colorNameAt(contentRight() - 10, contentBottom() - 10)', 'corner');
+            shouldBeEqualToString('colorNameAt(800 - rightInset + 20, contentBottom() - 10)', 'background');
+            shouldBeEqualToString('colorNameAt(contentRight() - 10, 600 - bottomInset + 20)', 'background');
+
+            // Pinch out past unity so the release springs back to 1x and restores full unobscured coverage.
+            debug('After zooming back out:');
+            await UIHelper.beginMagnifyGestureAt(375, 295, -0.9);
+            await UIHelper.continueMagnifyGesture(-0.9);
+            await UIHelper.endMagnifyGesture();
+            await UIHelper.waitForZoomScaleToSettle();
+            await UIHelper.ensurePresentationUpdate();
+            await UIHelper.ensurePresentationUpdate();
+            await takeSnapshot();
+            shouldBeNull('clippedPixelInUnobscuredArea()');
+
+            document.body.classList.add('done');
+            finishJSTest();
+        }
+
+        window.addEventListener('load', runTest, false);
+    </script>
+</head>
+<body>
+    <div id="page"><div id="bottomRightCorner"></div></div>
+    <p id="description"></p>
+    <div id="console"></div>
+</body>
+</html>

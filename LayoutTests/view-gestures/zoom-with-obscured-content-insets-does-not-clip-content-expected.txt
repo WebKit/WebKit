@@ -1,0 +1,26 @@
+Delegated zoom with obscured content insets keeps zoomed content unclipped across the unobscured viewport.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+Before zooming:
+PASS clippedPixelInUnobscuredArea() is null
+After a 2x pinch zoom in the middle of the unobscured area:
+PASS clippedPixelInUnobscuredArea() is null
+PASS colorNameAt(800 - rightInset + 20, 295) is "page"
+PASS colorNameAt(375, 600 - bottomInset + 20) is "page"
+Scrolled partway into the top and left insets:
+PASS clippedPixelInUnobscuredArea() is null
+PASS colorNameAt(90, 30) is "page"
+PASS colorNameAt(50, 10) is "background"
+Scrolled to the bottom-right limit:
+PASS clippedPixelInUnobscuredArea() is null
+PASS colorNameAt(contentRight() - 10, contentBottom() - 10) is "corner"
+PASS colorNameAt(800 - rightInset + 20, contentBottom() - 10) is "background"
+PASS colorNameAt(contentRight() - 10, 600 - bottomInset + 20) is "background"
+After zooming back out:
+PASS clippedPixelInUnobscuredArea() is null
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

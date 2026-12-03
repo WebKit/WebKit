@@ -734,7 +734,7 @@ FloatPoint RemoteLayerTreeDrawingAreaProxyMac::scrolledContentsLayerPositionForS
     if (!scrollingCoordinatorProxy)
         return { };
 
-    auto rootContentsLayerPosition = LocalFrameView::positionForRootContentLayer(scrollPosition, scrollingCoordinatorProxy->scrollOrigin(), scrollingCoordinatorProxy->obscuredContentInsets(), scrollingCoordinatorProxy->headerHeight());
+    auto rootContentsLayerPosition = LocalFrameView::positionForRootContentLayer(scrollPosition, scrollingCoordinatorProxy->scrollOrigin(), scrollingCoordinatorProxy->obscuredContentInsets(), scrollingCoordinatorProxy->headerHeight(), scale);
     return LocalFrameView::scrolledContentsLayerPositionForDelegatedPageScale(scrollPosition, scale, rootContentsLayerPosition);
 }
 

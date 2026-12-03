@@ -930,8 +930,7 @@ void AsyncScrollingCoordinator::reconcileScrollingState(LocalFrameView& frameVie
 
     FloatRect insetClipLayerRect;
     if (insetClipLayer) {
-        insetClipLayerRect = LocalFrameView::insetClipLayerRect(scrollPosition, frameView.totalContentsSize(), obscuredContentInsets, frameView.sizeForVisibleContent());
-        insetClipLayerRect.move(frameView.insetForLeftScrollbarSpace(), 0);
+        insetClipLayerRect = frameView.insetClipLayerRectForScrollPosition(scrollPosition);
         insetClipLayer->setSize(insetClipLayerRect.size());
     }
     FloatPoint positionForContentsLayer = frameView.positionForRootContentLayer();

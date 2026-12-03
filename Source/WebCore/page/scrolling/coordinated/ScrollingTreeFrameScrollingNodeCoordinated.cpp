@@ -120,16 +120,17 @@ void ScrollingTreeFrameScrollingNodeCoordinated::repositionRelatedLayers()
     if (m_counterScrollingLayer)
         m_counterScrollingLayer->setPositionForScrolling(layoutViewport.location());
 
+    auto scale = delegatedPageScaleFactor();
     auto contentInsets = obscuredContentInsets();
     if (m_insetClipLayer && m_rootContentsLayer) {
-        auto insetClipPosition = LocalFrameView::insetClipLayerRect(scrollPosition, totalContentsSize(), contentInsets, sizeForVisibleContent()).location();
+        auto insetClipPosition = LocalFrameView::insetClipLayerRect(scrollPosition, totalContentsSize(), contentInsets, sizeForVisibleContent(), scale, headerHeight() + footerHeight()).location();
         if (!contentInsets.left()) {
             Locker locker { m_insetClipLayer->lock() };
             insetClipPosition.setX(m_insetClipLayer->effectivePositionForScrolling().x());
         }
         m_insetClipLayer->setPositionForScrolling(insetClipPosition);
 
-        auto rootContentsPosition = LocalFrameView::positionForRootContentLayer(scrollPosition, scrollOrigin(), contentInsets, headerHeight());
+        auto rootContentsPosition = LocalFrameView::positionForRootContentLayer(scrollPosition, scrollOrigin(), contentInsets, headerHeight(), scale);
         m_rootContentsLayer->setPositionForScrolling(rootContentsPosition);
         if (m_contentShadowLayer)
             m_contentShadowLayer->setPositionForScrolling(rootContentsPosition);

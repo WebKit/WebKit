@@ -398,9 +398,13 @@ public:
 
     // These layers are positioned differently when there are obscured content insets, a header, or a footer.
     // These value need to be computed on both the main thread and the scrolling thread.
+    // When the UI process owns the page scale, the scroll position and contents size are unscaled while the insets and
+    // the visible size are in view coordinates, so callers pass the delegated page scale (1 otherwise) to reconcile them,
+    // along with the header and footer heights, which are chrome and don't zoom.
     // FIXME (webkit.org/b/316233): this function should take scrollOffset instead of scrollPosition.
-    static FloatRect insetClipLayerRect(const FloatPoint& scrollPosition, const FloatSize& totalContentsSize, const FloatBoxExtent& obscuredContentInsets, const FloatSize& sizeForVisibleContent);
-    NODELETE WEBCORE_EXPORT static FloatPoint positionForRootContentLayer(const FloatPoint& scrollPosition, const FloatPoint& scrollOrigin, const FloatBoxExtent& obscuredContentInsets, float headerHeight);
+    static FloatRect insetClipLayerRect(const FloatPoint& scrollPosition, const FloatSize& totalContentsSize, const FloatBoxExtent& obscuredContentInsets, const FloatSize& sizeForVisibleContent, float delegatedPageScaleFactor, float headerAndFooterHeight = 0);
+    FloatRect insetClipLayerRectForScrollPosition(const FloatPoint&) const;
+    NODELETE WEBCORE_EXPORT static FloatPoint positionForRootContentLayer(const FloatPoint& scrollPosition, const FloatPoint& scrollOrigin, const FloatBoxExtent& obscuredContentInsets, float headerHeight, float delegatedPageScaleFactor);
     WEBCORE_EXPORT FloatPoint positionForRootContentLayer() const;
 
     // The page scale is a transform on the scrolled-contents layer when the UI process owns it, so the content

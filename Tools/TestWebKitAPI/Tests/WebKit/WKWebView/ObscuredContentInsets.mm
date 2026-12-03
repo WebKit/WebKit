@@ -26,6 +26,7 @@
 #import "config.h"
 
 #import "Helpers/PlatformUtilities.h"
+#import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestCocoa.h"
 #import "Helpers/cocoa/TestCocoaImageAndCocoaColor.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
@@ -687,6 +688,162 @@ TEST(ObscuredContentInsets, ScrollPocketRemainsWhenScrolledToTopInEditableWebVie
 
     [webView _setEditable:NO];
     EXPECT_NULL([webView _topScrollPocket]);
+}
+
+TEST(ObscuredContentInsets, FrameClippingLayerMatchesPageEdgesWhenZoomed)
+{
+    static constexpr auto viewWidth = 800;
+    static constexpr auto viewHeight = 600;
+    static constexpr auto topInset = 60;
+    static constexpr auto leftInset = 200;
+    static constexpr auto bottomInset = 50;
+    static constexpr auto rightInset = 100;
+    static constexpr auto scale = 1.5;
+
+    // With the page scale delegated to the UI process, scroll positions and the contents size are unscaled, while
+    // the obscured insets and the frame clipping layer are in view coordinates.
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    setFeatureEnabled(configuration.get(), @"UnifiedMacZoomEnabled", true);
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, viewWidth, viewHeight) configuration:configuration]);
+    [webView _setAutomaticallyAdjustsContentInsets:NO];
+    [webView setObscuredContentInsets:NSEdgeInsetsMake(topInset, leftInset, bottomInset, rightInset)];
+    [webView setAllowsMagnification:YES];
+    [webView synchronouslyLoadHTMLString:@"<!DOCTYPE html><style>html, body { margin: 0 } body { width: 3000px; height: 3000px; background: red }</style>"];
+    [webView waitForNextPresentationUpdate];
+
+    [webView setMagnification:scale centeredAtPoint:NSMakePoint(leftInset, topInset)];
+    [webView waitForNextPresentationUpdate];
+
+    // Make sure the UI process applied the scale, since this only covers delegated scaling.
+    RetainPtr scrolledContentsLayer = [webView firstLayerWithNameContaining:@"frame scrolled contents"];
+    EXPECT_NOT_NULL(scrolledContentsLayer.get());
+    EXPECT_NEAR([scrolledContentsLayer transform].m11, scale, 0.001);
+
+    auto scrollTo = [&](NSString *x, NSString *y) {
+        [webView objectByEvaluatingJavaScript:[NSString stringWithFormat:@"window.scrollTo(%@, %@)", x, y]];
+        [webView waitForNextPresentationUpdate];
+        [webView waitForNextPresentationUpdate];
+    };
+
+    // Both rects are in the coordinates of the clipping layer's superlayer, whose origin is the web view's.
+    auto clipAndPageRects = [&] {
+        RetainPtr clipLayer = [webView firstLayerWithNameContaining:@"frame clipping"];
+        RetainPtr contentRootLayer = [webView firstLayerWithNameContaining:@"content root"];
+        EXPECT_NOT_NULL(clipLayer.get());
+        EXPECT_NOT_NULL(contentRootLayer.get());
+        auto pageRect = [[clipLayer superlayer] convertRect:[contentRootLayer bounds] fromLayer:contentRootLayer];
+        return std::pair { [clipLayer frame], pageRect };
+    };
+
+    // 100 x 20 CSS pixels is 150 x 30 points, so the page's top left corner is partway under the obscured insets.
+    scrollTo(@"100", @"20");
+    auto [clipRectNearTopLeft, pageRectNearTopLeft] = clipAndPageRects();
+    EXPECT_NEAR(CGRectGetMinX(pageRectNearTopLeft), leftInset - 100 * scale, 1);
+    EXPECT_NEAR(CGRectGetMinY(pageRectNearTopLeft), topInset - 20 * scale, 1);
+    EXPECT_NEAR(CGRectGetMinX(clipRectNearTopLeft), CGRectGetMinX(pageRectNearTopLeft), 1);
+    EXPECT_NEAR(CGRectGetMinY(clipRectNearTopLeft), CGRectGetMinY(pageRectNearTopLeft), 1);
+
+    // Scrolled all the way to the bottom-right, the page ends inside the view, and the clip should end with it.
+    scrollTo(@"document.documentElement.scrollWidth", @"document.documentElement.scrollHeight");
+    auto [clipRectAtBottomRight, pageRectAtBottomRight] = clipAndPageRects();
+    EXPECT_LT(CGRectGetMaxX(pageRectAtBottomRight), viewWidth);
+    EXPECT_LT(CGRectGetMaxY(pageRectAtBottomRight), viewHeight);
+    EXPECT_NEAR(CGRectGetMaxX(clipRectAtBottomRight), CGRectGetMaxX(pageRectAtBottomRight), 1);
+    EXPECT_NEAR(CGRectGetMaxY(clipRectAtBottomRight), CGRectGetMaxY(pageRectAtBottomRight), 1);
+}
+
+static RetainPtr<TestWKWebView> webViewWithObscuredContentInsets(NSSize viewSize, NSEdgeInsets insets, NSString *html)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    setFeatureEnabled(configuration.get(), @"UnifiedMacZoomEnabled", true);
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, viewSize.width, viewSize.height) configuration:configuration]);
+    [webView _setAutomaticallyAdjustsContentInsets:NO];
+    [webView setObscuredContentInsets:insets];
+    [webView setAllowsMagnification:YES];
+    [webView synchronouslyLoadHTMLString:html];
+    [webView waitForNextPresentationUpdate];
+    return webView;
+}
+
+// Both rects are in the coordinates of the clipping layer's superlayer, whose origin is the web view's.
+static std::pair<CGRect, CGRect> frameClippingLayerAndPageRects(TestWKWebView *webView)
+{
+    RetainPtr clipLayer = [webView firstLayerWithNameContaining:@"frame clipping"];
+    RetainPtr contentRootLayer = [webView firstLayerWithNameContaining:@"content root"];
+    EXPECT_NOT_NULL(clipLayer.get());
+    EXPECT_NOT_NULL(contentRootLayer.get());
+    if (!clipLayer || !contentRootLayer)
+        return { CGRectNull, CGRectNull };
+
+    return { [clipLayer frame], [[clipLayer superlayer] convertRect:[contentRootLayer bounds] fromLayer:contentRootLayer] };
+}
+
+TEST(ObscuredContentInsets, FrameClippingLayerMatchesPageEdgesWhenPinchingBelowUnity)
+{
+    static constexpr CGFloat viewWidth = 800;
+    static constexpr CGFloat viewHeight = 600;
+    static constexpr CGFloat topInset = 60;
+    static constexpr CGFloat leftInset = 200;
+    static constexpr CGFloat bottomInset = 50;
+    static constexpr CGFloat rightInset = 100;
+
+    // The page fills the unobscured area exactly, so once the pinch takes it below 1x it's narrower and shorter than
+    // that area, and the pinch's anchor is held off its top left until the gesture ends.
+    RetainPtr webView = webViewWithObscuredContentInsets(NSMakeSize(viewWidth, viewHeight), NSEdgeInsetsMake(topInset, leftInset, bottomInset, rightInset), @"<!DOCTYPE html>"
+        "<style>html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: red }</style>");
+
+    auto pinchLocation = NSMakePoint(leftInset + (viewWidth - leftInset - rightInset) / 2, bottomInset + (viewHeight - topInset - bottomInset) / 2);
+    [webView magnifyAtPoint:pinchLocation phase:NSEventPhaseBegan magnification:0];
+
+    // The pinch resists going below 1x, so keep pinching until it's well below.
+    for (unsigned i = 0; i < 10 && [webView magnification] > 0.8; ++i)
+        [webView magnifyAtPoint:pinchLocation phase:NSEventPhaseChanged magnification:-0.9];
+    EXPECT_LE([webView magnification], 0.8);
+
+    auto [clipRect, pageRect] = frameClippingLayerAndPageRects(webView.get());
+    EXPECT_GT(CGRectGetMinX(pageRect), leftInset);
+    EXPECT_GT(CGRectGetMinY(pageRect), topInset);
+    EXPECT_LT(CGRectGetMaxX(pageRect), viewWidth - rightInset);
+    EXPECT_LT(CGRectGetMaxY(pageRect), viewHeight - bottomInset);
+    EXPECT_NEAR(CGRectGetMaxX(clipRect), CGRectGetMaxX(pageRect), 1);
+    EXPECT_NEAR(CGRectGetMaxY(clipRect), CGRectGetMaxY(pageRect), 1);
+
+    [webView magnifyAtPoint:pinchLocation phase:NSEventPhaseEnded magnification:0];
+}
+
+TEST(ObscuredContentInsets, FrameClippingLayerFollowsPageWhenRubberBandingAtTop)
+{
+    static constexpr auto viewWidth = 800;
+    static constexpr auto viewHeight = 600;
+    static constexpr auto topInset = 60;
+    static constexpr auto bottomInset = 200;
+
+    // The page fills the unobscured area exactly, so pulling it down moves its bottom under the bottom inset, which
+    // is tall enough that it stays in the view.
+    RetainPtr webView = webViewWithObscuredContentInsets(NSMakeSize(viewWidth, viewHeight), NSEdgeInsetsMake(topInset, 0, bottomInset, 0), @"<!DOCTYPE html><style>html, body { margin: 0; height: 100%; background: red }</style>");
+
+    auto eventLocation = NSMakePoint(viewWidth / 2, viewHeight / 2);
+    [webView wheelEventAtPoint:eventLocation wheelDelta:CGSizeMake(0, 1) phase:kCGScrollPhaseBegan momentumPhase:kCGMomentumScrollPhaseNone];
+
+    // Rubber-banding resists, so keep pulling until the page's bottom is well into the bottom inset.
+    static constexpr auto pageBottomIntoBottomInset = 20;
+    auto rects = frameClippingLayerAndPageRects(webView.get());
+    for (unsigned i = 0; i < 10 && CGRectGetMaxY(rects.second) < viewHeight - bottomInset + pageBottomIntoBottomInset; ++i) {
+        [webView wheelEventAtPoint:eventLocation wheelDelta:CGSizeMake(0, 50) phase:kCGScrollPhaseChanged momentumPhase:kCGMomentumScrollPhaseNone];
+        [webView waitForNextPresentationUpdate];
+        rects = frameClippingLayerAndPageRects(webView.get());
+    }
+
+    auto [clipRect, pageRect] = rects;
+    EXPECT_GT(CGRectGetMinY(pageRect), topInset);
+    EXPECT_GE(CGRectGetMaxY(pageRect), viewHeight - bottomInset + pageBottomIntoBottomInset);
+    EXPECT_LT(CGRectGetMaxY(pageRect), viewHeight);
+    EXPECT_NEAR(CGRectGetMaxY(clipRect), CGRectGetMaxY(pageRect), 1);
+    // The clip's top stays where it was, so the stretched area above the page is still inside it.
+    EXPECT_NEAR(CGRectGetMinY(clipRect), topInset, 1);
+
+    [webView wheelEventAtPoint:eventLocation wheelDelta:CGSizeZero phase:kCGScrollPhaseEnded momentumPhase:kCGMomentumScrollPhaseNone];
+    [webView waitForNextPresentationUpdate];
 }
 
 #endif // PLATFORM(MAC)

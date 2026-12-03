@@ -151,9 +151,10 @@ void ScrollingTreeFrameScrollingNode::setDelegatedPageScaleFactor(float scale)
     m_delegatedPageScaleFactor = scale;
 }
 
-void ScrollingTreeFrameScrollingNode::repositionScrollingLayersForDelegatedScaleChange()
+void ScrollingTreeFrameScrollingNode::repositionLayersForDelegatedScaleChange()
 {
     repositionScrollingLayers();
+    repositionRelatedLayers();
 }
 
 int ScrollingTreeFrameScrollingNode::insetForLeftScrollbarSpace() const

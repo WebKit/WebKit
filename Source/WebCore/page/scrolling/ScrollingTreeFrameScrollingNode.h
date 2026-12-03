@@ -64,9 +64,8 @@ public:
     NODELETE float delegatedPageScaleFactor() const;
     NODELETE void setDelegatedPageScaleFactor(float);
 
-    // Repositions the scrolling layers after a delegated scale change, without the related-layer work
-    // wasScrolledByDelegatedScrolling() has already done.
-    void repositionScrollingLayersForDelegatedScaleChange() WTF_REQUIRES_LOCK(scrollingTree()->treeLock());
+    // Repositions the layers that depend on the delegated scale after it changes.
+    void repositionLayersForDelegatedScaleChange() WTF_REQUIRES_LOCK(scrollingTree()->treeLock());
     int headerHeight() const { return m_headerHeight; }
     int footerHeight() const { return m_footerHeight; }
     FloatBoxExtent obscuredContentInsets() const { return m_obscuredContentInsets; }
