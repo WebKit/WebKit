@@ -72,7 +72,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #endif
 
 #if ENABLE(REGEXP_TRACING)
-#include <wtf/ListHashSet.h>
+#include <wtf/OrderedHashSet.h>
 #endif
 
 // Enable the Objective-C API for platforms with a modern runtime. This has to match exactly what we
@@ -972,7 +972,7 @@ public:
     JS_EXPORT_PRIVATE void invalidateStructureChainIntegrity(StructureChainIntegrityEvent);
 
 #if ENABLE(REGEXP_TRACING)
-    using RTTraceList = ListHashSet<RegExp*>;
+    using RTTraceList = OrderedHashSet<RegExp*>;
     RTTraceList m_rtTraceList;
     void addRegExpToTrace(RegExp*);
     JS_EXPORT_PRIVATE void dumpRegExpTrace();
