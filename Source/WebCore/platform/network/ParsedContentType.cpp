@@ -121,63 +121,63 @@ NODELETE static bool isNotSemicolonOrEqualSign(char16_t ch)
     return ch != ';' && ch != '=';
 }
 
-bool ParsedContentType::parseContentType()
+bool ParsedContentType::parseContentType(StringView input)
 {
     unsigned index = 0;
-    unsigned contentTypeLength = m_contentType.length();
-    skipSpaces(m_contentType, index);
+    unsigned contentTypeLength = input.length();
+    skipSpaces(input, index);
     if (index >= contentTypeLength)  {
-        LOG_ERROR("Invalid Content-Type string '%s'", makeUTF8CString(m_contentType));
+        LOG_ERROR("Invalid Content-Type string '%s'", makeUTF8CString(input));
         return false;
     }
 
     unsigned contentTypeStart = index;
-    auto typeRange = parseToken(m_contentType, index, isNotForwardSlash);
+    auto typeRange = parseToken(input, index, isNotForwardSlash);
     if (typeRange.isNull() || !isValidHTTPToken(typeRange)) {
         LOG_ERROR("Invalid Content-Type, invalid type value.");
         return false;
     }
 
-    if (index >= contentTypeLength || m_contentType[index++] != '/') {
+    if (index >= contentTypeLength || input[index++] != '/') {
         LOG_ERROR("Invalid Content-Type, missing '/'.");
         return false;
     }
 
-    auto subTypeRange = parseToken(m_contentType, index, isNotSemicolon, true);
+    auto subTypeRange = parseToken(input, index, isNotSemicolon, true);
     if (subTypeRange.isNull() || !isValidHTTPToken(subTypeRange)) {
         LOG_ERROR("Invalid Content-Type, invalid subtype value.");
         return false;
     }
 
     // There should not be any quoted strings until we reach the parameters.
-    size_t semiColonIndex = m_contentType.find(';', contentTypeStart);
+    size_t semiColonIndex = input.find(';', contentTypeStart);
     if (semiColonIndex == notFound) {
-        setContentType(m_contentType.substring(contentTypeStart, contentTypeLength - contentTypeStart));
+        setContentType(input.substring(contentTypeStart, contentTypeLength - contentTypeStart));
         return true;
     }
 
-    setContentType(m_contentType.substring(contentTypeStart, semiColonIndex - contentTypeStart));
+    setContentType(input.substring(contentTypeStart, semiColonIndex - contentTypeStart));
     index = semiColonIndex + 1;
     while (true) {
-        skipSpaces(m_contentType, index);
-        auto keyRange = parseToken(m_contentType, index, isNotSemicolonOrEqualSign);
+        skipSpaces(input, index);
+        auto keyRange = parseToken(input, index, isNotSemicolonOrEqualSign);
         if (index >= contentTypeLength)
             break;
-        if (m_contentType[index] != '=' && m_contentType[index] != ';') {
+        if (input[index] != '=' && input[index] != ';') {
             LOG_ERROR("Invalid Content-Type malformed parameter.");
             return false;
         }
-        if (m_contentType[index++] == ';')
+        if (input[index++] == ';')
             continue;
 
         // Should we tolerate spaces here?
         String parameterValue;
         StringView valueRange;
-        if (index < contentTypeLength && m_contentType[index] == '"') {
-            parameterValue = collectHTTPQuotedString(m_contentType, index);
-            parseToken(m_contentType, index, isNotSemicolon);
+        if (index < contentTypeLength && input[index] == '"') {
+            parameterValue = collectHTTPQuotedString(input, index);
+            parseToken(input, index, isNotSemicolon);
         } else
-            valueRange = parseToken(m_contentType, index, isNotSemicolon, true);
+            valueRange = parseToken(input, index, isNotSemicolon, true);
 
         if (parameterValue.isNull()) {
             if (valueRange.isEmpty())
@@ -197,8 +197,8 @@ bool ParsedContentType::parseContentType()
 
 std::optional<ParsedContentType> ParsedContentType::create(const String& contentType)
 {
-    ParsedContentType parsedContentType(contentType.trim(isASCIIWhitespaceWithoutFF<char16_t>));
-    if (!parsedContentType.parseContentType())
+    ParsedContentType parsedContentType;
+    if (!parsedContentType.parseContentType(StringView { contentType }.trim(isASCIIWhitespaceWithoutFF<char16_t>)))
         return std::nullopt;
     return { WTF::move(parsedContentType) };
 }
@@ -206,11 +206,6 @@ std::optional<ParsedContentType> ParsedContentType::create(const String& content
 bool isValidContentType(const String& contentType)
 {
     return ParsedContentType::create(contentType) != std::nullopt;
-}
-
-ParsedContentType::ParsedContentType(const String& contentType)
-    : m_contentType(contentType)
-{
 }
 
 String ParsedContentType::charset() const
@@ -233,9 +228,9 @@ size_t ParsedContentType::parameterCount() const
     return m_parameterValues.size();
 }
 
-void ParsedContentType::setContentType(String&& contentRange)
+void ParsedContentType::setContentType(StringView contentRange)
 {
-    m_mimeType = StringView(WTF::move(contentRange)).trim(isASCIIWhitespaceWithoutFF<char16_t>).convertToASCIILowercase();
+    m_mimeType = contentRange.trim(isASCIIWhitespaceWithoutFF<char16_t>).convertToASCIILowercase();
 }
 
 NODELETE static bool containsNonQuoteStringTokenCharacters(const String& input)
