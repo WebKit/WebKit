@@ -110,6 +110,14 @@ using NodeOrString = Variant<Ref<Node>, String>;
 const int initialNodeVectorSize = 11; // Covers 99.5%. See webkit.org/b/80706
 typedef Vector<Ref<Node>, initialNodeVectorSize> NodeVector;
 
+// FIXME: The Windows Swift 6.3 toolchain hits a clang assertion (CurPool == nullptr) while importing
+// the members of Node as a reference type.
+#if OS(WINDOWS)
+#define WEBCORE_NODE_SWIFT_REFERENCE
+#else
+#define WEBCORE_NODE_SWIFT_REFERENCE SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT
+#endif
+
 class Node : public EventTarget, public CanMakeCheckedPtr<Node> {
     WTF_MAKE_PREFERABLY_COMPACT_TZONE_ALLOCATED(Node);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(Node);
@@ -871,7 +879,7 @@ private:
     CheckedPtr<Node> m_next;
     CheckedPtr<RenderObject> m_renderer;
     CompactUniquePtrTuple<NodeRareData, uint16_t> m_rareDataWithBitfields;
-} SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
+} WEBCORE_NODE_SWIFT_REFERENCE;
 
 NODELETE bool connectedInSameTreeScope(const Node*, const Node*);
 
