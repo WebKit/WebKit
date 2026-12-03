@@ -48,7 +48,9 @@ WI.WorkerManager = class WorkerManager extends WI.Object
     {
         console.assert(target.hasCommand("Worker.sendMessageToWorker"));
         let connection = new InspectorBackend.WorkerConnection;
-        let workerTarget = new WI.WorkerTarget(target, workerId, url, name, connection);
+
+        // A WorkerAgent reports only workers in its own process, so the reporting target's process is the worker's.
+        let workerTarget = new WI.WorkerTarget(target, workerId, url, name, connection, {processIdentifier: target.processIdentifier});
         workerTarget.initialize();
 
         WI.targetManager.addTarget(workerTarget);

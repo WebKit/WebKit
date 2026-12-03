@@ -1,0 +1,13 @@
+Tests that worker targets tell which process they run in without site isolation.
+
+
+== Running test suite: Target.WorkerProcessIdentifier
+-- Running test case: Target.WorkerProcessIdentifier.Worker
+PASS: The worker should have a process identifier.
+PASS: The worker should share the page target's process identifier.
+
+-- Running test case: Target.WorkerProcessIdentifier.NestedWorker
+PASS: The nested worker should be reported by the worker that created it.
+PASS: The nested worker should have a process identifier.
+PASS: The nested worker should share its parent worker's process identifier.
+

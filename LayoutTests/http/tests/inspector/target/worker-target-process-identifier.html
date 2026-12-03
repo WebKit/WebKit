@@ -1,0 +1,68 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=false ] -->
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../resources/inspector-test.js"></script>
+<script>
+function test() {
+    let suite = InspectorTest.createAsyncSuite("Target.WorkerProcessIdentifier");
+
+    function awaitWorkerTarget(name) {
+        return new Promise((resolve) => {
+            let listener = WI.targetManager.addEventListener(WI.TargetManager.Event.TargetAdded, (event) => {
+                let {target} = event.data;
+                if (target.type !== WI.TargetType.Worker || target.displayName !== name)
+                    return;
+
+                WI.targetManager.removeEventListener(WI.TargetManager.Event.TargetAdded, listener);
+                resolve(target);
+            });
+        });
+    }
+
+    suite.addTestCase({
+        name: "Target.WorkerProcessIdentifier.Worker",
+        description: "A worker has the process identifier of the page that created it.",
+        async test() {
+            let workerTargetPromise = awaitWorkerTarget("page-worker");
+            let workerSource = "setInterval(() => { }, 1000);";
+            await WI.mainTarget.RuntimeAgent.evaluate.invoke({
+                expression: `(self.testWorkers ??= []).push(new Worker(URL.createObjectURL(new Blob([${JSON.stringify(workerSource)}])), {name: "page-worker"}))`,
+                objectGroup: "test",
+            });
+            let workerTarget = await workerTargetPromise;
+
+            InspectorTest.expectThat(typeof workerTarget.processIdentifier === "string" && workerTarget.processIdentifier.length, "The worker should have a process identifier.");
+            InspectorTest.expectEqual(workerTarget.processIdentifier, WI.pageTarget.processIdentifier, "The worker should share the page target's process identifier.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Target.WorkerProcessIdentifier.NestedWorker",
+        description: "A worker created by a worker has the process identifier of the worker that created it.",
+        async test() {
+            let outerWorkerTargetPromise = awaitWorkerTarget("outer-worker");
+            let nestedWorkerTargetPromise = awaitWorkerTarget("nested-worker");
+            let nestedWorkerSource = "setInterval(() => { }, 1000);";
+            let outerWorkerSource = `new Worker(URL.createObjectURL(new Blob([${JSON.stringify(nestedWorkerSource)}])), {name: "nested-worker"}); setInterval(() => { }, 1000);`;
+            await WI.mainTarget.RuntimeAgent.evaluate.invoke({
+                expression: `(self.testWorkers ??= []).push(new Worker(URL.createObjectURL(new Blob([${JSON.stringify(outerWorkerSource)}])), {name: "outer-worker"}))`,
+                objectGroup: "test",
+            });
+            let outerWorkerTarget = await outerWorkerTargetPromise;
+            let nestedWorkerTarget = await nestedWorkerTargetPromise;
+
+            InspectorTest.expectEqual(nestedWorkerTarget.parentTarget, outerWorkerTarget, "The nested worker should be reported by the worker that created it.");
+            InspectorTest.expectThat(typeof nestedWorkerTarget.processIdentifier === "string" && nestedWorkerTarget.processIdentifier.length, "The nested worker should have a process identifier.");
+            InspectorTest.expectEqual(nestedWorkerTarget.processIdentifier, outerWorkerTarget.processIdentifier, "The nested worker should share its parent worker's process identifier.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that worker targets tell which process they run in without site isolation.</p>
+</body>
+</html>

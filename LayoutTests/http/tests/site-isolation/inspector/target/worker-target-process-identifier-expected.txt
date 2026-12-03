@@ -1,0 +1,23 @@
+Tests that worker targets tell which process they run in under site isolation.
+
+
+
+== Running test suite: SiteIsolation.Target.WorkerProcessIdentifier
+-- Running test case: SiteIsolation.Target.WorkerProcessIdentifier.Workers
+PASS: Should find the main frame's target.
+PASS: Should find the cross-origin frame's target.
+PASS: The main frame's worker should have a process identifier.
+PASS: The cross-origin frame's worker should have a process identifier.
+PASS: The main frame's worker should share the main frame's process identifier.
+PASS: The cross-origin frame's worker should share the cross-origin frame's process identifier.
+PASS: The cross-origin frame's worker should not share the main frame worker's process identifier.
+
+-- Running test case: SiteIsolation.Target.WorkerProcessIdentifier.NestedWorker
+PASS: Should find the main frame's target.
+PASS: Should find the cross-origin frame's target.
+PASS: The nested worker should be reported by the worker that created it.
+PASS: The nested worker should have a process identifier.
+PASS: The nested worker should share its parent worker's process identifier.
+PASS: The nested worker should share the cross-origin frame's process identifier.
+PASS: The nested worker should not share the main frame's process identifier.
+

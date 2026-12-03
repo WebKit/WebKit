@@ -1,0 +1,86 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Target.WorkerProcessIdentifier");
+
+    function awaitWorkerTarget(name) {
+        return new Promise((resolve) => {
+            let listener = WI.targetManager.addEventListener(WI.TargetManager.Event.TargetAdded, (event) => {
+                let {target} = event.data;
+                if (target.type !== WI.TargetType.Worker || target.displayName !== name)
+                    return;
+
+                WI.targetManager.removeEventListener(WI.TargetManager.Event.TargetAdded, listener);
+                resolve(target);
+            });
+        });
+    }
+
+    async function startWorkerInFrame(frameTarget, name, source = "setInterval(() => { }, 1000);") {
+        let workerTargetPromise = awaitWorkerTarget(name);
+        await frameTarget.RuntimeAgent.evaluate.invoke({
+            expression: `(self.testWorkers ??= []).push(new Worker(URL.createObjectURL(new Blob([${JSON.stringify(source)}])), {name: ${JSON.stringify(name)}}))`,
+            objectGroup: "test",
+        });
+        return workerTargetPromise;
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Target.WorkerProcessIdentifier.Workers",
+        description: "A worker has the process identifier of the frame that created it.",
+        timeout: 30000,
+        async test() {
+            let mainFrameTarget = await waitForFrameTargetForURLContaining("worker-target-process-identifier.html");
+            let crossOriginFrameTarget = await waitForFrameTargetForURLContaining("frame-with-name.html?cross-origin");
+            InspectorTest.expectNotNull(mainFrameTarget, "Should find the main frame's target.");
+            InspectorTest.expectNotNull(crossOriginFrameTarget, "Should find the cross-origin frame's target.");
+            if (!mainFrameTarget || !crossOriginFrameTarget)
+                return;
+
+            let mainFrameWorkerTarget = await startWorkerInFrame(mainFrameTarget, "main-frame-worker");
+            let crossOriginWorkerTarget = await startWorkerInFrame(crossOriginFrameTarget, "cross-origin-worker");
+
+            InspectorTest.expectThat(typeof mainFrameWorkerTarget.processIdentifier === "string" && mainFrameWorkerTarget.processIdentifier.length, "The main frame's worker should have a process identifier.");
+            InspectorTest.expectThat(typeof crossOriginWorkerTarget.processIdentifier === "string" && crossOriginWorkerTarget.processIdentifier.length, "The cross-origin frame's worker should have a process identifier.");
+            InspectorTest.expectEqual(mainFrameWorkerTarget.processIdentifier, mainFrameTarget.processIdentifier, "The main frame's worker should share the main frame's process identifier.");
+            InspectorTest.expectEqual(crossOriginWorkerTarget.processIdentifier, crossOriginFrameTarget.processIdentifier, "The cross-origin frame's worker should share the cross-origin frame's process identifier.");
+            InspectorTest.expectNotEqual(crossOriginWorkerTarget.processIdentifier, mainFrameWorkerTarget.processIdentifier, "The cross-origin frame's worker should not share the main frame worker's process identifier.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Target.WorkerProcessIdentifier.NestedWorker",
+        description: "A worker created by a worker in another process has the process identifier of that worker, not the page's.",
+        timeout: 30000,
+        async test() {
+            let mainFrameTarget = await waitForFrameTargetForURLContaining("worker-target-process-identifier.html");
+            let crossOriginFrameTarget = await waitForFrameTargetForURLContaining("frame-with-name.html?cross-origin");
+            InspectorTest.expectNotNull(mainFrameTarget, "Should find the main frame's target.");
+            InspectorTest.expectNotNull(crossOriginFrameTarget, "Should find the cross-origin frame's target.");
+            if (!mainFrameTarget || !crossOriginFrameTarget)
+                return;
+
+            let nestedWorkerSource = "setInterval(() => { }, 1000);";
+            let outerWorkerSource = `new Worker(URL.createObjectURL(new Blob([${JSON.stringify(nestedWorkerSource)}])), {name: "cross-origin-nested-worker"}); setInterval(() => { }, 1000);`;
+            let nestedWorkerTargetPromise = awaitWorkerTarget("cross-origin-nested-worker");
+            let outerWorkerTarget = await startWorkerInFrame(crossOriginFrameTarget, "cross-origin-outer-worker", outerWorkerSource);
+            let nestedWorkerTarget = await nestedWorkerTargetPromise;
+
+            InspectorTest.expectEqual(nestedWorkerTarget.parentTarget, outerWorkerTarget, "The nested worker should be reported by the worker that created it.");
+            InspectorTest.expectThat(typeof nestedWorkerTarget.processIdentifier === "string" && nestedWorkerTarget.processIdentifier.length, "The nested worker should have a process identifier.");
+            InspectorTest.expectEqual(nestedWorkerTarget.processIdentifier, outerWorkerTarget.processIdentifier, "The nested worker should share its parent worker's process identifier.");
+            InspectorTest.expectEqual(nestedWorkerTarget.processIdentifier, crossOriginFrameTarget.processIdentifier, "The nested worker should share the cross-origin frame's process identifier.");
+            InspectorTest.expectNotEqual(nestedWorkerTarget.processIdentifier, mainFrameTarget.processIdentifier, "The nested worker should not share the main frame's process identifier.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Tests that worker targets tell which process they run in under site isolation.</p>
+<iframe src="http://localhost:8000/site-isolation/inspector/target/resources/frame-with-name.html?cross-origin"></iframe>
+</body>
