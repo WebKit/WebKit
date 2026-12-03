@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>A scroll that stretched a zoomed page rubber bands back when it ends, instead of snapping</title>
+    <style>
+        body {
+            margin: 0;
+            width: 3000px;
+            height: 3000px;
+            background: linear-gradient(silver, gray);
+        }
+    </style>
+    <script src="../resources/ui-helper.js"></script>
+    <script>
+        if (window.testRunner) {
+            testRunner.dumpAsText();
+            testRunner.waitUntilDone();
+        }
+
+        // Once the UI process owns a page scale other than 1, it sends the web process a stable visible content rect
+        // update when a scroll ends. That update carries the clamped scroll position, but while the page is stretched the
+        // frame view is at the scrolling tree's stretched one, so the web process scrolled to the clamped position
+        // programmatically. The scrolling tree took that as a request to scroll away from the edge, stopped the rubber
+        // band and snapped the page back, instead of letting the stretch ease away. That is the same at every edge.
+        //
+        // The stretch is read from the UI process's scrolling tree, which owns it. The rubber band halves a stretch about
+        // every 56ms, so one of more than 20px takes over 200ms to ease away. A snap removes it as soon as the web process's
+        // update at the end of the scroll reaches the scrolling tree, within a few frames. Look for something in between.
+        const minimumEaseDuration = 125;
+
+        // Each edge is pulled past by a wheel gesture after scrolling to it. Positive wheel deltas scroll toward the top
+        // and left edges, and negative ones toward the bottom and right edges.
+        const edges = [
+            { name: 'top', axis: 'y', scrollToEdge: () => window.scrollTo(100, 0), delta: { x: 0, y: 20 } },
+            { name: 'bottom', axis: 'y', scrollToEdge: () => window.scrollTo(100, document.scrollingElement.scrollHeight), delta: { x: 0, y: -20 } },
+            { name: 'left', axis: 'x', scrollToEdge: () => window.scrollTo(0, 100), delta: { x: 20, y: 0 } },
+            { name: 'right', axis: 'x', scrollToEdge: () => window.scrollTo(document.scrollingElement.scrollWidth, 100), delta: { x: -20, y: 0 } }
+        ];
+
+        // The scroll position in the UI process's scrolling tree, which leaves it out of its dump while it is (0, 0).
+        async function uiProcessScrollPosition()
+        {
+            const match = (await UIHelper.getScrollingTree()).match(/\(scroll position \((-?[\d.]+),\s*(-?[\d.]+)\)\)/);
+            return match ? { x: parseFloat(match[1]), y: parseFloat(match[2]) } : { x: 0, y: 0 };
+        }
+
+        function result(description, passed, details)
+        {
+            return `${description}: ` + (passed ? 'PASS' : `FAIL (${details})`);
+        }
+
+        // Pulls the zoomed page past an edge and holds it there, then lets go. Returns how far past the edge the page was
+        // held, and how long after letting go any of that stretch was left.
+        async function pullPastEdge(edge)
+        {
+            edge.scrollToEdge();
+            await UIHelper.ensurePresentationUpdate();
+            await UIHelper.ensurePresentationUpdate();
+
+            const { x, y } = edge.delta;
+            eventSender.mouseMoveTo(400, 300);
+            eventSender.mouseScrollByWithWheelAndMomentumPhases(Math.sign(x), Math.sign(y), 'began', 'none');
+            for (let i = 0; i < 12; ++i) {
+                eventSender.mouseScrollByWithWheelAndMomentumPhases(x, y, 'changed', 'none');
+                await UIHelper.renderingUpdate();
+            }
+            const heldPosition = (await uiProcessScrollPosition())[edge.axis];
+
+            // Let go, and watch the page for longer than a rubber band takes to bring it back to the edge.
+            const releasedAt = performance.now();
+            eventSender.mouseScrollByWithWheelAndMomentumPhases(0, 0, 'ended', 'none');
+
+            const samples = [];
+            do {
+                await UIHelper.renderingUpdate();
+                samples.push({ elapsed: performance.now() - releasedAt, position: (await uiProcessScrollPosition())[edge.axis] });
+            } while (samples.at(-1).elapsed < 800);
+
+            const edgePosition = samples.at(-1).position;
+            let stretchLastedFor = 0;
+            for (const { elapsed, position } of samples) {
+                if (Math.abs(position - edgePosition) > 1)
+                    stretchLastedFor = elapsed;
+            }
+            return { heldStretch: Math.abs(heldPosition - edgePosition), stretchLastedFor };
+        }
+
+        async function doTest()
+        {
+            const output = [];
+
+            // The update is only sent while zoomed, so zoom first, and give the zoom time to settle the way it does in use.
+            await UIHelper.magnifyGestureAt(400, 300, 1.0);
+            for (let i = 0; i < 20; ++i)
+                await UIHelper.renderingUpdate();
+
+            const scale = await UIHelper.zoomScale();
+            output.push(result('Zoomed in so the UI process owns the page scale', scale > 1.5, `scale ${scale}`));
+
+            for (const edge of edges) {
+                const { heldStretch, stretchLastedFor } = await pullPastEdge(edge);
+                output.push(result(`Pulled the zoomed page past its ${edge.name} edge`, heldStretch > 20, `stretch ${heldStretch}`));
+                output.push(result(`The ${edge.name} stretch was eased away rather than dropped when the scroll ended`, stretchLastedFor >= minimumEaseDuration, `the stretch was gone ${Math.round(stretchLastedFor)}ms after the scroll ended`));
+            }
+
+            document.getElementById('output').textContent = output.join('\n');
+            if (window.testRunner)
+                testRunner.notifyDone();
+        }
+
+        window.addEventListener('load', doTest, false);
+    </script>
+</head>
+<body>
+    <pre id="output"></pre>
+</body>
+</html>

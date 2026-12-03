@@ -4479,8 +4479,9 @@ void WebPage::updateVisibleContentRects(const VisibleContentRectUpdateInfo& visi
             send(Messages::WebPageProxy::DidSetPageScaleFactor(scaleFromUIProcess.value()));
         }
 
+        // scrollPosition would scroll the page to it, stopping a rubber band; applyScrollUpdate() below applies it instead.
         if (!hasSetPageScale && m_isInStableState && shouldSetCorePageScale)
-            setCorePageScaleFactor(scaleToUse, scrollPosition, true);
+            setCorePageScaleFactor(scaleToUse, frameView->scrollPosition(), true);
     }
 
     if (scrollPosition != frameView->scrollPosition())

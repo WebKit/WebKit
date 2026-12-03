@@ -1,0 +1,9 @@
+Zoomed in so the UI process owns the page scale: PASS
+Pulled the zoomed page past its top edge: PASS
+The top stretch was eased away rather than dropped when the scroll ended: PASS
+Pulled the zoomed page past its bottom edge: PASS
+The bottom stretch was eased away rather than dropped when the scroll ended: PASS
+Pulled the zoomed page past its left edge: PASS
+The left stretch was eased away rather than dropped when the scroll ended: PASS
+Pulled the zoomed page past its right edge: PASS
+The right stretch was eased away rather than dropped when the scroll ended: PASS

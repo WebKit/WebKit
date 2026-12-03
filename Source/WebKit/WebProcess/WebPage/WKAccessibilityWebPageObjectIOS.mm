@@ -35,6 +35,7 @@
 #import <WebCore/DocumentView.h>
 #import <WebCore/IntPoint.h>
 #import <WebCore/LocalFrame.h>
+#import <WebCore/LocalFrameInlines.h>
 #import <WebCore/LocalFrameView.h>
 #import <WebCore/Page.h>
 #import <WebCore/WAKAppKitStubs.h>
