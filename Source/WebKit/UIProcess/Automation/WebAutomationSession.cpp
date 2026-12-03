@@ -2386,8 +2386,36 @@ static bool fileCanBeAcceptedForUpload(const String& filename, const HashSet<Str
     return false;
 }
 
-void WebAutomationSession::handleRunOpenPanel(const WebPageProxy& page, const WebFrameProxy&, const API::OpenPanelParameters& parameters, WebOpenPanelResultListenerProxy& resultListener)
+void WebAutomationSession::handleRunOpenPanel(WebPageProxy& page, const WebFrameProxy& frame, const API::OpenPanelParameters& parameters, WebOpenPanelResultListenerProxy& resultListener)
 {
+#if ENABLE(WEBDRIVER_BIDI)
+    // https://w3c.github.io/webdriver-bidi/#event-input-fileDialogOpened
+    // No file chooser is ever shown to an automated page, so there is nothing more for the "file" prompt handler to dismiss.
+    auto subscriptionScope = bidiSubscriptionScopeForFrame(frame);
+    if (m_bidiProcessor->eventIsEnabled(BidiEventNames::Input::FileDialogOpened, subscriptionScope)) {
+        // Only the web process can make a shared ID for the element. Ask before the request is answered below,
+        // while the web process still knows which element is waiting for it.
+        CompletionHandler<void(String&&)> completionHandler = [weakThis = WeakPtr { *this }, subscriptionScope = WTF::move(subscriptionScope), context = effectiveHandleForWebFrameProxy(frame), userContext = m_bidiProcessor->browserAgent().userContextForPage(page), multiple = parameters.allowMultipleFiles()](String&& nodeHandle) {
+            RefPtr protectedThis = weakThis;
+            if (!protectedThis)
+                return;
+
+            protectedThis->m_bidiProcessor->emitEventIfEnabled(BidiEventNames::Input::FileDialogOpened, subscriptionScope, [&] {
+                RefPtr<JSON::Object> element;
+                if (!nodeHandle.isEmpty()) {
+                    element = JSON::Object::create();
+                    element->setString("sharedId"_s, nodeHandle);
+                }
+                protectedThis->m_bidiProcessor->inputDomainNotifier().fileDialogOpened(context, userContext, WTF::move(element), multiple);
+            });
+        };
+        auto frameID = frame.frameID();
+        page.sendWithAsyncReplyToProcessContainingFrameWithoutDestinationIdentifier(frameID, Messages::WebAutomationSessionProxy::NodeHandleForActiveFileChooser { page.webPageIDInProcessForFrame(frameID) }, WTF::move(completionHandler));
+    }
+#else
+    UNUSED_PARAM(frame);
+#endif
+
     String browsingContextHandle = handleForWebPageProxy(page);
     if (!m_filesToSelectForFileUpload.size()) {
         resultListener.cancel();

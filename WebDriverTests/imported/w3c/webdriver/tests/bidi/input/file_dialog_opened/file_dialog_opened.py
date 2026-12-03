@@ -139,3 +139,36 @@ async def test_element(bidi_session, subscribe_events, inline, top_context,
     assert_file_dialog_opened_event(event, top_context["context"],
                                     top_context["userContext"],
                                     element=expected_element)
+
+
+@pytest.mark.capabilities(
+    {"unhandledPromptBehavior": {'file': 'dismiss', 'default': 'ignore'}})
+@pytest.mark.parametrize("domain", ["", "alt"], ids=["same_origin", "cross_origin"])
+async def test_iframe(bidi_session, subscribe_events, inline, top_context,
+        wait_for_event, wait_for_future_safe, domain):
+    await subscribe_events(events=[FILE_DIALOG_OPENED_EVENT])
+    on_entry = wait_for_event(FILE_DIALOG_OPENED_EVENT)
+
+    iframe_url = inline("<input id=input type=file />", domain=domain)
+    url = inline(f"<iframe src='{iframe_url}'></iframe>")
+    await bidi_session.browsing_context.navigate(context=top_context["context"],
+                                                 url=url, wait="complete")
+
+    contexts = await bidi_session.browsing_context.get_tree(
+        root=top_context["context"])
+    iframe_context = contexts[0]["children"][0]
+
+    node = await bidi_session.script.evaluate(
+        expression="input.click(); input",
+        target=ContextTarget(iframe_context["context"]),
+        await_promise=False,
+        user_activation=True
+    )
+
+    event = await wait_for_future_safe(on_entry)
+    expected_element = {
+        'sharedId': node["sharedId"],
+    }
+    assert_file_dialog_opened_event(event, iframe_context["context"],
+                                    top_context["userContext"],
+                                    element=expected_element)
