@@ -21,6 +21,7 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import base64
 import tempfile
 from pathlib import Path
 from unittest import TestCase
@@ -58,6 +59,58 @@ A2 = AllowedSPI(reason=AllowedReason.NOT_WEB_ESSENTIAL,
                 requires_os=[AllowedSPI.RequiredVersion('iOS', '<', '26.0'),
                              AllowedSPI.RequiredVersion('iOS', '>=', '18.2')],
                 requires_sdk=[AllowedSPI.RequiredVersion('iOS', '<', '27.00')])
+
+# Precomputed no-new-additions-guard value covering the declarations in
+# GuardedDoc(). There is intentionally no way to compute these in this library.
+GUARD = 'AQ0iKwOule0+irezb6QJ9OHoZg=='
+
+
+def GuardedDoc():
+    return {
+        'legacy': [
+            {'symbols': ['LegacySymbol'],
+             'classes': ['LegacyClass'],
+             'selectors': [{'name': 'legacySelector:', 'class': '?'},
+                           {'name': 'legacyMethod', 'class': 'LegacyClass'}],
+             'swift-decls': [{'name': 'UIKit.LegacyView.effect',
+                              'type_kinds': {'LegacyView': 'class'}}],
+             'requires': ['ENABLE_FOO']},
+            {'symbols': ['OtherLegacySymbol']},
+        ],
+        'not-web-essential': [
+            {'request': 'rdar://1', 'symbols': ['NotLegacySymbol']},
+        ],
+        'no-new-additions-guard': GUARD,
+    }
+
+
+GuardedToml = f"""
+# The guard can be wrapped across lines.
+no-new-additions-guard = '''
+{GUARD[:12]}
+  {GUARD[12:]}
+'''
+
+[[legacy]]
+symbols = ["LegacySymbol"]
+classes = ["LegacyClass"]
+selectors = [
+    {{ name = "legacySelector:", class = "?" }},
+    {{ name = "legacyMethod", class = "LegacyClass" }},
+]
+swift-decls = [
+    {{ name = "UIKit.LegacyView.effect", type_kinds = {{ "LegacyView" = "class" }} }},
+]
+requires = ["ENABLE_FOO"]
+
+[[legacy]]
+symbols = ["OtherLegacySymbol"]
+requires-os = ["macOS >= 26.0"]
+
+[[not-web-essential]]
+request = "rdar://1"
+symbols = ["NotLegacySymbol"]
+""".encode()
 
 
 class TestAllowList(TestCase):
@@ -184,3 +237,122 @@ class TestAllowList(TestCase):
             _transform_wildcard_version('<', '26.*')
             _transform_wildcard_version('==', '26.*')
             _transform_wildcard_version('!=', '26.*')
+
+
+class TestNoNewAdditionsGuard(TestCase):
+    def test_parse_guarded_file(self):
+        with tempfile.NamedTemporaryFile(prefix='TestNoNewAdditionsGuard-') as f:
+            f.write(GuardedToml)
+            f.flush()
+            allowlist = AllowList.from_file(Path(f.name))
+        self.assertEqual([e.reason for e in allowlist.allowed_spi],
+                         [AllowedReason.LEGACY, AllowedReason.LEGACY,
+                          AllowedReason.NOT_WEB_ESSENTIAL])
+
+    def test_guard_is_optional(self):
+        doc = GuardedDoc()
+        del doc['no-new-additions-guard']
+        doc['legacy'].append({'symbols': ['NewSymbol']})
+        AllowList.from_dict(doc)
+
+    def test_removal_allowed(self):
+        doc = GuardedDoc()
+        del doc['legacy'][0]['selectors'][1]
+        del doc['legacy'][0]['swift-decls']
+        del doc['not-web-essential']
+        AllowList.from_dict(doc)
+
+        doc = GuardedDoc()
+        del doc['legacy']
+        del doc['not-web-essential']
+        AllowList.from_dict(doc)
+
+    def test_conditions_not_guarded(self):
+        doc = GuardedDoc()
+        doc['legacy'][0]['requires'] = ['ENABLE_BAR']
+        doc['legacy'][1]['requires-sdk'] = ['iOS <= 26.*']
+        AllowList.from_dict(doc)
+
+    def test_selector_narrowing_allowed(self):
+        # Narrowing a selector from any class ("?") to a specific one is
+        # sometimes needed to resolve an ambiguity, so it isn't an addition.
+        doc = GuardedDoc()
+        doc['legacy'][0]['selectors'][0]['class'] = 'LegacyClass'
+        AllowList.from_dict(doc)
+
+    def test_selector_widening_rejected(self):
+        for new_class, label in (
+            # From a specific class to any class.
+            ('?', 'selector "legacyMethod" (class "?")'),
+            # From one specific class to another.
+            ('OtherClass', 'selector "legacyMethod" (class "OtherClass")'),
+        ):
+            with self.subTest(new_class):
+                doc = GuardedDoc()
+                doc['legacy'][0]['selectors'][1]['class'] = new_class
+                with self.assertRaises(ValueError) as cm:
+                    AllowList.from_dict(doc)
+                self.assertIn(label, str(cm.exception))
+
+    def test_rejects_additions(self):
+        for reason, addition, label in (
+            ('legacy', {'symbols': ['NewSymbol']}, 'symbol "NewSymbol"'),
+            ('legacy', {'classes': ['NewClass']}, 'class "NewClass"'),
+            ('legacy', {'selectors': [{'name': 'newSelector:', 'class': '?'}]},
+             'selector "newSelector:" (class "?")'),
+            ('legacy', {'swift-decls': [{'name': 'UIKit.NewView'}]},
+             'swift-decl "UIKit.NewView"'),
+            # Same as a guarded declaration, but in an extension.
+            ('legacy', {'swift-decls': [{'name': 'UIKit.LegacyView.effect',
+                                         'type_kinds': {'LegacyView': 'class'},
+                                         'extension': 'UIKit',
+                                         'extension_base_depth': 1}]},
+             'swift-decl "UIKit.LegacyView.effect" (extension "UIKit")'),
+            # The guard covers every entry, not just legacy ones.
+            ('staging', {'symbols': ['NewSymbol']}, 'symbol "NewSymbol"'),
+            ('not-web-essential', {'request': 'rdar://2',
+                                   'classes': ['NewClass']},
+             'class "NewClass"'),
+        ):
+            with self.subTest(f'{reason}: {label}'):
+                doc = GuardedDoc()
+                doc.setdefault(reason, []).append(addition)
+                with self.assertRaises(ValueError) as cm:
+                    AllowList.from_dict(doc)
+                self.assertIn('not in the guard', str(cm.exception))
+                self.assertIn(label, str(cm.exception))
+
+    def test_reports_all_additions(self):
+        doc = GuardedDoc()
+        doc['legacy'][0]['symbols'].append('NewSymbol1')
+        doc['not-web-essential'][0]['classes'] = ['NewClass1']
+        with self.assertRaises(ValueError) as cm:
+            AllowList.from_dict(doc)
+        self.assertIn('symbol "NewSymbol1"', str(cm.exception))
+        self.assertIn('class "NewClass1"', str(cm.exception))
+        self.assertNotIn('LegacySymbol', str(cm.exception))
+
+    def test_file_errors_name_the_file(self):
+        with tempfile.NamedTemporaryFile(prefix='TestNoNewAdditionsGuard-') as f:
+            f.write(GuardedToml.replace(b'"OtherLegacySymbol"',
+                                        b'"OtherLegacySymbol", "NewSymbol"'))
+            f.flush()
+            with self.assertRaises(ValueError) as cm:
+                AllowList.from_file(Path(f.name))
+        self.assertIn(f'{f.name}: error:', str(cm.exception))
+        self.assertIn('symbol "NewSymbol"', str(cm.exception))
+
+    def test_malformed_guard(self):
+        bits = bytes(8)
+        for guard, message in (
+            (1234, 'must be a string'),
+            ('not base64!', 'not valid base64'),
+            (base64.b64encode(b'\x01\x0d').decode(), 'too short'),
+            (base64.b64encode(b'\x02\x0d' + bits).decode(), 'unsupported version 2'),
+            (base64.b64encode(b'\x01\x00' + bits).decode(), 'no hash functions'),
+        ):
+            with self.subTest(message):
+                doc = GuardedDoc()
+                doc['no-new-additions-guard'] = guard
+                with self.assertRaisesRegex(ValueError, message):
+                    AllowList.from_dict(doc)

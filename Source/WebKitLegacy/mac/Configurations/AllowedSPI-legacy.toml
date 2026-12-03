@@ -1,5 +1,15 @@
 # Longstanding SPI used by WebKitLegacy before we started auditing SPI use.
 # NEVER add to this list, only remove!
+#
+# Declarations cannot be added to this file without regenerating this guard
+# filter, which you should never do.
+no-new-additions-guard = '''
+AQ1w9jCAh0UrCZx8JKltnhQVlJ7eOKmVNW+h7eLqoZQAK1qplxY09J9FOFkQofWLcLyxykeMYmEa
+QxP04OmRCFwEZWPs3vBKkxRfrx7+UmlAtlsiVTRcMC0rQHwTTxSCP4y3a5kdiJ9GWJ6mtPJ9fiE/
+uZtKdKX5LL3ERwc6MeC1KJD1bbI2hONg0VZLhmMilew+Y2qAEZ8e6HdoUWhHy0ZUkZFqkx00B3yO
+TIADy6ZTS5Tdf/xjj/NXQ/76o6ysFnTfi3bzZMJueC4DxbirD5QByHPcY/8pDymrzQzUipp6KzCH
+lwAi2y9wEBzX1oLHIXb1+wb8xshfa5j8L2tPKcn8OEA+z5l0diDydFbSfMJFDQE0
+'''
 
 [[legacy]]
 classes = [
