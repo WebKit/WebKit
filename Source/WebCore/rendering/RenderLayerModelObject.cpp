@@ -78,8 +78,6 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderLayerModelObject);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPaintServerCache);
 
-bool RenderLayerModelObject::s_wasTransformed = false;
-
 RenderLayerModelObject::RenderLayerModelObject(Type type, Element& element, UniqueRef<Style::ComputedStyle>&& style, OptionSet<TypeFlag> baseTypeFlags, TypeSpecificFlags typeSpecificFlags)
     : RenderElement(type, element, WTF::move(style), baseTypeFlags | TypeFlag::IsLayerModelObject, typeSpecificFlags)
 {
@@ -183,8 +181,6 @@ bool RenderLayerModelObject::hasSVGGroupingWillChangeProperty() const
 
 void RenderLayerModelObject::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
 {
-    s_wasTransformed = isTransformed();
-
     CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
     if (diff == Style::DifferenceResult::RepaintLayer && parent() && oldStyle && oldStyle->clip() != newStyle.clip())
         protect(layer())->clearClipRectsIncludingDescendants();
@@ -229,7 +225,8 @@ void RenderLayerModelObject::styleDidChange(Style::Difference diff, const Style:
 
         removeOnlyThisLayerWithRepaint();
         updateCachedNominalTransform();
-        if (s_wasTransformed)
+        auto wasTransformed = oldStyle && (isRenderBox() || isSVGLayerAwareRenderer()) && (oldStyle->affectsTransform() || hasSVGTransform());
+        if (wasTransformed)
             setNeedsLayoutAndInvalidateContentLogicalWidths();
     }
 
