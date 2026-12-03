@@ -48,7 +48,6 @@ extern MTCoreMaterialVisualStyleCategory const MTCoreMaterialVisualStyleCategory
 
 typedef NSString * MTCoreMaterialVisualStyle NS_STRING_ENUM;
 
-extern MTCoreMaterialVisualStyle const MTCoreMaterialVisualStyleNone;
 extern MTCoreMaterialVisualStyle const MTCoreMaterialVisualStylePrimary;
 extern MTCoreMaterialVisualStyle const MTCoreMaterialVisualStyleSecondary;
 extern MTCoreMaterialVisualStyle const MTCoreMaterialVisualStyleTertiary;

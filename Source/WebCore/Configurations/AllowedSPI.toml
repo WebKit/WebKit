@@ -69,7 +69,6 @@ symbols = [
     "MTCoreMaterialRecipePlatformContentUltraThinLight",
     "MTCoreMaterialVisualStyleCategoryFill",
     "MTCoreMaterialVisualStyleCategoryStroke",
-    "MTCoreMaterialVisualStyleNone",
     "MTCoreMaterialVisualStylePrimary",
     "MTCoreMaterialVisualStyleQuaternary",
     "MTCoreMaterialVisualStyleSecondary",
@@ -288,6 +287,7 @@ selectors = [
     { name = "preferredExtensionForMIMEType:", class = "?" },
     { name = "setContentDispositionEncodingFallbackArray:", class = "?" },
     { name = "setDefersCallbacks:", class = "?" },
+    { name = "setURLSession:", class = "?" },
     { name = "sharedMappings", class = "?" },
 ]
 symbols = [
@@ -415,10 +415,19 @@ symbols = [
     "AVURLAssetInheritURIQueryComponentFromReferencingURIKey",
     "AVURLAssetOutOfBandAlternateTracksKey",
     "AVURLAssetOutOfBandMIMETypeKey",
-    "AVURLAssetShouldEnableLegacyWebKitCompatibilityModeForContentKeyRequests",
     "AVURLAssetUseClientURLLoadingExclusively",
     "AVURLAssetUsesNoPersistentCacheKey",
     "AVVideoRangeDolbyVisionPQ",
     "AVVideoRangeHDR10",
     "MTEnableCaption2015Behavior",
+]
+
+# SPI soft-linked by WebCore only so that WebKit's API tests can use it.
+[[not-web-essential]]
+request = "rdar://194038593"
+classes = [
+    "SOAuthorizationHintsCore",
+    "VKCRemoveBackgroundRequestHandler",
+    "VKImageAnalyzer",
+    "VKImageAnalyzerRequest",
 ]

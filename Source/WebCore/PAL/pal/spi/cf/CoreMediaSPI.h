@@ -49,20 +49,4 @@ DECLARE_SYSTEM_HEADER
 #pragma clang diagnostic pop
 #endif
 
-#if PLATFORM(COCOA)
-
-#if USE(APPLE_INTERNAL_SDK)
-#include <CoreMedia/FigThreadPlatform.h>
-#else
-typedef void (*FigThreadAbortAction)(void* refcon);
-typedef struct OpaqueFigThreadAbortActionToken* FigThreadAbortActionToken;
-#endif
-
-WTF_EXTERN_C_BEGIN
-OSStatus FigThreadRegisterAbortAction(FigThreadAbortAction, void* refcon, FigThreadAbortActionToken*);
-void FigThreadUnregisterAbortAction(FigThreadAbortActionToken);
-WTF_EXTERN_C_END
-
-#endif // PLATFORM(COCOA)
-
 #endif // !__has_feature(modules)
