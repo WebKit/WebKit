@@ -6512,18 +6512,22 @@ public:
 
     static void replaceWithJump(void* instructionStart, void* to)
     {
-        uint8_t* ptr = std::bit_cast<uint8_t*>(instructionStart);
-        uint8_t* dstPtr = std::bit_cast<uint8_t*>(to);
-        intptr_t distance = (intptr_t)(dstPtr - (ptr + 5));
-#if ENABLE(MPROTECT_RX_TO_RWX)
-        uint8_t buffer[5];
-        buffer[0] = static_cast<uint8_t>(OP_JMP_rel32);
-        WTF::unalignedStore<int32_t>(buffer + 1, static_cast<int32_t>(distance));
-        performJITMemcpy<jitMemcpyRepatch>(ptr, buffer, 5);
-#else
-        WTF::unalignedStore<uint8_t>(ptr, static_cast<uint8_t>(OP_JMP_rel32));
-        WTF::unalignedStore<int32_t>(ptr + 1, static_cast<int32_t>(distance));
-#endif
+        replaceWithRel32Branch(OP_JMP_rel32, instructionStart, to);
+    }
+
+    static void replaceWithCall(void* instructionStart, void* to)
+    {
+        replaceWithRel32Branch(OP_CALL_rel32, instructionStart, to);
+    }
+
+    static constexpr ptrdiff_t callReplacementSize()
+    {
+        return 5;
+    }
+
+    static constexpr ptrdiff_t jumpReplacementSize()
+    {
+        return 5;
     }
 
     static void replaceWithNops(void* instructionStart, size_t memoryToFillWithNopsInBytes)
@@ -6759,6 +6763,22 @@ private:
         ASSERT(offset == static_cast<int32_t>(offset));
 
         setInt32(from, offset);
+    }
+
+    static void replaceWithRel32Branch(OneByteOpcodeID opcode, void* instructionStart, void* to)
+    {
+        uint8_t* ptr = std::bit_cast<uint8_t*>(instructionStart);
+        uint8_t* dstPtr = std::bit_cast<uint8_t*>(to);
+        intptr_t distance = (intptr_t)(dstPtr - (ptr + 5));
+#if ENABLE(MPROTECT_RX_TO_RWX)
+        uint8_t buffer[5];
+        buffer[0] = static_cast<uint8_t>(opcode);
+        WTF::unalignedStore<int32_t>(buffer + 1, static_cast<int32_t>(distance));
+        performJITMemcpy<jitMemcpyRepatch>(ptr, buffer, 5);
+#else
+        WTF::unalignedStore<uint8_t>(ptr, static_cast<uint8_t>(opcode));
+        WTF::unalignedStore<int32_t>(ptr + 1, static_cast<int32_t>(distance));
+#endif
     }
 
     class X86InstructionFormatter {

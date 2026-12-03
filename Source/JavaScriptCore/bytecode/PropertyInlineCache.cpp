@@ -274,7 +274,7 @@ AccessGenerationResult PropertyInlineCache::addAccessCase(const GCSafeConcurrent
         if (is<HandlerPropertyInlineCache>(*this))
             prependHandler(codeBlock, Ref { *result.handler() }, result.generatedMegamorphicCode());
         else
-            rewireStubAsJumpInAccess(codeBlock, Ref { *result.handler() });
+            rewireStubAsCallInAccess(codeBlock, Ref { *result.handler() });
     }
 
     vm.writeBarrier(codeBlock);
@@ -896,12 +896,24 @@ void PropertyInlineCache::prependHandler(CodeBlock* codeBlock, Ref<InlineCacheHa
     m_handler->addOwner(codeBlock);
 }
 
-void PropertyInlineCache::rewireStubAsJumpInAccess(CodeBlock* codeBlock, Ref<InlineCacheHandler>&& handler)
+void PropertyInlineCache::rewireStubAsCallInAccess(CodeBlock* codeBlock, Ref<InlineCacheHandler>&& handler)
 {
-    ASSERT(!isHandlerIC());
-    CodeLocationLabel label { handler->callTarget() };
+    auto& repatchingIC = downcast<RepatchingPropertyInlineCache>(*this);
+    CodeLocationLabel<JITStubRoutinePtrTag> stub { handler->callTarget() };
     initializeWithUnitHandler(codeBlock, WTF::move(handler));
-    CCallHelpers::replaceWithJump(downcast<RepatchingPropertyInlineCache>(*this).startLocation.retagged<JSInternalPtrTag>(), label);
+
+    // The stub returns to doneLocation, which stays valid even when the inline code is rewritten while a stub is still on the stack.
+    constexpr ptrdiff_t callSize = CCallHelpers::callReplacementSize();
+    ptrdiff_t inlineCodeSize = repatchingIC.inlineCodeSize();
+    RELEASE_ASSERT(inlineCodeSize >= callSize);
+    auto start = repatchingIC.startLocation.retagged<JSInternalPtrTag>();
+    auto callLocation = repatchingIC.doneLocation.labelAtOffset(-static_cast<int>(callSize));
+    CCallHelpers::replaceWithCall(callLocation, stub);
+    ptrdiff_t bytesBeforeCall = inlineCodeSize - callSize;
+    if (bytesBeforeCall >= CCallHelpers::jumpReplacementSize())
+        CCallHelpers::replaceWithJump(start, callLocation);
+    else if (bytesBeforeCall)
+        CCallHelpers::replaceWithNops(start, bytesBeforeCall);
 }
 
 void PropertyInlineCache::resetStubAsJumpInAccess(CodeBlock* codeBlock)
@@ -918,7 +930,9 @@ void PropertyInlineCache::resetStubAsJumpInAccess(CodeBlock* codeBlock)
         return;
     }
 
-    rewireStubAsJumpInAccess(codeBlock, InlineCacheHandler::createNonHandlerSlowPath(downcast<RepatchingPropertyInlineCache>(*this).slowPathStartLocation));
+    auto& repatchingIC = downcast<RepatchingPropertyInlineCache>(*this);
+    initializeWithUnitHandler(codeBlock, InlineCacheHandler::createSlowPathForRepatchingIC(repatchingIC.slowPathStartLocation));
+    CCallHelpers::replaceWithJump(repatchingIC.startLocation.retagged<JSInternalPtrTag>(), repatchingIC.slowPathStartLocation);
 }
 
 Vector<AccessCase*, 16> PropertyInlineCache::listedAccessCases(const AbstractLocker&) const

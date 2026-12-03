@@ -83,7 +83,7 @@ public:
 
     void dump(PrintStream&) const;
 
-    static Ref<InlineCacheHandler> createNonHandlerSlowPath(CodePtr<JITStubRoutinePtrTag>);
+    static Ref<InlineCacheHandler> createSlowPathForRepatchingIC(CodePtr<JITStubRoutinePtrTag>);
 
     void addOwner(CodeBlock*);
     void removeOwner(CodeBlock*);

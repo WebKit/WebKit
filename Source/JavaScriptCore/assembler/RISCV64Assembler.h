@@ -1698,6 +1698,29 @@ public:
         cacheFlush(from, sizeof(uint32_t) * 2);
     }
 
+    static void replaceWithCall(void* from, void* to)
+    {
+        uint32_t* location = static_cast<uint32_t*>(from);
+        intptr_t offset = uintptr_t(to) - uintptr_t(from);
+
+        RELEASE_ASSERT(ImmediateBase<32>::isValid(offset));
+        RISCV64Instructions::ImmediateDecomposition immediate(offset);
+
+        location[0] = RISCV64Instructions::AUIPC::construct(RISCV64Registers::x30, immediate.upper);
+        location[1] = RISCV64Instructions::JALR::construct(RISCV64Registers::x1, RISCV64Registers::x30, immediate.lower);
+        cacheFlush(from, sizeof(uint32_t) * 2);
+    }
+
+    static constexpr ptrdiff_t callReplacementSize()
+    {
+        return sizeof(uint32_t) * 2;
+    }
+
+    static constexpr ptrdiff_t jumpReplacementSize()
+    {
+        return sizeof(uint32_t) * 2;
+    }
+
     static void replaceWithNops(void* from, size_t memoryToFillWithNopsInBytes)
     {
         fillNops(from, memoryToFillWithNopsInBytes);

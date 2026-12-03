@@ -327,7 +327,9 @@ static void repatchSlowPathCall(CodeBlock* codeBlock, PropertyInlineCache& prope
         handlerIC->m_slowOperation = newCalleeFunction.retagged<OperationPtrTag>();
         return;
     }
-    ftlThunkAwareRepatchCall(codeBlock, downcast<RepatchingPropertyInlineCache>(propertyCache).m_slowPathCallLocation, newCalleeFunction);
+    auto& repatchingIC = downcast<RepatchingPropertyInlineCache>(propertyCache);
+    repatchingIC.m_slowOperation = newCalleeFunction.retagged<OperationPtrTag>();
+    ftlThunkAwareRepatchCall(codeBlock, repatchingIC.m_slowPathCallLocation, newCalleeFunction);
 }
 
 enum InlineCacheAction {

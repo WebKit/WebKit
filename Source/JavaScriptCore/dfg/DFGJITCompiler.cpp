@@ -262,7 +262,6 @@ void JITCompiler::link(LinkBuffer& linkBuffer)
     m_jitCode->m_unlinkedPropertyInlineCaches = FixedVector<UnlinkedPropertyInlineCache>(m_unlinkedPropertyInlineCaches.size());
     if (m_jitCode->m_unlinkedPropertyInlineCaches.size())
         std::move(m_unlinkedPropertyInlineCaches.begin(), m_unlinkedPropertyInlineCaches.end(), m_jitCode->m_unlinkedPropertyInlineCaches.begin());
-    ASSERT(m_jitCode->common.m_handlerPropertyInlineCaches.isEmpty());
     ASSERT(m_jitCode->common.m_repatchingPropertyInlineCaches.isEmpty());
 
     for (auto& record : m_jsDirectCalls) {

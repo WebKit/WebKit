@@ -3913,15 +3913,22 @@ public:
 
     static void replaceWithJump(void* where, void* to)
     {
-#if ENABLE(JUMP_ISLANDS)
-        if (!canEmitJump(where, to))
-            to = ExecutableAllocator::singleton().getJumpIslandToUsingJITMemcpy(where, to);
-#endif
+        replaceWithUnconditionalBranch(UnconditionalBranchKind::Jump, where, to);
+    }
 
-        int insn = unconditionalBranchImmediate(false, branchDisplacement(where, to));
-        RELEASE_ASSERT(roundUpToMultipleOf<instructionSize>(where) == where);
-        performJITMemcpy<jitMemcpyRepatchAtomic>(where, &insn, sizeof(int));
-        cacheFlush(where, sizeof(int));
+    static void replaceWithCall(void* where, void* to)
+    {
+        replaceWithUnconditionalBranch(UnconditionalBranchKind::Call, where, to);
+    }
+
+    static constexpr ptrdiff_t callReplacementSize()
+    {
+        return 4;
+    }
+
+    static constexpr ptrdiff_t jumpReplacementSize()
+    {
+        return 4;
     }
 
     static void replaceWithNops(void* where, size_t memoryToFillWithNopsInBytes)
@@ -4294,6 +4301,21 @@ public:
     }
 
 protected:
+    enum class UnconditionalBranchKind : bool { Jump, Call };
+
+    static void replaceWithUnconditionalBranch(UnconditionalBranchKind kind, void* where, void* to)
+    {
+#if ENABLE(JUMP_ISLANDS)
+        if (!canEmitJump(where, to))
+            to = ExecutableAllocator::singleton().getJumpIslandToUsingJITMemcpy(where, to);
+#endif
+
+        int insn = unconditionalBranchImmediate(kind == UnconditionalBranchKind::Call, branchDisplacement(where, to));
+        RELEASE_ASSERT(roundUpToMultipleOf<instructionSize>(where) == where);
+        performJITMemcpy<jitMemcpyRepatchAtomic>(where, &insn, sizeof(int));
+        cacheFlush(where, sizeof(int));
+    }
+
     template<Datasize size>
     static bool checkMovk(int insn, int _hw, RegisterID _rd)
     {

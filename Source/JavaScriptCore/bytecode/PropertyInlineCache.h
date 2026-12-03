@@ -232,7 +232,7 @@ protected:
 
     void initializeWithUnitHandler(CodeBlock*, Ref<InlineCacheHandler>&&);
     void prependHandler(CodeBlock*, Ref<InlineCacheHandler>&&, bool isMegamorphic);
-    void rewireStubAsJumpInAccess(CodeBlock*, Ref<InlineCacheHandler>&&);
+    void rewireStubAsCallInAccess(CodeBlock*, Ref<InlineCacheHandler>&&);
 
 public:
     static constexpr ptrdiff_t offsetOfByIdSelfEncodedOffset() { return OBJECT_OFFSETOF(PropertyInlineCache, m_byIdSelfEncodedOffset); }
@@ -301,7 +301,7 @@ public:
 private:
     // Handler chain: used by both modes. Handler IC uses this as the main dispatch chain
     // (accessed from JIT via offsetOfHandler()). Repatching IC uses it in
-    // rewireStubAsJumpInAccess() and initializeWithUnitHandler().
+    // rewireStubAsCallInAccess() and initializeWithUnitHandler().
     RefPtr<InlineCacheHandler> m_handler;
 public:
 
@@ -356,20 +356,20 @@ public:
 //
 // Most handler stubs follow a uniform pattern compiled by InlineCacheCompiler::compileHandler():
 //
-//     emitDataICPrologue()       // x86_64 pushes FP; ARM64E tags return address;
+//     emitICStubPrologue()       // x86_64 pushes FP; ARM64E tags return address;
 //                                //   other ISAs do nothing. callFrameRegister is NOT updated.
 //     check guard                // e.g. do a structure check: load from base, compare against
 //                                //   [handlerGPR + offsetOfStructureID]
 //     --- on match ---
 //     perform access             // load / store, depending on AccessCase kind
-//     emitDataICEpilogue()       // minimal inverse of prologue
+//     emitICStubEpilogue()       // minimal inverse of prologue
 //     return
 //
 //     --- on match (JS/C++ call needed, e.g. getter/setter/custom accessor) ---
-//     emitDataICPrepareForCall() // lazily save LR/FP now that we know we need a full frame
+//     emitICStubPrepareForCall() // lazily save LR/FP now that we know we need a full frame
 //     call into JS/C++
-//     emitDataICRestoreAfterCall() // restore LR/FP
-//     emitDataICEpilogue()
+//     emitICStubRestoreAfterCall() // restore LR/FP
+//     emitICStubEpilogue()
 //     return
 //
 //     --- on miss ---
@@ -459,43 +459,47 @@ public:
 // =============================
 // Implements slab-patching dispatch (used by FTL only). The call site owns a
 // fixed-size region of inline machine code embedded in the compiled function body.
-// When new cases are learned, we rewrite either that slab in place, or a
-// separately-allocated stub it jumps to.
+// When new cases are learned, we rewrite either that slab in place, or regenerate a
+// separately-allocated stub that the slab calls.
 //
 // Inline code region layout inside the JIT-compiled function body:
 //
 //   startLocation --> +--------------------------------------+
 //                     |  inline IC code (inlineCodeSize      |
-//                     |  bytes; initially: call to slow path)|
+//                     |  bytes; initially: jump to slow path)|
 //                     +--------------------------------------+
 //   doneLocation  --> (next instruction in the function)
 //
 // The IC evolves through the following states:
 //
-//   1. [slow path]: initial state; the slab contains a call to operationXyzOptimize.
+//   1. [slow path]: initial state; the slab jumps to the slow path, which calls operationXyzOptimize.
 //
 //   2. [inline access]: after the first hit. InlineAccess patches the slab in-place
 //      with a monomorphic structure check and access (e.g. a direct load at a known
 //      offset). No separate stub is needed yet.
 //
-//   3. [jump -> stub]: when a second structure is seen, rewireStubAsJumpInAccess()
-//      overwrites the slab with a direct jump to a PolymorphicAccess stub. The stub
+//   3. [call -> stub]: when a second structure is seen, rewireStubAsCallInAccess()
+//      writes a call to a PolymorphicAccess stub at the end of the slab, so the call
+//      returns to doneLocation, and makes the start of the slab jump to that call (or
+//      fills the bytes before it with nops when they are too few for a jump). The stub
 //      holds all accumulated AccessCases compiled together by InlineCacheCompiler::compile().
+//      Like a handler IC stub, it keeps callFrameRegister untouched and returns on a
+//      hit. On a miss it calls m_slowOperation itself and then returns.
 //
 // The stub uses one of two dispatch strategies, chosen when the stub is (re)generated:
 //
 //   Cascade (linear, newest-first):
-//       case N:   check guard --match--> perform access, jump to doneLocation
-//                              --miss --> fall through
-//       case N-1: check guard --match--> perform access, jump to doneLocation
-//                              --miss --> fall through
+//       case N   : check guard --match--> perform access, return
+//                               --miss --> fall through
+//       case N-1 : check guard --match--> perform access, return
+//                               --miss --> fall through
 //       ...
-//       slow path
+//       slow path operation call, return
 //
 //   BinarySwitch (O(log n)):  used when every case is guarded solely by a structure
 //       check (no proxies, no non-structure guards). A balanced binary tree of
-//       structureID comparisons is emitted; each leaf performs its access and jumps
-//       to doneLocation. We cannot use this form if any case involves a proxy, since
+//       structureID comparisons is emitted; each leaf performs its access and returns.
+//       We cannot use this form if any case involves a proxy, since
 //       proxies require additional checks beyond the structureID.
 //
 // Because compiling a new stub is expensive, new cases are buffered in the
@@ -522,10 +526,11 @@ public:
 // with a jump back to the slow path and drops the reference to the PolymorphicAccess
 // stub; the IC then begins accumulating cases from scratch.
 //
-// If a stub is mid-execution when the watchpoint fires (e.g. a polymorphic accessor
-// case calls JS), the machine code is protected by GCAwareJITStubRoutine (as described above),
-// this guarantees the code of the stub is still valid. No inline slabs can be at the
-// first instruction when this rewrite happens either.
+// A stub can be mid-execution when the watchpoint fires or when its own slow path call
+// regenerates or resets the IC (e.g. a polymorphic accessor case calls JS). The machine
+// code is protected by GCAwareJITStubRoutine (as described above), so the code of the
+// stub stays valid, and the stub returns to doneLocation, which is outside the slab, so
+// rewriting the slab cannot affect it.
 class RepatchingPropertyInlineCache final : public PropertyInlineCache {
     WTF_MAKE_NONCOPYABLE(RepatchingPropertyInlineCache);
 public:
@@ -550,11 +555,13 @@ public:
             });
     }
 
-    // This is either the start of the inline IC for *byId caches, or the location of patchable jump for 'instanceof' caches.
+    // This is either the start of the inline IC for *byId caches, or the location of the single patchable jump for other caches.
     CodeLocationLabel<JITStubRoutinePtrTag> startLocation;
     CodeLocationLabel<JSInternalPtrTag> doneLocation;
     CodeLocationLabel<JITStubRoutinePtrTag> slowPathStartLocation;
     CodeLocationCall<JSInternalPtrTag> m_slowPathCallLocation;
+    // Mirrors the target of m_slowPathCallLocation so that a stub can call it on a miss.
+    CodePtr<OperationPtrTag> m_slowOperation;
     std::unique_ptr<PolymorphicAccess> m_stub;
 
 private:

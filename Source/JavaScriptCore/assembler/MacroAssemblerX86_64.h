@@ -4611,6 +4611,22 @@ public:
         X86Assembler::replaceWithJump(instructionStart.taggedPtr(), destination.taggedPtr());
     }
 
+    template<PtrTag startTag, PtrTag destTag>
+    static void replaceWithCall(CodeLocationLabel<startTag> instructionStart, CodeLocationLabel<destTag> destination)
+    {
+        X86Assembler::replaceWithCall(instructionStart.taggedPtr(), destination.taggedPtr());
+    }
+
+    static constexpr ptrdiff_t callReplacementSize()
+    {
+        return X86Assembler::callReplacementSize();
+    }
+
+    static constexpr ptrdiff_t jumpReplacementSize()
+    {
+        return X86Assembler::jumpReplacementSize();
+    }
+
     template<PtrTag startTag>
     static void replaceWithNops(CodeLocationLabel<startTag> instructionStart, size_t memoryToFillWithNopsInBytes)
     {
