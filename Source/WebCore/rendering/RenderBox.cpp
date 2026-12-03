@@ -163,8 +163,6 @@ public:
 static const int autoscrollBeltSize = 20;
 static const unsigned backgroundObscurationTestMaxDepth = 4;
 
-bool RenderBox::s_hadNonVisibleOverflow = false;
-
 #if ASSERT_ENABLED
 static bool canHaveBoxInfoInFragment(auto& renderer)
 {
@@ -296,8 +294,6 @@ void RenderBox::removeFloatingOrOutOfFlowChildFromBlockLists()
 
 void RenderBox::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
 {
-    s_hadNonVisibleOverflow = hasNonVisibleOverflow();
-
     CheckedRef view = this->view();
     CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
     if (oldStyle) {
@@ -650,57 +646,27 @@ void RenderBox::updateFromStyle()
 
     setFloating(!isOutOfFlowPositioned() && styleToUse->floating() != Float::None);
 
-    // We also handle <body> and <html>, whose overflow applies to the viewport.
-    if (!(effectiveOverflowX() == Overflow::Visible && effectiveOverflowY() == Overflow::Visible) && !isDocElementRenderer && isRenderBlock()) {
-        bool boxHasNonVisibleOverflow = true;
-        if (isBody()) {
-            // Overflow on the body can propagate to the viewport under the following conditions.
-            // (1) The root element is <html>.
-            // (2) We are the primary <body> (can be checked by looking at document.body).
-            // (3) The root element has visible overflow.
-            // (4) No containment is set either on the body or on the html document element.
-            Ref documentElement = *document().documentElement();
-            CheckedRef documentElementRenderer = *documentElement->renderer();
-            if (is<HTMLHtmlElement>(documentElement)
-                && document().body() == element()
-                && documentElementRenderer->effectiveOverflowX() == Overflow::Visible
-                && styleToUse->usedContain().isNone()
-                && documentElementRenderer->style().usedContain().isNone()) {
-                boxHasNonVisibleOverflow = false;
-            }
-        }
-        // Check for overflow clip.
-        // It's sufficient to just check one direction, since it's illegal to have visible on only one overflow value.
-        if (boxHasNonVisibleOverflow) {
-            if (!s_hadNonVisibleOverflow && hasRenderOverflow()) {
-                // Erase the overflow.
-                // Overflow changes have to result in immediate repaints of the entire layout overflow area because
-                // repaints issued by removal of descendants get clipped using the updated style when they shouldn't.
-                issueRepaint(visualOverflowRect(), ClipRepaintToLayer::Yes, ForceRepaint::Yes);
-                issueRepaint(layoutOverflowRect(), ClipRepaintToLayer::Yes, ForceRepaint::Yes);
-            }
-            setHasNonVisibleOverflow();
-        }
-    }
-    setHasTransformRelatedProperty(computeHasTransformRelatedProperty(styleToUse));
+    if (computeHasNonVisibleOverflow(*this, styleToUse))
+        setHasNonVisibleOverflow();
+    setHasTransformRelatedProperty(computeHasTransformRelatedProperty(*this, styleToUse));
     setHasReflection(!styleToUse->boxReflect().isNone());
 }
 
-bool RenderBox::computeHasTransformRelatedProperty(const Style::ComputedStyle& styleToUse) const
+bool RenderBox::computeHasTransformRelatedProperty(const RenderBox& box, const Style::ComputedStyle& styleToUse)
 {
     if (styleToUse.hasTransformRelatedProperty())
         return true;
 
-    if (!settings().css3DTransformBackfaceVisibilityInteroperabilityEnabled())
+    if (!box.settings().css3DTransformBackfaceVisibilityInteroperabilityEnabled())
         return false;
 
     if (styleToUse.backfaceVisibility() != BackfaceVisibility::Hidden)
         return false;
 
-    if (!element())
+    if (!box.element())
         return false;
 
-    auto* parent = element()->parentElement();
+    auto* parent = box.element()->parentElement();
     if (!parent)
         return false;
 
@@ -709,6 +675,36 @@ bool RenderBox::computeHasTransformRelatedProperty(const Style::ComputedStyle& s
         return false;
 
     return parentRenderer->style().usedTransformStyle3D() == TransformStyle3D::Preserve3D;
+}
+
+bool RenderBox::computeHasNonVisibleOverflow(const RenderBox& box, const Style::ComputedStyle& styleToUse)
+{
+    // We also handle <body> and <html>, whose overflow applies to the viewport.
+    if (box.isDocumentElementRenderer() || !box.isRenderBlock())
+        return false;
+
+    auto paintContainmentApplies = box.element() && Style::ContainmentChecker { styleToUse, *box.element() }.shouldApplyPaintContainment();
+    auto effectiveOverflow = [&](Overflow overflow) {
+        return paintContainmentApplies && overflow == Overflow::Visible ? Overflow::Clip : overflow;
+    };
+    if (effectiveOverflow(styleToUse.overflowX()) == Overflow::Visible && effectiveOverflow(styleToUse.overflowY()) == Overflow::Visible)
+        return false;
+
+    if (!box.isBody())
+        return true;
+    // Overflow on the body can propagate to the viewport under the following conditions.
+    // (1) The root element is <html>.
+    // (2) We are the primary <body> (can be checked by looking at document.body).
+    // (3) The root element has visible overflow.
+    // (4) No containment is set either on the body or on the html document element.
+    Ref documentElement = *box.document().documentElement();
+    CheckedRef documentElementRenderer = *documentElement->renderer();
+    auto overflowPropagatesToViewport = is<HTMLHtmlElement>(documentElement)
+        && box.document().body() == box.element()
+        && documentElementRenderer->effectiveOverflowX() == Overflow::Visible
+        && styleToUse.usedContain().isNone()
+        && documentElementRenderer->style().usedContain().isNone();
+    return !overflowPropagatesToViewport;
 }
 
 void RenderBox::layout()

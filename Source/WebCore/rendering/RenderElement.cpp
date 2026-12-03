@@ -527,6 +527,19 @@ void RenderElement::updateShapeImage(const Style::ShapeOutside* oldShapeValue, c
 
 bool RenderElement::repaintBeforeStyleChange(Style::Difference diff, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
 {
+    auto repaintOverflowIfBoxStartsClipping = [&] {
+        CheckedPtr box = dynamicDowncast<RenderBox>(*this);
+        if (!box || box->hasNonVisibleOverflow() || !box->hasRenderOverflow())
+            return;
+        if (!RenderBox::computeHasNonVisibleOverflow(*box, newStyle))
+            return;
+        // Overflow changes have to result in immediate repaints of the entire layout overflow area because
+        // repaints issued by removal of descendants get clipped using the updated style when they shouldn't.
+        issueRepaint(box->visualOverflowRect(), ClipRepaintToLayer::Yes, ForceRepaint::Yes);
+        issueRepaint(box->layoutOverflowRect(), ClipRepaintToLayer::Yes, ForceRepaint::Yes);
+    };
+    repaintOverflowIfBoxStartsClipping();
+
     enum class RequiredRepaint { None, RendererOnly, RendererAndDescendantsRenderersWithLayers };
     auto shouldRepaintBeforeStyleChange = [&]() -> RequiredRepaint {
         if (!parent()) {

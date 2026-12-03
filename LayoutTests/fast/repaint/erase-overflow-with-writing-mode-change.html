@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="match" href="erase-overflow-with-writing-mode-change-expected.html">
+<script src="../../resources/ui-helper.js"></script>
+<style>
+body {
+    margin: 0;
+}
+.container {
+    width: 100px;
+    height: 100px;
+    margin-left: 200px;
+    margin-bottom: 20px;
+}
+.vertical-rl {
+    writing-mode: vertical-rl;
+}
+.content {
+    width: 300px;
+    height: 100px;
+    background-color: green;
+}
+</style>
+</head>
+<body>
+<div id="becomesVertical" class="container"><div class="content"></div></div>
+<div id="becomesHorizontal" class="container vertical-rl"><div class="content"></div></div>
+<script>
+// Clipping the overflow has to erase the overflowing content where it was painted, in the old writing mode.
+// testRunner.dontForceRepaint() keeps the snapshot from hiding a missed repaint.
+async function runTest()
+{
+    if (window.testRunner) {
+        testRunner.waitUntilDone();
+        if (testRunner.dontForceRepaint)
+            testRunner.dontForceRepaint();
+    }
+    await UIHelper.renderingUpdate();
+    await UIHelper.renderingUpdate();
+
+    const becomesVertical = document.getElementById("becomesVertical");
+    becomesVertical.style.writingMode = "vertical-rl";
+    becomesVertical.style.overflow = "hidden";
+
+    const becomesHorizontal = document.getElementById("becomesHorizontal");
+    becomesHorizontal.style.writingMode = "horizontal-tb";
+    becomesHorizontal.style.overflow = "hidden";
+
+    await UIHelper.renderingUpdate();
+    await UIHelper.renderingUpdate();
+
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+runTest();
+</script>
+</body>
+</html>

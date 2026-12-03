@@ -603,7 +603,8 @@ public:
     inline bool isColumnSpanner() const;
 
     void applyTransform(TransformationMatrix&, const Style::ComputedStyle&, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption>) const override;
-    NODELETE bool computeHasTransformRelatedProperty(const Style::ComputedStyle&) const;
+    NODELETE static bool computeHasTransformRelatedProperty(const RenderBox&, const Style::ComputedStyle&);
+    static bool computeHasNonVisibleOverflow(const RenderBox&, const Style::ComputedStyle&);
 
     ShapeOutsideInfo* shapeOutsideInfo() const LIFETIME_BOUND;
 
@@ -752,9 +753,6 @@ private:
     RenderBoxOverridingSizes& ensureOverridingSizes();
 
     void computeIntrinsicLogicalWidthContributionsIfNeeded();
-
-    // Used to store state between styleWillChange and styleDidChange
-    static bool s_hadNonVisibleOverflow;
 };
 
 inline bool isSkippedContentRoot(const RenderBox&);
