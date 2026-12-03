@@ -36,6 +36,7 @@
 #import "RenderPipeline.h"
 #import <wtf/Borrow.h>
 #import <wtf/IndexedRange.h>
+#import <wtf/SetForScope.h>
 #import <wtf/TZoneMallocInlines.h>
 
 #define ENABLE_WEBGPU_ALWAYS_USE_ICB_REPLAY 0
@@ -246,7 +247,7 @@ RenderBundleEncoder::~RenderBundleEncoder() = default;
 
 bool RenderBundleEncoder::replayingCommands() const
 {
-    return m_renderPassEncoder.get() || m_currentCommand || m_indirectCommandBuffer;
+    return m_replayingCommands || m_renderPassEncoder.get() || m_currentCommand || m_indirectCommandBuffer;
 }
 
 id<MTLIndirectRenderCommand> RenderBundleEncoder::currentRenderCommand()
@@ -628,7 +629,8 @@ RenderBundleEncoder::FinalizeRenderCommand RenderBundleEncoder::finalizeRenderCo
 {
     m_currentCommand = nil;
 
-    if (isValid() && m_currentCommandIndex >= maxCommandCount && !m_requiresCommandReplay && m_indirectCommandBuffer)
+    // Every ICB is allocated at its final size, at most maxCommandCount, so a full ICB ends here.
+    if (isValid() && m_indirectCommandBuffer && m_currentCommandIndex >= m_indirectCommandBuffer.size && !m_requiresCommandReplay)
         splitICB();
 
     return FinalizeRenderCommand { };
@@ -1017,6 +1019,11 @@ id<MTLIndirectCommandBuffer> RenderBundleEncoder::makeICB(uint64_t commandCount)
     return icb;
 }
 
+uint64_t RenderBundleEncoder::nextICBCommandCount() const
+{
+    return m_commandsLeftForCurrentICBs ?: m_previousCommandCount;
+}
+
 void RenderBundleEncoder::cleanup(bool resetPipeline)
 {
     m_currentCommand = nil;
@@ -1069,15 +1076,28 @@ void RenderBundleEncoder::endCurrentICB()
     }
     m_fragmentDynamicOffset = 0;
 
+    if (commandCount > m_commandIndexAtLastICBSplit)
+        m_icbCommandCounts.append(commandCount - m_commandIndexAtLastICBSplit);
+    m_commandIndexAtLastICBSplit = 0;
+    m_icbCommandCountsIndex = 0;
+    m_commandsLeftForCurrentICBs = m_icbCommandCounts.isEmpty() ? 0 : m_icbCommandCounts[0];
+
     if (!m_renderPassEncoder.get() && !m_requiresCommandReplay)
-        m_indirectCommandBuffer = makeICB(commandCount);
+        m_indirectCommandBuffer = makeICB(nextICBCommandCount());
 
-    for (auto& command : m_recordedCommands)
-        command();
+    {
+        SetForScope replayingCommands(m_replayingCommands, true);
+        for (auto& command : m_recordedCommands)
+            command();
 
-    m_pipeline = nullptr;
-    splitICB();
+        m_pipeline = nullptr;
+        m_previousCommandCount = 0;
+        splitICB();
+    }
     m_currentCommandIndex = 0;
+    m_icbCommandCounts.clear();
+    m_icbCommandCountsIndex = 0;
+    m_commandsLeftForCurrentICBs = 0;
 
     m_indirectCommandBuffer = nil;
     m_dynamicOffsetsFragmentBuffer = nil;
@@ -1475,18 +1495,31 @@ void RenderBundleEncoder::splitICB(bool needsPipelineReset)
         } else
             m_indirectCommandBuffer = nil;
     }
-    m_previousCommandCount -= m_currentCommandIndex;
+    auto consumedCommandCount = m_currentCommandIndex;
+    if (!needsPipelineReset) {
+        // A pipeline-driven split ends the current recorded segment even if replay skipped some of its draws.
+        consumedCommandCount = std::max(consumedCommandCount, m_commandsLeftForCurrentICBs);
+        m_commandsLeftForCurrentICBs = 0;
+    } else
+        m_commandsLeftForCurrentICBs -= std::min(m_currentCommandIndex, m_commandsLeftForCurrentICBs);
+    m_previousCommandCount -= std::min(m_previousCommandCount, consumedCommandCount);
+    if (!m_commandsLeftForCurrentICBs && ++m_icbCommandCountsIndex < m_icbCommandCounts.size())
+        m_commandsLeftForCurrentICBs = m_icbCommandCounts[m_icbCommandCountsIndex];
     m_currentCommandIndex = 0;
 
     if (m_indirectCommandBuffer.size)
         [m_icbArray addObject:makeRenderBundleICBWithResources(m_indirectCommandBuffer, m_currentPipelineState, m_depthStencilState, m_cullMode, m_frontFace, m_depthClipMode, m_depthBias, m_depthBiasSlopeScale, m_depthBiasClamp, m_dynamicOffsetsFragmentBuffer, m_pipeline.get(), device.get(), m_minVertexCountForDrawCommand, m_indirectDrawsForSlot, m_fragmentDynamicOffsetsHeaderOffsets)];
 
-    if (m_previousCommandCount)
-        m_indirectCommandBuffer = makeICB(m_previousCommandCount);
+    m_indirectCommandBuffer = m_previousCommandCount ? makeICB(nextICBCommandCount()) : nil;
     cleanup(needsPipelineReset);
 }
 
 void RenderBundleEncoder::setPipeline(const RenderPipeline& pipeline)
+{
+    setPipeline(pipeline, std::nullopt);
+}
+
+void RenderBundleEncoder::setPipeline(const RenderPipeline& pipeline, std::optional<size_t> icbSplitIndex)
 {
     RETURN_IF_FINISHED();
 
@@ -1500,7 +1533,8 @@ void RenderBundleEncoder::setPipeline(const RenderPipeline& pipeline)
 
     if (replayingCommands()) {
         auto currentPipeline = m_pipeline;
-        if (m_pipeline && m_currentCommandIndex && icbNeedsToBeSplit(*currentPipeline, pipeline)) {
+        bool hasUnfinishedICBSegment = m_indirectCommandBuffer && icbSplitIndex && m_icbCommandCountsIndex == *icbSplitIndex && *icbSplitIndex < m_icbCommandCounts.size();
+        if (m_pipeline && (m_currentCommandIndex || hasUnfinishedICBSegment) && icbNeedsToBeSplit(*currentPipeline, pipeline)) {
             m_currentPipelineState = previousRenderPipelineState;
             splitICB(false);
             m_currentPipelineState = pipeline.icbRenderPipelineState();
@@ -1563,8 +1597,16 @@ void RenderBundleEncoder::setPipeline(const RenderPipeline& pipeline)
         if (pipeline.sampleMask() != defaultSampleMask)
             m_requiresCommandReplay = true;
 
-        recordCommand([pipeline = protect(pipeline), protectedThis = protect(*this)] {
-            protectedThis->setPipeline(pipeline);
+        // Replaying this setPipeline() splits the ICB at the same point.
+        std::optional<size_t> recordedICBSplitIndex;
+        if (RefPtr previousPipeline = m_pipeline; previousPipeline && m_currentCommandIndex > m_commandIndexAtLastICBSplit && icbNeedsToBeSplit(*previousPipeline, pipeline)) {
+            recordedICBSplitIndex = m_icbCommandCounts.size();
+            m_icbCommandCounts.append(m_currentCommandIndex - m_commandIndexAtLastICBSplit);
+            m_commandIndexAtLastICBSplit = m_currentCommandIndex;
+        }
+
+        recordCommand([pipeline = protect(pipeline), recordedICBSplitIndex, protectedThis = protect(*this)] {
+            protectedThis->setPipeline(pipeline, recordedICBSplitIndex);
             return false;
         });
     }
