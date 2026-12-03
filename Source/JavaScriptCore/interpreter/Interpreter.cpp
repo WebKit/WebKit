@@ -178,10 +178,10 @@ JSValue eval(CallFrame* callFrame, JSValue thisValue, JSScope* callerScopeChain,
         DeferGC deferGC(vm);
 
         auto programSource = programStr.data;
-        if (SourceProfiler::g_profilerHook) [[unlikely]] {
+        if (SourceProfiler::isActive()) [[unlikely]] {
             SourceTaintedness sourceTaintedOrigin = computeNewSourceTaintednessFromStack(vm, callFrame);
             auto source = makeSource(programSource, callerBaselineCodeBlock->source().provider()->sourceOrigin(), sourceTaintedOrigin);
-            SourceProfiler::profile(SourceProfiler::Type::Eval, source);
+            SourceProfiler::profile(SourceProfiler::Type::Eval, globalObject, source);
         }
 
         if (!(lexicallyScopedFeatures & StrictModeLexicallyScopedFeature)) {
@@ -1148,8 +1148,8 @@ JSValue Interpreter::executeProgram(const SourceCode& source, JSGlobalObject*, J
         vm.didEnterVM = true;
     });
 
-    if (SourceProfiler::g_profilerHook) [[unlikely]]
-        SourceProfiler::profile(SourceProfiler::Type::Program, source);
+    if (SourceProfiler::isActive()) [[unlikely]]
+        SourceProfiler::profile(SourceProfiler::Type::Program, globalObject, source);
 
     ProgramExecutable* program = ProgramExecutable::create(globalObject, source);
     EXCEPTION_ASSERT(throwScope.exception() || program);

@@ -25,9 +25,14 @@
 
 #pragma once
 
+#include <JavaScriptCore/JSCConfig.h>
 #include <JavaScriptCore/SourceCode.h>
 
-namespace JSC::SourceProfiler {
+namespace JSC {
+
+class JSGlobalObject;
+
+namespace SourceProfiler {
 
 // Do not change the order of the enums in Type. If we have new types to add,
 // just append at the end.
@@ -49,7 +54,7 @@ enum class CharacterSize {
 // bump the majorVersion. If we're just appending new fields to the current shape
 // of Payload, then just bump the minorVersion.
 constexpr unsigned majorVersion = 1;
-constexpr unsigned minorVersion = 0;
+constexpr unsigned minorVersion = 1;
 
 struct Payload {
     unsigned majorVersion;
@@ -60,12 +65,24 @@ struct Payload {
     const void* urlStr;
     size_t urlLength;
     CharacterSize urlCharSize;
+    // Added in minorVersion 1.
+    JSGlobalObject* globalObject;
+    const SourceCode* sourceCode;
 };
 
-using ProfilerHook = void (*)(Type, const Payload* payload);
+// ProfilerHook is declared in JSCConfig.h.
 
 extern JS_EXPORT_PRIVATE ProfilerHook g_profilerHook;
 
-void profile(Type, const SourceCode&);
+JS_EXPORT_PRIVATE void setHandler(ProfilerHook);
+void finalize();
 
-} // namespace JSC::SourceProfiler
+inline bool isActive()
+{
+    return !!g_jscConfig.sourceProfilerHandler;
+}
+
+void profile(Type, JSGlobalObject*, const SourceCode&);
+
+} // namespace SourceProfiler
+} // namespace JSC

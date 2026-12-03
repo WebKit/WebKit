@@ -48,6 +48,7 @@ class CachedFunctionExecutable;
 class Decoder;
 class FunctionExecutable;
 class FunctionMetadataNode;
+class JSGlobalObject;
 class ParserError;
 class ScriptExecutable;
 class SourceProvider;
@@ -127,7 +128,7 @@ public:
         int overrideLineNumber, std::optional<int> functionConstructorParametersEndPosition);
 
     SourceCode linkedSourceCode(const SourceCode&) const;
-    JS_EXPORT_PRIVATE FunctionExecutable* link(VM&, ScriptExecutable* topLevelExecutable, const SourceCode& parentSource, std::optional<int> overrideLineNumber = std::nullopt, Intrinsic = NoIntrinsic, bool isInsideOrdinaryFunction = false);
+    JS_EXPORT_PRIVATE FunctionExecutable* link(VM&, ScriptExecutable* topLevelExecutable, const SourceCode& parentSource, std::optional<int> overrideLineNumber = std::nullopt, Intrinsic = NoIntrinsic, bool isInsideOrdinaryFunction = false, JSGlobalObject* = nullptr);
 
     void clearCode(VM& vm)
     {

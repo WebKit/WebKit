@@ -38,6 +38,12 @@ class ExecutableAllocator;
 class FixedVMPoolExecutableAllocator;
 class VM;
 
+namespace SourceProfiler {
+enum class Type;
+struct Payload;
+using ProfilerHook = void (*)(Type, const Payload*);
+} // namespace SourceProfiler
+
 #if ENABLE(SEPARATED_WX_HEAP)
 using JITWriteSeparateHeapsFunction = void (*)(off_t, const void*, size_t);
 #endif
@@ -110,6 +116,8 @@ struct Config {
     using PostResumeCallback = void (*)();
     PostResumeCallback JSC_CONFIG_METHOD(wasmDebuggerOnResume);
     StopTheWorldCallback JSC_CONFIG_METHOD(memoryDebuggerStopTheWorld);
+
+    SourceProfiler::ProfilerHook JSC_CONFIG_METHOD(sourceProfilerHandler);
 
     static constexpr unsigned exceptionInstructionsSize = 64;
     struct {

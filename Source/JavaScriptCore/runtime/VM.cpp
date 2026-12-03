@@ -129,6 +129,7 @@
 #include "SharedJITStubSet.h"
 #include "SideDataRepository.h"
 #include "SimpleTypedArrayController.h"
+#include "SourceProfiler.h"
 #include "SourceProviderCache.h"
 #include "StringSplitCache.h"
 #include "StrongInlines.h"
@@ -566,6 +567,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
         jitSizeStatistics = makeUnique<JITSizeStatistics>();
 #endif
 
+    SourceProfiler::finalize();
     Config::finalize();
 
     if (!isInMiniMode()) {
