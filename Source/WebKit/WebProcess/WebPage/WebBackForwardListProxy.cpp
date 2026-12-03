@@ -40,6 +40,7 @@
 #include <WebCore/HistoryItem.h>
 #include <WebCore/LocalFrameInlines.h>
 #include <WebCore/Page.h>
+#include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/ProcessID.h>
@@ -97,7 +98,7 @@ Vector<Ref<HistoryItem>> WebBackForwardListProxy::allItems(FrameIdentifier frame
     Ref historyItemClient = page->historyItemClient();
 
     Vector<Ref<HistoryItem>> allItems;
-    for (Ref frameState : allFrameStates)
+    for (Ref frameState : borrow(allFrameStates))
         allItems.append(toHistoryItem(historyItemClient, WTF::move(frameState)));
 
     return allItems;

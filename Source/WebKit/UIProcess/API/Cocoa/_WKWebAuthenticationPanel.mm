@@ -1080,7 +1080,7 @@ NODELETE static _WKAuthenticatorAttachment authenticatorAttachmentToWKAuthentica
 static RetainPtr<NSArray<NSNumber *>> wkTransports(const Vector<WebCore::AuthenticatorTransport>& transports)
 {
     auto wkTransports = adoptNS([NSMutableArray<NSNumber *> new]);
-    for (auto transport : transports)
+    for (auto transport : borrow(transports))
         [wkTransports addObject:[NSNumber numberWithInt:(int)transport]];
     return wkTransports;
 }

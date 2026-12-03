@@ -294,7 +294,7 @@ bool CacheStorageManager::initializeCaches()
         return false;
 
     m_isInitialized = true;
-    for (auto& [name, uniqueName] : *cachesList) {
+    for (auto& [name, uniqueName] : borrow(*cachesList)) {
         Ref cache = CacheStorageCache::create(*this, name, uniqueName, m_path, m_queue.copyRef());
         m_registry->registerCache(cache->identifier(), cache.get());
         m_caches.append(WTF::move(cache));

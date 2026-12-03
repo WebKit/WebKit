@@ -624,7 +624,7 @@ void GPUProcess::releaseTransferredImageBuffer(WebCore::ImageBufferTransferIdent
 void GPUProcess::releaseTransferredImageBuffers(Vector<WebCore::ImageBufferTransferIdentifier>&& identifiers)
 {
     Locker locker(m_globalResourceLocker);
-    for (auto identifier : identifiers)
+    for (auto identifier : borrow(identifiers))
         m_transferredImageBuffers.remove(identifier);
 }
 

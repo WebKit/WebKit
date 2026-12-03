@@ -42,6 +42,7 @@
 #import <WebCore/X509SubjectKeyIdentifier.h>
 #import <WebKit/WKIdentityDocumentPresentmentMobileDocumentRequest.h>
 #import <WebKit/WKIdentityDocumentPresentmentOpenID4VPRequest.h>
+#import <wtf/Borrow.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/cocoa/VectorCocoa.h>
 #import "WebKitSwiftSoftLink.h"
@@ -56,7 +57,7 @@ static RetainPtr<SecTrustRef> createSecTrustForChain(const Vector<RetainPtr<SecC
 
     RetainPtr cfChain = adoptCF(CFArrayCreateMutable(kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks));
 
-    for (RetainPtr cert : chain)
+    for (RetainPtr cert : borrow(chain))
         CFArrayAppendValue(cfChain.get(), cert.get());
 
     SUPPRESS_UNRETAINED_LOCAL RetainPtr policy = adoptCF(SecPolicyCreateBasicX509());

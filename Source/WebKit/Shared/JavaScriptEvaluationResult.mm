@@ -29,6 +29,7 @@
 #import "WKDOMNodeSnapshotInternal.h"
 #import "WKJSHandleInternal.h"
 #import "_WKJSHandle.h"
+#import <wtf/Borrow.h>
 
 namespace WebKit {
 
@@ -99,7 +100,7 @@ RetainPtr<id> JavaScriptEvaluationResult::toID()
         instantiatedObjects.add(identifier, inserter.toID(WTF::move(value)));
 
     for (auto [vector, array] : inserter.takeArrays()) {
-        for (auto identifier : vector) {
+        for (auto identifier : borrow(vector)) {
             if (RetainPtr element = instantiatedObjects.get(identifier))
                 [array addObject:element.get()];
             else

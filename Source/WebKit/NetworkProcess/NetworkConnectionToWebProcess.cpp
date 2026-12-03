@@ -2276,7 +2276,7 @@ void NetworkConnectionToWebProcess::prioritizeResourceLoads(const Vector<WebCore
         return;
 
     Vector<Ref<NetworkLoad>> loads;
-    for (auto identifier : loadIdentifiers) {
+    for (auto identifier : borrow(loadIdentifiers)) {
         RefPtr loader = m_networkResourceLoaders.get(identifier);
         if (!loader)
             continue;

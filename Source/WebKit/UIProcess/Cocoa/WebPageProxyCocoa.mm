@@ -2224,7 +2224,7 @@ static bool validateFrameIdentifiersForAttributedStringCollection(FrameIdentifie
         return false;
     };
 
-    for (auto identifier : frameIdentifiers) {
+    for (auto identifier : borrow(frameIdentifiers)) {
         if (identifier == rootFrameIdentifier)
             continue;
 
@@ -2256,7 +2256,7 @@ void WebPageProxy::getAttributedStringsForRemoteFrames(IPC::Connection& connecti
     HashMap<Ref<WebProcessProxy>, Vector<FrameIdentifier>> processFrames;
     HashSet<FrameIdentifier> expandedSubframes;
     HashSet<FrameIdentifier> collectedFrames;
-    for (auto frameIdentifier : frameIdentifiers) {
+    for (auto frameIdentifier : borrow(frameIdentifiers)) {
         RefPtr selectedSubframe = WebFrameProxy::webFrame(frameIdentifier);
         if (!selectedSubframe || selectedSubframe->page() != this)
             continue;

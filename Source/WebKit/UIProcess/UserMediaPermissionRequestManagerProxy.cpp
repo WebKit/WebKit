@@ -506,7 +506,7 @@ bool UserMediaPermissionRequestManagerProxy::hasGrantedRequest(std::optional<Fra
 
     bool checkForAudio = needsAudio;
     bool checkForVideo = needsVideo;
-    for (Ref grantedRequest : m_grantedRequests) {
+    for (Ref grantedRequest : borrow(m_grantedRequests)) {
         if (!isGrantedRequestFor(grantedRequest, userMediaDocumentOrigin, topLevelDocumentOrigin, frameID))
             continue;
 

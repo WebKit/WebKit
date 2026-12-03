@@ -52,6 +52,7 @@
 #import "WebProcessProxy.h"
 #import <WebCore/LocalizedStrings.h>
 #import <wtf/BlockPtr.h>
+#import <wtf/Borrow.h>
 #import <wtf/darwin/DispatchExtras.h>
 
 #if PLATFORM(IOS_FAMILY)
@@ -694,7 +695,7 @@ void WebExtensionAction::propertiesDidChange()
         }
 
         auto callDelegateForTabs = [=](auto&& tabs) {
-            for (Ref tab : tabs) {
+            for (Ref tab : borrow(tabs)) {
                 Ref tabAction = extensionContext->getAction(tab.ptr());
 
                 // Skip tabs with no custom action (i.e., default or window action).

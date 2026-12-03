@@ -1509,7 +1509,7 @@ void NetworkStorageManager::deleteData(OptionSet<WebsiteDataType> types, const V
     workQueue().dispatch([this, protectedThis = Ref { *this }, types, origins = crossThreadCopy(origins), completionHandler = WTF::move(completionHandler)]() mutable {
         HashSet<WebCore::SecurityOriginData> originSet;
         originSet.reserveInitialCapacity(origins.size());
-        for (auto origin : origins)
+        for (auto origin : borrow(origins))
             originSet.add(WTF::move(origin));
 
         deleteDataOnDisk(types, -WallTime::infinity(), [&originSet](auto origin) {

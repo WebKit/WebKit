@@ -140,7 +140,7 @@ static String truncateByWordCount(StringView text, uint64_t wordLimit, const Vec
 
         const auto protectedRanges = [&] {
             Vector<std::pair<uint64_t, uint64_t>> protectedRanges;
-            for (auto& linkRange : linksBeyondCut) {
+            for (auto& linkRange : borrow(linksBeyondCut)) {
                 uint64_t linkStart = linkRange.location;
                 uint64_t linkEnd = linkRange.location + linkRange.length;
 

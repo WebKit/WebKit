@@ -155,7 +155,7 @@ std::optional<IPC::AsyncReplyID> WebPasteboardProxy::grantAccessToCurrentData(We
         return std::nullopt;
     }
     Vector<String> paths;
-    for (auto& info : *allInfo) {
+    for (auto& info : borrow(*allInfo)) {
         paths.appendVector(info.pathsForFileUpload);
     }
 #if PLATFORM(MAC)
@@ -321,7 +321,7 @@ void WebPasteboardProxy::getPasteboardPathnamesForType(IPC::Connection& connecti
         Vector pathsToTranscode = [&] {
             Vector<String> pathsToTranscode;
             Borrow borrowedPathnames = pathnames;
-            for (auto index : indicesToTranscode)
+            for (auto index : borrow(indicesToTranscode))
                 pathsToTranscode.append(borrowedPathnames[index]);
             return pathsToTranscode;
         }();
@@ -999,7 +999,7 @@ static bool validateFrameIdentifiers(FrameIdentifier rootFrameIdentifier, const 
         }
     }
 
-    for (auto identifier : remoteFrameIdentifiers) {
+    for (auto identifier : borrow(remoteFrameIdentifiers)) {
         if (!isAllowed(identifier))
             return false;
     }
@@ -1214,7 +1214,7 @@ void WebPasteboardProxy::createOneWebArchiveFromFrames(WebProcessProxy& requeste
 
     auto callbackAggregator = LegacyWebArchiveCallbackAggregator::create(rootFrameIdentifier, WTF::move(localFrameArchives), WTF::move(completionHandler));
     HashMap<Ref<WebProcessProxy>, Vector<WebCore::FrameIdentifier>> frameByProcess;
-    for (auto frameIdentifier : remoteFrameIdentifiers) {
+    for (auto frameIdentifier : borrow(remoteFrameIdentifiers)) {
         RefPtr currentFrame = WebFrameProxy::webFrame(frameIdentifier);
         if (!currentFrame)
             continue;

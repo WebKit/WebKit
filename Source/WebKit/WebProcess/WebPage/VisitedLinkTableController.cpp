@@ -31,6 +31,7 @@
 #include "WebPage.h"
 #include "WebProcess.h"
 #include <WebCore/BackForwardCache.h>
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 
 namespace WebKit {
@@ -96,7 +97,7 @@ void VisitedLinkTableController::setVisitedLinkTable(SharedMemory::Handle&& hand
 
 void VisitedLinkTableController::visitedLinkStateChanged(const Vector<WebCore::SharedStringHash>& linkHashes)
 {
-    for (auto linkHash : linkHashes)
+    for (auto linkHash : borrow(linkHashes))
         invalidateStylesForLink(linkHash);
 }
 

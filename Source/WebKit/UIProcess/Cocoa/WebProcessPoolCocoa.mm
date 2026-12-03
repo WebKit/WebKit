@@ -691,7 +691,7 @@ void WebProcessPool::accessibilityPreferencesChangedCallback(CFNotificationCente
     if (!pool)
         return;
 #if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL)
-    for (Ref process : pool->m_processes) {
+    for (Ref process : borrow(pool->m_processes)) {
         for (Ref page : process->pages())
             page->clearImageAnimationEnabledOverride();
     }
@@ -1054,7 +1054,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
             if (downloaded == kCFBooleanFalse)
                 return;
             RetainPtr url = adoptCF(static_cast<CFURLRef>(CTFontCopyAttribute(ctFont.get(), kCTFontURLAttribute)));
-            for (Ref process : m_processes) {
+            for (Ref process : borrow(m_processes)) {
                 if (!process->canSendMessage())
                     continue;
                 process->send(Messages::WebProcess::RegisterAdditionalFonts(AdditionalFonts::additionalFonts({ URL(url.get()) }, process->auditToken())), 0);
@@ -1099,9 +1099,9 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 void WebProcessPool::unregisterNotificationObservers()
 {
 #if ENABLE(NOTIFY_BLOCKING)
-    for (auto token : m_notifyTokens)
+    for (auto token : borrow(m_notifyTokens))
         notify_cancel(token);
-    for (auto observer : m_notificationObservers)
+    for (auto observer : borrow(m_notificationObservers))
         [[NSNotificationCenter defaultCenter] removeObserver:observer.get()];
     m_notifyState.clear();
 #endif
@@ -1123,7 +1123,7 @@ void WebProcessPool::unregisterNotificationObservers()
 #endif
     removeCFNotificationObserver(RetainPtr { AppleColorPreferencesChangedNotification }.get(), CFNotificationCenterGetDistributedCenterSingleton());
     removeCFNotificationObserver(RetainPtr { ApplePreferredContentSizeCategoryChangedNotification }.get());
-    for (auto token : m_openDirectoryNotifyTokens)
+    for (auto token : borrow(m_openDirectoryNotifyTokens))
         notify_cancel(token);
 #elif !PLATFORM(MACCATALYST)
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
@@ -1281,7 +1281,7 @@ void WebProcessPool::lockdownModeStateChanged()
 
     WEBPROCESSPOOL_RELEASE_LOG(Loading, "WebProcessPool::lockdownModeStateChanged() isNowEnabled=%d", isNowEnabled);
 
-    for (Ref process : m_processes) {
+    for (Ref process : borrow(m_processes)) {
         bool processHasLockdownModeEnabled = process->lockdownMode() == WebProcessProxy::LockdownMode::Enabled;
         if (processHasLockdownModeEnabled == isNowEnabled)
             continue;
@@ -1397,7 +1397,7 @@ void WebProcessPool::setProcessesShouldSuspend(bool shouldSuspend)
 #if ENABLE(CFPREFS_DIRECT_MODE)
 void WebProcessPool::notifyPreferencesChanged(const String& domain, const String& key, const std::optional<String>& encodedValue)
 {
-    for (Ref process : m_processes)
+    for (Ref process : borrow(m_processes))
         process->notifyPreferencesChanged(domain, key, encodedValue);
 
     if (key == WKLockdownModeEnabledKey)
@@ -1791,7 +1791,7 @@ void WebProcessPool::registerAdditionalFonts(NSArray *fontNames)
         m_sandboxExtensionURLs->append(WTF::move(fontURL));
     }
 
-    for (Ref process : m_processes) {
+    for (Ref process : borrow(m_processes)) {
         if (!process->canSendMessage())
             continue;
         process->send(Messages::WebProcess::RegisterFontMap(*m_userInstalledFontURLs, *m_userInstalledFontFamilyMap, sandboxExtensionsForFonts(*m_sandboxExtensionURLs, process->auditToken())), 0);

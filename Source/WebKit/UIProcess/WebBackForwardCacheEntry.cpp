@@ -104,7 +104,7 @@ RefPtr<WebProcessProxy> WebBackForwardCacheEntry::process() const
 HashSet<Ref<WebProcessProxy>> WebBackForwardCacheEntry::iframeProcesses() const
 {
     HashSet<Ref<WebProcessProxy>> result;
-    for (Ref<WebFrameProxy> root : m_cachedChildren) {
+    for (Ref<WebFrameProxy> root : borrow(m_cachedChildren)) {
         result.add(Ref { root->process() });
         for (RefPtr frame = root->traverseNext().frame; frame; frame = frame->traverseNext().frame)
             result.add(Ref { frame->process() });
@@ -158,7 +158,7 @@ std::pair<Vector<Ref<WebFrameProxy>>, Vector<Ref<WebProcessProxy>>> WebBackForwa
 
 bool WebBackForwardCacheEntry::referencesIframeProcess(WebCore::ProcessIdentifier processIdentifier) const
 {
-    for (Ref<WebFrameProxy> root : m_cachedChildren) {
+    for (Ref<WebFrameProxy> root : borrow(m_cachedChildren)) {
         if (root->process().coreProcessIdentifier() == processIdentifier)
             return true;
         for (RefPtr frame = root->traverseNext().frame; frame; frame = frame->traverseNext().frame) {

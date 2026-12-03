@@ -197,7 +197,7 @@ void RemoteRenderPassEncoder::endOcclusionQuery()
 void RemoteRenderPassEncoder::executeBundles(Vector<WebGPURenderBundleIdentifier>&& renderBundles)
 {
     Vector<Ref<::WebGPU::RenderBundle>> convertedBundles(ReserveCapacityTag { }, renderBundles.size());
-    for (WebGPURenderBundleIdentifier identifier : renderBundles) {
+    for (WebGPURenderBundleIdentifier identifier : borrow(renderBundles)) {
         auto convertedBundle = protect(m_objectHeap)->get(identifier);
         ASSERT(convertedBundle);
         if (!convertedBundle)

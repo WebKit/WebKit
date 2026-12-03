@@ -219,7 +219,7 @@ void WebExtensionController::removeData(OptionSet<WebExtensionDataType> dataType
         completionHandler();
     });
 
-    for (Ref record : records) {
+    for (Ref record : borrow(records)) {
         auto uniqueIdentifier = record.get().uniqueIdentifier();
         for (auto dataType : dataTypes) {
             RefPtr extensionContext = this->extensionContext(uniqueIdentifier);

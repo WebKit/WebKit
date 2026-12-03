@@ -97,7 +97,7 @@ void RemoteQueue::stopListeningForIPC()
 void RemoteQueue::submit(Vector<WebGPUCommandBufferIdentifier>&& commandBuffers)
 {
     Vector<Ref<::WebGPU::CommandBuffer>> convertedCommandBuffers(ReserveCapacityTag { }, commandBuffers.size());
-    for (WebGPUCommandBufferIdentifier identifier : commandBuffers) {
+    for (WebGPUCommandBufferIdentifier identifier : borrow(commandBuffers)) {
         auto convertedCommandBuffer = protect(m_objectHeap)->get(identifier);
         ASSERT(convertedCommandBuffer);
         if (!convertedCommandBuffer)

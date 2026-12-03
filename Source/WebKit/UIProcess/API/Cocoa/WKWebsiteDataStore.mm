@@ -752,7 +752,7 @@ struct WKWebsiteData {
     auto completionHandlerCopy = makeBlockPtr(completionHandler);
     WebKit::WebsiteDataStore::fetchAllDataStoreIdentifiers([completionHandlerCopy](auto&& identifiers) {
         auto result = adoptNS([[NSMutableArray alloc] initWithCapacity:identifiers.size()]);
-        for (auto identifier : identifiers)
+        for (auto identifier : borrow(identifiers))
             [result addObject:identifier.createNSUUID().get()];
 
         completionHandlerCopy(result.get());

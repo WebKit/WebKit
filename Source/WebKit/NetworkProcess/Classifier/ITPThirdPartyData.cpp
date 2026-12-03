@@ -26,6 +26,7 @@
 #include "config.h"
 
 #include "ITPThirdPartyData.h"
+#include <wtf/Borrow.h>
 
 namespace WebKit {
 
@@ -33,7 +34,7 @@ String ITPThirdPartyData::toString() const
 {
     StringBuilder stringBuilder;
     stringBuilder.append("Third Party Registrable Domain: "_s, thirdPartyDomain.string(), "\n    {"_s);
-    for (auto firstParty : underFirstParties)
+    for (auto firstParty : borrow(underFirstParties))
         stringBuilder.append("{ "_s, firstParty.toString(), " },"_s);
     stringBuilder.append('}');
     return stringBuilder.toString();

@@ -264,7 +264,7 @@ void WebExtensionContext::scriptingUpdateRegisteredScripts(const Vector<WebExten
 
     Vector<WebExtensionRegisteredScriptParameters> updatedParameters;
 
-    for (auto parameters : scripts) {
+    for (auto parameters : borrow(scripts)) {
         auto scriptID = parameters.identifier;
         RefPtr registeredScript = m_registeredScriptsMap.get(scriptID);
         if (!registeredScript) {

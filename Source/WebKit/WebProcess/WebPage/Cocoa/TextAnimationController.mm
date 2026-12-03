@@ -47,6 +47,7 @@
 #include <WebCore/TextIterator.h>
 #include <WebCore/VisibleUnits.h>
 #include <WebCore/WritingToolsTypes.h>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebKit {
@@ -128,7 +129,7 @@ std::optional<WebCore::SimpleRange> TextAnimationController::contextRangeForText
     if (m_initialAnimationID == animationUUID)
         return unreplacedRangeForActiveWritingToolsSession();
 
-    for (auto animationRange : m_textAnimationRanges) {
+    for (auto animationRange : borrow(m_textAnimationRanges)) {
         if (animationRange.animationUUID == animationUUID) {
             if (auto fullSessionRange = contextRangeForActiveWritingToolsSession())
                 return WebCore::resolveCharacterRange(*fullSessionRange, animationRange.range, defaultTextAnimationControllerTextIteratorBehaviors);

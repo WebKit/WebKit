@@ -32,6 +32,7 @@
 #import <QuartzCore/CALayer.h>
 #import <WebCore/PerformanceLoggingClient.h>
 #import <WebCore/TileController.h>
+#import <wtf/Borrow.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/cocoa/VectorCocoa.h>
 
@@ -166,7 +167,7 @@ unsigned RemoteLayerTreeScrollingPerformanceData::blankPixelCount(const FloatRec
 
 void RemoteLayerTreeScrollingPerformanceData::logData()
 {
-    for (auto event : m_events) {
+    for (auto event : borrow(m_events)) {
         switch (event.eventType) {
         case ScrollingLogEvent::SwitchedScrollingMode: {
             if (RefPtr page = m_drawingArea->page())

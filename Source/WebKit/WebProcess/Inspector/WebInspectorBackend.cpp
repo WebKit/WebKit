@@ -675,7 +675,7 @@ void WebInspectorBackend::searchInFramesAndRequests(Vector<WebCore::FrameIdentif
     auto searchCaseSensitive = caseSensitive ? Inspector::ContentSearchUtilities::SearchCaseSensitive::Yes : Inspector::ContentSearchUtilities::SearchCaseSensitive::No;
     auto regex = Inspector::ContentSearchUtilities::createRegularExpressionForString(query, searchType, searchCaseSensitive);
 
-    for (auto frameID : frameIDs) {
+    for (auto frameID : borrow(frameIDs)) {
         RefPtr webFrame = WebProcess::singleton().webFrame(frameID);
         if (!webFrame)
             continue;
@@ -925,7 +925,7 @@ void WebInspectorBackend::getFrameResourceData(Vector<WebCore::FrameIdentifier>&
     // skipped (another process answers for them). See webkit.org/b/308896.
     Vector<std::pair<WebCore::FrameIdentifier, Inspector::FrameResourceData>> resourcesByFrame(ReserveCapacityTag { }, frameIDs.size());
 
-    for (auto frameID : frameIDs) {
+    for (auto frameID : borrow(frameIDs)) {
         RefPtr webFrame = WebProcess::singleton().webFrame(frameID);
         if (!webFrame)
             continue;
@@ -954,7 +954,7 @@ void WebInspectorBackend::getFrameCookies(Vector<WebCore::FrameIdentifier>&& fra
     // cookies, since it only has a section per frame host. The UIProcess InspectorStorageAgent asks each process only for
     // the frames it hosts and merges the results.
     ListHashSet<WebCore::Cookie> cookies;
-    for (auto frameID : frameIDs) {
+    for (auto frameID : borrow(frameIDs)) {
         RefPtr webFrame = WebProcess::singleton().webFrame(frameID);
         if (RefPtr localFrame = webFrame ? webFrame->coreLocalFrame() : nullptr)
             Inspector::ResourceUtilities::collectRawCookiesForFrame(*localFrame, cookies, Inspector::ResourceUtilities::SubresourceSites::FrameSiteOnly);

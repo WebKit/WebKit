@@ -572,7 +572,7 @@ void WebPage::clearDictationAlternatives(Vector<DictationContext>&& contexts)
 
     HashSet<DictationContext> setOfContextsToRemove;
     setOfContextsToRemove.reserveInitialCapacity(contexts.size());
-    for (auto context : contexts)
+    for (auto context : borrow(contexts))
         setOfContextsToRemove.add(context);
 
     auto documentRange = makeRangeSelectingNodeContents(*document);

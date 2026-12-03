@@ -242,7 +242,7 @@ void MockHidConnection::feedReports()
             if (m_configuration.hid->supportClientPin) {
                 StdSet<PINUVAuthProtocol> protocols;
                 if (!m_configuration.hid->pinProtocols.isEmpty()) {
-                    for (auto protocol : m_configuration.hid->pinProtocols) {
+                    for (auto protocol : borrow(m_configuration.hid->pinProtocols)) {
                         if (protocol == static_cast<uint8_t>(PINUVAuthProtocol::kPinProtocol1))
                             protocols.insert(PINUVAuthProtocol::kPinProtocol1);
                         else if (protocol == static_cast<uint8_t>(PINUVAuthProtocol::kPinProtocol2))

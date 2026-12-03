@@ -189,7 +189,7 @@ void RemoteVideoCodecFactory::createEncoder(const String& codec, const WebCore::
         if (auto hevcParameters = WebCore::parseHEVCCodecParameters(codec)) {
             parameters["profile-id"] = std::to_string(hevcParameters->generalProfileIDC);
             StringBuilder interopConstraints;
-            for (auto flag : hevcParameters->generalConstraintIndicatorFlags)
+            for (auto flag : borrow(hevcParameters->generalConstraintIndicatorFlags))
                 interopConstraints.append(hex(flag, 2));
             parameters["interop-constraints"] = makeUTF8CString(interopConstraints.toString()).toStdString();
         }

@@ -993,7 +993,7 @@ void ResourceLoadStatisticsStore::addMissingTablesIfNecessary()
 
     auto transaction = beginTransactionIfNecessary();
 
-    for (auto& table : *missingTables) {
+    for (auto& table : borrow(*missingTables)) {
         auto createTableQuery = expectedTableAndIndexQueries().get(table).first;
         if (!m_database->executeCommandSlow(createTableQuery))
             ITP_RELEASE_LOG_DATABASE_ERROR("addMissingTablesIfNecessary: failed to execute statement");

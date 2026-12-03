@@ -885,7 +885,7 @@ Ref<Inspector::Protocol::BidiScript::RealmInfo> BidiScriptAgent::createProtocolR
 
     if (!activeRealm.owners.isEmpty()) {
         auto owners = JSON::ArrayOf<String>::create();
-        for (auto owner : activeRealm.owners)
+        for (auto owner : borrow(activeRealm.owners))
             owners->addItem(protocolRealmIdentifierString(owner));
         realmInfo->setOwners(WTF::move(owners));
     }
@@ -1101,7 +1101,7 @@ void BidiScriptAgent::sendRealmCreatedEvent(RealmIdentifier realmIdentifier, con
         RefPtr<JSON::ArrayOf<String>> ownerRealms;
         if (!realmInfo.owners.isEmpty()) {
             ownerRealms = JSON::ArrayOf<String>::create();
-            for (auto ownerRealm : realmInfo.owners)
+            for (auto ownerRealm : borrow(realmInfo.owners))
                 ownerRealms->addItem(protocolRealmIdentifierString(ownerRealm));
         }
 

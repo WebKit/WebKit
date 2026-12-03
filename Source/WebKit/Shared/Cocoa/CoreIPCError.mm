@@ -51,14 +51,14 @@ RetainPtr<id> CoreIPCError::toID() const
 
     if (m_clientCertificateChain) {
         RetainPtr<NSMutableArray> chain = adoptNS([[NSMutableArray alloc] init]);
-        for (RetainPtr item : *m_clientCertificateChain)
+        for (RetainPtr item : borrow(*m_clientCertificateChain))
             [chain addObject:(__bridge id)item.get()];
         INJECT_VALUE(@"NSErrorClientCertificateChainKey", chain)
     }
 
     if (m_peerCertificateChain) {
         RetainPtr<NSMutableArray> chain = adoptNS([[NSMutableArray alloc] init]);
-        for (RetainPtr item : *m_peerCertificateChain)
+        for (RetainPtr item : borrow(*m_peerCertificateChain))
             [chain addObject:(__bridge id)item.get()];
         INJECT_VALUE(@"NSErrorPeerCertificateChainKey", chain)
     }

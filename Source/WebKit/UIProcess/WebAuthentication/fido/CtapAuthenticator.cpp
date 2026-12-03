@@ -69,7 +69,7 @@ namespace {
 static Vector<Vector<PublicKeyCredentialDescriptor>> batchesForCredentials(Vector<PublicKeyCredentialDescriptor> credentials, uint32_t maxBatchSize, std::optional<uint32_t> maxCredentialIDLength)
 {
     Vector<Vector<PublicKeyCredentialDescriptor>> batches;
-    for (auto credential : credentials) {
+    for (auto credential : borrow(credentials)) {
         if (maxCredentialIDLength && credential.id.byteLength() > *maxCredentialIDLength)
             continue;
         if (!batches.size() || batches.last().size() >= maxBatchSize)

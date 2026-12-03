@@ -258,7 +258,7 @@ uint32_t FindController::replaceMatches(const Vector<uint32_t>& matchIndices, co
 
     Vector<SimpleRange> rangesToReplace(ReserveCapacityTag { }, std::min<uint32_t>(maximumNumberOfMatchesToReplace, matchIndices.size()));
     Borrow borrowedFindMatches = m_findMatches;
-    for (auto index : matchIndices) {
+    for (auto index : borrow(matchIndices)) {
         if (index < m_findMatches.size())
             rangesToReplace.append(borrowedFindMatches[index]);
         if (rangesToReplace.size() >= maximumNumberOfMatchesToReplace)

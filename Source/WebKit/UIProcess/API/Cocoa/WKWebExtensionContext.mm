@@ -44,6 +44,7 @@
 #import "WebExtensionContext.h"
 #import "WebExtensionMatchPattern.h"
 #import <wtf/BlockPtr.h>
+#import <wtf/Borrow.h>
 #import <wtf/URLParser.h>
 #import <wtf/cocoa/VectorCocoa.h>
 
@@ -668,7 +669,7 @@ static inline NSArray *toAPI(const WebKit::WebExtensionContext::WindowVector& wi
 
     NSMutableArray *result = [[NSMutableArray alloc] initWithCapacity:windows.size()];
 
-    for (Ref window : windows) {
+    for (Ref window : borrow(windows)) {
         if (auto delegate = window->delegate())
             [result addObject:delegate];
     }
@@ -693,7 +694,7 @@ static inline NSSet *toAPI(const WebKit::WebExtensionContext::TabVector& tabs)
 
     NSMutableSet *result = [[NSMutableSet alloc] initWithCapacity:tabs.size()];
 
-    for (Ref tab : tabs) {
+    for (Ref tab : borrow(tabs)) {
         if (auto delegate = tab->delegate())
             [result addObject:delegate];
     }

@@ -1716,7 +1716,7 @@ void WebPageProxy::suspendIframeProcessesForBackForwardCache(WebBackForwardListI
             completionHandler(success);
         });
 
-    for (Ref process : iframeProcesses) {
+    for (Ref process : borrow(iframeProcesses)) {
         WEBPAGEPROXY_RELEASE_LOG(ProcessSwapping, "suspendIframeProcessesForBackForwardCache: dispatching SuspendWithFrameItem to pid %i", process->processID());
         process->sendWithAsyncReply(Messages::WebPage::SuspendWithFrameItem(mainFrameItemID), aggregator->chain(), webPageIDInProcess(process));
     }
@@ -9009,7 +9009,7 @@ void WebPageProxy::replaceMatches(Vector<uint32_t>&& matchIndices, const String&
     }
 
     HashMap<Ref<WebProcessProxy>, Vector<uint32_t>> matchIndicesByProcess;
-    for (auto matchIndex : matchIndices) {
+    for (auto matchIndex : borrow(matchIndices)) {
         auto* location = findMatchLocation(matchIndex);
         if (!location)
             continue;
@@ -12529,7 +12529,7 @@ RefPtr<WebPageProxy> WebPageProxy::nonEphemeralWebPageProxy()
     if (processPools.isEmpty())
         return nullptr;
 
-    for (Ref webProcess : processPools[0]->processes()) {
+    for (Ref webProcess : borrow(processPools[0]->processes())) {
         for (Ref page : webProcess->pages()) {
             if (page->sessionID().isEphemeral())
                 continue;
@@ -23178,7 +23178,7 @@ void WebPageProxy::mergeContentFromRemoteFrames(Vector<WebCore::TargetedElementI
     auto contentByFrame = Box<HashMap<WebCore::FrameIdentifier, WebCore::TargetedFrameContent>>::create();
     Ref aggregator = CallbackAggregator::create([elements = WTF::move(elements), contentByFrame, completion = WTF::move(completion)] mutable {
         for (auto& element : borrow(elements)) {
-            for (auto frameID : element.remoteFrameIdentifiers) {
+            for (auto frameID : borrow(element.remoteFrameIdentifiers)) {
                 if (auto iterator = contentByFrame->find(frameID); iterator != contentByFrame->end())
                     WebCore::mergeRemoteFrameContent(element, iterator->value);
             }
@@ -23593,7 +23593,7 @@ void WebPageProxy::takeBackForwardCacheEntryForAllowedNavigation(API::Navigation
         return false;
     });
 
-    for (Ref iframeProcess : iframeProcesses)
+    for (Ref iframeProcess : borrow(iframeProcesses))
         iframeProcess->send(Messages::WebPage::PrepareToRestoreWithFrameItem(mainFrameItemID), webPageIDInProcess(iframeProcess));
 
     if (!iframeProcesses.isEmpty())
@@ -23602,7 +23602,7 @@ void WebPageProxy::takeBackForwardCacheEntryForAllowedNavigation(API::Navigation
 
 void WebPageProxy::restoreOrCancelPendingBackForwardIframes(const PendingBackForwardIframeRestore& pendingRestore, RestoredFromBackForwardCache restoredFromBackForwardCache)
 {
-    for (Ref iframeProcess : pendingRestore.iframeProcesses) {
+    for (Ref iframeProcess : borrow(pendingRestore.iframeProcesses)) {
         if (restoredFromBackForwardCache == RestoredFromBackForwardCache::No) {
             iframeProcess->send(Messages::WebPage::CancelRestoreWithFrameItem(pendingRestore.mainFrameItemID), webPageIDInProcess(iframeProcess));
             continue;

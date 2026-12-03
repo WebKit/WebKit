@@ -553,7 +553,7 @@ GPUProcessProxy& WebProcessPool::ensureGPUProcess() LIFETIME_BOUND
     if (!m_gpuProcess) {
         Ref gpuProcess = GPUProcessProxy::getOrCreate();
         m_gpuProcess = gpuProcess.copyRef();
-        for (Ref process : m_processes)
+        for (Ref process : borrow(m_processes))
             gpuProcess->updatePreferences(process);
         gpuProcess->updateScreenPropertiesIfNeeded(*this);
     }
@@ -784,7 +784,7 @@ void WebProcessPool::establishRemoteWorkerContextConnectionToNetworkProcess(Remo
     }
 
     if (!remoteWorkerProcessProxy && !s_useSeparateServiceWorkerProcess) {
-        for (Ref process : processPool->m_processes) {
+        for (Ref process : borrow(processPool->m_processes)) {
             if (process->isPrewarmed() || process->isDummyProcessProxy() || process->isPrintProcess())
                 continue;
             if (process->websiteDataStore() != websiteDataStore)
@@ -834,7 +834,7 @@ void WebProcessPool::establishRemoteWorkerContextConnectionToNetworkProcess(Remo
             remoteWorkerProcessProxy->updateRemoteWorkerPreferencesStore(*processPool->m_remoteWorkerPreferences);
         if (!processPool->m_remoteWorkerUserAgent.isNull())
             remoteWorkerProcessProxy->setRemoteWorkerUserAgent(processPool->m_remoteWorkerUserAgent);
-        for (Ref process : processPool->m_processes) {
+        for (Ref process : borrow(processPool->m_processes)) {
             if (process->shouldRegisterServiceWorkerClients(site, sessionID))
                 process->registerServiceWorkerClients([aggregator] { });
         }
@@ -861,7 +861,7 @@ void WebProcessPool::removeRemoteWorkerProcess(WebProcessProxy& process)
 
 void WebProcessPool::windowServerConnectionStateChanged()
 {
-    for (Ref process : m_processes)
+    for (Ref process : borrow(m_processes))
         process->windowServerConnectionStateChanged();
 }
 
@@ -1442,7 +1442,7 @@ Ref<WebProcessProxy> WebProcessPool::processForSite(WebsiteDataStore& websiteDat
         bool mustMatchDataStore = false;
 #endif
 
-        for (Ref process : m_processes) {
+        for (Ref process : borrow(m_processes)) {
             if (process->isPrewarmed() || process->isDummyProcessProxy() || process->isPrintProcess())
                 continue;
             if (process->isRunningServiceWorkers())
@@ -1785,7 +1785,7 @@ Ref<DownloadProxy> WebProcessPool::resumeDownload(WebsiteDataStore& dataStore, W
 
 void WebProcessPool::postMessageToInjectedBundle(const String& messageName, API::Object* messageBody)
 {
-    for (Ref process : m_processes) {
+    for (Ref process : borrow(m_processes)) {
         // FIXME: Return early if the message body contains any references to WKPageRefs/WKFrameRefs etc. since they're local to a process.
         process->send(Messages::WebProcess::HandleInjectedBundleMessage(messageName, UserData(process->transformObjectsToHandles(messageBody).get())), 0);
     }
@@ -1837,7 +1837,7 @@ void WebProcessPool::handleMemoryPressureWarning(Critical)
 
     reclaimIdleProcesses();
 
-    for (Ref process : m_processes)
+    for (Ref process : borrow(m_processes))
         process->clearSandboxExtensions();
 }
 
@@ -1854,7 +1854,7 @@ HashSet<ProcessID> WebProcessPool::prewarmedProcessIdentifiers()
 HashSet<ProcessID> WebProcessPool::crossOriginIsolatedProcessIdentifiers()
 {
     HashSet<ProcessID> pids;
-    for (Ref process : m_processes) {
+    for (Ref process : borrow(m_processes)) {
         if (process->crossOriginMode() != CrossOriginMode::Isolated)
             continue;
         if (auto pid = process->processID())
@@ -1865,7 +1865,7 @@ HashSet<ProcessID> WebProcessPool::crossOriginIsolatedProcessIdentifiers()
 
 void WebProcessPool::activePagesOriginsInWebProcessForTesting(ProcessID pid, CompletionHandler<void(Vector<String>&&)>&& completionHandler)
 {
-    for (Ref process : m_processes) {
+    for (Ref process : borrow(m_processes)) {
         if (process->processID() == pid)
             return process->activePagesDomainsForTesting(WTF::move(completionHandler));
     }
@@ -3131,7 +3131,7 @@ bool WebProcessPool::anyProcessPoolNeedsUIBackgroundAssertion()
 
 void WebProcessPool::forEachProcessForSession(PAL::SessionID sessionID, NOESCAPE const Function<void(WebProcessProxy&)>& apply)
 {
-    for (Ref process : m_processes) {
+    for (Ref process : borrow(m_processes)) {
         if (process->isPrewarmed() || process->sessionID() != sessionID)
             continue;
         apply(process);
@@ -3482,7 +3482,7 @@ void WebProcessPool::loadOrUpdateResourceMonitorRuleList()
         if (protectedThis->m_processes.isEmpty())
             return;
 
-        for (Ref process : protectedThis->m_processes)
+        for (Ref process : borrow(protectedThis->m_processes))
             process->setResourceMonitorRuleListsIfRequired(protect(ruleList));
     });
 }
@@ -3502,7 +3502,7 @@ void WebProcessPool::setResourceMonitorURLsForTesting(const String& rulesText, C
         if (protectedThis->m_processes.isEmpty())
             return;
 
-        for (Ref process : protectedThis->m_processes)
+        for (Ref process : borrow(protectedThis->m_processes))
             process->setResourceMonitorRuleLists(protect(ruleList), [callbackAggregator] { });
     });
 }

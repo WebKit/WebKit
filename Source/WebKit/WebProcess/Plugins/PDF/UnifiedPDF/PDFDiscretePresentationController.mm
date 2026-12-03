@@ -972,7 +972,7 @@ PDFPageCoverage PDFDiscretePresentationController::pageCoverageForContentsRect(c
         pageCoverage.append(PerPageInfo { pageIndex, pageBounds, paintRectInPDFLayoutCoordinates });
     };
 
-    for (auto pageIndex : row->pages)
+    for (auto pageIndex : borrow(row->pages))
         addPageToCoverage(pageIndex);
 
     return pageCoverage;

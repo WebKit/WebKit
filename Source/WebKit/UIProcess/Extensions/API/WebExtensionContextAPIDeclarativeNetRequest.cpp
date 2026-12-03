@@ -167,7 +167,7 @@ void WebExtensionContext::declarativeNetRequestUpdateDynamicRules(String&& rules
     static constexpr auto apiName = "declarativeNetRequest.updateDynamicRules()"_s;
 
     HashSet<double> ruleIDsToDelete;
-    for (auto ruleID : ruleIDsToDeleteVector) {
+    for (auto ruleID : borrow(ruleIDsToDeleteVector)) {
         if (m_dynamicRulesIDs.contains(ruleID))
             ruleIDsToDelete.add(ruleID);
     }
@@ -218,7 +218,7 @@ void WebExtensionContext::declarativeNetRequestUpdateSessionRules(String&& rules
     static constexpr auto apiName = "declarativeNetRequest.updateSessionRules()"_s;
 
     HashSet<double> ruleIDsToDelete;
-    for (auto ruleID : ruleIDsToDeleteVector) {
+    for (auto ruleID : borrow(ruleIDsToDeleteVector)) {
         if (m_sessionRulesIDs.contains(ruleID))
             ruleIDsToDelete.add(ruleID);
     }

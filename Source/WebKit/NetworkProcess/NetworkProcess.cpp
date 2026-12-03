@@ -576,7 +576,7 @@ void NetworkProcess::createNetworkConnectionToWebProcess(ProcessIdentifier ident
 
     m_pagesWithRelaxedThirdPartyCookieBlocking.addAll(parameters.pagesWithRelaxedThirdPartyCookieBlocking);
 
-    for (auto pageID : parameters.allowedWebPageProxyIdentifiers)
+    for (auto pageID : borrow(parameters.allowedWebPageProxyIdentifiers))
         addAllowedWebPageProxyIdentifier(identifier, pageID, [] { });
 
     // Apply CORS-disabling patterns supplied by the UIProcess at connection-creation time. This covers the case

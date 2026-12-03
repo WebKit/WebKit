@@ -486,7 +486,7 @@ void CacheStorageDiskStore::deleteRecords(const Vector<CacheStorageRecordInforma
 
     m_ioQueue->dispatch([this, protectedThis = Ref { *this }, recordFiles = crossThreadCopy(WTF::move(recordFiles)), callback = WTF::move(callback)]() mutable {
         bool result = true;
-        for (auto recordFile : recordFiles) {
+        for (auto recordFile : borrow(recordFiles)) {
             FileSystem::deleteFile(recordBlobFilePath(recordFile));
             FileSystem::deleteFile(recordFile);
             // FIXME: we should probably stop writing and revert changes when result becomes false.
