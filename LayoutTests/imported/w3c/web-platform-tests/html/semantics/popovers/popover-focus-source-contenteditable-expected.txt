@@ -1,0 +1,7 @@
+before source1
+source1
+after source1
+
+FAIL Focus navigation goes to popover after contenteditable source. assert_equals: Test with contenteditable source.: Step 4 expected Element node <a href="#" id="afterSource1">after source1</a> but got Element node <body><a href="#" id="beforeSource1">before source1</a>
+<...
+

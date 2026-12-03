@@ -1,0 +1,8 @@
+
+PASS Removing the ancestor of a showing popover=auto hides it
+PASS Removing the ancestor of a showing popover=manual hides it
+PASS Removing the ancestor of a showing popover=hint hides it
+PASS Removing a showing popover=auto hides its popover=auto child
+PASS Removing a showing popover=auto hides its popover=hint child
+PASS Removing a showing popover=auto child leaves its parent showing
+

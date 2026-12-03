@@ -1,7 +1,6 @@
 
 I'm editable
-I'm tabindexed.
- Link
+I'm tabindexed. Link
 
 PASS #html is not  focusable
 PASS #body is not  focusable
@@ -18,4 +17,5 @@ PASS #optgroup is not  focusable
 PASS #option is not  focusable
 PASS #contenteditable-div is not  focusable
 PASS #tabindex-span is not  focusable
+PASS #anchor is not  focusable
 

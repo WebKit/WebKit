@@ -14865,6 +14865,7 @@
         "web-platform-tests/html/semantics/popovers/popover-and-svg-ref.html",
         "web-platform-tests/html/semantics/popovers/popover-appearance-ref.html",
         "web-platform-tests/html/semantics/popovers/popover-backdrop-appearance-ref.html",
+        "web-platform-tests/html/semantics/popovers/popover-contain-paint-dynamic-z-order-ref.html",
         "web-platform-tests/html/semantics/popovers/popover-dialog-appearance-ref.html",
         "web-platform-tests/html/semantics/popovers/popover-hidden-display-ref.html",
         "web-platform-tests/html/semantics/popovers/popover-img-backdrop-ref.html",

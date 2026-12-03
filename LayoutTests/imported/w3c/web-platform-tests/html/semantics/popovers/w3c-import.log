@@ -56,12 +56,14 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-checkbox-backdrop-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-checkbox-backdrop.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-close-request.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-contain-paint-dynamic-z-order-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-contain-paint-dynamic-z-order-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-contain-paint-dynamic-z-order.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-dialog-appearance-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-dialog-appearance-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-dialog-appearance.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-document-open.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-events.html
-/LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-hover-active-ancestors.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-focus-2.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-focus-3.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-focus-4.html
@@ -74,9 +76,11 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-focus-inside-shadow-dom.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-focus-inside-slot.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-focus-invoker-inside-popover.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-focus-invoker-with-children.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-focus-overflow-visible.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-focus-previous-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-focus-slotted.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-focus-source-contenteditable.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-focus-tabindex.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-focus.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-hidden-appearance-expected.html
@@ -84,10 +88,12 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-hidden-display-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-hidden-display-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-hidden-display.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-hide-inactive-document.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-hint-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-hint-hierarchy.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-hint-loseinterest-show-child.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-hint-reentrant-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-hover-active-ancestors.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-iframe-backdrop-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-iframe-backdrop.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-img-backdrop-expected.html
@@ -115,6 +121,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-manual-hide-does-not-close-auto.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-manual-reentrant-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-minimum-role.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-move-documents-during-hide.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-move-documents.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-nested-in-button.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-not-keyboard-focusable.html
@@ -130,6 +137,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-progress-backdrop-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-progress-backdrop.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-removal-2.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-removal-hides.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-removal.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-remove-attribute-during-focusing-steps.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-remove-reentrant-crash.html
@@ -139,6 +147,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-shadowhost-focus-navigation.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-shadowhost-focus.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-show-after-show-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-slotted-host-removal-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-source-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-stacking-context-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/semantics/popovers/popover-stacking-context-ref.html

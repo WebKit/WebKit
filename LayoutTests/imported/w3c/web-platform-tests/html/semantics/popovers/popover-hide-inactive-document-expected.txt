@@ -1,0 +1,10 @@
+
+FAIL hidePopover() hides a showing popover=auto once its iframe is removed promise_test: Unhandled rejection with value: object "InvalidStateError: Invalid for popovers within documents that are not fully active"
+FAIL togglePopover() hides a showing popover=auto once its iframe is removed promise_test: Unhandled rejection with value: object "InvalidStateError: Invalid for popovers within documents that are not fully active"
+FAIL hidePopover() hides a showing popover=auto once its iframe navigates away promise_test: Unhandled rejection with value: object "InvalidStateError: Invalid for popovers within documents that are not fully active"
+FAIL togglePopover() hides a showing popover=auto once its iframe navigates away promise_test: Unhandled rejection with value: object "InvalidStateError: Invalid for popovers within documents that are not fully active"
+FAIL hidePopover() hides a showing popover=manual once its iframe is removed promise_test: Unhandled rejection with value: object "InvalidStateError: Invalid for popovers within documents that are not fully active"
+FAIL togglePopover() hides a showing popover=manual once its iframe is removed promise_test: Unhandled rejection with value: object "InvalidStateError: Invalid for popovers within documents that are not fully active"
+FAIL hidePopover() hides a showing popover=manual once its iframe navigates away promise_test: Unhandled rejection with value: object "InvalidStateError: Invalid for popovers within documents that are not fully active"
+FAIL togglePopover() hides a showing popover=manual once its iframe navigates away promise_test: Unhandled rejection with value: object "InvalidStateError: Invalid for popovers within documents that are not fully active"
+
