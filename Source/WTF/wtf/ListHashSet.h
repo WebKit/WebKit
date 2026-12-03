@@ -78,16 +78,6 @@ struct ListHashSetLink
     ListHashSetLink* m_next { this };
 };
 
-// ListHashSet: Just like HashSet, this class provides a Set
-// interface - a collection of unique objects with O(1) insertion,
-// removal and test for containership. However, it also has an
-// order - iterating it will always give back values in the order
-// in which they are added.
-
-// Unlike iteration of most WTF Hash data structures, iteration is
-// guaranteed safe against mutation of the ListHashSet, except for
-// removal of the item currently pointed to by a given iterator.
-
 template<typename Value, typename HashFunctions> class ListHashSet;
 
 template<typename ValueArg, typename HashArg> class ListHashSetIterator;
@@ -98,6 +88,25 @@ template<typename ValueArg> struct ListHashSetNode;
 template<typename HashArg> struct ListHashSetNodeHashFunctions;
 template<typename HashArg> struct ListHashSetTranslator;
 
+/**
+ * @brief ListHashSet is a hash set that iterates in insertion order and supports reordering.
+ *
+ * Just like HashSet, it provides O(1) insertion, removal and lookup of unique values.
+ * Each value lives in its own heap-allocated node, linked into a doubly linked list
+ * that defines the iteration order. As a result:
+ * - Values have stable addresses for as long as they are in the set.
+ * - The order can be changed via appendOrMoveToLast(), prependOrMoveToFirst() and
+ *   insertBefore(), and values can be taken from either end via takeFirst() / takeLast().
+ * - Unlike most WTF hash data structures, iteration is safe against mutation of the
+ *   set, except for removal of the value currently pointed to by a given iterator.
+ *
+ * The cost is one allocation per value, extra memory for the links, and poor
+ * locality when iterating.
+ *
+ * @note If you only need deterministic insertion-order iteration, prefer
+ * OrderedHashSet, which is faster and more compact. Use ListHashSet when you need
+ * reordering, positional insertion, removal while iterating, or stable value addresses.
+ */
 template<typename ValueArg, typename HashArg> class ListHashSet final
 #if CHECK_HASHTABLE_ITERATORS
     : public ListHashSetLivenessTracker

@@ -260,8 +260,36 @@ inline bool operator==(const OrderedHashTableValuesIterator<T, U, V>& a, const O
     return a.m_impl == b.m_impl;
 }
 
-// OrderedHashMap
-
+/**
+ * @brief OrderedHashMap is a hash map that iterates in insertion order.
+ *
+ * Key/value pairs are stored in a dense array in insertion order, which is indexed
+ * by an open-addressed hash table of indices. Removing an entry leaves a tombstone
+ * that is reclaimed when the table grows, compacts or shrinks. Updating the value of
+ * an existing key via set() does not change its position.
+ *
+ * This is the preferred replacement for HashMap when iteration order must be
+ * deterministic. It otherwise behaves like HashMap:
+ * - The order is fixed by insertion; entries cannot be reordered or inserted at
+ *   a given position.
+ * - Entries do not have stable addresses; they move when the table is rehashed
+ *   or compacted. Do not hold on to pointers or references to keys or values
+ *   across add(), set(), ensure() or remove().
+ * - Iterators are invalidated by add(), set(), ensure() and remove(). To remove
+ *   entries while iterating, use removeIf().
+ *
+ * @note Unlike for sets, WTF has no ListHashMap counterpart. If you need stable
+ * value addresses, store values as std::unique_ptr.
+ *
+ * @code
+ * OrderedHashMap<String, int> map;
+ * map.add("b"_s, 1);
+ * map.add("a"_s, 2);
+ * map.set("b"_s, 3); // Updates the value; "b" stays first.
+ * for (auto& [key, value] : map) { } // Iterates ("b", 3), then ("a", 2).
+ * map.removeIf([](auto& entry) { return entry.value > 2; });
+ * @endcode
+ */
 template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename Malloc>
 class OrderedHashMap final {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(OrderedHashMap);
