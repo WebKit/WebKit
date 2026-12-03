@@ -6053,7 +6053,7 @@ bool WebPageProxy::handleKeyboardEvent(Ref<NativeWebKeyboardEvent>&& eventMoveIn
     LOG_WITH_STREAM(KeyHandling, stream << "WebPageProxy::handleKeyboardEvent: " << event->type());
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
-    if (event->handledByInputMethod())
+    if (event->handledByInputMethod() || event->passedThroughInputMethod())
         event->setInputMethodEditID(nextInputMethodEditID());
 #endif
 

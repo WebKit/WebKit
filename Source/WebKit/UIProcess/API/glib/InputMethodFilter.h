@@ -40,6 +40,9 @@ struct wpe_input_keyboard_event;
 
 namespace WebKit {
 
+class NativeWebKeyboardEvent;
+class WebPageProxy;
+
 class InputMethodFilter {
     WTF_MAKE_NONCOPYABLE(InputMethodFilter);
 public:
@@ -66,6 +69,7 @@ public:
         String keyText;
     };
     FilterResult filterKeyEvent(PlatformEventKey*);
+    void sendKeyEvent(WebPageProxy&, Ref<NativeWebKeyboardEvent>&&);
 
 #if PLATFORM(GTK)
     FilterResult filterKeyEvent(unsigned type, unsigned keyval, unsigned keycode, unsigned modifiers);
@@ -120,6 +124,7 @@ private:
     } m_filteringContext;
 
     String m_compositionResult;
+    bool m_keyPressPassedThrough { false };
     WebCore::IntRect m_cursorRect;
 
     struct {

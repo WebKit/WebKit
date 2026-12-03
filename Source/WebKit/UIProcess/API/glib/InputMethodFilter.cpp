@@ -20,6 +20,7 @@
 #include "config.h"
 #include "InputMethodFilter.h"
 
+#include "NativeWebKeyboardEvent.h"
 #include "WebKitInputMethodContextPrivate.h"
 #include "WebKitWebViewPrivate.h"
 #include "WebPageProxy.h"
@@ -110,6 +111,7 @@ void InputMethodFilter::setState(std::optional<InputMethodState>&& state)
 
 InputMethodFilter::FilterResult InputMethodFilter::filterKeyEvent(PlatformEventKey* keyEvent)
 {
+    m_keyPressPassedThrough = false;
     if (!isEnabled() || !m_context)
         return { };
 
@@ -122,17 +124,30 @@ InputMethodFilter::FilterResult InputMethodFilter::filterKeyEvent(PlatformEventK
 #else
     bool handled = webkit_input_method_context_filter_key_event(m_context.get(), reinterpret_cast<GdkEventKey*>(keyEvent));
 #endif
-    if (!handled)
+    if (!handled) {
+        m_keyPressPassedThrough = platformEventKeyIsKeyPress(keyEvent);
         return { };
+    }
 
     // Simple input methods work such that even normal keystrokes fire the commit signal without any preedit change.
-    if (!m_filteringContext.preeditChanged && m_compositionResult.length() == 1)
+    if (!m_filteringContext.preeditChanged && m_compositionResult.length() == 1) {
+        m_keyPressPassedThrough = platformEventKeyIsKeyPress(keyEvent);
         return { false, WTF::move(m_compositionResult) };
+    }
 
     if (!platformEventKeyIsKeyPress(keyEvent))
         return { };
 
     return { true, { } };
+}
+
+// Sends a key event that filterKeyEvent() didn't handle. A key press the input method let through goes in the same
+// sequence as the input method's own edits, so that an editor state can say whether it includes it.
+void InputMethodFilter::sendKeyEvent(WebPageProxy& page, Ref<NativeWebKeyboardEvent>&& event)
+{
+    if (std::exchange(m_keyPressPassedThrough, false))
+        event->setPassedThroughInputMethod();
+    page.handleKeyboardEvent(WTF::move(event));
 }
 
 bool InputMethodFilter::isViewFocused() const

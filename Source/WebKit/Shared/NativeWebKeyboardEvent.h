@@ -108,7 +108,17 @@ public:
     const void* nativeEvent() const { return nullptr; }
 #endif
 
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    // A key press the input method saw and let through. It can change the text like the input method's own edits, so
+    // it's numbered like them.
+    void setPassedThroughInputMethod() { m_passedThroughInputMethod = true; }
+    bool passedThroughInputMethod() const { return m_passedThroughInputMethod; }
+#endif
+
 private:
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    bool m_passedThroughInputMethod { false };
+#endif
 #if USE(APPKIT)
     NativeWebKeyboardEvent(WebKeyboardEventInit&&, NSEvent *);
 
