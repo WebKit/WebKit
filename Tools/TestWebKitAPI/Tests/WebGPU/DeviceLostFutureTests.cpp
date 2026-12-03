@@ -211,7 +211,7 @@ TEST_F(WebGPUDeviceLostFuture, StaysCompletedWhileTheDeviceLives)
         auto future = wgpuDeviceGetLostFuture(device);
         wgpuDeviceDestroy(device);
         expectCompleted(instance, future);
-        // Unlike the futures of callbacks, waitAny() reports it every time.
+        // waitAny() reports a completed future every time.
         expectCompleted(instance, future);
         expectCompleted(instance, future, waitTimeoutNanoseconds);
     }

@@ -26,11 +26,26 @@
 #import "config.h"
 #import "CAPIFutures.h"
 
+#import <atomic>
 #import <wtf/CompletionHandler.h>
 #import <wtf/IndexedRange.h>
 #import <wtf/MonotonicTime.h>
 
 namespace WebGPU::CAPI {
+
+// The identifier of a future is the tag of its instance in the high bits, and the index of the
+// future in the instance in the low bits.
+static constexpr unsigned futureIndexBits = 40;
+static constexpr uint64_t futureIndexMask = (uint64_t { 1 } << futureIndexBits) - 1;
+
+uint64_t EventManager::createFutureTag()
+{
+    // The tags start at 1, so that no future is WGPU_FUTURE_INIT. A process that creates more
+    // instances reuses the tags.
+    static constexpr uint64_t tagCount = (uint64_t { 1 } << (64 - futureIndexBits)) - 1;
+    static std::atomic<uint64_t> nextTag;
+    return (nextTag++ % tagCount + 1) << futureIndexBits;
+}
 
 Ref<EventManager> EventManager::create()
 {
@@ -71,13 +86,22 @@ void EventManager::setInstance(WebGPU::Instance& instance)
 uint64_t EventManager::createFuture()
 {
     Locker locker { m_lock };
-    return m_nextFuture++;
+    return createFutureLocked();
+}
+
+uint64_t EventManager::createFutureLocked()
+{
+    // The last index is not used, so that no future is the deleted value of the hash set.
+    RELEASE_ASSERT(m_nextFuture < futureIndexMask);
+    uint64_t future = m_futureTag | m_nextFuture++;
+    m_pendingFutures.add(future);
+    return future;
 }
 
 void EventManager::completeFuture(uint64_t future)
 {
     Locker locker { m_lock };
-    m_completedFutures.add(future);
+    m_pendingFutures.remove(future);
     m_condition.notifyAll();
 }
 
@@ -103,7 +127,7 @@ uint64_t EventManager::deviceLostFuture(WebGPU::Device& device)
         }
         if (future)
             return future;
-        future = m_nextFuture++;
+        future = createFutureLocked();
         m_deviceLostFutures.append({ device, future });
     }
 
@@ -126,15 +150,8 @@ void EventManager::didLoseDevice(uint64_t future, bool deviceIsGone)
             return deviceLostFuture.future == future;
         });
     }
-    m_completedFutures.add(future);
+    m_pendingFutures.remove(future);
     m_condition.notifyAll();
-}
-
-bool EventManager::isDeviceLostFuture(uint64_t future) const
-{
-    return m_deviceLostFutures.containsIf([&](auto& deviceLostFuture) {
-        return deviceLostFuture.future == future;
-    });
 }
 
 void EventManager::scheduleWork(Function<void()>&& work)
@@ -200,12 +217,8 @@ auto EventManager::waitAny(std::span<const uint64_t> futures, Seconds timeout, N
             Locker locker { m_lock };
             if (anyFutureCompleted(futures)) {
                 for (auto [index, future] : indexedRange(futures)) {
-                    if (!m_completedFutures.contains(future))
-                        continue;
-                    // The device stays lost.
-                    if (!isDeviceLostFuture(future))
-                        m_completedFutures.remove(future);
-                    didComplete(index);
+                    if (isCompleted(future))
+                        didComplete(index);
                 }
                 return WaitStatus::Completed;
             }
@@ -236,10 +249,18 @@ auto EventManager::waitAny(std::span<const uint64_t> futures, Seconds timeout, N
     }
 }
 
+bool EventManager::isCompleted(uint64_t future) const
+{
+    if ((future & ~futureIndexMask) != m_futureTag)
+        return false;
+    uint64_t index = future & futureIndexMask;
+    return index && index < m_nextFuture && !m_pendingFutures.contains(future);
+}
+
 bool EventManager::anyFutureCompleted(std::span<const uint64_t> futures) const
 {
     for (auto future : futures) {
-        if (m_completedFutures.contains(future))
+        if (isCompleted(future))
             return true;
     }
     return false;

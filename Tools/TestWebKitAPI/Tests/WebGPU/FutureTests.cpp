@@ -203,6 +203,19 @@ TEST_F(WebGPUFuture, WaitAnyReportsEveryCompletedFuture)
     EXPECT_EQ(second.callCount, 1);
 }
 
+TEST_F(WebGPUFuture, WaitAnyReportsACompletedFutureEveryTime)
+{
+    WorkDone workDone;
+    auto info = waitInfo(onSubmittedWorkDone(m_queue, workDone, WGPUCallbackMode_WaitAnyOnly));
+    EXPECT_EQ(waitAny(m_instance, &info, 1), WGPUWaitStatus_Success);
+    EXPECT_TRUE(info.completed);
+
+    info.completed = false;
+    EXPECT_EQ(waitAny(m_instance, &info, 1, 0), WGPUWaitStatus_Success);
+    EXPECT_TRUE(info.completed);
+    EXPECT_EQ(workDone.callCount, 1);
+}
+
 TEST_F(WebGPUFuture, WaitAnyWakesUpForWorkThatCompletesOnTheGPU)
 {
     submitEmptyCommandBuffer();

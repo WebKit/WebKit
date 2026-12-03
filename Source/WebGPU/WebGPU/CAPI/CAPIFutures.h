@@ -50,6 +50,12 @@ namespace WebGPU::CAPI {
 // state, so every instance has one, whichever implementation created the instance. This can be used
 // on any thread.
 //
+// The event manager tracks the futures that are pending: a future of the instance that is not
+// pending has completed, and wgpuInstanceWaitAny() reports it every time. So a future that nobody
+// waits on is forgotten when it completes; webgpu.h has no function to release a future. The
+// identifiers of the futures of each instance have a tag of the instance, so that a future of
+// another instance never completes.
+//
 // The futures complete when their callbacks have run, in one of these ways:
 // - The implementation runs the completion handler on another thread, or schedules it with the
 //   scheduleWork of the instance, which wgpuCreateInstance() points to scheduleWork() here. This is
@@ -70,7 +76,7 @@ public:
     void completeFuture(uint64_t future);
 
     // The future that completes when the device is lost, the same one for every call with the
-    // device. While the device lives, the future stays completed once it has completed. The first
+    // device. The first
     // call takes the device-lost callback of the device (Device::resolveDeviceLostPromise()), so the
     // client of the future must leave that callback to it: setting another callback completes the
     // future as if the device were lost.
@@ -83,22 +89,26 @@ public:
 
     enum class WaitStatus : uint8_t { Completed, TimedOut, Failed };
     // Dispatches the completions of the instance and runs the scheduled work until one of the futures
-    // has completed, and calls didComplete with the index of each completed one, which is then
-    // forgotten. Failed when the instance cannot dispatch its completions.
+    // has completed, and calls didComplete with the index of each completed one. Failed when the
+    // instance cannot dispatch its completions.
     WaitStatus waitAny(std::span<const uint64_t> futures, Seconds timeout, NOESCAPE const Function<void(size_t)>& didComplete);
 
 private:
     EventManager() = default;
+
+    static uint64_t createFutureTag();
 
     RefPtr<WebGPU::Instance> instance() const;
     void setInstance(WebGPU::Instance&);
     void runScheduledWork();
     // Dispatches the completions that the instance has received. False when it cannot.
     bool dispatchReceivedEvents();
+    uint64_t createFutureLocked() WTF_REQUIRES_LOCK(m_lock);
+    // WGPU_FUTURE_INIT, the futures of other instances and the ones that the instance has not given
+    // out never complete.
+    bool isCompleted(uint64_t future) const WTF_REQUIRES_LOCK(m_lock);
     bool anyFutureCompleted(std::span<const uint64_t> futures) const WTF_REQUIRES_LOCK(m_lock);
-    bool isDeviceLostFuture(uint64_t future) const WTF_REQUIRES_LOCK(m_lock);
-    // Called by the device-lost callback of the device of the future. The future of a device that is
-    // gone completes as any other future: waitAny() reports it once.
+    // Called by the device-lost callback of the device of the future.
     void didLoseDevice(uint64_t future, bool deviceIsGone);
 
     struct DeviceLostFuture {
@@ -113,8 +123,11 @@ private:
     // Weak, because the instance keeps this.
     ThreadSafeWeakPtr<WebGPU::Instance> m_instance WTF_GUARDED_BY_LOCK(m_lock);
     Deque<Function<void()>> m_scheduledWork WTF_GUARDED_BY_LOCK(m_lock);
+    // The high bits of the identifiers of the futures.
+    const uint64_t m_futureTag { createFutureTag() };
+    // The low bits of the identifier of the next future.
     uint64_t m_nextFuture WTF_GUARDED_BY_LOCK(m_lock) { 1 };
-    HashSet<uint64_t> m_completedFutures WTF_GUARDED_BY_LOCK(m_lock);
+    HashSet<uint64_t> m_pendingFutures WTF_GUARDED_BY_LOCK(m_lock);
     Vector<DeviceLostFuture> m_deviceLostFutures WTF_GUARDED_BY_LOCK(m_lock);
 };
 
