@@ -3128,7 +3128,31 @@
                 "expected": { "wpe": { "status": ["PASS"], "bug": "webkit.org/b/287929"}}
             },
             "test_window_open_with_url": {
-                "expected": { "glib": { "status": ["TIMEOUT"], "bug": "webkit.org/b/287934"}}
+                "expected": {"mac": {"status": ["PASS"]}, "glib": { "status": ["TIMEOUT"], "bug": "webkit.org/b/287934"}}
+            },
+            "test_subscribe": {
+                "expected": {"mac": {"status": ["PASS"]}}
+            },
+            "test_iframe": {
+                "expected": {"mac": {"status": ["PASS"]}}
+            },
+            "test_nested_iframes": {
+                "expected": {"mac": {"status": ["PASS"]}}
+            },
+            "test_page_with_base_tag": {
+                "expected": {"mac": {"status": ["PASS"]}}
+            },
+            "test_invalid_navigation[host]": {
+                "expected": {"mac": {"status": ["PASS"]}}
+            },
+            "test_redirect_http_equiv": {
+                "expected": {"mac": {"status": ["PASS"]}}
+            },
+            "test_redirect_navigation": {
+                "expected": {"mac": {"status": ["PASS"]}}
+            },
+            "test_navigate_to_about_blank": {
+                "expected": {"mac": {"status": ["PASS"]}}
             },
             "test_document_write[None]": {
                 "expected": {"mac": {"status": ["PASS"]}}
@@ -3145,13 +3169,13 @@
     "imported/w3c/webdriver/tests/bidi/browsing_context/navigation_started/navigation_interrupted.py": {
         "subtests": {
             "test_multiple_events_for_interrupted_navigation[Interrupted immediately]": {
-                "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/282981"}}
+                "expected": {"mac": {"status": ["PASS"]}, "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/282981"}}
             },
             "test_multiple_events_for_interrupted_navigation[Interrupted on DOMContentLoaded]": {
-                "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/282981"}}
+                "expected": {"mac": {"status": ["PASS"]}, "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/282981"}}
             },
             "test_multiple_events_for_interrupted_navigation[Interrupted on load]": {
-                "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/282981"}}
+                "expected": {"mac": {"status": ["PASS"]}, "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/282981"}}
             }
         },
         "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288342"}}
