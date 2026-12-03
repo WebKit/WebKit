@@ -10058,6 +10058,18 @@ IGNORE_CLANG_WARNINGS_END
         mutatorFence();
     }
 
+    template<typename JSClass>
+    void initializeFrameSlots(LValue object, unsigned numberOfFrameSlots)
+    {
+        static_assert(JSClass::offsetOfNumberOfFrameSlots() == JSInternalFieldObjectImpl<>::offsetOfInternalField(JSClass::numberOfInternalFields));
+        m_out.store64(m_out.constInt64(numberOfFrameSlots), object, m_heaps.JSInternalFieldObjectImpl_internalFields[JSClass::numberOfInternalFields]);
+        splatWords(
+            m_out.add(object, m_out.constIntPtr(JSClass::offsetOfFrameSlot(0))),
+            m_out.int32Zero, m_out.constInt32(numberOfFrameSlots),
+            m_out.constInt64(JSValue::encode(jsUndefined())),
+            m_heaps.JSInternalFieldObjectImpl_internalFields.atAnyIndex());
+    }
+
     template<typename JSClass, typename Operation>
     void compileNewInternalFieldObjectImpl(Operation operation)
     {
@@ -10066,17 +10078,30 @@ IGNORE_CLANG_WARNINGS_END
 
         LBasicBlock lastNext = m_out.insertNewBlocksBefore(slowCase);
 
-        LValue object = allocateObject<JSClass>(m_node->structure(), m_out.intPtrZero, slowCase);
+        unsigned numberOfFrameSlots = 0;
+        size_t allocationSize = JSClass::allocationSize(0);
+        if constexpr (HasFrameSlots<JSClass>) {
+            numberOfFrameSlots = m_node->numberOfFrameSlots();
+            allocationSize = JSClass::allocationSize(numberOfFrameSlots);
+        }
+        LValue object = allocateObject<JSClass>(allocationSize, m_node->structure(), m_out.intPtrZero, slowCase);
         auto initialValues = JSClass::initialValues();
         static_assert(initialValues.size() == JSClass::numberOfInternalFields);
         for (unsigned index = 0; index < initialValues.size(); ++index)
             m_out.store64(m_out.constInt64(JSValue::encode(initialValues[index])), object, m_heaps.JSInternalFieldObjectImpl_internalFields[index]);
+        if constexpr (HasFrameSlots<JSClass>)
+            initializeFrameSlots<JSClass>(object, numberOfFrameSlots);
         mutatorFence();
         ValueFromBlock fastResult = m_out.anchor(object);
         m_out.jump(continuation);
 
         m_out.appendTo(slowCase, continuation);
-        ValueFromBlock slowResult = m_out.anchor(vmCall(pointerType(), operation, m_vmValue, frozenPointer(m_graph.freezeStrong(m_node->structure().get()))));
+        LValue slowObject;
+        if constexpr (HasFrameSlots<JSClass>)
+            slowObject = vmCall(pointerType(), operation, m_vmValue, frozenPointer(m_graph.freezeStrong(m_node->structure().get())), m_out.constInt32(numberOfFrameSlots));
+        else
+            slowObject = vmCall(pointerType(), operation, m_vmValue, frozenPointer(m_graph.freezeStrong(m_node->structure().get())));
+        ValueFromBlock slowResult = m_out.anchor(slowObject);
         m_out.jump(continuation);
 
         m_out.appendTo(continuation, lastNext);
@@ -10648,17 +10673,19 @@ IGNORE_CLANG_WARNINGS_END
         m_out.branch(m_out.equal(m_out.loadPtr(structure, m_heaps.Structure_realm), weakPointer(globalObject)), usually(fastAllocationCase), rarely(slowCase));
 
         m_out.appendTo(fastAllocationCase, slowCase);
-        LValue object = allocateObject<JSClass>(structure, m_out.intPtrZero, slowCase);
+        unsigned numberOfFrameSlots = m_node->numberOfFrameSlots();
+        LValue object = allocateObject<JSClass>(JSClass::allocationSize(numberOfFrameSlots), structure, m_out.intPtrZero, slowCase);
         auto initialValues = JSClass::initialValues();
         static_assert(initialValues.size() == JSClass::numberOfInternalFields, "We don't support non-constant fields in create yet.");
         for (unsigned index = 0; index < initialValues.size(); ++index)
             m_out.store64(m_out.constInt64(JSValue::encode(initialValues[index])), object, m_heaps.JSInternalFieldObjectImpl_internalFields[index]);
+        initializeFrameSlots<JSClass>(object, numberOfFrameSlots);
         mutatorFence();
         ValueFromBlock fastResult = m_out.anchor(object);
         m_out.jump(continuation);
 
         m_out.appendTo(slowCase, continuation);
-        ValueFromBlock slowResult = m_out.anchor(vmCall(Int64, operation, weakPointer(globalObject), callee));
+        ValueFromBlock slowResult = m_out.anchor(vmCall(Int64, operation, weakPointer(globalObject), callee, m_out.constInt32(numberOfFrameSlots)));
         m_out.jump(continuation);
 
         m_out.appendTo(continuation, lastNext);
@@ -13451,20 +13478,58 @@ IGNORE_CLANG_WARNINGS_END
             m_heaps.JSLexicalEnvironment_variables[m_node->scopeOffset().offset()]);
     }
 
+    void jitAssertGeneratorFrameSlotInBounds(LValue base, unsigned internalFieldIndex)
+    {
+#if ASSERT_ENABLED
+        if (!Options::useJITAsserts())
+            return;
+        if (internalFieldIndex < std::min({ JSGenerator::numberOfInternalFields, JSAsyncGenerator::numberOfInternalFields, JSAsyncFunctionGenerator::numberOfInternalFields }))
+            return;
+        PatchpointValue* patchpoint = m_out.patchpoint(Void);
+        patchpoint->effects = Effects::forCheck();
+        patchpoint->effects.controlDependent = true;
+        patchpoint->clobber(RegisterSet::macroClobberedGPRs());
+        patchpoint->appendSomeRegister(base);
+        patchpoint->setGenerator([=](CCallHelpers& jit, const StackmapGenerationParams& params) {
+            AllowMacroScratchRegisterUsage allowScratch(jit);
+            jit.jitAssertGeneratorFrameSlotInBounds(params[0].gpr(), internalFieldIndex);
+        });
+#else
+        UNUSED_PARAM(base);
+        UNUSED_PARAM(internalFieldIndex);
+#endif
+    }
+
     void compileGetInternalField()
     {
-        setJSValue(
-            m_out.load64(
-                lowCell(m_node->child1()),
-                m_heaps.JSInternalFieldObjectImpl_internalFields[m_node->internalFieldIndex()]));
+        LValue base = lowCell(m_node->child1());
+        unsigned index = m_node->internalFieldIndex();
+        jitAssertGeneratorFrameSlotInBounds(base, index);
+        if (m_node->hasDoubleResult()) {
+            LValue boxed = m_out.loadDouble(base, m_heaps.JSInternalFieldObjectImpl_internalFields[index]);
+            setDouble(unboxNumberAsDouble(boxed, m_node));
+            return;
+        }
+
+        setJSValue(m_out.load64(base, m_heaps.JSInternalFieldObjectImpl_internalFields[index]));
     }
 
     void compilePutInternalField()
     {
-        m_out.store64(
-            lowJSValue(m_node->child2()),
-            lowCell(m_node->child1()),
-            m_heaps.JSInternalFieldObjectImpl_internalFields[m_node->internalFieldIndex()]);
+        LValue base = lowCell(m_node->child1());
+        unsigned index = m_node->internalFieldIndex();
+        if (m_node->child2().useKind() == DoubleRepUse) {
+            LValue value = lowDouble(m_node->child2());
+            if (abstractValue(m_node->child2()).couldBeType(SpecDoubleImpureNaN))
+                value = m_out.purifyNaN(value);
+            jitAssertGeneratorFrameSlotInBounds(base, index);
+            m_out.storeDouble(boxDoubleAsDouble(value), base, m_heaps.JSInternalFieldObjectImpl_internalFields[index]);
+            return;
+        }
+
+        LValue value = lowJSValue(m_node->child2());
+        jitAssertGeneratorFrameSlotInBounds(base, index);
+        m_out.store64(value, base, m_heaps.JSInternalFieldObjectImpl_internalFields[index]);
     }
 
     void compileGetFromArguments()
@@ -19770,8 +19835,16 @@ IGNORE_CLANG_WARNINGS_END
     {
         ObjectMaterializationData& data = m_node->objectMaterializationData();
 
+        // Every internal field and frame slot has a promoted location, so the property count gives the frame slot count.
+        unsigned numberOfFrameSlots = 0;
+        if constexpr (HasFrameSlots<JSClass>) {
+            RELEASE_ASSERT(data.m_properties.size() >= JSClass::numberOfInternalFields);
+            numberOfFrameSlots = data.m_properties.size() - JSClass::numberOfInternalFields;
+        } else
+            RELEASE_ASSERT(data.m_properties.size() == JSClass::numberOfInternalFields);
+        size_t allocationSize = JSClass::allocationSize(numberOfFrameSlots);
+
         Vector<LValue, JSClass::numberOfInternalFields> values;
-        ASSERT(data.m_properties.size() == JSClass::numberOfInternalFields);
         for (unsigned i = 0; i < data.m_properties.size(); ++i)
             values.append(lowJSValue(m_graph.varArgChild(m_node, 1 + i)));
 
@@ -19782,19 +19855,30 @@ IGNORE_CLANG_WARNINGS_END
 
         LBasicBlock lastNext = m_out.insertNewBlocksBefore(slowPath);
 
-        RELEASE_ASSERT(data.m_properties.size() == JSClass::numberOfInternalFields);
-        LValue fastObject = allocateObject<JSClass>(structure, m_out.intPtrZero, slowPath);
+        LValue fastObject = allocateObject<JSClass>(allocationSize, structure, m_out.intPtrZero, slowPath);
+        if constexpr (HasFrameSlots<JSClass>)
+            m_out.store64(m_out.constInt64(numberOfFrameSlots), fastObject, m_heaps.JSInternalFieldObjectImpl_internalFields[JSClass::numberOfInternalFields]);
         ValueFromBlock fastResult = m_out.anchor(fastObject);
         m_out.jump(continuation);
 
         m_out.appendTo(slowPath, continuation);
         VM& vm = this->vm();
-        LValue callResult = lazySlowPath(
-            [=, &vm] (const Vector<Location>& locations) -> RefPtr<LazySlowPath::Generator> {
-                return createLazyCallGenerator(vm,
-                    operation, locations[0].directGPR(), locations[1].directGPR(),
-                    CCallHelpers::TrustedImmPtr(structure.get()));
-            }, m_vmValue);
+        LValue callResult;
+        if constexpr (HasFrameSlots<JSClass>) {
+            callResult = lazySlowPath(
+                [=, &vm](const Vector<Location>& locations) -> RefPtr<LazySlowPath::Generator> {
+                    return createLazyCallGenerator(vm,
+                        operation, locations[0].directGPR(), locations[1].directGPR(),
+                        CCallHelpers::TrustedImmPtr(structure.get()), CCallHelpers::TrustedImm32(numberOfFrameSlots));
+                }, m_vmValue);
+        } else {
+            callResult = lazySlowPath(
+                [=, &vm](const Vector<Location>& locations) -> RefPtr<LazySlowPath::Generator> {
+                    return createLazyCallGenerator(vm,
+                        operation, locations[0].directGPR(), locations[1].directGPR(),
+                        CCallHelpers::TrustedImmPtr(structure.get()));
+                }, m_vmValue);
+        }
         ValueFromBlock slowResult = m_out.anchor(callResult);
         m_out.jump(continuation);
 
@@ -19803,7 +19887,10 @@ IGNORE_CLANG_WARNINGS_END
         for (unsigned i = 0; i < data.m_properties.size(); ++i) {
             PromotedLocationDescriptor descriptor = data.m_properties[i];
             ASSERT(descriptor.kind() == InternalFieldObjectPLoc);
-            RELEASE_ASSERT(descriptor.info() < JSClass::numberOfInternalFields);
+            if constexpr (HasFrameSlots<JSClass>)
+                RELEASE_ASSERT(descriptor.info() < JSClass::numberOfInternalFields || (descriptor.info() >= JSClass::firstFrameSlotIndex && descriptor.info() < JSClass::firstFrameSlotIndex + numberOfFrameSlots));
+            else
+                RELEASE_ASSERT(descriptor.info() < JSClass::numberOfInternalFields);
             m_out.store64(values[i], object, m_heaps.JSInternalFieldObjectImpl_internalFields[descriptor.info()]);
         }
 

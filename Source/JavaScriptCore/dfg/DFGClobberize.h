@@ -1963,16 +1963,18 @@ void clobberize(Graph& graph, Node* node, NOESCAPE const ReadFunctor& read, NOES
     }
 
     case GetInternalField: {
+        auto location = node->hasDoubleResult() ? InternalFieldObjectDoubleLoc : InternalFieldObjectLoc;
         AbstractHeap heap(JSInternalFields, node->internalFieldIndex());
         read(heap);
-        def(HeapLocation(InternalFieldObjectLoc, heap, node->child1()), LazyNode(node));
+        def(HeapLocation(location, heap, node->child1()), LazyNode(node));
         return;
     }
 
     case PutInternalField: {
+        auto location = node->child2().useKind() == DoubleRepUse ? InternalFieldObjectDoubleLoc : InternalFieldObjectLoc;
         AbstractHeap heap(JSInternalFields, node->internalFieldIndex());
         write(heap);
-        def(HeapLocation(InternalFieldObjectLoc, heap, node->child1()), LazyNode(node->child2().node()));
+        def(HeapLocation(location, heap, node->child1()), LazyNode(node->child2().node()));
         return;
     }
 

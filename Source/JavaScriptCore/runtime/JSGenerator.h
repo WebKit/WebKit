@@ -30,15 +30,9 @@
 
 namespace JSC {
 
-class JSGenerator final : public JSInternalFieldObjectImpl<4> {
+class JSGenerator final : public JSInternalFieldObjectWithFrameSlotsImpl<3> {
 public:
-    using Base = JSInternalFieldObjectImpl<4>;
-
-    template<typename CellType, SubspaceAccess mode>
-    static GCClient::IsoSubspace* subspaceFor(VM& vm)
-    {
-        return vm.generatorSpace<mode>();
-    }
+    using Base = JSInternalFieldObjectWithFrameSlotsImpl<3>;
 
     enum class ResumeMode : int32_t {
         NormalMode = 0,
@@ -52,29 +46,26 @@ public:
         Init = 0,
     };
 
-    // [this], @generator, @generatorState, @generatorValue, @generatorResumeMode, @generatorFrame.
+    // [this], @generator, @generatorState, @generatorValue, @generatorResumeMode.
     enum class Argument : int32_t {
         ThisValue = 0,
         Generator = 1,
         State = 2,
         Value = 3,
         ResumeMode = 4,
-        Frame = 5,
-        NumberOfArguments = Frame,
+        NumberOfArguments = ResumeMode,
     };
 
     enum class Field : uint32_t {
         State = 0,
         Next,
         This,
-        Frame,
     };
-    static_assert(numberOfInternalFields == 4);
+    static_assert(numberOfInternalFields == 3);
     static std::array<JSValue, numberOfInternalFields> initialValues()
     {
         return { {
             jsNumber(static_cast<int32_t>(State::Init)),
-            jsUndefined(),
             jsUndefined(),
             jsUndefined(),
         } };
@@ -84,8 +75,8 @@ public:
     const WriteBarrier<Unknown>& internalField(Field field) const { return Base::internalField(static_cast<uint32_t>(field)); }
     WriteBarrier<Unknown>& internalField(Field field) { return Base::internalField(static_cast<uint32_t>(field)); }
 
-    static JSGenerator* create(VM&, Structure*);
-    static JSGenerator* createWithInitialValues(VM&, Structure*);
+    static JSGenerator* create(VM&, Structure*, unsigned numberOfFrameSlots);
+    static JSGenerator* createWithInitialValues(VM&, Structure*, unsigned numberOfFrameSlots);
     static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
     int32_t state() const
@@ -108,17 +99,12 @@ public:
         return Base::internalField(static_cast<unsigned>(Field::This)).get();
     }
 
-    JSValue frame() const
-    {
-        return Base::internalField(static_cast<unsigned>(Field::Frame)).get();
-    }
-
     DECLARE_EXPORT_INFO;
 
     DECLARE_VISIT_CHILDREN;
 
 private:
-    JSGenerator(VM&, Structure*);
+    JSGenerator(VM&, Structure*, unsigned numberOfFrameSlots);
     void finishCreation(VM&);
 };
 

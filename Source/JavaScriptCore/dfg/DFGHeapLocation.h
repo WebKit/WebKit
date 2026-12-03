@@ -103,6 +103,7 @@ enum LocationKind {
     LoadMapValueLoc,
     WeakMapGetLoc,
     InternalFieldObjectLoc,
+    InternalFieldObjectDoubleLoc,
     DOMStateLoc,
 };
 

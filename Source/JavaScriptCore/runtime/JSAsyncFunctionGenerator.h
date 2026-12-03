@@ -34,18 +34,12 @@ namespace JSC {
 
 class CodeBlock;
 
-class JSAsyncFunctionGenerator final : public JSInternalFieldObjectImpl<5> {
+class JSAsyncFunctionGenerator final : public JSInternalFieldObjectWithFrameSlotsImpl<4> {
 public:
-    using Base = JSInternalFieldObjectImpl<5>;
+    using Base = JSInternalFieldObjectWithFrameSlotsImpl<4>;
 
-    template<typename CellType, SubspaceAccess mode>
-    static GCClient::IsoSubspace* subspaceFor(VM& vm)
-    {
-        return vm.asyncFunctionGeneratorSpace<mode>();
-    }
-
-    // Reuse JSGenerator's State / ResumeMode / Argument enums so existing bytecode
-    // generation logic that mixes both classes keeps a single source of truth.
+    // Reuse JSGenerator's State / ResumeMode / Argument enums so bytecode generation
+    // logic that mixes both classes keeps a single source of truth.
     using State = JSGenerator::State;
     using ResumeMode = JSGenerator::ResumeMode;
     using Argument = JSGenerator::Argument;
@@ -54,20 +48,17 @@ public:
         State = 0,
         Next,
         This,
-        Frame,
         Context,
     };
-    static_assert(numberOfInternalFields == 5);
+    static_assert(numberOfInternalFields == 4);
     static_assert(static_cast<uint32_t>(Field::State) == static_cast<uint32_t>(JSGenerator::Field::State));
     static_assert(static_cast<uint32_t>(Field::Next) == static_cast<uint32_t>(JSGenerator::Field::Next));
     static_assert(static_cast<uint32_t>(Field::This) == static_cast<uint32_t>(JSGenerator::Field::This));
-    static_assert(static_cast<uint32_t>(Field::Frame) == static_cast<uint32_t>(JSGenerator::Field::Frame));
 
     static std::array<JSValue, numberOfInternalFields> initialValues()
     {
         return { {
             jsNumber(static_cast<int32_t>(State::Init)),
-            jsUndefined(),
             jsUndefined(),
             jsUndefined(),
             jsUndefined(),
@@ -78,8 +69,8 @@ public:
     const WriteBarrier<Unknown>& internalField(Field field) const { return Base::internalField(static_cast<uint32_t>(field)); }
     WriteBarrier<Unknown>& internalField(Field field) { return Base::internalField(static_cast<uint32_t>(field)); }
 
-    static JSAsyncFunctionGenerator* create(VM&, Structure*);
-    static JSAsyncFunctionGenerator* createWithInitialValues(VM&, Structure*);
+    static JSAsyncFunctionGenerator* create(VM&, Structure*, unsigned numberOfFrameSlots);
+    static JSAsyncFunctionGenerator* createWithInitialValues(VM&, Structure*, unsigned numberOfFrameSlots);
     static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
     int32_t state() const
@@ -102,11 +93,6 @@ public:
         return Base::internalField(static_cast<unsigned>(Field::This)).get();
     }
 
-    JSValue frame() const
-    {
-        return Base::internalField(static_cast<unsigned>(Field::Frame)).get();
-    }
-
     JSValue context() const
     {
         return Base::internalField(static_cast<unsigned>(Field::Context)).get();
@@ -119,7 +105,7 @@ public:
     DECLARE_VISIT_CHILDREN;
 
 private:
-    JSAsyncFunctionGenerator(VM&, Structure*);
+    JSAsyncFunctionGenerator(VM&, Structure*, unsigned numberOfFrameSlots);
     void finishCreation(VM&);
 };
 

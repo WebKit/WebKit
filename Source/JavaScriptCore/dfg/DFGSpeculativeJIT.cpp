@@ -13487,25 +13487,72 @@ void SpeculativeJIT::compilePutClosureVar(Node* node)
 
 void SpeculativeJIT::compileGetInternalField(Node* node)
 {
+    ptrdiff_t fieldOffset = JSInternalFieldObjectImpl<>::offsetOfInternalField(node->internalFieldIndex());
+
+    if (node->hasDoubleResult()) {
+        SpeculateCellOperand base(this, node->child1());
+        FPRTemporary scratch1(this);
+        GPRTemporary scratch2(this);
+        FPRTemporary result(this);
+
+        GPRReg baseGPR = base.gpr();
+        FPRReg scratch1FPR = scratch1.fpr();
+        GPRReg scratch2GPR = scratch2.gpr();
+        FPRReg resultFPR = result.fpr();
+
+        jitAssertGeneratorFrameSlotInBounds(baseGPR, node->internalFieldIndex());
+        loadDouble(Address(baseGPR, fieldOffset), scratch1FPR);
+        unboxNumberAsDouble(node, scratch1FPR, resultFPR, scratch2GPR);
+        doubleResult(resultFPR, node);
+        return;
+    }
+
     SpeculateCellOperand base(this, node->child1());
     GPRTemporary result(this);
 
     GPRReg baseGPR = base.gpr();
     GPRReg resultGPR = result.gpr();
 
-    loadValue(Address(baseGPR, JSInternalFieldObjectImpl<>::offsetOfInternalField(node->internalFieldIndex())), resultGPR);
+    jitAssertGeneratorFrameSlotInBounds(baseGPR, node->internalFieldIndex());
+    loadValue(Address(baseGPR, fieldOffset), resultGPR);
     jsValueResult(resultGPR, node);
 }
 
 void SpeculativeJIT::compilePutInternalField(Node* node)
 {
+    ptrdiff_t fieldOffset = JSInternalFieldObjectImpl<>::offsetOfInternalField(node->internalFieldIndex());
+
+    if (node->child2().useKind() == DoubleRepUse) {
+        SpeculateCellOperand base(this, node->child1());
+        SpeculateDoubleOperand value(this, node->child2());
+        FPRTemporary scratch1(this);
+        FPRTemporary result(this);
+
+        GPRReg baseGPR = base.gpr();
+        FPRReg valueFPR = value.fpr();
+        FPRReg scratch1FPR = scratch1.fpr();
+        FPRReg resultFPR = result.fpr();
+
+        if (m_state.forNode(node->child2()).couldBeType(SpecDoubleImpureNaN))
+            purifyNaN(valueFPR, scratch1FPR);
+        else
+            moveDouble(valueFPR, scratch1FPR);
+
+        boxDoubleAsDouble(scratch1FPR, resultFPR);
+        jitAssertGeneratorFrameSlotInBounds(baseGPR, node->internalFieldIndex());
+        storeDouble(resultFPR, Address(baseGPR, fieldOffset));
+        noResult(node);
+        return;
+    }
+
     SpeculateCellOperand base(this, node->child1());
     JSValueOperand value(this, node->child2());
 
     GPRReg baseGPR = base.gpr();
     GPRReg valueGPR = value.gpr();
 
-    storeValue(valueGPR, Address(baseGPR, JSInternalFieldObjectImpl<>::offsetOfInternalField(node->internalFieldIndex())));
+    jitAssertGeneratorFrameSlotInBounds(baseGPR, node->internalFieldIndex());
+    storeValue(valueGPR, Address(baseGPR, fieldOffset));
     noResult(node);
 }
 
@@ -16243,14 +16290,16 @@ void SpeculativeJIT::compileCreateInternalFieldObject(Node* node, Operation oper
     slowCases.append(branchPtr(NotEqual, scratch1GPR, Address(structureGPR, Structure::realmOffset())));
 
     auto butterfly = TrustedImmPtr(nullptr);
-    emitAllocateJSObjectWithKnownSize<JSClass>(resultGPR, structureGPR, butterfly, scratch1GPR, scratch2GPR, slowCases, sizeof(JSClass), SlowAllocationResult::UndefinedBehavior);
+    unsigned numberOfFrameSlots = node->numberOfFrameSlots();
+    emitAllocateJSObjectWithKnownSize<JSClass>(resultGPR, structureGPR, butterfly, scratch1GPR, scratch2GPR, slowCases, JSClass::allocationSize(numberOfFrameSlots), SlowAllocationResult::UndefinedBehavior);
     auto initialValues = JSClass::initialValues();
     ASSERT(initialValues.size() == JSClass::numberOfInternalFields);
     for (unsigned index = 0; index < initialValues.size(); ++index)
         storeTrustedValue(initialValues[index], Address(resultGPR, JSInternalFieldObjectImpl<>::offsetOfInternalField(index)));
+    emitInitializeFrameSlots<JSClass>(resultGPR, numberOfFrameSlots);
     mutatorFence(vm());
 
-    addSlowPathGenerator(slowPathCall(slowCases, this, operation, resultGPR, LinkableConstant::globalObject(*this, node), calleeGPR));
+    addSlowPathGenerator(slowPathCall(slowCases, this, operation, resultGPR, LinkableConstant::globalObject(*this, node), calleeGPR, TrustedImm32(numberOfFrameSlots)));
 
     cellResult(resultGPR, node);
 }
@@ -16309,14 +16358,25 @@ void SpeculativeJIT::compileNewInternalFieldObjectImpl(Node* node, Operation ope
 
     FrozenValue* structure = m_graph.freezeStrong(node->structure().get());
     auto butterfly = TrustedImmPtr(nullptr);
-    emitAllocateJSObjectWithKnownSize<JSClass>(resultGPR, TrustedImmPtr(structure), butterfly, scratch1GPR, scratch2GPR, slowCases, sizeof(JSClass), SlowAllocationResult::UndefinedBehavior);
+    unsigned numberOfFrameSlots = 0;
+    size_t allocationSize = sizeof(JSClass);
+    if constexpr (HasFrameSlots<JSClass>) {
+        numberOfFrameSlots = node->numberOfFrameSlots();
+        allocationSize = JSClass::allocationSize(numberOfFrameSlots);
+    }
+    emitAllocateJSObjectWithKnownSize<JSClass>(resultGPR, TrustedImmPtr(structure), butterfly, scratch1GPR, scratch2GPR, slowCases, allocationSize, SlowAllocationResult::UndefinedBehavior);
     auto initialValues = JSClass::initialValues();
     static_assert(initialValues.size() == JSClass::numberOfInternalFields);
     for (unsigned index = 0; index < initialValues.size(); ++index)
         storeTrustedValue(initialValues[index], Address(resultGPR, JSInternalFieldObjectImpl<>::offsetOfInternalField(index)));
+    if constexpr (HasFrameSlots<JSClass>)
+        emitInitializeFrameSlots<JSClass>(resultGPR, numberOfFrameSlots);
     mutatorFence(vm());
 
-    addSlowPathGenerator(slowPathCall(slowCases, this, operation, resultGPR, TrustedImmPtr(&vm()), TrustedImmPtr(structure)));
+    if constexpr (HasFrameSlots<JSClass>)
+        addSlowPathGenerator(slowPathCall(slowCases, this, operation, resultGPR, TrustedImmPtr(&vm()), TrustedImmPtr(structure), TrustedImm32(numberOfFrameSlots)));
+    else
+        addSlowPathGenerator(slowPathCall(slowCases, this, operation, resultGPR, TrustedImmPtr(&vm()), TrustedImmPtr(structure)));
 
     cellResult(resultGPR, node);
 }

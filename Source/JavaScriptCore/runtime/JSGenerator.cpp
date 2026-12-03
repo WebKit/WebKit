@@ -33,18 +33,16 @@ namespace JSC {
 
 const ClassInfo JSGenerator::s_info = { "Generator"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(JSGenerator) };
 
-JSGenerator* JSGenerator::create(VM& vm, Structure* structure)
+JSGenerator* JSGenerator::create(VM& vm, Structure* structure, unsigned numberOfFrameSlots)
 {
-    JSGenerator* generator = new (NotNull, allocateCell<JSGenerator>(vm)) JSGenerator(vm, structure);
+    JSGenerator* generator = new (NotNull, allocateCell<JSGenerator>(vm, allocationSize(numberOfFrameSlots))) JSGenerator(vm, structure, numberOfFrameSlots);
     generator->finishCreation(vm);
     return generator;
 }
 
-JSGenerator* JSGenerator::createWithInitialValues(VM& vm, Structure* structure)
+JSGenerator* JSGenerator::createWithInitialValues(VM& vm, Structure* structure, unsigned numberOfFrameSlots)
 {
-    JSGenerator* generator = new (NotNull, allocateCell<JSGenerator>(vm)) JSGenerator(vm, structure);
-    generator->finishCreation(vm);
-    return generator;
+    return create(vm, structure, numberOfFrameSlots);
 }
 
 Structure* JSGenerator::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
@@ -52,8 +50,8 @@ Structure* JSGenerator::createStructure(VM& vm, JSGlobalObject* globalObject, JS
     return Structure::create(vm, globalObject, prototype, TypeInfo(JSGeneratorType, StructureFlags), info());
 }
 
-JSGenerator::JSGenerator(VM& vm, Structure* structure)
-    : Base(vm, structure)
+JSGenerator::JSGenerator(VM& vm, Structure* structure, unsigned numberOfFrameSlots)
+    : Base(vm, structure, numberOfFrameSlots)
 {
 }
 

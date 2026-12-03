@@ -208,7 +208,16 @@ JSC_DEFINE_NOEXCEPT_JIT_OPERATION(operationPopulateObjectInOSR, void, (JSGlobalO
                 const ExitPropertyValue& property = materialization->properties()[i];
                 if (property.location().kind() != InternalFieldObjectPLoc)
                     continue;
-                ASSERT(property.location().info() < JSCellType::numberOfInternalFields);
+                if constexpr (HasFrameSlots<JSCellType>) {
+                    unsigned index = property.location().info();
+                    if (index >= JSCellType::firstFrameSlotIndex) {
+                        unsigned slot = index - JSCellType::firstFrameSlotIndex;
+                        RELEASE_ASSERT(slot < target->numberOfFrameSlots());
+                        target->frameSlots()[slot].set(vm, target, JSValue::decode(values[i]));
+                        continue;
+                    }
+                }
+                RELEASE_ASSERT(property.location().info() < JSCellType::numberOfInternalFields);
                 target->internalField(static_cast<typename JSCellType::Field>(property.location().info())).set(vm, target, JSValue::decode(values[i]));
             }
         };
@@ -527,9 +536,15 @@ JSC_DEFINE_NOEXCEPT_JIT_OPERATION(operationMaterializeObjectInOSR, HeapCell*, (J
         // operationPopulateNewObjectInOSR. See the PhantomNewObject
         // case for details.
         auto create = [&]<typename T>() -> T* {
-            auto* result = T::createWithInitialValues(vm, structure);
-            RELEASE_ASSERT(materialization->properties().size() - 1 == T::numberOfInternalFields);
-            return result;
+            // Every internal field and frame slot has a property, plus one for the structure.
+            unsigned numberOfFields = materialization->properties().size() - 1;
+            RELEASE_ASSERT(numberOfFields >= T::numberOfInternalFields);
+            if constexpr (HasFrameSlots<T>)
+                return T::createWithInitialValues(vm, structure, numberOfFields - T::numberOfInternalFields);
+            else {
+                RELEASE_ASSERT(numberOfFields == T::numberOfInternalFields);
+                return T::createWithInitialValues(vm, structure);
+            }
         };
 
         switch (structure->typeInfo().type()) {

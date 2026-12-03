@@ -4437,6 +4437,11 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         break;
 
     case GetInternalField: {
+        if (node->hasDoubleResult()) {
+            setTypeForNode(node, SpecBytecodeDouble);
+            break;
+        }
+
         AbstractValue& child = forNode(node->child1());
         if (child.m_type && !(child.m_type & ~SpecProxyObject)) {
             if (node->internalFieldIndex() == static_cast<unsigned>(ProxyObject::Field::Target)) {

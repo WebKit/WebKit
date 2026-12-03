@@ -1911,32 +1911,39 @@ void JIT::emit_op_create_lexical_environment(const JSInstruction* currentInstruc
 void JIT::emit_op_save_generator_locals(const JSInstruction* currentInstruction)
 {
     auto bytecode = currentInstruction->as<OpSaveGeneratorLocals>();
-    constexpr GPRReg scopeGPR = regT2;
+    constexpr GPRReg frameGPR = regT2;
     constexpr GPRReg valueGPR = regT0;
-    static_assert(noOverlap(scopeGPR, valueGPR));
+    static_assert(noOverlap(frameGPR, valueGPR));
+    CodeType codeType = m_unlinkedCodeBlock->codeType();
 
-    emitGetVirtualRegister(bytecode.m_scope, scopeGPR);
-    forEachLiveGeneratorLocal(m_unlinkedCodeBlock, bytecode, [&](VirtualRegister local, ScopeOffset offset) {
+    emitGetVirtualRegister(bytecode.m_frame, frameGPR);
+    if (codeType != ModuleCode && bytecode.m_numberOfSlots)
+        jitAssertGeneratorFrameSlotInBounds(frameGPR, bytecode.m_firstSlot + bytecode.m_numberOfSlots - 1);
+    forEachLiveGeneratorLocal(m_unlinkedCodeBlock, bytecode, [&](VirtualRegister local, unsigned slot) {
         emitGetVirtualRegister(local, valueGPR);
-        storeValue(valueGPR, Address(scopeGPR, JSLexicalEnvironment::offsetOfVariable(offset)));
+        storeValue(valueGPR, Address(frameGPR, offsetOfGeneratorFrameSlot(codeType, slot)));
     });
-    forEachClearedGeneratorSlot(m_unlinkedCodeBlock, bytecode, [&](ScopeOffset offset) {
-        storeTrustedValue(jsUndefined(), Address(scopeGPR, JSLexicalEnvironment::offsetOfVariable(offset)));
+    forEachClearedGeneratorSlot(m_unlinkedCodeBlock, bytecode, [&](unsigned slot) {
+        storeTrustedValue(jsUndefined(), Address(frameGPR, offsetOfGeneratorFrameSlot(codeType, slot)));
     });
-    emitWriteBarrier(scopeGPR);
+    emitWriteBarrier(frameGPR);
 }
 
 void JIT::emit_op_restore_generator_locals(const JSInstruction* currentInstruction)
 {
     auto bytecode = currentInstruction->as<OpRestoreGeneratorLocals>();
-    constexpr GPRReg scopeGPR = regT2;
+    constexpr GPRReg frameGPR = regT2;
     constexpr GPRReg valueGPR = regT0;
-    static_assert(noOverlap(scopeGPR, valueGPR));
+    static_assert(noOverlap(frameGPR, valueGPR));
+    CodeType codeType = m_unlinkedCodeBlock->codeType();
 
-    emitGetVirtualRegister(bytecode.m_scope, scopeGPR);
+    emitGetVirtualRegister(bytecode.m_frame, frameGPR);
+    unsigned liveLocals = m_unlinkedCodeBlock->bitVector(bytecode.m_liveLocals).bitCount();
+    if (codeType != ModuleCode && liveLocals)
+        jitAssertGeneratorFrameSlotInBounds(frameGPR, bytecode.m_firstSlot + liveLocals - 1);
     unsigned valueProfile = bytecode.m_valueProfile;
-    forEachLiveGeneratorLocal(m_unlinkedCodeBlock, bytecode, [&](VirtualRegister local, ScopeOffset offset) {
-        loadValue(Address(scopeGPR, JSLexicalEnvironment::offsetOfVariable(offset)), valueGPR);
+    forEachLiveGeneratorLocal(m_unlinkedCodeBlock, bytecode, [&](VirtualRegister local, unsigned slot) {
+        loadValue(Address(frameGPR, offsetOfGeneratorFrameSlot(codeType, slot)), valueGPR);
         emitPutVirtualRegister(local, valueGPR);
         emitValueProfilingSite(valueProfile++, valueGPR);
     });

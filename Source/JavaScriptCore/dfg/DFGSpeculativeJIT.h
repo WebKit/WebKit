@@ -1720,6 +1720,15 @@ public:
     void compilePerformPromiseThen(Node*);
     void compilePerformPromiseThenOneHandler(Node*);
 
+    template<typename JSClass>
+    void emitInitializeFrameSlots(GPRReg objectGPR, unsigned numberOfFrameSlots)
+    {
+        static_assert(JSClass::offsetOfNumberOfFrameSlots() + sizeof(uint64_t) == JSClass::offsetOfFrameSlot(0));
+        store64(TrustedImm64(numberOfFrameSlots), Address(objectGPR, JSClass::offsetOfNumberOfFrameSlots()));
+        for (unsigned index = 0; index < numberOfFrameSlots; ++index)
+            storeTrustedValue(jsUndefined(), Address(objectGPR, JSClass::offsetOfFrameSlot(index)));
+    }
+
     template<typename JSClass, typename Operation>
     void compileCreateInternalFieldObject(Node*, Operation);
     template<typename JSClass, typename Operation>

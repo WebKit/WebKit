@@ -78,6 +78,64 @@ protected:
     WriteBarrier<Unknown> m_internalFields[numberOfInternalFields] { };
 };
 
+// A generator object also holds the locals its suspended body keeps live, in trailing frame slots.
+// The slot count occupies the field-sized word after the internal fields, so frame slot k is
+// internal field firstFrameSlotIndex + k and the JITs can address it like any internal field.
+template<unsigned passedNumberOfInternalFields>
+class JSInternalFieldObjectWithFrameSlotsImpl : public JSInternalFieldObjectImpl<passedNumberOfInternalFields> {
+public:
+    using Base = JSInternalFieldObjectImpl<passedNumberOfInternalFields>;
+    using Base::numberOfInternalFields;
+    static constexpr unsigned firstFrameSlotIndex = numberOfInternalFields + 1;
+    static constexpr bool hasFrameSlots = true;
+
+    template<typename CellType, SubspaceAccess>
+    static CompleteSubspace* subspaceFor(VM& vm)
+    {
+        static_assert(CellType::needsDestruction == DoesNotNeedDestruction);
+        static_assert(sizeof(CellType) == sizeof(JSInternalFieldObjectWithFrameSlotsImpl), "Frame slots start right after the base class, so subclasses cannot add data members");
+        return &vm.heap.cellSpace;
+    }
+
+    static size_t allocationSize(Checked<size_t> numberOfFrameSlots)
+    {
+        static_assert(sizeof(JSInternalFieldObjectWithFrameSlotsImpl) == Base::offsetOfInternalField(firstFrameSlotIndex));
+        return sizeof(JSInternalFieldObjectWithFrameSlotsImpl) + numberOfFrameSlots * sizeof(WriteBarrier<Unknown>);
+    }
+
+    unsigned numberOfFrameSlots() const { return m_numberOfFrameSlots; }
+
+    std::span<WriteBarrier<Unknown>> frameSlots()
+    {
+        return { std::bit_cast<WriteBarrier<Unknown>*>(std::bit_cast<char*>(this) + offsetOfFrameSlot(0)), m_numberOfFrameSlots };
+    }
+
+    static constexpr ptrdiff_t offsetOfNumberOfFrameSlots() { return OBJECT_OFFSETOF(JSInternalFieldObjectWithFrameSlotsImpl, m_numberOfFrameSlots); }
+    static constexpr ptrdiff_t offsetOfFrameSlot(unsigned index) { return Base::offsetOfInternalField(firstFrameSlotIndex + index); }
+
+    DECLARE_VISIT_CHILDREN;
+
+protected:
+    JSInternalFieldObjectWithFrameSlotsImpl(VM& vm, Structure* structure, unsigned numberOfFrameSlots)
+        : Base(vm, structure)
+        , m_numberOfFrameSlots(numberOfFrameSlots)
+    {
+    }
+
+    void finishCreation(VM& vm)
+    {
+        Base::finishCreation(vm);
+        for (auto& slot : frameSlots())
+            slot.setWithoutWriteBarrier(jsUndefined());
+    }
+
+    uint32_t m_numberOfFrameSlots { 0 };
+    uint32_t m_padding { 0 };
+};
+
+template<typename T>
+concept HasFrameSlots = T::hasFrameSlots;
+
 } // namespace JSC
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

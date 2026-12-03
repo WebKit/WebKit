@@ -30,6 +30,7 @@ namespace JSC {
 
 class BytecodeGenerator;
 class SymbolTable;
+class UnlinkedCodeBlock;
 class UnlinkedCodeBlockGenerator;
 
 struct JSOpcodeTraits;
@@ -38,6 +39,8 @@ template<typename> class InstructionStreamWriter;
 using JSInstruction = BaseInstruction<JSOpcodeTraits>;
 using JSInstructionStreamWriter = InstructionStreamWriter<JSInstruction>;
 
-void performGeneratorification(BytecodeGenerator&, UnlinkedCodeBlockGenerator*, JSInstructionStreamWriter&, SymbolTable* generatorFrameSymbolTable);
+void performGeneratorification(BytecodeGenerator&, UnlinkedCodeBlockGenerator*, JSInstructionStreamWriter&, SymbolTable* moduleEnvironmentSymbolTable);
+
+unsigned numberOfGeneratorFrameSlots(UnlinkedCodeBlock*);
 
 } // namespace JSC

@@ -26,6 +26,9 @@
 - path: complex/generator-regeneration.js
   cmd: runComplexTest [], ["generator-regeneration-after.js"], nil, "--useDollarVM=1"
 
+- path: complex/generator-regeneration-before-first-resume.js
+  cmd: runComplexTest ["generator-regeneration-before-first-resume-before.js"], ["generator-regeneration-before-first-resume-after.js", "generator-regeneration-before-first-resume-finish.js"], nil, "--useDollarVM=1"
+
 - path: complex/tagged-template-regeneration.js
   cmd: runComplexTest [], ["tagged-template-regeneration-after.js"], nil, "--useDollarVM=1"
 

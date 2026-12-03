@@ -632,14 +632,13 @@ static void asyncGeneratorBodyCall(JSGlobalObject* globalObject, JSAsyncGenerato
 
     JSValue generatorFunction = generator->next();
     JSValue generatorThis = generator->thisValue();
-    JSValue generatorFrame = generator->frame();
 
     JSValue value;
     JSValue error;
     {
         auto catchScope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
         value = callMicrotask(globalObject, generatorFunction, generatorThis, generator, "handler is not a function"_s, microtaskCallCache,
-            generator, jsNumber(state >> JSAsyncGenerator::reasonShift), resumeValue, jsNumber(resumeMode), generatorFrame);
+            generator, jsNumber(state >> JSAsyncGenerator::reasonShift), resumeValue, jsNumber(resumeMode));
         if (catchScope.exception()) [[unlikely]] {
             error = catchScope.exception()->value();
             if (!catchScope.clearExceptionExceptTermination()) [[unlikely]]
@@ -1771,13 +1770,12 @@ static void asyncFunctionGeneratorBodyCall(JSGlobalObject* generatorGlobalObject
     generator->setState(static_cast<int32_t>(JSGenerator::State::Executing));
     JSValue next = generator->next();
     JSValue thisValue = generator->thisValue();
-    JSValue frame = generator->frame();
     JSValue value;
     JSValue error;
     {
         auto catchScope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
         value = callMicrotask(generatorGlobalObject, next, thisValue, generator, "handler is not a function"_s, microtaskCallCache,
-            generator, jsNumber(state), resolution, jsNumber(static_cast<int32_t>(resumeMode)), frame);
+            generator, jsNumber(state), resolution, jsNumber(static_cast<int32_t>(resumeMode)));
         if (catchScope.exception()) {
             error = catchScope.exception()->value();
             if (!catchScope.clearExceptionExceptTermination()) [[unlikely]] {

@@ -2569,8 +2569,6 @@ template <class TreeBuilder> typename TreeBuilder::FormalParameterList Parser<Le
     addParameter(m_vm.propertyNames->generatorValuePrivateName.impl());
     // @generatorResumeMode
     addParameter(m_vm.propertyNames->generatorResumeModePrivateName.impl());
-    // @generatorFrame
-    addParameter(m_vm.propertyNames->generatorFramePrivateName.impl());
 
     return parameters;
 }

@@ -444,7 +444,11 @@ bool CodeBlock::finishCreation(VM& vm, ScriptExecutable* ownerExecutable, Unlink
         UnlinkedFunctionExecutable* unlinkedExecutable = unlinkedCodeBlock->functionExpr(i);
         if (shouldUpdateFunctionHasExecutedCache)
             vm.functionHasExecutedCache()->insertUnexecutedRange(ownerExecutable->sourceID(), unlinkedExecutable->unlinkedFunctionStart(), unlinkedExecutable->unlinkedFunctionEnd());
-        m_functionExprs[i].set(vm, this, unlinkedExecutable->link(vm, topLevelExecutable, ownerExecutable->source(), std::nullopt, NoIntrinsic, ownerExecutable->isInsideOrdinaryFunction()));
+        FunctionExecutable* executable = unlinkedExecutable->link(vm, topLevelExecutable, ownerExecutable->source(), std::nullopt, NoIntrinsic, ownerExecutable->isInsideOrdinaryFunction());
+        // This wrapper sizes its generator objects for the body generated in the wrapper's mode.
+        if (isGeneratorOrAsyncFunctionBodyParseMode(unlinkedExecutable->parseMode()))
+            executable->pinCodeGenerationModeForGeneratorBody(unlinkedCodeBlock->codeGenerationMode());
+        m_functionExprs[i].set(vm, this, executable);
     }
 
     if (unlinkedCodeBlock->numberOfExceptionHandlers()) {

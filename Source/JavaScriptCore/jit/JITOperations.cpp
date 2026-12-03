@@ -2801,34 +2801,34 @@ JSC_DEFINE_JIT_OPERATION(operationNewPromise, JSCell*, (VM* vmPointer, Structure
     OPERATION_RETURN(scope, JSPromise::create(vm, structure));
 }
 
-JSC_DEFINE_JIT_OPERATION(operationNewGenerator, JSCell*, (VM* vmPointer, Structure* structure))
+JSC_DEFINE_JIT_OPERATION(operationNewGenerator, JSCell*, (VM* vmPointer, Structure* structure, uint32_t numberOfFrameSlots))
 {
     VM& vm = *vmPointer;
     CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    OPERATION_RETURN(scope, JSGenerator::create(vm, structure));
+    OPERATION_RETURN(scope, JSGenerator::create(vm, structure, numberOfFrameSlots));
 }
 
-JSC_DEFINE_JIT_OPERATION(operationNewAsyncFunctionGenerator, JSCell*, (VM* vmPointer, Structure* structure))
+JSC_DEFINE_JIT_OPERATION(operationNewAsyncFunctionGenerator, JSCell*, (VM* vmPointer, Structure* structure, uint32_t numberOfFrameSlots))
 {
     VM& vm = *vmPointer;
     CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    OPERATION_RETURN(scope, JSAsyncFunctionGenerator::create(vm, structure));
+    OPERATION_RETURN(scope, JSAsyncFunctionGenerator::create(vm, structure, numberOfFrameSlots));
 }
 
-JSC_DEFINE_JIT_OPERATION(operationNewAsyncGenerator, JSCell*, (VM* vmPointer, Structure* structure))
+JSC_DEFINE_JIT_OPERATION(operationNewAsyncGenerator, JSCell*, (VM* vmPointer, Structure* structure, uint32_t numberOfFrameSlots))
 {
     VM& vm = *vmPointer;
     CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    OPERATION_RETURN(scope, JSAsyncGenerator::create(vm, structure));
+    OPERATION_RETURN(scope, JSAsyncGenerator::create(vm, structure, numberOfFrameSlots));
 }
 
 JSC_DEFINE_JIT_OPERATION(operationNewRegExp, JSCell*, (JSGlobalObject* globalObject, JSCell* regexpPtr))
@@ -4786,12 +4786,14 @@ JSC_DEFINE_NOEXCEPT_JIT_OPERATION(operationOSRWriteBarrier, void, (VM* vmPointer
     vm.writeBarrier(cell);
 }
 
-JSC_DEFINE_NOEXCEPT_JIT_OPERATION(operationOSRExitReportGeneratorLocals, void, (CodeBlock* profiledBlock, const JSInstruction* instruction, JSLexicalEnvironment* scope))
+JSC_DEFINE_NOEXCEPT_JIT_OPERATION(operationOSRExitReportGeneratorLocals, void, (CodeBlock* profiledBlock, const JSInstruction* instruction, JSCell* frame))
 {
     auto bytecode = instruction->as<OpRestoreGeneratorLocals>();
+    CodeType codeType = profiledBlock->codeType();
+    validateGeneratorFrameSlots(codeType, frame, bytecode.m_firstSlot, profiledBlock->bitVector(bytecode.m_liveLocals).bitCount());
     unsigned valueProfile = bytecode.m_valueProfile;
-    forEachLiveGeneratorLocal(profiledBlock, bytecode, [&](VirtualRegister, ScopeOffset offset) {
-        JSValue value = scope->variableAt(offset).get();
+    forEachLiveGeneratorLocal(profiledBlock, bytecode, [&](VirtualRegister, unsigned slot) {
+        JSValue value = generatorFrameSlot(codeType, frame, slot).get();
         profiledBlock->valueProfileForOffset(valueProfile++).computeUpdatedPredictionForExtraValue(value);
     });
 }

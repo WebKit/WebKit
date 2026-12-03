@@ -33,6 +33,7 @@ namespace JSC {
 // for a while.
 enum AbortReason {
     AHCallFrameMisaligned                             =  10,
+    AHGeneratorFrameSlotOutOfBounds                   =  15,
     AHIndexingTypeIsValid                             =  20,
     AHInsaneArgumentCount                             =  30,
     AHIsNotCell                                       =  40,

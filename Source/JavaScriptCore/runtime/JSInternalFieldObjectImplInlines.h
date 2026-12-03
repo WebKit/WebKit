@@ -41,4 +41,17 @@ void JSInternalFieldObjectImpl<passedNumberOfInternalFields>::visitChildrenImpl(
 
 DEFINE_VISIT_CHILDREN_WITH_MODIFIER(template<unsigned passedNumberOfInternalFields>, JSInternalFieldObjectImpl<passedNumberOfInternalFields>);
 
+template<unsigned passedNumberOfInternalFields>
+template<typename Visitor>
+void JSInternalFieldObjectWithFrameSlotsImpl<passedNumberOfInternalFields>::visitChildrenImpl(JSCell* cell, Visitor& visitor)
+{
+    auto* thisObject = uncheckedDowncast<JSInternalFieldObjectWithFrameSlotsImpl>(cell);
+    ASSERT_GC_OBJECT_INHERITS(thisObject, JSNonFinalObject::info());
+    Base::visitChildren(thisObject, visitor);
+    auto slots = thisObject->frameSlots();
+    visitor.appendValues(slots.data(), slots.size());
+}
+
+DEFINE_VISIT_CHILDREN_WITH_MODIFIER(template<unsigned passedNumberOfInternalFields>, JSInternalFieldObjectWithFrameSlotsImpl<passedNumberOfInternalFields>);
+
 } // namespace JSC

@@ -26,9 +26,9 @@ for (let [nodeId, className] of classNameForNode) {
 }
 shouldBe(savedNodes.length, 1);
 
-let retainedByGeneratorFrame = false;
+let retainedByGenerator = false;
 for (let i = 0; i < snapshot.edges.length; i += 4) {
-    if (snapshot.edges[i + 1] === savedNodes[0] && classNameForNode.get(snapshot.edges[i]) === "JSLexicalEnvironment")
-        retainedByGeneratorFrame = true;
+    if (snapshot.edges[i + 1] === savedNodes[0] && classNameForNode.get(snapshot.edges[i]) === "Generator")
+        retainedByGenerator = true;
 }
-shouldBe(retainedByGeneratorFrame, true);
+shouldBe(retainedByGenerator, true);

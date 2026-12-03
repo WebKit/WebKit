@@ -387,6 +387,7 @@ op_group :CreateInternalFieldObjectOp,
     args: {
         dst: VirtualRegister,
         callee: VirtualRegister,
+        numberOfFrameSlots: unsigned,
     },
     metadata: {
         cachedCallee: WriteBarrier[JSCell]
@@ -1158,14 +1159,6 @@ op :create_lexical_environment,
         initialValue: VirtualRegister,
     }
 
-op :create_generator_frame_environment,
-    args: {
-        dst: VirtualRegister,
-        scope: VirtualRegister,
-        symbolTable: VirtualRegister,
-        initialValue: VirtualRegister,
-    }
-
 op :get_parent_scope,
     args: {
         dst: VirtualRegister,
@@ -1212,17 +1205,17 @@ op :yield,
 # FIXME: Bytecode dumps print liveLocals as a bit vector table index. Dump the locals it names.
 op :save_generator_locals,
     args: {
-        scope: VirtualRegister,
+        frame: VirtualRegister,
         liveLocals: unsigned,
-        firstScopeOffset: unsigned,
+        firstSlot: unsigned,
         numberOfSlots: unsigned,
     }
 
 op :restore_generator_locals,
     args: {
-        scope: VirtualRegister,
+        frame: VirtualRegister,
         liveLocals: unsigned,
-        firstScopeOffset: unsigned,
+        firstSlot: unsigned,
         valueProfile: unsigned,
     }
 
@@ -1291,14 +1284,10 @@ op :new_promise,
         dst: VirtualRegister,
     }
 
-op :new_generator,
-    args: {
-        dst: VirtualRegister,
-    }
-
 op :new_async_function_generator,
     args: {
         dst: VirtualRegister,
+        numberOfFrameSlots: unsigned,
     }
 
 op :argument_count,

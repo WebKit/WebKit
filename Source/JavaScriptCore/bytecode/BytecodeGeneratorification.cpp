@@ -27,12 +27,15 @@
 #include "config.h"
 #include "BytecodeGeneratorification.h"
 
+#include "AbstractModuleRecord.h"
 #include "BytecodeDumper.h"
 #include "BytecodeGeneratorInlines.h"
 #include "BytecodeLivenessAnalysisInlines.h"
 #include "BytecodeRewriter.h"
 #include "BytecodeStructs.h"
 #include "BytecodeUseDef.h"
+#include "JSAsyncFunctionGenerator.h"
+#include "JSAsyncGenerator.h"
 #include "JSGenerator.h"
 #include "Label.h"
 #include "StrongInlines.h"
@@ -41,6 +44,32 @@
 #include <wtf/HashMap.h>
 
 namespace JSC {
+
+static unsigned firstGeneratorFrameSlotIndex(SourceParseMode parseMode)
+{
+    switch (parseMode) {
+    case SourceParseMode::GeneratorBodyMode:
+        return JSGenerator::firstFrameSlotIndex;
+    case SourceParseMode::AsyncGeneratorBodyMode:
+        return JSAsyncGenerator::firstFrameSlotIndex;
+    case SourceParseMode::AsyncFunctionBodyMode:
+    case SourceParseMode::AsyncArrowFunctionBodyMode:
+        return JSAsyncFunctionGenerator::firstFrameSlotIndex;
+    default:
+        RELEASE_ASSERT_NOT_REACHED();
+        return 0;
+    }
+}
+
+unsigned numberOfGeneratorFrameSlots(UnlinkedCodeBlock* codeBlock)
+{
+    unsigned result = 0;
+    for (const auto& instruction : codeBlock->instructions()) {
+        if (instruction->is<OpSaveGeneratorLocals>())
+            result = std::max(result, instruction->as<OpSaveGeneratorLocals>().m_numberOfSlots);
+    }
+    return result;
+}
 
 struct YieldData {
     JSInstructionStream::Offset point { 0 };
@@ -53,20 +82,12 @@ class BytecodeGeneratorification {
 public:
     typedef Vector<YieldData> Yields;
 
-    struct GeneratorFrameData {
-        JSInstructionStream::Offset m_point;
-        VirtualRegister m_dst;
-        VirtualRegister m_scope;
-        VirtualRegister m_symbolTable;
-        VirtualRegister m_initialValue;
-    };
-
-    BytecodeGeneratorification(BytecodeGenerator& bytecodeGenerator, UnlinkedCodeBlockGenerator* codeBlock, JSInstructionStreamWriter& instructions, SymbolTable* generatorFrameSymbolTable)
+    BytecodeGeneratorification(BytecodeGenerator& bytecodeGenerator, UnlinkedCodeBlockGenerator* codeBlock, JSInstructionStreamWriter& instructions, SymbolTable* moduleEnvironmentSymbolTable)
         : m_bytecodeGenerator(bytecodeGenerator)
         , m_codeBlock(codeBlock)
         , m_instructions(instructions)
         , m_graph(m_codeBlock, m_instructions)
-        , m_generatorFrameSymbolTable(codeBlock->vm(), generatorFrameSymbolTable)
+        , m_moduleEnvironmentSymbolTable(codeBlock->vm(), moduleEnvironmentSymbolTable)
     {
         for (const auto& instruction : m_instructions) {
             switch (instruction->opcodeID()) {
@@ -83,18 +104,6 @@ public:
                 YieldData& data = m_yields[liveCalleeLocalsIndex];
                 data.point = instruction.offset();
                 data.argument = bytecode.m_argument;
-                break;
-            }
-
-            case op_create_generator_frame_environment: {
-                auto bytecode = instruction->as<OpCreateGeneratorFrameEnvironment>();
-                GeneratorFrameData data;
-                data.m_point = instruction.offset();
-                data.m_dst = bytecode.m_dst;
-                data.m_scope = bytecode.m_scope;
-                data.m_symbolTable = bytecode.m_symbolTable;
-                data.m_initialValue = bytecode.m_initialValue;
-                m_generatorFrameData = WTF::move(data);
                 break;
             }
 
@@ -123,11 +132,6 @@ public:
         return m_instructions.at(m_enterPoint);
     }
 
-    NODELETE std::optional<GeneratorFrameData> generatorFrameData() const
-    {
-        return m_generatorFrameData;
-    }
-
     NODELETE const JSInstructionStream& instructions() const
     {
         return m_instructions;
@@ -136,12 +140,11 @@ public:
 private:
     BytecodeGenerator& m_bytecodeGenerator;
     JSInstructionStream::Offset m_enterPoint;
-    std::optional<GeneratorFrameData> m_generatorFrameData;
     UnlinkedCodeBlockGenerator* m_codeBlock;
     JSInstructionStreamWriter& m_instructions;
     BytecodeGraph m_graph;
     Yields m_yields;
-    Strong<SymbolTable> m_generatorFrameSymbolTable;
+    Strong<SymbolTable> m_moduleEnvironmentSymbolTable;
 };
 
 class GeneratorLivenessAnalysis : public BytecodeLivenessPropagation {
@@ -241,17 +244,24 @@ void BytecodeGeneratorification::run()
         rewriter.insertFragmentBefore(nextToEnterPoint, [&] (BytecodeRewriter::Fragment& fragment) {
             fragment.appendInstruction<OpSwitchImm>(switchTableIndex, state);
         });
+
+    }
+    VirtualRegister frame;
+    unsigned firstSlot = 0;
+    if (m_moduleEnvironmentSymbolTable) {
+        unsigned maxLiveLocals = 0;
+        for (const YieldData& data : m_yields)
+            maxLiveLocals = std::max<unsigned>(maxLiveLocals, data.liveness.bitCount());
+        frame = virtualRegisterForArgumentIncludingThis(static_cast<int32_t>(AbstractModuleRecord::Argument::Frame));
+        firstSlot = m_moduleEnvironmentSymbolTable->scopeSize();
+        if (maxLiveLocals)
+            m_moduleEnvironmentSymbolTable->didUseScopeOffset(ScopeOffset(firstSlot + maxLiveLocals - 1));
+    } else {
+        frame = virtualRegisterForArgumentIncludingThis(static_cast<int32_t>(JSGenerator::Argument::Generator));
+        firstSlot = firstGeneratorFrameSlotIndex(m_codeBlock->parseMode());
     }
 
-    unsigned firstScopeOffset = m_generatorFrameSymbolTable->scopeSize();
-    unsigned maxLiveLocals = 0;
-    for (const YieldData& data : m_yields)
-        maxLiveLocals = std::max<unsigned>(maxLiveLocals, data.liveness.bitCount());
-    if (maxLiveLocals)
-        m_generatorFrameSymbolTable->didUseScopeOffset(ScopeOffset(firstScopeOffset + maxLiveLocals - 1));
-
     HashMap<BitVector, unsigned> bitVectorIndices;
-    VirtualRegister scope = virtualRegisterForArgumentIncludingThis(static_cast<int32_t>(JSGenerator::Argument::Frame));
     for (const YieldData& data : m_yields) {
         auto instruction = m_instructions.at(data.point);
         unsigned liveLocals = data.liveness.bitCount();
@@ -271,38 +281,28 @@ void BytecodeGeneratorification::run()
 
         rewriter.insertFragmentBefore(instruction, [&](BytecodeRewriter::Fragment& fragment) {
             if (data.numberOfSlots)
-                fragment.appendInstruction<OpSaveGeneratorLocals>(scope, liveLocalsIndex, firstScopeOffset, data.numberOfSlots);
+                fragment.appendInstruction<OpSaveGeneratorLocals>(frame, liveLocalsIndex, firstSlot, data.numberOfSlots);
             fragment.appendInstruction<OpRet>(data.argument);
         });
 
         rewriter.replaceBytecodeWithFragment(instruction, [&] (BytecodeRewriter::Fragment& fragment) {
             if (liveLocals)
-                fragment.appendInstruction<OpRestoreGeneratorLocals>(scope, liveLocalsIndex, firstScopeOffset, firstValueProfile);
+                fragment.appendInstruction<OpRestoreGeneratorLocals>(frame, liveLocalsIndex, firstSlot, firstValueProfile);
         });
     }
 
-    if (m_generatorFrameData) {
-        auto instruction = m_instructions.at(m_generatorFrameData->m_point);
-        rewriter.replaceBytecodeWithFragment(instruction, [&] (BytecodeRewriter::Fragment& fragment) {
-            if (!m_generatorFrameSymbolTable->scopeSize()) {
-                // This will cause us to put jsUndefined() into the generator frame's scope value.
-                fragment.appendInstruction<OpMov>(m_generatorFrameData->m_dst, m_generatorFrameData->m_initialValue);
-            } else
-                fragment.appendInstruction<OpCreateLexicalEnvironment>(m_generatorFrameData->m_dst, m_generatorFrameData->m_scope, m_generatorFrameData->m_symbolTable, m_generatorFrameData->m_initialValue);
-        });
-    }
 
     rewriter.execute();
 }
 
-void performGeneratorification(BytecodeGenerator& bytecodeGenerator, UnlinkedCodeBlockGenerator* codeBlock, JSInstructionStreamWriter& instructions, SymbolTable* generatorFrameSymbolTable)
+void performGeneratorification(BytecodeGenerator& bytecodeGenerator, UnlinkedCodeBlockGenerator* codeBlock, JSInstructionStreamWriter& instructions, SymbolTable* moduleEnvironmentSymbolTable)
 {
     if (Options::dumpBytecodesBeforeGeneratorification()) [[unlikely]] {
         dataLogLn("Bytecodes before generatorification");
         CodeBlockBytecodeDumper<UnlinkedCodeBlockGenerator>::dumpBlock(codeBlock, instructions, WTF::dataFile());
     }
 
-    BytecodeGeneratorification pass(bytecodeGenerator, codeBlock, instructions, generatorFrameSymbolTable);
+    BytecodeGeneratorification pass(bytecodeGenerator, codeBlock, instructions, moduleEnvironmentSymbolTable);
     pass.run();
 
     if (Options::dumpBytecodesBeforeGeneratorification()) [[unlikely]] {

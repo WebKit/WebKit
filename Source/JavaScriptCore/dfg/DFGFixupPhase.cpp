@@ -2265,21 +2265,26 @@ private:
             break;
         }
 
-        case GetFromArguments:
-        case GetInternalField: {
+        case GetFromArguments: {
             fixEdge<KnownCellUse>(node->child1());
             break;
         }
 
-        case PutClosureVar: {
+        case GetInternalField: {
+            fixEdge<KnownCellUse>(node->child1());
+            attemptToMakeDoubleResultForGet(node);
+            break;
+        }
+
+        case PutClosureVar:
+        case PutInternalField: {
             fixEdge<KnownCellUse>(node->child1());
             if (!attemptToMakeDoubleRepForPut(node, node->child2()))
                 speculateForBarrier(node->child2());
             break;
         }
 
-        case PutToArguments:
-        case PutInternalField: {
+        case PutToArguments: {
             fixEdge<KnownCellUse>(node->child1());
             speculateForBarrier(node->child2());
             break;

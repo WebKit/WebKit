@@ -79,6 +79,7 @@ private:
 
                     switch (node->child1()->op()) {
                     case GetClosureVar:
+                    case GetInternalField:
                     case GetGlobalVar:
                     case GetGlobalLexicalVariable:
                     case MultiGetByOffset:
@@ -225,6 +226,7 @@ private:
                 }
 
                 case GetClosureVar:
+                case GetInternalField:
                 case GetGlobalVar:
                 case GetGlobalLexicalVariable:
                 case MultiGetByOffset:
@@ -311,7 +313,7 @@ private:
 
             // Escape rules are as follows:
             // - Any non-well-known use is an escape. Currently, we allow DoubleRep, Hints,
-            //   Upsilons, PutByOffset, MultiPutByOffset, PutClosureVar, PutGlobalVariable (described below).
+            //   Upsilons, PutByOffset, MultiPutByOffset, PutClosureVar, PutInternalField, PutGlobalVariable (described below).
             // - Any Upsilon that forwards the candidate into an escaped phi escapes the candidate.
             // - A Phi remains a candidate as long as all values flowing into it can be made a double.
             //   Currently, this means these are valid things we support to forward into the Phi:
@@ -360,6 +362,7 @@ private:
                         }
 
                         case GetClosureVar:
+                        case GetInternalField:
                         case GetGlobalVar:
                         case GetGlobalLexicalVariable:
                         case MultiGetByOffset:
@@ -494,6 +497,19 @@ private:
                         }
                         break;
 
+                    case PutInternalField:
+                        if constexpr (useKind != DoubleRepUse) {
+                            ok = false;
+                            dumpEscape("Normal escape: ", user);
+                            break;
+                        }
+                        if (user->child1().node() == candidate) {
+                            ok = false;
+                            dumpEscape("Normal escape: ", user);
+                            break;
+                        }
+                        break;
+
                     case Upsilon: {
                         Node* phi = user->phi();
                         if (isEscaped(phi)) {
@@ -573,6 +589,7 @@ private:
                     }
 
                     case GetClosureVar:
+                    case GetInternalField:
                     case GetGlobalVar:
                     case GetGlobalLexicalVariable:
                     case MultiGetByOffset:
@@ -609,6 +626,7 @@ private:
             }
 
             case GetClosureVar:
+            case GetInternalField:
             case GetGlobalVar:
             case GetGlobalLexicalVariable:
             case GetByOffset: {
@@ -692,6 +710,7 @@ private:
                     break;
 
                 case PutClosureVar:
+                case PutInternalField:
                     user->child2() = Edge(resultNode, useKind);
                     break;
 

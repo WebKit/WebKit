@@ -239,7 +239,7 @@ static JSClass* createInternalFieldObject(JSGlobalObject* globalObject, VM& vm, 
 
     Structure* structure = InternalFunction::createSubclassStructure(globalObject, constructorAsObject, baseStructure);
     RETURN_IF_EXCEPTION(scope, nullptr);
-    JSClass* result = JSClass::create(vm, structure);
+    JSClass* result = JSClass::create(vm, structure, bytecode.m_numberOfFrameSlots);
 
     JSFunction* constructor = dynamicDowncast<JSFunction>(constructorAsObject);
     if (constructor && constructor->canUseAllocationProfiles()) {
@@ -266,19 +266,11 @@ JSC_DEFINE_COMMON_SLOW_PATH(slow_path_create_async_generator)
     RETURN(createInternalFieldObject<JSAsyncGenerator>(globalObject, vm, codeBlock, bytecode, asObject(GET(bytecode.m_callee).jsValue()), globalObject->asyncGeneratorStructure()));
 }
 
-JSC_DEFINE_COMMON_SLOW_PATH(slow_path_new_generator)
-{
-    BEGIN();
-    auto bytecode = pc->as<OpNewGenerator>();
-    JSGenerator* result = JSGenerator::create(vm, globalObject->generatorStructure());
-    RETURN(result);
-}
-
 JSC_DEFINE_COMMON_SLOW_PATH(slow_path_new_async_function_generator)
 {
     BEGIN();
     auto bytecode = pc->as<OpNewAsyncFunctionGenerator>();
-    JSAsyncFunctionGenerator* result = JSAsyncFunctionGenerator::create(vm, globalObject->asyncFunctionGeneratorStructure());
+    JSAsyncFunctionGenerator* result = JSAsyncFunctionGenerator::create(vm, globalObject->asyncFunctionGeneratorStructure(), bytecode.m_numberOfFrameSlots);
     RETURN(result);
 }
 

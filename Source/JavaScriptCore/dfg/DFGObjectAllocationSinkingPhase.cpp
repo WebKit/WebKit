@@ -302,6 +302,30 @@ public:
         return m_kind == Kind::InternalFieldObject;
     }
 
+    void setInternalFieldLayout(unsigned numberOfInternalFields, unsigned firstFrameSlotIndex, unsigned numberOfFrameSlots)
+    {
+        ASSERT(isInternalFieldObjectAllocation());
+        m_numberOfInternalFields = numberOfInternalFields;
+        m_firstFrameSlotIndex = firstFrameSlotIndex;
+        m_numberOfFrameSlots = numberOfFrameSlots;
+    }
+
+    // Code inlined behind a callee check can access a frame slot this generator does not have,
+    // on a path that never runs. Such an access cannot be promoted.
+    bool isValidInternalFieldIndex(unsigned index) const
+    {
+        ASSERT(isInternalFieldObjectAllocation());
+        if (index < m_numberOfInternalFields)
+            return true;
+        return index >= m_firstFrameSlotIndex && index - m_firstFrameSlotIndex < m_numberOfFrameSlots;
+    }
+
+    unsigned numberOfInternalFieldLocations() const
+    {
+        ASSERT(isInternalFieldObjectAllocation());
+        return m_numberOfInternalFields + m_numberOfFrameSlots;
+    }
+
     NODELETE bool isRegExpObjectAllocation() const
     {
         return m_kind == Kind::RegExpObject;
@@ -338,6 +362,9 @@ private:
     Fields m_fields;
     IndexingType m_indexingType { NoIndexingShape };
     FastBitVector m_initializedIndices;
+    unsigned m_numberOfInternalFields { 0 };
+    unsigned m_firstFrameSlotIndex { 0 };
+    unsigned m_numberOfFrameSlots { 0 };
 
     // This set of structures is the intersection of structures seen at control flow edges. It's used
     // for checks and speculation since it can't be widened.
@@ -966,6 +993,13 @@ private:
         static_assert(initialValues.size() == InternalFieldClass::numberOfInternalFields);        
         for (unsigned index = 0; index < initialValues.size(); ++index)
             writes.add(PromotedLocationDescriptor(InternalFieldObjectPLoc, index), LazyNode(m_graph.freeze(initialValues[index])));
+        if constexpr (HasFrameSlots<InternalFieldClass>) {
+            FrozenValue* undefined = m_graph.freeze(jsUndefined());
+            for (unsigned index = 0; index < node->numberOfFrameSlots(); ++index)
+                writes.add(PromotedLocationDescriptor(InternalFieldObjectPLoc, InternalFieldClass::firstFrameSlotIndex + index), LazyNode(undefined));
+            result->setInternalFieldLayout(InternalFieldClass::numberOfInternalFields, InternalFieldClass::firstFrameSlotIndex, node->numberOfFrameSlots());
+        } else
+            result->setInternalFieldLayout(InternalFieldClass::numberOfInternalFields, 0, 0);
 
         return result;
     }
@@ -1421,7 +1455,7 @@ private:
 
         case GetInternalField: {
             target = m_heap.onlyLocalAllocation(node->child1().node());
-            if (target && target->isInternalFieldObjectAllocation())
+            if (target && target->isInternalFieldObjectAllocation() && target->isValidInternalFieldIndex(node->internalFieldIndex()))
                 exactRead = PromotedLocationDescriptor(InternalFieldObjectPLoc, node->internalFieldIndex());
             else
                 m_heap.escape(node->child1().node());
@@ -1430,7 +1464,7 @@ private:
 
         case PutInternalField: {
             target = m_heap.onlyLocalAllocation(node->child1().node());
-            if (target && target->isInternalFieldObjectAllocation())
+            if (target && target->isInternalFieldObjectAllocation() && target->isValidInternalFieldIndex(node->internalFieldIndex()))
                 writes.add(PromotedLocationDescriptor(InternalFieldObjectPLoc, node->internalFieldIndex()), LazyNode(node->child2().node()));
             else {
                 m_heap.escape(node->child1().node());
@@ -2828,6 +2862,7 @@ escapeChildren:
                     DFG_CRASH(m_graph, node, "Bad location kind"_s);
                 }
             }
+            RELEASE_ASSERT(data.m_properties.size() == allocation.numberOfInternalFieldLocations());
 
             node->children = AdjacencyList(
                 AdjacencyList::Variable,

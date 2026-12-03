@@ -115,9 +115,12 @@ public:
     unsigned sourceLength() { return m_sourceLength; }
     unsigned parametersStartOffset() const { return m_parametersStartOffset; }
 
+    // The on-disk bytecode cache can only add a code block to a function it has already encoded. A
+    // generator body generated during its wrapper's codegen is not one yet; it is encoded with the wrapper.
+    enum class UpdateCodeCache : bool { No, Yes };
     UnlinkedFunctionCodeBlock* unlinkedCodeBlockFor(
         VM&, const SourceCode&, CodeSpecializationKind, OptionSet<CodeGenerationMode>,
-        ParserError&, SourceParseMode);
+        ParserError&, SourceParseMode, UpdateCodeCache = UpdateCodeCache::Yes);
 
     static UnlinkedFunctionExecutable* fromGlobalCode(
         const Identifier&, JSGlobalObject*, const SourceCode&, LexicallyScopedFeatures, JSObject*& exception,

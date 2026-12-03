@@ -918,10 +918,11 @@ public:
     void convertToNewInternalFieldObject(RegisteredStructure structure)
     {
         ASSERT(m_op == CreatePromise || m_op == CreateAsyncGenerator || m_op == CreateGenerator);
+        uint32_t numberOfFrameSlots = m_op == CreatePromise ? 0 : m_opInfo.as<uint32_t>();
         setOpAndDefaultFlags(NewInternalFieldObject);
         children.reset();
         m_opInfo = structure;
-        m_opInfo2 = OpInfoWrapper();
+        m_opInfo2 = numberOfFrameSlots;
     }
 
     void convertToNewPromise(RegisteredStructure structure)
@@ -1636,6 +1637,26 @@ public:
     {
         ASSERT(hasScopeOffset());
         return ScopeOffset(m_opInfo.as<uint32_t>());
+    }
+
+    bool hasNumberOfFrameSlots()
+    {
+        switch (op()) {
+        case CreateGenerator:
+        case CreateAsyncGenerator:
+        case NewInternalFieldObject:
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    unsigned numberOfFrameSlots()
+    {
+        ASSERT(hasNumberOfFrameSlots());
+        if (op() == NewInternalFieldObject)
+            return m_opInfo2.as<uint32_t>();
+        return m_opInfo.as<uint32_t>();
     }
 
     unsigned hasInternalFieldIndex()

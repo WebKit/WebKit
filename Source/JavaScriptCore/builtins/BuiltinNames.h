@@ -122,7 +122,6 @@ namespace JSC {
     macro(generator) \
     macro(generatorNext) \
     macro(generatorState) \
-    macro(generatorFrame) \
     macro(generatorValue) \
     macro(generatorThis) \
     macro(generatorResumeMode) \

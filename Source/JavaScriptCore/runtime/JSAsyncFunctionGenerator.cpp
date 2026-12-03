@@ -35,18 +35,16 @@ namespace JSC {
 
 const ClassInfo JSAsyncFunctionGenerator::s_info = { "AsyncFunctionGenerator"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(JSAsyncFunctionGenerator) };
 
-JSAsyncFunctionGenerator* JSAsyncFunctionGenerator::create(VM& vm, Structure* structure)
+JSAsyncFunctionGenerator* JSAsyncFunctionGenerator::create(VM& vm, Structure* structure, unsigned numberOfFrameSlots)
 {
-    JSAsyncFunctionGenerator* generator = new (NotNull, allocateCell<JSAsyncFunctionGenerator>(vm)) JSAsyncFunctionGenerator(vm, structure);
+    JSAsyncFunctionGenerator* generator = new (NotNull, allocateCell<JSAsyncFunctionGenerator>(vm, allocationSize(numberOfFrameSlots))) JSAsyncFunctionGenerator(vm, structure, numberOfFrameSlots);
     generator->finishCreation(vm);
     return generator;
 }
 
-JSAsyncFunctionGenerator* JSAsyncFunctionGenerator::createWithInitialValues(VM& vm, Structure* structure)
+JSAsyncFunctionGenerator* JSAsyncFunctionGenerator::createWithInitialValues(VM& vm, Structure* structure, unsigned numberOfFrameSlots)
 {
-    JSAsyncFunctionGenerator* generator = new (NotNull, allocateCell<JSAsyncFunctionGenerator>(vm)) JSAsyncFunctionGenerator(vm, structure);
-    generator->finishCreation(vm);
-    return generator;
+    return create(vm, structure, numberOfFrameSlots);
 }
 
 Structure* JSAsyncFunctionGenerator::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
@@ -54,8 +52,8 @@ Structure* JSAsyncFunctionGenerator::createStructure(VM& vm, JSGlobalObject* glo
     return Structure::create(vm, globalObject, prototype, TypeInfo(JSAsyncFunctionGeneratorType, StructureFlags), info());
 }
 
-JSAsyncFunctionGenerator::JSAsyncFunctionGenerator(VM& vm, Structure* structure)
-    : Base(vm, structure)
+JSAsyncFunctionGenerator::JSAsyncFunctionGenerator(VM& vm, Structure* structure, unsigned numberOfFrameSlots)
+    : Base(vm, structure, numberOfFrameSlots)
 {
 }
 

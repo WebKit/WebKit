@@ -31,15 +31,9 @@
 
 namespace JSC {
 
-class JSAsyncGenerator final : public JSInternalFieldObjectImpl<10> {
+class JSAsyncGenerator final : public JSInternalFieldObjectWithFrameSlotsImpl<9> {
 public:
-    using Base = JSInternalFieldObjectImpl<10>;
-
-    template<typename CellType, SubspaceAccess mode>
-    static GCClient::IsoSubspace* subspaceFor(VM& vm)
-    {
-        return vm.asyncGeneratorSpace<mode>();
-    }
+    using Base = JSInternalFieldObjectWithFrameSlotsImpl<9>;
 
     // JSC encoding of spec [[AsyncGeneratorState]]: suspended-start = Init; suspended-yield = positive
     // state with reason Yield; executing = Executing or positive+Await (suspended mid-await); draining-queue
@@ -79,7 +73,6 @@ public:
         State = 0,
         Next,
         This,
-        Frame,
         Queue,
         ResumeValue,
         ResumeMode,
@@ -87,12 +80,11 @@ public:
         CachedDriverResult,
         CachedDriverResultTarget,
     };
-    static_assert(numberOfInternalFields == 10);
+    static_assert(numberOfInternalFields == 9);
     static std::array<JSValue, numberOfInternalFields> initialValues()
     {
         return { {
             jsNumber(static_cast<int32_t>(AsyncGeneratorState::Init)),
-            jsUndefined(),
             jsUndefined(),
             jsUndefined(),
             jsNull(),
@@ -108,8 +100,8 @@ public:
     const WriteBarrier<Unknown>& internalField(Field field) const { return Base::internalField(static_cast<uint32_t>(field)); }
     WriteBarrier<Unknown>& internalField(Field field) { return Base::internalField(static_cast<uint32_t>(field)); }
 
-    static JSAsyncGenerator* create(VM&, Structure*);
-    static JSAsyncGenerator* createWithInitialValues(VM&, Structure*);
+    static JSAsyncGenerator* create(VM&, Structure*, unsigned numberOfFrameSlots);
+    static JSAsyncGenerator* createWithInitialValues(VM&, Structure*, unsigned numberOfFrameSlots);
     static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
     int32_t state() const
@@ -130,11 +122,6 @@ public:
     JSValue thisValue() const
     {
         return Base::internalField(static_cast<unsigned>(Field::This)).get();
-    }
-
-    JSValue frame() const
-    {
-        return Base::internalField(static_cast<unsigned>(Field::Frame)).get();
     }
 
     JSValue queue() const
@@ -229,7 +216,7 @@ public:
     DECLARE_VISIT_CHILDREN;
 
 private:
-    JSAsyncGenerator(VM&, Structure*);
+    JSAsyncGenerator(VM&, Structure*, unsigned numberOfFrameSlots);
     void finishCreation(VM&);
 };
 

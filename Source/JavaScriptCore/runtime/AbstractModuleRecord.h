@@ -60,7 +60,16 @@ public:
         RELEASE_ASSERT_NOT_REACHED();
     }
 
-    using Argument = JSGenerator::Argument;
+    enum class Argument : int32_t {
+        ThisValue = static_cast<int32_t>(JSGenerator::Argument::ThisValue),
+        Generator = static_cast<int32_t>(JSGenerator::Argument::Generator),
+        State = static_cast<int32_t>(JSGenerator::Argument::State),
+        Value = static_cast<int32_t>(JSGenerator::Argument::Value),
+        ResumeMode = static_cast<int32_t>(JSGenerator::Argument::ResumeMode),
+        Frame,
+        NumberOfArguments = Frame,
+    };
+
     using State = JSGenerator::State;
     using ResumeMode = JSGenerator::ResumeMode;
 

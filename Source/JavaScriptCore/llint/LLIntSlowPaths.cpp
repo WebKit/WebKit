@@ -742,18 +742,20 @@ LLINT_SLOW_PATH_DECL(slow_path_save_generator_locals)
 {
     LLINT_BEGIN();
     auto bytecode = pc->as<OpSaveGeneratorLocals>();
-    JSLexicalEnvironment* environment = uncheckedDowncast<JSLexicalEnvironment>(getNonConstantOperand(callFrame, bytecode.m_scope));
+    JSCell* frame = getNonConstantOperand(callFrame, bytecode.m_frame).asCell();
+    CodeType codeType = codeBlock->codeType();
+    validateGeneratorFrameSlots(codeType, frame, bytecode.m_firstSlot, bytecode.m_numberOfSlots);
     bool storedCell = false;
-    forEachLiveGeneratorLocal(codeBlock, bytecode, [&](VirtualRegister local, ScopeOffset offset) {
+    forEachLiveGeneratorLocal(codeBlock, bytecode, [&](VirtualRegister local, unsigned slot) {
         JSValue value = getNonConstantOperand(callFrame, local);
         storedCell |= value && value.isCell();
-        environment->variableAt(offset).setWithoutWriteBarrier(value);
+        generatorFrameSlot(codeType, frame, slot).setWithoutWriteBarrier(value);
     });
-    forEachClearedGeneratorSlot(codeBlock, bytecode, [&](ScopeOffset offset) {
-        environment->variableAt(offset).setWithoutWriteBarrier(jsUndefined());
+    forEachClearedGeneratorSlot(codeBlock, bytecode, [&](unsigned slot) {
+        generatorFrameSlot(codeType, frame, slot).setWithoutWriteBarrier(jsUndefined());
     });
     if (storedCell)
-        vm.writeBarrier(environment);
+        vm.writeBarrier(frame);
     LLINT_END();
 }
 
@@ -761,10 +763,12 @@ LLINT_SLOW_PATH_DECL(slow_path_restore_generator_locals)
 {
     LLINT_BEGIN();
     auto bytecode = pc->as<OpRestoreGeneratorLocals>();
-    JSLexicalEnvironment* environment = uncheckedDowncast<JSLexicalEnvironment>(getNonConstantOperand(callFrame, bytecode.m_scope));
+    JSCell* frame = getNonConstantOperand(callFrame, bytecode.m_frame).asCell();
+    CodeType codeType = codeBlock->codeType();
+    validateGeneratorFrameSlots(codeType, frame, bytecode.m_firstSlot, codeBlock->bitVector(bytecode.m_liveLocals).bitCount());
     unsigned valueProfile = bytecode.m_valueProfile;
-    forEachLiveGeneratorLocal(codeBlock, bytecode, [&](VirtualRegister local, ScopeOffset offset) {
-        JSValue value = environment->variableAt(offset).get();
+    forEachLiveGeneratorLocal(codeBlock, bytecode, [&](VirtualRegister local, unsigned slot) {
+        JSValue value = generatorFrameSlot(codeType, frame, slot).get();
         callFrame->uncheckedR(local) = value;
         codeBlock->valueProfileForOffset(valueProfile++).m_buckets[0] = JSValue::encode(value);
     });
