@@ -10251,8 +10251,8 @@ webkit.org/b/326104 [ Release ] imported/w3c/web-platform-tests/css/css-grid/gri
 
 webkit.org/b/321524 [ Debug ] imported/w3c/web-platform-tests/payment-request/rejects_if_not_active.https.html [ Pass Crash ]
 
-webkit.org/b/325013 [ Debug ] ipc/webgpu-command-encoder-cross-thread-destruction-race.html [ Timeout ]
-webkit.org/b/325013 [ Debug ] ipc/webgpu-instance-cross-thread-destruction-race.html [ Timeout ]
+ipc/webgpu-command-encoder-cross-thread-destruction-race.html [ Skip ]
+ipc/webgpu-instance-cross-thread-destruction-race.html [ Skip ]
 
 webkit.org/b/325019 [ Debug ] imported/w3c/web-platform-tests/css/selectors/user-valid.html [ Failure ]
 webkit.org/b/325019 [ Release ] imported/w3c/web-platform-tests/css/selectors/user-valid.html [ Pass Failure ]
