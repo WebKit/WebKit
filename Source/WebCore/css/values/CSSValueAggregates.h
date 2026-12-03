@@ -980,11 +980,15 @@ template<typename T> struct CommaSeparatedRefCountedFixedVector {
 template<typename T> inline constexpr auto TreatAsRangeLike<CommaSeparatedRefCountedFixedVector<T>> = true;
 template<typename T> inline constexpr auto SerializationSeparator<CommaSeparatedRefCountedFixedVector<T>> = SerializationSeparatorType::Comma;
 
-// Wraps a `markable` type and enforces the invariant that it is either created with a non-empty value or the provided keyword.
+// Pass as the `Traits` of `ValueOrKeyword` to store the value in a `std::optional` even when the type has `MarkableTraits`.
+struct ValueOrKeywordForcesStdOptional { };
+
+// Wraps a type (in a `Markable` when `Traits` allows, otherwise a `std::optional`) and enforces the invariant that it is either created with a non-empty value or the provided keyword.
 template<typename T, typename K, typename Traits = MarkableTraits<T>> struct ValueOrKeyword {
     using Base = ValueOrKeyword<T, K, Traits>;
     using Value = T;
     using Keyword = K;
+    using Storage = std::conditional_t<MarkableTraitsFor<Traits, T>, Markable<Value, Traits>, std::optional<Value>>;
 
     constexpr ValueOrKeyword(Keyword)
     {
@@ -1022,7 +1026,7 @@ protected:
     {
     }
 
-    Markable<Value, Traits> m_value { };
+    Storage m_value { };
 };
 
 template<typename T, typename K, typename Traits> inline constexpr auto TreatAsVariantLike<ValueOrKeyword<T, K, Traits>> = true;
