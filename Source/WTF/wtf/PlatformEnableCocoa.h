@@ -1073,7 +1073,7 @@
 #endif
 
 #if !defined(ENABLE_WEBGL_WEBGPU)
-#define ENABLE_WEBGL_WEBGPU 1
+#define ENABLE_WEBGL_WEBGPU ENABLE_WEBGPU
 #endif
 
 #if !defined(ENABLE_WEBGPU_SWIFT) \
