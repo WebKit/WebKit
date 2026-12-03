@@ -59,6 +59,9 @@ if (is_test_mode_enabled and not is_dev_instance):
 
 ALLOWED_HOSTS = ['*']
 
+# TLS is terminated before the app; trust the scheme reported by the reverse proxy.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
 
 # Application definition
 
@@ -116,7 +119,7 @@ if is_test_mode_enabled or is_dev_instance:
 else:
     DATABASES = {
         'default': {
-            'ENGINE': 'django.db.backends.postgresql_psycopg2',
+            'ENGINE': 'django.db.backends.postgresql',
             'NAME': util.load_password('DB_NAME'),
             'USER': util.load_password('DB_USERNAME'),
             'PASSWORD': util.load_password('DB_PASSWORD'),
@@ -154,8 +157,6 @@ TIME_ZONE = 'America/Los_Angeles'
 
 USE_I18N = True
 
-USE_L10N = True
-
 USE_TZ = True
 
 
@@ -163,3 +164,5 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/1.11/howto/static-files/
 
 STATIC_URL = '/static/'
+
+DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'

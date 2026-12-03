@@ -20,7 +20,7 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-from django.conf.urls import url
+from django.urls import re_path
 
 from ews.views.index import Index
 from ews.views.results import Results
@@ -30,11 +30,11 @@ from ews.views.statusbubble import StatusBubble
 app_name = 'ews'
 urlpatterns = [
     # ex: /
-    url(r'^$', Index.as_view(), name='index'),
+    re_path(r'^$', Index.as_view(), name='index'),
     # ex: /results/
-    url(r'^results/$', Results.as_view(), name='results'),
+    re_path(r'^results/$', Results.as_view(), name='results'),
     # ex: /status/5
-    url(r'^status/(?P<change_id>[a-fA-F0-9]+)/$', Status.as_view(), name='status'),
+    re_path(r'^status/(?P<change_id>[a-fA-F0-9]+)/$', Status.as_view(), name='status'),
     # ex: /status-bubble/5 , /status-bubble/ac980a0f
-    url(r'^status-bubble/(?P<change_id>[a-fA-F0-9]+)/$', StatusBubble.as_view(), name='statusbubble'),
+    re_path(r'^status-bubble/(?P<change_id>[a-fA-F0-9]+)/$', StatusBubble.as_view(), name='statusbubble'),
 ]
