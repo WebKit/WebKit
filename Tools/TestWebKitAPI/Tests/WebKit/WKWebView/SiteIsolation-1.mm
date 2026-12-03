@@ -1218,6 +1218,31 @@ TEST(SiteIsolation, UserInterfaceLayoutDirectionInCrossOriginIframe)
     }));
 }
 
+TEST(SiteIsolation, MediaDocumentInCrossOriginIframeRequiresUserGestureToPlay)
+{
+    RetainPtr<NSData> videoData = [NSData dataWithContentsOfFile:[NSBundle.test_resourcesBundle pathForResource:@"test-mse" ofType:@"mp4"] options:0 error:NULL];
+    HTTPResponse videoResponse { videoData.get() };
+    videoResponse.setHeaderField("Content-Type"_s, "video/mp4"_s);
+
+    HTTPServer server({
+        { "/mainframe"_s, { "<iframe src='https://webkit.org/test-mse.mp4'></iframe>"_s } },
+        { "/test-mse.mp4"_s, videoResponse }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    configuration.get().mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeAll;
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    RetainPtr childFrame = [webView firstChildFrame];
+
+    // The media document's video has the autoplay attribute, which is attempted once it has enough data.
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView objectByEvaluatingJavaScript:@"document.querySelector('video')?.readyState ?? 0" inFrame:childFrame.get()] intValue] == 4;
+    }));
+    EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"document.querySelector('video').paused" inFrame:childFrame.get()] boolValue]);
+}
+
 TEST(SiteIsolation, BackgroundExtendsBeyondPageInCrossOriginIframe)
 {
     HTTPServer server({

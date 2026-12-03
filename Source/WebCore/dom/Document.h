@@ -1347,6 +1347,7 @@ public:
 
     WEBCORE_EXPORT Document* mainFrameDocument() const;
     bool isTopDocument() const { return mainFrameDocument() == this; }
+    bool isTopLevelMediaDocument() const;
 
     RefPtr<Document> sameOriginTopLevelTraversable() const;
 
