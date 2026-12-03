@@ -1,0 +1,48 @@
+This tests that a table's title UI element is its caption.
+
+#plain titleUIElement: #plainCaption
+#noCaption titleUIElement: null
+#captionAndLabelledby titleUIElement: #externalLabel
+#captionAndAriaLabel titleUIElement: null
+#twoCaptions titleUIElement: #firstCaption
+#displayNoneCaption titleUIElement: null
+#grid titleUIElement: #gridCaption
+#outerTable titleUIElement: null
+#innerTable titleUIElement: #innerCaption
+PASS: accessibilityController.accessibleElementById('plain').title === 'AXTitle: Quarterly results'
+
+Adding a caption.
+PASS: titleUIElementIdentifier('captionAdded') === '#captionAddedCaption'
+
+Removing a caption.
+PASS: titleUIElementIdentifier('captionRemoved') === 'null'
+
+Changing a caption's text.
+PASS: titleUIElementIdentifier('captionTextChanged') === '#captionTextChangedCaption'
+PASS: accessibilityController.accessibleElementById('captionTextChanged').title === 'AXTitle: After'
+PASS: titleUIElementIdentifier('captionTextChanged') === '#captionTextChangedCaption'
+
+Adding an element to a caption.
+PASS: titleUIElementIdentifier('captionChildAdded') === '#captionChildAddedCaption'
+PASS: accessibilityController.accessibleElementById('captionChildAdded').title === 'AXTitle: Child added'
+PASS: titleUIElementIdentifier('captionChildAdded') === '#captionChildAddedCaption'
+
+Showing a display: none caption.
+PASS: titleUIElementIdentifier('captionShown') === '#captionShownCaption'
+
+Hiding the caption again.
+PASS: titleUIElementIdentifier('captionShown') === 'null'
+
+Inserting a wrapper containing a captioned table.
+PASS: titleUIElementIdentifier('insertedTable') === '#insertedCaption'
+
+Adding aria-label to a captioned table.
+PASS: titleUIElementIdentifier('plain') === 'null'
+
+Removing the aria-label again.
+PASS: titleUIElementIdentifier('plain') === '#plainCaption'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

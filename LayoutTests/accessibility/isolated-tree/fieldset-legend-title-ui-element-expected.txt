@@ -16,6 +16,11 @@ This tests that a fieldset's title UI element is its legend.
 #outerWithoutLegend titleUIElement: null
 #innerWithLegend titleUIElement: #innerLegend
 
+Adding an element to a legend.
+PASS: titleUIElementIdentifier('legendChildAdded') === '#legendChildAddedLegend'
+PASS: accessibilityController.accessibleElementById('legendChildAdded').title === 'AXTitle: Child added'
+PASS: titleUIElementIdentifier('legendChildAdded') === '#legendChildAddedLegend'
+
 PASS successfullyParsed is true
 
 TEST COMPLETE
@@ -47,4 +52,6 @@ Shallow
 Name:
 
 Inner
+Name:
+Child added
 Name:

@@ -103,6 +103,7 @@
 #include "HTMLProgressElement.h"
 #include "HTMLSelectElement.h"
 #include "HTMLSummaryElement.h"
+#include "HTMLTableCaptionElement.h"
 #include "HTMLTableElement.h"
 #include "HTMLTablePartElement.h"
 #include "HTMLTableRowElement.h"
@@ -4906,6 +4907,10 @@ void AXObjectCache::handleAttributeChange(Element* element, const QualifiedName&
             if (oldValue.isEmpty() || newValue.isEmpty())
                 axObject->updateRole();
         }
+
+        // ARIA labeling takes precedence over a table's caption, so the caption's LabelFor relation may need to be added or removed.
+        if (is<HTMLTableElement>(*element))
+            relationsNeedUpdate(true);
         handleTextChanged(axObject.get());
     } else if (attrName == aria_checkedAttr)
         checkedStateChanged(*element);
@@ -5124,6 +5129,10 @@ void AXObjectCache::updateLabeledBy(Element* element)
 
     bool changedRelation = removeRelation(*element, AXRelation::LabeledBy);
     changedRelation |= addRelation(*element, aria_labelledbyAttr);
+    // Removing the LabeledBy relations also dropped any that come from the element's own content, like a fieldset's
+    // legend or a table's caption, so add those back too.
+    if (isAnyOf<HTMLFieldSetElement, HTMLTableElement>(*element))
+        addLabelForRelation(*element);
     if (changedRelation)
         dirtyIsolatedTreeRelations();
 }
@@ -6647,6 +6656,18 @@ void AXObjectCache::performDeferredCacheUpdate(ForceLayout forceLayout)
                 markRelationsDirty();
             }
 
+            if (RefPtr table = dynamicDowncast<HTMLTableElement>(*element)) {
+                // A table was added or removed. Only one with a caption has a relation to update.
+                m_elementsWithRelationAttributes.add(*table);
+                if (table->caption())
+                    markRelationsDirty();
+            } else if (is<HTMLTableCaptionElement>(*element)) {
+                // A caption (which can label a table) was added or removed.
+                if (RefPtr parentTable = dynamicDowncast<HTMLTableElement>(element->parentNode()))
+                    m_elementsWithRelationAttributes.add(*parentTable);
+                markRelationsDirty();
+            }
+
 #if PLATFORM(COCOA)
             if (m_formActivityMonitor && element->isConnected())
                 m_formActivityMonitor->onChangedContent(*element);
@@ -7981,7 +8002,7 @@ void AXObjectCache::updateRelationsForTree(ContainerNode& rootNode)
         // For instance, LabelFor in HTMLLabelElements.
         addLabelForRelation(element);
 
-        if (hasRelationAttribute || is<HTMLLabelElement>(element.get()) || is<HTMLFieldSetElement>(element.get()))
+        if (hasRelationAttribute || isAnyOf<HTMLLabelElement, HTMLFieldSetElement, HTMLTableElement>(element))
             m_elementsWithRelationAttributes.add(element);
     }
 }
@@ -8119,6 +8140,12 @@ void AXObjectCache::addLabelForRelation(Element& origin)
         CheckedPtr legendRenderer = fieldsetRenderer ? fieldsetRenderer->findFieldsetLegend(RenderBlock::FieldsetIncludeFloatingOrOutOfFlow) : nullptr;
         if (RefPtr legend = legendRenderer ? legendRenderer->element() : nullptr)
             addedRelation |= addRelation(*legend, origin, AXRelation::LabelFor);
+    }
+
+    if (RefPtr table = dynamicDowncast<HTMLTableElement>(origin)) {
+        // A table is labeled by its first caption child, unless that caption is hidden.
+        if (RefPtr caption = table->caption(); caption && (caption->renderer() || caption->hasDisplayContents()))
+            addedRelation |= addRelation(*caption, origin, AXRelation::LabelFor);
     }
 
     if (addedRelation)

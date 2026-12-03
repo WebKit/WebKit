@@ -96,6 +96,12 @@ Name: <input type="text">
 </div>
 </fieldset>
 
+<!-- 15: a legend that gains an element child is still the title UI element. -->
+<fieldset id="legendChildAdded">
+<legend id="legendChildAddedLegend">Child</legend>
+Name: <input type="text">
+</fieldset>
+
 <script>
 var output = "This tests that a fieldset's title UI element is its legend.\n\n";
 
@@ -131,9 +137,17 @@ if (window.accessibilityController) {
         "innerWithLegend",
     ];
 
-    setTimeout(function() {
+    setTimeout(async function() {
         for (var fieldsetId of fieldsetIds)
             output += `#${fieldsetId} titleUIElement: ${titleUIElementIdentifier(fieldsetId)}\n`;
+
+        output += "\nAdding an element to a legend.\n";
+        output += expect("titleUIElementIdentifier('legendChildAdded')", "'#legendChildAddedLegend'");
+        var bold = document.createElement("b");
+        bold.textContent = " added";
+        document.getElementById("legendChildAddedLegend").appendChild(bold);
+        output += await expectAsync("accessibilityController.accessibleElementById('legendChildAdded').title", "'AXTitle: Child added'");
+        output += expect("titleUIElementIdentifier('legendChildAdded')", "'#legendChildAddedLegend'");
 
         debug(output);
         finishJSTest();
