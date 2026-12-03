@@ -67,7 +67,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 inline TriState foldComparisonWithRange(NodeType op, int64_t min, int64_t max, int64_t right)
 {
@@ -6316,7 +6316,7 @@ void AbstractInterpreter<AbstractStateType>::executeDoubleUnaryOpEffects(Node* n
     setNonCellTypeForNode(node, type);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

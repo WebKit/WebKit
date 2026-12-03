@@ -30,7 +30,7 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 enum class AbstractInterpreterClobberState : uint8_t {
     NotClobbered,
@@ -46,7 +46,7 @@ inline AbstractInterpreterClobberState mergeClobberStates(AbstractInterpreterClo
     return static_cast<AbstractInterpreterClobberState>(std::max(aInt, bInt));
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

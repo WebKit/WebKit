@@ -31,7 +31,7 @@
 #include <wtf/StdLibExtras.h>
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class SwitchCase {
 public:
@@ -58,6 +58,6 @@ private:
     FrequentedBlock m_target;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

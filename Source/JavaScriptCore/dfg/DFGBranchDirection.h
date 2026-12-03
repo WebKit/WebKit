@@ -27,7 +27,7 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 enum BranchDirection : uint8_t {
     // This is not a branch and so there is no branch direction, or
@@ -64,6 +64,6 @@ static inline bool branchCondition(BranchDirection branchDirection)
     return false;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

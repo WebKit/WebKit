@@ -32,7 +32,7 @@
 #include "DFGSpeculativeJIT.h"
 #include "DirectArguments.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 // This calls operationCreateDirectArguments but then restores the value of lengthGPR.
 class CallCreateDirectArgumentsSlowPathGenerator final : public JumpingSlowPathGenerator<MacroAssembler::JumpList> {
@@ -67,6 +67,6 @@ private:
     Vector<SilentRegisterSavePlan, 2> m_plans;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

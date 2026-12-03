@@ -29,7 +29,7 @@
 
 #include "DFGGraph.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 // This phase is used to determine if a node can safely run at a new location.
 // It is important to note that returning false does not mean it's definitely 
@@ -886,6 +886,6 @@ bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool igno
     return false;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

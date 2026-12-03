@@ -42,7 +42,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace Yarr {
+namespace JSC::Yarr {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(BytecodePattern);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ByteDisjunction);
@@ -3076,7 +3076,6 @@ static_assert(sizeof(BackTrackInfoParenthesesOnce) == (YarrStackSpaceForBackTrac
 static_assert(sizeof(BackTrackInfoParenthesesTerminal) == (YarrStackSpaceForBackTrackInfoParenthesesTerminal * sizeof(uintptr_t)));
 static_assert(sizeof(Interpreter<char16_t>::BackTrackInfoParentheses) <= (YarrStackSpaceForBackTrackInfoParentheses * sizeof(uintptr_t)));
 
-
-} }
+}
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

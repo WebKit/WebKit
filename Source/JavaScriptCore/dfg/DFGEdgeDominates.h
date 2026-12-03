@@ -30,7 +30,7 @@
 #include "DFGDominators.h"
 #include "DFGGraph.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class EdgeDominates {
     static constexpr bool verbose = false;
@@ -66,6 +66,6 @@ inline bool edgesDominate(Graph& graph, Node* node, BasicBlock* block)
     return edgeDominates.result();
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

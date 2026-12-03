@@ -34,7 +34,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class JS_EXPORT_PRIVATE MemoryValue : public Value {
 public:
@@ -159,7 +159,7 @@ private:
     bool m_controlDependent : 1 { true };
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

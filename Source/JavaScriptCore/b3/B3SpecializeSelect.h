@@ -27,7 +27,7 @@
 
 #if ENABLE(B3_JIT)
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class Procedure;
 
@@ -40,6 +40,6 @@ class Procedure;
 
 bool specializeSelect(Procedure&);
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

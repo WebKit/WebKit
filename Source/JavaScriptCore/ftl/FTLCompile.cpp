@@ -49,7 +49,7 @@
 #include "PCToCodeOriginMap.h"
 #include "ThunkGenerators.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 using namespace DFG;
 
@@ -407,7 +407,7 @@ void compile(State& state, Safepoint::Result& safepointResult)
 
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)
 

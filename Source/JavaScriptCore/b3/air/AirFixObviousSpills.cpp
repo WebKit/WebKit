@@ -40,7 +40,7 @@
 #include <wtf/IndexMap.h>
 #include <wtf/ListDump.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 namespace {
 
@@ -752,7 +752,7 @@ void fixObviousSpills(Code& code)
     fixObviousSpills.run();
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

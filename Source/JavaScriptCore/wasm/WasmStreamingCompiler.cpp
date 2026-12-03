@@ -40,7 +40,7 @@
 
 #if ENABLE(WEBASSEMBLY)
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 StreamingCompiler::StreamingCompiler(VM& vm, CompilerMode compilerMode, JSGlobalObject* globalObject, JSPromise* promise, JSObject* importObject, std::optional<WebAssemblyCompileOptions>&& compileOptions, const SourceCode& source, String wasmSourceURL, uint64_t requestIdentifier)
     : m_vm(vm)
@@ -286,7 +286,6 @@ JSGlobalObject* StreamingCompiler::globalObjectIfActive()
     return uncheckedDowncast<JSGlobalObject>(ticket->dependencies()[0]);
 }
 
-
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

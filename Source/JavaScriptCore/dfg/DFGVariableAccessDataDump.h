@@ -29,7 +29,7 @@
 
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Graph;
 class VariableAccessData;
@@ -45,6 +45,6 @@ private:
     VariableAccessData* m_data;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

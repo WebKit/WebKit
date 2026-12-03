@@ -28,7 +28,7 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void NodeFlowProjection::dump(PrintStream& out) const
 {
@@ -43,7 +43,7 @@ void NodeFlowProjection::dump(PrintStream& out) const
     out.print("shadow(", node(), ")");
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

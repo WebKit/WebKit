@@ -46,7 +46,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class GPRTemporary;
 class JSValueOperand;
@@ -2753,7 +2753,7 @@ private:
 #define DFG_TYPE_CHECK(source, edge, typesPassedThrough, jumpToFail) \
     DFG_TYPE_CHECK_WITH_EXIT_KIND(BadType, source, edge, typesPassedThrough, jumpToFail)
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

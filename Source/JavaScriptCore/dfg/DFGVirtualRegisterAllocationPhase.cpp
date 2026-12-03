@@ -32,7 +32,7 @@
 #include "DFGScoreBoard.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class VirtualRegisterAllocationPhase : public Phase {
 public:
@@ -130,6 +130,6 @@ bool performVirtualRegisterAllocation(Graph& graph)
     return runPhase<VirtualRegisterAllocationPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

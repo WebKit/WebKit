@@ -46,9 +46,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include <wtf/text/StringBuilder.h>
 #include <wtf/text/StringView.h>
 
-namespace JSC {
-
-namespace Wasm {
+namespace JSC::Wasm {
 
 class VirtualAddress;
 class IPIntCallee;
@@ -346,8 +344,7 @@ inline StringView getErrorReply(ProtocolError error)
     }
 }
 
-} // namespace Wasm
-} // namespace JSC
+} // namespace JSC::Wasm
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

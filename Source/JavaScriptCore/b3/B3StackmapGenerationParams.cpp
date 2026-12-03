@@ -34,7 +34,7 @@
 #include "B3StackmapValue.h"
 #include "B3ValueInlines.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 const RegisterSet& StackmapGenerationParams::usedRegisters() const
 {
@@ -105,7 +105,7 @@ Origin StackmapGenerationParams::origin() const
     return m_value->origin();
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

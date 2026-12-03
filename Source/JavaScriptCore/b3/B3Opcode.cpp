@@ -32,7 +32,7 @@
 IGNORE_RETURN_TYPE_WARNINGS_BEGIN
 #endif
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 std::optional<Opcode> invertedCompare(Opcode opcode, Type type)
 {
@@ -88,7 +88,7 @@ Opcode storeOpcode(Bank bank, Width width)
     ASSERT_NOT_REACHED();
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 #if !ASSERT_ENABLED
 IGNORE_RETURN_TYPE_WARNINGS_END
 #endif

@@ -40,8 +40,7 @@
 #include <wtf/Vector.h>
 #include <wtf/text/WTFString.h>
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 struct Type;
 class FunctionCodeIndex;
@@ -73,7 +72,6 @@ public:
     mutable std::optional<String> cachedDeclaredName;
 };
 
-} // namespace Wasm
-} // namespace JSC
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY_DEBUGGER)

@@ -43,7 +43,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace Yarr {
+namespace JSC::Yarr {
 
 #include "RegExpJitTables.h"
 
@@ -3896,6 +3896,6 @@ std::optional<WTF::BitSet<256>> computeFirstCharacterBitmap(StringView patternSt
     return bitmap;
 }
 
-} } // namespace JSC::Yarr
+} // namespace JSC::Yarr
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

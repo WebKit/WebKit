@@ -38,7 +38,7 @@
 #include "JSCPtrTag.h"
 #include "MathCommon.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 std::pair<BasicBlock*, Value*> powDoubleInt32(Procedure& procedure, BasicBlock* start, Origin origin, Value* x, Value* y)
 {
@@ -118,7 +118,7 @@ std::pair<BasicBlock*, Value*> powDoubleInt32(Procedure& procedure, BasicBlock* 
     return std::make_pair(continuation, finalResultPhi);
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

@@ -33,7 +33,7 @@
 #include "AirStackSlot.h"
 #include "B3Value.h"
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 template<typename Thing, typename Functor>
 void Inst::forEach(NOESCAPE const Functor& functor)
@@ -430,6 +430,6 @@ inline bool isVectorSwizzle2Valid(const Inst& inst)
 #endif
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

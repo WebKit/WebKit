@@ -36,7 +36,7 @@
 #include <wtf/SequesteredMalloc.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class Procedure;
 
@@ -89,6 +89,6 @@ inline DeepVariableDump deepDump(const Variable* variable)
     return DeepVariableDump(variable);
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

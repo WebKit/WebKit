@@ -43,7 +43,7 @@
 #include "PutByStatus.h"
 #include "StructureCache.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 static bool isZeroBigInt(JSValue& value)
 {
@@ -2791,7 +2791,7 @@ bool performConstantFolding(Graph& graph)
     return runPhase<ConstantFoldingPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

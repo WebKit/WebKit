@@ -31,7 +31,7 @@
 
 using WTF::Range;
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 // Alias analysis in B3 is done by checking if two integer ranges overlap. This is powerful enough
 // to be used for TBAA-style alias analysis used by the DFG, FTL, and LLVM: you just turn each node
@@ -41,6 +41,6 @@ namespace JSC { namespace B3 {
 
 using HeapRange = Range<uint64_t>;
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

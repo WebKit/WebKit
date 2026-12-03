@@ -42,7 +42,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class FixupPhase : public Phase {
 public:
@@ -5889,7 +5889,7 @@ bool performFixup(Graph& graph)
     return runPhase<FixupPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

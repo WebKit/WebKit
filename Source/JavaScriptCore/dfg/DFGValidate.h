@@ -29,12 +29,12 @@
 
 #include "DFGGraph.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 enum GraphDumpMode { DontDumpGraph, DumpGraph };
 
 void validate(Graph&, GraphDumpMode = DumpGraph, UTF8CString graphDumpBeforePhase = { });
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

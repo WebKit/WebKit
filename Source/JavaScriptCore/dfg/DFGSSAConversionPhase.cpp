@@ -38,7 +38,7 @@
 #include "JSCJSValueInlines.h"
 #include "OperandsInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class SSAConversionPhase : public Phase {
     static constexpr bool verbose = false;
@@ -491,7 +491,7 @@ bool performSSAConversion(Graph& graph)
     return result;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

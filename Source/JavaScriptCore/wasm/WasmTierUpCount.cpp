@@ -31,7 +31,7 @@
 #include "WasmOSREntryData.h"
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(TierUpCount);
 
@@ -55,6 +55,6 @@ OSREntryData& TierUpCount::osrEntryData(uint32_t loopIndex)
     return *m_osrEntryData[loopIndex];
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY_OMGJIT) || ENABLE(WEBASSEMBLY_BBQJIT)

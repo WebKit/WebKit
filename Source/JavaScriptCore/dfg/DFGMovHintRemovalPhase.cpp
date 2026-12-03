@@ -36,7 +36,7 @@
 #include "OperandsInlines.h"
 #include <wtf/IndexMap.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 namespace {
 
@@ -217,7 +217,7 @@ bool performMovHintRemoval(Graph& graph)
     return runPhase<MovHintRemovalPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

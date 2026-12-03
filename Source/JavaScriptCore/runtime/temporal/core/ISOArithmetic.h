@@ -34,8 +34,7 @@
 #include <JavaScriptCore/TemporalCoreTypes.h>
 #include <JavaScriptCore/TemporalObject.h>
 
-namespace JSC {
-namespace TemporalCore {
+namespace JSC::TemporalCore {
 
 JS_EXPORT_PRIVATE ISO8601::PlainYearMonth balanceISOYearMonth(int64_t year, int64_t month);
 
@@ -59,5 +58,4 @@ struct RoundedISODateTime {
 };
 JS_EXPORT_PRIVATE RoundedISODateTime roundISODateTime(ISO8601::PlainDate, ISO8601::PlainTime, Int128 incrementNs, TemporalUnit, RoundingMode);
 
-} // namespace TemporalCore
-} // namespace JSC
+} // namespace JSC::TemporalCore

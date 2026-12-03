@@ -32,7 +32,7 @@
 #include "FTLForOSREntryJITCode.h"
 #include "JumpTable.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 JITData::JITData(unsigned propertyCacheSize, unsigned poolSize, const JITCode& jitCode, ExitJumpTable&& exitJumpTable)
     : Base(propertyCacheSize, poolSize)
@@ -458,6 +458,6 @@ void JITCode::finalizeOSREntrypoints(Vector<OSREntryData>&& osrEntry)
     m_osrEntry = WTF::move(osrEntry);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

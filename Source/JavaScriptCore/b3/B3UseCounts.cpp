@@ -31,7 +31,7 @@
 #include "B3Procedure.h"
 #include "B3ValueInlines.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 UseCounts::UseCounts(Procedure& procedure)
     : m_counts(procedure.values().size())
@@ -64,6 +64,6 @@ UseCountsWithoutUsingInstructions::UseCountsWithoutUsingInstructions(Procedure& 
     }
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

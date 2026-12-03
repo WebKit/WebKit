@@ -33,8 +33,7 @@
 #include <stdint.h>
 #include <string_view>
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 // The dyld exports trie of one Mach-O image: a prefix tree over exported symbol
 // names, whose terminals say how to compute each symbol's address.
@@ -63,7 +62,6 @@ public:
     static std::expected<Export, Failure> lookUp(std::span<const uint8_t> trie, std::string_view name);
 };
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #endif // ENABLE(LIB_JSC_TOOLS) && OS(DARWIN)

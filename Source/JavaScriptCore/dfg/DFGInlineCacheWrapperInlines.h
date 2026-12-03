@@ -30,7 +30,7 @@
 #include "DFGInlineCacheWrapper.h"
 #include "DFGSlowPathGenerator.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 template<typename GeneratorType>
 void InlineCacheWrapper<GeneratorType>::finalize(LinkBuffer& fastPath, LinkBuffer& slowPath)
@@ -40,6 +40,6 @@ void InlineCacheWrapper<GeneratorType>::finalize(LinkBuffer& fastPath, LinkBuffe
         m_generator.finalize(fastPath, slowPath);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

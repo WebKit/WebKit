@@ -36,8 +36,7 @@
 #include <JavaScriptCore/TemporalEnums.h>
 #include <optional>
 
-namespace JSC {
-namespace TemporalCore {
+namespace JSC::TemporalCore {
 
 JS_EXPORT_PRIVATE RoundingMode negateTemporalRoundingMode(RoundingMode);
 
@@ -54,5 +53,4 @@ JS_EXPORT_PRIVATE Int128 roundNumberToIncrementInt128(Int128 x, Int128 increment
 
 JS_EXPORT_PRIVATE TemporalResult<void> validateTemporalRoundingIncrement(double increment, std::optional<double> dividend, Inclusivity);
 
-} // namespace TemporalCore
-} // namespace JSC
+} // namespace JSC::TemporalCore

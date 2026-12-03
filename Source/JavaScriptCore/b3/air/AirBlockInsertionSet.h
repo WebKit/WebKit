@@ -32,7 +32,7 @@
 #include <wtf/Insertion.h>
 #include <wtf/Vector.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 class InsertionSet;
 
@@ -47,6 +47,6 @@ public:
     // https://bugs.webkit.org/show_bug.cgi?id=169253
 };
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

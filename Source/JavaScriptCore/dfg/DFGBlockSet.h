@@ -30,7 +30,7 @@
 #include "DFGBasicBlock.h"
 #include <wtf/BitVector.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Graph;
 
@@ -144,6 +144,6 @@ private:
     BlockSet& m_set;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

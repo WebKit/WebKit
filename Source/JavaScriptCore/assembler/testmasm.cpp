@@ -176,13 +176,11 @@ static void printInternal(PrintStream& out, void* value)
 
 } // namespace WTF
 
-namespace JSC {
-namespace Probe {
+namespace JSC::Probe {
 
 NODELETE JS_EXPORT_PRIVATE void* probeStateForContext(Probe::Context&);
 
-} // namespace Probe
-} // namespace JSC
+} // namespace JSC::Probe
 
 using namespace JSC;
 

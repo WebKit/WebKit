@@ -30,7 +30,7 @@
 #include <wtf/StdLibExtras.h>
 #include <wtf/Vector.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 // B3::Procedure and Air::Code have a lot of collections of indexed things. This has all of the
 // logic.
@@ -181,6 +181,6 @@ private:
     Vector<size_t, 0, UnsafeVectorOverflow> m_indexFreeList;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(DFG_JIT)

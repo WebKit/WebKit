@@ -37,7 +37,7 @@
 #include <wtf/TZoneMalloc.h>
 #include <wtf/text/WTFString.h>
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 struct DatabaseIDType;
 using DatabaseID = AtomicObjectIdentifier<DatabaseIDType>;
@@ -89,4 +89,4 @@ private:
     Lock m_lock;
 };
 
-} } // namespace JSC::Profiler
+} // namespace JSC::Profiler

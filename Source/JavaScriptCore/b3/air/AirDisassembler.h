@@ -38,7 +38,7 @@ namespace JSC {
 class CCallHelpers;
 class LinkBuffer;
 
-namespace B3 { namespace Air {
+namespace B3::Air {
 
 class BasicBlock;
 class Code;
@@ -67,6 +67,7 @@ private:
     MacroAssembler::Label m_latePathEnd;
 };
 
-} } } // namespace JSC::B3::Air
+} // namespace B3::Air
+} // namespace JSC
 
 #endif // ENABLE(B3_JIT)

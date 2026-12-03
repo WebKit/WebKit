@@ -44,8 +44,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include <wtf/text/StringBuilder.h>
 #include <wtf/text/WTFString.h>
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ModuleManager);
 
@@ -255,7 +254,6 @@ void ModuleManager::amortizedCleanupIfNeeded()
         sweepDeadInstances();
 }
 
-}
 } // namespace JSC::Wasm
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

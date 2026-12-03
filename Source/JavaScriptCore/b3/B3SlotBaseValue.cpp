@@ -30,7 +30,7 @@
 
 #include "AirStackSlot.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 SlotBaseValue::~SlotBaseValue() = default;
 
@@ -39,6 +39,6 @@ void SlotBaseValue::dumpMeta(CommaPrinter& comma, PrintStream& out) const
     out.print(comma, pointerDump(m_slot));
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

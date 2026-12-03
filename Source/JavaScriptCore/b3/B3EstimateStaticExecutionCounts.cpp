@@ -32,7 +32,7 @@
 #include "B3NaturalLoops.h"
 #include "B3Procedure.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 bool estimateStaticExecutionCounts(Procedure& procedure)
 {
@@ -46,6 +46,6 @@ bool estimateStaticExecutionCounts(Procedure& procedure)
     return true;
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

@@ -30,7 +30,7 @@
 #include "DFGBlockInsertionSet.h"
 #include <wtf/HashMap.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class CloneHelper {
 public:
@@ -400,6 +400,6 @@ BasicBlock* CloneHelper::cloneBlock(BasicBlock* const block, NOESCAPE const Cust
     CLONE_STATUS(VarargsLengthWithSpread, Special) \
     CLONE_STATUS(ZombieHint, Common)
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

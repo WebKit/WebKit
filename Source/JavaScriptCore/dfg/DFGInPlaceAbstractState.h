@@ -35,7 +35,7 @@
 #include "DFGNode.h"
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class InPlaceAbstractState {
     WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED(InPlaceAbstractState);
@@ -403,6 +403,6 @@ private:
     BranchDirection m_branchDirection; // This is only set for blocks that end in Branch and that execute to completion (i.e. m_isValid == true).
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

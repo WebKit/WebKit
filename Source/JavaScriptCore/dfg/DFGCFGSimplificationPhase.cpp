@@ -33,7 +33,7 @@
 #include "DFGPhase.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class CFGSimplificationPhase : public Phase {
 public:
@@ -382,7 +382,7 @@ bool performCFGSimplification(Graph& graph)
     return runPhase<CFGSimplificationPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

@@ -36,7 +36,7 @@
 #include "JSCJSValueInlines.h"
 #include "OperandsInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 namespace {
 
@@ -194,7 +194,7 @@ bool performPhantomInsertion(Graph& graph)
     return runPhase<PhantomInsertionPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

@@ -29,7 +29,7 @@
 
 #include "JITInlineCacheGenerator.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class SlowPathGenerator;
 
@@ -49,6 +49,6 @@ struct InlineCacheWrapper {
     SlowPathGenerator* m_slowPath;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

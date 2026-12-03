@@ -32,9 +32,7 @@
 #include <JavaScriptCore/GPRInfo.h>
 #include <JavaScriptCore/JITOperations.h>
 
-namespace JSC {
-
-namespace BaselineJITRegisters {
+namespace JSC::BaselineJITRegisters {
 
 namespace Call {
     static constexpr GPRReg calleeGPR { GPRInfo::regT0 };
@@ -42,15 +40,13 @@ namespace Call {
     static constexpr GPRReg callTargetGPR { GPRInfo::regT5 };
 }
 
-namespace CallDirectEval {
-    namespace SlowPath {
-        static constexpr GPRReg calleeFrameGPR { GPRInfo::regT0 };
-        static constexpr GPRReg scopeGPR { GPRInfo::regT1 };
-        static constexpr GPRReg thisValueGPR { GPRInfo::regT2 };
-        static constexpr GPRReg codeBlockGPR { GPRInfo::regT3 };
-        static constexpr GPRReg bytecodeIndexGPR { GPRInfo::regT4 };
-        static_assert(noOverlap(calleeFrameGPR, scopeGPR, thisValueGPR, codeBlockGPR, bytecodeIndexGPR), "Required for call to slow operation");
-    }
+namespace CallDirectEval::SlowPath {
+    static constexpr GPRReg calleeFrameGPR { GPRInfo::regT0 };
+    static constexpr GPRReg scopeGPR { GPRInfo::regT1 };
+    static constexpr GPRReg thisValueGPR { GPRInfo::regT2 };
+    static constexpr GPRReg codeBlockGPR { GPRInfo::regT3 };
+    static constexpr GPRReg bytecodeIndexGPR { GPRInfo::regT4 };
+    static_assert(noOverlap(calleeFrameGPR, scopeGPR, thisValueGPR, codeBlockGPR, bytecodeIndexGPR), "Required for call to slow operation");
 }
 
 namespace CheckTraps {
@@ -370,8 +366,6 @@ namespace PrivateBrand {
     static_assert(noOverlap(baseGPR, propertyGPR, propertyCacheGPR), "Required for DataIC");
 }
 
-} // namespace BaselineJITRegisters
-
-} // namespace JSC
+} // namespace JSC::BaselineJITRegisters
 
 #endif // ENABLE(JIT)

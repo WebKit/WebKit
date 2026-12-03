@@ -38,8 +38,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include "WasmModuleInformation.h"
 #include <wtf/DataLog.h>
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 void VirtualAddress::dump(PrintStream& out) const
 {
@@ -108,8 +107,7 @@ uint8_t* VirtualAddress::toPhysicalPC(JSWebAssemblyInstance& jsInstance)
     return nullptr;
 }
 
-} // namespace Wasm
-} // namespace JSC
+} // namespace JSC::Wasm
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

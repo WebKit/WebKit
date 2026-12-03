@@ -32,7 +32,7 @@
 #include "FTLAbbreviatedTypes.h"
 #include "FTLRecoveryOpcode.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 class AvailableRecovery {
 public:
@@ -70,6 +70,6 @@ private:
     LValue m_right;
 };
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

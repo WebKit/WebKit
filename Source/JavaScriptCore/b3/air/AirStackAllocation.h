@@ -29,7 +29,7 @@
 
 #include <wtf/Vector.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 class Code;
 class StackSlot;
@@ -55,7 +55,7 @@ void allocateEscapedStackSlots(Code&);
 // call after performing stack allocation.
 void updateFrameSizeBasedOnStackSlots(Code&);
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

@@ -33,7 +33,7 @@
 #include "B3NaturalLoops.h"
 #include "B3ValueInlines.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 bool ensureLoopPreHeaders(Procedure& proc)
 {
@@ -78,7 +78,7 @@ bool ensureLoopPreHeaders(Procedure& proc)
     return false;
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

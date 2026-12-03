@@ -25,7 +25,7 @@
 
 #pragma once
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 enum JettisonReason {
     NotJettisoned,
@@ -61,7 +61,7 @@ inline bool isSpeculationFailure(JettisonReason reason)
     RELEASE_ASSERT_NOT_REACHED();
 }
 
-} } // namespace JSC::Profiler
+} // namespace JSC::Profiler
 
 namespace WTF {
 

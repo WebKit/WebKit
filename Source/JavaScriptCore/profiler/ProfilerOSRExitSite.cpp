@@ -29,7 +29,7 @@
 #include "JSCInlines.h"
 #include <wtf/StringPrintStream.h>
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 Ref<JSON::Value> OSRExitSite::toJSON(Dumper&) const
 {
@@ -39,5 +39,4 @@ Ref<JSON::Value> OSRExitSite::toJSON(Dumper&) const
     return result;
 }
 
-} } // namespace JSC::Profiler
-
+} // namespace JSC::Profiler

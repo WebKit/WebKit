@@ -33,7 +33,7 @@
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/Vector.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Worklist);
 
@@ -240,6 +240,6 @@ Worklist& ensureWorklist()
     return *globalWorklist;
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

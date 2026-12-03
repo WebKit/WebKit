@@ -38,7 +38,7 @@
 #include "JSCJSValueInlines.h"
 #include <wtf/NeverDestroyed.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 using NaturalLoop = CPSNaturalLoop;
 
@@ -200,7 +200,7 @@ bool performTierUpCheckInjection(Graph& graph)
     return runPhase<TierUpCheckInjectionPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

@@ -35,7 +35,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 using namespace B3;
 
@@ -164,7 +164,7 @@ GPRReg Location::directGPR() const
     return gpr();
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 namespace WTF {
 

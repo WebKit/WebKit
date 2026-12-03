@@ -28,7 +28,7 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void Epoch::dump(PrintStream& out) const
 {
@@ -38,6 +38,6 @@ void Epoch::dump(PrintStream& out) const
         out.print(m_epoch);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

@@ -56,7 +56,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include "SuperSampler.h"
 #include "YarrJITRegisters.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void SpeculativeJIT::boxInt52(GPRReg sourceGPR, GPRReg targetGPR, DataFormat format)
 {
@@ -9942,7 +9942,7 @@ void SpeculativeJIT::emitRegExpMinimumLengthFilterGuards(std::optional<unsigned>
     slowCases.append(branchIfNotInt32(scratch1GPR));
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif
 

@@ -33,7 +33,7 @@
 #include "JSCJSValueInlines.h"
 #include "WriteBarrier.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 DesiredWeakReferences::DesiredWeakReferences() = default;
 
@@ -113,6 +113,6 @@ void DesiredWeakReferences::visitChildren(Visitor& visitor)
 template void DesiredWeakReferences::visitChildren(AbstractSlotVisitor&);
 template void DesiredWeakReferences::visitChildren(SlotVisitor&);
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

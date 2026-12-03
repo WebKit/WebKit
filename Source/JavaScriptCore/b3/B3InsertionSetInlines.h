@@ -30,7 +30,7 @@
 #include "B3InsertionSet.h"
 #include "B3ProcedureInlines.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 template<typename ValueType, typename... Arguments>
 ValueType* InsertionSet::insert(size_t index, Arguments... arguments)
@@ -38,6 +38,6 @@ ValueType* InsertionSet::insert(size_t index, Arguments... arguments)
     return static_cast<ValueType*>(insertValue(index, m_procedure.add<ValueType>(arguments...)));
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

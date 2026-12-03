@@ -32,7 +32,7 @@
 #include <JavaScriptCore/DataFormat.h>
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 struct ExitArgumentRepresentation {
     DataFormat format;
@@ -84,6 +84,6 @@ private:
     ExitArgumentRepresentation m_representation;
 };
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

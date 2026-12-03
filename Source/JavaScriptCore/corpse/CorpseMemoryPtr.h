@@ -34,8 +34,7 @@
 #include <wtf/Compiler.h>
 #include <wtf/StdLibExtras.h>
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 // A pointer-like handle to a const T instance mapped out of remote corpse memory into this
 // process' virtual address space. Ptr will retain and keep the underlying Region (which
@@ -141,7 +140,6 @@ Memory::Ptr<T> Memory::ptr(Address address)
     return Ptr<T>(address, map(address, sizeof(T)));
 }
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #endif // ENABLE(LIB_JSC_TOOLS)

@@ -33,7 +33,7 @@
 #include <wtf/SequesteredMalloc.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 namespace Air { class Code; }
 
@@ -81,7 +81,7 @@ protected:
     static ValueRep repForArg(Air::Code&, const Air::Arg&);
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 namespace WTF {
 

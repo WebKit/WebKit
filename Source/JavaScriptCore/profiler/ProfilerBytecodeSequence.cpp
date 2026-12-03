@@ -31,7 +31,7 @@
 #include "ProfilerDumper.h"
 #include <wtf/StringPrintStream.h>
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 BytecodeSequence::BytecodeSequence(CodeBlock* codeBlock)
 {
@@ -87,5 +87,4 @@ void BytecodeSequence::addSequenceProperties(Dumper& dumper, JSON::Object& resul
     result.setValue(dumper.keys().m_bytecode, WTF::move(jsonSequence));
 }
 
-} } // namespace JSC::Profiler
-
+} // namespace JSC::Profiler

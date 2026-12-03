@@ -29,7 +29,7 @@
 
 #include "AirPhaseStats.h"
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 #define FOR_EACH_STACK_ALLOCATOR_STAT(macro) \
     macro(numBlocks)                         \
@@ -48,6 +48,6 @@ public:
     DEFINE_PHASE_STATS(AirStackAllocatorStats, FOR_EACH_STACK_ALLOCATOR_STAT)
 };
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

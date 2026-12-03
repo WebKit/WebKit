@@ -35,10 +35,8 @@
 #include <JavaScriptCore/TemporalCoreTypes.h>
 #include <JavaScriptCore/TemporalObject.h>
 
-namespace JSC {
-namespace TemporalCore {
+namespace JSC::TemporalCore {
 
 JS_EXPORT_PRIVATE TemporalResult<ISO8601::PlainDate> calendarDateAdd(const ISO8601::PlainDate&, const ISO8601::Duration&, TemporalOverflow);
 
-} // namespace TemporalCore
-} // namespace JSC
+} // namespace JSC::TemporalCore

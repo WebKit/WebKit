@@ -32,7 +32,7 @@
 #include "JSCJSValueInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED_IMPL(ValueRep);
 
@@ -161,7 +161,7 @@ ValueRecovery ValueRep::recoveryForJSValue() const
     }
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 namespace WTF {
 

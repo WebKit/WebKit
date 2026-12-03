@@ -27,7 +27,7 @@
 
 #if ENABLE(B3_JIT)
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class Procedure;
 
@@ -46,6 +46,6 @@ enum class ReduceStrengthPass : uint8_t {
 
 JS_EXPORT_PRIVATE bool reduceStrength(Procedure&, ReduceStrengthPass = ReduceStrengthPass::Final);
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

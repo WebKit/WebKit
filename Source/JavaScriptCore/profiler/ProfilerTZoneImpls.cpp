@@ -27,8 +27,8 @@
 #include "ProfilerExecutionCounter.h"
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ExecutionCounter);
 
-} } // namespace JSC::Profiler
+} // namespace JSC::Profiler

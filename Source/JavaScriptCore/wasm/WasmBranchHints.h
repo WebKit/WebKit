@@ -27,8 +27,7 @@
 
 #include <wtf/HashMap.h>
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 enum class BranchHint : uint8_t {
     Unlikely,
@@ -71,5 +70,4 @@ inline constexpr bool isValidBranchHint(BranchHint hint)
     return false;
 }
 
-}
 } // namespace JSC::Wasm

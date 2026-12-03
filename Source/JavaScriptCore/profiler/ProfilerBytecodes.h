@@ -31,7 +31,7 @@
 #include <wtf/PrintStream.h>
 #include <wtf/text/WTFString.h>
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 class Bytecodes : public BytecodeSequence {
 public:
@@ -56,4 +56,4 @@ private:
     unsigned m_instructionCount;
 };
 
-} } // namespace JSC::Profiler
+} // namespace JSC::Profiler

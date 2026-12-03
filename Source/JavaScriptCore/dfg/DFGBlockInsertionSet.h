@@ -31,7 +31,7 @@
 #include <wtf/Insertion.h>
 #include <wtf/Vector.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 typedef WTF::Insertion<std::unique_ptr<BasicBlock>> BlockInsertion;
 
@@ -52,6 +52,6 @@ private:
     Vector<BlockInsertion, 8> m_insertions;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

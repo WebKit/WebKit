@@ -28,7 +28,7 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void BlockSet::dump(PrintStream& out) const
 {
@@ -37,7 +37,7 @@ void BlockSet::dump(PrintStream& out) const
         out.print(comma, "#"_s, blockIndex);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

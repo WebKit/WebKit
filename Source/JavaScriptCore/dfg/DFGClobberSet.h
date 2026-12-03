@@ -32,7 +32,7 @@
 #include <wtf/HashSet.h>
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Graph;
 struct Node;
@@ -118,6 +118,6 @@ ClobberSet writeSet(Graph&, Node*);
 bool readsOverlap(Graph&, Node*, ClobberSet&);
 bool writesOverlap(Graph&, Node*, ClobberSet&);
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

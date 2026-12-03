@@ -26,11 +26,11 @@
 #include "config.h"
 #include "DOMJITHeapRange.h"
 
-namespace JSC { namespace DOMJIT {
+namespace JSC::DOMJIT {
 
 void HeapRange::dump(PrintStream& out) const
 {
     out.printf("0x%x-0x%x", static_cast<unsigned>(begin()), static_cast<unsigned>(end()));
 }
 
-} }
+}

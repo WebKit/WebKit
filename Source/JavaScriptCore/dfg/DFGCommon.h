@@ -39,7 +39,7 @@ namespace JSC {
 class FunctionAllowlist;
 }
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Graph;
 struct Node;
@@ -288,7 +288,7 @@ JSC::FunctionAllowlist& ensureGlobalDFGAllowlist();
 JSC::FunctionAllowlist& ensureGlobalFTLAllowlist();
 #endif
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 
@@ -302,7 +302,7 @@ void printInternal(PrintStream&, JSC::DFG::ProofStatus);
 
 #endif // ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 // Put things here that must be defined even if ENABLE(DFG_JIT) is false.
 
@@ -368,7 +368,7 @@ inline bool shouldDumpDisassembly(JITCompilationMode mode = JITCompilationMode::
 #endif
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

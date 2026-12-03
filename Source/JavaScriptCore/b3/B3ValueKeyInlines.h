@@ -34,7 +34,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 inline ValueKey::ValueKey(Kind kind, Type type, Value* child)
     : m_kind(kind)
@@ -147,7 +147,7 @@ inline Value* ValueKey::child(Procedure& proc, unsigned index) const
     return proc.values()[u.indices[index]];
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

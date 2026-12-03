@@ -32,7 +32,7 @@
 #include <wtf/HashFunctions.h>
 #include <wtf/HashTable.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class NodeFlowProjection {
 public:
@@ -127,7 +127,7 @@ public:
     uintptr_t m_word { 0 };
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

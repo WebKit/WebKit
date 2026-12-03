@@ -31,7 +31,7 @@
 #include "B3ValueInlines.h"
 #include "B3Variable.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 VariableValue::~VariableValue() = default;
 
@@ -54,7 +54,7 @@ VariableValue::VariableValue(Kind kind, Origin origin, Variable* variable)
     ASSERT(kind == Get);
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

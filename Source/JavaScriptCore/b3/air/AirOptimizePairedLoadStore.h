@@ -30,7 +30,7 @@
 #if ENABLE(B3_JIT)
 #if CPU(ARM64)
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 class Code;
 
@@ -38,7 +38,7 @@ class Code;
 
 bool optimizePairedLoadStore(Code&);
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // CPU(ARM64)
 #endif // ENABLE(B3_JIT)

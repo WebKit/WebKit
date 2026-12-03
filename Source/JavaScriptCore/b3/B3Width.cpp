@@ -28,7 +28,7 @@
 
 #if ENABLE(B3_JIT)
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 Type bestType(Bank bank, Width width)
 {
@@ -60,7 +60,7 @@ Type bestType(Bank bank, Width width)
     return Void;
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

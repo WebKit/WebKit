@@ -33,7 +33,7 @@
 #include <wtf/GraphNodeWorklist.h>
 #include <wtf/ListDump.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 namespace {
 
@@ -588,7 +588,7 @@ Vector<Inst> emitShuffle(
     return result;
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

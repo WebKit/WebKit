@@ -30,7 +30,7 @@
 #include "B3Value.h"
 #include <wtf/IndexMap.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class Procedure;
 
@@ -61,6 +61,6 @@ private:
     IndexMap<Value*, unsigned> m_counts;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

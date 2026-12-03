@@ -36,7 +36,7 @@
 #include <wtf/TZoneMalloc.h>
 #include <wtf/text/CString.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 class Code;
 struct GenerationContext;
@@ -139,6 +139,6 @@ inline DeepSpecialDump deepDump(const Special* special)
     return DeepSpecialDump(special);
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

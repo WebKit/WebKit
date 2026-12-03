@@ -34,7 +34,7 @@
 #include <wtf/text/MakeString.h>
 #include <wtf/unicode/CharacterNames.h>
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 Bytecodes::Bytecodes(size_t id, CodeBlock* codeBlock)
     : BytecodeSequence(codeBlock)
@@ -73,5 +73,4 @@ Ref<JSON::Value> Bytecodes::toJSON(Dumper& dumper) const
     return result;
 }
 
-} } // namespace JSC::Profiler
-
+} // namespace JSC::Profiler

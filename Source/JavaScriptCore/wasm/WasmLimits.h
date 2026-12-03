@@ -35,9 +35,7 @@
 #include <algorithm>
 #include <cstdint>
 
-namespace JSC {
-
-namespace Wasm {
+namespace JSC::Wasm {
 
 // These limits are arbitrary except that they match the limits imposed
 // by other browsers' implementation of WebAssembly. It is desirable for
@@ -96,6 +94,6 @@ static_assert(maxBufferByteLength(AddressType { AddressType::I64 }) == maxPageAl
 // JS API spec, but we set a limit to avoid complicated boundary conditions.
 constexpr size_t maxArraySizeInBytes = 1 << 30;
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

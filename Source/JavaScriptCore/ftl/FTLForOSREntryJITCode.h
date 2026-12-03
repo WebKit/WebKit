@@ -30,7 +30,7 @@
 #include "FTLJITCode.h"
 #include <wtf/FixedVector.h>
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 // OSR entry into the FTL has a number of quirks:
 //
@@ -70,6 +70,6 @@ private:
     unsigned m_entryFailureCount;
 };
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

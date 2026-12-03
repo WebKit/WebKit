@@ -30,7 +30,7 @@
 
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void HeapLocation::dump(PrintStream& out) const
 {
@@ -45,7 +45,7 @@ void HeapLocation::dump(PrintStream& out) const
     out.print("]");
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

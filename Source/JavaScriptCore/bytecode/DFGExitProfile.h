@@ -155,7 +155,7 @@ template<> struct HashTraits<JSC::DFG::FrequentExitSite> : SimpleClassHashTraits
 
 } // namespace WTF
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class QueryableExitProfile;
 
@@ -235,6 +235,6 @@ private:
     HashSet<FrequentExitSite> m_frequentExitSites;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

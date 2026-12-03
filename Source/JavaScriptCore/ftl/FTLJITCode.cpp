@@ -35,7 +35,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 using namespace B3;
 
@@ -184,7 +184,7 @@ std::optional<CodeOrigin> JITCode::findPC(CodeBlock* codeBlock, void* pc)
     return std::nullopt;
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

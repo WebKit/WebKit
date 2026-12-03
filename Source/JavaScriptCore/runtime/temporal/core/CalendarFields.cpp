@@ -39,8 +39,7 @@
 #include <wtf/MathExtras.h>
 #include <wtf/OptionSet.h>
 
-namespace JSC {
-namespace TemporalCore {
+namespace JSC::TemporalCore {
 
 // temporal_rs: fields.rs ROUGH_YEAR_RANGE = -300000..300000
 static constexpr int32_t safeYearMin = -300000;
@@ -756,5 +755,4 @@ TemporalResult<ResolvedCalendarDate> plainMonthDayFromISODate(CalendarID calenda
     return monthDayFromFields(calendarId, *fields, overflow);
 }
 
-} // namespace TemporalCore
-} // namespace JSC
+} // namespace JSC::TemporalCore

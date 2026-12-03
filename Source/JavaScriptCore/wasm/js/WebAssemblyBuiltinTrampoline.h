@@ -31,14 +31,12 @@
 #include "JITCompilation.h"
 #include "WebAssemblyBuiltin.h"
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 enum class BindingFailure;
 
 std::expected<MacroAssemblerCodeRef<WasmEntryPtrTag>, BindingFailure> generateWasmBuiltinTrampoline(const WebAssemblyBuiltin&);
 
-} // namespace Wasm
-} // namespace JSC
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY) && ENABLE(JIT)

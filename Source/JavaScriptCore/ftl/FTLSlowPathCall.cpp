@@ -33,7 +33,7 @@
 #include "FTLThunks.h"
 #include "GPRInfo.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 // This code relies on us being 64-bit. FTL is currently always 64-bit.
 static constexpr size_t wordSize = 8;
@@ -171,7 +171,7 @@ CallSiteIndex callSiteIndexForCodeOrigin(State& state, CodeOrigin codeOrigin)
     return CallSiteIndex();
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)
 

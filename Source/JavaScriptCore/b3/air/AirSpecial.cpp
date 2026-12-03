@@ -32,7 +32,7 @@
 #include <wtf/StringPrintStream.h>
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 const char* const Special::dumpPrefix = "&";
 
@@ -83,6 +83,6 @@ void Special::deepDump(PrintStream& out) const
     deepDumpImpl(out);
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

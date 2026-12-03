@@ -107,7 +107,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #define RECORD_NEXT_INSTRUCTION(fromPC, toPC) do { (void)(fromPC); (void)(toPC); } while (0)
 #endif
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 using ErrorType = String;
 using PartialResult = std::expected<void, ErrorType>;
@@ -3008,7 +3008,7 @@ void IPIntGenerator::dump(const ControlStack&, const Stack*)
     dataLogLn("PC: ", m_parser->currentOpcodeStartingOffset() - m_metadata->m_bytecodeOffset, " MC: ", m_metadata->m_metadata.size());
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

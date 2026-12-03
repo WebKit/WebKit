@@ -30,7 +30,7 @@
 #include "DFGFlushedAt.h"
 #include "DFGVariableAccessData.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 struct Node;
 
@@ -151,6 +151,6 @@ private:
     FlushedAt m_flushedAt;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

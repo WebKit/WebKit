@@ -31,7 +31,7 @@
 
 #if ENABLE(JIT)
 
-namespace JSC { namespace DOMJIT {
+namespace JSC::DOMJIT {
 
 class AbstractHeap {
 public:
@@ -65,6 +65,6 @@ private:
     HeapRange m_range;
 };
 
-} }
+}
 
 #endif

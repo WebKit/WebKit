@@ -45,7 +45,7 @@
 #include "B3UpsilonValue.h"
 #include "B3ValueInlines.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 using Arg = Air::Arg;
 using Code = Air::Code;
@@ -548,7 +548,7 @@ bool lowerMacrosAfterOptimizations(Procedure& proc)
     return result;
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

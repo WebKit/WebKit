@@ -32,7 +32,7 @@
 #include "DFGNode.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 MinifiedNode MinifiedNode::fromNode(Node* node)
 {
@@ -51,7 +51,7 @@ MinifiedNode MinifiedNode::fromNode(Node* node)
     return result;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

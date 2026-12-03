@@ -93,7 +93,7 @@
 #include "FTLState.h"
 #endif
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 namespace {
 
@@ -754,7 +754,7 @@ std::unique_ptr<JITData> Plan::tryFinalizeJITData(const DFG::JITCode& jitCode)
     return JITData::tryCreate(*m_vm, m_codeBlock, jitCode, WTF::move(exitJumpTable));
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

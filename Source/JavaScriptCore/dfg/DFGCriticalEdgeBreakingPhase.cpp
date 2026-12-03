@@ -34,7 +34,7 @@
 #include "DFGPhase.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class CriticalEdgeBreakingPhase : public Phase {
 public:
@@ -140,7 +140,7 @@ bool performCriticalEdgeBreaking(Graph& graph)
     return runPhase<CriticalEdgeBreakingPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

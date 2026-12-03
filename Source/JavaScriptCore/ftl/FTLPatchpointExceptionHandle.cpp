@@ -34,7 +34,7 @@
 #include "FTLOSRExitHandle.h"
 #include "FTLState.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 using namespace DFG;
 
@@ -116,7 +116,7 @@ Ref<OSRExitHandle> PatchpointExceptionHandle::createHandle(
         m_state, kind, m_origin, params, m_dfgNodeIndex, m_offset);
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)
 

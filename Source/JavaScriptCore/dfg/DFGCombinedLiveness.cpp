@@ -31,7 +31,7 @@
 #include "DFGAvailabilityMap.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 static void addBytecodeLiveness(Graph& graph, AvailabilityMap& availabilityMap, NodeSet& seen, Node* node)
 {
@@ -100,7 +100,7 @@ CombinedLiveness::CombinedLiveness(Graph& graph)
     }
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

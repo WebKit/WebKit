@@ -30,7 +30,7 @@
 #include "DFGAbstractValue.h"
 #include "DFGNodeFlowProjection.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 struct NodeAbstractValuePair {
     NodeAbstractValuePair() { }
@@ -47,7 +47,7 @@ struct NodeAbstractValuePair {
     AbstractValue value;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

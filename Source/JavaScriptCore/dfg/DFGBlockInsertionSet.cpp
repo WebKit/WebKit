@@ -30,7 +30,7 @@
 
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 BlockInsertionSet::BlockInsertionSet(Graph& graph)
     : m_graph(graph)
@@ -97,7 +97,7 @@ bool BlockInsertionSet::execute()
     return true;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

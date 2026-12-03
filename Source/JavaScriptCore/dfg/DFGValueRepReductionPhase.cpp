@@ -34,7 +34,7 @@
 #include "DFGPhiChildren.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class ValueRepReductionPhase : public Phase {
     static constexpr bool verbose = false;
@@ -765,7 +765,7 @@ bool performValueRepReduction(Graph& graph)
     return runPhase<ValueRepReductionPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

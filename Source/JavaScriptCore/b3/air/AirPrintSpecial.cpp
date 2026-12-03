@@ -33,7 +33,8 @@
 #include "MacroAssemblerPrinter.h"
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC {
+namespace B3::Air {
 
 WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED_IMPL(PrintSpecial);
 
@@ -121,7 +122,7 @@ void PrintSpecial::deepDumpImpl(PrintStream& out) const
     out.print("print for debugging logging.");
 }
 
-} } // namespace B3::Air
+} // namespace B3::Air
 
 namespace Printer {
 

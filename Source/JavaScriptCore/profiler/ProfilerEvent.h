@@ -30,7 +30,7 @@
 #include <wtf/WallTime.h>
 #include <wtf/text/CString.h>
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 class Bytecodes;
 class Compilation;
@@ -73,4 +73,4 @@ private:
     UTF8CString m_detail;
 };
 
-} } // namespace JSC::Profiler
+} // namespace JSC::Profiler

@@ -33,7 +33,7 @@
 #include <JavaScriptCore/WasmJS.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 typedef MacroAssemblerCodeRef<JITThunkPtrTag> (*ThunkGenerator)(const AbstractLocker&);
 
@@ -78,6 +78,6 @@ private:
     Lock m_lock;
 };
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY) && ENABLE(JIT)

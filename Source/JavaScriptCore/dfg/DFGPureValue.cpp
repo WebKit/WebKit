@@ -30,7 +30,7 @@
 
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void PureValue::dump(PrintStream& out) const
 {
@@ -51,7 +51,7 @@ void PureValue::dump(PrintStream& out) const
     out.print(")"_s);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

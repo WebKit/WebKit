@@ -33,7 +33,7 @@
 #include "JSCJSValueInlines.h"
 #include "JSGenerator.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class PredictionInjectionPhase : public Phase {
 public:
@@ -99,7 +99,7 @@ bool performPredictionInjection(Graph& graph)
     return runPhase<PredictionInjectionPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

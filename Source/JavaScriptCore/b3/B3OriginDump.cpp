@@ -30,7 +30,7 @@
 
 #include "B3Procedure.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 void OriginDump::dump(PrintStream& out) const
 {
@@ -40,7 +40,7 @@ void OriginDump::dump(PrintStream& out) const
         out.print(m_origin);
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

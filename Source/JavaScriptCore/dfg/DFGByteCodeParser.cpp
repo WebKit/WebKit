@@ -115,7 +115,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 namespace DFGByteCodeParserInternal {
 #ifdef NDEBUG
@@ -14601,7 +14601,7 @@ bool parse(Graph& graph)
     return ByteCodeParser(graph).parse();
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

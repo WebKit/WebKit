@@ -37,7 +37,7 @@
 #include "CCallHelpers.h"
 #include <wtf/Range.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 namespace AirOptimizePairedLoadStoreInternal {
 static constexpr bool verbose = false;
 static constexpr unsigned scanInstructions = 16;
@@ -307,7 +307,7 @@ bool optimizePairedLoadStore(Code& code)
     return changed;
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // CPU(ARM64)
 #endif // ENABLE(B3_JIT)

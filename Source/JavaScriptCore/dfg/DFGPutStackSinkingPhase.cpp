@@ -38,7 +38,7 @@
 #include <wtf/BitVector.h>
 #include <wtf/IndexMap.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 namespace {
 
@@ -616,7 +616,7 @@ bool performPutStackSinking(Graph& graph)
     return runPhase<PutStackSinkingPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

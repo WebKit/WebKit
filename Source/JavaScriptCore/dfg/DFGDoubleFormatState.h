@@ -25,7 +25,7 @@
 
 #pragma once
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 enum DoubleFormatState {
     EmptyDoubleFormatState, // bottom
@@ -91,4 +91,4 @@ inline const char* doubleFormatStateToString(DoubleFormatState state)
     return nullptr;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG

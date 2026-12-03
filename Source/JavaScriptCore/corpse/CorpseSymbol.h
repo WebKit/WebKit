@@ -36,8 +36,7 @@
 // Enable for more detailed error messages on what may have caused a symbol lookup failure.
 #define CORPSE_SYMBOL_LOOKUP_DIAGNOSTICS 0
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 class Memory;
 class Snapshot;
@@ -107,7 +106,6 @@ private:
     size_t m_readBudget { 0 };
 };
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #endif // ENABLE(LIB_JSC_TOOLS)

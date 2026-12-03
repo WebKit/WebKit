@@ -31,7 +31,7 @@
 #include "AirBasicBlock.h"
 #include "AirCode.h"
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 BlockInsertionSet::BlockInsertionSet(Code &code)
     : GenericBlockInsertionSet(code.m_blocks)
@@ -40,7 +40,7 @@ BlockInsertionSet::BlockInsertionSet(Code &code)
 
 BlockInsertionSet::~BlockInsertionSet() = default;
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

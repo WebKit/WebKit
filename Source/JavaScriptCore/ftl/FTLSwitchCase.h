@@ -30,7 +30,7 @@
 #include "FTLAbbreviatedTypes.h"
 #include "FTLWeight.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 class SwitchCase {
 public:
@@ -57,6 +57,6 @@ private:
     Weight m_weight;
 };
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

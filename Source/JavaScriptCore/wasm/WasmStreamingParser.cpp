@@ -40,7 +40,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 namespace WasmStreamingParserInternal {
 static constexpr bool verbose = false;
@@ -467,7 +467,7 @@ auto StreamingParser::finalize() -> State
     return m_state;
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

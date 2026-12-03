@@ -34,7 +34,7 @@
 #include <wtf/Noncopyable.h>
 #include <wtf/SegmentedVector.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 // Subtype/RecursionGroup/Projection are parser-internal classes.
 //
@@ -270,6 +270,6 @@ private:
 static_assert(alignof(Subtype) >= 4, "Subtype* low bits reused as tag");
 static_assert(alignof(Projection) >= 4, "Projection* low bits reused as tag");
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

@@ -28,7 +28,7 @@
 
 #if ENABLE(B3_JIT)
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 CCallValue::~CCallValue() = default;
 
@@ -37,7 +37,7 @@ void CCallValue::appendArgs(const Vector<Value*>& args)
     childrenVector().appendVector(args);
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

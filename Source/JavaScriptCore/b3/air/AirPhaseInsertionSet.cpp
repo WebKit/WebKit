@@ -31,7 +31,7 @@
 #include "AirBasicBlock.h"
 #include <wtf/BubbleSort.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 void PhaseInsertionSet::execute(BasicBlock* block)
 {
@@ -39,7 +39,7 @@ void PhaseInsertionSet::execute(BasicBlock* block)
     executeInsertions(block->m_insts, m_insertions);
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

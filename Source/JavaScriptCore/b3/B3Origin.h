@@ -40,7 +40,7 @@ namespace JSC::DFG {
 struct Node;
 }
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 // Whoever generates B3IR can choose to put origins on values. When you do this, B3 will be able to
 // account, down to the machine code, which instruction corresponds to which origin. B3
@@ -104,6 +104,6 @@ private:
     friend class Wasm::OpcodeOrigin;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

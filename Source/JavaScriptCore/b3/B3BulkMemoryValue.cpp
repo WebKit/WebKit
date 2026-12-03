@@ -32,7 +32,7 @@
 #include "B3SIMDValue.h"
 #include "B3ValueInlines.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 BulkMemoryValue::~BulkMemoryValue() = default;
 
@@ -108,7 +108,7 @@ BulkMemoryValue::BulkMemoryValue(Kind kind, Origin origin, Value* child0, Value*
     ASSERT(!isGCSafe || kind == MemoryMove || kind == MemoryFill64);
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

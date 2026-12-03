@@ -33,7 +33,7 @@
 #include "DFGPhase.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 namespace DFGIntegerCheckCombiningPhaseInternal {
 static constexpr bool verbose = false;
@@ -382,7 +382,7 @@ bool performIntegerCheckCombining(Graph& graph)
     return runPhase<IntegerCheckCombiningPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

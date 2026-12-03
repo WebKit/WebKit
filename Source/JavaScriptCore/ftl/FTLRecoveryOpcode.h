@@ -29,14 +29,14 @@
 
 #if ENABLE(FTL_JIT)
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 enum RecoveryOpcode {
     AddRecovery,
     SubRecovery
 };
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 namespace WTF {
 

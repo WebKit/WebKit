@@ -32,7 +32,7 @@
 #include "DFGSpeculativeJIT.h"
 #include <wtf/Vector.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class SaneStringGetByValSlowPathGenerator final : public JumpingSlowPathGenerator<MacroAssembler::Jump> {
     WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED(SaneStringGetByValSlowPathGenerator);
@@ -74,6 +74,6 @@ private:
     Vector<SilentRegisterSavePlan, 2> m_plans;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

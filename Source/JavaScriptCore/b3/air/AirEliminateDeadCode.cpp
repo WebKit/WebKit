@@ -35,7 +35,7 @@
 #include "AirTmpSet.h"
 #include <wtf/IndexSet.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 bool eliminateDeadCode(Code& code)
 {
@@ -170,7 +170,7 @@ bool eliminateDeadCode(Code& code)
     return true;
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

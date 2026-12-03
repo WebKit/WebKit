@@ -30,7 +30,7 @@
 
 #include "DFGFrozenValue.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void GetByOffsetMethod::dumpInContext(PrintStream& out, DumpContext* context) const
 {
@@ -66,7 +66,7 @@ void MultiGetByOffsetCase::dump(PrintStream& out) const
     dumpInContext(out, nullptr);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

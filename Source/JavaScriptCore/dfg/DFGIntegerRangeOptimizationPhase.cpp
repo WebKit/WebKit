@@ -37,7 +37,7 @@
 #include "JSCJSValueInlines.h"
 #include <wtf/IndexMap.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 namespace {
 
@@ -2263,6 +2263,6 @@ bool performIntegerRangeOptimization(Graph& graph)
     return runPhase<IntegerRangeOptimizationPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

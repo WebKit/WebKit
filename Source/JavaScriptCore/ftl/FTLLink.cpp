@@ -37,7 +37,7 @@
 #include "ProfilerCompilation.h"
 #include "ThunkGenerators.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 void link(State& state)
 {
@@ -76,7 +76,7 @@ void link(State& state)
     state.finalizer->m_jitCode = state.jitCode;
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)
 

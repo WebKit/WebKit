@@ -29,7 +29,7 @@
 
 #include "MacroAssembler.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 struct OSRExitCompilationInfo {
     MacroAssembler::JumpList m_failureJumps;
@@ -37,6 +37,6 @@ struct OSRExitCompilationInfo {
     MacroAssembler::Label m_replacementDestination;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

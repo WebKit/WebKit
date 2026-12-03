@@ -27,14 +27,14 @@
 
 #if ENABLE(B3_JIT)
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 enum Commutativity {
     Commutative,
     NotCommutative
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 namespace WTF {
 

@@ -35,7 +35,7 @@
 #include "JSCJSValueInlines.h"
 #include <wtf/MathExtras.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 // This phase is run at the end of BytecodeParsing, so the graph isn't in a fully formed state.
 // Reachability and predecessor lists have been computed, but unreachable blocks may still be present.
@@ -665,7 +665,7 @@ bool performBackwardsPropagation(Graph& graph)
     return runPhase<BackwardsPropagationPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

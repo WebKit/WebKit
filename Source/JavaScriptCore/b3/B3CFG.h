@@ -34,7 +34,7 @@
 #include <wtf/SequesteredMalloc.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class CFG {
     WTF_MAKE_NONCOPYABLE(CFG);
@@ -73,6 +73,6 @@ private:
     Procedure& m_proc;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

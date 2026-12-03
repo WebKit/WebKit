@@ -28,7 +28,7 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void Transition::dumpInContext(PrintStream& out, DumpContext* context) const
 {
@@ -40,7 +40,7 @@ void Transition::dump(PrintStream& out) const
     dumpInContext(out, nullptr);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

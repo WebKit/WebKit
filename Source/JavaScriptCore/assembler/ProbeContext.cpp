@@ -30,8 +30,7 @@
 
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC {
-namespace Probe {
+namespace JSC::Probe {
 
 static void SYSV_ABI flushDirtyStackPages(State*);
 
@@ -77,7 +76,6 @@ void* probeStateForContext(Context& context)
     return context.m_state;
 }
 
-} // namespace Probe
-} // namespace JSC
+} // namespace JSC::Probe
 
 #endif // ENABLE(ASSEMBLER)

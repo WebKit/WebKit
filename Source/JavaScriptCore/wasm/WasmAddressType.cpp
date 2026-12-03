@@ -30,7 +30,7 @@
 #include "B3Type.h"
 #include "WasmOps.h"
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 static constexpr const char* invalidAddressTypeConversion = "Invalid Wasm Type to AddressType conversion";
 
@@ -112,6 +112,6 @@ bool operator!=(const AddressType& lhs, const AddressType& rhs)
     return lhs.m_type != rhs.m_type;
 }
 
-} }
+}
 
 #endif // ENABLE(WEBASSEMBLY)

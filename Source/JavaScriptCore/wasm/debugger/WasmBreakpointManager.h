@@ -37,8 +37,7 @@
 #include <wtf/Vector.h>
 #include <wtf/text/WTFString.h>
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 // A bytecode patch persists while either a breakpoint site or single-step references it. Instances
 // of a module share one bytecode buffer, so a breakpoint patches that buffer once for all of them.
@@ -108,7 +107,6 @@ void BreakpointManager::setOneTimeBreakpoint(const ModuleInformation& owner, uin
     breakpoint->oneTimeClaim = reason;
 }
 
-} // namespace Wasm
-} // namespace JSC
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY_DEBUGGER)

@@ -34,7 +34,7 @@
 #include "AirRegLiveness.h"
 #include "AirPhaseScope.h"
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 bool reportUsedRegisters(Code& code)
 {
@@ -115,7 +115,7 @@ bool reportUsedRegisters(Code& code)
     return changed;
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

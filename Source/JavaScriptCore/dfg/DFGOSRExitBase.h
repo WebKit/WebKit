@@ -33,7 +33,7 @@
 #include <span>
 #include <wtf/Vector.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class BasicBlock;
 struct Node;
@@ -110,6 +110,6 @@ CodeOriginTag codeOriginTag(const CodeOrigin&, const CodeOrigin& previous);
 void encodeCodeOrigin(Vector<uint8_t>&, CodeOriginTag, const CodeOrigin&, const CodeOrigin& previous);
 CodeOrigin decodeCodeOrigin(std::span<const uint8_t>, size_t& offset, CodeOriginTag, const CodeOrigin& previous);
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

@@ -31,7 +31,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class JS_EXPORT_PRIVATE ExtractValue final : public Value {
 public:
@@ -62,7 +62,7 @@ private:
     int32_t m_index;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

@@ -30,7 +30,7 @@
 #include "AirBasicBlock.h"
 #include "B3BlockWorklist.h"
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 typedef GraphNodeWorklist<BasicBlock*, IndexSet<BasicBlock*>> BlockWorklist;
 
@@ -47,6 +47,6 @@ typedef GraphNodeWithOrder<BasicBlock*> BlockWithOrder;
 
 typedef PostOrderGraphNodeWorklist<BasicBlock*, IndexSet<BasicBlock*>> PostOrderBlockWorklist;
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

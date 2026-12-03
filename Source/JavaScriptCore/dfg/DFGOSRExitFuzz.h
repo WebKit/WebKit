@@ -27,7 +27,7 @@
 
 #include "Options.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 extern unsigned g_numberOfStaticOSRExitFuzzChecks;
 
@@ -45,4 +45,4 @@ inline bool doOSRExitFuzzing()
 // DFG- and FTL-generated code will query this on every speculation.
 extern unsigned g_numberOfOSRExitFuzzChecks;
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG

@@ -35,7 +35,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace Yarr {
+namespace JSC::Yarr {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(YarrDisassembler);
 
@@ -152,7 +152,7 @@ void YarrDisassembler::dumpDisassembly(PrintStream& out, const char* prefix, Lin
     disassemble(fromLocation, toLocation.dataLocation<uintptr_t>() - fromLocation.dataLocation<uintptr_t>(), m_codeStart, m_codeEnd, prefix, out);
 }
 
-}} // namespace Yarr namespace JSC
+} // namespace JSC::Yarr
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

@@ -34,8 +34,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include <wtf/DataLog.h>
 #include <wtf/PrintStream.h>
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 void GDBPacketParser::reset()
 {
@@ -150,8 +149,7 @@ GDBPacketParser::ParseResult GDBPacketParser::processByte(uint8_t byte)
     return ParseResult::Incomplete;
 }
 
-} // namespace Wasm
-} // namespace JSC
+} // namespace JSC::Wasm
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

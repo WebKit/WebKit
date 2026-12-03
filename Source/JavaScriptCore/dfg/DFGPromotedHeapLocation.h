@@ -32,7 +32,7 @@
 #include <wtf/HashTable.h>
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 struct Node;
 
@@ -197,7 +197,7 @@ private:
     PromotedLocationDescriptor m_meta;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

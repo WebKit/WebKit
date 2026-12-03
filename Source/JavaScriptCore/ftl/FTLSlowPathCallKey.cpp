@@ -28,7 +28,7 @@
 
 #if ENABLE(FTL_JIT)
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 void SlowPathCallKey::dump(PrintStream& out) const
 {
@@ -38,7 +38,7 @@ void SlowPathCallKey::dump(PrintStream& out) const
     out.print(">");
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)
 

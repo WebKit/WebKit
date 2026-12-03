@@ -28,7 +28,7 @@
 
 #if ENABLE(FTL_JIT)
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 ExitPropertyValue ExitPropertyValue::withLocalsOffset(int offset) const
 {
@@ -45,7 +45,7 @@ void ExitPropertyValue::validateReferences(const TrackedReferences& trackedRefer
     m_value.validateReferences(trackedReferences);
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)
 

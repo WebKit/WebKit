@@ -35,7 +35,7 @@
 #include "B3VariableValue.h"
 #include <wtf/Liveness.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 struct VariableLivenessAdapter {
     static constexpr ASCIILiteral name = "VariableLiveness"_s;
@@ -133,7 +133,7 @@ public:
     ~VariableLiveness();
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

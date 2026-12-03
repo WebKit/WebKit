@@ -29,7 +29,7 @@
 
 #include "DFGNodeFlags.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 // This macro defines a set of information about all known node types, used to populate NodeId, NodeType below.
 #define FOR_EACH_DFG_OP(macro) \
@@ -760,6 +760,6 @@ inline unsigned numExtraAtomicsArgs(NodeType op)
     }
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

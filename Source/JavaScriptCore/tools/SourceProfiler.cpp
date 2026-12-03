@@ -26,8 +26,7 @@
 #include "config.h"
 #include "SourceProfiler.h"
 
-namespace JSC {
-namespace SourceProfiler {
+namespace JSC::SourceProfiler {
 
 #if OS(DARWIN)
 __attribute__((section("__DATA_DIRTY,__data")))
@@ -54,5 +53,4 @@ void profile(Type type, const SourceCode& source)
     g_profilerHook(type, &payload);
 }
 
-} // namespace SourceProfiler
-} // namespace JSC
+} // namespace JSC::SourceProfiler

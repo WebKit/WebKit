@@ -48,7 +48,7 @@
 #include <cstdlib>
 #include <wtf/text/StringBuilder.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class StrengthReductionPhase : public Phase {
     static constexpr bool verbose = false;
@@ -2256,6 +2256,6 @@ bool performStrengthReduction(Graph& graph)
     return runPhase<StrengthReductionPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

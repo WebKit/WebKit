@@ -29,8 +29,7 @@
 #include "FractionToDouble.h"
 #include "TemporalObject.h"
 
-namespace JSC {
-namespace TemporalCore {
+namespace JSC::TemporalCore {
 
 // NegateRoundingMode — temporal_rs: RoundingMode::negate (src/options.rs)
 // https://tc39.es/proposal-temporal/#sec-temporal-negateroundingmode
@@ -227,5 +226,4 @@ TemporalResult<void> validateTemporalRoundingIncrement(double increment, std::op
     return { };
 }
 
-} // namespace TemporalCore
-} // namespace JSC
+} // namespace JSC::TemporalCore

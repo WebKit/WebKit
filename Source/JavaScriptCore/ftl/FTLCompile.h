@@ -31,12 +31,12 @@
 #include "JITSafepoint.h"
 #include <wtf/text/ASCIILiteral.h>
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 inline constexpr ASCIILiteral tierName { "FTL "_s };
 
 void compile(State&, Safepoint::Result&);
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

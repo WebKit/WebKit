@@ -30,7 +30,7 @@
 
 #include "DFGNode.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void Availability::dump(PrintStream& out) const
 {
@@ -54,7 +54,7 @@ void Availability::dumpInContext(PrintStream& out, DumpContext*) const
     dump(out);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

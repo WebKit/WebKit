@@ -31,7 +31,7 @@
 #include "CodeBlock.h"
 #include "DFGJITCode.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 ToFTLDeferredCompilationCallback::ToFTLDeferredCompilationCallback() = default;
 
@@ -78,6 +78,6 @@ void ToFTLDeferredCompilationCallback::compilationDidComplete(
     DeferredCompilationCallback::compilationDidComplete(codeBlock, profiledDFGCodeBlock, result, reoptimizationMode);
 }
 
-} } // JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(FTL_JIT)

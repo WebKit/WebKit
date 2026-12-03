@@ -35,7 +35,7 @@
 #include "ThunkGenerators.h"
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(JITFinalizer);
 
@@ -80,6 +80,6 @@ bool JITFinalizer::finalize()
     return true;
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

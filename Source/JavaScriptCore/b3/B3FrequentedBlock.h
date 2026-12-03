@@ -29,12 +29,12 @@
 
 #include "B3GenericFrequentedBlock.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class BasicBlock;
 
 typedef GenericFrequentedBlock<BasicBlock> FrequentedBlock;
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

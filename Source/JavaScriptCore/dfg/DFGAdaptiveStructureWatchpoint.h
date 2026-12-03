@@ -32,7 +32,7 @@
 #include "PackedCellPtr.h"
 #include "Watchpoint.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class AdaptiveStructureWatchpoint final : public Watchpoint {
 public:
@@ -52,6 +52,6 @@ private:
     ObjectPropertyCondition m_key;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

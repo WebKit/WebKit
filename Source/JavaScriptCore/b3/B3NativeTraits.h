@@ -31,7 +31,7 @@
 #include "B3Type.h"
 #include "B3Width.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 template<typename> struct NativeTraits;
 
@@ -105,7 +105,7 @@ template<> struct NativeTraits<double> {
     static constexpr Type type = Double;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

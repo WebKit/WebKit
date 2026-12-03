@@ -30,7 +30,7 @@
 #include "ObjectConstructor.h"
 #include "ProfilerDumper.h"
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 OSRExit::OSRExit(unsigned id, const OriginStack& origin, ExitKind kind, bool isWatchpoint)
     : m_origin(origin)
@@ -54,5 +54,4 @@ Ref<JSON::Value> OSRExit::toJSON(Dumper& dumper) const
     return result;
 }
 
-} } // namespace JSC::Profiler
-
+} // namespace JSC::Profiler

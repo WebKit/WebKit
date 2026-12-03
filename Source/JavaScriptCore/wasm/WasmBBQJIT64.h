@@ -37,7 +37,7 @@
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/Scope.h>
 
-namespace JSC { namespace Wasm { namespace BBQJITImpl {
+namespace JSC::Wasm::BBQJITImpl {
 
 template<typename Functor>
 auto BBQJIT::emitCheckAndPrepareAndMaterializePointerApply(Value pointer, uint64_t uoffset, uint32_t sizeOfOperation, uint8_t memoryIndex, NOESCAPE const Functor& functor) -> decltype(auto)
@@ -626,6 +626,6 @@ void BBQJIT::emitCCall(Func function, std::span<const Value> arguments, Value& r
     bind(result, resultLocation);
 }
 
-} } } // namespace JSC::Wasm::BBQJITImpl
+} // namespace JSC::Wasm::BBQJITImpl
 
 #endif // ENABLE(WEBASSEMBLY_BBQJIT)

@@ -72,7 +72,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include <wtf/MathExtras.h>
 #include <wtf/StdLibExtras.h>
 
-namespace JSC { namespace Wasm { namespace BBQJITImpl {
+namespace JSC::Wasm::BBQJITImpl {
 
 Location Location::fromArgumentLocation(ArgumentLocation argLocation, TypeKind)
 {
@@ -5262,7 +5262,7 @@ void BBQJIT::emitMove(StorageType type, Value src, Address dst)
     return { };
 }
 
-} } } // namespace JSC::Wasm::BBQJITImpl
+} // namespace JSC::Wasm::BBQJITImpl
 
 #endif // ENABLE(WEBASSEMBLY_BBQJIT)
 

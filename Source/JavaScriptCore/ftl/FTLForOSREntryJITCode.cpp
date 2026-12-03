@@ -28,7 +28,7 @@
 
 #if ENABLE(FTL_JIT)
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 ForOSREntryJITCode::ForOSREntryJITCode()
     : m_entryFailureCount(0)
@@ -47,7 +47,7 @@ void ForOSREntryJITCode::initializeEntryBuffer(VM& vm, unsigned numCalleeLocals)
     m_entryBuffer = vm.scratchBufferForSize(numCalleeLocals * sizeof(EncodedJSValue));
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)
 

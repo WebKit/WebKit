@@ -37,8 +37,7 @@
 #include <wtf/Compiler.h>
 #include <wtf/StdLibExtras.h>
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 // A span-like handle on a span of const T mapped out of remote corpse memory into this
 // process' virtual address space. Span will retain and keep the underlying Region (which
@@ -190,7 +189,6 @@ Memory::Span<T> Memory::span(Address address, size_t count)
     return Span<T>(address, count, map(address, count * sizeof(T)));
 }
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #endif // ENABLE(LIB_JSC_TOOLS)

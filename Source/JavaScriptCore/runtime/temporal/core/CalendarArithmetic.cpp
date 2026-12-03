@@ -26,8 +26,7 @@
 #include "config.h"
 #include "CalendarArithmetic.h"
 
-namespace JSC {
-namespace TemporalCore {
+namespace JSC::TemporalCore {
 
 // CalendarDateAdd (ISO8601 path) — temporal_rs: Calendar::date_add
 // https://tc39.es/proposal-temporal/#sec-temporal-calendardateadd (ISO8601 path)
@@ -41,5 +40,4 @@ TemporalResult<ISO8601::PlainDate> calendarDateAdd(const ISO8601::PlainDate& dat
     return isoDateAdd(date, duration, overflow);
 }
 
-} // namespace TemporalCore
-} // namespace JSC
+} // namespace JSC::TemporalCore

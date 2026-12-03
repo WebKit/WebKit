@@ -31,7 +31,7 @@
 #include "B3ProcedureInlines.h"
 #include "B3Value.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 template<typename ValueType, typename... Arguments>
 ValueType* BasicBlock::appendNew(Procedure& procedure, Arguments... arguments)
@@ -85,6 +85,6 @@ inline FrequentedBlock& BasicBlock::fallThrough()
     return m_successors.last();
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

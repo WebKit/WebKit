@@ -32,7 +32,7 @@
 #include "SpeculatedType.h"
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 enum UseKind : uint8_t {
     // The DFG has 3 representations of values used:
@@ -352,7 +352,7 @@ inline bool checkMayCrashIfInputIsEmpty(UseKind kind)
     }
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

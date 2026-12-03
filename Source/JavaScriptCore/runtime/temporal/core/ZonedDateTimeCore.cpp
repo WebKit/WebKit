@@ -36,8 +36,7 @@
 #include <span>
 #include <wtf/DateMath.h>
 
-namespace JSC {
-namespace TemporalCore {
+namespace JSC::TemporalCore {
 
 // InterpretISODateTimeOffset — temporal_rs: interpret_isodatetime_offset in zoned_date_time.rs
 // https://tc39.es/proposal-temporal/#sec-temporal-interpretisodatetimeoffset
@@ -290,5 +289,4 @@ TemporalResult<ISO8601::InternalDuration> differenceZonedDateTimeWithRounding(
     return internalDuration;
 }
 
-} // namespace TemporalCore
-} // namespace JSC
+} // namespace JSC::TemporalCore

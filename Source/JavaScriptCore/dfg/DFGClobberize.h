@@ -37,7 +37,7 @@
 #include "InlineCallFrame.h"
 #include "JSCellButterfly.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 // The independently cached pieces of a Date, used to keep their heap locations apart.
 enum class DateField : int64_t {
@@ -2897,6 +2897,6 @@ void clobberize(Graph& graph, Node* node, Adaptor& adaptor)
     clobberize(graph, node, read, write, def);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

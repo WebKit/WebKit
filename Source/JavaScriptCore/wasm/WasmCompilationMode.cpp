@@ -28,7 +28,7 @@
 
 #include "Options.h"
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm

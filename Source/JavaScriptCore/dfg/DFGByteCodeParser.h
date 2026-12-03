@@ -27,12 +27,12 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Graph;
 
 bool parse(Graph&);
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif

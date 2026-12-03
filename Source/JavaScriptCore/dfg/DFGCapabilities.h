@@ -29,7 +29,7 @@
 #include "DFGCommon.h"
 #include "Options.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 #if ENABLE(DFG_JIT)
 // Fast check functions; if they return true it is still necessary to
@@ -157,4 +157,4 @@ inline bool isSmallEnoughToInlineCodeInto(CodeBlock* codeBlock)
     return codeBlock->bytecodeCost() <= Options::maximumInliningCallerBytecodeCost();
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG

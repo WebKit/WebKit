@@ -35,7 +35,7 @@ IGNORE_RETURN_TYPE_WARNINGS_BEGIN
 
 #include <wtf/text/ASCIILiteral.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 // macro(Name, ID, OrderingNumber, Description).
 #define FOR_EACH_KNOWN_WASM_SECTION(macro) \
@@ -122,7 +122,7 @@ inline ASCIILiteral makeString(Section section)
     ASSERT_NOT_REACHED();
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #if !ASSERT_ENABLED
 IGNORE_RETURN_TYPE_WARNINGS_END

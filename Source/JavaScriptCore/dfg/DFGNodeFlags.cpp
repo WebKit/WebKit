@@ -31,7 +31,7 @@
 #include <wtf/CommaPrinter.h>
 #include <wtf/StringPrintStream.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void dumpNodeFlags(PrintStream& actualOut, NodeFlags flags)
 {
@@ -126,7 +126,7 @@ void dumpNodeFlags(PrintStream& actualOut, NodeFlags flags)
         actualOut.print(string);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

@@ -33,7 +33,7 @@
 #include "DFGValueSource.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class StackLayoutPhase : public Phase {
     static constexpr bool verbose = false;
@@ -254,7 +254,7 @@ bool performStackLayout(Graph& graph)
     return runPhase<StackLayoutPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

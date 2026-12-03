@@ -29,7 +29,7 @@
 
 #include "MacroAssembler.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class JITCompiler;
 class SpeculativeJIT;
@@ -59,6 +59,6 @@ private:
     unsigned m_index;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

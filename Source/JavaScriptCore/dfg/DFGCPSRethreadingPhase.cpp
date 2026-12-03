@@ -32,7 +32,7 @@
 #include "DFGPhase.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class CPSRethreadingPhase : public Phase {
     static constexpr bool verbose = false;
@@ -572,7 +572,7 @@ bool performCPSRethreading(Graph& graph)
     return runPhase<CPSRethreadingPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

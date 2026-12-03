@@ -31,7 +31,7 @@
 #include "B3ProcedureInlines.h"
 #include "B3ValueInlines.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 Const64Value::~Const64Value() = default;
 
@@ -317,6 +317,6 @@ void Const64Value::dumpMeta(CommaPrinter& comma, PrintStream& out) const
     out.print(comma, m_value);
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

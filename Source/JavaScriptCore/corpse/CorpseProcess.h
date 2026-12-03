@@ -33,8 +33,7 @@
 #include <wtf/Ref.h>
 #include <wtf/RefCounted.h>
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 // Represents a target corpse process identified by PID. It manages the task handle
 // for that process: attach() acquires it, detach() releases it (but keeps the PID so
@@ -70,7 +69,6 @@ private:
     TaskHandle m_taskHandle;
 };
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #endif // ENABLE(LIB_JSC_TOOLS)

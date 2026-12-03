@@ -34,8 +34,7 @@
 #include <mach/mach.h>
 #endif
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 // Owns a task's Cookie (which, on Darwin, is a Mach send right).
 class TaskHandle {
@@ -94,7 +93,6 @@ private:
     Cookie m_cookie { invalidCookie };
 };
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #endif // ENABLE(LIB_JSC_TOOLS)

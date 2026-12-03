@@ -35,7 +35,7 @@
 #include "DFGPhase.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class OSREntrypointCreationPhase : public Phase {
 public:
@@ -159,7 +159,7 @@ bool performOSREntrypointCreation(Graph& graph)
     return runPhase<OSREntrypointCreationPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

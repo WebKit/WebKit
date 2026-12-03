@@ -1165,8 +1165,7 @@ template<> struct HashTraits<JSC::Wasm::CanonicalSingletonEntry> : SimpleClassHa
 
 } // namespace WTF
 
-
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 // Type information is held globally and shared by the entire process to allow all type definitions to be unique.
 // This is required when wasm calls another wasm instance, and must work when modules are shared between multiple VMs.
@@ -1281,7 +1280,7 @@ private:
     Lock m_lock;
 };
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

@@ -33,7 +33,7 @@
 #include "DFGPhase.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class StaticExecutionCountEstimationPhase : public Phase {
 public:
@@ -105,7 +105,7 @@ bool performStaticExecutionCountEstimation(Graph& graph)
     return runPhase<StaticExecutionCountEstimationPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

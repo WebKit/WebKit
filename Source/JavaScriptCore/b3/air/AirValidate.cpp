@@ -33,7 +33,7 @@
 #include "B3Procedure.h"
 #include <wtf/StringPrintStream.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 namespace {
 
@@ -181,7 +181,7 @@ void validate(Code& code, UTF8CStringView dumpBefore)
     validater.run();
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

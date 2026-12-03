@@ -41,7 +41,7 @@
 #include "DFGSafeToExecute.h"
 #include "JSCInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class LICMPhase : public Phase {
     static constexpr bool verbose = false;
@@ -460,7 +460,7 @@ bool performLICM(Graph& graph)
     return runPhase<LICMPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

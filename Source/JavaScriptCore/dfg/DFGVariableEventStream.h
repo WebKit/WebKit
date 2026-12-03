@@ -34,7 +34,7 @@
 #include <wtf/FixedVector.h>
 #include <wtf/Vector.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 struct UndefinedOperandSpan {
     unsigned firstIndex;
@@ -115,6 +115,6 @@ private:
     Vector<unsigned> m_resetOffsets;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

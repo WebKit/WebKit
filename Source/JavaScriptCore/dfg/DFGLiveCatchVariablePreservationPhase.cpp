@@ -34,7 +34,7 @@
 #include "DFGPhase.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class LiveCatchVariablePreservationPhase {
 public:
@@ -229,6 +229,6 @@ bool performLiveCatchVariablePreservationPhase(Graph& graph)
     return LiveCatchVariablePreservationPhase(graph).run();
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

@@ -34,7 +34,7 @@
 #include "DFGInsertionSet.h"
 #include "DFGPhase.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class InvalidationPointInjectionPhase : public Phase {
     static constexpr bool verbose = false;
@@ -105,7 +105,7 @@ bool performInvalidationPointInjection(Graph& graph)
     return runPhase<InvalidationPointInjectionPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

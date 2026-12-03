@@ -45,7 +45,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 IPIntPlan::IPIntPlan(VM& vm, Vector<uint8_t>&& source, CompilerMode compilerMode, CompletionTask&& task)
     : Base(vm, WTF::move(source), compilerMode, WTF::move(task))
@@ -191,7 +191,7 @@ bool IPIntPlan::didReceiveFunctionData(FunctionCodeIndex, const FunctionData&)
     return true;
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

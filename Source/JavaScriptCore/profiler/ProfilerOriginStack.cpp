@@ -31,7 +31,7 @@
 #include "JSCInlines.h"
 #include "ProfilerDatabase.h"
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 OriginStack::OriginStack(WTF::HashTableDeletedValueType)
 {
@@ -105,5 +105,4 @@ Ref<JSON::Value> OriginStack::toJSON(Dumper& dumper) const
     return result;
 }
 
-} } // namespace JSC::Profiler
-
+} // namespace JSC::Profiler

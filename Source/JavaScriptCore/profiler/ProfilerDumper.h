@@ -29,7 +29,7 @@
 #include <wtf/text/CString.h>
 #include <wtf/text/WTFString.h>
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 class Database;
 
@@ -93,4 +93,4 @@ private:
     Keys m_keys;
 };
 
-} } // namespace JSC::Profiler
+} // namespace JSC::Profiler

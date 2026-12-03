@@ -30,7 +30,7 @@
 #include "DFGBasicBlock.h"
 #include "FTLAbbreviatedTypes.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 // Represents the act of having lowered a DFG::Node to an LValue, and records the
 // DFG::BasicBlock that did the lowering. The LValue is what we use most often, but
@@ -67,6 +67,6 @@ private:
     DFG::BasicBlock* m_block;
 };
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

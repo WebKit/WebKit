@@ -37,7 +37,7 @@ namespace AirRegLivenessInternal {
     static constexpr bool verbose = false;
 };
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 RegLiveness::RegLiveness(Code& code)
     : m_liveAtHead(code.size())
@@ -169,7 +169,7 @@ RegLiveness::RegLiveness(Code& code)
 
 RegLiveness::~RegLiveness() = default;
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

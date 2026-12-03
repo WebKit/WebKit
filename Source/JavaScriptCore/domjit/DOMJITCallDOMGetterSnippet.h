@@ -32,7 +32,7 @@
 #include <JavaScriptCore/DOMJITEffect.h>
 #include <JavaScriptCore/Snippet.h>
 
-namespace JSC { namespace DOMJIT {
+namespace JSC::DOMJIT {
 
 class CallDOMGetterSnippet : public Snippet {
 public:
@@ -53,6 +53,6 @@ private:
     CallDOMGetterSnippet() = default;
 };
 
-} }
+}
 
 #endif

@@ -28,7 +28,7 @@
 
 #if ENABLE(B3_JIT)
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 PatchpointValue::~PatchpointValue() = default;
 
@@ -58,6 +58,6 @@ PatchpointValue::PatchpointValue(Type type, Origin origin, Kind kind)
         resultConstraints.append(type == Void ? ValueRep::WarmAny : ValueRep::SomeRegister);
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

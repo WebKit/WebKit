@@ -35,7 +35,7 @@
 #include <wtf/text/ASCIILiteral.h>
 #include <wtf/text/WTFString.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 #define PHASE_STATS_MEMBER(name) unsigned name { 0 };
 #define PHASE_STATS_PRINT(name) out.print("\n   " #name ": ", name);
@@ -62,6 +62,6 @@ public:                                                                 \
 private:                                                                \
     String m_label;
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

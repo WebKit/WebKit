@@ -37,7 +37,7 @@
 #include <wtf/SharedTask.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 // A LazySlowPath is an object that represents a piece of code that is part of FTL generated code
 // that will be generated lazily. It holds all of the important information needed to generate that
@@ -94,6 +94,6 @@ private:
     RefPtr<Generator> m_generator;
 };
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

@@ -37,7 +37,7 @@
 IGNORE_RETURN_TYPE_WARNINGS_BEGIN
 #endif
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 bool Arg::isStackMemory() const
 {
@@ -244,7 +244,7 @@ void Arg::dump(PrintStream& out) const
     RELEASE_ASSERT_NOT_REACHED();
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 namespace WTF {
 

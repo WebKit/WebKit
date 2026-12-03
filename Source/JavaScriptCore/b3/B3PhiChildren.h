@@ -34,7 +34,7 @@
 #include <wtf/SequesteredMalloc.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class PhiChildren {
     WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED(PhiChildren);
@@ -170,6 +170,6 @@ private:
     Vector<Value*, 8> m_phis;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

@@ -36,7 +36,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 bool isSupported()
 {
@@ -127,7 +127,7 @@ inline void debugFail(CodeBlock* codeBlock, OpcodeID opcodeID, CapabilityLevel r
     dataLogLnIf(verboseCapabilities() && !canCompile(result), "DFG rejecting opcode in ", *codeBlock, " because of opcode ", opcodeNames[opcodeID]);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

@@ -32,8 +32,7 @@
 
 #if ENABLE(WEBASSEMBLY)
 
-namespace JSC { namespace Wasm {
-
+namespace JSC::Wasm {
 
 #if ENABLE(WEBASSEMBLY_OMGJIT)
 OpcodeOrigin::OpcodeOrigin(B3::Origin origin)
@@ -74,6 +73,6 @@ static_assert(sizeof(OpcodeOrigin) == sizeof(uint64_t), "this packing doesn't wo
 static_assert(sizeof(B3::Origin) == sizeof(uint64_t), "this packing doesn't work if this isn't the case");
 #endif
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

@@ -40,8 +40,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 WasmOpcodeCounter& WasmOpcodeCounter::singleton()
 {
@@ -141,7 +140,6 @@ void WasmOpcodeCounter::increment(OpType op)
     m_baseOpcodeCounter[(uint8_t)op].exchangeAdd(1);
 }
 
-} // namespace JSC
 } // namespace JSC::Wasm
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

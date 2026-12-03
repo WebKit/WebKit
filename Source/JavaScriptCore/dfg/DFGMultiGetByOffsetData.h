@@ -31,7 +31,7 @@
 #include "DumpContext.h"
 #include "StructureSet.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class FrozenValue;
 
@@ -149,7 +149,7 @@ struct MultiGetByOffsetData {
     Vector<MultiGetByOffsetCase, 2> cases;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

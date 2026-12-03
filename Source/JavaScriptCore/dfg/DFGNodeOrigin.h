@@ -30,7 +30,7 @@
 #include "CodeOrigin.h"
 #include "DFGClobbersExitState.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Graph;
 struct Node;
@@ -123,6 +123,6 @@ struct NodeOrigin {
     bool wasHoisted { false };
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

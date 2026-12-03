@@ -31,8 +31,7 @@
 #include <mach-o/loader.h>
 #include <optional>
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 // The bits that Mach-O defines in an exports trie terminal's flags.
 constexpr uint64_t knownExportFlagBits = EXPORT_SYMBOL_FLAGS_KIND_MASK
@@ -137,7 +136,6 @@ std::expected<ExportsTrie::Export, ExportsTrie::Failure> ExportsTrie::lookUp(std
     return makeUnexpected(Failure::Malformed);
 }
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #endif // ENABLE(LIB_JSC_TOOLS) && OS(DARWIN)

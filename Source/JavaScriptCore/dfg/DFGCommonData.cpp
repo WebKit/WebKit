@@ -37,7 +37,7 @@
 #include <wtf/Lock.h>
 #include <wtf/NeverDestroyed.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void CommonData::shrinkToFit()
 {
@@ -178,7 +178,7 @@ void CommonData::clearWatchpoints()
     m_adaptiveInferredPropertyValueWatchpoints = FixedVector<AdaptiveInferredPropertyValueWatchpoint>();
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

@@ -36,7 +36,7 @@
 #include <wtf/Locker.h>
 #include <wtf/StdLibExtras.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 namespace WasmStreamingPlanInternal {
 static constexpr bool verbose = false;
@@ -58,6 +58,6 @@ void StreamingPlan::work()
     complete();
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

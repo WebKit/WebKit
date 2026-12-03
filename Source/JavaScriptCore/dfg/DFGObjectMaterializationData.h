@@ -33,7 +33,7 @@
 #include <wtf/PrintStream.h>
 #include <wtf/Vector.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 struct ObjectMaterializationData {
     // Determines the meaning of the passed nodes.
@@ -41,6 +41,6 @@ struct ObjectMaterializationData {
     void dump(PrintStream&) const;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

@@ -29,7 +29,7 @@
 #include <wtf/Assertions.h>
 #include <wtf/Forward.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 enum class CompilationMode : uint8_t {
     IPIntMode,
@@ -115,4 +115,4 @@ inline constexpr bool isAnyWasmToJS(CompilationMode compilationMode)
     RELEASE_ASSERT_NOT_REACHED_UNDER_CONSTEXPR_CONTEXT();
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm

@@ -35,8 +35,7 @@
 #include <JavaScriptCore/TemporalCoreTypes.h>
 #include <JavaScriptCore/TemporalObject.h>
 
-namespace JSC {
-namespace TemporalCore {
+namespace JSC::TemporalCore {
 
 enum class MatchBehaviour : bool { MatchMinutes, MatchExactly };
 enum class UseStartOfDay : bool { No, Yes };
@@ -64,5 +63,4 @@ JS_EXPORT_PRIVATE TemporalResult<ISO8601::InternalDuration> differenceZonedDateT
     double increment,
     CalendarID = iso8601CalendarID());
 
-} // namespace TemporalCore
-} // namespace JSC
+} // namespace JSC::TemporalCore

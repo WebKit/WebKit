@@ -35,7 +35,7 @@
 #include "CCallHelpers.h"
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED_IMPL(CheckSpecial);
 
@@ -280,6 +280,6 @@ void CheckSpecial::deepDumpImpl(PrintStream& out) const
     out.print("B3::CheckValue lowered to ", m_checkKind, " with ", m_numCheckArgs, " args.");
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

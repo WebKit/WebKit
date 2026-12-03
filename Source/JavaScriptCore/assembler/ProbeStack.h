@@ -36,9 +36,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC {
-
-namespace Probe {
+namespace JSC::Probe {
 
 class Page {
     WTF_MAKE_TZONE_ALLOCATED(Page);
@@ -216,8 +214,7 @@ private:
 #endif
 };
 
-} // namespace Probe
-} // namespace JSC
+} // namespace JSC::Probe
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

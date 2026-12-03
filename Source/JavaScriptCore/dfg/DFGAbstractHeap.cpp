@@ -28,7 +28,7 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void AbstractHeap::Payload::dump(PrintStream& out) const
 {
@@ -65,7 +65,7 @@ void AbstractHeap::dump(PrintStream& out) const
     out.print("(", payload(), ")");
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

@@ -27,7 +27,7 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Graph;
 
@@ -85,7 +85,7 @@ class Graph;
 // all of the other barriers will only take slow path if they really need to remember the object.
 bool performStoreBarrierClustering(Graph&);
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

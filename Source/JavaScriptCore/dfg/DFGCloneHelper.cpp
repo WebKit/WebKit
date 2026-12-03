@@ -30,7 +30,7 @@
 
 #include "DFGBasicBlockInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 namespace {
 
@@ -235,6 +235,6 @@ void CloneHelper::clear()
     m_nodeClones.clear();
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

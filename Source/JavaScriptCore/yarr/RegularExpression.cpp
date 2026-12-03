@@ -39,7 +39,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace Yarr {
+namespace JSC::Yarr {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RegularExpression);
 
@@ -191,6 +191,6 @@ bool RegularExpression::isValid() const
     return d->m_regExpByteCode.get();
 }
 
-} } // namespace JSC::Yarr
+} // namespace JSC::Yarr
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

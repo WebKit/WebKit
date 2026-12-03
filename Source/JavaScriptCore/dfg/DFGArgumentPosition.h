@@ -32,7 +32,7 @@
 #include "DFGVariableAccessDataDump.h"
 #include "SpeculatedType.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class ArgumentPosition {
 public:
@@ -141,6 +141,6 @@ private:
     Vector<VariableAccessData*, 2> m_variables;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

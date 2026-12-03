@@ -29,7 +29,7 @@
 
 #include "DFGCapabilities.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Graph;
 
@@ -40,6 +40,6 @@ class Graph;
 
 CapabilityLevel canCompileUnlinked(Graph&);
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

@@ -30,14 +30,14 @@
 
 #include "B3Value.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 void ConstrainedValue::dump(PrintStream& out) const
 {
     out.print(pointerDump(m_value), ":", m_rep);
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

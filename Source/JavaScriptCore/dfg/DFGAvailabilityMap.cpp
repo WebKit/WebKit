@@ -33,7 +33,7 @@
 #include "OperandsInlines.h"
 #include <wtf/ListDump.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 AvailabilityMap AvailabilityMap::filterByLiveness(Graph& graph, CodeOrigin where)
 {
@@ -135,7 +135,7 @@ void AvailabilityMap::validateAvailability(Graph& graph, Node* where) const
     }
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

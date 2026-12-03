@@ -42,8 +42,7 @@
 
 using namespace JSC::Yarr;
 
-namespace Inspector {
-namespace ContentSearchUtilities {
+namespace Inspector::ContentSearchUtilities {
 
 static const char regexSpecialCharacters[] = "[](){}+-*.,?\\^$|";
 
@@ -232,5 +231,4 @@ String findStylesheetSourceMapURL(const String& content)
     return findMagicComment(content, "/\\*[#@][\040\t]sourceMappingURL=[\040\t]*([^\\s\'\"]*)[\040\t]*\\*/"_s);
 }
 
-} // namespace ContentSearchUtilities
-} // namespace Inspector
+} // namespace Inspector::ContentSearchUtilities

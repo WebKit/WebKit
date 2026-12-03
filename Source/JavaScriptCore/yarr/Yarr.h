@@ -30,7 +30,7 @@
 #include <climits>
 #include <limits>
 
-namespace JSC { namespace Yarr {
+namespace JSC::Yarr {
 
 #define YarrStackSpaceForBackTrackInfoPatternCharacter 2 // Only for !fixed quantifiers.
 #define YarrStackSpaceForBackTrackInfoCharacterClass 2 // Greedy/NonGreedy, or FixedCount with unicode/unicodeSets flag.
@@ -96,4 +96,4 @@ enum class ExecutionMode : uint8_t {
 
 struct BytecodePattern;
 
-} } // namespace JSC::Yarr
+} // namespace JSC::Yarr

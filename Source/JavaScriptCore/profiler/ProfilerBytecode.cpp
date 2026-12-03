@@ -33,7 +33,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 Ref<JSON::Value> Bytecode::toJSON(Dumper& dumper) const
 {
@@ -44,6 +44,6 @@ Ref<JSON::Value> Bytecode::toJSON(Dumper& dumper) const
     return result;
 }
 
-} } // namespace JSC::Profiler
+} // namespace JSC::Profiler
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

@@ -29,7 +29,7 @@
 
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 // Utility class for epoch-based analyses.
 
@@ -92,6 +92,6 @@ private:
     unsigned m_epoch;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

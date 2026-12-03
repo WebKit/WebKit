@@ -31,7 +31,7 @@
 #include "DFGLazyJSValue.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 FrozenValue* FrozenValue::emptySingleton()
 {
@@ -56,6 +56,6 @@ void FrozenValue::dump(PrintStream& out) const
     dumpInContext(out, nullptr);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

@@ -30,7 +30,7 @@
 #include "DFGCommon.h"
 #include "DFGUseKind.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class AdjacencyList;
 
@@ -177,6 +177,6 @@ inline bool operator==(Edge edge, Node* node)
     return edge.node() == node;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

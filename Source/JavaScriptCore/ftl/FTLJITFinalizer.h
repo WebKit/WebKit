@@ -33,7 +33,7 @@
 #include "MacroAssembler.h"
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 class JITFinalizer final : public DFG::Finalizer {
     WTF_MAKE_TZONE_ALLOCATED(JITFinalizer);
@@ -51,6 +51,6 @@ public:
     size_t m_codeSize { 0 };
 };
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

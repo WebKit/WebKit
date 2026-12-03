@@ -35,8 +35,7 @@
 #include <JavaScriptCore/TemporalCoreTypes.h>
 #include <JavaScriptCore/TemporalObject.h>
 
-namespace JSC {
-namespace TemporalCore {
+namespace JSC::TemporalCore {
 
 NODELETE JS_EXPORT_PRIVATE int32_t compareISODateTime(ISO8601::PlainDate, ISO8601::PlainTime, ISO8601::PlainDate, ISO8601::PlainTime);
 
@@ -55,5 +54,4 @@ JS_EXPORT_PRIVATE TemporalResult<ISO8601::Duration> differenceTemporalPlainDateT
     TemporalUnit smallestUnit, TemporalUnit largestUnit,
     RoundingMode, double increment);
 
-} // namespace TemporalCore
-} // namespace JSC
+} // namespace JSC::TemporalCore

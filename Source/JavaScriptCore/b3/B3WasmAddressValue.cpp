@@ -30,7 +30,7 @@
 
 #include "B3ValueInlines.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 WasmAddressValue::~WasmAddressValue() = default;
 
@@ -46,7 +46,7 @@ WasmAddressValue::WasmAddressValue(Origin origin, Value* value, GPRReg pinnedGPR
     ASSERT(value->type() == pointerType());
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

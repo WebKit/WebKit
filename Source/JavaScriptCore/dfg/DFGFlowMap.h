@@ -32,7 +32,7 @@
 #include "DFGNode.h"
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 // This is a mapping from nodes to values that is useful for flow-sensitive analysis. In such an
 // analysis, at every point in the program we need to consider the values of nodes plus the shadow
@@ -127,7 +127,7 @@ private:
 
 WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED_TEMPLATE_IMPL(template<typename T>, FlowMap<T>);
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

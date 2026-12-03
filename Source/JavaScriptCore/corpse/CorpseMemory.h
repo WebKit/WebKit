@@ -40,8 +40,7 @@
 #include <mach/mach.h>
 #endif
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 // Memory represents the memory map of the Snapshot, and is the manager through which
 // the client can request views into the remote memory. The views are requested as
@@ -162,8 +161,7 @@ private:
     HashMap<Address, Vector<RefPtr<Region>>> m_regions;
 };
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #include <JavaScriptCore/CorpseMemoryPtr.h>
 #include <JavaScriptCore/CorpseMemorySpan.h>

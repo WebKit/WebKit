@@ -31,7 +31,7 @@
 #include "MacroAssembler.h"
 #include "Options.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void JumpReplacement::fire()
 {
@@ -59,7 +59,7 @@ void JumpReplacement::installCrash()
     MacroAssembler::replaceWithVMHalt(m_source);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

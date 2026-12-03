@@ -30,7 +30,7 @@
 
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED_IMPL(Variable);
 
@@ -52,7 +52,7 @@ Variable::Variable(Type type)
     ASSERT(type != Void);
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

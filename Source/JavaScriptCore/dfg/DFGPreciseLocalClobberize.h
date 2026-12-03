@@ -29,7 +29,7 @@
 
 #include "DFGClobberize.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 template<typename ReadFunctor, typename WriteFunctor, typename DefFunctor>
 class PreciseLocalClobberizeAdaptor {
@@ -313,6 +313,6 @@ void preciseLocalClobberize(
     clobberize(graph, node, adaptor);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

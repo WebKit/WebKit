@@ -31,7 +31,7 @@
 #include <wtf/MathExtras.h>
 #include <wtf/StdLibExtras.h>
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 class Weight {
 public:
@@ -66,6 +66,6 @@ private:
     float m_value;
 };
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

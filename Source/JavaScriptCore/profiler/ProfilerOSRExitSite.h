@@ -29,7 +29,7 @@
 #include <JavaScriptCore/MacroAssemblerCodeRef.h>
 #include <wtf/Vector.h>
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 class Database;
 class Dumper;
@@ -49,4 +49,4 @@ private:
     Vector<CodePtr<JSInternalPtrTag>> m_codeAddresses;
 };
 
-} } // namespace JSC::Profiler
+} // namespace JSC::Profiler

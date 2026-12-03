@@ -32,8 +32,8 @@
 #include "B3Procedure.h"
 #include "B3Value.h"
 
-namespace JSC { namespace B3 {
-    
+namespace JSC::B3 {
+
 template<typename ValueType, typename... Arguments>
 ValueType* Procedure::add(Arguments... arguments)
 {
@@ -50,6 +50,6 @@ inline Type Procedure::extractFromTuple(Type tuple, unsigned index) const
 inline SparseCollection<Air::StackSlot>& Procedure::stackSlots() { return m_code->stackSlots(); }
 inline const SparseCollection<Air::StackSlot>& Procedure::stackSlots() const { return m_code->stackSlots(); }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

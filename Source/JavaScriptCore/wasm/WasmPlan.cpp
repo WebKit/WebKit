@@ -37,7 +37,7 @@
 #include <wtf/StringPrintStream.h>
 #include <wtf/SystemTracing.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 namespace WasmPlanInternal {
 static constexpr bool verbose = false;
@@ -175,6 +175,6 @@ void Plan::endCompilerSignpost(const Callee& callee) const
     endCompilerSignpost(callee.compilationMode(), callee.index());
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

@@ -34,7 +34,7 @@
 #include "DFGGraph.h"
 #include "DFGNodeFlowProjection.h"
 
-namespace JSC { namespace DFG { 
+namespace JSC::DFG {
 
 class AtTailAbstractState {
 public:
@@ -281,6 +281,6 @@ private:
     bool m_trustEdgeProofs { false };
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

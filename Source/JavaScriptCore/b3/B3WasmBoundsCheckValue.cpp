@@ -31,7 +31,7 @@
 
 #include "B3ValueInlines.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 WasmBoundsCheckValue::~WasmBoundsCheckValue() = default;
 
@@ -65,6 +65,6 @@ void WasmBoundsCheckValue::dumpMeta(CommaPrinter& comma, PrintStream& out) const
     }
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

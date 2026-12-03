@@ -31,7 +31,7 @@
 #include "JSCJSValueInlines.h"
 #include "TrackedReferences.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 ExitValue ExitValue::materializeNewObject(ExitTimeObjectMaterialization* data)
 {
@@ -127,7 +127,7 @@ void ExitValue::validateReferences(const TrackedReferences& trackedReferences) c
         trackedReferences.check(constant());
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)
 

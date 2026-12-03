@@ -29,7 +29,7 @@
 #include <JavaScriptCore/ProfilerOriginStack.h>
 #include <wtf/text/CString.h>
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 class CompiledBytecode {
 public:
@@ -48,4 +48,4 @@ private:
     UTF8CString m_description;
 };
 
-} } // namespace JSC::Profiler
+} // namespace JSC::Profiler

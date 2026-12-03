@@ -35,7 +35,7 @@
 #include "ProfilerDatabase.h"
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(JITFinalizer);
 
@@ -87,6 +87,6 @@ bool JITFinalizer::finalize()
     return true;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

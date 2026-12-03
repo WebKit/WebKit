@@ -36,7 +36,7 @@
 #include <wtf/TZoneMalloc.h>
 #include <wtf/TriState.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 template<typename AbstractStateType>
 class AbstractInterpreter {
@@ -283,6 +283,6 @@ private:
 
 WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED_TEMPLATE_IMPL(template<typename AbstractStateType>, AbstractInterpreter<AbstractStateType>);
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

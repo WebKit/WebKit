@@ -31,7 +31,7 @@
 #include "DFGGraph.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void PromotedLocationDescriptor::dump(PrintStream& out) const
 {
@@ -50,7 +50,7 @@ void PromotedHeapLocation::dump(PrintStream& out) const
     out.print(kind(), "(", m_base, ", ", info(), ")");
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

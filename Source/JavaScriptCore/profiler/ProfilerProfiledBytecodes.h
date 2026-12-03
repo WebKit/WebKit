@@ -28,7 +28,7 @@
 #include <JavaScriptCore/ProfilerBytecodeSequence.h>
 #include <JavaScriptCore/ProfilerBytecodes.h>
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 class ProfiledBytecodes : public BytecodeSequence {
 public:
@@ -43,4 +43,4 @@ private:
     Bytecodes* m_bytecodes;
 };
 
-} } // namespace JSC::Profiler
+} // namespace JSC::Profiler

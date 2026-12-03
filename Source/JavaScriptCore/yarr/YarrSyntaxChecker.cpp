@@ -31,7 +31,7 @@
 #include "YarrFlags.h"
 #include "YarrParser.h"
 
-namespace JSC { namespace Yarr {
+namespace JSC::Yarr {
 
 class SyntaxChecker {
 public:
@@ -78,4 +78,4 @@ ErrorCode checkSyntax(StringView pattern, StringView flags)
     return parse(syntaxChecker, pattern, compileMode(parsedFlags), quantifyInfinite, true, Options::useRegExpBufferBoundaries());
 }
 
-}} // JSC::Yarr
+} // namespace JSC::Yarr

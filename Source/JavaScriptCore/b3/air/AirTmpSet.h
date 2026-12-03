@@ -30,7 +30,7 @@
 #include "AirTmp.h"
 #include <wtf/IndexSet.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 class TmpSet {
 public:
@@ -113,7 +113,7 @@ private:
     IndexSet<Tmp::AbsolutelyIndexed<FP>> m_fp;
 };
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

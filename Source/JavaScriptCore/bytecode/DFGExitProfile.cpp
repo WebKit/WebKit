@@ -31,7 +31,7 @@
 #include "CodeBlock.h"
 #include "VMInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void FrequentExitSite::dump(PrintStream& out) const
 {
@@ -115,6 +115,6 @@ void QueryableExitProfile::initialize(UnlinkedCodeBlock* unlinkedCodeBlock)
         m_frequentExitSites.add(profile.m_frequentExitSites->at(i));
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif

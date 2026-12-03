@@ -28,7 +28,7 @@
 
 #if ENABLE(JIT)
 
-namespace JSC { namespace DOMJIT {
+namespace JSC::DOMJIT {
 
 void AbstractHeap::compute(unsigned begin)
 {
@@ -79,6 +79,6 @@ void AbstractHeap::deepDump(PrintStream& out, unsigned indent) const
         child->deepDump(out, indent + 1);
 }
 
-} }
+}
 
 #endif

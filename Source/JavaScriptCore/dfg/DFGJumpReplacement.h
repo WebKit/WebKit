@@ -29,7 +29,7 @@
 
 #include "CodeLocation.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class JumpReplacement {
 public:
@@ -49,6 +49,6 @@ private:
     CodeLocationLabel<OSRExitPtrTag> m_destination;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

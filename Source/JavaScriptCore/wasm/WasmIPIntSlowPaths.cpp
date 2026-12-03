@@ -59,7 +59,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include <limits>
 #include <wtf/LEBDecoder.h>
 
-namespace JSC { namespace IPInt {
+namespace JSC::IPInt {
 
 #define WASM_RETURN_TWO(first, second) do { \
         return encodeResult(first, second); \
@@ -1536,7 +1536,7 @@ WASM_IPINT_EXTERN_CPP_DECL(handle_debugger_trap_if_needed, CallFrame* callFrame,
     IPINT_RETURN(static_cast<EncodedJSValue>(static_cast<uint32_t>(resumeOpcode)));
 }
 
-} } // namespace JSC::IPInt
+} // namespace JSC::IPInt
 
 #endif
 

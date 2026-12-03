@@ -51,8 +51,7 @@
 #define CORPSE_DIAGNOSTIC_DO(statement) ((void)0)
 #endif
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Symbol);
 
@@ -428,8 +427,7 @@ Symbol::Symbol(Snapshot& snapshot, const char* name)
         m_address = lookUpName(snapshot);
 }
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #undef CORPSE_DIAGNOSTIC_DO
 

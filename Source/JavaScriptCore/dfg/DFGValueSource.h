@@ -32,7 +32,7 @@
 #include "DataFormat.h"
 #include "ValueRecovery.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 enum ValueSourceKind {
     SourceNotSet,
@@ -211,6 +211,6 @@ private:
     unsigned m_value;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

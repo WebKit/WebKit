@@ -35,8 +35,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 void Error::report(const char* format, ...)
 {
@@ -50,8 +49,7 @@ void Error::report(const char* format, ...)
     fputc('\n', stderr);
 }
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

@@ -29,7 +29,7 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Graph;
 
@@ -47,6 +47,6 @@ class Graph;
 // Requires reachability and predecessor lists to have been computed.
 bool performLiveCatchVariablePreservationPhase(Graph&);
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

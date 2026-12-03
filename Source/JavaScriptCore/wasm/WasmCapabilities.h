@@ -29,8 +29,7 @@
 #include <JavaScriptCore/VM.h>
 #include <wtf/Platform.h>
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 #if ENABLE(WEBASSEMBLY)
 
@@ -43,4 +42,4 @@ inline bool isSupported()
 inline bool isSupported() { return false; }
 #endif
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm

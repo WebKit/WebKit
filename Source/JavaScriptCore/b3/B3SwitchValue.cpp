@@ -33,7 +33,7 @@
 #include <wtf/Borrow.h>
 #include <wtf/ListDump.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 SwitchValue::~SwitchValue() = default;
 
@@ -111,6 +111,6 @@ SwitchValue::SwitchValue(Origin origin, Value* child)
 {
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

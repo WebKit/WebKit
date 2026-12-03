@@ -27,10 +27,8 @@
 
 #include <wtf/Forward.h>
 
-namespace JSC {
-
-namespace Wasm {
+namespace JSC::Wasm {
 
 using Name = Vector<char8_t>;
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm

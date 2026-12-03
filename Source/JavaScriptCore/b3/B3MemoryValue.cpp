@@ -31,7 +31,7 @@
 #include "B3MemoryValueInlines.h"
 #include "B3ValueInlines.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 MemoryValue::~MemoryValue() = default;
 
@@ -126,6 +126,6 @@ MemoryValue::MemoryValue(MemoryValue::MemoryValueStore, Kind kind, Origin origin
     ASSERT(B3::isStore(kind.opcode()));
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

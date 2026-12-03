@@ -31,8 +31,7 @@
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 uint64_t Region::pageCount() const
 {
@@ -70,7 +69,6 @@ std::optional<Region> Region::findContaining(TaskHandle::Cookie taskCookie, Addr
     return region;
 }
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #endif // ENABLE(LIB_JSC_TOOLS)

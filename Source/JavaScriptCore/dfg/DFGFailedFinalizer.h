@@ -30,7 +30,7 @@
 #include "DFGFinalizer.h"
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class FailedFinalizer final : public Finalizer {
     WTF_MAKE_TZONE_ALLOCATED(FailedFinalizer);
@@ -43,6 +43,6 @@ public:
     bool isFailed() final { return true; }
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

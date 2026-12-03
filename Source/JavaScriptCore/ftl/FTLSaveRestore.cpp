@@ -34,7 +34,7 @@
 #include "Reg.h"
 #include "RegisterSet.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 NODELETE static size_t bytesForGPRs()
 {
@@ -184,7 +184,7 @@ void restoreAllRegisters(AssemblyHelpers& jit, char* scratchMemory)
 #endif
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)
 

@@ -28,14 +28,14 @@
 
 #if ENABLE(FTL_JIT)
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 void ExitArgument::dump(PrintStream& out) const
 {
     out.print("#", argument(), " as ", format());
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)
 

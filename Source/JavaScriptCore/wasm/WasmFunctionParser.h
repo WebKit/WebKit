@@ -41,7 +41,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 class ConstExprGenerator;
 
@@ -4601,7 +4601,7 @@ auto FunctionParser<Context>::parseUnreachableExpression() -> PartialResult
     RELEASE_ASSERT_NOT_REACHED();
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #undef WASM_TRY_POP_EXPRESSION_STACK_INTO
 #undef WASM_TRY_ADD_TO_CONTEXT

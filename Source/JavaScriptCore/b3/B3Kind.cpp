@@ -30,7 +30,7 @@
 
 #include <wtf/CommaPrinter.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 void Kind::dump(PrintStream& out) const
 {
@@ -47,7 +47,7 @@ void Kind::dump(PrintStream& out) const
         out.print(">"_s);
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

@@ -32,7 +32,7 @@
 #include "B3ProcedureInlines.h"
 #include "B3ValueInlines.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 ConstFloatValue::~ConstFloatValue() = default;
 
@@ -211,6 +211,6 @@ void ConstFloatValue::dumpMeta(CommaPrinter& comma, PrintStream& out) const
     out.printf("%le(%u)", m_value, std::bit_cast<uint32_t>(m_value));
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

@@ -37,8 +37,7 @@
 #include <array>
 #include <span>
 
-namespace JSC {
-namespace TemporalCore {
+namespace JSC::TemporalCore {
 
 // GapOffsets carries the timezone offsets bracketing a DST spring-forward gap.
 // beforeNs: UTC offset (ns) just before the transition — used for Later/Compatible disambiguation.
@@ -86,5 +85,4 @@ JS_EXPORT_PRIVATE TemporalResult<ISO8601::ExactTime> getEpochNanosecondsFor(cons
 
 JS_EXPORT_PRIVATE TemporalResult<ISO8601::ExactTime> addZonedDateTime(ISO8601::ExactTime startEpochNs, const TimeZone&, const ISO8601::Duration&, TemporalOverflow, CalendarID calendarKind = iso8601CalendarID());
 
-} // namespace TemporalCore
-} // namespace JSC
+} // namespace JSC::TemporalCore

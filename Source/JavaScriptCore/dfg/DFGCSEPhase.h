@@ -29,7 +29,7 @@
 
 #include "DFGCommon.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Graph;
 
@@ -48,6 +48,6 @@ bool performLocalCSE(Graph&);
 // has no limits on how far it will look for load-elimination opportunities.
 bool performGlobalCSE(Graph&);
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

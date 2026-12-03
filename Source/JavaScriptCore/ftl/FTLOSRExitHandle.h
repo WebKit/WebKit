@@ -32,7 +32,7 @@
 #include "CCallHelpers.h"
 #include <wtf/ThreadSafeRefCounted.h>
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 class State;
 struct OSRExit;
@@ -56,6 +56,6 @@ struct OSRExitHandle : public ThreadSafeRefCounted<OSRExitHandle> {
     void emitExitThunk(State&, CCallHelpers&);
 };
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

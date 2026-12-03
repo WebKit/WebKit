@@ -33,7 +33,7 @@
 #include <JavaScriptCore/CodeOrigin.h>
 #include <wtf/ThreadSafeRefCounted.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class CodeOriginPool : public ThreadSafeRefCounted<CodeOriginPool> {
 public:
@@ -59,6 +59,6 @@ private:
     Vector<unsigned> m_callSiteIndexFreeList;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

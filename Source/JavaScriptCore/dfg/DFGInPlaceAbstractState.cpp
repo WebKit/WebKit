@@ -32,7 +32,7 @@
 #include "JSCJSValueInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED_IMPL(InPlaceAbstractState);
 
@@ -487,7 +487,7 @@ inline bool InPlaceAbstractState::mergeVariableBetweenBlocks(AbstractValue& dest
     return destination.merge(source);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

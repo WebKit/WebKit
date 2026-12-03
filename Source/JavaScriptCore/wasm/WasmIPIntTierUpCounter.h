@@ -35,7 +35,7 @@
 #include <wtf/FixedVector.h>
 #include <wtf/HashMap.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 using IPIntPC = uint32_t;
 
@@ -122,6 +122,6 @@ private:
     const HashMap<IPIntPC, OSREntryData> m_osrEntryData;
 };
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

@@ -27,7 +27,7 @@
 #include "YarrPattern.h"
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace Yarr {
+namespace JSC::Yarr {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CharacterClass);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CharacterClass::ByteTable);
@@ -36,4 +36,4 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(ClassSet);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(PatternAlternative);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(PatternDisjunction);
 
-} } // namespace JSC::Yarr
+} // namespace JSC::Yarr

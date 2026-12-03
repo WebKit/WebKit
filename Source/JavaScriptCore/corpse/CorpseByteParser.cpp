@@ -31,8 +31,7 @@
 #include <wtf/LEBDecoder.h>
 #include <wtf/StdLibExtras.h>
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 std::optional<uint8_t> ByteParser::consumeByte()
 {
@@ -65,7 +64,6 @@ std::optional<std::string_view> ByteParser::consumeCString()
     return result;
 }
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #endif // ENABLE(LIB_JSC_TOOLS)

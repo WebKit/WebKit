@@ -30,8 +30,7 @@
 #include "WasmBranchHintsSectionParser.h"
 #include "WasmTypeDefinitionInlines.h"
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 auto BranchHintsSectionParser::parse() -> PartialResult
 {
@@ -78,7 +77,6 @@ auto BranchHintsSectionParser::parse() -> PartialResult
     return { };
 }
 
-}
 } // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

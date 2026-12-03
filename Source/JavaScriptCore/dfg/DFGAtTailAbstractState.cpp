@@ -31,7 +31,7 @@
 
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 AtTailAbstractState::AtTailAbstractState(Graph& graph)
     : m_graph(graph)
@@ -62,7 +62,7 @@ AbstractValue& AtTailAbstractState::forNodeImpl(NodeFlowProjection node)
     return iter->value;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

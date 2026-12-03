@@ -32,7 +32,7 @@
 #include "B3Type.h"
 #include <wtf/Vector.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class CCallValue;
 class BasicBlock;
@@ -115,6 +115,7 @@ ArgumentValueList cCallArgumentValues(Procedure& procedure, B3::BasicBlock* bloc
     return computeCCallArguments(procedure, block, { b3Type<T> ... });
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace Air
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

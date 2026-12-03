@@ -30,10 +30,10 @@
 #include "DFGGraph.h"
 #include "FTLState.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 void lowerDFGToB3(State&);
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

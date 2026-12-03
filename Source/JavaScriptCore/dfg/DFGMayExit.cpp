@@ -33,7 +33,7 @@
 #include "DFGNullAbstractState.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 namespace {
 
@@ -518,7 +518,7 @@ ExitMode mayExit(Graph& graph, Node* node, AtTailAbstractState& state)
     return mayExitImpl(graph, node, state);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

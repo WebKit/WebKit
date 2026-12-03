@@ -35,7 +35,7 @@
 #include <wtf/ListDump.h>
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 const char* const BasicBlock::dumpPrefix = "#";
 
@@ -165,6 +165,6 @@ void BasicBlock::deepDump(const Procedure& proc, PrintStream& out) const
     }
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

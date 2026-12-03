@@ -32,7 +32,7 @@
 #include "AirOpcode.h"
 #include "B3AtomicValue.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 inline bool MemoryValue::isLegalOffsetImpl(int32_t offset) const
 {
@@ -87,7 +87,7 @@ inline bool MemoryValue::isCanonicalWidth() const
     return JSC::isCanonicalWidth(accessWidth());
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

@@ -25,7 +25,7 @@
 
 #pragma once
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 enum CompilationKind {
     LLInt,
@@ -36,7 +36,7 @@ enum CompilationKind {
     FTLForOSREntry,
 };
 
-} } // namespace JSC::Profiler
+} // namespace JSC::Profiler
 
 namespace WTF {
 

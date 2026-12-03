@@ -31,7 +31,7 @@
 #include <wtf/IndexSet.h>
 #include <wtf/Vector.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class BasicBlock;
 
@@ -52,6 +52,6 @@ typedef GraphNodeWithOrder<BasicBlock*> BlockWithOrder;
 
 typedef PostOrderGraphNodeWorklist<BasicBlock*, IndexSet<BasicBlock*>> PostOrderBlockWorklist;
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

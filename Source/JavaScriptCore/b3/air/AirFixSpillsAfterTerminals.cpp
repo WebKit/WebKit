@@ -32,7 +32,7 @@
 #include "AirCode.h"
 #include "AirInsertionSet.h"
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 void fixSpillsAfterTerminals(Code& code)
 {
@@ -91,7 +91,7 @@ void fixSpillsAfterTerminals(Code& code)
         code.resetReachability();
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

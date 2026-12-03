@@ -31,7 +31,7 @@
 #include "B3ValueInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED_IMPL(PhiChildren);
 
@@ -51,7 +51,7 @@ PhiChildren::PhiChildren(Procedure& proc)
 
 PhiChildren::~PhiChildren() = default;
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

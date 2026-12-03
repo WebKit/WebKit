@@ -35,15 +35,9 @@
 #include <wtf/text/WTFString.h>
 #include <wtf/Vector.h>
 
-namespace Inspector {
-namespace Protocol  {
-
-namespace Runtime {
+namespace Inspector::Protocol::Runtime {
 class StructureDescription;
 class TypeSet;
-}
-
-}
 }
 
 namespace JSC {

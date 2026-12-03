@@ -30,8 +30,8 @@
 #include "DFGSpeculativeJIT.h"
 #include "SnippetParams.h"
 
-namespace JSC { namespace DFG {
-    
+namespace JSC::DFG {
+
 class SpeculativeJIT;
 
 class SnippetParams final : public JSC::SnippetParams {
@@ -50,6 +50,6 @@ private:
     SpeculativeJIT* m_jit;
 };
 
-} }
+}
 
 #endif

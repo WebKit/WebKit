@@ -30,7 +30,7 @@
 #include <optional>
 #include <wtf/Forward.h>
 
-namespace JSC { namespace Yarr {
+namespace JSC::Yarr {
 
 struct CharacterClass;
 struct ClassSet;
@@ -42,4 +42,4 @@ JS_EXPORT_PRIVATE std::optional<BuiltInCharacterClassID> unicodeMatchProperty(WT
 std::unique_ptr<CharacterClass> createUnicodeCharacterClassFor(BuiltInCharacterClassID);
 NODELETE JS_EXPORT_PRIVATE bool characterClassMayContainStrings(BuiltInCharacterClassID unicodeClassID);
 
-} } // namespace JSC::Yarr
+} // namespace JSC::Yarr

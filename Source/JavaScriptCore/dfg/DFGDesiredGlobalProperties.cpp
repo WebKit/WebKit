@@ -34,7 +34,7 @@
 #include "DFGDesiredWatchpoints.h"
 #include "JSGlobalObject.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 bool DesiredGlobalProperties::isStillValidOnMainThread(VM& vm, DesiredIdentifiers& identifiers)
 {
@@ -76,7 +76,7 @@ bool DesiredGlobalProperties::reallyAdd(CodeBlock* codeBlock, DesiredIdentifiers
     return true;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

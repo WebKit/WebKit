@@ -43,11 +43,9 @@
 #include <mach/mach.h>
 #endif
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 class Process;
 class Snapshot;
-}
 }
 
 namespace JSCToolsTest {

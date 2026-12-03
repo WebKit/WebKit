@@ -30,7 +30,7 @@
 
 #include "B3ValueInlines.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 namespace B3StackmapValueInternal {
 constexpr bool dumpRegisters = false;
@@ -101,7 +101,7 @@ StackmapValue::StackmapValue(CheckedOpcodeTag, Kind kind, Type type, Origin orig
     ASSERT(accepts(kind));
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

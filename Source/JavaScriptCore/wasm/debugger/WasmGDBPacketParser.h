@@ -35,8 +35,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include <array>
 #include <wtf/text/WTFString.h>
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 // FIXME: This parser has no WebAssembly-specific dependencies and could potentially be moved to WTF
 // if other subsystems need GDB protocol support. Note: This is a simplified implementation that
@@ -107,8 +106,7 @@ private:
     ErrorReason m_errorReason { ErrorReason::None };
 };
 
-} // namespace Wasm
-} // namespace JSC
+} // namespace JSC::Wasm
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

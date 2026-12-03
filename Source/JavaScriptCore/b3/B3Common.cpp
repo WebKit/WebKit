@@ -33,7 +33,7 @@
 #include "FTLState.h"
 #include "Options.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 bool shouldDumpIR(Procedure& procedure, B3CompilationMode mode)
 {
@@ -81,6 +81,6 @@ GPRReg extendedOffsetAddrRegister()
 #endif
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

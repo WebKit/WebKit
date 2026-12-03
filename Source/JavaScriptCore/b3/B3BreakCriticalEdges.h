@@ -27,12 +27,12 @@
 
 #if ENABLE(B3_JIT)
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class Procedure;
 
 JS_EXPORT_PRIVATE void breakCriticalEdges(Procedure&);
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

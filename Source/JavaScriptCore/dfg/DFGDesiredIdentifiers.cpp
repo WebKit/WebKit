@@ -32,7 +32,7 @@
 #include "DFGCommonData.h"
 #include "IdentifierInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 DesiredIdentifiers::DesiredIdentifiers()
     : m_codeBlock(nullptr)
@@ -98,7 +98,7 @@ void DesiredIdentifiers::reallyAdd(VM& vm, CommonData* commonData)
     }
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

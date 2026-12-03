@@ -32,7 +32,7 @@
 #include <JavaScriptCore/MacroAssemblerCodeRef.h>
 #include <JavaScriptCore/RegisterSet.h>
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 // This is used for creating some sanity in slow-path calls out of the FTL's inline
 // caches. The idea is that we don't want all of the register save/restore stuff to
@@ -156,7 +156,7 @@ private:
     ScalarRegisterSet m_usedRegisters;
 };
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 namespace WTF {
 

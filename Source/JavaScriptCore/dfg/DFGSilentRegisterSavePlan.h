@@ -32,7 +32,7 @@
 #include "GPRInfo.h"
 #include "Reg.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 enum SilentSpillAction {
     DoNothingForSpill,
@@ -108,6 +108,6 @@ private:
     Node* m_node { nullptr };
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

@@ -34,7 +34,7 @@
 #include "VirtualRegister.h"
 #include <stdio.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 enum VariableEventKind : uint8_t {
     // Marks the beginning of a checkpoint. If you interpret the variable
@@ -244,6 +244,6 @@ private:
     DataFormat m_dataFormat { DataFormatNone };
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

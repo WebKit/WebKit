@@ -37,7 +37,7 @@
 #include <wtf/CommaPrinter.h>
 #include <wtf/HashSet.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Graph;
 struct Prefix;
@@ -325,6 +325,6 @@ private:
     HashSet<Structure*> m_registeredNotWatchedStructures;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

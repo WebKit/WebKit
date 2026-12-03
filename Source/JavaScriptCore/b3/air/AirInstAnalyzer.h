@@ -32,7 +32,7 @@
 #include "AirInst.h"
 #include <array>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 template<typename... Analyzers>
 void analyzeCode(Code&, Analyzers&...);
@@ -101,6 +101,6 @@ void analyzeCode(Code& code, Analyzers&... analyzers)
     (analyzers.finish(), ...);
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

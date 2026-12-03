@@ -29,7 +29,7 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(FailedFinalizer);
 
@@ -50,7 +50,7 @@ bool FailedFinalizer::finalize()
     return false;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

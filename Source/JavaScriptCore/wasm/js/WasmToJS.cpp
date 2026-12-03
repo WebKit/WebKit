@@ -42,7 +42,7 @@
 #include "WasmTypeDefinitionInlines.h"
 #include <wtf/FunctionTraits.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 using JIT = CCallHelpers;
 
@@ -501,6 +501,6 @@ void emitThrowWasmToJSException(CCallHelpers& jit, GPRReg wasmInstance, Wasm::Ex
     jit.breakpoint(); // We should not reach this.
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY) && ENABLE(JIT)

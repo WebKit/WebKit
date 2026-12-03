@@ -33,7 +33,7 @@
 #include "AirInstInlines.h"
 #include "Options.h"
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 void padInterference(Code& code)
 {
@@ -54,7 +54,7 @@ void padInterference(Code& code)
     }
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

@@ -32,7 +32,7 @@
 #include "B3ProcedureInlines.h"
 #include "B3ValueInlines.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 ConstDoubleValue::~ConstDoubleValue() = default;
 
@@ -219,6 +219,6 @@ void ConstDoubleValue::dumpMeta(CommaPrinter& comma, PrintStream& out) const
     out.printf("%le(%llu)", m_value, static_cast<unsigned long long>(std::bit_cast<uint64_t>(m_value)));
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

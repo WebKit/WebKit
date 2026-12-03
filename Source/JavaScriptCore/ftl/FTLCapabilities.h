@@ -29,7 +29,7 @@
 
 #include "DFGGraph.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 enum CapabilityLevel : uint8_t {
     CannotCompile,
@@ -39,6 +39,6 @@ enum CapabilityLevel : uint8_t {
 
 CapabilityLevel canCompile(DFG::Graph&);
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

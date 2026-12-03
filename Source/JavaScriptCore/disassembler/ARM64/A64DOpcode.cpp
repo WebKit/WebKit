@@ -45,7 +45,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace ARM64Disassembler {
+namespace JSC::ARM64Disassembler {
 
 const char* A64DOpcode::disassemble(uint32_t* currentPC)
 {
@@ -314,7 +314,7 @@ bool A64DOpcode::handlePotentialPtrTag(uintptr_t value)
 }
 #endif
 
-} } // namespace JSC::ARM64Disassembler
+} // namespace JSC::ARM64Disassembler
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

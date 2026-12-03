@@ -31,7 +31,7 @@
 #include "WasmOps.h"
 #include "WasmParser.h"
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 // Pattern matches the byte-at-a-time copy and fill loops that a toolchain without the bulk memory
 // instructions emits for memcpy, memmove and memset, so that they can run as a single memory.copy or
@@ -194,6 +194,6 @@ private:
     }
 };
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

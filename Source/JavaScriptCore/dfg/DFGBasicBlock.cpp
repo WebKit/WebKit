@@ -31,7 +31,7 @@
 #include "JSCJSValueInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 using BasicBlockSSAData = BasicBlock::SSAData;
 
@@ -160,7 +160,7 @@ BasicBlock::SSAData::SSAData(BasicBlock* block)
 
 BasicBlock::SSAData::~SSAData() { }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

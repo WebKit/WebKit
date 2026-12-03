@@ -28,8 +28,7 @@
 
 #if ENABLE(LIB_JSC_TOOLS)
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 ASCIILiteral Client::s_clientName = "JSC::Corpse"_s; // Default if not set.
 
@@ -39,7 +38,6 @@ void Client::setName(ASCIILiteral name)
         s_clientName = name;
 }
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #endif // ENABLE(LIB_JSC_TOOLS)

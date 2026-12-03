@@ -33,7 +33,7 @@
 #include <wtf/Noncopyable.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 template <typename CFGKind>
 class Dominators : public WTF::Dominators<CFGKind> {
@@ -75,6 +75,6 @@ auto& ensureDominatorsForCFG(Graph& graph LIFETIME_BOUND)
     return DominatorsSelection<T>::select(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

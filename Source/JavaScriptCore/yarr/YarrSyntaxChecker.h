@@ -28,8 +28,8 @@
 #include "YarrErrorCode.h"
 #include <wtf/text/WTFString.h>
 
-namespace JSC { namespace Yarr {
+namespace JSC::Yarr {
 
 ErrorCode checkSyntax(StringView pattern, StringView flags);
 
-}} // JSC::Yarr
+} // namespace JSC::Yarr

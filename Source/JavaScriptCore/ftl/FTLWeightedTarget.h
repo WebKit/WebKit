@@ -31,7 +31,7 @@
 #include "FTLAbbreviatedTypes.h"
 #include "FTLWeight.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 class WeightedTarget {
 public:
@@ -85,6 +85,6 @@ inline WeightedTarget unsure(LBasicBlock block)
     return WeightedTarget(block, Weight());
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

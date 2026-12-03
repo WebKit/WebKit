@@ -27,7 +27,7 @@
 
 #if ENABLE(B3_JIT)
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class Procedure;
 
@@ -36,6 +36,6 @@ class Procedure;
 // to maximize ILP and minimize the total latency.
 bool optimizeAssociativeExpressionTrees(Procedure&);
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

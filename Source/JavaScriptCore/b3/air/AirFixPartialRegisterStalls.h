@@ -27,7 +27,7 @@
 
 #if ENABLE(B3_JIT)
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 class Code;
 
@@ -41,6 +41,6 @@ class Code;
 // See "Partial XMM Register Stalls" and "Dependency Breaking Idioms" in the manual.
 void fixPartialRegisterStalls(Code&);
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

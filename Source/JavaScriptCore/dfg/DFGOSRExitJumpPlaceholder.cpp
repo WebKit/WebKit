@@ -32,7 +32,7 @@
 #include "DFGSpeculativeJIT.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void OSRExitJumpPlaceholder::fill(JITCompiler& jit, const MacroAssembler::JumpList& jumps)
 {
@@ -46,7 +46,7 @@ void OSRExitJumpPlaceholder::fill(SpeculativeJIT* jit, const MacroAssembler::Jum
     fill(*jit, jumps);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

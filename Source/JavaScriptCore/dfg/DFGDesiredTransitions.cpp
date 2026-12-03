@@ -33,7 +33,7 @@
 #include "JSCellInlines.h"
 #include "SlotVisitorInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 DesiredTransition::DesiredTransition(CodeBlock* codeOriginOwner, Structure* oldStructure, Structure* newStructure)
     : m_codeOriginOwner(codeOriginOwner)
@@ -89,6 +89,6 @@ void DesiredTransitions::visitChildren(Visitor& visitor)
 template void DesiredTransitions::visitChildren(AbstractSlotVisitor&);
 template void DesiredTransitions::visitChildren(SlotVisitor&);
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

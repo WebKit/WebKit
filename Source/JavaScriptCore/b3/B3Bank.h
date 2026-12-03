@@ -32,7 +32,7 @@
 #include "B3Type.h"
 #include "Reg.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 enum Bank : int8_t {
     GP,
@@ -97,7 +97,7 @@ ALWAYS_INLINE constexpr unsigned conservativeRegisterBytesWithoutVectors(Bank ba
     return bytesForWidth(conservativeWidthWithoutVectors(bank));
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 namespace WTF {
 

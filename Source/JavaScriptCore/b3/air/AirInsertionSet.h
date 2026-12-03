@@ -31,7 +31,7 @@
 #include <wtf/Insertion.h>
 #include <wtf/Vector.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 class BasicBlock;
 class Code;
@@ -80,6 +80,6 @@ private:
     Vector<Insertion, 8> m_insertions;
 };
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

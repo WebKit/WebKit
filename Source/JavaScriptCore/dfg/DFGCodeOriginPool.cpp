@@ -28,7 +28,7 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 CodeOriginPool::CodeOriginPool()
 {
@@ -87,6 +87,6 @@ void CodeOriginPool::shrinkToFit()
     m_callSiteIndexFreeList.shrinkToFit();
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

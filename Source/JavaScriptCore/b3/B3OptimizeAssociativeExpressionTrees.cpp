@@ -38,7 +38,7 @@
 #include "B3Value.h"
 #include "B3ValueInlines.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class OptimizeAssociativeExpressionTrees {
 public:
@@ -370,6 +370,6 @@ bool optimizeAssociativeExpressionTrees(Procedure& proc)
     return optimizeAssociativeExpressionTrees.run();
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

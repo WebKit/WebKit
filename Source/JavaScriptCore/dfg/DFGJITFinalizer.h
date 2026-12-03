@@ -31,7 +31,7 @@
 #include "DFGJITCode.h"
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class JITFinalizer final : public Finalizer {
     WTF_MAKE_TZONE_ALLOCATED(JITFinalizer);
@@ -51,6 +51,6 @@ private:
     CodePtr<JSEntryPtrTag> m_withArityCheck;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

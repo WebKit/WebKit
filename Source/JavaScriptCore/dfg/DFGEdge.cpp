@@ -30,7 +30,7 @@
 
 #include "DFGNode.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void Edge::dump(PrintStream& out) const
 {
@@ -42,7 +42,7 @@ void Edge::dump(PrintStream& out) const
     out.print(node());
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

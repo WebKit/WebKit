@@ -34,7 +34,7 @@
 #include "MaxFrameExtentForSlowPathCall.h"
 #include "StackAlignment.h"
 
-namespace JSC { namespace LLInt {
+namespace JSC::LLInt {
 
 #if CPU(ARM64E) && !ENABLE(C_LOOP)
 extern "C" void jsTrampolineProgramPrologue(void);
@@ -272,4 +272,4 @@ unsigned frameRegisterCountFor(CodeBlock* codeBlock)
     return roundLocalRegisterCountForFramePointerOffset(codeBlock->numCalleeLocals() + maxFrameExtentForSlowPathCallInRegisters);
 }
 
-} } // namespace JSC::LLInt
+} // namespace JSC::LLInt

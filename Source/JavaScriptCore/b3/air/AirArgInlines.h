@@ -29,7 +29,7 @@
 
 #include "AirArg.h"
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 template<typename T> struct ArgThingHelper;
 
@@ -189,6 +189,6 @@ void Arg::forEach(Role role, Bank bank, Width width, NOESCAPE const Functor& fun
     ArgThingHelper<Thing>::forEach(*this, role, bank, width, functor);
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

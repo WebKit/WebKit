@@ -35,8 +35,7 @@
 #include <optional>
 #include <wtf/text/WTFString.h>
 
-namespace JSC {
-namespace TemporalCore {
+namespace JSC::TemporalCore {
 
 // MaximumTemporalInstantRoundingIncrement — temporal_rs: internal (no single fn; values are hardcoded per spec table)
 // Values from Temporal.Instant.prototype.round steps 15-20 (one per unit).
@@ -50,5 +49,4 @@ NODELETE constexpr double maximumInstantIncrement(TemporalUnit smallestUnit)
 
 JS_EXPORT_PRIVATE WTF::String instantToString(ISO8601::ExactTime, std::optional<int64_t> offsetNs, PrecisionData);
 
-} // namespace TemporalCore
-} // namespace JSC
+} // namespace JSC::TemporalCore

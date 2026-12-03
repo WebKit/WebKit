@@ -43,7 +43,7 @@
 #include "ProbeContext.h"
 #include "SuperSampler.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 using namespace B3;
 
@@ -1021,7 +1021,7 @@ TypedPointer Output::baseIndex(IndexedAbstractHeap& heap, LValue base, LValue in
     return TypedPointer(heap.atAnyIndex(), addPtr(result, heap.offset() + offset));
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)
 

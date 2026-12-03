@@ -33,7 +33,7 @@
 #include "B3Common.h"
 #include <wtf/StringPrintStream.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 PhaseScope::PhaseScope(Code& code, ASCIILiteral name)
     : m_code(code)
@@ -59,6 +59,6 @@ PhaseScope::~PhaseScope()
         m_code.appendIonGraphPass(m_name);
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

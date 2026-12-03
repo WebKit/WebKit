@@ -32,7 +32,7 @@
 #include "ProfilerDumper.h"
 #include <wtf/StringPrintStream.h>
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 Compilation::Compilation(Bytecodes* bytecodes, CompilationKind kind)
     : m_kind(kind)
@@ -158,5 +158,4 @@ Ref<JSON::Value> Compilation::toJSON(Dumper& dumper) const
     return result;
 }
 
-} } // namespace JSC::Profiler
-
+} // namespace JSC::Profiler

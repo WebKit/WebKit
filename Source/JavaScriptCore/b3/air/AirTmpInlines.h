@@ -31,7 +31,7 @@
 #include "AirCode.h"
 #include "AirTmp.h"
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 inline Tmp::Tmp(const Arg& arg)
 {
@@ -196,6 +196,6 @@ ALWAYS_INLINE Tmp Tmp::tmpForLinearIndex(Code& code, unsigned index)
     return tmpForAbsoluteIndex(FP, index - gpEnd);
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

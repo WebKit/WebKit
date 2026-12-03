@@ -27,7 +27,7 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class AtTailAbstractState;
 class Graph;
@@ -79,7 +79,7 @@ ExitMode mayExit(Graph&, Node*);
 // use the AtTailAbstractState to return more precise answers for other nodes.
 ExitMode mayExit(Graph&, Node*, AtTailAbstractState&);
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

@@ -29,8 +29,7 @@
 
 #include "WasmParser.h"
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 class SourceMappingURLSectionParser final : public Parser<void> {
 public:
@@ -45,7 +44,6 @@ private:
     const Ref<ModuleInformation> m_info;
 };
 
-}
 } // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

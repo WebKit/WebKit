@@ -30,13 +30,13 @@
 #include "DFGBlockSet.h"
 #include "DFGGraph.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 inline BasicBlock* BlockSet::iterator::operator*() const
 {
     return m_graph->block(m_index);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

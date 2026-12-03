@@ -34,7 +34,7 @@
 #include <wtf/SharedTask.h>
 #include <wtf/Vector.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 class Code;
 
@@ -66,6 +66,6 @@ public:
     Code* code { nullptr };
 };
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

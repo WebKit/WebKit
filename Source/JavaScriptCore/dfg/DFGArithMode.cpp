@@ -32,7 +32,7 @@
 #include "JSCInlines.h"
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 Arith::UnaryFunction arithUnaryFunction(Arith::UnaryType type)
 {
@@ -59,7 +59,7 @@ Arith::UnaryOperation arithUnaryOperation(Arith::UnaryType type)
     RELEASE_ASSERT_NOT_REACHED();
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

@@ -36,8 +36,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Snapshot);
 
@@ -93,8 +92,7 @@ Address Snapshot::symbol(const char* name)
     return entry.iterator->value->address();
 }
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

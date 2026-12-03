@@ -29,7 +29,7 @@
 
 #include "SpeculatedType.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Graph;
 
@@ -47,6 +47,6 @@ bool performPredictionPropagation(Graph&);
 // Helper used for FixupPhase for computing the predicted type of a ToPrimitive.
 SpeculatedType resultOfToPrimitive(SpeculatedType);
 
-} } // namespace JSC::DFG::Phase
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

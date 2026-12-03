@@ -34,7 +34,7 @@
 #include "FTLJITCode.h"
 #include "RegisterSet.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void handleExitCounts(VM&, CCallHelpers&, const OSRExitBase&);
 void reifyInlinedCallFrames(CCallHelpers&, const OSRExitBase&);
@@ -122,7 +122,6 @@ void adjustFrameAndStackInOSRExitCompilerThunk(MacroAssembler& jit, VM& vm, JITT
     jit.popToRestore(GPRInfo::regT1);
 }
 
-
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

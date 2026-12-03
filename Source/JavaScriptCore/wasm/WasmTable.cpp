@@ -39,7 +39,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Table);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ExternOrAnyRefTable);
@@ -442,7 +442,7 @@ void FuncRefTable::registerInstance(JSWebAssemblyInstance& instance)
     m_instances.add(&instance);
 }
 
-} } // namespace JSC::Table
+} // namespace JSC::Wasm
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

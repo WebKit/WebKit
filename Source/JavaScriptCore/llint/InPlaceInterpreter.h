@@ -795,7 +795,7 @@ FOR_EACH_IPINT_MINT_RETURN_OPCODE(IPINT_VALIDATE_DEFINE_FUNCTION);
 FOR_EACH_IPINT_UINT_OPCODE(IPINT_VALIDATE_DEFINE_FUNCTION);
 #endif
 
-namespace JSC { namespace IPInt {
+namespace JSC::IPInt {
 
 // IPInt dispatches by scaling the opcode by the slot size, so every handler has to fit in one
 // slot and anything that does not is kept out of line. x86_64 encodings are longer than ARM64's,
@@ -819,6 +819,6 @@ constexpr uint64_t alignMInt = 64;
 void initialize();
 NODELETE void verifyInitialization();
 
-} }
+}
 
 #endif // ENABLE(WEBASSEMBLY)

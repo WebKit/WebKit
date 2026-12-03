@@ -31,7 +31,7 @@
 #include "CodeBlockInlines.h"
 #include "JSCellInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 AdaptiveStructureWatchpoint::AdaptiveStructureWatchpoint(const ObjectPropertyCondition& key, CodeBlock* codeBlock)
     : Watchpoint(Watchpoint::Type::AdaptiveStructure)
@@ -82,7 +82,7 @@ void AdaptiveStructureWatchpoint::fireInternal(VM& vm, const FireDetail& detail)
     m_codeBlock->jettison(Profiler::JettisonDueToUnprofiledWatchpoint, CountReoptimization, &lazyDetail);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

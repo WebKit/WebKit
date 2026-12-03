@@ -31,7 +31,7 @@
 
 #include "FTLAbbreviatedTypes.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 class ValueFromBlock {
 public:
@@ -57,6 +57,6 @@ private:
     LBasicBlock m_block;
 };
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

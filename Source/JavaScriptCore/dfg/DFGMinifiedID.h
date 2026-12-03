@@ -30,7 +30,7 @@
 #include <wtf/Packed.h>
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Graph;
 class MinifiedNode;
@@ -76,7 +76,7 @@ private:
     Packed<unsigned> m_index { invalidIndex() };
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

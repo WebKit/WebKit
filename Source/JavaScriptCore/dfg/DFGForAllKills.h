@@ -32,7 +32,7 @@
 #include "DFGOSRAvailabilityAnalysisPhase.h"
 #include "FullBytecodeLiveness.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 // Utilities for finding the last points where a node is live in DFG SSA. This accounts for liveness due
 // to OSR exit. This is usually used for enumerating over all of the program points where a node is live,
@@ -166,6 +166,6 @@ void forAllKilledNodesAtNodeIndex(
         });
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

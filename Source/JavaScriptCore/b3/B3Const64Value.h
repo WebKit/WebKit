@@ -29,7 +29,7 @@
 
 #include "B3Value.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class JS_EXPORT_PRIVATE Const64Value : public Value {
 public:
@@ -98,6 +98,6 @@ private:
     int64_t m_value;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

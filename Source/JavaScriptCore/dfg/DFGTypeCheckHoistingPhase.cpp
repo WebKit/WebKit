@@ -35,7 +35,7 @@
 #include "JSCJSValueInlines.h"
 #include <wtf/HashMap.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 enum CheckBallot { VoteOther, VoteStructureCheck = 1, VoteCheckArray = 1 };
 
@@ -678,7 +678,7 @@ struct StructureTypeCheck {
     }
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

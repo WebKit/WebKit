@@ -30,13 +30,13 @@
 
 #include "B3BasicBlock.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 void SwitchCase::dump(PrintStream& out) const
 {
     out.print(m_caseValue, "->", m_target);
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

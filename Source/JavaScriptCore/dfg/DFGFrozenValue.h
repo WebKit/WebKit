@@ -32,7 +32,7 @@
 #include "JSCast.h"
 #include "Structure.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Graph;
 
@@ -125,6 +125,6 @@ private:
     ValueStrength m_strength;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

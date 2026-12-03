@@ -32,7 +32,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace Yarr {
+namespace JSC::Yarr {
 
 ASCIILiteral errorMessage(ErrorCode error)
 {
@@ -131,6 +131,6 @@ JSObject* errorToThrow(JSGlobalObject* globalObject, ErrorCode error)
     return nullptr;
 }
 
-} } // namespace JSC::Yarr
+} // namespace JSC::Yarr
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

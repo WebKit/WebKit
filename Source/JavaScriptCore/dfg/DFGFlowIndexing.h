@@ -31,7 +31,7 @@
 #include "DFGNodeFlowProjection.h"
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 // This is a mapping from nodes to unique, dense indices that can be used for creating fast
 // Node-keyed maps. The special part is that it also allocated indices for the shadow values of Phi
@@ -108,7 +108,7 @@ private:
     Vector<unsigned, 0, UnsafeVectorOverflow> m_shadowIndexToNodeIndex;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

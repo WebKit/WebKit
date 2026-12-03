@@ -29,7 +29,7 @@
 
 #include "B3Value.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class JS_EXPORT_PRIVATE BottomTupleValue final : public Value {
 public:
@@ -54,6 +54,6 @@ private:
     friend class Value;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

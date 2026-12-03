@@ -36,8 +36,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC {
-namespace MachineContext {
+namespace JSC::MachineContext {
 
 template<typename T = void*> T stackPointer(const PlatformRegisters&);
 
@@ -857,7 +856,6 @@ inline void* llintInstructionPointer(const mcontext_t& machineContext)
 #endif // HAVE(MACHINE_CONTEXT)
 #endif // !ENABLE(C_LOOP)
 
-}
 }
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

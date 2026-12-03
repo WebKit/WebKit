@@ -29,7 +29,7 @@
 
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 enum StructureClobberState : uint8_t {
     StructuresAreWatched, // Constants with watchable structures must have those structures.
@@ -48,7 +48,7 @@ inline StructureClobberState merge(StructureClobberState a, StructureClobberStat
     return StructuresAreClobbered;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

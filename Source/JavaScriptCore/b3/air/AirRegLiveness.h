@@ -33,7 +33,7 @@
 #include "RegisterSet.h"
 #include <wtf/IndexMap.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 // Although we could trivially adapt Air::Liveness<> to work with Reg, this would not be so
 // efficient. There is a small number of registers, so it's much better to use bitvectors for
@@ -103,7 +103,7 @@ private:
     IndexMap<BasicBlock*, ActionsForBoundary> m_actions;
 };
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

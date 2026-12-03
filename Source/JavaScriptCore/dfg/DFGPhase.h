@@ -31,7 +31,7 @@
 #include "DFGCommon.h"
 #include "DFGGraph.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Phase {
 public:
@@ -99,6 +99,6 @@ bool runPhase(Graph& graph, Args... args)
     return runAndLog(phase);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

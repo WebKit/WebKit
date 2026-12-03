@@ -30,7 +30,7 @@
 
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED_IMPL(StackSlot);
 
@@ -67,6 +67,6 @@ StackSlot::StackSlot(uint64_t byteSize, StackSlotKind kind, intptr_t offsetFromF
     RELEASE_ASSERT(byteSize <= std::numeric_limits<uint32_t>::max());
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

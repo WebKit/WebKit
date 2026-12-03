@@ -31,7 +31,7 @@
 #include "B3Width.h"
 #include <wtf/StdLibExtras.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 // Warning: In B3, an Opcode is just one part of a Kind. Kind is used the way that an opcode
 // would be used in simple IRs. See B3Kind.h.
@@ -729,5 +729,5 @@ inline Opcode signExtendOpcode(Width width)
 
 NODELETE JS_EXPORT_PRIVATE Opcode storeOpcode(Bank bank, Width width);
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 #endif // ENABLE(B3_JIT)

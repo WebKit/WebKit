@@ -31,7 +31,7 @@
 #include "DFGGraph.h"
 #include <wtf/Borrow.h>
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 using namespace JSC::DFG;
 
@@ -76,7 +76,7 @@ void ExitTimeObjectMaterialization::validateReferences(const TrackedReferences& 
         value.validateReferences(trackedReferences);
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)
 

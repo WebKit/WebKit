@@ -30,7 +30,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace Yarr {
+namespace JSC::Yarr {
 
 // This set of data provides information for each UCS2 code point as to the set of code points
 // that it should match under the ES6 case insensitive RegExp matching rules, specified in 21.2.2.8.2.
@@ -143,6 +143,6 @@ inline bool areCanonicallyEquivalent(char32_t a, char32_t b, CanonicalMode canon
     return false;
 }
 
-} } // JSC::Yarr
+} // namespace JSC::Yarr
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

@@ -33,7 +33,7 @@
 #include <wtf/HashMap.h>
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 // Implements a four-level type hierarchy:
 // - World is the supertype of all of the things.
@@ -392,7 +392,7 @@ private:
     int64_t m_value;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

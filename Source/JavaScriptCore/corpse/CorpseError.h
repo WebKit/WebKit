@@ -29,8 +29,7 @@
 
 #include <wtf/Assertions.h>
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 // Reports the library's diagnostics. Messages are prefixed with the name the
 // client set via Corpse::Client, so they read as the client's own output.
@@ -39,7 +38,6 @@ public:
     static void report(const char* format, ...) WTF_ATTRIBUTE_PRINTF(1, 2);
 };
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #endif // ENABLE(LIB_JSC_TOOLS)

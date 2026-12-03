@@ -47,8 +47,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC {
-namespace TemporalCore {
+namespace JSC::TemporalCore {
 
 // ---------------------------------------------------------------------------
 // Assertion helpers
@@ -3903,8 +3902,7 @@ static void runStressTests()
     testParseDispatchPriority();
 }
 
-} // namespace TemporalCore
-} // namespace JSC
+} // namespace JSC::TemporalCore
 
 // ---------------------------------------------------------------------------
 // Entry point (extern "C" so testapi.c can call it)

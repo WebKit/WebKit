@@ -32,7 +32,7 @@
 #include "DFGSpeculativeJIT.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 template<typename OperationType, typename ResultType, typename Arguments, size_t... ArgumentsIndex>
 static void dispatch(SpeculativeJIT* jit, CCallHelpers::JumpList from, OperationType operation, ResultType result, Arguments arguments, std::index_sequence<ArgumentsIndex...>)
@@ -49,6 +49,6 @@ static void dispatch(SpeculativeJIT* jit, CCallHelpers::JumpList from, Operation
 SNIPPET_SLOW_PATH_CALLS(JSC_DEFINE_CALL_OPERATIONS)
 #undef JSC_DEFINE_CALL_OPERATIONS
 
-} }
+}
 
 #endif

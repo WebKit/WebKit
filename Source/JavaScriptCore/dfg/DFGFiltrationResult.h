@@ -27,7 +27,7 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 // Tells you if an operation that filters type (i.e. does a type check/speculation) will always
 // exit. Formally, this means that the proven type of a value prior to the filter was not
@@ -46,6 +46,6 @@ enum FiltrationResult {
     Contradiction
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

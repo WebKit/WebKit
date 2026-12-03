@@ -35,7 +35,7 @@
 #include <wtf/text/ASCIILiteral.h>
 #include <wtf/text/MakeString.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 class SectionParser final : public Parser<void> {
 public:
@@ -103,6 +103,6 @@ private:
     TypeSectionState m_typeSection;
 };
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

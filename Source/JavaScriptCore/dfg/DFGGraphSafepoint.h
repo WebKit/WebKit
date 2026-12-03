@@ -29,7 +29,7 @@
 
 #include "JITSafepoint.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Graph;
 
@@ -42,6 +42,6 @@ private:
     Safepoint m_safepoint;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

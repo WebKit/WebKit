@@ -33,7 +33,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 #if ASSERT_ENABLED
 void StructureAbstractValue::assertIsRegistered(Graph& graph) const
@@ -399,7 +399,7 @@ void StructureAbstractValue::validateReferences(const TrackedReferences& tracked
     m_set.validateReferences(trackedReferences);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

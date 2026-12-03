@@ -32,7 +32,7 @@
 #include "DFGVariableEventStream.h"
 #include "DataFormat.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 // === GenerationInfo ===
 //
@@ -358,6 +358,6 @@ private:
     } u;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif

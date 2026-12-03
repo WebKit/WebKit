@@ -33,7 +33,7 @@
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/NeverDestroyed.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 MemoryInformation::MemoryInformation(PageCount initial, PageCount maximum, bool isShared, bool isImport, bool isMemory64)
     : m_initial(initial)
@@ -55,6 +55,6 @@ bool MemoryInformation::doesAccessOverflow(uint64_t first, uint64_t second) cons
     return WTF::sumOverflows<uint32_t>(first, second);
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

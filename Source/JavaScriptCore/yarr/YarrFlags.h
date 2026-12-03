@@ -34,7 +34,7 @@
 #include <wtf/StdLibExtras.h>
 #include <wtf/text/Latin1Character.h>
 
-namespace JSC { namespace Yarr {
+namespace JSC::Yarr {
 
 // Flags must be ordered in alphabet ordering.
 #define JSC_REGEXP_FLAGS(macro) \
@@ -82,7 +82,7 @@ private:
     uint8_t m_length { 0 };
 };
 
-} } // namespace JSC::Yarr
+} // namespace JSC::Yarr
 
 namespace WTF {
 

@@ -32,8 +32,7 @@
 #include <optional>
 #include <stdint.h>
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 // One mapped region of a task's address space, as the kernel describes it.
 class Region {
@@ -57,7 +56,6 @@ private:
     uint64_t m_dirtyPageCount { 0 };
 };
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #endif // ENABLE(LIB_JSC_TOOLS)

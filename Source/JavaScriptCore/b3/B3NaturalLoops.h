@@ -32,7 +32,7 @@
 #include <wtf/SequesteredMalloc.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 typedef WTF::NaturalLoop<CFG> NaturalLoop;
 
@@ -51,7 +51,7 @@ public:
     }
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

@@ -33,7 +33,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 Const128Value::~Const128Value() = default;
 
@@ -66,7 +66,7 @@ void Const128Value::dumpMeta(CommaPrinter& comma, PrintStream& out) const
     out.print(comma, m_value.u64x2[0], comma, m_value.u64x2[1]);
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

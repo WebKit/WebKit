@@ -31,7 +31,7 @@
 #include "AirTmp.h"
 #include <wtf/IndexMap.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 // As an alternative to this, you could use IndexMap<Tmp::LinearlyIndexed, ...>, but this would fail
 // as soon as you added a new GP tmp.
@@ -110,7 +110,7 @@ private:
     IndexMap<Tmp::AbsolutelyIndexed<FP>, Value> m_fp;
 };
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

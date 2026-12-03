@@ -31,7 +31,7 @@
 #include "DFGStructureClobberState.h"
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class AbstractValueClobberEpoch {
 public:
@@ -86,6 +86,6 @@ private:
     unsigned m_value { 0 };
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

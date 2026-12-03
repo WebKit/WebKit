@@ -32,7 +32,7 @@
 #include <JavaScriptCore/FTLExitArgument.h>
 #include <JavaScriptCore/VirtualRegister.h>
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 class ExitArgumentForOperand {
 public:
@@ -65,6 +65,6 @@ inline bool lesserArgumentIndex(
     return a.exitArgument().argument() < b.exitArgument().argument();
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

@@ -32,7 +32,7 @@
 #include "DFGPhase.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class UnificationPhase : public Phase {
 public:
@@ -88,7 +88,7 @@ bool performUnification(Graph& graph)
     return runPhase<UnificationPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

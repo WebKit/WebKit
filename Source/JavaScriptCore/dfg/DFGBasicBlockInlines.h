@@ -30,7 +30,7 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 inline Node* BasicBlock::cloneAndAppend(Graph& graph, const Node* node)
 {
@@ -63,6 +63,6 @@ Node* BasicBlock::replaceTerminal(Graph& graph, SpeculatedType type, Params... p
     return result;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

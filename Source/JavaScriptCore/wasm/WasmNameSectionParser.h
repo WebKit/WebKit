@@ -31,7 +31,7 @@
 #include "WasmParser.h"
 #include <wtf/RefPtr.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 class NameSectionParser : public Parser<Ref<NameSection>> {
 public:
@@ -47,6 +47,6 @@ private:
     const ModuleInformation& m_info;
 };
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

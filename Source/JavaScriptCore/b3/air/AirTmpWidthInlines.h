@@ -33,7 +33,7 @@
 #include "AirTmpWidth.h"
 #include "RegisterSet.h"
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 class TmpWidth::Analyzer final : public InstAnalyzer<TmpWidth::Analyzer> {
 public:
@@ -201,6 +201,6 @@ Width TmpWidth::useWidth(Tmp tmp) const
     return widths(tmp).use;
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

@@ -34,7 +34,7 @@
 #include "DFGSpeculativeJIT.h"
 #include <wtf/Vector.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class ArrayifySlowPathGenerator final : public JumpingSlowPathGenerator<MacroAssembler::JumpList> {
     WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED(ArrayifySlowPathGenerator);
@@ -141,6 +141,6 @@ private:
     Vector<SilentRegisterSavePlan, 2> m_plans;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

@@ -32,9 +32,7 @@
 #include <JavaScriptCore/FPRInfo.h>
 #include <JavaScriptCore/GPRInfo.h>
 
-namespace JSC {
-
-namespace Yarr {
+namespace JSC::Yarr {
 
 enum class YarrRegisters { DefaultRegisters, AllocatedRegisters };
 
@@ -211,6 +209,6 @@ public:
     static constexpr FPRReg vectorScratch3 = InvalidFPRReg;
 };
 
-} } // namespace JSC::Yarr
+} // namespace JSC::Yarr
 
 #endif

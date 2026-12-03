@@ -32,7 +32,7 @@
 #include "AirInstInlines.h"
 #include "AirTmpWidthInlines.h"
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 TmpWidth::TmpWidth() = default;
 
@@ -110,6 +110,6 @@ void TmpWidth::Widths::dump(PrintStream& out) const
     out.print("{use = ", use, ", def = ", def, "}");
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

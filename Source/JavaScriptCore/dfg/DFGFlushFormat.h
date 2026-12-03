@@ -33,7 +33,7 @@
 #include "DumpContext.h"
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 enum FlushFormat : uint8_t {
     DeadFlush,
@@ -155,7 +155,7 @@ inline bool isConcrete(FlushFormat format)
     return format != DeadFlush && format != ConflictingFlush;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

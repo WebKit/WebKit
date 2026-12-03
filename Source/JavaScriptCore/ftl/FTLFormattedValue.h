@@ -32,7 +32,7 @@
 #include "FTLAbbreviatedTypes.h"
 #include <JavaScriptCore/DataFormat.h>
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 // This class is mostly used for OSR; it's a way of specifying how a value is formatted
 // in cases where it wouldn't have been obvious from looking at other indicators (like
@@ -72,6 +72,6 @@ static inline FormattedValue booleanValue(LValue value) { return FormattedValue(
 static inline FormattedValue jsValueValue(LValue value) { return FormattedValue(DataFormatJS, value); }
 static inline FormattedValue doubleValue(LValue value) { return FormattedValue(DataFormatDouble, value); }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

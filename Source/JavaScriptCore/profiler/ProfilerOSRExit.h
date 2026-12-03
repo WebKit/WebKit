@@ -29,7 +29,7 @@
 #include <JavaScriptCore/JSCJSValue.h>
 #include <JavaScriptCore/ProfilerOriginStack.h>
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 class Database;
 class Dumper;
@@ -58,4 +58,4 @@ private:
     uint64_t m_counter;
 };
 
-} } // namespace JSC::Profiler
+} // namespace JSC::Profiler

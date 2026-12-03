@@ -32,7 +32,7 @@
 #include "B3CaseCollectionInlines.h"
 #include <wtf/CommaPrinter.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 void CaseCollection::dump(PrintStream& out) const
 {
@@ -42,7 +42,7 @@ void CaseCollection::dump(PrintStream& out) const
     out.print(comma, "default->"_s, fallThrough());
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

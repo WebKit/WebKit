@@ -31,7 +31,7 @@
 #include "LinkBuffer.h"
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(LazySlowPath);
 
@@ -72,6 +72,6 @@ void LazySlowPath::generate(CodeBlock* codeBlock)
     MacroAssembler::repatchJump(m_patchableJump, CodeLocationLabel<JITStubRoutinePtrTag>(m_stub.code()));
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

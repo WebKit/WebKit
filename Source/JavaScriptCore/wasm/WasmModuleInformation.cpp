@@ -39,7 +39,7 @@
 #include <wtf/text/StringBuilder.h>
 #endif
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 ModuleInformation::ModuleInformation()
     : m_nameSection(NameSection::create())
@@ -197,6 +197,6 @@ void ModuleInformation::populateImportShouldBeHidden()
     }
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

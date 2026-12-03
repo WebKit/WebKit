@@ -27,7 +27,7 @@
 
 #if ENABLE(B3_JIT)
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 enum class FrequencyClass : uint8_t {
     // We don't have any hypothesis about the frequency of this control flow construct. This is
@@ -49,7 +49,7 @@ inline FrequencyClass maxFrequency(FrequencyClass a, FrequencyClass b)
     return b;
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 namespace WTF {
 

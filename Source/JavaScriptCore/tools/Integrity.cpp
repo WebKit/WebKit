@@ -40,8 +40,7 @@
 #include <wtf/darwin/OSLogPrintStream.h>
 #endif
 
-namespace JSC {
-namespace Integrity {
+namespace JSC::Integrity {
 
 namespace IntegrityInternal {
 static constexpr bool verbose = false;
@@ -373,5 +372,4 @@ JSGlobalObject* doAudit(JSGlobalObject* globalObject)
     return globalObject;
 }
 
-} // namespace Integrity
-} // namespace JSC
+} // namespace JSC::Integrity

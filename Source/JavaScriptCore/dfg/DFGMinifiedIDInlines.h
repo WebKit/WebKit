@@ -31,8 +31,7 @@
 
 #include "DFGNode.h"
 
-namespace JSC {
-namespace DFG {
+namespace JSC::DFG {
 
 inline MinifiedID::MinifiedID(Node* node)
     : m_index(node->index())
@@ -40,6 +39,6 @@ inline MinifiedID::MinifiedID(Node* node)
     RELEASE_ASSERT(m_index.get() != invalidIndex() && m_index.get() != otherInvalidIndex());
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

@@ -30,7 +30,7 @@
 
 #include "DFGFailedFinalizer.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 using namespace DFG;
 
@@ -39,7 +39,7 @@ void fail(State& state)
     state.graph.m_plan.setFinalizer(makeUnique<FailedFinalizer>(state.graph.m_plan));
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)
 

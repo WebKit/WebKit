@@ -34,7 +34,7 @@
 #include <wtf/Box.h>
 #include <wtf/ThreadSafeRefCounted.h>
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 class State;
 
@@ -59,6 +59,6 @@ private:
     const RefPtr<OSRExitHandle> m_handle;
 };
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

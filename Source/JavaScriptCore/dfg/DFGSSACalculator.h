@@ -32,7 +32,7 @@
 #include "DFGGraph.h"
 #include <wtf/SSACalculator.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class SSACalculatorAdapter {
 public:
@@ -55,6 +55,6 @@ private:
 
 using SSACalculator = WTF::SSACalculator<SSACalculatorAdapter>;
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

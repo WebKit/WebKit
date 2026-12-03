@@ -36,7 +36,7 @@
 #include "B3SwitchValue.h"
 #include "B3ValueInlines.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 namespace {
 
@@ -275,7 +275,7 @@ void foldPathConstants(Procedure& proc)
     foldPathConstants.run();
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

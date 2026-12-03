@@ -35,8 +35,7 @@
 #include "VMInspector.h"
 #include <wtf/DataLog.h>
 
-namespace JSC {
-namespace DFG {
+namespace JSC::DFG {
 
 #if ENABLE(DFG_DOES_GC_VALIDATION)
 
@@ -82,6 +81,4 @@ void DoesGCCheck::verifyCanGC(VM& vm)
 }
 #endif // ENABLE(DFG_DOES_GC_VALIDATION)
 
-} // namespace DFG
-} // namespace JSC
-
+} // namespace JSC::DFG

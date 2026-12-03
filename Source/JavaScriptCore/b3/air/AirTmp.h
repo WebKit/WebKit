@@ -33,7 +33,7 @@
 #include "Reg.h"
 #include <wtf/HashMap.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 class Arg;
 class Code;
@@ -313,7 +313,7 @@ private:
     int m_value;
 };
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 namespace WTF {
 

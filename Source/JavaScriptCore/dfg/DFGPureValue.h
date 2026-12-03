@@ -30,7 +30,7 @@
 #include "DFGGraph.h"
 #include "DFGNode.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class PureValue {
 public:
@@ -144,7 +144,7 @@ private:
     Graph* m_graph { nullptr };
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 
@@ -155,11 +155,11 @@ template<> struct HashTraits<JSC::DFG::PureValue> : SimpleClassHashTraits<JSC::D
 
 } // namespace WTF
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 typedef HashMap<PureValue, Node*> PureMap;
 typedef HashMap<PureValue, Vector<Node*>> PureMultiMap;
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

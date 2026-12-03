@@ -37,7 +37,7 @@
 #include "LinkBuffer.h"
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Thunks);
 
@@ -239,7 +239,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> slowPathCallThunkGenerator(VM& vm, const S
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, nullptr, "FTL slow path call thunk for %s", toUTF8CString(key));
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)
 

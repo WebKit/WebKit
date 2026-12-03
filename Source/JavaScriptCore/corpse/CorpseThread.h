@@ -33,8 +33,7 @@
 #include <string>
 #include <wtf/Vector.h>
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 class Snapshot;
 
@@ -75,7 +74,6 @@ private:
     friend class Snapshot;
 };
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #endif // ENABLE(LIB_JSC_TOOLS)

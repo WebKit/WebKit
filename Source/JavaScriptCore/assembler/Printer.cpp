@@ -26,8 +26,7 @@
 #include "config.h"
 #include "Printer.h"
 
-namespace JSC {
-namespace Printer {
+namespace JSC::Printer {
 
 void printConstCharString(PrintStream& out, Context& context)
 {
@@ -58,5 +57,4 @@ void setPrinter(PrintRecord& record, UTF8CString&& string)
     record.printer = printConstCharString;
 }
 
-} // namespace Printer
-} // namespace JSC
+} // namespace JSC::Printer

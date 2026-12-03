@@ -32,8 +32,7 @@
 #include "ISOArithmetic.h"
 #include "TemporalObject.h"
 
-namespace JSC {
-namespace TemporalCore {
+namespace JSC::TemporalCore {
 
 // CompareISODateTime — temporal_rs: PlainDateTime::compare_iso (pure)
 // https://tc39.es/proposal-temporal/#sec-temporal-compareisodatetime
@@ -144,5 +143,4 @@ TemporalResult<ISO8601::Duration> differenceTemporalPlainDateTime(
     return result;
 }
 
-} // namespace TemporalCore
-} // namespace JSC
+} // namespace JSC::TemporalCore

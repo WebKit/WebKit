@@ -29,7 +29,7 @@
 
 #include "B3Value.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 namespace Air {
 
@@ -64,6 +64,6 @@ private:
     SUPPRESS_FORWARD_DECL_MEMBER Air::StackSlot* m_slot;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

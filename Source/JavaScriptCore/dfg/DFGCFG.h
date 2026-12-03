@@ -34,7 +34,7 @@
 #include <wtf/SingleRootGraph.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class CFG {
     WTF_MAKE_NONCOPYABLE(CFG);
@@ -121,6 +121,6 @@ auto& selectCFG(Graph& graph LIFETIME_BOUND)
     return CFGSelection<T>::select(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

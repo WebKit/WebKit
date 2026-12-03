@@ -31,8 +31,7 @@
 #include "JSWebAssemblyInstance.h"
 #include "WasmTag.h"
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 void HandlerInfo::initialize(const UnlinkedHandlerInfo& unlinkedInfo, CodePtr<ExceptionHandlerPtrTag> label)
 {
@@ -105,6 +104,6 @@ const HandlerInfo* HandlerInfo::handlerForIndex(JSWebAssemblyInstance& instance,
     return nullptr;
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

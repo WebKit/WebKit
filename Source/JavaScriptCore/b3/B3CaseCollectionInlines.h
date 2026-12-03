@@ -31,7 +31,7 @@
 #include "B3SwitchValue.h"
 #include "B3BasicBlock.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 inline const FrequentedBlock& CaseCollection::fallThrough() const
 {
@@ -48,6 +48,6 @@ inline SwitchCase CaseCollection::at(unsigned index) const
     return SwitchCase(m_switch->caseValue(index), m_owner->successor(index));
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

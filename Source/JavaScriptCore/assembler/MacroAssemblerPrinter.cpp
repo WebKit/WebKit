@@ -33,9 +33,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC {
-
-namespace Printer {
+namespace JSC::Printer {
 
 using CPUState = Probe::CPUState;
 using RegisterID = MacroAssembler::RegisterID;
@@ -180,8 +178,7 @@ void SYSV_ABI printCallback(Probe::Context& probeContext)
     }
 }
 
-} // namespace Printer
-} // namespace JSC
+} // namespace JSC::Printer
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

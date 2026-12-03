@@ -39,7 +39,7 @@
 #include "OperandsInlines.h"
 #include "JSCInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class CFAPhase : public Phase {
 public:
@@ -276,6 +276,6 @@ bool performCFA(Graph& graph)
     return runPhase<CFAPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

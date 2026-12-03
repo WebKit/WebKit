@@ -31,7 +31,7 @@
 #include "AirOpcode.h"
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 // Air opcodes are always carried around with some flags. These flags are understood as having no
 // meaning if they are set for an opcode to which they do not apply. This makes sense, since Air
@@ -87,7 +87,7 @@ struct Kind {
     bool spill : 1 { false };
 };
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

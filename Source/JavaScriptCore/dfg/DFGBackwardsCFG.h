@@ -31,7 +31,7 @@
 #include <wtf/BackwardsGraph.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class BackwardsCFG : public BackwardsGraph<SSACFG> {
     WTF_MAKE_NONCOPYABLE(BackwardsCFG);
@@ -43,6 +43,6 @@ public:
     }
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

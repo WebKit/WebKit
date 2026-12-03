@@ -31,7 +31,7 @@
 #include "AirBlockInsertionSet.h"
 #include "AirCode.h"
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 void breakCriticalEdges(Code& code)
 {
@@ -57,7 +57,7 @@ void breakCriticalEdges(Code& code)
     insertionSet.execute();
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

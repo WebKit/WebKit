@@ -29,7 +29,7 @@
 
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 enum ValueStrength {
     // The value has been used for optimization and it arose through inference. We don't want the
@@ -55,7 +55,7 @@ inline ValueStrength merge(ValueStrength a, ValueStrength b)
     return WeakValue;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

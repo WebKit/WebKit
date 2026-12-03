@@ -30,7 +30,7 @@
 
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void LazyNode::dump(PrintStream& out) const
 {
@@ -44,6 +44,6 @@ void LazyNode::dump(PrintStream& out) const
     }
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

@@ -30,7 +30,7 @@
 
 #include "LinkBuffer.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 ExceptionTarget::~ExceptionTarget() = default;
 
@@ -68,7 +68,7 @@ ExceptionTarget::ExceptionTarget(
 {
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)
 

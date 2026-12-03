@@ -37,7 +37,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include <wtf/FunctionTraits.h>
 #include <wtf/SequesteredMalloc.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class SlowPathGenerator {
     WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED_FALLBACK_FAST_ALLOCATED(SlowPathGenerator);
@@ -335,7 +335,7 @@ inline std::unique_ptr<SlowPathGenerator> slowPathICCall(
     return slowPathICCall(from, jit, propertyCacheConstant, propertyCacheGPR, slowPathOperationAddress, function, NeedToSpill, ExceptionCheckRequirement::CheckNeeded, result, arguments...);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLD(DFG_JIT)
 

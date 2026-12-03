@@ -32,7 +32,7 @@
 #include <wtf/SequesteredMalloc.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 // Use this special for constructing a C call. Arg 0 is of course a Special arg that refers to the
 // CCallSpecial object. Arg 1 is the callee, and it can be an ImmPtr, a register, or an address. The
@@ -83,6 +83,6 @@ private:
     bool m_isSIMDContext { false };
 };
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

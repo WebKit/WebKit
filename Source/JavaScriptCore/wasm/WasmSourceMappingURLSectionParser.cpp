@@ -30,8 +30,7 @@
 #include "WasmSourceMappingURLSectionParser.h"
 #include "WasmTypeDefinitionInlines.h"
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 auto SourceMappingURLSectionParser::parse() -> PartialResult
 {
@@ -43,7 +42,6 @@ auto SourceMappingURLSectionParser::parse() -> PartialResult
     return { };
 }
 
-}
 } // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

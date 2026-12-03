@@ -28,14 +28,14 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void AbstractValueClobberEpoch::dump(PrintStream& out) const
 {
     out.print(clobberEpoch(), ":", structureClobberState());
 }
 
-} } // namespae JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

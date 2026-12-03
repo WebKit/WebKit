@@ -43,8 +43,7 @@
 #include <ptrauth.h>
 #endif
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 // An address in the target corpse process. A corpse address can never be dereferenced
 // by accident.
@@ -109,8 +108,7 @@ private:
     Primitive m_primitive { 0 };
 };
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 namespace WTF {
 

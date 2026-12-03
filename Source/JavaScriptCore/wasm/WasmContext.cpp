@@ -28,7 +28,7 @@
 
 #if ENABLE(WEBASSEMBLY)
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 Context::ScratchBufferEntry* Context::scratchBufferForSize(size_t size)
 {
@@ -47,6 +47,6 @@ Context::ScratchBufferEntry* Context::scratchBufferForSize(size_t size)
     return m_scratchBuffers.last().get();
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

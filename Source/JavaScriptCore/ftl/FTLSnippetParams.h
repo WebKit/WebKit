@@ -32,7 +32,7 @@
 #include "Snippet.h"
 #include "SnippetParams.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 class State;
 
@@ -58,6 +58,6 @@ private:
     Box<CCallHelpers::JumpList> m_exceptions;
 };
 
-} }
+}
 
 #endif

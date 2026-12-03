@@ -27,7 +27,7 @@
 
 #include <JavaScriptCore/DOMJITHeapRange.h>
 
-namespace JSC { namespace DOMJIT {
+namespace JSC::DOMJIT {
 
 struct Effect {
 
@@ -71,4 +71,4 @@ struct Effect {
     HeapRange def { HeapRange::top() };
 };
 
-} }
+}

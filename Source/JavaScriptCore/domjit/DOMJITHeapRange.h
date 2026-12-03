@@ -29,7 +29,7 @@
 #include <wtf/MathExtras.h>
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace DOMJIT {
+namespace JSC::DOMJIT {
 
 class HeapRange {
 public:
@@ -123,4 +123,4 @@ private:
     };
 };
 
-} }
+}

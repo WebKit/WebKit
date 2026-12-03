@@ -38,7 +38,7 @@
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Graph;
 class InsertionSet;
@@ -296,7 +296,7 @@ static inline BasicBlock* blockForBytecodeIndex(Vector<BasicBlock*>& linkingTarg
     return *binarySearch<BasicBlock*, BytecodeIndex>(linkingTargets, linkingTargets.size(), bytecodeBegin, getBytecodeBeginForBlock);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 void printInternal(PrintStream&, JSC::DFG::BasicBlock*);

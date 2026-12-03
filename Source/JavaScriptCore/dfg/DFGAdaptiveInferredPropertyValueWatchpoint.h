@@ -31,7 +31,7 @@
 #include <wtf/SequesteredMalloc.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class AdaptiveInferredPropertyValueWatchpoint final : public AdaptiveInferredPropertyValueWatchpointBase {
     WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED(AdaptiveInferredPropertyValueWatchpoint);
@@ -50,6 +50,6 @@ private:
     CodeBlock* m_codeBlock { nullptr };
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

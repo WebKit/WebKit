@@ -32,7 +32,7 @@
 #include <wtf/Noncopyable.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 template <typename CFGKind>
 class NaturalLoops : public WTF::NaturalLoops<CFGKind> {
@@ -55,6 +55,6 @@ WTF_MAKE_SEQUESTERED_ARENA_ALLOCATED_TEMPLATE_IMPL(template<typename CFGKind>, N
 using SSANaturalLoop = WTF::NaturalLoop<SSACFG>;
 using CPSNaturalLoop = WTF::NaturalLoop<CPSCFG>;
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

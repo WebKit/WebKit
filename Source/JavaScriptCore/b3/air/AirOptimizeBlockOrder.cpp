@@ -34,7 +34,7 @@
 #include <wtf/BubbleSort.h>
 #include <wtf/Deque.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 namespace {
 
@@ -449,6 +449,6 @@ void optimizeBlockOrder(Code& code)
     }
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

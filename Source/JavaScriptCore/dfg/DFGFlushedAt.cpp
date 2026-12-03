@@ -28,7 +28,7 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void FlushedAt::dump(PrintStream& out) const
 {
@@ -45,6 +45,6 @@ void FlushedAt::dumpInContext(PrintStream& out, DumpContext*) const
     dump(out);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

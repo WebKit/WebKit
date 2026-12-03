@@ -28,7 +28,7 @@
 
 #if ENABLE(B3_JIT)
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 ExtractValue::~ExtractValue() = default;
 
@@ -37,6 +37,6 @@ void ExtractValue::dumpMeta(CommaPrinter& comma, PrintStream& out) const
     out.print(comma, "<<", m_index);
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

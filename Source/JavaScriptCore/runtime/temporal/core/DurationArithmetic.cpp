@@ -37,8 +37,7 @@
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/DateMath.h>
 
-namespace JSC {
-namespace TemporalCore {
+namespace JSC::TemporalCore {
 
 // durationSign — temporal_rs: Duration::sign()
 int durationSign(const ISO8601::Duration& d)
@@ -896,5 +895,4 @@ TemporalResult<void> roundRelativeDuration(ISO8601::InternalDuration& duration,
     return { };
 }
 
-} // namespace TemporalCore
-} // namespace JSC
+} // namespace JSC::TemporalCore

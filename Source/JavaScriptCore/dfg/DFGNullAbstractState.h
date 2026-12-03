@@ -30,7 +30,7 @@
 #include "DFGEdge.h"
 #include <wtf/SequesteredMalloc.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Edge;
 struct AbstractValue;
@@ -60,6 +60,6 @@ public:
     // It's valid to add more stub methods here as needed.
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

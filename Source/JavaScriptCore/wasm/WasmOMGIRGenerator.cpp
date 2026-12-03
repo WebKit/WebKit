@@ -109,7 +109,7 @@ void dumpProcedure(void* ptr)
     proc->dump(WTF::dataFile());
 }
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 using namespace B3;
 
@@ -7620,7 +7620,7 @@ auto OMGIRGenerator::addI64TruncUF32(ExpressionType argVar, ExpressionType& resu
     return { };
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #include "WasmOMGIRGeneratorInlines.h"
 

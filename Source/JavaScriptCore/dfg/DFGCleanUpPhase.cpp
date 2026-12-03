@@ -32,7 +32,7 @@
 #include "DFGPhase.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class CleanUpPhase : public Phase {
 public:
@@ -88,7 +88,7 @@ bool performCleanUp(Graph& graph)
     return runPhase<CleanUpPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

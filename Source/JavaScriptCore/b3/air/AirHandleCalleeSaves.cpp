@@ -32,7 +32,7 @@
 #include "AirInstInlines.h"
 #include "RegisterSet.h"
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 void handleCalleeSaves(Code& code)
 {
@@ -80,6 +80,6 @@ void handleCalleeSaves(Code& code, RegisterSet usedCalleeSaves)
         code.addStackSlot(byteSize, StackSlotKind::Locked));
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

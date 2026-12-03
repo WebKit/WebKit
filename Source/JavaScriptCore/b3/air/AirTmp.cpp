@@ -30,7 +30,7 @@
 
 #include "AirTmpInlines.h"
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 template<> const char* const Tmp::Indexed<GP>::dumpPrefix = "%tmp";
 template<> const char* const Tmp::Indexed<FP>::dumpPrefix = "%ftmp";
@@ -58,6 +58,6 @@ void Tmp::dump(PrintStream& out) const
     out.print("%ftmp", fpTmpIndex());
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

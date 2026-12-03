@@ -31,13 +31,13 @@
 #include <wtf/Borrow.h>
 #include <wtf/ListDump.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void ObjectMaterializationData::dump(PrintStream& out) const
 {
     out.print("[", listDump(borrow(m_properties)), "]");
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

@@ -31,7 +31,7 @@
 #include "DFGAbstractValue.h"
 #include "TrackedReferences.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void RegisteredStructureSet::filter(const DFG::StructureAbstractValue& other)
 {
@@ -93,6 +93,6 @@ void RegisteredStructureSet::validateReferences(const TrackedReferences& tracked
         });
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

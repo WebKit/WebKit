@@ -30,7 +30,7 @@
 
 #include "JSCellButterfly.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 bool argumentsInvolveStackSlot(InlineCallFrame* inlineCallFrame, Operand operand)
 {
@@ -154,7 +154,7 @@ Node* emitCodeToGetArgumentsArrayLength(
     return result;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

@@ -38,7 +38,7 @@
 IGNORE_RETURN_TYPE_WARNINGS_BEGIN
 #endif
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 static constexpr uint32_t tupleFlag = 1ul << (std::numeric_limits<uint32_t>::digits - 1);
 static constexpr uint32_t tupleIndexMask = tupleFlag - 1;
@@ -177,7 +177,7 @@ inline size_t sizeofType(Type type)
     ASSERT_NOT_REACHED();
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 namespace WTF {
 

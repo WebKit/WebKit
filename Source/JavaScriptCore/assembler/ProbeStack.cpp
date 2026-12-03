@@ -34,8 +34,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC {
-namespace Probe {
+namespace JSC::Probe {
 
 static void* const maxLowWatermark = reinterpret_cast<void*>(std::numeric_limits<uintptr_t>::max());
 
@@ -163,8 +162,7 @@ void* Stack::lowWatermarkFromVisitingDirtyPages()
     return low;
 }
 
-} // namespace Probe
-} // namespace JSC
+} // namespace JSC::Probe
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

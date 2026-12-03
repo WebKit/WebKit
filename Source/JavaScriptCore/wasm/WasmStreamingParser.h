@@ -38,7 +38,7 @@
 #include <wtf/Vector.h>
 #include <wtf/text/WTFString.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 struct FunctionData;
 struct ModuleInformation;
@@ -142,7 +142,6 @@ private:
 #endif
 };
 
-
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

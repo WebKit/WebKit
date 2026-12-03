@@ -52,7 +52,7 @@
 #include <wtf/RangeSet.h>
 #include <wtf/Scope.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 namespace {
 
@@ -935,7 +935,7 @@ bool eliminateCommonSubexpressions(Procedure& proc)
     return cse.run();
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

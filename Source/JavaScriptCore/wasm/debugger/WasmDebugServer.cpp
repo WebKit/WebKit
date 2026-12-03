@@ -63,8 +63,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include <wtf/NeverDestroyed.h>
 #include <wtf/Threading.h>
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 DebugServer& DebugServer::singleton()
 {
@@ -483,7 +482,6 @@ ModuleManager& DebugServer::moduleManager() const
     return *m_moduleManager;
 }
 
-}
 } // namespace JSC::Wasm
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

@@ -34,7 +34,7 @@
 #include "OperandsInlines.h"
 #include <wtf/IndexMap.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 template<typename HeadFunctor, typename TailFunctor>
 class OSRAvailabilityAnalysisPhase : public Phase {
@@ -450,7 +450,7 @@ void LocalOSRAvailabilityCalculator::executeNode(Node* node)
     }
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

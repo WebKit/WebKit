@@ -40,7 +40,7 @@
 #include "WasmCompilationContext.h"
 #include "WasmOperations.h"
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 static constexpr unsigned wasmInvalidCallSiteIndex = std::numeric_limits<unsigned>::max();
 
@@ -346,6 +346,6 @@ inline void emitRestoreInstanceFrameIfNeeded(CCallHelpers& jit, GPRReg currentIn
     hasExistingThunk.link(jit);
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY_OMGJIT) || ENABLE(WEBASSEMBLY_BBQJIT)

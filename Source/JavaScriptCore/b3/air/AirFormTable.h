@@ -29,7 +29,7 @@
 
 #include "AirArg.h"
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 static constexpr uint8_t formRoleShift = 0;
 static constexpr uint8_t formRoleMask = 0b1111;
@@ -89,7 +89,7 @@ inline Width decodeFormWidth(uint8_t value)
     }
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

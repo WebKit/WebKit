@@ -37,7 +37,7 @@
 #include <wtf/IndexSet.h>
 #include <wtf/Vector.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 // FIXME: this pass currently only eliminates values and variables, it does not seem to eliminate dead blocks.
 
@@ -116,6 +116,6 @@ bool eliminateDeadCode(Procedure& proc)
     return eliminateDeadCodeImpl(proc);
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

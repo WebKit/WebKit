@@ -32,8 +32,7 @@
 #include <stdint.h>
 #include <string_view>
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 // A forward byte parser over a local buffer. Every read reports whether it got
 // what it asked for, and a read that fails consumes nothing.
@@ -65,7 +64,6 @@ private:
     size_t m_position;
 };
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #endif // ENABLE(LIB_JSC_TOOLS)

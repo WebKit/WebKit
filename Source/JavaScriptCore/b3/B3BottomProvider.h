@@ -29,7 +29,7 @@
 
 #include "B3InsertionSet.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 // This exists because we cannot convert values to constants in-place.
 // FIXME: https://bugs.webkit.org/show_bug.cgi?id=159119
@@ -52,6 +52,6 @@ private:
     size_t m_index;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

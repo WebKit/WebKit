@@ -31,7 +31,7 @@
 #include "DFGValidate.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void Phase::validate()
 {
@@ -59,6 +59,6 @@ void Phase::endPhase()
     validate();
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

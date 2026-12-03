@@ -40,7 +40,7 @@
 #include <wtf/Ref.h>
 #include <wtf/Vector.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 struct PinnedSizeRegisterInfo {
     GPRReg boundsCheckingSizeRegister;
@@ -74,6 +74,6 @@ private:
     AddressType m_addressType;
 };
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

@@ -30,7 +30,7 @@
 #include "DFGGraph.h"
 #include <wtf/Vector.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 // === ScoreBoard ===
 //
@@ -177,6 +177,6 @@ private:
     Vector<uint32_t, 64> m_free;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif

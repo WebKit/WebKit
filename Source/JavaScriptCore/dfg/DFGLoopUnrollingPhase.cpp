@@ -40,8 +40,7 @@
 #include "DFGPhase.h"
 #include "FunctionAllowlist.h"
 
-namespace JSC {
-namespace DFG {
+namespace JSC::DFG {
 
 class LoopUnrollingPhase : public Phase {
 public:
@@ -969,7 +968,6 @@ FunctionAllowlist& LoopUnrollingPhase::functionAllowlist()
     return allowList;
 }
 
-}
 } // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

@@ -32,7 +32,7 @@
 #include "InlineCallFrame.h"
 #include "JSCJSValue.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 struct Node;
 
@@ -93,6 +93,6 @@ private:
     bool m_isPhantomClonedArguments : 1;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

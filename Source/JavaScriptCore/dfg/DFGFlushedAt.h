@@ -30,7 +30,7 @@
 #include "DFGFlushFormat.h"
 #include "VirtualRegister.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class FlushedAt {
 public:
@@ -79,6 +79,6 @@ private:
     VirtualRegister m_virtualRegister;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

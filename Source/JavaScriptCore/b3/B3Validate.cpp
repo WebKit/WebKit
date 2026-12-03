@@ -48,7 +48,7 @@
 #include <wtf/StringPrintStream.h>
 #include <wtf/text/CString.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 namespace {
 
@@ -1177,6 +1177,6 @@ void validate(Procedure& procedure, UTF8CStringView dumpBefore)
     validater.run();
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

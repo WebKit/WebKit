@@ -31,7 +31,7 @@
 #include "DFGLazyNode.h"
 #include "DFGNode.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 enum LocationKind {
     InvalidLocationKind,
@@ -229,7 +229,7 @@ inline LocationKind indexedPropertyLocToOutOfBoundsSaneChain(LocationKind locati
     }
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

@@ -28,13 +28,13 @@
 
 #if ENABLE(B3_JIT)
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 void Origin::dump(PrintStream& out) const
 {
     out.print("Origin(", RawHex(m_data.bits()), ")");
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

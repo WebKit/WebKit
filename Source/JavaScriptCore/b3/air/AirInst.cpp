@@ -31,7 +31,7 @@
 #include "AirInstInlines.h"
 #include <wtf/ListDump.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 bool Inst::hasEarlyDef()
 {
@@ -102,6 +102,6 @@ void Inst::dump(PrintStream& out) const
     out.print(kind, " ", listDump(args()));
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

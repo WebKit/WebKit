@@ -37,7 +37,7 @@
 #include "B3ProcedureInlines.h"
 #include "B3ValueInlines.h"
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 namespace {
 
@@ -239,6 +239,6 @@ ArgumentValueList computeCCallArguments(Procedure& procedure, B3::BasicBlock* bl
     return ArgumentValueList { procedure, block, types, WTF::move(underlyingArgs), WTF::move(argUnderlyingCounts) };
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

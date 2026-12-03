@@ -52,7 +52,7 @@
 #include "B3Validate.h"
 #include "CompilerTimingScope.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 void prepareForGeneration(Procedure& procedure)
 {
@@ -154,6 +154,6 @@ void generateToAir(Procedure& procedure)
     procedure.freeUnneededB3ValuesAfterLowering();
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

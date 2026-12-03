@@ -32,7 +32,7 @@
 #include <wtf/HashTable.h>
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 // A Kind is a terse summary of what a Value does. There is a fixed number of possible
 // Kinds. Kind is a tuple of Opcode (see B3Opcode.h) and some extra bits. Most opcodes don't
@@ -239,7 +239,7 @@ inline Kind cloningForbidden(Kind kind)
     return kind;
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 namespace WTF {
 

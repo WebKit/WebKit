@@ -30,7 +30,7 @@
 
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void InsertionSet::insertSlow(const Insertion& insertion)
 {
@@ -57,7 +57,7 @@ Node* InsertionSet::insertConstant(size_t index, NodeOrigin origin, FrozenValue*
     return insertNode(index, speculationFromValue(value->value()), op, origin, OpInfo(value));
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

@@ -29,7 +29,7 @@
 #include <wtf/PrintStream.h>
 #include <wtf/text/MakeString.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 IndexOrName::IndexOrName(Index index, std::pair<const Name*, RefPtr<NameSection>>&& name)
 {
@@ -72,4 +72,4 @@ String makeString(const IndexOrName& ion)
     return makeString(moduleName, ".wasm-function["_s, ion.name()->span(), ']');
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm

@@ -31,7 +31,7 @@
 #include "DFGGraph.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 GraphSafepoint::GraphSafepoint(Graph& graph, Safepoint::Result& result, bool keepDependencesLive)
     : m_safepoint(graph.m_plan, result)
@@ -42,7 +42,7 @@ GraphSafepoint::GraphSafepoint(Graph& graph, Safepoint::Result& result, bool kee
 
 GraphSafepoint::~GraphSafepoint() = default;
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

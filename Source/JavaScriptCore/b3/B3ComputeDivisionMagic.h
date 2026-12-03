@@ -78,7 +78,7 @@
 #include <wtf/MathExtras.h>
 #include <wtf/StdLibExtras.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 template<typename T>
 struct DivisionMagic {
@@ -233,6 +233,6 @@ DivisionMagic<T> computeUnsignedDivisionMagic(T divisor, unsigned leadingZeros =
     return mag;
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

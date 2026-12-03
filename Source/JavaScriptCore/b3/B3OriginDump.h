@@ -29,7 +29,7 @@
 
 #include "B3Origin.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class Procedure;
 
@@ -48,6 +48,6 @@ private:
     Origin m_origin;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

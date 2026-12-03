@@ -34,7 +34,7 @@
 #include "LinkBuffer.h"
 #include "ProfilerCompilation.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 void OSRExitHandle::emitExitThunk(State& state, CCallHelpers& jit)
 {
@@ -50,7 +50,7 @@ void OSRExitHandle::emitExitThunk(State& state, CCallHelpers& jit)
         });
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)
 

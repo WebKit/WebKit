@@ -46,8 +46,7 @@
 #include <wtf/text/StringView.h>
 #include <wtf/text/WTFString.h>
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 // Owns a corpse (a read-only Mach snapshot of a process)
 // Check isValid() to see whether acquisition succeeded.
@@ -102,7 +101,6 @@ private:
     friend class WTF::DoublyLinkedListNode<Snapshot>;
 };
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #endif // ENABLE(LIB_JSC_TOOLS)

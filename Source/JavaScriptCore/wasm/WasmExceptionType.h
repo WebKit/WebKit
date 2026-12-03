@@ -30,9 +30,7 @@
 
 #if ENABLE(WEBASSEMBLY)
 
-namespace JSC {
-
-namespace Wasm {
+namespace JSC::Wasm {
 
 #define FOR_EACH_EXCEPTION(macro) \
     macro(OutOfBoundsMemoryAccess,  "Out of bounds memory access"_s) \
@@ -142,6 +140,6 @@ ALWAYS_INLINE bool isTypeErrorExceptionType(ExceptionType type)
     return false;
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

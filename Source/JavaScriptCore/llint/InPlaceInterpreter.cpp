@@ -37,7 +37,7 @@
 #include "Opcode.h"
 #include "WriteBarrier.h"
 
-namespace JSC { namespace IPInt {
+namespace JSC::IPInt {
 
 #define VALIDATE_IPINT_OPCODE_FROM_BASE(dispatchBase, width, opcode, name) \
 do { \
@@ -112,6 +112,6 @@ void verifyInitialization()
 #endif
 }
 
-} } // namespace JSC::IPInt
+} // namespace JSC::IPInt
 
 #endif // ENABLE(WEBASSEMBLY)

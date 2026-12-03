@@ -35,7 +35,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 // === RegisterBank ===
 //
@@ -376,7 +376,7 @@ private:
 typedef RegisterBank<GPRInfo>::iterator gpr_iterator;
 typedef RegisterBank<FPRInfo>::iterator fpr_iterator;
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

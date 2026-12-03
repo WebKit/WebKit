@@ -29,10 +29,10 @@
 
 #include "FTLState.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 void fail(State&);
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

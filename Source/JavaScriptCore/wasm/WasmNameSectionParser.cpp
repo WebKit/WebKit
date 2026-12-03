@@ -31,7 +31,7 @@
 #include "WasmNameSection.h"
 #include "WasmTypeDefinitionInlines.h"
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 auto NameSectionParser::parse() -> Result
 {
@@ -103,6 +103,6 @@ auto NameSectionParser::parse() -> Result
     return nameSection;
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

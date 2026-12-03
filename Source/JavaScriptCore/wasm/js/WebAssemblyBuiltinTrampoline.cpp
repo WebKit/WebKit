@@ -32,8 +32,7 @@
 #include "WasmBinding.h"
 #include "WasmOperations.h"
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 using JIT = CCallHelpers;
 
@@ -99,8 +98,6 @@ std::expected<MacroAssemblerCodeRef<WasmEntryPtrTag>, BindingFailure> generateWa
     return FINALIZE_WASM_CODE(patchBuffer, WasmEntryPtrTag, nullptr, "WebAssemblyBuiltinThunk [%s]", builtin.name());
 }
 
-
-} // namespace Wasm
-} // namespace JSC
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY) && ENABLE(JIT)

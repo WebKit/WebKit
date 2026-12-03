@@ -38,7 +38,7 @@
 #include <wtf/LEBDecoder.h>
 #include <wtf/LEBEncoder.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void VariableEventStreamBuilder::logEvent(const VariableEvent& event)
 {
@@ -401,7 +401,7 @@ unsigned VariableEventStream::reconstruct(
     return reconstruct<ReconstructionStyle::Separated>(codeBlock, codeOrigin, graph, index, valueRecoveries, undefinedOperandSpans);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

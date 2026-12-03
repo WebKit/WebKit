@@ -27,7 +27,7 @@
 
 #if ENABLE(B3_JIT)
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 enum class StackSlotKind : uint8_t {
     // A locked stack slot is an area of stack requested by the client. It cannot be killed. The
@@ -50,7 +50,7 @@ enum class StackSlotKind : uint8_t {
     // https://bugs.webkit.org/show_bug.cgi?id=150587
 };
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 namespace WTF {
 

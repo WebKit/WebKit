@@ -42,7 +42,7 @@
 #include <wtf/Vector.h>
 #include <wtf/text/StringHash.h>
 
-namespace JSC { namespace Yarr {
+namespace JSC::Yarr {
 
 struct YarrPattern;
 struct PatternDisjunction;
@@ -849,6 +849,6 @@ private:
         static unsigned parenContextHeadIndex() { return offsetof(BackTrackInfoParentheses, parenContextHead) / sizeof(uintptr_t); }
     };
 
-} } // namespace JSC::Yarr
+} // namespace JSC::Yarr
 
 using JSC::Yarr::MatchDirection;

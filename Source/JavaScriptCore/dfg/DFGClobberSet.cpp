@@ -32,7 +32,7 @@
 #include "DFGClobberize.h"
 #include <wtf/ListDump.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 ClobberSet::ClobberSet() = default;
 ClobberSet::~ClobberSet() = default;
@@ -181,7 +181,7 @@ bool writesOverlap(Graph& graph, Node* node, ClobberSet& writeSet)
     return addWrite.result();
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

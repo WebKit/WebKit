@@ -31,8 +31,7 @@
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/DateMath.h>
 
-namespace JSC {
-namespace TemporalCore {
+namespace JSC::TemporalCore {
 
 // BalanceISOYearMonth — temporal_rs: balance_iso_year_month_with_clamp — uses i64 + div_euclid/rem_euclid
 // https://tc39.es/proposal-temporal/#sec-temporal-balanceisoyearmonth
@@ -405,5 +404,4 @@ RoundedISODateTime roundISODateTime(ISO8601::PlainDate date, ISO8601::PlainTime 
     return { date, ISO8601::PlainTime(h, mi, s, ms, us, ns) };
 }
 
-} // namespace TemporalCore
-} // namespace JSC
+} // namespace JSC::TemporalCore

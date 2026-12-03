@@ -39,8 +39,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Memory::Region);
 
@@ -241,8 +240,7 @@ void Memory::dump(const char* indent) const
     }
 }
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

@@ -27,10 +27,10 @@
 #include "WasmOSREntryData.h"
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 #if ENABLE(WEBASSEMBLY_OMGJIT)
 WTF_MAKE_TZONE_ALLOCATED_IMPL(OSREntryData);
 #endif
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm

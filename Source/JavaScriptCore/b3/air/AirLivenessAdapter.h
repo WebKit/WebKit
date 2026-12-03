@@ -39,7 +39,7 @@
 #include <wtf/SequesteredMalloc.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 namespace AirLivenessAdapterInternal {
 static constexpr bool verbose = false;
@@ -338,7 +338,7 @@ public:
     Tmp indexToValue(unsigned index) { return Tmp::tmpForLinearIndex(code, index); }
 };
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

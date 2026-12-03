@@ -34,7 +34,7 @@
 #include <wtf/SequesteredMalloc.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class BackwardsCFG : public BackwardsGraph<CFG> {
     WTF_MAKE_NONCOPYABLE(BackwardsCFG);
@@ -46,7 +46,7 @@ public:
     }
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

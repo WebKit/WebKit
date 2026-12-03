@@ -30,7 +30,7 @@
 #include "WasmTypeDefinition.h"
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 class Tag final : public ThreadSafeRefCounted<Tag> {
     WTF_MAKE_TZONE_ALLOCATED(Tag);
@@ -69,6 +69,6 @@ private:
     const Ref<const RTT> m_rtt;
 };
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

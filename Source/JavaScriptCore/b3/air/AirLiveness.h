@@ -34,7 +34,7 @@
 #include <wtf/SequesteredMalloc.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 template<typename Adapter>
 class Liveness : public WTF::Liveness<Adapter> {
@@ -58,6 +58,6 @@ typedef Liveness<TmpLivenessAdapter<GP>> GPLiveness;
 typedef Liveness<TmpLivenessAdapter<FP>> FPLiveness;
 typedef Liveness<UnifiedTmpLivenessAdapter> UnifiedTmpLiveness;
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

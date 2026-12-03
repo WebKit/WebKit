@@ -29,7 +29,7 @@
 
 #include "B3SwitchCase.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class BasicBlock;
 class SwitchValue;
@@ -106,6 +106,6 @@ private:
     const BasicBlock* m_owner { nullptr };
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

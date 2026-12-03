@@ -29,7 +29,7 @@
 
 #include "B3Value.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class JS_EXPORT_PRIVATE ConstFloatValue final : public Value {
 public:
@@ -86,6 +86,6 @@ private:
     float m_value;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

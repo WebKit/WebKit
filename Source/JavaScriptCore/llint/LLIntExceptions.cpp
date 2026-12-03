@@ -36,7 +36,7 @@
 #include "TopExceptionScope.h"
 #endif
 
-namespace JSC { namespace LLInt {
+namespace JSC::LLInt {
 
 JSInstruction* returnToThrow(VM& vm)
 {
@@ -93,4 +93,4 @@ MacroAssemblerCodeRef<ExceptionHandlerPtrTag> handleCatch(OpcodeSize size)
     return {};
 }
 
-} } // namespace JSC::LLInt
+} // namespace JSC::LLInt

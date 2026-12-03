@@ -32,14 +32,14 @@
 #include <wtf/Forward.h>
 #include <wtf/Variant.h>
 
-namespace JSC { namespace Yarr {
+namespace JSC::Yarr {
 class RegularExpression;
-} }
+}
 
 namespace Inspector {
-namespace Protocol { namespace GenericTypes {
+namespace Protocol::GenericTypes {
 class SearchMatch;
-} }
+}
 
 namespace ContentSearchUtilities {
 

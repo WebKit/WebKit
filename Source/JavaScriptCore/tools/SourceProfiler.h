@@ -27,8 +27,7 @@
 
 #include <JavaScriptCore/SourceCode.h>
 
-namespace JSC {
-namespace SourceProfiler {
+namespace JSC::SourceProfiler {
 
 // Do not change the order of the enums in Type. If we have new types to add,
 // just append at the end.
@@ -69,5 +68,4 @@ extern JS_EXPORT_PRIVATE ProfilerHook g_profilerHook;
 
 void profile(Type, const SourceCode&);
 
-} // namespace SourceProfiler
-} // namespace JSC
+} // namespace JSC::SourceProfiler

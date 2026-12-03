@@ -29,7 +29,7 @@
 
 #if ENABLE(WEBASSEMBLY)
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 void ValueLocation::dump(PrintStream& out) const
 {
@@ -51,7 +51,7 @@ void ValueLocation::dump(PrintStream& out) const
     RELEASE_ASSERT_NOT_REACHED();
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 namespace WTF {
 

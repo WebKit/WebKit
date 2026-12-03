@@ -32,8 +32,7 @@
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringBuilder.h>
 
-namespace JSC {
-namespace TemporalCore {
+namespace JSC::TemporalCore {
 
 // TemporalInstantToString — temporal_rs: Instant::to_ixdtf_string_with_provider (src/builtins/core/instant.rs)
 // https://tc39.es/proposal-temporal/#sec-temporal-temporalinstanttostring
@@ -97,5 +96,4 @@ WTF::String instantToString(ISO8601::ExactTime exactTime, std::optional<int64_t>
     return builder.toString();
 }
 
-} // namespace TemporalCore
-} // namespace JSC
+} // namespace JSC::TemporalCore

@@ -34,7 +34,7 @@
 #include <wtf/DataLog.h>
 #include <wtf/StringPrintStream.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 PhaseScope::PhaseScope(Procedure& procedure, ASCIILiteral name)
     : m_procedure(procedure)
@@ -60,6 +60,6 @@ PhaseScope::~PhaseScope()
         m_procedure.appendIonGraphPass(m_name);
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

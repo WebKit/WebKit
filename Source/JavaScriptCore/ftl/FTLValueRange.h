@@ -31,7 +31,7 @@
 
 #include "FTLAbbreviatedTypes.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 class ValueRange {
 public:
@@ -57,6 +57,6 @@ private:
     LValue m_end;
 };
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

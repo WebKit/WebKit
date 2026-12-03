@@ -27,7 +27,7 @@
 
 #if ENABLE(B3_JIT)
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 // This is a generic wrapper around lists of frequented blocks, which gives you just the blocks.
 
@@ -127,6 +127,6 @@ private:
     SuccessorList& m_list;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

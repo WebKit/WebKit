@@ -36,9 +36,7 @@
 #include <wtf/PrintStream.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC {
-
-namespace Wasm {
+namespace JSC::Wasm {
 
 class ValueLocation {
     WTF_MAKE_TZONE_ALLOCATED(ValueLocation);
@@ -133,7 +131,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
     Kind m_kind;
 };
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 namespace WTF {
 

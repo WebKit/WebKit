@@ -30,7 +30,7 @@
 #include "JITOpaqueByproduct.h"
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class DataSection final : public OpaqueByproduct {
     WTF_MAKE_TZONE_ALLOCATED(DataSection);
@@ -48,6 +48,6 @@ private:
     size_t m_size;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

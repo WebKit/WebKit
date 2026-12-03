@@ -32,7 +32,7 @@
 #include "ProfilerDatabase.h"
 #include "ProfilerDumper.h"
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 Origin::Origin(Database& database, CodeBlock* codeBlock, BytecodeIndex bytecodeIndex)
     : m_bytecodes(database.ensureBytecodesFor(codeBlock))
@@ -53,5 +53,4 @@ Ref<JSON::Value> Origin::toJSON(Dumper& dumper) const
     return result;
 }
 
-} } // namespace JSC::Profiler
-
+} // namespace JSC::Profiler

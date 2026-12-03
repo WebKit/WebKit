@@ -31,8 +31,7 @@
 
 #if ENABLE(WEBASSEMBLY)
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Tag);
 
@@ -48,6 +47,6 @@ Tag& Tag::jsExceptionTag()
     return result.get();
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif

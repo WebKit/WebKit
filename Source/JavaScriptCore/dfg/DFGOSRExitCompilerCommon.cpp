@@ -37,7 +37,7 @@
 #include "LLIntThunks.h"
 #include "PropertyInlineCache.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void handleExitCounts(VM& vm, CCallHelpers& jit, const OSRExitBase& exit)
 {
@@ -516,7 +516,7 @@ void adjustAndJumpToTarget(VM& vm, CCallHelpers& jit, const OSRExitBase& exit)
     jit.farJump(GPRInfo::regT2, OSRExitPtrTag);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

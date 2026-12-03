@@ -36,7 +36,7 @@
 #include <wtf/CommaPrinter.h>
 #include <wtf/Vector.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 class Code;
 
@@ -254,6 +254,6 @@ inline UseCounts::UseCounts(Code& code)
     analyzer.run(code);
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

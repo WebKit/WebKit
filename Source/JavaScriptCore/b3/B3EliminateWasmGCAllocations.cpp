@@ -35,7 +35,7 @@
 #include <wtf/HashMap.h>
 #include <wtf/Vector.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 bool eliminateWasmGCAllocations(Procedure& proc)
 {
@@ -99,6 +99,6 @@ bool eliminateWasmGCAllocations(Procedure& proc)
     return true;
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

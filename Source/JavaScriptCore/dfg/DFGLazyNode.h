@@ -31,7 +31,7 @@
 #include "DFGInsertionSet.h"
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class LazyNode {
 public:
@@ -166,7 +166,7 @@ private:
     uintptr_t m_value;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 namespace WTF {
 

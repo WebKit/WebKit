@@ -34,7 +34,7 @@
 #include <wtf/FilePrintStream.h>
 #include <wtf/TZoneMallocInlines.h>
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Database);
 
@@ -198,5 +198,4 @@ void Database::atExitCallback()
         database->performAtExitSave();
 }
 
-} } // namespace JSC::Profiler
-
+} // namespace JSC::Profiler

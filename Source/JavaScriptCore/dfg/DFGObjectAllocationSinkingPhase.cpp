@@ -54,7 +54,7 @@
 #include "JSWrapForValidIterator.h"
 #include <wtf/IndexMap.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 namespace {
 
@@ -3189,6 +3189,6 @@ bool performObjectAllocationSinking(Graph& graph)
     return runPhase<ObjectAllocationSinkingPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

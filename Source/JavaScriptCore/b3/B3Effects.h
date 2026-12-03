@@ -30,7 +30,7 @@
 #include "B3HeapRange.h"
 #include <wtf/PrintStream.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 enum class Mutability : uint8_t {
     Mutable,
@@ -161,6 +161,6 @@ public:
     JS_EXPORT_PRIVATE void dump(PrintStream& out) const;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

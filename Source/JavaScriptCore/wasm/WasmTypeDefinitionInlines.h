@@ -33,7 +33,7 @@
 #include <JavaScriptCore/WasmFormat.h>
 #include <JavaScriptCore/WasmTypeDefinition.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 inline TypeInformation& TypeInformation::singleton()
 {
@@ -124,6 +124,6 @@ Ref<const RTT> TypeInformation::typeDefinitionForFunctionFromProviders(FunctionA
     return rtt.releaseNonNull();
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

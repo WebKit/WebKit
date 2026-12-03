@@ -30,7 +30,7 @@
 #include <wtf/PrintStream.h>
 #include <wtf/StdLibExtras.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 // Entries in the NodeType enum (below) are composed of an id, a result type (possibly none)
 // and some additional informative flags (must generate, is constant, etc).
@@ -181,6 +181,6 @@ static inline NodeFlags canonicalResultRepresentation(NodeFlags flags)
 void dumpNodeFlags(PrintStream&, NodeFlags);
 MAKE_PRINT_ADAPTOR(NodeFlagsDump, NodeFlags, dumpNodeFlags);
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

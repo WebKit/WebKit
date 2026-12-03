@@ -33,7 +33,7 @@
 #include <wtf/Borrow.h>
 #include <wtf/ListDump.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 namespace {
 
@@ -121,7 +121,7 @@ void updateFrameSizeBasedOnStackSlots(Code& code)
     updateFrameSizeBasedOnStackSlotsImpl(code, code.stackSlots());
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

@@ -32,7 +32,7 @@
 #include "DFGJITCode.h"
 #include "FTLForOSREntryJITCode.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 ToFTLForOSREntryDeferredCompilationCallback::ToFTLForOSREntryDeferredCompilationCallback(JITCode::TriggerReason* forcedOSREntryTrigger)
     : m_forcedOSREntryTrigger(forcedOSREntryTrigger)
@@ -88,6 +88,6 @@ void ToFTLForOSREntryDeferredCompilationCallback::compilationDidComplete(
     DeferredCompilationCallback::compilationDidComplete(codeBlock, profiledDFGCodeBlock, result, reoptimizationMode);
 }
 
-} } // JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(FTL_JIT)

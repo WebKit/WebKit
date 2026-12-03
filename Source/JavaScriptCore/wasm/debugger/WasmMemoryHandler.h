@@ -34,8 +34,7 @@
 #include <wtf/Vector.h>
 #include <wtf/text/StringBuilder.h>
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 class DebugServer;
 
@@ -65,7 +64,6 @@ private:
     void sendUnmappedRegionReply(uint64_t start, uint64_t size);
 };
 
-} // namespace Wasm
-} // namespace JSC
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY_DEBUGGER)

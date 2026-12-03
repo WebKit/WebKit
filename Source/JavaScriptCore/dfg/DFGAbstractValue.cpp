@@ -34,7 +34,7 @@
 #include <wtf/AlignedStorage.h>
 #include <wtf/StdLibExtras.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void AbstractValue::observeTransitions(const TransitionVector& vector)
 {
@@ -606,7 +606,7 @@ bool AbstractValue::validateTypeAcceptingBoxedInt52(JSValue value) const
     return true;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

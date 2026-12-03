@@ -42,9 +42,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC {
-
-namespace LLInt {
+namespace JSC::LLInt {
 
 #if !HAVE(OS_SCRIPT_CONFIG_SPI)
 #if COMPILER(CLANG)
@@ -478,6 +476,6 @@ void initialize()
     RELEASE_ASSERT(!scriptingIsForbidden());
 }
 
-} } // namespace JSC::LLInt
+} // namespace JSC::LLInt
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

@@ -33,7 +33,7 @@
 #include <wtf/LEBEncoder.h>
 #include <wtf/UnalignedAccess.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void OSRExitBase::considerAddingAsFrequentExitSite(CodeBlock* profiledCodeBlock, ExitingJITType jitType)
 {
@@ -100,7 +100,7 @@ CodeOrigin decodeCodeOrigin(std::span<const uint8_t> bytes, size_t& offset, Code
     RELEASE_ASSERT_NOT_REACHED();
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

@@ -38,7 +38,7 @@
 
 #if ENABLE(WEBASSEMBLY)
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 namespace WasmEntryPlanInternal {
 static constexpr bool verbose = false;
@@ -346,7 +346,6 @@ bool EntryPlan::generateWasmToJSStubs()
     return true;
 }
 
-
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

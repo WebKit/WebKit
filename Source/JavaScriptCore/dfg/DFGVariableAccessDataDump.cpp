@@ -32,7 +32,7 @@
 #include "DFGVariableAccessData.h"
 #include "JSCJSValueInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 VariableAccessDataDump::VariableAccessDataDump(Graph& graph, VariableAccessData* data)
     : m_graph(graph)
@@ -65,7 +65,7 @@ void VariableAccessDataDump::dump(PrintStream& out) const
     out.print(AbbreviatedSpeculationDump(m_data->prediction()), "/", m_data->flushFormat());
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

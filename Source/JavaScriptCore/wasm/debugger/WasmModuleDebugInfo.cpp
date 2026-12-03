@@ -38,14 +38,11 @@
 #include <wtf/text/StringBuilder.h>
 
 // Forward declaration to ensure proper linkage
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 void parseForDebugInfo(std::span<const uint8_t>, const RTT&, ModuleInformation&, FunctionCodeIndex, FunctionDebugInfo&);
 }
-}
 
-namespace JSC {
-namespace Wasm {
+namespace JSC::Wasm {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ModuleDebugInfo);
 
@@ -67,8 +64,6 @@ void FunctionDebugInfo::addLocalType(Type type)
     locals.append(type);
 }
 
-
-} // namespace Wasm
-} // namespace JSC
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY_DEBUGGER)

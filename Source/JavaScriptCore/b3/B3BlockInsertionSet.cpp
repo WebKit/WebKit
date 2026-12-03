@@ -32,7 +32,7 @@
 #include "B3ProcedureInlines.h"
 #include "B3ValueInlines.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 BlockInsertionSet::BlockInsertionSet(Procedure &proc)
     : GenericBlockInsertionSet(proc.m_blocks)
@@ -79,7 +79,7 @@ BasicBlock* BlockInsertionSet::splitForward(
     return result;
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

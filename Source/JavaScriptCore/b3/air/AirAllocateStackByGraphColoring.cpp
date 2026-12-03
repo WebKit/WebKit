@@ -41,7 +41,7 @@
 #include <wtf/InterferenceGraph.h>
 #include <wtf/Liveness.h>
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 namespace {
 
@@ -693,6 +693,6 @@ void allocateStackByGraphColoring(Code& code)
     code.setStackIsAllocated(true);
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)

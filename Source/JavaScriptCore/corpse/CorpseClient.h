@@ -29,8 +29,7 @@
 
 #include <wtf/text/ASCIILiteral.h>
 
-namespace JSC {
-namespace Corpse {
+namespace JSC::Corpse {
 
 // Currently, this is only to allow the client application to set the client name
 // during initialization so that error messages identify with the client instead
@@ -45,7 +44,6 @@ private:
     static ASCIILiteral s_clientName;
 };
 
-} // namespace Corpse
-} // namespace JSC
+} // namespace JSC::Corpse
 
 #endif // ENABLE(LIB_JSC_TOOLS)

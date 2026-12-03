@@ -28,7 +28,7 @@
 
 #if ENABLE(FTL_JIT)
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 void ValueRange::decorateInstruction(LValue loadInstruction, unsigned rangeKind) const
 {
@@ -36,6 +36,6 @@ void ValueRange::decorateInstruction(LValue loadInstruction, unsigned rangeKind)
     UNUSED_PARAM(rangeKind);
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

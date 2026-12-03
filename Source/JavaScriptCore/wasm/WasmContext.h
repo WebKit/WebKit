@@ -34,7 +34,7 @@
 #include <wtf/UniqueArray.h>
 #include <wtf/Vector.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 struct Context {
     struct alignas(16) ScratchBufferEntry {
@@ -49,6 +49,6 @@ private:
     Lock m_scratchBufferLock;
 };
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

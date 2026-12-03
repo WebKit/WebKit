@@ -39,8 +39,7 @@
 
 #if ENABLE(B3_JIT)
 
-namespace JSC {
-namespace B3 {
+namespace JSC::B3 {
 
 bool canonicalizePrePostIncrements(Procedure& proc)
 {
@@ -233,7 +232,6 @@ bool canonicalizePrePostIncrements(Procedure& proc)
     return true;
 }
 
-}
 } // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

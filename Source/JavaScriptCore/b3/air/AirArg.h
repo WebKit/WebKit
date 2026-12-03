@@ -42,7 +42,7 @@
 IGNORE_RETURN_TYPE_WARNINGS_BEGIN
 #endif
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class Value;
 
@@ -1867,7 +1867,8 @@ private:
 static_assert(sizeof(Arg) == 16, "Arg is expected to stay 16 bytes.");
 #endif
 
-} } } // namespace JSC::B3::Air
+} // namespace Air
+} // namespace JSC::B3
 
 namespace WTF {
 

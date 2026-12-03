@@ -28,7 +28,7 @@
 #include <wtf/Noncopyable.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 class ExecutionCounter {
     WTF_MAKE_TZONE_ALLOCATED(ExecutionCounter);
@@ -44,4 +44,4 @@ private:
     uint64_t m_counter;
 };
 
-} } // namespace JSC::Profiler
+} // namespace JSC::Profiler

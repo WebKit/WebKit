@@ -33,7 +33,7 @@
 #include "ProfilerDumper.h"
 #include "ProfilerUID.h"
 
-namespace JSC { namespace Profiler {
+namespace JSC::Profiler {
 
 void Event::dump(PrintStream& out) const
 {
@@ -60,5 +60,4 @@ Ref<JSON::Value> Event::toJSON(Dumper& dumper) const
     return result;
 }
 
-} } // namespace JSC::Profiler
-
+} // namespace JSC::Profiler

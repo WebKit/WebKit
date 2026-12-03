@@ -93,7 +93,7 @@ IGNORE_RETURN_TYPE_WARNINGS_BEGIN
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 namespace {
 
@@ -7129,7 +7129,7 @@ void lowerToAir(Procedure& procedure)
     lowerToAir.run();
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #if !ASSERT_ENABLED
 IGNORE_RETURN_TYPE_WARNINGS_END

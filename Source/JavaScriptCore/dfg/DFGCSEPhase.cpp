@@ -40,7 +40,7 @@
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 // This file contains two CSE implementations: local and global. LocalCSE typically runs when we're
 // in DFG mode, i.e. we want to compile quickly. LocalCSE contains a lot of optimizations for
@@ -995,7 +995,7 @@ bool performGlobalCSE(Graph& graph)
     return runPhase<GlobalCSEPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

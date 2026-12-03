@@ -35,7 +35,7 @@
 #include "B3ValueInlines.h"
 #include "CCallHelpers.h"
 
-namespace JSC { namespace B3 { namespace Air {
+namespace JSC::B3::Air {
 
 bool PatchCustom::isValidForm(Inst& inst)
 {
@@ -256,7 +256,7 @@ MacroAssembler::Jump WasmBoundsCheckCustom::generate(Inst& inst, CCallHelpers& j
     return MacroAssembler::Jump();
 }
 
-} } } // namespace JSC::B3::Air
+} // namespace JSC::B3::Air
 
 #endif // ENABLE(B3_JIT)
 

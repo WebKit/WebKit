@@ -28,14 +28,14 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void NodeAbstractValuePair::dump(PrintStream& out) const
 {
     out.print(node, "=>", value);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

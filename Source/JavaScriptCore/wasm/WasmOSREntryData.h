@@ -35,7 +35,7 @@
 #include <wtf/FixedVector.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 class OSREntryValue final : public B3::ValueRep {
 public:
@@ -73,6 +73,6 @@ private:
     StackMap m_values;
 };
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY_OMGJIT)

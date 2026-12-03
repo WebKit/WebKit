@@ -29,8 +29,7 @@
 #include <utility>
 #include <wtf/Assertions.h>
 
-namespace JSC {
-namespace MacroAssemblerHelpers {
+namespace JSC::MacroAssemblerHelpers {
 
 // True if this:
 //     branch8(cond, value, value)
@@ -170,4 +169,4 @@ void load16OnCondition(MacroAssemblerType& jit, Condition cond, Args... args)
     return jit.load16SignedExtendTo32(std::forward<Args>(args)...);
 }
 
-} } // namespace JSC
+} // namespace JSC::MacroAssemblerHelpers

@@ -33,7 +33,7 @@
 #include "JSCJSValueInlines.h"
 #include "LinkBuffer.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 LazyJSValue LazyJSValue::newString(Graph& graph, const String& string)
 {
@@ -308,7 +308,7 @@ void LazyJSValue::dump(PrintStream& out) const
     dumpInContext(out, nullptr);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

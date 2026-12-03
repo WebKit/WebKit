@@ -28,7 +28,7 @@
 
 #if ENABLE(B3_JIT)
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 UpsilonValue::~UpsilonValue() = default;
 
@@ -43,6 +43,6 @@ void UpsilonValue::dumpMeta(CommaPrinter& comma, PrintStream& out) const
     }
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

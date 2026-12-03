@@ -36,7 +36,7 @@
 #include "MacroAssemblerCodeRef.h"
 #include "RegisterSet.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 template<typename ResultType, typename... ArgumentTypes>
 Ref<LazySlowPath::Generator> createLazyCallGenerator(
@@ -51,6 +51,6 @@ Ref<LazySlowPath::Generator> createLazyCallGenerator(
         });
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

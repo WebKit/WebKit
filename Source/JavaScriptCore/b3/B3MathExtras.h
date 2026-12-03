@@ -29,7 +29,7 @@
 
 #include "B3Origin.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class BasicBlock;
 class Procedure;
@@ -39,6 +39,6 @@ class Value;
 // Return a new block continuing the flow and the value representing the result.
 JS_EXPORT_PRIVATE std::pair<BasicBlock*, Value*> powDoubleInt32(Procedure&, BasicBlock*, Origin, Value* x, Value* y);
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

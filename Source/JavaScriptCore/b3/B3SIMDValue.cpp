@@ -28,7 +28,7 @@
 
 #if ENABLE(B3_JIT)
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 SIMDValue::~SIMDValue() = default;
 
@@ -41,6 +41,6 @@ void SIMDValue::dumpMeta(CommaPrinter& comma, PrintStream& out) const
         out.print(comma, "imm = ", m_immediate);
 }
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

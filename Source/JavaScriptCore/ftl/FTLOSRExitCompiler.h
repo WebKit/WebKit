@@ -29,12 +29,12 @@
 
 #include "DFGOperations.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 // Takes the call frame and the return address of the call that the exit made to the
 // OSR exit generation thunk, and returns the address to jump to.
 JSC_DECLARE_NOEXCEPT_JIT_OPERATION(operationCompileFTLOSRExit, void*, (CallFrame*, void* returnPC));
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

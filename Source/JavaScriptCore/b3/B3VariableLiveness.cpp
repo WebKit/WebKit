@@ -30,7 +30,7 @@
 
 #include "CompilerTimingScope.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 VariableLiveness::VariableLiveness(Procedure& proc)
     : WTF::Liveness<VariableLivenessAdapter>(proc.cfg(), proc)
@@ -41,7 +41,7 @@ VariableLiveness::VariableLiveness(Procedure& proc)
 
 VariableLiveness::~VariableLiveness() = default;
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
 

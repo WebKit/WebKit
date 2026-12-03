@@ -39,7 +39,7 @@
 #include <wtf/Borrow.h>
 #include <wtf/ListDump.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 namespace {
 
@@ -460,7 +460,7 @@ bool performVarargsForwarding(Graph& graph)
     return runPhase<VarargsForwardingPhase>(graph);
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

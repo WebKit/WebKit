@@ -31,7 +31,7 @@
 #include "FTLSlowPathCallKey.h"
 #include "FTLState.h"
 
-namespace JSC { namespace FTL {
+namespace JSC::FTL {
 
 class SlowPathCall {
 public:
@@ -179,6 +179,6 @@ SlowPathCall callOperation(
         result, arguments...);
 }
 
-} } // namespace JSC::FTL
+} // namespace JSC::FTL
 
 #endif // ENABLE(FTL_JIT)

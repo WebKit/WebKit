@@ -30,7 +30,7 @@
 #include "B3Const32Value.h"
 #include "B3Const64Value.h"
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 // Usually you want to use Const32Value or Const64Value directly. But this is useful for writing
 // platform-agnostic code. Note that a ConstPtrValue will behave like either a Const32Value or
@@ -65,6 +65,6 @@ private:
     }
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)

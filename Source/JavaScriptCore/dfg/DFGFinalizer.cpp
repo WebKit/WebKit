@@ -30,7 +30,7 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Finalizer);
 
@@ -47,7 +47,7 @@ RefPtr<JSC::JITCode> Finalizer::jitCode()
     return nullptr;
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

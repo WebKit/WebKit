@@ -32,7 +32,7 @@
 #include "GPRInfo.h"
 #include "OperandsInlines.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
@@ -91,7 +91,7 @@ void VariableEvent::dumpSpillInfo(const char* name, PrintStream& out) const
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

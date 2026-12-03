@@ -45,7 +45,7 @@
 #include <wtf/StdLibExtras.h>
 #include <wtf/text/MakeString.h>
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 namespace WasmBBQPlanInternal {
 static constexpr bool verbose = false;
@@ -190,6 +190,6 @@ void BBQPlan::fail(String&& errorMessage, CompilationError error)
     }
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY_BBQJIT)

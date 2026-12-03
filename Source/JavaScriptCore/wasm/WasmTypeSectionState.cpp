@@ -31,7 +31,7 @@
 #include "WasmFormat.h"
 #include "WasmTypeDefinitionInlines.h"
 
-namespace JSC { namespace Wasm {
+namespace JSC::Wasm {
 
 static unsigned computeProjectionHash(const RecursionGroup* recursionGroup, ProjectionIndex projectionIndex)
 {
@@ -354,6 +354,6 @@ Ref<const RTT> TypeSectionState::createCanonicalRTT(const Projection& projection
     return rtt.releaseNonNull();
 }
 
-} } // namespace JSC::Wasm
+} // namespace JSC::Wasm
 
 #endif // ENABLE(WEBASSEMBLY)

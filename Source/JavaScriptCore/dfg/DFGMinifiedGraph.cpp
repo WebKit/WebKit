@@ -31,7 +31,7 @@
 #include "JSCJSValueInlines.h"
 #include "TrackedReferences.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 void MinifiedGraph::prepareAndShrink()
 {
@@ -47,7 +47,7 @@ void MinifiedGraph::validateReferences(const TrackedReferences& trackedReference
     }
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

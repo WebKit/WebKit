@@ -27,7 +27,7 @@
 
 #if ENABLE(DFG_JIT)
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class BasicBlock;
 class BlockInsertionSet;
@@ -50,6 +50,6 @@ bool performLoopPreHeaderCreation(Graph&);
 // if said damage is done before you call this.
 BasicBlock* createPreHeader(Graph&, BlockInsertionSet&, BasicBlock*);
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

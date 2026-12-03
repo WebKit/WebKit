@@ -29,7 +29,7 @@
 
 #include "DFGBasicBlock.h"
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 class Graph;
 
@@ -59,6 +59,6 @@ public:
     Graph& m_graph;
 };
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)

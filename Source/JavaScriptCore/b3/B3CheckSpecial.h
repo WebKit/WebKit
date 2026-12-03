@@ -33,7 +33,7 @@
 #include <wtf/SequesteredMalloc.h>
 #include <wtf/TZoneMalloc.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 namespace Air {
 struct Inst;
@@ -138,7 +138,7 @@ private:
     unsigned m_numCheckArgs;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 namespace WTF {
 

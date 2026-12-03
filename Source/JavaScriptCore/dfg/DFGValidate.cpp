@@ -37,7 +37,7 @@
 #include "DFGOSRAvailabilityAnalysisPhase.h"
 #include <wtf/Assertions.h>
 
-namespace JSC { namespace DFG {
+namespace JSC::DFG {
 
 namespace {
 
@@ -1219,7 +1219,7 @@ void validate(Graph& graph, GraphDumpMode graphDumpMode, UTF8CString graphDumpBe
     validationObject.validate();
 }
 
-} } // namespace JSC::DFG
+} // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
 

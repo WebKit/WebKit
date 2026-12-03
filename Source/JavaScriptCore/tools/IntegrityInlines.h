@@ -34,8 +34,7 @@
 #include <wtf/Atomics.h>
 #include <wtf/FastMalloc.h>
 
-namespace JSC {
-namespace Integrity {
+namespace JSC::Integrity {
 
 ALWAYS_INLINE bool Random::shouldAudit(VM& vm)
 {
@@ -117,5 +116,4 @@ ALWAYS_INLINE VM* doAudit(VM* vm)
     return vm;
 }
 
-} // namespace Integrity
-} // namespace JSC
+} // namespace JSC::Integrity

@@ -31,7 +31,7 @@
 #include "MacroAssembler.h"
 #include <wtf/Vector.h>
 
-namespace JSC { namespace B3 {
+namespace JSC::B3 {
 
 class PCToOriginMap {
     WTF_MAKE_NONCOPYABLE(PCToOriginMap);
@@ -67,6 +67,6 @@ private:
     Vector<OriginRange, 0> m_ranges;
 };
 
-} } // namespace JSC::B3
+} // namespace JSC::B3
 
 #endif // ENABLE(B3_JIT)
