@@ -42,6 +42,7 @@
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
 #include "ImageBuffer.h"
+#include "ImmersiveVideoMetadata.h"
 #include "JSDOMPromiseDeferred.h"
 #include "JSVideoFrameRequestCallback.h"
 #include "LazyLoadElementObserver.h"
@@ -272,14 +273,54 @@ void HTMLVideoElement::spatialCameraDidMove(double yaw, double pitch, double fie
     scheduleEvent(eventNames().webkitcameramovedEvent);
 }
 
+enum class DeclaredProjection : uint8_t { Auto, Rectilinear, Projection };
+
+// Mirrors _resolveProjection in spatial-video-support.js
+static DeclaredProjection declaredProjection(const AtomString& attributeValue)
+{
+    auto declared = attributeValue.string().trim(isASCIIWhitespace<char16_t>);
+    if (equalLettersIgnoringASCIICase(declared, "rectilinear"_s))
+        return DeclaredProjection::Rectilinear;
+    if (equalLettersIgnoringASCIICase(declared, "equirectangular"_s)
+        || equalLettersIgnoringASCIICase(declared, "half-equirectangular"_s)
+        || equalLettersIgnoringASCIICase(declared, "fisheye"_s)
+        || equalLettersIgnoringASCIICase(declared, "parametric"_s)
+        || equalLettersIgnoringASCIICase(declared, "equiangular-cubemap"_s))
+        return DeclaredProjection::Projection;
+    return DeclaredProjection::Auto;
+}
+
+static bool isRenderedProjectionKind(VideoProjectionMetadataKind kind)
+{
+    switch (kind) {
+    case VideoProjectionMetadataKind::Equirectangular:
+    case VideoProjectionMetadataKind::HalfEquirectangular:
+    case VideoProjectionMetadataKind::Parametric:
+    case VideoProjectionMetadataKind::AppleImmersiveVideo:
+        return true;
+    case VideoProjectionMetadataKind::Unknown:
+    case VideoProjectionMetadataKind::Rectilinear:
+    case VideoProjectionMetadataKind::EquiAngularCubemap:
+    case VideoProjectionMetadataKind::Pyramid:
+        return false;
+    }
+    ASSERT_NOT_REACHED();
+    return false;
+}
+
 bool HTMLVideoElement::hasSpatialVideoProjection() const
 {
     if (!document().settings().spatialVideoRenderingEnabled())
         return false;
 
-    auto declared = attributeWithoutSynchronization(projectionAttr).string().trim(isASCIIWhitespace<char16_t>);
-    if (!declared.isEmpty())
-        return !equalLettersIgnoringASCIICase(declared, "none"_s);
+    switch (declaredProjection(attributeWithoutSynchronization(projectionAttr))) {
+    case DeclaredProjection::Rectilinear:
+        return false;
+    case DeclaredProjection::Projection:
+        return true;
+    case DeclaredProjection::Auto:
+        break;
+    }
 
     RefPtr videoTracks = this->videoTracks();
     if (!videoTracks)
@@ -288,7 +329,9 @@ bool HTMLVideoElement::hasSpatialVideoProjection() const
     if (!selectedTrack)
         return false;
     Ref configuration = selectedTrack->configuration();
-    return !!configuration->immersiveVideoMetadata();
+    if (auto metadata = configuration->immersiveVideoMetadata())
+        return isRenderedProjectionKind(metadata->kind);
+    return false;
 }
 
 double HTMLVideoElement::defaultYaw() const

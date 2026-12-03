@@ -119,8 +119,9 @@ class SpatialVideoSupport extends MediaControllerSupport
 
     _resolveProjection(media, host)
     {
-        const declared = ProjectionAttributeValues[media.getAttribute("projection")?.trim().toLowerCase()];
-        if (declared === "none")
+        const keyword = media.getAttribute("projection")?.trim().toLowerCase();
+        const declared = Object.hasOwn(ProjectionAttributeValues, keyword) ? ProjectionAttributeValues[keyword] : null;
+        if (declared === PresentFlatMarker)
             return null;
         if (declared)
             return { projection: declared, fovDegrees: null };
@@ -615,17 +616,15 @@ SpatialVideoSupport.CubemapColumns = 3;
 SpatialVideoSupport.CubemapRows = 2;
 SpatialVideoSupport.MinimumCubemapFaceTexels = 8;
 SpatialVideoSupport.UnlimitedMipmapLevel = 1000;
+const PresentFlatMarker = "rectilinear";
 const ProjectionAttributeValues = {
-    "none": "none",
+    "auto": null,
+    "rectilinear": PresentFlatMarker,
     "equirectangular": "equirect360",
-    "360": "equirect360",
-    "halfequirectangular": "equirect180",
-    "180": "equirect180",
-    "parametric": "wideFOV",
-    "wfov": "wideFOV",
+    "half-equirectangular": "equirect180",
     "fisheye": "fisheye",
-    "equiangularcubemap": "equiAngularCubemap",
-    "eac": "equiAngularCubemap",
+    "parametric": "wideFOV",
+    "equiangular-cubemap": "equiAngularCubemap",
 };
 
 const EquiAngularCubemapFaces = [
