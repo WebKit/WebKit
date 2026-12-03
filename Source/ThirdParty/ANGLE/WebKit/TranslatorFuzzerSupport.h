@@ -27,7 +27,7 @@
 
 #include "compiler/translator/Compiler.h"
 
-#if ANGLE_SH_VERSION != 428
+#if ANGLE_SH_VERSION != 433
 #    error Check if there are added options and update this check.
 #endif
 
@@ -41,7 +41,7 @@
     MACRO(sourcePath, 2, any, none)                                           \
     MACRO(intermediateTree, 3, any, none)                                     \
     MACRO(validateAST, 4, none, any)                                          \
-    MACRO(limitOutputVaryingsTo256, 5, glsl, none)                            \
+    MACRO(limitVaryingsAtCompileTime, 5, glsl, none)                          \
     MACRO(lineDirectives, 6, any, none)                                       \
     MACRO(removeInvariantAndCentroidForESSL3, 7, glsl, none)                  \
     MACRO(emulateAbsIntFunction, 8, glsl, none)                               \
@@ -77,7 +77,7 @@
     MACRO(forceDeferNonConstGlobalInitializers, 40, msl, none)                \
     MACRO(emulateGLBaseVertexBaseInstance, 41, any, none)                     \
     MACRO(wrapSwitchInIfTrue, 42, spirvVk, none)                              \
-    MACRO(unused4, 43, any, none)                                             \
+    MACRO(avoidRelaxedPrecisionOnIntegers, 43, spirvVk, none)                 \
     MACRO(addBaseVertexToVertexID, 44, any, none)                             \
     MACRO(removeDynamicIndexingOfSwizzledVector, 45, glsl, none)              \
     MACRO(allowTranslateUniformBlockToStructuredBuffer, 46, hlsl, none)       \
@@ -111,7 +111,7 @@
     MACRO(removeInactiveVariables, 75, any, spirvVk || msl)                   \
     MACRO(retainInactiveFragmentOutputs, 76, any, msl)                        \
     MACRO(ensureLoopForwardProgress, 77, none, msl)                           \
-    MACRO(unused2, 78, none, none)                                            \
+    MACRO(limitShaderVariableFieldsAtCompileTime, 78, glsl, none)             \
     MACRO(transformFloatUniformTo16Bits, 79, none, spirvVk)                   \
     MACRO(useIR, 80, none, none)                                              \
     MACRO(expandFragmentOutputsToVec4, 81, any, glsl)

@@ -6,6 +6,7 @@
 
 #include "test_utils/ANGLETest.h"
 
+#include "test_utils/MultiThreadSteps.h"
 #include "test_utils/gl_raii.h"
 #include "util/EGLWindow.h"
 #include "util/random_utils.h"
@@ -600,6 +601,16 @@ void main()
     gl_FragColor = texture2D(s_texture1, v_texCoord) + texture2D(s_texture2, v_texCoord);
 })";
 
+    // Create an earlier starting program whose uniform will be modified and then deleted
+    // during capture. Because its ID precedes `program` in defaultUniformsToReset, skipping
+    // full-reset programs in MaybeResetDefaultUniforms must `continue` rather than `return`
+    // so `program`'s uniforms still get reset.
+    GLuint deletedProgram = CompileProgram(kVS, kFS);
+    ASSERT_NE(0u, deletedProgram);
+    GLint deletedSamplerLoc = glGetUniformLocation(deletedProgram, "s_texture1");
+    glUseProgram(deletedProgram);
+    glUniform1i(deletedSamplerLoc, 0);
+
     ANGLE_GL_PROGRAM(program, kVS, kFS);
     ASSERT_GL_NO_ERROR();
 
@@ -703,6 +714,22 @@ void main()
     drawQuad(program, "a_position", 0.5f);
     ASSERT_GL_NO_ERROR();
     EXPECT_PIXEL_EQ(0, 0, 0, 255, 255, 255);
+
+    // Modify a uniform on `deletedProgram` and then delete it so it appears in both
+    // defaultUniformsToReset and shaderProgramsToRegen/Restore.
+    glUseProgram(deletedProgram);
+    glUniform1i(deletedSamplerLoc, 1);
+    glDeleteProgram(deletedProgram);
+    glUseProgram(program);
+
+    // Swap sampler uniforms and then point both at unit 1 so both locations are dirty and
+    // failing to reset `program`'s uniforms would produce green instead of yellow on loop 2.
+    glUniform1i(samplerLoc1, 1);
+    glUniform1i(samplerLoc2, 0);
+    glUniform1i(samplerLoc2, 1);
+    drawQuad(program, "a_position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_EQ(0, 0, 0, 0, 255, 255);
 
     // Modify the green texture to ensure we bind the right index in Reset
     // Also, modify one of its parameters to ensure it is restored in the end.
@@ -983,6 +1010,94 @@ TEST_P(CapturedTest, MECSurfaceRelease)
 
     eglDestroySurface(dpy, sidePbuffer);
     eglDestroyContext(dpy, sideContext);
+}
+
+// Test that MEC succeeds without asserting or disturbing a share-group side context that is
+// already current on another thread with its own surface.
+TEST_P(CapturedTest, MECActiveSideContext)
+{
+    EGLWindow *window      = getEGLWindow();
+    EGLDisplay dpy         = window->getDisplay();
+    EGLConfig config       = window->getConfig();
+    EGLContext mainContext = window->getContext();
+
+    EGLContext sideContext = window->createContext(mainContext, nullptr);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(sideContext, EGL_NO_CONTEXT);
+
+    EGLint pbufferAttribs[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
+    EGLSurface sidePbuffer  = eglCreatePbufferSurface(dpy, config, pbufferAttribs);
+    ASSERT_EGL_SUCCESS();
+
+    enum class Step
+    {
+        Start,
+        SideContextReady,
+        MECDone,
+        Finish,
+        Abort,
+    };
+
+    std::mutex mutex;
+    std::condition_variable condVar;
+    Step currentStep = Step::Start;
+
+    std::thread sideThread([&]() {
+        ThreadSynchronization<Step> threadSynchronization(&currentStep, &mutex, &condVar);
+
+        ASSERT_EGL_TRUE(eglMakeCurrent(dpy, sidePbuffer, sidePbuffer, sideContext));
+        glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        ASSERT_GL_NO_ERROR();
+
+        // Keep sideContext current on sidePbuffer while the main thread triggers MEC.
+        threadSynchronization.nextStep(Step::SideContextReady);
+        ASSERT_TRUE(threadSynchronization.waitForStep(Step::MECDone));
+
+        // Verify sideContext and sidePbuffer are still current and usable after MEC.
+        EXPECT_EQ(eglGetCurrentContext(), sideContext);
+        EXPECT_EQ(eglGetCurrentSurface(EGL_DRAW), sidePbuffer);
+        EXPECT_EQ(eglGetCurrentSurface(EGL_READ), sidePbuffer);
+        glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+        ASSERT_GL_NO_ERROR();
+
+        ASSERT_EGL_TRUE(eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
+
+        threadSynchronization.nextStep(Step::Finish);
+    });
+
+    {
+        ThreadSynchronization<Step> threadSynchronization(&currentStep, &mutex, &condVar);
+
+        if (threadSynchronization.waitForStep(Step::SideContextReady))
+        {
+            glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+            // Swap and trigger MEC while sideContext is current on sideThread with sidePbuffer.
+            swapBuffers();
+
+            threadSynchronization.nextStep(Step::MECDone);
+            EXPECT_TRUE(threadSynchronization.waitForStep(Step::Finish));
+        }
+        else
+        {
+            ADD_FAILURE() << "Side thread aborted before becoming ready";
+        }
+    }
+
+    sideThread.join();
+
+    // Reach capture end.
+    for (int i = 0; i < 10; i++)
+    {
+        swapBuffers();
+    }
+
+    ASSERT_EGL_TRUE(eglDestroySurface(dpy, sidePbuffer));
+    ASSERT_EGL_TRUE(eglDestroyContext(dpy, sideContext));
+    ASSERT_GL_NO_ERROR();
 }
 
 // Run with multisampled-render-to-texture force-enabled so that

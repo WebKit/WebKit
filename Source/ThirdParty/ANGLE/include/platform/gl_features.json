@@ -996,12 +996,22 @@
             "issue": "http://crbug.com/496807874"
         },
         {
-            "name": "limit_output_varyings_to_256_at_compile_time",
+            "name": "limit_varyings_at_compile_time",
             "category": "Workarounds",
             "description": [
                 "Limit the number of declared varying components at compile time to work around a PowerVR driver bug."
             ],
             "issue": "http://crbug.com/529991907"
+        },
+        {
+            "name": "limit_shader_variable_fields_at_compile_time",
+            "category": "Workarounds",
+            "description": [
+                "Limit the total number of declared variables and expanded struct and ",
+                "interface-block fields per shader at compile time to work around a PowerVR ",
+                "driver bug."
+            ],
+            "issue": "https://crbug.com/583945831"
         },
         {
             "name": "avoid_complex_expressions_in_struct_constructor",
@@ -1104,6 +1114,33 @@
                 "only the read attachment bound."
             ],
             "issue": "https://crbug.com/549347571"
+        },
+        {
+            "name": "reject_renderbuffer_storage_wrapping_driver_size",
+            "category": "Workarounds",
+            "description": [
+                "Reject renderbuffer allocations with GL_OUT_OF_MEMORY if they would cause ",
+                "integer wraparound during size computation inside the driver."
+            ],
+            "issue": "https://crbug.com/546644426"
+        },
+        {
+            "name": "limit_max_texture_image_units_to_13",
+            "category": "Workarounds",
+            "description": [
+                "Clamp GL_MAX_TEXTURE_IMAGE_UNITS to 13 so programs with more than 13 active ",
+                "fragment shader samplers are rejected during linking."
+            ],
+            "issue": "https://crbug.com/577781532"
+        },
+        {
+            "name": "flush_before_draw_framebuffer_change",
+            "category": "Workarounds",
+            "description": [
+                "Force a flush before changing a non-default draw framebuffer binding to ",
+                "avoid stale cross-framebuffer state in PowerVR drivers."
+            ],
+            "issue": "https://crbug.com/584036299"
         }
     ]
 }
