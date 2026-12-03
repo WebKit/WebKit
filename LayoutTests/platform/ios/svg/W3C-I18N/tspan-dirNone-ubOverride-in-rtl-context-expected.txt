@@ -5,10 +5,12 @@ layer at (0,0) size 800x600
     RenderSVGContainer {g} at (33,222) size 651x143
       RenderSVGText {text} at (73,133) size 314x21 contains 1 chunk(s)
         RenderSVGInlineText {#text} at (218,0) size 95x21
-          chunk 1 (middle anchor) text run 1 at (292.00,150.00) startOffset 0 endOffset 14 width 94.08 RTL: "\x{646}\x{634}\x{627}\x{637} \x{627}\x{644}\x{62A}\x{62F}\x{648}\x{64A}\x{644} \""
+          chunk 1 (middle anchor) text run 1 at (292.00,150.00) startOffset 0 endOffset 1 width 6.39 RTL: "\""
+          chunk 1 (middle anchor) text run 1 at (298.39,150.00) startOffset 0 endOffset 13 width 87.69 RTL: "\x{646}\x{634}\x{627}\x{637} \x{627}\x{644}\x{62A}\x{62F}\x{648}\x{64A}\x{644} "
         RenderSVGInline {tspan} at (11,0) size 208x21
           RenderSVGInlineText {#text} at (11,0) size 207x21
-            chunk 1 (middle anchor) text run 1 at (85.31,150.00) startOffset 0 endOffset 26 width 206.68 RTL: "dirNone ubOverride, \x{627}\x{62E}\x{62A}\x{628}\x{627}\x{631}"
+            chunk 1 (middle anchor) text run 1 at (85.31,150.00) startOffset 0 endOffset 19 width 143.65 RTL: " ubOverride, \x{627}\x{62E}\x{62A}\x{628}\x{627}\x{631}"
+            chunk 1 (middle anchor) text run 1 at (228.96,150.00) startOffset 0 endOffset 7 width 63.04 RTL: "dirNone"
         RenderSVGInlineText {#text} at (0,0) size 12x21
           chunk 1 (middle anchor) text run 1 at (73.92,150.00) startOffset 0 endOffset 2 width 11.39 RTL: "\"!"
       RenderSVGText {text} at (20,170) size 85x13 contains 1 chunk(s)

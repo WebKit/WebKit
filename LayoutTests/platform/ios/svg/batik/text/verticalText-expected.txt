@@ -5,9 +5,9 @@ layer at (0,0) size 450x500
     RenderSVGHiddenContainer {defs} at (0,0) size 0x0
       RenderSVGPath {path} at (14,7) size 317x31 [transform={m=((0.15,0.00)(0.00,0.15)) t=(0.00,0.00)}] [stroke={[type=SOLID] [color=#0000FF]}] [data="M 100 200 C 200 100 300 0 400 100 C 500 200 600 300 700 200 C 800 100 900 0 1000 100 C 1100 200 1200 300 1300 200 C 1400 100 1500 0 1600 100 C 1700 200 1800 300 1900 200 C 2000 100 2100 0 2200 100"]
     RenderSVGContainer {g} at (20,25) size 410x469
-      RenderSVGText {text} at (162,25) size 126x19 contains 1 chunk(s)
-        RenderSVGInlineText {#text} at (0,0) size 125x18
-          chunk 1 (middle anchor) text run 1 at (162.76,40.00) startOffset 0 endOffset 18 width 124.48: "Vertical Text Test"
+      RenderSVGText {text} at (164,25) size 122x19 contains 1 chunk(s)
+        RenderSVGInlineText {#text} at (0,0) size 121x18
+          chunk 1 (middle anchor) text run 1 at (164.98,40.00) startOffset 0 endOffset 18 width 120.05: "Vertical Text Test"
       RenderSVGPath {line} at (20,74) size 410x2 [stroke={[type=SOLID] [color=#000000]}] [fill={[type=SOLID] [color=#000000]}] [x1=20.00] [y1=75.00] [x2=430.00] [y2=75.00]
       RenderSVGContainer {g} at (48,73) size 354x377 [opacity=0.50]
         RenderSVGEllipse {circle} at (48,73) size 4x4 [fill={[type=SOLID] [color=#FF0000]}] [cx=50.00] [cy=75.00] [r=2.00]
@@ -185,7 +185,7 @@ layer at (0,0) size 450x500
           chunk 1 (vertical) text run 7 at (344.94,124.99) startOffset 6 endOffset 7 height 16.61: "e"
           chunk 1 (vertical) text run 8 at (344.94,131.65) startOffset 7 endOffset 8 height 16.61: "d"
           chunk 1 (vertical) text run 9 at (344.94,139.15) startOffset 8 endOffset 9 height 16.61: " "
-        RenderSVGInline {tspan} at (0,67) size 49x18
+        RenderSVGInline {tspan} at (0,67) size 17x50
           RenderSVGInlineText {#text} at (0,67) size 17x49
             chunk 1 (vertical) text run 1 at (344.94,142.90) startOffset 0 endOffset 1 height 16.61: "<"
             chunk 1 (vertical) text run 2 at (344.94,151.35) startOffset 1 endOffset 2 height 16.61: "t"
@@ -214,7 +214,7 @@ layer at (0,0) size 450x500
           chunk 1 (vertical) text run 7 at (394.94,124.99) startOffset 6 endOffset 7 height 16.61: "e"
           chunk 1 (vertical) text run 8 at (394.94,131.65) startOffset 7 endOffset 8 height 16.61: "d"
           chunk 1 (vertical) text run 9 at (394.94,139.15) startOffset 8 endOffset 9 height 16.61: " "
-        RenderSVGInline {tspan} at (4,67) size 167x9
+        RenderSVGInline {tspan} at (4,67) size 9x168
           RenderSVGInlineText {#text} at (4,67) size 8x167
             chunk 1 (vertical) text run 1 at (394.94,142.90) startOffset 0 endOffset 1 height 16.61: "o"
             chunk 1 (vertical) text run 2 at (394.94,159.51) startOffset 1 endOffset 2 height 16.61: "r"
@@ -239,7 +239,7 @@ layer at (0,0) size 450x500
         RenderSVGContainer {use} at (54,456) size 317x33
           RenderSVGPath {path} at (54,456) size 317x33 [transform={m=((0.15,0.00)(0.00,0.15)) t=(0.00,0.00)}] [stroke={[type=SOLID] [color=#0000FF] [stroke width=2.00]}] [data="M 100 200 C 200 100 300 0 400 100 C 500 200 600 300 700 200 C 800 100 900 0 1000 100 C 1100 200 1200 300 1300 200 C 1400 100 1500 0 1600 100 C 1700 200 1800 300 1900 200 C 2000 100 2100 0 2200 100"]
         RenderSVGText {text} at (11,4) size 284x39 contains 1 chunk(s)
-          RenderSVGTextPath {textPath} at (0,0) size 39x283
+          RenderSVGTextPath {textPath} at (0,0) size 283x39
             RenderSVGInlineText {#text} at (0,0) size 283x39
               chunk 1 (vertical) text run 1 at (19.72,25.32) startOffset 0 endOffset 1 height 13.29: "V"
               chunk 1 (vertical) text run 2 at (29.59,16.43) startOffset 1 endOffset 2 height 13.29: "e"
