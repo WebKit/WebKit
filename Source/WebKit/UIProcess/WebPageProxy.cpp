@@ -20632,6 +20632,26 @@ void WebPageProxy::callAfterNextPresentationUpdate(CompletionHandler<void()>&& c
 }
 #endif
 
+#if PLATFORM(IOS_FAMILY)
+void WebPageProxy::callAfterRemoteFrameProcessesPresentForAnimatedResize(CompletionHandler<void()>&& callback)
+{
+    RefPtr drawingArea = m_drawingArea;
+    if (!hasRunningProcess() || !drawingArea)
+        return callback();
+
+    Ref aggregator = CallbackAggregator::create(WTF::move(callback));
+    auto drawingAreaIdentifier = drawingArea->identifier();
+    Ref mainFrameProcess = legacyMainFrameProcess();
+    for (Ref process : webContentProcessesWithFrame()) {
+        if (process.ptr() == mainFrameProcess.ptr())
+            continue;
+        auto callbackID = process->sendWithAsyncReply(Messages::DrawingArea::DispatchAfterEnsuringDrawing(), [aggregator] { }, drawingAreaIdentifier);
+        if (callbackID && process->hasConnection())
+            drawingArea->addOutstandingPresentationUpdateCallback(protect(process->connection()), *callbackID);
+    }
+}
+#endif
+
 void WebPageProxy::setShouldScaleViewToFitDocument(bool shouldScaleViewToFitDocument)
 {
     if (m_shouldScaleViewToFitDocument == shouldScaleViewToFitDocument)

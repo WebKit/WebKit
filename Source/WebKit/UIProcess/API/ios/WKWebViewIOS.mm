@@ -145,6 +145,7 @@
 static const Seconds delayBeforeNoVisibleContentsRectsLogging = 1_s;
 static const Seconds delayBeforeNoCommitsLogging = 5_s;
 static constexpr Seconds delayBeforeUpdatingVisibleContentRectsWhenChangingObscuredInsetsInteractively = 100_ms;
+static constexpr Seconds animatedResizeRemoteFramePresentationTimeout = 500_ms;
 #if ENABLE(APP_HIGHLIGHTS)
 static const unsigned highlightMargin = 5;
 #endif
@@ -1084,11 +1085,37 @@ static void changeContentOffsetBoundedInValidRange(UIScrollView *scrollView, Web
     return bounds;
 }
 
+- (void)_cancelAnimatedResizeRemoteFramePresentationTimeoutTimer
+{
+    if (RefPtr timer = std::exchange(_perProcessState.animatedResizeRemoteFramePresentationTimeoutTimer, nullptr)) {
+        timer->stop();
+        timer->setFunction({ });
+    }
+}
+
+- (void)_didFinishWaitingForCommitAfterAnimatedResize:(WebKit::DynamicViewportSizeUpdateID)updateID
+{
+    if (_perProcessState.dynamicViewportUpdateMode == WebKit::DynamicViewportUpdateMode::NotResizing)
+        return;
+
+    if (!_perProcessState.waitingForCommitAfterAnimatedResize || _currentDynamicViewportSizeUpdateID != updateID)
+        return;
+
+    [self _cancelAnimatedResizeRemoteFramePresentationTimeoutTimer];
+
+    // If we've already passed endAnimatedResize, immediately complete
+    // the resize when we have an up-to-date layer tree. Otherwise,
+    // we will defer completion until endAnimatedResize.
+    _perProcessState.waitingForCommitAfterAnimatedResize = NO;
+    if (!_perProcessState.waitingForEndAnimatedResize)
+        [self _didCompleteAnimatedResize];
+}
+
 - (void)_didCommitLayerTreeDuringAnimatedResize:(const WebKit::RemoteLayerTreeTransaction&)layerTreeTransaction mainFrameData:(const WebKit::MainFrameData&)mainFrameData
 {
-    auto updateID = mainFrameData.dynamicViewportSizeUpdateID;
-    if (updateID != _currentDynamicViewportSizeUpdateID)
+    if (!mainFrameData.dynamicViewportSizeUpdateID || *mainFrameData.dynamicViewportSizeUpdateID != _currentDynamicViewportSizeUpdateID)
         return;
+    auto updateID = *mainFrameData.dynamicViewportSizeUpdateID;
 
     double pageScale = mainFrameData.pageScaleFactor;
     auto scrollOffset = WebCore::ScrollableArea::scrollOffsetFromPosition(layerTreeTransaction.scrollPosition(), layerTreeTransaction.scrollOrigin());
@@ -1106,12 +1133,27 @@ static void changeContentOffsetBoundedInValidRange(UIScrollView *scrollView, Web
 
     [_resizeAnimationView layer].sublayerTransform = _resizeAnimationTransformAdjustments;
 
-    // If we've already passed endAnimatedResize, immediately complete
-    // the resize when we have an up-to-date layer tree. Otherwise,
-    // we will defer completion until endAnimatedResize.
-    _perProcessState.waitingForCommitAfterAnimatedResize = NO;
-    if (!_perProcessState.waitingForEndAnimatedResize)
-        [self _didCompleteAnimatedResize];
+    // Remote iframe processes lay out at their new size only after the UI process relays the main frame's
+    // updated geometry, which happens before this commit. Wait for them to present once before revealing
+    // the resized view so cross-site iframes don't briefly show their old layout.
+    _page->callAfterRemoteFrameProcessesPresentForAnimatedResize([weakSelf = WeakObjCPtr<WKWebView>(self), updateID] {
+        RetainPtr strongSelf = weakSelf.get();
+        if (!strongSelf)
+            return;
+        [strongSelf _didFinishWaitingForCommitAfterAnimatedResize:updateID];
+    });
+
+    if (_perProcessState.waitingForCommitAfterAnimatedResize && _currentDynamicViewportSizeUpdateID == updateID) {
+        [self _cancelAnimatedResizeRemoteFramePresentationTimeoutTimer];
+        _perProcessState.animatedResizeRemoteFramePresentationTimeoutTimer = RunLoop::mainSingleton().scheduleTimer(animatedResizeRemoteFramePresentationTimeout, [weakSelf = WeakObjCPtr<WKWebView>(self), updateID] {
+            RetainPtr strongSelf = weakSelf.get();
+            if (!strongSelf)
+                return;
+            strongSelf->_perProcessState.animatedResizeRemoteFramePresentationTimeoutTimer = nullptr;
+            WKWEBVIEW_RELEASE_LOG("%p (pageProxyID=%llu) -[WKWebView _didCommitLayerTreeDuringAnimatedResize:mainFrameData:] - timed out waiting for remote frame processes to present", strongSelf.get(), strongSelf->_page->identifier().toUInt64());
+            [strongSelf _didFinishWaitingForCommitAfterAnimatedResize:updateID];
+        });
+    }
 }
 
 - (void)_trackTransactionCommit:(const WebKit::TransactionID&)transactionID
@@ -3610,6 +3652,8 @@ static WebCore::IntDegrees activeOrientation(WKWebView *webView)
 {
     WKWEBVIEW_RELEASE_LOG("%p (pageProxyID=%llu) -[WKWebView _cancelAnimatedResize] dynamicViewportUpdateMode %d", self, _page->identifier().toUInt64(), std::to_underlying(_perProcessState.dynamicViewportUpdateMode));
 
+    [self _cancelAnimatedResizeRemoteFramePresentationTimeoutTimer];
+
     if (_perProcessState.dynamicViewportUpdateMode == WebKit::DynamicViewportUpdateMode::NotResizing)
         return;
 
@@ -3622,6 +3666,9 @@ static WebCore::IntDegrees activeOrientation(WKWebView *webView)
 
     _perProcessState.dynamicViewportUpdateMode = WebKit::DynamicViewportUpdateMode::NotResizing;
     _perProcessState.animatedResizeOldBounds = { };
+    _perProcessState.waitingForCommitAfterAnimatedResize = NO;
+    _perProcessState.waitingForEndAnimatedResize = NO;
+    ++_currentDynamicViewportSizeUpdateID;
     [self _scheduleVisibleContentRectUpdate];
 }
 
@@ -5129,6 +5176,8 @@ static _WKViewportFitEdge wkViewportFitEdge(WebCore::ViewportFitEdge edge)
         if (!CGRectIsEmpty(newBounds))
             [self _cancelAnimatedResize];
         else {
+            [self _cancelAnimatedResizeRemoteFramePresentationTimeoutTimer];
+            ++_currentDynamicViewportSizeUpdateID;
             _perProcessState.animatedResizeOldBounds = oldBounds;
             _animatedResizeOldMinimumEffectiveDeviceWidth = oldMinimumEffectiveDeviceWidth;
             _animatedResizeOldOrientation = oldOrientation;
@@ -5222,6 +5271,8 @@ static _WKViewportFitEdge wkViewportFitEdge(WebCore::ViewportFitEdge edge)
     _perProcessState.lastSentViewLayoutSize = newViewLayoutSize;
     _perProcessState.lastSentDeviceOrientation = newOrientation;
     _perProcessState.lastSentMinimumEffectiveDeviceWidth = newMinimumEffectiveDeviceWidth;
+
+    [self _cancelAnimatedResizeRemoteFramePresentationTimeoutTimer];
 
     _page->dynamicViewportSizeUpdate({ newViewLayoutSize, [self _sizeResizedByInteractiveWidget:WebCore::FloatSize(newMinimumUnobscuredSize)], [self _sizeResizedByInteractiveWidget:WebCore::FloatSize(newMaximumUnobscuredSize)], visibleRectInContentCoordinates, unobscuredRectInContentCoordinates, futureUnobscuredRectInSelfCoordinates, unobscuredSafeAreaInsetsExtent, targetScale, newOrientation, newMinimumEffectiveDeviceWidth, ++_currentDynamicViewportSizeUpdateID });
 
