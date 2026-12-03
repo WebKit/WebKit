@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+
+<title>When insering a new option into a select, the option is cloned into selectedoption only once, as observed by MutationObserver</title>
+
+<script src="../../../../resources/testharness.js"></script>
+<script src="../../../../resources/testharnessreport.js"></script>
+
+<select id="select">
+  <button id="button">
+    <selectedcontent id="selectedcontent"></selectedcontent>
+  </button>
+  <option>one</option>
+  <option>two</option>
+</select>
+
+<script>
+  function microtask() {
+    return new Promise(queueMicrotask);
+  }
+
+  promise_test(async () => {
+    assert_equals(selectedcontent.innerHTML, '<option>one</option><option>two</option>');
+
+    let mutationCount = 0;
+    const observer = new MutationObserver((records) => {
+      mutationCount += records.length;
+    });
+    observer.observe(selectedcontent, {
+      subtree: true,
+      childList: true
+    });
+
+    select.append(new Option("three"));
+    await microtask();
+
+    assert_equals(selectedcontent.innerHTML, '<option>one</option><option>two</option><option>three</option>');
+    assert_equals(mutationCount, 1);
+  })
+</script>

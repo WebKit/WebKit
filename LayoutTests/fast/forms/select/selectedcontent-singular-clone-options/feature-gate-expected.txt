@@ -1,0 +1,4 @@
+
+
+PASS <option>s in a singular <select> are not cloned to <selectedcontent> when HTMLEnhancedSelectAlwaysCloneOptionsIntoSelectedContent is enabled but HTMLEnhancedSelectMultipleAndListBoxEnabled is disabled
+

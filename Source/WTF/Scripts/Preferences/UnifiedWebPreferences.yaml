@@ -2872,6 +2872,14 @@ HDRAcceleratedApplyGainMapEnabled:
   humanReadableDescription: "Enable HDR Accelerated Apply GainMap"
   defaultValue: true
 
+HTMLEnhancedSelectAlwaysCloneOptionsIntoSelectedContent:
+  type: bool
+  status: preview
+  category: dom
+  humanReadableName: "Enhanced HTML select element: always clone <option>s into <selectedcontent>"
+  humanReadableDescription: "Always clone <option>s into <selectedcontent>, even when the <select> is not multiple"
+  defaultValue: false
+
 HTMLEnhancedSelectEnabled:
   type: bool
   status: stable
