@@ -8191,12 +8191,15 @@ void WebViewImpl::updateWebContentDistancesFromEdges()
     if (![view _shouldAdjustColorExtensionsForHorizontalBannerViewOverlays])
         return;
 
-    auto leftInset = obscuredContentInsets().left();
-    auto viewWidth = [view bounds].size.width;
+    auto insets = obscuredContentInsets();
+    auto leftInset = insets.left();
+    auto topInset = insets.top();
+    auto viewSize = [view bounds].size;
     auto contentsWidth = static_cast<CGFloat>(m_lastPageContentsSize.width);
-    auto effectiveScrollOffsetX = static_cast<CGFloat>(m_scrollOffsetBeforeTransientZoom
-        ? m_scrollOffsetBeforeTransientZoom->x()
-        : m_lastPageScrollOffset.x());
+    auto contentsHeight = static_cast<CGFloat>(m_lastPageContentsSize.height);
+    auto effectiveScrollOffset = m_scrollOffsetBeforeTransientZoom.value_or(m_lastPageScrollOffset);
+    auto effectiveScrollOffsetX = static_cast<CGFloat>(effectiveScrollOffset.x());
+    auto effectiveScrollOffsetY = static_cast<CGFloat>(effectiveScrollOffset.y());
 
     // These distances are in view coordinates, but with delegated scaling the web process reports the contents
     // size and scroll offset unscaled, since Frame::frameScaleFactor() is 1 there. Otherwise the page scale is
@@ -8206,11 +8209,17 @@ void WebViewImpl::updateWebContentDistancesFromEdges()
         // below carries the geometry the rest of the way.
         auto baselineScale = m_pageScaleBeforeTransientZoom.value_or(m_page->pageScaleFactor());
         contentsWidth = std::trunc(contentsWidth * baselineScale);
+        contentsHeight = std::trunc(contentsHeight * baselineScale);
         effectiveScrollOffsetX = std::trunc(effectiveScrollOffsetX * baselineScale);
+        effectiveScrollOffsetY = std::trunc(effectiveScrollOffsetY * baselineScale);
     }
 
-    auto leftDistance = leftInset - effectiveScrollOffsetX;
-    auto rightDistance = viewWidth - leftInset - contentsWidth + effectiveScrollOffsetX;
+    WebCore::RectEdges<CGFloat> distances {
+        topInset - effectiveScrollOffsetY,
+        viewSize.width - leftInset - contentsWidth + effectiveScrollOffsetX,
+        viewSize.height - topInset - contentsHeight + effectiveScrollOffsetY,
+        leftInset - effectiveScrollOffsetX
+    };
 
     if (m_transientZoomStateForScrollPocket && m_pageScaleBeforeTransientZoom) {
         auto [transientScale, origin] = *m_transientZoomStateForScrollPocket;
@@ -8218,17 +8227,32 @@ void WebViewImpl::updateWebContentDistancesFromEdges()
         if (baselineScale > 0) {
             auto relativeScale = transientScale / baselineScale;
             auto leftPivot = origin.x() + leftInset;
-            auto rightPivot = viewWidth - leftPivot;
-            leftDistance = leftPivot + (leftDistance - leftPivot) * relativeScale;
-            rightDistance = rightPivot + (rightDistance - rightPivot) * relativeScale;
+            auto topPivot = origin.y() + topInset;
+            WebCore::RectEdges<CGFloat> pivots { topPivot, viewSize.width - leftPivot, viewSize.height - topPivot, leftPivot };
+            for (auto side : allBoxSides)
+                distances.at(side) = pivots.at(side) + (distances.at(side) - pivots.at(side)) * relativeScale;
         }
     }
 
-    if (m_webContentDistanceFromLeftEdge == leftDistance && m_webContentDistanceFromRightEdge == rightDistance)
+    // The top scroll pocket always follows the left and right edges of the web content. The top and bottom edges only
+    // matter to system background color extensions on those edges, and only while they're within the obscured insets.
+    auto previousDistances = std::exchange(m_webContentDistancesFromEdges, distances);
+    auto topOrBottomDistanceDidChange = [&view, insets, previousDistances, distances](BoxSide side) {
+        if (![view _isSystemBackgroundColorExtensionEnabledForSide:side])
+            return false;
+        auto clampToInset = [inset = insets.at(side)](CGFloat distance) {
+            return std::clamp<CGFloat>(distance, 0, inset);
+        };
+        return clampToInset(previousDistances.at(side)) != clampToInset(distances.at(side));
+    };
+
+    bool needsUpdate = previousDistances.left() != distances.left()
+        || previousDistances.right() != distances.right()
+        || topOrBottomDistanceDidChange(BoxSide::Top)
+        || topOrBottomDistanceDidChange(BoxSide::Bottom);
+    if (!needsUpdate)
         return;
 
-    m_webContentDistanceFromLeftEdge = leftDistance;
-    m_webContentDistanceFromRightEdge = rightDistance;
 #if ENABLE(CONTENT_INSET_BACKGROUND_FILL)
     updateScrollPocket();
     [view _updateFixedColorExtensionViewFrames];
@@ -8366,10 +8390,21 @@ void WebViewImpl::updateScrollPocket()
 
 #if ENABLE(HORIZONTAL_BANNER_VIEW_OVERLAYS)
     if ([view _shouldAdjustColorExtensionsForHorizontalBannerViewOverlays]) {
-        auto distanceFromLeftEdge = std::clamp<CGFloat>(m_webContentDistanceFromLeftEdge, 0, obscuredContentInsets().left());
-        auto distanceFromRightEdge = std::clamp<CGFloat>(m_webContentDistanceFromRightEdge, 0, obscuredContentInsets().right());
+        auto distanceFromLeftEdge = std::clamp<CGFloat>(m_webContentDistancesFromEdges.left(), 0, obscuredContentInsets().left());
+        auto distanceFromRightEdge = std::clamp<CGFloat>(m_webContentDistancesFromEdges.right(), 0, obscuredContentInsets().right());
         topInsetFrame.origin.x += distanceFromLeftEdge;
         topInsetFrame.size.width -= (distanceFromLeftEdge + distanceFromRightEdge);
+
+        // Leave the part of the top obscured inset above the web content to the top system background color extension.
+        if ([view _isSystemBackgroundColorExtensionEnabledForSide:BoxSide::Top]) {
+            auto maximumDistanceFromTopEdge = std::min<CGFloat>(topContentInset, NSHeight(bounds));
+            auto distanceFromTopEdge = std::clamp<CGFloat>(m_webContentDistancesFromEdges.top(), 0, maximumDistanceFromTopEdge);
+            if (distanceFromTopEdge > 0) {
+                auto pocketBottom = NSMaxY(topInsetFrame);
+                topInsetFrame.origin.y = NSMinY(bounds) + distanceFromTopEdge;
+                topInsetFrame.size.height = pocketBottom - NSMinY(topInsetFrame);
+            }
+        }
     }
 #endif
 

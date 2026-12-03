@@ -655,7 +655,9 @@ static constexpr CGFloat viewHeight = 600;
 static constexpr CGFloat topInset = 60;
 static constexpr CGFloat leftInset = 200;
 static constexpr CGFloat rightInset = 100;
+static constexpr CGFloat bottomInset = 50;
 static constexpr CGFloat overflowPageWidth = 3000;
+static constexpr CGFloat overflowPageHeight = 3000;
 
 static RetainPtr<TestWKWebView> setUpWebView(NSString *html)
 {
@@ -685,6 +687,8 @@ struct PageState {
     double scrollWidthCSS;
     double scale;
     BOOL isRTL;
+    double scrollYCSS;
+    double scrollHeightCSS;
 };
 
 static PageState capturePageState(TestWKWebView *webView)
@@ -696,7 +700,9 @@ static PageState capturePageState(TestWKWebView *webView)
             let scrollWidth = document.documentElement.scrollWidth;
             let clientWidth = document.scrollingElement.clientWidth;
             let minScrollLeft = dir === 'rtl' ? -(scrollWidth - clientWidth) : 0;
-            return JSON.stringify([scrollLeft, minScrollLeft, scrollWidth, dir === 'rtl']);
+            let scrollTop = document.scrollingElement.scrollTop;
+            let scrollHeight = document.documentElement.scrollHeight;
+            return JSON.stringify([scrollLeft, minScrollLeft, scrollWidth, dir === 'rtl', scrollTop, scrollHeight]);
         })()
         )");
 
@@ -713,10 +719,12 @@ static PageState capturePageState(TestWKWebView *webView)
         [[webView scrollView] zoomScale],
 #endif
         [[values objectAtIndex:3] boolValue],
+        [[values objectAtIndex:4] doubleValue],
+        [[values objectAtIndex:5] doubleValue],
     };
 }
 
-static void scrollTo(TestWKWebView *webView, double xCSS)
+static void scrollHorizontallyTo(TestWKWebView *webView, double xCSS)
 {
     [webView objectByEvaluatingJavaScript:[NSString stringWithFormat:@"window.scrollTo(%f, 0)", xCSS]];
     [webView waitForNextPresentationUpdate];
@@ -724,6 +732,15 @@ static void scrollTo(TestWKWebView *webView, double xCSS)
     [webView waitForNextVisibleContentRectUpdate];
 #endif
     [webView waitForNextPresentationUpdate];
+}
+
+static void scrollVerticallyTo(TestWKWebView *webView, double yCSS)
+{
+    [webView objectByEvaluatingJavaScript:[NSString stringWithFormat:@"window.scrollTo(0, %f)", yCSS]];
+    [webView waitForNextPresentationUpdate];
+#if PLATFORM(IOS_FAMILY)
+    [webView waitForNextVisibleContentRectUpdate];
+#endif
 }
 
 static void zoomTo(TestWKWebView *webView, CGFloat scale, CGFloat centerX)
@@ -744,17 +761,23 @@ struct Geometry {
     CGFloat contentsWidthView;
     CGFloat distanceFromLeftEdge;
     CGFloat distanceFromRightEdge;
+    CGFloat distanceFromTopEdge;
+    CGFloat distanceFromBottomEdge;
 };
 
 static Geometry computeGeometry(const PageState& state)
 {
     auto scrollOffsetView = static_cast<CGFloat>(std::trunc((state.scrollXCSS - state.minScrollXCSS) * state.scale));
     auto contentsWidthView = static_cast<CGFloat>(std::trunc(state.scrollWidthCSS * state.scale));
+    auto verticalScrollOffsetView = static_cast<CGFloat>(std::trunc(state.scrollYCSS * state.scale));
+    auto contentsHeightView = static_cast<CGFloat>(std::trunc(state.scrollHeightCSS * state.scale));
     return {
         scrollOffsetView,
         contentsWidthView,
         leftInset - scrollOffsetView,
         viewWidth - leftInset - contentsWidthView + scrollOffsetView,
+        topInset - verticalScrollOffsetView,
+        viewHeight - topInset - contentsHeightView + verticalScrollOffsetView,
     };
 }
 
@@ -898,7 +921,7 @@ static void runSubcases(TestWKWebView *webView, bool leftFixedEdge, bool rightFi
     auto initialScrollLeft = initialState.scrollXCSS;
     auto contentsWidthCSS = initialState.scrollWidthCSS;
     auto scrollByOffsetFromLeading = [&](double offsetCSS) {
-        scrollTo(webView, initialScrollLeft + trailingDirection * offsetCSS);
+        scrollHorizontallyTo(webView, initialScrollLeft + trailingDirection * offsetCSS);
     };
     auto verifyAtCurrentState = [&](NSString *label) {
         verifyColorExtensions(webView, leftFixedEdge, rightFixedEdge, hasFixedHeader, label);
@@ -920,6 +943,138 @@ static void runSubcases(TestWKWebView *webView, bool leftFixedEdge, bool rightFi
 
     scrollByOffsetFromLeading(contentsWidthCSS);
     verifyAtCurrentState(@"E: trailing edge of page");
+}
+
+static RetainPtr<TestWKWebView> setUpWebViewWithSystemBackgroundColorExtensionsOnAllEdges(NSString *html)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, viewWidth, viewHeight)]);
+#if PLATFORM(MAC)
+    [webView _setAutomaticallyAdjustsContentInsets:NO];
+    [webView setObscuredContentInsets:NSEdgeInsetsMake(topInset, leftInset, bottomInset, rightInset)];
+    [webView setAllowsMagnification:YES];
+#else
+    auto insets = UIEdgeInsetsMake(topInset, leftInset, bottomInset, rightInset);
+    [webView _setObscuredInsets:insets];
+    RetainPtr scrollView = [webView scrollView];
+    [scrollView setContentInsetAdjustmentBehavior:UIScrollViewContentInsetAdjustmentNever];
+    [scrollView setContentInset:insets];
+#endif
+    [webView _enableColorExtensionBehaviorForHorizontalBannerViewOverlaysForTesting];
+    [webView _setSystemBackgroundColorExtensionEnabledEdges:_WKRectEdgeAll];
+    [webView synchronouslyLoadHTMLString:html];
+    [webView waitForNextPresentationUpdate];
+    [webView waitForNextPresentationUpdate];
+    return webView;
+}
+
+// Once the web content covers the top or bottom obscured inset, the system background color extension rests just outside the view.
+static CGRect topSystemBackgroundFrame(const Geometry& geometry)
+{
+    return CGRectMake(0, std::clamp<CGFloat>(geometry.distanceFromTopEdge, 0, topInset) - topInset, viewWidth, topInset);
+}
+
+static CGRect bottomSystemBackgroundFrame(const Geometry& geometry)
+{
+    return CGRectMake(0, viewHeight - std::clamp<CGFloat>(geometry.distanceFromBottomEdge, 0, bottomInset), viewWidth, bottomInset);
+}
+
+// Takes a frame in web view coordinates. On iOS, the fixed color extensions are parented to the scroll view.
+static CGRect expectedFixedColorExtensionFrame(TestWKWebView *webView, CGRect frameInWebView)
+{
+#if PLATFORM(MAC)
+    UNUSED_PARAM(webView);
+    return frameInWebView;
+#else
+    return [webView convertRect:frameInWebView toView:[webView scrollView]];
+#endif
+}
+
+static void verifyTopAndBottomColorExtensions(TestWKWebView *webView, bool hasFixedHeader, bool hasFixedFooter, NSString *label)
+{
+    SCOPED_TRACE(label.UTF8String);
+    [webView _cancelFixedColorExtensionFadeAnimationsForTesting];
+
+    auto state = capturePageState(webView);
+    auto geometry = computeGeometry(state);
+#if PLATFORM(MAC)
+    static constexpr CGFloat tolerance = 0;
+    auto fixedExtensionX = leftInset;
+    auto fixedExtensionWidth = viewWidth - leftInset - rightInset;
+#else
+    static constexpr CGFloat tolerance = 2;
+    auto fixedExtensionX = geometry.distanceFromLeftEdge;
+    auto fixedExtensionWidth = geometry.contentsWidthView;
+#endif
+
+    RetainPtr topSystemBackground = [webView firstLayerWithNameContaining:@"Top system background color extension"];
+    EXPECT_NOT_NULL(topSystemBackground.get());
+    if (topSystemBackground)
+        expectFrameEqualWithTolerance([topSystemBackground frame], topSystemBackgroundFrame(geometry), tolerance, @"top system background");
+
+    RetainPtr bottomSystemBackground = [webView firstLayerWithNameContaining:@"Bottom system background color extension"];
+    EXPECT_NOT_NULL(bottomSystemBackground.get());
+    if (bottomSystemBackground)
+        expectFrameEqualWithTolerance([bottomSystemBackground frame], bottomSystemBackgroundFrame(geometry), tolerance, @"bottom system background");
+
+    // Fixed color extensions fill their whole obscured inset. The system background color extensions draw over the part
+    // with no web content under it.
+    RetainPtr topFixed = [webView firstLayerWithNameContaining:@"Fixed color extension fill (Top)"];
+    if (hasFixedHeader) {
+        auto expected = expectedFixedColorExtensionFrame(webView, CGRectMake(fixedExtensionX, 0, fixedExtensionWidth, topInset));
+        EXPECT_NOT_NULL(topFixed.get());
+        if (topFixed)
+            expectFrameEqualWithTolerance([topFixed frame], expected, tolerance, @"top fixed");
+    } else
+        EXPECT_NULL(topFixed.get());
+
+    RetainPtr bottomFixed = [webView firstLayerWithNameContaining:@"Fixed color extension fill (Bottom)"];
+    if (hasFixedFooter) {
+        auto expected = expectedFixedColorExtensionFrame(webView, CGRectMake(fixedExtensionX, viewHeight - bottomInset, fixedExtensionWidth, bottomInset));
+        EXPECT_NOT_NULL(bottomFixed.get());
+        if (bottomFixed)
+            expectFrameEqualWithTolerance([bottomFixed frame], expected, tolerance, @"bottom fixed");
+    } else
+        EXPECT_NULL(bottomFixed.get());
+
+    assertLeftColorExtension(webView, state, false, tolerance);
+    assertRightColorExtension(webView, state, false, tolerance);
+
+#if PLATFORM(MAC)
+    // The top scroll pocket leaves the part of the top inset above the web content to the top system background color extension.
+    auto clampedLeft = std::clamp<CGFloat>(geometry.distanceFromLeftEdge, 0, leftInset);
+    auto clampedRight = std::clamp<CGFloat>(geometry.distanceFromRightEdge, 0, rightInset);
+    auto clampedTop = std::clamp<CGFloat>(geometry.distanceFromTopEdge, 0, topInset);
+    RetainPtr topScrollPocket = [webView _topScrollPocket];
+    EXPECT_NOT_NULL(topScrollPocket.get());
+    if (topScrollPocket)
+        expectFrameEqualWithTolerance([topScrollPocket frame], CGRectMake(clampedLeft, clampedTop, viewWidth - clampedLeft - clampedRight, topInset - clampedTop), tolerance, @"top scroll pocket");
+#endif
+}
+
+static void runTopAndBottomSubcases(TestWKWebView *webView, bool hasFixedHeader, bool hasFixedFooter)
+{
+    auto verifyAtCurrentState = [&](NSString *label) {
+        verifyTopAndBottomColorExtensions(webView, hasFixedHeader, hasFixedFooter, label);
+    };
+
+    verifyAtCurrentState(@"A: page load");
+
+    scrollVerticallyTo(webView, topInset / 2);
+    verifyAtCurrentState(@"B: scrolled half-top-inset");
+
+    scrollVerticallyTo(webView, overflowPageHeight);
+    verifyAtCurrentState(@"C: bottom of page");
+
+    scrollVerticallyTo(webView, capturePageState(webView).scrollYCSS - bottomInset / 2);
+    verifyAtCurrentState(@"D: scrolled half-bottom-inset away from bottom of page");
+
+    static constexpr auto zoomScale = 1.5;
+    zoomTo(webView, zoomScale, viewWidth / 2);
+    scrollVerticallyTo(webView, (topInset / 2) / zoomScale);
+    verifyAtCurrentState(@"E: zoom + scroll for half-top-inset");
+
+    scrollVerticallyTo(webView, overflowPageHeight / 2);
+    verifyAtCurrentState(@"F: middle of page");
 }
 
 } // namespace HorizontalBannerOverlays
@@ -1224,6 +1379,7 @@ TEST(ObscuredContentInsets, HorizontalBannerOverlaysEnableSystemBackgroundColorE
 
     EXPECT_TRUE(isSystemBackgroundVisible(@"Left system background color extension"));
     EXPECT_TRUE(isSystemBackgroundVisible(@"Right system background color extension"));
+    EXPECT_FALSE(isSystemBackgroundVisible(@"Top system background color extension"));
 
     [webView _setSystemBackgroundColorExtensionEnabledEdges:_WKRectEdgeRight];
     EXPECT_EQ([webView _systemBackgroundColorExtensionEnabledEdges], _WKRectEdgeRight);
@@ -1231,14 +1387,18 @@ TEST(ObscuredContentInsets, HorizontalBannerOverlaysEnableSystemBackgroundColorE
     EXPECT_TRUE(isSystemBackgroundVisible(@"Right system background color extension"));
 
     [webView _setSystemBackgroundColorExtensionEnabledEdges:_WKRectEdgeAll];
-    EXPECT_EQ([webView _systemBackgroundColorExtensionEnabledEdges], _WKRectEdgeLeft | _WKRectEdgeRight);
+    [webView waitForNextPresentationUpdate];
+    EXPECT_EQ([webView _systemBackgroundColorExtensionEnabledEdges], _WKRectEdgeAll);
     EXPECT_TRUE(isSystemBackgroundVisible(@"Left system background color extension"));
     EXPECT_TRUE(isSystemBackgroundVisible(@"Right system background color extension"));
+    EXPECT_TRUE(isSystemBackgroundVisible(@"Top system background color extension"));
+    EXPECT_FALSE(isSystemBackgroundVisible(@"Bottom system background color extension"));
 
     [webView _setSystemBackgroundColorExtensionEnabledEdges:_WKRectEdgeTop | _WKRectEdgeBottom];
-    EXPECT_EQ([webView _systemBackgroundColorExtensionEnabledEdges], _WKRectEdgeNone);
+    EXPECT_EQ([webView _systemBackgroundColorExtensionEnabledEdges], _WKRectEdgeTop | _WKRectEdgeBottom);
     EXPECT_FALSE(isSystemBackgroundVisible(@"Left system background color extension"));
     EXPECT_FALSE(isSystemBackgroundVisible(@"Right system background color extension"));
+    EXPECT_TRUE(isSystemBackgroundVisible(@"Top system background color extension"));
 }
 
 TEST(ObscuredContentInsets, HorizontalBannerOverlaysFixedColorExtensionFillsInsetWhenSystemBackgroundDisabled)
@@ -1291,7 +1451,7 @@ TEST(ObscuredContentInsets, HorizontalBannerOverlaysFixedColorExtensionFillsInse
 
     verifyLeftFixedExtensionFillsInset(@"page load");
 
-    scrollTo(webView, leftInset / 2);
+    scrollHorizontallyTo(webView, leftInset / 2);
     verifyLeftFixedExtensionFillsInset(@"scrolled half-leading-inset");
 
     [webView _setSystemBackgroundColorExtensionEnabledEdges:_WKRectEdgeLeft | _WKRectEdgeRight];
@@ -1299,6 +1459,120 @@ TEST(ObscuredContentInsets, HorizontalBannerOverlaysFixedColorExtensionFillsInse
     [webView _cancelFixedColorExtensionFadeAnimationsForTesting];
     assertLeftColorExtension(webView, capturePageState(webView), true, tolerance);
 }
+
+TEST(ObscuredContentInsets, HorizontalBannerOverlaysTopAndBottomSystemBackgroundColorExtensions)
+{
+    using namespace HorizontalBannerOverlays;
+
+    RetainPtr html = [@(R"(
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta name='viewport' content='width=device-width,initial-scale=1'>
+            <style>
+                html, body { margin: 0; padding: 0 }
+                body { background: red; height: __HEIGHT__px }
+            </style>
+        </head>
+        <body>
+        </body>
+        </html>
+        )") stringByReplacingOccurrencesOfString:@"__HEIGHT__" withString:[NSString stringWithFormat:@"%f", overflowPageHeight]];
+
+    RetainPtr webView = setUpWebViewWithSystemBackgroundColorExtensionsOnAllEdges(html.get());
+    runTopAndBottomSubcases(webView, false, false);
+}
+
+TEST(ObscuredContentInsets, HorizontalBannerOverlaysTopAndBottomSystemBackgroundColorExtensionsWithFixedHeaderAndFooter)
+{
+    using namespace HorizontalBannerOverlays;
+
+    RetainPtr html = [@(R"(
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta name='viewport' content='width=device-width,initial-scale=1'>
+            <style>
+                html, body { margin: 0; padding: 0 }
+                body { background: red; height: __HEIGHT__px }
+                header { position: fixed; top: 0; left: 0; width: 100%; height: 60px; background: rgb(255,215,215) }
+                footer { position: fixed; bottom: 0; left: 0; width: 100%; height: 50px; background: rgb(215,215,255) }
+            </style>
+        </head>
+        <body>
+            <header></header><footer></footer>
+        </body>
+        </html>
+        )") stringByReplacingOccurrencesOfString:@"__HEIGHT__" withString:[NSString stringWithFormat:@"%f", overflowPageHeight]];
+
+    RetainPtr webView = setUpWebViewWithSystemBackgroundColorExtensionsOnAllEdges(html.get());
+    runTopAndBottomSubcases(webView.get(), true, true);
+}
+
+#if PLATFORM(IOS_FAMILY)
+
+TEST(ObscuredContentInsets, HorizontalBannerOverlaysTopSystemBackgroundColorExtensionDoesNotCoverRefreshControl)
+{
+    using namespace HorizontalBannerOverlays;
+
+    RetainPtr html = [@(R"(
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta name='viewport' content='width=device-width,initial-scale=1'>
+            <style>
+                html, body { margin: 0; padding: 0 }
+                body { background: red; height: __HEIGHT__px }
+            </style>
+        </head>
+        <body>
+        </body>
+        </html>
+        )") stringByReplacingOccurrencesOfString:@"__HEIGHT__" withString:[NSString stringWithFormat:@"%f", overflowPageHeight]];
+
+    RetainPtr webView = setUpWebViewWithSystemBackgroundColorExtensionsOnAllEdges(html.get());
+    RetainPtr scrollView = [webView scrollView];
+    RetainPtr refreshControl = adoptNS([[UIRefreshControl alloc] init]);
+    [scrollView setRefreshControl:refreshControl];
+
+    auto restingFrame = CGRectMake(0, 0, viewWidth, topInset);
+    auto currentTopSystemBackgroundFrame = [&] {
+        [webView _cancelFixedColorExtensionFadeAnimationsForTesting];
+        RetainPtr layer = [webView firstLayerWithNameContaining:@"Top system background color extension"];
+        EXPECT_NOT_NULL(layer.get());
+        return layer ? [layer frame] : CGRectNull;
+    };
+    auto expectRefreshControlIsUncovered = [&](NSString *label) {
+        auto refreshControlFrame = [webView convertRect:[refreshControl bounds] fromView:refreshControl];
+        EXPECT_LE(CGRectGetMaxY(currentTopSystemBackgroundFrame()), CGRectGetMinY(refreshControlFrame)) << label.UTF8String;
+    };
+    auto setTopObscuredInset = [&](CGFloat top) {
+        [webView _setObscuredInsets:UIEdgeInsetsMake(top, leftInset, bottomInset, rightInset)];
+    };
+
+    expectFrameEqualWithTolerance(currentTopSystemBackgroundFrame(), restingFrame, 0, @"at rest");
+
+    static constexpr CGFloat revealedHeight = 40;
+    [scrollView setContentOffset:CGPointMake(-leftInset, -topInset - revealedHeight)];
+    setTopObscuredInset(topInset + revealedHeight);
+    expectFrameEqualWithTolerance(currentTopSystemBackgroundFrame(), restingFrame, 0, @"revealing");
+    expectRefreshControlIsUncovered(@"revealing");
+
+    [refreshControl beginRefreshing];
+    auto topContentInsetWhileRefreshing = [scrollView adjustedContentInset].top;
+    EXPECT_GT(topContentInsetWhileRefreshing, topInset);
+    [scrollView setContentOffset:CGPointMake(-leftInset, -topContentInsetWhileRefreshing)];
+    setTopObscuredInset(topContentInsetWhileRefreshing);
+    expectFrameEqualWithTolerance(currentTopSystemBackgroundFrame(), restingFrame, 0, @"refreshing");
+    expectRefreshControlIsUncovered(@"refreshing");
+
+    [refreshControl endRefreshing];
+    [scrollView setContentOffset:CGPointMake(-leftInset, -topInset)];
+    setTopObscuredInset(topInset);
+    expectFrameEqualWithTolerance(currentTopSystemBackgroundFrame(), restingFrame, 0, @"after refreshing");
+}
+
+#endif // PLATFORM(IOS_FAMILY)
 
 #endif // ENABLE(HORIZONTAL_BANNER_VIEW_OVERLAYS)
 

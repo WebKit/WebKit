@@ -1855,8 +1855,8 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
         [_fixedColorExtensionViews.at(side) cancelFadeAnimation];
 #endif
 #if ENABLE(HORIZONTAL_BANNER_VIEW_OVERLAYS)
-    [_systemBackgroundColorExtensionViews.left() cancelFadeAnimation];
-    [_systemBackgroundColorExtensionViews.right() cancelFadeAnimation];
+    for (auto side : WebCore::allBoxSides)
+        [_systemBackgroundColorExtensionViews.at(side) cancelFadeAnimation];
 #endif
 }
 

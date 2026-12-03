@@ -3661,6 +3661,12 @@ WebCore::CocoaColor *sampledFixedPositionContentColor(const WebCore::FixedContai
 #endif
             [extensionView layer].name = [NSString stringWithFormat:@"Fixed color extension fill (%s)", WebCore::nameForBoxSide(side).characters()];
             addColorExtensionView(extensionView.get());
+#if PLATFORM(MAC) && ENABLE(HORIZONTAL_BANNER_VIEW_OVERLAYS)
+            for (auto systemBackgroundSide : WebCore::allBoxSides) {
+                if (RetainPtr systemBackgroundView = _systemBackgroundColorExtensionViews.at(systemBackgroundSide))
+                    [parentView addSubview:systemBackgroundView positioned:NSWindowAbove relativeTo:extensionView];
+            }
+#endif
             _fixedColorExtensionViews.setAt(side, extensionView);
         }
 
@@ -3693,8 +3699,8 @@ WebCore::CocoaColor *sampledFixedPositionContentColor(const WebCore::FixedContai
     };
 
     if ([self _shouldAdjustColorExtensionsForHorizontalBannerViewOverlays]) {
-        createSystemBackgroundExtensionViewIfNeeded(WebCore::BoxSide::Left);
-        createSystemBackgroundExtensionViewIfNeeded(WebCore::BoxSide::Right);
+        for (auto side : WebCore::allBoxSides)
+            createSystemBackgroundExtensionViewIfNeeded(side);
         [self _updateAppearanceForSystemBackgroundColorExtensionViews];
     }
 #endif
@@ -3733,7 +3739,7 @@ WebCore::CocoaColor *sampledFixedPositionContentColor(const WebCore::FixedContai
     auto leftExtensionFrame = [&] {
 #if ENABLE(HORIZONTAL_BANNER_VIEW_OVERLAYS)
         if ([self _shouldAdjustColorExtensionsForHorizontalBannerViewOverlays] && [self _isSystemBackgroundColorExtensionEnabledForSide:WebCore::BoxSide::Left]) {
-            auto distanceFromLeftEdge = [self _webContentDistanceFromLeftEdge];
+            auto distanceFromLeftEdge = [self _webContentDistanceFromEdge:WebCore::BoxSide::Left];
             auto colorExtensionWidth = std::clamp<CGFloat>(insets.left() - distanceFromLeftEdge, 0, insets.left());
             auto xPosition = insets.left() - colorExtensionWidth;
             return [parentView convertRect:CGRectMake(xPosition, 0, colorExtensionWidth, bounds.height()) fromView:self];
@@ -3745,7 +3751,7 @@ WebCore::CocoaColor *sampledFixedPositionContentColor(const WebCore::FixedContai
     auto rightExtensionFrame = [&] {
 #if ENABLE(HORIZONTAL_BANNER_VIEW_OVERLAYS)
         if ([self _shouldAdjustColorExtensionsForHorizontalBannerViewOverlays] && [self _isSystemBackgroundColorExtensionEnabledForSide:WebCore::BoxSide::Right]) {
-            auto distanceFromRightEdge = [self _webContentDistanceFromRightEdge];
+            auto distanceFromRightEdge = [self _webContentDistanceFromEdge:WebCore::BoxSide::Right];
             auto colorExtensionWidth = std::clamp<CGFloat>(insets.right() - distanceFromRightEdge, 0, insets.right());
             auto xPosition = bounds.width() - insets.right();
             return [parentView convertRect:CGRectMake(xPosition, 0, colorExtensionWidth, bounds.height()) fromView:self];
@@ -3774,15 +3780,44 @@ WebCore::CocoaColor *sampledFixedPositionContentColor(const WebCore::FixedContai
         return;
 
     if (RetainPtr view = _systemBackgroundColorExtensionViews.left(); view && ![view isHidden]) {
-        auto distanceFromLeftEdge = [self _webContentDistanceFromLeftEdge];
+        auto distanceFromLeftEdge = [self _webContentDistanceFromEdge:WebCore::BoxSide::Left];
         auto xPosition = std::min<CGFloat>(distanceFromLeftEdge - insets.left(), 0);
         [view setFrame:CGRectMake(xPosition, 0, insets.left(), bounds.height())];
     }
 
     if (RetainPtr view = _systemBackgroundColorExtensionViews.right(); view && ![view isHidden]) {
-        auto distanceFromRightEdge = [self _webContentDistanceFromRightEdge];
+        auto distanceFromRightEdge = [self _webContentDistanceFromEdge:WebCore::BoxSide::Right];
         auto xPosition = bounds.width() - insets.right() + std::max<CGFloat>(insets.right() - distanceFromRightEdge, 0);
         [view setFrame:CGRectMake(xPosition, 0, insets.right(), bounds.height())];
+    }
+
+#if PLATFORM(IOS_FAMILY)
+    // Some clients grow the top obscured inset as a refresh control is revealed. Since the refresh control sits just
+    // below the scroll view's top content inset, we never let the top system background color extension get taller
+    // than that inset. While refreshing, the content inset grows to make room for the refresh control, so we keep the
+    // height from before refreshing started.
+    RetainPtr refreshControl = [_scrollView refreshControl];
+    if (!refreshControl)
+        _restingTopSystemBackgroundColorExtensionInset = self._obscuredInsets.top;
+    else if (![refreshControl isRefreshing])
+        _restingTopSystemBackgroundColorExtensionInset = std::min<CGFloat>(self._obscuredInsets.top, [_scrollView adjustedContentInset].top);
+    auto topInset = _restingTopSystemBackgroundColorExtensionInset;
+#else
+    auto topInset = insets.top();
+#endif
+
+    // Once the web content covers the top or bottom obscured inset, its system background color extension rests just
+    // outside the web view, so its frame doesn't change while scrolling through the rest of the page.
+    if (RetainPtr view = _systemBackgroundColorExtensionViews.top(); view && ![view isHidden]) {
+        auto distanceFromTopEdge = [self _webContentDistanceFromEdge:WebCore::BoxSide::Top];
+        auto clampedDistance = std::clamp<CGFloat>(distanceFromTopEdge, 0, topInset);
+        [view setFrame:CGRectMake(0, clampedDistance - topInset, bounds.width(), topInset)];
+    }
+
+    if (RetainPtr view = _systemBackgroundColorExtensionViews.bottom(); view && ![view isHidden]) {
+        auto distanceFromBottomEdge = [self _webContentDistanceFromEdge:WebCore::BoxSide::Bottom];
+        auto clampedDistance = std::clamp<CGFloat>(distanceFromBottomEdge, 0, insets.bottom());
+        [view setFrame:CGRectMake(0, bounds.height() - clampedDistance, bounds.width(), insets.bottom())];
     }
 #endif
 }
@@ -3883,24 +3918,31 @@ WebCore::CocoaColor *sampledFixedPositionContentColor(const WebCore::FixedContai
 
 #if ENABLE(HORIZONTAL_BANNER_VIEW_OVERLAYS)
 
-- (CGFloat)_webContentDistanceFromLeftEdge
+- (CGFloat)_webContentDistanceFromEdge:(WebCore::BoxSide)side
 {
 #if PLATFORM(MAC)
-    return _impl->webContentDistanceFromLeftEdge();
+    return _impl->webContentDistanceFromEdge(side);
 #else
-    return -[_scrollView contentOffset].x;
-#endif
-}
+    auto contentOffset = [_scrollView contentOffset];
+    auto contentSize = [_scrollView contentSize];
+    if (_perProcessState.liveResizeParameters) {
+        auto liveResizeScale = self.bounds.size.width / _perProcessState.liveResizeParameters->viewWidth;
+        contentSize.width *= liveResizeScale;
+        contentSize.height *= liveResizeScale;
+    }
 
-- (CGFloat)_webContentDistanceFromRightEdge
-{
-#if PLATFORM(MAC)
-    return _impl->webContentDistanceFromRightEdge();
-#else
-    auto contentWidth = [_scrollView contentSize].width;
-    if (_perProcessState.liveResizeParameters)
-        contentWidth *= self.bounds.size.width / _perProcessState.liveResizeParameters->viewWidth;
-    return self.bounds.size.width + [_scrollView contentOffset].x - contentWidth;
+    switch (side) {
+    case WebCore::BoxSide::Top:
+        return -contentOffset.y;
+    case WebCore::BoxSide::Right:
+        return self.bounds.size.width + contentOffset.x - contentSize.width;
+    case WebCore::BoxSide::Bottom:
+        return self.bounds.size.height + contentOffset.y - contentSize.height;
+    case WebCore::BoxSide::Left:
+        return -contentOffset.x;
+    }
+    ASSERT_NOT_REACHED();
+    return 0;
 #endif
 }
 
@@ -3912,8 +3954,9 @@ WebCore::CocoaColor *sampledFixedPositionContentColor(const WebCore::FixedContai
     case WebCore::BoxSide::Right:
         return !!(_enabledSystemBackgroundColorExtensionEdges & _WKRectEdgeRight);
     case WebCore::BoxSide::Top:
+        return !!(_enabledSystemBackgroundColorExtensionEdges & _WKRectEdgeTop);
     case WebCore::BoxSide::Bottom:
-        return NO;
+        return !!(_enabledSystemBackgroundColorExtensionEdges & _WKRectEdgeBottom);
     }
     ASSERT_NOT_REACHED();
     return NO;
@@ -3951,8 +3994,8 @@ WebCore::CocoaColor *sampledFixedPositionContentColor(const WebCore::FixedContai
     };
 
     auto insets = [self _obscuredInsetsForFixedColorExtension];
-    fadeOrSetColorIfNeeded(WebCore::BoxSide::Left, insets.left());
-    fadeOrSetColorIfNeeded(WebCore::BoxSide::Right, insets.right());
+    for (auto side : WebCore::allBoxSides)
+        fadeOrSetColorIfNeeded(side, insets.at(side));
 }
 
 #endif // ENABLE(HORIZONTAL_BANNER_VIEW_OVERLAYS)
@@ -7286,8 +7329,6 @@ static Vector<Ref<API::TargetedElementInfo>> elementsFromWKElements(NSArray<_WKT
 
 - (void)_setSystemBackgroundColorExtensionEnabledEdges:(_WKRectEdge)edges
 {
-    // System background color extensions are only supported on the left and right edges.
-    edges &= _WKRectEdgeLeft | _WKRectEdgeRight;
     if (_enabledSystemBackgroundColorExtensionEdges == edges)
         return;
 
@@ -7296,6 +7337,10 @@ static Vector<Ref<API::TargetedElementInfo>> elementsFromWKElements(NSArray<_WKT
 #if ENABLE(HORIZONTAL_BANNER_VIEW_OVERLAYS)
     [self _doAfterAdjustingColorForTopContentInsetFromUIDelegate:[strongSelf = RetainPtr { self }] {
         [strongSelf _updateFixedColorExtensionViews];
+#if PLATFORM(MAC)
+        // The top scroll pocket makes room for the top system background color extension.
+        strongSelf->_impl->updateScrollPocket();
+#endif
     }];
 #endif
 }

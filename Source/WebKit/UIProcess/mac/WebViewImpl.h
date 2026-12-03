@@ -48,6 +48,7 @@
 #include <WebCore/IntRectHash.h>
 #include <WebCore/KeypressCommand.h>
 #include <WebCore/PlatformPlaybackSessionInterface.h>
+#include <WebCore/RectEdges.h>
 #include <WebCore/ScrollTypes.h>
 #include <WebCore/ShareableBitmap.h>
 #include <WebCore/TextAnimationTypes.h>
@@ -863,8 +864,7 @@ public:
 #endif
 
 #if ENABLE(HORIZONTAL_BANNER_VIEW_OVERLAYS)
-    CGFloat webContentDistanceFromLeftEdge() const { return m_webContentDistanceFromLeftEdge; }
-    CGFloat webContentDistanceFromRightEdge() const { return m_webContentDistanceFromRightEdge; }
+    CGFloat webContentDistanceFromEdge(WebCore::BoxSide side) const { return m_webContentDistancesFromEdges.at(side); }
     void didUpdateTransientZoomStateForScrollPocket(std::optional<TransientZoomState>);
     void updateWebContentDistancesFromEdges();
 #endif
@@ -1230,8 +1230,7 @@ private:
 #endif
 
 #if ENABLE(HORIZONTAL_BANNER_VIEW_OVERLAYS)
-    CGFloat m_webContentDistanceFromLeftEdge { 0 };
-    CGFloat m_webContentDistanceFromRightEdge { 0 };
+    WebCore::RectEdges<CGFloat> m_webContentDistancesFromEdges;
     CGSize m_lastPageContentsSize { 0, 0 };
     std::optional<TransientZoomState> m_transientZoomStateForScrollPocket;
     std::optional<WebCore::IntPoint> m_scrollOffsetBeforeTransientZoom;
