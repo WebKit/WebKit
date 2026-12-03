@@ -36,6 +36,7 @@ enum JettisonReason {
     JettisonDueToBaselineLoopReoptimizationTriggerOnOSREntryFail,
     JettisonDueToOSRExit,
     JettisonDueToUnprofiledWatchpoint,
+    JettisonDueToSingletonInvalidation,
     JettisonDueToOldAge,
     JettisonDueToVMTraps
 };
@@ -48,6 +49,7 @@ inline bool isSpeculationFailure(JettisonReason reason)
     case JettisonDueToBaselineLoopReoptimizationTrigger:
     case JettisonDueToBaselineLoopReoptimizationTriggerOnOSREntryFail:
         return true;
+    case JettisonDueToSingletonInvalidation:
     case JettisonDueToWeakReference:
     case JettisonDueToDebuggerBreakpoint:
     case JettisonDueToDebuggerStepping:

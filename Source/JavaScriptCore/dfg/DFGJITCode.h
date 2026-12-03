@@ -259,7 +259,7 @@ public:
     void optimizeAfterWarmUp(CodeBlock*);
     void optimizeSoon(CodeBlock*);
     void forceOptimizationSlowPathConcurrently(CodeBlock*);
-    void setOptimizationThresholdBasedOnCompilationResult(CodeBlock*, CompilationResult);
+    void setOptimizationThresholdBasedOnCompilationResult(CodeBlock*, CompilationResult, ReoptimizationMode = CountReoptimization);
 #endif // ENABLE(FTL_JIT)
     
     void validateReferences(const TrackedReferences&) final;

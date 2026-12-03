@@ -52,7 +52,7 @@ inline void SymbolTable::notifyCreation(VM& vm, JSScope* scope, const char* reas
         if (m_propagateCloneInvalidationToOriginal == PropagateCloneInvalidationToOriginal::Yes) {
             if (auto* origin = m_clonedFrom.get()) {
                 if (!origin->m_singleton.hasBeenInvalidated())
-                    origin->m_singleton.invalidate(vm, StringFireDetail("Singleton invalidated in clone"));
+                    origin->m_singleton.invalidate(vm, SingletonInvalidationFireDetail("Singleton invalidated in clone"));
             }
         }
     }

@@ -33,6 +33,7 @@
 namespace JSC {
 
 class CodeBlock;
+enum ReoptimizationMode : uint8_t;
 
 class DeferredCompilationCallback : public RefCounted<DeferredCompilationCallback> {
 protected:
@@ -42,7 +43,7 @@ public:
     virtual ~DeferredCompilationCallback();
 
     virtual void compilationDidBecomeReadyAsynchronously(CodeBlock*, CodeBlock* profiledDFGCodeBlock) = 0;
-    virtual void compilationDidComplete(CodeBlock*, CodeBlock* profiledDFGCodeBlock, CompilationResult);
+    virtual void compilationDidComplete(CodeBlock*, CodeBlock* profiledDFGCodeBlock, CompilationResult, ReoptimizationMode);
 
     Vector<DeferredSourceDump>& ensureDeferredSourceDump();
 

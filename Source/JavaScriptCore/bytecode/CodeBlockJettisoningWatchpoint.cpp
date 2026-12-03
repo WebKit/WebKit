@@ -43,6 +43,10 @@ void CodeBlockJettisoningWatchpoint::fireInternal(VM&, const FireDetail& detail)
     if (DFG::shouldDumpDisassembly())
         dataLog("Firing watchpoint ", RawPointer(this), " on ", *m_owner, "\n");
 
+    if (detail.isSingletonInvalidation()) {
+        m_owner->jettison(Profiler::JettisonDueToSingletonInvalidation, DontCountReoptimization, &detail);
+        return;
+    }
     m_owner->jettison(Profiler::JettisonDueToUnprofiledWatchpoint, CountReoptimization, &detail);
 }
 

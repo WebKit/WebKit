@@ -52,7 +52,7 @@ void JITToDFGDeferredCompilationCallback::compilationDidBecomeReadyAsynchronousl
 }
 
 void JITToDFGDeferredCompilationCallback::compilationDidComplete(
-    CodeBlock* codeBlock, CodeBlock* profiledDFGCodeBlock, CompilationResult result)
+    CodeBlock* codeBlock, CodeBlock* profiledDFGCodeBlock, CompilationResult result, ReoptimizationMode reoptimizationMode)
 {
     ASSERT(!profiledDFGCodeBlock);
     ASSERT(codeBlock->alternative()->jitType() == JITType::BaselineJIT);
@@ -64,9 +64,9 @@ void JITToDFGDeferredCompilationCallback::compilationDidComplete(
         codeBlock->didInstallDFGCode();
     }
 
-    codeBlock->alternative()->setOptimizationThresholdBasedOnCompilationResult(result);
+    codeBlock->alternative()->setOptimizationThresholdBasedOnCompilationResult(result, reoptimizationMode);
 
-    DeferredCompilationCallback::compilationDidComplete(codeBlock, profiledDFGCodeBlock, result);
+    DeferredCompilationCallback::compilationDidComplete(codeBlock, profiledDFGCodeBlock, result, reoptimizationMode);
 }
 
 } // JSC

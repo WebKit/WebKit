@@ -204,6 +204,11 @@ bool DesiredWatchpoints::areStillValidOnMainThread(VM& vm, DesiredIdentifiers& i
     return m_globalProperties.isStillValidOnMainThread(vm, identifiers);
 }
 
+bool DesiredWatchpoints::hasInvalidatedSingleton() const
+{
+    return m_symbolTables.hasBeenInvalidated() || m_functionExecutables.hasBeenInvalidated();
+}
+
 void DesiredWatchpoints::dumpInContext(PrintStream& out, DumpContext* context) const
 {
     Prefix noPrefix(Prefix::NoHeader);

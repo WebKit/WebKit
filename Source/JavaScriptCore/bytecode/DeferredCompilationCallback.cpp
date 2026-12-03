@@ -31,7 +31,7 @@ namespace JSC {
 DeferredCompilationCallback::DeferredCompilationCallback() = default;
 DeferredCompilationCallback::~DeferredCompilationCallback() = default;
 
-void DeferredCompilationCallback::compilationDidComplete(CodeBlock*, CodeBlock*, CompilationResult result)
+void DeferredCompilationCallback::compilationDidComplete(CodeBlock*, CodeBlock*, CompilationResult result, ReoptimizationMode)
 {
     dumpCompiledSourcesIfNeeded();
 

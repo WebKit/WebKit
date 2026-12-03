@@ -577,6 +577,7 @@ CompilationResult Plan::finalize()
     // GC is deferred when this function is called.
     ASSERT(m_vm->heap.isDeferred());
 
+    ReoptimizationMode reoptimizationMode = CountReoptimization;
     CompilationResult result = [&] {
         if (m_finalizer->isFailed()) {
             CODEBLOCK_LOG_EVENT(m_codeBlock, "dfgFinalize", ("failed"));
@@ -596,6 +597,8 @@ CompilationResult Plan::finalize()
 
         if (!reallyAdd(m_codeBlock->jitCode()->dfgCommon())) {
             CODEBLOCK_LOG_EVENT(m_codeBlock, "dfgFinalize", ("invalidated"));
+            if (m_watchpoints.hasInvalidatedSingleton())
+                reoptimizationMode = DontCountReoptimization;
             return CompilationResult::CompilationInvalidated;
         }
 
@@ -638,7 +641,7 @@ CompilationResult Plan::finalize()
     // We will establish new references from the code block to things. So, we need a barrier.
     m_vm->writeBarrier(m_codeBlock);
 
-    m_callback->compilationDidComplete(m_codeBlock, m_profiledDFGCodeBlock, result);
+    m_callback->compilationDidComplete(m_codeBlock, m_profiledDFGCodeBlock, result, reoptimizationMode);
 
     return result;
 }

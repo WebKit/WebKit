@@ -50,8 +50,10 @@ class FireDetail {
 public:
     virtual ~FireDetail() = default;
     // This can't be pure virtual as it breaks our Dumpable concept.
-    // FIXME: Make this virtual after we stop suppporting the Montery Clang.
+    // FIXME: Make this pure virtual after we stop supporting the Monterey Clang.
     virtual void dump(PrintStream&) const { }
+
+    virtual bool isSingletonInvalidation() const { return false; }
 };
 
 class JS_EXPORT_PRIVATE StringFireDetail final : public FireDetail {
@@ -66,6 +68,22 @@ public:
 private:
     explicit StringFireDetail(ClangVTableWorkaroundTag);
 
+    const char* m_string;
+};
+
+// Fired when a value inferred to be unique stops being unique. That happens at most once per
+// inferred value, so code compiled afterwards cannot be invalidated for the same reason.
+class SingletonInvalidationFireDetail final : public FireDetail {
+public:
+    SingletonInvalidationFireDetail(const char* string)
+        : m_string(string)
+    {
+    }
+
+    void dump(PrintStream& out) const final { out.print(m_string); }
+    bool isSingletonInvalidation() const final { return true; }
+
+private:
     const char* m_string;
 };
 

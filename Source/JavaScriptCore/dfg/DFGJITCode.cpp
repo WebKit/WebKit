@@ -369,7 +369,7 @@ void JITCode::forceOptimizationSlowPathConcurrently(CodeBlock* codeBlock)
 }
 
 void JITCode::setOptimizationThresholdBasedOnCompilationResult(
-    CodeBlock* codeBlock, CompilationResult result)
+    CodeBlock* codeBlock, CompilationResult result, ReoptimizationMode mode)
 {
     ASSERT(codeBlock->jitType() == JITType::DFGJIT);
     switch (result) {
@@ -392,7 +392,10 @@ void JITCode::setOptimizationThresholdBasedOnCompilationResult(
         // that us counting the reoptimization actually means that we might count it
         // twice. But that's generally OK. It's better to overcount reoptimizations
         // than it is to undercount them.
-        codeBlock->baselineVersion()->countReoptimization();
+        if (mode == CountReoptimization)
+            codeBlock->baselineVersion()->countReoptimization();
+        else
+            codeBlock->baselineVersion()->noteUncountedReoptimization();
         optimizeAfterWarmUp(codeBlock);
         return;
     }

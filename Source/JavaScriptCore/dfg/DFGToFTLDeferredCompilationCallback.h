@@ -43,7 +43,7 @@ public:
     static Ref<ToFTLDeferredCompilationCallback> create();
     
     void compilationDidBecomeReadyAsynchronously(CodeBlock*, CodeBlock* profiledDFGCodeBlock) final;
-    void compilationDidComplete(CodeBlock*, CodeBlock* profiledDFGCodeBlock, CompilationResult) final;
+    void compilationDidComplete(CodeBlock*, CodeBlock* profiledDFGCodeBlock, CompilationResult, ReoptimizationMode) final;
 
 private:
     ToFTLDeferredCompilationCallback();

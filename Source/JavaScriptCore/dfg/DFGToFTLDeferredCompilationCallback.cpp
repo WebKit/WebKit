@@ -54,7 +54,7 @@ void ToFTLDeferredCompilationCallback::compilationDidBecomeReadyAsynchronously(
 }
 
 void ToFTLDeferredCompilationCallback::compilationDidComplete(
-    CodeBlock* codeBlock, CodeBlock* profiledDFGCodeBlock, CompilationResult result)
+    CodeBlock* codeBlock, CodeBlock* profiledDFGCodeBlock, CompilationResult result, ReoptimizationMode reoptimizationMode)
 {
     dataLogLnIf(Options::verboseOSR(),
         "Optimizing compilation of ", codeBlock, " (for ", profiledDFGCodeBlock,
@@ -73,9 +73,9 @@ void ToFTLDeferredCompilationCallback::compilationDidComplete(
     }
 
     profiledDFGCodeBlock->jitCode()->dfg()->setOptimizationThresholdBasedOnCompilationResult(
-        profiledDFGCodeBlock, result);
+        profiledDFGCodeBlock, result, reoptimizationMode);
 
-    DeferredCompilationCallback::compilationDidComplete(codeBlock, profiledDFGCodeBlock, result);
+    DeferredCompilationCallback::compilationDidComplete(codeBlock, profiledDFGCodeBlock, result, reoptimizationMode);
 }
 
 } } // JSC::DFG
