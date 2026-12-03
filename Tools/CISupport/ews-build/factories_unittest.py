@@ -31,6 +31,11 @@ import unittest
 class TestExpectedBuildSteps(unittest.TestCase):
 
     generic_branch_queues = ['Bindings-Tests-EWS', 'Style-EWS', 'Unsafe-Merge-Queue', 'WebKitPerl-Tests-EWS', 'WebKitPy-Tests-EWS']
+    # These only test the feature branch they are restricted to.
+    feature_branch_queues = [
+        'macOS-Golden-Gate-Debug-SwiftExperiments-Build-EWS',
+        'macOS-Golden-Gate-Debug-SwiftExperiments-WK2-Tests-EWS',
+    ]
 
     expected_steps = {
         'Style-EWS': [
@@ -1023,6 +1028,9 @@ class TestExpectedBuildSteps(unittest.TestCase):
             'retrieve-pr-data-from-label'
         ],
     }
+    # Swift experiments queues are copies of the mac-cmake-debug and mac-cmake-debug-wk2 queues
+    expected_steps['macOS-Golden-Gate-Debug-SwiftExperiments-Build-EWS'] = expected_steps['macOS-Golden-Gate-Debug-Build-EWS']
+    expected_steps['macOS-Golden-Gate-Debug-SwiftExperiments-WK2-Tests-EWS'] = expected_steps['macOS-Golden-Gate-Debug-WK2-Tests-EWS']
 
     def setUp(self):
         cwd = os.path.dirname(os.path.abspath(__file__))
@@ -1123,13 +1131,16 @@ class TestExpectedBuildSteps(unittest.TestCase):
 
     def test_feature_branch_queues(self):
         for builder in self.config['builders']:
-            expected = builder['name'] not in self.generic_branch_queues
+            expected = builder['name'] not in self.generic_branch_queues + self.feature_branch_queues
             for step in builder['factory'].steps:
                 if not issubclass(step.step_class, ValidateChange):
                     continue
                 self.assertEqual(step.kwargs.get('excludeFeatureBranches', True), expected, msg='%s should %s feature branches' % (
                     builder['name'], 'skip' if expected else 'test',
                 ))
+            if builder['name'] in self.feature_branch_queues:
+                branches = [step.kwargs.get('branches') for step in builder['factory'].steps if issubclass(step.step_class, ValidateChange)]
+                self.assertIn([r'^swift-adoption-experiments$'], branches, msg=builder['name'])
 
 
 def change_relevance_ignoring_port(rule):
@@ -1275,7 +1286,7 @@ class TestQueuesRunningForChanges(unittest.TestCase):
     def test_api_test_expectations(self):
         # run-api-tests reads them, and only the macOS and iOS simulator queues run it.
         # Style and WebKitPerl run for every change.
-        expected = ['api-ios-cmake', 'api-mac', 'api-mac-cmake-debug', 'ios-sim-cmake', 'mac', 'mac-cmake-debug', 'style', 'webkitperl']
+        expected = ['api-ios-cmake', 'api-mac', 'api-mac-cmake-debug', 'ios-sim-cmake', 'mac', 'mac-cmake-debug', 'mac-swift-experiments', 'style', 'webkitperl']
         self.assertEqual(self.queues_running(self.API_TEST_EXPECTATIONS), expected)
         self.assertEqual(self.queues_running(self.API_TEST_EXPECTATIONS, '+++ docs/porting-webkit.md'), expected)
 
@@ -1288,7 +1299,7 @@ class TestQueuesRunningForChanges(unittest.TestCase):
     def test_both_api_test_expectations(self):
         self.assertEqual(self.queues_running(self.API_TEST_EXPECTATIONS, self.GLIB_API_TEST_EXPECTATIONS), [
             'api-gtk', 'api-ios-cmake', 'api-mac', 'api-mac-cmake-debug', 'api-wpe', 'bindings', 'gtk', 'ios-sim-cmake',
-            'mac', 'mac-cmake-debug', 'style', 'webkitperl', 'wpe',
+            'mac', 'mac-cmake-debug', 'mac-swift-experiments', 'style', 'webkitperl', 'wpe',
         ])
 
     def test_api_test_expectations_with_other_changes(self):
@@ -1338,6 +1349,7 @@ class TestBuildQueueChangeRelevance(unittest.TestCase):
         'GTK-Build-EWS',
         'iOS-27-Simulator-Build-EWS',
         'macOS-Golden-Gate-Debug-Build-EWS',
+        'macOS-Golden-Gate-Debug-SwiftExperiments-Build-EWS',
         'macOS-Sequoia-Release-Build-EWS',
         'visionOS-27-Simulator-Build-EWS',
         'Win-Build-EWS',

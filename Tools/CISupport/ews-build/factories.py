@@ -177,7 +177,7 @@ class BuildFactory(Factory):
         if '--cmake' in (additionalArguments or []):
             self.addStep(InstallCMake())
             self.addStep(InstallNinja())
-        self.addStep(ValidateChange(addURLs=False))
+        self.addStep(ValidateChange(addURLs=False, excludeFeatureBranches=self.excludeFeatureBranches))
         if platform in ['gtk', 'wpe']:
             self.addStep(CleanDerivedSources())
         self.addStep(CompileWebKit(skipUpload=self.skipUpload))
@@ -368,6 +368,16 @@ class macOSWK2Factory(TestFactory):
     findModifiedLayoutTests = True
     willTriggerCrashLogSubmission = True
     changeRelevance = relevance.LAYOUT_TESTS
+
+
+class macOSSwiftExperimentsBuildFactory(macOSBuildOnlyFactory):
+    branches = [r'^swift-adoption-experiments$']
+    excludeFeatureBranches = False
+
+
+class macOSSwiftExperimentsWK2Factory(macOSWK2Factory):
+    branches = [r'^swift-adoption-experiments$']
+    excludeFeatureBranches = False
 
 
 class macOSSiteIsolationFactory(TestFactory):
