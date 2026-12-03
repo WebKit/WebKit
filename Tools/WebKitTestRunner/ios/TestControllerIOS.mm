@@ -47,6 +47,7 @@
 #import <WebKit/WKWebViewPrivateForTesting.h>
 #import <objc/runtime.h>
 #import <pal/spi/ios/GraphicsServicesSPI.h>
+#import <wtf/BlockPtr.h>
 #import <wtf/MainThread.h>
 #import <wtf/SoftLinking.h>
 
@@ -88,19 +89,20 @@ static unsigned globalKeyboardUpdateForChangedSelectionCount = 0;
 #if HAVE(UI_WINDOW_SCENE_GEOMETRY_PREFERENCES)
 
 @interface WindowDidRotateObserver : NSObject
-@property (nonatomic, readonly) void (^callback)();
+- (instancetype)initWithCallback:(void (^)())callback;
 @end
 
 @implementation WindowDidRotateObserver {
+    BlockPtr<void()> _callback;
 }
 
-- (WindowDidRotateObserver *)initWithCallback:(void (^)())callback
+- (instancetype)initWithCallback:(void (^)())callback
 {
     self = [super init];
     if (!self)
         return nil;
 
-    _callback = callback;
+    _callback = makeBlockPtr(callback);
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(_windowDidRotate) name:UIWindowDidRotateNotification object:nil];
     return self;
 }
