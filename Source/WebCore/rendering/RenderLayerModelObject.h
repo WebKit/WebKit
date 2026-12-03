@@ -214,7 +214,6 @@ private:
 
     // Used to store state between styleWillChange and styleDidChange
     static bool s_wasTransformed;
-    static bool s_layerWasSelfPainting;
 };
 
 // Pixel-snapping (== 'device pixel alignment') helpers.
