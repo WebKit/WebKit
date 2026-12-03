@@ -1910,7 +1910,7 @@ bool RenderBox::backgroundIsKnownToBeOpaqueInRect(const LayoutRect& localRect) c
         return false;
 
     // FIXME: Use rounded rect if border radius is present.
-    if (usedStyle().hasBorderRadius())
+    if (usedStyle().hasBorderRadiusOrBorderShape())
         return false;
     
     // FIXME: The background color clip is defined by the last layer.

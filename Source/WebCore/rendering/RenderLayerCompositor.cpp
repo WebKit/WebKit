@@ -3803,6 +3803,7 @@ Vector<CompositedClipData> RenderLayerCompositor::computeAncestorClippingStack(c
                 clipRoundedRect.moveBy(-offset);
 
                 RectCorners<float> cornerCurvatures { 1.0f, 1.0f, 1.0f, 1.0f };
+                // FIXME: Handle border-shape here (https://webkit.org/b/334260).
                 if (box->usedStyle().hasBorderRadius())
                     cornerCurvatures = Paint::BorderShapePainter::shapeForBorderRect(box->usedStyle(), box->borderBoxRect()).cornerCurvatures();
 
@@ -3810,6 +3811,7 @@ Vector<CompositedClipData> RenderLayerCompositor::computeAncestorClippingStack(c
                 newStack.insert(0, WTF::move(clipData));
                 currentClippedLayer = &ancestorLayer;
             } else if (box->hasNonVisibleOverflow() && box->usedStyle().hasBorderRadius()) {
+                // FIXME: Handle border-shape here (https://webkit.org/b/334260).
                 if (haveNonScrollableClippingIntermediateLayer) {
                     pushNonScrollableClip(*currentClippedLayer, ancestorLayer);
                     haveNonScrollableClippingIntermediateLayer = false;
@@ -6162,6 +6164,7 @@ LayoutRoundedRect RenderLayerCompositor::parentRelativeScrollableRect(const Rend
             return LayoutRoundedRect { LayoutRect { } };
 
         scrollableRect = LayoutRoundedRect { box->paddingBoxRect() };
+        // FIXME: Handle border-shape here (https://webkit.org/b/334260).
         if (box->usedStyle().hasBorderRadius()) {
             auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(box->usedStyle(), box->borderBoxRect());
             scrollableRect = borderShape.deprecatedInnerRoundedRect();

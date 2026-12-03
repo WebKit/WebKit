@@ -139,6 +139,26 @@ void BoxDecorationPainter::paintBoxDecorations()
         }
     }
 
+    // An inset shadow and the border abut along the inner edge of a border-shape, but rendering them separately
+    // can result in a visible seam. Instead, composite them together as a group. This only applies when there is a
+    // border to abut, and not for border-image, which doesn't have complementary coverage along the inner edge.
+    // With BleedAvoidance::UseTransparencyLayer, the background extends under the border and covers any seam, so
+    // there's no need for a second layer nested inside that one.
+    bool compositeInsetShadowAndBorderAsGroup = [&] {
+        if (!style->hasBorderShape())
+            return false;
+
+        if (bleedAvoidance != BleedAvoidance::None)
+            return false;
+
+        if (!style->border().hasVisibleBorder() || m_renderer->borderImageIsLoadedAndCanBeRendered())
+            return false;
+
+        return BackgroundPainter::hasInsetBoxShadow(style.get());
+    }();
+    if (compositeInsetShadowAndBorderAsGroup)
+        m_paintInfo.context().beginTransparencyLayer(1);
+
     backgroundPainter.paintBoxShadow(paintRect, m_renderer->usedStyle(), Style::ShadowStyle::Inset);
 
     if (bleedAvoidance != BleedAvoidance::BackgroundOverBorder) {
@@ -154,9 +174,16 @@ void BoxDecorationPainter::paintBoxDecorations()
                 paintCSSBorder = theme.paintBorderOnly(m_renderer, m_paintInfo);
         }
 
-        if (paintCSSBorder && (style->border().hasVisibleBorderDecoration() || style->hasBorderShape()))
+        if (paintCSSBorder && (style->border().hasVisibleBorderDecoration() || style->hasBorderShape())) {
+            GraphicsContextStateSaver borderStateSaver(m_paintInfo.context(), compositeInsetShadowAndBorderAsGroup);
+            if (compositeInsetShadowAndBorderAsGroup)
+                m_paintInfo.context().setCompositeOperation(CompositeOperator::PlusLighter);
             borderPainter.paintBorder(paintRect, m_renderer->usedStyle(), bleedAvoidance);
+        }
     }
+
+    if (compositeInsetShadowAndBorderAsGroup)
+        m_paintInfo.context().endTransparencyLayer();
 
     if (bleedAvoidance == BleedAvoidance::UseTransparencyLayer)
         m_paintInfo.context().endTransparencyLayer();
@@ -330,6 +357,11 @@ BleedAvoidance BoxDecorationPainter::determineBleedAvoidance() const
         return BleedAvoidance::None;
 
     CheckedRef style = m_renderer->style();
+
+    // The background and the border of a border-shape abut along its outer edge. Render them into a layer, and clip the layer once, so that
+    // the background can't show through along the antialiased edge. Without a border, there is nothing to abut the background.
+    if (style->hasBorderShape() && style->hasBackground() && style->border().hasVisibleBorder() && !style->hasUsedAppearance() && !m_renderer->borderImageIsLoadedAndCanBeRendered())
+        return BleedAvoidance::UseTransparencyLayer;
 
     if (!style->hasBackground() || !style->border().hasBorder() || !m_renderer->usedStyle().hasBorderRadius() || m_renderer->borderImageIsLoadedAndCanBeRendered())
         return BleedAvoidance::None;

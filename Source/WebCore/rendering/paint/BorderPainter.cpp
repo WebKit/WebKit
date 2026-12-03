@@ -353,23 +353,32 @@ void BorderPainter::paintBorderShape(const BorderShapePainter& borderShape, cons
         return;
 
     auto& graphicsContext = m_paintInfo.context();
-    auto deviceScaleFactor = document().deviceScaleFactor();
+    // This has to snap the same way as the shadow and background painters, which also use the pixel snapping scale factor
+    // (it includes the page scale on platforms where that is applied by the UI process). Otherwise the inner edge of the
+    // border and the edge of the inner shadow's clip don't line up, leaving a seam when the page is pinch zoomed.
+    auto deviceScaleFactor = document().pixelSnappingScaleFactor();
+
+    // When the outer edge is going to be clipped (see BleedAvoidance::UseTransparencyLayer), the border has to extend beyond it, so that antialiasing
+    // of the clip is the only thing that produces a partially covered edge.
+    bool extendsBeyondOuterEdge = sides.bleedAvoidance == BleedAvoidance::UseTransparencyLayer;
 
     if (borderShape.hasSingleBorderShape()) {
         // Stroke mode: stroke the path using the relevant side's width and color.
         if (!edge.width())
             return;
 
-        GraphicsContextStateSaver stateSaver(graphicsContext);
-        graphicsContext.setStrokeStyle(StrokeStyle::SolidStroke);
-        graphicsContext.setStrokeThickness(edge.width().toFloat());
-        graphicsContext.setStrokeColor(edge.color());
-        graphicsContext.strokePath(borderShape.pathForOuterShape(deviceScaleFactor));
-        return;
+        if (!extendsBeyondOuterEdge) {
+            GraphicsContextStateSaver stateSaver(graphicsContext);
+            graphicsContext.setStrokeStyle(StrokeStyle::SolidStroke);
+            graphicsContext.setStrokeThickness(edge.width().toFloat());
+            graphicsContext.setStrokeColor(edge.color());
+            graphicsContext.strokePath(borderShape.pathForStrokeCenterline(deviceScaleFactor));
+            return;
+        }
     }
 
     // Fill mode: fill the area between the outer and inner shapes with the relevant side's color.
-    auto path = borderShape.pathForOuterShape(deviceScaleFactor);
+    auto path = extendsBeyondOuterEdge ? borderShape.pathForOuterShapeExpandedForBleed(2 / deviceScaleFactor, deviceScaleFactor) : borderShape.pathForOuterShape(deviceScaleFactor);
     borderShape.addInnerShapeToPath(path, deviceScaleFactor);
 
     GraphicsContextStateSaver stateSaver(graphicsContext);
