@@ -58,6 +58,7 @@ if (_WebKit_SwiftUI_INSTALL_NAME_DIR)
 endif ()
 target_compile_options(_WebKit_SwiftUI PRIVATE ${WebKit_SWIFTUI_SWIFT_FLAGS})
 webkit_target_add_swift_objc_importer_options(_WebKit_SwiftUI "${_webkit_binary_dir}/WebKit.platform-swift-args.resp")
+webkit_target_add_swift_response_file_dependencies(_WebKit_SwiftUI "${_webkit_binary_dir}/WebKit.platform-swift-args.resp")
 target_link_libraries(_WebKit_SwiftUI PRIVATE
     "-framework SwiftUI"
     "-framework Foundation"
@@ -68,8 +69,10 @@ target_link_options(_WebKit_SwiftUI PRIVATE
 )
 
 # The overlay's @available annotations use the same custom macros as WebKit's.
-set(_swift_tba_resp "${_webkit_binary_dir}/swift-tba-availability-macros.resp")
+set(_swift_tba_resp "${WebKit_DERIVED_SOURCES_DIR}/swift-tba-availability-macros.resp")
 webkit_target_add_swift_options(_WebKit_SwiftUI "@${_swift_tba_resp}")
+webkit_target_add_swift_response_file_dependencies(_WebKit_SwiftUI "${_swift_tba_resp}")
+add_dependencies(_WebKit_SwiftUI WebKit_SwiftAvailabilityMacros)
 
 if (WEBKIT_SDK_IS_IOS_FAMILY)
     webkit_target_add_swift_options(_WebKit_SwiftUI -I${WEBKIT_DIR}/Platform/spi/ios)
