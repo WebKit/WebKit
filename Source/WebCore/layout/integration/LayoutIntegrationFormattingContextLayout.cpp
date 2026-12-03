@@ -80,7 +80,7 @@ static void layoutRendererAndUpdateBoxGeometry(const Layout::ElementBox& box, Re
 {
     layoutRendererWithOverridingBorderBoxSize(renderer, overridingBorderBoxLogicalWidth, overridingBorderBoxLogicalHeight);
 
-    auto updater = BoxGeometryUpdater { layoutState, rootLayoutBox(box) };
+    auto updater = BoxGeometryUpdater { layoutState, protect(rootLayoutBox(box)) };
     updater.updateBoxGeometryAfterIntegrationLayout(box, containingBlockInlineSize);
 }
 
@@ -94,7 +94,7 @@ void layoutWithFormattingContextForBox(const Layout::ElementBox& box, std::optio
 static void updateGridItemBoxGeometry(const Layout::ElementBox& box, LayoutUnit gridAreaInlineSize, Layout::LayoutState& layoutState)
 {
     ASSERT(box.isGridItem());
-    auto updater = BoxGeometryUpdater { layoutState, rootLayoutBox(box) };
+    auto updater = BoxGeometryUpdater { layoutState, protect(rootLayoutBox(box)) };
     updater.updateGridItemBoxGeometryAfterIntegrationLayout(box, gridAreaInlineSize);
 }
 
@@ -193,7 +193,7 @@ void layoutWithFormattingContextForBlockInInline(const Layout::ElementBox& block
     ASSERT(!blockRenderer->needsLayout());
 
     auto updateIFCAfterLayout = [&] {
-        auto updater = BoxGeometryUpdater { layoutState, rootLayoutBox(block) };
+        auto updater = BoxGeometryUpdater { layoutState, protect(rootLayoutBox(block)) };
         updater.updateBoxGeometryAfterIntegrationLayout(block, rootBlockContainer->contentBoxLogicalWidth());
 
         auto& blockGeometry = layoutState.ensureGeometryForBox(block);

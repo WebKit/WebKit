@@ -4426,6 +4426,7 @@
 		A52460C82FF48CE4003567A5 /* GridSizer.h in Headers */ = {isa = PBXBuildFile; fileRef = A52460C62FF48CE4003567A5 /* GridSizer.h */; };
 		A52460CB2FF48CE4003567A5 /* GridItemSizer.h in Headers */ = {isa = PBXBuildFile; fileRef = A52460C92FF48CE4003567A5 /* GridItemSizer.h */; };
 		A52460CD2FF48CE4003567A5 /* GridAreaSizes.h in Headers */ = {isa = PBXBuildFile; fileRef = A52460CC2FF48CE4003567A5 /* GridAreaSizes.h */; };
+		A52460D02FF48CE4003567A5 /* GridItemAligner.h in Headers */ = {isa = PBXBuildFile; fileRef = A52460CE2FF48CE4003567A5 /* GridItemAligner.h */; };
 		A52460D32FF48CE4003567A5 /* ExplicitGridResolver.h in Headers */ = {isa = PBXBuildFile; fileRef = A52460D12FF48CE4003567A5 /* ExplicitGridResolver.h */; };
 		94AB35CEF142463CAD7A2493 /* AutoRepeatResolver.h in Headers */ = {isa = PBXBuildFile; fileRef = EBD4AFB8325542EAA0BF5C81 /* AutoRepeatResolver.h */; };
 		A52460D52FF48CE4003567A5 /* ExplicitGridTrackSizes.h in Headers */ = {isa = PBXBuildFile; fileRef = A52460D42FF48CE4003567A5 /* ExplicitGridTrackSizes.h */; };
@@ -17726,6 +17727,8 @@
 		A52460C92FF48CE4003567A5 /* GridItemSizer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GridItemSizer.h; sourceTree = "<group>"; };
 		A52460CA2FF48CE4003567A5 /* GridItemSizer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = GridItemSizer.cpp; sourceTree = "<group>"; };
 		A52460CC2FF48CE4003567A5 /* GridAreaSizes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GridAreaSizes.h; sourceTree = "<group>"; };
+		A52460CE2FF48CE4003567A5 /* GridItemAligner.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GridItemAligner.h; sourceTree = "<group>"; };
+		A52460CF2FF48CE4003567A5 /* GridItemAligner.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = GridItemAligner.cpp; sourceTree = "<group>"; };
 		A52460D12FF48CE4003567A5 /* ExplicitGridResolver.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ExplicitGridResolver.h; sourceTree = "<group>"; };
 		A52460D22FF48CE4003567A5 /* ExplicitGridResolver.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ExplicitGridResolver.cpp; sourceTree = "<group>"; };
 		4179E8F9F9DB4C0D8709B48B /* AutoRepeatResolver.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AutoRepeatResolver.cpp; sourceTree = "<group>"; };
@@ -34909,6 +34912,8 @@
 				A52460CC2FF48CE4003567A5 /* GridAreaSizes.h */,
 				A585CC3E2E566A7800A69390 /* GridFormattingContext.cpp */,
 				A585CC3D2E566A7800A69390 /* GridFormattingContext.h */,
+				A52460CF2FF48CE4003567A5 /* GridItemAligner.cpp */,
+				A52460CE2FF48CE4003567A5 /* GridItemAligner.h */,
 				A52460C42FF48CE4003567A5 /* GridItemPlacer.cpp */,
 				A52460C32FF48CE4003567A5 /* GridItemPlacer.h */,
 				A5AFABD62E8D931F00485152 /* GridItemRect.h */,
@@ -46538,6 +46543,7 @@
 				A5FA57662E85F40D00EF058F /* GridAreaLines.h in Headers */,
 				A52460CD2FF48CE4003567A5 /* GridAreaSizes.h in Headers */,
 				A585CC442E566A7800A69390 /* GridFormattingContext.h in Headers */,
+				A52460D02FF48CE4003567A5 /* GridItemAligner.h in Headers */,
 				A52460C52FF48CE4003567A5 /* GridItemPlacer.h in Headers */,
 				A5AFABD72E8D932300485152 /* GridItemRect.h in Headers */,
 				A52460CB2FF48CE4003567A5 /* GridItemSizer.h in Headers */,
