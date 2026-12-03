@@ -127,7 +127,7 @@ struct CachedSandboxHeader {
 // byte N
 
 struct WTF_VIEW_TYPE SandboxInfo {
-    SandboxInfo(const String& parentDirectoryPath, const String& directoryPath, const String& filePath, const SandboxParametersPtr& sandboxParameters, const ASCIICString& header, const WTF::AuxiliaryProcessType& processType, const SandboxInitializationParameters& initializationParameters, const String& profileOrProfilePath, bool isProfilePath)
+    SandboxInfo(const String& parentDirectoryPath, const String& directoryPath, const String& filePath, const SandboxParametersPtr& sandboxParameters, const Latin1CString& header, const WTF::AuxiliaryProcessType& processType, const SandboxInitializationParameters& initializationParameters, const String& profileOrProfilePath, bool isProfilePath)
         : parentDirectoryPath { parentDirectoryPath }
         , directoryPath { directoryPath }
         , filePath { filePath }
@@ -144,7 +144,7 @@ struct WTF_VIEW_TYPE SandboxInfo {
     const String& directoryPath;
     const String& filePath;
     const SandboxParametersPtr& sandboxParameters;
-    const ASCIICString& header;
+    const Latin1CString& header;
     const WTF::AuxiliaryProcessType& processType;
     const SandboxInitializationParameters& initializationParameters;
     const String& profileOrProfilePath;
@@ -224,7 +224,7 @@ constexpr ASCIILiteral processStorageClass(WTF::AuxiliaryProcessType type)
     }
 }
 
-static std::optional<ASCIICString> setAndSerializeSandboxParameters(const SandboxInitializationParameters& initializationParameters, const SandboxParametersPtr& sandboxParameters, const String& profileOrProfilePath, bool isProfilePath)
+static std::optional<Latin1CString> setAndSerializeSandboxParameters(const SandboxInitializationParameters& initializationParameters, const SandboxParametersPtr& sandboxParameters, const String& profileOrProfilePath, bool isProfilePath)
 {
     StringBuilder builder;
     for (size_t i = 0; i < initializationParameters.count(); ++i) {
@@ -243,7 +243,7 @@ static std::optional<ASCIICString> setAndSerializeSandboxParameters(const Sandbo
         builder.append(*contents);
     } else
         builder.append(profileOrProfilePath);
-    return builder.toString().ascii();
+    return builder.toString().latin1();
 }
 
 static String sandboxDataVaultParentDirectory()
@@ -415,7 +415,7 @@ static SandboxProfilePtr compileAndCacheSandboxProfile(const SandboxInfo& info)
 
     Vector<uint8_t> cacheFile(ReserveCapacityTag { }, expectedFileSize);
     cacheFile.append(asByteSpan(cachedHeader));
-    cacheFile.append(info.header.span());
+    cacheFile.append(byteCast<uint8_t>(info.header.span()));
     if (haveBuiltin)
         cacheFile.append(unsafeMakeSpan(sandboxProfile->builtin, cachedHeader.builtinSize));
     cacheFile.append(unsafeMakeSpan(sandboxProfile->data, cachedHeader.dataSize));
@@ -473,7 +473,7 @@ static bool tryApplyCachedSandbox(const SandboxInfo& info)
         return false;
     if (cachedSandboxHeader.headerSize != info.header.length())
         return false;
-    if (!spanHasPrefix(sandboxHeader, info.header.span()))
+    if (!spanHasPrefix(sandboxHeader, byteCast<uint8_t>(info.header.span())))
         return false;
 
     SandboxProfile profile { };
