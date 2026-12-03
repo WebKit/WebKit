@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("Audit.ManagerDisabledDefaultTests");
+
+    function makeManager(disabledDefaultTests)
+    {
+        let manager = new WI.AuditManager;
+        manager._disabledDefaultTestsSetting.value = disabledDefaultTests;
+        manager._addDefaultTests();
+        return manager;
+    }
+
+    function topLevelTest(manager, name)
+    {
+        return manager.tests.find((test) => test.name === name);
+    }
+
+    function findTest(group, name)
+    {
+        for (let test of group.tests) {
+            if (test.name === name)
+                return test;
+            if (test instanceof WI.AuditTestGroup) {
+                let result = findTest(test, name);
+                if (result)
+                    return result;
+            }
+        }
+        return null;
+    }
+
+    function withStubbedAuditObjectStore(callback)
+    {
+        let originalClear = WI.objectStores.audits.clear;
+        WI.objectStores.audits.clear = () => {};
+        try {
+            return callback();
+        } finally {
+            WI.objectStores.audits.clear = originalClear;
+        }
+    }
+
+    suite.addTestCase({
+        name: "Audit.ManagerDisabledDefaultTests.SaveByPath",
+        description: "Removing the demo audit should save the full path of each disabled test.",
+        async test() {
+            let saved = withStubbedAuditObjectStore(() => {
+                let manager = makeManager([]);
+                manager.editing = true;
+                manager.removeTest(topLevelTest(manager, "Demo Audit"));
+                manager.editing = false;
+                return manager._disabledDefaultTestsSetting.value.slice();
+            });
+
+            InspectorTest.expectThat(saved.includes("demo-audit"), "Saved disabled tests should include the demo audit.");
+            InspectorTest.expectThat(saved.includes("demo-audit/specially-exposed-data/accessibility"), "Saved disabled tests should include the demo audit's nested accessibility group path.");
+            InspectorTest.expectThat(saved.includes("demo-audit/specially-exposed-data/accessibility/getElementsByComputedRole"), "Saved disabled tests should include nested leaf tests by their full path.");
+            InspectorTest.expectFalse(saved.includes("accessibility"), "Saved disabled tests should not include the accessibility audit.");
+            InspectorTest.expectFalse(saved.includes("getElementsByComputedRole"), "Saved disabled tests should not include bare leaf test names.");
+
+            let reloadedManager = makeManager(saved);
+            InspectorTest.expectTrue(topLevelTest(reloadedManager, "Demo Audit").disabled, "Demo audit should be disabled after reload.");
+            let reloadedAccessibilityAudit = topLevelTest(reloadedManager, "Accessibility");
+            InspectorTest.expectFalse(reloadedAccessibilityAudit.disabled, "Accessibility audit should be enabled after reload.");
+            InspectorTest.expectEqual(reloadedAccessibilityAudit.tests.filter((test) => !test.disabled).length, reloadedAccessibilityAudit.tests.length, "All accessibility audit tests should be enabled after reload.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Audit.ManagerDisabledDefaultTests.DisableAccessibilityAudit",
+        description: "Saving a disabled top-level accessibility audit should keep it disabled after reload.",
+        async test() {
+            let saved = withStubbedAuditObjectStore(() => {
+                let manager = makeManager([]);
+                manager.editing = true;
+                topLevelTest(manager, "Accessibility").disabled = true;
+                manager.editing = false;
+                return manager._disabledDefaultTestsSetting.value.slice();
+            });
+
+            InspectorTest.expectThat(saved.includes("accessibility"), "Saved disabled tests should include the accessibility audit.");
+            InspectorTest.expectThat(saved.includes("accessibility/testButtonLabels"), "Saved disabled tests should include accessibility leaf tests by their full path.");
+            InspectorTest.expectFalse(saved.includes("demo-audit"), "Saved disabled tests should not include the demo audit.");
+
+            let reloadedManager = makeManager(saved);
+            InspectorTest.expectTrue(topLevelTest(reloadedManager, "Accessibility").disabled, "Accessibility audit should be disabled after reload.");
+            InspectorTest.expectFalse(topLevelTest(reloadedManager, "Demo Audit").disabled, "Demo audit should be enabled after reload.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Audit.ManagerDisabledDefaultTests.LocalizedNames",
+        description: "Saved disabled tests should not depend on the localized test names.",
+        async test() {
+            let originalUIString = WI.UIString;
+            let saved;
+            WI.UIString = (string) => `Localized ${string}`;
+            try {
+                saved = withStubbedAuditObjectStore(() => {
+                    let manager = makeManager([]);
+                    manager.editing = true;
+                    topLevelTest(manager, "Localized Accessibility").disabled = true;
+                    manager.editing = false;
+                    return manager._disabledDefaultTestsSetting.value.slice();
+                });
+            } finally {
+                WI.UIString = originalUIString;
+            }
+
+            InspectorTest.expectThat(saved.includes("accessibility"), "Saved disabled tests should include the accessibility audit by its identifier.");
+            InspectorTest.expectFalse(saved.some((path) => path.includes("Localized")), "Saved disabled tests should not include any localized names.");
+
+            let reloadedManager = makeManager(saved);
+            InspectorTest.expectTrue(topLevelTest(reloadedManager, "Accessibility").disabled, "Accessibility audit should stay disabled when the language changes.");
+            InspectorTest.expectFalse(topLevelTest(reloadedManager, "Demo Audit").disabled, "Demo audit should be enabled when the language changes.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Audit.ManagerDisabledDefaultTests.DisableLeafTest",
+        description: "Disabling a single leaf test should save its full path and restore only that test disabled.",
+        async test() {
+            let saved = withStubbedAuditObjectStore(() => {
+                let manager = makeManager([]);
+                manager.editing = true;
+                findTest(topLevelTest(manager, "Accessibility"), "testButtonLabels").disabled = true;
+                manager.editing = false;
+                return manager._disabledDefaultTestsSetting.value.slice();
+            });
+
+            InspectorTest.expectShallowEqual(saved, ["accessibility/testButtonLabels"], "Saved disabled tests should contain only the leaf test's full path.");
+
+            let reloadedManager = makeManager(saved);
+            let accessibilityAudit = topLevelTest(reloadedManager, "Accessibility");
+            InspectorTest.expectFalse(accessibilityAudit.disabled, "Accessibility audit should not be disabled when only one of its tests was disabled.");
+            InspectorTest.expectTrue(findTest(accessibilityAudit, "testButtonLabels").disabled, "The disabled accessibility test should stay disabled after reload.");
+            InspectorTest.expectEqual(accessibilityAudit.tests.filter((test) => !test.disabled).length, accessibilityAudit.tests.length - 1, "All other accessibility audit tests should be enabled.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Audit.ManagerDisabledDefaultTests.PartiallyDisabledNestedDemoAudit",
+        description: "Disabling the accessibility audit and one nested demo test should not disable the whole nested demo group.",
+        async test() {
+            let saved = withStubbedAuditObjectStore(() => {
+                let manager = makeManager([]);
+                manager.editing = true;
+                topLevelTest(manager, "Accessibility").disabled = true;
+                findTest(topLevelTest(manager, "Demo Audit"), "getElementsByComputedRole").disabled = true;
+                manager.editing = false;
+                return manager._disabledDefaultTestsSetting.value.slice();
+            });
+
+            let reloadedManager = makeManager(saved);
+            InspectorTest.expectTrue(topLevelTest(reloadedManager, "Accessibility").disabled, "Accessibility audit should stay disabled.");
+            let nestedAccessibilityAudit = findTest(topLevelTest(reloadedManager, "Demo Audit"), "Specially Exposed Data");
+            InspectorTest.expectThat(nestedAccessibilityAudit, "Demo audit should have a Specially Exposed Data group.");
+            let nestedAccessibilityGroup = findTest(nestedAccessibilityAudit, "Accessibility");
+            InspectorTest.expectThat(nestedAccessibilityGroup, "Demo audit should have a nested accessibility group.");
+            InspectorTest.expectFalse(nestedAccessibilityGroup.disabled, "Nested accessibility group should not be disabled when only one of its tests was disabled.");
+            InspectorTest.expectTrue(findTest(nestedAccessibilityGroup, "getElementsByComputedRole").disabled, "The disabled nested demo test should stay disabled.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Audit.ManagerDisabledDefaultTests.RemoveTestWithoutLeavingEditMode",
+        description: "Removing a default test before edit mode ends should still save its full path.",
+        async test() {
+            let manager = makeManager([]);
+            manager.editing = true;
+            manager.removeTest(topLevelTest(manager, "Accessibility"));
+
+            let saved = manager._disabledDefaultTestsSetting.value.slice();
+            InspectorTest.expectShallowEqual(saved, ["accessibility"], "Saved disabled tests should contain only the removed test's full path.");
+
+            let reloadedManager = makeManager(saved);
+            InspectorTest.expectTrue(topLevelTest(reloadedManager, "Accessibility").disabled, "Accessibility audit should be disabled after reload.");
+            InspectorTest.expectFalse(topLevelTest(reloadedManager, "Demo Audit").disabled, "Demo audit should be enabled after reload.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Test that disabled default audits are saved and restored by their full test path.</p>
+</body>
+</html>

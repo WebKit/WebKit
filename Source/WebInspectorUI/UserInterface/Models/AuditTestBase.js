@@ -25,9 +25,10 @@
 
 WI.AuditTestBase = class AuditTestBase extends WI.Object
 {
-    constructor(name, {description, supports, setup, disabled} = {})
+    constructor(name, {identifier, description, supports, setup, disabled} = {})
     {
         console.assert(typeof name === "string", name);
+        console.assert(!identifier || typeof identifier === "string", identifier);
         console.assert(!description || typeof description === "string", description);
         console.assert(supports === undefined || typeof supports === "number", supports);
         console.assert(!setup || typeof setup === "string", setup);
@@ -39,6 +40,7 @@ WI.AuditTestBase = class AuditTestBase extends WI.Object
         console.assert(this.constructor !== WI.AuditTestBase && this instanceof WI.AuditTestBase, this);
 
         this._name = name;
+        this._identifier = identifier || name;
         this._description = description || "";
         this._supports = supports ?? NaN;
         this._setup = setup || "";
@@ -58,6 +60,7 @@ WI.AuditTestBase = class AuditTestBase extends WI.Object
     get runningState() { return this._runningState; }
     get result() { return this._result; }
     get supported() { return this._supported; }
+    get identifier() { return this._identifier; }
 
     get name()
     {

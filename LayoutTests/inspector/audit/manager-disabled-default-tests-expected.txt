@@ -1,0 +1,45 @@
+Test that disabled default audits are saved and restored by their full test path.
+
+
+== Running test suite: Audit.ManagerDisabledDefaultTests
+-- Running test case: Audit.ManagerDisabledDefaultTests.SaveByPath
+PASS: Saved disabled tests should include the demo audit.
+PASS: Saved disabled tests should include the demo audit's nested accessibility group path.
+PASS: Saved disabled tests should include nested leaf tests by their full path.
+PASS: Saved disabled tests should not include the accessibility audit.
+PASS: Saved disabled tests should not include bare leaf test names.
+PASS: Demo audit should be disabled after reload.
+PASS: Accessibility audit should be enabled after reload.
+PASS: All accessibility audit tests should be enabled after reload.
+
+-- Running test case: Audit.ManagerDisabledDefaultTests.DisableAccessibilityAudit
+PASS: Saved disabled tests should include the accessibility audit.
+PASS: Saved disabled tests should include accessibility leaf tests by their full path.
+PASS: Saved disabled tests should not include the demo audit.
+PASS: Accessibility audit should be disabled after reload.
+PASS: Demo audit should be enabled after reload.
+
+-- Running test case: Audit.ManagerDisabledDefaultTests.LocalizedNames
+PASS: Saved disabled tests should include the accessibility audit by its identifier.
+PASS: Saved disabled tests should not include any localized names.
+PASS: Accessibility audit should stay disabled when the language changes.
+PASS: Demo audit should be enabled when the language changes.
+
+-- Running test case: Audit.ManagerDisabledDefaultTests.DisableLeafTest
+PASS: Saved disabled tests should contain only the leaf test's full path.
+PASS: Accessibility audit should not be disabled when only one of its tests was disabled.
+PASS: The disabled accessibility test should stay disabled after reload.
+PASS: All other accessibility audit tests should be enabled.
+
+-- Running test case: Audit.ManagerDisabledDefaultTests.PartiallyDisabledNestedDemoAudit
+PASS: Accessibility audit should stay disabled.
+PASS: Demo audit should have a Specially Exposed Data group.
+PASS: Demo audit should have a nested accessibility group.
+PASS: Nested accessibility group should not be disabled when only one of its tests was disabled.
+PASS: The disabled nested demo test should stay disabled.
+
+-- Running test case: Audit.ManagerDisabledDefaultTests.RemoveTestWithoutLeavingEditMode
+PASS: Saved disabled tests should contain only the removed test's full path.
+PASS: Accessibility audit should be disabled after reload.
+PASS: Demo audit should be enabled after reload.
+
