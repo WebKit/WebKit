@@ -63,21 +63,41 @@ static webrtc::scoped_refptr<webrtc::VideoFrameBuffer> createWebRTCVideoFrameBuf
         size.width(), size.height());
 }
 
+static Ref<VideoDecoder::CreatePromise> createVideoDecoder(const String& codec, const VideoDecoder::Config& config, VideoDecoder::OutputCallback&& outputCallback)
+{
+    if (config.decoding == VideoDecoder::HardwareAcceleration::Yes)
+        return VideoDecoder::create(codec, config, WTF::move(outputCallback));
+
+    VideoDecoder::CreatePromise::Producer producer;
+    Ref promise = producer.promise();
+    VideoDecoder::createLocalDecoder(codec, config, [producer = WTF::move(producer)](auto&& result) mutable {
+        producer.settle(WTF::move(result));
+    }, WTF::move(outputCallback));
+    return promise;
+}
+
 class LibWebRTCVideoDecoderAdapterBackend final : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<LibWebRTCVideoDecoderAdapterBackend> {
 public:
-    static Ref<LibWebRTCVideoDecoderAdapterBackend> create(LibWebRTCVideoDecoderAdapter::Description&& description, Ref<WorkQueue>&& queue) { return adoptRef(*new LibWebRTCVideoDecoderAdapterBackend(WTF::move(description), WTF::move(queue))); }
+    static Ref<LibWebRTCVideoDecoderAdapterBackend> create(String&& codec, Ref<WorkQueue>&& queue) { return adoptRef(*new LibWebRTCVideoDecoderAdapterBackend(WTF::move(codec), WTF::move(queue))); }
+
+    struct DecoderSettings {
+        std::optional<PlatformVideoColorSpace> colorSpace;
+        VideoDecoder::HardwareAcceleration hardwareAcceleration { VideoDecoder::HardwareAcceleration::No };
+
+        friend bool operator==(const DecoderSettings&, const DecoderSettings&) = default;
+    };
 
     // Called on the libwebrtc decoding thread.
     bool shouldDecode(bool isKeyFrame);
-    void decode(VideoEncodedData&&, std::optional<PlatformVideoColorSpace>&&);
+    void decode(VideoEncodedData&&, DecoderSettings&&);
     void setDecodeCompleteCallback(webrtc::DecodedImageCallback*);
     void reset();
 
 private:
-    LibWebRTCVideoDecoderAdapterBackend(LibWebRTCVideoDecoderAdapter::Description&&, Ref<WorkQueue>&&);
+    LibWebRTCVideoDecoderAdapterBackend(String&&, Ref<WorkQueue>&&);
 
-    void decodeOnQueue(VideoEncodedData&&, std::optional<PlatformVideoColorSpace>&&);
-    void createDecoder(std::optional<PlatformVideoColorSpace>&&);
+    void decodeOnQueue(VideoEncodedData&&, DecoderSettings&&);
+    void createDecoder(DecoderSettings&&);
     void decoderFlushed();
     void startDecoderCreation();
     void decoderCreated(VideoDecoder::CreateResult&&, uint64_t decoderGeneration);
@@ -89,7 +109,7 @@ private:
     void decoderOutput(std::expected<VideoDecoder::DecodedFrame, String>&&, uint64_t decoderGeneration);
 
     const Ref<WorkQueue> m_queue;
-    const LibWebRTCVideoDecoderAdapter::Description m_description;
+    const String m_codec;
 
     enum class State : uint8_t {
         None,
@@ -103,7 +123,7 @@ private:
     State m_state WTF_GUARDED_BY_CAPABILITY(m_queue.get()) { State::None };
     uint64_t m_decoderGeneration WTF_GUARDED_BY_CAPABILITY(m_queue.get()) { 0 };
     bool m_shouldDropDeltaFrames WTF_GUARDED_BY_CAPABILITY(m_queue.get()) { true };
-    std::optional<PlatformVideoColorSpace> m_decoderColorSpace WTF_GUARDED_BY_CAPABILITY(m_queue.get());
+    DecoderSettings m_decoderSettings WTF_GUARDED_BY_CAPABILITY(m_queue.get());
     Deque<VideoEncodedData> m_pendingFrames WTF_GUARDED_BY_CAPABILITY(m_queue.get());
 
     std::atomic<bool> m_shouldRequestKeyFrame { true };
@@ -112,9 +132,9 @@ private:
     webrtc::DecodedImageCallback* m_callback WTF_GUARDED_BY_LOCK(m_callbackLock) { nullptr };
 };
 
-LibWebRTCVideoDecoderAdapterBackend::LibWebRTCVideoDecoderAdapterBackend(LibWebRTCVideoDecoderAdapter::Description&& description, Ref<WorkQueue>&& queue)
+LibWebRTCVideoDecoderAdapterBackend::LibWebRTCVideoDecoderAdapterBackend(String&& codec, Ref<WorkQueue>&& queue)
     : m_queue(WTF::move(queue))
-    , m_description(WTF::move(description).isolatedCopy())
+    , m_codec(WTF::move(codec).isolatedCopy())
 {
 }
 
@@ -130,10 +150,10 @@ bool LibWebRTCVideoDecoderAdapterBackend::shouldDecode(bool isKeyFrame)
     return true;
 }
 
-void LibWebRTCVideoDecoderAdapterBackend::decode(VideoEncodedData&& frame, std::optional<PlatformVideoColorSpace>&& colorSpace)
+void LibWebRTCVideoDecoderAdapterBackend::decode(VideoEncodedData&& frame, DecoderSettings&& settings)
 {
-    m_queue->dispatch([protectedThis = Ref { *this }, frame = WTF::move(frame), colorSpace = WTF::move(colorSpace)] mutable {
-        protectedThis->decodeOnQueue(WTF::move(frame), WTF::move(colorSpace));
+    m_queue->dispatch([protectedThis = Ref { *this }, frame = WTF::move(frame), settings = WTF::move(settings)] mutable {
+        protectedThis->decodeOnQueue(WTF::move(frame), WTF::move(settings));
     });
 }
 
@@ -155,7 +175,7 @@ void LibWebRTCVideoDecoderAdapterBackend::reset()
     });
 }
 
-void LibWebRTCVideoDecoderAdapterBackend::decodeOnQueue(VideoEncodedData&& frame, std::optional<PlatformVideoColorSpace>&& colorSpace)
+void LibWebRTCVideoDecoderAdapterBackend::decodeOnQueue(VideoEncodedData&& frame, DecoderSettings&& settings)
 {
     assertIsCurrent(m_queue.get());
 
@@ -165,8 +185,8 @@ void LibWebRTCVideoDecoderAdapterBackend::decodeOnQueue(VideoEncodedData&& frame
         m_shouldDropDeltaFrames = false;
     }
 
-    if (frame.isKeyFrame && (m_state == State::None || colorSpace != m_decoderColorSpace))
-        createDecoder(WTF::move(colorSpace));
+    if (frame.isKeyFrame && (m_state == State::None || settings != m_decoderSettings))
+        createDecoder(WTF::move(settings));
 
     if (m_state == State::Flushing || m_state == State::Creating) {
         if (m_pendingFrames.size() >= maxPendingFramesWhileCreatingDecoder) {
@@ -188,12 +208,12 @@ void LibWebRTCVideoDecoderAdapterBackend::decodeOnQueue(VideoEncodedData&& frame
     decodeFrame(WTF::move(frame));
 }
 
-void LibWebRTCVideoDecoderAdapterBackend::createDecoder(std::optional<PlatformVideoColorSpace>&& colorSpace)
+void LibWebRTCVideoDecoderAdapterBackend::createDecoder(DecoderSettings&& settings)
 {
     assertIsCurrent(m_queue.get());
 
     m_pendingFrames.clear();
-    m_decoderColorSpace = WTF::move(colorSpace);
+    m_decoderSettings = WTF::move(settings);
 
     switch (m_state) {
     case State::Flushing:
@@ -239,12 +259,12 @@ void LibWebRTCVideoDecoderAdapterBackend::startDecoderCreation()
 
     VideoDecoder::Config config {
         .description = { },
-        .colorSpace = m_decoderColorSpace,
-        .decoding = m_description.hardwareAcceleration,
+        .colorSpace = m_decoderSettings.colorSpace,
+        .decoding = m_decoderSettings.hardwareAcceleration,
         .pixelBuffer = VideoDecoder::HardwareBuffer::Yes
     };
 
-    VideoDecoder::create(m_description.codec, config, [weakThis = ThreadSafeWeakPtr { *this }, decoderGeneration](auto&& result) {
+    createVideoDecoder(m_codec, config, [weakThis = ThreadSafeWeakPtr { *this }, decoderGeneration](auto&& result) {
         if (RefPtr protectedThis = weakThis)
             protectedThis->decoderOutput(WTF::move(result), decoderGeneration);
     })->whenSettled(m_queue, [weakThis = ThreadSafeWeakPtr { *this }, decoderGeneration](auto&& result) mutable {
@@ -309,7 +329,7 @@ void LibWebRTCVideoDecoderAdapterBackend::closeDecoder()
     assertIsCurrent(m_queue.get());
 
     m_state = State::None;
-    m_decoderColorSpace = { };
+    m_decoderSettings = { };
     m_pendingFrames.clear();
 
     if (RefPtr decoder = std::exchange(m_flushingDecoder, nullptr))
@@ -347,9 +367,10 @@ void LibWebRTCVideoDecoderAdapterBackend::decoderOutput(std::expected<VideoDecod
 WTF_MAKE_TZONE_ALLOCATED_IMPL(LibWebRTCVideoDecoderAdapter);
 
 LibWebRTCVideoDecoderAdapter::LibWebRTCVideoDecoderAdapter(Description&& description)
-    : m_description(description.isolatedCopy())
+    : m_description(WTF::move(description).isolatedCopy())
+    , m_hardwareAcceleration(m_description.hardwareAcceleration)
     , m_queue(WorkQueue::create("LibWebRTCVideoDecoderAdapter queue"_s, WorkQueue::QOS::UserInteractive))
-    , m_backend(LibWebRTCVideoDecoderAdapterBackend::create(WTF::move(description), m_queue.copyRef()))
+    , m_backend(LibWebRTCVideoDecoderAdapterBackend::create(String { m_description.codec }, m_queue.copyRef()))
 {
 }
 
@@ -361,7 +382,8 @@ LibWebRTCVideoDecoderAdapter::~LibWebRTCVideoDecoderAdapter()
 bool LibWebRTCVideoDecoderAdapter::Configure(const Settings&)
 {
     if (m_shouldCreateBackend) {
-        m_backend = LibWebRTCVideoDecoderAdapterBackend::create(Description { m_description }, m_queue.copyRef());
+        m_backend = LibWebRTCVideoDecoderAdapterBackend::create(String { m_description.codec }, m_queue.copyRef());
+        m_hardwareAcceleration = m_description.hardwareAcceleration;
         m_shouldCreateBackend = false;
     }
     return true;
@@ -383,15 +405,15 @@ int32_t LibWebRTCVideoDecoderAdapter::Release()
 
 LibWebRTCVideoDecoderAdapter::DecoderInfo LibWebRTCVideoDecoderAdapter::GetDecoderInfo() const
 {
-    // FIXME: We could provide the info on whether the VideoDecoder is HW or SW.
     DecoderInfo info;
     info.implementation_name = ImplementationName();
+    info.is_hardware_accelerated = m_hardwareAcceleration == WebCore::VideoDecoder::HardwareAcceleration::Yes;
     return info;
 }
 
 const char* LibWebRTCVideoDecoderAdapter::ImplementationName() const
 {
-    return "WebCoreVideoDecoder";
+    return m_hardwareAcceleration == WebCore::VideoDecoder::HardwareAcceleration::Yes ? "WebCoreVideoDecoder" : "WebCoreVideoDecoder (software)";
 }
 
 int32_t LibWebRTCVideoDecoderAdapter::Decode(const webrtc::EncodedImage& image, int64_t)
@@ -401,9 +423,10 @@ int32_t LibWebRTCVideoDecoderAdapter::Decode(const webrtc::EncodedImage& image, 
 
     bool isKeyFrame = image.IsKey();
 
-    // FIXME: We fallback to SW for VP9 SVC via libwebrtc while we should handle it directly via VideoDecoder.
-    if (m_description.isVP9 && (m_description.hardwareAcceleration == WebCore::VideoDecoder::HardwareAcceleration::No || (isKeyFrame && image.SpatialIndex().value_or(0) > 0)))
-        return WEBRTC_VIDEO_CODEC_FALLBACK_SOFTWARE;
+    if (isKeyFrame && m_description.isVP9 && m_hardwareAcceleration == WebCore::VideoDecoder::HardwareAcceleration::Yes && image.SpatialIndex().value_or(0) > 0) {
+        RELEASE_LOG(WebRTC, "LibWebRTCVideoDecoderAdapter switching to software decoding for VP9 spatial scalability");
+        m_hardwareAcceleration = WebCore::VideoDecoder::HardwareAcceleration::No;
+    }
 
     Ref backend = m_backend;
     if (!backend->shouldDecode(isKeyFrame))
@@ -417,7 +440,7 @@ int32_t LibWebRTCVideoDecoderAdapter::Decode(const webrtc::EncodedImage& image, 
         .timestamp = image.RtpTimestamp(),
         .duration = { }
     };
-    backend->decode(WTF::move(frame), colorSpaceFromLibWebRTCColorSpace(image.ColorSpace()));
+    backend->decode(WTF::move(frame), { colorSpaceFromLibWebRTCColorSpace(image.ColorSpace()), m_hardwareAcceleration });
 
     return WEBRTC_VIDEO_CODEC_OK;
 }

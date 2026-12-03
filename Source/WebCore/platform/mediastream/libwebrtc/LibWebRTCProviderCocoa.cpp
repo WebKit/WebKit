@@ -73,7 +73,8 @@ std::unique_ptr<webrtc::VideoDecoderFactory> LibWebRTCProviderCocoa::createDecod
             .supportsVP9Profile0 = isSupportingVP9Profile0() || isSupportingVP9Profile2(),
             .supportsVP9Profile2 = isSupportingVP9Profile2(),
             .supportsAV1 = isSupportingAV1(),
-            .supportsHWVP9 = isSupportingVP9HardwareDecoder()
+            .supportsHWVP9 = isSupportingVP9HardwareDecoder(),
+            .supportsHWAV1 = isSupportingAV1HardwareDecoder()
         });
     }
 

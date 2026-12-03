@@ -41,8 +41,6 @@ WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
 #include <webrtc/api/environment/environment.h>
 #include <webrtc/api/video_codecs/sdp_video_format.h>
 #include <webrtc/api/video_codecs/video_decoder_factory.h>
-#include <webrtc/api/video_codecs/video_decoder_software_fallback_wrapper.h>
-#include <webrtc/modules/video_coding/codecs/vp9/include/vp9.h>
 
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
 
@@ -93,7 +91,7 @@ static std::optional<LibWebRTCVideoDecoderAdapter::Description> videoDecoderDesc
 
 #if ENABLE(AV1)
     if (equalLettersIgnoringASCIICase(name, "av1"_s))
-        return LibWebRTCVideoDecoderAdapter::Description { "av01.0.04M.08"_s, VideoDecoder::HardwareAcceleration::Yes, false };
+        return LibWebRTCVideoDecoderAdapter::Description { "av01.0.04M.08"_s, configuration.supportsHWAV1 ? VideoDecoder::HardwareAcceleration::Yes : VideoDecoder::HardwareAcceleration::No, false };
 #endif
 
     return { };
@@ -134,19 +132,13 @@ std::vector<webrtc::SdpVideoFormat> LibWebRTCVideoDecoderFactoryCocoa::GetSuppor
     return formats;
 }
 
-std::unique_ptr<webrtc::VideoDecoder> LibWebRTCVideoDecoderFactoryCocoa::Create(const webrtc::Environment& environment, const webrtc::SdpVideoFormat& format)
+std::unique_ptr<webrtc::VideoDecoder> LibWebRTCVideoDecoderFactoryCocoa::Create(const webrtc::Environment&, const webrtc::SdpVideoFormat& format)
 {
     auto description = videoDecoderDescription(format, m_configuration);
     if (!description)
         return nullptr;
 
-    bool isVP9 = description->isVP9;
-    auto decoder = makeUnique<LibWebRTCVideoDecoderAdapter>(WTF::move(*description));
-    if (!isVP9)
-        return decoder;
-
-    // We only fall back for VP9, to libvpx, for instance in case of spatial scalability.
-    return webrtc::CreateVideoDecoderSoftwareFallbackWrapper(environment, webrtc::VP9Decoder::Create(), WTF::move(decoder));
+    return makeUnique<LibWebRTCVideoDecoderAdapter>(WTF::move(*description));
 }
 
 std::unique_ptr<webrtc::VideoDecoderFactory> createLibWebRTCVideoDecoderFactoryCocoa(const LibWebRTCVideoDecoderFactoryConfiguration& configuration)

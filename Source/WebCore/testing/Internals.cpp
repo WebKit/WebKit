@@ -2257,7 +2257,7 @@ bool Internals::isSupportingAV1HardwareDecoder() const
 void Internals::isVP9HardwareDecoderUsed(RTCPeerConnection& connection, DOMPromiseDeferred<IDLBoolean>&& promise)
 {
     connection.gatherDecoderImplementationName([promise = WTF::move(promise)](auto&& name) mutable {
-        promise.resolve(!name.contains("fallback from:"_s) && !name.contains("libvpx"_s));
+        promise.resolve(!name.contains("(software)"_s));
     });
 }
 

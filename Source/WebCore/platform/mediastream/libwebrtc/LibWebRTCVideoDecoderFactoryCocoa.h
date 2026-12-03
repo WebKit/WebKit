@@ -41,6 +41,7 @@ struct LibWebRTCVideoDecoderFactoryConfiguration {
     bool supportsVP9Profile2 { false };
     bool supportsAV1 { false };
     bool supportsHWVP9 { true };
+    bool supportsHWAV1 { true };
 };
 
 std::unique_ptr<webrtc::VideoDecoderFactory> createLibWebRTCVideoDecoderFactoryCocoa(const LibWebRTCVideoDecoderFactoryConfiguration&);
