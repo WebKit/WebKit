@@ -1168,7 +1168,9 @@ inline void compilerFenceForCrash()
 #define VA_OPT_SUPPORTED VA_OPT_SUPPORTED_I(?)
 
 // Avoid fully qualified names in release builds because they bloat binary size and prevent linker de-duplication.
-#if ASSERT_ENABLED
+// FIXME: Using __func__ on Windows makes the Swift module of WebKit produce an object file the linker rejects
+// with LNK1136 (invalid or corrupt file).
+#if ASSERT_ENABLED || OS(WINDOWS)
 #define WTF_CRASH_FUNCTION_NAME WTF_PRETTY_FUNCTION
 #else
 #define WTF_CRASH_FUNCTION_NAME __func__
