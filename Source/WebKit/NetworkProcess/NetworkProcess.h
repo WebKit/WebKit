@@ -503,7 +503,7 @@ public:
     // (trusted) UIProcess as it associates a process with a page, and used to reject a process that supplies a
     // WebPageProxyIdentifier it does not own over IPC.
     bool allowsWebPageProxyIdentifier(WebCore::ProcessIdentifier, std::optional<WebPageProxyIdentifier>) const;
-    void addAllowedWebPageProxyIdentifier(WebCore::ProcessIdentifier, WebPageProxyIdentifier);
+    void addAllowedWebPageProxyIdentifier(WebCore::ProcessIdentifier, WebPageProxyIdentifier, CompletionHandler<void()>&&);
 
     void authorizeDownloadForWebProcess(WebCore::ProcessIdentifier, DownloadID, CompletionHandler<void()>&&);
     std::optional<WebCore::ProcessIdentifier> authorizedProcessForDownload(DownloadID) const;

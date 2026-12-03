@@ -820,18 +820,28 @@ void WebProcessPool::establishRemoteWorkerContextConnectionToNetworkProcess(Remo
     auto aggregator = CallbackAggregator::create([completionHandler = WTF::move(completionHandler), remoteProcessIdentifier = remoteWorkerProcessProxy->coreProcessIdentifier()]() mutable {
         completionHandler(remoteProcessIdentifier);
     });
-    protect(websiteDataStore->networkProcess())->addAllowedFirstPartyForCookies(*remoteWorkerProcessProxy, site, LoadedWebArchive::No, [aggregator] { });
-    if (auto workerPageProxyID = remoteWorkerProcessProxy->remoteWorkerPageProxyID(workerType))
-        protect(websiteDataStore->networkProcess())->addAllowedWebPageProxyIdentifier(*remoteWorkerProcessProxy, *workerPageProxyID);
-    remoteWorkerProcessProxy->establishRemoteWorkerContext(workerType, preferencesStore.store, site, serviceWorkerPageIdentifier, workerCrossOriginEmbedderPolicy, [aggregator] { });
-
-    if (!processPool->m_remoteWorkerUserAgent.isNull())
-        remoteWorkerProcessProxy->setRemoteWorkerUserAgent(processPool->m_remoteWorkerUserAgent);
-
-    for (Ref process : processPool->m_processes) {
-        if (process->shouldRegisterServiceWorkerClients(site, sessionID))
-            process->registerServiceWorkerClients([aggregator] { });
-    }
+    auto workerPageProxyID = remoteWorkerProcessProxy->remoteWorkerPageProxyID(workerType);
+    // The network process must have both grants before the first load of a worker. That load can start as soon as
+    // the web process establishes the context, before its reply gets here.
+    auto initializationAggregator = CallbackAggregator::create([remoteWorkerProcessProxy = Ref { *remoteWorkerProcessProxy }, workerType, workerPageProxyID, preferencesStore = WTF::move(preferencesStore), site = Site { site }, serviceWorkerPageIdentifier, workerCrossOriginEmbedderPolicy, processPool = WTF::move(processPool), sessionID, aggregator] {
+        if (remoteWorkerProcessProxy->remoteWorkerPageProxyID(workerType) != workerPageProxyID) {
+            WEBPROCESSPOOL_RELEASE_LOG_STATIC(ServiceWorker, "establishRemoteWorkerContextConnectionToNetworkProcess worker host stopped before initialization");
+            return;
+        }
+        remoteWorkerProcessProxy->establishRemoteWorkerContext(workerType, preferencesStore.store, site, serviceWorkerPageIdentifier, workerCrossOriginEmbedderPolicy, [aggregator] { });
+        // A first page created while waiting for the grants sent its preferences before the worker context existed.
+        if (preferencesStore.webPageGroup && processPool->m_remoteWorkerPreferences)
+            remoteWorkerProcessProxy->updateRemoteWorkerPreferencesStore(*processPool->m_remoteWorkerPreferences);
+        if (!processPool->m_remoteWorkerUserAgent.isNull())
+            remoteWorkerProcessProxy->setRemoteWorkerUserAgent(processPool->m_remoteWorkerUserAgent);
+        for (Ref process : processPool->m_processes) {
+            if (process->shouldRegisterServiceWorkerClients(site, sessionID))
+                process->registerServiceWorkerClients([aggregator] { });
+        }
+    });
+    protect(websiteDataStore->networkProcess())->addAllowedFirstPartyForCookies(*remoteWorkerProcessProxy, site, LoadedWebArchive::No, [initializationAggregator] { });
+    if (workerPageProxyID)
+        protect(websiteDataStore->networkProcess())->addAllowedWebPageProxyIdentifier(*remoteWorkerProcessProxy, *workerPageProxyID, [initializationAggregator] { });
 }
 
 void WebProcessPool::addRemoteWorkerProcess(WebProcessProxy& process)

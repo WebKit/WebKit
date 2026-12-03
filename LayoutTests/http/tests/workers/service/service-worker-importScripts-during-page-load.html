@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script>
+// Register before the helper script below is fetched, so that the service worker starts in the process of a page that is still loading.
+var registrationPromise = navigator.serviceWorker.register("resources/service-worker-importScripts-during-page-load-worker.js", { scope: "resources/service-worker-importScripts-during-page-load/" });
+</script>
+<script src="resources/sw-test-pre.js"></script>
+</head>
+<body>
+<script>
+async function test()
+{
+    try {
+        const registration = await registrationPromise;
+        log("PASS: Registration succeeded");
+
+        const worker = registration.installing || registration.waiting || registration.active;
+        await waitForState(worker, "activated");
+        log("PASS: Service worker is activated");
+
+        const reply = new Promise(resolve => navigator.serviceWorker.onmessage = event => resolve(event.data));
+        worker.postMessage("ping");
+        const data = await reply;
+        log((data === "imported" ? "PASS" : "FAIL") + ": Imported script replied with '" + data + "'");
+    } catch (e) {
+        log("FAIL: Got exception: " + e);
+    }
+    finishSWTest();
+}
+
+test();
+</script>
+</body>
+</html>
