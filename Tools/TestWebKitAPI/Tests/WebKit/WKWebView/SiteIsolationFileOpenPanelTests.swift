@@ -22,7 +22,7 @@
 // THE POSSIBILITY OF SUCH DAMAGE.
 
 private import Darwin
-private import Foundation
+import Foundation
 private import TestWebKitAPILibrary
 import Testing
 import WebKit
