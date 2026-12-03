@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(LIB_JSC_TOOLS)
+
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -124,3 +126,5 @@ private:
 } // namespace Mya
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
+
+#endif // ENABLE(LIB_JSC_TOOLS)

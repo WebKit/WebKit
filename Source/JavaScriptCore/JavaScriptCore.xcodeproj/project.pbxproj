@@ -1531,6 +1531,7 @@
 		932F5BDD0822A1C700736975 /* jsc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 45E12D8806A49B0F00E9DF84 /* jsc.cpp */; };
 		6DCC8B386903B87B8A4E5A26 /* mya.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 806620AA0612E27A5093C379 /* mya.cpp */; };
 		EE80DC6B311D958C68506306 /* MyaHistory.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 247B3A77EA235E1838E3F491 /* MyaHistory.cpp */; };
+		E3211AFE9902307E074F2943 /* MyaSession.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 211E32BFF4C752883A766F43 /* MyaSession.cpp */; };
 		ACB50B356C9AA8E90AA3DF50 /* JavaScriptCore.framework in Product Dependencies */ = {isa = PBXBuildFile; fileRef = 932F5BD90822A1C700736975 /* JavaScriptCore.framework */; };
 		D9BBE216687E30084BD44207 /* libedit.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = 5D5D8AD00E0D0EBE00F9C692 /* libedit.dylib */; };
 		933040040E6A749400786E6A /* SmallStrings.h in Headers */ = {isa = PBXBuildFile; fileRef = 93303FEA0E6A72C000786E6A /* SmallStrings.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -4559,6 +4560,9 @@
 		247B3A77EA235E1838E3F491 /* MyaHistory.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MyaHistory.cpp; sourceTree = "<group>"; };
 		D39B79E2AF15C9C1D7B1E344 /* MyaHistory.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MyaHistory.h; sourceTree = "<group>"; };
 		69532552F7D30BA9FE55AE5C /* MyaReadline.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MyaReadline.h; sourceTree = "<group>"; };
+		D4014B31D9D6062918BAFFE6 /* MyaFormat.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MyaFormat.h; sourceTree = "<group>"; };
+		211E32BFF4C752883A766F43 /* MyaSession.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MyaSession.cpp; sourceTree = "<group>"; };
+		70FA31FF82A2424CCFEFD280 /* MyaSession.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MyaSession.h; sourceTree = "<group>"; };
 		4615E4662B5833FB001D4D53 /* WasmBBQJIT64.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WasmBBQJIT64.h; sourceTree = "<group>"; };
 		4615E4682B5833FB001D4D53 /* WasmBBQJIT64.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WasmBBQJIT64.cpp; sourceTree = "<group>"; };
 		4B78E098294427D2003C6682 /* B3SIMDValue.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = B3SIMDValue.cpp; path = b3/B3SIMDValue.cpp; sourceTree = "<group>"; };
@@ -7009,10 +7013,13 @@
 		C4252978017ED128A8A02EB8 /* shell */ = {
 			isa = PBXGroup;
 			children = (
+				D4014B31D9D6062918BAFFE6 /* MyaFormat.h */,
 				247B3A77EA235E1838E3F491 /* MyaHistory.cpp */,
 				D39B79E2AF15C9C1D7B1E344 /* MyaHistory.h */,
 				E1DA08295132A1AD1C64AA60 /* MyaLexer.h */,
 				69532552F7D30BA9FE55AE5C /* MyaReadline.h */,
+				211E32BFF4C752883A766F43 /* MyaSession.cpp */,
+				70FA31FF82A2424CCFEFD280 /* MyaSession.h */,
 			);
 			path = shell;
 			sourceTree = "<group>";
@@ -14831,6 +14838,7 @@
 			files = (
 				6DCC8B386903B87B8A4E5A26 /* mya.cpp in Sources */,
 				EE80DC6B311D958C68506306 /* MyaHistory.cpp in Sources */,
+				E3211AFE9902307E074F2943 /* MyaSession.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

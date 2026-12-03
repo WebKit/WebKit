@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(LIB_JSC_TOOLS)
+
 #include <stdio.h>
 #include <string>
 #include <vector>
@@ -86,3 +88,5 @@ private:
 };
 
 } // namespace Mya
+
+#endif // ENABLE(LIB_JSC_TOOLS)

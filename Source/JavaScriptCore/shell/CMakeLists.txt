@@ -33,6 +33,7 @@ if (ENABLE_JAVASCRIPTCORE_TOOLS)
         ../mya/mya.cpp
 
         ../mya/shell/MyaHistory.cpp
+        ../mya/shell/MyaSession.cpp
     )
     set(mya_FRAMEWORKS
         JavaScriptCore

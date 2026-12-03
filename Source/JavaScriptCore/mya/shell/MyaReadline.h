@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(LIB_JSC_TOOLS)
+
 #if HAVE(READLINE)
 // readline/history.h has a Function typedef that conflicts with WTF::Function;
 // rename it across these includes to avoid the clash.
@@ -33,3 +35,5 @@
 #include <readline/readline.h>
 #undef Function
 #endif
+
+#endif // ENABLE(LIB_JSC_TOOLS)
