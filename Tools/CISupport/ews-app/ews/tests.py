@@ -114,12 +114,13 @@ class StatusViewTest(TestCase):
 
 class SkippedBuildBubbleTest(TestCase):
     NO_RELEVANT_CHANGES = f"Pull request {PR_NUMBER} doesn't have relevant changes"
+    UNTESTED_BRANCH = "Changes to 'main' are not tested"
 
     def setUp(self):
         Change.save_change(CHANGE_ID, pr_number=PR_NUMBER, pr_project=PR_PROJECT)
         for patcher in [
-            mock.patch.dict(Buildbot.QUEUE_TRIGGERS, {'mac-wk2': 'mac'}),
-            mock.patch.dict(Buildbot.icons_for_queues_mapping, {'mac': 'buildOnly', 'mac-wk2': 'testOnly', 'webkitpy': 'testOnly'}),
+            mock.patch.dict(Buildbot.QUEUE_TRIGGERS, {'mac-wk2': 'mac', 'mac-swift-wk2': 'mac-swift'}),
+            mock.patch.dict(Buildbot.icons_for_queues_mapping, {'mac': 'buildOnly', 'mac-wk2': 'testOnly', 'webkitpy': 'testOnly', 'mac-swift': 'buildOnly', 'mac-swift-wk2': 'testOnly'}),
         ]:
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -155,3 +156,22 @@ class SkippedBuildBubbleTest(TestCase):
         bubble = StatusBubble()._build_bubble(self.change(), 'mac')
         self.assertEqual(bubble['state'], 'skipped')
         self.assertIn(StatusBubble.NO_RELEVANT_CHANGES_MESSAGE, bubble['details_message'])
+
+    def test_build_skipped_for_an_untested_branch_is_hidden(self):
+        save_queue_build('mac-swift', 1, Buildbot.SKIPPED, state_string=self.UNTESTED_BRANCH)
+        self.assertEqual(GitHubEWS().github_status_for_buildbot_queue(self.change(), 'mac-swift'), '| ')
+        self.assertIsNone(StatusBubble()._build_bubble(self.change(), 'mac-swift'))
+
+    def test_tester_of_a_build_skipped_for_an_untested_branch_is_hidden(self):
+        save_queue_build('mac-swift', 1, Buildbot.SKIPPED, state_string=self.UNTESTED_BRANCH)
+        self.assertEqual(GitHubEWS().github_status_for_buildbot_queue(self.change(), 'mac-swift-wk2'), '| ')
+        self.assertIsNone(StatusBubble()._build_bubble(self.change(), 'mac-swift-wk2'))
+
+    def test_comment_omits_rows_with_only_hidden_queues(self):
+        save_queue_build('mac', 1, Buildbot.SUCCESS)
+        save_queue_build('mac-swift', 2, Buildbot.SKIPPED, state_string=self.UNTESTED_BRANCH)
+        with mock.patch.object(GitHubEWS, 'STATUS_BUBBLE_ROWS', [['', '', 'mac', '', ''], ['', '', 'mac-swift', '', ''], ['', '', 'mac-swift-wk2', '', '']]):
+            comment, _ = GitHubEWS().generate_comment_text_for_change(self.change())
+        rows = comment.split('\n')[4:]
+        self.assertEqual(len(rows), 1)
+        self.assertIn(f'{StatusBubble.BUILDER_ICON} mac]', rows[0])
