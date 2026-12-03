@@ -197,8 +197,8 @@ void PolicyChecker::checkNavigationPolicy(ResourceRequest&& request, const Resou
         return;
     }
 
-    // A committed loader here means the page is in the back/forward cache. If restored, it keeps its URL, so filtering
-    // would make the client approve a different URL than the one the provisional load reports.
+    // A committed loader here means the page is in the back/forward cache. If restored, it keeps its URL, so rewriting
+    // the URL would make the client approve a different URL than the one the provisional load reports.
     bool hasCachedPage = isSameDocumentNavigation == IsSameDocumentNavigation::No && isBackForwardLoadType(m_loadType) && loader->isCommitted();
 
     // Filter only if top-level navigation and the URL was not previously filtered.
@@ -341,7 +341,7 @@ void PolicyChecker::checkNavigationPolicy(ResourceRequest&& request, const Resou
 #if ENABLE(CONTENT_EXTENSIONS)
     RefPtr userContentProvider = frame->userContentProvider();
     RefPtr page = frame->page();
-    if (RefPtr documentLoader = frame->loader().documentLoader(); page && userContentProvider && documentLoader && documentLoader->hasActiveContentRuleListActions()) {
+    if (RefPtr documentLoader = frame->loader().documentLoader(); page && userContentProvider && documentLoader && documentLoader->hasActiveContentRuleListActions() && !hasCachedPage) {
         // FIXME: <https://webkit.org/b/297553> Ideally, we should be doing this in CachedResourceLoader.
         auto resourceType = frame->isMainFrame() ? ContentExtensions::ResourceType::TopDocument : ContentExtensions::ResourceType::ChildDocument;
         auto results = userContentProvider->processContentRuleListsForLoad(*page, request.url(), resourceType, *documentLoader);

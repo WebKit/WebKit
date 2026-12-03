@@ -31,6 +31,7 @@
 #import "Helpers/cocoa/TestCocoa.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestUIDelegate.h"
+#import "Helpers/cocoa/TestWKWebView.h"
 #import "TestURLSchemeHandler.h"
 #import <WebKit/WKContentRuleList.h>
 #import <WebKit/WKContentRuleListStorePrivate.h>
@@ -1361,6 +1362,66 @@ TEST_F(WKContentRuleListStoreTest, MainResourceCrossOriginRedirectFromLoadedPage
     EXPECT_WK_STREQ([webView _test_waitForAlert], "loaded replacement successfully: https://apple.com/after_redirect");
     [webView goBack];
     EXPECT_WK_STREQ([webView _test_waitForAlert], "original page loaded");
+}
+
+TEST_F(WKContentRuleListStoreTest, MainResourceCrossOriginRedirectWhenRestoringFromBackForwardCache)
+{
+    using namespace TestWebKitAPI;
+    HTTPServer server({
+        { "/first"_s, { "<script>addEventListener('pageshow', event => window.wasPersisted = event.persisted)</script>"_s } },
+        { "/second"_s, { "second"_s } },
+        { "/after_redirect"_s, { "after redirect"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto list = compileContentRuleList(R"JSON(
+        [ {
+            "action": { "type": "redirect", "redirect": { "regex-substitution": "https://apple.com/after_redirect" } },
+            "trigger": { "url-filter": "before_redirect" }
+        } ]
+    )JSON");
+
+    auto configuration = server.httpsProxyConfiguration();
+    [[configuration userContentController] addContentRuleList:list.get()];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSZeroRect configuration:configuration]);
+
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    delegate.get().decidePolicyForNavigationActionWithPreferences = ^(WKNavigationAction *, WKWebpagePreferences *preferences, void (^decisionHandler)(WKNavigationActionPolicy, WKWebpagePreferences *)) {
+        preferences._activeContentRuleListActionPatterns = @{
+            @"testidentifier": [NSSet setWithObject:@"https://webkit.org/*"]
+        };
+        decisionHandler(WKNavigationActionPolicyAllow, preferences);
+    };
+    [delegate allowAnyTLSCertificate];
+    webView.get().navigationDelegate = delegate.get();
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://webkit.org/first"]]];
+    [delegate waitForDidFinishNavigation];
+
+    [webView objectByEvaluatingJavaScript:@"history.replaceState(null, '', '/before_redirect'); true"];
+    EXPECT_WK_STREQ("https://webkit.org/before_redirect", [webView URL].absoluteString);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://webkit.org/second"]]];
+    [delegate waitForDidFinishNavigation];
+
+    __block bool didFinishNavigation = false;
+    __block bool didTerminateWebProcess = false;
+    __block bool done = false;
+    delegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        didFinishNavigation = true;
+        done = true;
+    };
+    delegate.get().webContentProcessDidTerminate = ^(WKWebView *, _WKProcessTerminationReason) {
+        didTerminateWebProcess = true;
+        done = true;
+    };
+
+    [webView goBack];
+    Util::run(&done);
+
+    ASSERT_FALSE(didTerminateWebProcess);
+    EXPECT_TRUE(didFinishNavigation);
+    EXPECT_WK_STREQ("https://webkit.org/before_redirect", [webView URL].absoluteString);
+    EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"window.wasPersisted"] boolValue]);
 }
 
 TEST_F(WKContentRuleListStoreTest, NullPatternSet)

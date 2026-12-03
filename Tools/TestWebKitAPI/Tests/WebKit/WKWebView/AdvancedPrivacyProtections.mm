@@ -536,6 +536,45 @@ TEST(AdvancedPrivacyProtections, DoNotRemoveTrackingQueryParametersWhenRestoring
     EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"window.wasPersisted"] boolValue]);
 }
 
+TEST(AdvancedPrivacyProtections, RemoveTrackingQueryParametersWhenGoingBackWithoutBackForwardCache)
+{
+    [TestProtocol registerWithScheme:@"https"];
+    QueryParameterRequestSwizzler swizzler { @[ @"foo", @"bar", @"baz" ], @[ @"", @"", @"" ], @[ @"", @"", @"" ] };
+
+    auto webView = createWebViewWithAdvancedPrivacyProtections();
+    [[[webView configuration] preferences] _setUsesPageCache:NO];
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [webView setNavigationDelegate:navigationDelegate.get()];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://webkit.org/first"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    [webView objectByEvaluatingJavaScript:@"history.replaceState(null, '', '?foo=10&garply=20'); true"];
+    EXPECT_WK_STREQ("https://webkit.org/first?foo=10&garply=20", [webView URL].absoluteString);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://webkit.org/second"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    bool didFinishNavigation = false;
+    bool didTerminateWebProcess = false;
+    bool done = false;
+    [navigationDelegate setDidFinishNavigation:[&](WKWebView *, WKNavigation *) {
+        didFinishNavigation = true;
+        done = true;
+    }];
+    [navigationDelegate setWebContentProcessDidTerminate:[&](WKWebView *, _WKProcessTerminationReason) {
+        didTerminateWebProcess = true;
+        done = true;
+    }];
+
+    [webView goBack];
+    Util::run(&done);
+
+    EXPECT_FALSE(didTerminateWebProcess);
+    EXPECT_TRUE(didFinishNavigation);
+    EXPECT_WK_STREQ("https://webkit.org/first?garply=20", [webView URL].absoluteString);
+}
+
 TEST(AdvancedPrivacyProtections, RemoveTrackingQueryParametersForMainFrameMainResourcesOnly)
 {
     [TestProtocol registerWithScheme:@"https"];
