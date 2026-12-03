@@ -72,7 +72,7 @@ Ref<SourceBufferPrivateGStreamer> SourceBufferPrivateGStreamer::create(MediaSour
 SourceBufferPrivateGStreamer::SourceBufferPrivateGStreamer(MediaSourcePrivateGStreamer& mediaSource, const ContentType& contentType)
     : SourceBufferPrivate(mediaSource)
     , m_type(contentType)
-    , m_appendPipeline(makeUnique<AppendPipeline>(*this, *player()))
+    , m_appendPipeline(makeUnique<AppendPipeline>(*this))
 #if !RELEASE_LOG_DISABLED
     , m_logger(mediaSource.logger())
     , m_logIdentifier(mediaSource.nextSourceBufferLogIdentifier())
