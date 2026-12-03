@@ -65,5 +65,6 @@ messages -> WebAutomationSessionProxy {
     EnsureRealmForInitialEmptyDocument(WebCore::PageIdentifier pageID)
     ReloadFrame(WebCore::FrameIdentifier frameID, OptionSet<WebCore::ReloadOption> reloadOptions)
     RectForBidiScreenshot(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, bool documentOrigin, std::optional<WebCore::FloatRect> clip, std::optional<double> maxWidth, std::optional<double> maxHeight) -> (std::optional<String> errorType, WebCore::IntRect rect, WebCore::IntSize bitmapSize)
+    SetLogEntriesEnabled(bool enabled)
 #endif
 }

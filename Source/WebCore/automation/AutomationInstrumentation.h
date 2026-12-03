@@ -55,7 +55,8 @@ class WEBCORE_EXPORT AutomationInstrumentationClient : public AbstractRefCounted
 public:
     virtual ~AutomationInstrumentationClient() = default;
 
-    virtual void addMessageToConsole(FrameIdentifier, const JSC::MessageSource&, const JSC::MessageLevel&, const String&, const JSC::MessageType&, const WallTime&) = 0;
+    // Can run script, to serialize the message's arguments.
+    virtual void addMessageToConsole(FrameIdentifier, const Inspector::ConsoleMessage&) = 0;
     // The window identifies the realm: a frame gets a new window with each new document, and the window's JS global object
     // may not exist yet.
     virtual void scriptRealmCreated(FrameIdentifier, const GlobalWindowIdentifier&, const SecurityOriginData&) = 0;

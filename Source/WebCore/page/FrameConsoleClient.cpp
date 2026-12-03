@@ -227,11 +227,13 @@ void FrameConsoleClient::messageWithTypeAndLevel(MessageType type, MessageLevel 
     if (level == MessageLevel::Error && domGlobalObject && domGlobalObject->hasScriptErrorCallbacks())
         domGlobalObject->invokeScriptErrorCallbacks(messageText, url, lineNumber, columnNumber);
 
+    // Automation runs script, which can remove the frame and this client with it.
+    Ref frame = m_frame;
+
 #if ENABLE(WEBDRIVER_BIDI)
-    AutomationInstrumentation::addMessageToConsole(m_frame->frameID(), message);
+    AutomationInstrumentation::addMessageToConsole(frame->frameID(), message);
 #endif
 
-    Ref frame = m_frame.get();
     InspectorInstrumentation::addMessageToConsole(frame.get(), WTF::move(message));
 
     RefPtr page = frame->page();
@@ -252,6 +254,8 @@ void FrameConsoleClient::messageWithTypeAndLevel(MessageType type, MessageLevel 
         ConsoleClient::printConsoleMessageWithArguments(MessageSource::ConsoleAPI, type, level, lexicalGlobalObject, WTF::move(arguments));
 }
 
+// FIXME: WebDriver BiDi's log.entryAdded should report count(), countReset(), time(), timeLog() and timeEnd() too. Their
+// counters and timers only exist in Web Inspector's console agent, which only runs when developer extras are enabled.
 void FrameConsoleClient::count(JSC::JSGlobalObject* lexicalGlobalObject, const String& label)
 {
     Ref frame = m_frame.get();
