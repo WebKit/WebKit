@@ -143,10 +143,10 @@ static unsigned crashCount = 0;
 @end
 
 @interface PSONNavigationDelegate : NSObject <WKNavigationDelegatePrivate> {
-    @public void (^decidePolicyForNavigationAction)(WKNavigationAction *, void (^)(WKNavigationActionPolicy));
-    @public void (^didStartProvisionalNavigationHandler)();
-    @public void (^didCommitNavigationHandler)();
-    @public void (^didSameDocumentNavigationHandler)();
+    @public BlockPtr<void(WKNavigationAction *, void (^)(WKNavigationActionPolicy))> decidePolicyForNavigationAction;
+    @public BlockPtr<void()> didStartProvisionalNavigationHandler;
+    @public BlockPtr<void()> didCommitNavigationHandler;
+    @public BlockPtr<void()> didSameDocumentNavigationHandler;
 }
 @end
 
@@ -172,8 +172,8 @@ static unsigned crashCount = 0;
 
 - (void)_webView:(WKWebView *)webView navigation:(WKNavigation *)navigation didSameDocumentNavigation:(_WKSameDocumentNavigationType)navigationType
 {
-    if (didSameDocumentNavigationHandler) {
-        didSameDocumentNavigationHandler();
+    if (auto handler = didSameDocumentNavigationHandler) {
+        handler();
         return;
     }
 
@@ -193,22 +193,22 @@ static unsigned crashCount = 0;
 - (void)webView:(WKWebView *)webView didStartProvisionalNavigation:(WKNavigation *)navigation
 {
     didStartProvisionalLoad = true;
-    if (didStartProvisionalNavigationHandler)
-        didStartProvisionalNavigationHandler();
+    if (auto handler = didStartProvisionalNavigationHandler)
+        handler();
 }
 
 - (void)webView:(WKWebView *)webView didCommitNavigation:(WKNavigation *)navigation
 {
-    if (didCommitNavigationHandler)
-        didCommitNavigationHandler();
+    if (auto handler = didCommitNavigationHandler)
+        handler();
 }
 
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler
 {
     ++numberOfDecidePolicyCalls;
     seenPIDs.add([webView _webProcessIdentifier]);
-    if (decidePolicyForNavigationAction)
-        decidePolicyForNavigationAction(navigationAction, decisionHandler);
+    if (auto handler = decidePolicyForNavigationAction)
+        handler(navigationAction, decisionHandler);
     else
         decisionHandler(WKNavigationActionPolicyAllow);
     didRepondToPolicyDecisionCall = true;
@@ -9677,11 +9677,11 @@ TEST(ProcessSwap, DestinationProcessTerminationDuringProcessSwap)
     TestWebKitAPI::Util::run(&done);
     done = false;
 
-    navigationDelegate->decidePolicyForNavigationAction = [webkitPID](WKNavigationAction *, void (^decisionHandler)(WKNavigationActionPolicy)) {
+    navigationDelegate->decidePolicyForNavigationAction = makeBlockPtr([webkitPID](WKNavigationAction *, void (^decisionHandler)(WKNavigationActionPolicy)) {
         decisionHandler(WKNavigationActionPolicyAllow);
 
         kill(webkitPID, 9);
-    };
+    });
 
     // The navigation may or may not finish depending on timing.
     // Depending on when we get notified of the process termination, we may cancel the provisional load.
@@ -9716,11 +9716,11 @@ TEST(ProcessSwap, MemoryPressureDuringProcessSwap)
     TestWebKitAPI::Util::run(&done);
     done = false;
 
-    navigationDelegate->decidePolicyForNavigationAction = [](WKNavigationAction *, void (^decisionHandler)(WKNavigationActionPolicy)) {
+    navigationDelegate->decidePolicyForNavigationAction = makeBlockPtr([](WKNavigationAction *, void (^decisionHandler)(WKNavigationActionPolicy)) {
         decisionHandler(WKNavigationActionPolicyAllow);
 
         notify_post("org.WebKit.lowMemory");
-    };
+    });
 
     // The navigation may or may not finish depending on timing.
     // Back/Forward cache processes exit on memory pressure, which may cancel the provisional load.
@@ -10218,14 +10218,14 @@ TEST(ProcessSwap, ChangeViewSizeDuringNavigationActionPolicyDecision)
     TestWebKitAPI::Util::run(&done);
     done = false;
 
-    navigationDelegate->decidePolicyForNavigationAction = [webView](WKNavigationAction *, void (^decisionHandler)(WKNavigationActionPolicy)) {
+    navigationDelegate->decidePolicyForNavigationAction = makeBlockPtr([webView](WKNavigationAction *, void (^decisionHandler)(WKNavigationActionPolicy)) {
         decisionHandler(WKNavigationActionPolicyAllow);
 
         constexpr auto estimatedDelayForWebProcessLaunch = 5_ms;
         RunLoop::mainSingleton().dispatchAfter(estimatedDelayForWebProcessLaunch, [webView] {
             [webView setFrame:CGRectMake(0, 0, 320, 568)];
         });
-    };
+    });
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.apple.com/destination.html"]]];
     TestWebKitAPI::Util::run(&done);

@@ -41,6 +41,7 @@
 #import <WebKit/_WKProcessPoolConfiguration.h>
 #import <WebKit/_WKUserStyleSheet.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
+#import <wtf/BlockPtr.h>
 #import <wtf/FileSystem.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/text/WTFString.h>
@@ -62,7 +63,7 @@ static RetainPtr<WKWebView> localStorageCreatedWebView;
 @end
 
 @interface LocalStorageNavigationDelegate : NSObject <WKNavigationDelegate, WKUIDelegate> {
-    @public void (^decidePolicyForNavigationActionHandler)(WKNavigationAction *, WKWebpagePreferences *, void (^)(WKNavigationActionPolicy, WKWebpagePreferences *));
+    @public BlockPtr<void(WKNavigationAction *, WKWebpagePreferences *, void (^)(WKNavigationActionPolicy, WKWebpagePreferences *))> decidePolicyForNavigationActionHandler;
 }
 @end
 
@@ -77,8 +78,8 @@ static RetainPtr<WKWebView> localStorageCreatedWebView;
 
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction preferences:(WKWebpagePreferences *)preferences decisionHandler:(void (^)(WKNavigationActionPolicy, WKWebpagePreferences *))decisionHandler
 {
-    if (decidePolicyForNavigationActionHandler)
-        decidePolicyForNavigationActionHandler(navigationAction, preferences, decisionHandler);
+    if (auto handler = decidePolicyForNavigationActionHandler)
+        handler(navigationAction, preferences, decisionHandler);
     else
         decisionHandler(WKNavigationActionPolicyAllow, preferences);
 }

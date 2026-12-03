@@ -4625,11 +4625,7 @@ static constexpr auto ServiceWorkerWindowClientNavigateJS =
 
 static bool shouldServiceWorkerPSONNavigationDelegateAllowNavigation = true;
 static bool shouldServiceWorkerPSONNavigationDelegateAllowNavigationResponse = true;
-@interface ServiceWorkerPSONNavigationDelegate : NSObject <WKNavigationDelegatePrivate> {
-    @public void (^decidePolicyForNavigationAction)(WKNavigationAction *, void (^)(WKNavigationActionPolicy));
-    @public void (^didStartProvisionalNavigationHandler)();
-    @public void (^didCommitNavigationHandler)();
-}
+@interface ServiceWorkerPSONNavigationDelegate : NSObject <WKNavigationDelegatePrivate>
 @end
 
 @implementation ServiceWorkerPSONNavigationDelegate
