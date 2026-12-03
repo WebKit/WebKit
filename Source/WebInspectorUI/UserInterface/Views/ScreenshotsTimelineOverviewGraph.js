@@ -33,9 +33,11 @@ WI.ScreenshotsTimelineOverviewGraph = class ScreenshotsTimelineOverviewGraph ext
         super(timelineOverview);
 
         this.element.classList.add("screenshots");
+        this.element.addEventListener("click", this._handleClick.bind(this));
 
         this._screenshotsTimeline = timeline;
 
+        this._imageGeometries = [];
         this._lastSelectedRecordInLayout = null;
 
         this.reset();
@@ -52,7 +54,9 @@ WI.ScreenshotsTimelineOverviewGraph = class ScreenshotsTimelineOverviewGraph ext
     {
         super.reset();
 
-        this._imageElementForRecord = new WeakMap;
+        this._imageForRecord = new WeakMap;
+        this._imageGeometries = [];
+        this._lastSelectedRecordInLayout = null;
     }
 
     layout()
@@ -63,48 +67,44 @@ WI.ScreenshotsTimelineOverviewGraph = class ScreenshotsTimelineOverviewGraph ext
             return;
 
         let secondsPerPixel = this.timelineOverview.secondsPerPixel;
+        let imageItems = [];
+        let selectedImageItem = null;
 
-        let records = this._visibleRecords();
-        let childElements = this.element.children;
-
-        for (let i = 0; i < records.length; ++i) {
-            let record = records[i];
-            let recordElement = this._imageElementForRecord.getOrInsertComputed(record, () => {
-                let imageElement = document.createElement("img");
-
-                imageElement.hidden = true;
-                imageElement.addEventListener("load", (event) => {
-                    imageElement.hidden = false;
+        for (let record of this._visibleRecords()) {
+            let image = this._imageForRecord.getOrInsertComputed(record, () => {
+                let image = new Image;
+                image.addEventListener("load", () => {
+                    this.needsLayout();
                 }, {once: true});
-                imageElement.src = record.imageData;
-
-                imageElement.addEventListener("click", (event) => {
-                    // Ensure that the container "click" listener added by `WI.TimelineOverview` isn't called.
-                    event.__timelineRecordClickEventHandled = true;
-
-                    this.selectedRecord = record;
-                });
-
-                return imageElement;
+                image.src = record.imageData;
+                return image;
             });
 
-            if (childElements[i] !== recordElement)
-                this.element.insertBefore(recordElement, childElements[i] || null);
+            if (!image.complete || !image.naturalWidth || !image.naturalHeight)
+                continue;
 
-            recordElement.style.left = (record.endTime - this.startTime) / secondsPerPixel + "px";
-            recordElement.height = this.height;
+            let height = this.canvasHeight;
+            let imageItem = {
+                record,
+                image,
+                x: (record.endTime - this.startTime) / secondsPerPixel,
+                width: image.naturalWidth / image.naturalHeight * height,
+                height,
+            };
+
+            if (record === this.selectedRecord)
+                selectedImageItem = imageItem;
+            else
+                imageItems.push(imageItem);
         }
 
-        while (childElements.length > records.length)
-            childElements[records.length].remove();
+        if (selectedImageItem)
+            imageItems.push(selectedImageItem);
 
-        if (this._lastSelectedRecordInLayout)
-            this._imageElementForRecord.get(this._lastSelectedRecordInLayout)?.classList.remove("selected");
-
+        this._imageGeometries = imageItems;
         this._lastSelectedRecordInLayout = this.selectedRecord;
 
-        if (this._lastSelectedRecordInLayout)
-            this._imageElementForRecord.get(this._lastSelectedRecordInLayout)?.classList.add("selected");
+        this.updateCanvas();
     }
 
     updateSelectedRecord()
@@ -114,12 +114,47 @@ WI.ScreenshotsTimelineOverviewGraph = class ScreenshotsTimelineOverviewGraph ext
         if (this._lastSelectedRecordInLayout !== this.selectedRecord) {
             // Since we don't have the exact element to re-style with a selected appearance
             // we trigger another layout to re-layout the graph and provide additional
-            // styles for the column for the selected record.
+            // styles for the image for the selected record.
             this.needsLayout();
         }
     }
 
+    drawCanvas(context)
+    {
+        let borderColor = this.cssVariableValue("--border-color");
+        let selectedBorderColor = this.cssVariableValue("--glyph-color-active");
+
+        for (let item of this._imageGeometries) {
+            this.drawCanvasImage(context, item.image, item.x, 0, item.width, item.height);
+
+            context.strokeStyle = item.record === this.selectedRecord ? selectedBorderColor : borderColor;
+            context.lineWidth = 1;
+            context.strokeRect(item.x + 0.5, 0.5, item.width - 1, item.height - 1);
+        }
+    }
+
     // Private
+
+    _handleClick(event)
+    {
+        let {x, y} = this.canvasPositionForEvent(event);
+        let item = null;
+        for (let i = this._imageGeometries.length - 1; i >= 0; --i) {
+            let candidate = this._imageGeometries[i];
+            if (x >= candidate.x && x <= candidate.x + candidate.width && y >= 0 && y <= candidate.height) {
+                item = candidate;
+                break;
+            }
+        }
+
+        if (!item)
+            return;
+
+        // Ensure that the container "click" listener added by `WI.TimelineOverview` isn't called.
+        event.__timelineRecordClickEventHandled = true;
+
+        this.selectedRecord = item.record;
+    }
 
     _visibleRecords()
     {

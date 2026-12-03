@@ -23,7 +23,7 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-WI.MediaTimelineOverviewGraph = class MediaTimelineOverviewGraph extends WI.TimelineOverviewGraph
+WI.MediaTimelineOverviewGraph = class MediaTimelineOverviewGraph extends WI.RecordBarTimelineOverviewGraph
 {
     constructor(timeline, timelineOverview)
     {
@@ -57,21 +57,11 @@ WI.MediaTimelineOverviewGraph = class MediaTimelineOverviewGraph extends WI.Time
 
         this._recordsWithoutStartTime = new Set;
 
-        this.element.removeChildren();
-
         this._nextDumpRow = 0;
         this._timelineRecordGridRows = [];
 
-        for (let i = 0; i < MediaTimelineOverviewGraph.maximumRowCount; ++i) {
-            let rowElement = this.element.appendChild(document.createElement("div"));
-            rowElement.className = "graph-row";
-
-            this._timelineRecordGridRows.push({
-                records: [],
-                recordBars: [],
-                element: rowElement,
-            });
-        }
+        for (let i = 0; i < MediaTimelineOverviewGraph.maximumRowCount; ++i)
+            this._timelineRecordGridRows.push([]);
     }
 
     // Protected
@@ -83,15 +73,16 @@ WI.MediaTimelineOverviewGraph = class MediaTimelineOverviewGraph extends WI.Time
         if (this.hidden)
             return;
 
-        for (let {records, recordBars, element} of this._timelineRecordGridRows)
-            this.layoutRecordBars(element, recordBars, records);
-    }
+        let graphWidth = this.timelineOverview.scrollContainerWidth;
+        if (isNaN(graphWidth)) {
+            this.clearCanvas();
+            return;
+        }
 
-    updateSelectedRecord()
-    {
-        super.updateSelectedRecord();
-
-        this.updateSelectedRecordBar(Array.from(this._timelineRecordGridRows, ({recordBars}) => recordBars));
+        this.beginRecordBarLayout();
+        for (let i = 0; i < this._timelineRecordGridRows.length; ++i)
+            this.addRecordBars(this._timelineRecordGridRows[i], 3 + i * 5, 4, 3);
+        this.updateCanvas();
     }
 
     // Private
@@ -120,7 +111,7 @@ WI.MediaTimelineOverviewGraph = class MediaTimelineOverviewGraph extends WI.Time
 
         // Try to find a row that has room and does not overlap a previous record.
         for (let i = 0; i < this._timelineRecordGridRows.length; ++i) {
-            let records = this._timelineRecordGridRows[i].records;
+            let records = this._timelineRecordGridRows[i];
             let lastRecord = records.lastValue;
             if (!lastRecord || lastRecord.endTime + minimumBarPaddingTime <= record.startTime) {
                 insertObjectIntoSortedArray(record, records, compareByStartTime);
@@ -131,7 +122,7 @@ WI.MediaTimelineOverviewGraph = class MediaTimelineOverviewGraph extends WI.Time
 
         // Try to find a row that does not overlap a previous record's active time, but it can overlap the inactive time.
         for (let i = 0; i < this._timelineRecordGridRows.length; ++i) {
-            let records = this._timelineRecordGridRows[i].records;
+            let records = this._timelineRecordGridRows[i];
             let lastRecord = records.lastValue;
             console.assert(lastRecord);
             if (lastRecord.usesActiveStartTime && lastRecord.activeStartTime + minimumBarPaddingTime <= record.startTime) {
@@ -144,7 +135,7 @@ WI.MediaTimelineOverviewGraph = class MediaTimelineOverviewGraph extends WI.Time
         // We didn't find a empty spot, so dump into the designated dump row.
         if (this._nextDumpRow >= MediaTimelineOverviewGraph.maximumRowCount)
             this._nextDumpRow = 0;
-        insertObjectIntoSortedArray(record, this._timelineRecordGridRows[this._nextDumpRow++].records, compareByStartTime);
+        insertObjectIntoSortedArray(record, this._timelineRecordGridRows[this._nextDumpRow++], compareByStartTime);
     }
 
     _handleRecordAdded(event)

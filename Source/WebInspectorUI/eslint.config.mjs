@@ -100,6 +100,7 @@ export default [
                 "WebGLRenderingContext": "readonly",
                 "WebKitPoint": "writable",
                 "WebSocket": "readonly",
+                "WheelEvent": "readonly",
                 "window": "readonly",
                 "Worker": "readonly",
                 "XPathResult": "readonly",

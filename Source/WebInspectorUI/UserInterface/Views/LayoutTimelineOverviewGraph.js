@@ -23,7 +23,7 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-WI.LayoutTimelineOverviewGraph = class LayoutTimelineOverviewGraph extends WI.TimelineOverviewGraph
+WI.LayoutTimelineOverviewGraph = class LayoutTimelineOverviewGraph extends WI.RecordBarTimelineOverviewGraph
 {
     constructor(timeline, timelineOverview)
     {
@@ -46,18 +46,8 @@ WI.LayoutTimelineOverviewGraph = class LayoutTimelineOverviewGraph extends WI.Ti
     {
         super.reset();
 
-        function createRecordRow()
-        {
-            var element = document.createElement("div");
-            element.className = "graph-row";
-            this.element.appendChild(element);
-            return {element, recordBars: [], records: []};
-        }
-
-        this.element.removeChildren();
-
-        this._timelineLayoutRecordRow = createRecordRow.call(this);
-        this._timelinePaintRecordRow = createRecordRow.call(this);
+        this._timelineLayoutRecords = [];
+        this._timelinePaintRecords = [];
     }
 
     // Protected
@@ -69,15 +59,16 @@ WI.LayoutTimelineOverviewGraph = class LayoutTimelineOverviewGraph extends WI.Ti
         if (this.hidden)
             return;
 
-        for (let {element, recordBars, records} of [this._timelinePaintRecordRow, this._timelineLayoutRecordRow])
-            this.layoutRecordBars(element, recordBars, records);
-    }
+        let graphWidth = this.timelineOverview.scrollContainerWidth;
+        if (isNaN(graphWidth)) {
+            this.clearCanvas();
+            return;
+        }
 
-    updateSelectedRecord()
-    {
-        super.updateSelectedRecord();
-
-        this.updateSelectedRecordBar([this._timelineLayoutRecordRow.recordBars, this._timelinePaintRecordRow.recordBars]);
+        this.beginRecordBarLayout();
+        this.addRecordBars(this._timelineLayoutRecords, 4, 12, 2, true);
+        this.addRecordBars(this._timelinePaintRecords, 20, 12, 2, true);
+        this.updateCanvas();
     }
 
     // Private
@@ -95,8 +86,8 @@ WI.LayoutTimelineOverviewGraph = class LayoutTimelineOverviewGraph extends WI.Ti
     _processRecord(layoutTimelineRecord)
     {
         if (layoutTimelineRecord.eventType === WI.LayoutTimelineRecord.EventType.Paint || layoutTimelineRecord.eventType === WI.LayoutTimelineRecord.EventType.Composite)
-            this._timelinePaintRecordRow.records.push(layoutTimelineRecord);
+            this._timelinePaintRecords.push(layoutTimelineRecord);
         else
-            this._timelineLayoutRecordRow.records.push(layoutTimelineRecord);
+            this._timelineLayoutRecords.push(layoutTimelineRecord);
     }
 };

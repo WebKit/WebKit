@@ -41,6 +41,8 @@ WI.TimelineOverviewGraph = class TimelineOverviewGraph extends WI.View
         this._scheduledSelectedRecordLayoutUpdateIdentifier = undefined;
         this._selected = false;
         this._hidden = false;
+        this._computedStyle = null;
+        this._cachedCSSVariableValues = new Map;
     }
 
     // Public
@@ -175,9 +177,7 @@ WI.TimelineOverviewGraph = class TimelineOverviewGraph extends WI.View
         this._hidden = hidden;
 
         this.element.classList.toggle("hidden", this._hidden);
-
-        if (!this._hidden)
-            this.updateLayout();
+        this._timelineOverview.needsLayout();
     }
 
     get selectedRecord()
@@ -235,11 +235,13 @@ WI.TimelineOverviewGraph = class TimelineOverviewGraph extends WI.View
 
         this._selected = x;
         this.element.classList.toggle("selected", this._selected);
+        this.invalidateCSSVariableValues();
+        this.needsLayout();
     }
 
     reset()
     {
-        // Implemented by sub-classes if needed.
+        this.clearCanvas();
     }
 
     recordWasFiltered(record, filtered)
@@ -272,6 +274,58 @@ WI.TimelineOverviewGraph = class TimelineOverviewGraph extends WI.View
 
     // Protected
 
+    get canvasHeight()
+    {
+        return this._timelineOverview.canvasHeightForOverviewGraph(this);
+    }
+
+    clearCanvas()
+    {
+        this._timelineOverview.clearCanvas(this);
+    }
+
+    updateCanvas()
+    {
+        this._timelineOverview.updateCanvas(this);
+    }
+
+    cssVariableValue(property)
+    {
+        let value = this._cachedCSSVariableValues.get(property);
+        if (value !== undefined)
+            return value;
+
+        this._computedStyle ||= window.getComputedStyle(this.element);
+        value = this._computedStyle.getPropertyValue(property).trim();
+        this._cachedCSSVariableValues.set(property, value);
+        return value;
+    }
+
+    invalidateCSSVariableValues()
+    {
+        this._computedStyle = null;
+        this._cachedCSSVariableValues.clear();
+    }
+
+    drawCanvasImage(context, image, x, y, width, height)
+    {
+        if (WI.resolvedLayoutDirection() !== WI.LayoutDirection.RTL) {
+            context.drawImage(image, x, y, width, height);
+            return;
+        }
+
+        context.save();
+        context.translate(2 * x + width, 0);
+        context.scale(-1, 1);
+        context.drawImage(image, x, y, width, height);
+        context.restore();
+    }
+
+    canvasPositionForEvent(event)
+    {
+        return this._timelineOverview.canvasPositionForEventInGraph(this, event);
+    }
+
     updateSelectedRecord()
     {
         // Implemented by sub-classes if needed.
@@ -291,32 +345,18 @@ WI.TimelineOverviewGraph = class TimelineOverviewGraph extends WI.View
         this.selectedRecordBar = null;
     }
 
-    layoutRecordBars(rowElement, recordBars, ...recordsToCombine)
+    layoutRecordBars(createBar, ...recordsToCombine)
     {
-        let secondsPerPixel = this.timelineOverview.secondsPerPixel;
-        let recordBarIndex = 0;
-
-        let createBar = (records, renderMode) => {
-            let timelineRecordBar = recordBars[recordBarIndex];
-            if (!timelineRecordBar)
-                timelineRecordBar = recordBars[recordBarIndex] = new WI.TimelineRecordBar(this, records, renderMode);
-            else {
-                timelineRecordBar.renderMode = renderMode;
-                timelineRecordBar.records = records;
-            }
-            timelineRecordBar.refresh(this);
-            if (!timelineRecordBar.element.parentNode)
-                rowElement.appendChild(timelineRecordBar.element);
-            ++recordBarIndex;
-        };
-
         for (let records of recordsToCombine)
-            WI.TimelineRecordBar.createCombinedBars(records, secondsPerPixel, this, createBar);
+            WI.TimelineRecordBar.createCombinedBars(records, this.secondsPerPixel, this, createBar);
+    }
 
-        for (; recordBarIndex < recordBars.length; ++recordBarIndex) {
-            recordBars[recordBarIndex].records = null;
-            recordBars[recordBarIndex].element.remove();
-        }
+    canvasColorStyles(cssPrefix)
+    {
+        return {
+            fill: this.cssVariableValue(`${cssPrefix}-fill-color`),
+            stroke: this.cssVariableValue(`${cssPrefix}-stroke-color`),
+        };
     }
 
     // Private

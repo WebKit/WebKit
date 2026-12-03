@@ -23,7 +23,7 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-WI.UserTimingTimelineOverviewGraph = class UserTimingTimelineOverviewGraph extends WI.TimelineOverviewGraph
+WI.UserTimingTimelineOverviewGraph = class UserTimingTimelineOverviewGraph extends WI.RecordBarTimelineOverviewGraph
 {
     constructor(timeline, timelineOverview)
     {
@@ -56,21 +56,8 @@ WI.UserTimingTimelineOverviewGraph = class UserTimingTimelineOverviewGraph exten
     {
         super.reset();
 
-        this.element.removeChildren();
-
         this._nextDumpRow = 0;
-        this._timelineRecordGridRows = [];
-
-        for (let i = 0; i < UserTimingTimelineOverviewGraph.maximumRowCount; ++i) {
-            let rowElement = this.element.appendChild(document.createElement("div"));
-            rowElement.className = "graph-row";
-
-            this._timelineRecordGridRows.push({
-                records: [],
-                recordBars: [],
-                element: rowElement,
-            });
-        }
+        this._timelineRecordGridRows = Array.from({length: UserTimingTimelineOverviewGraph.maximumRowCount}, () => []);
     }
 
     // Protected
@@ -82,15 +69,15 @@ WI.UserTimingTimelineOverviewGraph = class UserTimingTimelineOverviewGraph exten
         if (this.hidden)
             return;
 
-        for (let {records, recordBars, element} of this._timelineRecordGridRows)
-            this.layoutRecordBars(element, recordBars, records);
-    }
+        if (isNaN(this.timelineOverview.scrollContainerWidth)) {
+            this.clearCanvas();
+            return;
+        }
 
-    updateSelectedRecord()
-    {
-        super.updateSelectedRecord();
-
-        this.updateSelectedRecordBar(this._timelineRecordGridRows.map(({recordBars}) => recordBars));
+        this.beginRecordBarLayout();
+        for (let [rowIndex, records] of this._timelineRecordGridRows.entries())
+            this.addRecordBars(records, 3 + rowIndex * 5, 4, 2, false);
+        this.updateCanvas();
     }
 
     // Private
@@ -107,7 +94,7 @@ WI.UserTimingTimelineOverviewGraph = class UserTimingTimelineOverviewGraph exten
 
         // Try to find a row that has room and does not overlap a previous record.
         for (let i = 0; i < this._timelineRecordGridRows.length; ++i) {
-            let records = this._timelineRecordGridRows[i].records;
+            let records = this._timelineRecordGridRows[i];
             let lastRecord = records.lastValue;
             if (!lastRecord || lastRecord.endTime + minimumBarPaddingTime <= record.startTime) {
                 insertObjectIntoSortedArray(record, records, compareByStartTime);
@@ -119,7 +106,7 @@ WI.UserTimingTimelineOverviewGraph = class UserTimingTimelineOverviewGraph exten
         // We didn't find a empty spot, so dump into the designated dump row.
         if (this._nextDumpRow >= UserTimingTimelineOverviewGraph.maximumRowCount)
             this._nextDumpRow = 0;
-        insertObjectIntoSortedArray(record, this._timelineRecordGridRows[this._nextDumpRow++].records, compareByStartTime);
+        insertObjectIntoSortedArray(record, this._timelineRecordGridRows[this._nextDumpRow++], compareByStartTime);
     }
 
     _handleRecordAdded(event)

@@ -138,6 +138,35 @@
 
     --timeline-scanner-color: hsl(0, 0%, 35%);
 
+    --timeline-record-bar-default-fill-color: hsl(0, 0%, 88%);
+    --timeline-record-bar-default-stroke-color: hsl(0, 0%, 78%);
+    --timeline-record-bar-network-fill-color: hsl(207, 63%, 67%);
+    --timeline-record-bar-network-stroke-color: hsl(202, 55%, 51%);
+    --timeline-record-bar-network-inactive-fill-color: hsl(208, 66%, 79%);
+    --timeline-record-bar-network-inactive-stroke-color: hsl(202, 57%, 68%);
+    --timeline-record-bar-layout-fill-color: hsl(0, 65%, 75%);
+    --timeline-record-bar-layout-stroke-color: hsl(0, 54%, 62%);
+    --timeline-record-bar-style-fill-color: hsl(23, 69%, 73%);
+    --timeline-record-bar-style-stroke-color: hsl(11, 54%, 62%);
+    --timeline-record-bar-paint-fill-color: hsl(76, 49%, 60%);
+    --timeline-record-bar-paint-stroke-color: hsl(79, 45%, 51%);
+    --timeline-record-bar-milestone-fill-color: hsl(172, 48%, 75%);
+    --timeline-record-bar-milestone-stroke-color: hsl(173, 46%, 45%);
+    --timeline-record-bar-script-fill-color: hsl(269, 65%, 74%);
+    --timeline-record-bar-script-stroke-color: hsl(273, 33%, 58%);
+    --timeline-record-bar-garbage-collection-fill-color: hsl(0, 0%, 70%);
+    --timeline-record-bar-garbage-collection-stroke-color: hsl(0, 0%, 55%);
+    --timeline-record-bar-media-fill-color: hsl(143, 24%, 66%);
+    --timeline-record-bar-media-stroke-color: hsl(153, 24%, 51%);
+    --timeline-record-bar-user-timing-fill-color: hsl(0, 0%, 70%);
+    --timeline-record-bar-user-timing-stroke-color: hsl(0, 0%, 55%);
+    --timeline-record-bar-user-timing-console-time-fill-color: hsl(111, 33%, 66%);
+    --timeline-record-bar-user-timing-console-time-stroke-color: hsl(111, 33%, 51%);
+
+    --timeline-record-bar-segment-focused-selected-background-color: white;
+    --timeline-record-bar-segment-focused-selected-inactive-background-color: hsl(215, 63%, 85%);
+    --timeline-record-bar-segment-focused-selected-border-color: transparent;
+
     --graph-line-color: hsla(0, 0%, var(--foreground-lightness), 0.07);
 
     --memory-javascript-fill-color: hsl(269, 65%, 75%);
