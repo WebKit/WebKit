@@ -1062,6 +1062,7 @@ webkit.org/b/185254 http/tests/xmlhttprequest/state-after-network-error.html [ D
 # Same underlying issue as the xmlhttprequest auth tests below (basic-auth-*, cross-origin-authorization, re-login, logout, ...).
 http/tests/fetch/fetch-redirect-same-origin-authorization.html [ Skip ]
 
+http/tests/cache/disk-cache/disk-cache-credentials-about-blank.html [ Failure ]
 http/tests/xmlhttprequest/basic-auth-default.html [ Failure ]
 http/tests/xmlhttprequest/basic-auth-nopassword.html [ Failure ]
 http/tests/xmlhttprequest/cross-origin-authorization.html [ Failure ]
@@ -1198,6 +1199,7 @@ webkit.org/b/263870 imported/w3c/web-platform-tests/scroll-animations/css/animat
 webkit.org/b/263870 imported/w3c/web-platform-tests/scroll-animations/scroll-timelines/scroll-timeline-range.html [ Skip ]
 
 imported/w3c/web-platform-tests/scroll-animations/scroll-timelines/setting-timeline.tentative.html [ Skip ] # Timeout Pass
+imported/w3c/web-platform-tests/scroll-animations/scroll-timelines/pseudo-element-scroll-source.html [ Skip ] # UIScript: sendEventStream
 
 imported/w3c/web-platform-tests/scroll-animations/scroll-timelines/progress-based-effect-delay.tentative.html [ ImageOnlyFailure ]
 

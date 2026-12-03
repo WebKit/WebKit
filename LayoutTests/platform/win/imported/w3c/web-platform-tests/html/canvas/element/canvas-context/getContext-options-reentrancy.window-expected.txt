@@ -1,0 +1,42 @@
+
+FAIL getContext("2d") whose options getter calls getContext("2d") Type error
+FAIL getContext("2d") whose options getter calls getContext("bitmaprenderer") Type error
+FAIL getContext("2d") whose options getter calls getContext("webgl") Type error
+FAIL getContext("2d") whose options getter calls getContext("webgl2") Type error
+PASS getContext("bitmaprenderer") whose options getter calls getContext("2d")
+PASS getContext("bitmaprenderer") whose options getter calls getContext("bitmaprenderer")
+PASS getContext("bitmaprenderer") whose options getter calls getContext("webgl")
+PASS getContext("bitmaprenderer") whose options getter calls getContext("webgl2")
+PASS getContext("webgl") whose options getter calls getContext("2d")
+PASS getContext("webgl") whose options getter calls getContext("bitmaprenderer")
+PASS getContext("webgl") whose options getter calls getContext("webgl")
+PASS getContext("webgl") whose options getter calls getContext("webgl2")
+PASS getContext("webgl2") whose options getter calls getContext("2d")
+PASS getContext("webgl2") whose options getter calls getContext("bitmaprenderer")
+PASS getContext("webgl2") whose options getter calls getContext("webgl")
+PASS getContext("webgl2") whose options getter calls getContext("webgl2")
+FAIL getContext("2d") forwards converted options once when getter leaves context mode as none Type error
+PASS getContext("bitmaprenderer") forwards converted options once when getter leaves context mode as none
+PASS getContext("webgl") forwards converted options once when getter leaves context mode as none
+PASS getContext("webgl2") forwards converted options once when getter leaves context mode as none
+FAIL Two-level nested re-entrant getContext() dispatches on the final context mode at each nesting level Type error
+FAIL getContext("2d") whose options getter calls transferControlToOffscreen() assert_throws_dom: function "() => canvas.getContext(contextId, options)" threw object "TypeError: canvas.transferControlToOffscreen is not a function. (In 'canvas.transferControlToOffscreen()', 'canvas.transferControlToOffscreen' is undefined)" that is not a DOMException InvalidStateError: property "code" is equal to undefined, expected 11
+FAIL getContext("bitmaprenderer") whose options getter calls transferControlToOffscreen() assert_throws_dom: function "() => canvas.getContext(contextId, options)" threw object "TypeError: canvas.transferControlToOffscreen is not a function. (In 'canvas.transferControlToOffscreen()', 'canvas.transferControlToOffscreen' is undefined)" that is not a DOMException InvalidStateError: property "code" is equal to undefined, expected 11
+FAIL getContext("webgl") whose options getter calls transferControlToOffscreen() assert_throws_dom: function "() => canvas.getContext(contextId, options)" threw object "TypeError: canvas.transferControlToOffscreen is not a function. (In 'canvas.transferControlToOffscreen()', 'canvas.transferControlToOffscreen' is undefined)" that is not a DOMException InvalidStateError: property "code" is equal to undefined, expected 11
+FAIL getContext("webgl2") whose options getter calls transferControlToOffscreen() assert_throws_dom: function "() => canvas.getContext(contextId, options)" threw object "TypeError: canvas.transferControlToOffscreen is not a function. (In 'canvas.transferControlToOffscreen()', 'canvas.transferControlToOffscreen' is undefined)" that is not a DOMException InvalidStateError: property "code" is equal to undefined, expected 11
+PASS getContext("2d") whose options getter throws leaves the context mode as none
+PASS getContext("bitmaprenderer") whose options getter throws leaves the context mode as none
+PASS getContext("webgl") whose options getter throws leaves the context mode as none
+PASS getContext("webgl2") whose options getter throws leaves the context mode as none
+PASS getContext("webgl2") returns null after getContext("webgl") and an earlier throwing getContext("webgl2") call
+PASS getContext("webgl") returns null after getContext("webgl2") and an earlier throwing getContext("webgl") call
+FAIL getContext() converts options even when context mode is already 2d Type error
+FAIL getContext("2d") converts options before checking placeholder context mode canvas.transferControlToOffscreen is not a function. (In 'canvas.transferControlToOffscreen()', 'canvas.transferControlToOffscreen' is undefined)
+FAIL getContext() converts options even when context mode is already bitmaprenderer Type error
+FAIL getContext("bitmaprenderer") converts options before checking placeholder context mode canvas.transferControlToOffscreen is not a function. (In 'canvas.transferControlToOffscreen()', 'canvas.transferControlToOffscreen' is undefined)
+FAIL getContext() converts options even when context mode is already webgl Type error
+FAIL getContext("webgl") converts options before checking placeholder context mode canvas.transferControlToOffscreen is not a function. (In 'canvas.transferControlToOffscreen()', 'canvas.transferControlToOffscreen' is undefined)
+FAIL getContext() converts options even when context mode is already webgl2 Type error
+FAIL getContext("webgl2") converts options before checking placeholder context mode canvas.transferControlToOffscreen is not a function. (In 'canvas.transferControlToOffscreen()', 'canvas.transferControlToOffscreen' is undefined)
+FAIL getContext() converts options even when contextId toString() changes context mode Type error
+
