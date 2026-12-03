@@ -184,6 +184,7 @@ public:
 
     enum class RevealSelectionAfterUpdate : bool { NotForced, Forced };
     void setNeedsSelectionUpdate(RevealSelectionAfterUpdate = RevealSelectionAfterUpdate::NotForced);
+    void cancelPendingSelectionReveal() { m_selectionRevealMode = SelectionRevealMode::DoNotReveal; }
 
     WEBCORE_EXPORT bool contains(const LayoutPoint&) const;
 

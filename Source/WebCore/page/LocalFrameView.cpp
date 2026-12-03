@@ -3620,6 +3620,8 @@ void LocalFrameView::scheduleScrollToFocusedElement(SelectionRevealMode selectio
 void LocalFrameView::cancelScheduledScrolls()
 {
     cancelScheduledScrollToFocusedElement();
+    if (RefPtr document = m_frame->document())
+        protect(document->selection())->cancelPendingSelectionReveal();
     cancelScheduledTextFragmentIndicatorTimer();
 }
 
