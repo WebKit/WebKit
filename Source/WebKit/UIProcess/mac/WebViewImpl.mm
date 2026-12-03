@@ -7651,7 +7651,7 @@ void WebViewImpl::updateMediaPlaybackControlsManager()
         [m_playbackControlsManager setCanTogglePictureInPicture:NO];
     }
 
-    if (RefPtr interface = playbackSessionInterface()) {
+    if (RefPtr interface = dynamicDowncast<PlaybackSessionInterfaceMac>(playbackSessionInterface())) {
         [m_playbackControlsManager setPlaybackSessionInterfaceMac:interface.get()];
         interface->updatePlaybackControlsManagerCanTogglePictureInPicture();
     }

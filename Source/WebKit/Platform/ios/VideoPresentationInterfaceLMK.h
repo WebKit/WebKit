@@ -46,7 +46,7 @@ class VideoPresentationInterfaceLMK final : public WebCore::VideoPresentationInt
 public:
     static Ref<VideoPresentationInterfaceLMK> create(WebCore::PlaybackSessionInterfaceCocoa&);
 #if !RELEASE_LOG_DISABLED
-    ASCIILiteral logClassName() const { return "VideoPresentationInterfaceLMK"_s; };
+    ASCIILiteral logClassName() const final { return "VideoPresentationInterfaceLMK"_s; };
 #endif
     ~VideoPresentationInterfaceLMK();
 
@@ -85,7 +85,7 @@ private:
     bool captionsLayerIsLaidOutExternally() const final { return true; }
     WKSPlayableViewControllerHost *playableViewController() final;
     void setSpatialImmersive(bool) final;
-    void swapFullscreenModesWith(VideoPresentationInterfaceIOS&) final;
+    void swapFullscreenModesWith(WebCore::VideoPresentationInterfaceCocoa&) final;
 
     WKSLinearMediaPlayer *linearMediaPlayer() const;
     void ensurePlayableViewController();

@@ -753,6 +753,8 @@ static Ref<PlatformVideoPresentationInterface> videoPresentationInterface(WebPag
     return VideoPresentationInterfaceAVKitLegacy::create(playbackSessionInterface);
 #elif PLATFORM(APPLETV)
     return VideoPresentationInterfaceTVOS::create(playbackSessionInterface);
+#elif PLATFORM(MAC)
+    return VideoPresentationInterfaceMac::create(downcast<PlaybackSessionInterfaceMac>(playbackSessionInterface));
 #else
     return PlatformVideoPresentationInterface::create(playbackSessionInterface);
 #endif

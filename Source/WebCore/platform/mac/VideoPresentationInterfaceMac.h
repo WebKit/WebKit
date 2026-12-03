@@ -33,6 +33,7 @@
 #include <WebCore/PlaybackSessionInterfaceMac.h>
 #include <WebCore/PlaybackSessionModel.h>
 #include <WebCore/VideoFullscreenCaptions.h>
+#include <WebCore/VideoPresentationInterfaceCocoa.h>
 #include <WebCore/VideoPresentationLayerProvider.h>
 #include <WebCore/VideoPresentationModel.h>
 #include <wtf/CheckedRef.h>
@@ -52,12 +53,7 @@ class FloatSize;
 class PlaybackSessionInterfaceMac;
 
 class VideoPresentationInterfaceMac final
-    : public VideoPresentationModelClient
-    , private PlaybackSessionModelClient
-    , public VideoFullscreenCaptions
-    , public VideoPresentationLayerProvider
-    , public RefCounted<VideoPresentationInterfaceMac>
-    , public CanMakeCheckedPtr<VideoPresentationInterfaceMac> {
+    : public VideoPresentationInterfaceCocoa {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(VideoPresentationInterfaceMac, WEBCORE_EXPORT);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(VideoPresentationInterfaceMac);
 public:
@@ -66,13 +62,10 @@ public:
         return adoptRef(*new VideoPresentationInterfaceMac(playbackSessionInterface));
     }
     ~VideoPresentationInterfaceMac();
-    PlaybackSessionInterfaceMac& playbackSessionInterface() const LIFETIME_BOUND { return m_playbackSessionInterface; }
-    RefPtr<VideoPresentationModel> videoPresentationModel() const { return m_videoPresentationModel.get(); }
-    PlaybackSessionModel* playbackSessionModel() const { return m_playbackSessionInterface->playbackSessionModel(); }
-    WEBCORE_EXPORT void setVideoPresentationModel(VideoPresentationModel*);
+    PlaybackSessionInterfaceMac& playbackSessionInterfaceMac() const LIFETIME_BOUND { return downcast<PlaybackSessionInterfaceMac>(m_playbackSessionInterface); }
 
 #if HAVE(PIP_SKIP_PREROLL)
-    WEBCORE_EXPORT void setPlaybackStateEnabled(bool);
+    WEBCORE_EXPORT void setPlaybackStateEnabled(bool) final;
     bool isPlaybackStateEnabled() const { return m_playbackStateEnabled; }
 #endif
 
@@ -87,65 +80,48 @@ public:
     WEBCORE_EXPORT void hasVideoChanged(bool) final;
     WEBCORE_EXPORT void videoDimensionsChanged(const FloatSize&) final;
     WEBCORE_EXPORT void hasObjectViewBoxChanged(bool) final;
-    void setPlayerIdentifier(std::optional<MediaPlayerIdentifier> identifier) final { m_playerIdentifier = identifier; }
 
-    WEBCORE_EXPORT void setupFullscreen(const IntRect& initialRect, NSWindow *parentWindow, HTMLMediaElementEnums::VideoFullscreenMode, bool allowsPictureInPicturePlayback, bool hasObjectViewBox);
+    WEBCORE_EXPORT void setupFullscreen(const IntRect& initialRect, NSWindow *parentWindow, HTMLMediaElementEnums::VideoFullscreenMode, bool allowsPictureInPicturePlayback, bool hasObjectViewBox) final;
     bool hasObjectViewBox() const { return m_hasObjectViewBox; }
-    WEBCORE_EXPORT void enterFullscreen();
-    WEBCORE_EXPORT bool exitFullscreen(const IntRect& finalRect, NSWindow *parentWindow);
-    WEBCORE_EXPORT void exitFullscreenWithoutAnimationToMode(HTMLMediaElementEnums::VideoFullscreenMode);
-    WEBCORE_EXPORT void cleanupFullscreen();
-    WEBCORE_EXPORT void invalidate();
-    void requestHideAndExitFullscreen() { }
-    NODELETE WEBCORE_EXPORT void preparedToReturnToInline(bool visible, const IntRect& inlineRect, NSWindow *parentWindow);
-    void preparedToExitFullscreen() { }
+    WEBCORE_EXPORT void enterFullscreen() final;
+    WEBCORE_EXPORT bool exitFullscreen(const IntRect& finalRect, NSWindow *parentWindow) final;
+    WEBCORE_EXPORT void exitFullscreenWithoutAnimationToMode(HTMLMediaElementEnums::VideoFullscreenMode) final;
+    WEBCORE_EXPORT void cleanupFullscreen() final;
+    WEBCORE_EXPORT void invalidate() final;
+    void requestHideAndExitFullscreen() final { }
+    NODELETE WEBCORE_EXPORT void preparedToReturnToInline(bool visible, const IntRect& inlineRect, NSWindow *parentWindow) final;
+    void preparedToExitFullscreen() final { }
 
-    HTMLMediaElementEnums::VideoFullscreenMode mode() const { return m_mode; }
-    bool hasMode(HTMLMediaElementEnums::VideoFullscreenMode mode) const { return m_mode & mode; }
     bool isMode(HTMLMediaElementEnums::VideoFullscreenMode mode) const { return m_mode == mode; }
-    WEBCORE_EXPORT void setMode(HTMLMediaElementEnums::VideoFullscreenMode, VideoPresentationModel::ShouldNotifyMediaElement);
-    WEBCORE_EXPORT void clearMode(HTMLMediaElementEnums::VideoFullscreenMode, VideoPresentationModel::ShouldNotifyMediaElement);
+    WEBCORE_EXPORT void setMode(HTMLMediaElementEnums::VideoFullscreenMode, VideoPresentationModel::ShouldNotifyMediaElement) final;
+    WEBCORE_EXPORT void clearMode(HTMLMediaElementEnums::VideoFullscreenMode, VideoPresentationModel::ShouldNotifyMediaElement) final;
 
-    WEBCORE_EXPORT bool isPlayingVideoInPictureInPicture() const;
+    WEBCORE_EXPORT bool isPlayingVideoInPictureInPicture() const final;
 
-    bool mayAutomaticallyShowVideoPictureInPicture() const { return false; }
-    void applicationDidBecomeActive() { }
+    bool mayAutomaticallyShowVideoPictureInPicture() const final { return false; }
+    void applicationDidBecomeActive() final { }
 
     WEBCORE_EXPORT WebVideoPresentationInterfaceMacObjC *videoPresentationInterfaceObjC();
 
-    WEBCORE_EXPORT void requestHideAndExitPiP();
+    WEBCORE_EXPORT void requestHideAndExitPiP() final;
 
-    std::optional<MediaPlayerIdentifier> playerIdentifier() const { return m_playerIdentifier; }
 
     WEBCORE_EXPORT void documentVisibilityChanged(bool) final;
-    void swapFullscreenModesWith(VideoPresentationInterfaceMac&) { }
+    void swapFullscreenModesWith(VideoPresentationInterfaceCocoa&) final { }
 #if HAVE(PIP_SKIP_PREROLL)
     WEBCORE_EXPORT void canSkipAdChanged(bool) override;
     void skipAd();
 #endif
 #if !RELEASE_LOG_DISABLED
-    uint64_t logIdentifier() const;
-    const Logger* loggerPtr() const;
-    ASCIILiteral logClassName() const { return "VideoPresentationInterfaceMac"_s; };
-    NODELETE WTFLogChannel& logChannel() const;
+    ASCIILiteral logClassName() const final { return "VideoPresentationInterfaceMac"_s; };
 #endif
-
-    // CheckedPtr interface
-    uint32_t checkedPtrCount() const final { return CanMakeCheckedPtr::checkedPtrCount(); }
-    uint32_t checkedPtrCountWithoutThreadCheck() const final { return CanMakeCheckedPtr::checkedPtrCountWithoutThreadCheck(); }
-    void incrementCheckedPtrCount() const final { CanMakeCheckedPtr::incrementCheckedPtrCount(); }
-    void decrementCheckedPtrCount() const final { CanMakeCheckedPtr::decrementCheckedPtrCount(); }
-    void setDidBeginCheckedPtrDeletion() final { CanMakeCheckedPtr::setDidBeginCheckedPtrDeletion(); }
 
     void setDocumentBecameVisibleCallback(Function<void()>&& callback) { m_documentBecameVisibleCallback = WTF::move(callback); }
 
 private:
     WEBCORE_EXPORT VideoPresentationInterfaceMac(PlaybackSessionInterfaceMac&);
 
-    const Ref<PlaybackSessionInterfaceMac> m_playbackSessionInterface;
-    std::optional<MediaPlayerIdentifier> m_playerIdentifier;
-    ThreadSafeWeakPtr<VideoPresentationModel> m_videoPresentationModel;
-    HTMLMediaElementEnums::VideoFullscreenMode m_mode { HTMLMediaElementEnums::VideoFullscreenModeNone };
+    const Ref<PlaybackSessionInterfaceMac> m_playbackSessionInterfaceMac;
     RetainPtr<WebVideoPresentationInterfaceMacObjC> m_webVideoPresentationInterfaceObjC;
     bool m_documentIsVisible { true };
     bool m_hasObjectViewBox { false };

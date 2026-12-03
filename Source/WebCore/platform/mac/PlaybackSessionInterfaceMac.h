@@ -29,10 +29,12 @@
 #if PLATFORM(MAC) && ENABLE(VIDEO_PRESENTATION_MODE)
 
 #include <WebCore/HTMLMediaElementEnums.h>
+#include <WebCore/PlaybackSessionInterfaceCocoa.h>
 #include <WebCore/PlaybackSessionModel.h>
 #include <wtf/RefCounted.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/TypeCasts.h>
 #include <wtf/WeakObjCPtr.h>
 #include <wtf/WeakPtr.h>
 #include <wtf/text/WTFString.h>
@@ -44,21 +46,25 @@ class IntRect;
 class PlaybackSessionModel;
 
 class WEBCORE_EXPORT PlaybackSessionInterfaceMac final
-    : public PlaybackSessionModelClient
-    , public RefCounted<PlaybackSessionInterfaceMac>
-    , public CanMakeCheckedPtr<PlaybackSessionInterfaceMac> {
+    : public PlaybackSessionInterfaceCocoa {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(PlaybackSessionInterfaceMac, WEBCORE_EXPORT);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(PlaybackSessionInterfaceMac);
 public:
     static Ref<PlaybackSessionInterfaceMac> create(PlaybackSessionModel&);
     virtual ~PlaybackSessionInterfaceMac();
-    NODELETE PlaybackSessionModel* playbackSessionModel() const;
 
-    bool isInWindowFullscreenActive() const;
-    void enterInWindowFullscreen();
-    void exitInWindowFullscreen();
+    // PlaybackSessionInterfaceCocoa
+    WebAVPlayerController *playerController() const final { return nullptr; }
+    WKSLinearMediaPlayer *linearMediaPlayer() const final { return nullptr; }
+    bool isPlaybackSessionInterfaceMac() const final { return true; }
+    void invalidate() final;
 
     // PlaybackSessionModelClient
+    void bufferedTimeChanged(double) final { }
+    void canPlayFastReverseChanged(bool) final { }
+    void wirelessVideoPlaybackDisabledChanged(bool) final { }
+    void mutedChanged(bool) final { }
+    void volumeChanged(double) final { }
     void durationChanged(double) final;
     void currentTimeChanged(double /*currentTime*/, double /*anchorTime*/) final;
     void rateChanged(OptionSet<PlaybackSessionModel::PlaybackState>, double /* playbackRate */, double /* defaultPlaybackRate */) final;
@@ -84,28 +90,13 @@ public:
     void skipAd();
 #endif
 
-    void swapFullscreenModesWith(PlaybackSessionInterfaceMac&) { }
-
-    void invalidate();
-
 #if !RELEASE_LOG_DISABLED
-    uint64_t logIdentifier() const;
-    const Logger* loggerPtr() const;
-    ASCIILiteral logClassName() const { return "PlaybackSessionInterfaceMac"_s; };
-    NODELETE WTFLogChannel& logChannel() const;
+    ASCIILiteral logClassName() const final { return "PlaybackSessionInterfaceMac"_s; };
 #endif
 
 private:
     PlaybackSessionInterfaceMac(PlaybackSessionModel&);
 
-    // CheckedPtr interface
-    uint32_t checkedPtrCount() const final { return CanMakeCheckedPtr::checkedPtrCount(); }
-    uint32_t checkedPtrCountWithoutThreadCheck() const final { return CanMakeCheckedPtr::checkedPtrCountWithoutThreadCheck(); }
-    void incrementCheckedPtrCount() const final { CanMakeCheckedPtr::incrementCheckedPtrCount(); }
-    void decrementCheckedPtrCount() const final { CanMakeCheckedPtr::decrementCheckedPtrCount(); }
-    void setDidBeginCheckedPtrDeletion() final { CanMakeCheckedPtr::setDidBeginCheckedPtrDeletion(); }
-
-    WeakPtr<PlaybackSessionModel> m_playbackSessionModel;
 #if ENABLE(WEB_PLAYBACK_CONTROLS_MANAGER)
     WeakObjCPtr<WebPlaybackControlsManager> m_playbackControlsManager;
 
@@ -114,5 +105,9 @@ private:
 };
 
 }
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::PlaybackSessionInterfaceMac)
+    static bool isType(const WebCore::PlaybackSessionInterfaceCocoa& interface) { return interface.isPlaybackSessionInterfaceMac(); }
+SPECIALIZE_TYPE_TRAITS_END()
 
 #endif // PLATFORM(MAC) && ENABLE(VIDEO_PRESENTATION_MODE)

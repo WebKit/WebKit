@@ -1279,6 +1279,7 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/cocoa/SystemBattery.h
     platform/cocoa/SystemVersion.h
     platform/cocoa/VideoFullscreenCaptions.h
+    platform/cocoa/VideoPresentationInterfaceCocoa.h
     platform/cocoa/VideoPresentationLayerProvider.h
     platform/cocoa/VideoPresentationModel.h
     platform/cocoa/VideoPresentationModelVideoElement.h

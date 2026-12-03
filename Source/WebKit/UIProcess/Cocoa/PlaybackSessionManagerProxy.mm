@@ -642,6 +642,8 @@ static Ref<PlatformPlaybackSessionInterface> playbackSessionInterface(WebPagePro
     return PlaybackSessionInterfaceAVKitLegacy::create(model);
 #elif PLATFORM(APPLETV)
     return PlaybackSessionInterfaceTVOS::create(model);
+#elif PLATFORM(MAC)
+    return PlaybackSessionInterfaceMac::create(model);
 #else
     return PlatformPlaybackSessionInterface::create(model);
 #endif

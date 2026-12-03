@@ -613,28 +613,18 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(VideoPresentationInterfaceMac);
 
 VideoPresentationInterfaceMac::VideoPresentationInterfaceMac(PlaybackSessionInterfaceMac& playbackSessionInterface)
-    : m_playbackSessionInterface(playbackSessionInterface)
+    : VideoPresentationInterfaceCocoa(playbackSessionInterface)
+    , m_playbackSessionInterfaceMac(playbackSessionInterface)
 {
-    ASSERT(m_playbackSessionInterface->playbackSessionModel());
-    CheckedPtr model = m_playbackSessionInterface->playbackSessionModel();
+    ASSERT(playbackSessionModel());
+    CheckedPtr model = playbackSessionModel();
     model->addClient(*this);
 }
 
 VideoPresentationInterfaceMac::~VideoPresentationInterfaceMac()
 {
-    if (CheckedPtr model = m_playbackSessionInterface->playbackSessionModel())
+    if (CheckedPtr model = playbackSessionModel())
         model->removeClient(*this);
-    if (auto model = videoPresentationModel())
-        model->removeClient(*this);
-}
-
-void VideoPresentationInterfaceMac::setVideoPresentationModel(VideoPresentationModel* model)
-{
-    if (auto model = videoPresentationModel())
-        model->removeClient(*this);
-    m_videoPresentationModel = model;
-    if (model)
-        model->addClient(*this);
 }
 
 void VideoPresentationInterfaceMac::setMode(HTMLMediaElementEnums::VideoFullscreenMode mode, VideoPresentationModel::ShouldNotifyMediaElement)
@@ -658,7 +648,7 @@ void VideoPresentationInterfaceMac::setMode(HTMLMediaElementEnums::VideoFullscre
 #if HAVE(PIP_SKIP_PREROLL)
 void VideoPresentationInterfaceMac::skipAd()
 {
-    m_playbackSessionInterface->skipAd();
+    m_playbackSessionInterfaceMac->skipAd();
 }
 #endif
 void VideoPresentationInterfaceMac::clearMode(HTMLMediaElementEnums::VideoFullscreenMode mode, VideoPresentationModel::ShouldNotifyMediaElement)
@@ -704,7 +694,7 @@ void VideoPresentationInterfaceMac::rateChanged(OptionSet<PlaybackSessionModel::
 
 void VideoPresentationInterfaceMac::ensureControlsManager()
 {
-    m_playbackSessionInterface->ensureControlsManager();
+    m_playbackSessionInterfaceMac->ensureControlsManager();
 }
 #if HAVE(PIP_SKIP_PREROLL)
 void VideoPresentationInterfaceMac::setPlaybackStateEnabled(bool enabled)
@@ -732,7 +722,7 @@ WebVideoPresentationInterfaceMacObjC *VideoPresentationInterfaceMac::videoPresen
 #endif
             m_webVideoPresentationInterfaceObjC = adoptNS([[WebVideoPresentationInterfaceMacObjC alloc] initWithVideoPresentationInterfaceMac:this]);
 
-        CheckedPtr model = m_playbackSessionInterface->playbackSessionModel();
+        CheckedPtr model = playbackSessionModel();
 
         durationChanged(model->duration());
         currentTimeChanged(model->currentTime(), [[NSProcessInfo processInfo] systemUptime]);
@@ -772,7 +762,7 @@ void VideoPresentationInterfaceMac::enterFullscreen()
         [m_webVideoPresentationInterfaceObjC enterPIP];
 
 #if ENABLE(WEB_PLAYBACK_CONTROLS_MANAGER)
-        [protect(m_playbackSessionInterface->playBackControlsManager()) setPictureInPictureActive:YES];
+        [protect(m_playbackSessionInterfaceMac->playBackControlsManager()) setPictureInPictureActive:YES];
 #endif
     }
 }
@@ -782,7 +772,7 @@ bool VideoPresentationInterfaceMac::exitFullscreen(const IntRect& finalRect, NSW
     LOG(Fullscreen, "VideoPresentationInterfaceMac::exitFullscreen(%p), finalRect:{%d, %d, %d, %d}, parentWindow:%p", this, finalRect.x(), finalRect.y(), finalRect.width(), finalRect.height(), parentWindow);
 
 #if ENABLE(WEB_PLAYBACK_CONTROLS_MANAGER)
-    [protect(m_playbackSessionInterface->playBackControlsManager()) setPictureInPictureActive:NO];
+    [protect(m_playbackSessionInterfaceMac->playBackControlsManager()) setPictureInPictureActive:NO];
 #endif
 
     if (finalRect.isEmpty())
@@ -798,7 +788,7 @@ void VideoPresentationInterfaceMac::exitFullscreenWithoutAnimationToMode(HTMLMed
     LOG(Fullscreen, "VideoPresentationInterfaceMac::exitFullscreenWithoutAnimationToMode(%p), mode:%d", this, mode);
 
 #if ENABLE(WEB_PLAYBACK_CONTROLS_MANAGER)
-    [protect(m_playbackSessionInterface->playBackControlsManager()) setPictureInPictureActive:NO];
+    [protect(m_playbackSessionInterfaceMac->playBackControlsManager()) setPictureInPictureActive:NO];
 #endif
 
     bool isExitingToStandardFullscreen = mode == HTMLMediaElementEnums::VideoFullscreenModeStandard;
@@ -827,7 +817,7 @@ void VideoPresentationInterfaceMac::invalidate()
 {
     LOG(Fullscreen, "VideoPresentationInterfaceMac::invalidate(%p)", this);
 
-    m_videoPresentationModel = nullptr;
+    setVideoPresentationModel(nullptr);
 
     cleanupFullscreen();
 
@@ -916,22 +906,6 @@ bool VideoPresentationInterfaceMac::isPlayingVideoInPictureInPicture() const
     return hasMode(WebCore::HTMLMediaElementEnums::VideoFullscreenModePictureInPicture) && [m_webVideoPresentationInterfaceObjC isPlaying];
 }
 
-#if !RELEASE_LOG_DISABLED
-uint64_t VideoPresentationInterfaceMac::logIdentifier() const
-{
-    return m_playbackSessionInterface->logIdentifier();
-}
-
-const Logger* VideoPresentationInterfaceMac::loggerPtr() const
-{
-    return m_playbackSessionInterface->loggerPtr();
-}
-
-WTFLogChannel& VideoPresentationInterfaceMac::logChannel() const
-{
-    return LogFullscreen;
-}
-#endif
 
 bool supportsPictureInPicture()
 {

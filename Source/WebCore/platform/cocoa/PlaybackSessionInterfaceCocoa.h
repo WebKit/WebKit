@@ -51,7 +51,7 @@ namespace WebCore {
 
 class IntRect;
 class PlaybackSessionModel;
-class VideoPresentationInterfaceIOS;
+class VideoPresentationInterfaceCocoa;
 class WebPlaybackSessionChangeObserver;
 
 // Besides iOS-family platforms, macOS uses this for WebKitLegacy video fullscreen.
@@ -88,12 +88,18 @@ public:
 
     NODELETE std::optional<MediaPlayerIdentifier> playerIdentifier() const;
     virtual void setPlayerIdentifier(std::optional<MediaPlayerIdentifier>);
-    NODELETE void setVideoPresentationInterface(WeakPtr<VideoPresentationInterfaceIOS>);
+    NODELETE void setVideoPresentationInterface(WeakPtr<VideoPresentationInterfaceCocoa>);
+
+    bool isInWindowFullscreenActive() const;
+    void enterInWindowFullscreen();
+    void exitInWindowFullscreen();
 
     virtual void startObservingNowPlayingMetadata();
     virtual void stopObservingNowPlayingMetadata();
 
     virtual void swapFullscreenModesWith(PlaybackSessionInterfaceCocoa&) { }
+
+    virtual bool isPlaybackSessionInterfaceMac() const { return false; }
 
 #if !RELEASE_LOG_DISABLED
     uint64_t logIdentifier() const;
@@ -117,7 +123,7 @@ protected:
     void decrementCheckedPtrCount() const final { CanMakeCheckedPtr::decrementCheckedPtrCount(); }
     void setDidBeginCheckedPtrDeletion() final { CanMakeCheckedPtr::setDidBeginCheckedPtrDeletion(); }
 
-    WeakPtr<VideoPresentationInterfaceIOS> m_videoPresentationInterface;
+    WeakPtr<VideoPresentationInterfaceCocoa> m_videoPresentationInterface;
 
 private:
     std::optional<MediaPlayerIdentifier> m_playerIdentifier;
