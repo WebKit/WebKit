@@ -352,7 +352,6 @@ classes = [
     "AVContentKeyReportGroup",
     "AVOutputContext",
     "AVStreamDataParser",
-    "AVTimeRange",
     "AVValueTiming",
 ]
 selectors = [

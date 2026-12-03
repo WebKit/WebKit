@@ -51,6 +51,11 @@ SOFT_LINK_CLASS_FOR_HEADER(PAL, AVPlaybackUserInterfaceContentMetadata)
 SOFT_LINK_CLASS_FOR_HEADER(PAL, AVPlaybackUserInterfaceMediaSelectionOption)
 SOFT_LINK_CLASS_FOR_HEADER(PAL, AVPlaybackUserInterfacePlaybackPosition)
 SOFT_LINK_CLASS_FOR_HEADER(PAL, AVPlaybackUserInterfaceTimelineSegment)
+SOFT_LINK_CLASS_FOR_HEADER(PAL, AVPlayerViewControllerContentSource)
+#endif
+
+#if PLATFORM(APPLETV)
+SOFT_LINK_CLASS_FOR_HEADER(PAL, AVTimeRange)
 #endif
 
 SOFT_LINK_CLASS_FOR_HEADER(PAL, __AVPlayerLayerView)
@@ -58,8 +63,6 @@ SOFT_LINK_CLASS_FOR_HEADER(PAL, AVOutputDeviceMenuController)
 SOFT_LINK_CLASS_FOR_HEADER(PAL, AVPictureInPictureController)
 SOFT_LINK_CLASS_FOR_HEADER(PAL, AVPlayerController)
 SOFT_LINK_CLASS_FOR_HEADER(PAL, AVPlayerViewController)
-SOFT_LINK_CLASS_FOR_HEADER(PAL, AVPlayerViewControllerContentSource)
 SOFT_LINK_CLASS_FOR_HEADER(PAL, AVRoutePickerView)
-SOFT_LINK_CLASS_FOR_HEADER(PAL, AVTimeRange)
 SOFT_LINK_CLASS_FOR_HEADER(PAL, AVTouchBarMediaSelectionOption)
 SOFT_LINK_CLASS_FOR_HEADER(PAL, AVValueTiming)

@@ -134,7 +134,6 @@ classes = [
     "AVBackgroundView",
     "AVOutputDeviceMenuController",
     "AVPlayerController",
-    "AVPlayerViewControllerContentSource",
     "AVSystemController",
     "AVTouchBarMediaSelectionOption",
     "CABackdropLayer",
