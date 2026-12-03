@@ -840,6 +840,13 @@ WEBKIT_COPY_FILES(WTF_CopyHeaders
     FILES ${WTF_PUBLIC_HEADERS}
 )
 
+# module.modulemap's Core submodule has `umbrella "."`, and Swift imports the module on every
+# platform that builds Swift.
+WEBKIT_ADD_UMBRELLA_INVALIDATION_HEADER(WTF_CopyHeaders
+    DESTINATION ${WTF_HEADERS_DIR}
+    FILES ${WTF_PUBLIC_HEADERS}
+)
+
 if (NOT APPLE AND SWIFT_REQUIRED)
     # module.modulemap has "umbrella spi" for the wtf.SPI submodule; Clang requires
     # the umbrella directory to be non-empty or it fails with "cannot create includes file".
