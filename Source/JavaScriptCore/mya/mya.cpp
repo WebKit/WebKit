@@ -27,20 +27,15 @@
 
 #if ENABLE(LIB_JSC_TOOLS)
 
-#include "MyaFormat.h"
+#include "MyaCommandModules.h"
+#include "MyaCommandRegistry.h"
 #include "MyaHistory.h"
 #include "MyaLexer.h"
 #include "MyaReadline.h"
 #include "MyaSession.h"
-#include <JavaScriptCore/CorpseAddress.h>
 #include <JavaScriptCore/CorpseClient.h>
-#include <JavaScriptCore/CorpseRegion.h>
 #include <JavaScriptCore/CorpseSnapshot.h>
-#include <JavaScriptCore/CorpseThread.h>
-#include <algorithm>
 #include <ctype.h>
-#include <limits.h>
-#include <span>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -50,20 +45,21 @@
 #include <wtf/ASCIICType.h>
 #include <wtf/Assertions.h>
 #include <wtf/StdLibExtras.h>
-#include <wtf/Vector.h>
 #include <wtf/text/ASCIILiteral.h>
-#include <wtf/text/CString.h>
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
 namespace Mya {
 
-using JSC::Corpse::Address;
 using JSC::Corpse::Snapshot;
-using JSC::Corpse::Thread;
 
 class Shell {
 public:
+    Shell()
+    {
+        registerAllCommands(m_registry);
+    }
+
     int run(int argc, char** argv)
     {
         JSC::Corpse::Client::setName("mya"_s);
@@ -106,16 +102,6 @@ private:
         fputs("\n", out);
     }
 
-    static void printThreadUsage(FILE* out)
-    {
-        fputs("thread - inspect the threads captured in a snapshot\n", out);
-        fputs("  thread list (li)          List the threads in the snapshot in use\n", out);
-        fputs("\n", out);
-        fputs("  `thread` may be abbreviated as `th`, and lists by default.\n", out);
-        fputs("  Threads are read from the snapshot in use; see `help snapshot`.\n", out);
-        fputs("\n", out);
-    }
-
     static void printSnapshotUsage(FILE* out)
     {
         fputs("snapshot - capture and manage snapshots of a process\n", out);
@@ -132,42 +118,20 @@ private:
         fputs("\n", out);
     }
 
-    static void printHistoryUsage(FILE* out)
-    {
-        fputs("history - show and manage the command history\n", out);
-        fputs("  history                   List the command history\n", out);
-        fputs("  history clear [<n>]       Clear the history, or its <n> oldest entries\n", out);
-        fputs("  history size [<n>]        Show or set the max entries kept\n", out);
-        fputs("  !<n>                      Replay history entry <n>\n", out);
-        fputs("  !!                        Replay the previous command\n", out);
-        fputs("\n", out);
-        fputs("  `history` may be abbreviated as `hi` or `hist`.\n", out);
-        fprintf(out, "  Command history is kept (defaults up to %u entries) in ~/%s/%s.\n",
-            History::defaultMaxEntries, History::directoryName, History::fileName);
-#if HAVE(READLINE)
-        fputs("  It is navigable with the Up/Down arrows and Ctrl-R reverse search.\n", out);
-#endif
-        fputs("\n", out);
-    }
-
     // Dispatches `help [<command>]`. `lex` is positioned after the "help" word.
-    static bool handleHelp(Lexer lex)
+    bool handleHelp(Lexer lex)
     {
         if (lex.atEnd()) {
             printUsage(stdout);
             return true;
         }
         std::string_view topic = lex.nextToken();
+        if (auto* command = m_registry.find(topic); command && command->printHelp) {
+            command->printHelp(stdout);
+            return true;
+        }
         if (topic == "sn" || topic == "snap" || topic == "snapshot") {
             printSnapshotUsage(stdout);
-            return true;
-        }
-        if (topic == "hi" || topic == "hist" || topic == "history") {
-            printHistoryUsage(stdout);
-            return true;
-        }
-        if (topic == "th" || topic == "thread") {
-            printThreadUsage(stdout);
             return true;
         }
         fprintf(stderr, "mya: No help for '%.*s'\n", static_cast<int>(topic.length()), topic.data());
@@ -332,177 +296,6 @@ private:
             static_cast<int>(token.length()), token.data());
     }
 
-    // Lists the threads captured in the snapshot currently in use.
-    void listThreads()
-    {
-        Snapshot* snapshot = m_session.snapshotInUseOrReport();
-        if (!snapshot)
-            return;
-
-        const Vector<Thread>& threads = snapshot->threads();
-        if (threads.isEmpty()) {
-            fputs("No threads.\n", stdout);
-            return;
-        }
-
-        printf("Threads in snapshot #%u (pid %d):\n", snapshot->id(), static_cast<int>(snapshot->process()->pid()));
-
-        // Build the rows as text first so each column can be sized to its widest entry.
-        static constexpr size_t columnCount = 12;
-        static const char* const headings[columnCount] = {
-            "INDEX", "TID", "STATE", "USER(ms)", "SYS(ms)", "SP", "STACK", "SIZE",
-            "PAGES", "RESIDENT", "DIRTY", "NAME"
-        };
-        static const bool rightAligned[columnCount] = {
-            true, false, false, true, true, false, false, true, true, true, true, false
-        };
-
-        struct Row {
-            std::string cells[columnCount];
-        };
-        Vector<Row> rows;
-        rows.reserveCapacity(threads.size());
-
-        char buffer[64];
-        for (size_t i = 0; i < threads.size(); ++i) {
-            const Thread& thread = threads[i];
-            Row row;
-
-            SAFE_SPRINTF(std::span { buffer }, "%zu", i + 1);
-            row.cells[0] = buffer;
-            SAFE_SPRINTF(std::span { buffer }, "0x%llx", static_cast<unsigned long long>(thread.id()));
-            row.cells[1] = buffer;
-            row.cells[2] = thread.runStateDescription();
-            SAFE_SPRINTF(std::span { buffer }, "%.3f", thread.userTimeUsec() / 1000.0);
-            row.cells[3] = buffer;
-            SAFE_SPRINTF(std::span { buffer }, "%.3f", thread.systemTimeUsec() / 1000.0);
-            row.cells[4] = buffer;
-            if (thread.stackPointer()) {
-                SAFE_SPRINTF(std::span { buffer }, "0x%llx",
-                    static_cast<unsigned long long>(thread.stackPointer().primitive()));
-                row.cells[5] = buffer;
-            } else
-                row.cells[5] = "-";
-            if (thread.hasStack()) {
-                const auto& stack = thread.stackRegion();
-                SAFE_SPRINTF(std::span { buffer }, "0x%llx-0x%llx",
-                    static_cast<unsigned long long>(stack.base().primitive()),
-                    static_cast<unsigned long long>(stack.end().primitive()));
-                row.cells[6] = buffer;
-                formatByteSize(stack.size(), std::span { buffer });
-                row.cells[7] = buffer;
-                SAFE_SPRINTF(std::span { buffer }, "%llu",
-                    static_cast<unsigned long long>(stack.pageCount()));
-                row.cells[8] = buffer;
-                SAFE_SPRINTF(std::span { buffer }, "%llu",
-                    static_cast<unsigned long long>(stack.residentPageCount()));
-                row.cells[9] = buffer;
-                SAFE_SPRINTF(std::span { buffer }, "%llu",
-                    static_cast<unsigned long long>(stack.dirtyPageCount()));
-                row.cells[10] = buffer;
-            } else {
-                row.cells[6] = "-";
-                row.cells[7] = "-";
-                row.cells[8] = "-";
-                row.cells[9] = "-";
-                row.cells[10] = "-";
-            }
-            row.cells[11] = thread.name().empty() ? "-" : thread.name();
-
-            rows.append(WTF::move(row));
-        }
-
-        size_t widths[columnCount];
-        for (size_t column = 0; column < columnCount; ++column) {
-            widths[column] = strlen(headings[column]);
-            for (const Row& row : rows)
-                widths[column] = std::max(widths[column], row.cells[column].length());
-        }
-
-        auto printRow = [&](auto&& cellAt) {
-            fputs("  ", stdout);
-            for (size_t column = 0; column < columnCount; ++column) {
-                if (column)
-                    fputs("  ", stdout);
-                const char* text = cellAt(column);
-                // The last column needs no padding, which also avoids trailing
-                // whitespace on every line.
-                if (column == columnCount - 1)
-                    fputs(text, stdout);
-                else if (rightAligned[column])
-                    printf("%*s", static_cast<int>(widths[column]), text);
-                else
-                    printf("%-*s", static_cast<int>(widths[column]), text);
-            }
-            putchar('\n');
-        };
-
-        printRow([&](size_t column) { return headings[column]; });
-        for (const Row& row : rows)
-            printRow([&](size_t column) { return row.cells[column].c_str(); });
-    }
-
-    // Dispatches the `thread ...` subcommands. `lex` is positioned after the
-    // "thread" command word.
-    void handleThread(Lexer lex)
-    {
-        // Listing is the default, so a bare `thread` lists too.
-        if (lex.atEnd() || lex.consumeToken("li") || lex.consumeToken("list")) {
-            if (!lex.atEnd()) {
-                fputs("Usage: thread list\n", stderr);
-                return;
-            }
-            listThreads();
-            return;
-        }
-        std::string_view token = lex.nextToken();
-        fprintf(stderr, "mya: Unknown thread subcommand '%.*s'\n",
-            static_cast<int>(token.length()), token.data());
-    }
-
-    // Dispatches `p[/<format>] <expression>`. The only expression understood so
-    // far is `&<symbol>`, which resolves the symbol in the snapshot in use.
-    // `format` is the text after the '/', empty when none was given.
-    void handlePrint(std::string_view format, Lexer lex)
-    {
-        bool hex = false;
-        if (!format.empty()) {
-            if (format == "x")
-                hex = true;
-            else if (format != "d") {
-                fprintf(stderr, "mya: Unknown print format '%.*s'; use x or d\n",
-                    static_cast<int>(format.length()), format.data());
-                return;
-            }
-        }
-
-        Snapshot* snapshot = m_session.snapshotInUseOrReport();
-        if (!snapshot)
-            return;
-
-        // Taking a symbol's address is all we can do without type information.
-        if (!lex.consumeChar('&')) {
-            fputs("Usage: p[/x] &<symbol>\n", stderr);
-            return;
-        }
-        std::string_view token = lex.nextToken();
-        if (token.empty() || !lex.atEnd()) {
-            fputs("Usage: p[/x] &<symbol>\n", stderr);
-            return;
-        }
-
-        UTF8CString name = UTF8CString::fromUTF8(std::span { token });
-        Address address = snapshot->symbol(name.legacyCStringPointer());
-        if (!address) {
-            SAFE_FPRINTF(stderr, "mya: No symbol '%s' in snapshot #%u\n", name, snapshot->id());
-            return;
-        }
-        if (hex)
-            SAFE_PRINTF("&%s = 0x%llx\n", name, static_cast<unsigned long long>(address.primitive()));
-        else
-            SAFE_PRINTF("&%s = %llu\n", name, static_cast<unsigned long long>(address.primitive()));
-    }
-
     // Prompts for confirmation before quitting. Enter (empty) defaults to yes.
     bool confirmQuit()
     {
@@ -561,45 +354,6 @@ private:
             fputs("No snapshot in use.\n", stdout);
     }
 
-    // Dispatches the `history ...` subcommands. `lex` is positioned after the
-    // "history" command word.
-    void handleHistory(Lexer lex)
-    {
-        if (lex.atEnd()) {
-            m_session.history().print();
-            return;
-        }
-        if (lex.consumeToken("clear")) {
-            unsigned count = UINT_MAX; // Default to  "all".
-            if (!lex.atEnd()) {
-                unsigned parsed = 0;
-                if (!lex.consumeUint32(parsed) || !lex.atEnd()) {
-                    fputs("Usage: history clear [<n>]\n", stderr);
-                    return;
-                }
-                count = parsed;
-            }
-            m_session.history().clear(count);
-            return;
-        }
-        if (lex.consumeToken("size")) {
-            if (lex.atEnd()) {
-                m_session.history().printSize();
-                return;
-            }
-            unsigned capacity = 0;
-            if (!lex.consumeUint32(capacity) || !lex.atEnd()) {
-                fputs("Usage: history size [<n>]\n", stderr);
-                return;
-            }
-            m_session.history().setMaxSize(capacity);
-            return;
-        }
-        std::string_view token = lex.nextToken();
-        fprintf(stderr, "mya: Unknown history subcommand '%.*s'\n",
-            static_cast<int>(token.length()), token.data());
-    }
-
     // Resolves a history reference ("!!" or "!<n>") to a stored command and
     // replays it. `lex` is positioned after the leading '!'; `line` is the whole
     // input, used for error reporting.
@@ -641,13 +395,22 @@ private:
             return replayHistory(line, lex);
 
         std::string_view word = lex.nextToken();
-        // `p` takes an lldb-style format suffix, as in "p/x", so the command and
-        // its format arrive as one token.
-        std::string_view command = word;
         std::string_view format;
-        if (size_t slash = word.find('/'); slash != std::string_view::npos) {
-            command = word.substr(0, slash);
-            format = word.substr(slash + 1);
+        if (const Command* registered = m_registry.find(word, format)) {
+            switch (registered->recording) {
+            case HistoryRecording::Always:
+                m_session.history().record(line);
+                break;
+            case HistoryRecording::Never:
+                break;
+            case HistoryRecording::UnlessBare:
+                if (!lex.atEnd())
+                    m_session.history().record(line);
+                break;
+            }
+            CommandInvocation invocation { m_session, m_registry, line, format };
+            m_registry.dispatch(*registered, invocation, lex);
+            return;
         }
 
         auto is = [&](const char* name) {
@@ -665,14 +428,6 @@ private:
         if (is("st") || is("status")) {
             m_session.history().record(line);
             printStatus();
-            return;
-        }
-        if (is("hi") || is("hist") || is("history")) {
-            // A bare `history` only lists the history. Recording it would make
-            // the last entry of every listing be the command that asked for it.
-            if (!lex.atEnd())
-                m_session.history().record(line);
-            handleHistory(lex);
             return;
         }
         if (is("detach")) {
@@ -696,16 +451,6 @@ private:
         if (is("sn") || is("snap") || is("snapshot")) {
             m_session.history().record(line);
             handleSnapshot(lex);
-            return;
-        }
-        if (is("th") || is("thread")) {
-            m_session.history().record(line);
-            handleThread(lex);
-            return;
-        }
-        if (command == "p" || command == "print") {
-            m_session.history().record(line);
-            handlePrint(format, lex);
             return;
         }
 
@@ -745,6 +490,7 @@ private:
     }
 
     Session m_session;
+    CommandRegistry m_registry;
 };
 
 } // namespace Mya

@@ -32,6 +32,12 @@ if (ENABLE_JAVASCRIPTCORE_TOOLS)
     set(mya_SOURCES
         ../mya/mya.cpp
 
+        ../mya/commands/MyaCommandModules.cpp
+        ../mya/commands/MyaHistoryCommands.cpp
+        ../mya/commands/MyaPrintCommands.cpp
+        ../mya/commands/MyaThreadCommands.cpp
+
+        ../mya/shell/MyaCommandRegistry.cpp
         ../mya/shell/MyaHistory.cpp
         ../mya/shell/MyaSession.cpp
     )
@@ -43,6 +49,7 @@ if (ENABLE_JAVASCRIPTCORE_TOOLS)
 
     set(mya_PRIVATE_INCLUDE_DIRECTORIES
         $<TARGET_PROPERTY:JavaScriptCore,INCLUDE_DIRECTORIES>
+        ${JAVASCRIPTCORE_DIR}/mya/commands
         ${JAVASCRIPTCORE_DIR}/mya/shell
     )
 
