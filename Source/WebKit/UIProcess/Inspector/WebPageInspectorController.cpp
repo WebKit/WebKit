@@ -469,6 +469,11 @@ void WebPageInspectorController::processDidTerminate(WebProcessProxy& process)
     if (!shouldManageFrameTargets())
         return;
 
+    if (m_networkAgent)
+        m_networkAgent->processDidTerminate(process);
+    if (m_pageAgent)
+        m_pageAgent->processDidTerminate(process);
+
     // A frame can outlive its process, but its target in that process can never answer again. Compare process
     // identifiers, because the process of a stale target may already be destroyed.
     // When a remote process exits, its paused provisional frame targets are already gone: the provisional frame is

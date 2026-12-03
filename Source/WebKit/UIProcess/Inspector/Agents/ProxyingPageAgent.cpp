@@ -268,6 +268,19 @@ void ProxyingPageAgent::disableInstrumentationForProcess(WebProcessProxy& webPro
         m_pinnedInstrumentedProcesses.remove(processID);
 }
 
+void ProxyingPageAgent::processDidTerminate(WebKit::WebProcessProxy& webProcess)
+{
+    // The frames of a terminated subframe process have no page ID to release their registrations.
+    auto processID = webProcess.coreProcessIdentifier();
+    m_instrumentedProcessPageCounts.removeIf([&](auto& entry) {
+        if (entry.key.first != processID)
+            return false;
+        webProcess.removeMessageReceiver(Messages::ProxyingPageAgent::messageReceiverName(), entry.key.second);
+        return true;
+    });
+    m_pinnedInstrumentedProcesses.remove(processID);
+}
+
 void ProxyingPageAgent::forEachInstrumentedProcess(NOESCAPE const Function<void(WebProcessProxy&, PageIdentifier)>& function)
 {
     for (auto& [key, _] : m_instrumentedProcessPageCounts) {

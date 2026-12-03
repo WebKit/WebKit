@@ -1991,17 +1991,19 @@ void WebProcessProxy::processDidTerminateOrFailedToLaunch(ProcessTerminationReas
     for (auto& provisionalPage : provisionalPages)
         provisionalPage->processDidTerminate();
 
-    for (const auto& termination : borrow(affectedPages)) {
+    for (auto& termination : borrow(affectedPages)) {
         Ref page = termination.page;
         if (termination.scope == ProcessTerminationScope::MainFrame) {
             page->mainFrameProcessDidTerminate(*this);
             continue;
         }
-        for (Ref remotePage : termination.remotePages) {
+        page->nonMainFrameProcessDidTerminate(*this);
+        // Clear termination.remotePages now so disconnected RemotePageProxy objects are destroyed
+        // before client callbacks run.
+        for (Ref remotePage : std::exchange(termination.remotePages, { })) {
             if (!remotePage->isDisconnected())
                 remotePage->processDidTerminate();
         }
-        page->nonMainFrameProcessDidTerminate(*this);
     }
 
     // Notify clients only after updating every affected page, because a callback can reload or

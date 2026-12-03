@@ -243,16 +243,33 @@ void ProxyingNetworkAgent::disableInstrumentationForProcess(WebKit::WebProcessPr
             break;
         }
     }
-    if (!processStillHasRegistrations) {
-        m_pinnedInstrumentedProcesses.remove(processID);
+    if (!processStillHasRegistrations)
+        didRemoveLastRegistrationForProcess(processID);
+}
 
-        // Its loads no longer report to us, so a paused one can't be resolved through this agent.
-        auto isInProcess = [processID](auto& entry) {
-            return entry.value.processIdentifier() == processID;
-        };
-        m_pendingInterceptRequests.removeIf(isInProcess);
-        m_pendingInterceptResponses.removeIf(isInProcess);
-    }
+void ProxyingNetworkAgent::didRemoveLastRegistrationForProcess(WebCore::ProcessIdentifier processID)
+{
+    m_pinnedInstrumentedProcesses.remove(processID);
+
+    // Loads in this process no longer report to us, so a paused one can't be resolved through this agent.
+    auto isInProcess = [processID](auto& entry) {
+        return entry.value.processIdentifier() == processID;
+    };
+    m_pendingInterceptRequests.removeIf(isInProcess);
+    m_pendingInterceptResponses.removeIf(isInProcess);
+}
+
+void ProxyingNetworkAgent::processDidTerminate(WebKit::WebProcessProxy& webProcess)
+{
+    // The frames of a terminated subframe process have no page ID to release their registrations.
+    auto processID = webProcess.coreProcessIdentifier();
+    m_instrumentedProcessPageCounts.removeIf([&](auto& entry) {
+        if (entry.key.first != processID)
+            return false;
+        webProcess.removeMessageReceiver(Messages::ProxyingNetworkAgent::messageReceiverName(), entry.key.second);
+        return true;
+    });
+    didRemoveLastRegistrationForProcess(processID);
 }
 
 CommandResult<void> ProxyingNetworkAgent::enable()

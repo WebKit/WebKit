@@ -902,7 +902,7 @@ WebPageProxy::Internals::Internals(WebPageProxy& page, bool processInheritedFrom
     : page(page)
     , audibleActivityTimer(RunLoop::mainSingleton(), "WebPageProxy::Internals::AudibleActivityTimer"_s, &page, &WebPageProxy::clearAudibleActivity)
     , geolocationPermissionRequestManager(page)
-    , updatePlayingMediaDidChangeTimer(RunLoop::mainSingleton(), "WebPageProxy::Internals::UpdatePlayingMediaDidChangeTimer"_s, &page, &WebPageProxy::updatePlayingMediaDidChangeTimerFired)
+    , remotePageWasRemovedTimer(RunLoop::mainSingleton(), "WebPageProxy::Internals::RemotePageWasRemovedTimer"_s, &page, &WebPageProxy::remotePageWasRemovedTimerFired)
     , remoteFrameMouseEventTimeoutTimer(RunLoop::mainSingleton(), "WebPageProxy::Internals::RemoteFrameMouseEventTimeoutTimer"_s, &page, &WebPageProxy::remoteFrameMouseEventTimedOut)
     , notificationManagerMessageHandler(page)
     , pageLoadState(page)
@@ -1185,7 +1185,7 @@ WebPageProxy::~WebPageProxy()
         gpuProcess->setPresentingApplicationAuditToken(m_legacyMainFrameProcess->coreProcessIdentifier(), m_webPageID, std::nullopt);
 #endif
 
-    internals().updatePlayingMediaDidChangeTimer.stop();
+    internals().remotePageWasRemovedTimer.stop();
 
     ASSERT(webPageProxyMap().get(m_identifier) == this);
     webPageProxyMap().remove(m_identifier);
@@ -2244,6 +2244,7 @@ void WebPageProxy::close()
     // Make sure we don't hold a process assertion after getting closed.
     resetActivityState();
     internals().audibleActivityTimer.stop();
+    internals().remotePageWasRemovedTimer.stop();
 
     stopAllURLSchemeTasks();
 
@@ -11856,7 +11857,10 @@ void WebPageProxy::processIsNoLongerAssociatedWithPage(WebProcessProxy& process)
 
 void WebPageProxy::isNoLongerAssociatedWithRemotePage(RemotePageProxy&)
 {
-    internals().updatePlayingMediaDidChangeTimer.startOneShot(0_s);
+    if (m_isClosed)
+        return;
+    // Defer recomputing page state until the remote page is removed from the browsing context group.
+    internals().remotePageWasRemovedTimer.startOneShot(0_s);
 }
 
 bool WebPageProxy::hasAllowedToRunInTheBackgroundActivity() const
@@ -16842,6 +16846,14 @@ void WebPageProxy::nonMainFrameProcessDidTerminate(WebProcessProxy& process)
     if (RefPtr mainFrame = m_mainFrame)
         mainFrame->remoteProcessDidTerminate(process);
     clearStateForTerminatedProcess(process);
+
+    if (protect(preferences())->siteIsolationEnabled()) {
+        Ref browsingContextGroup = this->browsingContextGroup();
+        browsingContextGroup->processDidTerminate(*this, process);
+        // A provisional page that restores a page from the back/forward cache has the group of that page.
+        if (RefPtr provisionalPage = m_provisionalPage; provisionalPage && &provisionalPage->browsingContextGroup() != browsingContextGroup.ptr())
+            protect(provisionalPage->browsingContextGroup())->processDidTerminate(*this, process);
+    }
 }
 
 bool WebPageProxy::hasCommittedFrameInProcess(const WebProcessProxy& process) const
@@ -20212,9 +20224,11 @@ void WebPageProxy::updatePlayingMediaDidChange(CanDelayNotification canDelayNoti
 #endif
 }
 
-void WebPageProxy::updatePlayingMediaDidChangeTimerFired()
+void WebPageProxy::remotePageWasRemovedTimerFired()
 {
     updatePlayingMediaDidChange(CanDelayNotification::Yes);
+    networkRequestsInProgressDidChange();
+    updateCanShortCircuitHorizontalWheelEvents();
 }
 
 void WebPageProxy::updateReportedMediaCaptureState()
@@ -22420,6 +22434,11 @@ WebCore::PageIdentifier WebPageProxy::webPageIDInProcess(const WebProcessProxy& 
     return m_webPageID;
 }
 
+bool WebPageProxy::isTerminatedSubframeProcess(const WebProcessProxy& process) const
+{
+    return process.wasTerminated() && &process != &siteIsolatedProcess();
+}
+
 bool WebPageProxy::hasWebPageInProcess(const WebProcessProxy& process, WebCore::PageIdentifier pageID)
 {
     // Unlike webPageIDInProcess(), which falls back to m_webPageID, this answers whether the process
@@ -22622,18 +22641,23 @@ template<typename F>
 decltype(auto) WebPageProxy::sendToWebPage(std::optional<FrameIdentifier> frameID, NOESCAPE const F& sendFunction)
 {
     if (RefPtr frame = WebFrameProxy::webFrame(frameID)) {
-        if (RefPtr remotePage = protect(browsingContextGroup())->remotePageInProcess(*this, protect(frame->process())))
-            return sendFunction(*remotePage);
+        Ref process = frame->process();
+        if (RefPtr remotePage = protect(browsingContextGroup())->remotePageInProcess(*this, process))
+            return sendFunction(protect(remotePage->siteIsolatedProcess()), remotePage->identifierInSiteIsolatedProcess());
+        // Sending to the terminated process fails, which is better than falling back to sending to the
+        // main frame process.
+        if (isTerminatedSubframeProcess(process))
+            return sendFunction(process, m_webPageID);
     }
-    return sendFunction(*this);
+    return sendFunction(protect(siteIsolatedProcess()), identifierInSiteIsolatedProcess());
 }
 
 template<typename M, typename C>
 std::optional<IPC::AsyncReplyID> WebPageProxy::sendWithAsyncReplyToProcessContainingFrame(std::optional<FrameIdentifier> frameID, M&& message, C&& completionHandler, OptionSet<IPC::SendOption> options)
 {
     return sendToWebPage(frameID,
-        [&message, &completionHandler, options] (auto& targetPage) {
-            return protect(targetPage.siteIsolatedProcess())->sendWithAsyncReply(std::forward<M>(message), std::forward<C>(completionHandler), targetPage.identifierInSiteIsolatedProcess(), options);
+        [&message, &completionHandler, options](WebProcessProxy& process, WebCore::PageIdentifier pageID) {
+            return process.sendWithAsyncReply(std::forward<M>(message), std::forward<C>(completionHandler), pageID, options);
         }
     );
 }
@@ -22641,8 +22665,8 @@ std::optional<IPC::AsyncReplyID> WebPageProxy::sendWithAsyncReplyToProcessContai
 template<typename M, typename C> void WebPageProxy::sendWithAsyncReplyToProcessContainingFrameWithoutDestinationIdentifier(std::optional<WebCore::FrameIdentifier> frameID, M&& message, C&& completionHandler, OptionSet<IPC::SendOption> options)
 {
     sendToWebPage(frameID,
-        [&message, &completionHandler, options] (auto& targetPage) {
-        return protect(targetPage.siteIsolatedProcess())->sendWithAsyncReply(std::forward<M>(message), std::forward<C>(completionHandler), { }, options);
+        [&message, &completionHandler, options](WebProcessProxy& process, WebCore::PageIdentifier) {
+            return process.sendWithAsyncReply(std::forward<M>(message), std::forward<C>(completionHandler), { }, options);
         }
     );
 }
@@ -22651,8 +22675,8 @@ template<typename M>
 void WebPageProxy::sendToProcessContainingFrame(std::optional<FrameIdentifier> frameID, M&& message, OptionSet<IPC::SendOption> options)
 {
     sendToWebPage(frameID,
-        [&message, options] (auto& targetPage) {
-            protect(targetPage.siteIsolatedProcess())->send(std::forward<M>(message), targetPage.identifierInSiteIsolatedProcess(), options);
+        [&message, options](WebProcessProxy& process, WebCore::PageIdentifier pageID) {
+            process.send(std::forward<M>(message), pageID, options);
         }
     );
 }
@@ -22682,8 +22706,8 @@ template<typename M>
 IPC::ConnectionSendSyncResult<M> WebPageProxy::sendSyncToProcessContainingFrame(std::optional<FrameIdentifier> frameID, M&& message, const IPC::Timeout& timeout, OptionSet<IPC::SendSyncOption> options)
 {
     return sendToWebPage(frameID,
-        [&message, &timeout, options] (auto& targetPage) {
-            return protect(targetPage.siteIsolatedProcess())->sendSync(std::forward<M>(message), targetPage.identifierInSiteIsolatedProcess(), timeout, options);
+        [&message, &timeout, options](WebProcessProxy& process, WebCore::PageIdentifier pageID) {
+            return process.sendSync(std::forward<M>(message), pageID, timeout, options);
         }
     );
 }

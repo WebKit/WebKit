@@ -287,7 +287,7 @@ public:
     WebCore::RectEdges<bool> mainFramePinnedState { true, true, true, true };
     WebCore::LayoutPoint maxStableLayoutViewportOrigin;
     WebCore::FloatSize maximumUnobscuredSize;
-    RunLoop::Timer updatePlayingMediaDidChangeTimer;
+    RunLoop::Timer remotePageWasRemovedTimer;
     WebCore::MediaProducerMediaStateFlags mediaState;
     WebCore::MediaProducerMediaStateFlags mainFrameMediaState;
     WebCore::LayoutPoint minStableLayoutViewportOrigin;

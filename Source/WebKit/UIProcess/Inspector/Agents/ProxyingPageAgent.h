@@ -77,6 +77,7 @@ public:
     void pageTargetEmulatedMediaChanged(const String&, WebCore::ProcessIdentifier relayingProcess);
     void enableInstrumentationForProcess(WebKit::WebProcessProxy&, WebCore::PageIdentifier);
     void disableInstrumentationForProcess(WebKit::WebProcessProxy&, WebCore::PageIdentifier, WebKit::ShouldNotifyWebProcess = WebKit::ShouldNotifyWebProcess::Yes);
+    void processDidTerminate(WebKit::WebProcessProxy&);
 
     // Authoritative "frame is genuinely gone" signal, reported from the WebFrameProxy destruction
     // path. Unlike the WebContent-process frameDetached IPC (which also fires on a process swap),

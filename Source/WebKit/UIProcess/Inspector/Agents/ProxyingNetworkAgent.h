@@ -85,6 +85,7 @@ public:
     bool isEnabled() const { return m_enabled; }
     void enableInstrumentationForProcess(WebKit::WebProcessProxy&, WebCore::PageIdentifier);
     void disableInstrumentationForProcess(WebKit::WebProcessProxy&, WebCore::PageIdentifier, WebKit::ShouldNotifyWebProcess = WebKit::ShouldNotifyWebProcess::Yes);
+    void processDidTerminate(WebKit::WebProcessProxy&);
 
     // NetworkBackendDispatcherHandler
     CommandResult<void> enable() final;
@@ -109,6 +110,7 @@ public:
 #endif
 
 private:
+    void didRemoveLastRegistrationForProcess(WebCore::ProcessIdentifier);
     // IPC::MessageReceiver
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&) override;
 

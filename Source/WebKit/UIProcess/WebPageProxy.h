@@ -869,6 +869,7 @@ public:
     void sendPageLevelStorageAccessToProcess(WebProcessProxy&, WebCore::PageIdentifier);
     void clearPageLevelStorageAccess() { m_domainsWithPageLevelStorageAccess.clear(); }
     bool hasWebPageInProcess(const WebProcessProxy&, WebCore::PageIdentifier);
+    bool isTerminatedSubframeProcess(const WebProcessProxy&) const;
 #if HAVE(IOSURFACE)
     void completeDisplayOnlyImage(RemoteSnapshotIdentifier, WebCore::FrameIdentifier rootFrameIdentifier, float scale, const WebCore::ColorSpace&, CompletionHandler<void(bool)>&&);
     void releaseDisplayOnlyImage(RemoteSnapshotIdentifier);
@@ -2366,7 +2367,7 @@ public:
 
     enum class CanDelayNotification : bool { No, Yes };
     void updatePlayingMediaDidChange(CanDelayNotification = CanDelayNotification::No);
-    void updatePlayingMediaDidChangeTimerFired();
+    void remotePageWasRemovedTimerFired();
     NODELETE bool isCapturingAudio() const;
     NODELETE bool isCapturingVideo() const;
     NODELETE bool hasActiveAudioStream() const;
