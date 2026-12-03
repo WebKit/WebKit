@@ -782,6 +782,9 @@ enum class ProcessTerminationScope : uint8_t;
 enum class ProcessThrottlerActivityType : bool;
 enum class ProvisionalLoadIsReplaced : bool;
 enum class QuickLookPreviewActivity : uint8_t;
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+enum class ReferencePaymentUIAllowed : bool;
+#endif
 enum class RespectSelectionAnchor : bool;
 enum class RotationMonitoringReason : uint8_t;
 enum class SOAuthorizationLoadPolicy : bool;
@@ -1035,6 +1038,11 @@ public:
 
 #if ENABLE(APPLE_PAY)
     void didCompleteApplePayPayment();
+#endif
+
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    ReferencePaymentUIAllowed consumeUserActivationForReferencePayment();
+    void didUseUserActivationForPaymentUI();
 #endif
 
 #if ENABLE(APPLE_PAY_AMS_UI)

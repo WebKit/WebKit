@@ -568,6 +568,10 @@ private:
     void paymentCoordinatorAddMessageReceiver(WebPaymentCoordinatorProxy&, IPC::ReceiverName, IPC::MessageReceiver&) final;
     void paymentCoordinatorRemoveMessageReceiver(WebPaymentCoordinatorProxy&, IPC::ReceiverName) final;
     void getPaymentCoordinatorEmbeddingUserAgent(WebPageProxyIdentifier, CompletionHandler<void(const String&)>&&) final;
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    void paymentCoordinatorConsumeUserActivationForReferencePayment(WebPageProxyIdentifier, CompletionHandler<void(ReferencePaymentUIAllowed)>&&) final;
+    void paymentCoordinatorDidUseUserActivation(WebPageProxyIdentifier) final;
+#endif
     CocoaWindow *paymentCoordinatorPresentingWindow(const WebPaymentCoordinatorProxy&) const final;
         std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebPaymentMessages() const final;
 #if ENABLE(APPLE_PAY_REFERENCE_SESSION)

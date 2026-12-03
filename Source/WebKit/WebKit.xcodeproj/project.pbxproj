@@ -7527,6 +7527,7 @@
 		86AA524F293653C50065399E /* WebPopupItem.serialization.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = WebPopupItem.serialization.in; sourceTree = "<group>"; };
 		86AA5250293655B30065399E /* ApplePayPaymentSetupFeatures.serialization.in */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = ApplePayPaymentSetupFeatures.serialization.in; sourceTree = "<group>"; };
 		86AA525129366FFC0065399E /* PaymentSetupConfiguration.serialization.in */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = PaymentSetupConfiguration.serialization.in; sourceTree = "<group>"; };
+		486B483862BDED752EDE05D0 /* WebPaymentCoordinatorProxy.serialization.in */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = WebPaymentCoordinatorProxy.serialization.in; sourceTree = "<group>"; };
 		86AA5252293674E30065399E /* DataDetectionResult.serialization.in */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = DataDetectionResult.serialization.in; sourceTree = "<group>"; };
 		86AA5253293676AA0065399E /* RevealItem.serialization.in */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = RevealItem.serialization.in; sourceTree = "<group>"; };
 		86AA526F293798D60065399E /* WebIDBResult.serialization.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = WebIDBResult.serialization.in; sourceTree = "<group>"; };
@@ -11084,6 +11085,7 @@
 				1AB1F7881D1B3355007C9BD1 /* WebPaymentCoordinatorProxy.cpp */,
 				1AB1F7891D1B3355007C9BD1 /* WebPaymentCoordinatorProxy.h */,
 				1AB1F78A1D1B3355007C9BD1 /* WebPaymentCoordinatorProxy.messages.in */,
+				486B483862BDED752EDE05D0 /* WebPaymentCoordinatorProxy.serialization.in */,
 			);
 			path = ApplePay;
 			sourceTree = "<group>";

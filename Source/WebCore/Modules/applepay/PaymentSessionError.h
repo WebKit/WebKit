@@ -37,16 +37,32 @@ struct ApplePaySessionError;
 
 class WEBCORE_EXPORT PaymentSessionError {
 public:
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    enum class Reason : bool {
+        Platform,
+        UserActivationRequired,
+    };
+#endif
+
     PaymentSessionError() = default;
     NODELETE PaymentSessionError(RetainPtr<NSError>&&);
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    NODELETE PaymentSessionError(RetainPtr<NSError>&&, Reason);
+#endif
 
     ApplePaySessionError sessionError() const;
     RetainPtr<NSError> platformError() const;
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    Reason reason() const;
+#endif
 
 private:
     ApplePaySessionError unknownError() const;
 
     const RetainPtr<NSError> m_platformError;
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    const Reason m_reason { Reason::Platform };
+#endif
 };
 
 } // namespace WebCore

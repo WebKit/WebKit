@@ -529,6 +529,9 @@ public:
     MonotonicTime didFinishDocumentLoadForMainFrameTimestamp;
     MonotonicTime lastActivationTimestamp;
     MonotonicTime lastConsumedDigitalCredentialsActivationTimestamp;
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    MonotonicTime lastConsumedPaymentUIActivationTimestamp;
+#endif
     MonotonicTime didCommitLoadForMainFrameTimestamp;
 
 #if ENABLE(UI_SIDE_COMPOSITING)
@@ -628,6 +631,10 @@ public:
     void paymentCoordinatorAddMessageReceiver(WebPaymentCoordinatorProxy&, IPC::ReceiverName, IPC::MessageReceiver&) final;
     void paymentCoordinatorRemoveMessageReceiver(WebPaymentCoordinatorProxy&, IPC::ReceiverName) final;
     void getPaymentCoordinatorEmbeddingUserAgent(WebPageProxyIdentifier, CompletionHandler<void(const String&)>&&) final;
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    void paymentCoordinatorConsumeUserActivationForReferencePayment(WebPageProxyIdentifier, CompletionHandler<void(ReferencePaymentUIAllowed)>&&) final;
+    void paymentCoordinatorDidUseUserActivation(WebPageProxyIdentifier) final;
+#endif
     std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebPaymentMessages() const final;
 #endif
 #if ENABLE(APPLE_PAY) && PLATFORM(IOS_FAMILY)

@@ -119,6 +119,9 @@ enum class BackgroundFetchChange : uint8_t;
 enum class LoadedWebArchive : bool;
 enum class DidFilterKnownLinkDecoration : bool;
 enum class ProcessTerminationReason : uint8_t;
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+enum class ReferencePaymentUIAllowed : bool;
+#endif
 enum class RemoteWorkerType : uint8_t;
 enum class ShouldGrandfatherStatistics : bool;
 enum class StorageAccessStatus : uint8_t;
@@ -337,6 +340,11 @@ public:
 
 #if ENABLE(APPLE_PAY_REMOTE_UI)
     void getPaymentCoordinatorEmbeddingUserAgent(WebPageProxyIdentifier, CompletionHandler<void(const String&)>&&);
+#endif
+
+#if ENABLE(APPLE_PAY_REMOTE_UI) && ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    void consumeUserActivationForReferencePayment(WebCore::ProcessIdentifier, WebPageProxyIdentifier, CompletionHandler<void(ReferencePaymentUIAllowed)>&&);
+    void didUseUserActivationForPaymentUI(WebCore::ProcessIdentifier, WebPageProxyIdentifier);
 #endif
 
     void isStorageSuspendedForTesting(PAL::SessionID, CompletionHandler<void(bool)>&&);

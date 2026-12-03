@@ -1,0 +1,77 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ ApplePayReferenceSessionEnabled=true ] -->
+<html>
+<head>
+<meta charset="utf-8">
+<script src="/js-test-resources/js-test.js"></script>
+<style>
+iframe { display: none; }
+</style>
+</head>
+<body>
+<script>
+
+description("Test that a document whose ApplePayReferenceSession.prepare() succeeded can create an ApplePaySession without a user gesture.");
+
+window.jsTestIsAsync = true;
+
+const referenceRequest = { clientIdentifier: "com.example.client" };
+let frame;
+let session;
+
+function validRequest() {
+    return {
+        countryCode: "US",
+        currencyCode: "USD",
+        supportedNetworks: ["visa", "masterCard"],
+        merchantCapabilities: ["supports3DS"],
+        total: { label: "Your Label", amount: "10.00" },
+    };
+}
+
+function waitFor(target, eventName) {
+    return new Promise(resolve => target.addEventListener(eventName, resolve, { once: true }));
+}
+
+window.onload = async () => {
+    const mock = internals.mockPaymentCoordinator;
+
+    debug("Before prepare():");
+    shouldThrowErrorName("new ApplePaySession(3, validRequest())", "InvalidAccessError");
+    debug("");
+
+    debug("After prepare() rejects:");
+    mock.setReferenceSessionToken(null);
+    await new ApplePayReferenceSession(referenceRequest).prepare().catch(() => { });
+    shouldThrowErrorName("new ApplePaySession(3, validRequest())", "InvalidAccessError");
+    debug("");
+
+    debug("After prepare() resolves:");
+    mock.setReferenceSessionToken("mock-token");
+    await new ApplePayReferenceSession(referenceRequest).prepare();
+    shouldNotThrow("session = new ApplePaySession(3, validRequest())");
+    const validateMerchant = waitFor(session, "validatemerchant");
+    session.begin();
+    await validateMerchant;
+    testPassed("begin() reached merchant validation.");
+    session.abort();
+    debug("");
+
+    debug("In a frame whose document did not call prepare():");
+    frame = document.body.appendChild(document.createElement("iframe"));
+    const loaded = waitFor(frame, "load");
+    frame.src = "resources/ApplePayReferenceSession-frame.html";
+    await loaded;
+    shouldThrowErrorName("new frame.contentWindow.ApplePaySession(3, validRequest())", "InvalidAccessError");
+    debug("");
+
+    debug("In that frame after its own prepare() resolves:");
+    await new frame.contentWindow.ApplePayReferenceSession(referenceRequest).prepare();
+    shouldNotThrow("new frame.contentWindow.ApplePaySession(3, validRequest())");
+    debug("");
+
+    finishJSTest();
+};
+
+</script>
+</body>
+</html>

@@ -194,6 +194,11 @@ public:
     void setUsesDelegateValidation(bool usesDelegateValidation) { m_usesDelegateValidation = usesDelegateValidation; }
 #endif
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    bool isReferencePayment() const { return m_isReferencePayment; }
+    void setIsReferencePayment(bool isReferencePayment) { m_isReferencePayment = isReferencePayment; }
+#endif
+
     ApplePaySessionPaymentRequest(String&& countryCode
         , String&& currencyCode
         , ContactFields&& requiredBillingContactFields
@@ -245,6 +250,9 @@ public:
 #endif
 #if ENABLE(APPLE_PAY_DELEGATED_WEB_CHECKOUT)
         , bool usesDelegateValidation
+#endif
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+        , bool isReferencePayment
 #endif
         )
             : m_countryCode(WTF::move(countryCode))
@@ -298,6 +306,9 @@ public:
 #endif
 #if ENABLE(APPLE_PAY_DELEGATED_WEB_CHECKOUT)
             , m_usesDelegateValidation(usesDelegateValidation)
+#endif
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+            , m_isReferencePayment(isReferencePayment)
 #endif
             { }
 
@@ -374,6 +385,10 @@ private:
 
 #if ENABLE(APPLE_PAY_DELEGATED_WEB_CHECKOUT)
     bool m_usesDelegateValidation { false };
+#endif
+
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    bool m_isReferencePayment { false };
 #endif
 };
 

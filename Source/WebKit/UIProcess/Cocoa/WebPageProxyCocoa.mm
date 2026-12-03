@@ -152,6 +152,10 @@ SOFT_LINK_CLASS_OPTIONAL(Synapse, SYNotesActivationObserver)
 #import <WebCore/ScreenCaptureKitSharingSessionManager.h>
 #endif
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+#import <WebCore/LocalDOMWindow.h>
+#endif
+
 #if ENABLE(APPLE_PAY_AMS_UI)
 SOFT_LINK_PRIVATE_FRAMEWORK_OPTIONAL(AppleMediaServices)
 SOFT_LINK_CLASS_OPTIONAL(AppleMediaServices, AMSEngagementRequest)
@@ -870,6 +874,18 @@ void WebPageProxy::Internals::getPaymentCoordinatorEmbeddingUserAgent(WebPagePro
     completionHandler(page->userAgent());
 }
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+void WebPageProxy::Internals::paymentCoordinatorConsumeUserActivationForReferencePayment(WebPageProxyIdentifier, CompletionHandler<void(ReferencePaymentUIAllowed)>&& completionHandler)
+{
+    completionHandler(protect(page)->consumeUserActivationForReferencePayment());
+}
+
+void WebPageProxy::Internals::paymentCoordinatorDidUseUserActivation(WebPageProxyIdentifier)
+{
+    protect(page)->didUseUserActivationForPaymentUI();
+}
+#endif
+
 CocoaWindow *WebPageProxy::Internals::paymentCoordinatorPresentingWindow(const WebPaymentCoordinatorProxy&) const
 {
     RefPtr pageClient = page->pageClient();
@@ -1213,6 +1229,31 @@ void WebPageProxy::setUpHighlightsObserver()
 void WebPageProxy::didCompleteApplePayPayment()
 {
     uiClient().didCompleteApplePayPayment(*this);
+}
+
+#endif
+
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+
+ReferencePaymentUIAllowed WebPageProxy::consumeUserActivationForReferencePayment()
+{
+    auto lastActivationTimestamp = internals().lastActivationTimestamp;
+    auto timeSinceActivation = MonotonicTime::now() - lastActivationTimestamp;
+    bool hasRecentActivation = timeSinceActivation < WebCore::LocalDOMWindow::transientActivationDuration();
+    bool activationWasConsumed = lastActivationTimestamp <= internals().lastConsumedPaymentUIActivationTimestamp;
+    bool hasUserAttention = isViewVisible() && isViewFocused() && isViewWindowActive();
+    if (!hasRecentActivation || activationWasConsumed || !hasUserAttention) {
+        WEBPAGEPROXY_RELEASE_LOG(ViewState, "consumeUserActivationForReferencePayment: rejected (secondsSinceActivation=%.3f, activationWasConsumed=%d, hasUserAttention=%d)", timeSinceActivation.seconds(), activationWasConsumed, hasUserAttention);
+        return ReferencePaymentUIAllowed::No;
+    }
+
+    internals().lastConsumedPaymentUIActivationTimestamp = lastActivationTimestamp;
+    return ReferencePaymentUIAllowed::Yes;
+}
+
+void WebPageProxy::didUseUserActivationForPaymentUI()
+{
+    internals().lastConsumedPaymentUIActivationTimestamp = internals().lastActivationTimestamp;
 }
 
 #endif
