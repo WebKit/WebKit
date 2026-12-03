@@ -3862,6 +3862,101 @@ TEST_P(ImageTest, ImageSiblingAsSourceTarget)
     eglDestroyImageKHR(window->getDisplay(), image2);
 }
 
+// Bind a texture to image A, attach the texture to a framebuffer and render to it. Then bind the
+// texture to image B while it stays attached and render again. The second rendering goes to image
+// B, and image A keeps the first rendering.
+TEST_P(ImageTest, Target2DRebindWhileAttachedToFramebuffer)
+{
+    EGLWindow *window = getEGLWindow();
+    ANGLE_SKIP_TEST_IF(!hasOESExt() || !hasBaseExt() || !has2DTextureExt());
+
+    GLTexture sourceA;
+    EGLImageKHR imageA;
+    createEGLImage2DTextureSource(1, 1, GL_RGBA, GL_UNSIGNED_BYTE, kDefaultAttribs,
+                                  GLColor::transparentBlack.data(), sourceA, &imageA);
+    GLTexture sourceB;
+    EGLImageKHR imageB;
+    createEGLImage2DTextureSource(1, 1, GL_RGBA, GL_UNSIGNED_BYTE, kDefaultAttribs,
+                                  GLColor::transparentBlack.data(), sourceB, &imageB);
+
+    GLTexture target;
+    createEGLImageTargetTexture2D(imageA, target);
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+
+    glBindTexture(GL_TEXTURE_2D, target);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, imageB);
+    ASSERT_GL_NO_ERROR();
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    verifyResults2D(sourceA, GLColor::red.data());
+    verifyResults2D(sourceB, GLColor::green.data());
+    ASSERT_GL_NO_ERROR();
+
+    eglDestroyImageKHR(window->getDisplay(), imageA);
+    eglDestroyImageKHR(window->getDisplay(), imageB);
+}
+
+// Bind a texture to image A, attach the texture to a framebuffer and render to it. Then bind the
+// texture to image B while it stays attached, destroy image A and render again. The second
+// rendering goes to image B.
+TEST_P(ImageTest, Target2DRebindWhileAttachedToFramebufferDestroyPrevious)
+{
+    EGLWindow *window = getEGLWindow();
+    ANGLE_SKIP_TEST_IF(!hasOESExt() || !hasBaseExt() || !has2DTextureExt());
+
+    GLTexture sourceB;
+    EGLImageKHR imageB;
+    createEGLImage2DTextureSource(1, 1, GL_RGBA, GL_UNSIGNED_BYTE, kDefaultAttribs,
+                                  GLColor::transparentBlack.data(), sourceB, &imageB);
+
+    GLTexture target;
+    GLFramebuffer framebuffer;
+    {
+        GLTexture sourceA;
+        EGLImageKHR imageA;
+        createEGLImage2DTextureSource(1, 1, GL_RGBA, GL_UNSIGNED_BYTE, kDefaultAttribs,
+                                      GLColor::transparentBlack.data(), sourceA, &imageA);
+        createEGLImageTargetTexture2D(imageA, target);
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target, 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+        glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+
+        glBindTexture(GL_TEXTURE_2D, target);
+        glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, imageB);
+        ASSERT_GL_NO_ERROR();
+
+        // The source texture of the image is deleted at the end of the scope.
+        eglDestroyImageKHR(window->getDisplay(), imageA);
+    }
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    verifyResults2D(sourceB, GLColor::green.data());
+    ASSERT_GL_NO_ERROR();
+
+    eglDestroyImageKHR(window->getDisplay(), imageB);
+}
+
 #if defined(ANGLE_ENABLE_WGPU)
 // Testing source WebGPU Texture EGL image, target 2D texture
 TEST_P(ImageTest, SourceWebGPUTextureTarget2D)
