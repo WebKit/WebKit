@@ -53,6 +53,24 @@
 namespace WebKit {
 using namespace WebCore;
 
+std::optional<WebAutomationSession::PlatformClientWindowState> WebAutomationSession::platformClientWindowStateForPage(WebPageProxy& page)
+{
+    RetainPtr window = page.platformWindow();
+    if (!window)
+        return std::nullopt;
+
+    auto state = [&] {
+        if (window.get().styleMask & NSWindowStyleMaskFullScreen)
+            return ClientWindowState::Fullscreen;
+        if (window.get().miniaturized)
+            return ClientWindowState::Minimized;
+        if (window.get().zoomed)
+            return ClientWindowState::Maximized;
+        return ClientWindowState::Normal;
+    }();
+    return PlatformClientWindowState { state, !!window.get().keyWindow };
+}
+
 #pragma mark Commands for 'PLATFORM(MAC)'
 
 void WebAutomationSession::inspectBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle& handle, std::optional<bool>&& enableAutoCapturing, Inspector::CommandCallback<void>&& callback)

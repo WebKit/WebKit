@@ -399,6 +399,20 @@ public:
 
     std::expected<PageAndFrameHandle, AutomationCommandError> extractBrowsingContextHandles(const String&);
 
+    // https://w3c.github.io/webdriver-bidi/#client-window
+    // Each top-level browsing context is reported as its own client window, with an opaque handle minted per page,
+    // like browsing context handles. Everything about the window lives in the UI process, so neither the handle nor
+    // the window changes when the page's main frame moves to another web process or when frames are hosted by other
+    // processes.
+    // FIXME: A client window is the operating system window, which can hold several tabs. Tabs in one window
+    // should share one handle; settle this before browser.setClientWindowState (webkit.org/b/288109).
+    enum class ClientWindowState : uint8_t { Normal, Minimized, Maximized, Fullscreen };
+    String clientWindowHandleForPage(const WebPageProxy&);
+    RefPtr<WebPageProxy> webPageProxyForClientWindowHandle(const String&);
+    ClientWindowState clientWindowStateForPage(WebPageProxy&);
+    // Whether the operating system window hosting the page can receive keyboard input.
+    bool isClientWindowActiveForPage(WebPageProxy&);
+
 #if ENABLE(WEBDRIVER_BIDI)
     // For the 'contexts' parameter of BiDi commands, which only take top-level browsing contexts.
     std::expected<Vector<Ref<WebPageProxy>>, AutomationCommandError> pagesForTopLevelBrowsingContexts(const JSON::Array& contexts);
@@ -464,6 +478,7 @@ private:
 #if ENABLE(WEBDRIVER_BIDI)
     void recursivelyEmitContextCreatedEvent(const FrameTreeNodeData&, std::optional<String>&& parentContext);
     WebPageProxy* getOpenerPage(const WebPageProxy&);
+    std::pair<String, String> getClientWindowAndUserContext(const WebPageProxy&);
 #endif
 
     // IPC::MessageReceiver (Implemented by generated code in WebAutomationSessionMessageReceiver.cpp).
@@ -514,6 +529,14 @@ private:
     // Calls the completion handler once the window server has drawn the view's latest layer changes.
     static void platformCallAfterWindowServerDrawsView(WebPageProxy&, Function<void()>&&);
 #endif
+
+    // Read from the operating system window hosting the page. Returns std::nullopt when the platform cannot
+    // find that window.
+    struct PlatformClientWindowState {
+        ClientWindowState state;
+        bool isActive;
+    };
+    std::optional<PlatformClientWindowState> platformClientWindowStateForPage(WebPageProxy&);
 
     // Save base64-encoded file contents to a local file path and return the path.
     // This reuses the basename of the remote file path so that the filename exposed to DOM API remains the same.
@@ -594,6 +617,8 @@ private:
 
     HashMap<WebPageProxyIdentifier, String> m_webPageHandleMap;
     HashMap<String, WebPageProxyIdentifier> m_handleWebPageMap;
+    HashMap<WebPageProxyIdentifier, String> m_webPageClientWindowHandleMap;
+    HashMap<String, WebPageProxyIdentifier> m_clientWindowHandleWebPageMap;
 
     HashMap<WebCore::FrameIdentifier, String> m_webFrameHandleMap;
     HashMap<String, WebCore::FrameIdentifier> m_handleWebFrameMap;

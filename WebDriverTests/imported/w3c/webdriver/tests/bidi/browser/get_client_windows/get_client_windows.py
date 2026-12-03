@@ -57,3 +57,12 @@ async def test_activate_client_windows(bidi_session):
     assert final_windows[0]["clientWindow"] == initial_window_id
 
 
+async def test_client_windows_match_get_tree(bidi_session):
+    new_browsing_context = await bidi_session.browsing_context.create(type_hint="window")
+    try:
+        client_windows = await bidi_session.browser.get_client_windows()
+        contexts = await bidi_session.browsing_context.get_tree()
+
+        assert {window["clientWindow"] for window in client_windows} == {context["clientWindow"] for context in contexts}
+    finally:
+        await bidi_session.browsing_context.close(context=new_browsing_context["context"])
