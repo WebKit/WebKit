@@ -39,7 +39,7 @@ namespace apdu {
 namespace {
 
 // APDU command data length is 2 bytes encoded in big endian order.
-NODELETE uint16_t parseMessageLength(const Vector<uint8_t>& message, size_t offset)
+NODELETE uint16_t parseMessageLength(std::span<const uint8_t> message, size_t offset)
 {
     ASSERT(message.size() >= offset + 2);
     return (message[offset] << 8) | message[offset + 1];

@@ -52,7 +52,7 @@ public:
     const Vector<float>& values() const LIFETIME_BOUND { return m_values; }
     bool setValues(const Vector<float>&);
 
-    NODELETE WEBCORE_EXPORT static bool areValuesValidForType(ColorMatrixType, const Vector<float>& values);
+    NODELETE WEBCORE_EXPORT static bool areValuesValidForType(ColorMatrixType, std::span<const float> values);
     NODELETE static void calculateSaturateComponents(std::span<float, 9> components, float value);
     NODELETE static void calculateHueRotateComponents(std::span<float, 9> components, float value);
     static Vector<float> normalizedFloats(const Vector<float>& values);

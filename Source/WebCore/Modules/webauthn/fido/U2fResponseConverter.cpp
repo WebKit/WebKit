@@ -109,7 +109,7 @@ static Vector<uint8_t> createAttestedCredentialDataFromU2fRegisterResponse(const
     return buildAttestedCredentialData(Vector<uint8_t>(FillWith { }, aaguidLength, 0), credentialId, publicKey);
 }
 
-NODELETE static size_t parseX509Length(const Vector<uint8_t>& u2fData, size_t offset)
+NODELETE static size_t parseX509Length(std::span<const uint8_t> u2fData, size_t offset)
 {
     if (u2fData.size() <= offset || u2fData[offset] != SequenceMark)
         return 0;

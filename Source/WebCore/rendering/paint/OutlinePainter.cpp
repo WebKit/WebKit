@@ -541,16 +541,16 @@ NODELETE static PainterCornerType cornerType(const FloatPointGraph::Edge& fromEd
     return PainterCornerType::Other;
 }
 
-NODELETE static PainterCornerType cornerTypeForMultiline(const FloatPointGraph::Edge& fromEdge, const FloatPointGraph::Edge& toEdge, const Vector<FloatPoint>& corners)
+NODELETE static PainterCornerType cornerTypeForMultiline(const FloatPointGraph::Edge& fromEdge, const FloatPointGraph::Edge& toEdge, std::span<const FloatPoint> corners)
 {
     auto corner = cornerType(fromEdge, toEdge);
-    if (corner == PainterCornerType::TopLeft && corners.at(0) == *fromEdge.second)
+    if (corner == PainterCornerType::TopLeft && corners[0] == *fromEdge.second)
         return corner;
-    if (corner == PainterCornerType::TopRight && corners.at(1) == *fromEdge.second)
+    if (corner == PainterCornerType::TopRight && corners[1] == *fromEdge.second)
         return corner;
-    if (corner == PainterCornerType::BottomRight && corners.at(2) == *fromEdge.second)
+    if (corner == PainterCornerType::BottomRight && corners[2] == *fromEdge.second)
         return corner;
-    if (corner == PainterCornerType::BottomLeft && corners.at(3) == *fromEdge.second)
+    if (corner == PainterCornerType::BottomLeft && corners[3] == *fromEdge.second)
         return corner;
     return PainterCornerType::Other;
 }

@@ -51,10 +51,10 @@ NODELETE std::optional<FloatPoint> findLineIntersection(const FloatPoint& firstO
 // Find where the segment crosses the infinite line through lineA and lineB. Returns std::nullopt if they are parallel or the crossing lies beyond the segment's ends.
 NODELETE std::optional<FloatPoint> findSegmentLineIntersection(const FloatPoint& segmentStart, const FloatPoint& segmentEnd, const FloatPoint& lineA, const FloatPoint& lineB);
 
-NODELETE WEBCORE_EXPORT IntRect unionRect(const Vector<IntRect>&);
-NODELETE WEBCORE_EXPORT IntRect unionRectIgnoringZeroRects(const Vector<IntRect>&);
-NODELETE WEBCORE_EXPORT FloatRect unionRect(const Vector<FloatRect>&);
-NODELETE WEBCORE_EXPORT FloatRect unionRectIgnoringZeroRects(const Vector<FloatRect>&);
+NODELETE WEBCORE_EXPORT IntRect unionRect(std::span<const IntRect>);
+NODELETE WEBCORE_EXPORT IntRect unionRectIgnoringZeroRects(std::span<const IntRect>);
+NODELETE WEBCORE_EXPORT FloatRect unionRect(std::span<const FloatRect>);
+NODELETE WEBCORE_EXPORT FloatRect unionRectIgnoringZeroRects(std::span<const FloatRect>);
 
 // Map point from srcRect to an equivalent point in destRect.
 NODELETE FloatPoint mapPoint(FloatPoint, const FloatRect& srcRect, const FloatRect& destRect);

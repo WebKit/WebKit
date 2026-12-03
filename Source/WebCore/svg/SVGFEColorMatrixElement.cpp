@@ -95,7 +95,8 @@ void SVGFEColorMatrixElement::svgAttributeChanged(const QualifiedName& attrName)
     case AttributeNames::typeAttr:
     case AttributeNames::valuesAttr: {
         InstanceInvalidationGuard guard(*this);
-        if (!FEColorMatrix::areValuesValidForType(type(), protect(values()).get()))
+        Vector<float> filterValues = protect(values()).get();
+        if (!FEColorMatrix::areValuesValidForType(type(), filterValues))
             markFilterEffectForRebuild();
         else
             primitiveAttributeChanged(attrName);

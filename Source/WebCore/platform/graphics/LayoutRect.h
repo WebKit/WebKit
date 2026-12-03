@@ -255,7 +255,7 @@ inline LayoutRect unionRect(const LayoutRect& a, const LayoutRect& b)
     return c;
 }
 
-NODELETE LayoutRect unionRect(const Vector<LayoutRect>&);
+NODELETE LayoutRect unionRect(std::span<const LayoutRect>);
 
 inline bool LayoutRect::isInfinite() const
 {

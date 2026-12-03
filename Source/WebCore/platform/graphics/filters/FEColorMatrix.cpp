@@ -80,7 +80,7 @@ bool FEColorMatrix::setValues(const Vector<float>& values)
     return true;
 }
 
-bool FEColorMatrix::areValuesValidForType(ColorMatrixType type, const Vector<float>& values)
+bool FEColorMatrix::areValuesValidForType(ColorMatrixType type, std::span<const float> values)
 {
     switch (type) {
     case ColorMatrixType::FECOLORMATRIX_TYPE_MATRIX:

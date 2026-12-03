@@ -41,7 +41,7 @@ static Vector<uint16_t> portVectorFromList(NSArray<NSNumber *> *portList)
     });
 }
 
-static RetainPtr<NSString> portStringFromVector(const Vector<uint16_t>& ports)
+static RetainPtr<NSString> portListString(const Vector<uint16_t>& ports)
 {
     if (ports.isEmpty())
         return nil;
@@ -165,7 +165,7 @@ RetainPtr<NSHTTPCookie> Cookie::createNSHTTPCookie() const
 
     SUPPRESS_UNRETAINED_ARG [properties setObject:@(created / 1000.0 - NSTimeIntervalSince1970) forKey:@"Created"];
 
-    RetainPtr portString = portStringFromVector(ports);
+    RetainPtr portString = portListString(ports);
     if (portString)
         [properties setObject:portString.get() forKey:NSHTTPCookiePort];
 

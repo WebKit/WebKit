@@ -57,7 +57,7 @@ Ref<Array> Array::createStringArray(const Vector<WTF::String>& strings)
 
 Ref<Array> Array::createStringArray(const std::span<const WTF::String> strings)
 {
-    return create(WTF::map(strings, [] (auto string) -> RefPtr<Object> {
+    return create(WTF::map(strings, [](const WTF::String& string) -> RefPtr<Object> {
         return API::String::create(string);
     }));
 }

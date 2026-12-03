@@ -224,7 +224,6 @@ platform/network/ResourceRequestBase.cpp
 platform/network/cf/FormDataStreamCFNet.mm
 platform/sql/SQLiteStatement.h
 platform/text/PlatformLocale.cpp
-platform/text/QuotedPrintable.cpp
 platform/video-codecs/cocoa/GPUVideoEncoderVTBH264.mm
 platform/video-codecs/cocoa/GPUVideoEncoderVTBH265.mm
 rendering/AttachmentLayout.mm

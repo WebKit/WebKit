@@ -57,7 +57,7 @@ Vector<ServerTiming> parseServerTiming(const String& headerValue)
             String value = emptyString();
             if (tokenizer.consume('=')) {
                 value = tokenizer.consumeTokenOrQuotedString();
-                tokenizer.consumeBeforeAnyCharMatch({',', ';'});
+                tokenizer.consumeBeforeAnyCharMatch(WTF::toArray<char16_t>({ ',', ';' }));
             }
             entry.setParameter(parameterName, value);
         }

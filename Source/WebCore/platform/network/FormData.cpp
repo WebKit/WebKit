@@ -75,11 +75,6 @@ Ref<FormData> FormData::create(Vector<uint8_t>&& vector)
     return data;
 }
 
-Ref<FormData> FormData::create(const Vector<uint8_t>& vector)
-{
-    return create(vector.span());
-}
-
 Ref<FormData> FormData::create(const DOMFormData& formData, EncodingType encodingType)
 {
     auto result = create();

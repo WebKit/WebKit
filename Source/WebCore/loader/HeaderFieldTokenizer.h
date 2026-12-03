@@ -46,10 +46,10 @@ public:
     String consumeTokenOrQuotedString();
 
     // Consume all characters before (but excluding) any of the characters from
-    // the Vector parameter are found.
-    // Because we potentially have to iterate through the entire Vector for each
-    // character of the base string, the Vector should be small (< 3 members).
-    NODELETE void consumeBeforeAnyCharMatch(const Vector<char16_t>&);
+    // the span parameter are found.
+    // Because we potentially have to iterate through the entire span for each
+    // character of the base string, the span should be small (< 3 members).
+    NODELETE void consumeBeforeAnyCharMatch(std::span<const char16_t>);
 
     bool isConsumed() const { return m_index >= m_input.length(); }
 

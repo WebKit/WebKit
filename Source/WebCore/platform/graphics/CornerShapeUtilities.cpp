@@ -658,9 +658,9 @@ static Vector<FloatPoint> cornerHullPolygon(const CornerInput& input)
     });
 }
 
-NODELETE static std::pair<double, double> offsetExtentAlongAxis(const Vector<FloatPoint>& hull, FloatSize axis)
+NODELETE static std::pair<double, double> offsetExtentAlongAxis(std::span<const FloatPoint> hull, FloatSize axis)
 {
-    auto origin = hull.first();
+    auto origin = hull.front();
     double low = 0.0;
     double high = 0.0;
     for (auto& point : hull) {

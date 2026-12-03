@@ -90,7 +90,7 @@ std::optional<FloatPoint> findSegmentLineIntersection(const FloatPoint& segmentS
     return intersection;
 }
 
-IntRect unionRect(const Vector<IntRect>& rects)
+IntRect unionRect(std::span<const IntRect> rects)
 {
     IntRect result;
     for (auto& rect : rects)
@@ -98,7 +98,7 @@ IntRect unionRect(const Vector<IntRect>& rects)
     return result;
 }
 
-IntRect unionRectIgnoringZeroRects(const Vector<IntRect>& rects)
+IntRect unionRectIgnoringZeroRects(std::span<const IntRect> rects)
 {
     IntRect result;
     for (auto& rect : rects)
@@ -106,7 +106,7 @@ IntRect unionRectIgnoringZeroRects(const Vector<IntRect>& rects)
     return result;
 }
 
-FloatRect unionRect(const Vector<FloatRect>& rects)
+FloatRect unionRect(std::span<const FloatRect> rects)
 {
     FloatRect result;
     for (auto& rect : rects)
@@ -114,7 +114,7 @@ FloatRect unionRect(const Vector<FloatRect>& rects)
     return result;
 }
 
-FloatRect unionRectIgnoringZeroRects(const Vector<FloatRect>& rects)
+FloatRect unionRectIgnoringZeroRects(std::span<const FloatRect> rects)
 {
     FloatRect result;
     for (auto& rect : rects)

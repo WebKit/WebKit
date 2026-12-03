@@ -106,7 +106,7 @@ void HeaderFieldTokenizer::skipSpaces()
         ++m_index;
 }
 
-void HeaderFieldTokenizer::consumeBeforeAnyCharMatch(const Vector<char16_t>& chars)
+void HeaderFieldTokenizer::consumeBeforeAnyCharMatch(std::span<const char16_t> chars)
 {
     ASSERT(chars.size() > 0U && chars.size() < 3U);
 

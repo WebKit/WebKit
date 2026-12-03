@@ -142,7 +142,7 @@ private:
     enum { OverheadSize = 16 };
 };
 
-inline std::strong_ordering compareBinaryKeyData(const Vector<uint8_t>& a, const Vector<uint8_t>& b)
+inline std::strong_ordering compareBinaryKeyData(std::span<const uint8_t> a, std::span<const uint8_t> b)
 {
     size_t length = std::min(a.size(), b.size());
 

@@ -205,9 +205,9 @@ void LayoutRect::makeRenderable()
     }
 }
 
-LayoutRect unionRect(const Vector<LayoutRect>& rects)
+LayoutRect unionRect(std::span<const LayoutRect> rects)
 {
-    if (rects.isEmpty())
+    if (rects.empty())
         return { };
 
     LayoutRect result = rects[0];

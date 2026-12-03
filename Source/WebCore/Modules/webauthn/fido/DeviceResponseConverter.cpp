@@ -72,9 +72,9 @@ std::optional<cbor::CBORValue> decodeResponseMap(const Vector<uint8_t>& inBuffer
     return decodedResponse;
 }
 
-CtapDeviceResponseCode getResponseCode(const Vector<uint8_t>& buffer)
+CtapDeviceResponseCode getResponseCode(std::span<const uint8_t> buffer)
 {
-    if (buffer.isEmpty())
+    if (buffer.empty())
         return CtapDeviceResponseCode::kCtap2ErrInvalidCBOR;
 
     auto code = static_cast<CtapDeviceResponseCode>(buffer[0]);

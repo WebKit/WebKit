@@ -56,11 +56,6 @@ NODELETE static size_t lengthOfLineEndingAtIndex(std::span<const uint8_t> input,
     return 0;
 }
 
-Vector<uint8_t> quotedPrintableEncode(const Vector<uint8_t>& input)
-{
-    return quotedPrintableEncode(input.span());
-}
-
 Vector<uint8_t> quotedPrintableEncode(std::span<const uint8_t> input)
 {
     Vector<uint8_t> out(ReserveCapacityTag { }, input.size());
@@ -114,11 +109,6 @@ Vector<uint8_t> quotedPrintableEncode(std::span<const uint8_t> input)
     }
 
     return out;
-}
-
-Vector<uint8_t> quotedPrintableDecode(const Vector<uint8_t>& input)
-{
-    return quotedPrintableDecode(input.span());
 }
 
 Vector<uint8_t> quotedPrintableDecode(std::span<const uint8_t> data)

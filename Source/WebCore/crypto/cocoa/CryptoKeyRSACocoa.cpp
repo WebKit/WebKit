@@ -260,7 +260,7 @@ std::unique_ptr<CryptoKeyRSAComponents> CryptoKeyRSA::exportData() const
     }
 }
 
-NODELETE static bool bigIntegerToUInt32(const Vector<uint8_t>& bigInteger, uint32_t& result)
+NODELETE static bool bigIntegerToUInt32(std::span<const uint8_t> bigInteger, uint32_t& result)
 {
     result = 0;
     for (size_t i = 0; i + 4 < bigInteger.size(); ++i) {

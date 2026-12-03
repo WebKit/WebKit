@@ -37,7 +37,7 @@ class CryptoAlgorithmAESCTR final : public CryptoAlgorithm {
 public:
     class CounterBlockHelper {
     public:
-        NODELETE CounterBlockHelper(const Vector<uint8_t>& counterVector, size_t counterLength);
+        NODELETE CounterBlockHelper(std::span<const uint8_t> counter, size_t counterLength);
 
         NODELETE size_t countToOverflowSaturating() const;
         Vector<uint8_t> counterVectorAfterOverflow() const;
