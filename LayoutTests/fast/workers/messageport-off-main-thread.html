@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<body>
+<p>A message between two workers must not wait for the page's main thread.</p>
+<div id="result"></div>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function log(message)
+{
+    document.getElementById("result").innerHTML += message + "<br>";
+}
+
+let finished = false;
+function finish()
+{
+    if (finished)
+        return;
+    finished = true;
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+const workerSource = `
+let port;
+let sent = 0;
+onmessage = (event) => {
+    if (event.data === "setup") {
+        port = event.ports[0];
+        port.onmessage = () => postMessage(performance.now() - sent);
+        postMessage("ready");
+        return;
+    }
+    sent = performance.now();
+    port.postMessage("ping");
+};
+`;
+const echoSource = `
+onmessage = (event) => {
+    const port = event.ports[0];
+    port.onmessage = () => port.postMessage("pong");
+    postMessage("ready");
+};
+`;
+
+function makeWorker(source)
+{
+    const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+    return new Worker(url);
+}
+
+const sender = makeWorker(workerSource);
+const echo = makeWorker(echoSource);
+const channel = new MessageChannel();
+let ready = 0;
+
+function onReady()
+{
+    if (++ready < 2)
+        return;
+    sender.postMessage("go");
+    const start = performance.now();
+    while (performance.now() - start < 200)
+        ;
+}
+
+sender.onmessage = (event) => {
+    if (event.data === "ready") {
+        onReady();
+        return;
+    }
+    const elapsed = event.data;
+    if (typeof elapsed !== "number" || elapsed >= 100)
+        log("FAIL: worker round trip took " + elapsed + "ms");
+    else
+        log("PASS");
+    finish();
+};
+echo.onmessage = (event) => {
+    if (event.data === "ready")
+        onReady();
+};
+
+setTimeout(() => {
+    log("FAIL: timed out");
+    finish();
+}, 5000);
+
+sender.postMessage("setup", [channel.port1]);
+echo.postMessage("setup", [channel.port2]);
+</script>
+</body>

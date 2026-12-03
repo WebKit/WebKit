@@ -31,7 +31,9 @@
 #include <WebCore/MessageWithMessagePorts.h>
 #include <WebCore/NonSerializedDataToken.h>
 #include <WebCore/SerializedScriptValue.h>
+#include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
+#include <wtf/Lock.h>
 #include <wtf/TZoneMalloc.h>
 
 namespace WebKit {
@@ -42,6 +44,7 @@ public:
     NODELETE static WebMessagePortChannelProvider& singleton();
 
     void messagePortSentToRemote(const WebCore::MessagePortIdentifier&);
+    void noteMessagesAvailableFromNetwork(const WebCore::MessagePortIdentifier&);
     void dropNonSerializableInProcessCache(WebCore::NonSerializedDataIdentifier);
     void networkProcessConnectionClosed();
 
@@ -60,9 +63,14 @@ private:
     void messagePortDisentangled(const WebCore::MessagePortIdentifier& local) final;
     void messagePortClosed(const WebCore::MessagePortIdentifier& local) final;
     void takeAllMessagesForPort(const WebCore::MessagePortIdentifier&, CompletionHandler<void(Vector<WebCore::MessageWithMessagePorts>&&, CompletionHandler<void()>&&)>&&) final;
+    void takeAllMessagesFromNetworkProcess(const WebCore::MessagePortIdentifier&, CompletionHandler<void(Vector<WebCore::MessageWithMessagePorts>&&, CompletionHandler<void()>&&)>&&);
     void postMessageToRemote(WebCore::MessageWithMessagePorts&&, const WebCore::MessagePortIdentifier& remoteTarget) final;
 
+    Lock m_inProcessLock;
     HashMap<WebCore::MessagePortIdentifier, Vector<WebCore::MessageWithMessagePorts>> m_inProcessPortMessages;
+    HashMap<WebCore::MessagePortIdentifier, WebCore::MessagePortIdentifier> m_inProcessRemote;
+    HashSet<WebCore::MessagePortIdentifier> m_needsNetworkSync;
+    HashSet<WebCore::MessagePortIdentifier> m_networkTakeInFlight;
 
     using NonSerializedDataToken = WebCore::SerializedScriptValue::NonSerializedDataToken;
     // FIXME: this data registry currently only holds SharedArrayBuffer contents
