@@ -26,6 +26,7 @@
 #pragma once
 
 #include <initializer_list>
+#include <iterator>
 #include <wtf/Forward.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashTraits.h>
@@ -48,7 +49,7 @@ struct OrderedHashTableValuesIterator;
 
 template<typename HashTableType, typename KeyType, typename MappedType>
 struct WTF_VIEW_TYPE OrderedHashTableConstIteratorAdapter {
-    using iterator_category = std::forward_iterator_tag;
+    using iterator_category = std::bidirectional_iterator_tag;
     using value_type = KeyValuePair<KeyType, MappedType>;
     using difference_type = ptrdiff_t;
     using pointer = const value_type*;
@@ -68,6 +69,9 @@ struct WTF_VIEW_TYPE OrderedHashTableConstIteratorAdapter {
     const ValueType* operator->() const { return get(); }
 
     OrderedHashTableConstIteratorAdapter& operator++() { ++m_impl; return *this; }
+    OrderedHashTableConstIteratorAdapter operator++(int) { auto result = *this; ++m_impl; return result; }
+    OrderedHashTableConstIteratorAdapter& operator--() { --m_impl; return *this; }
+    OrderedHashTableConstIteratorAdapter operator--(int) { auto result = *this; --m_impl; return result; }
 
     Keys keys() { return Keys(*this); }
     Values values() { return Values(*this); }
@@ -77,7 +81,7 @@ struct WTF_VIEW_TYPE OrderedHashTableConstIteratorAdapter {
 
 template<typename HashTableType, typename KeyType, typename MappedType>
 struct WTF_VIEW_TYPE OrderedHashTableIteratorAdapter {
-    using iterator_category = std::forward_iterator_tag;
+    using iterator_category = std::bidirectional_iterator_tag;
     using value_type = KeyValuePair<KeyType, MappedType>;
     using difference_type = ptrdiff_t;
     using pointer = value_type*;
@@ -97,6 +101,9 @@ struct WTF_VIEW_TYPE OrderedHashTableIteratorAdapter {
     ValueType* operator->() const { return get(); }
 
     OrderedHashTableIteratorAdapter& operator++() { ++m_impl; return *this; }
+    OrderedHashTableIteratorAdapter operator++(int) { auto result = *this; ++m_impl; return result; }
+    OrderedHashTableIteratorAdapter& operator--() { --m_impl; return *this; }
+    OrderedHashTableIteratorAdapter operator--(int) { auto result = *this; --m_impl; return result; }
 
     operator OrderedHashTableConstIteratorAdapter<HashTableType, KeyType, MappedType>() const
     {
@@ -138,7 +145,7 @@ inline bool operator==(const OrderedHashTableConstIteratorAdapter<T, U, V>& a, c
 
 template<typename HashTableType, typename KeyType, typename MappedType>
 struct WTF_VIEW_TYPE OrderedHashTableConstKeysIterator {
-    using iterator_category = std::forward_iterator_tag;
+    using iterator_category = std::bidirectional_iterator_tag;
     using value_type = KeyType;
     using difference_type = ptrdiff_t;
     using pointer = const value_type*;
@@ -154,13 +161,16 @@ struct WTF_VIEW_TYPE OrderedHashTableConstKeysIterator {
     const KeyType* operator->() const { return get(); }
 
     OrderedHashTableConstKeysIterator& operator++() { ++m_impl; return *this; }
+    OrderedHashTableConstKeysIterator operator++(int) { auto result = *this; ++m_impl; return result; }
+    OrderedHashTableConstKeysIterator& operator--() { --m_impl; return *this; }
+    OrderedHashTableConstKeysIterator operator--(int) { auto result = *this; --m_impl; return result; }
 
     OrderedHashTableConstIteratorAdapter<HashTableType, KeyType, MappedType> m_impl;
 };
 
 template<typename HashTableType, typename KeyType, typename MappedType>
 struct WTF_VIEW_TYPE OrderedHashTableKeysIterator {
-    using iterator_category = std::forward_iterator_tag;
+    using iterator_category = std::bidirectional_iterator_tag;
     using value_type = KeyType;
     using difference_type = ptrdiff_t;
     using pointer = value_type*;
@@ -176,6 +186,9 @@ struct WTF_VIEW_TYPE OrderedHashTableKeysIterator {
     KeyType* operator->() const { return get(); }
 
     OrderedHashTableKeysIterator& operator++() { ++m_impl; return *this; }
+    OrderedHashTableKeysIterator operator++(int) { auto result = *this; ++m_impl; return result; }
+    OrderedHashTableKeysIterator& operator--() { --m_impl; return *this; }
+    OrderedHashTableKeysIterator operator--(int) { auto result = *this; --m_impl; return result; }
 
     operator OrderedHashTableConstKeysIterator<HashTableType, KeyType, MappedType>() const
     {
@@ -189,7 +202,7 @@ struct WTF_VIEW_TYPE OrderedHashTableKeysIterator {
 
 template<typename HashTableType, typename KeyType, typename MappedType>
 struct WTF_VIEW_TYPE OrderedHashTableConstValuesIterator {
-    using iterator_category = std::forward_iterator_tag;
+    using iterator_category = std::bidirectional_iterator_tag;
     using value_type = MappedType;
     using difference_type = ptrdiff_t;
     using pointer = const value_type*;
@@ -205,13 +218,16 @@ struct WTF_VIEW_TYPE OrderedHashTableConstValuesIterator {
     const MappedType* operator->() const { return get(); }
 
     OrderedHashTableConstValuesIterator& operator++() { ++m_impl; return *this; }
+    OrderedHashTableConstValuesIterator operator++(int) { auto result = *this; ++m_impl; return result; }
+    OrderedHashTableConstValuesIterator& operator--() { --m_impl; return *this; }
+    OrderedHashTableConstValuesIterator operator--(int) { auto result = *this; --m_impl; return result; }
 
     OrderedHashTableConstIteratorAdapter<HashTableType, KeyType, MappedType> m_impl;
 };
 
 template<typename HashTableType, typename KeyType, typename MappedType>
 struct WTF_VIEW_TYPE OrderedHashTableValuesIterator {
-    using iterator_category = std::forward_iterator_tag;
+    using iterator_category = std::bidirectional_iterator_tag;
     using value_type = MappedType;
     using difference_type = ptrdiff_t;
     using pointer = value_type*;
@@ -227,6 +243,9 @@ struct WTF_VIEW_TYPE OrderedHashTableValuesIterator {
     MappedType* operator->() const { return get(); }
 
     OrderedHashTableValuesIterator& operator++() { ++m_impl; return *this; }
+    OrderedHashTableValuesIterator operator++(int) { auto result = *this; ++m_impl; return result; }
+    OrderedHashTableValuesIterator& operator--() { --m_impl; return *this; }
+    OrderedHashTableValuesIterator operator--(int) { auto result = *this; --m_impl; return result; }
 
     operator OrderedHashTableConstValuesIterator<HashTableType, KeyType, MappedType>() const
     {
@@ -256,6 +275,31 @@ inline bool operator==(const OrderedHashTableConstValuesIterator<T, U, V>& a, co
 
 template<typename T, typename U, typename V>
 inline bool operator==(const OrderedHashTableValuesIterator<T, U, V>& a, const OrderedHashTableValuesIterator<T, U, V>& b)
+{
+    return a.m_impl == b.m_impl;
+}
+
+// Const/non-const comparison
+template<typename T, typename U, typename V>
+inline bool operator==(const OrderedHashTableKeysIterator<T, U, V>& a, const OrderedHashTableConstKeysIterator<T, U, V>& b)
+{
+    return a.m_impl == b.m_impl;
+}
+
+template<typename T, typename U, typename V>
+inline bool operator==(const OrderedHashTableConstKeysIterator<T, U, V>& a, const OrderedHashTableKeysIterator<T, U, V>& b)
+{
+    return a.m_impl == b.m_impl;
+}
+
+template<typename T, typename U, typename V>
+inline bool operator==(const OrderedHashTableValuesIterator<T, U, V>& a, const OrderedHashTableConstValuesIterator<T, U, V>& b)
+{
+    return a.m_impl == b.m_impl;
+}
+
+template<typename T, typename U, typename V>
+inline bool operator==(const OrderedHashTableConstValuesIterator<T, U, V>& a, const OrderedHashTableValuesIterator<T, U, V>& b)
 {
     return a.m_impl == b.m_impl;
 }
@@ -290,16 +334,15 @@ private:
     using HashFunctions = HashArg;
 
     using HashTableType = OrderedHashTable<KeyType, KeyValuePairType, KeyValuePairKeyExtractor<KeyValuePairType>, HashFunctions, KeyValuePairTraits, KeyTraits, Malloc>;
+    using SmartPtrTranslator = HashMapTranslator<KeyValuePairTraits, HashFunctions>;
 
 public:
-    struct WTF_VIEW_TYPE AddResult {
-        using IteratorType = OrderedHashTableIteratorAdapter<HashTableType, KeyType, MappedType>;
-        IteratorType iterator;
-        bool isNewEntry;
-    };
-
     using iterator = OrderedHashTableIteratorAdapter<HashTableType, KeyType, MappedType>;
     using const_iterator = OrderedHashTableConstIteratorAdapter<HashTableType, KeyType, MappedType>;
+    using reverse_iterator = std::reverse_iterator<iterator>;
+    using const_reverse_iterator = std::reverse_iterator<const_iterator>;
+
+    using AddResult = HashTableAddResult<iterator>;
 
     using KeysIteratorRange = SizedIteratorRange<OrderedHashMap, typename iterator::Keys>;
     using KeysConstIteratorRange = SizedIteratorRange<OrderedHashMap, typename const_iterator::Keys>;
@@ -327,6 +370,16 @@ public:
     iterator end() LIFETIME_BOUND { return m_impl.end(); }
     const_iterator begin() const LIFETIME_BOUND { return m_impl.begin(); }
     const_iterator end() const LIFETIME_BOUND { return m_impl.end(); }
+
+    reverse_iterator rbegin() LIFETIME_BOUND { return reverse_iterator(end()); }
+    reverse_iterator rend() LIFETIME_BOUND { return reverse_iterator(begin()); }
+    const_reverse_iterator rbegin() const LIFETIME_BOUND { return const_reverse_iterator(end()); }
+    const_reverse_iterator rend() const LIFETIME_BOUND { return const_reverse_iterator(begin()); }
+
+    KeyValuePairType& first() LIFETIME_BOUND { ASSERT(!isEmpty()); return *begin(); }
+    const KeyValuePairType& first() const LIFETIME_BOUND { ASSERT(!isEmpty()); return *begin(); }
+    KeyValuePairType& last() LIFETIME_BOUND { ASSERT(!isEmpty()); return *std::prev(end()); }
+    const KeyValuePairType& last() const LIFETIME_BOUND { ASSERT(!isEmpty()); return *std::prev(end()); }
 
     KeysIteratorRange keys() LIFETIME_BOUND { return makeSizedIteratorRange(*this, begin().keys(), end().keys()); }
     const KeysConstIteratorRange keys() const LIFETIME_BOUND { return makeSizedIteratorRange(*this, begin().keys(), end().keys()); }
@@ -417,8 +470,12 @@ public:
 
     MappedTakeType take(iterator it)
     {
-        if (it == end())
-            return MappedTraits::take(MappedTraits::emptyValue());
+        if (it == end()) {
+            if constexpr (requires { MappedTraits::emptyTakeValue(); })
+                return MappedTraits::emptyTakeValue();
+            else
+                return MappedTraits::take(MappedTraits::emptyValue());
+        }
         auto value = MappedTraits::take(WTF::move(it->value));
         remove(it);
         return value;
@@ -433,6 +490,50 @@ public:
     }
 
     MappedTakeType takeFirst() { return take(begin()); }
+    MappedTakeType takeLast() { return take(isEmpty() ? end() : std::prev(end())); }
+
+    // Overloads for smart pointer keys that take the raw pointer type as the parameter.
+    template<SmartPtr K = KeyType> iterator find(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>* key) LIFETIME_BOUND { return m_impl.template find<SmartPtrTranslator>(key); }
+    template<SmartPtr K = KeyType> const_iterator find(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>* key) const LIFETIME_BOUND { return m_impl.template find<SmartPtrTranslator>(key); }
+    template<SmartPtr K = KeyType> bool contains(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>* key) const { return m_impl.template contains<SmartPtrTranslator>(key); }
+    template<SmartPtr K = KeyType, bool lifetimeBound = hasLifetimeBoundPeek> MappedPeekType inlineGet(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>* key) const LIFETIME_BOUND requires (lifetimeBound) { return peekEntry(m_impl.template lookup<SmartPtrTranslator>(key)); }
+    template<SmartPtr K = KeyType, bool lifetimeBound = hasLifetimeBoundPeek> MappedPeekType inlineGet(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>* key) const requires (!lifetimeBound) { return peekEntry(m_impl.template lookup<SmartPtrTranslator>(key)); }
+    template<SmartPtr K = KeyType, bool lifetimeBound = hasLifetimeBoundPeek> MappedPeekType get(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>* key) const LIFETIME_BOUND requires (lifetimeBound) { return peekEntry(m_impl.template lookup<SmartPtrTranslator>(key)); }
+    template<SmartPtr K = KeyType, bool lifetimeBound = hasLifetimeBoundPeek> MappedPeekType get(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>* key) const requires (!lifetimeBound) { return peekEntry(m_impl.template lookup<SmartPtrTranslator>(key)); }
+
+    template<SmartPtr K = KeyType>
+    std::optional<MappedType> getOptional(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>* key) const
+    {
+        auto* entry = m_impl.template lookup<SmartPtrTranslator>(key);
+        if (!entry)
+            return { };
+        return { entry->value };
+    }
+
+    template<SmartPtr K = KeyType> bool remove(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>* key) { return remove(find(key)); }
+    template<SmartPtr K = KeyType> MappedTakeType take(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>* key) { return take(find(key)); }
+
+    template<SmartPtr K = KeyType>
+    std::optional<MappedType> takeOptional(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>* key)
+    {
+        auto it = find(key);
+        if (it == end())
+            return std::nullopt;
+        return take(it);
+    }
+
+    // Overloads for smart pointer keys that take the raw reference type as the parameter.
+    template<SmartPtr K = KeyType> iterator find(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>& ref) LIFETIME_BOUND { return find(&ref); }
+    template<SmartPtr K = KeyType> const_iterator find(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>& ref) const LIFETIME_BOUND { return find(&ref); }
+    template<SmartPtr K = KeyType> bool contains(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>& ref) const { return contains(&ref); }
+    template<SmartPtr K = KeyType, bool lifetimeBound = hasLifetimeBoundPeek> MappedPeekType inlineGet(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>& ref) const LIFETIME_BOUND requires (lifetimeBound) { return inlineGet(&ref); }
+    template<SmartPtr K = KeyType, bool lifetimeBound = hasLifetimeBoundPeek> MappedPeekType inlineGet(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>& ref) const requires (!lifetimeBound) { return inlineGet(&ref); }
+    template<SmartPtr K = KeyType, bool lifetimeBound = hasLifetimeBoundPeek> MappedPeekType get(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>& ref) const LIFETIME_BOUND requires (lifetimeBound) { return get(&ref); }
+    template<SmartPtr K = KeyType, bool lifetimeBound = hasLifetimeBoundPeek> MappedPeekType get(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>& ref) const requires (!lifetimeBound) { return get(&ref); }
+    template<SmartPtr K = KeyType> std::optional<MappedType> getOptional(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>& ref) const { return getOptional(&ref); }
+    template<SmartPtr K = KeyType> bool remove(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>& ref) { return remove(&ref); }
+    template<SmartPtr K = KeyType> MappedTakeType take(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>& ref) { return take(&ref); }
+    template<SmartPtr K = KeyType> std::optional<MappedType> takeOptional(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>& ref) { return takeOptional(&ref); }
 
     // HashTranslator versions
     template<typename HashTranslator, typename T>
@@ -467,6 +568,17 @@ public:
                 return false;
         } else {
             if (isHashTraitsEmptyValue<KeyTraits>(key))
+                return false;
+        }
+        return true;
+    }
+
+    friend bool operator==(const OrderedHashMap& a, const OrderedHashMap& b)
+    {
+        if (a.size() != b.size())
+            return false;
+        for (auto itA = a.begin(), itB = b.begin(); itA != a.end(); ++itA, ++itB) {
+            if (itA->key != itB->key || itA->value != itB->value)
                 return false;
         }
         return true;

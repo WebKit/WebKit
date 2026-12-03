@@ -25,7 +25,10 @@
 
 #pragma once
 
+#include <algorithm>
 #include <initializer_list>
+#include <iterator>
+#include <ranges>
 #include <wtf/Forward.h>
 #include <wtf/HashFunctions.h>
 #include <wtf/HashSet.h>
@@ -49,16 +52,12 @@ private:
     using HashTableType = OrderedHashTable<ValueType, ValueType, IdentityExtractor, HashFunctions, ValueTraits, ValueTraits, Malloc>;
 
 public:
-    struct WTF_VIEW_TYPE AddResult {
-        using IteratorType = OrderedHashTableConstIterator<HashTableType, ValueType>;
-        IteratorType iterator;
-        bool isNewEntry;
-    };
-
     using iterator = OrderedHashTableConstIterator<HashTableType, ValueType>;
     using const_iterator = OrderedHashTableConstIterator<HashTableType, ValueType>;
     using reverse_iterator = OrderedHashTableConstReverseIterator<HashTableType, ValueType>;
     using const_reverse_iterator = OrderedHashTableConstReverseIterator<HashTableType, ValueType>;
+
+    using AddResult = HashTableAddResult<iterator>;
 
     OrderedHashSet() = default;
 
@@ -72,13 +71,18 @@ public:
     }
 
     template<typename ContainerType>
+        requires (!std::same_as<std::remove_cvref_t<ContainerType>, OrderedHashSet> && std::ranges::input_range<ContainerType>)
     explicit OrderedHashSet(ContainerType&& container)
     {
         if (!container.size())
             return;
         reserveInitialCapacity(container.size());
-        for (auto&& value : std::forward<ContainerType>(container))
-            add(std::forward<decltype(value)>(value));
+        for (auto&& value : container) {
+            if constexpr (std::is_rvalue_reference_v<ContainerType&&> && !std::is_const_v<std::remove_reference_t<decltype(value)>>)
+                add(WTF::move(value));
+            else
+                add(std::forward<decltype(value)>(value));
+        }
     }
 
     void swap(OrderedHashSet& other) { m_impl.swap(other.m_impl); }
@@ -197,17 +201,28 @@ public:
 
     TakeType take(iterator it)
     {
-        if (it == end())
-            return ValueTraits::take(ValueTraits::emptyValue());
+        if (it == end()) {
+            if constexpr (requires { ValueTraits::emptyTakeValue(); })
+                return ValueTraits::emptyTakeValue();
+            else
+                return ValueTraits::take(ValueTraits::emptyValue());
+        }
         auto result = ValueTraits::take(WTF::move(const_cast<ValueType&>(*it)));
         remove(it);
         return result;
     }
 
     TakeType takeAny() { return take(begin()); }
+    TakeType takeFirst() { return take(begin()); }
+    TakeType takeLast() { return take(isEmpty() ? end() : std::prev(end())); }
 
     const ValueType& first() const LIFETIME_BOUND { ASSERT(!isEmpty()); return *begin(); }
     const ValueType& last() const LIFETIME_BOUND { ASSERT(!isEmpty()); return *rbegin(); }
+
+    friend bool operator==(const OrderedHashSet& a, const OrderedHashSet& b)
+    {
+        return a.size() == b.size() && std::ranges::equal(a, b);
+    }
 
     static bool isValidValue(const ValueType& value)
     {
