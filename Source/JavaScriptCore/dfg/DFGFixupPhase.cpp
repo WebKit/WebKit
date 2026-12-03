@@ -1432,6 +1432,22 @@ private:
             }
 
             blessArrayOperation(child1, child2, m_graph.varArgChild(node, 3));
+
+            if (node->op() != PutByValDirectResolved) {
+                ArrayMode arrayMode = node->arrayMode();
+                switch (arrayMode.type()) {
+                case Array::Int32:
+                case Array::Double:
+                case Array::Contiguous:
+                    if (arrayMode.isEffectfulOutOfBounds()
+                        && arrayMode.isJSArrayWithOriginalStructure()
+                        && watchSaneChain(node))
+                        node->setArrayMode(arrayMode.withSpeculation(Array::OutOfBoundsSaneChain));
+                    break;
+                default:
+                    break;
+                }
+            }
             
             switch (node->arrayMode().modeForPut().type()) {
             case Array::SelectUsingPredictions:
