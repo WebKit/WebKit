@@ -18,3 +18,8 @@ PASS: Only the iframe's target should send tracking updates.
 PASS: The iframe's target should track the new animation.
 PASS: The iframe's target should be removed while it is tracking.
 
+-- Running test case: SiteIsolation.Animation.FrameTargetTracking.PageTargetDoesNotTrackFrames
+PASS: The page target should send no tracking updates for the main frame's animation.
+PASS: The main frame's animation should be reported by the main frame's target.
+PASS: The page target should send no tracking updates.
+

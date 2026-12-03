@@ -21,15 +21,26 @@ function test()
 {
     let suite = InspectorTest.createAsyncSuite("Animation.Tracking");
 
+    // Under Site Isolation, the main frame's frame target tracks the main frame's animations, and its node IDs are
+    // only sent once the frontend has that target's document, which the frontend requests when the target is added.
+    async function requestDocument(target) {
+        if (!(target instanceof WI.FrameTarget))
+            return WI.domManager.requestDocument();
+
+        while (!WI.domManager.frameTargetDocumentForTarget(target))
+            await WI.domManager.awaitEvent(WI.DOMManager.Event.FrameDocumentAvailable);
+        return WI.domManager.frameTargetDocumentForTarget(target);
+    }
+
     suite.addTestCase({
         name: "Animation.Tracking.StartAndStopTrackingWithEvent",
         description: "Animation.startTracking and Animation.stopTracking should produce trackingStart, trackingUpdate, and trackingComplete with the expected data.",
         async test() {
-            // The node id in `Animation.trackingUpdate` comes from the page target's DOM agent, and
+            let target = InspectorTest.mainFrameTarget;
+
+            // The node id in `Animation.trackingUpdate` comes from the tracking target's DOM agent, and
             // that agent only pushes nodes to the frontend once its document has been requested.
-            // `WI.domManager` requests the document from that same agent, so the ids it hands out
-            // and the ids in the event name the same nodes.
-            let documentNode = await WI.domManager.requestDocument();
+            let documentNode = await requestDocument(target);
             InspectorTest.assert(documentNode, "Should have a document node.");
 
             // `WI.timelineManager` is the only consumer of these events, and it drops them unless a
@@ -47,13 +58,13 @@ function test()
             });
 
             let didTrackingUpdate = new Promise((resolve) => {
-                WI.timelineManager.animationTrackingUpdated = (timestamp, event) => {
+                WI.timelineManager.animationTrackingUpdated = (updateTarget, timestamp, event) => {
                     // A single animation reports several state changes; only the first creates the
                     // event this test checks.
                     if (trackingUpdate)
                         return;
 
-                    trackingUpdate = {timestamp, event};
+                    trackingUpdate = {target: updateTarget, timestamp, event};
                     resolve();
                 };
             });
@@ -66,8 +77,6 @@ function test()
             });
 
             try {
-                let target = WI.assumingMainTarget();
-
                 target.AnimationAgent.startTracking();
                 await didTrackingStart;
 
@@ -78,6 +87,7 @@ function test()
                 await didTrackingUpdate;
 
                 InspectorTest.log("Animation.trackingUpdate");
+                InspectorTest.expectEqual(trackingUpdate.target, target, "Should come from the target that is tracking.");
                 InspectorTest.expectEqual(typeof trackingUpdate.timestamp, "number", "Should have a timestamp number.");
                 InspectorTest.expectEqual(typeof trackingUpdate.event, "object", "Should have an event object.");
 
@@ -88,7 +98,7 @@ function test()
                 InspectorTest.expectEqual(event.animationName, "test", "Event should have the related CSS animation's name.");
                 InspectorTest.assert(typeof event.transitionProperty === "undefined", "Event should not have a `transitionProperty` if it has an `animationName`.");
 
-                let node = WI.domManager.nodeForId(event.nodeId);
+                let node = WI.domManager.nodeForIdInTarget(event.nodeId, target);
                 InspectorTest.expectNotNull(node, "Should have a node for the event's node ID.");
                 InspectorTest.expectEqual(node?.localName(), "div", "The animating node should be a <div>.");
                 InspectorTest.expectEqual(node?.getAttribute("id"), "animating", "The animating node should have the id \"animating\".");

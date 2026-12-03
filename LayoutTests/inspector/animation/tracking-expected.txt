@@ -6,6 +6,7 @@ Tests that Animation.startTracking and Animation.stopTracking trigger Animation.
 Animation.trackingStart
 PASS: Should have a timestamp when starting.
 Animation.trackingUpdate
+PASS: Should come from the target that is tracking.
 PASS: Should have a timestamp number.
 PASS: Should have an event object.
 PASS: Event should have an animation tracking ID.

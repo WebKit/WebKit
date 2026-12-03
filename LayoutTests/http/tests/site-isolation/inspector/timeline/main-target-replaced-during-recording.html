@@ -22,7 +22,8 @@ function startCSSAnimation() {
 
 function test()
 {
-    const domains = ["CPUProfiler", "Memory", "Animation"];
+    // Animation is tracked by frame targets, so the page target created by the navigation is never started for it.
+    const domains = ["CPUProfiler", "Memory"];
 
     function awaitEventMatching(object, eventType, predicate) {
         return new Promise((resolve) => {
@@ -68,11 +69,28 @@ function test()
         };
 
         let startedDomainsForTarget = new Map;
+        let startedListeners = [];
         let originalCapturingStarted = WI.timelineManager.capturingStarted;
         WI.timelineManager.capturingStarted = function(target, domain, ...rest) {
             startedDomainsForTarget.getOrInsertComputed(target, () => []).push(domain);
-            return originalCapturingStarted.call(this, target, domain, ...rest);
+            let result = originalCapturingStarted.call(this, target, domain, ...rest);
+            for (let listener of startedListeners.slice()) {
+                if (listener.target === target && listener.domain === domain) {
+                    startedListeners.remove(listener);
+                    listener.resolve();
+                }
+            }
+            return result;
         };
+
+        // Resolves once the target reports that the domain started, including if it already did.
+        function awaitStarted(target, domain) {
+            if (startedDomainsForTarget.get(target)?.includes(domain))
+                return Promise.resolve();
+            return new Promise((resolve) => {
+                startedListeners.push({target, domain, resolve});
+            });
+        }
 
         let stoppedDomainsForTarget = new Map;
         let originalCapturingStopped = WI.timelineManager.capturingStopped;
@@ -128,6 +146,7 @@ function test()
             startedDomainsForTarget,
             stoppedDomainsForTarget,
             unhandledRejections,
+            awaitStarted,
             restore() {
                 WI.targetManager.removeEventListener(WI.TargetManager.Event.ProcessLeaderChanged, processLeaderChangedListener);
                 window.removeEventListener("unhandledrejection", handleUnhandledRejection);
@@ -155,6 +174,8 @@ function test()
             InspectorTest.expectEqual(stoppedDomains.filter((stoppedDomain) => stoppedDomain === domain).length, 1, `The page target created by the navigation should report once that ${domain} stopped.`);
         }
 
+        InspectorTest.expectEqual(starts.filter((start) => start.domain === "Animation").length, 0, "The page target created by the navigation should not be started for Animation.");
+
         InspectorTest.expectEqual(unhandledRejections.length, 0, "There should be no unhandled promise rejections.");
         for (let reason of unhandledRejections)
             InspectorTest.log("Unhandled rejection: " + reason);
@@ -164,7 +185,7 @@ function test()
 
     suite.addTestCase({
         name: "Timeline.CrossOriginNavigation.CPUMemoryMedia.RecordsFromNewPageTarget",
-        description: "Check that the CPU, Memory and Media instruments record from the page target created by a cross-origin navigation during a capture.",
+        description: "Check that the CPU and Memory instruments record from the page target created by a cross-origin navigation during a capture, and the Media instrument from the new main frame target.",
         async test() {
             let timelineTypes = [WI.TimelineRecord.Type.CPU, WI.TimelineRecord.Type.Memory, WI.TimelineRecord.Type.Media];
             WI.timelineManager.enabledTimelineTypes = Array.from(new Set([...WI.timelineManager.enabledTimelineTypes, ...timelineTypes]));
@@ -185,11 +206,13 @@ function test()
             ]);
             InspectorTest.pass("Recorded CPU and Memory from the page target created by the navigation.");
 
+            let newMainFrameTarget = await InspectorTest.awaitMainFrameTarget();
+            await navigation.awaitStarted(newMainFrameTarget, "Animation");
             await Promise.all([
-                awaitRecordFromTarget(WI.AnimationObserver, WI.TimelineRecord.Type.Media, newPageTarget),
+                awaitRecordFromTarget(WI.AnimationObserver, WI.TimelineRecord.Type.Media, newMainFrameTarget),
                 InspectorTest.evaluateInPage(`startCSSAnimation()`),
             ]);
-            InspectorTest.pass("Recorded a CSS animation from the page target created by the navigation.");
+            InspectorTest.pass("Recorded a CSS animation from the main frame target created by the navigation.");
 
             let inactivePromise = awaitCapturingState(WI.TimelineManager.CapturingState.Inactive);
             WI.timelineManager.stopCapturing();
@@ -197,6 +220,8 @@ function test()
             InspectorTest.pass("Capturing stopped.");
 
             expectDomainsStartedAndStopped(navigation);
+            let stoppedDomains = navigation.stoppedDomainsForTarget.get(newMainFrameTarget) || [];
+            InspectorTest.expectEqual(stoppedDomains.filter((domain) => domain === "Animation").length, 1, "The main frame target created by the navigation should report once that Animation stopped.");
             navigation.restore();
         },
     });
@@ -261,6 +286,6 @@ function test()
 </script>
 </head>
 <body onload="runTest()">
-<p>Tests that, under Site Isolation, the CPU, Memory and Media instruments record from the page target that a cross-origin navigation creates during a capture, and that capturing still stops.</p>
+<p>Tests that, under Site Isolation, the CPU and Memory instruments record from the page target that a cross-origin navigation creates during a capture, the Media instrument records from the new main frame target, and capturing still stops.</p>
 </body>
 </html>

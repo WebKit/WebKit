@@ -96,10 +96,11 @@ WI.DOMManager = class DOMManager extends WI.Object
     {
         console.assert(target instanceof WI.FrameTarget);
 
-        // FIXME: The main frame and frames in its process also have frame targets, whose documents are already
-        // in the page tree, so this builds a duplicate tree that never splices in. pushNodeToFrontend() and
-        // Canvas resolve their nodes to the page tree's copy (see resolveNodeForIdInFrameTarget()), but other
-        // callers of nodeForIdInFrameTarget() still get nodes from this duplicate tree.
+        // FIXME: <https://webkit.org/b/334198> The main frame and frames in its process also have frame targets,
+        // whose documents are already in the page tree, so this builds a duplicate tree that never splices in.
+        // pushNodeToFrontend() and Canvas resolve their nodes to the page tree's copy (see
+        // resolveNodeForIdInFrameTarget()), but other callers of nodeForIdInFrameTarget(), such as the Layout and
+        // Media timeline records, still get nodes from this duplicate tree.
 
         let data = {document: null, target: target, attributeLoadNodeIds: {}, loadNodeAttributesTimeout: 0};
         this._frameTargetDOMData.set(target, data);

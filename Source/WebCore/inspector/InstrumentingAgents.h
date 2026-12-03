@@ -166,7 +166,6 @@ class WebHeapAgent;
     DEFINE_ENABLED_INSPECTOR_AGENT(macro, Runtime_Frame) \
     DEFINE_ENABLED_INSPECTOR_AGENT(macro, Runtime_Page) \
     DEFINE_ENABLED_INSPECTOR_AGENT(macro, Timeline_Page) \
-    DEFINE_TRACKING_INSPECTOR_AGENT(macro, Animation) \
     DEFINE_TRACKING_INSPECTOR_AGENT(macro, Timeline_Page) \
 
 // Under Site Isolation, a frame reports these only through its own frame target, so a frame's slots for them
@@ -176,6 +175,7 @@ class WebHeapAgent;
     DEFINE_PERSISTENT_INSPECTOR_AGENT(macro, ScriptProfiler) \
     DEFINE_ENABLED_INSPECTOR_AGENT(macro, Memory) \
     DEFINE_ENABLED_INSPECTOR_AGENT(macro, Timeline) \
+    DEFINE_TRACKING_INSPECTOR_AGENT(macro, Animation) \
     DEFINE_TRACKING_INSPECTOR_AGENT(macro, Timeline) \
     DEFINE_TRACKING_INSPECTOR_AGENT(macro, Timeline_Frame) \
 
