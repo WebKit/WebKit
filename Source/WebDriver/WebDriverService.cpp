@@ -369,8 +369,12 @@ const WebDriverService::Command WebDriverService::s_commands[] = {
 };
 
 #if ENABLE(WEBDRIVER_BIDI)
-const WebDriverService::StaticBidiCommand WebDriverService::s_staticBidiCommands[] = {
+const WebDriverService::BidiCommand WebDriverService::s_staticBidiCommands[] = {
     { "session.status"_s, &WebDriverService::bidiSessionStatus },
+};
+
+const WebDriverService::BidiCommand WebDriverService::s_sessionBoundBidiCommands[] = {
+    { "session.end"_s, &WebDriverService::bidiSessionEnd },
 };
 #endif
 
@@ -621,6 +625,11 @@ void WebDriverService::handleMessage(WebSocketMessageHandler::Message&& message,
         return;
     }
 
+    auto sessionID = m_bidiServer->sessionID(connection);
+    // Step 5 ignores messages associated with a session that has ended.
+    if (!sessionID.isNull() && (!m_session || sessionID != m_session->id()))
+        return;
+
     const auto& messageObject = parsedMessageValue->asObject();
     if (!messageObject) {
         RELEASE_LOG_ERROR(WebDriverBiDi, "WebDriver handle BiDi message: Expected object.");
@@ -642,9 +651,10 @@ void WebDriverService::handleMessage(WebSocketMessageHandler::Message&& message,
         return;
     }
 
-    const auto* staticCommand = findStaticBidiCommand(method);
-    bool isSessionBoundCommand = bidiSessionBoundCommandNames.contains(method);
-    if (!staticCommand && !isSessionBoundCommand) {
+    const auto* staticCommand = findBidiCommand(s_staticBidiCommands, method);
+    const auto* localSessionBoundCommand = findBidiCommand(s_sessionBoundBidiCommands, method);
+    bool isRemoteSessionBoundCommand = bidiSessionBoundCommandNames.contains(method);
+    if (!staticCommand && !localSessionBoundCommand && !isRemoteSessionBoundCommand) {
         RELEASE_LOG_ERROR(WebDriverBiDi, "Unknown BiDi command: %s", makeUTF8CString(method));
         completionHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::UnknownCommand, connection, makeString("Unknown command: "_s, method), commandId));
         return;
@@ -667,12 +677,21 @@ void WebDriverService::handleMessage(WebSocketMessageHandler::Message&& message,
         return;
     }
 
-    ASSERT(isSessionBoundCommand);
-    if (!m_session || m_bidiServer->sessionID(connection) != m_session->id()) {
+    ASSERT(localSessionBoundCommand || isRemoteSessionBoundCommand);
+    if (sessionID.isNull()) {
         completionHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::InvalidSessionID, connection, "No active session associated with this connection"_s, commandId));
         return;
     }
 
+    if (localSessionBoundCommand) {
+        ((*this).*localSessionBoundCommand->handler)(*commandId, WTF::move(parameters), [completionHandler = WTF::move(completionHandler), connection](WebSocketMessageHandler::Message&& resultMessage) mutable {
+            resultMessage.connection = connection;
+            completionHandler(WTF::move(resultMessage));
+        });
+        return;
+    }
+
+    ASSERT(isRemoteSessionBoundCommand);
     RELEASE_LOG(WebDriverBiDi, "Relaying BiDi command to the browser: %s", makeUTF8CString(method));
     m_session->relayBidiCommand(makeString(message.payload), *commandId, [completionHandler = WTF::move(completionHandler), connection](WebSocketMessageHandler::Message&& resultMessage) mutable {
         resultMessage.connection = connection;
@@ -680,17 +699,17 @@ void WebDriverService::handleMessage(WebSocketMessageHandler::Message&& message,
     });
 }
 
-const WebDriverService::StaticBidiCommand* WebDriverService::findStaticBidiCommand(const String& method)
+const WebDriverService::BidiCommand* WebDriverService::findBidiCommand(std::span<const BidiCommand> commands, const String& method)
 {
-    auto candidate = std::find_if(std::begin(s_staticBidiCommands), std::end(s_staticBidiCommands),
-        [method](const StaticBidiCommand& command) {
+    auto candidate = std::find_if(commands.begin(), commands.end(),
+        [method](const BidiCommand& command) {
             return method == command.method;
     });
 
-    if (candidate == std::end(s_staticBidiCommands))
+    if (candidate == commands.end())
         return nullptr;
 
-    return candidate;
+    return &*candidate;
 }
 
 #endif // ENABLE(WEBDRIVER_BIDI)
@@ -3055,6 +3074,25 @@ void WebDriverService::bidiSessionStatus(unsigned id, RefPtr<JSON::Object>&&, Fu
         result->setString("message"_s, "Maximum number of sessions created"_s);
 
     completionHandler(WebSocketMessageHandler::Message::reply("success"_s, id, WTF::move(result)));
+}
+
+void WebDriverService::bidiSessionEnd(unsigned id, RefPtr<JSON::Object>&&, Function<void(WebSocketMessageHandler::Message&&)>&& completionHandler)
+{
+    if (!m_session) {
+        completionHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::InvalidSessionID, std::nullopt, "No active session associated with this connection"_s, id));
+        return;
+    }
+
+    // The reply is queued before the close handshake starts.
+    completionHandler(WebSocketMessageHandler::Message::reply("success"_s, id, JSON::Object::create()));
+
+    auto session = takeSession();
+    session->close([session](CommandResult&& result) {
+        if (result.isError()) {
+            auto errorMessage = result.errorMessage().value_or(emptyString());
+            RELEASE_LOG_ERROR(WebDriverBiDi, "Failed to clean up session %s after session.end: %s (%s)", makeUTF8CString(session->id()), makeUTF8CString(result.errorString()), makeUTF8CString(errorMessage));
+        }
+    });
 }
 
 void WebDriverService::clientDisconnected(const WebSocketMessageHandler::Connection& connection)
