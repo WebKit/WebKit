@@ -125,10 +125,17 @@ class GestureRecognizer
         if (event.currentTarget !== this._target)
             return;
 
+        this.startTrackingPointers();
+        this.enterPossibleState();
+    }
+
+    // Pointer bookkeeping only. A subclass that declines a sequence still has to see its ends,
+    // or the pointers stay in _targetPointers and inflate numberOfTouches for the next one.
+    startTrackingPointers()
+    {
         this._captureTarget.addEventListener(GestureRecognizer.Events.PointerMove, this, true);
         this._captureTarget.addEventListener(GestureRecognizer.Events.PointerUp, this, true);
         this._captureTarget.addEventListener(GestureRecognizer.Events.PointerCancel, this, true);
-        this.enterPossibleState();
     }
 
     touchesMoved(event)

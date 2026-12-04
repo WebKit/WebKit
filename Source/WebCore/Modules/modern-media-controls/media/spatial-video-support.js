@@ -35,9 +35,18 @@ class SpatialVideoSupport extends MediaControllerSupport
         this._moved = false;
         this._lastX = 0;
         this._lastY = 0;
+        this._pinching = false;
+        this._needsPanAnchor = false;
+        this._activePointers = new Set;
+        this._pinchStartFieldOfView = 0;
         this._projection = "equirect360";
         this._cameraFieldOfView = 0;
         this._maybeEnable();
+    }
+
+    get active()
+    {
+        return this._active;
     }
 
     get mediaEvents()
@@ -419,12 +428,29 @@ class SpatialVideoSupport extends MediaControllerSupport
         container.style.touchAction = "none";
 
         this._onPointerDown = (event) => {
+            this._activePointers.add(event.pointerId);
+            if (this._pinching)
+                return;
+            // This already anchors the drag, so a pending re-anchor would only throw the first
+            // move away.
+            this._needsPanAnchor = false;
             this._dragging = true;
             this._moved = false;
             this._lastX = event.clientX;
             this._lastY = event.clientY;
         };
         this._onPointerMove = (event) => {
+            if (this._pinching)
+                return;
+            if (this._needsPanAnchor) {
+                this._needsPanAnchor = false;
+                // A finger left over from the pinch can pan from here, but only once it is the
+                // only one down: the pinch cleared _dragging and its pointer never went up.
+                this._dragging = this._activePointers.size === 1;
+                this._lastX = event.clientX;
+                this._lastY = event.clientY;
+                return;
+            }
             if (!this._dragging)
                 return;
             const dx = event.clientX - this._lastX, dy = event.clientY - this._lastY;
@@ -440,6 +466,7 @@ class SpatialVideoSupport extends MediaControllerSupport
             this._lastY = event.clientY;
         };
         this._onPointerUp = (event) => {
+            this._activePointers.delete(event.pointerId);
             if (this._moved) {
                 event.preventDefault();
                 event.stopPropagation();
@@ -464,6 +491,34 @@ class SpatialVideoSupport extends MediaControllerSupport
         container.addEventListener("pointercancel", this._onPointerUp, true);
         container.addEventListener("click", this._onClick, true);
         container.addEventListener("wheel", this._onWheel, true);
+
+        this._pinchGestureRecognizer = new PinchGestureRecognizer(container, this);
+        this._pinchGestureRecognizer.scaleThreshold = SpatialVideoSupport.PinchScaleThreshold;
+    }
+
+    gestureRecognizerStateDidChange(recognizer)
+    {
+        if (recognizer !== this._pinchGestureRecognizer)
+            return;
+
+        switch (recognizer.state) {
+        case GestureRecognizer.States.Began:
+            this._pinching = true;
+            this._dragging = false;
+            this._pinchStartFieldOfView = this._cameraFieldOfView;
+            break;
+        case GestureRecognizer.States.Changed:
+            this._cameraFieldOfView = clampFieldOfView(this._pinchStartFieldOfView / recognizer.scale);
+            break;
+        case GestureRecognizer.States.Ended:
+        case GestureRecognizer.States.Cancelled:
+        case GestureRecognizer.States.Failed:
+            if (this._pinching) {
+                this._pinching = false;
+                this._needsPanAnchor = true;
+            }
+            break;
+        }
     }
 
     _removeInteraction()
@@ -477,6 +532,14 @@ class SpatialVideoSupport extends MediaControllerSupport
         container.removeEventListener("pointercancel", this._onPointerUp, true);
         container.removeEventListener("click", this._onClick, true);
         container.removeEventListener("wheel", this._onWheel, true);
+        if (this._pinchGestureRecognizer) {
+            this._pinchGestureRecognizer.enabled = false;
+            this._pinchGestureRecognizer = null;
+        }
+        this._dragging = false;
+        this._pinching = false;
+        this._needsPanAnchor = false;
+        this._activePointers.clear();
         if (this._savedContainerTouchAction !== undefined)
             container.style.touchAction = this._savedContainerTouchAction;
     }
@@ -610,6 +673,7 @@ SpatialVideoSupport.FieldOfViewScale = 1000;
 SpatialVideoSupport.MinimumCameraFieldOfView = 30;
 SpatialVideoSupport.MaximumCameraFieldOfView = 110;
 SpatialVideoSupport.DragTolerance = 3;
+SpatialVideoSupport.PinchScaleThreshold = 0.02;
 SpatialVideoSupport.DragSpeed = 0.005;
 SpatialVideoSupport.ZoomSpeed = 0.1;
 SpatialVideoSupport.CubemapColumns = 3;

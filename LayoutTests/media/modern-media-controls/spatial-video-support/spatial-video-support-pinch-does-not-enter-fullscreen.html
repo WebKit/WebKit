@@ -1,0 +1,62 @@
+<!-- webkit-test-runner [ SpatialVideoRenderingEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../resources/js-test.js"></script>
+<script src="../resources/media-controls-loader.js" type="text/javascript"></script>
+<body>
+<video src="../../content/test.mp4" style="width: 320px; height: 240px;" projection="equirectangular"></video>
+<div id="shadow"></div>
+<script type="text/javascript">
+
+description("Testing that a pinch on the iOS inline controls does not enter fullscreen while the spatial video renderer is active, since the renderer uses that gesture for the camera's field of view. The method under test is MediaController's own; only the objects it reads are supplied by the test.");
+
+window.jsTestIsAsync = true;
+
+const media = document.querySelector("video");
+const shadowRoot = document.querySelector("div#shadow").attachShadow({ mode: "open" });
+const container = shadowRoot.appendChild(document.createElement("div"));
+
+media.addEventListener("loadedmetadata", () => {
+    window.support = new SpatialVideoSupport({
+        media,
+        host: { spatialVideoRenderingEnabled: true },
+        shadowRoot,
+        container,
+    });
+
+    shouldBeTrue("support.active");
+
+    window.entered = false;
+    const controller = {
+        media: { webkitEnterFullscreen() { entered = true; } },
+        _supportingObjects: [support],
+    };
+    window.recognizedPinch = () => {
+        entered = false;
+        MediaController.prototype.iOSInlineMediaControlsRecognizedPinchInGesture.call(controller);
+        return entered;
+    };
+
+    debug("");
+    debug("While the renderer is active the pinch is left to it:");
+    shouldBeFalse("recognizedPinch()");
+
+    debug("");
+    debug("An inactive renderer does not suppress fullscreen:");
+    support._active = false;
+    shouldBeFalse("support.active");
+    shouldBeTrue("recognizedPinch()");
+
+    debug("");
+    debug("Neither does a controller with no spatial renderer at all:");
+    support._active = true;
+    controller._supportingObjects = [];
+    shouldBeTrue("recognizedPinch()");
+
+    support._active = true;
+    media.remove();
+    shadowRoot.host.remove();
+    finishJSTest();
+}, { once: true });
+
+</script>
+</body>
