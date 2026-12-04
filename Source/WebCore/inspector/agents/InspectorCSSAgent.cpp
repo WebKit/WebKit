@@ -197,6 +197,12 @@ void InspectorCSSAgent::activeStyleSheetsUpdated(Document& document)
     setActiveStyleSheetsForDocument(document, cssStyleSheets);
 }
 
+void InspectorCSSAgent::didMutateStyleSheet(CSSStyleSheet& styleSheet, bool mayMoveRuleOrdinals)
+{
+    if (RefPtr inspectorStyleSheet = m_cssStyleSheetToInspectorStyleSheet.get(&styleSheet))
+        inspectorStyleSheet->pageStyleSheetDidMutate(mayMoveRuleOrdinals);
+}
+
 void InspectorCSSAgent::setActiveStyleSheetsForDocument(Document& document, Vector<CSSStyleSheet*>& activeStyleSheets)
 {
     HashSet<CSSStyleSheet*>& previouslyKnownActiveStyleSheets = m_documentToKnownCSSStyleSheets.add(&document, HashSet<CSSStyleSheet*>()).iterator->value;

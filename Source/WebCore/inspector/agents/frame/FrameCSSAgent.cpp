@@ -842,6 +842,12 @@ void FrameCSSAgent::activeStyleSheetsUpdated(Document& document)
     setActiveStyleSheetsForDocument(document, cssStyleSheets);
 }
 
+void FrameCSSAgent::didMutateStyleSheet(CSSStyleSheet& styleSheet, bool mayMoveRuleOrdinals)
+{
+    if (RefPtr inspectorStyleSheet = m_cssStyleSheetToInspectorStyleSheet.get(&styleSheet))
+        inspectorStyleSheet->pageStyleSheetDidMutate(mayMoveRuleOrdinals);
+}
+
 void FrameCSSAgent::reset()
 {
     m_idToInspectorStyleSheet.clear();

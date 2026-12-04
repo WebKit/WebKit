@@ -77,6 +77,7 @@
 #include <JavaScriptCore/ContentSearchUtilities.h>
 #include <JavaScriptCore/RegularExpression.h>
 #include <wtf/NotFound.h>
+#include <wtf/SetForScope.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/ParsingUtilities.h>
@@ -258,6 +259,13 @@ void ParsedStyleSheet::setText(const String& text)
 {
     m_hasText = true;
     m_text = text;
+    setSourceData(nullptr);
+}
+
+void ParsedStyleSheet::clearText()
+{
+    m_hasText = false;
+    m_text = { };
     setSourceData(nullptr);
 }
 
@@ -1168,6 +1176,7 @@ String InspectorStyleSheet::finalURL() const
 
 void InspectorStyleSheet::reparseStyleSheet(const String& text)
 {
+    SetForScope isMutatingPageStyleSheet { m_isMutatingPageStyleSheet, true };
     RefPtr pageStyleSheet = m_pageStyleSheet;
     {
         // Have a separate scope for clearRules() (bug 95324).
@@ -1205,6 +1214,9 @@ ExceptionOr<String> InspectorStyleSheet::ruleHeaderText(const InspectorCSSId& id
     if (RefPtr cssKeyframeRule = dynamicDowncast<CSSKeyframeRule>(rule.get()))
         return cssKeyframeRule->keyText();
 
+    if (!ensureParsedDataReady())
+        return Exception { ExceptionCode::NotFoundError };
+
     auto sourceData = ruleSourceDataFor(rule.get());
     if (!sourceData)
         return Exception { ExceptionCode::NotFoundError };
@@ -1215,6 +1227,7 @@ ExceptionOr<String> InspectorStyleSheet::ruleHeaderText(const InspectorCSSId& id
 
 ExceptionOr<void> InspectorStyleSheet::setRuleHeaderText(const InspectorCSSId& id, const String& newHeaderText)
 {
+    SetForScope isMutatingPageStyleSheet { m_isMutatingPageStyleSheet, true };
     if (!m_pageStyleSheet)
         return Exception { ExceptionCode::NotSupportedError };
 
@@ -1282,6 +1295,7 @@ ExceptionOr<void> InspectorStyleSheet::setRuleHeaderText(const InspectorCSSId& i
 
 ExceptionOr<CSSStyleRule*> InspectorStyleSheet::addRule(const String& selector)
 {
+    SetForScope isMutatingPageStyleSheet { m_isMutatingPageStyleSheet, true };
     RefPtr pageStyleSheet = m_pageStyleSheet;
     if (!pageStyleSheet)
         return Exception { ExceptionCode::NotSupportedError };
@@ -1332,6 +1346,7 @@ ExceptionOr<CSSStyleRule*> InspectorStyleSheet::addRule(const String& selector)
 
 ExceptionOr<void> InspectorStyleSheet::deleteRule(const InspectorCSSId& id)
 {
+    SetForScope isMutatingPageStyleSheet { m_isMutatingPageStyleSheet, true };
     if (!m_pageStyleSheet)
         return Exception { ExceptionCode::NotSupportedError };
 
@@ -1364,6 +1379,13 @@ CSSRule* InspectorStyleSheet::ruleForId(const InspectorCSSId& id) const
         return nullptr;
 
     ASSERT(!id.isEmpty());
+
+    // A rule id is an ordinal, so a page CSSOM change may move the rule it names. Reject ids given out before the change.
+    // FIXME: <webkit.org/b/333945> This is wrong both ways: an old id is accepted again once any reader gets new ids, and an
+    // append at the end of the sheet rejects old ids that are still valid.
+    if (m_pageMutationCountWhenRuleIdsWereGivenOut && *m_pageMutationCountWhenRuleIdsWereGivenOut != m_pageMutationCount)
+        return nullptr;
+
     ensureFlatRules();
     return id.ordinal() >= m_flatRules.size() ? nullptr : m_flatRules.at(id.ordinal()).get();
 }
@@ -1645,6 +1667,7 @@ Ref<Inspector::Protocol::CSS::CSSStyle> InspectorStyleSheet::buildObjectForStyle
 // Otherwise, `newRuleText` is used as-is (for undo operations that restore exact original text).
 ExceptionOr<void> InspectorStyleSheet::setRuleStyleText(const InspectorCSSId& id, const String& newStyleDeclarationText, String* outOldStyleDeclarationText, const String* newRuleText, String* outOldRuleText)
 {
+    SetForScope isMutatingPageStyleSheet { m_isMutatingPageStyleSheet, true };
     RefPtr cssStyleDeclaration = styleForId(id);
     if (!cssStyleDeclaration)
         return Exception { ExceptionCode::NotFoundError };
@@ -1736,6 +1759,26 @@ void InspectorStyleSheet::fireStyleSheetChanged()
         m_listener->styleSheetChanged(this);
 }
 
+void InspectorStyleSheet::pageStyleSheetDidMutate(bool mayMoveRuleOrdinals)
+{
+    // The inspector's own edits keep the text and the rules up to date.
+    if (m_isMutatingPageStyleSheet)
+        return;
+
+    bool ruleIdsWereCurrent = m_pageMutationCountWhenRuleIdsWereGivenOut == m_pageMutationCount;
+    if (mayMoveRuleOrdinals)
+        ++m_pageMutationCount;
+    m_flatRules.clear();
+
+    // Notify once, then wait until the text or the rule ids are read again, so many CSSOM changes in a row cost one event.
+    if (!m_parsedStyleSheet->hasText() && (m_didNotifyPageMutation || !ruleIdsWereCurrent))
+        return;
+
+    m_parsedStyleSheet->clearText();
+    m_didNotifyPageMutation = true;
+    fireStyleSheetChanged();
+}
+
 RefPtr<InspectorStyle> InspectorStyleSheet::inspectorStyleForId(const InspectorCSSId& id)
 {
     RefPtr style = styleForId(id);
@@ -1748,9 +1791,11 @@ RefPtr<InspectorStyle> InspectorStyleSheet::inspectorStyleForId(const InspectorC
 InspectorCSSId InspectorStyleSheet::ruleOrStyleId(StyleDeclarationOrCSSRule ruleOrDeclaration) const
 {
     unsigned index = ruleIndexByStyle(ruleOrDeclaration);
-    if (index != UINT_MAX)
-        return InspectorCSSId(id(), index);
-    return InspectorCSSId();
+    if (index == UINT_MAX)
+        return InspectorCSSId();
+
+    m_pageMutationCountWhenRuleIdsWereGivenOut = m_pageMutationCount;
+    return InspectorCSSId(id(), index);
 }
 
 Document* InspectorStyleSheet::ownerDocument() const
@@ -1835,7 +1880,7 @@ bool InspectorStyleSheet::ensureText()
             return false;
 
         m_parsedStyleSheet->setText(text);
-        if (wasMutated)
+        if (wasMutated && !std::exchange(m_didNotifyPageMutation, false))
             fireStyleSheetChanged();
         return true;
     }

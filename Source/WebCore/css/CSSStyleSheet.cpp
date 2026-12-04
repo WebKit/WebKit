@@ -28,6 +28,7 @@
 #include "DocumentSecurityOrigin.h"
 #include "HTMLLinkElement.h"
 #include "HTMLStyleElement.h"
+#include "InspectorInstrumentation.h"
 #include "JSCSSStyleSheet.h"
 #include "JSDOMConvertInterface.h"
 #include "JSDOMPromiseDeferred.h"
@@ -245,6 +246,7 @@ void CSSStyleSheet::didMutateRules(RuleMutationType mutationType, ContentsCloned
 {
     ASSERT(m_contents->isMutable());
     ASSERT(m_contents->hasOneClient());
+    m_wasMutated = true;
 
     forEachStyleScope([&](Style::Scope& scope) {
         if ((mutationType == RuleInsertion || mutationType == RuleReplace) && contentsClonedForMutation == ContentsClonedForMutation::No && !scope.activeStyleSheetsContains(*this)) {
@@ -263,8 +265,6 @@ void CSSStyleSheet::didMutateRules(RuleMutationType mutationType, ContentsCloned
         }
 
         scope.didChangeStyleSheetContents();
-
-        m_wasMutated = true;
     });
 }
 
@@ -275,6 +275,9 @@ void CSSStyleSheet::didMutate()
 
         m_wasMutated = true;
     });
+
+    // A declaration or media change cannot move a rule.
+    InspectorInstrumentation::didMutateStyleSheet(*this, false);
 }
 
 void CSSStyleSheet::forEachStyleScope(NOESCAPE const Function<void(Style::Scope&)>& apply)
@@ -689,6 +692,7 @@ CSSStyleSheet::RuleMutationScope::~RuleMutationScope()
     if (RefPtr styleSheet = m_styleSheet.get()) {
         styleSheet->didMutateRules(m_mutationType, m_contentsClonedForMutation, m_insertedKeyframesRule.get(), m_modifiedKeyframesRuleName);
         styleSheet->contents().clearHasNestingRulesCache();
+        InspectorInstrumentation::didMutateStyleSheet(*styleSheet, true);
     }
 }
 

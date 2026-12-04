@@ -932,6 +932,11 @@ WI.CSSManager = class CSSManager extends WI.Object
     {
         console.assert(styleSheet);
 
+        // Only inspector style sheets and style sheet resources have content to update below. Do not fetch the text of
+        // other style sheets, like an inline <style> that the page may change all the time.
+        if (styleSheet.url && !styleSheet.isInspectorStyleSheet() && !styleSheet.parentFrame?.resourcesForURL(styleSheet.url).find((resource) => resource.type === WI.Resource.Type.StyleSheet))
+            return;
+
         function fetchedStyleSheetContent(parameters)
         {
             styleSheet.__pendingChangeTimeout.cancel();
