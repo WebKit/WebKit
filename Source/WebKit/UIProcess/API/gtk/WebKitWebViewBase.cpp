@@ -52,6 +52,7 @@
 #include "ScreenManager.h"
 #include "ToplevelWindow.h"
 #include "TouchActionPanFilter.h"
+#include "TouchGestureDetector.h"
 #include "ViewGestureController.h"
 #include "WebEventFactory.h"
 #include "WebInspectorUIProxy.h"
@@ -370,7 +371,8 @@ struct _WebKitWebViewBasePrivate {
     std::unique_ptr<DropTarget> dropTarget;
 #endif
 
-    GtkGesture* touchGestureGroup;
+    // Pinch zoom of touchpads. The touchscreen gestures are detected by touchGestureDetector.
+    GtkGesture* touchpadZoomGesture;
     RefPtr<ViewGestureController> viewGestureController;
     bool isBackForwardNavigationGestureEnabled { false };
 
@@ -380,22 +382,39 @@ struct _WebKitWebViewBasePrivate {
     RunLoop::Timer releaseEmojiChooserTimer;
 #endif
 
-    // Touch gestures state
-    FloatPoint dragOffset;
-    bool isLongPressed;
-    bool isBeingDragged;
-    bool pageGrabbedTouch;
-    // The touch actions of the current touch sequence. They come from the web process after the
-    // gestures have started, so until then, the gestures behave as with touch-action: auto.
-    OptionSet<TouchAction> touchActions { TouchAction::Auto };
-    TouchActionPanFilter touchActionPanFilter;
-
-    // Synthesized touches bypass the GTK gestures, so their taps are recognized separately.
-    struct SyntheticTap {
-        IntPoint location;
-        unsigned modifiers { 0 };
+#if ENABLE(TOUCH_EVENTS)
+    // Touchscreen gestures, detected from the touch events that the page did not handle.
+    TouchGestureDetector touchGestureDetector;
+    // The GtkSettings for the gestures, read when a touch sequence starts.
+    struct TouchSettings {
+        double dragThreshold { 8 };
+        Seconds longPressTime { 500_ms };
+        Seconds doubleClickTime { 400_ms };
     };
-    std::optional<SyntheticTap> syntheticTap;
+    TouchSettings touchSettings;
+    // When the finger of a tap touched down. As GtkGestureLongPress, a finger held still for longPressTime is a
+    // long press. This is decided from the times of the touch events, not from when the page answers them.
+    MonotonicTime touchDownTime;
+    // The modifiers of the touch down, to synthesize the mouse events of the gesture.
+    unsigned touchModifiers { 0 };
+    struct LastTap {
+        MonotonicTime touchDownTime;
+        int clickCount { 0 };
+    };
+    std::optional<LastTap> lastTap;
+    struct TouchDrag {
+        FloatPoint startPosition;
+        FloatPoint position;
+        // A drag after a long press emulates the mouse, for example to select text.
+        bool emulatesMouse { false };
+    };
+    std::optional<TouchDrag> touchDrag;
+    // Applies the CSS touch-action property to the scroll of a drag.
+    TouchActionPanFilter touchActionPanFilter;
+    bool isTouchZooming { false };
+    // Like a pan once its drag has begun, a zoom can't be cancelled by the page once it has changed the scale.
+    bool touchZoomChanged { false };
+#endif
 
     std::unique_ptr<PointerLockManager> pointerLockManager;
 
@@ -1916,7 +1935,6 @@ static void webkitWebViewBaseCancelTouchSequences(WebKitWebViewBase* webViewBase
         appendTouchEvent(widget, touchPoints, it.value.get(), WebPlatformTouchPoint::State::Cancelled);
 
     priv->touchEvents.clear();
-    priv->pageGrabbedTouch = false;
 
     priv->pageProxy->handleTouchEvent(nullptr, NativeWebTouchEvent::create(WebEventType::TouchCancel, { }, WTF::move(touchPoints)));
 }
@@ -1937,12 +1955,11 @@ static gboolean webkitWebViewBaseTouchEvent(GtkWidget* widget, GdkEventTouch* ev
     uint32_t sequence = GPOINTER_TO_UINT(gdk_event_get_event_sequence(touchEvent));
 
     GdkEventType type = gdk_event_get_event_type(touchEvent);
+    bool startsTouchSequence = false;
     switch (type) {
     case GDK_TOUCH_BEGIN: {
-        if (priv->touchEvents.isEmpty()) {
-            priv->pageGrabbedTouch = false;
-            priv->touchActions = TouchAction::Auto;
-        }
+        gtk_widget_grab_focus(widget);
+        startsTouchSequence = priv->touchEvents.isEmpty();
         ASSERT(!priv->touchEvents.contains(sequence));
 #if USE(GTK4)
         GRefPtr<GdkEvent> event = touchEvent;
@@ -1979,13 +1996,19 @@ static gboolean webkitWebViewBaseTouchEvent(GtkWidget* widget, GdkEventTouch* ev
 
     Vector<WebPlatformTouchPoint> touchPoints;
     webkitWebViewBaseGetTouchPointsForEvent(webViewBase, touchEvent, touchPoints);
-    priv->pageProxy->handleTouchEvent(nullptr, NativeWebTouchEvent::create(reinterpret_cast<GdkEvent*>(event), WTF::move(touchPoints)));
 
-#if USE(GTK4)
-    return GDK_EVENT_PROPAGATE;
-#else
-    return GTK_WIDGET_CLASS(webkit_web_view_base_parent_class)->touch_event(widget, event);
-#endif
+    // A touch stops kinetic scrolling, as fingers touching a touchpad do. Only the first finger, so that another one
+    // doesn't interrupt a drag. This doesn't wait for the page: the page can't cancel it.
+    if (startsTouchSequence) {
+        auto position = touchPoints.last().position();
+        webkitWebViewBaseSynthesizeWheelEvent(webViewBase, touchEvent, 0, 0, position.x(), position.y(), WheelEventPhase::MayBegin, WheelEventPhase::NoPhase, true);
+    }
+
+    priv->pageProxy->handleTouchEvent(nullptr, NativeWebTouchEvent::create(touchEvent, WTF::move(touchPoints)));
+
+    // The gestures are detected once the page has handled the touch events, in webkitWebViewBaseDoneWithTouchEvent().
+    // Stop the events here so that GTK doesn't run gestures or emulate the pointer with them.
+    return GDK_EVENT_STOP;
 }
 #endif // ENABLE(TOUCH_EVENTS)
 
@@ -2169,37 +2192,20 @@ static void webkitWebViewBaseStyleUpdated(GtkWidget* widget)
 }
 #endif
 
+// Pinch zoom of touchpads. The touchscreen gestures are handled in webkitWebViewBaseDoneWithTouchEvent().
 static void webkitWebViewBaseZoomBegin(WebKitWebViewBase* webViewBase, GdkEventSequence* sequence, GtkGesture* gesture)
 {
-    WebKitWebViewBasePrivate* priv = webViewBase->priv;
-    if (priv->pageGrabbedTouch)
-        return;
+    double x, y;
+    gtk_gesture_get_bounding_box_center(gesture, &x, &y);
 
-    if (touchActionsAllowPinchZoom(priv->touchActions)) {
-        double x, y;
-        gtk_gesture_get_bounding_box_center(gesture, &x, &y);
+    auto* event = gtk_gesture_get_last_event(gesture, sequence);
 
-        auto* event = gtk_gesture_get_last_event(gesture, sequence);
-
-        webkitWebViewBaseSynthesizeWheelEvent(webViewBase, event, 0, 0, x, y, WheelEventPhase::Began, WheelEventPhase::NoPhase, true);
-    }
-
-#if !USE(GTK4)
-    GtkGesture* click = GTK_GESTURE(g_object_get_data(G_OBJECT(webViewBase), "wk-view-multi-press-gesture"));
-    gtk_gesture_set_state(click, GTK_EVENT_SEQUENCE_DENIED);
-#endif
+    webkitWebViewBaseSynthesizeWheelEvent(webViewBase, event, 0, 0, x, y, WheelEventPhase::Began, WheelEventPhase::NoPhase, true);
 }
 
 static void webkitWebViewBaseZoomChanged(WebKitWebViewBase* webViewBase, gdouble scale, GtkGesture* gesture)
 {
-    WebKitWebViewBasePrivate* priv = webViewBase->priv;
-    if (priv->pageGrabbedTouch)
-        return;
-
-    // A pinch that can't zoom is still claimed, so that it doesn't end in a tap or a drag.
     gtk_gesture_set_state(gesture, GTK_EVENT_SEQUENCE_CLAIMED);
-    if (!touchActionsAllowPinchZoom(priv->touchActions))
-        return;
 
     ViewGestureController* controller = webkitWebViewBaseViewGestureController(webViewBase);
     if (!controller)
@@ -2214,10 +2220,6 @@ static void webkitWebViewBaseZoomChanged(WebKitWebViewBase* webViewBase, gdouble
 
 static void webkitWebViewBaseZoomEnd(WebKitWebViewBase* webViewBase, GdkEventSequence* sequence, GtkGesture* gesture)
 {
-    WebKitWebViewBasePrivate* priv = webViewBase->priv;
-    if (priv->pageGrabbedTouch)
-        return;
-
     gtk_gesture_set_state(gesture, GTK_EVENT_SEQUENCE_CLAIMED);
 
     ViewGestureController* controller = webkitWebViewBaseViewGestureController(webViewBase);
@@ -2227,30 +2229,19 @@ static void webkitWebViewBaseZoomEnd(WebKitWebViewBase* webViewBase, GdkEventSeq
     controller->endMagnification();
 }
 
-static void webkitWebViewBaseTouchLongPress(WebKitWebViewBase* webViewBase, gdouble x, gdouble y, GtkGesture*)
-{
-    webViewBase->priv->isLongPressed = true;
-}
-
-static void webkitWebViewBaseTouchPress(WebKitWebViewBase* webViewBase, int nPress, double x, double y, GtkGesture*)
-{
-    gtk_widget_grab_focus(GTK_WIDGET(webViewBase));
-    webViewBase->priv->isLongPressed = false;
-}
-
-static unsigned modifiersForSynthesizedEvent(GdkEvent* event)
+static unsigned modifiersForSynthesizedEvent(const GdkEvent* event)
 {
     if (!event)
         return 0;
 
     GdkModifierType state;
-    if (!gdk_event_get_state(event, &state))
+    if (!gdk_event_get_state(const_cast<GdkEvent*>(event), &state))
         return 0;
 
     unsigned modifiers = state;
     // For synthesized events we assume GDK_LOCK_MASK is always CapsLock
     // so we remove the flag if present and caps lock state is disabled.
-    if (modifiers & GDK_LOCK_MASK && !eventModifiersContainCapsLock(event))
+    if (modifiers & GDK_LOCK_MASK && !eventModifiersContainCapsLock(const_cast<GdkEvent*>(event)))
         modifiers &= ~GDK_LOCK_MASK;
 
     return modifiers;
@@ -2263,143 +2254,314 @@ static void webkitWebViewBaseSynthesizeTap(WebKitWebViewBase* webViewBase, unsig
     webkitWebViewBaseSynthesizeMouseEvent(webViewBase, MouseEventType::Release, button, 0, x, y, modifiers, clickCount, mousePointerEventType(), PlatformMouseEvent::IsTouch::Yes, SyntheticClickType::OneFingerTap);
 }
 
-static void webkitWebViewBaseTouchRelease(WebKitWebViewBase* webViewBase, int nPress, double x, double y, GtkGesture* gesture)
+#if ENABLE(TOUCH_EVENTS)
+static unsigned modifiersForTouchEvent(const WebTouchEvent& event, const GdkEvent* nativeEvent)
 {
-    WebKitWebViewBasePrivate* priv = webViewBase->priv;
-    if (priv->pageGrabbedTouch)
-        return;
-    if (priv->isBeingDragged)
-        return;
+    if (nativeEvent)
+        return modifiersForSynthesizedEvent(nativeEvent);
 
-    unsigned button;
-    unsigned buttons;
-    if (priv->isLongPressed) {
-        button = GDK_BUTTON_SECONDARY;
-        buttons = GDK_BUTTON3_MASK;
-    } else {
-        button = GDK_BUTTON_PRIMARY;
-        buttons = GDK_BUTTON1_MASK;
-    }
-
-    unsigned modifiers = modifiersForSynthesizedEvent(gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(gesture)));
-    webkitWebViewBaseSynthesizeTap(webViewBase, button, buttons, x, y, modifiers, nPress);
+    // The touches synthesized for testing have no GdkEvent.
+    unsigned modifiers = 0;
+    if (event.controlKey())
+        modifiers |= GDK_CONTROL_MASK;
+    if (event.shiftKey())
+        modifiers |= GDK_SHIFT_MASK;
+    if (event.altKey())
+        modifiers |= GDK_MOD1_MASK;
+    if (event.metaKey())
+        modifiers |= GDK_META_MASK;
+    if (event.capsLockKey())
+        modifiers |= GDK_LOCK_MASK;
+    return modifiers;
 }
 
-static void webkitWebViewBaseTouchDragBegin(WebKitWebViewBase* webViewBase, gdouble startX, gdouble startY, GtkGesture* gesture)
+static int intSetting(GtkWidget* widget, const char* name, int defaultValue)
 {
-    WebKitWebViewBasePrivate* priv = webViewBase->priv;
-    priv->dragOffset.set(0, 0);
-    priv->isBeingDragged = false;
+    auto* settings = gtk_widget_get_settings(widget);
+    if (!g_object_class_find_property(G_OBJECT_GET_CLASS(settings), name))
+        return defaultValue;
 
-    auto* sequence = gtk_gesture_single_get_current_sequence(GTK_GESTURE_SINGLE(gesture));
-    auto* event = gtk_gesture_get_last_event(gesture, sequence);
-
-    // The scrolling tree drops zero-delta scrolls that begin, but takes this to stop kinetic scrolling, as fingers touching a trackpad do.
-    webkitWebViewBaseSynthesizeWheelEvent(webViewBase, event, 0, 0, startX, startY, WheelEventPhase::MayBegin, WheelEventPhase::NoPhase, true);
+    int value = defaultValue;
+    g_object_get(settings, name, &value, nullptr);
+    return value;
 }
 
-static void webkitWebViewBaseTouchDragUpdate(WebKitWebViewBase* webViewBase, double offsetX, double offsetY, GtkGesture* gesture)
+static uint32_t touchEventTime(const GdkEvent* event)
+{
+    return event ? gdk_event_get_time(const_cast<GdkEvent*>(event)) : GDK_CURRENT_TIME;
+}
+
+// The touch actions where the touches of the current sequence went down. The gestures are detected once the page
+// has answered the touch events, so they are known by then.
+static OptionSet<TouchAction> webkitWebViewBaseTouchActions(WebKitWebViewBase* webViewBase)
+{
+#if ENABLE(COORDINATED_TOUCH_EVENTS)
+    return webViewBase->priv->pageProxy->touchActionsForCurrentTouches();
+#else
+    UNUSED_PARAM(webViewBase);
+    return TouchAction::Auto;
+#endif
+}
+
+// Whether the scroll event of a drag should be sent, after zeroing its deltas in the directions that touch-action
+// doesn't allow.
+static bool webkitWebViewBaseFilterTouchPan(WebKitWebViewBase* webViewBase, TouchActionPanFilter::Phase phase, FloatSize& delta)
+{
+    double deltaX = delta.width();
+    double deltaY = delta.height();
+    if (!webViewBase->priv->touchActionPanFilter.filter(webkitWebViewBaseTouchActions(webViewBase), phase, deltaX, deltaY))
+        return false;
+    delta = FloatSize(deltaX, deltaY);
+    return true;
+}
+
+static void webkitWebViewBaseBeginTouchDrag(WebKitWebViewBase* webViewBase, const GdkEvent* event, FloatPoint startPosition, FloatSize delta, bool emulatesMouse)
 {
     WebKitWebViewBasePrivate* priv = webViewBase->priv;
-    if (priv->pageGrabbedTouch)
+    priv->touchDrag = WebKitWebViewBasePrivate::TouchDrag { startPosition, startPosition, emulatesMouse };
+
+    if (emulatesMouse) {
+        // Drag after long press forwards emulated mouse events (for e.g. text selection)
+        webkitWebViewBaseSynthesizeMouseEvent(webViewBase, MouseEventType::Motion, 0, 0, startPosition.x(), startPosition.y(), priv->touchModifiers, 1, mousePointerEventType(), PlatformMouseEvent::IsTouch::Yes);
+        webkitWebViewBaseSynthesizeMouseEvent(webViewBase, MouseEventType::Press, GDK_BUTTON_PRIMARY, GDK_BUTTON1_MASK, startPosition.x(), startPosition.y(), priv->touchModifiers, 1, mousePointerEventType(), PlatformMouseEvent::IsTouch::Yes);
         return;
-
-    double x, y;
-    gtk_gesture_drag_get_start_point(GTK_GESTURE_DRAG(gesture), &x, &y);
-
-    auto* sequence = gtk_gesture_single_get_current_sequence(GTK_GESTURE_SINGLE(gesture));
-    auto* event = gtk_gesture_get_last_event(gesture, sequence);
-
-    unsigned modifiers = modifiersForSynthesizedEvent(gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(gesture)));
-    if (!priv->isBeingDragged) {
-        if (!gtk_drag_check_threshold(GTK_WIDGET(webViewBase), 0, 0, static_cast<int>(offsetX), static_cast<int>(offsetY)))
-            return;
-        priv->isBeingDragged = true;
-        gtk_gesture_set_state(gesture, GTK_EVENT_SEQUENCE_CLAIMED);
-
-        if (priv->isLongPressed) {
-            // Drag after long press forwards emulated mouse events (for e.g. text selection)
-            webkitWebViewBaseSynthesizeMouseEvent(webViewBase, MouseEventType::Motion, 0, 0, x, y, modifiers, 1, mousePointerEventType(), PlatformMouseEvent::IsTouch::Yes);
-            webkitWebViewBaseSynthesizeMouseEvent(webViewBase, MouseEventType::Press, GDK_BUTTON_PRIMARY, GDK_BUTTON1_MASK, x, y, modifiers, 1, mousePointerEventType(), PlatformMouseEvent::IsTouch::Yes);
-        } else {
-            double hintX = offsetX;
-            double hintY = offsetY;
-            if (priv->touchActionPanFilter.filter(priv->touchActions, TouchActionPanFilter::Phase::Begin, hintX, hintY))
-                webkitWebViewBaseSynthesizeWheelEvent(webViewBase, event, 0, 0, x, y, WheelEventPhase::Began, WheelEventPhase::NoPhase, true);
-        }
     }
 
-    if (priv->isLongPressed)
-        webkitWebViewBaseSynthesizeMouseEvent(webViewBase, MouseEventType::Motion, GDK_BUTTON_PRIMARY, GDK_BUTTON1_MASK, x + offsetX, y + offsetY, modifiers, 0, mousePointerEventType(), PlatformMouseEvent::IsTouch::Yes);
-    else {
-        // Round offsets to avoid accumulated rounding errors of deltas.
-        offsetX = std::round(offsetX);
-        offsetY = std::round(offsetY);
-        double deltaX = priv->dragOffset.x() - offsetX;
-        double deltaY = priv->dragOffset.y() - offsetY;
-        priv->dragOffset.set(offsetX, offsetY);
-        // A drag that can't pan is still claimed above, so that it doesn't end in a tap.
-        if (!priv->touchActionPanFilter.filter(priv->touchActions, TouchActionPanFilter::Phase::Update, deltaX, deltaY))
-            return;
+    // The direction of the first movement decides whether the drag scrolls at all.
+    if (!webkitWebViewBaseFilterTouchPan(webViewBase, TouchActionPanFilter::Phase::Begin, delta))
+        return;
 
-        ViewGestureController* controller = webkitWebViewBaseViewGestureController(webViewBase);
-        if (controller && controller->isSwipeGestureEnabled()) {
-            FloatSize delta(deltaX / Scrollbar::pixelsPerLineStep(), deltaY / Scrollbar::pixelsPerLineStep());
-            int32_t eventTime = static_cast<int32_t>(gtk_event_controller_get_current_event_time(GTK_EVENT_CONTROLLER(gesture)));
-            PlatformGtkScrollData scrollData = { .delta = delta, .eventTime = eventTime, .source = GDK_SOURCE_TOUCHSCREEN, .isEnd = false };
+    // As in WPE, the scroll begins with the first movement, so that the scrolling code latches on the element
+    // that can scroll in its direction.
+    webkitWebViewBaseSynthesizeWheelEvent(webViewBase, event, delta.width(), delta.height(), startPosition.x(), startPosition.y(), WheelEventPhase::Began, WheelEventPhase::NoPhase, true);
+}
+
+static void webkitWebViewBaseUpdateTouchDrag(WebKitWebViewBase* webViewBase, const GdkEvent* event, FloatPoint position, FloatSize delta)
+{
+    WebKitWebViewBasePrivate* priv = webViewBase->priv;
+    auto& drag = *priv->touchDrag;
+    drag.position = position;
+
+    if (drag.emulatesMouse) {
+        webkitWebViewBaseSynthesizeMouseEvent(webViewBase, MouseEventType::Motion, GDK_BUTTON_PRIMARY, GDK_BUTTON1_MASK, position.x(), position.y(), priv->touchModifiers, 0, mousePointerEventType(), PlatformMouseEvent::IsTouch::Yes);
+        return;
+    }
+
+    if (!webkitWebViewBaseFilterTouchPan(webViewBase, TouchActionPanFilter::Phase::Update, delta) || delta.isZero())
+        return;
+
+    ViewGestureController* controller = webkitWebViewBaseViewGestureController(webViewBase);
+    if (controller && controller->isSwipeGestureEnabled()) {
+        FloatSize swipeDelta(-delta.width() / Scrollbar::pixelsPerLineStep(), -delta.height() / Scrollbar::pixelsPerLineStep());
+        PlatformGtkScrollData scrollData = { .delta = swipeDelta, .eventTime = static_cast<int32_t>(touchEventTime(event)), .source = GDK_SOURCE_TOUCHSCREEN, .isEnd = false };
+        if (controller->handleScrollWheelEvent(&scrollData))
+            return;
+    }
+
+    webkitWebViewBaseSynthesizeWheelEvent(webViewBase, event, delta.width(), delta.height(), drag.startPosition.x(), drag.startPosition.y(), WheelEventPhase::Changed, WheelEventPhase::NoPhase, true);
+}
+
+enum class TouchGestureEnd : bool { Ended, Cancelled };
+
+static void webkitWebViewBaseEndTouchDrag(WebKitWebViewBase* webViewBase, const GdkEvent* event, TouchGestureEnd end)
+{
+    WebKitWebViewBasePrivate* priv = webViewBase->priv;
+    auto drag = *std::exchange(priv->touchDrag, std::nullopt);
+
+    if (drag.emulatesMouse) {
+        webkitWebViewBaseSynthesizeMouseEvent(webViewBase, MouseEventType::Release, GDK_BUTTON_PRIMARY, 0, drag.position.x(), drag.position.y(), priv->touchModifiers, 0, mousePointerEventType(), PlatformMouseEvent::IsTouch::Yes);
+        return;
+    }
+
+    // A drag that touch-action kept from scrolling has nothing to end.
+    FloatSize delta;
+    if (!webkitWebViewBaseFilterTouchPan(webViewBase, TouchActionPanFilter::Phase::End, delta))
+        return;
+
+    if (ViewGestureController* controller = webkitWebViewBaseViewGestureController(webViewBase)) {
+        if (end == TouchGestureEnd::Cancelled)
+            controller->cancelSwipe();
+        else if (controller->isSwipeGestureEnabled()) {
+            PlatformGtkScrollData scrollData = { .delta = FloatSize(), .eventTime = static_cast<int32_t>(touchEventTime(event)), .source = GDK_SOURCE_TOUCHSCREEN, .isEnd = true };
             if (controller->handleScrollWheelEvent(&scrollData))
                 return;
         }
-
-        webkitWebViewBaseSynthesizeWheelEvent(webViewBase, event, -deltaX, -deltaY, x, y, WheelEventPhase::Changed, WheelEventPhase::NoPhase, true);
     }
+
+    // Ending the scroll lets the scrolling code start kinetic scrolling from the deltas of the drag.
+    auto phase = end == TouchGestureEnd::Ended ? WheelEventPhase::Ended : WheelEventPhase::Cancelled;
+    webkitWebViewBaseSynthesizeWheelEvent(webViewBase, event, 0, 0, drag.startPosition.x(), drag.startPosition.y(), phase, WheelEventPhase::NoPhase, true);
 }
 
-static void webkitWebViewBaseTouchDragEnd(WebKitWebViewBase* webViewBase, gdouble offsetX, gdouble offsetY, GtkGesture* gesture)
+static void webkitWebViewBaseEndTouchZoom(WebKitWebViewBase* webViewBase)
 {
     WebKitWebViewBasePrivate* priv = webViewBase->priv;
-    if (priv->pageGrabbedTouch)
+    if (!std::exchange(priv->isTouchZooming, false))
         return;
 
-    if (priv->isLongPressed) {
-        double x, y;
-        gtk_gesture_drag_get_start_point(GTK_GESTURE_DRAG(gesture), &x, &y);
-        unsigned modifiers = modifiersForSynthesizedEvent(gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(gesture)));
-        webkitWebViewBaseSynthesizeMouseEvent(webViewBase, MouseEventType::Release, GDK_BUTTON_PRIMARY, 0, x + offsetX, y + offsetY, modifiers, 0, mousePointerEventType(), PlatformMouseEvent::IsTouch::Yes);
-    }
+    if (!std::exchange(priv->touchZoomChanged, false))
+        return;
+
+    if (ViewGestureController* controller = webkitWebViewBaseViewGestureController(webViewBase))
+        controller->endMagnification();
 }
 
-static void webkitWebViewBaseTouchDragCancel(WebKitWebViewBase* webViewBase, GdkEventSequence*, GtkGesture*)
-{
-    if (auto* controller = webkitWebViewBaseViewGestureController(webViewBase))
-        controller->cancelSwipe();
-}
-
-static void webkitWebViewBaseTouchSwipe(WebKitWebViewBase* webViewBase, gdouble velocityX, gdouble velocityY, GtkGesture* gesture)
+static bool webkitWebViewBaseIsLongPress(WebKitWebViewBase* webViewBase, MonotonicTime time)
 {
     WebKitWebViewBasePrivate* priv = webViewBase->priv;
-    if (priv->pageGrabbedTouch || !priv->isBeingDragged || priv->isLongPressed)
+    return time - priv->touchDownTime >= priv->touchSettings.longPressTime;
+}
+
+static void webkitWebViewBaseCompleteTap(WebKitWebViewBase* webViewBase, FloatPoint position, MonotonicTime time)
+{
+    WebKitWebViewBasePrivate* priv = webViewBase->priv;
+
+    // A long press shows the context menu when the finger is lifted.
+    if (webkitWebViewBaseIsLongPress(webViewBase, time)) {
+        priv->lastTap = std::nullopt;
+        webkitWebViewBaseSynthesizeTap(webViewBase, GDK_BUTTON_SECONDARY, GDK_BUTTON3_MASK, position.x(), position.y(), priv->touchModifiers, 1);
         return;
+    }
 
-    if (!priv->touchActionPanFilter.filter(priv->touchActions, TouchActionPanFilter::Phase::End, velocityX, velocityY))
-        return;
+    // Count the taps that follow each other closely, as GtkGestureClick counts presses: a tap counts when its finger
+    // touches down within gtk-double-click-time of the previous one. GtkGestureClick only checks
+    // gtk-double-click-distance for mice, so neither does this.
+    int clickCount = 1;
+    if (priv->lastTap && priv->touchDownTime - priv->lastTap->touchDownTime <= priv->touchSettings.doubleClickTime)
+        clickCount = priv->lastTap->clickCount + 1;
+    priv->lastTap = WebKitWebViewBasePrivate::LastTap { priv->touchDownTime, clickCount };
 
-    double x, y;
-    if (gtk_gesture_get_point(gesture, gtk_gesture_single_get_current_sequence(GTK_GESTURE_SINGLE(gesture)), &x, &y)) {
-        auto* sequence = gtk_gesture_single_get_current_sequence(GTK_GESTURE_SINGLE(gesture));
-        auto* event = gtk_gesture_get_last_event(gesture, sequence);
+    webkitWebViewBaseSynthesizeTap(webViewBase, GDK_BUTTON_PRIMARY, GDK_BUTTON1_MASK, position.x(), position.y(), priv->touchModifiers, clickCount);
+}
 
-        ViewGestureController* controller = webkitWebViewBaseViewGestureController(webViewBase);
-        if (controller && controller->isSwipeGestureEnabled()) {
-            int32_t eventTime = static_cast<int32_t>(gtk_event_controller_get_current_event_time(GTK_EVENT_CONTROLLER(gesture)));
-            PlatformGtkScrollData scrollData = { .delta = FloatSize(), .eventTime = eventTime, .source = GDK_SOURCE_TOUCHSCREEN, .isEnd = true };
-            if (controller->handleScrollWheelEvent(&scrollData))
+static void webkitWebViewBaseCancelTouchGesture(WebKitWebViewBase* webViewBase, const GdkEvent* event)
+{
+    WebKitWebViewBasePrivate* priv = webViewBase->priv;
+    priv->touchGestureDetector.reset();
+    // A touch sequence that the page cancelled between two taps keeps them from counting as a double tap.
+    priv->lastTap = std::nullopt;
+    if (priv->touchDrag)
+        webkitWebViewBaseEndTouchDrag(webViewBase, event, TouchGestureEnd::Cancelled);
+    webkitWebViewBaseEndTouchZoom(webViewBase);
+}
+
+void webkitWebViewBaseDoneWithTouchEvent(WebKitWebViewBase* webViewBase, const WebTouchEvent& event, const GdkEvent* nativeEvent, bool wasEventHandled)
+{
+    WebKitWebViewBasePrivate* priv = webViewBase->priv;
+    auto& detector = priv->touchGestureDetector;
+
+    // Read the settings once for the whole touch sequence.
+    if (event.type() == WebEventType::TouchStart && !detector.isActive()) {
+        GtkWidget* widget = GTK_WIDGET(webViewBase);
+        priv->touchSettings = {
+            .dragThreshold = static_cast<double>(intSetting(widget, "gtk-dnd-drag-threshold", 8)),
+            .longPressTime = Seconds::fromMilliseconds(intSetting(widget, "gtk-long-press-time", 500)),
+            .doubleClickTime = Seconds::fromMilliseconds(intSetting(widget, "gtk-double-click-time", 400)),
+        };
+    }
+    double dragThreshold = priv->touchSettings.dragThreshold;
+
+    if (wasEventHandled) {
+        // A cancelled touch move stops scrolling and the other gestures, but not a tap while the finger is still
+        // within the drag threshold: a finger always moves a little during a tap. Let the detector see the move,
+        // without acting on it, so that it notices when the finger goes farther.
+        if (event.type() == WebEventType::TouchMove && event.touchPoints().size() == 1
+            && detector.isActive() && detector.gesture() == TouchGestureDetector::Gesture::Tap) {
+            detector.handleEvent(event, dragThreshold);
+            if (detector.gesture() == TouchGestureDetector::Gesture::Tap)
                 return;
         }
 
-        webkitWebViewBaseSynthesizeWheelEvent(webViewBase, event, -velocityX, -velocityY, x, y, WheelEventPhase::NoPhase, WheelEventPhase::Began, true);
+        webkitWebViewBaseCancelTouchGesture(webViewBase, nativeEvent);
+        return;
+    }
+
+    detector.handleEvent(event, dragThreshold);
+    auto gesture = detector.gesture();
+    auto phase = detector.phase();
+
+    // A drag that turned into a zoom, or a gesture that was given up.
+    if (priv->touchDrag && gesture != TouchGestureDetector::Gesture::Drag)
+        webkitWebViewBaseEndTouchDrag(webViewBase, nativeEvent, TouchGestureEnd::Cancelled);
+    if (priv->isTouchZooming && gesture != TouchGestureDetector::Gesture::Zoom)
+        webkitWebViewBaseEndTouchZoom(webViewBase);
+
+    switch (gesture) {
+    case TouchGestureDetector::Gesture::None:
+        break;
+    case TouchGestureDetector::Gesture::Tap:
+        switch (phase) {
+        case TouchGestureDetector::Phase::Began:
+            priv->touchDownTime = event.timestamp();
+            priv->touchModifiers = modifiersForTouchEvent(event, nativeEvent);
+            break;
+        case TouchGestureDetector::Phase::Ended:
+            webkitWebViewBaseCompleteTap(webViewBase, detector.position(), event.timestamp());
+            break;
+        case TouchGestureDetector::Phase::Cancelled:
+        case TouchGestureDetector::Phase::None:
+        case TouchGestureDetector::Phase::Changed:
+            break;
+        }
+        break;
+    case TouchGestureDetector::Gesture::Drag:
+        switch (phase) {
+        case TouchGestureDetector::Phase::Began:
+            // A drag or a zoom between two taps keeps them from counting as a double tap.
+            priv->lastTap = std::nullopt;
+            webkitWebViewBaseBeginTouchDrag(webViewBase, nativeEvent, detector.startPosition(), detector.delta(), webkitWebViewBaseIsLongPress(webViewBase, event.timestamp()));
+            if (priv->touchDrag->emulatesMouse)
+                webkitWebViewBaseUpdateTouchDrag(webViewBase, nativeEvent, detector.position(), detector.delta());
+            break;
+        case TouchGestureDetector::Phase::Changed:
+            if (priv->touchDrag)
+                webkitWebViewBaseUpdateTouchDrag(webViewBase, nativeEvent, detector.position(), detector.delta());
+            break;
+        case TouchGestureDetector::Phase::Ended:
+            if (priv->touchDrag) {
+                webkitWebViewBaseUpdateTouchDrag(webViewBase, nativeEvent, detector.position(), detector.delta());
+                webkitWebViewBaseEndTouchDrag(webViewBase, nativeEvent, TouchGestureEnd::Ended);
+            }
+            break;
+        case TouchGestureDetector::Phase::Cancelled:
+            if (priv->touchDrag)
+                webkitWebViewBaseEndTouchDrag(webViewBase, nativeEvent, TouchGestureEnd::Cancelled);
+            break;
+        case TouchGestureDetector::Phase::None:
+            break;
+        }
+        break;
+    case TouchGestureDetector::Gesture::Zoom:
+        switch (phase) {
+        case TouchGestureDetector::Phase::Began:
+            priv->lastTap = std::nullopt;
+            priv->isTouchZooming = true;
+            priv->touchZoomChanged = false;
+            break;
+        case TouchGestureDetector::Phase::Changed:
+            if (priv->isTouchZooming && detector.scale() != 1 && touchActionsAllowPinchZoom(webkitWebViewBaseTouchActions(webViewBase))) {
+                priv->touchZoomChanged = true;
+                if (ViewGestureController* controller = webkitWebViewBaseViewGestureController(webViewBase))
+                    controller->setMagnification(detector.scale(), detector.zoomCenter());
+            }
+            break;
+        case TouchGestureDetector::Phase::Ended:
+        case TouchGestureDetector::Phase::Cancelled:
+            webkitWebViewBaseEndTouchZoom(webViewBase);
+            break;
+        case TouchGestureDetector::Phase::None:
+            break;
+        }
+        break;
     }
 }
+
+bool webkitWebViewBaseIsTouchPanInProgress(WebKitWebViewBase* webViewBase)
+{
+    WebKitWebViewBasePrivate* priv = webViewBase->priv;
+    return priv->touchDrag || priv->touchZoomChanged;
+}
+#endif // ENABLE(TOUCH_EVENTS)
 
 static void webkitWebViewBaseConstructed(GObject* object)
 {
@@ -2452,64 +2614,18 @@ static void webkitWebViewBaseConstructed(GObject* object)
     gtk_widget_add_controller(viewWidget, GTK_EVENT_CONTROLLER(gesture));
 #endif
 
+    // Pinch zoom of touchpads. The touch events of touchscreens are stopped in webkitWebViewBaseTouchEvent(),
+    // so that they don't reach this gesture: their gestures are detected once the page has handled them.
 #if USE(GTK4)
-    gesture = gtk_gesture_click_new();
-    gtk_widget_add_controller(viewWidget, GTK_EVENT_CONTROLLER(gesture));
+    priv->touchpadZoomGesture = gtk_gesture_zoom_new();
+    gtk_widget_add_controller(viewWidget, GTK_EVENT_CONTROLLER(priv->touchpadZoomGesture));
 #else
-    auto* gesture = gtk_gesture_multi_press_new(viewWidget);
-    g_object_set_data_full(G_OBJECT(viewWidget), "wk-view-multi-press-gesture", gesture, g_object_unref);
+    priv->touchpadZoomGesture = gtk_gesture_zoom_new(viewWidget);
+    g_object_set_data_full(G_OBJECT(viewWidget), "wk-view-zoom-gesture", priv->touchpadZoomGesture, g_object_unref);
 #endif
-    gtk_gesture_single_set_touch_only(GTK_GESTURE_SINGLE(gesture), TRUE);
-    g_signal_connect_object(gesture, "pressed", G_CALLBACK(webkitWebViewBaseTouchPress), viewWidget, G_CONNECT_SWAPPED);
-    g_signal_connect_object(gesture, "released", G_CALLBACK(webkitWebViewBaseTouchRelease), viewWidget, G_CONNECT_SWAPPED);
-
-    // Touch gestures
-#if USE(GTK4)
-    priv->touchGestureGroup = gtk_gesture_zoom_new();
-    gtk_widget_add_controller(viewWidget, GTK_EVENT_CONTROLLER(priv->touchGestureGroup));
-#else
-    priv->touchGestureGroup = gtk_gesture_zoom_new(viewWidget);
-    g_object_set_data_full(G_OBJECT(viewWidget), "wk-view-zoom-gesture", priv->touchGestureGroup, g_object_unref);
-#endif
-    g_signal_connect_object(priv->touchGestureGroup, "begin", G_CALLBACK(webkitWebViewBaseZoomBegin), viewWidget, G_CONNECT_SWAPPED);
-    g_signal_connect_object(priv->touchGestureGroup, "scale-changed", G_CALLBACK(webkitWebViewBaseZoomChanged), viewWidget, G_CONNECT_SWAPPED);
-    g_signal_connect_object(priv->touchGestureGroup, "end", G_CALLBACK(webkitWebViewBaseZoomEnd), viewWidget, G_CONNECT_SWAPPED);
-
-#if USE(GTK4)
-    gesture = gtk_gesture_long_press_new();
-    gtk_widget_add_controller(viewWidget, GTK_EVENT_CONTROLLER(gesture));
-#else
-    gesture = gtk_gesture_long_press_new(viewWidget);
-    g_object_set_data_full(G_OBJECT(viewWidget), "wk-view-long-press-gesture", gesture, g_object_unref);
-#endif
-    gtk_gesture_group(gesture, priv->touchGestureGroup);
-    gtk_gesture_single_set_touch_only(GTK_GESTURE_SINGLE(gesture), TRUE);
-    g_signal_connect_object(gesture, "pressed", G_CALLBACK(webkitWebViewBaseTouchLongPress), viewWidget, G_CONNECT_SWAPPED);
-
-#if USE(GTK4)
-    gesture = gtk_gesture_drag_new();
-    gtk_widget_add_controller(viewWidget, GTK_EVENT_CONTROLLER(gesture));
-#else
-    gesture = gtk_gesture_drag_new(viewWidget);
-    g_object_set_data_full(G_OBJECT(viewWidget), "wk-view-drag-gesture", gesture, g_object_unref);
-#endif
-    gtk_gesture_group(gesture, priv->touchGestureGroup);
-    gtk_gesture_single_set_touch_only(GTK_GESTURE_SINGLE(gesture), TRUE);
-    g_signal_connect_object(gesture, "drag-begin", G_CALLBACK(webkitWebViewBaseTouchDragBegin), viewWidget, G_CONNECT_SWAPPED);
-    g_signal_connect_object(gesture, "drag-update", G_CALLBACK(webkitWebViewBaseTouchDragUpdate), viewWidget, G_CONNECT_SWAPPED);
-    g_signal_connect_object(gesture, "drag-end", G_CALLBACK(webkitWebViewBaseTouchDragEnd), viewWidget, G_CONNECT_SWAPPED);
-    g_signal_connect_object(gesture, "cancel", G_CALLBACK(webkitWebViewBaseTouchDragCancel), viewWidget, G_CONNECT_SWAPPED);
-
-#if USE(GTK4)
-    gesture = gtk_gesture_swipe_new();
-    gtk_widget_add_controller(viewWidget, GTK_EVENT_CONTROLLER(gesture));
-#else
-    gesture = gtk_gesture_swipe_new(viewWidget);
-    g_object_set_data_full(G_OBJECT(viewWidget), "wk-view-swipe-gesture", gesture, g_object_unref);
-#endif
-    gtk_gesture_group(gesture, priv->touchGestureGroup);
-    gtk_gesture_single_set_touch_only(GTK_GESTURE_SINGLE(gesture), TRUE);
-    g_signal_connect_object(gesture, "swipe", G_CALLBACK(webkitWebViewBaseTouchSwipe), viewWidget, G_CONNECT_SWAPPED);
+    g_signal_connect_object(priv->touchpadZoomGesture, "begin", G_CALLBACK(webkitWebViewBaseZoomBegin), viewWidget, G_CONNECT_SWAPPED);
+    g_signal_connect_object(priv->touchpadZoomGesture, "scale-changed", G_CALLBACK(webkitWebViewBaseZoomChanged), viewWidget, G_CONNECT_SWAPPED);
+    g_signal_connect_object(priv->touchpadZoomGesture, "end", G_CALLBACK(webkitWebViewBaseZoomEnd), viewWidget, G_CONNECT_SWAPPED);
 
     priv->displayID = ScreenManager::singleton().primaryDisplayID();
 }
@@ -3553,25 +3669,12 @@ void webkitWebViewBaseSynthesizeTouchEvent(WebKitWebViewBase* webViewBase, Touch
         break;
     }
 
-    if (points.size() != 1 || type == TouchEventType::Cancel)
-        priv->syntheticTap = std::nullopt;
-    else if (type == TouchEventType::Start)
-        priv->syntheticTap = WebKitWebViewBasePrivate::SyntheticTap { IntPoint(points[0].x, points[0].y), modifiers };
-    else if (type == TouchEventType::Move && priv->syntheticTap && gtk_drag_check_threshold(GTK_WIDGET(webViewBase), priv->syntheticTap->location.x(), priv->syntheticTap->location.y(), points[0].x, points[0].y))
-        priv->syntheticTap = std::nullopt;
-
     auto touchPoints = points.map([widget = GTK_WIDGET(webViewBase)](const SyntheticTouchPoint& point) -> WebPlatformTouchPoint {
         auto rootCoords = widgetRootCoords(widget, point.x, point.y);
         return WebPlatformTouchPoint(point.id, toWebPlatformTouchPointState(point.state), DoublePoint(rootCoords.x(), rootCoords.y()), DoublePoint(point.x, point.y));
     });
 
     priv->pageProxy->handleTouchEvent(nullptr, NativeWebTouchEvent::create(webEventType, toWebKitModifiers(modifiers), WTF::move(touchPoints)));
-}
-
-void webkitWebViewBaseSynthesizedTouchEndWasNotHandled(WebKitWebViewBase* webViewBase)
-{
-    if (auto tap = std::exchange(webViewBase->priv->syntheticTap, std::nullopt))
-        webkitWebViewBaseSynthesizeTap(webViewBase, GDK_BUTTON_PRIMARY, GDK_BUTTON1_MASK, tap->location.x(), tap->location.y(), tap->modifiers, 1);
 }
 #endif // ENABLE(TOUCH_EVENTS)
 
@@ -3583,21 +3686,6 @@ void webkitWebViewBaseMakeBlank(WebKitWebViewBase* webViewBase, bool makeBlank)
 
     priv->isBlank = makeBlank;
     gtk_widget_queue_draw(GTK_WIDGET(webViewBase));
-}
-
-#if ENABLE(COORDINATED_TOUCH_EVENTS)
-void webkitWebViewBaseSetTouchActions(WebKitWebViewBase* webViewBase, OptionSet<TouchAction> touchActions)
-{
-    webViewBase->priv->touchActions = touchActions;
-}
-#endif
-
-void webkitWebViewBasePageGrabbedTouch(WebKitWebViewBase* webViewBase)
-{
-    WebKitWebViewBasePrivate* priv = webViewBase->priv;
-    priv->pageGrabbedTouch = true;
-    priv->syntheticTap = std::nullopt;
-    gtk_gesture_set_state(priv->touchGestureGroup, GTK_EVENT_SEQUENCE_DENIED);
 }
 
 void webkitWebViewBaseSetShouldNotifyFocusEvents(WebKitWebViewBase* webViewBase, bool shouldNotifyFocusEvents)
