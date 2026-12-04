@@ -33,6 +33,7 @@
     WebKit::SandboxExtensionHandle sandboxExtensionHandle;
     std::optional<WebCore::AgentClusterAssignment> agentClusterAssignment;
     std::optional<WebCore::ResourceRequest> redirectedRequest;
+    WebCore::ResourceResponse redirectResponseForInspector;
 };
 
 enum class WebKit::FrameTraversalResult : uint8_t {

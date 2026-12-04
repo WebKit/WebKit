@@ -1,0 +1,15 @@
+CONSOLE MESSAGE: Origin http://127.0.0.1:8000 is not allowed by Access-Control-Allow-Origin. Status code: 200
+CONSOLE MESSAGE: Fetch API cannot load http://localhost:8000/inspector/network/resources/data.json due to access control checks.
+Test that the console message for a request that failed has its request.
+
+
+== Running test suite: Network.ConsoleMessageRequest
+-- Running test case: FailedDocument
+PASS: Should have a console message for the document.
+PASS: Should have the request of the document in the console message.
+
+-- Running test case: FailedFetch
+PASS: Should have a console message for the request.
+PASS: Should have the request in the console message.
+PASS: Should have a request that failed.
+

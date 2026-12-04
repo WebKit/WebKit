@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../resources/inspector-test.js"></script>
+<script>
+function loadFrame(url)
+{
+    let iframe = document.createElement("iframe");
+    iframe.src = url;
+    document.body.appendChild(iframe);
+}
+
+function test()
+{
+    async function awaitNetworkMessage(expression) {
+        let message = null;
+        let listener = WI.consoleManager.addEventListener(WI.ConsoleManager.Event.MessageAdded, (event) => {
+            if (event.data.message.source === WI.ConsoleMessage.MessageSource.Network)
+                message ??= event.data.message;
+        });
+        InspectorTest.evaluateInPage(expression);
+        while (!message)
+            await WI.consoleManager.awaitEvent(WI.ConsoleManager.Event.MessageAdded);
+        WI.consoleManager.removeEventListener(WI.ConsoleManager.Event.MessageAdded, listener);
+        return message;
+    }
+
+    let suite = InspectorTest.createAsyncSuite("Network.ConsoleMessageRequest");
+
+    suite.addTestCase({
+        name: "FailedDocument",
+        description: "Check that the console message for a document that failed to load has its request.",
+        async test() {
+            const url = "http://127.0.0.1:8000/inspector/network/resources/does-not-exist.html";
+
+            let message = await awaitNetworkMessage(`loadFrame(${JSON.stringify(url)})`);
+
+            InspectorTest.expectEqual(message.url, url, "Should have a console message for the document.");
+            InspectorTest.expectEqual(message.request?.url, url, "Should have the request of the document in the console message.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "FailedFetch",
+        description: "Check that the console message for a request that failed has its request.",
+        async test() {
+            const url = "http://localhost:8000/inspector/network/resources/data.json";
+
+            let message = await awaitNetworkMessage(`fetch(${JSON.stringify(url)}).catch(() => { })`);
+
+            InspectorTest.expectEqual(message.url, url, "Should have a console message for the request.");
+            InspectorTest.expectEqual(message.request?.url, url, "Should have the request in the console message.");
+            InspectorTest.expectThat(message.request?.failed, "Should have a request that failed.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Test that the console message for a request that failed has its request.</p>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../resources/inspector-test.js"></script>
+<script src="resources/redirect-chain-test.js"></script>
+<script>
+function test()
+{
+    const initialURL = "http://127.0.0.1:8000/inspector/target/redirect-chain-for-cross-site-redirect.html";
+    const otherSiteURL = "http://localhost:8000/inspector/target/redirect-chain-for-cross-site-redirect.html";
+
+    let suite = InspectorTest.createAsyncSuite("Target.PSON.RedirectChain");
+
+    suite.addTestCase({
+        name: "CrossSiteRedirectChain",
+        description: "Check that the main resource has the redirects of a navigation when one of them moves it to another process.",
+        async test() {
+            // The first redirect moves the navigation to another process. That process has not committed a load
+            // yet, so it follows the second redirect itself.
+            await navigateToURL(initialURL);
+
+            const finalURL = initialURL;
+            const middleURL = "http://localhost:8000/resources/redirect.py?url=" + encodeURIComponent(finalURL);
+            const redirectURL = "http://127.0.0.1:8000/resources/redirect.py?url=" + encodeURIComponent(middleURL);
+
+            let {initialResource, initialRequestURL, provisionalTargetCount, mainResource} = await recordNavigation(() => navigateToURL(redirectURL, finalURL));
+
+            InspectorTest.expectEqual(provisionalTargetCount, 1, "Should continue the navigation in one provisional target.");
+            InspectorTest.expectEqual(initialRequestURL, redirectURL, "Should send the initial request from the page target.");
+            InspectorTest.expectFalse(initialResource.failed, "Should not report that the request failed when it continues in another process.");
+            InspectorTest.expectEqual(mainResource.requestIdentifier, initialResource.requestIdentifier, "Should keep the request identifier in the other process.");
+            InspectorTest.expectEqual(describeRedirects(mainResource), "127.0.0.1 302, localhost 302", "Should have the redirects of both processes in the main resource.");
+            InspectorTest.expectEqual(mainResource.statusCode, 200, "Should have the response in the main resource.");
+            InspectorTest.expectThat(mainResource.finished, "Should finish the main resource.");
+            await expectContent(mainResource);
+        }
+    });
+
+    suite.addTestCase({
+        name: "CrossSiteRedirectOfHistoryNavigation",
+        description: "Check that the main resource has the redirect of a back navigation when it moves the navigation to another process.",
+        async test() {
+            const finalURL = otherSiteURL;
+            const redirectOnSecondLoadURL = "http://127.0.0.1:8000/inspector/target/resources/redirect-chain-page.py?redirectOnSecondLoad=" + encodeURIComponent(finalURL);
+
+            // The process of a history item loads the item again if it is still there, and it follows a redirect
+            // itself. Leave the site and come back, so that this process is gone.
+            await navigateToURL(redirectOnSecondLoadURL);
+            await navigateToURL(otherSiteURL);
+            await navigateToURL(initialURL);
+
+            let {initialResource, initialRequestURL, provisionalTargetCount, mainResource} = await recordNavigation(() => navigate(`history.go(-2)`, finalURL));
+
+            InspectorTest.expectEqual(provisionalTargetCount, 1, "Should continue the navigation in one provisional target.");
+            InspectorTest.expectEqual(initialRequestURL, redirectOnSecondLoadURL, "Should send the initial request from the page target.");
+            InspectorTest.expectFalse(initialResource.failed, "Should not report that the request failed when it continues in another process.");
+            InspectorTest.expectEqual(mainResource.requestIdentifier, initialResource.requestIdentifier, "Should keep the request identifier in the other process.");
+            InspectorTest.expectEqual(describeRedirects(mainResource), "127.0.0.1 302", "Should have the redirect in the main resource.");
+            InspectorTest.expectEqual(mainResource.statusCode, 200, "Should have the response in the main resource.");
+            InspectorTest.expectThat(mainResource.finished, "Should finish the main resource.");
+            await expectContent(mainResource);
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSwapAfterResponse",
+        description: "Check that a process that takes over a load after its response reports a new request.",
+        async test() {
+            const isolatedURL = "http://127.0.0.1:8000/inspector/target/resources/redirect-chain-page.py?coop";
+
+            await navigateToURL(initialURL);
+
+            let {initialResource, initialRequestURL, provisionalTargetCount, mainResource} = await recordNavigation(() => navigateToURL(isolatedURL));
+
+            InspectorTest.expectEqual(provisionalTargetCount, 1, "Should continue the navigation in one provisional target.");
+            InspectorTest.expectEqual(initialRequestURL, isolatedURL, "Should send the initial request from the page target.");
+            InspectorTest.expectThat(initialResource.failed, "Should report that the request in the first process failed.");
+            InspectorTest.expectThat(mainResource.requestIdentifier, "Should have a request identifier in the main resource.");
+            InspectorTest.expectNotEqual(mainResource.requestIdentifier, initialResource.requestIdentifier, "Should not keep the request identifier in the other process.");
+            InspectorTest.expectEqual(mainResource.redirects.length, 0, "Should not have a redirect in the main resource.");
+            InspectorTest.expectEqual(mainResource.statusCode, 200, "Should have the response in the main resource.");
+            InspectorTest.expectThat(mainResource.finished, "Should finish the main resource.");
+            await expectContent(mainResource);
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Test that the main resource has the redirects of a navigation when they make it continue in another process.</p>
+</body>
+</html>

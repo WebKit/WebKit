@@ -34,6 +34,7 @@
 #include <WebCore/NavigationIdentifier.h>
 #include <WebCore/PublicSuffix.h>
 #include <WebCore/ResourceRequest.h>
+#include <WebCore/ResourceResponse.h>
 #include <WebCore/ShouldTreatAsContinuingLoad.h>
 #include <wtf/text/WTFString.h>
 
@@ -54,6 +55,7 @@ struct GoToBackForwardItemParameters {
     SandboxExtension::Handle sandboxExtensionHandle;
     std::optional<WebCore::AgentClusterAssignment> agentClusterAssignment;
     std::optional<WebCore::ResourceRequest> redirectedRequest;
+    WebCore::ResourceResponse redirectResponseForInspector { };
 };
 
 } // namespace WebKit

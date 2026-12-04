@@ -2584,6 +2584,8 @@ void WebPageProxy::loadRequestWithNavigationShared(Ref<WebProcessProxy>&& proces
     if (auto& action = navigation.lastNavigationAction()) {
         loadParameters.hadUserGesture = action->userGestureTokenIdentifier.has_value();
         loadParameters.requester = action->requester;
+        if (m_inspectorController->hasFrontends() && shouldTreatAsContinuingLoad != ShouldTreatAsContinuingLoad::No && !existingNetworkResourceLoadIdentifierToResume)
+            loadParameters.redirectResponseForInspector = action->redirectResponse;
     }
     if (shouldTreatAsContinuingLoad == ShouldTreatAsContinuingLoad::YesAfterNavigationPolicyDecision || shouldTreatAsContinuingLoad == ShouldTreatAsContinuingLoad::YesAfterProvisionalLoadStarted) {
         loadParameters.originalRequest = navigation.originalRequest();

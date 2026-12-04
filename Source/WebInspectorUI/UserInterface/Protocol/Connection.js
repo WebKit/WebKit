@@ -69,6 +69,18 @@ InspectorBackend.Connection = class InspectorBackendConnection
         this._provisionalMessages = [];
     }
 
+    dispatchProvisionalMessagesOfDestroyedTarget(filter)
+    {
+        console.assert(this.target && this.target.isProvisional);
+        let messages = this._provisionalMessages;
+        this._provisionalMessages = [];
+        for (let message of messages) {
+            let messageObject = typeof message === "string" ? JSON.parse(message) : message;
+            if (filter(messageObject))
+                this.dispatch(messageObject);
+        }
+    }
+
     dispatch(message)
     {
         if (this.target?.isDestroyed)

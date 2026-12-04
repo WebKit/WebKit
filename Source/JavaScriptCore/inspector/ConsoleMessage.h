@@ -85,6 +85,7 @@ public:
     NODELETE unsigned argumentCount() const;
 
     void setMessageIsFirstArgument(bool value) { m_messageIsFirstArgument = value; }
+    void setNetworkRequestId(const String& requestId) { m_requestId = requestId; }
 
     bool isEqual(ConsoleMessage* msg) const;
 

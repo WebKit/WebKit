@@ -285,6 +285,9 @@ WI.TargetManager = class TargetManager extends WI.Object
             }
         }
 
+        if (target.isProvisional)
+            target.connection.dispatchProvisionalMessagesOfDestroyedTarget((messageObject) => WI.networkManager.shouldDispatchMessageOfDestroyedProvisionalTarget(messageObject));
+
         this._checkAndHandlePageTargetTermination(target);
         this.removeTarget(target);
     }

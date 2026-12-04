@@ -98,6 +98,7 @@
 #include "WorkerOrWorkletGlobalScope.h"
 #include <JavaScriptCore/ConsoleMessage.h>
 #include <JavaScriptCore/ConsoleTypes.h>
+#include <JavaScriptCore/IdentifiersFactory.h>
 #include <JavaScriptCore/InspectorDebuggerAgent.h>
 #include <JavaScriptCore/ScriptArguments.h>
 #include <JavaScriptCore/ScriptCallStack.h>
@@ -987,6 +988,13 @@ void InspectorInstrumentation::didLoadResourceFromMemoryCacheImpl(InstrumentingA
         networkProxy->didLoadResourceFromMemoryCache(loader, *cachedResource, url);
 }
 
+static String networkRequestId(InstrumentingAgents& instrumentingAgents, ResourceLoaderIdentifier identifier)
+{
+    if (CheckedPtr networkAgent = instrumentingAgents.enabledNetworkAgent())
+        return networkAgent->requestIdentifier(identifier);
+    return IdentifiersFactory::requestId(identifier.toUInt64());
+}
+
 void InspectorInstrumentation::didReceiveResourceResponseImpl(InstrumentingAgents& instrumentingAgents, ResourceLoaderIdentifier identifier, DocumentLoader* loader, const ResourceResponse& response, ResourceLoader* resourceLoader)
 {
     if (!instrumentingAgents.developerExtrasEnabled()) [[likely]]
@@ -997,7 +1005,7 @@ void InspectorInstrumentation::didReceiveResourceResponseImpl(InstrumentingAgent
     if (CheckedPtr networkProxy = instrumentingAgents.enabledNetworkProxy())
         networkProxy->didReceiveResponse(identifier, loader, response, resourceLoader);
     if (CheckedPtr consoleAgent = instrumentingAgents.webConsoleAgent())
-        consoleAgent->didReceiveResponse(identifier, response); // This should come AFTER resource notification, front-end relies on this.
+        consoleAgent->didReceiveResponse(networkRequestId(instrumentingAgents, identifier), response); // This should come AFTER resource notification, front-end relies on this.
 }
 
 void InspectorInstrumentation::didReceiveThreadableLoaderResponseImpl(InstrumentingAgents& instrumentingAgents, DocumentThreadableLoader& documentThreadableLoader, ResourceLoaderIdentifier identifier)
@@ -1022,17 +1030,19 @@ void InspectorInstrumentation::didFinishLoadingImpl(InstrumentingAgents& instrum
         networkProxy->didFinishLoading(identifier, loader, networkLoadMetrics, resourceLoader);
 }
 
-void InspectorInstrumentation::didFailLoadingImpl(InstrumentingAgents& instrumentingAgents, ResourceLoaderIdentifier identifier, DocumentLoader* loader, const ResourceError& error)
+void InspectorInstrumentation::didFailLoadingImpl(InstrumentingAgents& instrumentingAgents, ResourceLoaderIdentifier identifier, DocumentLoader* loader, const ResourceError& error, LoadWillContinueInAnotherProcess loadWillContinueInAnotherProcess)
 {
     if (!instrumentingAgents.developerExtrasEnabled()) [[likely]]
         return;
 
+    // The network agent forgets the request when it fails.
+    auto requestId = networkRequestId(instrumentingAgents, identifier);
     if (CheckedPtr networkAgent = instrumentingAgents.enabledNetworkAgent())
-        networkAgent->didFailLoading(identifier, loader, error);
+        networkAgent->didFailLoading(identifier, loader, error, loadWillContinueInAnotherProcess);
     if (CheckedPtr networkProxy = instrumentingAgents.enabledNetworkProxy())
-        networkProxy->didFailLoading(identifier, loader, error);
+        networkProxy->didFailLoading(identifier, loader, error, loadWillContinueInAnotherProcess);
     if (CheckedPtr consoleAgent = instrumentingAgents.webConsoleAgent())
-        consoleAgent->didFailLoading(identifier, error); // This should come AFTER resource notification, front-end relies on this.
+        consoleAgent->didFailLoading(requestId, error); // This should come AFTER resource notification, front-end relies on this.
 }
 
 void InspectorInstrumentation::willLoadXHRSynchronouslyImpl(InstrumentingAgents& instrumentingAgents)

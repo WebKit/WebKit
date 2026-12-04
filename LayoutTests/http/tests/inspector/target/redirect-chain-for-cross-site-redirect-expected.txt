@@ -1,0 +1,34 @@
+CONSOLE MESSAGE: This document is not cross-origin isolated because the Cross-Origin-Embedder-Policy header is missing (it must be 'require-corp' or 'credentialless'). window.crossOriginIsolated is false and SharedArrayBuffer is unavailable.
+
+== Running test suite: Target.PSON.RedirectChain
+-- Running test case: CrossSiteRedirectChain
+PASS: Should continue the navigation in one provisional target.
+PASS: Should send the initial request from the page target.
+PASS: Should not report that the request failed when it continues in another process.
+PASS: Should keep the request identifier in the other process.
+PASS: Should have the redirects of both processes in the main resource.
+PASS: Should have the response in the main resource.
+PASS: Should finish the main resource.
+PASS: Should have the content of the main resource.
+
+-- Running test case: CrossSiteRedirectOfHistoryNavigation
+PASS: Should continue the navigation in one provisional target.
+PASS: Should send the initial request from the page target.
+PASS: Should not report that the request failed when it continues in another process.
+PASS: Should keep the request identifier in the other process.
+PASS: Should have the redirect in the main resource.
+PASS: Should have the response in the main resource.
+PASS: Should finish the main resource.
+PASS: Should have the content of the main resource.
+
+-- Running test case: ProcessSwapAfterResponse
+PASS: Should continue the navigation in one provisional target.
+PASS: Should send the initial request from the page target.
+PASS: Should report that the request in the first process failed.
+PASS: Should have a request identifier in the main resource.
+PASS: Should not keep the request identifier in the other process.
+PASS: Should not have a redirect in the main resource.
+PASS: Should have the response in the main resource.
+PASS: Should finish the main resource.
+PASS: Should have the content of the main resource.
+

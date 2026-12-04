@@ -166,8 +166,6 @@ WI.ConsoleManager = class ConsoleManager extends WI.Object
 
     messageWasAdded(target, source, level, text, type, url, line, column, repeatCount, parameters, stackTrace, requestId, timestamp)
     {
-        // FIXME: Get a request from request ID.
-
         if (parameters)
             parameters = parameters.map((x) => WI.RemoteObject.fromPayload(x, target));
 
@@ -178,7 +176,7 @@ WI.ConsoleManager = class ConsoleManager extends WI.Object
         if (stackTrace)
             stackTrace = WI.StackTrace.fromPayload(target, stackTrace, {deliveredOnTarget: true});
 
-        const request = null;
+        let request = requestId ? WI.networkManager.resourceForConsoleMessage(requestId) : null;
         let message = new WI.ConsoleMessage(target, source, level, text, type, url, line, column, repeatCount, parameters, stackTrace, request, timestamp);
 
         this._incrementMessageLevelCount(target, message.level, message.repeatCount);

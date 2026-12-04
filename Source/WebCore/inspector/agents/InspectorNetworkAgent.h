@@ -117,7 +117,7 @@ public:
     void didReceiveResponse(ResourceLoaderIdentifier, DocumentLoader*, const ResourceResponse&, ResourceLoader*) override;
     void didReceiveData(ResourceLoaderIdentifier, const SharedBuffer*, int expectedDataLength, int encodedDataLength) override;
     void didFinishLoading(ResourceLoaderIdentifier, DocumentLoader*, const NetworkLoadMetrics&, ResourceLoader*) override;
-    void didFailLoading(ResourceLoaderIdentifier, DocumentLoader*, const ResourceError&) override;
+    void didFailLoading(ResourceLoaderIdentifier, DocumentLoader*, const ResourceError&, LoadWillContinueInAnotherProcess) override;
     void didLoadResourceFromMemoryCache(DocumentLoader*, CachedResource&, const URL&) override;
     void didReceiveThreadableLoaderResponse(ResourceLoaderIdentifier, DocumentThreadableLoader&) override;
     NODELETE void willLoadXHRSynchronously();
@@ -140,6 +140,8 @@ public:
     bool shouldInterceptResponse(const ResourceResponse&) override;
     void interceptResponse(const ResourceResponse&, ResourceLoaderIdentifier, CompletionHandler<void(const ResourceResponse&, RefPtr<FragmentedSharedBuffer>)>&&) override;
     void interceptRequest(ResourceLoader&, Function<void(const ResourceRequest&)>&&) override;
+
+    String requestIdentifier(ResourceLoaderIdentifier) const;
 
     void searchOtherRequests(const JSC::Yarr::RegularExpression&, Ref<JSON::ArrayOf<Inspector::Protocol::Page::SearchResult>>&, const HashSet<String>& alreadySearchedURLs);
     void searchInRequest(Inspector::Protocol::ErrorString&, const Inspector::Protocol::Network::RequestId&, const String& query, bool caseSensitive, bool isRegex, RefPtr<JSON::ArrayOf<Inspector::Protocol::GenericTypes::SearchMatch>>&);
@@ -181,6 +183,7 @@ private:
     const UniqueRef<NetworkResourcesData> m_resourcesData;
 
     MemoryCompactRobinHoodHashMap<String, String> m_extraRequestHeaders;
+    HashMap<ResourceLoaderIdentifier, String> m_documentRequestIdentifiers;
     HashSet<ResourceLoaderIdentifier> m_hiddenRequestIdentifiers;
 
     Vector<Inspector::Intercept> m_intercepts;
