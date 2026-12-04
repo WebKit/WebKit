@@ -281,6 +281,8 @@ static bool executeDefaultParagraphSeparator(LocalFrame& frame, Event*, EditorCo
         frame.editor().setDefaultParagraphSeparator(EditorParagraphSeparator::div);
     else if (equalLettersIgnoringASCIICase(value, "p"_s))
         frame.editor().setDefaultParagraphSeparator(EditorParagraphSeparator::p);
+    else
+        return false;
 
     return true;
 }
