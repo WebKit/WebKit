@@ -28,7 +28,6 @@
 
 #if PLATFORM(MAC)
 
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
@@ -49,12 +48,13 @@ TEST(WKWebView, PrepareForMoveToWindow)
 
     RetainPtr<NSWindow> window = adoptNS([[NSWindow alloc] initWithContentRect:[webView frame] styleMask:NSBorderlessWindowMask backing:NSBackingStoreBuffered defer:NO]);
 
-    [webView _prepareForMoveToWindow:window.get() completionHandler:[webView, window] {
+    bool done = false;
+    [webView _prepareForMoveToWindow:window.get() completionHandler:[webView, window, &done] {
         [window.get().contentView addSubview:webView.get()];
-        isDone = true;
+        done = true;
     }];
 
-    TestWebKitAPI::Util::run(&isDone);
+    TestWebKitAPI::Util::run(&done);
 }
 
 TEST(WKWebView, PrepareToUnparentView)
@@ -99,37 +99,39 @@ TEST(WKWebView, PrepareForMoveToWindowThenClose)
 
     RetainPtr<NSWindow> window = adoptNS([[NSWindow alloc] initWithContentRect:[webView frame] styleMask:NSBorderlessWindowMask backing:NSBackingStoreBuffered defer:NO]);
 
-    [webView _prepareForMoveToWindow:window.get() completionHandler:[webView, window] {
-        isDone = true;
+    bool done = false;
+    [webView _prepareForMoveToWindow:window.get() completionHandler:[webView, window, &done] {
+        done = true;
     }];
 
     [webView _close];
 
-    TestWebKitAPI::Util::run(&isDone);
+    TestWebKitAPI::Util::run(&done);
 }
 
 TEST(WKWebView, PrepareForMoveToWindowThenViewDeallocBeforeMoving)
 {
     RetainPtr window = adoptNS([[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 200, 200) styleMask:NSBorderlessWindowMask backing:NSBackingStoreBuffered defer:NO]);
 
+    __block bool done = false;
     @autoreleasepool {
         RetainPtr webView = adoptNS([[WKWebView alloc] init]);
         [webView _prepareForMoveToWindow:window.get() completionHandler:^{
-            isDone = true;
+            done = true;
         }];
 
-        TestWebKitAPI::Util::run(&isDone);
-        isDone = false;
+        TestWebKitAPI::Util::run(&done);
+        done = false;
 
         webView = nil;
     }
 
     dispatch_async(mainDispatchQueueSingleton(), ^{
         [window setFrame:NSMakeRect(0, 0, 10, 10) display:YES];
-        isDone = true;
+        done = true;
     });
 
-    TestWebKitAPI::Util::run(&isDone);
+    TestWebKitAPI::Util::run(&done);
 }
 
 TEST(WKWebView, PrepareForMoveToWindowThenWindowDeallocBeforeMoving)
@@ -140,12 +142,12 @@ TEST(WKWebView, PrepareForMoveToWindowThenWindowDeallocBeforeMoving)
     @autoreleasepool {
         RetainPtr window = adoptNS([[NSWindow alloc] initWithContentRect:[webView frame] styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO]);
         weakWindow = window.get();
+        __block bool done = false;
         [webView _prepareForMoveToWindow:window.get() completionHandler:^{
-            isDone = true;
+            done = true;
         }];
 
-        TestWebKitAPI::Util::run(&isDone);
-        isDone = false;
+        TestWebKitAPI::Util::run(&done);
 
         window = nil;
     }

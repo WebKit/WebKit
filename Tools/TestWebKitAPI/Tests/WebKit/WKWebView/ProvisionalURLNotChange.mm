@@ -26,7 +26,6 @@
 #import "config.h"
 #import <WebKit/WKFoundation.h>
 
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
@@ -37,22 +36,22 @@ TEST(WKWebView, ProvisionalURLNotChange)
     RetainPtr webView = adoptNS([[WKWebView alloc] init]);
 
     RetainPtr navigationDelegate = adoptNS([[TestNavigationDelegate alloc] init]);
+    __block bool done = false;
     [navigationDelegate setDidFinishNavigation:^(WKWebView *, WKNavigation *) {
-        isDone = true;
+        done = true;
     }];
     [navigationDelegate setDidFailProvisionalNavigation:^(WKWebView *, WKNavigation *, NSError *) {
-        isDone = true;
+        done = true;
     }];
     [webView setNavigationDelegate:navigationDelegate.get()];
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"data:text/html,start"]]];
-    TestWebKitAPI::Util::run(&isDone);
-    isDone = false;
+    TestWebKitAPI::Util::run(&done);
+    done = false;
 
     NSURL *invalidURL = [NSURL URLWithString:@"https://a@/b"];
     [webView loadRequest:[NSURLRequest requestWithURL:invalidURL]];
-    TestWebKitAPI::Util::run(&isDone);
-    isDone = false;
+    TestWebKitAPI::Util::run(&done);
 
     EXPECT_STREQ([webView URL].absoluteString.UTF8String, "data:text/html,start");
 }
