@@ -31,10 +31,7 @@
 #import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKWebViewConfiguration.h>
-
-#if !PLATFORM(IOS_SIMULATOR)
-#import "Helpers/DeprecatedGlobalValues.h"
-#endif
+#import <wtf/RetainPtr.h>
 
 TEST(VisibilityState, InitialHiddenState)
 {
@@ -69,16 +66,23 @@ TEST(VisibilityState, InitialVisibleState)
 #if !PLATFORM(IOS_SIMULATOR)
 
 @interface PiPUIDelegate : NSObject <WKUIDelegate>
+- (BOOL)waitForDidEnterPiP;
 @end
 
-@implementation PiPUIDelegate
+@implementation PiPUIDelegate {
+    bool _didEnterPiP;
+}
 
 - (void)_webView:(WKWebView *)webView hasVideoInPictureInPictureDidChange:(BOOL)value
 {
     if (value)
-        didEnterPiP = true;
-    else
-        didExitPiP = true;
+        _didEnterPiP = true;
+}
+
+- (BOOL)waitForDidEnterPiP
+{
+    EXPECT_FALSE(_didEnterPiP);
+    return TestWebKitAPI::Util::runFor(&_didEnterPiP, 10_s);
 }
 
 @end
@@ -95,9 +99,8 @@ TEST(VisibilityState, PIPKeepsDocumentVisibleQuirk)
     [webView loadTestPageNamed:@"twitch_quirk"];
     [webView waitForMessage:@"playing"];
 
-    didEnterPiP = false;
     [webView evaluateJavaScript:@"document.querySelector('video').webkitSetPresentationMode('picture-in-picture')" completionHandler:nil];
-    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&didEnterPiP, 10_s));
+    ASSERT_TRUE([handler waitForDidEnterPiP]);
 
     __block bool done = false;
     [webView evaluateJavaScript:@"document.visibilityState" completionHandler:^(NSString *visibilityState, NSError *error) {
