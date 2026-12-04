@@ -10,6 +10,8 @@
 #include "libANGLE/renderer/wgpu/BufferWgpu.h"
 #include "common/unsafe_buffers.h"
 
+#include <algorithm>
+
 #include "common/debug.h"
 #include "common/mathutil.h"
 #include "common/utilities.h"
@@ -73,43 +75,55 @@ angle::Result BufferWgpu::setData(const gl::Context *context,
                                   BufferFeedback *feedback,
                                   gl::ZeroFillRequired zeroFillRequired)
 {
-    ContextWgpu *contextWgpu = webgpu::GetImpl(context);
+    ContextWgpu *contextWgpu    = webgpu::GetImpl(context);
     const DawnProcTable *wgpu   = webgpu::GetProcs(contextWgpu);
     webgpu::DeviceHandle device = webgpu::GetDevice(context);
 
-    const void *dataForImpl = data;
-    if (zeroFillRequired == gl::ZeroFillRequired::Yes)
-    {
-        const angle::MemoryBuffer *scratchBuffer = nullptr;
-        ANGLE_CHECK_GL_ALLOC(
-            contextWgpu, context->getZeroFilledBuffer(static_cast<size_t>(size), &scratchBuffer));
-        dataForImpl = scratchBuffer->data();
-    }
+    const bool zeroFill = zeroFillRequired == gl::ZeroFillRequired::Yes;
+    const bool hasData  = data || zeroFill;
 
-    bool hasData = dataForImpl && size > 0;
-
-    // Allocate a new buffer if the current one is invalid, the size is different, or the current
-    // buffer cannot be mapped for writing when data needs to be uploaded.
     if (!mBuffer.valid() || mBuffer.requestedSize() != size ||
         (hasData && !mBuffer.canMapForWrite()))
     {
-        // Allocate a new buffer
+        bool replacesBuffer = mBuffer.valid();
+
         ANGLE_TRY(mBuffer.initBuffer(wgpu, device, size,
                                      GetDefaultWGPUBufferUsageForBinding(target),
                                      webgpu::MapAtCreation::Yes));
-    }
 
-    if (hasData)
-    {
-        ASSERT(mBuffer.canMapForWrite());
-
-        if (!mBuffer.getMappedState().has_value())
+        if (replacesBuffer)
         {
-            ANGLE_TRY(mBuffer.mapImmediate(contextWgpu, WGPUMapMode_Write, 0, size));
+            feedback->internalMemoryAllocationChanged = true;
         }
 
-        uint8_t *mappedData = mBuffer.getMapWritePointer(0, size);
-        ANGLE_UNSAFE_TODO(memcpy(mappedData, dataForImpl, size));
+        if (!data)
+        {
+            return angle::Result::Continue;
+        }
+    }
+
+    if (!hasData || size == 0)
+    {
+        return angle::Result::Continue;
+    }
+
+    ASSERT(mBuffer.canMapForWrite());
+
+    if (!mBuffer.getMappedState().has_value())
+    {
+        ANGLE_TRY(mBuffer.mapImmediate(contextWgpu, WGPUMapMode_Write, 0, size));
+    }
+
+    angle::Span<uint8_t> mappedData = mBuffer.getMapWritePointer(0, size);
+    if (data)
+    {
+        // SAFETY: glBufferData passes size bytes at data.
+        mappedData.copy_from(ANGLE_UNSAFE_BUFFERS(
+            angle::Span<const uint8_t>(static_cast<const uint8_t *>(data), size)));
+    }
+    else
+    {
+        std::ranges::fill(mappedData, 0);
     }
 
     return angle::Result::Continue;
@@ -124,6 +138,10 @@ angle::Result BufferWgpu::setSubData(const gl::Context *context,
 {
     ContextWgpu *contextWgpu = webgpu::GetImpl(context);
 
+    // SAFETY: glBufferSubData passes size bytes at data.
+    angle::Span<const uint8_t> source =
+        ANGLE_UNSAFE_BUFFERS(angle::Span<const uint8_t>(static_cast<const uint8_t *>(data), size));
+
     ASSERT(mBuffer.valid());
     if (mBuffer.canMapForWrite())
     {
@@ -132,8 +150,7 @@ angle::Result BufferWgpu::setSubData(const gl::Context *context,
             ANGLE_TRY(mBuffer.mapImmediate(contextWgpu, WGPUMapMode_Write, offset, size));
         }
 
-        uint8_t *mappedData = mBuffer.getMapWritePointer(offset, size);
-        ANGLE_UNSAFE_TODO(memcpy(mappedData, data, size));
+        mBuffer.getMapWritePointer(offset, size).copy_from(source);
     }
     else if (mBuffer.isUsedByUnsubmittedCommands(contextWgpu) &&
              offset % webgpu::kBufferCopyToBufferAlignment == 0 &&
@@ -141,8 +158,7 @@ angle::Result BufferWgpu::setSubData(const gl::Context *context,
     {
         // A queue write would happen before the commands that are not submitted yet, and these
         // commands use the buffer. Record the write after them.
-        ANGLE_TRY(
-            mBuffer.recordWriteData(contextWgpu, offset, static_cast<const uint8_t *>(data), size));
+        ANGLE_TRY(mBuffer.recordWriteData(contextWgpu, offset, source));
     }
     else
     {

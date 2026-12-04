@@ -1380,7 +1380,8 @@ angle::Result ContextWgpu::setupDraw(const gl::Context *context,
     }
 
     const void *adjustedIndicesPtr = indices;
-    if (mState.areClientArraysEnabled())
+    // Streaming is also needed when client arrays are disabled, for indices and attributes that
+    // WebGPU cannot read from their buffers.
     {
         VertexArrayWgpu *vertexArrayWgpu = GetImplAs<VertexArrayWgpu>(mState.getVertexArray());
         // Pass in original indexTypeOrInvalid into syncClientArrays because the method will need to
@@ -1479,13 +1480,12 @@ angle::Result ContextWgpu::setupDraw(const gl::Context *context,
             }
         }
 
+        mDirtyBits.reset();
         if (reAddDirtyIndexBufferBit)
         {
             // Re-add the index buffer dirty bit for a future indexed draw call.
-            mDirtyBits.reset(DIRTY_BIT_INDEX_BUFFER);
+            mDirtyBits.set(DIRTY_BIT_INDEX_BUFFER);
         }
-
-        mDirtyBits.reset();
     }
 
     // Clears and the draw calls of the back end do not go through here, so they are not counted.
@@ -1750,8 +1750,12 @@ angle::Result ContextWgpu::handleDirtyVertexBuffers(const gl::AttributesMask &sl
             ANGLE_TRY(buffer.buffer->unmap());
         }
         buffer.buffer->markUsedByUnsubmittedCommands(this);
-        mCommandBuffer.setVertexBuffer(static_cast<uint32_t>(slot), buffer.buffer->getBuffer(),
-                                       buffer.offset, WGPU_WHOLE_SIZE);
+        // The attribute offset is not validated against the buffer size in non-robust contexts.
+        // Clamp to bind an empty range instead.
+        webgpu::BufferSlice bufferSlice = buffer.buffer->slice();
+        mCommandBuffer.setVertexBuffer(
+            static_cast<uint32_t>(slot),
+            bufferSlice.subslice(std::min<uint64_t>(buffer.offset, bufferSlice.size())));
     }
     return angle::Result::Continue;
 }
@@ -1767,9 +1771,8 @@ angle::Result ContextWgpu::handleDirtyIndexBuffer(gl::DrawElementsType indexType
         ANGLE_TRY(buffer->unmap());
     }
     buffer->markUsedByUnsubmittedCommands(this);
-    mCommandBuffer.setIndexBuffer(buffer->getBuffer(),
-                                  static_cast<WGPUIndexFormat>(gl_wgpu::GetIndexFormat(indexType)),
-                                  0, -1);
+    mCommandBuffer.setIndexBuffer(buffer->slice(),
+                                  static_cast<WGPUIndexFormat>(gl_wgpu::GetIndexFormat(indexType)));
     mCurrentIndexBufferType = indexType;
     return angle::Result::Continue;
 }
@@ -1847,17 +1850,19 @@ angle::Result ContextWgpu::handleDirtyDriverUniforms(DirtyBits::Iterator *dirtyB
 
     ASSERT(driverUniformBuffer.valid());
 
-    uint8_t *bufferData = driverUniformBuffer.getMapWritePointer(0, sizeof(DriverUniforms));
-    ANGLE_UNSAFE_TODO(memcpy(bufferData, &mDriverUniforms, sizeof(DriverUniforms)));
+    driverUniformBuffer.getMapWritePointer(0, sizeof(DriverUniforms))
+        .copy_from(angle::byte_span_from_ref(mDriverUniforms));
 
     ANGLE_TRY(driverUniformBuffer.unmap());
 
     // Now create the bind group containing the driver uniform buffer.
     WGPUBindGroupEntry bindGroupEntry = WGPU_BIND_GROUP_ENTRY_INIT;
     bindGroupEntry.binding = sh::kDriverUniformBlockBinding;
-    bindGroupEntry.buffer             = driverUniformBuffer.getBuffer().get();
-    bindGroupEntry.offset  = 0;
-    bindGroupEntry.size    = sizeof(DriverUniforms);
+    webgpu::BufferSlice driverUniformSlice =
+        driverUniformBuffer.slice().subslice(0, sizeof(DriverUniforms));
+    bindGroupEntry.buffer = driverUniformSlice.buffer().get();
+    bindGroupEntry.offset = driverUniformSlice.offset();
+    bindGroupEntry.size   = driverUniformSlice.size();
 
     WGPUBindGroupDescriptor bindGroupDesc = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
     bindGroupDesc.layout                  = mDriverUniformsBindGroupLayout.get();

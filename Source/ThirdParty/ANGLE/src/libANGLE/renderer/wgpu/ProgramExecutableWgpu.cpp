@@ -75,12 +75,11 @@ angle::Result ProgramExecutableWgpu::updateUniformsAndGetBindGroup(
 
         // Copy all of the CPU-side data into this buffer which will be visible to the GPU after it
         // is unmapped here on the CPU.
-        uint8_t *bufferData = defaultUniformBuffer.getMapWritePointer(0, requiredSpace);
+        angle::Span<uint8_t> bufferData = defaultUniformBuffer.getMapWritePointer(0, requiredSpace);
         for (gl::ShaderType shaderType : mExecutable->getLinkedShaderStages())
         {
             const angle::MemoryBuffer &uniformData = mDefaultUniformBlocks[shaderType]->uniformData;
-            ANGLE_UNSAFE_TODO(
-                memcpy(&bufferData[offsets[shaderType]], uniformData.data(), uniformData.size()));
+            bufferData.subspan(offsets[shaderType], uniformData.size()).copy_from(uniformData);
             mDefaultUniformBlocksDirty.reset(shaderType);
         }
         ANGLE_TRY(defaultUniformBuffer.unmap());
@@ -92,9 +91,11 @@ angle::Result ProgramExecutableWgpu::updateUniformsAndGetBindGroup(
             {
                 WGPUBindGroupEntry bindGroupEntry = WGPU_BIND_GROUP_ENTRY_INIT;
                 bindGroupEntry.binding = bindingIndex;
-                bindGroupEntry.buffer             = defaultUniformBuffer.getBuffer().get();
-                bindGroupEntry.offset  = offsets[shaderType];
-                bindGroupEntry.size    = mDefaultUniformBlocks[shaderType]->uniformData.size();
+                webgpu::BufferSlice uniformSlice  = defaultUniformBuffer.slice().subslice(
+                    offsets[shaderType], mDefaultUniformBlocks[shaderType]->uniformData.size());
+                bindGroupEntry.buffer = uniformSlice.buffer().get();
+                bindGroupEntry.offset = uniformSlice.offset();
+                bindGroupEntry.size   = uniformSlice.size();
                 bindings.push_back(bindGroupEntry);
             }
         };

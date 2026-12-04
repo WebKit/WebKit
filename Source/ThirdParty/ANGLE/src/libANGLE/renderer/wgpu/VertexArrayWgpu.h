@@ -10,6 +10,7 @@
 #ifndef LIBANGLE_RENDERER_WGPU_VERTEXARRAYWGPU_H_
 #define LIBANGLE_RENDERER_WGPU_VERTEXARRAYWGPU_H_
 
+#include "common/span.h"
 #include "libANGLE/renderer/VertexArrayImpl.h"
 #include "libANGLE/renderer/wgpu/BufferWgpu.h"
 #include "libANGLE/renderer/wgpu/wgpu_pipeline_state.h"
@@ -71,11 +72,8 @@ class VertexArrayWgpu : public VertexArrayImpl
   private:
     struct BufferCopy
     {
-        uint64_t sourceOffset;
-        webgpu::BufferHelper *src;
-        webgpu::BufferHelper *dest;
-        uint64_t destOffset;
-        uint64_t size;
+        webgpu::BufferSlice src;
+        webgpu::BufferSlice dest;
     };
 
     angle::Result syncDirtyAttrib(ContextWgpu *contextWgpu,
@@ -104,8 +102,7 @@ class VertexArrayWgpu : public VertexArrayImpl
                                          const uint8_t *srcIndexData);
 
     angle::Result calculateStagingBufferSize(ContextWgpu *contextWgpu,
-                                             bool srcDestDrawElementsTypeEqual,
-                                             bool primitiveRestartEnabled,
+                                             bool indicesNeedStaging,
                                              IndexDataNeedsStreaming indexDataNeedsStreaming,
                                              gl::DrawElementsType destDrawElementsTypeOrInvalid,
                                              GLsizei adjustedCountForStreamedIndices,
@@ -125,11 +122,11 @@ class VertexArrayWgpu : public VertexArrayImpl
                                         GLsizei adjustedCount,
                                         const void *indices,
                                         bool primitiveRestartEnabled,
-                                        uint8_t *stagingData,
+                                        angle::Span<uint8_t> stagingData,
                                         size_t destIndexBufferSize,
                                         std::optional<gl::IndexRange> indexRange,
                                         const uint8_t *srcIndexData,
-                                        webgpu::BufferHelper *stagingBufferPtr,
+                                        const webgpu::BufferSlice &stagingBuffer,
                                         std::vector<BufferCopy> *stagingUploadsOut,
                                         size_t *currentStagingDataPositionOut);
 
@@ -139,9 +136,9 @@ class VertexArrayWgpu : public VertexArrayImpl
                                        gl::PrimitiveMode mode,
                                        GLsizei count,
                                        const void *indices,
-                                       uint8_t *stagingData,
+                                       angle::Span<uint8_t> stagingData,
                                        size_t destIndexBufferSize,
-                                       webgpu::BufferHelper *stagingBufferPtr,
+                                       const webgpu::BufferSlice &stagingBuffer,
                                        std::vector<BufferCopy> *stagingUploadsOut,
                                        size_t *currentStagingDataPositionOut);
 
