@@ -1,0 +1,7 @@
+
+PASS drawImage to a larger destination rectangle scales a CSS drop-shadow() on the root of an SVG image
+PASS drawImage with a scaling transform scales a CSS drop-shadow() on the root of an SVG image
+PASS drawImage to a larger destination rectangle scales a vertical CSS drop-shadow() on the root of an SVG image
+PASS drawImage to a larger destination rectangle scales an feDropShadow filter inside an SVG image
+PASS drawImage to a larger destination rectangle scales an sRGB feDropShadow filter inside an SVG image
+
