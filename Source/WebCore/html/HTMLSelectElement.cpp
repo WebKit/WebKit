@@ -415,12 +415,17 @@ bool HTMLSelectElement::hasPlaceholderLabelOption() const
     if (multiple() || size() > 1)
         return false;
 
-    int listIndex = optionToListIndex(0);
-    ASSERT(listIndex >= 0);
-    if (listIndex)
-        return false;
-    Ref option = downcast<HTMLOptionElement>(*listItems()[listIndex]);
-    return option->value().isEmpty();
+    for (auto& element : listItems()) {
+        RefPtr option = dynamicDowncast<HTMLOptionElement>(*element);
+        if (!option)
+            continue;
+        for (auto* ancestor = option->parentElement(); ancestor && ancestor != this; ancestor = ancestor->parentElement()) {
+            if (is<HTMLOptGroupElement>(*ancestor))
+                return false;
+        }
+        return option->value().isEmpty();
+    }
+    return false;
 }
 
 String HTMLSelectElement::validationMessage() const
