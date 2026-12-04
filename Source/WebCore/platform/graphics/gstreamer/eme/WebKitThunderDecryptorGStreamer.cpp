@@ -48,21 +48,7 @@ GST_DEBUG_CATEGORY(webkitMediaThunderDecryptDebugCategory);
 static GstStaticPadTemplate thunderSrcTemplate = GST_STATIC_PAD_TEMPLATE("src",
     GST_PAD_SRC,
     GST_PAD_ALWAYS,
-    GST_STATIC_CAPS(
-        "video/webm; "
-        "audio/webm; "
-        "video/mp4; "
-        "audio/mp4; "
-        "audio/mpeg; "
-        "audio/x-flac; "
-        "audio/x-eac3; "
-        "audio/x-ac3; "
-        "audio/x-ac4; "
-        "video/x-h264; "
-        "video/x-h265; "
-        "video/x-vp9; video/x-vp8; "
-        "video/x-av1; "
-        "audio/x-opus; audio/x-vorbis"));
+    GST_STATIC_CAPS_ANY);
 
 WEBKIT_DEFINE_TYPE(WebKitMediaThunderDecrypt, webkit_media_thunder_decrypt, WEBKIT_TYPE_MEDIA_CENC_DECRYPT)
 
@@ -113,6 +99,15 @@ static void webkitMediaThunderDecryptorConstructed(GObject* object)
     }), self);
 }
 
+static GRefPtr<GstCaps> setDecryptedFormat(WebKitMediaCommonEncryptionDecrypt* decryptor, const GRefPtr<GstCaps>& caps)
+{
+    auto self = WEBKIT_MEDIA_THUNDER_DECRYPT(decryptor);
+    if (!self->priv->cdmProxy)
+        return nullptr;
+
+    return self->priv->cdmProxy->setDecryptedFormat(caps);
+}
+
 static void webkit_media_thunder_decrypt_class_init(WebKitMediaThunderDecryptClass* klass)
 {
     GST_DEBUG_CATEGORY_INIT(webkitMediaThunderDecryptDebugCategory, "webkitthunderdecrypt", 0, "Thunder decrypt");
@@ -132,6 +127,7 @@ static void webkit_media_thunder_decrypt_class_init(WebKitMediaThunderDecryptCla
     commonClass->protectionSystemId = GST_DEBUG_FUNCPTR(protectionSystemId);
     commonClass->cdmProxyAttached = GST_DEBUG_FUNCPTR(cdmProxyAttached);
     commonClass->decrypt = GST_DEBUG_FUNCPTR(decrypt);
+    commonClass->setDecryptedFormat = GST_DEBUG_FUNCPTR(setDecryptedFormat);
 }
 
 static ASCIILiteral protectionSystemId(WebKitMediaCommonEncryptionDecrypt* decryptor)

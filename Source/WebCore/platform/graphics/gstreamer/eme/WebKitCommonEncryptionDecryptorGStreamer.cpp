@@ -74,6 +74,8 @@ struct _WebKitMediaCommonEncryptionDecryptPrivate {
     bool isStopped { true };
     std::unique_ptr<CDMProxyDecryptionClientImplementation> cdmProxyDecryptionClientImplementation;
     enum DecryptionState decryptionState { DecryptionState::Idle };
+
+    bool isProcessingProtectedBuffers { true };
 };
 
 static constexpr Seconds MaxSecondsToWaitForCDMProxy = 5_s;
@@ -127,67 +129,90 @@ static void constructed(GObject* object)
     priv->cdmProxyDecryptionClientImplementation = makeUnique<CDMProxyDecryptionClientImplementation>(self);
 }
 
+static GRefPtr<GstCaps> transformToSrcCaps(WebKitMediaCommonEncryptionDecrypt* self, const GstCaps* caps)
+{
+    assertIsHeld(self->priv->lock);
+
+    GRefPtr result = adoptGRef(gst_caps_copy(caps));
+    if (gst_caps_is_empty(result.get()))
+        return result;
+
+    auto* structure = gst_caps_get_structure(result.get(), 0);
+    if (gst_structure_has_field(structure, "original-media-type")) {
+        auto originalMediaType = WebCore::gstStructureGetString(structure, "original-media-type"_s);
+        RELEASE_ASSERT(originalMediaType);
+
+        bool shouldRenameStructure = true;
+        if (self->priv->isProcessingProtectedBuffers) {
+            WebKitMediaCommonEncryptionDecryptClass* klass = WEBKIT_MEDIA_CENC_DECRYPT_GET_CLASS(self);
+            if (GRefPtr newCaps = klass->setDecryptedFormat(self, result)) {
+                result = WTF::move(newCaps);
+                shouldRenameStructure = false;
+                structure = gst_caps_get_structure(result.get(), 0);
+            }
+        }
+
+        if (shouldRenameStructure)
+            gst_structure_set_name(structure, originalMediaType.utf8());
+    }
+
+    // Filter out the DRM related fields from the down-stream caps.
+    gst_structure_remove_fields(structure, "protection-system", "original-media-type", "encryption-algorithm", "encoding-scope", "cipher-mode", "protection-system", nullptr);
+
+    GST_TRACE_OBJECT(self, "Decrypted format set to %" GST_PTR_FORMAT, result.get());
+    return result;
+}
+
 static GstCaps* transformCaps(GstBaseTransform* base, GstPadDirection direction, GstCaps* caps, GstCaps* filter)
 {
     if (direction == GST_PAD_UNKNOWN)
         return nullptr;
 
-    GST_DEBUG_OBJECT(base, "direction: %s, caps: %" GST_PTR_FORMAT " filter: %" GST_PTR_FORMAT, (direction == GST_PAD_SRC) ? "src" : "sink", caps, filter);
-
-    GstCaps* transformedCaps = gst_caps_new_empty();
     WebKitMediaCommonEncryptionDecrypt* self = WEBKIT_MEDIA_CENC_DECRYPT(base);
     WebKitMediaCommonEncryptionDecryptClass* klass = WEBKIT_MEDIA_CENC_DECRYPT_GET_CLASS(self);
+
+    GST_DEBUG_OBJECT(base, "direction: %s, caps: %" GST_PTR_FORMAT " filter: %" GST_PTR_FORMAT, (direction == GST_PAD_SRC) ? "src" : "sink", caps, filter);
+
+    if (direction == GST_PAD_SINK) {
+        Locker locker { self->priv->lock };
+        GRefPtr result = transformToSrcCaps(self, caps);
+
+        if (filter) {
+            GST_DEBUG_OBJECT(base, "Using filter caps %" GST_PTR_FORMAT, filter);
+            GRefPtr intersection = adoptGRef(gst_caps_intersect_full(result.get(), filter, GST_CAPS_INTERSECT_FIRST));
+            result = WTF::move(intersection);
+        }
+
+        GST_DEBUG_OBJECT(base, "returning %" GST_PTR_FORMAT, result.get());
+        return result.leakRef();
+    }
+
+    GstCaps* transformedCaps = gst_caps_new_empty();
 
     unsigned size = gst_caps_get_size(caps);
     for (unsigned i = 0; i < size; ++i) {
         GstStructure* incomingStructure = gst_caps_get_structure(caps, i);
-        GUniquePtr<GstStructure> outgoingStructure = nullptr;
+        GUniquePtr<GstStructure> outgoingStructure = GUniquePtr<GstStructure>(gst_structure_copy(incomingStructure));
 
-        if (direction == GST_PAD_SINK) {
-            bool canDoPassthrough = false;
-            if (!gst_structure_has_field(incomingStructure, "original-media-type")) {
-                // Let's check compatibility with src pad caps to see if we can do passthrough.
-                GRefPtr<GstCaps> srcPadTemplateCaps = adoptGRef(gst_pad_get_pad_template_caps(GST_BASE_TRANSFORM_SRC_PAD(base)));
-                unsigned srcPadTemplateCapsSize = gst_caps_get_size(srcPadTemplateCaps.get());
-                for (unsigned j = 0; !canDoPassthrough && j < srcPadTemplateCapsSize; ++j)
-                    canDoPassthrough = gst_structure_can_intersect(incomingStructure, gst_caps_get_structure(srcPadTemplateCaps.get(), j));
+        if (!gst_base_transform_is_passthrough(base)) {
+            // Filter out the video related fields from the up-stream caps,
+            // because they are not relevant to the input caps of this element and
+            // can cause caps negotiation failures with adaptive bitrate streams.
+            gst_structure_remove_fields(outgoingStructure.get(), "base-profile", "codec_data", "height", "framerate", "level", "pixel-aspect-ratio", "profile", "rate", "width", nullptr);
 
-                if (!canDoPassthrough)
-                    continue;
-            }
+            auto name = WebCore::gstStructureGetName(incomingStructure);
+            gst_structure_set(outgoingStructure.get(), "original-media-type", G_TYPE_STRING, name.utf8(), nullptr);
+            if (!isCDMProxyAvailable(self)) {
+                GST_WARNING_OBJECT(base, "CDM proxy is not available yet, transformed caps might be inaccurate.");
+                gst_structure_set_name(outgoingStructure.get(), "application/x-cenc");
+            } else {
+                gst_structure_set(outgoingStructure.get(), "protection-system", G_TYPE_STRING, klass->protectionSystemId(self).characters(), nullptr);
 
-            outgoingStructure = GUniquePtr<GstStructure>(gst_structure_copy(incomingStructure));
-
-            if (!canDoPassthrough) {
-                auto originalMediaType = WebCore::gstStructureGetString(outgoingStructure.get(), "original-media-type"_s);
-                RELEASE_ASSERT(originalMediaType);
-                gst_structure_set_name(outgoingStructure.get(), originalMediaType.utf8());
-            }
-
-            // Filter out the DRM related fields from the down-stream caps.
-            gst_structure_remove_fields(outgoingStructure.get(), "protection-system", "original-media-type", "encryption-algorithm", "encoding-scope", "cipher-mode", nullptr);
-        } else {
-            outgoingStructure = GUniquePtr<GstStructure>(gst_structure_copy(incomingStructure));
-            if (!gst_base_transform_is_passthrough(base)) {
-                // Filter out the video related fields from the up-stream caps,
-                // because they are not relevant to the input caps of this element and
-                // can cause caps negotiation failures with adaptive bitrate streams.
-                gst_structure_remove_fields(outgoingStructure.get(), "base-profile", "codec_data", "height", "framerate", "level", "pixel-aspect-ratio", "profile", "rate", "width", nullptr);
-
-                auto name = WebCore::gstStructureGetName(incomingStructure);
-                gst_structure_set(outgoingStructure.get(), "original-media-type", G_TYPE_STRING, name.utf8(), nullptr);
-                if (!isCDMProxyAvailable(self)) {
-                    GST_WARNING_OBJECT(base, "CDM proxy is not available yet, transformed caps might be inaccurate.");
-                    gst_structure_set_name(outgoingStructure.get(), "application/x-cenc");
-                } else {
-                    gst_structure_set(outgoingStructure.get(), "protection-system", G_TYPE_STRING, klass->protectionSystemId(self).characters(), nullptr);
-
-                    // GST_PROTECTION_UNSPECIFIED_SYSTEM_ID was added in the GStreamer
-                    // developement git master which will ship as version 1.16.0.
-                    gst_structure_set_name(outgoingStructure.get(),
-                        WebCore::GStreamerEMEUtilities::isUnspecifiedUUID(klass->protectionSystemId(self))
-                        ? "application/x-webm-enc" : "application/x-cenc");
-                }
+                // GST_PROTECTION_UNSPECIFIED_SYSTEM_ID was added in the GStreamer
+                // developement git master which will ship as version 1.16.0.
+                gst_structure_set_name(outgoingStructure.get(),
+                    WebCore::GStreamerEMEUtilities::isUnspecifiedUUID(klass->protectionSystemId(self))
+                    ? "application/x-webm-enc" : "application/x-cenc");
             }
         }
 
@@ -219,17 +244,22 @@ static GstCaps* transformCaps(GstBaseTransform* base, GstPadDirection direction,
 
 static gboolean acceptCaps(GstBaseTransform* trans, GstPadDirection direction, GstCaps* caps)
 {
-    gboolean result = GST_BASE_TRANSFORM_CLASS(webkit_media_common_encryption_decrypt_parent_class)->accept_caps(trans, direction, caps);
+    // Accept all inputs, even if they don't match with the sink pad template caps. This allows the
+    // decryptor to switch between encrypted and clear content. Covered by test:
+    // media/encrypted-media/encrypted-media-append-encrypted-unencrypted.html.
+    if (direction == GST_PAD_SINK)
+        return TRUE;
 
-    if (result || direction == GST_PAD_SRC)
-        return result;
+    return GST_BASE_TRANSFORM_CLASS(webkit_media_common_encryption_decrypt_parent_class)->accept_caps(trans, direction, caps);
+}
 
-    GRefPtr<GstCaps> srcPadTemplateCaps = adoptGRef(gst_pad_get_pad_template_caps(GST_BASE_TRANSFORM_SRC_PAD(trans)));
-    result = gst_caps_can_intersect(caps, srcPadTemplateCaps.get());
-    GST_TRACE_OBJECT(trans, "attempted to match %" GST_PTR_FORMAT " with the src pad template caps %" GST_PTR_FORMAT " to see if we can go passthrough mode, result %s",
-        caps, srcPadTemplateCaps.get(), boolForPrinting(result));
+static void renegotiateSrcCaps(WebKitMediaCommonEncryptionDecrypt* self)
+{
+    auto base = GST_BASE_TRANSFORM(self);
 
-    return result;
+    GRefPtr caps = adoptGRef(gst_pad_get_current_caps(GST_BASE_TRANSFORM_SINK_PAD(base)));
+    GRefPtr newCaps = transformToSrcCaps(self, caps.get());
+    gst_base_transform_update_src_caps(base, newCaps.get());
 }
 
 static GstFlowReturn transformInPlace(GstBaseTransform* base, GstBuffer* buffer)
@@ -239,7 +269,14 @@ static GstFlowReturn transformInPlace(GstBaseTransform* base, GstBuffer* buffer)
 
     GstProtectionMeta* protectionMeta = reinterpret_cast<GstProtectionMeta*>(gst_buffer_get_protection_meta(buffer));
     if (!protectionMeta) {
-        GST_TRACE_OBJECT(self, "Buffer %p does not contain protection meta, not decrypting", buffer);
+        Locker locker { priv->lock };
+        GST_TRACE_OBJECT(self, "Protection meta not found, not decrypting %" GST_PTR_FORMAT, buffer);
+
+        if (priv->isProcessingProtectedBuffers) {
+            GST_DEBUG_OBJECT(self, "Switching from protected to un-encrypted buffers processing");
+            priv->isProcessingProtectedBuffers = false;
+            renegotiateSrcCaps(self);
+        }
         return GST_FLOW_OK;
     }
 
@@ -359,6 +396,12 @@ static GstFlowReturn transformInPlace(GstBaseTransform* base, GstBuffer* buffer)
     priv->decryptionState = DecryptionState::Decrypting;
 
     GST_TRACE_OBJECT(self, "decrypting");
+
+    if (!priv->isProcessingProtectedBuffers) {
+        GST_DEBUG_OBJECT(self, "Switching from un-encrypted to protected buffers processing");
+        priv->isProcessingProtectedBuffers = true;
+        renegotiateSrcCaps(self);
+    }
 
     DecryptionResult result;
 
