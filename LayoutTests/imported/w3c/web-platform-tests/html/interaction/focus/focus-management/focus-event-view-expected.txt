@@ -1,0 +1,8 @@
+
+
+PASS precondition: the test window has system focus
+PASS focus event fired at an element has the element's node document's Window as view
+PASS blur event fired at an element has the element's node document's Window as view
+FAIL focus event fired at a Window has that Window as target and as view assert_true: is a FocusEvent expected true got false
+FAIL blur event fired at a Window has that Window as target and as view assert_true: is a FocusEvent expected true got false
+

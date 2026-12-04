@@ -1,0 +1,4 @@
+Choice Choice
+
+PASS ElementInternals radio roles preserved (radiogroup case)
+

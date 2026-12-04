@@ -1,0 +1,13 @@
+before
+btn1  btn2  btn3
+inner btn1  inner btn2  inner btn3
+btn4
+after
+
+FAIL Right navigates TO nested focusgroup element assert_equals: Right from btn3 should move focus to nested focusgroup (inner) expected Element node <div id="inner" focusgroup="toolbar nomemory" tabindex="0... but got Element node <button tabindex="0" id="btn3">btn3</button>
+FAIL Left navigates TO nested focusgroup element assert_equals: Left from btn4 should move focus to nested focusgroup (inner) expected Element node <div id="inner" focusgroup="toolbar nomemory" tabindex="0... but got Element node <button tabindex="0" id="btn4">btn4</button>
+FAIL Right from nested focusgroup navigates to next sibling in parent focusgroup assert_equals: Right from inner should move focus to btn4 (next item in outer), not enter nested focusgroup expected Element node <button tabindex="0" id="btn4">btn4</button> but got Element node <div id="inner" focusgroup="toolbar nomemory" tabindex="0...
+FAIL Left from nested focusgroup navigates to previous sibling in parent focusgroup assert_equals: Left from inner should move focus to btn3 (prev item in outer), not enter nested focusgroup expected Element node <button tabindex="0" id="btn3">btn3</button> but got Element node <div id="inner" focusgroup="toolbar nomemory" tabindex="0...
+FAIL Full bidirectional navigation through outer focusgroup includes nested focusgroup element but skips its contents assert_equals: From btn1, right should move to btn2 expected Element node <button tabindex="0" id="btn2">btn2</button> but got Element node <button tabindex="0" id="btn1">btn1</button>
+FAIL Inner focusgroup navigation works independently assert_equals: Directional navigation inside nested focusgroup should work independently expected Element node <button tabindex="0" id="inner_btn2">inner btn2</button> but got Element node <button tabindex="0" id="inner_btn1">inner btn1</button>
+

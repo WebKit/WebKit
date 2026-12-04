@@ -1,0 +1,14 @@
+lb1  lb2  lb3
+lw1  lw2  lw3
+
+FAIL listbox: Down navigates to the next item assert_equals: expected "lb2" but got "lb1"
+FAIL listbox: Up navigates to the previous item assert_equals: expected "lb1" but got "lb2"
+PASS listbox: Right blocked
+PASS listbox: Left blocked
+PASS listbox: Down does not wrap at end
+PASS listbox: Up does not wrap at start
+FAIL listbox wrap: Down navigates to the next item assert_equals: expected "lw2" but got "lw1"
+FAIL listbox wrap: Down wraps at end assert_equals: expected "lw1" but got "lw3"
+FAIL listbox wrap: Up wraps at start assert_equals: expected "lw3" but got "lw1"
+PASS listbox wrap: Right still blocked
+

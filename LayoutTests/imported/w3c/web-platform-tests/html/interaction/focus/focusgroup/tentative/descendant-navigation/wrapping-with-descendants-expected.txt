@@ -1,0 +1,9 @@
+First Item
+Middle Item (nested)
+ Last Item
+
+FAIL Forward wrapping should work from nested descendants to first item assert_equals: Should wrap from last nested item to first item expected Element node <button id="first" tabindex="0">First Item</button> but got Element node <button id="last" tabindex="0">Last Item</button>
+FAIL Backward wrapping should work from first item to nested descendants assert_equals: Should wrap from first item to last nested item expected Element node <button id="last" tabindex="0">Last Item</button> but got Element node <button id="first" tabindex="0">First Item</button>
+FAIL Normal navigation should still work correctly with nested items assert_equals: Should navigate normally to middle nested item expected Element node <button id="middle" tabindex="0">Middle Item (nested)</bu... but got Element node <button id="first" tabindex="0">First Item</button>
+FAIL Vertical wrapping should work correctly with nested descendants assert_equals: Vertical wrapping should work with nested descendants expected Element node <button id="first" tabindex="0">First Item</button> but got Element node <button id="last" tabindex="0">Last Item</button>
+

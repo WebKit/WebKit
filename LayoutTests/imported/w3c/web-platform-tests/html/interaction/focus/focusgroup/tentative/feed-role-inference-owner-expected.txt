@@ -1,0 +1,8 @@
+Item
+Item
+Item
+
+FAIL Generic feed focusgroup owner gets an implied feed role assert_equals: expected "feed" but got "generic"
+FAIL Explicit owner role is preserved over implied feed role assert_equals: expected "list" but got "group"
+PASS Native owner semantics are preserved over implied feed role
+

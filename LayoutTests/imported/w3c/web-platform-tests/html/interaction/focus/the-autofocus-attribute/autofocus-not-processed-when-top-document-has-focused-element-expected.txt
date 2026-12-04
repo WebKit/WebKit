@@ -1,0 +1,4 @@
+
+
+FAIL If topDocument's focused area is topDocument but has a focused element, autofocus is not processed. assert_equals: activeElement should not be changed expected Element node <input id="focused"></input> but got Element node <input autofocus=""></input>
+

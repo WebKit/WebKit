@@ -1,0 +1,12 @@
+Item 1
+Item 2 (deeply nested)
+Item 3 (nested in spans)
+Some text
+
+Item 4 (nested)
+Item 5
+
+FAIL Forward navigation should work with deeply nested focusgroup descendants assert_equals: Should navigate to deeply nested button expected Element node <span id="item2" tabindex="0">Item 2 (deeply nested)</span> but got Element node <span id="item1" tabindex="0">Item 1</span>
+FAIL Backward navigation should work with deeply nested focusgroup descendants assert_equals: Should navigate backward to nested input expected Element node <span id="item4" tabindex="0">Item 4 (nested)</span> but got Element node <span id="item5" tabindex="0">Item 5</span>
+FAIL Vertical navigation should work with nested descendants assert_equals: Vertical navigation should work with nested descendants expected Element node <span id="item2" tabindex="0">Item 2 (deeply nested)</span> but got Element node <span id="item1" tabindex="0">Item 1</span>
+

@@ -1,0 +1,28 @@
+before
+a1  a2  a3
+after  tree_before
+Item 1 Item 2 Item 3
+tree_after  empty_before
+fallback
+empty_after
+
+FAIL Tab enters at focusgroupstart and exits the focusgroup assert_equals: Tab from before should move to a2 expected Element node <button id="a2" focusgroupstart="">a2</button> but got Element node <button id="a1">a1</button>
+FAIL Shift+Tab enters at focusgroupstart and exits the focusgroup assert_equals: Shift+Tab from after should move to a2 expected Element node <button id="a2" focusgroupstart="">a2</button> but got Element node <button id="a3">a3</button>
+FAIL focusgroupstart on shadow host: Tab enters at start element assert_equals: Tab from tree_before should move to t2 expected Element node <tree-item id="t2" tabindex="0" focusgroupstart="">
+
+... but got Element node <tree-item id="t1" tabindex="0">
+
+    Item 1
+  </tree...
+FAIL focusgroupstart on shadow host: Shift+Tab enters at start element assert_equals: Shift+Tab from tree_after should move to t2 expected Element node <tree-item id="t2" tabindex="0" focusgroupstart="">
+
+... but got Element node <tree-item id="t3" tabindex="0">
+
+    Item 3
+  </tree...
+FAIL focusgroupstart on shadow host: forward arrow navigation works assert_equals: ArrowRight from t2 should move to t3 expected "t3" but got "t2"
+FAIL focusgroupstart on shadow host: backward arrow navigation works assert_equals: ArrowLeft from t2 should move to t1 expected "t1" but got "t2"
+FAIL Empty shadow-host item is skipped; Tab enters at focusgroupstart assert_equals: Tab from empty_before should move to empty_fallback expected Element node <button id="empty_fallback" focusgroupstart="">fallback</... but got Element node <div id="empty_host" tabindex="0">
+
+  </div>
+

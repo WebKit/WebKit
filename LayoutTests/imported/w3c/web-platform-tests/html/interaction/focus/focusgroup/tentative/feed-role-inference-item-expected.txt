@@ -1,0 +1,12 @@
+Generic item
+Explicit item
+Native item
+Item
+Nested item
+
+FAIL Generic feed item gets an implied article role assert_equals: expected "article" but got "generic"
+PASS Explicit item role is preserved over implied article role
+PASS Native item semantics are preserved over implied article role
+PASS Item role is not inferred when the resolved owner has a mismatched role
+FAIL Item role inference uses the nearest nested feed owner assert_equals: expected "article" but got "generic"
+

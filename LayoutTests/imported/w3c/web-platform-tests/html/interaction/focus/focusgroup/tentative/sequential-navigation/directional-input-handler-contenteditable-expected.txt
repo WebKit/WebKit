@@ -1,0 +1,7 @@
+Before
+Editable
+After
+
+FAIL contenteditable: directional navigation TO element works assert_equals: Right should navigate TO contenteditable expected Element node <div id="target" contenteditable="true" tabindex="0">Edit... but got Element node <button tabindex="0" id="btnBefore">Before</button>
+PASS contenteditable: directional navigation FROM element is blocked
+

@@ -1,0 +1,5 @@
+
+PASS moveBefore() of the focused element doesn't fire focusreset
+PASS moveBefore() of an ancestor of the focused element doesn't fire focusreset
+FAIL Removing the focused element after moveBefore() fires focusreset assert_equals: focusreset fired for the later removal expected 1 but got 0
+

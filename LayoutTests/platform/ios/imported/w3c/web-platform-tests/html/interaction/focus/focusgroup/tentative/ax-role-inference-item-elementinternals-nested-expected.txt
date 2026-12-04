@@ -1,0 +1,5 @@
+Tool
+Action
+
+FAIL Nested focusgroup ElementInternals item roles preserved assert_equals: expected "AXRole: AXButton" but got "Button"
+

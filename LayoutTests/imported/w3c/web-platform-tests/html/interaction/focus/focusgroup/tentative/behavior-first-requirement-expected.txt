@@ -1,0 +1,14 @@
+item1 item2
+item3 item4
+item5 item6
+item7 item8
+item9 item10
+item11 item12
+
+FAIL Valid behavior-first token 'toolbar' enables focusgroup navigation assert_equals: Valid 'toolbar' behavior should enable navigation expected Element node <span id="item2" tabindex="0">item2</span> but got Element node <span id="item1" tabindex="0">item1</span>
+FAIL Valid behavior-first token 'tablist' with modifier enables focusgroup navigation assert_equals: Valid 'tablist inline' behavior should enable navigation expected Element node <span id="item4" tabindex="0">item4</span> but got Element node <span id="item3" tabindex="0">item3</span>
+FAIL Valid behavior-first token 'radiogroup' with modifier enables focusgroup navigation assert_equals: Valid 'radiogroup wrap' behavior should enable navigation expected Element node <span id="item6" tabindex="0">item6</span> but got Element node <span id="item5" tabindex="0">item5</span>
+PASS Empty focusgroup attribute is rejected and does not enable navigation
+PASS Invalid first token 'inline' is rejected and does not enable navigation
+PASS Invalid first token 'wrap' is rejected and does not enable navigation
+

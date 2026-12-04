@@ -1,0 +1,5 @@
+Outer 1
+Outer 2
+
+FAIL Nested shadow focusgroup is isolated from outer scope navigation assert_equals: Outer navigation skips inner shadow scope expected Element node <button id="outer2" tabindex="0">Outer 2</button> but got Element node <button id="outer1" tabindex="0">Outer 1</button>
+

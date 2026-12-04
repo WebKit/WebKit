@@ -1,0 +1,19 @@
+rg1  rg2  rg3
+rgi1  rgi2  rgi3
+rgnw1  rgnw2  rgnw3
+
+FAIL radiogroup: Right navigates to the next item assert_equals: expected "rg2" but got "rg1"
+FAIL radiogroup: Left navigates to the previous item assert_equals: expected "rg1" but got "rg2"
+FAIL radiogroup: Down navigates to the next item assert_equals: expected "rg2" but got "rg1"
+FAIL radiogroup: Up navigates to the previous item assert_equals: expected "rg1" but got "rg2"
+FAIL radiogroup: Right wraps at end assert_equals: expected "rg1" but got "rg3"
+FAIL radiogroup: Left wraps at start assert_equals: expected "rg3" but got "rg1"
+FAIL radiogroup: Down wraps at end assert_equals: expected "rg1" but got "rg3"
+FAIL radiogroup: Up wraps at start assert_equals: expected "rg3" but got "rg1"
+FAIL radiogroup inline: Right navigates to the next item assert_equals: expected "rgi2" but got "rgi1"
+PASS radiogroup inline: Down blocked
+FAIL radiogroup inline: Right wraps at end assert_equals: expected "rgi1" but got "rgi3"
+FAIL radiogroup nowrap: Right navigates to the next item assert_equals: expected "rgnw2" but got "rgnw1"
+PASS radiogroup nowrap: Right does not wrap at end
+PASS radiogroup nowrap: Down does not wrap at end
+

@@ -1,0 +1,11 @@
+Button 1
+Button 2
+Button 1
+Button 2
+Button 1
+Button 2
+
+FAIL Horizontal-only scroll container blocks inline axis but allows block axis navigation assert_equals: Right should navigate to horizontal scroll container expected Element node <div id="t1_hscroll" class="scroll-container horizontal-s... but got Element node <button tabindex="0" id="t1_btn1">Button 1</button>
+FAIL Vertical-only scroll container blocks block axis but allows inline axis navigation assert_equals: Right should navigate to vertical scroll container expected Element node <div id="t2_vscroll" class="scroll-container vertical-scr... but got Element node <button tabindex="0" id="t2_btn1">Button 1</button>
+FAIL Both-axis scroll container blocks all directional navigation assert_equals: Right should navigate to both-axis scroll container expected Element node <div id="t3_bothscroll" class="scroll-container both-scro... but got Element node <button tabindex="0" id="t3_btn1">Button 1</button>
+

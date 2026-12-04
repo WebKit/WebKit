@@ -1,0 +1,8 @@
+Before
+Button 1    Button 2
+After
+
+FAIL Explicit focusgroup=none excludes element from directional navigation assert_equals: From btn1, right should move to btn2 expected Element node <button tabindex="0" id="btn2">Button 2</button> but got Element node <button tabindex="0" id="btn1">Button 1</button>
+PASS Directional input does not work from explicitly opted-out native directional input handler
+FAIL Explicit focusgroup=none includes element in Tab order even when not focused assert_equals: Tab from before should move to btn1 expected Element node <button tabindex="0" id="btn1">Button 1</button> but got Element node <button tabindex="0" id="before">Before</button>
+

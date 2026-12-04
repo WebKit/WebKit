@@ -1,0 +1,9 @@
+Item 1  Item 2
+Opted out item 1
+Opted out item 2
+Item 3  Item 4
+
+FAIL Navigation should skip elements in opted-out focusgroup subtree assert_equals: Should navigate to item2 expected Element node <button id="item2" tabindex="0">Item 2</button> but got Element node <button id="item1" tabindex="0">Item 1</button>
+FAIL Backward navigation should skip elements in opted-out focusgroup subtree assert_equals: Should navigate to item3 expected Element node <button id="item3" tabindex="0">Item 3</button> but got Element node <button id="item4" tabindex="0">Item 4</button>
+PASS Directional input should not work within opted-out focusgroup sections
+

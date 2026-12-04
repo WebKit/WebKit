@@ -1,0 +1,3 @@
+
+FAIL Moving a shadow host preserves its descendant focusgroup assert_equals: expected Element node <button id="second" tabindex="0">Second</button> but got Element node <button id="first" tabindex="0">First</button>
+

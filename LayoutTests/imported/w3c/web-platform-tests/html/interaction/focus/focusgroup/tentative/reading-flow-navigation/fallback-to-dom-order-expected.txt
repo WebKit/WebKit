@@ -1,0 +1,4 @@
+item1 item2 item3
+
+FAIL Focusgroup navigation should fall back to DOM order when no reading-flow is specified. assert_equals: From item1, right should move to item2 expected Element node <span id="item2" tabindex="0">item2</span> but got Element node <span id="item1" tabindex="0">item1</span>
+

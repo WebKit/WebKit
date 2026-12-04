@@ -1,0 +1,17 @@
+One Two
+Three Four Five
+One
+Two Three
+
+FAIL LTR container: Left (forward in RTL) from item1 moves to item2. assert_equals: Left should move forward from RTL item1 expected Element node <span id="item2" tabindex="0">Two</span> but got Element node <span id="item1" tabindex="0">One</span>
+FAIL LTR container: Left (forward in RTL) from item2 crosses to LTR item3. assert_equals: Left should move forward from RTL item2 into LTR item3 expected Element node <span id="item3" tabindex="0">Three</span> but got Element node <span id="item2" tabindex="0">Two</span>
+FAIL LTR container: Right (backward in RTL) from item2 moves to item1. assert_equals: Right should move backward from RTL item2 expected Element node <span id="item1" tabindex="0">One</span> but got Element node <span id="item2" tabindex="0">Two</span>
+FAIL LTR container: Right from LTR item3 moves to item4. assert_equals: Right should move forward from LTR item3 expected Element node <span id="item4" tabindex="0">Four</span> but got Element node <span id="item3" tabindex="0">Three</span>
+FAIL LTR container: Right from LTR item4 moves to item5. assert_equals: Right should move forward from LTR item4 expected Element node <span id="item5" tabindex="0">Five</span> but got Element node <span id="item4" tabindex="0">Four</span>
+FAIL LTR container: Left from LTR item5 moves to item4. assert_equals: Left should move backward from LTR item5 expected Element node <span id="item4" tabindex="0">Four</span> but got Element node <span id="item5" tabindex="0">Five</span>
+FAIL LTR container: Left from LTR item3 crosses back to RTL item2. assert_equals: Left should move backward from LTR item3 into RTL item2 expected Element node <span id="item2" tabindex="0">Two</span> but got Element node <span id="item3" tabindex="0">Three</span>
+FAIL RTL container: Left (forward in RTL) from r1 moves to LTR r2. assert_equals: Left should move forward from RTL r1 into LTR wrapper expected Element node <span id="r2" tabindex="0">Two</span> but got Element node <span id="r1" tabindex="0">One</span>
+FAIL RTL container: Right (forward in LTR) from r2 moves to r3. assert_equals: Right should move forward from LTR r2 expected Element node <span id="r3" tabindex="0">Three</span> but got Element node <span id="r2" tabindex="0">Two</span>
+FAIL RTL container: Left (backward in LTR) from r2 moves to r1. assert_equals: Left should move backward from LTR r2 to RTL r1 expected Element node <span id="r1" tabindex="0">One</span> but got Element node <span id="r2" tabindex="0">Two</span>
+FAIL RTL container: Left (backward in LTR) from r3 moves to r2. assert_equals: Left should move backward from LTR r3 expected Element node <span id="r2" tabindex="0">Two</span> but got Element node <span id="r3" tabindex="0">Three</span>
+

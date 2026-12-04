@@ -1,0 +1,16 @@
+Before  After
+A  B
+A  B  C  D
+After  before
+info  toggle  copy
+after  before
+info  toggle  copy
+after
+
+FAIL Arrow navigation skips a shown popover in ancestor focusgroup assert_equals: From before_pop, right should move to after_pop expected Element node <button id="after_pop">After</button> but got Element node <button id="before_pop">Before</button>
+PASS Arrow keys do not navigate from inside a top-layer popover without own focusgroup
+FAIL Popover as the first focusgroup child does not break Home/arrow navigation assert_equals: From first_a, right should move to first_b expected Element node <button id="first_b">B</button> but got Element node <button id="first_a">A</button>
+FAIL Open popover splits an ancestor focusgroup into two segments assert_equals: Tab from seg_a should move to seg_x expected Element node <button id="seg_x">X</button> but got Element node <button id="seg_a">A</button>
+FAIL Popover sibling of focusgroup does not interfere with arrow navigation assert_equals: From sib_info, right should move to sib_toggle expected Element node <button id="sib_toggle" commandfor="sib_pop" command="tog... but got Element node <button id="sib_info">info</button>
+FAIL focusgroup=none popover inside focusgroup: arrows skip, Tab reaches assert_equals: Arrow right from info should advance to toggle expected Element node <button id="none_toggle" commandfor="none_pop" command="t... but got Element node <button id="none_info">info</button>
+

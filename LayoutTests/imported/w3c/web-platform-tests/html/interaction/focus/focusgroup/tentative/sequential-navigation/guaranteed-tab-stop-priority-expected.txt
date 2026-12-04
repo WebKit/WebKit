@@ -1,0 +1,19 @@
+Before test 1
+Item 1 (no priority) Item 2 (has priority) Item 3 (no priority)
+After test 1
+Before test 2
+First (no priority) Second (no priority)
+After test 2
+Before test 3
+Early (has priority) Later (has priority)
+After test 3
+Before test 4
+Button 1  Button 2 (has priority)  Button 3
+After test 4
+
+FAIL Element with focusgroupstart is selected as entry element assert_equals: Entry element is item with focusgroupstart expected Element node <span id="item2" tabindex="0" focusgroupstart="">Item 2 (... but got Element node <span id="item1" tabindex="0">Item 1 (no priority)</span>
+PASS When no elements have focusgroupstart, first in tree order is selected
+PASS When multiple items have focusgroupstart, earliest in tree order wins
+FAIL focusgroupstart works with natively focusable elements assert_equals: Priority attribute overrides tree order for native focusable elements expected Element node <button tabindex="0" id="btn2" focusgroupstart="">Button ... but got Element node <button tabindex="0" id="btn1">Button 1</button>
+FAIL Reverse navigation uses same priority algorithm assert_equals: Reverse navigation respects same priority algorithm expected Element node <span id="item2" tabindex="0" focusgroupstart="">Item 2 (... but got Element node <span id="item3" tabindex="0">Item 3 (no priority)</span>
+

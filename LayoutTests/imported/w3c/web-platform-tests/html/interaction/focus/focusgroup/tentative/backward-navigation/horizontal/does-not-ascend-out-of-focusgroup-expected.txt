@@ -1,0 +1,4 @@
+item2
+
+PASS When the focus is set on an element in a nested focusgroup that doesn't support the navigation direction, focus should remain on that element and not ascend to the parent focusgroup.
+

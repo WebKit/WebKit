@@ -1,0 +1,19 @@
+Before  Invoker  After
+Outside
+icecream
+bread
+Before  Invoker
+Outside
+Before  Invoker
+Outside
+Before  Invoker
+Outside
+
+FAIL Arrow keys skip a popover opened by a focusgroup-item invoker assert_equals: From before, right should move to invoker expected Element node <button id="invoker" popovertarget="pop">Invoker</button> but got Element node <button id="before">Before</button>
+FAIL Tab from a focusgroup-item invoker enters the open popover assert_equals: Tab from invoker should move to pop_first expected Element node <button id="pop_first">Popover first</button> but got Element node <button id="invoker" popovertarget="pop">Invoker</button>
+FAIL Shift+Tab from popover content opened by an invoker returns to the invoker assert_equals: Shift+Tab from pop_first should move to invoker expected Element node <button id="invoker" popovertarget="pop">Invoker</button> but got Element node <button id="pop_first">Popover first</button>
+FAIL Tab and Shift+Tab on a tabindex=-1 popover invoker do not crash assert_equals: Tab from tabindex=-1 popover invoker should advance to neg_after expected Element node <button id="neg_after">bread</button> but got Element node <button id="neg_invoker" tabindex="-1" commandfor="neg_po...
+FAIL Tab from a popovertarget invoker reaches the popover even when it precedes the invoker assert_equals: Tab from the popovertarget invoker should enter the popover expected Element node <button id="pt_pop_first">Popover first</button> but got Element node <button id="pt_invoker" popovertarget="pt_pop">Invoker</b...
+FAIL Tab from a commandfor invoker reaches the popover even when it precedes the invoker assert_equals: Tab from the commandfor invoker should enter the popover expected Element node <button id="cf_pop_first">Popover first</button> but got Element node <button id="cf_invoker" commandfor="cf_pop" command="togg...
+FAIL Tab from a showPopover source invoker reaches the popover even when it precedes the invoker assert_equals: Tab from the showPopover({source}) invoker should enter the popover expected Element node <button id="src_pop_first">Popover first</button> but got Element node <button id="src_invoker">Invoker</button>
+

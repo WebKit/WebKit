@@ -1,0 +1,7 @@
+A  B
+A  B
+
+FAIL Popover with own focusgroup is excluded from ancestor arrow navigation assert_equals: Outer focusgroup arrow should skip popover with own focusgroup expected Element node <button id="outer_b">B</button> but got Element node <button id="outer_a">A</button>
+FAIL Inner focusgroup on a shown popover operates independently assert_equals: From inner_x, right should move to inner_y expected Element node <button id="inner_y">Y</button> but got Element node <button id="inner_x">X</button>
+FAIL Focusable top-layer element with own focusgroup is not an outer entry assert_equals: From focusable_outer_a, right should move to focusable_outer_b expected Element node <button id="focusable_outer_b">B</button> but got Element node <button id="focusable_outer_a">A</button>
+

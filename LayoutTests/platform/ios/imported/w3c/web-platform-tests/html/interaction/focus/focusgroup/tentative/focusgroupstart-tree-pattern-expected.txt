@@ -1,0 +1,14 @@
+tree_before
+item 1
+item 2
+item 3
+item 3.1
+item 3.2
+ tree_after
+
+FAIL Slotted focusgroupstart in tree: Tab enters at start element assert_equals: Tab from tree_before should move to tree3_1 expected Element node <div role="treeitem" tabindex="0" slot="item" focusgroups... but got Element node <button id="tree_before">tree_before</button>
+FAIL Slotted focusgroupstart in tree: Shift+Tab enters at start element assert_equals: Shift+Tab from tree_after should move to tree3_1 expected Element node <div role="treeitem" tabindex="0" slot="item" focusgroups... but got Element node <button id="tree_after">tree_after</button>
+FAIL Slotted focusgroupstart in tree: arrow navigation works assert_equals: ArrowUp from tree3_1 should move to tree3 expected "tree3" but got "tree3_1"
+FAIL Slotted focusgroupstart in tree: Tab exits to next element assert_equals: Tab from tree3_1 should move to tree_after expected Element node <button id="tree_after">tree_after</button> but got Element node <div role="treeitem" tabindex="0" slot="item" focusgroups...
+FAIL Slotted focusgroupstart in tree: Shift+Tab exits without stopping on host assert_equals: Shift+Tab from tree3_1 should move to tree_before expected Element node <button id="tree_before">tree_before</button> but got Element node <div role="treeitem" tabindex="0" slot="item" focusgroups...
+

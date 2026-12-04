@@ -1,0 +1,14 @@
+Button 1
+Button 2
+Button 3
+Start
+Mid
+End
+W1
+W2  W3
+W4
+
+FAIL Elements with tabindex=-1 participate in focusgroup navigation when focused, but are skipped relative to other items. assert_equals: Right from tabindex=-1 item should move to next item expected Element node <button tabindex="0" id="b3">Button 3</button> but got Element node <div id="b2" tabindex="-1">Button 2</div>
+FAIL Navigation respects bounds when edges are tabindex=-1. assert_equals: Right from start (tabindex=-1) should go to mid expected Element node <button tabindex="0" id="mid">Mid</button> but got Element node <div id="start" tabindex="-1">Start</div>
+FAIL Wrapping logic skips items with tabindex=-1. assert_equals: Wrapping forward should skip w4 and w1 (tabindex=-1) and land on w2 expected Element node <button tabindex="0" id="w2">W2</button> but got Element node <button tabindex="0" id="w3">W3</button>
+

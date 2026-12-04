@@ -1,0 +1,19 @@
+Before  Invoker  After
+Outside
+icecream
+bread
+Before  Invoker
+Outside
+Before  Invoker
+Outside
+Before  Invoker
+Outside
+
+FAIL Arrow keys skip a popover opened by a focusgroup-item invoker assert_equals: From before, right should move to invoker expected Element node <button id="invoker" popovertarget="pop">Invoker</button> but got Element node <button id="before">Before</button>
+FAIL Tab from a focusgroup-item invoker enters the open popover assert_equals: Tab from pop_last should move to outside expected Element node <button id="outside">Outside</button> but got Element node <button id="after">After</button>
+PASS Shift+Tab from popover content opened by an invoker returns to the invoker
+PASS Tab and Shift+Tab on a tabindex=-1 popover invoker do not crash
+PASS Tab from a popovertarget invoker reaches the popover even when it precedes the invoker
+PASS Tab from a commandfor invoker reaches the popover even when it precedes the invoker
+PASS Tab from a showPopover source invoker reaches the popover even when it precedes the invoker
+

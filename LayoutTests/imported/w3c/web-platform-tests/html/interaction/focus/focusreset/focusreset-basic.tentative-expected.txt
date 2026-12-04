@@ -1,0 +1,11 @@
+
+FAIL onfocusreset event handler IDL attribute on Document assert_true: document has onfocusreset expected true got false
+PASS onfocusreset is only defined on Document
+FAIL Removing the focused element fires focusreset at the document assert_equals: focusreset fired once expected 1 but got 0
+FAIL onfocusreset event handler is invoked, with focus reset to the viewport assert_equals: onfocusreset handler was called once expected 1 but got 0
+FAIL Removing the focused element doesn't fire blur/focusout, only focusreset assert_array_equals: no focus-related events other than focusreset lengths differ, expected array ["focusreset"] length 1, got [] length 0
+FAIL Trying to focus the removed element while disconnected doesn't cancel focusreset assert_equals: focusreset fired once expected 1 but got 0
+PASS Removing an unfocused element doesn't fire focusreset
+PASS Removing a previously focused element doesn't fire focusreset
+PASS Removing an element that was blurred before removal doesn't fire focusreset
+

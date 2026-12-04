@@ -1,0 +1,4 @@
+Choice Choice
+
+FAIL ElementInternals radio roles preserved (radiogroup case) assert_equals: expected "AXRole: AXRadioButton" but got "RadioButton"
+

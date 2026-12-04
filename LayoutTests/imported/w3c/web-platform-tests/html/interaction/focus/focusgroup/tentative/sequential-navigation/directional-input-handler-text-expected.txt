@@ -1,0 +1,5 @@
+Before    After
+
+FAIL text input: directional navigation TO element works assert_equals: Right should navigate TO text input expected Element node <input id="target" type="text" value="test"></input> but got Element node <button tabindex="0" id="btnBefore">Before</button>
+PASS text input: directional navigation FROM element is blocked
+

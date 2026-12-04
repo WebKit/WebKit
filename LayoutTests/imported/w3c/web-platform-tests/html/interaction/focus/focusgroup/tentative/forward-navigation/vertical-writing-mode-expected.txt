@@ -1,0 +1,9 @@
+item1 item2 item3
+b1 b2 b3
+
+FAIL Down moves forward inline in vertical-rl inline-only focusgroup. assert_equals: Down should move forward inline in vertical-rl expected Element node <span id="item2" tabindex="0">item2</span> but got Element node <span id="item1" tabindex="0">item1</span>
+FAIL Up moves backward inline in vertical-rl inline-only focusgroup. assert_equals: Up should move backward inline in vertical-rl expected Element node <span id="item1" tabindex="0">item1</span> but got Element node <span id="item2" tabindex="0">item2</span>
+PASS Left/Right do not move focus in vertical-rl inline-only focusgroup.
+FAIL Down moves forward in both-axes vertical-rl focusgroup. assert_equals: Down should move forward in both-axes vertical-rl focusgroup expected Element node <span id="b2" tabindex="0">b2</span> but got Element node <span id="b1" tabindex="0">b1</span>
+FAIL Left moves forward (block) in both-axes vertical-rl focusgroup. assert_equals: Left should move forward in both-axes vertical-rl focusgroup expected Element node <span id="b2" tabindex="0">b2</span> but got Element node <span id="b1" tabindex="0">b1</span>
+

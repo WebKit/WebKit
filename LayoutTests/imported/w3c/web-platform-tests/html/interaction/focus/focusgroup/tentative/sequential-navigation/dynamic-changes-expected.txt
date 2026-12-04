@@ -1,0 +1,10 @@
+Before test 1
+Item 1 Item 2
+After test 1
+Before test 2
+Button 1  Button 2
+After test 2
+
+FAIL Dynamic focusgroupstart changes affect entry element selection assert_equals: After adding focusgroupstart, new priority is respected expected Element node <span id="item2" tabindex="0" focusgroupstart="">Item 2</... but got Element node <span id="item1" tabindex="0">Item 1</span>
+PASS Enabling disabled elements makes them available for tab stop
+

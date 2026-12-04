@@ -1,0 +1,16 @@
+A  B
+Up  Down
+A  B  C
+Before
+A
+X
+B
+After
+
+FAIL Top-layer exclusion is dynamic: show and hide cycles assert_equals: With hidden popover, arrow right should go A to B expected Element node <button id="b">B</button> but got Element node <button id="a">A</button>
+FAIL Wrapping navigation skips shown popover subtree assert_equals: From a, right should move to b expected Element node <button id="b">B</button> but got Element node <button id="a">A</button>
+FAIL Home and End keys skip shown popover subtree assert_equals: End should skip shown popover and land on B expected Element node <button id="b">B</button> but got Element node <button id="a">A</button>
+FAIL Block-axis navigation skips shown popover subtree assert_equals: Arrow down should skip the shown popover in block-axis navigation expected Element node <button id="down">Down</button> but got Element node <button id="up">Up</button>
+FAIL Arrow navigation skips multiple simultaneously shown popovers assert_equals: From m_a, right should move to m_b expected Element node <button id="m_b">B</button> but got Element node <button id="m_a">A</button>
+PASS Focusgroup memory falls through when the remembered item enters the top layer
+

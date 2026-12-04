@@ -1,0 +1,15 @@
+Item 1
+Item 2 (nested)
+Item 3 (in section)
+Item 4 (in article)
+Item 5 (deeply nested)
+Item 6 (in nav)
+Item 7 (focusable div)
+Item 8 (summary)
+Item 9 (final)
+
+FAIL Navigation should work with items in various container types assert_equals: Should navigate to nested item expected Element node <span id="item2" tabindex="0">Item 2 (nested)</span> but got Element node <span id="item1" tabindex="0">Item 1</span>
+FAIL Backward navigation should work with various container types assert_equals: Should navigate backward from final item expected Element node <summary id="item8" tabindex="0">Item 8 (summary)</summary> but got Element node <span id="item9" tabindex="0">Item 9 (final)</span>
+FAIL Vertical navigation should work with various container types assert_equals: Vertical navigation should work with different container types expected Element node <span id="item2" tabindex="0">Item 2 (nested)</span> but got Element node <span id="item1" tabindex="0">Item 1</span>
+PASS All items in different container types should be focusable within focusgroup
+

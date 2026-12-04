@@ -1,0 +1,5 @@
+item1 item2 item3
+
+FAIL Left at last item wraps to first item in RTL focusgroup. assert_equals: Left from last item should wrap to first in RTL expected Element node <span id="item1" tabindex="0">item1</span> but got Element node <span id="item3" tabindex="0">item3</span>
+FAIL Right at first item wraps to last item in RTL focusgroup. assert_equals: Right from first item should wrap to last in RTL expected Element node <span id="item3" tabindex="0">item3</span> but got Element node <span id="item1" tabindex="0">item1</span>
+

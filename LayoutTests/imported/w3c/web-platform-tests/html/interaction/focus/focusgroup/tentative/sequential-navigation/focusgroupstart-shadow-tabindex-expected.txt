@@ -1,0 +1,25 @@
+inner_before
+inner_light
+inner_after  slot_before
+slot_b1
+slot_start
+slot_b2
+slot_after  mem_before
+mem_outer
+mem_after  neg_before
+neg_after
+
+FAIL Tab into focusgroup with focusgroupstart inside tabindex=-1 shadow host assert_equals: Tab from inner_before should move to inner_host expected Element node <div id="inner_host" tabindex="-1">
+
+  </div> but got Element node <body><button id="inner_before">inner_before</button>
+<di...
+FAIL Shift+Tab into focusgroup with focusgroupstart inside tabindex=-1 shadow host assert_equals: Shift+Tab from inner_after should move to inner_host expected Element node <div id="inner_host" tabindex="-1">
+
+  </div> but got Element node <body><button id="inner_before">inner_before</button>
+<di...
+FAIL Tab through focusgroup enters at slotted focusgroupstart and exits assert_equals: Tab from slot_before should move to slot_start expected Element node <button id="slot_start" focusgroupstart="">slot_start</bu... but got Element node <body><button id="inner_before">inner_before</button>
+<di...
+FAIL Memory item inside tabindex=-1 shadow host is honored on re-entry promise_test: Unhandled rejection with value: object "TypeError: null is not an object (evaluating 'mem_host.shadowRoot.activeElement.id')"
+FAIL Without focusgroup, tabindex=-1 shadow host remains a Tab barrier assert_equals: Tab from neg_before should move to neg_after expected Element node <button id="neg_after">neg_after</button> but got Element node <body><button id="inner_before">inner_before</button>
+<di...
+

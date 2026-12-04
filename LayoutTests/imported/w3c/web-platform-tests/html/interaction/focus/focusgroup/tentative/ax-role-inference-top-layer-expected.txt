@@ -1,0 +1,5 @@
+Outside
+
+FAIL Sibling outside the popover still infers the implied tab role assert_equals: item outside the popover infers tab role from ancestor focusgroup expected "tab" but got "group"
+PASS Item inside a shown popover is excluded from ancestor focusgroup role inference
+

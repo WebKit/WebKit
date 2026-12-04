@@ -1,0 +1,10 @@
+
+FAIL Removing the focused element inside an iframe fires focusreset only at the iframe's document assert_equals: focusreset fired at the child document expected 1 but got 0
+FAIL Removing an iframe which contains the focused element fires focusreset at the parent document assert_equals: focusreset fired at the parent document expected 1 but got 0
+FAIL Removing a focused iframe (with its viewport focused) fires focusreset at the parent document assert_equals: focusreset fired at the parent document expected 1 but got 0
+PASS Focusing an element in the parent after removing the focused iframe cancels focusreset
+PASS Focusing an element in the parent after a removal in the iframe cancels focusreset
+PASS Focusing another element in the iframe after a removal in the iframe cancels focusreset
+PASS Focusing an element in an iframe after a removal in the parent cancels focusreset
+FAIL Removing the focused element in the parent doesn't fire focusreset at unrelated iframes assert_equals: focusreset in the parent expected 1 but got 0
+

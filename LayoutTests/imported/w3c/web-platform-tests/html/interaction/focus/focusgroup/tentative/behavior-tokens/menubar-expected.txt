@@ -1,0 +1,9 @@
+mb1  mb2  mb3
+
+FAIL menubar: Right navigates to the next item assert_equals: expected "mb2" but got "mb1"
+FAIL menubar: Left navigates to the previous item assert_equals: expected "mb1" but got "mb2"
+PASS menubar: Down blocked
+PASS menubar: Up blocked
+FAIL menubar: Right wraps at end assert_equals: expected "mb1" but got "mb3"
+FAIL menubar: Left wraps at start assert_equals: expected "mb3" but got "mb1"
+

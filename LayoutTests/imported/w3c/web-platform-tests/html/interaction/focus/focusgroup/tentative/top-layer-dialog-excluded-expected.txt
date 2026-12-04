@@ -1,0 +1,4 @@
+A  B
+
+FAIL Modal dialog's own focusgroup navigates in both directions while in the top layer assert_equals: From dlg_x, right should move to dlg_y expected Element node <button id="dlg_y">Y</button> but got Element node <button id="dlg_x">X</button>
+

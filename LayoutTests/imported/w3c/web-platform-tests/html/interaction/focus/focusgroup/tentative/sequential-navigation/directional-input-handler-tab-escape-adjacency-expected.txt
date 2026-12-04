@@ -1,0 +1,14 @@
+A  B
+A  B    C
+A
+Opted Out
+B
+A
+Opted Out
+  B
+
+PASS Shift+Tab from directional input handler at end goes to immediately previous item
+PASS Shift+Tab from directional input handler in middle goes to immediately previous item
+PASS Tab from directional input handler does not skip focusable content in opted-out subtree
+PASS Shift+Tab from directional input handler does not skip focusable content in opted-out subtree
+

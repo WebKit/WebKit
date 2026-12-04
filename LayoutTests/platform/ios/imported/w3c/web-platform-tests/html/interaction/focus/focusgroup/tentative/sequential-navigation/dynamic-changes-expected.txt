@@ -1,0 +1,10 @@
+Before test 1
+Item 1 Item 2
+After test 1
+Before test 2
+Button 1  Button 2
+After test 2
+
+FAIL Dynamic focusgroupstart changes affect entry element selection assert_equals: First item selected as entry element initially (tree order) expected Element node <span id="item1" tabindex="0">Item 1</span> but got Element node <div id="before1" tabindex="0">Before test 1</div>
+FAIL Enabling disabled elements makes them available for tab stop assert_equals: Tab skips disabled button expected Element node <button tabindex="0" id="btn1">Button 1</button> but got Element node <div id="before2" tabindex="0">Before test 2</div>
+

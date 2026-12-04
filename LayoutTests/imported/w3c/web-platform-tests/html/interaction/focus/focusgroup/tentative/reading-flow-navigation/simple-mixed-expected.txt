@@ -1,0 +1,7 @@
+Button 3
+Button 2
+Button 1
+Button 4
+
+FAIL Simple mixed reading flow test. assert_equals: From btn1, right should move to btn2 expected Element node <button id="btn2" tabindex="0">Button 2</button> but got Element node <button id="btn1" tabindex="0">Button 1</button>
+

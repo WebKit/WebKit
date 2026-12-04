@@ -1,0 +1,6 @@
+Before
+Button 1    Button 2
+After
+
+FAIL Tab entry respects focusgroupstart on native directional input handler assert_equals: Tab from before should move to search expected Element node <input id="search" type="text" focusgroupstart="" placeho... but got Element node <button tabindex="0" id="btn1">Button 1</button>
+

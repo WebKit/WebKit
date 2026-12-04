@@ -1,0 +1,17 @@
+Before memory focusgroup
+Item 1  Item 2 (priority)  Item 3
+Between focusgroups
+Item 1  Item 2 (priority)  Item 3
+After no-memory focusgroup
+Before segments
+Segment Item 1  Segment Item 2 (priority)
+Opted out item
+Segment Item 3
+After segments
+
+FAIL Focusgroup with memory remembers last focused item on re-entry assert_equals: First tab entry should use focusgroupstart element expected Element node <button tabindex="0" id="memory-item2" focusgroupstart=""... but got Element node <div id="before-memory" tabindex="0">Before memory focusg...
+FAIL Focusgroup with no-memory does not remember last focused item assert_equals: Entry should use focusgroupstart element expected Element node <button tabindex="0" id="no-memory-item2" focusgroupstart... but got Element node <div id="between" tabindex="0">Between focusgroups</div>
+FAIL Memory behavior with focusgroup segments remembers per-segment assert_equals: Should enter at focusgroupstart element expected Element node <button tabindex="0" id="seg-item2" focusgroupstart="">Se... but got Element node <div id="before-segments" tabindex="0">Before segments</div>
+FAIL Memory works correctly for first focusgroup segment assert_equals: Shift+Tab from opted-out should enter first segment at focusgroupstart element expected Element node <button tabindex="0" id="seg-item2" focusgroupstart="">Se... but got Element node <button tabindex="0" id="seg-opted-out">Opted out item</b...
+FAIL Last focused item is updated by directional navigation assert_equals: Left should move to Item 1 expected Element node <button tabindex="0" id="memory-item1">Item 1</button> but got Element node <button tabindex="0" id="memory-item2" focusgroupstart=""...
+

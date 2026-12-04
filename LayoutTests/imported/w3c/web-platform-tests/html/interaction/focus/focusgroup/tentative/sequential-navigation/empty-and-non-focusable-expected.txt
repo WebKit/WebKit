@@ -1,0 +1,16 @@
+Before empty
+After empty
+Before non-focusable
+Non-focusable 1 Non-focusable 2
+After non-focusable
+Before disabled
+Disabled
+After disabled
+Before focusable container
+After focusable container
+
+PASS Empty focusgroup is skipped during Tab navigation
+PASS Focusgroup with only non-focusable elements is skipped
+PASS Focusgroup with only disabled elements is skipped
+PASS Focusable empty focusgroup container receives focus
+

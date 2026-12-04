@@ -1,0 +1,23 @@
+
+FAIL focusGroup IDL attribute is a DOMTokenList assert_true: focusGroup should be a DOMTokenList instance expected true got false
+PASS focusGroup satisfies [SameObject]
+FAIL focusGroup.value on element without focusgroup content attribute is the empty string undefined is not an object (evaluating 'el.focusGroup.value')
+FAIL focusGroup.value reflects the focusgroup content attribute value undefined is not an object (evaluating 'el.focusGroup.value')
+FAIL focusGroup.contains() reflects individual tokens undefined is not an object (evaluating 'el.focusGroup.contains')
+FAIL Setting focusGroup via PutForwards writes the focusgroup content attribute assert_equals: expected (string) "tablist inline" but got (object) null
+FAIL Setting focusGroup via PutForwards preserves the DOMTokenList object identity assert_equals: Assignment via PutForwards does not replace the DOMTokenList object expected (undefined) undefined but got (string) "toolbar wrap"
+FAIL Setting focusGroup.value writes the focusgroup content attribute undefined is not an object (evaluating 'el.focusGroup.value = "toolbar wrap"')
+FAIL Setting focusGroup to empty string clears the content attribute value assert_equals: expected "" but got "toolbar"
+FAIL focusGroup.add() appends a token and updates the content attribute undefined is not an object (evaluating 'el.focusGroup.add')
+FAIL focusGroup.remove() removes a token and updates the content attribute undefined is not an object (evaluating 'el.focusGroup.remove')
+FAIL focusGroup.toggle() adds or removes a token undefined is not an object (evaluating 'el.focusGroup.toggle')
+FAIL setAttribute('focusgroup', ...) updates the existing DOMTokenList object undefined is not an object (evaluating 'el.focusGroup.contains')
+FAIL focusGroup.supports() returns true for all standard tokens undefined is not an object (evaluating 'el.focusGroup.supports')
+FAIL focusGroup.supports() returns false for unrecognized tokens undefined is not an object (evaluating 'el.focusGroup.supports')
+FAIL focusGroupStart IDL attribute on an element without the focusgroupstart content attribute is false assert_false: expected false got undefined
+FAIL focusGroupStart IDL attribute reflects presence of the focusgroupstart content attribute as true assert_true: expected true got undefined
+FAIL Setting focusGroupStart IDL attribute to true adds the focusgroupstart content attribute assert_true: expected true got false
+FAIL Setting focusGroupStart IDL attribute to false removes the focusgroupstart content attribute assert_false: expected false got true
+FAIL focusGroup DOMTokenList and focusGroupStart are exposed on SVGElement via the HTMLOrSVGOrMathMLElement mixin assert_true: expected true got false
+FAIL focusGroup DOMTokenList and focusGroupStart are exposed on MathMLElement via the HTMLOrSVGOrMathMLElement mixin assert_true: expected true got false
+

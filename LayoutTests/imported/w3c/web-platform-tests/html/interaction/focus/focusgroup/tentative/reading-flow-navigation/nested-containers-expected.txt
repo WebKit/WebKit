@@ -1,0 +1,7 @@
+item1 (DOM 1, outer order 3)
+item2 (DOM 2, inner order 2)
+item3 (DOM 3, inner order 1)
+item4 (DOM 4, outer order 2)
+
+FAIL Focusgroup navigation with nested reading flow containers should follow the visual order. assert_equals: From item3, right should move to item2 expected Element node <span id="item2" tabindex="0">item2 (DOM 2, inner order 2... but got Element node <span id="item3" tabindex="0">item3 (DOM 3, inner order 1...
+

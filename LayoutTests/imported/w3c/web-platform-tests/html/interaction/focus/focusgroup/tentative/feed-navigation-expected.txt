@@ -1,0 +1,20 @@
+item 1  item 2  item 3
+inner 1  inner 2
+outer 2
+dynamic 1  dynamic 3
+rf 1
+rf 2
+rf 3
+control a
+control b
+
+FAIL Feed uses block-axis navigation with hard edges assert_equals: expected Element node <button id="item2">item 2</button> but got Element node <button id="item1">item 1</button>
+FAIL Nested feeds retain independent navigation scopes assert_equals: expected Element node <div id="outer2" tabindex="0">outer 2</div> but got Element node <div id="outer1" tabindex="0">
+    <div focusgroup="feed"...
+FAIL Feed recomputes directional items after mutation assert_equals: expected Element node <button id="dynamic2">dynamic 2</button> but got Element node <button id="dynamic1">dynamic 1</button>
+FAIL Feed respects reading-flow ordering for arrow navigation assert_equals: expected Element node <button id="rf3" style="reading-order: 0">rf 3</button> but got Element node <button id="rf2" style="reading-order: -1">rf 2</button>
+FAIL Feed recomputes reading-flow order after dynamic insertion assert_equals: Dynamically inserted item appears at correct reading-flow position expected Element node <button>inserted</button> but got Element node <button id="rf1" style="reading-order: 1">rf 1</button>
+FAIL Feed with noitemcontrols retains directional navigation assert_equals: expected Element node <div id="nic2" tabindex="0">
+    <div focusgroup="none"><... but got Element node <div id="nic1" tabindex="0">
+    <div focusgroup="none"><...
+

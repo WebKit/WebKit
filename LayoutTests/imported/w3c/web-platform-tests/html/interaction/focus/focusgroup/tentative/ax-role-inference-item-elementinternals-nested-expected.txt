@@ -1,0 +1,5 @@
+Tool
+Action
+
+PASS Nested focusgroup ElementInternals item roles preserved
+

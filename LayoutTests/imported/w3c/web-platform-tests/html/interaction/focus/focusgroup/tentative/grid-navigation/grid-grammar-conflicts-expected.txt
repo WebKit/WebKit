@@ -1,0 +1,12 @@
+1	2
+3	4
+1	2
+3	4
+1	2
+3	4
+
+PASS A row wrap/flow conflict produces a hard inline edge (non-wrapping)
+FAIL A row conflict preserves independent column wrapping assert_equals: expected Element node <td id="axisConflict1" tabindex="0">1</td> but got Element node <td id="axisConflict3" tabindex="0">3</td>
+PASS Nowrap with flow produces hard edges (non-wrapping) on both axes
+PASS Legacy hyphenated grid modifier spellings are ignored
+

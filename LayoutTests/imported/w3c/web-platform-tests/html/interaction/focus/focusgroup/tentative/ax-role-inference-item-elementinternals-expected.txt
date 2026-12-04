@@ -1,0 +1,8 @@
+Item
+Other
+
+FAIL Scenario A: Owner receives implied tablist role assert_equals: expected "AXRole: AXTabList" but got "AXRole: AXGroup"
+FAIL Scenario A: Expected mapped ElementInternals role (tab) preserved assert_equals: expected "AXRole: AXTab" but got "AXRole: AXRadioButton"
+FAIL Scenario B: Owner implied tablist role still inferred with mismatched child role assert_equals: expected "AXRole: AXTabList" but got "AXRole: AXGroup"
+PASS Scenario B: Mismatched ElementInternals role (button) preserved (no coercion)
+

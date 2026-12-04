@@ -1,0 +1,15 @@
+
+PASS Focusing another element after the removal cancels focusreset
+PASS Re-inserting and re-focusing the same element cancels focusreset
+FAIL Re-inserting the element without re-focusing it doesn't cancel focusreset assert_equals: focusreset is fired, as focus wasn't explicitly updated expected 1 but got 0
+PASS Focusing then blurring another element after the removal cancels focusreset
+PASS Focusing another element in a microtask that runs before the focusreset microtask cancels focusreset
+FAIL Focusing another element in a microtask queued after the removal doesn't cancel focusreset assert_equals: already fired expected 1 but got 0
+FAIL Focusing another element in a later task doesn't cancel focusreset assert_equals: focusreset was fired expected 1 but got 0
+FAIL Focusing another element in a rAF callback doesn't cancel focusreset assert_equals: fired before rAF callbacks expected 1 but got 0
+PASS Focusing another element from a MutationObserver callback cancels focusreset
+PASS Making the focused element disabled doesn't fire focusreset
+PASS Making the focused element hidden doesn't fire focusreset
+PASS Making the focused element display:none doesn't fire focusreset
+PASS Making the focused element inert doesn't fire focusreset
+

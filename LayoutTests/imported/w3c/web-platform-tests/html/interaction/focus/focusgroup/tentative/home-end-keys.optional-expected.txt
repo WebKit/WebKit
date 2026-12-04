@@ -1,0 +1,34 @@
+tb1  tb2  tb3
+tl1  tl2  tl3
+m1  m2  m3
+o1
+i1  i2  i3
+o2
+fs1  fs2  fs3
+oo1  oo2  oo_skip  oo3  oo4
+kc1    kc3
+hc1      hc4
+
+FAIL Home moves focus to first item in toolbar assert_equals: expected "tb1" but got "tb2"
+FAIL End moves focus to last item in toolbar assert_equals: expected "tb3" but got "tb2"
+PASS Home on first item stays on first item
+PASS End on last item stays on last item
+FAIL Home in tablist moves to first item assert_equals: expected "tl1" but got "tl3"
+FAIL End in tablist moves to last item assert_equals: expected "tl3" but got "tl1"
+FAIL Home in block-only menu moves to first item assert_equals: expected "m1" but got "m3"
+FAIL End in block-only menu moves to last item assert_equals: expected "m3" but got "m1"
+FAIL Home in nested focusgroup moves to first item of inner group assert_equals: expected "i1" but got "i3"
+FAIL End in nested focusgroup moves to last item of inner group assert_equals: expected "i3" but got "i1"
+FAIL Home goes to first item, not focusgroupstart item assert_equals: expected "fs1" but got "fs3"
+FAIL End goes to last item, not focusgroupstart item assert_equals: expected "fs3" but got "fs1"
+FAIL Home skips opted-out elements and reaches first item assert_equals: expected "oo1" but got "oo4"
+FAIL End skips opted-out elements and reaches last item assert_equals: expected "oo4" but got "oo1"
+PASS Home inside text input does not navigate focusgroup
+PASS End inside text input does not navigate focusgroup
+FAIL Home from button navigates past key conflict element to first item assert_equals: expected "kc1" but got "kc3"
+FAIL End from button navigates past key conflict element to last item assert_equals: expected "kc3" but got "kc1"
+PASS Home inside select does not navigate focusgroup
+PASS End inside select does not navigate focusgroup
+PASS Home inside textarea does not navigate focusgroup
+PASS End inside textarea does not navigate focusgroup
+

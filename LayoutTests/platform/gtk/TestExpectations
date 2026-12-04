@@ -1175,6 +1175,11 @@ imported/w3c/web-platform-tests/css/css-contain/content-visibility/crashtests/ar
 webkit.org/b/319323 imported/w3c/web-platform-tests/css/css-scroll-snap/input/keyboard-snap-interruption.html [ Failure Pass ]
 
 webkit.org/b/320055 [ Release ] imported/w3c/web-platform-tests/html/interaction/focus/the-autofocus-attribute/update-the-rendering.html [ Failure Pass ]
+
+# Time out under stress.
+imported/w3c/web-platform-tests/html/interaction/focus/focusgroup/tentative/ax-role-inference-children.html [ Skip ]
+imported/w3c/web-platform-tests/html/interaction/focus/focusgroup/tentative/descendant-navigation/deeply-nested-items.html [ Skip ]
+imported/w3c/web-platform-tests/html/interaction/focus/focusgroup/tentative/forward-navigation/mixed-ltr-rtl-visual-order.html [ Skip ]
 webkit.org/b/320058 [ Debug ] ipc/send-filter.html [ Crash Pass ]
 webkit.org/b/320059 [ Debug ] media/media-source/media-source-resize.html [ Failure Timeout Pass ]
 webkit.org/b/320061 inspector/dom-debugger/dom-breakpoint-node-removed-ancestor.html [ Crash Pass ]

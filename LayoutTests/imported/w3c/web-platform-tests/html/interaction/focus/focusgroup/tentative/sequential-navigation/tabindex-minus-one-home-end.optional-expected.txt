@@ -1,0 +1,7 @@
+First
+Negative
+Last
+
+FAIL Home from tabindex=-1 navigates to first item in focusgroup assert_equals: Home from tabindex=-1 should move to first keyboard-focusable item expected Element node <button id="first" tabindex="0">First</button> but got Element node <div id="neg" tabindex="-1">Negative</div>
+FAIL End from tabindex=-1 navigates to last item in focusgroup assert_equals: End from tabindex=-1 should move to last keyboard-focusable item expected Element node <button id="last" tabindex="0">Last</button> but got Element node <div id="neg" tabindex="-1">Negative</div>
+

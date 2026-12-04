@@ -1,0 +1,11 @@
+
+FAIL focusreset is fired from a microtask queued at the time of removal assert_array_equals: lengths differ, expected array ["sync", "microtask queued before removal", "focusreset", "microtask queued after removal"] length 4, got ["sync", "microtask queued before removal", "microtask queued after removal"] length 3
+FAIL focusreset is fired before the next task and the next rendering update assert_equals: fired before any subsequent task or rendering update expected "focusreset" but got "task"
+FAIL focusreset is fired after MutationObserver callbacks assert_array_equals: lengths differ, expected array ["mutationobserver", "focusreset"] length 2, got ["mutationobserver"] length 1
+FAIL focusreset is fired after slotchange events assert_array_equals: lengths differ, expected array ["mutationobserver", "slotchange", "focusreset"] length 3, got ["mutationobserver", "slotchange"] length 2
+FAIL Removal during a rAF callback fires focusreset right after that callback assert_array_equals: lengths differ, expected array ["raf1", "focusreset", "raf2"] length 3, got ["raf1", "raf2"] length 2
+FAIL Removal during a ResizeObserver callback fires focusreset before the next frame assert_array_equals: lengths differ, expected array ["raf1", "resizeobserver", "focusreset", "raf2"] length 4, got ["raf1", "resizeobserver", "raf2"] length 3
+FAIL Removal during a microtask fires focusreset in the same microtask checkpoint assert_equals: expected 1 but got 0
+FAIL focusreset is not fired synchronously assert_equals: fired from the microtask expected 1 but got 0
+FAIL Dirtying layout from a focusreset handler is handled gracefully assert_equals: fired once expected 1 but got 0
+

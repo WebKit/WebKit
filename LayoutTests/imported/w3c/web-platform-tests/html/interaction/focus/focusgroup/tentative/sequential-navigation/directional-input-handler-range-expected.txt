@@ -1,0 +1,5 @@
+Before    After
+
+FAIL range input: directional navigation TO element works assert_equals: Right should navigate TO range input expected Element node <input tabindex="0" id="target" type="range" value="50"><... but got Element node <button tabindex="0" id="btnBefore">Before</button>
+PASS range input: directional navigation FROM element is blocked
+

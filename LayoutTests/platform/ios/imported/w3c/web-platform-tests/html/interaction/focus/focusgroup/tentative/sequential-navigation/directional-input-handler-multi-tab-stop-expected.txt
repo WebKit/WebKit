@@ -1,0 +1,10 @@
+A    B
+Before
+X
+ After
+
+FAIL Tab escape from video element inside focusgroup goes to adjacent item assert_equals: Right from A should navigate to video expected Element node <video id="vid" controls=""></video> but got Element node <button tabindex="0" id="vid_A" type="button">A</button>
+FAIL Shift+Tab escape from video element inside focusgroup goes to adjacent item assert_equals: Left from B should navigate to video expected Element node <video id="vid" controls=""></video> but got Element node <button tabindex="0" id="vid_B" type="button">B</button>
+FAIL Tab through video controls outside focusgroup follows normal tab order assert_equals: Should reach video controls via Tab expected Element node <video id="standalone_vid" controls=""></video> but got Element node <button tabindex="0" id="standalone_before" type="button"...
+FAIL Tab escape from inside video shadow DOM controls reaches adjacent focusgroup item assert_equals: Right from A should navigate to video expected Element node <video id="vid" controls=""></video> but got Element node <button tabindex="0" id="vid_A" type="button">A</button>
+

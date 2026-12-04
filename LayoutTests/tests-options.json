@@ -3794,6 +3794,9 @@
     "imported/w3c/web-platform-tests/html/interaction/focus/sequential-focus-navigation-and-the-tabindex-attribute/focus-tabindex-zero.html": [
         "slow"
     ],
+    "imported/w3c/web-platform-tests/html/interaction/focus/sequential-focus-navigation-starting-point.tentative.html": [
+        "slow"
+    ],
     "imported/w3c/web-platform-tests/html/rendering/dimension-attributes.html": [
         "slow"
     ],

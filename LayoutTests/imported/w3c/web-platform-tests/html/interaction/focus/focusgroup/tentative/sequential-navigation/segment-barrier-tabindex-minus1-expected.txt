@@ -1,0 +1,25 @@
+before
+first  middle  last
+after  before
+first
+middle
+last
+after  before
+first
+grandchild
+last
+after
+
+FAIL Direct opt-out tabindex=-1: Tab enters next segment assert_equals: Tab from direct_middle should move to direct_last expected Element node <button id="direct_last">last</button> but got Element node <body><button id="direct_before">before</button>
+<div foc...
+FAIL Direct opt-out tabindex=-1: Shift+Tab enters previous segment assert_equals: Shift+Tab from direct_middle should move to direct_first expected Element node <button id="direct_first">first</button> but got Element node <body><button id="direct_before">before</button>
+<div foc...
+FAIL Nested opt-out tabindex=-1: Tab enters next segment assert_equals: Tab from nested_middle should move to nested_last expected Element node <button id="nested_last">last</button> but got Element node <body><button id="direct_before">before</button>
+<div foc...
+FAIL Nested opt-out tabindex=-1: Shift+Tab enters previous segment assert_equals: Shift+Tab from nested_middle should move to nested_first expected Element node <button id="nested_first">first</button> but got Element node <body><button id="direct_before">before</button>
+<div foc...
+FAIL Deeply nested opt-out tabindex=-1: Tab enters next segment assert_equals: Tab from deep_grandchild should move to deep_last expected Element node <button id="deep_last">last</button> but got Element node <body><button id="direct_before">before</button>
+<div foc...
+FAIL Deeply nested opt-out tabindex=-1: Shift+Tab enters previous segment assert_equals: Shift+Tab from deep_grandchild should move to deep_first expected Element node <button id="deep_first">first</button> but got Element node <body><button id="direct_before">before</button>
+<div foc...
+

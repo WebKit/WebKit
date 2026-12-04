@@ -1,0 +1,7 @@
+n1  n2
+
+PASS none: Right blocked
+PASS none: Left blocked
+PASS none: Down blocked
+PASS none: Up blocked
+

@@ -1,0 +1,7 @@
+Button 1
+Button 2    Button 3
+Button 4
+
+FAIL Native directional input handler detection respects nested focusgroup's enabled axes assert_equals: expected Element node <input id="search" type="text" placeholder="Search"></input> but got Element node <button tabindex="0" id="btn2">Button 2</button>
+FAIL Directional navigation works in both outer and inner nested focusgroups assert_equals: expected Element node <button tabindex="0" id="btn4">Button 4</button> but got Element node <button tabindex="0" id="btn1">Button 1</button>
+

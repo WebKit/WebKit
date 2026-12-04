@@ -1,0 +1,10 @@
+item1 item2
+item3 item4
+item5 item6
+item7 item8
+
+FAIL Behavior token after a modifier enables focusgroup navigation assert_equals: 'wrap toolbar' should parse toolbar as the behavior; arrow key should navigate expected Element node <span id="item2" tabindex="0">item2</span> but got Element node <span id="item1" tabindex="0">item1</span>
+FAIL Unrecognized token before behavior token does not prevent focusgroup assert_equals: 'invalid toolbar' should find toolbar as the first recognized behavior expected Element node <span id="item4" tabindex="0">item4</span> but got Element node <span id="item3" tabindex="0">item3</span>
+FAIL Modifier before behavior token applies correctly (wrap works) assert_equals: 'wrap toolbar' should wrap from last item to first expected Element node <span id="item5" tabindex="0">item5</span> but got Element node <span id="item6" tabindex="0">item6</span>
+PASS Modifier-only focusgroup attribute without behavior token has no effect
+

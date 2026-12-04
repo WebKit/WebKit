@@ -1,0 +1,9 @@
+Before focusgroup
+Bold    Italic
+After focusgroup
+
+FAIL Directional input can navigate TO native directional input handler (entry) assert_equals: Right should navigate TO native directional input handler (entry allowed) expected Element node <input id="search" type="text" value="Search"></input> but got Element node <button tabindex="0" id="bold" type="button">Bold</button>
+PASS Directional input cannot navigate FROM native directional input handler (exit blocked)
+FAIL Tab from native directional input handler moves to next adjacent item assert_equals: Tab from native directional input handler should move to next adjacent focusgroup item expected Element node <button tabindex="0" id="italic" type="button">Italic</bu... but got Element node <input id="search" type="text" value="Search"></input>
+FAIL Shift+Tab from native directional input handler goes to previous adjacent item assert_equals: Shift+Tab from native directional input handler should go to previous adjacent focusgroup item expected Element node <button tabindex="0" id="bold" type="button">Bold</button> but got Element node <input id="search" type="text" value="Search"></input>
+

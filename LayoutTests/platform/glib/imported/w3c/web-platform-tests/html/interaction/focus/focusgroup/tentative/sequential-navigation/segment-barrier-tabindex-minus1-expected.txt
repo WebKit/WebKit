@@ -1,0 +1,19 @@
+before
+first  middle  last
+after  before
+first
+middle
+last
+after  before
+first
+grandchild
+last
+after
+
+PASS Direct opt-out tabindex=-1: Tab enters next segment
+PASS Direct opt-out tabindex=-1: Shift+Tab enters previous segment
+PASS Nested opt-out tabindex=-1: Tab enters next segment
+PASS Nested opt-out tabindex=-1: Shift+Tab enters previous segment
+PASS Deeply nested opt-out tabindex=-1: Tab enters next segment
+PASS Deeply nested opt-out tabindex=-1: Shift+Tab enters previous segment
+

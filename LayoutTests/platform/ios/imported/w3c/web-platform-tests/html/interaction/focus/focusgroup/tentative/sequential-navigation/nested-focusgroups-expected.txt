@@ -1,0 +1,9 @@
+Before outer
+Outer 1 (priority)
+Inner 1 (priority) Inner 2
+Outer 2
+After outer
+
+FAIL Forward Tab navigation through nested focusgroups assert_equals: Tab enters outer focusgroup at focusgroupstart element expected Element node <span id="outer1" tabindex="0" focusgroupstart="">Outer 1... but got Element node <div id="before1" tabindex="0">Before outer</div>
+FAIL Reverse Shift+Tab navigation through nested focusgroups assert_equals: Shift+Tab enters second segment of outer focusgroup expected Element node <span id="outer2" tabindex="0">Outer 2</span> but got Element node <div id="after1" tabindex="0">After outer</div>
+

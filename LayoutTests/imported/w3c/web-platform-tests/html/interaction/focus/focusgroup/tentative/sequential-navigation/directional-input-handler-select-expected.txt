@@ -1,0 +1,7 @@
+Before    After
+
+FAIL select: directional navigation TO element works assert_equals: Right should navigate TO select expected Element node <select id="target">
+    <option>A</option>
+    <option>B... but got Element node <button tabindex="0" id="btnBefore">Before</button>
+PASS select: directional navigation FROM element is blocked
+

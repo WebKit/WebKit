@@ -1,0 +1,5 @@
+Before    After
+
+FAIL textarea: directional navigation TO element works assert_equals: Right should navigate TO textarea expected Element node <textarea id="target">Content</textarea> but got Element node <button tabindex="0" id="btnBefore">Before</button>
+PASS textarea: directional navigation FROM element is blocked
+

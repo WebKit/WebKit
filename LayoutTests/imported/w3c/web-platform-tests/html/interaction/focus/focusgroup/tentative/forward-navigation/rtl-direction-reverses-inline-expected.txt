@@ -1,0 +1,7 @@
+item1 item2 item3
+
+FAIL Left moves focus to the next item in an RTL focusgroup. assert_equals: Left should move forward inline in RTL expected Element node <span id="item2" tabindex="0">item2</span> but got Element node <span id="item1" tabindex="0">item1</span>
+FAIL Right moves focus to the previous item in an RTL focusgroup. assert_equals: Right should move backward inline in RTL expected Element node <span id="item1" tabindex="0">item1</span> but got Element node <span id="item2" tabindex="0">item2</span>
+FAIL Down moves focus forward in an RTL focusgroup (block axis unaffected). assert_equals: Down should move forward block in RTL (unchanged) expected Element node <span id="item2" tabindex="0">item2</span> but got Element node <span id="item1" tabindex="0">item1</span>
+FAIL Up moves focus backward in an RTL focusgroup (block axis unaffected). assert_equals: Up should move backward block in RTL (unchanged) expected Element node <span id="item1" tabindex="0">item1</span> but got Element node <span id="item2" tabindex="0">item2</span>
+

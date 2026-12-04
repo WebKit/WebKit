@@ -1,0 +1,42 @@
+Tab
+Radio
+Option
+Menu Item
+Menu Item
+List Item
+Link
+
+Tab
+Radio
+Menu Item
+Menu Item
+List Item
+Submenu
+Submenu
+Tab with popup
+Radio with popup
+List Item
+Options
+Open Dialog
+
+FAIL Tablist child gets implied tab role assert_equals: expected "tab" but got "group"
+FAIL Radiogroup child gets implied radio role assert_equals: expected "radio" but got "group"
+FAIL Listbox child gets implied option role assert_equals: expected "option" but got "group"
+FAIL Menu child gets implied menuitem role assert_equals: expected "menuitem" but got "group"
+FAIL Menubar child gets implied menuitem role assert_equals: expected "menuitem" but got "group"
+PASS Explicit child role preserved over implied mapping
+PASS Native link semantics preserved over implied mapping
+PASS Native input semantics preserved over implied mapping
+FAIL Button child gets implied tab role in tablist assert_equals: expected "tab" but got "button"
+FAIL Button child gets implied radio role in radiogroup assert_equals: expected "radio" but got "button"
+FAIL Button child gets implied menuitem role in menu assert_equals: expected "menuitem" but got "button"
+FAIL Button child gets implied menuitem role in menubar assert_equals: expected "menuitem" but got "button"
+PASS Button child with explicit role preserved over implied mapping
+FAIL Popup button child gets implied menuitem role in menu assert_equals: expected "menuitem" but got "button"
+FAIL Popup button child gets implied menuitem role in menubar assert_equals: expected "menuitem" but got "button"
+FAIL Popup button child gets implied tab role in tablist assert_equals: expected "tab" but got "button"
+FAIL Popup button child gets implied radio role in radiogroup assert_equals: expected "radio" but got "button"
+PASS Popup button child with explicit role preserved over implied mapping
+FAIL Popup button with aria-haspopup=listbox gets implied menuitem role in menubar assert_equals: expected "menuitem" but got "button"
+FAIL Popup button with aria-haspopup=dialog gets implied menuitem role in menubar assert_equals: expected "menuitem" but got "button"
+

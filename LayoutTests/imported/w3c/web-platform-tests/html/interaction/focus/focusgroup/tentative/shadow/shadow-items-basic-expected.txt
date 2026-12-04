@@ -1,0 +1,3 @@
+
+FAIL Shadow host focusgroup scopes shadow root items for navigation assert_equals: Advance to item2 expected Element node <button id="item2" tabindex="0">Two</button> but got Element node <button id="item1" tabindex="0">One</button>
+

@@ -1,0 +1,20 @@
+m1  m2  m3
+mi1  mi2  mi3
+mnw1  mnw2  mnw3
+
+FAIL menu: Down navigates to the next item assert_equals: expected "m2" but got "m1"
+FAIL menu: Up navigates to the previous item assert_equals: expected "m1" but got "m2"
+PASS menu: Right blocked
+PASS menu: Left blocked
+FAIL menu: Down wraps at end assert_equals: expected "m1" but got "m3"
+FAIL menu: Up wraps at start assert_equals: expected "m3" but got "m1"
+FAIL menu inline: Right navigates to the next item assert_equals: expected "mi2" but got "mi1"
+FAIL menu inline: Left navigates to the previous item assert_equals: expected "mi1" but got "mi2"
+PASS menu inline: Down blocked
+PASS menu inline: Up blocked
+FAIL menu inline: Right wraps at end assert_equals: expected "mi1" but got "mi3"
+FAIL menu inline: Left wraps at start assert_equals: expected "mi3" but got "mi1"
+FAIL menu nowrap: Down navigates to the next item assert_equals: expected "mnw2" but got "mnw1"
+PASS menu nowrap: Down does not wrap at end
+PASS menu nowrap: Up does not wrap at start
+

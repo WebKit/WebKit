@@ -1,0 +1,20 @@
+A  B
+A  B    C
+A
+Opted Out
+B
+A
+Opted Out
+  B
+
+FAIL Shift+Tab from directional input handler at end goes to immediately previous item assert_equals: Shift+Tab from directional input handler at end should go to adjacent item (B), not first item (A) expected Element node <button tabindex="0" id="end_B" type="button">B</button> but got Element node <input id="end_input" type="text" value="text"></input>
+FAIL Shift+Tab from directional input handler in middle goes to immediately previous item assert_equals: Shift+Tab from directional input handler in middle should go to adjacent item (B), not first item (A) expected Element node <button tabindex="0" id="mid_B" type="button">B</button> but got Element node <select id="mid_select">
+    <option>12px</option>
+    <o...
+FAIL Tab from directional input handler does not skip focusable content in opted-out subtree assert_equals: Tab from directional input handler should not skip focusable opted-out content expected Element node <button tabindex="0" id="fwd_optedout" type="button">Opte... but got Element node <select id="fwd_select">
+    <option>12px</option>
+    <o...
+FAIL Shift+Tab from directional input handler does not skip focusable content in opted-out subtree assert_equals: Shift+Tab from directional input handler should not skip focusable opted-out content expected Element node <button tabindex="0" id="back_optedout" type="button">Opt... but got Element node <select id="back_select">
+    <option>12px</option>
+    <...
+

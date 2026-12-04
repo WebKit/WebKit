@@ -1,0 +1,14 @@
+tb1  tb2  tb3
+tw1  tw2  tw3
+
+FAIL toolbar: Right navigates to the next item assert_equals: expected "tb2" but got "tb1"
+FAIL toolbar: Left navigates to the previous item assert_equals: expected "tb1" but got "tb2"
+PASS toolbar: Down blocked
+PASS toolbar: Up blocked
+PASS toolbar: Right does not wrap at end
+PASS toolbar: Left does not wrap at start
+FAIL toolbar wrap: Right navigates to the next item assert_equals: expected "tw2" but got "tw1"
+FAIL toolbar wrap: Right wraps at end assert_equals: expected "tw1" but got "tw3"
+FAIL toolbar wrap: Left wraps at start assert_equals: expected "tw3" but got "tw1"
+PASS toolbar wrap: Down still blocked
+

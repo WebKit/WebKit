@@ -1,0 +1,7 @@
+item1 (DOM 1st, visual 4th)
+item2 (DOM 2nd, visual 1st)
+item3 (DOM 3rd, visual 3rd)
+item4 (DOM 4th, visual 2nd)
+
+FAIL Focusgroup navigation should follow explicit visual reordering via CSS order property. assert_equals: From item2, right should move to item4 expected Element node <span id="item4" tabindex="0">item4 (DOM 4th, visual 2nd)... but got Element node <span id="item2" tabindex="0">item2 (DOM 2nd, visual 1st)...
+

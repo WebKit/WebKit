@@ -1,0 +1,8 @@
+Bold   Radio 1   Radio 2  Italic
+
+FAIL Directional input can navigate TO radio button (entry) assert_equals: Right should navigate TO radio button (entry allowed) expected Element node <input id="r1" type="radio" name="group" checked=""></input> but got Element node <button tabindex="0" id="btn1" type="button">Bold</button>
+FAIL Directional input navigates within radio group, not via focusgroup assert_equals: Right should cycle within radio group via native behavior expected Element node <input id="r2" type="radio" name="group"></input> but got Element node <input id="r1" type="radio" name="group" checked=""></input>
+FAIL Tab from radio moves to next segment entry assert_equals: Tab from radio should move to next segment entry expected Element node <button tabindex="0" id="btn2" type="button">Italic</button> but got Element node <input id="r1" type="radio" name="group" checked=""></input>
+FAIL Shift+Tab from radio moves to previous segment entry assert_equals: Shift+Tab from radio should move to previous segment entry expected Element node <button tabindex="0" id="btn1" type="button">Bold</button> but got Element node <input id="r1" type="radio" name="group" checked=""></input>
+FAIL Tab from second radio also escapes to next segment entry assert_equals: Tab from any radio in the group should move to next segment entry expected Element node <button tabindex="0" id="btn2" type="button">Italic</button> but got Element node <input id="r2" type="radio" name="group"></input>
+

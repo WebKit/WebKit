@@ -1,0 +1,24 @@
+
+FAIL Removing an ancestor of the focused element assert_equals: focusreset fired once expected 1 but got 0
+FAIL Removing via parent.removeChild() assert_equals: focusreset fired once expected 1 but got 0
+FAIL Removing via replaceChild() assert_equals: focusreset fired once expected 1 but got 0
+FAIL Removing via replaceWith() assert_equals: focusreset fired once expected 1 but got 0
+FAIL Removing via innerHTML assert_equals: focusreset fired once expected 1 but got 0
+FAIL Removing via textContent assert_equals: focusreset fired once expected 1 but got 0
+FAIL Removing via replaceChildren() assert_equals: focusreset fired once expected 1 but got 0
+FAIL Removing via outerHTML assert_equals: focusreset fired once expected 1 but got 0
+FAIL Removing via Range.deleteContents() assert_equals: focusreset fired once expected 1 but got 0
+FAIL Moving the focused element into a different document assert_equals: focusreset fired once expected 1 but got 0
+FAIL Moving the focused element into a DocumentFragment assert_equals: focusreset fired once expected 1 but got 0
+FAIL Removing a focused element in a shadow tree assert_equals: focusreset fired once expected 1 but got 0
+FAIL Removing a shadow host whose shadow tree contains the focused element assert_equals: focusreset fired once expected 1 but got 0
+FAIL Removing a focused element that is slotted assert_equals: focusreset fired once expected 1 but got 0
+FAIL Removing a focused element inside an open <dialog> assert_equals: focusreset fired once expected 1 but got 0
+FAIL Removing a focused <input> assert_equals: focusreset fired once expected 1 but got 0
+FAIL Removing a focused contenteditable element assert_equals: focusreset fired once expected 1 but got 0
+FAIL Removing a focused element with tabindex assert_equals: focusreset fired once expected 1 but got 0
+FAIL Multiple removals of focused elements in the same task coalesce into one focusreset assert_equals: multiple focus resets in one task produce a single event expected 1 but got 0
+FAIL Focus resets in separate tasks each fire their own focusreset assert_equals: first focusreset expected 1 but got 0
+FAIL A focus reset from within a focusreset handler fires another focusreset asynchronously assert_equals: the reset from the handler fires in a subsequent microtask expected 2 but got 0
+FAIL Focus can be moved from a focusreset handler assert_equals: expected 1 but got 0
+

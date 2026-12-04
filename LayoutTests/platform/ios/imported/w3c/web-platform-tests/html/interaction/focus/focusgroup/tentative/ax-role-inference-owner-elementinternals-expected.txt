@@ -1,0 +1,4 @@
+Item
+
+FAIL ElementInternals author role is preserved over implied focusgroup role assert_equals: expected "AXRole: AXList" but got "Group"
+

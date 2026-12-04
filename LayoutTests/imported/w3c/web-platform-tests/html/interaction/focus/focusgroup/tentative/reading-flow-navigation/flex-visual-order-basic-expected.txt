@@ -1,0 +1,6 @@
+item1
+item2
+item3
+
+FAIL Focusgroup navigation should respect reading-flow: flex-visual order instead of DOM order. assert_equals: From item3, right should move to item2 expected Element node <span id="item2" tabindex="0">item2</span> but got Element node <span id="item3" tabindex="0">item3</span>
+

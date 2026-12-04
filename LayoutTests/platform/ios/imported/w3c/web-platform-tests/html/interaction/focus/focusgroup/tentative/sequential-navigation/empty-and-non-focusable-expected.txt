@@ -1,0 +1,16 @@
+Before empty
+After empty
+Before non-focusable
+Non-focusable 1 Non-focusable 2
+After non-focusable
+Before disabled
+Disabled
+After disabled
+Before focusable container
+After focusable container
+
+FAIL Empty focusgroup is skipped during Tab navigation assert_equals: Tab skips empty focusgroup expected Element node <div id="after1" tabindex="0">After empty</div> but got Element node <div id="before1" tabindex="0">Before empty</div>
+FAIL Focusgroup with only non-focusable elements is skipped assert_equals: Tab skips focusgroup with only non-focusable elements expected Element node <div id="after2" tabindex="0">After non-focusable</div> but got Element node <div id="before2" tabindex="0">Before non-focusable</div>
+FAIL Focusgroup with only disabled elements is skipped assert_equals: Tab skips focusgroup with disabled elements expected Element node <div id="after3" tabindex="0">After disabled</div> but got Element node <div id="before3" tabindex="0">Before disabled</div>
+FAIL Focusable empty focusgroup container receives focus assert_equals: Tab focuses the focusgroup container itself when empty but focusable expected Element node <div id="container" tabindex="0" focusgroup="toolbar"></div> but got Element node <div id="before4" tabindex="0">Before focusable container...
+

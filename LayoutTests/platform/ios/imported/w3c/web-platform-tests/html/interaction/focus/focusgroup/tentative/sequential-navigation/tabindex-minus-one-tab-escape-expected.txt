@@ -1,0 +1,31 @@
+Before
+A
+Negative
+B
+After  Before
+A
+Negative
+B
+After  Before
+Outer A
+Inner A
+Negative
+Inner B
+Outer B
+After
+Seg1 A
+Negative
+Seg1 B  Opted out  Seg2 A  Seg2 B
+FG A item
+Negative
+FG B item
+
+FAIL Tab from tabindex=-1 exits focusgroup when focusgroupstart is present assert_equals: Tab from tabindex=-1 should exit the focusgroup, not land on focusgroupstart entry expected Element node <button id="after1" tabindex="0">After</button> but got Element node <div id="neg1" tabindex="-1">Negative</div>
+FAIL Shift+Tab from tabindex=-1 exits focusgroup when focusgroupstart is present assert_equals: Shift+Tab from tabindex=-1 should exit the focusgroup backward expected Element node <button id="before1" tabindex="0">Before</button> but got Element node <div id="neg1" tabindex="-1">Negative</div>
+FAIL Tab from tabindex=-1 exits focusgroup without focusgroupstart assert_equals: Tab from tabindex=-1 should exit the focusgroup (no focusgroupstart) expected Element node <button id="after2" tabindex="0">After</button> but got Element node <div id="neg2" tabindex="-1">Negative</div>
+FAIL Shift+Tab from tabindex=-1 exits focusgroup without focusgroupstart assert_equals: Shift+Tab from tabindex=-1 should exit the focusgroup backward (no focusgroupstart) expected Element node <button id="before2" tabindex="0">Before</button> but got Element node <div id="neg2" tabindex="-1">Negative</div>
+FAIL Tab from tabindex=-1 exits only the inner nested focusgroup assert_equals: Tab from tabindex=-1 inside nested focusgroup should exit to outer focusgroup entry expected Element node <button id="outer_b" tabindex="0">Outer B</button> but got Element node <div id="neg3" tabindex="-1">Negative</div>
+FAIL Tab from tabindex=-1 skips remaining segment items and enters opted-out barrier assert_equals: Tab from tabindex=-1 in first segment should skip to opted-out element (segment barrier) expected Element node <button id="opted_out5" tabindex="0">Opted out</button> but got Element node <div id="neg5" tabindex="-1">Negative</div>
+FAIL Tab from opted-out barrier reaches second segment entry assert_equals: Tab from opted-out element should reach second segment entry expected Element node <button id="seg2_a" tabindex="0">Seg2 A</button> but got Element node <button id="opted_out5" tabindex="0">Opted out</button>
+FAIL Tab from tabindex=-1 exits to sibling focusgroup assert_equals: Tab from tabindex=-1 should exit to next sibling focusgroup's entry expected Element node <button id="fg6b_item" tabindex="0">FG B item</button> but got Element node <div id="neg6" tabindex="-1">Negative</div>
+

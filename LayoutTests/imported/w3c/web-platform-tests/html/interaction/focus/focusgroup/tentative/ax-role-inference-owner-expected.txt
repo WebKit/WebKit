@@ -1,0 +1,8 @@
+Item
+Item
+Item
+
+FAIL Generic container focusgroup owner gets implied toolbar role assert_equals: expected "AXRole: AXToolbar" but got "AXRole: AXGroup"
+FAIL Explicit author role is preserved over implied focusgroup role assert_equals: expected "AXRole: AXList" but got "AXRole: AXGroup"
+PASS Native semantic list role is preserved over implied focusgroup role
+

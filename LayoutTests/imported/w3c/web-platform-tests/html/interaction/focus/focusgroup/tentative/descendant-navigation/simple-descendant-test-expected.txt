@@ -1,0 +1,6 @@
+Item 1
+Item 2 (nested)
+Item 3
+
+FAIL Simple descendant navigation should work assert_equals: Should navigate to nested item2 expected Element node <button id="item2" tabindex="0">Item 2 (nested)</button> but got Element node <button id="item1" tabindex="0">Item 1</button>
+

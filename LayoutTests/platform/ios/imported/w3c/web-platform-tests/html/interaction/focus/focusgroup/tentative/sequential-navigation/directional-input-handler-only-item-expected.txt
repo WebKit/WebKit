@@ -1,0 +1,7 @@
+Before
+
+After
+
+PASS Directional input does not work from native directional input handler even when it's the only item
+FAIL Segment with only native directional input handler navigates correctly based on focus state assert_equals: Tab from before should move to search expected Element node <input id="search" type="search" placeholder="Search"></i... but got Element node <button tabindex="0" id="before">Before</button>
+

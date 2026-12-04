@@ -1,0 +1,7 @@
+pop_before
+pop_entry  pop_invoker  pop_after_item
+pop_outside
+
+PASS Setup sanity: Tab from invoker enters manual popover
+FAIL Popover invoker: Shift+Tab from manual popover skips non-entry invoker assert_not_equals: Shift+Tab should NOT stop on the non-entry invoker got disallowed value Element node <button id="pop_invoker" popovertarget="pop1">pop_invoker...
+

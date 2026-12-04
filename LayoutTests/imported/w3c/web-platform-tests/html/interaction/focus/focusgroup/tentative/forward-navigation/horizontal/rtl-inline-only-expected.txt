@@ -1,0 +1,6 @@
+item1 item2 item3
+
+FAIL Left moves forward in RTL inline-only focusgroup. assert_equals: Left should move forward inline in RTL inline-only focusgroup expected Element node <span id="item2" tabindex="0">item2</span> but got Element node <span id="item1" tabindex="0">item1</span>
+FAIL Right moves backward in RTL inline-only focusgroup. assert_equals: Right should move backward inline in RTL inline-only focusgroup expected Element node <span id="item1" tabindex="0">item1</span> but got Element node <span id="item2" tabindex="0">item2</span>
+PASS Down and Up do not move focus in RTL inline-only focusgroup.
+

@@ -1,0 +1,8 @@
+item1 item2
+item3 item4
+item5 item6
+
+PASS 'none' after a behavior token opts out of focusgroup navigation
+PASS 'none' between other tokens opts out of focusgroup navigation
+PASS 'none' alone opts out of focusgroup navigation (baseline)
+

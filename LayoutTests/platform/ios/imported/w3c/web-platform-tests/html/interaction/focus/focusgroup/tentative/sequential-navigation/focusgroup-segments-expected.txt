@@ -1,0 +1,17 @@
+Before toolbar
+Bold (priority)  Italic  Help  Shortcuts  Underline (priority)
+After toolbar
+Before complex
+Item 1 (priority)
+Opted out 1
+Deeply opted out
+Opted out 2
+Item 2 (priority)  Item 3
+After complex
+
+FAIL Tab navigation through focusgroup segments - forward direction assert_equals: Tab from before should focus Bold (first focusgroup item) expected Element node <button tabindex="0" id="bold" type="button" focusgroupst... but got Element node <div id="before" tabindex="0">Before toolbar</div>
+FAIL Shift+Tab navigation through focusgroup segments - backward direction assert_equals: Shift+Tab from Help should focus Bold expected Element node <button tabindex="0" id="bold" type="button" focusgroupst... but got Element node <button tabindex="0" id="help" type="button">Help</button>
+FAIL Directional input navigation treats opted-out elements as if they don't exist assert_equals: Right should move from Bold to Italic expected Element node <button tabindex="0" id="italic" type="button">Italic</bu... but got Element node <button tabindex="0" id="bold" type="button" focusgroupst...
+FAIL Complex nested opt-out creates proper focusgroup segments assert_equals: Tab should enter at Item 1 expected Element node <button tabindex="0" id="item1" focusgroupstart="">Item 1... but got Element node <div id="before2" tabindex="0">Before complex</div>
+PASS Directional input does not work within opted-out focusgroup sections
+

@@ -1,0 +1,9 @@
+pop_before
+pop_entry  pop_invoker  pop_after_item
+pop_outside
+
+FAIL Setup sanity: Tab from invoker enters manual popover assert_equals: Tab from invoker should enter the popover expected Element node <button id="pop_inside">pop_inside</button> but got Element node <body><button id="pop_before">pop_before</button>
+<div fo...
+FAIL Popover invoker: Shift+Tab from manual popover skips non-entry invoker assert_equals: Shift+Tab should reach the focusgroup entry element expected Element node <button id="pop_entry" focusgroupstart="">pop_entry</button> but got Element node <body><button id="pop_before">pop_before</button>
+<div fo...
+

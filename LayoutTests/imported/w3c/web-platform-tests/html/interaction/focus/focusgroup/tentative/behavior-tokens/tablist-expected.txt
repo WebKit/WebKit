@@ -1,0 +1,21 @@
+tl1  tl2  tl3
+tlb1  tlb2  tlb3
+tlnw1  tlnw2  tlnw3
+
+FAIL tablist: Right navigates to the next item assert_equals: expected "tl2" but got "tl1"
+FAIL tablist: Left navigates to the previous item assert_equals: expected "tl1" but got "tl2"
+PASS tablist: Down blocked
+PASS tablist: Up blocked
+FAIL tablist: Right wraps at end assert_equals: expected "tl1" but got "tl3"
+FAIL tablist: Left wraps at start assert_equals: expected "tl3" but got "tl1"
+FAIL tablist block: Down navigates to the next item assert_equals: expected "tlb2" but got "tlb1"
+FAIL tablist block: Up navigates to the previous item assert_equals: expected "tlb1" but got "tlb2"
+PASS tablist block: Right blocked
+PASS tablist block: Left blocked
+FAIL tablist block: Down wraps at end assert_equals: expected "tlb1" but got "tlb3"
+FAIL tablist block: Up wraps at start assert_equals: expected "tlb3" but got "tlb1"
+FAIL tablist nowrap: Right navigates to the next item assert_equals: expected "tlnw2" but got "tlnw1"
+FAIL tablist nowrap: Left navigates to the previous item assert_equals: expected "tlnw1" but got "tlnw2"
+PASS tablist nowrap: Right does not wrap at end
+PASS tablist nowrap: Left does not wrap at start
+

@@ -1,0 +1,12 @@
+g1	g2
+g3	g4
+
+FAIL grid: Right moves to next column assert_equals: expected "g2" but got "g1"
+FAIL grid: Left moves to previous column assert_equals: expected "g1" but got "g2"
+FAIL grid: Down moves to same column next row assert_equals: expected "g3" but got "g1"
+FAIL grid: Up moves to same column previous row assert_equals: expected "g1" but got "g3"
+PASS grid: Right does not wrap at row end
+PASS grid: Left does not wrap at row start
+PASS grid: Down does not wrap at column end
+PASS grid: Up does not wrap at column start
+

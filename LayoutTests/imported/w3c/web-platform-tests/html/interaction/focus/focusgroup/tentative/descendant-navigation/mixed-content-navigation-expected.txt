@@ -1,0 +1,19 @@
+Item 1
+Section Title
+
+Some descriptive text that is not focusable
+
+Item 2
+More non-focusable content
+Nested non-focusable Item 3 More text
+List item (not focusable)
+Item 4
+Another list item
+Footer content
+
+Item 5
+
+FAIL Navigation should skip non-focusable descendants and only move between focusable items assert_equals: Should skip non-focusable content and navigate to item2 expected Element node <span id="item2" tabindex="0">Item 2</span> but got Element node <span id="item1" tabindex="0">Item 1</span>
+FAIL Backward navigation should skip non-focusable descendants assert_equals: Should navigate backward to link expected Element node <span id="item4" tabindex="0">Item 4</span> but got Element node <span id="item5" tabindex="0">Item 5</span>
+FAIL Vertical navigation should work correctly with mixed focusable/non-focusable content assert_equals: Vertical navigation should work with mixed content expected Element node <span id="item2" tabindex="0">Item 2</span> but got Element node <span id="item1" tabindex="0">Item 1</span>
+
