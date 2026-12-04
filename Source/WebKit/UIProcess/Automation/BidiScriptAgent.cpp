@@ -834,15 +834,8 @@ void BidiScriptAgent::executePreloadScriptsForContext(const String& browsingCont
             if (!page)
                 continue; // Skip if page no longer exists
 
-            // Get the user context ID for this browsing context
-            String pageUserContextID;
-            if (page->sessionID() == PAL::SessionID::defaultSessionID())
-                pageUserContextID = "default"_s;
-            else
-                pageUserContextID = makeString(hex(page->sessionID().toUInt64(), 16));
-
             // Check if the script's userContexts list includes this context
-            if (!scriptInfo.userContexts->contains(pageUserContextID))
+            if (!scriptInfo.userContexts->contains(session->bidiUserContextForPage(*page)))
                 continue;
         }
 
@@ -883,6 +876,9 @@ Ref<Inspector::Protocol::BidiScript::RealmInfo> BidiScriptAgent::createProtocolR
 
     if (activeRealm.context)
         realmInfo->setContext(*activeRealm.context);
+
+    if (!activeRealm.userContext.isNull())
+        realmInfo->setUserContext(activeRealm.userContext);
 
     if (!activeRealm.owners.isEmpty()) {
         auto owners = JSON::ArrayOf<String>::create();
@@ -941,7 +937,8 @@ std::optional<RealmIdentifier> BidiScriptAgent::registerDedicatedWorkerRealm(con
         { },
         { },
         emitCreatedEvent,
-        std::nullopt
+        std::nullopt,
+        { }
     };
     realmInfo.owners.append(ownerRealmIdentifier);
     realmInfo.associatedTopLevelContexts = ownerRealmIterator->value.associatedTopLevelContexts;
@@ -1111,7 +1108,8 @@ void BidiScriptAgent::sendRealmCreatedEvent(RealmIdentifier realmIdentifier, con
             originStringFromSecurityOriginData(realmInfo.origin),
             realmInfo.type,
             realmInfo.context.value_or(nullString()),
-            WTF::move(ownerRealms)
+            WTF::move(ownerRealms),
+            realmInfo.userContext
         );
     });
 }
@@ -1137,6 +1135,13 @@ void BidiScriptAgent::notifyRealmCreatedFromBrowsingContext(RealmIdentifier real
 
     m_browsingContextToRealmId.set(browsingContext, realmIdentifier);
 
+    // Only window realms have a user context: the one of the page their browsing context is in.
+    String userContext;
+    if (RefPtr session = m_session) {
+        if (RefPtr page = session->webPageProxyForHandle(topLevelContext))
+            userContext = session->bidiUserContextForPage(*page);
+    }
+
     RealmInfo realmInfo {
         origin.isolatedCopy(),
         Inspector::Protocol::BidiScript::RealmType::Window,
@@ -1144,7 +1149,8 @@ void BidiScriptAgent::notifyRealmCreatedFromBrowsingContext(RealmIdentifier real
         { },
         { },
         true,
-        frameIdentifier
+        frameIdentifier,
+        WTF::move(userContext)
     };
     realmInfo.associatedTopLevelContexts.add(topLevelContext);
     auto addResult = m_activeRealms.set(realmIdentifier, WTF::move(realmInfo));

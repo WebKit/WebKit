@@ -398,6 +398,8 @@ public:
     String effectiveHandleForWebFrameProxy(const WebFrameProxy&);
 #if ENABLE(WEBDRIVER_BIDI)
     HashSet<String> bidiSubscriptionScopeForFrame(const WebFrameProxy&) const;
+    String bidiUserContextForPage(const WebPageProxy&);
+    String bidiUserContextForFrame(const WebFrameProxy&);
 #endif
     String handleForWebFrameID(std::optional<WebCore::FrameIdentifier>);
     String handleForWebPageProxy(const WebPageProxy&);
