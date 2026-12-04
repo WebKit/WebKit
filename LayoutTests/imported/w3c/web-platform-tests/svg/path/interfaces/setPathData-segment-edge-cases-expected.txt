@@ -1,0 +1,9 @@
+
+PASS setPathData() does not accept the B command
+PASS setPathData() does not accept the b command
+PASS setPathData() does not accept the R command
+PASS setPathData() does not accept the r command
+PASS setPathData() keeps an arc with a negative radius
+PASS setPathData() keeps an arc with zero radii
+PASS setPathData() keeps segments after a closepath
+
