@@ -202,7 +202,6 @@ webkit.org/b/321957 [ release sequoia ] TestWebKitAPI.IsolatedSiteStore.Persists
 rdar://137526107 [ mac debug ] TestWebKitAPI.JavaScriptCore.IncrementalSweeperMainThread [ Skip ]
 rdar://137526107 [ mac debug ] TestWebKitAPI.JavaScriptCore.IncrementalSweeperSecondaryThread [ Skip ]
 rdar://163669257 [ ios ] TestWebKitAPI.KeyboardInputTests.SelectionClipRectsWhenPresentingInputView [ Skip ]
-webkit.org/b/330993 [ mac debug siteisolation ] TestWebKitAPI.LoadWebArchive.WebArchiveToSiteAndBack [ Crash ]
 rdar://136524076 [ mac ] TestWebKitAPI.LockdownMode.SVGFonts [ Skip ]
 webkit.org/b/260897 TestWebKitAPI.LoggingTest.Logger [ Skip ]
 webkit.org/b/260897 TestWebKitAPI.LoggingTest.LoggerHelper [ Skip ]
