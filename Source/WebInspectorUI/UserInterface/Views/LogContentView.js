@@ -146,6 +146,39 @@ WI.LogContentView = class LogContentView extends WI.ContentView
         WI.Frame.addEventListener(WI.Frame.Event.ProvisionalLoadStarted, this._provisionalLoadStarted, this);
 
         WI.settings.clearLogOnNavigate.addEventListener(WI.Setting.Event.Changed, this._handleClearLogOnNavigateSettingChanged, this);
+
+        this._cachedOrderedMessageElements = null;
+        this._topLevelItems = [];
+
+        this._virtualizedGroupForElement = new Map;
+        this._virtualizedItemForElement = new Map;
+        this._virtualizedSpacersForSessionElement = new Map;
+        this._virtualizedItemsShouldAttach = true;
+        this._virtualizedItemsDirty = false;
+        this._virtualizedScrollTop = NaN;
+
+        this._updateVirtualizedElementsDebouncer = new Debouncer(() => {
+            this._updateVirtualizedElements(false);
+        });
+        WI.settings.experimentalConsoleVirtualization.addEventListener(WI.Setting.Event.Changed, function(event) {
+            this._updateVirtualizedElementsDebouncer.delayForFrame();
+        }, this);
+        this.messagesElement.addEventListener(WI.View.Event.ContentResized, (event) => {
+            if (this.messagesElement.contains(event.target))
+                this._updateVirtualizedElementsDebouncer.delayForFrame();
+        });
+        this._handleSelectionChange = (event) => {
+            this._updateVirtualizedElementsDebouncer.delayForFrame();
+        };
+
+        let updateVirtualizedElementsThrottler = new Throttler(() => {
+            this._updateVirtualizedElements(true);
+        }, 1000 / 16);
+        this.messagesElement.addEventListener("scroll", function(event) {
+            updateVirtualizedElementsThrottler.fire();
+        });
+
+        this._cachedScrollTop = 0;
     }
 
     // Public
@@ -202,7 +235,63 @@ WI.LogContentView = class LogContentView extends WI.ContentView
     {
         super.attached();
 
+        if (this._cachedScrollTop && !this.messagesElement.scrollTop)
+            this.messagesElement.scrollTop = this._cachedScrollTop;
+
         this._logViewController.renderPendingMessages();
+
+        this._updateVirtualizedElementsDebouncer.delayForFrame();
+
+        WI.ConsoleGroup.addEventListener(WI.ConsoleGroup.Event.DisclosureChanged, this._handleVirtualizedElementChanged, this);
+        WI.ConsoleMessageView.addEventListener(WI.ConsoleMessageView.Event.ImageLoaded, this._handleVirtualizedElementChanged, this);
+        WI.ConsoleMessageView.addEventListener(WI.ConsoleMessageView.Event.ImageFailed, this._handleVirtualizedElementChanged, this);
+        WI.ConsoleMessageView.addEventListener(WI.ConsoleMessageView.Event.LocationChanged, this._handleVirtualizedElementChanged, this);
+        WI.ConsoleMessageView.addEventListener(WI.ConsoleMessageView.Event.DisclosureChanged, this._handleVirtualizedElementChanged, this);
+        WI.ErrorObjectView.addEventListener(WI.ErrorObjectView.Event.DisclosureChanged, this._handleVirtualizedElementChanged, this);
+        WI.ErrorObjectView.addEventListener(WI.ErrorObjectView.Event.StackChanged, this._handleVirtualizedElementChanged, this);
+        WI.ObjectTreeView.addEventListener(WI.ObjectTreeView.Event.DisclosureChanged, this._handleVirtualizedElementChanged, this);
+        WI.ObjectTreeView.addEventListener(WI.ObjectTreeView.Event.Updated, this._handleVirtualizedElementChanged, this);
+        WI.TreeOutline.addEventListener(WI.TreeOutline.Event.ElementAdded, this._handleVirtualizedElementChanged, this);
+        WI.TreeOutline.addEventListener(WI.TreeOutline.Event.ElementDidChange, this._handleVirtualizedElementChanged, this);
+        WI.TreeOutline.addEventListener(WI.TreeOutline.Event.ElementRemoved, this._handleVirtualizedElementChanged, this);
+        WI.TreeOutline.addEventListener(WI.TreeOutline.Event.ElementRevealed, this._handleVirtualizedElementChanged, this);
+        WI.TreeOutline.addEventListener(WI.TreeOutline.Event.ElementDisclosureDidChanged, this._handleVirtualizedElementChanged, this);
+        WI.TreeOutline.addEventListener(WI.TreeOutline.Event.ElementVisibilityDidChange, this._handleVirtualizedElementChanged, this);
+        document.addEventListener("selectionchange", this._handleSelectionChange);
+    }
+
+    detached()
+    {
+        WI.ConsoleGroup.removeEventListener(WI.ConsoleGroup.Event.DisclosureChanged, this._handleVirtualizedElementChanged, this);
+        WI.ConsoleMessageView.removeEventListener(WI.ConsoleMessageView.Event.ImageLoaded, this._handleVirtualizedElementChanged, this);
+        WI.ConsoleMessageView.removeEventListener(WI.ConsoleMessageView.Event.ImageFailed, this._handleVirtualizedElementChanged, this);
+        WI.ConsoleMessageView.removeEventListener(WI.ConsoleMessageView.Event.LocationChanged, this._handleVirtualizedElementChanged, this);
+        WI.ConsoleMessageView.removeEventListener(WI.ConsoleMessageView.Event.DisclosureChanged, this._handleVirtualizedElementChanged, this);
+        WI.ErrorObjectView.removeEventListener(WI.ErrorObjectView.Event.DisclosureChanged, this._handleVirtualizedElementChanged, this);
+        WI.ErrorObjectView.removeEventListener(WI.ErrorObjectView.Event.StackChanged, this._handleVirtualizedElementChanged, this);
+        WI.ObjectTreeView.removeEventListener(WI.ObjectTreeView.Event.DisclosureChanged, this._handleVirtualizedElementChanged, this);
+        WI.ObjectTreeView.removeEventListener(WI.ObjectTreeView.Event.Updated, this._handleVirtualizedElementChanged, this);
+        WI.TreeOutline.removeEventListener(WI.TreeOutline.Event.ElementAdded, this._handleVirtualizedElementChanged, this);
+        WI.TreeOutline.removeEventListener(WI.TreeOutline.Event.ElementDidChange, this._handleVirtualizedElementChanged, this);
+        WI.TreeOutline.removeEventListener(WI.TreeOutline.Event.ElementRemoved, this._handleVirtualizedElementChanged, this);
+        WI.TreeOutline.removeEventListener(WI.TreeOutline.Event.ElementRevealed, this._handleVirtualizedElementChanged, this);
+        WI.TreeOutline.removeEventListener(WI.TreeOutline.Event.ElementDisclosureDidChanged, this._handleVirtualizedElementChanged, this);
+        WI.TreeOutline.removeEventListener(WI.TreeOutline.Event.ElementVisibilityDidChange, this._handleVirtualizedElementChanged, this);
+        document.removeEventListener("selectionchange", this._handleSelectionChange);
+
+        this._cachedScrollTop = this.messagesElement.scrollTop;
+
+        this._updateVirtualizedElementsDebouncer.cancel();
+
+        super.detached();
+    }
+
+    sizeDidChange()
+    {
+        super.sizeDidChange();
+
+        this._virtualizedItemsDirty = true;
+        this._updateVirtualizedElementsDebouncer.delayForFrame();
     }
 
     closed()
@@ -237,8 +326,10 @@ WI.LogContentView = class LogContentView extends WI.ContentView
         case WI.ConsoleMessage.MessageType.EndGroup:
             if (this._nestingLevel > 0)
                 --this._nestingLevel;
-            break;
+            return;
         }
+
+        let addedMessageElements = this._registerMessageElement(messageView.element);
 
         function clearFocusableChildren() {
             for (let focusableElement of messageView.element.querySelectorAll("[tabindex]"))
@@ -257,8 +348,7 @@ WI.LogContentView = class LogContentView extends WI.ContentView
                 this._scopeBar.item(WI.LogContentView.Scopes.Evaluations).toggle(true, {extendSelection: true});
         }
 
-        console.assert(messageView.element instanceof Element);
-        this._filterMessageElements([messageView.element]);
+        this._filterMessageElements(addedMessageElements);
 
         if (this._isMessageFilteredOut(messageView.element)) {
             this._immediatelyHiddenMessages.add(messageView);
@@ -266,6 +356,8 @@ WI.LogContentView = class LogContentView extends WI.ContentView
         }
 
         this._lastMessageView = messageView;
+
+        this._updateVirtualizedElementsDebouncer.delayForFrame();
     }
 
     get supportsSearch() { return true; }
@@ -428,26 +520,29 @@ WI.LogContentView = class LogContentView extends WI.ContentView
 
     _formatMessagesAsData(onlySelected)
     {
-        var messages = this._allMessageElements();
-
-        if (onlySelected) {
-            messages = messages.filter(function(message) {
-                return message.classList.contains(WI.LogContentView.SelectedStyleClassName);
-            });
+        if (!this._virtualizedItemsShouldAttach) {
+            this._attachVirtualizedItems();
+            this._virtualizedItemsShouldAttach = true;
+            this._updateVirtualizedElementsDebouncer.delayForFrame();
         }
+
+        let messageElements = this._orderedMessageElements;
+
+        if (onlySelected)
+            messageElements = messageElements.filter((message) => message.classList.contains(WI.LogContentView.SelectedStyleClassName));
 
         var data = "";
 
-        var isPrefixOptional = messages.length <= 1 && onlySelected;
-        messages.forEach(function(messageElement, index) {
+        let isPrefixOptional = messageElements.length <= 1 && onlySelected;
+        for (let messageElement of messageElements) {
             var messageView = messageElement.__messageView || messageElement.__commandView;
             if (!messageView)
-                return;
+                continue;
 
-            if (index > 0)
+            if (data)
                 data += "\n";
             data += messageView.toClipboardString(isPrefixOptional);
-        });
+        }
 
         return data;
     }
@@ -459,7 +554,7 @@ WI.LogContentView = class LogContentView extends WI.ContentView
             return;
         }
 
-        for (let messageElement of this._allMessageElements()) {
+        for (let messageElement of this._orderedMessageElements) {
             if (messageElement.__messageView)
                 messageElement.__messageView.clearSessionState();
         }
@@ -528,6 +623,9 @@ WI.LogContentView = class LogContentView extends WI.ContentView
         let {target, count, timestamp} = event.data;
         if (!this._logViewController.updatePreviousMessageRepeatCount(target, count, timestamp))
             return;
+
+        this._virtualizedItemsDirty = true;
+        this._updateVirtualizedElementsDebouncer.delayForFrame();
 
         if (this._lastMessageView) {
             if (this._isMessageVisible(this._lastMessageView.element))
@@ -792,7 +890,7 @@ WI.LogContentView = class LogContentView extends WI.ContentView
         if (shouldScrollIntoView && !alreadySelectedMessage) {
             let lastMessage = this._selectedMessages.lastValue;
             if (lastMessage)
-                lastMessage.scrollIntoViewIfNeeded();
+                this._revealElement(lastMessage, true);
         }
     }
 
@@ -813,6 +911,12 @@ WI.LogContentView = class LogContentView extends WI.ContentView
 
         if (this._isMessageFilteredOut(node))
             return false;
+
+        let item = this._virtualizedItemForElement.get(message.classList.contains("console-group-title") ? message.parentElement : message);
+        for (let parent = item?.parentGroup; parent; parent = parent.parentGroup) {
+            if (parent.element.classList.contains("collapsed") || parent.element.classList.contains(WI.LogContentView.FilteredOutStyleClassName))
+                return false;
+        }
 
         if (message.classList.contains("console-group-title"))
             node = node.parentNode.parentNode;
@@ -852,14 +956,9 @@ WI.LogContentView = class LogContentView extends WI.ContentView
         }
     }
 
-    _allMessageElements()
-    {
-        return Array.from(this.messagesElement.querySelectorAll(".console-message, .console-user-command"));
-    }
-
     _unfilteredMessageElements()
     {
-        return this._allMessageElements().filter(function(message) {
+        return this._orderedMessageElements.filter(function(message) {
             return !message.classList.contains(WI.LogContentView.FilteredOutStyleClassName);
         });
     }
@@ -878,7 +977,7 @@ WI.LogContentView = class LogContentView extends WI.ContentView
 
     _logCleared(event)
     {
-        for (let messageElement of this._allMessageElements()) {
+        for (let messageElement of this._orderedMessageElements) {
             if (messageElement.__messageView)
                 messageElement.__messageView.clearSessionState();
         }
@@ -888,6 +987,8 @@ WI.LogContentView = class LogContentView extends WI.ContentView
         this._nestingLevel = 0;
         this._selectedMessages = [];
         this._immediatelyHiddenMessages.clear();
+
+        this._resetVirtualizedElements();
 
         if (this._currentSearchQuery)
             this.performSearch(this._currentSearchQuery);
@@ -930,12 +1031,14 @@ WI.LogContentView = class LogContentView extends WI.ContentView
 
     _messageSourceBarSelectionDidChange(event)
     {
-        this._filterMessageElements(this._allMessageElements());
+        this._virtualizedItemsDirty = true;
+        this._filterMessageElements(this._orderedMessageElements);
     }
 
     _scopeBarSelectionDidChange(event)
     {
-        this._filterMessageElements(this._allMessageElements());
+        this._virtualizedItemsDirty = true;
+        this._filterMessageElements(this._orderedMessageElements);
 
         this._showOrHideConditionallyVisibleScopeBarItemsAsNeeded();
     }
@@ -960,6 +1063,8 @@ WI.LogContentView = class LogContentView extends WI.ContentView
         }, this);
 
         this.performSearch(this._currentSearchQuery);
+
+        this._updateVirtualizedElementsDebouncer.delayForFrame();
     }
 
     _updateOtherFiltersNavigationItemState()
@@ -1102,6 +1207,8 @@ WI.LogContentView = class LogContentView extends WI.ContentView
             currentMessage.__messageView.collapse();
             event.preventDefault();
         }
+
+        this._updateVirtualizedElementsDebouncer.delayForFrame();
     }
 
     _rightArrowWasPressed(event)
@@ -1117,6 +1224,8 @@ WI.LogContentView = class LogContentView extends WI.ContentView
             currentMessage.__messageView.expand();
             event.preventDefault();
         }
+
+        this._updateVirtualizedElementsDebouncer.delayForFrame();
     }
 
     _commandEnterWasPressed(event)
@@ -1182,6 +1291,13 @@ WI.LogContentView = class LogContentView extends WI.ContentView
         this._selectedSearchMatchIsValid = false;
         this._selectedSearchMatch = null;
         let numberOfResults = 0;
+
+        if (this.hasPerformedSearch && !this._virtualizedItemsShouldAttach) {
+            this._attachVirtualizedItems();
+            this._virtualizedItemsShouldAttach = true;
+        }
+
+        this._updateVirtualizedElementsDebouncer.delayForFrame();
 
         if (this._currentSearchQuery === "") {
             this.element.classList.remove(WI.LogContentView.SearchInProgressStyleClassName);
@@ -1278,7 +1394,7 @@ WI.LogContentView = class LogContentView extends WI.ContentView
         this._selectedSearchMatch = this._searchMatches[index];
         this._selectedSearchMatch.highlight.classList.add(WI.LogContentView.SelectedStyleClassName);
 
-        this._selectedSearchMatch.message.scrollIntoViewIfNeeded(false);
+        this._revealElement(this._selectedSearchMatch.message);
     }
 
     _provisionalLoadStarted()
@@ -1357,6 +1473,418 @@ WI.LogContentView = class LogContentView extends WI.ContentView
             let item = this._scopeBar.item(scope);
             item.hidden = !item.selected && !this._scopesWithMessages.has(scope);
         }
+    }
+
+    get _virtualized()
+    {
+        if (!WI.settings.experimentalConsoleVirtualization.value || !this.isAttached || this.hasPerformedSearch || this._virtualizedItemForElement.size <= 100)
+            return false;
+
+        let selection = window.getSelection();
+        return selection?.isCollapsed !== false || (!this.messagesElement.contains(selection.anchorNode) && !this.messagesElement.contains(selection.focusNode));
+    }
+
+    get _orderedMessageElements()
+    {
+        if (!this._cachedOrderedMessageElements) {
+            this._cachedOrderedMessageElements = [];
+            let appendItems = (items) => {
+                for (let item of items) {
+                    let group = this._virtualizedGroupForElement.get(item.element);
+                    if (group) {
+                        this._cachedOrderedMessageElements.push(group.headerElement);
+                        appendItems(group.items);
+                    } else
+                        this._cachedOrderedMessageElements.push(item.element);
+                }
+            };
+            appendItems(this._topLevelItems);
+        }
+        return this._cachedOrderedMessageElements;
+    }
+
+    _resetVirtualizedElements()
+    {
+        this._cachedOrderedMessageElements = null;
+        this._topLevelItems = [];
+        this._virtualizedGroupForElement.clear();
+        this._virtualizedItemForElement.clear();
+        this._virtualizedSpacersForSessionElement.clear();
+        this._virtualizedItemsShouldAttach = true;
+        this._virtualizedItemsDirty = false;
+        this._virtualizedScrollTop = NaN;
+        this._updateVirtualizedElementsDebouncer.cancel();
+    }
+
+    _registerMessageElement(element)
+    {
+        let addedMessageElements = [];
+        if (!element.parentElement)
+            return addedMessageElements;
+
+        let sessionElement = element.closest(".console-session");
+        for (let ancestor = element.parentElement; ancestor && !sessionElement; ancestor = ancestor.parentElement)
+            sessionElement = this._virtualizedGroupForElement.get(ancestor)?.sessionElement;
+        if (!sessionElement)
+            return addedMessageElements;
+
+        this._virtualizedSpacersForSessionElement.getOrInsertComputed(sessionElement, function() {
+            let topElement = document.createElement("div");
+            topElement.className = "console-virtualization-spacer";
+
+            let bottomElement = document.createElement("div");
+            bottomElement.className = "console-virtualization-spacer";
+
+            return {
+                headerHeight: 0,
+                headerElement: sessionElement.querySelector(".console-session-header"),
+                topElement,
+                bottomElement,
+            };
+        });
+
+        let item = this._registerVirtualizedItem(element, sessionElement, addedMessageElements);
+        if (item)
+            this._virtualizedItemsDirty ||= !item.element.isConnected;
+
+        this._cachedOrderedMessageElements = null;
+        return addedMessageElements;
+    }
+
+    _registerVirtualizedItem(element, sessionElement, addedMessageElements)
+    {
+        let groupElement = element.classList.contains("console-group-title") ? element.parentElement : null;
+        let itemElement = groupElement || element;
+
+        let items = this._topLevelItems;
+        let parentElement = itemElement.parentElement;
+        let parentGroup = null;
+        if (parentElement?.classList.contains("console-group-messages")) {
+            let parentGroupElement = parentElement.parentElement;
+            parentGroup = this._virtualizedItemForElement.get(parentGroupElement) || this._registerVirtualizedItem(parentGroupElement.firstElementChild, sessionElement, addedMessageElements);
+            items = this._virtualizedGroupForElement.get(parentGroupElement).items;
+        } else if (parentElement !== sessionElement)
+            return null;
+
+        let existing = this._virtualizedItemForElement.get(itemElement);
+        if (existing) {
+            if (existing.parentGroup !== parentGroup || existing.sessionElement !== sessionElement) {
+                let previousItems = existing.parentGroup ? this._virtualizedGroupForElement.get(existing.parentGroup.element).items : this._topLevelItems;
+                previousItems.remove(existing);
+                items.push(existing);
+                existing.parentGroup = parentGroup;
+                existing.sessionElement = sessionElement;
+                this._virtualizedItemsDirty = true;
+            }
+            return existing;
+        }
+
+        let item = {element: itemElement, sessionElement, parentGroup, height: NaN};
+        items.push(item);
+        this._virtualizedItemForElement.set(itemElement, item);
+        addedMessageElements.push(element);
+
+        if (groupElement) {
+            let topElement = document.createElement("div");
+            topElement.className = "console-virtualization-spacer";
+
+            let bottomElement = document.createElement("div");
+            bottomElement.className = "console-virtualization-spacer";
+
+            let messagesElement = groupElement.querySelector(":scope > .console-group-messages");
+
+            this._virtualizedGroupForElement.set(groupElement, {
+                items: [],
+                sessionElement,
+                headerElement: element,
+                headerHeight: WI.ConsoleMessageView.MinimumHeight,
+                messagesElement,
+                spacers: {topElement, bottomElement, headerElement: null},
+            });
+
+            for (let child of messagesElement.children)
+                this._registerVirtualizedItem(child.classList.contains("console-group") ? child.firstElementChild : child, sessionElement, addedMessageElements);
+        }
+        return item;
+    }
+
+    _itemHeight(item)
+    {
+        if (item.element.classList.contains(WI.LogContentView.FilteredOutStyleClassName))
+            return 0;
+        let group = this._virtualizedGroupForElement.get(item.element);
+        if (group) {
+            let headerHeight = this._isMessageFilteredOut(group.headerElement) ? 0 : group.headerHeight;
+            if (item.element.classList.contains("collapsed"))
+                return headerHeight;
+            return headerHeight + group.items.reduce((height, child) => height + this._itemHeight(child), 0);
+        }
+        return isNaN(item.height) ? WI.ConsoleMessageView.MinimumHeight : item.height;
+    }
+
+    _updateVirtualizedElements(scrolling)
+    {
+        if (!this._virtualized) {
+            if (!this._virtualizedItemsShouldAttach) {
+                this._attachVirtualizedItems();
+                this._virtualizedItemsShouldAttach = true;
+            }
+            return;
+        }
+
+        let viewportHeight = this.messagesElement.clientHeight;
+        if (!viewportHeight)
+            return;
+
+        let shouldScrollToBottom = this._virtualizedItemsDirty && this._logViewController.isScrolledToBottom();
+        if (this._virtualizedItemsDirty) {
+            this._attachVirtualizedItems();
+            this._virtualizedItemsDirty = false;
+            scrolling = false;
+        }
+
+        let scrollTop = this.messagesElement.scrollTop;
+        if (scrolling && Math.abs(scrollTop - this._virtualizedScrollTop) < viewportHeight)
+            return;
+
+        this._virtualizedScrollTop = scrollTop;
+
+        this._virtualizedItemsShouldAttach = false;
+
+        for (let spacers of this._virtualizedSpacersForSessionElement.values()) {
+            if (spacers.headerElement?.isConnected)
+                spacers.headerHeight = spacers.headerElement.offsetHeight;
+        }
+        this._measureVirtualizedItems(this._topLevelItems, scrolling);
+
+        let extraOffset = viewportHeight * 2;
+        let minimumOffset = scrollTop - extraOffset;
+        let maximumOffset = scrollTop + viewportHeight + extraOffset;
+
+        let stateForSession = new Map;
+        let firstVisibleItem = null;
+        let offset = 0;
+        let currentSessionElement = null;
+        let currentSessionState = null;
+        for (let item of this._topLevelItems) {
+            if (item.sessionElement !== currentSessionElement) {
+                offset += this._virtualizedSpacersForSessionElement.get(item.sessionElement)?.headerHeight || 0;
+                currentSessionState = stateForSession.getOrInsert(item.sessionElement, {top: 0, bottom: 0, elements: []});
+                currentSessionElement = item.sessionElement;
+            }
+
+            let height = this._itemHeight(item);
+            if (offset + height < minimumOffset)
+                currentSessionState.top += height;
+            else if (offset > maximumOffset)
+                currentSessionState.bottom += height;
+            else
+                currentSessionState.elements.push(item.element);
+
+            if (!firstVisibleItem && offset + height > scrollTop)
+                firstVisibleItem = this._virtualizedItemAtOffset(item, scrollTop - offset);
+
+            offset += height;
+        }
+
+        let firstVisibleItemOffsetTop = firstVisibleItem?.element.isConnected ? firstVisibleItem.element.totalOffsetTop : NaN;
+
+        for (let [sessionElement, spacers] of this._virtualizedSpacersForSessionElement) {
+            if (sessionElement.isConnected)
+                this._updateVirtualizedElement(sessionElement, spacers, stateForSession.get(sessionElement));
+        }
+
+        offset = 0;
+        currentSessionElement = null;
+        for (let item of this._topLevelItems) {
+            if (item.sessionElement !== currentSessionElement) {
+                offset += this._virtualizedSpacersForSessionElement.get(item.sessionElement)?.headerHeight || 0;
+                currentSessionElement = item.sessionElement;
+            }
+            this._updateVirtualizedGroup(item, offset, minimumOffset, maximumOffset);
+            offset += this._itemHeight(item);
+        }
+
+        if (!isNaN(firstVisibleItemOffsetTop) && firstVisibleItem.element.isConnected) {
+            let delta = firstVisibleItem.element.totalOffsetTop - firstVisibleItemOffsetTop;
+            if (Math.abs(delta) >= 1)
+                this.messagesElement.scrollTop += delta;
+        }
+
+        if (shouldScrollToBottom)
+            this._logViewController.scrollToBottom();
+    }
+
+    _measureVirtualizedItems(items, scrolling)
+    {
+        for (let item of items) {
+            let group = this._virtualizedGroupForElement.get(item.element);
+            if (group) {
+                if (group.headerElement.isConnected)
+                    group.headerHeight = group.headerElement.offsetHeight;
+                if (!item.element.classList.contains("collapsed"))
+                    this._measureVirtualizedItems(group.items, scrolling);
+            } else if ((!scrolling || isNaN(item.height)) && item.element.isConnected && !item.element.classList.contains(WI.LogContentView.FilteredOutStyleClassName))
+                item.height = item.element.offsetHeight;
+        }
+    }
+
+    _updateVirtualizedGroup(item, offset, minimumOffset, maximumOffset)
+    {
+        let group = this._virtualizedGroupForElement.get(item.element);
+        if (!group || !item.element.isConnected || item.element.classList.contains("collapsed") || item.element.classList.contains(WI.LogContentView.FilteredOutStyleClassName))
+            return;
+
+        offset += group.headerHeight;
+        let state = {top: 0, bottom: 0, elements: []};
+        let childOffsets = [];
+        for (let child of group.items) {
+            childOffsets.push(offset);
+            let height = this._itemHeight(child);
+            if (offset + height < minimumOffset)
+                state.top += height;
+            else if (offset > maximumOffset)
+                state.bottom += height;
+            else
+                state.elements.push(child.element);
+            offset += height;
+        }
+
+        this._updateVirtualizedElement(group.messagesElement, group.spacers, state);
+        for (let index = 0; index < group.items.length; ++index)
+            this._updateVirtualizedGroup(group.items[index], childOffsets[index], minimumOffset, maximumOffset);
+    }
+
+    _virtualizedItemAtOffset(item, offset)
+    {
+        let group = this._virtualizedGroupForElement.get(item.element);
+        if (!group || item.element.classList.contains("collapsed") || offset < group.headerHeight)
+            return item;
+
+        offset -= group.headerHeight;
+        for (let child of group.items) {
+            let height = this._itemHeight(child);
+            if (offset < height)
+                return this._virtualizedItemAtOffset(child, offset);
+            offset -= height;
+        }
+        return item;
+    }
+
+    _virtualizedOffsetForElement(element, items, offset)
+    {
+        let previousSessionElement = null;
+        for (let item of items) {
+            if (items === this._topLevelItems && item.sessionElement !== previousSessionElement) {
+                offset += this._virtualizedSpacersForSessionElement.get(item.sessionElement)?.headerHeight || 0;
+                previousSessionElement = item.sessionElement;
+            }
+
+            let group = this._virtualizedGroupForElement.get(item.element);
+            if (group) {
+                if (group.headerElement.contains(element))
+                    return offset;
+                let childOffset = this._virtualizedOffsetForElement(element, group.items, offset + group.headerHeight);
+                if (!isNaN(childOffset)) {
+                    item.element.classList.remove("collapsed");
+                    return childOffset;
+                }
+            } else if (item.element.contains(element))
+                return offset;
+
+            offset += this._itemHeight(item);
+        }
+        return NaN;
+    }
+
+    _updateVirtualizedElement(sessionElement, spacers, state)
+    {
+        let desired = new Set(state?.elements || []);
+
+        for (let child = sessionElement.firstElementChild; child; ) {
+            let next = child.nextElementSibling;
+            if (child !== spacers.headerElement && child !== spacers.topElement && child !== spacers.bottomElement && !desired.has(child))
+                child.remove();
+            child = next;
+        }
+
+        if (state) {
+            spacers.topElement.style.height = state.top + "px";
+            spacers.bottomElement.style.height = state.bottom + "px";
+        }
+
+        let anchor = spacers.headerElement;
+        function attach(element) {
+            let reference = anchor ? anchor.nextSibling : sessionElement.firstChild;
+            if (reference !== element)
+                sessionElement.insertBefore(element, reference);
+            anchor = element;
+        }
+        attach(spacers.topElement);
+        for (let element of (state?.elements || []))
+            attach(element);
+        attach(spacers.bottomElement);
+    }
+
+    _attachVirtualizedItems()
+    {
+        let elementsForSessionElement = new Multimap;
+        for (let item of this._topLevelItems)
+            elementsForSessionElement.add(item.sessionElement, item.element);
+
+        for (let [sessionElement, spacers] of this._virtualizedSpacersForSessionElement) {
+            spacers.topElement.remove();
+            spacers.bottomElement.remove();
+
+            let anchor = spacers.headerElement;
+            for (let element of (elementsForSessionElement.get(sessionElement) || [])) {
+                let reference = anchor ? anchor.nextSibling : sessionElement.firstChild;
+                if (reference !== element)
+                    sessionElement.insertBefore(element, reference);
+                anchor = element;
+            }
+        }
+
+        for (let group of this._virtualizedGroupForElement.values())
+            this._updateVirtualizedElement(group.messagesElement, group.spacers, {top: 0, bottom: 0, elements: group.items.map((item) => item.element)});
+
+        for (let group of this._virtualizedGroupForElement.values()) {
+            group.spacers.topElement.remove();
+            group.spacers.bottomElement.remove();
+        }
+    }
+
+    _handleVirtualizedElementChanged(event)
+    {
+        for (let element = event.target.element; element; element = element.parentElement) {
+            let item = this._virtualizedItemForElement.get(element);
+            if (!item)
+                continue;
+
+            this._virtualizedItemsDirty ||= !element.isConnected;
+            this._updateVirtualizedElementsDebouncer.delayForFrame();
+            return;
+        }
+    }
+
+    _revealElement(element, centerIfNeeded)
+    {
+        if (!element.isConnected && this._virtualized) {
+            let offset = this._virtualizedOffsetForElement(element, this._topLevelItems, 0);
+            if (!isNaN(offset)) {
+                let viewportHeight = this.messagesElement.clientHeight;
+                this.messagesElement.scrollTop = Math.max(0, offset - (viewportHeight / 2));
+            }
+        }
+
+        if (!element.isConnected)
+            this._updateVirtualizedElements(false);
+
+        let item = this._virtualizedItemForElement.get(element.classList.contains("console-group-title") ? element.parentElement : element);
+        for (let parent = item?.parentGroup; parent; parent = parent.parentGroup)
+            parent.element.classList.remove("collapsed");
+
+        element.scrollIntoViewIfNeeded(centerIfNeeded);
     }
 };
 

@@ -1276,6 +1276,7 @@ localizedStrings["Open closed tabs\u2026"] = "Open closed tabs\u2026";
 localizedStrings["Open in New Window @ Context Menu Item"] = "Open in New Window";
 /* Property title for `font-optical-sizing` and `opzs` variation axis. */
 localizedStrings["Optical Sizing @ Font Details Sidebar Property Value"] = "Optical Sizing";
+localizedStrings["Optimize message rendering"] = "Optimize message rendering";
 localizedStrings["Option-click to pick color from screen."] = "Option-click to pick color from screen.";
 localizedStrings["Option-click to show source"] = "Option-click to show source";
 /* Tooltip with instructions on how to show all hidden CSS variables */

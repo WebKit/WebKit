@@ -55,6 +55,7 @@ export default [
                 "createImageBitmap": "readonly",
                 "CSS": "readonly",
                 "CSSPrimitiveValue": "writable",
+                "CustomEvent": "readonly",
                 "document": "readonly",
                 "DocumentFragment": "readonly",
                 "DOMMatrix": "readonly",
