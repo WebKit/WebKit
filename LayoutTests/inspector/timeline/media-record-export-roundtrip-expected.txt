@@ -9,6 +9,26 @@ PASS: Imported record should import the same startTime.
 PASS: Imported record should import the same endTime.
 PASS: Imported record should import the same activeStartTime.
 
+-- Running test case: Timeline.MediaRecordExportRoundtrip.DelayedCSSAnimation
+PASS: The delayed animation should not have an active start time before it is active.
+PASS: The delayed animation should start when its delay starts.
+PASS: A delayed animation's activeStartTime should be the time it became active.
+PASS: A later Active update should not change the active start time.
+PASS: A completed delayed animation should keep its startTime.
+PASS: A completed delayed animation should keep its activeStartTime.
+PASS: A completed delayed animation should have its endTime set when Done.
+PASS: Imported record should import the same startTime.
+PASS: Imported record should import the same activeStartTime.
+PASS: Imported record should import the same endTime.
+
+-- Running test case: Timeline.MediaRecordExportRoundtrip.CanceledDelayedCSSAnimation
+PASS: The canceled delayed animation should start when its delay starts.
+PASS: A delayed animation canceled before becoming active should not have an activeStartTime.
+PASS: A delayed animation canceled before becoming active should have its endTime set when Canceled.
+PASS: Imported record should import the same startTime.
+PASS: Imported record should keep a NaN activeStartTime.
+PASS: Imported record should import the same endTime.
+
 -- Running test case: Timeline.MediaRecordExportRoundtrip.MediaElement
 PASS: The live record should have an end time after the "suspend" event.
 PASS: Exported Media record should carry its type.

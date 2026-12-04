@@ -27,6 +27,50 @@ function test()
     });
 
     suite.addTestCase({
+        name: "Timeline.MediaRecordExportRoundtrip.DelayedCSSAnimation",
+        description: "A delayed CSS animation should take its activeStartTime from the first Active item.",
+        async test() {
+            let originalRecord = new WI.MediaTimelineRecord(WI.MediaTimelineRecord.EventType.CSSAnimation, {displayName: "test", cssPath: "div#test"});
+            originalRecord.updateAnimationState(10, InspectorBackend.Enum.Animation.AnimationState.Delayed);
+            InspectorTest.expectTrue(isNaN(originalRecord.activeStartTime), "The delayed animation should not have an active start time before it is active.");
+            originalRecord.updateAnimationState(12, InspectorBackend.Enum.Animation.AnimationState.Active);
+            InspectorTest.expectEqual(originalRecord.startTime, 10, "The delayed animation should start when its delay starts.");
+            InspectorTest.expectEqual(originalRecord.activeStartTime, 12, "A delayed animation's activeStartTime should be the time it became active.");
+            originalRecord.updateAnimationState(14, InspectorBackend.Enum.Animation.AnimationState.Active);
+            InspectorTest.expectEqual(originalRecord.activeStartTime, 12, "A later Active update should not change the active start time.");
+            originalRecord.updateAnimationState(16, InspectorBackend.Enum.Animation.AnimationState.Done);
+            InspectorTest.expectEqual(originalRecord.startTime, 10, "A completed delayed animation should keep its startTime.");
+            InspectorTest.expectEqual(originalRecord.activeStartTime, 12, "A completed delayed animation should keep its activeStartTime.");
+            InspectorTest.expectEqual(originalRecord.endTime, 16, "A completed delayed animation should have its endTime set when Done.");
+
+            let json = originalRecord.toJSON();
+            let importedRecord = await WI.TimelineRecord.fromJSON(json);
+            InspectorTest.expectEqual(importedRecord.startTime, 10, "Imported record should import the same startTime.");
+            InspectorTest.expectEqual(importedRecord.activeStartTime, 12, "Imported record should import the same activeStartTime.");
+            InspectorTest.expectEqual(importedRecord.endTime, 16, "Imported record should import the same endTime.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Timeline.MediaRecordExportRoundtrip.CanceledDelayedCSSAnimation",
+        description: "A delayed CSS animation canceled before becoming active should keep a NaN activeStartTime.",
+        async test() {
+            let originalRecord = new WI.MediaTimelineRecord(WI.MediaTimelineRecord.EventType.CSSAnimation, {displayName: "test", cssPath: "div#test"});
+            originalRecord.updateAnimationState(10, InspectorBackend.Enum.Animation.AnimationState.Delayed);
+            originalRecord.updateAnimationState(12, InspectorBackend.Enum.Animation.AnimationState.Canceled);
+            InspectorTest.expectEqual(originalRecord.startTime, 10, "The canceled delayed animation should start when its delay starts.");
+            InspectorTest.expectTrue(isNaN(originalRecord.activeStartTime), "A delayed animation canceled before becoming active should not have an activeStartTime.");
+            InspectorTest.expectEqual(originalRecord.endTime, 12, "A delayed animation canceled before becoming active should have its endTime set when Canceled.");
+
+            let json = originalRecord.toJSON();
+            let importedRecord = await WI.TimelineRecord.fromJSON(json);
+            InspectorTest.expectEqual(importedRecord.startTime, 10, "Imported record should import the same startTime.");
+            InspectorTest.expectTrue(isNaN(importedRecord.activeStartTime), "Imported record should keep a NaN activeStartTime.");
+            InspectorTest.expectEqual(importedRecord.endTime, 12, "Imported record should import the same endTime.");
+        }
+    });
+
+    suite.addTestCase({
         name: "Timeline.MediaRecordExportRoundtrip.MediaElement",
         description: "A Media Element record should import the same start and end times as the live record for a page load sequence of DOM events.",
         async test() {
