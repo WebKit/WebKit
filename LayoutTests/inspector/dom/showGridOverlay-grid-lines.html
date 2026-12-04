@@ -1,0 +1,62 @@
+<!doctype html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function gridOverlayLines()
+{
+    return JSON.stringify(Array.from(window.internals.inspectorGridOverlayLines(), (line) => `x=${line.x} y=${line.y} width=${line.width} height=${line.height}`));
+}
+
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("DOM.showGridOverlay.GridLines");
+
+    suite.addTestCase({
+        name: "DOM.showGridOverlay.GridLines.NoOutOfFlowDescendants",
+        description: "The grid overlay draws the grid lines of a grid that has no out-of-flow descendants.",
+        async test() {
+            let doc = await WI.domManager.requestDocument();
+            let nodeId = await doc.querySelector(".grid-container");
+            let container = WI.domManager.nodeForId(nodeId);
+
+            InspectorTest.log("Requesting to show grid overlay for .grid-container");
+            await container.showLayoutOverlay({color: WI.Color.fromString("magenta")});
+            InspectorTest.expectEqual(await InspectorTest.evaluateInPage("window.internals.inspectorGridOverlayCount()"), 1, "Should have 1 grid displayed.");
+
+            // The overlay draws a line at each track's start and end edge. Columns 50px 50px 50px with a 10px gap:
+            // x = 0, 50, 60, 110, 120, 170, and 170 again for the last grid line. Rows 20px 20px with no gap:
+            // y = 0, 20, 20, 40, and 40 again for the last grid line.
+            let lines = JSON.parse(await InspectorTest.evaluateInPage("gridOverlayLines()"));
+            InspectorTest.expectEqual(lines.length, 12, "Should draw 7 column lines and 5 row lines.");
+            for (let line of lines)
+                InspectorTest.log(line);
+
+            await container.hideLayoutOverlay();
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<style>
+body {
+    margin: 0;
+}
+.grid-container {
+    display: grid;
+    width: 400px;
+    grid-template-columns: 50px 50px 50px;
+    grid-template-rows: 20px 20px;
+    column-gap: 10px;
+}
+</style>
+</head>
+<body onload="runTest()">
+<div class="grid-container">
+    <div></div><div></div><div></div>
+    <div></div><div></div><div></div>
+</div>
+<p>Tests that the grid overlay draws the grid lines of a grid without out-of-flow descendants.</p>
+</body>
+</html>

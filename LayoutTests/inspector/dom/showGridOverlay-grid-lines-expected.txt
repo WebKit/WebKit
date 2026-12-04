@@ -1,0 +1,21 @@
+Tests that the grid overlay draws the grid lines of a grid without out-of-flow descendants.
+
+
+== Running test suite: DOM.showGridOverlay.GridLines
+-- Running test case: DOM.showGridOverlay.GridLines.NoOutOfFlowDescendants
+Requesting to show grid overlay for .grid-container
+PASS: Should have 1 grid displayed.
+PASS: Should draw 7 column lines and 5 row lines.
+x=0 y=0 width=0 height=40
+x=50 y=0 width=0 height=40
+x=60 y=0 width=0 height=40
+x=110 y=0 width=0 height=40
+x=120 y=0 width=0 height=40
+x=170 y=0 width=0 height=40
+x=170 y=0 width=0 height=40
+x=0 y=0 width=170 height=0
+x=0 y=20 width=170 height=0
+x=0 y=20 width=170 height=0
+x=0 y=40 width=170 height=0
+x=0 y=40 width=170 height=0
+

@@ -422,7 +422,8 @@ void GridLayout::layout()
     updateGridItemRenderers(previousGridItemRects);
     updateGridItemGridAreas(usedTrackPositions, gridItemRects);
     updateFormattingContextRootRenderer(usedBlockContentSize, gridItemRects, autoRepeatColumnsCount, autoRepeatRowsCount, leadingImplicitColumnsCount, leadingImplicitRowsCount, collapsedColumnTracks, collapsedRowTracks);
-    layoutOutOfFlowBoxes(usedTrackPositions);
+    updateGridLinePositions(usedTrackPositions);
+    layoutOutOfFlowBoxes();
 
     CheckedRef renderGrid = gridBoxRenderer();
     renderGrid->updateLogicalHeight();
@@ -490,17 +491,12 @@ void GridLayout::updateOverflow(RenderGrid& renderGrid)
         renderGrid.addVisualOverflow(gridItemsVisualOverflowRect);
 }
 
-void GridLayout::layoutOutOfFlowBoxes(const Layout::UsedTrackPositions& usedTrackPositions)
+void GridLayout::layoutOutOfFlowBoxes()
 {
     CheckedRef renderGrid = gridBoxRenderer();
     auto* outOfFlowDescendants = renderGrid->outOfFlowBoxes();
     if (!outOfFlowDescendants)
         return;
-
-    // Populate grid positions so that gridAreaRangeForOutOfFlow (called from
-    // PositionedLayoutConstraints::captureGridArea during positioned layout)
-    // can resolve grid lines to their positions in the grid.
-    populateGridPositionsForOutOfFlowLayout(usedTrackPositions);
 
     // FIXME: Determine whether we should conditionally use RelayoutChildren::No
     // based on whether the grid container size changed, matching the legacy path's
@@ -508,7 +504,7 @@ void GridLayout::layoutOutOfFlowBoxes(const Layout::UsedTrackPositions& usedTrac
     renderGrid->layoutOutOfFlowBoxes(RelayoutChildren::Yes);
 }
 
-void GridLayout::populateGridPositionsForOutOfFlowLayout(const Layout::UsedTrackPositions& usedTrackPositions)
+void GridLayout::updateGridLinePositions(const Layout::UsedTrackPositions& usedTrackPositions)
 {
     CheckedRef renderGrid = gridBoxRenderer();
 
