@@ -1477,6 +1477,9 @@ editing/async-clipboard/clipboard-write-text.html [ Pass ]
 editing/async-clipboard/clipboard-wrapper-stays-alive.html [ Pass ]
 editing/async-clipboard/clipboard-write-text-requires-user-gesture.html [ Pass ]
 
+# These tests are intended to exercise Smart Lists support specific to Apple ports.
+editing/smart-lists/ [ Skip ]
+
 ###### Selection
 editing/selection/context-menu-text-selection-lookup.html [ Failure ]
 editing/selection/extend-selection-word.html [ Failure ]
@@ -4756,10 +4759,6 @@ imported/w3c/web-platform-tests/wasm/serialization/memory/window-success.tentati
 # behavior to restore a green Windows queue.
 
 # Text failures
-editing/smart-lists/backspace-after-typing-in-smart-list-does-not-undo-list.html [ Failure ]
-editing/smart-lists/backspace-immediately-after-smart-list-creation-undoes-list.html [ Failure ]
-editing/smart-lists/backspace-immediately-after-third-list-item-does-not-undo-list.html [ Failure ]
-editing/smart-lists/smart-list-trigger-requires-marker-only-line.html [ Failure ]
 fast/canvas/canvas-getContext-reentrant.html [ Failure ]
 fast/webcodecs/video-frame-zero-display-size.html [ Failure ]
 http/tests/broadcastchannel/postmessage-audiodata.html [ Failure ]
