@@ -38,7 +38,7 @@ namespace TestWebKitAPI {
 static bool isInFullscreen = false;
 static bool isOutOfFullscreen = false;
 
-TEST(Fullscreen, DISABLED_Alert)
+TEST(Fullscreen, Alert)
 {
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
     [configuration preferences].elementFullscreenEnabled = YES;
