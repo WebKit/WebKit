@@ -1,10 +1,10 @@
 
-FAIL WS protocol, no subdomain assert_true: expected true got false
+PASS WS protocol, no subdomain
 PASS WS protocol, www subdomain #1
 PASS WS protocol, www subdomain #2
 PASS WS protocol, www subdomain #3
-FAIL WS protocol, punycode subdomain #1 assert_true: expected true got false
-FAIL WS protocol, punycode subdomain #2 assert_true: expected true got false
+PASS WS protocol, punycode subdomain #1
+PASS WS protocol, punycode subdomain #2
 PASS WSS protocol, no subdomain
 PASS WSS protocol, www subdomain #1
 PASS WSS protocol, www subdomain #2
