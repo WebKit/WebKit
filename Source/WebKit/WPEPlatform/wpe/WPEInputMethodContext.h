@@ -30,6 +30,7 @@
 #error "Only <wpe/wpe-platform.h> can be included directly."
 #endif
 
+#include <gio/gio.h>
 #include <glib-object.h>
 #include <wpe/WPEColor.h>
 #include <wpe/WPEDefines.h>
@@ -226,6 +227,17 @@ WPE_API void                     wpe_input_method_context_set_surrounding    (WP
                                                                               guint                    cursor_index,
                                                                               guint                    selection_index);
 WPE_API void                     wpe_input_method_context_reset              (WPEInputMethodContext   *context);
+WPE_API void                     wpe_input_method_context_request_surrounding (WPEInputMethodContext  *context,
+                                                                              GCancellable            *cancellable,
+                                                                              GAsyncReadyCallback      callback,
+                                                                              gpointer                 user_data);
+WPE_API gboolean                 wpe_input_method_context_request_surrounding_finish
+                                                                             (WPEInputMethodContext   *context,
+                                                                              GAsyncResult            *result,
+                                                                              char                   **text,
+                                                                              guint                   *cursor_index,
+                                                                              guint                   *selection_index,
+                                                                              GError                 **error);
 
 WPE_API GType                    wpe_input_method_underline_get_type         (void);
 WPE_API WPEInputMethodUnderline *wpe_input_method_underline_new              (guint                    start_offset,

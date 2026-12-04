@@ -171,6 +171,14 @@ void WebPage::inputMethodEditWasApplied(InputMethodEditIdentifier inputMethodEdi
     scheduleFullEditorStateUpdate();
 }
 
+// The input method asks what the page has after the edits it made so far. The request is numbered like an edit and
+// arrives in order with them, so the editor state that includes its number was made after all of them.
+void WebPage::requestEditorStateForInputMethod(InputMethodEditIdentifier inputMethodEditID, CompletionHandler<void(bool)>&& completionHandler)
+{
+    inputMethodEditWasApplied(inputMethodEditID);
+    completionHandler(true);
+}
+
 enum class SurrogatePairDirection : bool { Backward, Forward };
 
 // A boundary found by counting UTF-16 code units, as input methods do, can split a surrogate pair.

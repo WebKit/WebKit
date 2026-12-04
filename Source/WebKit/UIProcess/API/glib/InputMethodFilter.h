@@ -23,10 +23,14 @@
 #include "InputMethodState.h"
 #include <WebCore/CompositionUnderline.h>
 #include <WebCore/IntRect.h>
+#include <wtf/FastMalloc.h>
 #include <wtf/Noncopyable.h>
+#include <wtf/RefCounted.h>
 #include <wtf/Vector.h>
 #include <wtf/glib/GRefPtr.h>
+#include <wtf/text/CString.h>
 
+typedef struct _GTask GTask;
 typedef struct _WebKitInputMethodContext WebKitInputMethodContext;
 
 #if PLATFORM(GTK)
@@ -99,6 +103,31 @@ private:
     void deleteSurrounding(int offset, unsigned characterCount);
     void setSelection(int start, int end);
 
+    // A request by the input method for the surrounding text the page has after the edits made so far. It ends once,
+    // with the surrounding text of the first editor state that includes editID, with an error, or when its cancellable
+    // is cancelled. The task is null once it has ended.
+    struct SurroundingRequest : public RefCounted<SurroundingRequest> {
+        WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(SurroundingRequest);
+
+        static Ref<SurroundingRequest> create(GRefPtr<GTask>&& task) { return adoptRef(*new SurroundingRequest(WTF::move(task))); }
+
+        // Ends the request: the caller returns the task, if it hadn't ended yet.
+        GRefPtr<GTask> takeTask();
+
+        GRefPtr<GTask> task;
+        InputMethodEditIdentifier editID { };
+        // Ends the request when its cancellable is cancelled, in the main context of the task.
+        GRefPtr<GSource> cancelledSource;
+
+    private:
+        explicit SurroundingRequest(GRefPtr<GTask>&& task)
+            : task(WTF::move(task))
+        {
+        }
+    };
+    void requestSurrounding(GRefPtr<GTask>&&);
+    void failSurroundingRequests(const char* message);
+
     struct Surrounding {
         String text;
         uint64_t cursorPosition { 0 };
@@ -129,6 +158,13 @@ private:
     static bool surroundingMatchesPrediction(const Surrounding&, SurroundingClipping, const Surrounding& predicted, SurroundingClipping predictedClipping);
     static Surrounding editorStateSurrounding(const EditorState&);
     static SurroundingClipping editorStateSurroundingClipping(const EditorState&);
+    struct SurroundingUTF8 {
+        UTF8CString text;
+        unsigned cursorIndex { 0 };
+        unsigned selectionIndex { 0 };
+    };
+    static SurroundingUTF8 surroundingUTF8(const Surrounding&);
+    void answerSurroundingRequests(InputMethodEditIdentifier lastEditInSurrounding, const Surrounding&);
     Surrounding predictedSurrounding(const Surrounding&, InputMethodEditIdentifier lastEditInSurrounding, bool& isComplete) const;
     void notifyPredictedSurrounding();
     void notifySurrounding(const Surrounding&);
@@ -175,6 +211,8 @@ private:
     Surrounding m_surrounding;
     bool m_isNotifyingSurrounding { false };
     bool m_surroundingChangedWhileNotifying { false };
+
+    Vector<Ref<SurroundingRequest>> m_surroundingRequests;
 
 #if ENABLE(WPE_PLATFORM)
     bool m_useWPEPlatformEvents { false };

@@ -1438,6 +1438,7 @@ public:
     void cancelComposition(const String& text, InputMethodEditIdentifier);
     void deleteSurrounding(int64_t offset, unsigned characterCount, InputMethodEditIdentifier);
     void setSelectionForInputMethod(int64_t start, int64_t end, InputMethodEditIdentifier);
+    void requestEditorStateForInputMethod(InputMethodEditIdentifier, CompletionHandler<void(bool)>&&);
     void inputMethodEditWasApplied(InputMethodEditIdentifier);
 #endif
 

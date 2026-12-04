@@ -28,6 +28,7 @@
 
 #include "WPEDisplayPrivate.h"
 #include "WPEEnumTypes.h"
+#include <gio/gio.h>
 #include <wtf/glib/GRefPtr.h>
 #include <wtf/glib/GWeakPtr.h>
 #include <wtf/glib/WTFGType.h>
@@ -172,6 +173,7 @@ enum {
     COMMITTED,
     DELETE_SURROUNDING,
     SET_SELECTION,
+    REQUEST_SURROUNDING,
     LAST_SIGNAL
 };
 
@@ -427,6 +429,30 @@ static void wpe_input_method_context_class_init(WPEInputMethodContextClass* klas
         G_TYPE_NONE, 2,
         G_TYPE_INT,
         G_TYPE_INT);
+
+    /**
+     * WPEInputMethodContext::request-surrounding:
+     * @context: the #WPEInputMethodContext on which the signal is emitted
+     * @task: the #GTask of the request
+     *
+     * Emitted by wpe_input_method_context_request_surrounding() to ask the web view for
+     * the text surrounding the cursor.
+     *
+     * This signal is handled by the web view that uses @context. The handler ends @task,
+     * at once or later, with g_task_return_pointer() and a #GVariant of type `(suu)`,
+     * not floating (see g_variant_ref_sink()), that holds the text, the byte index of the
+     * insertion cursor and the byte index of the selection cursor, or with an error.
+     *
+     * Since: 2.56
+     */
+    signals[REQUEST_SURROUNDING] = g_signal_new(
+        "request-surrounding",
+        G_TYPE_FROM_CLASS(klass),
+        G_SIGNAL_RUN_LAST,
+        0, nullptr, nullptr,
+        g_cclosure_marshal_generic,
+        G_TYPE_NONE, 1,
+        G_TYPE_TASK);
 }
 
 /**
@@ -688,6 +714,87 @@ void wpe_input_method_context_set_surrounding(WPEInputMethodContext* context, co
     auto* imeClass = WPE_INPUT_METHOD_CONTEXT_GET_CLASS(context);
     if (imeClass->set_surrounding)
         imeClass->set_surrounding(context, text, length, cursorIndex, selectionIndex);
+}
+
+/**
+ * wpe_input_method_context_request_surrounding:
+ * @context: a #WPEInputMethodContext
+ * @cancellable: (nullable): a #GCancellable or %NULL to ignore
+ * @callback: (scope async) (nullable): a #GAsyncReadyCallback to call when the request ends
+ * @user_data: the data to pass to the callback function
+ *
+ * Asynchronously request the text surrounding the cursor, as the web view has it
+ * after everything the input method did before this call.
+ *
+ * The request takes its place in order with the text committed and deleted, the
+ * selections set and the key events not handled by the input method: the answer is
+ * what the editable element contains once all of them were applied. That can differ
+ * from the text passed to wpe_input_method_context_set_surrounding() in the
+ * meantime, which assumes that the web page takes every change as it is; a web page
+ * can reject or rewrite what the input method does. Changes made after this call may
+ * or may not be included in the answer.
+ *
+ * The request always ends, and @callback is called exactly once: with the surrounding
+ * text, or with an error. It fails with %G_IO_ERROR_NOT_FOUND if no editable element
+ * has the focus, if the element loses the focus before the answer arrives, or if
+ * @context is not used by a web view; with %G_IO_ERROR_FAILED if the web process
+ * exits before answering; and with %G_IO_ERROR_CANCELLED if @cancellable is cancelled.
+ *
+ * When the request ends, @callback is called. You can then call
+ * wpe_input_method_context_request_surrounding_finish() to get the result.
+ *
+ * Since: 2.56
+ */
+void wpe_input_method_context_request_surrounding(WPEInputMethodContext* context, GCancellable* cancellable, GAsyncReadyCallback callback, gpointer userData)
+{
+    g_return_if_fail(WPE_IS_INPUT_METHOD_CONTEXT(context));
+
+    GRefPtr<GTask> task = adoptGRef(g_task_new(context, cancellable, callback, userData));
+    if (!g_signal_has_handler_pending(context, signals[REQUEST_SURROUNDING], 0, TRUE)) {
+        g_task_return_new_error(task.get(), G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "The input method context is not used by a web view");
+        return;
+    }
+
+    g_signal_emit(context, signals[REQUEST_SURROUNDING], 0, task.get());
+}
+
+/**
+ * wpe_input_method_context_request_surrounding_finish:
+ * @context: a #WPEInputMethodContext
+ * @result: a #GAsyncResult
+ * @text: (out) (transfer full): location to store the text surrounding the insertion point
+ * @cursor_index: (out) (optional): location to store the byte index of the insertion cursor within @text
+ * @selection_index: (out) (optional): location to store the byte index of the selection cursor within @text
+ * @error: return location for error or %NULL to ignore
+ *
+ * Finish an asynchronous operation started with wpe_input_method_context_request_surrounding().
+ *
+ * The values are the ones wpe_input_method_context_set_surrounding() passes:
+ * @text doesn't include the preedit string, and if there's no selection
+ * @selection_index is the same as @cursor_index.
+ *
+ * Returns: %TRUE if the surrounding text was returned, or %FALSE in case of error.
+ *
+ * Since: 2.56
+ */
+gboolean wpe_input_method_context_request_surrounding_finish(WPEInputMethodContext* context, GAsyncResult* result, char** text, guint* cursorIndex, guint* selectionIndex, GError** error)
+{
+    g_return_val_if_fail(WPE_IS_INPUT_METHOD_CONTEXT(context), FALSE);
+    g_return_val_if_fail(g_task_is_valid(result, context), FALSE);
+    g_return_val_if_fail(text, FALSE);
+
+    GRefPtr<GVariant> surrounding = adoptGRef(static_cast<GVariant*>(g_task_propagate_pointer(G_TASK(result), error)));
+    if (!surrounding)
+        return FALSE;
+
+    g_return_val_if_fail(g_variant_is_of_type(surrounding.get(), G_VARIANT_TYPE("(suu)")), FALSE);
+    guint cursor, selection;
+    g_variant_get(surrounding.get(), "(suu)", text, &cursor, &selection);
+    if (cursorIndex)
+        *cursorIndex = cursor;
+    if (selectionIndex)
+        *selectionIndex = selection;
+    return TRUE;
 }
 
 /**
