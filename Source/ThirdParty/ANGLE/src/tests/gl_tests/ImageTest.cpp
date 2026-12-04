@@ -126,6 +126,27 @@ uint32_t ToRGB9E5(GLColorRGB color)
     uint32_t blue  = static_cast<uint32_t>(color.B * 511.0 / 255.0 + 0.5);
     return 0x78000000 | blue << 18 | green << 9 | red;
 }
+
+// The sibling of an EGLImage that a test respecifies.
+enum class RespecifiedSibling
+{
+    Source,
+    Target,
+};
+
+// How a test respecifies a texture sibling of an EGLImage.
+enum class TextureRespecification
+{
+    TexImage,
+    TexStorage,
+};
+
+// Whether a test destroys the EGLImage and its other sibling after respecifying a sibling.
+enum class DestroyImageAndOtherSibling
+{
+    No,
+    Yes,
+};
 }  // anonymous namespace
 
 class ImageTest : public ANGLETest<>
@@ -1290,6 +1311,13 @@ void main()
     void SourceRenderbufferTargetTexture_helper(const EGLint *attribs);
     void SourceRenderbufferTargetTextureExternal_helper(const EGLint *attribs);
     void SourceRenderbufferTargetRenderbuffer_helper(const EGLint *attribs);
+    void Respecify2DSiblingWhileAttachedToFramebuffer_helper(
+        RespecifiedSibling respecifiedSibling,
+        TextureRespecification respecification,
+        DestroyImageAndOtherSibling destroyImageAndOtherSibling);
+    void RespecifyRenderbufferSiblingWhileAttachedToFramebuffer_helper(
+        RespecifiedSibling respecifiedSibling,
+        DestroyImageAndOtherSibling destroyImageAndOtherSibling);
     void FixedRatedCompressionBasicHelper(const GLint *attribs);
     void FixedRatedCompressionImageAttribCheck(EGLImageKHR image,
                                                const GLint *attribs,
@@ -3955,6 +3983,256 @@ TEST_P(ImageTest, Target2DRebindWhileAttachedToFramebufferDestroyPrevious)
     ASSERT_GL_NO_ERROR();
 
     eglDestroyImageKHR(window->getDisplay(), imageB);
+}
+
+// Attach a sibling of a 2D texture image to a framebuffer and read it, so that the framebuffer uses
+// the image. Then respecify the sibling, which orphans the image, and draw to it. The drawing goes
+// to the respecified texture, and the other sibling keeps the contents of the image. Optionally,
+// destroy the image and the other sibling and draw again.
+void ImageTest::Respecify2DSiblingWhileAttachedToFramebuffer_helper(
+    RespecifiedSibling respecifiedSibling,
+    TextureRespecification respecification,
+    DestroyImageAndOtherSibling destroyImageAndOtherSibling)
+{
+    EGLWindow *window = getEGLWindow();
+    ANGLE_SKIP_TEST_IF(!hasOESExt() || !hasBaseExt() || !has2DTextureExt());
+    ANGLE_SKIP_TEST_IF(respecification == TextureRespecification::TexStorage &&
+                       getClientMajorVersion() < 3 &&
+                       (!IsGLExtensionEnabled("GL_EXT_texture_storage") ||
+                        !IsGLExtensionEnabled("GL_OES_rgb8_rgba8")));
+
+    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    ANGLE_GL_PROGRAM(drawGreen, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+
+    GLTexture source;
+    EGLImageKHR image;
+    createEGLImage2DTextureSource(1, 1, GL_RGBA, GL_UNSIGNED_BYTE, kDefaultAttribs,
+                                  GLColor::blue.data(), source, &image);
+    GLTexture target;
+    createEGLImageTargetTexture2D(image, target);
+
+    GLTexture &respecified = respecifiedSibling == RespecifiedSibling::Source ? source : target;
+    GLTexture &other       = respecifiedSibling == RespecifiedSibling::Source ? target : source;
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, respecified, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::blue);
+
+    glBindTexture(GL_TEXTURE_2D, respecified);
+    switch (respecification)
+    {
+        case TextureRespecification::TexImage:
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            break;
+        case TextureRespecification::TexStorage:
+            if (getClientMajorVersion() >= 3)
+            {
+                glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 1, 1);
+            }
+            else
+            {
+                glTexStorage2DEXT(GL_TEXTURE_2D, 1, GL_RGBA8_OES, 1, 1);
+            }
+            break;
+    }
+    ASSERT_GL_NO_ERROR();
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    verifyResults2D(respecified, GLColor::red.data());
+    verifyResults2D(other, GLColor::blue.data());
+    ASSERT_GL_NO_ERROR();
+
+    if (destroyImageAndOtherSibling == DestroyImageAndOtherSibling::Yes)
+    {
+        eglDestroyImageKHR(window->getDisplay(), image);
+        image = EGL_NO_IMAGE_KHR;
+        other.reset();
+
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 0.5f);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        verifyResults2D(respecified, GLColor::green.data());
+        ASSERT_GL_NO_ERROR();
+    }
+
+    if (image != EGL_NO_IMAGE_KHR)
+    {
+        eglDestroyImageKHR(window->getDisplay(), image);
+    }
+}
+
+// Respecify the target texture with glTexImage2D while it is attached to a framebuffer, and draw.
+TEST_P(ImageTest, Target2DRespecifyWithTexImageWhileAttachedToFramebuffer)
+{
+    Respecify2DSiblingWhileAttachedToFramebuffer_helper(RespecifiedSibling::Target,
+                                                        TextureRespecification::TexImage,
+                                                        DestroyImageAndOtherSibling::No);
+}
+
+// Respecify the target texture with glTexImage2D while it is attached to a framebuffer, destroy
+// the image and the source, and draw.
+TEST_P(ImageTest, Target2DRespecifyWithTexImageWhileAttachedToFramebufferDestroyImage)
+{
+    Respecify2DSiblingWhileAttachedToFramebuffer_helper(RespecifiedSibling::Target,
+                                                        TextureRespecification::TexImage,
+                                                        DestroyImageAndOtherSibling::Yes);
+}
+
+// Respecify the target texture with glTexStorage2D while it is attached to a framebuffer, and
+// draw.
+TEST_P(ImageTest, Target2DRespecifyWithTexStorageWhileAttachedToFramebuffer)
+{
+    Respecify2DSiblingWhileAttachedToFramebuffer_helper(RespecifiedSibling::Target,
+                                                        TextureRespecification::TexStorage,
+                                                        DestroyImageAndOtherSibling::No);
+}
+
+// Respecify the target texture with glTexStorage2D while it is attached to a framebuffer, destroy
+// the image and the source, and draw.
+TEST_P(ImageTest, Target2DRespecifyWithTexStorageWhileAttachedToFramebufferDestroyImage)
+{
+    Respecify2DSiblingWhileAttachedToFramebuffer_helper(RespecifiedSibling::Target,
+                                                        TextureRespecification::TexStorage,
+                                                        DestroyImageAndOtherSibling::Yes);
+}
+
+// Respecify the source texture with glTexImage2D while it is attached to a framebuffer, and draw.
+TEST_P(ImageTest, Source2DRespecifyWithTexImageWhileAttachedToFramebuffer)
+{
+    Respecify2DSiblingWhileAttachedToFramebuffer_helper(RespecifiedSibling::Source,
+                                                        TextureRespecification::TexImage,
+                                                        DestroyImageAndOtherSibling::No);
+}
+
+// Respecify the source texture with glTexImage2D while it is attached to a framebuffer, destroy
+// the image and the target, and draw.
+TEST_P(ImageTest, Source2DRespecifyWithTexImageWhileAttachedToFramebufferDestroyImage)
+{
+    Respecify2DSiblingWhileAttachedToFramebuffer_helper(RespecifiedSibling::Source,
+                                                        TextureRespecification::TexImage,
+                                                        DestroyImageAndOtherSibling::Yes);
+}
+
+// Respecify the source texture with glTexStorage2D while it is attached to a framebuffer, and
+// draw.
+TEST_P(ImageTest, Source2DRespecifyWithTexStorageWhileAttachedToFramebuffer)
+{
+    Respecify2DSiblingWhileAttachedToFramebuffer_helper(RespecifiedSibling::Source,
+                                                        TextureRespecification::TexStorage,
+                                                        DestroyImageAndOtherSibling::No);
+}
+
+// Respecify the source texture with glTexStorage2D while it is attached to a framebuffer, destroy
+// the image and the target, and draw.
+TEST_P(ImageTest, Source2DRespecifyWithTexStorageWhileAttachedToFramebufferDestroyImage)
+{
+    Respecify2DSiblingWhileAttachedToFramebuffer_helper(RespecifiedSibling::Source,
+                                                        TextureRespecification::TexStorage,
+                                                        DestroyImageAndOtherSibling::Yes);
+}
+
+// Attach a sibling of a renderbuffer image to a framebuffer and read it, so that the framebuffer
+// uses the image. Then respecify the sibling with glRenderbufferStorage, which orphans the image,
+// and draw to it. The drawing goes to the respecified renderbuffer, and the other sibling keeps
+// the contents of the image. Optionally, destroy the image and the other sibling and draw again.
+void ImageTest::RespecifyRenderbufferSiblingWhileAttachedToFramebuffer_helper(
+    RespecifiedSibling respecifiedSibling,
+    DestroyImageAndOtherSibling destroyImageAndOtherSibling)
+{
+    EGLWindow *window = getEGLWindow();
+    ANGLE_SKIP_TEST_IF(!hasOESExt() || !hasBaseExt() || !hasRenderbufferExt());
+
+    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    ANGLE_GL_PROGRAM(drawGreen, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+    ANGLE_GL_PROGRAM(drawBlue, essl1_shaders::vs::Simple(), essl1_shaders::fs::Blue());
+
+    GLRenderbuffer source;
+    EGLImageKHR image;
+    createEGLImageRenderbufferSource(1, 1, GL_RGBA8_OES, kDefaultAttribs, source, &image);
+    GLRenderbuffer target;
+    createEGLImageTargetRenderbuffer(image, target);
+
+    GLRenderbuffer &respecified =
+        respecifiedSibling == RespecifiedSibling::Source ? source : target;
+    GLRenderbuffer &other = respecifiedSibling == RespecifiedSibling::Source ? target : source;
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, other);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    drawQuad(drawBlue, essl1_shaders::PositionAttrib(), 0.5f);
+
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, respecified);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::blue);
+
+    glBindRenderbuffer(GL_RENDERBUFFER, respecified);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8_OES, 1, 1);
+    ASSERT_GL_NO_ERROR();
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+
+    verifyResultsRenderbuffer(other, GLColor::blue.data());
+    ASSERT_GL_NO_ERROR();
+
+    if (destroyImageAndOtherSibling == DestroyImageAndOtherSibling::Yes)
+    {
+        eglDestroyImageKHR(window->getDisplay(), image);
+        image = EGL_NO_IMAGE_KHR;
+        other.reset();
+
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 0.5f);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+        ASSERT_GL_NO_ERROR();
+    }
+
+    if (image != EGL_NO_IMAGE_KHR)
+    {
+        eglDestroyImageKHR(window->getDisplay(), image);
+    }
+}
+
+// Respecify the target renderbuffer while it is attached to a framebuffer, and draw.
+TEST_P(ImageTest, TargetRenderbufferRespecifyWhileAttachedToFramebuffer)
+{
+    RespecifyRenderbufferSiblingWhileAttachedToFramebuffer_helper(RespecifiedSibling::Target,
+                                                                  DestroyImageAndOtherSibling::No);
+}
+
+// Respecify the target renderbuffer while it is attached to a framebuffer, destroy the image and
+// the source, and draw.
+TEST_P(ImageTest, TargetRenderbufferRespecifyWhileAttachedToFramebufferDestroyImage)
+{
+    RespecifyRenderbufferSiblingWhileAttachedToFramebuffer_helper(RespecifiedSibling::Target,
+                                                                  DestroyImageAndOtherSibling::Yes);
+}
+
+// Respecify the source renderbuffer while it is attached to a framebuffer, and draw.
+TEST_P(ImageTest, SourceRenderbufferRespecifyWhileAttachedToFramebuffer)
+{
+    RespecifyRenderbufferSiblingWhileAttachedToFramebuffer_helper(RespecifiedSibling::Source,
+                                                                  DestroyImageAndOtherSibling::No);
+}
+
+// Respecify the source renderbuffer while it is attached to a framebuffer, destroy the image and
+// the target, and draw.
+TEST_P(ImageTest, SourceRenderbufferRespecifyWhileAttachedToFramebufferDestroyImage)
+{
+    RespecifyRenderbufferSiblingWhileAttachedToFramebuffer_helper(RespecifiedSibling::Source,
+                                                                  DestroyImageAndOtherSibling::Yes);
 }
 
 #if defined(ANGLE_ENABLE_WGPU)
