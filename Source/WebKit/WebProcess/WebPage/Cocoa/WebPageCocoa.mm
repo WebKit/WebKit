@@ -2412,7 +2412,13 @@ void WebPage::insertTextPlaceholder(const IntSize& size, CompletionHandler<void(
         return completionHandler({ });
 
     auto placeholder = protect(frame->editor())->insertTextPlaceholder(size);
-    completionHandler(placeholder ? contextForElement(*placeholder) : std::nullopt);
+    if (!placeholder)
+        return completionHandler(std::nullopt);
+
+    auto context = contextForElement(*placeholder);
+    if (context)
+        context->boundingRect = placeholder->boundingBoxInMainFrameViewCoordinates();
+    completionHandler(context);
 }
 
 void WebPage::removeTextPlaceholder(const ElementContext& placeholder, CompletionHandler<void()>&& completionHandler)

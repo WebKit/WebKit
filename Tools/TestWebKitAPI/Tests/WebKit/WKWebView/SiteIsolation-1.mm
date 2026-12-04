@@ -71,6 +71,9 @@
 #import <WebKit/_WKTargetedElementRequest.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <pal/spi/cocoa/WritingToolsSPI.h>
+#if PLATFORM(MAC)
+#import <pal/spi/mac/NSTextInputContextSPI.h>
+#endif
 #import <wtf/BlockPtr.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
@@ -1123,6 +1126,43 @@ TEST(SiteIsolation, TextPlaceholderInCrossOriginIframe)
     }];
     Util::run(&done);
     EXPECT_FALSE([[webView objectByEvaluatingJavaScript:@"!!document.querySelector('div')" inFrame:childFrame.get()] boolValue]);
+}
+
+TEST(SiteIsolation, TextPlaceholderRectInCrossOriginIframe)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body style='margin: 0'><iframe id='iframe' style='position: absolute; left: 200px; top: 100px; width: 400px; height: 300px; border: none;' src='https://webkit.org/iframe'></iframe></body>"_s } },
+        { "/iframe"_s, { "<body contenteditable style='margin: 0'>subframe text</body>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate, childFrame] = webViewWithFocusedCrossOriginIframe(server);
+    setSelectionInFrame(webView.get(), childFrame.get(), @"getSelection().setPosition(document.body.firstChild, 8)", _WKSelectionAttributeIsCaret);
+
+#if PLATFORM(MAC)
+    using TextPlaceholder = NSTextPlaceholder;
+    id<NSTextInputClient_Async> textInput = (id<NSTextInputClient_Async>)webView.get();
+#else
+    using TextPlaceholder = UITextPlaceholder;
+    auto textInput = [webView textInputContentView];
+#endif
+
+    __block RetainPtr<TextPlaceholder> placeholder;
+    __block bool done = false;
+    [textInput insertTextPlaceholderWithSize:CGSizeMake(50, 100) completionHandler:^(TextPlaceholder *insertedPlaceholder) {
+        placeholder = insertedPlaceholder;
+        done = true;
+    }];
+    Util::run(&done);
+    ASSERT_NOT_NULL(placeholder.get());
+    ASSERT_EQ([placeholder rects].count, 1U);
+
+    NSArray<NSNumber *> *placeholderRectInFrame = [webView objectByEvaluatingJavaScript:@"(() => { const rect = document.querySelector('div').getBoundingClientRect(); return [rect.x, rect.y, rect.width, rect.height]; })()" inFrame:childFrame.get()];
+    // The placeholder follows text, so its position can be fractional, and the reported rect is integral.
+    CGRect placeholderRect = [[placeholder rects].firstObject rect];
+    EXPECT_NEAR(placeholderRect.origin.x, 200 + placeholderRectInFrame[0].doubleValue, 1);
+    EXPECT_NEAR(placeholderRect.origin.y, 100 + placeholderRectInFrame[1].doubleValue, 1);
+    EXPECT_NEAR(placeholderRect.size.width, placeholderRectInFrame[2].doubleValue, 1);
+    EXPECT_NEAR(placeholderRect.size.height, placeholderRectInFrame[3].doubleValue, 1);
 }
 
 static RetainPtr<WKWebViewConfiguration> configurationWithInternals(const HTTPServer& server)
