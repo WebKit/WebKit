@@ -8914,6 +8914,11 @@ const WebPageProxy::FindMatchLocation* WebPageProxy::findMatchLocation(int32_t m
     return &m_findMatchLocations[matchIndex];
 }
 
+void WebPageProxy::didUpdateFindMatchRectsInRemoteFrameProcess(WebCore::ProcessIdentifier processIdentifier, Vector<FloatRect>&& rectsInRootView)
+{
+    protect(legacyMainFrameProcess())->send(Messages::WebPage::SetFindMatchRectsForRemoteFrameProcess(processIdentifier, WTF::move(rectsInRootView)), webPageIDInMainFrameProcess());
+}
+
 void WebPageProxy::getImageForFindMatch(int32_t matchIndex)
 {
     auto* location = findMatchLocation(matchIndex);

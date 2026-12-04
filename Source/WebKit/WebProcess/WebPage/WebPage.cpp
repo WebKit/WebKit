@@ -6862,6 +6862,11 @@ void WebPage::hideFindUI()
     findController().hideFindUI();
 }
 
+void WebPage::setFindMatchRectsForRemoteFrameProcess(WebCore::ProcessIdentifier processIdentifier, Vector<FloatRect>&& rectsInRootView)
+{
+    findController().setMatchRectsForRemoteFrameProcess(processIdentifier, WTF::move(rectsInRootView));
+}
+
 void WebPage::updateFindUIAfterFindingAllMatches(bool found, const String& string, OptionSet<FindOptions> options, uint32_t maxMatchCount, bool shouldUpdateFindIndicator)
 {
     findController().scheduleFindUIUpdateAfterFindingAllMatches(found, string, options, maxMatchCount, shouldUpdateFindIndicator);

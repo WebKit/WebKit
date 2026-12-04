@@ -57,6 +57,7 @@
 #include <WebCore/PageOverlayController.h>
 #include <WebCore/PlatformMouseEvent.h>
 #include <WebCore/PluginDocument.h>
+#include <WebCore/ProcessIdentifier.h>
 #include <WebCore/Range.h>
 #include <WebCore/RenderObject.h>
 #include <WebCore/ShareableBitmap.h>
@@ -807,6 +808,9 @@ void FindController::hideFindUI()
         protect(protect(m_webPage.get())->corePage())->unmarkAllTextMatches();
 
     protect(protect(m_webPage.get())->corePage())->removeAllActiveTextMatches();
+    m_matchRectsByRemoteFrameProcess.clear();
+    if (!is<LocalFrame>(protect(m_webPage->corePage())->mainFrame()))
+        reportMatchRectsToMainFrameProcess();
     m_findIndicator->hide();
     resetMatchIndex();
 
@@ -874,7 +878,54 @@ Vector<FloatRect> FindController::rectsForTextMatchesInRect(IntRect clipRect)
         }
     }
 
+    for (auto& [processIdentifier, rectsInRootView] : m_matchRectsByRemoteFrameProcess) {
+        for (auto& rectInRootView : rectsInRootView) {
+            auto rect = mainFrameView->rootViewToContents(rectInRootView);
+            if (rect.isEmpty() || !rect.intersects(clipRect))
+                continue;
+
+            rects.append(rect);
+        }
+    }
+
     return rects;
+}
+
+void FindController::setMatchRectsForRemoteFrameProcess(ProcessIdentifier processIdentifier, Vector<FloatRect>&& rectsInRootView)
+{
+    if (rectsInRootView.isEmpty())
+        m_matchRectsByRemoteFrameProcess.remove(processIdentifier);
+    else
+        m_matchRectsByRemoteFrameProcess.set(processIdentifier, WTF::move(rectsInRootView));
+
+    if (RefPtr findPageOverlay = m_findPageOverlay)
+        findPageOverlay->setNeedsDisplay();
+}
+
+void FindController::reportMatchRectsToMainFrameProcess()
+{
+    Vector<FloatRect> rectsInRootView;
+    for (RefPtr frame = m_webPage->corePage()->mainFrame(); frame; frame = frame->tree().traverseNext()) {
+        RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
+        if (!localFrame)
+            continue;
+        RefPtr document = localFrame->document();
+        RefPtr view = localFrame->view();
+        if (!document || !view)
+            continue;
+
+        for (auto rect : protect(document->markers())->renderedRectsForMarkers(DocumentMarkerType::TextMatch)) {
+            auto rectInRootView = view->contentsToMainFrameView(rect);
+            if (!rectInRootView.isEmpty())
+                rectsInRootView.append(rectInRootView);
+        }
+    }
+
+    if (rectsInRootView == m_lastReportedMatchRects)
+        return;
+
+    m_lastReportedMatchRects = rectsInRootView;
+    m_webPage->send(Messages::WebPageProxy::DidUpdateFindMatchRectsInRemoteFrameProcess(Process::identifier(), WTF::move(rectsInRootView)));
 }
 
 void FindController::willMoveToPage(PageOverlay&, Page* page)
@@ -929,6 +980,11 @@ bool FindController::mouseEvent(PageOverlay&, const PlatformMouseEvent& mouseEve
 
 void FindController::didInvalidateFindRects()
 {
+    if (!is<LocalFrame>(protect(m_webPage->corePage())->mainFrame())) {
+        reportMatchRectsToMainFrameProcess();
+        return;
+    }
+
     if (RefPtr findPageOverlay = m_findPageOverlay.get())
         findPageOverlay->setNeedsDisplay();
 }
