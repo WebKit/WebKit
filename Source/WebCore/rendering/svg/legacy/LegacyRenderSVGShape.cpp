@@ -40,6 +40,7 @@
 #include "LegacyRenderSVGResourceSolidColor.h"
 #include "LegacyRenderSVGRoot.h"
 #include "LegacyRenderSVGShapeInlines.h"
+#include "OutlinePainter.h"
 #include "PointerEventsHitRules.h"
 #include "RenderElementInlines.h"
 #include "SVGElementTypeHelpers.h"
@@ -305,7 +306,7 @@ void LegacyRenderSVGShape::paint(PaintInfo& paintInfo, const LayoutPoint&)
     }
 
     if (protect(style())->hasOutline())
-        paintOutline(childPaintInfo, IntRect(boundingBox));
+        Paint::OutlinePainter { childPaintInfo }.paintOutline(*this, IntRect(boundingBox));
 }
 
 // This method is called from inside paintOutline() since we call paintOutline()

@@ -156,7 +156,7 @@ void InlineContentPainter::paintDisplayBox(const InlineDisplay::Box& box)
                 auto paintInfoForChild = Paint::BlockPainter::paintInfoForBlockChildren(m_root, m_paintInfo);
                 Paint::paint(paintRenderer.get(), paintInfoForChild, childPaintOffset);
             } else
-                paintRenderer->paintAsInlineBlock(m_paintInfo, childPaintOffset);
+                Paint::paintAsStackingContainer(paintRenderer.get(), m_paintInfo, childPaintOffset);
         }
     }
 }

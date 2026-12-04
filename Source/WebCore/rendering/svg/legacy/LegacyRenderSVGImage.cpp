@@ -33,6 +33,7 @@
 #include "ImageDrawDescriptor.h"
 #include "LayoutRepainter.h"
 #include "LegacyRenderSVGResource.h"
+#include "OutlinePainter.h"
 #include "PointerEventsHitRules.h"
 #include "RenderElementInlines.h"
 #include "RenderImageResource.h"
@@ -174,7 +175,7 @@ void LegacyRenderSVGImage::paint(PaintInfo& paintInfo, const LayoutPoint&)
     }
 
     if (protect(style())->hasOutline())
-        paintOutline(childPaintInfo, IntRect(boundingBox));
+        Paint::OutlinePainter { childPaintInfo }.paintOutline(*this, IntRect(boundingBox));
 }
 
 void LegacyRenderSVGImage::paintForeground(PaintInfo& paintInfo)

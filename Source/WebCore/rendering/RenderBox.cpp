@@ -2179,12 +2179,6 @@ bool RenderBox::repaintLayerRectsForImage(const Style::Image& image, const Layer
     return false;
 }
 
-void RenderBox::clipToContentBoxShape(GraphicsContext& context, const LayoutPoint& accumulatedOffset, float deviceScaleFactor) const
-{
-    auto borderShape = borderShapeForContentClipping(LayoutRect { accumulatedOffset, borderBoxSize() });
-    borderShape.clipToInnerShape(context, deviceScaleFactor);
-}
-
 LayoutRect RenderBox::overflowClipRect(const LayoutPoint& location, OverlayScrollbarSizeRelevancy relevancy, PaintPhase) const
 {
     LayoutRect clipRect = borderBoxRect();

@@ -38,6 +38,7 @@
 #include "InlineIteratorInlineBox.h"
 #include "NativeImage.h"
 #include "ObjectSizeNegotiation.h"
+#include "PaintDispatcher.h"
 #include "PaintInfo.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
@@ -63,6 +64,27 @@
 
 namespace WebCore {
 namespace Paint {
+
+static void paintMaskForTextFillBox(RenderBoxModelObject& renderer, GraphicsContext& context, const FloatRect& paintRect, const InlineIterator::InlineBoxIterator& inlineBox, const LayoutRect& scrolledPaintRect)
+{
+    // Now add the text to the clip. We do this by painting using a special paint phase that signals to
+    // the painter it should just modify the clip.
+    PaintInfo maskInfo(context, LayoutRect { paintRect }, PaintPhase::TextClip, PaintBehavior::ForceBlackText);
+    if (inlineBox) {
+        auto paintOffset = scrolledPaintRect.location() - toLayoutSize(LayoutPoint(inlineBox->blockStartRelativePhysicalRect().location()));
+
+        for (auto& box : inlineBox->leafDescendants()) {
+            if (!box.isText())
+                continue;
+            TextBoxPainter { box.inlineContent(), box.displayBox(), protect(box.displayBox().style()), maskInfo, paintOffset }.paint();
+        }
+        return;
+    }
+
+    auto* renderBox = dynamicDowncast<RenderBox>(renderer);
+    auto localOffset = renderBox ? renderBox->locationOffset() : LayoutSize();
+    paint(renderer, maskInfo, scrolledPaintRect.location() - localOffset);
+}
 
 template<typename> struct FillLayerSizingKind;
 template<> struct FillLayerSizingKind<Style::BackgroundLayer> { using type = Style::BackgroundImageSizing; };
@@ -480,7 +502,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
         // First figure out how big the mask has to be. It should be no bigger than what we need
         // to actually render, so we should intersect the dirty rect with the border box of the background.
         setupMaskingBackgroundClip(rect, [&](GraphicsContext& context, const LayoutRect&, const FloatRect& paintRect) {
-            m_renderer.paintMaskForTextFillBox(context, paintRect, inlineBoxIterator, scrolledPaintRect);
+            paintMaskForTextFillBox(m_renderer, context, paintRect, inlineBoxIterator, scrolledPaintRect);
         });
         break;
     }
@@ -504,7 +526,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
             auto borderPaintInfo = PaintInfo { context, LayoutRect { paintRect }, PaintPhase::BlockBackground, PaintBehavior::ForceBlackBorder };
             auto borderPainter = BorderPainter { m_renderer, borderPaintInfo };
             borderPainter.paintBorder(borderRect, m_renderer.usedStyle());
-            m_renderer.paintMaskForTextFillBox(context, paintRect, inlineBoxIterator, scrolledPaintRect);
+            paintMaskForTextFillBox(m_renderer, context, paintRect, inlineBoxIterator, scrolledPaintRect);
         });
         break;
     }

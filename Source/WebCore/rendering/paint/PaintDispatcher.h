@@ -33,6 +33,7 @@ class HitTestLocation;
 class HitTestRequest;
 class HitTestResult;
 class LayoutPoint;
+class RenderBox;
 class RenderElement;
 class RenderObject;
 struct PaintInfo;
@@ -42,6 +43,9 @@ namespace Paint {
 // Entry points for painting and hit testing a renderer. They pick the painter or hit tester by renderer type.
 // SVG renderers still paint and hit test themselves.
 void paint(RenderElement&, PaintInfo&, const LayoutPoint& paintOffset);
+// Paints all of the box's phases at once during the foreground phase, as inline-blocks, floats and grid and flex
+// items do. Call it in every phase.
+void paintAsStackingContainer(RenderBox&, PaintInfo&, const LayoutPoint& paintOffset);
 bool hitTest(RenderObject&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
 
 } // namespace Paint

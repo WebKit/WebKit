@@ -2801,43 +2801,6 @@ void RenderBlock::adjustBorderBoxRectForPainting(LayoutRect& paintRect)
     }
 }
 
-LayoutRect RenderBlock::paintRectToClipOutFromBorder(const LayoutRect& paintRect)
-{
-    LayoutRect clipRect;
-    if (!isFieldset())
-        return clipRect;
-    CheckedPtr legend = findFieldsetLegend();
-    if (!legend)
-        return clipRect;
-
-    LayoutUnit borderExtent = RenderBox::borderBefore();
-    if (writingMode().isHorizontal()) {
-        clipRect.setX(paintRect.x() + legend->x());
-        clipRect.setY(writingMode().isBlockTopToBottom() ? paintRect.y() : paintRect.y() + paintRect.height() - borderExtent);
-        clipRect.setWidth(legend->borderBoxWidth());
-        clipRect.setHeight(borderExtent);
-        // When the legend overlaps a non-block-start border (e.g. via negative
-        // margin), extend the clip in the block direction to cover the legend's
-        // layout box so that border behind it is not painted.
-        if (!borderExtent) {
-            LayoutUnit adjustment = intrinsicBorderForFieldset() ? std::max(0_lu, (legend->borderBoxHeight() - borderExtent) / 2) : 0_lu;
-            clipRect.setY(paintRect.y() + legend->y() - adjustment);
-            clipRect.setHeight(legend->borderBoxHeight());
-        }
-    } else {
-        clipRect.setX(writingMode().isBlockLeftToRight() ? paintRect.x() : paintRect.x() + paintRect.width() - borderExtent);
-        clipRect.setY(paintRect.y() + legend->y());
-        clipRect.setWidth(borderExtent);
-        clipRect.setHeight(legend->borderBoxHeight());
-        if (!borderExtent) {
-            LayoutUnit adjustment = intrinsicBorderForFieldset() ? std::max(0_lu, (legend->borderBoxWidth() - borderExtent) / 2) : 0_lu;
-            clipRect.setX(paintRect.x() + legend->x() - adjustment);
-            clipRect.setWidth(legend->borderBoxWidth());
-        }
-    }
-    return clipRect;
-}
-
 LayoutUnit RenderBlock::intrinsicBorderForFieldset() const
 {
     auto* rareData = blockRareData();

@@ -763,27 +763,6 @@ LayoutUnit RenderBoxModelObject::offsetTop() const
     return adjustedPositionRelativeToOffsetParent(firstFragmentBorderBoxRect().location()).y();
 }
 
-void RenderBoxModelObject::paintMaskForTextFillBox(GraphicsContext& context, const FloatRect& paintRect, const InlineIterator::InlineBoxIterator& inlineBox, const LayoutRect& scrolledPaintRect)
-{
-    // Now add the text to the clip. We do this by painting using a special paint phase that signals to
-    // the painter it should just modify the clip.
-    PaintInfo maskInfo(context, LayoutRect { paintRect }, PaintPhase::TextClip, PaintBehavior::ForceBlackText);
-    if (inlineBox) {
-        auto paintOffset = scrolledPaintRect.location() - toLayoutSize(LayoutPoint(inlineBox->blockStartRelativePhysicalRect().location()));
-
-        for (auto& box : inlineBox->leafDescendants()) {
-            if (!box.isText())
-                continue;
-            Paint::TextBoxPainter { box.inlineContent(), box.displayBox(), protect(box.displayBox().style()), maskInfo, paintOffset }.paint();
-        }
-        return;
-    }
-
-    auto* renderBox = dynamicDowncast<RenderBox>(*this);
-    auto localOffset = renderBox ? renderBox->locationOffset() : LayoutSize();
-    Paint::paint(*this, maskInfo, scrolledPaintRect.location() - localOffset);
-}
-
 LayoutSize RenderBoxModelObject::calculateImageIntrinsicDimensions(const Style::Image& image, const ImageSizingContext& sizing, ScaleByUsedZoom scaleByUsedZoom) const
 {
     auto reported = image.naturalDimensions(*this, sizing);

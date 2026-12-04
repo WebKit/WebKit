@@ -42,6 +42,7 @@
 #include "LocalFrameInlines.h"
 #include "Logging.h"
 #include "MaskPainter.h"
+#include "OutlinePainter.h"
 #include "Page.h"
 #include "PaintContentsClip.h"
 #include "PaintDispatcher.h"
@@ -464,7 +465,7 @@ void BlockPainter::paintChild(RenderBlock& block, PaintInfo& paintInfo, const La
             if (is<RenderBlockFlow>(block))
                 paintFloat(paintInfo, child, childPoint);
         } else if (paintType == PaintBlockType::StackingContainer)
-            child.paintAsInlineBlock(paintInfoForChild, childPoint);
+            Paint::paintAsStackingContainer(child, paintInfoForChild, childPoint);
         else
             Paint::paint(child, paintInfoForChild, childPoint);
     }
@@ -570,7 +571,7 @@ static void paintOutsideListMarker(RenderBlock& block, PaintInfo& paintInfo, con
     CheckedPtr marker = listItem ? listItem->outsideMarker() : nullptr;
     if (!marker || marker->hasSelfPaintingLayer())
         return;
-    marker->paintAsInlineBlock(paintInfo, listItem->blockStartRelativeToPhysicalForChild(*marker, paintOffset));
+    Paint::paintAsStackingContainer(*marker, paintInfo, listItem->blockStartRelativeToPhysicalForChild(*marker, paintOffset));
 }
 
 BlockPainter::ContentsAction BlockPainter::paintBeforeContents(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
@@ -709,7 +710,7 @@ void BlockPainter::paintAfterContents(RenderBlock& block, PaintInfo& paintInfo, 
 
     // 5. paint outline.
     if ((paintPhase == PaintPhase::Outline || paintPhase == PaintPhase::SelfOutline) && block.hasOutline() && block.usedStyle().visibility() == UsedVisibility::Visible)
-        block.paintOutline(paintInfo, LayoutRect(paintOffset, block.borderBoxSize()));
+        OutlinePainter { paintInfo }.paintOutline(block, LayoutRect(paintOffset, block.borderBoxSize()));
 
     // 7. paint caret.
     // If the caret's node's render object's containing block is this block, and the paint action is PaintPhase::Foreground,
@@ -728,7 +729,7 @@ void BlockPainter::paintExcludedChildrenInBorder(RenderBlock& block, PaintInfo& 
         return;
 
     LayoutPoint childPoint = block.blockStartRelativeToPhysicalForChild(*box, paintOffset);
-    box->paintAsInlineBlock(paintInfo, childPoint);
+    Paint::paintAsStackingContainer(*box, paintInfo, childPoint);
 }
 
 void BlockPainter::paintColumnRules(RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& scrolledOffset)

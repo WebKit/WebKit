@@ -33,6 +33,7 @@
 #include "LayoutRepainter.h"
 #include "LocalFrame.h"
 #include "NaturalDimensions.h"
+#include "OutlinePainter.h"
 #include "Page.h"
 #include "PaintContentsClip.h"
 #include "PaintDispatcher.h"
@@ -432,7 +433,7 @@ void RenderSVGRoot::paintContentsAndDecorations(PaintInfo& paintInfo, const Layo
         paintContents(paintInfo, scrolledOffset);
 
     if ((paintInfo.phase == PaintPhase::Outline || paintInfo.phase == PaintPhase::SelfOutline) && hasOutline() && usedStyle().visibility() == UsedVisibility::Visible)
-        paintOutline(paintInfo, LayoutRect(paintOffset, borderBoxSize()));
+        Paint::OutlinePainter { paintInfo }.paintOutline(*this, LayoutRect(paintOffset, borderBoxSize()));
 }
 
 void RenderSVGRoot::paintContents(PaintInfo& paintInfo, const LayoutPoint& paintOffset)

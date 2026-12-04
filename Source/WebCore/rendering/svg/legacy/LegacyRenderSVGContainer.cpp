@@ -29,6 +29,7 @@
 #include "HitTestResult.h"
 #include "LayoutRepainter.h"
 #include "LocalFrameView.h"
+#include "OutlinePainter.h"
 #include "PaintDispatcher.h"
 #include "RenderElementInlines.h"
 #include "RenderIterator.h"
@@ -175,7 +176,7 @@ void LegacyRenderSVGContainer::paint(PaintInfo& paintInfo, const LayoutPoint&)
     // FIXME: This means our focus ring won't share our rotation like it should.
     if (paintInfo.phase == PaintPhase::Foreground && protect(style())->hasOutline() && usedStyle().visibility() == UsedVisibility::Visible) {
         IntRect paintRectInParent = enclosingIntRect(localToParentTransform().mapRect(repaintRect));
-        paintOutline(paintInfo, paintRectInParent);
+        Paint::OutlinePainter { paintInfo }.paintOutline(*this, paintRectInParent);
     }
 }
 

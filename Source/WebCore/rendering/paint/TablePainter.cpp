@@ -36,6 +36,7 @@
 #include "Document.h"
 #include "GraphicsContext.h"
 #include "MaskPainter.h"
+#include "OutlinePainter.h"
 #include "PaintContentsClip.h"
 #include "PaintDispatcher.h"
 #include "PaintInfo.h"
@@ -155,7 +156,7 @@ void TablePainter::paintContentsAndDecorations(RenderTable& table, PaintInfo& pa
 
     // Paint outline.
     if ((paintPhase == PaintPhase::Outline || paintPhase == PaintPhase::SelfOutline) && table.hasOutline() && table.usedStyle().visibility() == UsedVisibility::Visible)
-        table.paintOutline(paintInfo, LayoutRect(paintOffset, table.borderBoxSize()));
+        OutlinePainter { paintInfo }.paintOutline(table, LayoutRect(paintOffset, table.borderBoxSize()));
 }
 
 void TablePainter::paintCollapsedBordersForRow(RenderTable& table, PaintInfo& paintInfo, RenderTableRow& row, const LayoutPoint& paintOffset)
@@ -211,7 +212,7 @@ void TablePainter::paintSection(RenderTableSection& section, PaintInfo& paintInf
     });
 
     if ((phase == PaintPhase::Outline || phase == PaintPhase::SelfOutline) && section.usedStyle().visibility() == UsedVisibility::Visible)
-        section.paintOutline(paintInfo, LayoutRect(adjustedPaintOffset, section.borderBoxSize()));
+        OutlinePainter { paintInfo }.paintOutline(section, LayoutRect(adjustedPaintOffset, section.borderBoxSize()));
 }
 
 void TablePainter::paintCell(RenderTableSection& section, RenderTableCell& cell, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
@@ -654,7 +655,7 @@ void TablePainter::paintRowOutline(RenderTableRow& row, PaintInfo& paintInfo, co
     PaintPhase paintPhase = paintInfo.phase;
     if ((paintPhase == PaintPhase::Outline || paintPhase == PaintPhase::SelfOutline) && row.usedStyle().visibility() == UsedVisibility::Visible) {
         auto adjustedPaintOffset = paintOffset + row.location();
-        row.paintOutline(paintInfo, LayoutRect(adjustedPaintOffset, row.borderBoxSize()));
+        OutlinePainter { paintInfo }.paintOutline(row, LayoutRect(adjustedPaintOffset, row.borderBoxSize()));
     }
 }
 

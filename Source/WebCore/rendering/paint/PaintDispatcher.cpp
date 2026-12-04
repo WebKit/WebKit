@@ -225,6 +225,41 @@ void paint(RenderElement& renderer, PaintInfo& paintInfo, const LayoutPoint& pai
     ASSERT_NOT_REACHED();
 }
 
+static inline void paintPhase(RenderBox& box, PaintPhase phase, PaintInfo& paintInfo, const LayoutPoint& childPoint)
+{
+    paintInfo.phase = phase;
+    paint(box, paintInfo, childPoint);
+}
+
+void paintAsStackingContainer(RenderBox& box, PaintInfo& paintInfo, const LayoutPoint& childPoint)
+{
+    // Paint all phases atomically, as though the element established its own stacking context.
+    // (See Appendix E.2, section 6.4 on inline block/table/replaced elements in the CSS2.1 specification.)
+    // This is also used by other elements (e.g. flex items and grid items).
+    PaintPhase paintPhaseToUse = box.isExcludedAndPlacedInBorder() ? paintInfo.phase : PaintPhase::Foreground;
+    bool paintsAllPhasesAtomically = paintInfo.phase == PaintPhase::Selection
+        || paintInfo.phase == PaintPhase::TextClip
+        || paintInfo.phase == PaintPhase::EventRegion
+        || paintInfo.phase == PaintPhase::Accessibility;
+#if ENABLE(ADAPTIVE_DARK_MODE)
+    paintsAllPhasesAtomically = paintsAllPhasesAtomically
+        || paintInfo.phase == PaintPhase::AXCustomColorComputeBackdrops
+        || paintInfo.phase == PaintPhase::AXCustomColorCollectBackgrounds;
+#endif
+    if (paintsAllPhasesAtomically)
+        paint(box, paintInfo, childPoint);
+    else if (paintInfo.phase == paintPhaseToUse) {
+        paintPhase(box, PaintPhase::BlockBackground, paintInfo, childPoint);
+        paintPhase(box, PaintPhase::ChildBlockBackgrounds, paintInfo, childPoint);
+        paintPhase(box, PaintPhase::Float, paintInfo, childPoint);
+        paintPhase(box, PaintPhase::Foreground, paintInfo, childPoint);
+        paintPhase(box, PaintPhase::Outline, paintInfo, childPoint);
+
+        // Reset |paintInfo| to the original phase.
+        paintInfo.phase = paintPhaseToUse;
+    }
+}
+
 bool hitTest(RenderObject& renderer, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction action)
 {
     switch (renderer.type()) {

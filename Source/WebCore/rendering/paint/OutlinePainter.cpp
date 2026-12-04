@@ -84,7 +84,8 @@ static Color outlineColor(const RenderElement& renderer, const Style::ComputedSt
 
 void OutlinePainter::paintOutline(const RenderElement& renderer, const LayoutRect& paintRect) const
 {
-    ASSERT(renderer.hasOutline());
+    if (m_paintInfo.context().paintingDisabled() || !renderer.hasOutline())
+        return;
 
     CheckedRef styleToUse = renderer.style();
     auto hasThemedFocusRing = renderer.theme().supportsFocusRing(renderer, styleToUse.get());

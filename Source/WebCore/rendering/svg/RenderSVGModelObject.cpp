@@ -32,6 +32,7 @@
 #include "config.h"
 #include "RenderSVGModelObject.h"
 
+#include "OutlinePainter.h"
 #include "RenderElementInlines.h"
 #include "RenderGeometryMap.h"
 #include "RenderLayer.h"
@@ -417,7 +418,7 @@ Path RenderSVGModelObject::computeClipPathGeometry() const
 
 void RenderSVGModelObject::paintSVGOutline(PaintInfo& paintInfo, const LayoutPoint& adjustedPaintOffset)
 {
-    paintOutline(paintInfo, LayoutRect(adjustedPaintOffset, borderBoxRectEquivalent().size()));
+    Paint::OutlinePainter { paintInfo }.paintOutline(*this, LayoutRect(adjustedPaintOffset, borderBoxRectEquivalent().size()));
 }
 
 } // namespace WebCore
