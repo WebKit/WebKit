@@ -1,0 +1,17 @@
+This tests that iOS paragraph and sentence text markers span links and style changes.
+
+PASS: markerRangeString(link, paragraphStart, paragraphEnd) === 'Text before link and bold text after.'
+PASS: link.stringForTextMarkerRange(link.paragraphTextMarkerRangeForTextMarker(linkStart)).trim() === 'Text before link and bold text after.'
+PASS: markerRangeString(link, secondParagraphStart, secondParagraphEnd) === 'A second plain paragraph.'
+PASS: markerRangeString(link, firstParagraphStart, paragraphEnd) === 'Text before link and bold text after.'
+PASS: markerRangeString(link2, sentenceStart, sentenceEnd) === 'This is one sentence with a link in it.'
+PASS: markerRangeString(link2, sentenceEnd, secondSentenceEnd) === 'This second sentence follows.'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Text before link and bold text after.
+
+A second plain paragraph.
+
+This is one sentence with a link in it. This second sentence follows.
