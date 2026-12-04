@@ -498,9 +498,6 @@ public:
     inline bool backgroundIsKnownToBeObscured(const LayoutPoint& paintOffset);
     NODELETE void invalidateAncestorBackgroundObscurationStatus();
 
-    bool hitTestVisualOverflow(const HitTestLocation&, const LayoutPoint& accumulatedOffset) const;
-    bool hitTestClipPath(const HitTestLocation&, const LayoutPoint& accumulatedOffset) const;
-    bool hitTestBorderRadius(const HitTestLocation&, const LayoutPoint& accumulatedOffset) const;
     PositionWithAffinity positionForPoint(const LayoutPoint&, HitTestSource, const RenderFragmentContainer*) override;
 
     Vector<FloatRect> localBorderBoxRects() const override;

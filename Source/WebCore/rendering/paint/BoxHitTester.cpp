@@ -31,13 +31,21 @@
 #include "config.h"
 #include "BoxHitTester.h"
 
+#include "BorderShapePainter.h"
+#include "ContainerNodeInlines.h"
+#include "Document.h"
 #include "HitTestLocation.h"
 #include "HitTestResult.h"
+#include "LegacyRenderSVGResourceClipper.h"
 #include "PaintDispatcher.h"
 #include "RenderBlock.h"
 #include "RenderBoxInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderObjectInlines.h"
+#include "RenderSVGResourceClipper.h"
+#include "SVGClipPathElement.h"
+#include "SVGElementTypeHelpers.h"
+#include "StyleBasicShape.h"
 
 namespace WebCore {
 namespace Paint {
@@ -61,13 +69,13 @@ bool BoxHitTester::hitTest(RenderBox& box, const HitTestRequest& request, HitTes
     LayoutRect boundsRect = box.borderBoxRect();
     boundsRect.moveBy(adjustedLocation);
     if (box.visibleToHitTesting(request) && action == HitTestAction::Foreground && locationInContainer.intersects(boundsRect)) {
-        if (!box.hitTestVisualOverflow(locationInContainer, accumulatedOffset))
+        if (!hitTestVisualOverflow(box, locationInContainer, accumulatedOffset))
             return false;
 
-        if (!box.hitTestClipPath(locationInContainer, accumulatedOffset))
+        if (!hitTestClipPath(box, locationInContainer, accumulatedOffset))
             return false;
 
-        if (!box.hitTestBorderRadius(locationInContainer, accumulatedOffset))
+        if (!hitTestBorderRadius(box, locationInContainer, accumulatedOffset))
             return false;
 
         box.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(adjustedLocation));
@@ -76,6 +84,60 @@ bool BoxHitTester::hitTest(RenderBox& box, const HitTestRequest& request, HitTes
     }
 
     return false;
+}
+
+bool BoxHitTester::hitTestVisualOverflow(const RenderBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& accumulatedOffset)
+{
+    if (box.isRenderView())
+        return true;
+
+    LayoutPoint adjustedLocation = accumulatedOffset + box.location();
+    LayoutRect overflowBox = box.visualOverflowRect();
+    box.blockStartRelativeToPhysical(overflowBox);
+    overflowBox.moveBy(adjustedLocation);
+    return hitTestLocation.intersects(overflowBox);
+}
+
+bool BoxHitTester::hitTestClipPath(const RenderBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& accumulatedOffset)
+{
+    auto offsetFromHitTestRoot = toLayoutSize(accumulatedOffset + box.location());
+    auto hitTestLocationInLocalCoordinates = hitTestLocation.point() - offsetFromHitTestRoot;
+
+    auto hitsClipContent = [&](Element& element) -> bool {
+        if (CheckedPtr clipper = dynamicDowncast<RenderSVGResourceClipper>(element.renderer()))
+            return clipper->hitTestClipContent( FloatRect { box.borderBoxRect() }, hitTestLocationInLocalCoordinates);
+        CheckedRef clipper = downcast<LegacyRenderSVGResourceClipper>(*element.renderer());
+        return clipper->hitTestClipContent( FloatRect { box.borderBoxRect() }, FloatPoint { hitTestLocationInLocalCoordinates });
+    };
+
+    return WTF::switchOn(box.style().clipPath(),
+        [&](const Style::BasicShapePath& clipPath) {
+            return Style::path(clipPath.shape(), box.referenceBoxRect(clipPath.referenceBox()), box.style().usedZoomForLength()).contains(hitTestLocationInLocalCoordinates, Style::windRule(clipPath.shape()));
+        },
+        [&](const Style::ReferencePath& clipPath) {
+            RefPtr element = protect(box.document())->getElementById(clipPath.fragment());
+            return !is<SVGClipPathElement>(element) || !element->renderer() || hitsClipContent(*element);
+        },
+        [&](const Style::BoxPath&) {
+            return true;
+        },
+        [&](const CSS::Keyword::None&) {
+            return true;
+        }
+    );
+}
+
+bool BoxHitTester::hitTestBorderRadius(const RenderBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& accumulatedOffset)
+{
+    if (box.isRenderView() || !box.usedStyle().hasBorderRadius())
+        return true;
+
+    LayoutPoint adjustedLocation = accumulatedOffset + box.location();
+    LayoutRect borderRect = box.borderBoxRect();
+    borderRect.moveBy(adjustedLocation);
+
+    auto borderShape = BorderShapePainter::shapeForBorderRect(box.usedStyle(), borderRect);
+    return borderShape.shapeIntersectsHitTestLocation(hitTestLocation, box.document().deviceScaleFactor());
 }
 
 } // namespace Paint

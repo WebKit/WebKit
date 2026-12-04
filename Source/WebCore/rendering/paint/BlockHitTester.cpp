@@ -26,6 +26,8 @@
 #include "config.h"
 #include "BlockHitTester.h"
 
+#include "BoxHitTester.h"
+#include "FormControlHitTester.h"
 #include "HitTestRequest.h"
 #include "HitTestResult.h"
 #include "LayoutIntegrationLineLayout.h"
@@ -39,6 +41,8 @@
 #include "RenderFragmentedFlow.h"
 #include "RenderGrid.h"
 #include "RenderLayer.h"
+#include "RenderLayerScrollableArea.h"
+#include "RenderListBox.h"
 #include "RenderListItem.h"
 #include "RenderSVGText.h"
 #include "RenderView.h"
@@ -88,23 +92,35 @@ bool BlockHitTester::hitTestBlockOrSubtree(RenderBlock& block, const HitTestRequ
     return hitTestBlock(block, request, result, location, accumulatedOffset, action);
 }
 
+bool BlockHitTester::isPointInOverflowControl(RenderBlock& block, HitTestResult& result, const LayoutPoint& locationInContainer, const LayoutPoint& accumulatedOffset)
+{
+    if (CheckedPtr listBox = dynamicDowncast<RenderListBox>(block))
+        return FormControlHitTester::isPointInListBoxScrollbar(*listBox, result, locationInContainer, accumulatedOffset);
+
+    if (!block.scrollsOverflow())
+        return false;
+    if (CheckedPtr scrollableArea = block.layer() ? block.layer()->scrollableArea() : nullptr)
+        return scrollableArea->hitTestOverflowControls(result, roundedIntPoint(locationInContainer - toLayoutSize(accumulatedOffset)));
+    return false;
+}
+
 bool BlockHitTester::hitTestBlock(RenderBlock& block, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& accumulatedOffset, HitTestAction action)
 {
     auto adjustedLocation = accumulatedOffset + block.location();
     auto localOffset = toLayoutSize(adjustedLocation);
 
     // Check if we need to do anything at all.
-    if (!block.hitTestVisualOverflow(location, accumulatedOffset))
+    if (!BoxHitTester::hitTestVisualOverflow(block, location, accumulatedOffset))
         return false;
 
-    if (isBackgroundAction(action) && block.visibleToHitTesting(request) && block.isPointInOverflowControl(result, location.point(), adjustedLocation)) {
+    if (isBackgroundAction(action) && block.visibleToHitTesting(request) && isPointInOverflowControl(block, result, location.point(), adjustedLocation)) {
         block.updateHitTestResult(result, location.point() - localOffset);
         // FIXME: isPointInOverflowControl() doesn't handle rect-based tests yet.
         if (result.addNodeToListBasedTestResult(protect(block.nodeForHitTest()).get(), request, location) == HitTestProgress::Stop)
             return true;
     }
 
-    if (!block.hitTestClipPath(location, accumulatedOffset))
+    if (!BoxHitTester::hitTestClipPath(block, location, accumulatedOffset))
         return false;
 
     if (!isSkippedContentRoot(block)) {
@@ -118,7 +134,7 @@ bool BlockHitTester::hitTestBlock(RenderBlock& block, const HitTestRequest& requ
             return true;
     }
 
-    if (!block.hitTestBorderRadius(location, accumulatedOffset))
+    if (!BoxHitTester::hitTestBorderRadius(block, location, accumulatedOffset))
         return false;
 
     // Now hit test our background
@@ -335,7 +351,7 @@ bool BlockHitTester::hitTestSubtree()
                 return hitTestOutsideListMarker(block, action, adjustedLocation);
             };
 
-            if (!block->hitTestVisualOverflow(m_location, accumulatedOffset)) {
+            if (!BoxHitTester::hitTestVisualOverflow(block, m_location, accumulatedOffset)) {
                 if (skipBlock()) {
                     updateEnclosingBlocks(depth - 1);
                     return true;
@@ -343,7 +359,7 @@ bool BlockHitTester::hitTestSubtree()
                 break;
             }
 
-            if (isBackgroundAction(action) && block->visibleToHitTesting(m_request) && block->isPointInOverflowControl(m_result, m_location.point(), adjustedLocation)) {
+            if (isBackgroundAction(action) && block->visibleToHitTesting(m_request) && isPointInOverflowControl(block, m_result, m_location.point(), adjustedLocation)) {
                 block->updateHitTestResult(m_result, m_location.point() - localOffset);
                 // FIXME: isPointInOverflowControl() doesn't handle rect-based tests yet.
                 if (m_result.addNodeToListBasedTestResult(protect(block->nodeForHitTest()).get(), m_request, m_location) == HitTestProgress::Stop) {
@@ -352,7 +368,7 @@ bool BlockHitTester::hitTestSubtree()
                 }
             }
 
-            if (!block->hitTestClipPath(m_location, accumulatedOffset)) {
+            if (!BoxHitTester::hitTestClipPath(block, m_location, accumulatedOffset)) {
                 if (skipBlock()) {
                     updateEnclosingBlocks(depth - 1);
                     return true;
@@ -401,7 +417,7 @@ bool BlockHitTester::hitTestSubtree()
                 updateEnclosingBlocks(depth - 1);
                 return true;
             }
-            if (!block->hitTestBorderRadius(m_location, accumulatedOffset))
+            if (!BoxHitTester::hitTestBorderRadius(block, m_location, accumulatedOffset))
                 break;
             if (isBackgroundAction(entered.action)) {
                 LayoutRect boundsRect(adjustedLocation, block->borderBoxSize());

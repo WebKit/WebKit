@@ -40,6 +40,7 @@
 #include "RenderListBox.h"
 #include "RenderTextControlMultiLine.h"
 #include "RenderTextControlSingleLine.h"
+#include "Scrollbar.h"
 #include "TextControlInnerElements.h"
 
 namespace WebCore {
@@ -75,7 +76,7 @@ bool FormControlHitTester::hitTestTextControlMultiLine(RenderTextControlMultiLin
         return false;
 
     const LayoutPoint adjustedPoint(accumulatedOffset + textControl.location());
-    if (textControl.isPointInOverflowControl(result, locationInContainer.point(), adjustedPoint))
+    if (BlockHitTester::isPointInOverflowControl(textControl, result, locationInContainer.point(), adjustedPoint))
         return true;
 
     if (result.innerNode() == &textControl.textAreaElement() || result.innerNode() == textControl.innerTextElement())
@@ -104,6 +105,25 @@ bool FormControlHitTester::hitTestTextControlSingleLine(RenderTextControlSingleL
         }
         textControl.hitInnerTextElement(result, pointInParent, accumulatedOffset);
     }
+    return true;
+}
+
+bool FormControlHitTester::isPointInListBoxScrollbar(RenderListBox& listBox, HitTestResult& result, const LayoutPoint& locationInContainer, const LayoutPoint& accumulatedOffset)
+{
+    RefPtr activeScrollbar = listBox.verticalScrollbar();
+    if (!activeScrollbar)
+        activeScrollbar = listBox.horizontalScrollbar();
+
+    if (!activeScrollbar || !activeScrollbar->shouldParticipateInHitTesting())
+        return false;
+
+    auto scrollbarRect = listBox.rectForScrollbar(*activeScrollbar);
+    scrollbarRect.moveBy(accumulatedOffset);
+
+    if (!scrollbarRect.contains(locationInContainer))
+        return false;
+
+    result.setScrollbar(WTF::move(activeScrollbar));
     return true;
 }
 

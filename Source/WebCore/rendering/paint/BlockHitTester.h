@@ -46,6 +46,9 @@ class BlockHitTester {
 public:
     static bool hitTest(RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
 
+    // Hit tests the block's scrollbars and scroll corner.
+    static bool isPointInOverflowControl(RenderBlock&, HitTestResult&, const LayoutPoint& locationInContainer, const LayoutPoint& accumulatedOffset);
+
 private:
     BlockHitTester(RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
 

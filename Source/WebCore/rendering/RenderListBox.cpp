@@ -388,25 +388,6 @@ std::optional<ScrollbarStyle> RenderListBox::scrollbarStyleOverride() const
     return page().scrollbarStyleOverride();
 }
 
-bool RenderListBox::isPointInOverflowControl(HitTestResult& result, const LayoutPoint& locationInContainer, const LayoutPoint& accumulatedOffset)
-{
-    RefPtr activeScrollbar = verticalScrollbar();
-    if (!activeScrollbar)
-        activeScrollbar = horizontalScrollbar();
-
-    if (!activeScrollbar || !activeScrollbar->shouldParticipateInHitTesting())
-        return false;
-
-    auto scrollbarRect = rectForScrollbar(*activeScrollbar);
-    scrollbarRect.moveBy(accumulatedOffset);
-
-    if (!scrollbarRect.contains(locationInContainer))
-        return false;
-
-    result.setScrollbar(WTF::move(activeScrollbar));
-    return true;
-}
-
 int RenderListBox::listIndexAtOffset(const LayoutSize& offset) const
 {
     if (!numItems())

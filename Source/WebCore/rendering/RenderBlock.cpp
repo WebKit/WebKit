@@ -1594,15 +1594,6 @@ LayoutUnit RenderBlock::adjustLogicalRightOffsetForLine(LayoutUnit offsetFromFlo
     return right;
 }
 
-bool RenderBlock::isPointInOverflowControl(HitTestResult& result, const LayoutPoint& locationInContainer, const LayoutPoint& accumulatedOffset)
-{
-    if (!scrollsOverflow())
-        return false;
-    if (CheckedPtr scrollableArea = layer() ? layer()->scrollableArea() : nullptr)
-        return scrollableArea->hitTestOverflowControls(result, roundedIntPoint(locationInContainer - toLayoutSize(accumulatedOffset)));
-    return false;
-}
-
 Node* RenderBlock::nodeForHitTest() const
 {
     if (auto type = style().pseudoElementType()) {

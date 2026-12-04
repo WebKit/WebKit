@@ -49,6 +49,8 @@ public:
     static bool hitTestListBox(RenderListBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
     static bool hitTestTextControlMultiLine(RenderTextControlMultiLine&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
     static bool hitTestTextControlSingleLine(RenderTextControlSingleLine&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
+
+    static bool isPointInListBoxScrollbar(RenderListBox&, HitTestResult&, const LayoutPoint& locationInContainer, const LayoutPoint& accumulatedOffset);
 };
 
 } // namespace Paint

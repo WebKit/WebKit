@@ -1827,63 +1827,6 @@ template LayoutUnit RenderBox::adjustContentBoxLogicalHeightForBoxSizing<Style::
 template LayoutUnit RenderBox::adjustContentBoxLogicalHeightForBoxSizing<Style::MinimumSize>(const Style::MinimumSize&, LayoutUnit, std::optional<LayoutUnit>) const;
 template LayoutUnit RenderBox::adjustContentBoxLogicalHeightForBoxSizing<Style::MaximumSize>(const Style::MaximumSize&, LayoutUnit, std::optional<LayoutUnit>) const;
 
-// Hit Testing
-bool RenderBox::hitTestVisualOverflow(const HitTestLocation& hitTestLocation, const LayoutPoint& accumulatedOffset) const
-{
-    if (isRenderView())
-        return true;
-
-    LayoutPoint adjustedLocation = accumulatedOffset + location();
-    LayoutRect overflowBox = visualOverflowRect();
-    blockStartRelativeToPhysical(overflowBox);
-    overflowBox.moveBy(adjustedLocation);
-    return hitTestLocation.intersects(overflowBox);
-}
-
-bool RenderBox::hitTestClipPath(const HitTestLocation& hitTestLocation, const LayoutPoint& accumulatedOffset) const
-{
-    auto offsetFromHitTestRoot = toLayoutSize(accumulatedOffset + location());
-    auto hitTestLocationInLocalCoordinates = hitTestLocation.point() - offsetFromHitTestRoot;
-
-    auto hitsClipContent = [&](Element& element) -> bool {
-        if (CheckedPtr clipper = dynamicDowncast<RenderSVGResourceClipper>(element.renderer()))
-            return clipper->hitTestClipContent( FloatRect { borderBoxRect() }, hitTestLocationInLocalCoordinates);
-        CheckedRef clipper = downcast<LegacyRenderSVGResourceClipper>(*element.renderer());
-        return clipper->hitTestClipContent( FloatRect { borderBoxRect() }, FloatPoint { hitTestLocationInLocalCoordinates });
-    };
-
-    return WTF::switchOn(style().clipPath(),
-        [&](const Style::BasicShapePath& clipPath) {
-            return Style::path(clipPath.shape(), referenceBoxRect(clipPath.referenceBox()), style().usedZoomForLength()).contains(hitTestLocationInLocalCoordinates, Style::windRule(clipPath.shape()));
-        },
-        [&](const Style::ReferencePath& clipPath) {
-            RefPtr element = protect(document())->getElementById(clipPath.fragment());
-            return !is<SVGClipPathElement>(element) || !element->renderer() || hitsClipContent(*element);
-        },
-        [&](const Style::BoxPath&) {
-            return true;
-        },
-        [&](const CSS::Keyword::None&) {
-            return true;
-        }
-    );
-}
-
-bool RenderBox::hitTestBorderRadius(const HitTestLocation& hitTestLocation, const LayoutPoint& accumulatedOffset) const
-{
-    if (isRenderView() || !usedStyle().hasBorderRadius())
-        return true;
-
-    LayoutPoint adjustedLocation = accumulatedOffset + location();
-    LayoutRect borderRect = borderBoxRect();
-    borderRect.moveBy(adjustedLocation);
-
-    auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(usedStyle(), borderRect);
-    return borderShape.shapeIntersectsHitTestLocation(hitTestLocation, document().deviceScaleFactor());
-}
-
-// --------------------- painting stuff -------------------------------
-
 ControlPart* RenderBox::ensureControlPart()
 {
     auto& rareData = ensureRareData();
