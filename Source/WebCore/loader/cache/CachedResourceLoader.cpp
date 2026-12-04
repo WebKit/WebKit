@@ -1506,10 +1506,16 @@ ResourceErrorOr<Ref<CachedResource>> CachedResourceLoader::requestResource(Cache
     case Use:
         ASSERT(resource);
         if (request.options().mode == FetchOptions::Mode::Navigate && !frame->isMainFrame()) {
-            RefPtr localParentFrame = dynamicDowncast<LocalFrame>(frame->tree().parent());
-            if (RefPtr parentDocument = localParentFrame ? localParentFrame->document() : nullptr) {
-                auto coep = parentDocument->crossOriginEmbedderPolicy().value;
-                if (auto error = validateCrossOriginResourcePolicy(coep, DocumentIsolationPolicyValue::None, protect(parentDocument->securityOrigin()), request.resourceRequest().url(), resource->response(), ForNavigation::Yes, OriginAccessPatternsForWebProcess::singleton()))
+            // A provisional frame is not in the frame tree yet, so get the parent from the frame it will replace.
+            // The parent may be in another process, so use its synced security policy and origin.
+            RefPtr parentFrame = frame->tree().parent();
+            if (RefPtr frameBeingReplaced = frame->frameBeingReplaced(); !parentFrame && frameBeingReplaced)
+                parentFrame = frameBeingReplaced->tree().parent();
+            auto parentSecurityPolicy = parentFrame ? parentFrame->frameDocumentSecurityPolicy() : std::nullopt;
+            RefPtr parentOrigin = parentFrame ? parentFrame->frameDocumentSecurityOrigin() : nullptr;
+            if (parentSecurityPolicy && parentOrigin) {
+                auto coep = parentSecurityPolicy->crossOriginEmbedderPolicy.value;
+                if (auto error = validateCrossOriginResourcePolicy(coep, DocumentIsolationPolicyValue::None, *parentOrigin, request.resourceRequest().url(), resource->response(), ForNavigation::Yes, OriginAccessPatternsForWebProcess::singleton()))
                     return makeUnexpected(WTF::move(*error));
             }
         }
