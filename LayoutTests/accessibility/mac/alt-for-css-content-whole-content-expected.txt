@@ -188,7 +188,7 @@ AXTitle:
 AXValue:
 
 replacedInFigure children: 0
-AXRole: AXImage
+AXRole:
 AXDescription:
 AXTitle:
 AXValue:

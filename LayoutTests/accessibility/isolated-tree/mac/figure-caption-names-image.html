@@ -22,6 +22,21 @@
     <img id="altNamed" alt="Alt text" width="20" height="20" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
     <figcaption>A ripe plum</figcaption>
 </figure>
+
+<figure>
+    <img id="emptyAlt" alt="" width="20" height="20" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+    <figcaption>A ripe cherry</figcaption>
+</figure>
+
+<figure>
+    <img id="whitespaceAlt" alt="  " width="20" height="20" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+    <figcaption>A ripe fig</figcaption>
+</figure>
+
+<figure>
+    <img id="emptyAltWithAriaLabel" alt="" aria-label="ARIA label" width="20" height="20" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+    <figcaption>A ripe peach</figcaption>
+</figure>
 </div>
 
 <script>
@@ -42,6 +57,11 @@ if (window.accessibilityController) {
         output += await expectAsync("descriptionOf('flowContentSibling')", "'AXDescription: '");
         // An alt attribute names the image itself, so the figcaption is never consulted.
         output += await expectAsync("descriptionOf('altNamed')", "'AXDescription: Alt text'");
+        // An empty (or whitespace-only) alt makes the image presentational, so it is ignored rather than named by the figcaption.
+        output += await expectAsync("!accessibilityController.accessibleElementById('emptyAlt')", "true");
+        output += await expectAsync("!accessibilityController.accessibleElementById('whitespaceAlt')", "true");
+        // ARIA naming still takes precedence over an empty alt.
+        output += await expectAsync("descriptionOf('emptyAltWithAriaLabel')", "'AXDescription: ARIA label'");
 
         output += "\nRemoving the paragraph, leaving the figcaption as the figure's only other child.\n";
         document.getElementById("prose").remove();
@@ -52,6 +72,14 @@ if (window.accessibilityController) {
         paragraph.textContent = "Prose that is flow content.";
         document.getElementById("appleFigure").appendChild(paragraph);
         output += await expectAsync("descriptionOf('captionNamed')", "'AXDescription: '");
+
+        output += "\nRemoving the empty alt attribute, so the figcaption names the image.\n";
+        document.getElementById("emptyAlt").removeAttribute("alt");
+        output += await expectAsync("!!accessibilityController.accessibleElementById('emptyAlt') && descriptionOf('emptyAlt')", "'AXDescription: A ripe cherry'");
+
+        output += "\nRestoring the empty alt attribute, so the image is presentational again.\n";
+        document.getElementById("emptyAlt").setAttribute("alt", "");
+        output += await expectAsync("!accessibilityController.accessibleElementById('emptyAlt')", "true");
 
         document.getElementById("content").style.visibility = "hidden";
         debug(output);

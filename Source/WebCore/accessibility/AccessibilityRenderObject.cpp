@@ -1219,13 +1219,7 @@ bool AccessibilityRenderObject::computeIsIgnored() const
         if (canSetFocusAttribute())
             return false;
 
-        // https://github.com/w3c/aria/pull/2224
-        // If the image is a descendant of a <figure>, don't ignore it due to <figure> potentially participating in its accname.
         RefPtr node = m_renderer->node();
-        for (RefPtr ancestor = node ? node->parentNode() : nullptr; ancestor; ancestor = ancestor->parentNode()) {
-            if (RefPtr element = dynamicDowncast<HTMLElement>(ancestor); element && element->hasTagName(figureTag))
-                return false;
-        }
 
         // First check the RenderImage's altText (which can be set through a style sheet, or come from the Element).
         // However, if this is not a native image, fallback to the attribute on the Element.
@@ -1249,6 +1243,13 @@ bool AccessibilityRenderObject::computeIsIgnored() const
 
         if (altTextInclusion == AccessibilityObjectInclusion::IgnoreObject)
             return true;
+
+        // https://github.com/w3c/aria/pull/2224
+        // If the image is a descendant of a <figure>, don't ignore it due to <figure> potentially participating in its accname.
+        for (RefPtr ancestor = node ? node->parentNode() : nullptr; ancestor; ancestor = ancestor->parentNode()) {
+            if (RefPtr element = dynamicDowncast<HTMLElement>(ancestor); element && element->hasTagName(figureTag))
+                return false;
+        }
 
         // If an image has an accname (including from title), it should not be ignored (according to WAI-ARIA).
         if (hasAccNameAttribute())

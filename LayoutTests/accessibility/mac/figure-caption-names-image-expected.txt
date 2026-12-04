@@ -3,12 +3,21 @@ This test verifies when an unlabeled image takes its accessible name from an anc
 PASS: descriptionOf('captionNamed') === 'AXDescription: A ripe apple'
 PASS: descriptionOf('flowContentSibling') === 'AXDescription: '
 PASS: descriptionOf('altNamed') === 'AXDescription: Alt text'
+PASS: !accessibilityController.accessibleElementById('emptyAlt') === true
+PASS: !accessibilityController.accessibleElementById('whitespaceAlt') === true
+PASS: descriptionOf('emptyAltWithAriaLabel') === 'AXDescription: ARIA label'
 
 Removing the paragraph, leaving the figcaption as the figure's only other child.
 PASS: descriptionOf('flowContentSibling') === 'AXDescription: A ripe pear'
 
 Adding a paragraph to the first figure.
 PASS: descriptionOf('captionNamed') === 'AXDescription: '
+
+Removing the empty alt attribute, so the figcaption names the image.
+PASS: !!accessibilityController.accessibleElementById('emptyAlt') && descriptionOf('emptyAlt') === 'AXDescription: A ripe cherry'
+
+Restoring the empty alt attribute, so the image is presentational again.
+PASS: !accessibilityController.accessibleElementById('emptyAlt') === true
 
 PASS successfullyParsed is true
 
