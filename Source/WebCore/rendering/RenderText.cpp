@@ -494,7 +494,7 @@ const Style::ComputedStyle* RenderText::highlightPseudoStyle(const AtomString& n
     if (!resolvedStyle)
         return nullptr;
 
-    Style::loadPendingResources(*resolvedStyle->style, protect(document()), element.get());
+    Style::loadPendingResources(protect(*resolvedStyle->style), protect(document()), element.get());
     return originatingStyle->addPseudoElementStyle(WTF::move(resolvedStyle->style));
 }
 
