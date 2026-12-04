@@ -32,21 +32,9 @@ WI.SourceMap = class SourceMap
         this._sourceRoot = sourceRoot;
         this._mappings = mappings;
 
-        this._generatedPositionForOriginalLineForURL = new Map;
-        for (let [index, [generatedLine, generatedColumn, sourceURL, originalLine, originalColumn, isRangeMapping]] of this._mappings.entries()) {
-            if (!sourceURL)
-                continue;
-            let generatedPositionForOriginalLine = this._generatedPositionForOriginalLineForURL.getOrInsert(sourceURL, new Map);
-            generatedPositionForOriginalLine.getOrInsertComputed(originalLine, () => {
-                let generatedPosition = [generatedLine, generatedColumn];
-                if (isRangeMapping && (index + 1 < this._mappings.length)) {
-                    generatedPosition.push(originalColumn);
-                    generatedPosition.push(this._mappings[index + 1][0]); // rangeEndGeneratedLine
-                    generatedPosition.push(this._mappings[index + 1][1]); // rangeEndGeneratedColumn
-                }
-                return generatedPosition;
-            });
-        }
+        // Built lazily by `_generatedPositionsForOriginalLine`.
+        this._generatedPositionsForOriginalLineForURL = new Map;
+        this._maximumOriginalLineForURL = new Map;
 
         this._sourceMapResourceForURL = new Map;
         for (let [sourceURL, data] of dataForSourceMapResourceURL)
@@ -387,46 +375,79 @@ WI.SourceMap = class SourceMap
         return [sourceMapResource, originalLine, originalColumn];
     }
 
-    findGeneratedPosition(sourceURL, lineNumber, columnNumber)
+    findGeneratedPosition(sourceURL, lineNumber, columnNumber = 0)
     {
-        let generatedPositionForOriginalLine = this._generatedPositionForOriginalLineForURL.get(sourceURL);
+        let generatedPositionsForOriginalLine = this._generatedPositionsForOriginalLine(sourceURL);
 
         // Search backwards in case the queried line is in the span of a range mapping.
         for (let currentLine = lineNumber; currentLine >= 0; --currentLine) {
-            let [generatedLine, generatedColumn, originalColumn, rangeEndGeneratedLine, rangeEndGeneratedColumn] = generatedPositionForOriginalLine.get(currentLine) || [];
-            if (isNaN(generatedLine) || isNaN(generatedColumn))
+            let generatedPositions = generatedPositionsForOriginalLine.get(currentLine);
+            if (!generatedPositions)
                 continue;
-            if (isNaN(rangeEndGeneratedLine) || isNaN(rangeEndGeneratedColumn))
-                break;
 
             let offset = lineNumber - currentLine;
+            for (let [generatedLine, generatedColumn, originalColumn, rangeEndGeneratedLine, rangeEndGeneratedColumn] of generatedPositions) {
+                if (isNaN(rangeEndGeneratedLine) || isNaN(rangeEndGeneratedColumn))
+                    continue;
+                if (offset === 0 && columnNumber < originalColumn)
+                    continue;
 
-            let resolvedColumn;
-            if (offset === 0) {
-                if (columnNumber === undefined)
-                    resolvedColumn = generatedColumn;
-                else {
-                    if (columnNumber < originalColumn)
-                        break;
-                    resolvedColumn = generatedColumn + columnNumber - originalColumn;
+                let resolvedLine = generatedLine + offset;
+                let resolvedColumn = offset === 0 ? generatedColumn + columnNumber - originalColumn : columnNumber;
+                if (resolvedLine > rangeEndGeneratedLine || (resolvedLine === rangeEndGeneratedLine && resolvedColumn >= rangeEndGeneratedColumn))
+                    continue;
+
+                return [resolvedLine, resolvedColumn];
+            }
+            break;
+        }
+
+        // Use the mapping at or before the queried column, or the first mapping of the queried line.
+        // When several mappings share the same original column, the first one in generated order wins.
+        let generatedPositions = generatedPositionsForOriginalLine.get(lineNumber);
+        if (generatedPositions) {
+            let generatedPosition = generatedPositions[0];
+            for (let position of generatedPositions) {
+                if (position[2] > columnNumber)
+                    break;
+                if (position[2] > generatedPosition[2])
+                    generatedPosition = position;
+            }
+            return [generatedPosition[0], generatedPosition[1]];
+        }
+
+        let maximumOriginalLine = this._maximumOriginalLineForURL.get(sourceURL);
+        for (let currentLine = lineNumber + 1; currentLine <= maximumOriginalLine; ++currentLine) {
+            let generatedPositions = generatedPositionsForOriginalLine.get(currentLine);
+            if (generatedPositions)
+                return [generatedPositions[0][0], generatedPositions[0][1]];
+        }
+        return null;
+    }
+
+    _generatedPositionsForOriginalLine(sourceURL)
+    {
+        let generatedPositionsForOriginalLine = this._generatedPositionsForOriginalLineForURL.get(sourceURL);
+        if (!generatedPositionsForOriginalLine) {
+            generatedPositionsForOriginalLine = new Map;
+            let maximumOriginalLine = -1;
+            for (let [index, [generatedLine, generatedColumn, url, originalLine, originalColumn, isRangeMapping]] of this._mappings.entries()) {
+                if (url !== sourceURL)
+                    continue;
+                let generatedPosition = [generatedLine, generatedColumn, originalColumn];
+                if (isRangeMapping && (index + 1 < this._mappings.length)) {
+                    generatedPosition.push(this._mappings[index + 1][0]); // rangeEndGeneratedLine
+                    generatedPosition.push(this._mappings[index + 1][1]); // rangeEndGeneratedColumn
                 }
-            } else
-                resolvedColumn = columnNumber || 0;
-
-            let resolvedLine = generatedLine + offset;
-            if (resolvedLine > rangeEndGeneratedLine || (resolvedLine === rangeEndGeneratedLine && resolvedColumn >= rangeEndGeneratedColumn))
-                break;
-
-            return [resolvedLine, resolvedColumn];
+                generatedPositionsForOriginalLine.getOrInsert(originalLine, []).push(generatedPosition);
+                maximumOriginalLine = Math.max(maximumOriginalLine, originalLine);
+            }
+            for (let generatedPositions of generatedPositionsForOriginalLine.values())
+                generatedPositions.sort((a, b) => a[2] - b[2]);
+            this._generatedPositionsForOriginalLineForURL.set(sourceURL, generatedPositionsForOriginalLine);
+            this._maximumOriginalLineForURL.set(sourceURL, maximumOriginalLine);
         }
-
-        for (let lastLineNumber = generatedPositionForOriginalLine.lastKey; lineNumber <= lastLineNumber; ++lineNumber) {
-            let generatedPosition = generatedPositionForOriginalLine.get(lineNumber);
-            if (generatedPosition)
-                return generatedPosition;
-        }
-
-        return generatedPositionForOriginalLine.firstValue;
+        return generatedPositionsForOriginalLine;
     }
 };
 
