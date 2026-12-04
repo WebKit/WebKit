@@ -30,7 +30,6 @@
 #include "WebFrameMetrics.h"
 #include <WebCore/CertificateInfo.h>
 #include <WebCore/FrameIdentifier.h>
-#include <WebCore/ResourceRequest.h>
 #include <WebCore/ScriptExecutionContextIdentifier.h>
 #include <wtf/ProcessID.h>
 
@@ -41,7 +40,6 @@ enum class FrameType : bool { Local, Remote };
 struct FrameInfoData {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(FrameInfoData);
 
-    WebCore::ResourceRequest request;
     String frameName;
     WebCore::FrameIdentifier frameID;
     Markable<WebCore::ScriptExecutionContextIdentifier> documentID;
@@ -50,6 +48,6 @@ struct FrameInfoData {
     WebFrameMetrics frameMetrics { };
 };
 
-FrameInfoData legacyEmptyFrameInfo(WebCore::ResourceRequest&&);
+FrameInfoData legacyEmptyFrameInfo();
 
 }
