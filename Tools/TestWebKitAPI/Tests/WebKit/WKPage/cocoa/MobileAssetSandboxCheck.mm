@@ -33,7 +33,7 @@
 
 // This test no longer makes sense on macOS26+ as we no longer allow com.apple.mobileassetd.v2 access.
 #if !PLATFORM(MAC) || __MAC_OS_X_VERSION_MIN_REQUIRED < 260000
-TEST(WebKit, DISABLED_MobileAssetSandboxCheck)
+TEST(WebKit, MobileAssetSandboxCheck)
 {
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
     auto context = adoptWK(TestWebKitAPI::Util::createContextForInjectedBundleTest("InternalsInjectedBundleTest"));
