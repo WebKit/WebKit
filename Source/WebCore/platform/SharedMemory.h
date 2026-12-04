@@ -123,6 +123,10 @@ public:
     WEBCORE_EXPORT static RefPtr<SharedMemory> map(Handle&&, Protection, CopyOnWrite = CopyOnWrite::No);
     // Maps read-only and destroys the handle. Ownership of the memory can no longer be taken afterwards.
     WEBCORE_EXPORT static RefPtr<SharedMemory> mapTransfer(Handle&&);
+    // Releases the memory and returns a read-only handle that is its only reference, so that a receiver mapping it
+    // with mapTransfer() gets exclusive access. The sender takes ownership of the memory with the ledger if given.
+    // Returns { } when the memory is referenced elsewhere.
+    WEBCORE_EXPORT static std::optional<Handle> donate(Ref<SharedMemory>&&, std::optional<MemoryLedger>);
 #if USE(UNIX_DOMAIN_SOCKETS)
     WEBCORE_EXPORT static RefPtr<SharedMemory> wrapMap(void*, size_t, int fileDescriptor);
 #elif OS(DARWIN)
@@ -147,7 +151,7 @@ public:
     WEBCORE_EXPORT RetainPtr<NSData> toNSData() const;
 #endif
 
-    WEBCORE_EXPORT Ref<WebCore::SharedBuffer> createSharedBuffer(size_t) const;
+    WEBCORE_EXPORT Ref<WebCore::SharedBuffer> createSharedBuffer(size_t, std::optional<MemoryLedger> = { }) const;
 
     // True when a mapping from mapTransfer() is the only reference to the memory, so no other process can modify it.
     WEBCORE_EXPORT bool isExclusive() const;

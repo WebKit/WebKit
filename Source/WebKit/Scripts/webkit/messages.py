@@ -196,6 +196,7 @@ def types_that_must_be_moved():
         'WebKit::LoadParameters',
         'WebKit::AdditionalFonts',
         'WebKit::DisplayListData',
+        'WebCore::MediaSamplesBlock',
         'WebCore::ShareableBitmapHandle',
         'WebCore::ShareableResourceHandle',
         'WebCore::ShareableSpatialImage',
