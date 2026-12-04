@@ -148,6 +148,7 @@ namespace WGSL {
     value(Subgroups, subgroups, 1 << 3) \
 
 #define ENUM_LanguageFeature(value) \
+    value(BufferView, buffer_view, 1 << 12) \
     value(FragmentDepth, fragment_depth, 1 << 7) \
     value(LinearIndexing, linear_indexing, 1 << 8) \
     value(Packed4x8IntegerDotProduct, packed_4x8_integer_dot_product, 1 << 0) \

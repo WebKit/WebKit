@@ -71,6 +71,26 @@ struct ArrayKey {
     }
 };
 
+struct BufferKey {
+    Types::Buffer::Size size;
+
+    TypeCache::EncodedKey encode() const
+    {
+        auto encodedSize = WTF::switchOn(size,
+            [&](unsigned size) -> std::tuple<uint8_t, uint16_t, unsigned> {
+                return { 1, 0, size };
+            },
+            [&](std::monostate) -> std::tuple<uint8_t, uint16_t, unsigned> {
+                return { 0, 0, 0 };
+            },
+            [&](AST::Expression* expression) -> std::tuple<uint8_t, uint16_t, unsigned> {
+                auto address = static_cast<uint64_t>(std::bit_cast<uintptr_t>(expression));
+                return { 2, address >> 32, address };
+            });
+        return std::tuple(TypeCache::Buffer, std::get<0>(encodedSize), std::get<1>(encodedSize), std::get<2>(encodedSize), 0);
+    }
+};
+
 struct TextureKey {
     const Type* elementType;
     Texture::Kind kind;
@@ -256,6 +276,17 @@ const Type* TypeStore::arrayType(const Type* elementType, Types::Array::Size siz
     if (type)
         return type;
     type = allocateType<Array>(elementType, size);
+    m_cache.insert(key, type);
+    return type;
+}
+
+const Type* TypeStore::bufferType(Types::Buffer::Size size)
+{
+    BufferKey key { size };
+    const Type* type = m_cache.find(key);
+    if (type)
+        return type;
+    type = allocateType<Buffer>(size);
     m_cache.insert(key, type);
     return type;
 }

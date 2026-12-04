@@ -396,10 +396,14 @@ const MemoryLocation* AliasAnalysis::getRootIdentifier(const AST::Expression& ex
         return getRootIdentifier(identityExpression->expression());
     if (auto* unaryExpression = dynamicDowncast<AST::UnaryExpression>(expression))
         return getRootIdentifier(unaryExpression->expression());
+    if (auto* pointerDereference = dynamicDowncast<AST::PointerDereferenceExpression>(expression))
+        return getRootIdentifier(pointerDereference->target());
     if (auto* fieldAccess = dynamicDowncast<AST::FieldAccessExpression>(expression))
         return getRootIdentifier(fieldAccess->base());
     if (auto* indexAccess = dynamicDowncast<AST::IndexAccessExpression>(expression))
         return getRootIdentifier(indexAccess->base());
+    if (auto* call = dynamicDowncast<AST::CallExpression>(expression); call && call->isBufferViewCall() && !call->arguments().isEmpty())
+        return getRootIdentifier(call->arguments()[0]);
     if (auto* identifierExpression = dynamicDowncast<AST::IdentifierExpression>(expression))
         return readVariable(identifierExpression->identifier().id());
     return nullptr;

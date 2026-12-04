@@ -312,6 +312,9 @@ bool convertValueImpl(const SourceSpan& span, const Type* type, ConstantValue& v
         [&](const Types::Atomic&) -> bool {
             RELEASE_ASSERT_NOT_REACHED();
         },
+        [&](const Types::Buffer&) -> bool {
+            RELEASE_ASSERT_NOT_REACHED();
+        },
         [&](const Types::TypeConstructor&) -> bool {
             RELEASE_ASSERT_NOT_REACHED();
         });

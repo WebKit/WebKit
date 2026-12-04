@@ -133,6 +133,46 @@ const Vector<OverloadCandidate>& ShaderModule::overloadCandidates(const Overload
     return declaration.overloads;
 }
 
+std::optional<Error> ShaderModule::validateBufferViewBounds(const BufferViewCheck& check, std::optional<uint64_t> bufferSize, std::optional<int64_t> rawOffset, std::optional<int64_t> rawSize)
+{
+    if (check.minBytes > std::numeric_limits<uint32_t>::max()) [[unlikely]]
+        return Error("buffer view minimum type size overflows u32"_s, check.span);
+
+    if (bufferSize && *bufferSize < check.minBytes) [[unlikely]]
+        return Error(makeString("buffer size ("_s, *bufferSize, ") is smaller than minimum view size ("_s, check.minBytes, ')'), check.span);
+
+    std::optional<uint64_t> validatedOffset;
+    if (rawOffset) {
+        if (*rawOffset < 0 || *rawOffset > std::numeric_limits<uint32_t>::max()) [[unlikely]]
+            return Error(makeString("buffer view offset ("_s, *rawOffset, ") is out of range"_s), check.span);
+        uint64_t uOffset = static_cast<uint64_t>(*rawOffset);
+        if (uOffset % check.requiredAlign) [[unlikely]]
+            return Error(makeString("buffer view offset ("_s, uOffset, ") must be a multiple of "_s, check.requiredAlign), check.span);
+        if (uOffset + check.minBytes > std::numeric_limits<uint32_t>::max()) [[unlikely]]
+            return Error("buffer view offset + type size overflows u32"_s, check.span);
+        if (bufferSize && uOffset + check.minBytes > *bufferSize) [[unlikely]]
+            return Error("buffer view offset + type size exceeds buffer size"_s, check.span);
+        validatedOffset = uOffset;
+    }
+
+    if (check.isArrayView && rawSize) {
+        if (*rawSize < static_cast<int64_t>(check.minBytes) || *rawSize > std::numeric_limits<uint32_t>::max()) [[unlikely]]
+            return Error(makeString("bufferArrayView size ("_s, *rawSize, ") is out of range"_s), check.span);
+        uint64_t uSize = static_cast<uint64_t>(*rawSize);
+        if ((uSize - check.arrayOffset) % check.arrayStride) [[unlikely]]
+            return Error(makeString("bufferArrayView trailing array byte size must be a multiple of stride ("_s, check.arrayStride, ')'), check.span);
+        if (bufferSize && uSize > *bufferSize) [[unlikely]]
+            return Error("bufferArrayView size exceeds buffer size"_s, check.span);
+        if (validatedOffset) {
+            if (*validatedOffset + uSize > std::numeric_limits<uint32_t>::max()) [[unlikely]]
+                return Error("bufferArrayView offset + size overflows u32"_s, check.span);
+            if (bufferSize && *validatedOffset + uSize > *bufferSize) [[unlikely]]
+                return Error("bufferArrayView offset + size exceeds buffer size"_s, check.span);
+        }
+    }
+
+    return std::nullopt;
+}
 
 size_t ShaderModule::memoryFootprint() const
 {

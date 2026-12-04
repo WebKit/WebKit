@@ -45,6 +45,7 @@ public:
         Vector = 1,
         Matrix,
         Array,
+        Buffer,
         Texture,
         TextureStorage,
         Reference,
@@ -103,6 +104,7 @@ public:
 
     const Type* structType(AST::Structure&, HashMap<String, const Type*>&& = { });
     const Type* arrayType(const Type*, Types::Array::Size);
+    const Type* bufferType(Types::Buffer::Size = std::monostate { });
     const Type* vectorType(uint8_t, const Type*);
     const Type* matrixType(uint8_t columns, uint8_t rows, const Type*);
     const Type* textureType(Types::Texture::Kind, const Type*);

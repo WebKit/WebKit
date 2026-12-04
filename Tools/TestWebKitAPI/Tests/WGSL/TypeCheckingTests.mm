@@ -962,4 +962,128 @@ TEST(WGSLTypeCheckingTests, OptionalConstantValueConversion)
         "array must have constant size in order to be constructed"_s);
 }
 
+TEST(WGSLTypeCheckingTests, ShadowedBufferPointerLet)
+{
+    expectNoError(
+        "requires buffer_view;\n"
+        "@group(0) @binding(0) var<storage, read_write> b: buffer<16>;\n"
+        "var<private> x: u32;\n"
+        "fn helper(p: ptr<storage, buffer, read_write>) {\n"
+        "    {\n"
+        "        let p = p;\n"
+        "        *bufferView<u32>(p, 0) = 1u;\n"
+        "    }\n"
+        "    loop {\n"
+        "        let p = &x;\n"
+        "        *p = 1u;\n"
+        "        break;\n"
+        "    }\n"
+        "    *bufferView<u32>(p, 0) = 2u;\n"
+        "    let a = p;\n"
+        "    {\n"
+        "        let p = &x;\n"
+        "        *p = 2u;\n"
+        "        *bufferView<u32>(a, 0) = 3u;\n"
+        "    }\n"
+        "}\n"
+        "@compute @workgroup_size(1) fn main() {\n"
+        "    let p = &b;\n"
+        "    {\n"
+        "        let p = p;\n"
+        "        *bufferView<u32>(p, 0) = 2u;\n"
+        "        helper(p);\n"
+        "    }\n"
+        "}\n"_s);
+
+    expectStaticCheckErrorContaining(
+        "requires buffer_view;\n"
+        "@group(0) @binding(0) var<storage, read_write> smallBuf: buffer<8>;\n"
+        "@compute @workgroup_size(1) fn main() {\n"
+        "    midForward(&smallBuf);\n"
+        "}\n"
+        "fn midForward(p: ptr<storage, buffer, read_write>) {\n"
+        "    leafForward(p);\n"
+        "}\n"
+        "fn leafForward(q: ptr<storage, buffer, read_write>) {\n"
+        "    *bufferView<vec4<u32>>(q, 0u) = vec4<u32>(1u);\n"
+        "}\n"_s,
+        "buffer size (8) is smaller than minimum view size (16)"_s);
+
+    // Loop, for, continuing, and shadowed-parameter pointer lets must not leak or mis-attribute.
+    expectStaticCheckErrorContaining(
+        "requires buffer_view;\n"
+        "@group(0) @binding(0) var<storage, read_write> smallBuf: buffer<8>;\n"
+        "@group(0) @binding(1) var<storage, read_write> decoy: buffer;\n"
+        "fn f(p: ptr<storage, buffer, read_write>) {\n"
+        "    loop { let p = &decoy; break; }\n"
+        "    *bufferView<vec4<u32>>(p, 0u) = vec4<u32>(1u);\n"
+        "}\n"
+        "@compute @workgroup_size(1) fn main() { f(&smallBuf); }\n"_s,
+        "buffer size (8) is smaller than minimum view size (16)"_s);
+
+    expectStaticCheckErrorContaining(
+        "requires buffer_view;\n"
+        "@group(0) @binding(0) var<storage, read_write> smallBuf: buffer<8>;\n"
+        "@group(0) @binding(1) var<storage, read_write> decoy: buffer;\n"
+        "fn f(p: ptr<storage, buffer, read_write>) {\n"
+        "    for (let p = &decoy; false; ) { }\n"
+        "    *bufferView<vec4<u32>>(p, 0u) = vec4<u32>(1u);\n"
+        "}\n"
+        "@compute @workgroup_size(1) fn main() { f(&smallBuf); }\n"_s,
+        "buffer size (8) is smaller than minimum view size (16)"_s);
+
+    expectStaticCheckErrorContaining(
+        "requires buffer_view;\n"
+        "@group(0) @binding(0) var<storage, read_write> smallBuf: buffer<8>;\n"
+        "@group(0) @binding(1) var<storage, read_write> decoy: buffer;\n"
+        "fn f(p: ptr<storage, buffer, read_write>) {\n"
+        "    loop { break; continuing { let p = &decoy; } }\n"
+        "    *bufferView<vec4<u32>>(p, 0u) = vec4<u32>(1u);\n"
+        "}\n"
+        "@compute @workgroup_size(1) fn main() { f(&smallBuf); }\n"_s,
+        "buffer size (8) is smaller than minimum view size (16)"_s);
+
+    expectStaticCheckErrorContaining(
+        "requires buffer_view;\n"
+        "@group(0) @binding(0) var<storage, read_write> smallBuf: buffer<8>;\n"
+        "@group(0) @binding(1) var<storage, read_write> decoy: buffer;\n"
+        "fn f(p: ptr<storage, buffer, read_write>) {\n"
+        "    let a = p;\n"
+        "    {\n"
+        "        let p = &decoy;\n"
+        "        *bufferView<vec4<u32>>(a, 0u) = vec4<u32>(1u);\n"
+        "    }\n"
+        "}\n"
+        "@compute @workgroup_size(1) fn main() { f(&smallBuf); }\n"_s,
+        "buffer size (8) is smaller than minimum view size (16)"_s);
+}
+
+TEST(WGSLTypeCheckingTests, PointerCompositeUniformity)
+{
+    expectStaticCheckErrorContaining(
+        "requires buffer_view;\n"
+        "@group(0) @binding(0) var<storage, read_write> b: buffer;\n"
+        "@compute @workgroup_size(1) fn main() {\n"
+        "    if (bufferArrayView<array<u32>>(&b, 0, 64)[0] == 0u) { workgroupBarrier(); }\n"
+        "}\n"_s,
+        "workgroupBarrier"_s);
+
+    expectStaticCheckErrorContaining(
+        "requires buffer_view;\n"
+        "struct S { f: u32 };\n"
+        "@group(0) @binding(0) var<storage, read_write> b: buffer;\n"
+        "@compute @workgroup_size(1) fn main() {\n"
+        "    if (bufferView<S>(&b, 0).f == 0u) { workgroupBarrier(); }\n"
+        "}\n"_s,
+        "workgroupBarrier"_s);
+
+    expectStaticCheckErrorContaining(
+        "@group(0) @binding(0) var<storage, read_write> rw: array<u32, 4>;\n"
+        "@compute @workgroup_size(1) fn main() {\n"
+        "    let p = &rw;\n"
+        "    if (p[0] == 0u) { workgroupBarrier(); }\n"
+        "}\n"_s,
+        "workgroupBarrier"_s);
+}
+
 }

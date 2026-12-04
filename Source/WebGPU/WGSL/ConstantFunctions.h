@@ -148,6 +148,9 @@ using ConstantFunction = ConstantResult(*)(const Type*, const FixedVector<Consta
         [&](const Types::Atomic&) -> ConstantValue {
             RELEASE_ASSERT_NOT_REACHED();
         },
+        [&](const Types::Buffer&) -> ConstantValue {
+            RELEASE_ASSERT_NOT_REACHED();
+        },
         [&](const Types::TypeConstructor&) -> ConstantValue {
             RELEASE_ASSERT_NOT_REACHED();
         });

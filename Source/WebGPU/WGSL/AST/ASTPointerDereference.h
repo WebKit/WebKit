@@ -34,6 +34,7 @@ class PointerDereferenceExpression final : public Expression {
 public:
     NodeKind kind() const override;
     Expression& target() { return m_target.get(); }
+    const Expression& target() const { return m_target.get(); }
 
 private:
     PointerDereferenceExpression(SourceSpan span, Expression::Ref&& target)

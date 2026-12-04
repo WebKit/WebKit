@@ -979,7 +979,14 @@ NSString* Device::addPipelineLayouts(Vector<Vector<ResolvedBindGroupLayoutEntry>
                 }); existingBindingIndex != notFound) {
                     entries[existingBindingIndex].visibility |= visibility;
                     std::span(entries[existingBindingIndex].metalBinding)[stage] = entry.binding;
-                    if (!BindGroupLayout::equalBindingEntries(entries[existingBindingIndex].bindingLayout, makeBindingLayout(entry.bindingMember)))
+                    auto incomingLayout = makeBindingLayout(entry.bindingMember);
+                    auto* existingBufferLayout = std::get_if<BindGroupLayout::BufferBindingLayout>(&entries[existingBindingIndex].bindingLayout);
+                    auto* incomingBufferLayout = std::get_if<BindGroupLayout::BufferBindingLayout>(&incomingLayout);
+                    if (existingBufferLayout && incomingBufferLayout) {
+                        if (existingBufferLayout->type != incomingBufferLayout->type || existingBufferLayout->hasDynamicOffset != incomingBufferLayout->hasDynamicOffset)
+                            return @"Binding mismatch in auto-generated layouts";
+                        existingBufferLayout->minBindingSize = std::max(existingBufferLayout->minBindingSize, incomingBufferLayout->minBindingSize);
+                    } else if (!BindGroupLayout::equalBindingEntries(entries[existingBindingIndex].bindingLayout, incomingLayout))
                         return @"Binding mismatch in auto-generated layouts";
                     entryMap.set(entry.name, webBinding);
                     continue;

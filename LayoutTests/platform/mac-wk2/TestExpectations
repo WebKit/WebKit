@@ -1486,6 +1486,10 @@ http/tests/webgpu/webgpu/api/validation/capability_checks/limits/maxSamplersPerS
 webkit.org/b/332766 [ Debug ] http/tests/webgpu/webgpu/shader/execution/expression/binary/bitwise.html [ Skip ]
 [ arm64 ] http/tests/webgpu/webgpu/shader/execution/expression/binary/f32_matrix_matrix_multiplication.html [ Pass Timeout ]
 
+# Each file runs 1200+ buffer_view shader test cases (now executed rather than skipped), exceeding the 150s Slow timeout.
+webkit.org/b/334176 http/tests/webgpu/webgpu/shader/execution/expression/call/builtin/bufferArrayView.html [ Skip Slow ]
+webkit.org/b/334176 http/tests/webgpu/webgpu/shader/execution/expression/call/builtin/bufferView.html [ Skip Slow ]
+
 # One CTS file per test, so the longest in the suite; they clear 150s only outside a parallel run.
 http/tests/webgpu/webgpu/shader/execution/expression/call/builtin/textureLoad.html [ Pass Timeout ]
 http/tests/webgpu/webgpu/shader/execution/expression/call/builtin/textureSample.html [ Pass Timeout ]

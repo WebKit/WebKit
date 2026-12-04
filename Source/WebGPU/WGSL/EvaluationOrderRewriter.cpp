@@ -65,6 +65,7 @@ private:
     void rewrite(AST::Statement::List&);
     void hoistAssignmentTarget(AST::Statement&);
     void hoistIndices(AST::Expression&);
+    void hoistBufferViewCall(AST::CallExpression&);
     void hoist(AST::IndexAccessExpression&);
     bool mayHaveSideEffects(AST::Expression&);
 
@@ -172,6 +173,48 @@ void EvaluationOrderRewriter::hoistAssignmentTarget(AST::Statement& statement)
     }
 }
 
+void EvaluationOrderRewriter::hoistBufferViewCall(AST::CallExpression& call)
+{
+    bool replacedAny = false;
+    AST::Expression::List newArguments = call.arguments();
+    for (unsigned i = 1; i < newArguments.size(); ++i) {
+        if (mayHaveSideEffects(newArguments[i])) {
+            AST::Expression& arg = newArguments[i];
+            auto name = makeString("__evalOrder"_s, m_hoistCount++);
+            auto& variable = m_shaderModule.astBuilder().construct<AST::Variable>(
+                SourceSpan::empty(),
+                AST::VariableFlavor::Let,
+                AST::Identifier::make(name),
+                nullptr,
+                nullptr,
+                &arg,
+                AST::Attribute::List { }
+            );
+            m_hoisted.append(m_shaderModule.astBuilder().construct<AST::VariableStatement>(
+                SourceSpan::empty(),
+                variable
+            ));
+            auto& identifier = m_shaderModule.astBuilder().construct<AST::IdentifierExpression>(
+                SourceSpan::empty(),
+                AST::Identifier::make(name)
+            );
+            identifier.m_inferredType = arg.inferredType();
+            newArguments[i] = identifier;
+            replacedAny = true;
+        }
+    }
+    if (replacedAny) {
+        auto& newCall = m_shaderModule.astBuilder().construct<AST::CallExpression>(
+            call.span(),
+            call.target(),
+            WTF::move(newArguments)
+        );
+        newCall.m_inferredType = call.inferredType();
+        newCall.m_resolvedTarget = call.m_resolvedTarget;
+        m_shaderModule.replace(call, newCall);
+    }
+}
+
 void EvaluationOrderRewriter::hoistIndices(AST::Expression& expression)
 {
     switch (expression.kind()) {
@@ -193,6 +236,14 @@ void EvaluationOrderRewriter::hoistIndices(AST::Expression& expression)
         hoistIndices(access.base());
         if (mayHaveSideEffects(access.index()))
             hoist(access);
+        break;
+    }
+    case AST::NodeKind::CallExpression: {
+        auto& call = uncheckedDowncast<AST::CallExpression>(expression);
+        if (call.isBufferViewCall()) {
+            hoistIndices(call.arguments()[0]);
+            hoistBufferViewCall(call);
+        }
         break;
     }
     default:
