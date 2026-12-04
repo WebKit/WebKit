@@ -102,6 +102,7 @@ static unsigned nodeIndexResolutionsForFarRange(unsigned lineBreakCount)
     RetainPtr configuration = [WKWebViewConfiguration _test_configurationWithTestPlugInClassName:@"WebProcessPlugInWithInternals" configureJSCForTesting:YES];
     RetainPtr webView = adoptNS([[TestWKWebView<NSTextInputClient_Async> alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
     [webView synchronouslyLoadHTMLString:markupWithSiblingLineBreaks(lineBreakCount)];
+    [webView waitForNextPresentationUpdate];
 
     NSString *countScript = @"internals.computeNodeIndexCount()";
     auto countBefore = [[webView objectByEvaluatingJavaScript:countScript] unsignedIntValue];
