@@ -11680,3 +11680,110 @@ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(FlushBeforeDrawFboChangeTest);
 ANGLE_INSTANTIATE_TEST_ES3_AND(FlushBeforeDrawFboChangeTest,
                                ES3_OPENGL().enable(Feature::FlushBeforeDrawFramebufferChange),
                                ES3_OPENGLES().enable(Feature::FlushBeforeDrawFramebufferChange));
+
+// Tests changing the attachments of a framebuffer that is bound to GL_FRAMEBUFFER, and so is both
+// the read and the draw framebuffer, then reading from it before drawing into it.
+class FramebufferAttachmentChangeTest : public ANGLETest<>
+{
+  protected:
+    static constexpr GLsizei kSize = 8;
+
+    FramebufferAttachmentChangeTest()
+    {
+        setWindowWidth(kSize);
+        setWindowHeight(kSize);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+};
+
+// Tests that a draw after a change of the format of the color attachment, which glReadPixels then
+// syncs, draws into the attachment of the new format.
+TEST_P(FramebufferAttachmentChangeTest, ColorFormatChangeSyncedByRead)
+{
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::UniformColor());
+    glUseProgram(program);
+    const GLint colorLocation = glGetUniformLocation(program, essl1_shaders::ColorUniform());
+    ASSERT_NE(-1, colorLocation);
+
+    GLRenderbuffer rgba;
+    glBindRenderbuffer(GL_RENDERBUFFER, rgba);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, kSize, kSize);
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rgba);
+    ASSERT_GLENUM_EQ(GL_FRAMEBUFFER_COMPLETE, glCheckFramebufferStatus(GL_FRAMEBUFFER));
+    glViewport(0, 0, kSize, kSize);
+    glUniform4f(colorLocation, 0, 1, 0, 1);
+    drawQuad(program, essl1_shaders::PositionAttrib(), 0.0f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+
+    GLRenderbuffer red;
+    glBindRenderbuffer(GL_RENDERBUFFER, red);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_R8, kSize, kSize);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, red);
+    ASSERT_GLENUM_EQ(GL_FRAMEBUFFER_COMPLETE, glCheckFramebufferStatus(GL_FRAMEBUFFER));
+    GLColor pixel;
+    glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &pixel);
+    ASSERT_GL_NO_ERROR();
+
+    glClearColor(0, 0, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glUniform4f(colorLocation, 1, 1, 0, 1);
+    drawQuad(program, essl1_shaders::PositionAttrib(), 0.0f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::red);
+}
+
+// Tests that a draw after a change of the format of the depth attachment, which glReadPixels then
+// syncs, draws with the depth attachment of the new format.
+TEST_P(FramebufferAttachmentChangeTest, DepthFormatChangeSyncedByRead)
+{
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::UniformColor());
+    glUseProgram(program);
+    const GLint colorLocation = glGetUniformLocation(program, essl1_shaders::ColorUniform());
+    ASSERT_NE(-1, colorLocation);
+
+    GLRenderbuffer color;
+    glBindRenderbuffer(GL_RENDERBUFFER, color);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, kSize, kSize);
+    GLRenderbuffer depth16;
+    glBindRenderbuffer(GL_RENDERBUFFER, depth16);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, kSize, kSize);
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth16);
+    ASSERT_GLENUM_EQ(GL_FRAMEBUFFER_COMPLETE, glCheckFramebufferStatus(GL_FRAMEBUFFER));
+    glViewport(0, 0, kSize, kSize);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glClearDepthf(1);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    glUniform4f(colorLocation, 0, 1, 0, 1);
+    drawQuad(program, essl1_shaders::PositionAttrib(), 0.0f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+
+    GLRenderbuffer depth32F;
+    glBindRenderbuffer(GL_RENDERBUFFER, depth32F);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT32F, kSize, kSize);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth32F);
+    ASSERT_GLENUM_EQ(GL_FRAMEBUFFER_COMPLETE, glCheckFramebufferStatus(GL_FRAMEBUFFER));
+    GLColor pixel;
+    glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &pixel);
+    ASSERT_GL_NO_ERROR();
+
+    // Red passes the depth test against the cleared depth, then blue fails it against red's.
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glUniform4f(colorLocation, 1, 0, 0, 1);
+    drawQuad(program, essl1_shaders::PositionAttrib(), 0.0f);
+    glUniform4f(colorLocation, 0, 0, 1, 1);
+    drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::red);
+}
+
+ANGLE_INSTANTIATE_TEST_ES3_AND(FramebufferAttachmentChangeTest, ES3_WEBGPU());

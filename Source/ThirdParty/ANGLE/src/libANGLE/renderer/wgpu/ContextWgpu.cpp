@@ -187,6 +187,15 @@ angle::Result ContextWgpu::initialize(const angle::ImageLoadContext &imageLoadCo
 angle::Result ContextWgpu::onFramebufferChange(FramebufferWgpu *framebufferWgpu,
                                                gl::Command command)
 {
+    // The framebuffer can be bound for both read and draw, and a read can sync the changes of its
+    // attachments, so update the pipeline whenever the framebuffer is the draw framebuffer,
+    // whatever the binding that syncs it.
+    if (framebufferWgpu == webgpu::GetImpl(mState.getDrawFramebuffer()))
+    {
+        setColorAttachmentFormats(framebufferWgpu->getCurrentColorAttachmentFormats());
+        setDepthStencilFormat(framebufferWgpu->getCurrentDepthStencilAttachmentFormat());
+    }
+
     // May modify framebuffer size, so invalidate driver uniforms which contain the framebuffer
     // size.
     invalidateDriverUniforms();

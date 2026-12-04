@@ -399,6 +399,8 @@ class ClearValuesArray final
 struct PackedRenderPassColorAttachment
 {
     TextureViewHandle view;
+    // The single-sampled view that the multisampled view resolves into at the end of the pass.
+    TextureViewHandle resolveTarget;
     uint32_t depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
     WGPULoadOp loadOp   = WGPULoadOp_Undefined;
     WGPUStoreOp storeOp = WGPUStoreOp_Undefined;
@@ -473,6 +475,10 @@ bool IsWgpuError(WGPUWaitStatus waitStatus);
 bool IsWgpuError(WGPUMapAsyncStatus mapAsyncStatus);
 
 bool IsStripPrimitiveTopology(WGPUPrimitiveTopology topology);
+
+// Whether WebGPU can resolve multisampled textures of the format in a render pass, without the
+// optional features, which the backend doesn't request.
+bool IsResolveSupported(WGPUTextureFormat format);
 
 // Required alignments for buffer sizes and mapping
 constexpr size_t kBufferSizeAlignment         = 4;
