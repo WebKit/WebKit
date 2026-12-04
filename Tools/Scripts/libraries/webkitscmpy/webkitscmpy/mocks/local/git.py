@@ -543,6 +543,10 @@ nothing to commit, working tree clean
                 cwd=self.path,
                 generator=lambda *args, **kwargs: self.pull(autostash=True),
             ), mocks.Subprocess.Route(
+                self.executable, 'rebase', '--fork-point', '--autostash', re.compile(r'refs/remotes/.+'),
+                cwd=self.path,
+                generator=lambda *args, **kwargs: self.pull(autostash=True),
+            ), mocks.Subprocess.Route(
                 self.executable, 'config', LIST_OPTION,
                 cwd=self.path,
                 generator=lambda *args, **kwargs:

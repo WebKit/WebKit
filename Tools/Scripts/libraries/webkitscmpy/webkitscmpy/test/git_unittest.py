@@ -1138,6 +1138,33 @@ CommitDate: {time_c}
             result = repo.pull(rebase=True, branch='main', remote='origin')
             self.assertEqual(result, 0)
 
+    def test_pull_fetches_once(self):
+        with mocks.local.Git(self.path) as mock_git, OutputCapture():
+            mock_git.head = mock_git.commits['branch-a'][-1]
+            mock_git.commits['main'] = mock_git.commits['main'][:-1]
+            repo = local.Git(self.path)
+
+            with patch('webkitscmpy.local.git.run', wraps=run) as mock_run:
+                self.assertEqual(repo.pull(rebase=True, branch='main', remote='origin', prune=False), 0)
+            commands = [call[0][0][1:] for call in mock_run.call_args_list]
+            self.assertEqual([command for command in commands if command[0] in ('fetch', 'pull')], [
+                ['fetch', 'origin', 'main:main', '+refs/heads/main:refs/remotes/origin/main'],
+            ])
+            self.assertIn(['rebase', '--fork-point', '--autostash', 'refs/remotes/origin/main'], commands)
+
+    def test_pull_worktree_fetches_remote_tracking_branch(self):
+        with mocks.local.Git(self.path, is_worktree=True) as mock_git, OutputCapture():
+            mock_git.head = mock_git.commits['branch-a'][-1]
+            repo = local.Git(self.path)
+
+            with patch('webkitscmpy.local.git.run', wraps=run) as mock_run:
+                self.assertEqual(repo.pull(rebase=True, branch='main', remote='origin', prune=True), 0)
+            commands = [call[0][0][1:] for call in mock_run.call_args_list]
+            self.assertEqual([command for command in commands if command[0] in ('fetch', 'pull', 'rebase')], [
+                ['fetch', 'origin', '+refs/heads/main:refs/remotes/origin/main', '--prune'],
+                ['rebase', '--fork-point', '--autostash', 'refs/remotes/origin/main'],
+            ])
+
     def test_source_remotes_default(self):
         with mocks.local.Git(self.path), OutputCapture():
             self.assertEqual(local.Git(self.path).source_remotes(), ['origin'])
