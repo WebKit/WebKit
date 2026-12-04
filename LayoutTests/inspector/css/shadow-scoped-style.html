@@ -87,6 +87,53 @@ function test()
         }
     });
 
+    suite.addTestCase({
+        name: "CSS.ShadowScopedStyle.HostSelectorMatchedIndices",
+        description: "A matching :host selector should be reported as matching.",
+        test(resolve, reject) {
+            let nodeStyles = WI.cssManager.stylesForNode(hostNode);
+            nodeStyles.refresh().then(() => {
+                let hostRule = nodeStyles.matchedRules.find((rule) => rule.selectorText === ":host");
+                InspectorTest.expectNotNull(hostRule, "Should find the :host rule.");
+                InspectorTest.expectEqual(hostRule?.matchedSelectorIndices.length, 1, "The :host selector should have one matched selector index.");
+                InspectorTest.expectEqual(hostRule?.matchedSelectorIndices[0], 0, "The :host selector should be marked as matching.");
+                resolve();
+            }).catch(reject);
+        }
+    });
+
+    suite.addTestCase({
+        name: "CSS.ShadowScopedStyle.HostMultiSelectorMatchedIndices",
+        description: "Matching :host selectors in a selector list should all be reported as matching.",
+        test(resolve, reject) {
+            documentNode.querySelector("#shadow-host-match", (nodeId) => {
+                if (!nodeId) {
+                    InspectorTest.fail("DOM node #shadow-host-match not found in document.");
+                    reject();
+                    return;
+                }
+
+                let node = WI.domManager.nodeForId(nodeId);
+                let target = node.owningTarget || WI.assumingMainTarget();
+                let nodeStyles = WI.cssManager.stylesForNode(node);
+                Promise.all([
+                    target.CSSAgent.getMatchedStylesForNode(node.backendNodeId),
+                    nodeStyles.refresh(),
+                ]).then(([{matchedCSSRules}]) => {
+                    let protocolMatches = matchedCSSRules.filter((match) => match.rule.selectorList.text === ":host, :host(.hh)");
+                    InspectorTest.expectEqual(protocolMatches.length, 2, "Protocol should report two cascade positions for the :host rule list.");
+                    InspectorTest.expectEqual(protocolMatches[0]?.matchingSelectors.join(","), "0", "First protocol occurrence should report only selector 0.");
+                    InspectorTest.expectEqual(protocolMatches[1]?.matchingSelectors.join(","), "1", "Second protocol occurrence should report only selector 1.");
+
+                    let hostStyle = nodeStyles.uniqueOrderedStyles.find((style) => style.ownerRule && style.ownerRule.selectorText === ":host, :host(.hh)");
+                    InspectorTest.expectNotNull(hostStyle, "The sidebar should have a section for the :host rule list.");
+                    InspectorTest.expectEqual(hostStyle?.ownerRule.matchedSelectorIndices.join(","), "0,1", "Both :host selectors should be marked as matching.");
+                    resolve();
+                }).catch(reject);
+            });
+        }
+    });
+
     // Add Test: CSS.ShadowScopedStyle.SlottedElement
     // FIXME: <https://webkit.org/b/164249> Web Inspector: Ensure inspector shows :slotted() styles in sidebar
 
@@ -105,6 +152,7 @@ function test()
     After
 </div>
 <style>#shadow-host { padding: 10px; }</style>
+<div id="shadow-host-match" class="hh"></div>
 <script>
 (function() {
     let shadowRoot = document.getElementById("shadow-host").attachShadow({mode: "open"});
@@ -115,6 +163,8 @@ function test()
         </style>
         <div id="shadow-node" style="color: green">Shadow Content</div>
     `;
+    let matchShadowRoot = document.getElementById("shadow-host-match").attachShadow({mode: "open"});
+    matchShadowRoot.innerHTML = `<style>:host, :host(.hh) { color: teal; }</style><span>Match Content</span>`;
 })();
 </script>
 </body>

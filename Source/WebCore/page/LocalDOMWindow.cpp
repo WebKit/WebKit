@@ -1820,10 +1820,10 @@ RefPtr<CSSRuleList> LocalDOMWindow::getMatchedCSSRules(Element* element, const S
     bool allowCrossOrigin = document->settings().crossOriginCheckInGetMatchedCSSRulesDisabled();
 
     auto ruleList = StaticCSSRuleList::create();
-    for (auto& rule : borrow(matchedRules)) {
-        if (!allowCrossOrigin && !rule->hasDocumentSecurityOrigin())
+    for (auto& matchedRule : borrow(matchedRules)) {
+        if (!allowCrossOrigin && !matchedRule.rule->hasDocumentSecurityOrigin())
             continue;
-        ruleList->rules().append(rule->createCSSOMWrapper());
+        ruleList->rules().append(protect(matchedRule.rule)->createCSSOMWrapper());
     }
 
     if (ruleList->rules().isEmpty())

@@ -1,0 +1,7 @@
+<div id="shadow-host">
+    <span id="slotted">slotted</span>
+</div>
+<script>
+    let shadowRoot = document.getElementById("shadow-host").attachShadow({mode: "open"});
+    shadowRoot.innerHTML = `<style>:host { color: red; } ::slotted(span) { color: green; }</style><slot></slot>`;
+</script>

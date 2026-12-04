@@ -1,0 +1,20 @@
+Test that matching :host and ::slotted() selectors in a cross-origin iframe are reported as matching under site isolation.
+
+
+
+== Running test suite: SiteIsolation.CSS.ShadowSelectorMatching.FrameTarget
+-- Running test case: SiteIsolation.CSS.ShadowSelectorMatching.FrameTarget.Setup
+PASS: Should find a child frame target.
+PASS: Should find the #shadow-host element.
+PASS: Should find the #slotted element.
+
+-- Running test case: SiteIsolation.CSS.ShadowSelectorMatching.FrameTarget.HostSelector
+PASS: Should find the :host rule.
+PASS: The matching :host selector should be reported as matching.
+PASS: The matching :host selector should be index 0 in the rule's selector list.
+
+-- Running test case: SiteIsolation.CSS.ShadowSelectorMatching.FrameTarget.SlottedSelector
+PASS: Should find the ::slotted(span) rule.
+PASS: The matching ::slotted() selector should be reported as matching.
+PASS: The matching ::slotted() selector should be index 0 in the rule's selector list.
+

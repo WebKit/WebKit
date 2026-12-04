@@ -8,3 +8,8 @@ PASS: Should find the ::slotted() rule from the shadow tree.
 PASS: The ::slotted() rule should include its `color` property.
 PASS: The `color` property should be `red`.
 
+-- Running test case: CSS.ShadowSlottedStyle.SlottedSelectorMatchedIndices
+PASS: Should find the ::slotted() rule.
+PASS: The ::slotted() selector should have one matched selector index.
+PASS: The ::slotted() selector should be marked as matching.
+

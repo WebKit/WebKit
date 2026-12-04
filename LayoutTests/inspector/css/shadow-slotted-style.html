@@ -36,6 +36,30 @@ function test()
         }
     });
 
+    suite.addTestCase({
+        name: "CSS.ShadowSlottedStyle.SlottedSelectorMatchedIndices",
+        description: "A matching ::slotted() selector should be reported as matching.",
+        test(resolve, reject) {
+            documentNode.querySelector("#slotted-node", (nodeId) => {
+                if (!nodeId) {
+                    InspectorTest.fail("Slotted node not found.");
+                    reject();
+                    return;
+                }
+
+                let node = WI.domManager.nodeForId(nodeId);
+                let nodeStyles = WI.cssManager.stylesForNode(node);
+                nodeStyles.refresh().then(() => {
+                    let slottedRule = nodeStyles.matchedRules.find((rule) => rule.selectorText && rule.selectorText.includes("::slotted"));
+                    InspectorTest.expectNotNull(slottedRule, "Should find the ::slotted() rule.");
+                    InspectorTest.expectEqual(slottedRule?.matchedSelectorIndices.length, 1, "The ::slotted() selector should have one matched selector index.");
+                    InspectorTest.expectEqual(slottedRule?.matchedSelectorIndices[0], 0, "The ::slotted() selector should be marked as matching.");
+                    resolve();
+                }).catch(reject);
+            });
+        }
+    });
+
     WI.domManager.requestDocument((node) => {
         documentNode = node;
         suite.runTestCasesAndFinish();

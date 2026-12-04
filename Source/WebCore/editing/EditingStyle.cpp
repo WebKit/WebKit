@@ -1421,7 +1421,7 @@ static Ref<MutableStyleProperties> styleFromMatchedRulesForElement(Element& elem
         return style;
 
     for (auto& matchedRule : protect(element.styleResolver())->styleRulesForElement(&element, rulesToInclude))
-        style->mergeAndOverrideOnConflict(protect(matchedRule->properties()));
+        style->mergeAndOverrideOnConflict(protect(matchedRule.rule->properties()));
     
     return style;
 }

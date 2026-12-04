@@ -39,3 +39,12 @@ PASS: Rule should have 1 grouping(s).
 PASS: Grouping 0 should have a type of "scope-rule".
 PASS: Grouping 0 should not have any text.
 
+-- Running test case: CSS.getMatchedStyleForNode.ScopeGrouping.ScopePseudoSelector
+PASS: Should have 2 authored rules.
+PASS: Each occurrence should be the same rule.
+PASS: Each occurrence should report every selector that matched the rule.
+PASS: Each occurrence should be the same rule.
+PASS: Each occurrence should report every selector that matched the rule.
+PASS: The sidebar should have a section for the rule.
+PASS: The sidebar section should mark both selectors as matching.
+

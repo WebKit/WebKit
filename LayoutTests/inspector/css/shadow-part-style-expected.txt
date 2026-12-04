@@ -7,3 +7,8 @@ PASS: Should find the ::part(label) rule from the host document.
 PASS: The ::part(label) rule should include its `color` property.
 PASS: The `color` property should be `red`.
 
+-- Running test case: CSS.ShadowPartStyle.PartSelectorMatchedIndices
+PASS: Should find the ::part() rule.
+PASS: The ::part() selector should have one matched selector index.
+PASS: The ::part() selector should be marked as matching.
+
