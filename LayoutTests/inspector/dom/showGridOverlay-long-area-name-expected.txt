@@ -1,0 +1,7 @@
+Tests that a grid overlay with an area name far wider than its area paints without hanging.
+
+
+== Running test suite: DOM.showGridOverlay.LongAreaName
+-- Running test case: DOM.showGridOverlay.LongAreaName
+PASS: Should paint the grid overlay.
+
