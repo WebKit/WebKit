@@ -825,7 +825,6 @@ typedef NS_ENUM(NSInteger, UIWKGestureType) {
 
 @interface _UINavigationInteractiveTransitionBase ()
 - (id)initWithGestureRecognizerView:(UIView *)gestureRecognizerView animator:(id<UIViewControllerAnimatedTransitioning>)animator delegate:(id<_UINavigationInteractiveTransitionBaseDelegate>)delegate;
-- (void)_completeStoppedInteractiveTransition;
 @property (nonatomic, weak) UIPanGestureRecognizer *gestureRecognizer;
 @property (nonatomic, assign) BOOL shouldReverseTranslation;
 @property (nonatomic, retain) _UINavigationParallaxTransition *animationController;
@@ -1358,10 +1357,6 @@ typedef NS_ENUM(NSUInteger, _UIScrollDeviceCategory) {
 - (void)makeTextWritingDirectionNatural:(id)sender;
 @property (nonatomic, setter=_setSuppressSoftwareKeyboard:) BOOL _suppressSoftwareKeyboard;
 @property (nonatomic, readonly) UITextInteractionAssistant *interactionAssistant;
-@end
-
-@interface _UINavigationInteractiveTransitionBase ()
-- (void)_stopInteractiveTransition;
 @end
 
 #if __has_include(<UIKit/UITextAutofillSuggestion.h>)

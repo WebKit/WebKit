@@ -30,6 +30,7 @@
 #import "CtapNfcDriver.h"
 #import "NearFieldSPI.h"
 #import "NfcConnection.h"
+#import "WKNFReaderSessionDelegate.h"
 #import <WebCore/FidoConstants.h>
 #import <objc/runtime.h>
 #import <wtf/BlockPtr.h>
@@ -38,6 +39,7 @@
 #import <wtf/RetainPtr.h>
 #import <wtf/RunLoop.h>
 #import <wtf/Vector.h>
+#import <wtf/WeakPtr.h>
 #import <wtf/cocoa/SpanCocoa.h>
 #import <wtf/darwin/DispatchExtras.h>
 
@@ -137,57 +139,61 @@ using Mock = WebCore::MockWebAuthenticationConfiguration;
 
 namespace {
 
-static id<NFReaderSessionDelegate> globalNFReaderSessionDelegate;
+class MockNfcReaderSession final : public NfcReaderSession {
+public:
+    static Ref<MockNfcReaderSession> create(MockNfcService& service, bool connectTagSucceeds)
+    {
+        return adoptRef(*new MockNfcReaderSession(service, connectTagSucceeds));
+    }
 
-NODELETE static WeakPtr<MockNfcService>& weakGlobalNfcService()
-{
-    static NeverDestroyed<WeakPtr<MockNfcService>> service;
-    return service.get();
-}
+private:
+    MockNfcReaderSession(MockNfcService& service, bool connectTagSucceeds)
+        : m_service(service)
+        , m_connectTagSucceeds(connectTagSucceeds)
+    {
+    }
 
-static void NFReaderSessionSetDelegate(id, SEL, id<NFReaderSessionDelegate> delegate)
-{
-    globalNFReaderSessionDelegate = delegate;
-}
+    void setDelegate(WKNFReaderSessionDelegate *delegate) final
+    {
+        m_delegate = delegate;
+    }
 
-static BOOL NFReaderSessionConnectTagFail(id, SEL, NFTag *)
-{
-    return NO;
-}
+    void startPolling() final
+    {
+        if (RefPtr service = m_service)
+            service->receiveStartPolling(m_delegate.get());
+    }
 
-static BOOL NFReaderSessionConnectTag(id, SEL, NFTag *)
-{
-    return YES;
-}
+    void stopPolling() final
+    {
+        if (RefPtr service = m_service)
+            service->receiveStopPolling();
+    }
 
-static BOOL NFReaderSessionStopPolling(id, SEL)
-{
-    RefPtr globalNfcService = weakGlobalNfcService().get();
-    if (!globalNfcService)
-        return NO;
-    globalNfcService->receiveStopPolling();
-    return YES;
-}
+    bool connectTag(NFTag *) final
+    {
+        return m_connectTagSucceeds;
+    }
 
-static BOOL NFReaderSessionStartPollingWithError(id, SEL, NSError **)
-{
-    RefPtr globalNfcService = weakGlobalNfcService().get();
-    if (!globalNfcService)
-        return NO;
-    globalNfcService->receiveStartPolling();
-    return YES;
-}
+    void disconnectTag() final { }
 
-static NSData* NFReaderSessionTransceive(id, SEL, NSData *)
-{
-    RefPtr globalNfcService = weakGlobalNfcService().get();
-    return globalNfcService ? globalNfcService->transceive() : nil;
-}
+    RetainPtr<NSData> transceive(NSData *) final
+    {
+        RefPtr service = m_service;
+        return service ? service->transceive() : nil;
+    }
 
-static void NFSessionEndSessionWithCompletion(id, SEL, void (^completion)(void)) {
-    if (completion)
-        completion();
-}
+    void endSession() final { }
+
+    void endSessionWithCompletionHandler(Function<void()>&& completionHandler) final
+    {
+        completionHandler();
+    }
+
+    WeakPtr<MockNfcService> m_service;
+    RetainPtr<WKNFReaderSessionDelegate> m_delegate;
+    const bool m_connectTagSucceeds;
+};
 
 static id NFHardwareManagerSharedManager(id, SEL)
 {
@@ -200,7 +206,8 @@ static BOOL NFHardwareManagerAreFeaturesSupported(id, SEL, NFFeature, NSError**)
     return YES;
 }
 
-static void NFHardwareManagerStartReaderSessionWithBusyError(id, SEL, void (^callback)(NFReaderSession*, NSError*)) {
+static void NFHardwareManagerStartReaderSessionWithBusyError(id, SEL, void (^callback)(NFReaderSession*, NSError*))
+{
     dispatch_async(globalDispatchQueueSingleton(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
         NSError *error = [NSError errorWithDomain:@"com.apple.nfcd" code:2 userInfo:@{ NSLocalizedDescriptionKey: @"Busy" }];
         callback(nil, error);
@@ -242,11 +249,11 @@ void MockNfcService::receiveStopPolling()
     m_configuration.nfc->multiplePhysicalTags = false;
 }
 
-void MockNfcService::receiveStartPolling()
+void MockNfcService::receiveStartPolling(WKNFReaderSessionDelegate *delegate)
 {
-    RunLoop::mainSingleton().dispatch([weakThis = WeakPtr { *this }] {
+    RunLoop::mainSingleton().dispatch([weakThis = WeakPtr { *this }, delegate = retainPtr(delegate)] {
         if (RefPtr protectedThis = weakThis)
-            protectedThis->detectTags();
+            protectedThis->detectTags(delegate.get());
     });
 }
 
@@ -298,45 +305,20 @@ void MockNfcService::platformStartDiscovery()
             originalStartReaderSession = nil;
         }
 
-        weakGlobalNfcService() = *this;
-
-        Method methodToSwizzle1 = class_getInstanceMethod(getNFReaderSessionClassSingleton(), @selector(setDelegate:));
-        method_setImplementation(methodToSwizzle1, (IMP)NFReaderSessionSetDelegate);
-
-        Method methodToSwizzle2 = class_getInstanceMethod(getNFReaderSessionClassSingleton(), @selector(connectTag:));
-        if (m_configuration.nfc->error == Mock::NfcError::NoConnections)
-            method_setImplementation(methodToSwizzle2, (IMP)NFReaderSessionConnectTagFail);
-        else
-            method_setImplementation(methodToSwizzle2, (IMP)NFReaderSessionConnectTag);
-
-        Method methodToSwizzle3 = class_getInstanceMethod(getNFReaderSessionClassSingleton(), @selector(transceive:));
-        method_setImplementation(methodToSwizzle3, (IMP)NFReaderSessionTransceive);
-
-        Method methodToSwizzle4 = class_getInstanceMethod(getNFReaderSessionClassSingleton(), @selector(stopPolling));
-        method_setImplementation(methodToSwizzle4, (IMP)NFReaderSessionStopPolling);
-
-        Method methodToSwizzle5 = class_getInstanceMethod(getNFReaderSessionClassSingleton(), @selector(startPollingWithError:));
-        method_setImplementation(methodToSwizzle5, (IMP)NFReaderSessionStartPollingWithError);
-
-        // endSessionWithCompletion: is declared on NFSession (superclass), not NFReaderSession.
-        // Use class_replaceMethod to add it directly to NFReaderSession so the mock completion
-        // handler fires during restartDiscoveryInternal without modifying the superclass.
-        class_replaceMethod(getNFReaderSessionClassSingleton(), @selector(endSessionWithCompletion:), (IMP)NFSessionEndSessionWithCompletion, "v@:@?");
-
-        auto readerSession = adoptNS([allocNFReaderSessionInstance() initWithUIType:NFReaderSessionUINone]);
-        setConnection(NfcConnection::create(readerSession.get(), *this));
+        bool connectTagSucceeds = m_configuration.nfc->error != Mock::NfcError::NoConnections;
+        setConnection(NfcConnection::create(MockNfcReaderSession::create(*this, connectTagSucceeds), *this));
     }
     LOG_ERROR("No nfc authenticators is available.");
 #endif // HAVE(NEAR_FIELD)
 }
 
-void MockNfcService::detectTags() const
+void MockNfcService::detectTags(WKNFReaderSessionDelegate *delegate) const
 {
 #if HAVE(NEAR_FIELD)
     if (m_configuration.nfc->error == Mock::NfcError::NoTags)
         return;
 
-    auto callback = makeBlockPtr([configuration = m_configuration] {
+    auto callback = makeBlockPtr([configuration = m_configuration, delegate = retainPtr(delegate)] {
         auto tags = adoptNS([[NSMutableArray alloc] init]);
         if (configuration.nfc->error == Mock::NfcError::WrongTagType || configuration.nfc->multipleTags)
             [tags addObject:adoptNS([[WKMockNFTag alloc] initWithType:NFTagTypeUnknown]).get()];
@@ -349,10 +331,11 @@ void MockNfcService::detectTags() const
         if (configuration.nfc->multiplePhysicalTags)
             [tags addObject:adoptNS([[WKMockNFTag alloc] initWithType:NFTagTypeGeneric4A tagID:toNSDataNoCopy(std::span { tagID2 }, FreeWhenDone::No).get()]).get()];
 
-        auto readerSession = adoptNS([allocNFReaderSessionInstance() initWithUIType:NFReaderSessionUINone]);
-        [protect(globalNFReaderSessionDelegate) readerSession:readerSession.get() didDetectTags:tags.get()];
+        [delegate didDetectTags:tags.get()];
     });
     dispatch_async(globalDispatchQueueSingleton(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), callback.get());
+#else
+    UNUSED_PARAM(delegate);
 #endif // HAVE(NEAR_FIELD)
 }
 

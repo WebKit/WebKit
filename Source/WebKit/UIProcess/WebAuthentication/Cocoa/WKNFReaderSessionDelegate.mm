@@ -48,6 +48,11 @@
 // Executed in a different thread.
 - (void)readerSession:(NFReaderSession*)theSession didDetectTags:(NSArray<NFTag *> *)tags
 {
+    [self didDetectTags:tags];
+}
+
+- (void)didDetectTags:(NSArray<NFTag *> *)tags
+{
     ASSERT(!RunLoop::isMain());
 
     RunLoop::mainSingleton().dispatch([weakConnection = _connection, tags = retainPtr(tags)] {
