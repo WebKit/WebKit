@@ -132,7 +132,7 @@ Layout::BoxGeometry::HorizontalEdges BoxGeometryUpdater::horizontalLogicalMargin
 {
     auto usedStyle = renderer.usedStyle();
     auto reference = availableWidth.value_or(0_lu);
-    return { usedStyle.marginStart(writingMode, reference).value_or(0_lu), usedStyle.marginEnd(writingMode, reference).value_or(0_lu) };
+    return { usedStyle.marginStart(writingMode, reference).valueOrZero(), usedStyle.marginEnd(writingMode, reference).valueOrZero() };
 }
 
 Layout::BoxGeometry::VerticalEdges BoxGeometryUpdater::verticalLogicalMargin(const RenderBoxModelObject& renderer, std::optional<LayoutUnit> availableWidth, WritingMode writingMode)
@@ -141,10 +141,10 @@ Layout::BoxGeometry::VerticalEdges BoxGeometryUpdater::verticalLogicalMargin(con
     auto usedStyle = renderer.usedStyle();
     auto reference = availableWidth.value_or(0_lu);
     if (writingMode.isHorizontal())
-        return { usedStyle.marginTop(reference).value_or(0_lu), usedStyle.marginBottom(reference).value_or(0_lu) };
+        return { usedStyle.marginTop(reference).valueOrZero(), usedStyle.marginBottom(reference).valueOrZero() };
     if (writingMode.isLineOverLeft())
-        return { usedStyle.marginLeft(reference).value_or(0_lu), usedStyle.marginRight(reference).value_or(0_lu) };
-    return { usedStyle.marginRight(reference).value_or(0_lu), usedStyle.marginLeft(reference).value_or(0_lu) };
+        return { usedStyle.marginLeft(reference).valueOrZero(), usedStyle.marginRight(reference).valueOrZero() };
+    return { usedStyle.marginRight(reference).valueOrZero(), usedStyle.marginLeft(reference).valueOrZero() };
 }
 
 // Floats are placed in the block flow direction, so their block-axis margins are flow-relative (block-start, block-end), unlike
@@ -154,12 +154,12 @@ static Layout::BoxGeometry::VerticalEdges blockAxisMarginForFloat(const RenderBo
     auto usedStyle = floatBox.usedStyle();
     auto reference = availableWidth.value_or(0_lu);
     if (writingMode.isHorizontal()) {
-        auto top = usedStyle.marginTop(reference).value_or(0_lu);
-        auto bottom = usedStyle.marginBottom(reference).value_or(0_lu);
+        auto top = usedStyle.marginTop(reference).valueOrZero();
+        auto bottom = usedStyle.marginBottom(reference).valueOrZero();
         return writingMode.isBlockTopToBottom() ? Layout::BoxGeometry::VerticalEdges { top, bottom } : Layout::BoxGeometry::VerticalEdges { bottom, top };
     }
-    auto left = usedStyle.marginLeft(reference).value_or(0_lu);
-    auto right = usedStyle.marginRight(reference).value_or(0_lu);
+    auto left = usedStyle.marginLeft(reference).valueOrZero();
+    auto right = usedStyle.marginRight(reference).valueOrZero();
     return writingMode.isBlockLeftToRight() ? Layout::BoxGeometry::VerticalEdges { left, right } : Layout::BoxGeometry::VerticalEdges { right, left };
 }
 

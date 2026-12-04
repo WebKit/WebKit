@@ -2516,8 +2516,8 @@ void RenderBox::computeLogicalWidth(LogicalExtentComputedValues& computedValues)
     auto containerLogicalWidth = std::max(0_lu, containingBlockLogicalWidthForContent());
     if (isInline() && is<RenderReplaced>(*this)) {
         // just calculate margins
-        computedValues.margins.start = usedStyle().marginStart(containerLogicalWidth).value_or(0_lu);
-        computedValues.margins.end = usedStyle().marginEnd(containerLogicalWidth).value_or(0_lu);
+        computedValues.margins.start = usedStyle().marginStart(containerLogicalWidth).valueOrZero();
+        computedValues.margins.end = usedStyle().marginEnd(containerLogicalWidth).valueOrZero();
         if (treatAsReplaced) {
             auto evaluatedWidth = downcast<RenderReplaced>(*this).computeReplacedLogicalWidth();
             auto totalWidth = evaluatedWidth + borderAndPaddingLogicalWidth();
@@ -2554,8 +2554,8 @@ void RenderBox::computeLogicalWidth(LogicalExtentComputedValues& computedValues)
 
     // Margin calculations.
     if (hasPerpendicularContainingBlock || isFloating() || isInline()) {
-        computedValues.margins.start = usedStyle().marginStart(containerLogicalWidth).value_or(0_lu);
-        computedValues.margins.end = usedStyle().marginEnd(containerLogicalWidth).value_or(0_lu);
+        computedValues.margins.start = usedStyle().marginStart(containerLogicalWidth).valueOrZero();
+        computedValues.margins.end = usedStyle().marginEnd(containerLogicalWidth).valueOrZero();
         if (auto* blockFlow = dynamicDowncast<RenderBlockFlow>(containingBlock); hasPerpendicularContainingBlock && blockFlow) {
             if (blockFlow->shouldTrimChildMargin(Style::MarginTrimSide::BlockStart, *this))
                 computedValues.margins.start = 0_lu;
@@ -3439,8 +3439,8 @@ LayoutUnit RenderBox::blockAxisMarginForStretch() const
     ASSERT(containingBlock());
     CheckedRef containingBlock = *this->containingBlock();
 
-    auto marginLogicalBefore = usedStyle().marginBefore(ReferenceSize::ContainingBlockLogicalWidth).value_or(0_lu);
-    auto marginLogicalAfter = usedStyle().marginAfter(ReferenceSize::ContainingBlockLogicalWidth).value_or(0_lu);
+    auto marginLogicalBefore = usedStyle().marginBefore(ReferenceSize::ContainingBlockLogicalWidth).valueOrZero();
+    auto marginLogicalAfter = usedStyle().marginAfter(ReferenceSize::ContainingBlockLogicalWidth).valueOrZero();
 
     // When the child is non-orthogonal, its block axis maps to the parent's block axis.
     // Adjust margins per CSS Sizing 4 §6.1.
@@ -4044,8 +4044,8 @@ void RenderBox::computeBlockDirectionMargins(const RenderBoxModelObject& contain
 
     // Margins are calculated with respect to the logical width of the containing block (8.3)
     auto availableSpace = containingBlockLogicalWidthForContent();
-    marginBefore = usedStyle().marginBefore(containingBlock.writingMode(), availableSpace).value_or(0_lu);
-    marginAfter = usedStyle().marginAfter(containingBlock.writingMode(), availableSpace).value_or(0_lu);
+    marginBefore = usedStyle().marginBefore(containingBlock.writingMode(), availableSpace).valueOrZero();
+    marginAfter = usedStyle().marginAfter(containingBlock.writingMode(), availableSpace).valueOrZero();
 }
 
 void RenderBox::computeAndSetBlockDirectionMargins(const RenderBlock& containingBlock)

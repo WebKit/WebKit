@@ -194,10 +194,10 @@ inline LayoutRect RenderBox::blockStartRelativeContentBoxRect() const
 
 inline LayoutRect RenderBox::marginBoxRect() const
 {
-    auto left = usedStyle().marginLeft(ReferenceSize::ContainingBlockLogicalWidth).value_or(0_lu);
-    auto right = usedStyle().marginRight(ReferenceSize::ContainingBlockLogicalWidth).value_or(0_lu);
-    auto top = usedStyle().marginTop(ReferenceSize::ContainingBlockLogicalWidth).value_or(0_lu);
-    auto bottom = usedStyle().marginBottom(ReferenceSize::ContainingBlockLogicalWidth).value_or(0_lu);
+    auto left = usedStyle().marginLeft(ReferenceSize::ContainingBlockLogicalWidth).valueOrZero();
+    auto right = usedStyle().marginRight(ReferenceSize::ContainingBlockLogicalWidth).valueOrZero();
+    auto top = usedStyle().marginTop(ReferenceSize::ContainingBlockLogicalWidth).valueOrZero();
+    auto bottom = usedStyle().marginBottom(ReferenceSize::ContainingBlockLogicalWidth).valueOrZero();
     return { -left, -top, borderBoxSize().width() + left + right, borderBoxSize().height() + top + bottom };
 }
 

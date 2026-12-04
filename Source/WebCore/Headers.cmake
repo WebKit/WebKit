@@ -3091,6 +3091,8 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     rendering/style/RenderStyleConstants.h
     rendering/style/StyleContentAlignmentData.h
     rendering/style/StyleSelfAlignmentData.h
+    rendering/style/UsedInsetEdge.h
+    rendering/style/UsedMarginEdge.h
     rendering/style/UsedStyle.h
     rendering/style/UsedStyleReferenceSize.h
 

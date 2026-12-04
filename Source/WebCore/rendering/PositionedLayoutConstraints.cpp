@@ -490,7 +490,7 @@ void PositionedLayoutConstraints::resolveAutoInsetsFromAlignment(LayoutUnit stat
 void PositionedLayoutConstraints::resolvePosition(RenderBox::LogicalExtentComputedValues& computedValues) const
 {
     // Static position should have resolved one of our insets by now.
-    ASSERT(!m_useStaticPosition || m_insetBefore || m_insetAfter);
+    ASSERT(!m_useStaticPosition || !m_insetBefore.isAuto() || !m_insetAfter.isAuto());
 
     auto usedMarginBefore = marginBeforeValue();
     auto usedMarginAfter = marginAfterValue();
@@ -500,10 +500,10 @@ void PositionedLayoutConstraints::resolvePosition(RenderBox::LogicalExtentComput
     auto remainingSpace = insetModifiedContainingSize() - outerSize;
 
     bool honorAutoInsets = !m_defaultAnchorBox || m_alignment.isNormal();
-    bool hasAutoBeforeInset = !m_insetBefore && honorAutoInsets;
-    bool hasAutoAfterInset = !m_insetAfter && honorAutoInsets;
-    bool hasAutoBeforeMargin = !m_marginBefore && !m_defaultAnchorBox;
-    bool hasAutoAfterMargin = !m_marginAfter && !m_defaultAnchorBox;
+    bool hasAutoBeforeInset = m_insetBefore.isAuto() && honorAutoInsets;
+    bool hasAutoAfterInset = m_insetAfter.isAuto() && honorAutoInsets;
+    bool hasAutoBeforeMargin = m_marginBefore.isAuto() && !m_defaultAnchorBox;
+    bool hasAutoAfterMargin = m_marginAfter.isAuto() && !m_defaultAnchorBox;
 
     if ((hasAutoBeforeMargin || hasAutoAfterMargin) && !hasAutoBeforeInset && !hasAutoAfterInset) {
         // Distribute remainingSpace to auto margins.
@@ -693,7 +693,7 @@ bool PositionedLayoutConstraints::alignmentAppliesStretch(ItemPosition normalAli
 
 NODELETE bool PositionedLayoutConstraints::insetFitsContent() const
 {
-    return (!m_insetBefore || !m_insetAfter)
+    return (m_insetBefore.isAuto() || m_insetAfter.isAuto())
         && !m_defaultAnchorBox; // position-area and align-center zero out auto insets.
 }
 
@@ -741,9 +741,9 @@ void PositionedLayoutConstraints::computeStaticPosition()
                 m_alignment.setOverflow(OverflowAlignment::Unsafe);
 
             // Unclear if this is spec-compliant, but it is the current interop behavior.
-            if (!m_marginBefore)
+            if (m_marginBefore.isAuto())
                 m_marginBefore = 0_lu;
-            if (!m_marginAfter)
+            if (m_marginAfter.isAuto())
                 m_marginAfter = 0_lu;
             return;
         }

@@ -611,8 +611,8 @@ LayoutUnit RenderReplaced::computeConstrainedLogicalWidth() const
         logicalWidth = protect(containingBlock())->contentBoxLogicalWidth();
 
     // This solves above equation for 'width' (== logicalWidth).
-    auto marginStart = usedStyle().marginStart(logicalWidth).value_or(0_lu);
-    auto marginEnd = usedStyle().marginEnd(logicalWidth).value_or(0_lu);
+    auto marginStart = usedStyle().marginStart(logicalWidth).valueOrZero();
+    auto marginEnd = usedStyle().marginEnd(logicalWidth).valueOrZero();
 
     return std::max(0_lu, (logicalWidth - (marginStart + marginEnd + borderLeft() + borderRight() + paddingLeft() + paddingRight())));
 }

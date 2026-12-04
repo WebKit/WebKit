@@ -1103,6 +1103,7 @@ class UsedCodeGenProperties(CodeGenPropertiesGroup):
         Schema.Entry("caller-provided-reference", allowed_types=[bool], default_value=False),
         Schema.Entry("custom", allowed_types=[bool], default_value=False),
         Schema.Entry("pattern", allowed_types=[str]),
+        Schema.Entry("type", allowed_types=[str]),
     )
 
     @classmethod
@@ -1117,6 +1118,8 @@ class UsedCodeGenProperties(CodeGenPropertiesGroup):
             raise Exception(f"{key_path} must specify 'pattern' or 'custom': true.")
         if "pattern" in json_value and json_value["pattern"] not in cls.PATTERNS:
             raise Exception(f"{key_path} has unknown 'pattern' value '{json_value['pattern']}'. Expected one of {cls.PATTERNS}.")
+        if "type" in json_value and json_value.get("pattern") != "evaluate-zoomed-or-auto":
+            raise Exception(f"{key_path} can only specify 'type' with the 'evaluate-zoomed-or-auto' pattern.")
         if json_value.get("caller-provided-reference", False) and "pattern" not in json_value:
             raise Exception(f"{key_path} can't specify 'caller-provided-reference' without 'pattern'.")
 
@@ -8664,10 +8667,17 @@ class GenerateUsedStyle:
     # "evaluate-zoomed-or-auto", the callable may return std::optional<LayoutUnit>, where nullopt marks an
     # indefinite reference and makes percentages behave as auto.
 
-    # The getter return type for a pattern: optional when `auto` is possible.
+    # The getter return type: the "type" of the used group if given, otherwise optional when `auto` is possible.
     @staticmethod
-    def _evaluate_zoomed_return_type(used_pattern):
-        return 'std::optional<LayoutUnit>' if used_pattern == "evaluate-zoomed-or-auto" else 'LayoutUnit'
+    def _evaluate_zoomed_return_type(used):
+        if used.type:
+            return used.type
+        return 'std::optional<LayoutUnit>' if used.pattern == "evaluate-zoomed-or-auto" else 'LayoutUnit'
+
+    # The value an "evaluate-zoomed-or-auto" getter returns for `auto`.
+    @staticmethod
+    def _auto_return_value(used):
+        return 'CSS::Keyword::Auto { }' if used.type else '{ }'
 
     def generate(self):
         self.generate_used_style_properties_h()
@@ -8701,10 +8711,10 @@ class GenerateUsedStyle:
             # caller already holds. Both defined out-of-line in UsedStyleProperties.cpp.
             # `evaluate-zoomed-or-auto` is identical but returns std::optional<LayoutUnit> (nullopt = auto).
             if property.codegen_properties.used.caller_provided_reference:
-                return_type = self._evaluate_zoomed_return_type(property.codegen_properties.used.pattern)
+                return_type = self._evaluate_zoomed_return_type(property.codegen_properties.used)
                 to.write(f"template<typename Reference> {return_type} {property.codegen_properties.computed.getter.name}(NOESCAPE const Reference&) const;")
             elif property.codegen_properties.used.pattern:
-                return_type = self._evaluate_zoomed_return_type(property.codegen_properties.used.pattern)
+                return_type = self._evaluate_zoomed_return_type(property.codegen_properties.used)
                 self.generation_context.generate_function_declaration(
                     to=to,
                     function_name=property.codegen_properties.computed.getter.name,
@@ -8828,13 +8838,13 @@ class GenerateUsedStyle:
                 prefix = Name(property_group_name)
 
                 if property.codegen_properties.used.caller_provided_reference:
-                    return_type = self._evaluate_zoomed_return_type(property.codegen_properties.used.pattern)
+                    return_type = self._evaluate_zoomed_return_type(property.codegen_properties.used)
                     for edge in ['Start', 'End', 'Before', 'After', 'LogicalLeft', 'LogicalRight']:
                         to.write(f"template<typename Reference> {return_type} {prefix.id_without_prefix_with_lowercase_first_letter}{edge}(WritingMode, NOESCAPE const Reference&) const;")
                     for edge in ['Start', 'End', 'Before', 'After', 'LogicalLeft', 'LogicalRight']:
                         to.write(f"template<typename Reference> {return_type} {prefix.id_without_prefix_with_lowercase_first_letter}{edge}(NOESCAPE const Reference&) const;")
                 elif property.codegen_properties.used.pattern:
-                    return_type = self._evaluate_zoomed_return_type(property.codegen_properties.used.pattern)
+                    return_type = self._evaluate_zoomed_return_type(property.codegen_properties.used)
                     for edge in ['Start', 'End', 'Before', 'After', 'LogicalLeft', 'LogicalRight']:
                         to.write(f"{return_type} {prefix.id_without_prefix_with_lowercase_first_letter}{edge}(WritingMode, ReferenceSize) const;")
                     for edge in ['Start', 'End', 'Before', 'After', 'LogicalLeft', 'LogicalRight']:
@@ -8876,7 +8886,7 @@ class GenerateUsedStyle:
                     "<WebCore/UsedStyleReferenceSize.h>",
                     "<optional>",
                     "<wtf/CheckedRef.h>",
-                ]
+                ] + sorted({f"<WebCore/{property.codegen_properties.used.type}.h>" for property in self.style_properties.all if property.codegen_properties.used.type})
             )
 
             with self.generation_context.namespace("WebCore", to=writer):
@@ -8922,7 +8932,7 @@ class GenerateUsedStyle:
                 )
 
     def _generate_caller_provided_reference_getter_definitions(self, *, to):
-        def write_definition(name, return_type, parameters, value_expression):
+        def write_definition(name, return_type, auto_value, parameters, value_expression):
             to.write(f"template<typename Reference> inline {return_type} UsedStyleProperties::{name}({parameters}) const")
             to.write(f"{{")
             with to.indent():
@@ -8932,7 +8942,7 @@ class GenerateUsedStyle:
                 else:
                     to.write(f"if (value.isAuto())")
                     with to.indent():
-                        to.write(f"return {{ }};")
+                        to.write(f"return {auto_value};")
                     to.write(f"if constexpr (requires {{ {{ reference() }} -> std::same_as<std::optional<LayoutUnit>>; }}) {{")
                     with to.indent():
                         to.write(f"// An indefinite reference makes percentages behave as auto.")
@@ -8942,7 +8952,7 @@ class GenerateUsedStyle:
                         to.write(f"auto resolvedReference = reference();")
                         to.write(f"if (!resolvedReference)")
                         with to.indent():
-                            to.write(f"return {{ }};")
+                            to.write(f"return {auto_value};")
                         to.write(f"return Style::evaluateMinimum<LayoutUnit>(value, *resolvedReference, computedStyle().usedZoomForLength());")
                     to.write(f"}} else")
                     with to.indent():
@@ -8956,8 +8966,9 @@ class GenerateUsedStyle:
             if not property.codegen_properties.used.caller_provided_reference:
                 continue
             getter = property.codegen_properties.computed.getter.name
-            return_type = self._evaluate_zoomed_return_type(property.codegen_properties.used.pattern)
-            write_definition(getter, return_type, "NOESCAPE const Reference& reference", f"computedStyle().{getter}()")
+            return_type = self._evaluate_zoomed_return_type(property.codegen_properties.used)
+            auto_value = self._auto_return_value(property.codegen_properties.used)
+            write_definition(getter, return_type, auto_value, "NOESCAPE const Reference& reference", f"computedStyle().{getter}()")
 
         for property_group_name, property_group in self.style_properties.logical_property_groups.items():
             if property_group['kind'] != 'side':
@@ -8967,12 +8978,13 @@ class GenerateUsedStyle:
                 continue
             if not property.codegen_properties.used.caller_provided_reference:
                 continue
-            return_type = self._evaluate_zoomed_return_type(property.codegen_properties.used.pattern)
+            return_type = self._evaluate_zoomed_return_type(property.codegen_properties.used)
+            auto_value = self._auto_return_value(property.codegen_properties.used)
             prefix = Name(property_group_name)
             for edge in ['Start', 'End', 'Before', 'After', 'LogicalLeft', 'LogicalRight']:
                 name = f"{prefix.id_without_prefix_with_lowercase_first_letter}{edge}"
-                write_definition(name, return_type, "WritingMode writingMode, NOESCAPE const Reference& reference", f"computedStyle().{name}(writingMode)")
-                write_definition(name, return_type, "NOESCAPE const Reference& reference", f"computedStyle().{name}()")
+                write_definition(name, return_type, auto_value, "WritingMode writingMode, NOESCAPE const Reference& reference", f"computedStyle().{name}(writingMode)")
+                write_definition(name, return_type, auto_value, "NOESCAPE const Reference& reference", f"computedStyle().{name}()")
 
     # Generate UsedStyleProperties.cpp
 
@@ -9015,15 +9027,16 @@ class GenerateUsedStyle:
                         continue
 
                     getter = property.codegen_properties.computed.getter.name
-                    return_type = self._evaluate_zoomed_return_type(property.codegen_properties.used.pattern)
+                    return_type = self._evaluate_zoomed_return_type(property.codegen_properties.used)
                     returns_optional = return_type != 'LayoutUnit'
+                    auto_value = self._auto_return_value(property.codegen_properties.used)
 
                     def write_body(value_expression, reference_expression):
-                        # nullopt for `auto`; the caller decides what `auto` resolves to.
+                        # An empty value for `auto`; the caller decides what `auto` resolves to.
                         if returns_optional:
                             writer.write(f"if ({value_expression}.isAuto())")
                             with writer.indent():
-                                writer.write(f"return {{ }};")
+                                writer.write(f"return {auto_value};")
                         writer.write(f"return Style::evaluateMinimum<LayoutUnit>({value_expression}, {reference_expression}, computedStyle().usedZoomForLength());")
 
                     writer.write(f"{return_type} UsedStyleProperties::{getter}(ReferenceSize referenceSize) const")
@@ -9052,14 +9065,15 @@ class GenerateUsedStyle:
                     if property.codegen_properties.used.caller_provided_reference:
                         continue
 
-                    return_type = self._evaluate_zoomed_return_type(property.codegen_properties.used.pattern)
+                    return_type = self._evaluate_zoomed_return_type(property.codegen_properties.used)
                     returns_optional = return_type != 'LayoutUnit'
+                    auto_value = self._auto_return_value(property.codegen_properties.used)
 
                     def write_logical_body(value_expression, reference_expression):
                         if returns_optional:
                             writer.write(f"if ({value_expression}.isAuto())")
                             with writer.indent():
-                                writer.write(f"return {{ }};")
+                                writer.write(f"return {auto_value};")
                         writer.write(f"return Style::evaluateMinimum<LayoutUnit>({value_expression}, {reference_expression}, computedStyle().usedZoomForLength());")
 
                     prefix = Name(property_group_name)

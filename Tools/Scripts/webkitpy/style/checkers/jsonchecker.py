@@ -522,6 +522,7 @@ class JSONCSSPropertiesChecker(JSONChecker):
             'caller-provided-reference': self.validate_boolean,
             'custom': self.validate_boolean,
             'pattern': self.validate_string,
+            'type': self.validate_string,
         })
         for variant in value if isinstance(value, list) else [value]:
             if isinstance(variant, dict) and variant.get('custom', False) and 'pattern' in variant:

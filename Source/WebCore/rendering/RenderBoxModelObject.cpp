@@ -471,10 +471,10 @@ LayoutSize RenderBoxModelObject::relativePositionOffset() const
     };
     auto left = usedStyle.left(availableWidth);
     auto right = usedStyle.right(availableWidth);
-    if (left && (!right || containingBlock->writingMode().isAnyLeftToRight()))
-        offset.setWidth(*left);
-    else if (right)
-        offset.setWidth(-*right);
+    if (!left.isAuto() && (right.isAuto() || containingBlock->writingMode().isAnyLeftToRight()))
+        offset.setWidth(left.value());
+    else if (!right.isAuto())
+        offset.setWidth(-right.value());
 
     // If the containing block of a relatively positioned element does not
     // specify a height, a percentage top or bottom offset should be resolved as
@@ -501,10 +501,10 @@ LayoutSize RenderBoxModelObject::relativePositionOffset() const
         }
         return **containingBlockContentHeight;
     };
-    if (auto top = usedStyle.top(availableHeight))
-        offset.setHeight(*top);
-    else if (auto bottom = usedStyle.bottom(availableHeight))
-        offset.setHeight(-*bottom);
+    if (auto top = usedStyle.top(availableHeight); !top.isAuto())
+        offset.setHeight(top.value());
+    else if (auto bottom = usedStyle.bottom(availableHeight); !bottom.isAuto())
+        offset.setHeight(-bottom.value());
     return offset;
 }
 
@@ -605,10 +605,10 @@ void RenderBoxModelObject::computeStickyPositionConstraints(StickyPositionViewpo
     // Sticky positioned element ignore any override logical width on the containing block (as they don't call
     // containingBlockLogicalWidthForContent). It's unclear whether this is totally fine.
     LayoutBoxExtent minMargin(
-        usedStyle().marginTop(maxWidth).value_or(0_lu),
-        usedStyle().marginRight(maxWidth).value_or(0_lu),
-        usedStyle().marginBottom(maxWidth).value_or(0_lu),
-        usedStyle().marginLeft(maxWidth).value_or(0_lu)
+        usedStyle().marginTop(maxWidth).valueOrZero(),
+        usedStyle().marginRight(maxWidth).valueOrZero(),
+        usedStyle().marginBottom(maxWidth).valueOrZero(),
+        usedStyle().marginLeft(maxWidth).valueOrZero()
     );
 
     // Compute the container-relative area within which the sticky element is allowed to move.
@@ -661,23 +661,23 @@ void RenderBoxModelObject::computeStickyPositionConstraints(StickyPositionViewpo
     auto constrainingWidth = LayoutUnit { constrainingRect.width() };
     auto constrainingHeight = LayoutUnit { constrainingRect.height() };
 
-    if (auto left = usedStyle.left(constrainingWidth)) {
-        constraints.setLeftOffset(left->toFloat());
+    if (auto left = usedStyle.left(constrainingWidth); !left.isAuto()) {
+        constraints.setLeftOffset(left.value().toFloat());
         constraints.addAnchorEdge(ViewportConstraints::AnchorEdgeLeft);
     }
 
-    if (auto right = usedStyle.right(constrainingWidth)) {
-        constraints.setRightOffset(right->toFloat());
+    if (auto right = usedStyle.right(constrainingWidth); !right.isAuto()) {
+        constraints.setRightOffset(right.value().toFloat());
         constraints.addAnchorEdge(ViewportConstraints::AnchorEdgeRight);
     }
 
-    if (auto top = usedStyle.top(constrainingHeight)) {
-        constraints.setTopOffset(top->toFloat());
+    if (auto top = usedStyle.top(constrainingHeight); !top.isAuto()) {
+        constraints.setTopOffset(top.value().toFloat());
         constraints.addAnchorEdge(ViewportConstraints::AnchorEdgeTop);
     }
 
-    if (auto bottom = usedStyle.bottom(constrainingHeight)) {
-        constraints.setBottomOffset(bottom->toFloat());
+    if (auto bottom = usedStyle.bottom(constrainingHeight); !bottom.isAuto()) {
+        constraints.setBottomOffset(bottom.value().toFloat());
         constraints.addAnchorEdge(ViewportConstraints::AnchorEdgeBottom);
     }
 
@@ -1179,42 +1179,42 @@ auto RenderBoxModelObject::computeVisibleRectsUsingPaintOffset(const RepaintRect
 
 LayoutUnit RenderBoxModelObject::marginTop() const
 {
-    return usedStyle().marginTop(ReferenceSize::ContainingBlockLogicalWidth).value_or(0_lu);
+    return usedStyle().marginTop(ReferenceSize::ContainingBlockLogicalWidth).valueOrZero();
 }
 
 LayoutUnit RenderBoxModelObject::marginBottom() const
 {
-    return usedStyle().marginBottom(ReferenceSize::ContainingBlockLogicalWidth).value_or(0_lu);
+    return usedStyle().marginBottom(ReferenceSize::ContainingBlockLogicalWidth).valueOrZero();
 }
 
 LayoutUnit RenderBoxModelObject::marginLeft() const
 {
-    return usedStyle().marginLeft(ReferenceSize::ContainingBlockLogicalWidth).value_or(0_lu);
+    return usedStyle().marginLeft(ReferenceSize::ContainingBlockLogicalWidth).valueOrZero();
 }
 
 LayoutUnit RenderBoxModelObject::marginRight() const
 {
-    return usedStyle().marginRight(ReferenceSize::ContainingBlockLogicalWidth).value_or(0_lu);
+    return usedStyle().marginRight(ReferenceSize::ContainingBlockLogicalWidth).valueOrZero();
 }
 
 LayoutUnit RenderBoxModelObject::marginBefore(const WritingMode writingMode) const
 {
-    return usedStyle().marginBefore(writingMode, ReferenceSize::ContainingBlockLogicalWidth).value_or(0_lu);
+    return usedStyle().marginBefore(writingMode, ReferenceSize::ContainingBlockLogicalWidth).valueOrZero();
 }
 
 LayoutUnit RenderBoxModelObject::marginAfter(const WritingMode writingMode) const
 {
-    return usedStyle().marginAfter(writingMode, ReferenceSize::ContainingBlockLogicalWidth).value_or(0_lu);
+    return usedStyle().marginAfter(writingMode, ReferenceSize::ContainingBlockLogicalWidth).valueOrZero();
 }
 
 LayoutUnit RenderBoxModelObject::marginStart(const WritingMode writingMode) const
 {
-    return usedStyle().marginStart(writingMode, ReferenceSize::ContainingBlockLogicalWidth).value_or(0_lu);
+    return usedStyle().marginStart(writingMode, ReferenceSize::ContainingBlockLogicalWidth).valueOrZero();
 }
 
 LayoutUnit RenderBoxModelObject::marginEnd(const WritingMode writingMode) const
 {
-    return usedStyle().marginEnd(writingMode, ReferenceSize::ContainingBlockLogicalWidth).value_or(0_lu);
+    return usedStyle().marginEnd(writingMode, ReferenceSize::ContainingBlockLogicalWidth).valueOrZero();
 }
 
 LayoutRect RenderBoxModelObject::firstFragmentBorderBoxRect() const

@@ -5505,6 +5505,8 @@
 		FAFDF6855D2A8FE415D94955 /* Scheduler.h in Headers */ = {isa = PBXBuildFile; fileRef = F882D6696650A45AA65EE687 /* Scheduler.h */; };
 		FEEDFACE000000000000B001 /* UsedStyle.h in Headers */ = {isa = PBXBuildFile; fileRef = FEEDFACE000000000000A001 /* UsedStyle.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		FEEDFACE000000000000B007 /* UsedStyleReferenceSize.h in Headers */ = {isa = PBXBuildFile; fileRef = FEEDFACE000000000000A007 /* UsedStyleReferenceSize.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		FEEDFACE000000000000B008 /* UsedInsetEdge.h in Headers */ = {isa = PBXBuildFile; fileRef = FEEDFACE000000000000A008 /* UsedInsetEdge.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		FEEDFACE000000000000B009 /* UsedMarginEdge.h in Headers */ = {isa = PBXBuildFile; fileRef = FEEDFACE000000000000A009 /* UsedMarginEdge.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		FEEDFACE000000000000B003 /* UsedStyleProperties.h in Headers */ = {isa = PBXBuildFile; fileRef = FEEDFACE000000000000A003 /* UsedStyleProperties.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		BC8C1C0D2EF4A24E00A2FD9B /* StyleComputedStyleProperties+InitialInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = BC8C1C0A2EF4A23A00A2FD9B /* StyleComputedStyleProperties+InitialInlines.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		BC8C1C0E2EF4A24E00A2FD9B /* StyleComputedStyleProperties.h in Headers */ = {isa = PBXBuildFile; fileRef = BC8C1C082EF4A23A00A2FD9B /* StyleComputedStyleProperties.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -17242,6 +17244,8 @@
 		9E114EB02FF41AF3007BD399 /* IsolatedSVGDocumentContext.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = IsolatedSVGDocumentContext.cpp; sourceTree = "<group>"; };
 		FEEDFACE000000000000A001 /* UsedStyle.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UsedStyle.h; sourceTree = "<group>"; };
 		FEEDFACE000000000000A007 /* UsedStyleReferenceSize.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UsedStyleReferenceSize.h; sourceTree = "<group>"; };
+		FEEDFACE000000000000A008 /* UsedInsetEdge.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UsedInsetEdge.h; sourceTree = "<group>"; };
+		FEEDFACE000000000000A009 /* UsedMarginEdge.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UsedMarginEdge.h; sourceTree = "<group>"; };
 		9E3E301A4FF9CC03FB16C8B2 /* UnifiedSource18-header-RenderStyleGetters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "UnifiedSource18-header-RenderStyleGetters.cpp"; sourceTree = "<group>"; };
 		9E47A8222F01986A00D57716 /* FEMorphologyCoreImageApplier.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FEMorphologyCoreImageApplier.h; sourceTree = "<group>"; };
 		9E47A8242F0198AA00D57716 /* FEMorphologyCoreImageApplier.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = FEMorphologyCoreImageApplier.mm; sourceTree = "<group>"; };
@@ -38873,6 +38877,8 @@
 				9DAC7C561AF2CB6400437C44 /* StyleContentAlignmentData.h */,
 				7199B94F2552103E00494A57 /* StyleSelfAlignmentData.cpp */,
 				9D63800F1AF16E160031A15C /* StyleSelfAlignmentData.h */,
+				FEEDFACE000000000000A008 /* UsedInsetEdge.h */,
+				FEEDFACE000000000000A009 /* UsedMarginEdge.h */,
 				FEEDFACE000000000000A005 /* UsedStyle.cpp */,
 				FEEDFACE000000000000A001 /* UsedStyle.h */,
 				FEEDFACE000000000000A007 /* UsedStyleReferenceSize.h */,
@@ -50579,6 +50585,8 @@
 				900C20872CAF8243002C79C5 /* URLPatternResult.h in Headers */,
 				903C7E222CC246DA00245C29 /* URLPatternTokenizer.h in Headers */,
 				7CC289DF1AA0FE5D009A9CE3 /* URLRegistry.h in Headers */,
+				FEEDFACE000000000000B008 /* UsedInsetEdge.h in Headers */,
+				FEEDFACE000000000000B009 /* UsedMarginEdge.h in Headers */,
 				FEEDFACE000000000000B001 /* UsedStyle.h in Headers */,
 				FEEDFACE000000000000B003 /* UsedStyleProperties.h in Headers */,
 				FEEDFACE000000000000B007 /* UsedStyleReferenceSize.h in Headers */,

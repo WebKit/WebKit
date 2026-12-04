@@ -281,8 +281,8 @@ void RenderTable::updateLogicalWidth()
         setLogicalWidth(convertStyleLogicalWidthToComputedWidth(styleLogicalWidth, containerWidthInInlineDirection));
     else {
         // Subtract out any fixed margins from our available width for auto width tables.
-        auto marginStart = usedStyle().marginStart(availableLogicalWidth).value_or(0_lu);
-        auto marginEnd = usedStyle().marginEnd(availableLogicalWidth).value_or(0_lu);
+        auto marginStart = usedStyle().marginStart(availableLogicalWidth).valueOrZero();
+        auto marginEnd = usedStyle().marginEnd(availableLogicalWidth).valueOrZero();
         auto marginTotal = marginStart + marginEnd;
 
         // Subtract out our margins to get the available content width.
@@ -332,8 +332,8 @@ void RenderTable::updateLogicalWidth()
         setMarginStart(marginValues.start);
         setMarginEnd(marginValues.end);
     } else {
-        setMarginStart(usedStyle().marginStart(availableLogicalWidth).value_or(0_lu));
-        setMarginEnd(usedStyle().marginEnd(availableLogicalWidth).value_or(0_lu));
+        setMarginStart(usedStyle().marginStart(availableLogicalWidth).valueOrZero());
+        setMarginEnd(usedStyle().marginEnd(availableLogicalWidth).valueOrZero());
     }
 }
 

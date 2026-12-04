@@ -849,8 +849,8 @@ std::pair<LayoutUnit, LayoutUnit> RenderBlock::intrinsicLogicalMarginStartAndEnd
     // Resolving against a zero reference makes auto and percentage margins 0 (only the fixed
     // part of a calc() contributes), as required when computing min/max width.
     auto usedStyle = child.usedStyle();
-    auto startValue = usedStyle.marginStart(writingMode(), 0_lu).value_or(0_lu);
-    auto endValue = usedStyle.marginEnd(writingMode(), 0_lu).value_or(0_lu);
+    auto startValue = usedStyle.marginStart(writingMode(), 0_lu).valueOrZero();
+    auto endValue = usedStyle.marginEnd(writingMode(), 0_lu).valueOrZero();
     return { startValue, endValue };
 }
 

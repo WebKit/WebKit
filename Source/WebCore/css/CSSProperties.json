@@ -5123,7 +5123,8 @@
                 },
                 "used": {
                     "pattern": "evaluate-zoomed-or-auto",
-                    "caller-provided-reference": true
+                    "caller-provided-reference": true,
+                    "type": "UsedInsetEdge"
                 },
                 "parser": {
                     "accepts-quirky-length": true,
@@ -7278,7 +7279,8 @@
                 },
                 "used": {
                     "pattern": "evaluate-zoomed-or-auto",
-                    "caller-provided-reference": true
+                    "caller-provided-reference": true,
+                    "type": "UsedInsetEdge"
                 },
                 "parser": {
                     "accepts-quirky-length": true,
@@ -7735,7 +7737,10 @@
                         "type": "Style::MarginEdge"
                     }
                 },
-                "used": "evaluate-zoomed-or-auto",
+                "used": {
+                    "pattern": "evaluate-zoomed-or-auto",
+                    "type": "UsedMarginEdge"
+                },
                 "parser": {
                     "accepts-quirky-length": true,
                     "grammar": "<length-percentage anchor-size=allowed> | auto"
@@ -7833,7 +7838,10 @@
                         "type": "Style::MarginEdge"
                     }
                 },
-                "used": "evaluate-zoomed-or-auto",
+                "used": {
+                    "pattern": "evaluate-zoomed-or-auto",
+                    "type": "UsedMarginEdge"
+                },
                 "parser": {
                     "accepts-quirky-length": true,
                     "grammar": "<length-percentage anchor-size=allowed> | auto"
@@ -7866,7 +7874,10 @@
                         "type": "Style::MarginEdge"
                     }
                 },
-                "used": "evaluate-zoomed-or-auto",
+                "used": {
+                    "pattern": "evaluate-zoomed-or-auto",
+                    "type": "UsedMarginEdge"
+                },
                 "parser": {
                     "accepts-quirky-length": true,
                     "grammar": "<length-percentage anchor-size=allowed> | auto"
@@ -7899,7 +7910,10 @@
                         "type": "Style::MarginEdge"
                     }
                 },
-                "used": "evaluate-zoomed-or-auto",
+                "used": {
+                    "pattern": "evaluate-zoomed-or-auto",
+                    "type": "UsedMarginEdge"
+                },
                 "parser": {
                     "accepts-quirky-length": true,
                     "grammar": "<length-percentage anchor-size=allowed> | auto"
@@ -10516,7 +10530,8 @@
                 },
                 "used": {
                     "pattern": "evaluate-zoomed-or-auto",
-                    "caller-provided-reference": true
+                    "caller-provided-reference": true,
+                    "type": "UsedInsetEdge"
                 },
                 "parser": {
                     "accepts-quirky-length": true,
@@ -11458,7 +11473,8 @@
                 },
                 "used": {
                     "pattern": "evaluate-zoomed-or-auto",
-                    "caller-provided-reference": true
+                    "caller-provided-reference": true,
+                    "type": "UsedInsetEdge"
                 },
                 "parser": {
                     "accepts-quirky-length": true,
