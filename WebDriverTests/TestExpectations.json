@@ -2745,10 +2745,10 @@
                 "expected": { "all": { "status": ["PASS"]}}
             },
             "test_document_write[None]": {
-                "expected": {"mac": {"status": ["TIMEOUT"], "note": "Fails on Mac, not investigated yet"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_document_write[sandbox_1]": {
-                "expected": {"mac": {"status": ["TIMEOUT"], "note": "Fails on Mac, not investigated yet"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
+                "expected": {"all": {"status": ["PASS"]}}
             },
             "test_new_context_not_emitted[tab]": {
                 "expected": {"mac": {"status": ["PASS"]}}
@@ -2757,7 +2757,7 @@
                 "expected": {"mac": {"status": ["PASS"]}}
             },
             "test_subscribe": {
-                "expected": {"mac": {"status": ["PASS"]}}
+                "expected": {"all": {"status": ["PASS"]}}
             }
         },
         "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288340"}}

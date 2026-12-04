@@ -10230,6 +10230,22 @@ void WebPageProxy::didExplicitOpenForFrame(IPC::Connection& connection, FrameIde
 #endif
 }
 
+void WebPageProxy::didDispatchLoadEventAfterExplicitOpenForFrame(IPC::Connection& connection, FrameIdentifier frameID, WebCore::NavigationIdentifier navigationID, WallTime timestamp)
+{
+    RefPtr frame = WebFrameProxy::webFrame(frameID);
+    if (!frame || frame->page() != this)
+        return;
+
+    Ref process = WebProcessProxy::fromConnection(connection);
+    if (process->coreProcessIdentifier() != frame->process().coreProcessIdentifier()) {
+        ASSERT(preferences().siteIsolationEnabled());
+        return;
+    }
+
+    if (RefPtr automationSession = activeAutomationSession())
+        automationSession->loadCompletedForFrame(*frame, navigationID, timestamp);
+}
+
 void WebPageProxy::didReceiveServerRedirectForProvisionalLoadForFrame(IPC::Connection& connection, FrameIdentifier frameID, std::optional<WebCore::NavigationIdentifier> navigationID, ResourceRequest&& request, const UserData& userData)
 {
     didReceiveServerRedirectForProvisionalLoadForFrameShared(WebProcessProxy::fromConnection(connection), frameID, navigationID, WTF::move(request), userData);

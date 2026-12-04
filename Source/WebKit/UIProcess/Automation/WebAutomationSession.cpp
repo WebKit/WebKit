@@ -1857,7 +1857,9 @@ void WebAutomationSession::loadCompletedForFrame(const WebFrameProxy& frame, std
 {
 #if ENABLE(WEBDRIVER_BIDI)
     m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::Load, bidiSubscriptionScopeForFrame(frame), [&] {
-        m_bidiProcessor->browsingContextDomainNotifier().load(effectiveHandleForWebFrameProxy(frame), navigationIDToProtocolString(navigationID), std::trunc(timestamp.secondsSinceEpoch().milliseconds()), frame.url().string());
+        // A document that script reopened may be the initial empty document, whose URL is empty (see activeOrInitialURL()).
+        auto& url = frame.url().isEmpty() ? aboutBlankURL() : frame.url();
+        m_bidiProcessor->browsingContextDomainNotifier().load(effectiveHandleForWebFrameProxy(frame), navigationIDToProtocolString(navigationID), std::trunc(timestamp.secondsSinceEpoch().milliseconds()), url.string());
     });
 #endif
 }
