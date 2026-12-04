@@ -85,7 +85,7 @@ private:
     NODELETE void dispatchDidChangeLocationWithinPage() final;
     NODELETE void dispatchDidPushStateWithinPage() final;
     NODELETE void dispatchDidReplaceStateWithinPage() final;
-    NODELETE void dispatchDidPopStateWithinPage() final;
+    NODELETE void dispatchDidPopStateWithinPage(IsNavigationToCurrentFragment) final;
     NODELETE void dispatchWillClose() final;
     NODELETE void dispatchDidStartProvisionalLoad() final;
     NODELETE void dispatchDidReceiveTitle(const StringWithDirection&) final;

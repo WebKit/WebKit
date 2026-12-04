@@ -852,7 +852,7 @@ void EmptyFrameLoaderClient::dispatchDidReplaceStateWithinPage()
 {
 }
 
-void EmptyFrameLoaderClient::dispatchDidPopStateWithinPage()
+void EmptyFrameLoaderClient::dispatchDidPopStateWithinPage(IsNavigationToCurrentFragment)
 {
 }
 

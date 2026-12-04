@@ -84,6 +84,7 @@ enum class FrameLoadType : uint8_t {
 };
 
 enum class IsMetaRefresh : bool { No, Yes };
+enum class IsNavigationToCurrentFragment : bool { No, Yes };
 enum class WillContinueLoading : bool { No, Yes };
 enum class WillInternallyHandleFailure : bool { No, Yes };
 enum class IsInitialAboutBlank : bool { No, Yes };

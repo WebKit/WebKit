@@ -1510,8 +1510,13 @@ void FrameLoader::loadInSameDocument(URL&& url, RefPtr<SerializedScriptValue> st
 
     m_client->dispatchDidNavigateWithinPage();
 
+    // A new navigation to the fragment the document is already at is a fragment navigation too
+    // (https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate-fragid), but it changes no hash,
+    // so the client only hears about it here.
+    auto isNavigationToCurrentFragment = isNewNavigation && !stateObject && !hashChange && url.hasFragmentIdentifier() ? IsNavigationToCurrentFragment::Yes : IsNavigationToCurrentFragment::No;
+
     document->statePopped(stateObject ? stateObject.releaseNonNull() : SerializedScriptValue::nullValue());
-    m_client->dispatchDidPopStateWithinPage();
+    m_client->dispatchDidPopStateWithinPage(isNavigationToCurrentFragment);
     
     if (hashChange) {
         document->enqueueHashchangeEvent(oldURL.string(), url.string());

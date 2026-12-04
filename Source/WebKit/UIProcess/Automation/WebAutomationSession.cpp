@@ -2008,14 +2008,14 @@ void WebAutomationSession::historyUpdatedForFrame(const WebFrameProxy& frame)
     });
 }
 
-bool WebAutomationSession::sameDocumentNavigationOccurredForFrame(const WebFrameProxy& frame, SameDocumentNavigationType navigationType, std::optional<WebCore::NavigationIdentifier> navigationID, const URL& previousURL)
+bool WebAutomationSession::sameDocumentNavigationOccurredForFrame(const WebFrameProxy& frame, SameDocumentNavigationType navigationType, std::optional<WebCore::NavigationIdentifier> navigationID, const URL& previousURL, bool isNavigationToCurrentFragment)
 {
-    bool reported = reportSameDocumentNavigationForFrame(frame, navigationType, navigationID, previousURL);
+    bool reported = reportSameDocumentNavigationForFrame(frame, navigationType, navigationID, previousURL, isNavigationToCurrentFragment);
 
     // A main frame navigate to a fragment is reported with the current document's navigation id rather than the
-    // command's, and a navigation to the fragment the document is already at, in any frame, only as a pop (see
-    // below), so the command completes with the first same-document navigation of the frame that is reported, after
-    // its event.
+    // command's, and a navigation to the fragment the document is already at, in any frame, as a pop (see below),
+    // so the command completes with the first same-document navigation of the frame that is reported, after its
+    // event.
     if (reported) {
         completeBidiCommitWaits([&](auto& pending) {
             return pending.isFragmentNavigation && pending.matches(frame);
@@ -2024,10 +2024,9 @@ bool WebAutomationSession::sameDocumentNavigationOccurredForFrame(const WebFrame
     return reported;
 }
 
-bool WebAutomationSession::reportSameDocumentNavigationForFrame(const WebFrameProxy& frame, SameDocumentNavigationType navigationType, std::optional<WebCore::NavigationIdentifier> navigationID, const URL& previousURL)
+bool WebAutomationSession::reportSameDocumentNavigationForFrame(const WebFrameProxy& frame, SameDocumentNavigationType navigationType, std::optional<WebCore::NavigationIdentifier> navigationID, const URL& previousURL, bool isNavigationToCurrentFragment)
 {
-    switch (navigationType) {
-    case SameDocumentNavigationType::AnchorNavigation: {
+    auto reportFragmentNavigation = [&] {
         // https://w3c.github.io/webdriver-bidi/#await-a-navigation: the event carries the navigation id of the navigate
         // command that caused it, which WebCore does not know for a main frame command (see above).
         auto reportedNavigationID = navigationID;
@@ -2038,8 +2037,12 @@ bool WebAutomationSession::reportSameDocumentNavigationForFrame(const WebFramePr
             }
         }
         fragmentNavigatedForFrame(frame, reportedNavigationID);
+    };
+
+    switch (navigationType) {
+    case SameDocumentNavigationType::AnchorNavigation:
+        reportFragmentNavigation();
         return true;
-    }
     case SameDocumentNavigationType::SessionStatePush:
     case SameDocumentNavigationType::SessionStateReplace:
         // https://html.spec.whatwg.org/multipage/browsing-the-web.html#url-and-history-update-steps
@@ -2050,12 +2053,14 @@ bool WebAutomationSession::reportSameDocumentNavigationForFrame(const WebFramePr
         // when the URL changed by its fragment alone, also dispatches an anchor navigation. Only that
         // anchor navigation becomes browsingContext.fragmentNavigated, so a pop that mirrors its
         // hashChange condition is ignored, and the anchor navigation completes pending navigation commands
-        // after its event. Any other same-document traversal is a history update,
-        // which is what the web platform tests expect for history.back() across pushState entries.
-        // FIXME: A navigation to the fragment the document is already at (location = "#foo" at #foo) has
-        // no hashChange in WebCore, so only this pop arrives, with an unchanged URL, and it is reported as a
-        // history update where the spec has a fragment navigation. Telling the two apart needs WebCore to
-        // report whether the pop came from a new navigation.
+        // after its event. A new navigation to the fragment the document is already at (location = "#foo"
+        // at #foo) has no hashChange in WebCore, so only this pop arrives, with an unchanged URL, and WebCore
+        // says that it is one. Any other same-document traversal is a history update, which is what the web
+        // platform tests expect for history.back() across pushState entries.
+        if (isNavigationToCurrentFragment) {
+            reportFragmentNavigation();
+            return true;
+        }
         const URL& url = frame.url();
         bool isFragmentNavigation = equalIgnoringFragmentIdentifier(url, previousURL) && !equalRespectingNullity(url.fragmentIdentifier(), previousURL.fragmentIdentifier());
         if (isFragmentNavigation)

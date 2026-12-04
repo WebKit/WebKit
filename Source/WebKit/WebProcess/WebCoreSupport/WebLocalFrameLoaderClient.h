@@ -122,8 +122,8 @@ private:
     void dispatchDidNavigateWithinPage() final;
     void dispatchDidPushStateWithinPage() final;
     void dispatchDidReplaceStateWithinPage() final;
-    void dispatchDidPopStateWithinPage() final;
-    void didSameDocumentNavigationForFrameViaJS(SameDocumentNavigationType);
+    void dispatchDidPopStateWithinPage(WebCore::IsNavigationToCurrentFragment) final;
+    void didSameDocumentNavigationForFrameViaJS(SameDocumentNavigationType, WebCore::IsNavigationToCurrentFragment);
     void dispatchWillClose() final;
     void dispatchDidStartProvisionalLoad() final;
     void dispatchDidReceiveTitle(const WebCore::StringWithDirection&) final;

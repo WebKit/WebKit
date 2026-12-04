@@ -644,7 +644,7 @@ void WebFrameLoaderClient::dispatchDidReplaceStateWithinPage()
         CallFrameLoadDelegate(implementations->didReplaceStateWithinPageForFrameFunc, webView.get(), @selector(webView:didReplaceStateWithinPageForFrame:), m_webFrame.get());
 }
 
-void WebFrameLoaderClient::dispatchDidPopStateWithinPage()
+void WebFrameLoaderClient::dispatchDidPopStateWithinPage(WebCore::IsNavigationToCurrentFragment)
 {
     m_webFrame->_private->url = core(m_webFrame.get())->document()->url().string().createNSString();
 

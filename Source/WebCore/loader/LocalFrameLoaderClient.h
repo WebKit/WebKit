@@ -102,6 +102,7 @@ class SubstituteData;
 class Widget;
 
 enum class LoadWillContinueInAnotherProcess : bool;
+enum class IsNavigationToCurrentFragment : bool;
 enum class LockBackForwardList : bool;
 enum class FromDownloadAttribute : bool { No , Yes };
 enum class IsSameDocumentNavigation : bool { No, Yes };
@@ -178,7 +179,7 @@ public:
     virtual void dispatchDidChangeLocationWithinPage() = 0;
     virtual void dispatchDidPushStateWithinPage() = 0;
     virtual void dispatchDidReplaceStateWithinPage() = 0;
-    virtual void dispatchDidPopStateWithinPage() = 0;
+    virtual void dispatchDidPopStateWithinPage(IsNavigationToCurrentFragment) = 0;
     virtual void dispatchWillClose() = 0;
     virtual void dispatchDidReceiveIcon() { }
     virtual void dispatchDidStartProvisionalLoad() = 0;
