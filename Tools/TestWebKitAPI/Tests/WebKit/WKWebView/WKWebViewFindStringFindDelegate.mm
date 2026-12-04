@@ -26,8 +26,8 @@
 #import "config.h"
 #import "WKWebViewFindStringFindDelegate.h"
 
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/Utilities.h"
+#import <wtf/RetainPtr.h>
 
 @implementation WKWebViewFindStringFindDelegate {
     RetainPtr<NSString> _findString;
@@ -51,7 +51,6 @@
     _matchesCount = matches;
     _didFail = NO;
     _didReceiveFindResult = true;
-    isDone = YES;
 }
 
 - (void)_webView:(WKWebView *)webView didFindMatches:(NSUInteger)matches forString:(NSString *)string withMatchIndex:(NSInteger)matchIndex
@@ -61,7 +60,6 @@
     _matchIndex = matchIndex;
     _didFail = NO;
     _didReceiveFindResult = true;
-    isDone = YES;
 }
 
 - (void)_webView:(WKWebView *)webView didFailToFindString:(NSString *)string
@@ -69,7 +67,6 @@
     _findString = string;
     _didFail = YES;
     _didReceiveFindResult = true;
-    isDone = YES;
 }
 
 @end
