@@ -4373,25 +4373,22 @@ bool FrameLoader::dispatchBeforeUnloadEvent(Chrome& chrome, FrameLoader* frameLo
     // We should only display the beforeunload dialog for an iframe if its SecurityOrigin matches all
     // ancestor frame SecurityOrigins up through the navigating FrameLoader.
     if (frameLoaderBeingNavigated != this) {
-        RefPtr parentFrame = dynamicDowncast<LocalFrame>(m_frame->tree().parent());
-        while (parentFrame) {
-            RefPtr parentDocument = parentFrame->document();
-            if (!parentDocument)
+        RefPtr ancestor = m_frame->tree().parent();
+        for (; ancestor; ancestor = ancestor->tree().parent()) {
+            RefPtr ancestorOrigin = ancestor->frameDocumentSecurityOrigin();
+            if (!ancestorOrigin)
                 return true;
-            if (RefPtr document = m_frame->document(); !document || !protect(document->securityOrigin())->isSameOriginDomain(protect(parentDocument->securityOrigin()))) {
+            if (RefPtr frameDocument = m_frame->document(); !frameDocument || !protect(frameDocument->securityOrigin())->isSameOriginDomain(*ancestorOrigin)) {
                 document->addConsoleMessage(MessageSource::Security, MessageLevel::Error, "Blocked attempt to show beforeunload confirmation dialog on behalf of a frame with different security origin. Protocols, domains, and ports must match."_s);
                 return true;
             }
-            
-            if (&parentFrame->loader() == frameLoaderBeingNavigated)
+
+            if (RefPtr localAncestor = dynamicDowncast<LocalFrame>(*ancestor); localAncestor && &localAncestor->loader() == frameLoaderBeingNavigated)
                 break;
-            
-            parentFrame = dynamicDowncast<LocalFrame>(parentFrame->tree().parent());
         }
-        
+
         // The navigatingFrameLoader should always be in our ancestory.
-        ASSERT(parentFrame);
-        ASSERT(&parentFrame->loader() == frameLoaderBeingNavigated);
+        ASSERT(ancestor);
     }
 
     frameLoaderBeingNavigated->m_currentNavigationHasShownBeforeUnloadConfirmPanel = true;

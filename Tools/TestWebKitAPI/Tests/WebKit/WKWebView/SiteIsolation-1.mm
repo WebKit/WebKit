@@ -286,6 +286,20 @@
 @end
 #endif // (PLATFORM(IOS) || PLATFORM(VISION)) && USE(SYSTEM_PREVIEW)
 
+@interface SiteIsolationBeforeUnloadPanelCounter : BeforeUnloadUIDelegate
+@property (nonatomic, readonly) unsigned panelCount;
+@end
+
+@implementation SiteIsolationBeforeUnloadPanelCounter
+
+- (void)_webView:(WKWebView *)webView runBeforeUnloadConfirmPanelWithMessage:(NSString *)message initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(BOOL result))completionHandler
+{
+    ++_panelCount;
+    completionHandler(YES);
+}
+
+@end
+
 namespace TestWebKitAPI {
 
 // Editing, font, and spelling commands act on the focused frame's selection, so they must be sent to
@@ -5325,6 +5339,37 @@ TEST(SiteIsolation, TopCloseFromCrossOriginIframeRunsMainFrameBeforeUnload)
     [webView objectByEvaluatingJavaScriptWithUserGesture:@"top.close(); true" inFrame:childFrame.get()];
     Util::run(&didClose);
     EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"!!window.ranBeforeUnload"] boolValue]);
+}
+
+TEST(SiteIsolation, BeforeUnloadPanelBlockedForFrameNestedInCrossOriginIframe)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<iframe src='https://webkit.org/middle'></iframe>"_s } },
+        { "/middle"_s, { "<iframe src='https://example.com/inner'></iframe>"_s } },
+        { "/inner"_s, { "<body><script>onbeforeunload = event => { event.preventDefault(); }</script>inner</body>"_s } },
+        { "/next"_s, { "next"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+    RetainPtr uiDelegate = adoptNS([SiteIsolationBeforeUnloadPanelCounter new]);
+    [webView setUIDelegate:uiDelegate.get()];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    RetainPtr mainFrame = [webView mainFrame];
+    ASSERT_EQ(mainFrame.get().childFrames.count, 1u);
+    _WKFrameTreeNode *middleFrame = mainFrame.get().childFrames[0];
+    ASSERT_EQ(middleFrame.childFrames.count, 1u);
+    _WKFrameTreeNode *innerFrame = middleFrame.childFrames[0];
+    EXPECT_WK_STREQ(innerFrame.info.securityOrigin.host, "example.com");
+    EXPECT_NE(middleFrame.info._processIdentifier, mainFrame.get().info._processIdentifier);
+    EXPECT_EQ(innerFrame.info._processIdentifier, mainFrame.get().info._processIdentifier);
+
+    [webView objectByEvaluatingJavaScriptWithUserGesture:@"location.href = '/next'; true"];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_WK_STREQ([webView URL].path, "/next");
+    EXPECT_EQ([uiDelegate panelCount], 0u);
 }
 
 #if ENABLE(IPC_TESTING_API)
