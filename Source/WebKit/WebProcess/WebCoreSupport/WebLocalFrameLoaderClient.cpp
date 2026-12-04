@@ -1820,7 +1820,7 @@ void WebLocalFrameLoaderClient::transitionToCommittedForNewPage(InitializingIfra
     view->setProhibitsScrolling(shouldDisableScrolling);
 #if PLATFORM(COCOA)
     RefPtr drawingArea = webPage->drawingArea();
-    view->setViewExposedRect(drawingArea->viewExposedRect());
+    view->setViewExposedRect(drawingArea->viewExposedRect().transform(inViewSpace<FloatRect>));
     if (isMainFrame)
         view->setDelegatedScrollingMode(drawingArea->delegatedScrollingMode());
 

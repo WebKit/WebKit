@@ -373,7 +373,7 @@ static bool initializeIndicator(TextIndicatorData& data, LocalFrame& frame, cons
     contentsClipRect = enclosingIntRect(frameView->exposedContentRect().raw());
 #else
     if (auto viewExposedRect = frameView->viewExposedRect())
-        contentsClipRect = enclosingIntRect(*viewExposedRect);
+        contentsClipRect = enclosingIntRect(frameView->viewToContents(*viewExposedRect).raw());
     else
         contentsClipRect = frameView->visibleContentRect();
 #endif

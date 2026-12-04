@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+body { margin: 0; height: 5000px; }
+#target { position: absolute; left: 150px; top: 120px; font: 200px/1 Ahem; }
+</style>
+<script src="../resources/js-test.js"></script>
+<script src="../resources/ui-helper.js"></script>
+</head>
+<body>
+<span id="target">XX</span>
+<script>
+description("Tests that a text indicator in a magnified view is clipped to the view exposed rect, which is in view coordinates.");
+jsTestIsAsync = true;
+
+const exposedRect = { left: 400, top: 300, right: 800, bottom: 600 };
+
+function intersection(a, b)
+{
+    return { left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) };
+}
+
+function inflated(rect, dx, dy)
+{
+    return { left: rect.left - dx, top: rect.top - dy, right: rect.right + dx, bottom: rect.bottom + dy };
+}
+
+function contains(outer, inner)
+{
+    return inner.left >= outer.left && inner.top >= outer.top && inner.right <= outer.right && inner.bottom <= outer.bottom;
+}
+
+addEventListener("load", async () => {
+    await UIHelper.magnifyGestureAt(0, 0, 2);
+    internals.setViewExposedRect(exposedRect.left, exposedRect.top, exposedRect.right - exposedRect.left, exposedRect.bottom - exposedRect.top);
+    await UIHelper.renderingUpdate();
+
+    scale = internals.pageScaleFactor();
+    shouldBe("scale", "3");
+
+    const target = document.getElementById("target");
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    indicatorRect = internals.textIndicatorForRange(range, { }).textBoundingRectInRootViewCoordinates;
+
+    // The page isn't scrolled, so view coordinates are the target's client rect times the scale.
+    const targetRect = target.getBoundingClientRect();
+    const targetRectInViewCoordinates = { left: targetRect.left * scale, top: targetRect.top * scale, right: targetRect.right * scale, bottom: targetRect.bottom * scale };
+    visibleTargetRect = intersection(targetRectInViewCoordinates, exposedRect);
+
+    // Leave room for the indicator's margin (2px by 1px in document coordinates) and for rounding.
+    allowedRect = inflated(exposedRect, 3 * scale, 2 * scale);
+
+    shouldBeTrue("contains(indicatorRect, visibleTargetRect)");
+    shouldBeTrue("contains(allowedRect, indicatorRect)");
+
+    finishJSTest();
+});
+</script>
+</body>
+</html>

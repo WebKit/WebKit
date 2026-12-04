@@ -840,7 +840,7 @@ FloatRect RenderLayerCompositor::visibleRectForLayerFlushing() const
         visibleRect = frameView->visibleContentRect();
 
     if (auto exposedRectInViewCoordinates = frameView->viewExposedRect())
-        visibleRect.intersect(exposedRectInViewCoordinates->scaled(1 / frameView->visibleContentScaleFactor()));
+        visibleRect.intersect(exposedRectInViewCoordinates->raw().scaled(1 / frameView->visibleContentScaleFactor()));
 
     return visibleRect;
 #endif

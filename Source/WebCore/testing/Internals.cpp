@@ -4610,7 +4610,7 @@ ExceptionOr<void> Internals::setViewExposedRect(float x, float y, float width, f
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
-    protect(document->view())->setViewExposedRect(FloatRect(x, y, width, height));
+    protect(document->view())->setViewExposedRect(inViewSpace(FloatRect(x, y, width, height)));
     return { };
 }
 

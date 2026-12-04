@@ -306,7 +306,7 @@ void RemoteLayerTreeDrawingArea::setViewExposedRect(std::optional<WebCore::Float
     m_viewExposedRect = viewExposedRect;
 
     if (RefPtr frameView = protect(m_webPage)->localMainFrameView())
-        frameView->setViewExposedRect(m_viewExposedRect);
+        frameView->setViewExposedRect(m_viewExposedRect.transform(inViewSpace<FloatRect>));
 }
 
 WebCore::FloatRect RemoteLayerTreeDrawingArea::exposedContentRect() const
@@ -382,7 +382,7 @@ void RemoteLayerTreeDrawingArea::updateRendering()
     FloatRect visibleRect(FloatPoint(), size);
     if (RefPtr mainFrameView = webPage->localMainFrameView()) {
         if (auto exposedRect = mainFrameView->viewExposedRect())
-            visibleRect.intersect(*exposedRect);
+            visibleRect.intersect(exposedRect->raw());
     }
 
     webPage->finalizeRenderingUpdate({ });

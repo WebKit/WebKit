@@ -7240,12 +7240,12 @@ void LocalFrameView::notifyWidgets(WidgetNotification notification)
         widget->notifyWidget(notification);
 }
 
-void LocalFrameView::setViewExposedRect(std::optional<FloatRect> viewExposedRect)
+void LocalFrameView::setViewExposedRect(std::optional<ViewFloatRect> viewExposedRect)
 {
     if (m_viewExposedRect == viewExposedRect)
         return;
 
-    LOG_WITH_STREAM(Scrolling, stream << "LocalFrameView " << this << " setViewExposedRect " << (viewExposedRect ? viewExposedRect.value() : FloatRect()));
+    LOG_WITH_STREAM(Scrolling, stream << "LocalFrameView " << this << " setViewExposedRect " << (viewExposedRect ? viewExposedRect->raw() : FloatRect()));
 
     bool hasRectExistenceChanged = !m_viewExposedRect != !viewExposedRect;
     m_viewExposedRect = viewExposedRect;
@@ -7258,7 +7258,7 @@ void LocalFrameView::setViewExposedRect(std::optional<FloatRect> viewExposedRect
         if (hasRectExistenceChanged)
             updateTiledBackingAdaptiveSizing();
         adjustTiledBackingCoverage();
-        tiledBacking->setTiledScrollingIndicatorPosition(m_viewExposedRect ? m_viewExposedRect.value().location() : FloatPoint());
+        tiledBacking->setTiledScrollingIndicatorPosition(m_viewExposedRect ? m_viewExposedRect->raw().location() : FloatPoint());
     }
 
     if (RefPtr page = m_frame->page()) {

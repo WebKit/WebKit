@@ -686,8 +686,8 @@ public:
     // of the view is actually exposed on screen (taking into account
     // clipping by other UI elements), whereas visibleContentRect is
     // internal to WebCore and doesn't respect those things.
-    WEBCORE_EXPORT void setViewExposedRect(std::optional<FloatRect>);
-    std::optional<FloatRect> viewExposedRect() const { return m_viewExposedRect; }
+    WEBCORE_EXPORT void setViewExposedRect(std::optional<ViewFloatRect>);
+    std::optional<ViewFloatRect> viewExposedRect() const { return m_viewExposedRect; }
 
     // Set once the main WCP has supplied this iframe root's exposed content rect via childrenFrameLayoutInfo,
     // so a compositing flush that precedes the first sync doesn't clamp coverage to a stale/empty rect.
@@ -1061,7 +1061,7 @@ private:
     std::optional<LayoutRect> m_visualViewportOverrideRect; // Used when the iOS keyboard is showing.
     std::optional<LayoutUnit> m_softwareKeyboardHeightForTesting;
 
-    std::optional<FloatRect> m_viewExposedRect;
+    std::optional<ViewFloatRect> m_viewExposedRect;
     std::optional<IntRect> m_visibleRectFromParentFrameProcess;
 
     bool m_hasSetExposedContentRectFromEmbedder { false };
