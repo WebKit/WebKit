@@ -1020,10 +1020,6 @@ void VTTCue::markFutureAndPastNodes(ContainerNode* root, const MediaTime& previo
         
         if (auto* childElement = dynamicDowncast<WebVTTElement>(*child))
             childElement->setIsPastNode(isPastNode);
-
-        // Make an element id match a cue id for style matching purposes.
-        if (RefPtr childElement = dynamicDowncast<Element>(*child); !id().isEmpty() && childElement)
-            childElement->setIdAttribute(id());
     }
 }
 
