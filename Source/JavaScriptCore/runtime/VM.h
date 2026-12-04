@@ -527,7 +527,7 @@ public:
 
     VMType vmType;
     bool m_mightBeExecutingTaintedCode { false };
-    bool m_mightHavePrevalentDomainTaintedCode { false };
+    bool m_mightHaveThirdPartyTaintedCode { false };
     ClientData* clientData { nullptr };
 #if ENABLE(WEBASSEMBLY)
     Wasm::Context wasmContext;
@@ -654,8 +654,8 @@ public:
     bool* addressOfMightBeExecutingTaintedCode() LIFETIME_BOUND { return &m_mightBeExecutingTaintedCode; }
     void setMightBeExecutingTaintedCode(bool value = true) { m_mightBeExecutingTaintedCode = value; }
 
-    bool mightHavePrevalentDomainTaintedCode() const { return m_mightHavePrevalentDomainTaintedCode; }
-    void setMightHavePrevalentDomainTaintedCode() { m_mightHavePrevalentDomainTaintedCode = true; }
+    bool mightHaveThirdPartyTaintedCode() const { return m_mightHaveThirdPartyTaintedCode; }
+    void setMightHaveThirdPartyTaintedCode() { m_mightHaveThirdPartyTaintedCode = true; }
 
     WTF::SymbolRegistry& symbolRegistry() { return m_symbolRegistry.get(); }
     WTF::SymbolRegistry& privateSymbolRegistry() { return m_privateSymbolRegistry.get(); }

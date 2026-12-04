@@ -233,9 +233,6 @@ public:
     bool isRangeRequested() const { return m_isRangeRequested; }
     void setAsRangeRequested() { m_isRangeRequested = true; }
 
-    bool isFromPrevalentDomain() const { return m_isFromPrevalentDomain; }
-    void setIsFromPrevalentDomain(bool isFromPrevalentDomain) { m_isFromPrevalentDomain = isFromPrevalentDomain; }
-
     // https://fetch.spec.whatwg.org/#response-request-includes-credentials
     IncludesCredentials requestIncludesCredentials() const { return m_requestIncludesCredentials; }
     void setRequestIncludesCredentials(IncludesCredentials requestIncludesCredentials) { m_requestIncludesCredentials = requestIncludesCredentials; }
@@ -310,7 +307,6 @@ private:
     mutable bool m_haveParsedContentRangeHeader : 1 { false };
     bool m_isRedirected : 1 { false };
     bool m_isRangeRequested : 1 { false };
-    bool m_isFromPrevalentDomain : 1 { false };
     IncludesCredentials m_requestIncludesCredentials : 1 { IncludesCredentials::Yes };
 
     Tainting m_tainting : bitWidthOfTainting { Tainting::Basic };
@@ -326,7 +322,7 @@ struct ResourceResponseData {
     ResourceResponseData() = default;
     ResourceResponseData(ResourceResponseData&&) = default;
     ResourceResponseData& operator=(ResourceResponseData&&) = default;
-    ResourceResponseData(URL&& url, String&& mimeType, long long expectedContentLength, String&& textEncodingName, int httpStatusCode, String&& httpStatusText, String&& httpVersion, HTTPHeaderMap&& httpHeaderFields, std::optional<NetworkLoadMetrics>&& networkLoadMetrics, ResourceResponseSource source, ResourceResponseBaseType type, ResourceResponseBaseTainting tainting, bool isRedirected, UsedLegacyTLS usedLegacyTLS, WasPrivateRelayed wasPrivateRelayed, String&& proxyName, bool isRangeRequested, std::optional<CertificateInfo>&& certificateInfo, IPAddressSpace ipAddressSpace, bool isFromPrevalentDomain, IncludesCredentials requestIncludesCredentials)
+    ResourceResponseData(URL&& url, String&& mimeType, long long expectedContentLength, String&& textEncodingName, int httpStatusCode, String&& httpStatusText, String&& httpVersion, HTTPHeaderMap&& httpHeaderFields, std::optional<NetworkLoadMetrics>&& networkLoadMetrics, ResourceResponseSource source, ResourceResponseBaseType type, ResourceResponseBaseTainting tainting, bool isRedirected, UsedLegacyTLS usedLegacyTLS, WasPrivateRelayed wasPrivateRelayed, String&& proxyName, bool isRangeRequested, std::optional<CertificateInfo>&& certificateInfo, IPAddressSpace ipAddressSpace, IncludesCredentials requestIncludesCredentials)
         : url(WTF::move(url))
         , mimeType(WTF::move(mimeType))
         , expectedContentLength(expectedContentLength)
@@ -346,7 +342,6 @@ struct ResourceResponseData {
         , isRangeRequested(isRangeRequested)
         , certificateInfo(WTF::move(certificateInfo))
         , ipAddressSpace(ipAddressSpace)
-        , isFromPrevalentDomain(isFromPrevalentDomain)
         , requestIncludesCredentials(requestIncludesCredentials)
     {
     }
@@ -372,7 +367,6 @@ struct ResourceResponseData {
     bool isRangeRequested;
     std::optional<CertificateInfo> certificateInfo;
     IPAddressSpace ipAddressSpace;
-    bool isFromPrevalentDomain { false };
     IncludesCredentials requestIncludesCredentials { IncludesCredentials::Yes };
 };
 

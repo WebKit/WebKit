@@ -88,7 +88,6 @@ ResourceResponseBase::ResourceResponseBase(std::optional<ResourceResponseData>&&
     , m_proxyName(data ? WTF::move(data->proxyName) : String { })
     , m_isRedirected(data ? data->isRedirected : false)
     , m_isRangeRequested(data ? data->isRangeRequested : false)
-    , m_isFromPrevalentDomain(data ? data->isFromPrevalentDomain : false)
     , m_requestIncludesCredentials(data ? data->requestIncludesCredentials : IncludesCredentials::Yes)
     , m_tainting(data ? data->tainting : Tainting::Basic)
     , m_source(data ? data->source : Source::Unknown)
@@ -122,7 +121,6 @@ ResourceResponseData ResourceResponseData::isolatedCopy() const
     if (certificateInfo)
         result.certificateInfo = certificateInfo->isolatedCopy();
     result.ipAddressSpace = ipAddressSpace;
-    result.isFromPrevalentDomain = isFromPrevalentDomain;
     result.requestIncludesCredentials = requestIncludesCredentials;
     return result;
 }
@@ -152,7 +150,6 @@ ResourceResponseData ResourceResponseBase::crossThreadData() const
     if (m_certificateInfo)
         data.certificateInfo = m_certificateInfo->isolatedCopy();
     data.ipAddressSpace = m_ipAddressSpace;
-    data.isFromPrevalentDomain = m_isFromPrevalentDomain;
     data.requestIncludesCredentials = m_requestIncludesCredentials;
 
     return data;
@@ -186,7 +183,6 @@ ResourceResponse ResourceResponseBase::fromCrossThreadData(CrossThreadData&& dat
     response.m_isRangeRequested = data.isRangeRequested;
     response.m_certificateInfo = WTF::move(data.certificateInfo);
     response.m_ipAddressSpace = data.ipAddressSpace;
-    response.m_isFromPrevalentDomain = data.isFromPrevalentDomain;
     response.m_requestIncludesCredentials = data.requestIncludesCredentials;
     return response;
 }
@@ -947,7 +943,6 @@ std::optional<ResourceResponseData> ResourceResponseBase::getResponseData() cons
         m_isRangeRequested,
         std::optional<CertificateInfo> { m_certificateInfo },
         m_ipAddressSpace,
-        m_isFromPrevalentDomain,
         m_requestIncludesCredentials
     } };
 }
@@ -1091,7 +1086,6 @@ std::optional<WebCore::ResourceResponseData> Coder<WebCore::ResourceResponseData
         flags.contains(PersistedResponseFlag::IsRangeRequested),
         WTF::move(*certificateInfo),
         *ipAddressSpace,
-        false,
         flags.contains(PersistedResponseFlag::RequestIncludesCredentials) ? WebCore::IncludesCredentials::Yes : WebCore::IncludesCredentials::No
     };
 }

@@ -472,16 +472,20 @@ bool ScriptElement::requestModuleScript(const String& sourceText, const TextPosi
     return true;
 }
 
-static void markSourceAsPrevalentDomainTaintedIfNeeded(Document& document, const ScriptSourceCode& sourceCode)
+static void markSourceAsThirdPartyTaintedIfNeeded(Document& document, const ScriptSourceCode& sourceCode)
 {
     RefPtr script = sourceCode.cachedScript();
-    if (!script || !script->response().isFromPrevalentDomain())
+    if (!script)
         return;
 
-    if (RegistrableDomain { script->response().url() }.matches(document.topOrigin().data()))
+    auto& responseURL = script->response().url();
+    if (!responseURL.protocolIsInHTTPFamily())
         return;
 
-    JSC::markSourceAsPrevalentDomainTainted(document.vm(), sourceCode.provider());
+    if (RegistrableDomain { responseURL }.matches(document.topOrigin().data()))
+        return;
+
+    JSC::markSourceAsThirdPartyTainted(document.vm(), sourceCode.provider());
 }
 
 void ScriptElement::executeClassicScript(const ScriptSourceCode& sourceCode)
@@ -508,7 +512,7 @@ void ScriptElement::executeClassicScript(const ScriptSourceCode& sourceCode)
     if (!frame)
         return;
 
-    markSourceAsPrevalentDomainTaintedIfNeeded(document, sourceCode);
+    markSourceAsThirdPartyTaintedIfNeeded(document, sourceCode);
 
     IgnoreDestructiveWriteCountIncrementer ignoreDestructiveWriteCountIncrementer(m_isExternalScript ? document.ptr() : nullptr);
     CurrentScriptIncrementer currentScriptIncrementer(document, *this);

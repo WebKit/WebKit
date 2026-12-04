@@ -1,1 +1,0 @@
-window.resultFromScript = internals.isPrevalentDomainScriptOnStack();

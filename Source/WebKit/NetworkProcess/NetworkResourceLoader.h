@@ -215,7 +215,6 @@ public:
     void sendDidReceiveResponseWithPotentialProcessSwap(const WebCore::ResourceResponse&, PrivateRelayed, bool needsContinueDidReceiveResponseMessage);
     bool shouldConsiderProcessSwapForDocumentIsolationPolicy(const WebCore::ResourceResponse&) const;
     void failWhileHandlingResponse(const WebCore::ResourceError&);
-    void setIsFromPrevalentDomainIfNeeded(WebCore::ResourceResponse&) const;
 
     NODELETE bool isAppInitiated();
 

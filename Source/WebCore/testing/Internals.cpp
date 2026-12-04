@@ -7050,13 +7050,13 @@ void Internals::setTrackingPreventionEnabled(bool enable)
     DeprecatedGlobalSettings::setTrackingPreventionEnabled(enable);
 }
 
-bool Internals::isPrevalentDomainScriptOnStack() const
+bool Internals::isThirdPartyScriptOnStack() const
 {
     RefPtr document = contextDocument();
     if (!document)
         return false;
     Ref vm = document->vm();
-    return JSC::isPrevalentDomainTaintedCodeOnStack(vm, vm->topCallFrame);
+    return JSC::isThirdPartyTaintedCodeOnStack(vm, vm->topCallFrame);
 }
 
 String Internals::composedTreeAsText(Node& node)
