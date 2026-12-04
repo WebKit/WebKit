@@ -30,7 +30,7 @@ namespace JSC {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CommonIdentifiers);
 
-#define INITIALIZE_PROPERTY_NAME(name) , name(Identifier::fromString(#name ""_s))
+#define INITIALIZE_PROPERTY_NAME(name) , name { Identifier::fromString(#name ""_s) }
 #define INITIALIZE_KEYWORD(name) , name##Keyword(Identifier::fromString(#name ""_s))
 #define INITIALIZE_PRIVATE_NAME(name) , name##PrivateName(m_builtinNames->name##PrivateName())
 #define INITIALIZE_SYMBOL(name) , name##Symbol(m_builtinNames->name##Symbol())
