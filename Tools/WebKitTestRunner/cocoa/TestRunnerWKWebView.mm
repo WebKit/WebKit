@@ -50,6 +50,7 @@
 
 #if PLATFORM(MAC)
 #import "WebKitTestRunnerDraggingInfo.h"
+#import <WebKit/WKWebViewPrivateForTestingMac.h>
 #endif
 
 #if PLATFORM(IOS_FAMILY)
@@ -181,7 +182,7 @@ IGNORE_WARNINGS_END
     RetainPtr dragImage = dynamic_objc_cast<NSImage>(items.firstObject.imageComponents.firstObject.contents);
     [self _startTestDragWithImage:dragImage.get() offset:NSZeroSize pasteboard:pasteboard.get() source:source];
 
-    return adoptNS([[NSDraggingSession alloc] init]).autorelease();
+    return [_currentDraggingInfo draggingSession];
 }
 
 - (void)mouseDown:(NSEvent *)event
@@ -195,19 +196,30 @@ IGNORE_WARNINGS_END
 
 - (void)mouseUp:(NSEvent *)event
 {
-    if (RetainPtr<WebKitTestRunnerDraggingInfo> draggingInfo = _currentDraggingInfo) {
-        [self prepareForDragOperation:draggingInfo.get()];
-        [self performDragOperation:draggingInfo.get()];
-        _currentDraggingInfo = nil;
-    } else
+    RetainPtr draggingInfo = std::exchange(_currentDraggingInfo, nil);
+    if (!draggingInfo) {
         [super mouseUp:event];
+        return;
+    }
+
+    [self _doAfterProcessingAllPendingDragUpdates:makeBlockPtr([retainedSelf = retainPtr(self), draggingInfo = WTF::move(draggingInfo)](NSDragOperation operation) {
+        if (operation == NSDragOperationNone)
+            [retainedSelf draggingExited:draggingInfo.get()];
+        else {
+            [retainedSelf prepareForDragOperation:draggingInfo.get()];
+            if (![retainedSelf performDragOperation:draggingInfo.get()])
+                operation = NSDragOperationNone;
+        }
+        [static_cast<id<NSDraggingSource>>(retainedSelf.get()) draggingSession:[draggingInfo draggingSession] endedAtPoint:[[retainedSelf window] convertPointToScreen:[draggingInfo draggingLocation]] operation:operation];
+    }).get()];
 }
 
 - (void)mouseDragged:(NSEvent *)event
 {
-    if (RetainPtr<WebKitTestRunnerDraggingInfo> draggingInfo = _currentDraggingInfo)
+    if (RetainPtr<WebKitTestRunnerDraggingInfo> draggingInfo = _currentDraggingInfo) {
+        [draggingInfo setDraggingLocation:event.locationInWindow];
         [self draggingUpdated:draggingInfo.get()];
-    else
+    } else
         [super mouseDragged:event];
 }
 #endif

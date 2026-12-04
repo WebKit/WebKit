@@ -93,6 +93,7 @@ function makeDragItem(additionalType)
         sawDragCancelled = false;
         CoreIPC.UI.WebPageProxy.StartDrag(IPC.pageID, {
             dragItem: makeDragItem(additionalType),
+            dragSourceOperationMask: 1, // WebCore::DragOperation::Copy
             dragImage: makeDragImageHandle(sRGBColorSpace()),
             nodeID: { },
             frameID: { optionalValue: IPC.frameID[0] },

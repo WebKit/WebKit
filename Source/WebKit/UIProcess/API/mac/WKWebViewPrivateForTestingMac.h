@@ -88,6 +88,9 @@
 // and the UI process draws scroll bars with it.
 - (void)_setScrollerStyleOverrideForTesting:(NSNumber *)scrollerStyle completionHandler:(void (^)(void))completionHandler;
 
+// Calls back with the page's answer to the last drag update.
+- (void)_doAfterProcessingAllPendingDragUpdates:(void (^)(NSDragOperation currentDragOperation))completionHandler;
+
 @end
 
 #endif // !TARGET_OS_IPHONE

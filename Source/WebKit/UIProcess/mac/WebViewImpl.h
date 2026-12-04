@@ -580,6 +580,7 @@ public:
     void draggedImage(NSImage *, CGPoint endPoint, NSDragOperation);
     NSDragOperation draggingEntered(id <NSDraggingInfo>);
     NSDragOperation draggingUpdated(id <NSDraggingInfo>);
+    NSDragOperation currentDragOperation() const;
     void draggingExited(id <NSDraggingInfo>);
     bool prepareForDragOperation(id <NSDraggingInfo>);
     bool performDragOperation(id <NSDraggingInfo>);

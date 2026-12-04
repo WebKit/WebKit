@@ -1048,10 +1048,11 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
         }
     }
 
-    if (state.type == DragSourceAction::Selection || !imageURL.isEmpty() || !linkURL.isEmpty()) {
-        // Selection, image, and link drags receive a default set of allowed drag operations that
-        // follows from:
+    if ((state.type == DragSourceAction::Selection || !imageURL.isEmpty() || !linkURL.isEmpty()) && !state.shouldDispatchEvents) {
+        // When no dragstart event is dispatched, selection, image, and link drags receive a default
+        // set of allowed drag operations that follows from:
         // http://trac.webkit.org/browser/trunk/WebKit/mac/WebView/WebHTMLView.mm?rev=48526#L3430
+        // Otherwise the mask already is what the page allowed.
         m_sourceDragOperationMask.add({ DragOperation::Generic, DragOperation::Copy });
     }
 

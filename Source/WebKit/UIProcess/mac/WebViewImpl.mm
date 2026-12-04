@@ -4744,6 +4744,11 @@ NODELETE static NSDragOperation kit(std::optional<WebCore::DragOperation> dragOp
     return NSDragOperationNone;
 }
 
+NSDragOperation WebViewImpl::currentDragOperation() const
+{
+    return kit(m_page->currentDragOperation());
+}
+
 NSDragOperation WebViewImpl::draggingUpdated(id<NSDraggingInfo> draggingInfo)
 {
     RetainPtr view = m_view.get();
@@ -4769,7 +4774,7 @@ NSDragOperation WebViewImpl::draggingUpdated(id<NSDraggingInfo> draggingInfo)
     if (draggingInfo.draggingFormation != draggingFormation)
         [draggingInfo setDraggingFormation:draggingFormation];
 
-    return kit(m_page->currentDragOperation());
+    return currentDragOperation();
 }
 
 void WebViewImpl::draggingExited(id<NSDraggingInfo> draggingInfo)
@@ -5002,7 +5007,7 @@ void WebViewImpl::writeToURLForFilePromiseProvider(NSFilePromiseProvider *provid
 
 NSDragOperation WebViewImpl::dragSourceOperationMask(NSDraggingSession *, NSDraggingContext context)
 {
-    NSDragOperation defaultOperationMask = (context == NSDraggingContextOutsideApplication || m_page->currentDragIsOverFileInput()) ? NSDragOperationCopy : (NSDragOperationGeneric | NSDragOperationMove | NSDragOperationCopy);
+    NSDragOperation defaultOperationMask = (context == NSDraggingContextOutsideApplication || m_page->currentDragIsOverFileInput()) ? NSDragOperationCopy : kitDragOperationMask(m_page->dragSourceOperationMask());
 #if ENABLE(DRAG_SOURCE_CUSTOMIZATION)
     if (RetainPtr view = this->view())
         return [view _web_dragSourceOperationMaskForDraggingContext:context defaultMask:defaultOperationMask];

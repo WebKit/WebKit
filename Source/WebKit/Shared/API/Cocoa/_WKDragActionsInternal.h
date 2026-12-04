@@ -58,6 +58,24 @@ inline OptionSet<WebCore::DragOperation> coreDragOperationMask(NSDragOperation o
         result.add(WebCore::DragOperation::Delete);
     return result;
 }
+
+inline NSDragOperation kitDragOperationMask(OptionSet<WebCore::DragOperation> operationMask)
+{
+    NSDragOperation result = NSDragOperationNone;
+    if (operationMask.contains(WebCore::DragOperation::Copy))
+        result |= NSDragOperationCopy;
+    if (operationMask.contains(WebCore::DragOperation::Link))
+        result |= NSDragOperationLink;
+    if (operationMask.contains(WebCore::DragOperation::Generic))
+        result |= NSDragOperationGeneric;
+    if (operationMask.contains(WebCore::DragOperation::Private))
+        result |= NSDragOperationPrivate;
+    if (operationMask.contains(WebCore::DragOperation::Move))
+        result |= NSDragOperationMove;
+    if (operationMask.contains(WebCore::DragOperation::Delete))
+        result |= NSDragOperationDelete;
+    return result;
+}
 #endif // USE(APPKIT)
 
 } // namespace WebKit

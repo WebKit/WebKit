@@ -7,5 +7,5 @@ Drop targets with different dropEffects:
 nonecopymovelinkdummy
 
 
-FAIL copyLink / copy assert_equals: chosenDropEffect: copy, chosenEffectAllowed: copyLink; failed effectAllowed check: expected "copyLink" but got "all"
+FAIL copyLink / copy assert_in_array: chosenDropEffect: copy, chosenEffectAllowed: copyLink; failed dropEffect check: value "none" not in array ["copy"]
 

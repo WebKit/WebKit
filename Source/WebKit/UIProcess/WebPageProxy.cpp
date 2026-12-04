@@ -2189,6 +2189,9 @@ void WebPageProxy::close()
     internals().mouseEventsForPausedProcess.clear();
     internals().processAwaitingMouseEventReply = std::nullopt;
     flushPendingMouseEventCallbacks();
+#if ENABLE(DRAG_SUPPORT)
+    flushPendingDragUpdateCallbacks();
+#endif
     internals().keyEventQueue.clear();
     flushPendingKeyEventCallbacks();
 #if ENABLE(TOUCH_EVENTS) && !ENABLE(IOS_TOUCH_EVENTS)
@@ -4699,6 +4702,7 @@ void WebPageProxy::dragEntered(DragData& dragData, const String& dragStorageName
     WebPasteboardProxy::singleton().grantAccessToCurrentTypes(protect(m_legacyMainFrameProcess), dragStorageName);
 #endif
     launchInitialProcessIfNecessary();
+    internals().isWaitingForDragUpdateReply = hasRunningProcess();
     performDragControllerAction(DragControllerAction::Entered, dragData, ++internals().lastDragEventNumber);
 }
 
@@ -4707,6 +4711,7 @@ void WebPageProxy::dragUpdated(DragData& dragData, const String& dragStorageName
 #if PLATFORM(COCOA)
     WebPasteboardProxy::singleton().grantAccessToCurrentTypes(protect(m_legacyMainFrameProcess), dragStorageName);
 #endif
+    internals().isWaitingForDragUpdateReply = hasRunningProcess();
     performDragControllerAction(DragControllerAction::Updated, dragData, ++internals().lastDragEventNumber);
 }
 
@@ -4717,6 +4722,8 @@ void WebPageProxy::dragExited(DragData& dragData)
     if (auto lastTarget = std::exchange(internals().lastDragTarget, std::nullopt))
         targets.append(*lastTarget);
     internals().lastResolvedDragEventNumber = dragEventNumber;
+    internals().lastAppliedDragEventNumber = dragEventNumber;
+    flushPendingDragUpdateCallbacks();
 
     for (auto& target : borrow(targets)) {
         if (target.frameID)
@@ -4792,6 +4799,7 @@ void WebPageProxy::performDragOperation(DragData& dragData, const String& dragSt
     // FIXME: A drop isn't resolved like Entered and Updated, so a frame that replies to an older event after it, or is still in
     // outdatedDragTargets, isn't sent Exited.
     ++internals().lastDragEventNumber;
+    flushPendingDragUpdateCallbacks();
 
     for (auto& fileName : dragData.fileNames())
         protect(legacyMainFrameProcess())->addPreviouslyApprovedFileURL(URL::fileURLWithFileSystemPath(fileName));
@@ -4850,9 +4858,13 @@ void WebPageProxy::performDragControllerAction(DragControllerAction action, Drag
 
         RefPtr targetFrame = remoteUserInputEventData ? frameForRemoteUserInputEventRedispatch(connection, frameID, remoteUserInputEventData->targetFrameID) : nullptr;
         if (!targetFrame) {
-            internals().currentDragTargetFrameID = frameID;
-            if (action == DragControllerAction::Entered || action == DragControllerAction::Updated)
+            if (action == DragControllerAction::Entered || action == DragControllerAction::Updated) {
                 dragWasHandledInFrame(dragEventNumber, frameID, dragData);
+                if (dragEventNumber < internals().lastAppliedDragEventNumber)
+                    return;
+                internals().lastAppliedDragEventNumber = dragEventNumber;
+            }
+            internals().currentDragTargetFrameID = frameID;
             didPerformDragControllerAction(dragOperation, dragHandlingMethod, mouseIsOverFileInput, numberOfItemsToBeAccepted, insertionRect, editableElementRect);
             return;
         }
@@ -4899,6 +4911,25 @@ void WebPageProxy::didPerformDragControllerAction(std::optional<WebCore::DragOpe
     setDragCaretRect(insertionRect);
     if (RefPtr pageClient = this->pageClient())
         pageClient->didPerformDragControllerAction();
+    if (internals().lastResolvedDragEventNumber == internals().lastDragEventNumber)
+        flushPendingDragUpdateCallbacks();
+}
+
+void WebPageProxy::doAfterProcessingAllPendingDragUpdates(CompletionHandler<void()>&& action)
+{
+    if (!internals().isWaitingForDragUpdateReply) {
+        action();
+        return;
+    }
+
+    internals().callbackHandlersAfterProcessingPendingDragUpdates.append(WTF::move(action));
+}
+
+void WebPageProxy::flushPendingDragUpdateCallbacks()
+{
+    internals().isWaitingForDragUpdateReply = false;
+    for (auto&& callback : std::exchange(internals().callbackHandlersAfterProcessingPendingDragUpdates, { }))
+        callback();
 }
 
 void WebPageProxy::dragWasHandledInFrame(uint64_t dragEventNumber, const std::optional<FrameIdentifier>& frameID, const DragData& dragData)
@@ -4971,6 +5002,7 @@ void WebPageProxy::dragEnded(const IntPoint& clientPosition, const IntPoint& glo
         return;
 
     auto dragSourceFrameID = std::exchange(m_dragSourceFrameID, std::nullopt);
+    m_dragSourceOperationMask = { };
     dragEndedInFrame(std::nullopt, clientPosition, globalPosition, dragOperationMask, [this, protectedThis = Ref { *this }, dragSourceFrameID, clientPosition, globalPosition, dragOperationMask](std::optional<FrameIdentifier> frameUnderDragEnd) {
         if (!dragSourceFrameID || !hasRunningProcess())
             return;
@@ -17344,6 +17376,9 @@ void WebPageProxy::resetStateAfterProcessExited(ProcessTerminationReason termina
     internals().remoteFrameMouseEventTimeoutTimer.stop();
     internals().lastFrameHandlingMouseMove = std::nullopt;
     flushPendingMouseEventCallbacks();
+#if ENABLE(DRAG_SUPPORT)
+    flushPendingDragUpdateCallbacks();
+#endif
     internals().keyEventQueue.clear();
     flushPendingKeyEventCallbacks();
     if (m_wheelEventCoalescer)

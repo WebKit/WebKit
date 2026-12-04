@@ -1,0 +1,4 @@
+Drag me
+Accepts a move
+Tests that a drag that passes over a target that accepts it, and is released over a cross-site iframe that rejects it, ends there with dropEffect none.
+PASS

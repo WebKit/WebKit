@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+<style>
+/* js-test.js inserts its output above the body content; keep the elements where the mouse can reach them. */
+#test-container { position: absolute; top: 0; left: 0 }
+#dropTarget, #rejectingTarget { width: 256px; height: 128px; border: 1px dashed }
+#dragLink { display: block; width: 64px; height: 32px }
+#dragMe { -webkit-user-select: none; background: #ff0000; width: 64px; height: 64px; color: white }
+</style>
+<script>
+jsTestIsAsync = true;
+
+// fast/events/drag-and-drop.html checks the dropEffect that dragend reports for each effectAllowed and dropEffect.
+// This test also checks whether drop fires, and covers a target that rejects the drag and a link as the drag source.
+const testCases = [
+    { effectAllowed: "copy", dropEffect: "copy", expected: "copy" },
+    { effectAllowed: "copy", dropEffect: "move", expected: "none" },
+    { effectAllowed: "uninitialized", dropEffect: "link", expected: "link" },
+    { effectAllowed: "move", dropEffect: "move", targetId: "rejectingTarget", expected: "none" },
+    { effectAllowed: "link", dropEffect: "link", sourceId: "dragLink", expected: "link" },
+    { effectAllowed: "link", dropEffect: "copy", sourceId: "dragLink", expected: "none" },
+];
+
+let currentTestCase;
+let dropFired;
+let dragEndDropEffect;
+let resolveDragEnd;
+
+function dragStart(event)
+{
+    if (currentTestCase.effectAllowed != "uninitialized")
+        event.dataTransfer.effectAllowed = currentTestCase.effectAllowed;
+    event.dataTransfer.setData("text/plain", event.target.textContent);
+}
+
+function dragEnterOrOver(event)
+{
+    event.dataTransfer.dropEffect = currentTestCase.dropEffect;
+    event.preventDefault();
+}
+
+function drop(event)
+{
+    dropFired = true;
+    event.preventDefault();
+}
+
+function dragEnd(event)
+{
+    dragEndDropEffect = event.dataTransfer.dropEffect;
+    resolveDragEnd();
+}
+
+function pointInside(id)
+{
+    const rect = document.getElementById(id).getBoundingClientRect();
+    return [rect.left + 10, rect.top + rect.height / 2];
+}
+
+async function runTestCase(testCase)
+{
+    currentTestCase = testCase;
+    dropFired = false;
+    const dragEnded = new Promise(resolve => resolveDragEnd = resolve);
+    const sourceId = testCase.sourceId || "dragMe";
+    const targetId = testCase.targetId || "dropTarget";
+
+    // The drag always passes over the drop target, which answers with dropEffect.
+    await eventSender.asyncMouseMoveTo(...pointInside(sourceId));
+    await eventSender.asyncMouseDown();
+    eventSender.leapForward(100);
+    await eventSender.asyncMouseMoveTo(...pointInside("dropTarget"));
+    if (targetId != "dropTarget")
+        await eventSender.asyncMouseMoveTo(...pointInside(targetId));
+    await eventSender.asyncMouseUp();
+    await dragEnded;
+
+    debug(`${sourceId} with effectAllowed "${testCase.effectAllowed}", dropEffect "${testCase.dropEffect}", released over ${targetId}:`);
+    shouldBeEqualToString("dragEndDropEffect", testCase.expected);
+    shouldBe("dropFired", testCase.expected == "none" ? "false" : "true");
+}
+
+async function runTest()
+{
+    const dropTarget = document.getElementById("dropTarget");
+    for (const sourceId of ["dragMe", "dragLink"]) {
+        const source = document.getElementById(sourceId);
+        source.addEventListener("dragstart", dragStart);
+        source.addEventListener("dragend", dragEnd);
+    }
+    dropTarget.addEventListener("dragenter", dragEnterOrOver);
+    dropTarget.addEventListener("dragover", dragEnterOrOver);
+    dropTarget.addEventListener("drop", drop);
+    // This target has no dragenter and dragover listeners, so it rejects the drag.
+    document.getElementById("rejectingTarget").addEventListener("drop", drop);
+
+    for (const testCase of testCases)
+        await runTestCase(testCase);
+
+    document.getElementById("test-container").remove();
+    finishJSTest();
+}
+
+window.onload = () => {
+    description("Tests that drop fires only when the drag source's effectAllowed allows the drop target's dropEffect.");
+    if (!window.eventSender) {
+        debug("This test requires eventSender.");
+        finishJSTest();
+        return;
+    }
+    runTest();
+};
+</script>
+</head>
+<body>
+<div id="test-container">
+    <div id="dropTarget">Drop the red square onto me.</div>
+    <div id="rejectingTarget">Do not drop the red square onto me.</div>
+    <div id="dragMe" draggable="true">Square</div>
+    <a id="dragLink" href="#target">Link</a>
+</div>
+</body>
+</html>

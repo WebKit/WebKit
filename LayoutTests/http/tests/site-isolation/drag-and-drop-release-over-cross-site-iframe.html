@@ -1,0 +1,97 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<html>
+<body style="margin: 0">
+<div id="dragMe" draggable="true" style="width: 100px; height: 100px; background-color: blue">Drag me</div>
+<div id="acceptingTarget" style="position: absolute; left: 0; top: 120px; width: 200px; height: 100px; border: 1px dashed">Accepts a move</div>
+<iframe id="frame" src="http://localhost:8000/site-isolation/resources/drag-and-drop-target.html" style="position: absolute; left: 300px; top: 300px; width: 200px; height: 200px; border: none" onload="runTest()"></iframe>
+<pre id="result"></pre>
+<script>
+const summary = "Tests that a drag that passes over a target that accepts it, and is released over a cross-site iframe that rejects it, ends there with dropEffect none.";
+
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+let dropCount = 0;
+let resolvePong;
+
+function finish(result)
+{
+    document.getElementById("result").textContent = summary + "\n" + result;
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+// The iframe reports a drop that the UI process sent before the ping, before it answers the ping.
+function pingFrame()
+{
+    return new Promise(resolve => {
+        resolvePong = resolve;
+        document.getElementById("frame").contentWindow.postMessage("ping", "*");
+    });
+}
+
+addEventListener("message", event => {
+    if (event.data == "drop")
+        ++dropCount;
+    else if (event.data == "pong")
+        resolvePong();
+});
+
+addEventListener("drop", event => {
+    ++dropCount;
+    event.preventDefault();
+});
+
+const dragMe = document.getElementById("dragMe");
+const acceptingTarget = document.getElementById("acceptingTarget");
+
+dragMe.addEventListener("dragstart", event => {
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", "data");
+});
+
+dragMe.addEventListener("dragend", async event => {
+    const dropEffect = event.dataTransfer.dropEffect;
+    const position = event.clientX + ", " + event.clientY;
+    await pingFrame();
+    if (dropCount)
+        finish("FAIL: drop fired.");
+    else if (dropEffect != "none")
+        finish("FAIL: dragend reported dropEffect " + dropEffect + ".");
+    else if (position != "400, 400")
+        finish("FAIL: the drag ended at " + position + ".");
+    else
+        finish("PASS");
+});
+
+for (const type of ["dragenter", "dragover"]) {
+    acceptingTarget.addEventListener(type, event => {
+        event.dataTransfer.dropEffect = "move";
+        event.preventDefault();
+    });
+}
+
+function runTest()
+{
+    if (!window.eventSender) {
+        finish("This test requires eventSender.");
+        return;
+    }
+
+    // These calls do not wait for the page, so the mouse up comes before the iframe answers the last move.
+    eventSender.mouseMoveTo(50, 50);
+    eventSender.mouseDown();
+    eventSender.leapForward(100);
+    eventSender.mouseMoveTo(60, 170);
+    eventSender.mouseMoveTo(400, 400);
+    eventSender.mouseUp();
+
+    // The drag ends where the mouse was released, not where it is when the iframe answers. The main frame is the
+    // drag source, so dragend has that point in the coordinates of the main frame.
+    eventSender.mouseMoveTo(60, 170);
+}
+</script>
+</body>
+</html>

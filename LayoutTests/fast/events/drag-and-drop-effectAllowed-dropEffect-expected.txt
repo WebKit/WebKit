@@ -1,0 +1,27 @@
+Tests that drop fires only when the drag source's effectAllowed allows the drop target's dropEffect.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+dragMe with effectAllowed "copy", dropEffect "copy", released over dropTarget:
+PASS dragEndDropEffect is "copy"
+PASS dropFired is true
+dragMe with effectAllowed "copy", dropEffect "move", released over dropTarget:
+PASS dragEndDropEffect is "none"
+PASS dropFired is false
+dragMe with effectAllowed "uninitialized", dropEffect "link", released over dropTarget:
+PASS dragEndDropEffect is "link"
+PASS dropFired is true
+dragMe with effectAllowed "move", dropEffect "move", released over rejectingTarget:
+PASS dragEndDropEffect is "none"
+PASS dropFired is false
+dragLink with effectAllowed "link", dropEffect "link", released over dropTarget:
+PASS dragEndDropEffect is "link"
+PASS dropFired is true
+dragLink with effectAllowed "link", dropEffect "copy", released over dropTarget:
+PASS dragEndDropEffect is "none"
+PASS dropFired is false
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -44,8 +44,11 @@ using namespace WTR;
     _draggedImage = image;
     _draggingPasteboard = pasteboard;
     _draggingSource = source;
+    _draggingSession = adoptNS([[NSDraggingSession alloc] init]);
     _offset = offset;
     _draggingSequenceNumber = sequenceNumber;
+    WKPoint location = TestController::singleton().eventSenderProxy()->position();
+    _draggingLocation = NSMakePoint(location.x, location.y);
 
     return self;
 }
@@ -60,22 +63,31 @@ using namespace WTR;
     return [TestController::singleton().mainWebView()->platformView() window];
 }
 
+- (NSDraggingSession *)draggingSession
+{
+    return _draggingSession.get();
+}
+
 - (NSDragOperation)draggingSourceOperationMask 
 {
-    // WKView currently implements neither draggingSourceOperationMaskForLocal: nor draggingSession:sourceOperationMaskForDraggingContext:.
+    if ([_draggingSource respondsToSelector:@selector(draggingSession:sourceOperationMaskForDraggingContext:)])
+        return [_draggingSource draggingSession:_draggingSession.get() sourceOperationMaskForDraggingContext:NSDraggingContextWithinApplication];
     return NSDragOperationAll;
 }
 
 - (NSPoint)draggingLocation
 {
-    WKPoint location = TestController::singleton().eventSenderProxy()->position();
-    return NSMakePoint(location.x, location.y);
+    return _draggingLocation;
+}
+
+- (void)setDraggingLocation:(NSPoint)location
+{
+    _draggingLocation = location;
 }
 
 - (NSPoint)draggedImageLocation 
 {
-    WKPoint location = TestController::singleton().eventSenderProxy()->position();
-    return NSMakePoint(location.x + _offset.width, location.y + _offset.height);
+    return NSMakePoint(_draggingLocation.x + _offset.width, _draggingLocation.y + _offset.height);
 }
 
 - (NSImage *)draggedImage

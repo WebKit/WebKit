@@ -7,5 +7,5 @@ Drop targets with different dropEffects:
 nonecopymovelinkdummy
 
 
-FAIL none / dummy assert_unreached: No dragend event fired within 1000ms of the input actions completing Reached unreachable code
+PASS none / dummy
 

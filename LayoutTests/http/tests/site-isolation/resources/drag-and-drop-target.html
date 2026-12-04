@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<body style="margin: 0; background-color: green">
+<script>
+// This frame tells its parent about a drop, and answers "ping" with "pong".
+addEventListener("drop", event => {
+    event.preventDefault();
+    parent.postMessage("drop", "*");
+});
+
+addEventListener("message", event => {
+    if (event.data == "ping")
+        parent.postMessage("pong", "*");
+});
+</script>
+</body>
+</html>

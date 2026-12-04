@@ -258,7 +258,6 @@ fast/events/drag-and-drop-fire-drag-dragover.html [ Skip ]
 fast/events/drag-and-drop-link-containing-block.html [ Skip ]
 fast/events/drag-and-drop-link-fast-multiple-times-does-not-crash.html [ Skip ]
 fast/events/drag-and-drop-link.html [ Skip ]
-fast/events/drag-and-drop.html [ Skip ]
 fast/events/drag-image-with-border-image.html [ Skip ]
 fast/events/drag-in-frames.html [ Skip ]
 fast/events/drag-parent-node.html [ Skip ]
@@ -344,10 +343,7 @@ fast/events/drag-selects-image.html [ Skip ]
 fast/events/remove-target-with-shadow-in-drag.html [ Skip ]
 
 fast/events/before-input-events-prevent-drag-and-drop.html [ Failure ]
-fast/events/input-events-drag-and-drop.html [ Failure ]
 fast/events/input-events-insert-by-drop.html [ Failure ]
-
-webkit.org/b/81833 fast/events/drag-and-drop-link-into-focused-contenteditable.html [ Failure ]
 
 fast/forms/file/file-input-reset-validation.html [ Failure ]
 fast/forms/file/file-input-empty-validation.html [ Failure ]

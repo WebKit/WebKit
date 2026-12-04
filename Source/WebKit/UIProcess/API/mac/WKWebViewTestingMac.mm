@@ -262,6 +262,13 @@
     });
 }
 
+- (void)_doAfterProcessingAllPendingDragUpdates:(void (^)(NSDragOperation))completionHandler
+{
+    _page->doAfterProcessingAllPendingDragUpdates([strongSelf = retainPtr(self), completionHandler = makeBlockPtr(completionHandler)] {
+        completionHandler(strongSelf->_impl->currentDragOperation());
+    });
+}
+
 @end
 
 #endif // PLATFORM(MAC)

@@ -33,7 +33,9 @@
     RetainPtr<NSImage> _draggedImage;
     RetainPtr<NSPasteboard> _draggingPasteboard;
     RetainPtr<id> _draggingSource;
+    RetainPtr<NSDraggingSession> _draggingSession;
     int _draggingSequenceNumber;
+    NSPoint _draggingLocation;
 }
 
 - (id)initWithImage:(NSImage *)image offset:(NSSize)offset pasteboard:(NSPasteboard *)pasteboard source:(id)source sequenceNumber:(int)sequenceNumber;
@@ -45,6 +47,8 @@
 - (NSImage *)draggedImage;
 - (NSPasteboard *)draggingPasteboard;
 - (id)draggingSource;
+- (NSDraggingSession *)draggingSession;
+- (void)setDraggingLocation:(NSPoint)location;
 - (int)draggingSequenceNumber;
 
 - (void)slideDraggedImageTo:(NSPoint)screenPoint;
