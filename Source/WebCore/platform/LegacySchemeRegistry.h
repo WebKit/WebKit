@@ -93,6 +93,7 @@ public:
     // Content Security Policy.
     WEBCORE_EXPORT static void registerURLSchemeAsBypassingContentSecurityPolicy(const String& scheme); // Thread safe.
     WEBCORE_EXPORT static void removeURLSchemeRegisteredAsBypassingContentSecurityPolicy(const String& scheme); // Thread safe.
+    WEBCORE_EXPORT static void resetURLSchemesRegisteredAsBypassingContentSecurityPolicyForTesting(); // Thread safe.
     static bool schemeShouldBypassContentSecurityPolicy(StringView scheme); // Thread safe.
 
     // Schemes whose responses should always be revalidated.
