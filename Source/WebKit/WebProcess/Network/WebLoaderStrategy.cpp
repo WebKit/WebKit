@@ -495,8 +495,9 @@ void WebLoaderStrategy::scheduleLoadFromNetworkProcess(ResourceLoader& resourceL
     loadParameters.serviceWorkerRegistrationIdentifier = resourceLoader.options().serviceWorkerRegistrationIdentifier;
     loadParameters.workerIdentifier = resourceLoader.options().workerIdentifier;
     loadParameters.httpHeadersToKeep = resourceLoader.options().httpHeadersToKeep;
-    if (resourceLoader.options().navigationPreloadIdentifier)
-        loadParameters.navigationPreloadIdentifier = resourceLoader.options().navigationPreloadIdentifier;
+    if (resourceLoader.options().interceptedNavigationIdentifier)
+        loadParameters.interceptedNavigationIdentifier = resourceLoader.options().interceptedNavigationIdentifier;
+    loadParameters.isNavigationPreload = resourceLoader.options().isNavigationPreload;
     if (frame && !frame->isMainFrame())
         loadParameters.shouldRecordFrameLoadForStorageAccess = frame->settings().requestStorageAccessThrowsExceptionUntilReload();
 

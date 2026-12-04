@@ -272,10 +272,10 @@ ExceptionOr<void> FetchRequest::initializeWith(FetchRequest& input, Init&& init)
         auto fillResult = init.headers ? m_headers->fill(*init.headers) : m_headers->fill(input.headers());
         if (fillResult.hasException())
             return fillResult;
-        m_navigationPreloadIdentifier = std::nullopt;
+        m_interceptedNavigationIdentifier = std::nullopt;
     } else {
         m_headers->setInternalHeaders(HTTPHeaderMap { input.headers().internalHeaders() });
-        m_navigationPreloadIdentifier = input.m_navigationPreloadIdentifier;
+        m_interceptedNavigationIdentifier = input.m_interceptedNavigationIdentifier;
     }
 
     if (RefPtr document = dynamicDowncast<Document>(context); document && document->settings().localNetworkAccessEnabled())
@@ -404,7 +404,7 @@ ExceptionOr<Ref<FetchRequest>> FetchRequest::clone(JSDOMGlobalObject& globalObje
     if (auto exception = clone->cloneBody(globalObject, *this))
         return { WTF::move(*exception) };
 
-    clone->setNavigationPreloadIdentifier(m_navigationPreloadIdentifier);
+    clone->setInterceptedNavigationIdentifier(m_interceptedNavigationIdentifier);
     clone->m_enableContentExtensionsCheck = m_enableContentExtensionsCheck;
     if (auto* document = dynamicDowncast<Document>(*context); document && document->settings().localNetworkAccessEnabled())
         clone->m_targetAddressSpace = m_targetAddressSpace;

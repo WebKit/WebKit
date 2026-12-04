@@ -197,9 +197,7 @@ void dispatchFetchEvent(Ref<Client>&& client, ServiceWorkerGlobalScope& globalSc
     // The request has already passed content extension checks, no need to reapply them if service worker does the fetch itself.
     fetchRequest->disableContentExtensionsCheck();
 
-    // If service worker navigation preload is not enabled, we do not want to reuse any preload directly.
-    if (!isServiceWorkerNavigationPreloadEnabled)
-        fetchRequest->setNavigationPreloadIdentifier(fetchIdentifier);
+    fetchRequest->setInterceptedNavigationIdentifier(fetchIdentifier);
 
 
     auto& jsDOMGlobalObject = *downcast<JSDOMGlobalObject>(globalScope.globalObject());

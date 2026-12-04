@@ -98,7 +98,8 @@ void FetchLoader::start(ScriptExecutionContext& context, const FetchRequest& req
     options.sendLoadCallbacks = SendCallbackPolicy::SendCallbacks;
     options.dataBufferingPolicy = DataBufferingPolicy::DoNotBufferData;
     options.sameOriginDataURLFlag = SameOriginDataURLFlag::Set;
-    options.navigationPreloadIdentifier = request.navigationPreloadIdentifier();
+    options.interceptedNavigationIdentifier = request.interceptedNavigationIdentifier();
+    options.isNavigationPreload = request.isNavigationPreload();
     options.contentEncodingSniffingPolicy = ContentEncodingSniffingPolicy::Disable;
     options.priority = request.priority();
     options.shouldEnableContentExtensionsCheck = request.shouldEnableContentExtensionsCheck() ? ShouldEnableContentExtensionsCheck::Yes : ShouldEnableContentExtensionsCheck::No;

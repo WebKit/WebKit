@@ -264,7 +264,8 @@ struct ResourceLoaderOptions : public FetchOptions {
 
     ShouldEnableContentExtensionsCheck shouldEnableContentExtensionsCheck : bitWidthOfShouldEnableContentExtensionsCheck;
 
-    Markable<FetchIdentifier> navigationPreloadIdentifier;
+    Markable<FetchIdentifier> interceptedNavigationIdentifier;
+    bool isNavigationPreload { false };
 
     // https://fetch.spec.whatwg.org/#concept-request-nonce-metadata
     String nonce;

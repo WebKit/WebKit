@@ -100,7 +100,8 @@ ThreadableLoaderOptions ThreadableLoaderOptions::isolatedCopy() const
     copy.clientCredentialPolicy = this->clientCredentialPolicy;
     copy.remainingRedirectCount = this->remainingRedirectCount;
     copy.preflightPolicy = this->preflightPolicy;
-    copy.navigationPreloadIdentifier = this->navigationPreloadIdentifier;
+    copy.interceptedNavigationIdentifier = this->interceptedNavigationIdentifier;
+    copy.isNavigationPreload = this->isNavigationPreload;
     copy.priority = this->priority;
     copy.shouldEnableContentExtensionsCheck = this->shouldEnableContentExtensionsCheck;
     copy.workerIdentifier = this->workerIdentifier;

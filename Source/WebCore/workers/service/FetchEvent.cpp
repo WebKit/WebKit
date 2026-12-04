@@ -194,7 +194,8 @@ void FetchEvent::navigationPreloadIsReady(ResourceResponse&& response)
         m_preloadResponsePromise = makeUnique<PreloadResponsePromise>();
 
     auto request = FetchRequest::create(*context, { }, FetchHeaders::create(), ResourceRequest { m_request->internalRequest() } , FetchOptions { m_request->fetchOptions() }, String { m_request->internalRequestReferrer() });
-    request->setNavigationPreloadIdentifier(m_navigationPreloadIdentifier);
+    request->setInterceptedNavigationIdentifier(m_navigationPreloadIdentifier);
+    request->setIsNavigationPreload();
 
     auto fetchResponse = FetchResponse::createFetchResponse(*context, request.get(), { });
     fetchResponse->setReceivedInternalResponse(response, FetchOptions::Credentials::Include);
