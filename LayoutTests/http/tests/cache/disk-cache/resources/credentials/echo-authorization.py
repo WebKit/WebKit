@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import os
 import sys
+import time
 from urllib.parse import parse_qs
 
 query_string = os.environ.get('QUERY_STRING', '')
@@ -29,7 +30,10 @@ if 'script' in query:
     body = 'scriptResult = "{}";'.format(body)
     content_type = 'text/javascript'
 
-cache_control = 'max-age=0, stale-while-revalidate=100' if 'stale' in query else 'max-age=100'
+cache_control = 'max-age=100'
+if 'stale' in query:
+    cache_control = 'max-age=0, stale-while-revalidate=100'
+    body = '{} {}'.format(body, time.time())
 
 sys.stdout.write(
     'Content-Type: {}\r\n'

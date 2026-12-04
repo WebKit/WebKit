@@ -44,15 +44,16 @@ using namespace WebCore;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SpeculativeLoad);
 
-Ref<SpeculativeLoad> SpeculativeLoad::create(Cache& cache, const GlobalFrameID& globalFrameID, const ResourceRequest& request, std::unique_ptr<NetworkCache::Entry> cacheEntryForValidation, std::optional<NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections> advancedPrivacyProtections, RevalidationCompletionHandler&& completionHandler)
+Ref<SpeculativeLoad> SpeculativeLoad::create(Cache& cache, const GlobalFrameID& globalFrameID, const ResourceRequest& request, StoredCredentialsPolicy storedCredentialsPolicy, std::unique_ptr<NetworkCache::Entry> cacheEntryForValidation, std::optional<NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections> advancedPrivacyProtections, RevalidationCompletionHandler&& completionHandler)
 {
-    return adoptRef(*new SpeculativeLoad(cache, globalFrameID, request, WTF::move(cacheEntryForValidation), isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections, WTF::move(completionHandler)));
+    return adoptRef(*new SpeculativeLoad(cache, globalFrameID, request, storedCredentialsPolicy, WTF::move(cacheEntryForValidation), isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections, WTF::move(completionHandler)));
 }
 
-SpeculativeLoad::SpeculativeLoad(Cache& cache, const GlobalFrameID& globalFrameID, const ResourceRequest& request, std::unique_ptr<NetworkCache::Entry> cacheEntryForValidation, std::optional<NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain, bool allowPrivacyProxy, OptionSet<AdvancedPrivacyProtections> advancedPrivacyProtections, RevalidationCompletionHandler&& completionHandler)
+SpeculativeLoad::SpeculativeLoad(Cache& cache, const GlobalFrameID& globalFrameID, const ResourceRequest& request, StoredCredentialsPolicy storedCredentialsPolicy, std::unique_ptr<NetworkCache::Entry> cacheEntryForValidation, std::optional<NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain, bool allowPrivacyProxy, OptionSet<AdvancedPrivacyProtections> advancedPrivacyProtections, RevalidationCompletionHandler&& completionHandler)
     : m_cache(cache)
     , m_completionHandler(WTF::move(completionHandler))
     , m_originalRequest(request)
+    , m_storedCredentialsPolicy(storedCredentialsPolicy)
     , m_bufferedDataForCache(SharedBuffer::create())
     , m_cacheEntry(WTF::move(cacheEntryForValidation))
 {
@@ -70,7 +71,7 @@ SpeculativeLoad::SpeculativeLoad(Cache& cache, const GlobalFrameID& globalFrameI
     parameters.webPageProxyID = globalFrameID.webPageProxyID;
     parameters.webPageID = globalFrameID.webPageID;
     parameters.webFrameID = globalFrameID.frameID;
-    parameters.storedCredentialsPolicy = StoredCredentialsPolicy::Use;
+    parameters.storedCredentialsPolicy = m_storedCredentialsPolicy;
     parameters.contentSniffingPolicy = ContentSniffingPolicy::DoNotSniffContent;
     parameters.contentEncodingSniffingPolicy = ContentEncodingSniffingPolicy::Default;
     parameters.request = m_originalRequest;
@@ -102,10 +103,10 @@ void SpeculativeLoad::willSendRedirectedRequest(ResourceRequest&& request, Resou
     std::optional<Seconds> maxAgeCap;
     if (CheckedPtr networkStorageSession = NetworkProcess::singleton().storageSession(m_cache->sessionID()))
         maxAgeCap = networkStorageSession->maxAgeCacheCap(request, NetworkSession::isRequestToKnownCrossSiteTracker(request));
-    m_cacheEntry = m_cache->storeRedirect(request, StoredCredentialsPolicy::Use, redirectResponse, redirectRequest, maxAgeCap);
+    m_cacheEntry = m_cache->storeRedirect(request, m_storedCredentialsPolicy, redirectResponse, redirectRequest, maxAgeCap);
     // Create a synthetic cache entry if we can't store.
     if (!m_cacheEntry)
-        m_cacheEntry = m_cache->makeRedirectEntry(request, StoredCredentialsPolicy::Use, redirectResponse, redirectRequest);
+        m_cacheEntry = m_cache->makeRedirectEntry(request, m_storedCredentialsPolicy, redirectResponse, redirectRequest);
 
     // Don't follow the redirect. The redirect target will be registered for speculative load when it is loaded.
     didComplete();
@@ -148,10 +149,10 @@ void SpeculativeLoad::didFinishLoading(const WebCore::NetworkLoadMetrics&)
     if (m_didComplete)
         return;
     if (!m_cacheEntry && m_bufferedDataForCache) {
-        m_cacheEntry = m_cache->store(m_originalRequest, StoredCredentialsPolicy::Use, m_response, m_privateRelayed, m_bufferedDataForCache.buffer(), [](auto&& mappedBody) { });
+        m_cacheEntry = m_cache->store(m_originalRequest, m_storedCredentialsPolicy, m_response, m_privateRelayed, m_bufferedDataForCache.buffer(), [](auto&& mappedBody) { });
         // Create a synthetic cache entry if we can't store.
         if (!m_cacheEntry && isStatusCodeCacheableByDefault(m_response.httpStatusCode()))
-            m_cacheEntry = m_cache->makeEntry(m_originalRequest, StoredCredentialsPolicy::Use, m_response, m_privateRelayed, m_bufferedDataForCache.takeBuffer());
+            m_cacheEntry = m_cache->makeEntry(m_originalRequest, m_storedCredentialsPolicy, m_response, m_privateRelayed, m_bufferedDataForCache.takeBuffer());
     }
 
     didComplete();

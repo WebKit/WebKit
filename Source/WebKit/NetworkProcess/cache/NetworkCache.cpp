@@ -254,7 +254,7 @@ static UseDecision responseNeedsRevalidation(NetworkSession& networkSession, con
     return responseNeedsRevalidation(networkSession, response, timestamp, requestDirectives);
 }
 
-static UseDecision makeUseDecision(PAL::SessionID sessionID, const Entry& entry, const WebCore::ResourceRequest& request, WebCore::StoredCredentialsPolicy storedCredentialsPolicy)
+static UseDecision makeUseDecision(PAL::SessionID sessionID, const Entry& entry, const WebCore::ResourceRequest& request)
 {
     // The request is conditional so we force revalidation from the network. We merely check the disk cache
     // so we can update the cache entry.
@@ -274,10 +274,6 @@ static UseDecision makeUseDecision(PAL::SessionID sessionID, const Entry& entry,
         return UseDecision::NoDueToRequestContainingFragments;
 
     auto decision = responseNeedsRevalidation(*protect(NetworkProcess::singleton().networkSession(sessionID)), entry.response(), request, entry.timeStamp());
-    // Asynchronous revalidations use stored credentials.
-    // FIXME: Enable asynchronous revalidation for requests without stored credentials.
-    if (decision == UseDecision::AsyncRevalidate && storedCredentialsPolicy != WebCore::StoredCredentialsPolicy::Use)
-        decision = UseDecision::Validate;
     if (decision != UseDecision::Validate)
         return decision;
 
@@ -409,13 +405,13 @@ static bool inline canRequestUseSpeculativeRevalidation(const WebCore::ResourceR
     return false;
 }
 
-void Cache::startAsyncRevalidationIfNeeded(const WebCore::ResourceRequest& request, const NetworkCache::Key& key, std::unique_ptr<Entry>&& entry, const GlobalFrameID& frameID, std::optional<NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections> advancedPrivacyProtections)
+void Cache::startAsyncRevalidationIfNeeded(const WebCore::ResourceRequest& request, WebCore::StoredCredentialsPolicy storedCredentialsPolicy, const NetworkCache::Key& key, std::unique_ptr<Entry>&& entry, const GlobalFrameID& frameID, std::optional<NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections> advancedPrivacyProtections)
 {
     m_pendingAsyncRevalidations.ensure(key, [&] {
         auto addResult = m_pendingAsyncRevalidationByPage.ensure(frameID, [] {
             return WeakHashSet<AsyncRevalidation>();
         });
-        Ref revalidation = AsyncRevalidation::create(*this, frameID, request, WTF::move(entry), isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections, [weakThis = WeakPtr { *this }, key](auto result) {
+        Ref revalidation = AsyncRevalidation::create(*this, frameID, request, storedCredentialsPolicy, WTF::move(entry), isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections, [weakThis = WeakPtr { *this }, key](auto result) {
             RefPtr protectedThis = weakThis.get();
             if (!protectedThis)
                 return;
@@ -495,14 +491,14 @@ void Cache::retrieve(const WebCore::ResourceRequest& request, WebCore::StoredCre
             return false;
         }
 
-        auto useDecision = entry ? makeUseDecision(sessionID, *entry, request, storedCredentialsPolicy) : UseDecision::NoDueToDecodeFailure;
+        auto useDecision = entry ? makeUseDecision(sessionID, *entry, request) : UseDecision::NoDueToDecodeFailure;
         info.useDecision = useDecision;
 
         switch (useDecision) {
         case UseDecision::AsyncRevalidate: {
             auto entryCopy = makeUnique<Entry>(*entry);
             entryCopy->setNeedsValidation(true);
-            startAsyncRevalidationIfNeeded(request, storageKey, WTF::move(entryCopy), *frameID, isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections);
+            startAsyncRevalidationIfNeeded(request, storedCredentialsPolicy, storageKey, WTF::move(entryCopy), *frameID, isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections);
             [[fallthrough]];
         }
         case UseDecision::Use:
