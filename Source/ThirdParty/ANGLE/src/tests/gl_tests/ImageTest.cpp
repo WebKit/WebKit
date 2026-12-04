@@ -4039,6 +4039,171 @@ TEST_P(ImageTest, SourceWebGPUTextureRenderbuffer)
     eglDestroyImageKHR(window->getDisplay(), image);
     wgpu.textureRelease(source);
 }
+
+// The ImageTest helpers, without the programs that ImageTest compiles, which the tests don't use.
+// In ES 3.0 contexts, the WGSL translator fails to compile some of them: it translates GLSL
+// textureSize() into WGSL textureDimensions(), which returns vec2<u32> or vec3<u32>, without the
+// cast to an ivec, so expressions like textureSize(tex, 0) - ivec2(1) fail with "no matching
+// overload for operator -(vec2<u32>, vec2<i32>)".
+class ImageTestWebGPU : public ImageTest
+{
+  protected:
+    void testSetUp() override { mTextureProgram = 0; }
+};
+
+// Testing a resolve of 4x renderbuffers into a texture bound to an EGL image of a WebGPU texture,
+// as WebGL resolves its antialiased drawing buffer: with and without alpha, which the image drops
+// with EGL_TEXTURE_INTERNAL_FORMAT_ANGLE GL_RGB8, and with and without depth and stencil.
+TEST_P(ImageTestWebGPU, SourceWebGPUTextureMultisampleResolve)
+{
+    EGLWindow *window = getEGLWindow();
+
+    ANGLE_SKIP_TEST_IF(!hasOESExt() || !hasBaseExt() || !has2DTextureExt());
+    ANGLE_SKIP_TEST_IF(!hasWebGPUDeviceExt() || !hasWebGPUTextureExt());
+    const bool isES3 = getClientMajorVersion() >= 3;
+    if (!isES3)
+    {
+        ASSERT_TRUE(IsGLExtensionEnabled("GL_ANGLE_framebuffer_multisample"));
+        ASSERT_TRUE(IsGLExtensionEnabled("GL_ANGLE_framebuffer_blit"));
+        ASSERT_TRUE(IsGLExtensionEnabled("GL_OES_rgb8_rgba8"));
+        ASSERT_TRUE(IsGLExtensionEnabled("GL_OES_packed_depth_stencil"));
+    }
+
+    const DawnProcTable &wgpu = getWebGPUProcs();
+    constexpr GLsizei kSize   = 16;
+
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::UniformColor());
+    glUseProgram(program);
+    const GLint colorLocation = glGetUniformLocation(program, essl1_shaders::ColorUniform());
+    ASSERT_NE(-1, colorLocation);
+    const GLint positionLocation = glGetAttribLocation(program, essl1_shaders::PositionAttrib());
+    ASSERT_NE(-1, positionLocation);
+
+    // The lower right half of the framebuffer, whose edge crosses the pixels on the diagonal.
+    constexpr std::array<GLfloat, 6> kTriangle = {-1, -1, 1, -1, 1, 1};
+    GLBuffer vertexBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(kTriangle), kTriangle.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(positionLocation, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+    glEnableVertexAttribArray(positionLocation);
+
+    auto renderbufferStorageMultisample = [isES3](GLenum internalFormat) {
+        if (isES3)
+        {
+            glRenderbufferStorageMultisample(GL_RENDERBUFFER, 4, internalFormat, kSize, kSize);
+        }
+        else
+        {
+            glRenderbufferStorageMultisampleANGLE(GL_RENDERBUFFER, 4, internalFormat, kSize, kSize);
+        }
+    };
+
+    for (bool hasAlpha : {true, false})
+    {
+        for (bool hasDepthStencil : {false, true})
+        {
+            SCOPED_TRACE(::testing::Message()
+                         << (hasAlpha ? "RGBA8" : "RGB8") << (hasDepthStencil ? ", D24S8" : ""));
+
+            WGPUTextureDescriptor desc = WGPU_TEXTURE_DESCRIPTOR_INIT;
+            desc.usage     = WGPUTextureUsage_CopySrc | WGPUTextureUsage_CopyDst |
+                             WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding;
+            desc.dimension = WGPUTextureDimension_2D;
+            desc.size      = {kSize, kSize, 1};
+            desc.format    = WGPUTextureFormat_RGBA8Unorm;
+            const EGLint rgbAttribs[]  = {EGL_TEXTURE_INTERNAL_FORMAT_ANGLE, GL_RGB8, EGL_NONE};
+            const EGLint rgbaAttribs[] = {EGL_NONE};
+            WGPUTexture source;
+            EGLImageKHR image;
+            createEGLImageWebGPUTextureClientBufferSource(desc, hasAlpha ? rgbaAttribs : rgbAttribs,
+                                                          {}, 0, &source, &image);
+            GLTexture texture;
+            createEGLImageTargetTexture2D(image, texture);
+            GLFramebuffer resolveFramebuffer;
+            glBindFramebuffer(GL_FRAMEBUFFER, resolveFramebuffer);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+            ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+            GLRenderbuffer color;
+            glBindRenderbuffer(GL_RENDERBUFFER, color);
+            renderbufferStorageMultisample(hasAlpha ? GL_RGBA8_OES : GL_RGB8_OES);
+            GLFramebuffer multisampledFramebuffer;
+            glBindFramebuffer(GL_FRAMEBUFFER, multisampledFramebuffer);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
+            GLRenderbuffer depthStencil;
+            if (hasDepthStencil)
+            {
+                glBindRenderbuffer(GL_RENDERBUFFER, depthStencil);
+                renderbufferStorageMultisample(GL_DEPTH24_STENCIL8_OES);
+                glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
+                                          depthStencil);
+                glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
+                                          depthStencil);
+            }
+            ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+            glViewport(0, 0, kSize, kSize);
+            glClearColor(0, 0, 1, 0.5f);
+            glClearDepthf(1);
+            glClearStencil(0);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+            if (hasDepthStencil)
+            {
+                glEnable(GL_DEPTH_TEST);
+                glDepthFunc(GL_LESS);
+            }
+            glUniform4f(colorLocation, 1, 0, 0, 0.5f);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            if (hasDepthStencil)
+            {
+                // Green fails the depth test against red, and the stencil test.
+                glUniform4f(colorLocation, 0, 1, 0, 0.5f);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+                glDisable(GL_DEPTH_TEST);
+                glEnable(GL_STENCIL_TEST);
+                glStencilFunc(GL_EQUAL, 1, 0xFF);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+                glDisable(GL_STENCIL_TEST);
+            }
+            ASSERT_GL_NO_ERROR();
+
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, multisampledFramebuffer);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, resolveFramebuffer);
+            if (isES3)
+            {
+                glBlitFramebuffer(0, 0, kSize, kSize, 0, 0, kSize, kSize, GL_COLOR_BUFFER_BIT,
+                                  GL_NEAREST);
+            }
+            else
+            {
+                glBlitFramebufferANGLE(0, 0, kSize, kSize, 0, 0, kSize, kSize, GL_COLOR_BUFFER_BIT,
+                                       GL_NEAREST);
+            }
+            ASSERT_GL_NO_ERROR();
+
+            glBindFramebuffer(GL_FRAMEBUFFER, resolveFramebuffer);
+            const GLubyte alpha = hasAlpha ? 128 : 255;
+            EXPECT_PIXEL_NEAR(0, kSize - 1, 0, 0, 255, alpha, 1);
+            EXPECT_PIXEL_NEAR(kSize - 1, 0, 255, 0, 0, alpha, 1);
+            for (GLint i = 0; i < kSize; ++i)
+            {
+                // The edge covers some of the samples of the pixels on the diagonal.
+                const GLColor pixel = ReadColor(i, i);
+                EXPECT_GT(pixel.R, 0) << "pixel " << i;
+                EXPECT_LT(pixel.R, 255) << "pixel " << i;
+                EXPECT_EQ(0, pixel.G) << "pixel " << i;
+                EXPECT_NEAR(255, pixel.R + pixel.B, 1) << "pixel " << i;
+                EXPECT_NEAR(alpha, pixel.A, 1) << "pixel " << i;
+            }
+
+            eglDestroyImageKHR(window->getDisplay(), image);
+            wgpu.textureRelease(source);
+        }
+    }
+}
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ImageTestWebGPU);
+ANGLE_INSTANTIATE_TEST(ImageTestWebGPU, ES2_WEBGPU(), ES3_WEBGPU());
 #endif  // defined(ANGLE_ENABLE_WGPU)
 
 // Testing source AHB EGL image, target 2D texture and delete when in use

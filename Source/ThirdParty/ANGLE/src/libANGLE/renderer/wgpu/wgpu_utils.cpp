@@ -157,8 +157,8 @@ gl::DrawBufferMask ClearValuesArray::getColorMask() const
 
 bool operator==(const PackedRenderPassColorAttachment &a, const PackedRenderPassColorAttachment &b)
 {
-    return std::tie(a.view, a.depthSlice, a.loadOp, a.storeOp, a.clearValue) ==
-           std::tie(b.view, b.depthSlice, b.loadOp, b.storeOp, b.clearValue);
+    return std::tie(a.view, a.resolveTarget, a.depthSlice, a.loadOp, a.storeOp, a.clearValue) ==
+           std::tie(b.view, b.resolveTarget, b.depthSlice, b.loadOp, b.storeOp, b.clearValue);
 }
 
 bool operator==(const PackedRenderPassDepthStencilAttachment &a,
@@ -198,7 +198,7 @@ RenderPassEncoderHandle CreateRenderPass(const DawnProcTable *wgpu,
 
         colorAttachment.view          = packedColorAttachment.view.get();
         colorAttachment.depthSlice    = packedColorAttachment.depthSlice;
-        colorAttachment.resolveTarget = nullptr;
+        colorAttachment.resolveTarget = packedColorAttachment.resolveTarget.get();
         colorAttachment.loadOp        = packedColorAttachment.loadOp;
         colorAttachment.storeOp       = packedColorAttachment.storeOp;
         colorAttachment.clearValue    = {
@@ -271,6 +271,9 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     glExtensions->framebufferBlitANGLE = true;
     glExtensions->framebufferBlitNV    = true;
 
+    // Multisampled renderbuffers, which blits resolve.
+    glExtensions->framebufferMultisampleANGLE = true;
+
     // Occlusion queries use WebGPU occlusion query sets.
     glExtensions->occlusionQueryBooleanEXT = true;
 
@@ -297,7 +300,11 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     glCaps->minAliasedLineWidth   = 1.0f;
     glCaps->maxAliasedLineWidth   = 1.0f;
 
-    // "descriptor.sampleCount must be either 1 or 4."
+    // "descriptor.sampleCount must be either 1 or 4." The backend supports only 4x multisampling,
+    // and gives it to every required renderbuffer format. In ES 2.0 and 3.0 contexts, the front end
+    // doesn't multisample the integer formats, and the 32-bit float formats aren't renderable, so
+    // no context advertises 4x for the formats that WebGPU can't multisample. ES 3.1 and later
+    // contexts would, which is fine since the backend targets only ES 2.0 and 3.0.
     constexpr uint32_t kMaxSampleCount = 4;
 
     glCaps->maxDrawBuffers         = rx::LimitToInt(limitsWgpu.maxColorAttachments);
@@ -475,6 +482,27 @@ bool IsStripPrimitiveTopology(WGPUPrimitiveTopology topology)
         case WGPUPrimitiveTopology_TriangleStrip:
             return true;
 
+        default:
+            return false;
+    }
+}
+
+bool IsResolveSupported(WGPUTextureFormat format)
+{
+    // https://gpuweb.github.io/gpuweb/#texture-format-caps
+    switch (format)
+    {
+        case WGPUTextureFormat_R8Unorm:
+        case WGPUTextureFormat_R16Float:
+        case WGPUTextureFormat_RG8Unorm:
+        case WGPUTextureFormat_RG16Float:
+        case WGPUTextureFormat_RGBA8Unorm:
+        case WGPUTextureFormat_RGBA8UnormSrgb:
+        case WGPUTextureFormat_BGRA8Unorm:
+        case WGPUTextureFormat_BGRA8UnormSrgb:
+        case WGPUTextureFormat_RGB10A2Unorm:
+        case WGPUTextureFormat_RGBA16Float:
+            return true;
         default:
             return false;
     }

@@ -13,6 +13,7 @@
 #include "libANGLE/renderer/FramebufferImpl.h"
 #include "libANGLE/renderer/RenderTargetCache.h"
 #include "libANGLE/renderer/wgpu/RenderTargetWgpu.h"
+#include "libANGLE/renderer/wgpu/UtilsWgpu.h"
 #include "libANGLE/renderer/wgpu/wgpu_utils.h"
 
 namespace rx
@@ -118,6 +119,9 @@ class FramebufferWgpu : public FramebufferImpl
         return mCurrentDepthStencilFormat;
     }
 
+    // The WebGPU sample count of the attachments, which the render pipelines must have.
+    uint32_t getCurrentSampleCount() const { return mCurrentSampleCount; }
+
     void setFlipY(bool flipY) { mFlipY = flipY; }
     bool flipY() const { return mFlipY; }
 
@@ -132,6 +136,8 @@ class FramebufferWgpu : public FramebufferImpl
                             float clearDepthValue,
                             uint32_t clearStencilValue);
 
+    void updateCurrentSampleCount();
+
     void mergeClearWithDeferredClears(const gl::ColorF &clearValue,
                                       gl::DrawBufferMask clearColorBuffers,
                                       float depthValue,
@@ -140,32 +146,29 @@ class FramebufferWgpu : public FramebufferImpl
                                       bool clearDepth,
                                       bool clearStencil);
 
-    bool formatsAndSizesMatchForDirectCopy(const gl::Context *context,
-                                           const FramebufferWgpu *readFramebuffer,
-                                           RenderTargetWgpu *readRenderTarget,
-                                           RenderTargetWgpu *drawRenderTarget,
-                                           const gl::Rectangle &sourceArea,
-                                           const gl::Rectangle &destArea) const;
+    using BlitGeometry = webgpu::UtilsWgpu::BlitGeometry;
 
+    angle::Result blitColorAttachment(const gl::Context *context,
+                                      const BlitGeometry &geometry,
+                                      RenderTargetWgpu *readRenderTarget,
+                                      RenderTargetWgpu *drawRenderTarget,
+                                      GLenum filter);
+
+    angle::Result blitDepthStencilAttachment(const gl::Context *context,
+                                             const BlitGeometry &geometry,
+                                             RenderTargetWgpu *readRenderTarget,
+                                             RenderTargetWgpu *drawRenderTarget,
+                                             bool blitDepth,
+                                             bool blitStencil);
+
+    // Copies the destination texels that the blit writes from the source texels of the same size
+    // at srcOrigin.
     angle::Result blitWithDirectCopy(ContextWgpu *contextWgpu,
                                      RenderTargetWgpu *readRenderTarget,
                                      RenderTargetWgpu *drawRenderTarget,
-                                     const gl::Rectangle &sourceArea,
-                                     const gl::Rectangle &destArea,
-                                     bool srcFlipY,
-                                     bool dstFlipY,
+                                     const BlitGeometry &geometry,
+                                     const gl::Offset &srcOrigin,
                                      WGPUTextureAspect aspect);
-
-    angle::Result blitWithShader(const gl::Context *context,
-                                 RenderTargetWgpu *readRenderTarget,
-                                 RenderTargetWgpu *drawRenderTarget,
-                                 const gl::Rectangle &sourceArea,
-                                 const gl::Rectangle &destArea,
-                                 GLenum filter,
-                                 bool srcFlipY,
-                                 bool dstFlipY,
-                                 WGPUTextureAspect aspect,
-                                 const gl::Rectangle *scissor);
 
     angle::Result getBlitImageAndSize(ContextWgpu *contextWgpu,
                                       RenderTargetWgpu *renderTarget,
@@ -177,6 +180,7 @@ class FramebufferWgpu : public FramebufferImpl
 
     gl::DrawBuffersArray<WGPUTextureFormat> mCurrentColorAttachmentFormats;
     WGPUTextureFormat mCurrentDepthStencilFormat = WGPUTextureFormat_Undefined;
+    uint32_t mCurrentSampleCount                 = 1;
 
     // Secondary descriptor to track new clears that are added and should be run in a new render
     // pass during flushColorAttachmentUpdates.
