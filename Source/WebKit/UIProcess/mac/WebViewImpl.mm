@@ -5237,6 +5237,7 @@ void WebViewImpl::setPromisedDataForImage(Ref<WebCore::FragmentedSharedBuffer>&&
     String filenameWithExtension = filename;
     if (!matchesExtensionOrEquivalent(filename, extension))
         filenameWithExtension = makeString(filename, '.', extension);
+    filenameWithExtension = filenameByFixingIllegalCharacters(filenameWithExtension.createNSString());
 
     m_promisedImageDragData = {
         .imageData = WTF::move(imageData),
