@@ -1531,6 +1531,9 @@
 		28284EA76865170F0026B8F3 /* MyaCommandModules.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6D6D716BFB8A947C9CE39D5F /* MyaCommandModules.cpp */; };
 		D8D6730BFD9EC310B7B0B811 /* MyaHistoryCommands.cpp in Sources */ = {isa = PBXBuildFile; fileRef = BDCC10B1BDB06AD2C6F025AD /* MyaHistoryCommands.cpp */; };
 		FCDFE2B7E8911FC917A656F9 /* MyaPrintCommands.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 820BCC355208B823748B3A38 /* MyaPrintCommands.cpp */; };
+		95CC5E15B7DF10E90ADEB5B7 /* MyaProcessCommands.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 034DF255D3FAC613359C3C73 /* MyaProcessCommands.cpp */; };
+		CD036C18905A0A436F585DA7 /* MyaShellCommands.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AFEE981792A1FB60FDB92363 /* MyaShellCommands.cpp */; };
+		E0B0B6AEEACBC8510103DA43 /* MyaSnapshotCommands.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EF1B7CEE5306FD27E7A7A042 /* MyaSnapshotCommands.cpp */; };
 		08197AD34E33DF805EFFBF90 /* MyaThreadCommands.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 2E49AACA93F6B31FFAC8EF30 /* MyaThreadCommands.cpp */; };
 		31571CDC7E84838AA20C7AE8 /* MyaCommandRegistry.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E3EFACD1F2DF95E5A43C4A70 /* MyaCommandRegistry.cpp */; };
 		EE80DC6B311D958C68506306 /* MyaHistory.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 247B3A77EA235E1838E3F491 /* MyaHistory.cpp */; };
@@ -4568,6 +4571,12 @@
 		BDCC10B1BDB06AD2C6F025AD /* MyaHistoryCommands.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MyaHistoryCommands.cpp; sourceTree = "<group>"; };
 		AEF9160BCD2C09DC431E7E1E /* MyaHistoryCommands.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MyaHistoryCommands.h; sourceTree = "<group>"; };
 		820BCC355208B823748B3A38 /* MyaPrintCommands.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MyaPrintCommands.cpp; sourceTree = "<group>"; };
+		034DF255D3FAC613359C3C73 /* MyaProcessCommands.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MyaProcessCommands.cpp; sourceTree = "<group>"; };
+		B74163546849DBFA97E8BF2D /* MyaProcessCommands.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MyaProcessCommands.h; sourceTree = "<group>"; };
+		AFEE981792A1FB60FDB92363 /* MyaShellCommands.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MyaShellCommands.cpp; sourceTree = "<group>"; };
+		3CFB372324C1A625AD74AC21 /* MyaShellCommands.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MyaShellCommands.h; sourceTree = "<group>"; };
+		EF1B7CEE5306FD27E7A7A042 /* MyaSnapshotCommands.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MyaSnapshotCommands.cpp; sourceTree = "<group>"; };
+		66B7B6FB4D637E6EE67ECFB0 /* MyaSnapshotCommands.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MyaSnapshotCommands.h; sourceTree = "<group>"; };
 		F36F0E3C736156E6D6BF8655 /* MyaPrintCommands.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MyaPrintCommands.h; sourceTree = "<group>"; };
 		2E49AACA93F6B31FFAC8EF30 /* MyaThreadCommands.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MyaThreadCommands.cpp; sourceTree = "<group>"; };
 		C092B4CF8DA99D86C803FF5C /* MyaThreadCommands.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MyaThreadCommands.h; sourceTree = "<group>"; };
@@ -7047,6 +7056,12 @@
 				AEF9160BCD2C09DC431E7E1E /* MyaHistoryCommands.h */,
 				820BCC355208B823748B3A38 /* MyaPrintCommands.cpp */,
 				F36F0E3C736156E6D6BF8655 /* MyaPrintCommands.h */,
+				034DF255D3FAC613359C3C73 /* MyaProcessCommands.cpp */,
+				B74163546849DBFA97E8BF2D /* MyaProcessCommands.h */,
+				AFEE981792A1FB60FDB92363 /* MyaShellCommands.cpp */,
+				3CFB372324C1A625AD74AC21 /* MyaShellCommands.h */,
+				EF1B7CEE5306FD27E7A7A042 /* MyaSnapshotCommands.cpp */,
+				66B7B6FB4D637E6EE67ECFB0 /* MyaSnapshotCommands.h */,
 				2E49AACA93F6B31FFAC8EF30 /* MyaThreadCommands.cpp */,
 				C092B4CF8DA99D86C803FF5C /* MyaThreadCommands.h */,
 			);
@@ -14867,7 +14882,10 @@
 				EE80DC6B311D958C68506306 /* MyaHistory.cpp in Sources */,
 				D8D6730BFD9EC310B7B0B811 /* MyaHistoryCommands.cpp in Sources */,
 				FCDFE2B7E8911FC917A656F9 /* MyaPrintCommands.cpp in Sources */,
+				95CC5E15B7DF10E90ADEB5B7 /* MyaProcessCommands.cpp in Sources */,
 				E3211AFE9902307E074F2943 /* MyaSession.cpp in Sources */,
+				CD036C18905A0A436F585DA7 /* MyaShellCommands.cpp in Sources */,
+				E0B0B6AEEACBC8510103DA43 /* MyaSnapshotCommands.cpp in Sources */,
 				08197AD34E33DF805EFFBF90 /* MyaThreadCommands.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -30,15 +30,26 @@
 
 #include "MyaHistoryCommands.h"
 #include "MyaPrintCommands.h"
+#include "MyaProcessCommands.h"
+#include "MyaShellCommands.h"
+#include "MyaSnapshotCommands.h"
 #include "MyaThreadCommands.h"
 
 namespace Mya {
 
 void registerAllCommands(CommandRegistry& registry)
 {
-    registerHistoryCommands(registry);
-    registerPrintCommands(registry);
+    // The following are sorted in the order that we wish their commands to be
+    // presented in the top level help text. The order we want is generally in
+    // the order of commands a user would use in a typical workflow (upon entering
+    // mya) from top to bottom.
+
+    registerProcessCommands(registry);
+    registerSnapshotCommands(registry);
     registerThreadCommands(registry);
+    registerPrintCommands(registry);
+    registerHistoryCommands(registry);
+    registerShellCommands(registry);
 }
 
 } // namespace Mya
