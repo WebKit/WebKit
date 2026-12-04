@@ -25,8 +25,6 @@
 
 #pragma once
 
-#if PLATFORM(MAC)
-
 #include <WebCore/FloatRect.h>
 #include <WebCore/FrameIdentifier.h>
 #include <WebCore/GraphicsLayerClient.h>
@@ -55,14 +53,14 @@ class HeldTilePaints;
 struct FindOverlayRootGeometry;
 struct FindOverlayTiles;
 struct FindOverlayLayerTreeInputs;
-class RemoteLayerTreeDrawingAreaProxyMac;
+class RemoteLayerTreeDrawingAreaProxy;
 
 class RemoteLayerTreeFindOverlay final : public WebCore::GraphicsLayerClient, public CanMakeWeakPtr<RemoteLayerTreeFindOverlay>, public CanMakeCheckedPtr<RemoteLayerTreeFindOverlay> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeFindOverlay);
     WTF_MAKE_NONCOPYABLE(RemoteLayerTreeFindOverlay);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteLayerTreeFindOverlay);
 public:
-    explicit RemoteLayerTreeFindOverlay(RemoteLayerTreeDrawingAreaProxyMac&);
+    explicit RemoteLayerTreeFindOverlay(RemoteLayerTreeDrawingAreaProxy&);
     ~RemoteLayerTreeFindOverlay();
 
     void setRootContentsLayerID(std::optional<WebCore::PlatformLayerIdentifier>, std::optional<WebCore::PlatformLayerIdentifier> documentOverlayRootLayerID);
@@ -106,7 +104,7 @@ private:
     RetainPtr<CALayer> rootContentsLayer() const;
     void ensureContainerLayer();
     bool isShownOrFadingOut() const;
-    void attachContainerLayer(CALayer *rootContentsLayer);
+    bool attachContainerLayer(CALayer *rootContentsLayer);
     void animateOpacity(float targetOpacity);
     void fadeOutDidFinish();
     void addPreCommitHandler(void (RemoteLayerTreeFindOverlay::*)());
@@ -129,7 +127,7 @@ private:
     bool isIdleForTesting() const;
     void callStatisticsCompletionHandlersIfIdle();
 
-    const WeakRef<RemoteLayerTreeDrawingAreaProxyMac> m_drawingArea;
+    const WeakRef<RemoteLayerTreeDrawingAreaProxy> m_drawingArea;
     Markable<WebCore::PlatformLayerIdentifier> m_rootContentsLayerID;
     Markable<WebCore::PlatformLayerIdentifier> m_documentOverlayRootLayerID;
     RetainPtr<WKFindOverlayLayer> m_containerLayer;
@@ -157,4 +155,3 @@ private:
 
 } // namespace WebKit
 
-#endif // PLATFORM(MAC)

@@ -1559,7 +1559,7 @@ void WebPageProxy::launchProcess(const Site& site, ProcessLaunchReason reason)
         send(Messages::WebPage::PostInjectedBundleMessage(message.messageName, UserData(process->transformObjectsToHandles(protect(message.messageBody)).get())));
 }
 
-#if PLATFORM(MAC)
+#if PLATFORM(COCOA)
 // A cached page's subframes get no more layer tree commits, so no commit will clear their find match rects.
 static void clearFindOverlayDataOfSubframes(WebFrameProxy& mainFrame)
 {
@@ -1591,7 +1591,7 @@ bool WebPageProxy::suspendCurrentPageIfPossible(API::Navigation& navigation, con
 
     WEBPAGEPROXY_RELEASE_LOG(ProcessSwapping, "suspendCurrentPageIfPossible: Suspending current page for process pid %i", m_legacyMainFrameProcess->processID());
     mainFrame->frameLoadState().didSuspend();
-#if PLATFORM(MAC)
+#if PLATFORM(COCOA)
     clearFindOverlayDataOfSubframes(*mainFrame);
 #endif
 
@@ -24561,7 +24561,7 @@ void WebPageProxy::didCacheBackForwardItem(BackForwardItemIdentifier itemID, Com
     // Frame processes need to be fetched before child frames are removed.
     auto iframeProcesses = activeRemoteFrameProcesses();
 
-#if PLATFORM(MAC)
+#if PLATFORM(COCOA)
     clearFindOverlayDataOfSubframes(*mainFrame);
 #endif
 

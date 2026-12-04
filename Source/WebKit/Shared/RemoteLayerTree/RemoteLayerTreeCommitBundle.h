@@ -76,10 +76,10 @@ struct MainFrameData {
     Markable<WebCore::PlatformLayerIdentifier> pageScalingLayerID; // Only used for non-delegated scaling.
     Markable<WebCore::PlatformLayerIdentifier> scrolledContentsLayerID;
     Markable<WebCore::PlatformLayerIdentifier> mainFrameClipLayerID;
+#endif
     Markable<WebCore::PlatformLayerIdentifier> findOverlayRootContentsLayerID;
     Markable<WebCore::PlatformLayerIdentifier> documentOverlayRootLayerID;
     bool usesUIProcessFindOverlay { false };
-#endif
 
     double pageScaleFactor { 1 };
     double minimumScaleFactor { 1 };

@@ -26,10 +26,8 @@
 #import "config.h"
 #import "RemoteLayerTreeFindOverlay.h"
 
-#if PLATFORM(MAC)
-
 #import "FindOverlayPainter.h"
-#import "RemoteLayerTreeDrawingAreaProxyMac.h"
+#import "RemoteLayerTreeDrawingAreaProxy.h"
 #import "RemoteLayerTreeHost.h"
 #import "RemoteLayerTreeNode.h"
 #import "RemoteLayerTreeTransaction.h"
@@ -223,12 +221,19 @@ static void configureLayer(CALayer *layer, NSString *name)
     [layer setAnchorPoint:CGPointZero];
 }
 
-static std::optional<AffineTransform> affineTransformToContainer(CALayer *layer, CALayer *rootContentsLayer, CALayer *containerLayer)
+static bool hasAffineTransformsToRootContentsLayer(CALayer *layer, CALayer *rootContentsLayer)
 {
     for (RetainPtr ancestor { layer }; ancestor != rootContentsLayer; ancestor = [ancestor superlayer]) {
         if (!ancestor || !CATransform3DIsAffine([ancestor transform]) || !CATransform3DIsAffine([[ancestor superlayer] sublayerTransform]))
-            return std::nullopt;
+            return false;
     }
+    return true;
+}
+
+static std::optional<AffineTransform> affineTransformToContainer(CALayer *layer, CALayer *rootContentsLayer, CALayer *containerLayer)
+{
+    if (!hasAffineTransformsToRootContentsLayer(layer, rootContentsLayer) || !hasAffineTransformsToRootContentsLayer(containerLayer, rootContentsLayer))
+        return std::nullopt;
 
     CGPoint origin { [containerLayer convertPoint:CGPointZero fromLayer:layer] };
     CGPoint xUnit { [containerLayer convertPoint:CGPointMake(1, 0) fromLayer:layer] };
@@ -505,7 +510,7 @@ static bool hasSameTilesAndHoles(const FindOverlayLayerTreeInputs& previous, con
         && (!previous.didKeepOnlyNearestMatchRects || previous.visibleRect == inputs.visibleRect);
 }
 
-RemoteLayerTreeFindOverlay::RemoteLayerTreeFindOverlay(RemoteLayerTreeDrawingAreaProxyMac& drawingArea)
+RemoteLayerTreeFindOverlay::RemoteLayerTreeFindOverlay(RemoteLayerTreeDrawingAreaProxy& drawingArea)
     : m_drawingArea(drawingArea)
     , m_statisticsTimer(RunLoop::mainSingleton(), "RemoteLayerTreeFindOverlay::StatisticsTimer"_s, this, &RemoteLayerTreeFindOverlay::callStatisticsCompletionHandlersIfIdle)
 {
@@ -549,28 +554,11 @@ bool RemoteLayerTreeFindOverlay::isShownOrFadingOut() const
     return m_isShown || [m_containerLayer animationForKey:fadeAnimationKey];
 }
 
-// Hit testing on the scrolling thread ignores the find overlay's layers because those layers have no RemoteLayerTreeNode.
-void RemoteLayerTreeFindOverlay::attachContainerLayer(CALayer *rootContentsLayer)
+bool RemoteLayerTreeFindOverlay::attachContainerLayer(CALayer *rootContentsLayer)
 {
-    // Insert the container below the main frame's document overlays so that those overlays are not dimmed.
-    RetainPtr<CALayer> documentOverlayRootLayer;
-    if (m_documentOverlayRootLayerID) {
-        documentOverlayRootLayer = m_drawingArea->remoteLayerTreeHost().layerForID(m_documentOverlayRootLayerID.asOptional());
-        if ([documentOverlayRootLayer superlayer] != rootContentsLayer)
-            documentOverlayRootLayer = nullptr;
-    }
-
-    RetainPtr sublayers { [rootContentsLayer sublayers] };
-    if (documentOverlayRootLayer) {
-        NSUInteger index { [sublayers indexOfObject:documentOverlayRootLayer] };
-        if (!index || [sublayers objectAtIndex:index - 1] != m_containerLayer)
-            [rootContentsLayer insertSublayer:m_containerLayer below:documentOverlayRootLayer];
-    } else if ([sublayers lastObject] != m_containerLayer)
-        [rootContentsLayer addSublayer:m_containerLayer];
-
-    CGRect frame { [rootContentsLayer bounds] };
-    if (!CGRectEqualToRect([m_containerLayer frame], frame))
-        [m_containerLayer setFrame:frame];
+    Ref drawingArea { m_drawingArea };
+    RetainPtr documentOverlayRootLayer { drawingArea->remoteLayerTreeHost().layerForID(m_documentOverlayRootLayerID.asOptional()) };
+    return drawingArea->attachFindOverlayContainerLayer(m_containerLayer, rootContentsLayer, documentOverlayRootLayer);
 }
 
 void RemoteLayerTreeFindOverlay::setRootContentsLayerID(std::optional<PlatformLayerIdentifier> layerID, std::optional<PlatformLayerIdentifier> documentOverlayRootLayerID)
@@ -613,7 +601,7 @@ void RemoteLayerTreeFindOverlay::reset()
 
     [m_containerLayer removeAnimationForKey:fadeAnimationKey];
     [m_containerLayer setOpacity:0];
-    [m_containerLayer removeFromSuperlayer];
+    protect(m_drawingArea)->detachFindOverlayContainerLayer(m_containerLayer);
     removeTiles();
 }
 
@@ -713,7 +701,7 @@ void RemoteLayerTreeFindOverlay::fadeOutDidFinish()
     if (m_isShown || !std::exchange(m_hasPendingFadeOut, false))
         return;
 
-    [m_containerLayer removeFromSuperlayer];
+    protect(m_drawingArea)->detachFindOverlayContainerLayer(m_containerLayer);
     removeTiles();
     updateDimmingLayers();
 
@@ -846,7 +834,8 @@ void RemoteLayerTreeFindOverlay::updateFromLayerTree()
     if (!m_isShown)
         return;
 
-    attachContainerLayer(rootContentsLayer);
+    if (!attachContainerLayer(rootContentsLayer))
+        return;
 
     auto& host { drawingArea->remoteLayerTreeHost() };
     RetainPtr rootLayer { host.rootLayer() };
@@ -865,16 +854,17 @@ void RemoteLayerTreeFindOverlay::updateFromLayerTree()
         Locker locker { scrollingCoordinator->scrollingTreeLock() };
 
         RetainPtr containerLayer { m_containerLayer };
-        RetainPtr mainFrameClipLayer { host.layerForID(drawingArea->mainFrameClipLayerID()) };
-        inputs.visibleRect = mainFrameClipLayer ? FloatRect { [containerLayer convertRect:[mainFrameClipLayer bounds] fromLayer:mainFrameClipLayer] } : inputs.containerBounds;
-        if (mainFrameClipLayer)
+        if (auto visibleRect = drawingArea->findOverlayVisibleRect(containerLayer)) {
+            inputs.visibleRect = *visibleRect;
             ++m_layerQueriesUnderLock;
+        } else
+            inputs.visibleRect = inputs.containerBounds;
 
-        // With delegated page scaling, the page scale is a transform above the root contents layer.
-        ++m_layerQueriesUnderLock;
-        double scale { [containerLayer convertRect:CGRectMake(0, 0, 1, 1) toLayer:rootLayer].size.width };
-        if (std::isfinite(scale) && scale > 0)
-            pageScale = scale;
+        if (auto scale = drawingArea->findOverlayPageScale(containerLayer)) {
+            ++m_layerQueriesUnderLock;
+            if (std::isfinite(*scale) && *scale > 0)
+                pageScale = *scale;
+        }
         if (auto exposedRect = page->viewExposedRect())
             inputs.visibleRect.intersect(FloatRect { [containerLayer convertRect:*exposedRect fromLayer:rootLayer] });
 
@@ -1256,7 +1246,8 @@ void RemoteLayerTreeFindOverlay::flushLayers()
 
 void RemoteLayerTreeFindOverlay::flushLayers(const FloatRect& visibleRect)
 {
-    if (m_drawingArea->isChangingPageScale())
+    // The tiles stretch with the page while the page scale changes.
+    if (protect(m_drawingArea)->isChangingPageScale())
         return;
 
     SetForScope isFlushingLayers { m_isFlushingLayers, true };
@@ -1323,4 +1314,3 @@ void RemoteLayerTreeFindOverlay::updateDimmingLayers()
 
 } // namespace WebKit
 
-#endif // PLATFORM(MAC)

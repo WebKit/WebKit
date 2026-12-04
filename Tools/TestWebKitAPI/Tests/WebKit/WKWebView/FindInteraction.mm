@@ -35,6 +35,7 @@
 #import "Helpers/cocoa/FindStateSnapshot.h"
 #import "Helpers/cocoa/FindTestFixtures.h"
 #import "Helpers/cocoa/PDFTestHelpers.h"
+#import "Helpers/cocoa/PrivateFindSPITester.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestUIDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
@@ -42,8 +43,12 @@
 #import "UIKitSPIForTesting.h"
 #import <WebCore/Color.h>
 #import <WebKit/WKFrameInfoPrivate.h>
+#import <WebKit/WKNavigationResponse.h>
 #import <WebKit/WKWebViewPrivate.h>
+#import <WebKit/WKWebViewPrivateForTesting.h>
 #import <WebKit/_WKFrameTreeNode.h>
+#import <signal.h>
+#import <wtf/BlockPtr.h>
 
 @interface WKWebView () <UITextSearching>
 - (void)didBeginTextSearchOperation;
@@ -762,6 +767,395 @@ TEST_P(FindInteraction, SearchInCrossOriginPDF)
 }
 
 #endif // ENABLE(UNIFIED_PDF)
+
+class FindInteractionMatchRects : public FindInteraction {
+protected:
+    // The overload below hides the shared frameIdentifier(WKFrameInfo *).
+    static uint64_t frameIdentifier(WKFrameInfo *frame)
+    {
+        return TestWebKitAPI::frameIdentifier(frame);
+    }
+
+    static uint64_t frameIdentifier(TestWKWebView *webView, const Vector<unsigned>& path)
+    {
+        return frameIdentifier(frameInfo(webView, path));
+    }
+
+    static RetainPtr<NSOrderedSet<UITextRange *>> decorateMatches(FindInteractionTester& find, NSString *query)
+    {
+        auto ranges { find.performTextSearch(query) };
+        for (UITextRange *range in ranges.get())
+            find.decorateFoundTextRange(range, UITextSearchFoundTextStyleFound);
+        return ranges;
+    }
+
+    static void repaintEveryFrame(TestWKWebView *webView)
+    {
+        Vector<RetainPtr<_WKFrameTreeNode>> nodes { [webView mainFrame] };
+        while (!nodes.isEmpty()) {
+            RetainPtr node { nodes.takeLast() };
+            for (_WKFrameTreeNode *childNode in [node childFrames])
+                nodes.append(childNode);
+            [webView objectByEvaluatingJavaScript:@"document.body.appendChild(document.createElement('div')).style.cssText = 'width: 20px; height: 20px; background-color: blue'" inFrame:[node info]];
+        }
+        [webView waitForNextPresentationUpdate];
+    }
+};
+
+INSTANTIATE_TEST_SUITE_P(FindInPage, FindInteractionMatchRects, testing::Values(SiteIsolation::Off, SiteIsolation::On), [](auto& info) {
+    return std::string { info.param == SiteIsolation::On ? "SiteIsolation" : "NoSiteIsolation" };
+});
+
+class FindInteractionMatchRectsWithSiteIsolation : public FindInteractionMatchRects { };
+
+INSTANTIATE_TEST_SUITE_P(FindInPage, FindInteractionMatchRectsWithSiteIsolation, testing::Values(SiteIsolation::On), [](auto&) {
+    return std::string { "SiteIsolation" };
+});
+
+TEST_P(FindInteractionMatchRects, AreRootContentsLayerRelative)
+{
+    FindTestPage page { FindTestFixtures::positionedMatchInEachFrameWithTail(), GetParam(), configurationWithFindOverlayInUIProcess() };
+    RetainPtr webView { page.webView() };
+    ASSERT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    RetainPtr childFrame { frameInfo(webView, { 0 }) };
+    uint64_t mainFrameID { frameIdentifier(webView, { }) };
+    uint64_t childFrameID { frameIdentifier(childFrame) };
+    bool childHasOwnProcess { hasOwnProcess(webView, { 0 }) };
+    FindInteractionTester find { webView };
+
+    find.didBeginTextSearchOperation();
+    ASSERT_EQ([decorateMatches(find, @"hello") count], 2u);
+    ASSERT_TRUE(waitForFindMatchRectCount(webView, mainFrameID, childHasOwnProcess ? 1 : 2));
+    CGRect mainRect { firstFindMatchRect(webView, mainFrameID) };
+    EXPECT_NEAR(CGRectGetMinX(mainRect), 20, 1);
+    EXPECT_NEAR(CGRectGetMinY(mainRect), 40, 1);
+    CGRect childRect { CGRectNull };
+    if (childHasOwnProcess) {
+        EXPECT_TRUE(waitForFindMatchRectCount(webView, childFrameID, 1));
+        childRect = firstFindMatchRect(webView, childFrameID);
+        EXPECT_NEAR(CGRectGetMinX(childRect), 10, 1);
+        EXPECT_NEAR(CGRectGetMinY(childRect), 30, 1);
+    } else {
+        auto rects { findMatchRects(webView, mainFrameID) };
+        ASSERT_EQ(rects.size(), 2u);
+        EXPECT_NEAR(CGRectGetMinX(rects[1]), 110, 1);
+        EXPECT_NEAR(CGRectGetMinY(rects[1]), 230, 1);
+    }
+
+    unsigned long long mainLayerID { findMatchRectsLayerID(webView, mainFrameID) };
+    EXPECT_NE(mainLayerID, 0u);
+    RetainPtr<NSDictionary> mainLayerBounds { [webView _propertiesOfLayerWithID:mainLayerID][@"bounds"] };
+    EXPECT_NOT_NULL(mainLayerBounds);
+    EXPECT_TRUE(CGRectContainsRect(CGRectMake([mainLayerBounds.get()[@"x"] doubleValue], [mainLayerBounds.get()[@"y"] doubleValue], [mainLayerBounds.get()[@"width"] doubleValue], [mainLayerBounds.get()[@"height"] doubleValue]), mainRect));
+    unsigned long long childLayerID { childHasOwnProcess ? findMatchRectsLayerID(webView, childFrameID) : 0 };
+    if (childHasOwnProcess)
+        EXPECT_NE(childLayerID, 0u);
+    auto rectsBeforeScroll { findMatchRects(webView, mainFrameID) };
+
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"scrollTo(0, 100); document.getElementById('tail').style.top = '3001px'; document.body.offsetHeight; scrollY"] intValue], 100);
+    [webView waitForNextPresentationUpdate];
+    EXPECT_TRUE(std::ranges::equal(findMatchRects(webView, mainFrameID), rectsBeforeScroll, rectsAreNearlyEqual));
+    if (childHasOwnProcess)
+        EXPECT_TRUE(rectsAreNearlyEqual(firstFindMatchRect(webView, childFrameID), childRect));
+
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"scrollTo(0, 300); document.getElementById('tail').style.top = '2001px'; document.body.offsetHeight; scrollY" inFrame:childFrame] intValue], 300);
+    [webView waitForNextPresentationUpdate];
+    EXPECT_TRUE(rectsAreNearlyEqual(firstFindMatchRect(webView, mainFrameID), mainRect));
+    EXPECT_EQ(findMatchRectsLayerID(webView, mainFrameID), mainLayerID);
+    if (childHasOwnProcess) {
+        EXPECT_TRUE(rectsAreNearlyEqual(firstFindMatchRect(webView, childFrameID), childRect));
+        EXPECT_EQ(findMatchRectsLayerID(webView, childFrameID), childLayerID);
+    } else
+        EXPECT_EQ(findMatchRects(webView, mainFrameID).size(), 1u);
+}
+
+TEST_P(FindInteractionMatchRectsWithSiteIsolation, ClearedWhenFindSessionEnds)
+{
+    FindTestPage page { FindTestFixtures::crossOriginChild(), GetParam(), configurationWithFindOverlayInUIProcess() };
+    RetainPtr webView { page.webView() };
+    ASSERT_TRUE(hasOwnProcess(webView, { 0 }));
+    FindInteractionTester find { webView };
+
+    find.didBeginTextSearchOperation();
+    ASSERT_EQ([decorateMatches(find, @"hello") count], 2u);
+    ASSERT_TRUE(waitForRectsInEachRootFrame(webView));
+    EXPECT_EQ([webView _findMatchRectsByFrameForTesting].count, 2u);
+
+    find.didEndTextSearchOperation();
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![webView _findMatchRectsByFrameForTesting].count;
+    }));
+}
+
+TEST_P(FindInteractionMatchRectsWithSiteIsolation, SentToProcessThatJoinsFindSession)
+{
+    FindTestPage page { FindTestFixtures::singleFrame("<p>nothing</p>"_s), GetParam(), configurationWithFindOverlayInUIProcess(), htmlResources({ { "/late"_s, "<p>hello</p>"_s } }) };
+    RetainPtr webView { page.webView() };
+    uint64_t mainFrameID { frameIdentifier(webView, { }) };
+    FindInteractionTester find { webView };
+
+    find.didBeginTextSearchOperation();
+    [webView objectByEvaluatingJavaScript:@"document.body.insertAdjacentHTML('beforeend', \"<iframe src='https://c.com/late'></iframe>\")"];
+    ASSERT_TRUE(Util::waitFor([&] {
+        RetainPtr childFrames { [[webView mainFrame] childFrames] };
+        return [childFrames count] && [[webView objectByEvaluatingJavaScript:@"document.body?.textContent ?? ''" inFrame:[[childFrames firstObject] info]] isEqualToString:@"hello"];
+    }));
+    ASSERT_TRUE(hasOwnProcess(webView, { 0 }));
+    uint64_t newFrameID { frameIdentifier(webView, { 0 }) };
+
+    ASSERT_EQ([decorateMatches(find, @"hello") count], 1u);
+    ASSERT_TRUE(waitForFindMatchRectCount(webView, newFrameID, 1));
+    EXPECT_NULL(findMatchRectsEntry(webView, mainFrameID));
+}
+
+TEST_P(FindInteractionMatchRects, ClearedWhenPageEntersBackForwardCache)
+{
+    // A navigation to another site moves the main frame to another process, and the page is suspended for that swap.
+    for (NSString *navigationURL : @[ @"/next", @"https://c.com/next" ]) {
+        SCOPED_TRACE(String { navigationURL });
+        bool isSameSite { static_cast<bool>([navigationURL hasPrefix:@"/"]) };
+        FindTestPage page { FindTestFixtures::nestedABA(), GetParam(), configurationWithFindOverlayInUIProcess(), htmlResources({ { "/next"_s, "<p>next</p>"_s } }) };
+        RetainPtr webView { page.webView() };
+        ASSERT_TRUE([webView _isUsingBackForwardCache]);
+        ASSERT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+
+        RetainPtr grandchildFrame { frameInfo(webView, { 0, 0 }) };
+        uint64_t mainFrameID { frameIdentifier(webView, { }) };
+        uint64_t childFrameID { frameIdentifier(webView, { 0 }) };
+        uint64_t grandchildFrameID { frameIdentifier(grandchildFrame) };
+        pid_t mainFrameProcessIdentifier { [webView _webProcessIdentifier] };
+        EXPECT_EQ([grandchildFrame _processIdentifier], mainFrameProcessIdentifier);
+        [webView objectByEvaluatingJavaScript:@"window.loadedBeforeNavigation = true" inFrame:grandchildFrame];
+        FindInteractionTester find { webView };
+
+        find.didBeginTextSearchOperation();
+        ASSERT_EQ([decorateMatches(find, @"hello") count], 3u);
+        if (hasOwnProcess(webView, { 0 })) {
+            ASSERT_TRUE(waitForFindMatchRectCount(webView, mainFrameID, 1));
+            EXPECT_TRUE(waitForFindMatchRectCount(webView, childFrameID, 1));
+            EXPECT_TRUE(waitForFindMatchRectCount(webView, grandchildFrameID, 1));
+        } else
+            ASSERT_TRUE(waitForFindMatchRectCount(webView, mainFrameID, 3));
+
+        RetainPtr navigationDelegate { navigationDelegateAllowingAnyCertificate(webView) };
+        [webView evaluateJavaScript:[NSString stringWithFormat:@"location.href = '%@'", navigationURL] completionHandler:nil];
+        [navigationDelegate waitForDidFinishNavigation];
+        EXPECT_EQ([webView _webProcessIdentifier] == mainFrameProcessIdentifier, isSameSite);
+        [webView waitForNextPresentationUpdate];
+        EXPECT_EQ([webView _findMatchRectsByFrameForTesting].count, 0u);
+
+        [webView goBack];
+        [navigationDelegate waitForDidFinishNavigation];
+        ASSERT_TRUE(Util::waitFor([&] {
+            return [[webView mainFrame].childFrames.firstObject childFrames].count == 1;
+        }));
+        EXPECT_EQ([webView _webProcessIdentifier], mainFrameProcessIdentifier);
+        RetainPtr restoredGrandchildFrame { frameInfo(webView, { 0, 0 }) };
+        EXPECT_EQ(frameIdentifier(restoredGrandchildFrame), grandchildFrameID);
+        EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"window.loadedBeforeNavigation === true" inFrame:restoredGrandchildFrame] boolValue]);
+
+        // The markers were removed before the page entered the back/forward cache.
+        repaintEveryFrame(webView);
+        for (uint64_t frameID : { mainFrameID, childFrameID, grandchildFrameID })
+            EXPECT_TRUE(findMatchRects(webView, frameID).isEmpty()) << frameID;
+    }
+}
+
+TEST_P(FindInteractionMatchRects, ClearingDecoratedTextRemovesMatchRects)
+{
+    FindTestPage page { FindTestFixtures::crossOriginChild(), GetParam(), configurationWithFindOverlayInUIProcess() };
+    RetainPtr webView { page.webView() };
+    ASSERT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    uint64_t mainFrameID { frameIdentifier(webView, { }) };
+    uint64_t childFrameID { frameIdentifier(webView, { 0 }) };
+    FindInteractionTester find { webView };
+
+    find.didBeginTextSearchOperation();
+    ASSERT_EQ([decorateMatches(find, @"hello") count], 2u);
+    ASSERT_TRUE(waitForRectsInEachRootFrame(webView));
+
+    find.clearAllDecoratedFoundText();
+    repaintEveryFrame(webView);
+    repaintEveryFrame(webView);
+    EXPECT_TRUE(findMatchRects(webView, mainFrameID).isEmpty());
+    EXPECT_TRUE(findMatchRects(webView, childFrameID).isEmpty());
+}
+
+TEST_P(FindInteractionMatchRectsWithSiteIsolation, FollowSameSiteIframeScrolledIntoView)
+{
+    // The main frame has no match, so its scroll invalidates no marker rects.
+    FindTestPage page { FindTestFixtures::sameSiteChildFrameInScrollablePage(), GetParam(), configurationWithFindOverlayInUIProcess() };
+    RetainPtr webView { page.webView() };
+    uint64_t mainFrameID { frameIdentifier(webView, { }) };
+    ASSERT_FALSE(hasOwnProcess(webView, { 0 }));
+    FindInteractionTester find { webView };
+
+    find.didBeginTextSearchOperation();
+    ASSERT_EQ([decorateMatches(find, @"hello") count], 1u);
+    [webView waitForNextPresentationUpdate];
+    EXPECT_TRUE(findMatchRects(webView, mainFrameID).isEmpty());
+
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"scrollTo(0, 200); scrollY"] intValue], 200);
+    ASSERT_TRUE(waitForFindMatchRectCount(webView, mainFrameID, 1));
+    CGRect rect { firstFindMatchRect(webView, mainFrameID) };
+    EXPECT_NEAR(CGRectGetMinX(rect), 110, 1);
+    EXPECT_NEAR(CGRectGetMinY(rect), 650, 2);
+}
+
+TEST_P(FindInteractionMatchRects, NormalDecorationRemovesMatchRect)
+{
+    FindTestPage page { { .body = "<p>nothing here</p>"_s, .children = { { .host = "b.com"_s, .body = "<p>hello</p><p>hello</p>"_s } } }, GetParam(), configurationWithFindOverlayInUIProcess() };
+    RetainPtr webView { page.webView() };
+    ASSERT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    uint64_t rootFrameID { frameIdentifier(webView, GetParam() == SiteIsolation::On ? Vector<unsigned> { 0 } : Vector<unsigned> { }) };
+    FindInteractionTester find { webView };
+
+    find.didBeginTextSearchOperation();
+    auto ranges { decorateMatches(find, @"hello") };
+    ASSERT_EQ([ranges count], 2u);
+    ASSERT_TRUE(waitForFindMatchRectCount(webView, rootFrameID, 2));
+
+    find.decorateFoundTextRange([ranges firstObject], UITextSearchFoundTextStyleNormal);
+    EXPECT_TRUE(waitForFindMatchRectCount(webView, rootFrameID, 1));
+}
+
+TEST_P(FindInteractionMatchRectsWithSiteIsolation, ClearedOnProcessExit)
+{
+    FindTestPage page { FindTestFixtures::crossOriginChild(), GetParam(), configurationWithFindOverlayInUIProcess() };
+    RetainPtr webView { page.webView() };
+    ASSERT_TRUE(hasOwnProcess(webView, { 0 }));
+    pid_t childProcessIdentifier { processIdentifier(webView, { 0 }) };
+    ASSERT_NE(childProcessIdentifier, 0);
+    uint64_t mainFrameID { frameIdentifier(webView, { }) };
+    uint64_t childFrameID { frameIdentifier(webView, { 0 }) };
+    FindInteractionTester find { webView };
+
+    find.didBeginTextSearchOperation();
+    ASSERT_EQ([decorateMatches(find, @"hello") count], 2u);
+    ASSERT_TRUE(waitForRectsInEachRootFrame(webView));
+
+    kill(childProcessIdentifier, SIGKILL);
+    while (!kill(childProcessIdentifier, 0))
+        Util::spinRunLoop();
+    [webView waitForNextPresentationUpdate];
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !findMatchRectsEntry(webView, childFrameID);
+    }));
+    EXPECT_EQ(findMatchRects(webView, mainFrameID).size(), 1u);
+}
+
+TEST_P(FindInteractionMatchRectsWithSiteIsolation, ClearedWhenFrameCommitsInAnotherProcess)
+{
+    RetainPtr configuration { configurationWithFindOverlayInUIProcess() };
+    EXPECT_TRUE(hasFeature(@"SiteIsolationSharedProcessEnabled"));
+    setFeatureEnabled(configuration, @"SiteIsolationSharedProcessEnabled", false);
+    FindTestPage page { FindTestFixtures::crossOriginChild(), GetParam(), configuration, htmlResources({ { "/next"_s, "<p>next</p>"_s } }) };
+    RetainPtr webView { page.webView() };
+    ASSERT_TRUE(hasOwnProcess(webView, { 0 }));
+    pid_t childProcessIdentifier { processIdentifier(webView, { 0 }) };
+    ASSERT_NE(childProcessIdentifier, 0);
+    uint64_t mainFrameID { frameIdentifier(webView, { }) };
+    uint64_t childFrameID { frameIdentifier(webView, { 0 }) };
+    FindInteractionTester find { webView };
+
+    find.didBeginTextSearchOperation();
+    ASSERT_EQ([decorateMatches(find, @"hello") count], 2u);
+    ASSERT_TRUE(waitForRectsInEachRootFrame(webView));
+
+    RetainPtr navigationDelegate { navigationDelegateAllowingAnyCertificate(webView) };
+    {
+        StoppedProcess stoppedChild { childProcessIdentifier };
+        [webView evaluateJavaScript:@"document.querySelector('iframe').src = 'https://c.com/next'" completionHandler:nil];
+        [navigationDelegate waitForDidFinishLoadInSubframe];
+        [webView waitForNextPresentationUpdate];
+
+        RetainPtr committedChildFrame { [webView firstChildFrame] };
+        EXPECT_EQ(frameIdentifier(committedChildFrame), childFrameID);
+        EXPECT_NE([committedChildFrame _processIdentifier], childProcessIdentifier);
+        EXPECT_NULL(findMatchRectsEntry(webView, childFrameID));
+        // The provisional load runs in the c.com process, so the main frame's process removes no marker.
+        EXPECT_EQ(findMatchRects(webView, mainFrameID).size(), 1u);
+    }
+
+    [webView waitForNextPresentationUpdate];
+    EXPECT_NULL(findMatchRectsEntry(webView, childFrameID));
+    EXPECT_EQ(findMatchRects(webView, mainFrameID).size(), 1u);
+}
+
+TEST_P(FindInteractionMatchRects, NotResentWhenMarkedAgain)
+{
+    FindTestPage page { FindTestFixtures::paragraphsInThreeCrossSiteFrames(), GetParam(), configurationWithFindOverlayInUIProcess() };
+    RetainPtr webView { page.webView() };
+    ASSERT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    Vector<std::pair<uint64_t, size_t>> rootsAndRectCounts;
+    if (GetParam() == SiteIsolation::On) {
+        for (unsigned index = 0; index < 3; ++index)
+            rootsAndRectCounts.append({ frameIdentifier(webView, { index }), index + 3 });
+    } else
+        rootsAndRectCounts.append({ frameIdentifier(webView, { }), 12 });
+    FindInteractionTester find { webView };
+
+    find.didBeginTextSearchOperation();
+    auto ranges { decorateMatches(find, @"hello") };
+    ASSERT_EQ([ranges count], 12u);
+    for (auto [frameID, rectCount] : rootsAndRectCounts)
+        ASSERT_TRUE(waitForFindMatchRectCount(webView, frameID, rectCount));
+    [webView waitForNextPresentationUpdate];
+    [webView waitForNextPresentationUpdate];
+    auto receivedCounts { rootsAndRectCounts.map([&](auto& rootAndRectCount) {
+        return receivedFindOverlayDataCount(webView, rootAndRectCount.first);
+    }) };
+
+    for (UITextRange *range in ranges.get()) {
+        find.decorateFoundTextRange(range, UITextSearchFoundTextStyleHighlighted);
+        find.decorateFoundTextRange(range, UITextSearchFoundTextStyleFound);
+    }
+    [webView waitForNextPresentationUpdate];
+    [webView waitForNextPresentationUpdate];
+    for (size_t index = 0; index < rootsAndRectCounts.size(); ++index) {
+        auto [frameID, rectCount] { rootsAndRectCounts[index] };
+        EXPECT_EQ(receivedFindOverlayDataCount(webView, frameID), receivedCounts[index]) << index;
+        auto rects { findMatchRectsInPayloadOrder(webView, frameID) };
+        EXPECT_EQ(rects.size(), rectCount) << index;
+        EXPECT_TRUE(std::ranges::is_sorted(rects, { }, [](const CGRect& rect) {
+            return std::pair { CGRectGetMinY(rect), CGRectGetMinX(rect) };
+        })) << index;
+    }
+}
+
+TEST_P(FindInteractionMatchRects, SentOnlyWhileFindOverlayIsRequested)
+{
+    FindTestPage page { FindTestFixtures::crossOriginChild(), GetParam(), configurationWithFindOverlayInUIProcess() };
+    RetainPtr webView { page.webView() };
+    ASSERT_EQ(hasOwnProcess(webView, { 0 }), GetParam() == SiteIsolation::On);
+    uint64_t mainFrameID { frameIdentifier(webView, { }) };
+    uint64_t childFrameID { frameIdentifier(webView, { 0 }) };
+    FindInteractionTester find { webView };
+
+    ASSERT_EQ([decorateMatches(find, @"hello") count], 2u);
+    unsigned long updatesWithLayerChanges { [webView _countOfUpdatesWithLayerChanges] };
+    repaintEveryFrame(webView);
+    repaintEveryFrame(webView);
+    EXPECT_GE([webView _countOfUpdatesWithLayerChanges], updatesWithLayerChanges + (GetParam() == SiteIsolation::On ? 4 : 2));
+    EXPECT_EQ([webView _findMatchRectsByFrameForTesting].count, 0u);
+
+    [webView _addLayerForFindOverlay];
+    ASSERT_TRUE(Util::waitFor([&] {
+        return !![webView _layerForFindOverlay];
+    }));
+    if (GetParam() == SiteIsolation::On) {
+        ASSERT_TRUE(waitForFindMatchRectCount(webView, mainFrameID, 1));
+        repaintEveryFrame(webView);
+        EXPECT_NULL(findMatchRectsEntry(webView, childFrameID));
+    } else
+        ASSERT_TRUE(waitForFindMatchRectCount(webView, mainFrameID, 2));
+
+    [webView _removeLayerForFindOverlay];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![webView _findMatchRectsByFrameForTesting].count;
+    }));
+}
 
 } // namespace TestWebKitAPI
 

@@ -457,6 +457,7 @@ class CallbackID;
 class ContextMenuContextData;
 class DrawingArea;
 class FindController;
+class FindMatchRectsCollector;
 class FrameState;
 class JavaScriptEvaluationResult;
 class GPUProcessConnection;
@@ -540,6 +541,7 @@ enum class DidCacheOutgoingDocument : bool;
 enum class DragControllerAction : uint8_t;
 enum class FindOptions : uint16_t;
 enum class FindDecorationStyle : uint8_t;
+enum class FindOverlayOwnerType : uint8_t;
 enum class FrameTraversalResult : uint8_t;
 enum class ImageOption : uint8_t;
 enum class InputType : uint8_t;
@@ -1148,6 +1150,11 @@ public:
 
     FindController& findController() LIFETIME_BOUND { return m_findController.get(); }
     WebFoundTextRangeController& foundTextRangeController() LIFETIME_BOUND { return m_foundTextRangeController.get(); }
+#if PLATFORM(COCOA)
+    FindMatchRectsCollector& findMatchRectsCollector() LIFETIME_BOUND { return m_findMatchRectsCollector.get(); }
+#endif
+    void setFindMatchRectsAreRequested(FindOverlayOwnerType, bool);
+    void setFindMatchRectsNeedUpdate();
 
 #if ENABLE(GEOLOCATION)
     GeolocationPermissionRequestManager& geolocationPermissionRequestManager() LIFETIME_BOUND { return m_geolocationPermissionRequestManager.get(); }
@@ -3190,6 +3197,10 @@ private:
     std::unique_ptr<API::InjectedBundle::ResourceLoadClient> m_resourceLoadClient;
     std::unique_ptr<API::InjectedBundle::PageUIClient> m_uiClient;
 
+#if PLATFORM(COCOA)
+    const UniqueRef<FindMatchRectsCollector> m_findMatchRectsCollector;
+#endif
+
     const UniqueRef<FindController> m_findController;
 
     const UniqueRef<WebFoundTextRangeController> m_foundTextRangeController;
@@ -3722,6 +3733,8 @@ inline bool WebPage::shouldAvoidComputingPostLayoutDataForEditorState() const { 
 
 #if !PLATFORM(COCOA)
 inline URL WebPage::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const URL& url) { return url; }
+inline void WebPage::setFindMatchRectsAreRequested(FindOverlayOwnerType, bool) { }
+inline void WebPage::setFindMatchRectsNeedUpdate() { }
 #endif
 
 } // namespace WebKit

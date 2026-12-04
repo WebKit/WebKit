@@ -26,11 +26,16 @@
 #import "config.h"
 #import "Helpers/cocoa/FindStateSnapshot.h"
 
+#import "Helpers/Test.h"
+#import "Helpers/Utilities.h"
 #import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebKit/WKFrameInfo.h>
+#import <WebKit/WKFrameInfoPrivate.h>
 #import <WebKit/WKWebViewConfiguration.h>
 #import <WebKit/WKWebViewPrivate.h>
+#import <WebKit/WKWebViewPrivateForTesting.h>
+#import <WebKit/_WKFrameHandle.h>
 #import <WebKit/_WKFrameTreeNode.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
@@ -83,6 +88,136 @@ CGRect installedTextIndicatorRect(TestWKWebView *webView)
     CGRect result = CGRectNull;
     findTextIndicatorRect(webView.layer, webView.layer, NSClassFromString(@"WebTextIndicatorLayer"), result);
     return result;
+}
+
+void setFindOverlayInUIProcessEnabled(WKWebViewConfiguration *configuration, bool enabled)
+{
+    EXPECT_TRUE(hasFeature(@"FindOverlayInUIProcessEnabled"));
+    EXPECT_TRUE(hasFeature(@"AlwaysUseFindOverlayInUIProcess"));
+    setFeatureEnabled(configuration, @"FindOverlayInUIProcessEnabled", enabled);
+    setFeatureEnabled(configuration, @"AlwaysUseFindOverlayInUIProcess", enabled);
+}
+
+RetainPtr<WKWebViewConfiguration> configurationWithFindOverlayInUIProcess(RetainPtr<WKWebViewConfiguration> configuration)
+{
+    if (!configuration)
+        configuration = adoptNS([WKWebViewConfiguration new]);
+    setFindOverlayInUIProcessEnabled(configuration, true);
+    return configuration;
+}
+
+uint64_t frameIdentifier(WKFrameInfo *frame)
+{
+    return [frame _handle].frameID;
+}
+
+NSDictionary<NSString *, id> *findMatchRectsEntry(TestWKWebView *webView, uint64_t frameID)
+{
+    return [webView _findMatchRectsByFrameForTesting][@(frameID)];
+}
+
+Vector<CGRect> findMatchRectsInPayloadOrder(TestWKWebView *webView, uint64_t frameID)
+{
+    Vector<CGRect> rects;
+    for (NSValue *rect in findMatchRectsEntry(webView, frameID)[@"rects"]) {
+#if PLATFORM(MAC)
+        rects.append(rect.rectValue);
+#else
+        rects.append(rect.CGRectValue);
+#endif
+    }
+    return rects;
+}
+
+Vector<CGRect> findMatchRects(TestWKWebView *webView, uint64_t frameID)
+{
+    auto rects { findMatchRectsInPayloadOrder(webView, frameID) };
+    std::ranges::sort(rects, [](const CGRect& a, const CGRect& b) {
+        return std::pair { CGRectGetMinY(a), CGRectGetMinX(a) } < std::pair { CGRectGetMinY(b), CGRectGetMinX(b) };
+    });
+    return rects;
+}
+
+CGRect firstFindMatchRect(TestWKWebView *webView, uint64_t frameID)
+{
+    auto rects { findMatchRects(webView, frameID) };
+    return rects.isEmpty() ? CGRectNull : rects.first();
+}
+
+uint64_t findMatchRectsGeneration(TestWKWebView *webView, uint64_t frameID)
+{
+    return [findMatchRectsEntry(webView, frameID)[@"generation"] unsignedLongLongValue];
+}
+
+unsigned receivedFindOverlayDataCount(TestWKWebView *webView, uint64_t frameID)
+{
+    return [[webView _receivedFindOverlayDataCountsByFrameForTesting][@(frameID)] unsignedIntValue];
+}
+
+unsigned long long findMatchRectsLayerID(TestWKWebView *webView, uint64_t frameID)
+{
+    return [findMatchRectsEntry(webView, frameID)[@"layerID"] unsignedLongLongValue];
+}
+
+bool waitForFindMatchRectCount(TestWKWebView *webView, uint64_t frameID, size_t count)
+{
+    return Util::waitFor([&] {
+        return findMatchRects(webView, frameID).size() == count;
+    });
+}
+
+bool rectsAreNearlyEqual(CGRect a, CGRect b)
+{
+    auto nearlyEqual { [](CGFloat x, CGFloat y) {
+        return std::abs(x - y) <= 1;
+    } };
+    return nearlyEqual(CGRectGetMinX(a), CGRectGetMinX(b)) && nearlyEqual(CGRectGetMinY(a), CGRectGetMinY(b)) && nearlyEqual(CGRectGetWidth(a), CGRectGetWidth(b)) && nearlyEqual(CGRectGetHeight(a), CGRectGetHeight(b));
+}
+
+bool waitForRectsInEachRootFrame(TestWKWebView *webView)
+{
+    RetainPtr mainFrame { [webView mainFrame].info };
+    RetainPtr childFrame { [webView mainFrame].childFrames.firstObject.info };
+    uint64_t mainFrameID { frameIdentifier(mainFrame) };
+    if ([childFrame _processIdentifier] != [mainFrame _processIdentifier])
+        return waitForFindMatchRectCount(webView, mainFrameID, 1) && waitForFindMatchRectCount(webView, frameIdentifier(childFrame), 1);
+    return waitForFindMatchRectCount(webView, mainFrameID, 2);
+}
+
+NSArray<NSArray<NSNumber *> *> *visibleMatchCenters(TestWKWebView *webView, WKFrameInfo *frame, NSString *elementID, NSString *query)
+{
+    RetainPtr queryAsJSONArray { adoptNS([[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:@[ query ] options:0 error:nil] encoding:NSUTF8StringEncoding]) };
+    return [webView objectByEvaluatingJavaScript:[NSString stringWithFormat:@"(() => {"
+        "    const [query] = %@;"
+        "    const walker = document.createTreeWalker(document.getElementById('%@'), NodeFilter.SHOW_TEXT);"
+        "    const root = document.documentElement;"
+        "    const centers = [];"
+        "    for (let text = walker.nextNode(); text; text = walker.nextNode()) {"
+        "        for (let offset = text.data.indexOf(query); offset >= 0; offset = text.data.indexOf(query, offset + query.length)) {"
+        "            const range = document.createRange();"
+        "            range.setStart(text, offset);"
+        "            range.setEnd(text, offset + query.length);"
+        "            for (const rect of range.getClientRects()) {"
+        "                const x = rect.left + rect.width / 2;"
+        "                const y = rect.top + rect.height / 2;"
+        "                if (x >= 0 && x < root.clientWidth && y >= 0 && y < root.clientHeight)"
+        "                    centers.push([x + scrollX, y + scrollY]);"
+        "            }"
+        "        }"
+        "    }"
+        "    return centers;"
+        "})()", queryAsJSONArray.get(), elementID] inFrame:frame];
+}
+
+size_t visibleMatchCountWithoutRect(NSArray<NSArray<NSNumber *> *> *centers, const Vector<CGRect>& rects)
+{
+    size_t count { 0 };
+    for (NSArray<NSNumber *> *center in centers) {
+        CGPoint point { CGPointMake(center[0].doubleValue, center[1].doubleValue) };
+        if (!std::ranges::any_of(rects, [&](const CGRect& rect) { return CGRectContainsPoint(rect, point); }))
+            ++count;
+    }
+    return count;
 }
 
 #if PLATFORM(MAC)

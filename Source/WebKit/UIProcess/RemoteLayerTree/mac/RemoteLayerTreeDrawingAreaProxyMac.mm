@@ -37,7 +37,6 @@
 #import "RemoteScrollingCoordinatorProxyMac.h"
 #import "TransientZoomState.h"
 #import "VisibleContentRectUpdateInfo.h"
-#import "WebFrameProxy.h"
 #import "WebPageProxy.h"
 #import "WebPreferences.h"
 #import "WebProcessPool.h"
@@ -137,7 +136,6 @@ RemoteLayerTreeDrawingAreaProxyMac::RemoteLayerTreeDrawingAreaProxyMac(WebPagePr
     : RemoteLayerTreeDrawingAreaProxy(pageProxy, webProcessProxy)
     , m_displayLinkClient(RemoteLayerTreeDisplayLinkClient::create(pageProxy.identifier()))
     , m_processPool(pageProxy.configuration().processPool())
-    , m_findOverlay(makeUniqueRef<RemoteLayerTreeFindOverlay>(*this))
 {
 }
 
@@ -230,28 +228,9 @@ void RemoteLayerTreeDrawingAreaProxyMac::layoutBannerLayers(const RemoteLayerTre
     }
 }
 
-static RefPtr<WebFrameProxy> storeFindOverlayData(IPC::Connection& connection, WebPageProxy& page, const RemoteLayerTreeTransaction::FindOverlayData& data, std::optional<FrameIdentifier> rootFrameID)
-{
-    RefPtr rootFrame { WebFrameProxy::webFrame(rootFrameID) };
-    if (!rootFrame || rootFrame->page() != &page || !rootFrame->process().hasConnection(connection))
-        return nullptr;
-
-    Vector<FloatRect> matchRects { data.matchRects };
-    matchRects.removeAllMatching([](auto& rect) {
-        return !std::isfinite(rect.x()) || !std::isfinite(rect.y()) || !std::isfinite(rect.width()) || !std::isfinite(rect.height());
-    });
-    rootFrame->setFindOverlayData(data.rootContentsLayerID, WTF::move(matchRects));
-    return rootFrame;
-}
-
-void RemoteLayerTreeDrawingAreaProxyMac::didCommitLayerTree(IPC::Connection& connection, const RemoteLayerTreeTransaction& transaction, const RemoteScrollingCoordinatorTransaction& scrollingTransaction, const std::optional<MainFrameData>& mainFrameData, const TransactionID& transactionID)
+void RemoteLayerTreeDrawingAreaProxyMac::didCommitLayerTree(IPC::Connection&, const RemoteLayerTreeTransaction& transaction, const RemoteScrollingCoordinatorTransaction&, const std::optional<MainFrameData>& mainFrameData, const TransactionID& transactionID)
 {
     RefPtr page { this->page() };
-    if (page && transaction.findOverlayData()) {
-        if (RefPtr rootFrame { storeFindOverlayData(connection, *page, *transaction.findOverlayData(), scrollingTransaction.rootFrameIdentifier()) })
-            m_findOverlay->matchRectsDidChange(rootFrame->frameID());
-    }
-    m_findOverlay->setNeedsUpdate();
 
     if (!mainFrameData)
         return;
@@ -1512,17 +1491,10 @@ void RemoteLayerTreeDrawingAreaProxyMac::clearFindOverlayMatchRectsInProcess(Web
     m_findOverlay->clearMatchRectsInProcess(processIdentifier);
 }
 
-static bool shouldUseUIProcessFindOverlay(const WebPreferences& preferences)
-{
-    return preferences.findOverlayInUIProcessEnabled() && (preferences.siteIsolationEnabled() || preferences.alwaysUseFindOverlayInUIProcess());
-}
-
 // Called during the layer tree commit because a fade stops if a CA commit detaches the container.
 void RemoteLayerTreeDrawingAreaProxyMac::didUpdateLayerTreeWithMainFrameData(const MainFrameData& mainFrameData)
 {
-    RefPtr page { this->page() };
-    // A web process can commit before it receives a preference change, so also check the preference here.
-    if (mainFrameData.usesUIProcessFindOverlay && page && shouldUseUIProcessFindOverlay(page->preferences()))
+    if (mainFrameUsesUIProcessFindOverlay(mainFrameData))
         m_findOverlay->setRootContentsLayerID(mainFrameData.findOverlayRootContentsLayerID.asOptional(), mainFrameData.documentOverlayRootLayerID.asOptional());
     else
         m_findOverlay->reset();
@@ -1533,19 +1505,42 @@ void RemoteLayerTreeDrawingAreaProxyMac::layerTreeDidChangeOutsideCommit()
     m_findOverlay->setNeedsUpdate();
 }
 
-void RemoteLayerTreeDrawingAreaProxyMac::findOverlayStatisticsForTesting(CompletionHandler<void(RemoteLayerTreeFindOverlay::Statistics&&)>&& completionHandler)
+// Hit testing on the scrolling thread ignores the find overlay's layers because those layers have no RemoteLayerTreeNode.
+// Insert the container below the main frame's document overlays so that those overlays are not dimmed.
+bool RemoteLayerTreeDrawingAreaProxyMac::attachFindOverlayContainerLayer(CALayer *containerLayer, CALayer *rootContentsLayer, CALayer *documentOverlayRootLayer)
 {
-    m_findOverlay->statisticsForTesting(WTF::move(completionHandler));
+    if ([documentOverlayRootLayer superlayer] != rootContentsLayer)
+        documentOverlayRootLayer = nil;
+
+    RetainPtr sublayers { [rootContentsLayer sublayers] };
+    if (documentOverlayRootLayer) {
+        NSUInteger index { [sublayers indexOfObject:documentOverlayRootLayer] };
+        if (!index || [sublayers objectAtIndex:index - 1] != containerLayer)
+            [rootContentsLayer insertSublayer:containerLayer below:documentOverlayRootLayer];
+    } else if ([sublayers lastObject] != containerLayer)
+        [rootContentsLayer addSublayer:containerLayer];
+
+    CGRect frame { [rootContentsLayer bounds] };
+    if (!CGRectEqualToRect([containerLayer frame], frame))
+        [containerLayer setFrame:frame];
+    return true;
 }
 
-Vector<WebCore::FloatRect> RemoteLayerTreeDrawingAreaProxyMac::findOverlayHoleRectsForTesting() const
+std::optional<FloatRect> RemoteLayerTreeDrawingAreaProxyMac::findOverlayVisibleRect(CALayer *containerLayer) const
 {
-    return m_findOverlay->holeRectsForTesting();
+    RetainPtr mainFrameClipLayer { remoteLayerTreeHost().layerForID(mainFrameClipLayerID()) };
+    if (!mainFrameClipLayer)
+        return std::nullopt;
+    return FloatRect { [containerLayer convertRect:[mainFrameClipLayer bounds] fromLayer:mainFrameClipLayer] };
 }
 
-void RemoteLayerTreeDrawingAreaProxyMac::setFindOverlayHoldsTilePaintsForTesting(bool holdsTilePaints)
+// With delegated page scaling, the page scale is a transform above the root contents layer.
+std::optional<double> RemoteLayerTreeDrawingAreaProxyMac::findOverlayPageScale(CALayer *containerLayer) const
 {
-    m_findOverlay->setHoldsTilePaintsForTesting(holdsTilePaints);
+    RetainPtr rootLayer { remoteLayerTreeHost().rootLayer() };
+    if (!rootLayer)
+        return std::nullopt;
+    return [containerLayer convertRect:CGRectMake(0, 0, 1, 1) toLayer:rootLayer].size.width;
 }
 
 std::optional<WebCore::FramesPerSecond> RemoteLayerTreeDrawingAreaProxyMac::displayNominalFramesPerSecond()

@@ -198,6 +198,42 @@ inline RetainPtr<WKWebViewConfiguration> findInVideoConfiguration()
     return configuration;
 }
 
+inline FrameSpec positionedMatchInEachFrameWithTail()
+{
+    return {
+        .body = "<body style='margin: 0'><p style='position: absolute; left: 20px; top: 40px; margin: 0'>hello</p><div id='tail' style='position: absolute; top: 3000px'>tail</div>"_s,
+        .children = { {
+            .host = "b.com"_s,
+            .body = "<body style='margin: 0'><p style='position: absolute; left: 10px; top: 30px; margin: 0'>hello</p><div id='tail' style='position: absolute; top: 2000px'>tail</div>"_s,
+            .iframeAttributes = "style='position: absolute; left: 100px; top: 200px; width: 400px; height: 300px; border: none'"_s,
+        } },
+    };
+}
+
+inline FrameSpec paragraphsInThreeCrossSiteFrames()
+{
+    static constexpr auto paragraphsScript { "<body style='margin: 0'><script>function addParagraphs(count) { for (let i = 0; i < count; ++i) document.body.appendChild(document.createElement('p')).textContent = 'hello'; } "_s };
+    return {
+        .body = "<p>nothing here</p>"_s,
+        .children = {
+            { .host = "b.com"_s, .body = makeString(paragraphsScript, "addParagraphs(3);</script>"_s), .iframeAttributes = "style='height: 300px'"_s },
+            { .host = "c.com"_s, .body = makeString(paragraphsScript, "addParagraphs(4);</script>"_s), .iframeAttributes = "style='height: 300px'"_s },
+            { .host = "d.com"_s, .body = makeString(paragraphsScript, "addParagraphs(5);</script>"_s), .iframeAttributes = "style='height: 300px'"_s },
+        },
+    };
+}
+
+inline FrameSpec sameSiteChildFrameInScrollablePage()
+{
+    return {
+        .body = "<meta name='viewport' content='width=device-width, initial-scale=1'><body style='margin: 0; height: 3000px'><p style='position: absolute; left: 20px; top: 40px; margin: 0'>world</p>"_s,
+        .children = { {
+            .body = "<body style='margin: 0'><p style='position: absolute; left: 10px; top: 250px; margin: 0'>hello</p>"_s,
+            .iframeAttributes = "style='position: absolute; left: 100px; top: 400px; width: 400px; height: 300px; border: none'"_s,
+        } },
+    };
+}
+
 } // namespace TestWebKitAPI::FindTestFixtures
 
 #endif // __cplusplus

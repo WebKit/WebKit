@@ -30,7 +30,6 @@
 #if PLATFORM(MAC)
 
 #include "DisplayLinkObserverID.h"
-#include "RemoteLayerTreeFindOverlay.h"
 #include <WebCore/AnimationFrameRate.h>
 
 namespace WebKit {
@@ -64,12 +63,6 @@ public:
 
     // The zoom override currently installed on the scrolled-contents layer, empty when there is none
     String delegatedZoomOverrideAsTextForTesting() const;
-
-    bool isChangingPageScale() const { return m_transientZoomScale || m_delegatedZoomCommittedScale; }
-
-    void findOverlayStatisticsForTesting(CompletionHandler<void(RemoteLayerTreeFindOverlay::Statistics&&)>&&);
-    Vector<WebCore::FloatRect> findOverlayHoleRectsForTesting() const;
-    void setFindOverlayHoldsTilePaintsForTesting(bool);
 
 private:
     RemoteLayerTreeDrawingAreaProxyMac(WebPageProxy&, WebProcessProxy&);
@@ -164,6 +157,10 @@ private:
     void clearFindOverlayMatchRectsInProcess(WebCore::ProcessIdentifier) final;
     void didUpdateLayerTreeWithMainFrameData(const MainFrameData&) final;
     void layerTreeDidChangeOutsideCommit() final;
+    bool attachFindOverlayContainerLayer(CALayer *containerLayer, CALayer *rootContentsLayer, CALayer *documentOverlayRootLayer) final;
+    std::optional<WebCore::FloatRect> findOverlayVisibleRect(CALayer *containerLayer) const final;
+    std::optional<double> findOverlayPageScale(CALayer *containerLayer) const final;
+    bool isChangingPageScale() const final { return m_transientZoomScale || m_delegatedZoomCommittedScale; }
 
     void didChangeViewExposedRect() override;
 
@@ -245,8 +242,6 @@ private:
     // The first commit that can reflect the layout viewport we sent. This is tracked in the UI process rather
     // than reported by the web process, since commit transaction IDs are validated as they arrive.
     std::optional<TransactionID> m_layoutViewportUpdateAwaitingLayout;
-
-    const UniqueRef<RemoteLayerTreeFindOverlay> m_findOverlay;
 };
 
 } // namespace WebKit

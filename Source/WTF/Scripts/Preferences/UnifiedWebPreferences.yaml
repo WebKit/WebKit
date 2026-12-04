@@ -440,7 +440,7 @@ AlwaysUseFindOverlayInUIProcess:
   category: none
   humanReadableName: "Always Use Find Overlay in UI Process"
   humanReadableDescription: "Draw the find-in-page overlay in the UI process regardless of site isolation"
-  condition: PLATFORM(MAC)
+  condition: PLATFORM(COCOA)
   defaultValue: false
 
 AlwaysUseTouchEventRegions:
@@ -2708,8 +2708,10 @@ FindOverlayInUIProcessEnabled:
   category: none
   humanReadableName: "Find Overlay in UI Process"
   humanReadableDescription: "Draw the find-in-page overlay in the UI process for views with site isolation"
-  condition: PLATFORM(MAC)
-  defaultValue: true
+  condition: PLATFORM(COCOA)
+  defaultValue:
+    "PLATFORM(MAC)": true
+    default: false
 
 FixedFontFamily:
   type: String

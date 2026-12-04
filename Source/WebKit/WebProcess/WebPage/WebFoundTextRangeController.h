@@ -66,7 +66,7 @@ public:
 
     void clearAllDecoratedFoundText();
 
-    void setTextSearchOperationIsActive(bool textSearchOperationIsActive) { m_textSearchOperationIsActive = textSearchOperationIsActive; }
+    void setTextSearchOperationIsActive(bool);
 
     void addLayerForFindOverlay(CompletionHandler<void(std::optional<WebCore::PlatformLayerIdentifier>)>&&);
     void removeLayerForFindOverlay();
@@ -93,6 +93,10 @@ private:
     void flashTextIndicatorAndUpdateSelectionWithPDFRange(const WebFoundTextRange&);
 
     Vector<WebCore::FloatRect> rectsForTextMatchesInRect(WebCore::IntRect clipRect);
+
+    bool isFindOverlayRequested() const { return m_textSearchOperationIsActive || m_findPageOverlay; }
+    void updateMatchRectsRequest();
+    void textMatchMarkersDidChange();
 
     RefPtr<WebCore::LocalFrame> frameForFoundTextRange(const WebFoundTextRange&) const;
     WebCore::Document* documentForFoundTextRange(const WebFoundTextRange&) const;

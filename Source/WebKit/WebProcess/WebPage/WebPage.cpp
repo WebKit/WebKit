@@ -408,6 +408,7 @@
 
 #if PLATFORM(COCOA)
 #include "DefaultWebBrowserChecks.h"
+#include "FindMatchRectsCollector.h"
 #include "InsertTextOptions.h"
 #include "PlaybackSessionManager.h"
 #include "RemoteLayerTreeDrawingArea.h"
@@ -697,6 +698,9 @@ WebPage::WebPage(PageIdentifier pageID, WebPageCreationParameters&& parameters)
     , m_loaderClient(makeUnique<API::InjectedBundle::PageLoaderClient>())
     , m_resourceLoadClient(makeUnique<API::InjectedBundle::ResourceLoadClient>())
     , m_uiClient(makeUnique<API::InjectedBundle::PageUIClient>())
+#if PLATFORM(COCOA)
+    , m_findMatchRectsCollector { makeUniqueRef<FindMatchRectsCollector>(*this) }
+#endif
     , m_findController(makeUniqueRef<FindController>(this))
     , m_foundTextRangeController(makeUniqueRef<WebFoundTextRangeController>(*this))
     , m_userContentController(WebUserContentController::getOrCreate(WTF::move(parameters.userContentControllerParameters)))
@@ -2727,6 +2731,8 @@ bool WebPage::suspendForProcessSwap()
     RefPtr page = corePage();
     if (!page)
         return false;
+
+    findController().hideFindUI();
 
     // FIXME: Make this work if the main frame is not a LocalFrame.
     RefPtr currentHistoryItem = m_mainFrame->coreLocalFrame()->loader().history().currentItem();
@@ -6047,8 +6053,10 @@ void WebPage::updateRendering()
 {
     protect(corePage())->updateRendering();
 
+#if PLATFORM(COCOA)
+    findMatchRectsCollector().updateMatchRectsIfNeeded();
+#endif
 #if PLATFORM(MAC)
-    findController().updateMatchRectsIfNeeded();
     findController().hideFindIndicatorIfStale();
 #endif
 
