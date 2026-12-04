@@ -26,64 +26,62 @@
 #include "config.h"
 
 #include "Helpers/Test.h"
-#include <WebCore/ParsedContentType.h>
+#include <WebCore/MIMEType.h>
 #include <wtf/text/StringBuilder.h>
-
-using namespace WebCore;
 
 namespace TestWebKitAPI {
 
-TEST(ParsedContentType, MimeSniff)
+TEST(MIMEType, MimeSniff)
 {
-    EXPECT_TRUE(isValidContentType("text/plain"_s));
-    EXPECT_TRUE(isValidContentType(" text/plain"_s));
-    EXPECT_TRUE(isValidContentType(" text/plain "_s));
-    EXPECT_FALSE(isValidContentType("text /plain"_s));
-    EXPECT_FALSE(isValidContentType("text/ plain"_s));
-    EXPECT_FALSE(isValidContentType("text / plain"_s));
-    EXPECT_FALSE(isValidContentType("te xt/plain"_s));
-    EXPECT_FALSE(isValidContentType("text/pla in"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse(" text/plain"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse(" text/plain "_s));
+    EXPECT_FALSE(WebCore::MIMEType::parse("text /plain"_s));
+    EXPECT_FALSE(WebCore::MIMEType::parse("text/ plain"_s));
+    EXPECT_FALSE(WebCore::MIMEType::parse("text / plain"_s));
+    EXPECT_FALSE(WebCore::MIMEType::parse("te xt/plain"_s));
+    EXPECT_FALSE(WebCore::MIMEType::parse("text/pla in"_s));
 
-    EXPECT_FALSE(isValidContentType("text"_s));
-    EXPECT_FALSE(isValidContentType("text/"_s));
-    EXPECT_FALSE(isValidContentType("/plain"_s));
+    EXPECT_FALSE(WebCore::MIMEType::parse("text"_s));
+    EXPECT_FALSE(WebCore::MIMEType::parse("text/"_s));
+    EXPECT_FALSE(WebCore::MIMEType::parse("/plain"_s));
 
-    EXPECT_TRUE(isValidContentType("text/plain;"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;;"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;;;"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;;"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;;;"_s));
 
-    EXPECT_TRUE(isValidContentType("text/plain;test"_s));
-    EXPECT_TRUE(isValidContentType("text/plain; test"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test="_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test=value"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;;test=value"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;;;test=value"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test=value;"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test=value;;"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test=value;;;"_s));
-    EXPECT_TRUE(isValidContentType("text/plain; test=value"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test =value"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test= value"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test=value "_s));
-    EXPECT_TRUE(isValidContentType("text/plain;=;test=value"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test=value;="_s));
-    EXPECT_TRUE(isValidContentType("text/plain;wrong=;test=value"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;=wrong;test=value"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test=value;wrong="_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test=value;=wrong"_s));
-    EXPECT_TRUE(isValidContentType("text/plain ;test=value"_s));
-    EXPECT_TRUE(isValidContentType("text/plain\n;test=value"_s));
-    EXPECT_TRUE(isValidContentType("text/plain\r;test=value"_s));
-    EXPECT_TRUE(isValidContentType("text/plain\t;test=value"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test=value ;test=value"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test=value\n;test=value"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test=value\r;test=value"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test=value\t;test=value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain; test"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test="_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test=value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;;test=value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;;;test=value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test=value;"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test=value;;"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test=value;;;"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain; test=value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test =value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test= value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test=value "_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;=;test=value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test=value;="_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;wrong=;test=value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;=wrong;test=value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test=value;wrong="_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test=value;=wrong"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain ;test=value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain\n;test=value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain\r;test=value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain\t;test=value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test=value ;test=value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test=value\n;test=value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test=value\r;test=value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test=value\t;test=value"_s));
 
-    EXPECT_TRUE(isValidContentType("text/plain;test=\"value\""_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test=\"value"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test=\"value\"foo"_s));
-    EXPECT_TRUE(isValidContentType("text/plain;test=\"value\"foo;foo=bar"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test=\"value\""_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test=\"value"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test=\"value\"foo"_s));
+    EXPECT_TRUE(WebCore::MIMEType::parse("text/plain;test=\"value\"foo;foo=bar"_s));
 }
 
 // The word "escape" here just means a format easy to read in test results.
@@ -93,15 +91,15 @@ static const char* escapeNonASCIIPrintableCharacters(StringView string)
 {
     static char resultBuffer[100];
     size_t i = 0;
-    auto append = [&i] (char character) {
+    auto append = [&i](char character) {
         if (i < sizeof(resultBuffer))
             resultBuffer[i++] = character;
     };
-    auto appendNibble = [append] (char nibble) {
+    auto appendNibble = [append](char nibble) {
         if (nibble)
             append(lowerNibbleToASCIIHexDigit(nibble));
     };
-    auto appendLastNibble = [append] (char nibble) {
+    auto appendLastNibble = [append](char nibble) {
         append(lowerNibbleToASCIIHexDigit(nibble));
     };
     for (auto character : string.codePoints()) {
@@ -123,12 +121,12 @@ static const char* escapeNonASCIIPrintableCharacters(StringView string)
 
 static const char* serializeIfValid(const String& input)
 {
-    if (std::optional<ParsedContentType> parsedContentType = ParsedContentType::create(input))
-        return escapeNonASCIIPrintableCharacters(parsedContentType->serialize());
+    if (std::optional<WebCore::MIMEType> mimeType = WebCore::MIMEType::parse(input))
+        return escapeNonASCIIPrintableCharacters(mimeType->serialize());
     return "NOTVALID";
 }
 
-TEST(ParsedContentType, Serialize)
+TEST(MIMEType, Serialize)
 {
     EXPECT_STREQ(serializeIfValid(emptyString()), "NOTVALID");
     EXPECT_STREQ(serializeIfValid(" "_s), "NOTVALID");
@@ -256,6 +254,61 @@ TEST(ParsedContentType, Serialize)
     EXPECT_STREQ(serializeIfValid("text/plain;test='value"_s), "text/plain;test='value");
     EXPECT_STREQ(serializeIfValid("text/plain;test=value'"_s), "text/plain;test=value'");
     EXPECT_STREQ(serializeIfValid("text/plain;test={value}"_s), "text/plain;test=\"{value}\"");
+}
+
+TEST(MIMEType, Parameters)
+{
+    auto mimeType = WebCore::MIMEType::parse("Text/Plain; B=2; a=1; b=3"_s);
+    ASSERT_TRUE(mimeType);
+    EXPECT_EQ(mimeType->essence(), "text/plain"_s);
+    EXPECT_EQ(mimeType->parameterCount(), 2u);
+    EXPECT_EQ(mimeType->parameter("b"_s), "2"_s);
+    EXPECT_EQ(mimeType->parameter("a"_s), "1"_s);
+    EXPECT_TRUE(mimeType->parameter("c"_s).isNull());
+
+    auto parameters = mimeType->parameters();
+    ASSERT_EQ(parameters.size(), 2u);
+    EXPECT_EQ(parameters[0].key, "b"_s);
+    EXPECT_EQ(parameters[1].key, "a"_s);
+}
+
+TEST(MIMEType, ManyParameters)
+{
+    StringBuilder input;
+    input.append("x/x"_s);
+    for (unsigned i = 0; i < 20; ++i)
+        input.append(";p"_s, i, "=first"_s);
+    for (unsigned i = 0; i < 20; ++i)
+        input.append(";P"_s, i, "=second"_s);
+    auto mimeType = WebCore::MIMEType::parse(input.toString());
+    ASSERT_TRUE(mimeType);
+    EXPECT_EQ(mimeType->parameterCount(), 20u);
+    EXPECT_EQ(mimeType->parameter("p0"_s), "first"_s);
+    EXPECT_EQ(mimeType->parameter("p19"_s), "first"_s);
+}
+
+TEST(MIMEType, Copy)
+{
+    auto mimeType = WebCore::MIMEType::parse("text/html;charset=gbk;x=\"a b\""_s);
+    ASSERT_TRUE(mimeType);
+    auto copy = *mimeType;
+    EXPECT_EQ(copy.serialize(), "text/html;charset=gbk;x=\"a b\""_s);
+
+    auto isolatedCopy = mimeType->isolatedCopy();
+    EXPECT_EQ(isolatedCopy.serialize(), "text/html;charset=gbk;x=\"a b\""_s);
+
+    copy.setCharset("utf-8"_s);
+    EXPECT_EQ(copy.serialize(), "text/html;charset=utf-8;x=\"a b\""_s);
+    EXPECT_EQ(mimeType->serialize(), "text/html;charset=gbk;x=\"a b\""_s);
+}
+
+TEST(MIMEType, SetCharset)
+{
+    auto mimeType = WebCore::MIMEType::parse("text/plain"_s);
+    ASSERT_TRUE(mimeType);
+    mimeType->setCharset("utf-8"_s);
+    EXPECT_EQ(mimeType->serialize(), "text/plain;charset=utf-8"_s);
+    EXPECT_EQ(mimeType->charset(), "utf-8"_s);
 }
 
 } // namespace TestWebKitAPI

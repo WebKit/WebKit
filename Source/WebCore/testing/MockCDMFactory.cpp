@@ -29,7 +29,7 @@
 #if ENABLE(ENCRYPTED_MEDIA)
 
 #include "InitDataRegistry.h"
-#include "ParsedContentType.h"
+#include "MIMEType.h"
 #include "SharedBuffer.h"
 #include <JavaScriptCore/ArrayBuffer.h>
 #include <algorithm>
@@ -226,10 +226,10 @@ bool MockCDM::supportsConfigurationWithRestrictions(const MediaKeySystemConfigur
         return true;
 
     for (const auto& capability : borrow(configuration.videoCapabilities)) {
-        auto contentType = ParsedContentType::create(capability.contentType);
-        if (!contentType)
+        auto mimeType = MIMEType::parse(capability.contentType);
+        if (!mimeType)
             continue;
-        auto codecs = contentType->parameterValueForName("codecs"_s);
+        auto codecs = mimeType->parameter("codecs"_s);
         if (!codecs.isEmpty() && unsupportedVideoCodecs.contains(codecs))
             return false;
     }

@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2011 Google Inc. All rights reserved.
  * Copyright (C) 2012 Intel Corporation. All rights reserved.
+ * Copyright (C) 2021-2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -31,39 +32,40 @@
 
 #pragma once
 
-#include <wtf/HashMap.h>
-#include <wtf/text/StringHash.h>
+#include <wtf/KeyValuePair.h>
+#include <wtf/Vector.h>
+#include <wtf/text/WTFString.h>
 
 namespace WebCore {
 
-WEBCORE_EXPORT bool isValidContentType(const String&);
-
-class ParsedContentType {
+class MIMEType {
 public:
-    WEBCORE_EXPORT static std::optional<ParsedContentType> create(const String&);
-    ParsedContentType(ParsedContentType&&) = default;
+    using Parameters = Vector<KeyValuePair<String, String>>;
 
-    String mimeType() const { return m_mimeType; }
-    String charset() const;
-    void setCharset(String&&);
+    WEBCORE_EXPORT static std::optional<MIMEType> parse(StringView);
 
-    WEBCORE_EXPORT String parameterValueForName(const String&) const;
-    NODELETE size_t parameterCount() const;
+    const String& essence() const LIFETIME_BOUND { return m_essence; }
+    WEBCORE_EXPORT String charset() const;
+    WEBCORE_EXPORT void setCharset(String&&);
+
+    WEBCORE_EXPORT String parameter(StringView) const;
+    size_t parameterCount() const { return m_parameters.size(); }
+    std::span<const KeyValuePair<String, String>> parameters() const LIFETIME_BOUND { return m_parameters.span(); }
 
     WEBCORE_EXPORT String serialize() const;
 
-private:
-    ParsedContentType() = default;
-    ParsedContentType(const ParsedContentType&) = delete;
-    ParsedContentType& operator=(const ParsedContentType&) = delete;
-    bool parseContentType(StringView);
-    void setContentType(StringView);
-    void setContentTypeParameter(const String&, const String&);
+    WEBCORE_EXPORT MIMEType isolatedCopy() const &;
+    WEBCORE_EXPORT MIMEType isolatedCopy() &&;
 
-    typedef HashMap<String, String> KeyValuePairs;
-    KeyValuePairs m_parameterValues;
-    Vector<String> m_parameterNames;
-    String m_mimeType;
+private:
+    MIMEType() = default;
+    MIMEType(String&& essence, Parameters&&);
+    bool parseInput(StringView);
+    void setEssence(StringView);
+    void setParameter(StringView name, String&& value, size_t parameterCapacity, HashSet<String>& parameterNames);
+
+    String m_essence;
+    Parameters m_parameters;
 };
 
 }

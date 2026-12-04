@@ -42,9 +42,9 @@
 #include "InspectorInstrumentation.h"
 #include "JSDOMBinding.h"
 #include "LocalDOMWindow.h"
+#include "MIMEType.h"
 #include "MIMETypeRegistry.h"
 #include "MemoryCache.h"
-#include "ParsedContentType.h"
 #include "ResourceError.h"
 #include "ResourceRequest.h"
 #include "ScriptExecutionContext.h"
@@ -86,12 +86,12 @@ enum XMLHttpRequestSendArrayBufferOrView {
 
 static void replaceCharsetInMediaTypeIfNeeded(String& mediaType)
 {
-    auto parsedContentType = ParsedContentType::create(mediaType);
-    if (!parsedContentType || parsedContentType->charset().isEmpty() || equalIgnoringASCIICase(parsedContentType->charset(), "UTF-8"_s))
+    auto mimeType = MIMEType::parse(mediaType);
+    if (!mimeType || mimeType->charset().isEmpty() || equalIgnoringASCIICase(mimeType->charset(), "UTF-8"_s))
         return;
 
-    parsedContentType->setCharset("UTF-8"_s);
-    mediaType = parsedContentType->serialize();
+    mimeType->setCharset("UTF-8"_s);
+    mediaType = mimeType->serialize();
 }
 
 static void logConsoleError(ScriptExecutionContext* context, const String& message, MessageSource source = MessageSource::JS)
@@ -507,7 +507,7 @@ ExceptionOr<void> XMLHttpRequest::send(Ref<Blob>&& body)
 
         if (!m_requestHeaders.contains(HTTPHeaderName::ContentType)) {
             const String& blobType = body->type();
-            if (!blobType.isEmpty() && isValidContentType(blobType))
+            if (!blobType.isEmpty() && MIMEType::parse(blobType))
                 m_requestHeaders.set(HTTPHeaderName::ContentType, blobType);
         }
 
@@ -813,7 +813,7 @@ ExceptionOr<void> XMLHttpRequest::overrideMimeType(const String& mimeType)
         return Exception { ExceptionCode::InvalidStateError };
 
     m_mimeTypeOverride = "application/octet-stream"_s;
-    if (isValidContentType(mimeType))
+    if (MIMEType::parse(mimeType))
         m_mimeTypeOverride = mimeType;
 
     return { };
@@ -888,8 +888,8 @@ String XMLHttpRequest::responseMIMEType(FinalMIMEType finalMIMEType) const
         else
             contentType = m_response.mimeType();
     }
-    if (auto parsedContentType = ParsedContentType::create(contentType))
-        return finalMIMEType == FinalMIMEType::Yes ? parsedContentType->serialize() : parsedContentType->mimeType();
+    if (auto mimeType = MIMEType::parse(contentType))
+        return finalMIMEType == FinalMIMEType::Yes ? mimeType->serialize() : mimeType->essence();
     return "text/xml"_s;
 }
 

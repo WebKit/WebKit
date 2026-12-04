@@ -32,9 +32,9 @@
 #include "CDMMediaCapability.h"
 #include "CDMRequirement.h"
 #include "CDMRestrictions.h"
+#include "MIMEType.h"
 #include "MediaPlayer.h"
 #include "NotImplemented.h"
-#include "ParsedContentType.h"
 #include "PlatformStrategies.h"
 #include "SharedBuffer.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -390,12 +390,12 @@ std::optional<Vector<CDMMediaCapability>> CDMPrivate::getSupportedCapabilitiesFo
             return std::nullopt;
 
         // 3.4. If content type is an invalid or unrecognized MIME type, continue to the next iteration.
-        auto contentType = ParsedContentType::create(requestedCapability.contentType);
-        if (!contentType)
+        auto mimeType = MIMEType::parse(requestedCapability.contentType);
+        if (!mimeType)
             continue;
 
         // 3.5. Let container be the container type specified by content type.
-        auto container = contentType->mimeType();
+        auto container = mimeType->essence();
 
         // 3.6. If the user agent does not support container, continue to the next iteration. The case-sensitivity
         //      of string comparisons is determined by the appropriate RFC.
@@ -403,8 +403,8 @@ std::optional<Vector<CDMMediaCapability>> CDMPrivate::getSupportedCapabilitiesFo
         // 3.8. If the user agent does not recognize one or more parameters, continue to the next iteration.
         // 3.9. Let media types be the set of codecs and codec constraints specified by parameters. The case-sensitivity
         //      of string comparisons is determined by the appropriate RFC or other specification.
-        auto codecs = contentType->parameterValueForName("codecs"_s);
-        if (contentType->parameterCount() > (codecs.isEmpty() ? 0 : 1))
+        auto codecs = mimeType->parameter("codecs"_s);
+        if (mimeType->parameterCount() > (codecs.isEmpty() ? 0 : 1))
             continue;
 
         // 3.10. If media types is empty:
@@ -418,9 +418,9 @@ std::optional<Vector<CDMMediaCapability>> CDMPrivate::getSupportedCapabilitiesFo
         // NOTE: HLS playlists are not distinguised as having audio or video contents
         // at a MIME type level.
         auto expectedTopLevel = (type == AudioVideoType::Video) ? "video/"_s : "audio/"_s;
-        if (!container.startsWithIgnoringASCIICase(expectedTopLevel)
-            && !equalIgnoringASCIICase(container, "application/vnd.apple.mpegurl"_s)
-            && !equalIgnoringASCIICase(container, "application/x-mpegurl"_s))
+        if (!container.startsWith(expectedTopLevel)
+            && container != "application/vnd.apple.mpegurl"_s
+            && container != "application/x-mpegurl"_s)
             continue;
 
         // 3.12. If robustness is not the empty string and contains an unrecognized value or a value not supported by
@@ -431,7 +431,7 @@ std::optional<Vector<CDMMediaCapability>> CDMPrivate::getSupportedCapabilitiesFo
         // 3.13. If the user agent and implementation definitely support playback of encrypted media data for the
         //       combination of container, media types, robustness and local accumulated configuration in combination
         //       with restrictions:
-        MediaEngineSupportParameters parameters { .type = ContentType(contentType->serialize()) };
+        MediaEngineSupportParameters parameters { .type = ContentType(mimeType->serialize()) };
         if (MediaPlayer::supportsType(parameters) == MediaPlayer::SupportsType::IsNotSupported) {
             // Try with Media Source:
             parameters.platformType = PlatformMediaDecodingType::MediaSource;

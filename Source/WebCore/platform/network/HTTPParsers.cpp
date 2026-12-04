@@ -36,7 +36,7 @@
 #include "CommonAtomStrings.h"
 #include "HTTPHeaderField.h"
 #include "HTTPHeaderNames.h"
-#include "ParsedContentType.h"
+#include "MIMEType.h"
 #include "RFC7230.h"
 #include "ResourceResponse.h"
 #include "SecurityOrigin.h"
@@ -958,11 +958,11 @@ bool isCrossOriginSafeRequestHeader(HTTPHeaderName name, const String& value)
         // Preflight is required for MIME types that can not be sent via form submission.
         if (containsCORSUnsafeRequestHeaderBytes(value))
             return false;
-        auto parsedContentType = ParsedContentType::create(value);
-        if (!parsedContentType)
+        auto mimeType = MIMEType::parse(value);
+        if (!mimeType)
             return false;
-        String mimeType = parsedContentType->mimeType();
-        if (!(equalLettersIgnoringASCIICase(mimeType, "application/x-www-form-urlencoded"_s) || equalLettersIgnoringASCIICase(mimeType, "multipart/form-data"_s) || equalLettersIgnoringASCIICase(mimeType, "text/plain"_s)))
+        String essence = mimeType->essence();
+        if (!(essence == "application/x-www-form-urlencoded"_s || essence == "multipart/form-data"_s || essence == "text/plain"_s))
             return false;
         break;
     }

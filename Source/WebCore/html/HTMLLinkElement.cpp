@@ -57,12 +57,12 @@
 #include "LocalFrameLoaderClient.h"
 #include "LocalFrameView.h"
 #include "Logging.h"
+#include "MIMEType.h"
 #include "MediaQueryEvaluator.h"
 #include "MediaQueryParser.h"
 #include "MouseEvent.h"
 #include "NodeName.h"
 #include "Page.h"
-#include "ParsedContentType.h"
 #include "RequestPriority.h"
 #include "SecurityOrigin.h"
 #include "Settings.h"
@@ -326,8 +326,8 @@ void HTMLLinkElement::process()
     if (m_relAttribute.isStyleSheet) {
         if (m_type.isNull())
             treatAsStyleSheet = true;
-        else if (auto parsedContentType = ParsedContentType::create(m_type))
-            treatAsStyleSheet = equalLettersIgnoringASCIICase(parsedContentType->mimeType(), "text/css"_s);
+        else if (auto mimeType = MIMEType::parse(m_type))
+            treatAsStyleSheet = mimeType->essence() == "text/css"_s;
     }
     if (!treatAsStyleSheet)
         treatAsStyleSheet = document->settings().treatsAnyTextCSSLinkAsStylesheet() && m_type.containsIgnoringASCIICase("text/css"_s);

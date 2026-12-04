@@ -377,8 +377,8 @@ platform/network/BlobRegistryImpl.cpp
 platform/network/CacheValidation.cpp
 platform/network/FormData.cpp
 platform/network/HTTPHeaderMap.h
+platform/network/MIMEType.cpp
 platform/network/NetworkStateNotifier.cpp
-platform/network/ParsedContentType.cpp
 platform/network/StorageAccessQuirks.cpp
 platform/network/TimingAllowOrigin.cpp
 platform/network/cf/FormDataStreamCFNet.mm

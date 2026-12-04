@@ -1,6 +1,7 @@
  /*
  * Copyright (C) 2011 Google Inc. All rights reserved.
  * Copyright (C) 2012 Intel Corporation. All rights reserved.
+ * Copyright (C) 2017-2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -30,9 +31,10 @@
  */
 
 #include "config.h"
-#include "ParsedContentType.h"
+#include "MIMEType.h"
 
 #include "HTTPParsers.h"
+#include <wtf/HashSet.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/StringBuilder.h>
 
@@ -121,50 +123,58 @@ NODELETE static bool isNotSemicolonOrEqualSign(char16_t ch)
     return ch != ';' && ch != '=';
 }
 
-bool ParsedContentType::parseContentType(StringView input)
+static constexpr size_t maximumParametersForLinearSearch = 8;
+
+bool MIMEType::parseInput(StringView input)
 {
+    HashSet<String> parameterNames;
     unsigned index = 0;
-    unsigned contentTypeLength = input.length();
+    unsigned inputLength = input.length();
     skipSpaces(input, index);
-    if (index >= contentTypeLength)  {
-        LOG_ERROR("Invalid Content-Type string '%s'", makeUTF8CString(input));
+    if (index >= inputLength)  {
+        LOG_ERROR("Invalid MIME type string '%s'", makeUTF8CString(input));
         return false;
     }
 
-    unsigned contentTypeStart = index;
+    unsigned essenceStart = index;
     auto typeRange = parseToken(input, index, isNotForwardSlash);
     if (typeRange.isNull() || !isValidHTTPToken(typeRange)) {
-        LOG_ERROR("Invalid Content-Type, invalid type value.");
+        LOG_ERROR("Invalid MIME type, invalid type value.");
         return false;
     }
 
-    if (index >= contentTypeLength || input[index++] != '/') {
-        LOG_ERROR("Invalid Content-Type, missing '/'.");
+    if (index >= inputLength || input[index++] != '/') {
+        LOG_ERROR("Invalid MIME type, missing '/'.");
         return false;
     }
 
     auto subTypeRange = parseToken(input, index, isNotSemicolon, true);
     if (subTypeRange.isNull() || !isValidHTTPToken(subTypeRange)) {
-        LOG_ERROR("Invalid Content-Type, invalid subtype value.");
+        LOG_ERROR("Invalid MIME type, invalid subtype value.");
         return false;
     }
 
     // There should not be any quoted strings until we reach the parameters.
-    size_t semiColonIndex = input.find(';', contentTypeStart);
+    size_t semiColonIndex = input.find(';', essenceStart);
     if (semiColonIndex == notFound) {
-        setContentType(input.substring(contentTypeStart, contentTypeLength - contentTypeStart));
+        setEssence(input.substring(essenceStart, inputLength - essenceStart));
         return true;
     }
 
-    setContentType(input.substring(contentTypeStart, semiColonIndex - contentTypeStart));
+    setEssence(input.substring(essenceStart, semiColonIndex - essenceStart));
+    size_t parameterCapacity = 0;
+    for (auto character : input.substring(semiColonIndex).codeUnits()) {
+        if (character == ';' && ++parameterCapacity == maximumParametersForLinearSearch)
+            break;
+    }
     index = semiColonIndex + 1;
     while (true) {
         skipSpaces(input, index);
         auto keyRange = parseToken(input, index, isNotSemicolonOrEqualSign);
-        if (index >= contentTypeLength)
+        if (index >= inputLength)
             break;
         if (input[index] != '=' && input[index] != ';') {
-            LOG_ERROR("Invalid Content-Type malformed parameter.");
+            LOG_ERROR("Invalid MIME type, malformed parameter.");
             return false;
         }
         if (input[index++] == ';')
@@ -173,7 +183,7 @@ bool ParsedContentType::parseContentType(StringView input)
         // Should we tolerate spaces here?
         String parameterValue;
         StringView valueRange;
-        if (index < contentTypeLength && input[index] == '"') {
+        if (index < inputLength && input[index] == '"') {
             parameterValue = collectHTTPQuotedString(input, index);
             parseToken(input, index, isNotSemicolon);
         } else
@@ -186,51 +196,58 @@ bool ParsedContentType::parseContentType(StringView input)
         }
 
         if (!keyRange.isNull())
-            setContentTypeParameter(keyRange.toString(), parameterValue);
+            setParameter(keyRange, WTF::move(parameterValue), parameterCapacity, parameterNames);
 
-        if (index >= contentTypeLength)
+        if (index >= inputLength)
             return true;
     }
 
     return true;
 }
 
-std::optional<ParsedContentType> ParsedContentType::create(const String& contentType)
+std::optional<MIMEType> MIMEType::parse(StringView input)
 {
-    ParsedContentType parsedContentType;
-    if (!parsedContentType.parseContentType(StringView { contentType }.trim(isASCIIWhitespaceWithoutFF<char16_t>)))
+    MIMEType mimeType;
+    if (!mimeType.parseInput(input.trim(isASCIIWhitespaceWithoutFF<char16_t>)))
         return std::nullopt;
-    return { WTF::move(parsedContentType) };
+    mimeType.m_parameters.shrinkToFit();
+    return { WTF::move(mimeType) };
 }
 
-bool isValidContentType(const String& contentType)
+MIMEType::MIMEType(String&& essence, Parameters&& parameters)
+    : m_essence(WTF::move(essence))
+    , m_parameters(WTF::move(parameters))
 {
-    return ParsedContentType::create(contentType) != std::nullopt;
 }
 
-String ParsedContentType::charset() const
+String MIMEType::charset() const
 {
-    return parameterValueForName("charset"_s);
+    return parameter("charset"_s);
 }
 
-void ParsedContentType::setCharset(String&& charset)
+void MIMEType::setCharset(String&& charset)
 {
-    m_parameterValues.set("charset"_s, WTF::move(charset));
+    for (auto& [key, value] : m_parameters) {
+        if (key == "charset"_s) {
+            value = WTF::move(charset);
+            return;
+        }
+    }
+    m_parameters.append({ "charset"_s, WTF::move(charset) });
 }
 
-String ParsedContentType::parameterValueForName(const String& name) const
+String MIMEType::parameter(StringView name) const
 {
-    return m_parameterValues.get(name);
+    for (auto& [key, value] : m_parameters) {
+        if (key == name)
+            return value;
+    }
+    return { };
 }
 
-size_t ParsedContentType::parameterCount() const
+void MIMEType::setEssence(StringView essence)
 {
-    return m_parameterValues.size();
-}
-
-void ParsedContentType::setContentType(StringView contentRange)
-{
-    m_mimeType = contentRange.trim(isASCIIWhitespaceWithoutFF<char16_t>).convertToASCIILowercase();
+    m_essence = essence.trim(isASCIIWhitespaceWithoutFF<char16_t>).convertToASCIILowercase();
 }
 
 NODELETE static bool containsNonQuoteStringTokenCharacters(const String& input)
@@ -242,24 +259,36 @@ NODELETE static bool containsNonQuoteStringTokenCharacters(const String& input)
     return false;
 }
 
-void ParsedContentType::setContentTypeParameter(const String& keyName, const String& keyValue)
+void MIMEType::setParameter(StringView name, String&& value, size_t parameterCapacity, HashSet<String>& parameterNames)
 {
-    String name = keyName.convertToASCIILowercase();
-    if (m_parameterValues.contains(name) || !isValidHTTPToken(name) || containsNonQuoteStringTokenCharacters(keyValue))
+    if (!isValidHTTPToken(name) || containsNonQuoteStringTokenCharacters(value))
         return;
-    m_parameterValues.set(name, keyValue);
-    m_parameterNames.append(WTF::move(name));
+    auto lowercaseName = name.convertToASCIILowercase();
+    // Past a few parameters, look for duplicates with a hash set rather than linearly.
+    if (m_parameters.size() < maximumParametersForLinearSearch) {
+        if (std::ranges::any_of(m_parameters, [&](auto& existing) { return existing.key == lowercaseName; }))
+            return;
+    } else {
+        if (parameterNames.isEmpty()) {
+            for (auto& existing : m_parameters)
+                parameterNames.add(existing.key);
+        }
+        if (!parameterNames.add(lowercaseName).isNewEntry)
+            return;
+    }
+    if (m_parameters.isEmpty())
+        m_parameters.reserveInitialCapacity(parameterCapacity);
+    m_parameters.append({ WTF::move(lowercaseName), WTF::move(value) });
 }
 
-String ParsedContentType::serialize() const
+String MIMEType::serialize() const
 {
     StringBuilder builder;
-    builder.append(m_mimeType);
-    for (auto& name : m_parameterNames) {
+    builder.append(m_essence);
+    for (auto& [name, value] : m_parameters) {
         builder.append(';');
         builder.append(name);
         builder.append('=');
-        String value = m_parameterValues.get(name);
         if (value.isEmpty() || !isValidHTTPToken(value)) {
             builder.append('"');
             for (unsigned index = 0; index < value.length(); ++index) {
@@ -273,6 +302,24 @@ String ParsedContentType::serialize() const
             builder.append(value);
     }
     return builder.toString();
+}
+
+MIMEType MIMEType::isolatedCopy() const &
+{
+    Parameters parameters;
+    parameters.reserveInitialCapacity(m_parameters.size());
+    for (auto& [name, value] : m_parameters)
+        parameters.append({ name.isolatedCopy(), value.isolatedCopy() });
+    return { m_essence.isolatedCopy(), WTF::move(parameters) };
+}
+
+MIMEType MIMEType::isolatedCopy() &&
+{
+    for (auto& [name, value] : m_parameters) {
+        name = WTF::move(name).isolatedCopy();
+        value = WTF::move(value).isolatedCopy();
+    }
+    return { WTF::move(m_essence).isolatedCopy(), WTF::move(m_parameters) };
 }
 
 } // namespace WebCore

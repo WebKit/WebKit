@@ -2917,13 +2917,13 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/network/HTTPSByDefaultMode.h
     platform/network/HTTPStatusCodes.h
     platform/network/IncludesCredentials.h
+    platform/network/MIMEType.h
     platform/network/NetworkLoadInformation.h
     platform/network/NetworkLoadMetrics.h
     platform/network/NetworkStateNotifier.h
     platform/network/NetworkingContext.h
     platform/network/OrganizationStorageAccessPromptQuirk.h
     platform/network/ParsedContentRange.h
-    platform/network/ParsedContentType.h
     platform/network/PendingStreamIdentifier.h
     platform/network/PendingStreamState.h
     platform/network/ProtectionSpace.h

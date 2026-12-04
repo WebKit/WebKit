@@ -41,7 +41,7 @@
 #include "JSDOMConvertStrings.h"
 #include "JSDOMFormData.h"
 #include "JSDOMPromiseDeferred.h"
-#include "ParsedContentType.h"
+#include "MIMEType.h"
 #include "TextResourceDecoder.h"
 #include <wtf/Borrow.h>
 #include <wtf/StdLibExtras.h>
@@ -165,18 +165,18 @@ RefPtr<DOMFormData> FetchBodyConsumer::packageFormData(ScriptExecutionContext* c
         return true;
     };
     
-    auto parseMultipartBoundary = [](const std::optional<ParsedContentType>& mimeType) -> std::optional<String> {
+    auto parseMultipartBoundary = [](const std::optional<MIMEType>& mimeType) -> std::optional<String> {
         if (!mimeType)
             return std::nullopt;
-        if (mimeType->mimeType() == "multipart/form-data"_s) {
-            if (auto boundary = mimeType->parameterValueForName("boundary"_s); !boundary.isNull())
+        if (mimeType->essence() == "multipart/form-data"_s) {
+            if (auto boundary = mimeType->parameter("boundary"_s); !boundary.isNull())
                 return boundary;
         }
         return std::nullopt;
     };
 
     auto form = DOMFormData::create(context, PAL::UTF8Encoding());
-    auto mimeType = ParsedContentType::create(contentType);
+    auto mimeType = MIMEType::parse(contentType);
     if (auto multipartBoundary = parseMultipartBoundary(mimeType)) {
         auto boundaryWithDashes = makeString("--"_s, *multipartBoundary);
         auto boundary = makeUTF8CString(boundaryWithDashes);
@@ -206,7 +206,7 @@ RefPtr<DOMFormData> FetchBodyConsumer::packageFormData(ScriptExecutionContext* c
             if (!spanHasPrefix(data, "\r\n"_span))
                 return nullptr;
         }
-    } else if (mimeType && mimeType->mimeType() == "application/x-www-form-urlencoded"_s) {
+    } else if (mimeType && mimeType->essence() == "application/x-www-form-urlencoded"_s) {
         auto dataString = String::fromUTF8(data);
         for (auto& pair : WTF::URLParser::parseURLEncodedForm(dataString))
             form->append(pair.key, pair.value);

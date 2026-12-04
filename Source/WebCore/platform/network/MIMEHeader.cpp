@@ -33,7 +33,7 @@
 
 #if ENABLE(MHTML)
 
-#include "ParsedContentType.h"
+#include "MIMEType.h"
 #include "SharedBufferChunkReader.h"
 #include <wtf/HashMap.h>
 #include <wtf/text/CString.h>
@@ -88,11 +88,11 @@ RefPtr<MIMEHeader> MIMEHeader::parseHeader(SharedBufferChunkReader& buffer)
     KeyValueMap::iterator mimeParametersIterator = keyValuePairs.find("content-type"_s);
     if (mimeParametersIterator != keyValuePairs.end()) {
         String contentType, charset, multipartType, endOfPartBoundary;
-        if (auto parsedContentType = ParsedContentType::create(mimeParametersIterator->value)) {
-            contentType = parsedContentType->mimeType();
-            charset = parsedContentType->charset().trim(deprecatedIsSpaceOrNewline);
-            multipartType = parsedContentType->parameterValueForName("type"_s);
-            endOfPartBoundary = parsedContentType->parameterValueForName("boundary"_s);
+        if (auto mimeType = MIMEType::parse(mimeParametersIterator->value)) {
+            contentType = mimeType->essence();
+            charset = mimeType->charset().trim(deprecatedIsSpaceOrNewline);
+            multipartType = mimeType->parameter("type"_s);
+            endOfPartBoundary = mimeType->parameter("boundary"_s);
         }
         mimeHeader->m_contentType = contentType;
         if (!mimeHeader->isMultipart())
