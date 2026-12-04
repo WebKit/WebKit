@@ -1115,8 +1115,7 @@ JSCell* stringSplitFast(JSGlobalObject* globalObject, JSString* thisString, JSSt
                         });
                     }
                 } else {
-                    string = jsSubstring(globalObject, thisString, start, end - start);
-                    RETURN_IF_EXCEPTION(scope, { });
+                    string = jsSubstringOfResolved(vm, thisString, start, end - start);
                     encounteredNonAtoms = true;
                 }
                 newButterfly->setIndex(vm, i, string);
@@ -1137,8 +1136,7 @@ JSCell* stringSplitFast(JSGlobalObject* globalObject, JSString* thisString, JSSt
         unsigned start = 0;
         for (unsigned i = 0; i < resultSize; ++i) {
             unsigned end = result[i];
-            auto* string = jsSubstring(globalObject, thisString, start, end - start);
-            RETURN_IF_EXCEPTION(scope, { });
+            auto* string = jsSubstringOfResolved(vm, thisString, start, end - start);
             array->putDirectIndex(globalObject, i, string);
             RETURN_IF_EXCEPTION(scope, { });
             start = end + separatorLength;
