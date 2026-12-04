@@ -106,7 +106,7 @@ public:
     virtual bool tryDisplaySurface(const MachSendRight&, ContentsFormat, bool, PlaceholderFrameIdentifier) { return false; }
 #elif USE(COORDINATED_GRAPHICS)
     // Shows a buffer that the compositor can use as-is (zero-copy).
-    virtual bool tryDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier) { return false; }
+    virtual bool tryDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier, const std::optional<IntRect>& /* dirtyRect */) { return false; }
     virtual bool needsFrame() { return false; }
 #endif
 

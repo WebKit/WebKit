@@ -53,7 +53,7 @@ public:
 #if PLATFORM(COCOA)
     bool displaySurface(const MachSendRight&, ContentsFormat, bool opaque, PlaceholderFrameIdentifier);
 #elif USE(COORDINATED_GRAPHICS)
-    bool displayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier);
+    bool displayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier, const std::optional<IntRect>& dirtyRect);
     void prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate&);
 #endif
     NODELETE bool needsFrameBuffers() const;
@@ -90,7 +90,7 @@ public:
 #elif USE(COORDINATED_GRAPHICS)
     void prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate&) final;
     bool acceptsDisplayBuffer() const final;
-    bool setPlaceholderDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, const IntSize&, bool originClean, bool opaque) final;
+    bool setPlaceholderDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, const IntSize&, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect) final;
 #endif
     void setRecommitHandler(Function<void()>&&) final;
 

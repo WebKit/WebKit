@@ -84,7 +84,7 @@ public:
     ExceptionOr<Ref<GPUTexture>> getCurrentTexture() override;
     RefPtr<ImageBuffer> transferToImageBuffer() override;
 #if ENABLE(OFFSCREEN_CANVAS)
-    bool commitToPlaceholder(PlaceholderRenderingContextSource&) override;
+    bool commitToPlaceholder(PlaceholderRenderingContextSource&, const std::optional<IntRect>&) override;
 #endif
 
 #if HAVE(SUPPORT_HDR_DISPLAY) && ENABLE(PIXEL_FORMAT_RGBA16F)

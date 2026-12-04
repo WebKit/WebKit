@@ -1,0 +1,75 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ UnifyDamagedRegions=false ] -->
+<html lang="en">
+  <head>
+    <link rel="stylesheet" href="./common.css">
+  </head>
+  <body>
+    <canvas width="200" height="150"></canvas>
+    <script src="./common.js"></script>
+    <script>
+      setupTestCase({disableConsoleLog: true});
+
+      // Accelerated canvases hand their snapshot to the compositor, and this canvas is large enough to be accelerated.
+
+      // Draws what the page asks for into the transferred canvas, and answers once the frame is committed.
+      const workerSource = `
+          let context;
+          onmessage = (event) => {
+              if (event.data.canvas) {
+                  context = event.data.canvas.getContext("2d");
+                  return;
+              }
+              if (event.data.size)
+                  [context.canvas.width, context.canvas.height] = event.data.size;
+              const [x, y, width, height] = event.data.rect;
+              context.fillStyle = event.data.color;
+              context.fillRect(x, y, width, height);
+              requestAnimationFrame(() => postMessage("committed"));
+          };`;
+      const worker = new Worker(URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" })));
+      const offscreen = document.querySelector("canvas").transferControlToOffscreen();
+      worker.postMessage({ canvas: offscreen }, [offscreen]);
+
+      // Resolves with the damage of the first composited frame that has damage after the worker fills the rect.
+      function drawAndWaitForDamage(color, rect, size) {
+          return new Promise((resolve) => {
+              const framesBefore = allFramesDamages().length;
+              worker.onmessage = () => {
+                  const check = () => {
+                      const damaged = allFramesDamages().slice(framesBefore).filter(damage => damage.rects.length);
+                      if (!damaged.length) {
+                          requestAnimationFrame(check);
+                          return;
+                      }
+                      resolve(damaged[0]);
+                  };
+                  requestAnimationFrame(check);
+              };
+              worker.postMessage({ color, rect, size });
+          });
+      }
+
+      requestAnimationFrame(() => requestAnimationFrame(async () => {
+          await drawAndWaitForDamage("green", [0, 0, 200, 150]);
+
+          // Only the rect is damaged, inflated by a pixel for antialiasing and another for the filtering of scaled contents.
+          let damage = await drawAndWaitForDamage("blue", [10, 10, 5, 5]);
+          assertRectsEq(damage.rects, [[8, 8, 9, 9]]);
+
+          // A frame of another size comes with the new size of the canvas, never in the old one.
+          damage = await drawAndWaitForDamage("green", [0, 0, 5, 5], [240, 180]);
+          assert(damage.rects.some(rect => contains(rect, [0, 0, 240, 180])), `the first damage after the resize, ${JSON.stringify(damage.rects)}, does not cover the resized canvas`);
+
+          // The next frame damages only what changed again.
+          damage = await drawAndWaitForDamage("blue", [30, 20, 10, 10]);
+          assertRectsEq(damage.rects, [[28, 18, 14, 14]]);
+
+          if (failure) {
+              failTest(`FAIL: ${failure}`);
+              return;
+          }
+          passTest();
+      }));
+    </script>
+  </body>
+</html>

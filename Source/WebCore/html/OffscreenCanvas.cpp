@@ -519,7 +519,7 @@ void OffscreenCanvas::commitToPlaceholderCanvas()
 #else
     std::optional<IntRect> dirtyRect;
 #endif
-    if (context->commitToPlaceholder(*protect(m_placeholderSource)))
+    if (context->commitToPlaceholder(*protect(m_placeholderSource), dirtyRect))
         return;
     RefPtr imageBuffer = context->surfaceBufferToImageBuffer(CanvasRenderingContext::SurfaceBuffer::DisplayBuffer);
     if (!imageBuffer) {

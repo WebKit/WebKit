@@ -5160,7 +5160,7 @@ RefPtr<GraphicsLayerContentsDisplayDelegate> WebGLRenderingContextBase::layerCon
 }
 
 #if ENABLE(OFFSCREEN_CANVAS) && USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
-bool WebGLRenderingContextBase::commitToPlaceholder(PlaceholderRenderingContextSource& source)
+bool WebGLRenderingContextBase::commitToPlaceholder(PlaceholderRenderingContextSource& source, const std::optional<IntRect>&)
 {
     // Hand the display buffer from prepareForDisplay() to the placeholder layer as-is (zero-copy).
     RefPtr delegate = layerContentsDisplayDelegate();
@@ -5171,7 +5171,7 @@ bool WebGLRenderingContextBase::commitToPlaceholder(PlaceholderRenderingContextS
     if (!buffer || buffer->type() != CoordinatedPlatformLayerBuffer::Type::DMABuf)
         return false;
     Ref canvas = canvasBase();
-    return source.setPlaceholderDisplayBuffer(WTF::move(buffer), clampedCanvasSize(), canvas->originClean(), isOpaque());
+    return source.setPlaceholderDisplayBuffer(WTF::move(buffer), clampedCanvasSize(), canvas->originClean(), isOpaque(), std::nullopt);
 }
 #endif
 

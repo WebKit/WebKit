@@ -544,7 +544,7 @@ bool GPUCanvasContextCocoa::hasFrameForPlaceholder() const
 }
 
 #if ENABLE(OFFSCREEN_CANVAS)
-bool GPUCanvasContextCocoa::commitToPlaceholder(PlaceholderRenderingContextSource& source)
+bool GPUCanvasContextCocoa::commitToPlaceholder(PlaceholderRenderingContextSource& source, const std::optional<IntRect>&)
 {
     if (!m_configuration || !m_configuration->lastPresentedFrameIndex || !m_configuration->lastPresentedDisplayBuffer)
         return false;

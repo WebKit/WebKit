@@ -114,7 +114,7 @@ public:
     virtual RefPtr<ImageBuffer> transferToImageBuffer();
 
 #if ENABLE(OFFSCREEN_CANVAS)
-    virtual bool commitToPlaceholder(PlaceholderRenderingContextSource&) { return false; }
+    virtual bool commitToPlaceholder(PlaceholderRenderingContextSource&, const std::optional<IntRect>&) { return false; }
 #if USE(COORDINATED_GRAPHICS)
     virtual bool hasDisplayBuffersForPlaceholder() const { return false; }
 #endif

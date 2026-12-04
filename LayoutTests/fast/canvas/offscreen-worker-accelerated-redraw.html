@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<body style="margin: 0">
+<canvas id="canvas" width="200" height="150"></canvas>
+<script src="resources/offscreen-worker-frames.js"></script>
+<script>
+// Each frame of the accelerated worker canvas fills only a part of it, and the parts filled by earlier frames stay on screen.
+runOffscreenWorkerFrames(canvas, [
+    (canvas, context) => { context.fillStyle = "red"; context.fillRect(0, 0, 200, 150); },
+    (canvas, context) => { context.fillStyle = "green"; context.fillRect(0, 0, 100, 150); },
+    (canvas, context) => { context.fillStyle = "green"; context.fillRect(100, 0, 100, 75); },
+    (canvas, context) => { context.fillStyle = "blue"; context.fillRect(100, 75, 100, 75); },
+]);
+</script>
+</body>

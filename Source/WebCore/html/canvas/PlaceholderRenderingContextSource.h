@@ -67,7 +67,7 @@ public:
 #elif USE(COORDINATED_GRAPHICS)
     virtual void prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate&) { }
     virtual bool acceptsDisplayBuffer() const { return false; }
-    virtual bool setPlaceholderDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, const IntSize&, bool, bool) { return false; }
+    virtual bool setPlaceholderDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, const IntSize&, bool, bool, const std::optional<IntRect>&) { return false; }
 #endif
 
     virtual void setRecommitHandler(Function<void()>&&) { }

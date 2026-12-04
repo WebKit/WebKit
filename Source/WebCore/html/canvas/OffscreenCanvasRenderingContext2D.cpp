@@ -46,6 +46,13 @@
 #include "TextRun.h"
 #include <wtf/TZoneMallocInlines.h>
 
+#if USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
+#include "CoordinatedPlatformLayerBuffer.h"
+#include "GraphicsLayerContentsDisplayDelegate.h"
+#include "ImageBuffer.h"
+#include "PlaceholderRenderingContextSource.h"
+#endif
+
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(OffscreenCanvasRenderingContext2D);
@@ -148,6 +155,28 @@ RefPtr<ImageBuffer> OffscreenCanvasRenderingContext2D::transferToImageBuffer()
     clearCanvas();
     return result;
 }
+
+#if USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
+bool OffscreenCanvasRenderingContext2D::commitToPlaceholder(PlaceholderRenderingContextSource& source, const std::optional<IntRect>& dirtyRect)
+{
+    // Only accelerated contexts have a delegate. Their copy-on-write snapshot goes to the layer of the placeholder as-is.
+    RefPtr imageBuffer = this->buffer();
+    if (!imageBuffer || !source.acceptsDisplayBuffer())
+        return false;
+
+    RefPtr delegate = imageBuffer->layerContentsDisplayDelegate();
+    if (!delegate || !delegate->threadSafeGrContext())
+        return false;
+    imageBuffer->prepareForDisplay();
+
+    auto buffer = delegate->takeDisplayBuffer();
+    if (!buffer)
+        return false;
+
+    Ref canvas = canvasBase();
+    return source.setPlaceholderDisplayBuffer(WTF::move(buffer), canvas->size(), canvas->originClean(), isOpaque(), dirtyRect);
+}
+#endif
 
 AtomString OffscreenCanvasRenderingContext2D::inheritedLanguage() const
 {

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<body style="margin: 0">
+<canvas id="canvas" width="200" height="150"></canvas>
+<script src="resources/offscreen-worker-frames.js"></script>
+<script>
+// When the worker resizes an accelerated canvas, the next frame shows at the new size.
+runOffscreenWorkerFrames(canvas, [
+    (canvas, context) => { context.fillStyle = "red"; context.fillRect(0, 0, 200, 150); },
+    (canvas, context) => {
+        canvas.width = 240;
+        canvas.height = 180;
+        context.fillStyle = "green";
+        context.fillRect(0, 0, 240, 180);
+    },
+]);
+</script>
+</body>
