@@ -2822,7 +2822,7 @@ final class USDModelLoader {
 
     private func processFrameUpdate(_ frameUpdate: inout USDPlayer.FrameUpdate) {
         for error in frameUpdate.errors {
-            logError("USD render error: \(error.localizedDescription)")
+            logError("USD render error: \(error.errorDescription)")
         }
 
         // ===== Phase 1: take deformation data =====
