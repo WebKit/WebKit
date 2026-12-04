@@ -96,6 +96,9 @@
 #include "ShadowRoot.h"
 #include "SimpleCaretAnimator.h"
 #include "SimpleRange.h"
+#if ENABLE(SPATIAL_PORTAL)
+#include "SpatialPortalController.h"
+#endif
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleProperties.h"
 #include "StyleTreeResolver.h"
@@ -478,6 +481,9 @@ bool FrameSelection::setSelectionWithoutUpdatingAppearance(const VisibleSelectio
     // It will be restored by the vertical arrow navigation code if necessary.
     m_xPosForVerticalArrowNavigation = std::nullopt;
     selectFrameElementInParentIfFullySelected();
+#if ENABLE(SPATIAL_PORTAL)
+    updateSpatialPortalSelection();
+#endif
     if (!options.contains(SetSelectionOption::DoNotNotifyEditorClients))
         protect(document->editor())->respondToChangedSelection(oldSelection, options);
 
@@ -1789,6 +1795,54 @@ void FrameSelection::clear()
     setSelection(VisibleSelection());
 }
 
+#if ENABLE(SPATIAL_PORTAL)
+void FrameSelection::updateSpatialPortalSelection()
+{
+#if PLATFORM(IOS_FAMILY)
+    auto findPortalAndPromotedChild = [](Node* node) -> std::pair<CheckedPtr<SpatialPortalController>, std::optional<NodeIdentifier>> {
+        if (!node)
+            return { nullptr, std::nullopt };
+
+        RefPtr<Element> current = dynamicDowncast<Element>(node);
+        if (!current)
+            current = node->parentElementInComposedTree();
+        while (current) {
+            RefPtr parent = current->parentElementInComposedTree();
+            if (!parent)
+                break;
+            if (CheckedPtr controller = parent->spatialPortalController())
+                return { controller, current->nodeIdentifier() };
+            current = WTF::move(parent);
+        }
+        return { nullptr, std::nullopt };
+    };
+
+    CheckedPtr<SpatialPortalController> newController;
+    std::optional<NodeIdentifier> selectedChildNodeID;
+    if (m_selection.isRange() || (m_selection.isCaret() && m_selection.isContentEditable())) {
+        RefPtr anchorNode = m_selection.start().anchorNode();
+        if (!anchorNode)
+            anchorNode = m_selection.anchor().anchorNode();
+        std::tie(newController, selectedChildNodeID) = findPortalAndPromotedChild(anchorNode.get());
+        if (newController && m_selection.isRange()) {
+            auto [endController, endChildNodeID] = findPortalAndPromotedChild(m_selection.end().anchorNode());
+            if (endController != newController || endChildNodeID != selectedChildNodeID)
+                selectedChildNodeID = std::nullopt;
+        }
+    }
+
+    if (m_spatialPortalWithActiveSelection.get() != newController.get()) {
+        if (CheckedPtr previousController = m_spatialPortalWithActiveSelection)
+            previousController->setSelectedPromotedChild(std::nullopt);
+        m_spatialPortalWithActiveSelection = newController.get();
+    }
+
+    if (newController)
+        newController->setSelectedPromotedChild(selectedChildNodeID);
+#endif
+}
+#endif
+
 void FrameSelection::willBeRemovedFromFrame()
 {
     m_granularity = TextGranularity::CharacterGranularity;
@@ -2907,6 +2961,9 @@ void FrameSelection::updateAppearanceAfterUpdatingRendering()
     setCaretRectNeedsUpdate();
     updateAndRevealSelection(m_selectionRevealIntent);
     updateDataDetectorsForSelection();
+#if ENABLE(SPATIAL_PORTAL)
+    updateSpatialPortalSelection();
+#endif
 }
 
 #if ENABLE(TREE_DEBUGGING)

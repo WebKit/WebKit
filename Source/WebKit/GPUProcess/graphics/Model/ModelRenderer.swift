@@ -53,10 +53,34 @@ final class Renderer {
     private var colorAdjustTilePipelineStates: [ColorAdjustTilePipelineKey: any MTLRenderPipelineState] = [:]
 
     private var portalContentConversionPipelineState: (any MTLComputePipelineState)?
+    private var invertSelectionMaskAlphaPipelineState: (any MTLComputePipelineState)?
+    private var scratchSelectionMaskTexture: (any MTLTexture)?
 
     private struct PortalQuadDepthStencilStateError: Error {}
 
     private var cachedPortalQuadDepthStencilState: (any MTLDepthStencilState)?
+
+    private lazy var seedPlaneDepthStencilState: any MTLDepthStencilState = {
+        let descriptor = MTLDepthStencilDescriptor()
+        descriptor.label = "Portal Selection Plane Seed Depth Stencil"
+        descriptor.depthCompareFunction = .always
+        descriptor.isDepthWriteEnabled = true
+        guard let depthStencilState = device.makeDepthStencilState(descriptor: descriptor) else {
+            fatalError("Failed to make the portal selection plane seed depth stencil state")
+        }
+        return depthStencilState
+    }()
+
+    private lazy var occluderPortalQuadDepthStencilState: any MTLDepthStencilState = {
+        let descriptor = MTLDepthStencilDescriptor()
+        descriptor.label = "Portal Selection Occluder Quad Depth Stencil"
+        descriptor.depthCompareFunction = .greater
+        descriptor.isDepthWriteEnabled = false
+        guard let depthStencilState = device.makeDepthStencilState(descriptor: descriptor) else {
+            fatalError("Failed to make the portal selection occluder quad depth stencil state")
+        }
+        return depthStencilState
+    }()
 
     private static let portalContentConversionShaderSource = """
         #include <metal_stdlib>
@@ -135,6 +159,16 @@ final class Renderer {
                 premultiplied /= kHDRGain;
             float3 scene = float3(inverseFilmic(premultiplied.r), inverseFilmic(premultiplied.g), inverseFilmic(premultiplied.b)) / alpha;
             destination.write(float4(scene, isTransparent ? 0.0 : alpha), position);
+        }
+
+        kernel void invertSelectionMaskAlpha(texture2d<float, access::read> source [[texture(0)]],
+                                             texture2d<float, access::write> destination [[texture(1)]],
+                                             uint2 position [[thread_position_in_grid]])
+        {
+            if (position.x >= destination.get_width() || position.y >= destination.get_height())
+                return;
+            float occluderAlpha = source.read(position).a;
+            destination.write(float4(0.0, 0.0, 0.0, saturate(1.0 - occluderAlpha)), position);
         }
         """
 
@@ -289,6 +323,44 @@ final class Renderer {
         }
         """
 
+    private func invertSelectionMaskAlphaPipeline() throws -> any MTLComputePipelineState {
+        if let invertSelectionMaskAlphaPipelineState {
+            return invertSelectionMaskAlphaPipelineState
+        }
+        let library = try device.makeLibrary(source: Self.portalContentConversionShaderSource, options: nil)
+        guard let function = library.makeFunction(name: "invertSelectionMaskAlpha") else {
+            fatalError("Failed to find invertSelectionMaskAlpha compute function")
+        }
+        let pipelineState = try device.makeComputePipelineState(function: function)
+        invertSelectionMaskAlphaPipelineState = pipelineState
+        return pipelineState
+    }
+
+    private func ensureScratchSelectionMaskTexture(width: Int, height: Int, pixelFormat: MTLPixelFormat) -> (any MTLTexture)? {
+        if let existing = scratchSelectionMaskTexture,
+            existing.width == width,
+            existing.height == height,
+            existing.pixelFormat == pixelFormat
+        {
+            return existing
+        }
+
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: pixelFormat,
+            width: width,
+            height: height,
+            mipmapped: false
+        )
+        descriptor.storageMode = .private
+        descriptor.usage = [.renderTarget, .shaderRead]
+        guard let created = device.makeTexture(descriptor: descriptor) else {
+            return nil
+        }
+        created.__setOwnerWithIdentity(memoryOwner)
+        scratchSelectionMaskTexture = created
+        return created
+    }
+
     init(device: any MTLDevice, memoryOwner: task_id_token_t) throws {
         guard let commandQueue = device.makeCommandQueue() else {
             fatalError("Failed to create command queue.")
@@ -312,18 +384,24 @@ final class Renderer {
     func createRenderer(resources: LowLevelRenderer.Resources) throws {
         let renderer = try LowLevelRenderer(resources: resources)
         self.renderer = renderer
-        renderer.meshInstancesArrayCount = 1
+        renderer.meshInstancesArrayCount = 2
     }
 
     func render(
         meshInstances: LowLevelMeshInstanceArray,
         texture: any MTLTexture,
+        selectionMaskTexture: (any MTLTexture)? = nil,
         commandBuffer: any MTLCommandBuffer,
-        portalQuads: Set<Int>,
-        coplanarGroups: [[Int]]
+        portalQuads: Set<Int> = [],
+        coplanarGroups: [[Int]] = [],
+        primarySelectedQuadIndex: Int? = nil,
+        depthSeedMeshInstances: LowLevelMeshInstanceArray? = nil,
+        selectedPortalQuads: Set<Int> = []
     ) throws {
-        guard let renderer else {
+        defer {
             commandBuffer.commit()
+        }
+        guard let renderer else {
             return
         }
 
@@ -381,7 +459,115 @@ final class Renderer {
             }
             state.reset()
         }
-        commandBuffer.commit()
+
+        if let selectionMaskTexture, let primarySelectedQuadIndex, let depthSeedMeshInstances {
+            try renderSelectionOcclusionMask(
+                renderer: renderer,
+                indices: indices,
+                renderPixelFormat: texture.pixelFormat,
+                selectionMaskTexture: selectionMaskTexture,
+                commandBuffer: commandBuffer,
+                portalQuads: portalQuads,
+                coplanarGroups: coplanarGroups,
+                primarySelectedQuadIndex: primarySelectedQuadIndex,
+                depthSeedMeshInstances: depthSeedMeshInstances,
+                selectedPortalQuads: selectedPortalQuads
+            )
+        }
+    }
+
+    private func renderSelectionOcclusionMask(
+        renderer: LowLevelRenderer,
+        indices: [Int],
+        renderPixelFormat: MTLPixelFormat,
+        selectionMaskTexture: any MTLTexture,
+        commandBuffer: any MTLCommandBuffer,
+        portalQuads: Set<Int>,
+        coplanarGroups: [[Int]],
+        primarySelectedQuadIndex: Int,
+        depthSeedMeshInstances: LowLevelMeshInstanceArray,
+        selectedPortalQuads: Set<Int>
+    ) throws {
+        guard
+            let scratchTexture = ensureScratchSelectionMaskTexture(
+                width: selectionMaskTexture.width,
+                height: selectionMaskTexture.height,
+                pixelFormat: renderPixelFormat
+            )
+        else {
+            return
+        }
+
+        var skippedIndices = selectedPortalQuads
+        skippedIndices.insert(primarySelectedQuadIndex)
+        var coplanarAboveSelected = Set<Int>()
+        for group in coplanarGroups {
+            guard let selectedPosition = group.firstIndex(of: primarySelectedQuadIndex) else {
+                continue
+            }
+            for earlier in group[..<selectedPosition] {
+                skippedIndices.insert(earlier)
+            }
+            for later in group[(selectedPosition + 1)...] where !selectedPortalQuads.contains(later) {
+                coplanarAboveSelected.insert(later)
+            }
+        }
+
+        let invertComputePipeline = try invertSelectionMaskAlphaPipeline()
+
+        renderer.output.clearColor = MTLClearColor(red: 0.0, green: 0.0, blue: 0.0, alpha: 0.0)
+        renderer.output.color = .init(texture: scratchTexture)
+        try renderer.setMeshInstances(depthSeedMeshInstances, at: 1)
+
+        let seedDepthStencil = seedPlaneDepthStencilState
+        let coplanarDepthStencil = try portalQuadDepthStencilState()
+        let occluderQuadDepthStencil = occluderPortalQuadDepthStencilState
+
+        renderer.render(using: commandBuffer) { state in
+            state.encoder.setCullMode(.none)
+            state.encoder.setDepthStencilState(seedDepthStencil)
+            state.render(meshInstancesArrayIndex: 1, meshInstanceIndex: 0)
+            state.reset()
+
+            var depthMode = 0
+            for index in indices where !skippedIndices.contains(index) {
+                let targetMode: Int
+                if coplanarAboveSelected.contains(index) {
+                    targetMode = 2
+                } else if portalQuads.contains(index) {
+                    targetMode = 1
+                } else {
+                    targetMode = 0
+                }
+
+                if targetMode != depthMode {
+                    depthMode = targetMode
+                    switch targetMode {
+                    case 2:
+                        state.encoder.setDepthStencilState(coplanarDepthStencil)
+                    case 1:
+                        state.encoder.setDepthStencilState(occluderQuadDepthStencil)
+                    default:
+                        state.reset()
+                    }
+                }
+                state.render(meshInstancesArrayIndex: 0, meshInstanceIndex: index)
+            }
+            state.reset()
+        }
+
+        guard let computeEncoder = commandBuffer.makeComputeCommandEncoder() else {
+            return
+        }
+        computeEncoder.label = "Invert Portal Selection Mask Alpha"
+        computeEncoder.setComputePipelineState(invertComputePipeline)
+        computeEncoder.setTexture(scratchTexture, index: 0)
+        computeEncoder.setTexture(selectionMaskTexture, index: 1)
+        computeEncoder.dispatchThreads(
+            MTLSize(width: selectionMaskTexture.width, height: selectionMaskTexture.height, depth: 1),
+            threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1)
+        )
+        computeEncoder.endEncoding()
     }
 
     private func colorAdjustTilePipelineState(for pixelFormat: MTLPixelFormat, rasterSampleCount: Int) throws -> any MTLRenderPipelineState

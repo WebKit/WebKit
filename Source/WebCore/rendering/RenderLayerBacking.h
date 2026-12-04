@@ -131,6 +131,10 @@ public:
     GraphicsLayer* viewportClippingOrAnchorLayer() const LIFETIME_BOUND { return m_viewportClippingLayer.get() ?: viewportAnchorLayer(); }
 
     GraphicsLayer* foregroundLayer() const LIFETIME_BOUND { return m_foregroundLayer.get(); }
+#if ENABLE(SPATIAL_PORTAL)
+    GraphicsLayer* portalSelectionLayer() const LIFETIME_BOUND { return m_portalSelectionLayer.get(); }
+    GraphicsLayer* portalSelectionMaskLayer() const LIFETIME_BOUND { return m_portalSelectionMaskLayer.get(); }
+#endif
     GraphicsLayer* backgroundLayer() const LIFETIME_BOUND { return m_backgroundLayer.get(); }
     bool backgroundLayerPaintsFixedRootBackground() const { return m_backgroundLayerPaintsFixedRootBackground; }
 
@@ -301,6 +305,7 @@ public:
 
 #if ENABLE(SPATIAL_PORTAL)
     SpatialPortalController* hostingSpatialPortalController() const;
+    SpatialPortalController* promotedChildPortalController() const;
     void updateHostedPromotedChildren();
 #endif
 
@@ -403,6 +408,9 @@ private:
 #if ENABLE(MODEL_PROCESS)
     bool updateContentsContainmentLayer();
 #endif
+#if ENABLE(SPATIAL_PORTAL)
+    bool updatePortalSelectionLayers(bool needsPortalSelectionLayers);
+#endif
     bool updateMaskingLayer(bool hasMask, bool hasClipPath);
     void updateReflectionLayer();
     bool updateTransformFlatteningLayer(const RenderLayer* compositingAncestor);
@@ -443,7 +451,6 @@ private:
     void configureSpatialPortalLayer(SpatialPortalController&);
     void updatePortalPromotedChildren(SpatialPortalController&);
     void updateIsHostedInSpatialPortalScene();
-    SpatialPortalController* promotedChildPortalController() const;
 #endif
     void updateTransform(const Style::ComputedStyle&);
     void updateChildrenTransformAndAnchorPoint(const LayoutRect& primaryGraphicsLayerRect, LayoutSize offsetFromParentGraphicsLayer);
@@ -530,6 +537,10 @@ private:
     RefPtr<GraphicsLayer> m_contentsContainmentLayer; // Only used if we have a background layer; takes the transform.
     RefPtr<GraphicsLayer> m_graphicsLayer;
     RefPtr<GraphicsLayer> m_foregroundLayer; // Only used in cases where we need to draw the foreground separately.
+#if ENABLE(SPATIAL_PORTAL)
+    RefPtr<GraphicsLayer> m_portalSelectionLayer;
+    RefPtr<GraphicsLayer> m_portalSelectionMaskLayer;
+#endif
 
     // A composited SVG child splits its container's DOM-order paint list (childrenInDOMOrderForSVG) at its
     // index. Non-composited content painting after a composited child goes into a single overlay

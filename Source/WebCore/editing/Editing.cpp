@@ -1606,14 +1606,42 @@ EnclosingLayerInfomation computeEnclosingLayer(const SimpleRange& range)
     if (!endLayer)
         return { };
 
+#if ENABLE(SPATIAL_PORTAL)
+    bool selectionInHostedPortalChild = false;
+    if (CheckedPtr portalLayer = startLayer->enclosingSpatialPortalLayerIfHosted()) {
+        startLayer = WTF::move(portalLayer);
+        selectionInHostedPortalChild = true;
+    }
+    if (CheckedPtr portalLayer = endLayer->enclosingSpatialPortalLayerIfHosted()) {
+        endLayer = WTF::move(portalLayer);
+        selectionInHostedPortalChild = true;
+    }
+#endif
+
     for (CheckedPtr layer = startLayer->commonAncestorWithLayer(*endLayer); layer; layer = layer->enclosingContainingBlockLayer(CrossFrameBoundaries::Yes)) {
         if (!layer->isComposited())
             continue;
 
-        RefPtr graphicsLayer = [layer] -> RefPtr<GraphicsLayer> {
+#if ENABLE(SPATIAL_PORTAL)
+        if (layer->enclosingSpatialPortalLayerIfHosted())
+            continue;
+#endif
+
+        RefPtr graphicsLayer = [layer
+#if ENABLE(SPATIAL_PORTAL)
+            , selectionInHostedPortalChild
+#endif
+        ] -> RefPtr<GraphicsLayer> {
             auto* backing = layer->backing();
             if (auto* scrolledContentsLayer = backing->scrolledContentsLayer())
                 return scrolledContentsLayer;
+
+#if ENABLE(SPATIAL_PORTAL)
+            if (selectionInHostedPortalChild) {
+                if (auto* portalSelectionLayer = backing->portalSelectionLayer())
+                    return portalSelectionLayer;
+            }
+#endif
 
             if (auto* foregroundLayer = backing->foregroundLayer())
                 return foregroundLayer;

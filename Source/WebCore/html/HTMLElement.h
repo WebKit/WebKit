@@ -28,6 +28,7 @@
 namespace WebCore {
 
 class ElementInternals;
+class FloatQuad;
 class FormListedElement;
 class FormAssociatedElement;
 class HTMLButtonElement;
@@ -166,7 +167,7 @@ public:
     bool isValidCommandType(const CommandType) override;
     bool handleCommandInternal(HTMLButtonElement& invoker, const CommandType&) override;
 
-    static SelectionRenderingBehavior selectionRenderingBehavior(const Node*);
+    static SelectionRenderingBehavior selectionRenderingBehavior(const Node*, const FloatQuad&);
 
 protected:
     HTMLElement(const QualifiedName& tagName, Document&, OptionSet<TypeFlag> = { });

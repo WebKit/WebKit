@@ -90,6 +90,8 @@
 #include "PseudoClassChangeInvalidation.h"
 #include "RenderBlock.h"
 #include "RenderElement.h"
+#include "RenderElementInlines.h"
+#include "RenderLayer.h"
 #include "ScriptController.h"
 #include "ScriptDisallowedScope.h"
 #include "ScriptElement.h"
@@ -1571,9 +1573,25 @@ void HTMLElement::setPopover(const AtomString& value)
     setAttributeWithoutSynchronization(HTMLNames::popoverAttr, value);
 }
 
-SelectionRenderingBehavior HTMLElement::selectionRenderingBehavior(const Node* node)
+SelectionRenderingBehavior HTMLElement::selectionRenderingBehavior(const Node* node, const FloatQuad& quad)
 {
-    return ImageOverlay::isOverlayText(node) ? SelectionRenderingBehavior::UseIndividualQuads : SelectionRenderingBehavior::CoalesceBoundingRects;
+    if (ImageOverlay::isOverlayText(node))
+        return SelectionRenderingBehavior::UseIndividualQuads;
+
+#if ENABLE(SPATIAL_PORTAL)
+    if (node && !quad.isRectilinear()) {
+        if (CheckedPtr renderer = node->renderer()) {
+            for (CheckedPtr layer = renderer->enclosingLayer(); layer; layer = layer->parent()) {
+                if (RefPtr element = layer->renderer().element(); element && element->spatialPortalController())
+                    return SelectionRenderingBehavior::UseIndividualQuads;
+            }
+        }
+    }
+#else
+    UNUSED_PARAM(quad);
+#endif
+
+    return SelectionRenderingBehavior::CoalesceBoundingRects;
 }
 
 } // namespace WebCore

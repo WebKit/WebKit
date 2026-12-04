@@ -59,6 +59,9 @@
 #include "HTMLNames.h"
 #include "HTMLPlugInElement.h"
 #include "HTMLVideoElement.h"
+#if ENABLE(VIDEO)
+#include "HostingContext.h"
+#endif
 #include "ImageObserver.h"
 #include "InspectorInstrumentation.h"
 #include "LayerAncestorClippingStack.h"
@@ -387,6 +390,9 @@ RenderLayerBacking::~RenderLayerBacking()
     updateDescendantClippingLayer(false);
     clearOverflowControlsLayers();
     updateForegroundLayer(false);
+#if ENABLE(SPATIAL_PORTAL)
+    updatePortalSelectionLayers(false);
+#endif
     clearSVGSegmentLayers();
     updateBackgroundLayer(false);
     updateMaskingLayer(false, false);
@@ -782,6 +788,12 @@ void RenderLayerBacking::destroyGraphicsLayers()
     GraphicsLayer::unparentAndClear(m_viewportClippingLayer);
     GraphicsLayer::unparentAndClear(m_contentsContainmentLayer);
     GraphicsLayer::unparentAndClear(m_foregroundLayer);
+#if ENABLE(SPATIAL_PORTAL)
+    if (m_portalSelectionLayer)
+        m_portalSelectionLayer->setMaskLayer(nullptr);
+    GraphicsLayer::clear(m_portalSelectionMaskLayer);
+    GraphicsLayer::unparentAndClear(m_portalSelectionLayer);
+#endif
     clearSVGSegmentLayers();
     GraphicsLayer::unparentAndClear(m_backgroundLayer);
     GraphicsLayer::unparentAndClear(m_childContainmentLayer);
@@ -1448,6 +1460,16 @@ bool RenderLayerBacking::updateConfiguration(const RenderLayer* compositingAnces
     if (updateForegroundLayer(compositor->needsContentsCompositingLayer(owningLayer)))
         layerConfigChanged = true;
 
+#if ENABLE(SPATIAL_PORTAL)
+#if PLATFORM(IOS_FAMILY)
+    bool needsPortalSelectionLayers = RenderLayerCompositor::isSpatialPortal(renderer);
+#else
+    bool needsPortalSelectionLayers = false;
+#endif
+    if (updatePortalSelectionLayers(needsPortalSelectionLayers))
+        layerConfigChanged = true;
+#endif
+
     // SVG overlay segment layers depend on which children composited this pass, so recompute after
     // foreground (the two are mutually exclusive for SVG, see updatePaintingPhases).
     if (updateSVGSegmentLayers())
@@ -2087,6 +2109,31 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
         foregroundLayer->setOffsetFromRenderer(foregroundOffset, needsDisplayOnOffsetChange);
     }
 
+#if ENABLE(SPATIAL_PORTAL)
+    if (RefPtr portalSelectionLayer = m_portalSelectionLayer) {
+        FloatSize selectionSize;
+        FloatSize selectionOffset;
+        auto needsDisplayOnOffsetChange = GraphicsLayer::ShouldSetNeedsDisplay::DoNotSet;
+        computeForegroundLikeGeometry(selectionSize, selectionOffset, needsDisplayOnOffsetChange);
+
+        portalSelectionLayer->setPosition({ });
+        portalSelectionLayer->setSize(selectionSize);
+        portalSelectionLayer->setOffsetFromRenderer(selectionOffset, GraphicsLayer::ShouldSetNeedsDisplay::DoNotSet);
+
+        if (RefPtr portalSelectionMaskLayer = m_portalSelectionMaskLayer) {
+            portalSelectionMaskLayer->setPosition({ });
+            portalSelectionMaskLayer->setSize(selectionSize);
+            FloatRect maskContentsRect { { }, selectionSize };
+            if (CheckedPtr renderBox = dynamicDowncast<RenderBox>(renderer)) {
+                maskContentsRect = snapRectToDevicePixelsIfNeeded(renderBox->paddingBoxRect(), renderer);
+                maskContentsRect.move(-selectionOffset);
+            }
+            portalSelectionMaskLayer->setContentsRect(maskContentsRect);
+            portalSelectionMaskLayer->setContentsClippingRect(FloatRoundedRect(maskContentsRect));
+        }
+    }
+#endif
+
     if (!m_svgPaintOrderSegments.isEmpty()) {
         FloatSize foregroundLikeSize;
         FloatSize foregroundLikeOffset;
@@ -2246,17 +2293,99 @@ void RenderLayerBacking::configureSpatialPortalLayer(SpatialPortalController& co
     updateContentsRects();
     CheckedRef renderer = this->renderer();
     auto portalBackgroundColor = blendSourceOver(renderer->theme().systemColor(CSSValueID::Canvas, renderer->styleColorOptions(StyleColorOptionsPurpose::Rendering)), rendererBackgroundColor());
-    controller.configureGraphicsLayer(protect(*m_graphicsLayer), portalBackgroundColor);
+    controller.configureGraphicsLayer(protect(*m_graphicsLayer), portalBackgroundColor, m_portalSelectionLayer.get(), m_portalSelectionMaskLayer.get());
     controller.sizeMayHaveChanged();
 }
 
 static bool collectPortalHostedLayers(RenderLayer& promotedChild, NodeIdentifier rootNodeID, RenderLayer& layer, const FloatPoint& childOriginInPortal, const FloatSize& childSize, Vector<PortalPromotedChild>& children)
 {
     if (auto* backing = layer.backing()) {
-        if (backing->foregroundLayer() || backing->backgroundLayer() || backing->hasClippingLayer() || backing->hasAncestorClippingLayers() || backing->scrollContainerLayer() || backing->hasMaskLayer() || backing->viewportClippingOrAnchorLayer() || backing->overflowControlsContainer())
+#if ENABLE(VIDEO)
+        CheckedPtr renderVideo = dynamicDowncast<RenderVideo>(layer.renderer());
+        bool isHostedVideo = renderVideo && renderVideo->shouldDisplayVideo() && renderVideo->supportsAcceleratedRendering();
+#else
+        bool isHostedVideo = false;
+#endif
+        if ((!isHostedVideo && backing->foregroundLayer()) || backing->backgroundLayer() || backing->hasClippingLayer() || backing->hasAncestorClippingLayers() || backing->scrollContainerLayer() || backing->hasMaskLayer() || backing->viewportClippingOrAnchorLayer() || backing->overflowControlsContainer())
             return false;
 
         RefPtr graphicsLayer = backing->graphicsLayer();
+#if ENABLE(VIDEO)
+        if (isHostedVideo && compositedWithOwnBackingStore(layer)) {
+            RefPtr videoElement = dynamicDowncast<HTMLVideoElement>(layer.renderer().element());
+            if (!videoElement || backing->tiledBacking() || !SpatialPortalController::canHostPromotedChild(layer.renderer()))
+                return false;
+
+            auto transform = SpatialPortalController::transformForHostedLayer(layer, promotedChild);
+            if (!transform)
+                return false;
+
+            FloatSize rootOffset;
+            if (&layer == &promotedChild)
+                rootOffset = graphicsLayer->offsetFromRenderer() + backing->subpixelOffsetFromRenderer();
+
+            if (graphicsLayer->drawsContent() && layer.hasVisibleBoxDecorationsOrBackground()) {
+                FloatRect quadRect { { }, graphicsLayer->size() };
+                quadRect.move(rootOffset);
+                children.append({
+                    .nodeID = videoElement->nodeIdentifier(),
+                    .rootNodeID = rootNodeID,
+                    .kind = PortalHostedLayerKind::Content,
+                    .layer = *graphicsLayer,
+                    .quadRectInChildSpace = quadRect,
+                    .childOriginInPortal = childOriginInPortal,
+                    .childSize = childSize,
+                    .transform = *transform,
+                });
+            }
+
+            FloatRect videoRect { backing->contentsBox() };
+            videoRect.move(rootOffset);
+            if (!videoRect.isEmpty()) {
+                std::optional<MediaPlayerIdentifier> mediaPlayerIdentifier;
+                if (RefPtr player = videoElement->player())
+                    mediaPlayerIdentifier = player->identifier();
+                uint32_t contextID = videoElement->layerHostingContext().contextID;
+                std::optional<uint32_t> videoLayerHostingContextID;
+                if (contextID)
+                    videoLayerHostingContextID = contextID;
+
+                float cornerRadius = 0;
+                auto radii = graphicsLayer->contentsClippingRect().radii();
+                if (!radii.isZero())
+                    cornerRadius = std::max(radii.topLeft().width(), radii.topLeft().height());
+
+                children.append({
+                    .nodeID = videoElement->nodeIdentifier(),
+                    .rootNodeID = rootNodeID,
+                    .kind = PortalHostedLayerKind::Video,
+                    .layer = *graphicsLayer,
+                    .quadRectInChildSpace = videoRect,
+                    .childOriginInPortal = childOriginInPortal,
+                    .childSize = childSize,
+                    .transform = *transform,
+                    .videoMediaPlayerIdentifier = mediaPlayerIdentifier,
+                    .videoLayerHostingContextID = videoLayerHostingContextID,
+                    .cornerRadius = cornerRadius,
+                });
+            }
+
+            if (RefPtr foregroundLayer = backing->foregroundLayer(); foregroundLayer && foregroundLayer->drawsContent()) {
+                FloatRect foregroundRect { { }, foregroundLayer->size() };
+                foregroundRect.move(rootOffset);
+                children.append({
+                    .nodeID = videoElement->nodeIdentifier(),
+                    .rootNodeID = rootNodeID,
+                    .kind = PortalHostedLayerKind::Foreground,
+                    .layer = *foregroundLayer,
+                    .quadRectInChildSpace = foregroundRect,
+                    .childOriginInPortal = childOriginInPortal,
+                    .childSize = childSize,
+                    .transform = *transform,
+                });
+            }
+        } else
+#endif
         if (compositedWithOwnBackingStore(layer) && graphicsLayer->drawsContent()) {
             RefPtr element = layer.renderer().element();
             if (!element || backing->tiledBacking() || !SpatialPortalController::canHostPromotedChild(layer.renderer()))
@@ -2273,6 +2402,7 @@ static bool collectPortalHostedLayers(RenderLayer& promotedChild, NodeIdentifier
             children.append({
                 .nodeID = element->nodeIdentifier(),
                 .rootNodeID = rootNodeID,
+                .kind = PortalHostedLayerKind::Content,
                 .layer = *graphicsLayer,
                 .quadRectInChildSpace = quadRect,
                 .childOriginInPortal = childOriginInPortal,
@@ -3435,6 +3565,45 @@ bool RenderLayerBacking::updateForegroundLayer(bool needsForegroundLayer)
     return layerChanged;
 }
 
+#if ENABLE(SPATIAL_PORTAL)
+bool RenderLayerBacking::updatePortalSelectionLayers(bool needsPortalSelectionLayers)
+{
+    bool layerChanged = false;
+    if (needsPortalSelectionLayers) {
+        if (!m_portalSelectionLayer) {
+            auto layerName = makeString(protect(m_owningLayer)->name(), " (portal selection)"_s);
+            m_portalSelectionLayer = createGraphicsLayer(layerName);
+            Ref selectionLayer = *m_portalSelectionLayer;
+            selectionLayer->setDrawsContent(false);
+            selectionLayer->setPaintingPhase({ });
+            layerChanged = true;
+        }
+        if (!m_portalSelectionMaskLayer) {
+            auto maskName = makeString(protect(m_owningLayer)->name(), " (portal selection mask)"_s);
+            m_portalSelectionMaskLayer = createGraphicsLayer(maskName);
+            Ref maskLayer = *m_portalSelectionMaskLayer;
+            maskLayer->setDrawsContent(false);
+            maskLayer->setPaintingPhase({ });
+            layerChanged = true;
+        }
+    } else {
+        if (m_portalSelectionLayer) {
+            m_portalSelectionLayer->setMaskLayer(nullptr);
+            willDestroyLayer(m_portalSelectionLayer.get());
+            GraphicsLayer::unparentAndClear(m_portalSelectionLayer);
+            layerChanged = true;
+        }
+        if (m_portalSelectionMaskLayer) {
+            willDestroyLayer(m_portalSelectionMaskLayer.get());
+            GraphicsLayer::clear(m_portalSelectionMaskLayer);
+            layerChanged = true;
+        }
+    }
+
+    return layerChanged;
+}
+#endif
+
 bool RenderLayerBacking::updateBackgroundLayer(bool needsBackgroundLayer)
 {
     bool layerChanged = false;
@@ -4266,7 +4435,7 @@ bool RenderLayerBacking::containsPaintedContent(PaintedContentsInfo& contentsInf
     // and set background color on the layer in that case, instead of allocating backing store and painting.
 #if ENABLE(VIDEO)
     if (auto* renderVideo = dynamicDowncast<RenderVideo>(renderer()); renderVideo && renderVideo->shouldDisplayVideo())
-        return m_owningLayer.hasVisibleBoxDecorationsOrBackground() || (!(renderVideo->supportsAcceleratedRendering()) && m_requiresOwnBackingStore);
+        return m_owningLayer.hasVisibleBoxDecorationsOrBackground() || m_foregroundLayer || (!(renderVideo->supportsAcceleratedRendering()) && m_requiresOwnBackingStore);
 #endif
 
 #if ENABLE(WEBGL) || ENABLE(OFFSCREEN_CANVAS)

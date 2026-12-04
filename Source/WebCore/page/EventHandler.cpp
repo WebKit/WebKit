@@ -1020,8 +1020,8 @@ VisiblePosition EventHandler::selectionExtentRespectingEditingBoundary(const Vis
         if (!editableRenderer)
             return VisiblePosition();
 
-        FloatPoint absolutePoint = targetRenderer->localToAbsolute(FloatPoint(selectionEndPoint));
-        selectionEndPoint = editableRenderer->absoluteToLocal(absolutePoint);
+        FloatPoint absolutePoint = targetRenderer->localToAbsolute(FloatPoint(selectionEndPoint), MapCoordinatesMode::UseTransforms);
+        selectionEndPoint = editableRenderer->absoluteToLocal(absolutePoint, MapCoordinatesMode::UseTransforms);
         adjustedTarget = editableElement;
     }
 
@@ -1224,7 +1224,8 @@ void EventHandler::updateSelectionForMouseDrag(const HitTestResult& hitTestResul
     if (!HTMLElement::shouldExtendSelectionToTargetNode(*target, m_frame->selection().selection()))
         return;
 
-    VisiblePosition targetPosition = selectionExtentRespectingEditingBoundary(m_frame->selection().selection(), hitTestResult.localPoint(), target.get());
+    RefPtr hitNode = hitTestResult.innerNonSharedNode() ? hitTestResult.innerNonSharedNode() : target.get();
+    VisiblePosition targetPosition = selectionExtentRespectingEditingBoundary(m_frame->selection().selection(), hitTestResult.localPoint(), hitNode.get());
 
     // Don't modify the selection if we're not on a node.
     if (targetPosition.isNull())

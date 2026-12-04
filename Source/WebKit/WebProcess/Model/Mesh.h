@@ -47,6 +47,10 @@
 #include <IOSurface/IOSurfaceRef.h>
 #include <WebCore/FloatRect.h>
 #include <WebCore/FloatSize.h>
+#if ENABLE(VIDEO)
+#include <WebCore/MediaPlayerIdentifier.h>
+#endif
+#include <WebCore/PortalTransform.h>
 #include <WebCore/TransformationMatrix.h>
 #endif
 
@@ -79,11 +83,18 @@ namespace WebKit {
 struct PortalChildQuad {
     WebCore::NodeIdentifier nodeID;
     WebCore::NodeIdentifier rootNodeID;
-    ImageBufferSetIdentifier bufferSet;
+    WebCore::PortalHostedLayerKind kind { WebCore::PortalHostedLayerKind::Content };
+    std::optional<ImageBufferSetIdentifier> bufferSet;
+#if ENABLE(VIDEO)
+    std::optional<WebCore::MediaPlayerIdentifier> mediaPlayerIdentifier;
+#endif
     bool isOpaque { false };
     WebCore::FloatRect quadRectInChildSpace;
     WebCore::FloatPoint childOriginInPortal;
+    WebCore::FloatSize childSize;
     WebCore::TransformationMatrix transform;
+    std::optional<WebCore::NodeIdentifier> anchorNode;
+    WebCore::TransformationMatrix anchorPlacementTransform;
 
     bool operator==(const PortalChildQuad&) const = default;
 };
@@ -139,6 +150,10 @@ public:
     virtual void setPortalChildTransform(WebCore::NodeIdentifier, const WebModel::Float4x4&) { }
 #if PLATFORM(COCOA)
     virtual void setPortalChildQuads(Vector<PortalChildQuad>&&) { }
+    virtual void setSelectedPortalChild(std::optional<WebCore::NodeIdentifier>) { }
+    virtual void setSelectedPortalContentTextures(Vector<WebModel::TypedResourceId>&&) { }
+    virtual void updateSelectionOcclusionMaskBuffers(unsigned, unsigned, CompletionHandler<void(Vector<MachSendRight>&&)>&& callback) { callback({ }); }
+    virtual Vector<MachSendRight> updateSelectionOcclusionMaskBuffers(WebModel::ResizeMeshDescriptor&&) { return { }; }
     virtual bool updatePortalContentTexture(const WebModel::TypedResourceId&, IOSurfaceRef, bool, uint64_t) { return false; }
     virtual void removePortalContentTexture(uint64_t) { }
     virtual void clearPortalContentTextures() { }
@@ -159,6 +174,7 @@ public:
     virtual std::optional<WebModel::Float4x4> entityTransform() const = 0;
 #if ENABLE(SPATIAL_PORTAL)
     virtual std::optional<WebModel::Float4x4> resolvedPortalTransform() const = 0;
+    virtual std::optional<WebCore::TransformationMatrix> anchoredPromotedChildTransform(WebCore::NodeIdentifier) const { return std::nullopt; }
 #endif
     virtual Vector<MachSendRight> ioSurfaceHandles() { return { }; }
     // A copy of the contents of the render buffer, as the render buffer is drawn to again.

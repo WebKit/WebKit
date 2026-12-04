@@ -1,0 +1,3 @@
+
+PASS Selection and editable carets in promoted children render as 3D selection overlays in the ModelProcess portal scene
+

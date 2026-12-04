@@ -30,6 +30,9 @@
 
 #ifdef __cplusplus
 #include "ImageBufferSetIdentifier.h"
+#if ENABLE(VIDEO)
+#include <WebCore/MediaPlayerIdentifier.h>
+#endif
 #include <WebCore/SharedMemory.h>
 #include <WebCore/WebGPUCppAPI.h>
 #include <WebKit/Float3.h>
@@ -502,11 +505,13 @@ NS_SWIFT_SENDABLE
 
 - (nullable id<MTLCommandBuffer>)commandBuffer;
 - (void)renderWithTexture:(id<MTLTexture>)texture commandBuffer:(id<MTLCommandBuffer>)commandBuffer;
+- (void)renderWithTexture:(id<MTLTexture>)texture selectionMaskTexture:(nullable id<MTLTexture>)selectionMaskTexture commandBuffer:(id<MTLCommandBuffer>)commandBuffer;
 - (void)updateMesh:(NSArray<WKBridgeUpdateMesh *> *)descriptor forNode:(uint64_t)node;
 - (void)removeNode:(uint64_t)node;
 - (void)updateTexture:(NSArray<WKBridgeUpdateTexture *> *)descriptor;
 - (BOOL)updatePortalContentTexture:(WKBridgeTypedResourceId *)identifier texture:(id<MTLTexture>)texture forceOpaque:(BOOL)forceOpaque;
 - (void)setPortalContentOrder:(NSArray<WKBridgeTypedResourceId *> *)identifiers;
+- (void)setSelectedPortalContentTextures:(NSArray<WKBridgeTypedResourceId *> *)identifiers;
 - (void)updateMaterial:(NSArray<WKBridgeUpdateMaterial *> *)descriptor;
 - (BOOL)processRemovals:(NSArray<WKBridgeTypedResourceId *> *)meshRemovals materialRemovals:(NSArray<WKBridgeTypedResourceId *> *)materialRemovals  textureRemovals:(NSArray<WKBridgeTypedResourceId *> *)textureRemovals;
 - (void)setTransform:(simd_float4x4)transform;
@@ -787,7 +792,10 @@ struct TypedResourceId {
 inline constexpr size_t maximumPortalContentSources = 256;
 
 struct PortalContentSource {
-    WebKit::ImageBufferSetIdentifier bufferSet;
+    std::optional<WebKit::ImageBufferSetIdentifier> bufferSet;
+#if ENABLE(VIDEO)
+    std::optional<WebCore::MediaPlayerIdentifier> mediaPlayerIdentifier;
+#endif
     TypedResourceId textureIdentifier;
     bool isOpaque { false };
 

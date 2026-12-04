@@ -35,6 +35,9 @@
 #include "Document.h"
 #include "DocumentEventLoop.h"
 #include "DocumentPage.h"
+#include "Editing.h"
+#include "Editor.h"
+#include "EditorClient.h"
 #include "Element.h"
 #include "ElementInlines.h"
 #include "EnvironmentMapLoader.h"
@@ -42,12 +45,18 @@
 #include "EventListener.h"
 #include "EventLoop.h"
 #include "EventNames.h"
+#include "FrameSelection.h"
 #include "GraphicsLayer.h"
 #include "HTMLModelElement.h"
+#if ENABLE(VIDEO)
+#include "HTMLVideoElement.h"
+#endif
 #include "IntersectionObserver.h"
 #include "IntersectionObserverCallback.h"
 #include "IntersectionObserverEntry.h"
 #include "KeyframeEffectStack.h"
+#include "LocalFrame.h"
+#include "LocalFrameInlines.h"
 #include "Logging.h"
 #include "Model.h"
 #include "ModelPlayer.h"
@@ -58,6 +67,7 @@
 #include "NodeInlines.h"
 #include "Page.h"
 #include "PlaceholderModelPlayer.h"
+#include "RenderBlock.h"
 #include "RenderBox.h"
 #include "RenderBoxInlines.h"
 #include "RenderElementStyleInlines.h"
@@ -65,7 +75,9 @@
 #include "RenderLayerBacking.h"
 #include "RenderLayerModelObject.h"
 #include "ResourceError.h"
+#include "SelectionGeometry.h"
 #include "SharedBuffer.h"
+#include "SimpleRange.h"
 #include "StyleAnchorName.h"
 #include "StyleEnvironmentMap.h"
 #include "StylePortalTransform.h"
@@ -80,6 +92,10 @@
 #include <wtf/RefCounted.h>
 #include <wtf/Vector.h>
 #include <wtf/text/MakeString.h>
+
+#if ENABLE(TOUCH_EVENTS)
+#include "TouchEvent.h"
+#endif
 
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
 #include "Chrome.h"
@@ -107,7 +123,7 @@ public:
 
 private:
     explicit SpatialPortalEventListener(SpatialPortalController& controller)
-        : EventListener(EventListener::CPPEventListenerType)
+        : EventListener(EventListener::SpatialPortalEventListenerType)
         , m_controller(controller)
     { }
 
@@ -350,6 +366,7 @@ void SpatialPortalController::unregisterChildModel(HTMLModelElement& model)
         player->unload(nodeID);
 
     scheduleAnchorUpdate();
+    updateSelectionOcclusionState();
 
     if (m_hostedModels.isEmpty()) {
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
@@ -372,6 +389,7 @@ void SpatialPortalController::registerChildModel(HTMLModelElement& model)
 
     observePortalVisibility();
     scheduleAnchorUpdate();
+    updateSelectionOcclusionState();
 
     model.visibilityStateChanged();
 }
@@ -610,6 +628,7 @@ void SpatialPortalController::updatePortalTransform(const RenderBox& box)
 
     if (RefPtr player = m_modelPlayer)
         player->setPortalTransform(m_portalTransform);
+    notifySelectionProjectionChanged();
 }
 
 void SpatialPortalController::setPortalAction(PortalActionKind kind)
@@ -628,7 +647,19 @@ void SpatialPortalController::setPortalAction(PortalActionKind kind)
 void SpatialPortalController::updatePromotedChildren(Vector<PortalPromotedChild>&& children)
 {
     bool isUnchanged = std::ranges::equal(m_promotedChildren, children, [](auto& a, auto& b) {
-        return a.nodeID == b.nodeID && a.rootNodeID == b.rootNodeID && a.layer.get() == b.layer.get() && a.quadRectInChildSpace == b.quadRectInChildSpace && a.childOriginInPortal == b.childOriginInPortal && a.childSize == b.childSize && a.transform == b.transform;
+        return a.nodeID == b.nodeID
+            && a.rootNodeID == b.rootNodeID
+            && a.kind == b.kind
+            && a.layer.get() == b.layer.get()
+            && a.quadRectInChildSpace == b.quadRectInChildSpace
+            && a.childOriginInPortal == b.childOriginInPortal
+            && a.childSize == b.childSize
+            && a.transform == b.transform
+#if ENABLE(VIDEO)
+            && a.videoMediaPlayerIdentifier == b.videoMediaPlayerIdentifier
+            && a.videoLayerHostingContextID == b.videoLayerHostingContextID
+#endif
+            && a.cornerRadius == b.cornerRadius;
     });
     if (isUnchanged)
         return;
@@ -641,6 +672,7 @@ void SpatialPortalController::updatePromotedChildren(Vector<PortalPromotedChild>
         if (!hadPromotedChildren)
             observePortalVisibility();
         pushPromotedChildrenToPlayer();
+        notifySelectionProjectionChanged();
         return;
     }
 
@@ -700,12 +732,258 @@ void SpatialPortalController::hostedPromotedChildrenDidChange()
 
     if (auto* backing = renderer->layer()->backing())
         backing->updateHostedPromotedChildren();
+
+    updateSelectionOcclusionState();
+    notifySelectionProjectionChanged();
+}
+
+void SpatialPortalController::notifySelectionProjectionChanged()
+{
+    RefPtr element = m_portalElement;
+    if (!element)
+        return;
+
+    RefPtr frame = element->document().frame();
+    if (!frame)
+        return;
+
+    const auto& selection = frame->selection().selection();
+    RefPtr anchorNode = selection.start().anchorNode();
+    if (!anchorNode)
+        anchorNode = selection.anchor().anchorNode();
+    if (!anchorNode || !element->isShadowIncludingInclusiveAncestorOf(anchorNode.get()))
+        return;
+
+    frame->selection().setCaretRectNeedsUpdate();
+    if (auto* client = frame->editor().client())
+        client->respondToChangedSelection(frame.get());
+}
+
+void SpatialPortalController::setSelectedPromotedChild(std::optional<NodeIdentifier> rootNodeID)
+{
+    bool rootChanged = m_selectedPromotedChild != rootNodeID;
+    m_selectedPromotedChild = rootNodeID;
+#if ENABLE(MODEL_PROCESS)
+    UNUSED_PARAM(rootChanged);
+    updateSelectionOcclusionState();
+#else
+    if (rootChanged)
+        updateSelectionOcclusionState();
+#endif
+}
+
+void SpatialPortalController::updateSelectionOcclusionState()
+{
+    RefPtr player = m_modelPlayer;
+    if (!player)
+        return;
+
+    bool hasHostedSelectedChild = m_selectedPromotedChild && hostsPromotedChild(*m_selectedPromotedChild);
+#if ENABLE(MODEL_PROCESS)
+    player->setSelectedPortalPromotedChild(hasHostedSelectedChild ? m_selectedPromotedChild : std::nullopt);
+    player->setPortalHostedLayerSelections(hasHostedSelectedChild ? computeHostedLayerSelections() : Vector<PortalHostedLayerSelection> { });
+#else
+    bool hasPotentialOccluders = !m_hostedModels.isEmpty() || promotedChildRoots().size() > 1;
+    player->setSelectedPortalPromotedChild((hasHostedSelectedChild && hasPotentialOccluders) ? m_selectedPromotedChild : std::nullopt);
+#endif
+}
+
+Vector<PortalHostedLayerSelection> SpatialPortalController::computeHostedLayerSelections() const
+{
+    if (!m_selectedPromotedChild)
+        return { };
+
+    RefPtr element = m_portalElement;
+    if (!element)
+        return { };
+
+    RefPtr document = element->document();
+    document->updateLayoutIgnorePendingStylesheets();
+
+    RefPtr frame = document->frame();
+    if (!frame)
+        return { };
+
+    const auto& selection = frame->selection().selection();
+    if (selection.isNone())
+        return { };
+
+    auto selectedRootNodeID = *m_selectedPromotedChild;
+    Color tintColor = SRGBA<uint8_t> { 0, 122, 255, 255 };
+    if (selection.hasEditableStyle()) {
+        if (RefPtr editableRoot = selection.rootEditableElement(); editableRoot && editableRoot->renderer()) {
+            Color customColor = CaretBase::computeCaretColor(editableRoot->renderer()->style(), editableRoot.get());
+            if (customColor.isValid()) {
+                if (!customColor.isVisible())
+                    return { };
+                tintColor = customColor;
+            }
+        }
+    }
+
+    auto findOwningHostedNodeID = [&](const RenderObject& renderer) -> NodeIdentifier {
+        for (CheckedPtr layer = renderer.enclosingLayer(); layer; layer = layer->parent()) {
+            RefPtr layerElement = layer->renderer().element();
+            if (!layerElement)
+                continue;
+            auto candidateID = layerElement->nodeIdentifier();
+            if (m_promotedChildren.containsIf([&](const auto& child) { return child.rootNodeID == selectedRootNodeID && child.nodeID == candidateID; }))
+                return candidateID;
+            if (candidateID == selectedRootNodeID)
+                break;
+        }
+        return selectedRootNodeID;
+    };
+
+    auto clipAndOffsetInHostedLayer = [](const RenderObject* clipStart, const RenderLayerModelObject& hostedRenderer, const PortalPromotedChild& hostedChild, FloatRect rectInHostedRenderer) -> std::optional<FloatRect> {
+        for (CheckedPtr ancestor = clipStart ? clipStart->containingBlock() : nullptr; ancestor && ancestor != &hostedRenderer && !hostedRenderer.isDescendantOf(ancestor.get()); ancestor = ancestor->containingBlock()) {
+            if (!ancestor->hasNonVisibleOverflow())
+                continue;
+            FloatRect clipRect = ancestor->localToContainerQuad(FloatQuad(FloatRect(ancestor->overflowClipRect({ }))), &hostedRenderer, MapCoordinatesMode::UseTransforms).boundingBox();
+            rectInHostedRenderer.intersect(clipRect);
+            if (rectInHostedRenderer.isEmpty())
+                return std::nullopt;
+        }
+
+        FloatSize layerOffset;
+        if (RefPtr graphicsLayer = hostedChild.layer) {
+            layerOffset = graphicsLayer->offsetFromRenderer();
+            if (CheckedPtr layer = hostedRenderer.layer()) {
+                if (auto* backing = layer->backing())
+                    layerOffset += backing->subpixelOffsetFromRenderer();
+            }
+        }
+        rectInHostedRenderer.move(-layerOffset);
+        return rectInHostedRenderer;
+    };
+
+    auto mapLocalRectToHostedLayer = [&](const RenderObject& sourceRenderer, const FloatRect& localRect, const RenderLayerModelObject& hostedRenderer, const PortalPromotedChild& hostedChild) -> std::optional<FloatRect> {
+        FloatRect mapped = sourceRenderer.localToContainerQuad(FloatQuad(localRect), &hostedRenderer, MapCoordinatesMode::UseTransforms).boundingBox();
+        return clipAndOffsetInHostedLayer(&sourceRenderer, hostedRenderer, hostedChild, mapped);
+    };
+
+    Vector<PortalHostedLayerSelection> results;
+    auto ensureSelectionEntry = [&](NodeIdentifier nodeID) -> PortalHostedLayerSelection& {
+        auto index = results.findIf([&](const auto& item) {
+            return item.nodeID == nodeID;
+        });
+        if (index != notFound)
+            return results[index];
+        results.append(PortalHostedLayerSelection { .nodeID = nodeID, .tintColor = tintColor });
+        return results.last();
+    };
+
+    auto findPromotedChild = [&](NodeIdentifier nodeID) -> const PortalPromotedChild* {
+        auto index = m_promotedChildren.findIf([&](const auto& item) {
+            return item.rootNodeID == selectedRootNodeID && item.nodeID == nodeID && item.kind == PortalHostedLayerKind::Content;
+        });
+        return index != notFound ? &m_promotedChildren[index] : nullptr;
+    };
+
+    auto hostedRendererForNode = [](NodeIdentifier nodeID) -> RenderLayerModelObject* {
+        RefPtr nodeElement = dynamicDowncast<Element>(Node::fromIdentifier(nodeID));
+        return nodeElement ? dynamicDowncast<RenderLayerModelObject>(nodeElement->renderer()) : nullptr;
+    };
+
+    if (selection.isCaret() && selection.isContentEditable()) {
+        RenderBlock* caretPainter = nullptr;
+        LayoutRect localCaret = localCaretRectInRendererForCaretPainting(selection.visibleStart(), caretPainter);
+        if (caretPainter && !localCaret.isEmpty()) {
+            auto targetNodeID = findOwningHostedNodeID(*caretPainter);
+            if (const auto* hostedChild = findPromotedChild(targetNodeID)) {
+                if (CheckedPtr hostedRenderer = hostedRendererForNode(targetNodeID)) {
+                    FloatRect caretFloatRect(localCaret);
+                    if (caretFloatRect.width() < 2)
+                        caretFloatRect.setWidth(2);
+                    if (auto mapped = mapLocalRectToHostedLayer(*caretPainter, caretFloatRect, *hostedRenderer, *hostedChild))
+                        ensureSelectionEntry(targetNodeID).caretRect = *mapped;
+                }
+            }
+        }
+    } else if (selection.isRange()) {
+        if (auto selectedRange = selection.toNormalizedRange()) {
+            RefPtr<Node> clipAnchorNode = selection.rootEditableElement();
+            if (!clipAnchorNode)
+                clipAnchorNode = selectedRange->start.container.ptr();
+            CheckedPtr clipRenderer = clipAnchorNode ? clipAnchorNode->renderer() : nullptr;
+            auto targetNodeID = clipRenderer ? findOwningHostedNodeID(*clipRenderer) : selectedRootNodeID;
+            if (const auto* hostedChild = findPromotedChild(targetNodeID)) {
+                if (CheckedPtr hostedRenderer = hostedRendererForNode(targetNodeID)) {
+                    auto geometries = RenderObject::collectSelectionGeometries(*selectedRange).geometries;
+                    for (const auto& geometry : geometries) {
+                        FloatRect unprojected = hostedRenderer->absoluteToLocalQuad(geometry.quad(), MapCoordinatesMode::UseTransforms).boundingBox();
+                        if (unprojected.isEmpty())
+                            continue;
+                        if (auto mapped = clipAndOffsetInHostedLayer(clipRenderer.get(), *hostedRenderer, *hostedChild, unprojected))
+                            ensureSelectionEntry(targetNodeID).highlightRects.append(*mapped);
+                    }
+                }
+            }
+
+            RenderBlock* startPainter = nullptr;
+            LayoutRect startLocalCaret = localCaretRectInRendererForCaretPainting(selection.visibleStart(), startPainter);
+            if (startPainter && !startLocalCaret.isEmpty()) {
+                auto startNodeID = findOwningHostedNodeID(*startPainter);
+                if (const auto* hostedChild = findPromotedChild(startNodeID)) {
+                    if (CheckedPtr hostedRenderer = hostedRendererForNode(startNodeID)) {
+                        FloatRect caretFloatRect(startLocalCaret);
+                        if (caretFloatRect.width() < 2)
+                            caretFloatRect.setWidth(2);
+                        if (auto mapped = mapLocalRectToHostedLayer(*startPainter, caretFloatRect, *hostedRenderer, *hostedChild))
+                            ensureSelectionEntry(startNodeID).startGrabberCaretRect = *mapped;
+                    }
+                }
+            }
+
+            RenderBlock* endPainter = nullptr;
+            LayoutRect endLocalCaret = localCaretRectInRendererForCaretPainting(selection.visibleEnd(), endPainter);
+            if (endPainter && !endLocalCaret.isEmpty()) {
+                auto endNodeID = findOwningHostedNodeID(*endPainter);
+                if (const auto* hostedChild = findPromotedChild(endNodeID)) {
+                    if (CheckedPtr hostedRenderer = hostedRendererForNode(endNodeID)) {
+                        FloatRect caretFloatRect(endLocalCaret);
+                        if (caretFloatRect.width() < 2)
+                            caretFloatRect.setWidth(2);
+                        if (auto mapped = mapLocalRectToHostedLayer(*endPainter, caretFloatRect, *hostedRenderer, *hostedChild))
+                            ensureSelectionEntry(endNodeID).endGrabberCaretRect = *mapped;
+                    }
+                }
+            }
+        }
+    }
+
+    if (frame->editor().hasComposition()) {
+        if (auto compositionRange = frame->editor().compositionRange()) {
+            CheckedPtr compositionRenderer = compositionRange->start.container->renderer();
+            auto targetNodeID = compositionRenderer ? findOwningHostedNodeID(*compositionRenderer) : selectedRootNodeID;
+            if (const auto* hostedChild = findPromotedChild(targetNodeID)) {
+                if (CheckedPtr hostedRenderer = hostedRendererForNode(targetNodeID)) {
+                    for (const auto& geometry : RenderObject::collectSelectionGeometries(*compositionRange).geometries) {
+                        FloatRect unprojected = hostedRenderer->absoluteToLocalQuad(geometry.quad(), MapCoordinatesMode::UseTransforms).boundingBox();
+                        if (unprojected.isEmpty())
+                            continue;
+                        if (auto mapped = clipAndOffsetInHostedLayer(compositionRenderer.get(), *hostedRenderer, *hostedChild, unprojected))
+                            ensureSelectionEntry(targetNodeID).highlightRects.append(*mapped);
+                    }
+                }
+            }
+        }
+    }
+
+    results.removeAllMatching([](const auto& item) {
+        return item.isEmpty();
+    });
+    return results;
 }
 
 void SpatialPortalController::promotedChildDidPaint()
 {
     if (RefPtr player = m_modelPlayer)
         player->portalPromotedChildDidPaint();
+#if ENABLE(MODEL_PROCESS)
+    if (m_selectedPromotedChild)
+        updateSelectionOcclusionState();
+#endif
 }
 
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
@@ -930,6 +1208,14 @@ bool SpatialPortalController::refreshPromotedChildTransforms()
     bool didChange = false;
     bool isAnimating = false;
     for (auto& child : m_promotedChildren) {
+#if ENABLE(VIDEO)
+        if (child.kind == PortalHostedLayerKind::Video) {
+            if (RefPtr video = dynamicDowncast<HTMLVideoElement>(Node::fromIdentifier(child.nodeID))) {
+                if (!video->paused() && !video->ended())
+                    isAnimating = true;
+            }
+        }
+#endif
         CheckedPtr layer = layerForNode(child.nodeID);
         CheckedPtr promotedChild = layerForNode(child.rootNodeID);
         if (!layer || !promotedChild)
@@ -946,6 +1232,7 @@ bool SpatialPortalController::refreshPromotedChildTransforms()
     if (didChange) {
         if (RefPtr player = m_modelPlayer)
             player->setPortalPromotedChildren(m_promotedChildren);
+        notifySelectionProjectionChanged();
     }
 
     return isAnimating;
@@ -1159,11 +1446,42 @@ void SpatialPortalController::handleGestureEvent(Event& event)
 
     m_interactionGesture.handleEvent(*element, *player, event, [&](FloatPoint) {
         RefPtr target = dynamicDowncast<Element>(event.target());
-        if (target == element)
-            return true;
+        if (target != element) {
+            RefPtr model = dynamicDowncast<HTMLModelElement>(target);
+            if (!model || model->lastRegisteredPortalController() != this)
+                return false;
+        }
 
-        RefPtr model = dynamicDowncast<HTMLModelElement>(target);
-        return model && model->lastRegisteredPortalController() == this;
+#if ENABLE(TOUCH_EVENTS)
+        if (RefPtr touchEvent = dynamicDowncast<TouchEvent>(event)) {
+            if (RefPtr frame = element->document().frame()) {
+                const auto& selection = frame->selection().selection();
+                if (RefPtr anchorNode = selection.start().anchorNode(); anchorNode && element->isShadowIncludingInclusiveAncestorOf(anchorNode.get())) {
+                    FloatPoint touchPoint(touchEvent->absoluteLocation());
+                    auto isTouchNearCaretBounds = [&](const IntRect& caretBounds, float padding) {
+                        if (caretBounds.isEmpty())
+                            return false;
+                        FloatRect hitArea(caretBounds);
+                        hitArea.inflate(padding);
+                        return hitArea.contains(touchPoint);
+                    };
+
+                    static constexpr float selectionHandleHitTestPadding = 44;
+                    static constexpr float caretHandleHitTestPadding = 32;
+                    if (selection.isRange()) {
+                        if (isTouchNearCaretBounds(selection.visibleStart().absoluteCaretBounds(), selectionHandleHitTestPadding)
+                            || isTouchNearCaretBounds(selection.visibleEnd().absoluteCaretBounds(), selectionHandleHitTestPadding))
+                            return false;
+                    } else if (selection.isCaret() && selection.isContentEditable()) {
+                        if (isTouchNearCaretBounds(frame->selection().absoluteCaretBounds(), caretHandleHitTestPadding))
+                            return false;
+                    }
+                }
+            }
+        }
+#endif
+
+        return true;
     });
 }
 
@@ -1328,9 +1646,11 @@ LayoutSize SpatialPortalController::portalContentSize() const
     return { };
 }
 
-void SpatialPortalController::configureGraphicsLayer(GraphicsLayer& graphicsLayer, const Color& backgroundColor)
+void SpatialPortalController::configureGraphicsLayer(GraphicsLayer& graphicsLayer, const Color& backgroundColor, GraphicsLayer* selectionLayer, GraphicsLayer* selectionMaskLayer)
 {
     if (!hasPortalContent()) {
+        if (selectionLayer)
+            selectionLayer->setMaskLayer(nullptr);
         graphicsLayer.removeModelContents();
         return;
     }
@@ -1352,6 +1672,8 @@ void SpatialPortalController::configureGraphicsLayer(GraphicsLayer& graphicsLaye
         .presentationMode = m_presentationMode,
 #endif
     });
+    player->configurePortalSelectionLayers(selectionLayer, selectionMaskLayer);
+    updateSelectionOcclusionState();
 }
 
 void SpatialPortalController::sizeMayHaveChanged()
@@ -1665,7 +1987,11 @@ void SpatialPortalController::modelDidUpdatePortalTransform(ModelPlayer& player,
     if (&player != m_modelPlayer)
         return;
 
+    if (m_resolvedPortalTransform == transform)
+        return;
+
     m_resolvedPortalTransform = transform;
+    notifySelectionProjectionChanged();
 }
 
 // Mirrors HTMLModelElement::logWarning().

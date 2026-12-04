@@ -108,7 +108,8 @@ public:
     ModelPlayer* playerForChild(NodeIdentifier) const;
     WEBCORE_EXPORT HTMLModelElement* anchorModelForChild(NodeIdentifier) const;
     WEBCORE_EXPORT HTMLModelElement* anchorModelForPromotedChild(NodeIdentifier) const;
-    void configureGraphicsLayer(GraphicsLayer&, const Color& backgroundColor);
+    void configureGraphicsLayer(GraphicsLayer&, const Color& backgroundColor, GraphicsLayer* selectionLayer = nullptr, GraphicsLayer* selectionMaskLayer = nullptr);
+    void setSelectedPromotedChild(std::optional<NodeIdentifier>);
     void sizeMayHaveChanged();
 
     void updatePortalTransform(const RenderBox&);
@@ -223,6 +224,9 @@ private:
     void pushPromotedChildrenToPlayer();
     bool refreshPromotedChildTransforms();
     void hostedPromotedChildrenDidChange();
+    void updateSelectionOcclusionState();
+    Vector<PortalHostedLayerSelection> computeHostedLayerSelections() const;
+    void notifySelectionProjectionChanged();
     Vector<NodeIdentifier> promotedChildRoots() const;
 
 #if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
@@ -257,6 +261,7 @@ private:
 #endif
     PortalInteractionGesture m_interactionGesture;
     std::optional<LayoutSize> m_lastPushedContentSize;
+    std::optional<NodeIdentifier> m_selectedPromotedChild;
     std::optional<TransformationMatrix> m_resolvedPortalTransform;
     UsedPortalTransform m_portalTransform;
     PortalActionKind m_portalAction { PortalActionKind::None };

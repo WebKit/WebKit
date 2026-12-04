@@ -1,0 +1,95 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true ] -->
+<html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../../model-element/resources/model-utils.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<style>
+    body {
+        margin: 0;
+    }
+    .portal {
+        spatial: portal;
+        position: relative;
+        width: 400px;
+        height: 300px;
+    }
+    .label {
+        position: absolute;
+        left: 20px;
+        top: 20px;
+        width: 60px;
+        height: 40px;
+        background-color: rgb(70, 70, 140);
+        transform-style: preserve-3d;
+    }
+</style>
+<body>
+<script>
+'use strict';
+
+window.internals?.disableModelLoadDelaysForTesting();
+
+const anchoredLabel = async (test, style = "position-anchor: --host; position-context: anchor", hostStyle = "") => {
+    const portal = createPortal(test);
+    const host = appendModel(portal, "2x2x2-center.usdz");
+    host.id = "host";
+    host.style.cssText = `anchor-name: --host; ${hostStyle}`;
+    portal.insertAdjacentHTML("beforeend", `<div id="label" class="label" style="${style}"></div>`);
+
+    await host.ready;
+    await waitForHostedPromotedChildren(portal, 1);
+    return { portal, host, label: portal.querySelector("#label") };
+};
+
+promise_test(async t => {
+    const { portal, host, label } = await anchoredLabel(t);
+    await waitFor(() => internals.spatialPortalAnchorForPromotedChild(label) === host, "the label resolves to the host");
+
+    const portalRect = portal.getBoundingClientRect();
+    const portalCenterX = portalRect.left + portalRect.width / 2;
+    const portalCenterY = portalRect.top + portalRect.height / 2;
+    await waitFor(() => document.elementFromPoint(portalCenterX, portalCenterY) === label, "the label is hit on its anchor");
+    assert_not_equals(document.elementFromPoint(portalRect.left + 50, portalRect.top + 40), label, "the label isn't hit where layout puts it");
+
+    // The child moves with its anchor but keeps its 60x40 page size at z = 0.
+    const labelRect = label.getBoundingClientRect();
+    assert_approx_equals(labelRect.left + labelRect.width / 2, portalCenterX, 2, "centered horizontally on host");
+    assert_approx_equals(labelRect.top + labelRect.height / 2, portalCenterY, 2, "centered vertically on host");
+}, "An anchored promoted child in the GPU process is hit and projected where its anchor places it");
+
+promise_test(async t => {
+    const { label: unscaledHostLabel } = await anchoredLabel(t);
+    const unscaledWidth = unscaledHostLabel.getBoundingClientRect().width;
+    const unscaledHeight = unscaledHostLabel.getBoundingClientRect().height;
+
+    // 2x2x2-center.usdz is 2m across fitted to 300px (150px/m), centered at z = -150px.
+    const viewerDistance = 0.5 * 96 / 2.54 * 100;
+    const perspectiveFactor = 1 + 150 / viewerDistance;
+    const { portal, host, label } = await anchoredLabel(t, "position-anchor: --host; position-context: anchor", "scale: 0.5 0.5 0.5; translate: 100cm 0px");
+    await waitFor(() => internals.spatialPortalAnchorForPromotedChild(label) === host, "the label resolves to the host");
+
+    const portalRect = portal.getBoundingClientRect();
+    const expectedX = portalRect.left + portalRect.width / 2 + 150 / perspectiveFactor;
+    const expectedY = portalRect.top + portalRect.height / 2;
+    await waitFor(() => document.elementFromPoint(Math.round(expectedX), Math.round(expectedY)) === label, "the label follows the host's translation");
+
+    const labelRect = label.getBoundingClientRect();
+    assert_approx_equals(labelRect.left + labelRect.width / 2, expectedX, 2, "translated x");
+    assert_approx_equals(labelRect.width, unscaledWidth, 1, "anchor scale does not scale the promoted child width");
+    assert_approx_equals(labelRect.height, unscaledHeight, 1, "anchor scale does not scale the promoted child height");
+}, "An anchored promoted child moves with its host without inheriting the host's scale");
+
+promise_test(async t => {
+    const { portal, host, label } = await anchoredLabel(t);
+    await waitFor(() => internals.spatialPortalAnchorForPromotedChild(label) === host, "anchored");
+
+    label.style.positionAnchor = "";
+    await waitFor(() => internals.spatialPortalAnchorForPromotedChild(label) === null, "un-anchored");
+
+    const portalRect = portal.getBoundingClientRect();
+    assert_equals(document.elementFromPoint(portalRect.left + 50, portalRect.top + 40), label, "the label returns to its layout position");
+}, "Clearing position-anchor returns a promoted child to its layout position");
+</script>
+</body>
+</html>

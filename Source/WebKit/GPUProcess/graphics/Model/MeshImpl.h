@@ -79,6 +79,10 @@ private:
     void removePortalContentTexture(uint64_t) final;
     void clearPortalContentTextures() final;
     void setPortalContentOrder(Vector<WebModel::TypedResourceId>&&) final;
+#if PLATFORM(COCOA)
+    void setSelectedPortalContentTextures(Vector<WebModel::TypedResourceId>&&) final;
+    Vector<MachSendRight> updateSelectionOcclusionMaskBuffers(WebModel::ResizeMeshDescriptor&&) final;
+#endif
 #endif
 #if PLATFORM(COCOA)
     std::optional<WebModel::Float4x4> entityTransform() const final;
@@ -102,6 +106,9 @@ private:
     const Ref<WebMesh> m_backing;
 #if PLATFORM(COCOA)
     Vector<UniqueRef<WebCore::IOSurface>> m_renderBuffers;
+#if ENABLE(SPATIAL_PORTAL)
+    Vector<UniqueRef<WebCore::IOSurface>> m_selectionMaskBuffers;
+#endif
 #endif
     // The size of the render buffers, which the Web Process knows, even if they could not be created.
     WebCore::IntSize m_renderBufferSize;

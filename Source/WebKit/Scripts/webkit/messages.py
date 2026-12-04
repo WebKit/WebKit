@@ -1820,6 +1820,8 @@ def headers_for_type(type, for_implementation_file=False):
         'WebCore::PolicyAction': ['<WebCore/FrameLoaderTypes.h>'],
         'WebCore::PortalActionKind': ['<WebCore/PortalAction.h>'],
         'WebCore::PortalHostedLayer': ['<WebCore/PortalTransform.h>'],
+        'WebCore::PortalHostedLayerKind': ['<WebCore/PortalTransform.h>'],
+        'WebCore::PortalHostedLayerSelection': ['<WebCore/PortalTransform.h>'],
         'WebCore::NonSerializedDataIdentifier': ['<WebCore/NonSerializedDataIdentifier.h>'],
         'WebCore::PreserveResolution': ['<WebCore/ImageBufferBackend.h>'],
         'WebCore::ProcessIdentifier': ['<WebCore/ProcessIdentifier.h>'],

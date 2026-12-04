@@ -103,6 +103,10 @@
 #include "DocumentFullscreen.h"
 #endif
 
+#if ENABLE(SPATIAL_PORTAL)
+#include "StylePortalTransform.h"
+#endif
+
 #if USE(APPLE_INTERNAL_SDK)
 #include <WebKitAdditions/StyleAdjusterAdditions.cpp>
 #endif
@@ -313,17 +317,6 @@ static std::optional<EventListenerRegionTypePair> simulatedMouseEventListenerReg
 }
 #endif
 
-#if ENABLE(WHEEL_EVENT_REGIONS) || ENABLE(TOUCH_EVENT_REGIONS)
-static bool hasOnlyPassiveListeners(const EventListenerVector& listeners)
-{
-    for (auto& listener : listeners) {
-        if (!listener->isPassive())
-            return false;
-    }
-    return true;
-}
-#endif
-
 OptionSet<EventListenerRegionType> Adjuster::computeEventListenerRegionTypes(const Document& document, const Style::ComputedStyle& style, const EventTarget& eventTarget, OptionSet<EventListenerRegionType> parentTypes)
 {
     auto types = parentTypes;
@@ -363,8 +356,20 @@ OptionSet<EventListenerRegionType> Adjuster::computeEventListenerRegionTypes(con
             if (!regionTypes)
                 continue;
 
+            bool hasListener = false;
+            bool hasActiveListener = false;
+            for (auto& listener : listeners) {
+                if (listener->callback().type() == EventListener::SpatialPortalEventListenerType)
+                    continue;
+                hasListener = true;
+                if (!listener->isPassive())
+                    hasActiveListener = true;
+            }
+            if (!hasListener)
+                continue;
+
             types.add(regionTypes->type);
-            if (!hasOnlyPassiveListeners(listeners))
+            if (hasActiveListener)
                 types.add(regionTypes->nonPassiveType);
         }
     }
@@ -381,6 +386,29 @@ OptionSet<EventListenerRegionType> Adjuster::computeEventListenerRegionTypes(con
         types.add(EventListenerRegionType::NonPassiveTouchMove);
         types.add(EventListenerRegionType::NonPassiveTouchStart);
     }
+#if ENABLE(SPATIAL_PORTAL)
+    if (document.shouldUseTouchEventRegions() && is<Element>(eventTarget) && style.spatial() == SpatialType::Portal && style.portalAction() != PortalActionType::None && style.portalTransform().hasAuto()) {
+        types.add({
+            EventListenerRegionType::TouchCancel,
+            EventListenerRegionType::TouchEnd,
+            EventListenerRegionType::TouchMove,
+            EventListenerRegionType::TouchStart,
+            EventListenerRegionType::NonPassiveTouchEnd,
+            EventListenerRegionType::NonPassiveTouchMove,
+            EventListenerRegionType::NonPassiveTouchStart,
+        });
+        if (document.quirks().shouldDispatchSimulatedMouseEvents(&eventTarget)) {
+            types.add({
+                EventListenerRegionType::MouseDown,
+                EventListenerRegionType::MouseMove,
+                EventListenerRegionType::MouseUp,
+                EventListenerRegionType::NonPassiveMouseDown,
+                EventListenerRegionType::NonPassiveMouseMove,
+                EventListenerRegionType::NonPassiveMouseUp,
+            });
+        }
+    }
+#endif
 #endif
 
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)

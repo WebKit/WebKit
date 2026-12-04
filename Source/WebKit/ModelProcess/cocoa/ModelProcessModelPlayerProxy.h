@@ -184,7 +184,8 @@ public:
     void setPortalAction(WebCore::PortalActionKind) final;
     void setAnchor(WebCore::NodeIdentifier, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement) final;
     void setPortalHostedLayers(Vector<WebCore::PortalHostedLayer>&&);
-    void setPortalHostedLayerContents(WebCore::NodeIdentifier, MachSendRight&&);
+    void setPortalHostedLayerContents(WebCore::NodeIdentifier, WebCore::PortalHostedLayerKind, MachSendRight&&);
+    void setPortalHostedLayerSelections(Vector<WebCore::PortalHostedLayerSelection>&&);
     void setPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement);
 #endif
     void setStageMode(WebCore::StageModeOperation) final;
@@ -280,6 +281,7 @@ private:
     void updateAnchorParenting();
     void updatePortalSceneLayerGeometry();
     void updateDisplayedPortalChildren();
+    void updatePortalSelectionOverlayLayers();
     void updatePortalChildAnchoring();
     void updatePortalSceneLayerHierarchy();
     void updateAnchoredPortalChildTransforms();
@@ -373,6 +375,7 @@ private:
         RetainPtr<CALayer> layer;
         // The front buffer the layer shows, kept in use so that the GPU process paints later frames into another one.
         std::unique_ptr<WebCore::IOSurface, PortalSceneLayerContentsDeleter> contents;
+        RetainPtr<CALayer> videoHostLayer;
     };
     Vector<PortalSceneLayer> m_portalSceneLayers;
     RetainPtr<CALayer> m_portalSceneLayerContainer;
@@ -387,6 +390,7 @@ private:
         bool isAttached { false };
     };
     HashMap<WebCore::NodeIdentifier, AnchoredPortalChild> m_anchoredPortalChildren;
+    HashMap<WebCore::NodeIdentifier, WebCore::PortalHostedLayerSelection> m_portalLayerSelections;
     Vector<std::pair<WebCore::NodeIdentifier, WebCore::TransformationMatrix>> m_lastSentAnchoredPortalChildTransforms;
     Vector<WebCore::NodeIdentifier> m_displayedPortalChildren;
 #endif

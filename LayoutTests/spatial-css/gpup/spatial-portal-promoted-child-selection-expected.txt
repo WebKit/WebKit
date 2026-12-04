@@ -1,0 +1,5 @@
+
+PASS Selection bounds and caret hit-testing project promoted spatial portal children
+PASS Selection bounds project 3D-rotated promoted spatial portal children
+PASS Mouse-dragging selection inside a 3D-rotated textarea in a spatial portal maps coordinates with 3D transforms
+
