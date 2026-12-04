@@ -1220,4 +1220,15 @@ PhoneNumberPossessionExtras.swift : $(PHONE_NUMBER_POSSESSION_EXTRAS)
 	$(if $(PHONE_NUMBER_POSSESSION_EXTRAS),cp -f $< $@,: > $@)
 
 all : PhoneNumberPossessionExtras.swift
+
+PANORAMA_ENVIRONMENT = $(call find-webkitadditions-file,WKPanoramaEnvironment.swift.in)
+PANORAMA_ENVIRONMENT_VIEW = $(call find-webkitadditions-file,WKPanoramaEnvironmentView.swift.in)
+
+WKPanoramaEnvironment.swift : $(PANORAMA_ENVIRONMENT)
+	$(if $(PANORAMA_ENVIRONMENT),cp -f $< $@,: > $@)
+
+WKPanoramaEnvironmentView.swift : $(PANORAMA_ENVIRONMENT_VIEW)
+	$(if $(PANORAMA_ENVIRONMENT_VIEW),cp -f $< $@,: > $@)
+
+all : WKPanoramaEnvironment.swift WKPanoramaEnvironmentView.swift
 endif

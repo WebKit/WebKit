@@ -247,6 +247,10 @@
 #import <WebCore/ExceptionData.h>
 #endif
 
+#if ENABLE(IMAGE_ELEMENT_IMMERSIVE) && HAVE(PANORAMA_ENVIRONMENT)
+#import "WKPanoramaEnvironmentView.h"
+#endif
+
 #if PLATFORM(IOS_FAMILY)
 #import "PointerTouchCompatibilitySimulator.h"
 #import "RemoteLayerTreeDrawingAreaProxy.h"
@@ -2272,6 +2276,15 @@ inline OptionSet<WebKit::FindOptions> toFindOptions(WKFindConfiguration *configu
 }
 #endif
 
+- (void)_setCurrentImmersiveEnvironment:(WKImmersiveEnvironment *)environment
+{
+    RetainPtr previous = std::exchange(_currentImmersiveEnvironment, environment);
+#if ENABLE(IMAGE_ELEMENT_IMMERSIVE) && HAVE(PANORAMA_ENVIRONMENT)
+    if (previous != environment)
+        [previous _cancelPanoramaPreparation];
+#endif
+}
+
 - (void)_presentImmersiveEnvironment:(WKImmersiveEnvironment *)environment completion:(CompletionHandler<void(bool)>&&)completion
 {
     id<WKImmersiveEnvironmentDelegate> immersiveEnvironmentDelegate = self.immersiveEnvironmentDelegate;
@@ -2280,16 +2293,59 @@ inline OptionSet<WebKit::FindOptions> toFindOptions(WKFindConfiguration *configu
         return;
     }
 
-    _currentImmersiveEnvironment = environment;
+    [self _setCurrentImmersiveEnvironment:environment];
+
+#if ENABLE(IMAGE_ELEMENT_IMMERSIVE) && HAVE(PANORAMA_ENVIRONMENT)
+    if (environment._immersiveImage)
+        [environment _startPanoramaPreparation];
+#endif
 
     [immersiveEnvironmentDelegate webView:self presentImmersiveEnvironment:environment completionHandler:makeBlockPtr([weakSelf = WeakObjCPtr<WKWebView>(self), weakEnvironment = WeakObjCPtr<WKImmersiveEnvironment>(environment), completion = WTF::move(completion)](NSError *error) mutable {
-        if (error) {
-            if (RetainPtr retainedSelf = weakSelf.get(); retainedSelf && retainedSelf->_currentImmersiveEnvironment.get() == weakEnvironment.get().get())
-                retainedSelf->_currentImmersiveEnvironment = nil;
+        RetainPtr strongSelf = weakSelf.get();
+        RetainPtr strongEnvironment = weakEnvironment.get();
+        if (!strongSelf || !strongEnvironment || strongSelf->_currentImmersiveEnvironment != strongEnvironment) {
+            completion(!error && strongSelf && strongSelf->_currentImmersiveEnvironment);
+            return;
         }
-        completion(!error);
+
+        if (error) {
+            [strongSelf _setCurrentImmersiveEnvironment:nil];
+            completion(false);
+            return;
+        }
+
+#if ENABLE(IMAGE_ELEMENT_IMMERSIVE) && HAVE(PANORAMA_ENVIRONMENT)
+        if (strongEnvironment.get()._immersiveImage) {
+            [strongSelf _completeImmersivePanoramaPresentation:strongEnvironment.get() completion:WTF::move(completion)];
+            return;
+        }
+#endif
+        completion(true);
     }).get()];
 }
+
+#if ENABLE(IMAGE_ELEMENT_IMMERSIVE) && HAVE(PANORAMA_ENVIRONMENT)
+- (void)_completeImmersivePanoramaPresentation:(WKImmersiveEnvironment *)environment completion:(CompletionHandler<void(bool)>&&)completion
+{
+    [environment _preparePanoramaWithCompletionHandler:makeBlockPtr([weakSelf = WeakObjCPtr<WKWebView>(self), weakEnvironment = WeakObjCPtr<WKImmersiveEnvironment>(environment), completion = WTF::move(completion)](BOOL isReady) mutable {
+        RetainPtr strongSelf = weakSelf.get();
+        RetainPtr strongEnvironment = weakEnvironment.get();
+        if (!strongSelf || !strongEnvironment || strongSelf->_currentImmersiveEnvironment != strongEnvironment) {
+            completion(strongSelf && strongSelf->_currentImmersiveEnvironment);
+            return;
+        }
+
+        if (isReady) {
+            completion(true);
+            return;
+        }
+
+        [strongSelf _dismissImmersiveElement:[completion = WTF::move(completion)] mutable {
+            completion(false);
+        }];
+    }).get()];
+}
+#endif
 
 - (void)_dismissImmersiveElement:(CompletionHandler<void()>&&)completion
 {
@@ -2299,13 +2355,15 @@ inline OptionSet<WebKit::FindOptions> toFindOptions(WKFindConfiguration *configu
         return;
     }
 
-    RetainPtr environment = std::exchange(_currentImmersiveEnvironment, nil);
+    RetainPtr environment = _currentImmersiveEnvironment;
     if (!environment) {
         completion();
         return;
     }
 
-    [immersiveEnvironmentDelegate webView:self dismissImmersiveEnvironment:environment.get() completionHandler:makeBlockPtr([completion = WTF::move(completion)]() mutable {
+    [self _setCurrentImmersiveEnvironment:nil];
+
+    [immersiveEnvironmentDelegate webView:self dismissImmersiveEnvironment:environment.get() completionHandler:makeBlockPtr([completion = WTF::move(completion)] mutable {
         completion();
     }).get()];
 }

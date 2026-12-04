@@ -141,6 +141,9 @@
 		CAFE0C0E2E8B1D0100A1B2C3 /* MediaPermissionPromptCustomization.h in Headers */ = {isa = PBXBuildFile; fileRef = CAFE0C0A2E8B1D0100A1B2C3 /* MediaPermissionPromptCustomization.h */; };
 		CAFE0C0F2E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfiguration.h in Headers */ = {isa = PBXBuildFile; fileRef = CAFE0C0B2E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfiguration.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CAFE0C102E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfigurationInternal.h in Headers */ = {isa = PBXBuildFile; fileRef = CAFE0C0D2E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfigurationInternal.h */; };
+		232F077BE129155CBE7A8CEC /* WKPanoramaEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = D348F454F7CD46CF27F9184C /* WKPanoramaEnvironment.swift */; };
+		232F077BE129155CBE7A8CED /* WKPanoramaEnvironmentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D348F454F7CD46CF27F9184D /* WKPanoramaEnvironmentView.swift */; };
+		D5A647C3D3036CC35838B56D /* WKPanoramaEnvironmentView.h in Headers */ = {isa = PBXBuildFile; fileRef = A8BCB2BF8562DC5853B9D8E7 /* WKPanoramaEnvironmentView.h */; };
 		028D30882C63DEE1004F4FC6 /* _WKWebExtensionSidebar.h in Headers */ = {isa = PBXBuildFile; fileRef = 028D30862C62FA8A004F4FC6 /* _WKWebExtensionSidebar.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		028D308E2C63E764004F4FC6 /* _WKWebExtensionSidebarInternal.h in Headers */ = {isa = PBXBuildFile; fileRef = 028D308D2C63E3B3004F4FC6 /* _WKWebExtensionSidebarInternal.h */; };
 		029D6BAC2C40609D0068CF99 /* WebExtensionAPISidebarAction.h in Headers */ = {isa = PBXBuildFile; fileRef = 029D6BAB2C4060920068CF99 /* WebExtensionAPISidebarAction.h */; };
@@ -3537,6 +3540,9 @@
 		CAFE0C0D2E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfigurationInternal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = _WKMediaCapturePermissionPromptConfigurationInternal.h; sourceTree = "<group>"; };
 		CAFE0C402E8B1D0100A1B2C0 /* RotationMonitoringReason.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RotationMonitoringReason.h; sourceTree = "<group>"; };
 		CAFE0C412E8B1D0100A1B2C1 /* RotationMonitoringReason.serialization.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = RotationMonitoringReason.serialization.in; sourceTree = "<group>"; };
+		D348F454F7CD46CF27F9184C /* WKPanoramaEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WKPanoramaEnvironment.swift; path = "$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/WKPanoramaEnvironment.swift"; sourceTree = "<group>"; };
+		D348F454F7CD46CF27F9184D /* WKPanoramaEnvironmentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WKPanoramaEnvironmentView.swift; path = "$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/WKPanoramaEnvironmentView.swift"; sourceTree = "<group>"; };
+		A8BCB2BF8562DC5853B9D8E7 /* WKPanoramaEnvironmentView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKPanoramaEnvironmentView.h; sourceTree = "<group>"; };
 		028D30862C62FA8A004F4FC6 /* _WKWebExtensionSidebar.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = _WKWebExtensionSidebar.h; sourceTree = "<group>"; };
 		028D30892C63E14B004F4FC6 /* _WKWebExtensionSidebar.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = _WKWebExtensionSidebar.mm; sourceTree = "<group>"; };
 		028D308B2C63E214004F4FC6 /* WebExtensionSidebarCocoa.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebExtensionSidebarCocoa.mm; sourceTree = "<group>"; };
@@ -11142,6 +11148,7 @@
 			isa = PBXGroup;
 			children = (
 				CDF1B90C266F395E0007EC10 /* GroupActivities */,
+				86B26E6E1B40AB3A5745EEB8 /* ImmersiveEnvironment */,
 				B65437942EF31C3400ED9855 /* Separated */,
 				57FD316B22B3367E008D0E8B /* SOAuthorization */,
 				0753694A2DC589F4006446F8 /* TextExtraction */,
@@ -15628,6 +15635,16 @@
 			path = cocoa;
 			sourceTree = "<group>";
 		};
+		86B26E6E1B40AB3A5745EEB8 /* ImmersiveEnvironment */ = {
+			isa = PBXGroup;
+			children = (
+				D348F454F7CD46CF27F9184C /* WKPanoramaEnvironment.swift */,
+				A8BCB2BF8562DC5853B9D8E7 /* WKPanoramaEnvironmentView.h */,
+				D348F454F7CD46CF27F9184D /* WKPanoramaEnvironmentView.swift */,
+			);
+			path = ImmersiveEnvironment;
+			sourceTree = "<group>";
+		};
 		919793FE23DBC47400257892 /* Cocoa */ = {
 			isa = PBXGroup;
 			children = (
@@ -20100,6 +20117,7 @@
 				2794980522E80B7D0082E68C /* WKPageStateClient.h in Headers */,
 				1AB8A1F218400B6200E9AE69 /* WKPageUIClient.h in Headers */,
 				A5EFD38C16B0E88C00B2F0E8 /* WKPageVisibilityTypes.h in Headers */,
+				D5A647C3D3036CC35838B56D /* WKPanoramaEnvironmentView.h in Headers */,
 				A15EEDE61E301CEE000069B0 /* WKPasswordView.h in Headers */,
 				A1798B49222E531D000764BD /* WKPaymentAuthorizationDelegate.h in Headers */,
 				51D7E0AD2356555E00A67D3A /* WKPDFConfiguration.h in Headers */,
@@ -23049,6 +23067,8 @@
 				3323520F303EC02F003C7F3B /* WKMouseTrackingGestureRecognizer.swift in Sources */,
 				07CB79982CE943E400199C49 /* WKNavigationDelegateAdapter.swift in Sources */,
 				07B7204C30A599FA00781C62 /* WKPanGestureRecognizer.swift in Sources */,
+				232F077BE129155CBE7A8CEC /* WKPanoramaEnvironment.swift in Sources */,
+				232F077BE129155CBE7A8CED /* WKPanoramaEnvironmentView.swift in Sources */,
 				0739F9AB301572270066ED1B /* WKPDFPageNumberIndicator.mm in Sources */,
 				33E3DFBD3074B5240088E1B2 /* WKPointerTrackingGestureRecognizer.swift in Sources */,
 				4C8E2A223D5F60718293A4D8 /* WKPortalVolumetricGestureController.swift in Sources */,

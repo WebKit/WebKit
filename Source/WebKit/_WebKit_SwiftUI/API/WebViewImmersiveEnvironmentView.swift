@@ -55,6 +55,7 @@ public struct WebViewImmersiveEnvironmentView: View {
     public var body: some View {
         #if WTF_PLATFORM_VISION
         Representable(environment: environment)
+            .id(ObjectIdentifier(environment))
         #endif
     }
 

@@ -927,6 +927,13 @@ if (USE_APPLE_INTERNAL_SDK)
         list(APPEND _additions_swift_sources PhoneNumberPossessionExtras)
     endif ()
 
+    foreach (_panorama_swift_source WKPanoramaEnvironment WKPanoramaEnvironmentView)
+        if (EXISTS "${CMAKE_SOURCE_DIR}/../Internal/WebKit/WebKitAdditions/Additions/${_panorama_swift_source}.swift.in")
+            list(APPEND _additions_swift_sources ${_panorama_swift_source})
+            list(APPEND WebKit_SOURCES ${WebKit_DERIVED_SOURCES_DIR}/${_panorama_swift_source}.swift)
+        endif ()
+    endforeach ()
+
     foreach (_additions_swift_source ${_additions_swift_sources})
         add_custom_command(
             OUTPUT ${WebKit_DERIVED_SOURCES_DIR}/${_additions_swift_source}.swift

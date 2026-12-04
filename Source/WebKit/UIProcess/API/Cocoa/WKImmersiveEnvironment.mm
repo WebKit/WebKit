@@ -30,6 +30,7 @@
 
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
 #import "UIKitSPI.h"
+#import "WKPanoramaEnvironmentView.h"
 #endif
 
 @implementation WKImmersiveEnvironment {
@@ -39,6 +40,9 @@
 #if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
     RetainPtr<CGImageRef> _image;
     RetainPtr<NSNumber> _focalLengthIn35mm;
+#if HAVE(PANORAMA_ENVIRONMENT)
+    RetainPtr<id> _panoramaState;
+#endif
 #endif
     uint64_t _contextID;
     pid_t _processIdentifier;
@@ -77,8 +81,13 @@
 - (UIView *)_environmentView
 {
 #if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
-    if (_image && !_environmentView)
+    if (_image && !_environmentView) {
+#if HAVE(PANORAMA_ENVIRONMENT)
+        _environmentView = adoptNS([[WKPanoramaEnvironmentView alloc] initWithEnvironment:self]);
+#else
         _environmentView = adoptNS([[UIView alloc] initWithFrame:CGRectZero]);
+#endif
+    }
 #endif
     if (!_environmentView) {
         RetainPtr environmentView = adoptNS([[UIView alloc] initWithFrame:CGRectZero]);
@@ -92,6 +101,18 @@
     }
     return _environmentView.get();
 }
+
+#if ENABLE(IMAGE_ELEMENT_IMMERSIVE) && HAVE(PANORAMA_ENVIRONMENT)
+- (id)_panoramaState
+{
+    return _panoramaState.get();
+}
+
+- (void)_setPanoramaState:(id)panoramaState
+{
+    _panoramaState = panoramaState;
+}
+#endif
 
 #endif
 

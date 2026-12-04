@@ -483,6 +483,12 @@ module WebKit_Internal [system] {
         requires objc
     }
 
+    module WKPanoramaEnvironmentView {
+        header "../../UIProcess/Cocoa/ImmersiveEnvironment/WKPanoramaEnvironmentView.h"
+        export *
+        requires objc
+    }
+
     module WKPortalVolumetricGestureController {
         header "../../UIProcess/Cocoa/WKPortalVolumetricGestureController.h"
         export *
