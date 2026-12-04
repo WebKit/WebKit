@@ -1065,7 +1065,7 @@ var injectedScript = new InjectedScript;
 
 let RemoteObject = class RemoteObject extends PrototypelessObjectBase
 {
-    constructor(object, objectGroupName, forceValueType, generatePreview, columnNames, descriptionHint)
+    constructor(object, objectGroupName, forceValueType, generatePreview, columnNames, descriptionHint, tableColumns)
     {
         super();
 
@@ -1121,7 +1121,7 @@ let RemoteObject = class RemoteObject extends PrototypelessObjectBase
                 this.preview = this._generatePreview(InjectedScriptHost.weakRefTargetValue(object));
                 this.preview.lossless = false;
             } else
-                this.preview = this._generatePreview(object, @undefined, columnNames);
+                this.preview = this._generatePreview(object, @undefined, columnNames, tableColumns);
         }
     }
 
@@ -1143,9 +1143,9 @@ let RemoteObject = class RemoteObject extends PrototypelessObjectBase
         }
     }
 
-    static createObjectPreviewForValue(value, generatePreview, columnNames)
+    static createObjectPreviewForValue(value, generatePreview, tableColumns)
     {
-        let remoteObject = new RemoteObject(value, @undefined, false, generatePreview, columnNames);
+        let remoteObject = new RemoteObject(value, @undefined, false, generatePreview, @undefined, @undefined, tableColumns);
         if (remoteObject.objectId)
             injectedScript.releaseObject(remoteObject.objectId);
         if (remoteObject.classPrototype && remoteObject.classPrototype.objectId)
@@ -1299,15 +1299,23 @@ let RemoteObject = class RemoteObject extends PrototypelessObjectBase
         return preview;
     }
 
-    _generatePreview(object, firstLevelKeys, secondLevelKeys)
+    _generatePreview(object, firstLevelKeys, secondLevelKeys, tableColumns)
     {
         let preview = this._initialPreview();
         let isTableRowsRequest = secondLevelKeys === null || secondLevelKeys;
         let firstLevelKeysCount = firstLevelKeys ? firstLevelKeys.length : 0;
 
+        if (isTableRowsRequest) {
+            tableColumns = @createObjectWithoutPrototype(
+                "names", @createObjectWithoutPrototype(),
+                "count", 0,
+                "limited", !secondLevelKeys?.length,
+            );
+        }
+
         let propertiesThreshold = @createObjectWithoutPrototype(
-            "properties", isTableRowsRequest ? 1000 : max(5, firstLevelKeysCount),
-            "indexes", isTableRowsRequest ? 1000 : max(10, firstLevelKeysCount),
+            "properties", isTableRowsRequest || tableColumns ? 1000 : max(5, firstLevelKeysCount),
+            "indexes", isTableRowsRequest || tableColumns ? 1000 : max(10, firstLevelKeysCount),
         );
 
         try {
@@ -1321,7 +1329,7 @@ let RemoteObject = class RemoteObject extends PrototypelessObjectBase
             let internalPropertyDescriptors = injectedScript._internalPropertyDescriptors(object, true);
             if (internalPropertyDescriptors) {
                 for (let i = 0; i < internalPropertyDescriptors.length; ++i) {
-                    let result = this._appendPropertyPreview(object, preview, internalPropertyDescriptors[i], propertiesThreshold, firstLevelKeys, secondLevelKeys, @createObjectWithoutPrototype("internal", true));
+                    let result = this._appendPropertyPreview(object, preview, internalPropertyDescriptors[i], propertiesThreshold, firstLevelKeys, secondLevelKeys, tableColumns, @createObjectWithoutPrototype("internal", true));
                     if (result === InjectedScript.PropertyFetchAction.Stop)
                         return preview;
                 }
@@ -1332,7 +1340,7 @@ let RemoteObject = class RemoteObject extends PrototypelessObjectBase
 
             // Properties.
             injectedScript._forEachPropertyDescriptor(object, InjectedScript.CollectionMode.AllProperties, (descriptor) => {
-                return this._appendPropertyPreview(object, preview, descriptor, propertiesThreshold, firstLevelKeys, secondLevelKeys);
+                return this._appendPropertyPreview(object, preview, descriptor, propertiesThreshold, firstLevelKeys, secondLevelKeys, tableColumns);
             }, @createObjectWithoutPrototype(
                 "nativeGettersAsValues", true,
                 "includeProto", true,
@@ -1344,8 +1352,13 @@ let RemoteObject = class RemoteObject extends PrototypelessObjectBase
         return preview;
     }
 
-    _appendPropertyPreview(object, preview, descriptor, propertiesThreshold, firstLevelKeys, secondLevelKeys, {internal} = @createObjectWithoutPrototype())
+    _appendPropertyPreview(object, preview, descriptor, propertiesThreshold, firstLevelKeys, secondLevelKeys, tableColumns, {internal} = @createObjectWithoutPrototype())
     {
+        // Matches `maxColumnsToRender` in `ConsoleMessageView`.
+        const maximumTableColumns = 15;
+        let isTableRowsRequest = secondLevelKeys === null || !!secondLevelKeys;
+        let tableRow = !isTableRowsRequest && !!tableColumns;
+
         // Error in descriptor.
         if (descriptor.wasThrown) {
             preview.lossless = false;
@@ -1400,6 +1413,30 @@ let RemoteObject = class RemoteObject extends PrototypelessObjectBase
                 property.internal = true;
 
             @arrayPush(preview.properties, property);
+
+            if (tableRow) {
+                if (!(name in tableColumns.names)) {
+                    tableColumns.names[name] = true;
+                    tableColumns.count++;
+                }
+
+                if (tableColumns.limited && tableColumns.count === maximumTableColumns && preview.properties.length === maximumTableColumns) {
+                    preview.lossless = false;
+                    return InjectedScript.PropertyFetchAction.Stop;
+                }
+            }
+
+            return InjectedScript.PropertyFetchAction.Continue;
+        }
+
+        // Without given columns the frontend shows at most 15 columns, so once the table has them all a row
+        // skips any other property.
+        if (tableRow && tableColumns.limited && tableColumns.count === maximumTableColumns && !(name in tableColumns.names)) {
+            preview.lossless = false;
+            if (--propertiesThreshold.properties < 0) {
+                preview.overflow = true;
+                return InjectedScript.PropertyFetchAction.Stop;
+            }
             return InjectedScript.PropertyFetchAction.Continue;
         }
 
@@ -1469,9 +1506,9 @@ let RemoteObject = class RemoteObject extends PrototypelessObjectBase
             property.subtype = subtype;
 
         // Second level.
-        if ((secondLevelKeys === null || secondLevelKeys) || this._isPreviewableObject(value, object)) {
+        if (isTableRowsRequest || this._isPreviewableObject(value, object)) {
             // FIXME: If we want secondLevelKeys filter to continue we would need some refactoring.
-            let subPreview = RemoteObject.createObjectPreviewForValue(value, value !== object, secondLevelKeys);
+            let subPreview = RemoteObject.createObjectPreviewForValue(value, value !== object, isTableRowsRequest ? tableColumns : @undefined);
             property.valuePreview = subPreview;
             if (!subPreview.lossless)
                 preview.lossless = false;
