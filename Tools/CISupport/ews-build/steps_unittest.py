@@ -4930,7 +4930,7 @@ class TestLayoutTestsOnQueuesRunningBothDrivers(BuildStepMixinAdditions, unittes
         return self.tear_down_test_build_step()
 
     @staticmethod
-    def results_json(failures=(), interrupted=False):
+    def results_json(failures=(), interrupted=False, subdirectory=None):
         tests = {}
         for test in failures:
             node = tests
@@ -4938,7 +4938,8 @@ class TestLayoutTestsOnQueuesRunningBothDrivers(BuildStepMixinAdditions, unittes
             for directory in directories:
                 node = node.setdefault(directory, {})
             node[name] = {'report': 'REGRESSION', 'expected': 'PASS', 'actual': 'TEXT'}
-        return 'ADD_RESULTS({});'.format(json.dumps({'tests': tests, 'interrupted': interrupted}))
+        label = f"'{subdirectory}'," if subdirectory else ''
+        return f"ADD_RESULTS({label}{json.dumps({'tests': tests, 'interrupted': interrupted})});"
 
     def configureStep(self, step, pre_existing=(), additional_arguments=('-2', '-1')):
         self.setup_step(step)
@@ -4973,7 +4974,7 @@ class TestLayoutTestsOnQueuesRunningBothDrivers(BuildStepMixinAdditions, unittes
             **kwargs,
         )
         expected.log('json', stdout=self.results_json(wk2_failures, interrupted=wk2_interrupted))
-        expected.log('json-wk1', stdout=self.results_json(wk1_failures, interrupted=wk1_interrupted))
+        expected.log('json-wk1', stdout=self.results_json(wk1_failures, interrupted=wk1_interrupted, subdirectory='wk1'))
         failures = len(wk2_failures) + len(wk1_failures)
         if failures:
             expected.log('stdio', stdout=f'Regressions: Unexpected text-only failures ({failures})\n')
