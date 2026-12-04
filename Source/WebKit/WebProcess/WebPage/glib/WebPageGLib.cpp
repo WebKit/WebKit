@@ -260,6 +260,8 @@ static BoundaryPoint surroundingTextStart(const BoundaryPoint& editableStart, co
     return moveOutOfSurrogatePair(iterator.range().end, SurrogatePairDirection::Forward);
 }
 
+// A window that ends exactly at the limit can count as clipped: that only makes the comparison with the input method's
+// prediction looser on that side.
 static BoundaryPoint surroundingTextEnd(const BoundaryPoint& position, const BoundaryPoint& editableEnd)
 {
     return moveOutOfSurrogatePair(resolveCharacterLocation({ position, editableEnd }, maxSurroundingTextLength), SurrogatePairDirection::Backward);
@@ -315,12 +317,16 @@ void WebPage::getPlatformEditorState(LocalFrame& frame, EditorState& result) con
             postLayoutData.surroundingContext = makeString(beforeText, plainText({ compositionRange->end, surroundingEnd }));
             postLayoutData.surroundingContextCursorPosition = beforeText.length();
             postLayoutData.surroundingContextSelectionPosition = postLayoutData.surroundingContextCursorPosition;
+            postLayoutData.surroundingContextIsClippedBefore = surroundingStart != editableRange->start;
+            postLayoutData.surroundingContextIsClippedAfter = surroundingEnd != editableRange->end;
         } else if (auto selectionRange = makeSimpleRange(selectionStart, selection.visibleEnd()); editableRange && selectionRange) {
             auto surroundingStart = surroundingTextStart(editableRange->start, selectionRange->start);
             auto surroundingEnd = surroundingTextEnd(selectionRange->end, editableRange->end);
             postLayoutData.surroundingContext = plainText({ surroundingStart, surroundingEnd });
             postLayoutData.surroundingContextCursorPosition = characterCount({ surroundingStart, selectionRange->start });
             postLayoutData.surroundingContextSelectionPosition = characterCount({ surroundingStart, selectionRange->end });
+            postLayoutData.surroundingContextIsClippedBefore = surroundingStart != editableRange->start;
+            postLayoutData.surroundingContextIsClippedAfter = surroundingEnd != editableRange->end;
         } else
             postLayoutData.surroundingContext = emptyString();
     }

@@ -143,6 +143,9 @@ struct EditorState {
         String surroundingContext;
         uint64_t surroundingContextCursorPosition { 0 };
         uint64_t surroundingContextSelectionPosition { 0 };
+        // Whether the editable content goes on before or after surroundingContext, which is limited in length.
+        bool surroundingContextIsClippedBefore { false };
+        bool surroundingContextIsClippedAfter { false };
 #endif
 
         bool canCut { false };

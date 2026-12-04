@@ -113,6 +113,8 @@ using WebCore::ScrollOffset = WebCore::IntPoint;
     String surroundingContext;
     uint64_t surroundingContextCursorPosition;
     uint64_t surroundingContextSelectionPosition;
+    bool surroundingContextIsClippedBefore;
+    bool surroundingContextIsClippedAfter;
 #endif
     bool canCut;
     bool canCopy;

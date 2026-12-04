@@ -3220,6 +3220,25 @@ static const InputMethodTranscript inputMethodTranscripts[] = {
         expect-composition ""
         expect-resets 1
     )T" },
+    // In a long field the surrounding text is a window around the caret, which moves with the edits. That isn't the page
+    // changing the field. The first two scripts and the last one change the field, a reset each.
+    { "long-field-edits", R"T(
+        fields input textarea
+        script "editable.value = '0123456789'.repeat(150); editable.setSelectionRange(1500, 1500)"
+        wait 100
+        commit x
+        commit y
+        wait 100
+        script "editable.setSelectionRange(1, 1)"
+        wait 100
+        delete 0 1
+        commit z
+        wait 100
+        script "editable.value = editable.value.length + ':' + editable.value.slice(0, 3) + editable.value.slice(-3)"
+        expect 1502:0z29xy
+        expect-composition ""
+        expect-resets 3
+    )T" },
     // The input method sees its own edits in the surrounding text at once, before the page reports them.
     { "surrounding-follows-edits", R"T(
         fields input textarea
@@ -3245,7 +3264,8 @@ static const InputMethodTranscript inputMethodTranscripts[] = {
         expect xyab
         expect-composition ""
     )T" },
-    // A commit the page rejects is in the surrounding text until the page reports it, then it's taken out again.
+    // A commit the page rejects is in the surrounding text until the page reports it, then it's taken out again. The
+    // input method is reset twice: once when the script sets the value, once for the rejected commit.
     { "rejected-commit-is-reported", R"T(
         fields input textarea
         script "editable.maxLength = 2; editable.value = 'xy'"
@@ -3255,6 +3275,7 @@ static const InputMethodTranscript inputMethodTranscripts[] = {
         wait-surrounding xy 2
         expect xy
         expect-composition ""
+        expect-resets 2
     )T" },
     // A page that rewrites the field on every input, as an input mask does.
     { "page-rewrites-field", R"T(
@@ -3266,6 +3287,32 @@ static const InputMethodTranscript inputMethodTranscripts[] = {
         commit c
         expect AC
         expect-composition ""
+    )T" },
+    // The page changes what the input method committed, so the input method's view of the field is wrong: WebKit
+    // resets it.
+    { "page-uppercases-commit", R"T(
+        fields input textarea
+        script "editable.addEventListener('input', () => { editable.value = editable.value.toUpperCase(); })"
+        commit a
+        expect A
+        expect-composition ""
+        expect-resets 1
+    )T" },
+    // Typing words, as keys and as commits, leaves the field as the input method expects it: no reset.
+    { "plain-keys-dont-reset", R"T(
+        key h
+        key i
+        key space
+        commit you
+        commit " "
+        wait 100
+        key t
+        key o
+        key o
+        key space
+        expect "hi you too "
+        expect-composition ""
+        expect-resets 0
     )T" },
 };
 
