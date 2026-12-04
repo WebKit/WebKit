@@ -429,6 +429,16 @@ void PushClientConnection::setProtocolVersionForTesting(unsigned version, Comple
     WebPushDaemon::singleton().setProtocolVersionForTesting(*this, version, WTF::move(completionHandler));
 }
 
+void PushClientConnection::getPendingNotificationClicks(CompletionHandler<void(Vector<WebCore::NotificationData>&&)>&& replySender)
+{
+    WebPushDaemon::singleton().getPendingNotificationClicks(*this, WTF::move(replySender));
+}
+
+void PushClientConnection::injectNotificationClickForTesting(WebCore::NotificationData&& notificationData, CompletionHandler<void(bool)>&& replySender)
+{
+    WebPushDaemon::singleton().injectNotificationClickForTesting(*this, WTF::move(notificationData), WTF::move(replySender));
+}
+
 void PushClientConnection::setServiceWorkerIsBeingInspected(URL&& scopeURL, bool isInspected, CompletionHandler<void()>&& completionHandler)
 {
     auto origin = WebCore::SecurityOriginData::fromURL(scopeURL);

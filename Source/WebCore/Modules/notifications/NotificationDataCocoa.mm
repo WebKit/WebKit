@@ -104,7 +104,12 @@ std::optional<NotificationData> NotificationData::fromDictionary(NSDictionary *d
         return std::nullopt;
     }
 
-    NotificationData data { URL { String { defaultActionURL.get() } }, title.get(), body.get(), iconURL.get(), tag.get(), language.get(), direction, originString.get(), URL { String { serviceWorkerRegistrationURL.get() } }, *uuid, contextIdentifier, PAL::SessionID { sessionID.get().unsignedLongLongValue }, WallTime::fromSecondsSinceEpoch(Seconds { creationTime.get().doubleValue }), makeVector(notificationData.get()), nsValueToOptionalBool(dictionary[WebNotificationSilentKey]) };
+    // dictionaryRepresentation() writes a non-persistent notification's null registration URL as an empty string.
+    // Keep it null so the notification stays non-persistent.
+    String serviceWorkerRegistrationURLString = serviceWorkerRegistrationURL.get();
+    URL registrationURL = serviceWorkerRegistrationURLString.isEmpty() ? URL { } : URL { WTF::move(serviceWorkerRegistrationURLString) };
+
+    NotificationData data { URL { String { defaultActionURL.get() } }, title.get(), body.get(), iconURL.get(), tag.get(), language.get(), direction, originString.get(), WTF::move(registrationURL), *uuid, contextIdentifier, PAL::SessionID { sessionID.get().unsignedLongLongValue }, WallTime::fromSecondsSinceEpoch(Seconds { creationTime.get().doubleValue }), makeVector(notificationData.get()), nsValueToOptionalBool(dictionary[WebNotificationSilentKey]) };
     return WTF::move(data);
 }
 

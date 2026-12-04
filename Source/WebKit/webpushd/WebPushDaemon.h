@@ -34,6 +34,7 @@
 #include "WebPushDaemonConstants.h"
 #include "WebPushMessage.h"
 #include <WebCore/ExceptionData.h>
+#include <WebCore/NotificationData.h>
 #include <WebCore/PushPermissionState.h>
 #include <WebCore/PushSubscriptionData.h>
 #include <WebCore/Timer.h>
@@ -129,12 +130,23 @@ public:
 
     void setProtocolVersionForTesting(PushClientConnection&, unsigned, CompletionHandler<void()>&&);
 
+    // Queues a click on a persistent notification for the client app identified by the subscription set,
+    // and wakes that app so it pulls the click with getPendingNotificationClicks.
+    void enqueueNotificationClick(const WebCore::PushSubscriptionSetIdentifier&, WebCore::NotificationData&&);
+    void getPendingNotificationClicks(PushClientConnection&, CompletionHandler<void(Vector<WebCore::NotificationData>&&)>&&);
+    void injectNotificationClickForTesting(PushClientConnection&, WebCore::NotificationData&&, CompletionHandler<void(bool)>&&);
+
     void setServiceWorkerOriginIsBeingInspected(const WebCore::SecurityOriginData&, bool isInspected);
 
 private:
     WebPushDaemon();
 
     void notifyClientPushMessageIsAvailable(const WebCore::PushSubscriptionSetIdentifier&);
+#if PLATFORM(MAC)
+    enum class ShouldActivateClient : bool { No, Yes };
+    void launchClientToProcessPendingWork(const WebCore::PushSubscriptionSetIdentifier&, ShouldActivateClient);
+#endif
+    void releaseIncomingPushTransactionIfIdle();
 
     void setPushService(RefPtr<PushService>&&);
     void runAfterStartingPushService(Function<void()>&&);
@@ -170,6 +182,12 @@ private:
         WebKit::WebPushMessage message;
     };
     Deque<PendingPushMessage> m_pendingPushMessages;
+
+    struct PendingNotificationClick {
+        WebCore::PushSubscriptionSetIdentifier identifier;
+        WebCore::NotificationData notificationData;
+    };
+    Deque<PendingNotificationClick> m_pendingNotificationClicks;
 
     WebCore::Timer m_incomingPushTransactionTimer;
     OSObjectPtr<os_transaction_t> m_incomingPushTransaction;

@@ -3228,6 +3228,18 @@ void NetworkProcess::getPendingPushMessages(PAL::SessionID sessionID, Completion
     callback({ });
 }
 
+void NetworkProcess::getPendingNotificationClicks(PAL::SessionID sessionID, CompletionHandler<void(Vector<WebCore::NotificationData>&&)>&& callback)
+{
+    if (CheckedPtr session = networkSession(sessionID)) {
+        RELEASE_LOG(Push, "NetworkProcess getting pending notification clicks for session ID %" PRIu64, sessionID.toUInt64());
+        session->notificationManager().getPendingNotificationClicks(WTF::move(callback));
+        return;
+    }
+
+    RELEASE_LOG(Push, "NetworkProcess could not find session for ID %" PRIu64 " to get pending notification clicks", sessionID.toUInt64());
+    callback({ });
+}
+
 void NetworkProcess::processPushMessage(PAL::SessionID sessionID, WebPushMessage&& pushMessage, PushPermissionState permissionState, bool builtInNotficationsEnabled, CompletionHandler<void(bool, std::optional<WebCore::NotificationPayload>&&)>&& callback)
 {
     if (CheckedPtr session = networkSession(sessionID)) {
@@ -3280,6 +3292,11 @@ void NetworkProcess::getPendingPushMessage(PAL::SessionID, CompletionHandler<voi
 }
 
 void NetworkProcess::getPendingPushMessages(PAL::SessionID, CompletionHandler<void(const Vector<WebPushMessage>&)>&& callback)
+{
+    callback({ });
+}
+
+void NetworkProcess::getPendingNotificationClicks(PAL::SessionID, CompletionHandler<void(Vector<WebCore::NotificationData>&&)>&& callback)
 {
     callback({ });
 }

@@ -130,6 +130,9 @@ private:
     void setWebCenterNotificationsDisabledForTesting(const String& centerIdentifier, bool disabled, CompletionHandler<void()>&&);
     void setProtocolVersionForTesting(unsigned, CompletionHandler<void()>&&);
 
+    void getPendingNotificationClicks(CompletionHandler<void(Vector<WebCore::NotificationData>&&)>&&);
+    void injectNotificationClickForTesting(WebCore::NotificationData&&, CompletionHandler<void(bool)>&&);
+
     OSObjectPtr<xpc_connection_t> m_xpcConnection;
     String m_hostAppCodeSigningIdentifier;
     bool m_hostAppHasPushInjectEntitlement { false };

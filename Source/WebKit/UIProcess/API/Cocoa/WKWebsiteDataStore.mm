@@ -1328,7 +1328,21 @@ struct WKWebsiteData {
     });
 }
 
--(void)_processWebCorePersistentNotificationClick:(const WebCore::NotificationData&)constNotificationData completionHandler:(void(^)(bool))completionHandler
+- (void)_processPendingWebPushWorkWithCompletionHandler:(void(^)(void))completionHandler
+{
+    RELEASE_LOG(Push, "Getting pending notification clicks");
+
+    protect(protect(*_websiteDataStore)->networkProcess())->getPendingNotificationClicks(_websiteDataStore->sessionID(), [protectedSelf = retainPtr(self), completionHandler = makeBlockPtr(completionHandler)](Vector<WebCore::NotificationData>&& notifications) mutable {
+        RELEASE_LOG(Push, "Processing %zu pending notification clicks", notifications.size());
+
+        Ref aggregator = CallbackAggregator::create(WTF::move(completionHandler));
+
+        for (auto& notificationData : borrow(notifications))
+            [protectedSelf _processWebCorePersistentNotificationClick:notificationData completionHandler:makeBlockPtr([aggregator](bool) { }).get()];
+    });
+}
+
+- (void)_processWebCorePersistentNotificationClick:(const WebCore::NotificationData&)constNotificationData completionHandler:(void(^)(bool))completionHandler
 {
     WebCore::NotificationData notificationData = constNotificationData;
 

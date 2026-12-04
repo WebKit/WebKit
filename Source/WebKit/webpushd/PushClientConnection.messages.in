@@ -54,6 +54,8 @@ messages -> WebPushD::PushClientConnection NotUsingIPCConnection {
     SetWebCenterNotificationsDisabledForTesting(String centerIdentifier, bool disabled) -> ()
     SetServiceWorkerIsBeingInspected(URL scopeURL, bool isInspected) -> ()
     SetProtocolVersionForTesting(unsigned version) -> ()
+    GetPendingNotificationClicks() -> (Vector<WebCore::NotificationData> notifications)
+    InjectNotificationClickForTesting(struct WebCore::NotificationData notificationData) -> (bool injected)
 }
 
 #endif // ENABLE(WEB_PUSH_NOTIFICATIONS)
