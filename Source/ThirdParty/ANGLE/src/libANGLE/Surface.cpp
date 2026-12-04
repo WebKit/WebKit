@@ -624,12 +624,20 @@ Error Surface::releaseTexImage(const gl::Context *context, EGLint buffer)
 {
     ASSERT(context);
     // Note: mMutex is locked when called from eglReleaseTexImage, but not when called from
-    // Surface::bindTexImage (on previousSurface) or Texture::onDestroy (where ContextMutex is
-    // already held and locking mMutex would cause a lock-order inversion).
+    // Surface::bindTexImage (on previousSurface), Texture::onDestroy or
+    // Texture::releaseTexImageInternal (where ContextMutex is already held and locking mMutex would
+    // cause a lock-order inversion).
+
+    ASSERT(mTexture);
+    // The color buffer is released back to the surface. A client buffer, such as an IOSurface
+    // (EGL_ANGLE_iosurface_client_buffer), then holds what the texture had and may be read outside
+    // of GL. Initialize what the texture would initialize at its next use first, before the
+    // backend completes its work, such as a multisample resolve. An error is reported to the
+    // context, and the release goes on.
+    (void)mTexture->resolveDeferredInitForRelease(context);
 
     ANGLE_TRY(mImplementation->releaseTexImage(context, buffer));
 
-    ASSERT(mTexture);
     ANGLE_TRY(ResultToEGL(mTexture->releaseTexImageFromSurface(context)));
 
     return releaseTexImageFromTexture(context);

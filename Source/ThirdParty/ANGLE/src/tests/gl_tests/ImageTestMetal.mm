@@ -195,6 +195,71 @@ EGLSync CreateEGLSyncFromMetalSharedEvent(EGLDisplay display,
     return syncWithSharedEvent;
 }
 
+id<MTLDevice> GetMtlDevice(EGLDisplay display)
+{
+    EGLAttrib angleDevice = 0;
+    EGLAttrib device      = 0;
+    EXPECT_EGL_TRUE(eglQueryDisplayAttribEXT(display, EGL_DEVICE_EXT, &angleDevice));
+
+    EXPECT_EGL_TRUE(eglQueryDeviceAttribEXT(reinterpret_cast<EGLDeviceEXT>(angleDevice),
+                                            EGL_METAL_DEVICE_ANGLE, &device));
+
+    return (__bridge id<MTLDevice>)reinterpret_cast<void *>(device);
+}
+
+// Copies a slice of the texture to sliceImage with a blit in a command queue of its own.
+void GetTextureSliceBytes(id<MTLTexture> texture,
+                          unsigned bytesPerRow,
+                          MTLRegion region,
+                          unsigned mipmapLevel,
+                          unsigned slice,
+                          std::span<uint8_t> sliceImage)
+{
+    @autoreleasepool
+    {
+        id<MTLDevice> device = texture.device;
+        ScopedMetalBufferRef readBuffer([device newBufferWithLength:sliceImage.size()
+                                                            options:MTLResourceStorageModeShared]);
+        ScopedMetalCommandQueueRef commandQueue([device newCommandQueue]);
+        id<MTLCommandBuffer> commandBuffer    = [commandQueue commandBuffer];
+        id<MTLBlitCommandEncoder> blitEncoder = [commandBuffer blitCommandEncoder];
+        [blitEncoder copyFromTexture:texture
+                         sourceSlice:slice
+                         sourceLevel:mipmapLevel
+                        sourceOrigin:region.origin
+                          sourceSize:region.size
+                            toBuffer:readBuffer
+                   destinationOffset:0
+              destinationBytesPerRow:bytesPerRow
+            destinationBytesPerImage:sliceImage.size()];
+        [blitEncoder endEncoding];
+        [commandBuffer commit];
+        [commandBuffer waitUntilCompleted];
+        ANGLE_UNSAFE_TODO(memcpy(sliceImage.data(), readBuffer.get().contents, sliceImage.size()));
+    }
+}
+
+bool HasImageNativeMetalTextureExt(EGLDisplay display)
+{
+    if (!IsMetal())
+    {
+        return false;
+    }
+    EGLAttrib angleDevice = 0;
+    eglQueryDisplayAttribEXT(display, EGL_DEVICE_EXT, &angleDevice);
+    if (!angleDevice)
+    {
+        return false;
+    }
+    auto extensionString = static_cast<const char *>(
+        eglQueryDeviceStringEXT(reinterpret_cast<EGLDeviceEXT>(angleDevice), EGL_EXTENSIONS));
+    if (ANGLE_UNSAFE_TODO(strstr(extensionString, kDeviceMtlExt)) == nullptr)
+    {
+        return false;
+    }
+    return IsEGLDisplayExtensionEnabled(display, kEGLMtlImageNativeTextureExt);
+}
+
 class ImageTestMetal : public ANGLETest<>
 {
   protected:
@@ -244,18 +309,7 @@ class ImageTestMetal : public ANGLETest<>
 
     void testTearDown() override { glDeleteProgram(mTextureProgram); }
 
-    id<MTLDevice> getMtlDevice()
-    {
-        EGLAttrib angleDevice = 0;
-        EGLAttrib device      = 0;
-        EXPECT_EGL_TRUE(
-            eglQueryDisplayAttribEXT(getEGLWindow()->getDisplay(), EGL_DEVICE_EXT, &angleDevice));
-
-        EXPECT_EGL_TRUE(eglQueryDeviceAttribEXT(reinterpret_cast<EGLDeviceEXT>(angleDevice),
-                                                EGL_METAL_DEVICE_ANGLE, &device));
-
-        return (__bridge id<MTLDevice>)reinterpret_cast<void *>(device);
-    }
+    id<MTLDevice> getMtlDevice() { return GetMtlDevice(getEGLWindow()->getDisplay()); }
 
     ScopedMetalTextureRef createMtlTexture2D(int width, int height, MTLPixelFormat format)
     {
@@ -281,30 +335,7 @@ class ImageTestMetal : public ANGLETest<>
                               unsigned slice,
                               std::span<uint8_t> sliceImage)
     {
-        @autoreleasepool
-        {
-            id<MTLDevice> device = texture.device;
-            ScopedMetalBufferRef readBuffer([device
-                newBufferWithLength:sliceImage.size()
-                            options:MTLResourceStorageModeShared]);
-            ScopedMetalCommandQueueRef commandQueue([device newCommandQueue]);
-            id<MTLCommandBuffer> commandBuffer    = [commandQueue commandBuffer];
-            id<MTLBlitCommandEncoder> blitEncoder = [commandBuffer blitCommandEncoder];
-            [blitEncoder copyFromTexture:texture
-                             sourceSlice:slice
-                             sourceLevel:mipmapLevel
-                            sourceOrigin:region.origin
-                              sourceSize:region.size
-                                toBuffer:readBuffer
-                       destinationOffset:0
-                  destinationBytesPerRow:bytesPerRow
-                destinationBytesPerImage:sliceImage.size()];
-            [blitEncoder endEncoding];
-            [commandBuffer commit];
-            [commandBuffer waitUntilCompleted];
-            ANGLE_UNSAFE_TODO(
-                memcpy(sliceImage.data(), readBuffer.get().contents, sliceImage.size()));
-        }
+        GetTextureSliceBytes(texture, bytesPerRow, region, mipmapLevel, slice, sliceImage);
     }
     void sourceMetalTarget2D_helper(GLubyte data[4],
                                     const EGLint *attribs,
@@ -358,24 +389,7 @@ class ImageTestMetal : public ANGLETest<>
 
     bool hasImageNativeMetalTextureExt() const
     {
-        if (!IsMetal())
-        {
-            return false;
-        }
-        EGLAttrib angleDevice = 0;
-        eglQueryDisplayAttribEXT(getEGLWindow()->getDisplay(), EGL_DEVICE_EXT, &angleDevice);
-        if (!angleDevice)
-        {
-            return false;
-        }
-        auto extensionString = static_cast<const char *>(
-            eglQueryDeviceStringEXT(reinterpret_cast<EGLDeviceEXT>(angleDevice), EGL_EXTENSIONS));
-        if (ANGLE_UNSAFE_TODO(strstr(extensionString, kDeviceMtlExt)) == nullptr)
-        {
-            return false;
-        }
-        return IsEGLDisplayExtensionEnabled(getEGLWindow()->getDisplay(),
-                                            kEGLMtlImageNativeTextureExt);
+        return HasImageNativeMetalTextureExt(getEGLWindow()->getDisplay());
     }
 
     bool hasOESExt() const { return IsGLExtensionEnabled(kOESExt); }
@@ -1241,10 +1255,288 @@ TEST_P(ImageClearTestMetal, ClearUnsizedRG16)
     RunUnsizedClearTest(MTLPixelFormatRG16Unorm);
 }
 
+// With robust resource initialization, an invalidated framebuffer attachment is initialized at its
+// next use. An EGLImage target that stops using the image initializes it first, because nothing
+// would initialize it afterwards and the Metal texture is read outside of GL. The tests attach an
+// EGLImage target of a Metal texture that holds green to a framebuffer, draw red to it, release the
+// target or read it with glReadPixels, and read the Metal texture after glFinish.
+namespace
+{
+// The kind of the EGLImage target.
+enum class ImageTarget
+{
+    Texture,
+    Renderbuffer,
+};
+
+// How the target stops using the image.
+enum class ImageTargetRelease
+{
+    // The target is bound to another EGLImage.
+    Rebind,
+    // The target is given storage of its own.
+    Respecify,
+    // The target is deleted.
+    Delete,
+    // The target keeps the image, and is read with glReadPixels.
+    None,
+};
+
+// What is done with the target before it is released.
+enum class ImageTargetUse
+{
+    // A draw that covers all of the target.
+    Draw,
+    // A draw that covers all of the target, then glInvalidateFramebuffer or
+    // glDiscardFramebufferEXT.
+    DrawThenInvalidate,
+};
+
+using ImageTestMetalRobustInitParams =
+    std::tuple<PlatformParameters, ImageTarget, ImageTargetRelease, ImageTargetUse>;
+
+std::string ImageTestMetalRobustInitPrint(
+    const ::testing::TestParamInfo<ImageTestMetalRobustInitParams> &info)
+{
+    std::stringstream ss;
+    ss << std::get<0>(info.param);
+    switch (std::get<1>(info.param))
+    {
+        case ImageTarget::Texture:
+            ss << "__TextureTarget";
+            break;
+        case ImageTarget::Renderbuffer:
+            ss << "__RenderbufferTarget";
+            break;
+    }
+    switch (std::get<2>(info.param))
+    {
+        case ImageTargetRelease::Rebind:
+            ss << "__Rebind";
+            break;
+        case ImageTargetRelease::Respecify:
+            ss << "__Respecify";
+            break;
+        case ImageTargetRelease::Delete:
+            ss << "__Delete";
+            break;
+        case ImageTargetRelease::None:
+            ss << "__ReadPixels";
+            break;
+    }
+    switch (std::get<3>(info.param))
+    {
+        case ImageTargetUse::Draw:
+            ss << "__Draw";
+            break;
+        case ImageTargetUse::DrawThenInvalidate:
+            ss << "__DrawThenInvalidate";
+            break;
+    }
+    return ss.str();
+}
+
+class ImageTestMetalRobustInit : public ANGLETest<ImageTestMetalRobustInitParams>
+{
+  protected:
+    static constexpr int kSize = 4;
+
+    ImageTestMetalRobustInit()
+    {
+        setWindowWidth(128);
+        setWindowHeight(128);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+        setRobustResourceInit(true);
+    }
+
+    ImageTarget target() const { return std::get<1>(GetParam()); }
+    ImageTargetRelease release() const { return std::get<2>(GetParam()); }
+    ImageTargetUse use() const { return std::get<3>(GetParam()); }
+
+    // Creates a Metal texture that holds green and an EGLImage of it.
+    ScopedMetalTextureRef createGreenMetalTextureImage(EGLImageKHR *imageOut)
+    {
+        ScopedMetalTextureRef textureMtl = CreateMetalTexture2D(
+            GetMtlDevice(getEGLWindow()->getDisplay()), kSize, kSize, MTLPixelFormatRGBA8Unorm, 0);
+        std::vector<GLColor> green(kSize * kSize, GLColor::green);
+        [textureMtl replaceRegion:MTLRegionMake2D(0, 0, kSize, kSize)
+                      mipmapLevel:0
+                            slice:0
+                        withBytes:green.data()
+                      bytesPerRow:kSize * 4
+                    bytesPerImage:kSize * kSize * 4];
+        *imageOut =
+            eglCreateImageKHR(getEGLWindow()->getDisplay(), EGL_NO_CONTEXT, EGL_METAL_TEXTURE_ANGLE,
+                              reinterpret_cast<EGLClientBuffer>(textureMtl.get()), nullptr);
+        EXPECT_EGL_SUCCESS();
+        EXPECT_NE(*imageOut, EGL_NO_IMAGE_KHR);
+        return textureMtl;
+    }
+
+    GLColor expectedColor() const
+    {
+        return use() == ImageTargetUse::DrawThenInvalidate ? GLColor::transparentBlack
+                                                           : GLColor::red;
+    }
+
+    // Reads the Metal texture after glFinish, and expects every pixel to be expectedColor().
+    void expectMetalTextureAfterFinish(id<MTLTexture> textureMtl)
+    {
+        glFinish();
+        std::vector<GLColor> pixels(kSize * kSize);
+        GetTextureSliceBytes(textureMtl, kSize * 4, MTLRegionMake2D(0, 0, kSize, kSize), 0, 0,
+                             {reinterpret_cast<uint8_t *>(pixels.data()), pixels.size() * 4});
+        for (size_t i = 0; i < pixels.size(); ++i)
+        {
+            EXPECT_EQ(expectedColor(), pixels[i]) << "at " << (i % kSize) << ", " << (i / kSize);
+        }
+    }
+
+    bool canInvalidate() const
+    {
+        return getClientMajorVersion() >= 3 || IsGLExtensionEnabled("GL_EXT_discard_framebuffer");
+    }
+
+    // Invalidates the color attachment of the bound framebuffer.
+    void invalidateColorAttachment()
+    {
+        const GLenum attachment = GL_COLOR_ATTACHMENT0;
+        if (getClientMajorVersion() >= 3)
+        {
+            glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &attachment);
+        }
+        else
+        {
+            glDiscardFramebufferEXT(GL_FRAMEBUFFER, 1, &attachment);
+        }
+        EXPECT_GL_NO_ERROR();
+    }
+
+    void testRelease()
+    {
+        EGLDisplay display = getEGLWindow()->getDisplay();
+        ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled(kOESExt) ||
+                           !IsEGLDisplayExtensionEnabled(display, kBaseExt));
+        ANGLE_SKIP_TEST_IF(!HasImageNativeMetalTextureExt(display));
+        ANGLE_SKIP_TEST_IF(use() == ImageTargetUse::DrawThenInvalidate && !canInvalidate());
+
+        EGLImageKHR image                = EGL_NO_IMAGE_KHR;
+        ScopedMetalTextureRef textureMtl = createGreenMetalTextureImage(&image);
+
+        GLuint texture      = 0;
+        GLuint renderbuffer = 0;
+        GLFramebuffer framebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        if (target() == ImageTarget::Texture)
+        {
+            glGenTextures(1, &texture);
+            glBindTexture(GL_TEXTURE_2D, texture);
+            glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, image);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+        }
+        else
+        {
+            glGenRenderbuffers(1, &renderbuffer);
+            glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+            glEGLImageTargetRenderbufferStorageOES(GL_RENDERBUFFER, image);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                                      renderbuffer);
+        }
+        ASSERT_GL_NO_ERROR();
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+        ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+        glViewport(0, 0, kSize, kSize);
+        drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+        ASSERT_GL_NO_ERROR();
+
+        if (use() == ImageTargetUse::DrawThenInvalidate)
+        {
+            invalidateColorAttachment();
+        }
+
+        EGLImageKHR otherImage = EGL_NO_IMAGE_KHR;
+        ScopedMetalTextureRef otherTextureMtl;
+        switch (release())
+        {
+            case ImageTargetRelease::Rebind:
+                otherTextureMtl = createGreenMetalTextureImage(&otherImage);
+                if (target() == ImageTarget::Texture)
+                {
+                    glBindTexture(GL_TEXTURE_2D, texture);
+                    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, otherImage);
+                }
+                else
+                {
+                    glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+                    glEGLImageTargetRenderbufferStorageOES(GL_RENDERBUFFER, otherImage);
+                }
+                break;
+            case ImageTargetRelease::Respecify:
+                if (target() == ImageTarget::Texture)
+                {
+                    glBindTexture(GL_TEXTURE_2D, texture);
+                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA,
+                                 GL_UNSIGNED_BYTE, nullptr);
+                }
+                else
+                {
+                    glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+                    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA4, kSize, kSize);
+                }
+                break;
+            case ImageTargetRelease::Delete:
+                glDeleteTextures(1, &texture);
+                glDeleteRenderbuffers(1, &renderbuffer);
+                texture      = 0;
+                renderbuffer = 0;
+                break;
+            case ImageTargetRelease::None:
+                EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, expectedColor());
+                break;
+        }
+        EXPECT_GL_NO_ERROR();
+
+        expectMetalTextureAfterFinish(textureMtl);
+
+        glDeleteTextures(1, &texture);
+        glDeleteRenderbuffers(1, &renderbuffer);
+        eglDestroyImageKHR(display, image);
+        if (otherImage != EGL_NO_IMAGE_KHR)
+        {
+            eglDestroyImageKHR(display, otherImage);
+        }
+    }
+};
+
+}  // anonymous namespace
+
+// Tests the contents of the Metal texture of an EGLImage once its target stops using it, or after
+// a read through the target.
+TEST_P(ImageTestMetalRobustInit, MetalTextureContents)
+{
+    testRelease();
+}
+
 // Use this to select which configurations (e.g. which renderer, which GLES major version) these
 // tests should be run against.
 ANGLE_INSTANTIATE_TEST(ImageTestMetal, ES2_METAL(), ES3_METAL());
 ANGLE_INSTANTIATE_TEST(ImageClearTestMetal, ES2_METAL(), ES3_METAL());
+ANGLE_INSTANTIATE_TEST_COMBINE_3(ImageTestMetalRobustInit,
+                                 ImageTestMetalRobustInitPrint,
+                                 testing::Values(ImageTarget::Texture, ImageTarget::Renderbuffer),
+                                 testing::Values(ImageTargetRelease::Rebind,
+                                                 ImageTargetRelease::Respecify,
+                                                 ImageTargetRelease::Delete,
+                                                 ImageTargetRelease::None),
+                                 testing::Values(ImageTargetUse::Draw,
+                                                 ImageTargetUse::DrawThenInvalidate),
+                                 ES2_METAL(),
+                                 ES3_METAL());
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ImageTestMetal);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ImageClearTestMetal);
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ImageTestMetalRobustInit);
 }  // namespace angle

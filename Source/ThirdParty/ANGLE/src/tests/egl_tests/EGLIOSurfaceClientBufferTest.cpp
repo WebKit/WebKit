@@ -1440,6 +1440,544 @@ TEST_P(IOSurfaceClientBufferTest, SetNonZeroBaseLevel)
     EXPECT_EGL_TRUE(result);
 }
 
+// The tests below bind an IOSurface pbuffer to a texture, use the texture as a framebuffer
+// attachment, release the pbuffer from the texture, and read the IOSurface on the CPU after
+// glFinish.
+//
+// While the pbuffer is bound, the IOSurface's contents are undefined
+// (EGL_ANGLE_iosurface_client_buffer). Once the pbuffer is released, ANGLE's IOSurface holds what
+// the texture had, which WebKit and Chromium rely on. With robust resource initialization, an
+// invalidated attachment is initialized at its next use, and a texture that stops using a pbuffer
+// initializes it first, because nothing would initialize it afterwards. A GL_RGB pbuffer on an RGBA
+// IOSurface has no alpha channel, so all the IOSurface's alpha bytes are 0xFF once the pbuffer has
+// been bound, whether or not anything wrote the texture.
+namespace
+{
+// How the pbuffer is released from the texture.
+enum class PbufferRelease
+{
+    // eglReleaseTexImage.
+    ReleaseTexImage,
+    // eglBindTexImage of another pbuffer to the texture.
+    BindOtherPbuffer,
+    // glTexImage2D on the texture.
+    RespecifyTexture,
+    // eglDestroySurface while the pbuffer is bound, then glDeleteTextures.
+    DestroySurfaceThenDeleteTexture,
+    // eglDestroyContext of the context of the texture while the pbuffer is bound.
+    DestroyContext,
+};
+
+// What is done with the texture while the pbuffer is bound.
+enum class PbufferUse
+{
+    // Nothing.
+    None,
+    // A draw that covers the left half of the texture.
+    DrawPart,
+    // A draw that covers all of the texture.
+    Draw,
+    // A draw that covers all of the texture, then glInvalidateFramebuffer or
+    // glDiscardFramebufferEXT. Only with robust resource initialization, as otherwise the contents
+    // are undefined.
+    DrawThenInvalidate,
+};
+
+// EGL_TEXTURE_INTERNAL_FORMAT_ANGLE of the pbuffer, which is on a BGRA IOSurface.
+enum class PbufferFormat
+{
+    BGRA,
+    // As WebKit uses for a WebGL context with alpha: false.
+    RGB,
+};
+
+// The contents of the IOSurface before the pbuffer is bound.
+enum class IOSurfaceContents
+{
+    // All bytes zero, like a new IOSurface.
+    Zero,
+    // Green with zero alpha.
+    Green,
+};
+
+using IOSurfaceClientBufferReleaseTestParams = std::
+    tuple<PlatformParameters, PbufferRelease, PbufferUse, PbufferFormat, IOSurfaceContents, bool>;
+
+std::string IOSurfaceClientBufferReleaseTestPrint(
+    const ::testing::TestParamInfo<IOSurfaceClientBufferReleaseTestParams> &info)
+{
+    std::stringstream ss;
+    ss << std::get<0>(info.param);
+    switch (std::get<1>(info.param))
+    {
+        case PbufferRelease::ReleaseTexImage:
+            ss << "__ReleaseTexImage";
+            break;
+        case PbufferRelease::BindOtherPbuffer:
+            ss << "__BindOtherPbuffer";
+            break;
+        case PbufferRelease::RespecifyTexture:
+            ss << "__RespecifyTexture";
+            break;
+        case PbufferRelease::DestroySurfaceThenDeleteTexture:
+            ss << "__DestroySurfaceThenDeleteTexture";
+            break;
+        case PbufferRelease::DestroyContext:
+            ss << "__DestroyContext";
+            break;
+    }
+    switch (std::get<2>(info.param))
+    {
+        case PbufferUse::None:
+            ss << "__NoUse";
+            break;
+        case PbufferUse::DrawPart:
+            ss << "__DrawPart";
+            break;
+        case PbufferUse::Draw:
+            ss << "__Draw";
+            break;
+        case PbufferUse::DrawThenInvalidate:
+            ss << "__DrawThenInvalidate";
+            break;
+    }
+    switch (std::get<3>(info.param))
+    {
+        case PbufferFormat::BGRA:
+            ss << "__BGRA";
+            break;
+        case PbufferFormat::RGB:
+            ss << "__RGB";
+            break;
+    }
+    switch (std::get<4>(info.param))
+    {
+        case IOSurfaceContents::Zero:
+            ss << "__ZeroIOSurface";
+            break;
+        case IOSurfaceContents::Green:
+            ss << "__GreenIOSurface";
+            break;
+    }
+    if (std::get<5>(info.param))
+    {
+        ss << "__Multisampled";
+    }
+    return ss.str();
+}
+
+class IOSurfaceClientBufferReleaseTestBase
+    : public ANGLETest<IOSurfaceClientBufferReleaseTestParams>
+{
+  protected:
+    static constexpr int kSize = 4;
+
+    explicit IOSurfaceClientBufferReleaseTestBase(bool robustResourceInit)
+        : mRobustResourceInit(robustResourceInit)
+    {
+        setRobustResourceInit(robustResourceInit);
+    }
+
+    void testSetUp() override { mDisplay = getEGLWindow()->getDisplay(); }
+
+    PbufferRelease release() const { return std::get<1>(GetParam()); }
+    PbufferUse use() const { return std::get<2>(GetParam()); }
+    PbufferFormat format() const { return std::get<3>(GetParam()); }
+    IOSurfaceContents contents() const { return std::get<4>(GetParam()); }
+    EGLint samples() const { return std::get<5>(GetParam()) ? 4 : 0; }
+
+    // Returns a config like the window's with samples(), or nullptr if there is none.
+    EGLConfig chooseConfig() const
+    {
+        if (samples() == 0)
+        {
+            return getEGLWindow()->getConfig();
+        }
+        // clang-format off
+        const EGLint attribs[] = {
+            EGL_RED_SIZE,             8,
+            EGL_GREEN_SIZE,           8,
+            EGL_BLUE_SIZE,            8,
+            EGL_ALPHA_SIZE,           8,
+            EGL_SAMPLES,              samples(),
+            EGL_SURFACE_TYPE,         EGL_PBUFFER_BIT,
+            EGL_BIND_TO_TEXTURE_RGBA, EGL_TRUE,
+            EGL_NONE,
+        };
+        // clang-format on
+        EGLConfig config  = nullptr;
+        EGLint numConfigs = 0;
+        if (!eglChooseConfig(mDisplay, attribs, &config, 1, &numConfigs) || numConfigs < 1)
+        {
+            return nullptr;
+        }
+        EGLint configSamples = 0;
+        eglGetConfigAttrib(mDisplay, config, EGL_SAMPLES, &configSamples);
+        return configSamples == samples() ? config : nullptr;
+    }
+
+    // The color of the IOSurface before the pbuffer is bound.
+    GLColor initialColor() const
+    {
+        return contents() == IOSurfaceContents::Green ? GLColor(0, 255, 0, 0)
+                                                      : GLColor::transparentBlack;
+    }
+
+    // Creates a BGRA IOSurface that holds initialColor().
+    ScopedIOSurfaceRef createIOSurface() const
+    {
+        const GLColor color          = initialColor();
+        ScopedIOSurfaceRef ioSurface = CreateSinglePlaneIOSurface(kSize, kSize, 'BGRA', 4);
+        IOSurfaceLock(ioSurface.get(), 0, nullptr);
+        uint8_t *base            = static_cast<uint8_t *>(IOSurfaceGetBaseAddress(ioSurface.get()));
+        const size_t bytesPerRow = IOSurfaceGetBytesPerRow(ioSurface.get());
+        for (int y = 0; y < kSize; ++y)
+        {
+            for (int x = 0; x < kSize; ++x)
+            {
+                uint8_t *pixel = ANGLE_UNSAFE_TODO(base + y * bytesPerRow + x * 4);
+                ANGLE_UNSAFE_TODO(pixel[0] = color.B);
+                ANGLE_UNSAFE_TODO(pixel[1] = color.G);
+                ANGLE_UNSAFE_TODO(pixel[2] = color.R);
+                ANGLE_UNSAFE_TODO(pixel[3] = color.A);
+            }
+        }
+        IOSurfaceUnlock(ioSurface.get(), 0, nullptr);
+        return ioSurface;
+    }
+
+    EGLint getTextureTarget(EGLConfig config) const
+    {
+        EGLint target = 0;
+        eglGetConfigAttrib(mDisplay, config, EGL_BIND_TO_TEXTURE_TARGET_ANGLE, &target);
+        return target;
+    }
+
+    EGLSurface createPbuffer(const ScopedIOSurfaceRef &ioSurface, EGLConfig config) const
+    {
+        const EGLint internalFormat = format() == PbufferFormat::RGB ? GL_RGB : GL_BGRA_EXT;
+        // clang-format off
+        const EGLint attribs[] = {
+            EGL_WIDTH,                         kSize,
+            EGL_HEIGHT,                        kSize,
+            EGL_IOSURFACE_PLANE_ANGLE,         0,
+            EGL_TEXTURE_TARGET,                getTextureTarget(config),
+            EGL_TEXTURE_INTERNAL_FORMAT_ANGLE, internalFormat,
+            EGL_TEXTURE_FORMAT,                EGL_TEXTURE_RGBA,
+            EGL_TEXTURE_TYPE_ANGLE,            GL_UNSIGNED_BYTE,
+            EGL_NONE,                          EGL_NONE,
+        };
+        // clang-format on
+        EGLSurface pbuffer = eglCreatePbufferFromClientBuffer(mDisplay, EGL_IOSURFACE_ANGLE,
+                                                              ioSurface.get(), config, attribs);
+        EXPECT_NE(EGL_NO_SURFACE, pbuffer);
+        return pbuffer;
+    }
+
+    // The color that the draws write. The alpha is zero, so that a write to the alpha channel of
+    // a GL_RGB pbuffer shows.
+    static GLColor drawColor() { return GLColor(255, 0, 0, 0); }
+
+    // The color that the IOSurface is expected to have at x after the release.
+    GLColor expectedColor(int x) const
+    {
+        GLColor color = initialColor();
+        switch (use())
+        {
+            case PbufferUse::None:
+                break;
+            case PbufferUse::DrawPart:
+                if (x < kSize / 2)
+                {
+                    color = drawColor();
+                }
+                break;
+            case PbufferUse::Draw:
+                color = drawColor();
+                break;
+            case PbufferUse::DrawThenInvalidate:
+                color = GLColor::transparentBlack;
+                break;
+        }
+        if (format() == PbufferFormat::RGB)
+        {
+            color.A = 255;
+        }
+        return color;
+    }
+
+    // Reads the IOSurface after glFinish, and expects every pixel to be expectedColor().
+    void expectIOSurfaceAfterFinish(const ScopedIOSurfaceRef &ioSurface)
+    {
+        glFinish();
+        IOSurfaceLock(ioSurface.get(), kIOSurfaceLockReadOnly, nullptr);
+        const uint8_t *base =
+            static_cast<const uint8_t *>(IOSurfaceGetBaseAddress(ioSurface.get()));
+        const size_t bytesPerRow = IOSurfaceGetBytesPerRow(ioSurface.get());
+        for (int y = 0; y < kSize; ++y)
+        {
+            for (int x = 0; x < kSize; ++x)
+            {
+                const uint8_t *pixel = ANGLE_UNSAFE_TODO(base + y * bytesPerRow + x * 4);
+                GLColor actual(ANGLE_UNSAFE_TODO(pixel[2]), ANGLE_UNSAFE_TODO(pixel[1]),
+                               ANGLE_UNSAFE_TODO(pixel[0]), ANGLE_UNSAFE_TODO(pixel[3]));
+                EXPECT_EQ(expectedColor(x), actual) << "at " << x << ", " << y;
+            }
+        }
+        IOSurfaceUnlock(ioSurface.get(), kIOSurfaceLockReadOnly, nullptr);
+    }
+
+    // Invalidates the color attachment of the bound framebuffer. Returns false if neither
+    // glInvalidateFramebuffer nor glDiscardFramebufferEXT is available.
+    bool invalidateColorAttachment()
+    {
+        const GLenum attachment = GL_COLOR_ATTACHMENT0;
+        if (getClientMajorVersion() >= 3)
+        {
+            glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &attachment);
+        }
+        else if (IsGLExtensionEnabled("GL_EXT_discard_framebuffer"))
+        {
+            glDiscardFramebufferEXT(GL_FRAMEBUFFER, 1, &attachment);
+        }
+        else
+        {
+            return false;
+        }
+        EXPECT_GL_NO_ERROR();
+        return true;
+    }
+
+    // Draws drawColor() to the left half of the bound framebuffer, or all of it.
+    void drawColorQuad(bool part)
+    {
+        ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::UniformColor());
+        glUseProgram(program);
+        const GLint colorLocation = glGetUniformLocation(program, essl1_shaders::ColorUniform());
+        ASSERT_NE(-1, colorLocation);
+        glUniform4fv(colorLocation, 1, drawColor().toNormalizedVector().data());
+        glViewport(0, 0, part ? kSize / 2 : kSize, kSize);
+        drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+        glUseProgram(0);
+        ASSERT_GL_NO_ERROR();
+    }
+
+    // Makes a new context of the window current, and makes the window's context current and
+    // destroys the new context unless it is already destroyed when this goes out of scope.
+    class ScopedOtherContext : angle::NonCopyable
+    {
+      public:
+        ScopedOtherContext(EGLWindow *window, bool robustResourceInit, EGLint majorVersion)
+            : mWindow(window)
+        {
+            const EGLint attribs[] = {
+                EGL_CONTEXT_MAJOR_VERSION_KHR,
+                majorVersion,
+                EGL_ROBUST_RESOURCE_INITIALIZATION_ANGLE,
+                robustResourceInit ? EGL_TRUE : EGL_FALSE,
+                EGL_NONE,
+            };
+            mContext = eglCreateContext(mWindow->getDisplay(), mWindow->getConfig(), EGL_NO_CONTEXT,
+                                        attribs);
+            EXPECT_NE(EGL_NO_CONTEXT, mContext);
+            if (mContext != EGL_NO_CONTEXT)
+            {
+                EXPECT_EGL_TRUE(eglMakeCurrent(mWindow->getDisplay(), mWindow->getSurface(),
+                                               mWindow->getSurface(), mContext));
+            }
+        }
+        ~ScopedOtherContext() { destroy(); }
+        bool valid() const { return mContext != EGL_NO_CONTEXT; }
+        void destroy()
+        {
+            if (mContext == EGL_NO_CONTEXT)
+            {
+                return;
+            }
+            EXPECT_EGL_TRUE(eglMakeCurrent(mWindow->getDisplay(), mWindow->getSurface(),
+                                           mWindow->getSurface(), mWindow->getContext()));
+            EXPECT_EGL_TRUE(eglDestroyContext(mWindow->getDisplay(), mContext));
+            mContext = EGL_NO_CONTEXT;
+        }
+
+      private:
+        EGLWindow *mWindow;
+        EGLContext mContext = EGL_NO_CONTEXT;
+    };
+
+    void testRelease()
+    {
+        ANGLE_SKIP_TEST_IF(!IsEGLDisplayExtensionEnabled(mDisplay, kIOSurfaceExt));
+        EGLConfig config = chooseConfig();
+        ANGLE_SKIP_TEST_IF(config == nullptr);
+        const bool canInvalidate =
+            getClientMajorVersion() >= 3 || IsGLExtensionEnabled("GL_EXT_discard_framebuffer");
+        ANGLE_SKIP_TEST_IF(use() == PbufferUse::DrawThenInvalidate && !canInvalidate);
+        const GLenum textureTarget = getTextureTarget(config) == EGL_TEXTURE_RECTANGLE_ANGLE
+                                         ? GL_TEXTURE_RECTANGLE_ANGLE
+                                         : GL_TEXTURE_2D;
+
+        ScopedIOSurfaceRef ioSurface = createIOSurface();
+        EGLSurface pbuffer           = createPbuffer(ioSurface, config);
+        ASSERT_NE(EGL_NO_SURFACE, pbuffer);
+
+        // To release the pbuffer by destroying the context of the texture, the texture is made in
+        // a context of its own.
+        std::unique_ptr<ScopedOtherContext> otherContext;
+        if (release() == PbufferRelease::DestroyContext)
+        {
+            otherContext = std::make_unique<ScopedOtherContext>(getEGLWindow(), mRobustResourceInit,
+                                                                getClientMajorVersion());
+            ASSERT_TRUE(otherContext->valid());
+        }
+
+        GLuint texture = 0;
+        glGenTextures(1, &texture);
+        glBindTexture(textureTarget, texture);
+        ASSERT_EGL_TRUE(eglBindTexImage(mDisplay, pbuffer, EGL_BACK_BUFFER));
+
+        GLuint framebuffer = 0;
+        glGenFramebuffers(1, &framebuffer);
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, textureTarget, texture, 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+        switch (use())
+        {
+            case PbufferUse::None:
+                break;
+            case PbufferUse::DrawPart:
+                drawColorQuad(true);
+                break;
+            case PbufferUse::Draw:
+                drawColorQuad(false);
+                break;
+            case PbufferUse::DrawThenInvalidate:
+                drawColorQuad(false);
+                ASSERT_TRUE(invalidateColorAttachment());
+                break;
+        }
+
+        ScopedIOSurfaceRef otherIOSurface(nullptr);
+        EGLSurface otherPbuffer = EGL_NO_SURFACE;
+        switch (release())
+        {
+            case PbufferRelease::ReleaseTexImage:
+                EXPECT_EGL_TRUE(eglReleaseTexImage(mDisplay, pbuffer, EGL_BACK_BUFFER));
+                break;
+            case PbufferRelease::BindOtherPbuffer:
+                otherIOSurface = createIOSurface();
+                otherPbuffer   = createPbuffer(otherIOSurface, config);
+                glBindTexture(textureTarget, texture);
+                EXPECT_EGL_TRUE(eglBindTexImage(mDisplay, otherPbuffer, EGL_BACK_BUFFER));
+                break;
+            case PbufferRelease::RespecifyTexture:
+                glBindTexture(textureTarget, texture);
+                glTexImage2D(textureTarget, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                             nullptr);
+                break;
+            case PbufferRelease::DestroySurfaceThenDeleteTexture:
+                EXPECT_EGL_TRUE(eglDestroySurface(mDisplay, pbuffer));
+                pbuffer = EGL_NO_SURFACE;
+                glDeleteTextures(1, &texture);
+                texture = 0;
+                break;
+            case PbufferRelease::DestroyContext:
+                EXPECT_GL_NO_ERROR();
+                otherContext->destroy();
+                texture     = 0;
+                framebuffer = 0;
+                // The work of the destroyed context is submitted, but nothing waits for it. On
+                // Metal, the contexts of a display submit to one command queue, so make the
+                // window's context submit work after it for glFinish to wait for.
+                glClear(GL_COLOR_BUFFER_BIT);
+                break;
+        }
+        EXPECT_GL_NO_ERROR();
+        EXPECT_EGL_SUCCESS();
+
+        expectIOSurfaceAfterFinish(ioSurface);
+
+        if (otherPbuffer != EGL_NO_SURFACE)
+        {
+            EXPECT_EGL_TRUE(eglReleaseTexImage(mDisplay, otherPbuffer, EGL_BACK_BUFFER));
+            EXPECT_EGL_TRUE(eglDestroySurface(mDisplay, otherPbuffer));
+        }
+        if (pbuffer != EGL_NO_SURFACE)
+        {
+            EXPECT_EGL_TRUE(eglDestroySurface(mDisplay, pbuffer));
+        }
+        glDeleteFramebuffers(1, &framebuffer);
+        glDeleteTextures(1, &texture);
+    }
+
+    const bool mRobustResourceInit;
+    EGLDisplay mDisplay = EGL_NO_DISPLAY;
+};
+
+class IOSurfaceClientBufferRobustInitTest : public IOSurfaceClientBufferReleaseTestBase
+{
+  protected:
+    IOSurfaceClientBufferRobustInitTest() : IOSurfaceClientBufferReleaseTestBase(true) {}
+};
+
+class IOSurfaceClientBufferNoRobustInitTest : public IOSurfaceClientBufferReleaseTestBase
+{
+  protected:
+    IOSurfaceClientBufferNoRobustInitTest() : IOSurfaceClientBufferReleaseTestBase(false) {}
+};
+
+}  // anonymous namespace
+
+// Tests the contents of the IOSurface once the pbuffer is released, with robust resource
+// initialization.
+TEST_P(IOSurfaceClientBufferRobustInitTest, IOSurfaceContentsAfterRelease)
+{
+    testRelease();
+}
+
+// Tests the contents of the IOSurface once the pbuffer is released, without robust resource
+// initialization.
+TEST_P(IOSurfaceClientBufferNoRobustInitTest, IOSurfaceContentsAfterRelease)
+{
+    testRelease();
+}
+
+ANGLE_INSTANTIATE_TEST_COMBINE_5(IOSurfaceClientBufferRobustInitTest,
+                                 IOSurfaceClientBufferReleaseTestPrint,
+                                 testing::Values(PbufferRelease::ReleaseTexImage,
+                                                 PbufferRelease::BindOtherPbuffer,
+                                                 PbufferRelease::RespecifyTexture,
+                                                 PbufferRelease::DestroySurfaceThenDeleteTexture,
+                                                 PbufferRelease::DestroyContext),
+                                 testing::Values(PbufferUse::None,
+                                                 PbufferUse::DrawPart,
+                                                 PbufferUse::Draw,
+                                                 PbufferUse::DrawThenInvalidate),
+                                 testing::Values(PbufferFormat::BGRA, PbufferFormat::RGB),
+                                 testing::Values(IOSurfaceContents::Zero, IOSurfaceContents::Green),
+                                 testing::Bool(),
+                                 ES2_METAL(),
+                                 ES3_METAL());
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(IOSurfaceClientBufferRobustInitTest);
+
+ANGLE_INSTANTIATE_TEST_COMBINE_5(IOSurfaceClientBufferNoRobustInitTest,
+                                 IOSurfaceClientBufferReleaseTestPrint,
+                                 testing::Values(PbufferRelease::ReleaseTexImage,
+                                                 PbufferRelease::BindOtherPbuffer,
+                                                 PbufferRelease::RespecifyTexture,
+                                                 PbufferRelease::DestroySurfaceThenDeleteTexture,
+                                                 PbufferRelease::DestroyContext),
+                                 testing::Values(PbufferUse::None,
+                                                 PbufferUse::DrawPart,
+                                                 PbufferUse::Draw),
+                                 testing::Values(PbufferFormat::BGRA, PbufferFormat::RGB),
+                                 testing::Values(IOSurfaceContents::Zero, IOSurfaceContents::Green),
+                                 testing::Bool(),
+                                 ES2_METAL(),
+                                 ES3_METAL());
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(IOSurfaceClientBufferNoRobustInitTest);
+
 ANGLE_INSTANTIATE_TEST(IOSurfaceClientBufferTest,
                        ES2_VULKAN_SWIFTSHADER(),
                        ES3_VULKAN_SWIFTSHADER(),

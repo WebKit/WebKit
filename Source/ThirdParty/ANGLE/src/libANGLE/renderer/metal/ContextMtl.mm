@@ -255,6 +255,11 @@ angle::Result ContextMtl::initialize(const angle::ImageLoadContext &imageLoadCon
 
 void ContextMtl::onDestroy(const gl::Context *context)
 {
+    // Submit the work that the release of the context's objects recorded after the context was
+    // made not current, such as the initialization or the multisample resolve of a pbuffer
+    // released by the deletion of the texture it is bound to.
+    flushCommandBuffer(mtl::NoWait);
+
     mTriFanIndexBuffer.destroy(this);
     mLineLoopIndexBuffer.destroy(this);
     mLineLoopLastSegmentIndexBuffer.destroy(this);

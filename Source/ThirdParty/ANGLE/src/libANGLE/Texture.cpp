@@ -2284,12 +2284,56 @@ void Texture::releaseTexImageInternalNoRedefinition(Context *context)
 
 angle::Result Texture::releaseTexImageInternal(Context *context)
 {
-    releaseTexImageInternalNoRedefinition(context);
+    if (mBoundSurface == nullptr)
+    {
+        return angle::Result::Continue;
+    }
 
-    // Then, call the same method as from the surface
+    // Release the pbuffer as eglReleaseTexImage does, so that the backend completes the texture's
+    // work on it, such as a multisample resolve. Do not lock mBoundSurface->mMutex, as ContextMutex
+    // is already held, which would invert the Surface::mMutex -> ContextMutex lock order.
+    egl::Error eglErr = mBoundSurface->releaseTexImage(context, EGL_BACK_BUFFER);
+    if (eglErr.isError())
+    {
+        context->handleError(GL_INVALID_OPERATION, "Error releasing tex image from texture",
+                             __FILE__, ANGLE_FUNCTION, __LINE__);
+    }
+
+    // If the backend failed to release the pbuffer, release it from the texture only.
     if (mBoundSurface)
     {
+        releaseTexImageInternalNoRedefinition(context);
         ANGLE_TRY(releaseTexImageFromSurface(context));
+    }
+    return angle::Result::Continue;
+}
+
+angle::Result Texture::resolveDeferredInitForRelease(const Context *context)
+{
+    // A target of a GL object's image copies the source's init state when it is bound
+    // (setEGLImageTargetImpl()), and the copy is not updated when the source is written. The
+    // source tracks the init state of the memory, so leave it to the source.
+    if (context == nullptr || !context->isRobustResourceInitEnabled() || context->isContextLost() ||
+        isEGLImageTargetOfGLObject() || mState.mInitState == InitState::Initialized)
+    {
+        return angle::Result::Continue;
+    }
+
+    // The defined levels are those of the pbuffer or of the image: defining another level
+    // releases the pbuffer or the image first.
+    ImageIndexIterator it =
+        ImageIndexIterator::MakeGeneric(mState.mType, 0, IMPLEMENTATION_MAX_TEXTURE_LEVELS + 1,
+                                        ImageIndex::kEntireLevel, ImageIndex::kEntireLevel);
+    while (it.hasNext())
+    {
+        const ImageIndex index = it.next();
+        ImageDesc &desc =
+            mState.mImageDescs[GetImageDescIndex(index.getTarget(), index.getLevelIndex())];
+        if (desc.initState == InitState::MayNeedInit && !desc.size.empty())
+        {
+            ANGLE_TRY(initializeContents(context, GL_NONE, index));
+            desc.initState = InitState::Initialized;
+        }
     }
     return angle::Result::Continue;
 }
