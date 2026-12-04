@@ -5794,6 +5794,7 @@
         "web-platform-tests/css/css-grid/grid-lanes/baseline/column-grid-lanes-container-baseline-007a-ref.html",
         "web-platform-tests/css/css-grid/grid-lanes/baseline/column-grid-lanes-container-baseline-007b-ref.html",
         "web-platform-tests/css/css-grid/grid-lanes/baseline/column-grid-lanes-container-baseline-008-ref.html",
+        "web-platform-tests/css/css-grid/grid-lanes/baseline/column-grid-lanes-container-baseline-009-ref.html",
         "web-platform-tests/css/css-grid/grid-lanes/baseline/column-grid-lanes-item-baseline-001-ref.html",
         "web-platform-tests/css/css-grid/grid-lanes/baseline/column-grid-lanes-item-baseline-002-ref.html",
         "web-platform-tests/css/css-grid/grid-lanes/baseline/column-grid-lanes-item-baseline-003-ref.html",
