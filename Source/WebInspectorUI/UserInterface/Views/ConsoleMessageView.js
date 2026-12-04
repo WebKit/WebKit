@@ -342,9 +342,9 @@ WI.ConsoleMessageView = class ConsoleMessageView extends WI.Object
 
             case WI.ConsoleMessage.MessageType.StartGroup:
             case WI.ConsoleMessage.MessageType.StartGroupCollapsed:
-                var args = this._message.parameters || [this._message.messageText || WI.UIString("Group")];
-                this._formatWithSubstitutionString(args, element);
-                this._extraParameters = null;
+                var args = this._message.parameters?.slice() || [this._message.messageText || WI.UIString("Group")];
+                // Clicking the title toggles the group, so it cannot expand to show extra parameters.
+                this._appendFormattedArguments(element, args, {inline: true});
                 return;
 
             case WI.ConsoleMessage.MessageType.Timing: {
@@ -574,7 +574,7 @@ WI.ConsoleMessageView = class ConsoleMessageView extends WI.Object
         return WI.RemoteObject.fromPrimitiveValue(parameter);
     }
 
-    _appendFormattedArguments(element, parameters)
+    _appendFormattedArguments(element, parameters, {inline} = {})
     {
         if (!parameters.length)
             return;
@@ -586,7 +586,7 @@ WI.ConsoleMessageView = class ConsoleMessageView extends WI.Object
         let shouldFormatWithStringSubstitution = parameters[0].type === "string" && this._message.type !== WI.ConsoleMessage.MessageType.Result;
 
         // Single object (e.g. console result or logging a non-string object).
-        if (parameters.length === 1 && !shouldFormatWithStringSubstitution) {
+        if (parameters.length === 1 && !shouldFormatWithStringSubstitution && !inline) {
             this._extraParameters = null;
             builderElement.appendChild(this._formatParameter(parameters[0], false));
             return;
@@ -594,7 +594,7 @@ WI.ConsoleMessageView = class ConsoleMessageView extends WI.Object
 
         console.assert(this._message.type !== WI.ConsoleMessage.MessageType.Result);
 
-        if (shouldFormatWithStringSubstitution && this._isStackTrace(parameters[0]))
+        if (shouldFormatWithStringSubstitution && !inline && this._isStackTrace(parameters[0]))
             shouldFormatWithStringSubstitution = false;
 
         let needsDivider = false;
@@ -613,6 +613,30 @@ WI.ConsoleMessageView = class ConsoleMessageView extends WI.Object
             parameters = result.unusedSubstitutions;
             this._extraParameters = parameters;
             needsDivider = true;
+        }
+
+        if (inline) {
+            this._extraParameters = null;
+
+            for (let parameter of parameters) {
+                appendDividerIfNeeded();
+
+                let previewContainer = builderElement.appendChild(document.createElement("span"));
+                previewContainer.classList.add("console-message-preview");
+
+                let preview = WI.FormattedValue.createObjectPreviewOrFormattedValueForRemoteObject(parameter, {
+                    objectPreviewViewMode: WI.ObjectPreviewView.Mode.Brief,
+                });
+                let isPreviewView = preview instanceof WI.ObjectPreviewView;
+
+                if (isPreviewView)
+                    preview.setOriginatingObjectInfo(parameter, null);
+
+                previewContainer.appendChild(isPreviewView ? preview.element : preview);
+
+                needsDivider = true;
+            }
+            return;
         }
 
         // Trailing inline parameters.
