@@ -1516,13 +1516,13 @@ class Git(Scm):
             capture_output=True,
         ).returncode
 
-    def fetch(self, branch: str, remote: str | None = None, prune: bool | None = None) -> int:
+    def fetch(self, branch: str, remote: str | None = None, prune: bool | None = None, update_local: bool = True) -> int:
         remote = remote or self.default_remote
         if prune is None and self.config()['webkitscmpy.auto-prune'] == 'true':
             prune = True
         elif prune is None and self.config()['webkitscmpy.auto-prune'] == 'only-source':
             prune = remote in self.source_remotes()
-        command = [self.executable(), 'fetch', remote, '{}:{}'.format(branch, branch), '+refs/heads/{}:refs/remotes/{}/{}'.format(branch, remote, branch)]
+        command = [self.executable(), 'fetch', remote] + ([f'{branch}:{branch}'] if update_local else []) + [f'+refs/heads/{branch}:refs/remotes/{remote}/{branch}']
         if prune:
             command.append('--prune')
         return run(command, cwd=self.root_path).returncode
@@ -1533,21 +1533,25 @@ class Git(Scm):
 
         need_commit_signature = self.commit_signing_enabled()
 
-        # Note: We skip the fetch when in a worktree because 'git fetch origin
-        # main:main' fails when main is checked out in another worktree. The
-        # 'git pull' below will still update the remote tracking ref.
+        # Note: We don't fetch into the local branch when in a worktree because 'git fetch origin
+        # main:main' fails when main is checked out in another worktree.
         code = 0
-        if branch and self.branch != branch and not self.is_worktree:
-            code = self.fetch(branch=branch, remote=remote, prune=prune)
+        if branch:
+            code = self.fetch(branch=branch, remote=remote, prune=prune, update_local=self.branch != branch and not self.is_worktree)
         if not code:
             command = [self.executable()]
             if rebase is not False and need_commit_signature:
                 command += ['-c', 'commit.gpgsign=false']
-            command += ['pull'] + ([remote, branch] if branch else [])
-            if rebase is True:
-                command += ['--rebase=True', '--autostash']
-            elif rebase is False:
-                command += ['--rebase=False']
+            if branch and rebase is True:
+                command += ['rebase', '--fork-point', '--autostash', f'refs/remotes/{remote}/{branch}']
+            elif branch:
+                command += ['merge', '--no-edit', f'refs/remotes/{remote}/{branch}']
+            else:
+                command += ['pull']
+                if rebase is True:
+                    command += ['--rebase=True', '--autostash']
+                elif rebase is False:
+                    command += ['--rebase=False']
             code = run(command, cwd=self.root_path).returncode
 
         if not code and branch and rebase:
