@@ -334,12 +334,14 @@ WTFLogChannel& SourceBufferPrivateGStreamer::logChannel() const
 }
 #endif
 
-RegisteredTrack SourceBufferPrivateGStreamer::registerTrack(TrackID preferredId, StreamType streamType)
+std::optional<RegisteredTrack> SourceBufferPrivateGStreamer::registerTrack(TrackID preferredId, StreamType streamType)
 {
     ASSERT(isMainThread());
 
-    RefPtr mediaSource = m_mediaSource.get();
-    ASSERT(mediaSource);
+    // MediaSource::stop() might have destroyed the MediaSourcePrivate/MediaSourcePrivateGStreamer.
+    RefPtr mediaSource = m_mediaSource;
+    if (!mediaSource)
+        return std::nullopt;
 
     return downcast<MediaSourcePrivateGStreamer>(mediaSource)->registerTrack(preferredId, streamType);
 }
@@ -348,7 +350,7 @@ void SourceBufferPrivateGStreamer::unregisterTrack(TrackID trackId)
 {
     ASSERT(isMainThread());
 
-    RefPtr mediaSource = m_mediaSource.get();
+    RefPtr mediaSource = m_mediaSource;
 
     // MediaSource::stop() might have destroyed the MediaSourcePrivate/MediaSourcePrivateGStreamer. In that case, do nothing.
     if (!mediaSource)
