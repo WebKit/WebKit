@@ -112,3 +112,27 @@ PASS: All expected completions were present.
 PASS: Expected result prefix to be "a"
 PASS: All expected completions were present.
 
+-- Running test case: WI.CSSKeywordCompletions.GeneratedValues.transform
+PASS: Expected result prefix to be ""
+PASS: All expected completions were present.
+
+-- Running test case: WI.CSSKeywordCompletions.GeneratedValues.filter
+PASS: Expected result prefix to be ""
+PASS: All expected completions were present.
+
+-- Running test case: WI.CSSKeywordCompletions.GeneratedValues.content
+PASS: Expected result prefix to be ""
+PASS: All expected completions were present.
+
+-- Running test case: WI.CSSKeywordCompletions.GeneratedValues.grid-template-columns
+PASS: Expected result prefix to be ""
+PASS: All expected completions were present.
+
+-- Running test case: WI.CSSKeywordCompletions.GeneratedValues.text-transform
+PASS: Expected result prefix to be ""
+PASS: All expected completions were present.
+
+-- Running test case: WI.CSSKeywordCompletions.TransitionPropertyNames
+PASS: transition-property should offer supported property names.
+PASS: transition should offer supported property names.
+

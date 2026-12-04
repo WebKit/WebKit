@@ -283,6 +283,8 @@ function test()
     });
 
     // `-apple-sys|`
+    // Keep this tokenizer test independent of backend-supplied completion values.
+    WI.CSSKeywordCompletions.KeywordsForPropertyName.add("font-family", "-apple-system");
     addTestForPartialPropertyValue({
         name: "WI.CSSKeywordCompletions.forPartialPropertyValue.ApplePrefixedFontValue",
         description: "Test that an `-apple-`-prefixed font value uses the whole identifier as the prefix, so applying a completion does not produce `-apple--apple-system`.",
@@ -332,6 +334,30 @@ function test()
         caretPosition: 7,
         expectedPrefix: "a",
         expectedCompletions: ["aliceblue", "antiquewhite"],
+    });
+
+    for (let [propertyName, expectedCompletions] of [
+        ["transform", ["rotate()", "translate()", "scaleX()"]],
+        ["filter", ["blur()", "grayscale()", "drop-shadow()"]],
+        ["content", ["attr()", "counter()", "counters()"]],
+        ["grid-template-columns", ["minmax()", "repeat()"]],
+        ["text-transform", ["capitalize", "uppercase", "lowercase"]],
+    ]) {
+        addTestForPartialPropertyValue({
+            name: `WI.CSSKeywordCompletions.GeneratedValues.${propertyName}`,
+            propertyName,
+            text: "",
+            expectedPrefix: "",
+            expectedCompletions,
+        });
+    }
+
+    suite.addTestCase({
+        name: "WI.CSSKeywordCompletions.TransitionPropertyNames",
+        test() {
+            for (let propertyName of ["transition-property", "transition"])
+                InspectorTest.expectThat(WI.CSSKeywordCompletions.forProperty(propertyName).values.includes("color"), `${propertyName} should offer supported property names.`);
+        },
     });
 
     suite.runTestCasesAndFinish();

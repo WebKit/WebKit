@@ -40,6 +40,7 @@
 #include "CSSValueKeywords.h"
 #include "StyleEasingFunction.h"
 #include "TimingFunction.h"
+#include <array>
 
 namespace WebCore::CSSPropertyParserHelpers {
 
@@ -290,7 +291,37 @@ static std::optional<CSS::EasingFunction> consumeUnresolvedSpringEasingFunction(
     };
 }
 
-// MARK: - <easing-function>
+static constexpr std::array allEasingFunctions = {
+    CSSValueID::CubicBezier,
+    CSSValueID::Linear,
+    CSSValueID::Spring,
+    CSSValueID::Steps,
+};
+static_assert(std::size(allEasingFunctions) == allEasingFunctionsCount);
+
+Vector<CSSValueID, allEasingFunctionsCount> enabledEasingFunctions(const CSSParserContext& context)
+{
+    Vector<CSSValueID, allEasingFunctionsCount> result;
+    for (auto functionId : allEasingFunctions) {
+        if (functionId == CSSValueID::Spring && !context.springTimingFunctionEnabled)
+            continue;
+        result.append(functionId);
+    }
+    return result;
+}
+
+static void validateEasingFunction(CSSValueID functionId, const CSSParserContext& context)
+{
+    UNUSED_PARAM(functionId);
+    UNUSED_PARAM(context);
+#if ASSERT_ENABLED
+    if (std::ranges::find(allEasingFunctions, functionId) == allEasingFunctions.end())
+        return;
+
+    auto enabledFunctionIds = enabledEasingFunctions(context);
+    RELEASE_ASSERT(std::ranges::find(enabledFunctionIds, functionId) != enabledFunctionIds.end());
+#endif
+}
 
 std::optional<CSS::EasingFunction> consumeUnresolvedEasingFunction(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
@@ -335,24 +366,32 @@ std::optional<CSS::EasingFunction> consumeUnresolvedEasingFunction(CSSParserToke
         break;
     }
 
-    switch (range.peek().functionId()) {
+    auto functionId = range.peek().functionId();
+    std::optional<CSS::EasingFunction> result;
+    switch (functionId) {
     case CSSValueID::Linear:
-        return consumeUnresolvedLinearEasingFunction(range, state);
+        result = consumeUnresolvedLinearEasingFunction(range, state);
+        break;
 
     case CSSValueID::CubicBezier:
-        return consumeUnresolvedCubicBezierEasingFunction(range, state);
+        result = consumeUnresolvedCubicBezierEasingFunction(range, state);
+        break;
 
     case CSSValueID::Steps:
-        return consumeUnresolvedStepsEasingFunction(range, state);
+        result = consumeUnresolvedStepsEasingFunction(range, state);
+        break;
 
     case CSSValueID::Spring:
-        return consumeUnresolvedSpringEasingFunction(range, state);
+        result = consumeUnresolvedSpringEasingFunction(range, state);
+        break;
 
     default:
         break;
     }
 
-    return { };
+    if (result)
+        validateEasingFunction(functionId, state.context);
+    return result;
 }
 
 RefPtr<CSSValue> consumeEasingFunction(CSSParserTokenRange& range, CSS::PropertyParserState& state)

@@ -74,6 +74,7 @@
 #include "CSSValueList.h"
 #include "CSSValuePool.h"
 #include "CSSVariableData.h"
+#include <array>
 #include <wtf/SortedArrayMap.h>
 
 namespace WebCore::CSSPropertyParserHelpers {
@@ -1500,6 +1501,56 @@ static RefPtr<CSSValue> consumeImageSet(CSSParserTokenRange& args, CSS::Property
 // MARK: <image>
 // https://drafts.csswg.org/css-images-4/#image-values
 
+static constexpr std::array allImageFunctions = {
+    CSSValueID::ConicGradient,
+    CSSValueID::CrossFade,
+    CSSValueID::Filter,
+    CSSValueID::Image,
+    CSSValueID::ImageSet,
+    CSSValueID::LightDark,
+    CSSValueID::LinearGradient,
+    CSSValueID::Paint,
+    CSSValueID::RadialGradient,
+    CSSValueID::RepeatingConicGradient,
+    CSSValueID::RepeatingLinearGradient,
+    CSSValueID::RepeatingRadialGradient,
+    CSSValueID::WebkitCanvas,
+    CSSValueID::WebkitCrossFade,
+    CSSValueID::WebkitFilter,
+    CSSValueID::WebkitGradient,
+    CSSValueID::WebkitImageSet,
+    CSSValueID::WebkitLinearGradient,
+    CSSValueID::WebkitNamedImage,
+    CSSValueID::WebkitRadialGradient,
+    CSSValueID::WebkitRepeatingLinearGradient,
+    CSSValueID::WebkitRepeatingRadialGradient,
+};
+static_assert(std::size(allImageFunctions) == allImageFunctionsCount);
+
+Vector<CSSValueID, allImageFunctionsCount> enabledImageFunctions(const CSSParserContext& context)
+{
+    Vector<CSSValueID, allImageFunctionsCount> result;
+    for (auto functionId : allImageFunctions) {
+        if (functionId == CSSValueID::Paint && !context.cssPaintingAPIEnabled)
+            continue;
+        result.append(functionId);
+    }
+    return result;
+}
+
+static void validateImageFunction(CSSValueID functionId, const CSSParserContext& context)
+{
+    UNUSED_PARAM(functionId);
+    UNUSED_PARAM(context);
+#if ASSERT_ENABLED
+    if (std::ranges::find(allImageFunctions, functionId) == allImageFunctions.end())
+        return;
+
+    auto enabledFunctionIds = enabledImageFunctions(context);
+    RELEASE_ASSERT(std::ranges::find(enabledFunctionIds, functionId) != enabledFunctionIds.end());
+#endif
+}
+
 RefPtr<CSSValue> consumeImage(CSSParserTokenRange& range, CSS::PropertyParserState& state, OptionSet<AllowedImageType> allowedImageTypes)
 {
     if (range.peek().type() == StringToken && allowedImageTypes.contains(AllowedImageType::RawStringAsURL)) {
@@ -1511,12 +1562,14 @@ RefPtr<CSSValue> consumeImage(CSSParserTokenRange& range, CSS::PropertyParserSta
     }
 
     if (range.peek().type() == FunctionToken) {
+        auto functionId = range.peek().functionId();
         auto consumeImageFunction = [&](auto consumer) -> RefPtr<CSSValue> {
             auto rangeCopy = range;
             auto args = consumeFunction(rangeCopy);
             RefPtr result = consumer(args);
             if (!result || !args.atEnd())
                 return nullptr;
+            validateImageFunction(functionId, state.context);
             range = rangeCopy;
             return result;
         };
@@ -1533,7 +1586,6 @@ RefPtr<CSSValue> consumeImage(CSSParserTokenRange& range, CSS::PropertyParserSta
             return consumeImageFunction(consumer);
         };
 
-        auto functionId = range.peek().functionId();
         switch (functionId) {
         case CSSValueID::RadialGradient:
             return consumeGeneratedImage([&](auto& args) { return consumeRadialGradient<CSSValueID::RadialGradient>(args, state); });

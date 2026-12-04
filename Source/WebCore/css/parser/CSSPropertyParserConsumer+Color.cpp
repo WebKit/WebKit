@@ -66,6 +66,7 @@
 #include "Color.h"
 #include "ColorLuminance.h"
 #include "StyleKeyword+Mappings.h"
+#include <array>
 #include <wtf/SortedArrayMap.h>
 #include <wtf/text/MakeString.h>
 
@@ -700,7 +701,48 @@ static std::optional<CSS::Color> consumeRelativeAlphaColorFunction(CSSParserToke
     };
 }
 
-// MARK: - Color function dispatch
+static constexpr std::array allColorFunctions = {
+    CSSValueID::Alpha,
+    CSSValueID::Color,
+    CSSValueID::ColorLayers,
+    CSSValueID::ColorMix,
+    CSSValueID::ContrastColor,
+    CSSValueID::Hsl,
+    CSSValueID::Hsla,
+    CSSValueID::Hwb,
+    CSSValueID::Lab,
+    CSSValueID::Lch,
+    CSSValueID::LightDark,
+    CSSValueID::Oklab,
+    CSSValueID::Oklch,
+    CSSValueID::Rgb,
+    CSSValueID::Rgba,
+};
+static_assert(std::size(allColorFunctions) == allColorFunctionsCount);
+
+Vector<CSSValueID, allColorFunctionsCount> enabledColorFunctions(const CSSParserContext& context)
+{
+    Vector<CSSValueID, allColorFunctionsCount> result;
+    for (auto functionId : allColorFunctions) {
+        if (functionId == CSSValueID::ColorLayers && !context.colorLayersEnabled)
+            continue;
+        result.append(functionId);
+    }
+    return result;
+}
+
+static void validateColorFunction(CSSValueID functionId, const CSSParserContext& context)
+{
+    UNUSED_PARAM(functionId);
+    UNUSED_PARAM(context);
+#if ASSERT_ENABLED
+    if (std::ranges::find(allColorFunctions, functionId) == allColorFunctions.end())
+        return;
+
+    auto enabledFunctionIds = enabledColorFunctions(context);
+    RELEASE_ASSERT(std::ranges::find(enabledFunctionIds, functionId) != enabledFunctionIds.end());
+#endif
+}
 
 // NOTE: This is named "consume*A*ColorFunction" to differentiate if from the
 // the function that consumes a `color()` explicitly.
@@ -754,8 +796,10 @@ static std::optional<CSS::Color> consumeAColorFunction(CSSParserTokenRange& rang
     default:
         return { };
     }
-    if (color)
+    if (color) {
+        validateColorFunction(functionId, state.propertyParserState.context);
         range = colorRange;
+    }
     return color;
 }
 

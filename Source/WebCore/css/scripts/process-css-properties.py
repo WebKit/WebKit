@@ -4358,6 +4358,124 @@ class GenerateCSSPropertyNames:
         to.write("}")
         to.newline()
 
+    def _collect_grammar_references(self, term, names):
+        if isinstance(term, ReferenceTerm):
+            names.add(term.name.name)
+        elif isinstance(term, (MatchOneTerm, MatchOneOrMoreAnyOrderTerm, MatchAllOrderedTerm, MatchAllAnyOrderTerm)):
+            for subterm in term.subterms:
+                self._collect_grammar_references(subterm, names)
+        elif isinstance(term, OptionalTerm):
+            self._collect_grammar_references(term.subterm, names)
+        elif isinstance(term, (UnboundedRepetitionTerm, BoundedRepetitionTerm)):
+            self._collect_grammar_references(term.repeated_term, names)
+
+    def _generate_inspector_property_references(self, *, to):
+        reference_name_to_flag = [
+            ("color", "Color"),
+            ("image", "Image"),
+            ("easing-function", "EasingFunction"),
+            ("basic-shape", "BasicShape"),
+            ("url", "URL"),
+            ("angle", "Calc"),
+            ("integer", "Calc"),
+            ("length", "Calc"),
+            ("length-percentage", "Calc"),
+            ("number", "Calc"),
+            ("number-or-percentage", "Calc"),
+            ("number-or-percentage-resolved-to-number", "Calc"),
+            ("percentage", "Calc"),
+            ("resolution", "Calc"),
+            ("time", "Calc"),
+        ]
+
+        properties_with_references = []
+        seen_ids = set()
+        for prop in self.properties_and_descriptors.style_properties.all:
+            if str(prop.id) in seen_ids:
+                continue
+            seen_ids.add(str(prop.id))
+
+            names = set()
+            grammar = prop.codegen_properties.parser.grammar
+            if grammar:
+                self._collect_grammar_references(grammar.root_term, names)
+            unused_grammar = prop.codegen_properties.parser.grammar_unused
+            if unused_grammar:
+                self._collect_grammar_references(unused_grammar.root_term, names)
+
+            flags = list(dict.fromkeys(flag for name, flag in reference_name_to_flag if name in names))
+            if flags:
+                properties_with_references.append((prop, flags))
+
+        to.write("OptionSet<CSSPropertyValueType> CSSProperty::valueTypesForProperty(CSSPropertyID id)")
+        to.write("{")
+        with to.indent():
+            to.write("switch (id) {")
+            for prop, flags in properties_with_references:
+                to.write(f"case {prop.id}:")
+                with to.indent():
+                    flags_str = ", ".join(f"CSSPropertyValueType::{flag}" for flag in flags)
+                    to.write(f"return {{ {flags_str} }};")
+            to.write("default:")
+            with to.indent():
+                to.write("return { };")
+            to.write("}")
+        to.write("}")
+        to.newline()
+
+    def _collect_grammar_functions(self, term, functions):
+        if isinstance(term, FunctionTerm):
+            functions.add((str(term.name), term.settings_flag))
+        elif isinstance(term, ReferenceTerm):
+            name = term.name.name
+            if name.endswith("()-override-function"):
+                functions.add((name.removesuffix("()-override-function"), None))
+            elif name in ("track-repeat", "fixed-repeat", "auto-repeat"):
+                functions.add(("repeat", None))
+        elif isinstance(term, (MatchOneTerm, MatchOneOrMoreAnyOrderTerm, MatchAllOrderedTerm, MatchAllAnyOrderTerm)):
+            for subterm in term.subterms:
+                self._collect_grammar_functions(subterm, functions)
+        elif isinstance(term, OptionalTerm):
+            self._collect_grammar_functions(term.subterm, functions)
+        elif isinstance(term, (UnboundedRepetitionTerm, BoundedRepetitionTerm)):
+            self._collect_grammar_functions(term.repeated_term, functions)
+
+    def _generate_inspector_property_functions(self, *, to):
+        to.write("Vector<String> CSSProperty::functionsForProperty(CSSPropertyID id, const CSSParserContext& context)")
+        to.write("{")
+        with to.indent():
+            to.write("UNUSED_PARAM(context);")
+            to.write("switch (id) {")
+            seen_ids = set()
+            for prop in self.properties_and_descriptors.style_properties.all:
+                if str(prop.id) in seen_ids:
+                    continue
+                seen_ids.add(str(prop.id))
+                functions = set()
+                for grammar in (prop.codegen_properties.parser.grammar, prop.codegen_properties.parser.grammar_unused):
+                    if grammar:
+                        self._collect_grammar_functions(grammar.root_term, functions)
+                if not functions:
+                    continue
+                to.write(f"case {prop.id}: {{")
+                with to.indent():
+                    to.write("Vector<String> functions;")
+                    for name, settings_flag in sorted(functions, key=lambda function: (function[0], function[1] or "")):
+                        if settings_flag:
+                            to.write(f"if (context.{settings_flag})")
+                            with to.indent():
+                                to.write(f'functions.append("{name}()"_s);')
+                        else:
+                            to.write(f'functions.append("{name}()"_s);')
+                    to.write("return functions;")
+                to.write("}")
+            to.write("default:")
+            with to.indent():
+                to.write("return { };")
+            to.write("}")
+        to.write("}")
+        to.newline()
+
     def _term_matches_number_or_integer(self, term):
         if isinstance(term, MatchOneTerm):
             return any(self._term_matches_number_or_integer(inner_term) for inner_term in term.subterms)
@@ -4590,6 +4708,14 @@ class GenerateCSSPropertyNames:
             )
 
             self._generate_valid_keywords_for_property(
+                to=writer
+            )
+
+            self._generate_inspector_property_references(
+                to=writer
+            )
+
+            self._generate_inspector_property_functions(
                 to=writer
             )
 

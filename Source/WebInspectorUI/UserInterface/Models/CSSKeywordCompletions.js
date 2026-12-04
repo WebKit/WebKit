@@ -136,18 +136,22 @@ WI.CSSKeywordCompletions.forProperty = function(propertyName)
     function addKeywordsForName(name) {
         let isNotPrefixed = name.charAt(0) !== "-";
 
-        if (name in WI.CSSKeywordCompletions._propertyKeywordMap)
-            acceptedKeywords.pushAll(WI.CSSKeywordCompletions._propertyKeywordMap[name]);
-        else if (isNotPrefixed && ("-webkit-" + name) in WI.CSSKeywordCompletions._propertyKeywordMap)
-            acceptedKeywords.pushAll(WI.CSSKeywordCompletions._propertyKeywordMap["-webkit-" + name]);
+        let keywords = WI.CSSKeywordCompletions.KeywordsForPropertyName.get(name);
+        if (!keywords && isNotPrefixed)
+            keywords = WI.CSSKeywordCompletions.KeywordsForPropertyName.get("-webkit-" + name);
+        if (keywords)
+            acceptedKeywords.pushAll(keywords);
+
+        if (name === "transition-property")
+            acceptedKeywords.push(WI.CSSKeywordCompletions.AllPropertyNamesPlaceholder);
 
         if (WI.CSSKeywordCompletions.isColorAwareProperty(name))
-            acceptedKeywords.pushAll(WI.CSSKeywordCompletions._colors);
+            acceptedKeywords.pushAll(WI.CSSKeywordCompletions.ColorValues);
 
         // Only suggest "inherit" on inheritable properties even though it is valid on all properties.
-        if (WI.CSSKeywordCompletions.InheritedProperties.has(name))
+        if (WI.CSSKeywordCompletions.InheritedPropertyNames.has(name))
             acceptedKeywords.push("inherit");
-        else if (isNotPrefixed && WI.CSSKeywordCompletions.InheritedProperties.has("-webkit-" + name))
+        else if (isNotPrefixed && WI.CSSKeywordCompletions.InheritedPropertyNames.has("-webkit-" + name))
             acceptedKeywords.push("inherit");
     }
 
@@ -157,7 +161,7 @@ WI.CSSKeywordCompletions.forProperty = function(propertyName)
     if (unaliasedName)
         addKeywordsForName(unaliasedName);
 
-    let longhandNames = WI.CSSKeywordCompletions.LonghandNamesForShorthandProperty.get(propertyName);
+    let longhandNames = WI.CSSKeywordCompletions.LonghandPropertyNamesForShorthandPropertyName.get(propertyName);
     if (longhandNames) {
         for (let longhandName of longhandNames)
             addKeywordsForName(longhandName);
@@ -173,11 +177,11 @@ WI.CSSKeywordCompletions.forProperty = function(propertyName)
 
 WI.CSSKeywordCompletions.isColorAwareProperty = function(name)
 {
-    if (WI.CSSKeywordCompletions._colorAwareProperties.has(name))
+    if (WI.CSSKeywordCompletions.ColorAwareProperties.has(name))
         return true;
 
     let isNotPrefixed = name.charAt(0) !== "-";
-    if (isNotPrefixed && WI.CSSKeywordCompletions._colorAwareProperties.has("-webkit-" + name))
+    if (isNotPrefixed && WI.CSSKeywordCompletions.ColorAwareProperties.has("-webkit-" + name))
         return true;
 
     if (name.endsWith("color"))
@@ -186,13 +190,13 @@ WI.CSSKeywordCompletions.isColorAwareProperty = function(name)
     return false;
 };
 
-WI.CSSKeywordCompletions.isTimingFunctionAwareProperty = function(name)
+WI.CSSKeywordCompletions.isEasingAwareProperty = function(name)
 {
-    if (WI.CSSKeywordCompletions._timingFunctionAwareProperties.has(name))
+    if (WI.CSSKeywordCompletions.EasingAwareProperties.has(name))
         return true;
 
     let isNotPrefixed = name.charAt(0) !== "-";
-    if (isNotPrefixed && WI.CSSKeywordCompletions._timingFunctionAwareProperties.has("-webkit-" + name))
+    if (isNotPrefixed && WI.CSSKeywordCompletions.EasingAwareProperties.has("-webkit-" + name))
         return true;
 
     return false;
@@ -216,56 +220,13 @@ WI.CSSKeywordCompletions.forFunction = function(functionName, {additionalFunctio
         suggestions.push("jump-none", "jump-start", "jump-end", "jump-both", "start", "end");
     else if (functionName.endsWith("gradient")) {
         suggestions.push("to", "left", "right", "top", "bottom");
-        suggestions.pushAll(WI.CSSKeywordCompletions._colors);
+        suggestions.pushAll(WI.CSSKeywordCompletions.ColorValues);
     }
 
     if (additionalFunctionValueCompletionsProvider)
         suggestions.pushAll(additionalFunctionValueCompletionsProvider(functionName));
 
     return new WI.CSSCompletions(suggestions, {acceptEmptyPrefix: true});
-};
-
-WI.CSSKeywordCompletions.addCustomCompletions = function(properties)
-{
-    for (var property of properties) {
-        if (property.aliases) {
-            for (let alias of property.aliases)
-                WI.CSSKeywordCompletions.PropertyNameForAlias.set(alias, property.name);
-        }
-
-        if (property.values)
-            WI.CSSKeywordCompletions.addPropertyCompletionValues(property.name, property.values);
-
-        if (property.inherited)
-            WI.CSSKeywordCompletions.InheritedProperties.add(property.name);
-
-        if (property.longhands) {
-            WI.CSSKeywordCompletions.LonghandNamesForShorthandProperty.set(property.name, property.longhands);
-
-            for (let longhand of property.longhands) {
-                let shorthands = WI.CSSKeywordCompletions.ShorthandNamesForLongHandProperty.getOrInsert(longhand, []);
-                shorthands.push(property.name);
-            }
-        }
-
-    }
-};
-
-WI.CSSKeywordCompletions.addPropertyCompletionValues = function(propertyName, newValues)
-{
-    var existingValues = WI.CSSKeywordCompletions._propertyKeywordMap[propertyName];
-    if (!existingValues) {
-        WI.CSSKeywordCompletions._propertyKeywordMap[propertyName] = newValues;
-        return;
-    }
-
-    var union = new Set;
-    for (var value of existingValues)
-        union.add(value);
-    for (var value of newValues)
-        union.add(value);
-
-    WI.CSSKeywordCompletions._propertyKeywordMap[propertyName] = [...union.values()];
 };
 
 WI.CSSKeywordCompletions.AllPropertyNamesPlaceholder = "__all-properties__";
@@ -280,141 +241,13 @@ WI.CSSKeywordCompletions.UniversalKeywords = new Set([
 
 // Populated by CSS.getSupportedCSSProperties.
 WI.CSSKeywordCompletions.PropertyNameForAlias = new Map;
-WI.CSSKeywordCompletions.LonghandNamesForShorthandProperty = new Map;
-WI.CSSKeywordCompletions.ShorthandNamesForLongHandProperty = new Map;
+WI.CSSKeywordCompletions.LonghandPropertyNamesForShorthandPropertyName = new Multimap;
+WI.CSSKeywordCompletions.ShorthandPropertyNamesForLonghandPropertyName = new Multimap;
+WI.CSSKeywordCompletions.InheritedPropertyNames = new Set;
+WI.CSSKeywordCompletions.KeywordsForPropertyName = new Multimap;
 
-WI.CSSKeywordCompletions.InheritedProperties = new Set([
-    // Compatibility (iOS 12): `inherited` didn't exist on `CSSPropertyInfo`
-    "-apple-color-filter",
-    "-webkit-aspect-ratio",
-    "-webkit-border-horizontal-spacing",
-    "-webkit-border-vertical-spacing",
-    "-webkit-box-direction",
-    "-webkit-cursor-visibility",
-    "-webkit-font-kerning",
-    "-webkit-font-smoothing",
-    "-webkit-hyphenate-character",
-    "-webkit-hyphenate-limit-after",
-    "-webkit-hyphenate-limit-before",
-    "-webkit-hyphenate-limit-lines",
-    "-webkit-hyphens",
-    "-webkit-line-align",
-    "-webkit-line-break",
-    "-webkit-line-box-contain",
-    "-webkit-line-grid",
-    "-webkit-line-snap",
-    "-webkit-locale",
-    "-webkit-nbsp-mode",
-    "-webkit-overflow-scrolling",
-    "-webkit-rtl-ordering",
-    "-webkit-ruby-position",
-    "-webkit-text-combine",
-    "-webkit-text-decoration-skip",
-    "-webkit-text-decorations-in-effect",
-    "-webkit-text-emphasis",
-    "-webkit-text-emphasis-color",
-    "-webkit-text-emphasis-position",
-    "-webkit-text-emphasis-style",
-    "-webkit-text-fill-color",
-    "-webkit-text-orientation",
-    "-webkit-text-security",
-    "-webkit-text-size-adjust",
-    "-webkit-text-stroke",
-    "-webkit-text-stroke-color",
-    "-webkit-text-stroke-width",
-    "-webkit-text-underline-position",
-    "-webkit-text-zoom",
-    "-webkit-touch-callout",
-    "-webkit-user-modify",
-    "-webkit-user-select",
-    "border-collapse",
-    "border-spacing",
-    "caption-side",
-    "caret-color",
-    "clip-rule",
-    "color",
-    "color-interpolation",
-    "color-interpolation-filters",
-    "color-rendering",
-    "cursor",
-    "direction",
-    "empty-cells",
-    "fill",
-    "fill-opacity",
-    "fill-rule",
-    "font",
-    "font-family",
-    "font-feature-settings",
-    "font-optical-sizing",
-    "font-size",
-    "font-stretch",
-    "font-style",
-    "font-synthesis",
-    "font-synthesis-weight",
-    "font-synthesis-style",
-    "font-synthesis-small-caps",
-    "font-variant",
-    "font-variant-alternates",
-    "font-variant-caps",
-    "font-variant-east-asian",
-    "font-variant-ligatures",
-    "font-variant-numeric",
-    "font-variant-position",
-    "font-variation-settings",
-    "font-weight",
-    "glyph-orientation-horizontal",
-    "glyph-orientation-vertical",
-    "hanging-punctuation",
-    "image-orientation",
-    "image-rendering",
-    "image-resolution",
-    "kerning",
-    "letter-spacing",
-    "line-break",
-    "line-height",
-    "list-style",
-    "list-style-image",
-    "list-style-position",
-    "list-style-type",
-    "marker",
-    "marker-end",
-    "marker-mid",
-    "marker-start",
-    "orphans",
-    "pointer-events",
-    "print-color-adjust",
-    "quotes",
-    "resize",
-    "shape-rendering",
-    "speak-as",
-    "stroke",
-    "stroke-color",
-    "stroke-dasharray",
-    "stroke-dashoffset",
-    "stroke-linecap",
-    "stroke-linejoin",
-    "stroke-miterlimit",
-    "stroke-opacity",
-    "stroke-width",
-    "tab-size",
-    "text-align",
-    "text-align-last",
-    "text-anchor",
-    "text-indent",
-    "text-justify",
-    "text-rendering",
-    "text-shadow",
-    "text-transform",
-    "visibility",
-    "white-space",
-    "widows",
-    "word-break",
-    "word-spacing",
-    "word-wrap",
-    "writing-mode",
-]);
-
-WI.CSSKeywordCompletions._colors = [
+// COMPATIBILITY (macOS X.Y, iOS X.Y): the `colors` result of `CSS.getSupportedCSSProperties` did not exist yet.
+WI.CSSKeywordCompletions.ColorValues = [
     "aqua", "black", "blue", "fuchsia", "gray", "green", "lime", "maroon", "navy", "olive", "orange", "purple", "red",
     "silver", "teal", "white", "yellow", "transparent", "currentcolor", "grey", "aliceblue", "antiquewhite",
     "aquamarine", "azure", "beige", "bisque", "blanchedalmond", "blueviolet", "brown", "burlywood", "cadetblue",
@@ -436,7 +269,8 @@ WI.CSSKeywordCompletions._colors = [
     "color-mix()", "color-contrast()", "light-dark()",
 ];
 
-WI.CSSKeywordCompletions._colorAwareProperties = new Set([
+// COMPATIBILITY (macOS X.Y, iOS X.Y): the `isColorAware` property of `CSS.CSSPropertyInfo` did not exist yet.
+WI.CSSKeywordCompletions.ColorAwareProperties = new Set([
     "background",
     "background-color",
     "background-image",
@@ -476,14 +310,16 @@ WI.CSSKeywordCompletions._colorAwareProperties = new Set([
     "-webkit-tap-highlight-color",
 ]);
 
-WI.CSSKeywordCompletions._timingFunctionAwareProperties = new Set([
+// COMPATIBILITY (macOS X.Y, iOS X.Y): the `isEasingAware` property of `CSS.CSSPropertyInfo` did not exist yet.
+WI.CSSKeywordCompletions.EasingAwareProperties = new Set([
     "animation", "-webkit-animation",
     "animation-timing-function", "-webkit-animation-timing-function",
     "transition", "-webkit-transition",
     "transition-timing-function", "-webkit-transition-timing-function",
 ]);
 
-WI.CSSKeywordCompletions._propertyKeywordMap = {
+// COMPATIBILITY (macOS X.Y, iOS X.Y): property values were only partially supplied by `CSS.getSupportedCSSProperties`.
+WI.CSSKeywordCompletions.LegacyKeywordsForPropertyName = {
     "content": [
         "list-item", "close-quote", "no-close-quote", "no-open-quote", "open-quote", "attr()", "counter()", "counters()", "url()", "linear-gradient()", "radial-gradient()", "repeating-linear-gradient()", "repeating-radial-gradient()", "-webkit-canvas()", "cross-fade()", "image-set()"
     ],

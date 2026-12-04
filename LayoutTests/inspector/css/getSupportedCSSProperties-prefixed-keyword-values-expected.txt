@@ -17,6 +17,7 @@
 "-webkit-ruby-position" has keyword values:
  - "after"
  - "before"
+ - "inter-character"
 
 "user-select" has keyword values:
  - "none"
