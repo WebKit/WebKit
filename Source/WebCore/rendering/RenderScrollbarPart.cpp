@@ -147,12 +147,18 @@ void RenderScrollbarPart::computeScrollbarHeight()
 void RenderScrollbarPart::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
     RenderBlock::styleDidChange(diff, oldStyle);
-    setInline(false);
-    clearPositionedState();
-    setFloating(false);
     setHasNonVisibleOverflow(false);
     if (oldStyle && m_scrollbar && m_part != NoPart && diff >= Style::DifferenceResult::Repaint)
         m_scrollbar->theme().invalidatePart(protect(*m_scrollbar), m_part);
+}
+
+void RenderScrollbarPart::updateFromStyle()
+{
+    RenderBlock::updateFromStyle();
+    // Scrollbar parts are laid out and painted by their scrollbar, so they are never inline, floating or positioned.
+    setInline(false);
+    clearPositionedState();
+    setFloating(false);
 }
 
 void RenderScrollbarPart::imageChanged(const Style::Image& image, const IntRect* rect)
