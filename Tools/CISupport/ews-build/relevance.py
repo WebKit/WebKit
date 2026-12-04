@@ -219,6 +219,8 @@ NO_BUILD_INPUTS = [
     re.compile(rb'^Tools/(CodeCoverage|CopyPermalink|CSSTestSuiteHarness|EWSTools|GCHeapInspector|IonGraph|mangleme|ReducedFTL|Tracing|VisualStudio|WebEditingTester|WebKitBot)/', re.IGNORECASE),
     # Standalone library, only tested by the Services and WebKitPy queues.
     re.compile(rb'^Tools/Scripts/libraries/resultsdbpy/', re.IGNORECASE),
+    # Safer C++ analyzer results, only read by analyze-safer-cpp and the Safer-CPP queues.
+    re.compile(rb'^Source/(?:WebCore/PAL|[^/]+)/SaferCPPExpectations/', re.IGNORECASE),
     re.compile(rb'^(?!Source/).*\.md$', re.IGNORECASE),
 ]
 

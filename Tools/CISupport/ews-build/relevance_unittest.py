@@ -250,6 +250,40 @@ class TestBuildRelevance(RelevanceTestCase):
     def test_sdk_changes_need_a_build(self):
         self.assertRelevant('+++ .wkdev-sdk-version')
 
+    def test_safer_cpp_expectations_are_skipped(self):
+        for file_name in [
+            'Source/WebCore/SaferCPPExpectations/NoDeleteCheckerExpectations',
+            'Source/WebCore/PAL/SaferCPPExpectations/UncountedCallArgsCheckerExpectations',
+            'Source/WebKit/SaferCPPExpectations/NoDeleteCheckerExpectations',
+            'Source/WebKitLegacy/SaferCPPExpectations/NoUncountedMemberCheckerExpectations',
+            'Source/WebGPU/SaferCPPExpectations/ForwardDeclCheckerExpectations',
+            'Source/JavaScriptCore/SaferCPPExpectations/MemoryUnsafeCastCheckerExpectations',
+            'Source/WTF/SaferCPPExpectations/NoDeleteCheckerExpectations',
+        ]:
+            self.assertIrrelevant(f'+++ {file_name}')
+        self.assertIrrelevant(
+            '+++ Source/WebCore/SaferCPPExpectations/NoDeleteCheckerExpectations',
+            '+++ Source/WebKit/SaferCPPExpectations/UncountedCallArgsCheckerExpectations',
+            '+++ docs/porting-webkit.md')
+
+    def test_safer_cpp_expectations_next_to_code_need_a_build(self):
+        # A header change updates its expectations too.
+        self.assertRelevant(
+            '+++ Source/WebCore/Modules/webauthn/cbor/CBORValue.h',
+            '+++ Source/WebCore/SaferCPPExpectations/NoDeleteCheckerExpectations')
+
+    def test_lookalikes_of_safer_cpp_expectations_need_a_build(self):
+        for file_name in [
+            'Source/WebCore/SaferCPPExpectationsHelper.cpp',
+            'Source/SaferCPPExpectations/NoDeleteCheckerExpectations',
+            'Tools/Scripts/SaferCPPExpectations/foo',
+            'LayoutTests/SaferCPPExpectations/foo.html',
+            'SaferCPPExpectations/NoDeleteCheckerExpectations',
+            # New directories build until they are added.
+            'Source/WebCore/Modules/SaferCPPExpectations/NoDeleteCheckerExpectations',
+        ]:
+            self.assertRelevant(f'+++ {file_name}')
+
     def test_api_test_expectations_are_not_build_inputs(self):
         for files in [
             ('+++ TestExpectations/apitests',),
