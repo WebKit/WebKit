@@ -49,6 +49,8 @@ PASS Video/
 PASS Codecs=
 PASS Upper case MIME type
 PASS CODECS=
+PASS Unsupported codecs in an invalid parameter
+PASS org.w3.clearkey, requestMediaKeySystemAccess: Supported codecs in an invalid parameter ('video/mp4;x y=codecs=avc1.4d401e;codecs=fake') should result in NotSupportedError
 PASS org.w3.clearkey, requestMediaKeySystemAccess: Unrecognized foo with webm ('video/webm; foo="bar"') should result in NotSupportedError
 PASS org.w3.clearkey, requestMediaKeySystemAccess: Unrecognized foo with mp4 ('video/mp4; foo="bar"') should result in NotSupportedError
 PASS org.w3.clearkey, requestMediaKeySystemAccess: Unrecognized foo with codecs ('video/mp4;codecs="avc1.4d401e"; foo="bar"') should result in NotSupportedError
