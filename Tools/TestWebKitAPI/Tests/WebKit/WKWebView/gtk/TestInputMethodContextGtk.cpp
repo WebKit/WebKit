@@ -309,6 +309,23 @@ static void testInputMethodContextGtkDeleteSurrounding(InputMethodGtkTest* test,
     g_assert_true(handled);
 }
 
+static void testInputMethodContextGtkDeleteSurroundingNextToEmoji(InputMethodGtkTest* test, gconstpointer)
+{
+    test->loadHtml("<input id='editable'>", nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodFocused();
+
+    // U+1F600 is one character for GtkIMContext and two UTF-16 code units for the page.
+    g_signal_emit_by_name(s_inputMethod, "commit", "ab\xF0\x9F\x98\x80");
+    test->waitUntilSurroundingIs("ab\xF0\x9F\x98\x80", 6);
+
+    // Deletes the character before the emoji: one character, two characters before the cursor.
+    gboolean handled = FALSE;
+    g_signal_emit_by_name(s_inputMethod, "delete-surrounding", -2, 1, &handled);
+    test->waitUntilFieldTextIs("a\xF0\x9F\x98\x80");
+    g_assert_true(handled);
+}
+
 void beforeAll()
 {
     // The environment variable wins over the setting the tests use.
@@ -317,6 +334,7 @@ void beforeAll()
 
     InputMethodGtkTest::add("WebKitInputMethodContextGtk", "commit", testInputMethodContextGtkCommit);
     InputMethodGtkTest::add("WebKitInputMethodContextGtk", "delete-surrounding", testInputMethodContextGtkDeleteSurrounding);
+    InputMethodGtkTest::add("WebKitInputMethodContextGtk", "delete-surrounding-next-to-emoji", testInputMethodContextGtkDeleteSurroundingNextToEmoji);
     InputMethodGtkTest::add("WebKitInputMethodContextGtk", "reset-with-preedit", testInputMethodContextGtkResetWithPreedit);
     InputMethodGtkTest::add("WebKitInputMethodContextGtk", "reset-drops-preedit", testInputMethodContextGtkResetDropsPreedit);
     InputMethodGtkTest::add("WebKitInputMethodContextGtk", "reset-without-preedit", testInputMethodContextGtkResetWithoutPreedit);
