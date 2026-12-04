@@ -332,8 +332,11 @@ void EventDispatcher::touchEvent(PageIdentifier pageID, FrameIdentifier frameID,
         return;
     }
     if (trackingType == TrackingType::Asynchronous) {
-        completionHandler(touchEvent->type(), false, touchActions);
+        // Queue the event for the main thread before replying, so that it runs before any event that the
+        // UI process sends to the main thread in response to the reply, like the mouse events of a tap.
+        auto type = touchEvent->type();
         dispatchTouchEventViaMainThread(pageID, WTF::move(touchEvent), touchActions, nullptr);
+        completionHandler(type, false, touchActions);
         return;
     }
     dispatchTouchEventViaMainThread(pageID, WTF::move(touchEvent), touchActions, WTF::move(completionHandler));
