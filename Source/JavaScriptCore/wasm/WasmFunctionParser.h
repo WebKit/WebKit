@@ -68,7 +68,7 @@ struct ControlRef {
     size_t m_index { 0 };
 };
 
-template<typename Control, typename Expression, typename Call>
+template<typename Control, typename Expression, typename Call, bool tracksExecutionCost = false>
 struct FunctionParserTypes {
     using ControlType = Control;
     using ExpressionType = Expression;
@@ -107,6 +107,26 @@ struct FunctionParserTypes {
     };
     using Stack = Vector<TypedExpression, 16, UnsafeVectorOverflow>;
 
+    struct EmptyControlExecutionCostState { };
+
+    // Tier-up counters are charged by the number of opcodes a loop iteration, or a call outside of
+    // its loops, is expected to execute. The estimate assumes each arm of an if or br_if is taken
+    // half of the time and every br_table target is equally likely, so a large switch costs about
+    // one arm, not the sum of its arms.
+    struct ControlExecutionCostState {
+        union {
+            struct {
+                double endInstructionCost;
+                double elseInstructionCost;
+            } block { 0, 0 };
+            struct {
+                double savedInstructionCost;
+                double savedRegionCost;
+                int32_t savedInnermostRegion;
+            } region;
+        };
+    };
+
     struct ControlEntry {
         // FIXME: This field is dead on every ControlEntry that isn't an `if` with
         // args. On JetStream3, 100% of `if` blocks had argumentCount==0 and 86%
@@ -122,6 +142,7 @@ struct FunctionParserTypes {
         uint32_t enclosedStackBegin;
         uint32_t localInitStackHeight;
         ControlType controlData;
+        NO_UNIQUE_ADDRESS std::conditional_t<tracksExecutionCost, ControlExecutionCostState, EmptyControlExecutionCostState> executionCost { };
     };
     using ControlStack = Vector<ControlEntry, 16>;
 
@@ -138,7 +159,10 @@ struct FunctionParserTypes {
 };
 
 template<typename Context>
-class FunctionParser : public Parser<void>, public FunctionParserTypes<typename Context::ControlType, typename Context::ExpressionType, typename Context::CallType> {
+concept ContextTracksExecutionCost = Context::tracksExecutionCost;
+
+template<typename Context>
+class FunctionParser : public Parser<void>, public FunctionParserTypes<typename Context::ControlType, typename Context::ExpressionType, typename Context::CallType, ContextTracksExecutionCost<Context>> {
     WTF_MAKE_TZONE_ALLOCATED_TEMPLATE(FunctionParser);
 public:
     using CallType = typename FunctionParser::CallType;
@@ -167,6 +191,20 @@ public:
     const RTT& signatureRTT() const { return m_signature.rtt(); }
     const Type& typeOfLocal(uint32_t localIndex) const { return m_locals[localIndex]; }
     bool unreachableBlocks() const { return m_unreachableBlocks; }
+    // Expected number of opcodes executed per iteration of the loop whose end was parsed last.
+    double lastLoopCost() const
+    {
+        if constexpr (tracksExecutionCost)
+            return m_executionCost.lastLoopCost;
+        return 0;
+    }
+    // Expected number of opcodes executed per call outside of loop iterations.
+    double functionCost() const
+    {
+        if constexpr (tracksExecutionCost)
+            return m_executionCost.functionCost;
+        return 0;
+    }
 
     ControlStack& controlStack() LIFETIME_BOUND { return m_controlStack; }
 
@@ -445,6 +483,118 @@ private:
     unsigned m_unreachableBlocks { 0 };
     unsigned m_loopIndex { 0 };
     unsigned m_callProfileIndex { 0 };
+
+    static constexpr bool tracksExecutionCost = ContextTracksExecutionCost<Context>;
+    void executionCostOpcode()
+    {
+        if constexpr (tracksExecutionCost) {
+            ASSERT(m_executionCost.innermostRegion >= 0);
+            switch (m_currentOpcode) {
+            case OpType::Block:
+            case OpType::Loop:
+            case OpType::End:
+            case OpType::Else:
+            case OpType::Try:
+            case OpType::Catch:
+            case OpType::CatchAll:
+            case OpType::Delegate:
+            case OpType::TryTable:
+            case OpType::Nop:
+                return;
+            default:
+                m_executionCost.regionCost += m_executionCost.instructionCost;
+            }
+        }
+    }
+    void executionCostEnterIf()
+    {
+        if constexpr (tracksExecutionCost) {
+            auto& state = m_controlStack.last().executionCost.block;
+            state.elseInstructionCost = m_executionCost.instructionCost * 0.5;
+            m_executionCost.instructionCost *= 0.5;
+        }
+    }
+    // Starts a region whose cost is reported separately: the function body (per call) or a loop body (per iteration).
+    void executionCostBeginRegion()
+    {
+        if constexpr (tracksExecutionCost) {
+            auto& state = m_controlStack.last().executionCost;
+            state.region = { m_executionCost.instructionCost, m_executionCost.regionCost, m_executionCost.innermostRegion };
+            m_executionCost.innermostRegion = m_controlStack.size() - 1;
+            m_executionCost.instructionCost = 1;
+            m_executionCost.regionCost = 0;
+        }
+    }
+    void executionCostElse(ControlEntry& entry)
+    {
+        if constexpr (tracksExecutionCost) {
+            auto& state = entry.executionCost.block;
+            state.endInstructionCost += m_executionCost.instructionCost;
+            m_executionCost.instructionCost = std::exchange(state.elseInstructionCost, 0);
+        } else
+            UNUSED_PARAM(entry);
+    }
+    void executionCostCatch(ControlEntry& entry)
+    {
+        if constexpr (tracksExecutionCost) {
+            entry.executionCost.block.endInstructionCost += m_executionCost.instructionCost;
+            m_executionCost.instructionCost = 0;
+        } else
+            UNUSED_PARAM(entry);
+    }
+    void executionCostEnd(ControlEntry& entry)
+    {
+        if constexpr (tracksExecutionCost) {
+            auto& state = entry.executionCost;
+            if (static_cast<int32_t>(m_controlStack.size()) == m_executionCost.innermostRegion) {
+                // Inner loop work is charged by the inner loop itself, and execution that entered it
+                // is assumed to leave through its end.
+                if (m_controlStack.isEmpty())
+                    m_executionCost.functionCost = m_executionCost.regionCost;
+                else
+                    m_executionCost.lastLoopCost = m_executionCost.regionCost;
+                m_executionCost.instructionCost = state.region.savedInstructionCost;
+                m_executionCost.regionCost = state.region.savedRegionCost;
+                m_executionCost.innermostRegion = state.region.savedInnermostRegion;
+                return;
+            }
+            m_executionCost.instructionCost += state.block.endInstructionCost + state.block.elseInstructionCost;
+        } else
+            UNUSED_PARAM(entry);
+    }
+    void executionCostAddToBranchTarget(size_t targetIndex, double instructionCost)
+    {
+        if constexpr (tracksExecutionCost) {
+            // Branches to the innermost loop or past it end the iteration.
+            if (static_cast<int32_t>(targetIndex) > m_executionCost.innermostRegion)
+                m_controlStack[targetIndex].executionCost.block.endInstructionCost += instructionCost;
+        } else {
+            UNUSED_PARAM(targetIndex);
+            UNUSED_PARAM(instructionCost);
+        }
+    }
+    void executionCostBranch(size_t targetIndex, double fraction)
+    {
+        if constexpr (tracksExecutionCost) {
+            double branchInstructionCost = m_executionCost.instructionCost * fraction;
+            m_executionCost.instructionCost -= branchInstructionCost;
+            executionCostAddToBranchTarget(targetIndex, branchInstructionCost);
+        } else {
+            UNUSED_PARAM(targetIndex);
+            UNUSED_PARAM(fraction);
+        }
+    }
+
+    struct EmptyExecutionCostState { };
+    struct ExecutionCostState {
+        // Expected number of times the current opcode executes per entry of the innermost region.
+        double instructionCost { 0 };
+        double regionCost { 0 };
+        double lastLoopCost { 0 };
+        double functionCost { 0 };
+        int32_t innermostRegion { -1 };
+    };
+    NO_UNIQUE_ADDRESS std::conditional_t<tracksExecutionCost, ExecutionCostState, EmptyExecutionCostState> m_executionCost { };
 };
 
 WTF_MAKE_TZONE_ALLOCATED_TEMPLATE_IMPL(template<typename Context>, FunctionParser<Context>);
@@ -547,8 +697,10 @@ auto FunctionParser<Context>::parseConstantExpression() -> Result
 template<typename Context>
 auto FunctionParser<Context>::parseBody() -> PartialResult
 {
+    static_assert(!(Context::shouldFuseBranchCompare && tracksExecutionCost));
     const uint32_t enclosedStackBegin = 0;
     m_controlStack.constructAndAppend(FixedVector<TypedExpression> { }, enclosedStackBegin, 0, m_context.addTopLevel(BlockSignature { m_signature }));
+    executionCostBeginRegion();
     uint8_t op = 0;
     while (m_controlStack.size()) {
         m_currentOpcodeStartingOffset = m_offset;
@@ -584,8 +736,14 @@ auto FunctionParser<Context>::parseBody() -> PartialResult
         m_context.willParseOpcode();
         if (m_unreachableBlocks)
             WASM_FAIL_IF_HELPER_FAILS(parseUnreachableExpression());
-        else
+        else {
+            executionCostOpcode();
             WASM_FAIL_IF_HELPER_FAILS(parseExpression());
+        }
+        if constexpr (tracksExecutionCost) {
+            if (m_unreachableBlocks)
+                m_executionCost.instructionCost = 0;
+        }
         m_context.didParseOpcode();
     }
     WASM_FAIL_IF_HELPER_FAILS(m_context.endTopLevel(m_expressionStack.span()));
@@ -3052,6 +3210,7 @@ FOR_EACH_WASM_MEMORY_STORE_OP(CREATE_CASE)
             m_expressionStack.takeLast();
             m_expressionStack.constructAndAppend(nonTakenType, ref.value());
 
+            executionCostBranch(m_controlStack.size() - 1 - target, 0.5);
             WASM_TRY_ADD_TO_CONTEXT(addBranchCast(data, ref, expressionStack(), hasNull2, heapType2, op == ExtGCOpType::BrOnCastFail));
 
             break;
@@ -3191,6 +3350,7 @@ FOR_EACH_WASM_MEMORY_STORE_OP(CREATE_CASE)
         WASM_FAIL_IF_HELPER_FAILS(checkBranchTarget(data, Conditional));
 
         ExpressionType result;
+        executionCostBranch(m_controlStack.size() - 1 - target, 0.5);
         WASM_TRY_ADD_TO_CONTEXT(addBranchNull(data, ref, expressionStack(), false, result));
         m_expressionStack.constructAndAppend(Type { TypeKind::Ref, ref.type().index() }, result);
 
@@ -3212,6 +3372,7 @@ FOR_EACH_WASM_MEMORY_STORE_OP(CREATE_CASE)
         WASM_FAIL_IF_HELPER_FAILS(checkBranchTarget(data, Conditional));
 
         ExpressionType unused;
+        executionCostBranch(m_controlStack.size() - 1 - target, 0.5);
         WASM_TRY_ADD_TO_CONTEXT(addBranchNull(data, ref, expressionStack(), true, unused));
 
         // On a non-taken branch, the value is null so it's not needed on the stack.
@@ -3523,6 +3684,7 @@ FOR_EACH_WASM_MEMORY_STORE_OP(CREATE_CASE)
 
         ASSERT(m_currentStackBegin == parentEntryBegin());
         m_controlStack.constructAndAppend(FixedVector<TypedExpression> { }, parentStackHeight, getLocalInitStackHeight(), WTF::move(loop));
+        executionCostBeginRegion();
         m_currentStackBegin = parentStackHeight;
         return { };
     }
@@ -3547,6 +3709,7 @@ FOR_EACH_WASM_MEMORY_STORE_OP(CREATE_CASE)
             elseSave = FixedVector<TypedExpression>::createWithSizeFromGenerator(argumentCount, [&](size_t i) { return m_expressionStack[parentStackHeight + i]; });
         ASSERT(m_currentStackBegin == parentEntryBegin());
         m_controlStack.constructAndAppend(WTF::move(elseSave), parentStackHeight, getLocalInitStackHeight(), WTF::move(control));
+        executionCostEnterIf();
         m_currentStackBegin = parentStackHeight;
         return { };
     }
@@ -3560,6 +3723,7 @@ FOR_EACH_WASM_MEMORY_STORE_OP(CREATE_CASE)
         WASM_FAIL_IF_HELPER_FAILS(checkResultsAndWiden(controlEntry.controlData.signature()));
         auto ifBranchResults = m_expressionStack.mutableSpan().subspan(m_currentStackBegin);
         WASM_TRY_ADD_TO_CONTEXT(addElse(controlEntry.controlData, ifBranchResults));
+        executionCostElse(controlEntry);
         m_expressionStack.shrink(m_currentStackBegin);
         m_expressionStack.append(controlEntry.elseBlockStack.span());
         resetLocalInitStackToHeight(controlEntry.localInitStackHeight);
@@ -3599,6 +3763,7 @@ FOR_EACH_WASM_MEMORY_STORE_OP(CREATE_CASE)
         ResultList results;
         auto preCatchStack = m_expressionStack.mutableSpan().subspan(m_currentStackBegin);
         WASM_TRY_ADD_TO_CONTEXT(addCatch(exceptionIndex, exceptionSignature, preCatchStack, controlEntry.controlData, results));
+        executionCostCatch(controlEntry);
 
         m_expressionStack.shrink(m_currentStackBegin);
         RELEASE_ASSERT(exceptionSignature.argumentCount() == results.size());
@@ -3624,6 +3789,7 @@ FOR_EACH_WASM_MEMORY_STORE_OP(CREATE_CASE)
 
         auto preCatchStack = m_expressionStack.mutableSpan().subspan(m_currentStackBegin);
         WASM_TRY_ADD_TO_CONTEXT(addCatchAll(preCatchStack, controlEntry.controlData));
+        executionCostCatch(controlEntry);
         m_expressionStack.shrink(m_currentStackBegin);
         resetLocalInitStackToHeight(controlEntry.localInitStackHeight);
 
@@ -3715,6 +3881,7 @@ FOR_EACH_WASM_MEMORY_STORE_OP(CREATE_CASE)
         WASM_FAIL_IF_HELPER_FAILS(parseDelegateTarget(target, /* unreachableBlocks */ 0));
 
         ControlEntry controlEntry = m_controlStack.takeLast();
+        executionCostEnd(controlEntry);
         WASM_VALIDATOR_FAIL_IF(!ControlType::isTry(controlEntry.controlData), "delegate isn't associated to a try");
 
         ControlType& targetData = m_controlStack[m_controlStack.size() - 1 - target].controlData;
@@ -3789,6 +3956,7 @@ FOR_EACH_WASM_MEMORY_STORE_OP(CREATE_CASE)
 
         ControlType& data = m_controlStack[m_controlStack.size() - 1 - target].controlData;
         WASM_FAIL_IF_HELPER_FAILS(checkBranchTarget(data, m_currentOpcode == BrIf ? Conditional : Unconditional));
+        executionCostBranch(m_controlStack.size() - 1 - target, m_currentOpcode == BrIf ? 0.5 : 1);
         WASM_TRY_ADD_TO_CONTEXT(addBranch(data, condition, expressionStack()));
         return { };
     }
@@ -3804,6 +3972,9 @@ FOR_EACH_WASM_MEMORY_STORE_OP(CREATE_CASE)
 
         WASM_ALLOCATOR_FAIL_IF(!targets.tryReserveCapacity(numberOfTargets), "can't allocate memory for "_s, numberOfTargets, " br_table targets"_s);
         String errorMessage;
+        double switchShare = 0;
+        if constexpr (tracksExecutionCost)
+            switchShare = m_executionCost.instructionCost / (static_cast<double>(numberOfTargets) + 1);
         targets.appendUsingFunctor(numberOfTargets, [&](size_t i) -> ControlType* {
             uint32_t target;
             if (!parseVarUInt32(target)) [[unlikely]] {
@@ -3816,13 +3987,16 @@ FOR_EACH_WASM_MEMORY_STORE_OP(CREATE_CASE)
                     errorMessage = WTF::makeString("br_table's "_s, i, "th target "_s, target, " exceeds control stack size "_s, m_controlStack.size());
                 return nullptr;
             }
-            return &m_controlStack[m_controlStack.size() - 1 - target].controlData;
+            size_t targetIndex = m_controlStack.size() - 1 - target;
+            executionCostAddToBranchTarget(targetIndex, switchShare);
+            return &m_controlStack[targetIndex].controlData;
         });
         WASM_PARSER_FAIL_IF(!errorMessage.isNull(), errorMessage);
 
         WASM_PARSER_FAIL_IF(!parseVarUInt32(defaultTargetIndex), "can't get default target for br_table"_s);
         WASM_PARSER_FAIL_IF(defaultTargetIndex >= m_controlStack.size(), "br_table's default target "_s, defaultTargetIndex, " exceeds control stack size "_s, m_controlStack.size());
-        ControlType& defaultTarget = m_controlStack[m_controlStack.size() - 1 - defaultTargetIndex].controlData;
+        size_t defaultIndex = m_controlStack.size() - 1 - defaultTargetIndex;
+        ControlType& defaultTarget = m_controlStack[defaultIndex].controlData;
 
         WASM_TRY_POP_EXPRESSION_STACK_INTO(condition, "br_table condition"_s);
         WASM_VALIDATOR_FAIL_IF(!condition.type().isI32(), "br_table with non-i32 condition ", condition.type());
@@ -3835,6 +4009,9 @@ FOR_EACH_WASM_MEMORY_STORE_OP(CREATE_CASE)
         }
 
         WASM_FAIL_IF_HELPER_FAILS(checkBranchTarget(defaultTarget, Unconditional));
+        executionCostAddToBranchTarget(defaultIndex, switchShare);
+        if constexpr (tracksExecutionCost)
+            m_executionCost.instructionCost = 0;
         WASM_TRY_ADD_TO_CONTEXT(addSwitch(condition, targets, defaultTarget, expressionStack()));
 
         m_unreachableBlocks = 1;
@@ -3850,6 +4027,7 @@ FOR_EACH_WASM_MEMORY_STORE_OP(CREATE_CASE)
 
     case End: {
         ControlEntry data = m_controlStack.takeLast();
+        executionCostEnd(data);
         if (ControlType::isIf(data.controlData)) {
             WASM_FAIL_IF_HELPER_FAILS(checkResultsAndWiden(data.controlData.signature()));
             auto ifBranchResults = m_expressionStack.mutableSpan().subspan(m_currentStackBegin);
@@ -3967,6 +4145,7 @@ auto FunctionParser<Context>::parseUnreachableExpression() -> PartialResult
         m_unreachableBlocks = 0;
         WASM_VALIDATOR_FAIL_IF(!ControlType::isIf(data.controlData), "else block isn't associated to an if");
         WASM_TRY_ADD_TO_CONTEXT(addElseToUnreachable(data.controlData));
+        executionCostElse(data);
         m_expressionStack.shrink(m_currentStackBegin);
         m_expressionStack.append(data.elseBlockStack.span());
         resetLocalInitStackToHeight(data.localInitStackHeight);
@@ -3988,6 +4167,7 @@ auto FunctionParser<Context>::parseUnreachableExpression() -> PartialResult
         m_expressionStack.shrink(m_currentStackBegin);
         ResultList results;
         WASM_TRY_ADD_TO_CONTEXT(addCatchToUnreachable(exceptionIndex, exceptionSignature, data.controlData, results));
+        executionCostCatch(data);
 
         RELEASE_ASSERT(exceptionSignature.argumentCount() == results.size());
         for (unsigned i = 0; i < exceptionSignature.argumentCount(); ++i) {
@@ -4009,6 +4189,7 @@ auto FunctionParser<Context>::parseUnreachableExpression() -> PartialResult
         m_expressionStack.shrink(m_currentStackBegin);
         WASM_VALIDATOR_FAIL_IF(!isTryOrCatch(data.controlData), "catch block isn't associated to a try");
         WASM_TRY_ADD_TO_CONTEXT(addCatchAllToUnreachable(data.controlData));
+        executionCostCatch(data);
         resetLocalInitStackToHeight(data.localInitStackHeight);
         return { };
     }
@@ -4021,6 +4202,7 @@ auto FunctionParser<Context>::parseUnreachableExpression() -> PartialResult
 
         if (m_unreachableBlocks == 1) {
             ControlEntry controlEntry = m_controlStack.takeLast();
+            executionCostEnd(controlEntry);
             WASM_VALIDATOR_FAIL_IF(!ControlType::isTry(controlEntry.controlData), "delegate isn't associated to a try");
 
             ControlType& data = m_controlStack[m_controlStack.size() - 1 - target].controlData;
@@ -4048,6 +4230,7 @@ auto FunctionParser<Context>::parseUnreachableExpression() -> PartialResult
     case End: {
         if (m_unreachableBlocks == 1) {
             ControlEntry data = m_controlStack.takeLast();
+            executionCostEnd(data);
             const uint32_t parentBegin = parentEntryBegin();
             if (ControlType::isIf(data.controlData)) {
                 WASM_TRY_ADD_TO_CONTEXT(addElseToUnreachable(data.controlData));

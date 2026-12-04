@@ -278,16 +278,28 @@ end
     nextIPIntInstruction()
 end)
 
+# The block type is a single byte unless it is (ref null $t) / (ref $t) (0x63 / 0x64, followed by a
+# heap type LEB) or a type index that needs a multi-byte LEB (high bit set).
 macro ipintLoopTail()
-    loadbAndAdvance(MC, t0)
-    advancePCByReg(t0)
-    nextIPIntInstruction()
+    advanceMC(constexpr (sizeof(IPInt::LoopMetadata)))
+    loadb 1[PC], t0
+    bbb t0, 0x63, .singleByteBlockType
+    bbb t0, 0x65, .ipint_loop_multi_byte_block_type
+    bbaeq t0, 0x80, .ipint_loop_multi_byte_block_type
+.singleByteBlockType:
+    advancePCAndDispatch(2)
 end
 
 ipintOp(_loop, macro()
     # loop
-    # We already validateOpcodeConfig in ipintLoopOSRCheck.
-    ipintLoopOSRCheck(1, _ipint_op_loop_tier_up)
+if WEBASSEMBLY_BBQJIT
+    validateOpcodeConfig(ws0)
+    loadp UnboxedWasmCalleeStackSlot[cfr], ws0
+    loadi IPInt::LoopMetadata::tierUpIncrement[MC], ws1
+    baddis ws1, Wasm::IPIntCallee::m_tierUpCounter + Wasm::IPIntTierUpCounter::m_counter[ws0], .continue
+    jmp _ipint_op_loop_tier_up
+.continue:
+end
     ipintLoopTail()
 end)
 
@@ -10621,7 +10633,7 @@ _ipint_weak_cas_exchange_quad:
 end
 
 _ipint_end_ret:
-    ipintEpilogueOSR(10)
+    ipintEpilogueOSR()
 if X86_64
     loadp UnboxedWasmCalleeStackSlot[cfr], ws0
 end
@@ -10647,6 +10659,12 @@ _ipint_op_global_set_ref:
 _ipint_op_loop_tier_up:
     ipintLoopOSRTierUp()
     ipintLoopTail()
+
+# In both multi-byte forms, what follows the first block type byte is one complete LEB.
+.ipint_loop_multi_byte_block_type:
+    advancePC(2)
+    skipLEB128(PC, t0)
+    nextIPIntInstruction()
 
 _ipint_op_throw:
     saveCallSiteIndex()

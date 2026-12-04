@@ -156,6 +156,8 @@ private:
     MetadataBuffer m_metadata { };
 
     uint32_t m_bytecodeOffset { 0 };
+    float m_expectedFunctionCost { 0 };
+    Vector<float, 4> m_loopCosts;
     unsigned m_maxFrameSizeInV128 { 0 };
     unsigned m_maxCalleeStackSize { 0 };
     unsigned m_numLocals { 0 };

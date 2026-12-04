@@ -34,10 +34,42 @@
 #include <JavaScriptCore/Options.h>
 #include <wtf/FixedVector.h>
 #include <wtf/HashMap.h>
+#include <wtf/MathExtras.h>
 
 namespace JSC::Wasm {
 
 using IPIntPC = uint32_t;
+
+// Power-law scale factor: max(1, (value / reference) ^ exponent).
+// Values at or below reference stay at 1; larger values grow linearly (exponent = 1)
+// or sublinearly (0 < exponent < 1).
+inline double wasmPowerLawScale(double value, double reference, double exponent)
+{
+    if (!(value > 0) || !(reference > 0) || !(exponent > 0))
+        return 1;
+    double ratio = value / reference;
+    if (!(ratio > 1))
+        return 1;
+    if (exponent == 1)
+        return ratio;
+    if (exponent == 0.5)
+        return std::sqrt(ratio);
+    if (exponent == 0.25)
+        return std::sqrt(std::sqrt(ratio));
+    return std::pow(ratio, exponent);
+}
+
+// Loop tier-up increment:
+//   clamp(round(max(1, (max(expectedIterationCost, 1) / reference) ^ exponent)), 1, wasmMaximumLoopTierUpCount)
+//
+// expectedIterationCost is the structural estimate of opcodes executed per iteration
+// (computed by FunctionParser). Larger loop bodies earn more credit per iteration,
+// bounded by wasmMaximumLoopTierUpCount (default 16).
+inline int32_t wasmLoopTierUpIncrement(double expectedIterationCost, double reference, double exponent)
+{
+    double count = wasmPowerLawScale(std::max(expectedIterationCost, 1.0), reference, exponent);
+    return clampTo<int32_t>(std::round(count), 1, std::max<int32_t>(1, Options::wasmMaximumLoopTierUpCount()));
+}
 
 enum class CompilationError : uint8_t {
     Default = 0,
@@ -69,6 +101,61 @@ public:
         m_compilationStatus.fill(CompilationStatus::NotCompiled);
         m_loopCompilationStatus.fill(CompilationStatus::NotCompiled);
         m_compilationErrors.fill(CompilationError::Default);
+    }
+
+    // IPInt->BBQ tier-up charges the counter in proportion to the estimated opcodes executed
+    // so tier-up tracks time spent in the interpreter (default threshold = 100).
+    //
+    // Per-call work is split across the prologue and epilogue:
+    //   prologue = clamp(wasmTierUpCountPerCall, 1, maxCall)
+    //   epilogue = clamp(round(expectedFunctionCost * wasmTierUpCountPerCallOpcode), 1, maxCall - prologue)
+    //
+    // The fixed prologue charge ensures functions that always exit via tail call (and never
+    // reach the epilogue) still tier up. The epilogue adds credit for expected non-loop opcodes
+    // per call, capped so a single large call does not trigger compilation on its own.
+    //
+    // Defaults (perCall = 5, perCallOpcode = 0.75, maxCall = 42):
+    //
+    //   expectedFunctionCost | prologue | epilogue | total/call
+    //   ---------------------+----------+----------+-----------
+    //                      0 |       +5 |       +1 |         +6
+    //                      4 |       +5 |       +3 |         +8
+    //                      8 |       +5 |       +6 |        +11
+    //                     16 |       +5 |      +12 |        +17
+    //                     32 |       +5 |      +24 |        +29
+    //                     64 |       +5 |      +37 |        +42  (cap)
+    static int32_t prologueIncrement()
+    {
+        int32_t maxCall = std::max<int32_t>(1, Options::wasmIPIntMaximumCallTierUpCount());
+        return std::clamp<int32_t>(Options::wasmTierUpCountPerCall(), 1, maxCall);
+    }
+
+    static int32_t epilogueIncrement(double expectedFunctionCost)
+    {
+        int32_t maxEpilogue = std::max<int32_t>(0, std::max<int32_t>(1, Options::wasmIPIntMaximumCallTierUpCount()) - prologueIncrement());
+        if (!maxEpilogue)
+            return 0;
+        double count = expectedFunctionCost * Options::wasmTierUpCountPerCallOpcode();
+        return clampTo<int32_t>(std::round(count), 1, maxEpilogue);
+    }
+
+    // Interpreter cost per loop iteration scales roughly linearly with opcodes executed, so
+    // IPInt loops scale linearly above wasmIPIntLoopTierUpCostReference.
+    //
+    // Formula: clamp(round(max(1, (max(expectedIterationCost, 1) / reference) ^ exponent)), 1, maxLoop)
+    // Defaults (reference = 8, exponent = 1, maxLoop = 16):
+    //
+    //   expectedIterationCost | increment
+    //   ----------------------+----------
+    //                       4 |        +1
+    //                       8 |        +1
+    //                      16 |        +2
+    //                      32 |        +4
+    //                      64 |        +8
+    //                     128 |       +16  (cap)
+    static int32_t loopIncrement(double expectedIterationCost)
+    {
+        return wasmLoopTierUpIncrement(expectedIterationCost, Options::wasmIPIntLoopTierUpCostReference(), Options::wasmIPIntLoopTierUpCostExponent());
     }
 
     void optimizeAfterWarmUp()

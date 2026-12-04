@@ -325,6 +325,10 @@ IPIntCallee::IPIntCallee(FunctionIPIntMetadataGenerator& generator, FunctionSpac
     , m_numArgumentsOnStack(generator.m_numArgumentsOnStack)
     , m_maxFrameSizeInV128(generator.m_maxFrameSizeInV128)
     , m_maxCalleeStackSize(generator.m_maxCalleeStackSize)
+    , m_expectedFunctionCost(generator.m_expectedFunctionCost)
+    , m_loopCosts(WTF::move(generator.m_loopCosts))
+    , m_tierUpPrologueIncrement(IPIntTierUpCounter::prologueIncrement())
+    , m_tierUpEpilogueIncrement(IPIntTierUpCounter::epilogueIncrement(generator.m_expectedFunctionCost))
     , m_tierUpCounter(WTF::move(generator.m_tierUpCounter))
 {
     if (size_t count = generator.m_exceptionHandlers.size()) {
@@ -594,6 +598,12 @@ void OptimizingJITCallee::linkExceptionHandlers(Vector<UnlinkedHandlerInfo> unli
 unsigned OptimizingJITCallee::computeCodeHashImpl() const
 {
     return m_profiledCallee->computeCodeHashImpl();
+}
+
+BBQCallee::BBQCallee(FunctionSpaceIndex index, std::pair<const Name*, RefPtr<NameSection>>&& name, Ref<IPIntCallee>&& profiledCallee)
+    : OptimizingJITCallee(Wasm::CompilationMode::BBQMode, index, WTF::move(name), WTF::move(profiledCallee))
+    , m_tierUpCounter(this->profiledCallee().bytecodeSize())
+{
 }
 
 BBQCallee::~BBQCallee()

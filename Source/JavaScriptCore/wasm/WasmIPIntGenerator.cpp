@@ -188,6 +188,7 @@ private:
 
     uint32_t m_stackSize { 0 };
     uint32_t m_tryDepth { 0 };
+    uint32_t m_loopIndex { 0 };
 
     Vector<IPIntLocation> m_catchesAwaitingFixup;
 
@@ -205,6 +206,7 @@ public:
     IPIntGenerator(ModuleInformation&, FunctionCodeIndex, const RTT&, std::span<const uint8_t>, FunctionDebugInfo* = nullptr);
 
     static constexpr bool shouldFuseBranchCompare = false;
+    static constexpr bool tracksExecutionCost = true;
 
     using ControlType = IPIntControlType;
     using ExpressionType = IPIntValue;
@@ -2248,7 +2250,13 @@ void IPIntGenerator::resolveExitTarget(unsigned index, IPIntLocation loc)
     });
     ++m_coalesceDebt;
 
-    IPInt::InstructionLengthMetadata md { static_cast<uint8_t>(getCurrentInstructionLength()) };
+    IPInt::LoopMetadata md {
+        .tierUpIncrement = 1,
+    };
+    block.m_mc = curMC();
+    block.m_loopIndex = loopIndex;
+    ASSERT(m_metadata->m_loopCosts.size() == loopIndex);
+    m_metadata->m_loopCosts.append(0);
     m_metadata->appendMetadata(md);
 
     // Loop OSR
@@ -2738,8 +2746,11 @@ void IPIntGenerator::endTryTable(const ControlType& data)
     m_stackSize = block.stackSize();
     changeStackSize(returnCount);
 
-    if (ControlType::isLoop(block))
+    if (ControlType::isLoop(block)) {
         m_metadata->exitLoop();
+        m_metadata->m_loopCosts[block.m_loopIndex] = m_parser->lastLoopCost();
+        WRITE_TO_METADATA(m_metadata->m_metadata.mutableSpan().data() + block.m_mc + OBJECT_OFFSETOF(IPInt::LoopMetadata, tierUpIncrement), IPIntTierUpCounter::loopIncrement(m_parser->lastLoopCost()), int32_t);
+    }
 
     if (ControlType::isTry(block) || ControlType::isAnyCatch(block)) {
         --m_tryDepth;
@@ -2791,6 +2802,7 @@ void IPIntGenerator::endTryTable(const ControlType& data)
 
 auto IPIntGenerator::endTopLevel(std::span<const TypedExpression>) -> PartialResult
 {
+    m_metadata->m_expectedFunctionCost = m_parser->functionCost();
     bool isNotDebugMode = !m_debugInfo;
     if (m_usesSIMD && isNotDebugMode)
         m_info.markUsesSIMD(m_metadata->functionIndex());

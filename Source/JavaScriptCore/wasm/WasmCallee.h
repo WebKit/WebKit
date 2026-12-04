@@ -312,6 +312,9 @@ protected:
         JITCallee::setEntrypoint(WTF::move(entrypoint));
     }
 
+protected:
+    IPIntCallee& profiledCallee() const LIFETIME_BOUND { return m_profiledCallee.get(); }
+
 private:
     void linkExceptionHandlers(Vector<UnlinkedHandlerInfo>, Vector<CodeLocationLabel<ExceptionHandlerPtrTag>>);
 
@@ -451,10 +454,7 @@ public:
     }
 
 private:
-    BBQCallee(FunctionSpaceIndex index, std::pair<const Name*, RefPtr<NameSection>>&& name, Ref<IPIntCallee>&& profiledCallee)
-        : OptimizingJITCallee(Wasm::CompilationMode::BBQMode, index, WTF::move(name), WTF::move(profiledCallee))
-    {
-    }
+    BBQCallee(FunctionSpaceIndex, std::pair<const Name*, RefPtr<NameSection>>&&, Ref<IPIntCallee>&&);
 
     RefPtr<OMGOSREntryCallee> m_osrEntryCallee;
     TierUpCount m_tierUpCounter;
@@ -502,6 +502,10 @@ public:
 
     IPIntTierUpCounter& tierUpCounter() LIFETIME_BOUND { return m_tierUpCounter; }
     const IPIntTierUpCounter& tierUpCounter() const LIFETIME_BOUND { return m_tierUpCounter; }
+    size_t bytecodeSize() const { return m_bytecodeEnd - m_bytecode + 1; }
+    // Expected opcodes executed per call outside of loops, and per iteration of each loop.
+    double expectedFunctionCost() const { return m_expectedFunctionCost; }
+    double expectedLoopIterationCost(unsigned loopIndex) const { return loopIndex < m_loopCosts.size() ? m_loopCosts[loopIndex] : 0; }
 
     FunctionSpaceIndex callTarget(unsigned callProfileIndex) const { return m_callTargets[callProfileIndex]; }
 
@@ -536,6 +540,10 @@ private:
     unsigned m_maxFrameSizeInV128;
     unsigned m_maxCalleeStackSize;
     mutable unsigned m_codeHash { 0 };
+    float m_expectedFunctionCost;
+    FixedVector<float> m_loopCosts;
+    int32_t m_tierUpPrologueIncrement;
+    int32_t m_tierUpEpilogueIncrement;
 
     IPIntTierUpCounter m_tierUpCounter;
 };

@@ -82,6 +82,10 @@ struct InstructionLengthMetadata {
 // IPInt consumes this with one loadbAndAdvance, which hard-codes both the offset and the size.
 static_assert(sizeof(InstructionLengthMetadata) == 1);
 
+struct LoopMetadata {
+    int32_t tierUpIncrement; // 4B added to the tier-up counter each time the loop header executes, filled in at the loop's end
+};
+
 struct BlockMetadata {
     // Field order is significant, both may be loaded with one 'loadpairi' instruction.
     // Negative deltas are possible for some Wasm instructions and require sign extension to 64b before the addition.

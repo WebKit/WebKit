@@ -595,10 +595,11 @@ end
 end
 
 # OSR
-macro ipintPrologueOSR(increment)
+macro ipintPrologueOSR()
 if WEBASSEMBLY_BBQJIT
     loadp UnboxedWasmCalleeStackSlot[cfr], ws0
-    baddis increment, Wasm::IPIntCallee::m_tierUpCounter + Wasm::IPIntTierUpCounter::m_counter[ws0], .continue
+    loadi Wasm::IPIntCallee::m_tierUpPrologueIncrement[ws0], ws1
+    baddis ws1, Wasm::IPIntCallee::m_tierUpCounter + Wasm::IPIntTierUpCounter::m_counter[ws0], .continue
 
     preserveWasmArgumentRegisters()
 
@@ -629,16 +630,6 @@ if WEBASSEMBLY_BBQJIT
 end # WEBASSEMBLY_BBQJIT
 end
 
-macro ipintLoopOSRCheck(increment, tierUpLabel)
-if WEBASSEMBLY_BBQJIT
-    validateOpcodeConfig(ws0)
-    loadp UnboxedWasmCalleeStackSlot[cfr], ws0
-    baddis increment, Wasm::IPIntCallee::m_tierUpCounter + Wasm::IPIntTierUpCounter::m_counter[ws0], .continue
-    jmp tierUpLabel
-.continue:
-end
-end
-
 # The tier-up half of the loop opcode. It lives out of line so that the opcode still fits in one
 # alignIPInt-sized dispatch slot; it either enters BBQ or falls through back into the interpreter.
 macro ipintLoopOSRTierUp()
@@ -667,10 +658,11 @@ if WEBASSEMBLY_BBQJIT
 end
 end
 
-macro ipintEpilogueOSR(increment)
+macro ipintEpilogueOSR()
 if WEBASSEMBLY_BBQJIT
     loadp UnboxedWasmCalleeStackSlot[cfr], ws0
-    baddis increment, Wasm::IPIntCallee::m_tierUpCounter + Wasm::IPIntTierUpCounter::m_counter[ws0], .continue
+    loadi Wasm::IPIntCallee::m_tierUpEpilogueIncrement[ws0], ws1
+    baddis ws1, Wasm::IPIntCallee::m_tierUpCounter + Wasm::IPIntTierUpCounter::m_counter[ws0], .continue
 
     move cfr, a1
     operationCall(macro() cCall2(_ipint_extern_epilogue_osr) end)
@@ -1349,8 +1341,7 @@ if WEBASSEMBLY and (ARM64 or ARM64E or X86_64)
     argumINTFinish()
 
     loadp CodeBlock[cfr], wasmInstance
-    # OSR Check
-    ipintPrologueOSR(5)
+    ipintPrologueOSR()
     move cfr, a1
     operationCall(macro() cCall2(_ipint_extern_prepare_function_body) end)
     move r0, ws0
