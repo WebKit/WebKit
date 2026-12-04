@@ -420,6 +420,7 @@ public:
         String selector;
         Variant<Ref<NodeList>, RefPtr<Element>> result;
         AtomString classNameToMatch;
+        bool wasFilteredSinceLastUse { false };
     };
 
     Entry* find(const String& selector);
@@ -575,6 +576,7 @@ public:
     std::optional<Element*> resultForSelector(ContainerNode&, const String&);
     void addResultForSelector(ContainerNode&, const String&, Element*, const AtomString& classNameToMatch);
     void invalidateQuerySelectorResults(Node&);
+    void invalidateQuerySelectorResultsForElementRemoval(Node& parent);
     void invalidateQuerySelectorResultsForClassAttributeChange(Node&, const SpaceSplitString& oldClasses, const SpaceSplitString& newClasses);
     void removeQuerySelectorResults(Node&);
     void clearQuerySelectorResults();

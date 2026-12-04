@@ -57,6 +57,7 @@ public:
     virtual bool isLiveNodeList() const { return false; }
     virtual bool isChildNodeList() const { return false; }
     virtual bool isEmptyNodeList() const { return false; }
+    virtual bool isStaticElementList() const { return false; }
     virtual size_t memoryCost() const { return 0; }
 
     int64_t fastIndexOf(JSC::JSGlobalObject*, JSC::JSValue searchElement, uint64_t startIndex, uint64_t length) override;

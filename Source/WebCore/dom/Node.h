@@ -564,7 +564,8 @@ public:
     void showTreeForThisAcrossFrame() const;
 #endif // ENABLE(TREE_DEBUGGING)
 
-    void invalidateNodeListAndCollectionCachesInAncestors();
+    enum class IsElementRemoval : bool { No, Yes };
+    void invalidateNodeListAndCollectionCachesInAncestors(IsElementRemoval);
     void invalidateNodeListCollectionAndInnerHTMLPrefixCachesInAncestorsForAttribute(const QualifiedName&, const IsMutationBySetInnerHTML = IsMutationBySetInnerHTML::No);
     NODELETE NodeListsNodeData* nodeLists();
     void clearNodeLists();
