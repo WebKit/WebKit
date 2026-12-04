@@ -5036,7 +5036,7 @@ void AXObjectCache::handleAttributeChange(Element* element, const QualifiedName&
         auto updateStitchGroups = [&] (const AtomString& ariaOwnsValue) {
             // Stitch groups are computed by the block that establishes the inline formatting context, so loop over the owned DOM id's
             // to find the block that establishes the associated element's inline formatting context and mark it dirty.
-            SpaceSplitString ids(ariaOwnsValue, SpaceSplitString::ShouldFoldCase::No);
+            SpaceSplitString ids(ariaOwnsValue, SpaceSplitString::FoldsCase::No);
             for (auto& id : ids) {
                 if (RefPtr ownsTarget = protect(element->treeScope())->elementByIdResolvingReferenceTarget(id)) {
                     CheckedPtr renderer = ownsTarget->renderer();
@@ -8071,7 +8071,7 @@ bool AXObjectCache::addRelation(Element& origin, const QualifiedName& attribute)
     // referenced id (resolved or not) so that an id-attribute change can be cheaply checked against it.
     if (const auto& value = origin.attributeWithoutSynchronization(attribute); !value.isNull()) {
         Ref treeScope = origin.treeScope();
-        for (auto& id : SpaceSplitString(value, SpaceSplitString::ShouldFoldCase::No)) {
+        for (auto& id : SpaceSplitString(value, SpaceSplitString::FoldsCase::No)) {
             m_referencedRelationTargetIds.add(id);
             if (!treeScope->elementByIdResolvingReferenceTarget(id))
                 m_unresolvedRelationTargetIds.add(id);
@@ -8112,7 +8112,7 @@ bool AXObjectCache::addRelation(Element& origin, const QualifiedName& attribute)
         return addedRelation;
     }
 
-    SpaceSplitString ids(value, SpaceSplitString::ShouldFoldCase::No);
+    SpaceSplitString ids(value, SpaceSplitString::FoldsCase::No);
     for (auto& id : ids) {
         RefPtr target = protect(origin.treeScope())->elementByIdResolvingReferenceTarget(id);
         if (!target || target == &origin)

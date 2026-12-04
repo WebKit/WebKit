@@ -177,15 +177,21 @@ static inline bool classNameMatchesPrefix(StringView className, StringView prefi
     return className[prefix.length()] != '-';
 }
 
+static inline bool classNamesMatchPrefix(const SpaceSplitString& classNames, StringView prefix)
+{
+    return std::ranges::any_of(classNames, [&](auto& className) {
+        return classNameMatchesPrefix(className, prefix);
+    });
+}
+
 inline bool Element::hasClassNamePrefix(StringView prefix) const
 {
     if (!elementData())
         return false;
-    for (auto& className : elementData()->classNames()) {
-        if (classNameMatchesPrefix(className, prefix))
-            return true;
-    }
-    return false;
+    auto& classNames = elementData()->classNames();
+    if (classNames.foldsCase()) [[unlikely]]
+        return classNamesMatchPrefix(SpaceSplitString { classNames.keyStringBeforeFolding(), SpaceSplitString::FoldsCase::No }, prefix);
+    return classNamesMatchPrefix(classNames, prefix);
 }
 
 inline unsigned Element::attributeCount() const

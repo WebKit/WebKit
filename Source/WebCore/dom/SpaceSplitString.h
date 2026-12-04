@@ -32,7 +32,8 @@ class SpaceSplitStringData {
     WTF_MAKE_TZONE_ALLOCATED(SpaceSplitStringData);
     WTF_MAKE_NONCOPYABLE(SpaceSplitStringData);
 public:
-    static RefPtr<SpaceSplitStringData> create(const AtomString&);
+    enum class FoldsCase : bool { No, Yes };
+    static RefPtr<SpaceSplitStringData> create(const AtomString&, FoldsCase);
 
     auto begin() const LIFETIME_BOUND { return std::to_address(tokenArray().begin()); }
     auto end() const LIFETIME_BOUND { return std::to_address(tokenArray().end()); }
@@ -71,16 +72,18 @@ public:
         m_refCount = tempRefCount;
     }
 
-    const AtomString& keyString() const LIFETIME_BOUND { return m_keyString; }
+    const AtomString& keyStringBeforeFolding() const LIFETIME_BOUND { return m_keyString; }
+    bool foldsCase() const { return m_foldsCase; }
 
     static constexpr ptrdiff_t tokensMemoryOffset() { return sizeof(SpaceSplitStringData); }
 
 private:
-    static Ref<SpaceSplitStringData> create(const AtomString&, unsigned tokenCount);
-    SpaceSplitStringData(const AtomString& string, unsigned size)
+    static Ref<SpaceSplitStringData> create(const AtomString& keyString, const AtomString& tokenString, unsigned tokenCount);
+    SpaceSplitStringData(const AtomString& string, unsigned size, bool foldsCase)
         : m_keyString(string)
         , m_refCount(1)
         , m_size(size)
+        , m_foldsCase(foldsCase)
     {
         ASSERT(!string.isEmpty());
         ASSERT_WITH_MESSAGE(m_size, "SpaceSplitStringData should never be empty by definition. There is no difference between empty and null.");
@@ -95,6 +98,7 @@ private:
     AtomString m_keyString;
     unsigned m_refCount;
     unsigned m_size;
+    bool m_foldsCase;
     AtomString m_tokens[0];
 };
 
@@ -102,18 +106,21 @@ class SpaceSplitString {
 public:
     SpaceSplitString() = default;
 
-    enum class ShouldFoldCase : bool { No, Yes };
-    SpaceSplitString(const AtomString&, ShouldFoldCase);
+    using FoldsCase = SpaceSplitStringData::FoldsCase;
+    SpaceSplitString(const AtomString&, FoldsCase);
 
-    const AtomString& keyString() const LIFETIME_BOUND
+    const AtomString& keyStringBeforeFolding() const LIFETIME_BOUND
     {
         if (m_data)
-            return m_data->keyString();
+            return m_data->keyStringBeforeFolding();
         return nullAtom();
     }
 
+    // False if case folding is off or doesn't change any token.
+    bool foldsCase() const { return m_data && m_data->foldsCase(); }
+
     friend bool operator==(const SpaceSplitString&, const SpaceSplitString&) = default;
-    void set(const AtomString&, ShouldFoldCase);
+    void set(const AtomString&, FoldsCase);
     void clear() { m_data = nullptr; }
 
     bool contains(const AtomString& string) const { return m_data && m_data->contains(string); }
@@ -132,14 +139,14 @@ public:
     auto begin() LIFETIME_BOUND { return m_data ? m_data->begin() : nullptr; }
     auto end() LIFETIME_BOUND { return m_data ? m_data->end() : nullptr; }
 
-    static bool spaceSplitStringContainsValue(StringView spaceSplitString, StringView value, ShouldFoldCase);
+    static bool spaceSplitStringContainsValue(StringView spaceSplitString, StringView value, FoldsCase);
 
 private:
     RefPtr<SpaceSplitStringData> m_data;
 };
 
-inline SpaceSplitString::SpaceSplitString(const AtomString& string, ShouldFoldCase shouldFoldCase)
-    : m_data(!string.isEmpty() ? SpaceSplitStringData::create(shouldFoldCase == ShouldFoldCase::Yes ? string.convertToASCIILowercase() : string) : nullptr)
+inline SpaceSplitString::SpaceSplitString(const AtomString& string, FoldsCase foldsCase)
+    : m_data(!string.isEmpty() ? SpaceSplitStringData::create(string, foldsCase) : nullptr)
 {
 }
 

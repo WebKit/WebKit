@@ -56,7 +56,7 @@ OptionSet<Relation> relationsForRelAttribute(const AtomString& relValue)
     static MainThreadNeverDestroyed<const AtomString> opener("opener"_s);
 
     OptionSet<Relation> relations;
-    SpaceSplitString values(relValue, SpaceSplitString::ShouldFoldCase::Yes);
+    SpaceSplitString values(relValue, SpaceSplitString::FoldsCase::Yes);
     if (values.contains(noReferrer))
         relations.add(Relation::NoReferrer);
     if (values.contains(noOpener))
@@ -111,7 +111,7 @@ void sendPings(const Element& element, const QualifiedName& pingAttr, const URL&
     if (!frame)
         return;
 
-    SpaceSplitString pingURLs(pingValue, SpaceSplitString::ShouldFoldCase::No);
+    SpaceSplitString pingURLs(pingValue, SpaceSplitString::FoldsCase::No);
     for (auto& pingURL : pingURLs)
         PingLoader::sendPing(*frame, document->encodingParseURL(pingURL), destinationURL);
 }
