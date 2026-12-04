@@ -318,7 +318,7 @@ angle::Result VertexArrayWgpu::syncClientArrays(
 
     ASSERT(stagingBufferSize % webgpu::kBufferSizeAlignment == 0);
     webgpu::BufferHelper stagingBuffer;
-    uint8_t *stagingData              = nullptr;
+    angle::Span<uint8_t> stagingData;
     size_t currentStagingDataPosition = 0;
     if (stagingBufferSize > 0)
     {
@@ -410,10 +410,12 @@ angle::Result VertexArrayWgpu::syncClientArrays(
 
         VertexCopyFunction copyFunction = vertexFormat.getVertexLoadFunction();
         ASSERT(copyFunction != nullptr);
-        ASSERT(stagingData != nullptr);
-        copyFunction(ANGLE_UNSAFE_TODO(inputPointer + (sourceStride * firstIndex)), sourceStride,
-                     streamedVertexCount,
-                     ANGLE_UNSAFE_TODO(stagingData + currentStagingDataPosition));
+        ASSERT(!stagingData.empty());
+        copyFunction(
+            ANGLE_UNSAFE_TODO(inputPointer + (sourceStride * firstIndex)), sourceStride,
+            streamedVertexCount,
+            stagingData.subspan(currentStagingDataPosition, streamedVertexCount * destTypeSize)
+                .data());
 
         size_t copySize = rx::roundUpPow2(streamedVertexCount * destTypeSize,
                                           webgpu::kBufferCopyToBufferAlignment);
@@ -721,7 +723,7 @@ angle::Result VertexArrayWgpu::streamIndicesLineLoop(
     GLsizei adjustedCount,
     const void *indices,
     bool primitiveRestartEnabled,
-    uint8_t *stagingData,
+    angle::Span<uint8_t> stagingData,
     size_t destIndexBufferSize,
     std::optional<gl::IndexRange> indexRange,
     const uint8_t *srcIndexData,
@@ -736,9 +738,10 @@ angle::Result VertexArrayWgpu::streamIndicesLineLoop(
     // primitive restarts is count + 1.
     if (primitiveRestartEnabled)
     {
-        rx::StreamEmulatedLineLoopIndices(sourceDrawElementsTypeOrInvalid, count, srcIndexData,
-                                          stagingData,
-                                          /* shouldConvertUint8= */ true);
+        rx::StreamEmulatedLineLoopIndices(
+            sourceDrawElementsTypeOrInvalid, count, srcIndexData,
+            stagingData.subspan(*currentStagingDataPositionOut, destIndexBufferSize).data(),
+            /* shouldConvertUint8= */ true);
         stagingUploadsOut->push_back(
             {stagingBuffer.subslice(*currentStagingDataPositionOut, destIndexBufferSize),
              mStreamingIndexBuffer.slice().subslice(0, destIndexBufferSize)});
@@ -789,16 +792,18 @@ angle::Result VertexArrayWgpu::streamIndicesLineLoop(
         ASSERT(destDrawElementsTypeOrInvalid != gl::DrawElementsType::InvalidEnum);
         uint32_t clampedVertexCount = gl::clampCast<uint32_t>(indexRange->vertexCount());
         uint32_t startVertex        = static_cast<uint32_t>(indexRange->start());
-        size_t index                = *currentStagingDataPositionOut;
+        angle::Span<uint8_t> indexData =
+            stagingData.subspan(*currentStagingDataPositionOut, destIndexBufferSize);
+        // Writes the low bytes of |index| as an index of destIndexUnitSize bytes.
+        auto writeIndex = [&](size_t position, uint32_t index) {
+            indexData.subspan(position * destIndexUnitSize, destIndexUnitSize)
+                .copy_from(angle::byte_span_from_ref(index).first(destIndexUnitSize));
+        };
         for (uint32_t i = 0; i < clampedVertexCount; i++)
         {
-            uint32_t copyData = startVertex + i;
-            ANGLE_UNSAFE_TODO(memcpy(stagingData + index, &copyData, destIndexUnitSize));
-            index += destIndexUnitSize;
+            writeIndex(i, startVertex + i);
         }
-        ANGLE_UNSAFE_TODO(
-            memcpy(stagingData + *currentStagingDataPositionOut + destIndexUnitSize * count,
-                   &startVertex, destIndexUnitSize));
+        writeIndex(count, startVertex);
 
         size_t copySize = destIndexBufferSize;
         stagingUploadsOut->push_back(
@@ -824,7 +829,7 @@ angle::Result VertexArrayWgpu::streamIndicesDefault(
     gl::PrimitiveMode mode,
     GLsizei count,
     const void *indices,
-    uint8_t *stagingData,
+    angle::Span<uint8_t> stagingData,
     size_t destIndexBufferSize,
     const webgpu::BufferSlice &stagingBuffer,
     std::vector<BufferCopy> *stagingUploadsOut,
@@ -851,16 +856,16 @@ angle::Result VertexArrayWgpu::streamIndicesDefault(
 
     CopyIndexFunction indexCopyFunction =
         GetCopyIndexFunction(sourceDrawElementsTypeOrInvalid, destDrawElementsTypeOrInvalid);
-    ASSERT(stagingData != nullptr);
-    indexCopyFunction(srcIndexData, count,
-                      ANGLE_UNSAFE_TODO(stagingData + *currentStagingDataPositionOut));
+    ASSERT(!stagingData.empty());
+    angle::Span<uint8_t> indexData =
+        stagingData.subspan(*currentStagingDataPositionOut, destIndexBufferSize);
+    indexCopyFunction(srcIndexData, count, indexData.first(destIndexUnitSize * count).data());
 
     if (mode == gl::PrimitiveMode::LineLoop)
     {
         // Close the loop with the first index.
         indexCopyFunction(srcIndexData, 1,
-                          ANGLE_UNSAFE_TODO(stagingData + *currentStagingDataPositionOut +
-                                            (destIndexUnitSize * count)));
+                          indexData.subspan(destIndexUnitSize * count, destIndexUnitSize).data());
     }
 
     size_t copySize = destIndexBufferSize;

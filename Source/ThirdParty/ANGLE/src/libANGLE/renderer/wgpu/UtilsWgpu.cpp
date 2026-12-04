@@ -8,6 +8,7 @@
 
 #include "libANGLE/renderer/wgpu/UtilsWgpu.h"
 
+#include <array>
 #include <sstream>
 #include "common/unsafe_buffers.h"
 #include "dawn/dawn_proc_table.h"
@@ -52,7 +53,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 
 struct ClearParamsUniforms
 {
-    float clearColor[4];
+    std::array<float, 4> clearColor;
     float clearDepth;
     float padding[3];
 };
@@ -707,14 +708,13 @@ angle::Result UtilsWgpu::clear(ContextWgpu *context, ClearParams params)
 
     ASSERT(clearParamsUniformBuffer.valid());
 
-    ClearParamsUniforms *bufferData = reinterpret_cast<ClearParamsUniforms *>(
-        clearParamsUniformBuffer.getMapWritePointer(0, sizeof(ClearParamsUniforms)));
-    // SAFETY: gl::ColorF has 4 floats, the same as clearColor.
-    ANGLE_UNSAFE_BUFFERS(
-        memcpy(&bufferData->clearColor,
-               params.clearColorValue.value_or(gl::ColorF(0.0, 0.0, 0.0, 0.0)).data(),
-               sizeof(bufferData->clearColor)));
-    bufferData->clearDepth = params.clearDepthValue.value_or(0.0);
+    ClearParamsUniforms &bufferData =
+        angle::reinterpret_span<ClearParamsUniforms>(
+            clearParamsUniformBuffer.getMapWritePointer(0, sizeof(ClearParamsUniforms)))
+            .front();
+    const gl::ColorF clearColor = params.clearColorValue.value_or(gl::ColorF(0.0, 0.0, 0.0, 0.0));
+    bufferData.clearColor = {clearColor.red, clearColor.green, clearColor.blue, clearColor.alpha};
+    bufferData.clearDepth = params.clearDepthValue.value_or(0.0);
 
     ANGLE_TRY(clearParamsUniformBuffer.unmap());
 

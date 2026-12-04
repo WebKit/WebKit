@@ -10,6 +10,8 @@
 #include "libANGLE/renderer/wgpu/BufferWgpu.h"
 #include "common/unsafe_buffers.h"
 
+#include <algorithm>
+
 #include "common/debug.h"
 #include "common/mathutil.h"
 #include "common/utilities.h"
@@ -112,14 +114,16 @@ angle::Result BufferWgpu::setData(const gl::Context *context,
         ANGLE_TRY(mBuffer.mapImmediate(contextWgpu, WGPUMapMode_Write, 0, size));
     }
 
-    uint8_t *mappedData = mBuffer.getMapWritePointer(0, size);
+    angle::Span<uint8_t> mappedData = mBuffer.getMapWritePointer(0, size);
     if (data)
     {
-        ANGLE_UNSAFE_TODO(memcpy(mappedData, data, size));
+        // SAFETY: glBufferData passes size bytes at data.
+        mappedData.copy_from(ANGLE_UNSAFE_BUFFERS(
+            angle::Span<const uint8_t>(static_cast<const uint8_t *>(data), size)));
     }
     else
     {
-        ANGLE_UNSAFE_TODO(memset(mappedData, 0, size));
+        std::ranges::fill(mappedData, 0);
     }
 
     return angle::Result::Continue;
@@ -134,6 +138,10 @@ angle::Result BufferWgpu::setSubData(const gl::Context *context,
 {
     ContextWgpu *contextWgpu = webgpu::GetImpl(context);
 
+    // SAFETY: glBufferSubData passes size bytes at data.
+    angle::Span<const uint8_t> source =
+        ANGLE_UNSAFE_BUFFERS(angle::Span<const uint8_t>(static_cast<const uint8_t *>(data), size));
+
     ASSERT(mBuffer.valid());
     if (mBuffer.canMapForWrite())
     {
@@ -142,8 +150,7 @@ angle::Result BufferWgpu::setSubData(const gl::Context *context,
             ANGLE_TRY(mBuffer.mapImmediate(contextWgpu, WGPUMapMode_Write, offset, size));
         }
 
-        uint8_t *mappedData = mBuffer.getMapWritePointer(offset, size);
-        ANGLE_UNSAFE_TODO(memcpy(mappedData, data, size));
+        mBuffer.getMapWritePointer(offset, size).copy_from(source);
     }
     else if (mBuffer.isUsedByUnsubmittedCommands(contextWgpu) &&
              offset % webgpu::kBufferCopyToBufferAlignment == 0 &&
@@ -151,8 +158,7 @@ angle::Result BufferWgpu::setSubData(const gl::Context *context,
     {
         // A queue write would happen before the commands that are not submitted yet, and these
         // commands use the buffer. Record the write after them.
-        ANGLE_TRY(
-            mBuffer.recordWriteData(contextWgpu, offset, static_cast<const uint8_t *>(data), size));
+        ANGLE_TRY(mBuffer.recordWriteData(contextWgpu, offset, source));
     }
     else
     {

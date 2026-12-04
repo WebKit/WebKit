@@ -11,6 +11,7 @@
 #include <webgpu/webgpu.h>
 #include <algorithm>
 
+#include "common/span.h"
 #include "libANGLE/Error.h"
 #include "libANGLE/ImageIndex.h"
 #include "libANGLE/angletypes.h"
@@ -262,7 +263,8 @@ class BufferHelper : public angle::NonCopyable
     angle::Result mapImmediate(ContextWgpu *context, WGPUMapMode mode, size_t offset, size_t size);
     angle::Result unmap();
 
-    uint8_t *getMapWritePointer(size_t offset, size_t size) const;
+    // The mapped range of size bytes at offset.
+    angle::Span<uint8_t> getMapWritePointer(size_t offset, size_t size) const;
     const uint8_t *getMapReadPointer(size_t offset, size_t size) const;
 
     const std::optional<BufferMapState> &getMappedState() const;
@@ -292,8 +294,7 @@ class BufferHelper : public angle::NonCopyable
     // render pass. |offset| and |size| must be aligned to kBufferCopyToBufferAlignment.
     angle::Result recordWriteData(ContextWgpu *context,
                                   size_t offset,
-                                  const uint8_t *data,
-                                  size_t size);
+                                  angle::Span<const uint8_t> data);
 
     // Records that commands of |context| that are not submitted yet use the buffer.
     void markUsedByUnsubmittedCommands(const ContextWgpu *context);

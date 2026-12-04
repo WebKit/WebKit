@@ -10,6 +10,7 @@
 #ifndef LIBANGLE_RENDERER_WGPU_VERTEXARRAYWGPU_H_
 #define LIBANGLE_RENDERER_WGPU_VERTEXARRAYWGPU_H_
 
+#include "common/span.h"
 #include "libANGLE/renderer/VertexArrayImpl.h"
 #include "libANGLE/renderer/wgpu/BufferWgpu.h"
 #include "libANGLE/renderer/wgpu/wgpu_pipeline_state.h"
@@ -121,7 +122,7 @@ class VertexArrayWgpu : public VertexArrayImpl
                                         GLsizei adjustedCount,
                                         const void *indices,
                                         bool primitiveRestartEnabled,
-                                        uint8_t *stagingData,
+                                        angle::Span<uint8_t> stagingData,
                                         size_t destIndexBufferSize,
                                         std::optional<gl::IndexRange> indexRange,
                                         const uint8_t *srcIndexData,
@@ -135,7 +136,7 @@ class VertexArrayWgpu : public VertexArrayImpl
                                        gl::PrimitiveMode mode,
                                        GLsizei count,
                                        const void *indices,
-                                       uint8_t *stagingData,
+                                       angle::Span<uint8_t> stagingData,
                                        size_t destIndexBufferSize,
                                        const webgpu::BufferSlice &stagingBuffer,
                                        std::vector<BufferCopy> *stagingUploadsOut,
