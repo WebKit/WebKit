@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+<meta charset="utf-8">
 <script src="../../http/tests/inspector/resources/inspector-test.js"></script>
 <script>function f(){debugger;g()}function g(){}
 //# sourceURL=inline-source-map-a.js
@@ -11,6 +12,18 @@ k()}function k(){}
 //# sourceURL=inline-source-map-b.js
 //# sourceMappingURL=data:application/json;charset=utf-8;base64,eyJ2ZXJzaW9uIjogMywgInNvdXJjZXMiOiBbImlubGluZS1iLW9yaWdpbmFsLmpzIl0sICJzb3VyY2VzQ29udGVudCI6IFsiZnVuY3Rpb24gaCgpIHtcbiAgICBkZWJ1Z2dlcjtcbiAgICBrKCk7XG59XG5mdW5jdGlvbiBrKCkgeyB9XG4iXSwgIm5hbWVzIjogW10sICJtYXBwaW5ncyI6ICJBQUFBLGFBQ0k7QUFDQSxJQUVKIn0=
 </script>
+<script>function m(){const s="日本語é";debugger;}
+//# sourceURL=utf8-generated.js
+//# sourceMappingURL=data:application/json;charset=utf-8;base64,eyJ2ZXJzaW9uIjogMywgInNvdXJjZXMiOiBbImNhZsOpLW9yaWdpbmFsLmpzIl0sICJzb3VyY2VzQ29udGVudCI6IFsiZnVuY3Rpb24gbSgpIHtcbiAgICBjb25zdCBzID0gXCLml6XmnKzoqp7DqVwiOyBkZWJ1Z2dlcjtcbn1cbiJdLCAibmFtZXMiOiBbXSwgIm1hcHBpbmdzIjogIkFBQUEsYUFDSSxlQUFrQiJ9
+</script>
+<script>function n(){const s="日本語é";debugger;}
+//# sourceURL=utf8-no-charset-generated.js
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjogMywgInNvdXJjZXMiOiBbImNhZsOpLW9yaWdpbmFsLmpzIl0sICJzb3VyY2VzQ29udGVudCI6IFsiZnVuY3Rpb24gbigpIHtcbiAgICBjb25zdCBzID0gXCLml6XmnKzoqp7DqVwiOyBkZWJ1Z2dlcjtcbn1cbiJdLCAibmFtZXMiOiBbXSwgIm1hcHBpbmdzIjogIkFBQUEsYUFDSSxlQUFrQiJ9
+</script>
+<script>function bad(){}
+//# sourceURL=utf8-bad-map-generated.js
+//# sourceMappingURL=data:application/json;base64,@@@@
+</script>
 <script>
 function test()
 {
@@ -18,24 +31,58 @@ function test()
 
     const scriptSourceURLA = "inline-source-map-a.js";
     const scriptSourceURLB = "inline-source-map-b.js";
+    const scriptSourceURLUTF8 = "utf8-generated.js";
+    const scriptSourceURLUTF8NoCharset = "utf8-no-charset-generated.js";
+    const scriptSourceURLUTF8BadMap = "utf8-bad-map-generated.js";
+
+    const originalContentM = 'function m() {\n    const s = "日本語é"; debugger;\n}\n';
+    const originalContentN = originalContentM.replace("function m() {", "function n() {");
 
     function mainResource() {
         return WI.networkManager.mainFrame.mainResource;
     }
 
-    function inlineScriptForSourceURL(sourceURL) {
+    function sourceMapForSourceURL(sourceURL) {
         return mainResource().sourceMaps
-            .map((sourceMap) => sourceMap.originalSourceCode)
-            .find((sourceCode) => sourceCode instanceof WI.Script && sourceCode.sourceURL === sourceURL) || null;
+            .find((sourceMap) => sourceMap.originalSourceCode instanceof WI.Script && sourceMap.originalSourceCode.sourceURL === sourceURL) || null;
+    }
+
+    function inlineScriptForSourceURL(sourceURL) {
+        return sourceMapForSourceURL(sourceURL)?.originalSourceCode || null;
     }
 
     async function whenSourceMapsReady() {
         for (let i = 0; i < 500; ++i) {
-            if (inlineScriptForSourceURL(scriptSourceURLA) && inlineScriptForSourceURL(scriptSourceURLB))
+            if (sourceMapForSourceURL(scriptSourceURLA)
+                && sourceMapForSourceURL(scriptSourceURLB)
+                && sourceMapForSourceURL(scriptSourceURLUTF8)
+                && sourceMapForSourceURL(scriptSourceURLUTF8NoCharset))
                 return;
             await Promise.delay(10);
         }
         InspectorTest.fail("Timed out waiting for inline script source maps to load.");
+    }
+
+    // Under Site Isolation the page target's debugger does not attach, and its scripts belong to frame targets.
+    function scriptsForURL(url) {
+        let scripts = [];
+        for (let target of WI.targets) {
+            if (target.hasDomain("Debugger"))
+                scripts.pushAll(WI.debuggerManager.scriptsForURL(url, target));
+        }
+        return scripts;
+    }
+
+    async function checkContent(sourceURL, expectedContent, description) {
+        let sourceMap = sourceMapForSourceURL(sourceURL);
+        InspectorTest.assert(sourceMap, `Should have found the source map for "${sourceURL}".`);
+        if (!sourceMap)
+            return;
+
+        let resource = sourceMap.resources[0];
+        InspectorTest.expectEqual(resource.displayName, "café-original.js", `Source name for ${description} should be decoded as UTF-8.`);
+        let {rawContent} = await resource.requestContent();
+        InspectorTest.expectEqual(rawContent, expectedContent, `Source content for ${description} should be decoded as UTF-8.`);
     }
 
     function checkMapping({sourceURL, generatedLine, generatedColumn, originalFile, originalLine, originalColumn}) {
@@ -119,6 +166,54 @@ function test()
         description: "Pausing at `debugger;` in the second inline <script> displays the correct original location.",
         expression: "setTimeout(h)",
         originalFile: "inline-b-original.js",
+    });
+
+    suite.addTestCase({
+        name: "SourceCodeLocation.InlineScript.SourceMap.Base64ContentIsUTF8",
+        description: "A base64 data URL source map should have its bytes decoded as UTF-8, not Latin-1.",
+        async test() {
+            await whenSourceMapsReady();
+            await checkContent(scriptSourceURLUTF8, originalContentM, "a data URL with charset=utf-8");
+            await checkContent(scriptSourceURLUTF8NoCharset, originalContentN, "a data URL without a charset");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SourceCodeLocation.InlineScript.SourceMap.PauseColumnAfterNonASCII",
+        description: "The original column after a non-ASCII character should point at the paused token.",
+        async test() {
+            await whenSourceMapsReady();
+            let sourceMap = sourceMapForSourceURL(scriptSourceURLUTF8);
+            let resource = sourceMap.resources[0];
+            let {rawContent} = await resource.requestContent();
+
+            let paused = WI.debuggerManager.awaitEvent(WI.DebuggerManager.Event.Paused);
+            InspectorTest.evaluateInPage("setTimeout(m)");
+            await paused;
+
+            let location = WI.debuggerManager.activeCallFrame.sourceCodeLocation;
+            InspectorTest.expectThat(location.displaySourceCode instanceof WI.SourceMapResource && location.displaySourceCode.displayName === "café-original.js", `Paused location should display "café-original.js" (got "${location.displaySourceCode.displayName}").`);
+            InspectorTest.expectEqual(location.displayLineNumber, 1, "Paused location should display original line 1.");
+            InspectorTest.expectEqual(location.displayColumnNumber, 22, "Paused location should display original column 22.");
+            let line = rawContent.split("\n")[location.displayLineNumber];
+            InspectorTest.expectTrue(line.substring(location.displayColumnNumber).startsWith("debugger"), "The displayed column should land on the `debugger` statement.");
+
+            await WI.debuggerManager.resume();
+        }
+    });
+
+    suite.addTestCase({
+        name: "SourceCodeLocation.InlineScript.SourceMap.MalformedDataURLDoesNotHideScript",
+        description: "A malformed inline source map URL should fail the source map load without hiding the script.",
+        async test() {
+            let script = null;
+            for (let i = 0; i < 500 && !script; ++i) {
+                script = scriptsForURL(scriptSourceURLUTF8BadMap).firstValue || null;
+                if (!script)
+                    await Promise.delay(10);
+            }
+            InspectorTest.expectNotNull(script, "The script with a malformed inline source map should still be known to the debugger.");
+        }
     });
 
     suite.runTestCasesAndFinish();
