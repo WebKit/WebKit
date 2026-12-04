@@ -182,6 +182,7 @@ void ScreenCaptureKitCaptureSource::whenReady(CompletionHandler<void(CaptureSour
 bool ScreenCaptureKitCaptureSource::start()
 {
     startInternal(IsPrewarming::No);
+    m_contentSelection->setMuted(!m_isRunning);
     return m_isRunning;
 }
 
@@ -206,6 +207,7 @@ void ScreenCaptureKitCaptureSource::stop()
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER);
 
     m_isRunning = false;
+    m_contentSelection->setMuted(true);
     if (!contentStream())
         return;
 
@@ -228,7 +230,7 @@ void ScreenCaptureKitCaptureSource::stop()
 void ScreenCaptureKitCaptureSource::end()
 {
     stop();
-    m_contentSelection->unregister();
+    m_contentSelection->end();
 }
 
 void ScreenCaptureKitCaptureSource::sessionFailedWithError(RetainPtr<NSError>&& error, const String& message)

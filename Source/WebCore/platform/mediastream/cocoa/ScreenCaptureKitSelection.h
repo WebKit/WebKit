@@ -43,19 +43,30 @@ class ScreenCaptureKitSelection final {
     WTF_MAKE_NONCOPYABLE(ScreenCaptureKitSelection);
     WTF_MAKE_NONMOVABLE(ScreenCaptureKitSelection);
 public:
-    using UnregisterHandler = Function<void()>;
+    enum class State : uint8_t { Unmuted, Muted, Ended };
+    using StateChangeHandler = Function<void(State)>;
 
-    static std::unique_ptr<ScreenCaptureKitSelection> create(RetainPtr<SCContentFilter>&& filter, String&& deviceID, CaptureDevice::DeviceType deviceType, UnregisterHandler&& unregisterHandler)
+    static std::unique_ptr<ScreenCaptureKitSelection> create(RetainPtr<SCContentFilter>&& filter, String&& deviceID, CaptureDevice::DeviceType deviceType, StateChangeHandler&& stateChangeHandler)
     {
-        return std::unique_ptr<ScreenCaptureKitSelection>(new ScreenCaptureKitSelection(WTF::move(filter), WTF::move(deviceID), deviceType, WTF::move(unregisterHandler)));
+        return std::unique_ptr<ScreenCaptureKitSelection>(new ScreenCaptureKitSelection(WTF::move(filter), WTF::move(deviceID), deviceType, WTF::move(stateChangeHandler)));
     }
 
-    ~ScreenCaptureKitSelection() { unregister(); }
+    ~ScreenCaptureKitSelection() { end(); }
 
-    void unregister()
+    void setMuted(bool isMuted)
     {
-        if (auto unregisterHandler = std::exchange(m_unregisterHandler, nullptr))
-            unregisterHandler();
+        ASSERT(m_stateChangeHandler);
+        if (!m_stateChangeHandler || m_isMuted == isMuted)
+            return;
+
+        m_isMuted = isMuted;
+        m_stateChangeHandler(isMuted ? State::Muted : State::Unmuted);
+    }
+
+    void end()
+    {
+        if (auto stateChangeHandler = std::exchange(m_stateChangeHandler, nullptr))
+            stateChangeHandler(State::Ended);
     }
 
     SCContentFilter* contentFilter() const { return m_filter.get(); }
@@ -65,18 +76,19 @@ public:
     void setFilter(RetainPtr<SCContentFilter>&& filter) { m_filter = WTF::move(filter); }
 
 private:
-    ScreenCaptureKitSelection(RetainPtr<SCContentFilter>&& filter, String&& deviceID, CaptureDevice::DeviceType deviceType, UnregisterHandler&& unregisterHandler)
+    ScreenCaptureKitSelection(RetainPtr<SCContentFilter>&& filter, String&& deviceID, CaptureDevice::DeviceType deviceType, StateChangeHandler&& stateChangeHandler)
         : m_filter(WTF::move(filter))
         , m_deviceID(WTF::move(deviceID))
         , m_deviceType(deviceType)
-        , m_unregisterHandler(WTF::move(unregisterHandler))
+        , m_stateChangeHandler(WTF::move(stateChangeHandler))
     {
     }
 
     RetainPtr<SCContentFilter> m_filter;
     const String m_deviceID;
     const CaptureDevice::DeviceType m_deviceType { CaptureDevice::DeviceType::Unknown };
-    UnregisterHandler m_unregisterHandler;
+    StateChangeHandler m_stateChangeHandler;
+    bool m_isMuted { false };
 };
 
 } // namespace WebCore

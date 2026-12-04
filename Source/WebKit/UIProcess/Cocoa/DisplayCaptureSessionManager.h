@@ -27,12 +27,12 @@
 
 #if PLATFORM(COCOA) && ENABLE(MEDIA_STREAM)
 
+#include "TabCaptureWindowConsumerIdentifier.h"
 #include "TabCaptureWindowIdentifier.h"
 #include "UserMediaPermissionRequestProxy.h"
 #include "WebPageProxy.h"
 #include <WebCore/SecurityOriginData.h>
 #include <wtf/CompletionHandler.h>
-#include <wtf/HashCountedSet.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
@@ -56,8 +56,8 @@ public:
     void pageVisibilityDidChange();
     void pageObscuredContentRectDidChange();
 #if HAVE(WINDOW_CAPTURE)
-    bool hasTabCapture(TabCaptureWindowIdentifier identifier) const { return m_tabCaptureCounts.contains(identifier); }
-    void tabCaptureDidEnd(TabCaptureWindowIdentifier);
+    void tabCaptureMutedStateDidChange(TabCaptureWindowIdentifier, TabCaptureWindowConsumerIdentifier, bool isMuted);
+    void tabCaptureDidEnd(TabCaptureWindowIdentifier, TabCaptureWindowConsumerIdentifier);
 #endif
     bool canRequestDisplayCapturePermission();
     void setIndexOfDeviceSelectedForTesting(std::optional<unsigned> index) { m_indexOfDeviceSelectedForTesting = index; }
@@ -92,7 +92,6 @@ private:
     PromptOverride m_systemCanPromptForTesting { PromptOverride::Default };
 
 #if HAVE(WINDOW_CAPTURE)
-    HashCountedSet<TabCaptureWindowIdentifier> m_tabCaptureCounts;
     RefPtr<TabCapturePicker> m_tabCapturePicker;
 #endif
 };

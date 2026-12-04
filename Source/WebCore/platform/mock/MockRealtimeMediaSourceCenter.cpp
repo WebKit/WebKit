@@ -204,6 +204,10 @@ bool MockDisplayCapturer::start()
     ASSERT(!m_isRunning);
 
     m_isRunning = true;
+#if HAVE(SCREEN_CAPTURE_KIT)
+    if (m_selection)
+        m_selection->setMuted(false);
+#endif
     protect(m_source)->start();
     return true;
 }
@@ -214,6 +218,10 @@ void MockDisplayCapturer::stop()
 
     m_isRunning = false;
     protect(m_source)->stop();
+#if HAVE(SCREEN_CAPTURE_KIT)
+    if (m_selection)
+        m_selection->setMuted(true);
+#endif
 }
 
 #if HAVE(SCREEN_CAPTURE_KIT)
@@ -221,7 +229,7 @@ void MockDisplayCapturer::end()
 {
     stop();
     if (m_selection)
-        m_selection->unregister();
+        m_selection->end();
 }
 #endif
 

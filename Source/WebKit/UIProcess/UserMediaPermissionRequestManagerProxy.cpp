@@ -431,9 +431,10 @@ void UserMediaPermissionRequestManagerProxy::finishGrantingRequest(UserMediaPerm
 #if HAVE(WINDOW_CAPTURE)
         } else if (RefPtr tabCaptureWindow = request->takeTabCaptureWindow()) {
             // The GPU process selection may already be gone, in which case we do not keep the window.
-            auto identifier = tabCaptureWindow->identifier();
-            if (DisplayCaptureSessionManager::singleton().hasTabCapture(identifier))
+            if (tabCaptureWindow->hasConsumers()) {
+                auto identifier = tabCaptureWindow->identifier();
                 protectedThis->m_tabCaptureWindows.set(identifier, tabCaptureWindow.releaseNonNull());
+            }
 #endif
         }
 #endif

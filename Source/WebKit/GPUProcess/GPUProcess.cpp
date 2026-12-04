@@ -1124,12 +1124,21 @@ void GPUProcess::promptForGetDisplayMedia(WebCore::DisplayCapturePromptType type
     WebCore::ScreenCaptureKitSharingSessionManager::singleton().promptForGetDisplayMedia(type, WTF::move(completionHandler));
 }
 
-void GPUProcess::selectWindowForCapture(uint32_t windowID, TabCaptureWindowIdentifier tabCaptureWindowIdentifier, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&& completionHandler)
+void GPUProcess::selectWindowForCapture(uint32_t windowID, TabCaptureWindowIdentifier tabCaptureWindowIdentifier, TabCaptureWindowConsumerIdentifier consumerIdentifier, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&& completionHandler)
 {
-    auto unregisterHandler = [tabCaptureWindowIdentifier] {
-        protect(GPUProcess::singleton().parentProcessConnection())->send(Messages::GPUProcessProxy::TabCaptureDidEnd { tabCaptureWindowIdentifier }, 0);
+    auto stateChangeHandler = [tabCaptureWindowIdentifier, consumerIdentifier](auto state) {
+        using State = WebCore::ScreenCaptureKitSelection::State;
+        switch (state) {
+        case State::Unmuted:
+        case State::Muted:
+            protect(GPUProcess::singleton().parentProcessConnection())->send(Messages::GPUProcessProxy::TabCaptureMutedStateDidChange { tabCaptureWindowIdentifier, consumerIdentifier, state == State::Muted }, 0);
+            return;
+        case State::Ended:
+            protect(GPUProcess::singleton().parentProcessConnection())->send(Messages::GPUProcessProxy::TabCaptureDidEnd { tabCaptureWindowIdentifier, consumerIdentifier }, 0);
+            return;
+        }
     };
-    WebCore::ScreenCaptureKitSharingSessionManager::singleton().selectWindowForCapture(windowID, WTF::move(completionHandler), WTF::move(unregisterHandler));
+    WebCore::ScreenCaptureKitSharingSessionManager::singleton().selectWindowForCapture(windowID, WTF::move(completionHandler), WTF::move(stateChangeHandler));
 }
 
 void GPUProcess::cancelGetDisplayMediaPrompt()

@@ -101,7 +101,7 @@ public:
     void captureSourceWasDestroyedWithoutSession();
 
     WEBCORE_EXPORT void promptForGetDisplayMedia(DisplayCapturePromptType, CompletionHandler<void(std::optional<CaptureDevice>)>&&);
-    WEBCORE_EXPORT void selectWindowForCapture(uint32_t windowID, CompletionHandler<void(std::optional<CaptureDevice>)>&&, ScreenCaptureKitSelection::UnregisterHandler&&);
+    WEBCORE_EXPORT void selectWindowForCapture(uint32_t windowID, CompletionHandler<void(std::optional<CaptureDevice>)>&&, ScreenCaptureKitSelection::StateChangeHandler&&);
     WEBCORE_EXPORT void cancelGetDisplayMediaPrompt();
 
 private:
@@ -109,7 +109,7 @@ private:
 
     void cleanupAllSessions();
     enum class IsTab : bool { No, Yes };
-    void completeDeviceSelection(SCContentFilter*, IsTab = IsTab::No, ScreenCaptureKitSelection::UnregisterHandler&& = { });
+    void completeDeviceSelection(SCContentFilter*, IsTab = IsTab::No, ScreenCaptureKitSelection::StateChangeHandler&& = { });
 
     bool promptWithSCContentSharingPicker(DisplayCapturePromptType);
 

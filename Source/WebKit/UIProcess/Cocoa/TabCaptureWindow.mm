@@ -32,6 +32,8 @@
 #import "RemoteLayerTreeDrawingAreaProxy.h"
 #import "WKWebViewInternal.h"
 #import "WebPageProxy.h"
+#import <wtf/HashMap.h>
+#import <wtf/NeverDestroyed.h>
 #import <wtf/TZoneMallocInlines.h>
 
 @interface WKTabCaptureFlippedView : NSView
@@ -74,6 +76,18 @@ static RetainPtr<NSWindow> createOffscreenWindow()
     return window;
 }
 
+static HashMap<TabCaptureWindowIdentifier, WeakRef<TabCaptureWindow>>& allWindows()
+{
+    RELEASE_ASSERT(RunLoop::isMain());
+    static NeverDestroyed<HashMap<TabCaptureWindowIdentifier, WeakRef<TabCaptureWindow>>> map;
+    return map.get();
+}
+
+TabCaptureWindow* TabCaptureWindow::fromIdentifier(TabCaptureWindowIdentifier identifier)
+{
+    return allWindows().get(identifier);
+}
+
 RefPtr<TabCaptureWindow> TabCaptureWindow::create(WebPageProxy& page)
 {
     RetainPtr window = createOffscreenWindow();
@@ -87,13 +101,16 @@ TabCaptureWindow::TabCaptureWindow(WebPageProxy& page, RetainPtr<NSWindow>&& win
     : m_page(page)
     , m_window(WTF::move(window))
     , m_mirrorRequest(NativePromiseRequest::create())
+    , m_pendingCaptureCounter([weakThis = WeakRef { *this }](RefCounterEvent) { Ref(weakThis)->updateMuted(); })
 {
+    allWindows().add(m_identifier, *this);
     attachLayer(page);
     updateSize();
 }
 
 TabCaptureWindow::~TabCaptureWindow()
 {
+    allWindows().remove(m_identifier);
     invalidate();
 }
 
@@ -175,6 +192,44 @@ void TabCaptureWindow::invalidate()
         drawingArea->disableMirrorLayerTree();
 
     page->tabCaptureWindowStateDidChange();
+}
+
+void TabCaptureWindow::addConsumer(TabCaptureWindowConsumerIdentifier identifier)
+{
+    ASSERT(!m_consumers.contains(identifier));
+    m_consumers.add(identifier);
+    updateMuted();
+}
+
+void TabCaptureWindow::setConsumerMuted(TabCaptureWindowConsumerIdentifier identifier, bool isMuted)
+{
+    if (!m_consumers.contains(identifier))
+        return;
+
+    if (isMuted)
+        m_mutedConsumers.add(identifier);
+    else
+        m_mutedConsumers.remove(identifier);
+    updateMuted();
+}
+
+void TabCaptureWindow::removeConsumer(TabCaptureWindowConsumerIdentifier identifier)
+{
+    m_consumers.remove(identifier);
+    m_mutedConsumers.remove(identifier);
+    updateMuted();
+}
+
+void TabCaptureWindow::updateMuted()
+{
+    bool isMuted = !m_pendingCaptureCounter.value() && m_mutedConsumers.size() == m_consumers.size();
+    if (m_isMuted == isMuted)
+        return;
+
+    RELEASE_LOG(WebRTC, "TabCaptureWindow::updateMuted %d", isMuted);
+    m_isMuted = isMuted;
+    if (RefPtr page = m_page)
+        page->tabCaptureWindowStateDidChange();
 }
 
 void TabCaptureWindow::updateSize()

@@ -160,7 +160,7 @@ void ScreenCaptureKitSharingSessionManager::cancelGetDisplayMediaPrompt()
         cancelPicking();
 }
 
-void ScreenCaptureKitSharingSessionManager::selectWindowForCapture(uint32_t windowID, CompletionHandler<void(std::optional<CaptureDevice>)>&& completionHandler, ScreenCaptureKitSelection::UnregisterHandler&& unregisterHandler)
+void ScreenCaptureKitSharingSessionManager::selectWindowForCapture(uint32_t windowID, CompletionHandler<void(std::optional<CaptureDevice>)>&& completionHandler, ScreenCaptureKitSelection::StateChangeHandler&& stateChangeHandler)
 {
 #if HAVE(WINDOW_CAPTURE)
     ASSERT(isMainThread());
@@ -168,7 +168,7 @@ void ScreenCaptureKitSharingSessionManager::selectWindowForCapture(uint32_t wind
     if (MockRealtimeMediaSourceCenter::mockRealtimeMediaSourceCenterEnabled()) {
         auto device = MockRealtimeMediaSourceCenter::tabForCapture();
         if (device)
-            m_pendingContentSelection = ScreenCaptureKitSelection::create(nullptr, String { device->persistentId() }, device->type(), WTF::move(unregisterHandler));
+            m_pendingContentSelection = ScreenCaptureKitSelection::create(nullptr, String { device->persistentId() }, device->type(), WTF::move(stateChangeHandler));
 
         completionHandler(WTF::move(device));
         return;
@@ -190,8 +190,8 @@ void ScreenCaptureKitSharingSessionManager::selectWindowForCapture(uint32_t wind
     m_completionHandler = WTF::move(completionHandler);
     ++m_requestCount;
 
-    auto lookupBlock = makeBlockPtr([weakThis = WeakPtr { *this }, windowID, requestCount = m_requestCount, unregisterHandler = WTF::move(unregisterHandler)](SCShareableContent *content, NSError *error) mutable {
-        callOnMainThread([weakThis = WTF::move(weakThis), windowID, content = retainPtr(content), error = retainPtr(error), requestCount, unregisterHandler = WTF::move(unregisterHandler)] mutable {
+    auto lookupBlock = makeBlockPtr([weakThis = WeakPtr { *this }, windowID, requestCount = m_requestCount, stateChangeHandler = WTF::move(stateChangeHandler)](SCShareableContent *content, NSError *error) mutable {
+        callOnMainThread([weakThis = WTF::move(weakThis), windowID, content = retainPtr(content), error = retainPtr(error), requestCount, stateChangeHandler = WTF::move(stateChangeHandler)] mutable {
             RefPtr protectedThis = weakThis;
             if (!protectedThis || protectedThis->m_requestCount != requestCount)
                 return;
@@ -216,7 +216,7 @@ void ScreenCaptureKitSharingSessionManager::selectWindowForCapture(uint32_t wind
                 }
 
                 return adoptNS([PAL::allocSCContentFilterInstance() initWithDesktopIndependentWindow:targetWindow]);
-            }(), IsTab::Yes, WTF::move(unregisterHandler));
+            }(), IsTab::Yes, WTF::move(stateChangeHandler));
         });
     });
 
@@ -235,7 +235,7 @@ void ScreenCaptureKitSharingSessionManager::selectWindowForCapture(uint32_t wind
     m_watchdogTimer->startOneShot(selectWatchdogInterval);
 #else
     UNUSED_PARAM(windowID);
-    UNUSED_PARAM(unregisterHandler);
+    UNUSED_PARAM(stateChangeHandler);
     completionHandler(std::nullopt);
 #endif
 }
@@ -259,7 +259,7 @@ void ScreenCaptureKitSharingSessionManager::cancelPicking()
     completionHandler(std::nullopt);
 }
 
-void ScreenCaptureKitSharingSessionManager::completeDeviceSelection(SCContentFilter* contentFilter, IsTab isTab, ScreenCaptureKitSelection::UnregisterHandler&& unregisterHandler)
+void ScreenCaptureKitSharingSessionManager::completeDeviceSelection(SCContentFilter* contentFilter, IsTab isTab, ScreenCaptureKitSelection::StateChangeHandler&& stateChangeHandler)
 {
     m_watchdogTimer = nullptr;
 
@@ -304,7 +304,7 @@ void ScreenCaptureKitSharingSessionManager::completeDeviceSelection(SCContentFil
     device = CaptureDevice("1"_str, CaptureDevice::DeviceType::Screen, "Screen "_str, emptyString(), true);
 #endif
 
-    m_pendingContentSelection = ScreenCaptureKitSelection::create(contentFilter, String { device->persistentId() }, device->type(), WTF::move(unregisterHandler));
+    m_pendingContentSelection = ScreenCaptureKitSelection::create(contentFilter, String { device->persistentId() }, device->type(), WTF::move(stateChangeHandler));
 
     auto completionHandler = std::exchange(m_completionHandler, nullptr);
     completionHandler(device);

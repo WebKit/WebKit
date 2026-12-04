@@ -34,6 +34,7 @@
 #include "ProcessThrottler.h"
 #include <WebCore/ColorSpace.h>
 #include "RemoteSnapshotIdentifier.h"
+#include "TabCaptureWindowConsumerIdentifier.h"
 #include "TabCaptureWindowIdentifier.h"
 #include "WebPageProxyIdentifier.h"
 #include <WebCore/FrameIdentifier.h>
@@ -144,7 +145,7 @@ public:
 
 #if HAVE(SCREEN_CAPTURE_KIT)
     void promptForGetDisplayMedia(WebCore::DisplayCapturePromptType, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&&);
-    void selectWindowForCapture(uint32_t windowID, TabCaptureWindowIdentifier, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&&);
+    void selectWindowForCapture(uint32_t windowID, TabCaptureWindowIdentifier, TabCaptureWindowConsumerIdentifier, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&&);
     void cancelGetDisplayMediaPrompt();
 #endif
 
@@ -272,7 +273,8 @@ private:
 #endif
 
 #if HAVE(SCREEN_CAPTURE_KIT)
-    void tabCaptureDidEnd(TabCaptureWindowIdentifier);
+    void tabCaptureMutedStateDidChange(TabCaptureWindowIdentifier, TabCaptureWindowConsumerIdentifier, bool isMuted);
+    void tabCaptureDidEnd(TabCaptureWindowIdentifier, TabCaptureWindowConsumerIdentifier);
 #endif
 
 #if ENABLE(MEDIA_STREAM)

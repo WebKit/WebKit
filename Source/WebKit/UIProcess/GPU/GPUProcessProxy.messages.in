@@ -52,7 +52,8 @@ messages -> GPUProcessProxy {
 #endif
 
 #if HAVE(SCREEN_CAPTURE_KIT)
-    TabCaptureDidEnd(WebKit::TabCaptureWindowIdentifier identifier)
+    TabCaptureMutedStateDidChange(WebKit::TabCaptureWindowIdentifier identifier, WebKit::TabCaptureWindowConsumerIdentifier consumerIdentifier, bool isMuted)
+    TabCaptureDidEnd(WebKit::TabCaptureWindowIdentifier identifier, WebKit::TabCaptureWindowConsumerIdentifier consumerIdentifier)
 #endif
 
     ProcessIsReadyToExit()

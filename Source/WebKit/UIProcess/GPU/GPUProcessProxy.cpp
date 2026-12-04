@@ -523,9 +523,9 @@ void GPUProcessProxy::promptForGetDisplayMedia(WebCore::DisplayCapturePromptType
     sendWithAsyncReply(Messages::GPUProcess::PromptForGetDisplayMedia { type }, WTF::move(completionHandler));
 }
 
-void GPUProcessProxy::selectWindowForCapture(uint32_t windowID, TabCaptureWindowIdentifier tabCaptureWindowIdentifier, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&& completionHandler)
+void GPUProcessProxy::selectWindowForCapture(uint32_t windowID, TabCaptureWindowIdentifier tabCaptureWindowIdentifier, TabCaptureWindowConsumerIdentifier consumerIdentifier, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&& completionHandler)
 {
-    sendWithAsyncReply(Messages::GPUProcess::SelectWindowForCapture { windowID, tabCaptureWindowIdentifier }, WTF::move(completionHandler));
+    sendWithAsyncReply(Messages::GPUProcess::SelectWindowForCapture { windowID, tabCaptureWindowIdentifier, consumerIdentifier }, WTF::move(completionHandler));
 }
 
 void GPUProcessProxy::cancelGetDisplayMediaPrompt()
@@ -533,12 +533,24 @@ void GPUProcessProxy::cancelGetDisplayMediaPrompt()
     send(Messages::GPUProcess::CancelGetDisplayMediaPrompt { }, 0);
 }
 
-void GPUProcessProxy::tabCaptureDidEnd(TabCaptureWindowIdentifier identifier)
+void GPUProcessProxy::tabCaptureMutedStateDidChange(TabCaptureWindowIdentifier identifier, TabCaptureWindowConsumerIdentifier consumerIdentifier, bool isMuted)
 {
 #if HAVE(WINDOW_CAPTURE)
-    DisplayCaptureSessionManager::singleton().tabCaptureDidEnd(identifier);
+    DisplayCaptureSessionManager::singleton().tabCaptureMutedStateDidChange(identifier, consumerIdentifier, isMuted);
 #else
     UNUSED_PARAM(identifier);
+    UNUSED_PARAM(consumerIdentifier);
+    UNUSED_PARAM(isMuted);
+#endif
+}
+
+void GPUProcessProxy::tabCaptureDidEnd(TabCaptureWindowIdentifier identifier, TabCaptureWindowConsumerIdentifier consumerIdentifier)
+{
+#if HAVE(WINDOW_CAPTURE)
+    DisplayCaptureSessionManager::singleton().tabCaptureDidEnd(identifier, consumerIdentifier);
+#else
+    UNUSED_PARAM(identifier);
+    UNUSED_PARAM(consumerIdentifier);
 #endif
 }
 #endif
