@@ -1516,59 +1516,58 @@ class Git(Scm):
             capture_output=True,
         ).returncode
 
-    def fetch(self, branch: str, remote: str | None = None, prune: bool | None = None) -> int:
+    def fetch(self, branch: str, remote: str | None = None, prune: bool | None = None, update_local: bool = True) -> int:
         remote = remote or self.default_remote
         if prune is None and self.config()['webkitscmpy.auto-prune'] == 'true':
             prune = True
         elif prune is None and self.config()['webkitscmpy.auto-prune'] == 'only-source':
             prune = remote in self.source_remotes()
-        command = [self.executable(), 'fetch', remote, '{}:{}'.format(branch, branch), '+refs/heads/{}:refs/remotes/{}/{}'.format(branch, remote, branch)]
+        command = [self.executable(), 'fetch', remote] + ([f'{branch}:{branch}'] if update_local else []) + [f'+refs/heads/{branch}:refs/remotes/{remote}/{branch}']
         if prune:
             command.append('--prune')
         return run(command, cwd=self.root_path).returncode
 
     def pull(self, rebase: bool | None = None, branch: str | None = None, remote: str | None = None, prune: bool | None = None) -> int:
         remote = remote or self.default_remote
-        commit = self.commit() if self.is_svn or branch else None
+        commit = self.commit() if self.is_svn else None
 
         need_commit_signature = self.commit_signing_enabled()
 
-        # Note: We skip the fetch when in a worktree because 'git fetch origin
-        # main:main' fails when main is checked out in another worktree. The
-        # 'git pull' below will still update the remote tracking ref.
+        # Note: We don't fetch into the local branch when in a worktree because 'git fetch origin
+        # main:main' fails when main is checked out in another worktree.
         code = 0
-        if branch and self.branch != branch and not self.is_worktree:
-            code = self.fetch(branch=branch, remote=remote, prune=prune)
-        if not code:
+        if branch:
+            code = self.fetch(branch=branch, remote=remote, prune=prune, update_local=self.branch != branch and not self.is_worktree)
+        if not code and branch and rebase is True:
+            target = f'refs/remotes/{remote}/{branch}'
+            fork_point = run([self.executable(), 'merge-base', '--fork-point', target, 'HEAD'], cwd=self.root_path, capture_output=True, encoding='utf-8')
+            if fork_point.returncode:
+                up_to_date = not run([self.executable(), 'merge-base', '--is-ancestor', target, 'HEAD'], cwd=self.root_path).returncode
+            else:
+                up_to_date = fork_point.stdout.strip() == run([self.executable(), 'rev-parse', target], cwd=self.root_path, capture_output=True, encoding='utf-8').stdout.strip()
+            if not up_to_date:
+                command = [self.executable()] + (['-c', 'commit.gpgsign=false'] if need_commit_signature else [])
+                code = run(command + ['rebase', '--fork-point', '--autostash', '--ignore-date', target], cwd=self.root_path).returncode
+                if not code and need_commit_signature and run([self.executable(), 'merge-base', '--is-ancestor', 'HEAD', target], cwd=self.root_path).returncode:
+                    code = run(
+                        [self.executable(), 'filter-branch', '-f', '--commit-filter', 'git commit-tree -S "$@"', f'HEAD...{target}'],
+                        cwd=self.root_path,
+                        env={**os.environ, 'FILTER_BRANCH_SQUELCH_WARNING': '1'},
+                        capture_output=True,
+                    ).returncode
+        elif not code:
             command = [self.executable()]
             if rebase is not False and need_commit_signature:
                 command += ['-c', 'commit.gpgsign=false']
-            command += ['pull'] + ([remote, branch] if branch else [])
-            if rebase is True:
-                command += ['--rebase=True', '--autostash']
-            elif rebase is False:
-                command += ['--rebase=False']
+            if branch:
+                command += ['merge', '--no-edit', f'refs/remotes/{remote}/{branch}']
+            else:
+                command += ['pull']
+                if rebase is True:
+                    command += ['--rebase=True', '--autostash']
+                elif rebase is False:
+                    command += ['--rebase=False']
             code = run(command, cwd=self.root_path).returncode
-
-        if not code and branch and rebase:
-            assert commit is not None  # Computed above, because branch is set
-            result = run([self.executable(), 'rev-parse', 'HEAD'], cwd=self.root_path, capture_output=True, encoding='utf-8')
-            if not result.returncode and result.stdout.rstrip() != commit.hash:
-                command = [
-                    self.executable(),
-                    'filter-branch', '-f',
-                    '--env-filter', "GIT_AUTHOR_DATE='{date}';GIT_COMMITTER_DATE='{date}'".format(
-                        date='{} -{}'.format(int(time.time()), self.gmtoffset())
-                    ),
-                ]
-                if need_commit_signature:
-                    command += ['--commit-filter', 'git commit-tree -S "$@"']
-                code = run(
-                    command + ['HEAD...{}'.format('{}/{}'.format(remote, branch))],
-                    cwd=self.root_path,
-                    env={**os.environ, 'FILTER_BRANCH_SQUELCH_WARNING': '1'},
-                    capture_output=True,
-                ).returncode
 
         if not code and self.is_svn:
             assert commit is not None  # Computed above, because self.is_svn
