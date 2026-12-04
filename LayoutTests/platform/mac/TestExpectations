@@ -193,6 +193,10 @@ accessibility/isolated-tree/dismiss-action-returns-whether-keyevent-handled.html
 fast/events/touch [ Skip ]
 imported/w3c/web-platform-tests/touch-events [ Skip ]
 
+# These tests drive touch gestures with UIScriptController::liftUpAtPoint(), which is only implemented on iOS.
+http/tests/security/model-element/model-element-determines-if-scroll-gesture-updates-position-information-cross-site-frames.html [ Skip ]
+http/tests/security/model-element/model-element-stage-mode-in-iframes.html [ Skip ]
+
 # No button tracked
 fast/events/mouseover-button.html [ Skip ]
 
