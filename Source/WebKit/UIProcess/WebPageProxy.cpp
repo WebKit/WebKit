@@ -1550,6 +1550,7 @@ void WebPageProxy::launchProcess(const Site& site, ProcessLaunchReason reason)
     Ref process = m_legacyMainFrameProcess;
     process->addExistingWebPage(*this, WebProcessProxy::BeginsUsingDataStore::Yes);
     addAllMessageReceivers();
+    internals().activityTargetsDidChange();
 
 #if ENABLE(IPC_TESTING_API)
     if (m_preferences->store().getBoolValueForKey(WebPreferencesKey::ipcTestingAPIEnabledKey()) && m_preferences->store().getBoolValueForKey(WebPreferencesKey::ignoreInvalidMessageWhenIPCTestingAPIEnabledKey()))
@@ -1601,6 +1602,8 @@ bool WebPageProxy::suspendCurrentPageIfPossible(API::Navigation& navigation, con
     // startSuspension() sends async IPCs to subframe processes. Failure is
     // handled by the CallbackAggregator which removes the BFCache entry,
     // destroying this SuspendedPageProxy and triggering teardown().
+
+    internals().activityTargetsDidChange();
 
     LOG_WITH_STREAM(ProcessSwapping, stream << "WebPageProxy "_s << identifier().toUInt64() << " created suspended page "_s << suspendedPage->loggingString() << " for process pid "_s << m_legacyMainFrameProcess->processID() << ", back/forward item "_s << (fromItem ? fromItem->identifier().toString() : "0"_s));
 
@@ -1753,6 +1756,8 @@ void WebPageProxy::setBrowsingContextGroup(BrowsingContextGroup& browsingContext
             remotePageProxy.setDrawingArea(drawingArea.get());
         });
     }
+
+    internals().activityTargetsDidChange();
 }
 
 #if ENABLE(VIDEO)
@@ -1821,6 +1826,7 @@ void WebPageProxy::swapToProvisionalPage(Ref<ProvisionalPageProxy>&& provisional
 
     protect(legacyMainFrameProcess())->addExistingWebPage(*this, WebProcessProxy::BeginsUsingDataStore::No);
     addAllMessageReceivers();
+    internals().activityTargetsDidChange();
 
     Site unusedSite(aboutBlankURL());
     finishAttachingToWebProcess(unusedSite, ProcessLaunchReason::ProcessSwap);
@@ -2248,6 +2254,8 @@ void WebPageProxy::close()
     resetActivityState();
     internals().audibleActivityTimer.stop();
     internals().remotePageWasRemovedTimer.stop();
+    internals().pageAllowedToRunInTheBackgroundActivityDueToTitleChanges = nullptr;
+    internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications = nullptr;
 
     stopAllURLSchemeTasks();
 
@@ -9185,7 +9193,7 @@ void WebPageProxy::getContentsAsAttributedString(CompletionHandler<void(const We
         return;
     }
 
-    sendWithAsyncReply(Messages::WebPage::GetContentsAsAttributedString(), [completionHandler = WTF::move(completionHandler), activity = protect(legacyMainFrameProcess().throttler())->foregroundActivity("getContentsAsAttributedString"_s)](const WebCore::AttributedString& string) mutable {
+    sendWithAsyncReply(Messages::WebPage::GetContentsAsAttributedString(), [completionHandler = WTF::move(completionHandler), activity = internals().foregroundProcessActivityGroup("getContentsAsAttributedString"_s)](const WebCore::AttributedString& string) mutable {
         completionHandler(string);
     });
 }
@@ -11914,7 +11922,7 @@ bool WebPageProxy::hasAllowedToRunInTheBackgroundActivity() const
     return internals().pageAllowedToRunInTheBackgroundActivityDueToTitleChanges || internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications;
 }
 
-void WebPageProxy::didReceiveTitleForFrame(IPC::Connection& connection, FrameIdentifier frameID, String&& title, const UserData& userData)
+void WebPageProxy::didReceiveTitleForFrame(IPC::Connection&, FrameIdentifier frameID, String&& title, const UserData& userData)
 {
     RefPtr protectedPageClient { pageClient() };
 
@@ -11946,7 +11954,7 @@ void WebPageProxy::didReceiveTitleForFrame(IPC::Connection& connection, FrameIde
 #endif
             if (!isTitleChangeLikelyDueToUserAction && !internals().pageAllowedToRunInTheBackgroundActivityDueToTitleChanges && !frame->title().isNull() && frame->title() != title) {
                 WEBPAGEPROXY_RELEASE_LOG(ViewState, "didReceiveTitleForFrame: This page updates its title without user interaction and is allowed to run in the background");
-                internals().pageAllowedToRunInTheBackgroundActivityDueToTitleChanges = protect(WebProcessProxy::fromConnection(connection)->throttler())->backgroundActivity("Page updates its title"_s);
+                internals().pageAllowedToRunInTheBackgroundActivityDueToTitleChanges = internals().backgroundProcessActivityGroup("Page updates its title"_s);
             }
         }
     }
@@ -18744,7 +18752,7 @@ void WebPageProxy::pageWillLikelyUseNotifications()
 {
     WEBPAGEPROXY_RELEASE_LOG(ViewState, "pageWillLikelyUseNotifications: This page is likely to use notifications and is allowed to run in the background");
     if (!internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications)
-        internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications = protect(legacyMainFrameProcess().throttler())->backgroundActivity("Page is likely to show notifications"_s);
+        internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications = internals().backgroundProcessActivityGroup("Page is likely to show notifications"_s);
 }
 
 void WebPageProxy::showNotification(IPC::Connection& connection, const WebCore::NotificationData& notificationData, RefPtr<WebCore::NotificationResources>&& notificationResources)
@@ -18752,7 +18760,7 @@ void WebPageProxy::showNotification(IPC::Connection& connection, const WebCore::
     protect(protect(m_configuration->processPool())->supplement<WebNotificationManagerProxy>())->show(this, connection, notificationData, WTF::move(notificationResources));
     WEBPAGEPROXY_RELEASE_LOG(ViewState, "showNotification: This page shows notifications and is allowed to run in the background");
     if (!internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications)
-        internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications = protect(WebProcessProxy::fromConnection(connection)->throttler())->backgroundActivity("Page has shown notification"_s);
+        internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications = internals().backgroundProcessActivityGroup("Page has shown notification"_s);
 }
 
 void WebPageProxy::cancelNotification(const WTF::UUID& notificationID)
@@ -23988,9 +23996,14 @@ void WebPageProxy::didCreateRemotePage(RemotePageProxy& remotePage)
     internals().didAddActivityTarget(remotePage.process());
 }
 
-void WebPageProxy::willDestroyRemotePage(RemotePageProxy& remotePage)
+void WebPageProxy::browsingContextGroupDidAddRemotePage()
 {
-    internals().didRemoveActivityTarget(remotePage.process());
+    internals().activityTargetsDidChange();
+}
+
+void WebPageProxy::willDestroyRemotePage(RemotePageProxy&)
+{
+    internals().activityTargetsDidChange();
 }
 
 ProcessActivityGroupContext& WebPageProxy::activityGroupContext() LIFETIME_BOUND

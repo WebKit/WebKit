@@ -46,11 +46,12 @@ public:
     virtual ~ProcessActivityGroupContext();
 
     Ref<ProcessActivityGroup> foregroundProcessActivityGroup(ASCIILiteral name, std::optional<Seconds> timeout = std::nullopt);
+    Ref<ProcessActivityGroup> backgroundProcessActivityGroup(ASCIILiteral name, std::optional<Seconds> timeout = std::nullopt);
 
     virtual Vector<Ref<WebProcessProxy>> activityTargets();
 
     void didAddActivityTarget(WebProcessProxy&);
-    void didRemoveActivityTarget(WebProcessProxy&);
+    void activityTargetsDidChange();
 
     void addProcessActivityGroup(ProcessActivityGroup&);
     void removeProcessActivityGroup(ProcessActivityGroup&);
@@ -68,7 +69,7 @@ public:
     ~ProcessActivityGroup();
 
     void addActivityForTarget(WebProcessProxy&);
-    void removeActivityForTarget(WebProcessProxy&);
+    void updateTargets(const Vector<Ref<WebProcessProxy>>&);
 
     unsigned processActivityGroupSizeForTesting() const { return m_activities.size(); }
 

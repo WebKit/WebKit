@@ -27,7 +27,7 @@
 
 #import "NSAttributedStringPrivate.h"
 
-#import "ProcessThrottler.h"
+#import "ProcessActivityGroup.h"
 #import "WKErrorInternal.h"
 #import "WKWebViewInternal.h"
 #import "WebProcessProxy.h"
@@ -418,7 +418,7 @@ static NSMutableArray<NSURL *> *readOnlyAccessPathsSingleton()
         else
             webView.get()._textZoomFactor = 1;
 
-        __block RefPtr<WebKit::ProcessThrottler::Activity> attributedStringActivity;
+        __block RefPtr<WebKit::ProcessActivityGroup> attributedStringActivity;
         auto finish = ^(NSAttributedString *attributedString, NSDictionary<NSAttributedStringDocumentAttributeKey, id> *attributes, NSError *error) {
             if (finished)
                 return;
@@ -500,7 +500,7 @@ static NSMutableArray<NSURL *> *readOnlyAccessPathsSingleton()
 
         contentNavigation = loadWebContent(webView.get());
         if (!finished)
-            attributedStringActivity = protect(protect(protect(*[webView _page])->legacyMainFrameProcess())->throttler())->foregroundActivity("NSAttributedString serialization"_s);
+            attributedStringActivity = protect(protect(*[webView _page])->activityGroupContext())->foregroundProcessActivityGroup("NSAttributedString serialization"_s);
 
         ASSERT(contentNavigation);
         ASSERT(webView.get().loading);

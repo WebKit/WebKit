@@ -45,8 +45,11 @@ ProcessActivityGroup::ProcessActivityGroup(ProcessActivityGroupContext& context,
     , m_timeout(timeout)
 {
     auto processes = context.activityTargets();
-    for (Ref process : processes)
-        m_activities.add(process->coreProcessIdentifier(), createActivity(process));
+    for (Ref process : processes) {
+        m_activities.ensure(process->coreProcessIdentifier(), [&] {
+            return createActivity(process);
+        });
+    }
 
     context.addProcessActivityGroup(*this);
 
@@ -73,12 +76,23 @@ void ProcessActivityGroup::addActivityForTarget(WebProcessProxy& target)
         // The timer has fired, so we should not add new activities.
         return;
     }
-    m_activities.set(target.coreProcessIdentifier(), createActivity(target));
+
+    auto identifier = target.coreProcessIdentifier();
+    if (auto it = m_activities.find(identifier); it != m_activities.end() && it->value->isValid())
+        return;
+    m_activities.set(identifier, createActivity(target));
 }
 
-void ProcessActivityGroup::removeActivityForTarget(WebProcessProxy& target)
+void ProcessActivityGroup::updateTargets(const Vector<Ref<WebProcessProxy>>& targets)
 {
-    m_activities.remove(target.coreProcessIdentifier());
+    HashSet<WebCore::ProcessIdentifier> identifiers;
+    for (Ref target : targets)
+        identifiers.add(target->coreProcessIdentifier());
+    m_activities.removeIf([&](auto& entry) {
+        return !identifiers.contains(entry.key);
+    });
+    for (Ref target : targets)
+        addActivityForTarget(target);
 }
 
 void ProcessActivityGroup::activityTimedOut()
@@ -92,6 +106,11 @@ ProcessActivityGroupContext::~ProcessActivityGroupContext() = default;
 Ref<ProcessActivityGroup> ProcessActivityGroupContext::foregroundProcessActivityGroup(ASCIILiteral name, std::optional<Seconds> timeout)
 {
     return ProcessActivityGroup::create(*this, name, ProcessThrottlerActivityType::Foreground, timeout);
+}
+
+Ref<ProcessActivityGroup> ProcessActivityGroupContext::backgroundProcessActivityGroup(ASCIILiteral name, std::optional<Seconds> timeout)
+{
+    return ProcessActivityGroup::create(*this, name, ProcessThrottlerActivityType::Background, timeout);
 }
 
 Vector<Ref<WebProcessProxy>> ProcessActivityGroupContext::activityTargets()
@@ -116,10 +135,11 @@ void ProcessActivityGroupContext::didAddActivityTarget(WebProcessProxy& target)
     });
 }
 
-void ProcessActivityGroupContext::didRemoveActivityTarget(WebProcessProxy& target)
+void ProcessActivityGroupContext::activityTargetsDidChange()
 {
+    auto targets = activityTargets();
     m_processActivityGroups.forEach([&](auto& activityGroup) {
-        activityGroup.removeActivityForTarget(target);
+        activityGroup.updateTargets(targets);
     });
 }
 

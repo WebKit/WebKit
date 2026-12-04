@@ -3340,6 +3340,7 @@ public:
     void takeActivitiesOnRemotePage(RemotePageProxy&);
 
     void didCreateRemotePage(RemotePageProxy&);
+    void browsingContextGroupDidAddRemotePage();
     void willDestroyRemotePage(RemotePageProxy&);
 
     void stopAllURLSchemeTasks(WebProcessProxy* = nullptr);
