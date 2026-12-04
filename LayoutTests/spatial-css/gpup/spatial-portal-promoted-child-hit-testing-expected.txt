@@ -1,9 +1,18 @@
 
 PASS A hosted child behind the portal is hit where the scene draws it
+PASS Portal without preserve-3d: a hosted child of a preserve-3d box that lets taps through is hit where the scene draws it
+PASS Portal without preserve-3d: a hosted child of an offset preserve-3d box in a bordered portal is hit where the scene draws it
+PASS Portal without preserve-3d: a preserve-3d box is hit in front of the hosted children behind it
+PASS Flat content of a portal is hit in front of the hosted children behind it
+PASS Portal without preserve-3d: a hosted child in front of one in a sibling preserve-3d box is hit even when it comes first in paint order
+PASS Portal without preserve-3d: flat content is hit in front of the hosted children behind it
 PASS A hosted child of a portal with a portal-transform is hit where the scene draws it
-PASS Clicking where the scene draws a hosted child activates it
 PASS A promoted child that stays flat is hit where its box is
 PASS A hosted child in front of another one is hit even when it comes first in paint order
 PASS A hosted child behind another one is not hit even when it comes last in paint order
 PASS Hosted children in the same plane are hit in paint order
+PASS The perspective of a portal does not apply to the hit testing of its hosted children
+PASS The perspective of a preserve-3d box in a portal does not apply to the hit testing of its hosted descendants
+PASS The perspective of a preserve-3d box flattened by a box without a layer applies to the hit testing of its hosted descendants
+PASS Clicking where the scene draws a hosted child activates it
 

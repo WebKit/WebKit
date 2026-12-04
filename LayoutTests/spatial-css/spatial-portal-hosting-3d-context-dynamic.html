@@ -1,0 +1,175 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SpatialPortalEnabled=true ] -->
+<html>
+<head>
+<style>
+    html {
+        overflow: hidden;
+    }
+    .portal {
+        spatial: portal;
+    }
+    .container {
+        width: 300px;
+        height: 100px;
+    }
+    .stacking-context {
+        position: relative;
+        z-index: 0;
+    }
+    .box {
+        width: 100px;
+        height: 30px;
+        background-color: green;
+    }
+    .preserve-3d {
+        transform-style: preserve-3d;
+    }
+    .translate-z {
+        transform: translateZ(10px);
+    }
+    .rotate-2d {
+        transform: rotate(5deg);
+    }
+    .backface-hidden {
+        backface-visibility: hidden;
+    }
+</style>
+<script>
+    if (window.testRunner) {
+        testRunner.setRenderTreeDumpOptions(testRunner.RENDER_TREE_SHOW_COMPOSITED_LAYERS);
+        testRunner.waitUntilDone();
+    }
+
+    function renderingUpdate()
+    {
+        return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
+
+    window.onload = async () => {
+        await renderingUpdate();
+
+        document.getElementById("gains-transform").classList.add("translate-z");
+        document.getElementById("loses-transform").classList.remove("translate-z");
+        document.getElementById("child-gains-preserve-3d").classList.add("preserve-3d");
+        document.getElementById("moved-into-flat-box").appendChild(document.getElementById("moves-into-flat-box"));
+        document.getElementById("moved-into-preserve-3d").appendChild(document.getElementById("moves-into-preserve-3d"));
+        document.getElementById("moves-out-of-preserve-3d").parentElement.parentElement.appendChild(document.getElementById("moves-out-of-preserve-3d"));
+        document.getElementById("gains-preserve-3d").classList.add("preserve-3d");
+        document.getElementById("loses-preserve-3d").classList.remove("preserve-3d");
+        document.getElementById("forced-flat").style.overflow = "hidden";
+        document.getElementById("nested-gains-preserve-3d").classList.add("preserve-3d");
+        document.getElementById("nested-loses-preserve-3d").classList.remove("preserve-3d");
+        document.getElementById("wrapper-gains-transform").classList.add("translate-z");
+        document.getElementById("wrapper-loses-transform").classList.remove("translate-z");
+        document.getElementById("loses-portal").classList.remove("portal");
+        await renderingUpdate();
+
+        document.getElementById("gains-portal").classList.add("portal");
+        document.getElementById("gains-portal-keeps-layer").classList.add("portal");
+        document.getElementById("loses-portal-keeps-layer").classList.remove("portal");
+        await renderingUpdate();
+
+        document.getElementById("preserve-3d-gains-transform").classList.add("rotate-2d");
+        document.getElementById("preserve-3d-loses-transform").classList.remove("rotate-2d");
+        document.getElementById("gains-backface-hidden").classList.add("backface-hidden");
+        document.getElementById("loses-backface-hidden").classList.remove("backface-hidden");
+        await renderingUpdate();
+
+        window.testRunner?.notifyDone();
+    };
+</script>
+</head>
+<body>
+<div class="portal preserve-3d container">
+    <div id="gains-transform" class="box"></div>
+    <div id="loses-transform" class="box translate-z"></div>
+    <div id="child-gains-preserve-3d" class="box"></div>
+</div>
+<div class="portal preserve-3d container">
+    <div id="moves-into-flat-box" class="box translate-z"></div>
+    <div id="moved-into-flat-box"></div>
+</div>
+<div class="portal container">
+    <div id="moves-into-preserve-3d" class="box translate-z"></div>
+    <div id="moved-into-preserve-3d" class="preserve-3d"></div>
+</div>
+<div class="portal container">
+    <div class="preserve-3d">
+        <div id="moves-out-of-preserve-3d" class="box translate-z"></div>
+    </div>
+</div>
+<div id="gains-preserve-3d" class="portal container">
+    <div class="box translate-z"></div>
+</div>
+<div id="loses-preserve-3d" class="portal preserve-3d container">
+    <div class="box translate-z"></div>
+</div>
+<div id="forced-flat" class="portal preserve-3d container">
+    <div class="box translate-z"></div>
+</div>
+<div class="portal container">
+    <div id="nested-gains-preserve-3d">
+        <div class="box translate-z"></div>
+    </div>
+</div>
+<div class="portal container">
+    <div id="nested-loses-preserve-3d" class="preserve-3d">
+        <div class="box translate-z"></div>
+    </div>
+</div>
+<div class="portal container">
+    <div id="wrapper-gains-transform">
+        <div class="preserve-3d">
+            <div class="box translate-z"></div>
+        </div>
+    </div>
+</div>
+<div class="portal container">
+    <div id="wrapper-loses-transform" class="translate-z">
+        <div class="preserve-3d">
+            <div class="box translate-z"></div>
+        </div>
+    </div>
+</div>
+<div class="portal container">
+    <div id="preserve-3d-gains-transform" class="preserve-3d">
+        <div class="box rotate-2d"></div>
+    </div>
+</div>
+<div class="portal container">
+    <div id="preserve-3d-loses-transform" class="preserve-3d rotate-2d">
+        <div class="box rotate-2d"></div>
+    </div>
+</div>
+<div class="portal container">
+    <div class="preserve-3d">
+        <div id="gains-backface-hidden">
+            <div class="preserve-3d">
+                <div class="box translate-z"></div>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="portal container">
+    <div class="preserve-3d">
+        <div id="loses-backface-hidden" class="backface-hidden">
+            <div class="preserve-3d">
+                <div class="box translate-z"></div>
+            </div>
+        </div>
+    </div>
+</div>
+<div id="loses-portal" class="portal preserve-3d container">
+    <div class="box translate-z"></div>
+</div>
+<div id="gains-portal" class="preserve-3d container">
+    <div class="box translate-z"></div>
+</div>
+<div id="gains-portal-keeps-layer" class="stacking-context preserve-3d container">
+    <div class="box translate-z"></div>
+</div>
+<div id="loses-portal-keeps-layer" class="portal stacking-context preserve-3d container">
+    <div class="box translate-z"></div>
+</div>
+</body>
+</html>

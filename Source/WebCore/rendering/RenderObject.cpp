@@ -1703,7 +1703,7 @@ bool RenderObject::shouldUseTransformFromContainer(const RenderElement* containe
 }
 
 // FIXME: Now that it's no longer passed a container maybe this should be renamed?
-void RenderObject::getTransformFromContainer(const LayoutSize& offsetInContainer, TransformationMatrix& transform) const
+void RenderObject::getTransformFromContainer(const LayoutSize& offsetInContainer, TransformationMatrix& transform, IncludePerspective includePerspective) const
 {
     transform.makeIdentity();
     transform.translate(offsetInContainer.width(), offsetInContainer.height());
@@ -1714,6 +1714,9 @@ void RenderObject::getTransformFromContainer(const LayoutSize& offsetInContainer
         if (auto svgTransform = downcast<RenderLayerModelObject>(*this).nominalTransform(); !svgTransform.isIdentity())
             transform.multiply(TransformationMatrix(svgTransform));
     }
+
+    if (includePerspective == IncludePerspective::No)
+        return;
 
     CheckedPtr perspectiveObject = parent();
     if (!perspectiveObject || !perspectiveObject->hasLayer())

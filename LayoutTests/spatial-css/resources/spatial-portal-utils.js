@@ -1,6 +1,6 @@
 const modelResourcesURL = new URL("../../model-element/resources/", document.currentScript.src);
 
-const createPortal = (test, { width, height, portalTransform, portalAction } = {}) => {
+const createPortal = (test, { width, height, portalTransform, portalAction, transformStyle } = {}) => {
     const portal = document.createElement("div");
     portal.className = "portal";
     if (width)
@@ -11,6 +11,8 @@ const createPortal = (test, { width, height, portalTransform, portalAction } = {
         portal.style.portalTransform = portalTransform;
     if (portalAction)
         portal.style.portalAction = portalAction;
+    if (transformStyle)
+        portal.style.transformStyle = transformStyle;
     document.body.appendChild(portal);
     test.add_cleanup(() => portal.remove());
     return portal;

@@ -37,6 +37,7 @@
 #include <WebCore/TransformationMatrix.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/HashMap.h>
+#include <wtf/HashSet.h>
 #include <wtf/RefPtr.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/URL.h>
@@ -118,9 +119,11 @@ public:
     void setPortalAction(PortalActionKind);
 
     bool hasPortalContent() const { return !m_hostedModels.isEmpty() || !m_promotedChildren.isEmpty(); }
+    bool hasPromotedChildren() const { return !m_promotedChildren.isEmpty(); }
     WEBCORE_EXPORT unsigned numberOfHostedPromotedChildren() const;
     void updatePromotedChildren(Vector<PortalPromotedChild>&&);
     bool hostsPromotedChild(NodeIdentifier) const;
+    void hostedPromotedChildrenDidChange();
     void promotedChildDidPaint();
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
     void promotedChildEventRegionDidChange();
@@ -128,7 +131,7 @@ public:
     TransformationMatrix hostedContentProjection() const;
     std::optional<TransformationMatrix> anchoredPromotedChildProjection(NodeIdentifier rootNodeID) const;
     static std::optional<TransformationMatrix> transformForHostedLayer(RenderLayer&, RenderLayer& promotedChild, bool* isAnimating = nullptr);
-    static bool canHostPromotedChild(RenderLayerModelObject&);
+    static bool canHostPromotedChild(const RenderLayerModelObject&);
 
 #if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
     void environmentMapStyleDidChange();
@@ -222,7 +225,6 @@ private:
     void cancelGesture();
     void pushPromotedChildrenToPlayer();
     bool refreshPromotedChildTransforms();
-    void hostedPromotedChildrenDidChange();
     Vector<NodeIdentifier> promotedChildRoots() const;
 
 #if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
@@ -242,6 +244,7 @@ private:
 
     HashMap<NodeIdentifier, HostedModel> m_hostedModels;
     Vector<PortalPromotedChild> m_promotedChildren;
+    HashSet<NodeIdentifier> m_previouslyPromotedChildRoots;
     HashMap<NodeIdentifier, PromotedChildAnchor> m_promotedChildAnchors;
 
     WeakPtr<ModelPlayerProvider> m_modelPlayerProvider;

@@ -301,7 +301,7 @@ public:
 
 #if ENABLE(SPATIAL_PORTAL)
     SpatialPortalController* hostingSpatialPortalController() const;
-    void updateHostedPromotedChildren();
+    void updateIsHostedInSpatialPortalScene();
 #endif
 
     TransformationMatrix transformMatrixForProperty(AnimatedProperty) const final;
@@ -442,7 +442,6 @@ private:
 #if ENABLE(SPATIAL_PORTAL)
     void configureSpatialPortalLayer(SpatialPortalController&);
     void updatePortalPromotedChildren(SpatialPortalController&);
-    void updateIsHostedInSpatialPortalScene();
     SpatialPortalController* promotedChildPortalController() const;
 #endif
     void updateTransform(const Style::ComputedStyle&);

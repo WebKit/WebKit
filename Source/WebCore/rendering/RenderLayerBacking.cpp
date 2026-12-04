@@ -2311,6 +2311,39 @@ static bool collectPortalHostedLayers(RenderLayer& promotedChild, NodeIdentifier
     return true;
 }
 
+static void forEachPromotedChild(const RenderLayer& portal, RenderLayer& layer, NOESCAPE const auto& function)
+{
+    bool childrenCanBePromoted = layer.preserves3D() && (&layer == &portal || !layer.participatesInPreserve3D());
+    for (CheckedPtr child = layer.firstChild(); child; child = child->nextSibling()) {
+        bool isPromoted = childrenCanBePromoted && child->participatesInPreserve3D();
+        ASSERT(isPromoted == (RenderLayerCompositor::spatialPortalForPromotedChild(*child) == &portal));
+        if (isPromoted) {
+            function(*child);
+            continue;
+        }
+
+        if (!RenderLayerCompositor::isSpatialPortal(child->renderer()) && !child->transform())
+            forEachPromotedChild(portal, *child, function);
+    }
+}
+
+static void forEachPromotedChild(RenderLayer& portal, NOESCAPE const auto& function)
+{
+    if (!RenderLayerCompositor::isSpatialPortal(portal.renderer()))
+        return;
+
+    forEachPromotedChild(portal, portal, function);
+}
+
+static bool canHostAncestorsOfPromotedChild(const RenderLayer& promotedChild, const RenderLayer& portal)
+{
+    for (CheckedPtr ancestor = promotedChild.parent(); ancestor && ancestor != &portal; ancestor = ancestor->parent()) {
+        if (ancestor->renderer().hasNonVisibleOverflow() || !SpatialPortalController::canHostPromotedChild(ancestor->renderer()))
+            return false;
+    }
+    return true;
+}
+
 void RenderLayerBacking::updatePortalPromotedChildren(SpatialPortalController& controller)
 {
     CheckedPtr portalBox = dynamicDowncast<RenderBox>(renderer());
@@ -2319,35 +2352,24 @@ void RenderLayerBacking::updatePortalPromotedChildren(SpatialPortalController& c
 
     FloatSize portalBorderOffset { portalBox->borderLeft().toFloat(), portalBox->borderTop().toFloat() };
     Vector<PortalPromotedChild> children;
-    for (CheckedPtr childLayer = m_owningLayer.firstChild(); childLayer; childLayer = childLayer->nextSibling()) {
-        if (!RenderLayerCompositor::isPromotedSpatialPortalChild(*childLayer))
-            continue;
+    forEachPromotedChild(m_owningLayer, [&](RenderLayer& childLayer) {
+        RefPtr childElement = childLayer.renderer().element();
+        if (!childElement || !compositedWithOwnBackingStore(childLayer) || childLayer.paintsIntoProvidedBacking() || !canHostAncestorsOfPromotedChild(childLayer, m_owningLayer))
+            return;
 
-        RefPtr childElement = childLayer->renderer().element();
-        if (!childElement || !compositedWithOwnBackingStore(*childLayer) || childLayer->paintsIntoProvidedBacking())
-            continue;
-
-        FloatSize offsetFromPortal { childLayer->offsetFromAncestor(&m_owningLayer) };
+        FloatSize offsetFromPortal { childLayer.offsetFromAncestor(&m_owningLayer) };
         Vector<PortalPromotedChild> hostedLayers;
-        FloatSize childSize { childLayer->rendererBorderBoxRect().size() };
-        if (collectPortalHostedLayers(*childLayer, childElement->nodeIdentifier(), *childLayer, toFloatPoint(offsetFromPortal - portalBorderOffset), childSize, hostedLayers))
+        FloatSize childSize { childLayer.rendererBorderBoxRect().size() };
+        if (collectPortalHostedLayers(childLayer, childElement->nodeIdentifier(), childLayer, toFloatPoint(offsetFromPortal - portalBorderOffset), childSize, hostedLayers))
             children.appendVector(WTF::move(hostedLayers));
-    }
+    });
 
     bool hadPortalContent = controller.hasPortalContent();
     controller.updatePromotedChildren(WTF::move(children));
     if (hadPortalContent != controller.hasPortalContent())
         configureSpatialPortalLayer(controller);
 
-    updateHostedPromotedChildren();
-}
-
-void RenderLayerBacking::updateHostedPromotedChildren()
-{
-    for (CheckedPtr childLayer = m_owningLayer.firstChild(); childLayer; childLayer = childLayer->nextSibling()) {
-        if (auto* backing = childLayer->backing())
-            backing->updateIsHostedInSpatialPortalScene();
-    }
+    controller.hostedPromotedChildrenDidChange();
 }
 
 void RenderLayerBacking::updateIsHostedInSpatialPortalScene()
@@ -2360,22 +2382,29 @@ void RenderLayerBacking::updateIsHostedInSpatialPortalScene()
     m_graphicsLayer->setIsHostedInSpatialPortalScene(isHosted);
 }
 
+static SpatialPortalController* spatialPortalControllerForPortalLayer(const RenderLayer& portalLayer)
+{
+    RefPtr portalElement = portalLayer.renderer().element();
+    return portalElement ? portalElement->spatialPortalController() : nullptr;
+}
+
 SpatialPortalController* RenderLayerBacking::promotedChildPortalController() const
 {
     CheckedPtr promotedChild = RenderLayerCompositor::promotedSpatialPortalChildForLayer(m_owningLayer);
     if (!promotedChild)
         return nullptr;
 
-    RefPtr portalElement = promotedChild->parent()->renderer().element();
-    return portalElement ? portalElement->spatialPortalController() : nullptr;
+    CheckedPtr portalLayer = RenderLayerCompositor::spatialPortalForPromotedChild(*promotedChild);
+    return portalLayer ? spatialPortalControllerForPortalLayer(*portalLayer) : nullptr;
 }
 
 SpatialPortalController* RenderLayerBacking::hostingSpatialPortalController() const
 {
-    if (!RenderLayerCompositor::isPromotedSpatialPortalChild(m_owningLayer))
+    CheckedPtr portalLayer = RenderLayerCompositor::spatialPortalForPromotedChild(m_owningLayer);
+    if (!portalLayer)
         return nullptr;
 
-    auto* controller = promotedChildPortalController();
+    auto* controller = spatialPortalControllerForPortalLayer(*portalLayer);
     RefPtr element = renderer().element();
     if (!element || !controller || !controller->hostsPromotedChild(element->nodeIdentifier()))
         return nullptr;

@@ -4867,7 +4867,12 @@ Ref<HitTestingTransformState> RenderLayer::createLocalTransformState(RenderLayer
 
     if (renderer().shouldUseTransformFromContainer(containerLayer ? &containerLayer->renderer() : nullptr)) {
         TransformationMatrix containerTransform;
-        renderer().getTransformFromContainer(offset, containerTransform);
+        auto includePerspective = RenderObject::IncludePerspective::Yes;
+#if ENABLE(SPATIAL_PORTAL)
+        if (ignoresParentPerspectiveInSpatialPortalScene())
+            includePerspective = RenderObject::IncludePerspective::No;
+#endif
+        renderer().getTransformFromContainer(offset, containerTransform, includePerspective);
         transformState->applyTransform(containerTransform);
     } else {
         transformState->translate(offset.width(), offset.height());
@@ -4882,10 +4887,33 @@ bool RenderLayer::isHostedInSpatialPortalScene() const
     return m_backing && m_backing->hostingSpatialPortalController();
 }
 
+bool RenderLayer::depthSortsSpatialPortalScene() const
+{
+    if (preserves3D() || !renderer().settings().spatialPortalEnabled())
+        return false;
+
+    CheckedPtr portalLayer = RenderLayerCompositor::spatialPortalReachableFrom(*this);
+    RefPtr portalElement = portalLayer ? portalLayer->renderer().element() : nullptr;
+    CheckedPtr controller = portalElement ? portalElement->spatialPortalController() : nullptr;
+    return controller && controller->hasPromotedChildren();
+}
+
+bool RenderLayer::ignoresParentPerspectiveInSpatialPortalScene() const
+{
+    if (isHostedInSpatialPortalScene())
+        return true;
+
+    for (CheckedPtr current = this; current->participatesInPreserve3D(); current = current->parent()) {
+        if (current->parent()->isHostedInSpatialPortalScene())
+            return true;
+    }
+    return false;
+}
+
 std::optional<TransformationMatrix> RenderLayer::hostedPortalContentProjection(const RenderLayer& space) const
 {
     CheckedPtr controller = m_backing ? m_backing->hostingSpatialPortalController() : nullptr;
-    CheckedPtr portalLayer = parent();
+    CheckedPtr portalLayer = RenderLayerCompositor::spatialPortalForPromotedChild(*this);
     if (!controller || !portalLayer)
         return std::nullopt;
 
@@ -5039,12 +5067,17 @@ RenderLayer::HitLayer RenderLayer::hitTestLayer(RenderLayer* rootLayer, RenderLa
     // Ensure our lists and 3d status are up-to-date.
     update3DTransformedDescendantStatus();
 
+    bool depthSortsSpatialPortalScene = false;
+#if ENABLE(SPATIAL_PORTAL)
+    depthSortsSpatialPortalScene = this->depthSortsSpatialPortalScene();
+#endif
+
     RefPtr<HitTestingTransformState> localTransformState;
     if (appliedTransform) {
         // We computed the correct state in the caller (above code), so just reference it.
         ASSERT(transformState);
         localTransformState = const_cast<HitTestingTransformState*>(transformState);
-    } else if (transformState || has3DTransformedDescendant() || preserves3D()) {
+    } else if (transformState || has3DTransformedDescendant() || preserves3D() || depthSortsSpatialPortalScene) {
         // We need transform state for the first time, or to offset the container state, so create it here.
         localTransformState = createLocalTransformState(rootLayer, containerLayer, hitTestRect, hitTestLocation, transformState);
     }
@@ -5063,7 +5096,7 @@ RenderLayer::HitLayer RenderLayer::hitTestLayer(RenderLayer* rootLayer, RenderLa
     double* zOffsetForDescendantsPtr = nullptr;
 
     bool depthSortDescendants = false;
-    if (preserves3D()) {
+    if (preserves3D() || depthSortsSpatialPortalScene) {
         depthSortDescendants = true;
         // Our layers can depth-test with our container, so share the z depth pointer with the container, if it passed one down.
         zOffsetForDescendantsPtr = zOffset ? zOffset : &localZOffset;
@@ -5107,7 +5140,13 @@ RenderLayer::HitLayer RenderLayer::hitTestLayer(RenderLayer* rootLayer, RenderLa
         }
     }
 
-    auto isHitCandidate = [&]() {
+    auto isHitCandidate = [&](HitTestFilter filter) {
+#if ENABLE(SPATIAL_PORTAL)
+        if (filter == HitTestFilter::Self && depthSortDescendants && candidateLayer.layer && RenderLayerCompositor::isSpatialPortal(renderer()))
+            return false;
+#else
+        UNUSED_PARAM(filter);
+#endif
         return !depthSortDescendants || selfZOffset > candidateLayer.zOffset;
     };
 
@@ -5117,7 +5156,7 @@ RenderLayer::HitLayer RenderLayer::hitTestLayer(RenderLayer* rootLayer, RenderLa
         // Hit test with a temporary HitTestResult, because we only want to commit to 'result' if we know we're frontmost.
         HitTestResult tempResult(result.hitTestLocation());
         bool insideFragmentForegroundRect = false;
-        if (hitTestContentsForFragments(layerFragments, request, tempResult, hitTestLocation, HitTestFilter::Descendants, insideFragmentForegroundRect) && isHitCandidate()) {
+        if (hitTestContentsForFragments(layerFragments, request, tempResult, hitTestLocation, HitTestFilter::Descendants, insideFragmentForegroundRect) && isHitCandidate(HitTestFilter::Descendants)) {
             if (request.resultIsElementList())
                 result.append(tempResult, request);
             else
@@ -5152,7 +5191,7 @@ RenderLayer::HitLayer RenderLayer::hitTestLayer(RenderLayer* rootLayer, RenderLa
     if (isSelfPaintingLayer()) {
         HitTestResult tempResult(result.hitTestLocation());
         bool insideFragmentBackgroundRect = false;
-        if (hitTestContentsForFragments(layerFragments, request, tempResult, hitTestLocation, HitTestFilter::Self, insideFragmentBackgroundRect) && isHitCandidate()) {
+        if (hitTestContentsForFragments(layerFragments, request, tempResult, hitTestLocation, HitTestFilter::Self, insideFragmentBackgroundRect) && isHitCandidate(HitTestFilter::Self)) {
             if (request.resultIsElementList())
                 result.append(tempResult, request);
             else
@@ -5343,13 +5382,6 @@ RenderLayer::HitLayer RenderLayer::hitTestList(LayerList layerIterator, RenderLa
         HitTestResult tempResult(result.hitTestLocation());
         auto hitLayer = childLayer->hitTestLayer(rootLayer, this, request, tempResult, hitTestRect, hitTestLocation, false, transformStateForChild, zOffsetForDescendants);
 
-#if ENABLE(SPATIAL_PORTAL)
-        if (hitLayer.layer && !depthSortDescendants && !request.resultIsElementList() && childLayer->isHostedInSpatialPortalScene()) {
-            if (auto frontmost = hitTestFrontmostHostedChild(rootLayer, request, tempResult, hitTestRect, hitTestLocation, transformStateForChild); frontmost.layer)
-                hitLayer = frontmost;
-        }
-#endif
-
         // If it is a list-based test, we can safely append the temporary result since it might had hit
         // nodes but not necessarily had hitLayer set.
         ASSERT(!result.isRectBasedTest() || request.resultIsElementList());
@@ -5359,8 +5391,13 @@ RenderLayer::HitLayer RenderLayer::hitTestList(LayerList layerIterator, RenderLa
         if (hitLayer.layer) {
             // If the child was flattened, then override the returned depth with the depth of the
             // plane we flattened into (ourselves) instead.
-            if (transformStateForChild == flattenedTransformState)
+            if (transformStateForChild == flattenedTransformState) {
+#if ENABLE(SPATIAL_PORTAL)
+                CheckedPtr promotedChild = RenderLayerCompositor::isSpatialPortal(childLayer->renderer()) ? nullptr : RenderLayerCompositor::promotedSpatialPortalChildForLayer(*hitLayer.layer);
+                if (!promotedChild || !promotedChild->isHostedInSpatialPortalScene() || RenderLayerCompositor::promotedSpatialPortalChildForLayer(*this))
+#endif
                 hitLayer.zOffset = unflattenedZOffset;
+            }
 
             if (!depthSortDescendants || hitLayer.zOffset > resultLayer.zOffset) {
                 resultLayer = hitLayer;
@@ -5374,34 +5411,6 @@ RenderLayer::HitLayer RenderLayer::hitTestList(LayerList layerIterator, RenderLa
 
     return resultLayer;
 }
-
-#if ENABLE(SPATIAL_PORTAL)
-RenderLayer::HitLayer RenderLayer::hitTestFrontmostHostedChild(RenderLayer* rootLayer, const HitTestRequest& request, HitTestResult& result, const LayoutRect& hitTestRect, const HitTestLocation& hitTestLocation, const HitTestingTransformState* transformState)
-{
-    static constexpr double coplanarTolerance = 0.01;
-
-    auto frontmost = HitLayer { nullptr, -std::numeric_limits<double>::infinity() };
-    for (auto layers : { negativeZOrderLayers(), normalFlowLayers(), positiveZOrderLayers() }) {
-        for (auto* childLayer : layers) {
-            if (!childLayer->isHostedInSpatialPortalScene())
-                continue;
-
-            HitTestResult childResult(result.hitTestLocation());
-            auto hitLayer = childLayer->hitTestLayer(rootLayer, this, request, childResult, hitTestRect, hitTestLocation, false, transformState, nullptr);
-            if (!hitLayer.layer)
-                continue;
-
-            auto depth = computeZOffset(childLayer->createLocalTransformState(rootLayer, this, hitTestRect, hitTestLocation, transformState).get());
-            if (frontmost.layer && depth < frontmost.zOffset - coplanarTolerance)
-                continue;
-
-            frontmost = { hitLayer.layer, depth };
-            result = childResult;
-        }
-    }
-    return frontmost;
-}
-#endif
 
 RenderLayer::HitLayer RenderLayer::hitTestPositiveAndNormalFlowLists(RenderLayer* rootLayer, const HitTestRequest& request, HitTestResult& result, const LayoutRect& hitTestRect, const HitTestLocation& hitTestLocation, const HitTestingTransformState* transformState, double* zOffsetForDescendants, bool depthSortDescendants, HitLayer& candidateLayer)
 {

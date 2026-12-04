@@ -7,6 +7,7 @@
 <style>
     .portal {
         spatial: portal;
+        transform-style: preserve-3d;
         width: 300px;
         height: 200px;
     }
@@ -44,7 +45,7 @@ promise_test(async test => {
     const portal = createPortal(test);
     portal.innerHTML = `<div class="child preserve-3d"></div><div class="child translate-z"></div><div class="child translate-z"></div>`;
     await waitForHostedPromotedChildren(portal, 3);
-}, "Every promoted child of a portal is hosted, with preserve-3d or with a 3D transform");
+}, "Every child of a preserve-3d portal that participates in its 3D rendering context is hosted");
 
 promise_test(async test => {
     const portal = createPortal(test);
@@ -63,37 +64,53 @@ promise_test(async test => {
     const child = portal.firstElementChild;
     await waitForHostedPromotedChildren(portal, 1);
 
-    child.style.opacity = "0.5";
-    await waitForHostedPromotedChildren(portal, 0);
+    for (const [property, value] of [["opacity", "0.5"], ["filter", "blur(2px)"], ["clipPath", "circle(40%)"], ["backfaceVisibility", "hidden"]]) {
+        child.style[property] = value;
+        await waitForHostedPromotedChildren(portal, 0);
 
-    child.style.opacity = "";
-    child.style.filter = "blur(2px)";
-    await waitForHostedPromotedChildren(portal, 0);
-
-    child.style.filter = "";
-    child.style.clipPath = "circle(40%)";
-    await waitForHostedPromotedChildren(portal, 0);
-
-    child.style.clipPath = "";
-    child.style.backfaceVisibility = "hidden";
-    await waitForHostedPromotedChildren(portal, 0);
-
-    child.style.backfaceVisibility = "";
-    await waitForHostedPromotedChildren(portal, 1);
+        child.style[property] = "";
+        await waitForHostedPromotedChildren(portal, 1);
+    }
 }, "A child with a layer effect that a hosted quad cannot reproduce stays flat");
 
 promise_test(async test => {
-    const portal = createPortal(test);
-    portal.innerHTML = `<div class="child translate-z"></div>`;
-    const child = portal.firstElementChild;
+    const portal = createPortal(test, { transformStyle: "flat" });
+    portal.innerHTML = `<div><div class="preserve-3d"><div class="child translate-z"></div></div></div>`;
+    const wrapper = portal.firstElementChild;
     await waitForHostedPromotedChildren(portal, 1);
 
-    child.style.transform = "none";
+    wrapper.style.opacity = "0.5";
     await waitForHostedPromotedChildren(portal, 0);
 
-    child.style.transform = "rotateY(30deg)";
+    wrapper.style.opacity = "";
     await waitForHostedPromotedChildren(portal, 1);
-}, "A child stops being hosted when it loses its 3D transform and is hosted again when it regains one");
+}, "Portal without preserve-3d: a child of a preserve-3d box stays flat while a box between it and the portal has a layer effect");
+
+promise_test(async test => {
+    const portal = createPortal(test, { transformStyle: "flat" });
+    portal.innerHTML = `<div class="preserve-3d"><div class="child translate-z"></div></div>`;
+    const wrapper = portal.firstElementChild;
+    await waitForHostedPromotedChildren(portal, 1);
+    assert_equals(layersHostedInScene(), 1);
+
+    wrapper.style.transform = "rotate(10deg)";
+    await waitForHostedPromotedChildren(portal, 0);
+    await waitFor(() => layersHostedInScene() === 0, "the demoted child to be composited again");
+}, "Portal without preserve-3d: a child that stops being promoted when its preserve-3d box gains a transform is composited again");
+
+promise_test(async test => {
+    const portal = createPortal(test, { transformStyle: "flat" });
+    portal.innerHTML = `<div style="height: 50px; overflow: scroll"><div class="preserve-3d"><div class="child translate-z"></div></div></div><div class="preserve-3d"><div class="child translate-z"></div></div>`;
+    await waitForHostedPromotedChildren(portal, 1);
+}, "Portal without preserve-3d: a child of a preserve-3d box stays flat when a box between it and the portal scrolls");
+
+promise_test(async test => {
+    const portal = createPortal(test, { transformStyle: "flat" });
+    portal.innerHTML = `<div><div class="portal"><div class="child translate-z"></div><div class="child translate-z"></div></div></div>`;
+    const nestedPortal = portal.querySelector(".portal");
+    await waitForHostedPromotedChildren(portal, 2);
+    assert_false(internals.establishesSpatialPortal(nestedPortal));
+}, "Portal without preserve-3d: the children of a preserve-3d nested spatial: portal, which is a noop, are hosted by the outer portal");
 
 promise_test(async test => {
     const portal = createPortal(test);

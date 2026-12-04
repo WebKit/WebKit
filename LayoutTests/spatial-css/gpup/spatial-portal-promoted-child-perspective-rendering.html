@@ -1,0 +1,55 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true ] -->
+<html>
+<head>
+<style>
+    body {
+        margin: 0;
+    }
+    .portal {
+        spatial: portal;
+        transform-style: preserve-3d;
+        position: relative;
+        width: 400px;
+        height: 250px;
+        background-color: #ddd;
+        perspective: 100px;
+        perspective-origin: 0 0;
+    }
+    .scene {
+        position: absolute;
+        inset: 0;
+        transform-style: preserve-3d;
+        perspective: 100px;
+        perspective-origin: 100% 100%;
+    }
+    .child {
+        position: absolute;
+        width: 200px;
+        height: 150px;
+    }
+    .near {
+        left: 50px;
+        top: 25px;
+        background-color: rgb(60, 140, 70);
+        transform: translateZ(-12.5cm);
+    }
+    .far {
+        left: 150px;
+        top: 75px;
+        background-color: rgb(70, 70, 140);
+        transform: translateZ(-50cm);
+    }
+</style>
+</head>
+<body>
+<div class="portal">
+    <div class="child near"></div>
+    <div class="scene">
+        <div class="child far"></div>
+    </div>
+</div>
+<script src="../../resources/ui-helper.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<script>snapshotOnceModelsRender(null, 2);</script>
+</body>
+</html>

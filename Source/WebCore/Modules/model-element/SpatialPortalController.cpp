@@ -635,6 +635,8 @@ void SpatialPortalController::updatePromotedChildren(Vector<PortalPromotedChild>
 
     bool hadPromotedChildren = !m_promotedChildren.isEmpty();
     m_promotedChildren = WTF::move(children);
+    for (auto& child : m_promotedChildren)
+        m_previouslyPromotedChildRoots.add(child.rootNodeID);
     scheduleAnchorUpdate();
 
     if (!m_promotedChildren.isEmpty()) {
@@ -693,13 +695,16 @@ static RenderLayer* layerForNode(NodeIdentifier nodeID)
 
 void SpatialPortalController::hostedPromotedChildrenDidChange()
 {
-    RefPtr element = m_portalElement;
-    CheckedPtr renderer = element ? dynamicDowncast<RenderLayerModelObject>(element->renderer()) : nullptr;
-    if (!renderer || renderer->renderTreeBeingDestroyed() || !renderer->isComposited())
-        return;
+    auto roots = promotedChildRoots();
+    m_previouslyPromotedChildRoots.removeIf([&](auto rootNodeID) {
+        CheckedPtr layer = layerForNode(rootNodeID);
+        auto* backing = layer && !layer->renderer().renderTreeBeingDestroyed() ? layer->backing() : nullptr;
+        if (!backing)
+            return !roots.contains(rootNodeID);
 
-    if (auto* backing = renderer->layer()->backing())
-        backing->updateHostedPromotedChildren();
+        backing->updateIsHostedInSpatialPortalScene();
+        return !roots.contains(rootNodeID) && !backing->graphicsLayer()->isHostedInSpatialPortalScene();
+    });
 }
 
 void SpatialPortalController::promotedChildDidPaint()
@@ -785,7 +790,7 @@ std::optional<TransformationMatrix> SpatialPortalController::anchoredPromotedChi
     return projection;
 }
 
-bool SpatialPortalController::canHostPromotedChild(RenderLayerModelObject& renderer)
+bool SpatialPortalController::canHostPromotedChild(const RenderLayerModelObject& renderer)
 {
     if (renderer.isTransparent() || renderer.hasMask() || renderer.hasClip() || renderer.hasClipPath() || renderer.hasFilter() || renderer.hasBackdropFilter() || renderer.hasBlendMode() || renderer.hasReflection())
         return false;
@@ -809,7 +814,7 @@ static bool canFlattenThroughGraphicsLayer(const GraphicsLayer& layer)
     return !layer.masksToBounds() && !layer.maskLayer() && layer.opacity() == 1 && layer.filters().isEmpty() && layer.backdropFilters().isEmpty() && layer.boundsOrigin().isZero();
 }
 
-static TransformationMatrix transformInParentGraphicsLayer(const GraphicsLayer& layer, const TransformationMatrix* customTransform)
+static TransformationMatrix transformInParentGraphicsLayer(const GraphicsLayer& layer, const TransformationMatrix* customTransform, bool ignoresParentPerspective)
 {
     TransformationMatrix transform { layer.position().x(), layer.position().y() };
 
@@ -822,7 +827,7 @@ static TransformationMatrix transformInParentGraphicsLayer(const GraphicsLayer& 
         transform.translate3d(-anchorPoint.x(), -anchorPoint.y(), -anchorPoint.z());
     }
 
-    if (RefPtr parent = layer.parent(); parent && parent->hasNonIdentityChildrenTransform()) {
+    if (RefPtr parent = layer.parent(); parent && !ignoresParentPerspective && parent->hasNonIdentityChildrenTransform()) {
         FloatPoint3D parentAnchorPoint = parent->anchorPoint();
         parentAnchorPoint.scale(parent->size().width(), parent->size().height(), 1);
         transform.translateRight3d(-parentAnchorPoint.x(), -parentAnchorPoint.y(), -parentAnchorPoint.z());
@@ -850,6 +855,15 @@ std::optional<TransformationMatrix> SpatialPortalController::transformForHostedL
     CheckedPtr nextCompositedAncestor = layer.ancestorCompositingLayer();
     TransformationMatrix layerToPromotedChild;
 
+    RefPtr<GraphicsLayer> outermostFlatteningLayer;
+    for (RefPtr current = graphicsLayer->parent(); current; current = current->parent()) {
+        if (!current->preserves3D())
+            outermostFlatteningLayer = current;
+        if (current == promotedChildGraphicsLayer)
+            break;
+    }
+    bool parentIsInSpatialContext = !outermostFlatteningLayer;
+
     while (graphicsLayer != promotedChildGraphicsLayer) {
         RefPtr parent = graphicsLayer->parent();
         if (!parent)
@@ -862,9 +876,11 @@ std::optional<TransformationMatrix> SpatialPortalController::transformForHostedL
                 *isAnimating = true;
         }
 
-        layerToPromotedChild = transformInParentGraphicsLayer(*graphicsLayer, animatedTransform ? &*animatedTransform : nullptr) * layerToPromotedChild;
+        layerToPromotedChild = transformInParentGraphicsLayer(*graphicsLayer, animatedTransform ? &*animatedTransform : nullptr, parentIsInSpatialContext) * layerToPromotedChild;
         if (!parent->preserves3D())
             layerToPromotedChild.flatten();
+        if (parent == outermostFlatteningLayer)
+            parentIsInSpatialContext = true;
 
         owner = nullptr;
         if (nextCompositedAncestor && nextCompositedAncestor->backing() && parent == nextCompositedAncestor->backing()->graphicsLayer()) {

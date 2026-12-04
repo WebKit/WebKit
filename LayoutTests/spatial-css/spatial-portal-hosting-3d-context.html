@@ -1,0 +1,100 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SpatialPortalEnabled=true ] -->
+<html>
+<head>
+<style>
+    html {
+        overflow: hidden;
+    }
+    .portal {
+        spatial: portal;
+        width: 300px;
+    }
+    .box {
+        width: 100px;
+        height: 30px;
+        background-color: green;
+    }
+    .preserve-3d {
+        transform-style: preserve-3d;
+    }
+    .translate-z {
+        transform: translateZ(10px);
+    }
+    .rotate-2d {
+        transform: rotate(5deg);
+    }
+    .scale-property {
+        scale: 0.9;
+    }
+    .backface-hidden {
+        backface-visibility: hidden;
+    }
+    .scroller {
+        height: 30px;
+        overflow: scroll;
+    }
+</style>
+<script>
+    if (window.testRunner)
+        testRunner.setRenderTreeDumpOptions(testRunner.RENDER_TREE_SHOW_COMPOSITED_LAYERS);
+</script>
+</head>
+<body>
+<div class="portal preserve-3d">
+    <div class="box translate-z"></div>
+    <div class="box rotate-2d"></div>
+    <div class="box scale-property"></div>
+    <div class="box preserve-3d"></div>
+    <div class="box backface-hidden"></div>
+    <div class="box translate-z" style="overflow: hidden"></div>
+    <div class="box"></div>
+    <div style="display: contents">
+        <div class="box translate-z"></div>
+    </div>
+    <div>
+        <div class="box translate-z"></div>
+    </div>
+</div>
+<div class="portal">
+    <div class="box translate-z"></div>
+    <div class="box rotate-2d"></div>
+    <div class="box preserve-3d"></div>
+</div>
+<div class="portal" style="overflow: hidden">
+    <div class="preserve-3d">
+        <div class="box translate-z"></div>
+    </div>
+    <div>
+        <div class="preserve-3d">
+            <div class="box translate-z"></div>
+        </div>
+    </div>
+    <div class="preserve-3d rotate-2d">
+        <div class="box translate-z"></div>
+    </div>
+    <div class="translate-z">
+        <div class="preserve-3d">
+            <div class="box translate-z"></div>
+        </div>
+    </div>
+    <div class="scroller">
+        <div class="preserve-3d">
+            <div class="box translate-z"></div>
+        </div>
+    </div>
+    <div class="preserve-3d">
+        <div class="backface-hidden">
+            <div class="preserve-3d">
+                <div class="box translate-z"></div>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="portal preserve-3d rotate-2d">
+    <div class="box translate-z"></div>
+</div>
+<div class="preserve-3d">
+    <div class="box translate-z"></div>
+</div>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true ] -->
+<html>
+<head>
+<style>
+    body {
+        margin: 0;
+    }
+    .portal {
+        perspective: 50cm;
+        box-sizing: border-box;
+        width: 400px;
+        height: 250px;
+        padding: 30px 0 0 40px;
+        background-color: #ddd;
+    }
+    .scene {
+        position: relative;
+        left: 10px;
+        top: 5px;
+        width: 300px;
+        height: 200px;
+        transform-style: preserve-3d;
+    }
+    .child {
+        position: absolute;
+        left: 50px;
+        top: 25px;
+        width: 200px;
+        height: 150px;
+        background-color: rgb(60, 140, 70);
+        transform: translateZ(-12.5cm);
+    }
+</style>
+</head>
+<body>
+<div class="portal">
+    <div class="scene">
+        <div class="child"></div>
+    </div>
+</div>
+</body>
+</html>

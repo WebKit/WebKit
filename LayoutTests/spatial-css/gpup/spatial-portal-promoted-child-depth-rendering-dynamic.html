@@ -7,29 +7,30 @@
     }
     .portal {
         spatial: portal;
+        transform-style: preserve-3d;
+        position: relative;
         width: 300px;
         height: 200px;
         background-color: #ddd;
     }
     .child {
+        position: absolute;
+        left: 50px;
+        top: 25px;
         box-sizing: border-box;
-        width: 160px;
-        height: 90px;
-        margin: 20px 0 0 30px;
-        padding: 8px;
-        border: 6px solid rgb(70, 70, 140);
+        width: 200px;
+        height: 150px;
+        border: 10px solid rgb(70, 70, 140);
         background-color: rgb(60, 140, 70);
-        color: white;
-        font: 20px sans-serif;
     }
     .child.hosted {
-        transform: translateZ(-300px);
+        transform: translateZ(-12.5cm);
     }
 </style>
 </head>
 <body>
 <div class="portal">
-    <div class="child">Hosted</div>
+    <div class="child"></div>
 </div>
 <script src="../../resources/ui-helper.js"></script>
 <script src="../resources/spatial-portal-utils.js"></script>

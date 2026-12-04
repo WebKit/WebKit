@@ -1,8 +1,11 @@
 
-PASS Every promoted child of a portal is hosted, with preserve-3d or with a 3D transform
+PASS Every child of a preserve-3d portal that participates in its 3D rendering context is hosted
 PASS The layer of a hosted child is hidden from compositing for as long as the scene draws the child
 PASS A child with a layer effect that a hosted quad cannot reproduce stays flat
-PASS A child stops being hosted when it loses its 3D transform and is hosted again when it regains one
+PASS Portal without preserve-3d: a child of a preserve-3d box stays flat while a box between it and the portal has a layer effect
+PASS Portal without preserve-3d: a child that stops being promoted when its preserve-3d box gains a transform is composited again
+PASS Portal without preserve-3d: a child of a preserve-3d box stays flat when a box between it and the portal scrolls
+PASS Portal without preserve-3d: the children of a preserve-3d nested spatial: portal, which is a noop, are hosted by the outer portal
 PASS A promoted child is hosted together with its composited descendants, even with no content of its own
 PASS A promoted child stays flat while one of its composited descendants has a layer effect
 PASS A promoted child stays flat while one of its composited descendants is clipped

@@ -1,0 +1,40 @@
+body {
+    margin: 0;
+}
+.portal {
+    spatial: portal;
+    transform-style: preserve-3d;
+    position: relative;
+    width: 400px;
+    height: 300px;
+}
+.content {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+}
+button {
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    background-color: rgb(60, 140, 70);
+}
+.card {
+    position: absolute;
+    transform-style: preserve-3d;
+    background-color: rgb(70, 70, 140);
+}
+.large {
+    left: 50px;
+    top: 50px;
+    width: 300px;
+    height: 200px;
+}
+.small {
+    left: 150px;
+    top: 100px;
+    width: 100px;
+    height: 100px;
+}

@@ -333,6 +333,8 @@ public:
 
 #if ENABLE(SPATIAL_PORTAL)
     static bool isSpatialPortal(const RenderObject&);
+    static const RenderLayer* spatialPortalReachableFrom(const RenderLayer&);
+    static const RenderLayer* spatialPortalForPromotedChild(const RenderLayer&);
     static bool isPromotedSpatialPortalChild(const RenderLayer&);
     static RenderLayer* promotedSpatialPortalChildForLayer(RenderLayer&);
 #endif

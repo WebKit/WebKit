@@ -1,0 +1,76 @@
+layer at (0,0) size 800x616 (composited [root], bounds=at (0,0) size 800x616, drawsContent=1, paints into ancestor=0)
+  RenderView at (0,0) size 800x600
+layer at (0,0) size 800x616
+  RenderBlock {HTML} at (0,0) size 800x616
+    RenderBody {BODY} at (8,8) size 784x600
+layer at (8,8) size 300x270 (composited [spatial-portal], bounds=at (0,0) size 300x270, drawsContent=1, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 300x270
+    RenderBlock {DIV} at (0,180) size 100x30 [bgcolor=#008000]
+    RenderBlock {DIV} at (0,240) size 300x30
+layer at (8,8) size 100x30 (composited [3D transform, spatial-portal-hosting], bounds=at (0,0) size 100x30, drawsContent=1, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 100x30 [bgcolor=#008000]
+layer at (8,38) size 100x30 (composited [stacking, spatial-portal-hosting], bounds=at (0,0) size 100x30, drawsContent=1, paints into ancestor=0)
+  RenderBlock {DIV} at (0,30) size 100x30 [bgcolor=#008000]
+layer at (8,68) size 100x30 (composited [stacking, spatial-portal-hosting], bounds=at (0,0) size 100x30, drawsContent=1, paints into ancestor=0)
+  RenderBlock {DIV} at (0,60) size 100x30 [bgcolor=#008000]
+layer at (8,98) size 100x30 (composited [stacking, spatial-portal-hosting], bounds=at (0,0) size 100x30, drawsContent=1, paints into ancestor=0)
+  RenderBlock {DIV} at (0,90) size 100x30 [bgcolor=#008000]
+layer at (8,128) size 100x30 (composited [backface-visibility: hidden, stacking, spatial-portal-hosting], bounds=at (0,0) size 100x30, drawsContent=1, paints into ancestor=0)
+  RenderBlock {DIV} at (0,120) size 100x30 [bgcolor=#008000]
+layer at (8,158) size 100x30 (composited [3D transform, stacking, spatial-portal-hosting], bounds=at (0,0) size 100x30, drawsContent=1, paints into ancestor=0)
+  RenderBlock {DIV} at (0,150) size 100x30 [bgcolor=#008000]
+layer at (8,218) size 100x30 (composited [3D transform, stacking, spatial-portal-hosting], bounds=at (0,0) size 100x30, drawsContent=1, paints into ancestor=0)
+  RenderBlock {DIV} at (0,210) size 100x30 [bgcolor=#008000]
+layer at (8,248) size 100x30 (composited [3D transform, stacking], bounds=at (0,0) size 100x30, drawsContent=0, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 100x30 [bgcolor=#008000]
+layer at (8,278) size 300x90 (composited [stacking, spatial-portal], bounds=at (0,0) size 300x90, drawsContent=0, paints into ancestor=0)
+  RenderBlock {DIV} at (0,270) size 300x90
+layer at (8,278) size 100x30 (composited [3D transform], bounds=at (0,0) size 100x30, drawsContent=0, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 100x30 [bgcolor=#008000]
+layer at (8,308) size 100x30 (composited [overlap], bounds=at (0,0) size 100x30, drawsContent=0, paints into ancestor=0)
+  RenderBlock {DIV} at (0,30) size 100x30 [bgcolor=#008000]
+layer at (8,338) size 100x30 (composited [overlap], bounds=at (0,0) size 100x30, drawsContent=1, paints into ancestor=0)
+  RenderBlock {DIV} at (0,60) size 100x30 [bgcolor=#008000]
+layer at (8,368) size 300x180 scrollWidth 301 (composited [stacking, spatial-portal], bounds=at (0,0) size 300x180, drawsContent=1, paints into ancestor=0)
+  RenderBlock {DIV} at (0,360) size 300x180
+    RenderBlock {DIV} at (0,30) size 300x30
+layer at (8,488) size 300x30 clip at (8,488) size 285x15 scrollHeight 30
+  RenderBlock {DIV} at (0,120) size 300x30
+layer at (8,368) size 300x30 (composited [preserve-3d], bounds=at (0,0) size 300x30, drawsContent=0, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 300x30
+layer at (8,368) size 100x30 (composited [3D transform, spatial-portal-hosting], bounds=at (0,0) size 100x30, drawsContent=1, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 100x30 [bgcolor=#008000]
+layer at (8,398) size 300x30 (composited [preserve-3d], bounds=at (0,0) size 300x30, drawsContent=0, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 300x30
+layer at (8,398) size 100x30 (composited [3D transform, spatial-portal-hosting], bounds=at (0,0) size 100x30, drawsContent=1, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 100x30 [bgcolor=#008000]
+layer at (8,428) size 300x30 (composited [overlap], bounds=at (0,0) size 300x30, drawsContent=0, paints into ancestor=0)
+  RenderBlock {DIV} at (0,60) size 300x30
+layer at (8,428) size 100x30 (composited [3D transform], bounds=at (0,0) size 100x30, drawsContent=0, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 100x30 [bgcolor=#008000]
+layer at (8,458) size 300x30 (composited [3D transform, stacking], bounds=at (0,0) size 300x30, drawsContent=0, paints into ancestor=0)
+  RenderBlock {DIV} at (0,90) size 300x30
+layer at (8,458) size 300x30 (composited [preserve-3d], bounds=at (0,0) size 300x30, drawsContent=0, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 300x30
+layer at (8,458) size 100x30 (composited [3D transform], bounds=at (0,0) size 100x30, drawsContent=0, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 100x30 [bgcolor=#008000]
+layer at (8,488) size 285x30 backgroundClip at (8,488) size 285x15 clip at (8,488) size 285x15 (composited [preserve-3d], bounds=at (0,0) size 285x15, drawsContent=0, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 285x30
+layer at (8,488) size 100x30 backgroundClip at (8,488) size 285x15 clip at (8,488) size 285x15 (composited [3D transform, spatial-portal-hosting], bounds=at (0,0) size 100x30, drawsContent=1, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 100x30 [bgcolor=#008000]
+layer at (8,518) size 300x30
+  RenderBlock {DIV} at (0,150) size 300x30
+layer at (8,518) size 300x30 (composited [backface-visibility: hidden, spatial-portal-hosting], bounds=at (0,0) size 300x30, drawsContent=0, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 300x30
+layer at (8,518) size 300x30 (composited [preserve-3d], bounds=at (0,0) size 300x30, drawsContent=0, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 300x30
+layer at (8,518) size 100x30 (composited [3D transform], bounds=at (0,0) size 100x30, drawsContent=1, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 100x30 [bgcolor=#008000]
+layer at (8,548) size 300x30 (composited [stacking, spatial-portal], bounds=at (0,0) size 300x30, drawsContent=0, paints into ancestor=0)
+  RenderBlock {DIV} at (0,540) size 300x30
+layer at (8,548) size 100x30 (composited [3D transform, spatial-portal-hosting], bounds=at (0,0) size 100x30, drawsContent=1, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 100x30 [bgcolor=#008000]
+layer at (8,578) size 784x30 (composited [overlap], bounds=at (0,0) size 784x30, drawsContent=0, paints into ancestor=0)
+  RenderBlock {DIV} at (0,570) size 784x30
+layer at (8,578) size 100x30 (composited [3D transform], bounds=at (0,0) size 100x30, drawsContent=0, paints into ancestor=0)
+  RenderBlock {DIV} at (0,0) size 100x30 [bgcolor=#008000]

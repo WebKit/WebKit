@@ -127,7 +127,7 @@ const centerOf = element => {
 };
 
 promise_test(async t => {
-    const { portal, fit } = await loadedPortal(t, { portalAction: "orbit" });
+    const { portal, fit } = await loadedPortal(t, { portalAction: "orbit", transformStyle: "preserve-3d" });
     const textField = appendTextField(portal);
 
     const center = centerOf(textField);
@@ -143,7 +143,7 @@ promise_test(async t => {
 }, `pressing on a text field inside a portal-action: orbit portal focuses it instead of rotating the content`);
 
 promise_test(async t => {
-    const { portal } = await loadedPortal(t, { portalAction: "orbit" });
+    const { portal } = await loadedPortal(t, { portalAction: "orbit", transformStyle: "preserve-3d" });
     const textField = appendTextField(portal);
 
     const center = centerOf(textField);
