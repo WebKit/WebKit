@@ -25,32 +25,27 @@
 
 #pragma once
 
-#include <JavaScriptCore/InternalFunction.h>
+#include <JavaScriptCore/JSFunction.h>
 
 namespace JSC {
 
 class WeakSetPrototype;
 class GetterSetter;
 
-class WeakSetConstructor final : public InternalFunction {
+class WeakSetConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
 
-    static WeakSetConstructor* create(VM& vm, Structure* structure, WeakSetPrototype* prototype)
-    {
-        WeakSetConstructor* constructor = new (NotNull, allocateCell<WeakSetConstructor>(vm)) WeakSetConstructor(vm, structure);
-        constructor->finishCreation(vm, prototype);
-        return constructor;
-    }
+    static WeakSetConstructor* create(VM&, Structure*, WeakSetPrototype*);
 
     DECLARE_INFO;
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
 private:
-    WeakSetConstructor(VM&, Structure*);
+    WeakSetConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, WeakSetPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WeakSetConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WeakSetConstructor, JSFunction);
 
 } // namespace JSC

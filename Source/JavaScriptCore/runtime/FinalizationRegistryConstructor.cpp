@@ -39,18 +39,27 @@ namespace JSC {
 
 const ClassInfo FinalizationRegistryConstructor::s_info = { "Function"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(FinalizationRegistryConstructor) };
 
-void FinalizationRegistryConstructor::finishCreation(VM& vm, FinalizationRegistryPrototype* prototype)
-{
-    Base::finishCreation(vm, 1, "FinalizationRegistry"_s, PropertyAdditionMode::WithoutStructureTransition);
-    putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
-}
-
 static JSC_DECLARE_HOST_FUNCTION(callFinalizationRegistry);
 static JSC_DECLARE_HOST_FUNCTION(constructFinalizationRegistry);
 
-FinalizationRegistryConstructor::FinalizationRegistryConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callFinalizationRegistry, constructFinalizationRegistry)
+FinalizationRegistryConstructor* FinalizationRegistryConstructor::create(VM& vm, Structure* structure, FinalizationRegistryPrototype* prototype)
 {
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callFinalizationRegistry, ImplementationVisibility::Public, constructFinalizationRegistry, 1, "FinalizationRegistry"_s);
+    FinalizationRegistryConstructor* constructor = new (NotNull, allocateCell<FinalizationRegistryConstructor>(vm)) FinalizationRegistryConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, prototype);
+    return constructor;
+}
+
+FinalizationRegistryConstructor::FinalizationRegistryConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
+{
+}
+
+void FinalizationRegistryConstructor::finishCreation(VM& vm, FinalizationRegistryPrototype* prototype)
+{
+    Base::finishCreation(vm);
+    putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 
 JSC_DEFINE_HOST_FUNCTION(callFinalizationRegistry, (JSGlobalObject* globalObject, CallFrame*))

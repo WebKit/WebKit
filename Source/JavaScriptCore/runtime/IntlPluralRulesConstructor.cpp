@@ -44,7 +44,7 @@ static JSC_DECLARE_HOST_FUNCTION(intlPluralRulesConstructorFuncSupportedLocalesO
 
 namespace JSC {
 
-const ClassInfo IntlPluralRulesConstructor::s_info = { "Function"_s, &InternalFunction::s_info, &pluralRulesConstructorTable, nullptr, CREATE_METHOD_TABLE(IntlPluralRulesConstructor) };
+const ClassInfo IntlPluralRulesConstructor::s_info = { "Function"_s, &Base::s_info, &pluralRulesConstructorTable, nullptr, CREATE_METHOD_TABLE(IntlPluralRulesConstructor) };
 
 /* Source for IntlPluralRulesConstructor.lut.h
 @begin pluralRulesConstructorTable
@@ -52,29 +52,31 @@ const ClassInfo IntlPluralRulesConstructor::s_info = { "Function"_s, &InternalFu
 @end
 */
 
-IntlPluralRulesConstructor* IntlPluralRulesConstructor::create(VM& vm, Structure* structure, IntlPluralRulesPrototype* pluralRulesPrototype)
-{
-    IntlPluralRulesConstructor* constructor = new (NotNull, allocateCell<IntlPluralRulesConstructor>(vm)) IntlPluralRulesConstructor(vm, structure);
-    constructor->finishCreation(vm, pluralRulesPrototype);
-    return constructor;
-}
-
 Structure* IntlPluralRulesConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
 static JSC_DECLARE_HOST_FUNCTION(callIntlPluralRules);
 static JSC_DECLARE_HOST_FUNCTION(constructIntlPluralRules);
 
-IntlPluralRulesConstructor::IntlPluralRulesConstructor(VM& vm, Structure* structure)
-    : InternalFunction(vm, structure, callIntlPluralRules, constructIntlPluralRules)
+IntlPluralRulesConstructor* IntlPluralRulesConstructor::create(VM& vm, Structure* structure, IntlPluralRulesPrototype* pluralRulesPrototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callIntlPluralRules, ImplementationVisibility::Public, constructIntlPluralRules, 0, vm.propertyNames->PluralRules.string());
+    IntlPluralRulesConstructor* constructor = new (NotNull, allocateCell<IntlPluralRulesConstructor>(vm)) IntlPluralRulesConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, pluralRulesPrototype);
+    return constructor;
+}
+
+IntlPluralRulesConstructor::IntlPluralRulesConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void IntlPluralRulesConstructor::finishCreation(VM& vm, IntlPluralRulesPrototype* pluralRulesPrototype)
 {
-    Base::finishCreation(vm, 0, "PluralRules"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, pluralRulesPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
     pluralRulesPrototype->putDirectWithoutTransition(vm, vm.propertyNames->constructor, this, static_cast<unsigned>(PropertyAttribute::DontEnum));
 }

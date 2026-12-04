@@ -63,24 +63,26 @@ JSC_DEFINE_HOST_FUNCTION(callJSWebAssemblySuspendError, (JSGlobalObject* globalO
 
 WebAssemblySuspendErrorConstructor* WebAssemblySuspendErrorConstructor::create(VM& vm, Structure* structure, WebAssemblySuspendErrorPrototype* thisPrototype)
 {
-    auto* constructor = new (NotNull, allocateCell<WebAssemblySuspendErrorConstructor>(vm)) WebAssemblySuspendErrorConstructor(vm, structure);
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callJSWebAssemblySuspendError, ImplementationVisibility::Public, constructJSWebAssemblySuspendError, 1, "SuspendError"_s);
+    auto* constructor = new (NotNull, allocateCell<WebAssemblySuspendErrorConstructor>(vm)) WebAssemblySuspendErrorConstructor(vm, executable, globalObject, structure);
     constructor->finishCreation(vm, thisPrototype);
     return constructor;
 }
 
 Structure* WebAssemblySuspendErrorConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
 void WebAssemblySuspendErrorConstructor::finishCreation(VM& vm, WebAssemblySuspendErrorPrototype* prototype)
 {
-    Base::finishCreation(vm, 1, "SuspendError"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum | PropertyAttribute::DontDelete);
 }
 
-WebAssemblySuspendErrorConstructor::WebAssemblySuspendErrorConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callJSWebAssemblySuspendError, constructJSWebAssemblySuspendError)
+WebAssemblySuspendErrorConstructor::WebAssemblySuspendErrorConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 

@@ -27,16 +27,16 @@
 
 #if ENABLE(WEBASSEMBLY)
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 #include "JSObject.h"
 
 namespace JSC {
 
 class WebAssemblyTablePrototype;
 
-class WebAssemblyTableConstructor final : public InternalFunction {
+class WebAssemblyTableConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags;
 
     static WebAssemblyTableConstructor* create(VM&, Structure*, WebAssemblyTablePrototype*);
@@ -45,10 +45,10 @@ public:
     DECLARE_INFO;
 
 private:
-    WebAssemblyTableConstructor(VM&, Structure*);
+    WebAssemblyTableConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, WebAssemblyTablePrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WebAssemblyTableConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WebAssemblyTableConstructor, JSFunction);
 
 } // namespace JSC
 

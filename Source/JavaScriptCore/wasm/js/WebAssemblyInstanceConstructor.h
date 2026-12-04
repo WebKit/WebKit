@@ -27,7 +27,7 @@
 
 #if ENABLE(WEBASSEMBLY)
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 #include "JSObject.h"
 
 namespace JSC {
@@ -36,9 +36,9 @@ class JSWebAssemblyInstance;
 class JSWebAssemblyModule;
 class WebAssemblyInstancePrototype;
 
-class WebAssemblyInstanceConstructor final : public InternalFunction {
+class WebAssemblyInstanceConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags;
 
     static WebAssemblyInstanceConstructor* create(VM&, Structure*, WebAssemblyInstancePrototype*);
@@ -49,10 +49,10 @@ public:
     static JSWebAssemblyInstance* createInstance(JSGlobalObject*, JSWebAssemblyModule*, JSObject* importObject, Structure*);
 
 private:
-    WebAssemblyInstanceConstructor(VM&, Structure*);
+    WebAssemblyInstanceConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, WebAssemblyInstancePrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WebAssemblyInstanceConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WebAssemblyInstanceConstructor, JSFunction);
 
 } // namespace JSC
 

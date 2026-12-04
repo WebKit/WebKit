@@ -21,7 +21,7 @@
 #pragma once
 
 #include "Error.h"
-#include "InternalFunction.h"
+#include "JSFunction.h"
 #include "NativeErrorPrototype.h"
 
 namespace JSC {
@@ -30,37 +30,32 @@ class ErrorInstance;
 class FunctionPrototype;
 class NativeErrorPrototype;
 
-class NativeErrorConstructorBase : public InternalFunction {
+class NativeErrorConstructorBase : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
 
     DECLARE_INFO;
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
 protected:
-    NativeErrorConstructorBase(VM& vm, Structure* structure, NativeFunction functionForCall, NativeFunction functionForConstruct)
-        : InternalFunction(vm, structure, functionForCall, functionForConstruct)
+    NativeErrorConstructorBase(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+        : Base(vm, executable, globalObject, structure)
     {
     }
 
-    void finishCreation(VM&, NativeErrorPrototype*, ErrorType);
+    void finishCreation(VM&, NativeErrorPrototype*);
 };
 
 template<ErrorType errorType>
 class NativeErrorConstructor final : public NativeErrorConstructorBase {
 public:
-    static NativeErrorConstructor* create(VM& vm, Structure* structure, NativeErrorPrototype* prototype)
-    {
-        NativeErrorConstructor* constructor = new (NotNull, allocateCell<NativeErrorConstructor>(vm)) NativeErrorConstructor(vm, structure);
-        constructor->finishCreation(vm, prototype, errorType);
-        return constructor;
-    }
+    static NativeErrorConstructor* create(VM&, Structure*, NativeErrorPrototype*);
 
     static EncodedJSValue callImpl(JSGlobalObject*, CallFrame*);
     static EncodedJSValue constructImpl(JSGlobalObject*, CallFrame*);
 private:
-    NativeErrorConstructor(VM&, Structure*);
+    NativeErrorConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
 };
 
 using EvalErrorConstructor = NativeErrorConstructor<ErrorType::EvalError>;
@@ -70,11 +65,11 @@ using SyntaxErrorConstructor = NativeErrorConstructor<ErrorType::SyntaxError>;
 using TypeErrorConstructor = NativeErrorConstructor<ErrorType::TypeError>;
 using URIErrorConstructor = NativeErrorConstructor<ErrorType::URIError>;
 
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(EvalErrorConstructor, InternalFunction);
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(RangeErrorConstructor, InternalFunction);
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(ReferenceErrorConstructor, InternalFunction);
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(SyntaxErrorConstructor, InternalFunction);
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(TypeErrorConstructor, InternalFunction);
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(URIErrorConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(EvalErrorConstructor, JSFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(RangeErrorConstructor, JSFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(ReferenceErrorConstructor, JSFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(SyntaxErrorConstructor, JSFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(TypeErrorConstructor, JSFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(URIErrorConstructor, JSFunction);
 
 } // namespace JSC

@@ -1808,7 +1808,8 @@ private:
                 break;
             }
 
-            case Construct: {
+            case Construct:
+            case DirectConstruct: {
                 Edge calleeNode = m_graph.child(node, 0);
                 Edge newTargetNode = m_graph.child(node, 1);
                 JSValue calleeValue = m_state.forNode(calleeNode).m_value;

@@ -38,8 +38,16 @@ namespace JSC {
 static JSC_DECLARE_HOST_FUNCTION(constructTypedArrayView);
 static JSC_DECLARE_HOST_FUNCTION(typedArrayConstructorOf);
 
-JSTypedArrayViewConstructor::JSTypedArrayViewConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, constructTypedArrayView, constructTypedArrayView)
+JSTypedArrayViewConstructor* JSTypedArrayViewConstructor::create(VM& vm, JSGlobalObject* globalObject, Structure* structure, JSTypedArrayViewPrototype* prototype)
+{
+    NativeExecutable* executable = vm.getHostFunction(constructTypedArrayView, ImplementationVisibility::Public, constructTypedArrayView, 0, "TypedArray"_s);
+    JSTypedArrayViewConstructor* result = new (NotNull, allocateCell<JSTypedArrayViewConstructor>(vm)) JSTypedArrayViewConstructor(vm, executable, globalObject, structure);
+    result->finishCreation(vm, globalObject, prototype);
+    return result;
+}
+
+JSTypedArrayViewConstructor::JSTypedArrayViewConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
@@ -47,7 +55,7 @@ const ClassInfo JSTypedArrayViewConstructor::s_info = { "Function"_s, &Base::s_i
 
 void JSTypedArrayViewConstructor::finishCreation(VM& vm, JSGlobalObject* globalObject, JSTypedArrayViewPrototype* prototype)
 {
-    Base::finishCreation(vm, 0, "TypedArray"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
     putDirectNonIndexAccessorWithoutTransition(vm, vm.propertyNames->speciesSymbol, globalObject->typedArraySpeciesGetterSetter(), PropertyAttribute::Accessor | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum);
 
@@ -59,7 +67,7 @@ void JSTypedArrayViewConstructor::finishCreation(VM& vm, JSGlobalObject* globalO
 Structure* JSTypedArrayViewConstructor::createStructure(
     VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
 JSC_DEFINE_HOST_FUNCTION(constructTypedArrayView, (JSGlobalObject* globalObject, CallFrame*))

@@ -26,31 +26,26 @@
 
 #pragma once
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class AsyncFunctionPrototype;
 
-class AsyncFunctionConstructor final : public InternalFunction {
+class AsyncFunctionConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
 
     DECLARE_INFO;
 
-    static AsyncFunctionConstructor* create(VM& vm, Structure* structure, AsyncFunctionPrototype* asyncFunctionPrototype)
-    {
-        AsyncFunctionConstructor* constructor = new (NotNull, allocateCell<AsyncFunctionConstructor>(vm)) AsyncFunctionConstructor(vm, structure);
-        constructor->finishCreation(vm, asyncFunctionPrototype);
-        return constructor;
-    }
+    static AsyncFunctionConstructor* create(VM&, Structure*, AsyncFunctionPrototype*);
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
 private:
-    AsyncFunctionConstructor(VM&, Structure*);
+    AsyncFunctionConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, AsyncFunctionPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(AsyncFunctionConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(AsyncFunctionConstructor, JSFunction);
 
 } // namespace JSC

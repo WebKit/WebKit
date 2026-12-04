@@ -26,7 +26,7 @@
 #pragma once
 
 #include <JavaScriptCore/ArrayBuffer.h>
-#include <JavaScriptCore/InternalFunction.h>
+#include <JavaScriptCore/JSFunction.h>
 
 namespace JSC {
 
@@ -34,17 +34,11 @@ class JSArrayBufferPrototype;
 class GetterSetter;
 
 template<ArrayBufferSharingMode sharingMode>
-class JSGenericArrayBufferConstructor final : public InternalFunction {
+class JSGenericArrayBufferConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
 
-    static JSGenericArrayBufferConstructor* create(VM& vm, Structure* structure, JSArrayBufferPrototype* prototype)
-    {
-        JSGenericArrayBufferConstructor* result =
-            new (NotNull, allocateCell<JSGenericArrayBufferConstructor>(vm)) JSGenericArrayBufferConstructor(vm, structure);
-        result->finishCreation(vm, prototype);
-        return result;
-    }
+    static JSGenericArrayBufferConstructor* create(VM&, Structure*, JSArrayBufferPrototype*);
 
     static Structure* createStructure(VM&, JSGlobalObject*, JSValue prototype);
     
@@ -54,14 +48,14 @@ public:
     static EncodedJSValue constructImpl(JSGlobalObject*, CallFrame*);
 
 private:
-    JSGenericArrayBufferConstructor(VM&, Structure*);
-    void finishCreation(VM&, JSArrayBufferPrototype*);
+    JSGenericArrayBufferConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
+    void finishCreation(VM&, JSGlobalObject*, JSArrayBufferPrototype*);
 };
 
 using JSArrayBufferConstructor = JSGenericArrayBufferConstructor<ArrayBufferSharingMode::Default>;
 using JSSharedArrayBufferConstructor = JSGenericArrayBufferConstructor<ArrayBufferSharingMode::Shared>;
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(JSArrayBufferConstructor, InternalFunction);
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(JSSharedArrayBufferConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(JSArrayBufferConstructor, JSFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(JSSharedArrayBufferConstructor, JSFunction);
 
 JSObject* constructArrayBufferWithSize(Structure*, size_t);
 

@@ -57,29 +57,31 @@ const ClassInfo TemporalInstantConstructor::s_info = { "Function"_s, &Base::s_in
 @end
 */
 
+static JSC_DECLARE_HOST_FUNCTION(callTemporalInstant);
+static JSC_DECLARE_HOST_FUNCTION(constructTemporalInstant);
+
 TemporalInstantConstructor* TemporalInstantConstructor::create(VM& vm, Structure* structure, TemporalInstantPrototype* instantPrototype)
 {
-    auto* constructor = new (NotNull, allocateCell<TemporalInstantConstructor>(vm)) TemporalInstantConstructor(vm, structure);
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callTemporalInstant, ImplementationVisibility::Public, constructTemporalInstant, 1, "Instant"_s);
+    auto* constructor = new (NotNull, allocateCell<TemporalInstantConstructor>(vm)) TemporalInstantConstructor(vm, executable, globalObject, structure);
     constructor->finishCreation(vm, instantPrototype);
     return constructor;
 }
 
 Structure* TemporalInstantConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
-static JSC_DECLARE_HOST_FUNCTION(callTemporalInstant);
-static JSC_DECLARE_HOST_FUNCTION(constructTemporalInstant);
-
-TemporalInstantConstructor::TemporalInstantConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callTemporalInstant, constructTemporalInstant)
+TemporalInstantConstructor::TemporalInstantConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void TemporalInstantConstructor::finishCreation(VM& vm, TemporalInstantPrototype* instantPrototype)
 {
-    Base::finishCreation(vm, 1, "Instant"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, instantPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 

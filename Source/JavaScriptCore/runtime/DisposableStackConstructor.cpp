@@ -26,13 +26,11 @@
 #include "config.h"
 #include "DisposableStackConstructor.h"
 
-#include "AbstractSlotVisitor.h"
 #include "BuiltinNames.h"
-#include "GetterSetter.h"
-#include "JSDisposableStack.h"
-#include "JSCInlines.h"
 #include "DisposableStackPrototype.h"
-#include "SlotVisitor.h"
+#include "GetterSetter.h"
+#include "JSCInlines.h"
+#include "JSDisposableStack.h"
 
 namespace JSC {
 
@@ -40,37 +38,28 @@ const ClassInfo DisposableStackConstructor::s_info = { "Function"_s, &Base::s_in
 
 Structure* DisposableStackConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
-DisposableStackConstructor* DisposableStackConstructor::create(VM& vm, JSGlobalObject* globalObject, Structure* structure, DisposableStackPrototype* disposableStackPrototype)
+void DisposableStackConstructor::finishCreation(VM& vm, DisposableStackPrototype* prototype)
 {
-    DisposableStackConstructor* constructor = new (NotNull, allocateCell<DisposableStackConstructor>(vm)) DisposableStackConstructor(vm, structure);
-    constructor->finishCreation(vm, globalObject, disposableStackPrototype);
-    return constructor;
-}
-
-void DisposableStackConstructor::finishCreation(VM& vm, JSGlobalObject*, DisposableStackPrototype* prototype)
-{
-    Base::finishCreation(vm, 0, vm.propertyNames->DisposableStack.string(), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, static_cast<unsigned>(PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly));
 }
-
-template<typename Visitor>
-void DisposableStackConstructor::visitChildrenImpl(JSCell* cell, Visitor& visitor)
-{
-    auto* thisObject = uncheckedDowncast<DisposableStackConstructor>(cell);
-    ASSERT_GC_OBJECT_INHERITS(thisObject, info());
-    Base::visitChildren(thisObject, visitor);
-}
-
-DEFINE_VISIT_CHILDREN(DisposableStackConstructor);
 
 static JSC_DECLARE_HOST_FUNCTION(callDisposableStack);
 static JSC_DECLARE_HOST_FUNCTION(constructDisposableStack);
 
-DisposableStackConstructor::DisposableStackConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callDisposableStack, constructDisposableStack)
+DisposableStackConstructor* DisposableStackConstructor::create(VM& vm, JSGlobalObject* globalObject, Structure* structure, DisposableStackPrototype* disposableStackPrototype)
+{
+    NativeExecutable* executable = vm.getHostFunction(callDisposableStack, ImplementationVisibility::Public, constructDisposableStack, 0, vm.propertyNames->DisposableStack.string());
+    DisposableStackConstructor* constructor = new (NotNull, allocateCell<DisposableStackConstructor>(vm)) DisposableStackConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, disposableStackPrototype);
+    return constructor;
+}
+
+DisposableStackConstructor::DisposableStackConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 

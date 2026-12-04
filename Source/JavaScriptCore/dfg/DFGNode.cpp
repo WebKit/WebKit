@@ -289,7 +289,7 @@ void Node::convertToNewArrayWithButterfly(Edge size, Node* butterfly)
 
 void Node::convertToNewArrayWithSizeAndStructure(Graph& graph, RegisteredStructure structure)
 {
-    ASSERT(op() == Construct);
+    ASSERT(op() == Construct || op() == DirectConstruct);
     Node* node = graph.child(this, 2).node();
     setOpAndDefaultFlags(NewArrayWithSizeAndStructure);
     children.reset();

@@ -52,29 +52,31 @@ const ClassInfo IntlNumberFormatConstructor::s_info = { "Function"_s, &Base::s_i
 @end
 */
 
-IntlNumberFormatConstructor* IntlNumberFormatConstructor::create(VM& vm, Structure* structure, IntlNumberFormatPrototype* numberFormatPrototype)
-{
-    IntlNumberFormatConstructor* constructor = new (NotNull, allocateCell<IntlNumberFormatConstructor>(vm)) IntlNumberFormatConstructor(vm, structure);
-    constructor->finishCreation(vm, numberFormatPrototype);
-    return constructor;
-}
-
 Structure* IntlNumberFormatConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
 static JSC_DECLARE_HOST_FUNCTION(callIntlNumberFormat);
 static JSC_DECLARE_HOST_FUNCTION(constructIntlNumberFormat);
 
-IntlNumberFormatConstructor::IntlNumberFormatConstructor(VM& vm, Structure* structure)
-    : InternalFunction(vm, structure, callIntlNumberFormat, constructIntlNumberFormat)
+IntlNumberFormatConstructor* IntlNumberFormatConstructor::create(VM& vm, Structure* structure, IntlNumberFormatPrototype* numberFormatPrototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callIntlNumberFormat, ImplementationVisibility::Public, constructIntlNumberFormat, 0, vm.propertyNames->NumberFormat.string());
+    IntlNumberFormatConstructor* constructor = new (NotNull, allocateCell<IntlNumberFormatConstructor>(vm)) IntlNumberFormatConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, numberFormatPrototype);
+    return constructor;
+}
+
+IntlNumberFormatConstructor::IntlNumberFormatConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void IntlNumberFormatConstructor::finishCreation(VM& vm, IntlNumberFormatPrototype* numberFormatPrototype)
 {
-    Base::finishCreation(vm, 0, "NumberFormat"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, numberFormatPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 

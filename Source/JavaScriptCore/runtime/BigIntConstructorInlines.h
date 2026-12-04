@@ -33,7 +33,7 @@ namespace JSC {
 
 inline Structure* BigIntConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue proto)
 {
-    return Structure::create(vm, globalObject, proto, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, proto, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
 } // namespace JSC

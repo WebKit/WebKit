@@ -56,24 +56,26 @@ JSC_DEFINE_HOST_FUNCTION(callJSWebAssemblyArray, (JSGlobalObject* globalObject, 
 
 WebAssemblyArrayConstructor* WebAssemblyArrayConstructor::create(VM& vm, Structure* structure, WebAssemblyArrayPrototype* thisPrototype)
 {
-    auto* constructor = new (NotNull, allocateCell<WebAssemblyArrayConstructor>(vm)) WebAssemblyArrayConstructor(vm, structure);
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callJSWebAssemblyArray, ImplementationVisibility::Public, constructJSWebAssemblyArray, 1, vm.propertyNames->Array.string());
+    auto* constructor = new (NotNull, allocateCell<WebAssemblyArrayConstructor>(vm)) WebAssemblyArrayConstructor(vm, executable, globalObject, structure);
     constructor->finishCreation(vm, thisPrototype);
     return constructor;
 }
 
 Structure* WebAssemblyArrayConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
 void WebAssemblyArrayConstructor::finishCreation(VM& vm, WebAssemblyArrayPrototype* prototype)
 {
-    Base::finishCreation(vm, 1, "Array"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum | PropertyAttribute::DontDelete);
 }
 
-WebAssemblyArrayConstructor::WebAssemblyArrayConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callJSWebAssemblyArray, constructJSWebAssemblyArray)
+WebAssemblyArrayConstructor::WebAssemblyArrayConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 

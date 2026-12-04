@@ -25,32 +25,27 @@
 
 #pragma once
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class WeakMapPrototype;
 class GetterSetter;
 
-class WeakMapConstructor final : public InternalFunction {
+class WeakMapConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
 
-    static WeakMapConstructor* create(VM& vm, Structure* structure, WeakMapPrototype* prototype)
-    {
-        WeakMapConstructor* constructor = new (NotNull, allocateCell<WeakMapConstructor>(vm)) WeakMapConstructor(vm, structure);
-        constructor->finishCreation(vm, prototype);
-        return constructor;
-    }
+    static WeakMapConstructor* create(VM&, Structure*, WeakMapPrototype*);
 
     DECLARE_INFO;
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
 private:
-    WeakMapConstructor(VM&, Structure*);
+    WeakMapConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, WeakMapPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WeakMapConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WeakMapConstructor, JSFunction);
 
 } // namespace JSC

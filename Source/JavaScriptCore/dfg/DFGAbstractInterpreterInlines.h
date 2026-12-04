@@ -5584,7 +5584,8 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
     case PhantomLocal:
         break;
 
-    case Construct: {
+    case Construct:
+    case DirectConstruct: {
         Edge calleeNode = m_graph.child(node, 0);
         Edge newTargetNode = m_graph.child(node, 1);
         JSValue calleeValue = forNode(calleeNode).m_value;
@@ -5645,7 +5646,6 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
     case TailCallForwardVarargsInlinedCaller:
     case CallDirectEval:
     case DirectCall:
-    case DirectConstruct:
     case DirectTailCallInlinedCaller:
     case CallCustomAccessorGetter:
     case CallCustomAccessorSetter:

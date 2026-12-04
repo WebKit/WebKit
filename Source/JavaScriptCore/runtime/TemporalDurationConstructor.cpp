@@ -53,29 +53,31 @@ const ClassInfo TemporalDurationConstructor::s_info = { "Function"_s, &Base::s_i
 @end
 */
 
+static JSC_DECLARE_HOST_FUNCTION(callTemporalDuration);
+static JSC_DECLARE_HOST_FUNCTION(constructTemporalDuration);
+
 TemporalDurationConstructor* TemporalDurationConstructor::create(VM& vm, Structure* structure, TemporalDurationPrototype* durationPrototype)
 {
-    auto* constructor = new (NotNull, allocateCell<TemporalDurationConstructor>(vm)) TemporalDurationConstructor(vm, structure);
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callTemporalDuration, ImplementationVisibility::Public, constructTemporalDuration, 0, "Duration"_s);
+    auto* constructor = new (NotNull, allocateCell<TemporalDurationConstructor>(vm)) TemporalDurationConstructor(vm, executable, globalObject, structure);
     constructor->finishCreation(vm, durationPrototype);
     return constructor;
 }
 
 Structure* TemporalDurationConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
-static JSC_DECLARE_HOST_FUNCTION(callTemporalDuration);
-static JSC_DECLARE_HOST_FUNCTION(constructTemporalDuration);
-
-TemporalDurationConstructor::TemporalDurationConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callTemporalDuration, constructTemporalDuration)
+TemporalDurationConstructor::TemporalDurationConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void TemporalDurationConstructor::finishCreation(VM& vm, TemporalDurationPrototype* durationPrototype)
 {
-    Base::finishCreation(vm, 0, "Duration"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, durationPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 

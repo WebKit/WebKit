@@ -25,34 +25,29 @@
 
 #pragma once
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class MapPrototype;
 class GetterSetter;
 
-class MapConstructor final : public InternalFunction {
+class MapConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
 
-    static MapConstructor* create(VM& vm, Structure* structure, MapPrototype* mapPrototype)
-    {
-        MapConstructor* constructor = new (NotNull, allocateCell<MapConstructor>(vm)) MapConstructor(vm, structure);
-        constructor->finishCreation(vm, mapPrototype);
-        return constructor;
-    }
+    static MapConstructor* create(VM&, Structure*, MapPrototype*);
 
     DECLARE_INFO;
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
 private:
-    MapConstructor(VM&, Structure*);
+    MapConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
 
     void finishCreation(VM&, MapPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(MapConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(MapConstructor, JSFunction);
 
 JSC_DECLARE_HOST_FUNCTION(mapPrivateFuncMapIterationNext);
 JSC_DECLARE_HOST_FUNCTION(mapPrivateFuncMapIterationEntry);

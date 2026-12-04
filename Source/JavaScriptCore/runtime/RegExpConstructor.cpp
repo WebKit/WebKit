@@ -50,7 +50,7 @@ static JSC_DECLARE_CUSTOM_SETTER(setRegExpConstructorMultiline);
 
 namespace JSC {
 
-const ClassInfo RegExpConstructor::s_info = { "Function"_s, &InternalFunction::s_info, &regExpConstructorTable, nullptr, CREATE_METHOD_TABLE(RegExpConstructor) };
+const ClassInfo RegExpConstructor::s_info = { "Function"_s, &Base::s_info, &regExpConstructorTable, nullptr, CREATE_METHOD_TABLE(RegExpConstructor) };
 
 /* Source for RegExpConstructor.lut.h
 @begin regExpConstructorTable
@@ -78,18 +78,26 @@ const ClassInfo RegExpConstructor::s_info = { "Function"_s, &InternalFunction::s
 @end
 */
 
-
 static JSC_DECLARE_HOST_FUNCTION(callRegExpConstructor);
 static JSC_DECLARE_HOST_FUNCTION(constructWithRegExpConstructor);
 
-RegExpConstructor::RegExpConstructor(VM& vm, Structure* structure)
-    : InternalFunction(vm, structure, callRegExpConstructor, constructWithRegExpConstructor)
+RegExpConstructor* RegExpConstructor::create(VM& vm, Structure* structure, RegExpPrototype* regExpPrototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callRegExpConstructor, ImplementationVisibility::Public, constructWithRegExpConstructor, 2, vm.propertyNames->RegExp.string());
+    RegExpConstructor* constructor = new (NotNull, allocateCell<RegExpConstructor>(vm)) RegExpConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, regExpPrototype);
+    return constructor;
+}
+
+RegExpConstructor::RegExpConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void RegExpConstructor::finishCreation(VM& vm, RegExpPrototype* regExpPrototype)
 {
-    Base::finishCreation(vm, 2, vm.propertyNames->RegExp.string(), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, regExpPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);

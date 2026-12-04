@@ -2275,13 +2275,8 @@ capitalName ## Constructor* lowerName ## Constructor = featureFlag ? capitalName
         // overridden so the C++ split fast path can skip the species-construction step
         // performed by the JS regExpPrototypeSplit builtin.
         RegExpConstructor* regExpConstructor = m_regExpConstructor.get();
-        PropertySlot speciesSlot(regExpConstructor, PropertySlot::InternalMethodType::VMInquiry, &vm);
-        bool found = regExpConstructor->getOwnPropertySlot(regExpConstructor, this, vm.propertyNames->speciesSymbol, speciesSlot);
-        speciesSlot.disallowVMEntry.reset();
-        if (found && speciesSlot.isAccessor()) {
-            GetterSetter* speciesGetterSetter = speciesSlot.getterSetter();
+        if (auto* speciesGetterSetter = dynamicDowncast<GetterSetter>(regExpConstructor->getDirect(vm, vm.propertyNames->speciesSymbol)))
             tryInstallSpeciesWatchpoint(m_regExpPrototype.get(), regExpConstructor, m_regExpPrototypeConstructorWatchpoint, m_regExpConstructorSpeciesWatchpoint, m_regExpSpeciesWatchpointSet, HasSpeciesProperty::Yes, speciesGetterSetter);
-        }
         catchScope.assertNoException();
     }
 
@@ -3453,9 +3448,9 @@ void JSGlobalObject::tryInstallTypedArraySpeciesWatchpoint(TypedArrayType type)
 void JSGlobalObject::installTypedArrayConstructorSpeciesWatchpoint(JSTypedArrayViewConstructor* constructor)
 {
     VM& vm = this->vm();
-    PropertySlot slot(constructor, PropertySlot::InternalMethodType::VMInquiry, &vm);
-    constructor->getOwnPropertySlot(constructor, this, vm.propertyNames->speciesSymbol.impl(), slot);
-    constructor->structure()->startWatchingPropertyForReplacements(vm, slot.cachedOffset());
+    PropertyOffset offset = constructor->getDirectOffset(vm, vm.propertyNames->speciesSymbol.impl());
+    ASSERT(isValidOffset(offset));
+    constructor->structure()->startWatchingPropertyForReplacements(vm, offset);
     ObjectPropertyCondition speciesCondition = ObjectPropertyCondition::equivalence(vm, nullptr, constructor, vm.propertyNames->speciesSymbol.impl(), typedArraySpeciesGetterSetter());
     m_typedArrayConstructorSpeciesWatchpoint = makeUnique<ObjectPropertyChangeAdaptiveWatchpoint<InlineWatchpointSet>>(this, speciesCondition, m_typedArrayConstructorSpeciesWatchpointSet);
     m_typedArrayConstructorSpeciesWatchpoint->install(vm);

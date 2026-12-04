@@ -908,7 +908,7 @@ public:
 
     void convertToNewObject(RegisteredStructure structure)
     {
-        ASSERT(m_op == CallObjectConstructor || m_op == CreateThis || m_op == ObjectCreate || m_op == Construct);
+        ASSERT(m_op == CallObjectConstructor || m_op == CreateThis || m_op == ObjectCreate || m_op == Construct || m_op == DirectConstruct);
         setOpAndDefaultFlags(NewObject);
         children.reset();
         m_opInfo = structure;

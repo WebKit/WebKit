@@ -67,6 +67,7 @@ public:
     template<typename CellType, SubspaceAccess>
     static GCClient::IsoSubspace* subspaceFor(VM& vm)
     {
+        static_assert(sizeof(CellType) == sizeof(JSFunction), "JSFunction subclasses that add fields need to override subspaceFor<>()");
         return &vm.functionSpace();
     }
     

@@ -20,7 +20,7 @@
 
 #pragma once
 
-#include <JavaScriptCore/InternalFunction.h>
+#include <JavaScriptCore/JSFunction.h>
 #include <JavaScriptCore/ParserModes.h>
 
 namespace WTF {
@@ -33,26 +33,21 @@ class FunctionPrototype;
 class SourceOrigin;
 class SourceTaintedness;
 
-class FunctionConstructor final : public InternalFunction {
+class FunctionConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
 
-    static FunctionConstructor* create(VM& vm, Structure* structure, FunctionPrototype* functionPrototype)
-    {
-        FunctionConstructor* constructor = new (NotNull, allocateCell<FunctionConstructor>(vm)) FunctionConstructor(vm, structure);
-        constructor->finishCreation(vm, functionPrototype);
-        return constructor;
-    }
+    static FunctionConstructor* create(VM&, Structure*, FunctionPrototype*);
 
     DECLARE_INFO;
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
 private:
-    FunctionConstructor(VM&, Structure*);
+    FunctionConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, FunctionPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(FunctionConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(FunctionConstructor, JSFunction);
 
 
 ASCIILiteral functionConstructorPrefix(FunctionConstructionMode);

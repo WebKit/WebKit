@@ -25,16 +25,16 @@
 
 #pragma once
 
-#include "InternalFunction.h"
 #include "IntlObject.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class IntlLocalePrototype;
 
-class IntlLocaleConstructor final : public InternalFunction {
+class IntlLocaleConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags;
 
     static IntlLocaleConstructor* create(VM&, Structure*, IntlLocalePrototype*);
@@ -43,9 +43,9 @@ public:
     DECLARE_INFO;
 
 private:
-    IntlLocaleConstructor(VM&, Structure*);
+    IntlLocaleConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, IntlLocalePrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(IntlLocaleConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(IntlLocaleConstructor, JSFunction);
 
 } // namespace JSC

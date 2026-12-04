@@ -50,29 +50,31 @@ const ClassInfo IntlDurationFormatConstructor::s_info = { "Function"_s, &Base::s
 @end
 */
 
-IntlDurationFormatConstructor* IntlDurationFormatConstructor::create(VM& vm, Structure* structure, IntlDurationFormatPrototype* durationFormatPrototype)
-{
-    auto* constructor = new (NotNull, allocateCell<IntlDurationFormatConstructor>(vm)) IntlDurationFormatConstructor(vm, structure);
-    constructor->finishCreation(vm, durationFormatPrototype);
-    return constructor;
-}
-
 Structure* IntlDurationFormatConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
 static JSC_DECLARE_HOST_FUNCTION(callIntlDurationFormat);
 static JSC_DECLARE_HOST_FUNCTION(constructIntlDurationFormat);
 
-IntlDurationFormatConstructor::IntlDurationFormatConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callIntlDurationFormat, constructIntlDurationFormat)
+IntlDurationFormatConstructor* IntlDurationFormatConstructor::create(VM& vm, Structure* structure, IntlDurationFormatPrototype* durationFormatPrototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callIntlDurationFormat, ImplementationVisibility::Public, constructIntlDurationFormat, 0, vm.propertyNames->DurationFormat.string());
+    auto* constructor = new (NotNull, allocateCell<IntlDurationFormatConstructor>(vm)) IntlDurationFormatConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, durationFormatPrototype);
+    return constructor;
+}
+
+IntlDurationFormatConstructor::IntlDurationFormatConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void IntlDurationFormatConstructor::finishCreation(VM& vm, IntlDurationFormatPrototype* durationFormatPrototype)
 {
-    Base::finishCreation(vm, 0, "DurationFormat"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, durationFormatPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
     durationFormatPrototype->putDirectWithoutTransition(vm, vm.propertyNames->constructor, this, static_cast<unsigned>(PropertyAttribute::DontEnum));
 }

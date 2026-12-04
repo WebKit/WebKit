@@ -25,26 +25,25 @@
 
 #pragma once
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class AsyncDisposableStackPrototype;
 
-class AsyncDisposableStackConstructor final : public InternalFunction {
+class AsyncDisposableStackConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
 
     static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
     static AsyncDisposableStackConstructor* create(VM&, JSGlobalObject*, Structure*, AsyncDisposableStackPrototype*);
 
     DECLARE_INFO;
-    DECLARE_VISIT_CHILDREN;
 private:
-    AsyncDisposableStackConstructor(VM&, Structure*);
+    AsyncDisposableStackConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
 
-    void finishCreation(VM&, JSGlobalObject*, AsyncDisposableStackPrototype*);
+    void finishCreation(VM&, AsyncDisposableStackPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(AsyncDisposableStackConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(AsyncDisposableStackConstructor, JSFunction);
 
 } // namespace JSC

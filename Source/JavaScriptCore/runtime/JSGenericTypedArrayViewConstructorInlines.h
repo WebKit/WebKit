@@ -46,15 +46,15 @@
 namespace JSC {
 
 template<typename ViewClass>
-JSGenericTypedArrayViewConstructor<ViewClass>::JSGenericTypedArrayViewConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callConstructor(), constructConstructor())
+JSGenericTypedArrayViewConstructor<ViewClass>::JSGenericTypedArrayViewConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 template<typename ViewClass>
-void JSGenericTypedArrayViewConstructor<ViewClass>::finishCreation(VM& vm, JSGlobalObject* globalObject, JSObject* prototype, const String& name)
+void JSGenericTypedArrayViewConstructor<ViewClass>::finishCreation(VM& vm, JSGlobalObject* globalObject, JSObject* prototype)
 {
-    Base::finishCreation(vm, ViewClass::TypedArrayStorageType == TypeDataView ? 1 : 3, name, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
     putDirectWithoutTransition(vm, vm.propertyNames->BYTES_PER_ELEMENT, jsNumber(ViewClass::elementSize), PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly | PropertyAttribute::DontDelete);
 
@@ -65,15 +65,11 @@ void JSGenericTypedArrayViewConstructor<ViewClass>::finishCreation(VM& vm, JSGlo
 }
 
 template<typename ViewClass>
-JSGenericTypedArrayViewConstructor<ViewClass>*
-JSGenericTypedArrayViewConstructor<ViewClass>::create(
-    VM& vm, JSGlobalObject* globalObject, Structure* structure, JSObject* prototype,
-    const String& name)
+JSGenericTypedArrayViewConstructor<ViewClass>* JSGenericTypedArrayViewConstructor<ViewClass>::create(VM& vm, JSGlobalObject* globalObject, Structure* structure, JSObject* prototype, const String& name)
 {
-    JSGenericTypedArrayViewConstructor* result =
-        new (NotNull, allocateCell<JSGenericTypedArrayViewConstructor>(vm))
-        JSGenericTypedArrayViewConstructor(vm, structure);
-    result->finishCreation(vm, globalObject, prototype, name);
+    NativeExecutable* executable = vm.getHostFunction(callConstructor(), ImplementationVisibility::Public, constructConstructor(), ViewClass::TypedArrayStorageType == TypeDataView ? 1 : 3, name);
+    JSGenericTypedArrayViewConstructor* result = new (NotNull, allocateCell<JSGenericTypedArrayViewConstructor>(vm)) JSGenericTypedArrayViewConstructor(vm, executable, globalObject, structure);
+    result->finishCreation(vm, globalObject, prototype);
     return result;
 }
 
@@ -82,7 +78,7 @@ Structure* JSGenericTypedArrayViewConstructor<ViewClass>::createStructure(
     VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
     return Structure::create(
-        vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+        vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
 // https://tc39.es/ecma262/#sec-initializetypedarrayfromlist

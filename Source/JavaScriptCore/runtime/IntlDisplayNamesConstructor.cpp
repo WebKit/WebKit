@@ -50,29 +50,31 @@ const ClassInfo IntlDisplayNamesConstructor::s_info = { "Function"_s, &Base::s_i
 @end
 */
 
-IntlDisplayNamesConstructor* IntlDisplayNamesConstructor::create(VM& vm, Structure* structure, IntlDisplayNamesPrototype* displayNamesPrototype)
-{
-    auto* constructor = new (NotNull, allocateCell<IntlDisplayNamesConstructor>(vm)) IntlDisplayNamesConstructor(vm, structure);
-    constructor->finishCreation(vm, displayNamesPrototype);
-    return constructor;
-}
-
 Structure* IntlDisplayNamesConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
 static JSC_DECLARE_HOST_FUNCTION(callIntlDisplayNames);
 static JSC_DECLARE_HOST_FUNCTION(constructIntlDisplayNames);
 
-IntlDisplayNamesConstructor::IntlDisplayNamesConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callIntlDisplayNames, constructIntlDisplayNames)
+IntlDisplayNamesConstructor* IntlDisplayNamesConstructor::create(VM& vm, Structure* structure, IntlDisplayNamesPrototype* displayNamesPrototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callIntlDisplayNames, ImplementationVisibility::Public, constructIntlDisplayNames, 2, vm.propertyNames->DisplayNames.string());
+    auto* constructor = new (NotNull, allocateCell<IntlDisplayNamesConstructor>(vm)) IntlDisplayNamesConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, displayNamesPrototype);
+    return constructor;
+}
+
+IntlDisplayNamesConstructor::IntlDisplayNamesConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void IntlDisplayNamesConstructor::finishCreation(VM& vm, IntlDisplayNamesPrototype* displayNamesPrototype)
 {
-    Base::finishCreation(vm, 2, "DisplayNames"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, displayNamesPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
     displayNamesPrototype->putDirectWithoutTransition(vm, vm.propertyNames->constructor, this, static_cast<unsigned>(PropertyAttribute::DontEnum));
 }
@@ -121,6 +123,5 @@ JSC_DEFINE_HOST_FUNCTION(intlDisplayNamesConstructorSupportedLocalesOf, (JSGloba
     // 3. Return SupportedLocales(availableLocales, requestedLocales, options).
     RELEASE_AND_RETURN(scope, JSValue::encode(supportedLocales(globalObject, availableLocales, requestedLocales, callFrame->argument(1))));
 }
-
 
 } // namespace JSC

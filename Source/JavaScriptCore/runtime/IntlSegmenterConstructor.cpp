@@ -50,29 +50,31 @@ const ClassInfo IntlSegmenterConstructor::s_info = { "Function"_s, &Base::s_info
 @end
 */
 
-IntlSegmenterConstructor* IntlSegmenterConstructor::create(VM& vm, Structure* structure, IntlSegmenterPrototype* segmenterPrototype)
-{
-    auto* constructor = new (NotNull, allocateCell<IntlSegmenterConstructor>(vm)) IntlSegmenterConstructor(vm, structure);
-    constructor->finishCreation(vm, segmenterPrototype);
-    return constructor;
-}
-
 Structure* IntlSegmenterConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
 static JSC_DECLARE_HOST_FUNCTION(callIntlSegmenter);
 static JSC_DECLARE_HOST_FUNCTION(constructIntlSegmenter);
 
-IntlSegmenterConstructor::IntlSegmenterConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callIntlSegmenter, constructIntlSegmenter)
+IntlSegmenterConstructor* IntlSegmenterConstructor::create(VM& vm, Structure* structure, IntlSegmenterPrototype* segmenterPrototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callIntlSegmenter, ImplementationVisibility::Public, constructIntlSegmenter, 0, vm.propertyNames->Segmenter.string());
+    auto* constructor = new (NotNull, allocateCell<IntlSegmenterConstructor>(vm)) IntlSegmenterConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, segmenterPrototype);
+    return constructor;
+}
+
+IntlSegmenterConstructor::IntlSegmenterConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void IntlSegmenterConstructor::finishCreation(VM& vm, IntlSegmenterPrototype* segmenterPrototype)
 {
-    Base::finishCreation(vm, 0, "Segmenter"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, segmenterPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
     segmenterPrototype->putDirectWithoutTransition(vm, vm.propertyNames->constructor, this, static_cast<unsigned>(PropertyAttribute::DontEnum));
 }
@@ -120,6 +122,5 @@ JSC_DEFINE_HOST_FUNCTION(intlSegmenterConstructorSupportedLocalesOf, (JSGlobalOb
     // 3. Return SupportedLocales(availableLocales, requestedLocales, options).
     RELEASE_AND_RETURN(scope, JSValue::encode(supportedLocales(globalObject, availableLocales, requestedLocales, callFrame->argument(1))));
 }
-
 
 } // namespace JSC

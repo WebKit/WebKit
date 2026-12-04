@@ -57,29 +57,31 @@ const ClassInfo TemporalZonedDateTimeConstructor::s_info = { "Function"_s, &Base
 @end
 */
 
+static JSC_DECLARE_HOST_FUNCTION(callTemporalZonedDateTime);
+static JSC_DECLARE_HOST_FUNCTION(constructTemporalZonedDateTime);
+
 TemporalZonedDateTimeConstructor* TemporalZonedDateTimeConstructor::create(VM& vm, Structure* structure, TemporalZonedDateTimePrototype* zonedDateTimePrototype)
 {
-    auto* constructor = new (NotNull, allocateCell<TemporalZonedDateTimeConstructor>(vm)) TemporalZonedDateTimeConstructor(vm, structure);
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callTemporalZonedDateTime, ImplementationVisibility::Public, constructTemporalZonedDateTime, 2, "ZonedDateTime"_s);
+    auto* constructor = new (NotNull, allocateCell<TemporalZonedDateTimeConstructor>(vm)) TemporalZonedDateTimeConstructor(vm, executable, globalObject, structure);
     constructor->finishCreation(vm, zonedDateTimePrototype);
     return constructor;
 }
 
 Structure* TemporalZonedDateTimeConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
-static JSC_DECLARE_HOST_FUNCTION(callTemporalZonedDateTime);
-static JSC_DECLARE_HOST_FUNCTION(constructTemporalZonedDateTime);
-
-TemporalZonedDateTimeConstructor::TemporalZonedDateTimeConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callTemporalZonedDateTime, constructTemporalZonedDateTime)
+TemporalZonedDateTimeConstructor::TemporalZonedDateTimeConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void TemporalZonedDateTimeConstructor::finishCreation(VM& vm, TemporalZonedDateTimePrototype* zonedDateTimePrototype)
 {
-    Base::finishCreation(vm, 2, "ZonedDateTime"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, zonedDateTimePrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 

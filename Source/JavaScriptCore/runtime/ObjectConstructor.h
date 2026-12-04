@@ -21,7 +21,7 @@
 #pragma once
 
 #include <JavaScriptCore/CommonIdentifiers.h>
-#include <JavaScriptCore/InternalFunction.h>
+#include <JavaScriptCore/JSFunction.h>
 #include <JavaScriptCore/JSGlobalObject.h>
 #include <JavaScriptCore/ObjectPrototype.h>
 #include <JavaScriptCore/VM.h>
@@ -36,27 +36,22 @@ JSC_DECLARE_HOST_FUNCTION(objectConstructorKeys);
 
 class ObjectPrototype;
 
-class ObjectConstructor final : public JSC::InternalFunction {
+class ObjectConstructor final : public JSFunction {
 public:
-    typedef JSC::InternalFunction Base;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
-    static ObjectConstructor* create(VM& vm, JSGlobalObject* globalObject, Structure* structure, ObjectPrototype* objectPrototype)
-    {
-        ObjectConstructor* constructor = new (NotNull, allocateCell<ObjectConstructor>(vm)) ObjectConstructor(vm, structure);
-        constructor->finishCreation(vm, globalObject, objectPrototype);
-        return constructor;
-    }
+    static ObjectConstructor* create(VM&, JSGlobalObject*, Structure*, ObjectPrototype*);
 
     DECLARE_INFO;
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
 private:
-    ObjectConstructor(VM&, Structure*);
+    ObjectConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, JSGlobalObject*, ObjectPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(ObjectConstructor, JSC::InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(ObjectConstructor, JSFunction);
 
 inline JSFinalObject* constructEmptyObject(VM& vm, Structure* structure)
 {

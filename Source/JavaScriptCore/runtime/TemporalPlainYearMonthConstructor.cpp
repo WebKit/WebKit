@@ -53,29 +53,31 @@ const ClassInfo TemporalPlainYearMonthConstructor::s_info = { "Function"_s, &Bas
 @end
 */
 
+static JSC_DECLARE_HOST_FUNCTION(callTemporalPlainYearMonth);
+static JSC_DECLARE_HOST_FUNCTION(constructTemporalPlainYearMonth);
+
 TemporalPlainYearMonthConstructor* TemporalPlainYearMonthConstructor::create(VM& vm, Structure* structure, TemporalPlainYearMonthPrototype* plainDatePrototype)
 {
-    auto* constructor = new (NotNull, allocateCell<TemporalPlainYearMonthConstructor>(vm)) TemporalPlainYearMonthConstructor(vm, structure);
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callTemporalPlainYearMonth, ImplementationVisibility::Public, constructTemporalPlainYearMonth, 2, "PlainYearMonth"_s);
+    auto* constructor = new (NotNull, allocateCell<TemporalPlainYearMonthConstructor>(vm)) TemporalPlainYearMonthConstructor(vm, executable, globalObject, structure);
     constructor->finishCreation(vm, plainDatePrototype);
     return constructor;
 }
 
 Structure* TemporalPlainYearMonthConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
-static JSC_DECLARE_HOST_FUNCTION(callTemporalPlainYearMonth);
-static JSC_DECLARE_HOST_FUNCTION(constructTemporalPlainYearMonth);
-
-TemporalPlainYearMonthConstructor::TemporalPlainYearMonthConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callTemporalPlainYearMonth, constructTemporalPlainYearMonth)
+TemporalPlainYearMonthConstructor::TemporalPlainYearMonthConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void TemporalPlainYearMonthConstructor::finishCreation(VM& vm, TemporalPlainYearMonthPrototype* plainYearMonthPrototype)
 {
-    Base::finishCreation(vm, 2, "PlainYearMonth"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, plainYearMonthPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 

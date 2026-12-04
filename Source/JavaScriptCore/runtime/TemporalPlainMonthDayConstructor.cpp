@@ -53,29 +53,31 @@ const ClassInfo TemporalPlainMonthDayConstructor::s_info = { "Function"_s, &Base
 @end
 */
 
+static JSC_DECLARE_HOST_FUNCTION(callTemporalPlainMonthDay);
+static JSC_DECLARE_HOST_FUNCTION(constructTemporalPlainMonthDay);
+
 TemporalPlainMonthDayConstructor* TemporalPlainMonthDayConstructor::create(VM& vm, Structure* structure, TemporalPlainMonthDayPrototype* plainDatePrototype)
 {
-    auto* constructor = new (NotNull, allocateCell<TemporalPlainMonthDayConstructor>(vm)) TemporalPlainMonthDayConstructor(vm, structure);
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callTemporalPlainMonthDay, ImplementationVisibility::Public, constructTemporalPlainMonthDay, 2, "PlainMonthDay"_s);
+    auto* constructor = new (NotNull, allocateCell<TemporalPlainMonthDayConstructor>(vm)) TemporalPlainMonthDayConstructor(vm, executable, globalObject, structure);
     constructor->finishCreation(vm, plainDatePrototype);
     return constructor;
 }
 
 Structure* TemporalPlainMonthDayConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
-static JSC_DECLARE_HOST_FUNCTION(callTemporalPlainMonthDay);
-static JSC_DECLARE_HOST_FUNCTION(constructTemporalPlainMonthDay);
-
-TemporalPlainMonthDayConstructor::TemporalPlainMonthDayConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callTemporalPlainMonthDay, constructTemporalPlainMonthDay)
+TemporalPlainMonthDayConstructor::TemporalPlainMonthDayConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void TemporalPlainMonthDayConstructor::finishCreation(VM& vm, TemporalPlainMonthDayPrototype* plainMonthDayPrototype)
 {
-    Base::finishCreation(vm, 2, "PlainMonthDay"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, plainMonthDayPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 

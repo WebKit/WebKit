@@ -56,8 +56,17 @@ const ClassInfo SymbolConstructor::s_info = { "Function"_s, &Base::s_info, &symb
 static JSC_DECLARE_HOST_FUNCTION(callSymbol);
 static JSC_DECLARE_HOST_FUNCTION(constructSymbol);
 
-SymbolConstructor::SymbolConstructor(VM& vm, Structure* structure)
-    : InternalFunction(vm, structure, callSymbol, constructSymbol)
+SymbolConstructor* SymbolConstructor::create(VM& vm, Structure* structure, SymbolPrototype* prototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callSymbol, ImplementationVisibility::Public, constructSymbol, 0, vm.propertyNames->Symbol.string());
+    SymbolConstructor* constructor = new (NotNull, allocateCell<SymbolConstructor>(vm)) SymbolConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, prototype);
+    return constructor;
+}
+
+SymbolConstructor::SymbolConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
@@ -66,7 +75,7 @@ putDirectWithoutTransition(vm, Identifier::fromString(vm, #name ""_s), Symbol::c
 
 void SymbolConstructor::finishCreation(VM& vm, SymbolPrototype* prototype)
 {
-    Base::finishCreation(vm, 0, vm.propertyNames->Symbol.string(), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_WELL_KNOWN_SYMBOL(INITIALIZE_WELL_KNOWN_SYMBOLS)

@@ -26,33 +26,28 @@
 
 #pragma once
 
-#include <JavaScriptCore/InternalFunction.h>
+#include <JavaScriptCore/JSFunction.h>
 
 namespace JSC {
 
 class BigIntPrototype;
 class GetterSetter;
 
-class BigIntConstructor final : public InternalFunction {
+class BigIntConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
-    static BigIntConstructor* create(VM& vm, Structure* structure, BigIntPrototype* bigIntPrototype)
-    {
-        BigIntConstructor* constructor = new (NotNull, allocateCell<BigIntConstructor>(vm)) BigIntConstructor(vm, structure);
-        constructor->finishCreation(vm, bigIntPrototype);
-        return constructor;
-    }
+    static BigIntConstructor* create(VM&, Structure*, BigIntPrototype*);
 
     DECLARE_INFO;
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
 private:
-    BigIntConstructor(VM&, Structure*);
-    void finishCreation(VM&, BigIntPrototype*);
+    BigIntConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
+    void finishCreation(VM&, JSGlobalObject*, BigIntPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(BigIntConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(BigIntConstructor, JSFunction);
 
 } // namespace JSC

@@ -29,16 +29,16 @@
 
 #if ENABLE(WEBASSEMBLY)
 
-#include <JavaScriptCore/InternalFunction.h>
+#include <JavaScriptCore/JSFunction.h>
 #include <JavaScriptCore/JSObject.h>
 
 namespace JSC {
 
 class WebAssemblyLinkErrorPrototype;
 
-class WebAssemblyLinkErrorConstructor final : public InternalFunction {
+class WebAssemblyLinkErrorConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags;
 
     static WebAssemblyLinkErrorConstructor* create(VM&, Structure*, WebAssemblyLinkErrorPrototype*);
@@ -47,10 +47,10 @@ public:
     DECLARE_INFO;
 
 private:
-    WebAssemblyLinkErrorConstructor(VM&, Structure*);
+    WebAssemblyLinkErrorConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, WebAssemblyLinkErrorPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WebAssemblyLinkErrorConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(WebAssemblyLinkErrorConstructor, JSFunction);
 
 } // namespace JSC
 

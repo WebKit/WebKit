@@ -58,24 +58,26 @@ JSC_DEFINE_HOST_FUNCTION(callJSWebAssemblyStruct, (JSGlobalObject* globalObject,
 
 WebAssemblyStructConstructor* WebAssemblyStructConstructor::create(VM& vm, Structure* structure, WebAssemblyStructPrototype* thisPrototype)
 {
-    auto* constructor = new (NotNull, allocateCell<WebAssemblyStructConstructor>(vm)) WebAssemblyStructConstructor(vm, structure);
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callJSWebAssemblyStruct, ImplementationVisibility::Public, constructJSWebAssemblyStruct, 1, "Struct"_s);
+    auto* constructor = new (NotNull, allocateCell<WebAssemblyStructConstructor>(vm)) WebAssemblyStructConstructor(vm, executable, globalObject, structure);
     constructor->finishCreation(vm, thisPrototype);
     return constructor;
 }
 
 Structure* WebAssemblyStructConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
 void WebAssemblyStructConstructor::finishCreation(VM& vm, WebAssemblyStructPrototype* prototype)
 {
-    Base::finishCreation(vm, 1, "Struct"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, prototype, PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum | PropertyAttribute::DontDelete);
 }
 
-WebAssemblyStructConstructor::WebAssemblyStructConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callJSWebAssemblyStruct, constructJSWebAssemblyStruct)
+WebAssemblyStructConstructor::WebAssemblyStructConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 

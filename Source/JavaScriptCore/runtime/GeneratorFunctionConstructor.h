@@ -26,7 +26,7 @@
 
 #pragma once
 
-#include <JavaScriptCore/InternalFunction.h>
+#include <JavaScriptCore/JSFunction.h>
 
 namespace WTF {
 class TextPosition;
@@ -38,25 +38,20 @@ class GeneratorFunctionPrototype;
 
 // %GeneratorFunction% intrinsic.
 // https://tc39.github.io/ecma262/#sec-generatorfunction-constructor
-class GeneratorFunctionConstructor final : public InternalFunction {
+class GeneratorFunctionConstructor final : public JSFunction {
 public:
-    typedef InternalFunction Base;
+    using Base = JSFunction;
 
-    static GeneratorFunctionConstructor* create(VM& vm, Structure* structure, GeneratorFunctionPrototype* generatorFunctionPrototype)
-    {
-        GeneratorFunctionConstructor* constructor = new (NotNull, allocateCell<GeneratorFunctionConstructor>(vm)) GeneratorFunctionConstructor(vm, structure);
-        constructor->finishCreation(vm, generatorFunctionPrototype);
-        return constructor;
-    }
+    static GeneratorFunctionConstructor* create(VM&, Structure*, GeneratorFunctionPrototype*);
 
     DECLARE_INFO;
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
 private:
-    GeneratorFunctionConstructor(VM&, Structure*);
+    GeneratorFunctionConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, GeneratorFunctionPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(GeneratorFunctionConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(GeneratorFunctionConstructor, JSFunction);
 
 } // namespace JSC

@@ -27,13 +27,11 @@
 #include "config.h"
 #include "JSIteratorConstructor.h"
 
-#include "AbstractSlotVisitor.h"
 #include "BuiltinNames.h"
 #include "GetterSetter.h"
 #include "JSCInlines.h"
 #include "JSIterator.h"
 #include "JSIteratorPrototype.h"
-#include "SlotVisitor.h"
 
 namespace JSC {
 
@@ -41,19 +39,12 @@ const ClassInfo JSIteratorConstructor::s_info = { "Function"_s, &Base::s_info, n
 
 Structure* JSIteratorConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
-}
-
-JSIteratorConstructor* JSIteratorConstructor::create(VM& vm, JSGlobalObject* globalObject, Structure* structure, JSIteratorPrototype* iteratorPrototype)
-{
-    JSIteratorConstructor* constructor = new (NotNull, allocateCell<JSIteratorConstructor>(vm)) JSIteratorConstructor(vm, structure);
-    constructor->finishCreation(vm, globalObject, iteratorPrototype);
-    return constructor;
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
 void JSIteratorConstructor::finishCreation(VM& vm, JSGlobalObject* globalObject, JSIteratorPrototype* iteratorPrototype)
 {
-    Base::finishCreation(vm, 0, vm.propertyNames->Iterator.string(), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, iteratorPrototype, static_cast<unsigned>(PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly));
     JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->from, jsIteratorConstructorFromCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
@@ -66,21 +57,19 @@ void JSIteratorConstructor::finishCreation(VM& vm, JSGlobalObject* globalObject,
     }
 }
 
-template<typename Visitor>
-void JSIteratorConstructor::visitChildrenImpl(JSCell* cell, Visitor& visitor)
-{
-    auto* thisObject = uncheckedDowncast<JSIteratorConstructor>(cell);
-    ASSERT_GC_OBJECT_INHERITS(thisObject, info());
-    Base::visitChildren(thisObject, visitor);
-}
-
-DEFINE_VISIT_CHILDREN(JSIteratorConstructor);
-
 static JSC_DECLARE_HOST_FUNCTION(callIterator);
 static JSC_DECLARE_HOST_FUNCTION(constructIterator);
 
-JSIteratorConstructor::JSIteratorConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callIterator, constructIterator)
+JSIteratorConstructor* JSIteratorConstructor::create(VM& vm, JSGlobalObject* globalObject, Structure* structure, JSIteratorPrototype* iteratorPrototype)
+{
+    NativeExecutable* executable = vm.getHostFunction(callIterator, ImplementationVisibility::Public, constructIterator, 0, vm.propertyNames->Iterator.string());
+    JSIteratorConstructor* constructor = new (NotNull, allocateCell<JSIteratorConstructor>(vm)) JSIteratorConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, globalObject, iteratorPrototype);
+    return constructor;
+}
+
+JSIteratorConstructor::JSIteratorConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 

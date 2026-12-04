@@ -25,15 +25,15 @@
 
 #pragma once
 
-#include <JavaScriptCore/InternalFunction.h>
+#include <JavaScriptCore/JSFunction.h>
 
 namespace JSC {
 
 class TemporalPlainDateTimePrototype;
 
-class TemporalPlainDateTimeConstructor final : public InternalFunction {
+class TemporalPlainDateTimeConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
     static TemporalPlainDateTimeConstructor* create(VM&, Structure*, TemporalPlainDateTimePrototype*);
@@ -42,9 +42,9 @@ public:
     DECLARE_INFO;
 
 private:
-    TemporalPlainDateTimeConstructor(VM&, Structure*);
+    TemporalPlainDateTimeConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, TemporalPlainDateTimePrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(TemporalPlainDateTimeConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(TemporalPlainDateTimeConstructor, JSFunction);
 
 } // namespace JSC

@@ -50,29 +50,31 @@ const ClassInfo IntlListFormatConstructor::s_info = { "Function"_s, &Base::s_inf
 @end
 */
 
-IntlListFormatConstructor* IntlListFormatConstructor::create(VM& vm, Structure* structure, IntlListFormatPrototype* listFormatPrototype)
-{
-    auto* constructor = new (NotNull, allocateCell<IntlListFormatConstructor>(vm)) IntlListFormatConstructor(vm, structure);
-    constructor->finishCreation(vm, listFormatPrototype);
-    return constructor;
-}
-
 Structure* IntlListFormatConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
 static JSC_DECLARE_HOST_FUNCTION(callIntlListFormat);
 static JSC_DECLARE_HOST_FUNCTION(constructIntlListFormat);
 
-IntlListFormatConstructor::IntlListFormatConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callIntlListFormat, constructIntlListFormat)
+IntlListFormatConstructor* IntlListFormatConstructor::create(VM& vm, Structure* structure, IntlListFormatPrototype* listFormatPrototype)
+{
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callIntlListFormat, ImplementationVisibility::Public, constructIntlListFormat, 0, vm.propertyNames->ListFormat.string());
+    auto* constructor = new (NotNull, allocateCell<IntlListFormatConstructor>(vm)) IntlListFormatConstructor(vm, executable, globalObject, structure);
+    constructor->finishCreation(vm, listFormatPrototype);
+    return constructor;
+}
+
+IntlListFormatConstructor::IntlListFormatConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void IntlListFormatConstructor::finishCreation(VM& vm, IntlListFormatPrototype* listFormatPrototype)
 {
-    Base::finishCreation(vm, 0, "ListFormat"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, listFormatPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
     listFormatPrototype->putDirectWithoutTransition(vm, vm.propertyNames->constructor, this, static_cast<unsigned>(PropertyAttribute::DontEnum));
 }
@@ -121,6 +123,5 @@ JSC_DEFINE_HOST_FUNCTION(intlListFormatConstructorSupportedLocalesOf, (JSGlobalO
     // 3. Return SupportedLocales(availableLocales, requestedLocales, options).
     RELEASE_AND_RETURN(scope, JSValue::encode(supportedLocales(globalObject, availableLocales, requestedLocales, callFrame->argument(1))));
 }
-
 
 } // namespace JSC

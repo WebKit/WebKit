@@ -25,16 +25,16 @@
 
 #pragma once
 
-#include "InternalFunction.h"
 #include "IntlObject.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class IntlSegmenterPrototype;
 
-class IntlSegmenterConstructor final : public InternalFunction {
+class IntlSegmenterConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
     static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
     static IntlSegmenterConstructor* create(VM&, Structure*, IntlSegmenterPrototype*);
@@ -43,9 +43,9 @@ public:
     DECLARE_INFO;
 
 private:
-    IntlSegmenterConstructor(VM&, Structure*);
+    IntlSegmenterConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, IntlSegmenterPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(IntlSegmenterConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(IntlSegmenterConstructor, JSFunction);
 
 } // namespace JSC

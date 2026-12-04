@@ -57,29 +57,31 @@ const ClassInfo TemporalPlainDateTimeConstructor::s_info = { "Function"_s, &Base
 @end
 */
 
+static JSC_DECLARE_HOST_FUNCTION(callTemporalPlainDateTime);
+static JSC_DECLARE_HOST_FUNCTION(constructTemporalPlainDateTime);
+
 TemporalPlainDateTimeConstructor* TemporalPlainDateTimeConstructor::create(VM& vm, Structure* structure, TemporalPlainDateTimePrototype* plainDateTimePrototype)
 {
-    auto* constructor = new (NotNull, allocateCell<TemporalPlainDateTimeConstructor>(vm)) TemporalPlainDateTimeConstructor(vm, structure);
+    JSGlobalObject* globalObject = structure->realm();
+    NativeExecutable* executable = vm.getHostFunction(callTemporalPlainDateTime, ImplementationVisibility::Public, constructTemporalPlainDateTime, 3, "PlainDateTime"_s);
+    auto* constructor = new (NotNull, allocateCell<TemporalPlainDateTimeConstructor>(vm)) TemporalPlainDateTimeConstructor(vm, executable, globalObject, structure);
     constructor->finishCreation(vm, plainDateTimePrototype);
     return constructor;
 }
 
 Structure* TemporalPlainDateTimeConstructor::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
-    return Structure::create(vm, globalObject, prototype, TypeInfo(InternalFunctionType, StructureFlags), info());
+    return Structure::create(vm, globalObject, prototype, TypeInfo(JSFunctionType, StructureFlags), info());
 }
 
-static JSC_DECLARE_HOST_FUNCTION(callTemporalPlainDateTime);
-static JSC_DECLARE_HOST_FUNCTION(constructTemporalPlainDateTime);
-
-TemporalPlainDateTimeConstructor::TemporalPlainDateTimeConstructor(VM& vm, Structure* structure)
-    : Base(vm, structure, callTemporalPlainDateTime, constructTemporalPlainDateTime)
+TemporalPlainDateTimeConstructor::TemporalPlainDateTimeConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
+    : Base(vm, executable, globalObject, structure)
 {
 }
 
 void TemporalPlainDateTimeConstructor::finishCreation(VM& vm, TemporalPlainDateTimePrototype* plainDateTimePrototype)
 {
-    Base::finishCreation(vm, 3, "PlainDateTime"_s, PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm);
     putDirectWithoutTransition(vm, vm.propertyNames->prototype, plainDateTimePrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 

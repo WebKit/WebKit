@@ -26,31 +26,26 @@
 
 #pragma once
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class AsyncGeneratorFunctionPrototype;
 
-class AsyncGeneratorFunctionConstructor final : public InternalFunction {
+class AsyncGeneratorFunctionConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
 
     DECLARE_INFO;
 
-    static AsyncGeneratorFunctionConstructor* create(VM& vm, Structure* structure, AsyncGeneratorFunctionPrototype* asyncGeneratorFunctionPrototype)
-    {
-        AsyncGeneratorFunctionConstructor* constructor = new (NotNull, allocateCell<AsyncGeneratorFunctionConstructor>(vm)) AsyncGeneratorFunctionConstructor(vm, structure);
-        constructor->finishCreation(vm, asyncGeneratorFunctionPrototype);
-        return constructor;
-    }
+    static AsyncGeneratorFunctionConstructor* create(VM&, Structure*, AsyncGeneratorFunctionPrototype*);
 
     static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
 private:
-    AsyncGeneratorFunctionConstructor(VM&, Structure*);
+    AsyncGeneratorFunctionConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
     void finishCreation(VM&, AsyncGeneratorFunctionPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(AsyncGeneratorFunctionConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(AsyncGeneratorFunctionConstructor, JSFunction);
 
 } // namespace JSC

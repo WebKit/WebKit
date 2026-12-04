@@ -26,27 +26,26 @@
 
 #pragma once
 
-#include "InternalFunction.h"
+#include "JSFunction.h"
 
 namespace JSC {
 
 class JSIteratorPrototype;
 
 // https://tc39.es/proposal-iterator-helpers/#sec-iterator-constructor
-class JSIteratorConstructor final : public InternalFunction {
+class JSIteratorConstructor final : public JSFunction {
 public:
-    using Base = InternalFunction;
+    using Base = JSFunction;
 
     static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
     static JSIteratorConstructor* create(VM&, JSGlobalObject*, Structure*, JSIteratorPrototype*);
 
     DECLARE_INFO;
-    DECLARE_VISIT_CHILDREN;
 private:
-    JSIteratorConstructor(VM&, Structure*);
+    JSIteratorConstructor(VM&, NativeExecutable*, JSGlobalObject*, Structure*);
 
     void finishCreation(VM&, JSGlobalObject*, JSIteratorPrototype*);
 };
-STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(JSIteratorConstructor, InternalFunction);
+STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(JSIteratorConstructor, JSFunction);
 
 } // namespace JSC

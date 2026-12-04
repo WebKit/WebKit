@@ -364,36 +364,48 @@ void JSFunction::getOwnSpecialPropertyNames(JSObject* object, JSGlobalObject* gl
     auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
 
     if (mode == DontEnumPropertiesMode::Include) {
-        bool hasLength = thisObject->hasOwnProperty(globalObject, vm.propertyNames->length);
-        if (scope.exception()) [[unlikely]] {
-            hasLength = false;
-            scope.clearException();
-        }
-        if (!thisObject->hasReifiedLength() || hasLength)
+        if (!thisObject->hasReifiedLength())
             propertyNames.add(vm.propertyNames->length);
-        bool hasName = thisObject->hasOwnProperty(globalObject, vm.propertyNames->name);
-        if (scope.exception()) [[unlikely]] {
-            hasName = false;
-            scope.clearException();
+        else {
+            bool hasLength = thisObject->hasOwnProperty(globalObject, vm.propertyNames->length);
+            if (scope.exception()) [[unlikely]] {
+                hasLength = false;
+                scope.clearException();
+            }
+            if (hasLength)
+                propertyNames.add(vm.propertyNames->length);
         }
-        if (!thisObject->hasReifiedName() || hasName)
+        if (!thisObject->hasReifiedName())
             propertyNames.add(vm.propertyNames->name);
+        else {
+            bool hasName = thisObject->hasOwnProperty(globalObject, vm.propertyNames->name);
+            if (scope.exception()) [[unlikely]] {
+                hasName = false;
+                scope.clearException();
+            }
+            if (hasName)
+                propertyNames.add(vm.propertyNames->name);
+        }
         if (!thisObject->isHostOrBuiltinFunction() && thisObject->jsExecutable()->hasPrototypeProperty())
             propertyNames.add(vm.propertyNames->prototype);
     } else if (mode == DontEnumPropertiesMode::Exclude) {
         PropertyDescriptor descriptor;
 
-        thisObject->getOwnPropertyDescriptor(globalObject, vm.propertyNames->length, descriptor);
-        if (scope.exception()) [[unlikely]]
-            scope.clearException();
-        else if (descriptor.enumerable())
-            propertyNames.add(vm.propertyNames->length);
+        if (thisObject->hasReifiedLength()) {
+            thisObject->getOwnPropertyDescriptor(globalObject, vm.propertyNames->length, descriptor);
+            if (scope.exception()) [[unlikely]]
+                scope.clearException();
+            else if (descriptor.enumerable())
+                propertyNames.add(vm.propertyNames->length);
+        }
 
-        thisObject->getOwnPropertyDescriptor(globalObject, vm.propertyNames->name, descriptor);
-        if (scope.exception()) [[unlikely]]
-            scope.clearException();
-        else if (descriptor.enumerable())
-            propertyNames.add(vm.propertyNames->name);
+        if (thisObject->hasReifiedName()) {
+            thisObject->getOwnPropertyDescriptor(globalObject, vm.propertyNames->name, descriptor);
+            if (scope.exception()) [[unlikely]]
+                scope.clearException();
+            else if (descriptor.enumerable())
+                propertyNames.add(vm.propertyNames->name);
+        }
     }
 }
 
@@ -406,8 +418,10 @@ bool JSFunction::put(JSCell* cell, JSGlobalObject* globalObject, PropertyName pr
 
     if (propertyName == vm.propertyNames->prototype) {
         slot.disableCaching();
-        if (FunctionRareData* rareData = thisObject->rareData())
-            rareData->clear("Store to prototype property of a function");
+        if (slot.thisValue() == thisObject) {
+            if (FunctionRareData* rareData = thisObject->rareData())
+                rareData->clear("Store to prototype property of a function");
+        }
         if (thisObject->mayHaveNonReifiedPrototype()) {
             if (!isValidOffset(thisObject->getDirectOffset(vm, propertyName))) {
                 // For class constructors, prototype object is initialized from bytecode via defineOwnProperty().
@@ -419,6 +433,15 @@ bool JSFunction::put(JSCell* cell, JSGlobalObject* globalObject, PropertyName pr
             }
             RELEASE_AND_RETURN(scope, Base::put(thisObject, globalObject, propertyName, value, slot));
         }
+    }
+
+    if (slot.thisValue() != thisObject) [[unlikely]] {
+        if ((propertyName == vm.propertyNames->length && !thisObject->hasReifiedLength())
+            || (propertyName == vm.propertyNames->name && !thisObject->hasReifiedName())) {
+            slot.disableCaching();
+            return typeError(globalObject, scope, slot.isStrictMode(), ReadonlyPropertyWriteError);
+        }
+        RELEASE_AND_RETURN(scope, Base::put(thisObject, globalObject, propertyName, value, slot));
     }
 
     PropertyStatus propertyType = thisObject->reifyLazyPropertyIfNeeded<>(vm, globalObject, propertyName);
