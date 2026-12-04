@@ -2754,6 +2754,24 @@ imported/w3c/web-platform-tests/infrastructure/testdriver/actions/touchPointerEv
 imported/w3c/web-platform-tests/infrastructure/testdriver/file_upload.sub.html [ Skip ]
 imported/w3c/web-platform-tests/infrastructure/testdriver/actions/pause.html [ Skip ]
 
+# WPT infrastructure: these are not tests according to the WPT manifest (iframe children, navigation targets and references).
+imported/w3c/web-platform-tests/infrastructure/channels/child_message.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/channels/child_script.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/channels/serialize_child.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/reftest/fuzzy-ref-1.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/reftest/green.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/reftest/legacy/reftest_and_mismatch_1.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/reftest/red.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/reftest/testdriver-child.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/actions/iframeChild.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/click_child.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/click_child_crossorigin.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/click_child_testdriver.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/click_outer_child.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/click_outer_child.sub.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/navigate_target.html [ Skip ]
+imported/w3c/web-platform-tests/infrastructure/testdriver/refresh_target.html [ Skip ]
+
 # application-xml.xml doesn't dispatch load event
 imported/w3c/web-platform-tests/scroll-to-text-fragment/non-html-documents.html [ Skip ]
 
