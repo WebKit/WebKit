@@ -22,6 +22,7 @@
 
 import json
 import logging
+import re
 
 _log = logging.getLogger(__name__)
 
@@ -43,7 +44,9 @@ class LayoutTestFailures(object):
     @classmethod
     def _strip_json_wrapper(cls, json_content):
         if json_content.startswith(cls._JSON_PREFIX) and json_content.endswith(cls._JSON_SUFFIX):
-            return json_content[len(cls._JSON_PREFIX):-len(cls._JSON_SUFFIX)]
+            json_content = json_content[len(cls._JSON_PREFIX):-len(cls._JSON_SUFFIX)]
+            # Results written to a driver's subdirectory are labelled with it, as in ADD_RESULTS('wk1',{...});
+            return re.sub(r"^'[^']*',", '', json_content)
         return json_content
 
     @classmethod

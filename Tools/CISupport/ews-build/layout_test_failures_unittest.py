@@ -48,6 +48,13 @@ class TestLayoutTestFailures(unittest.TestCase):
         self.assertEqual(sample_flaky_tests, list(failures.flaky_results))
         self.assertEqual(False, failures.did_exceed_test_failure_limit)
 
+    def test_results_from_string_valid_jsonp_labelled_with_a_subdirectory(self):
+        failures = LayoutTestFailures.results_from_string(
+            f"ADD_RESULTS('wk1',{sample_json});"
+        )
+        self.assertEqual(sample_failing_tests, failures.failing_tests)
+        self.assertEqual(sample_flaky_tests, list(failures.flaky_results))
+
     def test_results_from_string_valid_json(self):
         failures = LayoutTestFailures.results_from_string(sample_json)
         self.assertEqual(sample_failing_tests, failures.failing_tests)
