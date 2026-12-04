@@ -90,6 +90,7 @@
 
 #if ENABLE(WEBDRIVER_BIDI)
 #include "BidiBrowserAgent.h"
+#include "BidiBrowsingContextAgent.h"
 #include "BidiEmulationAgent.h"
 #include "BidiEventNames.h"
 #include "BidiInputAgent.h"
@@ -1857,6 +1858,7 @@ void WebAutomationSession::wheelEventsFlushedForPage(const WebPageProxy& page)
 void WebAutomationSession::didCreatePage(WebPageProxy& page)
 {
     m_bidiProcessor->browserAgent().didCreatePage(page);
+    m_bidiProcessor->browsingContextAgent().didCreatePage(page);
     m_bidiProcessor->emulationAgent().didCreatePage(page);
     m_bidiProcessor->networkAgent().didCreatePage(page);
     emitContextCreatedEvent(page);
@@ -2184,29 +2186,6 @@ void WebAutomationSession::contextDestroyedForFrame(const WebFrameProxy& frame)
     });
 
     // Note: Frame handle cleanup is done by didDestroyFrame(), so we don't duplicate that here
-}
-
-void WebAutomationSession::setViewportForPage(WebPageProxy& page, std::optional<int> width, std::optional<int> height, std::optional<double> devicePixelRatio, CommandCallback<void>&& callback)
-{
-    auto setDevicePixelRatioAndComplete = [protectedPage = Ref { page }, devicePixelRatio, callback = WTF::move(callback)]() mutable {
-        if (devicePixelRatio) {
-            protectedPage->setCustomDeviceScaleFactor(*devicePixelRatio, [callback = WTF::move(callback)]() mutable {
-                callback({ });
-            });
-            return;
-        }
-        callback({ });
-    };
-
-    if (width && height) {
-        page.getWindowFrameWithCallback([protectedPage = Ref { page }, width, height, setDevicePixelRatioAndComplete = WTF::move(setDevicePixelRatioAndComplete)](WebCore::FloatRect originalFrame) mutable {
-            WebCore::FloatRect newFrame = WebCore::FloatRect(originalFrame.location(), WebCore::FloatSize(*width, *height));
-            if (newFrame != originalFrame)
-                protectedPage->setWindowFrame(newFrame);
-            setDevicePixelRatioAndComplete();
-        });
-    } else
-        setDevicePixelRatioAndComplete();
 }
 
 #endif

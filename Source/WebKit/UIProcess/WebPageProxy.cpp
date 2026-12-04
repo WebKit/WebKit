@@ -3671,6 +3671,17 @@ void WebPageProxy::setObscuredContentInsets(const WebCore::FloatBoxExtent& obscu
 
     m_internals->obscuredContentInsets = obscuredContentInsets;
 
+    if (m_internals->viewSizeOverride) {
+        // The drawing area may be in the middle of sending its geometry, so it is given the new size afterwards.
+        RunLoop::mainSingleton().dispatch([weakThis = WeakPtr { *this }] {
+            RefPtr protectedThis = weakThis;
+            if (!protectedThis || !protectedThis->m_internals->viewSizeOverride)
+                return;
+            if (RefPtr drawingArea = protectedThis->m_drawingArea)
+                drawingArea->setSize(protectedThis->viewSize());
+        });
+    }
+
     if (RefPtr pageClient = this->pageClient())
         pageClient->obscuredContentInsetsDidChange();
 
@@ -4282,8 +4293,44 @@ void WebPageProxy::waitForDidUpdateActivityState(ActivityStateChangeID activityS
 
 IntSize WebPageProxy::viewSize() const
 {
+    if (auto viewSizeOverride = internals().viewSizeOverride) {
+        // The override is the size of the part of the view that nothing covers, which is the size the page sees.
+        // The view extends under what covers its edges, such as a toolbar.
+        auto& insets = internals().obscuredContentInsets;
+        // The page takes the same rounded insets off again, see ScrollView::sizeForUnobscuredContent().
+        auto insetsSize = roundedIntSize(FloatSize { insets.left() + insets.right(), insets.top() + insets.bottom() });
+        return {
+            clampTo<int>(static_cast<int64_t>(viewSizeOverride->width()) + insetsSize.width()),
+            clampTo<int>(static_cast<int64_t>(viewSizeOverride->height()) + insetsSize.height())
+        };
+    }
+
     RefPtr pageClient = this->pageClient();
     return pageClient ? pageClient->viewSize() : IntSize { };
+}
+
+std::optional<IntSize> WebPageProxy::viewSizeOverride() const
+{
+    return internals().viewSizeOverride;
+}
+
+void WebPageProxy::setViewSizeOverride(std::optional<IntSize> viewSizeOverride, CompletionHandler<void()>&& completionHandler)
+{
+    if (internals().viewSizeOverride == viewSizeOverride)
+        return completionHandler();
+
+    internals().viewSizeOverride = viewSizeOverride;
+
+    RefPtr drawingArea = m_drawingArea;
+    if (!drawingArea || !hasRunningProcess())
+        return completionHandler();
+
+    // The drawing area uses the override in place of the size it is given, so this is the size of the view when the override is removed.
+    drawingArea->setSize(viewSize());
+
+    // The drawing area holds a new size back while the web process is still handling the previous one, so this
+    // completes when the web process says that it has the size the drawing area has now.
+    drawingArea->waitForSizeUpdate(WTF::move(completionHandler));
 }
 
 void WebPageProxy::setInitialFocus(bool forward, bool isKeyboardEventValid, RefPtr<WebKeyboardEvent>&& keyboardEvent, CompletionHandler<void()>&& callbackFunction)
@@ -8183,8 +8230,10 @@ void WebPageProxy::setCustomDeviceScaleFactor(float customScaleFactor, Completio
         return;
     }
 
-    if (deviceScaleFactor() != oldScaleFactor)
-        protect(drawingArea())->deviceScaleFactorDidChange(WTF::move(completionHandler));
+    // A page that is still being created has no drawing area yet. It gets the scale factor with its creation parameters.
+    RefPtr drawingArea = m_drawingArea;
+    if (drawingArea && deviceScaleFactor() != oldScaleFactor)
+        drawingArea->deviceScaleFactorDidChange(WTF::move(completionHandler));
     else
         completionHandler();
 }
@@ -17488,7 +17537,7 @@ WebPageCreationParameters WebPageProxy::creationParameters(WebProcessProxy& proc
 
     parameters.remotePageParameters = WTF::move(remotePageParameters);
     parameters.windowFeatures = m_configuration->windowFeatures();
-    parameters.viewSize = pageClient ? pageClient->viewSize() : WebCore::IntSize { };
+    parameters.viewSize = viewSize();
     parameters.activityState = internals().activityState;
     parameters.store = preferencesStore();
     parameters.isEditable = m_isEditable;

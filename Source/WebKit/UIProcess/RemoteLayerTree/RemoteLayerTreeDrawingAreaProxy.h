@@ -217,6 +217,7 @@ private:
 
     void remotePageProcessDidTerminate(WebCore::ProcessIdentifier) final;
     void sizeDidChange() final;
+    bool isWaitingForSizeUpdate() const final { return m_isWaitingForDidUpdateGeometry; }
     void deviceScaleFactorDidChange(CompletionHandler<void()>&&) final;
     void minimumSizeForAutoLayoutDidChange() final;
     void sizeToContentAutoSizeMaximumSizeDidChange() final;

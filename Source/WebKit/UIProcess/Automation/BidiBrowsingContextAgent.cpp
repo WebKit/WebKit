@@ -30,6 +30,7 @@
 #if ENABLE(WEBDRIVER_BIDI)
 
 #include "AutomationProtocolObjects.h"
+#include "BidiBrowserAgent.h"
 #include "FrameTreeNodeData.h"
 #include "Logging.h"
 #include "PageLoadState.h"
@@ -43,6 +44,8 @@
 #include <algorithm>
 #include <limits>
 #include <wtf/Borrow.h>
+#include <wtf/CallbackAggregator.h>
+#include <wtf/HashSet.h>
 #include <wtf/JSONValues.h>
 #include <wtf/Ref.h>
 #include <wtf/URL.h>
@@ -799,59 +802,123 @@ void BidiBrowsingContextAgent::traverseHistory(const BrowsingContext& browsingCo
     session->traverseHistoryInBrowsingContext(pageHandle, static_cast<int>(delta), WTF::move(callback));
 }
 
-static std::optional<int> parseNonNegativeInteger(const JSON::Object& object, const String& key)
+// Firefox has the same limit.
+static constexpr double maximumViewportDimension = 10000000;
+
+static std::optional<double> parseNonNegativeInteger(const JSON::Object& object, const String& key)
 {
     auto value = object.getDouble(key);
-    if (!value || !JSC::isInteger(*value))
+    if (!value || !JSC::isInteger(*value) || *value < 0)
         return std::nullopt;
 
-    if (*value < 0 || *value > std::numeric_limits<int>::max())
-        return std::nullopt;
-
-    return static_cast<int>(*value);
+    return value;
 }
 
-void BidiBrowsingContextAgent::setViewport(const BrowsingContext& optionalContext, RefPtr<JSON::Object>&& optionalViewport, std::optional<double>&& optionalDevicePixelRatio, RefPtr<JSON::Array>&& optionalUserContexts, CommandCallback<void>&& callback)
+void BidiBrowsingContextAgent::setViewport(const BrowsingContext& optionalContext, RefPtr<JSON::Value>&& optionalViewport, RefPtr<JSON::Value>&& optionalDevicePixelRatio, RefPtr<JSON::Array>&& optionalUserContexts, CommandCallback<void>&& callback)
 {
+    // https://w3c.github.io/webdriver-bidi/#command-browsingContext-setViewport
     RefPtr session = m_session.get();
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
 
-    bool hasContext = !optionalContext.isEmpty();
-    bool hasUserContexts = optionalUserContexts && optionalUserContexts->length() > 0;
+    bool hasContext = !optionalContext.isNull();
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(hasContext && optionalUserContexts, InvalidParameter, "The parameters 'context' and 'userContexts' cannot both be given."_s);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!hasContext && !optionalUserContexts, InvalidParameter, "One of the parameters 'context' and 'userContexts' must be given."_s);
 
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(hasContext && hasUserContexts, InvalidParameter);
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!hasContext && !hasUserContexts, InvalidParameter);
-
-    std::optional<int> viewportWidth;
-    std::optional<int> viewportHeight;
-    if (optionalViewport) {
-        viewportWidth = parseNonNegativeInteger(*optionalViewport, "width"_s);
-        viewportHeight = parseNonNegativeInteger(*optionalViewport, "height"_s);
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!viewportWidth || !viewportHeight, InvalidParameter);
+    // A parameter that is null removes the override. A parameter that is left out keeps what is there.
+    std::optional<WebCore::IntSize> viewportSize;
+    if (optionalViewport && !optionalViewport->isNull()) {
+        RefPtr viewport = optionalViewport->asObject();
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!viewport, InvalidParameter, "The parameter 'viewport' must be an object or null."_s);
+        auto width = parseNonNegativeInteger(*viewport, "width"_s);
+        auto height = parseNonNegativeInteger(*viewport, "height"_s);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!width || !height, InvalidParameter, "The parameter 'viewport' must have a 'width' and a 'height' that are non-negative integers."_s);
+        // These are valid values that this implementation cannot use.
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(*width > maximumViewportDimension || *height > maximumViewportDimension, NotImplemented, "The 'width' and the 'height' of the parameter 'viewport' cannot be greater than 10000000."_s);
+        viewportSize = WebCore::IntSize { static_cast<int>(*width), static_cast<int>(*height) };
     }
 
-    if (optionalDevicePixelRatio)
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(*optionalDevicePixelRatio <= 0, InvalidParameter);
+    std::optional<float> devicePixelRatio;
+    if (optionalDevicePixelRatio && !optionalDevicePixelRatio->isNull()) {
+        auto value = optionalDevicePixelRatio->asDouble();
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!value || !std::isfinite(*value) || *value <= 0, InvalidParameter, "The parameter 'devicePixelRatio' must be a number greater than zero or null."_s);
+        // The page keeps its device scale factor as a float, and a factor of zero there means that there is no override.
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(*value < std::numeric_limits<float>::min() || *value > std::numeric_limits<float>::max(), NotImplemented, "The parameter 'devicePixelRatio' is outside of the range that is supported."_s);
+        devicePixelRatio = static_cast<float>(*value);
+#if PLATFORM(COCOA)
+        // These are the device scale factors that rendering supports there.
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(*devicePixelRatio != 1 && *devicePixelRatio != 2 && *devicePixelRatio != 3, NotImplemented, "The parameter 'devicePixelRatio' must be 1, 2 or 3 on this platform."_s);
+#endif
+    }
 
+#if PLATFORM(IOS_FAMILY)
+    // The size of the layout viewport does not come from the size of the drawing area there.
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(viewportSize, NotImplemented, "Viewport size overrides are not supported on this platform."_s);
+#endif
+
+    Vector<Ref<WebPageProxy>> pages;
     if (hasContext) {
-        RefPtr page = session->webPageProxyForHandle(optionalContext);
+        auto handles = session->extractBrowsingContextHandles(optionalContext);
+        ASYNC_FAIL_IF_UNEXPECTED_RESULT(handles);
+        auto& [pageHandle, frameHandle] = handles.value();
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!frameHandle.isEmpty(), InvalidParameter, "The parameter 'context' must be a top-level browsing context."_s);
+
+        RefPtr page = session->webPageProxyForHandle(pageHandle);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page, FrameNotFound);
-
-        RefPtr mainFrame = page->mainFrame();
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!mainFrame, InvalidParameter);
-        auto mainFrameID = getBrowsingContextID(mainFrame->frameID());
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(mainFrameID != optionalContext, InvalidParameter);
-
-        session->setViewportForPage(*page, viewportWidth, viewportHeight, optionalDevicePixelRatio, WTF::move(callback));
+        pages.append(page.releaseNonNull());
     } else {
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!optionalUserContexts->length(), InvalidParameter, "The parameter 'userContexts' cannot be empty."_s);
+
+        HashSet<String> userContexts;
         for (const auto& userContextValue : *optionalUserContexts) {
             auto userContext = userContextValue->asString();
-            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(userContext.isEmpty(), InvalidParameter);
+            ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(userContext.isNull(), InvalidParameter, "The parameter 'userContexts' must contain strings."_s);
+            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext), NoSuchUserContext);
+            userContexts.add(userContext);
         }
-        // FIXME: Support applying the viewport to user contexts.
-        // https://bugs.webkit.org/show_bug.cgi?id=288104
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(true, NotImplemented);
+
+        for (auto& userContext : userContexts) {
+            auto& overrides = m_viewportOverridesForUserContexts.ensure(userContext, [] {
+                return ViewportOverrides { };
+            }).iterator->value;
+            if (optionalViewport)
+                overrides.viewportSize = viewportSize;
+            if (optionalDevicePixelRatio)
+                overrides.devicePixelRatio = devicePixelRatio;
+        }
+
+        auto& browserAgent = session->bidiProcessor().browserAgent();
+        for (Ref page : session->pagesControlledByAutomation()) {
+            if (userContexts.contains(browserAgent.userContextForPage(page)))
+                pages.append(WTF::move(page));
+        }
     }
+
+    Ref callbackAggregator = CallbackAggregator::create([callback = WTF::move(callback)] mutable {
+        callback({ });
+    });
+    for (Ref page : pages) {
+        if (optionalViewport)
+            page->setViewSizeOverride(viewportSize, [callbackAggregator] { });
+        // A custom device scale factor of zero goes back to the one of the screen.
+        if (optionalDevicePixelRatio)
+            page->setCustomDeviceScaleFactor(devicePixelRatio.value_or(0), [callbackAggregator] { });
+    }
+}
+
+void BidiBrowsingContextAgent::didCreatePage(WebPageProxy& page)
+{
+    RefPtr session = m_session;
+    if (!session)
+        return;
+
+    auto it = m_viewportOverridesForUserContexts.find(session->bidiProcessor().browserAgent().userContextForPage(page));
+    if (it == m_viewportOverridesForUserContexts.end())
+        return;
+
+    if (auto viewportSize = it->value.viewportSize)
+        page.setViewSizeOverride(viewportSize, [] { });
+    if (auto devicePixelRatio = it->value.devicePixelRatio)
+        page.setCustomDeviceScaleFactor(*devicePixelRatio, [] { });
 }
 
 } // namespace WebKit

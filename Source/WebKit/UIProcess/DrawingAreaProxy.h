@@ -37,11 +37,13 @@
 #include <optional>
 #include <stdint.h>
 #include <wtf/AbstractRefCounted.h>
+#include <wtf/CompletionHandler.h>
 #include <wtf/Identified.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/RunLoop.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/TypeCasts.h>
+#include <wtf/Vector.h>
 #include <wtf/WeakRef.h>
 
 #if PLATFORM(COCOA)
@@ -93,6 +95,8 @@ public:
 
     const WebCore::IntSize& size() const LIFETIME_BOUND { return m_size; }
     bool setSize(const WebCore::IntSize&, const WebCore::IntSize& scrollOffset = { });
+    // Completes once the web process has the size that this drawing area has now.
+    void waitForSizeUpdate(CompletionHandler<void()>&&);
 
     virtual void minimumSizeForAutoLayoutDidChange() { }
     virtual void sizeToContentAutoSizeMaximumSizeDidChange() { }
@@ -164,8 +168,12 @@ protected:
 
     void flushOutstandingPresentationUpdateCallbacks(IPC::Connection&);
 
+protected:
+    void didUpdateSize();
+
 private:
     virtual void sizeDidChange() = 0;
+    virtual bool isWaitingForSizeUpdate() const { return false; }
 
     // Message handlers.
 #if !PLATFORM(COCOA)
@@ -184,6 +192,7 @@ private:
 
     WebCore::IntSize m_size;
     WebCore::IntSize m_scrollOffset;
+    Vector<CompletionHandler<void()>> m_sizeUpdateCallbacks;
 
 #if PLATFORM(MAC)
     RunLoop::Timer m_viewExposedRectChangedTimer;

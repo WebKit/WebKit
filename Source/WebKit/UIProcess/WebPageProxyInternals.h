@@ -343,6 +343,7 @@ public:
     RunLoop::Timer tryCloseTimeoutTimer;
     WebCore::Color underPageBackgroundColorOverride;
     WebCore::Color underlayColor;
+    std::optional<WebCore::IntSize> viewSizeOverride;
     RunLoop::Timer updateReportedMediaCaptureStateTimer;
     HashMap<WebURLSchemeHandlerIdentifier, Ref<WebURLSchemeHandler>> urlSchemeHandlersByIdentifier;
     std::optional<WebCore::FloatRect> viewExposedRect;

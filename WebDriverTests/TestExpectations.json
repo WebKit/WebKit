@@ -2191,19 +2191,9 @@
         }
     },
     "imported/w3c/webdriver/tests/bidi/browsing_context/capture_screenshot/capture_screenshot.py": {
-        "expected": { "all": { "status": ["FAIL"], "bug": ["webkit.org/b/288058", "webkit.org/b/288333"]}},
         "subtests": {
             "test_capture_with_different_dpr[0.5]": {
-                "expected": {"mac": {"status": ["PASS"]}}
-            },
-            "test_capture_with_different_dpr[2]": {
-                "expected": {"mac": {"status": ["PASS"]}}
-            },
-            "test_capture[with activate]": {
-                "expected": {"mac": {"status": ["PASS"]}}
-            },
-            "test_capture[without activate]": {
-                "expected": {"mac": {"status": ["PASS"]}}
+                "expected": {"mac": {"status": ["FAIL"], "note": "Only the device scale factors 1, 2 and 3 are supported on Cocoa platforms"}}
             }
         }
     },
@@ -3250,53 +3240,42 @@
         }
     },
     "imported/w3c/webdriver/tests/bidi/browsing_context/set_viewport/device_pixel_ratio.py": {
-        "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288333"}},
         "subtests": {
             "test_device_pixel_ratio_only[0.5]": {
-                "expected": {"mac": {"status": ["PASS"]}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/334163"}, "mac": {"status": ["FAIL"], "note": "Only the device scale factors 1, 2 and 3 are supported on Cocoa platforms"}}
             },
-            "test_device_pixel_ratio_only[2]": {
-                "expected": {"mac": {"status": ["PASS"]}}
-            },
-            "test_device_pixel_ratio_with_scrollbar[both-0.5]": {
-                "expected": {"all": {"status": ["PASS"]}}
-            },
-            "test_device_pixel_ratio_with_scrollbar[both-2]": {
-                "expected": {"all": {"status": ["PASS"]}}
+            "test_device_pixel_ratio_with_viewport[0.5]": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "Only the device scale factors 1, 2 and 3 are supported on Cocoa platforms"}}
             },
             "test_device_pixel_ratio_with_scrollbar[horizontal-0.5]": {
-                "expected": {"all": {"status": ["PASS"]}}
-            },
-            "test_device_pixel_ratio_with_scrollbar[horizontal-2]": {
-                "expected": {"all": {"status": ["PASS"]}}
+                "expected": {"mac": {"status": ["FAIL"], "note": "Only the device scale factors 1, 2 and 3 are supported on Cocoa platforms"}}
             },
             "test_device_pixel_ratio_with_scrollbar[vertical-0.5]": {
-                "expected": {"all": {"status": ["PASS"]}}
+                "expected": {"mac": {"status": ["FAIL"], "note": "Only the device scale factors 1, 2 and 3 are supported on Cocoa platforms"}}
             },
-            "test_device_pixel_ratio_with_scrollbar[vertical-2]": {
-                "expected": {"all": {"status": ["PASS"]}}
-            }
-        }
-    },
-    "imported/w3c/webdriver/tests/bidi/browsing_context/set_viewport/invalid.py": {
-        "expected": { "all": { "status": ["PASS"], "bug": "webkit.org/b/288333"}},
-        "subtests": {
-            "test_params_context_iframe": {
-                "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288333"}}
+            "test_device_pixel_ratio_with_scrollbar[both-0.5]": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "Only the device scale factors 1, 2 and 3 are supported on Cocoa platforms"}}
             },
-            "test_params_user_contexts_entry_invalid_value[]": {
-                "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288333"}}
-            },
-            "test_params_user_contexts_entry_invalid_value[somestring]": {
-                "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288333"}}
+            "test_device_pixel_ratio_only[2]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/334163"}}
             }
         }
     },
     "imported/w3c/webdriver/tests/bidi/browsing_context/set_viewport/viewport.py": {
-        "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288333"}}
+        "subtests": {
+            "test_persists_on_navigation[https]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/334163"}}
+            },
+            "test_persists_on_navigation[https coop]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/334163"}}
+            },
+            "test_reset_to_default": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/330931", "note": "A tab that was never shown has a guessed size, which changes when the tab bar appears"}}
+            }
+        }
     },
     "imported/w3c/webdriver/tests/bidi/browsing_context/set_viewport/user_contexts.py": {
-        "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288333"}}
+        "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/321603", "note": "browsingContext.create ignores userContext"}}
     },
     "imported/w3c/webdriver/tests/bidi/browsing_context/traverse_history/frame.py": {
         "subtests": {
@@ -3853,9 +3832,6 @@
         "expected": {"glib": {"status": ["SKIP"], "bug": "webkit.org/b/281949"}}
     },
 
-    "imported/w3c/webdriver/tests/bidi/integration/parallel_execution/browsing_context_set_viewport.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": ["webkit.org/b/288333"]}}
-    },
     "imported/w3c/webdriver/tests/bidi/integration/parallel_execution/browsing_context_print.py": {
         "expected": { "all": { "status": ["SKIP"], "bug": ["webkit.org/b/288331"]}}
     },
@@ -3866,7 +3842,7 @@
         "expected": { "all": { "status": ["SKIP"], "bug": ["webkit.org/b/281936", "webkit.org/b/281943"]}}
     },
     "imported/w3c/webdriver/tests/bidi/integration/set_viewport_with_preload_script.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": ["webkit.org/b/288333", "webkit.org/b/288057"]}}
+        "expected": { "all": { "status": ["SKIP"], "bug": ["webkit.org/b/288104", "webkit.org/b/288057"]}}
     },
 
     "imported/w3c/webdriver/tests/bidi/log/entry_added/console_args.py": {

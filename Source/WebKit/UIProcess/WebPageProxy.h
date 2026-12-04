@@ -1271,6 +1271,9 @@ public:
     void didUpdateActivityState() { m_waitingForDidUpdateActivityState = false; }
 
     WebCore::IntSize viewSize() const;
+    // Makes the page lay out and render as if the part of the view that nothing covers had the given size, whatever the size of the view.
+    void setViewSizeOverride(std::optional<WebCore::IntSize>, CompletionHandler<void()>&&);
+    std::optional<WebCore::IntSize> viewSizeOverride() const;
     NODELETE bool isViewVisible() const;
     NODELETE bool isViewFocused() const;
     NODELETE bool isViewWindowActive() const;
