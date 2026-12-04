@@ -132,6 +132,13 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
     if (!size.width || size.width > deviceLimits.maxComputeWorkgroupSizeX || !size.height || size.height > deviceLimits.maxComputeWorkgroupSizeY || !size.depth || size.depth > deviceLimits.maxComputeWorkgroupSizeZ || size.width * size.height * size.depth > deviceLimits.maxComputeInvocationsPerWorkgroup)
         return callback(returnInvalidComputePipeline(*this, isAsync));
 
+    uint32_t allowedImmediateSize = (!pipelineToReplace && pipelineLayout->isAutoImmediateSize()) ? deviceLimits.maxImmediateSize : pipelineLayout->immediateSize();
+    if (entryPointInformation.immediateSize > allowedImmediateSize)
+        return callback(returnInvalidComputePipeline(*this, isAsync, @"Compute shader immediate data size exceeds layout or device limit"));
+
+    uint64_t requiredImmediateSlots = entryPointInformation.requiredImmediateSlots;
+    bool usesImmediates = entryPointInformation.immediateSize > 0;
+
     uint64_t maxLinearIndexingWorkgroups = std::numeric_limits<uint64_t>::max();
     if (entryPointInformation.usesWorkgroupIndex)
         maxLinearIndexingWorkgroups = std::min<uint64_t>(maxLinearIndexingWorkgroups, std::numeric_limits<uint32_t>::max());
@@ -152,7 +159,7 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
         if (NSString *layoutError = addPipelineLayouts(bindGroupEntries, entryPointInformation.defaultLayout))
             return callback(returnInvalidComputePipeline(*this, isAsync, layoutError));
 
-        auto generatedPipelineLayout = generatePipelineLayout(bindGroupEntries);
+        auto generatedPipelineLayout = generatePipelineLayout(bindGroupEntries, WTF::roundUpToMultipleOf<uint32_t>(4, entryPointInformation.immediateSize));
         if (!generatedPipelineLayout->isValid())
             return callback(returnInvalidComputePipeline(*this, isAsync));
         finalPipelineLayout = WTF::move(generatedPipelineLayout);
@@ -163,7 +170,7 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
     auto compileRequest = libraryCompileRequest(*preparedLibrary);
 
     // Nothing below this point reads `descriptor`, so it may run after the MSL compile finishes.
-    CompletionHandler<void(id<MTLLibrary>, NSError *)> finishCreation = [protectedThis = protect(*this), isAsync, suppressErrors = m_supressAllErrors, libraryCompilation, label = WTF::move(label), pipelineLayout = WTF::move(finalPipelineLayout), libraryInfo = WTF::move(*preparedLibrary), minimumBufferSizes = WTF::move(minimumBufferSizes), size, pipelineId, maxLinearIndexingWorkgroups, callback = WTF::move(callback)](id<MTLLibrary> library, NSError *libraryError) mutable {
+    CompletionHandler<void(id<MTLLibrary>, NSError *)> finishCreation = [protectedThis = protect(*this), isAsync, suppressErrors = m_supressAllErrors, libraryCompilation, label = WTF::move(label), pipelineLayout = WTF::move(finalPipelineLayout), libraryInfo = WTF::move(*preparedLibrary), minimumBufferSizes = WTF::move(minimumBufferSizes), size, pipelineId, maxLinearIndexingWorkgroups, requiredImmediateSlots, usesImmediates, callback = WTF::move(callback)](id<MTLLibrary> library, NSError *libraryError) mutable {
         auto errorReporting = scopedErrorReporting(protectedThis, suppressErrors);
 
         if (!library)
@@ -176,7 +183,7 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
         // The pipeline state is the second half of the compile, and it is what a dispatch actually needs,
         // so the pipeline isn't handed back until Metal is done with it.
         auto computePipelineDescriptor = createComputePipelineDescriptor(function, pipelineLayout, label.get(), protectedThis->shaderValidationState());
-        protectedThis->createComputePipelineState(computePipelineDescriptor, WTF::move(libraryInfo.msl), libraryCompilation, [protectedThis, isAsync, suppressErrors, pipelineLayout = WTF::move(pipelineLayout), minimumBufferSizes = WTF::move(minimumBufferSizes), size, pipelineId, maxLinearIndexingWorkgroups, callback = WTF::move(callback)](id<MTLComputePipelineState> computePipelineState) mutable {
+        protectedThis->createComputePipelineState(computePipelineDescriptor, WTF::move(libraryInfo.msl), libraryCompilation, [protectedThis, isAsync, suppressErrors, pipelineLayout = WTF::move(pipelineLayout), minimumBufferSizes = WTF::move(minimumBufferSizes), size, pipelineId, maxLinearIndexingWorkgroups, requiredImmediateSlots, usesImmediates, callback = WTF::move(callback)](id<MTLComputePipelineState> computePipelineState) mutable {
             auto errorReporting = scopedErrorReporting(protectedThis, suppressErrors);
 
             if (!computePipelineState) {
@@ -184,7 +191,9 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
                 return callback(returnInvalidComputePipeline(protectedThis, isAsync, @"GPUCompuePipeline could not compile"));
             }
 
-            callback(std::make_pair(ComputePipeline::create(computePipelineState, WTF::move(pipelineLayout), size, WTF::move(minimumBufferSizes), pipelineId, maxLinearIndexingWorkgroups, protectedThis), nil));
+            Ref pipeline = ComputePipeline::create(computePipelineState, WTF::move(pipelineLayout), size, WTF::move(minimumBufferSizes), pipelineId, maxLinearIndexingWorkgroups, protectedThis);
+            pipeline->setImmediateInfo(requiredImmediateSlots, usesImmediates);
+            callback(std::make_pair(WTF::move(pipeline), nil));
         });
     };
 

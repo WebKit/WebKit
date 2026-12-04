@@ -1,0 +1,26 @@
+Tests WGSL immediate_address_space, setImmediates() validation, slot tracking, render bundles, and pipeline layout immediateSize.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS navigator.gpu.wgslLanguageFeatures.has('immediate_address_space') is true
+PASS device.limits.maxImmediateSize is 64
+PASS unalignedLengthError is "OperationError"
+PASS outOfBoundsDataOffsetError is "OperationError"
+PASS unalignedRangeOffsetError !== null is true
+PASS exceedMaxImmediateSizeError !== null is true
+PASS missingComputeSlotError !== null is true
+PASS autoLayoutComputeError is null
+PASS computeResult is 42
+PASS tooSmallImmediateSizeError !== null is true
+PASS sufficientImmediateSizeError is null
+PASS missingDrawSlotError !== null is true
+PASS clearedAfterExecuteBundlesError !== null is true
+PASS icbBundleError is null
+PASS icbBundleRow is "RGkk"
+PASS replayedBundleError is null
+PASS replayedBundleRow is "kkBG"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

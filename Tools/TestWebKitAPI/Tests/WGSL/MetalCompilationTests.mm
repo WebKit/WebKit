@@ -1320,4 +1320,26 @@ TEST_F(WGSLMetalCompilationTests, ArrayLengthWithHeaderDoesNotEnableBufferView)
     EXPECT_FALSE(metalSource.contains("__wgsl_may_alias"_s));
 }
 
+TEST_F(WGSLMetalCompilationTests, ImmediateAddressSpaceStructPacking)
+{
+    testCompilation(
+        "requires immediate_address_space;\n"
+        "struct ImmediateData {\n"
+        "    v: vec3<f32>,\n"
+        "    s: f32,\n"
+        "    m: mat2x3<f32>,\n"
+        "}\n"
+        "var<immediate> imm: ImmediateData;\n"
+        "@group(0) @binding(0) var<storage, read_write> out: vec3<f32>;\n"
+        "fn readMatrixColumn(p: ptr<immediate, ImmediateData>) -> vec3<f32> {\n"
+        "    return (*p).v + (*p).m[1];\n"
+        "}\n"
+        "@compute @workgroup_size(1)\n"
+        "fn main() {\n"
+        "    out = imm.v * imm.s + imm.m[0] + readMatrixColumn(&imm);\n"
+        "}\n"_s,
+        checkLiteral("packed_float3"_s),
+        checkLiteral("[[buffer(9)]]"_s));
+}
+
 }

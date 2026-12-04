@@ -39,11 +39,7 @@ PASS :have_all_language_features:feature="subgroup_uniformity"
 PASS :have_all_language_features:feature="swizzle_assignment"
 PASS :have_all_language_features:feature="linear_indexing"
 PASS :have_all_language_features:feature="texture_formats_tier1"
-FAIL :have_all_language_features:feature="immediate_address_space" assert_unreached:
-  - EXCEPTION: Error
-    assert@http://127.0.0.1:8000/webgpu/common/util/util.js:37:20
-    @http://127.0.0.1:8000/webgpu/webgpu/shader/validation/parse/requires.spec.js:110:9
- Reached unreachable code
+PASS :have_all_language_features:feature="immediate_address_space"
 PASS :have_all_language_features:feature="fragment_depth"
 PASS :have_all_language_features:feature="buffer_view"
 
