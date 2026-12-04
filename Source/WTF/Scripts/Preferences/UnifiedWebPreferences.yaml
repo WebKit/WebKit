@@ -4596,7 +4596,7 @@ MouseEventsSimulationEnabled:
 
 MoveBeforeEnabled:
   type: bool
-  status: testable
+  status: preview
   category: dom
   humanReadableName: "DOM moveBefore()"
   defaultValue: false
