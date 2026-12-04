@@ -1232,9 +1232,6 @@ webkit.org/b/332403 [ x86_64 ] compositing/corner-shape-box-shadow-composited.ht
 # Takes about 30 seconds on Intel Macs.
 webkit.org/b/332404 [ x86_64 ] http/wpt/webcodecs/configure-encoder-big-frame-size.html [ Slow ]
 
-# The HEVC Main 10 cases get an encoder error on Intel Macs.
-webkit.org/b/332774 [ x86_64 ] http/wpt/webcodecs/videoEncoder-high-bit-depth.html [ Failure ]
-
 webkit.org/b/259464 fast/events/wheel/redispatched-wheel-event.html [ Pass Failure ]
 
 webkit.org/b/260113 [ arm64 ] http/wpt/webauthn/ctap-hid-failure.https.html [ Pass Failure ]
@@ -2700,7 +2697,5 @@ webkit.org/b/331276 [ Debug arm64 ] http/tests/security/contentSecurityPolicy/bl
 webkit.org/b/331277 [ Sequoia+ arm64 ] fast/forms/datetimelocal/datetimelocal-editable-components/datetimelocal-editable-components-focus-and-blur-events.html [ Pass Failure ]
 
 webkit.org/b/298476 [ GoldenGate Debug arm64 ] http/tests/canvas/color-fonts/ctm-sbix-2.html [ Pass Crash ]
-
-webkit.org/b/334241 [ x86_64 ] media/video-with-alpha-10bit-encode-decode.html [ Failure ]
 
 webkit.org/b/334235 [ x86_64 ] fast/webgpu/batched-write-buffer-bind-group-and-lazy-clear.html [ Failure ]
