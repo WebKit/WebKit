@@ -1481,6 +1481,22 @@ enum class PbufferUse
     // glDiscardFramebufferEXT. Only with robust resource initialization, as otherwise the contents
     // are undefined.
     DrawThenInvalidate,
+    // A glClear of all of the texture.
+    Clear,
+    // A glClear of the left half of the texture, with the scissor test.
+    PartialClear,
+    // A glReadPixels of the texture.
+    ReadPixels,
+    // A draw to another texture that samples the texture.
+    Sample,
+    // glInvalidateFramebuffer or glDiscardFramebufferEXT with nothing written before. Only with
+    // robust resource initialization.
+    Invalidate,
+    // A glClear of all of the texture, then glInvalidateFramebuffer or glDiscardFramebufferEXT.
+    // Only with robust resource initialization.
+    ClearThenInvalidate,
+    // A glCopyTexSubImage2D to all of the texture.
+    CopyTexSubImage,
 };
 
 // EGL_TEXTURE_INTERNAL_FORMAT_ANGLE of the pbuffer, which is on a BGRA IOSurface.
@@ -1539,6 +1555,27 @@ std::string IOSurfaceClientBufferReleaseTestPrint(
             break;
         case PbufferUse::DrawThenInvalidate:
             ss << "__DrawThenInvalidate";
+            break;
+        case PbufferUse::Clear:
+            ss << "__Clear";
+            break;
+        case PbufferUse::PartialClear:
+            ss << "__PartialClear";
+            break;
+        case PbufferUse::ReadPixels:
+            ss << "__ReadPixels";
+            break;
+        case PbufferUse::Sample:
+            ss << "__Sample";
+            break;
+        case PbufferUse::Invalidate:
+            ss << "__Invalidate";
+            break;
+        case PbufferUse::ClearThenInvalidate:
+            ss << "__ClearThenInvalidate";
+            break;
+        case PbufferUse::CopyTexSubImage:
+            ss << "__CopyTexSubImage";
             break;
     }
     switch (std::get<3>(info.param))
@@ -1693,10 +1730,23 @@ class IOSurfaceClientBufferReleaseTestBase
                 }
                 break;
             case PbufferUse::Draw:
+            case PbufferUse::Clear:
+            case PbufferUse::CopyTexSubImage:
                 color = drawColor();
                 break;
             case PbufferUse::DrawThenInvalidate:
+            case PbufferUse::Invalidate:
+            case PbufferUse::ClearThenInvalidate:
                 color = GLColor::transparentBlack;
+                break;
+            case PbufferUse::PartialClear:
+                if (x < kSize / 2)
+                {
+                    color = drawColor();
+                }
+                break;
+            case PbufferUse::ReadPixels:
+            case PbufferUse::Sample:
                 break;
         }
         if (format() == PbufferFormat::RGB)
@@ -1812,7 +1862,10 @@ class IOSurfaceClientBufferReleaseTestBase
         ANGLE_SKIP_TEST_IF(config == nullptr);
         const bool canInvalidate =
             getClientMajorVersion() >= 3 || IsGLExtensionEnabled("GL_EXT_discard_framebuffer");
-        ANGLE_SKIP_TEST_IF(use() == PbufferUse::DrawThenInvalidate && !canInvalidate);
+        const bool invalidates = use() == PbufferUse::DrawThenInvalidate ||
+                                 use() == PbufferUse::Invalidate ||
+                                 use() == PbufferUse::ClearThenInvalidate;
+        ANGLE_SKIP_TEST_IF(invalidates && !canInvalidate);
         const GLenum textureTarget = getTextureTarget(config) == EGL_TEXTURE_RECTANGLE_ANGLE
                                          ? GL_TEXTURE_RECTANGLE_ANGLE
                                          : GL_TEXTURE_2D;
@@ -1856,6 +1909,78 @@ class IOSurfaceClientBufferReleaseTestBase
                 drawColorQuad(false);
                 ASSERT_TRUE(invalidateColorAttachment());
                 break;
+            case PbufferUse::Clear:
+            case PbufferUse::PartialClear:
+            case PbufferUse::ClearThenInvalidate:
+            {
+                const Vector4 color = drawColor().toNormalizedVector();
+                glClearColor(color[0], color[1], color[2], color[3]);
+                if (use() == PbufferUse::PartialClear)
+                {
+                    glEnable(GL_SCISSOR_TEST);
+                    glScissor(0, 0, kSize / 2, kSize);
+                }
+                glClear(GL_COLOR_BUFFER_BIT);
+                glDisable(GL_SCISSOR_TEST);
+                ASSERT_GL_NO_ERROR();
+                if (use() == PbufferUse::ClearThenInvalidate)
+                {
+                    ASSERT_TRUE(invalidateColorAttachment());
+                }
+                break;
+            }
+            case PbufferUse::Invalidate:
+                ASSERT_TRUE(invalidateColorAttachment());
+                break;
+            case PbufferUse::CopyTexSubImage:
+            {
+                GLTexture source;
+                glBindTexture(GL_TEXTURE_2D, source);
+                std::vector<GLColor> pixels(kSize * kSize, drawColor());
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                             pixels.data());
+                GLFramebuffer sourceFramebuffer;
+                glBindFramebuffer(GL_FRAMEBUFFER, sourceFramebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, source,
+                                       0);
+                ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+                glBindTexture(textureTarget, texture);
+                glCopyTexSubImage2D(textureTarget, 0, 0, 0, 0, 0, kSize, kSize);
+                glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+                ASSERT_GL_NO_ERROR();
+                break;
+            }
+            case PbufferUse::ReadPixels:
+                EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, expectedColor(0));
+                break;
+            case PbufferUse::Sample:
+            {
+                ASSERT_EQ(static_cast<GLenum>(GL_TEXTURE_2D), textureTarget);
+                GLTexture destination;
+                glBindTexture(GL_TEXTURE_2D, destination);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                             nullptr);
+                GLFramebuffer destinationFramebuffer;
+                glBindFramebuffer(GL_FRAMEBUFFER, destinationFramebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                                       destination, 0);
+                ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+                glBindTexture(GL_TEXTURE_2D, texture);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Texture2D(),
+                                 essl1_shaders::fs::Texture2D());
+                glUseProgram(program);
+                glUniform1i(glGetUniformLocation(program, essl1_shaders::Texture2DUniform()), 0);
+                glViewport(0, 0, kSize, kSize);
+                drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+                glUseProgram(0);
+                EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, expectedColor(0));
+                glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+                ASSERT_GL_NO_ERROR();
+                break;
+            }
         }
 
         ScopedIOSurfaceRef otherIOSurface(nullptr);
@@ -1953,7 +2078,14 @@ ANGLE_INSTANTIATE_TEST_COMBINE_5(IOSurfaceClientBufferRobustInitTest,
                                  testing::Values(PbufferUse::None,
                                                  PbufferUse::DrawPart,
                                                  PbufferUse::Draw,
-                                                 PbufferUse::DrawThenInvalidate),
+                                                 PbufferUse::DrawThenInvalidate,
+                                                 PbufferUse::Clear,
+                                                 PbufferUse::PartialClear,
+                                                 PbufferUse::ReadPixels,
+                                                 PbufferUse::Sample,
+                                                 PbufferUse::Invalidate,
+                                                 PbufferUse::ClearThenInvalidate,
+                                                 PbufferUse::CopyTexSubImage),
                                  testing::Values(PbufferFormat::BGRA, PbufferFormat::RGB),
                                  testing::Values(IOSurfaceContents::Zero, IOSurfaceContents::Green),
                                  testing::Bool(),
@@ -1970,7 +2102,12 @@ ANGLE_INSTANTIATE_TEST_COMBINE_5(IOSurfaceClientBufferNoRobustInitTest,
                                                  PbufferRelease::DestroyContext),
                                  testing::Values(PbufferUse::None,
                                                  PbufferUse::DrawPart,
-                                                 PbufferUse::Draw),
+                                                 PbufferUse::Draw,
+                                                 PbufferUse::Clear,
+                                                 PbufferUse::PartialClear,
+                                                 PbufferUse::ReadPixels,
+                                                 PbufferUse::Sample,
+                                                 PbufferUse::CopyTexSubImage),
                                  testing::Values(PbufferFormat::BGRA, PbufferFormat::RGB),
                                  testing::Values(IOSurfaceContents::Zero, IOSurfaceContents::Green),
                                  testing::Bool(),

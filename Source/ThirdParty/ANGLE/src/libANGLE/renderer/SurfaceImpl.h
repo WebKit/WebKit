@@ -101,6 +101,13 @@ class SurfaceImpl : public FramebufferAttachmentObjectImpl
     // Used to query color format from pbuffers created from D3D and WebGPU textures.
     virtual const angle::Format *getClientBufferTextureColorFormat() const;
 
+    // The init state of the texture image that bindTexImage() gives a texture, with robust
+    // resource initialization. MayNeedInit if the backend leaves part of the color buffer that the
+    // texture's format doesn't have, such as the alpha of an RGB format on an RGBA buffer, to be
+    // initialized at the texture's first use, see TextureImpl::initializeContents(). The texture's
+    // other contents are those of the color buffer.
+    virtual gl::InitState getBindTexImageInitState() const;
+
     // EGL_ANDROID_get_frame_timestamps
     virtual void setTimestampsEnabled(bool enabled);
     virtual egl::SupportedCompositorTimings getSupportedCompositorTimings() const;
