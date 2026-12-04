@@ -26,36 +26,18 @@
 #pragma once
 
 #include <CoreGraphics/CoreGraphics.h>
-#include <WebCore/ColorInterpolationMethod.h>
 #include <WebCore/ColorSpace.h>
 #include <wtf/RetainPtr.h>
 
 namespace WebCore {
 
-class GradientColorStops;
-struct GradientColorStop;
-using GradientColorStopVector = Vector<GradientColorStop, 2>;
+class Gradient;
 
-class GradientRendererCG {
+// Looks up the CGGradients of Gradients. A CGGradient is immutable, so it can be shared across threads.
+class GradientCacheCG {
 public:
-    GradientRendererCG(ColorInterpolationMethod, const GradientColorStops&, std::optional<ColorSpace> = { });
-
-    void drawLinearGradient(CGContextRef, CGPoint startPoint, CGPoint endPoint, CGGradientDrawingOptions);
-    void drawRadialGradient(CGContextRef, CGPoint startCenter, CGFloat startRadius, CGPoint endCenter, CGFloat endRadius, CGGradientDrawingOptions);
-    void drawConicGradient(CGContextRef, CGPoint center, CGFloat angle);
-
-    const std::optional<ColorSpace>& colorSpace() const LIFETIME_BOUND { return m_colorSpace; }
-
-    static RetainPtr<CGGradientRef> createGradientBySampling(ColorInterpolationMethod, const GradientColorStopVector&, const std::optional<ColorSpace>& = { });
-
-private:
-    using Gradient = RetainPtr<CGGradientRef>;
-
-    Gradient makeGradient(ColorInterpolationMethod, const GradientColorStops&) const;
-    Gradient makeGradientBySampling(ColorInterpolationMethod, const GradientColorStops&) const;
-
-    std::optional<ColorSpace> m_colorSpace;
-    Gradient m_gradient;
+    static std::optional<ColorSpace> colorSpaceForDestination(const ColorSpace&);
+    static RetainPtr<CGGradientRef> cgGradient(const Gradient&, const std::optional<ColorSpace>&);
 };
 
 }
