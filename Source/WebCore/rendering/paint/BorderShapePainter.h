@@ -78,13 +78,21 @@ public:
     // Takes the border-shape (but not the radii or corner shapes) from `other`.
     void copyBorderShapeFrom(const BorderShapePainter& other);
 
-    // Offsets of the shape keep corners mitered, however sharp they are, which is how the offsets of a polygon behave in other engines.
-    static constexpr float miterLimit = 1e10f;
+    // The corners of a path made only of straight lines (like a polygon) are always mitered, however sharp they are, which is how the stroke
+    // and the offsets of a polygon behave in other engines. A path with curves uses the default stroke miter limit.
+    static float miterLimitForPath(const Path&);
 
     // True when `border-shape` is not `none`.
     bool requiresPathBasedRendering() const { return !!m_outerPathOperation; }
     // True for the single-shape ("stroke") form of `border-shape`.
     bool hasSingleBorderShape() const { return m_outerPathOperation && !m_innerPathOperation; }
+
+    // True for a shape made by shapeForOffsetRect() from a border-shape. Its outer and inner edges are the outer edge of the
+    // border-shape offset by a distance, so that the offset is the same all the way around the shape.
+    bool isOffsetBorderShape() const { return m_offsetFromBorderShape.has_value(); }
+
+    // Moves the inner edge by `offset`; positive is outwards. Only affects a border-shape.
+    void setInnerEdgeOffset(float offset) { m_innerEdgeOffset = offset; }
 
     BorderShapePainter shapeWithBorderWidths(const RectEdges<LayoutUnit>&) const;
 
@@ -195,6 +203,24 @@ private:
     std::optional<LayoutRoundedRect> m_offsetReferenceRect;
 
     void applyBorderShapeStyle(const Style::ComputedStyle&);
+    // The geometry which a border-shape's paths are resolved against. These are the border box, padding box and border widths of the
+    // element, which for an offset shape differ from the shape's own rects.
+    struct BorderShapeReference {
+        LayoutRect borderRect;
+        LayoutRect paddingRect;
+        RectEdges<LayoutUnit> borderWidths;
+    };
+    // How the edges of an offset border-shape are derived from the outer edge of the border-shape.
+    struct OffsetFromBorderShape {
+        BorderShapeReference reference;
+        float outerEdgeOffset { 0 };
+        float innerEdgeOffset { 0 };
+    };
+
+    BorderShapeReference borderShapeReference() const;
+    // The edges of the border-shape, before any offsetting.
+    Path pathForBorderShapeOuterEdge(float deviceScaleFactor) const;
+    Path pathForBorderShapeInnerEdge(float deviceScaleFactor) const;
     FloatRect borderShapeReferenceRect(const PathOperation&, bool isInnerShape, float deviceScaleFactor) const;
     Path pathForBorderShape(const PathOperation&, bool isInnerShape, float deviceScaleFactor) const;
     // For a single border-shape, the area covered by the stroke. Null if the platform can't compute it.
@@ -215,6 +241,9 @@ private:
         std::optional<Path> path;
     };
     mutable std::optional<StrokeAreaCache> m_strokeAreaCache;
+
+    std::optional<OffsetFromBorderShape> m_offsetFromBorderShape;
+    float m_innerEdgeOffset { 0 };
 };
 
 } // namespace Paint
