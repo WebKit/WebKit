@@ -113,15 +113,13 @@ public:
     }
 };
 
-// FIXME: Remove after rdar://134545195 is resolved
-TEST_F(SleepDisabler, DISABLED_Basic)
+TEST_F(SleepDisabler, Basic)
 {
     loadPlayingPage(@"video-with-audio");
     hasSleepDisablerShouldBecomeEqualTo(true);
 }
 
-// FIXME: Remove after rdar://134545195 is resolved
-TEST_F(SleepDisabler, DISABLED_Pause)
+TEST_F(SleepDisabler, Pause)
 {
     loadPlayingPage(@"video-with-audio");
     hasSleepDisablerShouldBecomeEqualTo(true);
@@ -130,8 +128,7 @@ TEST_F(SleepDisabler, DISABLED_Pause)
     hasSleepDisablerShouldBecomeEqualTo(false);
 }
 
-// FIXME: Remove after rdar://134545195 is resolved
-TEST_F(SleepDisabler, DISABLED_Mute)
+TEST_F(SleepDisabler, Mute)
 {
     loadPlayingPage(@"video-with-audio");
     hasSleepDisablerShouldBecomeEqualTo(true);
@@ -140,8 +137,7 @@ TEST_F(SleepDisabler, DISABLED_Mute)
     hasSleepDisablerShouldBecomeEqualTo(false);
 }
 
-// FIXME: Remove after rdar://134545195 is resolved
-TEST_F(SleepDisabler, DISABLED_Unmute)
+TEST_F(SleepDisabler, Unmute)
 {
     loadPlayingPage(@"video-with-audio");
     hasSleepDisablerShouldBecomeEqualTo(true);
@@ -153,8 +149,7 @@ TEST_F(SleepDisabler, DISABLED_Unmute)
     hasSleepDisablerShouldBecomeEqualTo(true);
 }
 
-// FIXME: Remove after rdar://134545195 is resolved
-TEST_F(SleepDisabler, DISABLED_DisableAudioTrack)
+TEST_F(SleepDisabler, DisableAudioTrack)
 {
     loadPlayingPage(@"video-with-audio");
     hasSleepDisablerShouldBecomeEqualTo(true);
@@ -163,8 +158,7 @@ TEST_F(SleepDisabler, DISABLED_DisableAudioTrack)
     hasSleepDisablerShouldBecomeEqualTo(false);
 }
 
-// FIXME: Remove after rdar://134545195 is resolved
-TEST_F(SleepDisabler, DISABLED_Loop)
+TEST_F(SleepDisabler, Loop)
 {
     loadPlayingPage(@"video-with-audio");
     hasSleepDisablerShouldBecomeEqualTo(true);
@@ -173,8 +167,7 @@ TEST_F(SleepDisabler, DISABLED_Loop)
     hasSleepDisablerShouldBecomeEqualTo(false);
 }
 
-// FIXME: Remove after rdar://134545195 is resolved
-TEST_F(SleepDisabler, DISABLED_ChangeSrc)
+TEST_F(SleepDisabler, ChangeSrc)
 {
     loadPlayingPage(@"video-with-audio");
     hasSleepDisablerShouldBecomeEqualTo(true);
@@ -183,8 +176,7 @@ TEST_F(SleepDisabler, DISABLED_ChangeSrc)
     hasSleepDisablerShouldBecomeEqualTo(false);
 }
 
-// FIXME: Remove after rdar://134545195 is resolved
-TEST_F(SleepDisabler, DISABLED_Load)
+TEST_F(SleepDisabler, Load)
 {
     loadPlayingPage(@"video-with-audio");
     hasSleepDisablerShouldBecomeEqualTo(true);
@@ -195,8 +187,7 @@ TEST_F(SleepDisabler, DISABLED_Load)
     hasSleepDisablerShouldBecomeEqualTo(true);
 }
 
-// FIXME: Remove after rdar://134545195 is resolved
-TEST_F(SleepDisabler, DISABLED_Unload)
+TEST_F(SleepDisabler, Unload)
 {
     loadPlayingPage(@"video-with-audio");
     hasSleepDisablerShouldBecomeEqualTo(true);
@@ -205,8 +196,7 @@ TEST_F(SleepDisabler, DISABLED_Unload)
     hasSleepDisablerShouldBecomeEqualTo(false);
 }
 
-// FIXME: Remove after rdar://134545195 is resolved
-TEST_F(SleepDisabler, DISABLED_Navigate)
+TEST_F(SleepDisabler, Navigate)
 {
     loadPlayingPage(@"video-with-audio");
     hasSleepDisablerShouldBecomeEqualTo(true);
@@ -215,7 +205,7 @@ TEST_F(SleepDisabler, DISABLED_Navigate)
     hasSleepDisablerShouldBecomeEqualTo(false);
 }
 
-TEST_F(SleepDisabler, DISABLED_NavigateBack)
+TEST_F(SleepDisabler, NavigateBack)
 {
     loadPlayingPage(@"video-with-audio");
     hasSleepDisablerShouldBecomeEqualTo(true);
@@ -227,8 +217,7 @@ TEST_F(SleepDisabler, DISABLED_NavigateBack)
     hasSleepDisablerShouldBecomeEqualTo(true);
 }
 
-// FIXME: Remove after rdar://134545195 is resolved
-TEST_F(SleepDisabler, DISABLED_Reload)
+TEST_F(SleepDisabler, Reload)
 {
     loadPlayingPage(@"video-with-audio");
     hasSleepDisablerShouldBecomeEqualTo(true);
@@ -239,8 +228,7 @@ TEST_F(SleepDisabler, DISABLED_Reload)
     hasSleepDisablerShouldBecomeEqualTo(true);
 }
 
-// FIXME: Remove after rdar://134545195 is resolved
-TEST_F(SleepDisabler, DISABLED_Close)
+TEST_F(SleepDisabler, Close)
 {
     loadPlayingPage(@"video-with-audio");
     hasSleepDisablerShouldBecomeEqualTo(true);
@@ -249,8 +237,7 @@ TEST_F(SleepDisabler, DISABLED_Close)
     hasSleepDisablerShouldBecomeEqualTo(false);
 }
 
-// FIXME: Remove after rdar://134545195 is resolved
-TEST_F(SleepDisabler, DISABLED_Crash)
+TEST_F(SleepDisabler, Crash)
 {
     loadPlayingPage(@"video-with-audio");
     hasSleepDisablerShouldBecomeEqualTo(true);
