@@ -31,11 +31,19 @@
 #import "Logging.h"
 #import "NetworkProcess.h"
 #import "NetworkProcessProxyMessages.h"
-#import <SecurityOverrides/SecurityOverrides.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/RunLoop.h>
 #import <wtf/SoftLinking.h>
 #import <wtf/TZoneMallocInlines.h>
+
+// FIXME: Temporary, so WebKit builds with HAVE(SECURITY_OVERRIDES) against SDKs that lack the SecurityOverrides
+// header. Without it, only the parts that talk to SecurityOverridesManager are compiled out.
+#if __has_include(<SecurityOverrides/SecurityOverrides.h>)
+#import <SecurityOverrides/SecurityOverrides.h>
+#define HAVE_SECURITY_OVERRIDES_HEADER 1
+#endif
+
+#if HAVE(SECURITY_OVERRIDES_HEADER)
 
 SOFT_LINK_PRIVATE_FRAMEWORK_OPTIONAL(SecurityOverrides)
 SOFT_LINK_CLASS_OPTIONAL(SecurityOverrides, SecurityOverridesManager)
@@ -68,6 +76,8 @@ SOFT_LINK_CLASS_OPTIONAL(SecurityOverrides, SecurityOverridesManager)
 
 @end
 
+#endif // HAVE(SECURITY_OVERRIDES_HEADER)
+
 namespace WebKit {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SecurityOverridesObserver);
@@ -79,6 +89,7 @@ SecurityOverridesObserver::SecurityOverridesObserver(NetworkProcess& networkProc
 {
     assertIsMainRunLoop();
 
+#if HAVE(SECURITY_OVERRIDES_HEADER)
     m_managerObserver = adoptNS([[WKSecurityOverridesManagerObserver alloc] initWithObserver:*this]);
     m_queue->dispatch([observer = m_managerObserver] {
         if (!SecurityOverridesLibrary()) {
@@ -92,6 +103,9 @@ SecurityOverridesObserver::SecurityOverridesObserver(NetworkProcess& networkProc
         else
             RELEASE_LOG_ERROR(Process, "SecurityOverridesObserver: cannot add an observer");
     });
+#else
+    RELEASE_LOG_ERROR(Process, "SecurityOverridesObserver: built without SecurityOverrides; only overrides set for testing will apply");
+#endif
 
     fetch();
 }
@@ -101,11 +115,13 @@ SecurityOverridesObserver::~SecurityOverridesObserver()
     if (!m_managerObserver)
         return;
 
+#if HAVE(SECURITY_OVERRIDES_HEADER)
     m_queue->dispatch([observer = WTF::move(m_managerObserver)] {
         RetainPtr manager = [getSecurityOverridesManagerClassSingleton() shared];
         if ([manager respondsToSelector:@selector(removeObserver:)])
             [manager removeObserver:observer.get()];
     });
+#endif
 }
 
 void SecurityOverridesObserver::fetch()
@@ -126,6 +142,7 @@ void SecurityOverridesObserver::fetch()
 
     RELEASE_LOG(Process, "SecurityOverridesObserver: asking the store for overrides (#%" PRIu64 ")", generation);
 
+#if HAVE(SECURITY_OVERRIDES_HEADER)
     m_queue->dispatch([weakThis = WeakPtr { *this }, generation] mutable {
         if (!SecurityOverridesLibrary())
             return;
@@ -162,6 +179,7 @@ void SecurityOverridesObserver::fetch()
             });
         }).get()];
     });
+#endif // HAVE(SECURITY_OVERRIDES_HEADER)
 }
 
 #if defined(ENGINEERING_BUILD) && ENGINEERING_BUILD

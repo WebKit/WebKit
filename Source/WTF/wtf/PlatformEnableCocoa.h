@@ -1315,3 +1315,9 @@
 #endif
 
 #endif // PLATFORM(COCOA)
+
+
+// Force for testing purposes.
+#if !defined(HAVE_SECURITY_OVERRIDES) && (PLATFORM(MAC) || PLATFORM(IOS))
+#define HAVE_SECURITY_OVERRIDES 1
+#endif
