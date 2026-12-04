@@ -281,6 +281,9 @@ private:
 #else
     const FloatSize& sizeOnMainThread() const WTF_IGNORES_THREAD_SAFETY_ANALYSIS { assertIsMainThread(); return m_size; }
 
+    bool isScrollingPositionNewer(uint64_t layerSequence) const WTF_REQUIRES_LOCK(m_scrollingPosition.lock);
+    bool isScrollingBoundsOriginNewer(uint64_t layerSequence) const WTF_REQUIRES_LOCK(m_scrollingPosition.lock);
+
     void flushCompositingStateProperties(const OptionSet<CompositionReason>&);
     void flushCompositingStateScrollbarContents(const OptionSet<CompositionReason>&);
     void flushCompositingStateVideoContents(const OptionSet<CompositionReason>&);
@@ -347,7 +350,9 @@ private:
 
         EnumSet<Change> changes;
         FloatPoint position;
+        uint64_t positionScrollingSequence { 0 };
         FloatPoint boundsOrigin;
+        uint64_t boundsOriginScrollingSequence { 0 };
         FloatPoint3D anchorPoint { 0.5f, 0.5f, 0 };
         FloatSize size;
         TransformationMatrix transform;
@@ -369,9 +374,7 @@ private:
         FloatSize contentsTilePhase;
         RefPtr<CoordinatedImageBackingStore> imageBackingStore;
         std::unique_ptr<CoordinatedPlatformLayerBuffer> contentsBuffer;
-#if !USE(TEXTURE_MAPPER)
         IntSize offscreenCanvasBufferSize;
-#endif
         bool hasBackingStore { false };
         RefPtr<CoordinatedAnimatedBackingStoreClient> animatedBackingStoreClient;
         std::optional<CoordinatedBackingStoreProxy::Update> tilesUpdate;
@@ -456,6 +459,7 @@ private:
     std::optional<Damage> m_damage WTF_GUARDED_BY_CAPABILITY(mainThread);
     bool m_damagePropagationEnabled { false };
     std::shared_ptr<Damage> m_damageInGlobalCoordinateSpace;
+    IntSize m_offscreenCanvasBufferSize WTF_GUARDED_BY_CAPABILITY(mainThread);
 #endif
 
     mutable Lock m_lock;
@@ -538,13 +542,20 @@ private:
         std::optional<FloatPoint> committedBoundsOrigin WTF_GUARDED_BY_LOCK(lock);
         std::optional<FloatPoint> currentBoundsOrigin WTF_GUARDED_BY_LOCK(lock);
         bool didNotifyPositionChange WTF_GUARDED_BY_LOCK(lock) { false };
+
+#if !USE(TEXTURE_MAPPER)
+        uint64_t sequence WTF_GUARDED_BY_LOCK(lock) { 0 };
+        uint64_t currentPositionSequence WTF_GUARDED_BY_LOCK(lock) { 0 };
+        uint64_t layerPositionSequence WTF_GUARDED_BY_LOCK(lock) { 0 };
+        uint64_t currentBoundsOriginSequence WTF_GUARDED_BY_LOCK(lock) { 0 };
+        uint64_t layerBoundsOriginSequence WTF_GUARDED_BY_LOCK(lock) { 0 };
+#endif
     } m_scrollingPosition;
 
 #if !USE(TEXTURE_MAPPER)
     Lock m_committedRenderingUpdatesLock;
     Deque<RenderingUpdateProperties> m_committedRenderingUpdates WTF_GUARDED_BY_LOCK(m_committedRenderingUpdatesLock);
 
-    IntSize m_offscreenCanvasBufferSize WTF_GUARDED_BY_CAPABILITY(mainThread);
     // Frames that an OffscreenCanvas commits on its own thread.
     struct {
         Lock lock;

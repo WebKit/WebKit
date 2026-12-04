@@ -177,7 +177,7 @@ void CoordinatedPlatformLayer::setPosition(const FloatPoint& position)
     addPendingChange(Change::Position);
     {
         Locker locker { m_scrollingPosition.lock };
-        m_scrollingPosition.currentPosition = std::nullopt;
+        m_scrollingPosition.layerPositionSequence = m_scrollingPosition.sequence;
     }
 }
 
@@ -189,11 +189,19 @@ void CoordinatedPlatformLayer::setPositionForScrolling(const FloatPoint& positio
         notifyScrollingPositionChanged();
 }
 
+bool CoordinatedPlatformLayer::isScrollingPositionNewer(uint64_t layerSequence) const
+{
+    assertIsHeld(m_scrollingPosition.lock);
+    return m_scrollingPosition.currentPosition && m_scrollingPosition.currentPositionSequence > layerSequence;
+}
+
 FloatPoint CoordinatedPlatformLayer::effectivePositionForScrolling() const
 {
     assertIsHeld(m_lock);
     Locker locker { m_scrollingPosition.lock };
-    return m_scrollingPosition.currentPosition.value_or(m_position);
+    if (isScrollingPositionNewer(m_scrollingPosition.layerPositionSequence))
+        return *m_scrollingPosition.currentPosition;
+    return m_position;
 }
 
 void CoordinatedPlatformLayer::setTopLeftPositionForScrolling(const FloatPoint& position)
@@ -223,7 +231,7 @@ void CoordinatedPlatformLayer::setBoundsOrigin(const FloatPoint& origin)
     addPendingChange(Change::BoundsOrigin);
     {
         Locker locker { m_scrollingPosition.lock };
-        m_scrollingPosition.currentBoundsOrigin = std::nullopt;
+        m_scrollingPosition.layerBoundsOriginSequence = m_scrollingPosition.sequence;
     }
 }
 
@@ -235,11 +243,19 @@ void CoordinatedPlatformLayer::setBoundsOriginForScrolling(const FloatPoint& ori
         notifyScrollingPositionChanged();
 }
 
+bool CoordinatedPlatformLayer::isScrollingBoundsOriginNewer(uint64_t layerSequence) const
+{
+    assertIsHeld(m_scrollingPosition.lock);
+    return m_scrollingPosition.currentBoundsOrigin && m_scrollingPosition.currentBoundsOriginSequence > layerSequence;
+}
+
 FloatPoint CoordinatedPlatformLayer::effectiveBoundsOriginForScrolling() const
 {
     assertIsHeld(m_lock);
     Locker locker { m_scrollingPosition.lock };
-    return m_scrollingPosition.currentBoundsOrigin.value_or(m_boundsOrigin);
+    if (isScrollingBoundsOriginNewer(m_scrollingPosition.layerBoundsOriginSequence))
+        return *m_scrollingPosition.currentBoundsOrigin;
+    return m_boundsOrigin;
 }
 
 void CoordinatedPlatformLayer::setAnchorPoint(const FloatPoint3D& point)
@@ -1063,31 +1079,33 @@ void CoordinatedPlatformLayer::waitUntilPaintingFinished()
 
 void CoordinatedPlatformLayer::commitPendingScrollingPosition()
 {
-    bool needsComposition = false;
     {
         Locker scrollingLocker { m_scrollingPosition.lock };
-        if (m_scrollingPosition.pendingPosition) {
-            auto pendingPosition = std::exchange(m_scrollingPosition.pendingPosition, std::nullopt);
-            if (pendingPosition != m_scrollingPosition.currentPosition) {
-                m_scrollingPosition.committedPosition = pendingPosition;
-                m_scrollingPosition.currentPosition = pendingPosition;
-                needsComposition = true;
-            }
+        m_scrollingPosition.didNotifyPositionChange = false;
+
+        auto pendingPosition = std::exchange(m_scrollingPosition.pendingPosition, std::nullopt);
+        auto pendingBoundsOrigin = std::exchange(m_scrollingPosition.pendingBoundsOrigin, std::nullopt);
+        bool pendingPositionChanged = pendingPosition && (pendingPosition != m_scrollingPosition.currentPosition || !isScrollingPositionNewer(m_scrollingPosition.layerPositionSequence));
+        bool pendingBoundsOriginChanged = pendingBoundsOrigin && (pendingBoundsOrigin != m_scrollingPosition.currentBoundsOrigin || !isScrollingBoundsOriginNewer(m_scrollingPosition.layerBoundsOriginSequence));
+        if (!pendingPositionChanged && !pendingBoundsOriginChanged)
+            return;
+
+        m_scrollingPosition.sequence++;
+
+        if (pendingPositionChanged) {
+            m_scrollingPosition.committedPosition = pendingPosition;
+            m_scrollingPosition.currentPosition = pendingPosition;
+            m_scrollingPosition.currentPositionSequence = m_scrollingPosition.sequence;
         }
 
-        if (m_scrollingPosition.pendingBoundsOrigin) {
-            auto pendingBoundsOrigin = std::exchange(m_scrollingPosition.pendingBoundsOrigin, std::nullopt);
-            if (pendingBoundsOrigin != m_scrollingPosition.currentBoundsOrigin) {
-                m_scrollingPosition.committedBoundsOrigin = pendingBoundsOrigin;
-                m_scrollingPosition.currentBoundsOrigin = pendingBoundsOrigin;
-                needsComposition = true;
-            }
+        if (pendingBoundsOriginChanged) {
+            m_scrollingPosition.committedBoundsOrigin = pendingBoundsOrigin;
+            m_scrollingPosition.currentBoundsOrigin = pendingBoundsOrigin;
+            m_scrollingPosition.currentBoundsOriginSequence = m_scrollingPosition.sequence;
         }
-        m_scrollingPosition.didNotifyPositionChange = false;
     }
 
-    if (needsComposition)
-        notifyCompositionRequired();
+    notifyCompositionRequired();
 }
 
 void CoordinatedPlatformLayer::flushScrollingPositionChanges(const OptionSet<CompositionReason>& reasons)
@@ -1126,10 +1144,16 @@ bool CoordinatedPlatformLayer::commitPendingRenderingUpdateProperties()
     auto changes = std::exchange(m_pendingChanges, { });
     if (changes.containsAny({ Change::Position, Change::BoundsOrigin, Change::AnchorPoint, Change::Size, Change::Transform, Change::MasksToBounds, Change::Mask, Change::Children })) {
         Locker locker { m_lock };
-        if (changes.contains(Change::Position))
+        if (changes.contains(Change::Position)) {
             properties.position = m_position;
-        if (changes.contains(Change::BoundsOrigin))
+            Locker scrollingLocker { m_scrollingPosition.lock };
+            properties.positionScrollingSequence = m_scrollingPosition.layerPositionSequence;
+        }
+        if (changes.contains(Change::BoundsOrigin)) {
             properties.boundsOrigin = m_boundsOrigin;
+            Locker scrollingLocker { m_scrollingPosition.lock };
+            properties.boundsOriginScrollingSequence = m_scrollingPosition.layerBoundsOriginSequence;
+        }
         if (changes.contains(Change::AnchorPoint))
             properties.anchorPoint = m_anchorPoint;
         if (changes.contains(Change::Size))
@@ -1256,11 +1280,15 @@ void CoordinatedPlatformLayer::flushCompositingStateProperties(const OptionSet<C
     const auto& changes = properties->changes;
     if (changes.contains(Change::Position)) {
         Locker locker { m_scrollingPosition.lock };
-        layer.setPosition(m_scrollingPosition.currentPosition.value_or(properties->position));
+        bool scrollingIsNewer = isScrollingPositionNewer(properties->positionScrollingSequence);
+        layer.setPosition(scrollingIsNewer ? *m_scrollingPosition.currentPosition : properties->position);
+        m_scrollingPosition.committedPosition = std::nullopt;
     }
     if (changes.contains(Change::BoundsOrigin)) {
         Locker locker { m_scrollingPosition.lock };
-        layer.setBoundsOrigin(m_scrollingPosition.currentBoundsOrigin.value_or(properties->boundsOrigin));
+        bool scrollingIsNewer = isScrollingBoundsOriginNewer(properties->boundsOriginScrollingSequence);
+        layer.setBoundsOrigin(scrollingIsNewer ? *m_scrollingPosition.currentBoundsOrigin : properties->boundsOrigin);
+        m_scrollingPosition.committedBoundsOrigin = std::nullopt;
     }
     if (changes.contains(Change::AnchorPoint))
         layer.setAnchorPoint(properties->anchorPoint);

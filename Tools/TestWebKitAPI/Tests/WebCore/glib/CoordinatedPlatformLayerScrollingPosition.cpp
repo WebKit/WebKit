@@ -88,6 +88,19 @@ public:
         m_layer->commitPendingScrollingPosition();
     }
 
+    void setMainBoundsOrigin(const FloatPoint& origin)
+    {
+        assertIsMainThread();
+        Locker locker { m_layer->lock() };
+        m_layer->setBoundsOrigin(origin);
+    }
+
+    void commitScrollingBoundsOrigin(const FloatPoint& origin)
+    {
+        m_layer->setBoundsOriginForScrolling(origin);
+        m_layer->commitPendingScrollingPosition();
+    }
+
     void compose(OptionSet<CompositionReason> reasons)
     {
         assertIsMainThread();
@@ -165,6 +178,127 @@ TEST(CoordinatedPlatformLayerScrollingPosition, MainPositionSetAfterTheScrolling
 
     EXPECT_TRUE(scene.isLayerDrawnAt(100));
     EXPECT_FALSE(scene.isLayerDrawnAt(400));
+}
+
+TEST(CoordinatedPlatformLayerScrollingPosition, MainPositionSetAfterACommittedScrollingPositionWinsInACombinedComposition)
+{
+    WTF::initializeMainThread();
+
+    // The scrolling position is committed, but not composed before the main position is set.
+    ScrollingPositionScene scene;
+    scene.commitScrollingPosition({ 0, 400 });
+    scene.setMainPosition({ 0, 100 });
+    scene.compose({ CompositionReason::RenderingUpdate, CompositionReason::AsyncScrolling });
+
+    EXPECT_TRUE(scene.isLayerDrawnAt(100));
+    EXPECT_FALSE(scene.isLayerDrawnAt(400));
+
+    // The superseded scrolling position must not be applied by a later composition.
+    scene.compose({ CompositionReason::AsyncScrolling });
+
+    EXPECT_TRUE(scene.isLayerDrawnAt(100));
+    EXPECT_FALSE(scene.isLayerDrawnAt(400));
+}
+
+TEST(CoordinatedPlatformLayerScrollingPosition, ScrollingPositionCommittedAgainAfterBeingSupersededWins)
+{
+    WTF::initializeMainThread();
+
+    ScrollingPositionScene scene;
+    scene.commitScrollingPosition({ 0, 400 });
+    scene.compose({ CompositionReason::AsyncScrolling });
+    EXPECT_TRUE(scene.isLayerDrawnAt(400));
+
+    scene.setMainPosition({ 0, 100 });
+    scene.compose({ CompositionReason::RenderingUpdate });
+    EXPECT_TRUE(scene.isLayerDrawnAt(100));
+
+    // Same value as the last scrolling position, but it's newer than the main one.
+    scene.commitScrollingPosition({ 0, 400 });
+    scene.compose({ CompositionReason::AsyncScrolling });
+
+    EXPECT_TRUE(scene.isLayerDrawnAt(400));
+    EXPECT_FALSE(scene.isLayerDrawnAt(100));
+}
+
+// The layer contents are drawn at position - boundsOrigin, so a position of 500
+// and a bounds origin of 100 draws the layer at 400.
+
+TEST(CoordinatedPlatformLayerScrollingPosition, ScrollingBoundsOriginCommittedAfterTheMainBoundsOriginWins)
+{
+    WTF::initializeMainThread();
+
+    ScrollingPositionScene scene;
+    scene.setMainPosition({ 0, 500 });
+    scene.setMainBoundsOrigin({ 0, 400 });
+    scene.commitScrollingBoundsOrigin({ 0, 100 });
+    scene.compose({ CompositionReason::RenderingUpdate });
+
+    EXPECT_TRUE(scene.isLayerDrawnAt(400));
+    EXPECT_FALSE(scene.isLayerDrawnAt(100));
+}
+
+TEST(CoordinatedPlatformLayerScrollingPosition, MainBoundsOriginSetAfterTheScrollingBoundsOriginWins)
+{
+    WTF::initializeMainThread();
+
+    ScrollingPositionScene scene;
+    scene.setMainPosition({ 0, 500 });
+    scene.compose({ CompositionReason::RenderingUpdate });
+
+    scene.commitScrollingBoundsOrigin({ 0, 100 });
+    scene.compose({ CompositionReason::AsyncScrolling });
+    EXPECT_TRUE(scene.isLayerDrawnAt(400));
+
+    scene.setMainBoundsOrigin({ 0, 400 });
+    scene.compose({ CompositionReason::RenderingUpdate });
+
+    EXPECT_TRUE(scene.isLayerDrawnAt(100));
+    EXPECT_FALSE(scene.isLayerDrawnAt(400));
+}
+
+TEST(CoordinatedPlatformLayerScrollingPosition, MainBoundsOriginSetAfterACommittedScrollingBoundsOriginWinsInACombinedComposition)
+{
+    WTF::initializeMainThread();
+
+    ScrollingPositionScene scene;
+    scene.setMainPosition({ 0, 500 });
+    scene.compose({ CompositionReason::RenderingUpdate });
+
+    scene.commitScrollingBoundsOrigin({ 0, 100 });
+    scene.setMainBoundsOrigin({ 0, 400 });
+    scene.compose({ CompositionReason::RenderingUpdate, CompositionReason::AsyncScrolling });
+
+    EXPECT_TRUE(scene.isLayerDrawnAt(100));
+    EXPECT_FALSE(scene.isLayerDrawnAt(400));
+
+    scene.compose({ CompositionReason::AsyncScrolling });
+
+    EXPECT_TRUE(scene.isLayerDrawnAt(100));
+    EXPECT_FALSE(scene.isLayerDrawnAt(400));
+}
+
+TEST(CoordinatedPlatformLayerScrollingPosition, ScrollingBoundsOriginCommittedAgainAfterBeingSupersededWins)
+{
+    WTF::initializeMainThread();
+
+    ScrollingPositionScene scene;
+    scene.setMainPosition({ 0, 500 });
+    scene.compose({ CompositionReason::RenderingUpdate });
+
+    scene.commitScrollingBoundsOrigin({ 0, 100 });
+    scene.compose({ CompositionReason::AsyncScrolling });
+    EXPECT_TRUE(scene.isLayerDrawnAt(400));
+
+    scene.setMainBoundsOrigin({ 0, 400 });
+    scene.compose({ CompositionReason::RenderingUpdate });
+    EXPECT_TRUE(scene.isLayerDrawnAt(100));
+
+    scene.commitScrollingBoundsOrigin({ 0, 100 });
+    scene.compose({ CompositionReason::AsyncScrolling });
+
+    EXPECT_TRUE(scene.isLayerDrawnAt(400));
+    EXPECT_FALSE(scene.isLayerDrawnAt(100));
 }
 
 } // namespace TestWebKitAPI
