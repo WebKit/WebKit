@@ -387,6 +387,32 @@ JSPromise* JSModuleLoader::loadModule(JSGlobalObject* globalObject, const Identi
     return resultPromise;
 }
 
+// A module is in the Evaluating state only while its evaluation is on the stack, so a module in the
+// graph we are about to evaluate being Evaluating means this call would re-enter the evaluation of a
+// running module. This happens when document.close() runs a deferred module script while a module is
+// mid evaluation. Re-linking and re-evaluating such a module corrupts its state, and asserts in debug
+// builds, so throw instead.
+// FIXME: Throwing is a stopgap. The correct behavior is not yet specified and will likely defer this
+// evaluation rather than throw. See https://github.com/whatwg/html/issues/13375 and
+// https://github.com/tc39/ecma262/issues/3989.
+static bool moduleGraphIsBeingEvaluated(AbstractModuleRecord* record)
+{
+    Vector<AbstractModuleRecord*, 16> worklist { record };
+    HashSet<AbstractModuleRecord*> visited;
+    while (!worklist.isEmpty()) {
+        AbstractModuleRecord* current = worklist.takeLast();
+        if (!visited.add(current).isNewEntry)
+            continue;
+        if (auto* cyclic = dynamicDowncast<CyclicModuleRecord>(current); cyclic && cyclic->status() == CyclicModuleRecord::Status::Evaluating)
+            return true;
+        for (auto& loaded : current->loadedModules().values()) {
+            if (AbstractModuleRecord* dependency = loaded.m_module.get())
+                worklist.append(dependency);
+        }
+    }
+    return false;
+}
+
 JSPromise* JSModuleLoader::linkAndEvaluateModule(JSGlobalObject* globalObject, const Identifier& moduleKey, RefPtr<ScriptFetchParameters> parameters, RefPtr<ScriptFetcher> scriptFetcher)
 {
     VM& vm = globalObject->vm();
@@ -398,6 +424,11 @@ JSPromise* JSModuleLoader::linkAndEvaluateModule(JSGlobalObject* globalObject, c
 
     AbstractModuleRecord* record = entry->record();
     ASSERT(record);
+
+    if (moduleGraphIsBeingEvaluated(record)) {
+        throwTypeError(globalObject, scope, "Cannot evaluate a module script while a module in its graph is already being evaluated"_s);
+        return nullptr;
+    }
 
     JSValue error = entry->error(globalObject);
     RETURN_IF_EXCEPTION(scope, nullptr);
