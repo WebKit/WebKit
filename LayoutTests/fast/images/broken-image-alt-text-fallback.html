@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+<style>
+img, input { font: 16px/1 monospace; margin: 4px; vertical-align: top; }
+/* Give images that represent nothing (alt="") a size, so that they still paint their alt text if they have any. */
+.sized { width: auto; height: 30px; }
+</style>
+<script>
+// Each run gets its own image URL: a broken image whose failed load is already in the memory cache
+// isn't sized for its alt text, so a reused URL would test that instead (webkit.org/b/331332).
+const missingImage = `resources/does-not-exist.png?${Math.random()}`;
+document.write(`<style>
+.contentLong { content: url(${missingImage}) / "A long alternative text"; }
+.contentShort { content: url(${missingImage}) / "x"; }
+.contentEmpty { content: url(${missingImage}) / ""; }
+.contentNoAlt { content: url(${missingImage}); }
+</style>`);
+document.write(`
+<!-- <img>: alt, then content alt, then title. -->
+<img id="imgNothing" src="${missingImage}">
+<img id="imgAlt" src="${missingImage}" alt="A long alternative text">
+<img id="imgTitle" src="${missingImage}" title="A long alternative text">
+<img id="imgEmptyAlt" class="sized" src="${missingImage}" alt="">
+<img id="imgEmptyAltTitle" class="sized" src="${missingImage}" alt="" title="A long alternative text">
+<img id="imgAltOverContentAlt" class="contentShort" alt="A long alternative text">
+<img id="imgContentAltOnly" class="contentShort">
+<img id="imgContentAltOverTitle" class="contentLong" title="x">
+<img id="imgTitleUnderContentAlt" class="contentShort" title="A long alternative text">
+<img id="imgEmptyContentAltTitle" class="contentEmpty" title="A long alternative text">
+<img id="imgContentNoAlt" class="contentNoAlt">
+<img id="imgContentNoAltTitle" class="contentNoAlt" title="A long alternative text">
+
+<!-- <input type=image>: alt, then title, then value, then a default label. -->
+<input id="inputDefault" type="image" src="${missingImage}">
+<input id="inputAlt" type="image" src="${missingImage}" alt="A long alternative text">
+<input id="inputTitle" type="image" src="${missingImage}" title="A long alternative text">
+<input id="inputValue" type="image" src="${missingImage}" value="A long alternative text">
+<input id="inputAltOverTitle" type="image" src="${missingImage}" alt="x" title="A long alternative text">
+<input id="inputShortAlt" type="image" src="${missingImage}" alt="x">
+<input id="inputEmptyAlt" type="image" src="${missingImage}" alt="">
+<input id="inputEmptyAltTitle" type="image" src="${missingImage}" alt="" title="A long alternative text">
+`);
+</script>
+</head>
+<body>
+<p id="description"></p>
+<div id="console"></div>
+<script>
+description("Tests which text a broken image falls back to displaying: alt (even when empty), then the alt text of CSS content (even when empty), then title. Image inputs fall back from alt to title, value, and a default label.");
+
+function width(id) {
+    return document.getElementById(id).getBoundingClientRect().width;
+}
+
+function check() {
+    debug("img elements:");
+    shouldBeTrue('width("imgAlt") > width("imgNothing")');
+    shouldBeTrue('width("imgTitle") > width("imgNothing")');
+    shouldBe('width("imgEmptyAltTitle")', 'width("imgEmptyAlt")');
+    shouldBeTrue('width("imgAltOverContentAlt") > width("imgContentAltOnly")');
+    shouldBeTrue('width("imgContentAltOverTitle") > width("imgTitleUnderContentAlt")');
+    shouldBe('width("imgTitleUnderContentAlt")', 'width("imgContentAltOnly")');
+    shouldBe('width("imgEmptyContentAltTitle")', 'width("imgContentNoAlt")');
+    shouldBeTrue('width("imgContentNoAltTitle") > width("imgContentNoAlt")');
+
+    debug("");
+    debug("Image inputs:");
+    shouldBeTrue('width("inputAlt") > width("inputDefault")');
+    shouldBeTrue('width("inputTitle") > width("inputDefault")');
+    shouldBeTrue('width("inputValue") > width("inputDefault")');
+    shouldBe('width("inputAltOverTitle")', 'width("inputShortAlt")');
+    shouldBe('width("inputEmptyAltTitle")', 'width("inputEmptyAlt")');
+    finishJSTest();
+}
+
+function settled() {
+    return width("imgAlt") > width("imgNothing") && width("imgContentAltOverTitle") != width("imgTitleUnderContentAlt") && width("inputAlt") > width("inputDefault");
+}
+
+// The broken images only resize for their alt text some time after they fail to load. Wait for that,
+// but not forever, so that a regression fails the checks instead of timing out.
+var deadline;
+function checkWhenSettled() {
+    if (settled() || performance.now() > deadline)
+        check();
+    else
+        setTimeout(checkWhenSettled, 0);
+}
+
+window.jsTestIsAsync = true;
+addEventListener("load", () => {
+    deadline = performance.now() + 3000;
+    checkWhenSettled();
+});
+</script>
+</body>
+</html>

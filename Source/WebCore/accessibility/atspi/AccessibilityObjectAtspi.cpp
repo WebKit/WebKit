@@ -663,6 +663,10 @@ UTF8CString AccessibilityObjectAtspi::name() const
     m_coreObject->accessibilityText(textOrder);
 
     for (const auto& text : textOrder) {
+        // A text alternative is the name even when empty.
+        if (text.textSource == AccessibilityTextSource::Alternative)
+            return text.text.utf8();
+
         // FIXME: This check is here because AccessibilityNodeObject::titleElementText()
         // appends an empty String for the LabelByElementText source when there is a
         // titleUIElement(). Removing this check makes some fieldsets lose their name.

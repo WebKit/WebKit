@@ -22,6 +22,11 @@
     <img id="altNamed" alt="Alt text" width="20" height="20" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
     <figcaption>A ripe plum</figcaption>
 </figure>
+
+<figure>
+    <img id="emptyAltNotNamed" alt="" width="20" height="20" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+    <figcaption>A ripe fig</figcaption>
+</figure>
 </div>
 
 <script>
@@ -42,6 +47,8 @@ if (window.accessibilityController) {
         output += await expectAsync("descriptionOf('flowContentSibling')", "'AXDescription: '");
         // An alt attribute names the image itself, so the figcaption is never consulted.
         output += await expectAsync("descriptionOf('altNamed')", "'AXDescription: Alt text'");
+        // An empty alt deliberately gives the image no name, so the figcaption must not supply one.
+        output += await expectAsync("descriptionOf('emptyAltNotNamed')", "'AXDescription: '");
 
         output += "\nRemoving the paragraph, leaving the figcaption as the figure's only other child.\n";
         document.getElementById("prose").remove();

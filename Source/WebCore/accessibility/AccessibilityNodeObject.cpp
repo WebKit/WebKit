@@ -926,15 +926,12 @@ bool AccessibilityNodeObject::canHaveChildren() const
         return false;
 
     // Alternative text replaces the generated content as a whole, so the content itself isn't exposed.
-    if (!altTextFromStyle().isNull())
+    if (!altTextFromPseudoStyle().isNull())
         return false;
 
-    if (CheckedPtr renderer = this->renderer(); renderer && renderer->isOutsideListMarker())
-        return listMarkerUsesContentProperty(renderer->style(), protect(renderer->document()));
-
-    // Markers are exposed as markerText(), so ignore any children.
+    // Markers are exposed as markerText(), but `content` exposes its contents.
     if (CheckedPtr renderer = this->renderer(); renderer && renderer->isListMarkerBox())
-        return false;
+        return listMarkerUsesContentProperty(renderer->style(), protect(renderer->document()));
 
     if (optGroupForLabel())
         return false;
@@ -3312,17 +3309,13 @@ String AccessibilityNodeObject::textAsLabelFor(const AccessibilityObject& labele
     if (!labelAttribute.isEmpty())
         return labelAttribute;
 
-    labelAttribute = getAttribute(altAttr);
-    if (!labelAttribute.isEmpty())
-        return labelAttribute;
+    // Check null: empty alt represents a deliberate text alternative.
+    const auto& altAttribute = getAttribute(altAttr);
+    if (!altAttribute.isNull() && usesAltForTextComputation())
+        return altAttribute;
 
-    labelAttribute = getAttribute(titleAttr);
-    if (!labelAttribute.isEmpty())
-        return labelAttribute;
-
-    // The alt text of 'content' stands in for this element's content, so it ranks with the content
-    // (below the attributes above), and replaces the children it hides.
-    if (auto contentAlt = altTextFromContent(); !contentAlt.isEmpty())
+    // The 'content' property replaces children.
+    if (auto contentAlt = altTextFromContentStyle(); !contentAlt.isNull())
         return contentAlt;
 
     if (isNativeLabel()) {
@@ -3362,7 +3355,13 @@ String AccessibilityNodeObject::textAsLabelFor(const AccessibilityObject& labele
     String text = this->text();
     if (!text.isEmpty())
         return text;
-    return textUnderElement();
+
+    text = textUnderElement();
+    if (!text.isEmpty())
+        return text;
+
+    // Last resort, used only when there is no other text.
+    return getAttribute(titleAttr);
 }
 
 String AccessibilityNodeObject::textForLabelElements(Vector<Ref<HTMLElement>>&& labelElements, DescendIntoContainers descendIntoContainers) const
@@ -3470,16 +3469,14 @@ void AccessibilityNodeObject::alternativeText(Vector<AccessibilityText>& textOrd
         return;
     }
 
-    ariaLabeledByText(textOrder);
+    if (String ariaLabeledBy = ariaLabeledByAttribute(); !ariaLabeledBy.isEmpty()) {
+        textOrder.append(AccessibilityText(WTF::move(ariaLabeledBy), AccessibilityTextSource::Alternative));
+        return;
+    }
 
-    bool hasValidAriaLabel = false;
-    {
-        // Scoped since we potentially move |ariaLabel| here. The scope prevents accidental use-after-move later.
-        auto ariaLabel = getAttributeTrimmed(aria_labelAttr);
-        if (!ariaLabel.isEmpty()) {
-            hasValidAriaLabel = true;
-            textOrder.append(AccessibilityText(WTF::move(ariaLabel), AccessibilityTextSource::Alternative));
-        }
+    if (String ariaLabel = getAttributeTrimmed(aria_labelAttr); !ariaLabel.isEmpty()) {
+        textOrder.append(AccessibilityText(WTF::move(ariaLabel), AccessibilityTextSource::Alternative));
+        return;
     }
 
     if (usesAltForTextComputation()) {
@@ -3494,8 +3491,10 @@ void AccessibilityNodeObject::alternativeText(Vector<AccessibilityText>& textOrd
         }
         // Images should use alt as long as the attribute is present, even if empty.
         // Otherwise, it should fallback to other methods, like the title attribute.
-        if (String alt = altText(); !alt.isNull())
+        if (String alt = altText(); !alt.isNull()) {
             textOrder.append(AccessibilityText(WTF::move(alt), AccessibilityTextSource::Alternative));
+            return;
+        }
     }
 
     RefPtr node = this->node();
@@ -3506,8 +3505,12 @@ void AccessibilityNodeObject::alternativeText(Vector<AccessibilityText>& textOrd
     // The fieldset element derives its alternative text from the first associated legend element if one is available.
     if (RefPtr fieldset = dynamicDowncast<HTMLFieldSetElement>(*node); fieldset && objectCache) {
         RefPtr object = objectCache->getOrCreate(protect(fieldset->legend()));
-        if (object && !object->isHidden())
-            textOrder.append(AccessibilityText(accessibleNameForNode(*object->node()), AccessibilityTextSource::Alternative));
+        if (object && !object->isHidden()) {
+            if (String legendName = accessibleNameForNode(*object->node()); !legendName.isEmpty()) {
+                textOrder.append(AccessibilityText(WTF::move(legendName), AccessibilityTextSource::Alternative));
+                return;
+            }
+        }
     }
 
     if (RefPtr image = dynamicDowncast<HTMLImageElement>(*node)) {
@@ -3516,7 +3519,8 @@ void AccessibilityNodeObject::alternativeText(Vector<AccessibilityText>& textOrd
         // from an ancestor figure's <figcaption> if and only if the <figure> does not contain other flow content (besides the <figcaption>).
         const AtomString& alt = image->attributeWithoutSynchronization(altAttr);
 
-        if (alt.isEmpty() && image->attributeWithoutSynchronization(titleAttr).isEmpty()) {
+        // Check null: empty alt represents a deliberate text alternative.
+        if (alt.isNull() && image->attributeWithoutSynchronization(titleAttr).isEmpty()) {
             for (RefPtr ancestor = node->parentNode(); ancestor; ancestor = ancestor->parentNode()) {
                 if (auto* figure = dynamicDowncast<HTMLElement>(ancestor.get()); figure && figure->hasTagName(figureTag)) {
                     bool figureHasFlowContent = false;
@@ -3534,8 +3538,10 @@ void AccessibilityNodeObject::alternativeText(Vector<AccessibilityText>& textOrd
                         RefPtr caption = figureObject && figureObject->isFigureElement() ? downcast<AccessibilityNodeObject>(figureObject)->captionForFigure() : nullptr;
                         if (caption && !caption->isHidden()) {
                             RefPtr captionNode = caption->node();
-                            if (String captionAccname = captionNode ? accessibleNameForNode(*captionNode) : emptyString(); !captionAccname.isEmpty())
+                            if (String captionAccname = captionNode ? accessibleNameForNode(*captionNode) : emptyString(); !captionAccname.isEmpty()) {
                                 textOrder.append(AccessibilityText(WTF::move(captionAccname), AccessibilityTextSource::Alternative));
+                                return;
+                            }
                         }
                     }
                     break;
@@ -3545,8 +3551,12 @@ void AccessibilityNodeObject::alternativeText(Vector<AccessibilityText>& textOrd
     }
 
     // Tree items missing a label are labeled by all child elements.
-    if (isTreeItem() && !hasValidAriaLabel && ariaLabeledByAttribute().isEmpty())
-        textOrder.append(AccessibilityText(accessibleNameForNode(*node), AccessibilityTextSource::Alternative));
+    if (isTreeItem()) {
+        if (String treeItemName = accessibleNameForNode(*node); !treeItemName.isEmpty()) {
+            textOrder.append(AccessibilityText(WTF::move(treeItemName), AccessibilityTextSource::Alternative));
+            return;
+        }
+    }
 
     if (accessibleNameDerivesFromHeading()) {
         CheckedPtr cache = axObjectCache();
@@ -3558,22 +3568,29 @@ void AccessibilityNodeObject::alternativeText(Vector<AccessibilityText>& textOrd
                     TextUnderElementMode mode;
                     mode.includeFocusableContent = true;
                     String nameFromHeading = descendantObject->textUnderElement(mode);
-                    if (!nameFromHeading.isEmpty())
-                        textOrder.append(AccessibilityText(nameFromHeading, AccessibilityTextSource::Heading));
+                    if (!nameFromHeading.isEmpty()) {
+                        textOrder.append(AccessibilityText(WTF::move(nameFromHeading), AccessibilityTextSource::Heading));
+                        return;
+                    }
                 }
             }
         }
     }
 
 #if ENABLE(MATHML)
-    if (node->isMathMLElement())
-        textOrder.append(AccessibilityText(getAttribute(MathMLNames::alttextAttr), AccessibilityTextSource::Alternative));
+    if (node->isMathMLElement()) {
+        // Like alt, an empty alttext is deliberate, but a missing one is no text alternative at all.
+        if (const auto& alttext = getAttribute(MathMLNames::alttextAttr); !alttext.isNull()) {
+            textOrder.append(AccessibilityText(alttext, AccessibilityTextSource::Alternative));
+            return;
+        }
+    }
 #endif
 
     // An element replaced by a 'content' image is described by that image's alt text, whatever its role.
     if (CheckedPtr image = dynamicDowncast<RenderImage>(renderer()); image && image->isGeneratedContent()) {
-        if (String altText = image->altText(); !altText.isEmpty())
-            textOrder.append(AccessibilityText(WTF::move(altText), AccessibilityTextSource::Alternative));
+        if (String alt = altText(); !alt.isNull())
+            textOrder.append(AccessibilityText(WTF::move(alt), AccessibilityTextSource::Alternative));
     }
 }
 
@@ -3681,13 +3698,6 @@ void AccessibilityNodeObject::accessibilityText(Vector<AccessibilityText>& textO
         textOrder.append(AccessibilityText(WTF::move(placeholder), AccessibilityTextSource::Placeholder));
 }
 
-void AccessibilityNodeObject::ariaLabeledByText(Vector<AccessibilityText>& textOrder) const
-{
-    String ariaLabeledBy = ariaLabeledByAttribute();
-    if (!ariaLabeledBy.isEmpty())
-        textOrder.append(AccessibilityText(WTF::move(ariaLabeledBy), AccessibilityTextSource::Alternative));
-}
-
 String AccessibilityNodeObject::alternativeTextForWebArea() const
 {
     // The WebArea description should follow this order:
@@ -3765,8 +3775,10 @@ String AccessibilityNodeObject::description() const
     }
 
 #if ENABLE(MATHML)
-    if (is<MathMLElement>(node()))
-        return getAttribute(MathMLNames::alttextAttr);
+    if (is<MathMLElement>(node())) {
+        if (const auto& alttext = getAttribute(MathMLNames::alttextAttr); !alttext.isNull())
+            return alttext;
+    }
 #endif
 
     // An element's descriptive text is comprised of title() (what's visible on the screen) and description() (other descriptive text).
@@ -4519,9 +4531,13 @@ static String accessibleNameForNode(Node& node, Node* labelledbyNode, DescendInt
     if (!ariaLabel.isEmpty())
         return ariaLabel;
 
-    const AtomString& alt = element ? element->attributeWithoutSynchronization(altAttr) : nullAtom();
-    if (!alt.isEmpty())
-        return alt;
+    // Check null: empty alt represents a deliberate text alternative.
+    if (const AtomString& alt = element ? element->attributeWithoutSynchronization(altAttr) : nullAtom(); !alt.isNull()) {
+        CheckedPtr cache = protect(node.document())->axObjectCache();
+        RefPtr object = dynamicDowncast<AccessibilityNodeObject>(cache ? cache->getOrCreate(node) : nullptr);
+        if (object ? object->usesAltForTextComputation() : is<HTMLImageElement>(*element))
+            return alt;
+    }
 
     if (RefPtr svgElement = dynamicDowncast<SVGElement>(element)) {
         // For SVG elements, check for SVG-specific labeling mechanisms per SVG-AAM spec.

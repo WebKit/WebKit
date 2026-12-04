@@ -333,7 +333,6 @@ private:
     void accessibilityText(Vector<AccessibilityText>&) const override;
     void visibleText(Vector<AccessibilityText>&) const;
     String alternativeTextForWebArea() const;
-    void ariaLabeledByText(Vector<AccessibilityText>&) const;
     bool roleIgnoresTitle() const;
     bool postKeyboardKeysForValueChange(StepAction);
     void setNodeValue(StepAction, float);
