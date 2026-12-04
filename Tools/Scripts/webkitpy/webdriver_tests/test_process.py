@@ -30,9 +30,6 @@ import time
 
 _log = logging.getLogger(__name__)
 
-# The test process starts as a copy of this one, so run_file can be any callable.
-_mp_context = multiprocessing.get_context('fork')
-
 
 class TestProcess(object):
     """Runs test files with pytest in a separate process, one file at a time, and enforces a deadline for each subtest.
@@ -71,11 +68,13 @@ class TestProcess(object):
         # New connections every time, because a killed process can leave them in a bad state.
         if self._events is not None:
             self._events.close()
-        self._tests = _mp_context.Queue()
+        # The test process starts as a copy of this one, so run_file can be any callable.
+        context = multiprocessing.get_context('fork')
+        self._tests = context.Queue()
         # Not a Queue, which sends from a background thread, so that the events a test process sent before it crashed
         # aren't lost.
-        self._events, events_writer = _mp_context.Pipe(duplex=False)
-        self._process = _mp_context.Process(target=TestProcess._main, args=(self._run_file, self._tests, events_writer))
+        self._events, events_writer = context.Pipe(duplex=False)
+        self._process = context.Process(target=TestProcess._main, args=(self._run_file, self._tests, events_writer))
         self._process.start()
         # When the test process exits, reading gets to the end of the pipe, instead of waiting for the rest of an event.
         events_writer.close()
