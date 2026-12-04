@@ -76,12 +76,23 @@ public:
     void setBorderShapePathOperations(RefPtr<PathOperation>&& outer, RefPtr<PathOperation>&& inner, Style::ZoomFactor);
 
     // Takes the border-shape (but not the radii or corner shapes) from `other`.
-    void copyBorderShapeFrom(const BorderShapePainter& other) { m_outerPathOperation = other.m_outerPathOperation; m_innerPathOperation = other.m_innerPathOperation; m_zoom = other.m_zoom; }
+    void copyBorderShapeFrom(const BorderShapePainter& other);
+
+    // The corners of a path made only of straight lines (like a polygon) are always mitered, however sharp they are, which is how the stroke
+    // and the offsets of a polygon behave in other engines. A path with curves uses the default stroke miter limit.
+    static float miterLimitForPath(const Path&);
 
     // True when `border-shape` is not `none`.
     bool requiresPathBasedRendering() const { return !!m_outerPathOperation; }
     // True for the single-shape ("stroke") form of `border-shape`.
     bool hasSingleBorderShape() const { return m_outerPathOperation && !m_innerPathOperation; }
+
+    // True for a shape made by shapeForOffsetRect() from a border-shape. Its outer and inner edges are the outer edge of the
+    // border-shape offset by a distance, so that the offset is the same all the way around the shape.
+    bool isOffsetBorderShape() const { return m_offsetFromBorderShape.has_value(); }
+
+    // Moves the inner edge by `offset`; positive is outwards. Only affects a border-shape.
+    void setInnerEdgeOffset(float offset) { m_innerEdgeOffset = offset; }
 
     BorderShapePainter shapeWithBorderWidths(const RectEdges<LayoutUnit>&) const;
 
@@ -142,11 +153,19 @@ public:
     // This will inflate the m_borderRect, and scale the radii up accordingly. Note that this changes the meaning of "inner shape" which will no longer correspond to the padding box.
     void inflate(LayoutUnit);
 
+    // For a single border-shape, the path along which the border is stroked. The stroke width is the border width of the relevant side.
+    Path pathForStrokeCenterline(float deviceScaleFactor) const;
+
     Path pathForOuterShape(float deviceScaleFactor) const;
+    // The outer shape, expanded by `bleed`. This is used when the outer edge is going to be clipped to the outer shape, so that antialiasing
+    // of the clip is the only thing that produces a partially covered edge.
+    Path pathForOuterShapeExpandedForBleed(float bleed, float deviceScaleFactor) const;
     Path pathForInnerShape(float deviceScaleFactor) const;
 
     void addOuterShapeToPath(Path&, float deviceScaleFactor) const;
     void addInnerShapeToPath(Path&, float deviceScaleFactor) const;
+    // For an offset border-shape, adds the outer edge moved inwards by `inset`. This is used to paint the stripes of a double outline.
+    void addOuterEdgeInsetToPath(Path&, float inset, float deviceScaleFactor) const;
 
     // Returns nullopt for a single `border-shape`, which has no well-defined border area path.
     std::optional<Path> pathForBorderArea(float deviceScaleFactor) const;
@@ -186,13 +205,47 @@ private:
     std::optional<LayoutRoundedRect> m_offsetReferenceRect;
 
     void applyBorderShapeStyle(const Style::ComputedStyle&);
+    // The geometry which a border-shape's paths are resolved against. These are the border box, padding box and border widths of the
+    // element, which for an offset shape differ from the shape's own rects.
+    struct BorderShapeReference {
+        LayoutRect borderRect;
+        LayoutRect paddingRect;
+        RectEdges<LayoutUnit> borderWidths;
+    };
+    // How the edges of an offset border-shape are derived from the outer edge of the border-shape.
+    struct OffsetFromBorderShape {
+        BorderShapeReference reference;
+        float outerEdgeOffset { 0 };
+        float innerEdgeOffset { 0 };
+    };
+
+    BorderShapeReference borderShapeReference() const;
+    // The edges of the border-shape, before any offsetting.
+    Path pathForBorderShapeOuterEdge(float deviceScaleFactor) const;
+    Path pathForBorderShapeInnerEdge(float deviceScaleFactor) const;
     FloatRect borderShapeReferenceRect(const PathOperation&, bool isInnerShape, float deviceScaleFactor) const;
     Path pathForBorderShape(const PathOperation&, bool isInnerShape, float deviceScaleFactor) const;
+    // For a single border-shape, the area covered by the stroke. Null if the platform can't compute it.
+    std::optional<Path> strokeAreaPath(float deviceScaleFactor) const;
+    std::optional<Path> computeStrokeAreaPath(float deviceScaleFactor) const;
 
     // From the `border-shape` property. Both null when the property is `none`; the inner one is only set for the two-shape form.
     RefPtr<PathOperation> m_outerPathOperation;
     RefPtr<PathOperation> m_innerPathOperation;
     Style::ZoomFactor m_zoom { Style::ZoomFactor::none() };
+    // https://drafts.csswg.org/css-borders-4/#border-shape-relevant-side
+    BoxSide m_relevantSideForBorderShape { BoxSide::Top };
+
+    // Computing the stroke area involves path stroking and boolean operations, and is needed several times when painting,
+    // so cache it. Reset whenever the geometry or border-shape changes.
+    struct StrokeAreaCache {
+        float deviceScaleFactor;
+        std::optional<Path> path;
+    };
+    mutable std::optional<StrokeAreaCache> m_strokeAreaCache;
+
+    std::optional<OffsetFromBorderShape> m_offsetFromBorderShape;
+    float m_innerEdgeOffset { 0 };
 };
 
 } // namespace Paint

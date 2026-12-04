@@ -78,12 +78,15 @@ public:
     LayoutUnit borderWidthBefore() const { return computedStyle().hasZeroEffectiveBorderWidths() ? 0_lu : evaluateZoomed<LayoutUnit>(Style::effectiveBorderWidths(computedStyle()).before(computedStyle().writingMode())); }
     LayoutUnit borderWidthAfter() const { return computedStyle().hasZeroEffectiveBorderWidths() ? 0_lu : evaluateZoomed<LayoutUnit>(Style::effectiveBorderWidths(computedStyle()).after(computedStyle().writingMode())); }
 
-    bool hasBorderRadius() const { return computedStyle().border().hasBorderRadius(); }
-    LayoutRoundedRectRadii borderRadii(const LayoutSize& borderBoxSize) const { return Style::evaluate<LayoutRoundedRectRadii>(computedStyle().borderRadii(), borderRadiusReferenceSize(borderBoxSize), computedStyle().usedZoomForLength()); }
-    LayoutSize borderTopLeftRadius(const LayoutSize& borderBoxSize) const { return Style::evaluate<LayoutSize>(computedStyle().borderTopLeftRadius(), borderRadiusReferenceSize(borderBoxSize), computedStyle().usedZoomForLength()); }
-    LayoutSize borderTopRightRadius(const LayoutSize& borderBoxSize) const { return Style::evaluate<LayoutSize>(computedStyle().borderTopRightRadius(), borderRadiusReferenceSize(borderBoxSize), computedStyle().usedZoomForLength()); }
-    LayoutSize borderBottomLeftRadius(const LayoutSize& borderBoxSize) const { return Style::evaluate<LayoutSize>(computedStyle().borderBottomLeftRadius(), borderRadiusReferenceSize(borderBoxSize), computedStyle().usedZoomForLength()); }
-    LayoutSize borderBottomRightRadius(const LayoutSize& borderBoxSize) const { return Style::evaluate<LayoutSize>(computedStyle().borderBottomRightRadius(), borderRadiusReferenceSize(borderBoxSize), computedStyle().usedZoomForLength()); }
+    // https://drafts.csswg.org/css-borders-4/#border-shape-radius-interaction
+    // The border radii are ignored, as if they were 0, when border-shape is not none.
+    bool hasBorderRadius() const { return computedStyle().border().hasBorderRadius() && !computedStyle().hasBorderShape(); }
+    bool hasBorderRadiusOrBorderShape() const { return computedStyle().border().hasBorderRadius() || computedStyle().hasBorderShape(); }
+    LayoutRoundedRectRadii borderRadii(const LayoutSize& borderBoxSize) const { return !computedStyle().hasBorderShape() ? Style::evaluate<LayoutRoundedRectRadii>(computedStyle().borderRadii(), borderRadiusReferenceSize(borderBoxSize), computedStyle().usedZoomForLength()) : LayoutRoundedRectRadii { }; }
+    LayoutSize borderTopLeftRadius(const LayoutSize& borderBoxSize) const { return !computedStyle().hasBorderShape() ? Style::evaluate<LayoutSize>(computedStyle().borderTopLeftRadius(), borderRadiusReferenceSize(borderBoxSize), computedStyle().usedZoomForLength()) : LayoutSize { }; }
+    LayoutSize borderTopRightRadius(const LayoutSize& borderBoxSize) const { return !computedStyle().hasBorderShape() ? Style::evaluate<LayoutSize>(computedStyle().borderTopRightRadius(), borderRadiusReferenceSize(borderBoxSize), computedStyle().usedZoomForLength()) : LayoutSize { }; }
+    LayoutSize borderBottomLeftRadius(const LayoutSize& borderBoxSize) const { return !computedStyle().hasBorderShape() ? Style::evaluate<LayoutSize>(computedStyle().borderBottomLeftRadius(), borderRadiusReferenceSize(borderBoxSize), computedStyle().usedZoomForLength()) : LayoutSize { }; }
+    LayoutSize borderBottomRightRadius(const LayoutSize& borderBoxSize) const { return !computedStyle().hasBorderShape() ? Style::evaluate<LayoutSize>(computedStyle().borderBottomRightRadius(), borderRadiusReferenceSize(borderBoxSize), computedStyle().usedZoomForLength()) : LayoutSize { }; }
 
     // Zoomed and snapped to device pixels, like the border widths.
     template<typename T = LayoutUnit> T outlineWidth() const { return evaluateZoomed<T>(Style::effectiveOutlineWidth(computedStyle())); }

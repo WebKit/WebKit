@@ -306,7 +306,7 @@ void OutlinePainter::paintFocusRing(const RenderElement& renderer, const Vector<
     styleOptions.add(StyleColorOptions::UseSystemAppearance);
     auto focusRingColor = usePlatformFocusRingColorForOutlineStyleAuto() ? RenderTheme::singleton().focusRingColor(styleOptions) : style->visitedDependentOutlineColorApplyingColorFilter();
 
-    if (!useShrinkWrappedFocusRingForOutlineStyleAuto() || !usedStyle.hasBorderRadius()) {
+    if (!useShrinkWrappedFocusRingForOutlineStyleAuto() || !usedStyle.hasBorderRadiusOrBorderShape()) {
         drawFocusRing(m_paintInfo.context(), pixelSnappedFocusRingRects, usedStyle, focusRingColor);
         return;
     }
