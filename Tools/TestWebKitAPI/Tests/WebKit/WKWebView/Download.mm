@@ -30,6 +30,7 @@
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
+#import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestDownloadDelegate.h"
 #import "Helpers/cocoa/TestLegacyDownloadDelegate.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
@@ -589,6 +590,33 @@ TEST(_WKDownload, RedirectedSubframeLoadConvertedToDownload)
     redirectCount = 0;
     hasReceivedResponse = false;
     [webView loadHTMLString:@"<body><iframe src='http://redirect/?redirect/?pass'></iframe></body>" baseURL:nil];
+    TestWebKitAPI::Util::run(&isDone);
+    EXPECT_EQ(0U, redirectCount);
+
+    [TestProtocol unregister];
+}
+
+TEST(_WKDownload, RedirectedSubframeLoadConvertedToDownloadWithSiteIsolation)
+{
+    [TestProtocol registerWithScheme:@"http"];
+
+    RetainPtr navigationDelegate = adoptNS([[ConvertResponseToDownloadNavigationDelegate alloc] init]);
+    RetainPtr downloadDelegate = adoptNS([[RedirectedDownloadDelegate alloc] init]);
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    TestWebKitAPI::enableSiteIsolation(configuration.get());
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"SiteIsolationSharedProcessEnabled", false);
+
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView setNavigationDelegate:navigationDelegate.get()];
+    [[[webView configuration] processPool] _setDownloadDelegate:downloadDelegate.get()];
+
+    expectedOriginatingWebView = webView.get();
+    expectedUserInitiatedState = false;
+    isDone = false;
+    redirectCount = 0;
+    hasReceivedResponse = false;
+    [webView loadHTMLString:@"<body><iframe src='http://redirect/?redirect/?pass'></iframe></body>" baseURL:[NSURL URLWithString:@"http://pass/"]];
     TestWebKitAPI::Util::run(&isDone);
     EXPECT_EQ(0U, redirectCount);
 

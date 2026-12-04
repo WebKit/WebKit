@@ -6952,6 +6952,9 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
             LOG_WITH_STREAM(ProcessSwapping, stream << "(ProcessSwapping) Switching from process "_s << legacyMainFrameProcessID() << " to new process ("_s << processNavigatingTo->processID() << ") for navigation "_s << navigation->navigationID().object().toUInt64() << " '"_s << navigation->loggingString() << "'"_s);
         } else {
             WEBPAGEPROXY_RELEASE_LOG(ProcessSwapping, "decidePolicyForNavigationAction: keep using process %i for navigation, reason=%" PUBLIC_LOG_STRING, legacyMainFrameProcessID(), reason.characters());
+            // Do this before dropping the provisional frame, which can clear the initiating process's navigations.
+            if (loadContinuingInNonInitiatingProcess)
+                navigation->setProcessID(processNavigatingTo->coreProcessIdentifier());
             if (!provisionalFrameForNavigation)
                 frame->takeProvisionalFrame();
             // This navigation supersedes any pending cross-site main frame load in a provisional page. Cancel it now so that
