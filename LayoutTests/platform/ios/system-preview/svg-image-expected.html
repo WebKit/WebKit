@@ -1,0 +1,36 @@
+<a rel="ar" href="/">
+    <svg width="400" height="400">
+        <rect width="100%" height="100%"/>
+
+        <!-- AR badge -->
+        <circle cx="345" cy="56" r="35" fill="rgb(118,118,118)"/>
+
+        <!-- Segments connecting the outer sides of the cube -->
+        <polygon points="345,35 363.18,45.5 363.18,66.5 345,77 326.82,66.5 326.82,45.5"
+            fill="none" stroke="rgb(105,105,105)" stroke-width="1.1" stroke-linejoin="round"/>
+
+        <!-- Segments connecting the inner side of the cube -->
+        <g stroke="rgb(109,109,109)" stroke-width="1" stroke-linecap="round">
+            <path id="spoke" d="M345 56 V40"/>
+            <use href="#spoke" transform="rotate(60 345 56)"/>
+            <use href="#spoke" transform="rotate(120 345 56)"/>
+            <use href="#spoke" transform="rotate(180 345 56)"/>
+            <use href="#spoke" transform="rotate(240 345 56)"/>
+            <use href="#spoke" transform="rotate(300 345 56)"/>
+        </g>
+
+        <!-- Dark segements marking the edges of the cube -->
+        <g fill="none" stroke="rgb(47,47,47)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M339.80 53 L345 56 L350.20 53 M345 56 V62"/>
+            <g id="arrow">
+                <path d="M345 41 V35"/>
+                <path d="M339.80 38 L345 35 L350.20 38"/>
+            </g>
+            <use href="#arrow" transform="rotate(60 345 56)"/>
+            <use href="#arrow" transform="rotate(120 345 56)"/>
+            <use href="#arrow" transform="rotate(180 345 56)"/>
+            <use href="#arrow" transform="rotate(240 345 56)"/>
+            <use href="#arrow" transform="rotate(300 345 56)"/>
+        </g>
+    </svg>
+</a>
