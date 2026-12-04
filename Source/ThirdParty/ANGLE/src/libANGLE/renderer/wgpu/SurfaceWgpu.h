@@ -44,7 +44,8 @@ class SurfaceWgpu : public SurfaceImpl, public angle::ObserverInterface
                                                AttachmentImage *outDepthStencilAttachment);
     // Stages the robust resource initialization of a new image of the attachment, or of the image
     // after its contents are destroyed, in place of the updates staged for it before.
-    static void StageAttachmentInitialization(AttachmentImage *attachment);
+    static void StageAttachmentInitialization(AttachmentImage *attachment,
+                                              webgpu::ImageHelper::Storage storage);
 
     void observeAttachmentImages(AttachmentImage *colorAttachment,
                                  AttachmentImage *depthStencilAttachment);

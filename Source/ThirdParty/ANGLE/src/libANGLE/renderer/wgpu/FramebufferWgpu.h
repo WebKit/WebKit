@@ -87,6 +87,9 @@ class FramebufferWgpu : public FramebufferImpl
                                          gl::DrawBufferMask dirtyColorAttachments,
                                          bool dirtyDepthStencilAttachment);
 
+    // Starts a render pass of the framebuffer with all its attachments, after the updates staged
+    // for them. It does the staged clears that it can with its load operations
+    // (flushAttachmentUpdatesForRenderPass()), and loads the attachments otherwise.
     angle::Result startNewRenderPass(ContextWgpu *contextWgpu);
 
     // WGPU's Framebuffer coordinates are Y down. OpenGL's are Y up. This corrects the coordinates
@@ -110,6 +113,14 @@ class FramebufferWgpu : public FramebufferImpl
     // The descriptor of a render pass of the framebuffer with all its attachments, which loads and
     // stores them.
     webgpu::PackedRenderPassDescriptor createRenderPassDesc() const;
+    // Records the updates staged for the attachments before the render pass `renderPassDesc` of
+    // the framebuffer, except the clears of an attachment that the render pass can do with its
+    // load operations, which are set in `renderPassDesc` instead.
+    angle::Result flushAttachmentUpdatesForRenderPass(
+        ContextWgpu *contextWgpu,
+        webgpu::PackedRenderPassDescriptor *renderPassDesc);
+    // Whether updates are staged for the level of an attachment.
+    bool hasAttachmentStagedUpdates() const;
 
     // With robust resource initialization, stages the clear of robust resource initialization on
     // the invalidated attachments. If `area` is given, only on those that it covers entirely.

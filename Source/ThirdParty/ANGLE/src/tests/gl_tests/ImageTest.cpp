@@ -16609,6 +16609,95 @@ TEST_P(ImageTestWebGPURobustInit, RebindTextureTargetKeepsContents)
     expectSourceAfterFinish(GLColor::red);
 }
 
+// A glClear whose scissor intersects no pixel leaves the initialization of an invalidated
+// attachment staged, and binding the target to another image records it.
+TEST_P(ImageTestWebGPURobustInit, InvalidateThenClearWithEmptyScissorThenRebind)
+{
+    ANGLE_SKIP_TEST_IF(!hasWebGPUDeviceExt() || !hasWebGPUTextureExt());
+    setUpTarget(Target::Texture);
+    invalidateAttachment();
+
+    // OpenGL ES 3.0 section 4.2.3: Clear applies the scissor test, so it clears no pixel.
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, 0, 0);
+    glClearColor(0, 1, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDisable(GL_SCISSOR_TEST);
+    EXPECT_GL_NO_ERROR();
+
+    releaseTarget(Release::Rebind);
+    expectSourceAfterFinish(GLColor::transparentBlack);
+}
+
+// A glClearBufferfv whose scissor is outside of the framebuffer leaves the initialization of an
+// invalidated attachment staged, and binding the target to another image records it.
+TEST_P(ImageTestWebGPURobustInit, InvalidateThenClearBufferWithScissorOutsideFramebufferThenRebind)
+{
+    ANGLE_SKIP_TEST_IF(!hasWebGPUDeviceExt() || !hasWebGPUTextureExt());
+    setUpTarget(Target::Texture);
+    invalidateAttachment();
+
+    // OpenGL ES 3.0 section 4.2.3: ClearBuffer* applies the scissor test like Clear.
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(kSize, kSize, 1, 1);
+    const GLfloat green[] = {0, 1, 0, 1};
+    glClearBufferfv(GL_COLOR, 0, green);
+    glDisable(GL_SCISSOR_TEST);
+    EXPECT_GL_NO_ERROR();
+
+    releaseTarget(Release::Rebind);
+    expectSourceAfterFinish(GLColor::transparentBlack);
+}
+
+// A triangle fan draw that covers no pixel leaves the initialization of an invalidated attachment
+// staged, and binding the target to another image records it.
+TEST_P(ImageTestWebGPURobustInit, InvalidateThenTriangleFanOutsideViewportThenRebind)
+{
+    ANGLE_SKIP_TEST_IF(!hasWebGPUDeviceExt() || !hasWebGPUTextureExt());
+    setUpTarget(Target::Texture);
+    invalidateAttachment();
+
+    // The fan is right of the clip volume, so it covers no pixel. The WebGPU back end doesn't draw
+    // triangle fans yet.
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+    const GLfloat vertices[] = {2, -1, 3, -1, 3, 1, 2, 1};
+    GLBuffer vertexBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+    const GLint positionLocation = glGetAttribLocation(program, essl1_shaders::PositionAttrib());
+    glVertexAttribPointer(positionLocation, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+    glEnableVertexAttribArray(positionLocation);
+    glUseProgram(program);
+    glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+    EXPECT_GL_NO_ERROR();
+    glDisableVertexAttribArray(positionLocation);
+
+    releaseTarget(Release::Rebind);
+    expectSourceAfterFinish(GLColor::transparentBlack);
+}
+
+// A draw with a vertex attribute that has no enabled array leaves the initialization of an
+// invalidated attachment staged, and binding the target to another image records it.
+TEST_P(ImageTestWebGPURobustInit, InvalidateThenDrawWithAttributeWithoutArrayThenRebind)
+{
+    ANGLE_SKIP_TEST_IF(!hasWebGPUDeviceExt() || !hasWebGPUTextureExt());
+    setUpTarget(Target::Texture);
+    invalidateAttachment();
+
+    // OpenGL ES 3.0 section 2.9: the position comes from the current generic attribute value, the
+    // same for all vertices, so the triangle covers no pixel. The WebGPU back end doesn't implement
+    // attributes without arrays yet: its pipeline creation fails, so the draw generates
+    // INVALID_OPERATION before the render pass of the draw starts.
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+    glUseProgram(program);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    const GLenum drawError = glGetError();
+    EXPECT_TRUE(drawError == GL_NO_ERROR || drawError == GL_INVALID_OPERATION) << drawError;
+
+    releaseTarget(Release::Rebind);
+    expectSourceAfterFinish(GLColor::transparentBlack);
+}
+
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ImageTestWebGPURobustInit);
 ANGLE_INSTANTIATE_TEST(ImageTestWebGPURobustInit, ES3_WEBGPU());
 #endif  // defined(ANGLE_ENABLE_WGPU)

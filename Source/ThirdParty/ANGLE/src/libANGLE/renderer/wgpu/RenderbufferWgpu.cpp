@@ -81,11 +81,11 @@ angle::Result RenderbufferWgpu::setStorageMultisample(const gl::Context *context
                                 gl::LevelIndex(0), desc));
 
     // The updates staged for the previous storage are lost with it. The new storage has no
-    // contents yet, so stage its robust resource initialization.
+    // contents yet, so stage its robust resource initialization. The texture is new.
     mImage->removeStagedUpdates(gl::LevelIndex(0));
-    mImage->stageRobustResourceClear(gl::ImageIndex::Make2D(0), gl::Extents(width, height, 1),
-                                     webgpuFormat.getIntendedFormat(),
-                                     webgpuFormat.getActualImageFormat());
+    mImage->stageRobustResourceClear(
+        gl::ImageIndex::Make2D(0), gl::Extents(width, height, 1), webgpuFormat.getIntendedFormat(),
+        webgpuFormat.getActualImageFormat(), webgpu::ImageHelper::Storage::New);
 
     return angle::Result::Continue;
 }
