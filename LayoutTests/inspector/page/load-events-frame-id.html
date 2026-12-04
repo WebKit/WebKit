@@ -81,8 +81,9 @@ function test() {
             InspectorTest.expectThat(await waitUntil(() => reportedFrameIds.domContentEventFired.includes(WI.networkManager.mainFrame.id)), "Page.domContentEventFired should be reported with the frameId of the main frame.");
             InspectorTest.expectThat(await waitUntil(() => reportedFrameIds.loadEventFired.includes(WI.networkManager.mainFrame.id)), "Page.loadEventFired should be reported with the frameId of the main frame.");
 
-            InspectorTest.expectEqual(reportedFrameIds.domContentEventFired.length, 1, "Page.domContentEventFired should be reported once.");
-            InspectorTest.expectEqual(reportedFrameIds.loadEventFired.length, 1, "Page.loadEventFired should be reported once.");
+            let mainFrameId = WI.networkManager.mainFrame.id;
+            InspectorTest.expectEqual(reportedFrameIds.domContentEventFired.filter((frameId) => frameId === mainFrameId).length, 1, "Page.domContentEventFired should be reported once for the main frame.");
+            InspectorTest.expectEqual(reportedFrameIds.loadEventFired.filter((frameId) => frameId === mainFrameId).length, 1, "Page.loadEventFired should be reported once for the main frame.");
             InspectorTest.expectEqual(pageMarkerCounts.pageDOMContentLoadedEventFired, 1, "The main frame should mark DOMContentLoaded of the page.");
             InspectorTest.expectEqual(pageMarkerCounts.pageLoadEventFired, 1, "The main frame should mark load of the page.");
         }

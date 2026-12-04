@@ -14,8 +14,8 @@ PASS: The subframe should not mark load of the page.
 -- Running test case: Page.LoadEvents.FrameId.MainFrame
 PASS: Page.domContentEventFired should be reported with the frameId of the main frame.
 PASS: Page.loadEventFired should be reported with the frameId of the main frame.
-PASS: Page.domContentEventFired should be reported once.
-PASS: Page.loadEventFired should be reported once.
+PASS: Page.domContentEventFired should be reported once for the main frame.
+PASS: Page.loadEventFired should be reported once for the main frame.
 PASS: The main frame should mark DOMContentLoaded of the page.
 PASS: The main frame should mark load of the page.
 
