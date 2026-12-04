@@ -2591,6 +2591,7 @@ sub launcherName()
 
 sub checkRequiredSystemConfig
 {
+    my %opts = @_;
     if (isDarwin()) {
         chomp(my $productVersion = `sw_vers -productVersion`);
         if (eval "v$productVersion" lt v10.10.5) {
@@ -2600,9 +2601,13 @@ sub checkRequiredSystemConfig
             print "*************************************************************\n";
         }
         determineXcodeVersion();
-        if (eval "v$xcodeVersion" lt v26.2) {
+        # Only WebKit itself needs Xcode 27 on macOS. The other scripts also build tools for the
+        # macOS host of an embedded build, such as ImageDiff, and iOS CI builds those with 26.x.
+        # FIXME: Require 27.0 unconditionally once iOS CI no longer uses 26.x.
+        my $requiredXcodeVersion = ($opts{buildsWebKit} && isAppleMacWebKit()) ? "27.0" : "26.2";
+        if (eval "v$xcodeVersion" lt eval "v$requiredXcodeVersion") {
             print "*************************************************************\n";
-            print "Xcode 26.2 or later is required to build WebKit.\n";
+            print "Xcode $requiredXcodeVersion or later is required to build WebKit.\n";
             print "You have an earlier version of Xcode, thus the build will\n";
             print "most likely fail. The latest Xcode is available from the App Store.\n";
             print "*************************************************************\n";

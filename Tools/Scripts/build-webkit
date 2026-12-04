@@ -53,7 +53,7 @@ sub writeCongrats();
 
 maybeEnterWebKitContainerSDK();
 
-checkRequiredSystemConfig();
+checkRequiredSystemConfig(buildsWebKit => 1);
 setConfiguration();
 
 if (shouldBuildForCrossTarget()) {
