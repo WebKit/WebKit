@@ -174,6 +174,10 @@ enum {
     DELETE_SURROUNDING,
     SET_SELECTION,
     REQUEST_SURROUNDING,
+    DELETE_SURROUNDING_CODE_POINTS,
+    DELETE_SURROUNDING_BYTES,
+    SET_SELECTION_CODE_POINTS,
+    SET_SELECTION_BYTES,
     LAST_SIGNAL
 };
 
@@ -379,6 +383,9 @@ static void wpe_input_method_context_class_init(WPEInputMethodContextClass* klas
      * Both @offset and @n_chars are counted in UTF-16 code units, not in characters:
      * a character outside the Basic Multilingual Plane, like most emoji, counts as 2.
      * Note that the indexes passed to wpe_input_method_context_set_surrounding() are in bytes instead.
+     * An input method that counts in Unicode code points or in bytes should emit
+     * #WPEInputMethodContext::delete-surrounding-code-points or
+     * #WPEInputMethodContext::delete-surrounding-bytes instead.
      */
     signals[DELETE_SURROUNDING] = g_signal_new(
         "delete-surrounding",
@@ -417,6 +424,9 @@ static void wpe_input_method_context_class_init(WPEInputMethodContextClass* klas
      * Both @start and @end are counted in UTF-16 code units, not in characters:
      * a character outside the Basic Multilingual Plane, like most emoji, counts as 2.
      * Note that the indexes passed to wpe_input_method_context_set_surrounding() are in bytes instead.
+     * An input method that counts in Unicode code points or in bytes should emit
+     * #WPEInputMethodContext::set-selection-code-points or
+     * #WPEInputMethodContext::set-selection-bytes instead.
      *
      * Since: 2.56
      */
@@ -453,6 +463,114 @@ static void wpe_input_method_context_class_init(WPEInputMethodContextClass* klas
         g_cclosure_marshal_generic,
         G_TYPE_NONE, 1,
         G_TYPE_TASK);
+
+    /**
+     * WPEInputMethodContext::delete-surrounding-code-points:
+     * @context: the #WPEInputMethodContext on which the signal is emitted
+     * @offset: the offset of the text to be deleted from the start of the selection, in Unicode code points
+     * @n_code_points: the number of Unicode code points to be deleted
+     *
+     * Emitted when the input method wants to delete the context surrounding the cursor.
+     * This is the same as #WPEInputMethodContext::delete-surrounding, but @offset and
+     * @n_code_points are counted in Unicode code points: a character outside the
+     * Basic Multilingual Plane, like most emoji, counts as 1.
+     *
+     * The values are converted when the deletion is made, using the text the page has
+     * then, so they stay right when the text passed to
+     * wpe_input_method_context_set_surrounding() is not up to date.
+     *
+     * Since: 2.56
+     */
+    signals[DELETE_SURROUNDING_CODE_POINTS] = g_signal_new(
+        "delete-surrounding-code-points",
+        G_TYPE_FROM_CLASS(klass),
+        G_SIGNAL_RUN_LAST,
+        0, nullptr, nullptr,
+        g_cclosure_marshal_generic,
+        G_TYPE_NONE, 2,
+        G_TYPE_INT,
+        G_TYPE_UINT);
+
+    /**
+     * WPEInputMethodContext::delete-surrounding-bytes:
+     * @context: the #WPEInputMethodContext on which the signal is emitted
+     * @offset: the offset of the text to be deleted from the start of the selection, in bytes of UTF-8
+     * @n_bytes: the number of bytes of UTF-8 to be deleted
+     *
+     * Emitted when the input method wants to delete the context surrounding the cursor.
+     * This is the same as #WPEInputMethodContext::delete-surrounding, but @offset and
+     * @n_bytes are counted in bytes of the text encoded as UTF-8, like the indexes passed to
+     * wpe_input_method_context_set_surrounding() and the lengths of the Wayland
+     * text input protocols.
+     *
+     * The values are converted when the deletion is made, using the text the page has
+     * then, so they stay right when the text passed to
+     * wpe_input_method_context_set_surrounding() is not up to date.
+     * If the text to be deleted starts or ends inside a character, the whole character is deleted.
+     *
+     * Since: 2.56
+     */
+    signals[DELETE_SURROUNDING_BYTES] = g_signal_new(
+        "delete-surrounding-bytes",
+        G_TYPE_FROM_CLASS(klass),
+        G_SIGNAL_RUN_LAST,
+        0, nullptr, nullptr,
+        g_cclosure_marshal_generic,
+        G_TYPE_NONE, 2,
+        G_TYPE_INT,
+        G_TYPE_UINT);
+
+    /**
+     * WPEInputMethodContext::set-selection-code-points:
+     * @context: the #WPEInputMethodContext on which the signal is emitted
+     * @start: the offset of the start of the new selection from the start of the current one, in Unicode code points
+     * @end: the offset of the end of the new selection from the start of the current one, in Unicode code points
+     *
+     * Emitted when the input method wants to move the cursor or to select text.
+     * This is the same as #WPEInputMethodContext::set-selection, but @start and @end
+     * are counted in Unicode code points: a character outside the Basic Multilingual Plane,
+     * like most emoji, counts as 1.
+     *
+     * The values are converted when the selection is set, using the text the page has then.
+     *
+     * Since: 2.56
+     */
+    signals[SET_SELECTION_CODE_POINTS] = g_signal_new(
+        "set-selection-code-points",
+        G_TYPE_FROM_CLASS(klass),
+        G_SIGNAL_RUN_LAST,
+        0, nullptr, nullptr,
+        g_cclosure_marshal_generic,
+        G_TYPE_NONE, 2,
+        G_TYPE_INT,
+        G_TYPE_INT);
+
+    /**
+     * WPEInputMethodContext::set-selection-bytes:
+     * @context: the #WPEInputMethodContext on which the signal is emitted
+     * @start: the offset of the start of the new selection from the start of the current one, in bytes of UTF-8
+     * @end: the offset of the end of the new selection from the start of the current one, in bytes of UTF-8
+     *
+     * Emitted when the input method wants to move the cursor or to select text.
+     * This is the same as #WPEInputMethodContext::set-selection, but @start and @end
+     * are counted in bytes of the text encoded as UTF-8, like the indexes passed to
+     * wpe_input_method_context_set_surrounding().
+     *
+     * The values are converted when the selection is set, using the text the page has then.
+     * If the selection starts or ends inside a character, it includes the whole character;
+     * a cursor placed inside a character is moved after it.
+     *
+     * Since: 2.56
+     */
+    signals[SET_SELECTION_BYTES] = g_signal_new(
+        "set-selection-bytes",
+        G_TYPE_FROM_CLASS(klass),
+        G_SIGNAL_RUN_LAST,
+        0, nullptr, nullptr,
+        g_cclosure_marshal_generic,
+        G_TYPE_NONE, 2,
+        G_TYPE_INT,
+        G_TYPE_INT);
 }
 
 /**

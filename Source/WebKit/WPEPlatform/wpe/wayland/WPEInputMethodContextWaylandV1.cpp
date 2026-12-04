@@ -409,16 +409,10 @@ static const struct zwp_text_input_v1_listener textInputListenerV1 = {
         } else
             priv->preedit.text.reset(nullptr);
 
-        if (valid && priv->surrounding.text && priv->pendingSurroundingDelete.length > 0) {
-            char* pos = priv->surrounding.text.get() + priv->surrounding.cursorIndex;
-            glong charIndex = g_utf8_pointer_to_offset(priv->surrounding.text.get(), pos);
-            pos += priv->pendingSurroundingDelete.index;
-            glong charStart = g_utf8_pointer_to_offset(priv->surrounding.text.get(), pos);
-            pos += priv->pendingSurroundingDelete.length;
-            glong charEnd = g_utf8_pointer_to_offset(priv->surrounding.text.get(), pos);
-
-            g_signal_emit_by_name(global->current, "delete-surrounding", charStart - charIndex, charEnd - charStart);
-        }
+        // The protocol counts the index and the length in bytes of UTF-8. They are passed on as bytes, to be
+        // converted with the text the page has when the deletion is made.
+        if (valid && priv->pendingSurroundingDelete.length > 0)
+            g_signal_emit_by_name(global->current, "delete-surrounding-bytes", priv->pendingSurroundingDelete.index, priv->pendingSurroundingDelete.length);
         priv->pendingSurroundingDelete.index = 0;
         priv->pendingSurroundingDelete.length = 0;
 

@@ -2813,6 +2813,54 @@ static void testWebKitInputMethodContextPlatformSetSelection(InputMethodTest* te
     g_assert_cmpint(selection.start, ==, -3);
     g_assert_cmpint(selection.end, ==, 2);
 }
+
+static void testWebKitInputMethodContextPlatformEditsInOtherUnits(InputMethodTest* test, gconstpointer)
+{
+    if (!test->m_display) {
+        g_test_skip("The WPE legacy API has no platform input method context");
+        return;
+    }
+
+    GRefPtr<WebKitWebView> webView = adoptGRef(WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, nullptr)));
+    test->assertObjectIsDeletedWhenTestFinishes(G_OBJECT(webView.get()));
+    auto* context = webkit_web_view_get_input_method_context(webView.get());
+    auto* platformContext = WPE_INPUT_METHOD_CONTEXT(g_object_get_data(G_OBJECT(webkit_web_view_get_wpe_view(webView.get())), "wpe-mock-input-method-context"));
+    g_assert_nonnull(platformContext);
+
+    // An edit counted in code points or bytes by the platform input method context reaches the web view's context
+    // on the signal of the same unit, as it was given. The four signals take two integers.
+    struct Edit {
+        int first { 0 };
+        int second { 0 };
+        unsigned count { 0 };
+    };
+    static const std::array<const char*, 6> signalNames = { "delete-surrounding", "delete-surrounding-code-points", "delete-surrounding-bytes", "set-selection", "set-selection-code-points", "set-selection-bytes" };
+    std::array<Edit, 6> edits;
+    std::array<gulong, 6> handlerIDs;
+    for (unsigned i = 0; i < signalNames.size(); ++i) {
+        handlerIDs[i] = g_signal_connect(context, signalNames[i], G_CALLBACK(+[](WebKitInputMethodContext*, int first, int second, Edit* edit) {
+            edit->first = first;
+            edit->second = second;
+            edit->count++;
+        }), &edits[i]);
+    }
+    for (unsigned i = 0; i < signalNames.size(); ++i) {
+        if (!g_strcmp0(signalNames[i], "delete-surrounding") || !g_strcmp0(signalNames[i], "set-selection"))
+            continue;
+        g_signal_emit_by_name(platformContext, signalNames[i], -4 - static_cast<int>(i), 2 + static_cast<int>(i), nullptr);
+        for (unsigned j = 0; j < signalNames.size(); ++j) {
+            if (!g_strcmp0(signalNames[j], "delete-surrounding") || !g_strcmp0(signalNames[j], "set-selection")) {
+                g_assert_cmpuint(edits[j].count, ==, 0);
+                continue;
+            }
+            g_assert_cmpuint(edits[j].count, ==, j <= i ? 1 : 0);
+        }
+        g_assert_cmpint(edits[i].first, ==, -4 - static_cast<int>(i));
+        g_assert_cmpint(edits[i].second, ==, 2 + static_cast<int>(i));
+    }
+    for (auto handlerID : handlerIDs)
+        g_signal_handler_disconnect(context, handlerID);
+}
 #endif
 
 static void testWebKitInputMethodContextStateRequestWithoutField(InputMethodTest* test, gconstpointer)
@@ -4297,6 +4345,7 @@ void beforeAll()
 #if ENABLE(WPE_PLATFORM)
     InputMethodTest::add("WebKitInputMethodContext", "platform-hints", testWebKitInputMethodContextPlatformHints);
     InputMethodTest::add("WebKitInputMethodContext", "platform-set-selection", testWebKitInputMethodContextPlatformSetSelection);
+    InputMethodTest::add("WebKitInputMethodContext", "platform-edits-in-other-units", testWebKitInputMethodContextPlatformEditsInOtherUnits);
     InputMethodTest::add("WebKitInputMethodContext", "platform-state-request", testWebKitInputMethodContextPlatformStateRequest);
 #endif
     InputMethodTest::add("WebKitInputMethodContext", "state-request-without-field", testWebKitInputMethodContextStateRequestWithoutField);

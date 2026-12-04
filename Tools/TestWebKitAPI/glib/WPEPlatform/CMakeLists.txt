@@ -119,8 +119,14 @@ if (ENABLE_WPE_PLATFORM_HEADLESS)
 endif ()
 
 if (ENABLE_WPE_PLATFORM_WAYLAND)
-    # The test compositor sends text-input-v3 events, so it needs the server-side header.
+    # The test compositor sends text-input-v1 and text-input-v3 events, so it needs the server-side headers.
     set(TestDisplayWayland_DERIVED_SOURCES_DIR ${CMAKE_CURRENT_BINARY_DIR}/TestDisplayWayland)
+    add_custom_command(
+        OUTPUT ${TestDisplayWayland_DERIVED_SOURCES_DIR}/text-input-unstable-v1-server-protocol.h
+        MAIN_DEPENDENCY ${WAYLAND_PROTOCOLS_DATADIR}/unstable/text-input/text-input-unstable-v1.xml
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${TestDisplayWayland_DERIVED_SOURCES_DIR}
+        COMMAND ${WAYLAND_SCANNER} server-header ${WAYLAND_PROTOCOLS_DATADIR}/unstable/text-input/text-input-unstable-v1.xml ${TestDisplayWayland_DERIVED_SOURCES_DIR}/text-input-unstable-v1-server-protocol.h
+        VERBATIM)
     add_custom_command(
         OUTPUT ${TestDisplayWayland_DERIVED_SOURCES_DIR}/text-input-unstable-v3-server-protocol.h
         MAIN_DEPENDENCY ${WAYLAND_PROTOCOLS_DATADIR}/unstable/text-input/text-input-unstable-v3.xml
@@ -134,6 +140,7 @@ if (ENABLE_WPE_PLATFORM_WAYLAND)
         ${TOOLS_DIR}/TestWebKitAPI/Tests/WebKit/WKWebView/wpe/wpe-platform/TestDisplayWayland.cpp
         ${WPEPlatform_DERIVED_SOURCES_DIR}/wpe/wayland/text-input-unstable-v1-protocol.c
         ${WPEPlatform_DERIVED_SOURCES_DIR}/wpe/wayland/text-input-unstable-v3-protocol.c
+        ${TestDisplayWayland_DERIVED_SOURCES_DIR}/text-input-unstable-v1-server-protocol.h
         ${TestDisplayWayland_DERIVED_SOURCES_DIR}/text-input-unstable-v3-server-protocol.h
     )
     target_include_directories(TestDisplayWayland PRIVATE ${TestDisplayWayland_DERIVED_SOURCES_DIR})
