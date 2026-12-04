@@ -1062,10 +1062,12 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         }
     }] });
 
+#if PLATFORM(MAC) || PLATFORM(MACCATALYST)
     m_powerSourceNotifier = WTF::makeUnique<WebCore::PowerSourceNotifier>([weakThis = WeakPtr { this }] (bool hasAC) {
         if (RefPtr webProcessPool = weakThis.get())
             webProcessPool->sendToAllProcesses(Messages::WebProcess::PowerSourceDidChange(hasAC));
     });
+#endif
 
 #if PLATFORM(COCOA)
     addCFNotificationObserver(lockdownModeConfigurationUpdateCallback, (__bridge CFStringRef)WKLockdownModeContainerConfigurationChangedNotification);
