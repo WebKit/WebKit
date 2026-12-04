@@ -1,0 +1,8 @@
+Test that Runtime.executionContextCreated is sent for an iframe whose first load fails and which keeps its initial empty document.
+
+
+== Running test suite: Runtime.executionContextCreated.FailedLoad
+-- Running test case: Runtime.executionContextCreated.FailedLoad.InitialEmptyDocument
+PASS: Should receive an execution context for the subframe.
+PASS: Should be able to evaluate in the initial empty document of the subframe.
+

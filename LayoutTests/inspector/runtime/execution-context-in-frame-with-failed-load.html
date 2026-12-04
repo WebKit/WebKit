@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/protocol-test.js"></script>
+<script>
+function createFrame()
+{
+    let iframe = document.createElement("iframe");
+    iframe.src = "resources/does-not-exist.html";
+    document.body.appendChild(iframe);
+}
+
+function test()
+{
+    let suite = ProtocolTest.createAsyncSuite("Runtime.executionContextCreated.FailedLoad");
+
+    suite.addTestCase({
+        name: "Runtime.executionContextCreated.FailedLoad.InitialEmptyDocument",
+        description: "Test that an execution context is created for a new iframe whose first load fails.",
+        async test() {
+            await InspectorProtocol.awaitCommand({method: "Runtime.enable"});
+
+            let [{params: {context}}] = await Promise.all([
+                InspectorProtocol.awaitEvent({event: "Runtime.executionContextCreated"}),
+                ProtocolTest.evaluateInPage("createFrame()"),
+            ]);
+            ProtocolTest.pass("Should receive an execution context for the subframe.");
+
+            let {result} = await InspectorProtocol.awaitCommand({
+                method: "Runtime.evaluate",
+                params: {expression: "document.URL", contextId: context.id, returnByValue: true},
+            });
+            ProtocolTest.expectEqual(result.value, "about:blank", "Should be able to evaluate in the initial empty document of the subframe.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Test that Runtime.executionContextCreated is sent for an iframe whose first load fails and which keeps its initial empty document.</p>
+</body>
+</html>

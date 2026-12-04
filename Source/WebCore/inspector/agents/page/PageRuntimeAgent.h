@@ -67,6 +67,7 @@ public:
     // InspectorInstrumentation
     void frameNavigated(LocalFrame&);
     void didClearWindowObjectInWorld(LocalFrame&, DOMWrapperWorld&);
+    void didReceiveMainResourceError(LocalFrame&);
 
     bool ignoreDidClearWindowObject() const { return m_ignoreDidClearWindowObject; }
 
