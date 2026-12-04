@@ -1019,6 +1019,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     _isHandlingActiveKeyEvent = NO;
     _isHandlingActivePressesEvent = NO;
     _isDeferringKeyEventsToInputMethod = NO;
+    _needsTextEntryContextInvalidationAfterDiscardedComposition = NO;
     _usingMouseDragForSelection = NO;
 
     if (_interactionViewsContainerView) {
@@ -6257,6 +6258,7 @@ static Vector<WebCore::CompositionHighlight> compositionHighlights(NSAttributedS
     _autocorrectionContextNeedsUpdate = YES;
     _candidateViewNeedsUpdate = !self.hasMarkedText && _isDeferringKeyEventsToInputMethod;
     _markedText = markedText;
+    _needsTextEntryContextInvalidationAfterDiscardedComposition = NO;
     protect(_page)->setCompositionAsync(markedText, underlines, highlights, { }, selectedRange, { });
 }
 
@@ -8938,6 +8940,42 @@ static bool canUseQuickboardControllerFor(UITextContentType type)
             [self _internalEndSelectionChange];
         }
     }
+
+    [self _reportDiscardedCompositionToInputDelegateIfPossible];
+}
+
+- (void)_didDiscardComposition
+{
+    _markedText = nil;
+    _isDeferringKeyEventsToInputMethod = NO;
+    _needsTextEntryContextInvalidationAfterDiscardedComposition = YES;
+    [self _reportDiscardedCompositionToInputDelegateIfPossible];
+}
+
+- (void)_reportDiscardedCompositionToInputDelegateIfPossible
+{
+    if (!_needsTextEntryContextInvalidationAfterDiscardedComposition || _selectionChangeNestingLevel)
+        return;
+
+    // Drop the pending invalidation when no element is focused. There is no text entry context to refresh.
+    if (!self._hasFocusedElement) {
+        _needsTextEntryContextInvalidationAfterDiscardedComposition = NO;
+        return;
+    }
+
+    // Do not invalidate during a selection gesture, the same case that -_didProgrammaticallyClearFocusedElement: skips. Keep the flag set, so the next -_selectionChanged tries again.
+    if (_usingGestureForSelection)
+        return;
+
+    // An editor state that was sent before the web process discarded the composition still describes it. Wait for the next one.
+    RefPtr page = _page;
+    if (!page || page->editorState().hasComposition)
+        return;
+
+    _needsTextEntryContextInvalidationAfterDiscardedComposition = NO;
+
+    // Ask the input delegate to refresh now that this view reports no marked text, so that UIKit drops the keyboard's own composition, which it would otherwise keep sending as marked text.
+    [self _internalInvalidateTextEntryContext];
 }
 
 - (void)selectWordForReplacement

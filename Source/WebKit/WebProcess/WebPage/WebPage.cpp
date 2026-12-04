@@ -8634,6 +8634,14 @@ void WebPage::canceledComposition()
     sendEditorStateUpdate();
 }
 
+#if PLATFORM(IOS_FAMILY)
+bool WebPage::discardCompositionIfNodeIsDisconnected()
+{
+    RefPtr frame = corePage()->focusController().focusedOrMainFrame();
+    return frame && protect(frame->editor())->discardCompositionIfNodeIsDisconnected();
+}
+#endif
+
 void WebPage::navigateServiceWorkerClient(ScriptExecutionContextIdentifier documentIdentifier, const URL& url, CompletionHandler<void(WebCore::ScheduleLocationChangeResult)>&& callback)
 {
     RefPtr document = Document::allDocumentsMap().get(documentIdentifier);
@@ -9157,11 +9165,21 @@ void WebPage::sendEditorStateUpdate()
 
     m_pendingEditorStateUpdateStatus = PendingEditorStateUpdateStatus::NotScheduled;
 
+#if PLATFORM(IOS_FAMILY)
+    // Forget a composition whose text node the page removed, and tell the UI process after the editor state, which no
+    // longer has a composition, so that the input method drops its composition too.
+    bool discardedDisconnectedComposition = discardCompositionIfNodeIsDisconnected();
+#endif
+
     // If we immediately dispatch an EditorState update to the UI process, layout may not be up to date yet.
     // If that is the case, just send what we have (i.e. don't include post-layout data) and wait until the
     // next layer tree commit to compute and send the complete EditorState over.
     auto state = editorState();
     send(Messages::WebPageProxy::EditorStateChanged(state));
+#if PLATFORM(IOS_FAMILY)
+    if (discardedDisconnectedComposition)
+        send(Messages::WebPageProxy::CompositionWasCanceled());
+#endif
     if (!state.hasPostLayoutData() && !shouldAvoidComputingPostLayoutDataForEditorState())
         scheduleFullEditorStateUpdate();
 }

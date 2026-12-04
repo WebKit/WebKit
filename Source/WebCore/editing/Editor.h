@@ -443,6 +443,7 @@ public:
     void confirmOrCancelCompositionAndNotifyClient();
     WEBCORE_EXPORT void cancelComposition();
     WEBCORE_EXPORT bool cancelCompositionIfSelectionIsInvalid();
+    WEBCORE_EXPORT bool discardCompositionIfNodeIsDisconnected();
     WEBCORE_EXPORT std::optional<SimpleRange> compositionRange() const;
     WEBCORE_EXPORT bool getCompositionSelection(unsigned& selectionStart, unsigned& selectionEnd) const;
     bool hasDeadKeyComposition() const;

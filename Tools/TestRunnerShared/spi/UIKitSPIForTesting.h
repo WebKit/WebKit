@@ -270,6 +270,7 @@ typedef NS_ENUM(NSInteger, UIWKGestureType) {
 #endif
 
 @property (nonatomic, readonly) NSString *selectedText;
+- (BOOL)hasMarkedText;
 
 @optional
 - (void)insertTextPlaceholderWithSize:(CGSize)size completionHandler:(void (^)(UITextPlaceholder *))completionHandler;
