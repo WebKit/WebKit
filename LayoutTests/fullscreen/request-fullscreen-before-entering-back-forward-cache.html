@@ -1,0 +1,29 @@
+<!-- webkit-test-runner [ UsesBackForwardCache=true ] -->
+<!DOCTYPE html>
+<html>
+<body>
+<p>Tests that evicting a page from the back/forward cache does not hit an assertion when a fullscreen request was made right before the page entered the cache. The test passes if it does not crash.</p>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+window.addEventListener("pagehide", (event) => {
+    sessionStorage.requestFullscreenBeforeEnteringBackForwardCachePersisted = event.persisted;
+    // The fullscreen request task is still queued when the document gets suspended.
+    if (window.internals) {
+        internals.withUserGesture(() => {
+            document.documentElement.requestFullscreen().catch(() => { });
+        });
+    }
+});
+
+window.onload = () => {
+    setTimeout(() => {
+        location.href = "resources/clear-back-forward-cache-and-finish.html";
+    }, 0);
+};
+</script>
+</body>
+</html>

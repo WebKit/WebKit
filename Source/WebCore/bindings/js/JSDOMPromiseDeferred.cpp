@@ -68,6 +68,16 @@ JSC::JSValue DeferredPromise::promise() const
     return deferred();
 }
 
+// A document that was stopped while suspended (e.g. when its back/forward cache entry is destroyed) stays suspended, and its tasks never run.
+// Document::stopActiveDOMObjects() stops its event loop task group before its active DOM objects, and the tasks it discards can settle
+// promises in between (e.g. the completion handler of a queued fullscreen request), so a stopped task group counts as stopped too.
+static bool isStoppedWhileSuspended(ScriptExecutionContext* context)
+{
+    if (!context || !context->activeDOMObjectsAreSuspended())
+        return false;
+    return context->activeDOMObjectsAreStopped() || context->eventLoop().isStoppedPermanently();
+}
+
 void DeferredPromise::callFunction(JSGlobalObject& lexicalGlobalObject, ResolveMode mode, JSValue resolution)
 {
     if (shouldIgnoreRequestToFulfill())
@@ -82,8 +92,7 @@ void DeferredPromise::callFunction(JSGlobalObject& lexicalGlobalObject, ResolveM
     });
 
     if (activeDOMObjectsAreSuspended() || !ScriptDisallowedScope::isScriptAllowedInCurrentThread()) {
-        // A document that was stopped while suspended (e.g. when its back/forward cache entry is destroyed) stays suspended, and its tasks never run.
-        if (activeDOMObjectsAreSuspended() && activeDOMObjectAreStopped())
+        if (isStoppedWhileSuspended(protect(scriptExecutionContext())))
             return;
 
         JSC::Strong<JSC::Unknown, ShouldStrongDestructorGrabLock::Yes> strongResolution(lexicalGlobalObject.vm(), resolution);
@@ -136,8 +145,7 @@ void DeferredPromise::whenSettledWithResult(Function<void(JSDOMGlobalObject*, bo
         return;
 
     if (activeDOMObjectsAreSuspended()) {
-        // As in callFunction(), a document that was stopped while suspended never runs its tasks.
-        if (activeDOMObjectAreStopped())
+        if (isStoppedWhileSuspended(protect(scriptExecutionContext())))
             return;
 
         protect(protect(scriptExecutionContext())->eventLoop())->queueTask(TaskSource::Networking, [this, protectedThis = Ref { *this }, callback = WTF::move(callback)] mutable {
