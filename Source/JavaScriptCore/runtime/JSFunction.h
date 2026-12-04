@@ -82,6 +82,9 @@ public:
     NODELETE static Structure* selectStructureForNewFuncExp(JSGlobalObject*, FunctionExecutable*);
 
     JS_EXPORT_PRIVATE static JSFunction* create(VM&, JSGlobalObject*, unsigned length, const String& name, NativeFunction, ImplementationVisibility, Intrinsic = NoIntrinsic, NativeFunction nativeConstructor = callHostFunctionAsConstructor, const DOMJIT::Signature* = nullptr);
+    // Everything else about a CompileTimeHostFunction comes from its entry in JSC_FOR_EACH_COMPILE_TIME_HOST_FUNCTION.
+    JS_EXPORT_PRIVATE static JSFunction* create(VM&, JSGlobalObject*, CompileTimeHostFunction);
+    JS_EXPORT_PRIVATE static JSFunction* create(VM&, JSGlobalObject*, NativeExecutable*);
     
     static JSFunction* createWithInvalidatedReallocationWatchpoint(VM&, JSGlobalObject*, FunctionExecutable*, JSScope*);
     static JSFunction* createWithInvalidatedReallocationWatchpoint(VM&, JSGlobalObject*, FunctionExecutable*, JSScope*, Structure*);

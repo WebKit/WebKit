@@ -173,7 +173,7 @@ JSC::Structure* JSDOMWindowPrototype::createStructure(JSC::VM& vm, JSC::JSGlobal
 void JSDOMWindowPrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    reifyStaticProperties(vm, JSDOMWindow::info(), JSDOMWindowPrototypeTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSDOMWindow::info(), JSDOMWindowPrototypeTableValues, *this);
     WebCore::putDirectWithoutTransition(this, vm, JSC::Identifiers::toStringTagSymbol(), jsNontrivialString(vm, info()->className), JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::ReadOnly);
 }
 

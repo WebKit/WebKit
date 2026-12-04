@@ -30,11 +30,11 @@ STATIC_ASSERT_IS_TRIVIALLY_DESTRUCTIBLE(BooleanConstructor);
 
 const ClassInfo BooleanConstructor::s_info = { "Function"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(BooleanConstructor) };
 
-static JSC_DECLARE_HOST_FUNCTION(callBooleanConstructor);
 static JSC_DECLARE_HOST_FUNCTION(constructWithBooleanConstructor);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION_WITH_CONSTRUCTOR(callBooleanConstructor, constructWithBooleanConstructor);
 
 // ECMA 15.6.1
-JSC_DEFINE_HOST_FUNCTION(callBooleanConstructor, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(callBooleanConstructor, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     return JSValue::encode(jsBoolean(callFrame->argument(0).toBoolean(globalObject)));
 }
@@ -69,7 +69,7 @@ void BooleanConstructor::finishCreation(VM& vm, BooleanPrototype* booleanPrototy
 BooleanConstructor* BooleanConstructor::create(VM& vm, Structure* structure, BooleanPrototype* booleanPrototype)
 {
     JSGlobalObject* globalObject = structure->realm();
-    NativeExecutable* executable = vm.getHostFunction(callBooleanConstructor, ImplementationVisibility::Public, BooleanConstructorIntrinsic, constructWithBooleanConstructor, nullptr, 1, Identifiers::BooleanAtom().string());
+    NativeExecutable* executable = vm.getHostFunction(callBooleanConstructor);
     BooleanConstructor* constructor = new (NotNull, allocateCell<BooleanConstructor>(vm)) BooleanConstructor(vm, executable, globalObject, structure);
     constructor->finishCreation(vm, booleanPrototype);
     return constructor;

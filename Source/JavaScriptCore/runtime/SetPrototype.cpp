@@ -39,13 +39,10 @@
 
 namespace JSC {
 
-const ClassInfo SetPrototype::s_info = { "Set"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(SetPrototype) };
-
 static JSC_DECLARE_HOST_FUNCTION(setProtoFuncAdd);
 static JSC_DECLARE_HOST_FUNCTION(setProtoFuncClear);
 static JSC_DECLARE_HOST_FUNCTION(setProtoFuncDelete);
 static JSC_DECLARE_HOST_FUNCTION(setProtoFuncHas);
-JSC_DECLARE_HOST_FUNCTION(setProtoFuncValues);
 static JSC_DECLARE_HOST_FUNCTION(setProtoFuncEntries);
 static JSC_DECLARE_HOST_FUNCTION(setProtoFuncIntersection);
 static JSC_DECLARE_HOST_FUNCTION(setProtoFuncUnion);
@@ -57,57 +54,61 @@ static JSC_DECLARE_HOST_FUNCTION(setProtoFuncIsDisjointFrom);
 
 static JSC_DECLARE_HOST_FUNCTION(setProtoFuncSize);
 
+// Set.prototype.values is also Set.prototype.keys and Set.prototype[Symbol.iterator], and the global object keeps it for for-of.
+static JSValue createSetPrototypeValues(VM&, JSObject* object)
+{
+    return object->realm()->setProtoValuesFunction();
+}
+
+} // namespace JSC
+
+/* Source for SetPrototype.lut.h
+@begin setPrototypeTable
+  add                   setProtoFuncAdd                  DontEnum|Function 1 JSSetAddIntrinsic
+  clear                 setProtoFuncClear                DontEnum|Function 0
+  delete                setProtoFuncDelete               DontEnum|Function 1 JSSetDeleteIntrinsic
+  entries               setProtoFuncEntries              DontEnum|Function 0 JSSetEntriesIntrinsic
+  forEach               JSBuiltin                        DontEnum|Function 1
+  has                   setProtoFuncHas                  DontEnum|Function 1 JSSetHasIntrinsic
+  keys                  createSetPrototypeValues         DontEnum|PropertyCallback
+  size                  setProtoFuncSize                 DontEnum|Accessor 0 JSSetSizeIntrinsic
+  values                createSetPrototypeValues         DontEnum|PropertyCallback
+  union                 setProtoFuncUnion                DontEnum|Function 1
+  intersection          setProtoFuncIntersection         DontEnum|Function 1
+  difference            setProtoFuncDifference           DontEnum|Function 1
+  symmetricDifference   setProtoFuncSymmetricDifference  DontEnum|Function 1
+  isSubsetOf            setProtoFuncIsSubsetOf           DontEnum|Function 1
+  isSupersetOf          setProtoFuncIsSupersetOf         DontEnum|Function 1
+  isDisjointFrom        setProtoFuncIsDisjointFrom       DontEnum|Function 1
+@end
+*/
+
+#include "SetPrototype.lut.h"
+
+namespace JSC {
+
+const ClassInfo SetPrototype::s_info = { "Set"_s, &Base::s_info, &setPrototypeTable, nullptr, CREATE_METHOD_TABLE(SetPrototype) };
+
 void SetPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
 {
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
-    JSFunction* addFunc = JSFunction::create(vm, globalObject, 1, Identifiers::addAtom().string(), setProtoFuncAdd, ImplementationVisibility::Public, JSSetAddIntrinsic);
-    putDirectWithoutTransition(vm, Identifiers::addAtom(), addFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::addPrivateName(), addFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    JSC_REIFY_STATIC_PROPERTIES_EAGERLY();
 
-    JSFunction* clearFunc = JSFunction::create(vm, globalObject, 0, Identifiers::clearAtom().string(), setProtoFuncClear, ImplementationVisibility::Public);
-    putDirectWithoutTransition(vm, Identifiers::clearAtom(), clearFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::clearPrivateName(), clearFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    // Builtins use the same functions through private names.
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::addAtom(), Identifiers::addPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::clearAtom(), Identifiers::clearPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::deleteAtom(), Identifiers::deletePrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::entriesAtom(), Identifiers::entriesPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::forEachAtom(), Identifiers::forEachPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::hasAtom(), Identifiers::hasPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::keysAtom(), Identifiers::keysPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::sizeAtom(), Identifiers::sizePrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::valuesAtom(), Identifiers::valuesPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
 
-    JSFunction* deleteFunc = JSFunction::create(vm, globalObject, 1, Identifiers::deleteAtom().string(), setProtoFuncDelete, ImplementationVisibility::Public, JSSetDeleteIntrinsic);
-    putDirectWithoutTransition(vm, Identifiers::deleteAtom(), deleteFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::deletePrivateName(), deleteFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-
-    JSFunction* entriesFunc = JSFunction::create(vm, globalObject, 0, Identifiers::entriesAtom().string(), setProtoFuncEntries, ImplementationVisibility::Public, JSSetEntriesIntrinsic);
-    putDirectWithoutTransition(vm, Identifiers::entriesAtom(), entriesFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::entriesPrivateName(), entriesFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-
-    JSFunction* forEachFunc = JSFunction::create(vm, globalObject, setPrototypeForEachCodeGenerator(vm), globalObject);
-    putDirectWithoutTransition(vm, Identifiers::forEachAtom(), forEachFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::forEachPrivateName(), forEachFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-
-    JSFunction* hasFunc = JSFunction::create(vm, globalObject, 1, Identifiers::hasAtom().string(), setProtoFuncHas, ImplementationVisibility::Public, JSSetHasIntrinsic);
-    putDirectWithoutTransition(vm, Identifiers::hasAtom(), hasFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::hasPrivateName(), hasFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-
-    JSFunction* values = globalObject->setProtoValuesFunction();
-    putDirectWithoutTransition(vm, Identifiers::keysAtom(), values, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::keysPrivateName(), values, static_cast<unsigned>(PropertyAttribute::DontEnum));
-
-    JSFunction* sizeGetter = JSFunction::create(vm, globalObject, 0, "get size"_s, setProtoFuncSize, ImplementationVisibility::Public, JSSetSizeIntrinsic);
-    GetterSetter* sizeAccessor = GetterSetter::create(vm, globalObject, sizeGetter, nullptr);
-    putDirectNonIndexAccessorWithoutTransition(vm, Identifiers::sizeAtom(), sizeAccessor, PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
-    putDirectNonIndexAccessorWithoutTransition(vm, Identifiers::sizePrivateName(), sizeAccessor, PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
-
-    putDirectWithoutTransition(vm, Identifiers::valuesAtom(), values, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::valuesPrivateName(), values, static_cast<unsigned>(PropertyAttribute::DontEnum));
-
-    putDirectWithoutTransition(vm, Identifiers::iteratorSymbol(), values, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectWithoutTransition(vm, Identifiers::iteratorSymbol(), ensureStaticPropertyWithoutTransition(vm, *this, Identifiers::valuesAtom()), static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
-
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::unionAtom(), setProtoFuncUnion, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::intersectionAtom(), setProtoFuncIntersection, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::differenceAtom(), setProtoFuncDifference, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::symmetricDifferenceAtom(), setProtoFuncSymmetricDifference, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::isSubsetOfAtom(), setProtoFuncIsSubsetOf, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::isSupersetOfAtom(), setProtoFuncIsSupersetOf, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::isDisjointFromAtom(), setProtoFuncIsDisjointFrom, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
 
     globalObject->installSetPrototypeWatchpoint(this);
 }
@@ -1060,7 +1061,7 @@ inline JSValue createSetIteratorObject(JSGlobalObject* globalObject, CallFrame* 
     RELEASE_AND_RETURN(scope, JSSetIterator::create(vm, globalObject->setIteratorStructure(), set, kind));
 }
 
-JSC_DEFINE_HOST_FUNCTION(setProtoFuncValues, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(setProtoFuncValues, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     return JSValue::encode(createSetIteratorObject(globalObject, callFrame, IterationKind::Values));
 }

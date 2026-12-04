@@ -55,7 +55,7 @@ static JSC_DECLARE_HOST_FUNCTION(promiseConstructorFuncAny);
 static JSC_DECLARE_HOST_FUNCTION(promiseConstructorFuncRace);
 static JSC_DECLARE_HOST_FUNCTION(promiseConstructorFuncAll);
 static JSC_DECLARE_HOST_FUNCTION(promiseConstructorFuncAllSettled);
-static JSC_DECLARE_HOST_FUNCTION(promiseConstructorFuncIsPromise);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(promiseConstructorFuncIsPromise);
 
 }
 
@@ -107,7 +107,7 @@ void JSPromiseConstructor::finishCreation(VM& vm, JSPromisePrototype* promisePro
     putDirectNonIndexAccessorWithoutTransition(vm, Identifiers::speciesSymbol(), globalObject->promiseSpeciesGetterSetter(), PropertyAttribute::Accessor | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum);
 
     if (Options::usePromiseIsPromise())
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::isPromiseAtom(), promiseConstructorFuncIsPromise, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::isPromiseAtom(), promiseConstructorFuncIsPromise, static_cast<unsigned>(PropertyAttribute::DontEnum));
 }
 
 JSC_DEFINE_HOST_FUNCTION(promiseConstructorFuncResolve, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -1445,7 +1445,7 @@ JSC_DEFINE_HOST_FUNCTION(promiseAnySlowRejectFunction, (JSGlobalObject* globalOb
     return JSValue::encode(jsUndefined());
 }
 
-JSC_DEFINE_HOST_FUNCTION(promiseConstructorFuncIsPromise, (JSGlobalObject*, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(promiseConstructorFuncIsPromise, (JSGlobalObject*, CallFrame* callFrame))
 {
     return JSValue::encode(jsBoolean(callFrame->argument(0).inherits<JSPromise>()));
 }

@@ -35,6 +35,7 @@ class GetterSetter;
 class JSTypedArrayViewConstructor final : public InternalFunction {
 public:
     using Base = InternalFunction;
+    static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
     static JSTypedArrayViewConstructor* create(VM& vm, JSGlobalObject* globalObject, Structure* structure, JSTypedArrayViewPrototype* prototype)
     {

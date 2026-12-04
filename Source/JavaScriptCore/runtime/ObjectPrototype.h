@@ -27,7 +27,7 @@ namespace JSC {
 class ObjectPrototype final : public JSNonFinalObject {
 public:
     using Base = JSNonFinalObject;
-    static constexpr unsigned StructureFlags = Base::StructureFlags | IsImmutablePrototypeExoticObject;
+    static constexpr unsigned StructureFlags = Base::StructureFlags | IsImmutablePrototypeExoticObject | HasStaticPropertyTable;
 
     template<typename CellType, SubspaceAccess>
     static GCClient::IsoSubspace* subspaceFor(VM& vm)
@@ -47,7 +47,7 @@ private:
     void finishCreation(VM&, JSGlobalObject*);
 };
 
-JS_EXPORT_PRIVATE JSC_DECLARE_HOST_FUNCTION(objectProtoFuncToString);
+JS_EXPORT_PRIVATE JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(objectProtoFuncToString);
 JSString* objectPrototypeToString(JSGlobalObject*, JSValue thisValue);
 bool objectPrototypeHasOwnProperty(JSGlobalObject*, JSObject* base, PropertyName);
 

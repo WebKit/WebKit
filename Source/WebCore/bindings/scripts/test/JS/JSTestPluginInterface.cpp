@@ -116,7 +116,7 @@ JSC::Structure* JSTestPluginInterfacePrototype::createStructure(JSC::VM& vm, JSC
 void JSTestPluginInterfacePrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    reifyStaticProperties(vm, JSTestPluginInterface::info(), JSTestPluginInterfacePrototypeTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestPluginInterface::info(), JSTestPluginInterfacePrototypeTableValues, *this);
     WebCore::putDirectWithoutTransition(this, vm, JSC::Identifiers::toStringTagSymbol(), jsNontrivialString(vm, info()->className), JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::ReadOnly);
 }
 

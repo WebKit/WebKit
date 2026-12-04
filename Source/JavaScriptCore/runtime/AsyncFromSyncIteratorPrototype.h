@@ -32,7 +32,7 @@ namespace JSC {
 class AsyncFromSyncIteratorPrototype final : public JSNonFinalObject {
 public:
     using Base = JSNonFinalObject;
-    static constexpr unsigned StructureFlags = Base::StructureFlags;
+    static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
     template<typename CellType, SubspaceAccess>
     static GCClient::IsoSubspace* subspaceFor(VM& vm)
@@ -52,6 +52,6 @@ private:
     void finishCreation(VM&, JSGlobalObject*);
 };
 
-JSC_DECLARE_HOST_FUNCTION(asyncFromSyncIteratorPrototypeFuncNext);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(asyncFromSyncIteratorPrototypeFuncNext);
 
 } // namespace JSC

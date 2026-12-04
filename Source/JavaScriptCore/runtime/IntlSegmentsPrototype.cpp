@@ -32,7 +32,7 @@
 namespace JSC {
 
 static JSC_DECLARE_HOST_FUNCTION(intlSegmentsPrototypeFuncContaining);
-static JSC_DECLARE_HOST_FUNCTION(intlSegmentsPrototypeFuncIterator);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(intlSegmentsPrototypeFuncIterator);
 
 }
 
@@ -69,8 +69,7 @@ void IntlSegmentsPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
 {
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
-    JSFunction* iteratorFunction = JSFunction::create(vm, globalObject, 0, "[Symbol.iterator]"_s, intlSegmentsPrototypeFuncIterator, ImplementationVisibility::Public);
-    putDirectWithoutTransition(vm, Identifiers::iteratorSymbol(), iteratorFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::iteratorSymbol(), intlSegmentsPrototypeFuncIterator, static_cast<unsigned>(PropertyAttribute::DontEnum));
 }
 
 // https://tc39.es/proposal-intl-segmenter/#sec-%segmentsprototype%.containing
@@ -87,7 +86,7 @@ JSC_DEFINE_HOST_FUNCTION(intlSegmentsPrototypeFuncContaining, (JSGlobalObject* g
 }
 
 // https://tc39.es/proposal-intl-segmenter/#sec-%segmentsprototype%-@@iterator
-JSC_DEFINE_HOST_FUNCTION(intlSegmentsPrototypeFuncIterator, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(intlSegmentsPrototypeFuncIterator, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);

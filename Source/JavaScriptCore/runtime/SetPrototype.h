@@ -40,7 +40,7 @@ public:
         return &vm.plainObjectSpace();
     }
 
-    static constexpr unsigned StructureFlags = Base::StructureFlags;
+    static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
     static SetPrototype* create(VM& vm, JSGlobalObject* globalObject, Structure* structure)
     {
@@ -61,6 +61,6 @@ private:
     void finishCreation(VM&, JSGlobalObject*);
 };
 
-JSC_DECLARE_HOST_FUNCTION(setProtoFuncValues);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(setProtoFuncValues);
 
 } // namespace JSC

@@ -26,15 +26,11 @@
 
 #pragma once
 
-namespace JSC {
-class CallFrame;
-class JSGlobalObject;
-using EncodedJSValue = int64_t;
-}
+#include "WebCoreCompileTimeHostFunctions.h"
 
 namespace WebCore {
 
-JSC_DECLARE_HOST_FUNCTION(cloneArrayBuffer);
-JSC_DECLARE_HOST_FUNCTION(structuredCloneForStream);
+WEBCORE_DECLARE_COMPILE_TIME_HOST_FUNCTION(cloneArrayBuffer);
+WEBCORE_DECLARE_COMPILE_TIME_HOST_FUNCTION(structuredCloneForStream);
 
 } // namespace WebCore

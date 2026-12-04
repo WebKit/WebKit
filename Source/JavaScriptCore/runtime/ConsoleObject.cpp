@@ -75,7 +75,45 @@ static JSC_DECLARE_HOST_FUNCTION(consoleProtoFuncRecord);
 static JSC_DECLARE_HOST_FUNCTION(consoleProtoFuncRecordEnd);
 static JSC_DECLARE_HOST_FUNCTION(consoleProtoFuncScreenshot);
 
-const ClassInfo ConsoleObject::s_info = { "console"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(ConsoleObject) };
+} // namespace JSC
+
+/* Source for ConsoleObject.lut.h
+@begin consoleTable
+  debug              consoleProtoFuncDebug              Function 0
+  error              consoleProtoFuncError              Function 0
+  log                consoleProtoFuncLog                Function 0
+  info               consoleProtoFuncInfo               Function 0
+  warn               consoleProtoFuncWarn               Function 0
+  clear              consoleProtoFuncClear              Function 0
+  dir                consoleProtoFuncDir                Function 0
+  dirxml             consoleProtoFuncDirXML             Function 0
+  table              consoleProtoFuncTable              Function 0
+  trace              consoleProtoFuncTrace              Function 0
+  assert             consoleProtoFuncAssert             Function 0
+  count              consoleProtoFuncCount              Function 0
+  countReset         consoleProtoFuncCountReset         Function 0
+  profile            consoleProtoFuncProfile            Function 0
+  profileEnd         consoleProtoFuncProfileEnd         Function 0
+  time               consoleProtoFuncTime               Function 0
+  timeLog            consoleProtoFuncTimeLog            Function 0
+  timeEnd            consoleProtoFuncTimeEnd            Function 0
+  timeStamp          consoleProtoFuncTimeStamp          Function 0
+  takeHeapSnapshot   consoleProtoFuncTakeHeapSnapshot   Function 0
+  group              consoleProtoFuncGroup              Function 0
+  groupCollapsed     consoleProtoFuncGroupCollapsed     Function 0
+  groupEnd           consoleProtoFuncGroupEnd           Function 0
+  record             consoleProtoFuncRecord             Function 0
+  recordEnd          consoleProtoFuncRecordEnd          Function 0
+  screenshot         consoleProtoFuncScreenshot         Function 0
+@end
+*/
+
+#include "ConsoleObject.lut.h"
+
+namespace JSC {
+
+const ClassInfo ConsoleObject::s_info = { "console"_s, &Base::s_info, &consoleTable, nullptr, CREATE_METHOD_TABLE(ConsoleObject) };
+
 
 ConsoleObject::ConsoleObject(VM& vm, Structure* structure)
     : JSNonFinalObject(vm, structure)
@@ -90,33 +128,8 @@ void ConsoleObject::finishCreation(VM& vm, JSGlobalObject* globalObject)
     // For legacy reasons, console properties are enumerable, writable, deleteable,
     // and all have a length of 0. This may change if Console is standardized.
 
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::debugAtom(), consoleProtoFuncDebug, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::errorAtom(), consoleProtoFuncError, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::logAtom(), consoleProtoFuncLog, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::infoAtom(), consoleProtoFuncInfo, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::warnAtom(), consoleProtoFuncWarn, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::clearAtom(), consoleProtoFuncClear, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::dirAtom(), consoleProtoFuncDir, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::dirxmlAtom(), consoleProtoFuncDirXML, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::tableAtom(), consoleProtoFuncTable, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::traceAtom(), consoleProtoFuncTrace, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::assertAtom(), consoleProtoFuncAssert, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::countAtom(), consoleProtoFuncCount, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::countResetAtom(), consoleProtoFuncCountReset, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::profileAtom(), consoleProtoFuncProfile, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::profileEndAtom(), consoleProtoFuncProfileEnd, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::timeAtom(), consoleProtoFuncTime, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::timeLogAtom(), consoleProtoFuncTimeLog, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::timeEndAtom(), consoleProtoFuncTimeEnd, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::timeStampAtom(), consoleProtoFuncTimeStamp, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::takeHeapSnapshotAtom(), consoleProtoFuncTakeHeapSnapshot, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::groupAtom(), consoleProtoFuncGroup, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::groupCollapsedAtom(), consoleProtoFuncGroupCollapsed, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::groupEndAtom(), consoleProtoFuncGroupEnd, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::recordAtom(), consoleProtoFuncRecord, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::recordEndAtom(), consoleProtoFuncRecordEnd, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::screenshotAtom(), consoleProtoFuncScreenshot, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
+    UNUSED_PARAM(globalObject);
+    JSC_REIFY_STATIC_PROPERTIES_EAGERLY();
 
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
 }

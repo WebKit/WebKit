@@ -34,13 +34,27 @@ namespace JSC {
 
 static JSC_DECLARE_HOST_FUNCTION(regExpStringIteratorPrototypeFuncNext);
 
-const ClassInfo RegExpStringIteratorPrototype::s_info = { "RegExp String Iterator"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(RegExpStringIteratorPrototype) };
+} // namespace JSC
+
+/* Source for RegExpStringIteratorPrototype.lut.h
+@begin regExpStringIteratorPrototypeTable
+  next   regExpStringIteratorPrototypeFuncNext   DontEnum|Function 0 RegExpStringIteratorNextIntrinsic
+@end
+*/
+
+#include "RegExpStringIteratorPrototype.lut.h"
+
+namespace JSC {
+
+const ClassInfo RegExpStringIteratorPrototype::s_info = { "RegExp String Iterator"_s, &Base::s_info, &regExpStringIteratorPrototypeTable, nullptr, CREATE_METHOD_TABLE(RegExpStringIteratorPrototype) };
+
 
 void RegExpStringIteratorPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
 {
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::nextAtom(), regExpStringIteratorPrototypeFuncNext, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public, RegExpStringIteratorNextIntrinsic);
+    UNUSED_PARAM(globalObject);
+    JSC_REIFY_STATIC_PROPERTIES_EAGERLY();
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
 }
 

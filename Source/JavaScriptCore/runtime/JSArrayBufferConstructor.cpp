@@ -33,7 +33,7 @@
 
 namespace JSC {
 
-static JSC_DECLARE_HOST_FUNCTION(arrayBufferFuncIsView);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(arrayBufferFuncIsView);
 static JSC_DECLARE_HOST_FUNCTION(callArrayBuffer);
 static JSC_DECLARE_HOST_FUNCTION(constructArrayBuffer);
 static JSC_DECLARE_HOST_FUNCTION(constructSharedArrayBuffer);
@@ -66,7 +66,7 @@ void JSGenericArrayBufferConstructor<sharingMode>::finishCreation(VM& vm, JSArra
     putDirectNonIndexAccessorWithoutTransition(vm, Identifiers::speciesSymbol(), globalObject->arrayBufferSpeciesGetterSetter(sharingMode), PropertyAttribute::Accessor | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum);
 
     if (sharingMode == ArrayBufferSharingMode::Default)
-        JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::isViewAtom(), arrayBufferFuncIsView, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, ArrayBufferIsViewIntrinsic);
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::isViewAtom(), arrayBufferFuncIsView, static_cast<unsigned>(PropertyAttribute::DontEnum));
 }
 
 template<ArrayBufferSharingMode sharingMode>
@@ -185,7 +185,7 @@ JSObject* constructArrayBufferWithSize(Structure* structure, size_t length)
 // ------------------------------ Functions --------------------------------
 
 // ECMA 24.1.3.1
-JSC_DEFINE_HOST_FUNCTION(arrayBufferFuncIsView, (JSGlobalObject*, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(arrayBufferFuncIsView, (JSGlobalObject*, CallFrame* callFrame))
 {
     return JSValue::encode(jsBoolean(dynamicDowncast<JSArrayBufferView>(callFrame->argument(0))));
 }

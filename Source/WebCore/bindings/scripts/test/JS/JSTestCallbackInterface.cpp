@@ -195,7 +195,7 @@ template<> void JSTestCallbackInterfaceDOMConstructor::initializeProperties(VM& 
     m_originalName.set(vm, this, nameString);
     putDirect(vm, JSC::Identifiers::nameAtom(), nameString, JSC::PropertyAttribute::ReadOnly | JSC::PropertyAttribute::DontEnum);
     UNUSED_PARAM(globalObject);
-    reifyStaticProperties(vm, nullptr, JSTestCallbackInterfaceConstructorTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, nullptr, JSTestCallbackInterfaceConstructorTableValues, *this);
 }
 
 JSValue JSTestCallbackInterface::getConstructor(VM& vm, const JSGlobalObject* globalObject)

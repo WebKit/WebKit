@@ -36,13 +36,71 @@
 
 namespace JSC {
 
-JSC_DEFINE_HOST_FUNCTION(typedArrayViewPrivateFuncIsTypedArrayView, (JSGlobalObject*, CallFrame* callFrame))
+// %TypedArray%.prototype.toString is Array.prototype.toString, kept by the global object.
+static JSValue createTypedArrayPrototypeToString(VM&, JSObject* object)
+{
+    return object->realm()->arrayProtoToStringFunction();
+}
+
+// The buffer getter has an intrinsic only when the controller caches the wrapper in the ArrayBuffer, and the
+// NativeExecutable carries the intrinsic, so there is one of these for each case.
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION_FOR(typedArrayViewProtoGetterFuncBufferWithIntrinsic, typedArrayViewProtoGetterFuncBuffer);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION_FOR(typedArrayViewProtoGetterFuncBufferWithoutIntrinsic, typedArrayViewProtoGetterFuncBuffer);
+
+} // namespace JSC
+
+/* Source for JSTypedArrayViewPrototype.lut.h
+@begin typedArrayPrototypeTable
+  toString        createTypedArrayPrototypeToString    DontEnum|PropertyCallback
+  byteLength      typedArrayViewProtoGetterFuncByteLength DontEnum|ReadOnly|Accessor 0 TypedArrayByteLengthIntrinsic
+  byteOffset      typedArrayViewProtoGetterFuncByteOffset DontEnum|ReadOnly|Accessor 0 TypedArrayByteOffsetIntrinsic
+  copyWithin      typedArrayViewProtoFuncCopyWithin    DontEnum|Function 2
+  sort            typedArrayViewProtoFuncSort          DontEnum|Function 1
+  every           typedArrayViewProtoFuncEvery         DontEnum|Function 1
+  filter          typedArrayViewProtoFuncFilter        DontEnum|Function 1
+  entries         typedArrayProtoViewFuncEntries       DontEnum|Function 0 TypedArrayEntriesIntrinsic
+  includes        typedArrayViewProtoFuncIncludes      DontEnum|Function 1
+  fill            typedArrayViewProtoFuncFill          DontEnum|Function 1
+  find            typedArrayViewProtoFuncFind          DontEnum|Function 1
+  findLast        typedArrayViewProtoFuncFindLast      DontEnum|Function 1
+  findIndex       typedArrayViewProtoFuncFindIndex     DontEnum|Function 1
+  findLastIndex   typedArrayViewProtoFuncFindLastIndex DontEnum|Function 1
+  forEach         typedArrayViewProtoFuncForEach       DontEnum|Function 1
+  indexOf         typedArrayViewProtoFuncIndexOf       DontEnum|Function 1
+  join            typedArrayViewProtoFuncJoin          DontEnum|Function 1
+  keys            typedArrayViewProtoFuncKeys          DontEnum|Function 0 TypedArrayKeysIntrinsic
+  lastIndexOf     typedArrayViewProtoFuncLastIndexOf   DontEnum|Function 1
+  length          typedArrayViewProtoGetterFuncLength  DontEnum|ReadOnly|Accessor 0 TypedArrayLengthIntrinsic
+  map             typedArrayViewProtoFuncMap           DontEnum|Function 1
+  reduce          typedArrayViewProtoFuncReduce        DontEnum|Function 1
+  reduceRight     typedArrayViewProtoFuncReduceRight   DontEnum|Function 1
+  reverse         typedArrayViewProtoFuncReverse       DontEnum|Function 0
+  set             typedArrayViewProtoFuncSet           DontEnum|Function 1 TypedArraySetIntrinsic
+  slice           typedArrayViewProtoFuncSlice         DontEnum|Function 2
+  some            typedArrayViewProtoFuncSome          DontEnum|Function 1
+  subarray        typedArrayViewProtoFuncSubarray      DontEnum|Function 2
+  toLocaleString  JSBuiltin                            DontEnum|Function 0
+  toReversed      typedArrayViewProtoFuncToReversed    DontEnum|Function 0
+  toSorted        typedArrayViewProtoFuncToSorted      DontEnum|Function 1
+  with            typedArrayViewProtoFuncWith          DontEnum|Function 2
+  at              JSBuiltin                            DontEnum|Function 1
+  values          typedArrayViewProtoFuncValues        DontEnum|Function 0 TypedArrayValuesIntrinsic
+@end
+*/
+
+#include "JSTypedArrayViewPrototype.lut.h"
+
+namespace JSC {
+
+const ClassInfo JSTypedArrayViewPrototype::s_info = { "Prototype"_s, &JSTypedArrayViewPrototype::Base::s_info, &typedArrayPrototypeTable, nullptr, CREATE_METHOD_TABLE(JSTypedArrayViewPrototype) };
+
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(typedArrayViewPrivateFuncIsTypedArrayView, (JSGlobalObject*, CallFrame* callFrame))
 {
     JSValue value = callFrame->uncheckedArgument(0);
     return JSValue::encode(jsBoolean(value.isCell() && isTypedView(value.asCell()->type())));
 }
 
-JSC_DEFINE_HOST_FUNCTION(typedArrayViewPrivateFuncIsSharedTypedArrayView, (JSGlobalObject*, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(typedArrayViewPrivateFuncIsSharedTypedArrayView, (JSGlobalObject*, CallFrame* callFrame))
 {
     JSValue value = callFrame->uncheckedArgument(0);
     if (!value.isCell())
@@ -52,7 +110,7 @@ JSC_DEFINE_HOST_FUNCTION(typedArrayViewPrivateFuncIsSharedTypedArrayView, (JSGlo
     return JSValue::encode(jsBoolean(uncheckedDowncast<JSArrayBufferView>(value)->isShared()));
 }
 
-JSC_DEFINE_HOST_FUNCTION(typedArrayViewPrivateFuncIsResizableOrGrowableSharedTypedArrayView, (JSGlobalObject*, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(typedArrayViewPrivateFuncIsResizableOrGrowableSharedTypedArrayView, (JSGlobalObject*, CallFrame* callFrame))
 {
     JSValue value = callFrame->uncheckedArgument(0);
     if (!value.isCell())
@@ -62,21 +120,21 @@ JSC_DEFINE_HOST_FUNCTION(typedArrayViewPrivateFuncIsResizableOrGrowableSharedTyp
     return JSValue::encode(jsBoolean(uncheckedDowncast<JSArrayBufferView>(value)->isResizableOrGrowableShared()));
 }
 
-JSC_DEFINE_HOST_FUNCTION(typedArrayViewPrivateFuncIsDetached, (JSGlobalObject*, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(typedArrayViewPrivateFuncIsDetached, (JSGlobalObject*, CallFrame* callFrame))
 {
     JSValue argument = callFrame->uncheckedArgument(0);
     ASSERT(argument.isCell() && isTypedView(argument.asCell()->type()));
     return JSValue::encode(jsBoolean(uncheckedDowncast<JSArrayBufferView>(argument)->isDetached()));
 }
 
-JSC_DEFINE_HOST_FUNCTION(typedArrayViewPrivateFuncIsOutOfBounds, (JSGlobalObject*, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(typedArrayViewPrivateFuncIsOutOfBounds, (JSGlobalObject*, CallFrame* callFrame))
 {
     JSValue argument = callFrame->uncheckedArgument(0);
     ASSERT(argument.isCell() && isTypedView(argument.asCell()->type()));
     return JSValue::encode(jsBoolean(uncheckedDowncast<JSArrayBufferView>(argument)->isOutOfBounds()));
 }
 
-JSC_DEFINE_HOST_FUNCTION(typedArrayViewPrivateFuncLength, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(typedArrayViewPrivateFuncLength, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -121,7 +179,7 @@ JSC_DEFINE_HOST_FUNCTION(typedArrayViewProtoFuncKeys, (JSGlobalObject* globalObj
     return createTypedArrayIteratorObject(globalObject, callFrame, IterationKind::Keys);
 }
 
-JSC_DEFINE_HOST_FUNCTION(typedArrayViewProtoGetterFuncToStringTag, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(typedArrayViewProtoGetterFuncToStringTag, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     JSValue thisValue = callFrame->thisValue();
     if (!thisValue.isObject())
@@ -170,55 +228,12 @@ void JSTypedArrayViewPrototype::finishCreation(VM& vm, JSGlobalObject* globalObj
 
     ASSERT(inherits(info()));
 
-    putDirectWithoutTransition(vm, Identifiers::toStringAtom(), globalObject->arrayProtoToStringFunction(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    JSC_REIFY_STATIC_PROPERTIES_EAGERLY();
 
     // FIXME: Enable TypedArrayBufferIntrinsic for WebCoreTypedArrayController too.
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::bufferAtom(), typedArrayViewProtoGetterFuncBuffer, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly, protect(vm.m_typedArrayController)->isWrapperCachedInArrayBuffer() ? TypedArrayBufferIntrinsic : NoIntrinsic);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::byteLengthAtom(), typedArrayViewProtoGetterFuncByteLength, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly, TypedArrayByteLengthIntrinsic);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::byteOffsetAtom(), typedArrayViewProtoGetterFuncByteOffset, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly, TypedArrayByteOffsetIntrinsic);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::copyWithinAtom(), typedArrayViewProtoFuncCopyWithin, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::sortAtom(), typedArrayViewProtoFuncSort, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::everyAtom(), typedArrayViewProtoFuncEvery, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::filterAtom(), typedArrayViewProtoFuncFilter, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::entriesAtom(), typedArrayProtoViewFuncEntries, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public, TypedArrayEntriesIntrinsic);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::includesAtom(), typedArrayViewProtoFuncIncludes, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::fillAtom(), typedArrayViewProtoFuncFill, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::findAtom(), typedArrayViewProtoFuncFind, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::findLastAtom(), typedArrayViewProtoFuncFindLast, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::findIndexAtom(), typedArrayViewProtoFuncFindIndex, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::findLastIndexAtom(), typedArrayViewProtoFuncFindLastIndex, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::forEachAtom(), typedArrayViewProtoFuncForEach, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::indexOfAtom(), typedArrayViewProtoFuncIndexOf, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::joinAtom(), typedArrayViewProtoFuncJoin, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::keysAtom(), typedArrayViewProtoFuncKeys, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public, TypedArrayKeysIntrinsic);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::lastIndexOfAtom(), typedArrayViewProtoFuncLastIndexOf, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-
-    JSFunction* lengthFunction = JSFunction::create(vm, globalObject, 0, "get length"_s, typedArrayViewProtoGetterFuncLength, ImplementationVisibility::Public, TypedArrayLengthIntrinsic);
-    GetterSetter* lengthGetterSetter = GetterSetter::create(vm, globalObject, lengthFunction, nullptr);
-    putDirectNonIndexAccessorWithoutTransition(vm, Identifiers::lengthAtom(), lengthGetterSetter, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly | PropertyAttribute::Accessor);
-
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::mapAtom(), typedArrayViewProtoFuncMap, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::reduceAtom(), typedArrayViewProtoFuncReduce, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::reduceRightAtom(), typedArrayViewProtoFuncReduceRight, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::reverseAtom(), typedArrayViewProtoFuncReverse, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::setAtom(), typedArrayViewProtoFuncSet, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, TypedArraySetIntrinsic);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::sliceAtom(), typedArrayViewProtoFuncSlice, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::someAtom(), typedArrayViewProtoFuncSome, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::subarrayAtom(), typedArrayViewProtoFuncSubarray, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::toLocaleStringAtom(), typedArrayPrototypeToLocaleStringCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::toReversedAtom(), typedArrayViewProtoFuncToReversed, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::toSortedAtom(), typedArrayViewProtoFuncToSorted, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::withAtom(), typedArrayViewProtoFuncWith, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::atAtom(), typedArrayPrototypeAtCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-
-    JSFunction* toStringTagFunction = JSFunction::create(vm, globalObject, 0, "get [Symbol.toStringTag]"_s, typedArrayViewProtoGetterFuncToStringTag, ImplementationVisibility::Public);
-    GetterSetter* toStringTagAccessor = GetterSetter::create(vm, globalObject, toStringTagFunction, nullptr);
-    putDirectNonIndexAccessorWithoutTransition(vm, Identifiers::toStringTagSymbol(), toStringTagAccessor, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly | PropertyAttribute::Accessor);
-
-    JSFunction* valuesFunction = JSFunction::create(vm, globalObject, 0, Identifiers::valuesAtom().string(), typedArrayViewProtoFuncValues, ImplementationVisibility::Public, TypedArrayValuesIntrinsic);
-
-    putDirectWithoutTransition(vm, Identifiers::valuesAtom(), valuesFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::iteratorSymbol(), valuesFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectNativeAccessorWithoutTransition(vm, globalObject, Identifiers::bufferAtom(), protect(vm.m_typedArrayController)->isWrapperCachedInArrayBuffer() ? typedArrayViewProtoGetterFuncBufferWithIntrinsic : typedArrayViewProtoGetterFuncBufferWithoutIntrinsic, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
+    JSC_COMPILE_TIME_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::toStringTagSymbol(), typedArrayViewProtoGetterFuncToStringTag, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly | PropertyAttribute::Accessor);
+    putDirectWithoutTransition(vm, Identifiers::iteratorSymbol(), ensureStaticPropertyWithoutTransition(vm, *this, Identifiers::valuesAtom()), static_cast<unsigned>(PropertyAttribute::DontEnum));
 
     globalObject->installTypedArrayPrototypeIteratorProtocolWatchpoint(this);
 }

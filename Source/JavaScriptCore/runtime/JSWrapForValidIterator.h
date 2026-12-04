@@ -85,6 +85,6 @@ private:
 
 STATIC_ASSERT_IS_TRIVIALLY_DESTRUCTIBLE(JSWrapForValidIterator);
 
-JSC_DECLARE_HOST_FUNCTION(wrapForValidIteratorPrivateFuncCreate);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(wrapForValidIteratorPrivateFuncCreate);
 
 } // namespace JSC

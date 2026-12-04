@@ -38,7 +38,7 @@
 
 namespace JSC {
 
-static JSC_DECLARE_HOST_FUNCTION(webAssemblyTagProtoFuncType);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(webAssemblyTagProtoFuncType);
 
 const ClassInfo WebAssemblyTagPrototype::s_info = { "WebAssembly.Tag"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(WebAssemblyTagPrototype) };
 
@@ -61,7 +61,7 @@ void WebAssemblyTagPrototype::finishCreation(VM& vm, JSGlobalObject* globalObjec
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
 
     if (Options::useWasmJSTypes())
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("type"_s, webAssemblyTagProtoFuncType, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::typeAtom(), webAssemblyTagProtoFuncType, static_cast<unsigned>(PropertyAttribute::None));
 }
 
 WebAssemblyTagPrototype::WebAssemblyTagPrototype(VM& vm, Structure* structure)
@@ -85,7 +85,7 @@ ALWAYS_INLINE static JSWebAssemblyTag* getTag(JSGlobalObject* globalObject, JSVa
     return nullptr;
 }
 
-JSC_DEFINE_HOST_FUNCTION(webAssemblyTagProtoFuncType, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(webAssemblyTagProtoFuncType, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto throwScope = DECLARE_THROW_SCOPE(vm);

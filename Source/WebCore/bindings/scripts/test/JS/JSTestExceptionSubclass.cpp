@@ -116,7 +116,7 @@ JSC::Structure* JSTestExceptionSubclassPrototype::createStructure(JSC::VM& vm, J
 void JSTestExceptionSubclassPrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    reifyStaticProperties(vm, JSTestExceptionSubclass::info(), JSTestExceptionSubclassPrototypeTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestExceptionSubclass::info(), JSTestExceptionSubclassPrototypeTableValues, *this);
     WebCore::putDirectWithoutTransition(this, vm, JSC::Identifiers::toStringTagSymbol(), jsNontrivialString(vm, info()->className), JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::ReadOnly);
 }
 

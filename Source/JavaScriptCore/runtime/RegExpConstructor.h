@@ -59,7 +59,7 @@ RegExpObject* regExpCreate(JSGlobalObject*, JSValue newTarget, const String& pat
 
 ALWAYS_INLINE bool isRegExp(VM&, JSGlobalObject*, JSValue); // Defined in RegExpConstructorInlines.h
 
-JSC_DECLARE_HOST_FUNCTION(esSpecRegExpCreate);
-JSC_DECLARE_HOST_FUNCTION(esSpecIsRegExp);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(esSpecRegExpCreate);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(esSpecIsRegExp);
 
 } // namespace JSC

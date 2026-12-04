@@ -63,6 +63,7 @@ namespace JSC {
   setBigUint64          dataViewProtoFuncSetBigUint64        DontEnum|Function       2  DataViewSetBigUint64
   buffer                dataViewProtoGetterBuffer            DontEnum|ReadOnly|CustomAccessor
   byteOffset            dataViewProtoGetterByteOffset        DontEnum|ReadOnly|CustomAccessor
+  byteLength            dataViewProtoGetterByteLength        DontEnum|ReadOnly|Accessor 0 DataViewByteLengthIntrinsic
 @end
 */
 
@@ -121,9 +122,8 @@ void JSDataViewPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
 {
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
+    UNUSED_PARAM(globalObject);
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
-
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::byteLengthAtom(), dataViewProtoGetterByteLength, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly, DataViewByteLengthIntrinsic);
 }
 
 Structure* JSDataViewPrototype::createStructure(

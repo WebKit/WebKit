@@ -32,6 +32,7 @@ namespace JSC {
 class JSTypedArrayViewPrototype final : public JSNonFinalObject {
 public:
     using Base = JSNonFinalObject;
+    static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
     template<typename CellType, SubspaceAccess>
     static GCClient::IsoSubspace* subspaceFor(VM& vm)
@@ -51,12 +52,12 @@ private:
     void finishCreation(VM&, JSGlobalObject*);
 };
 
-JSC_DECLARE_HOST_FUNCTION(typedArrayViewPrivateFuncIsTypedArrayView);
-JSC_DECLARE_HOST_FUNCTION(typedArrayViewPrivateFuncIsSharedTypedArrayView);
-JSC_DECLARE_HOST_FUNCTION(typedArrayViewPrivateFuncIsResizableOrGrowableSharedTypedArrayView);
-JSC_DECLARE_HOST_FUNCTION(typedArrayViewPrivateFuncTypedArrayFromFast);
-JSC_DECLARE_HOST_FUNCTION(typedArrayViewPrivateFuncIsDetached);
-JSC_DECLARE_HOST_FUNCTION(typedArrayViewPrivateFuncIsOutOfBounds);
-JSC_DECLARE_HOST_FUNCTION(typedArrayViewPrivateFuncLength);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(typedArrayViewPrivateFuncIsTypedArrayView);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(typedArrayViewPrivateFuncIsSharedTypedArrayView);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(typedArrayViewPrivateFuncIsResizableOrGrowableSharedTypedArrayView);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(typedArrayViewPrivateFuncTypedArrayFromFast);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(typedArrayViewPrivateFuncIsDetached);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(typedArrayViewPrivateFuncIsOutOfBounds);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(typedArrayViewPrivateFuncLength);
 
 } // namespace JSC

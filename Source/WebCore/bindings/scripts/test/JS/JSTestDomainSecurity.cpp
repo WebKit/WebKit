@@ -147,7 +147,7 @@ JSC::Structure* JSTestDomainSecurityPrototype::createStructure(JSC::VM& vm, JSC:
 void JSTestDomainSecurityPrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    reifyStaticProperties(vm, JSTestDomainSecurity::info(), JSTestDomainSecurityPrototypeTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestDomainSecurity::info(), JSTestDomainSecurityPrototypeTableValues, *this);
     WebCore::putDirectWithoutTransition(this, vm, JSC::Identifiers::toStringTagSymbol(), jsNontrivialString(vm, info()->className), JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::ReadOnly);
 }
 

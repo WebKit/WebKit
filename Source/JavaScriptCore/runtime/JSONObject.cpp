@@ -62,8 +62,8 @@ STATIC_ASSERT_IS_TRIVIALLY_DESTRUCTIBLE(JSONObject);
 
 static JSC_DECLARE_HOST_FUNCTION(jsonProtoFuncParse);
 static JSC_DECLARE_HOST_FUNCTION(jsonProtoFuncStringify);
-static JSC_DECLARE_HOST_FUNCTION(jsonProtoFuncIsRawJSON);
-static JSC_DECLARE_HOST_FUNCTION(jsonProtoFuncRawJSON);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(jsonProtoFuncIsRawJSON);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(jsonProtoFuncRawJSON);
 
 }
 
@@ -82,8 +82,8 @@ void JSONObject::finishCreation(VM& vm, JSGlobalObject* globalObject)
     ASSERT(inherits(info()));
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
     if (Options::useJSONSourceTextAccess()) {
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::isRawJSONAtom(), jsonProtoFuncIsRawJSON, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::rawJSONAtom(), jsonProtoFuncRawJSON, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::isRawJSONAtom(), jsonProtoFuncIsRawJSON, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::rawJSONAtom(), jsonProtoFuncRawJSON, static_cast<unsigned>(PropertyAttribute::DontEnum));
     }
 }
 
@@ -2829,13 +2829,13 @@ String JSONStringify(JSGlobalObject* globalObject, JSValue value, unsigned inden
     return stringify(*globalObject, value, jsNull(), jsNumber(indent));
 }
 
-JSC_DEFINE_HOST_FUNCTION(jsonProtoFuncIsRawJSON, (JSGlobalObject*, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(jsonProtoFuncIsRawJSON, (JSGlobalObject*, CallFrame* callFrame))
 {
     // https://tc39.es/proposal-json-parse-with-source/#sec-json.israwjson
     return JSValue::encode(jsBoolean(callFrame->argument(0).inherits<JSRawJSONObject>()));
 }
 
-JSC_DEFINE_HOST_FUNCTION(jsonProtoFuncRawJSON, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(jsonProtoFuncRawJSON, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     // https://tc39.es/proposal-json-parse-with-source/#sec-json.rawjson
 

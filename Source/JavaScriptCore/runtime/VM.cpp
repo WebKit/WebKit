@@ -97,6 +97,7 @@
 #include "JSToWasm.h"
 #include "LLIntData.h"
 #include "LLIntExceptions.h"
+#include "Lookup.h"
 #include "MarkedBlockInlines.h"
 #include "MegamorphicCache.h"
 #include "MicrotaskCall.h"
@@ -904,6 +905,105 @@ NativeExecutable* VM::getHostFunction(NativeFunction function, ImplementationVis
     UNUSED_PARAM(signature);
     return NativeExecutable::create(*this, jitCodeForCallTrampoline(intrinsic), toTagged(function), jitCodeForConstructTrampoline(), toTagged(constructor), implementationVisibility, length, name);
 }
+
+NativeExecutable* VM::createUncachedHostFunctionExecutable(TaggedNativeFunction function, TaggedNativeFunction constructor, Intrinsic intrinsic, ImplementationVisibility implementationVisibility, unsigned length, const String& name)
+{
+#if ENABLE(JIT)
+    if (Options::useJIT()) {
+        return jitStubs->createHostFunctionExecutable(
+            *this, function, constructor,
+            intrinsic != NoIntrinsic ? thunkGeneratorForIntrinsic(intrinsic) : nullptr,
+            implementationVisibility, intrinsic, nullptr, length, name);
+    }
+#endif // ENABLE(JIT)
+    return NativeExecutable::create(*this, jitCodeForCallTrampoline(intrinsic), function, jitCodeForConstructTrampoline(), constructor, implementationVisibility, length, name);
+}
+
+template<typename CreateExecutable>
+static ALWAYS_INLINE NativeExecutable* cachedHostFunctionExecutable(Weak<NativeExecutable>& slot, const CreateExecutable& createExecutable)
+{
+    if (auto* executable = slot.get())
+        return executable;
+    NativeExecutable* executable = createExecutable();
+    slot = Weak<NativeExecutable>(executable);
+    return executable;
+}
+
+WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
+
+NativeExecutable* VM::getHostFunction(CompileTimeHostFunction function)
+{
+    auto& registry = function.registry();
+    auto& executables = m_builtinExecutables->m_compileTimeHostFunctionExecutables[static_cast<unsigned>(registry.index)];
+    if (!executables)
+        executables = makeUniqueArray<Weak<NativeExecutable>>(registry.count);
+    // The NativeExecutable is made only from the function's entry in its registry's list, so every registration of it
+    // agrees with what is cached. The name is usually also a property name, so share its string.
+    return cachedHostFunctionExecutable(executables[function.id()], [&] {
+        auto& info = function.info();
+        TaggedNativeFunction constructor = toTagged(function.constructor() ? NativeFunction(function.constructor()) : NativeFunction(callHostFunctionAsConstructor));
+        return createUncachedHostFunctionExecutable(function.taggedFunction(), constructor, info.intrinsic, info.implementationVisibility, info.length, AtomString { function.name() }.string());
+    });
+}
+
+static BuiltinExecutables::StaticHashTableCache& staticHashTableCache(BuiltinExecutables& caches, std::span<const HashTableValue> table)
+{
+    if (caches.m_lastStaticHashTable == table.data())
+        return *caches.m_lastStaticHashTableCache;
+    auto& cache = caches.m_staticHashTableCaches.ensure(table.data(), [&] {
+        auto cache = makeUnique<BuiltinExecutables::StaticHashTableCache>();
+        cache->keys = makeUniqueArray<RefPtr<AtomStringImpl>>(table.size());
+        bool hasSetters = false;
+        for (auto& value : table) {
+            if ((value.attributes() & PropertyAttribute::Accessor) && !(value.attributes() & PropertyAttribute::Builtin) && value.hasSetter())
+                hasSetters = true;
+        }
+        cache->executables = makeUniqueArray<Weak<NativeExecutable>>(hasSetters ? 2 * table.size() : table.size());
+        return cache;
+    }).iterator->value;
+    caches.m_lastStaticHashTable = table.data();
+    caches.m_lastStaticHashTableCache = cache.get();
+    return *cache;
+}
+
+AtomStringImpl* VM::staticHashTableKey(std::span<const HashTableValue> table, const HashTableValue& value)
+{
+    auto& key = staticHashTableCache(*m_builtinExecutables, table).keys[&value - table.data()];
+    if (!key)
+        key = AtomString { value.m_key }.releaseImpl();
+    return key.get();
+}
+
+NativeExecutable* VM::getHostFunction(std::span<const HashTableValue> table, const HashTableValue& value, StaticHostFunctionKind kind)
+{
+    auto& cache = staticHashTableCache(*m_builtinExecutables, table);
+    size_t index = &value - table.data();
+    auto& key = cache.keys[index];
+    if (!key)
+        key = AtomString { value.m_key }.releaseImpl();
+    // The NativeExecutable is made only from the entry, so every reification of it agrees with what is cached. Its name
+    // is the entry's key, which is also the property name, so share its string.
+    switch (kind) {
+    case StaticHostFunctionKind::Function:
+        ASSERT(value.attributes() & PropertyAttribute::Function);
+        return cachedHostFunctionExecutable(cache.executables[index], [&] {
+            return createUncachedHostFunctionExecutable(toTagged(value.function()), toTagged(callHostFunctionAsConstructor), value.intrinsic(), ImplementationVisibility::Public, value.functionLength(), String(key.get()));
+        });
+    case StaticHostFunctionKind::Getter:
+        ASSERT((value.attributes() & PropertyAttribute::Accessor) && value.hasGetter());
+        return cachedHostFunctionExecutable(cache.executables[index], [&] {
+            return createUncachedHostFunctionExecutable(toTagged(value.accessorGetter()), toTagged(callHostFunctionAsConstructor), value.intrinsic(), ImplementationVisibility::Public, 0, makeString("get "_s, key.get()));
+        });
+    case StaticHostFunctionKind::Setter:
+        ASSERT((value.attributes() & PropertyAttribute::Accessor) && value.hasSetter());
+        return cachedHostFunctionExecutable(cache.executables[table.size() + index], [&] {
+            return createUncachedHostFunctionExecutable(toTagged(value.accessorSetter()), toTagged(callHostFunctionAsConstructor), NoIntrinsic, ImplementationVisibility::Public, 1, makeString("set "_s, key.get()));
+        });
+    }
+    RELEASE_ASSERT_NOT_REACHED();
+}
+
+WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 
 NativeExecutable* VM::getBoundFunction(bool isJSFunction, SourceTaintedOrigin taintedness)
 {

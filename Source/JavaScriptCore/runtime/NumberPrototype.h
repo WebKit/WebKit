@@ -47,7 +47,7 @@ private:
 STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(NumberPrototype, NumberObject);
 
 JSC_DECLARE_HOST_FUNCTION(numberProtoFuncValueOf);
-JSC_DECLARE_HOST_FUNCTION(numberProtoFuncToString);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(numberProtoFuncToString);
 JSString* int32ToString(VM&, int32_t value, int32_t radix);
 JSString* int52ToString(VM&, int64_t value, int32_t radix);
 JSString* numberToString(VM&, double value, int32_t radix);

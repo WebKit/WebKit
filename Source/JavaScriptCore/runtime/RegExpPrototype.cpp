@@ -60,13 +60,39 @@ static JSC_DECLARE_HOST_FUNCTION(regExpProtoGetterUnicodeSets);
 static JSC_DECLARE_HOST_FUNCTION(regExpProtoGetterSource);
 static JSC_DECLARE_HOST_FUNCTION(regExpProtoGetterFlags);
 static JSC_DECLARE_HOST_FUNCTION(regExpProtoFuncTest);
-static JSC_DECLARE_HOST_FUNCTION(regExpProtoFuncSearch);
-static JSC_DECLARE_HOST_FUNCTION(regExpProtoFuncReplace);
-static JSC_DECLARE_HOST_FUNCTION(regExpProtoFuncMatch);
-static JSC_DECLARE_HOST_FUNCTION(regExpProtoFuncMatchAll);
-static JSC_DECLARE_HOST_FUNCTION(regExpProtoFuncSplit);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(regExpProtoFuncSearch);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(regExpProtoFuncReplace);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(regExpProtoFuncMatch);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(regExpProtoFuncMatchAll);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(regExpProtoFuncSplit);
 
-const ClassInfo RegExpPrototype::s_info = { "Object"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(RegExpPrototype) };
+} // namespace JSC
+
+/* Source for RegExpPrototype.lut.h
+@begin regExpPrototypeTable
+  compile      regExpProtoFuncCompile        DontEnum|Function 2
+  exec         regExpProtoFuncExec           DontEnum|Function 1 RegExpExecIntrinsic
+  toString     regExpProtoFuncToString       DontEnum|Function 0
+  global       regExpProtoGetterGlobal       DontEnum|Accessor 0 RegExpGlobalIntrinsic
+  dotAll       regExpProtoGetterDotAll       DontEnum|Accessor 0 RegExpDotAllIntrinsic
+  hasIndices   regExpProtoGetterHasIndices   DontEnum|Accessor 0 RegExpHasIndicesIntrinsic
+  ignoreCase   regExpProtoGetterIgnoreCase   DontEnum|Accessor 0 RegExpIgnoreCaseIntrinsic
+  multiline    regExpProtoGetterMultiline    DontEnum|Accessor 0 RegExpMultilineIntrinsic
+  sticky       regExpProtoGetterSticky       DontEnum|Accessor 0 RegExpStickyIntrinsic
+  unicode      regExpProtoGetterUnicode      DontEnum|Accessor 0 RegExpUnicodeIntrinsic
+  unicodeSets  regExpProtoGetterUnicodeSets  DontEnum|Accessor 0 RegExpUnicodeSetsIntrinsic
+  source       regExpProtoGetterSource       DontEnum|Accessor 0
+  flags        regExpProtoGetterFlags        DontEnum|Accessor 0
+  test         regExpProtoFuncTest           DontEnum|Function 1 RegExpTestIntrinsic
+@end
+*/
+
+#include "RegExpPrototype.lut.h"
+
+namespace JSC {
+
+const ClassInfo RegExpPrototype::s_info = { "Object"_s, &Base::s_info, &regExpPrototypeTable, nullptr, CREATE_METHOD_TABLE(RegExpPrototype) };
+
 
 RegExpPrototype::RegExpPrototype(VM& vm, Structure* structure)
     : JSNonFinalObject(vm, structure)
@@ -77,30 +103,12 @@ void RegExpPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
 {
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::compileAtom(), regExpProtoFuncCompile, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::execAtom(), regExpProtoFuncExec, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, RegExpExecIntrinsic);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::toStringAtom(), regExpProtoFuncToString, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::globalAtom(), regExpProtoGetterGlobal, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpGlobalIntrinsic);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::dotAllAtom(), regExpProtoGetterDotAll, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpDotAllIntrinsic);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::hasIndicesAtom(), regExpProtoGetterHasIndices, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpHasIndicesIntrinsic);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::ignoreCaseAtom(), regExpProtoGetterIgnoreCase, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpIgnoreCaseIntrinsic);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::multilineAtom(), regExpProtoGetterMultiline, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpMultilineIntrinsic);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::stickyAtom(), regExpProtoGetterSticky, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpStickyIntrinsic);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::unicodeAtom(), regExpProtoGetterUnicode, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpUnicodeIntrinsic);
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::unicodeSetsAtom(), regExpProtoGetterUnicodeSets, PropertyAttribute::DontEnum | PropertyAttribute::Accessor, RegExpUnicodeSetsIntrinsic);
-    JSC_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::sourceAtom(), regExpProtoGetterSource, PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
-    JSC_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::flagsAtom(), regExpProtoGetterFlags, PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
-    JSFunction* matchFunction = JSFunction::create(vm, globalObject, 1, "[Symbol.match]"_s, regExpProtoFuncMatch, ImplementationVisibility::Public, RegExpMatchIntrinsic);
-    putDirectWithoutTransition(vm, Identifiers::matchSymbol(), matchFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSFunction* matchAllFunction = JSFunction::create(vm, globalObject, 1, "[Symbol.matchAll]"_s, regExpProtoFuncMatchAll, ImplementationVisibility::Public);
-    putDirectWithoutTransition(vm, Identifiers::matchAllSymbol(), matchAllFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSFunction* replaceFunction = JSFunction::create(vm, globalObject, 2, "[Symbol.replace]"_s, regExpProtoFuncReplace, ImplementationVisibility::Public);
-    putDirectWithoutTransition(vm, Identifiers::replaceSymbol(), replaceFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSFunction* searchFunction = JSFunction::create(vm, globalObject, 1, "[Symbol.search]"_s, regExpProtoFuncSearch, ImplementationVisibility::Public, RegExpSearchIntrinsic);
-    putDirectWithoutTransition(vm, Identifiers::searchSymbol(), searchFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSFunction* splitFunction = JSFunction::create(vm, globalObject, 2, "[Symbol.split]"_s, regExpProtoFuncSplit, ImplementationVisibility::Public, RegExpSplitIntrinsic);
-    putDirectWithoutTransition(vm, Identifiers::splitSymbol(), splitFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::testAtom(), regExpProtoFuncTest, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, RegExpTestIntrinsic);
+    JSC_REIFY_STATIC_PROPERTIES_EAGERLY();
+    JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::matchSymbol(), regExpProtoFuncMatch, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::matchAllSymbol(), regExpProtoFuncMatchAll, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::replaceSymbol(), regExpProtoFuncReplace, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::searchSymbol(), regExpProtoFuncSearch, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::splitSymbol(), regExpProtoFuncSplit, static_cast<unsigned>(PropertyAttribute::DontEnum));
 }
 
 // ------------------------------ Functions ---------------------------
@@ -284,7 +292,7 @@ static JSValue regExpMatchSlow(JSGlobalObject* globalObject, JSObject* thisObjec
 }
 
 // https://tc39.es/ecma262/#sec-regexp.prototype-%symbol.match%
-JSC_DEFINE_HOST_FUNCTION(regExpProtoFuncMatch, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(regExpProtoFuncMatch, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -647,7 +655,7 @@ JSValue regExpSearchGeneric(JSGlobalObject* globalObject, JSObject* thisObject, 
     RELEASE_AND_RETURN(scope, match.get(globalObject, Identifiers::indexAtom()));
 }
 
-JSC_DEFINE_HOST_FUNCTION(regExpProtoFuncSearch, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(regExpProtoFuncSearch, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -1108,7 +1116,7 @@ JSCell* regExpSplitFast(JSGlobalObject* globalObject, RegExpObject* regexpObject
     return result;
 }
 
-JSC_DEFINE_HOST_FUNCTION(regExpProtoFuncSplit, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(regExpProtoFuncSplit, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     // https://tc39.es/ecma262/#sec-regexp.prototype-%25symbol.split%25
     VM& vm = globalObject->vm();
@@ -1717,7 +1725,7 @@ JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject,
 
 // 22.2.6.11 RegExp.prototype [ %Symbol.replace% ] ( string, replaceValue )
 // https://tc39.es/ecma262/#sec-regexp.prototype-%25symbol.replace%25
-JSC_DEFINE_HOST_FUNCTION(regExpProtoFuncReplace, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(regExpProtoFuncReplace, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -1734,7 +1742,7 @@ JSC_DEFINE_HOST_FUNCTION(regExpProtoFuncReplace, (JSGlobalObject* globalObject, 
 }
 
 // https://tc39.es/ecma262/#sec-regexp.prototype-%symbol.matchall%
-JSC_DEFINE_HOST_FUNCTION(regExpProtoFuncMatchAll, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(regExpProtoFuncMatchAll, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);

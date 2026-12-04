@@ -123,6 +123,6 @@ private:
 
 STATIC_ASSERT_IS_TRIVIALLY_DESTRUCTIBLE(JSRegExpStringIterator);
 
-JSC_DECLARE_HOST_FUNCTION(regExpStringIteratorPrivateFuncCreate);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(regExpStringIteratorPrivateFuncCreate);
 
 } // namespace JSC

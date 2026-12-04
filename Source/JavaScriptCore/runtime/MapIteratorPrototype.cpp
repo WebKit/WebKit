@@ -34,14 +34,28 @@ namespace JSC {
 
 static JSC_DECLARE_HOST_FUNCTION(mapIteratorProtoFuncNext);
 
-const ClassInfo MapIteratorPrototype::s_info = { "Map Iterator"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(MapIteratorPrototype) };
+} // namespace JSC
+
+/* Source for MapIteratorPrototype.lut.h
+@begin mapIteratorPrototypeTable
+  next   mapIteratorProtoFuncNext   DontEnum|Function 0 JSMapIteratorNextIntrinsic
+@end
+*/
+
+#include "MapIteratorPrototype.lut.h"
+
+namespace JSC {
+
+const ClassInfo MapIteratorPrototype::s_info = { "Map Iterator"_s, &Base::s_info, &mapIteratorPrototypeTable, nullptr, CREATE_METHOD_TABLE(MapIteratorPrototype) };
+
 
 void MapIteratorPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
 {
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::nextAtom(), mapIteratorProtoFuncNext, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public, JSMapIteratorNextIntrinsic);
+    UNUSED_PARAM(globalObject);
+    JSC_REIFY_STATIC_PROPERTIES_EAGERLY();
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
 }
 

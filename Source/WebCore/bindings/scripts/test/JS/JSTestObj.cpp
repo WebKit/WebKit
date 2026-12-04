@@ -2996,7 +2996,7 @@ template<> void JSTestObjDOMConstructor::initializeProperties(VM& vm, JSDOMGloba
     m_originalName.set(vm, this, nameString);
     putDirect(vm, JSC::Identifiers::nameAtom(), nameString, JSC::PropertyAttribute::ReadOnly | JSC::PropertyAttribute::DontEnum);
     putDirect(vm, JSC::Identifiers::prototypeAtom(), JSTestObj::prototype(vm, globalObject), JSC::PropertyAttribute::ReadOnly | JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::DontDelete);
-    reifyStaticProperties(vm, JSTestObj::info(), JSTestObjConstructorTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestObj::info(), JSTestObjConstructorTableValues, *this);
 #if ENABLE(TEST_FEATURE)
     if (!DeprecatedGlobalSettings::testFeatureEnabled()) {
         auto propertyName = Identifier::fromString(vm, "enabledAtRuntimeAttributeStatic"_s);
@@ -3399,7 +3399,7 @@ JSC::Structure* JSTestObjPrototype::createStructure(JSC::VM& vm, JSC::JSGlobalOb
 void JSTestObjPrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    reifyStaticProperties(vm, JSTestObj::info(), JSTestObjPrototypeTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestObj::info(), JSTestObjPrototypeTableValues, *this);
     bool hasDisabledRuntimeProperties = false;
 #if ENABLE(TEST_FEATURE)
     if (!DeprecatedGlobalSettings::testFeatureEnabled()) {

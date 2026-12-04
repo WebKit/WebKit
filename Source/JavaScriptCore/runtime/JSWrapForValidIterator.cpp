@@ -66,7 +66,7 @@ void JSWrapForValidIterator::visitChildrenImpl(JSCell* cell, Visitor& visitor)
 
 DEFINE_VISIT_CHILDREN(JSWrapForValidIterator);
 
-JSC_DEFINE_HOST_FUNCTION(wrapForValidIteratorPrivateFuncCreate, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(wrapForValidIteratorPrivateFuncCreate, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     return JSValue::encode(JSWrapForValidIterator::create(globalObject->vm(), globalObject->wrapForValidIteratorStructure(), callFrame->uncheckedArgument(0), callFrame->uncheckedArgument(1)));
 }

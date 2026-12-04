@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/runner.js"></script>
+<script>
+// Creating an iframe and touching its window creates a DOM global object: its prototypes, and the host functions its
+// builtins use. Running a stream and an AbortSignal in it links the builtins that refer to them.
+function runTest() {
+    var container = document.getElementById("container");
+    PerfTestRunner.measureRunsPerSecond({
+        description: "Creates DOM global objects and links the builtins that use their host functions.",
+        run: function() {
+            for (var i = 0; i < 5; ++i) {
+                var frame = document.createElement("iframe");
+                container.appendChild(frame);
+                var frameWindow = frame.contentWindow;
+                frameWindow.eval("new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(4)); controller.close(); } }).getReader(); new AbortController().abort(); [1, 2].map(String); new Map([[1, 2]]).get(1); /a/.exec('a');");
+                container.removeChild(frame);
+            }
+        }
+    });
+}
+</script>
+</head>
+<body onload="runTest()">
+<div id="container"></div>
+</body>
+</html>

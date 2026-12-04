@@ -27,6 +27,7 @@
 #include "runtime_object.h"
 
 #include "JSDOMBinding.h"
+#include "WebCoreCompileTimeHostFunctions.h"
 #include "WebCoreJSClientData.h"
 #include "runtime_method.h"
 #include <JavaScriptCore/Error.h>
@@ -39,7 +40,7 @@ namespace JSC::Bindings {
 
 WEBCORE_EXPORT const ClassInfo RuntimeObject::s_info = { "RuntimeObject"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(RuntimeObject) };
 
-static JSC_DECLARE_HOST_FUNCTION(convertRuntimeObjectToPrimitive);
+static WEBCORE_DECLARE_COMPILE_TIME_HOST_FUNCTION(convertRuntimeObjectToPrimitive);
 static JSC_DECLARE_HOST_FUNCTION(callRuntimeObject);
 static JSC_DECLARE_HOST_FUNCTION(callRuntimeConstructor);
 
@@ -57,8 +58,8 @@ void RuntimeObject::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
-    putDirect(vm, JSC::Identifiers::toPrimitiveSymbol(),
-        JSFunction::create(vm, realm(), 1, "[Symbol.toPrimitive]"_s, convertRuntimeObjectToPrimitive, ImplementationVisibility::Public),
+    putDirect(vm, Identifiers::toPrimitiveSymbol(),
+        JSFunction::create(vm, realm(), convertRuntimeObjectToPrimitive),
         std::to_underlying(PropertyAttribute::DontEnum));
 }
 
@@ -218,7 +219,7 @@ bool RuntimeObject::deleteProperty(JSCell*, JSGlobalObject*, PropertyName, Delet
     return false;
 }
 
-JSC_DEFINE_HOST_FUNCTION(convertRuntimeObjectToPrimitive, (JSGlobalObject* lexicalGlobalObject, CallFrame* callFrame))
+WEBCORE_DEFINE_COMPILE_TIME_HOST_FUNCTION(convertRuntimeObjectToPrimitive, (JSGlobalObject* lexicalGlobalObject, CallFrame* callFrame))
 {
     auto scope = DECLARE_THROW_SCOPE(lexicalGlobalObject->vm());
 

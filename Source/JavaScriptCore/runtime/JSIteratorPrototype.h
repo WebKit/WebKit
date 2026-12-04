@@ -30,12 +30,12 @@
 
 namespace JSC {
 
-JSC_DECLARE_HOST_FUNCTION(iteratorProtoFuncIterator);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(iteratorProtoFuncIterator);
 
 class JSIteratorPrototype final : public JSNonFinalObject {
 public:
     using Base = JSNonFinalObject;
-    static constexpr unsigned StructureFlags = Base::StructureFlags;
+    static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
     template<typename CellType, SubspaceAccess>
     static GCClient::IsoSubspace* subspaceFor(VM& vm)

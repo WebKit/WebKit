@@ -45,7 +45,28 @@ namespace JSC {
 static JSC_DECLARE_HOST_FUNCTION(asyncFromSyncIteratorPrototypeFuncReturn);
 static JSC_DECLARE_HOST_FUNCTION(asyncFromSyncIteratorPrototypeFuncThrow);
 
-const ClassInfo AsyncFromSyncIteratorPrototype::s_info = { "AsyncFromSyncIterator"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(AsyncFromSyncIteratorPrototype) };
+// The global object keeps next for the async-from-sync iterator fast path.
+static JSValue createAsyncFromSyncIteratorPrototypeNext(VM&, JSObject* object)
+{
+    return object->realm()->asyncFromSyncIteratorPrototypeNextFunction();
+}
+
+} // namespace JSC
+
+/* Source for AsyncFromSyncIteratorPrototype.lut.h
+@begin asyncFromSyncIteratorPrototypeTable
+  next     createAsyncFromSyncIteratorPrototypeNext   DontEnum|PropertyCallback
+  return   asyncFromSyncIteratorPrototypeFuncReturn   DontEnum|Function 1
+  throw    asyncFromSyncIteratorPrototypeFuncThrow    DontEnum|Function 1
+@end
+*/
+
+#include "AsyncFromSyncIteratorPrototype.lut.h"
+
+namespace JSC {
+
+const ClassInfo AsyncFromSyncIteratorPrototype::s_info = { "AsyncFromSyncIterator"_s, &Base::s_info, &asyncFromSyncIteratorPrototypeTable, nullptr, CREATE_METHOD_TABLE(AsyncFromSyncIteratorPrototype) };
+
 
 AsyncFromSyncIteratorPrototype::AsyncFromSyncIteratorPrototype(VM& vm, Structure* structure)
     : Base(vm, structure)
@@ -57,9 +78,8 @@ void AsyncFromSyncIteratorPrototype::finishCreation(VM& vm, JSGlobalObject* glob
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
-    putDirectWithoutTransition(vm, Identifiers::nextAtom(), globalObject->asyncFromSyncIteratorPrototypeNextFunction(), static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::returnAtom(), asyncFromSyncIteratorPrototypeFuncReturn, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::throwAtom(), asyncFromSyncIteratorPrototypeFuncThrow, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
+    UNUSED_PARAM(globalObject);
+    JSC_REIFY_STATIC_PROPERTIES_EAGERLY();
 }
 
 AsyncFromSyncIteratorPrototype* AsyncFromSyncIteratorPrototype::create(VM& vm, JSGlobalObject* globalObject, Structure* structure)
@@ -167,7 +187,7 @@ JSValue asyncFromSyncIteratorNext(JSGlobalObject* globalObject, JSAsyncFromSyncI
     return promise;
 }
 
-JSC_DEFINE_HOST_FUNCTION(asyncFromSyncIteratorPrototypeFuncNext, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(asyncFromSyncIteratorPrototypeFuncNext, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     auto* iterator = downcast<JSAsyncFromSyncIterator>(callFrame->thisValue());
     JSValue argument = callFrame->argumentCount() > 0 ? callFrame->uncheckedArgument(0) : JSValue();

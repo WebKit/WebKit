@@ -114,7 +114,7 @@ JSC::Structure* JSTestEmbedderArrayLikePrototype::createStructure(JSC::VM& vm, J
 void JSTestEmbedderArrayLikePrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    reifyStaticProperties(vm, JSTestEmbedderArrayLike::info(), JSTestEmbedderArrayLikePrototypeTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestEmbedderArrayLike::info(), JSTestEmbedderArrayLikePrototypeTableValues, *this);
     WebCore::putDirectWithoutTransition(this, vm, JSC::Identifiers::toStringTagSymbol(), jsNontrivialString(vm, info()->className), JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::ReadOnly);
 }
 

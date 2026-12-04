@@ -35,7 +35,7 @@
 #include "WebAssemblyModuleRecord.h"
 
 namespace JSC {
-static JSC_DECLARE_HOST_FUNCTION(webAssemblyInstanceProtoGetterExports);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(webAssemblyInstanceProtoGetterExports);
 
 const ClassInfo WebAssemblyInstancePrototype::s_info = { "WebAssembly.Instance"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(WebAssemblyInstancePrototype) };
 
@@ -51,7 +51,7 @@ static ALWAYS_INLINE JSWebAssemblyInstance* getInstance(JSGlobalObject* globalOb
     return result;
 }
 
-JSC_DEFINE_HOST_FUNCTION(webAssemblyInstanceProtoGetterExports, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(webAssemblyInstanceProtoGetterExports, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -77,7 +77,7 @@ void WebAssemblyInstancePrototype::finishCreation(VM& vm, JSGlobalObject* global
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
-    JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(Identifiers::exportsAtom(), webAssemblyInstanceProtoGetterExports, PropertyAttribute::ReadOnly, WebAssemblyInstanceExportsIntrinsic);
+    JSC_COMPILE_TIME_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::exportsAtom(), webAssemblyInstanceProtoGetterExports, static_cast<unsigned>(PropertyAttribute::ReadOnly));
 }
 
 WebAssemblyInstancePrototype::WebAssemblyInstancePrototype(VM& vm, Structure* structure)
