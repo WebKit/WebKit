@@ -238,19 +238,7 @@ public:
     const ValueType& first() const LIFETIME_BOUND { ASSERT(!isEmpty()); return *begin(); }
     const ValueType& last() const LIFETIME_BOUND { ASSERT(!isEmpty()); return *rbegin(); }
 
-    static bool isValidValue(const ValueType& value)
-    {
-        if (ValueTraits::isDeletedValue(value))
-            return false;
-        if constexpr (HashFunctions::safeToCompareToEmptyOrDeleted) {
-            if (value == ValueTraits::emptyValue())
-                return false;
-        } else {
-            if (isHashTraitsEmptyValue<ValueTraits>(value))
-                return false;
-        }
-        return true;
-    }
+    static bool isValidValue(const ValueType& value) { return HashTableType::isValidKey(value); }
 
 private:
     HashTableType m_impl;

@@ -38,7 +38,10 @@
 #include <WebCore/ShareableResource.h>
 #include <WebCore/TransformationMatrix.h>
 #include <limits>
+#include <wtf/OrderedHashMap.h>
+#include <wtf/OrderedHashSet.h>
 #include <wtf/StdLibExtras.h>
+#include <wtf/text/StringHash.h>
 
 namespace TestWebKitAPI {
 
@@ -1023,6 +1026,218 @@ TEST(ArgumentCoderBool, NonCanonicalByteIsRejected)
     ASSERT_TRUE(decoder);
     EXPECT_FALSE(decoder->decode<bool>().has_value());
     EXPECT_FALSE(decoder->isValid());
+}
+
+TEST(ArgumentCoderOrderedHashSet, RoundTripPreservesOrderAndZeroKey)
+{
+    {
+        OrderedHashSet<int> empty;
+        IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+        encoder << empty;
+
+        auto decoder = IPC::Decoder::create(encoder.span(), { });
+        ASSERT_TRUE(decoder);
+        auto decoded = decoder->decode<OrderedHashSet<int>>();
+        ASSERT_TRUE(decoded.has_value());
+        EXPECT_TRUE(decoded->isEmpty());
+    }
+
+    {
+        OrderedHashSet<int> set;
+        set.add(30);
+        set.add(99);
+        set.add(0);
+        set.add(10);
+        set.add(20);
+        set.remove(99);
+
+        IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+        encoder << set;
+
+        auto decoder = IPC::Decoder::create(encoder.span(), { });
+        ASSERT_TRUE(decoder);
+        auto decoded = decoder->decode<OrderedHashSet<int>>();
+        ASSERT_TRUE(decoded.has_value());
+
+        Vector<int> values;
+        for (auto& value : *decoded)
+            values.append(value);
+        EXPECT_EQ((Vector<int> { 30, 0, 10, 20 }), values);
+    }
+
+    {
+        OrderedHashSet<String> set;
+        set.add("gamma"_s);
+        set.add("alpha"_s);
+        set.add(""_s);
+        set.add("beta"_s);
+
+        IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+        encoder << set;
+
+        auto decoder = IPC::Decoder::create(encoder.span(), { });
+        ASSERT_TRUE(decoder);
+        auto decoded = decoder->decode<OrderedHashSet<String>>();
+        ASSERT_TRUE(decoded.has_value());
+
+        Vector<String> values;
+        for (auto& value : *decoded)
+            values.append(value);
+        EXPECT_EQ((Vector<String> { "gamma"_s, "alpha"_s, ""_s, "beta"_s }), values);
+    }
+}
+
+TEST(ArgumentCoderOrderedHashSet, RejectsInvalidAndDuplicateKeys)
+{
+    // Deleted sentinel (-1 for int).
+    {
+        IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+        encoder << 2u << 1 << -1;
+
+        auto decoder = IPC::Decoder::create(encoder.span(), { });
+        ASSERT_TRUE(decoder);
+        EXPECT_FALSE(decoder->decode<OrderedHashSet<int>>().has_value());
+    }
+
+    // Null String key (empty value for StringHash where safeToCompareToEmptyOrDeleted is false).
+    {
+        IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+        encoder << 2u << "alpha"_str << String();
+
+        auto decoder = IPC::Decoder::create(encoder.span(), { });
+        ASSERT_TRUE(decoder);
+        EXPECT_FALSE(decoder->decode<OrderedHashSet<String>>().has_value());
+    }
+
+    // Duplicate key.
+    {
+        IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+        encoder << 3u << 10 << 20 << 10;
+
+        auto decoder = IPC::Decoder::create(encoder.span(), { });
+        ASSERT_TRUE(decoder);
+        EXPECT_FALSE(decoder->decode<OrderedHashSet<int>>().has_value());
+    }
+
+    // Truncated stream.
+    {
+        IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+        encoder << 3u << 10 << 20;
+
+        auto decoder = IPC::Decoder::create(encoder.span(), { });
+        ASSERT_TRUE(decoder);
+        EXPECT_FALSE(decoder->decode<OrderedHashSet<int>>().has_value());
+    }
+}
+
+TEST(ArgumentCoderOrderedHashMap, RoundTripPreservesOrderAndZeroKey)
+{
+    {
+        OrderedHashMap<int, String> empty;
+        IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+        encoder << empty;
+
+        auto decoder = IPC::Decoder::create(encoder.span(), { });
+        ASSERT_TRUE(decoder);
+        auto decoded = decoder->decode<OrderedHashMap<int, String>>();
+        ASSERT_TRUE(decoded.has_value());
+        EXPECT_TRUE(decoded->isEmpty());
+    }
+
+    {
+        OrderedHashMap<int, String> map;
+        map.add(30, "thirty"_s);
+        map.add(99, "removed"_s);
+        map.add(0, "zero"_s);
+        map.add(10, "ten"_s);
+        map.add(20, "twenty"_s);
+        map.remove(99);
+
+        IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+        encoder << map;
+
+        auto decoder = IPC::Decoder::create(encoder.span(), { });
+        ASSERT_TRUE(decoder);
+        auto decoded = decoder->decode<OrderedHashMap<int, String>>();
+        ASSERT_TRUE(decoded.has_value());
+
+        Vector<int> keys;
+        Vector<String> values;
+        for (auto& [key, value] : *decoded) {
+            keys.append(key);
+            values.append(value);
+        }
+        EXPECT_EQ((Vector<int> { 30, 0, 10, 20 }), keys);
+        EXPECT_EQ((Vector<String> { "thirty"_s, "zero"_s, "ten"_s, "twenty"_s }), values);
+    }
+
+    {
+        OrderedHashMap<String, int> map;
+        map.add("gamma"_s, 3);
+        map.add("alpha"_s, 1);
+        map.add(""_s, 0);
+        map.add("beta"_s, 2);
+
+        IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+        encoder << map;
+
+        auto decoder = IPC::Decoder::create(encoder.span(), { });
+        ASSERT_TRUE(decoder);
+        auto decoded = decoder->decode<OrderedHashMap<String, int>>();
+        ASSERT_TRUE(decoded.has_value());
+
+        Vector<String> keys;
+        Vector<int> values;
+        for (auto& [key, value] : *decoded) {
+            keys.append(key);
+            values.append(value);
+        }
+        EXPECT_EQ((Vector<String> { "gamma"_s, "alpha"_s, ""_s, "beta"_s }), keys);
+        EXPECT_EQ((Vector<int> { 3, 1, 0, 2 }), values);
+    }
+}
+
+TEST(ArgumentCoderOrderedHashMap, RejectsInvalidAndDuplicateKeys)
+{
+    // Deleted sentinel (-1 for int).
+    {
+        IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+        encoder << 2u << 1 << "one"_str << -1 << "bad"_str;
+
+        auto decoder = IPC::Decoder::create(encoder.span(), { });
+        ASSERT_TRUE(decoder);
+        EXPECT_FALSE((decoder->decode<OrderedHashMap<int, String>>().has_value()));
+    }
+
+    // Null String key (empty value for StringHash where safeToCompareToEmptyOrDeleted is false).
+    {
+        IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+        encoder << 2u << "alpha"_str << 1 << String() << 2;
+
+        auto decoder = IPC::Decoder::create(encoder.span(), { });
+        ASSERT_TRUE(decoder);
+        EXPECT_FALSE((decoder->decode<OrderedHashMap<String, int>>().has_value()));
+    }
+
+    // Duplicate key.
+    {
+        IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+        encoder << 2u << 10 << "a"_str << 10 << "b"_str;
+
+        auto decoder = IPC::Decoder::create(encoder.span(), { });
+        ASSERT_TRUE(decoder);
+        EXPECT_FALSE((decoder->decode<OrderedHashMap<int, String>>().has_value()));
+    }
+
+    // Truncated stream (missing value).
+    {
+        IPC::Encoder encoder(IPC::MessageName::IPCTester_EmptyMessage, 0);
+        encoder << 2u << 10 << "a"_str << 20;
+
+        auto decoder = IPC::Decoder::create(encoder.span(), { });
+        ASSERT_TRUE(decoder);
+        EXPECT_FALSE((decoder->decode<OrderedHashMap<int, String>>().has_value()));
+    }
 }
 
 } // namespace TestWebKitAPI

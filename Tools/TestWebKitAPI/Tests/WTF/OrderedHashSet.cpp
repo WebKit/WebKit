@@ -28,7 +28,11 @@
 
 #include "Helpers/Test.h"
 #include "MoveOnly.h"
+#include <limits>
+#include <wtf/CrossThreadCopier.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/text/StringHash.h>
+#include <wtf/text/TextStream.h>
 #include <wtf/text/WTFString.h>
 
 namespace TestWebKitAPI {
@@ -906,6 +910,123 @@ TEST(WTF_OrderedHashSet, EqualIgnoringOrderEmpty)
 
     a.add("key"_s);
     EXPECT_FALSE(equalIgnoringOrder(a, b));
+}
+
+TEST(WTF_OrderedHashSet, IsValidValue)
+{
+    EXPECT_TRUE(OrderedHashSet<int>::isValidValue(0));
+    EXPECT_TRUE(OrderedHashSet<int>::isValidValue(42));
+    EXPECT_FALSE(OrderedHashSet<int>::isValidValue(-1));
+
+    EXPECT_TRUE(OrderedHashSet<unsigned>::isValidValue(0));
+    EXPECT_FALSE(OrderedHashSet<unsigned>::isValidValue(std::numeric_limits<unsigned>::max()));
+
+    EXPECT_TRUE(OrderedHashSet<String>::isValidValue("key"_s));
+    EXPECT_TRUE(OrderedHashSet<String>::isValidValue(""_s));
+    EXPECT_FALSE(OrderedHashSet<String>::isValidValue(String()));
+    // Destroying a String holding the deleted-value sentinel would deref an invalid pointer.
+    static NeverDestroyed<String> deletedString(WTF::HashTableDeletedValue);
+    EXPECT_FALSE(OrderedHashSet<String>::isValidValue(deletedString.get()));
+    EXPECT_FALSE((OrderedHashSet<String, ASCIICaseInsensitiveHash>::isValidValue(String())));
+}
+
+TEST(WTF_OrderedHashSet, TextStream)
+{
+    struct NonStreamable { };
+    static_assert(WTF::supports_text_stream_insertion<OrderedHashSet<int>>::value);
+    static_assert(WTF::supports_text_stream_insertion<OrderedHashSet<String>>::value);
+    static_assert(!WTF::supports_text_stream_insertion<OrderedHashSet<NonStreamable>>::value);
+
+    {
+        OrderedHashSet<int> empty;
+        TextStream ts;
+        ts << empty;
+        EXPECT_EQ("[]"_s, ts.release());
+    }
+
+    {
+        OrderedHashSet<int> set;
+        set.add(3);
+        set.add(1);
+        set.add(0);
+        set.add(2);
+        set.remove(1);
+        set.add(1);
+
+        TextStream ts;
+        ts << set;
+        EXPECT_EQ("[3, 0, 2, 1]"_s, ts.release());
+
+        TextStream truncated(TextStream::LineMode::SingleLine, { }, 2);
+        truncated << set;
+        EXPECT_EQ("[3, 0, ...]"_s, truncated.release());
+    }
+}
+
+TEST(WTF_OrderedHashSet, CrossThreadCopy)
+{
+    static_assert(CrossThreadCopier<OrderedHashSet<String>>::IsNeeded);
+    static_assert(!CrossThreadCopier<OrderedHashSet<int>>::IsNeeded);
+
+    OrderedHashSet<String> set;
+    set.add("gamma"_str);
+    set.add("removed"_str);
+    set.add("alpha"_str);
+    set.add("beta"_str);
+    set.remove("removed"_str);
+
+    Vector<StringImpl*> originalImpls;
+    for (auto& item : set)
+        originalImpls.append(item.impl());
+    ASSERT_EQ(3u, originalImpls.size());
+
+    auto copy = crossThreadCopy(set);
+    Vector<String> copiedValues;
+    Vector<StringImpl*> copiedImpls;
+    for (auto& item : copy) {
+        copiedValues.append(item);
+        copiedImpls.append(item.impl());
+    }
+    ASSERT_EQ(3u, copiedValues.size());
+    EXPECT_EQ("gamma"_s, copiedValues[0]);
+    EXPECT_EQ("alpha"_s, copiedValues[1]);
+    EXPECT_EQ("beta"_s, copiedValues[2]);
+    for (size_t i = 0; i < 3; ++i)
+        EXPECT_NE(copiedImpls[i], originalImpls[i]);
+
+    // Keep an extra reference to "beta" so the rvalue copy moves single-ref strings
+    // and deep-copies shared strings while preserving insertion order.
+    String sharedBeta = *set.find("beta"_str);
+    EXPECT_EQ(2u, sharedBeta.impl()->refCount());
+
+    auto moved = crossThreadCopy(WTF::move(set));
+    EXPECT_TRUE(set.isEmpty());
+    Vector<String> movedValues;
+    Vector<StringImpl*> movedImpls;
+    for (auto& item : moved) {
+        movedValues.append(item);
+        movedImpls.append(item.impl());
+    }
+    ASSERT_EQ(3u, movedValues.size());
+    EXPECT_EQ("gamma"_s, movedValues[0]);
+    EXPECT_EQ("alpha"_s, movedValues[1]);
+    EXPECT_EQ("beta"_s, movedValues[2]);
+    EXPECT_EQ(movedImpls[0], originalImpls[0]);
+    EXPECT_EQ(movedImpls[1], originalImpls[1]);
+    EXPECT_NE(movedImpls[2], originalImpls[2]);
+    movedValues.clear();
+    EXPECT_TRUE(movedImpls[2]->hasOneRef());
+
+    OrderedHashSet<int> ints;
+    ints.add(30);
+    ints.add(0);
+    ints.add(10);
+    auto intsCopy = crossThreadCopy(ints);
+    auto intsMoved = crossThreadCopy(WTF::move(ints));
+    EXPECT_TRUE(ints.isEmpty());
+    Vector<int> expectedInts { 30, 0, 10 };
+    EXPECT_EQ(expectedInts, copyToVector(intsCopy));
+    EXPECT_EQ(expectedInts, copyToVector(intsMoved));
 }
 
 } // namespace TestWebKitAPI

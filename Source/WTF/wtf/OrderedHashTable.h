@@ -431,6 +431,17 @@ public:
         return KeyTraits::isDeletedValue(Extractor::extract(value));
     }
 
+    static bool isValidKey(const KeyType& key)
+    {
+        if (KeyTraits::isDeletedValue(key))
+            return false;
+        if constexpr (!HashFunctions::safeToCompareToEmptyOrDeleted) {
+            if (isHashTraitsEmptyValue<KeyTraits>(key))
+                return false;
+        }
+        return true;
+    }
+
 private:
     static constexpr uint32_t emptyBucket = UINT32_MAX;
     static constexpr unsigned initialBucketCount = 8;

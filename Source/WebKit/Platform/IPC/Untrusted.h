@@ -28,6 +28,7 @@
 #include <concepts>
 #include <expected>
 #include <optional>
+#include <wtf/Forward.h>
 #include <wtf/HashSet.h>
 #include <wtf/StdLibExtras.h>
 
@@ -194,6 +195,9 @@ struct IsValidationProcedureFor<Validator, std::optional<T>> : IsValidationProce
 
 template<typename Validator, typename T, typename HashArg, typename TraitsArg, typename TableTraitsArg>
 struct IsValidationProcedureFor<Validator, HashSet<T, HashArg, TraitsArg, TableTraitsArg>> : IsValidationProcedureFor<Validator, T> { };
+
+template<typename Validator, typename T, typename HashArg, typename TraitsArg, typename Malloc>
+struct IsValidationProcedureFor<Validator, OrderedHashSet<T, HashArg, TraitsArg, Malloc>> : IsValidationProcedureFor<Validator, T> { };
 
 } // namespace IPC
 

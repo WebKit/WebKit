@@ -28,12 +28,16 @@
 
 #include "Helpers/Test.h"
 #include "MoveOnly.h"
+#include <limits>
 #include <string>
+#include <wtf/CrossThreadCopier.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/Ref.h>
 #include <wtf/RefCounted.h>
 #include <wtf/RefPtr.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringHash.h>
+#include <wtf/text/TextStream.h>
 #include <wtf/text/WTFString.h>
 
 namespace TestWebKitAPI {
@@ -937,6 +941,132 @@ TEST(WTF_OrderedHashMap, EqualIgnoringOrderEmpty)
 
     a.add("key"_s, 0);
     EXPECT_FALSE(equalIgnoringOrder(a, b));
+}
+
+TEST(WTF_OrderedHashMap, IsValidKey)
+{
+    EXPECT_TRUE((OrderedHashMap<int, int>::isValidKey(0)));
+    EXPECT_TRUE((OrderedHashMap<int, int>::isValidKey(42)));
+    EXPECT_FALSE((OrderedHashMap<int, int>::isValidKey(-1)));
+
+    EXPECT_TRUE((OrderedHashMap<unsigned, int>::isValidKey(0)));
+    EXPECT_FALSE((OrderedHashMap<unsigned, int>::isValidKey(std::numeric_limits<unsigned>::max())));
+
+    EXPECT_TRUE((OrderedHashMap<String, int>::isValidKey("key"_s)));
+    EXPECT_TRUE((OrderedHashMap<String, int>::isValidKey(""_s)));
+    EXPECT_FALSE((OrderedHashMap<String, int>::isValidKey(String())));
+    // Destroying a String holding the deleted-value sentinel would deref an invalid pointer.
+    static NeverDestroyed<String> deletedString(WTF::HashTableDeletedValue);
+    EXPECT_FALSE((OrderedHashMap<String, int>::isValidKey(deletedString.get())));
+    EXPECT_FALSE((OrderedHashMap<String, int, ASCIICaseInsensitiveHash>::isValidKey(String())));
+}
+
+TEST(WTF_OrderedHashMap, TextStream)
+{
+    struct NonStreamable { };
+    static_assert(WTF::supports_text_stream_insertion<OrderedHashMap<String, int>>::value);
+    static_assert(!WTF::supports_text_stream_insertion<OrderedHashMap<String, NonStreamable>>::value);
+    static_assert(!WTF::supports_text_stream_insertion<OrderedHashMap<NonStreamable, int>>::value);
+
+    {
+        OrderedHashMap<String, int> empty;
+        TextStream ts;
+        ts << empty;
+        EXPECT_EQ("{}"_s, ts.release());
+    }
+
+    {
+        OrderedHashMap<String, int> map;
+        map.add("gamma"_s, 3);
+        map.add("alpha"_s, 1);
+        map.add("beta"_s, 2);
+
+        TextStream ts;
+        ts << map;
+        EXPECT_EQ("{gamma: 3, alpha: 1, beta: 2}"_s, ts.release());
+
+        TextStream truncated(TextStream::LineMode::SingleLine, { }, 2);
+        truncated << map;
+        EXPECT_EQ("{gamma: 3, alpha: 1, ...}"_s, truncated.release());
+    }
+}
+
+TEST(WTF_OrderedHashMap, CrossThreadCopy)
+{
+    static_assert(CrossThreadCopier<OrderedHashMap<String, String>>::IsNeeded);
+    static_assert(CrossThreadCopier<OrderedHashMap<int, String>>::IsNeeded);
+    static_assert(!CrossThreadCopier<OrderedHashMap<int, int>>::IsNeeded);
+
+    OrderedHashMap<String, String> map;
+    map.add("gamma"_str, "three"_str);
+    map.add("removed"_str, "gone"_str);
+    map.add("alpha"_str, "one"_str);
+    map.add("beta"_str, "two"_str);
+    map.remove("removed"_str);
+
+    Vector<std::pair<StringImpl*, StringImpl*>> originalImpls;
+    for (auto& [key, value] : map)
+        originalImpls.append({ key.impl(), value.impl() });
+    ASSERT_EQ(3u, originalImpls.size());
+
+    auto copy = crossThreadCopy(map);
+    Vector<std::pair<String, String>> copiedEntries;
+    Vector<std::pair<StringImpl*, StringImpl*>> copiedImpls;
+    for (auto& [key, value] : copy) {
+        copiedEntries.append({ key, value });
+        copiedImpls.append({ key.impl(), value.impl() });
+    }
+    ASSERT_EQ(3u, copiedEntries.size());
+    EXPECT_EQ("gamma"_s, copiedEntries[0].first);
+    EXPECT_EQ("three"_s, copiedEntries[0].second);
+    EXPECT_EQ("alpha"_s, copiedEntries[1].first);
+    EXPECT_EQ("one"_s, copiedEntries[1].second);
+    EXPECT_EQ("beta"_s, copiedEntries[2].first);
+    EXPECT_EQ("two"_s, copiedEntries[2].second);
+    for (size_t i = 0; i < 3; ++i) {
+        EXPECT_NE(copiedImpls[i].first, originalImpls[i].first);
+        EXPECT_NE(copiedImpls[i].second, originalImpls[i].second);
+    }
+
+    String sharedBetaValue = map.get("beta"_str);
+    EXPECT_EQ(2u, sharedBetaValue.impl()->refCount());
+
+    auto moved = crossThreadCopy(WTF::move(map));
+    EXPECT_TRUE(map.isEmpty());
+    Vector<std::pair<String, String>> movedEntries;
+    Vector<std::pair<StringImpl*, StringImpl*>> movedImpls;
+    for (auto& [key, value] : moved) {
+        movedEntries.append({ key, value });
+        movedImpls.append({ key.impl(), value.impl() });
+    }
+    ASSERT_EQ(3u, movedEntries.size());
+    EXPECT_EQ("gamma"_s, movedEntries[0].first);
+    EXPECT_EQ("three"_s, movedEntries[0].second);
+    EXPECT_EQ("alpha"_s, movedEntries[1].first);
+    EXPECT_EQ("one"_s, movedEntries[1].second);
+    EXPECT_EQ("beta"_s, movedEntries[2].first);
+    EXPECT_EQ("two"_s, movedEntries[2].second);
+    EXPECT_EQ(movedImpls[0].first, originalImpls[0].first);
+    EXPECT_EQ(movedImpls[0].second, originalImpls[0].second);
+    EXPECT_EQ(movedImpls[1].first, originalImpls[1].first);
+    EXPECT_EQ(movedImpls[1].second, originalImpls[1].second);
+    EXPECT_EQ(movedImpls[2].first, originalImpls[2].first);
+    EXPECT_NE(movedImpls[2].second, originalImpls[2].second);
+    movedEntries.clear();
+    EXPECT_TRUE(movedImpls[2].second->hasOneRef());
+
+    OrderedHashMap<int, String> intKeyMap;
+    intKeyMap.add(30, "thirty"_str);
+    intKeyMap.add(0, "zero"_str);
+    intKeyMap.add(10, "ten"_str);
+    auto* zeroValueImpl = intKeyMap.find(0)->value.impl();
+    auto movedIntKeyMap = crossThreadCopy(WTF::move(intKeyMap));
+    EXPECT_TRUE(intKeyMap.isEmpty());
+    Vector<int> movedKeys;
+    for (auto& [key, value] : movedIntKeyMap)
+        movedKeys.append(key);
+    EXPECT_EQ((Vector<int> { 30, 0, 10 }), movedKeys);
+    EXPECT_EQ(zeroValueImpl, movedIntKeyMap.find(0)->value.impl());
 }
 
 } // namespace TestWebKitAPI
