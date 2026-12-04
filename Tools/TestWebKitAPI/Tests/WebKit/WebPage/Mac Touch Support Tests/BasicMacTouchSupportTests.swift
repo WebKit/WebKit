@@ -1055,6 +1055,38 @@ extension MacTouchSupportTests.Basic {
         #expect(firstRangeEditorState.postLayoutData != nil)
     }
 
+    @Test
+    func tapAndDragTextSelectionReleasesTheMouseButton() async throws {
+        try await loadHTML()
+
+        try await page.callJavaScript {
+            """
+            window.mouseButtonEvents = [];
+            for (const type of ["mousedown", "mouseup"])
+                document.addEventListener(type, event => window.mouseButtonEvents.push(type), true);
+            """
+        }
+
+        let toBounds = try await screenBoundsOfText("to")
+        let crazyBounds = try await screenBoundsOfText("crazy")
+
+        await recap.play { composer in
+            composer.humanTap(at: toBounds.center, for: .seconds(0.1))
+            composer.advanceTime(0.1)
+            composer.drag(withStart: toBounds.center, end: crazyBounds.center, duration: .seconds(1))
+            composer.advanceTime(0.5)
+        }
+
+        await page.waitForPendingMouseEvents()
+        await page.waitForNextPresentationUpdate()
+
+        let events = try await page.callJavaScript(returning: [String].self) { "return window.mouseButtonEvents;" }
+
+        #expect(try await selectedText() != "")
+        #expect(events.filter { $0 == "mousedown" }.count == events.filter { $0 == "mouseup" }.count, "\(events)")
+        #expect(events.last == "mouseup", "\(events)")
+    }
+
     @Test(
         arguments: [true, false]
     )
