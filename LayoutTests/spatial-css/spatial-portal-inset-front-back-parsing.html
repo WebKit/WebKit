@@ -1,0 +1,42 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ] -->
+<html>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script src="../imported/w3c/web-platform-tests/css/support/parsing-testcommon.js"></script>
+<script src="../imported/w3c/web-platform-tests/css/support/computed-testcommon.js"></script>
+<script src="../imported/w3c/web-platform-tests/css/support/inheritance-testcommon.js"></script>
+<body>
+<div id="container">
+    <div id="target" style="font-size: 40px"></div>
+</div>
+<script>
+for (const property of ["inset-front", "inset-back"]) {
+    assert_not_inherited(property, "auto", "10px");
+
+    test_valid_value(property, "auto");
+    test_valid_value(property, "-10px");
+    test_valid_value(property, "-20%");
+    test_valid_value(property, "calc(2em + 3ex)");
+
+    test_invalid_value(property, "none");
+    test_invalid_value(property, "60");
+    test_invalid_value(property, "10px 20%");
+
+    test_computed_value(property, "auto");
+    test_computed_value(property, "calc(10px + 0.5em)", "30px");
+    test_computed_value(property, "-40%");
+    test_computed_value(property, "calc(50% + 60px)");
+}
+
+test(() => {
+    const target = document.getElementById("target");
+    const animation = target.animate({ insetFront: ["0px", "100px"], insetBack: ["0px", "100px"] }, 1000);
+    animation.pause();
+    animation.currentTime = 500;
+    assert_equals(getComputedStyle(target).insetFront, "50px");
+    assert_equals(getComputedStyle(target).insetBack, "50px");
+    animation.cancel();
+}, "inset-front and inset-back interpolate by computed value");
+</script>
+</body>
+</html>
