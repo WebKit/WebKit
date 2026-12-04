@@ -537,6 +537,9 @@ void Adjuster::setOverrideBackgroundColorForTesting(Element& element, std::optio
 
 void Adjuster::adjust(Style::ComputedStyle& style) const
 {
+    if (style.displayVisibility() == DisplayVisibility::None)
+        style.setDisplay(DisplayType::None);
+
     if (style.display() == DisplayType::Contents)
         adjustDisplayContentsStyle(style);
     else if (style.display() != DisplayType::None) {

@@ -1,0 +1,26 @@
+
+PASS Sanity check: the default display of a div is block
+PASS display-visibility: normal does not affect display
+PASS display-visibility: none computes display: inline to none
+PASS display-visibility: none computes display: block to none
+PASS display-visibility: none computes display: flow-root to none
+PASS display-visibility: none computes display: list-item to none
+PASS display-visibility: none computes display: inline-block to none
+PASS display-visibility: none computes display: table to none
+PASS display-visibility: none computes display: inline-table to none
+PASS display-visibility: none computes display: table-cell to none
+PASS display-visibility: none computes display: flex to none
+PASS display-visibility: none computes display: inline-flex to none
+PASS display-visibility: none computes display: grid to none
+PASS display-visibility: none computes display: inline-grid to none
+PASS display-visibility: none computes display: contents to none
+PASS display-visibility: none computes display: none to none
+PASS display-visibility: none wins over display: block !important
+PASS display-visibility: none wins over blockification from float/position
+PASS display-visibility: none applies to elements that default to display: inline
+PASS display-visibility: none is not inherited by children
+PASS display-visibility: none generates no boxes
+PASS Dynamically toggling display-visibility restores the specified display
+PASS Removing a rule that sets display-visibility: none restores display
+PASS Changing the specified display does not override display-visibility: none
+

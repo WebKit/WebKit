@@ -118,6 +118,7 @@ PASS cy
 PASS d
 PASS direction
 PASS display
+PASS display-visibility
 PASS dominant-baseline
 PASS empty-cells
 PASS field-sizing

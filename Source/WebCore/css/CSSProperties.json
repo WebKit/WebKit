@@ -709,6 +709,31 @@
                 "url": "https://drafts.csswg.org/css-display-4/#propdef-display"
             }
         },
+        "display-visibility": {
+            "animation-type": "discrete",
+            "initial": "normal",
+            "values": [
+                "normal",
+                "none"
+            ],
+            "codegen-properties": {
+                "settings-flag": "cssDisplayVisibilityEnabled",
+                "computed": {
+                    "value": {
+                        "path": ["m_nonInheritedData", "rareData"],
+                        "kind": "enum",
+                        "type": "DisplayVisibility"
+                    }
+                },
+                "parser": {
+                    "grammar": "<<values>>"
+                }
+            },
+            "specification": {
+                "category": "css-display",
+                "url": "https://drafts.csswg.org/css-display-4/#display-visibility"
+            }
+        },
         "field-sizing": {
             "animation-type": "discrete",
             "initial": "fixed",
