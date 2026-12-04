@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script src="/js-test-resources/js-test.js"></script>
+    <script src="resources/util.js"></script>
+</head>
+<body>
+<script>
+    description("Tests that deleteCookie is blocked by ITP when called from a third-party context.");
+    jsTestIsAsync = true;
+
+    const thirdPartyOrigin = "https://localhost:8443";
+    const resourcePath = "/resourceLoadStatistics/resources";
+    const cookieName = "crossSiteCookie";
+
+    function openIframe(url, onLoadHandler) {
+        const element = document.createElement("iframe");
+        element.src = url;
+        if (onLoadHandler)
+            element.onload = onLoadHandler;
+        document.body.appendChild(element);
+    }
+
+    function runTest() {
+        // Step 2: Enable third-party cookie blocking.
+        setEnableFeature(true, function() {
+            testRunner.setStatisticsShouldBlockThirdPartyCookies(true, function() {
+                // Step 3: iframe from localhost calls internals.deleteCookie(cookieName).
+                // IPC: firstParty=127.0.0.1, url=localhost -> shouldBlockCookies blocks it.
+                openIframe(thirdPartyOrigin + resourcePath + "/delete-raw-cookie.html", function() {
+                    // Step 4: Disable third-party cookie blocking and verify the cookie was not deleted.
+                    testRunner.setStatisticsShouldBlockThirdPartyCookies(false, function() {
+                        openIframe(thirdPartyOrigin + resourcePath + "/get-cookies.py?name1=" + cookieName + "&message=Cross-site delete result:", function() {
+                            testRunner.dumpChildFramesAsText();
+                            setEnableFeature(false, finishJSTest);
+                        });
+                    });
+                });
+            });
+        });
+    }
+
+    if (document.location.hash === "#cookieSet")
+        runTest();
+    else {
+        // Step 1: Set the cookie as first party on localhost, then come back here.
+        document.location.href = thirdPartyOrigin + resourcePath + "/set-cookie.py?name=" + cookieName + "&value=testValue#"
+            + document.location.origin + document.location.pathname + "#cookieSet";
+    }
+</script>
+</body>
+</html>
