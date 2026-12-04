@@ -25,9 +25,8 @@
 
 #import "config.h"
 
-#import "Helpers/DeprecatedGlobalValues.h"
-#import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
+#import "Helpers/cocoa/TestScriptMessageHandler.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKUserContentControllerPrivate.h>
@@ -38,26 +37,15 @@
 #import <WebKit/_WKProcessPoolConfiguration.h>
 #import <wtf/RetainPtr.h>
 
-@interface SimulateFailedSandboxMessageHandler : NSObject <WKScriptMessageHandler>
-@end
-
-@implementation SimulateFailedSandboxMessageHandler
-
-- (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message
-{
-    lastScriptMessage = message;
-    receivedScriptMessage = true;
-}
-@end
-
 @interface SimulateFailedSandboxUIDelegate : NSObject <WKUIDelegate>
+@property (nonatomic) bool wasPrompted;
 @end
 
 @implementation SimulateFailedSandboxUIDelegate
 
 - (void)webView:(WKWebView *)webView requestMediaCapturePermissionForOrigin:(WKSecurityOrigin *)origin initiatedByFrame:(WKFrameInfo *)frame type:(WKMediaCaptureType)type decisionHandler:(void (^)(WKPermissionDecision decision))decisionHandler
 {
-    wasPrompted = true;
+    _wasPrompted = true;
 
     decisionHandler(WKPermissionDecisionGrant);
 }
@@ -70,8 +58,8 @@ public:
         m_configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
         m_configuration.get()._mediaCaptureEnabled = YES;
 
-        RetainPtr<SimulateFailedSandboxMessageHandler> handler = adoptNS([[SimulateFailedSandboxMessageHandler alloc] init]);
-        [[m_configuration userContentController] addScriptMessageHandler:handler.get() name:@"testHandler"];
+        m_messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
+        [[m_configuration userContentController] addScriptMessageHandler:m_messageHandler name:@"testHandler"];
 
         m_webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:m_configuration.get()]);
 
@@ -86,14 +74,13 @@ public:
 
     void loadTestAndWaitForMessage(const char* message)
     {
-        wasPrompted = false;
-        receivedScriptMessage = false;
+        [m_uiDelegate setWasPrompted:false];
         [m_webView loadTestPageNamed:@"disableGetUserMedia"];
-        TestWebKitAPI::Util::run(&receivedScriptMessage);
-        EXPECT_STREQ([(NSString *)[lastScriptMessage body] UTF8String], message);
+        EXPECT_STREQ([(NSString *)[m_messageHandler waitForMessage].body UTF8String], message);
     }
 
     RetainPtr<WKWebViewConfiguration> m_configuration;
+    RetainPtr<TestScriptMessageHandler> m_messageHandler;
     RetainPtr<SimulateFailedSandboxUIDelegate> m_uiDelegate;
     RetainPtr<TestWKWebView> m_webView;
 };
@@ -102,14 +89,14 @@ TEST_F(MediaCaptureSimulateFailedSandbox, Test)
 {
     EXPECT_TRUE(m_webView.get()._mediaCaptureEnabled);
     loadTestAndWaitForMessage("allowed");
-    EXPECT_TRUE(wasPrompted);
+    EXPECT_TRUE([m_uiDelegate wasPrompted]);
 
     [m_webView _denyNextUserMediaRequest];
     loadTestAndWaitForMessage("denied");
-    EXPECT_TRUE(wasPrompted);
+    EXPECT_TRUE([m_uiDelegate wasPrompted]);
     auto* error = [m_webView stringByEvaluatingJavaScript:@"lastError()"];
     EXPECT_STREQ([error UTF8String], "AbortError,Unable to extend sandbox.");
 
     loadTestAndWaitForMessage("allowed");
-    EXPECT_TRUE(wasPrompted);
+    EXPECT_TRUE([m_uiDelegate wasPrompted]);
 }
