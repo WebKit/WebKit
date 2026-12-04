@@ -110,6 +110,8 @@ class WPEPort(GLibPort):
             search_paths.append('wpe-legacy-api')
 
         if self._gl_rendering_backend == 'gpu':
+            if self._skia_rendering_backend == 'gpu':
+                search_paths.append(self.port_name + '-skia-gpu')
             search_paths.append(self.port_name + '-gpu')
 
         search_paths.append(self.port_name)

@@ -323,6 +323,7 @@ workers:
       - {name: wpe-linux-bot-42, template: wpe-rpi4-cross-build}
       - {name: wpe-linux-bot-gpu-1, template: wpe-linux-x86_64, tag: wpe-linux-x86_64-gpu}
       - {name: wpe-android-bot-1, template: wpe-android-cross-build}
+      - {name: wpe-linux-bot-gpu-2, template: wpe-linux-x86_64, tag: wpe-linux-x86_64-skia-gpu}
     each(w):
       $if: "'template' in w"
       then:
@@ -842,7 +843,7 @@ builders:
     platform: wpe
     configuration: release
     architectures: [x86_64]
-    triggers: [wpe-linux-64-release-tests, wpe-linux-64-release-tests-gpu, wpe-linux-64-release-tests-js, wpe-linux-64-release-tests-webdriver, wpe-linux-64-release-tests-mvt, wpe-linux-64-release-legacy-api-tests]
+    triggers: [wpe-linux-64-release-tests, wpe-linux-64-release-tests-gpu, wpe-linux-64-release-tests-skia-gpu, wpe-linux-64-release-tests-js, wpe-linux-64-release-tests-webdriver, wpe-linux-64-release-tests-mvt, wpe-linux-64-release-legacy-api-tests]
     workernames: {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'wpe-linux-x86_64'\").name"}}
   - name: WPE-Linux-64-bit-Release-Tests
     factory: TestAllButJSCFactory
@@ -857,6 +858,13 @@ builders:
     architectures: [x86_64]
     additionalArguments: ['--gl-rendering-backend=gpu']
     workernames: {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'wpe-linux-x86_64-gpu'\").name"}}
+  - name: WPE-Linux-64-bit-Release-Tests-Skia-GPU
+    factory: TestLayoutFactory
+    platform: wpe
+    configuration: release
+    architectures: [x86_64]
+    additionalArguments: ['--gl-rendering-backend=gpu', '--skia-rendering-backend=gpu']
+    workernames: {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'wpe-linux-x86_64-skia-gpu'\").name"}}
   - name: WPE-Linux-64-bit-Release-JS-Tests
     factory: TestJSFactory
     platform: wpe
@@ -1192,6 +1200,9 @@ schedulers:
   - type: Triggerable
     name: wpe-linux-64-release-tests-gpu
     builderNames: [WPE-Linux-64-bit-Release-Tests-GPU]
+  - type: Triggerable
+    name: wpe-linux-64-release-tests-skia-gpu
+    builderNames: [WPE-Linux-64-bit-Release-Tests-Skia-GPU]
   - type: Triggerable
     name: wpe-linux-64-release-legacy-api-tests
     builderNames: [WPE-Linux-64-bit-Release-Legacy-API-Tests]

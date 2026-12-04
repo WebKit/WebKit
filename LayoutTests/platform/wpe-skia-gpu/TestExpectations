@@ -1,0 +1,29 @@
+# These are the layout test expectations for the WPE port of WebKit when running
+# with native GL and Skia GPU rendering
+# (run-webkit-tests --gl-rendering-backend=gpu --skia-rendering-backend=gpu).
+#
+# Expectations in platform/wpe-gpu apply here too, this file only lists the
+# differences caused by Skia GPU rendering.
+#
+# See http://trac.webkit.org/wiki/TestExpectations for more information on this file.
+#
+# Never add any tests to this file without opening a bug on bugzilla.webkit.org.
+
+#////////////////////////////////////////////////////////////////////////////////////////
+# TESTS PASSING
+#
+# Note: Passing tests should be on the top of the file to ensure that
+#       expected failures below are not overriden by a folder that is
+#       set to Pass to unskip it from the main expectations file and
+#       declared after the expected failure.
+#       The layout test runner evaluates the rules from top to bottom and
+#       it picks as the valid rule the last one matching.
+#////////////////////////////////////////////////////////////////////////////////////////
+
+#////////////////////////////////////////////////////////////////////////////////////////
+# End of PASSING tests. See top of file for more information.
+#////////////////////////////////////////////////////////////////////////////////////////
+
+#////////////////////////////////////////////////////////////////////////////////////////
+# Expected failures.
+#////////////////////////////////////////////////////////////////////////////////////////
