@@ -43,7 +43,7 @@ _ensure_directory_in_path(os.path.join(w3c_tools_dir, 'webdriver'))
 _ensure_directory_in_path(os.path.join(w3c_tools_dir, 'wptrunner'))
 
 from wptrunner.executors.base import PytestExecutor  # noqa
-from wptrunner.browsers.base import WebDriverBrowser  # noqa
+from wptrunner.browsers.base import WebDriverBrowser, get_free_port  # noqa
 
 pytest_runner = None
 
@@ -118,6 +118,17 @@ class WebKitDriverBrowser(WebDriverBrowser):
 
     def __init__(self, logger, binary=None, webdriver_binary=None, webdriver_args=None, host="127.0.0.1", port=None, base_path="/", env=None, supports_pac=True, **kwargs):
         WebDriverBrowser.__init__(self, logger, binary, webdriver_binary, webdriver_args, host, port, base_path, self.test_env, supports_pac, manager_number=0)
+        self._driver_port = port
+
+    @property
+    def port(self):
+        # Like WebDriverBrowser, pick a free port on first use, but pick a new one after forget_port().
+        if self._driver_port is None:
+            self._driver_port = get_free_port()
+        return self._driver_port
+
+    def forget_port(self):
+        self._driver_port = None
 
     def make_command(self):
         return [self.webdriver_binary, f"--port={self.port}"] + self.webdriver_args
@@ -143,6 +154,7 @@ class WebDriverW3CExecutor(PytestExecutor):
         self._timeout = timeout
         self._expectations = expectations
         self._test_process = None
+        self.driver_left_running = False
 
     def setup(self):
         super(WebDriverW3CExecutor, self).setup(self.runner)
@@ -159,15 +171,28 @@ class WebDriverW3CExecutor(PytestExecutor):
         pytest_runner.collect(tests, self.PYTEST_ARGS)
 
     def teardown(self):
-        if self._test_process is not None:
-            self._test_process.stop()
-            self._test_process = None
-        super(WebDriverW3CExecutor, self).teardown()
-        self.browser.stop(force=True)
+        # Detach the test process first, so that one whose stop() raises is not left attached half-stopped.
+        test_process, self._test_process = self._test_process, None
+        self.driver_left_running = True
+        try:
+            if test_process is not None:
+                test_process.stop()
+            super(WebDriverW3CExecutor, self).teardown()
+        finally:
+            # Always stop the driver. The next start picks a new port, so it cannot reach a driver left running.
+            self.browser.forget_port()
+            if self.browser.stop(force=True):
+                self.driver_left_running = False
+            else:
+                _log.error('WebDriver (pid %s) is still running after being stopped' % self.browser.pid)
 
     def _restart_driver(self):
         # Stopping the driver also stops the browser it launched.
-        self.browser.stop(force=True)
+        if not self.browser.stop(force=True):
+            self.driver_left_running = True
+            raise RuntimeError('WebDriver (pid %s) is still running after being stopped' % self.browser.pid)
+        # Like teardown(), give the new driver a new port.
+        self.browser.forget_port()
         self.browser.start(None)
 
     def _run_file(self, test, deselected, report):

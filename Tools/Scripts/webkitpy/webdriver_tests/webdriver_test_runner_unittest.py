@@ -20,7 +20,10 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 # SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import json
 import os
+import re
+import tempfile
 import unittest
 from unittest import mock
 
@@ -187,3 +190,58 @@ class WebDriverTestRunnerUploadTest(unittest.TestCase):
         self.assertFalse(succeeded)
         self.assertIn('Failed to upload test results to https://results.webkit.org\n', captured.root.log.getvalue())
         self.assertIn('Failed to upload test results to https://example.com\n', captured.root.log.getvalue())
+
+    def test_failure_count_exit_status_never_wraps(self):
+        with OutputCapture():
+            self.assertEqual(self.runner([make_result(STATUS_TEST, 'OK', [('test_fail_%d' % index, 'FAIL') for index in range(256)])]).process_results(), 253)
+            self.assertEqual(self.runner([make_result(STATUS_TEST, 'OK', [('test_fail_%d' % index, 'FAIL') for index in range(5)])]).process_results(), 5)
+
+    def test_infrastructure_failure_exits_254_and_skips_upload(self):
+        not_run = make_result(NAVIGATE_TEST, 'ERROR', message='WebDriver failed to start 3 consecutive times; not retrying')
+        not_run.not_run = True
+        runner = self.runner([make_result(STATUS_TEST, 'OK', [('test_fail', 'FAIL')]), not_run])
+        runner._runners[0].infrastructure_failed = True
+        with OutputCapture():
+            self.assertEqual(runner.process_results(), 254)
+            succeeded, uploads = self.upload(runner, upload_options())
+        self.assertEqual(uploads, [])
+        self.assertTrue(succeeded)
+
+    def test_not_run_files_count_as_failures_without_infrastructure_failure(self):
+        not_run = [make_result(test, 'ERROR', message='WebDriver failed to start: stub') for test in (NAVIGATE_TEST, TABS_TEST)]
+        for result in not_run:
+            result.not_run = True
+        runner = self.runner(not_run)
+        with self.assertLogs('webkitpy.webdriver_tests.webdriver_test_runner', level='INFO') as logs:
+            self.assertEqual(runner.process_results(), 2)
+        self.assertEqual(re.findall(r"Unexpected failures \((\d+)\)", '\n'.join(logs.output), re.MULTILINE), ['2'])
+
+    def test_infrastructure_failure_writes_no_json_results(self):
+        not_run = make_result(NAVIGATE_TEST, 'ERROR', message='WebDriver failed to start 3 consecutive times; not retrying')
+        not_run.not_run = True
+        runner = self.runner([make_result(STATUS_TEST, 'OK', [('test_fail', 'FAIL')]), not_run])
+        runner._runners[0].infrastructure_failed = True
+        with tempfile.TemporaryDirectory() as directory:
+            existing_path = os.path.join(directory, 'results.json')
+            with open(existing_path, 'wb') as fp:
+                fp.write(b'earlier results')
+            with self.assertLogs('webkitpy.webdriver_tests.webdriver_test_runner', level='ERROR') as logs:
+                runner.dump_results_to_json_file(os.path.join(directory, 'sub', 'results.json'))
+                runner.dump_results_to_json_file(existing_path)
+            self.assertFalse(os.path.exists(os.path.join(directory, 'sub')))
+            self.assertFalse(os.path.exists(existing_path))
+        self.assertEqual(logs.output, ['ERROR:webkitpy.webdriver_tests.webdriver_test_runner:Not writing the JSON results file: WebDriver could not be started or stopped'] * 2)
+
+    def test_failing_run_writes_json_results(self):
+        not_run = make_result(NAVIGATE_TEST, 'ERROR', message='WebDriver failed to start: stub')
+        not_run.not_run = True
+        runner = self.runner([not_run, make_result(STATUS_TEST, 'OK', [('test_fail', 'FAIL', 'assert 1 == 2', 'frame 0')])])
+        with tempfile.TemporaryDirectory() as directory:
+            output_path = os.path.join(directory, 'sub', 'results.json')
+            runner.dump_results_to_json_file(output_path)
+            with open(output_path) as fp:
+                written = json.load(fp)
+        self.assertEqual(written, {'results': [
+            {'test': NAVIGATE_TEST, 'status': 'ERROR', 'message': 'WebDriver failed to start: stub', 'subtests': []},
+            {'test': STATUS_TEST, 'status': 'OK', 'message': None, 'subtests': [{'name': 'test_fail', 'status': 'FAIL', 'message': 'assert 1 == 2', 'stack': 'frame 0'}]},
+        ]})
