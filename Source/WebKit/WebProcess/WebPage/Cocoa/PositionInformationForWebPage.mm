@@ -49,6 +49,7 @@
 #import <WebCore/FrameDestructionObserverInlines.h>
 #import <WebCore/HTMLAnchorElement.h>
 #import <WebCore/HTMLAttachmentElement.h>
+#import <WebCore/HTMLCanvasElement.h>
 #import <WebCore/HTMLElement.h>
 #import <WebCore/HTMLImageElement.h>
 #import <WebCore/HTMLInputElement.h>
@@ -413,6 +414,46 @@ static bool isCustomSlider(WebCore::Node& hitNode, WebCore::HTMLVideoElement& vi
     return false;
 }
 
+// A canvas that fills a document which cannot scroll and listens for presses, like a game or a 3D
+// viewer, likely steers with pointer moves even though it does not opt out of panning with touch-action.
+static bool isPointerDrivenCanvas(WebCore::Node& hitNode)
+{
+    static constexpr float minimumViewportCoverage = 0.75;
+
+    RefPtr canvas = dynamicDowncast<WebCore::HTMLCanvasElement>(hitNode);
+    if (!canvas)
+        return false;
+
+    CheckedPtr renderer = canvas->renderer();
+    RefPtr frameView = canvas->document().view();
+    if (!renderer || !frameView || frameView->isScrollable())
+        return false;
+
+    auto visibleRect = frameView->visibleContentRect();
+    auto canvasRect = intersection(renderer->absoluteBoundingBoxRect(), visibleRect);
+    auto area = [](const WebCore::IntRect& rect) {
+        return static_cast<float>(rect.width()) * rect.height();
+    };
+    if (visibleRect.isEmpty() || area(canvasRect) < minimumViewportCoverage * area(visibleRect))
+        return false;
+
+    auto listensForPresses = [](const WebCore::EventTarget& target) {
+        return target.hasEventListeners(WebCore::eventNames().pointerdownEvent) || target.hasEventListeners(WebCore::eventNames().mousedownEvent);
+    };
+
+    for (RefPtr<WebCore::Element> element = canvas; element; element = element->parentElementInComposedTree()) {
+        if (listensForPresses(*element))
+            return true;
+    }
+
+    Ref document = canvas->document();
+    if (listensForPresses(document))
+        return true;
+
+    RefPtr window = document->window();
+    return window && listensForPresses(*window);
+}
+
 static constexpr float minimumComfortableDimension = 48;
 static constexpr float hitAreaExpansion = 12.5;
 static constexpr unsigned maximumARIASliderDepthBelowTrack = 3;
@@ -674,6 +715,8 @@ static void selectionPositionInformation(WebPage& page, WebCore::LocalFrame& loc
 
     if (videoUnderPoint && !info.isRangeInput && !info.isARIASlider)
         info.isCustomSlider = isCustomSlider(*hitNode, *videoUnderPoint);
+
+    info.isPointerDrivenCanvas = isPointerDrivenCanvas(*hitNode);
 
     if (request.inputSource == WebEventInputSource::Touch)
         nearbySliderPositionInformation(localRoot, *frameView, contentsPoint, info);

@@ -47,6 +47,7 @@ InteractionInformationAtPosition::InteractionInformationAtPosition(
     bool isRangeInput,
     bool isARIASlider,
     bool isCustomSlider,
+    bool isPointerDrivenCanvas,
     bool hasDirectionalResizeCursor,
     bool isInResizeControl,
     bool isHoverActivatedByClick,
@@ -125,6 +126,7 @@ InteractionInformationAtPosition::InteractionInformationAtPosition(
     , isRangeInput(isRangeInput)
     , isARIASlider(isARIASlider)
     , isCustomSlider(isCustomSlider)
+    , isPointerDrivenCanvas(isPointerDrivenCanvas)
     , hasDirectionalResizeCursor(hasDirectionalResizeCursor)
     , isInResizeControl(isInResizeControl)
     , isHoverActivatedByClick(isHoverActivatedByClick)

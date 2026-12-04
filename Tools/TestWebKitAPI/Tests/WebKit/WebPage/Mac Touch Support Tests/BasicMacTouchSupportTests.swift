@@ -3670,6 +3670,72 @@ extension MacTouchSupportTests.Basic {
     }
 
     @Test(
+        .bug("rdar://193360800", "three.js canvas that steers with pointer drags does not respond to touch drags"),
+        arguments: [true, false],
+        [true, false]
+    )
+    func dragOverPointerDrivenCanvasInSubframe(vertical: Bool, canvasHandlesPointer: Bool) async throws {
+        // Mirrors a WebGL demo in a same-origin iframe: a canvas filling the frame with the default
+        // touch-action, pointerdown on the canvas, and pointermove/pointerup on the frame's window.
+        let listeners = """
+            const canvas = document.getElementById('canvas');
+            canvas.addEventListener('pointerdown', e => { log.push('pointerdown'); });
+            addEventListener('pointermove', e => { log.push('pointermove'); });
+            addEventListener('pointerup', e => { log.push('pointerup'); });
+            """
+        let frameMarkup = """
+            <style>html, body { margin: 0; height: 100%; overflow: hidden; } canvas { display: block; width: 100%; height: 100%; }</style>
+            <canvas id='canvas'></canvas>
+            <script>
+                window.log = [];
+                addEventListener('pointercancel', e => { log.push('pointercancel'); });
+                \(canvasHandlesPointer ? listeners : "")
+            </script>
+            """
+        let html = """
+            <body style="margin: 0; width: 4000px; height: 4000px;">
+                <iframe id="frame" style="display: block; border: 0; margin: 100px 0 0 100px; width: 600px; height: 340px;"></iframe>
+            </body>
+            """
+        try await page.load(html: html).wait()
+        try await page.callJavaScript(arguments: ["markup": frameMarkup]) {
+            """
+            const frame = document.getElementById("frame");
+            const loaded = new Promise(resolve => frame.addEventListener("load", resolve, { once: true }));
+            frame.srcdoc = markup;
+            await loaded;
+            """
+        }
+        await page.waitForNextPresentationUpdate()
+
+        let frame = try await screenBounds(ofElementWithID: "frame")
+        // Drag up or left, so that if the gesture scrolls instead, the page moves away from its origin.
+        let start = vertical ? CGPoint(x: frame.midX, y: frame.maxY - 60) : CGPoint(x: frame.maxX - 60, y: frame.midY)
+        let end = vertical ? CGPoint(x: frame.midX, y: frame.minY + 60) : CGPoint(x: frame.minX + 60, y: frame.midY)
+
+        await recap.play { composer in
+            composer.drag(withStart: start, end: end, duration: .seconds(0.5))
+        }
+
+        await page.waitForPendingMouseEvents()
+        await page.waitForNextPresentationUpdate()
+
+        let events = try await page.callJavaScript(returning: [String].self) {
+            "return document.getElementById('frame').contentWindow.log;"
+        }
+
+        if canvasHandlesPointer {
+            #expect(events.first == "pointerdown")
+            #expect(events.filter { $0 == "pointermove" }.count >= 10)
+            #expect(events.last == "pointerup")
+            #expect(!events.contains("pointercancel"))
+            #expect(try await settledScrollPosition() == .zero)
+        } else {
+            #expect(try await settledScrollPosition() != .zero)
+        }
+    }
+
+    @Test(
         .bug("https://webkit.org/b/323383", "<model> element in orbit stage mode does not rotate on press drag"),
         arguments: [false, true]
     )
