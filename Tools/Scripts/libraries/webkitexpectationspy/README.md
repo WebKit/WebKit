@@ -86,6 +86,7 @@ TestWebKitAPI.WTF.StringTest [ Pass ]
 webkit.org/b/12345 [ mac Sonoma+ ] TestWebKitAPI.WebKit.Bug [ Fail ]
 rdar://98765 [ ios simulator ] TestWebKitAPI.iOS.Test [ Skip ]
 [ debug arm64 ] TestWebKitAPI.WTF.* [ Slow:120s ]
+webkit.org/b/12345 [ mac debug ] TestWebKitAPI.WebKit.Load [ Flaky:Failure:5% Flaky:Timeout:5% ]
 ```
 
 ### Configuration Categories (ordered)
@@ -114,6 +115,14 @@ When several lines match a test, a later file wins over an earlier one. Within a
 
 Versions are compared using the caller's `version_order` or the suite's `version_name_map`. Without either, lines with a version don't match.
 
+### Flake Budgets
+
+`Flaky:<Result>:<N>%` declares that a test may produce `<Result>` in up to N% of runs. About 10% is the guideline, not a limit: N can be any number above 0 and up to 100.
+
+A line can declare several budgets, one for each result, such as `[ Flaky:Failure:5% Flaky:Timeout:5% ]`. API tests can budget Failure, Crash and Timeout. Layout tests can also budget ImageOnlyFailure, Text, Audio and Leak, and `Flaky:Failure` covers Text, ImagePlusText and Audio unless they have their own budget. Pass, Skip and Missing can't have one.
+
+Budgets are kept apart from a line's expected results, so `is_flaky()` is false for a line with only budgets and `--skip-failing-tests` still runs its test. A runner that honors budgets reads them with `Expectation.flake_budget(result)`.
+
 ### Bug Identifiers
 
 - `webkit.org/b/12345` - WebKit bug tracker
@@ -134,6 +143,7 @@ The linter checks for:
 - Alphabetical ordering within categories
 - Collapsible duplicate entries
 - Universal skip detection
+- Flake budgets on a line with no `webkit.org/b/` or `rdar://` bug, with the same plain result, or with Skip
 - Stale expectations
 
 ## Editing

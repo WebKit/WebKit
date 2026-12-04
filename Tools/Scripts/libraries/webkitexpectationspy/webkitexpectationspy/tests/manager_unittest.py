@@ -109,6 +109,19 @@ Test3 [ Fail ]''')
         self.assertEqual(slow['Test2'], 120.0)
         self.assertNotIn('Test3', slow)
 
+    def test_flake_budgets(self):
+        manager = ExpectationsManager(suite=APITestSuite())
+        manager.load_content('apitests', 'webkit.org/b/12345 [ mac debug ] TestWebKitAPI.WebKit.Load [ Flaky:Failure:5% Flaky:Timeout:5% ]')
+
+        self.assertEqual(manager.lint(), [])
+        exp = manager.get_expectation('TestWebKitAPI.WebKit.Load', current_config={'mac', 'debug'})
+        self.assertEqual(exp.expected, PASS)
+        self.assertFalse(exp.is_flaky())
+        self.assertEqual(exp.flake_budget(FAIL), 5.0)
+        self.assertEqual(exp.flake_budget(TIMEOUT), 5.0)
+        self.assertIsNone(exp.flake_budget(CRASH))
+        self.assertIsNone(manager.get_expectation('TestWebKitAPI.WebKit.Load', current_config={'mac', 'release'}))
+
     def test_lint_returns_warnings(self):
         manager = ExpectationsManager()
         manager.load_content('exp.txt', '[ arm64 mac ] Test [ Fail ]')

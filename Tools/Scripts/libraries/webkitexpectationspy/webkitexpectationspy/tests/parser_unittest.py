@@ -26,7 +26,7 @@ import unittest
 
 from webkitexpectationspy.parser import ExpectationParser
 from webkitexpectationspy.expectations import ResultStatus
-from webkitexpectationspy.modifiers import ModifiersBase
+from webkitexpectationspy.modifiers import FlakeBudget, ModifiersBase
 from webkitexpectationspy.suites.api_tests import APITestSuite
 
 
@@ -159,6 +159,12 @@ class ExpectationParserTest(unittest.TestCase):
         self.assertTrue(exp.slow)
         self.assertIn(FAIL, exp.expected)
 
+    def test_parse_flake_budget_without_suite(self):
+        results = self.parser.parse('test.txt', 'webkit.org/b/1 TestWebKitAPI.WTF.Test [ Flaky:Crash:5% ]')
+        exp, warnings = results[0]
+        self.assertEqual(len(warnings), 0)
+        self.assertEqual(exp.flake_budgets, (FlakeBudget(CRASH, 5.0),))
+
     def test_case_insensitive_status_lookup(self):
         self.assertEqual(ResultStatus.from_string('fail'), ResultStatus.FAIL)
         self.assertEqual(ResultStatus.from_string('PASS'), ResultStatus.PASS)
@@ -175,6 +181,80 @@ class ExpectationParserWithSuiteTest(unittest.TestCase):
         exp, warnings = results[0]
         self.assertEqual(len(warnings), 0)
         self.assertIsNotNone(exp)
+
+
+class FlakeBudgetParserTest(unittest.TestCase):
+
+    def setUp(self):
+        self.parser = ExpectationParser(suite=APITestSuite())
+
+    def parse(self, line):
+        return self.parser.parse('test.txt', line)[0]
+
+    def assertParseError(self, line, error):
+        exp, warnings = self.parse(line)
+        self.assertIsNone(exp)
+        self.assertEqual([warning.error for warning in warnings], [error])
+
+    def test_single_budget(self):
+        exp, warnings = self.parse('webkit.org/b/1 TestWebKitAPI.WTF.Test [ Flaky:Failure:5% ]')
+        self.assertEqual(len(warnings), 0)
+        self.assertEqual(exp.flake_budgets, (FlakeBudget(FAIL, 5.0),))
+        self.assertEqual(exp.flake_budget(FAIL), 5.0)
+        self.assertIsNone(exp.flake_budget(TIMEOUT))
+
+    def test_budget_only_line_still_expects_pass(self):
+        exp, _ = self.parse('TestWebKitAPI.WTF.Test [ Flaky:Failure:5% ]')
+        self.assertEqual(exp.expected, PASS)
+        self.assertFalse(exp.is_flaky())
+
+    def test_budget_per_result(self):
+        exp, warnings = self.parse('TestWebKitAPI.WTF.Test [ Flaky:Failure:5% Flaky:Timeout:2% Flaky:Crash:1% ]')
+        self.assertEqual(len(warnings), 0)
+        self.assertEqual(exp.flake_budgets, (FlakeBudget(FAIL, 5.0), FlakeBudget(TIMEOUT, 2.0), FlakeBudget(CRASH, 1.0)))
+
+    def test_same_result_twice_is_an_error(self):
+        self.assertParseError('TestWebKitAPI.WTF.Test [ Flaky:Failure:5% Flaky:Fail:3% ]', 'More than one flake budget for Fail')
+
+    def test_decimal_budget(self):
+        exp, _ = self.parse('TestWebKitAPI.WTF.Test [ Flaky:Timeout:2.5% ]')
+        self.assertEqual(exp.flake_budget(TIMEOUT), 2.5)
+
+    def test_case_insensitive(self):
+        exp, warnings = self.parse('TestWebKitAPI.WTF.Test [ flaky:TIMEOUT:5% ]')
+        self.assertEqual(len(warnings), 0)
+        self.assertEqual(exp.flake_budget(TIMEOUT), 5.0)
+
+    def test_fail_alias(self):
+        exp, _ = self.parse('TestWebKitAPI.WTF.Test [ Flaky:Fail:5% ]')
+        self.assertEqual(exp.flake_budget(FAIL), 5.0)
+
+    def test_pass_and_skip_cannot_flake(self):
+        for result in ('Pass', 'Skip'):
+            with self.subTest(result=result):
+                self.assertParseError(
+                    'TestWebKitAPI.WTF.Test [ Flaky:{}:5% ]'.format(result),
+                    '"{}" is not a result that can flake'.format(result))
+
+    def test_budget_out_of_range_is_an_error(self):
+        for percent in ('0', '100.5'):
+            with self.subTest(percent=percent):
+                self.assertParseError(
+                    'TestWebKitAPI.WTF.Test [ Flaky:Failure:{}% ]'.format(percent),
+                    'Flake budget must be more than 0% and at most 100%, got {}%'.format(percent))
+
+    def test_full_budget_is_allowed(self):
+        exp, _ = self.parse('TestWebKitAPI.WTF.Test [ Flaky:Failure:100% ]')
+        self.assertEqual(exp.flake_budget(FAIL), 100.0)
+
+    def test_budget_without_percent_sign_is_an_error(self):
+        self.assertParseError('TestWebKitAPI.WTF.Test [ Flaky:Failure:5 ]', 'Unrecognized expectation "Flaky:Failure:5"')
+
+    def test_budget_with_slow_timeout(self):
+        exp, warnings = self.parse('TestWebKitAPI.WTF.Test [ Slow:120s Flaky:Timeout:5% ]')
+        self.assertEqual(len(warnings), 0)
+        self.assertEqual(exp.modifiers.slow, 120.0)
+        self.assertEqual(exp.flake_budget(TIMEOUT), 5.0)
 
 
 if __name__ == '__main__':

@@ -25,6 +25,7 @@
 import unittest
 
 from webkitexpectationspy.manager import ExpectationsManager
+from webkitexpectationspy.parser import ExpectationParser
 from webkitexpectationspy.suites.layout_tests import LayoutTestSuite, LayoutTestStatus
 
 PASS = LayoutTestStatus.PASS
@@ -355,6 +356,41 @@ class LayoutTestSemanticsTest(unittest.TestCase):
 
     def test_version_order_from_version_name_map(self):
         self.assertEqual(LayoutTestSuite(version_name_map=self.VERSION_NAME_MAP).version_order, ['sequoia', 'tahoe', 'tahoealias'])
+
+
+class LayoutTestFlakeBudgetTest(unittest.TestCase):
+
+    def setUp(self):
+        self.suite = LayoutTestSuite()
+
+    def parse(self, line):
+        return ExpectationParser(suite=self.suite).parse('TestExpectations', line)[0]
+
+    def test_layout_results_can_flake(self):
+        exp, warnings = self.parse('fast/a.html [ Flaky:ImageOnlyFailure:5% Flaky:Text:4% Flaky:Audio:3% Flaky:Leak:2% ]')
+        self.assertEqual(len(warnings), 0)
+        self.assertEqual(exp.flake_budget(LayoutTestStatus.IMAGE), 5.0)
+        self.assertEqual(exp.flake_budget(LayoutTestStatus.TEXT), 4.0)
+        self.assertEqual(exp.flake_budget(LayoutTestStatus.AUDIO), 3.0)
+        self.assertEqual(exp.flake_budget(LayoutTestStatus.LEAK), 2.0)
+
+    def test_missing_cannot_flake(self):
+        exp, warnings = self.parse('fast/a.html [ Flaky:Missing:5% ]')
+        self.assertIsNone(exp)
+        self.assertEqual([warning.error for warning in warnings], ['"Missing" is not a result that can flake'])
+
+    def test_failure_budget_covers_text_and_audio(self):
+        exp, _ = self.parse('fast/a.html [ Flaky:Failure:5% ]')
+        for actual in (FAIL, LayoutTestStatus.TEXT, LayoutTestStatus.IMAGE_PLUS_TEXT, LayoutTestStatus.AUDIO):
+            with self.subTest(actual=actual):
+                self.assertEqual(self.suite.flake_budget_for(actual, exp), 5.0)
+        self.assertIsNone(self.suite.flake_budget_for(LayoutTestStatus.IMAGE, exp))
+        self.assertIsNone(self.suite.flake_budget_for(CRASH, exp))
+
+    def test_specific_budget_wins_over_failure_budget(self):
+        exp, _ = self.parse('fast/a.html [ Flaky:Failure:5% Flaky:Text:2% ]')
+        self.assertEqual(self.suite.flake_budget_for(LayoutTestStatus.TEXT, exp), 2.0)
+        self.assertEqual(self.suite.flake_budget_for(LayoutTestStatus.AUDIO, exp), 5.0)
 
 
 if __name__ == '__main__':
