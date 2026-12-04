@@ -81,6 +81,26 @@ JSValueRef jscExceptionGetJSValue(JSCException* exception)
     return toRef(exception->priv->jsException.get());
 }
 
+// Reading the exception object properties can run JavaScript code that throws. Those
+// exceptions are ignored and don't change the context exception.
+class IgnoreExceptionsScope {
+    WTF_MAKE_NONCOPYABLE(IgnoreExceptionsScope);
+public:
+    explicit IgnoreExceptionsScope(JSCContext* context)
+        : m_context(context)
+    {
+        jsc_context_push_exception_handler(m_context.get(), [](JSCContext*, JSCException*, gpointer) { }, nullptr, nullptr);
+    }
+
+    ~IgnoreExceptionsScope()
+    {
+        jsc_context_pop_exception_handler(m_context.get());
+    }
+
+private:
+    GRefPtr<JSCContext> m_context;
+};
+
 static void jscExceptionEnsureProperties(JSCException* exception)
 {
     JSCExceptionPrivate* priv = exception->priv;
@@ -90,6 +110,7 @@ static void jscExceptionEnsureProperties(JSCException* exception)
     priv->cached = true;
 
     ASSERT(priv->context);
+    IgnoreExceptionsScope ignoreExceptionsScope(priv->context.get());
     auto value = jscContextGetOrCreateValue(priv->context.get(), toRef(priv->jsException.get()));
     auto propertyValue = adoptGRef(jsc_value_object_get_property(value.get(), "name"));
     if (!jsc_value_is_undefined(propertyValue.get()))
@@ -378,6 +399,7 @@ char* jsc_exception_to_string(JSCException* exception)
     if (!priv->context)
         return g_strdup("");
 
+    IgnoreExceptionsScope ignoreExceptionsScope(priv->context.get());
     auto value = jscContextGetOrCreateValue(priv->context.get(), toRef(priv->jsException.get()));
     return jsc_value_to_string(value.get());
 }

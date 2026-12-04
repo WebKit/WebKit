@@ -3962,6 +3962,34 @@ static void testJSCExceptions()
         GUniquePtr<char> reportString(jsc_exception_report(exception.get()));
         g_assert_cmpstr(reportString.get(), ==, "");
     }
+
+    {
+        LeakChecker checker;
+        GRefPtr<JSCContext> context = adoptGRef(jsc_context_new());
+        checker.watch(context.get());
+
+        // Exceptions thrown while reading the exception properties are ignored.
+        GRefPtr<JSCValue> result = adoptGRef(jsc_context_evaluate(context.get(),
+            "throw { get name() { throw new Error('name'); }, message: 'foo', toString() { throw new Error('toString'); } };", -1));
+        checker.watch(result.get());
+        g_assert_true(jsc_value_is_undefined(result.get()));
+
+        auto* exception = jsc_context_get_exception(context.get());
+        g_assert_true(JSC_IS_EXCEPTION(exception));
+        checker.watch(exception);
+        g_assert_null(jsc_exception_get_name(exception));
+        g_assert_true(jsc_context_get_exception(context.get()) == exception);
+        g_assert_cmpstr(jsc_exception_get_message(exception), ==, "foo");
+        GUniquePtr<char> errorString(jsc_exception_to_string(exception));
+        g_assert_null(errorString.get());
+        g_assert_true(jsc_context_get_exception(context.get()) == exception);
+        GUniquePtr<char> reportString(jsc_exception_report(exception));
+        g_assert_cmpstr(reportString.get(), ==, " \n");
+        g_assert_true(jsc_context_get_exception(context.get()) == exception);
+
+        jsc_context_clear_exception(context.get());
+        g_assert_null(jsc_context_get_exception(context.get()));
+    }
 }
 
 struct AsyncPromiseTestData {
